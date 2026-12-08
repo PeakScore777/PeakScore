@@ -1556,7 +1556,7 @@ export default function CreatorCourseWizard({
                     <button
                       type="button"
                       onClick={() => setPublicationTiming("scheduled")}
-                      disabled={isSubmitting || access === "premium" || visibility === "private"}
+                      disabled={isSubmitting || visibility === "private"}
                       aria-pressed={publicationTiming === "scheduled"}
                       className={"flex min-h-11 items-center justify-between rounded-lg border px-3.5 text-left text-xs font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-40 " + (publicationTiming === "scheduled" ? "border-[#d0d0d0] bg-[#252525] text-white" : "border-[#3a3a3a] bg-[#171717] text-[#b7b7b7] hover:bg-[#1e1e1e]")}
                     >
@@ -1565,9 +1565,7 @@ export default function CreatorCourseWizard({
                     </button>
                   </div>
   
-                  {access === "premium" ? (
-                    <p className="mt-3 text-[11px] leading-5 text-[#bca77e]">El contenido Premium debe pasar primero por revisión comercial. La programación se habilitará cuando esté aprobado.</p>
-                  ) : visibility === "private" ? (
+                  {visibility === "private" ? (
                     <p className="mt-3 text-[11px] leading-5 text-[#999]">Para programar una publicación, selecciona Público o No listado. El contenido privado se guarda solo para ti.</p>
                   ) : publicationTiming === "scheduled" ? (
                     <div className="mt-4 rounded-xl border border-[#414141] bg-[#171717] p-4">

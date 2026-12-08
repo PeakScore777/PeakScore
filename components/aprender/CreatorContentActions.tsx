@@ -130,7 +130,7 @@ export default function CreatorContentActions({
         <button
           type="button"
           onClick={() => void toggleReaction("like")}
-          disabled={busy !== null || isOwnContent}
+          disabled={busy !== null}
           aria-label="Me gusta"
           aria-pressed={reaction === "like"}
           className={"inline-flex h-full min-w-[78px] items-center justify-center gap-2 px-4 text-xs font-bold transition-colors hover:bg-[#e7e7e7] disabled:cursor-not-allowed disabled:opacity-55 " + (reaction === "like" ? "text-[#111]" : "text-[#454545]")}
@@ -142,7 +142,7 @@ export default function CreatorContentActions({
         <button
           type="button"
           onClick={() => void toggleReaction("dislike")}
-          disabled={busy !== null || isOwnContent}
+          disabled={busy !== null}
           aria-label="No me gusta"
           aria-pressed={reaction === "dislike"}
           className={"inline-flex h-full min-w-[58px] items-center justify-center px-4 text-xs transition-colors hover:bg-[#e7e7e7] disabled:cursor-not-allowed disabled:opacity-55 " + (reaction === "dislike" ? "text-[#111]" : "text-[#454545]")}

@@ -283,7 +283,7 @@ export default function PublishedCreatorContent({
             </section>
 
             {content.content_type === "course" && canInteract && (
-              <CreatorContentComments contentId={content.id} initialCount={content.commentCount} />
+              <CreatorContentComments contentId={content.id} creatorId={content.creatorId} initialCount={content.commentCount} />
             )}
           </section>
 

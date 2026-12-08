@@ -1452,19 +1452,24 @@ export default function CreatorCourseWizard({
                   <p className="mt-1 text-xs leading-5 text-[#9d9d9d]">Define si podrán entrar gratis o si el contenido será Premium.</p>
                 </div>
 
-                <div className="mt-4 grid gap-3 sm:grid-cols-2">
+                <div className="mt-5 grid gap-3 sm:grid-cols-2">
                   <button
                     type="button"
                     onClick={() => setAccess("free")}
                     disabled={isSubmitting}
                     aria-pressed={access === "free"}
-                    className={"rounded-xl border p-4 text-left transition-all " + (access === "free" ? "border-[#6da77b] bg-[#15251a] shadow-[0_0_0_1px_rgba(109,167,123,.12)]" : "border-[#353535] bg-[#171717] hover:border-[#666] hover:bg-[#1c1c1c]")}
+                    className={"group relative isolate flex min-h-[142px] w-full flex-col justify-between overflow-hidden rounded-[18px] border px-5 py-4 text-left transition-all duration-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60 focus-visible:ring-offset-2 focus-visible:ring-offset-[#080808] " + (access === "free" ? "border-[#aab9ad] bg-[linear-gradient(145deg,#1b211d_0%,#111512_100%)] shadow-[inset_0_1px_0_rgba(255,255,255,.10),0_12px_30px_rgba(0,0,0,.28)]" : "border-[#3b423d] bg-[linear-gradient(145deg,#151815_0%,#101210_100%)] hover:border-[#718477] hover:bg-[#191e1a]")}
                   >
-                    <span className="flex items-center justify-between gap-2">
-                      <span className="text-sm font-semibold text-[#f0f0f0]">Gratis</span>
-                      {access === "free" && <CheckCircle2 className="h-[17px] w-[17px] text-[#8ed5a2]" />}
+                    <span aria-hidden="true" className="pointer-events-none absolute inset-x-5 top-0 h-px bg-gradient-to-r from-transparent via-[#b8c9bc]/55 to-transparent" />
+                    <span className="relative z-10 flex w-full items-start justify-between gap-3">
+                      <span className="min-w-0">
+                        <span className="block text-[9px] font-semibold uppercase tracking-[.24em] text-[#93a398]">Acceso abierto</span>
+                        <span className="mt-2 block text-[17px] font-semibold tracking-[-.025em] text-[#f0f2ef]">Gratis</span>
+                      </span>
+                      {access === "free" && <CheckCircle2 className="mt-1 h-[18px] w-[18px] shrink-0 text-[#b8d2bd]" strokeWidth={1.7} />}
                     </span>
-                    <span className="mt-2 block text-xs leading-5 text-[#a4a4a4]">Los estudiantes podrán acceder sin pagar.</span>
+                    <span className="relative z-10 mt-5 block text-[12px] leading-5 text-[#aeb7b0]">Los estudiantes podrán acceder sin pagar.</span>
+                    <span aria-hidden="true" className="relative z-10 mt-4 h-px w-14 bg-gradient-to-r from-[#94aa9b]/75 to-transparent transition-all duration-300 group-hover:w-24" />
                   </button>
 
                   <button
@@ -1475,20 +1480,27 @@ export default function CreatorCourseWizard({
                     }}
                     disabled={isSubmitting}
                     aria-pressed={access === "premium"}
-                    className={"relative isolate overflow-hidden rounded-xl border p-4 text-left transition-all duration-300 " + (access === "premium" ? "border-[#c6a5e8] bg-[linear-gradient(115deg,rgba(100,62,147,.38)_0%,rgba(46,119,127,.30)_36%,rgba(178,126,73,.30)_70%,rgba(137,69,127,.34)_100%)] shadow-[0_0_0_1px_rgba(214,185,238,.16),0_10px_30px_rgba(125,82,155,.16)]" : "border-[#51445f] bg-[linear-gradient(115deg,rgba(82,53,117,.16)_0%,rgba(38,93,100,.14)_38%,rgba(131,86,47,.14)_72%,rgba(108,55,101,.16)_100%)] hover:border-[#b99ad8] hover:shadow-[0_8px_24px_rgba(126,86,151,.13)]")}
+                    className={"group relative isolate flex min-h-[142px] w-full flex-col justify-between overflow-hidden rounded-[18px] border px-5 py-4 text-left transition-all duration-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#d8c29b]/70 focus-visible:ring-offset-2 focus-visible:ring-offset-[#080808] " + (access === "premium" ? "border-[#c9b58f] bg-[linear-gradient(135deg,#2a2230_0%,#1b2529_48%,#30271d_100%)] shadow-[inset_0_1px_0_rgba(255,244,222,.16),0_14px_34px_rgba(140,111,73,.18),0_0_30px_rgba(122,91,153,.13)]" : "border-[#655b4d] bg-[linear-gradient(135deg,#1c1821_0%,#151d20_48%,#211b15_100%)] hover:border-[#bca77f] hover:shadow-[0_12px_30px_rgba(120,94,64,.15)]")}
                   >
-                    <span className="flex items-center justify-between gap-2">
-                      <span className="bg-gradient-to-r from-[#f0d7ff] via-[#a6ece6] to-[#f4d09a] bg-clip-text text-sm font-bold text-transparent">Premium</span>
-                      {access === "premium" && <CheckCircle2 className="h-[17px] w-[17px] text-[#ead2ff]" />}
+                    <span aria-hidden="true" className="pointer-events-none absolute inset-x-5 top-0 h-px bg-gradient-to-r from-transparent via-[#ecd8b0]/80 to-transparent" />
+                    <span aria-hidden="true" className="pointer-events-none absolute -right-12 -top-16 size-44 rounded-full bg-[radial-gradient(circle,rgba(198,165,121,.18),rgba(151,119,178,.08)_38%,transparent_72%)] blur-xl transition-opacity duration-500 group-hover:opacity-100" />
+                    <span className="relative z-10 flex w-full items-start justify-between gap-3">
+                      <span className="min-w-0">
+                        <span className="block text-[9px] font-semibold uppercase tracking-[.24em] text-[#d0b991]">Acceso exclusivo</span>
+                        <span className="mt-2 block bg-gradient-to-r from-[#f4e3bd] via-[#d8c5eb] to-[#b6ded8] bg-clip-text text-[17px] font-semibold tracking-[.015em] text-transparent">Premium</span>
+                      </span>
+                      {access === "premium" && <CheckCircle2 className="mt-1 h-[18px] w-[18px] shrink-0 text-[#ead8b7]" strokeWidth={1.7} />}
                     </span>
-                    <span className="mt-2 block text-xs leading-5 text-[#a4a4a4]">Contenido sujeto a aprobación comercial.</span>
+                    <span className="relative z-10 mt-5 block text-[12px] leading-5 text-[#c0b6aa]">Contenido sujeto a aprobación comercial.</span>
+                    <span aria-hidden="true" className="relative z-10 mt-4 h-px w-14 bg-gradient-to-r from-[#dfc28f] via-[#bca6d1] to-transparent transition-all duration-300 group-hover:w-24" />
                   </button>
                 </div>
 
                 {access === "premium" && (
-                  <div className="mt-4 rounded-xl border border-[#6b587e] bg-[linear-gradient(115deg,rgba(76,48,103,.28),rgba(30,83,89,.22),rgba(139,94,54,.24),rgba(93,47,87,.24))] p-4">
-                    <label htmlFor="creator-price-band" className="bg-gradient-to-r from-[#f0d7ff] via-[#a6ece6] to-[#f4d09a] bg-clip-text text-xs font-bold text-transparent">Banda de precio propuesta</label>
-                    <select id="creator-price-band" value={priceBand} onChange={(event) => setPriceBand(event.target.value)} disabled={isSubmitting} className="mt-2 h-11 w-full rounded-lg border border-[#574a32] bg-[#111] px-3 text-sm text-white">
+                  <div className="relative mt-4 overflow-hidden rounded-[18px] border border-[#685b4b] bg-[linear-gradient(135deg,rgba(52,40,59,.62),rgba(24,36,39,.72),rgba(54,42,29,.62))] p-4 shadow-[inset_0_1px_0_rgba(255,255,255,.07)]">
+                    <span aria-hidden="true" className="pointer-events-none absolute inset-x-5 top-0 h-px bg-gradient-to-r from-transparent via-[#e5cda5]/80 to-transparent" />
+                    <label htmlFor="creator-price-band" className="relative z-10 bg-gradient-to-r from-[#f0ddb8] via-[#d7c5e9] to-[#b6ded8] bg-clip-text text-xs font-semibold tracking-[.04em] text-transparent">Banda de precio propuesta</label>
+                    <select id="creator-price-band" value={priceBand} onChange={(event) => setPriceBand(event.target.value)} disabled={isSubmitting} className="relative z-10 mt-2 h-11 w-full rounded-lg border border-[#695c4c] bg-[#111113]/90 px-3 text-sm text-white shadow-[inset_0_1px_0_rgba(255,255,255,.06)] focus:border-[#c7ad83] focus:outline-none focus:ring-2 focus:ring-[#c7ad83]/15">
                       {PRICE_BANDS.map((band) => <option key={band}>{band}</option>)}
                     </select>
                     <p className="mt-2 text-[11px] leading-5 text-[#c9b58d]">
@@ -1570,9 +1582,9 @@ export default function CreatorCourseWizard({
                 <div className="space-y-3 p-4">
                   <p className="line-clamp-2 text-sm font-bold text-[#f1f1f1]">{title || "Título del contenido"}</p>
                   <p className="text-[11px] text-[#a1a1a1]">{subject} · {contentType === "course" ? courseName || "Curso en vídeo" : materialType}</p>
-                  <div className="flex flex-wrap gap-2">
-                    <span className="rounded-full border border-[#454545] px-2.5 py-1 text-[10px] font-semibold text-[#d0d0d0]">{visibility === "private" ? "Privado" : visibility === "unlisted" ? "No listado" : "Público"}</span>
-                    <span className={"rounded-full border px-2.5 py-1 text-[10px] font-semibold " + (access === "premium" ? "border-[#8b72a7] bg-[linear-gradient(90deg,rgba(112,72,147,.28),rgba(49,115,118,.24),rgba(169,120,67,.28))] text-[#eadcf7]" : "border-[#496b51] text-[#a8d2b1]")}>{access === "premium" ? "Premium" : "Gratis"}</span>
+                  <div className="flex flex-wrap items-center gap-x-4 gap-y-1 pt-1">
+                    <span className="text-[10px] font-medium tracking-[.04em] text-[#aaa]">{visibility === "private" ? "Privado" : visibility === "unlisted" ? "No listado" : "Público"}</span>
+                    <span className={access === "premium" ? "bg-gradient-to-r from-[#f0ddb8] via-[#d7c5e9] to-[#b6ded8] bg-clip-text text-[10px] font-semibold tracking-[.12em] text-transparent" : "text-[10px] font-semibold tracking-[.12em] text-[#b7cfbc]"}>{access === "premium" ? "PREMIUM" : "GRATIS"}</span>
                   </div>
                 </div>
               </div>

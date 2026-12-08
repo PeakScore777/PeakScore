@@ -53,7 +53,7 @@ function VideoDurationBadge({ src }: { src: string }) {
   );
 }
 
-function VideoFrameThumbnail({ src, alt, className = "" }: { src: string; alt: string; className?: string }) {
+function VideoFrameThumbnail({ src, alt, className = "", showDuration = true }: { src: string; alt: string; className?: string; showDuration?: boolean }) {
   const [ready, setReady] = useState(false);
   const [failed, setFailed] = useState(false);
   const [duration, setDuration] = useState("");
@@ -77,7 +77,7 @@ function VideoFrameThumbnail({ src, alt, className = "" }: { src: string; alt: s
         <span className="absolute inset-0 bg-[linear-gradient(135deg,#252525,#111)]" />
       )}
       {!ready && !failed && <span className="absolute inset-0 animate-pulse bg-[linear-gradient(110deg,#171717_20%,#292929_38%,#171717_56%)] bg-[length:200%_100%]" /> }
-      {duration && <span className="absolute bottom-1 right-1 rounded bg-black/85 px-1.5 py-0.5 text-[10px] font-bold tabular-nums text-white">{duration}</span>}
+      {showDuration && duration && <span className="absolute bottom-1 right-1 rounded bg-black/85 px-1.5 py-0.5 text-[10px] font-bold tabular-nums text-white">{duration}</span>}
     </span>
   );
 }
@@ -318,12 +318,11 @@ export default function PublishedCreatorContent({
                           {thumbnailUrl ? (
                             <img src={thumbnailUrl} alt="" loading="lazy" decoding="async" className="absolute inset-0 h-full w-full object-cover" />
                           ) : chapter.signedUrl ? (
-                            <VideoFrameThumbnail src={chapter.signedUrl} alt={"Vista previa de " + chapter.title} className="absolute inset-0 h-full w-full" />
+                            <VideoFrameThumbnail src={chapter.signedUrl} alt={"Vista previa de " + chapter.title} className="absolute inset-0 h-full w-full" showDuration={false} />
                           ) : (
                             <span className="absolute inset-0 flex items-center justify-center text-white/75"><Video className="h-5 w-5" /></span>
                           )}
-                          {thumbnailUrl && chapter.signedUrl && <VideoDurationBadge src={chapter.signedUrl} />}
-                          <span className="absolute bottom-1 right-1 rounded bg-black/80 px-1.5 py-0.5 text-[9px] font-bold text-white">{String(index + 1).padStart(2, "0")}</span>
+                                                    <span className="absolute bottom-1 right-1 rounded bg-black/80 px-1.5 py-0.5 text-[9px] font-bold text-white">{String(index + 1).padStart(2, "0")}</span>
                         </span>
                         <span className="min-w-0 flex-1">
                           <span className="block line-clamp-2 text-xs font-bold leading-5 text-[#202020]">{chapter.title}</span>

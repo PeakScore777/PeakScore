@@ -1281,10 +1281,12 @@ export default function CreatorCourseWizard({
 
         {step === checksStep && (
           <div className="mx-auto max-w-[820px] space-y-7">
-            <h2 className="relative top-[7px] text-[28px] font-bold tracking-tight text-[#f5f5f5]">Comprobaciones</h2>
-            <p className="max-w-[680px] text-sm leading-6 text-[#a6a6a6]">
-              Revisamos que el archivo esté preparado y que los datos necesarios para publicar estén completos.
-            </p>
+            <div className="space-y-2">
+              <h2 className="relative top-[7px] text-[28px] font-bold tracking-tight text-[#f5f5f5]">Comprobaciones</h2>
+              <p className="max-w-[680px] text-sm leading-6 text-[#a6a6a6]">
+                Revisamos que el archivo esté preparado y que los datos necesarios para publicar estén completos.
+              </p>
+            </div>
 
             <div className="space-y-7">
               <div className="flex items-center justify-between gap-5">

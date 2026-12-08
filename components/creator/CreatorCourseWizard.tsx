@@ -583,6 +583,7 @@ export default function CreatorCourseWizard({
   const [isScheduleCalendarOpen, setIsScheduleCalendarOpen] = useState(false);
   const [publishedContentUrl, setPublishedContentUrl] = useState("");
   const [rightsConfirmed, setRightsConfirmed] = useState(false);
+  const [rightsValidationAttempted, setRightsValidationAttempted] = useState(false);
   const [uploadProgress, setUploadProgress] = useState(0);
   const [uploadStage, setUploadStage] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -1012,6 +1013,13 @@ export default function CreatorCourseWizard({
       return;
     }
 
+    if (step === checksStep && !rightsConfirmed) {
+      setSubmitError("");
+      setRightsValidationAttempted(true);
+      shakeDetailsPanel();
+      return;
+    }
+
     if (!canContinue) {
       const message = step === 0
         ? "Selecciona un archivo para continuar."
@@ -1026,6 +1034,7 @@ export default function CreatorCourseWizard({
       return;
     }
     setDetailsValidationAttempted(false);
+    setRightsValidationAttempted(false);
     setSubmitError("");
     if (step < steps.length - 1) setStep((current) => current + 1);
   }
@@ -1483,8 +1492,12 @@ export default function CreatorCourseWizard({
               </div>
             </div>
 
-            <label className={"flex cursor-pointer items-center gap-3 rounded-xl border px-4 py-3 transition-all " + (rightsConfirmed ? "border-[#4f9a64] bg-[#15251a]" : "border-[#414141] bg-[#111] hover:border-[#686868]")}>
-              <input type="checkbox" checked={rightsConfirmed} onChange={(event) => setRightsConfirmed(event.target.checked)} disabled={isSubmitting || Boolean(publishedStatus)} className="sr-only" />
+            <label className={"flex cursor-pointer items-center gap-3 rounded-xl border px-4 py-3 transition-all " + (rightsConfirmed ? "border-[#4f9a64] bg-[#15251a]" : rightsValidationAttempted ? "border-[#d95757] bg-[#211716] hover:border-[#f07878]" : "border-[#414141] bg-[#111] hover:border-[#686868]")}>
+              <input type="checkbox" checked={rightsConfirmed} onChange={(event) => {
+                const checked = event.target.checked;
+                setRightsConfirmed(checked);
+                if (checked) setRightsValidationAttempted(false);
+              }} disabled={isSubmitting || Boolean(publishedStatus)} aria-invalid={rightsValidationAttempted && !rightsConfirmed} className="sr-only" />
               <RightsCheckAnimation checked={rightsConfirmed} />
               <span className={"flex-1 text-xs leading-5 " + (rightsConfirmed ? "font-semibold text-[#d3e8d8]" : "text-[#c9c9c9]")}>
                 Confirmo que tengo los derechos o permisos necesarios para publicar este contenido y los documentos o imágenes que contiene.
@@ -1920,7 +1933,7 @@ export default function CreatorCourseWizard({
             aria-labelledby="creator-upload-title"
             className={
               "flex h-[min(790px,calc(100dvh-24px))] w-[min(1040px,calc(100vw-16px))] flex-col overflow-hidden rounded-[22px] border bg-[#080808] text-[#ededed] shadow-[0_30px_100px_rgba(0,0,0,.62)] transition-colors duration-150 sm:h-[min(790px,calc(100dvh-48px))] sm:w-[min(1040px,calc(100vw-40px))] " +
-              (step === 1 && detailsValidationAttempted && !detailsStepReady ? "border-[#d95757]" : "border-[#414141]")
+              ((step === 1 && detailsValidationAttempted && !detailsStepReady) || (step === checksStep && rightsValidationAttempted && !rightsConfirmed) ? "border-[#d95757]" : "border-[#414141]")
             }
           >
             <header className="flex h-[64px] shrink-0 items-center justify-between border-b border-[#292929] bg-[#080808] px-5 sm:px-7">

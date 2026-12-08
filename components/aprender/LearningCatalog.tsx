@@ -175,6 +175,14 @@ async function resolveExplorerCards(rows: ExplorerContent[]): Promise<ExplorerCa
   });
 }
 
+function formatExplorerTime(seconds: number): string {
+  if (!Number.isFinite(seconds) || seconds < 0) return "0:00";
+  const total = Math.floor(seconds);
+  const minutes = Math.floor(total / 60);
+  const remainder = total % 60;
+  return minutes + ":" + String(remainder).padStart(2, "0");
+}
+
 function ExplorerCardThumbnail({
   title,
   subject,
@@ -187,9 +195,20 @@ function ExplorerCardThumbnail({
   previewVideoUrl: string | null;
 }) {
   const containerRef = useRef<HTMLDivElement>(null);
+  const timelineRef = useRef<HTMLDivElement>(null);
+  const videoRef = useRef<HTMLVideoElement>(null);
+  const scrubPreviewRef = useRef<HTMLVideoElement>(null);
+  const scrubTargetRef = useRef(0);
+  const draggingRef = useRef(false);
   const [shouldLoadVideo, setShouldLoadVideo] = useState(false);
+  const [isHovered, setIsHovered] = useState(false);
   const [frameReady, setFrameReady] = useState(false);
   const [frameFailed, setFrameFailed] = useState(false);
+  const [duration, setDuration] = useState(0);
+  const [currentTime, setCurrentTime] = useState(0);
+  const [isScrubbing, setIsScrubbing] = useState(false);
+  const [scrubTime, setScrubTime] = useState(0);
+  const [scrubRatio, setScrubRatio] = useState(0);
 
   useEffect(() => {
     if (thumbnailUrl || !previewVideoUrl) return;
@@ -210,24 +229,136 @@ function ExplorerCardThumbnail({
     return () => observer.disconnect();
   }, [thumbnailUrl, previewVideoUrl]);
 
+  useEffect(() => {
+    const preview = scrubPreviewRef.current;
+    if (!preview || !isScrubbing || !Number.isFinite(scrubTime)) return;
+    if (preview.readyState < 1) return;
+    try {
+      if (Math.abs(preview.currentTime - scrubTime) > 0.18) preview.currentTime = scrubTime;
+    } catch {
+      // The preview remains on the most recent decoded frame until the next seek.
+    }
+  }, [scrubTime, isScrubbing]);
+
+  function beginPreview() {
+    setIsHovered(true);
+    if (!previewVideoUrl || frameFailed) return;
+    setShouldLoadVideo(true);
+    const video = videoRef.current;
+    if (video?.readyState && video.readyState >= 2) {
+      void video.play().catch(() => undefined);
+    }
+  }
+
+  function stopPreview() {
+    setIsHovered(false);
+    setIsScrubbing(false);
+    draggingRef.current = false;
+    const video = videoRef.current;
+    if (video) {
+      video.pause();
+      if (!thumbnailUrl && Number.isFinite(video.duration) && video.duration > 0) {
+        try {
+          video.currentTime = Math.min(1, Math.max(0, video.duration - 0.1));
+        } catch {
+          // Keep the last decoded frame if the browser is still resolving a seek.
+        }
+      }
+    }
+  }
+
+  function updateScrubPosition(clientX: number) {
+    const track = timelineRef.current;
+    const video = videoRef.current;
+    const total = video?.duration || duration;
+    if (!track || !Number.isFinite(total) || total <= 0) return;
+
+    const rect = track.getBoundingClientRect();
+    const ratio = Math.max(0, Math.min(1, (clientX - rect.left) / rect.width));
+    const target = ratio * total;
+    scrubTargetRef.current = target;
+    setScrubRatio(ratio);
+    setScrubTime(target);
+    setIsScrubbing(true);
+  }
+
+  function startScrub(event: React.PointerEvent<HTMLDivElement>) {
+    if (!previewVideoUrl || !duration) return;
+    event.preventDefault();
+    event.stopPropagation();
+    draggingRef.current = true;
+    event.currentTarget.setPointerCapture(event.pointerId);
+    updateScrubPosition(event.clientX);
+  }
+
+  function finishScrub(event: React.PointerEvent<HTMLDivElement>) {
+    event.preventDefault();
+    event.stopPropagation();
+    if (!draggingRef.current) return;
+    draggingRef.current = false;
+    const video = videoRef.current;
+    if (video && duration > 0) {
+      try {
+        video.currentTime = Math.min(duration, Math.max(0, scrubTargetRef.current));
+      } catch {
+        // The click remains on the timeline; playback resumes from the last valid seek.
+      }
+      if (isHovered) void video.play().catch(() => undefined);
+    }
+    setIsScrubbing(false);
+    if (event.currentTarget.hasPointerCapture(event.pointerId)) {
+      event.currentTarget.releasePointerCapture(event.pointerId);
+    }
+  }
+
+  function handleTimelineKey(event: React.KeyboardEvent<HTMLDivElement>) {
+    if (!previewVideoUrl || !duration) return;
+    let next = currentTime;
+    if (event.key === "ArrowLeft") next -= 5;
+    else if (event.key === "ArrowRight") next += 5;
+    else if (event.key === "Home") next = 0;
+    else if (event.key === "End") next = duration;
+    else return;
+    event.preventDefault();
+    event.stopPropagation();
+    if (videoRef.current) {
+      videoRef.current.currentTime = Math.max(0, Math.min(duration, next));
+      if (isHovered) void videoRef.current.play().catch(() => undefined);
+    }
+  }
+
+  const progress = duration > 0 ? Math.max(0, Math.min(100, (currentTime / duration) * 100)) : 0;
+  const previewLeft = Math.max(14, Math.min(86, scrubRatio * 100));
+
   return (
     <div
       ref={containerRef}
-      role="img"
+      role="group"
       aria-label={subject + ": " + title}
-      className="group/thumbnail relative aspect-video overflow-hidden bg-[#171a18]"
+      onPointerEnter={beginPreview}
+      onPointerLeave={() => {
+        if (!draggingRef.current) stopPreview();
+      }}
+      onFocus={beginPreview}
+      onBlur={(event) => {
+        if (!event.currentTarget.contains(event.relatedTarget as Node | null)) stopPreview();
+      }}
+      className="group/thumbnail relative aspect-video overflow-hidden rounded-[24px] bg-[#080808]"
     >
-      {thumbnailUrl ? (
+      {thumbnailUrl && (
         <Image
           src={thumbnailUrl}
           alt=""
           fill
           sizes="(min-width: 1280px) 33vw, (min-width: 640px) 50vw, 100vw"
           unoptimized
-          className="object-cover transition-transform duration-500 ease-out group-hover/thumbnail:scale-[1.045]"
+          className={"object-cover transition-opacity duration-150 " + (isHovered && frameReady ? "opacity-0" : "opacity-100")}
         />
-      ) : previewVideoUrl && shouldLoadVideo && !frameFailed ? (
+      )}
+
+      {previewVideoUrl && shouldLoadVideo && !frameFailed && (
         <video
+          ref={videoRef}
           src={previewVideoUrl}
           muted
           playsInline
@@ -236,37 +367,132 @@ function ExplorerCardThumbnail({
           aria-hidden="true"
           onLoadedMetadata={(event) => {
             const video = event.currentTarget;
-            if (Number.isFinite(video.duration) && video.duration > 0) {
+            setDuration(Number.isFinite(video.duration) ? video.duration : 0);
+            if (!thumbnailUrl && video.duration > 0) {
               try {
                 video.currentTime = Math.min(1, Math.max(0, video.duration - 0.1));
               } catch {
                 // Some codecs become seekable only after the first frame is decoded.
               }
             }
+            if (isHovered) void video.play().catch(() => undefined);
           }}
-          onLoadedData={() => setFrameReady(true)}
+          onLoadedData={(event) => {
+            setFrameReady(true);
+            if (isHovered) void event.currentTarget.play().catch(() => undefined);
+          }}
+          onCanPlay={(event) => {
+            if (isHovered) void event.currentTarget.play().catch(() => undefined);
+          }}
+          onSeeked={() => setFrameReady(true)}
+          onTimeUpdate={(event) => setCurrentTime(event.currentTarget.currentTime)}
+          onDurationChange={(event) => {
+            if (Number.isFinite(event.currentTarget.duration)) setDuration(event.currentTarget.duration);
+          }}
           onError={() => setFrameFailed(true)}
-          className={"absolute inset-0 h-full w-full object-cover transition-transform duration-500 ease-out group-hover/thumbnail:scale-[1.045] " + (frameReady ? "opacity-100" : "opacity-0")}
+          className={"absolute inset-0 h-full w-full object-cover " + (frameReady && (isHovered || !thumbnailUrl) ? "opacity-100" : "opacity-0")}
         />
-      ) : null}
+      )}
 
       {!thumbnailUrl && !frameReady && (
         <div className="absolute inset-0 bg-[#080808]" />
       )}
 
-      <div aria-hidden="true" className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/25 to-transparent transition-opacity duration-300 group-hover/thumbnail:from-black/95" />
-      <div className="absolute inset-x-0 bottom-0 p-3.5 text-white transition-transform duration-300 ease-out group-hover/thumbnail:-translate-y-1 sm:p-4">
+      <div
+        aria-hidden="true"
+        className={"absolute inset-0 bg-gradient-to-t from-black/90 via-black/25 to-transparent pointer-events-none " + (isHovered ? "opacity-100" : "opacity-90")}
+      />
+      <div className={"absolute inset-x-0 bottom-0 p-3.5 pb-5 text-white pointer-events-none sm:p-4 sm:pb-6 " + (isHovered && previewVideoUrl ? "bottom-3" : "")}>
         <p className="text-[9px] font-bold uppercase tracking-[.12em] text-white/80 sm:text-[10px]">
           {subject}
         </p>
-        <h3 className="mt-0.5 line-clamp-2 text-[14px] font-extrabold leading-snug text-white transition-[letter-spacing] duration-300 group-hover/thumbnail:tracking-[.01em] sm:text-[15px]">
+        <h3 className="mt-0.5 line-clamp-2 text-[14px] font-extrabold leading-snug text-white sm:text-[15px]">
           {title}
         </h3>
       </div>
+
+      {isHovered && previewVideoUrl && frameReady && duration > 0 && (
+        <>
+          {isScrubbing && (
+            <div
+              className="pointer-events-none absolute bottom-7 z-20 h-[78px] w-[132px] -translate-x-1/2 overflow-hidden rounded-lg border border-white/90 bg-[#080808] shadow-[0_4px_18px_rgba(0,0,0,.55)] sm:h-[90px] sm:w-[160px]"
+              style={{ left: previewLeft + "%" }}
+            >
+              <video
+                ref={scrubPreviewRef}
+                src={previewVideoUrl}
+                muted
+                playsInline
+                preload="metadata"
+                tabIndex={-1}
+                aria-hidden="true"
+                onLoadedMetadata={(event) => {
+                  const preview = event.currentTarget;
+                  try {
+                    preview.currentTime = Math.min(duration, Math.max(0, scrubTargetRef.current));
+                  } catch {
+                    // Wait for the next pointer position if this codec is not seekable yet.
+                  }
+                }}
+                className="h-full w-full object-cover"
+              />
+              <span className="absolute bottom-1 right-1 rounded bg-black/80 px-1.5 py-0.5 text-[10px] font-semibold tabular-nums text-white">
+                {formatExplorerTime(scrubTime)}
+              </span>
+            </div>
+          )}
+
+          <div
+            ref={timelineRef}
+            role="slider"
+            tabIndex={0}
+            aria-label="Vista previa del vídeo"
+            aria-valuemin={0}
+            aria-valuemax={Math.floor(duration)}
+            aria-valuenow={Math.floor(isScrubbing ? scrubTime : currentTime)}
+            aria-valuetext={formatExplorerTime(isScrubbing ? scrubTime : currentTime) + " de " + formatExplorerTime(duration)}
+            onPointerEnter={(event) => {
+              event.stopPropagation();
+              updateScrubPosition(event.clientX);
+            }}
+            onPointerMove={(event) => {
+              event.stopPropagation();
+              updateScrubPosition(event.clientX);
+            }}
+            onPointerLeave={(event) => {
+              event.stopPropagation();
+              if (!draggingRef.current) setIsScrubbing(false);
+            }}
+            onPointerDown={startScrub}
+            onPointerUp={finishScrub}
+            onPointerCancel={(event) => {
+              event.stopPropagation();
+              draggingRef.current = false;
+              setIsScrubbing(false);
+            }}
+            onClick={(event) => {
+              event.preventDefault();
+              event.stopPropagation();
+            }}
+            onKeyDown={handleTimelineKey}
+            className="absolute inset-x-3 bottom-2 z-30 flex h-4 cursor-pointer touch-none items-center outline-none"
+          >
+            <div className="relative h-[3px] w-full overflow-visible rounded-full bg-white/45 transition-[height] duration-100 group-hover/thumbnail:h-[5px]">
+              <div className="absolute inset-y-0 left-0 rounded-full bg-[#2788ff]" style={{ width: progress + "%" }} />
+              <div className="absolute -top-[3px] h-[9px] w-[9px] -translate-x-1/2 rounded-full bg-[#2788ff] shadow-[0_0_0_2px_rgba(0,0,0,.25)]" style={{ left: progress + "%" }} />
+              {isScrubbing && (
+                <div className="absolute inset-y-[-1px] left-0 rounded-full bg-[#2788ff]/55" style={{ width: scrubRatio * 100 + "%" }} />
+              )}
+            </div>
+          </div>
+          <span className="pointer-events-none absolute bottom-3 right-3 z-10 rounded bg-black/65 px-1.5 py-0.5 text-[9px] font-semibold tabular-nums text-white">
+            {formatExplorerTime(isScrubbing ? scrubTime : currentTime)} / {formatExplorerTime(duration)}
+          </span>
+        </>
+      )}
     </div>
   );
 }
-
 function LearningExplorerSection() {
   const [activeSubject, setActiveSubject] = useState<(typeof EXPLORER_SUBJECTS)[number]>("Todos");
   const [items, setItems] = useState<ExplorerCardItem[]>([]);

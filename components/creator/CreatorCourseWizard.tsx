@@ -972,6 +972,9 @@ export default function CreatorCourseWizard({
                     className="sr-only"
                   />
                 </label>
+                {contentType === "material" && (
+                  <p className="mt-5 text-[11px] text-[#929292]">PDF, DOC, DOCX, PPT, PPTX, XLS o XLSX · Máximo 15 MB</p>
+                )}
                 {fileError && <p role="alert" className="mt-4 max-w-lg text-xs font-semibold text-[#ff9d91]">{fileError}</p>}
               </div>
               <p className="mx-auto mt-5 max-w-[760px] text-center text-[10px] leading-5 text-[#919191]">

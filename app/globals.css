@@ -14786,6 +14786,9 @@ html:has(.peakscore-help-permissions)::-webkit-scrollbar-corner {
 .omx-subtitle-age-1 { opacity: .55; font-size: .93em; }
 .omx-subtitle-age-2 { opacity: .28; font-size: .88em; }
 @keyframes omx-subtitle-in { from { opacity: 0; transform: translateY(6px); } to { transform: none; } }
+.omx-countdown { display: inline-block; margin: 6px auto 0 !important; padding: 4px 14px !important; border-radius: 999px; background: #1f2937 !important; color: #fff; font: 700 18px/1.2 Inter, system-ui, sans-serif; font-variant-numeric: tabular-nums; letter-spacing: .02em; }
+.omx-countdown.is-low { background: #d4425a !important; animation: omx-pulse 1s ease-in-out infinite; }
+@keyframes omx-pulse { 50% { transform: scale(1.06); } }
 .omx-voice-missing { margin-top: 4px !important; font-size: 12px; color: #9a6b1e; }
 .omx-spoken { color: #1f1f1f; }
 .omx-pending { color: #9a968e; }

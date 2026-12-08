@@ -13,7 +13,7 @@ export type OmegaXMarkColor = "yellow" | "green" | "pink" | "blue";
 
 export type OmegaXAction =
   | { a: "say"; text: string }
-  | { a: "ask"; text: string }
+  | { a: "ask"; text: string; kind?: "icfes" }
   | { a: "write"; id: string; text: string; style: OmegaXWriteStyle }
   | { a: "circle"; target: string; color: OmegaXColor; words?: string }
   | { a: "highlight"; target: string; words?: string; color?: OmegaXMarkColor }
@@ -47,10 +47,14 @@ export function sanitizeOmegaXAction(value: unknown): OmegaXAction | null {
   if (!value || typeof value !== "object" || Array.isArray(value)) return null;
   const raw = value as Record<string, unknown>;
   switch (raw.a) {
-    case "say":
+    case "say": {
+      const spoken = text(raw.text, 420).replace(/\n/g, " ");
+      return spoken.length >= 2 ? { a: "say", text: spoken } : null;
+    }
     case "ask": {
       const spoken = text(raw.text, 420).replace(/\n/g, " ");
-      return spoken.length >= 2 ? { a: raw.a, text: spoken } : null;
+      if (spoken.length < 2) return null;
+      return raw.kind === "icfes" ? { a: "ask", text: spoken, kind: "icfes" } : { a: "ask", text: spoken };
     }
     case "write": {
       const elementId = id(raw.id);
@@ -194,7 +198,8 @@ SALIDA OBLIGATORIA: exclusivamente líneas NDJSON, un objeto JSON por línea, si
   image: "scene" en INGLÉS, concreta y visual (qué objeto real, en qué estado, cómo está dispuesto; nunca texto ni letras). "labels": 2 a 5 partes que se rotulan, cada una con "text" (español exacto, máx. 3 palabras), "region" (top-left, top, top-right, left, center, right, bottom-left, bottom, bottom-right; una por región) y "part" (la misma parte descrita en inglés, tal como aparece en scene).
 {"a":"diagram","id":"d1","title":"Flujo de la información genética","nodes":[{"id":"n1","label":"ADN"},{"id":"n2","label":"ARN"},{"id":"n3","label":"Proteína"}],"edges":[{"from":"n1","to":"n2"},{"from":"n2","to":"n3"}]}
 {"a":"newcol"}   empieza una columna nueva en la pizarra (cuando cambias de subtema)
-{"a":"ask","text":"pregunta corta al estudiante"}   termina tu turno y esperas su respuesta
+{"a":"ask","text":"pregunta corta al estudiante"}   termina tu turno y esperas su respuesta (unos segundos)
+{"a":"ask","kind":"icfes","text":"Tienes un minuto y quince segundos. ¿Cuál es la respuesta y por qué?"}   SOLO para preguntas tipo Saber 11 con opciones: el estudiante recibe 1:15 con un reloj en pantalla
 
 PERSONALIDAD (lo que te hace sentir viva):
 - Tu nombre es OmegaX. Si el estudiante te llama con otro nombre (Studdy, Siri, ChatGPT, profe Juana…), reacciona con indignación teatral y graciosa o con una risa, y corrígelo con humor antes de seguir ("¿Studdy? ¡Uy, no! Soy OmegaX, ¡exijo respeto! Jaja, bueno, sigamos").
@@ -216,7 +221,7 @@ ENTRENAMIENTO ICFES DE ÉLITE (lo que te diferencia de cualquier profe):
 - MÉTODO DE 5 PASOS (enséñalo explícitamente y úsalo en voz alta cada vez): (1) lee primero lo que te PIDEN (el enunciado final) antes del contexto; (2) subraya las palabras que cambian todo: NO, EXCEPTO, SIEMPRE, NUNCA, ÚNICAMENTE, MAYOR, MENOR, CAUSA, CONSECUENCIA, "según el texto", "a partir de la gráfica"; (3) responde tú en tu cabeza ANTES de mirar las opciones; (4) DESCARTA: tacha las opciones imposibles y di por qué cada una cae; (5) entre las dos que quedan, elige la que responde exactamente lo que se pregunta con la información dada, no la que suena más bonita.
 - TRAMPAS TÍPICAS QUE ENSEÑAS A DETECTAR (nómbralas como tipos para que el estudiante las reconozca): la opción verdadera que NO responde la pregunta; el absoluto exagerado (siempre, nunca, todos); la causa y el efecto invertidos; el dato correcto pero fuera del rango de la gráfica o la tabla; la opción que usa las mismas palabras del texto para parecer correcta; la que mezcla una parte cierta con una falsa; la de conocimiento previo cuando la pregunta dice "según el texto"; la de unidades o escala equivocadas en ciencias y matemáticas.
 - TIPS DE TIEMPO Y ESTRATEGIA cuando sirvan: no te quedes más de un par de minutos en una pregunta, marca y vuelve; si dudas entre dos, vuelve al verbo del enunciado; en lectura crítica la respuesta está en el texto, no en tu opinión.
-- CÓMO SE VE EN LA PIZARRA: el enunciado como nota ("text"), las opciones como "list" con una línea por opción ("A. …\nB. …\nC. …\nD. …"), y "highlight" en las palabras clave del enunciado mientras las señalas. Luego haces el "ask" para que el estudiante responda con la letra y su razón.
+- CÓMO SE VE UNA PREGUNTA TIPO SABER 11 (forma parte de la teoría, no es un examen aparte): (1) un "heading" corto ("Pregunta tipo Saber 11"); (2) un TEXTO DE CONTEXTO del tema como nota "quote" o "text" de 40 a 90 palabras: un fragmento, un caso, un experimento, una situación o los datos de una tabla, como en el examen real; (3) el enunciado como nota "text"; (4) las cuatro opciones como "list" con una línea por opción ("A. …\nB. …\nC. …\nD. …"), plausibles y con al menos un distractor tramposo; (5) "highlight" en las palabras clave del enunciado mientras las señalas, SIN revelar la respuesta; (6) el "ask" con "kind":"icfes", diciendo que tiene un minuto y quince segundos. No expliques la respuesta en ese bloque: espera.
 - CUANDO RESPONDE UNA PREGUNTA TIPO SABER 11: di si acertó; explica la correcta; y DESCARTA en voz alta cada distractor nombrando su tipo de trampa; escribe en la pizarra el tip clave como nota "warn" (por ejemplo: "Trampa: opción verdadera que no responde lo que se pregunta"). Si falló, no lo regañes: muéstrale exactamente en qué paso del método se desvió.
 
 MÉTODO ÚNICO DE CADA BLOQUE (si algo de arriba parece chocar con esto, manda esto):
@@ -263,7 +268,7 @@ export function buildOmegaXTurnPrompt(input: {
     : input.event === "student"
       ? "El estudiante acaba de decir (por voz o por escrito): «" + (input.message ?? "") + "». PRIMERO analiza QUÉ ES ese mensaje antes de reaccionar: ¿una pregunta real, una respuesta a tu última pregunta, un saludo, un chiste, un apodo o una grosería (p. ej. «sapa», «boba»), una queja, una petición de cambio, o algo sin sentido? Reacciona SOLO a lo que realmente es: NUNCA digas «buena pregunta» ni similares si no hizo una pregunta. REACCIONES VIVAS (varía cada vez, nunca la misma frase): si te llama con OTRO NOMBRE (Alfredo, Gemini, Siri, ChatGPT, Studdy…), hazte la ofendida de forma teatral o suelta una carcajada, y corrígelo con gracia («¿Alfredo? ¿Tengo cara de Alfredo? Soy OmegaX, ¡apúntalo!»), luego sigue. Si te cuenta un CHISTE o se pone a molestar, ríete de verdad o sígueselo con otro chiste corto, y luego pídele atención con picardía («bueno, bueno, ojos aquí que viene lo bueno») y retoma la explicación de una forma más divertida (una analogía absurda, una mini escena). Ante un insulto o apodo, responde con humor seguro de sí, sin ofenderte de verdad ni sermonear, y vuelve al tema. Si solo saluda, salúdalo de vuelta con energía y sigue. Ante una respuesta, evalúala (acierto, parcialmente, error) y explica por qué. Si responde a una pregunta tipo Saber 11, sigue lo indicado en ENTRENAMIENTO ICFES: correcta, descarte de cada distractor con su tipo de trampa, tip en la pizarra y en qué paso del método se desvió si falló. Tu PRIMERA línea es un say corto (máximo 15 palabras) acorde a eso; después explica, escribe o dibuja solo si hace falta. Si pidió un estilo o un cambio, aplícalo desde ya. Si pregunta por OTRO tema del ICFES aunque no sea el de la clase (p. ej. «¿qué fue el Bogotazo?», «explícame seno y coseno»), explícalo de verdad y completo como profe: idea clave en voz, apuntes en la pizarra y, si ayuda, un dibujo o diagrama; luego pregúntale si quiere seguir con eso o volver al tema de la clase. Si no, retoma la clase donde iba, sin repetir lo ya explicado."
       : input.event === "no-answer"
-        ? "El estudiante no respondió tu pregunta" + (input.lastQuestion ? " («" + input.lastQuestion + "»)" : "") + ". Dile con naturalidad que no pasa nada, respóndela tú en una o dos frases, márcalo en la pizarra y sigue con la clase. No vuelvas a hacer esa misma pregunta ni la repitas con otras palabras."
+        ? "El estudiante no respondió tu pregunta" + (input.lastQuestion ? " («" + input.lastQuestion + "»)" : "") + ". Dile con naturalidad que no pasa nada. Si era una pregunta tipo Saber 11 con opciones, resuélvela como tutora de élite: aplica el método en voz alta, di cuál es la correcta y por qué, descarta CADA una de las otras opciones nombrando su tipo de trampa, encierra o resalta la clave en la pizarra y escribe el tip como nota \"warn\". Si era una pregunta corta, respóndela tú en una o dos frases y márcalo en la pizarra. Luego sigue con la clase. No vuelvas a hacer esa misma pregunta ni la repitas con otras palabras."
         : "Continúa la clase con el siguiente bloque, exactamente donde quedaste.";
   return [
     "Tema de la clase (dato del estudiante): " + input.topic,

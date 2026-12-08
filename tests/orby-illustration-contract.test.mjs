@@ -356,3 +356,17 @@ test("elite ICFES training: method, traps, workshops in the lesson arc", async (
   // Deeper passes keep cycling through the workshops.
   assert.match(proto.omegaXLessonSection(proto.OMEGAX_LESSON_SECTIONS.length + 4), /TALLER ICFES 1/);
 });
+
+test("Saber 11 questions: context text, options, 1:15 visible clock, full explanation after", async () => {
+  const proto = await import(await compile("../lib/ai/omegax-stream-protocol.ts"));
+  const engine = (await readFile(new URL("../components/aprender/OmegaXStuddyClass.tsx", import.meta.url), "utf8")).replace(/\r\n?/g, "\n");
+  assert.deepEqual(proto.sanitizeOmegaXAction({ a: "ask", kind: "icfes", text: "¿Cuál es la respuesta?" }), { a: "ask", text: "¿Cuál es la respuesta?", kind: "icfes" });
+  assert.deepEqual(proto.sanitizeOmegaXAction({ a: "ask", kind: "otro", text: "¿Y tú qué crees?" }), { a: "ask", text: "¿Y tú qué crees?" });
+  assert.match(proto.OMEGAX_STREAM_SYSTEM_PROMPT, /TEXTO DE CONTEXTO del tema/);
+  assert.match(engine, /const ICFES_ANSWER_SECONDS = 75;/);
+  assert.match(engine, /role="timer"/);
+  // The clock stops while paused; answering ends it.
+  assert.match(engine, /if \(pausedRef\.current\) return;\n\s+\/\/ Still typing/);
+  const noAnswer = proto.buildOmegaXTurnPrompt({ topic: "x", title: "x", event: "no-answer", transcript: "", board: "" });
+  assert.match(noAnswer, /descarta CADA una de las otras opciones/);
+});

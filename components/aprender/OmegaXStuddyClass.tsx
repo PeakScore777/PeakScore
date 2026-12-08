@@ -42,6 +42,8 @@ type BoardElement = {
 const CHAR_MS = 42;
 const TITLE_CHAR_MS = 40;
 const ANSWER_WAIT_MS = 10_000;
+/** Time to answer a Saber 11 style question (1:15, as requested). */
+const ICFES_ANSWER_SECONDS = 75;
 const TYPING_GRACE_MS = 4_000;
 const START_SPEECH_AFTER_MS = 700;
 /** Quiet time after the student's last keystroke/word before the teacher replies. */
@@ -128,6 +130,8 @@ export default function OmegaXStuddyClass({
   const [subtitles, setSubtitles] = useState<SubtitleLine[]>([]);
   /** The last line had no audio from any Gemini voice (shown, never hidden). */
   const [voiceMissing, setVoiceMissing] = useState(false);
+  /** Seconds left to answer a Saber 11 question (null when no clock is running). */
+  const [countdown, setCountdown] = useState<number | null>(null);
   const [paused, setPaused] = useState(false);
   const [muted, setMuted] = useState(false);
   const [micOn, setMicOn] = useState(false);
@@ -631,8 +635,13 @@ export default function OmegaXStuddyClass({
   }, [boardSummary, prefetchVoice, title, topic, wake]);
 
   const clearAnswerTimer = useCallback(() => {
-    if (answerTimerRef.current !== null) window.clearTimeout(answerTimerRef.current);
+    if (answerTimerRef.current !== null) {
+      // The same id space serves the short timeout and the Saber 11 clock.
+      window.clearTimeout(answerTimerRef.current);
+      window.clearInterval(answerTimerRef.current);
+    }
     answerTimerRef.current = null;
+    setCountdown(null);
   }, []);
 
   /**
@@ -769,8 +778,29 @@ export default function OmegaXStuddyClass({
             lastSpeechRef.current = speak(action.text, audioCacheRef.current.get(action));
             await lastSpeechRef.current;
             if (generation !== generationRef.current) break;
-            setStatus("Te toca: responde con el micrófono o escribiendo");
             clearAnswerTimer();
+            if (action.kind === "icfes") {
+              // Saber 11 question: 1:15 on a visible clock. The clock stops
+              // while the class is paused; answering at any moment ends it.
+              setStatus("Te toca: responde con la letra y por qué (micrófono o escribiendo)");
+              let remaining = ICFES_ANSWER_SECONDS;
+              setCountdown(remaining);
+              answerTimerRef.current = window.setInterval(() => {
+                if (awaitingAnswerRef.current !== action.text) { clearAnswerTimer(); return; }
+                if (pausedRef.current) return;
+                // Still typing in the last seconds: do not cut the student off.
+                if (remaining <= 1 && Date.now() - lastTypedAtRef.current < TYPING_GRACE_MS) return;
+                remaining -= 1;
+                setCountdown(remaining);
+                if (remaining > 0) return;
+                clearAnswerTimer();
+                setStatus("");
+                void requestBlock("no-answer");
+                awaitingAnswerRef.current = null;
+              }, 1_000);
+              break;
+            }
+            setStatus("Te toca: responde con el micrófono o escribiendo");
             const armAnswerTimer = (delay: number) => {
             answerTimerRef.current = window.setTimeout(() => {
               answerTimerRef.current = null;
@@ -1100,6 +1130,11 @@ export default function OmegaXStuddyClass({
             ) : null;
           })}
         </div>
+        {countdown !== null ? (
+          <p className={"omx-countdown" + (countdown <= 15 ? " is-low" : "")} role="timer" aria-label={"Tiempo para responder: " + countdown + " segundos"}>
+            {Math.floor(countdown / 60)}:{String(countdown % 60).padStart(2, "0")}
+          </p>
+        ) : null}
         {voiceMissing ? <p className="omx-voice-missing">Sin voz en esta frase: sigue el texto.</p> : null}
         {status ? <p className="omx-status">{status}</p> : null}
         {error ? <p className="omx-error">{error}</p> : null}

@@ -152,15 +152,22 @@ export default function CreatorContentActions({
     <>
       <style jsx>{`
         @keyframes ps-creator-like-impact {
-          0% { transform: scale(.55) rotate(-16deg); }
-          42% { transform: scale(1.32) rotate(9deg); }
-          68% { transform: scale(.92) rotate(-2deg); }
+          0% { transform: scale(.72) rotate(-12deg); }
+          38% { transform: scale(1.24) rotate(7deg); }
+          66% { transform: scale(.94) rotate(-2deg); }
           100% { transform: scale(1) rotate(0); }
         }
-        @keyframes ps-creator-like-ripple {
-          0% { transform: scale(.35); opacity: .72; }
-          75% { opacity: .2; }
-          100% { transform: scale(1.8); opacity: 0; }
+        @keyframes ps-creator-cap-rise {
+          0% { opacity: 0; transform: translate(-50%, 10px) scale(.55) rotate(-14deg); }
+          42% { opacity: 1; transform: translate(-50%, -8px) scale(1.1) rotate(7deg); }
+          72% { opacity: 1; transform: translate(-50%, -15px) scale(1) rotate(-2deg); }
+          100% { opacity: 0; transform: translate(-50%, -25px) scale(.9) rotate(0); }
+        }
+        @keyframes ps-creator-sad-rise {
+          0% { opacity: 0; transform: translate(-50%, 7px) scale(.55) rotate(10deg); }
+          38% { opacity: 1; transform: translate(-50%, -8px) scale(1.15) rotate(-8deg); }
+          68% { opacity: 1; transform: translate(-50%, -13px) scale(1) rotate(3deg); }
+          100% { opacity: 0; transform: translate(-50%, -24px) scale(.92) rotate(0); }
         }
         @keyframes ps-creator-count-arrive {
           0% { transform: translateY(5px); opacity: 0; }
@@ -168,14 +175,11 @@ export default function CreatorContentActions({
         }
         .creator-reaction-icon { position: relative; display: inline-flex; align-items: center; justify-content: center; }
         .creator-like-impact { animation: ps-creator-like-impact 390ms cubic-bezier(.18,.89,.32,1.35) both; }
-        .creator-like-impact::after {
-          content: ""; position: absolute; inset: -6px; border: 1.5px solid #70a987;
-          border-radius: 999px; pointer-events: none; animation: ps-creator-like-ripple 430ms ease-out both;
-        }
-        .creator-dislike-impact { animation: ps-creator-like-impact 330ms cubic-bezier(.18,.89,.32,1.25) both; }
+        .creator-cap-burst { animation: ps-creator-cap-rise 720ms cubic-bezier(.2,.75,.25,1) both; }
+        .creator-sad-burst { animation: ps-creator-sad-rise 650ms cubic-bezier(.2,.75,.25,1) both; }
         .creator-count-arrive { animation: ps-creator-count-arrive 180ms ease-out both; }
         @media (prefers-reduced-motion: reduce) {
-          .creator-like-impact, .creator-like-impact::after, .creator-dislike-impact, .creator-count-arrive { animation: none !important; }
+          .creator-like-impact, .creator-cap-burst, .creator-sad-burst, .creator-count-arrive { animation: none !important; }
         }
       `}</style>
 

@@ -879,6 +879,13 @@ export default function CreatorCourseWizard({
     (contentType === "course" ? courseName.trim() : materialFocus.trim())
   );
 
+  const videoOptimizationReady = contentType !== "course" || (
+    previewStatus === "ready" &&
+    preparedPreview?.chapterId === "main" &&
+    preparedPreview.sourceFile === videoFile
+  );
+  const detailsStepReady = detailsFieldsReady && videoOptimizationReady;
+
   function shakeDetailsPanel() {
     const panel = detailsPanelRef.current;
     if (!panel || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
@@ -905,7 +912,7 @@ export default function CreatorCourseWizard({
   }, []);
 
   function nextStep() {
-    if (step === 1 && !detailsFieldsReady) {
+    if (step === 1 && !detailsStepReady) {
       setSubmitError("");
       setDetailsValidationAttempted(true);
       shakeDetailsPanel();
@@ -1403,14 +1410,14 @@ export default function CreatorCourseWizard({
   const modalNextDisabled = isSubmitting || Boolean(publishedStatus);
 
   useEffect(() => {
-    if (step === 1 && detailsValidationAttempted && detailsFieldsReady) {
+    if (step === 1 && detailsValidationAttempted && detailsStepReady) {
       setDetailsValidationAttempted(false);
     }
-  }, [step, detailsValidationAttempted, detailsFieldsReady]);
+  }, [step, detailsValidationAttempted, detailsStepReady]);
 
   function renderModalFooter() {
     return (
-      <footer className="shrink-0 border-t border-[#3a3a3a] bg-[#202020] px-5 py-3 sm:px-7">
+      <footer className="shrink-0 border-t border-[#292929] bg-[#080808] px-5 py-3 sm:px-7">
         {isSubmitting && (
           <div className="mb-3" aria-live="polite">
             <div className="flex items-center justify-between gap-3 text-[11px] font-semibold text-[#d6e1ec]">
@@ -1456,11 +1463,11 @@ export default function CreatorCourseWizard({
             aria-modal="true"
             aria-labelledby="creator-upload-title"
             className={
-              "flex h-[min(790px,calc(100dvh-24px))] w-[min(1040px,calc(100vw-16px))] flex-col overflow-hidden rounded-[22px] border bg-[#202020] text-[#ededed] shadow-[0_30px_100px_rgba(0,0,0,.62)] transition-colors duration-150 sm:h-[min(790px,calc(100dvh-48px))] sm:w-[min(1040px,calc(100vw-40px))] " +
-              (step === 1 && detailsValidationAttempted && !detailsFieldsReady ? "border-[#d95757]" : "border-[#414141]")
+              "flex h-[min(790px,calc(100dvh-24px))] w-[min(1040px,calc(100vw-16px))] flex-col overflow-hidden rounded-[22px] border bg-[#080808] text-[#ededed] shadow-[0_30px_100px_rgba(0,0,0,.62)] transition-colors duration-150 sm:h-[min(790px,calc(100dvh-48px))] sm:w-[min(1040px,calc(100vw-40px))] " +
+              (step === 1 && detailsValidationAttempted && !detailsStepReady ? "border-[#d95757]" : "border-[#414141]")
             }
           >
-            <header className="flex h-[64px] shrink-0 items-center justify-between border-b border-[#3b3b3b] px-5 sm:px-7">
+            <header className="flex h-[64px] shrink-0 items-center justify-between border-b border-[#292929] bg-[#080808] px-5 sm:px-7">
               <div className="min-w-0">
                 <h1 id="creator-upload-title" className="truncate text-[17px] font-bold tracking-[-.02em] text-[#f5f5f5]">{step === 0 ? (contentType === "course" ? "Subir vídeos" : "Subir material") : (title.trim() || "Nuevo contenido")}</h1>
               </div>
@@ -1468,7 +1475,7 @@ export default function CreatorCourseWizard({
             </header>
 
             {step > 0 && (
-              <nav className="grid shrink-0 grid-cols-4 gap-4 border-b border-[#3a3a3a] px-5 py-3 sm:px-10" aria-label="Etapas de publicación">
+              <nav className="grid shrink-0 grid-cols-4 gap-4 border-b border-[#292929] bg-[#080808] px-5 py-3 sm:px-10" aria-label="Etapas de publicación">
                 {modalStepLabels.map((label, index) => {
                   const targetStep = index + 1;
                   const active = step === targetStep;
@@ -1483,7 +1490,7 @@ export default function CreatorCourseWizard({
               </nav>
             )}
 
-            <div className={step === 0 ? "min-h-0 flex-1 overflow-y-auto" : "min-h-0 flex-1 overflow-y-auto px-5 py-5 sm:px-8 sm:py-6"}>
+            <div className={step === 0 ? "creator-upload-scroll min-h-0 flex-1 overflow-y-auto bg-[#080808]" : "creator-upload-scroll min-h-0 flex-1 overflow-y-auto bg-[#080808] px-5 py-5 sm:px-8 sm:py-6"}>
               {step === 0 ? renderStageContent() : (
                 <div className="mx-auto max-w-[940px]">
                   <h2 className="mb-5 text-[23px] font-bold tracking-[-.04em] text-white">{steps[step]}</h2>
@@ -1532,7 +1539,7 @@ export default function CreatorCourseWizard({
                 <button type="button" onClick={closeFramePicker} disabled={isGeneratingFrames} aria-label="Cerrar selector de fotogramas" className="flex h-9 w-9 items-center justify-center rounded-lg text-[#c7c7c7] transition-colors hover:bg-[#353535] hover:text-white disabled:opacity-40"><X className="h-5 w-5" /></button>
               </header>
 
-              <div className="min-h-[150px] flex-1 overflow-y-auto px-5 py-6 sm:px-7">
+              <div className="creator-upload-scroll min-h-[150px] flex-1 overflow-y-auto bg-[#080808] px-5 py-6 sm:px-7">
                 {isGeneratingFrames ? (
                   <div className="flex min-h-[150px] flex-col items-center justify-center gap-3 text-center">
                     <LoaderCircle className="h-7 w-7 animate-spin text-[#a8c6e4]" />

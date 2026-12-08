@@ -68,6 +68,19 @@ testCase("student access options use the visibility-row pattern with a visible P
   assert.match(wizard, /peakscore-premium-border-shift/);
 });
 
+testCase("the premium date and time picker defaults to tomorrow at midnight in Bogota", () => {
+  assert.match(wizard, /const SCHEDULE_TIME_ZONE = "America\\/Bogota"/);
+  assert.match(wizard, /addDaysToDateInput\\(formatDateInputInTimeZone\\(new Date\\(\\)\\), 1\\)/);
+  assert.match(wizard, /const \\[scheduledTime, setScheduledTime\\] = useState\\("00:00"\\)/);
+  assert.match(wizard, /label: "Mañana"/);
+  assert.match(wizard, /label: "Pasado mañana"/);
+  assert.match(wizard, /role="dialog" aria-label="Seleccionar fecha de publicación"/);
+  assert.match(wizard, /role="dialog" aria-label="Seleccionar hora de publicación"/);
+  assert.match(wizard, /dateTimeInTimeZone\\(scheduledDate, scheduledTime, SCHEDULE_TIME_ZONE\\)/);
+  assert.match(wizard, /minimumScheduleDate = formatDateInputInTimeZone\\(new Date\\(Date\\.now\\(\\) \\+ 16 \\* 60 \\* 1000\\), SCHEDULE_TIME_ZONE\\)/);
+  assert.match(wizard, /Formato de 12 horas/);
+});
+
 testCase("Premium hides public visibility and scheduling choices behind a commercial-review flow", () => {
   assert.match(wizard, /\{access === "free" \? \([\s\S]*?Guardar o publicar[\s\S]*?Visibilidad del contenido/);
   assert.match(wizard, /access === "free" \? \([\s\S]*?Programar[\s\S]*?\) : \(/);

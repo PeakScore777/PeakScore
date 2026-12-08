@@ -55,7 +55,7 @@ function VideoFrameThumbnail({ src, alt, className = "" }: { src: string; alt: s
           }}
           onLoadedData={() => setReady(true)}
           onError={() => setFailed(true)}
-          className={"absolute inset-0 h-full w-full object-cover transition-opacity duration-200 " + (ready ? "opacity-100" : "opacity-0")}
+          className={"pointer-events-none absolute inset-0 h-full w-full object-cover transition-opacity duration-200 " + (ready ? "opacity-100" : "opacity-0")}
         />
       ) : (
         <span className="absolute inset-0 bg-[linear-gradient(135deg,#252525,#111)]" />
@@ -314,7 +314,7 @@ export default function PublishedCreatorContent({
                 <div className="space-y-3">
                   {recommendations.map((item) => (
                     <Link key={item.id} href={"/explorador/" + item.id} className="group flex min-w-0 gap-3 rounded-xl p-1.5 transition-colors hover:bg-[#f3f3f3]">
-                      <span className="block aspect-video w-[142px] shrink-0 overflow-hidden rounded-lg bg-[#171717]">
+                      <span className="relative block aspect-video w-[142px] shrink-0 overflow-hidden rounded-lg bg-[#171717]">
                         {item.thumbnailUrl ? (
                           <img src={item.thumbnailUrl} alt="" loading="lazy" decoding="async" className="h-full w-full object-cover transition-transform duration-200 group-hover:scale-[1.03]" />
                         ) : item.previewVideoUrl ? (

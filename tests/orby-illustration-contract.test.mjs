@@ -343,3 +343,16 @@ test("pace: calmer reading and ~3.25 s to copy a note before the next idea", asy
   assert.match(engine, /await waitForBoard\(COPY_PAUSE_MS, generation\);/);
   assert.match(voice, /ritmo PAUSADO de profesora/);
 });
+
+test("elite ICFES training: method, traps, workshops in the lesson arc", async () => {
+  const proto = await import(await compile("../lib/ai/omegax-stream-protocol.ts"));
+  const prompt = proto.OMEGAX_STREAM_SYSTEM_PROMPT;
+  assert.match(prompt, /MÉTODO DE 5 PASOS/);
+  assert.match(prompt, /la opción verdadera que NO responde la pregunta/);
+  assert.match(prompt, /nunca digas que son preguntas oficiales/);
+  const sections = proto.OMEGAX_LESSON_SECTIONS.join("\n");
+  assert.match(sections, /TALLER ICFES 1/);
+  assert.match(sections, /TALLER ICFES 2/);
+  // Deeper passes keep cycling through the workshops.
+  assert.match(proto.omegaXLessonSection(proto.OMEGAX_LESSON_SECTIONS.length + 4), /TALLER ICFES 1/);
+});

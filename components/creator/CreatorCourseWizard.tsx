@@ -541,11 +541,11 @@ export default function CreatorCourseWizard({
   useEffect(() => {
     if (!modalMode) return;
     const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape" && !isSubmitting) onClose?.();
+      if (event.key === "Escape" && !isSubmitting && !isGeneratingFrames) onClose?.();
     };
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [modalMode, isSubmitting, onClose]);
+  }, [modalMode, isSubmitting, isGeneratingFrames, onClose]);
 
   useEffect(() => {
     if (!modalMode) return;
@@ -799,11 +799,7 @@ export default function CreatorCourseWizard({
         throw new Error("El vídeo todavía no tiene una duración válida.");
       }
 
-      const safeEnd = Math.max(0.05, duration - Math.min(0.15, duration * 0.04));
-      const rawTimes = duration > 1.5
-        ? [duration * 0.2, duration * 0.5, duration * 0.8]
-        : [Math.min(0.08, safeEnd * 0.2), Math.min(duration * 0.5, safeEnd), safeEnd];
-      const times = rawTimes.map((time) => Math.max(0, Math.min(safeEnd, time)));
+      const times = [duration * 0.2, duration * 0.5, duration * 0.8];
 
       const canvas = document.createElement("canvas");
       const context = canvas.getContext("2d");
@@ -1403,7 +1399,7 @@ export default function CreatorCourseWizard({
         <div
           className="fixed inset-0 z-[9999] flex items-center justify-center bg-black/70 p-2 sm:p-5"
           onMouseDown={(event) => {
-            if (event.target === event.currentTarget && !isSubmitting) onClose?.();
+            if (event.target === event.currentTarget && !isSubmitting && !isGeneratingFrames) onClose?.();
           }}
         >
           <section role="dialog" aria-modal="true" aria-labelledby="creator-upload-title" className="flex h-[min(790px,calc(100dvh-24px))] w-[min(1040px,calc(100vw-16px))] flex-col overflow-hidden rounded-[22px] border border-[#414141] bg-[#202020] text-[#ededed] shadow-[0_30px_100px_rgba(0,0,0,.62)] sm:h-[min(790px,calc(100dvh-48px))] sm:w-[min(1040px,calc(100vw-40px))]">
@@ -1411,7 +1407,7 @@ export default function CreatorCourseWizard({
               <div className="min-w-0">
                 <h1 id="creator-upload-title" className="truncate text-[17px] font-bold tracking-[-.02em] text-[#f5f5f5]">{step === 0 ? (contentType === "course" ? "Subir vídeos" : "Subir material") : (title.trim() || "Nuevo contenido")}</h1>
               </div>
-              <button type="button" onClick={() => !isSubmitting && onClose?.()} disabled={isSubmitting} aria-label="Cerrar ventana" className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-[#c7c7c7] transition-colors hover:bg-[#333] hover:text-white disabled:opacity-40"><X className="h-5 w-5" /></button>
+              <button type="button" onClick={() => !isSubmitting && !isGeneratingFrames && onClose?.()} disabled={isSubmitting || isGeneratingFrames} aria-label="Cerrar ventana" className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-[#c7c7c7] transition-colors hover:bg-[#333] hover:text-white disabled:opacity-40"><X className="h-5 w-5" /></button>
             </header>
 
             {step > 0 && (

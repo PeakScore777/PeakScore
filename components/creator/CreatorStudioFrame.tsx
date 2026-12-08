@@ -1,11 +1,28 @@
+"use client";
+
+import { useState } from "react";
 import type { ReactNode } from "react";
+import CreatorCourseWizard from "./CreatorCourseWizard";
+import { CreatorStudioContext, type CreatorContentKind } from "./CreatorStudioContext";
 
 type Props = { children: ReactNode };
 
 export default function CreatorStudioFrame({ children }: Props) {
+  const [createType, setCreateType] = useState<CreatorContentKind | null>(null);
+
   return (
-    <div className="creator-studio-frame min-h-[calc(100dvh-76px)] bg-[#0f1010] text-[#edf1ed]">
-      {children}
-    </div>
+    <CreatorStudioContext.Provider value={{ openCreator: setCreateType }}>
+      <div className="creator-studio-frame min-h-[calc(100dvh-76px)] bg-[#0f1010] text-[#edf1ed]">
+        {children}
+      </div>
+      {createType && (
+        <CreatorCourseWizard
+          key={createType}
+          initialType={createType}
+          modalMode
+          onClose={() => setCreateType(null)}
+        />
+      )}
+    </CreatorStudioContext.Provider>
   );
 }

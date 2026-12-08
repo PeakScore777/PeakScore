@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { supabase } from "@/lib/supabase/browser";
@@ -200,6 +200,7 @@ function ExplorerCardThumbnail({
   const scrubPreviewRef = useRef<HTMLVideoElement>(null);
   const scrubTargetRef = useRef(0);
   const draggingRef = useRef(false);
+  const pointerLeftCardRef = useRef(false);
   const [shouldLoadVideo, setShouldLoadVideo] = useState(false);
   const [isHovered, setIsHovered] = useState(false);
   const [frameReady, setFrameReady] = useState(false);
@@ -241,6 +242,7 @@ function ExplorerCardThumbnail({
   }, [scrubTime, isScrubbing]);
 
   function beginPreview() {
+    pointerLeftCardRef.current = false;
     setIsHovered(true);
     if (!previewVideoUrl || frameFailed) return;
     setShouldLoadVideo(true);
@@ -282,7 +284,7 @@ function ExplorerCardThumbnail({
     setIsScrubbing(true);
   }
 
-  function startScrub(event: React.PointerEvent<HTMLDivElement>) {
+  function startScrub(event: PointerEvent<HTMLDivElement>) {
     if (!previewVideoUrl || !duration) return;
     event.preventDefault();
     event.stopPropagation();
@@ -291,7 +293,7 @@ function ExplorerCardThumbnail({
     updateScrubPosition(event.clientX);
   }
 
-  function finishScrub(event: React.PointerEvent<HTMLDivElement>) {
+  function finishScrub(event: PointerEvent<HTMLDivElement>) {
     event.preventDefault();
     event.stopPropagation();
     if (!draggingRef.current) return;
@@ -303,15 +305,16 @@ function ExplorerCardThumbnail({
       } catch {
         // The click remains on the timeline; playback resumes from the last valid seek.
       }
-      if (isHovered) void video.play().catch(() => undefined);
+      if (isHovered && !pointerLeftCardRef.current) void video.play().catch(() => undefined);
     }
     setIsScrubbing(false);
+    if (pointerLeftCardRef.current) stopPreview();
     if (event.currentTarget.hasPointerCapture(event.pointerId)) {
       event.currentTarget.releasePointerCapture(event.pointerId);
     }
   }
 
-  function handleTimelineKey(event: React.KeyboardEvent<HTMLDivElement>) {
+  function handleTimelineKey(event: KeyboardEvent<HTMLDivElement>) {
     if (!previewVideoUrl || !duration) return;
     let next = currentTime;
     if (event.key === "ArrowLeft") next -= 5;
@@ -337,7 +340,8 @@ function ExplorerCardThumbnail({
       aria-label={subject + ": " + title}
       onPointerEnter={beginPreview}
       onPointerLeave={() => {
-        if (!draggingRef.current) stopPreview();
+        if (draggingRef.current) pointerLeftCardRef.current = true;
+        else stopPreview();
       }}
       onFocus={beginPreview}
       onBlur={(event) => {

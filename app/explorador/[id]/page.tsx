@@ -39,16 +39,20 @@ export default async function ExplorerCreatorContentPage({
 
   if (contentError || !content) notFound();
 
-  const { data: communityProfile } = await supabase
-    .from("community_member_profiles")
-    .select("avatar_path")
-    .eq("user_id", content.owner_id)
-    .maybeSingle();
+  // Fetch the current video's main data concurrently instead of serial requests.
   const [
+    { data: communityProfile },
     { data: engagementRows },
     { data: recommendationRows },
     { count: commentCount },
+    { data: assetRows, error: assetError },
+    { data: chapterRows, error: chapterError },
   ] = await Promise.all([
+    supabase
+      .from("community_member_profiles")
+      .select("avatar_path")
+      .eq("user_id", content.owner_id)
+      .maybeSingle(),
     supabase.rpc("get_creator_content_engagement", { p_content_id: content.id }),
     supabase
       .from("creator_contents")
@@ -65,42 +69,58 @@ export default async function ExplorerCreatorContentPage({
       .select("id", { count: "exact", head: true })
       .eq("content_id", content.id)
       .eq("is_hidden", false),
+    supabase
+      .from("creator_content_assets")
+      .select("id,asset_type,object_path,original_filename")
+      .eq("content_id", content.id)
+      .eq("upload_status", "uploaded"),
+    content.content_type === "course"
+      ? supabase
+          .from("creator_content_chapters")
+          .select("id,title,sort_order,asset_id")
+          .eq("content_id", content.id)
+          .order("sort_order", { ascending: true })
+      : Promise.resolve({ data: [], error: null }),
   ]);
 
-  const engagement = Array.isArray(engagementRows) ? engagementRows[0] : engagementRows;
-  const viewCount = Number(engagement?.view_count ?? 0);
-  const creatorAvatarUrl = communityProfile?.avatar_path
-    ? supabase.storage.from("community-profile-avatars").getPublicUrl(communityProfile.avatar_path).data.publicUrl
-    : "/avatars/default-user.webp";
+  if (assetError || chapterError) notFound();
 
+  const engagement = Array.isArray(engagementRows) ? engagementRows[0] : engagementRows;
+  const assets = (assetRows ?? []) as AssetRow[];
+  const assetById = new Map(assets.map((asset) => [asset.id, asset]));
+  const chaptersRaw = (chapterRows ?? []) as ChapterRow[];
   const recommendationsRaw = recommendationRows ?? [];
   const recommendationIds = recommendationsRaw.map((item) => item.id);
-  const { data: recommendationAssets } = recommendationIds.length
-    ? await supabase
-        .from("creator_content_assets")
-        .select("content_id,object_path,created_at")
-        .eq("asset_type", "thumbnail")
-        .eq("upload_status", "uploaded")
-        .in("content_id", recommendationIds)
-        .order("created_at", { ascending: false })
-    : { data: [] };
 
-  const recommendationThumbnailById = new Map<string, string>();
+  // Fetch all recommendation thumbnail paths and first chapter references together.
+  const [
+    { data: recommendationAssets },
+    { data: recommendationChapters },
+  ] = await Promise.all([
+    recommendationIds.length
+      ? supabase
+          .from("creator_content_assets")
+          .select("content_id,object_path,created_at")
+          .eq("asset_type", "thumbnail")
+          .eq("upload_status", "uploaded")
+          .in("content_id", recommendationIds)
+          .order("created_at", { ascending: false })
+      : Promise.resolve({ data: [] }),
+    recommendationIds.length
+      ? supabase
+          .from("creator_content_chapters")
+          .select("content_id,asset_id,sort_order")
+          .in("content_id", recommendationIds)
+          .order("sort_order", { ascending: true })
+      : Promise.resolve({ data: [] }),
+  ]);
+
+  const recommendationThumbnailPathById = new Map<string, string>();
   for (const asset of recommendationAssets ?? []) {
-    if (recommendationThumbnailById.has(asset.content_id)) continue;
-    const { data: signed } = await supabase.storage
-      .from("creator-content")
-      .createSignedUrl(asset.object_path, 60 * 60);
-    if (signed?.signedUrl) recommendationThumbnailById.set(asset.content_id, signed.signedUrl);
+    if (!recommendationThumbnailPathById.has(asset.content_id)) {
+      recommendationThumbnailPathById.set(asset.content_id, asset.object_path);
+    }
   }
-
-  const { data: recommendationChapters } = recommendationIds.length
-    ? await supabase
-        .from("creator_content_chapters")
-        .select("content_id,asset_id,sort_order")
-        .in("content_id", recommendationIds)
-        .order("sort_order", { ascending: true })
-    : { data: [] };
 
   const firstChapterAssetByContent = new Map<string, string>();
   for (const chapter of recommendationChapters ?? []) {
@@ -109,7 +129,7 @@ export default async function ExplorerCreatorContentPage({
     }
   }
 
-  const recommendationVideoAssetIds = Array.from(firstChapterAssetByContent.values());
+  const recommendationVideoAssetIds = Array.from(new Set(firstChapterAssetByContent.values()));
   const { data: recommendationVideoAssets } = recommendationVideoAssetIds.length
     ? await supabase
         .from("creator_content_assets")
@@ -126,67 +146,56 @@ export default async function ExplorerCreatorContentPage({
     if (objectPath) recommendationVideoPathByContent.set(contentId, objectPath);
   }
 
+  const materialAsset = assets.find((asset) => asset.asset_type === "material_file");
+  const thumbnailAsset = assets.find((asset) => asset.asset_type === "thumbnail");
+
+  // Sign every image/video path in one Storage request so the right rail is ready together.
+  const allObjectPaths = Array.from(new Set([
+    ...assets.map((asset) => asset.object_path),
+    ...recommendationThumbnailPathById.values(),
+    ...recommendationVideoPathByContent.values(),
+  ]));
+  const { data: signedFiles } = allObjectPaths.length
+    ? await supabase.storage.from("creator-content").createSignedUrls(allObjectPaths, 60 * 60)
+    : { data: [] };
+
+  const signedUrlByPath = new Map<string, string>();
+  (signedFiles ?? []).forEach((file, index) => {
+    const objectPath = file.path || allObjectPaths[index];
+    if (file.signedUrl && objectPath) signedUrlByPath.set(objectPath, file.signedUrl);
+  });
+
+  const chapters = chaptersRaw.map((chapter) => {
+    const asset = assetById.get(chapter.asset_id);
+    return {
+      id: chapter.id,
+      title: chapter.title,
+      sort_order: chapter.sort_order,
+      signedUrl: asset ? signedUrlByPath.get(asset.object_path) ?? null : null,
+    };
+  });
+
+  const creatorAvatarUrl = communityProfile?.avatar_path
+    ? supabase.storage.from("community-profile-avatars").getPublicUrl(communityProfile.avatar_path).data.publicUrl
+    : "/avatars/default-user.webp";
+
   const recommendations = await Promise.all(recommendationsRaw.map(async (item) => {
-    const [{ data: engagementResult }, videoSigned] = await Promise.all([
-      supabase.rpc("get_creator_content_engagement", { p_content_id: item.id }),
-      recommendationVideoPathByContent.has(item.id)
-        ? supabase.storage.from("creator-content").createSignedUrl(recommendationVideoPathByContent.get(item.id)!, 60 * 60)
-        : Promise.resolve({ data: null, error: null }),
-    ]);
+    const { data: engagementResult } = await supabase.rpc("get_creator_content_engagement", {
+      p_content_id: item.id,
+    });
     const stats = Array.isArray(engagementResult) ? engagementResult[0] : engagementResult;
+    const thumbnailPath = recommendationThumbnailPathById.get(item.id);
+    const videoPath = recommendationVideoPathByContent.get(item.id);
     return {
       id: item.id,
       title: item.title,
       creatorName: item.creator_name || "Profesor PeakScore",
       viewCount: Number(stats?.view_count ?? 0),
       likeCount: Number(stats?.like_count ?? 0),
-      thumbnailUrl: recommendationThumbnailById.get(item.id) ?? null,
-      previewVideoUrl: videoSigned.data?.signedUrl ?? null,
+      thumbnailUrl: thumbnailPath ? signedUrlByPath.get(thumbnailPath) ?? null : null,
+      previewVideoUrl: videoPath ? signedUrlByPath.get(videoPath) ?? null : null,
     };
   }));
-
-  const { data: assetRows, error: assetError } = await supabase
-    .from("creator_content_assets")
-    .select("id,asset_type,object_path,original_filename")
-    .eq("content_id", content.id)
-    .eq("upload_status", "uploaded");
-
-  if (assetError) notFound();
-  const assets = (assetRows ?? []) as AssetRow[];
-  const assetById = new Map(assets.map((asset) => [asset.id, asset]));
-
-  const signPath = async (path: string) => {
-    const { data, error } = await supabase.storage
-      .from("creator-content")
-      .createSignedUrl(path, 60 * 60);
-    return error ? null : data.signedUrl;
-  };
-
-  let chapters: Array<{ id: string; title: string; sort_order: number; signedUrl: string | null }> = [];
-  if (content.content_type === "course") {
-    const { data: chapterRows, error: chapterError } = await supabase
-      .from("creator_content_chapters")
-      .select("id,title,sort_order,asset_id")
-      .eq("content_id", content.id)
-      .order("sort_order", { ascending: true });
-
-    if (chapterError) notFound();
-    const rows = (chapterRows ?? []) as ChapterRow[];
-    chapters = await Promise.all(rows.map(async (chapter) => {
-      const asset = assetById.get(chapter.asset_id);
-      return {
-        id: chapter.id,
-        title: chapter.title,
-        sort_order: chapter.sort_order,
-        signedUrl: asset ? await signPath(asset.object_path) : null,
-      };
-    }));
-  }
-
-  const materialAsset = assets.find((asset) => asset.asset_type === "material_file");
-  const thumbnail = assets.find((asset) => asset.asset_type === "thumbnail");
-  const materialUrl = materialAsset ? await signPath(materialAsset.object_path) : null;
-  const thumbnailUrl = thumbnail ? await signPath(thumbnail.object_path) : null;
 
   return (
     <PublishedCreatorContent
@@ -196,7 +205,7 @@ export default async function ExplorerCreatorContentPage({
         viewerId: user.id,
         commentCount: commentCount ?? 0,
         creatorAvatarUrl,
-        viewCount: viewCount ?? 0,
+        viewCount: Number(engagement?.view_count ?? 0),
         publishedAt: content.published_at,
         likeCount: Number(engagement?.like_count ?? 0),
         dislikeCount: Number(engagement?.dislike_count ?? 0),
@@ -204,7 +213,6 @@ export default async function ExplorerCreatorContentPage({
         viewerReaction: engagement?.viewer_reaction ?? null,
         isFollowing: Boolean(engagement?.is_following),
         isOwnContent: user.id === content.owner_id,
-
         title: content.title,
         description: content.description,
         subject: content.subject,
@@ -218,8 +226,8 @@ export default async function ExplorerCreatorContentPage({
         publication_status: content.publication_status as "private" | "scheduled" | "published" | "pending_review",
       }}
       chapters={chapters}
-      materialUrl={materialUrl}
-      thumbnailUrl={thumbnailUrl}
+      materialUrl={materialAsset ? signedUrlByPath.get(materialAsset.object_path) ?? null : null}
+      thumbnailUrl={thumbnailAsset ? signedUrlByPath.get(thumbnailAsset.object_path) ?? null : null}
       materialFilename={materialAsset?.original_filename ?? null}
       recommendations={recommendations}
     />

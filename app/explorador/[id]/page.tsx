@@ -33,11 +33,40 @@ export default async function ExplorerCreatorContentPage({
 
   const { data: content, error: contentError } = await supabase
     .from("creator_contents")
-    .select("id,title,description,subject,content_type,creator_name,course_name,material_type,material_topic,publication_status,access_type,visibility")
+    .select("id,owner_id,title,description,subject,content_type,creator_name,course_name,material_type,material_topic,publication_status,access_type,visibility,published_at")
     .eq("id", id)
     .maybeSingle();
 
   if (contentError || !content) notFound();
+
+  const [{ data: communityProfile }, viewInsert] = await Promise.all([
+    supabase
+      .from("community_member_profiles")
+      .select("avatar_path")
+      .eq("user_id", content.owner_id)
+      .maybeSingle(),
+    user.id !== content.owner_id
+      && content.publication_status === "published"
+      && content.access_type === "free"
+      && content.visibility !== "private"
+      ? supabase.from("creator_content_views").upsert(
+          { content_id: content.id, viewer_id: user.id },
+          { onConflict: "content_id,viewer_id", ignoreDuplicates: true },
+        )
+      : Promise.resolve({ error: null }),
+  ]);
+
+  // View tracking is best-effort: the page remains available if the counter
+  // table is temporarily unavailable.
+  void viewInsert;
+  const { count: viewCount } = await supabase
+    .from("creator_content_views")
+    .select("content_id", { count: "exact", head: true })
+    .eq("content_id", content.id);
+
+  const creatorAvatarUrl = communityProfile?.avatar_path
+    ? supabase.storage.from("community-profile-avatars").getPublicUrl(communityProfile.avatar_path).data.publicUrl
+    : "/avatars/default-user.webp";
 
   const { data: assetRows, error: assetError } = await supabase
     .from("creator_content_assets")
@@ -86,6 +115,9 @@ export default async function ExplorerCreatorContentPage({
     <PublishedCreatorContent
       content={{
         id: content.id,
+        creatorAvatarUrl,
+        viewCount: viewCount ?? 0,
+        publishedAt: content.published_at,
         title: content.title,
         description: content.description,
         subject: content.subject,

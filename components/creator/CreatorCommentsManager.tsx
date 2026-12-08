@@ -282,7 +282,7 @@ export default function CreatorCommentsManager({ item, onClose }: Props) {
                 decoding="async"
                 className="mb-4 h-auto max-h-[210px] w-[min(220px,60vw)] object-contain"
               />
-              <h2 className="text-sm font-bold text-[#dedede]">{filter === "hidden" ? "No hay comentarios ocultos" : filter === "unanswered" ? "Todo está respondido" : "Todavía no hay comentarios"}</h2>
+              <h2 className={"text-sm font-bold text-[#dedede] " + (filter === "unanswered" ? "relative -left-2" : "")}>{filter === "hidden" ? "No hay comentarios ocultos" : filter === "unanswered" ? "Todo está respondido" : "Todavía no hay comentarios"}</h2>
             </div>
           ) : (
             <div className="divide-y divide-[#252c26]">

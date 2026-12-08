@@ -34,7 +34,7 @@ function VideoFrameThumbnail({ src, alt, className = "" }: { src: string; alt: s
   const [failed, setFailed] = useState(false);
 
   return (
-    <span className={"relative block overflow-hidden bg-[#181818] " + className}>
+    <span role="img" aria-label={alt} className={"relative block overflow-hidden bg-[#181818] " + className}>
       {!failed ? (
         <video
           src={src}
@@ -60,7 +60,7 @@ function VideoFrameThumbnail({ src, alt, className = "" }: { src: string; alt: s
       ) : (
         <span className="absolute inset-0 bg-[linear-gradient(135deg,#252525,#111)]" />
       )}
-      {!ready && <span className="absolute inset-0 animate-pulse bg-[linear-gradient(110deg,#171717_20%,#292929_38%,#171717_56%)] bg-[length:200%_100%]" />}
+      {!ready && !failed && <span className="absolute inset-0 animate-pulse bg-[linear-gradient(110deg,#171717_20%,#292929_38%,#171717_56%)] bg-[length:200%_100%]" />}
       <span className="absolute bottom-1 right-1 rounded bg-black/85 px-1.5 py-0.5 text-[9px] font-bold text-white">▶</span>
     </span>
   );
@@ -127,6 +127,7 @@ export default function PublishedCreatorContent({
   const [descriptionExpanded, setDescriptionExpanded] = useState(false);
   const [shouldAutoplayChapter, setShouldAutoplayChapter] = useState(false);
   const playerContainerRef = useRef<HTMLDivElement>(null);
+  const playerVideoRef = useRef<HTMLVideoElement>(null);
   const activeChapter = playable.find((chapter) => chapter.id === activeChapterId) ?? playable[0];
   const canInteract = content.publication_status === "published"
     && content.access_type === "free"
@@ -146,6 +147,7 @@ export default function PublishedCreatorContent({
                 {activeChapter?.signedUrl ? (
                   <video
                     key={activeChapter.id}
+                    ref={playerVideoRef}
                     src={activeChapter.signedUrl}
                     poster={thumbnailUrl ?? undefined}
                     controls
@@ -260,8 +262,12 @@ export default function PublishedCreatorContent({
                         key={chapter.id}
                         type="button"
                         onClick={() => {
-                          setActiveChapterId(chapter.id);
-                          setShouldAutoplayChapter(true);
+                          if (chapter.id === activeChapterId) {
+                            void playerVideoRef.current?.play().catch(() => undefined);
+                          } else {
+                            setActiveChapterId(chapter.id);
+                            setShouldAutoplayChapter(true);
+                          }
                           requestAnimationFrame(() => {
                             playerContainerRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
                           });

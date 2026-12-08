@@ -981,7 +981,7 @@ export default function CreatorCourseWizard({
         )}
 
         {step === 1 && (
-          <div className={contentType === "course" ? "grid items-start gap-6 xl:grid-cols-[minmax(0,1.08fr)_minmax(300px,.92fr)]" : "grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(280px,.72fr)]"}>
+          <div className={contentType === "course" ? "grid items-start gap-6 lg:grid-cols-[minmax(0,1.08fr)_minmax(300px,.92fr)]" : "grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(280px,.72fr)]"}>
             <div className="min-w-0 space-y-5">
               <div>
                 <label htmlFor="creator-content-title" className="text-xs font-semibold text-[#c8d0ca]">{contentType === "course" ? "Título (obligatorio)" : "Título del material (obligatorio)"}</label>

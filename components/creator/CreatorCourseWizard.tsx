@@ -851,6 +851,23 @@ export default function CreatorCourseWizard({
   const checksStep = contentType === "course" ? 2 : 3;
   const visibilityStep = contentType === "course" ? 3 : 4;
 
+  const scheduledAtDate = scheduledDate && scheduledTime
+    ? new Date(scheduledDate + "T" + scheduledTime)
+    : null;
+  const scheduledAtIso = scheduledAtDate && Number.isFinite(scheduledAtDate.getTime())
+    ? scheduledAtDate.toISOString()
+    : null;
+  const scheduleReady = Boolean(
+    scheduledAtDate &&
+    Number.isFinite(scheduledAtDate.getTime()) &&
+    scheduledAtDate.getTime() >= Date.now() + 16 * 60 * 1000
+  );
+  const minimumScheduleDate = formatLocalDateInput(new Date(Date.now() + 16 * 60 * 1000));
+  const scheduleTimeZone = Intl.DateTimeFormat().resolvedOptions().timeZone || "hora local";
+  const visibilityStepReady = access === "premium"
+    ? Boolean(priceBand) && publicationTiming === "now"
+    : publicationTiming === "now" || (visibility !== "private" && scheduleReady);
+
   const canContinue = step === 0
     ? Boolean(selectedFile)
     : step === 1
@@ -858,7 +875,7 @@ export default function CreatorCourseWizard({
       : step === checksStep
         ? rightsConfirmed
         : step === visibilityStep
-          ? access === "free" || Boolean(priceBand)
+          ? visibilityStepReady
           : contentType === "material" && step === 2
             ? Boolean(materialType)
             : false;

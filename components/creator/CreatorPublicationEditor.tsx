@@ -202,8 +202,10 @@ export default function CreatorPublicationEditor({ item, onClose, onSaved }: Pro
     }
   }
 
-  async function uploadReplacementThumbnail(userId: string) {
-    if (!thumbnailFile) return;
+  async function uploadReplacementThumbnail(userId: string): Promise<string> {
+    if (!thumbnailFile) {
+      throw new Error("Selecciona una miniatura antes de guardarla.");
+    }
     const assetId = crypto.randomUUID();
     const filename = createFilename(thumbnailFile);
     const path = [userId, item.id, "thumbnail", assetId + "-" + filename].join("/");

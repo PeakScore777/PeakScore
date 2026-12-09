@@ -1147,6 +1147,62 @@ export default function CreatorDrive() {
         </div>
       )}
 
+      {deleteTarget && (
+        <div
+          className="fixed inset-0 z-[10070] flex items-center justify-center bg-black/75 p-4 backdrop-blur-[3px]"
+          onMouseDown={(event) => {
+            if (event.target === event.currentTarget && !deletingItem) setDeleteTarget(null);
+          }}
+        >
+          <section
+            role="alertdialog"
+            aria-modal="true"
+            aria-labelledby="creator-drive-delete-title"
+            aria-describedby="creator-drive-delete-description"
+            className="relative w-full max-w-[700px] rounded-[28px] border border-[#383838] bg-[#090909] px-7 py-8 text-white shadow-[0_25px_80px_rgba(0,0,0,.75)] sm:px-10 sm:py-10"
+          >
+            <button
+              type="button"
+              onClick={() => setDeleteTarget(null)}
+              disabled={deletingItem}
+              aria-label="Cerrar"
+              className="absolute right-5 top-5 inline-flex size-9 items-center justify-center rounded-full text-[#a4a4a4] transition hover:bg-white/[.07] hover:text-white disabled:opacity-40"
+            >
+              <X className="h-5 w-5" />
+            </button>
+            <h3 id="creator-drive-delete-title" className="max-w-[570px] pr-7 text-[27px] font-extrabold leading-[1.12] tracking-[-.035em] sm:text-[34px]">
+              {deleteTarget.type === "folder"
+                ? "¿De verdad quieres eliminar esta carpeta?"
+                : "¿De verdad quieres eliminar este archivo?"}
+            </h3>
+            <p id="creator-drive-delete-description" className="mt-6 max-w-[590px] text-base leading-7 text-[#a8a8a8] sm:text-[19px]">
+              {deleteTarget.type === "folder"
+                ? <>Se eliminarán la carpeta <span className="font-semibold text-[#dedede]">{deleteTarget.folder.name}</span>, sus minicarpeta y todos los PDF que contenga. No podrás recuperarlos después.</>
+                : <>Se eliminará <span className="font-semibold text-[#dedede]">{deleteTarget.file.original_filename}</span> de tu biblioteca. No podrás recuperarlo después.</>}
+            </p>
+            <footer className="mt-8 flex flex-col-reverse justify-end gap-3 sm:flex-row sm:gap-4">
+              <button
+                type="button"
+                onClick={() => setDeleteTarget(null)}
+                disabled={deletingItem}
+                className="inline-flex min-h-[54px] min-w-[160px] items-center justify-center rounded-full border border-[#424242] bg-[#202020] px-7 text-sm font-bold text-[#f0f0f0] transition hover:bg-[#2a2a2a] disabled:opacity-40"
+              >
+                Cancelar
+              </button>
+              <button
+                type="button"
+                onClick={() => void confirmDeleteTarget()}
+                disabled={deletingItem}
+                className="inline-flex min-h-[54px] min-w-[230px] items-center justify-center gap-3 rounded-full bg-[#e84b5b] px-7 text-sm font-extrabold text-white shadow-[0_8px_24px_rgba(232,75,91,.18)] transition hover:bg-[#f05665] disabled:cursor-wait disabled:opacity-65"
+              >
+                {deletingItem ? <LoaderCircle className="h-5 w-5 animate-spin" /> : <Trash2 className="h-5 w-5" />}
+                {deletingItem ? "Eliminando…" : deleteTarget.type === "folder" ? "Eliminar carpeta" : "Eliminar archivo"}
+              </button>
+            </footer>
+          </section>
+        </div>
+      )}
+
       {duplicateDialogOpen && (
         <div className="fixed inset-0 z-[10040] flex items-center justify-center bg-black/75 p-4 backdrop-blur-[3px]">
           <section role="dialog" aria-modal="true" aria-labelledby="creator-drive-upload-conflict-title" className="w-full max-w-[560px] overflow-hidden rounded-[22px] border border-[#393939] bg-[#151515] text-white shadow-[0_25px_80px_rgba(0,0,0,.7)]">
@@ -1266,22 +1322,24 @@ export default function CreatorDrive() {
         <aside
           aria-live="polite"
           aria-label="Estado de las subidas"
-          className="fixed bottom-4 right-4 z-[10050] w-[min(380px,calc(100vw-2rem))] overflow-hidden rounded-xl border border-[#393939] bg-[#171717] text-[#edf1ed] shadow-[0_18px_60px_rgba(0,0,0,.65)]"
+          className="fixed bottom-4 right-4 z-[10050] w-[min(380px,calc(100vw-2rem))] overflow-hidden rounded-xl border border-[#d8dde6] bg-[#f8fafd] text-[#202124] shadow-[0_12px_38px_rgba(0,0,0,.32)]"
         >
-          <header className="flex items-center justify-between gap-3 border-b border-[#303030] px-4 py-3">
+          <header className="flex items-center justify-between gap-3 px-4 py-3">
             <p className="text-sm font-semibold">
               {uploadPanelDone
-                ? uploadPanelError
-                  ? uploadCompleted > 0 ? "Subida completada con avisos" : "No se pudo completar la subida"
-                  : (uploadCompleted === 1 ? "1 subida completada" : uploadCompleted + " subidas completadas")
-                : (uploadTotal === 1 ? "Subiendo 1 elemento" : "Subiendo " + uploadTotal + " elementos")}
+                ? uploadWasCancelled
+                  ? "Subida cancelada"
+                  : uploadPanelError
+                    ? uploadCompleted > 0 ? "Subida completada con avisos" : "No se pudo completar la subida"
+                    : uploadCompleted === 1 ? "1 subida completada" : uploadCompleted + " subidas completadas"
+                : uploadTotal === 1 ? "Subiendo 1 elemento" : "Subiendo " + uploadTotal + " elementos"}
             </p>
             <div className="flex items-center gap-1">
               <button
                 type="button"
                 onClick={() => setUploadPanelExpanded((value) => !value)}
                 aria-label={uploadPanelExpanded ? "Contraer ventana de subidas" : "Expandir ventana de subidas"}
-                className="inline-flex size-7 items-center justify-center rounded-md text-[#b2bbb4] transition hover:bg-white/[.08] hover:text-white"
+                className="inline-flex size-7 items-center justify-center rounded-md text-[#5f6368] transition hover:bg-[#e8edf5]"
               >
                 {uploadPanelExpanded ? <ChevronDown className="h-4 w-4" /> : <ChevronUp className="h-4 w-4" />}
               </button>
@@ -1289,38 +1347,64 @@ export default function CreatorDrive() {
                 type="button"
                 onClick={() => setUploadPanelOpen(false)}
                 aria-label="Cerrar ventana de subidas"
-                className="inline-flex size-7 items-center justify-center rounded-md text-[#b2bbb4] transition hover:bg-white/[.08] hover:text-white"
+                className="inline-flex size-7 items-center justify-center rounded-md text-[#5f6368] transition hover:bg-[#e8edf5]"
               >
                 <X className="h-4 w-4" />
               </button>
             </div>
           </header>
           {uploadPanelExpanded && (
-            <div className="p-3">
-              <p className="mb-2 text-xs text-[#aeb8b0]">
-                {uploadPanelDone
-                  ? uploadPanelError || "Se completó la carga de tus documentos."
-                  : uploadProgress}
-              </p>
-              <div className="mb-3 h-1.5 overflow-hidden rounded-full bg-[#343434]">
-                <div
-                  className="h-full rounded-full bg-[#a6c9ad] transition-[width]"
-                  style={{ width: (uploadPanelDone ? 100 : uploadTotal ? (uploadCompleted / uploadTotal) * 100 : 0) + "%" }}
-                />
+            <>
+              <div className="flex items-center justify-between gap-3 border-y border-[#e0e5ed] bg-[#eef2f8] px-4 py-2">
+                <p className="min-w-0 truncate text-xs text-[#5f6368]">
+                  {uploadPanelDone
+                    ? uploadPanelError || (uploadWasCancelled ? "Se detuvo la carga." : "Se completó la subida.")
+                    : uploadStage}
+                </p>
+                {!uploadPanelDone && (
+                  <button
+                    type="button"
+                    onClick={cancelUpload}
+                    className="shrink-0 text-xs font-medium text-[#1a73e8] transition hover:text-[#1558b0] hover:underline"
+                  >
+                    Cancelar
+                  </button>
+                )}
               </div>
-              <div className="flex min-w-0 items-center gap-3 rounded-lg bg-[#202020] px-3 py-2">
+              <div className="flex min-w-0 items-center gap-3 px-4 py-3">
                 <PdfFileIcon />
                 <div className="min-w-0 flex-1">
-                  <p className="truncate text-xs font-semibold text-[#edf1ed]">{uploadCurrentFile}</p>
-                  <p className="mt-0.5 text-[10px] text-[#879189]">
-                    {uploadPanelDone ? uploadCompleted + " de " + uploadTotal + " completados" : "Subiendo…"}
+                  <p className="truncate text-xs font-medium text-[#3c4043]">{uploadCurrentFile}</p>
+                  <p className="mt-0.5 text-[10px] text-[#70757a]">
+                    Versión {uploadCurrentVersion} · {formatSize(uploadCurrentBytes)}
                   </p>
                 </div>
                 {uploadPanelDone
-                  ? <CheckCircle2 className={"h-4 w-4 shrink-0 " + (uploadPanelError ? "text-[#d7a56a]" : "text-[#83c58d]")} />
-                  : <LoaderCircle className="h-4 w-4 shrink-0 animate-spin text-[#c5cec7]" />}
+                  ? uploadWasCancelled
+                    ? <X className="h-4 w-4 shrink-0 text-[#8a9099]" />
+                    : uploadPanelError
+                      ? <X className="h-4 w-4 shrink-0 text-[#d34b4b]" />
+                      : <CheckCircle2 className="h-5 w-5 shrink-0 text-[#34a853]" />
+                  : uploadStage.startsWith("Subiendo")
+                    ? (
+                      <svg aria-label={uploadPercent + "%"} viewBox="0 0 24 24" className="h-5 w-5 shrink-0 -rotate-90">
+                        <circle cx="12" cy="12" r="9" fill="none" stroke="#dce2eb" strokeWidth="2.5" />
+                        <circle
+                          cx="12"
+                          cy="12"
+                          r="9"
+                          fill="none"
+                          stroke="#4285f4"
+                          strokeWidth="2.5"
+                          strokeLinecap="round"
+                          strokeDasharray={String(2 * Math.PI * 9)}
+                          strokeDashoffset={String(2 * Math.PI * 9 * (1 - uploadPercent / 100))}
+                        />
+                      </svg>
+                    )
+                    : <LoaderCircle className="h-4 w-4 shrink-0 animate-spin text-[#697586]" />}
               </div>
-            </div>
+            </>
           )}
         </aside>
       )}

@@ -169,7 +169,7 @@ test("los botones administran vídeos y material desde la lista de publicaciones
   assert.match(manager, /requestAnimationFrame\(\(\) => \{/);
   assert.match(videos, /requestAnimationFrame\(\(\) => \{/);
   assert.match(videos, /ModularCubeLoader/);
-  assert.match(videos, /const \[contentLoadingCount, setContentLoadingCount\] = useState\(0\)/);
+  assert.match(videos, /const \[contentLoadingCount, setContentLoadingCount\] = useState<number \| null>\(null\)/);
   assert.match(videos, /Array\.from\(\{ length: contentLoadingCount \}/);
   assert.match(videos, /thumbnailVisible && !imageLoaded && !thumbnailTimedOut/);
   assert.match(videos, /Date\.now\(\) \+ 2500/);

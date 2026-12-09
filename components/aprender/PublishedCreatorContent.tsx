@@ -91,6 +91,40 @@ function VideoFrameThumbnail({ src, alt, className = "", showDuration = true }: 
   );
 }
 
+const SPIRAL_DOTS = [
+  { top: 2, left: 22, size: 4, opacity: 0.28 },
+  { top: 6, left: 32, size: 5, opacity: 0.4 },
+  { top: 15, left: 38, size: 6, opacity: 0.55 },
+  { top: 27, left: 36, size: 7, opacity: 0.7 },
+  { top: 36, left: 27, size: 9, opacity: 0.88 },
+  { top: 37, left: 15, size: 10, opacity: 1 },
+  { top: 28, left: 5, size: 8, opacity: 0.78 },
+  { top: 16, left: 2, size: 6, opacity: 0.54 },
+] as const;
+
+function SpiralLoader({ label }: { label: string }) {
+  return (
+    <span role="status" aria-label={label} className="inline-flex items-center justify-center">
+      <span aria-hidden="true" className="relative size-12 animate-spin" style={{ animationDuration: "900ms" }}>
+        {SPIRAL_DOTS.map((dot, index) => (
+          <span
+            key={index}
+            className="absolute rounded-full bg-white"
+            style={{
+              top: dot.top,
+              left: dot.left,
+              width: dot.size,
+              height: dot.size,
+              opacity: dot.opacity,
+            }}
+          />
+        ))}
+      </span>
+      <span className="sr-only">{label}</span>
+    </span>
+  );
+}
+
 type CreatorVideoPlayerProps = {
   src: string;
   posterUrl: string | null;
@@ -116,6 +150,8 @@ function CreatorVideoPlayer({
   const scrubTargetRef = useRef(0);
   const draggingRef = useRef(false);
   const [playing, setPlaying] = useState(false);
+  const [isBuffering, setIsBuffering] = useState(true);
+  const autoPlayAttemptedRef = useRef(false);
   const [currentTime, setCurrentTime] = useState(0);
   const [duration, setDuration] = useState(0);
   const [volume, setVolume] = useState(1);
@@ -134,10 +170,10 @@ function CreatorVideoPlayer({
   }, [speed, videoRef]);
 
   useEffect(() => {
-    const video = videoRef.current;
-    if (!autoPlay || !video) return;
-    void video.play().catch(() => setPlaying(false));
-  }, [autoPlay, src, videoRef]);
+    autoPlayAttemptedRef.current = false;
+    setPlaying(false);
+    setIsBuffering(true);
+  }, [src]);
 
   useEffect(() => {
     const preview = scrubPreviewRef.current;
@@ -285,22 +321,50 @@ function CreatorVideoPlayer({
         src={src}
         poster={posterUrl ?? undefined}
         playsInline
-        preload="metadata"
+        preload="auto"
         autoPlay={autoPlay}
         onLoadedMetadata={(event) => setDuration(Number.isFinite(event.currentTarget.duration) ? event.currentTarget.duration : 0)}
         onDurationChange={(event) => setDuration(Number.isFinite(event.currentTarget.duration) ? event.currentTarget.duration : 0)}
+        onCanPlay={(event) => {
+          if (!autoPlay) {
+            setIsBuffering(false);
+            return;
+          }
+          if (autoPlayAttemptedRef.current) return;
+          autoPlayAttemptedRef.current = true;
+          void event.currentTarget.play().catch(() => {
+            setPlaying(false);
+            setIsBuffering(false);
+          });
+        }}
+        onWaiting={() => setIsBuffering(true)}
+        onStalled={() => setIsBuffering(true)}
+        onPlaying={() => {
+          setPlaying(true);
+          setIsBuffering(false);
+        }}
+        onError={() => setIsBuffering(false)}
         onTimeUpdate={(event) => {
           const video = event.currentTarget;
           setCurrentTime(video.currentTime);
           if (!video.paused && !video.seeking) onPlaybackProgress(video.currentTime);
         }}
         onPlay={() => { setPlaying(true); onPlay(); }}
-        onPause={() => setPlaying(false)}
+        onPause={() => {
+          setPlaying(false);
+          setIsBuffering(false);
+        }}
         onEnded={() => { setPlaying(false); onEnded(); }}
         onClick={togglePlayback}
         className="absolute inset-0 h-full w-full bg-black object-contain"
         aria-label="Reproductor de vídeo"
       />
+
+      {isBuffering && (
+        <div className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center bg-black/15">
+          <SpiralLoader label="Cargando vídeo..." />
+        </div>
+      )}
 
       <div className="pointer-events-none absolute inset-x-0 bottom-0 z-10 bg-gradient-to-t from-black/90 via-black/45 to-transparent px-3 pb-3 pt-10 sm:px-4 sm:pb-4">
         <div className="pointer-events-auto relative mb-1 h-6">
@@ -528,7 +592,7 @@ export default function PublishedCreatorContent({
   const [activeChapterId, setActiveChapterId] = useState(playable[0]?.id ?? "");
   const [descriptionExpanded, setDescriptionExpanded] = useState(false);
   const [viewCount, setViewCount] = useState(content.viewCount);
-  const [shouldAutoplayChapter, setShouldAutoplayChapter] = useState(initialAutoPlay);
+  const [shouldAutoplayChapter, setShouldAutoplayChapter] = useState(true);
   const playerContainerRef = useRef<HTMLDivElement>(null);
   const playerVideoRef = useRef<HTMLVideoElement>(null);
   const viewSessionIdRef = useRef<string | null>(null);

@@ -94,6 +94,24 @@ function DriveFolderIcon({ color, size = "h-5 w-5" }: { color: string; size?: st
   );
 }
 
+function PulsatingDots({ label }: { label: string }) {
+  const delays = ["0ms", "160ms", "320ms"];
+  return (
+    <div role="status" aria-live="polite" aria-label={label} className="flex flex-col items-center justify-center gap-2">
+      <span aria-hidden="true" className="flex items-center gap-2.5">
+        {delays.map((delay, index) => (
+          <span
+            key={delay}
+            style={{ animationDelay: delay, animationDuration: "900ms" }}
+            className={"animate-pulse rounded-full " + (index === 0 ? "h-3 w-3 bg-[#e2e2e2]" : "h-2.5 w-2.5 bg-[#858585]")}
+          />
+        ))}
+      </span>
+      <span className="text-[11px] font-medium text-[#858585]">{label}</span>
+    </div>
+  );
+}
+
 function PdfFileIcon() {
   return (
     <svg aria-hidden="true" viewBox="0 0 20 20" className="h-5 w-5 shrink-0">
@@ -1016,7 +1034,11 @@ export default function CreatorDrive() {
             <Plus className="h-4 w-4 text-[#f28b4b]" /> Crear nueva carpeta
           </button>
 
-          {rootFolders.length === 0 ? (
+          {loading ? (
+            <div className="flex min-h-[132px] items-center justify-center py-5">
+              <PulsatingDots label="Cargando carpetas..." />
+            </div>
+          ) : rootFolders.length === 0 ? (
             <div className="mt-7 flex flex-col items-center px-3 py-5 text-center">
               <Folder className="h-9 w-9 text-[#656d67]" strokeWidth={1.6} />
               <p className="mt-3 text-xs font-semibold text-[#c6cdc7]">Aún no hay carpetas</p>
@@ -1060,8 +1082,8 @@ export default function CreatorDrive() {
           {error && <p role="alert" className="mb-3 rounded-lg border border-[#633b3b] bg-[#241414] px-3 py-2 text-xs text-[#edaaaa]">{error}</p>}
 
           {loading ? (
-            <div className="flex min-h-[190px] items-center justify-center text-xs text-[#7d877f]">
-              <LoaderCircle className="mr-2 h-4 w-4 animate-spin" /> Cargando biblioteca…
+            <div className="flex min-h-[190px] items-center justify-center">
+              <PulsatingDots label="Cargando biblioteca..." />
             </div>
           ) : hasMainContent ? (
             <div className="w-full overflow-x-auto">

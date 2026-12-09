@@ -116,8 +116,9 @@ test("el canal muestra contenido y portadas reales de documentos del Drive en Ma
   assert.match(videos, /totalFreeVideos > CAROUSEL_ARROW_THRESHOLD/);
   assert.match(videos, /\.eq\("access_type", "free"\)/);
   assert.match(videos, /Gratuitos/);
-  assert.match(videos, /<h2 className="text-base font-extrabold text-\[#eef2ee\]">Videos<\/h2>/);
-  assert.match(videos, /<p className="mt-1 text-xs text-\[#919a93\]">Gratuitos<\/p>/);
+  assert.match(videos, /<h2 className="text-base font-extrabold text-\[#eef2ee\]">Gratuitos<\/h2>/);
+  assert.doesNotMatch(videos, /<h2[^>]*>Videos<\/h2>|<p[^>]*>Gratuitos<\/p>/);
+  assert.match(videos, /<h2 className="mb-4 text-base font-extrabold text-\[#eef2ee\]">Gratuitos<\/h2>/);
   assert.match(videos, /contentPageCount > contentPage/);
   assert.match(videos, /materialPageCount > materialPage/);
   assert.match(videos, /ChannelNextCard/);

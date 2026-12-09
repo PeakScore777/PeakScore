@@ -375,8 +375,7 @@ export default function CreatorChannelContent({ initialFilter = "all" }: { initi
             )}
 
             {filter !== "material" && (
-              <>
-            <div className="mt-1 overflow-x-auto">
+              <div className="mt-1 overflow-x-auto">
               <div className="min-w-[940px]">
                 <div className="grid grid-cols-[minmax(340px,2.1fr)_135px_180px_145px_130px_120px] items-center gap-4 border-b border-[#343937] px-4 py-3 text-[10px] font-semibold text-[#a5ada7]">
                   <span>Contenido</span>
@@ -455,10 +454,11 @@ export default function CreatorChannelContent({ initialFilter = "all" }: { initi
                     ))}
                   </div>
                 )}
+                </div>
               </div>
-            </div>
+            )}
 
-            {!loading && filtered.length > 0 && (
+            {filter !== "material" && !loading && filtered.length > 0 && (
               <div className="flex flex-wrap items-center justify-end gap-4 border-t border-[#343937] px-4 py-3 text-[11px] text-[#a2aaa4]">
                 <div className="flex items-center gap-2">
                   <span className="text-[10px] font-medium text-[#89948c]">Filas</span>
@@ -484,7 +484,6 @@ export default function CreatorChannelContent({ initialFilter = "all" }: { initi
                   <button type="button" onClick={() => setPage(pageCount - 1)} disabled={safePage >= pageCount - 1} aria-label="Última página" className="rounded p-2 hover:bg-[#252a26] disabled:opacity-30"><ArrowRight className="h-3.5 w-3.5" /></button>
                 </div>
               </div>
-              </>
             )}
           </div>
         </section>

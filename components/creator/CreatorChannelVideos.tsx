@@ -414,7 +414,6 @@ export default function CreatorChannelVideos() {
 
   const loadChannelItems = useCallback(async () => {
     setLoading(true);
-    setDocumentLoading(true);
     setContentError("");
     setDocumentError("");
 
@@ -642,7 +641,6 @@ export default function CreatorChannelVideos() {
     };
   }, [ownerId, materialPage]);
 
-  const effectiveMaterialPage = Math.min(materialPage, materialPageCount);
   const pageDocuments = documents;
 
   const visibleItems = useMemo(() => items.slice().sort((a, b) =>
@@ -676,7 +674,7 @@ export default function CreatorChannelVideos() {
       <div className="min-h-[280px] pt-6">
         {loading ? (
           mode === "material" ? (
-            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 2xl:grid-cols-5" aria-label="Cargando portadas de documentos">
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5" aria-label="Cargando portadas de documentos">
               {[0, 1, 2, 3, 4].map((key) => (
                 <div key={key} className="overflow-hidden rounded-xl border border-[#292929] bg-[#151515]">
                   <div className="aspect-[4/3] animate-pulse bg-[#242424] p-4">
@@ -687,17 +685,17 @@ export default function CreatorChannelVideos() {
               ))}
             </div>
           ) : (
-            <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-3" aria-label="Cargando vídeos">
-              {[0, 1, 2].map((key) => (
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5" aria-label="Cargando vídeos">
+              {[0, 1, 2, 3, 4].map((key) => (
                 <div key={key} className="animate-pulse">
-                  <div className="aspect-video rounded-[24px] bg-[#1d1d1d]" />
+                  <div className="aspect-video rounded-[18px] bg-[#1d1d1d]" />
                 </div>
               ))}
             </div>
           )
         ) : mode === "material" ? (
           documentLoading ? (
-            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 2xl:grid-cols-5" aria-label="Cargando portadas de documentos">
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5" aria-label="Cargando portadas de documentos">
               {[0, 1, 2, 3, 4].map((key) => (
                 <div key={key} className="overflow-hidden rounded-xl border border-[#292929] bg-[#151515]">
                   <div className="aspect-[4/3] animate-pulse bg-[#242424] p-4">
@@ -716,7 +714,7 @@ export default function CreatorChannelVideos() {
             </div>
           ) : (
             <>
-              <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 2xl:grid-cols-5">
+              <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
                 {pageDocuments.map((file) => (
                   <PdfDocumentCover key={file.id} file={file} onOpen={() => setActiveDocument(file)} />
                 ))}
@@ -727,7 +725,7 @@ export default function CreatorChannelVideos() {
                       setDocumentLoading(true);
                       setMaterialPage((page) => page + 1);
                     }}
-                    className="group flex min-h-[250px] flex-col items-center justify-center gap-3 rounded-xl border border-[#303030] bg-[#111111] transition hover:border-[#5a5a5a] hover:bg-[#171717] lg:min-h-[270px] 2xl:min-h-[285px]"
+                    className="group flex min-h-[225px] flex-col items-center justify-center gap-3 rounded-xl border border-[#303030] bg-[#111111] transition hover:border-[#5a5a5a] hover:bg-[#171717] xl:min-h-[250px] 2xl:min-h-[285px]"
                   />
                 )}
               </div>
@@ -745,7 +743,7 @@ export default function CreatorChannelVideos() {
               <h2 className="text-base font-extrabold text-[#eef2ee]">Gratuitos</h2>
               <p className="mt-1 text-xs text-[#919a93]">Videos gratuitos para tus estudiantes</p>
             </header>
-            <div className="grid grid-cols-2 gap-x-3 gap-y-5 sm:grid-cols-3 lg:grid-cols-4 2xl:grid-cols-5">
+            <div className="grid grid-cols-2 gap-x-3 gap-y-5 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
               {visibleItems.map((item) => (
                 <Link key={item.id} href={"/explorador/" + item.id} className="group block min-w-0">
                   <CreatorChannelThumbnail item={item} />

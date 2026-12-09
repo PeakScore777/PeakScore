@@ -241,7 +241,7 @@ export default function CreatorChannelContent({ initialFilter = "all" }: { initi
           <CreatorChannelVideos
             initialMode="material"
             managementMode
-            onUploadDocument={() => openCreator("material")}
+            onUploadDocument={() => openCreator("document")}
           />
         </section>
       </main>
@@ -389,7 +389,11 @@ export default function CreatorChannelContent({ initialFilter = "all" }: { initi
 
             {filter === "material" && (
               <div className="mt-0">
-                <CreatorDrive />
+                <CreatorChannelVideos
+                  initialMode="material"
+                  managementMode
+                  onUploadDocument={() => openCreator("document")}
+                />
               </div>
             )}
 

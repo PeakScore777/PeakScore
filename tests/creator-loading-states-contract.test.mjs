@@ -51,7 +51,7 @@ const creatorVideos = read("../components/creator/CreatorChannelVideos.tsx");
 
 test("Creator videos use the modular color cube and only show loading cards for real videos", () => {
   assert.match(creatorVideos, /ModularCubeLoader/);
-  assert.match(creatorVideos, /const \[contentLoadingCount, setContentLoadingCount\] = useState\(0\)/);
+  assert.match(creatorVideos, /const \[contentLoadingCount, setContentLoadingCount\] = useState<number \| null>\(null\)/);
   assert.match(creatorVideos, /const currentVideoCount = totalFreeVideos > CAROUSEL_ARROW_THRESHOLD/);
   assert.match(creatorVideos, /setContentLoadingCount\(currentVideoCount\)/);
   assert.match(creatorVideos, /Array\.from\(\{ length: contentLoadingCount \}/);
@@ -73,4 +73,22 @@ test("Material no simula tarjetas mientras consulta: muestra un solo loader y lu
   assert.match(creatorVideos, /mode === "material" \? \([\s\S]*?documentLoading \? \([\s\S]*?<ModularCubeLoader \/>/);
   assert.doesNotMatch(creatorVideos, /Cargando portadas de documentos/);
   assert.match(creatorVideos, /pageDocuments\.map\(\(file\)/);
+});
+
+test("Creator no muestra un cubo global mientras espera el conteo real de videos", () => {
+  assert.match(creatorVideos, /contentLoadingCount !== null && contentLoadingCount > 0 \?/);
+  assert.match(creatorVideos, /Array\.from\(\{ length: contentLoadingCount \}/);
+  assert.match(creatorVideos, /\) : null\s*\) : contentError/);
+  assert.doesNotMatch(
+    creatorVideos,
+    /role="status" aria-label="Cargando vídeos">\s*<ModularCubeLoader \/>/,
+  );
+});
+
+test("una miniatura lenta puede aparecer después del límite visual de 2,5 segundos", () => {
+  assert.match(creatorVideos, /thumbnailTimerRef\.current = window\.setTimeout/);
+  assert.match(creatorVideos, /setThumbnailTimedOut\(true\)/);
+  assert.match(creatorVideos, /\{displayedImageUrl \? \(/);
+  assert.doesNotMatch(creatorVideos, /displayedImageUrl && !thumbnailTimedOut/);
+  assert.match(creatorVideos, /!imageLoaded && !thumbnailTimedOut/);
 });

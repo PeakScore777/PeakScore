@@ -670,7 +670,7 @@ export default function CreatorPdfViewer({
     } catch {
       setAnnotationStatus("No se pudo guardar la copia local");
     }
-  }, [annotations, annotationsDirty, annotationsLoaded, fileId]);
+  }, [annotations, annotationsDirty, annotationsLoaded, fileId, viewerUserId]);
 
   const saveAnnotations = useCallback(async () => {
     if (!annotationsLoaded || !annotationsDirty || savingAnnotations) return;

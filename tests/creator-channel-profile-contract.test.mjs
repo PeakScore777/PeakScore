@@ -176,7 +176,7 @@ test("los botones administran vídeos y material desde la lista de publicaciones
   assert.match(videos, /const \[contentLoadingCount, setContentLoadingCount\] = useState<number \| null>\(null\)/);
   assert.match(videos, /Array\.from\(\{ length: contentLoadingCount \}/);
   assert.match(videos, /thumbnailVisible && !imageLoaded && !thumbnailTimedOut/);
-  assert.match(videos, /Date\.now\(\) \+ 2500/);
+  assert.match(videos, /const startThumbnailDeadline = \\(\\) => \\{[\\s\\S]*?setThumbnailTimedOut\\(true\\)[\\s\\S]*?\\}, 2500\\)/);
   assert.match(videos, /setThumbnailTimedOut\(true\)/);
   assert.match(videos, /timeoutId = window\.setTimeout\(\(\) => \{[\s\S]*?setCoverState\("error"\)[\s\S]*?\}, 2500\)/);
   assert.doesNotMatch(videos, /Cargando portadas de documentos/);

@@ -1080,9 +1080,8 @@ export default function CreatorDrive() {
   const hasMainContent = childFolders.length > 0 || visibleFiles.length > 0;
 
   return (
-    <section className="mt-6 overflow-visible rounded-[22px] border border-[#303030] bg-[#0d0d0d]" aria-labelledby="creator-drive-title">
+    <section className="mt-6 overflow-visible rounded-[22px] border border-[#303030] bg-[#0d0d0d]" aria-label="Materiales privados del profesor">
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-t-[22px] border-b border-[#2b2b2b] px-4 py-4 sm:px-5">
-        <h2 id="creator-drive-title" className="text-lg font-extrabold tracking-[-.025em] text-white">Biblioteca de documentos</h2>
         <div className="flex items-center gap-2">
           {selectedFolderId && (
             <>

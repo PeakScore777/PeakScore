@@ -41,7 +41,6 @@ type ChannelPublishedMaterial = {
   material_type: string;
   original_filename: string;
   mime_type: string;
-  view_count: number;
 };
 
 type CreatorContentAccess = "free" | "premium";
@@ -784,15 +783,9 @@ function ChannelPublishedMaterialCard({ item }: { item: ChannelPublishedMaterial
         </div>
       </div>
       <div className="mt-2 min-w-0 px-0.5">
-        <div className="flex min-w-0 items-center justify-between gap-2">
-          <h3 className="min-w-0 truncate text-[12px] font-bold text-[#eef2ee] group-hover:text-white" title={item.title}>
-            {item.title}
-          </h3>
-          <span className="inline-flex shrink-0 items-center gap-1 text-[10px] tabular-nums text-[#aeb7b0]" title={item.view_count + " vistas"}>
-            <Eye className="h-3.5 w-3.5" />
-            {item.view_count}
-          </span>
-        </div>
+        <h3 className="truncate text-[12px] font-bold text-[#eef2ee] group-hover:text-white" title={item.title}>
+          {item.title}
+        </h3>
         <p className="mt-1 truncate text-[10px] text-[#8d968f]">
           {item.subject} · {item.material_type}
         </p>
@@ -1076,25 +1069,16 @@ export default function CreatorChannelVideos() {
           return;
         }
 
-        const [
-          { data: assets, error: assetsError },
-          { data: metricRows, error: metricsError },
-        ] = await Promise.all([
-          supabase
-            .from("creator_content_assets")
-            .select("content_id,original_filename,mime_type,created_at")
-            .eq("owner_id", ownerId)
-            .eq("asset_type", "material_file")
-            .eq("upload_status", "uploaded")
-            .in("content_id", contentIds)
-            .order("created_at", { ascending: false }),
-          supabase.rpc("get_creator_content_public_metrics", { p_content_ids: contentIds }),
-        ]);
+        const { data: assets, error: assetsError } = await supabase
+          .from("creator_content_assets")
+          .select("content_id,original_filename,mime_type,created_at")
+          .eq("owner_id", ownerId)
+          .eq("asset_type", "material_file")
+          .eq("upload_status", "uploaded")
+          .in("content_id", contentIds)
+          .order("created_at", { ascending: false });
 
         if (assetsError) throw assetsError;
-        if (metricsError) {
-          console.warn("[CreatorChannelVideos] Could not load Premium material views.", metricsError);
-        }
         if (cancelled) return;
 
         const assetByContentId = new Map<string, {
@@ -1110,9 +1094,6 @@ export default function CreatorChannelVideos() {
           }
         }
 
-        const viewCountByContentId = new Map<string, number>(
-          (metricRows ?? []).map((metric) => [metric.content_id, Number(metric.view_count ?? 0)]),
-        );
         const publishedMaterials: ChannelPublishedMaterial[] = (rows ?? []).flatMap((row) => {
           const asset = assetByContentId.get(row.id);
           if (!asset) return [];
@@ -1123,7 +1104,6 @@ export default function CreatorChannelVideos() {
             material_type: row.material_type || "Material ICFES",
             original_filename: asset.original_filename,
             mime_type: asset.mime_type,
-            view_count: viewCountByContentId.get(row.id) ?? 0,
           }];
         });
         setPremiumMaterials((current) => premiumMaterialPage > 1 ? [...current, ...publishedMaterials.filter((item) => !current.some((existing) => existing.id === item.id))] : publishedMaterials);

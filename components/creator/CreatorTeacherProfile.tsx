@@ -102,25 +102,17 @@ export default function CreatorTeacherProfile({
         const userId = claimsData?.claims?.sub;
         if (claimsError || typeof userId !== "string" || !userId) return;
 
-        const [profileResult, communityProfileResult] = await Promise.all([
-          supabase
-            .from("profiles")
-            .select("full_name,email,avatar_url,profile_banner_url,profile_bio,created_at")
-            .eq("id", userId)
-            .maybeSingle()
-            .abortSignal(AbortSignal.timeout(1200)),
-          supabase
-            .from("community_member_profiles")
-            .select("account_name")
-            .eq("user_id", userId)
-            .maybeSingle()
-            .abortSignal(AbortSignal.timeout(1200)),
-        ]);
+        const { data: profileRow } = await supabase
+          .from("profiles")
+          .select("full_name,email,avatar_url,profile_banner_url,profile_bio,created_at")
+          .eq("id", userId)
+          .maybeSingle()
+          .abortSignal(AbortSignal.timeout(1200));
 
-        if (cancelled || !profileResult.data) return;
+        if (cancelled || !profileRow) return;
         setProfile({
-          ...profileResult.data,
-          account_name: communityProfileResult.data?.account_name ?? null,
+          ...profileRow,
+          account_name: null,
         } as CreatorTeacherProfileData);
       } catch (loadError) {
         if (!cancelled) {

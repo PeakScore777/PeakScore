@@ -5,7 +5,8 @@ import { readFileSync } from "node:fs";
 const read = (path) => readFileSync(new URL(path, import.meta.url), "utf8");
 const drive = read("../components/creator/CreatorDrive.tsx");
 const dialog = read("../components/creator/CreatorDriveSecurityDialog.tsx");
-const migration = read("../supabase/migrations/20261209100000_creator_drive_folder_security.sql");
+const migration = read("../supabase/migrations/20261209160316_creator_drive_folder_security.sql");
+const hardeningMigration = read("../supabase/migrations/20261209160400_creator_drive_download_rpcs_invoker.sql");
 const route = read("../app/api/creator/drive/[fileId]/route.ts");
 const sharedPage = read("../app/biblioteca/[folderId]/page.tsx");
 const sharedComponent = read("../components/creator/CreatorSharedDriveFolder.tsx");
@@ -31,6 +32,9 @@ test("las políticas consultan suscripción Premium activa y toda la cadena de c
   assert.match(migration, /s\.plan = 'premium'/);
   assert.match(migration, /s\.status = 'active'/);
   assert.match(migration, /s\.expires_at > pg_catalog\.now\(\)/);
+  assert.match(hardeningMigration, /creator_drive_can_download\(uuid\) security invoker/);
+  assert.match(hardeningMigration, /creator_drive_downloadable_files\(uuid\[\]\) security invoker/);
+
   assert.match(migration, /function public\.creator_drive_can_download[\s\S]*?security invoker/);
   assert.match(migration, /function public\.creator_drive_downloadable_files[\s\S]*?security invoker/);
 

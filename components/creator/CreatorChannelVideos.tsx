@@ -766,7 +766,7 @@ function ChannelPublishedMaterialCard({ item }: { item: ChannelPublishedMaterial
   const extension = item.original_filename.split(".").pop()?.trim().toUpperCase().slice(0, 5) || "ARCHIVO";
 
   return (
-    <Link href={"/explorador/" + item.id} prefetch={false} className="group block min-w-0">
+    <Link href={"/explorador/" + item.id} prefetch={false} className="group block w-full min-w-0">
       <div className="relative flex aspect-[4/3] w-full items-center justify-center overflow-hidden rounded-2xl border border-[#303030] bg-[#111111] transition group-hover:border-[#5a5a5a] group-hover:bg-[#171717]">
         <div className="flex flex-col items-center justify-center gap-3">
           <span className="flex size-14 items-center justify-center rounded-xl border border-[#383838] bg-[#202020] text-[#e7e7e7]">

@@ -143,3 +143,29 @@ test("crear carpeta recupera la sesión si aún no se ha cargado y muestra los e
   assert.match(drive, /role="alert" className="rounded-lg border border-\[#70403c\]/);
   assert.doesNotMatch(drive, /if \(!userId \|\| creatingFolder \|\| folderName\.trim\(\)\.length/);
 });
+
+test("el Drive permite cantidad ilimitada de documentos y pagina 17 por vista", () => {
+  assert.match(drive, /const FILES_PER_PAGE = 17/);
+  assert.match(drive, /async function loadAllDriveFiles\(ownerId: string\)/);
+  assert.match(drive, /const batchSize = 1000/);
+  assert.match(drive, /\.range\(offset, offset \+ batchSize - 1\)/);
+  assert.match(drive, /if \(batch\.length < batchSize\) break/);
+  assert.doesNotMatch(drive, /\.range\(0, 999\)/);
+  assert.match(drive, /const pageCount = Math\.max\(1, Math\.ceil\(visibleFiles\.length \/ FILES_PER_PAGE\)\)/);
+});
+
+test("las cinco minicarpetas se mantienen separadas del límite de documentos", () => {
+  assert.match(drive, /const childFolderLimitReached = childFolders\.length >= 5/);
+  assert.match(drive, /Crear minicarpeta/);
+  assert.match(drive, /childFolders\.length}\/5/);
+  assert.match(drive, /creator_drive_max_five_child_folders/);
+  assert.match(drive, /data-drive-folders="persistent"/);
+});
+
+test("la ruta de la carpeta aparece encima de Nombre y Crear minicarpeta queda junto a Subir documentos", () => {
+  const driveToolbar = drive.slice(drive.indexOf('aria-label="Materiales privados del profesor"'), drive.indexOf('<aside className="max-h-48'));
+  const table = drive.slice(drive.indexOf('className="min-w-[760px]'), drive.indexOf('data-drive-folders="persistent"'));
+  assert.ok(driveToolbar.indexOf("Crear minicarpeta") < driveToolbar.indexOf("Subir documentos"));
+  assert.doesNotMatch(driveToolbar, /Ruta de la carpeta actual/);
+  assert.match(table, /aria-label="Carpeta actual"[\s\S]*?<span>Nombre<\/span>/);
+});

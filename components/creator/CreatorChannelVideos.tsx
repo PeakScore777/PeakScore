@@ -311,6 +311,7 @@ export default function CreatorChannelVideos() {
 
     const videoPathByContent = new Map<string, string>();
     for (const row of rows) {
+      if (thumbnailPathByContent.has(row.id)) continue;
       const firstChapterAssetId = firstChapterAssetByContent.get(row.id);
       const chapterVideoPath = firstChapterAssetId
         ? videoPathByAssetId.get(firstChapterAssetId)

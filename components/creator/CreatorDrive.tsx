@@ -55,10 +55,11 @@ function formatDate(value: string) {
 }
 
 function safeStorageFilename(filename: string) {
-  const base = filename
-    .replace(/\\.pdf$/i, "")
+  const withoutExtension = filename.toLowerCase().endsWith(".pdf")
+    ? filename.slice(0, -4)
+    : filename;
+  const base = withoutExtension
     .normalize("NFKD")
-    .replace(/[\\u0300-\\u036f]/g, "")
     .replace(/[^a-zA-Z0-9_-]+/g, "-")
     .replace(/^-+|-+$/g, "")
     .slice(0, 110) || "documento";

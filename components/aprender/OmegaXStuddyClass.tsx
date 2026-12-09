@@ -36,6 +36,8 @@ type BoardElement = {
   markColors?: Record<string, OmegaXMarkColor>;
   /** Elements of one Saber 11 question stay together when a column overflows. */
   group?: string;
+  /** A drawing that spans two columns (it gets room to be drawn large). */
+  span?: 2;
   image?: { status: "loading" | "ready" | "failed"; caption: string; src?: string; labels?: OrbyIllustrationLabel[] };
   diagram?: Extract<OmegaXAction, { a: "diagram" }>;
   sketch?: { title: string; parts: OmegaXSketchPart[]; pointed?: string };
@@ -228,6 +230,9 @@ export default function OmegaXStuddyClass({
   const copyReadyAtRef = useRef(0);
   /** Set while the board is holding a Saber 11 question, so its parts stay together. */
   const questionGroupRef = useRef<string | null>(null);
+  /** Columns taken by the right half of a two-column drawing; nothing else goes there. */
+  const reservedColsRef = useRef(new Set<number>());
+  const columnsPerPageRef = useRef(1);
   const imagesExhaustedRef = useRef(false);
   const runIdRef = useRef(0);
   // Natural voice pipeline: each sentence's audio is generated as soon as its
@@ -274,6 +279,7 @@ export default function OmegaXStuddyClass({
   const [pageHeight, setPageHeight] = useState(600);
   const columnCount = Math.max(1, ...elements.map((element) => element.col + 1));
   const pageCount = Math.ceil(columnCount / columnsPerPage);
+  columnsPerPageRef.current = columnsPerPage;
   const columnLeft = (col: number) => sidePadding + (col % columnsPerPage) * (columnWidth + columnGap);
   const columnTop = (col: number) => Math.floor(col / columnsPerPage) * pageHeight + topPadding;
 
@@ -304,8 +310,9 @@ export default function OmegaXStuddyClass({
     // Moving the whole column would just repeat the overflow in the next one.
     const staying = elementsRef.current.filter((element) => element.col === currentCol && !moving.has(element.id));
     if (!staying.length) return;
-    currentColRef.current += 1;
-    const nextCol = currentColRef.current;
+    let nextCol = currentCol + 1;
+    while (reservedColsRef.current.has(nextCol)) nextCol += 1;
+    currentColRef.current = nextCol;
     setElements((current) => current.map((element) => moving.has(element.id) ? { ...element, col: nextCol } : element));
   }, [elements, pageHeight, topPadding]);
 
@@ -1033,7 +1040,23 @@ export default function OmegaXStuddyClass({
             const parts = [...known.values()].slice(0, 24);
             const title = action.title || existing?.sketch?.title || "";
             if (existing) updateElement(action.id, (element) => ({ ...element, sketch: { title, parts, pointed: element.sketch?.pointed } }));
-            else addElement({ id: action.id, kind: "sketch", sketch: { title, parts } });
+            else {
+              // A new drawing gets room: it starts at the top of a fresh column
+              // and spans that column and the next one on the same page, so the
+              // structure is drawn large and its labels fit. The notes about it
+              // continue below it; the next free column after the pair follows.
+              const perPage = columnsPerPageRef.current;
+              let span: 2 | undefined;
+              if (perPage >= 2) {
+                let target = currentColRef.current;
+                if (elementsRef.current.some((element) => element.col === target)) target += 1;
+                while (reservedColsRef.current.has(target) || target % perPage === perPage - 1) target += 1;
+                currentColRef.current = target;
+                reservedColsRef.current.add(target + 1);
+                span = 2;
+              }
+              addElement({ id: action.id, kind: "sketch", sketch: { title, parts }, span });
+            }
             lastWriteRef.current = waitForBoard(700 + added * 650, generation);
             break;
           }
@@ -1047,7 +1070,11 @@ export default function OmegaXStuddyClass({
             break;
           }
           case "newcol":
-            if (elementsRef.current.some((element) => element.col === currentColRef.current)) currentColRef.current += 1;
+            if (elementsRef.current.some((element) => element.col === currentColRef.current)) {
+              let next = currentColRef.current + 1;
+              while (reservedColsRef.current.has(next)) next += 1;
+              currentColRef.current = next;
+            }
             break;
         }
       }
@@ -1237,6 +1264,7 @@ export default function OmegaXStuddyClass({
     lastWriteRef.current = Promise.resolve();
     lastSpeechRef.current = Promise.resolve();
     currentColRef.current = 0;
+    reservedColsRef.current.clear();
     const fresh: BoardElement[] = [{ id: "title", kind: "title", col: 0, text: title, marks: [], bornAt: Date.now() }];
     elementsRef.current = fresh;
     setElements(fresh);
@@ -1296,7 +1324,7 @@ export default function OmegaXStuddyClass({
               className="omx-column absolute flex flex-col gap-4"
               style={{ width: columnWidth, left: columnLeft(columnIndex), top: columnTop(columnIndex) }}
             >
-              {column.map((element) => <BoardItem key={element.id} element={element} />)}
+              {column.map((element) => <BoardItem key={element.id} element={element} wideWidth={element.span === 2 ? columnWidth * 2 + columnGap : undefined} />)}
             </div>
           ))}
         </div>
@@ -1520,7 +1548,7 @@ function renderMarked(text: string, marks: string[], perChar: number, startDelay
   });
 }
 
-function BoardItem({ element }: { element: BoardElement }) {
+function BoardItem({ element, wideWidth }: { element: BoardElement; wideWidth?: number }) {
   const circle = element.circle ? <CircleMark color={element.circle} /> : null;
 
   if (element.kind === "title") {
@@ -1569,7 +1597,7 @@ function BoardItem({ element }: { element: BoardElement }) {
 
   if (element.kind === "sketch" && element.sketch) {
     return (
-      <div data-omx-el={element.id} className="omx-item omx-sketch-item relative">
+      <div data-omx-el={element.id} className={"omx-item omx-sketch-item relative" + (wideWidth ? " is-wide" : "")} style={wideWidth ? { width: wideWidth, maxWidth: wideWidth } : undefined}>
         <OmegaXSketch id={element.id} title={element.sketch.title} parts={element.sketch.parts} pointed={element.sketch.pointed} />
       </div>
     );

@@ -14774,7 +14774,9 @@ html:has(.peakscore-help-permissions)::-webkit-scrollbar-corner {
 
 .omx-item.omx-diagram-item { width: 100%; max-width: 440px; align-self: flex-start; margin: 6px 0 10px; }
 /* Hand-drawn figures: each new part strokes in, then its leader line and label. */
-.omx-item.omx-sketch-item { width: 100%; max-width: 520px; align-self: flex-start; margin: 4px 0 10px; }
+.omx-item.omx-sketch-item { width: 100%; max-width: 540px; align-self: flex-start; margin: 4px 0 10px; }
+.omx-item.omx-sketch-item.is-wide { margin: 0 0 12px; }
+.omx-sketch-text { font-size: 3.3px; }
 .omx-sketch text { font-family: var(--font-handwriting), "Kalam", cursive; fill: #1d1d1b; }
 .omx-sketch-title { font-size: 4.6px; font-weight: 700; }
 .omx-sketch-text { font-size: 3.6px; opacity: 0; animation: omx-sketch-fade 380ms ease-out 900ms forwards; }

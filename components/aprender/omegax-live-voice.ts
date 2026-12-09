@@ -50,6 +50,61 @@ export class OmegaXLiveLine implements OmegaXAudioStream {
     for (const listener of this.listeners) listener();
   }
 
+  /** Transcript received after the sentence was fully said. */
+  heardAfter = "";
+
+  /**
+   * Silent stretches (≥ 220 ms below a low level) in the audio received so far,
+   * as byte offsets of their middle. A reader pauses between finishing a
+   * sentence and starting it again, so that is where a repeat is cut.
+   */
+  pauses(): number[] {
+    const windowSamples = Math.round(this.sampleRate * 0.02);
+    const found: number[] = [];
+    let silentRun = 0;
+    let runStart = 0;
+    let sampleIndex = 0;
+    let sum = 0;
+    let count = 0;
+    const flush = () => {
+      const rms = Math.sqrt(sum / Math.max(1, count));
+      const windowStart = (sampleIndex - count) * 2;
+      if (rms < 450) {
+        if (!silentRun) runStart = windowStart;
+        silentRun += 1;
+      } else {
+        if (silentRun >= 11) found.push(Math.round((runStart + windowStart) / 4) * 2);
+        silentRun = 0;
+      }
+      sum = 0;
+      count = 0;
+    };
+    for (const chunk of this.chunks) {
+      const view = new DataView(chunk.buffer, chunk.byteOffset, chunk.byteLength - (chunk.byteLength % 2));
+      for (let offset = 0; offset < view.byteLength; offset += 2) {
+        const value = view.getInt16(offset, true);
+        sum += value * value;
+        count += 1;
+        sampleIndex += 1;
+        if (count === windowSamples) flush();
+      }
+    }
+    return found;
+  }
+
+  /** The last pause before `before` and after `min`; else `before` itself. */
+  pauseBefore(before: number, min: number): number {
+    const candidates = this.pauses().filter((at) => at >= min && at < before);
+    return candidates.length ? candidates[candidates.length - 1] : before;
+  }
+
+  /** The pause closest to `target` (and after `min`); else `target`. */
+  pauseNear(target: number, min: number): number {
+    const candidates = this.pauses().filter((at) => at >= min);
+    if (!candidates.length) return Math.round(target / 2) * 2;
+    return candidates.reduce((best, at) => Math.abs(at - target) < Math.abs(best - target) ? at : best);
+  }
+
   /** Stops playback at a byte offset (cancels audio scheduled past it) and ends the line. */
   cut(bytes: number) {
     if (this.limitBytes === null) this.limitBytes = Math.max(0, bytes);
@@ -72,17 +127,6 @@ function base64ToBytes(data: string): Uint8Array {
   return bytes;
 }
 
-/**
- * Only a reader stuck in a loop is cut off. The bound is deliberately far above
- * any real reading pace (slow, very expressive speech is ~1 word/s), because
- * trimming a line that was still being read would cut a sentence mid-word.
- */
-function maxLineSeconds(text: string): number {
-  // About 1.6× a calm reading pace (~2.2 words/s) plus a margin: a sentence
-  // read twice does not fit, a slow and expressive single reading does.
-  const words = text.trim().split(/\s+/).filter(Boolean).length;
-  return 2.5 + words * 0.7;
-}
 
 function wordCount(value: string): number {
   return words(value).length;
@@ -113,15 +157,33 @@ export function spokenCoverage(target: string, heard: string): number {
   return matched / goal.length;
 }
 
-/** Tail of the last word kept after the transcript shows the sentence was said. */
-const TAIL_SECONDS = 0.45;
-/** Audio past the end of the sentence that is tolerated before cutting. */
-const AFTER_COMPLETE_SECONDS = 1.2;
+/** A line this many times longer than its expected reading (plus 3 s) is a loop. */
+const RUNAWAY_FACTOR = 2.2;
+
+/** The sentence's opening (first three meaningful words, in order) appears in `after`. */
+function startsAgain(sentence: string, after: string): boolean {
+  const opening = words(sentence).filter((word) => word.length > 2).slice(0, 3).map((word) => word.slice(0, 4));
+  if (opening.length < 2) return false;
+  const said = words(after).map((word) => word.slice(0, 4));
+  let cursor = 0;
+  for (const key of opening) {
+    const found = said.indexOf(key, cursor);
+    if (found === -1) return false;
+    cursor = found + 1;
+  }
+  return true;
+}
 
 /** No audio at all for this long after sending a line: the session is not answering. */
 const FIRST_CHUNK_TIMEOUT_MS = 4_000;
 /** Audio started but then stopped arriving for this long. */
 const STALL_TIMEOUT_MS = 5_000;
+
+/** Bytes a calm single reading of the line takes at the chosen pace (130 wpm × pace). */
+function expectedBytes(line: OmegaXLiveLine): number {
+  const seconds = 0.6 + wordCount(line.text) / ((130 * OmegaXLiveVoice.pace) / 60);
+  return Math.round(seconds * line.sampleRate) * 2;
+}
 
 export class OmegaXLiveVoice {
   private session: { sendClientContent: (payload: unknown) => void; sendRealtimeInput?: (payload: unknown) => void; close: () => void } | null = null;
@@ -224,7 +286,11 @@ export class OmegaXLiveVoice {
     try {
       const text = "«" + next.text + "»";
       // Sessions are per line, so the alternation is counted across the class.
-      const mode = OmegaXLiveVoice.sendMode ?? (OmegaXLiveVoice.modeTrials++ % 2 === 0 ? "content" : "realtime");
+      // A complete client turn is one request → one answer. Realtime text goes
+      // through voice-activity detection and can make the model answer the
+      // start of the line and then the whole line again (a repeat), so it is
+      // only tried after the complete turn failed twice.
+      const mode = OmegaXLiveVoice.sendMode ?? (OmegaXLiveVoice.modeTrials++ < 2 ? "content" : "realtime");
       this.usedMode = mode;
       if (mode === "realtime" && typeof this.session.sendRealtimeInput === "function") {
         this.session.sendRealtimeInput({ text });
@@ -284,23 +350,26 @@ export class OmegaXLiveVoice {
     // Live's transcript of what it just said. Once the whole sentence is in
     // it, only a short tail of audio is accepted: a reader that starts the
     // sentence again (the "stuck" repeat) is cut right there.
-    // Live's own transcript of the audio it is producing. It tells us when the
-    // sentence has been fully said; if words keep coming after that, the reader
-    // has started the sentence again and playback is cut at that exact point —
-    // the repeat is still only scheduled, so none of it is ever heard.
+    // Live's own transcript of what it is saying. It is NOT aligned in time
+    // with the audio (it can run ahead), so it is never used to drop audio on
+    // its own: it only detects a real restart — the sentence's opening words
+    // heard AGAIN after the whole sentence was said. The cut then lands in the
+    // pause between the sentence and its repeat, found in the audio itself.
     const transcript = (content as { outputTranscription?: { text?: string } }).outputTranscription?.text;
     if (transcript) {
-      line.heard += transcript;
       if (line.completeAtBytes === null) {
-        if (spokenCoverage(line.text, line.heard) >= 0.95 && wordCount(line.heard) >= wordCount(line.text) * 0.8) {
-          line.completeAtBytes = line.bytes;
+        line.heard += transcript;
+        if (spokenCoverage(line.text, line.heard) >= 0.9) line.completeAtBytes = line.bytes;
+      } else {
+        line.heardAfter += transcript;
+        if (startsAgain(line.text, line.heardAfter)) {
+          const cutAt = line.pauseBefore(line.bytes, expectedBytes(line) * 0.6);
+          console.info("[OmegaX Voice] GEMINI_LIVE restarted the sentence; cut at the pause before the repeat.", { cutMs: Math.round((cutAt / (line.sampleRate * 2)) * 1000) });
+          line.cut(cutAt);
+          this.draining = true;
+          this.finish();
+          return;
         }
-      } else if (/[a-zñáéíóúü]/i.test(transcript)) {
-        console.info("[OmegaX Voice] GEMINI_LIVE started repeating; playback cut at the end of the sentence.");
-        line.cut(line.completeAtBytes + TAIL_SECONDS * line.sampleRate * 2);
-        this.draining = true;
-        this.finish();
-        return;
       }
     }
     for (const part of content.modelTurn?.parts ?? []) {
@@ -310,19 +379,13 @@ export class OmegaXLiveVoice {
       if (rate && !line.chunks.length) line.sampleRate = rate;
       line.push(base64ToBytes(data));
       this.armTimer(STALL_TIMEOUT_MS);
-      // Audio well past the end of the sentence without the turn closing: the
-      // reader is repeating without the transcript saying so.
-      if (line.completeAtBytes !== null && line.bytes > line.completeAtBytes + AFTER_COMPLETE_SECONDS * line.sampleRate * 2) {
-        console.info("[OmegaX Voice] GEMINI_LIVE kept talking after the sentence was complete; playback cut.");
-        line.cut(line.completeAtBytes + TAIL_SECONDS * line.sampleRate * 2);
-        this.draining = true;
-        this.finish();
-        return;
-      }
-      // A reader stuck in a loop never sends turnComplete: stop at a bound far
-      // above any real reading pace and renew the session.
-      if (line.bytes > maxLineSeconds(line.text) * line.sampleRate * 2) {
-        console.warn("[OmegaX Voice] GEMINI_LIVE runaway audio (repeating); line ended and session renewed.", { sessionAgeMs: Date.now() - this.connectedAt });
+      // Far beyond any reading of this sentence at the chosen pace, with no
+      // turn end: a loop the transcript did not reveal. Cut at the pause
+      // closest to where the sentence should have ended.
+      if (line.bytes > expectedBytes(line) * RUNAWAY_FACTOR + 3 * line.sampleRate * 2) {
+        const cutAt = line.pauseNear(expectedBytes(line), expectedBytes(line) * 0.6);
+        console.warn("[OmegaX Voice] GEMINI_LIVE runaway audio; cut at the pause after the sentence.", { cutMs: Math.round((cutAt / (line.sampleRate * 2)) * 1000) });
+        line.cut(cutAt);
         this.draining = true;
         this.finish();
         return;

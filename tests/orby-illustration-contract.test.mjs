@@ -423,26 +423,34 @@ test("hand-drawn sketches: validated parts, drawn part by part, pointed at", asy
   assert.match(engine, /for \(const part of action\.parts\) known\.set\(part\.id, part\);/);
 });
 
-test("Live repeat cut: the transcript of the audio ends the line once the sentence is said", async () => {
+test("Live repeat cut: only a real restart cuts, and it cuts in the pause before the repeat", async () => {
   const live = (await readFile(new URL("../components/aprender/omegax-live-voice.ts", import.meta.url), "utf8")).replace(/\r\n?/g, "\n");
   const route = (await readFile(new URL("../app/api/orby/class-voice/route.ts", import.meta.url), "utf8")).replace(/\r\n?/g, "\n");
   assert.match(route, /outputAudioTranscription: \{\}/);
-  assert.match(live, /spokenCoverage\(line\.text, line\.heard\) >= 0\.95/);
-  // Nothing is played after the sentence is complete: the tail is held back and
-  // released only when the turn ends, so a repeat is never heard at all.
-  // Nothing legitimate is dropped: the cut cancels only audio scheduled past
-  // the end of the sentence, which has not been heard yet.
-  assert.match(live, /line\.cut\(line\.completeAtBytes \+ TAIL_SECONDS \* line\.sampleRate \* 2\);/);
-  assert.match(live, /GEMINI_LIVE started repeating; playback cut at the end of the sentence/);
-  assert.match(live, /wordCount\(line\.heard\) >= wordCount\(line\.text\) \* 0\.8/);
-  assert.match(live, /const TAIL_SECONDS = 0\.45;/);
-  assert.match(live, /return 2\.5 \+ words \* 0\.7;/);
-  const source = live.replace(/^"use client";/, "").replace(/import type[^\n]*\n/, "");
+  // The old rule ("any word after completion = repeat") clipped real endings; it is gone.
+  assert.doesNotMatch(live, /\/\[a-zñáéíóúü\]\/i\.test\(transcript\)/);
+  assert.match(live, /if \(startsAgain\(line\.text, line\.heardAfter\)\)/);
+  // A complete client turn first; realtime text only after it failed twice.
+  assert.match(live, /OmegaXLiveVoice\.modeTrials\+\+ < 2 \? "content" : "realtime"/);
+  const source = live.replace(/^"use client";/, "").replace(/import type[^\n]*\n/g, "");
   const ts = (await import("typescript")).default;
   const js = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 } }).outputText;
+  globalThis.window ??= { setTimeout, clearTimeout };
   const mod = await import("data:text/javascript;base64," + Buffer.from(js).toString("base64"));
   assert.equal(mod.spokenCoverage("La mitosis divide la célula", "la mitosis divide la celula"), 1);
-  assert.ok(mod.spokenCoverage("La mitosis divide la célula en dos", "la mitosis") < 0.5);
+  // Speech 1.0 s, pause 0.4 s, repeat 0.6 s → the cut lands inside the pause.
+  const rate = 24_000;
+  const tone = (seconds) => { const out = new Uint8Array(Math.round(seconds * rate) * 2); const view = new DataView(out.buffer); for (let i = 0; i < out.length / 2; i += 1) view.setInt16(i * 2, Math.round(Math.sin(i / 7) * 8_000), true); return out; };
+  const line = new mod.OmegaXLiveLine("La mitosis divide la célula");
+  line.push(tone(1.0));
+  line.push(new Uint8Array(Math.round(0.4 * rate) * 2));
+  line.push(tone(0.6));
+  const cut = line.pauseBefore(line.bytes, 0);
+  assert.ok(cut > 1.0 * rate * 2 && cut < 1.4 * rate * 2, "cut inside the silence between the sentence and its repeat");
+  // No pause at all (a continuous sentence): nothing is invented.
+  const continuous = new mod.OmegaXLiveLine("Una frase");
+  continuous.push(tone(1.5));
+  assert.deepEqual(continuous.pauses(), []);
 });
 
 test("class chrome: exit with confirmation top-right, options menu, chat panel, clock beside exit", async () => {
@@ -459,4 +467,34 @@ test("class chrome: exit with confirmation top-right, options menu, chat panel, 
   assert.match(engine, /aria-label="Ver la conversación"/);
   assert.match(engine, /appendChat\("student", full\);/);
   assert.match(css, /\.omx-topbar \{ position: fixed; top: 18px; right: 22px;/);
+});
+
+test("sketch layout: big figure, inner parts inside the outline and not piled up", async () => {
+  const ts = (await import("typescript")).default;
+  const source = (await readFile(new URL("../components/aprender/OmegaXSketch.tsx", import.meta.url), "utf8")).replace(/^"use client";/, "").replace(/import type[^\n]*\n/g, "");
+  const js = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022, jsx: ts.JsxEmit.ReactJSX } }).outputText
+    .replace(/import \{[^}]*\} from "react\/jsx-runtime";/, "const jsx = () => null, jsxs = () => null, Fragment = null;");
+  const { containParts } = await import("data:text/javascript;base64," + Buffer.from(js).toString("base64"));
+  // The layout of the reported screenshot: small cell, reticulum on the membrane, mitochondria on the nucleus.
+  const parts = containParts([
+    { id: "mem", shape: "blob", x: 50, y: 40, w: 44, h: 56, color: "blue", fill: true, label: "Membrana" },
+    { id: "nuc", shape: "circle", x: 46, y: 30, w: 20, h: 20, color: "purple", fill: true, label: "Núcleo" },
+    { id: "nucleolo", shape: "circle", x: 47, y: 31, w: 6, h: 6, color: "purple", fill: true, label: "Nucléolo" },
+    { id: "re", shape: "stack", x: 30, y: 20, w: 14, h: 9, color: "blue", label: "Retículo" },
+    { id: "mito", shape: "bean", x: 40, y: 38, w: 12, h: 6, color: "orange", fill: true, label: "Mitocondria" },
+    { id: "sol", shape: "circle", x: 96, y: 6, w: 6, h: 6, color: "yellow", label: "Sol" },
+  ]);
+  const byId = Object.fromEntries(parts.map((part) => [part.id, part]));
+  const mem = byId.mem;
+  assert.ok(mem.w >= 52 && mem.h >= 66, "the figure is scaled up to fill the canvas");
+  const insideOutline = (part) => [[-1, -1], [1, -1], [-1, 1], [1, 1]].every(([dx, dy]) =>
+    (((part.x + (dx * part.w) / 2) - mem.x) / (mem.w / 2)) ** 2 + (((part.y + (dy * part.h) / 2) - mem.y) / (mem.h / 2)) ** 2 <= 1);
+  for (const id of ["nuc", "nucleolo", "re", "mito"]) assert.ok(insideOutline(byId[id]), id + " is inside the membrane");
+  const box = (part) => ({ l: part.x - part.w / 2, r: part.x + part.w / 2, t: part.y - part.h / 2, b: part.y + part.h / 2 });
+  const overlap = (a, b) => { const p = box(a); const q = box(b); return Math.min(p.r, q.r) > Math.max(p.l, q.l) && Math.min(p.b, q.b) > Math.max(p.t, q.t); };
+  assert.equal(overlap(byId.re, byId.nuc), false, "reticulum no longer on top of the nucleus");
+  assert.equal(overlap(byId.mito, byId.nuc), false, "mitochondria no longer on top of the nucleus");
+  const n = box(byId.nuc); const o = box(byId.nucleolo);
+  assert.ok(o.l >= n.l && o.r <= n.r && o.t >= n.t && o.b <= n.b, "the nucleolus stays inside the nucleus");
+  assert.ok(byId.sol.x > 80, "a part placed clearly outside (a sun) stays outside");
 });

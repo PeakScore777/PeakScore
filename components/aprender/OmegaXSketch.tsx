@@ -131,7 +131,7 @@ function shapePaths(part: OmegaXSketchPart): { outline: string; details: string[
 
 /** Approximate rendered width of a label at the label font size (handwriting font). */
 function labelWidth(label?: string) {
-  return (label?.length ?? 0) * 1.85;
+  return (label?.length ?? 0) * 2.05;
 }
 
 type Placed = { part: OmegaXSketchPart; side: "left" | "right" | "top" | "bottom"; anchor: [number, number]; at: [number, number] };
@@ -175,7 +175,144 @@ function placeLabels(parts: OmegaXSketchPart[], title: string): Placed[] {
   return placed;
 }
 
-export function OmegaXSketch({ id, title, parts, pointed }: { id: string; title: string; parts: OmegaXSketchPart[]; pointed?: string }) {
+const CLOSED: ReadonlySet<string> = new Set(["circle", "ellipse", "blob", "rect"]);
+
+/**
+ * Makes the figure big, keeps every inner part INSIDE its outline, and keeps
+ * inner parts from piling on top of each other.
+ *
+ * 1. The main outline (largest closed shape) is scaled up to fill the canvas,
+ *    and every part is scaled with it, so the structure is always drawn large
+ *    whatever sizes the model chose.
+ * 2. A part whose centre is inside or near the outline is pulled toward the
+ *    centre (and shrunk if needed) until its whole box fits in 86 % of it.
+ *    Parts clearly placed outside (a sun beside a plant) stay outside.
+ * 3. Two inner parts that partly overlap are pushed apart. A part fully inside
+ *    another (the nucleolus in the nucleus) is left there on purpose.
+ */
+export function containParts(input: OmegaXSketchPart[]): OmegaXSketchPart[] {
+  const container0 = input
+    .filter((part) => CLOSED.has(part.shape) && part.w * part.h >= 100 * 75 * 0.12)
+    .sort((a, b) => b.w * b.h - a.w * a.h)[0];
+  if (!container0) return input;
+
+  // 1. Scale the whole figure around the outline's centre so it fills the canvas.
+  const scale = Math.min(2.4, Math.max(1, Math.min(88 / container0.w, 68 / container0.h)));
+  const cx0 = container0.x;
+  const cy0 = container0.y;
+  const place = (x: number, y: number) => [50 + (x - cx0) * scale, 38 + (y - cy0) * scale] as const;
+  let parts = input.map((part) => {
+    const [x, y] = place(part.x, part.y);
+    const moved: OmegaXSketchPart = { ...part, x, y, w: part.w * scale, h: part.h * scale };
+    if (part.x2 !== undefined && part.y2 !== undefined) {
+      const [x2, y2] = place(part.x2, part.y2);
+      moved.x2 = x2;
+      moved.y2 = y2;
+    }
+    return moved;
+  });
+  const scaled = parts;
+  const container = parts[input.indexOf(container0)];
+  const rx = container.w / 2;
+  const ry = container.h / 2;
+  const limit = 0.86;
+  const inside = (x: number, y: number) => ((x - container.x) / (rx * limit)) ** 2 + ((y - container.y) / (ry * limit)) ** 2 <= 1;
+  const fits = (x: number, y: number, w: number, h: number) =>
+    [[-1, -1], [1, -1], [-1, 1], [1, 1], [0, -1], [0, 1], [-1, 0], [1, 0]]
+      .every(([dx, dy]) => inside(x + (dx * w) / 2, y + (dy * h) / 2));
+  const isInner = (part: OmegaXSketchPart) => part !== container && part.shape !== "line" && part.shape !== "arrow"
+    && ((part.x - container.x) / rx) ** 2 + ((part.y - container.y) / ry) ** 2 <= 1.4 ** 2;
+
+  // Parts the model drew inside another one (the nucleolus in the nucleus)
+  // stay together; everything else is free to be separated below.
+  const boxOf = (part: OmegaXSketchPart) => ({ l: part.x - part.w / 2, r: part.x + part.w / 2, t: part.y - part.h / 2, b: part.y + part.h / 2 });
+  const intended = new Set<string>();
+  for (const outer of parts) {
+    for (const inner of parts) {
+      if (outer === inner || outer === container) continue;
+      const o = boxOf(outer);
+      const i = boxOf(inner);
+      if (i.l >= o.l - 1 && i.r <= o.r + 1 && i.t >= o.t - 1 && i.b <= o.b + 1) intended.add(outer.id + "|" + inner.id);
+    }
+  }
+
+  // 2. Inner parts fit inside the outline. A part that sits inside another
+  // inner part (the nucleolus) follows its host instead of moving on its own.
+  const hostOf = (part: OmegaXSketchPart) => parts.find((other) => intended.has(other.id + "|" + part.id) && other !== part);
+  parts = parts.map((part) => {
+    if (hostOf(part)) return part;
+    if (!isInner(part) || fits(part.x, part.y, part.w, part.h)) return part;
+    for (let shrink = 1; shrink >= 0.5; shrink -= 0.1) {
+      for (let pull = 0.9; pull >= 0; pull -= 0.1) {
+        const x = container.x + (part.x - container.x) * pull;
+        const y = container.y + (part.y - container.y) * pull;
+        if (fits(x, y, part.w * shrink, part.h * shrink)) return { ...part, x, y, w: part.w * shrink, h: part.h * shrink };
+      }
+    }
+    return { ...part, x: container.x, y: container.y, w: part.w * 0.5, h: part.h * 0.5 };
+  });
+
+  const original = new Map(scaled.map((part) => [part.id, part]));
+  const followHosts = (list: OmegaXSketchPart[]) => list.map((part) => {
+    const host = list.find((other) => other !== part && intended.has(other.id + "|" + part.id));
+    if (!host) return part;
+    const hostBefore = original.get(host.id)!;
+    const partBefore = original.get(part.id)!;
+    const ratio = host.w / hostBefore.w;
+    return { ...part, x: host.x + (partBefore.x - hostBefore.x) * ratio, y: host.y + (partBefore.y - hostBefore.y) * ratio, w: partBefore.w * ratio, h: partBefore.h * ratio };
+  });
+  parts = followHosts(parts);
+
+  // 3. Inner parts that overlap another one are moved to the nearest free spot
+  // inside the outline (shrinking a little only if there is no room), smallest
+  // parts first. A part drawn inside another one on purpose is not an overlap.
+  const related = (first: OmegaXSketchPart, second: OmegaXSketchPart) => intended.has(first.id + "|" + second.id) || intended.has(second.id + "|" + first.id);
+  const overlaps = (first: OmegaXSketchPart, second: OmegaXSketchPart, margin = 0.8) => {
+    const p = boxOf(first);
+    const q = boxOf(second);
+    return Math.min(p.r, q.r) - Math.max(p.l, q.l) > -margin && Math.min(p.b, q.b) - Math.max(p.t, q.t) > -margin;
+  };
+  const order = parts
+    .map((part, index) => ({ part, index }))
+    .filter(({ part }) => isInner(part) && !hostOf(part))
+    .sort((first, second) => first.part.w * first.part.h - second.part.w * second.part.h);
+  for (const { index } of order) {
+    const part = parts[index];
+    const others = parts.filter((other) => other !== part && isInner(other) && !hostOf(other) && !related(part, other));
+    if (!others.some((other) => overlaps(part, other))) continue;
+    let best: OmegaXSketchPart | null = null;
+    let bestDistance = Infinity;
+    for (const shrink of [1, 0.85, 0.7]) {
+      const w = part.w * shrink;
+      const h = part.h * shrink;
+      for (let y = container.y - ry; y <= container.y + ry; y += 1.5) {
+        for (let x = container.x - rx; x <= container.x + rx; x += 1.5) {
+          if (!fits(x, y, w, h)) continue;
+          const candidate = { ...part, x, y, w, h };
+          if (others.some((other) => overlaps(candidate, other))) continue;
+          const distance = (x - part.x) ** 2 + (y - part.y) ** 2;
+          if (distance < bestDistance) { bestDistance = distance; best = candidate; }
+        }
+      }
+      if (best) break;
+    }
+    if (best) parts[index] = best;
+  }
+  parts = followHosts(parts);
+  // Parts outside the outline may have been scaled off the canvas: keep them on it.
+  // Inner labels go to the nearest side edge with a horizontal leader line: a
+  // label above or below would draw its line across the whole figure.
+  parts = parts.map((part) => isInner(part) && part.label ? { ...part, side: part.x < container.x ? "left" : "right" } : part);
+  return parts.map((part) => isInner(part) || part === container ? part : {
+    ...part,
+    x: Math.min(100 - part.w / 2, Math.max(part.w / 2, part.x)),
+    y: Math.min(75 - part.h / 2, Math.max(part.h / 2, part.y)),
+  });
+}
+
+
+export function OmegaXSketch({ id, title, parts: rawParts, pointed }: { id: string; title: string; parts: OmegaXSketchPart[]; pointed?: string }) {
+  const parts = containParts(rawParts);
   const labels = placeLabels(parts, title);
   const hasTop = labels.some((item) => item.side === "top");
   const hasBottom = labels.some((item) => item.side === "bottom");

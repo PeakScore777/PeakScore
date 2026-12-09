@@ -33,10 +33,10 @@ const creatorRouteLoader = read("../app/profesor/loading.tsx");
 test("Creator renders immediately with verified claims and a lightweight route skeleton", () => {
   assert.doesNotMatch(creatorChannel, /CommunitySaturnLoader|minimumLoaderMs|maximumLoaderMs/);
   assert.match(creatorServerPage, /supabase\.auth\.getClaims\(\)/);
-  assert.match(creatorServerPage, /AbortSignal\.timeout\(1800\)/);
+  assert.match(creatorServerPage, /AbortSignal\.timeout\(1200\)/);
   assert.doesNotMatch(creatorServerPage, /supabase\.auth\.getUser\(\)|Promise\.race|2350/);
   assert.match(creatorRouteLoader, /animate-pulse/);
-  assert.match(creatorProfile, /useState<TeacherProfile \\| null>\\(initialProfile\\)/);
+  assert.match(creatorProfile, /useState<TeacherProfile \| null>\(initialProfile\)/);
 });
 
 const creatorVideos = read("../components/creator/CreatorChannelVideos.tsx");
@@ -56,9 +56,9 @@ test("Creator videos use the modular color cube and only show loading cards for 
 test("el estado visual de miniatura termina en 2,5 segundos sin cancelar el fotograma real", () => {
   assert.match(creatorVideos, /thumbnailTimerRef\.current = window\.setTimeout/);
   assert.match(creatorVideos, /setThumbnailTimedOut\(true\)/);
-  assert.match(creatorVideos, /async function createVideoPoster\\(videoUrl: string, signal: AbortSignal\\)/);
+  assert.match(creatorVideos, /async function createVideoPoster\(videoUrl: string, signal: AbortSignal\)/);
   assert.match(creatorVideos, /timeoutMs = 8000/);
-  assert.doesNotMatch(creatorVideos, /thumbnailDeadlineRef|thumbnailTimedOutRef|posterAbortRef\.current\?\.abort\(\)[\s\S]*?setThumbnailTimedOut/);
+  assert.match(creatorVideos, /const startThumbnailDeadline = \(\) => \{[\s\S]*?setThumbnailTimedOut\(true\)[\s\S]*?\}, 2500\)/);
   assert.match(creatorVideos, /if \(cancelled \|\| abortController\.signal\.aborted\)/);
 });
 

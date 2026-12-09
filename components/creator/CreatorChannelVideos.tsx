@@ -76,7 +76,11 @@ function CreatorChannelThumbnail({ item }: { item: ChannelItem }) {
         video.playsInline = true;
 
         const waitFor = (eventName: string, timeoutMs = 10000) => new Promise<void>((resolve, reject) => {
-          let timeout: ReturnType<typeof window.setTimeout>;
+          const timeout = window.setTimeout(() => {
+            cleanup();
+            reject(new Error("Video poster timeout"));
+          }, timeoutMs);
+
           function cleanup() {
             window.clearTimeout(timeout);
             video.removeEventListener(eventName, onReady);
@@ -93,10 +97,6 @@ function CreatorChannelThumbnail({ item }: { item: ChannelItem }) {
 
           video.addEventListener(eventName, onReady, { once: true });
           video.addEventListener("error", onError, { once: true });
-          timeout = window.setTimeout(() => {
-            cleanup();
-            reject(new Error("Video poster timeout"));
-          }, timeoutMs);
         });
 
         try {

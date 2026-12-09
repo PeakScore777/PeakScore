@@ -50,7 +50,8 @@ test("Creator channel Material uses gray narrow scroll and counts only rendered 
   const channel = readFileSync(new URL("../components/creator/CreatorChannelVideos.tsx", import.meta.url), "utf8");
   assert.match(channel, /\[scrollbar-width:thin\]/);
   assert.match(channel, /\[&::\\-webkit-scrollbar\]:w-\[6px\]/);
-  assert.match(channel, /document\.body\.style\.overflow = "hidden"/);
+  assert.match(channel, /const body = document\.body/);
+  assert.match(channel, /body\.style\.overflow = "hidden"/);
   assert.match(channel, /fileId=\{activeDocument\.id\}/);
   assert.match(channel, /onViewed=\{recordActiveDocumentView\}/);
   assert.match(channel, /record_creator_drive_file_view/);
@@ -60,4 +61,12 @@ test("Creator channel Material uses gray narrow scroll and counts only rendered 
   assert.match(channel, /<Eye className="h-3\.5 w-3\.5" \/>/);
   assert.match(viewer, /if \(viewedRef\.current\) return/);
   assert.match(viewer, /onViewed\?\.\(\)/);
+  assert.match(shared, /fileId=\{viewerFile\.id\}/);
+  assert.match(shared, /onViewed=\{recordDocumentView\}/);
+  assert.match(shared, /record_creator_drive_file_view/);
+  assert.match(shared, /scrollbar-color:#777777_#202124/);
+  assert.match(drive, /fileViewCounts\[file\.id\] \?\? 0/);
+  assert.match(drive, /get_creator_drive_file_view_counts/);
+  assert.match(channel, /get_creator_drive_file_view_counts/);
+  assert.doesNotMatch(channel, /get_creator_content_public_metrics/);
 });

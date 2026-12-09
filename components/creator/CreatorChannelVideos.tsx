@@ -66,6 +66,7 @@ function ChannelCarousel({
   const [canGoForward, setCanGoForward] = useState(hasMore);
   const pendingForwardRef = useRef(false);
   const pendingForwardWidthRef = useRef<number | null>(null);
+  const [pendingForward, setPendingForward] = useState(false);
 
   const updateArrows = useCallback(() => {
     const viewport = viewportRef.current;
@@ -82,10 +83,12 @@ function ChannelCarousel({
         if (viewport.scrollWidth > pendingForwardWidthRef.current + 2) {
           pendingForwardRef.current = false;
           pendingForwardWidthRef.current = null;
+          setPendingForward(false);
           viewport.scrollBy({ left: viewport.clientWidth, behavior: "smooth" });
         } else {
           pendingForwardRef.current = false;
           pendingForwardWidthRef.current = null;
+          setPendingForward(false);
         }
       }
       updateArrows();
@@ -105,6 +108,7 @@ function ChannelCarousel({
       if (hasMore && !loadingMore) {
         pendingForwardWidthRef.current = viewport.scrollWidth;
         pendingForwardRef.current = true;
+        setPendingForward(true);
         onLoadMore();
       }
       return;
@@ -132,7 +136,7 @@ function ChannelCarousel({
       )}
       {canGoForward && (
         <button type="button" aria-label={"Ver más en " + label} onClick={() => move(1)}
-          disabled={loadingMore && pendingForwardRef.current}
+          disabled={loadingMore && pendingForward}
           style={{ top: "calc(50% - 4px)", right: "-19px" }}
           className="absolute z-20 flex size-12 -translate-y-1/2 items-center justify-center rounded-full border border-[#454545] bg-[#1c1c1c] text-[#eef2ee] shadow-[0_4px_18px_rgba(0,0,0,0.45)] transition hover:bg-[#292929] hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#888888] disabled:cursor-wait disabled:opacity-60">
           <ChevronRight className="h-6 w-6" strokeWidth={2.5} />
@@ -1000,8 +1004,12 @@ export default function CreatorChannelVideos() {
         if (viewCountError) {
           console.warn("[CreatorChannelVideos] Could not load private Drive view counts.", viewCountError);
         }
+        const typedViewRows = (viewRows ?? []) as Array<{
+          file_id: string;
+          view_count: number | string | null;
+        }>;
         const viewCountById = new Map<string, number>(
-          (viewRows ?? []).map((row) => [row.file_id, Number(row.view_count ?? 0)]),
+          typedViewRows.map((row) => [row.file_id, Number(row.view_count ?? 0)]),
         );
         const nextDocuments: ChannelDocument[] = fetchedDocuments.map((file) => ({
           ...file,

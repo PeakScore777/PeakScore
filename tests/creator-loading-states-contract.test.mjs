@@ -30,21 +30,13 @@ const creatorProfile = read("../components/creator/CreatorTeacherProfile.tsx");
 const creatorServerPage = read("../app/profesor/page.tsx");
 const creatorRouteLoader = read("../app/profesor/loading.tsx");
 
-test("Creator muestra Saturno mientras el servidor termina de cargar todos los datos del perfil", () => {
-  assert.match(creatorChannel, /CommunitySaturnLoader label="Cargando perfil\.\.\."/);
-  assert.match(creatorChannel, /top-\[76px\] bottom-0/);
-  assert.match(creatorChannel, /minimumLoaderMs = 450/);
-  assert.match(creatorChannel, /maximumLoaderMs = 2500/);
-  assert.match(creatorServerPage, /setTimeout\(\(\) => resolve\(null\), 2350\)/);
-  assert.match(creatorServerPage, /Promise\.race\(\[loadCreatorProfile\(\), timeout\]\)/);
-  assert.match(creatorServerPage, /remainingMaximumLoaderMs/);
-  assert.match(creatorRouteLoader, /CommunitySaturnLoader label="Cargando perfil\.\.\."/);
-  assert.match(creatorServerPage, /Promise\.all\(\[/);
-  assert.match(creatorServerPage, /get_my_creator_dashboard_stats/);
-  assert.match(creatorServerPage, /community_member_profiles/);
-  assert.match(creatorServerPage, /get_my_creator_likes_count/);
-  assert.match(creatorProfile, /initialProfile: CreatorTeacherProfileData \| null/);
-  assert.match(creatorProfile, /useState<TeacherProfile \| null>\(initialProfile\)/);
+test("Creator renders immediately with verified claims and a lightweight route skeleton", () => {
+  assert.doesNotMatch(creatorChannel, /CommunitySaturnLoader|minimumLoaderMs|maximumLoaderMs/);
+  assert.match(creatorServerPage, /supabase\.auth\.getClaims\(\)/);
+  assert.match(creatorServerPage, /AbortSignal\.timeout\(1800\)/);
+  assert.doesNotMatch(creatorServerPage, /supabase\.auth\.getUser\(\)|Promise\.race|2350/);
+  assert.match(creatorRouteLoader, /animate-pulse/);
+  assert.match(creatorProfile, /useState<TeacherProfile \\| null>\\(initialProfile\\)/);
 });
 
 const creatorVideos = read("../components/creator/CreatorChannelVideos.tsx");
@@ -59,14 +51,13 @@ test("Creator videos use the modular color cube and only show loading cards for 
   assert.match(creatorVideos, /contentTotal - contentPage \* ITEMS_PER_CAROUSEL_PAGE/);
 });
 
-test("las miniaturas de video y los PDFs terminan su estado de carga en un máximo de 2,5 segundos", () => {
-  assert.match(creatorVideos, /thumbnailDeadlineRef\.current = deadline/);
-  assert.match(creatorVideos, /Date\.now\(\) \+ 2500/);
-  assert.match(creatorVideos, /thumbnailTimerRef\.current = window\.setTimeout\(\(\) => \{[\s\S]*?setThumbnailTimedOut\(true\)[\s\S]*?\}, 2500\)/);
-  assert.match(creatorVideos, /function waitForVideoEvent\([\s\S]*?signal: AbortSignal[\s\S]*?deadline: number/);
-  assert.match(creatorVideos, /async function createVideoPoster\(videoUrl: string, signal: AbortSignal, deadline: number\)/);
-  assert.match(creatorVideos, /timeoutId = window\.setTimeout\(\(\) => \{[\s\S]*?setCoverState\("error"\)[\s\S]*?\}, 2500\)/);
-  assert.match(creatorVideos, /abortController\.abort\(\)/);
+test("el estado visual de miniatura termina en 2,5 segundos sin cancelar el fotograma real", () => {
+  assert.match(creatorVideos, /thumbnailTimerRef\.current = window\.setTimeout/);
+  assert.match(creatorVideos, /setThumbnailTimedOut\(true\)/);
+  assert.match(creatorVideos, /async function createVideoPoster\\(videoUrl: string, signal: AbortSignal\\)/);
+  assert.match(creatorVideos, /timeoutMs = 8000/);
+  assert.doesNotMatch(creatorVideos, /thumbnailDeadlineRef|thumbnailTimedOutRef|posterAbortRef\.current\?\.abort\(\)[\s\S]*?setThumbnailTimedOut/);
+  assert.match(creatorVideos, /if \(cancelled \|\| abortController\.signal\.aborted\)/);
 });
 
 test("Material no simula tarjetas mientras consulta: muestra un solo loader y luego exactamente los PDFs reales", () => {

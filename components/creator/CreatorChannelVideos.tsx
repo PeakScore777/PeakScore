@@ -14,29 +14,39 @@ type ChannelItem = {
   created_at: string;
   published_at: string | null;
   thumbnail_url: string | null;
+  thumbnail_fallback_url: string | null;
   view_count: number;
 };
 
 type ChannelMode = "recent" | "popular";
 
 function CreatorChannelThumbnail({ item }: { item: ChannelItem }) {
+  const [primaryFailed, setPrimaryFailed] = useState(false);
+  const [fallbackFailed, setFallbackFailed] = useState(false);
+  const imageUrl = primaryFailed ? item.thumbnail_fallback_url : item.thumbnail_url;
+  const hasImage = Boolean(imageUrl) && !(primaryFailed && fallbackFailed);
+
   return (
     <div
       role="group"
       aria-label={item.subject + ": " + item.title}
       className="group/thumbnail relative aspect-video overflow-hidden rounded-[24px] bg-[#111714]"
     >
-      {item.thumbnail_url ? (
+      {hasImage && imageUrl ? (
         <Image
-          src={item.thumbnail_url}
+          src={imageUrl}
           alt=""
           fill
           sizes="(min-width: 1280px) 33vw, (min-width: 640px) 50vw, 100vw"
           unoptimized
           className="object-cover"
+          onError={() => {
+            if (!primaryFailed && item.thumbnail_fallback_url) setPrimaryFailed(true);
+            else setFallbackFailed(true);
+          }}
         />
       ) : (
-        <div className="absolute inset-0 bg-[linear-gradient(135deg,#202823,#101512_55%,#171d19)]" />
+        <div className="absolute inset-0 bg-[#111111]" />
       )}
       <div
         aria-hidden="true"
@@ -97,21 +107,27 @@ export default function CreatorChannelVideos() {
     }
 
     const ids = rows.map((row) => row.id);
-    const [{ data: assets }, { data: metricRows }] = await Promise.all([
+    const [{ data: assets, error: assetError }, { data: metricRows, error: metricsError }] = await Promise.all([
       supabase
         .from("creator_content_assets")
-        .select("content_id,object_path,created_at,asset_type")
-        .eq("owner_id", authData.user.id)
-        .eq("upload_status", "uploaded")
+        .select("content_id,object_path,created_at")
         .eq("asset_type", "thumbnail")
+        .eq("upload_status", "uploaded")
         .in("content_id", ids)
         .order("created_at", { ascending: false }),
       supabase.rpc("get_creator_content_public_metrics", { p_content_ids: ids }),
     ]);
 
+    if (assetError) {
+      console.error("[CreatorChannelVideos] Could not load thumbnail assets.", assetError);
+    }
+    if (metricsError) {
+      console.warn("[CreatorChannelVideos] Could not load public video metrics.", metricsError);
+    }
+
     const thumbnailPathByContent = new Map<string, string>();
     for (const asset of assets ?? []) {
-      if (asset.asset_type === "thumbnail" && !thumbnailPathByContent.has(asset.content_id)) {
+      if (!thumbnailPathByContent.has(asset.content_id)) {
         thumbnailPathByContent.set(asset.content_id, asset.object_path);
       }
     }
@@ -123,26 +139,37 @@ export default function CreatorChannelVideos() {
     }>;
     typedMetrics.forEach((row) => metricByContent.set(row.content_id, Number(row.view_count ?? 0)));
 
-    const channelItems = await Promise.all(rows.map(async (row) => {
-      const thumbnailPath = thumbnailPathByContent.get(row.id);
-      let thumbnailUrl: string | null = null;
+    const thumbnailPaths = Array.from(new Set(thumbnailPathByContent.values()));
+    const signedThumbnailByPath = new Map<string, string>();
+    if (thumbnailPaths.length > 0) {
+      const { data: signedImages, error: signingError } = await supabase.storage
+        .from("creator-content")
+        .createSignedUrls(thumbnailPaths, 60 * 60);
 
-      // Read the original uploaded thumbnail from the private Creator bucket.
-      // The public catalogue copy is best-effort and may not exist for older uploads.
-      if (thumbnailPath) {
-        const { data: signedThumbnail } = await supabase.storage
-          .from("creator-content")
-          .createSignedUrl(thumbnailPath, 60 * 60);
-        thumbnailUrl = signedThumbnail?.signedUrl ?? null;
+      if (signingError) {
+        console.warn("[CreatorChannelVideos] Private thumbnail signing failed; public thumbnail fallback will be used.", signingError);
       }
+
+      (signedImages ?? []).forEach((image, index) => {
+        const objectPath = image.path || thumbnailPaths[index];
+        if (image.signedUrl && objectPath) signedThumbnailByPath.set(objectPath, image.signedUrl);
+      });
+    }
+
+    const channelItems = rows.map((row) => {
+      const thumbnailPath = thumbnailPathByContent.get(row.id) ?? null;
+      const publicThumbnailUrl = thumbnailPath
+        ? supabase.storage.from("creator-public-thumbnails").getPublicUrl(thumbnailPath).data.publicUrl
+        : null;
 
       return {
         ...row,
         content_type: "course" as const,
-        thumbnail_url: thumbnailUrl,
+        thumbnail_url: thumbnailPath ? signedThumbnailByPath.get(thumbnailPath) ?? null : null,
+        thumbnail_fallback_url: publicThumbnailUrl,
         view_count: metricByContent.get(row.id) ?? 0,
       };
-    }));
+    });
 
     setItems(channelItems);
     setLoading(false);

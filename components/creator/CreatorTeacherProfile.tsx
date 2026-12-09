@@ -3,7 +3,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState, type ChangeEvent, type KeyboardEvent, type MouseEvent } from "react";
-import { Check, LoaderCircle, Pencil, X } from "lucide-react";
+import { Check, LoaderCircle, Pencil, Smile, X } from "lucide-react";
 import { supabase } from "@/lib/supabase/browser";
 
 type TeacherProfile = {
@@ -21,6 +21,7 @@ type TeacherStats = {
   published_materials: number;
   total_views: number;
   followers: number;
+  likes: number;
 };
 
 type AssetMenu = {
@@ -34,7 +35,20 @@ const EMPTY_STATS: TeacherStats = {
   published_materials: 0,
   total_views: 0,
   followers: 0,
+  likes: 0,
 };
+
+const BIO_EMOJIS = [
+  { emoji: "😀", label: "Sonrisa" },
+  { emoji: "😊", label: "Amabilidad" },
+  { emoji: "🤓", label: "Estudio" },
+  { emoji: "🤔", label: "Reflexión" },
+  { emoji: "🧐", label: "Observación" },
+  { emoji: "😮", label: "Descubrimiento" },
+  { emoji: "😌", label: "Concentración" },
+  { emoji: "🥳", label: "Logro" },
+  { emoji: "😎", label: "Confianza" },
+];
 
 function formatCount(value: number) {
   return new Intl.NumberFormat("es-CO", {
@@ -53,11 +67,14 @@ export default function CreatorTeacherProfile() {
   const avatarInputRef = useRef<HTMLInputElement>(null);
   const bannerInputRef = useRef<HTMLInputElement>(null);
   const bioEditorRef = useRef<HTMLDivElement>(null);
+  const nameEditorRef = useRef<HTMLDivElement>(null);
+  const bioTextareaRef = useRef<HTMLTextAreaElement>(null);
   const [profile, setProfile] = useState<TeacherProfile | null>(null);
   const [stats, setStats] = useState<TeacherStats>(EMPTY_STATS);
   const [loading, setLoading] = useState(true);
   const [editingName, setEditingName] = useState(false);
   const [editingBio, setEditingBio] = useState(false);
+  const [emojiPickerOpen, setEmojiPickerOpen] = useState(false);
   const [nameDraft, setNameDraft] = useState("");
   const [bioDraft, setBioDraft] = useState("");
   const [savingField, setSavingField] = useState<"name" | "bio" | null>(null);
@@ -81,7 +98,7 @@ export default function CreatorTeacherProfile() {
         return;
       }
 
-      const [profileResult, statsResult, communityProfileResult] = await Promise.all([
+      const [profileResult, statsResult, communityProfileResult, likesResult] = await Promise.all([
         supabase
           .from("profiles")
           .select("full_name,email,avatar_url,profile_banner_url,profile_bio,created_at")
@@ -93,6 +110,7 @@ export default function CreatorTeacherProfile() {
           .select("account_name")
           .eq("user_id", authData.user.id)
           .maybeSingle(),
+        supabase.rpc("get_my_creator_likes_count"),
       ]);
 
       if (!active) return;
@@ -118,6 +136,7 @@ export default function CreatorTeacherProfile() {
           published_materials: Number(statsRow.published_materials ?? 0),
           total_views: Number(statsRow.total_views ?? 0),
           followers: Number(statsRow.followers ?? 0),
+          likes: !likesResult.error ? Number(likesResult.data ?? 0) : 0,
         });
       }
       setLoading(false);
@@ -140,6 +159,34 @@ export default function CreatorTeacherProfile() {
     document.addEventListener("pointerdown", closeBioEditorOnOutsideClick);
     return () => document.removeEventListener("pointerdown", closeBioEditorOnOutsideClick);
   }, [editingBio, closeBioEditorOnOutsideClick]);
+
+  useEffect(() => {
+    if (!editingName) return;
+    const closeNameEditorOnOutsideClick = (event: PointerEvent) => {
+      const target = event.target;
+      if (target instanceof Node && !nameEditorRef.current?.contains(target) && savingField !== "name") {
+        setNameDraft(profile?.full_name ?? "");
+        setEditingName(false);
+      }
+    };
+    document.addEventListener("pointerdown", closeNameEditorOnOutsideClick);
+    return () => document.removeEventListener("pointerdown", closeNameEditorOnOutsideClick);
+  }, [editingName, profile?.full_name, savingField]);
+
+  function insertBioEmoji(emoji: string) {
+    const textarea = bioTextareaRef.current;
+    const start = textarea?.selectionStart ?? bioDraft.length;
+    const end = textarea?.selectionEnd ?? bioDraft.length;
+    const nextBio = (bioDraft.slice(0, start) + emoji + bioDraft.slice(end)).slice(0, 280);
+    setBioDraft(nextBio);
+    setEmojiPickerOpen(false);
+    window.requestAnimationFrame(() => {
+      if (!textarea) return;
+      textarea.focus();
+      const caret = Math.min(start + emoji.length, 280);
+      textarea.setSelectionRange(caret, caret);
+    });
+  }
 
   async function saveProfileField(field: "name" | "bio") {
     if (!profile || savingField) return;
@@ -320,7 +367,7 @@ export default function CreatorTeacherProfile() {
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-2">
             {editingName ? (
-              <div className="flex min-w-0 flex-1 items-center gap-2">
+              <div ref={nameEditorRef} className="flex min-w-0 flex-1 items-center gap-2">
                 <input
                   autoFocus
                   value={nameDraft}
@@ -330,11 +377,11 @@ export default function CreatorTeacherProfile() {
                   aria-label="Nombre del canal"
                   className="h-11 min-w-0 flex-1 border-b border-[#6b7b70] bg-transparent text-2xl font-extrabold text-white outline-none sm:text-3xl"
                 />
-                <button type="button" onClick={() => void saveProfileField("name")} disabled={Boolean(savingField)} aria-label="Guardar nombre" className="inline-flex size-9 items-center justify-center rounded-full bg-white text-black disabled:opacity-50">
-                  {savingField === "name" ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <Check className="h-4 w-4" />}
+                <button type="button" onClick={() => void saveProfileField("name")} disabled={Boolean(savingField)} aria-label="Guardar nombre" className="inline-flex size-8 shrink-0 items-center justify-center rounded-full bg-white text-black disabled:opacity-50">
+                  {savingField === "name" ? <LoaderCircle className="h-3.5 w-3.5 animate-spin" /> : <Check className="h-3.5 w-3.5" />}
                 </button>
-                <button type="button" onClick={() => { setNameDraft(profile?.full_name ?? ""); setEditingName(false); }} disabled={Boolean(savingField)} aria-label="Cancelar nombre" className="inline-flex size-9 items-center justify-center rounded-full border border-[#444] text-[#c7cec8] disabled:opacity-50">
-                  <X className="h-4 w-4" />
+                <button type="button" onClick={() => { setNameDraft(profile?.full_name ?? ""); setEditingName(false); }} disabled={Boolean(savingField)} aria-label="Cancelar nombre" className="inline-flex size-8 shrink-0 items-center justify-center rounded-full border border-[#444] text-[#c7cec8] disabled:opacity-50">
+                  <X className="h-3.5 w-3.5" />
                 </button>
               </div>
             ) : (
@@ -352,31 +399,64 @@ export default function CreatorTeacherProfile() {
 
           <p className="mt-1 text-xs font-semibold text-[#d9dfda]">{handle}</p>
           <p className="mt-2 text-xs text-[#9ca69e]">
-            {formatCount(stats.followers)} suscriptores · {formatCount(stats.published_courses)} videos
+            {formatCount(stats.followers)} seguidores · {formatCount(stats.likes)} likes · {formatCount(stats.published_courses)} videos
           </p>
 
           <div className="mt-3">
             {editingBio ? (
               <div ref={bioEditorRef} className="max-w-[760px]">
                 <textarea
+                  ref={bioTextareaRef}
                   autoFocus
                   value={bioDraft}
                   onChange={(event) => setBioDraft(event.target.value.slice(0, 280))}
                   onKeyDown={(event) => {
-                    if (event.key === "Escape" && savingField !== "bio") {
-                      setBioDraft(profile?.profile_bio ?? "");
-                      setEditingBio(false);
+                    if (event.key === "Escape") {
+                      if (emojiPickerOpen) {
+                        setEmojiPickerOpen(false);
+                      } else if (savingField !== "bio") {
+                        setBioDraft(profile?.profile_bio ?? "");
+                        setEditingBio(false);
+                      }
                     }
                   }}
                   maxLength={280}
-                  rows={2}
+                  rows={1}
                   aria-label="Descripción del canal"
-                  className="block min-h-[46px] w-full resize-none border-0 border-b border-[#4a4a4a] bg-transparent px-0 py-3 text-sm leading-6 text-white outline-none placeholder:text-[#929292] transition-colors focus:border-[#858f87]"
+                  className="block min-h-[34px] w-full resize-none border-0 border-b border-[#4a4a4a] bg-transparent px-0 py-1 text-sm leading-6 text-white outline-none placeholder:text-[#929292] transition-colors focus:border-[#858f87]"
                 />
                 <div className="mt-2 flex flex-wrap items-center justify-between gap-3">
                   <span className="text-[10px] text-[#747e76]">{bioDraft.length}/280</span>
                   <div className="flex items-center gap-2">
-                    <button type="button" onClick={() => { setBioDraft(profile?.profile_bio ?? ""); setEditingBio(false); }} disabled={Boolean(savingField)} className="rounded-full px-3 py-2 text-xs font-semibold text-[#b1bab3] hover:bg-white/[.06]">Cancelar</button>
+                    <div className="relative">
+                      <button
+                        type="button"
+                        onClick={() => setEmojiPickerOpen((open) => !open)}
+                        aria-label="Insertar emoji educativo"
+                        aria-haspopup="true"
+                        aria-expanded={emojiPickerOpen}
+                        className="inline-flex size-9 items-center justify-center rounded-full border border-[#424242] text-white transition hover:bg-white/[.08]"
+                      >
+                        <Smile className="h-4 w-4" strokeWidth={1.8} />
+                      </button>
+                      {emojiPickerOpen && (
+                        <div aria-label="Emojis educativos" className="absolute bottom-full left-0 z-30 mb-2 grid w-[184px] grid-cols-5 gap-1 rounded-xl border border-[#414141] bg-[#171717] p-2 shadow-[0_12px_32px_rgba(0,0,0,.55)]">
+                          {BIO_EMOJIS.map((item) => (
+                            <button
+                              key={item.emoji}
+                              type="button"
+                              onClick={() => insertBioEmoji(item.emoji)}
+                              title={item.label}
+                              aria-label={item.label}
+                              className="inline-flex size-8 items-center justify-center rounded-lg text-lg transition hover:bg-white/[.1]"
+                            >
+                              {item.emoji}
+                            </button>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                    <button type="button" onClick={() => { setBioDraft(profile?.profile_bio ?? ""); setEditingBio(false); setEmojiPickerOpen(false); }} disabled={Boolean(savingField)} className="rounded-full px-3 py-2 text-xs font-semibold text-[#b1bab3] hover:bg-white/[.06]">Cancelar</button>
                     <button type="button" onClick={() => void saveProfileField("bio")} disabled={Boolean(savingField)} className="inline-flex h-9 items-center justify-center rounded-full bg-white px-4 text-xs font-bold text-black disabled:opacity-50">
                       {savingField === "bio" ? <LoaderCircle className="h-4 w-4 animate-spin" /> : "Guardar descripción"}
                     </button>

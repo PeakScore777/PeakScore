@@ -588,15 +588,14 @@ export default function CreatorDrive() {
               <Plus className="h-4 w-4 text-[#f28b4b]" /> Crear minicarpeta
             </button>
           )}
-          <input ref={fileInputRef} type="file" multiple accept=".pdf,application/pdf" onChange={(event) => void uploadFiles(event)} disabled={uploading || !userId} className="sr-only" />
+          <input ref={fileInputRef} type="file" multiple accept=".pdf,application/pdf" onChange={(event) => void handleFileSelection(event)} disabled={uploading || !userId} className="sr-only" />
           <button
             type="button"
             onClick={() => fileInputRef.current?.click()}
             disabled={uploading || !userId}
             className="inline-flex h-10 items-center justify-center gap-2 rounded-full bg-white px-4 text-xs font-extrabold text-[#111] transition hover:bg-[#e7e7e7] disabled:opacity-45"
           >
-            {uploading ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <Upload className="h-4 w-4" />}
-            {uploading ? uploadProgress || "Subiendo…" : "Subir documentos"}
+            <Upload className="h-4 w-4" /> Subir documentos
           </button>
         </div>
       </div>
@@ -658,12 +657,6 @@ export default function CreatorDrive() {
         <div className="min-w-0 p-4 sm:p-5 lg:rounded-br-[22px]">
           {error && <p role="alert" className="mb-3 rounded-lg border border-[#633b3b] bg-[#241414] px-3 py-2 text-xs text-[#edaaaa]">{error}</p>}
 
-          {uploading && (
-            <div className="mb-3 flex items-center gap-2 rounded-lg border border-[#373737] bg-[#171717] px-3 py-2 text-xs text-[#c4ccc5]" role="status">
-              <LoaderCircle className="h-3.5 w-3.5 animate-spin" /> {uploadProgress}
-            </div>
-          )}
-
           {loading ? (
             <div className="flex min-h-[190px] items-center justify-center text-xs text-[#7d877f]">
               <LoaderCircle className="mr-2 h-4 w-4 animate-spin" /> Cargando biblioteca…
@@ -697,7 +690,7 @@ export default function CreatorDrive() {
                   </div>
                 ))}
 
-                {visibleFiles.map((file) => (
+                {pageFiles.map((file) => (
                   <div key={file.id} className="grid grid-cols-[minmax(0,1fr)_100px_170px_110px_76px] items-center gap-3 border-b border-[#303030] bg-[#0d0d0d] px-4 py-3 transition hover:bg-[#171717]">
                     <div className="flex min-w-0 items-center gap-3">
                       <PdfFileIcon />
@@ -723,6 +716,30 @@ export default function CreatorDrive() {
               <Folder className="h-9 w-9 text-[#6e7770]" strokeWidth={1.5} />
               <p className="mt-3 text-sm font-bold text-[#d1d7d2]">{selectedFolderId ? "Esta carpeta está vacía" : "Aún no hay documentos"}</p>
             </div>
+          )}
+
+          {pageCount > 1 && (
+            <nav aria-label="Paginación de documentos" className="mt-4 flex items-center justify-end gap-2 border-t border-[#303030] pt-3">
+              <button
+                type="button"
+                onClick={() => setCurrentPage((page) => Math.max(1, page - 1))}
+                disabled={currentPage <= 1}
+                aria-label="Página anterior"
+                className="inline-flex size-8 items-center justify-center rounded-lg text-lg text-[#cbd2cc] transition hover:bg-white/[.08] disabled:cursor-not-allowed disabled:opacity-30"
+              >
+                ‹
+              </button>
+              <span className="min-w-6 text-center text-xs font-semibold tabular-nums text-[#eef2ee]">{currentPage}</span>
+              <button
+                type="button"
+                onClick={() => setCurrentPage((page) => Math.min(pageCount, page + 1))}
+                disabled={currentPage >= pageCount}
+                aria-label="Página siguiente"
+                className="inline-flex size-8 items-center justify-center rounded-lg text-lg text-[#cbd2cc] transition hover:bg-white/[.08] disabled:cursor-not-allowed disabled:opacity-30"
+              >
+                ›
+              </button>
+            </nav>
           )}
         </div>
       </div>
@@ -779,6 +796,111 @@ export default function CreatorDrive() {
             </footer>
           </section>
         </div>
+      )}
+
+      {duplicateDialogOpen && (
+        <div className="fixed inset-0 z-[10040] flex items-center justify-center bg-black/75 p-4 backdrop-blur-[3px]">
+          <section role="dialog" aria-modal="true" aria-labelledby="creator-drive-upload-conflict-title" className="w-full max-w-[560px] overflow-hidden rounded-[22px] border border-[#393939] bg-[#151515] text-white shadow-[0_25px_80px_rgba(0,0,0,.7)]">
+            <header className="border-b border-[#303030] px-5 py-4">
+              <h3 id="creator-drive-upload-conflict-title" className="text-base font-extrabold">Opciones de subida</h3>
+            </header>
+            <div className="space-y-4 p-5">
+              <p className="text-sm leading-6 text-[#c4ccc7]">
+                {duplicateFileNames.length === 1
+                  ? <><span className="font-semibold text-white">{duplicateFileNames[0]}</span> ya está en esta ubicación. ¿Quieres reemplazar el archivo actual o conservar ambos?</>
+                  : <>Hay {duplicateFileNames.length} archivos con nombres que ya existen en esta ubicación. Elige cómo quieres subirlos.</>}
+              </p>
+              <div className="space-y-2">
+                <button
+                  type="button"
+                  onClick={() => resolveDuplicateChoice("replace")}
+                  className="flex w-full items-start gap-3 rounded-xl border border-[#3b3b3b] bg-[#1c1c1c] px-4 py-3 text-left transition hover:border-[#777] hover:bg-[#242424]"
+                >
+                  <span className="mt-0.5 inline-flex size-4 shrink-0 items-center justify-center rounded-full border border-[#aeb8b0]" />
+                  <span>
+                    <span className="block text-sm font-semibold text-white">Reemplazar archivo actual</span>
+                    <span className="mt-1 block text-xs leading-5 text-[#8d9890]">La nueva versión ocupará el lugar del archivo existente.</span>
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => resolveDuplicateChoice("keep")}
+                  className="flex w-full items-start gap-3 rounded-xl border border-[#3b3b3b] bg-[#1c1c1c] px-4 py-3 text-left transition hover:border-[#777] hover:bg-[#242424]"
+                >
+                  <span className="mt-0.5 inline-flex size-4 shrink-0 items-center justify-center rounded-full border border-[#aeb8b0]" />
+                  <span>
+                    <span className="block text-sm font-semibold text-white">Mantener ambos archivos</span>
+                    <span className="mt-1 block text-xs leading-5 text-[#8d9890]">Se conservarán el archivo anterior y el nuevo, aunque tengan el mismo nombre.</span>
+                  </span>
+                </button>
+              </div>
+            </div>
+            <footer className="flex justify-end border-t border-[#303030] px-5 py-3">
+              <button type="button" onClick={() => resolveDuplicateChoice("cancel")} className="h-9 rounded-full px-5 text-xs font-bold text-[#b7c0b9] transition hover:bg-white/[.06]">Cancelar</button>
+            </footer>
+          </section>
+        </div>
+      )}
+
+      {uploadPanelOpen && (
+        <aside
+          aria-live="polite"
+          aria-label="Estado de las subidas"
+          className="fixed bottom-4 right-4 z-[10050] w-[min(380px,calc(100vw-2rem))] overflow-hidden rounded-xl border border-[#393939] bg-[#171717] text-[#edf1ed] shadow-[0_18px_60px_rgba(0,0,0,.65)]"
+        >
+          <header className="flex items-center justify-between gap-3 border-b border-[#303030] px-4 py-3">
+            <p className="text-sm font-semibold">
+              {uploadPanelDone
+                ? uploadPanelError ? "Subida completada con avisos" : (uploadCompleted === 1 ? "1 subida completada" : uploadCompleted + " subidas completadas")
+                : (uploadTotal === 1 ? "Subiendo 1 elemento" : "Subiendo " + uploadTotal + " elementos")}
+            </p>
+            <div className="flex items-center gap-1">
+              <button
+                type="button"
+                onClick={() => setUploadPanelExpanded((value) => !value)}
+                aria-label={uploadPanelExpanded ? "Contraer ventana de subidas" : "Expandir ventana de subidas"}
+                className="inline-flex size-7 items-center justify-center rounded-md text-[#b2bbb4] transition hover:bg-white/[.08] hover:text-white"
+              >
+                {uploadPanelExpanded ? <ChevronDown className="h-4 w-4" /> : <ChevronUp className="h-4 w-4" />}
+              </button>
+              <button
+                type="button"
+                onClick={() => setUploadPanelOpen(false)}
+                aria-label="Cerrar ventana de subidas"
+                className="inline-flex size-7 items-center justify-center rounded-md text-[#b2bbb4] transition hover:bg-white/[.08] hover:text-white"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+          </header>
+          {uploadPanelExpanded && (
+            <div className="p-3">
+              <p className="mb-2 text-xs text-[#aeb8b0]">
+                {uploadPanelDone
+                  ? uploadPanelError || "Se completó la carga de tus documentos."
+                  : uploadProgress}
+              </p>
+              <div className="mb-3 h-1.5 overflow-hidden rounded-full bg-[#343434]">
+                <div
+                  className="h-full rounded-full bg-[#a6c9ad] transition-[width]"
+                  style={{ width: (uploadPanelDone ? 100 : uploadTotal ? (uploadCompleted / uploadTotal) * 100 : 0) + "%" }}
+                />
+              </div>
+              <div className="flex min-w-0 items-center gap-3 rounded-lg bg-[#202020] px-3 py-2">
+                <PdfFileIcon />
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-xs font-semibold text-[#edf1ed]">{uploadCurrentFile}</p>
+                  <p className="mt-0.5 text-[10px] text-[#879189]">
+                    {uploadPanelDone ? uploadCompleted + " de " + uploadTotal + " completados" : "Subiendo…"}
+                  </p>
+                </div>
+                {uploadPanelDone
+                  ? <CheckCircle2 className={"h-4 w-4 shrink-0 " + (uploadPanelError ? "text-[#d7a56a]" : "text-[#83c58d]")} />
+                  : <LoaderCircle className="h-4 w-4 shrink-0 animate-spin text-[#c5cec7]" />}
+              </div>
+            </div>
+          )}
+        </aside>
       )}
     </section>
   );

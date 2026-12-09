@@ -209,6 +209,10 @@ jobs:
         if: always()
         run: npm run test:upload-security
 
+      - name: Creator Drive lossless PDF compression contract tests
+        if: always()
+        run: npm run test:creator-drive-pdf-optimization
+
       - name: Creator visibility and scheduling contract tests
         if: always()
         run: npm run test:creator-visibility

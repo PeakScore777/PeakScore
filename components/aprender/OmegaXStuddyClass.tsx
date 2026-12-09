@@ -16,12 +16,14 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, use
 import { createPortal } from "react-dom";
 import { Keyboard, LogOut, MessageSquareText, Mic, MicOff, MoreHorizontal, Pause, Play, RotateCcw, Send, Volume2, VolumeX, X } from "lucide-react";
 import { createOrbyTeachingIllustration } from "@/components/aprender/orby-illustration-client";
+import { OrbyIllustrationError } from "@/lib/ai/orby-illustration-pipeline";
+import { isRepeatedLine } from "@/lib/ai/omegax-line-dedupe";
 import { OmegaXSketch, type OmegaXSketchItem } from "@/components/aprender/OmegaXSketch";
 import { OmegaXIncline, OmegaXPlot } from "@/components/aprender/OmegaXPrecise";
 import { OmegaXAnnotatedImage } from "@/components/aprender/OmegaXAnnotatedImage";
 import { OmegaXLiveVoice, type OmegaXLiveLine } from "@/components/aprender/omegax-live-voice";
 import { pauseOmegaXAudio, playPcmStream, resumeOmegaXAudio, unlockOmegaXAudio } from "@/components/aprender/omegax-pcm-player";
-import { createOmegaXLineParser, isOmegaXDrawRequest, omegaXImageModeFor, omegaXSketchNeedsRealImage, type OmegaXAction, type OmegaXClassEvent, type OmegaXColor, type OmegaXImageLabel, type OmegaXMarkColor, type OmegaXWriteStyle } from "@/lib/ai/omegax-stream-protocol";
+import { createOmegaXLineParser, isOmegaXDrawRequest, omegaXImageModeFor, omegaXSketchNeedsRealImage, omegaXTopicNeedsIllustration, type OmegaXAction, type OmegaXClassEvent, type OmegaXColor, type OmegaXImageLabel, type OmegaXMarkColor, type OmegaXWriteStyle } from "@/lib/ai/omegax-stream-protocol";
 import type { OrbyIllustrationLabel } from "@/lib/ai/orby-illustration";
 
 const subscribeNever = () => () => {};
@@ -41,7 +43,7 @@ type BoardElement = {
   group?: string;
   /** A drawing that spans two columns (it gets room to be drawn large). */
   span?: 2;
-  image?: { status: "loading" | "ready" | "failed"; caption: string; src?: string; labels?: OrbyIllustrationLabel[]; anchors?: OmegaXImageLabel[]; pointed?: string; mode?: "scene" | "specimen" };
+  image?: { status: "loading" | "ready" | "failed"; caption: string; src?: string; labels?: OrbyIllustrationLabel[]; anchors?: OmegaXImageLabel[]; pointed?: string; mode?: "scene" | "specimen"; error?: string; retryable?: boolean };
   /** Precision engine: a function graph or an inclined plane computed in SVG. */
   plot?: Extract<OmegaXAction, { a: "plot" }>;
   incline?: Extract<OmegaXAction, { a: "incline" }>;
@@ -134,23 +136,6 @@ function createRecognition(): RecognitionLike | null {
   const ctor = (window as unknown as { SpeechRecognition?: new () => RecognitionLike; webkitSpeechRecognition?: new () => RecognitionLike }).SpeechRecognition
     ?? (window as unknown as { webkitSpeechRecognition?: new () => RecognitionLike }).webkitSpeechRecognition;
   return ctor ? new ctor() : null;
-}
-
-/**
- * The line is the same sentence said again, not a continuation: nearly all of
- * its meaningful words were already in one recent line AND both lines are
- * about the same length. A sentence that builds on the previous one reuses
- * words but adds its own, so it is kept — cutting those skipped explanations.
- */
-function nearDuplicate(previous: string, next: string): boolean {
-  const meaningful = (value: string) => new Set(value.split(" ").filter((word) => word.length > 3));
-  const a = meaningful(previous);
-  const b = meaningful(next);
-  if (b.size < 6 || a.size < 6) return false;
-  if (Math.min(a.size, b.size) / Math.max(a.size, b.size) < 0.75) return false;
-  let shared = 0;
-  for (const word of b) if (a.has(word)) shared += 1;
-  return shared / b.size >= 0.92;
 }
 
 function normalizeForEcho(value: string) {
@@ -264,6 +249,8 @@ export default function OmegaXStuddyClass({
   const speechIdleRef = useRef(true);
   /** Sketch ids seen while parsing, and those replaced by a real illustration. */
   const parsedSketchIdsRef = useRef(new Set<string>());
+  /** Blocks taught since the last illustration (drives the visual guarantee). */
+  const blocksWithoutImageRef = useRef(0);
   const convertedSketchIdsRef = useRef(new Set<string>());
   // Gemini Live reads the lesson (the voice the student knows from Live).
   /**
@@ -622,11 +609,68 @@ export default function OmegaXStuddyClass({
     if (perPage < 2) return undefined;
     let target = currentColRef.current;
     if (occupiedColsRef.current.has(target)) target += 1;
-    while (reservedColsRef.current.has(target) || target % perPage === perPage - 1) target += 1;
+    while (reservedColsRef.current.has(target)) target += 1;
     currentColRef.current = target;
+    // Width first: in the page's last column there is no pair on this page.
+    // The drawing takes that single column instead of leaving it empty and
+    // jumping to a new page below.
+    if (target % perPage === perPage - 1) return undefined;
     reservedColsRef.current.add(target + 1);
     return 2;
   }, []);
+
+  /**
+   * Paints one class illustration. The pipeline already retries a transient
+   * failure once (never a spent free quota). Ending or restarting the class
+   * aborts it, and a result for a board that moved on is dropped. A failure
+   * stays visible on the board with its reason and a retry button.
+   */
+  const imageRequestsRef = useRef(new Map<string, Extract<OmegaXAction, { a: "image" }>>());
+  const startClassImage = useCallback((elementId: string, request: Extract<OmegaXAction, { a: "image" }>) => {
+    imageRequestsRef.current.set(elementId, request);
+    const patchElement = (id: string, patch: (element: BoardElement) => BoardElement) =>
+      setElements((current) => current.map((element) => element.id === id ? patch(element) : element));
+    const controller = new AbortController();
+    imageAbortsRef.current.add(controller);
+    void createOrbyTeachingIllustration({
+      assistantName: "OmegaX",
+      subject,
+      topic,
+      prompt: request.prompt,
+      context: request.caption,
+      signal: controller.signal,
+      scene: request.scene,
+      labels: request.labels,
+      mode: request.mode,
+      fast: true,
+      persist: false,
+      boardColor: [255, 253, 248],
+    })
+      .then(({ imagePath, labels }) => {
+        if (controller.signal.aborted) return;
+        patchElement(elementId, (element) => ({
+          ...element,
+          image: { ...element.image, status: "ready", caption: element.image?.caption ?? "", src: imagePath, labels, error: undefined },
+        }));
+      })
+      .catch((failure) => {
+        if (controller.signal.aborted) return;
+        const typed = failure instanceof OrbyIllustrationError ? failure : null;
+        if (typed?.quota) imagesExhaustedRef.current = true;
+        console.warn("[OmegaX Image] Could not generate the drawing.", { stage: typed?.stage, transient: typed?.transient, quota: typed?.quota, correlationId: typed?.correlationId });
+        patchElement(elementId, (element) => ({
+          ...element,
+          image: { ...element.image, status: "failed", caption: element.image?.caption ?? "", error: (typed?.message ?? "El generador de imágenes no respondió.").slice(0, 160), retryable: !typed?.quota },
+        }));
+      })
+      .finally(() => imageAbortsRef.current.delete(controller));
+  }, [subject, topic]);
+  const retryClassImage = useCallback((elementId: string) => {
+    const request = imageRequestsRef.current.get(elementId);
+    if (!request || imagesExhaustedRef.current) return;
+    setElements((current) => current.map((element) => element.id !== elementId ? element : { ...element, image: { ...element.image, status: "loading", caption: element.image?.caption ?? "", error: undefined } }));
+    startClassImage(elementId, request);
+  }, [startClassImage]);
 
   const updateElement = useCallback((id: string, patch: (element: BoardElement) => BoardElement) => {
     setElements((current) => current.map((element) => element.id === id ? patch(element) : element));
@@ -716,11 +760,11 @@ export default function OmegaXStuddyClass({
           const spoken = normalizeForEcho(action.text);
           // Exact repeats, and the same sentence reworded a little (most of its
           // meaningful words already said in one recent line), are dropped.
-          if (recentLinesRef.current.includes(spoken) || recentLinesRef.current.some((line) => nearDuplicate(line, spoken))) {
+          if (isRepeatedLine(recentLinesRef.current, spoken)) {
             timing("line:duplicate-dropped", { kind: action.a });
             return;
           }
-          recentLinesRef.current = [...recentLinesRef.current, spoken].slice(-24);
+          recentLinesRef.current = [...recentLinesRef.current, spoken].slice(-40);
         }
         // Figures pretending to be a real thing (a city, a pot, an organ made
         // of boxes and circles) never reach the board: the same moment gets a
@@ -782,6 +826,32 @@ export default function OmegaXStuddyClass({
         queueRef.current.splice(firstSay >= 0 ? firstSay + 1 : 0, 0, request);
         timing("block:draw-request-fallback", {});
         wake();
+      }
+      // Visual guarantee, independent of the model remembering to draw: a
+      // topic taught by seeing a real thing (a historical event, a place, an
+      // organ, a cell) gets a generated illustration in the first block, and
+      // again after three blocks without one.
+      if ((event === "start" || event === "continue") && !visualDelivered && !imagesExhaustedRef.current && generation === generationRef.current) {
+        blocksWithoutImageRef.current += 1;
+        const classHasImage = elementsRef.current.some((element) => element.kind === "image") || queueRef.current.some((item) => item.a === "image");
+        if (omegaXTopicNeedsIllustration(topic + " " + title) && (!classHasImage || blocksWithoutImageRef.current >= 3)) {
+          const heading = [...queueRef.current].reverse().find((item) => item.a === "write" && item.style === "heading");
+          const focus = heading && heading.a === "write" ? heading.text : title;
+          const guaranteed: OmegaXAction = {
+            a: "image",
+            id: "auto" + Date.now().toString(36),
+            caption: focus.slice(0, 70),
+            prompt: ("Ilustración realista de: " + focus + ". Tema: " + topic).slice(0, 400),
+            mode: omegaXImageModeFor(focus + " " + topic),
+          };
+          const firstSay = queueRef.current.findIndex((item) => item.a === "say");
+          queueRef.current.splice(firstSay >= 0 ? firstSay + 1 : queueRef.current.length, 0, guaranteed);
+          blocksWithoutImageRef.current = 0;
+          timing("block:visual-guarantee", { event });
+          wake();
+        }
+      } else if (visualDelivered) {
+        blocksWithoutImageRef.current = 0;
       }
       // Actions already reached the board: asking again would teach the same
       // part twice (and answer the student twice). Only an empty block retries.
@@ -1113,48 +1183,7 @@ export default function OmegaXStuddyClass({
             // columns) and its labels are SVG callouts anchored to the parts.
             const anchors = action.labels?.map((label) => ({ ...label })) ?? [];
             addElement({ id: action.id, kind: "image", image: { status: "loading", caption: action.caption, anchors, mode: action.mode }, span: reserveWideSlot() });
-            const elementId = action.id;
-            // Each generation is cancellable: ending or restarting the class
-            // aborts it, and a result for a drawing no longer on the board is dropped.
-            const controller = new AbortController();
-            imageAbortsRef.current.add(controller);
-            const generateImage = () => createOrbyTeachingIllustration({
-              assistantName: "OmegaX",
-              subject,
-              topic,
-              prompt: action.prompt,
-              context: action.caption,
-              signal: controller.signal,
-              scene: action.scene,
-              labels: action.labels,
-              mode: action.mode,
-              fast: true,
-              persist: false,
-              boardColor: [255, 253, 248],
-            });
-            // One retry: transient provider errors should not leave a caption with no drawing.
-            void generateImage()
-              .catch((first) => {
-                const message = first instanceof Error ? first.message : String(first);
-                if (/cuota|quota/i.test(message) || controller.signal.aborted) throw first;
-                console.warn("[OmegaX Image] First attempt failed, retrying:", message);
-                return new Promise((resolve) => window.setTimeout(resolve, 1_200)).then(generateImage);
-              })
-              .then(({ imagePath, labels }) => {
-                if (controller.signal.aborted) return;
-                updateElement(elementId, (element) => ({
-                  ...element,
-                  image: { ...element.image, status: "ready", caption: element.image?.caption ?? "", src: imagePath, labels },
-                }));
-              })
-              .catch((failure) => {
-                if (controller.signal.aborted) return;
-                const message = failure instanceof Error ? failure.message : String(failure);
-                if (/cuota|quota/i.test(message)) imagesExhaustedRef.current = true;
-                console.warn("[OmegaX Image] Could not generate the drawing:", message);
-                updateElement(elementId, (element) => ({ ...element, image: { status: "failed", caption: element.image?.caption ?? "" } }));
-              })
-              .finally(() => imageAbortsRef.current.delete(controller));
+            startClassImage(action.id, action);
             await waitForBoard(400, generation);
             break;
           }
@@ -1451,6 +1480,7 @@ export default function OmegaXStuddyClass({
     speechIdleRef.current = true;
     parsedSketchIdsRef.current.clear();
     convertedSketchIdsRef.current.clear();
+    blocksWithoutImageRef.current = 0;
     blockIndexRef.current = 0;
     failuresRef.current = 0;
     lastWriteRef.current = Promise.resolve();
@@ -1519,7 +1549,7 @@ export default function OmegaXStuddyClass({
               style={{ width: columnWidth, left: columnLeft(columnIndex), top: columnTop(columnIndex) }}
             >
               {column.map((element) => (
-                <BoardItem key={element.id} element={element} wideWidth={element.span === 2 ? columnWidth * 2 + columnGap : undefined}
+                <BoardItem key={element.id} element={element} onRetryImage={retryClassImage} wideWidth={element.span === 2 ? columnWidth * 2 + columnGap : undefined}
                   maxDrawingHeight={Math.round((pageHeight - topPadding - 28) * 0.7)} />
               ))}
             </div>
@@ -1745,7 +1775,7 @@ function renderMarked(text: string, marks: string[], perChar: number, startDelay
   });
 }
 
-function BoardItem({ element, wideWidth, maxDrawingHeight }: { element: BoardElement; wideWidth?: number; maxDrawingHeight?: number }) {
+function BoardItem({ element, wideWidth, maxDrawingHeight, onRetryImage }: { element: BoardElement; wideWidth?: number; maxDrawingHeight?: number; onRetryImage?: (id: string) => void }) {
   const circle = element.circle ? <CircleMark color={element.circle} /> : null;
 
   if (element.kind === "title") {
@@ -1770,10 +1800,17 @@ function BoardItem({ element, wideWidth, maxDrawingHeight }: { element: BoardEle
 
   if (element.kind === "image") {
     const image = element.image;
-    if (!image || image.status === "failed") {
-      return image?.caption ? (
-        <div data-omx-el={element.id} className="omx-item relative omx-style-text"><p className="omx-write">{image.caption}</p>{circle}</div>
-      ) : <div data-omx-el={element.id} className="hidden" />;
+    if (!image) return <div data-omx-el={element.id} className="hidden" />;
+    if (image.status === "failed") {
+      // Never shown as if it had been drawn: the missing picture says so, why,
+      // and can be tried again (not when the free daily quota is spent).
+      return (
+        <div data-omx-el={element.id} role="alert" className={"omx-item relative omx-image omx-image-failed" + (wideWidth ? " is-wide" : "")} style={wideWidth ? { width: wideWidth, maxWidth: wideWidth } : undefined}>
+          <p className="omx-image-failed-title">No se pudo dibujar: {image.caption}</p>
+          <p className="omx-image-failed-reason">{image.error ?? "El generador de imágenes no respondió."}</p>
+          {image.retryable !== false && onRetryImage ? <button type="button" className="omx-image-failed-retry" onClick={() => onRetryImage(element.id)}>Reintentar dibujo</button> : null}
+        </div>
+      );
     }
     return (
       <div data-omx-el={element.id} className={"omx-item relative omx-image" + (wideWidth ? " is-wide" : "")} style={wideWidth ? { width: wideWidth, maxWidth: wideWidth } : undefined}>

@@ -2,6 +2,14 @@ import "server-only";
 
 import { isCloudflareWorkersAIFreeTierConfigured, readCloudflareCredentials } from "@/lib/ai/provider-free-tier";
 import { supabaseAdmin } from "@/lib/supabase/admin";
+import {
+  classifyCloudflareFailure,
+  cloudflareCorrelationId,
+  cloudflareLogFields,
+  isTransientCloudflareFailure,
+  type CloudflareFailureKind,
+  type CloudflareStage,
+} from "@/lib/ai/cloudflare-errors";
 
 const WHISPER_MODEL = "@cf/openai/whisper-large-v3-turbo";
 const TUTOR_MODEL = "@cf/google/gemma-4-26b-a4b-it";
@@ -18,13 +26,72 @@ export class CloudflareWorkersAIError extends Error {
   readonly code: string;
   /** Cloudflare's numeric API error code; safe to log, never a credential. */
   readonly providerCode?: number;
+  /** Precise failure class (auth, permission, retired model, capacity…). */
+  readonly kind?: CloudflareFailureKind;
+  readonly stage?: CloudflareStage;
+  readonly model?: string;
+  /** Matches the server log line; safe to show to the student. */
+  readonly correlationId?: string;
 
-  constructor(code: string, status?: number, providerCode?: number) {
+  constructor(code: string, status?: number, providerCode?: number, details: { kind?: CloudflareFailureKind; stage?: CloudflareStage; model?: string; correlationId?: string } = {}) {
     super("Cloudflare Workers AI request failed.");
     this.name = "CloudflareWorkersAIError";
     this.code = code;
     this.status = status;
     this.providerCode = providerCode;
+    this.kind = details.kind;
+    this.stage = details.stage;
+    this.model = details.model;
+    this.correlationId = details.correlationId;
+  }
+}
+
+/** Legacy code callers already branch on, derived from the precise kind. */
+function legacyCode(kind: CloudflareFailureKind): string {
+  switch (kind) {
+    case "QUOTA_EXCEEDED": return "QUOTA_EXCEEDED";
+    case "PAID_PLAN_REQUIRED": return "PAID_PLAN_REQUIRED";
+    case "RATE_LIMITED": case "CAPACITY_UNAVAILABLE": return "RATE_LIMITED";
+    case "AUTH_FAILED": case "PERMISSION_DENIED": return "AUTH_FAILED";
+    case "CONNECTION_FAILED": case "TIMEOUT": return "CONNECTION_FAILED";
+    case "EMPTY_OUTPUT": return "EMPTY_RESPONSE";
+    default: return "INFERENCE_FAILED";
+  }
+}
+
+const TRANSIENT_RETRY_DELAY_MS = 900;
+
+/**
+ * One Workers AI call with a classified failure. A transient failure (3040
+ * capacity, 429 without the quota code, timeout, 5xx, network) is retried
+ * exactly once; quota (3036), paid-plan (5035), auth, permission, retired or
+ * missing model and invalid requests are thrown at once. The neuron budget is
+ * reserved by the caller once per logical request (a rejected call is not
+ * billed by Cloudflare, so the reservation stays a conservative upper bound).
+ */
+async function requestCloudflare<T>(stage: CloudflareStage, model: string, send: () => Promise<Response>): Promise<T> {
+  const correlationId = cloudflareCorrelationId();
+  for (let attempt = 1; ; attempt += 1) {
+    let response: Response;
+    try {
+      response = await send();
+    } catch (error) {
+      const kind: CloudflareFailureKind = error instanceof Error && (error.name === "TimeoutError" || error.name === "AbortError") ? "TIMEOUT" : "CONNECTION_FAILED";
+      console.error("[Orby Cloudflare] Request failed before a response.", cloudflareLogFields({ stage, model, kind, correlationId, attempt }));
+      if (attempt === 1) { await new Promise((resolve) => setTimeout(resolve, TRANSIENT_RETRY_DELAY_MS)); continue; }
+      throw new CloudflareWorkersAIError(legacyCode(kind), undefined, undefined, { kind, stage, model, correlationId });
+    }
+    const envelope = await response.json().catch(() => null) as CloudflareRunEnvelope<T> | null;
+    if (response.ok && envelope && envelope.success !== false && envelope.result !== undefined) return envelope.result;
+    const providerCode = typeof envelope?.errors?.[0]?.code === "number" ? envelope.errors[0].code : undefined;
+    const message = typeof envelope?.errors?.[0]?.message === "string" ? envelope.errors[0].message : "";
+    const kind = response.ok && envelope?.success !== false ? "EMPTY_OUTPUT" : classifyCloudflareFailure({ status: response.status, providerCode, message });
+    console.error("[Orby Cloudflare] Inference request rejected.", cloudflareLogFields({ stage, model, status: response.status, providerCode, kind, correlationId, attempt }));
+    if (attempt === 1 && isTransientCloudflareFailure(kind)) {
+      await new Promise((resolve) => setTimeout(resolve, TRANSIENT_RETRY_DELAY_MS));
+      continue;
+    }
+    throw new CloudflareWorkersAIError(legacyCode(kind), response.status, providerCode, { kind, stage, model, correlationId });
   }
 }
 
@@ -85,63 +152,20 @@ async function runModel<T>(
 ): Promise<T> {
   const { accountId, apiToken } = getConfig();
   await reserveCloudflareNeurons(estimatedNeurons);
-  let response: Response;
-  try {
-    response = await fetch(
-      `https://api.cloudflare.com/client/v4/accounts/${accountId}/ai/run/${model}`,
-      {
-        method: "POST",
-        headers: {
-          Authorization: `Bearer ${apiToken}`,
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify(input),
-        signal: AbortSignal.timeout(timeoutMs),
-        cache: "no-store",
+  const stage: CloudflareStage = model === WHISPER_MODEL ? "transcription" : model === CLOUDFLARE_EMBEDDING_MODEL ? "embedding" : "text";
+  return requestCloudflare<T>(stage, model, () => fetch(
+    `https://api.cloudflare.com/client/v4/accounts/${accountId}/ai/run/${model}`,
+    {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${apiToken}`,
+        "Content-Type": "application/json",
       },
-    );
-  } catch (error) {
-    console.error("[Orby Cloudflare] Connection failed.", {
-      name: error instanceof Error ? error.name : "UnknownError",
-    });
-    throw new CloudflareWorkersAIError("CONNECTION_FAILED");
-  }
-
-  const envelope = await response.json().catch(() => null) as CloudflareRunEnvelope<T> | null;
-  if (!response.ok || !envelope || envelope.success === false || envelope.result === undefined) {
-    const providerCode = envelope?.errors?.[0]?.code;
-    const providerMessage = typeof envelope?.errors?.[0]?.message === "string"
-      ? envelope.errors[0].message
-      : "";
-    // Cloudflare documents internal error 3036 as the exhausted daily
-    // 10,000-neuron free allocation. Code 3040 is temporary capacity, not quota.
-    const dailyQuotaExceeded = providerCode === 3036
-      || /daily free allocation|daily quota|neurons|usage limit/i.test(providerMessage);
-    const paidPlanRequired = providerCode === 5035
-      || (response.status === 403 && /workers paid|paid plan required|requires a paid plan/i.test(providerMessage));
-    console.error("[Orby Cloudflare] Inference request rejected.", {
-      status: response.status,
-      code: typeof providerCode === "number" ? providerCode : undefined,
-      model,
-      dailyQuotaExceeded,
-      paidPlanRequired,
-    });
-    throw new CloudflareWorkersAIError(
-      dailyQuotaExceeded
-        ? "QUOTA_EXCEEDED"
-        : paidPlanRequired
-          ? "PAID_PLAN_REQUIRED"
-          : response.status === 429
-            ? "RATE_LIMITED"
-            : response.status === 401 || response.status === 403
-              ? "AUTH_FAILED"
-              : "INFERENCE_FAILED",
-      response.status,
-      typeof providerCode === "number" ? providerCode : undefined,
-    );
-  }
-
-  return envelope.result;
+      body: JSON.stringify(input),
+      signal: AbortSignal.timeout(timeoutMs),
+      cache: "no-store",
+    },
+  ));
 }
 
 export async function createCloudflareEmbeddings(texts: string[], timeoutMs = 25_000): Promise<number[][]> {
@@ -210,68 +234,38 @@ export async function generateWithCloudflareImage(
   const model = CLOUDFLARE_IMAGE_MODELS[modelKey];
 
   const { accountId, apiToken } = getConfig();
-  let response: Response;
+  const url = `https://api.cloudflare.com/client/v4/accounts/${accountId}/ai/run/${model}`;
+  let result: { image?: unknown };
   if (modelKey === "klein4b" || modelKey === "klein9b") {
     // Cloudflare requires multipart even for text-only Klein requests.
     await reserveCloudflareNeurons(modelKey === "klein9b" ? 1_400 : 180, PEAKSCORE_DAILY_NEURON_LIMIT);
-    const form = new FormData();
-    form.set("prompt", normalized);
-    form.set("width", String(Math.min(1024, Math.max(512, Math.round(size.width / 16) * 16))));
-    form.set("height", String(Math.min(1024, Math.max(384, Math.round(size.height / 16) * 16))));
-    try {
-      response = await fetch(
-        `https://api.cloudflare.com/client/v4/accounts/${accountId}/ai/run/${model}`,
-        {
-          method: "POST",
-          headers: { Authorization: `Bearer ${apiToken}` },
-          body: form,
-          signal: AbortSignal.timeout(60_000),
-          cache: "no-store",
-        },
-      );
-    } catch {
-      throw new CloudflareWorkersAIError("CONNECTION_FAILED");
-    }
+    const width = String(Math.min(1024, Math.max(512, Math.round(size.width / 16) * 16)));
+    const height = String(Math.min(1024, Math.max(384, Math.round(size.height / 16) * 16)));
+    result = await requestCloudflare<{ image?: unknown }>("image", model, () => {
+      // A FormData body is single-use: each attempt builds its own.
+      const form = new FormData();
+      form.set("prompt", normalized);
+      form.set("width", width);
+      form.set("height", height);
+      return fetch(url, { method: "POST", headers: { Authorization: `Bearer ${apiToken}` }, body: form, signal: AbortSignal.timeout(60_000), cache: "no-store" });
+    });
   } else {
     if (!Number.isInteger(steps) || steps < 4 || steps > 8) {
       throw new CloudflareWorkersAIError("INVALID_IMAGE_STEPS");
     }
     await reserveCloudflareNeurons(300 + steps * 180, PEAKSCORE_DAILY_NEURON_LIMIT);
-    try {
-      response = await fetch(
-        `https://api.cloudflare.com/client/v4/accounts/${accountId}/ai/run/${model}`,
-        {
-          method: "POST",
-          headers: {
-            Authorization: `Bearer ${apiToken}`,
-            "Content-Type": "application/json",
-          },
-          body: JSON.stringify({ prompt: normalized, steps }),
-          signal: AbortSignal.timeout(45_000),
-          cache: "no-store",
-        },
-      );
-    } catch {
-      throw new CloudflareWorkersAIError("CONNECTION_FAILED");
-    }
+    result = await requestCloudflare<{ image?: unknown }>("image", model, () => fetch(url, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${apiToken}`, "Content-Type": "application/json" },
+      body: JSON.stringify({ prompt: normalized, steps }),
+      signal: AbortSignal.timeout(45_000),
+      cache: "no-store",
+    }));
   }
 
-  const envelope = await response.json().catch(() => null) as CloudflareRunEnvelope<{ image?: unknown }> | null;
-  if (!response.ok || !envelope || envelope.success === false || envelope.result === undefined) {
-    const providerCode = envelope?.errors?.[0]?.code;
-    const providerMessage = typeof envelope?.errors?.[0]?.message === "string" ? envelope.errors[0].message : "";
-    const dailyQuotaExceeded = providerCode === 3036 || /daily free allocation|daily quota|neurons|usage limit/i.test(providerMessage);
-    const paidPlanRequired = providerCode === 5035 || (response.status === 403 && /workers paid|paid plan required|requires a paid plan/i.test(providerMessage));
-    throw new CloudflareWorkersAIError(
-      dailyQuotaExceeded ? "QUOTA_EXCEEDED" : paidPlanRequired ? "PAID_PLAN_REQUIRED" : response.status === 429 ? "RATE_LIMITED" : response.status === 401 || response.status === 403 ? "AUTH_FAILED" : "INFERENCE_FAILED",
-      response.status,
-      typeof providerCode === "number" ? providerCode : undefined,
-    );
-  }
-
-  const image = typeof envelope.result.image === "string" ? envelope.result.image : "";
+  const image = typeof result.image === "string" ? result.image : "";
   if (!image || !/^[A-Za-z0-9+/]+={0,2}$/.test(image) || image.length > 12_000_000) {
-    throw new CloudflareWorkersAIError("INVALID_IMAGE_RESPONSE");
+    throw new CloudflareWorkersAIError("INVALID_IMAGE_RESPONSE", 200, undefined, { kind: "EMPTY_OUTPUT", stage: "image", model });
   }
   return { image, model };
 }

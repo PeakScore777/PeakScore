@@ -663,7 +663,7 @@ test("Gemini y Cloudflare mantienen espacios vectoriales separados y consultan l
   assert.match(modelAwareEmbeddingMigration, /q\.model = c\.embedding_model/);
   assert.match(modelAwareEmbeddingMigration, /partition by q\.model/);
   assert.match(orbyKnowledgeSource, /detail\?\.code === "QUOTA_EXCEEDED"/);
-  assert.match(cloudflareVoiceSource, /dailyQuotaExceeded/);
+  assert.match(cloudflareVoiceSource, /QUOTA_EXCEEDED/);
   assert.match(knowledgeWorkerSource, /ORBY_EMBEDDING_QUOTA_EXHAUSTED/);
   assert.match(knowledgeWorkerSource, /transientProfileCapacity/);
   assert.match(knowledgeWorkerSource, /15 \* 60 \* 1000/);
@@ -5120,7 +5120,7 @@ test("interrumpir una clase conserva el texto y la pizarra como checkpoint visib
   assert.match(interruptBlock, /\.\.\.item, interrupted: true/);
   assert.doesNotMatch(interruptBlock, /filter\(\(item\) => item\.id !== interruptedAssistantId\)/);
   assert.match(lessonTutorSource, /message\.interrupted \|\| message\.content\.endsWith\("\[Clase pausada por una pregunta del estudiante\.\]"\)/);
-  assert.match(lessonTutorSource, /message\.board && <OrbyBoard board=\{message\.board\}/);
+  assert.match(lessonTutorSource, /message\.board && <OrbyIllustrationRetryContext\.Provider value=\{retryIllustrationByRequest\}><OrbyBoard board=\{message\.board\}/);
 });
 
 test("las clases Live interrumpidas se guardan como checkpoints idempotentes", () => {
@@ -6617,7 +6617,7 @@ test("OmegaX prepara la explicación gratuita y solo solicita el micrófono al i
   assert.match(classStart, /setVoiceMuted\(true\)/);
   assert.match(classStart, /await sendMessageRef\.current\(initialClassRequest, false, true/);
   assert.match(classStart, /!voiceClassFirstResponseReadyRef\.current/);
-  assert.match(classStart, /setVoiceStatus\("Preparando la explicación y la pizarra…"/);
+  assert.match(classStart, /Preparando la explicación y la pizarra…"\)/);
   assert.doesNotMatch(classStart, /toggleVoiceMode\(|navigator\.mediaDevices\.getUserMedia/);
   assert.match(classStart, /voiceInitialTitleReadyRef\.current = true/);
   assert.match(tutorSource, /onComplete=\{handleInitialClassTitleComplete\}/);
@@ -7337,7 +7337,7 @@ test("las ilustraciones orgánicas complejas usan Cloudflare Workers AI y se gua
   assert.match(illustrationClient, /fetch\("\/api\/orby\/images"/);
   assert.match(illustrationClient, /createImageBitmap/);
   assert.match(illustrationClient, /renderCompressed\(1280, 0\.8\)/);
-  assert.match(illustrationClient, /compressedImage\.size > 1_000_000/);
+  assert.match(illustrationClient, /compressed\.size > 1_000_000/);
   assert.match(liveTools, /generate_orby_teaching_image/);
   assert.match(liveTools, /Cloudflare Workers AI image model/);
   assert.match(imageRoute, /generateWithCloudflareImage/);
@@ -7705,7 +7705,7 @@ test("Cloudflare image generation supports a guarded FLUX.2 Klein 4B visual comp
   assert.match(cloudflareVoiceSource, /new FormData\(\)/);
   // Default 1024×768; the live class requests a faster 768×576 image.
   assert.match(cloudflareVoiceSource, /size: \{ width: number; height: number \} = \{ width: 1024, height: 768 \}/);
-  assert.match(cloudflareVoiceSource, /form\.set\("width", String\(/);
+  assert.match(cloudflareVoiceSource, /form\.set\("width", width\)/);
   assert.match(cloudflareVoiceSource, /schnell:\s*"@cf\/black-forest-labs\/flux-1-schnell"/);
   assert.match(cloudflareImageRouteSource, /model: generated\.model/);
   assert.ok(cloudflareImageRouteSource.includes('const mimeType = "image/png"'));

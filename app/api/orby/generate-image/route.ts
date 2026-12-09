@@ -156,7 +156,10 @@ export async function POST(request: Request) {
         throw briefError;
       }
       console.warn("[Orby Image Generation] Brief unavailable; using fallback prompt.", {
+        stage: "brief",
         errorName: briefError instanceof Error ? briefError.name : "UnknownError",
+        kind: briefError instanceof CloudflareWorkersAIError ? briefError.kind : undefined,
+        correlationId: briefError instanceof CloudflareWorkersAIError ? briefError.correlationId : undefined,
       });
     }
     if (!brief) brief = buildFallbackOrbyIllustrationBrief(topic, studentPrompt);
@@ -180,8 +183,8 @@ export async function POST(request: Request) {
     // Workers AI TextToImage responses are PNG base64, including FLUX.2 Klein 4B.
     const mimeType = "image/png";
     if (!imageData || imageData.length > 12_000_000) {
-      console.error("[Orby Image Generation] Model returned no usable image.");
-      return jsonError(`${assistantName} no pudo preparar la imagen esta vez. Inténtalo con una petición visual más concreta.`, 502);
+      console.error("[Orby Image Generation] Model returned no usable image.", { stage: "generate", model: generated.model });
+      return NextResponse.json({ error: `${assistantName} no pudo preparar la imagen esta vez.`, code: "IMAGE_EMPTY_OUTPUT", stage: "generate", transient: true }, { status: 502 });
     }
 
     return NextResponse.json({
@@ -197,22 +200,43 @@ export async function POST(request: Request) {
       && (error.code === "QUOTA_EXCEEDED" || error.code === "DAILY_BUDGET_EXCEEDED");
     const temporarilyBusy = error instanceof CloudflareWorkersAIError
       && error.code === "RATE_LIMITED";
+    const cf = error instanceof CloudflareWorkersAIError ? error : null;
     console.error("[Orby Image Generation] Request failed.", {
       errorName: error instanceof Error ? error.name : "UnknownError",
-      providerCode: typeof typed.code === "string" ? typed.code : undefined,
+      code: typeof typed.code === "string" ? typed.code : undefined,
+      kind: cf?.kind,
+      stage: cf?.stage ?? "generate",
+      status: cf?.status,
+      providerCode: cf?.providerCode,
+      model: cf?.model,
+      correlationId: cf?.correlationId,
     });
     if (exhaustedFreeQuota) {
       return NextResponse.json({
         error: `Se agotó la cuota gratuita diaria de imágenes de ${assistantName}. No se activará ningún servicio de pago. Vuelve a intentarlo después del reinicio diario.`,
         code: "FREE_QUOTA_EXCEEDED",
+        stage: "generate",
+        transient: false,
       }, { status: 429, headers: { "Retry-After": "3600" } });
     }
     if (temporarilyBusy) {
       return NextResponse.json({
         error: "Cloudflare está temporalmente ocupado. La imagen no se enviará a otro proveedor; inténtalo de nuevo más tarde.",
         code: "PROVIDER_TEMPORARILY_BUSY",
+        stage: "generate",
+        transient: true,
+        correlationId: cf?.correlationId,
       }, { status: 429, headers: { "Retry-After": "30" } });
     }
-    return jsonError("No se pudo generar la imagen. No se activará otro proveedor de pago.", 502);
+    // The provider already got one retry for transient failures; the browser
+    // may try once more only when the failure is transient.
+    const transient = !cf || ["CAPACITY_UNAVAILABLE", "TIMEOUT", "UPSTREAM_ERROR", "CONNECTION_FAILED", "EMPTY_OUTPUT"].includes(cf.kind ?? "");
+    return NextResponse.json({
+      error: "No se pudo generar la imagen (" + (cf?.kind ?? "error") + (cf?.correlationId ? ", ref. " + cf.correlationId : "") + "). No se activará otro proveedor de pago.",
+      code: cf ? "IMAGE_" + (cf.kind ?? cf.code) : "IMAGE_FAILED",
+      stage: "generate",
+      transient,
+      correlationId: cf?.correlationId,
+    }, { status: 502 });
   }
 }

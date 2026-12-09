@@ -317,7 +317,7 @@ test("no repeated sentences: no filler line, no re-teaching, queued lines sent, 
   assert.match(route, /queued: clean\(body\?\.queued, 1_500\)/);
   assert.match(proto, /Lo que YA tienes preparado/);
   // The same sentence is never voiced twice in a row of recent lines.
-  assert.match(engine, /recentLinesRef\.current\.includes\(spoken\) \|\| recentLinesRef\.current\.some\(\(line\) => nearDuplicate\(line, spoken\)\)/);
+  assert.match(engine, /isRepeatedLine\(recentLinesRef\.current, spoken\)/);
 });
 
 test("mic interruptions are live: the teacher stops on speech, commits on a short silence", async () => {
@@ -431,7 +431,7 @@ test("Live repeat cut: only a real restart cuts, and it cuts in the pause before
   assert.doesNotMatch(live, /\/\[a-zñáéíóúü\]\/i\.test\(transcript\)/);
   assert.match(live, /if \(startsAgain\(line\.text, line\.heardAfter\)\)/);
   // A complete client turn first; realtime text only after it failed twice.
-  assert.match(live, /OmegaXLiveVoice\.modeTrials\+\+ < 2 \? "content" : "realtime"/);
+  assert.match(live, /this\.session\.sendClientContent\(\{ turns: \[\{ role: "user", parts: \[\{ text \}\] \}\], turnComplete: true \}\)/);
   const source = live.replace(/^"use client";/, "").replace(/import type[^\n]*\n/g, "");
   const ts = (await import("typescript")).default;
   const js = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 } }).outputText;

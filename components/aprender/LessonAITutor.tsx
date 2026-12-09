@@ -2,7 +2,9 @@
 
 import { createOrbyTeachingIllustration, findOrbyIllustrationSlot, replaceOrbyBoardVisual } from "@/components/aprender/orby-illustration-client";
 import Image from "next/image";
-import OrbyBoard from "@/components/aprender/OrbyBoard";
+import OrbyBoard, { OrbyIllustrationRetryContext } from "@/components/aprender/OrbyBoard";
+import { OrbyIllustrationError } from "@/lib/ai/orby-illustration-pipeline";
+import type { OrbyIllustrationLabel } from "@/lib/ai/orby-illustration";
 import OrbyBoardTitle from "@/components/aprender/OrbyBoardTitle";
 import OmegaXEnglishStudio from "@/components/aprender/OmegaXEnglishStudio";
 import OmegaXFreeVoiceTurn from "@/components/aprender/OmegaXFreeVoiceTurn";
@@ -303,6 +305,8 @@ export default function LessonAITutor({ subject, topic, stage = "theory", questi
   const [initialClassTitleVisible, setInitialClassTitleVisible] = useState(false);
   const [voiceClassTitle, setVoiceClassTitle] = useState("");
   const [voiceClassSessionKey, setVoiceClassSessionKey] = useState(0);
+  /** Which class engine was chosen and why (logged; shown when the fallback is used). */
+  const classEngineDecisionRef = useRef<{ engine: string; reason: string; status: number } | null>(null);
   const classStartInFlightRef = useRef(false);
   const initialClassAttachmentRef = useRef<File | null>(null);
   const initialClassReferenceUrlRef = useRef("");
@@ -3648,7 +3652,7 @@ export default function LessonAITutor({ subject, topic, stage = "theory", questi
     voiceImageGenerationAbortRef.current = imageController;
     setVoiceStatus("Preparando una ilustración para la explicación…");
     try {
-      const { imagePath, labels: imageLabels } = await createOrbyTeachingIllustration({
+      const generatedImage = await createOrbyTeachingIllustration({
         assistantName,
         subject: activeSubjectRef.current,
         topic: imageTopic,
@@ -3656,6 +3660,11 @@ export default function LessonAITutor({ subject, topic, stage = "theory", questi
         context: imageContext,
         signal: imageController.signal,
       });
+      const imageLabels = generatedImage.labels;
+      // The Live model keeps the src on the board: prefer the stored path, but a
+      // storage failure keeps the generated picture instead of discarding it.
+      const storedImage = await generatedImage.stored;
+      const imagePath = storedImage && "path" in storedImage ? storedImage.path : generatedImage.imagePath;
       if (!isCurrentToolTurn() || imageController.signal.aborted) return;
       responses.push({
         id: call.id,
@@ -5880,20 +5889,43 @@ export default function LessonAITutor({ subject, topic, stage = "theory", questi
     return selectedTopic.length <= 4 && /^[a-záéíóúñ]+$/i.test(selectedTopic) ? selectedTopic.toUpperCase() : selectedTopic.charAt(0).toUpperCase() + selectedTopic.slice(1);
   }
 
-  /** True when the streamed Studdy-style class has a model available (Gemini for adult testers, Cloudflare otherwise). */
+  /**
+   * Which class engine to open, and why. The streamed class (one pedagogy and
+   * visual engine) is the main one; a transient probe failure (network,
+   * timeout, 5xx) is retried once before falling back, so a hiccup no longer
+   * downgrades the class silently. The decision is logged with its reason.
+   */
   async function canUseStuddyStreamClass(): Promise<boolean> {
-    try {
-      const response = await fetch("/api/orby/studdy-stream", {
-        method: "GET",
-        credentials: "same-origin",
-        cache: "no-store",
-        signal: AbortSignal.timeout(5_000),
-      });
-      const payload = await response.json().catch(() => ({})) as { available?: unknown };
-      return response.ok && payload.available === true;
-    } catch {
-      return false;
+    const probe = async (): Promise<{ available: boolean; reason: string; transient: boolean; status: number }> => {
+      try {
+        const response = await fetch("/api/orby/studdy-stream", {
+          method: "GET",
+          credentials: "same-origin",
+          cache: "no-store",
+          signal: AbortSignal.timeout(5_000),
+        });
+        const payload = await response.json().catch(() => ({})) as { available?: unknown; reason?: unknown };
+        const available = response.ok && payload.available === true;
+        return {
+          available,
+          reason: typeof payload.reason === "string" ? payload.reason : available ? "OK" : "HTTP_" + response.status,
+          transient: !available && (response.status >= 500 || response.status === 429),
+          status: response.status,
+        };
+      } catch (error) {
+        return { available: false, reason: error instanceof Error && error.name === "TimeoutError" ? "PROBE_TIMEOUT" : "PROBE_NETWORK_ERROR", transient: true, status: 0 };
+      }
+    };
+    let result = await probe();
+    if (!result.available && result.transient) {
+      await new Promise((resolve) => setTimeout(resolve, 700));
+      result = await probe();
     }
+    const decision = { engine: result.available ? "studdy-stream" : "lesson-tutor-fallback", reason: result.reason, status: result.status };
+    if (result.available) console.info("[OmegaX Engine] Selected.", decision);
+    else console.warn("[OmegaX Engine] Main engine unavailable; using the turn-based fallback.", decision);
+    classEngineDecisionRef.current = decision;
+    return result.available;
   }
 
   function startWorkspaceClass() {
@@ -6021,7 +6053,8 @@ export default function LessonAITutor({ subject, topic, stage = "theory", questi
     voiceUserMessageIdRef.current = null;
     lastSubmittedMessageRef.current = null;
     lastTutorRequestErrorRef.current = "";
-    setVoiceStatus("Preparando la explicación y la pizarra…");
+    // Never a silent downgrade: say that this is the fallback class and why.
+    setVoiceStatus("Clase en modo de respaldo (" + (classEngineDecisionRef.current?.reason ?? "motor principal no disponible") + "). Preparando la explicación y la pizarra…");
 
     const initialClassRequest = [
       "Quiero estudiar: " + selectedTopic + ".",
@@ -6441,8 +6474,17 @@ export default function LessonAITutor({ subject, topic, stage = "theory", questi
         : message));
     };
     const controller = new AbortController();
+    const imageVisual = (src: string, labels: OrbyIllustrationLabel[]) => ({
+      type: "image" as const,
+      title: slot.title,
+      src,
+      alt: slot.alt,
+      ...(labels.length ? { labels } : {}),
+    });
     try {
-      const { imagePath, labels } = await createOrbyTeachingIllustration({
+      // Generation (one controlled retry on transient failures, none on quota)
+      // and storage are separate: the picture is shown as soon as it decodes.
+      const { imagePath, labels, stored } = await createOrbyTeachingIllustration({
         assistantName,
         subject: activeSubjectRef.current,
         topic: activeTopicRef.current || board.title,
@@ -6450,19 +6492,41 @@ export default function LessonAITutor({ subject, topic, stage = "theory", questi
         context: [board.title, ...board.blocks.map((block) => "text" in block ? block.text : "")].join(". ").slice(0, 1_500),
         signal: controller.signal,
       });
-      updateSlot({
-        type: "image",
-        title: slot.title,
-        src: imagePath,
-        alt: slot.alt,
-        ...(labels.length ? { labels } : {}),
-      });
+      updateSlot(imageVisual(imagePath, labels));
+      const outcome = await stored;
+      if (outcome && "path" in outcome) {
+        updateSlot(imageVisual(outcome.path, labels));
+        URL.revokeObjectURL(imagePath);
+      } else if (outcome) {
+        // Storage failed: the illustration stays on the board for this class.
+        console.warn("[OmegaX Illustration] Shown but not stored.", { stage: outcome.error.stage });
+      }
     } catch (error) {
-      console.warn("[OmegaX Illustration] Slot left as a note.", {
-        name: error instanceof Error ? error.name : "UnknownError",
+      const failure = error instanceof OrbyIllustrationError ? error : null;
+      console.warn("[OmegaX Illustration] Slot failed.", {
+        stage: failure?.stage ?? "unknown",
+        transient: failure?.transient,
+        quota: failure?.quota,
+        correlationId: failure?.correlationId,
       });
-      updateSlot({ ...slot, status: "failed" });
+      updateSlot({ ...slot, status: "failed", error: (failure?.message ?? "El generador de imágenes no respondió.").slice(0, 160) });
     }
+  }
+
+  /** "Reintentar dibujo" on a failed slot: find it by its request and paint it again. */
+  function retryIllustrationByRequest(request: string) {
+    const message = messagesRef.current.find((item) => item.board?.visuals?.some((visual) => visual.type === "illustration-request" && visual.request === request && visual.status === "failed"));
+    const messageId = message?.id;
+    if (!messageId) return;
+    const board = message?.board;
+    const index = board?.visuals?.findIndex((visual) => visual.type === "illustration-request" && visual.request === request) ?? -1;
+    if (!board || index < 0) return;
+    const visual = board.visuals![index];
+    if (visual.type !== "illustration-request") return;
+    const pending = { ...visual, status: "pending" as const, error: undefined };
+    const nextBoard = replaceOrbyBoardVisual(board, index, pending);
+    setMessages((current) => current.map((item) => item.id === messageId ? { ...item, board: nextBoard } : item));
+    void fillTurnIllustrationSlot(messageId, nextBoard, index);
   }
 
   async function sendMessage(text: string, includeAttachment = false, voiceInteraction = false, attachmentMeta?: { kind: "image" | "audio"; label: string }, appendUserMessage = true, learningSkill?: "speaking" | "pronunciation" | "listening" | "reading" | "writing") {
@@ -8010,7 +8074,7 @@ export default function LessonAITutor({ subject, topic, stage = "theory", questi
                   {message.role === "assistant" && (message.interrupted || message.content.endsWith("[Clase pausada por una pregunta del estudiante.]")) && <span className="inline-flex items-center rounded-full border border-amber-200 bg-amber-50 px-2 py-0.5 text-[9px] font-semibold text-amber-800">CLASE PAUSADA · pregunta del estudiante</span>}
                 </div>
                 <div className="break-words text-[15px] leading-7 sm:text-base" aria-live={message.role === "assistant" && voiceMode && message.id === voiceAssistantMessageIdRef.current ? "polite" : undefined} aria-atomic="false">{renderTutorContent(message.content.replace(/\n\n\[Clase pausada por una pregunta del estudiante\.\]$/, ""))}</div>
-                {message.board && <OrbyBoard board={message.board} drawingActive={message.id === voiceAssistantMessageIdRef.current && voiceBoardDrawingActive} />}
+                {message.board && <OrbyIllustrationRetryContext.Provider value={retryIllustrationByRequest}><OrbyBoard board={message.board} drawingActive={message.id === voiceAssistantMessageIdRef.current && voiceBoardDrawingActive} /></OrbyIllustrationRetryContext.Provider>}
                 {message.boardPersistenceWarning && <p role="status" className="mt-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs leading-5 text-amber-900">{message.boardPersistenceWarning}</p>}
                 {message.sources && message.sources.length > 0 && <section className="mt-4 rounded-xl border border-slate-200 bg-slate-50 p-3 text-slate-700" aria-label="Fuentes públicas consultadas">
                   <p className="mb-2 text-[10px] font-bold uppercase tracking-wider text-slate-500">Fuentes públicas de apoyo</p>
@@ -8137,7 +8201,9 @@ export default function LessonAITutor({ subject, topic, stage = "theory", questi
             </div>}
             {activeVoiceAssistantMessage?.board && initialClassTitleCompleted
               ? <div className="orby-class-board mx-auto min-h-full w-full max-w-none">
-                  <OrbyBoard board={activeVoiceAssistantMessage.board} drawingActive={voiceBoardDrawingActive && initialClassTitleCompleted} showTitle={false} />
+                  <OrbyIllustrationRetryContext.Provider value={retryIllustrationByRequest}>
+                    <OrbyBoard board={activeVoiceAssistantMessage.board} drawingActive={voiceBoardDrawingActive && initialClassTitleCompleted} showTitle={false} />
+                  </OrbyIllustrationRetryContext.Provider>
                 </div>
               : <div className="omegax-live-preparing mx-auto min-h-full h-full w-full bg-white" aria-label="Pizarra de la clase" />}
             {voiceError && <div role="alert" className="omegax-studdy-error orby-live-stage-error"><span className="omegax-studdy-error-mark" aria-hidden="true">!</span><p>{voiceError}</p><button type="button" onClick={() => { setVoiceError(""); void startWorkspaceClass(); }}>Reintentar clase</button></div>}

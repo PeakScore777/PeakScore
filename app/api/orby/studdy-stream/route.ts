@@ -56,9 +56,11 @@ async function resolveProvider(email: string | null | undefined): Promise<Provid
 export async function GET() {
   const supabase = await createClient();
   const { data: { user }, error } = await supabase.auth.getUser();
-  if (error || !user) return NextResponse.json({ available: false }, { status: 401, headers: noStore });
+  if (error || !user) return NextResponse.json({ available: false, reason: "UNAUTHENTICATED" }, { status: 401, headers: noStore });
   const provider = await resolveProvider(user.email);
-  return NextResponse.json({ available: Boolean(provider), provider, geminiVoice: provider === "gemini" }, { headers: noStore });
+  // The reason lets the browser log (and show) why the streamed class was not chosen.
+  const reason = provider ? "OK" : !isCloudflareWorkersAIConfigured() ? "CLOUDFLARE_NOT_CONFIGURED" : "NO_PROVIDER";
+  return NextResponse.json({ available: Boolean(provider), provider, geminiVoice: provider === "gemini", reason }, { headers: noStore });
 }
 
 /**

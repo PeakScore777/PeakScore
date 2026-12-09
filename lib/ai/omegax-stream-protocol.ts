@@ -564,3 +564,15 @@ export function omegaXImageModeFor(text: string): "scene" | "specimen" {
 
 /** Turn-prompt line when the student asked to see something. */
 export const OMEGAX_DRAW_REQUEST_LINE = "EL ESTUDIANTE PIDIÓ VERLO DIBUJADO: responde con UNA frase corta (say) y tu SIGUIENTE acción es la ilustración: \"image\" (scene o specimen, con su scene rica en inglés) o, si es matemática o fuerzas, \"plot\"/\"incline\". Nada de notas antes del dibujo y nada de figuras (sketch) imitando algo real. Luego explicas la imagen parte por parte.";
+
+/**
+ * Topics that are taught by SEEING a real thing: historical events and eras,
+ * places and landscapes, organisms, organs and cells. For these the class
+ * guarantees a generated illustration even if the model forgets to emit an
+ * "image" action and the student never says "dibújalo".
+ */
+export function omegaXTopicNeedsIllustration(text: string): boolean {
+  const value = text.normalize("NFC");
+  return /bogotazo|guerra|revoluci[oó]n|independencia|batalla|imperio|colonia|conquista|masacre|dictadura|frente nacional|la violencia|guerrilla|esclavitud|virreinato|holocausto|renacimiento|edad media|edad antigua|roma antigua|grecia|egipto|azteca|inca|maya|muisca|tayrona|gaitán|bol[ií]var|napole[oó]n|\b1[4-9]\d\d\b|\b20[0-2]\d\b|volc[aá]n|cordillera|\br[ií]os?\b|ecosistema|relieve|paisaje|selva|desierto|p[aá]ramo|bioma|terremoto|hurac[aá]n/i.test(value)
+    || omegaXImageModeFor(value) === "specimen";
+}

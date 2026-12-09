@@ -107,6 +107,20 @@ if (!token) {
       if (models.body?.success === true) {
         ok("El token tiene permiso de Workers AI en esa cuenta.");
         cloudflareReady = true;
+        // The models this code calls must still be in the catalog (a retired
+        // model answers 5028 at inference time). Searching is free: no Neurons.
+        const required = [
+          ["@cf/google/gemma-4-26b-a4b-it", "texto de la clase (Gemma 4)"],
+          ["@cf/black-forest-labs/flux-2-klein-4b", "imágenes (FLUX.2 Klein 4B)"],
+          ["@cf/openai/whisper-large-v3-turbo", "transcripción de voz"],
+        ];
+        for (const [model, purpose] of required) {
+          const search = await getJson(`https://api.cloudflare.com/client/v4/accounts/${accountId}/ai/models/search?search=${encodeURIComponent(model.split("/").pop())}&per_page=20`, { headers });
+          const found = Array.isArray(search.body?.result) && search.body.result.some((item) => item?.name === model);
+          if (found) ok(`Modelo disponible en el catálogo: ${model} (${purpose}).`);
+          else bad(`No encontré ${model} en el catálogo de Workers AI (${purpose}; HTTP ${search.status}).`,
+            "Puede estar retirado (error 5028) o no estar disponible para la cuenta. No lo cambies a ciegas: revisa developers.cloudflare.com/workers-ai/models y elige un modelo gratuito vigente.");
+        }
       } else {
         const code = models.body?.errors?.[0]?.code;
         bad(`El token no tiene permiso de Workers AI en la cuenta ${accountId.slice(0, 6)}… (código ${code ?? models.status}).`,

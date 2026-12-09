@@ -54,7 +54,7 @@ export type OrbyBoardVisual =
    * with an `image` visual at the same index (layout stays intact); if the
    * free image provider is unavailable it renders as a handwritten note.
    */
-  | { type: "illustration-request"; title: string; alt: string; request: string; status?: "pending" | "failed" }
+  | { type: "illustration-request"; title: string; alt: string; request: string; status?: "pending" | "failed"; error?: string }
   | {
       type: "vector-illustration";
       title: string;
@@ -386,6 +386,7 @@ function sanitizeVisual(value: unknown): OrbyBoardVisual | null {
       alt,
       request,
       ...(status ? { status } : {}),
+      ...(status === "failed" && typeof raw.error === "string" ? { error: safeText(raw.error, 160) } : {}),
     };
   }
 
@@ -1034,4 +1035,101 @@ export function sanitizeOrbyBoard(value: unknown): OrbyBoard | null {
   return withinBoardBudget(board, paged ? MAX_PAGED_BOARD_BYTES : MAX_BOARD_BYTES)
     ? arrangeOrbyBoardForTeaching(board)
     : null;
+}
+
+/**
+ * Width-first composition for multi-page (v3) boards. Models tend to stack
+ * every new stage below the previous one, so a page fills its left column
+ * and the class keeps scrolling down while the right half stays empty.
+ * Walking the stages in teaching order, each stage on a later page moves to
+ * the first free spot of an earlier page (left-to-right, then top-to-bottom)
+ * where it fits at its own size without overlapping anything. A new page is
+ * only used when the earlier ones are really full; trailing empty pages are
+ * dropped. Earlier stages never move when new ones arrive (the pass is
+ * deterministic in sequence order), so cumulative snapshots stay stable.
+ */
+export function compactOrbyBoardLayout(layout: OrbyBoardLayout): OrbyBoardLayout {
+  if (!layout.pageCount || layout.pageCount < 2) return layout;
+  const GAP = 1.5;
+  const STEP = 2;
+  const ordered = [...layout.elements].sort((a, b) => a.sequence - b.sequence);
+  const placed: OrbyBoardLayoutElement[] = [];
+  const overlaps = (a: { x: number; y: number; width: number; height: number }, b: { x: number; y: number; width: number; height: number }) =>
+    a.x < b.x + b.width + GAP && b.x < a.x + a.width + GAP && a.y < b.y + b.height + GAP && b.y < a.y + a.height + GAP;
+  for (const element of ordered) {
+    const page = element.page ?? 0;
+    let moved: OrbyBoardLayoutElement | null = null;
+    for (let target = 0; target < page && !moved; target += 1) {
+      const onPage = placed.filter((item) => (item.page ?? 0) === target);
+      // Only pages that already started; never move a stage before the content it follows.
+      if (!onPage.length) continue;
+      for (let x = 0; x + element.width <= 100 && !moved; x += STEP) {
+        for (let y = 0; y + element.height <= 100; y += STEP) {
+          const candidate = { ...element, page: target, x, y };
+          if (!onPage.some((item) => overlaps(item, candidate))) { moved = candidate; break; }
+        }
+      }
+    }
+    placed.push(moved ?? element);
+  }
+  // Renumber pages so no empty page remains between or after used ones.
+  const used = [...new Set(placed.map((item) => item.page ?? 0))].sort((a, b) => a - b);
+  const remap = new Map(used.map((page, index) => [page, index]));
+  const elements = layout.elements.map((original) => {
+    const item = placed.find((candidate) => candidate.id === original.id) ?? original;
+    return { ...item, page: remap.get(item.page ?? 0) ?? 0 };
+  });
+  return { ...layout, elements, pageCount: Math.max(1, used.length) };
+}
+
+/**
+ * Makes sure a board that teaches a real, visible thing reserves one painted
+ * illustration, even when the model only produced notes or schematic visuals.
+ * The slot is placed width-first in free room of the last page (a new page is
+ * added only when no room is left). Boards that already carry an image or an
+ * illustration slot are returned unchanged.
+ */
+export function ensureOrbyIllustrationRequest(board: OrbyBoard, request: { title: string; alt: string; request: string }): OrbyBoard {
+  const visuals = board.visuals ?? [];
+  if (visuals.some((visual) => visual.type === "image" || visual.type === "illustration-request")) return board;
+  if (visuals.length >= 8) return board;
+  const slot: OrbyBoardVisual = {
+    type: "illustration-request",
+    title: request.title.slice(0, 80),
+    alt: request.alt.slice(0, 160),
+    request: request.request.slice(0, 400),
+  };
+  const nextVisuals = [...visuals, slot];
+  const layout = board.layout;
+  if (!layout) return { ...board, visuals: nextVisuals };
+  const width = 46;
+  const height = 52;
+  const lastPage = Math.max(0, ...layout.elements.map((element) => element.page ?? 0));
+  const onPage = layout.elements.filter((element) => (element.page ?? 0) === lastPage);
+  const overlaps = (x: number, y: number) => onPage.some((item) => x < item.x + item.width + 1.5 && item.x < x + width + 1.5 && y < item.y + item.height + 1.5 && item.y < y + height + 1.5);
+  let spot: { x: number; y: number } | null = null;
+  for (let x = 2; x + width <= 98 && !spot; x += 2) {
+    for (let y = 2; y + height <= 98; y += 2) {
+      if (!overlaps(x, y)) { spot = { x, y }; break; }
+    }
+  }
+  const paged = typeof layout.pageCount === "number";
+  if (!spot && (!paged || (layout.pageCount ?? 1) >= MAX_BOARD_PAGES)) return { ...board, visuals: nextVisuals.slice(0, -1) };
+  const page = spot ? lastPage : lastPage + 1;
+  const element: OrbyBoardLayoutElement = {
+    id: "auto-illustration",
+    sequence: Math.max(0, ...layout.elements.map((item) => item.sequence)) + 1,
+    kind: "visual",
+    index: nextVisuals.length - 1,
+    ...(paged ? { page } : {}),
+    x: spot?.x ?? 27,
+    y: spot?.y ?? 4,
+    width,
+    height,
+  };
+  return {
+    ...board,
+    visuals: nextVisuals,
+    layout: { ...layout, elements: [...layout.elements, element], ...(paged ? { pageCount: Math.max(layout.pageCount ?? 1, page + 1) } : {}) },
+  };
 }

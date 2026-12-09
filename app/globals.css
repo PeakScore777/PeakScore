@@ -15094,3 +15094,9 @@ html:has(.creator-studio-frame)::-webkit-scrollbar-corner,
 /* A realistic scene is the board's protagonist: framed, full slot width. */
 .omx-annotated.is-scene .omx-annotated-svg { filter: drop-shadow(0 2px 6px rgba(40, 30, 20, .18)); }
 .omx-image.is-wide .omx-image-loading.is-full { aspect-ratio: 4 / 3; }
+/* A class drawing that could not be generated says so (never passes for drawn). */
+.omx-image-failed { border: 1.5px dashed #e3b34c; background: #fff8e6; border-radius: 12px; padding: 14px 16px; text-align: center; aspect-ratio: auto; }
+.omx-image-failed-title { font-weight: 700; color: #8a5a00; font-size: .92rem; margin: 0 0 4px; }
+.omx-image-failed-reason { color: #9a6b12; font-size: .82rem; margin: 0 0 8px; }
+.omx-image-failed-retry { border-radius: 999px; background: #e5a32d; color: #fff; font-weight: 700; font-size: .78rem; padding: 5px 14px; }
+.omx-image-failed-retry:hover { background: #c98b1c; }

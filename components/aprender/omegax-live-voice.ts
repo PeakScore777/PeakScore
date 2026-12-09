@@ -285,19 +285,14 @@ export class OmegaXLiveVoice {
     this.armTimer(FIRST_CHUNK_TIMEOUT_MS);
     try {
       const text = "«" + next.text + "»";
-      // Sessions are per line, so the alternation is counted across the class.
-      // A complete client turn is one request → one answer. Realtime text goes
-      // through voice-activity detection and can make the model answer the
-      // start of the line and then the whole line again (a repeat), so it is
-      // only tried after the complete turn failed twice.
-      const mode = OmegaXLiveVoice.sendMode ?? (OmegaXLiveVoice.modeTrials++ < 2 ? "content" : "realtime");
-      this.usedMode = mode;
-      if (mode === "realtime" && typeof this.session.sendRealtimeInput === "function") {
-        this.session.sendRealtimeInput({ text });
-      } else {
-        this.usedMode = "content";
-        this.session.sendClientContent({ turns: [{ role: "user", parts: [{ text }] }], turnComplete: true });
-      }
+      // ONE send path: a complete client turn (sendClientContent) is one
+      // request → one answer. Realtime text goes through voice-activity
+      // detection and made the model say the start of the line and then the
+      // whole line again, so it is no longer used at all. A session that does
+      // not answer a client turn times out and the line is read by the TTS
+      // fallback instead — never sent a second time to Live.
+      this.usedMode = "content";
+      this.session.sendClientContent({ turns: [{ role: "user", parts: [{ text }] }], turnComplete: true });
     } catch {
       this.die();
     }

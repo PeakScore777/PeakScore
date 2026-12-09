@@ -7,7 +7,8 @@ import { containsCookingInstruction, containsExternalPreIcfesPromotion, contains
 import { searchOrbyKnowledge, getOrbyRelatedKnowledge, selectOrbyRelevantConcepts, selectOrbyRelevantPedagogy, searchOrbyKnowledgeConcepts } from "@/lib/ai/orby-knowledge";
 import { CloudflareWorkersAIError, generateWithCloudflareTutor } from "@/lib/ai/cloudflare-workers-ai";
 import { searchOrbyPublicSources, shouldSearchOrbyPublicSources, reconcileOrbyPublicCitations, type OrbyWebSource } from "@/lib/ai/orby-web-research";
-import { sanitizeOrbyBoard, type OrbyBoard } from "@/lib/ai/orby-board";
+import { ensureOrbyIllustrationRequest, sanitizeOrbyBoard, type OrbyBoard } from "@/lib/ai/orby-board";
+import { omegaXTopicNeedsIllustration } from "@/lib/ai/omegax-stream-protocol";
 import { buildTutorSocialPersonalityInstruction, getTutorNameGreetingReaction } from "@/lib/ai/orby-personality";
 
 export const runtime = "nodejs";
@@ -121,6 +122,10 @@ export async function POST(request: Request) {
   let assistantName: "OmegaX" | "Orby" = "Orby";
   const requestStartedAt = performance.now();
   const stageTimings = { retrievalMs: 0, generationMs: 0, reviewMs: 0, persistenceMs: 0 };
+  // Which part of the turn was running when it failed, and an id that ties
+  // the student's error message to this server log line (no secrets, no prompt).
+  let failureStage: "setup" | "retrieval" | "generation" | "board" | "persistence" = "setup";
+  const correlationId = "tutor-" + crypto.randomUUID().slice(0, 8);
   try {
     const contentLength = Number(request.headers.get("content-length") || 0);
     if (Number.isFinite(contentLength) && contentLength > 4_500_000) {
@@ -542,6 +547,7 @@ export async function POST(request: Request) {
 
 
     const retrievalStartedAt = performance.now();
+    failureStage = "retrieval";
     // Academic retrieval is the expensive part of a tutor turn. Do not wake
     // vector search, concept graph and student-profile queries for greetings or
     // safe everyday conversation; fetch them only when the current request needs
@@ -944,7 +950,7 @@ ${assistantName === "OmegaX" ? buildIcfesPedagogyInstruction(normalizeIcfesSubje
 DERIVACIONES VISIBLES — en Matemáticas, Física y Química no comprimas una solución desarrollada en una sola fórmula o párrafo. Identifica primero datos e incógnita; después representa cada transformación algebraica o numérica como un block independiente de tipo formula o step, en el orden en que se resuelve. Conserva las igualdades anteriores, alinea visualmente los signos igual cuando el espacio lo permita, explica qué operación se aplica y por qué, y define cada símbolo/unidad cuando aparezca. No muestres el resultado final antes de los pasos que lo justifican. Escribe las fórmulas en notación matemática legible de texto plano (por ejemplo, 2x + 3 = 11), sin comandos LaTeX, HTML ni Markdown complejo, porque los bloques se muestran como texto manuscrito. En problemas con datos, sustituye los valores explícitamente y verifica unidades; en balanceo químico conserva átomos y cargas. Limita cada bloque a una línea legible: si hay más pasos, prioriza los necesarios para justificar el resultado y no inventes pasos redundantes. El texto de board es texto plano, no uses LaTeX, HTML ni Markdown complejo.
 
 PIZARRA DIDÁCTICA UNIVERSAL
-Para preguntas académicas sustantivas, devuelve SIEMPRE un tablero espacial: version 2 para una clase breve de una sola hoja o version 3 cuando el tema necesite continuar en varias hojas. En version 2 usa title y 2–5 blocks claros; en version 3 puedes usar hasta 24 blocks y 8 visuals distribuidos en 2–12 regiones continuas. Cada hoja 16:9 admite máximo 12 elementos posicionados y se muestra debajo de la anterior para que el alumno recorra una sola clase continua. Si el tema incluye un proceso, estructura biológica, relación causal, fórmula, cálculo, gráfica, tabla, comparación o secuencia, incluye al menos un visual pertinente (sketch, diagram, graph, table, molecule, cell, dna, cell-division, etc.). No devuelvas board null en una explicación conceptual que pueda enseñarse visualmente. Solo usa board null para saludos, confirmaciones breves o respuestas de una frase que no enseñan contenido. El tablero debe complementar la explicación, no repetir párrafos completos. Mantén version 1 solo para compatibilidad con mensajes históricos. Blocks permitidos: heading/text/formula/callout con text; step con label y text. Visuales permitidos (solo datos declarativos; nunca HTML/SVG/código):
+Para preguntas académicas sustantivas, devuelve SIEMPRE un tablero espacial: version 2 para una clase breve de una sola hoja o version 3 cuando el tema necesite continuar en varias hojas. En version 2 usa title y 2–5 blocks claros; en version 3 puedes usar hasta 24 blocks y 8 visuals distribuidos en 2–12 regiones continuas. Cada hoja 16:9 admite máximo 12 elementos posicionados. COMPOSICIÓN ANCHO PRIMERO: llena cada hoja de izquierda a derecha (nota a la izquierda y su ilustración o esquema a la derecha, lado a lado; la siguiente etapa en la columna libre) y baja a la franja inferior solo cuando ambas columnas estén ocupadas. Abre una hoja nueva (page siguiente) únicamente cuando la actual esté realmente llena; nunca una hoja por etapa ni todo apilado en una columna. Si el tema incluye un proceso, estructura biológica, relación causal, fórmula, cálculo, gráfica, tabla, comparación o secuencia, incluye al menos un visual pertinente (sketch, diagram, graph, table, molecule, cell, dna, cell-division, etc.). No devuelvas board null en una explicación conceptual que pueda enseñarse visualmente. Solo usa board null para saludos, confirmaciones breves o respuestas de una frase que no enseñan contenido. El tablero debe complementar la explicación, no repetir párrafos completos. Mantén version 1 solo para compatibilidad con mensajes históricos. Blocks permitidos: heading/text/formula/callout con text; step con label y text. Visuales permitidos (solo datos declarativos; nunca HTML/SVG/código):
 - sketch: {type:"sketch",title,strokes:[{id,points:[{x,y},...],tone:"ink"|"blue"|"red"|"accent"|"muted"|"success",width,label?,labelX?,labelY?}]}; 1–40 trazos acumulativos, 2–40 puntos por trazo, coordenadas entre 4 y 96, grosor 0.6–2.4. Cada trazo debe tener ID estable; incluye el conjunto acumulativo de trazos que deban permanecer. Usa una sola visual sketch acumulativa por tablero, nunca dos capas sketch independientes, para que exista un único lápiz. Dibuja primero el contorno, luego estructuras internas, flechas y rótulos. Usa tinta negra para contornos y texto principal, azul para estructuras y etiquetas, y rojo para énfasis, subrayados y flechas. Construye la hoja blanca por partes acumulativas y no vuelvas a trazar elementos que conservan su ID. Cuando haya label, incluye labelX y labelY.
 - diagram: {type:"diagram",title,nodes:[{id,label,x,y}],edges:[{from,to,label?}]}; 2–12 nodos, 0–20 conexiones, coordenadas 5–95.
 - graph: {type:"graph",title,xLabel,yLabel,xMin,xMax,yMin,yMax,kind:"line"|"scatter",points:[{x,y,label?}]}; 2–24 puntos dentro de los límites. Ordena los puntos según el recorrido que se debe mostrar.
@@ -1028,6 +1034,7 @@ No uses bloques Markdown ni texto fuera del JSON.
     ].join("\n");
 
     const generationStartedAt = performance.now();
+    failureStage = "generation";
     let raw = "";
     let activePromptForRetry = "";
     if (tutorImage) {
@@ -1058,6 +1065,7 @@ No uses bloques Markdown ni texto fuera del JSON.
       raw = result.text.trim();
     }
     stageTimings.generationMs = performance.now() - generationStartedAt;
+    failureStage = "board";
     if (!raw) {
       return NextResponse.json({ error: "No pude preparar una respuesta esta vez. Inténtalo de nuevo en unos segundos." }, { status: 503 });
     }
@@ -1128,6 +1136,17 @@ No uses bloques Markdown ni texto fuera del JSON.
         error: "OmegaX generó una explicación, pero no una pizarra didáctica válida para iniciar la clase. Vuelve a intentarlo; no abrí un aula vacía.",
         code: "OMEGAX_INITIAL_BOARD_REQUIRED",
       }, { status: 502, headers: { "Cache-Control": "no-store" } });
+    }
+
+    // Visual guarantee for the turn-based class too: a topic taught by seeing a
+    // real thing (Bogotazo, a volcano, the heart, a cell) always reserves one
+    // painted illustration, even if the model only wrote notes or schemas.
+    if (board && omegaXTopicNeedsIllustration(userMessage + " " + board.title)) {
+      board = ensureOrbyIllustrationRequest(board, {
+        title: board.title,
+        alt: "Ilustración de " + board.title,
+        request: "Escena o estructura real de " + board.title + ", con los elementos clave visibles para explicarla. Contexto: " + userMessage.slice(0, 240),
+      });
     }
 
     if (!reply || !isSafeTutorOutput(reply) || !isSafeTutorOutput(checkQuestion)) {
@@ -1243,6 +1262,7 @@ No uses bloques Markdown ni texto fuera del JSON.
     }
 
     const persistenceStartedAt = performance.now();
+    failureStage = "persistence";
     let boardPersisted = Boolean(board);
     if (conversationId && ownedConversation && !voiceModeRequest) {
       const turnArgs = {
@@ -1338,8 +1358,13 @@ No uses bloques Markdown ni texto fuera del JSON.
               : "El motor académico de Orby no está configurado en este entorno. Comprueba CLOUDFLARE_ACCOUNT_ID y CLOUDFLARE_API_TOKEN en el servidor.";
       console.error("[Orby Tutor] Cloudflare tutor request failed.", {
         code: error.code,
+        kind: error.kind,
         status: error.status,
         providerCode: error.providerCode,
+        model: error.model,
+        cloudflareStage: error.stage,
+        failureStage,
+        correlationId: error.correlationId ?? correlationId,
       });
       return NextResponse.json({
         error: budgetNotReady
@@ -1352,13 +1377,34 @@ No uses bloques Markdown ni texto fuera del JSON.
               : "Cloudflare rechazó el token o el permiso de Workers AI para la cuenta configurada. Comprueba que el token siga activo, que incluya Account → Workers AI → Read y que CLOUDFLARE_ACCOUNT_ID pertenezca a esa misma cuenta."
             : connectionFailure
               ? `No se pudo conectar con el motor académico gratuito de ${assistantName}. Conservé tu pregunta; vuelve a intentarlo.`
-              : "Cloudflare no pudo generar esta respuesta. No se activará ningún proveedor de pago; vuelve a intentarlo.",
+              : error.kind === "MODEL_DEPRECATED"
+                ? "Cloudflare retiró el modelo configurado (error 5028). No se cambiará de modelo a ciegas: el administrador debe elegir un modelo vigente del catálogo gratuito. Referencia: " + (error.correlationId ?? correlationId) + "."
+                : error.kind === "MODEL_NOT_FOUND"
+                  ? "Cloudflare no encuentra el modelo configurado (" + (error.model ?? "desconocido") + "). Referencia: " + (error.correlationId ?? correlationId) + "."
+                  : error.kind === "PERMISSION_DENIED"
+                    ? "La cuenta de Cloudflare no tiene acceso a este modelo (" + (error.providerCode ?? error.status) + "). Revisa el permiso Workers AI del token. Referencia: " + (error.correlationId ?? correlationId) + "."
+                    : error.kind === "CAPACITY_UNAVAILABLE"
+                      ? "Cloudflare está sin capacidad temporal (error 3040) incluso tras un reintento. No se usará otro proveedor; vuelve a intentarlo en un minuto. Referencia: " + (error.correlationId ?? correlationId) + "."
+                      : "Cloudflare no pudo generar esta respuesta (" + (error.kind ?? error.code) + (error.status ? ", HTTP " + error.status : "") + (error.providerCode ? ", código " + error.providerCode : "") + "). No se activará ningún proveedor de pago. Referencia: " + (error.correlationId ?? correlationId) + ".",
         code: error.code,
+        kind: error.kind,
+        correlationId: error.correlationId ?? correlationId,
       }, { status: configurationFailure || authenticationFailure || paidPlanRequired ? 503 : 502 });
     }
+    // Not a Cloudflare error: say which stage broke (the old generic message
+    // hid it). The message is our own code's text, trimmed; never secrets.
+    const detail = error instanceof Error ? error.message.replace(/(Bearer\s+)?[A-Za-z0-9_-]{32,}/g, "[redacted]").slice(0, 160) : "";
     console.error("[Orby Tutor] No se pudo responder.", {
       errorName: error instanceof Error ? error.name : "UnknownError",
+      detail,
+      failureStage,
+      correlationId,
     });
-    return NextResponse.json({ error: `${assistantName} no está disponible en este momento. Tu solicitud no se enviará a otro proveedor de pago.` }, { status: 503 });
+    return NextResponse.json({
+      error: `${assistantName} no pudo completar la etapa «${failureStage}» de esta respuesta. Tu solicitud no se enviará a otro proveedor de pago. Referencia: ${correlationId}.`,
+      code: "TUTOR_STAGE_FAILED",
+      stage: failureStage,
+      correlationId,
+    }, { status: 503 });
   }
 }

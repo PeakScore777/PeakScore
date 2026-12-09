@@ -1070,8 +1070,7 @@ export default function CreatorCourseWizard({
             try {
               generatedThumbnailFile = await createDefaultVideoThumbnail(compressed.file);
             } catch {
-              // The video upload must remain successful even if this browser cannot extract a frame.
-              generatedThumbnailFile = null;
+              throw new Error("No pudimos generar la miniatura automáticamente. Sube una portada JPG, PNG o WebP para publicar el vídeo.");
             }
           }
         } finally {

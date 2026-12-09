@@ -23,10 +23,16 @@ type ChapterRow = {
 
 export default async function ExplorerCreatorContentPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ id: string }>;
+  searchParams: Promise<{ autoplay?: string | string[]; queue?: string | string[] }>;
 }) {
-  const { id } = await params;
+  const [{ id }, query] = await Promise.all([params, searchParams]);
+  const initialAutoPlay = query.autoplay === "1";
+  const autoplayQueue = initialAutoPlay && typeof query.queue === "string"
+    ? query.queue.split(",").map((value) => value.trim()).filter(Boolean).slice(0, 6)
+    : [];
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) redirect("/login");
@@ -208,6 +214,9 @@ export default async function ExplorerCreatorContentPage({
 
   return (
     <PublishedCreatorContent
+      key={content.id}
+      initialAutoPlay={initialAutoPlay}
+      autoplayQueue={autoplayQueue}
       content={{
         id: content.id,
         creatorId: content.owner_id,

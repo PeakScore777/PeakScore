@@ -24,7 +24,7 @@ export interface CreatorDrivePdfInspection {
   savingsPercent: number;
   pageCount: number;
   optimized: boolean;
-  reason: "compressed" | "already_optimized" | "signed" | "interactive_form" | "color_managed" | "tagged_document" | "optimization_failed";
+  reason: "compressed" | "no_savings" | "signed" | "interactive_form" | "color_managed" | "tagged_document" | "optimization_failed";
 }
 
 type PdfJsDocument = Awaited<ReturnType<typeof pdfjsLib.getDocument>["promise"]>;
@@ -186,7 +186,7 @@ export async function inspectAndOptimizeCreatorDrivePdf(
 
     // Keep the source unless lossless processing demonstrably reduces bytes.
     if (candidateBytes.byteLength >= input.byteLength) {
-      return unchangedResult(input, pageCount, "already_optimized");
+      return unchangedResult(input, pageCount, "no_savings");
     }
 
     // Re-parse the result and compare its page count before trusting it.

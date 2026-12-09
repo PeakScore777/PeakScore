@@ -407,7 +407,7 @@ function LearningExplorerSection() {
   const [activeSubject, setActiveSubject] = useState<(typeof EXPLORER_SUBJECTS)[number]>("Todos");
   const [items, setItems] = useState<ExplorerCardItem[]>([]);
   const [loading, setLoading] = useState(true);
-  const [loadingCardCount, setLoadingCardCount] = useState(1);
+  const [loadingCardCount, setLoadingCardCount] = useState(0);
   const [loadingMore, setLoadingMore] = useState(false);
   const [hasMore, setHasMore] = useState(false);
   const [loadError, setLoadError] = useState("");
@@ -564,11 +564,15 @@ function LearningExplorerSection() {
       </div>
 
       {loading ? (
-        <div className="mt-5 grid gap-5 sm:grid-cols-2 xl:grid-cols-3" aria-live="polite">
-          {Array.from({ length: loadingCardCount }, (_, index) => (
-            <ExplorerThumbnailSkeleton key={activeSubject + "-loading-" + index} />
-          ))}
-        </div>
+        {loadingCardCount > 0 ? (
+          <div className="mt-5 grid gap-5 sm:grid-cols-2 xl:grid-cols-3" aria-live="polite">
+            {Array.from({ length: loadingCardCount }, (_, index) => (
+              <ExplorerThumbnailSkeleton key={activeSubject + "-loading-" + index} />
+            ))}
+          </div>
+        ) : (
+          <div className="mt-5 min-h-[1px]" aria-live="polite" />
+        )}
       ) : loadError ? (
         <p role="alert" className="mt-5 rounded-xl border border-[#f0d8d3] bg-white p-5 text-sm text-[#8b4138]">{loadError}</p>
       ) : items.length === 0 ? (

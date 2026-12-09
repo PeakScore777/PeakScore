@@ -31,8 +31,8 @@ function PdfPage({ document, pageNumber, scale, scrollRootRef }: PdfPageProps) {
     if (!element) return;
 
     if (!("IntersectionObserver" in window)) {
-      const frame = window.requestAnimationFrame(() => setVisible(true));
-      return () => window.cancelAnimationFrame(frame);
+      const frame = requestAnimationFrame(() => setVisible(true));
+      return () => cancelAnimationFrame(frame);
     }
 
     const observer = new IntersectionObserver(

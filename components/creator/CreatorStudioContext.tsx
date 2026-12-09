@@ -2,7 +2,7 @@
 
 import { createContext, useContext } from "react";
 
-export type CreatorContentKind = "course" | "material";
+export type CreatorContentKind = "course" | "material" | "document";
 
 type CreatorStudioContextValue = {
   openCreator: (type: CreatorContentKind) => void;

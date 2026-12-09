@@ -52,6 +52,12 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
+      - name: Creator channel profile and videos contract tests
+        run: npm run test:creator-channel-profile
+
+      - name: Creator channel profile focused ESLint
+        run: npx eslint "components/creator/CreatorTeacherProfile.tsx" "components/creator/CreatorChannelPage.tsx" "components/creator/CreatorChannelVideos.tsx" "app/profesor/page.tsx" "app/profesor/contenido/page.tsx" "components/creator/CreatorChannelContent.tsx" "app/api/profile/assets/route.ts"
+
       - name: Production dependency security audit
         id: dependency_audit
         continue-on-error: true
@@ -216,14 +222,6 @@ jobs:
       - name: Creator Drive access and download security contract tests
         if: always()
         run: npm run test:creator-drive-security
-
-      - name: Creator channel profile and videos contract tests
-        if: always()
-        run: npm run test:creator-channel-profile
-
-      - name: Creator channel profile focused ESLint
-        if: always()
-        run: npx eslint "components/creator/CreatorTeacherProfile.tsx" "components/creator/CreatorChannelPage.tsx" "components/creator/CreatorChannelVideos.tsx" "app/profesor/page.tsx" "app/profesor/contenido/page.tsx" "components/creator/CreatorChannelContent.tsx" "app/api/profile/assets/route.ts"
 
       - name: Creator Drive permissions focused ESLint
         if: always()

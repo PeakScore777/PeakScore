@@ -1,8 +1,9 @@
 "use client";
 
+import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useRef, useState, type ChangeEvent, type KeyboardEvent, type MouseEvent } from "react";
-import { BookOpen, Camera, Check, LoaderCircle, Pencil, Video, X } from "lucide-react";
+import { BookOpen, Check, LoaderCircle, Pencil, Video, X } from "lucide-react";
 import { supabase } from "@/lib/supabase/browser";
 
 type TeacherProfile = {
@@ -266,10 +267,13 @@ export default function CreatorTeacherProfile() {
         aria-label="Banner del canal. Clic derecho para cambiarlo."
       >
         {profile?.profile_banner_url && (
-          <img
+          <Image
             src={profile.profile_banner_url}
             alt="Banner del canal"
-            className="absolute inset-0 h-full w-full object-cover"
+            fill
+            unoptimized
+            sizes="(max-width: 640px) 100vw, 1440px"
+            className="object-cover"
           />
         )}
         <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/35 via-transparent to-black/10" />
@@ -286,7 +290,7 @@ export default function CreatorTeacherProfile() {
           aria-label="Foto de perfil. Clic derecho para cambiarla."
         >
           {profile?.avatar_url ? (
-            <img src={profile.avatar_url} alt={displayName} className="h-full w-full object-cover" />
+            <Image src={profile.avatar_url} alt={displayName} fill unoptimized sizes="148px" className="object-cover" />
           ) : (
             <span className="flex h-full w-full items-center justify-center text-4xl font-black text-white/75">{displayName.charAt(0).toUpperCase()}</span>
           )}

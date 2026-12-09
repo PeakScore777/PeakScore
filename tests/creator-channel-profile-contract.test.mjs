@@ -59,4 +59,7 @@ test("los botones administran vídeos y material desde la lista de publicaciones
   assert.match(profile, /href="\/profesor\/contenido\?tipo=material"/);
   assert.match(managerPage, /tipo === "material" \? "material" : tipo === "course" \? "course" : "all"/);
   assert.match(manager, /initialFilter = "all"/);
+  assert.match(manager, /requestAnimationFrame\(\(\) => \{/);
+  assert.match(videos, /requestAnimationFrame\(\(\) => \{/);
+  assert.match(profile, /<Image[\s\S]*?profile\.profile_banner_url/);
 });

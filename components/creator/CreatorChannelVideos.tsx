@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { BookOpen, Eye, FileText, Play, Video } from "lucide-react";
@@ -114,7 +115,10 @@ export default function CreatorChannelVideos() {
   }, []);
 
   useEffect(() => {
-    void loadChannelItems();
+    const frame = window.requestAnimationFrame(() => {
+      void loadChannelItems();
+    });
+    return () => window.cancelAnimationFrame(frame);
   }, [loadChannelItems]);
 
   const visibleItems = useMemo(() => {
@@ -124,8 +128,6 @@ export default function CreatorChannelVideos() {
       return new Date(b.published_at ?? b.created_at).getTime() - new Date(a.published_at ?? a.created_at).getTime();
     });
   }, [items, mode]);
-
-  const modeLabel = mode === "recent" ? "vídeos" : "materiales";
 
   return (
     <section className="mt-2 pb-9" aria-label="Contenido del canal">
@@ -167,7 +169,7 @@ export default function CreatorChannelVideos() {
               <Link key={item.id} href={"/explorador/" + item.id} className="group min-w-0">
                 <div className="relative aspect-video overflow-hidden rounded-xl bg-[#1b1b1b]">
                   {item.thumbnail_url ? (
-                    <img src={item.thumbnail_url} alt={item.title} loading="lazy" className="h-full w-full object-cover transition duration-300 group-hover:scale-[1.025]" />
+                    <Image src={item.thumbnail_url} alt={item.title} fill unoptimized sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 25vw" className="object-cover transition duration-300 group-hover:scale-[1.025]" />
                   ) : (
                     <div className="flex h-full w-full items-center justify-center text-[#69736c]">
                       {item.content_type === "course" ? <Play className="h-8 w-8" /> : <FileText className="h-8 w-8" />}

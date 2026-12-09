@@ -191,7 +191,10 @@ export default function CreatorChannelContent({ initialFilter = "all" }: { initi
   }, []);
 
   useEffect(() => {
-    void loadContents();
+    const frame = window.requestAnimationFrame(() => {
+      void loadContents();
+    });
+    return () => window.cancelAnimationFrame(frame);
   }, [loadContents]);
 
   const counts = useMemo(() => ({

@@ -3,6 +3,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Folder } from "lucide-react";
 import { supabase } from "@/lib/supabase/browser";
 
 type ChannelItem = {
@@ -19,7 +20,14 @@ type ChannelItem = {
   view_count: number;
 };
 
-type ChannelMode = "recent" | "popular";
+type ChannelMode = "content" | "material";
+
+type ChannelFolder = {
+  id: string;
+  name: string;
+  color: string;
+  created_at: string;
+};
 
 function waitForVideoEvent(video: HTMLVideoElement, eventName: "loadedmetadata" | "loadeddata" | "seeked") {
   return new Promise<void>((resolve, reject) => {
@@ -210,9 +218,11 @@ function CreatorChannelThumbnail({ item }: { item: ChannelItem }) {
 
 export default function CreatorChannelVideos() {
   const [items, setItems] = useState<ChannelItem[]>([]);
+  const [folders, setFolders] = useState<ChannelFolder[]>([]);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
-  const [mode, setMode] = useState<ChannelMode>("recent");
+  const [contentError, setContentError] = useState("");
+  const [folderError, setFolderError] = useState("");
+  const [mode, setMode] = useState<ChannelMode>("content");
 
   const loadChannelItems = useCallback(async () => {
     setLoading(true);

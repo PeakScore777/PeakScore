@@ -241,18 +241,23 @@ export default function CreatorPublicationEditor({ item, onClose, onSaved }: Pro
     const { error: completeError } = await supabase.rpc("complete_creator_content_upload", { p_asset_id: assetId });
     if (completeError) throw completeError;
 
-    const { data: previewData, error: previewError } = await supabase.storage
-      .from("creator-content")
-      .createSignedUrl(path, 60 * 60);
-    if (previewError || !previewData?.signedUrl) {
-      throw previewError ?? new Error("La miniatura se subió, pero no se pudo preparar la vista previa.");
+    // Keep original private and publish only an independent, cacheable image copy.
+    const { error: publicCopyError } = await supabase.storage
+      .from("creator-public-thumbnails")
+      .upload(path, thumbnailFile, {
+        contentType: thumbnailFile.type,
+        cacheControl: "31536000",
+        upsert: false,
+      });
+    if (publicCopyError) {
+      throw new Error("La miniatura privada se guardó, pero no se pudo preparar su copia rápida.");
     }
 
     await supabase.rpc("prune_creator_content_thumbnails", {
       p_content_id: item.id,
       p_keep_asset_id: assetId,
     });
-    return previewData.signedUrl;
+    return supabase.storage.from("creator-public-thumbnails").getPublicUrl(path).data.publicUrl;
   }
 
   async function saveChanges() {

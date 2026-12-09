@@ -604,9 +604,9 @@ export default function CreatorPdfViewer({
     setAnnotationsDirty(false);
     setAnnotationStatus("Cargando anotaciones…");
 
-    const readLocalAnnotations = () => {
+    const readLocalAnnotations = (userId: string) => {
       try {
-        const raw = localStorage.getItem("peakscore:pdf-annotations:" + fileId);
+        const raw = localStorage.getItem("peakscore:pdf-annotations:" + userId + ":" + fileId);
         const parsed: unknown = raw ? JSON.parse(raw) : [];
         return Array.isArray(parsed) ? parsed.filter(isPdfAnnotation) : [];
       } catch {
@@ -615,11 +615,14 @@ export default function CreatorPdfViewer({
     };
 
     const loadAnnotations = async () => {
-      let restored = readLocalAnnotations();
+      let restored: PdfAnnotation[] = [];
+      let userId: string | null = null;
       try {
         const { data: claimsData, error: claimsError } = await supabase.auth.getClaims();
-        const userId = claimsData?.claims?.sub;
-        if (!claimsError && typeof userId === "string" && userId) {
+        const claimUserId = claimsData?.claims?.sub;
+        if (!claimsError && typeof claimUserId === "string" && claimUserId) {
+          userId = claimUserId;
+          restored = readLocalAnnotations(userId);
           if (!cancelled) setViewerUserId(userId);
           const { data, error: annotationError } = await supabase
             .from("creator_drive_file_annotations")
@@ -632,7 +635,7 @@ export default function CreatorPdfViewer({
           }
         }
       } catch (loadError) {
-        console.warn("[CreatorPdfViewer] Could not load cloud annotations; local notes remain available.", loadError);
+        console.warn("[CreatorPdfViewer] Could not load cloud annotations; this account's local notes remain available.", loadError);
       }
 
       if (cancelled) return;
@@ -662,7 +665,7 @@ export default function CreatorPdfViewer({
   useEffect(() => {
     if (!annotationsLoaded || !annotationsDirty) return;
     try {
-      localStorage.setItem("peakscore:pdf-annotations:" + fileId, JSON.stringify(annotations));
+      localStorage.setItem("peakscore:pdf-annotations:" + (viewerUserId ?? "session") + ":" + fileId, JSON.stringify(annotations));
       setAnnotationStatus("Guardado en este dispositivo");
     } catch {
       setAnnotationStatus("No se pudo guardar la copia local");
@@ -675,7 +678,7 @@ export default function CreatorPdfViewer({
     const revision = annotationRevisionRef.current;
     lastAutoSaveRevisionRef.current = revision;
     try {
-      localStorage.setItem("peakscore:pdf-annotations:" + fileId, JSON.stringify(snapshot));
+      localStorage.setItem("peakscore:pdf-annotations:" + (viewerUserId ?? "session") + ":" + fileId, JSON.stringify(snapshot));
     } catch {
       setAnnotationStatus("No se pudo guardar la copia local");
     }
@@ -713,7 +716,6 @@ export default function CreatorPdfViewer({
     const revision = annotationRevisionRef.current;
     if (revision === 0 || revision === lastAutoSaveRevisionRef.current) return;
     const timeout = window.setTimeout(() => {
-      lastAutoSaveRevisionRef.current = revision;
       void saveAnnotations();
     }, 900);
     return () => window.clearTimeout(timeout);

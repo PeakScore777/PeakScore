@@ -84,6 +84,7 @@ export default function CreatorCommentsManager({ item, onClose }: Props) {
   const [filter, setFilter] = useState<FilterMode>("all");
   const [newestFirst, setNewestFirst] = useState(true);
   const [replyTo, setReplyTo] = useState<string | null>(null);
+  const [expandedReplyIds, setExpandedReplyIds] = useState<Set<string>>(new Set());
   const [replyText, setReplyText] = useState("");
   const [sendingReply, setSendingReply] = useState(false);
   const [busyCommentId, setBusyCommentId] = useState<string | null>(null);
@@ -239,6 +240,7 @@ export default function CreatorCommentsManager({ item, onClose }: Props) {
       if (error) throw new Error(error.message || "No se pudo enviar la respuesta.");
       setReplyText("");
       setReplyTo(null);
+      setExpandedReplyIds((current) => new Set(current).add(parentId));
       await loadComments();
     } catch (error) {
       const message = error && typeof error === "object" && "message" in error
@@ -380,119 +382,169 @@ export default function CreatorCommentsManager({ item, onClose }: Props) {
     }
   }
 
-  function renderComment(comment: CommentRow, depth = 0): ReactNode {
+  function collectDescendants(commentId: string, depth = 0, seen = new Set<string>()): CommentRow[] {
+    if (depth >= 3) return [];
+    const descendants: CommentRow[] = [];
+    for (const child of childrenByParent.get(commentId) ?? []) {
+      if (seen.has(child.id)) continue;
+      seen.add(child.id);
+      descendants.push(child);
+      descendants.push(...collectDescendants(child.id, depth + 1, seen));
+    }
+    return descendants;
+  }
+
+  function toggleReplies(commentId: string) {
+    setExpandedReplyIds((current) => {
+      const next = new Set(current);
+      if (next.has(commentId)) next.delete(commentId);
+      else next.add(commentId);
+      return next;
+    });
+  }
+
+  function renderComment(
+    comment: CommentRow,
+    depth = 0,
+    compactPreview = false,
+    forceExpanded = false,
+  ): ReactNode {
     const author = names.get(comment.user_id) ?? (comment.user_id === currentUserId ? "Tú" : "Usuario");
     const isOwnComment = comment.user_id === currentUserId;
     const stats = reactionStats.get(comment.id) ?? { likes: 0, dislikes: 0, reaction: null };
     const children = childrenByParent.get(comment.id) ?? [];
+    const descendants = compactPreview ? [] : collectDescendants(comment.id);
+    const expanded = forceExpanded || expandedReplyIds.has(comment.id) || replyTo === comment.id;
+    const bestReply = descendants.length > 0
+      ? [...descendants].sort((a, b) => {
+          const likesDifference = (reactionStats.get(b.id)?.likes ?? 0) - (reactionStats.get(a.id)?.likes ?? 0);
+          return likesDifference || new Date(a.created_at).getTime() - new Date(b.created_at).getTime();
+        })[0]
+      : null;
+    const hiddenReplyCount = Math.max(0, descendants.length - 1);
     const atMaxDepth = depth >= 3;
+
     return (
-      <article key={comment.id} className={depth === 1 ? "ml-11 sm:ml-[52px]" : "py-5"}>
-        <div className="flex items-start gap-3">
-          <div className="flex size-9 shrink-0 items-center justify-center rounded-full border border-[#484848] bg-[#1b1b1b] text-[10px] font-extrabold text-[#d4ddd5]">
-            {initials(author)}
-          </div>
-          <div className="min-w-0 flex-1">
-            <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-              <span className="text-xs font-bold text-[#edf1ed]">{author}</span>
-              <span className="text-[10px] text-[#818c83]">{formatCommentDate(comment.created_at)}</span>
-              {comment.is_pinned && <span className="inline-flex items-center gap-1 rounded-full bg-[#242424] px-2 py-0.5 text-[9px] font-semibold text-[#d7ded8]"><Pin className="h-3 w-3" /> Fijado</span>}
-              {comment.is_hidden && <span className="text-[9px] font-bold uppercase tracking-[.1em] text-white">Oculto</span>}
+      <div key={comment.id} className={depth === 1 ? "ml-11 sm:ml-[52px]" : ""}>
+        <article className="relative py-5">
+          <div className="flex items-start gap-3">
+            <div className={"flex shrink-0 items-center justify-center rounded-full border border-[#484848] bg-[#1b1b1b] font-extrabold text-[#e0e5e1] " + (depth > 0 ? "size-9 text-[11px]" : "size-10 text-xs")}>
+              {initials(author)}
             </div>
-
-            {editingId === comment.id ? (
-              <div className="mt-2">
-                <textarea
-                  value={editingBody}
-                  onChange={(event) => setEditingBody(event.target.value.slice(0, 2000))}
-                  maxLength={2000}
-                  rows={3}
-                  autoFocus
-                  aria-label="Editar comentario"
-                  className="w-full resize-y border-b border-[#484848] bg-transparent px-0 py-2 text-xs leading-6 text-white outline-none placeholder:text-[#888] focus:border-[#a0a0a0]"
-                />
-                <div className="mt-2 flex justify-end gap-2">
-                  <button type="button" onClick={() => { setEditingId(null); setEditingBody(""); }} className="h-8 rounded-full px-3 text-[10px] font-semibold text-[#aab5ab] hover:bg-white/5">Cancelar</button>
-                  <button type="button" onClick={() => void editComment(comment)} disabled={!editingBody.trim() || savingEdit} className="h-8 rounded-full bg-white px-4 text-[10px] font-bold text-[#151815] hover:bg-[#e8ece8] disabled:opacity-40">
-                    {savingEdit ? <LoaderCircle className="inline h-3.5 w-3.5 animate-spin" /> : null} Guardar
-                  </button>
-                </div>
+            <div className="min-w-0 flex-1">
+              <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                <span className="text-sm font-bold text-[#f0f2f0]">{author}</span>
+                <span className="text-[11px] text-[#929b94]">{formatCommentDate(comment.created_at)}</span>
+                {comment.is_pinned && <span className="inline-flex items-center gap-1 rounded-full bg-[#242424] px-2 py-0.5 text-[10px] font-semibold text-[#d7ded8]"><Pin className="h-3 w-3" /> Fijado</span>}
+                {comment.is_hidden && <span className="text-[10px] font-bold uppercase tracking-[.1em] text-white">Oculto</span>}
               </div>
-            ) : (
-              <p className={"mt-2 whitespace-pre-wrap text-xs leading-6 " + (comment.is_hidden ? "text-[#979797]" : "text-[#d3dbd4]")}>{comment.body}</p>
-            )}
 
-            <div className="mt-3 flex flex-wrap items-center gap-3">
-              <button type="button" onClick={() => toggleCommentReaction(comment.id, "like")} aria-label="Me gusta este comentario" aria-pressed={stats.reaction === "like"} disabled={comment.is_hidden}
-                className={"inline-flex items-center gap-1.5 text-[10px] font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-40 " + (stats.reaction === "like" ? "text-white" : "text-[#a6aaa7] hover:text-white")}>
-                <ThumbsUp className={"h-3.5 w-3.5 " + (stats.reaction === "like" ? "fill-current" : "")} />
-                <span className="tabular-nums">{stats.likes}</span>
-              </button>
-              <button type="button" onClick={() => toggleCommentReaction(comment.id, "dislike")} aria-label="No me gusta este comentario" aria-pressed={stats.reaction === "dislike"} disabled={comment.is_hidden}
-                className={"inline-flex items-center gap-1.5 text-[10px] font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-40 " + (stats.reaction === "dislike" ? "text-white" : "text-[#a6aaa7] hover:text-white")}>
-                <ThumbsDown className={"h-3.5 w-3.5 " + (stats.reaction === "dislike" ? "fill-current" : "")} />
-                <span className="tabular-nums">{stats.dislikes}</span>
-              </button>
-
-              <div className="relative" data-creator-comment-menu>
-                <button type="button" aria-label="Más opciones del comentario" aria-expanded={openMenuId === comment.id}
-                  onClick={() => setOpenMenuId((current) => current === comment.id ? null : comment.id)}
-                  className="inline-flex size-7 items-center justify-center rounded-full text-[#a6aaa7] transition-colors hover:bg-white/10 hover:text-white">
-                  <MoreVertical className="h-4 w-4" />
-                </button>
-                {openMenuId === comment.id && (
-                  <div className="absolute left-0 top-full z-30 mt-2 min-w-[178px] overflow-hidden rounded-xl border border-[#393939] bg-[#111111] p-1 shadow-[0_12px_32px_rgba(0,0,0,.55)]">
-                    {depth === 0 && !comment.is_hidden && (
-                      <button type="button" onClick={() => void pinComment(comment)} className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-[11px] font-semibold text-[#dedede] transition-colors hover:bg-white/10">
-                        {comment.is_pinned ? <PinOff className="h-3.5 w-3.5" /> : <Pin className="h-3.5 w-3.5" />}
-                        {comment.is_pinned ? "Quitar fijado" : "Fijar comentario"}
-                      </button>
-                    )}
-                    {isOwnComment && !comment.is_hidden && (
-                      <button type="button" onClick={() => { setEditingId(comment.id); setEditingBody(comment.body); setOpenMenuId(null); }}
-                        className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-[11px] font-semibold text-[#dedede] transition-colors hover:bg-white/10">
-                        <Pencil className="h-3.5 w-3.5" /> Editar comentario
-                      </button>
-                    )}
-                    <button type="button" onClick={() => void deleteComment(comment)} disabled={busyCommentId === comment.id}
-                      className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-[11px] font-semibold text-[#ef8585] transition-colors hover:bg-white/10 hover:text-white disabled:opacity-40">
-                      <Trash2 className="h-3.5 w-3.5" /> Eliminar comentario
+              {editingId === comment.id ? (
+                <div className="mt-2">
+                  <textarea
+                    value={editingBody}
+                    onChange={(event) => setEditingBody(event.target.value.slice(0, 2000))}
+                    maxLength={2000}
+                    rows={3}
+                    autoFocus
+                    aria-label="Editar comentario"
+                    className="w-full resize-y border-b border-[#484848] bg-transparent px-0 py-2 text-sm leading-7 text-white outline-none placeholder:text-[#888] focus:border-[#a0a0a0]"
+                  />
+                  <div className="mt-2 flex justify-end gap-2">
+                    <button type="button" onClick={() => { setEditingId(null); setEditingBody(""); }} className="h-8 rounded-full px-3 text-[11px] font-semibold text-[#aab5ab] hover:bg-white/5">Cancelar</button>
+                    <button type="button" onClick={() => void editComment(comment)} disabled={!editingBody.trim() || savingEdit} className="h-8 rounded-full bg-white px-4 text-[11px] font-bold text-[#151815] hover:bg-[#e8ece8] disabled:opacity-40">
+                      {savingEdit ? <LoaderCircle className="inline h-3.5 w-3.5 animate-spin" /> : null} Guardar
                     </button>
                   </div>
-                )}
-              </div>
-
-              {!atMaxDepth && (
-                <button type="button" onClick={() => { setReplyTo(replyTo === comment.id ? null : comment.id); setReplyText(""); }} className="inline-flex items-center gap-1.5 text-[10px] font-semibold text-[#d0d0d0] transition-colors hover:text-white">
-                  <Reply className="h-3.5 w-3.5" /> Responder
-                </button>
-              )}
-              <button type="button" onClick={() => void moderateComment(comment, { is_hidden: !comment.is_hidden })} disabled={busyCommentId === comment.id} className="inline-flex items-center gap-1.5 text-[10px] font-semibold text-[#c3c3c3] transition-colors hover:text-white disabled:opacity-40">
-                {comment.is_hidden ? <Eye className="h-3.5 w-3.5" /> : <EyeOff className="h-3.5 w-3.5" />}
-                {comment.is_hidden ? "Mostrar" : "Ocultar"}
-              </button>
-            </div>
-
-            {replyTo === comment.id && (
-              <div className="mt-2">
-                <textarea ref={replyTextareaRef} id={"creator-comment-reply-" + comment.id} value={replyText} onChange={(event) => setReplyText(event.target.value.slice(0, 2000))} rows={1} placeholder="Escribe una respuesta clara y respetuosa..." className="mt-0.5 min-h-[32px] w-full resize-none overflow-hidden border-0 border-b border-[#424242] bg-transparent px-0 pt-0 pb-1 text-xs leading-5 text-white outline-none placeholder:text-[#888888] focus:border-[#a0a0a0]" />
-                <div className="mt-2 flex justify-end gap-2">
-                  <button type="button" onClick={() => setReplyTo(null)} className="h-8 rounded-full px-3 text-[10px] font-semibold text-[#aab5ab] hover:bg-white/5">Cancelar</button>
-                  <button type="button" onClick={() => void submitReply(comment.id)} disabled={!replyText.trim() || sendingReply} className="inline-flex h-8 items-center rounded-full bg-white px-4 text-[10px] font-bold text-[#151815] hover:bg-[#e8ece8] disabled:opacity-40">
-                    {sendingReply ? "Enviando..." : "Responder"}
-                  </button>
                 </div>
-              </div>
-            )}
+              ) : (
+                <p className={"mt-2 whitespace-pre-wrap break-words text-sm leading-7 " + (comment.is_hidden ? "text-[#979797]" : "text-[#e0e4e0]")}>{comment.body}</p>
+              )}
 
-            {children.map((child) => (
-              <div key={child.id} className="mt-4">
-                {renderComment(child, depth + 1)}
+              <div className="mt-3 flex flex-wrap items-center gap-3">
+                <button type="button" onClick={() => toggleCommentReaction(comment.id, "like")} aria-label="Me gusta este comentario" aria-pressed={stats.reaction === "like"} disabled={comment.is_hidden}
+                  className={"inline-flex h-8 items-center gap-1.5 rounded-full px-2 text-[11px] font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-40 " + (stats.reaction === "like" ? "text-white" : "text-[#a6aaa7] hover:bg-white/5 hover:text-white")}>
+                  <ThumbsUp className={"h-4 w-4 " + (stats.reaction === "like" ? "fill-current" : "")} />
+                  <span className="tabular-nums">{stats.likes}</span>
+                </button>
+                <button type="button" onClick={() => toggleCommentReaction(comment.id, "dislike")} aria-label="No me gusta este comentario" aria-pressed={stats.reaction === "dislike"} disabled={comment.is_hidden}
+                  className={"inline-flex h-8 items-center gap-1.5 rounded-full px-2 text-[11px] font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-40 " + (stats.reaction === "dislike" ? "text-white" : "text-[#a6aaa7] hover:bg-white/5 hover:text-white")}>
+                  <ThumbsDown className={"h-4 w-4 " + (stats.reaction === "dislike" ? "fill-current" : "")} />
+                  <span className="tabular-nums">{stats.dislikes}</span>
+                </button>
+
+                <div className="relative" data-creator-comment-menu>
+                  <button type="button" aria-label="Más opciones del comentario" aria-expanded={openMenuId === comment.id}
+                    onClick={() => setOpenMenuId((current) => current === comment.id ? null : comment.id)}
+                    className="inline-flex size-8 items-center justify-center rounded-full text-[#a6aaa7] transition-colors hover:bg-white/10 hover:text-white">
+                    <MoreVertical className="h-4 w-4" />
+                  </button>
+                  {openMenuId === comment.id && (
+                    <div className="absolute left-0 top-full z-30 mt-2 min-w-[178px] overflow-hidden rounded-xl border border-[#393939] bg-[#111111] p-1 shadow-[0_12px_32px_rgba(0,0,0,.55)]">
+                      {depth === 0 && !comment.is_hidden && (
+                        <button type="button" onClick={() => void pinComment(comment)} className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-xs font-semibold text-[#dedede] transition-colors hover:bg-white/10">
+                          {comment.is_pinned ? <PinOff className="h-3.5 w-3.5" /> : <Pin className="h-3.5 w-3.5" />}
+                          {comment.is_pinned ? "Quitar fijado" : "Fijar comentario"}
+                        </button>
+                      )}
+                      {isOwnComment && !comment.is_hidden && (
+                        <button type="button" onClick={() => { setEditingId(comment.id); setEditingBody(comment.body); setOpenMenuId(null); }}
+                          className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-xs font-semibold text-[#dedede] transition-colors hover:bg-white/10">
+                          <Pencil className="h-3.5 w-3.5" /> Editar comentario
+                        </button>
+                      )}
+                      <button type="button" onClick={() => void deleteComment(comment)} disabled={busyCommentId === comment.id}
+                        className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-xs font-semibold text-[#ef8585] transition-colors hover:bg-white/10 hover:text-white disabled:opacity-40">
+                        <Trash2 className="h-3.5 w-3.5" /> Eliminar comentario
+                      </button>
+                    </div>
+                  )}
+                </div>
+
+                {!atMaxDepth && (
+                  <button type="button" onClick={() => {
+                    setReplyTo((current) => current === comment.id ? null : comment.id);
+                    setReplyText("");
+                    setExpandedReplyIds((current) => new Set(current).add(comment.id));
+                  }} className="inline-flex h-8 items-center gap-1.5 rounded-full px-2 text-[11px] font-semibold text-[#d0d0d0] transition-colors hover:bg-white/5 hover:text-white">
+                    <Reply className="h-4 w-4" /> Responder
+                  </button>
+                )}
+                <button type="button" onClick={() => void moderateComment(comment, { is_hidden: !comment.is_hidden })} disabled={busyCommentId === comment.id} className="inline-flex h-8 items-center gap-1.5 rounded-full px-2 text-[11px] font-semibold text-[#c3c3c3] transition-colors hover:bg-white/5 hover:text-white disabled:opacity-40">
+                  {comment.is_hidden ? <Eye className="h-4 w-4" /> : <EyeOff className="h-4 w-4" />}
+                  {comment.is_hidden ? "Mostrar" : "Ocultar"}
+                </button>
               </div>
-            ))}
+
+              {replyTo === comment.id && (
+                <div className="mt-3">
+                  <textarea ref={replyTextareaRef} id={"creator-comment-reply-" + comment.id} value={replyText} onChange={(event) => setReplyText(event.target.value.slice(0, 2000))} rows={1} placeholder="Escribe una respuesta clara y respetuosa..." className="mt-0.5 min-h-[36px] w-full resize-none overflow-hidden border-0 border-b border-[#424242] bg-transparent px-0 pt-0 pb-1 text-sm leading-7 text-white outline-none placeholder:text-[#888888] focus:border-[#a0a0a0]" />
+                  <div className="mt-2 flex justify-end gap-2">
+                    <button type="button" onClick={() => setReplyTo(null)} className="h-8 rounded-full px-3 text-[11px] font-semibold text-[#aab5ab] hover:bg-white/5">Cancelar</button>
+                    <button type="button" onClick={() => void submitReply(comment.id)} disabled={!replyText.trim() || sendingReply} className="inline-flex h-8 items-center rounded-full bg-white px-4 text-[11px] font-bold text-[#151815] hover:bg-[#e8ece8] disabled:opacity-40">
+                      {sendingReply ? "Enviando..." : "Responder"}
+                    </button>
+                  </div>
+                </div>
+              )}
+            </div>
           </div>
-        </div>
-      </article>
+        </article>
+
+        {!compactPreview && descendants.length > 0 && (
+          <div className="pb-1">
+            {expanded
+              ? children.map((child) => renderComment(child, depth + 1, false, true))
+              : bestReply && renderComment(bestReply, depth + 1, true)}
+            {hiddenReplyCount > 0 && !forceExpanded && (
+              <button type="button" onClick={() => toggleReplies(comment.id)}
+                className={"mt-1 inline-flex items-center gap-2 rounded-full py-1.5 pr-3 text-xs font-bold text-[#c6ccc7] transition-colors hover:bg-white/8 hover:text-white " + (depth === 0 ? "ml-11 sm:ml-[52px]" : "")}>
+                {expanded ? "Ver menos" : "Ver más · " + hiddenReplyCount + (hiddenReplyCount === 1 ? " respuesta" : " respuestas")}
+              </button>
+            )}
+          </div>
+        )}
+      </div>
     );
   }
 
@@ -527,7 +579,7 @@ export default function CreatorCommentsManager({ item, onClose }: Props) {
           </button>
         </div>
 
-        <div className="min-h-0 flex-1 overflow-y-auto px-5 sm:px-7">
+        <div className="creator-comments-scroll min-h-0 flex-1 overflow-y-auto px-5 sm:px-7">
           {loadError && <p role="alert" className="my-4 rounded-lg border border-[#70403c] bg-[#291b1a] px-4 py-3 text-xs text-[#efb7b0]">{loadError}</p>}
           {loading ? (
             <div className="flex min-h-[390px] flex-col items-center justify-center gap-1 text-center">
@@ -607,6 +659,28 @@ export default function CreatorCommentsManager({ item, onClose }: Props) {
           </section>
         </div>
       )}
+
+
+      <style jsx>{`
+        .creator-comments-scroll {
+          scrollbar-width: thin;
+          scrollbar-color: #626262 transparent;
+        }
+        .creator-comments-scroll::-webkit-scrollbar {
+          width: 6px;
+          height: 6px;
+        }
+        .creator-comments-scroll::-webkit-scrollbar-track {
+          background: transparent;
+        }
+        .creator-comments-scroll::-webkit-scrollbar-thumb {
+          border-radius: 999px;
+          background: #626262;
+        }
+        .creator-comments-scroll::-webkit-scrollbar-thumb:hover {
+          background: #858585;
+        }
+      `}</style>
 
         <footer className="flex shrink-0 items-center justify-end border-t border-[#292929] bg-[#080808] px-5 py-3 sm:px-7">
           <button type="button" onClick={onClose} className="h-9 rounded-full bg-white px-5 text-xs font-bold text-[#151515] transition-colors hover:bg-[#e8e8e8]">Cerrar</button>

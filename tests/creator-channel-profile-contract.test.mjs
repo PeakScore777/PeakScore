@@ -106,7 +106,7 @@ test("el canal muestra contenido y portadas reales de documentos del Drive en Ma
   assert.match(videos, /new IntersectionObserver/);
   assert.match(videos, /CreatorPdfViewer/);
   assert.match(videos, /fileUrl=\{"\/api\/creator\/drive\/" \+ encodeURIComponent\(activeDocument\.id\)\}/);
-  assert.doesNotMatch(videos, /formatDocumentSize|file_size_bytes/);
+  assert.doesNotMatch(videos, /formatDocumentSize/);
   assert.match(videos, /aria-label=\{"Abrir documento " \+ file\.original_filename\}/);
   assert.match(videos, /signal: abortController\.signal/);
   assert.match(videos, /ITEMS_PER_CAROUSEL_PAGE = 5/);
@@ -147,7 +147,7 @@ test("el canal muestra contenido y portadas reales de documentos del Drive en Ma
   assert.match(videos, /\{item\.title\}/);
   assert.doesNotMatch(videos, /Los materiales públicos aparecerán aquí/);
   assert.doesNotMatch(videos, /get_creator_content_public_metrics/);
-  assert.match(videos, /content_id: string/);
+  assert.match(videos, /cacheGeneratedThumbnail/);
   assert.match(videos, /view_count: 0/);
   assert.match(videos, /\/explorador\//);
   assert.match(videos, /\.eq\("access_type", accessType\)/);

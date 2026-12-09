@@ -791,7 +791,7 @@ function ChannelPublishedMaterialCard({ item }: { item: ChannelPublishedMaterial
           {item.title}
         </h3>
         <p className="mt-1 truncate text-[10px] text-[#8d968f]">
-          {item.subject} · {item.material_type}
+          {item.subject} · {item.material_type === "Otro" ? "Documento" : item.material_type}
         </p>
       </div>
     </Link>

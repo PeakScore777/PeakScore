@@ -51,9 +51,9 @@
     "test:offline-network-guard": "node --test tests/offline-network-guard.test.mjs",
     "test:creator-video-compression": "node --test tests/creator-video-compression-contract.test.mjs",
     "test:creator-visibility": "node --test tests/creator-visibility-scheduling-contract.test.mjs",
-    "predev": "node scripts/ensure-pdf-lib.mjs",
-    "predev:clean": "node scripts/ensure-pdf-lib.mjs",
-    "prebuild": "node scripts/ensure-pdf-lib.mjs"
+    "predev": "node scripts/ensure-qpdf-compress.mjs",
+    "predev:clean": "node scripts/ensure-qpdf-compress.mjs",
+    "prebuild": "node scripts/ensure-qpdf-compress.mjs"
   },
   "dependencies": {
     "@cos-design/photo-clothesline": "^3.7.4",
@@ -87,7 +87,7 @@
     "@livekit/track-processors": "0.9.0",
     "tus-js-client": "4.3.1",
     "mediabunny": "1.66.5",
-    "pdf-lib": "^1.17.1"
+    "qpdf-compress": "0.8.2"
   },
   "devDependencies": {
     "@tailwindcss/postcss": "^4",
@@ -111,5 +111,8 @@
     "cross-spawn": "7.1.1",
     "ws": "8.23.0",
     "dompurify": "3.5.0"
+  },
+  "engines": {
+    "node": ">=22.0.0"
   }
 }

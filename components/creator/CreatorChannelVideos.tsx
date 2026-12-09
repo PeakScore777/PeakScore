@@ -3,7 +3,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { X } from "lucide-react";
+import { ChevronRight, X } from "lucide-react";
 import { supabase } from "@/lib/supabase/browser";
 import CreatorPdfViewer from "./CreatorPdfViewer";
 
@@ -28,19 +28,22 @@ type ChannelDocument = {
   folder_id: string | null;
   original_filename: string;
   mime_type: string;
-  file_size_bytes: number | string;
   created_at: string;
 };
 
-const MATERIALS_PER_PAGE = 17;
+const ITEMS_PER_CAROUSEL_PAGE = 4;
+const CAROUSEL_ARROW_THRESHOLD = 6;
 
-function formatDocumentSize(value: number | string) {
-  const bytes = Number(value);
-  if (!Number.isFinite(bytes) || bytes <= 0) return "PDF";
-  if (bytes < 1024 * 1024) return Math.max(1, Math.round(bytes / 1024)) + " KB";
-  return (bytes / (1024 * 1024)).toFixed(1) + " MB";
+function ChannelNextCard({ label, onClick, className }: { label: string; onClick: () => void; className: string }) {
+  return (
+    <button type="button" onClick={onClick} aria-label={label} className={className}>
+      <span className="flex size-12 items-center justify-center rounded-full border border-[#454545] bg-[#1c1c1c] text-[#eef2ee] transition group-hover:bg-[#292929] group-hover:text-white">
+        <ChevronRight className="h-6 w-6" strokeWidth={2.5} />
+      </span>
+      <span className="text-xs font-semibold text-[#b8c0b9]">Ver más</span>
+    </button>
+  );
 }
-
 
 function PdfDocumentCover({
   file,
@@ -95,7 +98,7 @@ function PdfDocumentCover({
         if (cancelled) return;
 
         const baseViewport = page.getViewport({ scale: 1 });
-        const scale = Math.min(0.46, 260 / baseViewport.width);
+        const scale = Math.min(0.38, 220 / baseViewport.width);
         const viewport = page.getViewport({ scale });
         const canvas = window.document.createElement("canvas");
         const context = canvas.getContext("2d", { alpha: false });
@@ -192,15 +195,14 @@ function PdfDocumentCover({
         </span>
       </div>
 
-      <div className="flex min-h-[76px] w-full min-w-0 items-center gap-3 border-t border-[#292929] px-3.5 py-3">
-        <span aria-hidden="true" className="flex h-9 w-8 shrink-0 items-center justify-center rounded-md bg-[#e34d4d] text-[8px] font-black text-white">
+      <div className="flex min-h-[58px] w-full min-w-0 items-center gap-2.5 border-t border-[#292929] px-3 py-2.5">
+        <span aria-hidden="true" className="flex h-8 w-7 shrink-0 items-center justify-center rounded-md bg-[#e34d4d] text-[8px] font-black text-white">
           PDF
         </span>
         <span className="min-w-0 flex-1">
-          <span className="block truncate text-xs font-bold text-[#eef2ee] group-hover:text-white" title={file.original_filename}>
+          <span className="block truncate text-[11px] font-bold text-[#eef2ee] group-hover:text-white" title={file.original_filename}>
             {file.original_filename}
           </span>
-          <span className="mt-1 block text-[10px] text-[#8d968f]">{formatDocumentSize(file.file_size_bytes)}</span>
         </span>
       </div>
     </button>
@@ -360,14 +362,14 @@ function CreatorChannelThumbnail({ item }: { item: ChannelItem }) {
       ref={containerRef}
       role="group"
       aria-label={item.subject + ": " + item.title}
-      className="group/thumbnail relative aspect-video overflow-hidden rounded-[24px] bg-[#111111]"
+      className="group/thumbnail relative aspect-video overflow-hidden rounded-[18px] bg-[#111111]"
     >
       {displayedImageUrl ? (
         <Image
           src={displayedImageUrl}
           alt=""
           fill
-          sizes="(min-width: 1280px) 33vw, (min-width: 640px) 50vw, 100vw"
+          sizes="(min-width: 1536px) 19vw, (min-width: 1024px) 24vw, (min-width: 640px) 31vw, 100vw"
           unoptimized
           className="object-cover"
           onError={() => {
@@ -382,11 +384,11 @@ function CreatorChannelThumbnail({ item }: { item: ChannelItem }) {
         aria-hidden="true"
         className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/90 via-black/15 to-transparent"
       />
-      <div className="pointer-events-none absolute inset-x-0 bottom-0 p-3.5 pb-7 text-white sm:p-4 sm:pb-8">
+      <div className="pointer-events-none absolute inset-x-0 bottom-0 p-2.5 pb-5 text-white sm:p-3 sm:pb-6">
         <p className="text-[9px] font-bold uppercase tracking-[.12em] text-white/80 sm:text-[10px]">
           {item.subject}
         </p>
-        <p className="mt-0.5 line-clamp-2 text-[14px] font-extrabold leading-snug text-white sm:text-[15px]">
+        <p className="mt-0.5 line-clamp-2 text-[12px] font-extrabold leading-snug text-white sm:text-[13px]">
           {item.title}
         </p>
       </div>
@@ -405,6 +407,8 @@ export default function CreatorChannelVideos() {
   const [mode, setMode] = useState<ChannelMode>("content");
   const [materialPage, setMaterialPage] = useState(1);
   const [materialPageCount, setMaterialPageCount] = useState(1);
+  const [contentPage, setContentPage] = useState(1);
+  const [contentPageCount, setContentPageCount] = useState(1);
   const [activeDocument, setActiveDocument] = useState<ChannelDocument | null>(null);
   const documentViewerScrollRef = useRef<HTMLDivElement>(null);
 
@@ -428,15 +432,18 @@ export default function CreatorChannelVideos() {
     }
 
     setOwnerId(authData.user.id);
+    const contentPageOffset = contentPage <= 1 ? 0 : (contentPage - 1) * ITEMS_PER_CAROUSEL_PAGE;
+    const contentRangeEnd = contentPage <= 1 ? 5 : contentPageOffset + ITEMS_PER_CAROUSEL_PAGE - 1;
     const contentResult = await supabase
       .from("creator_contents")
-      .select("id,title,description,content_type,subject,created_at,published_at")
+      .select("id,title,description,content_type,subject,created_at,published_at,access_type", { count: "exact" })
       .eq("owner_id", authData.user.id)
       .eq("publication_status", "published")
       .eq("visibility", "public")
       .eq("content_type", "course")
+      .eq("access_type", "free")
       .order("published_at", { ascending: false })
-      .limit(100);
+      .range(contentPageOffset, contentRangeEnd);
 
     if (contentResult.error) {
       setContentError("No se pudo cargar el contenido publicado.");
@@ -445,7 +452,20 @@ export default function CreatorChannelVideos() {
       return;
     }
 
-    const rows = contentResult.data ?? [];
+    const totalFreeVideos = contentResult.count ?? 0;
+    const nextContentPageCount = totalFreeVideos > CAROUSEL_ARROW_THRESHOLD
+      ? Math.ceil(totalFreeVideos / ITEMS_PER_CAROUSEL_PAGE)
+      : 1;
+    setContentPageCount(nextContentPageCount);
+    if (contentPage > nextContentPageCount) {
+      setContentPage(nextContentPageCount);
+      return;
+    }
+
+    const rows = (contentResult.data ?? []).slice(
+      0,
+      totalFreeVideos > CAROUSEL_ARROW_THRESHOLD ? ITEMS_PER_CAROUSEL_PAGE : 6,
+    );
     if (rows.length === 0) {
       setItems([]);
       setLoading(false);
@@ -563,7 +583,7 @@ export default function CreatorChannelVideos() {
 
     setItems(channelItems);
     setLoading(false);
-  }, []);
+  }, [contentPage]);
 
   useEffect(() => {
     const frame = window.requestAnimationFrame(() => {
@@ -580,11 +600,11 @@ export default function CreatorChannelVideos() {
       setDocumentError("");
 
       try {
-        const from = (materialPage - 1) * MATERIALS_PER_PAGE;
-        const to = from + MATERIALS_PER_PAGE - 1;
+        const from = materialPage <= 1 ? 0 : (materialPage - 1) * ITEMS_PER_CAROUSEL_PAGE;
+        const to = materialPage <= 1 ? 5 : from + ITEMS_PER_CAROUSEL_PAGE - 1;
         const { data, count, error: documentsQueryError } = await supabase
           .from("creator_drive_files")
-          .select("id,folder_id,original_filename,mime_type,file_size_bytes,created_at", { count: "exact" })
+          .select("id,folder_id,original_filename,mime_type,created_at", { count: "exact" })
           .eq("owner_id", ownerId)
           .eq("upload_status", "uploaded")
           .eq("mime_type", "application/pdf")
@@ -599,8 +619,9 @@ export default function CreatorChannelVideos() {
         }
 
         const totalDocuments = count ?? 0;
-        const nextPageCount = Math.max(1, Math.ceil(totalDocuments / MATERIALS_PER_PAGE));
-        setDocuments((data ?? []) as ChannelDocument[]);
+        const usesCarousel = totalDocuments > CAROUSEL_ARROW_THRESHOLD;
+        const nextPageCount = usesCarousel ? Math.ceil(totalDocuments / ITEMS_PER_CAROUSEL_PAGE) : 1;
+        setDocuments(((data ?? []) as ChannelDocument[]).slice(0, usesCarousel ? ITEMS_PER_CAROUSEL_PAGE : 6));
         setMaterialPageCount(nextPageCount);
         if (materialPage > nextPageCount) setMaterialPage(nextPageCount);
       } catch (documentsLoadError) {
@@ -655,13 +676,13 @@ export default function CreatorChannelVideos() {
       <div className="min-h-[280px] pt-6">
         {loading ? (
           mode === "material" ? (
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3" aria-label="Cargando portadas de documentos">
-              {[0, 1, 2, 3, 4, 5].map((key) => (
-                <div key={key} className="overflow-hidden rounded-2xl border border-[#292929] bg-[#151515]">
-                  <div className="aspect-[4/3] animate-pulse bg-[#242424] p-5">
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 2xl:grid-cols-5" aria-label="Cargando portadas de documentos">
+              {[0, 1, 2, 3, 4].map((key) => (
+                <div key={key} className="overflow-hidden rounded-xl border border-[#292929] bg-[#151515]">
+                  <div className="aspect-[4/3] animate-pulse bg-[#242424] p-4">
                     <div className="mx-auto h-full w-[68%] animate-pulse rounded-sm bg-[#353535]" />
                   </div>
-                  <div className="h-[76px] animate-pulse border-t border-[#292929] bg-[#171717]" />
+                  <div className="h-[58px] animate-pulse border-t border-[#292929] bg-[#171717]" />
                 </div>
               ))}
             </div>
@@ -676,13 +697,13 @@ export default function CreatorChannelVideos() {
           )
         ) : mode === "material" ? (
           documentLoading ? (
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3" aria-label="Cargando portadas de documentos">
-              {[0, 1, 2, 3, 4, 5].map((key) => (
-                <div key={key} className="overflow-hidden rounded-2xl border border-[#292929] bg-[#151515]">
-                  <div className="aspect-[4/3] animate-pulse bg-[#242424] p-5">
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 2xl:grid-cols-5" aria-label="Cargando portadas de documentos">
+              {[0, 1, 2, 3, 4].map((key) => (
+                <div key={key} className="overflow-hidden rounded-xl border border-[#292929] bg-[#151515]">
+                  <div className="aspect-[4/3] animate-pulse bg-[#242424] p-4">
                     <div className="mx-auto h-full w-[68%] animate-pulse rounded-sm bg-[#353535]" />
                   </div>
-                  <div className="h-[76px] animate-pulse border-t border-[#292929] bg-[#171717]" />
+                  <div className="h-[58px] animate-pulse border-t border-[#292929] bg-[#171717]" />
                 </div>
               ))}
             </div>
@@ -695,46 +716,21 @@ export default function CreatorChannelVideos() {
             </div>
           ) : (
             <>
-              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
+              <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 2xl:grid-cols-5">
                 {pageDocuments.map((file) => (
-                  <PdfDocumentCover
-                    key={file.id}
-                    file={file}
-                    onOpen={() => setActiveDocument(file)}
-                  />
+                  <PdfDocumentCover key={file.id} file={file} onOpen={() => setActiveDocument(file)} />
                 ))}
+                {materialPageCount > materialPage && (
+                  <ChannelNextCard
+                    label="Ver más documentos"
+                    onClick={() => {
+                      setDocumentLoading(true);
+                      setMaterialPage((page) => page + 1);
+                    }}
+                    className="group flex min-h-[250px] flex-col items-center justify-center gap-3 rounded-xl border border-[#303030] bg-[#111111] transition hover:border-[#5a5a5a] hover:bg-[#171717] lg:min-h-[270px] 2xl:min-h-[285px]"
+                  />
+                )}
               </div>
-              {materialPageCount > 1 && (
-                <nav aria-label="Paginación de documentos del canal" className="mt-6 flex items-center justify-center gap-3">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setDocumentLoading(true);
-                      setMaterialPage(Math.max(1, effectiveMaterialPage - 1));
-                    }}
-                    disabled={effectiveMaterialPage <= 1}
-                    aria-label="Documentos anteriores"
-                    className="inline-flex size-9 items-center justify-center rounded-lg border border-[#383838] text-[#cbd2cc] transition hover:bg-white/[.08] disabled:cursor-not-allowed disabled:opacity-35"
-                  >
-                    ‹
-                  </button>
-                  <span className="min-w-12 text-center text-xs font-semibold tabular-nums text-[#cbd2cc]">
-                    {effectiveMaterialPage} / {materialPageCount}
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setDocumentLoading(true);
-                      setMaterialPage(Math.min(materialPageCount, effectiveMaterialPage + 1));
-                    }}
-                    disabled={effectiveMaterialPage >= materialPageCount}
-                    aria-label="Más documentos"
-                    className="inline-flex size-9 items-center justify-center rounded-lg border border-[#383838] text-[#cbd2cc] transition hover:bg-white/[.08] disabled:cursor-not-allowed disabled:opacity-35"
-                  >
-                    ›
-                  </button>
-                </nav>
-              )}
             </>
           )
         ) : contentError ? (
@@ -744,16 +740,25 @@ export default function CreatorChannelVideos() {
             <h2 className="text-base font-bold text-[#e5e9e5]">Todavía no hay vídeos publicados</h2>
           </div>
         ) : (
-          <div className="grid grid-cols-1 gap-x-5 gap-y-8 sm:grid-cols-2 xl:grid-cols-3">
-            {visibleItems.map((item) => (
-              <Link
-                key={item.id}
-                href={"/explorador/" + item.id}
-                className="group block min-w-0"
-              >
-                <CreatorChannelThumbnail item={item} />
-              </Link>
-            ))}
+          <div className="space-y-4">
+            <header>
+              <h2 className="text-base font-extrabold text-[#eef2ee]">Gratuitos</h2>
+              <p className="mt-1 text-xs text-[#919a93]">Videos gratuitos para tus estudiantes</p>
+            </header>
+            <div className="grid grid-cols-2 gap-x-3 gap-y-5 sm:grid-cols-3 lg:grid-cols-4 2xl:grid-cols-5">
+              {visibleItems.map((item) => (
+                <Link key={item.id} href={"/explorador/" + item.id} className="group block min-w-0">
+                  <CreatorChannelThumbnail item={item} />
+                </Link>
+              ))}
+              {contentPageCount > contentPage && (
+                <ChannelNextCard
+                  label="Ver más videos gratuitos"
+                  onClick={() => setContentPage((page) => page + 1)}
+                  className="group flex aspect-video min-w-0 flex-col items-center justify-center gap-3 rounded-[18px] border border-[#303030] bg-[#111111] transition hover:border-[#5a5a5a] hover:bg-[#171717]"
+                />
+              )}
+            </div>
           </div>
         )}
       </div>

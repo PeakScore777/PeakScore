@@ -623,7 +623,6 @@ export default function CreatorDrive() {
       const filename = safeStorageFilename(file.name);
       const objectPath = userId + "/" + fileId + "/" + filename;
       let inserted = false;
-      let uploadInspectController: AbortController | null = null;
 
       try {
         // Inspect the PDF on the same-origin server. It parses the file with

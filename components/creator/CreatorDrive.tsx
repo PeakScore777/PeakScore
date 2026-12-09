@@ -36,6 +36,10 @@ type DriveFile = {
   created_at: string;
 };
 
+type DeleteTarget =
+  | { type: "folder"; folder: DriveFolder }
+  | { type: "file"; file: DriveFile };
+
 const MAX_FILE_BYTES = 15 * 1024 * 1024;
 const FILES_PER_PAGE = 6;
 const FOLDER_COLORS = [
@@ -109,6 +113,30 @@ function PdfFileIcon() {
   );
 }
 
+function uploadPdfWithProgress(
+  signedUrl: string,
+  file: File,
+  onProgress: (percent: number) => void,
+  onRequest: (request: XMLHttpRequest) => void,
+) {
+  return new Promise<void>((resolve, reject) => {
+    const request = new XMLHttpRequest();
+    request.open("PUT", signedUrl, true);
+    request.setRequestHeader("Content-Type", "application/pdf");
+    request.upload.addEventListener("progress", (event) => {
+      if (event.lengthComputable) onProgress(Math.min(100, Math.round((event.loaded / event.total) * 100)));
+    });
+    request.addEventListener("load", () => {
+      if (request.status >= 200 && request.status < 300) resolve();
+      else reject(new Error("No se pudo transferir el PDF al almacenamiento."));
+    });
+    request.addEventListener("error", () => reject(new Error("Se interrumpió la conexión durante la subida.")));
+    request.addEventListener("abort", () => reject(new DOMException("La subida fue cancelada.", "AbortError")));
+    onRequest(request);
+    request.send(file);
+  });
+}
+
 export default function CreatorDrive() {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [userId, setUserId] = useState<string | null>(null);
@@ -129,6 +157,8 @@ export default function CreatorDrive() {
   const [openMenuFolderId, setOpenMenuFolderId] = useState<string | null>(null);
   const [busyFolderId, setBusyFolderId] = useState<string | null>(null);
   const [busyFileId, setBusyFileId] = useState<string | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<DeleteTarget | null>(null);
+  const [deletingItem, setDeletingItem] = useState(false);
   const [currentPage, setCurrentPage] = useState(1);
   const [duplicateDialogOpen, setDuplicateDialogOpen] = useState(false);
   const [duplicateChoice, setDuplicateChoice] = useState<"replace" | "keep" | null>(null);
@@ -145,6 +175,14 @@ export default function CreatorDrive() {
   const [uploadCompleted, setUploadCompleted] = useState(0);
   const [uploadCurrentFile, setUploadCurrentFile] = useState("");
   const [uploadPanelError, setUploadPanelError] = useState("");
+  const [uploadStage, setUploadStage] = useState("Iniciando la subida…");
+  const [uploadPercent, setUploadPercent] = useState(0);
+  const [uploadCurrentBytes, setUploadCurrentBytes] = useState(0);
+  const [uploadCurrentVersion, setUploadCurrentVersion] = useState(1);
+  const [uploadWasCancelled, setUploadWasCancelled] = useState(false);
+  const uploadRequestRef = useRef<XMLHttpRequest | null>(null);
+  const uploadInspectAbortRef = useRef<AbortController | null>(null);
+  const uploadCancelledRef = useRef(false);
 
   const loadDrive = useCallback(async (knownUserId?: string) => {
     setLoading(true);
@@ -224,6 +262,19 @@ export default function CreatorDrive() {
     () => selectedFolderId ? folders.filter((folder) => folder.parent_id === selectedFolderId) : [],
     [folders, selectedFolderId],
   );
+  const childFolderLimitReached = childFolders.length >= 5;
+  const selectedFolderPath = useMemo(() => {
+    if (!selectedFolderId) return "";
+    const path: string[] = [];
+    let current = folders.find((folder) => folder.id === selectedFolderId) ?? null;
+    while (current) {
+      path.unshift(current.name);
+      current = current.parent_id
+        ? folders.find((folder) => folder.id === current?.parent_id) ?? null
+        : null;
+    }
+    return path.join(" / ");
+  }, [folders, selectedFolderId]);
   const visibleFiles = useMemo(
     () => files.filter((file) => file.folder_id === selectedFolderId),
     [files, selectedFolderId],
@@ -291,6 +342,12 @@ export default function CreatorDrive() {
 
     if (!editingFolderId && folderParentId && !nestedFoldersSupported) {
       setError("No se pudo crear la minicarpeta. Recarga la biblioteca e inténtalo de nuevo.");
+      setCreatingFolder(false);
+      return;
+    }
+
+    if (!editingFolderId && folderParentId && folders.filter((folder) => folder.parent_id === folderParentId).length >= 5) {
+      setError("Cada carpeta puede contener como máximo cinco minicarpeta.");
       setCreatingFolder(false);
       return;
     }
@@ -365,8 +422,8 @@ export default function CreatorDrive() {
     setCreatingFolder(false);
   }
 
-  async function deleteFolder(folder: DriveFolder) {
-    if (!userId || busyFolderId) return;
+  async function deleteFolder(folder: DriveFolder): Promise<boolean> {
+    if (!userId || busyFolderId) return false;
 
     const folderIds = new Set<string>([folder.id]);
     let foundMore = true;
@@ -379,11 +436,6 @@ export default function CreatorDrive() {
         }
       });
     }
-
-    const confirmed = window.confirm(
-      "¿Eliminar la carpeta " + folder.name + "? También se eliminarán sus minicarpeta y los PDF que contenga.",
-    );
-    if (!confirmed) return;
 
     setBusyFolderId(folder.id);
     setOpenMenuFolderId(null);
@@ -408,7 +460,7 @@ export default function CreatorDrive() {
       if (fileRowsError) {
         setError("No se pudieron preparar los PDF de la carpeta para eliminarlos.");
         setBusyFolderId(null);
-        return;
+        return false;
       }
 
       (fileRows ?? []).forEach((row) => objectPaths.push(row.object_path));
@@ -423,7 +475,7 @@ export default function CreatorDrive() {
       if (storageError) {
         setError("No se pudieron eliminar los PDF de la carpeta. No se eliminó la carpeta.");
         setBusyFolderId(null);
-        return;
+        return false;
       }
     }
 
@@ -436,7 +488,7 @@ export default function CreatorDrive() {
     if (deleteError) {
       setError("No se pudo eliminar la carpeta.");
       setBusyFolderId(null);
-      return;
+      return false;
     }
 
     setFolders((current) => current.filter((item) => !folderIds.has(item.id)));
@@ -445,6 +497,7 @@ export default function CreatorDrive() {
       selectFolder(folder.parent_id);
     }
     setBusyFolderId(null);
+    return true;
   }
 
   function findDuplicate(file: File) {
@@ -680,18 +733,15 @@ export default function CreatorDrive() {
     setBusyFileId(null);
   }
 
-  async function deleteFile(file: DriveFile) {
-    if (!userId || busyFileId) return;
-    const confirmed = window.confirm("¿Eliminar " + file.original_filename + " de tu biblioteca?");
-    if (!confirmed) return;
-
+  async function deleteFile(file: DriveFile): Promise<boolean> {
+    if (!userId || busyFileId) return false;
     setBusyFileId(file.id);
     setError("");
     const { error: storageError } = await supabase.storage.from("creator-drive").remove([file.object_path]);
     if (storageError) {
       setError("No se pudo eliminar el archivo del almacenamiento.");
       setBusyFileId(null);
-      return;
+      return false;
     }
 
     const { error: rowError } = await supabase
@@ -707,6 +757,26 @@ export default function CreatorDrive() {
 
     setFiles((current) => current.filter((item) => item.id !== file.id));
     setBusyFileId(null);
+    return true;
+  }
+
+  function requestDeleteFolder(folder: DriveFolder) {
+    setOpenMenuFolderId(null);
+    setDeleteTarget({ type: "folder", folder });
+  }
+
+  function requestDeleteFile(file: DriveFile) {
+    setDeleteTarget({ type: "file", file });
+  }
+
+  async function confirmDeleteTarget() {
+    if (!deleteTarget || deletingItem) return;
+    setDeletingItem(true);
+    const success = deleteTarget.type === "folder"
+      ? await deleteFolder(deleteTarget.folder)
+      : await deleteFile(deleteTarget.file);
+    setDeletingItem(false);
+    if (success) setDeleteTarget(null);
   }
 
   function renderFolderMenu(folder: DriveFolder) {
@@ -722,7 +792,7 @@ export default function CreatorDrive() {
         </button>
         <button
           type="button"
-          onClick={() => void deleteFolder(folder)}
+          onClick={() => requestDeleteFolder(folder)}
           disabled={busyFolderId === folder.id}
           className="flex w-full items-center gap-3 border-t border-[#303030] px-3.5 py-3 text-left text-xs font-semibold text-[#e77878] transition hover:bg-[#351d1d] disabled:opacity-50"
         >
@@ -740,14 +810,21 @@ export default function CreatorDrive() {
         <h2 id="creator-drive-title" className="text-lg font-extrabold tracking-[-.025em] text-white">Biblioteca de documentos</h2>
         <div className="flex items-center gap-2">
           {selectedFolderId && (
-            <button
-              type="button"
-              onClick={() => openCreateFolder(selectedFolderId)}
-              disabled={!selectedFolder}
-              className="inline-flex h-10 items-center justify-center gap-2 rounded-full border border-[#414141] px-4 text-xs font-bold text-[#e1e5e1] transition hover:bg-white/[.06] disabled:opacity-40"
-            >
-              <Plus className="h-4 w-4 text-[#f28b4b]" /> Crear minicarpeta
-            </button>
+            <>
+              <span title={selectedFolderPath} className="hidden max-w-[240px] truncate text-xs font-semibold text-[#abb4ad] md:block">
+                {selectedFolderPath}
+              </span>
+              <button
+                type="button"
+                onClick={() => openCreateFolder(selectedFolderId)}
+                disabled={!selectedFolder || childFolderLimitReached}
+                title={childFolderLimitReached ? "Esta carpeta ya tiene sus cinco minicarpeta" : "Crear una minicarpeta dentro de esta ubicación"}
+                className="inline-flex h-10 items-center justify-center gap-2 rounded-full border border-[#414141] px-4 text-xs font-bold text-[#e1e5e1] transition hover:bg-white/[.06] disabled:cursor-not-allowed disabled:opacity-40"
+              >
+                <Plus className="h-4 w-4 text-[#f28b4b]" /> Crear minicarpeta
+                <span className="text-[10px] text-[#879189]">{childFolders.length}/5</span>
+              </button>
+            </>
           )}
           <input ref={fileInputRef} type="file" multiple accept=".pdf,application/pdf" onChange={(event) => void handleFileSelection(event)} disabled={uploading || !userId} className="sr-only" />
           <button
@@ -871,7 +948,7 @@ export default function CreatorDrive() {
                       <button type="button" onClick={() => void downloadFile(file)} disabled={busyFileId === file.id} aria-label={"Descargar " + file.original_filename} title="Descargar" className="inline-flex size-8 items-center justify-center rounded-md text-[#aeb7b0] transition hover:bg-white/[.08] hover:text-white disabled:opacity-40">
                         {busyFileId === file.id ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" />}
                       </button>
-                      <button type="button" onClick={() => void deleteFile(file)} disabled={busyFileId === file.id} aria-label={"Eliminar " + file.original_filename} title="Eliminar" className="inline-flex size-8 items-center justify-center rounded-md text-[#cf7777] transition hover:bg-[#3a1d1d] hover:text-[#ffaaaa] disabled:opacity-40">
+                      <button type="button" onClick={() => requestDeleteFile(file)} disabled={busyFileId === file.id} aria-label={"Eliminar " + file.original_filename} title="Eliminar" className="inline-flex size-8 items-center justify-center rounded-md text-[#cf7777] transition hover:bg-[#3a1d1d] hover:text-[#ffaaaa] disabled:opacity-40">
                         <Trash2 className="h-4 w-4" />
                       </button>
                     </div>

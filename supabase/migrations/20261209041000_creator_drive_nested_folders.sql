@@ -112,3 +112,6 @@ alter table public.creator_drive_files
 
 comment on column public.creator_drive_folders.parent_id is
   'Parent folder for nested folders in the private teacher Drive.';
+
+comment on table public.creator_drive_files is
+  'Private PDF documents owned by a teacher; stored separately from published Creator videos.';

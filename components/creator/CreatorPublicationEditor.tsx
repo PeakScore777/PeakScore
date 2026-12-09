@@ -503,7 +503,17 @@ export default function CreatorPublicationEditor({ item, onClose, onSaved }: Pro
                 </div>
                 {(thumbnailPreview || autoPosterPreview) && (
                   <div className="mt-4 flex flex-wrap items-center gap-4 rounded-xl border border-[#303030] bg-[#111111] p-3">
-                    <img src={thumbnailPreview ?? autoPosterPreview ?? ""} alt="Vista previa de la miniatura" className="aspect-video w-[170px] rounded-lg border border-[#3d3d3d] object-cover" />
+                    <img
+                      src={thumbnailPreview ?? autoPosterPreview ?? ""}
+                      alt="Vista previa de la miniatura"
+                      onError={() => {
+                        if (!thumbnailFile && thumbnailPreview) {
+                          setSavedThumbnailPreview(null);
+                          setThumbnailPreview(null);
+                        }
+                      }}
+                      className="aspect-video w-[170px] rounded-lg border border-[#3d3d3d] object-cover"
+                    />
                     <div className="min-w-0 flex-1">
                       <p className="truncate text-xs font-semibold text-[#e2e8e2]">{thumbnailFile?.name ?? (thumbnailPreview ? (item.thumbnail_preview_generated ? "Fotograma recuperado del vídeo" : "Miniatura actual") : "Fotograma del vídeo")}</p>
                       <p className="mt-1 text-[10px] text-[#87938a]">{thumbnailFile ? formatBytes(thumbnailFile.size) + " · Lista para guardar" : thumbnailPreview && !item.thumbnail_preview_generated ? "Portada que verán los estudiantes" : "Vista previa automática · Aún no guardada como miniatura"}</p>
@@ -519,7 +529,16 @@ export default function CreatorPublicationEditor({ item, onClose, onSaved }: Pro
               <div className="overflow-hidden rounded-xl border border-[#3b433c] bg-[#151515]">
                 <div className="aspect-video bg-black">
                   {item.content_type === "course" && item.video_preview_url ? (
-                    <video src={item.video_preview_url} poster={thumbnailPreview ?? autoPosterPreview ?? undefined} controls playsInline preload="metadata" className="h-full w-full object-contain" aria-label="Vista previa del vídeo" />
+                    <video
+                      src={item.video_preview_url}
+                      poster={thumbnailPreview ?? autoPosterPreview ?? undefined}
+                      controls
+                      playsInline
+                      preload="metadata"
+                      onError={() => setError("No se pudo cargar el vídeo. Cierra los detalles y vuelve a abrirlos para renovar el enlace temporal.")}
+                      className="h-full w-full object-contain"
+                      aria-label="Vista previa del vídeo"
+                    />
                   ) : thumbnailPreview ? (
                     <img src={thumbnailPreview} alt="Portada del contenido" className="h-full w-full object-contain" />
                   ) : (

@@ -22,11 +22,7 @@ type ChannelMode = "recent" | "popular";
 
 function CreatorChannelThumbnail({ item }: { item: ChannelItem }) {
   const containerRef = useRef<HTMLDivElement>(null);
-  const previewVideoRef = useRef<HTMLVideoElement>(null);
   const posterAttemptedRef = useRef(false);
-  const [isPreviewing, setIsPreviewing] = useState(false);
-  const [previewTime, setPreviewTime] = useState(0);
-  const [previewDuration, setPreviewDuration] = useState(0);
   const [useFallbackPoster, setUseFallbackPoster] = useState(!item.thumbnail_url);
   const [generatedPosterUrl, setGeneratedPosterUrl] = useState<string | null>(null);
 
@@ -141,42 +137,11 @@ function CreatorChannelThumbnail({ item }: { item: ChannelItem }) {
     ? item.thumbnail_url
     : generatedPosterUrl;
 
-  function startVideoPreview() {
-    const video = previewVideoRef.current;
-    if (!video || !item.fallback_video_url) return;
-    setIsPreviewing(true);
-    void video.play().catch(() => setIsPreviewing(false));
-  }
-
-  function stopVideoPreview() {
-    const video = previewVideoRef.current;
-    if (video) {
-      video.pause();
-      try { video.currentTime = 0; } catch { /* Keep the last frame if seeking is not ready. */ }
-    }
-    setIsPreviewing(false);
-    setPreviewTime(0);
-  }
-
-  function seekVideoPreview(value: number) {
-    const video = previewVideoRef.current;
-    if (!video || !Number.isFinite(value)) return;
-    const target = Math.max(0, Math.min(previewDuration, value));
-    try {
-      video.currentTime = target;
-      setPreviewTime(target);
-    } catch {
-      // Keep the current preview position if the browser cannot seek yet.
-    }
-  }
-
   return (
     <div
       ref={containerRef}
       role="group"
       aria-label={item.subject + ": " + item.title}
-      onPointerEnter={startVideoPreview}
-      onPointerLeave={stopVideoPreview}
       className="group/thumbnail relative aspect-video overflow-hidden rounded-[24px] bg-[#111714]"
     >
       {imageSource && (
@@ -186,54 +151,16 @@ function CreatorChannelThumbnail({ item }: { item: ChannelItem }) {
           fill
           sizes="(min-width: 1280px) 33vw, (min-width: 640px) 50vw, 100vw"
           unoptimized
-          className={"object-cover transition-opacity duration-150 " + (isPreviewing ? "opacity-0" : "opacity-100")}
+          className="object-cover"
           onError={() => {
             if (item.thumbnail_url && !useFallbackPoster) setUseFallbackPoster(true);
           }}
-        />
-      )}
-      {item.fallback_video_url && (
-        <video
-          ref={previewVideoRef}
-          src={item.fallback_video_url}
-          muted
-          playsInline
-          preload="none"
-          tabIndex={-1}
-          aria-hidden="true"
-          onLoadedMetadata={(event) => setPreviewDuration(Number.isFinite(event.currentTarget.duration) ? event.currentTarget.duration : 0)}
-          onTimeUpdate={(event) => setPreviewTime(event.currentTarget.currentTime)}
-          onEnded={(event) => {
-            event.currentTarget.pause();
-            try { event.currentTarget.currentTime = 0; } catch { /* Keep the last decoded frame if seeking is unavailable. */ }
-            setPreviewTime(0);
-            setIsPreviewing(false);
-          }}
-          className={"pointer-events-none absolute inset-0 h-full w-full object-cover transition-opacity duration-150 " + (isPreviewing ? "opacity-100" : "opacity-0")}
         />
       )}
       <div
         aria-hidden="true"
         className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/90 via-black/15 to-transparent"
       />
-      {item.fallback_video_url && isPreviewing && previewDuration > 0 && (
-        <div className="pointer-events-none absolute inset-x-3 bottom-2 z-30 sm:inset-x-4">
-          <input
-            type="range"
-            min={0}
-            max={previewDuration}
-            step={0.1}
-            value={Math.min(previewTime, previewDuration)}
-            aria-label={"Adelantar vista previa de " + item.title}
-            onPointerDown={(event) => event.stopPropagation()}
-            onPointerUp={(event) => event.stopPropagation()}
-            onClick={(event) => { event.preventDefault(); event.stopPropagation(); }}
-            onKeyDown={(event) => event.stopPropagation()}
-            onChange={(event) => seekVideoPreview(Number(event.target.value))}
-            className="pointer-events-auto block h-1.5 w-full cursor-pointer accent-white"
-          />
-        </div>
-      )}
       <div className="pointer-events-none absolute inset-x-0 bottom-0 p-3.5 pb-7 text-white sm:p-4 sm:pb-8">
         <p className="text-[9px] font-bold uppercase tracking-[.12em] text-white/80 sm:text-[10px]">
           {item.subject}
@@ -313,7 +240,11 @@ export default function CreatorChannelVideos() {
 
     // Sign one batch of the owner's published videos so cards can preview them
     // on hover even when they already have a custom thumbnail.
-    const pathsToSign = Array.from(new Set(videoPathByContent.values()));
+    const pathsToSign = Array.from(new Set(
+      Array.from(videoPathByContent.entries())
+        .filter(([contentId]) => !thumbnailPathByContent.has(contentId))
+        .map(([, path]) => path),
+    ));
     const { data: signedVideos } = pathsToSign.length
       ? await supabase.storage.from("creator-content").createSignedUrls(pathsToSign, 60 * 60)
       : { data: [] as Array<{ path?: string; signedUrl?: string | null }> };
@@ -341,7 +272,7 @@ export default function CreatorChannelVideos() {
         ...row,
         content_type: "course" as const,
         thumbnail_url: thumbnailUrl,
-        fallback_video_url: videoPath ? signedVideoByPath.get(videoPath) ?? null : null,
+        fallback_video_url: !thumbnailPath && videoPath ? signedVideoByPath.get(videoPath) ?? null : null,
         view_count: metricByContent.get(row.id) ?? 0,
       };
     }));

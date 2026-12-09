@@ -94,6 +94,10 @@ test("la página del canal muestra vídeos recientes y populares por visualizaci
   assert.match(videos, /creator-public-thumbnails/);
   assert.match(videos, /createSignedUrls\(thumbnailPaths, 60 \* 60\)/);
   assert.match(videos, /thumbnail_fallback_url/);
+  assert.match(videos, /useState\(!item\.thumbnail_url\)/);
+  assert.match(videos, /const imageUrl = primaryFailed \? item\.thumbnail_fallback_url : item\.thumbnail_url/);
+  assert.match(manager, /if \(initialFilter === "material"\)/);
+  assert.match(manager, /}, \[initialFilter\]\);/);
   assert.doesNotMatch(videos, /\.eq\("owner_id", authData\.user\.id\)[\s\S]*?\.eq\("asset_type", "thumbnail"\)/);
   assert.match(videos, /\{item\.subject\}/);
   assert.match(videos, /\{item\.title\}/);

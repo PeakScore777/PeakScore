@@ -19,7 +19,7 @@ import {
 import { supabase } from "@/lib/supabase/browser";
 import { useCreatorStudio } from "./CreatorStudioContext";
 import CreatorStudioDropdown from "./CreatorStudioDropdown";
-import CreatorDrive from "./CreatorDrive";
+import CreatorChannelVideos from "./CreatorChannelVideos";
 
 type ContentType = "course" | "material";
 type PublicationStatus = "draft" | "published" | "pending_review" | "rejected";
@@ -129,73 +129,17 @@ export default function CreatorChannelContent({ initialFilter = "all" }: { initi
 
   const loadContents = useCallback(async () => {
     if (initialFilter === "material") {
-      setContents([]);
-      setLoading(false);
-      setLoadError("");
-      return;
-    }
-
-    setLoading(true);
-    setLoadError("");
-
-    const { data: userData, error: userError } = await supabase.auth.getUser();
-    if (userError || !userData.user) {
-      setLoadError("Tu sesión no está disponible. Inicia sesión nuevamente para consultar tu contenido.");
-      setLoading(false);
-      return;
-    }
-
-    const { data, error } = await supabase
-      .from("creator_contents")
-      .select("id,title,content_type,subject,access_type,publication_status,created_at,published_at,material_type,course_name")
-      .eq("owner_id", userData.user.id)
-      .order("created_at", { ascending: false })
-      .limit(100);
-
-    if (error) {
-      setLoadError("No se pudo cargar el contenido. Inténtalo nuevamente.");
-      setLoading(false);
-      return;
-    }
-
-    const rows = (data ?? []) as unknown as Omit<CreatorContentRow, "thumbnail_url">[];
-    let thumbnailsByContent = new Map<string, string>();
-
-    if (rows.length > 0) {
-      const { data: assets } = await supabase
-        .from("creator_content_assets")
-        .select("content_id,object_path")
-        .eq("owner_id", userData.user.id)
-        .eq("asset_type", "thumbnail")
-        .eq("upload_status", "uploaded")
-        .in("content_id", rows.map((item) => item.id));
-
-      const paths = (assets ?? []).map((asset) => asset.object_path).filter(Boolean);
-      if (paths.length > 0) {
-        const { data: signedImages } = await supabase
-          .storage
-          .from("creator-content")
-          .createSignedUrls(paths, 60 * 60);
-
-        if (signedImages) {
-          const urlsByPath = new Map<string, string>();
-          signedImages.forEach((image) => {
-            if (image.path && image.signedUrl) urlsByPath.set(image.path, image.signedUrl);
-          });
-          thumbnailsByContent = new Map(
-            (assets ?? [])
-              .map((asset) => [asset.content_id, urlsByPath.get(asset.object_path) ?? ""] as const)
-              .filter((entry) => Boolean(entry[1])),
-          );
-        }
-      }
-    }
-
-    setContents(rows.map((item) => ({
-      ...item,
-      thumbnail_url: thumbnailsByContent.get(item.id) ?? null,
-    })));
-    setLoading(false);
+    return (
+      <main className="min-h-[calc(100dvh-76px)] w-full bg-[#080808] text-[#f1f3f1]">
+        <section className="w-full px-6 pb-8 pt-4 sm:px-8 lg:px-10">
+          <CreatorChannelVideos
+            initialMode="material"
+            managementMode
+            onUploadDocument={() => openCreator("material")}
+          />
+        </section>
+      </main>
+    );
   }, [initialFilter]);
 
   useEffect(() => {

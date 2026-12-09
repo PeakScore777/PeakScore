@@ -270,26 +270,28 @@ export default function CreatorChannelContent({ initialFilter = "all" }: { initi
               </header>
             )}
 
-            <div className={(filter === "material" ? "mt-0" : "mt-7") + " border-b border-[#343937]"}>
-              <div className="-mb-px flex max-w-full gap-7 overflow-x-auto">
-                {FILTERS.map((item) => (
-                  <button
-                    type="button"
-                    key={item.id}
-                    onClick={() => chooseFilter(item.id)}
-                    aria-pressed={filter === item.id}
-                    className={"relative shrink-0 border-b-2 px-0.5 pb-3 text-[13px] font-semibold transition-colors " + (filter === item.id ? "border-white text-white" : "border-transparent text-[#a7aea9] hover:text-white")}
-                  >
-                    {item.label}
-                    <span className={"ml-2 text-[10px] tabular-nums " + (filter === item.id ? "text-[#d8ded9]" : "text-[#737c76]")}>
-                      {counts[item.id]}
-                    </span>
-                  </button>
-                ))}
-              </div>
-            </div>
+            {filter !== "material" && (
+              <>
+                <div className="mt-7 border-b border-[#343937]">
+                  <div className="-mb-px flex max-w-full gap-7 overflow-x-auto">
+                    {FILTERS.map((item) => (
+                      <button
+                        type="button"
+                        key={item.id}
+                        onClick={() => chooseFilter(item.id)}
+                        aria-pressed={filter === item.id}
+                        className={"relative shrink-0 border-b-2 px-0.5 pb-3 text-[13px] font-semibold transition-colors " + (filter === item.id ? "border-white text-white" : "border-transparent text-[#a7aea9] hover:text-white")}
+                      >
+                        {item.label}
+                        <span className={"ml-2 text-[10px] tabular-nums " + (filter === item.id ? "text-[#d8ded9]" : "text-[#737c76]")}>
+                          {counts[item.id]}
+                        </span>
+                      </button>
+                    ))}
+                  </div>
+                </div>
 
-            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#343937] py-3">
+                <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#343937] py-3">
               <div className="flex items-center gap-2">
                 <button
                   type="button"
@@ -361,15 +363,18 @@ export default function CreatorChannelContent({ initialFilter = "all" }: { initi
                 </button>
               </div>
             )}
+              </>
+            )}
 
-            {loadError && (
+
+            {filter !== "material" && loadError && (
               <div role="alert" className="mt-5 rounded-xl border border-[#70403c] bg-[#291b1a] px-4 py-3 text-sm text-[#e7b6b1]">
                 {loadError}
               </div>
             )}
 
             {filter === "material" && (
-              <div className="mt-6 border-t border-[#343937] pt-6">
+              <div className="mt-0">
                 <CreatorDrive />
               </div>
             )}

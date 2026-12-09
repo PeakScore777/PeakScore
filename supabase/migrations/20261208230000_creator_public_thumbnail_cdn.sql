@@ -32,6 +32,9 @@ with check (
       and a.owner_id = (select auth.uid())
       and a.upload_status = 'uploaded'
       and c.owner_id = (select auth.uid())
+      and c.publication_status = 'published'
+      and c.access_type = 'free'
+      and c.visibility = 'public'
   )
 );
 
@@ -44,20 +47,34 @@ using (
   bucket_id = 'creator-public-thumbnails'
   and (storage.foldername(name))[1] = (select auth.uid())::text
   and exists (
-    select 1 from public.creator_content_assets a
+    select 1
+    from public.creator_content_assets a
+    join public.creator_contents c on c.id = a.content_id
     where a.asset_type = 'thumbnail'
       and a.object_path = name
       and a.owner_id = (select auth.uid())
+      and a.upload_status = 'uploaded'
+      and c.owner_id = (select auth.uid())
+      and c.publication_status = 'published'
+      and c.access_type = 'free'
+      and c.visibility = 'public'
   )
 )
 with check (
   bucket_id = 'creator-public-thumbnails'
   and (storage.foldername(name))[1] = (select auth.uid())::text
   and exists (
-    select 1 from public.creator_content_assets a
+    select 1
+    from public.creator_content_assets a
+    join public.creator_contents c on c.id = a.content_id
     where a.asset_type = 'thumbnail'
       and a.object_path = name
       and a.owner_id = (select auth.uid())
+      and a.upload_status = 'uploaded'
+      and c.owner_id = (select auth.uid())
+      and c.publication_status = 'published'
+      and c.access_type = 'free'
+      and c.visibility = 'public'
   )
 );
 

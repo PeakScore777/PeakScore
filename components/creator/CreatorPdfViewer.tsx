@@ -1,9 +1,9 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import type { PointerEvent as ReactPointerEvent, ReactNode } from "react";
 import type { PDFDocumentProxy } from "pdfjs-dist";
 import {
-  Check,
   ChevronLeft,
   ChevronRight,
   Copy,
@@ -258,7 +258,6 @@ function PdfPage({
     overlay.width = Math.ceil(pageSize.width * ratio);
     overlay.height = Math.ceil(pageSize.height * ratio);
     overlay.style.width = pageSize.width + "px";
-    overlay.style.height = pageSize.height + "px";
     const context = overlay.getContext("2d");
     if (!context) return;
     context.setTransform(ratio, 0, 0, ratio, 0, 0);
@@ -281,7 +280,7 @@ function PdfPage({
     }
   }, [annotations, draftAnnotation, draftCrop, pageSize]);
 
-  function toPagePoint(event: React.PointerEvent<HTMLCanvasElement>): PdfPoint {
+  function toPagePoint(event: ReactPointerEvent<HTMLCanvasElement>): PdfPoint {
     const bounds = event.currentTarget.getBoundingClientRect();
     return {
       x: clamp01((event.clientX - bounds.left) / Math.max(1, bounds.width)),
@@ -301,7 +300,7 @@ function PdfPage({
     if (nearby) onAnnotationErase(nearby.annotation.id);
   }
 
-  function handlePointerDown(event: React.PointerEvent<HTMLCanvasElement>) {
+  function handlePointerDown(event: ReactPointerEvent<HTMLCanvasElement>) {
     if (activeTool === "move") return;
     event.preventDefault();
     event.currentTarget.setPointerCapture(event.pointerId);
@@ -352,7 +351,7 @@ function PdfPage({
     setDraftAnnotation(annotation);
   }
 
-  function handlePointerMove(event: React.PointerEvent<HTMLCanvasElement>) {
+  function handlePointerMove(event: ReactPointerEvent<HTMLCanvasElement>) {
     const point = toPagePoint(event);
     if (activeTool === "eraser" && event.buttons > 0) {
       eraseAt(point);
@@ -474,6 +473,7 @@ function PdfPage({
             className={"absolute left-0 top-0 z-10 " + (activeTool === "move" ? "pointer-events-none" : "touch-none")}
             style={{
               maxWidth: "100%",
+              height: "auto",
               pointerEvents: activeTool === "move" ? "none" : "auto",
               cursor: activeTool === "move" ? "default" : activeTool === "eraser" ? "cell" : "crosshair",
             }}
@@ -533,6 +533,7 @@ export default function CreatorPdfViewer({
   const [searchIndex, setSearchIndex] = useState(0);
   const viewedRef = useRef(false);
   const annotationRevisionRef = useRef(0);
+  const lastAutoSaveRevisionRef = useRef(0);
 
   useEffect(() => {
     let cancelled = false;
@@ -672,6 +673,7 @@ export default function CreatorPdfViewer({
     if (!annotationsLoaded || !annotationsDirty || savingAnnotations) return;
     const snapshot = annotations;
     const revision = annotationRevisionRef.current;
+    lastAutoSaveRevisionRef.current = revision;
     try {
       localStorage.setItem("peakscore:pdf-annotations:" + fileId, JSON.stringify(snapshot));
     } catch {
@@ -708,7 +710,10 @@ export default function CreatorPdfViewer({
 
   useEffect(() => {
     if (!annotationsLoaded || !annotationsDirty) return;
+    const revision = annotationRevisionRef.current;
+    if (revision === 0 || revision === lastAutoSaveRevisionRef.current) return;
     const timeout = window.setTimeout(() => {
+      lastAutoSaveRevisionRef.current = revision;
       void saveAnnotations();
     }, 900);
     return () => window.clearTimeout(timeout);
@@ -852,7 +857,7 @@ export default function CreatorPdfViewer({
   const toolButton = (
     tool: PdfTool,
     label: string,
-    icon: React.ReactNode,
+    icon: ReactNode,
   ) => (
     <button
       key={tool}

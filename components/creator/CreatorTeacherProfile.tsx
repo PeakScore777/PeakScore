@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useRef, useState, type ChangeEvent, type KeyboardEvent, type MouseEvent, type PointerEvent as ReactPointerEvent } from "react";
 import { Check, LoaderCircle, Pencil, Smile, X } from "lucide-react";
 import { supabase } from "@/lib/supabase/browser";
+import CommunitySaturnLoader from "@/components/community/CommunitySaturnLoader";
 
 type TeacherProfile = {
   full_name: string | null;
@@ -63,7 +64,7 @@ function publicHandle(profile: TeacherProfile | null) {
   return "@" + (accountName || emailName || "profesor");
 }
 
-export default function CreatorTeacherProfile() {
+export default function CreatorTeacherProfile({ onLoaded }: { onLoaded?: () => void } = {}) {
   const avatarInputRef = useRef<HTMLInputElement>(null);
   const bannerInputRef = useRef<HTMLInputElement>(null);
   const bioEditorRef = useRef<HTMLDivElement>(null);
@@ -89,69 +90,92 @@ export default function CreatorTeacherProfile() {
   const [avatarCropX, setAvatarCropX] = useState(50);
   const [avatarCropY, setAvatarCropY] = useState(50);
   const [error, setError] = useState("");
-  const [notice, setNotice] = useState("");
-
+ 
   useEffect(() => {
     let active = true;
+    let loadFinished = false;
+    let timeoutId = 0;
+
+    function finishLoading() {
+      if (loadFinished) return;
+      loadFinished = true;
+      window.clearTimeout(timeoutId);
+      setLoading(false);
+      onLoaded?.();
+    }
+
+    timeoutId = window.setTimeout(() => {
+      if (!active) return;
+      setError("No se pudo completar la carga del perfil. Comprueba tu conexión e inténtalo de nuevo.");
+      finishLoading();
+    }, 2350);
 
     async function loadProfile() {
       setLoading(true);
-      const { data: authData, error: authError } = await supabase.auth.getUser();
-      if (authError || !authData.user) {
-        if (active) {
-          setError("No se pudo cargar tu perfil. Inicia sesión nuevamente.");
-          setLoading(false);
+      try {
+        const { data: authData, error: authError } = await supabase.auth.getUser();
+        if (authError || !authData.user) {
+          if (active) {
+            setError("No se pudo cargar tu perfil. Inicia sesión nuevamente.");
+            finishLoading();
+          }
+          return;
         }
-        return;
-      }
 
-      const [profileResult, statsResult, communityProfileResult, likesResult] = await Promise.all([
-        supabase
-          .from("profiles")
-          .select("full_name,email,avatar_url,profile_banner_url,profile_bio,created_at")
-          .eq("id", authData.user.id)
-          .single(),
-        supabase.rpc("get_my_creator_dashboard_stats"),
-        supabase
-          .from("community_member_profiles")
-          .select("account_name")
-          .eq("user_id", authData.user.id)
-          .maybeSingle(),
-        supabase.rpc("get_my_creator_likes_count"),
-      ]);
+        const [profileResult, statsResult, communityProfileResult, likesResult] = await Promise.all([
+          supabase
+            .from("profiles")
+            .select("full_name,email,avatar_url,profile_banner_url,profile_bio,created_at")
+            .eq("id", authData.user.id)
+            .single(),
+          supabase.rpc("get_my_creator_dashboard_stats"),
+          supabase
+            .from("community_member_profiles")
+            .select("account_name")
+            .eq("user_id", authData.user.id)
+            .maybeSingle(),
+          supabase.rpc("get_my_creator_likes_count"),
+        ]);
 
-      if (!active) return;
-      if (profileResult.error || !profileResult.data) {
-        setError("No se pudo cargar tu perfil de Creator.");
-        setLoading(false);
-        return;
-      }
+        if (!active) return;
+        if (profileResult.error || !profileResult.data) {
+          setError("No se pudo cargar tu perfil de Creator.");
+          finishLoading();
+          return;
+        }
 
-      const nextProfile = {
-        ...profileResult.data,
-        account_name: communityProfileResult.data?.account_name ?? null,
-      } as TeacherProfile;
+        const nextProfile = {
+          ...profileResult.data,
+          account_name: communityProfileResult.data?.account_name ?? null,
+        } as TeacherProfile;
 
-      setProfile(nextProfile);
-      setNameDraft(nextProfile.full_name ?? "");
-      setBioDraft(nextProfile.profile_bio ?? "");
+        setProfile(nextProfile);
+        setNameDraft(nextProfile.full_name ?? "");
+        setBioDraft(nextProfile.profile_bio ?? "");
 
-      const statsRow = Array.isArray(statsResult.data) ? statsResult.data[0] : null;
-      if (!statsResult.error && statsRow) {
+        const statsRow = Array.isArray(statsResult.data) ? statsResult.data[0] : null;
         setStats({
-          published_courses: Number(statsRow.published_courses ?? 0),
-          published_materials: Number(statsRow.published_materials ?? 0),
-          total_views: Number(statsRow.total_views ?? 0),
-          followers: Number(statsRow.followers ?? 0),
+          published_courses: Number(statsRow?.published_courses ?? 0),
+          published_materials: Number(statsRow?.published_materials ?? 0),
+          total_views: Number(statsRow?.total_views ?? 0),
+          followers: Number(statsRow?.followers ?? 0),
           likes: !likesResult.error ? Number(likesResult.data ?? 0) : 0,
         });
+        setError("");
+        finishLoading();
+      } catch {
+        if (!active) return;
+        setError("No se pudo cargar tu perfil de Creator. Inténtalo nuevamente.");
+        finishLoading();
       }
-      setLoading(false);
     }
 
     void loadProfile();
-    return () => { active = false; };
-  }, []);
+    return () => {
+      active = false;
+      window.clearTimeout(timeoutId);
+    };
+  }, [onLoaded]);
 
   const closeBioEditorOnOutsideClick = useCallback((event: PointerEvent) => {
     const target = event.target;
@@ -222,7 +246,6 @@ export default function CreatorTeacherProfile() {
 
     setSavingField(field);
     setError("");
-    setNotice("");
 
     const { data, error: saveError } = await supabase.rpc("update_my_creator_profile", {
       p_full_name: nextName,
@@ -246,7 +269,6 @@ export default function CreatorTeacherProfile() {
       setEditingBio(false);
       setEmojiPickerOpen(false);
     }
-    setNotice(field === "name" ? "Nombre actualizado." : "Descripción actualizada.");
     window.dispatchEvent(new Event("peakscore-profile-updated"));
     setSavingField(null);
   }
@@ -275,7 +297,6 @@ export default function CreatorTeacherProfile() {
     }
 
     setError("");
-    setNotice("");
     if (kind === "avatar") {
       setAvatarCropFile(file);
       setAvatarCropZoom(1);
@@ -291,7 +312,6 @@ export default function CreatorTeacherProfile() {
     if (uploadingAsset || deletingAsset) return false;
     setUploadingAsset(kind);
     setError("");
-    setNotice("");
     try {
       const form = new FormData();
       form.append("asset_type", kind);
@@ -306,7 +326,6 @@ export default function CreatorTeacherProfile() {
         ...current,
         ...(kind === "avatar" ? { avatar_url: result.assetUrl } : { profile_banner_url: result.assetUrl }),
       } : current);
-      setNotice(kind === "avatar" ? "Foto de perfil actualizada." : "Banner actualizado.");
       window.dispatchEvent(new Event("peakscore-profile-updated"));
       return true;
     } catch (uploadError) {
@@ -403,7 +422,6 @@ export default function CreatorTeacherProfile() {
     setAssetMenu(null);
     setDeletingAsset(kind);
     setError("");
-    setNotice("");
     try {
       const response = await fetch("/api/profile/assets", {
         method: "DELETE",
@@ -419,7 +437,6 @@ export default function CreatorTeacherProfile() {
         ...current,
         ...(kind === "avatar" ? { avatar_url: null } : { profile_banner_url: null }),
       } : current);
-      setNotice(kind === "avatar" ? "Foto de perfil eliminada." : "Banner eliminado.");
       window.dispatchEvent(new Event("peakscore-profile-updated"));
     } catch (removeError) {
       setError(removeError instanceof Error ? removeError.message : "No se pudo eliminar la imagen.");
@@ -514,7 +531,7 @@ export default function CreatorTeacherProfile() {
             ) : (
               <button
                 type="button"
-                onClick={() => { setNameDraft(profile?.full_name ?? ""); setEditingName(true); setNotice(""); setError(""); }}
+                onClick={() => { setNameDraft(profile?.full_name ?? ""); setEditingName(true); setError(""); }}
                 className="group inline-flex min-w-0 max-w-full items-center gap-2 text-left"
                 title="Haz clic para cambiar el nombre"
               >
@@ -563,9 +580,9 @@ export default function CreatorTeacherProfile() {
                         aria-label="Insertar emoji educativo"
                         aria-haspopup="true"
                         aria-expanded={emojiPickerOpen}
-                        className="inline-flex size-9 items-center justify-center rounded-full border border-[#424242] text-white transition hover:bg-white/[.08]"
+                        className="inline-flex size-9 items-center justify-center border-0 bg-transparent text-white transition-colors hover:text-white/80"
                       >
-                        <Smile className="h-4 w-4" strokeWidth={1.8} />
+                        <Smile className="relative left-[5px] h-4 w-4" strokeWidth={1.8} />
                       </button>
                       {emojiPickerOpen && (
                         <div aria-label="Emojis educativos" className="absolute bottom-full left-0 z-30 mb-2 grid w-[184px] grid-cols-5 gap-1 rounded-xl border border-[#414141] bg-[#171717] p-2 shadow-[0_12px_32px_rgba(0,0,0,.55)]">
@@ -598,7 +615,7 @@ export default function CreatorTeacherProfile() {
                 </p>
                 <button
                   type="button"
-                  onClick={() => { setBioDraft(profile?.profile_bio ?? ""); setEditingBio(true); setNotice(""); setError(""); }}
+                  onClick={() => { setBioDraft(profile?.profile_bio ?? ""); setEditingBio(true); setError(""); }}
                   className="inline-flex shrink-0 items-center gap-1 text-[10px] font-semibold text-[#79857c] transition hover:text-white"
                 >
                   <Pencil className="h-3 w-3" /> Editar descripción
@@ -618,10 +635,9 @@ export default function CreatorTeacherProfile() {
         </div>
       </div>
 
-      {(error || notice) && (
+      {error && (
         <div className="px-5 py-3 sm:px-8">
-          {error && <p role="alert" className="text-xs text-[#e89b9b]">{error}</p>}
-          {notice && <p role="status" className="text-xs text-[#a9d3b0]">{notice}</p>}
+          <p role="alert" className="text-xs text-[#e89b9b]">{error}</p>
         </div>
       )}
 

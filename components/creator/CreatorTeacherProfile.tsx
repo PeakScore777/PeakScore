@@ -108,13 +108,13 @@ export default function CreatorTeacherProfile({
             .select("full_name,email,avatar_url,profile_banner_url,profile_bio,created_at")
             .eq("id", userId)
             .maybeSingle()
-            .abortSignal(AbortSignal.timeout(1800)),
+            .abortSignal(AbortSignal.timeout(1200)),
           supabase
             .from("community_member_profiles")
             .select("account_name")
             .eq("user_id", userId)
             .maybeSingle()
-            .abortSignal(AbortSignal.timeout(1800)),
+            .abortSignal(AbortSignal.timeout(1200)),
         ]);
 
         if (cancelled || !profileResult.data) return;

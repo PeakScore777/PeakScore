@@ -243,7 +243,7 @@ export default function CreatorDrive() {
         .update({ name: folderName.trim(), color: folderColor })
         .eq("id", editingFolderId)
         .eq("owner_id", userId)
-        .select("id,parent_id,name,color,created_at")
+        .select(nestedFoldersSupported ? "id,parent_id,name,color,created_at" : "id,name,color,created_at")
         .single();
 
       if (updateError || !data) {
@@ -252,7 +252,8 @@ export default function CreatorDrive() {
         return;
       }
 
-      setFolders((current) => current.map((folder) => folder.id === editingFolderId ? data as DriveFolder : folder));
+      const updatedFolder = { ...data, parent_id: nestedFoldersSupported ? folderParentId : null } as DriveFolder;
+      setFolders((current) => current.map((folder) => folder.id === editingFolderId ? updatedFolder : folder));
     } else {
       const folderPayload: {
         owner_id: string;

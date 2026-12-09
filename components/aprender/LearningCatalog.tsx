@@ -564,7 +564,7 @@ function LearningExplorerSection() {
       </div>
 
       {loading ? (
-        {loadingCardCount > 0 ? (
+        loadingCardCount > 0 ? (
           <div className="mt-5 grid gap-5 sm:grid-cols-2 xl:grid-cols-3" aria-live="polite">
             {Array.from({ length: loadingCardCount }, (_, index) => (
               <ExplorerThumbnailSkeleton key={activeSubject + "-loading-" + index} />
@@ -572,7 +572,7 @@ function LearningExplorerSection() {
           </div>
         ) : (
           <div className="mt-5 min-h-[1px]" aria-live="polite" />
-        )}
+        )
       ) : loadError ? (
         <p role="alert" className="mt-5 rounded-xl border border-[#f0d8d3] bg-white p-5 text-sm text-[#8b4138]">{loadError}</p>
       ) : items.length === 0 ? (

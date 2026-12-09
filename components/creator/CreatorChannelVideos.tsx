@@ -108,6 +108,7 @@ function CreatorChannelThumbnail({ item }: { item: ChannelItem }) {
   const [primaryFailed, setPrimaryFailed] = useState(!item.thumbnail_url);
   const [fallbackFailed, setFallbackFailed] = useState(false);
   const [generatedPosterUrl, setGeneratedPosterUrl] = useState<string | null>(null);
+  const generatedPosterRef = useRef<string | null>(null);
   const imageUrl = primaryFailed ? item.thumbnail_fallback_url : item.thumbnail_url;
   const hasImage = Boolean(imageUrl) && !fallbackFailed;
 
@@ -115,7 +116,7 @@ function CreatorChannelThumbnail({ item }: { item: ChannelItem }) {
     const needsGeneratedPoster = (!item.thumbnail_url || primaryFailed)
       && (!item.thumbnail_fallback_url || fallbackFailed)
       && Boolean(item.preview_video_url);
-    if (!needsGeneratedPoster || generatedPosterUrl) return;
+    if (!needsGeneratedPoster || generatedPosterRef.current) return;
 
     let cancelled = false;
     let objectUrl: string | null = null;
@@ -130,6 +131,7 @@ function CreatorChannelThumbnail({ item }: { item: ChannelItem }) {
           return;
         }
         objectUrl = poster;
+        generatedPosterRef.current = poster;
         setGeneratedPosterUrl(poster);
       } catch (posterError) {
         console.warn("[CreatorChannelVideos] Could not generate a legacy video poster.", posterError);
@@ -152,7 +154,10 @@ function CreatorChannelThumbnail({ item }: { item: ChannelItem }) {
     return () => {
       cancelled = true;
       observer?.disconnect();
-      if (objectUrl) URL.revokeObjectURL(objectUrl);
+      if (objectUrl && generatedPosterRef.current === objectUrl) {
+        generatedPosterRef.current = null;
+        URL.revokeObjectURL(objectUrl);
+      }
     };
   }, [
     item.thumbnail_url,
@@ -160,7 +165,6 @@ function CreatorChannelThumbnail({ item }: { item: ChannelItem }) {
     item.preview_video_url,
     primaryFailed,
     fallbackFailed,
-    generatedPosterUrl,
   ]);
 
   const displayedImageUrl = hasImage ? imageUrl : generatedPosterUrl;

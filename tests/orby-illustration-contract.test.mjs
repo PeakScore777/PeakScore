@@ -28,7 +28,7 @@ test("the diffusion prompt is short English art direction, not Spanish chat inst
   });
   assert.ok(prompt.length <= 1_100, "prompt must stay well under the model's useful length");
   assert.match(prompt, /^One round animal cell/);
-  assert.match(prompt, /Professional scientific textbook illustration/);
+  assert.match(prompt, /hand-painted scientific illustration in watercolor and fine ink/);
   assert.match(prompt, /isolated on a plain pure white background/);
   assert.match(prompt, /on the left side/);
   // Spanish labels and chat-style instructions must never reach the pixels.
@@ -553,4 +553,16 @@ test("mitosis and the cell cycle are drawn stage by stage, and drawings never va
   // A whole drawing is never erased; the chat panel shrinks the board instead of covering it.
   assert.match(engine, /element\.kind === "sketch" \|\| element\.kind === "diagram"\)\);/);
   assert.match(engine, /transformOrigin: "top right"/);
+});
+
+test("Studdy-style images: watercolor plates, shared cache with in-flight dedup, dot dissolve, quota-aware prompt", async () => {
+  const route = (await readFile(new URL("../app/api/orby/generate-image/route.ts", import.meta.url), "utf8")).replace(/\r\n?/g, "\n");
+  const css = (await readFile(new URL("../app/globals.css", import.meta.url), "utf8")).replace(/\r\n?/g, "\n");
+  const proto = await import(await compile("../lib/ai/omegax-stream-protocol.ts"));
+  assert.match(route, /const pending = illustrationsInFlight\.get\(key\);\n\s+if \(pending\) return pending;/);
+  assert.match(route, /illustrationCache\.size > ILLUSTRATION_CACHE_LIMIT/);
+  assert.match(css, /@keyframes omx-dissolve/);
+  assert.match(proto.OMEGAX_STREAM_SYSTEM_PROMPT, /CON DOS MOTORES, como Studdy/);
+  const noImages = proto.buildOmegaXTurnPrompt({ topic: "x", title: "x", event: "continue", transcript: "", board: "", imagesAvailable: false });
+  assert.match(noImages, /HOY NO HAY CUPO DE IMÁGENES/);
 });

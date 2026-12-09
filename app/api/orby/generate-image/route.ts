@@ -41,6 +41,35 @@ function cleanText(value: unknown, max: number): string {
   return typeof value === "string" ? value.normalize("NFC").trim().slice(0, max) : "";
 }
 
+type GeneratedIllustration = Awaited<ReturnType<typeof generateWithCloudflareImage>>;
+
+/** Recently generated illustrations, newest last (bounded: ~60 PNGs of ~300 KB). */
+const illustrationCache = new Map<string, GeneratedIllustration>();
+const illustrationsInFlight = new Map<string, Promise<GeneratedIllustration>>();
+const ILLUSTRATION_CACHE_LIMIT = 60;
+
+async function cachedIllustration(key: string, generate: () => Promise<GeneratedIllustration>): Promise<GeneratedIllustration> {
+  const cached = illustrationCache.get(key);
+  if (cached) {
+    illustrationCache.delete(key);
+    illustrationCache.set(key, cached);
+    return cached;
+  }
+  const pending = illustrationsInFlight.get(key);
+  if (pending) return pending;
+  const run = generate()
+    .then((result) => {
+      if (result.image) {
+        illustrationCache.set(key, result);
+        while (illustrationCache.size > ILLUSTRATION_CACHE_LIMIT) illustrationCache.delete(illustrationCache.keys().next().value as string);
+      }
+      return result;
+    })
+    .finally(() => illustrationsInFlight.delete(key));
+  illustrationsInFlight.set(key, run);
+  return run;
+}
+
 export async function POST(request: Request) {
   let assistantName: "OmegaX" | "Orby" = "Orby";
   try {
@@ -132,7 +161,12 @@ export async function POST(request: Request) {
     const labels = getOrbyIllustrationLabels(brief);
 
     const fast = body.fast === true;
-    const generated = await generateWithCloudflareImage(prompt, 4, fast ? { width: 640, height: 480 } : undefined);
+    // Shared library: the same academic illustration (same prompt and size) is
+    // generated once and reused by every class on this server, and concurrent
+    // requests for it share one generation. Prompts are built only from the
+    // academic scene, never from student data, so reuse is safe.
+    const cacheKey = (fast ? "640x480|" : "default|") + prompt;
+    const generated = await cachedIllustration(cacheKey, () => generateWithCloudflareImage(prompt, 4, fast ? { width: 640, height: 480 } : undefined));
     const imageData = generated.image;
     // Workers AI TextToImage responses are PNG base64, including FLUX.2 Klein 4B.
     const mimeType = "image/png";

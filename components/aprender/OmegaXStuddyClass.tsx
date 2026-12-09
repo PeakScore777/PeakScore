@@ -648,6 +648,7 @@ export default function OmegaXStuddyClass({
           lastQuestion: awaitingAnswerRef.current ?? undefined,
           blockIndex: blockIndexRef.current,
           formatSeed: formatSeedRef.current,
+          imagesAvailable: !imagesExhaustedRef.current,
         }),
       });
       if (!response.ok || !response.body) {
@@ -1646,7 +1647,7 @@ function BoardItem({ element, wideWidth, maxDrawingHeight }: { element: BoardEle
       <div data-omx-el={element.id} className="omx-item relative omx-image">
         {image.status === "loading" ? (
           <div className="omx-image-loading" aria-label={"Dibujando: " + image.caption}>
-            {Array.from({ length: 42 }, (_, index) => <span key={index} style={{ animationDelay: `${(index % 7) * 90 + Math.floor(index / 7) * 60}ms` }} />)}
+            {LOADING_DOTS.map((dot, index) => <span key={index} style={{ left: dot.x + "%", top: dot.y + "%", animationDelay: dot.delay + "ms" }} />)}
           </div>
         ) : (
           // A definite box: the illustration renderer fills its parent's height.
@@ -1697,6 +1698,13 @@ function markerColorFor(element: BoardElement): OmegaXMarkColor {
 function circleColorFor(requested: OmegaXColor, style?: OmegaXWriteStyle): OmegaXColor {
   return requested === "red" || style === "warn" ? "red" : "blue";
 }
+
+/** A loose oval cloud of dots shown while an illustration is being painted. */
+const LOADING_DOTS = Array.from({ length: 70 }, (_, index) => {
+  const angle = index * 2.399963;
+  const radius = Math.sqrt(index / 70);
+  return { x: 50 + Math.cos(angle) * radius * 34, y: 50 + Math.sin(angle) * radius * 30, delay: (index * 37) % 1_400 };
+});
 
 const DIAGRAM_COLORS = ["#4b9fd8", "#5f8fd0", "#e2a03f", "#3db6a6", "#9b7fd6", "#e07a8b"];
 

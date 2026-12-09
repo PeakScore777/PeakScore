@@ -14766,8 +14766,25 @@ html:has(.peakscore-help-permissions)::-webkit-scrollbar-corner {
 
 .omx-image { min-height: 210px; }
 .omx-image-ready { width: 100%; background: transparent; }
-.omx-image-loading { display: grid; grid-template-columns: repeat(7, 8px); gap: 7px; width: max-content; margin: 60px auto; }
-.omx-image-loading span { width: 8px; height: 8px; border-radius: 50%; background: #e9b8cf; opacity: .2; animation: omx-dot 1.2s ease-in-out infinite; }
+/* Studdy-style reveal: the painting dissolves in as a field of growing dots
+   (two offset dot grids so it does not look like a regular screen). */
+@property --omx-dot { syntax: "<length>"; inherits: false; initial-value: 0px; }
+.omx-image-ready .orby-board-illustration-reveal {
+  clip-path: none !important;
+  opacity: 1 !important;
+  animation: omx-dissolve 1.6s cubic-bezier(.4,.1,.3,1) forwards !important;
+  -webkit-mask-image: radial-gradient(circle, #000 var(--omx-dot), transparent calc(var(--omx-dot) + .6px)), radial-gradient(circle, #000 var(--omx-dot), transparent calc(var(--omx-dot) + .6px));
+  mask-image: radial-gradient(circle, #000 var(--omx-dot), transparent calc(var(--omx-dot) + .6px)), radial-gradient(circle, #000 var(--omx-dot), transparent calc(var(--omx-dot) + .6px));
+  -webkit-mask-size: 11px 11px, 13px 13px;
+  mask-size: 11px 11px, 13px 13px;
+  -webkit-mask-position: 0 0, 5px 6px;
+  mask-position: 0 0, 5px 6px;
+}
+@keyframes omx-dissolve { from { --omx-dot: 0px; } 85% { --omx-dot: 6px; } to { --omx-dot: 12px; } }
+@media (prefers-reduced-motion: reduce) { .omx-image-ready .orby-board-illustration-reveal { animation: none !important; -webkit-mask-image: none; mask-image: none; } }
+.omx-image-loading { position: relative; width: 100%; aspect-ratio: 4 / 3; }
+.omx-image-loading span { position: absolute; }
+.omx-image-loading span { width: 6px; height: 6px; border-radius: 50%; background: #e9b8cf; opacity: .15; animation: omx-dot 1.4s ease-in-out infinite; }
 .omx-image-loading span:nth-child(3n) { background: #9fd3e6; }
 .omx-image-loading span:nth-child(4n) { background: #b9e3c4; }
 @keyframes omx-dot { 50% { opacity: .95; transform: scale(1.15); } }

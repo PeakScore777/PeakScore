@@ -44,15 +44,14 @@ export type OrbyIllustrationLabel = { text: string; region: OrbyIllustrationRegi
  * than "what not to draw".
  */
 export const ORBY_ILLUSTRATION_STYLE = [
-  "Professional scientific textbook illustration, like a premium biology or physics textbook plate",
-  "clean precise dark ink linework with confident even strokes",
-  "accurate structure, anatomy and proportions",
-  "soft flat colors with subtle cel shading in a harmonious limited palette of sage green, soft teal, muted lavender and warm sand",
-  "crisp edges, high detail, clean and uncluttered",
+  "Delicate hand-painted scientific illustration in watercolor and fine ink, like a premium natural history textbook plate",
+  "thin precise dark ink outlines with soft transparent watercolor washes and gentle gradients",
+  "scientifically accurate structure, anatomy and proportions",
+  "warm natural palette: soft rose, sage green, honey yellow, sky blue and warm brown, light and airy",
+  "fine detail, clean and uncluttered composition",
   "one clear subject centered with generous empty margins",
-  "isolated on a plain pure white background with no backdrop, no color wash, no shadow area and no frame",
-  "wordless, unlabeled artwork",
-].join(", ");
+  "isolated on a plain pure white background with no backdrop, no paper texture, no color wash behind it, no shadow area and no frame",
+  "wordless, unlabeled artwork"].join(", ");
 
 const MAX_SCENE = 420;
 const MAX_DESCRIPTION = 150;

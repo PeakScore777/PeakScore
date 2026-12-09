@@ -406,44 +406,70 @@ export default function CreatorChannelVideos() {
   ), [items]);
 
   return (
-    <section className="mt-2 pb-9" aria-label="Vídeos del canal">
+    <section className="mt-2 pb-9" aria-label="Contenido y material del canal">
       <div className="border-b border-[#303030]">
         <div className="flex items-center gap-7">
           <button
             type="button"
-            onClick={() => setMode("recent")}
-            aria-pressed={mode === "recent"}
-            className={"relative -mb-px min-h-12 border-b-2 px-1 text-sm font-bold transition " + (mode === "recent" ? "border-white text-white" : "border-transparent text-[#989f99] hover:text-white")}
+            onClick={() => setMode("content")}
+            aria-pressed={mode === "content"}
+            className={"relative -mb-px min-h-12 border-b-2 px-1 text-sm font-bold transition " + (mode === "content" ? "border-white text-white" : "border-transparent text-[#989f99] hover:text-white")}
           >
             Contenido
           </button>
           <button
             type="button"
-            onClick={() => setMode("popular")}
-            aria-pressed={mode === "popular"}
-            className={"relative -mb-px min-h-12 border-b-2 px-1 text-sm font-bold transition " + (mode === "popular" ? "border-white text-white" : "border-transparent text-[#989f99] hover:text-white")}
+            onClick={() => setMode("material")}
+            aria-pressed={mode === "material"}
+            className={"relative -mb-px min-h-12 border-b-2 px-1 text-sm font-bold transition " + (mode === "material" ? "border-white text-white" : "border-transparent text-[#989f99] hover:text-white")}
           >
-            Popular
+            Material
           </button>
         </div>
       </div>
 
       <div className="min-h-[280px] pt-6">
         {loading ? (
-          <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-3" aria-label="Cargando vídeos">
-            {[0, 1, 2].map((key) => (
-              <div key={key} className="animate-pulse">
-                <div className="aspect-video rounded-[24px] bg-[#1d1d1d]" />
-              </div>
-            ))}
-          </div>
-        ) : error ? (
-          <p role="alert" className="py-10 text-center text-sm text-[#d49b9b]">{error}</p>
+          mode === "material" ? (
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3" aria-label="Cargando carpetas de material">
+              {[0, 1, 2].map((key) => (
+                <div key={key} className="h-[82px] animate-pulse rounded-2xl border border-[#292929] bg-[#151515]" />
+              ))}
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-3" aria-label="Cargando vídeos">
+              {[0, 1, 2].map((key) => (
+                <div key={key} className="animate-pulse">
+                  <div className="aspect-video rounded-[24px] bg-[#1d1d1d]" />
+                </div>
+              ))}
+            </div>
+          )
+        ) : mode === "material" ? (
+          folderError ? (
+            <p role="alert" className="py-10 text-center text-sm text-[#d49b9b]">{folderError}</p>
+          ) : folders.length === 0 ? (
+            <div className="flex min-h-[260px] flex-col items-center justify-center px-5 text-center">
+              <h2 className="text-base font-bold text-[#e5e9e5]">Todavía no hay carpetas de material</h2>
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
+              {folders.map((folder) => (
+                <article key={folder.id} className="flex min-h-[82px] min-w-0 items-center gap-3 rounded-2xl border border-[#303030] bg-[#101010] px-4 py-4 transition-colors hover:border-[#484848] hover:bg-[#151515]">
+                  <Folder className="h-7 w-7 shrink-0" style={{ color: folder.color }} strokeWidth={1.8} />
+                  <div className="min-w-0">
+                    <h3 className="truncate text-sm font-bold text-[#eef2ee]">{folder.name}</h3>
+                    <p className="mt-1 text-[11px] text-[#89928b]">Carpeta de material</p>
+                  </div>
+                </article>
+              ))}
+            </div>
+          )
+        ) : contentError ? (
+          <p role="alert" className="py-10 text-center text-sm text-[#d49b9b]">{contentError}</p>
         ) : visibleItems.length === 0 ? (
           <div className="flex min-h-[260px] flex-col items-center justify-center px-5 text-center">
-            <h2 className="text-base font-bold text-[#e5e9e5]">
-              {mode === "recent" ? "Todavía no hay vídeos publicados" : "Todavía no hay vídeos populares"}
-            </h2>
+            <h2 className="text-base font-bold text-[#e5e9e5]">Todavía no hay vídeos publicados</h2>
           </div>
         ) : (
           <div className="grid grid-cols-1 gap-x-5 gap-y-8 sm:grid-cols-2 xl:grid-cols-3">

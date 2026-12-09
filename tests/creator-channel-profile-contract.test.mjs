@@ -94,6 +94,16 @@ test("la página del canal muestra vídeos recientes y populares por visualizaci
   assert.match(videos, /creator-public-thumbnails/);
   assert.match(videos, /createSignedUrls\(thumbnailPaths, 60 \* 60\)/);
   assert.match(videos, /thumbnail_fallback_url/);
+  assert.match(videos, /preview_video_url/);
+  assert.match(videos, /creator_content_chapters/);
+  assert.match(videos, /"course_video"/);
+  assert.match(videos, /createVideoPoster/);
+  assert.match(videos, /new IntersectionObserver/);
+  assert.match(videos, /video\.crossOrigin = "anonymous"/);
+  assert.match(videos, /video\.muted = true/);
+  assert.match(videos, /video\.currentTime = targetTime/);
+  assert.match(videos, /canvas\.toBlob\(resolve, "image\/webp", 0\.86\)/);
+  assert.doesNotMatch(videos, /video\.play\(\)/);
   assert.match(videos, /useState\(!item\.thumbnail_url\)/);
   assert.match(videos, /const imageUrl = primaryFailed \? item\.thumbnail_fallback_url : item\.thumbnail_url/);
   assert.match(manager, /if \(initialFilter === "material"\)/);

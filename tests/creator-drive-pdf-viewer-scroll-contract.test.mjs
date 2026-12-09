@@ -26,9 +26,17 @@ test("al abrir el PDF se oculta el scroll del navegador y queda el del documento
   assert.match(drive, /body\.style\.overflow = previousBodyOverflow/);
   assert.match(drive, /root\.style\.overflow = previousRootOverflow/);
   assert.match(drive, /overflow-hidden overscroll-none bg-\[#0b0b0b\]/);
-  assert.match(drive, /\[scrollbar-width:auto\]/);
-  assert.match(drive, /\[&::\-webkit-scrollbar\]:w-2\.5/);
-  assert.match(drive, /\[&::\-webkit-scrollbar-thumb\]:min-h-\[110px\]/);
+  assert.match(drive, /\[scrollbar-width:thin\]/);
+  assert.match(drive, /\[&::\\-webkit-scrollbar\]:w-\[6px\]/);
+  assert.match(drive, /scrollbar-color:#777777_#202124/);
+  assert.match(drive, /fileId=\{viewerFile\.id\}/);
+  assert.match(drive, /get_creator_drive_file_view_counts/);
+  assert.match(drive, /<Eye className="h-3\.5 w-3\.5" \/>/);
+  assert.match(viewer, /record_creator_drive_file_view/);
+  assert.match(viewer, /creator_drive_file_annotations/);
+  assert.match(viewer, /highlighter/);
+  assert.match(viewer, /handlePointerDown/);
+  assert.match(viewer, /searchDocument/);
 });
 
 test("PDF.js destruye la tarea de carga y no llama destroy en PDFDocumentProxy", () => {
@@ -36,4 +44,20 @@ test("PDF.js destruye la tarea de carga y no llama destroy en PDFDocumentProxy",
   assert.match(viewer, /loadingTask\.destroy\(\)/);
   assert.match(viewer, /if \(destroyLoadingTask\) void destroyLoadingTask\(\)/);
   assert.doesNotMatch(viewer, /loadedDocument\.destroy\(\)/);
+});
+
+test("Creator channel Material uses gray narrow scroll and counts only rendered student views", () => {
+  const channel = readFileSync(new URL("../components/creator/CreatorChannelVideos.tsx", import.meta.url), "utf8");
+  assert.match(channel, /\[scrollbar-width:thin\]/);
+  assert.match(channel, /\[&::\\-webkit-scrollbar\]:w-\[6px\]/);
+  assert.match(channel, /document\.body\.style\.overflow = "hidden"/);
+  assert.match(channel, /fileId=\{activeDocument\.id\}/);
+  assert.match(channel, /onViewed=\{recordActiveDocumentView\}/);
+  assert.match(channel, /record_creator_drive_file_view/);
+  assert.match(channel, /get_creator_drive_file_view_counts/);
+  assert.match(channel, /get_creator_content_public_metrics/);
+  assert.match(channel, /view_count: viewCountByContentId\.get\(row\.id\) \?\? 0/);
+  assert.match(channel, /<Eye className="h-3\.5 w-3\.5" \/>/);
+  assert.match(viewer, /if \(viewedRef\.current\) return/);
+  assert.match(viewer, /onViewed\?\.\(\)/);
 });

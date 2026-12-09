@@ -128,6 +128,13 @@ export default function CreatorChannelContent({ initialFilter = "all" }: { initi
   const [pageSize, setPageSize] = useState(30);
 
   const loadContents = useCallback(async () => {
+    if (initialFilter === "material") {
+      setContents([]);
+      setLoading(false);
+      setLoadError("");
+      return;
+    }
+
     setLoading(true);
     setLoadError("");
 
@@ -189,7 +196,7 @@ export default function CreatorChannelContent({ initialFilter = "all" }: { initi
       thumbnail_url: thumbnailsByContent.get(item.id) ?? null,
     })));
     setLoading(false);
-  }, []);
+  }, [initialFilter]);
 
   useEffect(() => {
     const frame = window.requestAnimationFrame(() => {

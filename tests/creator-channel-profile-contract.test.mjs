@@ -35,6 +35,9 @@ test("las imágenes se suben y eliminan mediante endpoints autenticados y del us
   assert.match(assetRoute, /export async function DELETE/);
   assert.match(assetRoute, /supabase\.auth\.getUser\(\)/);
   assert.match(assetRoute, /\.eq\("id", user\.id\)/);
+  assert.match(assetRoute, /readBodyWithinLimit\(request, 128\)/);
+  assert.match(assetRoute, /consume_peakstyle_asset_rate_limit/);
+  assert.match(assetRoute, /getOwnedProfileAssetPath\(previousUrl, user\.id\)/);
   assert.match(assetRoute, /profile-assets/);
 });
 

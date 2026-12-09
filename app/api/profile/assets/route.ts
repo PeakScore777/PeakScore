@@ -3,7 +3,7 @@ import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { sanitizeRasterImage, type SupportedRasterMime } from "@/lib/security/sanitize-raster-image";
-import { isSameOriginMutation, readFormDataWithinLimit } from "@/lib/security/request-guards";
+import { isSameOriginMutation, readBodyWithinLimit, readFormDataWithinLimit } from "@/lib/security/request-guards";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -147,10 +147,22 @@ export async function DELETE(request: Request) {
   const { data: { user }, error: authError } = await supabase.auth.getUser();
   if (authError || !user) return fail("Debes iniciar sesión.", 401);
 
-  const payload = await request.json().catch(() => null) as { asset_type?: unknown } | null;
+  const rawBody = await readBodyWithinLimit(request, 128);
+  if (rawBody === null) return fail("La solicitud no es válida.", 400);
+  const payload = (() => {
+    try { return JSON.parse(rawBody) as { asset_type?: unknown }; }
+    catch { return null; }
+  })();
   const assetType = payload?.asset_type;
   if (assetType !== "avatar" && assetType !== "banner") {
     return fail("El tipo de imagen no es válido.", 400);
+  }
+
+  const { data: withinLimit, error: limitError } = await supabase.rpc("consume_peakstyle_asset_rate_limit", {
+    p_asset_type: assetType,
+  });
+  if (limitError || withinLimit !== true) {
+    return fail("No se pudo completar el cambio de imagen. Inténtalo más tarde.", limitError ? 503 : 429);
   }
 
   const column = assetType === "avatar" ? "avatar_url" : "profile_banner_url";

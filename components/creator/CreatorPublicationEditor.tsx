@@ -27,6 +27,7 @@ type Publication = {
   material_type: string | null;
   thumbnail_url: string | null;
   video_preview_url: string | null;
+  thumbnail_preview_generated?: boolean;
 };
 
 type Props = {
@@ -60,6 +61,78 @@ function makeFrameFile(blob: Blob, title: string) {
   return new File([blob], safeTitle + "-miniatura.jpg", { type: "image/jpeg" });
 }
 
+async function extractVideoFrameBlob(videoUrl: string): Promise<Blob> {
+  const video = document.createElement("video");
+  video.crossOrigin = "anonymous";
+  video.preload = "metadata";
+  video.muted = true;
+  video.playsInline = true;
+
+  const waitFor = (eventName: string, message: string, timeoutMs = 12000) => new Promise<void>((resolve, reject) => {
+    const timeout = window.setTimeout(() => {
+      cleanup();
+      reject(new Error(message));
+    }, timeoutMs);
+    const cleanup = () => {
+      window.clearTimeout(timeout);
+      video.removeEventListener(eventName, onReady);
+      video.removeEventListener("error", onError);
+    };
+    const onReady = () => { cleanup(); resolve(); };
+    const onError = () => { cleanup(); reject(new Error(message)); };
+    video.addEventListener(eventName, onReady, { once: true });
+    video.addEventListener("error", onError, { once: true });
+  });
+
+  try {
+    video.src = videoUrl;
+    video.load();
+    if (video.readyState < HTMLMediaElement.HAVE_METADATA) {
+      await waitFor("loadedmetadata", "No se pudo leer el vídeo para extraer un fotograma.");
+    }
+    if (!Number.isFinite(video.duration) || video.duration <= 0) {
+      throw new Error("El vídeo no tiene una duración válida.");
+    }
+
+    const point = Math.min(Math.max(video.duration * 0.2, 0.1), Math.max(video.duration - 0.05, 0.1));
+    const seeked = waitFor("seeked", "El vídeo tardó demasiado en preparar la miniatura.");
+    video.currentTime = point;
+    await seeked;
+
+    if (video.readyState < HTMLMediaElement.HAVE_CURRENT_DATA) {
+      await waitFor("loadeddata", "No se pudo cargar el fotograma del vídeo.");
+    }
+    if (!video.videoWidth || !video.videoHeight) {
+      throw new Error("No se pudo obtener una imagen del vídeo.");
+    }
+
+    const scale = Math.min(1, 960 / video.videoWidth);
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.max(1, Math.round(video.videoWidth * scale));
+    canvas.height = Math.max(1, Math.round(video.videoHeight * scale));
+    const context = canvas.getContext("2d");
+    if (!context) throw new Error("No se pudo preparar la miniatura.");
+    context.drawImage(video, 0, 0, canvas.width, canvas.height);
+
+    return await new Promise<Blob>((resolve, reject) => {
+      canvas.toBlob((blob) => blob ? resolve(blob) : reject(new Error("No se pudo crear la miniatura.")), "image/jpeg", 0.9);
+    });
+  } finally {
+    video.pause();
+    video.removeAttribute("src");
+    video.load();
+  }
+}
+
+function blobToDataUrl(blob: Blob): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => typeof reader.result === "string" ? resolve(reader.result) : reject(new Error("No se pudo preparar la vista previa."));
+    reader.onerror = () => reject(new Error("No se pudo preparar la vista previa."));
+    reader.readAsDataURL(blob);
+  });
+}
+
 export default function CreatorPublicationEditor({ item, onClose, onSaved }: Props) {
   const [savedValues, setSavedValues] = useState(() => ({
     title: item.title,
@@ -72,6 +145,7 @@ export default function CreatorPublicationEditor({ item, onClose, onSaved }: Pro
   const [visibility, setVisibility] = useState<Publication["visibility"]>(item.visibility);
   const [thumbnailFile, setThumbnailFile] = useState<File | null>(null);
   const [thumbnailPreview, setThumbnailPreview] = useState<string | null>(item.thumbnail_url);
+  const [autoPosterPreview, setAutoPosterPreview] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [capturing, setCapturing] = useState(false);
   const [error, setError] = useState("");
@@ -83,8 +157,28 @@ export default function CreatorPublicationEditor({ item, onClose, onSaved }: Pro
     if (!thumbnailFile) return;
     const url = URL.createObjectURL(thumbnailFile);
     setThumbnailPreview(url);
+    setAutoPosterPreview(null);
     return () => URL.revokeObjectURL(url);
   }, [thumbnailFile]);
+
+  useEffect(() => {
+    if (thumbnailPreview || thumbnailFile || item.content_type !== "course" || !item.video_preview_url) {
+      setAutoPosterPreview(null);
+      return;
+    }
+
+    let cancelled = false;
+    void extractVideoFrameBlob(item.video_preview_url)
+      .then(blobToDataUrl)
+      .then((dataUrl) => {
+        if (!cancelled) setAutoPosterPreview(dataUrl);
+      })
+      .catch(() => {
+        // La reproducción del vídeo sigue disponible aunque falle el fotograma automático.
+      });
+
+    return () => { cancelled = true; };
+  }, [item.content_type, item.video_preview_url, thumbnailFile, thumbnailPreview]);
 
   const hasChanges = title !== savedValues.title
     || description !== savedValues.description
@@ -97,6 +191,7 @@ export default function CreatorPublicationEditor({ item, onClose, onSaved }: Pro
     setVisibility(savedValues.visibility);
     setThumbnailFile(null);
     setThumbnailPreview(savedThumbnailPreview);
+    setAutoPosterPreview(null);
     setError("");
     setAttemptedExit(false);
     setVisibilityMenuOpen(false);
@@ -157,47 +252,13 @@ export default function CreatorPublicationEditor({ item, onClose, onSaved }: Pro
     if (!item.video_preview_url || capturing) return;
     setCapturing(true);
     setError("");
-    const video = document.createElement("video");
-    video.preload = "metadata";
-    video.muted = true;
-    video.playsInline = true;
     try {
-      video.src = item.video_preview_url;
-      video.load();
-      await new Promise<void>((resolve, reject) => {
-        if (video.readyState >= HTMLMediaElement.HAVE_METADATA) return resolve();
-        video.addEventListener("loadedmetadata", () => resolve(), { once: true });
-        video.addEventListener("error", () => reject(new Error("No se pudo leer el vídeo para extraer un fotograma.")), { once: true });
-      });
-      if (!Number.isFinite(video.duration) || video.duration <= 0) {
-        throw new Error("El vídeo no tiene una duración válida.");
-      }
-      const point = Math.min(Math.max(video.duration * 0.2, 0.1), Math.max(video.duration - 0.05, 0.1));
-      await new Promise<void>((resolve, reject) => {
-        const timeout = window.setTimeout(() => reject(new Error("El vídeo tardó demasiado en preparar la miniatura.")), 12000);
-        video.addEventListener("seeked", () => { window.clearTimeout(timeout); resolve(); }, { once: true });
-        video.addEventListener("error", () => { window.clearTimeout(timeout); reject(new Error("No se pudo capturar el fotograma.")); }, { once: true });
-        video.currentTime = point;
-      });
-      if (!video.videoWidth || !video.videoHeight) throw new Error("No se pudo obtener una imagen del vídeo.");
-      const scale = Math.min(1, 960 / video.videoWidth);
-      const canvas = document.createElement("canvas");
-      canvas.width = Math.max(1, Math.round(video.videoWidth * scale));
-      canvas.height = Math.max(1, Math.round(video.videoHeight * scale));
-      const context = canvas.getContext("2d");
-      if (!context) throw new Error("No se pudo preparar la miniatura.");
-      context.drawImage(video, 0, 0, canvas.width, canvas.height);
-      const blob = await new Promise<Blob>((resolve, reject) => {
-        canvas.toBlob((value) => value ? resolve(value) : reject(new Error("No se pudo crear la miniatura.")), "image/jpeg", 0.9);
-      });
-      const file = makeFrameFile(blob, title);
-      setThumbnailFile(file);
+      const blob = await extractVideoFrameBlob(item.video_preview_url);
+      setThumbnailFile(makeFrameFile(blob, title));
+      setAutoPosterPreview(null);
     } catch (captureError) {
       setError(captureError instanceof Error ? captureError.message : "No se pudo generar la miniatura.");
     } finally {
-      video.pause();
-      video.removeAttribute("src");
-      video.load();
       setCapturing(false);
     }
   }
@@ -376,14 +437,14 @@ export default function CreatorPublicationEditor({ item, onClose, onSaved }: Pro
   const visibilityOptions: Array<{ value: Publication["visibility"]; label: string; detail: string }> = [
     ...(item.publication_status !== "scheduled" ? [{ value: "private" as const, label: "Privado", detail: "Solo tú puedes acceder" }] : []),
     { value: "unlisted", label: "No listado", detail: "Acceso mediante enlace" },
-    { value: "public", label: "Público", detail: "Visible en el Explorador" },
+    { value: "public", label: "Público", detail: "Visible en Mira y aprende" },
   ];
 
   const visibilityDescription = visibility === "private"
     ? "Solo tú puedes abrir esta publicación desde Creator Studio."
     : visibility === "unlisted"
-      ? "No aparecerá en el Explorador. Comparte el enlace directo."
-      : "Los estudiantes podrán encontrarla en el Explorador de PeakScore.";
+      ? "No aparecerá en Mira y aprende. Comparte el enlace directo."
+      : "Los estudiantes podrán encontrarla en Mira y aprende.";
 
   return (
     <div className="fixed inset-0 z-[10010] flex items-center justify-center bg-black/80 p-2 backdrop-blur-[3px] sm:p-5">
@@ -442,11 +503,11 @@ export default function CreatorPublicationEditor({ item, onClose, onSaved }: Pro
                 </div>
                 {thumbnailPreview && (
                   <div className="mt-4 flex flex-wrap items-center gap-4 rounded-xl border border-[#303030] bg-[#111111] p-3">
-                    <img src={thumbnailPreview} alt="Vista previa de la miniatura" className="aspect-video w-[170px] rounded-lg border border-[#3d3d3d] object-cover" />
+                    <img src={thumbnailPreview ?? autoPosterPreview ?? ""} alt="Vista previa de la miniatura" className="aspect-video w-[170px] rounded-lg border border-[#3d3d3d] object-cover" />
                     <div className="min-w-0 flex-1">
-                      <p className="truncate text-xs font-semibold text-[#e2e8e2]">{thumbnailFile?.name ?? "Miniatura actual"}</p>
-                      <p className="mt-1 text-[10px] text-[#87938a]">{thumbnailFile ? formatBytes(thumbnailFile.size) + " · Lista para guardar" : "Portada que verán los estudiantes"}</p>
-                      {thumbnailFile && <button type="button" onClick={() => { setThumbnailFile(null); setThumbnailPreview(item.thumbnail_url); }} className="mt-2 text-[10px] font-semibold text-[#c2c9c3] hover:text-white">Descartar nueva miniatura</button>}
+                      <p className="truncate text-xs font-semibold text-[#e2e8e2]">{thumbnailFile?.name ?? (thumbnailPreview ? (item.thumbnail_preview_generated ? "Fotograma recuperado del vídeo" : "Miniatura actual") : "Fotograma del vídeo")}</p>
+                      <p className="mt-1 text-[10px] text-[#87938a]">{thumbnailFile ? formatBytes(thumbnailFile.size) + " · Lista para guardar" : thumbnailPreview && !item.thumbnail_preview_generated ? "Portada que verán los estudiantes" : "Vista previa automática · Aún no guardada como miniatura"}</p>
+                      {thumbnailFile && <button type="button" onClick={() => { setThumbnailFile(null); setThumbnailPreview(savedThumbnailPreview); setAutoPosterPreview(null); }} className="mt-2 text-[10px] font-semibold text-[#c2c9c3] hover:text-white">Descartar nueva miniatura</button>}
                     </div>
                   </div>
                 )}
@@ -458,7 +519,7 @@ export default function CreatorPublicationEditor({ item, onClose, onSaved }: Pro
               <div className="overflow-hidden rounded-xl border border-[#3b433c] bg-[#151515]">
                 <div className="aspect-video bg-black">
                   {item.content_type === "course" && item.video_preview_url ? (
-                    <video src={item.video_preview_url} poster={thumbnailPreview ?? undefined} controls playsInline preload="metadata" className="h-full w-full object-contain" aria-label="Vista previa del vídeo" />
+                    <video src={item.video_preview_url} poster={thumbnailPreview ?? autoPosterPreview ?? undefined} controls playsInline preload="metadata" className="h-full w-full object-contain" aria-label="Vista previa del vídeo" />
                   ) : thumbnailPreview ? (
                     <img src={thumbnailPreview} alt="Portada del contenido" className="h-full w-full object-contain" />
                   ) : (

@@ -370,13 +370,13 @@ function CreatorVideoPlayer({
               {formatVideoDuration(currentTime)} / {formatVideoDuration(duration)}
             </span>
             <button type="button" onClick={() => skip(-10)} aria-label="Retroceder 10 segundos"
-              className="relative flex size-9 shrink-0 items-center justify-center rounded-full text-white transition-colors hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70 sm:size-10">
-              <RotateCcw className="size-[34px] sm:size-[38px]" strokeWidth={2.4} />
+              className="relative flex size-8 shrink-0 items-center justify-center rounded-full text-white transition-colors hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70 sm:size-9">
+              <RotateCcw className="size-[26px] sm:size-[28px]" strokeWidth={2.4} />
               <span className="pointer-events-none absolute inset-0 flex items-center justify-center pt-px text-[11px] font-black tracking-tight">10</span>
             </button>
             <button type="button" onClick={() => skip(10)} aria-label="Adelantar 10 segundos"
               className="relative flex size-9 shrink-0 items-center justify-center rounded-full text-white transition-colors hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70 sm:size-10">
-              <RotateCw className="size-[34px] sm:size-[38px]" strokeWidth={2.4} />
+              <RotateCw className="size-[26px] sm:size-[28px]" strokeWidth={2.4} />
               <span className="pointer-events-none absolute inset-0 flex items-center justify-center pt-px text-[11px] font-black tracking-tight">10</span>
             </button>
           </div>
@@ -520,7 +520,14 @@ export default function PublishedCreatorContent({
   const playerContainerRef = useRef<HTMLDivElement>(null);
   const playerVideoRef = useRef<HTMLVideoElement>(null);
   const viewRecordedRef = useRef(false);
+  const chapterAdvanceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const activeChapter = playable.find((chapter) => chapter.id === activeChapterId) ?? playable[0];
+
+  useEffect(() => {
+    return () => {
+      if (chapterAdvanceTimerRef.current) clearTimeout(chapterAdvanceTimerRef.current);
+    };
+  }, []);
 
   async function recordPlaybackView() {
     if (!canInteract || viewRecordedRef.current) return;
@@ -576,28 +583,32 @@ export default function PublishedCreatorContent({
                       void recordPlaybackView();
                     }}
                     onEnded={() => {
-                      const currentIndex = playable.findIndex((chapter) => chapter.id === activeChapter.id);
-                      const nextChapter = playable[currentIndex + 1];
-                      if (nextChapter) {
-                        setActiveChapterId(nextChapter.id);
-                        setShouldAutoplayChapter(true);
-                        return;
-                      }
+                      if (chapterAdvanceTimerRef.current) clearTimeout(chapterAdvanceTimerRef.current);
+                      chapterAdvanceTimerRef.current = setTimeout(() => {
+                        chapterAdvanceTimerRef.current = null;
+                        const currentIndex = playable.findIndex((chapter) => chapter.id === activeChapter.id);
+                        const nextChapter = playable[currentIndex + 1];
+                        if (nextChapter) {
+                          setActiveChapterId(nextChapter.id);
+                          setShouldAutoplayChapter(true);
+                          return;
+                        }
 
-                      const playableRecommendations = recommendations.filter((item) => Boolean(item.previewVideoUrl));
-                      const nextVideoId = initialAutoPlay
-                        ? autoplayQueue[0]
-                        : playableRecommendations[0]?.id;
-                      if (!nextVideoId) return;
+                        const playableRecommendations = recommendations.filter((item) => Boolean(item.previewVideoUrl));
+                        const nextVideoId = initialAutoPlay
+                          ? autoplayQueue[0]
+                          : playableRecommendations[0]?.id;
+                        if (!nextVideoId) return;
 
-                      const remainingQueue = initialAutoPlay
-                        ? autoplayQueue.slice(1)
-                        : playableRecommendations.slice(1).map((item) => item.id);
-                      const query = new URLSearchParams({
-                        autoplay: "1",
-                        queue: remainingQueue.join(","),
-                      });
-                      router.push("/explorador/" + encodeURIComponent(nextVideoId) + "?" + query.toString());
+                        const remainingQueue = initialAutoPlay
+                          ? autoplayQueue.slice(1)
+                          : playableRecommendations.slice(1).map((item) => item.id);
+                        const query = new URLSearchParams({
+                          autoplay: "1",
+                          queue: remainingQueue.join(","),
+                        });
+                        router.push("/explorador/" + encodeURIComponent(nextVideoId) + "?" + query.toString());
+                      }, 5000);
                     }}
                   />
                 ) : (
@@ -705,6 +716,10 @@ export default function PublishedCreatorContent({
                         key={chapter.id}
                         type="button"
                         onClick={() => {
+                          if (chapterAdvanceTimerRef.current) {
+                            clearTimeout(chapterAdvanceTimerRef.current);
+                            chapterAdvanceTimerRef.current = null;
+                          }
                           if (chapter.id === activeChapterId) {
                             void playerVideoRef.current?.play().catch(() => undefined);
                           } else {

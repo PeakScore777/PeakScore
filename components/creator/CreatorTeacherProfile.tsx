@@ -131,6 +131,7 @@ export default function CreatorTeacherProfile() {
     } : current);
     setEditing(false);
     setSuccess("Perfil actualizado.");
+    window.dispatchEvent(new Event("peakscore-profile-updated"));
     setSaving(false);
   }
 
@@ -157,6 +158,7 @@ export default function CreatorTeacherProfile() {
         throw new Error(result?.error || "No se pudo actualizar la foto de perfil.");
       }
       setProfile((current) => current ? { ...current, avatar_url: result.assetUrl } : current);
+      window.dispatchEvent(new Event("peakscore-profile-updated"));
       setSuccess("Foto de perfil actualizada.");
     } catch (uploadError) {
       setError(uploadError instanceof Error ? uploadError.message : "No se pudo actualizar la foto.");

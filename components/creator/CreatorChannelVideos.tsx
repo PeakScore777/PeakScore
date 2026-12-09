@@ -64,6 +64,7 @@ function ChannelCarousel({
   const [canGoBack, setCanGoBack] = useState(false);
   const [canGoForward, setCanGoForward] = useState(hasMore);
   const pendingForwardRef = useRef(false);
+  const pendingForwardWidthRef = useRef<number | null>(null);
 
   const updateArrows = useCallback(() => {
     const viewport = viewportRef.current;
@@ -76,8 +77,11 @@ function ChannelCarousel({
     const viewport = viewportRef.current;
     if (!viewport) return;
     const frame = window.requestAnimationFrame(() => {
-      if (pendingForwardRef.current) {
+      if (pendingForwardRef.current
+        && pendingForwardWidthRef.current !== null
+        && viewport.scrollWidth > pendingForwardWidthRef.current + 2) {
         pendingForwardRef.current = false;
+        pendingForwardWidthRef.current = null;
         viewport.scrollBy({ left: viewport.clientWidth, behavior: "smooth" });
       }
       updateArrows();
@@ -95,6 +99,7 @@ function ChannelCarousel({
     if (!viewport) return;
     if (direction > 0 && viewport.scrollLeft + viewport.clientWidth >= viewport.scrollWidth - 8) {
       if (hasMore && !loadingMore) {
+        pendingForwardWidthRef.current = viewport.scrollWidth;
         pendingForwardRef.current = true;
         onLoadMore();
       }

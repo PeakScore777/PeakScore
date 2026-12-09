@@ -473,8 +473,8 @@ export default function CreatorStudioHome() {
         item: {
           ...item,
           thumbnail_url: signedThumbnail ?? item.thumbnail_url ?? generatedPoster,
-          thumbnail_fallback_url: signedVideo ?? item.thumbnail_fallback_url,
-          video_preview_url: signedVideo ?? item.video_preview_url,
+          thumbnail_fallback_url: signedVideo,
+          video_preview_url: signedVideo,
           thumbnail_preview_generated: !signedThumbnail && Boolean(generatedPoster),
         },
       });

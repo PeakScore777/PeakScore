@@ -32,6 +32,9 @@ test("PDF firmados y formularios rellenables no se reescriben", () => {
   assert.match(inspector, /"interactive_form"/);
   assert.match(inspector, /"color_managed"/);
   assert.match(inspector, /OutputIntents/);
+  assert.match(inspector, /DeviceCMYK/);
+  assert.match(inspector, /StructTreeRoot/);
+  assert.match(inspector, /"tagged_document"/);
 });
 
 test("el resultado comprimido se vuelve a validar antes de guardarlo", () => {
@@ -51,7 +54,8 @@ test("el panel distingue una reducción real de un PDF ya optimizado", () => {
   assert.match(client, /X-PDF-Optimization-Reason/);
   assert.match(client, /Ya estaba optimizado/);
   assert.match(client, /No se pudo optimizar con seguridad/);
-  assert.match(client, /perfil de color\/PDF-A/);
+  assert.match(client, /perfil de color\/CMYK\/PDF-A/);
+  assert.match(client, /PDF accesible\/etiquetado/);
   assert.match(client, /Sin pérdida:/);
 });
 

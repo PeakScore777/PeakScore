@@ -80,6 +80,7 @@ export async function POST(request: Request) {
       new Uint8Array(await file.arrayBuffer()),
       file.type as SupportedRasterMime,
       MAX_IMAGE_BYTES,
+      assetType === "banner" ? "webp" : "source",
     );
   } catch (error) {
     const message = error instanceof Error ? error.message : "La imagen no es válida.";

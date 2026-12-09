@@ -1365,7 +1365,7 @@ export default function CreatorDrive() {
         <aside
           aria-live="polite"
           aria-label="Estado de las subidas"
-          className="fixed bottom-4 right-4 z-[10050] w-[min(380px,calc(100vw-2rem))] overflow-hidden rounded-xl border border-[#d8dde6] bg-[#f8fafd] text-[#202124] shadow-[0_12px_38px_rgba(0,0,0,.32)]"
+          className="fixed bottom-4 right-4 z-[10050] w-[min(380px,calc(100vw-2rem))] overflow-hidden rounded-xl border border-[#393939] bg-[#171717] text-[#edf1ed] shadow-[0_12px_38px_rgba(0,0,0,.55)]"
         >
           <header className="flex items-center justify-between gap-3 px-4 py-3">
             <p className="text-sm font-semibold">
@@ -1382,7 +1382,7 @@ export default function CreatorDrive() {
                 type="button"
                 onClick={() => setUploadPanelExpanded((value) => !value)}
                 aria-label={uploadPanelExpanded ? "Contraer ventana de subidas" : "Expandir ventana de subidas"}
-                className="inline-flex size-7 items-center justify-center rounded-md text-[#5f6368] transition hover:bg-[#e8edf5]"
+                className="inline-flex size-7 items-center justify-center rounded-md text-[#aeb8b0] transition hover:bg-white/[.08] hover:text-white"
               >
                 {uploadPanelExpanded ? <ChevronDown className="h-4 w-4" /> : <ChevronUp className="h-4 w-4" />}
               </button>
@@ -1390,7 +1390,7 @@ export default function CreatorDrive() {
                 type="button"
                 onClick={() => setUploadPanelOpen(false)}
                 aria-label="Cerrar ventana de subidas"
-                className="inline-flex size-7 items-center justify-center rounded-md text-[#5f6368] transition hover:bg-[#e8edf5]"
+                className="inline-flex size-7 items-center justify-center rounded-md text-[#aeb8b0] transition hover:bg-white/[.08] hover:text-white"
               >
                 <X className="h-4 w-4" />
               </button>
@@ -1398,8 +1398,8 @@ export default function CreatorDrive() {
           </header>
           {uploadPanelExpanded && (
             <>
-              <div className="flex items-center justify-between gap-3 border-y border-[#e0e5ed] bg-[#eef2f8] px-4 py-2">
-                <p className="min-w-0 truncate text-xs text-[#5f6368]">
+              <div className="flex items-center justify-between gap-3 border-y border-[#303030] bg-[#202020] px-4 py-2">
+                <p className="min-w-0 truncate text-xs text-[#aeb8b0]">
                   {uploadPanelDone
                     ? uploadPanelError || (uploadWasCancelled ? "Se detuvo la carga." : "Se completó la subida.")
                     : uploadStage}
@@ -1417,8 +1417,8 @@ export default function CreatorDrive() {
               <div className="flex min-w-0 items-center gap-3 px-4 py-3">
                 <PdfFileIcon />
                 <div className="min-w-0 flex-1">
-                  <p className="truncate text-xs font-medium text-[#3c4043]">{uploadCurrentFile}</p>
-                  <p className="mt-0.5 text-[10px] text-[#70757a]">
+                  <p className="truncate text-xs font-medium text-[#edf1ed]">{uploadCurrentFile}</p>
+                  <p className="mt-0.5 text-[10px] text-[#879189]">
                     Versión {uploadCurrentVersion} · {formatSize(uploadCurrentBytes)}
                   </p>
                 </div>
@@ -1431,7 +1431,7 @@ export default function CreatorDrive() {
                   : uploadStage.startsWith("Subiendo")
                     ? (
                       <svg aria-label={uploadPercent + "%"} viewBox="0 0 24 24" className="h-5 w-5 shrink-0 -rotate-90">
-                        <circle cx="12" cy="12" r="9" fill="none" stroke="#dce2eb" strokeWidth="2.5" />
+                        <circle cx="12" cy="12" r="9" fill="none" stroke="#3b3b3b" strokeWidth="2.5" />
                         <circle
                           cx="12"
                           cy="12"

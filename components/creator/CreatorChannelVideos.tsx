@@ -173,7 +173,7 @@ function CreatorChannelThumbnail({ item }: { item: ChannelItem }) {
   return (
     <div
       ref={containerRef}
-      role="img"
+      role="group"
       aria-label={item.subject + ": " + item.title}
       onPointerEnter={startVideoPreview}
       onPointerLeave={stopVideoPreview}

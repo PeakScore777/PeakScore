@@ -5,7 +5,6 @@ import Link from "next/link";
 import { useCallback, useEffect, useRef, useState, type ChangeEvent, type KeyboardEvent, type MouseEvent, type PointerEvent as ReactPointerEvent } from "react";
 import { Check, LoaderCircle, Pencil, Smile, X } from "lucide-react";
 import { supabase } from "@/lib/supabase/browser";
-import CommunitySaturnLoader from "@/components/community/CommunitySaturnLoader";
 
 type TeacherProfile = {
   full_name: string | null;
@@ -73,7 +72,6 @@ export default function CreatorTeacherProfile({ onLoaded }: { onLoaded?: () => v
   const avatarCropDragRef = useRef<{ pointerId: number; startX: number; startY: number; cropX: number; cropY: number } | null>(null);
   const [profile, setProfile] = useState<TeacherProfile | null>(null);
   const [stats, setStats] = useState<TeacherStats>(EMPTY_STATS);
-  const [loading, setLoading] = useState(true);
   const [editingName, setEditingName] = useState(false);
   const [editingBio, setEditingBio] = useState(false);
   const [emojiPickerOpen, setEmojiPickerOpen] = useState(false);
@@ -100,7 +98,6 @@ export default function CreatorTeacherProfile({ onLoaded }: { onLoaded?: () => v
       if (loadFinished) return;
       loadFinished = true;
       window.clearTimeout(timeoutId);
-      setLoading(false);
       onLoaded?.();
     }
 
@@ -111,7 +108,6 @@ export default function CreatorTeacherProfile({ onLoaded }: { onLoaded?: () => v
     }, 2350);
 
     async function loadProfile() {
-      setLoading(true);
       try {
         const { data: authData, error: authError } = await supabase.auth.getUser();
         if (authError || !authData.user) {
@@ -535,7 +531,7 @@ export default function CreatorTeacherProfile({ onLoaded }: { onLoaded?: () => v
                 className="group inline-flex min-w-0 max-w-full items-center gap-2 text-left"
                 title="Haz clic para cambiar el nombre"
               >
-                <h1 id="creator-teacher-profile-title" className="truncate text-[28px] font-extrabold tracking-[-.04em] text-white sm:text-[36px]">{loading ? "Cargando perfil..." : displayName}</h1>
+                <h1 id="creator-teacher-profile-title" className="truncate text-[28px] font-extrabold tracking-[-.04em] text-white sm:text-[36px]">{displayName}</h1>
                 <Pencil className="h-4 w-4 shrink-0 text-[#707970] opacity-0 transition group-hover:opacity-100" />
               </button>
             )}

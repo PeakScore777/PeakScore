@@ -16,13 +16,13 @@ const COMMUNITY_SATURN_LOADER_STYLES = [
   "@media (prefers-reduced-motion:reduce) { .ps-community-planet-loader-art,.ps-community-planet-loader-content > p { animation:none !important; } .ps-community-planet-loader-art { transform:none !important; } }",
 ].join("\n");
 
-export default function CommunitySaturnLoader() {
+export default function CommunitySaturnLoader({ label = "Conectando..." }: { label?: string } = {}) {
   return (
     <div
       className="ps-community-planet-loader"
       role="status"
       aria-live="polite"
-      aria-label="Conectando con la comunidad"
+      aria-label={label}
     >
       <div className="ps-community-planet-loader-content">
         <svg
@@ -102,7 +102,7 @@ export default function CommunitySaturnLoader() {
             <ellipse cx="140" cy="105" rx="88" ry="19" fill="none" stroke="#fff0d0" strokeWidth="1.6" opacity=".86"/>
           </g>
         </svg>
-        <p>Conectando...</p>
+        <p>{label}</p>
       </div>
 
       <style>{COMMUNITY_SATURN_LOADER_STYLES}</style>

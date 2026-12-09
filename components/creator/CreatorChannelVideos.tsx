@@ -579,34 +579,40 @@ export default function CreatorChannelVideos() {
       setDocumentLoading(true);
       setDocumentError("");
 
-      const from = (materialPage - 1) * MATERIALS_PER_PAGE;
-      const to = from + MATERIALS_PER_PAGE - 1;
-      const { data, count, error: documentsQueryError } = await supabase
-        .from("creator_drive_files")
-        .select("id,folder_id,original_filename,mime_type,file_size_bytes,created_at", { count: "exact" })
-        .eq("owner_id", ownerId)
-        .eq("upload_status", "uploaded")
-        .eq("mime_type", "application/pdf")
-        .order("created_at", { ascending: false })
-        .order("id", { ascending: true })
-        .range(from, to);
+      try {
+        const from = (materialPage - 1) * MATERIALS_PER_PAGE;
+        const to = from + MATERIALS_PER_PAGE - 1;
+        const { data, count, error: documentsQueryError } = await supabase
+          .from("creator_drive_files")
+          .select("id,folder_id,original_filename,mime_type,file_size_bytes,created_at", { count: "exact" })
+          .eq("owner_id", ownerId)
+          .eq("upload_status", "uploaded")
+          .eq("mime_type", "application/pdf")
+          .order("created_at", { ascending: false })
+          .order("id", { ascending: true })
+          .range(from, to);
 
-      if (cancelled) return;
+        if (cancelled) return;
 
-      if (documentsQueryError) {
-        console.warn("[CreatorChannelVideos] Could not load the current Drive page.", documentsQueryError);
-        setDocumentError("No se pudieron cargar los documentos del Drive.");
-        setDocuments([]);
-        setMaterialPageCount(1);
-      } else {
+        if (documentsQueryError) {
+          throw documentsQueryError;
+        }
+
         const totalDocuments = count ?? 0;
         const nextPageCount = Math.max(1, Math.ceil(totalDocuments / MATERIALS_PER_PAGE));
         setDocuments((data ?? []) as ChannelDocument[]);
         setMaterialPageCount(nextPageCount);
         if (materialPage > nextPageCount) setMaterialPage(nextPageCount);
+      } catch (documentsLoadError) {
+        if (!cancelled) {
+          console.warn("[CreatorChannelVideos] Could not load the current Drive page.", documentsLoadError);
+          setDocumentError("No se pudieron cargar los documentos del Drive.");
+          setDocuments([]);
+          setMaterialPageCount(1);
+        }
+      } finally {
+        if (!cancelled) setDocumentLoading(false);
       }
-
-      setDocumentLoading(false);
     };
 
     void loadDocumentPage();

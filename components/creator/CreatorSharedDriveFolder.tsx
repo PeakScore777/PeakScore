@@ -32,15 +32,19 @@ export default function CreatorSharedDriveFolder({ folder, childrenFolders, file
 
   const recordDocumentView = useCallback(() => {
     if (!viewerFile) return;
-    void supabase.rpc("record_creator_drive_file_view", {
-      p_file_id: viewerFile.id,
-    }).then(({ error }) => {
-      if (error) {
+    const recordView = async () => {
+      try {
+        const { error } = await supabase.rpc("record_creator_drive_file_view", {
+          p_file_id: viewerFile.id,
+        });
+        if (error) {
+          console.warn("[CreatorSharedDriveFolder] Could not record rendered PDF view.", error);
+        }
+      } catch (error) {
         console.warn("[CreatorSharedDriveFolder] Could not record rendered PDF view.", error);
       }
-    }).catch((error) => {
-      console.warn("[CreatorSharedDriveFolder] Could not record rendered PDF view.", error);
-    });
+    };
+    void recordView();
   }, [viewerFile]);
 
   useEffect(() => {

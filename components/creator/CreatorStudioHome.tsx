@@ -425,8 +425,7 @@ export default function CreatorStudioHome() {
         .from("creator_content_assets")
         .select("object_path,asset_type")
         .eq("content_id", target.id)
-        .eq("owner_id", userData.user.id)
-        .eq("upload_status", "uploaded");
+        .eq("owner_id", userData.user.id);
 
       if (assetsError) throw assetsError;
 

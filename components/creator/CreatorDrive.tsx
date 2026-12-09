@@ -88,17 +88,17 @@ function DriveFolderIcon({ color, size = "h-5 w-5" }: { color: string; size?: st
 
 function PdfFileIcon() {
   return (
-    <svg aria-hidden="true" viewBox="0 0 32 32" className="h-8 w-8 shrink-0">
-      <rect x="1" y="1" width="30" height="30" rx="4" fill="#ef4444" />
+    <svg aria-hidden="true" viewBox="0 0 20 20" className="h-5 w-5 shrink-0">
+      <rect x="1" y="1" width="18" height="18" rx="2.5" fill="#ef4444" />
       <text
-        x="16"
-        y="19"
+        x="10"
+        y="12.4"
         textAnchor="middle"
         fill="#ffffff"
-        fontSize="8"
+        fontSize="5.3"
         fontWeight="800"
         fontFamily="Arial, sans-serif"
-        letterSpacing="-.2"
+        letterSpacing="-.1"
       >
         PDF
       </text>
@@ -701,7 +701,7 @@ export default function CreatorDrive() {
                   <div key={file.id} className="grid grid-cols-[minmax(0,1fr)_100px_170px_110px_76px] items-center gap-3 border-b border-[#303030] bg-[#0d0d0d] px-4 py-3 transition hover:bg-[#171717]">
                     <div className="flex min-w-0 items-center gap-3">
                       <PdfFileIcon />
-                      <span className="truncate text-xs font-semibold text-[#f1f3f1]">{file.original_filename}</span>
+                      <span className="truncate text-base font-semibold text-[#f1f3f1]">{file.original_filename}</span>
                     </div>
                     <span className="text-center text-xs font-semibold text-[#e5eae6]">PDF</span>
                     <span className="text-xs text-[#aeb7b0]">{formatDate(file.created_at)}</span>

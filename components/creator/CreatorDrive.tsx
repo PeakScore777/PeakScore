@@ -304,7 +304,14 @@ export default function CreatorDrive() {
         return;
       }
 
-      const updatedFolder = { ...data, parent_id: nestedFoldersSupported ? folderParentId : null } as DriveFolder;
+      const returnedFolder = data as unknown as DriveFolder;
+      const updatedFolder: DriveFolder = {
+        id: returnedFolder.id,
+        parent_id: nestedFoldersSupported ? folderParentId : null,
+        name: returnedFolder.name,
+        color: returnedFolder.color,
+        created_at: returnedFolder.created_at,
+      };
       setFolders((current) => current.map((folder) => folder.id === editingFolderId ? updatedFolder : folder));
     } else {
       const folderPayload: {
@@ -331,7 +338,14 @@ export default function CreatorDrive() {
         return;
       }
 
-      const createdFolder = { ...data, parent_id: nestedFoldersSupported ? folderParentId : null } as DriveFolder;
+      const returnedFolder = data as unknown as DriveFolder;
+      const createdFolder: DriveFolder = {
+        id: returnedFolder.id,
+        parent_id: nestedFoldersSupported ? folderParentId : null,
+        name: returnedFolder.name,
+        color: returnedFolder.color,
+        created_at: returnedFolder.created_at,
+      };
       setFolders((current) => [...current, createdFolder]);
       // Root folders open after creation; minicarpeta remains inside its parent.
       setSelectedFolderId(folderParentId ?? createdFolder.id);

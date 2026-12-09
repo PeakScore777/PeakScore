@@ -317,8 +317,8 @@ export default function CreatorTeacherProfile() {
     }
   }
 
-  function closeAvatarCrop() {
-    if (avatarCropApplying) return;
+  function closeAvatarCrop(force = false) {
+    if (avatarCropApplying && !force) return;
     if (avatarCropUrl) URL.revokeObjectURL(avatarCropUrl);
     setAvatarCropUrl(null);
     setAvatarCropFile(null);
@@ -390,7 +390,7 @@ export default function CreatorTeacherProfile() {
         lastModified: Date.now(),
       });
       const uploaded = await uploadAssetFile("avatar", cropped);
-      if (uploaded) closeAvatarCrop();
+      if (uploaded) closeAvatarCrop(true);
     } catch (cropError) {
       setError(cropError instanceof Error ? cropError.message : "No se pudo preparar el recorte del avatar.");
     } finally {
@@ -660,7 +660,7 @@ export default function CreatorTeacherProfile() {
             aria-modal="true"
             aria-labelledby="creator-avatar-crop-title"
             aria-busy={avatarCropApplying || uploadingAsset === "avatar"}
-            className="w-full max-w-[520px] overflow-hidden rounded-2xl border border-[#343434] bg-[#111111] text-white shadow-[0_24px_80px_rgba(0,0,0,.7)]"
+            className="relative w-full max-w-[520px] overflow-hidden rounded-2xl border border-[#343434] bg-[#111111] text-white shadow-[0_24px_80px_rgba(0,0,0,.7)]"
           >
             <header className="flex items-center justify-between gap-4 border-b border-[#303030] px-5 py-4">
               <div>

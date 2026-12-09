@@ -53,7 +53,8 @@ function ChannelNextCard({ label, onClick }: { label: string; onClick: () => voi
       type="button"
       onClick={onClick}
       aria-label={label}
-      className="absolute right-[-7px] top-[calc(50%-4px)] z-20 flex size-12 -translate-y-1/2 items-center justify-center rounded-full border border-[#454545] bg-[#1c1c1c] text-[#eef2ee] shadow-[0_4px_18px_rgba(0,0,0,0.45)] transition hover:bg-[#292929] hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#888888]"
+      style={{ top: "calc(50% - 4px)", right: "-7px" }}
+      className="absolute z-20 flex size-12 -translate-y-1/2 items-center justify-center rounded-full border border-[#454545] bg-[#1c1c1c] text-[#eef2ee] shadow-[0_4px_18px_rgba(0,0,0,0.45)] transition hover:bg-[#292929] hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#888888]"
     >
       <ChevronRight className="h-6 w-6" strokeWidth={2.5} />
     </button>

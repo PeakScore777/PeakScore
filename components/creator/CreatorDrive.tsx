@@ -790,13 +790,12 @@ export default function CreatorDrive() {
     // blocking a private Supabase Storage origin inside the PDF iframe.
     const inlineUrl = "/api/creator/drive/" + encodeURIComponent(file.id);
     try {
-      const response = await fetch(inlineUrl, { method: "GET", headers: { Range: "bytes=0-0" } });
+      const response = await fetch(inlineUrl, { method: "HEAD", cache: "no-store" });
       if (!response.ok) {
         setViewerError("No se pudo abrir este PDF. Comprueba tu sesión e inténtalo de nuevo.");
         setViewerLoading(false);
         return;
       }
-      await response.body?.cancel();
       setViewerUrl(inlineUrl);
       setViewerLoading(false);
     } catch {

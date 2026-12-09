@@ -31,8 +31,8 @@ function PdfPage({ document, pageNumber, scale, scrollRootRef }: PdfPageProps) {
     if (!element) return;
 
     if (!("IntersectionObserver" in window)) {
-      setVisible(true);
-      return;
+      const frame = window.requestAnimationFrame(() => setVisible(true));
+      return () => window.cancelAnimationFrame(frame);
     }
 
     const observer = new IntersectionObserver(
@@ -73,6 +73,7 @@ function PdfPage({ document, pageNumber, scale, scrollRootRef }: PdfPageProps) {
         context.setTransform(outputScale, 0, 0, outputScale, 0, 0);
 
         renderTask = page.render({
+          canvas,
           canvasContext: context,
           viewport,
         });

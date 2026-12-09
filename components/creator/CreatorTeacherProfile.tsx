@@ -672,7 +672,7 @@ export default function CreatorTeacherProfile() {
               </button>
             </header>
             <div
-              className="relative mx-auto my-5 size-[min(320px,calc(100vw-72px))] touch-none overflow-hidden rounded-full border border-[#505050] bg-[#090909] cursor-grab active:cursor-grabbing"
+              className="relative mx-auto my-5 h-[min(320px,calc(100vw-72px))] w-[min(320px,calc(100vw-72px))] touch-none overflow-hidden rounded-full border border-[#505050] bg-[#090909] cursor-grab active:cursor-grabbing"
               onPointerDown={handleAvatarCropPointerDown}
               onPointerMove={handleAvatarCropPointerMove}
               onPointerUp={handleAvatarCropPointerUp}

@@ -241,6 +241,18 @@ export default function CreatorChannelContent({ initialFilter = "all" }: { initi
   const rangeStart = filtered.length === 0 ? 0 : safePage * pageSize + 1;
   const rangeEnd = Math.min((safePage + 1) * pageSize, filtered.length);
 
+  if (initialFilter === "material") {
+    return (
+      <main className="min-h-[calc(100dvh-76px)] bg-transparent text-[#f1f3f1]">
+        <section className="min-w-0 px-4 py-6 sm:px-7 lg:px-9 lg:py-8">
+          <div className="mx-auto max-w-[1500px]">
+            <CreatorDrive />
+          </div>
+        </section>
+      </main>
+    );
+  }
+
   function chooseFilter(next: ChannelFilter) {
     setFilter(next);
     setPage(0);

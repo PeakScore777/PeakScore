@@ -18,6 +18,8 @@ import {
   RefreshCw,
   Search,
   SlidersHorizontal,
+  Trash2,
+  LoaderCircle,
   Video,
   X,
 } from "lucide-react";
@@ -248,7 +250,7 @@ function ContentThumbnail({ item, prioritize }: { item: CreatorContentRow; prior
     : cachedPoster;
 
   return (
-    <div ref={containerRef} className="relative h-full w-full overflow-hidden bg-[#252a26]">
+    <div ref={containerRef} className="relative h-full w-full overflow-hidden bg-[#222222]">
       {src && !fallbackFailed ? (
         <img
           src={src}
@@ -266,7 +268,7 @@ function ContentThumbnail({ item, prioritize }: { item: CreatorContentRow; prior
           className="h-full w-full object-cover"
         />
       ) : (
-        <div className="flex h-full w-full items-center justify-center bg-[#252a26] text-[#929b94]">
+        <div className="flex h-full w-full items-center justify-center bg-[#222222] text-[#929b94]">
           {item.content_type === "course"
             ? <Video className="h-5 w-5" strokeWidth={1.6} />
             : <FileText className="h-5 w-5" strokeWidth={1.6} />}
@@ -289,6 +291,9 @@ export default function CreatorStudioHome() {
   const [page, setPage] = useState(0);
   const [pageSize, setPageSize] = useState(30);
   const [rowAction, setRowAction] = useState<RowAction | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<CreatorContentRow | null>(null);
+  const [deletingContent, setDeletingContent] = useState(false);
+  const [deleteContentError, setDeleteContentError] = useState("");
 
   const loadContents = useCallback(async () => {
     setLoading(true);
@@ -403,6 +408,77 @@ export default function CreatorStudioHome() {
     setLoading(false);
   }, []);
 
+  async function confirmDeleteContent() {
+    const target = deleteTarget;
+    if (!target || deletingContent) return;
+
+    setDeletingContent(true);
+    setDeleteContentError("");
+
+    try {
+      const { data: userData, error: authError } = await supabase.auth.getUser();
+      if (authError || !userData.user) {
+        throw new Error("Tu sesión no está disponible. Inicia sesión nuevamente.");
+      }
+
+      const { data: assets, error: assetsError } = await supabase
+        .from("creator_content_assets")
+        .select("object_path,asset_type")
+        .eq("content_id", target.id)
+        .eq("owner_id", userData.user.id)
+        .eq("upload_status", "uploaded");
+
+      if (assetsError) throw assetsError;
+
+      const privatePaths = Array.from(new Set((assets ?? []).map((asset) => asset.object_path).filter(Boolean)));
+      const publicThumbnailPaths = Array.from(new Set(
+        (assets ?? [])
+          .filter((asset) => asset.asset_type === "thumbnail")
+          .map((asset) => asset.object_path)
+          .filter(Boolean),
+      ));
+
+      // Storage files must be removed through the Storage API, never by
+      // deleting storage.objects rows in SQL.
+      if (publicThumbnailPaths.length > 0) {
+        const { error: publicDeleteError } = await supabase.storage
+          .from("creator-public-thumbnails")
+          .remove(publicThumbnailPaths);
+        if (publicDeleteError) throw publicDeleteError;
+      }
+
+      if (privatePaths.length > 0) {
+        const { error: privateDeleteError } = await supabase.storage
+          .from("creator-content")
+          .remove(privatePaths);
+        if (privateDeleteError) throw privateDeleteError;
+      }
+
+      const { data: deleteResult, error: deleteError } = await supabase.rpc("delete_creator_content", {
+        p_content_id: target.id,
+      });
+      if (deleteError) throw deleteError;
+
+      const result = deleteResult as { deleted?: boolean } | null;
+      if (!result?.deleted) {
+        throw new Error("Supabase no confirmó la eliminación de la publicación.");
+      }
+
+      setDeleteTarget(null);
+      setDeleteContentError("");
+      setPage(0);
+      await loadContents();
+    } catch (error) {
+      setDeleteContentError(
+        error instanceof Error
+          ? error.message
+          : "No se pudo eliminar el vídeo. Comprueba tu conexión e inténtalo de nuevo.",
+      );
+    } finally {
+      setDeletingContent(false);
+    }
+  }
+
   useEffect(() => {
     void loadContents();
   }, [loadContents]);
@@ -451,10 +527,72 @@ export default function CreatorStudioHome() {
 
   return (
     <>
+      {deleteTarget && (
+        <div
+          className="fixed inset-0 z-[10020] flex items-center justify-center bg-black/75 px-4 py-6 backdrop-blur-[3px]"
+          onMouseDown={(event) => {
+            if (event.target === event.currentTarget && !deletingContent) {
+              setDeleteTarget(null);
+              setDeleteContentError("");
+            }
+          }}
+        >
+          <section
+            role="alertdialog"
+            aria-modal="true"
+            aria-labelledby="creator-delete-title"
+            aria-describedby="creator-delete-description"
+            className="relative w-full max-w-[560px] rounded-[24px] border border-[#363636] bg-[#0b0b0b] px-5 pb-6 pt-7 text-[#f1f1f1] shadow-[0_28px_90px_rgba(0,0,0,.78)] sm:px-8 sm:pb-7 sm:pt-8"
+          >
+            <button
+              type="button"
+              aria-label="Cerrar"
+              disabled={deletingContent}
+              onClick={() => { setDeleteTarget(null); setDeleteContentError(""); }}
+              className="absolute right-4 top-4 flex size-8 items-center justify-center rounded-lg text-[#9a9a9a] transition-colors hover:bg-[#242424] hover:text-white disabled:opacity-40"
+            >
+              <X className="h-5 w-5" />
+            </button>
+
+            <h2 id="creator-delete-title" className="max-w-[470px] pr-8 text-[23px] font-extrabold leading-[1.2] tracking-[-.025em] sm:text-[27px]">
+              ¿De verdad quieres eliminar este vídeo?
+            </h2>
+            <p id="creator-delete-description" className="mt-4 max-w-[480px] text-[14px] leading-6 text-[#a4a4a4] sm:text-[16px] sm:leading-7">
+              Se eliminarán el vídeo, sus miniaturas, capítulos, comentarios y estadísticas. No podrás recuperarlo después.
+            </p>
+
+            {deleteContentError && (
+              <p role="alert" className="mt-4 rounded-xl border border-[#633333] bg-[#241010] px-3 py-2.5 text-xs leading-5 text-[#ffaaaa]">
+                {deleteContentError}
+              </p>
+            )}
+
+            <div className="mt-7 flex flex-col-reverse items-stretch justify-end gap-3 sm:flex-row sm:items-center">
+              <button
+                type="button"
+                disabled={deletingContent}
+                onClick={() => { setDeleteTarget(null); setDeleteContentError(""); }}
+                className="inline-flex min-h-[48px] items-center justify-center rounded-full border border-[#424242] bg-[#202020] px-7 text-[14px] font-bold text-[#ededed] transition-colors hover:bg-[#2b2b2b] disabled:cursor-not-allowed disabled:opacity-50 sm:min-w-[145px]"
+              >
+                Cancelar
+              </button>
+              <button
+                type="button"
+                disabled={deletingContent}
+                onClick={() => void confirmDeleteContent()}
+                className="inline-flex min-h-[48px] items-center justify-center gap-2 rounded-full bg-[#e84b55] px-7 text-[14px] font-extrabold text-white shadow-[0_8px_22px_rgba(232,75,85,.2)] transition-colors hover:bg-[#d83d47] disabled:cursor-not-allowed disabled:opacity-55 sm:min-w-[205px]"
+              >
+                {deletingContent ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <Trash2 className="h-4 w-4" />}
+                {deletingContent ? "Eliminando..." : "Eliminar publicación"}
+              </button>
+            </div>
+          </section>
+        </div>
+      )}
       {rowAction?.kind === "analytics" && (
         <div className="fixed inset-0 z-[10010] flex items-center justify-center bg-black/75 p-4 backdrop-blur-[3px]" onMouseDown={(event) => { if (event.target === event.currentTarget) setRowAction(null); }}>
-          <section role="dialog" aria-modal="true" aria-labelledby="creator-row-action-title" className="w-full max-w-[520px] overflow-hidden rounded-2xl border border-[#3e463f] bg-[#101410] text-[#edf1ed] shadow-[0_28px_90px_rgba(0,0,0,.65)]">
-            <header className="flex items-start justify-between gap-4 border-b border-[#2d332e] px-5 py-4">
+          <section role="dialog" aria-modal="true" aria-labelledby="creator-row-action-title" className="w-full max-w-[520px] overflow-hidden rounded-2xl border border-[#383838] bg-[#0c0c0c] text-[#edf1ed] shadow-[0_28px_90px_rgba(0,0,0,.65)]">
+            <header className="flex items-start justify-between gap-4 border-b border-[#303030] px-5 py-4">
               <div className="min-w-0">
                 <p className="text-[9px] font-bold uppercase tracking-[.18em] text-[#9ba69d]">PeakScore Creator</p>
                 <h2 id="creator-row-action-title" className="mt-1 truncate text-base font-bold">Analíticas</h2>
@@ -464,13 +602,13 @@ export default function CreatorStudioHome() {
             </header>
             <div className="space-y-4 p-5">
               <div className="grid grid-cols-3 gap-2">
-                <div className="rounded-xl border border-[#303831] bg-[#181e19] p-3"><p className="text-[9px] text-[#879189]">Estado</p><p className="mt-1 text-xs font-semibold text-white">{statusLabel(rowAction.item)}</p></div>
-                <div className="rounded-xl border border-[#303831] bg-[#181e19] p-3"><p className="text-[9px] text-[#879189]">Acceso</p><p className="mt-1 text-xs font-semibold text-white">{rowAction.item.access_type === "premium" ? "Premium" : "Gratis"}</p></div>
-                <div className="rounded-xl border border-[#303831] bg-[#181e19] p-3"><p className="text-[9px] text-[#879189]">Formato</p><p className="mt-1 text-xs font-semibold text-white">{rowAction.item.content_type === "course" ? "Vídeo" : "Material"}</p></div>
+                <div className="rounded-xl border border-[#343434] bg-[#171717] p-3"><p className="text-[9px] text-[#879189]">Estado</p><p className="mt-1 text-xs font-semibold text-white">{statusLabel(rowAction.item)}</p></div>
+                <div className="rounded-xl border border-[#343434] bg-[#171717] p-3"><p className="text-[9px] text-[#879189]">Acceso</p><p className="mt-1 text-xs font-semibold text-white">{rowAction.item.access_type === "premium" ? "Premium" : "Gratis"}</p></div>
+                <div className="rounded-xl border border-[#343434] bg-[#171717] p-3"><p className="text-[9px] text-[#879189]">Formato</p><p className="mt-1 text-xs font-semibold text-white">{rowAction.item.content_type === "course" ? "Vídeo" : "Material"}</p></div>
               </div>
               <p className="text-xs leading-5 text-[#a4ada6]">Las métricas reales de reproducciones, tiempo de visualización y retención todavía no están conectadas a Creator Studio.</p>
             </div>
-            <footer className="flex justify-end border-t border-[#2d332e] px-5 py-3"><button type="button" onClick={() => setRowAction(null)} className="inline-flex h-9 items-center justify-center rounded-full bg-white px-5 text-xs font-bold text-[#161916] transition-colors hover:bg-[#e7ebe7]">Cerrar</button></footer>
+            <footer className="flex justify-end border-t border-[#303030] px-5 py-3"><button type="button" onClick={() => setRowAction(null)} className="inline-flex h-9 items-center justify-center rounded-full bg-white px-5 text-xs font-bold text-[#161916] transition-colors hover:bg-[#e7ebe7]">Cerrar</button></footer>
           </section>
         </div>
       )}
@@ -484,7 +622,7 @@ export default function CreatorStudioHome() {
               <h1 className="mt-1 text-[27px] font-extrabold tracking-[-.04em] sm:text-[30px]">Mis publicaciones</h1>
             </div>
             <div className="flex flex-wrap items-center gap-2">
-              <button type="button" onClick={() => openCreator("material")} className="inline-flex min-h-9 items-center gap-2 rounded-full border border-[#414743] px-3.5 text-xs font-semibold text-[#e0e5e1] transition-colors hover:bg-[#202421]">
+              <button type="button" onClick={() => openCreator("material")} className="inline-flex min-h-9 items-center gap-2 rounded-full border border-[#3a3a3a] px-3.5 text-xs font-semibold text-[#e0e5e1] transition-colors hover:bg-[#1d1d1d]">
                 <FileText className="h-4 w-4" /> Subir material
               </button>
               <button type="button" onClick={() => openCreator("course")} className="inline-flex min-h-9 items-center gap-2 rounded-full bg-[#f1f3f1] px-3.5 text-xs font-bold text-[#202421] transition-colors hover:bg-white">
@@ -499,7 +637,7 @@ export default function CreatorStudioHome() {
             </div>
           )}
 
-          <div className="mt-7 border-b border-[#343937]">
+          <div className="mt-7 border-b border-[#323232]">
             <div className="-mb-px flex max-w-full gap-7 overflow-x-auto">
               {FILTERS.map((item) => (
                 <button
@@ -516,13 +654,13 @@ export default function CreatorStudioHome() {
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#343937] py-3">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#323232] py-3">
             <div className="flex items-center gap-2">
               <button
                 type="button"
                 onClick={() => setShowFilters((value) => !value)}
                 aria-expanded={showFilters}
-                className={"inline-flex h-9 items-center gap-2 rounded-lg px-3 text-xs font-semibold transition-colors " + (showFilters || subject !== "all" ? "bg-[#292d2a] text-white" : "text-[#a7aea9] hover:bg-[#202421] hover:text-white")}
+                className={"inline-flex h-9 items-center gap-2 rounded-lg px-3 text-xs font-semibold transition-colors " + (showFilters || subject !== "all" ? "bg-[#252525] text-white" : "text-[#a7aea9] hover:bg-[#1d1d1d] hover:text-white")}
               >
                 <SlidersHorizontal className="h-4 w-4" /> Filtrar
                 <ChevronDown className={"h-3.5 w-3.5 transition-transform " + (showFilters ? "rotate-180" : "")} />
@@ -540,7 +678,7 @@ export default function CreatorStudioHome() {
                   onChange={(event) => { setSearch(event.target.value); setPage(0); }}
                   placeholder="Buscar publicaciones"
                   aria-label="Buscar publicaciones"
-                  className="h-9 w-full rounded-full border border-[#3b413d] bg-[#171a18] pl-9 pr-4 text-xs text-white outline-none transition placeholder:text-[#727b75] focus:border-[#75877a] focus:ring-2 focus:ring-[#238447]/20"
+                  className="h-9 w-full rounded-full border border-[#383838] bg-[#151515] pl-9 pr-4 text-xs text-white outline-none transition placeholder:text-[#727b75] focus:border-[#777777] focus:ring-2 focus:ring-[#238447]/20"
                 />
               </label>
               <button
@@ -548,14 +686,14 @@ export default function CreatorStudioHome() {
                 onClick={() => void loadContents()}
                 disabled={loading}
                 aria-label="Actualizar publicaciones"
-                className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-[#a7aea9] transition-colors hover:bg-[#202421] hover:text-white disabled:opacity-40"
+                className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-[#a7aea9] transition-colors hover:bg-[#1d1d1d] hover:text-white disabled:opacity-40"
               >
                 <RefreshCw className={"h-4 w-4 " + (loading ? "animate-spin" : "")} />
               </button>
               <button
                 type="button"
                 onClick={() => setNewestFirst((value) => !value)}
-                className="inline-flex h-9 shrink-0 items-center gap-2 rounded-lg px-2.5 text-[11px] font-semibold text-[#a7aea9] transition-colors hover:bg-[#202421] hover:text-white"
+                className="inline-flex h-9 shrink-0 items-center gap-2 rounded-lg px-2.5 text-[11px] font-semibold text-[#a7aea9] transition-colors hover:bg-[#1d1d1d] hover:text-white"
                 aria-label={newestFirst ? "Ordenar por más antiguos" : "Ordenar por más recientes"}
                 title={newestFirst ? "Más recientes primero" : "Más antiguos primero"}
               >
@@ -567,7 +705,7 @@ export default function CreatorStudioHome() {
           </div>
 
           {showFilters && (
-            <div className="flex flex-wrap items-end gap-3 border-b border-[#343937] bg-[#151816] px-3 py-4">
+            <div className="flex flex-wrap items-end gap-3 border-b border-[#323232] bg-[#111111] px-3 py-4">
               <CreatorStudioDropdown
                 value={subject}
                 onChange={(value) => { setSubject(value); setPage(0); }}
@@ -578,15 +716,15 @@ export default function CreatorStudioHome() {
                   ...["Matemáticas", "Lectura Crítica", "Ciencias Naturales", "Sociales y Ciudadanas", "Inglés"].map((item) => ({ value: item, label: item })),
                 ]}
               />
-              <button type="button" onClick={() => { setSubject("all"); setPage(0); }} className="inline-flex h-9 items-center gap-1.5 rounded-lg px-3 text-xs font-semibold text-[#a8cdb1] transition-colors hover:bg-[#202a22] hover:text-white">
+              <button type="button" onClick={() => { setSubject("all"); setPage(0); }} className="inline-flex h-9 items-center gap-1.5 rounded-lg px-3 text-xs font-semibold text-[#a8cdb1] transition-colors hover:bg-[#1a1a1a] hover:text-white">
                 <X className="h-3.5 w-3.5" /> Limpiar asignatura
               </button>
             </div>
           )}
 
           <div className="mt-1 overflow-x-auto">
-            <div className="min-w-[900px]">
-              <div className="grid grid-cols-[minmax(330px,2fr)_135px_175px_145px_125px_105px] items-center gap-4 border-b border-[#343937] px-4 py-3 text-[10px] font-semibold text-[#a5ada7]">
+            <div className="min-w-[1080px]">
+              <div className="grid grid-cols-[minmax(330px,2fr)_135px_175px_145px_125px_105px] items-center gap-4 border-b border-[#323232] px-4 py-3 text-[10px] font-semibold text-[#a5ada7]">
                 <span>Contenido</span>
                 <span>Formato</span>
                 <span>Asignatura</span>
@@ -596,17 +734,17 @@ export default function CreatorStudioHome() {
               </div>
 
               {loading ? (
-                <div className="divide-y divide-[#282d29]" aria-live="polite" aria-label="Cargando publicaciones">
+                <div className="divide-y divide-[#252525]" aria-live="polite" aria-label="Cargando publicaciones">
                   {[0, 1, 2].map((item) => (
                     <div key={item} className="grid grid-cols-[minmax(330px,2fr)_135px_175px_145px_125px_105px] items-center gap-4 px-4 py-4">
                       <div className="flex items-center gap-4">
-                        <div className="h-[66px] w-[116px] animate-pulse rounded-md bg-[#252a26]" />
+                        <div className="h-[66px] w-[116px] animate-pulse rounded-md bg-[#222222]" />
                         <div className="flex-1 space-y-2">
-                          <div className="h-3 w-2/5 animate-pulse rounded bg-[#252a26]" />
-                          <div className="h-2.5 w-1/4 animate-pulse rounded bg-[#202421]" />
+                          <div className="h-3 w-2/5 animate-pulse rounded bg-[#222222]" />
+                          <div className="h-2.5 w-1/4 animate-pulse rounded bg-[#1d1d1d]" />
                         </div>
                       </div>
-                      {[0, 1, 2, 3, 4].map((cell) => <div key={cell} className="h-3 w-3/4 animate-pulse rounded bg-[#252a26]" />)}
+                      {[0, 1, 2, 3, 4].map((cell) => <div key={cell} className="h-3 w-3/4 animate-pulse rounded bg-[#222222]" />)}
                     </div>
                   ))}
                 </div>
@@ -622,18 +760,18 @@ export default function CreatorStudioHome() {
                       <button type="button" onClick={() => openCreator("course")} className="inline-flex h-9 items-center gap-2 rounded-full bg-[#f1f3f1] px-4 text-xs font-bold text-[#202421] hover:bg-white">
                         <Clapperboard className="h-3.5 w-3.5" /> Crear curso
                       </button>
-                      <button type="button" onClick={() => openCreator("material")} className="inline-flex h-9 items-center gap-2 rounded-full border border-[#414743] px-4 text-xs font-semibold text-white hover:bg-[#202421]">
+                      <button type="button" onClick={() => openCreator("material")} className="inline-flex h-9 items-center gap-2 rounded-full border border-[#3a3a3a] px-4 text-xs font-semibold text-white hover:bg-[#1d1d1d]">
                         <FileText className="h-3.5 w-3.5" /> Subir material
                       </button>
                     </div>
                   )}
                 </div>
               ) : (
-                <div className="divide-y divide-[#2b302c]">
+                <div className="divide-y divide-[#292929]">
                   {pageItems.map((item, index) => (
-                    <article key={item.id} className="group grid grid-cols-[minmax(330px,2fr)_135px_175px_145px_125px_105px] items-center gap-4 px-4 py-3.5 transition-colors hover:bg-[#181b19]">
+                    <article key={item.id} className="group grid grid-cols-[minmax(330px,2fr)_135px_175px_145px_125px_105px] items-center gap-4 px-4 py-3.5 transition-colors hover:bg-[#151515]">
                       <div className="flex min-w-0 items-center gap-4">
-                        <div className="h-[66px] w-[116px] shrink-0 overflow-hidden rounded-md bg-[#252a26]">
+                        <div className="h-[66px] w-[116px] shrink-0 overflow-hidden rounded-md bg-[#222222]">
                           <ContentThumbnail item={item} prioritize={index < 5} />
                         </div>
                         <div className="min-w-0">
@@ -668,7 +806,20 @@ export default function CreatorStudioHome() {
                       <span className="text-[11px] text-[#c4cbc5]">{item.subject}</span>
                       <span className={"text-[11px] font-semibold " + statusTextTone(item)}>{statusLabel(item)}</span>
                       <span className="text-[11px] text-[#b6beb8]">{formatDate(item.scheduled_at ?? item.published_at ?? item.created_at)}</span>
-                      <span className="text-[11px] text-[#c4cbc5]">{item.access_type === "premium" ? "Premium" : "Gratis"}</span>
+                      <div className="flex items-center justify-between gap-3">
+                        <span className="text-[11px] text-[#c4cbc5]">{item.access_type === "premium" ? "Premium" : "Gratis"}</span>
+                        {item.content_type === "course" && (
+                          <button
+                            type="button"
+                            onClick={() => { setDeleteContentError(""); setDeleteTarget(item); }}
+                            aria-label={"Eliminar vídeo " + item.title}
+                            title="Eliminar vídeo"
+                            className="inline-flex size-8 shrink-0 items-center justify-center rounded-lg border border-[#4b3030] text-[#f07b7b] transition-colors hover:border-[#e54848] hover:bg-[#3a1717] hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#ef5555]/70"
+                          >
+                            <Trash2 className="h-4 w-4" strokeWidth={1.9} />
+                          </button>
+                        )}
+                      </div>
                     </article>
                   ))}
                 </div>
@@ -677,7 +828,7 @@ export default function CreatorStudioHome() {
           </div>
 
           {!loading && filtered.length > 0 && (
-            <div className="flex flex-wrap items-center justify-end gap-4 border-t border-[#343937] px-4 py-3 text-[11px] text-[#a2aaa4]">
+            <div className="flex flex-wrap items-center justify-end gap-4 border-t border-[#323232] px-4 py-3 text-[11px] text-[#a2aaa4]">
               <div className="flex items-center gap-2">
                 <span className="text-[10px] font-medium text-[#89948c]">Filas</span>
                 <CreatorStudioDropdown
@@ -696,10 +847,10 @@ export default function CreatorStudioHome() {
               </div>
               <span className="tabular-nums">{rangeStart}–{rangeEnd} de {filtered.length}</span>
               <div className="flex items-center gap-1">
-                <button type="button" onClick={() => setPage(0)} disabled={safePage === 0} aria-label="Primera página" className="rounded p-2 hover:bg-[#252a26] disabled:opacity-30"><ArrowLeft className="h-3.5 w-3.5" /></button>
-                <button type="button" onClick={() => setPage((value) => Math.max(0, value - 1))} disabled={safePage === 0} aria-label="Página anterior" className="rounded p-2 hover:bg-[#252a26] disabled:opacity-30"><ArrowLeft className="h-3.5 w-3.5" /></button>
-                <button type="button" onClick={() => setPage((value) => Math.min(pageCount - 1, value + 1))} disabled={safePage >= pageCount - 1} aria-label="Página siguiente" className="rounded p-2 hover:bg-[#252a26] disabled:opacity-30"><ArrowRight className="h-3.5 w-3.5" /></button>
-                <button type="button" onClick={() => setPage(pageCount - 1)} disabled={safePage >= pageCount - 1} aria-label="Última página" className="rounded p-2 hover:bg-[#252a26] disabled:opacity-30"><ArrowRight className="h-3.5 w-3.5" /></button>
+                <button type="button" onClick={() => setPage(0)} disabled={safePage === 0} aria-label="Primera página" className="rounded p-2 hover:bg-[#222222] disabled:opacity-30"><ArrowLeft className="h-3.5 w-3.5" /></button>
+                <button type="button" onClick={() => setPage((value) => Math.max(0, value - 1))} disabled={safePage === 0} aria-label="Página anterior" className="rounded p-2 hover:bg-[#222222] disabled:opacity-30"><ArrowLeft className="h-3.5 w-3.5" /></button>
+                <button type="button" onClick={() => setPage((value) => Math.min(pageCount - 1, value + 1))} disabled={safePage >= pageCount - 1} aria-label="Página siguiente" className="rounded p-2 hover:bg-[#222222] disabled:opacity-30"><ArrowRight className="h-3.5 w-3.5" /></button>
+                <button type="button" onClick={() => setPage(pageCount - 1)} disabled={safePage >= pageCount - 1} aria-label="Última página" className="rounded p-2 hover:bg-[#222222] disabled:opacity-30"><ArrowRight className="h-3.5 w-3.5" /></button>
               </div>
             </div>
           )}

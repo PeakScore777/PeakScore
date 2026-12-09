@@ -181,7 +181,7 @@ async function captureCreatorPoster(videoUrl: string): Promise<string> {
   }
 }
 
-function ContentThumbnail({ item }: { item: CreatorContentRow }) {
+function ContentThumbnail({ item, prioritize }: { item: CreatorContentRow; prioritize: boolean }) {
   const containerRef = useRef<HTMLDivElement>(null);
   const [cachedPoster, setCachedPoster] = useState<string | null>(null);
   const [usingFallback, setUsingFallback] = useState(false);
@@ -253,9 +253,9 @@ function ContentThumbnail({ item }: { item: CreatorContentRow }) {
         <img
           src={src}
           alt={"Miniatura de " + item.title}
-          loading="lazy"
+          loading={prioritize ? "eager" : "lazy"}
           decoding="async"
-          fetchPriority="low"
+          fetchPriority={prioritize ? "high" : "low"}
           onError={() => {
             if (primaryImage && fallbackImage && !usingFallback) {
               setUsingFallback(true);
@@ -630,11 +630,11 @@ export default function CreatorStudioHome() {
                 </div>
               ) : (
                 <div className="divide-y divide-[#2b302c]">
-                  {pageItems.map((item) => (
+                  {pageItems.map((item, index) => (
                     <article key={item.id} className="group grid grid-cols-[minmax(330px,2fr)_135px_175px_145px_125px_105px] items-center gap-4 px-4 py-3.5 transition-colors hover:bg-[#181b19]">
                       <div className="flex min-w-0 items-center gap-4">
                         <div className="h-[66px] w-[116px] shrink-0 overflow-hidden rounded-md bg-[#252a26]">
-                          <ContentThumbnail item={item} />
+                          <ContentThumbnail item={item} prioritize={index < 5} />
                         </div>
                         <div className="min-w-0">
                           <h3 className="truncate text-[12px] font-semibold text-[#e7ebe8]">{item.title}</h3>

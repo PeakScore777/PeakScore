@@ -52,8 +52,8 @@ const creatorVideos = read("../components/creator/CreatorChannelVideos.tsx");
 test("Creator videos use the modular color cube and only show loading cards for real videos", () => {
   assert.match(creatorVideos, /ModularCubeLoader/);
   assert.match(creatorVideos, /const \[contentLoadingCount, setContentLoadingCount\] = useState<number \| null>\(null\)/);
-  assert.match(creatorVideos, /const currentVideoCount = totalFreeVideos > CAROUSEL_ARROW_THRESHOLD/);
-  assert.match(creatorVideos, /setContentLoadingCount\(currentVideoCount\)/);
+  assert.match(creatorVideos, /const visibleCount = Math.min\(ITEMS_PER_CAROUSEL_PAGE, Math.max\(0, total - offset\)\)/);
+  assert.match(creatorVideos, /setContentLoadingCount\(result.visibleCount\)/);
   assert.match(creatorVideos, /Array\.from\(\{ length: contentLoadingCount \}/);
   assert.doesNotMatch(creatorVideos, /\[0, 1, 2, 3, 4\]\.map\(\(key\) => \([\s\S]*?Cargando vídeos/);
   assert.match(creatorVideos, /contentTotal - contentPage \* ITEMS_PER_CAROUSEL_PAGE/);
@@ -91,4 +91,12 @@ test("una miniatura lenta puede aparecer después del límite visual de 2,5 segu
   assert.match(creatorVideos, /\{displayedImageUrl \? \(/);
   assert.doesNotMatch(creatorVideos, /displayedImageUrl && !thumbnailTimedOut/);
   assert.match(creatorVideos, /!imageLoaded && !thumbnailTimedOut/);
+});
+
+test("Creator pagina por separado las secciones gratuitas y Premium de cinco en cinco", () => {
+  assert.match(creatorVideos, /fetchCreatorChannelVideos\(userId, "free", contentPage\)/);
+  assert.match(creatorVideos, /fetchCreatorChannelVideos\(ownerId, "premium", premiumContentPage\)/);
+  assert.match(creatorVideos, /premiumContentTotal - premiumContentPage \* ITEMS_PER_CAROUSEL_PAGE/);
+  assert.match(creatorVideos, /premiumMaterialTotal - premiumMaterialPage \* ITEMS_PER_CAROUSEL_PAGE/);
+  assert.match(creatorVideos, /Ver más materiales Premium/);
 });

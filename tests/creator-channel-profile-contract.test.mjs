@@ -168,6 +168,14 @@ test("los botones administran vídeos y material desde la lista de publicaciones
   assert.match(manager, /initialFilter = "all"/);
   assert.match(manager, /requestAnimationFrame\(\(\) => \{/);
   assert.match(videos, /requestAnimationFrame\(\(\) => \{/);
+  assert.match(videos, /ModularCubeLoader/);
+  assert.match(videos, /const \[contentLoadingCount, setContentLoadingCount\] = useState\(0\)/);
+  assert.match(videos, /Array\.from\(\{ length: contentLoadingCount \}/);
+  assert.match(videos, /thumbnailVisible && !imageLoaded && !thumbnailTimedOut/);
+  assert.match(videos, /Date\.now\(\) \+ 2500/);
+  assert.match(videos, /setThumbnailTimedOut\(true\)/);
+  assert.match(videos, /timeoutId = window\.setTimeout\(\(\) => \{[\s\S]*?setCoverState\("error"\)[\s\S]*?\}, 2500\)/);
+  assert.doesNotMatch(videos, /Cargando portadas de documentos/);
   assert.match(profile, /<Image[\s\S]*?profile\?\.profile_banner_url/);
   assert.match(profile, /group\/banner relative block/);
   assert.match(profile, /onClick=\{\(event\) => openAssetMenu\(event, "banner"\)\}/);

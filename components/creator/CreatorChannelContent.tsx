@@ -251,24 +251,26 @@ export default function CreatorChannelContent({ initialFilter = "all" }: { initi
     <main className="min-h-[calc(100dvh-76px)] bg-transparent text-[#f1f3f1]">
         <section className="min-w-0 px-4 py-6 sm:px-7 lg:px-9 lg:py-8">
           <div className="mx-auto max-w-[1500px]">
-            <header className="flex flex-wrap items-center justify-between gap-4">
-              <div>
-                <h1 className="mt-1 text-[26px] font-extrabold tracking-[-.04em] sm:text-[30px]">Contenido del canal</h1>
-                <p className="mt-1 text-sm text-[#969e98]">Gestiona tus cursos y materiales para estudiantes.</p>
-              </div>
-              <div className="flex flex-wrap items-center gap-2">
-                <button type="button" onClick={() => openCreator("material")} className="inline-flex min-h-10 items-center gap-2 rounded-full border border-[#414743] bg-transparent px-4 text-xs font-semibold text-[#e0e5e1] transition-colors hover:bg-[#202421]">
-                  <FileText className="h-4 w-4" strokeWidth={1.8} />
-                  Subir material
-                </button>
-                <button type="button" onClick={() => openCreator("course")} className="inline-flex min-h-10 items-center gap-2 rounded-full bg-[#f1f3f1] px-4 text-xs font-bold text-[#202421] transition-colors hover:bg-white">
-                  <Clapperboard className="h-4 w-4" strokeWidth={1.8} />
-                  Crear curso
-                </button>
-              </div>
-            </header>
+            {filter !== "material" && (
+              <header className="flex flex-wrap items-center justify-between gap-4">
+                <div>
+                  <h1 className="mt-1 text-[26px] font-extrabold tracking-[-.04em] sm:text-[30px]">Contenido del canal</h1>
+                  <p className="mt-1 text-sm text-[#969e98]">Gestiona tus cursos y materiales para estudiantes.</p>
+                </div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <button type="button" onClick={() => openCreator("material")} className="inline-flex min-h-10 items-center gap-2 rounded-full border border-[#414743] bg-transparent px-4 text-xs font-semibold text-[#e0e5e1] transition-colors hover:bg-[#202421]">
+                    <FileText className="h-4 w-4" strokeWidth={1.8} />
+                    Subir material
+                  </button>
+                  <button type="button" onClick={() => openCreator("course")} className="inline-flex min-h-10 items-center gap-2 rounded-full bg-[#f1f3f1] px-4 text-xs font-bold text-[#202421] transition-colors hover:bg-white">
+                    <Clapperboard className="h-4 w-4" strokeWidth={1.8} />
+                    Crear curso
+                  </button>
+                </div>
+              </header>
+            )}
 
-            <div className="mt-7 border-b border-[#343937]">
+            <div className={(filter === "material" ? "mt-0" : "mt-7") + " border-b border-[#343937]"}>
               <div className="-mb-px flex max-w-full gap-7 overflow-x-auto">
                 {FILTERS.map((item) => (
                   <button
@@ -372,6 +374,7 @@ export default function CreatorChannelContent({ initialFilter = "all" }: { initi
               </div>
             )}
 
+            {filter !== "material" && (
             <div className="mt-1 overflow-x-auto">
               <div className="min-w-[940px]">
                 <div className="grid grid-cols-[minmax(340px,2.1fr)_135px_180px_145px_130px_120px] items-center gap-4 border-b border-[#343937] px-4 py-3 text-[10px] font-semibold text-[#a5ada7]">
@@ -480,6 +483,7 @@ export default function CreatorChannelContent({ initialFilter = "all" }: { initi
                   <button type="button" onClick={() => setPage(pageCount - 1)} disabled={safePage >= pageCount - 1} aria-label="Última página" className="rounded p-2 hover:bg-[#252a26] disabled:opacity-30"><ArrowRight className="h-3.5 w-3.5" /></button>
                 </div>
               </div>
+            )}
             )}
           </div>
         </section>

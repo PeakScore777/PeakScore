@@ -845,7 +845,25 @@ export default function CreatorChannelVideos({
   const [premiumContentPageCount, setPremiumContentPageCount] = useState(1);
   const [premiumContentTotal, setPremiumContentTotal] = useState(0);
   const [premiumContentLoadingCount, setPremiumContentLoadingCount] = useState<number | null>(null);
+  const [materialRefreshKey, setMaterialRefreshKey] = useState(0);
   const [activeDocument, setActiveDocument] = useState<ChannelDocument | null>(null);
+  useEffect(() => {
+    if (!managementMode) return;
+    const refreshMaterials = () => {
+      setMaterialRefreshKey((value) => value + 1);
+      setMaterialPage(1);
+      setPremiumMaterialPage(1);
+      setDocuments([]);
+      setFreePublishedMaterials([]);
+      setPremiumMaterials([]);
+      setDocumentLoading(true);
+      setFreePublishedMaterialLoading(true);
+      setPremiumMaterialLoading(true);
+    };
+    window.addEventListener("peakscore:creator-materials-refresh", refreshMaterials);
+    return () => window.removeEventListener("peakscore:creator-materials-refresh", refreshMaterials);
+  }, [managementMode]);
+
   const documentViewerScrollRef = useRef<HTMLDivElement>(null);
   const activeDocumentIdRef = useRef<string | null>(null);
 
@@ -915,6 +933,7 @@ export default function CreatorChannelVideos({
       setLoading(false);
       setPremiumContentLoading(false);
       setDocumentLoading(false);
+      setFreePublishedMaterialLoading(false);
       setPremiumMaterialLoading(false);
       return;
     }
@@ -1053,7 +1072,7 @@ export default function CreatorChannelVideos({
     return () => {
       cancelled = true;
     };
-  }, [ownerId, materialPage]);
+  }, [ownerId, materialPage, materialRefreshKey]);
 
   useEffect(() => {
     if (!ownerId) return;
@@ -1238,7 +1257,7 @@ export default function CreatorChannelVideos({
     return () => {
       cancelled = true;
     };
-  }, [ownerId, premiumMaterialPage]);
+  }, [ownerId, premiumMaterialPage, materialRefreshKey]);
 
   const pageDocuments = documents;
 
@@ -1366,7 +1385,7 @@ export default function CreatorChannelVideos({
               {!documentError && !freePublishedMaterialError && !premiumMaterialError && documentTotal === 0 && freePublishedMaterialTotal === 0 && premiumMaterialTotal === 0 && (
                 <div className="flex min-h-[260px] flex-col items-center justify-center px-5 text-center">
                   <h2 className="text-base font-bold text-[#e5e9e5]">Todavía no hay documentos</h2>
-                  <p className="mt-2 text-sm text-[#8d968f]">Los documentos que subas a tu Drive aparecerán aquí.</p>
+                  <p className="mt-2 text-sm text-[#8d968f]">Los documentos que subas aparecerán aquí.</p>
                 </div>
               )}
             </div>

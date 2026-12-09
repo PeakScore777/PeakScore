@@ -92,6 +92,8 @@ export default function CreatorCommentsManager({ item, onClose }: Props) {
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editingBody, setEditingBody] = useState("");
   const [savingEdit, setSavingEdit] = useState(false);
+  const [commentToDelete, setCommentToDelete] = useState<CommentRow | null>(null);
+  const [deletingComment, setDeletingComment] = useState(false);
 
   const reactionStatsRef = useRef<Map<string, CommentReactionStats>>(new Map());
   const reactionQueuesRef = useRef<Map<string, Promise<void>>>(new Map());
@@ -168,7 +170,7 @@ export default function CreatorCommentsManager({ item, onClose }: Props) {
     const textarea = replyTextareaRef.current;
     if (!textarea) return;
     textarea.style.height = "auto";
-    textarea.style.height = Math.min(Math.max(textarea.scrollHeight, 32), 120) + "px";
+    textarea.style.height = Math.max(textarea.scrollHeight, 32) + "px";
   }, [replyText, replyTo]);
 
   useEffect(() => {
@@ -210,6 +212,9 @@ export default function CreatorCommentsManager({ item, onClose }: Props) {
       const parent = comment.parent_id as string;
       map.set(parent, [...(map.get(parent) ?? []), comment]);
     });
+    map.forEach((children) => children.sort(
+      (a, b) => new Date(a.created_at).getTime() - new Date(b.created_at).getTime(),
+    ));
     return map;
   }, [comments]);
 
@@ -338,10 +343,16 @@ export default function CreatorCommentsManager({ item, onClose }: Props) {
     })));
   }
 
-  async function deleteComment(comment: CommentRow) {
+  function deleteComment(comment: CommentRow) {
     setOpenMenuId(null);
-    if (!window.confirm("¿Eliminar este comentario del vídeo y sus respuestas?")) return;
-    setBusyCommentId(comment.id);
+    setCommentToDelete(comment);
+  }
+
+  async function confirmDeleteComment() {
+    const comment = commentToDelete;
+    if (!comment || deletingComment) return;
+
+    setDeletingComment(true);
     setLoadError("");
     try {
       const { data, error } = await supabase
@@ -351,6 +362,8 @@ export default function CreatorCommentsManager({ item, onClose }: Props) {
         .eq("content_id", item.id)
         .select("id");
       if (error || !data?.length) throw error ?? new Error("No se pudo eliminar el comentario.");
+
+      setCommentToDelete(null);
       if (editingId === comment.id) {
         setEditingId(null);
         setEditingBody("");
@@ -359,16 +372,18 @@ export default function CreatorCommentsManager({ item, onClose }: Props) {
     } catch (error) {
       setLoadError(error instanceof Error ? error.message : "No se pudo eliminar el comentario.");
     } finally {
-      setBusyCommentId(null);
+      setDeletingComment(false);
     }
   }
 
-  function renderComment(comment: CommentRow, isReply = false): ReactNode {
+  function renderComment(comment: CommentRow, depth = 0): ReactNode {
     const author = names.get(comment.user_id) ?? (comment.user_id === currentUserId ? "Tú" : "Usuario");
     const isOwnComment = comment.user_id === currentUserId;
     const stats = reactionStats.get(comment.id) ?? { likes: 0, dislikes: 0, reaction: null };
+    const children = childrenByParent.get(comment.id) ?? [];
+    const atMaxDepth = depth >= 3;
     return (
-      <article key={comment.id} className={isReply ? "ml-10 border-l border-[#383838] pl-4" : "py-5"}>
+      <article key={comment.id} className={depth === 1 ? "ml-11 sm:ml-[52px]" : "py-5"}>
         <div className="flex items-start gap-3">
           <div className="flex size-9 shrink-0 items-center justify-center rounded-full border border-[#484848] bg-[#1b1b1b] text-[10px] font-extrabold text-[#d4ddd5]">
             {initials(author)}
@@ -436,29 +451,27 @@ export default function CreatorCommentsManager({ item, onClose }: Props) {
                       </button>
                     )}
                     <button type="button" onClick={() => void deleteComment(comment)} disabled={busyCommentId === comment.id}
-                      className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-[11px] font-semibold text-[#dedede] transition-colors hover:bg-white/10 disabled:opacity-40">
+                      className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-[11px] font-semibold text-[#ef8585] transition-colors hover:bg-white/10 hover:text-white disabled:opacity-40">
                       <Trash2 className="h-3.5 w-3.5" /> Eliminar comentario
                     </button>
                   </div>
                 )}
               </div>
 
-              {!isReply && (
-                <>
-                  <button type="button" onClick={() => { setReplyTo(replyTo === comment.id ? null : comment.id); setReplyText(""); }} className="inline-flex items-center gap-1.5 text-[10px] font-semibold text-[#d0d0d0] transition-colors hover:text-white">
-                    <Reply className="h-3.5 w-3.5" /> Responder
-                  </button>
-                  <button type="button" onClick={() => void moderateComment(comment, { is_hidden: !comment.is_hidden })} disabled={busyCommentId === comment.id} className="inline-flex items-center gap-1.5 text-[10px] font-semibold text-[#c3c3c3] transition-colors hover:text-white disabled:opacity-40">
-                    {comment.is_hidden ? <Eye className="h-3.5 w-3.5" /> : <EyeOff className="h-3.5 w-3.5" />}
-                    {comment.is_hidden ? "Mostrar" : "Ocultar"}
-                  </button>
-                </>
+              {!atMaxDepth && (
+                <button type="button" onClick={() => { setReplyTo(replyTo === comment.id ? null : comment.id); setReplyText(""); }} className="inline-flex items-center gap-1.5 text-[10px] font-semibold text-[#d0d0d0] transition-colors hover:text-white">
+                  <Reply className="h-3.5 w-3.5" /> Responder
+                </button>
               )}
+              <button type="button" onClick={() => void moderateComment(comment, { is_hidden: !comment.is_hidden })} disabled={busyCommentId === comment.id} className="inline-flex items-center gap-1.5 text-[10px] font-semibold text-[#c3c3c3] transition-colors hover:text-white disabled:opacity-40">
+                {comment.is_hidden ? <Eye className="h-3.5 w-3.5" /> : <EyeOff className="h-3.5 w-3.5" />}
+                {comment.is_hidden ? "Mostrar" : "Ocultar"}
+              </button>
             </div>
 
-            {!isReply && replyTo === comment.id && (
+            {replyTo === comment.id && (
               <div className="mt-2">
-                <textarea ref={replyTextareaRef} id={"creator-comment-reply-" + comment.id} value={replyText} onChange={(event) => setReplyText(event.target.value.slice(0, 2000))} rows={1} placeholder="Escribe una respuesta clara y respetuosa..." className="mt-0.5 min-h-[32px] max-h-[120px] w-full resize-none overflow-y-auto border-0 border-b border-[#424242] bg-transparent px-0 pt-0 pb-1 text-xs leading-5 text-white outline-none placeholder:text-[#888888] focus:border-[#a0a0a0]" />
+                <textarea ref={replyTextareaRef} id={"creator-comment-reply-" + comment.id} value={replyText} onChange={(event) => setReplyText(event.target.value.slice(0, 2000))} rows={1} placeholder="Escribe una respuesta clara y respetuosa..." className="mt-0.5 min-h-[32px] w-full resize-none overflow-hidden border-0 border-b border-[#424242] bg-transparent px-0 pt-0 pb-1 text-xs leading-5 text-white outline-none placeholder:text-[#888888] focus:border-[#a0a0a0]" />
                 <div className="mt-2 flex justify-end gap-2">
                   <button type="button" onClick={() => setReplyTo(null)} className="h-8 rounded-full px-3 text-[10px] font-semibold text-[#aab5ab] hover:bg-white/5">Cancelar</button>
                   <button type="button" onClick={() => void submitReply(comment.id)} disabled={!replyText.trim() || sendingReply} className="inline-flex h-8 items-center rounded-full bg-white px-4 text-[10px] font-bold text-[#151815] hover:bg-[#e8ece8] disabled:opacity-40">
@@ -468,9 +481,9 @@ export default function CreatorCommentsManager({ item, onClose }: Props) {
               </div>
             )}
 
-            {!isReply && (childrenByParent.get(comment.id) ?? []).map((child) => (
+            {children.map((child) => (
               <div key={child.id} className="mt-4">
-                {renderComment(child, true)}
+                {renderComment(child, depth + 1)}
               </div>
             ))}
           </div>
@@ -536,6 +549,61 @@ export default function CreatorCommentsManager({ item, onClose }: Props) {
             </div>
           )}
         </div>
+
+      {commentToDelete && (
+        <div
+          className="fixed inset-0 z-[10030] flex items-center justify-center bg-black/80 px-4 py-6 backdrop-blur-[3px]"
+          onMouseDown={(event) => {
+            if (event.target === event.currentTarget && !deletingComment) setCommentToDelete(null);
+          }}
+        >
+          <section
+            role="alertdialog"
+            aria-modal="true"
+            aria-labelledby="creator-delete-comment-title"
+            aria-describedby="creator-delete-comment-description"
+            className="relative w-full max-w-[560px] rounded-[24px] border border-[#363636] bg-[#0b0b0b] px-5 pb-6 pt-7 text-[#f1f1f1] shadow-[0_28px_90px_rgba(0,0,0,.78)] sm:px-8 sm:pb-7 sm:pt-8"
+          >
+            <button
+              type="button"
+              aria-label="Cerrar confirmación"
+              disabled={deletingComment}
+              onClick={() => setCommentToDelete(null)}
+              className="absolute right-4 top-4 flex size-8 items-center justify-center rounded-lg text-[#9a9a9a] transition-colors hover:bg-[#242424] hover:text-white disabled:opacity-40"
+            >
+              <X className="h-5 w-5" />
+            </button>
+
+            <h2 id="creator-delete-comment-title" className="max-w-[470px] pr-8 text-[23px] font-extrabold leading-[1.2] tracking-[-.025em] sm:text-[27px]">
+              ¿De verdad quieres eliminar este comentario?
+            </h2>
+            <p id="creator-delete-comment-description" className="mt-4 max-w-[480px] text-[14px] leading-6 text-[#a4a4a4] sm:text-[16px] sm:leading-7">
+              Se eliminará el comentario y todas sus respuestas. No podrás recuperarlos después.
+            </p>
+
+            <div className="mt-6 flex flex-col items-stretch justify-end gap-2 sm:flex-row sm:items-center sm:gap-3">
+              <button
+                type="button"
+                disabled={deletingComment}
+                onClick={() => void confirmDeleteComment()}
+                className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-full bg-[#ff5360] px-5 text-[13px] font-extrabold text-white shadow-[0_8px_18px_rgba(255,83,96,.18)] transition hover:bg-[#ef4653] disabled:cursor-not-allowed disabled:opacity-65 sm:min-w-[170px] sm:text-[14px]"
+              >
+                {deletingComment ? <LoaderCircle className="size-5 animate-spin" /> : null}
+                {deletingComment ? "Eliminando..." : "Borrar comentario"}
+              </button>
+              <button
+                type="button"
+                disabled={deletingComment}
+                onClick={() => setCommentToDelete(null)}
+                className="inline-flex min-h-[44px] items-center justify-center rounded-full border border-[#3a3a3a] bg-[#171717] px-5 text-[13px] font-extrabold text-white transition hover:bg-[#242424] disabled:cursor-not-allowed disabled:opacity-55 sm:min-w-[140px] sm:text-[14px]"
+              >
+                Cancelar
+              </button>
+            </div>
+          </section>
+        </div>
+      )}
+
         <footer className="flex shrink-0 items-center justify-end border-t border-[#292929] bg-[#080808] px-5 py-3 sm:px-7">
           <button type="button" onClick={onClose} className="h-9 rounded-full bg-white px-5 text-xs font-bold text-[#151515] transition-colors hover:bg-[#e8e8e8]">Cerrar</button>
         </footer>

@@ -588,7 +588,7 @@ export default function CreatorContentComments({
                       <MoreVertical className="h-4 w-4" />
                     </button>
                     {openMenuId === comment.id && (
-                      <div className="absolute right-0 top-8 z-30 min-w-[176px] overflow-hidden rounded-xl border border-[#dedede] bg-white p-1.5 shadow-[0_12px_32px_rgba(0,0,0,.14)]">
+                      <div className="absolute right-2 top-6 z-30 min-w-[190px] max-w-[calc(100vw-2rem)] overflow-hidden rounded-xl border border-[#dedede] bg-white p-1.5 shadow-[0_12px_32px_rgba(0,0,0,.14)]">
                         {canEdit && (
                           <button type="button" onClick={() => { setEditingId(comment.id); setEditingBody(comment.body); setEditEmojiOpen(false); setOpenMenuId(null); }}
                             className="flex w-full items-center gap-2 rounded-lg px-3 py-2.5 text-left text-xs font-medium text-[#333] hover:bg-[#f1f1f1]">
@@ -844,31 +844,31 @@ export default function CreatorContentComments({
             aria-modal="true"
             aria-labelledby="delete-own-comment-title"
             aria-describedby="delete-own-comment-description"
-            className="relative w-full max-w-[700px] rounded-[28px] bg-white px-6 pb-7 pt-8 text-[#202124] shadow-[0_24px_80px_rgba(0,0,0,.18)] sm:px-12 sm:pb-10 sm:pt-11"
+            className="relative w-full max-w-[610px] rounded-[24px] bg-white px-5 pb-6 pt-7 text-[#202124] shadow-[0_24px_80px_rgba(0,0,0,.18)] sm:px-9 sm:pb-8 sm:pt-8"
           >
             <button
               type="button"
               aria-label="Cerrar confirmación"
               disabled={deletingComment}
               onClick={() => setCommentToDelete(null)}
-              className="absolute right-5 top-5 flex size-8 items-center justify-center rounded-full text-[#858585] transition-colors hover:bg-[#f1f1f1] hover:text-[#333] disabled:opacity-40 sm:right-6 sm:top-6"
+              className="absolute right-4 top-4 flex size-7 items-center justify-center rounded-full text-[#858585] transition-colors hover:bg-[#f1f1f1] hover:text-[#333] disabled:opacity-40 sm:right-5 sm:top-5"
             >
               <span aria-hidden="true" className="text-[27px] font-light leading-none">×</span>
             </button>
 
-            <h2 id="delete-own-comment-title" className="max-w-[570px] pr-7 text-[25px] font-extrabold leading-[1.2] tracking-[-.025em] sm:text-[34px]">
+            <h2 id="delete-own-comment-title" className="max-w-[500px] pr-7 text-[22px] font-extrabold leading-[1.2] tracking-[-.025em] sm:text-[28px]">
               ¿De verdad quieres eliminar tu comentario?
             </h2>
-            <p id="delete-own-comment-description" className="mt-5 max-w-[600px] text-[15px] leading-7 text-[#777b80] sm:text-[20px] sm:leading-[1.65]">
+            <p id="delete-own-comment-description" className="mt-4 max-w-[520px] text-[14px] leading-6 text-[#777b80] sm:text-[17px] sm:leading-7">
               Esto eliminará tu comentario y sus respuestas. No podrás recuperarlo después.
             </p>
 
-            <div className="mt-8 flex flex-col items-stretch justify-end gap-3 sm:mt-9 sm:flex-row sm:items-center sm:gap-4">
+            <div className="mt-6 flex flex-col items-stretch justify-end gap-2.5 sm:mt-7 sm:flex-row sm:items-center sm:gap-3">
               <button
                 type="button"
                 disabled={deletingComment}
                 onClick={() => void confirmDeleteOwnComment()}
-                className="inline-flex min-h-[58px] items-center justify-center gap-2 rounded-full bg-[#ff5360] px-8 text-[15px] font-extrabold text-white shadow-[0_8px_18px_rgba(255,83,96,.18)] transition hover:bg-[#ef4653] disabled:cursor-not-allowed disabled:opacity-65 sm:min-w-[220px] sm:text-[18px]"
+                className="inline-flex min-h-[50px] items-center justify-center gap-2 rounded-full bg-[#ff5360] px-6 text-[14px] font-extrabold text-white shadow-[0_8px_18px_rgba(255,83,96,.18)] transition hover:bg-[#ef4653] disabled:cursor-not-allowed disabled:opacity-65 sm:min-w-[190px] sm:text-[16px]"
               >
                 {deletingComment ? <LoaderCircle className="size-5 animate-spin" /> : null}
                 {deletingComment ? "Eliminando..." : "Borrar comentario"}
@@ -877,7 +877,7 @@ export default function CreatorContentComments({
                 type="button"
                 disabled={deletingComment}
                 onClick={() => setCommentToDelete(null)}
-                className="inline-flex min-h-[58px] items-center justify-center rounded-full bg-[#12aee0] px-8 text-[15px] font-extrabold text-white shadow-[0_8px_18px_rgba(18,174,224,.18)] transition hover:bg-[#079dcc] disabled:cursor-not-allowed disabled:opacity-55 sm:min-w-[185px] sm:text-[18px]"
+                className="inline-flex min-h-[50px] items-center justify-center rounded-full bg-[#12aee0] px-6 text-[14px] font-extrabold text-white shadow-[0_8px_18px_rgba(18,174,224,.18)] transition hover:bg-[#079dcc] disabled:cursor-not-allowed disabled:opacity-55 sm:min-w-[160px] sm:text-[16px]"
               >
                 Cancelar
               </button>

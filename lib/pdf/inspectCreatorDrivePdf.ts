@@ -24,7 +24,7 @@ export interface CreatorDrivePdfInspection {
   savingsPercent: number;
   pageCount: number;
   optimized: boolean;
-  reason: "compressed" | "already_optimized" | "signed" | "interactive_form" | "color_managed" | "optimization_failed";
+  reason: "compressed" | "already_optimized" | "signed" | "interactive_form" | "color_managed" | "tagged_document" | "optimization_failed";
 }
 
 type PdfJsDocument = Awaited<ReturnType<typeof pdfjsLib.getDocument>["promise"]>;
@@ -166,8 +166,14 @@ export async function inspectAndOptimizeCreatorDrivePdf(
   // These documents rely on embedded color-management/output-intent data.
   // The optimizer's structural rewrite can remove or replace those profiles,
   // so retain these PDFs byte-for-byte to avoid any color-fidelity change.
-  if (/\/ICCBased\b|\/OutputIntents\b|pdfaid:/i.test(inputText)) {
+  if (/\/ICCBased\b|\/OutputIntents\b|\/DeviceCMYK\b|pdfaid:/i.test(inputText)) {
     return unchangedResult(input, pageCount, "color_managed");
+  }
+
+  // qpdf-compress removes the PDF structure tree. Keep tagged PDFs untouched
+  // so screen-reader reading order and accessibility metadata remain intact.
+  if (/\/StructTreeRoot\b|\/StructParents\b/i.test(inputText)) {
+    return unchangedResult(input, pageCount, "tagged_document");
   }
 
   try {

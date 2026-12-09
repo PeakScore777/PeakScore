@@ -88,17 +88,17 @@ function DriveFolderIcon({ color, size = "h-5 w-5" }: { color: string; size?: st
 
 function PdfFileIcon() {
   return (
-    <svg aria-hidden="true" viewBox="0 0 37 32" className="h-8 w-[37px] shrink-0">
-      <rect x="1" y="4" width="35" height="24" rx="3.5" fill="#ef4444" />
+    <svg aria-hidden="true" viewBox="0 0 32 32" className="h-8 w-8 shrink-0">
+      <rect x="1" y="1" width="30" height="30" rx="4" fill="#ef4444" />
       <text
-        x="18.5"
-        y="20"
+        x="16"
+        y="19"
         textAnchor="middle"
         fill="#ffffff"
-        fontSize="9"
+        fontSize="8"
         fontWeight="800"
         fontFamily="Arial, sans-serif"
-        letterSpacing="-.25"
+        letterSpacing="-.2"
       >
         PDF
       </text>
@@ -254,6 +254,12 @@ export default function CreatorDrive() {
     if (!userId || creatingFolder || folderName.trim().length < 1 || folderName.trim().length > 60) return;
     setCreatingFolder(true);
     setError("");
+
+    if (!editingFolderId && folderParentId && !nestedFoldersSupported) {
+      setError("No se pudo crear la minicarpeta. Recarga la biblioteca e inténtalo de nuevo.");
+      setCreatingFolder(false);
+      return;
+    }
 
     if (editingFolderId) {
       const { data, error: updateError } = await supabase
@@ -572,7 +578,7 @@ export default function CreatorDrive() {
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-t-[22px] border-b border-[#2b2b2b] px-4 py-4 sm:px-5">
         <h2 id="creator-drive-title" className="text-lg font-extrabold tracking-[-.025em] text-white">Biblioteca de documentos</h2>
         <div className="flex items-center gap-2">
-          {selectedFolderId && nestedFoldersSupported && (
+          {selectedFolderId && (
             <button
               type="button"
               onClick={() => openCreateFolder(selectedFolderId)}
@@ -665,7 +671,7 @@ export default function CreatorDrive() {
           ) : hasMainContent ? (
             <div className="w-full overflow-x-auto">
               <div className="min-w-[760px] bg-[#0d0d0d] text-[#f1f3f1]">
-                <div className="grid grid-cols-[minmax(0,1fr)_100px_170px_110px_76px] items-center gap-3 border-b border-[#303030] bg-[#111111] px-4 py-3 text-[10px] font-semibold text-[#aab2ac]">
+                <div className="grid grid-cols-[minmax(0,1fr)_100px_170px_110px_76px] items-center gap-3 border-b border-[#303030] bg-transparent px-4 py-3 text-[10px] font-semibold text-[#aab2ac]">
                   <span>Nombre</span>
                   <span className="text-center">Tipo</span>
                   <span>Fecha de modificación</span>

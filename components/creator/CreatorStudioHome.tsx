@@ -28,6 +28,8 @@ import { useCreatorStudio } from "./CreatorStudioContext";
 import CreatorStudioDropdown from "./CreatorStudioDropdown";
 import CreatorPublicationEditor from "./CreatorPublicationEditor";
 import CreatorCommentsManager from "./CreatorCommentsManager";
+import CreatorTeacherProfile from "./CreatorTeacherProfile";
+import CreatorDrive from "./CreatorDrive";
 
 type PublicationStatus = "draft" | "private" | "scheduled" | "published" | "pending_review" | "rejected";
 type ContentFilter = "all" | "course" | "material" | "draft" | "private" | "pending" | "scheduled" | "published";
@@ -693,7 +695,10 @@ export default function CreatorStudioHome() {
       <main className="min-h-[calc(100dvh-76px)] bg-transparent text-[#f1f3f1]">
       <section className="px-4 py-6 sm:px-7 lg:px-9 lg:py-8">
         <div className="mx-auto max-w-[1500px]">
-          <header className="flex flex-wrap items-end justify-between gap-4">
+          <CreatorTeacherProfile />
+          <CreatorDrive />
+
+          <header className="mt-9 flex flex-wrap items-end justify-between gap-4">
             <div>
               <h1 className="mt-1 text-[27px] font-extrabold tracking-[-.04em] sm:text-[30px]">Mis publicaciones</h1>
             </div>

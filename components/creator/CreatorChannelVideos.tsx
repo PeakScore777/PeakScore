@@ -291,6 +291,7 @@ export default function CreatorChannelVideos() {
 
       return {
         ...row,
+        content_type: "course" as const,
         thumbnail_url: thumbnailUrl,
         fallback_video_url: !thumbnailPath && videoPath ? signedVideoByPath.get(videoPath) ?? null : null,
         view_count: metricByContent.get(row.id) ?? 0,
@@ -354,7 +355,7 @@ export default function CreatorChannelVideos() {
           </div>
         ) : (
           <div className="grid grid-cols-1 gap-x-5 gap-y-8 sm:grid-cols-2 xl:grid-cols-3">
-            {visibleItems.map((item, index) => (
+            {visibleItems.map((item) => (
               <Link
                 key={item.id}
                 href={"/explorador/" + item.id}

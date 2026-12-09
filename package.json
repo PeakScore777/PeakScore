@@ -83,7 +83,8 @@
     "yet-another-react-lightbox": "^3.32.2",
     "@livekit/track-processors": "0.9.0",
     "tus-js-client": "4.3.1",
-    "mediabunny": "1.66.5"
+    "mediabunny": "1.66.5",
+    "pdf-lib": "^1.17.1"
   },
   "devDependencies": {
     "@tailwindcss/postcss": "^4",

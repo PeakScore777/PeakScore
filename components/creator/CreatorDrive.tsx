@@ -347,7 +347,7 @@ export default function CreatorDrive() {
     }
 
     if (!editingFolderId && folderParentId && folders.filter((folder) => folder.parent_id === folderParentId).length >= 5) {
-      setError("Cada carpeta puede contener como máximo cinco minicarpeta.");
+      setError("Cada carpeta puede contener como máximo cinco minicarpetas.");
       setCreatingFolder(false);
       return;
     }
@@ -620,7 +620,6 @@ export default function CreatorDrive() {
       const filename = safeStorageFilename(file.name);
       const objectPath = userId + "/" + fileId + "/" + filename;
       let inserted = false;
-      let uploadedToStorage = false;
       let uploadInspectController: AbortController | null = null;
 
       try {
@@ -629,7 +628,7 @@ export default function CreatorDrive() {
         // and rewrites the object table when a smaller result is possible.
         setUploadStage("Revisando seguridad y optimizando PDF…");
         setUploadProgress("Analizando " + file.name + "…");
-        uploadInspectController = new AbortController();
+        const uploadInspectController = new AbortController();
         uploadInspectAbortRef.current = uploadInspectController;
         const inspectionForm = new FormData();
         inspectionForm.append("file", file);
@@ -712,7 +711,6 @@ export default function CreatorDrive() {
           },
         );
         uploadRequestRef.current = null;
-        uploadedToStorage = true;
 
         if (uploadCancelledRef.current) {
           wasCancelled = true;
@@ -749,10 +747,10 @@ export default function CreatorDrive() {
         const aborted = uploadCancelledRef.current
           || (uploadError instanceof DOMException && uploadError.name === "AbortError");
 
-        if (uploadedToStorage || aborted) {
-          await supabase.storage.from("creator-drive").remove([objectPath]).catch(() => undefined);
-        }
         if (inserted) {
+          // An interrupted XHR can leave an object on Storage even if the
+          // browser never received its success response. Always clean the path.
+          await supabase.storage.from("creator-drive").remove([objectPath]).catch(() => undefined);
           await supabase.from("creator_drive_files").delete().eq("id", fileId).eq("owner_id", userId);
         }
 
@@ -921,7 +919,7 @@ export default function CreatorDrive() {
                 type="button"
                 onClick={() => openCreateFolder(selectedFolderId)}
                 disabled={!selectedFolder || childFolderLimitReached}
-                title={childFolderLimitReached ? "Esta carpeta ya tiene sus cinco minicarpeta" : "Crear una minicarpeta dentro de esta ubicación"}
+                title={childFolderLimitReached ? "Esta carpeta ya tiene sus cinco minicarpetas" : "Crear una minicarpeta dentro de esta ubicación"}
                 className="inline-flex h-10 items-center justify-center gap-2 rounded-full border border-[#414141] px-4 text-xs font-bold text-[#e1e5e1] transition hover:bg-white/[.06] disabled:cursor-not-allowed disabled:opacity-40"
               >
                 <Plus className="h-4 w-4 text-[#f28b4b]" /> Crear minicarpeta

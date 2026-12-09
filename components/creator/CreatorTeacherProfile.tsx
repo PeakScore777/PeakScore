@@ -275,9 +275,9 @@ export default function CreatorTeacherProfile() {
   const assetBusy = Boolean(uploadingAsset || deletingAsset);
 
   return (
-    <section className="mb-8 overflow-hidden rounded-[24px] border border-[#2d2d2d] bg-[#0c0c0c]" aria-labelledby="creator-teacher-profile-title">
+    <>
       <div
-        className="relative aspect-[5/1] min-h-[118px] max-h-[245px] w-full cursor-context-menu overflow-hidden bg-[radial-gradient(ellipse_at_50%_0%,#303030_0%,#171717_48%,#090909_100%)] sm:aspect-[6/1]"
+        className="relative aspect-[5/1] min-h-[118px] max-h-[245px] w-full cursor-context-menu overflow-hidden rounded-[24px] border border-[#2d2d2d] bg-[radial-gradient(ellipse_at_50%_0%,#303030_0%,#171717_48%,#090909_100%)] sm:aspect-[6/1]"
         onContextMenu={(event) => openAssetMenu(event, "banner")}
         aria-label="Banner del canal. Clic derecho para cambiarlo."
       >
@@ -411,7 +411,7 @@ export default function CreatorTeacherProfile() {
       </div>
 
       {(error || notice) && (
-        <div className="border-t border-[#2b2b2b] px-5 py-3 sm:px-8">
+        <div className="px-5 py-3 sm:px-8">
           {error && <p role="alert" className="text-xs text-[#e89b9b]">{error}</p>}
           {notice && <p role="status" className="text-xs text-[#a9d3b0]">{notice}</p>}
         </div>
@@ -440,6 +440,6 @@ export default function CreatorTeacherProfile() {
           </div>
         </div>
       )}
-    </section>
+    </>
   );
 }

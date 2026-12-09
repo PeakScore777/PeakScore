@@ -226,34 +226,54 @@ export default function CreatorChannelVideos() {
 
   const loadChannelItems = useCallback(async () => {
     setLoading(true);
-    setError("");
+    setContentError("");
+    setFolderError("");
 
     const { data: authData, error: authError } = await supabase.auth.getUser();
     if (authError || !authData.user) {
-      setError("No se pudo cargar el contenido del canal.");
+      const message = "No se pudo cargar la información del canal.";
+      setContentError(message);
+      setFolderError(message);
+      setItems([]);
+      setFolders([]);
+      setLoading(false);
+      return;
+    }
+
+    const [contentResult, folderResult] = await Promise.all([
+      supabase
+        .from("creator_contents")
+        .select("id,title,description,content_type,subject,created_at,published_at")
+        .eq("owner_id", authData.user.id)
+        .eq("publication_status", "published")
+        .eq("visibility", "public")
+        .eq("content_type", "course")
+        .order("published_at", { ascending: false })
+        .limit(100),
+      supabase
+        .from("creator_drive_folders")
+        .select("id,name,color,created_at")
+        .eq("owner_id", authData.user.id)
+        .is("parent_id", null)
+        .order("created_at", { ascending: false }),
+    ]);
+
+    if (folderResult.error) {
+      console.warn("[CreatorChannelVideos] Could not load teacher material folders.", folderResult.error);
+      setFolderError("No se pudieron cargar las carpetas de material.");
+      setFolders([]);
+    } else {
+      setFolders((folderResult.data ?? []) as ChannelFolder[]);
+    }
+
+    if (contentResult.error) {
+      setContentError("No se pudo cargar el contenido publicado.");
       setItems([]);
       setLoading(false);
       return;
     }
 
-    const { data: contentRows, error: contentError } = await supabase
-      .from("creator_contents")
-      .select("id,title,description,content_type,subject,created_at,published_at")
-      .eq("owner_id", authData.user.id)
-      .eq("publication_status", "published")
-      .eq("visibility", "public")
-      .eq("content_type", "course")
-      .order("published_at", { ascending: false })
-      .limit(100);
-
-    if (contentError) {
-      setError("No se pudo cargar el contenido publicado.");
-      setItems([]);
-      setLoading(false);
-      return;
-    }
-
-    const rows = contentRows ?? [];
+    const rows = contentResult.data ?? [];
     if (rows.length === 0) {
       setItems([]);
       setLoading(false);
@@ -380,11 +400,10 @@ export default function CreatorChannelVideos() {
     return () => window.cancelAnimationFrame(frame);
   }, [loadChannelItems]);
 
-  const visibleItems = useMemo(() => items.slice().sort((a, b) => {
-    if (mode === "popular") return b.view_count - a.view_count;
-    return new Date(b.published_at ?? b.created_at).getTime()
-      - new Date(a.published_at ?? a.created_at).getTime();
-  }), [items, mode]);
+  const visibleItems = useMemo(() => items.slice().sort((a, b) =>
+    new Date(b.published_at ?? b.created_at).getTime()
+      - new Date(a.published_at ?? a.created_at).getTime(),
+  ), [items]);
 
   return (
     <section className="mt-2 pb-9" aria-label="Vídeos del canal">

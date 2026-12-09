@@ -24,8 +24,9 @@ test("el original se conserva cuando el resultado no pesa menos", () => {
 });
 
 test("PDF firmados y formularios rellenables no se reescriben", () => {
-  assert.match(inspector, /\/ByteRange\\s\*/);
+  assert.match(inspector, /signaturePattern/);
   assert.match(inspector, /getFieldObjects/);
+  assert.match(inspector, /fieldObjects\.size > 0/);
   assert.match(inspector, /"signed"/);
   assert.match(inspector, /"interactive_form"/);
 });

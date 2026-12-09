@@ -416,8 +416,6 @@ function LearningExplorerSection() {
 
   useEffect(() => {
     const scrollKey = "peakscore:learning-explorer:scroll:v1:" + window.location.pathname + window.location.search;
-    const navigationEntry = performance.getEntriesByType("navigation")[0] as PerformanceNavigationTiming | undefined;
-    const isHardRefresh = navigationEntry?.type === "reload";
 
     // Let this component own restoration so a short loading state cannot make
     // the browser restore against a temporarily shorter document.

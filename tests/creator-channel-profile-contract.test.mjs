@@ -18,6 +18,10 @@ test("Creator abre en formato de canal con banner, avatar, nombre y descripción
   assert.match(profile, /setEditingName\(true\)/);
   assert.match(profile, /setEditingBio\(true\)/);
   assert.match(profile, /update_my_creator_profile/);
+  assert.match(profile, /\/avatars\/default-user\.png/);
+  assert.match(profile, /\/images\/profile\/default-new-member-banner\.png/);
+  assert.match(profile, /closeBioEditorOnOutsideClick/);
+  assert.match(profile, /border-b border-\[#4a4a4a\]/);
 });
 
 test("el menú contextual solo ofrece eliminar si la foto o el banner ya existen", () => {
@@ -41,13 +45,17 @@ test("las imágenes se suben y eliminan mediante endpoints autenticados y del us
   assert.match(assetRoute, /profile-assets/);
 });
 
-test("la página del canal muestra vídeos recientes y materiales populares", () => {
+test("la página del canal muestra vídeos recientes y populares por visualizaciones", () => {
   assert.match(channel, /CreatorTeacherProfile/);
   assert.match(channel, /CreatorChannelVideos/);
   assert.match(videos, /Más recientes/);
   assert.match(videos, /Popular/);
-  assert.match(videos, /item\.content_type === "course"/);
-  assert.match(videos, /item\.content_type === "material"/);
+  assert.match(videos, /\.eq\("content_type", "course"\)/);
+  assert.match(videos, /b\.view_count - a\.view_count/);
+  assert.match(videos, /creator-public-thumbnails/);
+  assert.match(videos, /\{item\.subject\}/);
+  assert.match(videos, /\{item\.title\}/);
+  assert.doesNotMatch(videos, /Los materiales públicos aparecerán aquí/);
   assert.match(videos, /const typedMetrics = \(metricRows \?\? \[\]\) as Array<\{/);
   assert.match(videos, /content_id: string/);
   assert.ok(videos.includes("view_count: number | string | null"));

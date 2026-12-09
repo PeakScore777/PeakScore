@@ -69,7 +69,7 @@ test("el canal muestra contenido y portadas reales de documentos del Drive en Ma
   assert.match(channel, /CreatorChannelVideos/);
   assert.doesNotMatch(channel, /CommunitySaturnLoader|minimumLoaderMs|maximumLoaderMs/);
   assert.match(page, /supabase\.auth\.getClaims\(\)/);
-  assert.match(page, /AbortSignal\.timeout\(1800\)/);
+  assert.match(page, /AbortSignal\.timeout\(1200\)/);
   assert.doesNotMatch(page, /supabase\.auth\.getUser\(\)|Promise\.race|2350/);
   assert.match(read("../app/profesor/loading.tsx"), /animate-pulse/);
   assert.match(profile, /initialProfile: CreatorTeacherProfileData \| null/);

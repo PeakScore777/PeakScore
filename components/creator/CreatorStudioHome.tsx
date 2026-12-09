@@ -703,9 +703,6 @@ export default function CreatorStudioHome() {
               <h1 className="mt-1 text-[27px] font-extrabold tracking-[-.04em] sm:text-[30px]">Mis publicaciones</h1>
             </div>
             <div className="flex flex-wrap items-center gap-2">
-              <button type="button" onClick={() => openCreator("material")} className="inline-flex min-h-9 items-center gap-2 rounded-full border border-[#3a3a3a] px-3.5 text-xs font-semibold text-[#e0e5e1] transition-colors hover:bg-[#1d1d1d]">
-                <FileText className="h-4 w-4" /> Subir material
-              </button>
               <button type="button" onClick={() => openCreator("course")} className="inline-flex min-h-9 items-center gap-2 rounded-full bg-[#f1f3f1] px-3.5 text-xs font-bold text-[#202421] transition-colors hover:bg-white">
                 <Plus className="h-4 w-4" /> Crear curso
               </button>
@@ -840,9 +837,6 @@ export default function CreatorStudioHome() {
                     <div className="mt-4 flex flex-wrap justify-center gap-2">
                       <button type="button" onClick={() => openCreator("course")} className="inline-flex h-9 items-center gap-2 rounded-full bg-[#f1f3f1] px-4 text-xs font-bold text-[#202421] hover:bg-white">
                         <Clapperboard className="h-3.5 w-3.5" /> Crear curso
-                      </button>
-                      <button type="button" onClick={() => openCreator("material")} className="inline-flex h-9 items-center gap-2 rounded-full border border-[#3a3a3a] px-4 text-xs font-semibold text-white hover:bg-[#1d1d1d]">
-                        <FileText className="h-3.5 w-3.5" /> Subir material
                       </button>
                     </div>
                   )}

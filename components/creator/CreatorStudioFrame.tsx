@@ -20,6 +20,7 @@ export default function CreatorStudioFrame({ children }: Props) {
           key={createType}
           initialType={createType}
           modalMode
+          documentMode={createType === "material"}
           onClose={() => setCreateType(null)}
         />
       )}

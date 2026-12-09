@@ -369,20 +369,20 @@ function CreatorVideoPlayer({
             </span>
             <button type="button" onClick={() => skip(-10)} aria-label="Retroceder 10 segundos"
               className="relative flex size-8 shrink-0 items-center justify-center rounded-full text-white transition-colors hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70">
-              <svg viewBox="0 0 48 48" aria-hidden="true" className="h-full w-full" fill="none">
-                <g transform="translate(48 0) scale(-1 1)">
-                  <path d="M40 24 A16 16 0 1 1 24 8" stroke="currentColor" strokeWidth="3.5" strokeLinecap="round" />
-                  <path d="M22 3 L44 16 L22 29 Z" fill="currentColor" />
+              <svg viewBox="0 0 32 32" aria-hidden="true" className="h-[27px] w-[27px]" fill="none">
+                <g transform="translate(32 0) scale(-1 1)">
+                  <path d="M17 6 A11 11 0 1 0 27 17" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" />
+                  <path d="M17 1.5 L29 6 L18 11.5 Z" fill="currentColor" />
                 </g>
-                <text x="24" y="33" fill="currentColor" fontSize="18" fontWeight="800" fontFamily="Arial, sans-serif" textAnchor="middle">10</text>
+                <text x="16" y="17" fill="currentColor" fontSize="10.5" fontWeight="800" fontFamily="Arial, sans-serif" textAnchor="middle" dominantBaseline="central">10</text>
               </svg>
             </button>
             <button type="button" onClick={() => skip(10)} aria-label="Adelantar 10 segundos"
               className="relative flex size-8 shrink-0 items-center justify-center rounded-full text-white transition-colors hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70">
-              <svg viewBox="0 0 48 48" aria-hidden="true" className="h-full w-full" fill="none">
-                <path d="M40 24 A16 16 0 1 1 24 8" stroke="currentColor" strokeWidth="3.5" strokeLinecap="round" />
-                <path d="M22 3 L44 16 L22 29 Z" fill="currentColor" />
-                <text x="24" y="33" fill="currentColor" fontSize="18" fontWeight="800" fontFamily="Arial, sans-serif" textAnchor="middle">10</text>
+              <svg viewBox="0 0 32 32" aria-hidden="true" className="h-[27px] w-[27px]" fill="none">
+                <path d="M17 6 A11 11 0 1 0 27 17" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" />
+                <path d="M17 1.5 L29 6 L18 11.5 Z" fill="currentColor" />
+                <text x="16" y="17" fill="currentColor" fontSize="10.5" fontWeight="800" fontFamily="Arial, sans-serif" textAnchor="middle" dominantBaseline="central">10</text>
               </svg>
             </button>
           </div>

@@ -541,7 +541,7 @@ async function fetchCreatorChannelVideos(
   if (error) throw error;
 
   const total = count ?? 0;
-  const pageCount = Math.max(1, Math.ceil(total / ITEMS_PER_CAROUSEL_PAGE));
+  const pageCount = total > CAROUSEL_ARROW_THRESHOLD ? Math.ceil(total / ITEMS_PER_CAROUSEL_PAGE) : 1;
   const visibleCount = Math.min(ITEMS_PER_CAROUSEL_PAGE, Math.max(0, total - offset));
   const currentRows = rows ?? [];
   if (currentRows.length === 0) {
@@ -836,7 +836,9 @@ export default function CreatorChannelVideos() {
         if (documentsQueryError) throw documentsQueryError;
 
         const totalDocuments = count ?? 0;
-        const nextPageCount = Math.max(1, Math.ceil(totalDocuments / ITEMS_PER_CAROUSEL_PAGE));
+        const nextPageCount = totalDocuments > CAROUSEL_ARROW_THRESHOLD
+          ? Math.ceil(totalDocuments / ITEMS_PER_CAROUSEL_PAGE)
+          : 1;
         setDocuments((data ?? []) as ChannelDocument[]);
         setDocumentTotal(totalDocuments);
         setMaterialPageCount(nextPageCount);
@@ -885,7 +887,9 @@ export default function CreatorChannelVideos() {
         if (cancelled) return;
 
         const total = count ?? 0;
-        const nextPageCount = Math.max(1, Math.ceil(total / ITEMS_PER_CAROUSEL_PAGE));
+        const nextPageCount = total > CAROUSEL_ARROW_THRESHOLD
+          ? Math.ceil(total / ITEMS_PER_CAROUSEL_PAGE)
+          : 1;
         setPremiumMaterialTotal(total);
         setPremiumMaterialPageCount(nextPageCount);
         if (premiumMaterialPage > nextPageCount) setPremiumMaterialPage(nextPageCount);

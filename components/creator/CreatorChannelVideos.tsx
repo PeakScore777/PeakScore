@@ -22,7 +22,7 @@ type ChannelMode = "recent" | "popular";
 function CreatorChannelThumbnail({ item }: { item: ChannelItem }) {
   return (
     <div
-      role="img"
+      role="group"
       aria-label={item.subject + ": " + item.title}
       className="group/thumbnail relative aspect-video overflow-hidden rounded-[24px] bg-[#111714]"
     >

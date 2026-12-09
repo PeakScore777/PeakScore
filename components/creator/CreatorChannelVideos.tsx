@@ -219,12 +219,18 @@ function PdfDocumentCover({
   );
 }
 
-function waitForVideoEvent(video: HTMLVideoElement, eventName: "loadedmetadata" | "loadeddata" | "seeked") {
+function waitForVideoEvent(
+  video: HTMLVideoElement,
+  eventName: "loadedmetadata" | "loadeddata" | "seeked",
+  signal: AbortSignal,
+  deadline: number,
+) {
   return new Promise<void>((resolve, reject) => {
     const cleanup = () => {
       window.clearTimeout(timeoutId);
       video.removeEventListener(eventName, onReady);
       video.removeEventListener("error", onError);
+      signal.removeEventListener("abort", onAbort);
     };
     const onReady = () => {
       cleanup();
@@ -234,13 +240,20 @@ function waitForVideoEvent(video: HTMLVideoElement, eventName: "loadedmetadata" 
       cleanup();
       reject(new Error("No se pudo leer el fotograma del vídeo."));
     };
-    const timeoutId = window.setTimeout(() => {
+    const onAbort = () => {
       cleanup();
-      reject(new Error("La generación de la miniatura superó el tiempo permitido."));
-    }, 9000);
+      reject(new DOMException("Se agotó el tiempo de la miniatura.", "AbortError"));
+    };
+    const remainingMs = deadline - Date.now();
+    if (remainingMs <= 0 || signal.aborted) {
+      reject(new DOMException("Se agotó el tiempo de la miniatura.", "AbortError"));
+      return;
+    }
+    const timeoutId = window.setTimeout(onAbort, remainingMs);
 
     video.addEventListener(eventName, onReady, { once: true });
     video.addEventListener("error", onError, { once: true });
+    signal.addEventListener("abort", onAbort, { once: true });
 
     const requiredState = eventName === "loadedmetadata"
       ? HTMLMediaElement.HAVE_METADATA
@@ -251,7 +264,7 @@ function waitForVideoEvent(video: HTMLVideoElement, eventName: "loadedmetadata" 
   });
 }
 
-async function createVideoPoster(videoUrl: string): Promise<string> {
+async function createVideoPoster(videoUrl: string, signal: AbortSignal, deadline: number): Promise<string> {
   const video = document.createElement("video");
   video.crossOrigin = "anonymous";
   video.muted = true;
@@ -259,10 +272,16 @@ async function createVideoPoster(videoUrl: string): Promise<string> {
   video.preload = "metadata";
 
   try {
+    if (signal.aborted || Date.now() >= deadline) {
+      throw new DOMException("Se agotó el tiempo de la miniatura.", "AbortError");
+    }
     video.src = videoUrl;
     video.load();
     if (video.readyState < HTMLMediaElement.HAVE_METADATA) {
-      await waitForVideoEvent(video, "loadedmetadata");
+      await waitForVideoEvent(video, "loadedmetadata", signal, deadline);
+    }
+    if (signal.aborted || Date.now() >= deadline) {
+      throw new DOMException("Se agotó el tiempo de la miniatura.", "AbortError");
     }
     if (!Number.isFinite(video.duration) || video.duration <= 0) {
       throw new Error("El vídeo no tiene una duración válida.");
@@ -272,11 +291,14 @@ async function createVideoPoster(videoUrl: string): Promise<string> {
       Math.max(video.duration * 0.18, 0.1),
       Math.max(video.duration - 0.05, 0.1),
     );
-    const seeked = waitForVideoEvent(video, "seeked");
+    const seeked = waitForVideoEvent(video, "seeked", signal, deadline);
     video.currentTime = targetTime;
     await seeked;
     if (video.readyState < HTMLMediaElement.HAVE_CURRENT_DATA) {
-      await waitForVideoEvent(video, "loadeddata");
+      await waitForVideoEvent(video, "loadeddata", signal, deadline);
+    }
+    if (signal.aborted || Date.now() >= deadline) {
+      throw new DOMException("Se agotó el tiempo de la miniatura.", "AbortError");
     }
     if (!video.videoWidth || !video.videoHeight) {
       throw new Error("El vídeo no contiene un fotograma visible.");
@@ -292,7 +314,9 @@ async function createVideoPoster(videoUrl: string): Promise<string> {
 
     context.drawImage(video, 0, 0, canvas.width, canvas.height);
     const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/webp", 0.86));
-    if (!blob) throw new Error("No se pudo generar la imagen del fotograma.");
+    if (!blob || signal.aborted || Date.now() >= deadline) {
+      throw new DOMException("Se agotó el tiempo de la miniatura.", "AbortError");
+    }
     return URL.createObjectURL(blob);
   } finally {
     video.pause();

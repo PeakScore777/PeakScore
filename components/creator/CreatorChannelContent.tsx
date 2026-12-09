@@ -375,6 +375,7 @@ export default function CreatorChannelContent({ initialFilter = "all" }: { initi
             )}
 
             {filter !== "material" && (
+              <>
             <div className="mt-1 overflow-x-auto">
               <div className="min-w-[940px]">
                 <div className="grid grid-cols-[minmax(340px,2.1fr)_135px_180px_145px_130px_120px] items-center gap-4 border-b border-[#343937] px-4 py-3 text-[10px] font-semibold text-[#a5ada7]">
@@ -483,7 +484,7 @@ export default function CreatorChannelContent({ initialFilter = "all" }: { initi
                   <button type="button" onClick={() => setPage(pageCount - 1)} disabled={safePage >= pageCount - 1} aria-label="Última página" className="rounded p-2 hover:bg-[#252a26] disabled:opacity-30"><ArrowRight className="h-3.5 w-3.5" /></button>
                 </div>
               </div>
-            )}
+              </>
             )}
           </div>
         </section>

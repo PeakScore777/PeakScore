@@ -102,6 +102,10 @@ test("el canal muestra contenido y carpetas del Drive en la pestaña Material", 
   assert.match(videos, /canvas\.toBlob\(resolve, "image\/webp", 0\.86\)/);
   assert.match(videos, /new IntersectionObserver/);
   assert.match(videos, /CreatorPdfViewer/);
+  assert.match(videos, /fileUrl=\{"\/api\/creator\/drive\/" \+ encodeURIComponent\(activeDocument\.id\)\}/);
+  assert.match(videos, /formatDocumentSize/);
+  assert.match(videos, /aria-label=\{"Abrir documento " \+ file\.original_filename\}/);
+  assert.match(videos, /signal: abortController\.signal/);
   assert.match(videos, /MATERIALS_PER_PAGE = 17/);
   assert.match(videos, /Paginación de documentos del canal/);
   assert.match(videos, /aria-label=\{"Abrir documento " \+ file\.original_filename\}/);

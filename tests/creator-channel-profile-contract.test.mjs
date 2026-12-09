@@ -27,6 +27,12 @@ test("Creator abre en formato de canal con banner, avatar, nombre y descripción
   assert.match(profile, /Insertar emoji educativo/);
   assert.match(profile, /closeNameEditorOnOutsideClick/);
   assert.match(profile, /stats\.likes/);
+  assert.match(profile, /textarea\.style\.height = `\$\{Math\.max\(34, textarea\.scrollHeight\)\}px`/);
+  assert.match(profile, /overflow-hidden border-0 border-b border-\[#4a4a4a\]/);
+  assert.match(profile, /onClick=\{\(event\) => openAssetMenu\(event, "avatar"\)\}/);
+  assert.match(profile, /group-hover\/avatar:opacity-100/);
+  assert.match(profile, /Ajustar avatar/);
+  assert.match(profile, /canvas\.toBlob\(resolve, "image\/webp", 0\.9\)/);
 });
 
 test("el menú contextual solo ofrece eliminar si la foto o el banner ya existen", () => {
@@ -53,7 +59,12 @@ test("las imágenes se suben y eliminan mediante endpoints autenticados y del us
 test("la página del canal muestra vídeos recientes y populares por visualizaciones", () => {
   assert.match(channel, /CreatorTeacherProfile/);
   assert.match(channel, /CreatorChannelVideos/);
-  assert.match(videos, /Más recientes/);
+  assert.match(videos, /Contenido/);
+  assert.doesNotMatch(videos, /Más recientes/);
+  assert.doesNotMatch(videos, /visualizaciones ·/);
+  assert.match(videos, /onPointerEnter=\{startVideoPreview\}/);
+  assert.match(videos, /type="range"/);
+  assert.doesNotMatch(videos, /group-hover\/thumbnail:scale/);
   assert.match(videos, /Popular/);
   assert.match(videos, /\.eq\("content_type", "course"\)/);
   assert.match(videos, /b\.view_count - a\.view_count/);
@@ -72,6 +83,8 @@ test("los botones administran vídeos y material desde la lista de publicaciones
   assert.match(profile, /href="\/profesor\/contenido\?tipo=material"/);
   assert.match(managerPage, /tipo === "material" \? "material" : tipo === "course" \? "course" : "all"/);
   assert.doesNotMatch(drive, /<h2[^>]*>Biblioteca de documentos<\/h2>/);
+  assert.doesNotMatch(channel, /CreatorDrive/);
+  assert.match(manager, /filter === "material" && \([\s\S]*?<CreatorDrive \/>/);
   assert.match(manager, /initialFilter = "all"/);
   assert.match(manager, /requestAnimationFrame\(\(\) => \{/);
   assert.match(videos, /requestAnimationFrame\(\(\) => \{/);

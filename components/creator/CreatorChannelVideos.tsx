@@ -126,7 +126,7 @@ function ChannelCarousel({
       </div>
       {canGoBack && (
         <button type="button" aria-label={"Volver en " + label} onClick={() => move(-1)}
-          style={{ top: "calc(50% - 4px)", left: "-7px" }}
+          style={{ top: "calc(50% - 4px)", left: "-19px" }}
           className="absolute z-20 flex size-12 -translate-y-1/2 items-center justify-center rounded-full border border-[#454545] bg-[#1c1c1c] text-[#eef2ee] shadow-[0_4px_18px_rgba(0,0,0,0.45)] transition hover:bg-[#292929] hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#888888]">
           <ChevronRight className="h-6 w-6 rotate-180" strokeWidth={2.5} />
         </button>
@@ -134,7 +134,7 @@ function ChannelCarousel({
       {canGoForward && (
         <button type="button" aria-label={"Ver más en " + label} onClick={() => move(1)}
           disabled={loadingMore && pendingForwardRef.current}
-          style={{ top: "calc(50% - 4px)", right: "-7px" }}
+          style={{ top: "calc(50% - 4px)", right: "-19px" }}
           className="absolute z-20 flex size-12 -translate-y-1/2 items-center justify-center rounded-full border border-[#454545] bg-[#1c1c1c] text-[#eef2ee] shadow-[0_4px_18px_rgba(0,0,0,0.45)] transition hover:bg-[#292929] hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#888888] disabled:cursor-wait disabled:opacity-60">
           <ChevronRight className="h-6 w-6" strokeWidth={2.5} />
         </button>

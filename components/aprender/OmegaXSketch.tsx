@@ -311,7 +311,12 @@ export function containParts(input: OmegaXSketchPart[]): OmegaXSketchPart[] {
 }
 
 
-export function OmegaXSketch({ id, title, parts: rawParts, pointed }: { id: string; title: string; parts: OmegaXSketchPart[]; pointed?: string }) {
+/**
+ * maxHeight keeps a drawing inside its page: the SVG keeps its proportions and
+ * shrinks to fit, so it never runs past the page bottom onto the next page's
+ * notes.
+ */
+export function OmegaXSketch({ id, title, parts: rawParts, pointed, maxHeight }: { id: string; title: string; parts: OmegaXSketchPart[]; pointed?: string; maxHeight?: number }) {
   const parts = containParts(rawParts);
   const labels = placeLabels(parts, title);
   const hasTop = labels.some((item) => item.side === "top");
@@ -326,7 +331,7 @@ export function OmegaXSketch({ id, title, parts: rawParts, pointed }: { id: stri
   const viewLeft = Math.min(-2, ...extents.filter((value, index) => labels[index].side !== "right")) - 2;
   const viewRight = Math.max(102, ...extents.filter((value, index) => labels[index].side !== "left")) + 2;
   return (
-    <svg viewBox={`${viewLeft} ${viewTop} ${viewRight - viewLeft} ${viewHeight}`} className="omx-sketch w-full" role="img" aria-label={title || "Dibujo"} data-sketch={id}>
+    <svg viewBox={`${viewLeft} ${viewTop} ${viewRight - viewLeft} ${viewHeight}`} className="omx-sketch w-full" style={maxHeight ? { maxHeight } : undefined} role="img" aria-label={title || "Dibujo"} data-sketch={id}>
       {title ? <text x="50" y={viewTop + 6} textAnchor="middle" fontSize="4.6" fontWeight="700" className="omx-sketch-title">{title}</text> : null}
       {parts.map((part, index) => {
         const { outline, details, closed } = shapePaths(part);

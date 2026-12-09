@@ -232,6 +232,12 @@ export default function OmegaXStuddyClass({
   const questionGroupRef = useRef<string | null>(null);
   /** Columns taken by the right half of a two-column drawing; nothing else goes there. */
   const reservedColsRef = useRef(new Set<number>());
+  /**
+   * Columns that already hold something, updated at once when an element is
+   * added. elementsRef only catches up after React renders, so a drawing that
+   * arrived right after a note could be placed in the note's column.
+   */
+  const occupiedColsRef = useRef(new Set<number>([0]));
   const columnsPerPageRef = useRef(1);
   const imagesExhaustedRef = useRef(false);
   const runIdRef = useRef(0);
@@ -311,8 +317,13 @@ export default function OmegaXStuddyClass({
     const staying = elementsRef.current.filter((element) => element.col === currentCol && !moving.has(element.id));
     if (!staying.length) return;
     let nextCol = currentCol + 1;
-    while (reservedColsRef.current.has(nextCol)) nextCol += 1;
+    const movingWide = elementsRef.current.some((element) => moving.has(element.id) && element.span === 2);
+    const perPage = columnsPerPageRef.current;
+    // A two-column drawing needs its pair on the same page.
+    while (reservedColsRef.current.has(nextCol) || (movingWide && perPage >= 2 && nextCol % perPage === perPage - 1)) nextCol += 1;
+    if (movingWide) reservedColsRef.current.add(nextCol + 1);
     currentColRef.current = nextCol;
+    occupiedColsRef.current.add(nextCol);
     setElements((current) => current.map((element) => moving.has(element.id) ? { ...element, col: nextCol } : element));
   }, [elements, pageHeight, topPadding]);
 
@@ -571,6 +582,7 @@ export default function OmegaXStuddyClass({
 
   // ── Board operations ──
   const addElement = useCallback((element: Omit<BoardElement, "col" | "marks" | "bornAt"> & { marks?: string[] }) => {
+    occupiedColsRef.current.add(currentColRef.current);
     setElements((current) => {
       const existing = current.find((item) => item.id === element.id);
       // Same id again = the teacher keeps developing that drawing in place
@@ -1049,7 +1061,7 @@ export default function OmegaXStuddyClass({
               let span: 2 | undefined;
               if (perPage >= 2) {
                 let target = currentColRef.current;
-                if (elementsRef.current.some((element) => element.col === target)) target += 1;
+                if (occupiedColsRef.current.has(target)) target += 1;
                 while (reservedColsRef.current.has(target) || target % perPage === perPage - 1) target += 1;
                 currentColRef.current = target;
                 reservedColsRef.current.add(target + 1);
@@ -1265,6 +1277,7 @@ export default function OmegaXStuddyClass({
     lastSpeechRef.current = Promise.resolve();
     currentColRef.current = 0;
     reservedColsRef.current.clear();
+    occupiedColsRef.current = new Set([0]);
     const fresh: BoardElement[] = [{ id: "title", kind: "title", col: 0, text: title, marks: [], bornAt: Date.now() }];
     elementsRef.current = fresh;
     setElements(fresh);
@@ -1324,7 +1337,10 @@ export default function OmegaXStuddyClass({
               className="omx-column absolute flex flex-col gap-4"
               style={{ width: columnWidth, left: columnLeft(columnIndex), top: columnTop(columnIndex) }}
             >
-              {column.map((element) => <BoardItem key={element.id} element={element} wideWidth={element.span === 2 ? columnWidth * 2 + columnGap : undefined} />)}
+              {column.map((element) => (
+                <BoardItem key={element.id} element={element} wideWidth={element.span === 2 ? columnWidth * 2 + columnGap : undefined}
+                  maxDrawingHeight={Math.round((pageHeight - topPadding - 28) * 0.7)} />
+              ))}
             </div>
           ))}
         </div>
@@ -1548,7 +1564,7 @@ function renderMarked(text: string, marks: string[], perChar: number, startDelay
   });
 }
 
-function BoardItem({ element, wideWidth }: { element: BoardElement; wideWidth?: number }) {
+function BoardItem({ element, wideWidth, maxDrawingHeight }: { element: BoardElement; wideWidth?: number; maxDrawingHeight?: number }) {
   const circle = element.circle ? <CircleMark color={element.circle} /> : null;
 
   if (element.kind === "title") {
@@ -1598,7 +1614,7 @@ function BoardItem({ element, wideWidth }: { element: BoardElement; wideWidth?: 
   if (element.kind === "sketch" && element.sketch) {
     return (
       <div data-omx-el={element.id} className={"omx-item omx-sketch-item relative" + (wideWidth ? " is-wide" : "")} style={wideWidth ? { width: wideWidth, maxWidth: wideWidth } : undefined}>
-        <OmegaXSketch id={element.id} title={element.sketch.title} parts={element.sketch.parts} pointed={element.sketch.pointed} />
+        <OmegaXSketch id={element.id} title={element.sketch.title} parts={element.sketch.parts} pointed={element.sketch.pointed} maxHeight={maxDrawingHeight} />
       </div>
     );
   }

@@ -498,3 +498,12 @@ test("sketch layout: big figure, inner parts inside the outline and not piled up
   assert.ok(o.l >= n.l && o.r <= n.r && o.t >= n.t && o.b <= n.b, "the nucleolus stays inside the nucleus");
   assert.ok(byId.sol.x > 80, "a part placed clearly outside (a sun) stays outside");
 });
+
+test("drawings never overlap notes: fresh column known at once, height capped to the page", async () => {
+  const engine = (await readFile(new URL("../components/aprender/OmegaXStuddyClass.tsx", import.meta.url), "utf8")).replace(/\r\n?/g, "\n");
+  const sketch = (await readFile(new URL("../components/aprender/OmegaXSketch.tsx", import.meta.url), "utf8")).replace(/\r\n?/g, "\n");
+  assert.match(engine, /occupiedColsRef\.current\.add\(currentColRef\.current\);\n\s+setElements/);
+  assert.match(engine, /if \(occupiedColsRef\.current\.has\(target\)\) target \+= 1;/);
+  assert.match(engine, /maxDrawingHeight=\{Math\.round\(\(pageHeight - topPadding - 28\) \* 0\.7\)\}/);
+  assert.match(sketch, /style=\{maxHeight \? \{ maxHeight \} : undefined\}/);
+});

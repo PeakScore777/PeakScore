@@ -384,6 +384,7 @@ export default function CreatorCourseWizard({
   const [uploadProgress, setUploadProgress] = useState(0);
   const [uploadStage, setUploadStage] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const submissionInFlightRef = useRef(false);
   const [submitError, setSubmitError] = useState("");
   const [submitMessage, setSubmitMessage] = useState("");
   const [showPublishedToast, setShowPublishedToast] = useState(false);
@@ -979,7 +980,7 @@ export default function CreatorCourseWizard({
   }
 
   async function submitContent(intent: "normal" | "premium_draft" | "premium_review" = "normal") {
-    if (!selectedFile || !rightsConfirmed || !canContinue || isSubmitting || publishedStatus) return;
+    if (submissionInFlightRef.current || !selectedFile || !rightsConfirmed || !canContinue || isSubmitting || publishedStatus) return;
     if (access === "premium" && intent === "normal") return;
 
     const isPremiumDraft = access === "premium" && intent === "premium_draft";
@@ -988,6 +989,7 @@ export default function CreatorCourseWizard({
       ? (isPremiumReview ? "public" : "private")
       : visibility;
 
+    submissionInFlightRef.current = true;
     setIsSubmitting(true);
     setSubmitError("");
     setSubmitMessage("");
@@ -1163,6 +1165,7 @@ export default function CreatorCourseWizard({
         setSubmitMessage("El borrador quedó guardado si se alcanzó a crear. Revisa el estado antes de volver a publicar para evitar duplicados.");
       }
     } finally {
+      submissionInFlightRef.current = false;
       setIsSubmitting(false);
     }
   }

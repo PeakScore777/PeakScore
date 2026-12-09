@@ -157,7 +157,8 @@ export default function CreatorContentComments({
         .from("creator_content_comments")
         .select("id", { count: "exact", head: true })
         .eq("content_id", contentId)
-        .eq("is_hidden", false),
+        .eq("is_hidden", false)
+        .is("parent_id", null),
     ]);
 
     const viewerId = authData.user?.id ?? "";
@@ -332,7 +333,7 @@ export default function CreatorContentComments({
     }
 
     setError("");
-    setCommentCount((current) => current + 1);
+    if (parentId === null) setCommentCount((current) => current + 1);
     await loadComments(false);
     return true;
   }

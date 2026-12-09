@@ -70,7 +70,7 @@ test("el canal muestra contenido y portadas reales de documentos del Drive en Ma
   assert.doesNotMatch(channel, /CommunitySaturnLoader|minimumLoaderMs|maximumLoaderMs/);
   assert.match(page, /supabase\.auth\.getClaims\(\)/);
   assert.match(page, /withTimeout\(/);
-  assert.match(page, /1200,\\s*"La consulta del perfil tardó demasiado\\."/);
+  assert.match(page, /1200,\s*"La consulta del perfil tardó demasiado\."/);
   assert.doesNotMatch(page, /supabase\.auth\.getUser\(\)|Promise\.race|2350/);
   assert.match(read("../app/profesor/loading.tsx"), /animate-pulse/);
   assert.match(profile, /initialProfile: CreatorTeacherProfileData \| null/);

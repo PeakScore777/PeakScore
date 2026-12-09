@@ -2,6 +2,12 @@
 
 import type { OmegaXSketchColor, OmegaXSketchPart } from "@/lib/ai/omegax-stream-protocol";
 
+/** A connector drawn between two parts; its ends are resolved after layout. */
+export type OmegaXSketchItem = OmegaXSketchPart & { from?: string; to?: string };
+
+/** A filled or stroked piece of a detailed illustration (cells of the corona, a nucleus…). */
+type Extra = { d: string; fill?: string; stroke?: string; width?: number; evenOdd?: boolean; text?: { x: number; y: number; value: string; size: number } };
+
 /**
  * Hand-drawn board figure, drawn part by part like a teacher with a marker:
  * each new part strokes itself in, then its leader line and label appear.
@@ -54,7 +60,271 @@ function closedWobble(part: OmegaXSketchPart, amount: number): string {
   return d + " Z";
 }
 
-function shapePaths(part: OmegaXSketchPart): { outline: string; details: string[]; closed: boolean } {
+const circlePath = (cx: number, cy: number, r: number) => `M ${(cx - r).toFixed(2)} ${cy.toFixed(2)} a ${r} ${r} 0 1 0 ${2 * r} 0 a ${r} ${r} 0 1 0 ${-2 * r} 0`;
+const ellipsePath = (cx: number, cy: number, rx: number, ry: number) => `M ${(cx - rx).toFixed(2)} ${cy.toFixed(2)} a ${rx} ${ry} 0 1 0 ${2 * rx} 0 a ${rx} ${ry} 0 1 0 ${-2 * rx} 0`;
+const chromosomeX = (cx: number, cy: number, size: number) =>
+  `M ${cx - size * 0.45} ${cy - size * 0.55} Q ${cx} ${cy} ${cx + size * 0.45} ${cy + size * 0.55} M ${cx + size * 0.45} ${cy - size * 0.55} Q ${cx} ${cy} ${cx - size * 0.45} ${cy + size * 0.55}`;
+
+/**
+ * Recognizable illustrations. Each is drawn from the part's box (x, y centre;
+ * w, h size) with the structures a Saber 11 student is expected to name, so
+ * the model only picks the illustration and places it; the anatomy is here.
+ */
+function illustration(part: OmegaXSketchPart, stroke: string): { outline: string; details: string[]; closed: boolean; extras: Extra[] } | null {
+  const { x, y, w, h } = part;
+  const left = x - w / 2;
+  const right = x + w / 2;
+  const top = y - h / 2;
+  const bottom = y + h / 2;
+  switch (part.shape) {
+    case "sperm": {
+      // Pointing right: head (acrosome cap + nucleus), mid-piece with its
+      // mitochondrial spiral, and a long tapering flagellum.
+      const headLength = w * 0.2;
+      const rx = headLength / 2;
+      const ry = Math.max(1.2, h / 2);
+      const hx = right - rx;
+      const midStart = hx - rx;
+      const midEnd = midStart - w * 0.15;
+      const mh = ry * 0.36;
+      let flagellum = `M ${midEnd} ${y}`;
+      const waves = 2.5;
+      const tailLength = midEnd - left;
+      for (let step = 1; step <= 24; step += 1) {
+        const t = step / 24;
+        const amplitude = ry * 0.75 * (0.35 + t * 0.65);
+        flagellum += ` L ${(midEnd - tailLength * t).toFixed(2)} ${(y + Math.sin(t * waves * Math.PI * 2) * amplitude).toFixed(2)}`;
+      }
+      const spiral = Array.from({ length: 5 }, (_, index) => {
+        const sx = midEnd + ((midStart - midEnd) * (index + 0.5)) / 5;
+        return `M ${sx - 0.5} ${y - mh} L ${sx + 0.5} ${y + mh}`;
+      }).join(" ");
+      return {
+        outline: ellipsePath(hx, y, rx, ry),
+        details: [`M ${midStart} ${y - mh} L ${midEnd} ${y - mh} L ${midEnd} ${y + mh} L ${midStart} ${y + mh}`, flagellum],
+        closed: true,
+        extras: [
+          { d: `M ${hx + rx * 0.05} ${y - ry * 0.92} A ${rx} ${ry} 0 0 1 ${hx + rx * 0.05} ${y + ry * 0.92} Q ${hx + rx * 0.55} ${y} ${hx + rx * 0.05} ${y - ry * 0.92} Z`, fill: "#fbf0c4", stroke, width: 0.35 },
+          { d: ellipsePath(hx - rx * 0.15, y, rx * 0.45, ry * 0.55), fill: "#e6defa", stroke: "#7a5cc7", width: 0.3 },
+          { d: spiral, stroke, width: 0.3 },
+        ],
+      };
+    }
+    case "ovum":
+    case "zygote": {
+      // Corona radiata (follicle cells), zona pellucida, cytoplasm and nucleus.
+      // The zygote shows one nucleus holding chromosomes from both parents.
+      const r = Math.min(w, h) / 2;
+      const zonaOuter = r * 0.8;
+      const zonaInner = r * 0.71;
+      const extras: Extra[] = [];
+      if (part.shape === "ovum") {
+        const cells = 18;
+        for (let index = 0; index < cells; index += 1) {
+          const angle = (index / cells) * Math.PI * 2;
+          extras.push({ d: circlePath(x + Math.cos(angle) * r * 0.9, y + Math.sin(angle) * r * 0.9, r * 0.085), fill: "#fde7d1", stroke: "#e0802c", width: 0.3 });
+        }
+      }
+      extras.push({ d: circlePath(x, y, zonaOuter) + " " + circlePath(x, y, zonaInner), fill: "#fadcec", stroke: "#d3609a", width: 0.35, evenOdd: true });
+      if (part.shape === "ovum") {
+        extras.push({ d: circlePath(x + r * 0.12, y - r * 0.08, r * 0.22), fill: "#e6defa", stroke: "#7a5cc7", width: 0.45 });
+        extras.push({ d: circlePath(x + r * 0.16, y - r * 0.1, r * 0.06), fill: "#7a5cc7" });
+      } else {
+        extras.push({ d: circlePath(x, y, r * 0.3), fill: "#e6defa", stroke: "#7a5cc7", width: 0.45 });
+        const size = r * 0.13;
+        extras.push({ d: chromosomeX(x - r * 0.12, y - r * 0.08, size) + " " + chromosomeX(x + r * 0.1, y + r * 0.1, size), stroke: "#2f86c9", width: 0.7 });
+        extras.push({ d: chromosomeX(x + r * 0.12, y - r * 0.1, size) + " " + chromosomeX(x - r * 0.1, y + r * 0.12, size), stroke: "#d3609a", width: 0.7 });
+      }
+      return { outline: circlePath(x, y, zonaInner), details: [], closed: true, extras };
+    }
+    case "chromosomes": {
+      const count = Math.max(2, Math.min(8, Math.round((w * h) / 30)));
+      const columns = Math.ceil(Math.sqrt(count));
+      const rows = Math.ceil(count / columns);
+      const size = Math.min(w / columns, h / rows) * 0.7;
+      const marks = Array.from({ length: count }, (_, index) => chromosomeX(left + (w * ((index % columns) + 0.5)) / columns, top + (h * (Math.floor(index / columns) + 0.5)) / rows, size));
+      return { outline: marks[0], details: marks.slice(1), closed: false, extras: [] };
+    }
+    case "heart": {
+      // Anatomical outline with aorta, pulmonary trunk, septum and the groove
+      // between atria and ventricles (the model labels the chambers with marks).
+      const P = (u: number, v: number) => `${(left + u * w).toFixed(2)} ${(top + v * h).toFixed(2)}`;
+      return {
+        outline: `M ${P(0.47, 0.22)} C ${P(0.3, 0.12)} ${P(0.08, 0.2)} ${P(0.08, 0.42)} C ${P(0.08, 0.66)} ${P(0.38, 0.86)} ${P(0.6, 0.98)} C ${P(0.78, 0.82)} ${P(0.95, 0.62)} ${P(0.92, 0.4)} C ${P(0.9, 0.2)} ${P(0.68, 0.14)} ${P(0.56, 0.22)} Z`,
+        details: [
+          `M ${P(0.44, 0.22)} C ${P(0.42, 0.02)} ${P(0.68, -0.02)} ${P(0.72, 0.12)}`,
+          `M ${P(0.56, 0.22)} C ${P(0.6, 0.08)} ${P(0.8, 0.06)} ${P(0.86, 0.14)}`,
+          `M ${P(0.12, 0.47)} Q ${P(0.5, 0.56)} ${P(0.92, 0.44)}`,
+          `M ${P(0.52, 0.5)} Q ${P(0.56, 0.74)} ${P(0.6, 0.95)}`,
+        ],
+        closed: true,
+        extras: [],
+      };
+    }
+    case "leaf": {
+      const veins = Array.from({ length: 4 }, (_, index) => {
+        const t = 0.25 + index * 0.17;
+        const vx = left + w * 0.08 + (w * 0.84) * t;
+        return `M ${vx} ${y} Q ${vx + w * 0.06} ${y - h * 0.18} ${vx + w * 0.12} ${y - h * 0.34} M ${vx} ${y} Q ${vx + w * 0.06} ${y + h * 0.18} ${vx + w * 0.12} ${y + h * 0.34}`;
+      }).join(" ");
+      return {
+        outline: `M ${left + w * 0.08} ${y} Q ${x} ${top - h * 0.05} ${right} ${y} Q ${x} ${bottom + h * 0.05} ${left + w * 0.08} ${y} Z`,
+        details: [`M ${left} ${y + h * 0.04} L ${right - w * 0.04} ${y}`, veins],
+        closed: true,
+        extras: [],
+      };
+    }
+    case "chloroplast":
+    case "mitochondrion": {
+      // Double membrane; grana (stacks of thylakoids) in a chloroplast,
+      // folded cristae in a mitochondrion.
+      const r = Math.min(w, h) / 2;
+      const capsule = (inset: number) => {
+        const rr = r - inset;
+        return `M ${left + r} ${top + inset} H ${right - r} A ${rr} ${rr} 0 0 1 ${right - r} ${bottom - inset} H ${left + r} A ${rr} ${rr} 0 0 1 ${left + r} ${top + inset} Z`;
+      };
+      const extras: Extra[] = [];
+      let inner = capsule(Math.min(w, h) * 0.12);
+      if (part.shape === "chloroplast") {
+        const stacks = Math.max(3, Math.round(w / (h * 0.9)));
+        for (let index = 0; index < stacks; index += 1) {
+          const gx = left + r * 0.7 + ((w - r * 1.4) * (index + 0.5)) / stacks;
+          for (let layer = 0; layer < 4; layer += 1) {
+            const gy = y - h * 0.2 + layer * h * 0.12;
+            extras.push({ d: `M ${gx - w * 0.05} ${gy} h ${w * 0.1} v ${h * 0.08} h ${-w * 0.1} Z`, fill: "#2e9a62", stroke: "#1d6e45", width: 0.2 });
+          }
+        }
+        extras.push({ d: `M ${left + r * 0.6} ${y} L ${right - r * 0.6} ${y}`, stroke: "#1d6e45", width: 0.25 });
+      } else {
+        const folds = Math.max(3, Math.round(w / (r * 0.9)));
+        let cristae = `M ${left + r * 0.5} ${y}`;
+        for (let index = 0; index < folds; index += 1) {
+          const fx = left + r * 0.5 + ((w - r) * (index + 0.5)) / folds;
+          const reach = index % 2 ? -1 : 1;
+          cristae += ` L ${fx - w * 0.03} ${y} L ${fx - w * 0.03} ${y + reach * h * 0.3} Q ${fx} ${y + reach * h * 0.36} ${fx + w * 0.03} ${y + reach * h * 0.3} L ${fx + w * 0.03} ${y}`;
+        }
+        cristae += ` L ${right - r * 0.5} ${y}`;
+        inner = cristae;
+      }
+      return { outline: capsule(0), details: [inner], closed: true, extras };
+    }
+    case "sun": {
+      const r = Math.min(w, h) * 0.3;
+      const rays = Array.from({ length: 12 }, (_, index) => {
+        const angle = (index / 12) * Math.PI * 2;
+        return `M ${x + Math.cos(angle) * r * 1.3} ${y + Math.sin(angle) * r * 1.3} L ${x + Math.cos(angle) * r * 1.75} ${y + Math.sin(angle) * r * 1.75}`;
+      }).join(" ");
+      return { outline: circlePath(x, y, r), details: [rays], closed: true, extras: [] };
+    }
+    case "ground": {
+      const hatch = Array.from({ length: Math.max(4, Math.round(w / 3)) }, (_, index) => {
+        const hx = left + (w * (index + 0.5)) / Math.max(4, Math.round(w / 3));
+        return `M ${hx} ${y} L ${hx - 2} ${y + Math.max(2, h)}`;
+      }).join(" ");
+      return { outline: `M ${left} ${y} L ${right} ${y}`, details: [hatch], closed: false, extras: [] };
+    }
+    case "neuron": {
+      // Soma with dendrites on the left, myelinated axon to the right, terminals.
+      const sx = left + w * 0.16;
+      const sr = Math.min(h * 0.28, w * 0.1);
+      const dendrites = [-2.4, -1.6, 1.6, 2.4, 3.1].map((angle) => {
+        const ex = sx + Math.cos(angle) * sr * 2.4;
+        const ey = y + Math.sin(angle) * sr * 2.4;
+        return `M ${sx + Math.cos(angle) * sr} ${y + Math.sin(angle) * sr} Q ${(sx + ex) / 2} ${(y + ey) / 2 + 1} ${ex} ${ey} M ${ex} ${ey} l ${Math.cos(angle - 0.5) * sr} ${Math.sin(angle - 0.5) * sr}`;
+      }).join(" ");
+      const axonEnd = right - w * 0.08;
+      const extras: Extra[] = [{ d: circlePath(sx, y, sr * 0.38), fill: "#e6defa", stroke: "#7a5cc7", width: 0.3 }];
+      const sheaths = 4;
+      for (let index = 0; index < sheaths; index += 1) {
+        const mx = sx + sr * 1.6 + ((axonEnd - sx - sr * 2) * (index + 0.1)) / sheaths;
+        extras.push({ d: `M ${mx} ${y - h * 0.08} h ${(axonEnd - sx) / sheaths * 0.7} a ${h * 0.08} ${h * 0.08} 0 0 1 0 ${h * 0.16} h ${-(axonEnd - sx) / sheaths * 0.7} a ${h * 0.08} ${h * 0.08} 0 0 1 0 ${-h * 0.16} Z`, fill: "#fbf0c4", stroke: "#c9a21c", width: 0.3 });
+      }
+      const terminals = [-0.25, 0, 0.25].map((spread) => `M ${axonEnd} ${y} L ${right} ${y + spread * h} m 0 0 a 0.8 0.8 0 1 0 0.01 0`).join(" ");
+      return { outline: `M ${sx + sr} ${y} a ${sr} ${sr * 0.9} 0 1 0 0.01 0`, details: [dendrites, `M ${sx + sr} ${y} L ${axonEnd} ${y}`, terminals], closed: true, extras };
+    }
+    case "atom": {
+      // Nucleus with protons and neutrons, orbits with electrons.
+      const r = Math.min(w, h) / 2;
+      const extras: Extra[] = [];
+      for (let index = 0; index < 6; index += 1) {
+        const angle = (index / 6) * Math.PI * 2;
+        extras.push({ d: circlePath(x + Math.cos(angle) * r * 0.08, y + Math.sin(angle) * r * 0.08, r * 0.07), fill: index % 2 ? "#fadadf" : "#d8ecfa", stroke: index % 2 ? "#d4425a" : "#2f86c9", width: 0.25 });
+      }
+      const orbits = [0, 60, 120].map((degrees) => {
+        const angle = (degrees * Math.PI) / 180;
+        const ex = x + Math.cos(angle) * r * 0.95;
+        const ey = y + Math.sin(angle) * r * 0.35;
+        extras.push({ d: circlePath(ex, ey, r * 0.05), fill: stroke });
+        return `M ${x - r} ${y} a ${r} ${r * 0.38} ${degrees} 1 0 ${2 * r} 0 a ${r} ${r * 0.38} ${degrees} 1 0 ${-2 * r} 0`;
+      });
+      return { outline: circlePath(x, y, r * 0.2), details: orbits, closed: false, extras };
+    }
+    case "molecule": {
+      // Bent molecule (water-like): a central atom bonded to two others at 104.5°.
+      const r = Math.min(w, h) * 0.18;
+      const bond = Math.min(w, h) * 0.38;
+      const half = (104.5 / 2) * (Math.PI / 180);
+      const a = [x - Math.sin(half) * bond, y + Math.cos(half) * bond * 0.6];
+      const b = [x + Math.sin(half) * bond, y + Math.cos(half) * bond * 0.6];
+      const cy = y - bond * 0.25;
+      return {
+        outline: circlePath(x, cy, r),
+        details: [`M ${x} ${cy} L ${a[0]} ${a[1]} M ${x} ${cy} L ${b[0]} ${b[1]}`],
+        closed: true,
+        extras: [
+          { d: circlePath(a[0], a[1], r * 0.6), fill: "#eceef1", stroke: "#6b7280", width: 0.4 },
+          { d: circlePath(b[0], b[1], r * 0.6), fill: "#eceef1", stroke: "#6b7280", width: 0.4 },
+        ],
+      };
+    }
+    case "magnet": {
+      return {
+        outline: `M ${left} ${top} H ${right} V ${bottom} H ${left} Z`,
+        details: [`M ${x} ${top} V ${bottom}`],
+        closed: false,
+        extras: [
+          { d: `M ${left} ${top} H ${x} V ${bottom} H ${left} Z`, fill: "#fadadf" },
+          { d: `M ${x} ${top} H ${right} V ${bottom} H ${x} Z`, fill: "#d8ecfa" },
+          { d: "", text: { x: left + w * 0.25, y: y + h * 0.18, value: "N", size: Math.min(h * 0.55, 6) } },
+          { d: "", text: { x: left + w * 0.75, y: y + h * 0.18, value: "S", size: Math.min(h * 0.55, 6) } },
+        ],
+      };
+    }
+    case "battery": {
+      // Circuit symbol: long plate (+) and short plate (−) with terminals.
+      return {
+        outline: `M ${left} ${y} H ${x - w * 0.06} M ${x + w * 0.06} ${y} H ${right}`,
+        details: [`M ${x - w * 0.06} ${top} V ${bottom} M ${x + w * 0.06} ${y - h * 0.25} V ${y + h * 0.25}`],
+        closed: false,
+        extras: [
+          { d: "", text: { x: x - w * 0.12, y: top - 0.5, value: "+", size: 4 } },
+          { d: "", text: { x: x + w * 0.12, y: top - 0.5, value: "−", size: 4 } },
+        ],
+      };
+    }
+    case "bulb": {
+      const r = Math.min(w, h * 0.7) / 2;
+      const cy = top + r;
+      return {
+        outline: `M ${x - r * 0.45} ${cy + r * 0.85} A ${r} ${r} 0 1 1 ${x + r * 0.45} ${cy + r * 0.85}`,
+        details: [
+          `M ${x - r * 0.3} ${cy + r * 0.85} L ${x - r * 0.15} ${cy} L ${x} ${cy + r * 0.2} L ${x + r * 0.15} ${cy} L ${x + r * 0.3} ${cy + r * 0.85}`,
+          `M ${x - r * 0.45} ${cy + r * 0.85} V ${bottom} H ${x + r * 0.45} V ${cy + r * 0.85} M ${x - r * 0.45} ${cy + r * 1.05} H ${x + r * 0.45} M ${x - r * 0.45} ${cy + r * 1.2} H ${x + r * 0.45}`,
+        ],
+        closed: false,
+        extras: [{ d: `M ${x - r * 0.45} ${cy + r * 0.85} A ${r} ${r} 0 1 1 ${x + r * 0.45} ${cy + r * 0.85} Z`, fill: "#fbf0c4" }],
+      };
+    }
+    case "mark":
+      return { outline: circlePath(x, y, 0.6), details: [], closed: true, extras: [{ d: circlePath(x, y, 0.6), fill: stroke }] };
+    default:
+      return null;
+  }
+}
+
+function shapePaths(part: OmegaXSketchPart): { outline: string; details: string[]; closed: boolean; extras?: Extra[] } {
+  const rich = illustration(part, STROKE[part.color]);
+  if (rich) return rich;
   const left = part.x - part.w / 2;
   const top = part.y - part.h / 2;
   const right = part.x + part.w / 2;
@@ -126,6 +396,8 @@ function shapePaths(part: OmegaXSketchPart): { outline: string; details: string[
       }
       return { outline: `M ${part.x} ${part.y} L ${x2} ${y2}`, details, closed: false };
     }
+    default:
+      return { outline: "", details: [], closed: false };
   }
 }
 
@@ -153,9 +425,16 @@ function placeLabels(parts: OmegaXSketchPart[], title: string): Placed[] {
         : side === "top" ? [part.x, part.y - part.h / 2]
           : [part.x, part.y + part.h / 2];
     // Lines and arrows are pointed at their middle.
+    const rotated = (point: [number, number]): [number, number] => {
+      if (!part.angle) return point;
+      const radians = (part.angle * Math.PI) / 180;
+      const dx = point[0] - part.x;
+      const dy = point[1] - part.y;
+      return [part.x + dx * Math.cos(radians) - dy * Math.sin(radians), part.y + dx * Math.sin(radians) + dy * Math.cos(radians)];
+    };
     const anchor: [number, number] = part.shape === "line" || part.shape === "arrow"
       ? [(part.x + (part.x2 ?? part.x)) / 2, (part.y + (part.y2 ?? part.y)) / 2]
-      : edge;
+      : rotated(edge);
     const at: [number, number] = side === "left" ? [-4, anchor[1]] : side === "right" ? [104, anchor[1]] : side === "top" ? [anchor[0], -4] : [anchor[0], 80];
     return { part, side, anchor, at };
   });
@@ -177,6 +456,69 @@ function placeLabels(parts: OmegaXSketchPart[], title: string): Placed[] {
 
 const CLOSED: ReadonlySet<string> = new Set(["circle", "ellipse", "blob", "rect"]);
 
+/** Extent of a part on the canvas, connectors included. */
+function extent(part: OmegaXSketchPart) {
+  if ((part.shape === "line" || part.shape === "arrow") && part.x2 !== undefined && part.y2 !== undefined) {
+    return { l: Math.min(part.x, part.x2), r: Math.max(part.x, part.x2), t: Math.min(part.y, part.y2), b: Math.max(part.y, part.y2) };
+  }
+  return { l: part.x - part.w / 2, r: part.x + part.w / 2, t: part.y - part.h / 2, b: part.y + part.h / 2 };
+}
+
+/**
+ * A figure with no enclosing outline (stages side by side, a circuit, a free
+ * body diagram) is scaled and centred as a whole so it fills the canvas and
+ * nothing falls off it, keeping every proportion and relative position.
+ */
+/**
+ * Connectors ("connect" action) join two parts edge to edge along the line
+ * between their centres, computed after layout so they follow the parts.
+ */
+export function resolveConnectors(parts: OmegaXSketchItem[]): OmegaXSketchItem[] {
+  const byId = new Map(parts.map((part) => [part.id, part]));
+  const edge = (part: OmegaXSketchPart, dx: number, dy: number) => {
+    const length = Math.hypot(dx, dy) || 1;
+    const ux = dx / length;
+    const uy = dy / length;
+    // Distance from the centre to the ellipse boundary in that direction, plus a gap.
+    const rx = Math.max(0.5, part.w / 2);
+    const ry = Math.max(0.5, part.h / 2);
+    const radius = 1 / Math.sqrt((ux / rx) ** 2 + (uy / ry) ** 2);
+    return [part.x + ux * (radius + 1.2), part.y + uy * (radius + 1.2)] as const;
+  };
+  return parts.flatMap((part) => {
+    if (!part.from || !part.to) return [part];
+    const from = byId.get(part.from);
+    const to = byId.get(part.to);
+    if (!from || !to) return [];
+    const [x, y] = edge(from, to.x - from.x, to.y - from.y);
+    const [x2, y2] = edge(to, from.x - to.x, from.y - to.y);
+    return [{ ...part, shape: "arrow" as const, x, y, x2, y2, w: 1, h: 1 }];
+  });
+}
+
+export function fitToCanvas(parts: OmegaXSketchPart[]): OmegaXSketchPart[] {
+  if (!parts.length) return parts;
+  const boxes = parts.map(extent);
+  const l = Math.min(...boxes.map((box) => box.l));
+  const r = Math.max(...boxes.map((box) => box.r));
+  const t = Math.min(...boxes.map((box) => box.t));
+  const b = Math.max(...boxes.map((box) => box.b));
+  const width = Math.max(1, r - l);
+  const height = Math.max(1, b - t);
+  const scale = Math.min(2.4, 92 / width, 70 / height);
+  const ox = 50 - ((l + r) / 2) * scale;
+  const oy = 37.5 - ((t + b) / 2) * scale;
+  return parts.map((part) => ({
+    ...part,
+    x: ox + part.x * scale,
+    y: oy + part.y * scale,
+    w: part.w * scale,
+    h: part.h * scale,
+    ...(part.x2 !== undefined ? { x2: ox + part.x2 * scale } : {}),
+    ...(part.y2 !== undefined ? { y2: oy + part.y2 * scale } : {}),
+  }));
+}
+
 /**
  * Makes the figure big, keeps every inner part INSIDE its outline, and keeps
  * inner parts from piling on top of each other.
@@ -191,10 +533,16 @@ const CLOSED: ReadonlySet<string> = new Set(["circle", "ellipse", "blob", "rect"
  *    another (the nucleolus in the nucleus) is left there on purpose.
  */
 export function containParts(input: OmegaXSketchPart[]): OmegaXSketchPart[] {
-  const container0 = input
+  const candidate = input
     .filter((part) => CLOSED.has(part.shape) && part.w * part.h >= 100 * 75 * 0.12)
     .sort((a, b) => b.w * b.h - a.w * a.h)[0];
-  if (!container0) return input;
+  // It is an enclosing outline (a cell membrane) only if the model put other
+  // parts inside it. A staged process (gametes → fertilization → zygote) has
+  // no enclosing outline: the whole figure is fitted to the canvas instead.
+  const enclosed = candidate ? input.filter((part) => part !== candidate
+    && ((part.x - candidate.x) / (candidate.w / 2)) ** 2 + ((part.y - candidate.y) / (candidate.h / 2)) ** 2 <= 1).length : 0;
+  if (!candidate || enclosed < 2) return fitToCanvas(input);
+  const container0 = candidate;
 
   // 1. Scale the whole figure around the outline's centre so it fills the canvas.
   const scale = Math.min(2.4, Math.max(1, Math.min(88 / container0.w, 68 / container0.h)));
@@ -220,7 +568,7 @@ export function containParts(input: OmegaXSketchPart[]): OmegaXSketchPart[] {
   const fits = (x: number, y: number, w: number, h: number) =>
     [[-1, -1], [1, -1], [-1, 1], [1, 1], [0, -1], [0, 1], [-1, 0], [1, 0]]
       .every(([dx, dy]) => inside(x + (dx * w) / 2, y + (dy * h) / 2));
-  const isInner = (part: OmegaXSketchPart) => part !== container && part.shape !== "line" && part.shape !== "arrow"
+  const isInner = (part: OmegaXSketchPart) => part !== container && part.shape !== "line" && part.shape !== "arrow" && part.shape !== "mark"
     && ((part.x - container.x) / rx) ** 2 + ((part.y - container.y) / ry) ** 2 <= 1.4 ** 2;
 
   // Parts the model drew inside another one (the nucleolus in the nucleus)
@@ -316,9 +664,14 @@ export function containParts(input: OmegaXSketchPart[]): OmegaXSketchPart[] {
  * shrinks to fit, so it never runs past the page bottom onto the next page's
  * notes.
  */
-export function OmegaXSketch({ id, title, parts: rawParts, pointed, maxHeight }: { id: string; title: string; parts: OmegaXSketchPart[]; pointed?: string; maxHeight?: number }) {
-  const parts = containParts(rawParts);
-  const labels = placeLabels(parts, title);
+export function OmegaXSketch({ id, title, parts: rawParts, pointed, maxHeight }: { id: string; title: string; parts: OmegaXSketchItem[]; pointed?: string; maxHeight?: number }) {
+  // Connectors are not laid out themselves: they are drawn between the parts
+  // they join, after those parts have their final place.
+  const connectors = rawParts.filter((part) => part.from && part.to);
+  const parts = resolveConnectors([...containParts(rawParts.filter((part) => !(part.from && part.to))), ...connectors]);
+  // A connector's label is written right over its arrow, like a teacher would.
+  const connectorLabels = parts.filter((part) => part.from && part.to && part.label);
+  const labels = placeLabels(parts.filter((part) => !(part.from && part.to)), title);
   const hasTop = labels.some((item) => item.side === "top");
   const hasBottom = labels.some((item) => item.side === "bottom");
   const lowest = Math.max(75, ...labels.filter((item) => item.side !== "bottom").map((item) => item.at[1] + 3));
@@ -334,18 +687,37 @@ export function OmegaXSketch({ id, title, parts: rawParts, pointed, maxHeight }:
     <svg viewBox={`${viewLeft} ${viewTop} ${viewRight - viewLeft} ${viewHeight}`} className="omx-sketch w-full" style={maxHeight ? { maxHeight } : undefined} role="img" aria-label={title || "Dibujo"} data-sketch={id}>
       {title ? <text x="50" y={viewTop + 6} textAnchor="middle" fontSize="4.6" fontWeight="700" className="omx-sketch-title">{title}</text> : null}
       {parts.map((part, index) => {
-        const { outline, details, closed } = shapePaths(part);
+        const { outline, details, closed, extras = [] } = shapePaths(part);
         const isPointed = pointed === part.id;
         return (
-          <g key={part.id} className={"omx-sketch-part" + (isPointed ? " is-pointed" : "")} style={{ ["--omx-part-delay" as string]: `${Math.min(index, 1) * 120}ms` }}>
-            {closed && part.fill ? <path d={outline} fill={FILL[part.color]} className="omx-sketch-fill" /> : null}
+          <g key={part.id} className={"omx-sketch-part" + (isPointed ? " is-pointed" : "")} style={{ ["--omx-part-delay" as string]: `${Math.min(index, 1) * 120}ms` }}
+            transform={part.angle ? `rotate(${part.angle} ${part.x} ${part.y})` : undefined}>
+            {closed && (part.fill || extras.length) ? <path d={outline} fill={FILL[part.color]} className="omx-sketch-fill" /> : null}
+            {extras.filter((extra) => extra.fill && !extra.text).map((extra, extraIndex) => (
+              <path key={"f" + extraIndex} d={extra.d} fill={extra.fill} fillRule={extra.evenOdd ? "evenodd" : undefined} className="omx-sketch-fill" />
+            ))}
             <path d={outline} pathLength={1} fill="none" stroke={STROKE[part.color]} strokeWidth={part.shape === "dots" ? 1.1 : 0.7} strokeLinecap="round" strokeLinejoin="round" className="omx-sketch-stroke" />
             {details.map((detail, detailIndex) => (
-              <path key={detailIndex} d={detail} pathLength={1} fill="none" stroke={STROKE[part.color]} strokeWidth={part.shape === "dots" ? 1.1 : 0.5} strokeLinecap="round" className="omx-sketch-stroke omx-sketch-detail" />
+              <path key={detailIndex} d={detail} pathLength={1} fill="none" stroke={STROKE[part.color]} strokeWidth={part.shape === "dots" ? 1.1 : 0.5} strokeLinecap="round" strokeLinejoin="round" className="omx-sketch-stroke omx-sketch-detail" />
+            ))}
+            {extras.filter((extra) => extra.stroke && !extra.text).map((extra, extraIndex) => (
+              <path key={"s" + extraIndex} d={extra.d} fill="none" fillRule={extra.evenOdd ? "evenodd" : undefined} stroke={extra.stroke} strokeWidth={extra.width ?? 0.4} strokeLinecap="round" pathLength={1} className="omx-sketch-stroke omx-sketch-detail" />
+            ))}
+            {extras.filter((extra) => extra.text).map((extra, extraIndex) => (
+              <text key={"t" + extraIndex} x={extra.text!.x} y={extra.text!.y} textAnchor="middle" fontSize={extra.text!.size} fontWeight="700" className="omx-sketch-glyph">{extra.text!.value}</text>
             ))}
             {isPointed ? <path d={closed ? outline : `M ${part.x - part.w / 2 - 2} ${part.y} a ${part.w / 2 + 2} ${part.h / 2 + 2} 0 1 0 ${part.w + 4} 0 a ${part.w / 2 + 2} ${part.h / 2 + 2} 0 1 0 ${-(part.w + 4)} 0`} fill="none" stroke={STROKE[part.color]} strokeWidth="1.6" className="omx-sketch-pulse" /> : null}
           </g>
         );
+      })}
+      {connectorLabels.map((part) => {
+        // Above the arrow, and above the two things it joins when they are
+        // close together, so the words never sit on top of a drawing.
+        const ends = parts.filter((other) => other.id === part.from || other.id === part.to);
+        const clear = Math.min(...ends.map((other) => other.y - other.h / 2));
+        const midY = (part.y + (part.y2 ?? part.y)) / 2;
+        const y = Math.min(midY - 2, Number.isFinite(clear) ? clear - 2 : midY - 2);
+        return <text key={"cl-" + part.id} x={(part.x + (part.x2 ?? part.x)) / 2} y={y} textAnchor="middle" fontSize="3.3" className="omx-sketch-text">{part.label}</text>;
       })}
       {labels.map(({ part, side, anchor, at }) => (
         <g key={"label-" + part.id} className={"omx-sketch-label" + (pointed === part.id ? " is-pointed" : "")}>

@@ -21,6 +21,8 @@ export type OmegaXAction =
   | { a: "diagram"; id: string; title: string; nodes: Array<{ id: string; label: string }>; edges: Array<{ from: string; to: string }> }
   | { a: "sketch"; id: string; title: string; parts: OmegaXSketchPart[] }
   | { a: "point"; target: string; part: string }
+  | { a: "connect"; target: string; from: string; to: string; label?: string; color?: OmegaXSketchColor }
+  | { a: "erase"; target: string; part?: string }
   | { a: "newcol" };
 
 /**
@@ -29,7 +31,11 @@ export type OmegaXAction =
  * labels, so a cell, a circuit or an organ is drawn part by part for free
  * (no image model involved).
  */
-export type OmegaXSketchShape = "circle" | "ellipse" | "blob" | "rect" | "bean" | "stack" | "wave" | "dots" | "triangle" | "line" | "arrow";
+export type OmegaXSketchShape = "circle" | "ellipse" | "blob" | "rect" | "bean" | "stack" | "wave" | "dots" | "triangle" | "line" | "arrow"
+  // Recognizable illustration shapes (drawn with anatomical detail, not primitives).
+  | "sperm" | "ovum" | "zygote" | "chromosomes" | "heart" | "leaf" | "chloroplast" | "sun" | "ground" | "mitochondrion" | "neuron" | "atom" | "molecule" | "magnet" | "battery" | "bulb"
+  /** A tiny dot that only anchors a label at an exact spot (a heart chamber, a part of a leaf). */
+  | "mark";
 export type OmegaXSketchColor = "blue" | "purple" | "green" | "orange" | "red" | "pink" | "yellow" | "teal" | "gray" | "brown";
 export type OmegaXSketchPart = {
   id: string;
@@ -44,10 +50,12 @@ export type OmegaXSketchPart = {
   fill: boolean;
   label?: string;
   side?: "left" | "right" | "top" | "bottom";
+  /** Rotation in degrees around the part's centre (a sperm swimming at an angle, a tilted leaf). */
+  angle?: number;
 };
 
 const STYLES: readonly OmegaXWriteStyle[] = ["heading", "text", "key", "blue", "trick", "list", "formula", "green", "warn", "quote"];
-const SKETCH_SHAPES: readonly OmegaXSketchShape[] = ["circle", "ellipse", "blob", "rect", "bean", "stack", "wave", "dots", "triangle", "line", "arrow"];
+const SKETCH_SHAPES: readonly OmegaXSketchShape[] = ["circle", "ellipse", "blob", "rect", "bean", "stack", "wave", "dots", "triangle", "line", "arrow", "sperm", "ovum", "zygote", "chromosomes", "heart", "leaf", "chloroplast", "sun", "ground", "mitochondrion", "neuron", "atom", "molecule", "magnet", "battery", "bulb", "mark"];
 const SKETCH_COLORS: readonly OmegaXSketchColor[] = ["blue", "purple", "green", "orange", "red", "pink", "yellow", "teal", "gray", "brown"];
 const SKETCH_SIDES = ["left", "right", "top", "bottom"] as const;
 
@@ -63,7 +71,7 @@ function num(value: unknown, min: number, max: number, fallback: number): number
  * For line and arrow, w and h are the END point (x2, y2).
  */
 function parseCompactPart(value: string): Record<string, unknown> | null {
-  const [partId, shape, x, y, w, h, color, fill, label, side] = value.split("|").map((field) => field.trim());
+  const [partId, shape, x, y, w, h, color, fill, label, side, angle] = value.split("|").map((field) => field.trim());
   if (!partId || !shape) return null;
   const isSegment = shape === "line" || shape === "arrow";
   return {
@@ -76,6 +84,7 @@ function parseCompactPart(value: string): Record<string, unknown> | null {
     fill: fill === "fill" || fill === "true",
     label,
     side,
+    angle,
   };
 }
 
@@ -103,6 +112,7 @@ function sanitizeSketchPart(value: unknown): OmegaXSketchPart | null {
     fill: raw.fill === true,
     ...(label ? { label } : {}),
     ...(side ? { side } : {}),
+    ...(raw.angle !== undefined && raw.angle !== "" && Number.isFinite(Number(raw.angle)) && Number(raw.angle) % 360 !== 0 ? { angle: num(raw.angle, -360, 360, 0) } : {}),
   };
   if (shape === "line" || shape === "arrow") {
     part.x2 = num(raw.x2, 0, 100, part.x + 10);
@@ -221,6 +231,22 @@ export function sanitizeOmegaXAction(value: unknown): OmegaXAction | null {
       });
       return parts.length ? { a: "sketch", id: elementId, title: text(raw.title, 60).replace(/\n/g, " "), parts } : null;
     }
+    case "connect": {
+      // An arrow between two parts of a drawing, computed from where they are
+      // (edge to edge), so it stays right when the layout moves them.
+      const target = id(raw.target);
+      const from = id(raw.from);
+      const to = id(raw.to);
+      if (!target || !from || !to || from === to) return null;
+      const label = text(raw.label, 40).replace(/\n/g, " ");
+      const color = SKETCH_COLORS.includes(raw.color as OmegaXSketchColor) ? raw.color as OmegaXSketchColor : undefined;
+      return { a: "connect", target, from, to, ...(label ? { label } : {}), ...(color ? { color } : {}) };
+    }
+    case "erase": {
+      const target = id(raw.target);
+      const part = id(raw.part);
+      return target ? { a: "erase", target, ...(part ? { part } : {}) } : null;
+    }
     case "point": {
       const target = id(raw.target);
       const part = id(raw.part);
@@ -324,8 +350,13 @@ SALIDA OBLIGATORIA: exclusivamente líneas NDJSON, un objeto JSON por línea, si
 {"a":"sketch","id":"s1","title":"Partes de una célula","parts":["mem|blob|50|38|86|64|blue|fill|Membrana celular|top","nuc|circle|42|44|24|24|purple|fill|Núcleo (ADN)|left"]}
   sketch: DIBUJO A MANO ALZADA que haces tú en la pizarra (gratis e instantáneo). Cada parte es un texto con campos separados por |:
   id|forma|x|y|w|h|color|fill|etiqueta|lado      (en line y arrow, w y h son el punto FINAL x2,y2; deja fill vacío si no va relleno; etiqueta y lado son opcionales)
-  Lienzo 100 de ancho × 75 de alto; x,y es el CENTRO. Formas: circle, ellipse, blob (orgánica irregular), rect, bean (cápsula con pliegues), stack (capas curvas), wave (cinta plegada), dots (nube de puntos), triangle, line, arrow. Colores: blue, purple, green, orange, red, pink, yellow, teal, gray, brown. Lado de la etiqueta: left, right, top o bottom (repártelos). Las partes internas van DENTRO de su contenedor.
+  Lienzo 100 de ancho × 75 de alto; x,y es el CENTRO. Colores: blue, purple, green, orange, red, pink, yellow, teal, gray, brown. Lado de la etiqueta: left, right, top o bottom. Un campo 11 opcional es el ángulo en grados (rota la parte).
+  FORMAS BÁSICAS: circle, ellipse, blob (contorno orgánico), rect, bean, stack (capas curvas), wave (cinta plegada), dots (nube de puntos), triangle, line, arrow (en line y arrow, w y h son el punto final).
+  ILUSTRACIONES RECONOCIBLES (úsalas SIEMPRE en vez de armar la cosa con círculos): sperm (espermatozoide completo: cabeza con acrosoma y núcleo, pieza intermedia, flagelo; apunta a la derecha, usa el ángulo para orientarlo), ovum (óvulo con corona radiata, zona pelúcida, citoplasma y núcleo), zygote (cigoto con un núcleo con cromosomas de ambos padres), chromosomes, mitochondrion (doble membrana y crestas), chloroplast (doble membrana y grana), leaf (hoja con nervaduras), sun, heart (corazón anatómico con aorta, tronco pulmonar, tabique y surco), neuron (soma, dendritas, axón con mielina, terminales), atom (núcleo con protones y neutrones, órbitas con electrones), molecule (molécula angular tipo agua), magnet, battery, bulb, ground (superficie rayada, para física), mark (un puntito que solo sirve para poner una etiqueta en un sitio exacto: cámaras del corazón, partes de una hoja).
+  Si una estructura no tiene ilustración propia, constrúyela con varias formas básicas bien proporcionadas y etiquetadas; si su aspecto real importa mucho (un órgano complejo, un paisaje, un mapa), usa "image".
   Envía el MISMO id varias veces con partes NUEVAS: las anteriores se conservan. Así el dibujo crece mientras hablas.
+{"a":"connect","target":"s1","from":"ov1","to":"cig","label":"Fecundación"}   flecha entre dos partes del dibujo (borde a borde; sigue a las partes): etapas de un proceso, causas, fuerzas sobre un cuerpo, flujos de energía o materia
+{"a":"erase","target":"s1","part":"x"}   borra una parte de un dibujo (o, sin "part", un elemento entero) para corregir o reemplazar: nunca dibujes una copia encima
 {"a":"point","target":"s1","part":"mem"}   señalas una parte ya dibujada (se ilumina) mientras hablas de ella
 {"a":"newcol"}   empieza una columna nueva en la pizarra (cuando cambias de subtema)
 {"a":"ask","text":"pregunta corta al estudiante"}   termina tu turno y esperas su respuesta (unos segundos)
@@ -363,6 +394,12 @@ MÉTODO ÚNICO DE CADA BLOQUE (si algo de arriba parece chocar con esto, manda e
 - LA VOZ AMPLÍA, NO LEE: lo escrito es la versión condensada; en voz explicas el porqué, das el ejemplo, la analogía y el contexto, con tus palabras. Frases habladas de 8 a 22 palabras, una idea por frase.
 - DIBUJAS EN CADA BLOQUE (regla dura): todo bloque de teoría hace avanzar un dibujo. Para cualquier cosa con forma (célula, átomo, corazón, circuito, capas de la Tierra, planta, mapa, montaje de laboratorio, figura geométrica, gráfica) usa "sketch"; para procesos, ciclos, causas y clasificaciones usa "diagram" (desarróllalo por partes: primero 2 o 3 nodos, luego el MISMO id con los anteriores más los nuevos). "image" (ilustración generada) solo cuando el aspecto real importa y un dibujo no basta: una escena histórica, un paisaje, una textura real; máximo una cada tres bloques y nunca para fórmulas o texto.
 - UN DIBUJO NO SE DEJA A MEDIAS: un "sketch" de una estructura se termina con TODAS sus partes principales (6 a 12): contorno → partes grandes → partes pequeñas → detalles, repartidas en 2 o 3 envíos del mismo id. Por cada parte, un "say" que dice qué es, dónde está y qué hace, con una comparación memorable; usa "point" cuando vuelvas a mencionarla. Mira en la pizarra la lista de "partes ya dibujadas": si un dibujo quedó incompleto, complétalo antes de seguir. Después del dibujo, la nota que resume lo que se ve.
+- RECETAS DE DIBUJO CORRECTO (adáptalas; respeta la ciencia y deja espacio entre etapas):
+  · CÉLULA ANIMAL (3 envíos del mismo id): "mem|blob|50|38|86|64|blue|fill|Membrana celular|top" → "nuc|circle|42|44|24|24|purple|fill|Núcleo (ADN)|left" · "nucleolo|circle|43|45|8|8|purple|fill|Nucléolo|left" → "re|wave|40|24|22|5|teal||Retículo endoplasmático|left" · "golgi|stack|62|20|16|9|green||Aparato de Golgi|right" · "mito|mitochondrion|70|46|16|7|orange|fill|Mitocondria|right" · "ribo|dots|64|60|14|8|brown||Ribosomas|right" · "lis|circle|72|30|6|6|red|fill|Lisosoma|right".
+  · FECUNDACIÓN HUMANA en TRES ETAPAS de izquierda a derecha: (1) gametos: "ov1|ovum|14|46|24|24|pink|fill|Óvulo (n)|bottom" y "esp1|sperm|14|12|24|4|blue||Espermatozoide (n)|top"; (2) fecundación: "ov2|ovum|52|46|24|24|pink|fill|Zona pelúcida|bottom" con "esp2|sperm|36|36|18|4|blue||||25" (la cabeza tocando la corona y la zona pelúcida); (3) "cig|zygote|88|46|22|22|green|fill|Cigoto (2n)|bottom"; luego connect ov1→ov2 ("Penetración") y ov2→cig ("Fusión de núcleos"). Explica cada etapa mientras aparece: el acrosoma digiere las cubiertas, solo un espermatozoide entra, los dos núcleos haploides (n) se unen y forman una célula diploide (2n).
+  · FOTOSÍNTESIS: "sol|sun|12|14|16|16|yellow|fill|Luz solar|left", "hoja|leaf|50|42|48|24|green|fill|Hoja|bottom", "clo|chloroplast|86|60|20|10|green|fill|Cloroplasto|bottom", moléculas para CO₂ que entra y O₂ que sale, y connect sol→hoja ("Energía luminosa").
+  · CORAZÓN: "cor|heart|50|40|50|56|red|fill||" y un mark por cámara y vaso (la aurícula derecha queda a la IZQUIERDA del dibujo, como se ve de frente); luego connect para el recorrido de la sangre.
+  · LEYES DE NEWTON: "piso|ground|50|62|80|3|gray||Superficie|bottom", "caja|rect|50|52|20|18|blue|fill|Masa (m)|top" y flechas (arrow) de fuerza con su nombre: aplicada, fricción, peso, normal; la longitud de cada flecha es proporcional a la fuerza.
 - TIPS QUE SE QUEDAN: cada bloque deja en la pizarra al menos un tip accionable como nota "trick" (truco mnemotécnico o regla rápida) o "warn" (trampa típica del ICFES), escrito como frase completa. Y resalta 1 o 2 términos secundarios con "highlight" mientras los nombras, además del encierre del concepto clave.
 - INTERACCIÓN: cierra el bloque con UN "ask" que obligue a pensar (predecir, comparar, encontrar el error, aplicar a un caso nuevo, pregunta tipo Saber 11 con A–D), nunca de sí/no ni de repetir lo dicho. Alterna el formato entre bloques.
 - TAMAÑO: entre 8 y 16 acciones por bloque (unos 50 a 90 segundos de voz).

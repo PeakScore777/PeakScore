@@ -17,10 +17,10 @@ import { createPortal } from "react-dom";
 import { Keyboard, LogOut, MessageSquareText, Mic, MicOff, MoreHorizontal, Pause, Play, RotateCcw, Send, Volume2, VolumeX, X } from "lucide-react";
 import { IllustrationImage } from "@/components/aprender/OrbyBoard";
 import { createOrbyTeachingIllustration } from "@/components/aprender/orby-illustration-client";
-import { OmegaXSketch } from "@/components/aprender/OmegaXSketch";
+import { OmegaXSketch, type OmegaXSketchItem } from "@/components/aprender/OmegaXSketch";
 import { OmegaXLiveVoice, type OmegaXLiveLine } from "@/components/aprender/omegax-live-voice";
 import { pauseOmegaXAudio, playPcmStream, resumeOmegaXAudio, unlockOmegaXAudio } from "@/components/aprender/omegax-pcm-player";
-import { createOmegaXLineParser, type OmegaXAction, type OmegaXClassEvent, type OmegaXColor, type OmegaXMarkColor, type OmegaXSketchPart, type OmegaXWriteStyle } from "@/lib/ai/omegax-stream-protocol";
+import { createOmegaXLineParser, type OmegaXAction, type OmegaXClassEvent, type OmegaXColor, type OmegaXMarkColor, type OmegaXWriteStyle } from "@/lib/ai/omegax-stream-protocol";
 import type { OrbyIllustrationLabel } from "@/lib/ai/orby-illustration";
 
 type BoardElement = {
@@ -40,7 +40,7 @@ type BoardElement = {
   span?: 2;
   image?: { status: "loading" | "ready" | "failed"; caption: string; src?: string; labels?: OrbyIllustrationLabel[] };
   diagram?: Extract<OmegaXAction, { a: "diagram" }>;
-  sketch?: { title: string; parts: OmegaXSketchPart[]; pointed?: string };
+  sketch?: { title: string; parts: OmegaXSketchItem[]; pointed?: string };
   bornAt: number;
 };
 
@@ -1070,6 +1070,36 @@ export default function OmegaXStuddyClass({
               addElement({ id: action.id, kind: "sketch", sketch: { title, parts }, span });
             }
             lastWriteRef.current = waitForBoard(700 + added * 650, generation);
+            break;
+          }
+          case "connect": {
+            // An arrow between two parts of a drawing (gametes → zygote, force → body).
+            await lastWriteRef.current;
+            if (generation !== generationRef.current) break;
+            updateElement(action.target, (element) => {
+              if (!element.sketch) return element;
+              const ids = new Set(element.sketch.parts.map((part) => part.id));
+              if (!ids.has(action.from) || !ids.has(action.to)) return element;
+              const connectorId = ("c-" + action.from + "-" + action.to).slice(0, 32);
+              if (ids.has(connectorId)) return element;
+              const connector: OmegaXSketchItem = { id: connectorId, shape: "arrow", x: 0, y: 0, w: 1, h: 1, color: action.color ?? "gray", fill: false, from: action.from, to: action.to, ...(action.label ? { label: action.label, side: "top" as const } : {}) };
+              return { ...element, sketch: { ...element.sketch, parts: [...element.sketch.parts, connector] } };
+            });
+            await waitForBoard(700, generation);
+            break;
+          }
+          case "erase": {
+            // Removes one part of a drawing (and connectors that used it), or a
+            // whole board element. Used to correct or replace, never to duplicate.
+            if (generation !== generationRef.current) break;
+            if (action.part) {
+              const part = action.part;
+              updateElement(action.target, (element) => element.sketch
+                ? { ...element, sketch: { ...element.sketch, parts: element.sketch.parts.filter((item) => item.id !== part && item.from !== part && item.to !== part), pointed: element.sketch.pointed === part ? undefined : element.sketch.pointed } }
+                : element);
+            } else {
+              setElements((current) => current.filter((element) => element.id !== action.target || element.kind === "title"));
+            }
             break;
           }
           case "point": {

@@ -507,3 +507,32 @@ test("drawings never overlap notes: fresh column known at once, height capped to
   assert.match(engine, /maxDrawingHeight=\{Math\.round\(\(pageHeight - topPadding - 28\) \* 0\.7\)\}/);
   assert.match(sketch, /style=\{maxHeight \? \{ maxHeight \} : undefined\}/);
 });
+
+test("visual engine: recognizable illustrations, connectors, erase, rotation, staged processes fitted", async () => {
+  const proto = await import(await compile("../lib/ai/omegax-stream-protocol.ts"));
+  for (const shape of ["sperm", "ovum", "zygote", "heart", "leaf", "chloroplast", "mitochondrion", "neuron", "atom", "mark"]) {
+    assert.ok(proto.sanitizeOmegaXAction({ a: "sketch", id: "s", title: "", parts: [`p|${shape}|50|40|20|20|blue|||`] }), shape);
+  }
+  const rotated = proto.sanitizeOmegaXAction({ a: "sketch", id: "s", title: "", parts: ["e|sperm|36|36|18|4|blue||||25"] });
+  assert.equal(rotated.parts[0].angle, 25);
+  assert.deepEqual(proto.sanitizeOmegaXAction({ a: "connect", target: "s1", from: "ov1", to: "cig", label: "Fecundación" }), { a: "connect", target: "s1", from: "ov1", to: "cig", label: "Fecundación" });
+  assert.deepEqual(proto.sanitizeOmegaXAction({ a: "erase", target: "s1", part: "x" }), { a: "erase", target: "s1", part: "x" });
+  assert.match(proto.OMEGAX_STREAM_SYSTEM_PROMPT, /FECUNDACIÓN HUMANA en TRES ETAPAS/);
+  assert.match(proto.OMEGAX_STREAM_SYSTEM_PROMPT, /ILUSTRACIONES RECONOCIBLES/);
+
+  const ts = (await import("typescript")).default;
+  const source = (await readFile(new URL("../components/aprender/OmegaXSketch.tsx", import.meta.url), "utf8")).replace(/^"use client";/, "").replace(/import type[^\n]*\n/g, "");
+  const js = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022, jsx: ts.JsxEmit.ReactJSX } }).outputText
+    .replace(/import \{[^}]*\} from "react\/jsx-runtime";/, "const jsx = () => null, jsxs = () => null, Fragment = null;");
+  const { containParts, resolveConnectors } = await import("data:text/javascript;base64," + Buffer.from(js).toString("base64"));
+  // Three stages side by side: no enclosing outline, so nothing is pulled into the first egg.
+  const stages = containParts([
+    { id: "ov1", shape: "ovum", x: 14, y: 46, w: 24, h: 24, color: "pink", fill: true },
+    { id: "ov2", shape: "ovum", x: 52, y: 46, w: 24, h: 24, color: "pink", fill: true },
+    { id: "cig", shape: "zygote", x: 88, y: 46, w: 22, h: 22, color: "green", fill: true },
+  ]);
+  assert.ok(stages[0].x < stages[1].x && stages[1].x < stages[2].x, "stages keep their order");
+  for (const part of stages) assert.ok(part.x - part.w / 2 >= -0.5 && part.x + part.w / 2 <= 100.5, part.id + " stays on the canvas");
+  const [arrow] = resolveConnectors([...stages, { id: "c", shape: "arrow", x: 0, y: 0, w: 1, h: 1, color: "gray", fill: false, from: "ov1", to: "ov2" }]).filter((part) => part.id === "c");
+  assert.ok(arrow.x > stages[0].x + stages[0].w / 2 - 0.5 && arrow.x2 < stages[1].x - stages[1].w / 2 + 0.5, "the arrow runs edge to edge between the two stages");
+});

@@ -2,7 +2,7 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { useCallback, useEffect, useRef, useState, type ChangeEvent, type KeyboardEvent, type MouseEvent } from "react";
+import { useCallback, useEffect, useRef, useState, type ChangeEvent, type KeyboardEvent, type MouseEvent, type PointerEvent as ReactPointerEvent } from "react";
 import { Check, LoaderCircle, Pencil, Smile, X } from "lucide-react";
 import { supabase } from "@/lib/supabase/browser";
 
@@ -69,6 +69,7 @@ export default function CreatorTeacherProfile() {
   const bioEditorRef = useRef<HTMLDivElement>(null);
   const nameEditorRef = useRef<HTMLDivElement>(null);
   const bioTextareaRef = useRef<HTMLTextAreaElement>(null);
+  const avatarCropDragRef = useRef<{ pointerId: number; startX: number; startY: number; cropX: number; cropY: number } | null>(null);
   const [profile, setProfile] = useState<TeacherProfile | null>(null);
   const [stats, setStats] = useState<TeacherStats>(EMPTY_STATS);
   const [loading, setLoading] = useState(true);
@@ -81,6 +82,12 @@ export default function CreatorTeacherProfile() {
   const [uploadingAsset, setUploadingAsset] = useState<"avatar" | "banner" | null>(null);
   const [deletingAsset, setDeletingAsset] = useState<"avatar" | "banner" | null>(null);
   const [assetMenu, setAssetMenu] = useState<AssetMenu | null>(null);
+  const [avatarCropFile, setAvatarCropFile] = useState<File | null>(null);
+  const [avatarCropUrl, setAvatarCropUrl] = useState<string | null>(null);
+  const [avatarCropApplying, setAvatarCropApplying] = useState(false);
+  const [avatarCropZoom, setAvatarCropZoom] = useState(1);
+  const [avatarCropX, setAvatarCropX] = useState(50);
+  const [avatarCropY, setAvatarCropY] = useState(50);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
 
@@ -154,6 +161,13 @@ export default function CreatorTeacherProfile() {
       setEmojiPickerOpen(false);
     }
   }, [profile?.profile_bio, savingField]);
+
+  useEffect(() => {
+    if (!editingBio || !bioTextareaRef.current) return;
+    const textarea = bioTextareaRef.current;
+    textarea.style.height = "auto";
+    textarea.style.height = `${Math.max(34, textarea.scrollHeight)}px`;
+  }, [bioDraft, editingBio]);
 
   useEffect(() => {
     if (!editingBio) return;
@@ -239,8 +253,9 @@ export default function CreatorTeacherProfile() {
 
   function openAssetMenu(event: MouseEvent<HTMLElement>, kind: "avatar" | "banner") {
     event.preventDefault();
-    const width = 220;
-    const height = kind === "avatar" ? 112 : 112;
+    const width = 200;
+    const hasExistingAsset = kind === "avatar" ? Boolean(profile?.avatar_url) : Boolean(profile?.profile_banner_url);
+    const height = hasExistingAsset ? 84 : 44;
     setAssetMenu({
       kind,
       x: Math.max(10, Math.min(event.clientX, window.innerWidth - width - 10)),
@@ -248,7 +263,7 @@ export default function CreatorTeacherProfile() {
     });
   }
 
-  async function uploadAsset(kind: "avatar" | "banner", event: ChangeEvent<HTMLInputElement>) {
+  function handleAssetFileSelection(kind: "avatar" | "banner", event: ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0] ?? null;
     event.target.value = "";
     setAssetMenu(null);
@@ -259,6 +274,21 @@ export default function CreatorTeacherProfile() {
       return;
     }
 
+    setError("");
+    setNotice("");
+    if (kind === "avatar") {
+      setAvatarCropFile(file);
+      setAvatarCropZoom(1);
+      setAvatarCropX(50);
+      setAvatarCropY(50);
+      setAvatarCropUrl(URL.createObjectURL(file));
+      return;
+    }
+    void uploadAssetFile(kind, file);
+  }
+
+  async function uploadAssetFile(kind: "avatar" | "banner", file: File): Promise<boolean> {
+    if (uploadingAsset || deletingAsset) return false;
     setUploadingAsset(kind);
     setError("");
     setNotice("");
@@ -278,10 +308,93 @@ export default function CreatorTeacherProfile() {
       } : current);
       setNotice(kind === "avatar" ? "Foto de perfil actualizada." : "Banner actualizado.");
       window.dispatchEvent(new Event("peakscore-profile-updated"));
+      return true;
     } catch (uploadError) {
       setError(uploadError instanceof Error ? uploadError.message : "No se pudo actualizar la imagen.");
+      return false;
     } finally {
       setUploadingAsset(null);
+    }
+  }
+
+  function closeAvatarCrop() {
+    if (avatarCropApplying) return;
+    if (avatarCropUrl) URL.revokeObjectURL(avatarCropUrl);
+    setAvatarCropUrl(null);
+    setAvatarCropFile(null);
+    setAvatarCropZoom(1);
+    setAvatarCropX(50);
+    setAvatarCropY(50);
+    avatarCropDragRef.current = null;
+  }
+
+  function handleAvatarCropPointerDown(event: ReactPointerEvent<HTMLDivElement>) {
+    if (event.button !== 0 || avatarCropApplying) return;
+    event.currentTarget.setPointerCapture(event.pointerId);
+    avatarCropDragRef.current = {
+      pointerId: event.pointerId,
+      startX: event.clientX,
+      startY: event.clientY,
+      cropX: avatarCropX,
+      cropY: avatarCropY,
+    };
+  }
+
+  function handleAvatarCropPointerMove(event: ReactPointerEvent<HTMLDivElement>) {
+    const drag = avatarCropDragRef.current;
+    if (!drag || drag.pointerId !== event.pointerId) return;
+    const bounds = event.currentTarget.getBoundingClientRect();
+    if (!bounds.width || !bounds.height) return;
+    const deltaX = ((event.clientX - drag.startX) / bounds.width) * 100;
+    const deltaY = ((event.clientY - drag.startY) / bounds.height) * 100;
+    setAvatarCropX(Math.max(0, Math.min(100, drag.cropX - deltaX)));
+    setAvatarCropY(Math.max(0, Math.min(100, drag.cropY - deltaY)));
+  }
+
+  function handleAvatarCropPointerUp(event: ReactPointerEvent<HTMLDivElement>) {
+    if (avatarCropDragRef.current?.pointerId === event.pointerId) avatarCropDragRef.current = null;
+  }
+
+  async function confirmAvatarCrop() {
+    if (!avatarCropUrl || !avatarCropFile || avatarCropApplying || uploadingAsset || deletingAsset) return;
+    setAvatarCropApplying(true);
+    setError("");
+    try {
+      const image = new window.Image();
+      await new Promise<void>((resolve, reject) => {
+        image.onload = () => resolve();
+        image.onerror = () => reject(new Error("No se pudo abrir la imagen para recortarla."));
+        image.src = avatarCropUrl;
+      });
+
+      const canvas = document.createElement("canvas");
+      canvas.width = 512;
+      canvas.height = 512;
+      const context = canvas.getContext("2d");
+      if (!context) throw new Error("No se pudo preparar el recorte del avatar.");
+
+      const scale = Math.max(512 / image.naturalWidth, 512 / image.naturalHeight) * avatarCropZoom;
+      const drawnWidth = image.naturalWidth * scale;
+      const drawnHeight = image.naturalHeight * scale;
+      const left = -(drawnWidth - 512) * (avatarCropX / 100);
+      const top = -(drawnHeight - 512) * (avatarCropY / 100);
+      context.drawImage(image, left, top, drawnWidth, drawnHeight);
+
+      const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/webp", 0.9));
+      if (!blob || blob.type !== "image/webp") {
+        throw new Error("Este navegador no pudo convertir la foto a WebP. Prueba con otro navegador.");
+      }
+
+      const cropped = new File([blob], "peakscore-avatar.webp", {
+        type: "image/webp",
+        lastModified: Date.now(),
+      });
+      const uploaded = await uploadAssetFile("avatar", cropped);
+      if (uploaded) closeAvatarCrop();
+    } catch (cropError) {
+      setError(cropError instanceof Error ? cropError.message : "No se pudo preparar el recorte del avatar.");
+    } finally {
+      setAvatarCropApplying(false);
     }
   }
 
@@ -352,10 +465,13 @@ export default function CreatorTeacherProfile() {
       </div>
 
       <div className="flex flex-col gap-5 pl-[10px] pr-5 pb-6 pt-5 sm:pl-[22px] sm:pr-8 sm:pb-7 lg:flex-row lg:items-start lg:gap-7">
-        <div
-          className="relative top-[10px] -mt-1 h-[140px] w-[140px] shrink-0 cursor-context-menu overflow-hidden rounded-full border border-[#454545] bg-[#202020] shadow-[0_7px_24px_rgba(0,0,0,.35)] sm:h-[192px] sm:w-[192px] lg:-mt-2"
+        <button
+          type="button"
+          className="group/avatar relative top-[10px] -mt-1 h-[140px] w-[140px] shrink-0 cursor-pointer overflow-hidden rounded-full border border-[#454545] bg-[#202020] p-0 shadow-[0_7px_24px_rgba(0,0,0,.35)] outline-none focus-visible:ring-2 focus-visible:ring-white/80 sm:h-[192px] sm:w-[192px] lg:-mt-2"
+          onClick={(event) => openAssetMenu(event, "avatar")}
           onContextMenu={(event) => openAssetMenu(event, "avatar")}
-          aria-label="Foto de perfil. Clic derecho para cambiarla."
+          aria-label="Opciones de foto de perfil"
+          title="Cambiar o eliminar foto de perfil"
         >
           <Image
             src={profile?.avatar_url || "/avatars/default-user.png"}
@@ -365,12 +481,15 @@ export default function CreatorTeacherProfile() {
             sizes="148px"
             className="object-cover"
           />
+          <span className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center bg-black/0 text-white opacity-0 transition-colors duration-150 group-hover/avatar:bg-black/40 group-hover/avatar:opacity-100">
+            <Pencil className="h-5 w-5" strokeWidth={2.2} />
+          </span>
           {(uploadingAsset === "avatar" || deletingAsset === "avatar") && (
-            <span className="absolute inset-0 flex items-center justify-center bg-black/65">
+            <span className="absolute inset-0 z-20 flex items-center justify-center bg-black/65">
               <LoaderCircle className="h-6 w-6 animate-spin text-white" />
             </span>
           )}
-        </div>
+        </button>
 
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-2">
@@ -432,7 +551,7 @@ export default function CreatorTeacherProfile() {
                   maxLength={280}
                   rows={1}
                   aria-label="Descripción del canal"
-                  className="block min-h-[34px] w-full resize-none border-0 border-b border-[#4a4a4a] bg-transparent px-0 py-1 text-sm leading-6 text-white outline-none placeholder:text-[#929292] transition-colors focus:border-[#858f87]"
+                  className="block min-h-[34px] w-full resize-none overflow-hidden border-0 border-b border-[#4a4a4a] bg-transparent px-0 py-1 text-sm leading-6 text-white outline-none placeholder:text-[#929292] transition-colors focus:border-[#858f87]"
                 />
                 <div className="mt-2 flex flex-wrap items-center justify-between gap-3">
                   <span className="text-[10px] text-[#747e76]">{bioDraft.length}/280</span>
@@ -506,27 +625,91 @@ export default function CreatorTeacherProfile() {
         </div>
       )}
 
-      <input ref={avatarInputRef} type="file" accept="image/png,image/jpeg,image/webp" onChange={(event) => void uploadAsset("avatar", event)} className="sr-only" />
-      <input ref={bannerInputRef} type="file" accept="image/png,image/jpeg,image/webp" onChange={(event) => void uploadAsset("banner", event)} className="sr-only" />
+      <input ref={avatarInputRef} type="file" accept="image/png,image/jpeg,image/webp" onChange={(event) => handleAssetFileSelection("avatar", event)} className="sr-only" />
+      <input ref={bannerInputRef} type="file" accept="image/png,image/jpeg,image/webp" onChange={(event) => handleAssetFileSelection("banner", event)} className="sr-only" />
 
       {assetMenu && (
         <div className="fixed inset-0 z-[10200]" onClick={() => setAssetMenu(null)} onContextMenu={(event) => { event.preventDefault(); setAssetMenu(null); }}>
           <div
             role="menu"
             aria-label={assetMenu.kind === "avatar" ? "Opciones de foto de perfil" : "Opciones de banner"}
-            className="fixed w-[220px] overflow-hidden rounded-xl border border-[#3b3b3b] bg-[#171717] py-1.5 text-white shadow-[0_16px_45px_rgba(0,0,0,.65)]"
+            className="fixed w-[200px] overflow-hidden rounded-xl border border-[#3b3b3b] bg-[#171717] py-1 text-white shadow-[0_16px_45px_rgba(0,0,0,.65)]"
             style={{ top: assetMenu.y, left: assetMenu.x }}
             onClick={(event) => event.stopPropagation()}
           >
-            <button type="button" role="menuitem" onClick={() => (assetMenu.kind === "avatar" ? avatarInputRef.current : bannerInputRef.current)?.click()} disabled={assetBusy} className="flex h-11 w-full items-center px-4 text-left text-xs font-semibold transition hover:bg-white/[.07] disabled:opacity-40">
+            <button type="button" role="menuitem" onClick={() => (assetMenu.kind === "avatar" ? avatarInputRef.current : bannerInputRef.current)?.click()} disabled={assetBusy} className="flex h-10 w-full items-center px-3 text-left text-[11px] font-semibold transition hover:bg-white/[.07] disabled:opacity-40">
               {assetMenu.kind === "avatar" ? "Subir foto de perfil" : "Subir banner"}
             </button>
             {((assetMenu.kind === "avatar" && Boolean(profile?.avatar_url)) || (assetMenu.kind === "banner" && Boolean(profile?.profile_banner_url))) && (
-              <button type="button" role="menuitem" onClick={() => void removeAsset(assetMenu.kind)} disabled={assetBusy} className="flex h-11 w-full items-center border-t border-[#303030] px-4 text-left text-xs font-semibold text-[#e68d8d] transition hover:bg-[#351f1f] disabled:opacity-40">
+              <button type="button" role="menuitem" onClick={() => void removeAsset(assetMenu.kind)} disabled={assetBusy} className="flex h-10 w-full items-center border-t border-[#303030] px-3 text-left text-[11px] font-semibold text-[#e68d8d] transition hover:bg-[#351f1f] disabled:opacity-40">
                 {assetMenu.kind === "avatar" ? "Eliminar foto de perfil" : "Eliminar banner"}
               </button>
             )}
           </div>
+        </div>
+      )}
+      {avatarCropUrl && (
+        <div
+          className="fixed inset-0 z-[10300] flex items-center justify-center bg-black/80 p-4 backdrop-blur-[3px]"
+          onPointerDown={(event) => {
+            if (event.target === event.currentTarget && !avatarCropApplying) closeAvatarCrop();
+          }}
+        >
+          <section
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="creator-avatar-crop-title"
+            aria-busy={avatarCropApplying || uploadingAsset === "avatar"}
+            className="w-full max-w-[520px] overflow-hidden rounded-2xl border border-[#343434] bg-[#111111] text-white shadow-[0_24px_80px_rgba(0,0,0,.7)]"
+          >
+            <header className="flex items-center justify-between gap-4 border-b border-[#303030] px-5 py-4">
+              <div>
+                <h2 id="creator-avatar-crop-title" className="text-lg font-bold">Ajustar avatar</h2>
+                <p className="mt-1 text-xs text-[#969696]">Arrastra la imagen para encuadrarla.</p>
+              </div>
+              <button type="button" onClick={closeAvatarCrop} aria-label="Cerrar recorte" disabled={avatarCropApplying || Boolean(uploadingAsset)} className="inline-flex size-8 items-center justify-center rounded-full text-[#c9c9c9] transition hover:bg-white/10 disabled:opacity-40">
+                <X className="h-4 w-4" />
+              </button>
+            </header>
+            <div
+              className="relative mx-auto my-5 size-[min(320px,calc(100vw-72px))] touch-none overflow-hidden rounded-full border border-[#505050] bg-[#090909] cursor-grab active:cursor-grabbing"
+              onPointerDown={handleAvatarCropPointerDown}
+              onPointerMove={handleAvatarCropPointerMove}
+              onPointerUp={handleAvatarCropPointerUp}
+              onPointerCancel={handleAvatarCropPointerUp}
+            >
+              {avatarCropUrl && (
+                <img
+                  src={avatarCropUrl}
+                  alt="Vista previa del recorte"
+                  draggable={false}
+                  className="pointer-events-none absolute inset-0 h-full w-full select-none object-cover"
+                  style={{ transform: "scale(" + avatarCropZoom + ")", transformOrigin: avatarCropX + "% " + avatarCropY + "%" }}
+                />
+              )}
+              <span className="pointer-events-none absolute inset-0 rounded-full border-2 border-white/80 shadow-[0_0_0_999px_rgba(0,0,0,.48),inset_0_0_0_1px_rgba(0,0,0,.2)]" />
+            </div>
+            <div className="px-6 pb-5">
+              <label className="grid grid-cols-[54px_minmax(0,1fr)] items-center gap-3 text-xs text-[#b9b9b9]">
+                <span>Zoom</span>
+                <input type="range" min="1" max="3" step="0.05" value={avatarCropZoom} disabled={avatarCropApplying || Boolean(uploadingAsset)} onChange={(event) => setAvatarCropZoom(Number(event.target.value))} className="w-full cursor-pointer accent-white" />
+              </label>
+            </div>
+            <footer className="flex justify-end gap-2 border-t border-[#303030] bg-[#171717] px-5 py-4">
+              <button type="button" onClick={closeAvatarCrop} disabled={avatarCropApplying || Boolean(uploadingAsset)} className="inline-flex h-9 items-center justify-center rounded-lg border border-[#414141] px-4 text-xs font-bold text-[#dedede] transition hover:bg-white/[.06] disabled:opacity-40">
+                Cancelar
+              </button>
+              <button type="button" onClick={() => void confirmAvatarCrop()} disabled={avatarCropApplying || Boolean(uploadingAsset)} className="inline-flex h-9 min-w-[92px] items-center justify-center rounded-lg bg-white px-4 text-xs font-extrabold text-black transition hover:bg-[#e7e7e7] disabled:opacity-50">
+                {avatarCropApplying || uploadingAsset === "avatar" ? <LoaderCircle className="h-4 w-4 animate-spin" /> : "Aplicar"}
+              </button>
+            </footer>
+            {(avatarCropApplying || uploadingAsset === "avatar") && (
+              <div className="absolute inset-0 z-10 flex flex-col items-center justify-center gap-2 bg-black/75" role="status" aria-live="polite">
+                <LoaderCircle className="h-7 w-7 animate-spin text-white" />
+                <span className="text-xs font-semibold text-white">Preparando y guardando tu foto…</span>
+              </div>
+            )}
+          </section>
         </div>
       )}
     </>

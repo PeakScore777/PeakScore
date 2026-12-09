@@ -31,29 +31,34 @@ async function loadCreatorProfile(): Promise<{
   const userId = claimsData?.claims?.sub;
   if (claimsError || typeof userId !== "string" || !userId) return null;
 
-  const [profileResult, communityProfileResult] = await Promise.all([
-    supabase
-      .from("profiles")
-      .select("full_name,email,avatar_url,profile_banner_url,profile_bio,created_at")
-      .eq("id", userId)
-      .maybeSingle()
-      .abortSignal(AbortSignal.timeout(1800)),
-    supabase
-      .from("community_member_profiles")
-      .select("account_name")
-      .eq("user_id", userId)
-      .maybeSingle()
-      .abortSignal(AbortSignal.timeout(1800)),
-  ]);
+  try {
+    const [profileResult, communityProfileResult] = await Promise.all([
+      supabase
+        .from("profiles")
+        .select("full_name,email,avatar_url,profile_banner_url,profile_bio,created_at")
+        .eq("id", userId)
+        .maybeSingle()
+        .abortSignal(AbortSignal.timeout(1800)),
+      supabase
+        .from("community_member_profiles")
+        .select("account_name")
+        .eq("user_id", userId)
+        .maybeSingle()
+        .abortSignal(AbortSignal.timeout(1800)),
+    ]);
 
-  const profile = profileResult.data
-    ? {
-        ...profileResult.data,
-        account_name: communityProfileResult.data?.account_name ?? null,
-      } as CreatorTeacherProfileData
-    : null;
+    const profile = profileResult.data
+      ? {
+          ...profileResult.data,
+          account_name: communityProfileResult.data?.account_name ?? null,
+        } as CreatorTeacherProfileData
+      : null;
 
-  return { userId, profile };
+    return { userId, profile };
+  } catch (profileLoadError) {
+    console.warn("[CreatorStudioPage] Profile query deferred to the client retry.", profileLoadError);
+    return { userId, profile: null };
+  }
 }
 
 export default async function CreatorStudioPage() {

@@ -67,6 +67,24 @@ function formatDate(value: string) {
   return new Intl.DateTimeFormat("es-CO", { day: "2-digit", month: "short", year: "numeric" }).format(date);
 }
 
+function getFolderSaveErrorMessage(error: unknown) {
+  const dbError = error && typeof error === "object"
+    ? error as { code?: string; message?: string }
+    : {};
+  const code = dbError.code ?? "";
+  const message = (dbError.message ?? "").toLowerCase();
+
+  if (code === "23505") return "Ya existe una carpeta con ese nombre en esta ubicación.";
+  if (code === "23514" && message.includes("max_five_child")) return "Cada carpeta puede contener como máximo cinco minicarpetas.";
+  if (code === "23514") return "El nombre o el color de la carpeta no es válido.";
+  if (code === "42501") return "Supabase no autorizó esta operación. Comprueba que sigues conectado con tu cuenta.";
+  if (code === "42P01" || code === "42703" || code === "PGRST204" || code === "PGRST200") {
+    return "La estructura del Drive está desactualizada. Ejecuta las migraciones de Supabase y vuelve a intentarlo.";
+  }
+  if (code === "28000" || code === "PGRST301") return "Tu sesión caducó. Inicia sesión nuevamente.";
+  return "No se pudo guardar la carpeta. Revisa tu conexión e inténtalo de nuevo.";
+}
+
 function safeStorageFilename(filename: string) {
   const withoutExtension = filename.toLowerCase().endsWith(".pdf")
     ? filename.slice(0, -4)
@@ -393,6 +411,7 @@ export default function CreatorDrive() {
   }
 
   function openCreateFolder(parentId: string | null) {
+    setError("");
     setFolderParentId(parentId);
     setEditingFolderId(null);
     setFolderName("");
@@ -457,104 +476,122 @@ export default function CreatorDrive() {
   }
 
   async function saveFolder() {
-    if (!userId || creatingFolder || folderName.trim().length < 1 || folderName.trim().length > 60) return;
+    const normalizedName = folderName.trim();
+    if (creatingFolder || normalizedName.length < 1 || normalizedName.length > 60) return;
+
     setCreatingFolder(true);
     setError("");
 
-    if (!editingFolderId && folderParentId && !nestedFoldersSupported) {
-      setError("No se pudo crear la minicarpeta. Recarga la biblioteca e inténtalo de nuevo.");
+    try {
+      let currentUserId = userId;
+      if (!currentUserId) {
+        const { data: authData, error: authError } = await supabase.auth.getUser();
+        if (authError || !authData.user) {
+          throw Object.assign(new Error("authentication_required"), { code: "28000" });
+        }
+        currentUserId = authData.user.id;
+        setUserId(currentUserId);
+      }
+
+      if (!editingFolderId && folderParentId && !nestedFoldersSupported) {
+        throw Object.assign(new Error("nested_folder_schema_unavailable"), { code: "PGRST204" });
+      }
+
+      if (!editingFolderId && folderParentId) {
+        const childCount = folders.filter((folder) => folder.parent_id === folderParentId).length;
+        if (childCount >= 5) {
+          throw Object.assign(new Error("creator_drive_max_five_child_folders"), { code: "23514" });
+        }
+        if (!folders.some((folder) => folder.id === folderParentId)) {
+          throw Object.assign(new Error("creator_drive_parent_folder_not_loaded"), { code: "42501" });
+        }
+      }
+
+      const fullFolderSelection = "id,parent_id,name,color,created_at,access_policy,download_policy";
+      const legacyFolderSelection = "id,name,color,created_at";
+      const responseSelection = nestedFoldersSupported ? fullFolderSelection : legacyFolderSelection;
+
+      if (editingFolderId) {
+        const { data, error: updateError } = await supabase
+          .from("creator_drive_folders")
+          .update({ name: normalizedName, color: folderColor })
+          .eq("id", editingFolderId)
+          .eq("owner_id", currentUserId)
+          .select(responseSelection)
+          .single();
+
+        if (updateError || !data) throw updateError ?? new Error("folder_update_returned_no_row");
+
+        const returnedFolder = data as unknown as Partial<DriveFolder> & Pick<DriveFolder, "id" | "name" | "color" | "created_at">;
+        const updatedFolder: DriveFolder = {
+          id: returnedFolder.id,
+          parent_id: nestedFoldersSupported ? folderParentId : null,
+          name: returnedFolder.name,
+          color: returnedFolder.color,
+          created_at: returnedFolder.created_at,
+          access_policy: returnedFolder.access_policy ?? "professor_only",
+          download_policy: returnedFolder.download_policy ?? "nobody",
+        };
+        setFolders((current) => current.map((folder) => folder.id === editingFolderId ? updatedFolder : folder));
+      } else {
+        const folderPayload: {
+          owner_id: string;
+          name: string;
+          color: string;
+          parent_id?: string | null;
+          access_policy?: DriveFolderAccessPolicy;
+          download_policy?: DriveFolderDownloadPolicy;
+        } = {
+          owner_id: currentUserId,
+          name: normalizedName,
+          color: folderColor,
+        };
+
+        if (nestedFoldersSupported) folderPayload.parent_id = folderParentId;
+
+        // Minicarpetas inherit the parent's permissions.
+        if (folderParentId) {
+          const parentFolder = folders.find((folder) => folder.id === folderParentId);
+          if (!parentFolder) throw Object.assign(new Error("creator_drive_parent_folder_not_loaded"), { code: "42501" });
+          folderPayload.access_policy = parentFolder.access_policy;
+          folderPayload.download_policy = parentFolder.download_policy;
+        }
+
+        const { data, error: insertError } = await supabase
+          .from("creator_drive_folders")
+          .insert(folderPayload)
+          .select(responseSelection)
+          .single();
+
+        if (insertError || !data) throw insertError ?? new Error("folder_insert_returned_no_row");
+
+        const returnedFolder = data as unknown as Partial<DriveFolder> & Pick<DriveFolder, "id" | "name" | "color" | "created_at">;
+        const createdFolder: DriveFolder = {
+          id: returnedFolder.id,
+          parent_id: nestedFoldersSupported ? folderParentId : null,
+          name: returnedFolder.name,
+          color: returnedFolder.color,
+          created_at: returnedFolder.created_at,
+          access_policy: returnedFolder.access_policy ?? folderPayload.access_policy ?? "professor_only",
+          download_policy: returnedFolder.download_policy ?? folderPayload.download_policy ?? "nobody",
+        };
+
+        setFolders((current) => [...current, createdFolder]);
+        // Newly created root folders open; minicarpetas remain inside their parent.
+        selectFolder(folderParentId ?? createdFolder.id);
+      }
+
+      setFolderModalOpen(false);
+      setEditingFolderId(null);
+      setFolderParentId(null);
+      setFolderName("");
+      setFolderColor(FOLDER_COLORS[1]);
+    } catch (folderError) {
+      console.error("[CreatorDrive] Folder save failed.", folderError);
+      setError(getFolderSaveErrorMessage(folderError));
+    } finally {
       setCreatingFolder(false);
-      return;
     }
-
-    if (!editingFolderId && folderParentId && folders.filter((folder) => folder.parent_id === folderParentId).length >= 5) {
-      setError("Cada carpeta puede contener como máximo cinco minicarpetas.");
-      setCreatingFolder(false);
-      return;
-    }
-
-    if (editingFolderId) {
-      const { data, error: updateError } = await supabase
-        .from("creator_drive_folders")
-        .update({ name: folderName.trim(), color: folderColor })
-        .eq("id", editingFolderId)
-        .eq("owner_id", userId)
-        .select(nestedFoldersSupported ? "id,parent_id,name,color,created_at,access_policy,download_policy" : "id,name,color,created_at,access_policy,download_policy")
-        .single();
-
-      if (updateError || !data) {
-        setError(updateError?.code === "23505" ? "Ya existe una carpeta con ese nombre en esta ubicación." : "No se pudo actualizar la carpeta.");
-        setCreatingFolder(false);
-        return;
-      }
-
-      const returnedFolder = data as unknown as DriveFolder;
-      const updatedFolder: DriveFolder = {
-        id: returnedFolder.id,
-        parent_id: nestedFoldersSupported ? folderParentId : null,
-        name: returnedFolder.name,
-        color: returnedFolder.color,
-        created_at: returnedFolder.created_at,
-        access_policy: returnedFolder.access_policy,
-        download_policy: returnedFolder.download_policy,
-      };
-      setFolders((current) => current.map((folder) => folder.id === editingFolderId ? updatedFolder : folder));
-    } else {
-      const folderPayload: {
-        owner_id: string;
-        name: string;
-        color: string;
-        parent_id?: string | null;
-        access_policy?: DriveFolderAccessPolicy;
-        download_policy?: DriveFolderDownloadPolicy;
-      } = {
-        owner_id: userId,
-        name: folderName.trim(),
-        color: folderColor,
-      };
-      if (nestedFoldersSupported) folderPayload.parent_id = folderParentId;
-
-      // New minicarpetas inherit the parent's policies. The teacher can tighten
-      // either rule afterward from the child's own Security menu.
-      if (folderParentId) {
-        const parentFolder = folders.find((folder) => folder.id === folderParentId);
-        folderPayload.access_policy = parentFolder?.access_policy ?? "professor_only";
-        folderPayload.download_policy = parentFolder?.download_policy ?? "nobody";
-      }
-
-      const { data, error: insertError } = await supabase
-        .from("creator_drive_folders")
-        .insert(folderPayload)
-        .select(nestedFoldersSupported ? "id,parent_id,name,color,created_at,access_policy,download_policy" : "id,name,color,created_at,access_policy,download_policy")
-        .single();
-
-      if (insertError || !data) {
-        setError(insertError?.code === "23505" ? "Ya existe una carpeta con ese nombre en esta ubicación." : "No se pudo crear la carpeta.");
-        setCreatingFolder(false);
-        return;
-      }
-
-      const returnedFolder = data as unknown as DriveFolder;
-      const createdFolder: DriveFolder = {
-        id: returnedFolder.id,
-        parent_id: nestedFoldersSupported ? folderParentId : null,
-        name: returnedFolder.name,
-        color: returnedFolder.color,
-        created_at: returnedFolder.created_at,
-        access_policy: returnedFolder.access_policy,
-        download_policy: returnedFolder.download_policy,
-      };
-      setFolders((current) => [...current, createdFolder]);
-      // Root folders open after creation; minicarpeta remains inside its parent.
-      selectFolder(folderParentId ?? createdFolder.id);
-    }
-
-    setFolderModalOpen(false);
-    setEditingFolderId(null);
-    setFolderParentId(null);
-    setFolderName("");
-    setFolderColor(FOLDER_COLORS[1]);
-    setCreatingFolder(false);
   }
 
   async function deleteFolder(folder: DriveFolder): Promise<boolean> {
@@ -1123,14 +1160,6 @@ export default function CreatorDrive() {
             <p className="text-xs font-extrabold text-[#dce2dc]">Carpetas</p>
           </div>
 
-          <button
-            type="button"
-            onClick={() => openCreateFolder(null)}
-            className="mb-3 inline-flex min-h-10 w-full items-center justify-center gap-2 rounded-xl border border-[#353535] bg-[#1b1b1b] px-3 text-xs font-bold text-[#d5d9d5] transition hover:bg-[#242424]"
-          >
-            <Plus className="h-4 w-4 text-[#f28b4b]" /> Crear nueva carpeta
-          </button>
-
           {loading ? (
             <div className="flex min-h-[132px] items-center justify-center py-5">
               <PulsatingDots label="Cargando carpetas..." />
@@ -1140,9 +1169,24 @@ export default function CreatorDrive() {
               <Folder className="h-9 w-9 text-[#656d67]" strokeWidth={1.6} />
               <p className="mt-3 text-xs font-semibold text-[#c6cdc7]">Aún no hay carpetas</p>
               <p className="mt-1 max-w-[190px] text-[11px] leading-5 text-[#7f8981]">Crea tu primera carpeta para organizar los documentos de tus clases.</p>
+              <button
+                type="button"
+                onClick={() => openCreateFolder(null)}
+                className="mt-4 inline-flex min-h-10 w-full items-center justify-center gap-2 rounded-xl border border-[#353535] bg-[#1b1b1b] px-3 text-xs font-bold text-[#d5d9d5] transition hover:bg-[#242424]"
+              >
+                <Plus className="h-4 w-4 text-[#f28b4b]" strokeWidth={3} /> Crear nueva carpeta
+              </button>
             </div>
           ) : (
-            <div className="mt-3 space-y-1">
+            <>
+              <button
+                type="button"
+                onClick={() => openCreateFolder(null)}
+                className="mb-3 inline-flex min-h-10 w-full items-center justify-center gap-2 rounded-xl border border-[#353535] bg-[#1b1b1b] px-3 text-xs font-bold text-[#d5d9d5] transition hover:bg-[#242424]"
+              >
+                <Plus className="h-4 w-4 text-[#f28b4b]" strokeWidth={3} /> Crear nueva carpeta
+              </button>
+              <div className="mt-3 space-y-1">
               {rootFolders.map((folder) => {
                 const active = activeRootFolderId === folder.id;
                 return (
@@ -1171,7 +1215,8 @@ export default function CreatorDrive() {
                   </div>
                 );
               })}
-            </div>
+              </div>
+            </>
           )}
         </aside>
 
@@ -1318,6 +1363,11 @@ export default function CreatorDrive() {
               </button>
             </header>
             <div className="space-y-5 p-5">
+              {error && (
+                <p role="alert" className="rounded-lg border border-[#70403c] bg-[#291b1a] px-3 py-2 text-xs leading-5 text-[#e7b6b1]">
+                  {error}
+                </p>
+              )}
               <div>
                 <label htmlFor="creator-drive-folder-name" className="mb-2 block text-xs font-bold text-[#c9d0ca]">Nombre</label>
                 <input

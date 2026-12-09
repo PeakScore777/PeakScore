@@ -21,10 +21,10 @@ type ChannelItem = {
 type ChannelMode = "recent" | "popular";
 
 function CreatorChannelThumbnail({ item }: { item: ChannelItem }) {
-  const [primaryFailed, setPrimaryFailed] = useState(false);
+  const [primaryFailed, setPrimaryFailed] = useState(!item.thumbnail_url);
   const [fallbackFailed, setFallbackFailed] = useState(false);
   const imageUrl = primaryFailed ? item.thumbnail_fallback_url : item.thumbnail_url;
-  const hasImage = Boolean(imageUrl) && !(primaryFailed && fallbackFailed);
+  const hasImage = Boolean(imageUrl) && !fallbackFailed;
 
   return (
     <div

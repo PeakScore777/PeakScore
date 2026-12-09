@@ -596,13 +596,6 @@ export default function CreatorPdfViewer({
 
   useEffect(() => {
     let cancelled = false;
-    setAnnotationsLoaded(false);
-    setViewerUserId(null);
-    setAnnotations([]);
-    setAnnotationHistory([[]]);
-    setHistoryIndex(0);
-    setAnnotationsDirty(false);
-    setAnnotationStatus("Cargando anotaciones…");
 
     const readLocalAnnotations = (userId: string) => {
       try {
@@ -656,7 +649,6 @@ export default function CreatorPdfViewer({
     const element = scrollRootRef.current;
     if (!element) return;
     const measure = () => setViewportWidth(element.clientWidth || 900);
-    measure();
     const observer = new ResizeObserver(measure);
     observer.observe(element);
     return () => observer.disconnect();
@@ -666,9 +658,8 @@ export default function CreatorPdfViewer({
     if (!annotationsLoaded || !annotationsDirty) return;
     try {
       localStorage.setItem("peakscore:pdf-annotations:" + (viewerUserId ?? "session") + ":" + fileId, JSON.stringify(annotations));
-      setAnnotationStatus("Guardado en este dispositivo");
-    } catch {
-      setAnnotationStatus("No se pudo guardar la copia local");
+    } catch (storageError) {
+      console.warn("[CreatorPdfViewer] Could not save local annotation copy.", storageError);
     }
   }, [annotations, annotationsDirty, annotationsLoaded, fileId, viewerUserId]);
 

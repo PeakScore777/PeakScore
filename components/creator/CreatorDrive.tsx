@@ -18,6 +18,7 @@ import {
 } from "lucide-react";
 import { createPortal } from "react-dom";
 import { supabase } from "@/lib/supabase/browser";
+import CreatorPdfViewer from "./CreatorPdfViewer";
 
 type DriveFolder = {
   id: string;
@@ -1406,14 +1407,10 @@ export default function CreatorDrive() {
               </div>
             )}
             {viewerUrl && (
-              <iframe
+              <CreatorPdfViewer
                 key={viewerFile.id}
-                src={viewerUrl + "#toolbar=1&navpanes=1&scrollbar=1&view=FitH"}
-                title={"Vista previa de " + viewerFile.original_filename}
-                scrolling="yes"
-                tabIndex={0}
-                style={{ display: "block" }}
-                className="h-full min-h-0 w-full border-0 bg-[#202124] [overscroll-behavior:contain]"
+                fileUrl={viewerUrl}
+                title={viewerFile.original_filename}
               />
             )}
           </main>

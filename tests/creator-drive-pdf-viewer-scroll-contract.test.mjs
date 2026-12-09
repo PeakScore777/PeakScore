@@ -3,12 +3,16 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
 const drive = readFileSync(new URL("../components/creator/CreatorDrive.tsx", import.meta.url), "utf8");
+const viewer = readFileSync(new URL("../components/creator/CreatorPdfViewer.tsx", import.meta.url), "utf8");
 
-test("el visor PDF permite desplazamiento vertical en el documento y no solo en miniaturas", () => {
-  assert.match(drive, /<main className="relative min-h-0 flex-1 overflow-y-auto overscroll-contain bg-\[#202124\]">/);
-  assert.match(drive, /<iframe[\s\S]*?scrolling="yes"/);
-  assert.match(drive, /scrolling="yes"[\s\S]*?tabIndex=\{0\}/);
-  assert.match(drive, /style=\{\{ display: "block" \}\}/);
-  assert.match(drive, /\[overscroll-behavior:contain\]/);
-  assert.match(drive, /scrollbar=1/);
+test("el visor usa una lista de páginas PDF dentro de la barra vertical de la derecha", () => {
+  assert.match(drive, /<CreatorPdfViewer[\s\S]*?fileUrl=\{viewerUrl\}/);
+  assert.doesNotMatch(drive, /<iframe[\s\S]*?Vista previa de /);
+  assert.match(viewer, /pdfjs\.getDocument\(\{ data: bytes \}\)/);
+  assert.match(viewer, /Array\.from\(\{ length: pdfDocument\.numPages \}/);
+  assert.match(viewer, /overflow-auto overscroll-contain/);
+  assert.match(viewer, /\[scrollbar-color:#315b87_#202124\]/);
+  assert.match(viewer, /data-pdf-page=\{pageNumber\}/);
+  assert.match(viewer, /page\.render\(/);
+  assert.match(viewer, /scrollIntoView\(\{ behavior: "smooth"/);
 });

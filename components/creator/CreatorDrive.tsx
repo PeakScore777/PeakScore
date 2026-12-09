@@ -150,7 +150,6 @@ export default function CreatorDrive() {
   const [selectedFolderId, setSelectedFolderId] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [uploading, setUploading] = useState(false);
-  const [uploadProgress, setUploadProgress] = useState("");
   const [error, setError] = useState("");
   const [folderModalOpen, setFolderModalOpen] = useState(false);
   const [folderName, setFolderName] = useState("");
@@ -624,7 +623,6 @@ export default function CreatorDrive() {
     setUploadCurrentVersion(1);
     setUploadPanelError("");
     setUploadStage("Analizando PDF…");
-    setUploadProgress("Revisando el archivo antes de subirlo…");
     setUploadPercent(0);
     setCurrentPage(1);
 
@@ -660,7 +658,6 @@ export default function CreatorDrive() {
         // PDF.js (scripting/XFA disabled), rejects active JS/embedded files,
         // and rewrites the object table when a smaller result is possible.
         setUploadStage("Revisando seguridad y optimizando PDF…");
-        setUploadProgress("Analizando " + file.name + "…");
         const uploadInspectController = new AbortController();
         uploadInspectAbortRef.current = uploadInspectController;
         const inspectionForm = new FormData();
@@ -711,7 +708,6 @@ export default function CreatorDrive() {
               ? "Se conserva el PDF original"
               : "PDF revisado y optimizado"
         );
-        setUploadProgress(compressionSummary);
 
         if (uploadCancelledRef.current) {
           wasCancelled = true;
@@ -758,13 +754,11 @@ export default function CreatorDrive() {
         }
 
         setUploadStage("Subiendo " + (completed + 1) + " de " + selected.length + "…");
-        setUploadProgress("Subiendo el archivo…");
         await uploadPdfWithProgress(
           signedUpload.signedUrl,
           preparedFile,
           (percent) => {
             setUploadPercent(percent);
-            setUploadProgress("Subiendo " + percent + "%…");
           },
           (request) => {
             uploadRequestRef.current = request;
@@ -833,7 +827,6 @@ export default function CreatorDrive() {
 
     uploadInspectAbortRef.current = null;
     uploadRequestRef.current = null;
-    setUploadProgress("");
     setUploading(false);
     setUploadPanelDone(true);
     setUploadWasCancelled(wasCancelled);

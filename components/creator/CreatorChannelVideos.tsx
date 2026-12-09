@@ -46,12 +46,6 @@ function CreatorChannelThumbnail({ item }: { item: ChannelItem }) {
   const [generatedPosterUrl, setGeneratedPosterUrl] = useState<string | null>(null);
 
   useEffect(() => {
-    posterAttemptedRef.current = false;
-    setGeneratedPosterUrl(null);
-    setUseFallbackPoster(!item.thumbnail_url);
-  }, [item.id, item.thumbnail_url, item.fallback_video_url]);
-
-  useEffect(() => {
     if (!useFallbackPoster || !item.fallback_video_url || generatedPosterUrl || posterAttemptedRef.current) return;
 
     let cancelled = false;

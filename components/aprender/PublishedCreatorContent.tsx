@@ -369,19 +369,21 @@ function CreatorVideoPlayer({
             </span>
             <button type="button" onClick={() => skip(-10)} aria-label="Retroceder 10 segundos"
               className="relative flex size-8 shrink-0 items-center justify-center rounded-full text-white transition-colors hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70">
-              <svg viewBox="0 0 48 48" aria-hidden="true" className="absolute inset-0 h-full w-full" fill="none">
-                <path d="M13 9 A19 19 0 1 1 8 20" stroke="currentColor" strokeWidth="2.3" strokeLinecap="round" />
-                <path d="M13 9 L5 12 L8 20" stroke="currentColor" strokeWidth="2.3" strokeLinecap="round" strokeLinejoin="round" />
+              <svg viewBox="0 0 48 48" aria-hidden="true" className="h-full w-full" fill="none">
+                <g transform="translate(48 0) scale(-1 1)">
+                  <path d="M24 7 A17 17 0 1 0 41 24" stroke="currentColor" strokeWidth="3.5" strokeLinecap="round" />
+                  <path d="M23 2 L44 16 L23 30 Z" fill="currentColor" />
+                </g>
+                <text x="24" y="33" fill="currentColor" fontSize="18" fontWeight="800" fontFamily="Arial, sans-serif" textAnchor="middle">10</text>
               </svg>
-              <span className="pointer-events-none relative z-10 -mt-px text-[12px] font-extrabold leading-none tracking-[-0.045em]">10</span>
             </button>
             <button type="button" onClick={() => skip(10)} aria-label="Adelantar 10 segundos"
               className="relative flex size-8 shrink-0 items-center justify-center rounded-full text-white transition-colors hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70">
-              <svg viewBox="0 0 48 48" aria-hidden="true" className="absolute inset-0 h-full w-full" fill="none">
-                <path d="M35 9 A19 19 0 1 0 40 20" stroke="currentColor" strokeWidth="2.3" strokeLinecap="round" />
-                <path d="M35 9 L43 12 L40 20" stroke="currentColor" strokeWidth="2.3" strokeLinecap="round" strokeLinejoin="round" />
+              <svg viewBox="0 0 48 48" aria-hidden="true" className="h-full w-full" fill="none">
+                <path d="M24 7 A17 17 0 1 0 41 24" stroke="currentColor" strokeWidth="3.5" strokeLinecap="round" />
+                <path d="M23 2 L44 16 L23 30 Z" fill="currentColor" />
+                <text x="24" y="33" fill="currentColor" fontSize="18" fontWeight="800" fontFamily="Arial, sans-serif" textAnchor="middle">10</text>
               </svg>
-              <span className="pointer-events-none relative z-10 -mt-px text-[12px] font-extrabold leading-none tracking-[-0.045em]">10</span>
             </button>
           </div>
 

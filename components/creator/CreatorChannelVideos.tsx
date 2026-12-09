@@ -238,8 +238,7 @@ export default function CreatorChannelVideos() {
       }
     }
 
-    // Sign one batch of the owner's published videos so cards can preview them
-    // on hover even when they already have a custom thumbnail.
+    // Generate a one-frame poster only for videos that do not have a saved thumbnail.
     const pathsToSign = Array.from(new Set(
       Array.from(videoPathByContent.entries())
         .filter(([contentId]) => !thumbnailPathByContent.has(contentId))

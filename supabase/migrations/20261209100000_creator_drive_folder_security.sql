@@ -155,7 +155,7 @@ create or replace function public.creator_drive_can_download(p_file_id uuid)
 returns boolean
 language sql
 stable
-security definer
+security invoker
 set search_path = ''
 as $function$
   select private.creator_drive_can_download_file(p_file_id, (select auth.uid()));
@@ -165,7 +165,7 @@ create or replace function public.creator_drive_downloadable_files(p_file_ids uu
 returns setof uuid
 language sql
 stable
-security definer
+security invoker
 set search_path = ''
 as $function$
   select f.id

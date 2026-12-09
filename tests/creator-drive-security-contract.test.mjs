@@ -31,6 +31,9 @@ test("las políticas consultan suscripción Premium activa y toda la cadena de c
   assert.match(migration, /s\.plan = 'premium'/);
   assert.match(migration, /s\.status = 'active'/);
   assert.match(migration, /s\.expires_at > pg_catalog\.now\(\)/);
+  assert.match(migration, /function public\.creator_drive_can_download[\s\S]*?security invoker/);
+  assert.match(migration, /function public\.creator_drive_downloadable_files[\s\S]*?security invoker/);
+
   assert.match(migration, /with recursive folder_chain/);
   assert.match(migration, /creator_drive_can_access_folder/);
   assert.match(migration, /creator_drive_can_download_file/);

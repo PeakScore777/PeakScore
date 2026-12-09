@@ -185,7 +185,7 @@ function CreatorChannelThumbnail({ item }: { item: ChannelItem }) {
           unoptimized
           className="object-cover"
           onError={() => {
-            if (!primaryFailed && item.thumbnail_fallback_url) setPrimaryFailed(true);
+            if (!primaryFailed) setPrimaryFailed(true);
             else setFallbackFailed(true);
           }}
         />

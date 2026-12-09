@@ -798,28 +798,42 @@ function ChannelPublishedMaterialCard({ item }: { item: ChannelPublishedMaterial
   );
 }
 
-export default function CreatorChannelVideos() {
+export default function CreatorChannelVideos({
+  initialMode = "content",
+  managementMode = false,
+  onUploadDocument,
+}: {
+  initialMode?: ChannelMode;
+  managementMode?: boolean;
+  onUploadDocument?: () => void;
+}) {
   const [items, setItems] = useState<ChannelItem[]>([]);
   const [premiumItems, setPremiumItems] = useState<ChannelItem[]>([]);
   const [documents, setDocuments] = useState<ChannelDocument[]>([]);
+  const [freePublishedMaterials, setFreePublishedMaterials] = useState<ChannelPublishedMaterial[]>([]);
   const [premiumMaterials, setPremiumMaterials] = useState<ChannelPublishedMaterial[]>([]);
   const [ownerId, setOwnerId] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [premiumContentLoading, setPremiumContentLoading] = useState(true);
   const [documentLoading, setDocumentLoading] = useState(true);
+  const [freePublishedMaterialLoading, setFreePublishedMaterialLoading] = useState(true);
   const [premiumMaterialLoading, setPremiumMaterialLoading] = useState(true);
   const [contentError, setContentError] = useState("");
   const [premiumContentError, setPremiumContentError] = useState("");
   const [documentError, setDocumentError] = useState("");
+  const [freePublishedMaterialError, setFreePublishedMaterialError] = useState("");
   const [premiumMaterialError, setPremiumMaterialError] = useState("");
-  const [mode, setMode] = useState<ChannelMode>("content");
+  const [mode, setMode] = useState<ChannelMode>(initialMode);
   const [documentPageLoading, setDocumentPageLoading] = useState(false);
+  const [freePublishedMaterialPageLoading, setFreePublishedMaterialPageLoading] = useState(false);
   const [premiumMaterialPageLoading, setPremiumMaterialPageLoading] = useState(false);
   const [contentPageLoading, setContentPageLoading] = useState(false);
   const [premiumContentPageLoading, setPremiumContentPageLoading] = useState(false);
   const [materialPage, setMaterialPage] = useState(1);
   const [materialPageCount, setMaterialPageCount] = useState(1);
   const [documentTotal, setDocumentTotal] = useState(0);
+  const [freePublishedMaterialPageCount, setFreePublishedMaterialPageCount] = useState(1);
+  const [freePublishedMaterialTotal, setFreePublishedMaterialTotal] = useState(0);
   const [premiumMaterialPage, setPremiumMaterialPage] = useState(1);
   const [premiumMaterialPageCount, setPremiumMaterialPageCount] = useState(1);
   const [premiumMaterialTotal, setPremiumMaterialTotal] = useState(0);
@@ -1045,6 +1059,95 @@ export default function CreatorChannelVideos() {
     if (!ownerId) return;
 
     let cancelled = false;
+    const loadFreePublishedMaterialPage = async () => {
+      setFreePublishedMaterialError("");
+      try {
+        const from = (materialPage - 1) * ITEMS_PER_CAROUSEL_PAGE;
+        const to = from + ITEMS_PER_CAROUSEL_PAGE - 1;
+        const { data: rows, count, error } = await supabase
+          .from("creator_contents")
+          .select("id,title,subject,material_type", { count: "exact" })
+          .eq("owner_id", ownerId)
+          .eq("content_type", "material")
+          .eq("access_type", "free")
+          .eq("publication_status", "published")
+          .eq("visibility", "public")
+          .order("published_at", { ascending: false })
+          .range(from, to);
+
+        if (error) throw error;
+        if (cancelled) return;
+
+        const total = count ?? 0;
+        setFreePublishedMaterialTotal(total);
+        setFreePublishedMaterialPageCount(Math.max(1, Math.ceil(total / ITEMS_PER_CAROUSEL_PAGE)));
+        const contentIds = (rows ?? []).map((row) => row.id);
+        if (contentIds.length === 0) {
+          setFreePublishedMaterials((current) => materialPage > 1 ? current : []);
+          return;
+        }
+
+        const { data: assets, error: assetsError } = await supabase
+          .from("creator_content_assets")
+          .select("content_id,original_filename,mime_type,created_at")
+          .eq("owner_id", ownerId)
+          .eq("asset_type", "material_file")
+          .eq("upload_status", "uploaded")
+          .in("content_id", contentIds)
+          .order("created_at", { ascending: false });
+        if (assetsError) throw assetsError;
+        if (cancelled) return;
+
+        const assetByContentId = new Map<string, { original_filename: string; mime_type: string }>();
+        for (const asset of assets ?? []) {
+          if (!assetByContentId.has(asset.content_id)) {
+            assetByContentId.set(asset.content_id, {
+              original_filename: asset.original_filename,
+              mime_type: asset.mime_type,
+            });
+          }
+        }
+        const publishedMaterials: ChannelPublishedMaterial[] = (rows ?? []).flatMap((row) => {
+          const asset = assetByContentId.get(row.id);
+          if (!asset) return [];
+          return [{
+            id: row.id,
+            title: row.title,
+            subject: row.subject,
+            material_type: row.material_type || "Documento",
+            original_filename: asset.original_filename,
+            mime_type: asset.mime_type,
+          }];
+        });
+        setFreePublishedMaterials((current) => materialPage > 1
+          ? [...current, ...publishedMaterials.filter((item) => !current.some((existing) => existing.id === item.id))]
+          : publishedMaterials);
+      } catch (loadError) {
+        if (!cancelled) {
+          console.error("[CreatorChannelVideos] Could not load free published materials.", loadError);
+          setFreePublishedMaterialError("No se pudo cargar el material gratuito.");
+          setFreePublishedMaterials([]);
+          setFreePublishedMaterialTotal(0);
+          setFreePublishedMaterialPageCount(1);
+        }
+      } finally {
+        if (!cancelled) {
+          setFreePublishedMaterialLoading(false);
+          setFreePublishedMaterialPageLoading(false);
+        }
+      }
+    };
+
+    void loadFreePublishedMaterialPage();
+    return () => {
+      cancelled = true;
+    };
+  }, [ownerId, materialPage]);
+
+  useEffect(() => {
+    if (!ownerId) return;
+
+    let cancelled = false;
     const loadPremiumMaterialPage = async () => {
       try {
         const from = (premiumMaterialPage - 1) * ITEMS_PER_CAROUSEL_PAGE;
@@ -1152,29 +1255,44 @@ export default function CreatorChannelVideos() {
   return (
     <section className="mt-2 pb-9" aria-label="Contenido y material del canal">
       <div className="border-b border-[#303030]">
-        <div className="flex items-center gap-7">
-          <button
-            type="button"
-            onClick={() => setMode("content")}
-            aria-pressed={mode === "content"}
-            className={"relative -mb-px min-h-12 border-b-2 px-1 text-sm font-bold transition " + (mode === "content" ? "border-white text-white" : "border-transparent text-[#989f99] hover:text-white")}
-          >
-            Contenido
-          </button>
-          <button
-            type="button"
-            onClick={() => setMode("material")}
-            aria-pressed={mode === "material"}
-            className={"relative -mb-px min-h-12 border-b-2 px-1 text-sm font-bold transition " + (mode === "material" ? "border-white text-white" : "border-transparent text-[#989f99] hover:text-white")}
-          >
-            Material
-          </button>
+        <div className="flex min-h-12 items-center justify-between gap-4">
+          {managementMode ? (
+            <>
+              <span className="relative -mb-px flex min-h-12 items-center border-b-2 border-white px-1 text-sm font-bold text-white">Material</span>
+              <button
+                type="button"
+                onClick={onUploadDocument}
+                className="inline-flex h-10 shrink-0 items-center justify-center gap-2 rounded-full bg-white px-4 text-xs font-extrabold text-[#111] transition hover:bg-[#e7e7e7]"
+              >
+                <Upload className="h-4 w-4" /> Subir documentos
+              </button>
+            </>
+          ) : (
+            <div className="flex items-center gap-7">
+              <button
+                type="button"
+                onClick={() => setMode("content")}
+                aria-pressed={mode === "content"}
+                className={"relative -mb-px min-h-12 border-b-2 px-1 text-sm font-bold transition " + (mode === "content" ? "border-white text-white" : "border-transparent text-[#989f99] hover:text-white")}
+              >
+                Contenido
+              </button>
+              <button
+                type="button"
+                onClick={() => setMode("material")}
+                aria-pressed={mode === "material"}
+                className={"relative -mb-px min-h-12 border-b-2 px-1 text-sm font-bold transition " + (mode === "material" ? "border-white text-white" : "border-transparent text-[#989f99] hover:text-white")}
+              >
+                Material
+              </button>
+            </div>
+          )}
         </div>
       </div>
 
       <div className="min-h-[280px] space-y-8 pt-6">
         {mode === "material" ? (
-          documentLoading || premiumMaterialLoading ? (
+          documentLoading || freePublishedMaterialLoading || premiumMaterialLoading ? (
             <div className="flex min-h-[280px] items-center justify-center" role="status" aria-label="Cargando documentos">
               <ModularCubeLoader />
             </div>
@@ -1185,27 +1303,38 @@ export default function CreatorChannelVideos() {
                   {documentError}
                 </p>
               )}
+              {freePublishedMaterialError && (
+                <p role="alert" className="rounded-xl border border-[#70403c] bg-[#291b1a] px-4 py-3 text-sm text-[#e7b6b1]">
+                  {freePublishedMaterialError}
+                </p>
+              )}
               {premiumMaterialError && (
                 <p role="alert" className="rounded-xl border border-[#70403c] bg-[#291b1a] px-4 py-3 text-sm text-[#e7b6b1]">
                   {premiumMaterialError}
                 </p>
               )}
 
-              {documents.length > 0 && (
+              {(documents.length > 0 || freePublishedMaterials.length > 0) && (
                 <section aria-label="Material gratuito">
                   <h2 className="mb-4 text-base font-extrabold text-[#eef2ee]">Gratuitos</h2>
                   <ChannelCarousel
                     label="Material gratuito"
-                    hasMore={materialPageCount > materialPage}
-                    loadingMore={documentPageLoading}
+                    hasMore={materialPageCount > materialPage || freePublishedMaterialPageCount > materialPage}
+                    loadingMore={documentPageLoading || freePublishedMaterialPageLoading}
                     onLoadMore={() => {
                       setDocumentPageLoading(true);
+                      setFreePublishedMaterialPageLoading(true);
                       setMaterialPage((page) => page + 1);
                     }}
                   >
                     {pageDocuments.map((file) => (
                       <div key={file.id} className="w-[calc((100%_-_12px)_/_2)] shrink-0 snap-start sm:w-[calc((100%_-_24px)_/_3)] lg:w-[calc((100%_-_36px)_/_4)] xl:w-[calc((100%_-_48px)_/_5)]">
                         <PdfDocumentCover file={file} onOpen={() => setActiveDocument(file)} />
+                      </div>
+                    ))}
+                    {freePublishedMaterials.map((item) => (
+                      <div key={item.id} className="w-[calc((100%_-_12px)_/_2)] shrink-0 snap-start sm:w-[calc((100%_-_24px)_/_3)] lg:w-[calc((100%_-_36px)_/_4)] xl:w-[calc((100%_-_48px)_/_5)]">
+                        <ChannelPublishedMaterialCard item={item} />
                       </div>
                     ))}
                   </ChannelCarousel>
@@ -1234,7 +1363,7 @@ export default function CreatorChannelVideos() {
                 </section>
               )}
 
-              {!documentError && !premiumMaterialError && documentTotal === 0 && premiumMaterialTotal === 0 && (
+              {!documentError && !freePublishedMaterialError && !premiumMaterialError && documentTotal === 0 && freePublishedMaterialTotal === 0 && premiumMaterialTotal === 0 && (
                 <div className="flex min-h-[260px] flex-col items-center justify-center px-5 text-center">
                   <h2 className="text-base font-bold text-[#e5e9e5]">Todavía no hay documentos</h2>
                   <p className="mt-2 text-sm text-[#8d968f]">Los documentos que subas a tu Drive aparecerán aquí.</p>

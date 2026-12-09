@@ -6,6 +6,7 @@ const drive = readFileSync(new URL("../components/creator/CreatorDrive.tsx", imp
 const viewer = readFileSync(new URL("../components/creator/CreatorPdfViewer.tsx", import.meta.url), "utf8");
 const channel = readFileSync(new URL("../components/creator/CreatorChannelVideos.tsx", import.meta.url), "utf8");
 const shared = readFileSync(new URL("../components/creator/CreatorSharedDriveFolder.tsx", import.meta.url), "utf8");
+const trackingMigration = readFileSync(new URL("../supabase/migrations/20261209194500_creator_drive_view_tracking_privacy.sql", import.meta.url), "utf8");
 
 test("solo la barra larga del documento controla todas las páginas PDF", () => {
   assert.match(drive, /const viewerScrollRef = useRef<HTMLElement>\(null\)/);
@@ -71,4 +72,6 @@ test("Creator channel Material uses gray narrow scroll and counts only rendered 
   assert.match(drive, /get_creator_drive_file_view_counts/);
   assert.match(channel, /get_creator_drive_file_view_counts/);
   assert.doesNotMatch(channel, /get_creator_content_public_metrics/);
+  assert.match(trackingMigration, /if \(v_owner <> v_user\)[\s\S]*?return 0;/);
+  assert.match(trackingMigration, /last_viewed_at = case[\s\S]*?else private\.creator_drive_file_views\.last_viewed_at/);
 });

@@ -782,7 +782,6 @@ export default function CreatorChannelVideos() {
     if (!ownerId) return;
 
     let cancelled = false;
-    setPremiumContentError("");
     void fetchCreatorChannelVideos(ownerId, "premium", premiumContentPage)
       .then((result) => {
         if (cancelled) return;
@@ -864,7 +863,6 @@ export default function CreatorChannelVideos() {
     if (!ownerId) return;
 
     let cancelled = false;
-    setPremiumMaterialError("");
     const loadPremiumMaterialPage = async () => {
       try {
         const from = (premiumMaterialPage - 1) * ITEMS_PER_CAROUSEL_PAGE;
@@ -1040,6 +1038,7 @@ export default function CreatorChannelVideos() {
                       <ChannelNextCard
                         label="Ver más materiales Premium"
                         onClick={() => {
+                          setPremiumMaterialError("");
                           setPremiumMaterialLoading(true);
                           setPremiumMaterialPage((page) => page + 1);
                         }}
@@ -1139,6 +1138,7 @@ export default function CreatorChannelVideos() {
                         <ChannelNextCard
                           label="Ver más videos Premium"
                           onClick={() => {
+                            setPremiumContentError("");
                             setPremiumContentLoading(true);
                             setPremiumContentLoadingCount(Math.min(ITEMS_PER_CAROUSEL_PAGE, Math.max(0, premiumContentTotal - premiumContentPage * ITEMS_PER_CAROUSEL_PAGE)));
                             setPremiumContentPage((page) => page + 1);

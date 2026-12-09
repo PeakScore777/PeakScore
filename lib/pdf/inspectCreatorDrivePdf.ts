@@ -24,7 +24,7 @@ export interface CreatorDrivePdfInspection {
   savingsPercent: number;
   pageCount: number;
   optimized: boolean;
-  reason: "compressed" | "already_optimized" | "signed" | "interactive_form" | "no_smaller_output";
+  reason: "compressed" | "already_optimized" | "signed" | "interactive_form" | "optimization_failed";
 }
 
 type PdfJsDocument = Awaited<ReturnType<typeof pdfjsLib.getDocument>["promise"]>;
@@ -117,7 +117,7 @@ export async function inspectAndOptimizeCreatorDrivePdf(
 
   const { loadingTask, document } = await openPdf(input);
   let pageCount = 0;
-  let hasInteractiveForms = false;
+  let hasInteractiveForms = Boolean(document.isPureXfa);
 
   try {
     pageCount = document.numPages;
@@ -179,7 +179,7 @@ export async function inspectAndOptimizeCreatorDrivePdf(
     const candidateIsValid = await validatePdfBytes(candidateBytes, pageCount);
     if (!candidateIsValid) {
       console.error("[CreatorDrive PDF] The lossless optimizer returned an invalid candidate; original retained.");
-      return unchangedResult(input, pageCount, "no_smaller_output");
+      return unchangedResult(input, pageCount, "optimization_failed");
     }
 
     const savingsBytes = input.byteLength - candidateBytes.byteLength;

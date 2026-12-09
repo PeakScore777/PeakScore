@@ -2,6 +2,9 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent } from "react";
 import {
+  CheckCircle2,
+  ChevronDown,
+  ChevronUp,
   Download,
   Folder,
   FolderPlus,
@@ -34,6 +37,7 @@ type DriveFile = {
 };
 
 const MAX_FILE_BYTES = 15 * 1024 * 1024;
+const FILES_PER_PAGE = 6;
 const DOCUMENT_TYPES: Record<string, string> = { pdf: "application/pdf" };
 const FOLDER_COLORS = [
   "#8b929b", "#f28b4b", "#e4b83e", "#56a36a", "#3fa6a0",
@@ -126,6 +130,17 @@ export default function CreatorDrive() {
   const [openMenuFolderId, setOpenMenuFolderId] = useState<string | null>(null);
   const [busyFolderId, setBusyFolderId] = useState<string | null>(null);
   const [busyFileId, setBusyFileId] = useState<string | null>(null);
+  const [currentPage, setCurrentPage] = useState(1);
+  const [duplicateDialogOpen, setDuplicateDialogOpen] = useState(false);
+  const [pendingUploadFiles, setPendingUploadFiles] = useState<File[]>([]);
+  const [duplicateFileNames, setDuplicateFileNames] = useState<string[]>([]);
+  const [uploadPanelOpen, setUploadPanelOpen] = useState(false);
+  const [uploadPanelExpanded, setUploadPanelExpanded] = useState(true);
+  const [uploadPanelDone, setUploadPanelDone] = useState(false);
+  const [uploadTotal, setUploadTotal] = useState(0);
+  const [uploadCompleted, setUploadCompleted] = useState(0);
+  const [uploadCurrentFile, setUploadCurrentFile] = useState("");
+  const [uploadPanelError, setUploadPanelError] = useState("");
 
   const loadDrive = useCallback(async (knownUserId?: string) => {
     setLoading(true);
@@ -153,7 +168,7 @@ export default function CreatorDrive() {
         .eq("owner_id", currentUserId)
         .eq("upload_status", "uploaded")
         .order("created_at", { ascending: false })
-        .limit(250),
+        .range(0, 999),
     ]);
 
     let loadedFolders = (folderResult.data ?? []) as DriveFolder[];
@@ -206,6 +221,19 @@ export default function CreatorDrive() {
     () => files.filter((file) => file.folder_id === selectedFolderId),
     [files, selectedFolderId],
   );
+  const pageCount = Math.max(1, Math.ceil(visibleFiles.length / FILES_PER_PAGE));
+  const pageFiles = useMemo(
+    () => visibleFiles.slice((currentPage - 1) * FILES_PER_PAGE, currentPage * FILES_PER_PAGE),
+    [visibleFiles, currentPage],
+  );
+
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [selectedFolderId]);
+
+  useEffect(() => {
+    if (currentPage > pageCount) setCurrentPage(pageCount);
+  }, [currentPage, pageCount]);
 
   const folderCounts = useMemo(() => {
     const counts = new Map<string, number>();
@@ -399,7 +427,15 @@ export default function CreatorDrive() {
     setBusyFolderId(null);
   }
 
-  async function uploadFiles(event: ChangeEvent<HTMLInputElement>) {
+  function findDuplicate(file: File) {
+    const normalizedName = file.name.trim().toLocaleLowerCase("es");
+    return files.find((existing) =>
+      existing.folder_id === selectedFolderId
+      && existing.original_filename.trim().toLocaleLowerCase("es") === normalizedName
+    ) ?? null;
+  }
+
+  async function handleFileSelection(event: ChangeEvent<HTMLInputElement>) {
     const selected = Array.from(event.target.files ?? []);
     event.target.value = "";
     if (!selected.length || !userId || uploading) return;
@@ -420,12 +456,49 @@ export default function CreatorDrive() {
       }
     }
 
+    const duplicates = selected
+      .filter((file) => findDuplicate(file))
+      .map((file) => file.name);
+
+    if (duplicates.length > 0) {
+      setPendingUploadFiles(selected);
+      setDuplicateFileNames(Array.from(new Set(duplicates)));
+      setDuplicateDialogOpen(true);
+      return;
+    }
+
+    await performUpload(selected, "keep");
+  }
+
+  function resolveDuplicateChoice(choice: "replace" | "keep" | "cancel") {
+    const selected = pendingUploadFiles;
+    setDuplicateDialogOpen(false);
+    setPendingUploadFiles([]);
+    setDuplicateFileNames([]);
+    if (choice === "cancel" || selected.length === 0) return;
+    void performUpload(selected, choice);
+  }
+
+  async function performUpload(selected: File[], duplicateMode: "replace" | "keep") {
+    if (!selected.length || !userId || uploading) return;
+
     setUploading(true);
     setError("");
+    setUploadPanelOpen(true);
+    setUploadPanelExpanded(true);
+    setUploadPanelDone(false);
+    setUploadTotal(selected.length);
+    setUploadCompleted(0);
+    setUploadCurrentFile(selected[0]?.name ?? "");
+    setUploadPanelError("");
+    setUploadProgress("Subiendo 1 de " + selected.length + "…");
+    setCurrentPage(1);
+
     let completed = 0;
     let uploadFailureMessage = "";
 
     for (const file of selected) {
+      const replacement = duplicateMode === "replace" ? findDuplicate(file) : null;
       const fileId = crypto.randomUUID();
       const mimeType = documentMime(file);
       const filename = safeStorageFilename(file.name);
@@ -433,6 +506,7 @@ export default function CreatorDrive() {
       let inserted = false;
       let uploadedToStorage = false;
 
+      setUploadCurrentFile(file.name);
       setUploadProgress("Subiendo " + (completed + 1) + " de " + selected.length + "…");
 
       try {
@@ -450,8 +524,13 @@ export default function CreatorDrive() {
         if (insertError) throw insertError;
         inserted = true;
 
-        const { error: reserveError } = await supabase.rpc("reserve_creator_drive_upload", { p_file_id: fileId });
-        if (reserveError) throw reserveError;
+        const reserveResult = replacement
+          ? await supabase.rpc("reserve_creator_drive_replacement", {
+              p_file_id: fileId,
+              p_replace_file_id: replacement.id,
+            })
+          : await supabase.rpc("reserve_creator_drive_upload", { p_file_id: fileId });
+        if (reserveResult.error) throw reserveResult.error;
 
         const { data: signedUpload, error: signedError } = await supabase.storage
           .from("creator-drive")
@@ -471,7 +550,27 @@ export default function CreatorDrive() {
 
         const { error: completeError } = await supabase.rpc("complete_creator_drive_upload", { p_file_id: fileId });
         if (completeError) throw completeError;
+
+        if (replacement) {
+          const { error: removeOldError } = await supabase.storage
+            .from("creator-drive")
+            .remove([replacement.object_path]);
+          if (!removeOldError) {
+            const { error: deleteOldRowError } = await supabase
+              .from("creator_drive_files")
+              .delete()
+              .eq("id", replacement.id)
+              .eq("owner_id", userId);
+            if (deleteOldRowError) {
+              uploadFailureMessage = "La nueva versión se subió, pero no se pudo retirar el registro anterior.";
+            }
+          } else {
+            uploadFailureMessage = "La nueva versión se subió, pero la versión anterior no se pudo retirar.";
+          }
+        }
+
         completed += 1;
+        setUploadCompleted(completed);
       } catch (uploadError) {
         if (uploadedToStorage) {
           await supabase.storage.from("creator-drive").remove([objectPath]).catch(() => undefined);
@@ -481,17 +580,18 @@ export default function CreatorDrive() {
         }
         uploadFailureMessage = uploadError instanceof Error
           ? uploadError.message.includes("creator_drive_storage_quota_exceeded")
-            ? "Has alcanzado el límite de 100 MB de tu biblioteca."
-            : uploadError.message
-          : "No se pudo subir " + file.name + ".";
+            ? "No hay espacio suficiente para completar la subida."
+            : "No se pudo subir " + file.name + ". Inténtalo de nuevo."
+          : "No se pudo completar la subida. Inténtalo de nuevo.";
         break;
       }
     }
 
     setUploadProgress("");
     setUploading(false);
+    setUploadPanelDone(true);
+    setUploadPanelError(uploadFailureMessage);
     await loadDrive(userId);
-    if (uploadFailureMessage) setError(uploadFailureMessage);
   }
 
   async function downloadFile(file: DriveFile) {

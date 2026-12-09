@@ -393,23 +393,31 @@ export default function CreatorDrive() {
 
     let cancelled = false;
     const ids = pageFileIds.split("|");
-    void supabase.rpc("get_creator_drive_file_view_counts", { p_file_ids: ids })
-      .then(({ data, error: countError }) => {
+    const loadFileViewCounts = async () => {
+      try {
+        const { data, error: countError } = await supabase.rpc("get_creator_drive_file_view_counts", {
+          p_file_ids: ids,
+        });
         if (cancelled) return;
         if (countError) {
           console.warn("[CreatorDrive] Could not load student PDF view counts.", countError);
           return;
         }
+        const rows = (data ?? []) as Array<{
+          file_id: string;
+          view_count: number | string | null;
+        }>;
         const next: Record<string, number> = {};
-        (data ?? []).forEach((row) => {
+        rows.forEach((row) => {
           next[row.file_id] = Number(row.view_count ?? 0);
         });
         setFileViewCounts(next);
-      })
-      .catch((countError) => {
+      } catch (countError) {
         if (!cancelled) console.warn("[CreatorDrive] Could not load student PDF view counts.", countError);
-      });
+      }
+    };
 
+    void loadFileViewCounts();
     return () => {
       cancelled = true;
     };

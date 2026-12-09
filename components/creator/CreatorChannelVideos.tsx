@@ -236,33 +236,35 @@ function waitForVideoEvent(
   video: HTMLVideoElement,
   eventName: "loadedmetadata" | "loadeddata" | "seeked",
   signal: AbortSignal,
-  deadline: number,
+  timeoutMs = 8000,
 ) {
   return new Promise<void>((resolve, reject) => {
+    let settled = false;
     const cleanup = () => {
       window.clearTimeout(timeoutId);
       video.removeEventListener(eventName, onReady);
       video.removeEventListener("error", onError);
       signal.removeEventListener("abort", onAbort);
     };
-    const onReady = () => {
+    const finish = (error?: Error) => {
+      if (settled) return;
+      settled = true;
       cleanup();
-      resolve();
+      if (error) reject(error);
+      else resolve();
     };
-    const onError = () => {
-      cleanup();
-      reject(new Error("No se pudo leer el fotograma del vídeo."));
-    };
-    const onAbort = () => {
-      cleanup();
-      reject(new DOMException("Se agotó el tiempo de la miniatura.", "AbortError"));
-    };
-    const remainingMs = deadline - Date.now();
-    if (remainingMs <= 0 || signal.aborted) {
-      reject(new DOMException("Se agotó el tiempo de la miniatura.", "AbortError"));
+    const onReady = () => finish();
+    const onError = () => finish(new Error("No se pudo leer el fotograma del vídeo."));
+    const onAbort = () => finish(new DOMException("Se canceló la miniatura.", "AbortError"));
+    const timeoutId = window.setTimeout(
+      () => finish(new Error("El vídeo tardó demasiado en entregar un fotograma.")),
+      timeoutMs,
+    );
+
+    if (signal.aborted) {
+      onAbort();
       return;
     }
-    const timeoutId = window.setTimeout(onAbort, remainingMs);
 
     video.addEventListener(eventName, onReady, { once: true });
     video.addEventListener("error", onError, { once: true });
@@ -277,43 +279,39 @@ function waitForVideoEvent(
   });
 }
 
-async function createVideoPoster(videoUrl: string, signal: AbortSignal, deadline: number): Promise<string> {
+async function createVideoPoster(videoUrl: string, signal: AbortSignal): Promise<string> {
   const video = document.createElement("video");
   video.crossOrigin = "anonymous";
   video.muted = true;
   video.playsInline = true;
-  video.preload = "metadata";
+  video.preload = "auto";
 
   try {
-    if (signal.aborted || Date.now() >= deadline) {
-      throw new DOMException("Se agotó el tiempo de la miniatura.", "AbortError");
+    if (signal.aborted) {
+      throw new DOMException("Se canceló la miniatura.", "AbortError");
     }
+
     video.src = videoUrl;
     video.load();
     if (video.readyState < HTMLMediaElement.HAVE_METADATA) {
-      await waitForVideoEvent(video, "loadedmetadata", signal, deadline);
+      await waitForVideoEvent(video, "loadedmetadata", signal);
     }
-    if (signal.aborted || Date.now() >= deadline) {
-      throw new DOMException("Se agotó el tiempo de la miniatura.", "AbortError");
-    }
-    if (!Number.isFinite(video.duration) || video.duration <= 0) {
+    if (signal.aborted || !Number.isFinite(video.duration) || video.duration <= 0) {
       throw new Error("El vídeo no tiene una duración válida.");
     }
 
     const targetTime = Math.min(
-      Math.max(video.duration * 0.18, 0.1),
-      Math.max(video.duration - 0.05, 0.1),
+      Math.max(video.duration * 0.15, 0.15),
+      Math.max(video.duration - 0.1, 0.1),
     );
-    const seeked = waitForVideoEvent(video, "seeked", signal, deadline);
+    const seeked = waitForVideoEvent(video, "seeked", signal);
     video.currentTime = targetTime;
     await seeked;
+
     if (video.readyState < HTMLMediaElement.HAVE_CURRENT_DATA) {
-      await waitForVideoEvent(video, "loadeddata", signal, deadline);
+      await waitForVideoEvent(video, "loadeddata", signal);
     }
-    if (signal.aborted || Date.now() >= deadline) {
-      throw new DOMException("Se agotó el tiempo de la miniatura.", "AbortError");
-    }
-    if (!video.videoWidth || !video.videoHeight) {
+    if (signal.aborted || !video.videoWidth || !video.videoHeight) {
       throw new Error("El vídeo no contiene un fotograma visible.");
     }
 
@@ -327,8 +325,8 @@ async function createVideoPoster(videoUrl: string, signal: AbortSignal, deadline
 
     context.drawImage(video, 0, 0, canvas.width, canvas.height);
     const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/webp", 0.86));
-    if (!blob || signal.aborted || Date.now() >= deadline) {
-      throw new DOMException("Se agotó el tiempo de la miniatura.", "AbortError");
+    if (!blob || signal.aborted) {
+      throw new Error("No se pudo generar la miniatura del vídeo.");
     }
     return URL.createObjectURL(blob);
   } finally {
@@ -347,9 +345,7 @@ function CreatorChannelThumbnail({ item }: { item: ChannelItem }) {
   const [thumbnailTimedOut, setThumbnailTimedOut] = useState(false);
   const [imageLoaded, setImageLoaded] = useState(false);
   const generatedPosterRef = useRef<string | null>(null);
-  const thumbnailTimedOutRef = useRef(false);
   const imageLoadedRef = useRef(false);
-  const thumbnailDeadlineRef = useRef<number | null>(null);
   const thumbnailTimerRef = useRef<number | null>(null);
   const posterAbortRef = useRef<AbortController | null>(null);
   const imageUrl = primaryFailed ? item.thumbnail_fallback_url : item.thumbnail_url;
@@ -372,16 +368,12 @@ function CreatorChannelThumbnail({ item }: { item: ChannelItem }) {
     let disposed = false;
 
     const startThumbnailDeadline = () => {
-      if (disposed || imageLoadedRef.current || thumbnailTimedOutRef.current || thumbnailDeadlineRef.current !== null) return;
-      const deadline = Date.now() + 2500;
-      thumbnailDeadlineRef.current = deadline;
+      if (disposed || imageLoadedRef.current || thumbnailTimerRef.current !== null) return;
       setThumbnailVisible(true);
       thumbnailTimerRef.current = window.setTimeout(() => {
         thumbnailTimerRef.current = null;
-        thumbnailTimedOutRef.current = true;
-        // Stop only the expensive video-to-poster fallback. Keep a real
-        // thumbnail request mounted so a slightly slower image can still appear.
-        posterAbortRef.current?.abort();
+        // This is a visual deadline only. Never cancel extraction of the
+        // actual video frame; it may finish just after the loader disappears.
         setThumbnailTimedOut(true);
       }, 2500);
     };
@@ -414,9 +406,8 @@ function CreatorChannelThumbnail({ item }: { item: ChannelItem }) {
     const needsGeneratedPoster = thumbnailVisible
       && (!item.thumbnail_url || primaryFailed)
       && (!item.thumbnail_fallback_url || fallbackFailed)
-      && Boolean(item.preview_video_url)
-      && !thumbnailTimedOut;
-    if (!needsGeneratedPoster || generatedPosterRef.current || thumbnailDeadlineRef.current === null) return;
+      && Boolean(item.preview_video_url);
+    if (!needsGeneratedPoster || generatedPosterRef.current) return;
 
     let cancelled = false;
     let objectUrl: string | null = null;
@@ -424,14 +415,10 @@ function CreatorChannelThumbnail({ item }: { item: ChannelItem }) {
     posterAbortRef.current = abortController;
 
     const generate = async () => {
-      if (cancelled || !item.preview_video_url || !thumbnailDeadlineRef.current) return;
+      if (cancelled || !item.preview_video_url) return;
       try {
-        const poster = await createVideoPoster(
-          item.preview_video_url,
-          abortController.signal,
-          thumbnailDeadlineRef.current,
-        );
-        if (cancelled || abortController.signal.aborted || thumbnailTimedOutRef.current) {
+        const poster = await createVideoPoster(item.preview_video_url, abortController.signal);
+        if (cancelled || abortController.signal.aborted) {
           URL.revokeObjectURL(poster);
           return;
         }
@@ -464,7 +451,6 @@ function CreatorChannelThumbnail({ item }: { item: ChannelItem }) {
     primaryFailed,
     fallbackFailed,
     thumbnailVisible,
-    thumbnailTimedOut,
     resolveThumbnailLoad,
   ]);
 
@@ -527,101 +513,58 @@ async function fetchCreatorChannelVideos(
   visibleCount: number;
 }> {
   const offset = Math.max(0, page - 1) * ITEMS_PER_CAROUSEL_PAGE;
-  const { data: rows, count, error } = await supabase
+  const { data: rows, error } = await supabase
     .from("creator_contents")
-    .select("id,title,description,content_type,subject,created_at,published_at,access_type", { count: "exact" })
+    .select("id,title,description,content_type,subject,created_at,published_at,access_type")
     .eq("owner_id", ownerId)
     .eq("publication_status", "published")
     .eq("visibility", "public")
     .eq("content_type", "course")
     .eq("access_type", accessType)
     .order("published_at", { ascending: false })
-    .range(offset, offset + ITEMS_PER_CAROUSEL_PAGE - 1);
+    .range(offset, offset + ITEMS_PER_CAROUSEL_PAGE);
 
   if (error) throw error;
 
-  const total = count ?? 0;
-  const pageCount = total > CAROUSEL_ARROW_THRESHOLD ? Math.ceil(total / ITEMS_PER_CAROUSEL_PAGE) : 1;
-  const visibleCount = Math.min(ITEMS_PER_CAROUSEL_PAGE, Math.max(0, total - offset));
-  const currentRows = rows ?? [];
+  const fetchedRows = rows ?? [];
+  const hasNextPage = fetchedRows.length > ITEMS_PER_CAROUSEL_PAGE;
+  const currentRows = fetchedRows.slice(0, ITEMS_PER_CAROUSEL_PAGE);
+  const total = hasNextPage
+    ? page * ITEMS_PER_CAROUSEL_PAGE
+    : offset + currentRows.length;
+  const pageCount = hasNextPage ? page + 1 : page;
+  const visibleCount = currentRows.length;
   if (currentRows.length === 0) {
     return { items: [], total, pageCount, visibleCount };
   }
 
   const ids = currentRows.map((row) => row.id);
-  const [
-    { data: assets, error: assetError },
-    { data: chapters, error: chapterError },
-    { data: metricRows, error: metricsError },
-  ] = await Promise.all([
-    supabase
-      .from("creator_content_assets")
-      .select("id,content_id,object_path,created_at,asset_type")
-      .eq("upload_status", "uploaded")
-      .in("asset_type", ["thumbnail", "course_video"])
-      .in("content_id", ids)
-      .order("created_at", { ascending: true }),
-    supabase
-      .from("creator_content_chapters")
-      .select("content_id,asset_id,sort_order")
-      .in("content_id", ids)
-      .order("sort_order", { ascending: true }),
-    supabase.rpc("get_creator_content_public_metrics", { p_content_ids: ids }),
-  ]);
+  const { data: assets, error: assetError } = await supabase
+    .from("creator_content_assets")
+    .select("id,content_id,object_path,created_at,asset_type")
+    .eq("upload_status", "uploaded")
+    .in("asset_type", ["thumbnail", "course_video"])
+    .in("content_id", ids)
+    .order("created_at", { ascending: true });
 
   if (assetError) {
     console.error("[CreatorChannelVideos] Could not load video and thumbnail assets.", assetError);
   }
-  if (chapterError) {
-    console.warn("[CreatorChannelVideos] Could not load chapter order for video posters.", chapterError);
-  }
-  if (metricsError) {
-    console.warn("[CreatorChannelVideos] Could not load public video metrics.", metricsError);
-  }
-
   const thumbnailPathByContent = new Map<string, string>();
-  const videoPathByAssetId = new Map<string, string>();
-  const firstVideoPathByContent = new Map<string, string>();
+  const videoPathByContent = new Map<string, string>();
   for (const asset of assets ?? []) {
     if (asset.asset_type === "thumbnail") {
       thumbnailPathByContent.set(asset.content_id, asset.object_path);
     } else if (asset.asset_type === "course_video") {
-      videoPathByAssetId.set(asset.id, asset.object_path);
-      if (!firstVideoPathByContent.has(asset.content_id)) {
-        firstVideoPathByContent.set(asset.content_id, asset.object_path);
+      if (!videoPathByContent.has(asset.content_id)) {
+        videoPathByContent.set(asset.content_id, asset.object_path);
       }
     }
   }
 
-  const firstChapterAssetByContent = new Map<string, string>();
-  for (const chapter of chapters ?? []) {
-    if (!firstChapterAssetByContent.has(chapter.content_id)) {
-      firstChapterAssetByContent.set(chapter.content_id, chapter.asset_id);
-    }
-  }
-
-  const metricByContent = new Map<string, number>();
-  const typedMetrics = (metricRows ?? []) as Array<{
-    content_id: string;
-    view_count: number | string | null;
-  }>;
-  typedMetrics.forEach((row) => metricByContent.set(row.content_id, Number(row.view_count ?? 0)));
-
   // Always retain the video URL, even when a thumbnail record exists. If the
   // stored image/CDN copy is missing or corrupt, the card can extract a frame
   // from the source video instead of staying black.
-  const videoPathByContent = new Map<string, string>();
-  for (const row of currentRows) {
-    const firstChapterAssetId = firstChapterAssetByContent.get(row.id);
-    const chapterVideoPath = firstChapterAssetId
-      ? videoPathByAssetId.get(firstChapterAssetId)
-      : null;
-    const fallbackVideoPath = firstVideoPathByContent.get(row.id);
-    if (chapterVideoPath || fallbackVideoPath) {
-      videoPathByContent.set(row.id, chapterVideoPath ?? fallbackVideoPath!);
-    }
-  }
-
   const thumbnailPaths = Array.from(new Set([
     ...thumbnailPathByContent.values(),
     ...videoPathByContent.values(),
@@ -656,7 +599,7 @@ async function fetchCreatorChannelVideos(
       thumbnail_url: thumbnailPath ? signedUrlByPath.get(thumbnailPath) ?? null : null,
       thumbnail_fallback_url: publicThumbnailUrl,
       preview_video_url: videoPath ? signedUrlByPath.get(videoPath) ?? null : null,
-      view_count: metricByContent.get(row.id) ?? 0,
+      view_count: 0,
     };
   });
 
@@ -726,8 +669,9 @@ export default function CreatorChannelVideos() {
     setLoading(true);
     setContentError("");
 
-    const { data: authData, error: authError } = await supabase.auth.getUser();
-    if (authError || !authData.user) {
+    const { data: claimsData, error: claimsError } = await supabase.auth.getClaims();
+    const userId = claimsData?.claims?.sub;
+    if (claimsError || typeof userId !== "string" || !userId) {
       const message = "No se pudo cargar la información del canal.";
       setContentError(message);
       setPremiumContentError(message);
@@ -749,7 +693,6 @@ export default function CreatorChannelVideos() {
       return;
     }
 
-    const userId = authData.user.id;
     setOwnerId(userId);
 
     try {

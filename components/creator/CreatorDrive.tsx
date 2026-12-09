@@ -99,7 +99,6 @@ export default function CreatorDrive() {
   const [folderColor, setFolderColor] = useState(FOLDER_COLORS[1]);
   const [creatingFolder, setCreatingFolder] = useState(false);
   const [search, setSearch] = useState("");
-  const [mobileFoldersOpen, setMobileFoldersOpen] = useState(false);
   const [busyFileId, setBusyFileId] = useState<string | null>(null);
 
   const loadDrive = useCallback(async (knownUserId?: string) => {
@@ -208,6 +207,7 @@ export default function CreatorDrive() {
     setUploading(true);
     setError("");
     let completed = 0;
+    let uploadFailureMessage = "";
 
     for (const file of selected) {
       const fileId = crypto.randomUUID();
@@ -263,11 +263,11 @@ export default function CreatorDrive() {
         if (inserted) {
           await supabase.from("creator_drive_files").delete().eq("id", fileId).eq("owner_id", userId);
         }
-        setError(uploadError instanceof Error
+        uploadFailureMessage = uploadError instanceof Error
           ? uploadError.message.includes("creator_drive_storage_quota_exceeded")
             ? "Has alcanzado el límite de 100 MB de tu biblioteca."
             : uploadError.message
-          : "No se pudo subir " + file.name + ".");
+          : "No se pudo subir " + file.name + ".";
         break;
       }
     }
@@ -275,6 +275,7 @@ export default function CreatorDrive() {
     setUploadProgress("");
     setUploading(false);
     await loadDrive(userId);
+    if (uploadFailureMessage) setError(uploadFailureMessage);
   }
 
   async function downloadFile(file: DriveFile) {
@@ -365,7 +366,7 @@ export default function CreatorDrive() {
           <div className="mt-3 space-y-1">
             {folders.map((folder) => (
               <div key={folder.id} className="group flex items-center gap-1">
-                <button type="button" onClick={() => { setSelectedFolderId(folder.id); setMobileFoldersOpen(false); }} className={"flex min-h-10 min-w-0 flex-1 items-center justify-between gap-2 rounded-xl px-3 text-left text-xs font-semibold transition " + (selectedFolderId === folder.id ? "bg-[#242424] text-white" : "text-[#a8b0aa] hover:bg-white/[.045] hover:text-white")}>
+                <button type="button" onClick={() => { setSelectedFolderId(folder.id); }} className={"flex min-h-10 min-w-0 flex-1 items-center justify-between gap-2 rounded-xl px-3 text-left text-xs font-semibold transition " + (selectedFolderId === folder.id ? "bg-[#242424] text-white" : "text-[#a8b0aa] hover:bg-white/[.045] hover:text-white")}>
                   <span className="flex min-w-0 items-center gap-2.5">
                     <Folder className="h-4 w-4 shrink-0" style={{ color: folder.color }} />
                     <span className="truncate">{folder.name}</span>

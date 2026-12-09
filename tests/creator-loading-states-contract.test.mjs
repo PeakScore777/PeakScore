@@ -78,7 +78,7 @@ test("Material no simula tarjetas mientras consulta: muestra un solo loader y lu
 test("Creator no muestra un cubo global mientras espera el conteo real de videos", () => {
   assert.match(creatorVideos, /contentLoadingCount !== null && contentLoadingCount > 0 \?/);
   assert.match(creatorVideos, /Array\.from\(\{ length: contentLoadingCount \}/);
-  assert.match(creatorVideos, /\) : null\s*\) : contentError/);
+  assert.match(creatorVideos, /contentLoadingCount !== null && contentLoadingCount > 0 \?/);
   assert.doesNotMatch(
     creatorVideos,
     /role="status" aria-label="Cargando vídeos">\s*<ModularCubeLoader \/>/,

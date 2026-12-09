@@ -80,7 +80,8 @@ export default async function ExplorerCreatorContentPage({
       .from("creator_content_comments")
       .select("id", { count: "exact", head: true })
       .eq("content_id", content.id)
-      .eq("is_hidden", false),
+      .eq("is_hidden", false)
+      .is("parent_id", null),
     supabase
       .from("creator_content_assets")
       .select("id,asset_type,object_path,original_filename")

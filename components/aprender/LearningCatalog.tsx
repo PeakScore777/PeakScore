@@ -458,7 +458,7 @@ function LearningExplorerSection() {
       const rows = (data ?? []) as unknown as ExplorerContent[];
       const actualCount = count ?? rows.length;
       const nextLoadingCardCount = Math.min(
-        Math.max(actualCount, rows.length, 1),
+        Math.max(actualCount, rows.length),
         EXPLORER_PAGE_SIZE,
       );
       setLoadingCardCount(nextLoadingCardCount);

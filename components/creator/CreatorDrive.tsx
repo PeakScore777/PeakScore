@@ -566,37 +566,104 @@ export default function CreatorDrive() {
     void performUpload(selected, choice);
   }
 
+  function cancelUpload() {
+    if (!uploading) return;
+    uploadCancelledRef.current = true;
+    uploadInspectAbortRef.current?.abort();
+    uploadRequestRef.current?.abort();
+    setUploadStage("Cancelando subida…");
+  }
+
   async function performUpload(selected: File[], duplicateMode: "replace" | "keep") {
     if (!selected.length || !userId || uploading) return;
 
+    uploadCancelledRef.current = false;
     setUploading(true);
     setError("");
     setUploadPanelOpen(true);
     setUploadPanelExpanded(true);
     setUploadPanelDone(false);
+    setUploadWasCancelled(false);
     setUploadTotal(selected.length);
     setUploadCompleted(0);
     setUploadCurrentFile(selected[0]?.name ?? "");
+    setUploadCurrentBytes(selected[0]?.size ?? 0);
+    setUploadCurrentVersion(1);
     setUploadPanelError("");
-    setUploadProgress("Subiendo 1 de " + selected.length + "…");
+    setUploadStage("Analizando PDF…");
+    setUploadProgress("Revisando el archivo antes de subirlo…");
+    setUploadPercent(0);
     setCurrentPage(1);
 
     let completed = 0;
     let uploadFailureMessage = "";
+    let wasCancelled = false;
 
     for (const file of selected) {
+      if (uploadCancelledRef.current) {
+        wasCancelled = true;
+        break;
+      }
+
       const replacement = duplicateMode === "replace" ? findDuplicate(file) : null;
+      const existingVersions = files.filter((candidate) =>
+        candidate.folder_id === selectedFolderId
+        && candidate.original_filename.trim().toLocaleLowerCase("es") === file.name.trim().toLocaleLowerCase("es")
+      ).length;
+      setUploadCurrentFile(file.name);
+      setUploadCurrentVersion(existingVersions + 1);
+      setUploadCurrentBytes(file.size);
+      setUploadPercent(0);
+
       const fileId = crypto.randomUUID();
-      const mimeType = documentMime(file);
+      const mimeType = "application/pdf";
       const filename = safeStorageFilename(file.name);
       const objectPath = userId + "/" + fileId + "/" + filename;
       let inserted = false;
       let uploadedToStorage = false;
-
-      setUploadCurrentFile(file.name);
-      setUploadProgress("Subiendo " + (completed + 1) + " de " + selected.length + "…");
+      let uploadInspectController: AbortController | null = null;
 
       try {
+        // Inspect the PDF on the same-origin server. It parses the file with
+        // PDF.js (scripting/XFA disabled), rejects active JS/embedded files,
+        // and rewrites the object table when a smaller result is possible.
+        setUploadStage("Revisando seguridad y optimizando PDF…");
+        setUploadProgress("Analizando " + file.name + "…");
+        uploadInspectController = new AbortController();
+        uploadInspectAbortRef.current = uploadInspectController;
+        const inspectionForm = new FormData();
+        inspectionForm.append("file", file);
+        const inspectionResponse = await fetch("/api/creator/drive/inspect", {
+          method: "POST",
+          body: inspectionForm,
+          signal: uploadInspectController.signal,
+        });
+        uploadInspectAbortRef.current = null;
+
+        if (!inspectionResponse.ok) {
+          const issue = await inspectionResponse.json().catch(() => null) as { error?: string } | null;
+          throw new Error(issue?.error || "No se pudo revisar el PDF.");
+        }
+        if (inspectionResponse.headers.get("X-PDF-Security-Check") !== "passed") {
+          throw new Error("No se pudo completar la revisión de seguridad del PDF.");
+        }
+        const preparedBlob = await inspectionResponse.blob();
+        const preparedFile = new File([preparedBlob], file.name, {
+          type: "application/pdf",
+          lastModified: file.lastModified,
+        });
+        setUploadCurrentBytes(preparedFile.size);
+        setUploadProgress(
+          inspectionResponse.headers.get("X-PDF-Optimized") === "true"
+            ? "PDF revisado y optimizado."
+            : "PDF revisado; se conserva el original para no perder calidad.",
+        );
+
+        if (uploadCancelledRef.current) {
+          wasCancelled = true;
+          break;
+        }
+
         const { error: insertError } = await supabase.from("creator_drive_files").insert({
           id: fileId,
           owner_id: userId,
@@ -605,7 +672,7 @@ export default function CreatorDrive() {
           object_path: objectPath,
           original_filename: file.name.slice(0, 180),
           mime_type: mimeType,
-          file_size_bytes: file.size,
+          file_size_bytes: preparedFile.size,
           upload_status: "awaiting_upload",
         });
         if (insertError) throw insertError;
@@ -622,18 +689,35 @@ export default function CreatorDrive() {
         const { data: signedUpload, error: signedError } = await supabase.storage
           .from("creator-drive")
           .createSignedUploadUrl(objectPath);
-        if (signedError || !signedUpload?.token) {
+        if (signedError || !signedUpload?.signedUrl) {
           throw signedError ?? new Error("No se pudo preparar la carga del documento.");
         }
 
-        const { error: storageError } = await supabase.storage
-          .from("creator-drive")
-          .uploadToSignedUrl(objectPath, signedUpload.token, file, {
-            contentType: mimeType,
-            upsert: false,
-          });
-        if (storageError) throw storageError;
+        if (uploadCancelledRef.current) {
+          wasCancelled = true;
+          throw new DOMException("La subida fue cancelada.", "AbortError");
+        }
+
+        setUploadStage("Subiendo " + (completed + 1) + " de " + selected.length + "…");
+        setUploadProgress("Subiendo el archivo…");
+        await uploadPdfWithProgress(
+          signedUpload.signedUrl,
+          preparedFile,
+          (percent) => {
+            setUploadPercent(percent);
+            setUploadProgress("Subiendo " + percent + "%…");
+          },
+          (request) => {
+            uploadRequestRef.current = request;
+          },
+        );
+        uploadRequestRef.current = null;
         uploadedToStorage = true;
+
+        if (uploadCancelledRef.current) {
+          wasCancelled = true;
+          throw new DOMException("La subida fue cancelada.", "AbortError");
+        }
 
         const { error: completeError } = await supabase.rpc("complete_creator_drive_upload", { p_file_id: fileId });
         if (completeError) throw completeError;
@@ -658,25 +742,40 @@ export default function CreatorDrive() {
 
         completed += 1;
         setUploadCompleted(completed);
+        setUploadPercent(100);
       } catch (uploadError) {
-        if (uploadedToStorage) {
+        uploadInspectAbortRef.current = null;
+        uploadRequestRef.current = null;
+        const aborted = uploadCancelledRef.current
+          || (uploadError instanceof DOMException && uploadError.name === "AbortError");
+
+        if (uploadedToStorage || aborted) {
           await supabase.storage.from("creator-drive").remove([objectPath]).catch(() => undefined);
         }
         if (inserted) {
           await supabase.from("creator_drive_files").delete().eq("id", fileId).eq("owner_id", userId);
         }
-        uploadFailureMessage = uploadError instanceof Error
-          ? uploadError.message.includes("creator_drive_storage_quota_exceeded")
-            ? "No hay espacio suficiente para completar la subida."
-            : "No se pudo subir " + file.name + ". Inténtalo de nuevo."
-          : "No se pudo completar la subida. Inténtalo de nuevo.";
+
+        if (aborted) {
+          wasCancelled = true;
+        } else {
+          uploadFailureMessage = uploadError instanceof Error
+            ? uploadError.message.includes("creator_drive_storage_quota_exceeded")
+              ? "No hay espacio suficiente para completar la subida."
+              : uploadError.message
+            : "No se pudo completar la subida. Inténtalo de nuevo.";
+        }
         break;
       }
     }
 
+    uploadInspectAbortRef.current = null;
+    uploadRequestRef.current = null;
     setUploadProgress("");
     setUploading(false);
     setUploadPanelDone(true);
+    setUploadWasCancelled(wasCancelled);
+    setUploadStage(wasCancelled ? "Subida cancelada" : uploadFailureMessage ? "No se pudo completar la subida" : "Subida completada");
     setUploadPanelError(uploadFailureMessage);
     await loadDrive(userId);
   }
@@ -687,18 +786,23 @@ export default function CreatorDrive() {
     setViewerError("");
     setViewerLoading(true);
 
-    const { data, error: urlError } = await supabase.storage
-      .from("creator-drive")
-      .createSignedUrl(file.object_path, 60 * 60);
-
-    if (urlError || !data?.signedUrl) {
-      setViewerError("No se pudo abrir este PDF. Inténtalo de nuevo.");
+    // Same-origin delivery with Content-Disposition: inline avoids the browser
+    // blocking a private Supabase Storage origin inside the PDF iframe.
+    const inlineUrl = "/api/creator/drive/" + encodeURIComponent(file.id);
+    try {
+      const response = await fetch(inlineUrl, { method: "GET", headers: { Range: "bytes=0-0" } });
+      if (!response.ok) {
+        setViewerError("No se pudo abrir este PDF. Comprueba tu sesión e inténtalo de nuevo.");
+        setViewerLoading(false);
+        return;
+      }
+      await response.body?.cancel();
+      setViewerUrl(inlineUrl);
       setViewerLoading(false);
-      return;
+    } catch {
+      setViewerError("No se pudo conectar con el visor del documento.");
+      setViewerLoading(false);
     }
-
-    setViewerUrl(data.signedUrl);
-    setViewerLoading(false);
   }
 
   function closePdfViewer() {
@@ -752,7 +856,7 @@ export default function CreatorDrive() {
     if (rowError) {
       setError("El archivo se retiró del almacenamiento, pero no se pudo limpiar su registro. Actualiza la biblioteca.");
       setBusyFileId(null);
-      return;
+      return false;
     }
 
     setFiles((current) => current.filter((item) => item.id !== file.id));

@@ -111,8 +111,8 @@ test("el canal muestra contenido y portadas reales de documentos del Drive en Ma
   assert.doesNotMatch(videos, /formatDocumentSize|file_size_bytes/);
   assert.match(videos, /aria-label=\{"Abrir documento " \+ file\.original_filename\}/);
   assert.match(videos, /signal: abortController\.signal/);
-  assert.match(videos, /ITEMS_PER_CAROUSEL_PAGE = 4/);
-  assert.match(videos, /CAROUSEL_ARROW_THRESHOLD = 6/);
+  assert.match(videos, /ITEMS_PER_CAROUSEL_PAGE = 5/);
+  assert.match(videos, /CAROUSEL_ARROW_THRESHOLD = ITEMS_PER_CAROUSEL_PAGE/);
   assert.match(videos, /totalFreeVideos > CAROUSEL_ARROW_THRESHOLD/);
   assert.match(videos, /\.eq\("access_type", "free"\)/);
   assert.match(videos, /Gratuitos/);
@@ -131,7 +131,7 @@ test("el canal muestra contenido y portadas reales de documentos del Drive en Ma
   assert.match(videos, /thumbnail_fallback_url/);
   assert.match(videos, /preview_video_url/);
   assert.match(videos, /creator_content_chapters/);
-  assert.match(videos, /if \(thumbnailPathByContent\.has\(row\.id\)\) continue/);
+  assert.doesNotMatch(videos, /if \\(thumbnailPathByContent\\.has\\(row\\.id\\)\\) continue/);
   assert.match(videos, /"course_video"/);
   assert.match(videos, /createVideoPoster/);
   assert.match(videos, /new IntersectionObserver/);
@@ -152,6 +152,12 @@ test("el canal muestra contenido y portadas reales de documentos del Drive en Ma
   assert.match(videos, /content_id: string/);
   assert.ok(videos.includes("view_count: number | string | null"));
   assert.match(videos, /\/explorador\//);
+  assert.match(videos, /\.eq\("access_type", accessType\)/);
+  assert.match(videos, /function ChannelPublishedMaterialCard/);
+  assert.match(videos, /\.eq\("content_type", "material"\)/);
+  assert.match(videos, /\.eq\("access_type", "premium"\)/);
+  assert.match(videos, /premiumContentPageCount > premiumContentPage/);
+  assert.match(videos, /premiumMaterialPageCount > premiumMaterialPage/);
 });
 
 test("los botones administran vídeos y material desde la lista de publicaciones", () => {
@@ -198,4 +204,14 @@ test("los botones administran vídeos y material desde la lista de publicaciones
   assert.match(drive, /flex shrink-0 flex-wrap items-center justify-end gap-2/);
   assert.match(drive, /Crear minicarpeta[\s\S]*?Subir documentos/);
   assert.match(drive, /Subir documentos/);
+});
+
+test("Creator Premium sections only render when their own content exists", () => {
+  assert.match(videos, /visiblePremiumItems\.length > 0/);
+  assert.match(videos, /premiumMaterials\.length > 0/);
+  assert.match(videos, /eq\("publication_status", "published"\)/);
+  assert.match(videos, /eq\("visibility", "public"\)/);
+  assert.match(videos, /eq\("asset_type", "material_file"\)/);
+  assert.match(videos, /eq\("upload_status", "uploaded"\)/);
+  assert.match(videos, /ITEMS_PER_CAROUSEL_PAGE = 5/);
 });

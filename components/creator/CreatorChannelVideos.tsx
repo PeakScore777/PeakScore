@@ -76,25 +76,27 @@ function CreatorChannelThumbnail({ item }: { item: ChannelItem }) {
         video.playsInline = true;
 
         const waitFor = (eventName: string, timeoutMs = 10000) => new Promise<void>((resolve, reject) => {
-          const timeout = window.setTimeout(() => {
-            cleanup();
-            reject(new Error("Video poster timeout"));
-          }, timeoutMs);
-          const cleanup = () => {
+          let timeout: ReturnType<typeof window.setTimeout>;
+          function cleanup() {
             window.clearTimeout(timeout);
             video.removeEventListener(eventName, onReady);
             video.removeEventListener("error", onError);
-          };
-          const onReady = () => {
+          }
+          function onReady() {
             cleanup();
             resolve();
-          };
-          const onError = () => {
+          }
+          function onError() {
             cleanup();
             reject(new Error("Video poster could not load"));
-          };
+          }
+
           video.addEventListener(eventName, onReady, { once: true });
           video.addEventListener("error", onError, { once: true });
+          timeout = window.setTimeout(() => {
+            cleanup();
+            reject(new Error("Video poster timeout"));
+          }, timeoutMs);
         });
 
         try {

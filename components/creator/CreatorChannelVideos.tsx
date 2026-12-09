@@ -56,8 +56,8 @@ function CreatorChannelThumbnail({ item }: { item: ChannelItem }) {
     try {
       const cachedPoster = window.localStorage.getItem(cacheKey);
       if (cachedPoster?.startsWith("data:image/")) {
-        setGeneratedPosterUrl(cachedPoster);
-        return;
+        const frame = window.requestAnimationFrame(() => setGeneratedPosterUrl(cachedPoster));
+        return () => window.cancelAnimationFrame(frame);
       }
     } catch {
       // Poster extraction remains available when local storage is disabled.

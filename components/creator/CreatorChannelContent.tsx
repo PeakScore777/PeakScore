@@ -19,6 +19,7 @@ import {
 import { supabase } from "@/lib/supabase/browser";
 import { useCreatorStudio } from "./CreatorStudioContext";
 import CreatorStudioDropdown from "./CreatorStudioDropdown";
+import CreatorDrive from "./CreatorDrive";
 
 type ContentType = "course" | "material";
 type PublicationStatus = "draft" | "published" | "pending_review" | "rejected";
@@ -362,6 +363,12 @@ export default function CreatorChannelContent({ initialFilter = "all" }: { initi
             {loadError && (
               <div role="alert" className="mt-5 rounded-xl border border-[#70403c] bg-[#291b1a] px-4 py-3 text-sm text-[#e7b6b1]">
                 {loadError}
+              </div>
+            )}
+
+            {filter === "material" && (
+              <div className="mt-6 border-t border-[#343937] pt-6">
+                <CreatorDrive />
               </div>
             )}
 

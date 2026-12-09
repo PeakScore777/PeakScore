@@ -36,11 +36,7 @@ function CreatorChannelThumbnail({ item }: { item: ChannelItem }) {
           className="object-cover"
         />
       ) : (
-        <div className="absolute inset-0 bg-[linear-gradient(135deg,#202823,#101512_55%,#171d19)]">
-          <span className="absolute left-4 top-4 text-[10px] font-extrabold uppercase tracking-[.18em] text-white/35">
-            PeakScore
-          </span>
-        </div>
+        <div className="absolute inset-0 bg-[linear-gradient(135deg,#202823,#101512_55%,#171d19)]" />
       )}
       <div
         aria-hidden="true"
@@ -127,11 +123,18 @@ export default function CreatorChannelVideos() {
     }>;
     typedMetrics.forEach((row) => metricByContent.set(row.content_id, Number(row.view_count ?? 0)));
 
-    setItems(rows.map((row) => {
+    const channelItems = await Promise.all(rows.map(async (row) => {
       const thumbnailPath = thumbnailPathByContent.get(row.id);
-      const thumbnailUrl = thumbnailPath
-        ? supabase.storage.from("creator-public-thumbnails").getPublicUrl(thumbnailPath).data.publicUrl
-        : null;
+      let thumbnailUrl: string | null = null;
+
+      // Read the original uploaded thumbnail from the private Creator bucket.
+      // The public catalogue copy is best-effort and may not exist for older uploads.
+      if (thumbnailPath) {
+        const { data: signedThumbnail } = await supabase.storage
+          .from("creator-content")
+          .createSignedUrl(thumbnailPath, 60 * 60);
+        thumbnailUrl = signedThumbnail?.signedUrl ?? null;
+      }
 
       return {
         ...row,
@@ -140,6 +143,8 @@ export default function CreatorChannelVideos() {
         view_count: metricByContent.get(row.id) ?? 0,
       };
     }));
+
+    setItems(channelItems);
     setLoading(false);
   }, []);
 

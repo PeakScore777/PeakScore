@@ -296,7 +296,7 @@ export default function CreatorTeacherProfile() {
         <span className="sr-only">Clic derecho para subir el banner del canal{profile?.profile_banner_url ? " o eliminarlo" : ""}.</span>
       </div>
 
-      <div className="flex flex-col gap-5 px-5 pb-6 pt-5 sm:px-8 sm:pb-7 lg:flex-row lg:items-start lg:gap-7">
+      <div className="flex flex-col gap-5 pl-[10px] pr-5 pb-6 pt-5 sm:pl-[22px] sm:pr-8 sm:pb-7 lg:flex-row lg:items-start lg:gap-7">
         <div
           className="relative top-[10px] -mt-1 h-[140px] w-[140px] shrink-0 cursor-context-menu overflow-hidden rounded-full border border-[#454545] bg-[#202020] shadow-[0_7px_24px_rgba(0,0,0,.35)] sm:h-[192px] sm:w-[192px] lg:-mt-2"
           onContextMenu={(event) => openAssetMenu(event, "avatar")}

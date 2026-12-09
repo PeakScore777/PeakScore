@@ -44,7 +44,9 @@ const creatorVideos = read("../components/creator/CreatorChannelVideos.tsx");
 test("Creator videos use the modular color cube and only show loading cards for real videos", () => {
   assert.match(creatorVideos, /ModularCubeLoader/);
   assert.match(creatorVideos, /const \[contentLoadingCount, setContentLoadingCount\] = useState<number \| null>\(null\)/);
-  assert.match(creatorVideos, /const visibleCount = Math.min\(ITEMS_PER_CAROUSEL_PAGE, Math.max\(0, total - offset\)\)/);
+  assert.match(creatorVideos, /const visibleCount = currentRows\.length/);
+  assert.match(creatorVideos, /const hasNextPage = fetchedRows\.length > ITEMS_PER_CAROUSEL_PAGE/);
+  assert.match(creatorVideos, /\.range\(offset, offset \+ ITEMS_PER_CAROUSEL_PAGE\)/);
   assert.match(creatorVideos, /setContentLoadingCount\(result.visibleCount\)/);
   assert.match(creatorVideos, /Array\.from\(\{ length: contentLoadingCount \}/);
   assert.doesNotMatch(creatorVideos, /\[0, 1, 2, 3, 4\]\.map\(\(key\) => \([\s\S]*?Cargando vídeos/);

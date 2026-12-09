@@ -96,6 +96,7 @@ export default function CreatorCommentsManager({ item, onClose }: Props) {
   const reactionStatsRef = useRef<Map<string, CommentReactionStats>>(new Map());
   const reactionQueuesRef = useRef<Map<string, Promise<void>>>(new Map());
   const reactionRevisionsRef = useRef<Map<string, number>>(new Map());
+  const replyTextareaRef = useRef<HTMLTextAreaElement | null>(null);
 
   const loadComments = useCallback(async () => {
     setLoading(true);
@@ -162,6 +163,13 @@ export default function CreatorCommentsManager({ item, onClose }: Props) {
   useEffect(() => {
     void loadComments();
   }, [loadComments]);
+
+  useEffect(() => {
+    const textarea = replyTextareaRef.current;
+    if (!textarea) return;
+    textarea.style.height = "auto";
+    textarea.style.height = Math.min(Math.max(textarea.scrollHeight, 32), 120) + "px";
+  }, [replyText, replyTo]);
 
   useEffect(() => {
     function closeMenuOnOutsidePointer(event: PointerEvent) {
@@ -450,7 +458,7 @@ export default function CreatorCommentsManager({ item, onClose }: Props) {
 
             {!isReply && replyTo === comment.id && (
               <div className="mt-2">
-                <textarea id={"creator-comment-reply-" + comment.id} value={replyText} onChange={(event) => setReplyText(event.target.value.slice(0, 2000))} rows={1} placeholder="Escribe una respuesta clara y respetuosa..." className="mt-0.5 min-h-[32px] max-h-[120px] w-full resize-none overflow-y-auto border-0 border-b border-[#424242] bg-transparent px-0 pt-0 pb-1 text-xs leading-5 text-white outline-none placeholder:text-[#888888] focus:border-[#a0a0a0]" />
+                <textarea ref={replyTextareaRef} id={"creator-comment-reply-" + comment.id} value={replyText} onChange={(event) => setReplyText(event.target.value.slice(0, 2000))} rows={1} placeholder="Escribe una respuesta clara y respetuosa..." className="mt-0.5 min-h-[32px] max-h-[120px] w-full resize-none overflow-y-auto border-0 border-b border-[#424242] bg-transparent px-0 pt-0 pb-1 text-xs leading-5 text-white outline-none placeholder:text-[#888888] focus:border-[#a0a0a0]" />
                 <div className="mt-2 flex justify-end gap-2">
                   <button type="button" onClick={() => setReplyTo(null)} className="h-8 rounded-full px-3 text-[10px] font-semibold text-[#aab5ab] hover:bg-white/5">Cancelar</button>
                   <button type="button" onClick={() => void submitReply(comment.id)} disabled={!replyText.trim() || sendingReply} className="inline-flex h-8 items-center rounded-full bg-white px-4 text-[10px] font-bold text-[#151815] hover:bg-[#e8ece8] disabled:opacity-40">

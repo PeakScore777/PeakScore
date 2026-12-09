@@ -24,6 +24,20 @@ test("las minicarpetas heredan inicialmente los permisos de su carpeta padre", (
   assert.match(drive, /folderPayload\.download_policy = parentFolder\?\.download_policy/);
 });
 
+test("la ventana elimina los iconos pedidos y las tarjetas de las opciones", () => {
+  assert.doesNotMatch(dialog, /<ShieldCheck|<Users|<Download|<LockKeyhole/);
+  assert.doesNotMatch(drive, /<ShieldCheck[^>]*> Seguridad/);
+  assert.doesNotMatch(dialog, /rounded-xl border px-3\.5 py-3/);
+  assert.doesNotMatch(dialog, /bg-\[#182330\]|border-\[#6687ad\]/);
+  assert.match(dialog, /Guardar seguridad/);
+});
+
+test("un fallo al copiar el enlace no muestra mensajes técnicos ni prompts", () => {
+  assert.doesNotMatch(dialog, /copyError|No se pudo copiar automáticamente|window\.prompt/);
+  assert.match(dialog, /document\.execCommand\("copy"\)/);
+  assert.match(dialog, /setCopied\(false\)/);
+});
+
 test("la ventana permite seleccionar acceso, descarga y copiar enlace", () => {
   assert.match(dialog, /professor_only/);
   assert.match(dialog, /paid_students/);

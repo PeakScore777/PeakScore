@@ -15,7 +15,6 @@ import {
   Trash2,
   Upload,
   X,
-  ShieldCheck,
 } from "lucide-react";
 import { createPortal } from "react-dom";
 import { supabase } from "@/lib/supabase/browser";
@@ -1063,7 +1062,7 @@ export default function CreatorDrive() {
           onClick={() => openFolderSecurity(folder)}
           className="flex w-full items-center gap-3 border-t border-[#303030] px-3.5 py-3 text-left text-xs font-semibold text-[#d4ddd6] transition hover:bg-white/[.06]"
         >
-          <ShieldCheck className="h-4 w-4 text-[#9fb7ce]" /> Seguridad
+          Seguridad
         </button>
         <button
           type="button"

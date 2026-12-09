@@ -2,7 +2,7 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { supabase } from "@/lib/supabase/browser";
 
 type ChannelItem = {
@@ -15,26 +15,166 @@ type ChannelItem = {
   published_at: string | null;
   thumbnail_url: string | null;
   thumbnail_fallback_url: string | null;
+  preview_video_url: string | null;
   view_count: number;
 };
 
 type ChannelMode = "recent" | "popular";
 
+function waitForVideoEvent(video: HTMLVideoElement, eventName: "loadedmetadata" | "loadeddata" | "seeked") {
+  return new Promise<void>((resolve, reject) => {
+    const cleanup = () => {
+      window.clearTimeout(timeoutId);
+      video.removeEventListener(eventName, onReady);
+      video.removeEventListener("error", onError);
+    };
+    const onReady = () => {
+      cleanup();
+      resolve();
+    };
+    const onError = () => {
+      cleanup();
+      reject(new Error("No se pudo leer el fotograma del vídeo."));
+    };
+    const timeoutId = window.setTimeout(() => {
+      cleanup();
+      reject(new Error("La generación de la miniatura superó el tiempo permitido."));
+    }, 9000);
+
+    video.addEventListener(eventName, onReady, { once: true });
+    video.addEventListener("error", onError, { once: true });
+
+    const requiredState = eventName === "loadedmetadata"
+      ? HTMLMediaElement.HAVE_METADATA
+      : eventName === "loadeddata"
+        ? HTMLMediaElement.HAVE_CURRENT_DATA
+        : -1;
+    if (requiredState >= 0 && video.readyState >= requiredState) onReady();
+  });
+}
+
+async function createVideoPoster(videoUrl: string): Promise<string> {
+  const video = document.createElement("video");
+  video.crossOrigin = "anonymous";
+  video.muted = true;
+  video.playsInline = true;
+  video.preload = "metadata";
+
+  try {
+    video.src = videoUrl;
+    video.load();
+    if (video.readyState < HTMLMediaElement.HAVE_METADATA) {
+      await waitForVideoEvent(video, "loadedmetadata");
+    }
+    if (!Number.isFinite(video.duration) || video.duration <= 0) {
+      throw new Error("El vídeo no tiene una duración válida.");
+    }
+
+    const targetTime = Math.min(
+      Math.max(video.duration * 0.18, 0.1),
+      Math.max(video.duration - 0.05, 0.1),
+    );
+    const seeked = waitForVideoEvent(video, "seeked");
+    video.currentTime = targetTime;
+    await seeked;
+    if (video.readyState < HTMLMediaElement.HAVE_CURRENT_DATA) {
+      await waitForVideoEvent(video, "loadeddata");
+    }
+    if (!video.videoWidth || !video.videoHeight) {
+      throw new Error("El vídeo no contiene un fotograma visible.");
+    }
+
+    const maxWidth = 960;
+    const scale = Math.min(1, maxWidth / video.videoWidth);
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.max(1, Math.round(video.videoWidth * scale));
+    canvas.height = Math.max(1, Math.round(video.videoHeight * scale));
+    const context = canvas.getContext("2d");
+    if (!context) throw new Error("No se pudo preparar la miniatura.");
+
+    context.drawImage(video, 0, 0, canvas.width, canvas.height);
+    const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/webp", 0.86));
+    if (!blob) throw new Error("No se pudo generar la imagen del fotograma.");
+    return URL.createObjectURL(blob);
+  } finally {
+    video.pause();
+    video.removeAttribute("src");
+    video.load();
+  }
+}
+
 function CreatorChannelThumbnail({ item }: { item: ChannelItem }) {
+  const containerRef = useRef<HTMLDivElement>(null);
   const [primaryFailed, setPrimaryFailed] = useState(!item.thumbnail_url);
   const [fallbackFailed, setFallbackFailed] = useState(false);
+  const [generatedPosterUrl, setGeneratedPosterUrl] = useState<string | null>(null);
   const imageUrl = primaryFailed ? item.thumbnail_fallback_url : item.thumbnail_url;
   const hasImage = Boolean(imageUrl) && !fallbackFailed;
 
+  useEffect(() => {
+    const needsGeneratedPoster = (!item.thumbnail_url || primaryFailed)
+      && (!item.thumbnail_fallback_url || fallbackFailed)
+      && Boolean(item.preview_video_url);
+    if (!needsGeneratedPoster || generatedPosterUrl) return;
+
+    let cancelled = false;
+    let objectUrl: string | null = null;
+    let observer: IntersectionObserver | null = null;
+
+    const generate = async () => {
+      if (cancelled || !item.preview_video_url) return;
+      try {
+        const poster = await createVideoPoster(item.preview_video_url);
+        if (cancelled) {
+          URL.revokeObjectURL(poster);
+          return;
+        }
+        objectUrl = poster;
+        setGeneratedPosterUrl(poster);
+      } catch (posterError) {
+        console.warn("[CreatorChannelVideos] Could not generate a legacy video poster.", posterError);
+      }
+    };
+
+    const element = containerRef.current;
+    if (element && typeof IntersectionObserver !== "undefined") {
+      observer = new IntersectionObserver((entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) {
+          observer?.disconnect();
+          void generate();
+        }
+      }, { rootMargin: "240px" });
+      observer.observe(element);
+    } else {
+      void generate();
+    }
+
+    return () => {
+      cancelled = true;
+      observer?.disconnect();
+      if (objectUrl) URL.revokeObjectURL(objectUrl);
+    };
+  }, [
+    item.thumbnail_url,
+    item.thumbnail_fallback_url,
+    item.preview_video_url,
+    primaryFailed,
+    fallbackFailed,
+    generatedPosterUrl,
+  ]);
+
+  const displayedImageUrl = hasImage ? imageUrl : generatedPosterUrl;
+
   return (
     <div
+      ref={containerRef}
       role="group"
       aria-label={item.subject + ": " + item.title}
-      className="group/thumbnail relative aspect-video overflow-hidden rounded-[24px] bg-[#111714]"
+      className="group/thumbnail relative aspect-video overflow-hidden rounded-[24px] bg-[#111111]"
     >
-      {hasImage && imageUrl ? (
+      {displayedImageUrl ? (
         <Image
-          src={imageUrl}
+          src={displayedImageUrl}
           alt=""
           fill
           sizes="(min-width: 1280px) 33vw, (min-width: 640px) 50vw, 100vw"
@@ -107,28 +247,54 @@ export default function CreatorChannelVideos() {
     }
 
     const ids = rows.map((row) => row.id);
-    const [{ data: assets, error: assetError }, { data: metricRows, error: metricsError }] = await Promise.all([
+    const [
+      { data: assets, error: assetError },
+      { data: chapters, error: chapterError },
+      { data: metricRows, error: metricsError },
+    ] = await Promise.all([
       supabase
         .from("creator_content_assets")
-        .select("content_id,object_path,created_at")
-        .eq("asset_type", "thumbnail")
+        .select("id,content_id,object_path,created_at,asset_type")
         .eq("upload_status", "uploaded")
+        .in("asset_type", ["thumbnail", "course_video"])
         .in("content_id", ids)
-        .order("created_at", { ascending: false }),
+        .order("created_at", { ascending: true }),
+      supabase
+        .from("creator_content_chapters")
+        .select("content_id,asset_id,sort_order")
+        .in("content_id", ids)
+        .order("sort_order", { ascending: true }),
       supabase.rpc("get_creator_content_public_metrics", { p_content_ids: ids }),
     ]);
 
     if (assetError) {
-      console.error("[CreatorChannelVideos] Could not load thumbnail assets.", assetError);
+      console.error("[CreatorChannelVideos] Could not load video and thumbnail assets.", assetError);
+    }
+    if (chapterError) {
+      console.warn("[CreatorChannelVideos] Could not load chapter order for legacy video posters.", chapterError);
     }
     if (metricsError) {
       console.warn("[CreatorChannelVideos] Could not load public video metrics.", metricsError);
     }
 
     const thumbnailPathByContent = new Map<string, string>();
+    const videoPathByAssetId = new Map<string, string>();
+    const firstVideoPathByContent = new Map<string, string>();
     for (const asset of assets ?? []) {
-      if (!thumbnailPathByContent.has(asset.content_id)) {
+      if (asset.asset_type === "thumbnail") {
         thumbnailPathByContent.set(asset.content_id, asset.object_path);
+      } else if (asset.asset_type === "course_video") {
+        videoPathByAssetId.set(asset.id, asset.object_path);
+        if (!firstVideoPathByContent.has(asset.content_id)) {
+          firstVideoPathByContent.set(asset.content_id, asset.object_path);
+        }
+      }
+    }
+
+    const firstChapterAssetByContent = new Map<string, string>();
+    for (const chapter of chapters ?? []) {
+      if (!firstChapterAssetByContent.has(chapter.content_id)) {
+        firstChapterAssetByContent.set(chapter.content_id, chapter.asset_id);
       }
     }
 
@@ -139,25 +305,41 @@ export default function CreatorChannelVideos() {
     }>;
     typedMetrics.forEach((row) => metricByContent.set(row.content_id, Number(row.view_count ?? 0)));
 
-    const thumbnailPaths = Array.from(new Set(thumbnailPathByContent.values()));
-    const signedThumbnailByPath = new Map<string, string>();
+    const videoPathByContent = new Map<string, string>();
+    for (const row of rows) {
+      const firstChapterAssetId = firstChapterAssetByContent.get(row.id);
+      const chapterVideoPath = firstChapterAssetId
+        ? videoPathByAssetId.get(firstChapterAssetId)
+        : null;
+      const fallbackVideoPath = firstVideoPathByContent.get(row.id);
+      if (chapterVideoPath || fallbackVideoPath) {
+        videoPathByContent.set(row.id, chapterVideoPath ?? fallbackVideoPath!);
+      }
+    }
+
+    const thumbnailPaths = Array.from(new Set([
+      ...thumbnailPathByContent.values(),
+      ...videoPathByContent.values(),
+    ]));
+    const signedUrlByPath = new Map<string, string>();
     if (thumbnailPaths.length > 0) {
       const { data: signedImages, error: signingError } = await supabase.storage
         .from("creator-content")
         .createSignedUrls(thumbnailPaths, 60 * 60);
 
       if (signingError) {
-        console.warn("[CreatorChannelVideos] Private thumbnail signing failed; public thumbnail fallback will be used.", signingError);
+        console.warn("[CreatorChannelVideos] Private media signing failed; public thumbnail fallback will be used.", signingError);
       }
 
       (signedImages ?? []).forEach((image, index) => {
         const objectPath = image.path || thumbnailPaths[index];
-        if (image.signedUrl && objectPath) signedThumbnailByPath.set(objectPath, image.signedUrl);
+        if (image.signedUrl && objectPath) signedUrlByPath.set(objectPath, image.signedUrl);
       });
     }
 
     const channelItems = rows.map((row) => {
       const thumbnailPath = thumbnailPathByContent.get(row.id) ?? null;
+      const videoPath = videoPathByContent.get(row.id) ?? null;
       const publicThumbnailUrl = thumbnailPath
         ? supabase.storage.from("creator-public-thumbnails").getPublicUrl(thumbnailPath).data.publicUrl
         : null;
@@ -165,8 +347,9 @@ export default function CreatorChannelVideos() {
       return {
         ...row,
         content_type: "course" as const,
-        thumbnail_url: thumbnailPath ? signedThumbnailByPath.get(thumbnailPath) ?? null : null,
+        thumbnail_url: thumbnailPath ? signedUrlByPath.get(thumbnailPath) ?? null : null,
         thumbnail_fallback_url: publicThumbnailUrl,
+        preview_video_url: videoPath ? signedUrlByPath.get(videoPath) ?? null : null,
         view_count: metricByContent.get(row.id) ?? 0,
       };
     });

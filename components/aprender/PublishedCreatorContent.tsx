@@ -371,8 +371,8 @@ function CreatorVideoPlayer({
               className="relative flex size-8 shrink-0 items-center justify-center rounded-full text-white transition-colors hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70">
               <svg viewBox="0 0 48 48" aria-hidden="true" className="h-full w-full" fill="none">
                 <g transform="translate(48 0) scale(-1 1)">
-                  <path d="M24 7 A17 17 0 1 0 41 24" stroke="currentColor" strokeWidth="3.5" strokeLinecap="round" />
-                  <path d="M23 2 L44 16 L23 30 Z" fill="currentColor" />
+                  <path d="M40 24 A16 16 0 1 1 24 8" stroke="currentColor" strokeWidth="3.5" strokeLinecap="round" />
+                  <path d="M22 3 L44 16 L22 29 Z" fill="currentColor" />
                 </g>
                 <text x="24" y="33" fill="currentColor" fontSize="18" fontWeight="800" fontFamily="Arial, sans-serif" textAnchor="middle">10</text>
               </svg>
@@ -380,8 +380,8 @@ function CreatorVideoPlayer({
             <button type="button" onClick={() => skip(10)} aria-label="Adelantar 10 segundos"
               className="relative flex size-8 shrink-0 items-center justify-center rounded-full text-white transition-colors hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70">
               <svg viewBox="0 0 48 48" aria-hidden="true" className="h-full w-full" fill="none">
-                <path d="M24 7 A17 17 0 1 0 41 24" stroke="currentColor" strokeWidth="3.5" strokeLinecap="round" />
-                <path d="M23 2 L44 16 L23 30 Z" fill="currentColor" />
+                <path d="M40 24 A16 16 0 1 1 24 8" stroke="currentColor" strokeWidth="3.5" strokeLinecap="round" />
+                <path d="M22 3 L44 16 L22 29 Z" fill="currentColor" />
                 <text x="24" y="33" fill="currentColor" fontSize="18" fontWeight="800" fontFamily="Arial, sans-serif" textAnchor="middle">10</text>
               </svg>
             </button>

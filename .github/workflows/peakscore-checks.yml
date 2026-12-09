@@ -229,9 +229,9 @@ jobs:
         if: always()
         run: npm run test:creator-drive-pdf-optimization
 
-      - name: Creator Drive access and download security contract tests
+      - name: Creator Drive access, view tracking and annotation contract tests
         if: always()
-        run: npm run test:creator-drive-security
+        run: npm run test:creator-drive-security && npm run test:creator-drive-viewer-scroll
 
       - name: Creator Drive permissions focused ESLint
         if: always()

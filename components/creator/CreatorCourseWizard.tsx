@@ -778,7 +778,7 @@ export default function CreatorCourseWizard({
   }, []);
 
   const detailsFieldsReady = Boolean(
-    title.trim() &&
+    title.trim().length >= (documentMode ? 3 : 1) &&
     (documentMode || (
       description.trim() &&
       (contentType === "course" ? courseName.trim() : materialFocus.trim())
@@ -1025,11 +1025,11 @@ export default function CreatorCourseWizard({
         owner_id: userId,
         content_type: contentType,
         title: title.trim(),
-        description: documentMode ? "" : description.trim(),
+        description: documentMode ? title.trim() : description.trim(),
         subject,
         course_name: contentType === "course" ? courseName.trim() : null,
-        material_type: contentType === "material" ? (documentMode ? "Documento" : materialType) : null,
-        material_topic: contentType === "material" && !documentMode ? materialFocus.trim() : null,
+        material_type: contentType === "material" ? (documentMode ? "Otro" : materialType) : null,
+        material_topic: contentType === "material" ? (documentMode ? title.trim().slice(0, 160) : materialFocus.trim()) : null,
         access_type: access,
         visibility: submissionVisibility,
         scheduled_at: access === "free" && publicationTiming === "scheduled" ? scheduledAtIso : null,

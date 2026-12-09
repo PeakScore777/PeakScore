@@ -1149,7 +1149,6 @@ export default function CreatorCourseWizard({
           if (visibility === "unlisted") {
             setPublishedContentUrl(window.location.origin + "/explorador/" + contentId);
           }
-          setSubmitMessage("");
           setShowPublishedToast(true);
         } else {
           setPublishedStatus("pending_review");

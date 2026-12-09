@@ -3,7 +3,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { ChevronRight, FileText, X } from "lucide-react";
+import { ChevronRight, Eye, FileText, X } from "lucide-react";
 import { ModularCubeLoader } from "@/components/loading-ui/modular-cube-loader";
 import { supabase } from "@/lib/supabase/browser";
 import CreatorPdfViewer from "./CreatorPdfViewer";
@@ -31,6 +31,7 @@ type ChannelDocument = {
   original_filename: string;
   mime_type: string;
   created_at: string;
+  view_count: number;
 };
 
 type ChannelPublishedMaterial = {
@@ -40,6 +41,7 @@ type ChannelPublishedMaterial = {
   material_type: string;
   original_filename: string;
   mime_type: string;
+  view_count: number;
 };
 
 type CreatorContentAccess = "free" | "premium";
@@ -309,6 +311,10 @@ function PdfDocumentCover({
           <span className="block truncate text-[11px] font-bold text-[#eef2ee] group-hover:text-white" title={file.original_filename}>
             {file.original_filename}
           </span>
+        </span>
+        <span className="inline-flex shrink-0 items-center gap-1 text-[10px] tabular-nums text-[#aeb7b0]" title={file.view_count + " vistas verificadas"}>
+          <Eye className="h-3.5 w-3.5" />
+          {file.view_count}
         </span>
       </div>
     </button>
@@ -778,9 +784,15 @@ function ChannelPublishedMaterialCard({ item }: { item: ChannelPublishedMaterial
         </div>
       </div>
       <div className="mt-2 min-w-0 px-0.5">
-        <h3 className="truncate text-[12px] font-bold text-[#eef2ee] group-hover:text-white" title={item.title}>
-          {item.title}
-        </h3>
+        <div className="flex min-w-0 items-center justify-between gap-2">
+          <h3 className="min-w-0 truncate text-[12px] font-bold text-[#eef2ee] group-hover:text-white" title={item.title}>
+            {item.title}
+          </h3>
+          <span className="inline-flex shrink-0 items-center gap-1 text-[10px] tabular-nums text-[#aeb7b0]" title={item.view_count + " vistas"}>
+            <Eye className="h-3.5 w-3.5" />
+            {item.view_count}
+          </span>
+        </div>
         <p className="mt-1 truncate text-[10px] text-[#8d968f]">
           {item.subject} · {item.material_type}
         </p>
@@ -824,6 +836,49 @@ export default function CreatorChannelVideos() {
   const [premiumContentLoadingCount, setPremiumContentLoadingCount] = useState<number | null>(null);
   const [activeDocument, setActiveDocument] = useState<ChannelDocument | null>(null);
   const documentViewerScrollRef = useRef<HTMLDivElement>(null);
+  const activeDocumentIdRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    activeDocumentIdRef.current = activeDocument?.id ?? null;
+  }, [activeDocument?.id]);
+
+  useEffect(() => {
+    if (!activeDocument) return;
+    const body = document.body;
+    const root = document.documentElement;
+    const previousBodyOverflow = body.style.overflow;
+    const previousRootOverflow = root.style.overflow;
+    const previousBodyOverscroll = body.style.overscrollBehavior;
+    const previousRootOverscroll = root.style.overscrollBehavior;
+    body.style.overflow = "hidden";
+    root.style.overflow = "hidden";
+    body.style.overscrollBehavior = "none";
+    root.style.overscrollBehavior = "none";
+    return () => {
+      body.style.overflow = previousBodyOverflow;
+      root.style.overflow = previousRootOverflow;
+      body.style.overscrollBehavior = previousBodyOverscroll;
+      root.style.overscrollBehavior = previousRootOverscroll;
+    };
+  }, [activeDocument]);
+
+  const recordDocumentView = useCallback(async (fileId: string) => {
+    const { data, error } = await supabase.rpc("record_creator_drive_file_view", {
+      p_file_id: fileId,
+    });
+    if (error) {
+      console.warn("[CreatorChannelVideos] Could not record a rendered document view.", error);
+      return;
+    }
+    const count = Number(data ?? 0);
+    setDocuments((current) => current.map((file) => file.id === fileId ? { ...file, view_count: count } : file));
+    setActiveDocument((current) => current?.id === fileId ? { ...current, view_count: count } : current);
+  }, []);
+
+  const recordActiveDocumentView = useCallback(() => {
+    const fileId = activeDocumentIdRef.current;
+    if (fileId) void recordDocumentView(fileId);
+  }, [recordDocumentView]);
 
   const loadChannelItems = useCallback(async () => {
     if (contentPage === 1) setLoading(true);
@@ -943,7 +998,22 @@ export default function CreatorChannelVideos() {
         const nextPageCount = totalDocuments > CAROUSEL_ARROW_THRESHOLD
           ? Math.ceil(totalDocuments / ITEMS_PER_CAROUSEL_PAGE)
           : 1;
-        const nextDocuments = (data ?? []) as ChannelDocument[];
+        const fetchedDocuments = (data ?? []) as Omit<ChannelDocument, "view_count">[];
+        const documentIds = fetchedDocuments.map((file) => file.id);
+        const { data: viewRows, error: viewCountError } = documentIds.length
+          ? await supabase.rpc("get_creator_drive_file_view_counts", { p_file_ids: documentIds })
+          : { data: [], error: null };
+        if (cancelled) return;
+        if (viewCountError) {
+          console.warn("[CreatorChannelVideos] Could not load private Drive view counts.", viewCountError);
+        }
+        const viewCountById = new Map<string, number>(
+          (viewRows ?? []).map((row) => [row.file_id, Number(row.view_count ?? 0)]),
+        );
+        const nextDocuments: ChannelDocument[] = fetchedDocuments.map((file) => ({
+          ...file,
+          view_count: viewCountById.get(file.id) ?? 0,
+        }));
         setDocuments((current) => materialPage > 1 ? [...current, ...nextDocuments.filter((item) => !current.some((existing) => existing.id === item.id))] : nextDocuments);
         setDocumentTotal(totalDocuments);
         setMaterialPageCount(nextPageCount);
@@ -1006,16 +1076,25 @@ export default function CreatorChannelVideos() {
           return;
         }
 
-        const { data: assets, error: assetsError } = await supabase
-          .from("creator_content_assets")
-          .select("content_id,original_filename,mime_type,created_at")
-          .eq("owner_id", ownerId)
-          .eq("asset_type", "material_file")
-          .eq("upload_status", "uploaded")
-          .in("content_id", contentIds)
-          .order("created_at", { ascending: false });
+        const [
+          { data: assets, error: assetsError },
+          { data: metricRows, error: metricsError },
+        ] = await Promise.all([
+          supabase
+            .from("creator_content_assets")
+            .select("content_id,original_filename,mime_type,created_at")
+            .eq("owner_id", ownerId)
+            .eq("asset_type", "material_file")
+            .eq("upload_status", "uploaded")
+            .in("content_id", contentIds)
+            .order("created_at", { ascending: false }),
+          supabase.rpc("get_creator_content_public_metrics", { p_content_ids: contentIds }),
+        ]);
 
         if (assetsError) throw assetsError;
+        if (metricsError) {
+          console.warn("[CreatorChannelVideos] Could not load Premium material views.", metricsError);
+        }
         if (cancelled) return;
 
         const assetByContentId = new Map<string, {
@@ -1031,6 +1110,9 @@ export default function CreatorChannelVideos() {
           }
         }
 
+        const viewCountByContentId = new Map<string, number>(
+          (metricRows ?? []).map((metric) => [metric.content_id, Number(metric.view_count ?? 0)]),
+        );
         const publishedMaterials: ChannelPublishedMaterial[] = (rows ?? []).flatMap((row) => {
           const asset = assetByContentId.get(row.id);
           if (!asset) return [];
@@ -1041,6 +1123,7 @@ export default function CreatorChannelVideos() {
             material_type: row.material_type || "Material ICFES",
             original_filename: asset.original_filename,
             mime_type: asset.mime_type,
+            view_count: viewCountByContentId.get(row.id) ?? 0,
           }];
         });
         setPremiumMaterials((current) => premiumMaterialPage > 1 ? [...current, ...publishedMaterials.filter((item) => !current.some((existing) => existing.id === item.id))] : publishedMaterials);
@@ -1318,13 +1401,15 @@ export default function CreatorChannelVideos() {
             ref={documentViewerScrollRef}
             tabIndex={0}
             aria-label="Desplazamiento del documento PDF"
-            className="relative min-h-0 flex-1 overflow-y-auto overscroll-contain bg-[#202124] [scrollbar-color:#315b87_#202124] [scrollbar-width:auto]"
+            className="relative min-h-0 flex-1 overflow-y-auto overscroll-contain bg-[#202124] [scrollbar-color:#777777_#202124] [scrollbar-width:thin] [&::-webkit-scrollbar]:w-[6px] [&::-webkit-scrollbar-track]:bg-[#202124] [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-[#777777] [&::-webkit-scrollbar-thumb:hover]:bg-[#9a9a9a]"
           >
             <CreatorPdfViewer
               key={activeDocument.id}
+              fileId={activeDocument.id}
               fileUrl={"/api/creator/drive/" + encodeURIComponent(activeDocument.id)}
               title={activeDocument.original_filename}
               scrollRootRef={documentViewerScrollRef}
+              onViewed={recordActiveDocumentView}
             />
           </main>
         </div>

@@ -41,29 +41,6 @@ function formatDocumentSize(value: number | string) {
   return (bytes / (1024 * 1024)).toFixed(1) + " MB";
 }
 
-async function loadAllChannelDocuments(ownerId: string) {
-  const allDocuments: ChannelDocument[] = [];
-  const batchSize = 1000;
-
-  for (let offset = 0; ; offset += batchSize) {
-    const { data, error } = await supabase
-      .from("creator_drive_files")
-      .select("id,folder_id,original_filename,mime_type,file_size_bytes,created_at")
-      .eq("owner_id", ownerId)
-      .eq("upload_status", "uploaded")
-      .eq("mime_type", "application/pdf")
-      .order("created_at", { ascending: false })
-      .order("id", { ascending: true })
-      .range(offset, offset + batchSize - 1);
-
-    if (error) return { data: null, error };
-    const batch = (data ?? []) as ChannelDocument[];
-    allDocuments.push(...batch);
-    if (batch.length < batchSize) break;
-  }
-
-  return { data: allDocuments, error: null };
-}
 
 function PdfDocumentCover({
   file,
@@ -420,11 +397,14 @@ function CreatorChannelThumbnail({ item }: { item: ChannelItem }) {
 export default function CreatorChannelVideos() {
   const [items, setItems] = useState<ChannelItem[]>([]);
   const [documents, setDocuments] = useState<ChannelDocument[]>([]);
+  const [ownerId, setOwnerId] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
+  const [documentLoading, setDocumentLoading] = useState(true);
   const [contentError, setContentError] = useState("");
   const [documentError, setDocumentError] = useState("");
   const [mode, setMode] = useState<ChannelMode>("content");
   const [materialPage, setMaterialPage] = useState(1);
+  const [materialPageCount, setMaterialPageCount] = useState(1);
   const [activeDocument, setActiveDocument] = useState<ChannelDocument | null>(null);
   const documentViewerScrollRef = useRef<HTMLDivElement>(null);
 
@@ -440,30 +420,22 @@ export default function CreatorChannelVideos() {
       setDocumentError(message);
       setItems([]);
       setDocuments([]);
+      setDocumentLoading(false);
+      setOwnerId(null);
       setLoading(false);
       return;
     }
 
-    const [contentResult, documentResult] = await Promise.all([
-      supabase
-        .from("creator_contents")
-        .select("id,title,description,content_type,subject,created_at,published_at")
-        .eq("owner_id", authData.user.id)
-        .eq("publication_status", "published")
-        .eq("visibility", "public")
-        .eq("content_type", "course")
-        .order("published_at", { ascending: false })
-        .limit(100),
-      loadAllChannelDocuments(authData.user.id),
-    ]);
-
-    if (documentResult.error) {
-      console.warn("[CreatorChannelVideos] Could not load teacher Drive documents.", documentResult.error);
-      setDocumentError("No se pudieron cargar los documentos del Drive.");
-      setDocuments([]);
-    } else {
-      setDocuments((documentResult.data ?? []) as ChannelDocument[]);
-    }
+    setOwnerId(authData.user.id);
+    const contentResult = await supabase
+      .from("creator_contents")
+      .select("id,title,description,content_type,subject,created_at,published_at")
+      .eq("owner_id", authData.user.id)
+      .eq("publication_status", "published")
+      .eq("visibility", "public")
+      .eq("content_type", "course")
+      .order("published_at", { ascending: false })
+      .limit(100);
 
     if (contentResult.error) {
       setContentError("No se pudo cargar el contenido publicado.");
@@ -599,15 +571,52 @@ export default function CreatorChannelVideos() {
     return () => window.cancelAnimationFrame(frame);
   }, [loadChannelItems]);
 
-  const materialPageCount = Math.max(1, Math.ceil(documents.length / MATERIALS_PER_PAGE));
+  useEffect(() => {
+    if (!ownerId) return;
+
+    let cancelled = false;
+    const loadDocumentPage = async () => {
+      setDocumentLoading(true);
+      setDocumentError("");
+
+      const from = (materialPage - 1) * MATERIALS_PER_PAGE;
+      const to = from + MATERIALS_PER_PAGE - 1;
+      const { data, count, error: documentsQueryError } = await supabase
+        .from("creator_drive_files")
+        .select("id,folder_id,original_filename,mime_type,file_size_bytes,created_at", { count: "exact" })
+        .eq("owner_id", ownerId)
+        .eq("upload_status", "uploaded")
+        .eq("mime_type", "application/pdf")
+        .order("created_at", { ascending: false })
+        .order("id", { ascending: true })
+        .range(from, to);
+
+      if (cancelled) return;
+
+      if (documentsQueryError) {
+        console.warn("[CreatorChannelVideos] Could not load the current Drive page.", documentsQueryError);
+        setDocumentError("No se pudieron cargar los documentos del Drive.");
+        setDocuments([]);
+        setMaterialPageCount(1);
+      } else {
+        const totalDocuments = count ?? 0;
+        const nextPageCount = Math.max(1, Math.ceil(totalDocuments / MATERIALS_PER_PAGE));
+        setDocuments((data ?? []) as ChannelDocument[]);
+        setMaterialPageCount(nextPageCount);
+        if (materialPage > nextPageCount) setMaterialPage(nextPageCount);
+      }
+
+      setDocumentLoading(false);
+    };
+
+    void loadDocumentPage();
+    return () => {
+      cancelled = true;
+    };
+  }, [ownerId, materialPage]);
+
   const effectiveMaterialPage = Math.min(materialPage, materialPageCount);
-  const pageDocuments = useMemo(
-    () => documents.slice(
-      (effectiveMaterialPage - 1) * MATERIALS_PER_PAGE,
-      effectiveMaterialPage * MATERIALS_PER_PAGE,
-    ),
-    [documents, effectiveMaterialPage],
-  );
+  const pageDocuments = documents;
 
   const visibleItems = useMemo(() => items.slice().sort((a, b) =>
     new Date(b.published_at ?? b.created_at).getTime()
@@ -660,7 +669,18 @@ export default function CreatorChannelVideos() {
             </div>
           )
         ) : mode === "material" ? (
-          documentError ? (
+          documentLoading ? (
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3" aria-label="Cargando portadas de documentos">
+              {[0, 1, 2, 3, 4, 5].map((key) => (
+                <div key={key} className="overflow-hidden rounded-2xl border border-[#292929] bg-[#151515]">
+                  <div className="aspect-[4/3] animate-pulse bg-[#242424] p-5">
+                    <div className="mx-auto h-full w-[68%] animate-pulse rounded-sm bg-[#353535]" />
+                  </div>
+                  <div className="h-[76px] animate-pulse border-t border-[#292929] bg-[#171717]" />
+                </div>
+              ))}
+            </div>
+          ) : documentError ? (
             <p role="alert" className="py-10 text-center text-sm text-[#d49b9b]">{documentError}</p>
           ) : documents.length === 0 ? (
             <div className="flex min-h-[260px] flex-col items-center justify-center px-5 text-center">

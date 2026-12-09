@@ -56,9 +56,17 @@ jobs:
         if: always()
         run: npm run test:creator-channel-profile
 
-      - name: Creator channel profile focused ESLint
+      - name: Creator teacher profile focused ESLint
         if: always()
-        run: npx eslint "components/creator/CreatorTeacherProfile.tsx" "components/creator/CreatorChannelPage.tsx" "components/creator/CreatorChannelVideos.tsx" "app/profesor/page.tsx" "app/profesor/contenido/page.tsx" "components/creator/CreatorChannelContent.tsx" "app/api/profile/assets/route.ts"
+        run: npx eslint "components/creator/CreatorTeacherProfile.tsx"
+
+      - name: Creator channel videos focused ESLint
+        if: always()
+        run: npx eslint "components/creator/CreatorChannelVideos.tsx"
+
+      - name: Creator channel routes and endpoints focused ESLint
+        if: always()
+        run: npx eslint "components/creator/CreatorChannelPage.tsx" "app/profesor/page.tsx" "app/profesor/contenido/page.tsx" "components/creator/CreatorChannelContent.tsx" "app/api/profile/assets/route.ts"
 
       - name: Production dependency security audit
         id: dependency_audit

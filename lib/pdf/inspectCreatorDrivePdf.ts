@@ -1,7 +1,23 @@
-import { compress as compressPdf } from "qpdf-compress";
+import { createRequire } from "node:module";
 import * as pdfjsLib from "pdfjs-dist/legacy/build/pdf.mjs";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
+
+const requireFromProject = createRequire(path.join(process.cwd(), "package.json"));
+
+async function compressPdfLosslessly(
+  input: Buffer,
+  options: { lossy: false; stripMetadata: false; stripAttachments: false },
+) {
+  // Resolve the optional native addon at runtime so Turbopack can build the
+  // inspection route even before node_modules has been synchronized.
+  const packageEntry = requireFromProject.resolve("qpdf-compress");
+  const { compress } = await import(pathToFileURL(packageEntry).href);
+  if (typeof compress !== "function") {
+    throw new Error("qpdf-compress no expone la función compress.");
+  }
+  return compress(input, options);
+}
 
 const workerPath = path.join(
   process.cwd(),
@@ -177,7 +193,7 @@ export async function inspectAndOptimizeCreatorDrivePdf(
   }
 
   try {
-    const candidate = await compressPdf(Buffer.from(input), {
+    const candidate = await compressPdfLosslessly(Buffer.from(input), {
       lossy: false,
       stripMetadata: false,
       stripAttachments: false,

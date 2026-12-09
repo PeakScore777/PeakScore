@@ -92,6 +92,9 @@ test("la página del canal muestra vídeos recientes y populares por visualizaci
   assert.match(videos, /\.eq\("content_type", "course"\)/);
   assert.match(videos, /b\.view_count - a\.view_count/);
   assert.match(videos, /creator-public-thumbnails/);
+  assert.match(videos, /createSignedUrls\(thumbnailPaths, 60 \* 60\)/);
+  assert.match(videos, /thumbnail_fallback_url/);
+  assert.doesNotMatch(videos, /\.eq\("owner_id", authData\.user\.id\)[\s\S]*?\.eq\("asset_type", "thumbnail"\)/);
   assert.match(videos, /\{item\.subject\}/);
   assert.match(videos, /\{item\.title\}/);
   assert.doesNotMatch(videos, /Los materiales públicos aparecerán aquí/);
@@ -108,6 +111,9 @@ test("los botones administran vídeos y material desde la lista de publicaciones
   assert.doesNotMatch(drive, /<h2[^>]*>Biblioteca de documentos<\/h2>/);
   assert.doesNotMatch(channel, /CreatorDrive/);
   assert.match(manager, /filter === "material" && \([\s\S]*?<CreatorDrive \/>/);
+  assert.match(manager, /filter !== "material" && \([\s\S]*?FILTERS\.map/);
+  assert.match(manager, /filter !== "material" && loadError/);
+  assert.doesNotMatch(manager, /filter === "material" \? "mt-6 border-t/);
   assert.match(manager, /initialFilter = "all"/);
   assert.match(manager, /requestAnimationFrame\(\(\) => \{/);
   assert.match(videos, /requestAnimationFrame\(\(\) => \{/);

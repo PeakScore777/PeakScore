@@ -603,7 +603,7 @@ export default function CreatorTeacherProfile({
                 <h2 id="creator-avatar-crop-title" className="text-lg font-bold">Ajustar avatar</h2>
                 <p className="mt-1 text-xs text-[#969696]">Arrastra la imagen para encuadrarla.</p>
               </div>
-              <button type="button" onClick={closeAvatarCrop} aria-label="Cerrar recorte" disabled={avatarCropApplying || Boolean(uploadingAsset)} className="inline-flex size-8 items-center justify-center rounded-full text-[#c9c9c9] transition hover:bg-white/10 disabled:opacity-40">
+              <button type="button" onClick={() => closeAvatarCrop()} aria-label="Cerrar recorte" disabled={avatarCropApplying || Boolean(uploadingAsset)} className="inline-flex size-8 items-center justify-center rounded-full text-[#c9c9c9] transition hover:bg-white/10 disabled:opacity-40">
                 <X className="h-4 w-4" />
               </button>
             </header>
@@ -632,7 +632,7 @@ export default function CreatorTeacherProfile({
               </label>
             </div>
             <footer className="flex justify-end gap-2 border-t border-[#303030] bg-[#171717] px-5 py-4">
-              <button type="button" onClick={closeAvatarCrop} disabled={avatarCropApplying || Boolean(uploadingAsset)} className="inline-flex h-9 items-center justify-center rounded-lg border border-[#414141] px-4 text-xs font-bold text-[#dedede] transition hover:bg-white/[.06] disabled:opacity-40">
+              <button type="button" onClick={() => closeAvatarCrop()} disabled={avatarCropApplying || Boolean(uploadingAsset)} className="inline-flex h-9 items-center justify-center rounded-lg border border-[#414141] px-4 text-xs font-bold text-[#dedede] transition hover:bg-white/[.06] disabled:opacity-40">
                 Cancelar
               </button>
               <button type="button" onClick={() => void confirmAvatarCrop()} disabled={avatarCropApplying || Boolean(uploadingAsset)} className="inline-flex h-9 min-w-[92px] items-center justify-center rounded-lg bg-white px-4 text-xs font-extrabold text-black transition hover:bg-[#e7e7e7] disabled:opacity-50">

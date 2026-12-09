@@ -1,0 +1,58 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+
+const read = (path) => readFileSync(new URL(path, import.meta.url), "utf8");
+const inspector = read("../lib/pdf/inspectCreatorDrivePdf.ts");
+const endpoint = read("../app/api/creator/drive/inspect/route.ts");
+const client = read("../components/creator/CreatorDrive.tsx");
+const packageJson = JSON.parse(read("../package.json"));
+const preflight = read("../scripts/ensure-qpdf-compress.mjs");
+
+test("Creator Drive usa qpdf-compress en modo lossless", () => {
+  assert.match(inspector, /import \{ compress as compressPdf \} from "qpdf-compress"/);
+  assert.match(inspector, /lossy:\s*false/);
+  assert.match(inspector, /stripMetadata:\s*false/);
+  assert.match(inspector, /stripAttachments:\s*false/);
+  assert.doesNotMatch(inspector, /lossy:\s*true/);
+});
+
+test("el original se conserva cuando el resultado no pesa menos", () => {
+  assert.match(inspector, /candidateBytes\.byteLength\s*>=\s*input\.byteLength/);
+  assert.match(inspector, /unchangedResult\(input, pageCount, "already_optimized"\)/);
+  assert.match(inspector, /savingsBytes:\s*input\.byteLength\s*-\s*candidateBytes\.byteLength/);
+});
+
+test("PDF firmados y formularios rellenables no se reescriben", () => {
+  assert.match(inspector, /\/ByteRange\\s\*/);
+  assert.match(inspector, /getFieldObjects/);
+  assert.match(inspector, /"signed"/);
+  assert.match(inspector, /"interactive_form"/);
+});
+
+test("el resultado comprimido se vuelve a validar antes de guardarlo", () => {
+  assert.match(inspector, /validatePdfBytes\(candidateBytes, pageCount\)/);
+  assert.match(inspector, /candidateIsValid/);
+});
+
+test("la API informa los bytes originales y el ahorro real", () => {
+  assert.match(endpoint, /X-PDF-Original-Bytes/);
+  assert.match(endpoint, /X-PDF-Prepared-Bytes/);
+  assert.match(endpoint, /X-PDF-Savings-Bytes/);
+  assert.match(endpoint, /X-PDF-Savings-Percent/);
+});
+
+test("el panel distingue una reducción real de un PDF ya optimizado", () => {
+  assert.match(client, /X-PDF-Savings-Percent/);
+  assert.match(client, /X-PDF-Optimization-Reason/);
+  assert.match(client, /Ya estaba optimizado/);
+  assert.match(client, /Sin pérdida:/);
+});
+
+test("el proyecto fija Node 22 y comprueba el binario nativo antes de iniciar", () => {
+  assert.equal(packageJson.engines?.node, ">=22.0.0");
+  assert.equal(packageJson.dependencies?.["qpdf-compress"], "0.8.2");
+  assert.equal(packageJson.scripts?.predev, "node scripts/ensure-qpdf-compress.mjs");
+  assert.match(preflight, /MINIMUM_NODE_MAJOR = 22/);
+  assert.match(preflight, /qpdf_compress\.node/);
+});

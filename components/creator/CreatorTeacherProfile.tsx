@@ -3,7 +3,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useRef, useState, type ChangeEvent, type KeyboardEvent, type MouseEvent } from "react";
-import { BookOpen, Check, LoaderCircle, Pencil, Video, X } from "lucide-react";
+import { Check, LoaderCircle, Pencil, X } from "lucide-react";
 import { supabase } from "@/lib/supabase/browser";
 
 type TeacherProfile = {
@@ -52,6 +52,7 @@ function publicHandle(profile: TeacherProfile | null) {
 export default function CreatorTeacherProfile() {
   const avatarInputRef = useRef<HTMLInputElement>(null);
   const bannerInputRef = useRef<HTMLInputElement>(null);
+  const bioEditorRef = useRef<HTMLDivElement>(null);
   const [profile, setProfile] = useState<TeacherProfile | null>(null);
   const [stats, setStats] = useState<TeacherStats>(EMPTY_STATS);
   const [loading, setLoading] = useState(true);
@@ -125,6 +126,21 @@ export default function CreatorTeacherProfile() {
     void loadProfile();
     return () => { active = false; };
   }, []);
+
+  useEffect(() => {
+    if (!editingBio) return;
+
+    function closeBioEditorOnOutsideClick(event: PointerEvent) {
+      const target = event.target;
+      if (target instanceof Node && !bioEditorRef.current?.contains(target) && savingField !== "bio") {
+        setBioDraft(profile?.profile_bio ?? "");
+        setEditingBio(false);
+      }
+    }
+
+    document.addEventListener("pointerdown", closeBioEditorOnOutsideClick);
+    return () => document.removeEventListener("pointerdown", closeBioEditorOnOutsideClick);
+  }, [editingBio, profile?.profile_bio, savingField]);
 
   async function saveProfileField(field: "name" | "bio") {
     if (!profile || savingField) return;
@@ -266,16 +282,14 @@ export default function CreatorTeacherProfile() {
         onContextMenu={(event) => openAssetMenu(event, "banner")}
         aria-label="Banner del canal. Clic derecho para cambiarlo."
       >
-        {profile?.profile_banner_url && (
-          <Image
-            src={profile.profile_banner_url}
-            alt="Banner del canal"
-            fill
-            unoptimized
-            sizes="(max-width: 640px) 100vw, 1440px"
-            className="object-cover"
-          />
-        )}
+        <Image
+          src={profile?.profile_banner_url || "/images/profile/default-new-member-banner.png"}
+          alt="Banner del canal"
+          fill
+          unoptimized
+          sizes="(max-width: 640px) 100vw, 1440px"
+          className="object-cover"
+        />
         <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/35 via-transparent to-black/10" />
         {!profile?.profile_banner_url && (
           <div className="pointer-events-none absolute inset-x-0 bottom-0 h-px bg-gradient-to-r from-transparent via-white/15 to-transparent" />
@@ -289,11 +303,14 @@ export default function CreatorTeacherProfile() {
           onContextMenu={(event) => openAssetMenu(event, "avatar")}
           aria-label="Foto de perfil. Clic derecho para cambiarla."
         >
-          {profile?.avatar_url ? (
-            <Image src={profile.avatar_url} alt={displayName} fill unoptimized sizes="148px" className="object-cover" />
-          ) : (
-            <span className="flex h-full w-full items-center justify-center text-4xl font-black text-white/75">{displayName.charAt(0).toUpperCase()}</span>
-          )}
+          <Image
+            src={profile?.avatar_url || "/avatars/default-user.png"}
+            alt={displayName}
+            fill
+            unoptimized
+            sizes="148px"
+            className="object-cover"
+          />
           {(uploadingAsset === "avatar" || deletingAsset === "avatar") && (
             <span className="absolute inset-0 flex items-center justify-center bg-black/65">
               <LoaderCircle className="h-6 w-6 animate-spin text-white" />
@@ -341,17 +358,23 @@ export default function CreatorTeacherProfile() {
 
           <div className="mt-3">
             {editingBio ? (
-              <div className="max-w-[760px]">
+              <div ref={bioEditorRef} className="max-w-[760px]">
                 <textarea
                   autoFocus
                   value={bioDraft}
                   onChange={(event) => setBioDraft(event.target.value.slice(0, 280))}
+                  onKeyDown={(event) => {
+                    if (event.key === "Escape" && savingField !== "bio") {
+                      setBioDraft(profile?.profile_bio ?? "");
+                      setEditingBio(false);
+                    }
+                  }}
                   maxLength={280}
-                  rows={3}
+                  rows={2}
                   aria-label="Descripción del canal"
-                  className="w-full resize-y rounded-xl border border-[#3a3a3a] bg-[#151515] px-3 py-2.5 text-sm leading-6 text-white outline-none focus:border-[#858f87]"
+                  className="block min-h-[46px] w-full resize-none border-0 border-b border-[#4a4a4a] bg-transparent px-0 py-3 text-sm leading-6 text-white outline-none placeholder:text-[#929292] transition-colors focus:border-[#858f87]"
                 />
-                <div className="mt-2 flex items-center justify-between gap-3">
+                <div className="mt-2 flex flex-wrap items-center justify-between gap-3">
                   <span className="text-[10px] text-[#747e76]">{bioDraft.length}/280</span>
                   <div className="flex items-center gap-2">
                     <button type="button" onClick={() => { setBioDraft(profile?.profile_bio ?? ""); setEditingBio(false); }} disabled={Boolean(savingField)} className="rounded-full px-3 py-2 text-xs font-semibold text-[#b1bab3] hover:bg-white/[.06]">Cancelar</button>
@@ -362,23 +385,27 @@ export default function CreatorTeacherProfile() {
                 </div>
               </div>
             ) : (
-              <button type="button" onClick={() => { setBioDraft(profile?.profile_bio ?? ""); setEditingBio(true); setNotice(""); setError(""); }} className="group max-w-[760px] text-left">
-                <span className="block text-sm leading-6 text-[#c2c8c3]">
+              <div className="flex max-w-[850px] flex-wrap items-center gap-x-4 gap-y-1">
+                <p className="text-sm leading-6 text-[#c2c8c3]">
                   {profile?.profile_bio?.trim() || "Añade una descripción para contarles a tus estudiantes quién eres y qué enseñas."}
-                </span>
-                <span className="mt-1 inline-flex items-center gap-1 text-[10px] font-semibold text-[#79857c] opacity-0 transition group-hover:opacity-100">
+                </p>
+                <button
+                  type="button"
+                  onClick={() => { setBioDraft(profile?.profile_bio ?? ""); setEditingBio(true); setNotice(""); setError(""); }}
+                  className="inline-flex shrink-0 items-center gap-1 text-[10px] font-semibold text-[#79857c] transition hover:text-white"
+                >
                   <Pencil className="h-3 w-3" /> Editar descripción
-                </span>
-              </button>
+                </button>
+              </div>
             )}
           </div>
 
           <div className="mt-5 flex flex-wrap items-center gap-2">
-            <Link href="/profesor/contenido?tipo=course" className="inline-flex h-10 items-center gap-2 rounded-full bg-white px-5 text-xs font-extrabold text-black transition hover:bg-[#e8e8e8]">
-              <Video className="h-4 w-4" /> Administrar videos
+            <Link href="/profesor/contenido?tipo=course" className="inline-flex h-10 items-center rounded-full bg-white px-5 text-xs font-extrabold text-black transition hover:bg-[#e8e8e8]">
+              Administrar videos
             </Link>
-            <Link href="/profesor/contenido?tipo=material" className="inline-flex h-10 items-center gap-2 rounded-full border border-[#444] px-5 text-xs font-bold text-[#e5e9e5] transition hover:bg-white/[.07]">
-              <BookOpen className="h-4 w-4" /> Administrar material
+            <Link href="/profesor/contenido?tipo=material" className="inline-flex h-10 items-center rounded-full border border-[#444] px-5 text-xs font-bold text-[#e5e9e5] transition hover:bg-white/[.07]">
+              Administrar material
             </Link>
           </div>
         </div>

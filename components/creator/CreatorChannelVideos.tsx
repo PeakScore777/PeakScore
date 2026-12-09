@@ -125,7 +125,7 @@ function PdfDocumentCover({
         if (!blob) throw new Error("No se pudo crear la portada.");
 
         const nextUrl = URL.createObjectURL(blob);
-        if (cancelled) {
+        if (cancelled || timedOut) {
           URL.revokeObjectURL(nextUrl);
           return;
         }

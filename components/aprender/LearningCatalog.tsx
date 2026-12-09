@@ -126,16 +126,27 @@ async function resolveExplorerCards(rows: ExplorerContent[]): Promise<ExplorerCa
       .filter((asset) => asset.upload_status === "uploaded" && Boolean(asset.object_path))
       .map((asset) => ({ contentId: item.id, assetType: asset.asset_type, objectPath: asset.object_path })),
   );
-  const uniquePaths = Array.from(new Set(uploadedAssets.map((asset) => asset.objectPath)));
-  const signedUrlByPath = new Map<string, string>();
 
-  if (uniquePaths.length > 0) {
-    const { data: signedAssets } = await supabase
+  // Public catalogue thumbnails use stable object URLs, so browser and CDN
+  // caches survive refreshes. The source videos remain in the private bucket
+  // and are signed only when a viewer opens a publication.
+  const thumbnailPaths = uploadedAssets
+    .filter((asset) => asset.assetType === "thumbnail")
+    .map((asset) => asset.objectPath);
+  const uniqueVideoPaths = Array.from(new Set(
+    uploadedAssets
+      .filter((asset) => asset.assetType === "course_video")
+      .map((asset) => asset.objectPath),
+  ));
+  const previewUrlByPath = new Map<string, string>();
+
+  if (uniqueVideoPaths.length > 0) {
+    const { data: signedVideos } = await supabase
       .storage
       .from("creator-content")
-      .createSignedUrls(uniquePaths, 60 * 60);
-    (signedAssets ?? []).forEach((asset) => {
-      if (asset.path && asset.signedUrl) signedUrlByPath.set(asset.path, asset.signedUrl);
+      .createSignedUrls(uniqueVideoPaths, 60 * 60);
+    (signedVideos ?? []).forEach((asset) => {
+      if (asset.path && asset.signedUrl) previewUrlByPath.set(asset.path, asset.signedUrl);
     });
   }
 
@@ -143,10 +154,15 @@ async function resolveExplorerCards(rows: ExplorerContent[]): Promise<ExplorerCa
     const assets = uploadedAssets.filter((asset) => asset.contentId === item.id);
     const thumbnail = assets.find((asset) => asset.assetType === "thumbnail");
     const courseVideo = assets.find((asset) => asset.assetType === "course_video");
+    const thumbnailUrl = thumbnail
+      ? supabase.storage.from("creator-public-thumbnails").getPublicUrl(thumbnail.objectPath).data.publicUrl
+      : null;
+
     return {
       ...item,
-      thumbnailUrl: thumbnail ? signedUrlByPath.get(thumbnail.objectPath) ?? null : null,
-      previewVideoUrl: courseVideo ? signedUrlByPath.get(courseVideo.objectPath) ?? null : null,
+      thumbnailUrl,
+      // Video preview stays a separate, signed resource; only loaded on hover/viewport.
+      previewVideoUrl: courseVideo ? previewUrlByPath.get(courseVideo.objectPath) ?? null : null,
     };
   });
 }
@@ -192,23 +208,10 @@ function ExplorerCardThumbnail({
   const [scrubPreviewLeft, setScrubPreviewLeft] = useState(80);
 
   useEffect(() => {
-    if (thumbnailUrl || !previewVideoUrl) return;
-    const container = containerRef.current;
-    if (!container || typeof IntersectionObserver === "undefined") {
-      setShouldLoadVideo(true);
-      return;
-    }
-
-    const observer = new IntersectionObserver((entries) => {
-      if (entries.some((entry) => entry.isIntersecting)) {
-        setShouldLoadVideo(true);
-        observer.disconnect();
-      }
-    }, { rootMargin: "360px 0px" });
-
-    observer.observe(container);
-    return () => observer.disconnect();
-  }, [thumbnailUrl, previewVideoUrl]);
+    // Preview videos are fetched only after the pointer enters the card.
+    // Static thumbnails are independently lazy-loaded by the browser.
+    if (!previewVideoUrl) return;
+  }, [previewVideoUrl]);
 
   useEffect(() => {
     const preview = scrubPreviewRef.current;
@@ -388,7 +391,7 @@ function ExplorerCardThumbnail({
           src={previewVideoUrl}
           muted
           playsInline
-          preload={isHovered ? "auto" : "metadata"}
+          preload={isHovered ? "auto" : "none"}
           tabIndex={-1}
           aria-hidden="true"
           onLoadedMetadata={(event) => {
@@ -426,7 +429,9 @@ function ExplorerCardThumbnail({
       )}
 
       {!thumbnailUrl && !generatedPosterUrl && (
-        <div className="absolute inset-0 bg-[#080808]" />
+        <div className="absolute inset-0 grid place-items-center bg-[#111714]">
+          <span className="px-5 text-center text-sm font-bold text-white/75">{title}</span>
+        </div>
       )}
 
       {!previewActive && (

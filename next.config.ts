@@ -153,6 +153,7 @@ const nextConfig: NextConfig = {
 
   serverExternalPackages: [
     "pdf-parse",
+    "pdf-lib",
     "@napi-rs/canvas",
   ],
 

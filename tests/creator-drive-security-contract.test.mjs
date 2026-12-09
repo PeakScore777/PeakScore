@@ -35,8 +35,10 @@ test("las políticas consultan suscripción Premium activa y toda la cadena de c
   assert.match(hardeningMigration, /creator_drive_can_download\(uuid\) security invoker/);
   assert.match(hardeningMigration, /creator_drive_downloadable_files\(uuid\[\]\) security invoker/);
 
-  assert.match(migration, /function public\.creator_drive_can_download[\s\S]*?security invoker/);
-  assert.match(migration, /function public\.creator_drive_downloadable_files[\s\S]*?security invoker/);
+  assert.match(migration, /create or replace function public\.creator_drive_can_download\(p_file_id uuid\)/);
+  assert.match(migration, /create or replace function public\.creator_drive_downloadable_files\(p_file_ids uuid\[\]\)/);
+  assert.match(hardeningMigration, /alter function public\.creator_drive_can_download\(uuid\) security invoker/);
+  assert.match(hardeningMigration, /alter function public\.creator_drive_downloadable_files\(uuid\[\]\) security invoker/);
 
   assert.match(migration, /with recursive folder_chain/);
   assert.match(migration, /creator_drive_can_access_folder/);

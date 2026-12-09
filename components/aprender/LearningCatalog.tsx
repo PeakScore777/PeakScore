@@ -417,11 +417,10 @@ function LearningExplorerSection() {
   useEffect(() => {
     const scrollKey = "peakscore:learning-explorer:scroll:v1:" + window.location.pathname + window.location.search;
 
-    // Let this component own restoration so a short loading state cannot make
-    // the browser restore against a temporarily shorter document.
-    if ("scrollRestoration" in window.history) {
-      window.history.scrollRestoration = "manual";
-    }
+    // Let this page own refresh restoration so the browser does not restore
+    // against a temporarily shorter loading document.
+    const previousScrollRestoration = window.history.scrollRestoration;
+    window.history.scrollRestoration = "manual";
 
     const saveScrollPosition = () => {
       try {
@@ -438,6 +437,7 @@ function LearningExplorerSection() {
       saveScrollPosition();
       window.removeEventListener("pagehide", saveScrollPosition);
       window.removeEventListener("beforeunload", saveScrollPosition);
+      window.history.scrollRestoration = previousScrollRestoration;
     };
   }, []);
 

@@ -856,16 +856,17 @@ export default function CreatorDrive() {
                 ? "PDF con perfil de color/CMYK/PDF-A: se conserva el original (" + formatSize(preparedFile.size) + ")."
                 : optimizationReason === "tagged_document"
                   ? "PDF accesible/etiquetado: se conserva el original (" + formatSize(preparedFile.size) + ")."
-                  : optimizationReason === "optimization_failed"
-                  ? "No se pudo optimizar con seguridad; se conserva el original (" + formatSize(preparedFile.size) + ")."
                   : "No hubo ahorro sin pérdida; se conserva el original (" + formatSize(preparedFile.size) + ").";
-        setUploadCompressionSummary(compressionSummary);
+        const optimizationFailed = optimizationReason === "optimization_failed";
+        // A failed optional optimization is silent: the validated original is
+        // still uploaded normally, without exposing an internal processing detail.
+        setUploadCompressionSummary(optimizationFailed ? "" : compressionSummary);
         setUploadStage(
-          savingsBytes > 0
-            ? "Compresión sin pérdida completada"
-            : optimizationReason === "optimization_failed"
-              ? "Se conserva el PDF original"
-              : "PDF revisado y optimizado"
+          optimizationFailed
+            ? "PDF listo para subir"
+            : savingsBytes > 0
+              ? "Compresión sin pérdida completada"
+              : "PDF revisado y listo"
         );
 
         if (uploadCancelledRef.current) {

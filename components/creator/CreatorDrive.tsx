@@ -298,6 +298,7 @@ export default function CreatorDrive() {
         .eq("upload_status", "uploaded")
         .in("folder_id", folderIdList)
         .order("created_at", { ascending: true })
+        .order("id", { ascending: true })
         .range(offset, offset + pageSize - 1);
 
       if (fileRowsError) {
@@ -353,6 +354,14 @@ export default function CreatorDrive() {
         ? "Cada documento debe pesar máximo 15 MB."
         : "Solo se permiten documentos PDF.");
       return;
+    }
+
+    for (const file of selected) {
+      const header = await file.slice(0, 1024).text();
+      if (!header.includes("%PDF-")) {
+        setError("El archivo " + file.name + " no parece ser un PDF válido.");
+        return;
+      }
     }
 
     setUploading(true);

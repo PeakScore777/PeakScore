@@ -1081,7 +1081,7 @@ export default function CreatorDrive() {
 
   return (
     <section className="flex h-full min-h-0 w-full flex-col overflow-hidden rounded-none border-0 bg-[#0d0d0d]" aria-label="Materiales privados del profesor">
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-t-[22px] border-b border-[#2b2b2b] px-4 py-4 sm:px-5">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#2b2b2b] px-4 py-4 sm:px-6">
         <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
           {selectedFolderId && (
             <div className="flex min-w-0 items-center gap-2 text-[#abb4ad]" aria-label="Ruta de la carpeta actual">
@@ -1175,11 +1175,11 @@ export default function CreatorDrive() {
           )}
         </aside>
 
-        <div className="min-h-0 min-w-0 overflow-y-auto p-4 sm:p-5">
+        <div className="flex min-h-0 min-w-0 flex-col overflow-y-auto p-4 sm:p-5">
           {error && <p role="alert" className="mb-3 rounded-lg border border-[#633b3b] bg-[#241414] px-3 py-2 text-xs text-[#edaaaa]">{error}</p>}
 
           {loading ? (
-            <div className="flex min-h-[190px] items-center justify-center">
+            <div className="flex min-h-[190px] flex-1 items-center justify-center">
               <PulsatingDots label="Cargando biblioteca..." />
             </div>
           ) : hasMainContent ? (
@@ -1240,7 +1240,7 @@ export default function CreatorDrive() {
               </div>
             </div>
           ) : (
-            <div className="flex min-h-[250px] flex-col items-center justify-center px-4 py-6 text-center">
+            <div className="flex min-h-[250px] flex-1 flex-col items-center justify-center px-4 py-6 text-center">
               {selectedFolderId ? (
                 <>
                   <img

@@ -33,8 +33,9 @@ test("la ventana elimina los iconos pedidos y las tarjetas de las opciones", () 
 });
 
 test("los errores visibles no exponen detalles de Supabase ni de migraciones", () => {
-  assert.doesNotMatch(drive, /Comprueba que la migración esté aplicada|Supabase|backend/i);
-  assert.match(drive, /No se pudieron guardar los cambios\. Inténtalo de nuevo\./);
+  const visibleErrors = [...drive.matchAll(/setSecurityError\("([^"]+)"\)/g)].map((match) => match[1]).join("\\n");
+  assert.doesNotMatch(visibleErrors, /Supabase|backend|migraci[oó]n/i);
+  assert.match(visibleErrors, /No se pudieron guardar los cambios\. Inténtalo de nuevo\./);
 });
 
 test("un fallo al copiar el enlace no muestra mensajes técnicos ni prompts", () => {

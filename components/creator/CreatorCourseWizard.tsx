@@ -944,6 +944,25 @@ export default function CreatorCourseWizard({
       p_asset_id: assetId,
     });
     if (completeError) throw completeError;
+
+    // Duplicate only the lightweight thumbnail into the public CDN bucket.
+    // The original object remains in the private creator-content bucket.
+    if (kind === "thumbnail") {
+      const { data: publicUpload, error: publicUploadError } = await supabase.storage
+        .from("creator-public-thumbnails")
+        .upload(path, file, {
+          contentType: mimeType,
+          cacheControl: "31536000",
+          upsert: false,
+        });
+      if (publicUploadError) {
+        throw new Error("La miniatura se subió, pero no se pudo preparar su versión rápida para el Explorador.");
+      }
+      if (!publicUpload?.path) {
+        throw new Error("No se confirmó la copia pública de la miniatura.");
+      }
+    }
+
     return assetId;
   }
 

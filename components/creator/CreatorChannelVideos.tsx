@@ -78,11 +78,6 @@ function PdfDocumentCover({
   const [coverState, setCoverState] = useState<"waiting" | "loading" | "ready" | "error">("waiting");
 
   useEffect(() => {
-    if (file.mime_type !== "application/pdf") {
-      setCoverState("error");
-      return;
-    }
-
     let cancelled = false;
     const abortController = new AbortController();
     let destroyLoadingTask: (() => Promise<void>) | null = null;

@@ -10,6 +10,7 @@ const page = read("../app/profesor/page.tsx");
 const assetRoute = read("../app/api/profile/assets/route.ts");
 const manager = read("../components/creator/CreatorChannelContent.tsx");
 const managerPage = read("../app/profesor/contenido/page.tsx");
+const drive = read("../components/creator/CreatorDrive.tsx");
 
 test("Creator abre en formato de canal con banner, avatar, nombre y descripción editables", () => {
   assert.match(page, /CreatorChannelPage/);
@@ -22,6 +23,10 @@ test("Creator abre en formato de canal con banner, avatar, nombre y descripción
   assert.match(profile, /\/images\/profile\/default-new-member-banner\.png/);
   assert.match(profile, /closeBioEditorOnOutsideClick/);
   assert.match(profile, /border-b border-\[#4a4a4a\]/);
+  assert.match(profile, /rows={1}/);
+  assert.match(profile, /Insertar emoji educativo/);
+  assert.match(profile, /closeNameEditorOnOutsideClick/);
+  assert.match(profile, /stats\.likes/);
 });
 
 test("el menú contextual solo ofrece eliminar si la foto o el banner ya existen", () => {
@@ -66,6 +71,7 @@ test("los botones administran vídeos y material desde la lista de publicaciones
   assert.match(profile, /href="\/profesor\/contenido\?tipo=course"/);
   assert.match(profile, /href="\/profesor\/contenido\?tipo=material"/);
   assert.match(managerPage, /tipo === "material" \? "material" : tipo === "course" \? "course" : "all"/);
+  assert.doesNotMatch(drive, /<h2[^>]*>Biblioteca de documentos<\/h2>/);
   assert.match(manager, /initialFilter = "all"/);
   assert.match(manager, /requestAnimationFrame\(\(\) => \{/);
   assert.match(videos, /requestAnimationFrame\(\(\) => \{/);

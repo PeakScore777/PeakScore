@@ -464,6 +464,32 @@ export default function CreatorTeacherProfile({
   const handle = publicHandle(profile);
   const assetBusy = Boolean(uploadingAsset || deletingAsset);
 
+  if (!profile) {
+    return (
+      <section
+        className="animate-pulse"
+        role="status"
+        aria-label="Cargando perfil del profesor"
+        aria-busy="true"
+      >
+        <div className="aspect-[5/1] min-h-[118px] max-h-[245px] rounded-[24px] border border-[#2d2d2d] bg-[#151515] sm:aspect-[6/1]" />
+        <div className="flex flex-col gap-5 pl-[10px] pr-5 pb-6 pt-5 sm:flex-row sm:items-start sm:pl-[22px] sm:pr-8 sm:pb-7 sm:pt-5 sm:gap-7">
+          <div className="size-[140px] shrink-0 rounded-full border border-[#353535] bg-[#1b1b1b] sm:size-[192px]" />
+          <div className="min-w-0 flex-1 space-y-3 pt-2">
+            <div className="h-9 w-64 max-w-full rounded-md bg-[#1b1b1b]" />
+            <div className="h-3 w-28 rounded bg-[#1b1b1b]" />
+            <div className="h-3 w-52 max-w-full rounded bg-[#1b1b1b]" />
+            <div className="h-3 w-80 max-w-full rounded bg-[#1b1b1b]" />
+            <div className="flex gap-2 pt-2">
+              <div className="h-10 w-40 rounded-full bg-[#1b1b1b]" />
+              <div className="h-10 w-40 rounded-full bg-[#1b1b1b]" />
+            </div>
+          </div>
+        </div>
+      </section>
+    );
+  }
+
   return (
     <>
       <button

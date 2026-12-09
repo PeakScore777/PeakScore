@@ -35,7 +35,7 @@ type Recommendation = {
   viewCount: number;
   likeCount: number;
   thumbnailUrl: string | null;
-  previewVideoUrl: string | null;
+  hasVideo: boolean;
 };
 
 function formatVideoDuration(seconds: number) {
@@ -49,47 +49,6 @@ function formatVideoDuration(seconds: number) {
     : minutes + ":" + String(remainder).padStart(2, "0");
 }
 
-function VideoDurationBadge({ src }: { src: string }) {
-  const [duration, setDuration] = useState("");
-  return (
-    <>
-      <video src={src} muted playsInline preload="metadata" tabIndex={-1} aria-hidden="true"
-        onLoadedMetadata={(event) => setDuration(formatVideoDuration(event.currentTarget.duration))}
-        className="pointer-events-none absolute h-px w-px opacity-0"
-      />
-      {duration && <span className="absolute bottom-1 right-1 rounded bg-black/85 px-1.5 py-0.5 text-[10px] font-bold tabular-nums text-white">{duration}</span>}
-    </>
-  );
-}
-
-function VideoFrameThumbnail({ src, alt, className = "", showDuration = true }: { src: string; alt: string; className?: string; showDuration?: boolean }) {
-  const [ready, setReady] = useState(false);
-  const [failed, setFailed] = useState(false);
-  const [duration, setDuration] = useState("");
-  return (
-    <span role="img" aria-label={alt} className={"relative block overflow-hidden bg-[#181818] " + className}>
-      {!failed ? (
-        <video src={src} muted playsInline preload="metadata" tabIndex={-1} aria-hidden="true"
-          onLoadedMetadata={(event) => {
-            const video = event.currentTarget;
-            setDuration(formatVideoDuration(video.duration));
-            if (Number.isFinite(video.duration) && video.duration > 0) {
-              try { video.currentTime = Math.min(1, Math.max(0, video.duration - 0.1)); }
-              catch { /* Seeking may wait for the first decoded frame. */ }
-            }
-          }}
-          onLoadedData={() => setReady(true)}
-          onError={() => setFailed(true)}
-          className={"pointer-events-none absolute inset-0 h-full w-full object-cover " + (ready ? "opacity-100" : "opacity-0")}
-        />
-      ) : (
-        <span className="absolute inset-0 bg-[linear-gradient(135deg,#252525,#111)]" />
-      )}
-      {!ready && !failed && <span className="absolute inset-0 animate-pulse bg-[linear-gradient(110deg,#171717_20%,#292929_38%,#171717_56%)] bg-[length:200%_100%]" /> }
-      {showDuration && duration && <span className="absolute bottom-1 right-1 rounded bg-black/85 px-1.5 py-0.5 text-[10px] font-bold tabular-nums text-white">{duration}</span>}
-    </span>
-  );
-}
 
 const SPIRAL_DOTS = [
   { top: 2, left: 22, size: 4, opacity: 0.28 },
@@ -146,7 +105,6 @@ function CreatorVideoPlayer({
 }: CreatorVideoPlayerProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const seekTrackRef = useRef<HTMLDivElement>(null);
-  const scrubPreviewRef = useRef<HTMLVideoElement>(null);
   const scrubTargetRef = useRef(0);
   const draggingRef = useRef(false);
   const [playing, setPlaying] = useState(false);
@@ -174,16 +132,6 @@ function CreatorVideoPlayer({
     setPlaying(false);
     setIsBuffering(true);
   }, [src]);
-
-  useEffect(() => {
-    const preview = scrubPreviewRef.current;
-    if (!preview || !isScrubbing || !Number.isFinite(scrubTime) || preview.readyState < 1) return;
-    try {
-      if (Math.abs(preview.currentTime - scrubTime) > 0.18) preview.currentTime = scrubTime;
-    } catch {
-      // Keep the last decoded preview frame while the browser resolves the new seek.
-    }
-  }, [isScrubbing, scrubTime]);
 
   function updateScrubPosition(clientX: number) {
     const track = seekTrackRef.current;
@@ -321,7 +269,7 @@ function CreatorVideoPlayer({
         src={src}
         poster={posterUrl ?? undefined}
         playsInline
-        preload="auto"
+        preload={autoPlay ? "auto" : "none"}
         autoPlay={autoPlay}
         onLoadedMetadata={(event) => setDuration(Number.isFinite(event.currentTarget.duration) ? event.currentTarget.duration : 0)}
         onDurationChange={(event) => setDuration(Number.isFinite(event.currentTarget.duration) ? event.currentTarget.duration : 0)}
@@ -369,32 +317,12 @@ function CreatorVideoPlayer({
       <div className="pointer-events-none absolute inset-x-0 bottom-0 z-10 bg-gradient-to-t from-black/90 via-black/45 to-transparent px-3 pb-3 pt-10 sm:px-4 sm:pb-4">
         <div className="pointer-events-auto relative mb-1 h-6">
           {isScrubbing && duration > 0 && (
-            <div
-              className="pointer-events-none absolute bottom-5 z-30 h-[78px] w-[132px] -translate-x-1/2 overflow-hidden rounded-lg border border-white/90 bg-[#080808] shadow-[0_4px_18px_rgba(0,0,0,.55)] sm:h-[90px] sm:w-[160px]"
+            <span
+              className="pointer-events-none absolute bottom-5 z-30 -translate-x-1/2 rounded-lg bg-[#080808]/95 px-2.5 py-1.5 text-[11px] font-semibold tabular-nums text-white shadow-lg"
               style={{ left: previewLeft + "%" }}
             >
-              <video
-                ref={scrubPreviewRef}
-                src={src}
-                muted
-                playsInline
-                preload="metadata"
-                tabIndex={-1}
-                aria-hidden="true"
-                onLoadedMetadata={(event) => {
-                  const preview = event.currentTarget;
-                  try {
-                    preview.currentTime = Math.min(duration, Math.max(0, scrubTargetRef.current));
-                  } catch {
-                    // Wait for the next pointer movement if the video is not seekable yet.
-                  }
-                }}
-                className="h-full w-full object-cover"
-              />
-              <span className="absolute bottom-1 right-1 rounded bg-black/80 px-1.5 py-0.5 text-[10px] font-semibold tabular-nums text-white">
-                {formatVideoDuration(scrubTime)}
-              </span>
-            </div>
+              {formatVideoDuration(scrubTime)}
+            </span>
           )}
           <div
             ref={seekTrackRef}
@@ -592,7 +520,7 @@ export default function PublishedCreatorContent({
   const [activeChapterId, setActiveChapterId] = useState(playable[0]?.id ?? "");
   const [descriptionExpanded, setDescriptionExpanded] = useState(false);
   const [viewCount, setViewCount] = useState(content.viewCount);
-  const [shouldAutoplayChapter, setShouldAutoplayChapter] = useState(true);
+  const [shouldAutoplayChapter, setShouldAutoplayChapter] = useState(initialAutoPlay);
   const playerContainerRef = useRef<HTMLDivElement>(null);
   const playerVideoRef = useRef<HTMLVideoElement>(null);
   const viewSessionIdRef = useRef<string | null>(null);
@@ -774,7 +702,7 @@ export default function PublishedCreatorContent({
                           return;
                         }
 
-                        const playableRecommendations = recommendations.filter((item) => Boolean(item.previewVideoUrl));
+                        const playableRecommendations = recommendations.filter((item) => item.hasVideo);
                         const nextVideoId = initialAutoPlay
                           ? autoplayQueue[0]
                           : playableRecommendations[0]?.id;
@@ -916,10 +844,8 @@ export default function PublishedCreatorContent({
                         <span className="relative block aspect-video w-[124px] shrink-0 overflow-hidden rounded-lg bg-[#171717]">
                           {thumbnailUrl ? (
                             <img src={thumbnailUrl} alt="" loading="lazy" decoding="async" className="absolute inset-0 h-full w-full object-cover" />
-                          ) : chapter.signedUrl ? (
-                            <VideoFrameThumbnail src={chapter.signedUrl} alt={"Vista previa de " + chapter.title} className="absolute inset-0 h-full w-full" showDuration={false} />
                           ) : (
-                            <span className="absolute inset-0 flex items-center justify-center text-white/75"><Video className="h-5 w-5" /></span>
+                            <span className="absolute inset-0 flex items-center justify-center bg-[#171717] text-white/75"><Video className="h-5 w-5" /></span>
                           )}
                                                     <span className="absolute bottom-1 right-1 rounded bg-black/80 px-1.5 py-0.5 text-[9px] font-bold text-white">{String(index + 1).padStart(2, "0")}</span>
                         </span>
@@ -954,12 +880,9 @@ export default function PublishedCreatorContent({
                       <span className="relative block aspect-video w-[142px] shrink-0 overflow-hidden rounded-lg bg-[#171717]">
                         {item.thumbnailUrl ? (
                           <img src={item.thumbnailUrl} alt="" loading="lazy" decoding="async" className="h-full w-full object-cover" />
-                        ) : item.previewVideoUrl ? (
-                          <VideoFrameThumbnail src={item.previewVideoUrl} alt={"Vista previa de " + item.title} className="absolute inset-0 h-full w-full" />
                         ) : (
-                          <span className="absolute inset-0 flex items-center justify-center text-white/70"><Video className="h-5 w-5" /></span>
+                          <span className="absolute inset-0 flex items-center justify-center bg-[#171717] text-white/70"><Video className="h-5 w-5" /></span>
                         )}
-                        {item.thumbnailUrl && item.previewVideoUrl && <VideoDurationBadge src={item.previewVideoUrl} />}
                       </span>
                       <span className="min-w-0 flex-1">
                         <span className="block line-clamp-2 text-xs font-bold leading-5 text-[#202020] group-hover:text-black">{item.title}</span>

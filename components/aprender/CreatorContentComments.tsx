@@ -863,15 +863,7 @@ export default function CreatorContentComments({
               Esto eliminará tu comentario y sus respuestas. No podrás recuperarlo después.
             </p>
 
-            <div className="mt-8 flex flex-col-reverse items-stretch justify-end gap-3 sm:mt-9 sm:flex-row sm:items-center sm:gap-4">
-              <button
-                type="button"
-                disabled={deletingComment}
-                onClick={() => setCommentToDelete(null)}
-                className="inline-flex min-h-[58px] items-center justify-center rounded-full bg-[#12aee0] px-8 text-[15px] font-extrabold text-white shadow-[0_8px_18px_rgba(18,174,224,.18)] transition hover:bg-[#079dcc] disabled:cursor-not-allowed disabled:opacity-55 sm:min-w-[185px] sm:text-[18px]"
-              >
-                Cancelar
-              </button>
+            <div className="mt-8 flex flex-col items-stretch justify-end gap-3 sm:mt-9 sm:flex-row sm:items-center sm:gap-4">
               <button
                 type="button"
                 disabled={deletingComment}
@@ -880,6 +872,14 @@ export default function CreatorContentComments({
               >
                 {deletingComment ? <LoaderCircle className="size-5 animate-spin" /> : null}
                 {deletingComment ? "Eliminando..." : "Borrar comentario"}
+              </button>
+              <button
+                type="button"
+                disabled={deletingComment}
+                onClick={() => setCommentToDelete(null)}
+                className="inline-flex min-h-[58px] items-center justify-center rounded-full bg-[#12aee0] px-8 text-[15px] font-extrabold text-white shadow-[0_8px_18px_rgba(18,174,224,.18)] transition hover:bg-[#079dcc] disabled:cursor-not-allowed disabled:opacity-55 sm:min-w-[185px] sm:text-[18px]"
+              >
+                Cancelar
               </button>
             </div>
           </section>

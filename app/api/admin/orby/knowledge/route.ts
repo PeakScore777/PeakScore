@@ -13,8 +13,8 @@ function jsonError(message: string, status: number) {
 }
 
 export async function GET() {
-  const { user } = await getOrbyOwner();
-  if (!user) return jsonError("Acceso reservado al administrador.", 403);
+  const owner = await getOrbyOwner();
+  if (!owner?.user) return jsonError("Acceso reservado al administrador.", 403);
 
   const { data, error } = await supabaseAdmin
     .from("orby_knowledge_documents")

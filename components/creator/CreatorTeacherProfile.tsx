@@ -6,7 +6,7 @@ import { useCallback, useEffect, useRef, useState, type ChangeEvent, type Keyboa
 import { Check, LoaderCircle, Pencil, Smile, X } from "lucide-react";
 import { supabase } from "@/lib/supabase/browser";
 
-type TeacherProfile = {
+export type CreatorTeacherProfileData = {
   full_name: string | null;
   email: string | null;
   avatar_url: string | null;
@@ -16,13 +16,16 @@ type TeacherProfile = {
   account_name: string | null;
 };
 
-type TeacherStats = {
+export type CreatorTeacherStats = {
   published_courses: number;
   published_materials: number;
   total_views: number;
   followers: number;
   likes: number;
 };
+
+type TeacherProfile = CreatorTeacherProfileData;
+type TeacherStats = CreatorTeacherStats;
 
 type AssetMenu = {
   kind: "avatar" | "banner";
@@ -63,15 +66,23 @@ function publicHandle(profile: TeacherProfile | null) {
   return "@" + (accountName || emailName || "profesor");
 }
 
-export default function CreatorTeacherProfile({ onLoaded }: { onLoaded?: () => void } = {}) {
+export default function CreatorTeacherProfile({
+  initialProfile,
+  initialStats,
+  initialError = "",
+}: {
+  initialProfile: CreatorTeacherProfileData | null;
+  initialStats: CreatorTeacherStats;
+  initialError?: string;
+}) {
   const avatarInputRef = useRef<HTMLInputElement>(null);
   const bannerInputRef = useRef<HTMLInputElement>(null);
   const bioEditorRef = useRef<HTMLDivElement>(null);
   const nameEditorRef = useRef<HTMLDivElement>(null);
   const bioTextareaRef = useRef<HTMLTextAreaElement>(null);
   const avatarCropDragRef = useRef<{ pointerId: number; startX: number; startY: number; cropX: number; cropY: number } | null>(null);
-  const [profile, setProfile] = useState<TeacherProfile | null>(null);
-  const [stats, setStats] = useState<TeacherStats>(EMPTY_STATS);
+  const [profile, setProfile] = useState<TeacherProfile | null>(initialProfile);
+  const [stats, setStats] = useState<TeacherStats>(initialStats);
   const [editingName, setEditingName] = useState(false);
   const [editingBio, setEditingBio] = useState(false);
   const [emojiPickerOpen, setEmojiPickerOpen] = useState(false);
@@ -87,93 +98,9 @@ export default function CreatorTeacherProfile({ onLoaded }: { onLoaded?: () => v
   const [avatarCropZoom, setAvatarCropZoom] = useState(1);
   const [avatarCropX, setAvatarCropX] = useState(50);
   const [avatarCropY, setAvatarCropY] = useState(50);
-  const [error, setError] = useState("");
- 
-  useEffect(() => {
-    let active = true;
-    let loadFinished = false;
-    let timeoutId = 0;
+  const [error, setError] = useState(initialError);
 
-    function finishLoading() {
-      if (loadFinished) return;
-      loadFinished = true;
-      window.clearTimeout(timeoutId);
-      onLoaded?.();
-    }
-
-    timeoutId = window.setTimeout(() => {
-      if (!active) return;
-      setError("No se pudo completar la carga del perfil. Comprueba tu conexión e inténtalo de nuevo.");
-      finishLoading();
-    }, 2350);
-
-    async function loadProfile() {
-      try {
-        const { data: authData, error: authError } = await supabase.auth.getUser();
-        if (authError || !authData.user) {
-          if (active) {
-            setError("No se pudo cargar tu perfil. Inicia sesión nuevamente.");
-            finishLoading();
-          }
-          return;
-        }
-
-        const [profileResult, statsResult, communityProfileResult, likesResult] = await Promise.all([
-          supabase
-            .from("profiles")
-            .select("full_name,email,avatar_url,profile_banner_url,profile_bio,created_at")
-            .eq("id", authData.user.id)
-            .single(),
-          supabase.rpc("get_my_creator_dashboard_stats"),
-          supabase
-            .from("community_member_profiles")
-            .select("account_name")
-            .eq("user_id", authData.user.id)
-            .maybeSingle(),
-          supabase.rpc("get_my_creator_likes_count"),
-        ]);
-
-        if (!active) return;
-        if (profileResult.error || !profileResult.data) {
-          setError("No se pudo cargar tu perfil de Creator.");
-          finishLoading();
-          return;
-        }
-
-        const nextProfile = {
-          ...profileResult.data,
-          account_name: communityProfileResult.data?.account_name ?? null,
-        } as TeacherProfile;
-
-        setProfile(nextProfile);
-        setNameDraft(nextProfile.full_name ?? "");
-        setBioDraft(nextProfile.profile_bio ?? "");
-
-        const statsRow = Array.isArray(statsResult.data) ? statsResult.data[0] : null;
-        setStats({
-          published_courses: Number(statsRow?.published_courses ?? 0),
-          published_materials: Number(statsRow?.published_materials ?? 0),
-          total_views: Number(statsRow?.total_views ?? 0),
-          followers: Number(statsRow?.followers ?? 0),
-          likes: !likesResult.error ? Number(likesResult.data ?? 0) : 0,
-        });
-        setError("");
-        finishLoading();
-      } catch {
-        if (!active) return;
-        setError("No se pudo cargar tu perfil de Creator. Inténtalo nuevamente.");
-        finishLoading();
-      }
-    }
-
-    void loadProfile();
-    return () => {
-      active = false;
-      window.clearTimeout(timeoutId);
-    };
-  }, [onLoaded]);
-
-  const closeBioEditorOnOutsideClick = useCallback((event: PointerEvent) => {
+    const closeBioEditorOnOutsideClick = useCallback((event: PointerEvent) => {
     const target = event.target;
     if (target instanceof Node && !bioEditorRef.current?.contains(target) && savingField !== "bio") {
       setBioDraft(profile?.profile_bio ?? "");

@@ -3,8 +3,9 @@
 import Image from "next/image";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Folder } from "lucide-react";
+import { X } from "lucide-react";
 import { supabase } from "@/lib/supabase/browser";
+import CreatorPdfViewer from "./CreatorPdfViewer";
 
 type ChannelItem = {
   id: string;
@@ -22,12 +23,211 @@ type ChannelItem = {
 
 type ChannelMode = "content" | "material";
 
-type ChannelFolder = {
+type ChannelDocument = {
   id: string;
-  name: string;
-  color: string;
+  folder_id: string | null;
+  original_filename: string;
+  mime_type: string;
+  file_size_bytes: number | string;
   created_at: string;
 };
+
+const MATERIALS_PER_PAGE = 17;
+
+function formatDocumentSize(value: number | string) {
+  const bytes = Number(value);
+  if (!Number.isFinite(bytes) || bytes <= 0) return "PDF";
+  if (bytes < 1024 * 1024) return Math.max(1, Math.round(bytes / 1024)) + " KB";
+  return (bytes / (1024 * 1024)).toFixed(1) + " MB";
+}
+
+async function loadAllChannelDocuments(ownerId: string) {
+  const allDocuments: ChannelDocument[] = [];
+  const batchSize = 1000;
+
+  for (let offset = 0; ; offset += batchSize) {
+    const { data, error } = await supabase
+      .from("creator_drive_files")
+      .select("id,folder_id,original_filename,mime_type,file_size_bytes,created_at")
+      .eq("owner_id", ownerId)
+      .eq("upload_status", "uploaded")
+      .order("created_at", { ascending: false })
+      .order("id", { ascending: true })
+      .range(offset, offset + batchSize - 1);
+
+    if (error) return { data: null, error };
+    const batch = (data ?? []) as ChannelDocument[];
+    allDocuments.push(...batch);
+    if (batch.length < batchSize) break;
+  }
+
+  return { data: allDocuments, error: null };
+}
+
+function PdfDocumentCover({
+  file,
+  onOpen,
+}: {
+  file: ChannelDocument;
+  onOpen: () => void;
+}) {
+  const cardRef = useRef<HTMLButtonElement>(null);
+  const objectUrlRef = useRef<string | null>(null);
+  const [coverUrl, setCoverUrl] = useState<string | null>(null);
+  const [coverState, setCoverState] = useState<"waiting" | "loading" | "ready" | "error">("waiting");
+
+  useEffect(() => {
+    if (file.mime_type !== "application/pdf") {
+      setCoverState("error");
+      return;
+    }
+
+    let cancelled = false;
+    let loadingTask: { destroy: () => Promise<void> } | null = null;
+    let observer: IntersectionObserver | null = null;
+
+    const renderCover = async () => {
+      if (cancelled || coverState === "loading" || coverUrl) return;
+      setCoverState("loading");
+
+      try {
+        const response = await fetch("/api/creator/drive/" + encodeURIComponent(file.id), {
+          cache: "no-store",
+        });
+        if (!response.ok) throw new Error("No se pudo cargar la portada del PDF.");
+
+        const bytes = new Uint8Array(await response.arrayBuffer());
+        if (cancelled) return;
+
+        const pdfjs = await import("pdfjs-dist");
+        pdfjs.GlobalWorkerOptions.workerSrc = new URL(
+          "pdfjs-dist/build/pdf.worker.min.mjs",
+          import.meta.url,
+        ).toString();
+
+        const task = pdfjs.getDocument({ data: bytes });
+        loadingTask = {
+          destroy: () => task.destroy().catch(() => undefined),
+        };
+        const document = await task.promise;
+        if (cancelled) return;
+
+        const page = await document.getPage(1);
+        if (cancelled) return;
+
+        const baseViewport = page.getViewport({ scale: 1 });
+        const scale = Math.min(0.46, 260 / baseViewport.width);
+        const viewport = page.getViewport({ scale });
+        const canvas = document.createElement("canvas");
+        const context = canvas.getContext("2d", { alpha: false });
+        if (!context) throw new Error("No se pudo preparar la portada.");
+
+        canvas.width = Math.ceil(viewport.width);
+        canvas.height = Math.ceil(viewport.height);
+        await page.render({ canvas, canvasContext: context, viewport }).promise;
+        if (cancelled) return;
+
+        const blob = await new Promise<Blob | null>((resolve) => {
+          canvas.toBlob(resolve, "image/webp", 0.86);
+        });
+        if (!blob) throw new Error("No se pudo crear la portada.");
+
+        const nextUrl = URL.createObjectURL(blob);
+        if (cancelled) {
+          URL.revokeObjectURL(nextUrl);
+          return;
+        }
+
+        objectUrlRef.current = nextUrl;
+        setCoverUrl(nextUrl);
+        setCoverState("ready");
+      } catch (error) {
+        if (!cancelled) {
+          console.warn("[CreatorChannelVideos] Could not render a PDF cover.", error);
+          setCoverState("error");
+        }
+      } finally {
+        await loadingTask?.destroy();
+      }
+    };
+
+    const element = cardRef.current;
+    if (element && typeof IntersectionObserver !== "undefined") {
+      observer = new IntersectionObserver((entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) {
+          observer?.disconnect();
+          void renderCover();
+        }
+      }, { rootMargin: "180px" });
+      observer.observe(element);
+    } else {
+      void renderCover();
+    }
+
+    return () => {
+      cancelled = true;
+      observer?.disconnect();
+      if (objectUrlRef.current) {
+        URL.revokeObjectURL(objectUrlRef.current);
+        objectUrlRef.current = null;
+      }
+      void loadingTask?.destroy();
+    };
+    // cover state is intentionally excluded: the first visible render is a one-shot task.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [file.id, file.mime_type]);
+
+  return (
+    <button
+      ref={cardRef}
+      type="button"
+      onClick={onOpen}
+      aria-label={"Abrir documento " + file.original_filename}
+      className="group flex min-w-0 flex-col overflow-hidden rounded-2xl border border-[#303030] bg-[#111111] text-left transition hover:border-[#5a5a5a] hover:bg-[#171717] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70"
+    >
+      <div className="relative flex aspect-[4/3] w-full items-center justify-center overflow-hidden bg-[#252525] p-4">
+        {coverUrl ? (
+          <img
+            src={coverUrl}
+            alt={"Portada de " + file.original_filename}
+            loading="lazy"
+            decoding="async"
+            className="h-full max-h-full w-auto max-w-full rounded-sm object-contain shadow-[0_5px_22px_rgba(0,0,0,.45)]"
+          />
+        ) : coverState === "loading" ? (
+          <div className="flex h-full w-[68%] animate-pulse flex-col gap-3 rounded-sm bg-[#eeeeeb] p-4 shadow-[0_5px_22px_rgba(0,0,0,.35)]">
+            <span className="h-2 w-2/3 rounded bg-[#c9ccc8]" />
+            <span className="h-1.5 w-full rounded bg-[#d8dad7]" />
+            <span className="h-1.5 w-5/6 rounded bg-[#d8dad7]" />
+            <span className="h-1.5 w-full rounded bg-[#d8dad7]" />
+            <span className="mt-3 h-20 w-full rounded bg-[#dfe1de]" />
+            <span className="h-1.5 w-3/4 rounded bg-[#d8dad7]" />
+          </div>
+        ) : (
+          <div className="flex h-full w-[68%] flex-col items-center justify-center rounded-sm border border-[#dcdcd8] bg-[#f0f0ed] text-[#d94f4f] shadow-[0_5px_22px_rgba(0,0,0,.35)]">
+            <span className="rounded-md bg-[#e34d4d] px-3 py-1.5 text-xs font-black tracking-wide text-white">PDF</span>
+            <span className="mt-3 text-[10px] font-semibold text-[#616161]">Documento</span>
+          </div>
+        )}
+        <span className="absolute left-3 top-3 rounded-md border border-white/10 bg-black/65 px-2 py-1 text-[9px] font-bold uppercase tracking-[.12em] text-white/85">
+          PDF
+        </span>
+      </div>
+
+      <div className="flex min-h-[76px] w-full min-w-0 items-center gap-3 border-t border-[#292929] px-3.5 py-3">
+        <span aria-hidden="true" className="flex h-9 w-8 shrink-0 items-center justify-center rounded-md bg-[#e34d4d] text-[8px] font-black text-white">
+          PDF
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className="block truncate text-xs font-bold text-[#eef2ee] group-hover:text-white" title={file.original_filename}>
+            {file.original_filename}
+          </span>
+          <span className="mt-1 block text-[10px] text-[#8d968f]">{formatDocumentSize(file.file_size_bytes)}</span>
+        </span>
+      </div>
+    </button>
+  );
+}
 
 function waitForVideoEvent(video: HTMLVideoElement, eventName: "loadedmetadata" | "loadeddata" | "seeked") {
   return new Promise<void>((resolve, reject) => {
@@ -218,29 +418,32 @@ function CreatorChannelThumbnail({ item }: { item: ChannelItem }) {
 
 export default function CreatorChannelVideos() {
   const [items, setItems] = useState<ChannelItem[]>([]);
-  const [folders, setFolders] = useState<ChannelFolder[]>([]);
+  const [documents, setDocuments] = useState<ChannelDocument[]>([]);
   const [loading, setLoading] = useState(true);
   const [contentError, setContentError] = useState("");
-  const [folderError, setFolderError] = useState("");
+  const [documentError, setDocumentError] = useState("");
   const [mode, setMode] = useState<ChannelMode>("content");
+  const [materialPage, setMaterialPage] = useState(1);
+  const [activeDocument, setActiveDocument] = useState<ChannelDocument | null>(null);
+  const documentViewerScrollRef = useRef<HTMLDivElement>(null);
 
   const loadChannelItems = useCallback(async () => {
     setLoading(true);
     setContentError("");
-    setFolderError("");
+    setDocumentError("");
 
     const { data: authData, error: authError } = await supabase.auth.getUser();
     if (authError || !authData.user) {
       const message = "No se pudo cargar la información del canal.";
       setContentError(message);
-      setFolderError(message);
+      setDocumentError(message);
       setItems([]);
-      setFolders([]);
+      setDocuments([]);
       setLoading(false);
       return;
     }
 
-    const [contentResult, folderResult] = await Promise.all([
+    const [contentResult, documentResult] = await Promise.all([
       supabase
         .from("creator_contents")
         .select("id,title,description,content_type,subject,created_at,published_at")
@@ -250,20 +453,15 @@ export default function CreatorChannelVideos() {
         .eq("content_type", "course")
         .order("published_at", { ascending: false })
         .limit(100),
-      supabase
-        .from("creator_drive_folders")
-        .select("id,name,color,created_at")
-        .eq("owner_id", authData.user.id)
-        .is("parent_id", null)
-        .order("created_at", { ascending: false }),
+      loadAllChannelDocuments(authData.user.id),
     ]);
 
-    if (folderResult.error) {
-      console.warn("[CreatorChannelVideos] Could not load teacher material folders.", folderResult.error);
-      setFolderError("No se pudieron cargar las carpetas de material.");
-      setFolders([]);
+    if (documentResult.error) {
+      console.warn("[CreatorChannelVideos] Could not load teacher Drive documents.", documentResult.error);
+      setDocumentError("No se pudieron cargar los documentos del Drive.");
+      setDocuments([]);
     } else {
-      setFolders((folderResult.data ?? []) as ChannelFolder[]);
+      setDocuments((documentResult.data ?? []) as ChannelDocument[]);
     }
 
     if (contentResult.error) {
@@ -400,6 +598,16 @@ export default function CreatorChannelVideos() {
     return () => window.cancelAnimationFrame(frame);
   }, [loadChannelItems]);
 
+  const materialPageCount = Math.max(1, Math.ceil(documents.length / MATERIALS_PER_PAGE));
+  const effectiveMaterialPage = Math.min(materialPage, materialPageCount);
+  const pageDocuments = useMemo(
+    () => documents.slice(
+      (effectiveMaterialPage - 1) * MATERIALS_PER_PAGE,
+      effectiveMaterialPage * MATERIALS_PER_PAGE,
+    ),
+    [documents, effectiveMaterialPage],
+  );
+
   const visibleItems = useMemo(() => items.slice().sort((a, b) =>
     new Date(b.published_at ?? b.created_at).getTime()
       - new Date(a.published_at ?? a.created_at).getTime(),
@@ -431,9 +639,14 @@ export default function CreatorChannelVideos() {
       <div className="min-h-[280px] pt-6">
         {loading ? (
           mode === "material" ? (
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3" aria-label="Cargando carpetas de material">
-              {[0, 1, 2].map((key) => (
-                <div key={key} className="h-[82px] animate-pulse rounded-2xl border border-[#292929] bg-[#151515]" />
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3" aria-label="Cargando portadas de documentos">
+              {[0, 1, 2, 3, 4, 5].map((key) => (
+                <div key={key} className="overflow-hidden rounded-2xl border border-[#292929] bg-[#151515]">
+                  <div className="aspect-[4/3] animate-pulse bg-[#242424] p-5">
+                    <div className="mx-auto h-full w-[68%] animate-pulse rounded-sm bg-[#353535]" />
+                  </div>
+                  <div className="h-[76px] animate-pulse border-t border-[#292929] bg-[#171717]" />
+                </div>
               ))}
             </div>
           ) : (
@@ -446,24 +659,50 @@ export default function CreatorChannelVideos() {
             </div>
           )
         ) : mode === "material" ? (
-          folderError ? (
-            <p role="alert" className="py-10 text-center text-sm text-[#d49b9b]">{folderError}</p>
-          ) : folders.length === 0 ? (
+          documentError ? (
+            <p role="alert" className="py-10 text-center text-sm text-[#d49b9b]">{documentError}</p>
+          ) : documents.length === 0 ? (
             <div className="flex min-h-[260px] flex-col items-center justify-center px-5 text-center">
-              <h2 className="text-base font-bold text-[#e5e9e5]">Todavía no hay carpetas de material</h2>
+              <h2 className="text-base font-bold text-[#e5e9e5]">Todavía no hay documentos</h2>
+              <p className="mt-2 text-sm text-[#8d968f]">Los documentos que subas a tu Drive aparecerán aquí.</p>
             </div>
           ) : (
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
-              {folders.map((folder) => (
-                <article key={folder.id} className="flex min-h-[82px] min-w-0 items-center gap-3 rounded-2xl border border-[#303030] bg-[#101010] px-4 py-4 transition-colors hover:border-[#484848] hover:bg-[#151515]">
-                  <Folder className="h-7 w-7 shrink-0" style={{ color: folder.color }} strokeWidth={1.8} />
-                  <div className="min-w-0">
-                    <h3 className="truncate text-sm font-bold text-[#eef2ee]">{folder.name}</h3>
-                    <p className="mt-1 text-[11px] text-[#89928b]">Carpeta de material</p>
-                  </div>
-                </article>
-              ))}
-            </div>
+            <>
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
+                {pageDocuments.map((file) => (
+                  <PdfDocumentCover
+                    key={file.id}
+                    file={file}
+                    onOpen={() => setActiveDocument(file)}
+                  />
+                ))}
+              </div>
+              {materialPageCount > 1 && (
+                <nav aria-label="Paginación de documentos del canal" className="mt-6 flex items-center justify-center gap-3">
+                  <button
+                    type="button"
+                    onClick={() => setMaterialPage(Math.max(1, effectiveMaterialPage - 1))}
+                    disabled={effectiveMaterialPage <= 1}
+                    aria-label="Documentos anteriores"
+                    className="inline-flex size-9 items-center justify-center rounded-lg border border-[#383838] text-[#cbd2cc] transition hover:bg-white/[.08] disabled:cursor-not-allowed disabled:opacity-35"
+                  >
+                    ‹
+                  </button>
+                  <span className="min-w-12 text-center text-xs font-semibold tabular-nums text-[#cbd2cc]">
+                    {effectiveMaterialPage} / {materialPageCount}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setMaterialPage(Math.min(materialPageCount, effectiveMaterialPage + 1))}
+                    disabled={effectiveMaterialPage >= materialPageCount}
+                    aria-label="Más documentos"
+                    className="inline-flex size-9 items-center justify-center rounded-lg border border-[#383838] text-[#cbd2cc] transition hover:bg-white/[.08] disabled:cursor-not-allowed disabled:opacity-35"
+                  >
+                    ›
+                  </button>
+                </nav>
+              )}
+            </>
           )
         ) : contentError ? (
           <p role="alert" className="py-10 text-center text-sm text-[#d49b9b]">{contentError}</p>
@@ -485,6 +724,41 @@ export default function CreatorChannelVideos() {
           </div>
         )}
       </div>
+
+      {activeDocument && (
+        <div className="fixed inset-0 z-[10060] flex flex-col overflow-hidden overscroll-none bg-[#0b0b0b] text-white">
+          <header className="flex h-14 shrink-0 items-center justify-between gap-3 border-b border-[#303030] bg-[#171717] px-4">
+            <div className="flex min-w-0 items-center gap-3">
+              <span aria-hidden="true" className="flex h-8 w-7 shrink-0 items-center justify-center rounded-md bg-[#e34d4d] text-[8px] font-black text-white">PDF</span>
+              <div className="min-w-0">
+                <p className="truncate text-sm font-semibold text-white">{activeDocument.original_filename}</p>
+                <p className="text-[10px] text-[#879189]">Vista previa del documento</p>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => setActiveDocument(null)}
+              aria-label="Cerrar documento"
+              className="inline-flex size-9 shrink-0 items-center justify-center rounded-full text-[#c3cbc5] transition hover:bg-white/[.08] hover:text-white"
+            >
+              <X className="h-5 w-5" />
+            </button>
+          </header>
+          <main
+            ref={documentViewerScrollRef}
+            tabIndex={0}
+            aria-label="Desplazamiento del documento PDF"
+            className="relative min-h-0 flex-1 overflow-y-auto overscroll-contain bg-[#202124] [scrollbar-color:#315b87_#202124] [scrollbar-width:auto]"
+          >
+            <CreatorPdfViewer
+              key={activeDocument.id}
+              fileUrl={"/api/creator/drive/" + encodeURIComponent(activeDocument.id)}
+              title={activeDocument.original_filename}
+              scrollRootRef={documentViewerScrollRef}
+            />
+          </main>
+        </div>
+      )}
     </section>
   );
 }

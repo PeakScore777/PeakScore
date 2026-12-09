@@ -138,11 +138,11 @@ export async function inspectAndOptimizeCreatorDrivePdf(
     // qpdf-compress flattens AcroForm fields. Preserve a fillable document
     // instead of changing its editing behavior just to save a few bytes.
     const fieldGetter = (document as typeof document & {
-      getFieldObjects?: () => Promise<Record<string, unknown[]> | null>;
+      getFieldObjects?: () => Promise<Map<string, unknown[]> | null>;
     }).getFieldObjects;
     if (typeof fieldGetter === "function") {
       const fieldObjects = await fieldGetter.call(document);
-      hasInteractiveForms = Boolean(fieldObjects && Object.keys(fieldObjects).length > 0);
+      hasInteractiveForms = Boolean(fieldObjects && fieldObjects.size > 0);
     }
   } catch (error) {
     if (error instanceof Error && error.message.startsWith("El PDF")) throw error;

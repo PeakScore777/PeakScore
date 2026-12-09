@@ -115,7 +115,6 @@ type ExplorerContent = {
 
 type ExplorerCardItem = ExplorerContent & {
   thumbnailUrl: string | null;
-  previewVideoUrl: string | null;
 };
 
 const EXPLORER_PAGE_SIZE = 24;
@@ -140,9 +139,6 @@ async function resolveExplorerCards(rows: ExplorerContent[]): Promise<ExplorerCa
     return {
       ...item,
       thumbnailUrl,
-      // The catalogue never signs or fetches source videos. Playback resolves
-      // its own private URL after the student opens the content page.
-      previewVideoUrl: null,
     };
   });
 }

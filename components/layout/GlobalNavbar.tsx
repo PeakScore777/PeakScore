@@ -82,6 +82,11 @@ const LEARN_ITEMS: NavigationItem[] = [
     label: "Juegos",
     description: "Aprende jugando y resuelve desafíos.",
   },
+  {
+    href: "/aprender/mira-y-aprende",
+    label: "Mira y aprende",
+    description: "Descubre cursos y videos por materia.",
+  },
 ];
 
 const COMMUNITY_ITEMS: NavigationItem[] = [

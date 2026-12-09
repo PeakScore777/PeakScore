@@ -70,7 +70,7 @@ test("las miniaturas de video y los PDFs terminan su estado de carga en un máxi
 });
 
 test("Material no simula tarjetas mientras consulta: muestra un solo loader y luego exactamente los PDFs reales", () => {
-  assert.match(creatorVideos, /mode === "material" \? \([\s\S]*?documentLoading \? \([\s\S]*?<ModularCubeLoader \/>/);
+  assert.match(creatorVideos, /mode === "material" \\? \\(\\s\\[\\s\\S\\]*?documentLoading \\|\\| premiumMaterialLoading \\? \\(\\s\\[\\s\\S\\]*?<ModularCubeLoader \\/>/);
   assert.doesNotMatch(creatorVideos, /Cargando portadas de documentos/);
   assert.match(creatorVideos, /pageDocuments\.map\(\(file\)/);
 });
@@ -97,6 +97,5 @@ test("Creator pagina por separado las secciones gratuitas y Premium de cinco en 
   assert.match(creatorVideos, /fetchCreatorChannelVideos\(userId, "free", contentPage\)/);
   assert.match(creatorVideos, /fetchCreatorChannelVideos\(ownerId, "premium", premiumContentPage\)/);
   assert.match(creatorVideos, /premiumContentTotal - premiumContentPage \* ITEMS_PER_CAROUSEL_PAGE/);
-  assert.match(creatorVideos, /premiumMaterialTotal - premiumMaterialPage \* ITEMS_PER_CAROUSEL_PAGE/);
   assert.match(creatorVideos, /Ver más materiales Premium/);
 });

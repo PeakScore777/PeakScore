@@ -1,4 +1,5 @@
 import { redirect } from "next/navigation";
+import { withTimeout } from "@/lib/utils/with-timeout";
 import { createClient } from "@/lib/supabase/server";
 import CreatorChannelPage from "@/components/creator/CreatorChannelPage";
 import type {
@@ -32,12 +33,15 @@ async function loadCreatorProfile(): Promise<{
   if (claimsError || typeof userId !== "string" || !userId) return null;
 
   try {
-    const { data: profileRow } = await supabase
-      .from("profiles")
-      .select("full_name,email,avatar_url,profile_banner_url,profile_bio,created_at")
-      .eq("id", userId)
-      .maybeSingle()
-      .abortSignal(AbortSignal.timeout(1200));
+    const { data: profileRow } = await withTimeout(
+      supabase
+        .from("profiles")
+        .select("full_name,email,avatar_url,profile_banner_url,profile_bio,created_at")
+        .eq("id", userId)
+        .maybeSingle(),
+      1200,
+      "La consulta del perfil tardó demasiado.",
+    );
 
     const profile = profileRow
       ? { ...profileRow, account_name: null } as CreatorTeacherProfileData

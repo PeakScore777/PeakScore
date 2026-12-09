@@ -15,8 +15,6 @@ import {
   Pause,
   PictureInPicture2,
   Play,
-  RotateCcw,
-  RotateCw,
   Settings2,
   Video,
   Volume2,
@@ -370,14 +368,20 @@ function CreatorVideoPlayer({
               {formatVideoDuration(currentTime)} / {formatVideoDuration(duration)}
             </span>
             <button type="button" onClick={() => skip(-10)} aria-label="Retroceder 10 segundos"
-              className="relative flex size-9 shrink-0 items-center justify-center rounded-full text-white transition-colors hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70 sm:size-10">
-              <RotateCcw className="size-[30px] sm:size-[32px]" strokeWidth={2.2} />
-              <span className="pointer-events-none absolute inset-x-0 top-1/2 z-10 -translate-y-1/2 text-center text-[10px] font-extrabold leading-none tracking-tight sm:text-[11px]">10</span>
+              className="relative flex size-10 shrink-0 items-center justify-center rounded-full text-white transition-colors hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70 sm:size-11">
+              <svg viewBox="0 0 48 48" aria-hidden="true" className="absolute inset-0 h-full w-full" fill="none">
+                <path d="M10.5 12.5A18.5 18.5 0 1 1 6 24" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" />
+                <path d="M10.5 12.5 4.5 13.5 3 7" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" />
+              </svg>
+              <span className="pointer-events-none relative z-10 -mt-px text-[12px] font-extrabold leading-none tracking-[-0.045em] sm:text-[13px]">10</span>
             </button>
             <button type="button" onClick={() => skip(10)} aria-label="Adelantar 10 segundos"
-              className="relative flex size-9 shrink-0 items-center justify-center rounded-full text-white transition-colors hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70 sm:size-10">
-              <RotateCw className="size-[30px] sm:size-[32px]" strokeWidth={2.2} />
-              <span className="pointer-events-none absolute inset-x-0 top-1/2 z-10 -translate-y-1/2 text-center text-[10px] font-extrabold leading-none tracking-tight sm:text-[11px]">10</span>
+              className="relative flex size-10 shrink-0 items-center justify-center rounded-full text-white transition-colors hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70 sm:size-11">
+              <svg viewBox="0 0 48 48" aria-hidden="true" className="absolute inset-0 h-full w-full" fill="none">
+                <path d="M37.5 12.5A18.5 18.5 0 1 0 42 24" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" />
+                <path d="m37.5 12.5 6 1.5L45 7" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" />
+              </svg>
+              <span className="pointer-events-none relative z-10 -mt-px text-[12px] font-extrabold leading-none tracking-[-0.045em] sm:text-[13px]">10</span>
             </button>
           </div>
 

@@ -93,6 +93,7 @@ export default function CreatorDrive() {
   const [userId, setUserId] = useState<string | null>(null);
   const [folders, setFolders] = useState<DriveFolder[]>([]);
   const [files, setFiles] = useState<DriveFile[]>([]);
+  const [nestedFoldersSupported, setNestedFoldersSupported] = useState(true);
   const [selectedFolderId, setSelectedFolderId] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [uploading, setUploading] = useState(false);
@@ -116,7 +117,7 @@ export default function CreatorDrive() {
     if (!currentUserId) {
       const { data, error: authError } = await supabase.auth.getUser();
       if (authError || !data.user) {
-        setError("Tu sesión no está disponible. Inicia sesión nuevamente.");
+        console.warn("[CreatorDrive] User session unavailable.", authError);
         setLoading(false);
         return;
       }
@@ -137,14 +138,36 @@ export default function CreatorDrive() {
         .limit(250),
     ]);
 
-    if (folderResult.error || fileResult.error) {
-      setError("No se pudo cargar la biblioteca de documentos.");
-      setLoading(false);
-      return;
+    let loadedFolders = (folderResult.data ?? []) as DriveFolder[];
+    let supportsNestedFolders = !folderResult.error;
+
+    // Keep existing root folders available on projects where the nested-folder
+    // migration has not reached the database yet. Do not expose DB errors in UI.
+    if (folderResult.error) {
+      console.warn("[CreatorDrive] Folder query failed; trying legacy folder schema.", folderResult.error);
+      const legacyFolderResult = await supabase.from("creator_drive_folders")
+        .select("id,name,color,created_at")
+        .eq("owner_id", currentUserId)
+        .order("created_at", { ascending: true });
+
+      if (legacyFolderResult.error) {
+        console.error("[CreatorDrive] Could not load folders.", legacyFolderResult.error);
+        loadedFolders = [];
+      } else {
+        loadedFolders = (legacyFolderResult.data ?? []).map((folder) => ({
+          ...folder,
+          parent_id: null,
+        })) as DriveFolder[];
+      }
     }
 
-    setFolders((folderResult.data ?? []) as DriveFolder[]);
-    setFiles((fileResult.data ?? []) as DriveFile[]);
+    if (fileResult.error) {
+      console.error("[CreatorDrive] Could not load PDF documents.", fileResult.error);
+    }
+
+    setNestedFoldersSupported(supportsNestedFolders);
+    setFolders(loadedFolders);
+    if (!fileResult.error) setFiles((fileResult.data ?? []) as DriveFile[]);
     setLoading(false);
   }, [userId]);
 
@@ -231,15 +254,22 @@ export default function CreatorDrive() {
 
       setFolders((current) => current.map((folder) => folder.id === editingFolderId ? data as DriveFolder : folder));
     } else {
+      const folderPayload: {
+        owner_id: string;
+        name: string;
+        color: string;
+        parent_id?: string | null;
+      } = {
+        owner_id: userId,
+        name: folderName.trim(),
+        color: folderColor,
+      };
+      if (nestedFoldersSupported) folderPayload.parent_id = folderParentId;
+
       const { data, error: insertError } = await supabase
         .from("creator_drive_folders")
-        .insert({
-          owner_id: userId,
-          parent_id: folderParentId,
-          name: folderName.trim(),
-          color: folderColor,
-        })
-        .select("id,parent_id,name,color,created_at")
+        .insert(folderPayload)
+        .select(nestedFoldersSupported ? "id,parent_id,name,color,created_at" : "id,name,color,created_at")
         .single();
 
       if (insertError || !data) {
@@ -248,9 +278,10 @@ export default function CreatorDrive() {
         return;
       }
 
-      setFolders((current) => [...current, data as DriveFolder]);
+      const createdFolder = { ...data, parent_id: nestedFoldersSupported ? folderParentId : null } as DriveFolder;
+      setFolders((current) => [...current, createdFolder]);
       // Root folders open after creation; minicarpeta remains inside its parent.
-      setSelectedFolderId(folderParentId ?? data.id);
+      setSelectedFolderId(folderParentId ?? createdFolder.id);
     }
 
     setFolderModalOpen(false);
@@ -522,7 +553,7 @@ export default function CreatorDrive() {
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-t-[22px] border-b border-[#2b2b2b] px-4 py-4 sm:px-5">
         <h2 id="creator-drive-title" className="text-lg font-extrabold tracking-[-.025em] text-white">Biblioteca de documentos</h2>
         <div className="flex items-center gap-2">
-          {selectedFolderId && (
+          {selectedFolderId && nestedFoldersSupported && (
             <button
               type="button"
               onClick={() => openCreateFolder(selectedFolderId)}

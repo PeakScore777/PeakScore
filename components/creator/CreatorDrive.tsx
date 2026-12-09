@@ -6,6 +6,7 @@ import {
   ChevronDown,
   ChevronUp,
   Download,
+  Eye,
   Folder,
   FolderPlus,
   LoaderCircle,
@@ -239,6 +240,7 @@ export default function CreatorDrive() {
   const [viewerLoading, setViewerLoading] = useState(false);
   const [viewerError, setViewerError] = useState("");
   const viewerScrollRef = useRef<HTMLElement>(null);
+  const [fileViewCounts, setFileViewCounts] = useState<Record<string, number>>({});
   const [securityFolder, setSecurityFolder] = useState<DriveFolder | null>(null);
   const [securitySaving, setSecuritySaving] = useState(false);
   const [securityError, setSecurityError] = useState("");
@@ -380,6 +382,38 @@ export default function CreatorDrive() {
     () => visibleFiles.slice((effectivePage - 1) * FILES_PER_PAGE, effectivePage * FILES_PER_PAGE),
     [visibleFiles, effectivePage],
   );
+
+  const pageFileIds = pageFiles.map((file) => file.id).join("|");
+
+  useEffect(() => {
+    if (!userId || !pageFileIds) {
+      setFileViewCounts({});
+      return;
+    }
+
+    let cancelled = false;
+    const ids = pageFileIds.split("|");
+    void supabase.rpc("get_creator_drive_file_view_counts", { p_file_ids: ids })
+      .then(({ data, error: countError }) => {
+        if (cancelled) return;
+        if (countError) {
+          console.warn("[CreatorDrive] Could not load student PDF view counts.", countError);
+          return;
+        }
+        const next: Record<string, number> = {};
+        (data ?? []).forEach((row) => {
+          next[row.file_id] = Number(row.view_count ?? 0);
+        });
+        setFileViewCounts(next);
+      })
+      .catch((countError) => {
+        if (!cancelled) console.warn("[CreatorDrive] Could not load student PDF view counts.", countError);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [userId, pageFileIds]);
 
   const folderCounts = useMemo(() => {
     const counts = new Map<string, number>();
@@ -1280,7 +1314,11 @@ export default function CreatorDrive() {
                       title={"Abrir " + file.original_filename}
                     >
                       <PdfFileIcon />
-                      <span className="truncate text-base font-semibold text-[#f1f3f1]">{file.original_filename}</span>
+                      <span className="min-w-0 flex-1 truncate text-base font-semibold text-[#f1f3f1]">{file.original_filename}</span>
+                      <span className="inline-flex shrink-0 items-center gap-1.5 text-[11px] tabular-nums text-[#aeb7b0]" title={(fileViewCounts[file.id] ?? 0) + " vistas de estudiantes"}>
+                        <Eye className="h-3.5 w-3.5" />
+                        {fileViewCounts[file.id] ?? 0}
+                      </span>
                     </button>
                     <span className="text-center text-xs font-semibold text-[#e5eae6]">PDF</span>
                     <span className="text-xs text-[#aeb7b0]">{formatDate(file.created_at)}</span>
@@ -1574,7 +1612,7 @@ export default function CreatorDrive() {
             ref={viewerScrollRef}
             tabIndex={0}
             aria-label="Desplazamiento del documento PDF"
-            className="relative min-h-0 flex-1 overflow-y-auto overscroll-contain bg-[#202124] [scrollbar-color:#315b87_#202124] [scrollbar-width:auto] [&::-webkit-scrollbar]:w-2.5 [&::-webkit-scrollbar-track]:bg-[#202124] [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:min-h-[110px] [&::-webkit-scrollbar-thumb]:bg-[#315b87] [&::-webkit-scrollbar-thumb:hover]:bg-[#477db3]"
+            className="relative min-h-0 flex-1 overflow-y-auto overscroll-contain bg-[#202124] [scrollbar-color:#777777_#202124] [scrollbar-width:thin] [&::-webkit-scrollbar]:w-[6px] [&::-webkit-scrollbar-track]:bg-[#202124] [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-[#777777] [&::-webkit-scrollbar-thumb:hover]:bg-[#9a9a9a]"
           >
             {viewerLoading && (
               <div className="absolute inset-0 z-10 flex items-center justify-center bg-[#202124] text-sm text-[#c2c8c3]">
@@ -1590,6 +1628,7 @@ export default function CreatorDrive() {
             {viewerUrl && (
               <CreatorPdfViewer
                 key={viewerFile.id}
+                fileId={viewerFile.id}
                 fileUrl={viewerUrl}
                 title={viewerFile.original_filename}
                 scrollRootRef={viewerScrollRef}

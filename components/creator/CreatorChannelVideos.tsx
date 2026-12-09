@@ -812,38 +812,10 @@ export default function CreatorChannelVideos() {
       </div>
 
       <div className="min-h-[280px] pt-6">
-        {loading ? (
-          mode === "material" ? (
-            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5" aria-label="Cargando portadas de documentos">
-              {[0, 1, 2, 3, 4].map((key) => (
-                <div key={key} className="overflow-hidden rounded-xl border border-[#292929] bg-[#151515]">
-                  <div className="aspect-[4/3] animate-pulse bg-[#242424] p-4">
-                    <div className="mx-auto h-full w-[68%] animate-pulse rounded-sm bg-[#353535]" />
-                  </div>
-                  <div className="h-[58px] animate-pulse border-t border-[#292929] bg-[#171717]" />
-                </div>
-              ))}
-            </div>
-          ) : (
-            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5" aria-label="Cargando vídeos">
-              {[0, 1, 2, 3, 4].map((key) => (
-                <div key={key} className="animate-pulse">
-                  <div className="aspect-video rounded-[18px] bg-[#1d1d1d]" />
-                </div>
-              ))}
-            </div>
-          )
-        ) : mode === "material" ? (
+        {mode === "material" ? (
           documentLoading ? (
-            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5" aria-label="Cargando portadas de documentos">
-              {[0, 1, 2, 3, 4].map((key) => (
-                <div key={key} className="overflow-hidden rounded-xl border border-[#292929] bg-[#151515]">
-                  <div className="aspect-[4/3] animate-pulse bg-[#242424] p-4">
-                    <div className="mx-auto h-full w-[68%] animate-pulse rounded-sm bg-[#353535]" />
-                  </div>
-                  <div className="h-[58px] animate-pulse border-t border-[#292929] bg-[#171717]" />
-                </div>
-              ))}
+            <div className="flex min-h-[280px] items-center justify-center" role="status" aria-label="Cargando documentos">
+              <ModularCubeLoader />
             </div>
           ) : documentError ? (
             <p role="alert" className="py-10 text-center text-sm text-[#d49b9b]">{documentError}</p>
@@ -872,6 +844,25 @@ export default function CreatorChannelVideos() {
               </div>
             </>
           )
+        ) : loading ? (
+          contentLoadingCount > 0 ? (
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5" aria-label="Cargando vídeos">
+              {Array.from({ length: contentLoadingCount }, (_, index) => (
+                <div key={index} className="relative aspect-video overflow-hidden rounded-[18px] border border-[#292929] bg-[#111111]">
+                  <div className="absolute inset-0 flex items-center justify-center overflow-hidden">
+                    <div className="scale-[0.46]">
+                      <ModularCubeLoader />
+                    </div>
+                  </div>
+                  <div className="absolute inset-x-0 bottom-0 h-12 bg-gradient-to-t from-black/50 to-transparent" />
+                </div>
+              ))}
+            </div>
+          ) : (
+            <div className="flex min-h-[280px] items-center justify-center" role="status" aria-label="Cargando vídeos">
+              <ModularCubeLoader />
+            </div>
+          )
         ) : contentError ? (
           <p role="alert" className="py-10 text-center text-sm text-[#d49b9b]">{contentError}</p>
         ) : visibleItems.length === 0 ? (
@@ -892,7 +883,11 @@ export default function CreatorChannelVideos() {
               {contentPageCount > contentPage && (
                 <ChannelNextCard
                   label="Ver más videos gratuitos"
-                  onClick={() => setContentPage((page) => page + 1)}
+                  onClick={() => {
+                    setLoading(true);
+                    setContentLoadingCount(Math.min(ITEMS_PER_CAROUSEL_PAGE, Math.max(0, contentTotal - contentPage * ITEMS_PER_CAROUSEL_PAGE)));
+                    setContentPage((page) => page + 1);
+                  }}
                   className="group flex aspect-video min-w-0 flex-col items-center justify-center gap-3 rounded-[18px] border border-[#303030] bg-[#111111] transition hover:border-[#5a5a5a] hover:bg-[#171717]"
                 />
               )}

@@ -25,6 +25,7 @@ const SUBJECTS = ["Matemáticas", "Lectura Crítica", "Ciencias Naturales", "Soc
 const MATERIAL_TYPES = ["Guía de estudio", "Taller de ejercicios", "Simulacro ICFES", "Resumen", "Banco de preguntas", "Otro"];
 const COURSE_STEPS = ["Archivo", "Detalles", "Comprobaciones", "Visibilidad"] as const;
 const MATERIAL_STEPS = ["Archivo", "Detalles", "Material", "Comprobaciones", "Visibilidad"] as const;
+const DOCUMENT_STEPS = ["Archivo", "Información", "Revisión", "Acceso"] as const;
 
 type ContentType = "course" | "material";
 type AccessType = "free" | "premium";
@@ -348,10 +349,12 @@ export default function CreatorCourseWizard({
   initialType = "course",
   modalMode = false,
   onClose,
+  documentMode = false,
 }: {
   initialType?: ContentType;
   modalMode?: boolean;
   onClose?: () => void;
+  documentMode?: boolean;
 }) {
   const [contentType, setContentType] = useState<ContentType>(initialType);
   const [step, setStep] = useState(0);
@@ -369,7 +372,7 @@ export default function CreatorCourseWizard({
   const [materialType, setMaterialType] = useState(MATERIAL_TYPES[0]);
   const [materialFocus, setMaterialFocus] = useState("");
   const [access, setAccess] = useState<AccessType>("free");
-  const [visibility, setVisibility] = useState<ContentVisibility>("private");
+  const [visibility, setVisibility] = useState<ContentVisibility>(documentMode ? "public" : "private");
   const [publicationTiming, setPublicationTiming] = useState<PublicationTiming>("now");
   const [scheduledDate, setScheduledDate] = useState(() => {
     const tomorrow = addDaysToDateInput(formatDateInputInTimeZone(new Date()), 1);
@@ -404,7 +407,7 @@ export default function CreatorCourseWizard({
   const thumbnailFramesRef = useRef<ThumbnailFrameOption[]>([]);
   const videoPreviewRef = useRef<HTMLVideoElement | null>(null);
 
-  const steps = contentType === "course" ? COURSE_STEPS : MATERIAL_STEPS;
+  const steps = documentMode ? DOCUMENT_STEPS : contentType === "course" ? COURSE_STEPS : MATERIAL_STEPS;
   const modalStepLabels = steps.slice(1);
   const selectedFile = contentType === "course" ? videoFile : materialFile;
   const previewSourceFile = contentType === "course" ? videoFile : null;
@@ -776,8 +779,10 @@ export default function CreatorCourseWizard({
 
   const detailsFieldsReady = Boolean(
     title.trim() &&
-    description.trim() &&
-    (contentType === "course" ? courseName.trim() : materialFocus.trim())
+    (documentMode || (
+      description.trim() &&
+      (contentType === "course" ? courseName.trim() : materialFocus.trim())
+    ))
   );
 
   const videoOptimizationReady = contentType !== "course" || (
@@ -786,8 +791,8 @@ export default function CreatorCourseWizard({
     preparedPreview.sourceFile === videoFile
   );
   const detailsStepReady = detailsFieldsReady && videoOptimizationReady;
-  const checksStep = contentType === "course" ? 2 : 3;
-  const visibilityStep = contentType === "course" ? 3 : 4;
+  const checksStep = documentMode ? 2 : contentType === "course" ? 2 : 3;
+  const visibilityStep = documentMode ? 3 : contentType === "course" ? 3 : 4;
 
   const scheduledAtDate = scheduledDate && scheduledTime
     ? dateTimeInTimeZone(scheduledDate, scheduledTime, SCHEDULE_TIME_ZONE)
@@ -815,7 +820,7 @@ export default function CreatorCourseWizard({
   );
   const visibilityStepReady = access === "premium"
     ? publicationTiming === "now"
-    : publicationTiming === "now" || (visibility !== "private" && scheduleReady);
+    : publicationTiming === "now" || ((documentMode || visibility !== "private") && scheduleReady);
 
   const canContinue = step === 0
     ? Boolean(selectedFile)
@@ -987,7 +992,7 @@ export default function CreatorCourseWizard({
     const isPremiumReview = access === "premium" && intent === "premium_review";
     const submissionVisibility: ContentVisibility = access === "premium"
       ? (isPremiumReview ? "public" : "private")
-      : visibility;
+      : documentMode ? "public" : visibility;
 
     submissionInFlightRef.current = true;
     setIsSubmitting(true);
@@ -1020,11 +1025,11 @@ export default function CreatorCourseWizard({
         owner_id: userId,
         content_type: contentType,
         title: title.trim(),
-        description: description.trim(),
+        description: documentMode ? "" : description.trim(),
         subject,
         course_name: contentType === "course" ? courseName.trim() : null,
-        material_type: contentType === "material" ? materialType : null,
-        material_topic: contentType === "material" ? materialFocus.trim() : null,
+        material_type: contentType === "material" ? (documentMode ? "Documento" : materialType) : null,
+        material_topic: contentType === "material" && !documentMode ? materialFocus.trim() : null,
         access_type: access,
         visibility: submissionVisibility,
         scheduled_at: access === "free" && publicationTiming === "scheduled" ? scheduledAtIso : null,
@@ -1186,11 +1191,11 @@ export default function CreatorCourseWizard({
                   <Upload className="h-12 w-12" strokeWidth={1.7} />
                 </div>
                 <h2 className="mt-7 text-[17px] font-semibold text-[#f3f3f3]">
-                  {contentType === "course" ? "Arrastra y suelta archivos de vídeo para subirlos" : "Arrastra y suelta tu material para subirlo"}
+                  {contentType === "course" ? "Arrastra y suelta archivos de vídeo para subirlos" : documentMode ? "Arrastra y suelta documentos para subirlos" : "Arrastra y suelta tu material para subirlo"}
                 </h2>
                 <p className="mt-2 text-xs text-[#a3a3a3]">o</p>
                 <label className="mt-4 inline-flex h-11 cursor-pointer items-center justify-center rounded-full bg-[#f4f4f4] px-6 text-[13px] font-bold text-[#202020] transition-colors hover:bg-white">
-                  Seleccionar {contentType === "course" ? "archivos" : "archivo"}
+                  Seleccionar {contentType === "course" ? "archivos" : documentMode ? "documento" : "archivo"}
                   <input
                     type="file"
                     accept={contentType === "course" ? "video/mp4,video/webm,.mp4,.webm" : ".pdf,.doc,.docx,.ppt,.pptx,.xls,.xlsx"}
@@ -1240,18 +1245,18 @@ export default function CreatorCourseWizard({
           <div className={contentType === "course" ? "grid items-start gap-6 lg:grid-cols-[minmax(0,1.08fr)_minmax(300px,.92fr)]" : "grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(280px,.72fr)]"}>
             <div className="min-w-0 space-y-5">
               <div>
-                <label htmlFor="creator-content-title" className="text-xs font-semibold text-[#c8d0ca]">{contentType === "course" ? "Título (obligatorio)" : "Título del material (obligatorio)"}</label>
+                <label htmlFor="creator-content-title" className="text-xs font-semibold text-[#c8d0ca]">{contentType === "course" ? "Título (obligatorio)" : documentMode ? "Título del documento (obligatorio)" : "Título del material (obligatorio)"}</label>
                 <input id="creator-content-title" value={title} onChange={(event) => setTitle(event.target.value.slice(0, 100))} maxLength={100} placeholder={contentType === "course" ? "Añade un título para tu curso" : "Añade un título para tu material"} disabled={isSubmitting} aria-invalid={detailsValidationAttempted && !title.trim()} className={"mt-2 h-12 w-full rounded-lg border px-3.5 text-sm text-white outline-none transition focus:ring-2 focus:ring-white/10 " + (detailsValidationAttempted && !title.trim() ? "border-[#e15f5f] bg-[#242424] focus:border-[#f07878] focus:ring-white/10" : "border-[#4b4b4b] bg-[#242424] focus:border-[#a8a8a8]")} />
                 <p className="mt-1 text-right text-[10px] text-[#858585]">{title.length}/100</p>
               </div>
-              <div>
+              {!documentMode && <div>
                 <label htmlFor="creator-content-description" className="text-xs font-semibold text-[#c8d0ca]">Descripción</label>
                 <textarea id="creator-content-description" value={description} onChange={(event) => setDescription(event.target.value.slice(0, 5000))} maxLength={5000} rows={5} placeholder="Cuenta a los estudiantes de qué trata este contenido..." disabled={isSubmitting} aria-invalid={detailsValidationAttempted && !description.trim()} className={"mt-2 w-full resize-y rounded-lg border px-3.5 py-3 text-sm text-white outline-none transition placeholder:text-[#858585] focus:ring-2 focus:ring-white/10 " + (detailsValidationAttempted && !description.trim() ? "border-[#e15f5f] bg-[#242424] focus:border-[#f07878] focus:ring-white/10" : "border-[#4b4b4b] bg-[#242424] focus:border-[#a8a8a8]")} />
                 <p className="mt-1 text-right text-[10px] text-[#858585]">{description.length}/5000</p>
-              </div>
+              </div>}
               <div className="grid gap-4 sm:grid-cols-2">
                 <div>
-                  <label htmlFor="creator-subject" className="text-xs font-semibold text-[#c8d0ca]">Asignatura</label>
+                  <label htmlFor="creator-subject" className="text-xs font-semibold text-[#c8d0ca]">{documentMode ? "Materia" : "Asignatura"}</label>
                   <select id="creator-subject" value={subject} onChange={(event) => setSubject(event.target.value)} disabled={isSubmitting} className="mt-2 h-11 w-full rounded-lg border border-[#4b4b4b] bg-[#242424] px-3 text-sm text-white outline-none focus:border-[#a8a8a8]">
                     {SUBJECTS.map((item) => <option key={item}>{item}</option>)}
                   </select>
@@ -1261,7 +1266,7 @@ export default function CreatorCourseWizard({
                     <label htmlFor="creator-course-name" className="text-xs font-semibold text-[#c8d0ca]">Nombre del curso</label>
                     <input id="creator-course-name" value={courseName} onChange={(event) => setCourseName(event.target.value.slice(0, 120))} maxLength={120} placeholder="Ej. Preparación de Álgebra" disabled={isSubmitting} aria-invalid={detailsValidationAttempted && !courseName.trim()} className={"mt-2 h-11 w-full rounded-lg border px-3 text-sm text-white outline-none " + (detailsValidationAttempted && !courseName.trim() ? "border-[#e15f5f] bg-[#242424] focus:border-[#f07878]" : "border-[#4b4b4b] bg-[#242424] focus:border-[#a8a8a8]")} />
                   </div>
-                ) : (
+                ) : !documentMode ? (
                   <div>
                     <label htmlFor="creator-material-type" className="text-xs font-semibold text-[#c8d0ca]">Tipo de material</label>
                     <select id="creator-material-type" value={materialType} onChange={(event) => setMaterialType(event.target.value)} disabled={isSubmitting} className="mt-2 h-11 w-full rounded-lg border border-[#4b4b4b] bg-[#242424] px-3 text-sm text-white outline-none focus:border-[#a8a8a8]">
@@ -1270,7 +1275,7 @@ export default function CreatorCourseWizard({
                   </div>
                 )}
               </div>
-              {contentType === "material" && (
+              {contentType === "material" && !documentMode && (
                 <div>
                   <label htmlFor="creator-material-focus" className="text-xs font-semibold text-[#c8d0ca]">Tema o competencia ICFES</label>
                   <input id="creator-material-focus" value={materialFocus} onChange={(event) => setMaterialFocus(event.target.value)} placeholder="Ej. Interpretación de gráficas y datos" disabled={isSubmitting} aria-invalid={detailsValidationAttempted && !materialFocus.trim()} className={"mt-2 h-11 w-full rounded-lg border px-3 text-sm text-white outline-none " + (detailsValidationAttempted && !materialFocus.trim() ? "border-[#e15f5f] bg-[#242424] focus:border-[#f07878]" : "border-[#4b4b4b] bg-[#242424] focus:border-[#a8a8a8]")} />
@@ -1346,7 +1351,7 @@ export default function CreatorCourseWizard({
           </div>
         )}
 
-        {step === 2 && contentType === "material" && (
+        {step === 2 && contentType === "material" && !documentMode && (
           <div className="rounded-xl border border-[#414141] bg-[#292929] p-5">
             <h3 className="text-sm font-semibold text-[#ededed]">Información del material</h3>
             <p className="mt-2 text-xs text-[#a0a0a0]">{materialType} · {subject}</p>
@@ -1358,16 +1363,16 @@ export default function CreatorCourseWizard({
         {step === checksStep && (
           <div className="mx-auto max-w-[820px] space-y-7">
             <div className="space-y-2">
-              <h2 className="relative top-[7px] text-[28px] font-bold tracking-tight text-[#f5f5f5]">Comprobaciones</h2>
+              <h2 className="relative top-[7px] text-[28px] font-bold tracking-tight text-[#f5f5f5]">{documentMode ? "Revisión" : "Comprobaciones"}</h2>
               <p className="max-w-[680px] text-sm leading-6 text-[#a6a6a6]">
-                Revisamos que el archivo esté preparado y que los datos necesarios para publicar estén completos.
+                {documentMode ? "Verificamos que el documento y la información necesaria para compartirlo estén listos." : "Revisamos que el archivo esté preparado y que los datos necesarios para publicar estén completos."}
               </p>
             </div>
 
             <div className="space-y-7">
               <div className="flex items-center justify-between gap-5">
                 <div className="min-w-0">
-                  <p className="text-sm font-semibold text-[#ededed]">{contentType === "course" ? "Procesamiento del vídeo" : "Archivo del material"}</p>
+                  <p className="text-sm font-semibold text-[#ededed]">{contentType === "course" ? "Procesamiento del vídeo" : documentMode ? "Documento seleccionado" : "Archivo del material"}</p>
                   <p className="mt-1 text-xs leading-5 text-[#999]">
                     {contentType === "course"
                       ? "El vídeo se optimizó correctamente y está listo para subirse."
@@ -1380,7 +1385,7 @@ export default function CreatorCourseWizard({
               <div className="flex items-center justify-between gap-5">
                 <div className="min-w-0">
                   <p className="text-sm font-semibold text-[#ededed]">Información del contenido</p>
-                  <p className="mt-1 text-xs leading-5 text-[#999]">Título, descripción, asignatura y datos del {contentType === "course" ? "curso" : "material"} completos.</p>
+                  <p className="mt-1 text-xs leading-5 text-[#999]">{documentMode ? "Título y materia completos." : `Título, descripción, asignatura y datos del ${contentType === "course" ? "curso" : "material"} completos.`}</p>
                 </div>
                 <Check className="h-5 w-5 shrink-0 text-[#8ed5a2] [stroke-width:3]" aria-label="Correcto" />
               </div>
@@ -1409,7 +1414,7 @@ export default function CreatorCourseWizard({
             </label>
 
             <p className="text-[11px] leading-5 text-[#777]">
-              Recuerda: Estos resultados de las verificaciones no son definitivos. Más adelante pueden presentarse problemas que afecten a tu video.
+              {documentMode ? "Esta revisión no garantiza que el documento esté libre de errores o de reclamaciones posteriores." : "Recuerda: Estos resultados de las verificaciones no son definitivos. Más adelante pueden presentarse problemas que afecten a tu video."}
             </p>
           </div>
         )}
@@ -1443,7 +1448,7 @@ export default function CreatorCourseWizard({
                   }
                 }
               `}</style>
-              {access === "free" ? (
+              {!documentMode && access === "free" ? (
                 <section className="space-y-4">
                   <div>
                     <h3 className="text-[16px] font-bold text-[#f2f2f2]">Guardar o publicar</h3>
@@ -1504,8 +1509,8 @@ export default function CreatorCourseWizard({
 
               <section className="space-y-4">
                 <div>
-                  <h3 className="text-[16px] font-bold text-[#f2f2f2]">Acceso para estudiantes</h3>
-                  <p className="mt-1 text-xs leading-5 text-[#9d9d9d]">Define si podrán entrar gratis o si el contenido será Premium.</p>
+                  <h3 className="text-[16px] font-bold text-[#f2f2f2]">{documentMode ? "Acceso" : "Acceso para estudiantes"}</h3>
+                  <p className="mt-1 text-xs leading-5 text-[#9d9d9d]">Define si tus estudiantes podrán consultar el documento gratis o con acceso Premium.</p>
                 </div>
 
                 <div role="radiogroup" aria-label="Acceso para estudiantes" className="mt-5 space-y-2.5">
@@ -1572,7 +1577,7 @@ export default function CreatorCourseWizard({
                     <button
                       type="button"
                       onClick={() => setPublicationTiming("scheduled")}
-                      disabled={isSubmitting || visibility === "private"}
+                      disabled={isSubmitting || (!documentMode && visibility === "private")}
                       aria-pressed={publicationTiming === "scheduled"}
                       className={"flex min-h-11 items-center justify-between rounded-lg border px-3.5 text-left text-xs font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-40 " + (publicationTiming === "scheduled" ? "border-[#d0d0d0] bg-[#252525] text-white" : "border-[#3a3a3a] bg-[#171717] text-[#b7b7b7] hover:bg-[#1e1e1e]")}
                     >
@@ -1581,11 +1586,11 @@ export default function CreatorCourseWizard({
                     </button>
                   </div>
   
-                  {visibility === "private" ? (
+                  {!documentMode && visibility === "private" ? (
                     <p className="mt-3 text-[11px] leading-5 text-[#999]">Para programar una publicación, selecciona Público o No listado. El contenido privado se guarda solo para ti.</p>
                   ) : publicationTiming === "scheduled" ? (
                     <div className="mt-4 rounded-xl border border-[#414141] bg-[#171717] p-4">
-                      <p className="text-xs font-semibold text-[#e6e6e6]">Programar como {visibility === "public" ? "público" : "no listado"}</p>
+                      <p className="text-xs font-semibold text-[#e6e6e6]">{documentMode ? "Programar disponibilidad para estudiantes" : `Programar como ${visibility === "public" ? "público" : "no listado"}`}</p>
                       <div className="mt-4 grid grid-cols-1 items-end gap-2.5 sm:grid-cols-[minmax(190px,1.1fr)_minmax(145px,.8fr)]">
                         <div className="relative min-w-0">
                           <label className="mb-1.5 block text-[11px] font-semibold text-[#bdbdbd]">Fecha</label>
@@ -1825,7 +1830,7 @@ export default function CreatorCourseWizard({
                   className="inline-flex h-10 items-center gap-2 rounded-full border border-[#575757] bg-[#242424] px-5 text-xs font-semibold text-[#e7e7e7] transition-colors hover:border-[#888] hover:bg-[#303030] disabled:cursor-not-allowed disabled:opacity-40"
                 >
                   {isSubmitting && <LoaderCircle className="h-4 w-4 animate-spin" />}
-                  Guardar borrador privado
+                  {documentMode ? "Guardar borrador" : "Guardar borrador privado"}
                 </button>
                 <button
                   type="button"
@@ -1840,7 +1845,7 @@ export default function CreatorCourseWizard({
             ) : (
               <button type="button" onClick={() => void submitContent()} disabled={modalNextDisabled || !canContinue || (contentType === "course" && previewStatus !== "ready")} className="inline-flex h-10 items-center gap-2 rounded-full bg-[#f2f2f2] px-6 text-xs font-bold text-[#202020] transition-colors hover:bg-white disabled:cursor-not-allowed disabled:opacity-40">
                 {isSubmitting ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <Check className="h-4 w-4" />}
-                {isSubmitting ? "Procesando..." : visibility === "private" ? "Guardar privado" : publicationTiming === "scheduled" ? "Programar" : "Publicar"}
+                {isSubmitting ? "Procesando..." : documentMode ? publicationTiming === "scheduled" ? "Programar documento" : "Publicar documento" : visibility === "private" ? "Guardar privado" : publicationTiming === "scheduled" ? "Programar" : "Publicar"}
               </button>
             )}
           </div>
@@ -1890,7 +1895,7 @@ export default function CreatorCourseWizard({
           >
             <header className="flex h-[64px] shrink-0 items-center justify-between border-b border-[#292929] bg-[#080808] px-5 sm:px-7">
               <div className="min-w-0">
-                <h1 id="creator-upload-title" className="truncate text-[17px] font-bold tracking-[-.02em] text-[#f5f5f5]">{step === 0 ? (contentType === "course" ? "Subir vídeos" : "Subir material") : (title.trim() || "Nuevo contenido")}</h1>
+                <h1 id="creator-upload-title" className="truncate text-[17px] font-bold tracking-[-.02em] text-[#f5f5f5]">{step === 0 ? (contentType === "course" ? "Subir vídeos" : documentMode ? "Subir documentos" : "Subir material") : (title.trim() || (documentMode ? "Nuevo documento" : "Nuevo contenido"))}</h1>
               </div>
               <button type="button" onClick={() => !isSubmitting && !isGeneratingFrames && onClose?.()} disabled={isSubmitting || isGeneratingFrames} aria-label="Cerrar ventana" className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-[#c7c7c7] transition-colors hover:bg-[#333] hover:text-white disabled:opacity-40"><X className="h-5 w-5" /></button>
             </header>

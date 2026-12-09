@@ -120,6 +120,10 @@ test("el canal muestra contenido y portadas reales de documentos del Drive en Ma
   assert.match(videos, /contentPageCount > contentPage/);
   assert.match(videos, /materialPageCount > materialPage/);
   assert.match(videos, /ChannelNextCard/);
+  assert.match(videos, /className="absolute right-0 top-1\\/2 z-20 flex size-12/);
+  assert.match(videos, /className="relative grid grid-cols-2 gap-3/);
+  assert.match(videos, /className="relative grid grid-cols-2 gap-x-3/);
+  assert.doesNotMatch(videos, />Ver más<\\/span>/);
   assert.match(videos, /xl:grid-cols-5/);
   assert.match(videos, /aria-label=\{"Abrir documento " \+ file\.original_filename\}/);
   assert.doesNotMatch(videos, /creator_drive_folders|ChannelFolder|Carpeta de material/);

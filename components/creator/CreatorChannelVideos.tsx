@@ -99,7 +99,11 @@ export default function CreatorChannelVideos() {
     });
 
     const metricByContent = new Map<string, number>();
-    (metricRows ?? []).forEach((row) => metricByContent.set(row.content_id, Number(row.view_count ?? 0)));
+    const typedMetrics = (metricRows ?? []) as Array<{
+      content_id: string;
+      view_count: number | string | null;
+    }>;
+    typedMetrics.forEach((row) => metricByContent.set(row.content_id, Number(row.view_count ?? 0)));
 
     setItems(rows.map((row) => ({
       ...row,

@@ -1422,7 +1422,7 @@ export default function CreatorDrive() {
             ref={viewerScrollRef}
             tabIndex={0}
             aria-label="Desplazamiento del documento PDF"
-            className="relative min-h-0 flex-1 overflow-y-auto overscroll-contain bg-[#202124] [scrollbar-color:#315b87_#202124] [scrollbar-width:auto] [&::-webkit-scrollbar]:w-2.5 [&::-webkit-scrollbar-track]:bg-[#202124] [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-[#315b87] [&::-webkit-scrollbar-thumb:hover]:bg-[#477db3]"
+            className="relative min-h-0 flex-1 overflow-y-auto overscroll-contain bg-[#202124] [scrollbar-color:#315b87_#202124] [scrollbar-width:auto] [&::-webkit-scrollbar]:w-2.5 [&::-webkit-scrollbar-track]:bg-[#202124] [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:min-h-[110px] [&::-webkit-scrollbar-thumb]:bg-[#315b87] [&::-webkit-scrollbar-thumb:hover]:bg-[#477db3]"
           >
             {viewerLoading && (
               <div className="absolute inset-0 z-10 flex items-center justify-center bg-[#202124] text-sm text-[#c2c8c3]">

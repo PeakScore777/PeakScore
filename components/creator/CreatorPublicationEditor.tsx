@@ -241,23 +241,80 @@ export default function CreatorPublicationEditor({ item, onClose, onSaved }: Pro
     const { error: completeError } = await supabase.rpc("complete_creator_content_upload", { p_asset_id: assetId });
     if (completeError) throw completeError;
 
-    // Keep original private and publish only an independent, cacheable image copy.
-    const { error: publicCopyError } = await supabase.storage
-      .from("creator-public-thumbnails")
-      .upload(path, thumbnailFile, {
-        contentType: thumbnailFile.type,
-        cacheControl: "31536000",
-        upsert: false,
-      });
-    if (publicCopyError) {
-      throw new Error("La miniatura privada se guardó, pero no se pudo preparar su copia rápida.");
+    const isPublicFreePublication = item.publication_status === "published"
+      && item.access_type === "free"
+      && visibility === "public";
+
+    let previewUrl: string;
+    if (isPublicFreePublication) {
+      const { error: publicCopyError } = await supabase.storage
+        .from("creator-public-thumbnails")
+        .upload(path, thumbnailFile, {
+          contentType: thumbnailFile.type,
+          cacheControl: "31536000",
+          upsert: false,
+        });
+      if (publicCopyError) {
+        throw new Error("La miniatura privada se guardó, pero no se pudo preparar su copia rápida.");
+      }
+      previewUrl = supabase.storage.from("creator-public-thumbnails").getPublicUrl(path).data.publicUrl;
+    } else {
+      const { data: previewData, error: previewError } = await supabase.storage
+        .from("creator-content")
+        .createSignedUrl(path, 60 * 60);
+      if (previewError || !previewData?.signedUrl) {
+        throw previewError ?? new Error("La miniatura se subió, pero no se pudo preparar la vista previa.");
+      }
+      previewUrl = previewData.signedUrl;
     }
 
     await supabase.rpc("prune_creator_content_thumbnails", {
       p_content_id: item.id,
       p_keep_asset_id: assetId,
     });
-    return supabase.storage.from("creator-public-thumbnails").getPublicUrl(path).data.publicUrl;
+    return previewUrl;
+  }
+
+  async function ensureExistingThumbnailInPublicCdn(userId: string) {
+    if (
+      item.publication_status !== "published"
+      || item.access_type !== "free"
+      || visibility !== "public"
+    ) {
+      return item.thumbnail_url;
+    }
+
+    const { data: assets, error: assetError } = await supabase
+      .from("creator_content_assets")
+      .select("object_path,mime_type")
+      .eq("content_id", item.id)
+      .eq("owner_id", userId)
+      .eq("asset_type", "thumbnail")
+      .eq("upload_status", "uploaded")
+      .order("created_at", { ascending: false })
+      .limit(1);
+
+    if (assetError) throw assetError;
+    const asset = assets?.[0];
+    if (!asset?.object_path) return item.thumbnail_url;
+
+    const { data: imageFile, error: downloadError } = await supabase.storage
+      .from("creator-content")
+      .download(asset.object_path);
+    if (downloadError || !imageFile) {
+      throw downloadError ?? new Error("No se pudo recuperar la miniatura original.");
+    }
+
+    const { error: publicCopyError } = await supabase.storage
+      .from("creator-public-thumbnails")
+      .upload(asset.object_path, imageFile, {
+        contentType: asset.mime_type || imageFile.type || "image/webp",
+        cacheControl: "31536000",
+        upsert: true,
+      });
+    if (publicCopyError) throw publicCopyError;
+
+    return supabase.storage.from("creator-public-thumbnails").getPublicUrl(asset.object_path).data.publicUrl;
   }
 
   async function saveChanges() {
@@ -290,6 +347,13 @@ export default function CreatorPublicationEditor({ item, onClose, onSaved }: Pro
       let nextThumbnailPreview = thumbnailPreview;
       if (thumbnailFile) {
         nextThumbnailPreview = await uploadReplacementThumbnail(userData.user.id);
+      } else if (
+        item.publication_status === "published"
+        && item.access_type === "free"
+        && visibility === "public"
+        && item.visibility !== "public"
+      ) {
+        nextThumbnailPreview = await ensureExistingThumbnailInPublicCdn(userData.user.id);
       }
 
       setSavedValues({ title: title.trim(), description: description.trim(), visibility });

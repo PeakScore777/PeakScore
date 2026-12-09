@@ -603,6 +603,7 @@ export async function sanitizeRasterImage(
   input: Uint8Array,
   declaredMime: string,
   maxOutputBytes = MAX_INPUT_BYTES,
+  outputFormat: "source" | "webp" = "source",
 ): Promise<SanitizedRasterImage> {
   if (
     declaredMime !== "image/png" &&
@@ -634,10 +635,11 @@ export async function sanitizeRasterImage(
   const context = canvas.getContext("2d");
   context.drawImage(image, 0, 0, size.width, size.height);
 
+  const outputMime = outputFormat === "webp" ? "image/webp" : declaredMime as SupportedRasterMime;
   let output: Buffer;
-  if (declaredMime === "image/png") {
+  if (outputMime === "image/png") {
     output = await canvas.encode("png");
-  } else if (declaredMime === "image/jpeg") {
+  } else if (outputMime === "image/jpeg") {
     output = await canvas.encode("jpeg", 90);
   } else {
     output = await canvas.encode("webp", 90);
@@ -645,11 +647,11 @@ export async function sanitizeRasterImage(
 
   // Native encoders may add their own colour-profile/EXIF container chunks.
   // Strip those generated metadata blocks before validating the final bytes.
-  if (declaredMime === "image/webp") output = stripWebpPrivateMetadata(output);
-  else if (declaredMime === "image/png") output = stripPngPrivateMetadata(output);
-  else if (declaredMime === "image/jpeg") output = stripJpegPrivateMetadata(output);
+  if (outputMime === "image/webp") output = stripWebpPrivateMetadata(output);
+  else if (outputMime === "image/png") output = stripPngPrivateMetadata(output);
+  else if (outputMime === "image/jpeg") output = stripJpegPrivateMetadata(output);
 
-  if (hasPersonalMetadata(output, declaredMime)) {
+  if (hasPersonalMetadata(output, outputMime)) {
     fail("No se pudo procesar la imagen. Prueba con otra foto.");
   }
 
@@ -657,7 +659,7 @@ export async function sanitizeRasterImage(
     fail("La imagen optimizada supera el límite de almacenamiento.");
   }
 
-  const contentType = declaredMime as SupportedRasterMime;
+  const contentType = outputMime as SupportedRasterMime;
   return {
     buffer: output,
     contentType,

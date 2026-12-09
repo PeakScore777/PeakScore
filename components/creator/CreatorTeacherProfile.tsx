@@ -298,7 +298,7 @@ export default function CreatorTeacherProfile() {
 
       <div className="flex flex-col gap-5 px-5 pb-6 pt-5 sm:px-8 sm:pb-7 lg:flex-row lg:items-start lg:gap-7">
         <div
-          className="relative top-[10px] -mt-1 h-[224px] w-[224px] shrink-0 cursor-context-menu overflow-hidden rounded-full border border-[#454545] bg-[#202020] shadow-[0_7px_24px_rgba(0,0,0,.35)] sm:h-[296px] sm:w-[296px] lg:-mt-2"
+          className="relative top-[10px] -mt-1 h-[154px] w-[154px] shrink-0 cursor-context-menu overflow-hidden rounded-full border border-[#454545] bg-[#202020] shadow-[0_7px_24px_rgba(0,0,0,.35)] sm:h-[212px] sm:w-[212px] lg:-mt-2"
           onContextMenu={(event) => openAssetMenu(event, "avatar")}
           aria-label="Foto de perfil. Clic derecho para cambiarla."
         >

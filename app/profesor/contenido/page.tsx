@@ -16,5 +16,5 @@ export default async function CreatorChannelContentPage({
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) redirect("/login");
 
-  return <CreatorChannelContent initialFilter={tipo === "material" ? "material" : tipo === "course" ? "course" : "all"} />;
+  return <CreatorChannelContent key={tipo ?? "all"} initialFilter={tipo === "material" ? "material" : tipo === "course" ? "course" : "all"} />;
 }

@@ -580,7 +580,7 @@ export function LearningExplorerSection() {
   }
 
   return (
-    <section className="mt-10 sm:mt-12" aria-labelledby="learning-explorer-title">
+    <section className="mt-1 sm:mt-2" aria-labelledby="learning-explorer-title">
       <h2
         id="learning-explorer-title"
         className="flex scroll-mt-24 items-center gap-4 text-[2rem] font-black leading-none tracking-[-0.04em] text-[#263329] sm:text-[2.25rem]"

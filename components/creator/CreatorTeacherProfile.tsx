@@ -2,7 +2,7 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { useEffect, useRef, useState, type ChangeEvent, type KeyboardEvent, type MouseEvent } from "react";
+import { useCallback, useEffect, useRef, useState, type ChangeEvent, type KeyboardEvent, type MouseEvent } from "react";
 import { Check, LoaderCircle, Pencil, X } from "lucide-react";
 import { supabase } from "@/lib/supabase/browser";
 
@@ -127,20 +127,19 @@ export default function CreatorTeacherProfile() {
     return () => { active = false; };
   }, []);
 
+  const closeBioEditorOnOutsideClick = useCallback((event: PointerEvent) => {
+    const target = event.target;
+    if (target instanceof Node && !bioEditorRef.current?.contains(target) && savingField !== "bio") {
+      setBioDraft(profile?.profile_bio ?? "");
+      setEditingBio(false);
+    }
+  }, [profile?.profile_bio, savingField]);
+
   useEffect(() => {
     if (!editingBio) return;
-
-    function closeBioEditorOnOutsideClick(event: PointerEvent) {
-      const target = event.target;
-      if (target instanceof Node && !bioEditorRef.current?.contains(target) && savingField !== "bio") {
-        setBioDraft(profile?.profile_bio ?? "");
-        setEditingBio(false);
-      }
-    }
-
     document.addEventListener("pointerdown", closeBioEditorOnOutsideClick);
     return () => document.removeEventListener("pointerdown", closeBioEditorOnOutsideClick);
-  }, [editingBio, profile?.profile_bio, savingField]);
+  }, [editingBio, closeBioEditorOnOutsideClick]);
 
   async function saveProfileField(field: "name" | "bio") {
     if (!profile || savingField) return;

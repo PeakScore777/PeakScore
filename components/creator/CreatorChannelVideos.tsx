@@ -345,7 +345,8 @@ function CreatorChannelThumbnail({ item }: { item: ChannelItem }) {
   const displayedImageUrl = hasImage ? imageUrl : generatedPosterUrl;
 
   const resolveThumbnailLoad = useCallback(() => {
-    if (thumbnailTimedOutRef.current) return;
+    // A late image is still useful: the deadline only ends the visible loader,
+    // it must not cancel a thumbnail that is already downloading.
     imageLoadedRef.current = true;
     setImageLoaded(true);
     if (thumbnailTimerRef.current !== null) {
@@ -364,7 +365,10 @@ function CreatorChannelThumbnail({ item }: { item: ChannelItem }) {
       thumbnailDeadlineRef.current = deadline;
       setThumbnailVisible(true);
       thumbnailTimerRef.current = window.setTimeout(() => {
+        thumbnailTimerRef.current = null;
         thumbnailTimedOutRef.current = true;
+        // Stop only the expensive video-to-poster fallback. Keep a real
+        // thumbnail request mounted so a slightly slower image can still appear.
         posterAbortRef.current?.abort();
         setThumbnailTimedOut(true);
       }, 2500);
@@ -459,7 +463,7 @@ function CreatorChannelThumbnail({ item }: { item: ChannelItem }) {
       aria-label={item.subject + ": " + item.title}
       className="group/thumbnail relative aspect-video overflow-hidden rounded-[18px] bg-[#111111]"
     >
-      {displayedImageUrl && !thumbnailTimedOut ? (
+      {displayedImageUrl ? (
         <Image
           src={displayedImageUrl}
           alt=""
@@ -470,7 +474,7 @@ function CreatorChannelThumbnail({ item }: { item: ChannelItem }) {
           className="object-cover"
           onLoad={resolveThumbnailLoad}
           onError={() => {
-            if (thumbnailTimedOutRef.current) return;
+            // Allow the public fallback URL to load even after the loader deadline.
             if (!primaryFailed) setPrimaryFailed(true);
             else setFallbackFailed(true);
           }}
@@ -513,7 +517,7 @@ export default function CreatorChannelVideos() {
   const [contentPage, setContentPage] = useState(1);
   const [contentPageCount, setContentPageCount] = useState(1);
   const [contentTotal, setContentTotal] = useState(0);
-  const [contentLoadingCount, setContentLoadingCount] = useState(0);
+  const [contentLoadingCount, setContentLoadingCount] = useState<number | null>(null);
   const [activeDocument, setActiveDocument] = useState<ChannelDocument | null>(null);
   const documentViewerScrollRef = useRef<HTMLDivElement>(null);
 
@@ -849,7 +853,7 @@ export default function CreatorChannelVideos() {
             </>
           )
         ) : loading ? (
-          contentLoadingCount > 0 ? (
+          contentLoadingCount !== null && contentLoadingCount > 0 ? (
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5" aria-label="Cargando vídeos">
               {Array.from({ length: contentLoadingCount }, (_, index) => (
                 <div key={index} className="relative aspect-video overflow-hidden rounded-[18px] border border-[#292929] bg-[#111111]">
@@ -862,11 +866,7 @@ export default function CreatorChannelVideos() {
                 </div>
               ))}
             </div>
-          ) : (
-            <div className="flex min-h-[280px] items-center justify-center" role="status" aria-label="Cargando vídeos">
-              <ModularCubeLoader />
-            </div>
-          )
+          ) : null
         ) : contentError ? (
           <p role="alert" className="py-10 text-center text-sm text-[#d49b9b]">{contentError}</p>
         ) : visibleItems.length === 0 ? (

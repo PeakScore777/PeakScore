@@ -412,6 +412,67 @@ function LearningExplorerSection() {
   const [hasMore, setHasMore] = useState(false);
   const [loadError, setLoadError] = useState("");
   const requestGenerationRef = useRef(0);
+  const scrollRestoredRef = useRef(false);
+
+  useEffect(() => {
+    const scrollKey = "peakscore:learning-explorer:scroll:v1:" + window.location.pathname + window.location.search;
+    const navigationEntry = performance.getEntriesByType("navigation")[0] as PerformanceNavigationTiming | undefined;
+    const isHardRefresh = navigationEntry?.type === "reload";
+
+    // Let this component own restoration so a short loading state cannot make
+    // the browser restore against a temporarily shorter document.
+    if ("scrollRestoration" in window.history) {
+      window.history.scrollRestoration = "manual";
+    }
+
+    const saveScrollPosition = () => {
+      try {
+        sessionStorage.setItem(scrollKey, String(Math.max(0, window.scrollY)));
+      } catch {
+        // Scroll restoration remains best-effort if session storage is blocked.
+      }
+    };
+
+    window.addEventListener("pagehide", saveScrollPosition);
+    window.addEventListener("beforeunload", saveScrollPosition);
+
+    return () => {
+      saveScrollPosition();
+      window.removeEventListener("pagehide", saveScrollPosition);
+      window.removeEventListener("beforeunload", saveScrollPosition);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (loading || scrollRestoredRef.current) return;
+    scrollRestoredRef.current = true;
+
+    const navigationEntry = performance.getEntriesByType("navigation")[0] as PerformanceNavigationTiming | undefined;
+    if (navigationEntry?.type !== "reload") return;
+
+    const scrollKey = "peakscore:learning-explorer:scroll:v1:" + window.location.pathname + window.location.search;
+    let savedY = 0;
+    try {
+      savedY = Number(sessionStorage.getItem(scrollKey) || 0);
+    } catch {
+      return;
+    }
+    if (!Number.isFinite(savedY) || savedY <= 0) return;
+
+    let firstFrame = 0;
+    let secondFrame = 0;
+    firstFrame = window.requestAnimationFrame(() => {
+      secondFrame = window.requestAnimationFrame(() => {
+        const maxScrollY = Math.max(0, document.documentElement.scrollHeight - window.innerHeight);
+        window.scrollTo({ top: Math.min(savedY, maxScrollY), left: 0, behavior: "auto" });
+      });
+    });
+
+    return () => {
+      window.cancelAnimationFrame(firstFrame);
+      window.cancelAnimationFrame(secondFrame);
+    };
+  }, [loading]);
 
   useEffect(() => {
     let cancelled = false;

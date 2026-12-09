@@ -30,15 +30,19 @@ as $$
       select 1
       from ancestry
       where id = p_parent_id
-        and (
-          is_hidden = false
-          or exists (
-            select 1
-            from public.creator_contents content
-            where content.id = p_content_id
-              and content.owner_id = auth.uid()
-          )
-        )
+    )
+    and (
+      exists (
+        select 1
+        from public.creator_contents content
+        where content.id = p_content_id
+          and content.owner_id = auth.uid()
+      )
+      or not exists (
+        select 1
+        from ancestry
+        where is_hidden = true
+      )
     )
     and coalesce((select max(depth) from ancestry), 99) < 3;
 $$;

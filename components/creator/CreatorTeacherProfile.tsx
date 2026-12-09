@@ -376,10 +376,13 @@ export default function CreatorTeacherProfile({
 
   return (
     <>
-      <div
-        className="relative aspect-[5/1] min-h-[118px] max-h-[245px] w-full cursor-context-menu overflow-hidden rounded-[24px] border border-[#2d2d2d] bg-[radial-gradient(ellipse_at_50%_0%,#303030_0%,#171717_48%,#090909_100%)] sm:aspect-[6/1]"
+      <button
+        type="button"
+        className="group/banner relative block aspect-[5/1] min-h-[118px] max-h-[245px] w-full cursor-pointer overflow-hidden rounded-[24px] border border-[#2d2d2d] bg-[radial-gradient(ellipse_at_50%_0%,#303030_0%,#171717_48%,#090909_100%)] p-0 text-left outline-none focus-visible:ring-2 focus-visible:ring-white/80 sm:aspect-[6/1]"
+        onClick={(event) => openAssetMenu(event, "banner")}
         onContextMenu={(event) => openAssetMenu(event, "banner")}
-        aria-label="Banner del canal. Clic derecho para cambiarlo."
+        aria-label="Opciones del banner"
+        title="Cambiar o eliminar banner"
       >
         <Image
           src={profile?.profile_banner_url || "/images/profile/default-new-member-banner.png"}
@@ -389,12 +392,14 @@ export default function CreatorTeacherProfile({
           sizes="(max-width: 640px) 100vw, 1440px"
           className="object-cover"
         />
-        <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/35 via-transparent to-black/10" />
+        <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/35 via-transparent to-black/10 transition-colors duration-150 group-hover/banner:bg-black/25" />
         {!profile?.profile_banner_url && (
           <div className="pointer-events-none absolute inset-x-0 bottom-0 h-px bg-gradient-to-r from-transparent via-white/15 to-transparent" />
         )}
-        <span className="sr-only">Clic derecho para subir el banner del canal{profile?.profile_banner_url ? " o eliminarlo" : ""}.</span>
-      </div>
+        <span className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center bg-black/0 text-white opacity-0 transition-colors duration-150 group-hover/banner:bg-black/35 group-hover/banner:opacity-100">
+          <Pencil className="h-5 w-5" strokeWidth={2.2} />
+        </span>
+      </button>
 
       <div className="flex flex-col gap-5 pl-[10px] pr-5 pb-6 pt-5 sm:pl-[22px] sm:pr-8 sm:pb-7 lg:flex-row lg:items-start lg:gap-7">
         <button

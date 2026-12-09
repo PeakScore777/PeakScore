@@ -539,10 +539,10 @@ function LearningExplorerSection() {
       </div>
 
       {loading ? (
-        <div className="mt-5 grid gap-5 sm:grid-cols-2 xl:grid-cols-3" aria-live="polite">
-          {[0, 1, 2].map((item) => (
-            <ExplorerThumbnailSkeleton key={item} />
-          ))}
+        <div className="mt-5 flex justify-center" aria-live="polite">
+          <div className="w-full max-w-[420px]">
+            <ExplorerThumbnailSkeleton />
+          </div>
         </div>
       ) : loadError ? (
         <p role="alert" className="mt-5 rounded-xl border border-[#f0d8d3] bg-white p-5 text-sm text-[#8b4138]">{loadError}</p>

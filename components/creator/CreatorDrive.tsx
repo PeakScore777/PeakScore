@@ -699,7 +699,7 @@ export default function CreatorDrive() {
                   ? "PDF accesible/etiquetado: se conserva el original (" + formatSize(preparedFile.size) + ")."
                   : optimizationReason === "optimization_failed"
                   ? "No se pudo optimizar con seguridad; se conserva el original (" + formatSize(preparedFile.size) + ")."
-                  : "Ya estaba optimizado: se conserva " + formatSize(preparedFile.size) + " sin perder calidad.";
+                  : "No hubo ahorro sin pérdida; se conserva el original (" + formatSize(preparedFile.size) + ").";
         setUploadCompressionSummary(compressionSummary);
         setUploadStage(
           savingsBytes > 0

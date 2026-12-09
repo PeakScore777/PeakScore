@@ -1082,24 +1082,27 @@ export default function CreatorDrive() {
   return (
     <section className="mt-6 overflow-visible rounded-[22px] border border-[#303030] bg-[#0d0d0d]" aria-label="Materiales privados del profesor">
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-t-[22px] border-b border-[#2b2b2b] px-4 py-4 sm:px-5">
-        <div className="flex items-center gap-2">
+        <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
+          <div className="flex min-w-0 items-center gap-2 text-[#abb4ad]" aria-label="Ruta de la carpeta actual">
+            <Folder className="h-4 w-4 shrink-0 text-[#858f88]" />
+            <span title={selectedFolderPath || "Mi unidad"} className="max-w-[180px] truncate text-[11px] font-semibold sm:max-w-[280px] sm:text-xs">
+              {selectedFolderPath || "Mi unidad"}
+            </span>
+          </div>
           {selectedFolderId && (
-            <>
-              <span title={selectedFolderPath} className="max-w-[180px] truncate text-[11px] font-semibold text-[#abb4ad] sm:max-w-[240px] sm:text-xs">
-                {selectedFolderPath}
-              </span>
-              <button
-                type="button"
-                onClick={() => openCreateFolder(selectedFolderId)}
-                disabled={!selectedFolder || childFolderLimitReached}
-                title={childFolderLimitReached ? "Esta carpeta ya tiene sus cinco minicarpetas" : "Crear una minicarpeta dentro de esta ubicación"}
-                className="inline-flex h-10 items-center justify-center gap-2 rounded-full border border-[#414141] px-4 text-xs font-bold text-[#e1e5e1] transition hover:bg-white/[.06] disabled:cursor-not-allowed disabled:opacity-40"
-              >
-                <Plus className="h-4 w-4 text-[#f28b4b]" /> Crear minicarpeta
-                <span className="text-[10px] text-[#879189]">{childFolders.length}/5</span>
-              </button>
-            </>
+            <button
+              type="button"
+              onClick={() => openCreateFolder(selectedFolderId)}
+              disabled={!selectedFolder || childFolderLimitReached}
+              title={childFolderLimitReached ? "Esta carpeta ya tiene sus cinco minicarpetas" : "Crear una minicarpeta dentro de esta ubicación"}
+              className="inline-flex h-9 shrink-0 items-center justify-center gap-2 rounded-full border border-[#414141] px-3.5 text-[11px] font-bold text-[#e1e5e1] transition hover:bg-white/[.06] disabled:cursor-not-allowed disabled:opacity-40"
+            >
+              <Plus className="h-4 w-4 text-[#f28b4b]" /> Crear minicarpeta
+              <span className="text-[10px] text-[#879189]">{childFolders.length}/5</span>
+            </button>
           )}
+        </div>
+        <div className="ml-auto flex shrink-0 items-center">
           <input ref={fileInputRef} type="file" multiple accept=".pdf,application/pdf" onChange={(event) => void handleFileSelection(event)} disabled={uploading || !userId} className="sr-only" />
           <button
             type="button"

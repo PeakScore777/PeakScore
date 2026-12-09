@@ -1393,7 +1393,7 @@ export default function CreatorDrive() {
               </button>
             </div>
           </header>
-          <main className="relative min-h-0 flex-1 bg-[#202124]">
+          <main className="relative min-h-0 flex-1 overflow-y-auto overscroll-contain bg-[#202124]">
             {viewerLoading && (
               <div className="absolute inset-0 z-10 flex items-center justify-center bg-[#202124] text-sm text-[#c2c8c3]">
                 <LoaderCircle className="mr-2 h-5 w-5 animate-spin" /> Abriendo documento…
@@ -1410,7 +1410,10 @@ export default function CreatorDrive() {
                 key={viewerFile.id}
                 src={viewerUrl + "#toolbar=1&navpanes=1&scrollbar=1&view=FitH"}
                 title={"Vista previa de " + viewerFile.original_filename}
-                className="h-full w-full border-0 bg-[#202124]"
+                scrolling="yes"
+                tabIndex={0}
+                style={{ display: "block" }}
+                className="h-full min-h-0 w-full border-0 bg-[#202124] [overscroll-behavior:contain]"
               />
             )}
           </main>

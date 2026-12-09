@@ -150,13 +150,14 @@ test("los botones administran vídeos y material desde la lista de publicaciones
   assert.match(manager, /className="mt-7 border-b border-\[#343937\]"/);
   assert.match(manager, /filter !== "material" && \([\s\S]*?overflow-x-auto/);
   assert.doesNotMatch(manager, /"No encontramos contenido"/);
-  assert.match(drive, /Ruta de la carpeta actual/);
+  assert.match(drive, /aria-label="Carpeta actual"/);
   assert.doesNotMatch(drive, /Mi unidad/);
   assert.match(drive, /h-full min-h-0 w-full flex-col overflow-hidden rounded-none border-0/);
   assert.match(drive, /grid min-h-0 flex-1 grid-cols-1 grid-rows-\[auto_minmax\(0,1fr\)\]/);
   assert.match(manager, /h-\[calc\(100dvh-76px\)\] min-h-0 w-full overflow-hidden/);
   assert.match(manager, /h-full min-h-0 w-full p-0/);
   assert.match(drive, /flex min-h-\[250px\] flex-1 flex-col items-center justify-center/);
-  assert.match(drive, /ml-auto flex shrink-0 items-center/);
+  assert.match(drive, /flex shrink-0 flex-wrap items-center justify-end gap-2/);
+  assert.match(drive, /Crear minicarpeta[\s\S]*?Subir documentos/);
   assert.match(drive, /Subir documentos/);
 });

@@ -209,6 +209,29 @@ export default function CreatorDrive() {
   const uploadInspectAbortRef = useRef<AbortController | null>(null);
   const uploadCancelledRef = useRef(false);
 
+  useEffect(() => {
+    if (!viewerFile) return;
+
+    const body = document.body;
+    const root = document.documentElement;
+    const previousBodyOverflow = body.style.overflow;
+    const previousRootOverflow = root.style.overflow;
+    const previousBodyOverscroll = body.style.overscrollBehavior;
+    const previousRootOverscroll = root.style.overscrollBehavior;
+
+    body.style.overflow = "hidden";
+    root.style.overflow = "hidden";
+    body.style.overscrollBehavior = "none";
+    root.style.overscrollBehavior = "none";
+
+    return () => {
+      body.style.overflow = previousBodyOverflow;
+      root.style.overflow = previousRootOverflow;
+      body.style.overscrollBehavior = previousBodyOverscroll;
+      root.style.overscrollBehavior = previousRootOverscroll;
+    };
+  }, [viewerFile]);
+
   const loadDrive = useCallback(async (knownUserId?: string) => {
     setLoading(true);
     setError("");
@@ -1365,7 +1388,7 @@ export default function CreatorDrive() {
       )}
 
       {viewerFile && (
-        <div className="fixed inset-0 z-[10060] flex flex-col bg-[#0b0b0b] text-white">
+        <div className="fixed inset-0 z-[10060] flex flex-col overflow-hidden overscroll-none bg-[#0b0b0b] text-white">
           <header className="flex h-14 shrink-0 items-center justify-between gap-3 border-b border-[#303030] bg-[#171717] px-4">
             <div className="flex min-w-0 items-center gap-3">
               <PdfFileIcon />
@@ -1399,7 +1422,7 @@ export default function CreatorDrive() {
             ref={viewerScrollRef}
             tabIndex={0}
             aria-label="Desplazamiento del documento PDF"
-            className="relative min-h-0 flex-1 overflow-y-auto overscroll-contain bg-[#202124] [scrollbar-color:#315b87_#202124] [scrollbar-width:thin]"
+            className="relative min-h-0 flex-1 overflow-y-auto overscroll-contain bg-[#202124] [scrollbar-color:#315b87_#202124] [scrollbar-width:auto] [&::-webkit-scrollbar]:w-2.5 [&::-webkit-scrollbar-track]:bg-[#202124] [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-[#315b87] [&::-webkit-scrollbar-thumb:hover]:bg-[#477db3]"
           >
             {viewerLoading && (
               <div className="absolute inset-0 z-10 flex items-center justify-center bg-[#202124] text-sm text-[#c2c8c3]">

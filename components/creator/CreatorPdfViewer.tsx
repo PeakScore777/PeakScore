@@ -125,6 +125,7 @@ export default function CreatorPdfViewer({ fileUrl, title, scrollRootRef }: Crea
   useEffect(() => {
     let cancelled = false;
     let loadedDocument: PDFDocumentProxy | null = null;
+    let destroyLoadingTask: (() => Promise<void>) | null = null;
 
     async function loadDocument() {
       setLoading(true);
@@ -143,15 +144,23 @@ export default function CreatorPdfViewer({ fileUrl, title, scrollRootRef }: Crea
         ).toString();
 
         const loadingTask = pdfjs.getDocument({ data: bytes });
+        let destroyPromise: Promise<void> | null = null;
+        destroyLoadingTask = () => {
+          if (!destroyPromise) {
+            destroyPromise = loadingTask.destroy().catch(() => undefined);
+          }
+          return destroyPromise;
+        };
+
         loadedDocument = await loadingTask.promise;
         if (cancelled) {
-          await loadedDocument.destroy();
+          await destroyLoadingTask();
           return;
         }
 
         const firstPage = await loadedDocument.getPage(1);
         if (cancelled) {
-          await loadedDocument.destroy();
+          await destroyLoadingTask();
           return;
         }
         setBasePageWidth(firstPage.getViewport({ scale: 1 }).width);
@@ -168,7 +177,7 @@ export default function CreatorPdfViewer({ fileUrl, title, scrollRootRef }: Crea
     void loadDocument();
     return () => {
       cancelled = true;
-      if (loadedDocument) void loadedDocument.destroy();
+      if (destroyLoadingTask) void destroyLoadingTask();
     };
   }, [fileUrl]);
 

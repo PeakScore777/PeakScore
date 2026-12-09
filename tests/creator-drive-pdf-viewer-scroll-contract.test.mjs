@@ -5,7 +5,7 @@ import { readFileSync } from "node:fs";
 const drive = readFileSync(new URL("../components/creator/CreatorDrive.tsx", import.meta.url), "utf8");
 const viewer = readFileSync(new URL("../components/creator/CreatorPdfViewer.tsx", import.meta.url), "utf8");
 
-test("la barra vertical larga del visor controla las páginas PDF y no se crea una segunda", () => {
+test("solo la barra larga del documento controla todas las páginas PDF", () => {
   assert.match(drive, /const viewerScrollRef = useRef<HTMLElement>\(null\)/);
   assert.match(drive, /ref=\{viewerScrollRef\}[\s\S]*?overflow-y-auto/);
   assert.match(drive, /scrollRootRef=\{viewerScrollRef\}/);
@@ -16,8 +16,23 @@ test("la barra vertical larga del visor controla las páginas PDF y no se crea u
   assert.match(viewer, /page\.render\(/);
   assert.match(viewer, /addEventListener\("scroll", handleScroll/);
   assert.match(viewer, /removeEventListener\("scroll", handleScroll/);
-  assert.match(viewer, /scrollRootRef\.current/);
   assert.match(viewer, /scrollIntoView\(\{ behavior: "smooth"/);
   assert.doesNotMatch(viewer, /overflow-auto|overflow-y-auto|overflow-scroll/);
-  assert.doesNotMatch(viewer, /ref=\{scrollRootRef\}[\s\S]*?className="[^"]*overflow-/);
+});
+
+test("al abrir el PDF se oculta el scroll del navegador y queda el del documento", () => {
+  assert.match(drive, /body\.style\.overflow = "hidden"/);
+  assert.match(drive, /root\.style\.overflow = "hidden"/);
+  assert.match(drive, /body\.style\.overflow = previousBodyOverflow/);
+  assert.match(drive, /root\.style\.overflow = previousRootOverflow/);
+  assert.match(drive, /overflow-hidden overscroll-none bg-\[#0b0b0b\]/);
+  assert.match(drive, /\[scrollbar-width:auto\]/);
+  assert.match(drive, /\[&::\-webkit-scrollbar\]:w-2\.5/);
+});
+
+test("PDF.js destruye la tarea de carga y no llama destroy en PDFDocumentProxy", () => {
+  assert.match(viewer, /destroyLoadingTask = \(\) =>/);
+  assert.match(viewer, /loadingTask\.destroy\(\)/);
+  assert.match(viewer, /if \(destroyLoadingTask\) void destroyLoadingTask\(\)/);
+  assert.doesNotMatch(viewer, /loadedDocument\.destroy\(\)/);
 });

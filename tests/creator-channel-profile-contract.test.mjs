@@ -8,6 +8,7 @@ const channel = read("../components/creator/CreatorChannelPage.tsx");
 const videos = read("../components/creator/CreatorChannelVideos.tsx");
 const page = read("../app/profesor/page.tsx");
 const assetRoute = read("../app/api/profile/assets/route.ts");
+const sanitizer = read("../lib/security/sanitize-raster-image.ts");
 const manager = read("../components/creator/CreatorChannelContent.tsx");
 const managerPage = read("../app/profesor/contenido/page.tsx");
 const drive = read("../components/creator/CreatorDrive.tsx");
@@ -33,6 +34,9 @@ test("Creator abre en formato de canal con banner, avatar, nombre y descripción
   assert.match(profile, /group-hover\/avatar:opacity-100/);
   assert.match(profile, /Ajustar avatar/);
   assert.match(profile, /canvas\.toBlob\(resolve, "image\/webp", 0\.9\)/);
+  assert.match(profile, /<Smile className="relative left-\[5px\] h-4 w-4"/);
+  assert.match(profile, /className="inline-flex size-9 items-center justify-center border-0 bg-transparent/);
+  assert.doesNotMatch(profile, /setNotice|Foto de perfil actualizada|Nombre actualizado|Descripción actualizada/);
 });
 
 test("el menú contextual solo ofrece eliminar si la foto o el banner ya existen", () => {
@@ -54,18 +58,30 @@ test("las imágenes se suben y eliminan mediante endpoints autenticados y del us
   assert.match(assetRoute, /consume_peakstyle_asset_rate_limit/);
   assert.match(assetRoute, /getOwnedProfileAssetPath\(previousUrl, user\.id\)/);
   assert.match(assetRoute, /profile-assets/);
+  assert.match(assetRoute, /assetType === "banner" \? "webp" : "source"/);
+  assert.match(sanitizer, /outputFormat: "source" \| "webp" = "source"/);
+  assert.match(sanitizer, /outputMime === "image\/webp"/);
+  assert.match(sanitizer, /canvas\.encode\("webp", 90\)/);
 });
 
 test("la página del canal muestra vídeos recientes y populares por visualizaciones", () => {
   assert.match(channel, /CreatorTeacherProfile/);
   assert.match(channel, /CreatorChannelVideos/);
+  assert.match(channel, /CommunitySaturnLoader label="Cargando perfil\.\.\."/);
+  assert.match(channel, /setTimeout\(\(\) => setProfileReady\(true\), 2500\)/);
+  assert.match(channel, /setTimeout\(\(\) => setMinimumLoaderElapsed\(true\), 450\)/);
+  assert.match(profile, /setTimeout\(\(\) => \{/);
+  assert.match(profile, /\}, 2350\)/);
+  assert.match(profile, /Promise\.all\(\[/);
+  assert.match(profile, /onLoaded\?\.\(\)/);
   assert.match(videos, /Contenido/);
   assert.doesNotMatch(videos, /Más recientes/);
   assert.doesNotMatch(videos, /visualizaciones ·/);
   assert.match(videos, /role="group"/);
-  assert.match(videos, /onPointerEnter=\{startVideoPreview\}/);
-  assert.match(videos, /type="range"/);
+  assert.doesNotMatch(videos, /startVideoPreview|stopVideoPreview|isPreviewing|Adelantar vista previa/);
+  assert.doesNotMatch(videos, /<video[\s>]/);
   assert.doesNotMatch(videos, /group-hover\/thumbnail:scale/);
+  assert.match(videos, /className="object-cover"/);
   assert.match(videos, /Popular/);
   assert.match(videos, /\.eq\("content_type", "course"\)/);
   assert.match(videos, /b\.view_count - a\.view_count/);

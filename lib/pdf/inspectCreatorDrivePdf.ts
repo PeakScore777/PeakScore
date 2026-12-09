@@ -12,7 +12,7 @@ async function compressPdfLosslessly(
   // Resolve the optional native addon at runtime so Turbopack can build the
   // inspection route even before node_modules has been synchronized.
   const packageEntry = requireFromProject.resolve("qpdf-compress");
-  const { compress } = await import(pathToFileURL(packageEntry).href);
+  const { compress } = await import(/* webpackIgnore: true, turbopackIgnore: true */ pathToFileURL(packageEntry).href);
   if (typeof compress !== "function") {
     throw new Error("qpdf-compress no expone la función compress.");
   }

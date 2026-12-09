@@ -407,7 +407,7 @@ export default function CreatorChannelContent({ initialFilter = "all" }: { initi
                       {search || filter !== "all" || subject !== "all" || access !== "all" ? <Search className="h-5 w-5" /> : <Library className="h-5 w-5" />}
                     </div>
                     <h2 className="mt-4 text-sm font-bold text-[#e3e8e4]">
-                      {search || filter !== "all" || subject !== "all" || access !== "all" ? "No encontramos contenido" : "Todavía no hay contenido"}
+                      {search || filter !== "all" || subject !== "all" || access !== "all" ? "Sin resultados para esta búsqueda" : "Todavía no hay contenido"}
                     </h2>
                     <p className="mt-1 max-w-sm text-xs leading-5 text-[#8f9991]">
                       {search || filter !== "all" || subject !== "all" || access !== "all"

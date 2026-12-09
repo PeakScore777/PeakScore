@@ -44,7 +44,6 @@ export async function inspectAndOptimizeCreatorDrivePdf(
     useSystemFonts: true,
     enableXfa: false,
     stopAtErrors: true,
-    isEvalSupported: false,
   });
 
   let pdf: Awaited<typeof loadingTask.promise> | null = null;
@@ -58,13 +57,13 @@ export async function inspectAndOptimizeCreatorDrivePdf(
       throw new Error("El PDF debe tener entre 1 y " + MAX_PDF_PAGES + " páginas.");
     }
 
-    const javascriptActions = await pdf.getJavaScript();
-    if (javascriptActions && javascriptActions.length > 0) {
+    const javascriptActions = await pdf.getJSActions();
+    if (javascriptActions && javascriptActions.size > 0) {
       throw new Error("El PDF contiene acciones JavaScript activas y no se puede subir.");
     }
 
     const attachments = await pdf.getAttachments();
-    if (attachments && Object.keys(attachments).length > 0) {
+    if (attachments && attachments.size > 0) {
       throw new Error("El PDF contiene archivos adjuntos incrustados y no se puede subir.");
     }
   } catch (error) {

@@ -97,6 +97,7 @@ type CreatorVideoPlayerProps = {
   autoPlay: boolean;
   videoRef: RefObject<HTMLVideoElement | null>;
   onPlay: () => void;
+  onPlaybackProgress: (positionSeconds: number) => void;
   onEnded: () => void;
 };
 
@@ -106,6 +107,7 @@ function CreatorVideoPlayer({
   autoPlay,
   videoRef,
   onPlay,
+  onPlaybackProgress,
   onEnded,
 }: CreatorVideoPlayerProps) {
   const containerRef = useRef<HTMLDivElement>(null);
@@ -287,7 +289,11 @@ function CreatorVideoPlayer({
         autoPlay={autoPlay}
         onLoadedMetadata={(event) => setDuration(Number.isFinite(event.currentTarget.duration) ? event.currentTarget.duration : 0)}
         onDurationChange={(event) => setDuration(Number.isFinite(event.currentTarget.duration) ? event.currentTarget.duration : 0)}
-        onTimeUpdate={(event) => setCurrentTime(event.currentTarget.currentTime)}
+        onTimeUpdate={(event) => {
+          const video = event.currentTarget;
+          setCurrentTime(video.currentTime);
+          if (!video.paused && !video.seeking) onPlaybackProgress(video.currentTime);
+        }}
         onPlay={() => { setPlaying(true); onPlay(); }}
         onPause={() => setPlaying(false)}
         onEnded={() => { setPlaying(false); onEnded(); }}
@@ -525,9 +531,17 @@ export default function PublishedCreatorContent({
   const [shouldAutoplayChapter, setShouldAutoplayChapter] = useState(initialAutoPlay);
   const playerContainerRef = useRef<HTMLDivElement>(null);
   const playerVideoRef = useRef<HTMLVideoElement>(null);
-  const viewRecordedRef = useRef(false);
+  const viewSessionIdRef = useRef<string | null>(null);
+  const viewSessionAttemptedRef = useRef(false);
+  const viewSessionStartPromiseRef = useRef<Promise<string | null> | null>(null);
+  const viewHeartbeatInFlightRef = useRef(false);
+  const lastViewHeartbeatAtRef = useRef(0);
+  const viewCountedRef = useRef(false);
   const chapterAdvanceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const activeChapter = playable.find((chapter) => chapter.id === activeChapterId) ?? playable[0];
+  const canInteract = content.publication_status === "published"
+    && content.access_type === "free"
+    && content.visibility !== "private";
 
   useEffect(() => {
     return () => {
@@ -535,24 +549,115 @@ export default function PublishedCreatorContent({
     };
   }, []);
 
-  async function recordPlaybackView() {
-    if (!canInteract || viewRecordedRef.current) return;
-    viewRecordedRef.current = true;
-    const { error } = await supabase.from("creator_content_views").upsert(
-      { content_id: content.id, viewer_id: content.viewerId },
-      { onConflict: "content_id,viewer_id", ignoreDuplicates: true },
-    );
-    if (error) {
-      viewRecordedRef.current = false;
+  async function ensurePlaybackViewSession(): Promise<string | null> {
+    if (!canInteract || viewCountedRef.current || viewSessionIdRef.current) {
+      return viewSessionIdRef.current;
+    }
+
+    if (viewSessionStartPromiseRef.current) {
+      return viewSessionStartPromiseRef.current;
+    }
+
+    if (viewSessionAttemptedRef.current) return null;
+    viewSessionAttemptedRef.current = true;
+
+    const request = (async () => {
+      const { data, error } = await supabase.rpc("start_creator_content_view_session", {
+        p_content_id: content.id,
+      });
+
+      if (error) {
+        // Allow a later Play event to retry a transient network/database failure.
+        viewSessionAttemptedRef.current = false;
+        return null;
+      }
+
+      if (typeof data === "string" && data.length > 0) {
+        viewSessionIdRef.current = data;
+        return data;
+      }
+
+      // Null is intentional for the owner, a view already counted today,
+      // or content that is not eligible for public view counting.
+      return null;
+    })();
+
+    viewSessionStartPromiseRef.current = request;
+    try {
+      return await request;
+    } finally {
+      viewSessionStartPromiseRef.current = null;
+    }
+  }
+
+  async function recordPlaybackProgress(positionSeconds: number) {
+    const video = playerVideoRef.current;
+    if (
+      !canInteract
+      || !video
+      || video.paused
+      || video.seeking
+      || viewCountedRef.current
+      || !Number.isFinite(positionSeconds)
+      || viewHeartbeatInFlightRef.current
+      || Date.now() - lastViewHeartbeatAtRef.current < 9000
+    ) {
       return;
     }
-    const { data } = await supabase.rpc("get_creator_content_engagement", { p_content_id: content.id });
-    const stats = Array.isArray(data) ? data[0] : data;
-    if (stats?.view_count !== undefined) setViewCount(Number(stats.view_count));
+
+    const sessionId = await ensurePlaybackViewSession();
+    if (!sessionId) return;
+
+    const currentVideo = playerVideoRef.current;
+    if (
+      !currentVideo
+      || currentVideo.paused
+      || currentVideo.seeking
+      || viewHeartbeatInFlightRef.current
+      || Date.now() - lastViewHeartbeatAtRef.current < 9000
+    ) {
+      return;
+    }
+
+    lastViewHeartbeatAtRef.current = Date.now();
+    viewHeartbeatInFlightRef.current = true;
+
+    try {
+      const { data, error } = await supabase.rpc("heartbeat_creator_content_view_session", {
+        p_session_id: sessionId,
+        p_position_seconds: Math.max(0, Math.min(86400, positionSeconds)),
+      });
+
+      if (error) {
+        if (error.code === "42501" || error.message?.includes("playback_session_not_found")) {
+          viewSessionIdRef.current = null;
+          viewSessionAttemptedRef.current = false;
+          lastViewHeartbeatAtRef.current = 0;
+        }
+        return;
+      }
+
+      const result = data && typeof data === "object"
+        ? data as { counted_now?: boolean; expired?: boolean; view_count?: number }
+        : {};
+
+      if (result.expired) {
+        viewSessionIdRef.current = null;
+        viewSessionAttemptedRef.current = false;
+        lastViewHeartbeatAtRef.current = 0;
+        return;
+      }
+
+      if (result.counted_now) {
+        viewCountedRef.current = true;
+        if (typeof result.view_count === "number" && Number.isFinite(result.view_count)) {
+          setViewCount(result.view_count);
+        }
+      }
+    } finally {
+      viewHeartbeatInFlightRef.current = false;
+    }
   }
-  const canInteract = content.publication_status === "published"
-    && content.access_type === "free"
-    && content.visibility !== "private";
 
   return (
     <main className="min-h-[calc(100dvh-76px)] bg-white px-3 py-5 text-[#111111] sm:px-6 sm:py-7">
@@ -586,7 +691,10 @@ export default function PublishedCreatorContent({
                     videoRef={playerVideoRef}
                     onPlay={() => {
                       setShouldAutoplayChapter(false);
-                      void recordPlaybackView();
+                      void ensurePlaybackViewSession();
+                    }}
+                    onPlaybackProgress={(positionSeconds) => {
+                      void recordPlaybackProgress(positionSeconds);
                     }}
                     onEnded={() => {
                       if (chapterAdvanceTimerRef.current) clearTimeout(chapterAdvanceTimerRef.current);

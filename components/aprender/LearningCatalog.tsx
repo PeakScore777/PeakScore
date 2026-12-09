@@ -1,10 +1,10 @@
 "use client";
 
-import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { supabase } from "@/lib/supabase/browser";
-import { Video } from "lucide-react";
+import { ModularCubeLoader } from "@/components/loading-ui/modular-cube-loader";
 
 export default function LearningCatalog() {
   return (
@@ -143,14 +143,6 @@ async function resolveExplorerCards(rows: ExplorerContent[]): Promise<ExplorerCa
   });
 }
 
-function formatExplorerTime(seconds: number): string {
-  if (!Number.isFinite(seconds) || seconds < 0) return "0:00";
-  const total = Math.floor(seconds);
-  const minutes = Math.floor(total / 60);
-  const remainder = total % 60;
-  return minutes + ":" + String(remainder).padStart(2, "0");
-}
-
 function ExplorerCardThumbnail({
   title,
   subject,
@@ -162,6 +154,28 @@ function ExplorerCardThumbnail({
 }) {
   const [imageLoaded, setImageLoaded] = useState(false);
   const [imageFailed, setImageFailed] = useState(false);
+  const [showLoader, setShowLoader] = useState(true);
+
+  useEffect(() => {
+    setImageLoaded(false);
+    setImageFailed(false);
+    setShowLoader(true);
+
+    // Never hold the card on a spinner for more than one second.
+    const timeoutId = window.setTimeout(() => setShowLoader(false), 1000);
+    return () => window.clearTimeout(timeoutId);
+  }, [thumbnailUrl]);
+
+  function handleImageLoaded() {
+    setImageLoaded(true);
+    setImageFailed(false);
+    setShowLoader(false);
+  }
+
+  function handleImageFailed() {
+    setImageFailed(true);
+    setShowLoader(false);
+  }
 
   return (
     <div
@@ -169,7 +183,7 @@ function ExplorerCardThumbnail({
       aria-label={subject + ": " + title}
       className="group/thumbnail relative aspect-video overflow-hidden rounded-[24px] bg-[#111714]"
     >
-      {thumbnailUrl && !imageFailed ? (
+      {thumbnailUrl && !imageFailed && (
         <Image
           src={thumbnailUrl}
           alt=""
@@ -177,16 +191,24 @@ function ExplorerCardThumbnail({
           sizes="(min-width: 1280px) 33vw, (min-width: 640px) 50vw, 100vw"
           loading="lazy"
           unoptimized
-          onLoad={() => setImageLoaded(true)}
-          onError={() => setImageFailed(true)}
-          className={"object-cover transition-transform duration-300 group-hover/thumbnail:scale-[1.025] " + (imageLoaded ? "opacity-100" : "opacity-0")}
+          onLoad={handleImageLoaded}
+          onError={handleImageFailed}
+          className={"object-cover transition-opacity duration-200 " + (imageLoaded ? "opacity-100" : "opacity-0")}
         />
-      ) : null}
-      {!imageLoaded && (
-        <div className="absolute inset-0 grid place-items-center bg-[#111714] p-5 text-center">
-          <span className="text-sm font-bold text-white/80">{title}</span>
+      )}
+
+      {showLoader && !imageLoaded && (
+        <div
+          role="status"
+          aria-label="Cargando miniatura"
+          className="absolute inset-0 z-[2] grid place-items-center bg-[#111714]"
+        >
+          <div className="scale-[0.42]">
+            <ModularCubeLoader />
+          </div>
         </div>
       )}
+
       <div
         aria-hidden="true"
         className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/90 via-black/15 to-transparent"

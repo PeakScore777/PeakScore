@@ -61,11 +61,9 @@ function publicHandle(profile: TeacherProfile | null) {
 export default function CreatorTeacherProfile({
   initialProfile,
   initialStats,
-  initialError = "",
 }: {
   initialProfile: CreatorTeacherProfileData | null;
   initialStats: CreatorTeacherStats;
-  initialError?: string;
 }) {
   const avatarInputRef = useRef<HTMLInputElement>(null);
   const bannerInputRef = useRef<HTMLInputElement>(null);

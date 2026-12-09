@@ -64,7 +64,7 @@ test("las imágenes se suben y eliminan mediante endpoints autenticados y del us
   assert.match(sanitizer, /canvas\.encode\("webp", 90\)/);
 });
 
-test("la página del canal muestra vídeos recientes y populares por visualizaciones", () => {
+test("el canal muestra contenido y carpetas del Drive en la pestaña Material", () => {
   assert.match(channel, /CreatorTeacherProfile/);
   assert.match(channel, /CreatorChannelVideos/);
   assert.match(channel, /CommunitySaturnLoader label="Cargando perfil\.\.\."/);
@@ -88,9 +88,14 @@ test("la página del canal muestra vídeos recientes y populares por visualizaci
   assert.doesNotMatch(videos, /<video[\s>]/);
   assert.doesNotMatch(videos, /group-hover\/thumbnail:scale/);
   assert.match(videos, /className="object-cover"/);
-  assert.match(videos, /Popular/);
+  assert.match(videos, /Material/);
+  assert.doesNotMatch(videos, /Popular/);
   assert.match(videos, /\.eq\("content_type", "course"\)/);
-  assert.match(videos, /b\.view_count - a\.view_count/);
+  assert.match(videos, /from\("creator_drive_folders"\)/);
+  assert.match(videos, /\.is\("parent_id", null\)/);
+  assert.match(videos, /type ChannelFolder/);
+  assert.match(videos, /Carpeta de material/);
+  assert.match(videos, /Todavía no hay carpetas de material/);
   assert.match(videos, /creator-public-thumbnails/);
   assert.match(videos, /createSignedUrls\(thumbnailPaths, 60 \* 60\)/);
   assert.match(videos, /thumbnail_fallback_url/);

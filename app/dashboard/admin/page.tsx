@@ -126,29 +126,6 @@ export default async function AdminPage() {
               </div>
             </Link>
 
-            {/* IMPORTAR PDF */}
-            <Link
-              href="/dashboard/import-pdf"
-              className="group rounded-2xl border border-slate-200 bg-white p-6 text-left shadow-sm transition hover:-translate-y-1 hover:shadow-md"
-            >
-              <div className="mb-5 flex h-12 w-12 items-center justify-center rounded-xl bg-red-100 text-red-600">
-                <FileUp size={24} />
-              </div>
-
-              <h3 className="text-lg font-bold text-slate-900">
-                Importar PDF
-              </h3>
-
-              <p className="mt-2 text-sm leading-6 text-slate-500">
-                Importa material para alimentar el
-                sistema de PeakScore.
-              </p>
-
-              <div className="mt-5 text-sm font-semibold text-red-600">
-                Abrir herramienta →
-              </div>
-            </Link>
-
             {/* SOLICITUDES INSTITUCIONALES */}
             <Link
               href="/dashboard/admin/institutions"

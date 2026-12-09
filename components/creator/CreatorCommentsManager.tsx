@@ -185,7 +185,9 @@ export default function CreatorCommentsManager({ item, onClose }: Props) {
   }, []);
 
   const childIds = useMemo(() => new Set(
-    comments.filter((comment) => comment.parent_id).map((comment) => comment.parent_id as string),
+    comments
+      .filter((comment) => comment.parent_id && !comment.is_hidden)
+      .map((comment) => comment.parent_id as string),
   ), [comments]);
 
   const topLevelCount = comments.filter((comment) => !comment.parent_id).length;
@@ -201,6 +203,8 @@ export default function CreatorCommentsManager({ item, onClose }: Props) {
       })
       .filter((comment) => !comment.parent_id)
       .sort((a, b) => {
+        const pinnedFirst = Number(b.is_pinned) - Number(a.is_pinned);
+        if (pinnedFirst) return pinnedFirst;
         const delta = new Date(a.created_at).getTime() - new Date(b.created_at).getTime();
         return newestFirst ? -delta : delta;
       });
@@ -438,7 +442,7 @@ export default function CreatorCommentsManager({ item, onClose }: Props) {
                 </button>
                 {openMenuId === comment.id && (
                   <div className="absolute left-0 top-full z-30 mt-2 min-w-[178px] overflow-hidden rounded-xl border border-[#393939] bg-[#111111] p-1 shadow-[0_12px_32px_rgba(0,0,0,.55)]">
-                    {!isReply && !comment.is_hidden && (
+                    {depth === 0 && !comment.is_hidden && (
                       <button type="button" onClick={() => void pinComment(comment)} className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-[11px] font-semibold text-[#dedede] transition-colors hover:bg-white/10">
                         {comment.is_pinned ? <PinOff className="h-3.5 w-3.5" /> : <Pin className="h-3.5 w-3.5" />}
                         {comment.is_pinned ? "Quitar fijado" : "Fijar comentario"}

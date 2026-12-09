@@ -119,7 +119,7 @@ test("el visor permite ocultar el botón de descarga para una vista compartida",
   assert.match(pdfViewer, /allowDownload\?: boolean/);
   assert.match(pdfViewer, /allowDownload = true/);
   assert.match(pdfViewer, /\{allowDownload && \(/);
-  assert.match(pdfViewer, /fileUrl \+ "\?download=1"/);
+  assert.match(pdfViewer, /fileUrl \+ \(fileUrl\.includes\("\?"\) \? "\&" : "\?"\) \+ "download=1"/);
 });
 
 test("crear nueva carpeta queda debajo del texto de ayuda y el signo más tiene un trazo más grueso", () => {

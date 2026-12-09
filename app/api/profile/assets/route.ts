@@ -138,3 +138,49 @@ export async function POST(request: Request) {
     height: sanitized.height,
   }, { headers: { "Cache-Control": "no-store" } });
 }
+
+
+export async function DELETE(request: Request) {
+  if (!isSameOriginMutation(request)) return fail("La solicitud no es válida.", 403);
+
+  const supabase = await createClient();
+  const { data: { user }, error: authError } = await supabase.auth.getUser();
+  if (authError || !user) return fail("Debes iniciar sesión.", 401);
+
+  const payload = await request.json().catch(() => null) as { asset_type?: unknown } | null;
+  const assetType = payload?.asset_type;
+  if (assetType !== "avatar" && assetType !== "banner") {
+    return fail("El tipo de imagen no es válido.", 400);
+  }
+
+  const column = assetType === "avatar" ? "avatar_url" : "profile_banner_url";
+  const { data: currentProfile, error: readError } = await supabaseAdmin
+    .from("profiles")
+    .select("id,avatar_url,profile_banner_url")
+    .eq("id", user.id)
+    .maybeSingle();
+
+  if (readError || !currentProfile) return fail("No se pudo cargar tu perfil.", 503);
+
+  const previousUrl = assetType === "avatar" ? currentProfile.avatar_url : currentProfile.profile_banner_url;
+  if (!previousUrl) {
+    return NextResponse.json({ success: true, removed: false }, { headers: { "Cache-Control": "no-store" } });
+  }
+
+  const { data: updatedProfile, error: updateError } = await supabaseAdmin
+    .from("profiles")
+    .update({ [column]: null })
+    .eq("id", user.id)
+    .select("id")
+    .maybeSingle();
+
+  if (updateError || !updatedProfile) return fail("No se pudo retirar la imagen del perfil.", 503);
+
+  const previousPath = getOwnedProfileAssetPath(previousUrl, user.id);
+  if (previousPath) {
+    const { error: removeError } = await supabaseAdmin.storage.from("profile-assets").remove([previousPath]);
+    if (removeError) console.warn("[PeakStyle] Profile image cleanup pending.", { code: removeError.name });
+  }
+
+  return NextResponse.json({ success: true, removed: true }, { headers: { "Cache-Control": "no-store" } });
+}

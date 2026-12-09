@@ -112,12 +112,12 @@ function ContentThumbnail({ item }: { item: CreatorContentRow }) {
   );
 }
 
-export default function CreatorChannelContent() {
+export default function CreatorChannelContent({ initialFilter = "all" }: { initialFilter?: ChannelFilter }) {
   const { openCreator } = useCreatorStudio();
   const [contents, setContents] = useState<CreatorContentRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
-  const [filter, setFilter] = useState<ChannelFilter>("all");
+  const [filter, setFilter] = useState<ChannelFilter>(initialFilter);
   const [search, setSearch] = useState("");
   const [subject, setSubject] = useState("all");
   const [access, setAccess] = useState("all");

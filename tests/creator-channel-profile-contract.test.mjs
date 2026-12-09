@@ -1,0 +1,56 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+
+const read = (path) => readFileSync(new URL(path, import.meta.url), "utf8");
+const profile = read("../components/creator/CreatorTeacherProfile.tsx");
+const channel = read("../components/creator/CreatorChannelPage.tsx");
+const videos = read("../components/creator/CreatorChannelVideos.tsx");
+const page = read("../app/profesor/page.tsx");
+const assetRoute = read("../app/api/profile/assets/route.ts");
+const manager = read("../components/creator/CreatorChannelContent.tsx");
+const managerPage = read("../app/profesor/contenido/page.tsx");
+
+test("Creator abre en formato de canal con banner, avatar, nombre y descripción editables", () => {
+  assert.match(page, /CreatorChannelPage/);
+  assert.match(profile, /onContextMenu=\{\(event\) => openAssetMenu\(event, "banner"\)\}/);
+  assert.match(profile, /onContextMenu=\{\(event\) => openAssetMenu\(event, "avatar"\)\}/);
+  assert.match(profile, /setEditingName\(true\)/);
+  assert.match(profile, /setEditingBio\(true\)/);
+  assert.match(profile, /update_my_creator_profile/);
+});
+
+test("el menú contextual solo ofrece eliminar si la foto o el banner ya existen", () => {
+  assert.match(profile, /assetMenu\.kind === "avatar" && Boolean\(profile\?\.avatar_url\)/);
+  assert.match(profile, /assetMenu\.kind === "banner" && Boolean\(profile\?\.profile_banner_url\)/);
+  assert.match(profile, /Subir foto de perfil/);
+  assert.match(profile, /Eliminar foto de perfil/);
+  assert.match(profile, /Subir banner/);
+  assert.match(profile, /Eliminar banner/);
+});
+
+test("las imágenes se suben y eliminan mediante endpoints autenticados y del usuario", () => {
+  assert.match(profile, /fetch\("\/api\/profile\/assets", \{ method: "POST"/);
+  assert.match(profile, /method: "DELETE"/);
+  assert.match(assetRoute, /export async function DELETE/);
+  assert.match(assetRoute, /supabase\.auth\.getUser\(\)/);
+  assert.match(assetRoute, /\.eq\("id", user\.id\)/);
+  assert.match(assetRoute, /profile-assets/);
+});
+
+test("la página del canal muestra vídeos recientes y materiales populares", () => {
+  assert.match(channel, /CreatorTeacherProfile/);
+  assert.match(channel, /CreatorChannelVideos/);
+  assert.match(videos, /Más recientes/);
+  assert.match(videos, /Popular/);
+  assert.match(videos, /item\.content_type === "course"/);
+  assert.match(videos, /item\.content_type === "material"/);
+  assert.match(videos, /\/explorador\//);
+});
+
+test("los botones administran vídeos y material desde la lista de publicaciones", () => {
+  assert.match(profile, /href="\/profesor\/contenido"/);
+  assert.match(profile, /href="\/profesor\/contenido\?tipo=material"/);
+  assert.match(managerPage, /tipo === "material" \? "material" : "all"/);
+  assert.match(manager, /initialFilter = "all"/);
+});

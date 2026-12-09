@@ -1,15 +1,18 @@
 "use client";
 
-import { useEffect, useRef, useState, type ChangeEvent } from "react";
-import { Camera, Check, LoaderCircle, Pencil, X } from "lucide-react";
+import Link from "next/link";
+import { useEffect, useRef, useState, type ChangeEvent, type KeyboardEvent, type MouseEvent } from "react";
+import { BookOpen, Camera, Check, LoaderCircle, Pencil, Video, X } from "lucide-react";
 import { supabase } from "@/lib/supabase/browser";
 
 type TeacherProfile = {
   full_name: string | null;
   email: string | null;
   avatar_url: string | null;
+  profile_banner_url: string | null;
   profile_bio: string;
   created_at: string | null;
+  account_name: string | null;
 };
 
 type TeacherStats = {
@@ -19,6 +22,12 @@ type TeacherStats = {
   followers: number;
 };
 
+type AssetMenu = {
+  kind: "avatar" | "banner";
+  x: number;
+  y: number;
+};
+
 const EMPTY_STATS: TeacherStats = {
   published_courses: 0,
   published_materials: 0,
@@ -26,68 +35,79 @@ const EMPTY_STATS: TeacherStats = {
   followers: 0,
 };
 
-function formatMemberSince(value: string | null) {
-  if (!value) return "Cuenta PeakScore";
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return "Cuenta PeakScore";
-  return "En PeakScore desde " + new Intl.DateTimeFormat("es-CO", {
-    month: "long",
-    year: "numeric",
-  }).format(date);
+function formatCount(value: number) {
+  return new Intl.NumberFormat("es-CO", {
+    notation: value >= 10000 ? "compact" : "standard",
+    maximumFractionDigits: 1,
+  }).format(value);
 }
 
-function formatCount(value: number) {
-  return new Intl.NumberFormat("es-CO", { notation: value >= 10000 ? "compact" : "standard", maximumFractionDigits: 1 }).format(value);
+function publicHandle(profile: TeacherProfile | null) {
+  const accountName = profile?.account_name?.trim().replace(/^@+/, "");
+  const emailName = profile?.email?.split("@")[0]?.trim();
+  return "@" + (accountName || emailName || "profesor");
 }
 
 export default function CreatorTeacherProfile() {
   const avatarInputRef = useRef<HTMLInputElement>(null);
+  const bannerInputRef = useRef<HTMLInputElement>(null);
   const [profile, setProfile] = useState<TeacherProfile | null>(null);
   const [stats, setStats] = useState<TeacherStats>(EMPTY_STATS);
   const [loading, setLoading] = useState(true);
-  const [editing, setEditing] = useState(false);
-  const [name, setName] = useState("");
-  const [bio, setBio] = useState("");
-  const [saving, setSaving] = useState(false);
-  const [uploadingAvatar, setUploadingAvatar] = useState(false);
+  const [editingName, setEditingName] = useState(false);
+  const [editingBio, setEditingBio] = useState(false);
+  const [nameDraft, setNameDraft] = useState("");
+  const [bioDraft, setBioDraft] = useState("");
+  const [savingField, setSavingField] = useState<"name" | "bio" | null>(null);
+  const [uploadingAsset, setUploadingAsset] = useState<"avatar" | "banner" | null>(null);
+  const [deletingAsset, setDeletingAsset] = useState<"avatar" | "banner" | null>(null);
+  const [assetMenu, setAssetMenu] = useState<AssetMenu | null>(null);
   const [error, setError] = useState("");
-  const [success, setSuccess] = useState("");
+  const [notice, setNotice] = useState("");
 
   useEffect(() => {
     let active = true;
 
     async function loadProfile() {
       setLoading(true);
-      setError("");
       const { data: authData, error: authError } = await supabase.auth.getUser();
       if (authError || !authData.user) {
         if (active) {
-          setError("No se pudo comprobar tu sesión.");
+          setError("No se pudo cargar tu perfil. Inicia sesión nuevamente.");
           setLoading(false);
         }
         return;
       }
 
-      const [profileResult, statsResult] = await Promise.all([
+      const [profileResult, statsResult, communityProfileResult] = await Promise.all([
         supabase
           .from("profiles")
-          .select("full_name,email,avatar_url,profile_bio,created_at")
+          .select("full_name,email,avatar_url,profile_banner_url,profile_bio,created_at")
           .eq("id", authData.user.id)
           .single(),
         supabase.rpc("get_my_creator_dashboard_stats"),
+        supabase
+          .from("community_member_profiles")
+          .select("account_name")
+          .eq("user_id", authData.user.id)
+          .maybeSingle(),
       ]);
 
       if (!active) return;
       if (profileResult.error || !profileResult.data) {
-        setError("No se pudo cargar la cuenta del profesor.");
+        setError("No se pudo cargar tu perfil de Creator.");
         setLoading(false);
         return;
       }
 
-      const nextProfile = profileResult.data as TeacherProfile;
+      const nextProfile = {
+        ...profileResult.data,
+        account_name: communityProfileResult.data?.account_name ?? null,
+      } as TeacherProfile;
+
       setProfile(nextProfile);
-      setName(nextProfile.full_name ?? "");
-      setBio(nextProfile.profile_bio ?? "");
+      setNameDraft(nextProfile.full_name ?? "");
+      setBioDraft(nextProfile.profile_bio ?? "");
 
       const statsRow = Array.isArray(statsResult.data) ? statsResult.data[0] : null;
       if (!statsResult.error && statsRow) {
@@ -105,163 +125,291 @@ export default function CreatorTeacherProfile() {
     return () => { active = false; };
   }, []);
 
-  async function saveProfile() {
-    if (saving || name.trim().length < 2 || name.trim().length > 60 || bio.trim().length > 280) return;
-    setSaving(true);
+  async function saveProfileField(field: "name" | "bio") {
+    if (!profile || savingField) return;
+    const nextName = field === "name" ? nameDraft.trim() : (profile.full_name ?? "").trim();
+    const nextBio = field === "bio" ? bioDraft.trim() : (profile.profile_bio ?? "").trim();
+
+    if (nextName.length < 2 || nextName.length > 60) {
+      setError("El nombre debe tener entre 2 y 60 caracteres.");
+      return;
+    }
+    if (nextBio.length > 280) {
+      setError("La descripción admite máximo 280 caracteres.");
+      return;
+    }
+
+    setSavingField(field);
     setError("");
-    setSuccess("");
+    setNotice("");
 
     const { data, error: saveError } = await supabase.rpc("update_my_creator_profile", {
-      p_full_name: name.trim(),
-      p_profile_bio: bio.trim(),
+      p_full_name: nextName,
+      p_profile_bio: nextBio,
     });
 
     if (saveError || data !== true) {
-      setError(saveError?.message.includes("creator_name_length_invalid")
-        ? "El nombre debe tener entre 2 y 60 caracteres."
-        : "No se pudieron guardar los datos del profesor.");
-      setSaving(false);
+      setError(field === "name" ? "No se pudo actualizar el nombre." : "No se pudo actualizar la descripción.");
+      setSavingField(null);
       return;
     }
 
     setProfile((current) => current ? {
       ...current,
-      full_name: name.trim(),
-      profile_bio: bio.trim(),
+      full_name: nextName,
+      profile_bio: nextBio,
     } : current);
-    setEditing(false);
-    setSuccess("Perfil actualizado.");
+    if (field === "name") setEditingName(false);
+    else setEditingBio(false);
+    setNotice(field === "name" ? "Nombre actualizado." : "Descripción actualizada.");
     window.dispatchEvent(new Event("peakscore-profile-updated"));
-    setSaving(false);
+    setSavingField(null);
   }
 
-  async function uploadAvatar(event: ChangeEvent<HTMLInputElement>) {
+  function openAssetMenu(event: MouseEvent<HTMLElement>, kind: "avatar" | "banner") {
+    event.preventDefault();
+    const width = 220;
+    const height = kind === "avatar" ? 112 : 112;
+    setAssetMenu({
+      kind,
+      x: Math.max(10, Math.min(event.clientX, window.innerWidth - width - 10)),
+      y: Math.max(10, Math.min(event.clientY, window.innerHeight - height - 10)),
+    });
+  }
+
+  async function uploadAsset(kind: "avatar" | "banner", event: ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0] ?? null;
     event.target.value = "";
-    if (!file || uploadingAvatar) return;
+    setAssetMenu(null);
+    if (!file || uploadingAsset || deletingAsset) return;
 
     if (!["image/png", "image/jpeg", "image/webp"].includes(file.type) || file.size <= 0 || file.size > 8 * 1024 * 1024) {
-      setError("La foto debe ser PNG, JPG o WebP y pesar máximo 8 MB.");
+      setError("La imagen debe ser PNG, JPG o WebP y pesar máximo 8 MB.");
       return;
     }
 
-    setUploadingAvatar(true);
+    setUploadingAsset(kind);
     setError("");
-    setSuccess("");
+    setNotice("");
     try {
       const form = new FormData();
-      form.append("asset_type", "avatar");
+      form.append("asset_type", kind);
       form.append("file", file);
       const response = await fetch("/api/profile/assets", { method: "POST", body: form });
       const result = await response.json().catch(() => null);
       if (!response.ok || !result?.assetUrl) {
-        throw new Error(result?.error || "No se pudo actualizar la foto de perfil.");
+        throw new Error(result?.error || "No se pudo actualizar la imagen.");
       }
-      setProfile((current) => current ? { ...current, avatar_url: result.assetUrl } : current);
+
+      setProfile((current) => current ? {
+        ...current,
+        ...(kind === "avatar" ? { avatar_url: result.assetUrl } : { profile_banner_url: result.assetUrl }),
+      } : current);
+      setNotice(kind === "avatar" ? "Foto de perfil actualizada." : "Banner actualizado.");
       window.dispatchEvent(new Event("peakscore-profile-updated"));
-      setSuccess("Foto de perfil actualizada.");
     } catch (uploadError) {
-      setError(uploadError instanceof Error ? uploadError.message : "No se pudo actualizar la foto.");
+      setError(uploadError instanceof Error ? uploadError.message : "No se pudo actualizar la imagen.");
     } finally {
-      setUploadingAvatar(false);
+      setUploadingAsset(null);
+    }
+  }
+
+  async function removeAsset(kind: "avatar" | "banner") {
+    if (!profile || deletingAsset || uploadingAsset) return;
+    setAssetMenu(null);
+    setDeletingAsset(kind);
+    setError("");
+    setNotice("");
+    try {
+      const response = await fetch("/api/profile/assets", {
+        method: "DELETE",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ asset_type: kind }),
+      });
+      const result = await response.json().catch(() => null);
+      if (!response.ok || result?.success !== true) {
+        throw new Error(result?.error || "No se pudo eliminar la imagen.");
+      }
+
+      setProfile((current) => current ? {
+        ...current,
+        ...(kind === "avatar" ? { avatar_url: null } : { profile_banner_url: null }),
+      } : current);
+      setNotice(kind === "avatar" ? "Foto de perfil eliminada." : "Banner eliminado.");
+      window.dispatchEvent(new Event("peakscore-profile-updated"));
+    } catch (removeError) {
+      setError(removeError instanceof Error ? removeError.message : "No se pudo eliminar la imagen.");
+    } finally {
+      setDeletingAsset(null);
+    }
+  }
+
+  function handleNameKeyDown(event: KeyboardEvent<HTMLInputElement>) {
+    if (event.key === "Enter") {
+      event.preventDefault();
+      void saveProfileField("name");
+    } else if (event.key === "Escape") {
+      setNameDraft(profile?.full_name ?? "");
+      setEditingName(false);
     }
   }
 
   const displayName = profile?.full_name?.trim() || "Profesor PeakScore";
+  const handle = publicHandle(profile);
+  const assetBusy = Boolean(uploadingAsset || deletingAsset);
 
   return (
-    <section className="overflow-hidden rounded-[22px] border border-[#303030] bg-[#0d0d0d]" aria-labelledby="creator-teacher-profile-title">
-      <div className="flex flex-col gap-5 p-4 sm:p-6 lg:flex-row lg:items-center">
-        <div className="flex min-w-0 flex-1 items-center gap-4">
-          <div className="relative h-[76px] w-[76px] shrink-0 overflow-hidden rounded-full border border-[#454545] bg-[#202020]">
-            {profile?.avatar_url ? (
-              <img src={profile.avatar_url} alt={displayName} className="h-full w-full object-cover" />
-            ) : (
-              <span className="flex h-full w-full items-center justify-center text-2xl font-black text-white/75">{displayName.charAt(0).toUpperCase()}</span>
-            )}
-            {editing && (
-              <>
-                <button type="button" onClick={() => avatarInputRef.current?.click()} disabled={uploadingAvatar} aria-label="Cambiar foto de perfil" className="absolute inset-0 flex items-center justify-center bg-black/65 text-white transition hover:bg-black/75 disabled:opacity-60">
-                  {uploadingAvatar ? <LoaderCircle className="h-5 w-5 animate-spin" /> : <Camera className="h-5 w-5" />}
-                </button>
-                <input ref={avatarInputRef} type="file" accept="image/png,image/jpeg,image/webp" onChange={(event) => void uploadAvatar(event)} className="sr-only" />
-              </>
-            )}
-          </div>
+    <section className="mb-8 overflow-hidden rounded-[24px] border border-[#2d2d2d] bg-[#0c0c0c]" aria-labelledby="creator-teacher-profile-title">
+      <div
+        className="relative aspect-[5/1] min-h-[118px] max-h-[245px] w-full cursor-context-menu overflow-hidden bg-[radial-gradient(ellipse_at_50%_0%,#303030_0%,#171717_48%,#090909_100%)] sm:aspect-[6/1]"
+        onContextMenu={(event) => openAssetMenu(event, "banner")}
+        aria-label="Banner del canal. Clic derecho para cambiarlo."
+      >
+        {profile?.profile_banner_url && (
+          <img
+            src={profile.profile_banner_url}
+            alt="Banner del canal"
+            className="absolute inset-0 h-full w-full object-cover"
+          />
+        )}
+        <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/35 via-transparent to-black/10" />
+        {!profile?.profile_banner_url && (
+          <div className="pointer-events-none absolute inset-x-0 bottom-0 h-px bg-gradient-to-r from-transparent via-white/15 to-transparent" />
+        )}
+        <span className="sr-only">Clic derecho para subir el banner del canal{profile?.profile_banner_url ? " o eliminarlo" : ""}.</span>
+      </div>
 
-          <div className="min-w-0 flex-1">
-            <h1 id="creator-teacher-profile-title" className="mt-1 truncate text-xl font-extrabold tracking-[-.03em] text-white sm:text-2xl">
-              {loading ? "Cargando perfil..." : displayName}
-            </h1>
-            <p className="mt-1 truncate text-xs text-[#929a94]">{profile?.email || "Tu espacio de creación en PeakScore"}</p>
-            <p className="mt-1 text-[10px] text-[#6f7971]">{formatMemberSince(profile?.created_at ?? null)}</p>
-          </div>
-        </div>
-
-        <div className="flex shrink-0 flex-wrap items-center gap-2">
-          {editing ? (
-            <>
-              <button type="button" onClick={() => { setName(profile?.full_name ?? ""); setBio(profile?.profile_bio ?? ""); setEditing(false); setError(""); }} disabled={saving} className="inline-flex h-10 items-center justify-center gap-2 rounded-full border border-[#3a3a3a] px-4 text-xs font-semibold text-[#c2c8c3] transition hover:bg-white/[.06] disabled:opacity-50">
-                <X className="h-3.5 w-3.5" /> Cancelar
-              </button>
-              <button type="button" onClick={() => void saveProfile()} disabled={saving || name.trim().length < 2 || name.trim().length > 60 || bio.trim().length > 280} className="inline-flex h-10 items-center justify-center gap-2 rounded-full bg-white px-5 text-xs font-extrabold text-[#111] transition hover:bg-[#e5e5e5] disabled:cursor-not-allowed disabled:opacity-40">
-                {saving ? <LoaderCircle className="h-3.5 w-3.5 animate-spin" /> : <Check className="h-3.5 w-3.5" />}
-                Guardar perfil
-              </button>
-            </>
+      <div className="flex flex-col gap-5 px-5 pb-6 pt-5 sm:px-8 sm:pb-7 lg:flex-row lg:items-start lg:gap-7">
+        <div
+          className="relative -mt-1 h-[112px] w-[112px] shrink-0 cursor-context-menu overflow-hidden rounded-full border border-[#454545] bg-[#202020] shadow-[0_7px_24px_rgba(0,0,0,.35)] sm:h-[148px] sm:w-[148px] lg:-mt-2"
+          onContextMenu={(event) => openAssetMenu(event, "avatar")}
+          aria-label="Foto de perfil. Clic derecho para cambiarla."
+        >
+          {profile?.avatar_url ? (
+            <img src={profile.avatar_url} alt={displayName} className="h-full w-full object-cover" />
           ) : (
-            <button type="button" onClick={() => { setEditing(true); setError(""); setSuccess(""); }} className="inline-flex h-10 items-center justify-center gap-2 rounded-full border border-[#454545] px-5 text-xs font-bold text-white transition hover:bg-white/[.07]">
-              <Pencil className="h-3.5 w-3.5" /> Editar perfil
-            </button>
+            <span className="flex h-full w-full items-center justify-center text-4xl font-black text-white/75">{displayName.charAt(0).toUpperCase()}</span>
+          )}
+          {(uploadingAsset === "avatar" || deletingAsset === "avatar") && (
+            <span className="absolute inset-0 flex items-center justify-center bg-black/65">
+              <LoaderCircle className="h-6 w-6 animate-spin text-white" />
+            </span>
           )}
         </div>
+
+        <div className="min-w-0 flex-1">
+          <div className="flex flex-wrap items-center gap-2">
+            {editingName ? (
+              <div className="flex min-w-0 flex-1 items-center gap-2">
+                <input
+                  autoFocus
+                  value={nameDraft}
+                  onChange={(event) => setNameDraft(event.target.value.slice(0, 60))}
+                  onKeyDown={handleNameKeyDown}
+                  maxLength={60}
+                  aria-label="Nombre del canal"
+                  className="h-11 min-w-0 flex-1 border-b border-[#6b7b70] bg-transparent text-2xl font-extrabold text-white outline-none sm:text-3xl"
+                />
+                <button type="button" onClick={() => void saveProfileField("name")} disabled={Boolean(savingField)} aria-label="Guardar nombre" className="inline-flex size-9 items-center justify-center rounded-full bg-white text-black disabled:opacity-50">
+                  {savingField === "name" ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <Check className="h-4 w-4" />}
+                </button>
+                <button type="button" onClick={() => { setNameDraft(profile?.full_name ?? ""); setEditingName(false); }} disabled={Boolean(savingField)} aria-label="Cancelar nombre" className="inline-flex size-9 items-center justify-center rounded-full border border-[#444] text-[#c7cec8] disabled:opacity-50">
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
+            ) : (
+              <button
+                type="button"
+                onClick={() => { setNameDraft(profile?.full_name ?? ""); setEditingName(true); setNotice(""); setError(""); }}
+                className="group inline-flex min-w-0 max-w-full items-center gap-2 text-left"
+                title="Haz clic para cambiar el nombre"
+              >
+                <h1 id="creator-teacher-profile-title" className="truncate text-[28px] font-extrabold tracking-[-.04em] text-white sm:text-[36px]">{loading ? "Cargando perfil..." : displayName}</h1>
+                <Pencil className="h-4 w-4 shrink-0 text-[#707970] opacity-0 transition group-hover:opacity-100" />
+              </button>
+            )}
+          </div>
+
+          <p className="mt-1 text-xs font-semibold text-[#d9dfda]">{handle}</p>
+          <p className="mt-2 text-xs text-[#9ca69e]">
+            {formatCount(stats.followers)} suscriptores · {formatCount(stats.published_courses)} videos
+          </p>
+
+          <div className="mt-3">
+            {editingBio ? (
+              <div className="max-w-[760px]">
+                <textarea
+                  autoFocus
+                  value={bioDraft}
+                  onChange={(event) => setBioDraft(event.target.value.slice(0, 280))}
+                  maxLength={280}
+                  rows={3}
+                  aria-label="Descripción del canal"
+                  className="w-full resize-y rounded-xl border border-[#3a3a3a] bg-[#151515] px-3 py-2.5 text-sm leading-6 text-white outline-none focus:border-[#858f87]"
+                />
+                <div className="mt-2 flex items-center justify-between gap-3">
+                  <span className="text-[10px] text-[#747e76]">{bioDraft.length}/280</span>
+                  <div className="flex items-center gap-2">
+                    <button type="button" onClick={() => { setBioDraft(profile?.profile_bio ?? ""); setEditingBio(false); }} disabled={Boolean(savingField)} className="rounded-full px-3 py-2 text-xs font-semibold text-[#b1bab3] hover:bg-white/[.06]">Cancelar</button>
+                    <button type="button" onClick={() => void saveProfileField("bio")} disabled={Boolean(savingField)} className="inline-flex h-9 items-center justify-center rounded-full bg-white px-4 text-xs font-bold text-black disabled:opacity-50">
+                      {savingField === "bio" ? <LoaderCircle className="h-4 w-4 animate-spin" /> : "Guardar descripción"}
+                    </button>
+                  </div>
+                </div>
+              </div>
+            ) : (
+              <button type="button" onClick={() => { setBioDraft(profile?.profile_bio ?? ""); setEditingBio(true); setNotice(""); setError(""); }} className="group max-w-[760px] text-left">
+                <span className="block text-sm leading-6 text-[#c2c8c3]">
+                  {profile?.profile_bio?.trim() || "Añade una descripción para contarles a tus estudiantes quién eres y qué enseñas."}
+                </span>
+                <span className="mt-1 inline-flex items-center gap-1 text-[10px] font-semibold text-[#79857c] opacity-0 transition group-hover:opacity-100">
+                  <Pencil className="h-3 w-3" /> Editar descripción
+                </span>
+              </button>
+            )}
+          </div>
+
+          <div className="mt-5 flex flex-wrap items-center gap-2">
+            <Link href="/profesor/contenido" className="inline-flex h-10 items-center gap-2 rounded-full bg-white px-5 text-xs font-extrabold text-black transition hover:bg-[#e8e8e8]">
+              <Video className="h-4 w-4" /> Administrar videos
+            </Link>
+            <Link href="/profesor/contenido?tipo=material" className="inline-flex h-10 items-center gap-2 rounded-full border border-[#444] px-5 text-xs font-bold text-[#e5e9e5] transition hover:bg-white/[.07]">
+              <BookOpen className="h-4 w-4" /> Administrar material
+            </Link>
+          </div>
+        </div>
       </div>
 
-      {editing ? (
-        <div className="grid gap-4 border-t border-[#292929] px-4 py-5 sm:grid-cols-2 sm:px-6">
-          <div>
-            <label htmlFor="creator-teacher-name" className="mb-2 block text-xs font-bold text-[#cbd2cc]">Nombre público</label>
-            <input id="creator-teacher-name" value={name} onChange={(event) => setName(event.target.value.slice(0, 60))} maxLength={60} className="h-11 w-full rounded-lg border border-[#3c3c3c] bg-[#151515] px-3 text-sm text-white outline-none transition focus:border-[#878f89]" />
-            <p className="mt-1 text-right text-[10px] text-[#778078]">{name.length}/60</p>
-          </div>
-          <div>
-            <label htmlFor="creator-teacher-bio" className="mb-2 block text-xs font-bold text-[#cbd2cc]">Descripción del profesor</label>
-            <textarea id="creator-teacher-bio" value={bio} onChange={(event) => setBio(event.target.value.slice(0, 280))} maxLength={280} rows={3} placeholder="Cuenta qué enseñas y cómo ayudas a preparar Saber 11..." className="min-h-[88px] w-full resize-y rounded-lg border border-[#3c3c3c] bg-[#151515] px-3 py-2.5 text-sm leading-5 text-white outline-none transition focus:border-[#878f89]" />
-            <p className="mt-1 text-right text-[10px] text-[#778078]">{bio.length}/280</p>
-          </div>
-          <p className="text-[10px] text-[#79827b] sm:col-span-2">La foto se cambia desde el botón de cámara sobre tu avatar. El correo se mantiene vinculado a tu cuenta de acceso.</p>
-        </div>
-      ) : (
-        <div className="border-t border-[#292929] px-4 py-4 sm:px-6">
-          <p className="text-sm leading-6 text-[#c0c7c1]">{profile?.profile_bio?.trim() || "Aún no has añadido una descripción. Edita tu perfil para contarles a los estudiantes quién eres y qué enseñas."}</p>
+      {(error || notice) && (
+        <div className="border-t border-[#2b2b2b] px-5 py-3 sm:px-8">
+          {error && <p role="alert" className="text-xs text-[#e89b9b]">{error}</p>}
+          {notice && <p role="status" className="text-xs text-[#a9d3b0]">{notice}</p>}
         </div>
       )}
 
-      {(error || success) && (
-        <div className="border-t border-[#292929] px-4 py-3 sm:px-6">
-          {error && <p role="alert" className="text-xs text-[#ef9d9d]">{error}</p>}
-          {success && <p role="status" className="text-xs text-[#a9d3b0]">{success}</p>}
+      <input ref={avatarInputRef} type="file" accept="image/png,image/jpeg,image/webp" onChange={(event) => void uploadAsset("avatar", event)} className="sr-only" />
+      <input ref={bannerInputRef} type="file" accept="image/png,image/jpeg,image/webp" onChange={(event) => void uploadAsset("banner", event)} className="sr-only" />
+
+      {assetMenu && (
+        <div className="fixed inset-0 z-[10200]" onClick={() => setAssetMenu(null)} onContextMenu={(event) => { event.preventDefault(); setAssetMenu(null); }}>
+          <div
+            role="menu"
+            aria-label={assetMenu.kind === "avatar" ? "Opciones de foto de perfil" : "Opciones de banner"}
+            className="fixed w-[220px] overflow-hidden rounded-xl border border-[#3b3b3b] bg-[#171717] py-1.5 text-white shadow-[0_16px_45px_rgba(0,0,0,.65)]"
+            style={{ top: assetMenu.y, left: assetMenu.x }}
+            onClick={(event) => event.stopPropagation()}
+          >
+            <button type="button" role="menuitem" onClick={() => (assetMenu.kind === "avatar" ? avatarInputRef.current : bannerInputRef.current)?.click()} disabled={assetBusy} className="flex h-11 w-full items-center px-4 text-left text-xs font-semibold transition hover:bg-white/[.07] disabled:opacity-40">
+              {assetMenu.kind === "avatar" ? "Subir foto de perfil" : "Subir banner"}
+            </button>
+            {((assetMenu.kind === "avatar" && Boolean(profile?.avatar_url)) || (assetMenu.kind === "banner" && Boolean(profile?.profile_banner_url))) && (
+              <button type="button" role="menuitem" onClick={() => void removeAsset(assetMenu.kind)} disabled={assetBusy} className="flex h-11 w-full items-center border-t border-[#303030] px-4 text-left text-xs font-semibold text-[#e68d8d] transition hover:bg-[#351f1f] disabled:opacity-40">
+                {assetMenu.kind === "avatar" ? "Eliminar foto de perfil" : "Eliminar banner"}
+              </button>
+            )}
+          </div>
         </div>
       )}
-
-      <div className="grid grid-cols-2 border-t border-[#292929] sm:grid-cols-4">
-        <div className="border-b border-r border-[#292929] px-4 py-3.5 sm:border-b-0 sm:px-5">
-          <p className="text-[10px] font-semibold text-[#879189]">Cursos publicados</p>
-          <p className="mt-1.5 text-xl font-extrabold tabular-nums text-white">{formatCount(stats.published_courses)}</p>
-        </div>
-        <div className="border-b border-[#292929] px-4 py-3.5 sm:border-b-0 sm:border-r sm:px-5">
-          <p className="text-[10px] font-semibold text-[#879189]">Materiales</p>
-          <p className="mt-1.5 text-xl font-extrabold tabular-nums text-white">{formatCount(stats.published_materials)}</p>
-        </div>
-        <div className="border-r border-[#292929] px-4 py-3.5 sm:px-5">
-          <p className="text-[10px] font-semibold text-[#879189]">Visualizaciones</p>
-          <p className="mt-1.5 text-xl font-extrabold tabular-nums text-white">{formatCount(stats.total_views)}</p>
-        </div>
-        <div className="px-4 py-3.5 sm:px-5">
-          <p className="text-[10px] font-semibold text-[#879189]">Seguidores</p>
-          <p className="mt-1.5 text-xl font-extrabold tabular-nums text-white">{formatCount(stats.followers)}</p>
-        </div>
-      </div>
     </section>
   );
 }

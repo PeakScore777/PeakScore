@@ -7,10 +7,14 @@ export const metadata = {
   description: "Gestiona los cursos y materiales que publicas en PeakScore.",
 };
 
-export default async function CreatorChannelContentPage() {
-  const supabase = await createClient();
+export default async function CreatorChannelContentPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ tipo?: string }>;
+}) {
+  const [{ tipo }, supabase] = await Promise.all([searchParams, createClient()]);
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) redirect("/login");
 
-  return <CreatorChannelContent />;
+  return <CreatorChannelContent initialFilter={tipo === "material" ? "material" : "all"} />;
 }

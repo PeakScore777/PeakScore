@@ -1,10 +1,10 @@
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
-import CreatorStudioHome from "@/components/creator/CreatorStudioHome";
+import CreatorChannelPage from "@/components/creator/CreatorChannelPage";
 
 export const metadata = {
-  title: "Creator Studio | PeakScore",
-  description: "Crea cursos y comparte tus clases en PeakScore.",
+  title: "Creator | PeakScore",
+  description: "Tu canal de vídeos y materiales en PeakScore.",
 };
 
 export default async function CreatorStudioPage() {
@@ -12,5 +12,5 @@ export default async function CreatorStudioPage() {
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) redirect("/login");
 
-  return <CreatorStudioHome />;
+  return <CreatorChannelPage />;
 }

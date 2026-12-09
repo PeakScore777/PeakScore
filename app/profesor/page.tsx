@@ -32,26 +32,15 @@ async function loadCreatorProfile(): Promise<{
   if (claimsError || typeof userId !== "string" || !userId) return null;
 
   try {
-    const [profileResult, communityProfileResult] = await Promise.all([
-      supabase
-        .from("profiles")
-        .select("full_name,email,avatar_url,profile_banner_url,profile_bio,created_at")
-        .eq("id", userId)
-        .maybeSingle()
-        .abortSignal(AbortSignal.timeout(1200)),
-      supabase
-        .from("community_member_profiles")
-        .select("account_name")
-        .eq("user_id", userId)
-        .maybeSingle()
-        .abortSignal(AbortSignal.timeout(1200)),
-    ]);
+    const { data: profileRow } = await supabase
+      .from("profiles")
+      .select("full_name,email,avatar_url,profile_banner_url,profile_bio,created_at")
+      .eq("id", userId)
+      .maybeSingle()
+      .abortSignal(AbortSignal.timeout(1200));
 
-    const profile = profileResult.data
-      ? {
-          ...profileResult.data,
-          account_name: communityProfileResult.data?.account_name ?? null,
-        } as CreatorTeacherProfileData
+    const profile = profileRow
+      ? { ...profileRow, account_name: null } as CreatorTeacherProfileData
       : null;
 
     return { userId, profile };

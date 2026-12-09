@@ -69,5 +69,5 @@ test("los botones administran vídeos y material desde la lista de publicaciones
   assert.match(manager, /initialFilter = "all"/);
   assert.match(manager, /requestAnimationFrame\(\(\) => \{/);
   assert.match(videos, /requestAnimationFrame\(\(\) => \{/);
-  assert.match(profile, /<Image[\s\S]*?profile\.profile_banner_url/);
+  assert.match(profile, /<Image[\s\S]*?profile\?\.profile_banner_url/);
 });

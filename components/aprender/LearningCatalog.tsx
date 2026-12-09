@@ -115,6 +115,7 @@ type ExplorerContent = {
 
 type ExplorerCardItem = ExplorerContent & {
   thumbnailUrl: string | null;
+  fallbackVideoUrl: string | null;
 };
 
 const EXPLORER_PAGE_SIZE = 24;
@@ -126,12 +127,40 @@ async function resolveExplorerCards(rows: ExplorerContent[]): Promise<ExplorerCa
       .map((asset) => ({ contentId: item.id, assetType: asset.asset_type, objectPath: asset.object_path })),
   );
 
-  // Public catalogue thumbnails use stable object URLs, so browser and CDN
-  // caches survive refreshes. The source videos remain in the private bucket
-  // and are signed only when a viewer opens a publication.
+  const assetsByContent = new Map<string, typeof uploadedAssets>();
+  uploadedAssets.forEach((asset) => {
+    const list = assetsByContent.get(asset.contentId) ?? [];
+    list.push(asset);
+    assetsByContent.set(asset.contentId, list);
+  });
+
+  // Only sign the private video when a published item has no saved poster.
+  // New/healthy cards never request a video during catalogue loading.
+  const missingPosterVideoPaths = rows.flatMap((item) => {
+    const assets = assetsByContent.get(item.id) ?? [];
+    const hasThumbnail = assets.some((asset) => asset.assetType === "thumbnail");
+    if (hasThumbnail) return [];
+    const video = assets.find((asset) => asset.assetType === "course_video");
+    return video ? [video.objectPath] : [];
+  });
+  const uniqueVideoPaths = Array.from(new Set(missingPosterVideoPaths));
+  const signedVideoByPath = new Map<string, string>();
+
+  if (uniqueVideoPaths.length > 0) {
+    const { data: signedVideos } = await supabase
+      .storage
+      .from("creator-content")
+      .createSignedUrls(uniqueVideoPaths, 60 * 60);
+
+    (signedVideos ?? []).forEach((asset) => {
+      if (asset.path && asset.signedUrl) signedVideoByPath.set(asset.path, asset.signedUrl);
+    });
+  }
+
   return rows.map((item) => {
-    const assets = uploadedAssets.filter((asset) => asset.contentId === item.id);
+    const assets = assetsByContent.get(item.id) ?? [];
     const thumbnail = assets.find((asset) => asset.assetType === "thumbnail");
+    const courseVideo = assets.find((asset) => asset.assetType === "course_video");
     const thumbnailUrl = thumbnail
       ? supabase.storage.from("creator-public-thumbnails").getPublicUrl(thumbnail.objectPath).data.publicUrl
       : null;
@@ -139,6 +168,9 @@ async function resolveExplorerCards(rows: ExplorerContent[]): Promise<ExplorerCa
     return {
       ...item,
       thumbnailUrl,
+      fallbackVideoUrl: !thumbnail && courseVideo
+        ? signedVideoByPath.get(courseVideo.objectPath) ?? null
+        : null,
     };
   });
 }
@@ -147,26 +179,149 @@ function ExplorerCardThumbnail({
   title,
   subject,
   thumbnailUrl,
+  fallbackVideoUrl,
   prioritize,
 }: {
   title: string;
   subject: string;
   thumbnailUrl: string | null;
+  fallbackVideoUrl: string | null;
   prioritize: boolean;
 }) {
   const [imageLoaded, setImageLoaded] = useState(false);
   const [imageFailed, setImageFailed] = useState(false);
   const [showLoader, setShowLoader] = useState(true);
+  const [generatedPosterUrl, setGeneratedPosterUrl] = useState<string | null>(null);
+  const posterAttemptedRef = useRef(false);
+  const containerRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     setImageLoaded(false);
     setImageFailed(false);
     setShowLoader(true);
+    setGeneratedPosterUrl(null);
+    posterAttemptedRef.current = false;
 
     // Never hold the card on a spinner for more than one second.
     const timeoutId = window.setTimeout(() => setShowLoader(false), 1000);
     return () => window.clearTimeout(timeoutId);
-  }, [thumbnailUrl]);
+  }, [thumbnailUrl, fallbackVideoUrl]);
+
+  useEffect(() => {
+    if (thumbnailUrl || !fallbackVideoUrl || posterAttemptedRef.current) return;
+
+    let cancelled = false;
+    let objectUrl: string | null = null;
+    const container = containerRef.current;
+    if (!container) return;
+
+    const cacheKey = "ps-explorer-poster-v1:" + fallbackVideoUrl.split("?")[0];
+    try {
+      const cachedPoster = window.localStorage.getItem(cacheKey);
+      if (cachedPoster?.startsWith("data:image/")) {
+        setGeneratedPosterUrl(cachedPoster);
+        setImageLoaded(true);
+        setShowLoader(false);
+        posterAttemptedRef.current = true;
+        return;
+      }
+    } catch {
+      // Storage may be disabled; poster generation still works for this visit.
+    }
+
+    const observer = new IntersectionObserver((entries) => {
+      if (!entries.some((entry) => entry.isIntersecting) || posterAttemptedRef.current) return;
+      posterAttemptedRef.current = true;
+      observer.disconnect();
+
+      void (async () => {
+        const video = document.createElement("video");
+        video.crossOrigin = "anonymous";
+        video.preload = "metadata";
+        video.muted = true;
+        video.playsInline = true;
+
+        const waitFor = (eventName: string, timeoutMs = 10000) => new Promise<void>((resolve, reject) => {
+          const timeout = window.setTimeout(() => {
+            cleanup();
+            reject(new Error("Video poster timeout"));
+          }, timeoutMs);
+          const cleanup = () => {
+            window.clearTimeout(timeout);
+            video.removeEventListener(eventName, onReady);
+            video.removeEventListener("error", onError);
+          };
+          const onReady = () => { cleanup(); resolve(); };
+          const onError = () => { cleanup(); reject(new Error("Video poster could not load")); };
+          video.addEventListener(eventName, onReady, { once: true });
+          video.addEventListener("error", onError, { once: true });
+        });
+
+        try {
+          video.src = fallbackVideoUrl;
+          video.load();
+          if (video.readyState < HTMLMediaElement.HAVE_METADATA) {
+            await waitFor("loadedmetadata");
+          }
+          if (cancelled || !Number.isFinite(video.duration) || video.duration <= 0) return;
+
+          const targetTime = Math.min(
+            Math.max(video.duration * 0.2, 0.25),
+            Math.max(video.duration - 0.1, 0.25),
+          );
+          const seeked = waitFor("seeked");
+          video.currentTime = targetTime;
+          await seeked;
+          if (video.readyState < HTMLMediaElement.HAVE_CURRENT_DATA) {
+            await waitFor("loadeddata");
+          }
+          if (cancelled || !video.videoWidth || !video.videoHeight) return;
+
+          const scale = Math.min(1, 640 / video.videoWidth);
+          const canvas = document.createElement("canvas");
+          canvas.width = Math.max(1, Math.round(video.videoWidth * scale));
+          canvas.height = Math.max(1, Math.round(video.videoHeight * scale));
+          const context = canvas.getContext("2d");
+          if (!context) return;
+          context.drawImage(video, 0, 0, canvas.width, canvas.height);
+
+          const blob = await new Promise<Blob | null>((resolve) => {
+            canvas.toBlob(resolve, "image/jpeg", 0.72);
+          });
+          if (cancelled || !blob) return;
+
+          objectUrl = URL.createObjectURL(blob);
+          setGeneratedPosterUrl(objectUrl);
+          setImageLoaded(true);
+          setShowLoader(false);
+
+          try {
+            const reader = new FileReader();
+            reader.onload = () => {
+              if (typeof reader.result !== "string" || cancelled) return;
+              try { window.localStorage.setItem(cacheKey, reader.result); } catch { /* quota/permissions */ }
+            };
+            reader.readAsDataURL(blob);
+          } catch {
+            // Keep the in-memory object URL for this visit.
+          }
+        } catch {
+          // The card keeps its clean fallback instead of blocking the catalogue.
+        } finally {
+          video.pause();
+          video.removeAttribute("src");
+          video.load();
+        }
+      })();
+    }, { rootMargin: "180px 0px" });
+
+    observer.observe(container);
+    return () => {
+      cancelled = true;
+      observer.disconnect();
+      if (objectUrl) URL.revokeObjectURL(objectUrl);
+    };
+  }, [thumbnailUrl, fallbackVideoUrl]);
 
   function handleImageLoaded() {
     setImageLoaded(true);
@@ -183,11 +338,12 @@ function ExplorerCardThumbnail({
     <div
       role="img"
       aria-label={subject + ": " + title}
+      ref={containerRef}
       className="group/thumbnail relative aspect-video overflow-hidden rounded-[24px] bg-[#111714]"
     >
-      {thumbnailUrl && !imageFailed && (
+      {(thumbnailUrl || generatedPosterUrl) && !imageFailed && (
         <Image
-          src={thumbnailUrl}
+          src={thumbnailUrl || generatedPosterUrl || ""}
           alt=""
           fill
           sizes="(min-width: 1280px) 33vw, (min-width: 640px) 50vw, 100vw"
@@ -389,6 +545,7 @@ function LearningExplorerSection() {
                 title={item.title}
                 subject={item.subject}
                 thumbnailUrl={item.thumbnailUrl}
+                fallbackVideoUrl={item.fallbackVideoUrl}
                 prioritize={index < 3}
               />
             </Link>

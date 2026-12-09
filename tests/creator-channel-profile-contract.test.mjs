@@ -48,7 +48,7 @@ test("la página del canal muestra vídeos recientes y materiales populares", ()
   assert.match(videos, /Popular/);
   assert.match(videos, /item\.content_type === "course"/);
   assert.match(videos, /item\.content_type === "material"/);
-  assert.match(videos, /typedMetrics as Array<\{/);
+  assert.match(videos, /const typedMetrics = \(metricRows \?\? \[\]\) as Array<\{/);
   assert.match(videos, /content_id: string/);
   assert.ok(videos.includes("view_count: number | string | null"));
   assert.match(videos, /\/explorador\//);

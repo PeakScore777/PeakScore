@@ -2,7 +2,7 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { ChevronRight, FileText, X } from "lucide-react";
 import { ModularCubeLoader } from "@/components/loading-ui/modular-cube-loader";
 import { supabase } from "@/lib/supabase/browser";
@@ -47,17 +47,89 @@ type CreatorContentAccess = "free" | "premium";
 const ITEMS_PER_CAROUSEL_PAGE = 5;
 const CAROUSEL_ARROW_THRESHOLD = ITEMS_PER_CAROUSEL_PAGE;
 
-function ChannelNextCard({ label, onClick }: { label: string; onClick: () => void }) {
+function ChannelCarousel({
+  label,
+  children,
+  hasMore,
+  loadingMore,
+  onLoadMore,
+}: {
+  label: string;
+  children: ReactNode;
+  hasMore: boolean;
+  loadingMore: boolean;
+  onLoadMore: () => void;
+}) {
+  const viewportRef = useRef<HTMLDivElement>(null);
+  const [canGoBack, setCanGoBack] = useState(false);
+  const [canGoForward, setCanGoForward] = useState(hasMore);
+  const pendingForwardRef = useRef(false);
+
+  const updateArrows = useCallback(() => {
+    const viewport = viewportRef.current;
+    if (!viewport) return;
+    setCanGoBack(viewport.scrollLeft > 3);
+    setCanGoForward(viewport.scrollLeft + viewport.clientWidth < viewport.scrollWidth - 3 || hasMore);
+  }, [hasMore]);
+
+  useEffect(() => {
+    const viewport = viewportRef.current;
+    if (!viewport) return;
+    const frame = window.requestAnimationFrame(() => {
+      if (pendingForwardRef.current) {
+        pendingForwardRef.current = false;
+        viewport.scrollBy({ left: viewport.clientWidth, behavior: "smooth" });
+      }
+      updateArrows();
+    });
+    const observer = typeof ResizeObserver !== "undefined" ? new ResizeObserver(updateArrows) : null;
+    observer?.observe(viewport);
+    return () => {
+      window.cancelAnimationFrame(frame);
+      observer?.disconnect();
+    };
+  }, [children, updateArrows]);
+
+  const move = (direction: -1 | 1) => {
+    const viewport = viewportRef.current;
+    if (!viewport) return;
+    if (direction > 0 && viewport.scrollLeft + viewport.clientWidth >= viewport.scrollWidth - 8) {
+      if (hasMore && !loadingMore) {
+        pendingForwardRef.current = true;
+        onLoadMore();
+      }
+      return;
+    }
+    viewport.scrollBy({ left: direction * viewport.clientWidth, behavior: "smooth" });
+  };
+
   return (
-    <button
-      type="button"
-      onClick={onClick}
-      aria-label={label}
-      style={{ top: "calc(50% - 4px)", right: "-7px" }}
-      className="absolute z-20 flex size-12 -translate-y-1/2 items-center justify-center rounded-full border border-[#454545] bg-[#1c1c1c] text-[#eef2ee] shadow-[0_4px_18px_rgba(0,0,0,0.45)] transition hover:bg-[#292929] hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#888888]"
-    >
-      <ChevronRight className="h-6 w-6" strokeWidth={2.5} />
-    </button>
+    <div className="relative">
+      <div
+        ref={viewportRef}
+        role="region"
+        aria-label={label}
+        onScroll={updateArrows}
+        className="flex snap-x snap-mandatory gap-3 overflow-x-auto scroll-smooth pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+      >
+        {children}
+      </div>
+      {canGoBack && (
+        <button type="button" aria-label={"Volver en " + label} onClick={() => move(-1)}
+          style={{ top: "calc(50% - 4px)", left: "-7px" }}
+          className="absolute z-20 flex size-12 -translate-y-1/2 items-center justify-center rounded-full border border-[#454545] bg-[#1c1c1c] text-[#eef2ee] shadow-[0_4px_18px_rgba(0,0,0,0.45)] transition hover:bg-[#292929] hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#888888]">
+          <ChevronRight className="h-6 w-6 rotate-180" strokeWidth={2.5} />
+        </button>
+      )}
+      {canGoForward && (
+        <button type="button" aria-label={"Ver más en " + label} onClick={() => move(1)}
+          disabled={loadingMore && pendingForwardRef.current}
+          style={{ top: "calc(50% - 4px)", right: "-7px" }}
+          className="absolute z-20 flex size-12 -translate-y-1/2 items-center justify-center rounded-full border border-[#454545] bg-[#1c1c1c] text-[#eef2ee] shadow-[0_4px_18px_rgba(0,0,0,0.45)] transition hover:bg-[#292929] hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#888888] disabled:cursor-wait disabled:opacity-60">
+          <ChevronRight className="h-6 w-6" strokeWidth={2.5} />
+        </button>
+      )}
+    </div>
   );
 }
 
@@ -724,6 +796,10 @@ export default function CreatorChannelVideos() {
   const [documentError, setDocumentError] = useState("");
   const [premiumMaterialError, setPremiumMaterialError] = useState("");
   const [mode, setMode] = useState<ChannelMode>("content");
+  const [documentPageLoading, setDocumentPageLoading] = useState(false);
+  const [premiumMaterialPageLoading, setPremiumMaterialPageLoading] = useState(false);
+  const [contentPageLoading, setContentPageLoading] = useState(false);
+  const [premiumContentPageLoading, setPremiumContentPageLoading] = useState(false);
   const [materialPage, setMaterialPage] = useState(1);
   const [materialPageCount, setMaterialPageCount] = useState(1);
   const [documentTotal, setDocumentTotal] = useState(0);
@@ -742,7 +818,7 @@ export default function CreatorChannelVideos() {
   const documentViewerScrollRef = useRef<HTMLDivElement>(null);
 
   const loadChannelItems = useCallback(async () => {
-    setLoading(true);
+    if (contentPage === 1) setLoading(true);
     setContentError("");
 
     const { data: claimsData, error: claimsError } = await supabase.auth.getClaims();
@@ -773,7 +849,7 @@ export default function CreatorChannelVideos() {
 
     try {
       const result = await fetchCreatorChannelVideos(userId, "free", contentPage);
-      setItems(result.items);
+      setItems((current) => contentPage > 1 ? [...current, ...result.items.filter((item) => !current.some((existing) => existing.id === item.id))] : result.items);
       setContentTotal(result.total);
       setContentPageCount(result.pageCount);
       setContentLoadingCount(result.visibleCount);
@@ -787,6 +863,7 @@ export default function CreatorChannelVideos() {
       setContentLoadingCount(0);
     } finally {
       setLoading(false);
+      setContentPageLoading(false);
     }
   }, [contentPage]);
 
@@ -804,7 +881,7 @@ export default function CreatorChannelVideos() {
     void fetchCreatorChannelVideos(ownerId, "premium", premiumContentPage)
       .then((result) => {
         if (cancelled) return;
-        setPremiumItems(result.items);
+        setPremiumItems((current) => premiumContentPage > 1 ? [...current, ...result.items.filter((item) => !current.some((existing) => existing.id === item.id))] : result.items);
         setPremiumContentTotal(result.total);
         setPremiumContentPageCount(result.pageCount);
         setPremiumContentLoadingCount(result.visibleCount);
@@ -820,7 +897,10 @@ export default function CreatorChannelVideos() {
         setPremiumContentLoadingCount(0);
       })
       .finally(() => {
-        if (!cancelled) setPremiumContentLoading(false);
+        if (!cancelled) {
+          setPremiumContentLoading(false);
+          setPremiumContentPageLoading(false);
+        }
       });
 
     return () => {
@@ -855,7 +935,8 @@ export default function CreatorChannelVideos() {
         const nextPageCount = totalDocuments > CAROUSEL_ARROW_THRESHOLD
           ? Math.ceil(totalDocuments / ITEMS_PER_CAROUSEL_PAGE)
           : 1;
-        setDocuments((data ?? []) as ChannelDocument[]);
+        const nextDocuments = (data ?? []) as ChannelDocument[];
+        setDocuments((current) => materialPage > 1 ? [...current, ...nextDocuments.filter((item) => !current.some((existing) => existing.id === item.id))] : nextDocuments);
         setDocumentTotal(totalDocuments);
         setMaterialPageCount(nextPageCount);
         if (materialPage > nextPageCount) setMaterialPage(nextPageCount);
@@ -868,7 +949,10 @@ export default function CreatorChannelVideos() {
           setMaterialPageCount(1);
         }
       } finally {
-        if (!cancelled) setDocumentLoading(false);
+        if (!cancelled) {
+          setDocumentLoading(false);
+          setDocumentPageLoading(false);
+        }
       }
     };
 
@@ -951,7 +1035,7 @@ export default function CreatorChannelVideos() {
             mime_type: asset.mime_type,
           }];
         });
-        setPremiumMaterials(publishedMaterials);
+        setPremiumMaterials((current) => premiumMaterialPage > 1 ? [...current, ...publishedMaterials.filter((item) => !current.some((existing) => existing.id === item.id))] : publishedMaterials);
       } catch (loadError) {
         if (!cancelled) {
           console.error("[CreatorChannelVideos] Could not load premium materials.", loadError);
@@ -961,7 +1045,10 @@ export default function CreatorChannelVideos() {
           setPremiumMaterialPageCount(1);
         }
       } finally {
-        if (!cancelled) setPremiumMaterialLoading(false);
+        if (!cancelled) {
+          setPremiumMaterialLoading(false);
+          setPremiumMaterialPageLoading(false);
+        }
       }
     };
 

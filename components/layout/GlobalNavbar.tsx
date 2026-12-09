@@ -1277,6 +1277,14 @@ export default function GlobalNavbar() {
                 >
                   <span>Juegos</span>
                 </MobileNavLink>
+                <MobileNavLink
+                  href="/aprender/mira-y-aprende"
+                  dark={isDark}
+                  active={isActivePath(pathname, "/aprender/mira-y-aprende")}
+                  onClick={closeMenus}
+                >
+                  <span>Mira y aprende</span>
+                </MobileNavLink>
               </section>
 
               <section className="global-navbar-mobile-drawer-section" aria-label="Práctica">

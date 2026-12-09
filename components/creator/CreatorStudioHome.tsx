@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ArrowDown,
   ArrowLeft,
@@ -45,7 +45,9 @@ type CreatorContentRow = {
   material_type: string | null;
   course_name: string | null;
   thumbnail_url: string | null;
+  thumbnail_fallback_url: string | null;
   video_preview_url: string | null;
+  thumbnail_cache_scope: string;
 };
 
 type RowAction = {
@@ -107,36 +109,168 @@ function matchesFilter(item: CreatorContentRow, filter: ContentFilter) {
   return item.publication_status === "published";
 }
 
-function ContentThumbnail({ item }: { item: CreatorContentRow }) {
-  if (item.thumbnail_url) {
-    return <img src={item.thumbnail_url} alt={"Miniatura de " + item.title} loading="lazy" decoding="async" className="h-full w-full object-cover" />;
-  }
+function creatorPosterCacheKey(item: CreatorContentRow) {
+  return "peakscore:creator-poster:v1:" + item.thumbnail_cache_scope + ":" + item.id;
+}
 
-  if (item.content_type === "course" && item.video_preview_url) {
-    return (
-      <video
-        src={item.video_preview_url}
-        muted
-        playsInline
-        preload="metadata"
-        aria-label={"Fotograma de " + item.title}
-        className="h-full w-full bg-[#161a17] object-cover"
-        onLoadedMetadata={(event) => {
-          const video = event.currentTarget;
-          if (Number.isFinite(video.duration) && video.duration > 0) {
-            video.currentTime = Math.min(0.4, video.duration / 2);
-          }
-        }}
-        onSeeked={(event) => event.currentTarget.pause()}
-      />
-    );
+async function captureCreatorPoster(videoUrl: string): Promise<string> {
+  const video = document.createElement("video");
+  video.crossOrigin = "anonymous";
+  video.preload = "metadata";
+  video.muted = true;
+  video.playsInline = true;
+
+  const waitFor = (eventName: string, timeoutMs = 10000) => new Promise<void>((resolve, reject) => {
+    const timeout = window.setTimeout(() => {
+      cleanup();
+      reject(new Error("No se pudo preparar la portada del vídeo."));
+    }, timeoutMs);
+    const cleanup = () => {
+      window.clearTimeout(timeout);
+      video.removeEventListener(eventName, onReady);
+      video.removeEventListener("error", onError);
+    };
+    const onReady = () => { cleanup(); resolve(); };
+    const onError = () => { cleanup(); reject(new Error("No se pudo leer el vídeo para generar la portada.")); };
+    video.addEventListener(eventName, onReady, { once: true });
+    video.addEventListener("error", onError, { once: true });
+  });
+
+  try {
+    video.src = videoUrl;
+    video.load();
+    if (video.readyState < HTMLMediaElement.HAVE_METADATA) {
+      await waitFor("loadedmetadata");
+    }
+    if (!Number.isFinite(video.duration) || video.duration <= 0) {
+      throw new Error("El vídeo no tiene una duración válida.");
+    }
+
+    const targetTime = Math.min(Math.max(video.duration * 0.2, 0.25), Math.max(video.duration - 0.1, 0.25));
+    const seeked = waitFor("seeked");
+    video.currentTime = targetTime;
+    await seeked;
+    if (video.readyState < HTMLMediaElement.HAVE_CURRENT_DATA) {
+      await waitFor("loadeddata");
+    }
+    if (!video.videoWidth || !video.videoHeight) {
+      throw new Error("No se pudo obtener un fotograma del vídeo.");
+    }
+
+    const scale = Math.min(1, 480 / video.videoWidth);
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.max(1, Math.round(video.videoWidth * scale));
+    canvas.height = Math.max(1, Math.round(video.videoHeight * scale));
+    const context = canvas.getContext("2d");
+    if (!context) throw new Error("No se pudo preparar la portada.");
+
+    context.drawImage(video, 0, 0, canvas.width, canvas.height);
+    const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/jpeg", 0.66));
+    if (!blob) throw new Error("No se pudo crear la portada.");
+
+    return await new Promise<string>((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => typeof reader.result === "string" ? resolve(reader.result) : reject(new Error("No se pudo guardar la portada."));
+      reader.onerror = () => reject(new Error("No se pudo guardar la portada."));
+      reader.readAsDataURL(blob);
+    });
+  } finally {
+    video.pause();
+    video.removeAttribute("src");
+    video.load();
   }
+}
+
+function ContentThumbnail({ item }: { item: CreatorContentRow }) {
+  const containerRef = useRef<HTMLDivElement>(null);
+  const [cachedPoster, setCachedPoster] = useState<string | null>(null);
+  const [imageSource, setImageSource] = useState(item.thumbnail_url ?? item.thumbnail_fallback_url);
+  const [imageFailed, setImageFailed] = useState(false);
+
+  useEffect(() => {
+    setImageSource(item.thumbnail_url ?? item.thumbnail_fallback_url);
+    setImageFailed(false);
+
+    if (item.thumbnail_url || !item.video_preview_url) {
+      setCachedPoster(null);
+      return;
+    }
+
+    const cacheKey = creatorPosterCacheKey(item);
+    try {
+      const cached = window.localStorage.getItem(cacheKey);
+      if (cached?.startsWith("data:image/")) {
+        setCachedPoster(cached);
+        return;
+      }
+    } catch {
+      // Storage may be unavailable; extraction still works for this visit.
+    }
+
+    const container = containerRef.current;
+    if (!container) return;
+
+    let cancelled = false;
+    let attempted = false;
+    const observer = new IntersectionObserver((entries) => {
+      if (attempted || !entries.some((entry) => entry.isIntersecting)) return;
+      attempted = true;
+      observer.disconnect();
+
+      void captureCreatorPoster(item.video_preview_url as string)
+        .then((poster) => {
+          if (cancelled) return;
+          setCachedPoster(poster);
+          try { window.localStorage.setItem(cacheKey, poster); } catch { /* Storage quota/permissions */ }
+        })
+        .catch(() => {
+          // Keep the stable fallback card; never block the Creator table.
+        });
+    }, { rootMargin: "180px 0px" });
+
+    observer.observe(container);
+    return () => {
+      cancelled = true;
+      observer.disconnect();
+    };
+  }, [
+    item.id,
+    item.thumbnail_cache_scope,
+    item.thumbnail_url,
+    item.thumbnail_fallback_url,
+    item.video_preview_url,
+  ]);
+
+  const src = item.thumbnail_url
+    ? (imageFailed ? item.thumbnail_fallback_url : item.thumbnail_url)
+    : cachedPoster ?? imageSource;
 
   return (
-    <div className="flex h-full w-full items-center justify-center bg-[#252a26] text-[#929b94]">
-      {item.content_type === "course"
-        ? <Video className="h-5 w-5" strokeWidth={1.6} />
-        : <FileText className="h-5 w-5" strokeWidth={1.6} />}
+    <div ref={containerRef} className="relative h-full w-full overflow-hidden bg-[#252a26]">
+      {src && !imageFailed ? (
+        <img
+          src={src}
+          alt={"Miniatura de " + item.title}
+          loading="lazy"
+          decoding="async"
+          fetchPriority="low"
+          onError={() => {
+            if (item.thumbnail_url && item.thumbnail_fallback_url && !imageFailed) {
+              setImageFailed(true);
+              setImageSource(item.thumbnail_fallback_url);
+            } else {
+              setImageFailed(true);
+            }
+          }}
+          className="h-full w-full object-cover"
+        />
+      ) : (
+        <div className="flex h-full w-full items-center justify-center bg-[#252a26] text-[#929b94]">
+          {item.content_type === "course"
+            ? <Video className="h-5 w-5" strokeWidth={1.6} />
+            : <FileText className="h-5 w-5" strokeWidth={1.6} />}
+        </div>
+      )}
     </div>
   );
 }
@@ -194,37 +328,76 @@ export default function CreatorStudioHome() {
         .order("created_at", { ascending: false });
 
       const availableAssets = assets ?? [];
-      const contentsWithThumbnails = new Set(
-        availableAssets.filter((asset) => asset.asset_type === "thumbnail").map((asset) => asset.content_id),
-      );
-      const assetsToSign = availableAssets.filter((asset) =>
-        asset.asset_type === "thumbnail" || (asset.asset_type === "course_video" && !contentsWithThumbnails.has(asset.content_id)),
-      );
-      const paths = assetsToSign.map((asset) => asset.object_path).filter(Boolean);
+      const thumbnailsByContent = new Map<string, (typeof availableAssets)[number]>();
+      const videosByContent = new Map<string, (typeof availableAssets)[number]>();
+
+      // Results are newest first. Keep only the latest uploaded asset of each kind.
+      availableAssets.forEach((asset) => {
+        if (asset.asset_type === "thumbnail" && !thumbnailsByContent.has(asset.content_id)) {
+          thumbnailsByContent.set(asset.content_id, asset);
+        } else if (asset.asset_type === "course_video" && !videosByContent.has(asset.content_id)) {
+          videosByContent.set(asset.content_id, asset);
+        }
+      });
+
+      const rowById = new Map(rows.map((item) => [item.id, item]));
+      const thumbnailFallbackAssets = Array.from(thumbnailsByContent.values());
+      const videoAssetsToSign = Array.from(videosByContent.values()).filter((asset) => {
+        if (thumbnailsByContent.has(asset.content_id)) return false;
+        const cacheKey = "peakscore:creator-poster:v1:" + userData.user.id + ":" + asset.content_id;
+        try {
+          return !window.localStorage.getItem(cacheKey);
+        } catch {
+          return true;
+        }
+      });
+
+      const assetsToSign = [...thumbnailFallbackAssets, ...videoAssetsToSign];
+      const paths = Array.from(new Set(assetsToSign.map((asset) => asset.object_path).filter(Boolean)));
+      const signedUrlByPath = new Map<string, string>();
+
       if (paths.length > 0) {
         const { data: signedAssets } = await supabase.storage
           .from("creator-content")
-          .createSignedUrls(paths, 60 * 60);
+          .createSignedUrls(paths, 6 * 60 * 60);
 
-        if (signedAssets) {
-          const urlByPath = new Map<string, string>();
-          signedAssets.forEach((asset) => {
-            if (asset.path && asset.signedUrl) urlByPath.set(asset.path, asset.signedUrl);
-          });
-          assetsToSign.forEach((asset) => {
-            const signedUrl = urlByPath.get(asset.object_path);
-            if (!signedUrl) return;
-            if (asset.asset_type === "thumbnail") thumbnailByContent.set(asset.content_id, signedUrl);
-            else if (asset.asset_type === "course_video") videoPreviewByContent.set(asset.content_id, signedUrl);
-          });
-        }
+        (signedAssets ?? []).forEach((asset) => {
+          if (asset.path && asset.signedUrl) signedUrlByPath.set(asset.path, asset.signedUrl);
+        });
       }
+
+      availableAssets.forEach((asset) => {
+        if (asset.asset_type !== "thumbnail" || thumbnailByContent.has(asset.content_id)) return;
+        const row = rowById.get(asset.content_id);
+        const publicEligible = row?.publication_status === "published"
+          && row.access_type === "free"
+          && row.visibility === "public";
+        const signedFallback = signedUrlByPath.get(asset.object_path);
+        if (publicEligible) {
+          thumbnailByContent.set(
+            asset.content_id,
+            supabase.storage.from("creator-public-thumbnails").getPublicUrl(asset.object_path).data.publicUrl,
+          );
+          if (signedFallback) videoPreviewByContent.set(asset.content_id, signedFallback);
+        } else if (signedFallback) {
+          thumbnailByContent.set(asset.content_id, signedFallback);
+        }
+      });
+
+      // Sign a source video only if there is no saved thumbnail and no locally
+      // cached poster for this account/content pair.
+      videoAssetsToSign.forEach((asset) => {
+        const signedUrl = signedUrlByPath.get(asset.object_path);
+        if (signedUrl) videoPreviewByContent.set(asset.content_id, signedUrl);
+      });
     }
 
     setContents(rows.map((item) => ({
       ...item,
       thumbnail_url: thumbnailByContent.get(item.id) ?? null,
+      thumbnail_fallback_url: videoPreviewByContent.get(item.id) ?? null,
       video_preview_url: videoPreviewByContent.get(item.id) ?? null,
+      thumbnail_cache_scope: userData.user.id,
     })));
     setLoading(false);
   }, []);

@@ -38,7 +38,6 @@ type DriveFile = {
 
 const MAX_FILE_BYTES = 15 * 1024 * 1024;
 const FILES_PER_PAGE = 6;
-const DOCUMENT_TYPES: Record<string, string> = { pdf: "application/pdf" };
 const FOLDER_COLORS = [
   "#8b929b", "#f28b4b", "#e4b83e", "#56a36a", "#3fa6a0",
   "#4c9fd6", "#8068d8", "#d86cae", "#df6b6b",
@@ -132,8 +131,13 @@ export default function CreatorDrive() {
   const [busyFileId, setBusyFileId] = useState<string | null>(null);
   const [currentPage, setCurrentPage] = useState(1);
   const [duplicateDialogOpen, setDuplicateDialogOpen] = useState(false);
+  const [duplicateChoice, setDuplicateChoice] = useState<"replace" | "keep" | null>(null);
   const [pendingUploadFiles, setPendingUploadFiles] = useState<File[]>([]);
   const [duplicateFileNames, setDuplicateFileNames] = useState<string[]>([]);
+  const [viewerFile, setViewerFile] = useState<DriveFile | null>(null);
+  const [viewerUrl, setViewerUrl] = useState("");
+  const [viewerLoading, setViewerLoading] = useState(false);
+  const [viewerError, setViewerError] = useState("");
   const [uploadPanelOpen, setUploadPanelOpen] = useState(false);
   const [uploadPanelExpanded, setUploadPanelExpanded] = useState(true);
   const [uploadPanelDone, setUploadPanelDone] = useState(false);
@@ -172,7 +176,7 @@ export default function CreatorDrive() {
     ]);
 
     let loadedFolders = (folderResult.data ?? []) as DriveFolder[];
-    let supportsNestedFolders = !folderResult.error;
+    const supportsNestedFolders = !folderResult.error;
 
     // Keep existing root folders available on projects where the nested-folder
     // migration has not reached the database yet. Do not expose DB errors in UI.
@@ -205,7 +209,10 @@ export default function CreatorDrive() {
   }, [userId]);
 
   useEffect(() => {
-    void loadDrive();
+    const frame = window.requestAnimationFrame(() => {
+      void loadDrive();
+    });
+    return () => window.cancelAnimationFrame(frame);
   }, [loadDrive]);
 
   const selectedFolder = folders.find((folder) => folder.id === selectedFolderId) ?? null;
@@ -222,18 +229,11 @@ export default function CreatorDrive() {
     [files, selectedFolderId],
   );
   const pageCount = Math.max(1, Math.ceil(visibleFiles.length / FILES_PER_PAGE));
+  const effectivePage = Math.min(currentPage, pageCount);
   const pageFiles = useMemo(
-    () => visibleFiles.slice((currentPage - 1) * FILES_PER_PAGE, currentPage * FILES_PER_PAGE),
-    [visibleFiles, currentPage],
+    () => visibleFiles.slice((effectivePage - 1) * FILES_PER_PAGE, effectivePage * FILES_PER_PAGE),
+    [visibleFiles, effectivePage],
   );
-
-  useEffect(() => {
-    setCurrentPage(1);
-  }, [selectedFolderId]);
-
-  useEffect(() => {
-    if (currentPage > pageCount) setCurrentPage(pageCount);
-  }, [currentPage, pageCount]);
 
   const folderCounts = useMemo(() => {
     const counts = new Map<string, number>();
@@ -251,6 +251,12 @@ export default function CreatorDrive() {
     }
     return current?.id ?? null;
   }, [folders, selectedFolderId]);
+
+  function selectFolder(folderId: string | null) {
+    setCurrentPage(1);
+    setSelectedFolderId(folderId);
+    setOpenMenuFolderId(null);
+  }
 
   function openCreateFolder(parentId: string | null) {
     setFolderParentId(parentId);
@@ -348,7 +354,7 @@ export default function CreatorDrive() {
       };
       setFolders((current) => [...current, createdFolder]);
       // Root folders open after creation; minicarpeta remains inside its parent.
-      setSelectedFolderId(folderParentId ?? createdFolder.id);
+      selectFolder(folderParentId ?? createdFolder.id);
     }
 
     setFolderModalOpen(false);
@@ -436,7 +442,7 @@ export default function CreatorDrive() {
     setFolders((current) => current.filter((item) => !folderIds.has(item.id)));
     setFiles((current) => current.filter((item) => item.folder_id === null || !folderIds.has(item.folder_id)));
     if (selectedFolderId && folderIds.has(selectedFolderId)) {
-      setSelectedFolderId(folder.parent_id);
+      selectFolder(folder.parent_id);
     }
     setBusyFolderId(null);
   }
@@ -477,6 +483,7 @@ export default function CreatorDrive() {
     if (duplicates.length > 0) {
       setPendingUploadFiles(selected);
       setDuplicateFileNames(Array.from(new Set(duplicates)));
+      setDuplicateChoice(null);
       setDuplicateDialogOpen(true);
       return;
     }
@@ -485,11 +492,24 @@ export default function CreatorDrive() {
   }
 
   function resolveDuplicateChoice(choice: "replace" | "keep" | "cancel") {
+    if (choice === "cancel") {
+      setDuplicateDialogOpen(false);
+      setPendingUploadFiles([]);
+      setDuplicateFileNames([]);
+      setDuplicateChoice(null);
+      return;
+    }
+    setDuplicateChoice(choice);
+  }
+
+  function confirmDuplicateUpload() {
     const selected = pendingUploadFiles;
+    const choice = duplicateChoice;
     setDuplicateDialogOpen(false);
     setPendingUploadFiles([]);
     setDuplicateFileNames([]);
-    if (choice === "cancel" || selected.length === 0) return;
+    setDuplicateChoice(null);
+    if (!choice || selected.length === 0) return;
     void performUpload(selected, choice);
   }
 
@@ -606,6 +626,33 @@ export default function CreatorDrive() {
     setUploadPanelDone(true);
     setUploadPanelError(uploadFailureMessage);
     await loadDrive(userId);
+  }
+
+  async function openPdf(file: DriveFile) {
+    setViewerFile(file);
+    setViewerUrl("");
+    setViewerError("");
+    setViewerLoading(true);
+
+    const { data, error: urlError } = await supabase.storage
+      .from("creator-drive")
+      .createSignedUrl(file.object_path, 60 * 60);
+
+    if (urlError || !data?.signedUrl) {
+      setViewerError("No se pudo abrir este PDF. Inténtalo de nuevo.");
+      setViewerLoading(false);
+      return;
+    }
+
+    setViewerUrl(data.signedUrl);
+    setViewerLoading(false);
+  }
+
+  function closePdfViewer() {
+    setViewerFile(null);
+    setViewerUrl("");
+    setViewerError("");
+    setViewerLoading(false);
   }
 
   async function downloadFile(file: DriveFile) {
@@ -742,7 +789,7 @@ export default function CreatorDrive() {
                   <div key={folder.id} className="group relative">
                     <button
                       type="button"
-                      onClick={() => { setSelectedFolderId(folder.id); setOpenMenuFolderId(null); }}
+                      onClick={() => selectFolder(folder.id)}
                       style={active ? { backgroundColor: folder.color + "2b" } : undefined}
                       className={"flex min-h-11 w-full items-center justify-between gap-2 rounded-xl px-3 pr-10 text-left text-xs font-semibold transition " + (active ? "text-white" : "text-[#a8b0aa] hover:bg-white/[.045] hover:text-white")}
                     >
@@ -786,9 +833,10 @@ export default function CreatorDrive() {
                   <span aria-hidden="true" />
                 </div>
 
+                <div data-drive-folders="persistent">
                 {childFolders.map((folder) => (
                   <div key={folder.id} className="group relative grid grid-cols-[minmax(0,1fr)_100px_170px_110px_76px] items-center gap-3 border-b border-[#303030] bg-[#0d0d0d] px-4 py-3 transition hover:bg-[#171717]">
-                    <button type="button" onClick={() => { setSelectedFolderId(folder.id); setOpenMenuFolderId(null); }} className="flex min-w-0 items-center gap-3 text-left">
+                    <button type="button" onClick={() => selectFolder(folder.id)} className="flex min-w-0 items-center gap-3 text-left">
                       <DriveFolderIcon color={folder.color} size="h-6 w-6" />
                       <span className="truncate text-xs font-semibold text-[#f1f3f1]">{folder.name}</span>
                     </button>
@@ -803,13 +851,19 @@ export default function CreatorDrive() {
                     </div>
                   </div>
                 ))}
+                </div>
 
                 {pageFiles.map((file) => (
                   <div key={file.id} className="grid grid-cols-[minmax(0,1fr)_100px_170px_110px_76px] items-center gap-3 border-b border-[#303030] bg-[#0d0d0d] px-4 py-3 transition hover:bg-[#171717]">
-                    <div className="flex min-w-0 items-center gap-3">
+                    <button
+                      type="button"
+                      onClick={() => void openPdf(file)}
+                      className="flex min-w-0 items-center gap-3 text-left transition hover:text-white"
+                      title={"Abrir " + file.original_filename}
+                    >
                       <PdfFileIcon />
                       <span className="truncate text-base font-semibold text-[#f1f3f1]">{file.original_filename}</span>
-                    </div>
+                    </button>
                     <span className="text-center text-xs font-semibold text-[#e5eae6]">PDF</span>
                     <span className="text-xs text-[#aeb7b0]">{formatDate(file.created_at)}</span>
                     <span className="text-right text-xs tabular-nums text-[#e0e5e1]">{formatSize(Number(file.file_size_bytes))}</span>
@@ -833,21 +887,21 @@ export default function CreatorDrive() {
           )}
 
           {pageCount > 1 && (
-            <nav aria-label="Paginación de documentos" className="mt-4 flex items-center justify-end gap-2 border-t border-[#303030] pt-3">
+            <nav aria-label="Paginación de documentos" className="mt-4 flex items-center justify-end gap-2 pt-1">
               <button
                 type="button"
-                onClick={() => setCurrentPage((page) => Math.max(1, page - 1))}
-                disabled={currentPage <= 1}
+                onClick={() => setCurrentPage(Math.max(1, effectivePage - 1))}
+                disabled={effectivePage <= 1}
                 aria-label="Página anterior"
                 className="inline-flex size-8 items-center justify-center rounded-lg text-lg text-[#cbd2cc] transition hover:bg-white/[.08] disabled:cursor-not-allowed disabled:opacity-30"
               >
                 ‹
               </button>
-              <span className="min-w-6 text-center text-xs font-semibold tabular-nums text-[#eef2ee]">{currentPage}</span>
+              <span className="min-w-6 text-center text-xs font-semibold tabular-nums text-[#eef2ee]">{effectivePage}</span>
               <button
                 type="button"
-                onClick={() => setCurrentPage((page) => Math.min(pageCount, page + 1))}
-                disabled={currentPage >= pageCount}
+                onClick={() => setCurrentPage(Math.min(pageCount, effectivePage + 1))}
+                disabled={effectivePage >= pageCount}
                 aria-label="Página siguiente"
                 className="inline-flex size-8 items-center justify-center rounded-lg text-lg text-[#cbd2cc] transition hover:bg-white/[.08] disabled:cursor-not-allowed disabled:opacity-30"
               >
@@ -915,22 +969,26 @@ export default function CreatorDrive() {
       {duplicateDialogOpen && (
         <div className="fixed inset-0 z-[10040] flex items-center justify-center bg-black/75 p-4 backdrop-blur-[3px]">
           <section role="dialog" aria-modal="true" aria-labelledby="creator-drive-upload-conflict-title" className="w-full max-w-[560px] overflow-hidden rounded-[22px] border border-[#393939] bg-[#151515] text-white shadow-[0_25px_80px_rgba(0,0,0,.7)]">
-            <header className="border-b border-[#303030] px-5 py-4">
+            <header className="px-5 py-4">
               <h3 id="creator-drive-upload-conflict-title" className="text-base font-extrabold">Opciones de subida</h3>
             </header>
-            <div className="space-y-4 p-5">
+            <div className="space-y-4 px-5 pb-5 pt-2">
               <p className="text-sm leading-6 text-[#c4ccc7]">
                 {duplicateFileNames.length === 1
                   ? <><span className="font-semibold text-white">{duplicateFileNames[0]}</span> ya está en esta ubicación. ¿Quieres reemplazar el archivo actual o conservar ambos?</>
                   : <>Hay {duplicateFileNames.length} archivos con nombres que ya existen en esta ubicación. Elige cómo quieres subirlos.</>}
               </p>
-              <div className="space-y-2">
+              <div className="space-y-3">
                 <button
                   type="button"
+                  role="radio"
+                  aria-checked={duplicateChoice === "replace"}
                   onClick={() => resolveDuplicateChoice("replace")}
-                  className="flex w-full items-start gap-3 rounded-xl border border-[#3b3b3b] bg-[#1c1c1c] px-4 py-3 text-left transition hover:border-[#777] hover:bg-[#242424]"
+                  className="flex w-full items-start gap-3 py-1 text-left"
                 >
-                  <span className="mt-0.5 inline-flex size-4 shrink-0 items-center justify-center rounded-full border border-[#aeb8b0]" />
+                  <span className={"mt-0.5 inline-flex size-5 shrink-0 items-center justify-center rounded-full border-2 transition " + (duplicateChoice === "replace" ? "border-[#4285f4]" : "border-[#aeb8b0]")}>
+                    {duplicateChoice === "replace" && <span className="size-2.5 rounded-full bg-[#4285f4]" />}
+                  </span>
                   <span>
                     <span className="block text-sm font-semibold text-white">Reemplazar archivo actual</span>
                     <span className="mt-1 block text-xs leading-5 text-[#8d9890]">La nueva versión ocupará el lugar del archivo existente.</span>
@@ -938,10 +996,14 @@ export default function CreatorDrive() {
                 </button>
                 <button
                   type="button"
+                  role="radio"
+                  aria-checked={duplicateChoice === "keep"}
                   onClick={() => resolveDuplicateChoice("keep")}
-                  className="flex w-full items-start gap-3 rounded-xl border border-[#3b3b3b] bg-[#1c1c1c] px-4 py-3 text-left transition hover:border-[#777] hover:bg-[#242424]"
+                  className="flex w-full items-start gap-3 py-1 text-left"
                 >
-                  <span className="mt-0.5 inline-flex size-4 shrink-0 items-center justify-center rounded-full border border-[#aeb8b0]" />
+                  <span className={"mt-0.5 inline-flex size-5 shrink-0 items-center justify-center rounded-full border-2 transition " + (duplicateChoice === "keep" ? "border-[#4285f4]" : "border-[#aeb8b0]")}>
+                    {duplicateChoice === "keep" && <span className="size-2.5 rounded-full bg-[#4285f4]" />}
+                  </span>
                   <span>
                     <span className="block text-sm font-semibold text-white">Mantener ambos archivos</span>
                     <span className="mt-1 block text-xs leading-5 text-[#8d9890]">Se conservarán el archivo anterior y el nuevo, aunque tengan el mismo nombre.</span>
@@ -949,14 +1011,77 @@ export default function CreatorDrive() {
                 </button>
               </div>
             </div>
-            <footer className="flex justify-end border-t border-[#303030] px-5 py-3">
+            <footer className="flex justify-end gap-2 border-t border-[#303030] px-5 py-3">
               <button type="button" onClick={() => resolveDuplicateChoice("cancel")} className="h-9 rounded-full px-5 text-xs font-bold text-[#b7c0b9] transition hover:bg-white/[.06]">Cancelar</button>
+              <button
+                type="button"
+                onClick={confirmDuplicateUpload}
+                disabled={!duplicateChoice}
+                className="h-9 rounded-full bg-[#1a73e8] px-5 text-xs font-bold text-white transition hover:bg-[#1765cc] disabled:cursor-not-allowed disabled:opacity-40"
+              >
+                Subir
+              </button>
             </footer>
           </section>
         </div>
       )}
 
-      {uploadPanelOpen && (
+      {viewerFile && (
+        <div className="fixed inset-0 z-[10060] flex flex-col bg-[#0b0b0b] text-white">
+          <header className="flex h-14 shrink-0 items-center justify-between gap-3 border-b border-[#303030] bg-[#171717] px-4">
+            <div className="flex min-w-0 items-center gap-3">
+              <PdfFileIcon />
+              <div className="min-w-0">
+                <p className="truncate text-sm font-semibold text-white">{viewerFile.original_filename}</p>
+                <p className="text-[10px] text-[#879189]">Vista previa del documento</p>
+              </div>
+            </div>
+            <div className="flex shrink-0 items-center gap-2">
+              {viewerUrl && (
+                <a
+                  href={viewerUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="hidden rounded-full border border-[#454545] px-3 py-2 text-xs font-semibold text-[#e4e9e5] transition hover:bg-white/[.07] sm:inline-flex"
+                >
+                  Abrir en otra pestaña
+                </a>
+              )}
+              <button
+                type="button"
+                onClick={closePdfViewer}
+                aria-label="Cerrar vista previa"
+                className="inline-flex size-9 items-center justify-center rounded-full text-[#c3cbc5] transition hover:bg-white/[.08] hover:text-white"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+          </header>
+          <main className="relative min-h-0 flex-1 bg-[#202124]">
+            {viewerLoading && (
+              <div className="absolute inset-0 z-10 flex items-center justify-center bg-[#202124] text-sm text-[#c2c8c3]">
+                <LoaderCircle className="mr-2 h-5 w-5 animate-spin" /> Abriendo documento…
+              </div>
+            )}
+            {viewerError && (
+              <div className="absolute inset-0 z-10 flex flex-col items-center justify-center gap-3 bg-[#202124] px-5 text-center">
+                <p className="text-sm text-[#e3b0b0]">{viewerError}</p>
+                <button type="button" onClick={() => void openPdf(viewerFile)} className="rounded-full bg-white px-4 py-2 text-xs font-bold text-black">Reintentar</button>
+              </div>
+            )}
+            {viewerUrl && (
+              <iframe
+                key={viewerFile.id}
+                src={viewerUrl + "#toolbar=1&navpanes=1&scrollbar=1&view=FitH"}
+                title={"Vista previa de " + viewerFile.original_filename}
+                className="h-full w-full border-0 bg-[#202124]"
+              />
+            )}
+          </main>
+        </div>
+      )}
+
+            {uploadPanelOpen && (
         <aside
           aria-live="polite"
           aria-label="Estado de las subidas"

@@ -21,7 +21,7 @@ test("Creator Drive usa qpdf-compress en modo lossless", () => {
 test("el original se conserva cuando el resultado no pesa menos", () => {
   assert.match(inspector, /candidateBytes\.byteLength\s*>=\s*input\.byteLength/);
   assert.match(inspector, /unchangedResult\(input, pageCount, "already_optimized"\)/);
-  assert.match(inspector, /savingsBytes:\s*input\.byteLength\s*-\s*candidateBytes\.byteLength/);
+  assert.match(inspector, /const savingsBytes = input\.byteLength - candidateBytes\.byteLength/);
 });
 
 test("PDF firmados y formularios rellenables no se reescriben", () => {

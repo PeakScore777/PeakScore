@@ -83,7 +83,7 @@ async function loadCreatorProfile(): Promise<CreatorLoadResult> {
   };
 }
 
-export default async function CreatorStudioPage() {
+async function loadCreatorProfileWithLoaderGrace() {
   const startedAt = Date.now();
   let timeoutId: ReturnType<typeof setTimeout> | undefined;
   const timeout = new Promise<null>((resolve) => {
@@ -107,6 +107,13 @@ export default async function CreatorStudioPage() {
   const elapsed = Date.now() - startedAt;
   const remainingMinimumLoaderMs = Math.max(0, 450 - elapsed);
   const remainingMaximumLoaderMs = Math.max(0, 2500 - elapsed);
+
+  return { result, remainingMinimumLoaderMs, remainingMaximumLoaderMs };
+}
+
+export default async function CreatorStudioPage() {
+  const { result, remainingMinimumLoaderMs, remainingMaximumLoaderMs } =
+    await loadCreatorProfileWithLoaderGrace();
 
   if (!result) {
     return (

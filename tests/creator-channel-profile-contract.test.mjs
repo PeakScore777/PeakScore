@@ -92,7 +92,11 @@ test("el canal muestra contenido y portadas reales de documentos del Drive en Ma
   assert.doesNotMatch(videos, /Popular/);
   assert.match(videos, /\.eq\("content_type", "course"\)/);
   assert.match(videos, /from\("creator_drive_files"\)/);
-  assert.match(videos, /loadAllChannelDocuments/);
+  assert.match(videos, /count: "exact"/);
+  assert.match(videos, /const from = \(materialPage - 1\) \* MATERIALS_PER_PAGE/);
+  assert.match(videos, /\.range\(from, to\)/);
+  assert.match(videos, /setMaterialPageCount\(nextPageCount\)/);
+  assert.doesNotMatch(videos, /loadAllChannelDocuments/);
   assert.match(videos, /\.eq\("upload_status", "uploaded"\)/);
   assert.match(videos, /\.eq\("mime_type", "application\/pdf"\)/);
   assert.match(videos, /type ChannelDocument/);

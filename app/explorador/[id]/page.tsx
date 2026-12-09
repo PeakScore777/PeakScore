@@ -150,7 +150,7 @@ export default async function ExplorerCreatorContentPage({
     recommendationVideoAssetIds.length
       ? supabase
           .from("creator_content_assets")
-          .select("id,object_path")
+          .select("id")
           .eq("asset_type", "course_video")
           .eq("upload_status", "uploaded")
           .in("id", recommendationVideoAssetIds)
@@ -160,21 +160,24 @@ export default async function ExplorerCreatorContentPage({
       : Promise.resolve({ data: [] }),
   ]);
 
-  const recommendationVideoPathByContent = new Map<string, string>();
-  const videoPathByAssetId = new Map((recommendationVideoAssets ?? []).map((asset) => [asset.id, asset.object_path]));
+  const availableRecommendationVideoAssetIds = new Set(
+    (recommendationVideoAssets ?? []).map((asset) => asset.id),
+  );
+  const recommendationContentWithVideo = new Set<string>();
   for (const [contentId, assetId] of firstChapterAssetByContent) {
-    const objectPath = videoPathByAssetId.get(assetId);
-    if (objectPath) recommendationVideoPathByContent.set(contentId, objectPath);
+    if (availableRecommendationVideoAssetIds.has(assetId)) {
+      recommendationContentWithVideo.add(contentId);
+    }
   }
 
   const materialAsset = assets.find((asset) => asset.asset_type === "material_file");
   const thumbnailAsset = assets.find((asset) => asset.asset_type === "thumbnail");
 
-  // Sign every image/video path in one Storage request so the right rail is ready together.
+  // Sign current course assets and recommendation thumbnails only. Recommendation
+  // cards do not fetch full video files just to display a poster.
   const allObjectPaths = Array.from(new Set([
     ...assets.map((asset) => asset.object_path),
     ...recommendationThumbnailPathById.values(),
-    ...recommendationVideoPathByContent.values(),
   ]));
   const { data: signedFiles } = allObjectPaths.length
     ? await supabase.storage.from("creator-content").createSignedUrls(allObjectPaths, 60 * 60)
@@ -209,7 +212,6 @@ export default async function ExplorerCreatorContentPage({
   const recommendations = recommendationsRaw.map((item) => {
     const stats = recommendationMetricsById.get(item.id);
     const thumbnailPath = recommendationThumbnailPathById.get(item.id);
-    const videoPath = recommendationVideoPathByContent.get(item.id);
     return {
       id: item.id,
       title: item.title,
@@ -217,7 +219,7 @@ export default async function ExplorerCreatorContentPage({
       viewCount: Number(stats?.view_count ?? 0),
       likeCount: Number(stats?.like_count ?? 0),
       thumbnailUrl: thumbnailPath ? signedUrlByPath.get(thumbnailPath) ?? null : null,
-      previewVideoUrl: videoPath ? signedUrlByPath.get(videoPath) ?? null : null,
+      hasVideo: recommendationContentWithVideo.has(item.id),
     };
   });
 

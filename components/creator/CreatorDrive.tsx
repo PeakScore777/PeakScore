@@ -386,10 +386,7 @@ export default function CreatorDrive() {
   const pageFileIds = pageFiles.map((file) => file.id).join("|");
 
   useEffect(() => {
-    if (!userId || !pageFileIds) {
-      setFileViewCounts({});
-      return;
-    }
+    if (!userId || !pageFileIds) return;
 
     let cancelled = false;
     const ids = pageFileIds.split("|");

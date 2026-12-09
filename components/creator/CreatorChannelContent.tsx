@@ -243,11 +243,9 @@ export default function CreatorChannelContent({ initialFilter = "all" }: { initi
 
   if (initialFilter === "material") {
     return (
-      <main className="min-h-[calc(100dvh-76px)] bg-transparent text-[#f1f3f1]">
-        <section className="min-w-0 px-4 py-6 sm:px-7 lg:px-9 lg:py-8">
-          <div className="mx-auto max-w-[1500px]">
-            <CreatorDrive />
-          </div>
+      <main className="h-[calc(100dvh-76px)] min-h-0 w-full overflow-hidden bg-[#080808] text-[#f1f3f1]">
+        <section className="h-full min-h-0 w-full p-0">
+          <CreatorDrive />
         </section>
       </main>
     );

@@ -1055,7 +1055,7 @@ export default function CreatorDrive() {
           onClick={() => openEditFolder(folder)}
           className="flex w-full items-center gap-3 px-3.5 py-3 text-left text-xs font-semibold text-[#e6e6e6] transition hover:bg-white/[.06]"
         >
-          <Pencil className="h-4 w-4 text-[#e78cb4]" /> Editar carpeta
+          Editar carpeta
         </button>
         <button
           type="button"
@@ -1070,7 +1070,7 @@ export default function CreatorDrive() {
           disabled={busyFolderId === folder.id}
           className="flex w-full items-center gap-3 border-t border-[#303030] px-3.5 py-3 text-left text-xs font-semibold text-[#e77878] transition hover:bg-[#351d1d] disabled:opacity-50"
         >
-          <Trash2 className="h-4 w-4" /> Eliminar carpeta
+          Eliminar carpeta
         </button>
       </div>,
       document.body,

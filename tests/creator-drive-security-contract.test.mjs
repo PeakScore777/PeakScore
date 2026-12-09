@@ -44,6 +44,33 @@ test("un fallo al copiar el enlace no muestra mensajes técnicos ni prompts", ()
   assert.match(dialog, /setCopied\(false\)/);
 });
 
+test("el scrollbar de seguridad tiene carril transparente y pulgar gris", () => {
+  assert.match(dialog, /scrollbar-color:#858585_transparent/);
+  assert.match(dialog, /\[&::-webkit-scrollbar-track\]:bg-transparent/);
+  assert.match(dialog, /\[&::-webkit-scrollbar-thumb\]:bg-\[#858585\]/);
+  assert.doesNotMatch(dialog, /scrollbar-color:#315b87|webkit-scrollbar-track\]:bg-\[#101010\]/);
+});
+
+test("copiar enlace muestra un toast centrado temporal y no un texto verde bajo el botón", () => {
+  assert.match(dialog, /¡Enlace copiado!/);
+  assert.match(dialog, /fixed bottom-5 left-1\/2/);
+  assert.match(dialog, /setTimeout\(\(\) => setCopied\(false\), 2400\)/);
+  assert.doesNotMatch(dialog, /Enlace copiado\.<\/p>/);
+});
+
+test("el botón de guardar deja solo el spinner centrado durante el guardado", () => {
+  assert.match(dialog, /aria-label=\{saving \? "Guardando seguridad" : "Guardar seguridad"\}/);
+  assert.match(dialog, /\{saving\s*\? <span aria-hidden="true" className="size-4 animate-spin/);
+  assert.doesNotMatch(dialog, /saving \? "Guardando\.\.\."/);
+});
+
+test("el menú de carpeta no muestra los iconos de lápiz ni papelera", () => {
+  const menu = drive.slice(drive.indexOf("onClick={() => openEditFolder(folder)}"), drive.indexOf("document.body", drive.indexOf("onClick={() => openEditFolder(folder)}")));
+  assert.doesNotMatch(menu, /<Pencil|<Trash2/);
+  assert.match(menu, /Editar carpeta/);
+  assert.match(menu, /Eliminar carpeta/);
+});
+
 test("la ventana permite seleccionar acceso, descarga y copiar enlace", () => {
   assert.match(dialog, /professor_only/);
   assert.match(dialog, /paid_students/);

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Check, Copy, Link2, X } from "lucide-react";
 
 export type DriveFolderAccessPolicy = "professor_only" | "paid_students" | "all_students";
@@ -36,6 +36,12 @@ export default function CreatorDriveSecurityDialog({
   const [downloadPolicy, setDownloadPolicy] = useState<DriveFolderDownloadPolicy>(initialDownloadPolicy);
   const [copied, setCopied] = useState(false);
 
+  useEffect(() => {
+    if (!copied) return;
+    const timeout = window.setTimeout(() => setCopied(false), 2400);
+    return () => window.clearTimeout(timeout);
+  }, [copied]);
+
   async function copyFolderLink() {
     const url = window.location.origin + "/biblioteca/" + encodeURIComponent(folderId);
     try {
@@ -68,7 +74,7 @@ export default function CreatorDriveSecurityDialog({
 
   return (
     <div
-      className="fixed inset-0 z-[10100] flex items-center justify-center overflow-y-auto bg-black/80 p-3 backdrop-blur-[4px] sm:p-5"
+      className="fixed inset-0 z-[10100] flex items-center justify-center overflow-y-auto bg-black/80 p-3 backdrop-blur-[4px] sm:p-5 [scrollbar-color:#858585_transparent] [scrollbar-width:thin] [&::-webkit-scrollbar]:w-2 [&::-webkit-scrollbar-track]:bg-transparent [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-[#858585] [&::-webkit-scrollbar-thumb:hover]:bg-[#a0a0a0]"
       onMouseDown={(event) => { if (event.target === event.currentTarget && !saving) onClose(); }}
     >
       <section role="dialog" aria-modal="true" aria-labelledby="creator-drive-security-title"
@@ -84,7 +90,7 @@ export default function CreatorDriveSecurityDialog({
           </button>
         </header>
 
-        <div className="max-h-[min(70dvh,650px)] space-y-6 overflow-y-auto px-5 py-5 sm:px-6">
+        <div className="max-h-[min(70dvh,650px)] space-y-6 overflow-y-auto px-5 py-5 sm:px-6 [scrollbar-color:#858585_transparent] [scrollbar-width:thin] [&::-webkit-scrollbar]:w-2 [&::-webkit-scrollbar-track]:bg-transparent [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-[#858585] [&::-webkit-scrollbar-thumb:hover]:bg-[#a0a0a0]">
           <section>
             <div className="mb-3">
               <h4 className="text-sm font-bold">Quién puede acceder a esta carpeta</h4>
@@ -143,22 +149,36 @@ export default function CreatorDriveSecurityDialog({
                 className="inline-flex items-center gap-2 rounded-lg border border-[#3b3b3b] px-3 py-2 text-xs font-semibold text-[#d7ded8] transition hover:bg-white/[.06]">
                 <Link2 className="h-3.5 w-3.5" /> Copiar enlace <Copy className="h-3 w-3 text-[#87928a]" />
               </button>
-              {copied && <p role="status" className="mt-1.5 text-[10px] text-[#a8d6b1]">Enlace copiado.</p>}
+
 
             </div>
             <div className="flex items-center gap-2">
               <button type="button" onClick={onClose} disabled={saving}
                 className="h-10 rounded-full px-4 text-xs font-semibold text-[#aeb7b0] transition hover:bg-white/[.06] disabled:opacity-40">Cancelar</button>
               <button type="button" onClick={() => onSave(accessPolicy, downloadPolicy)} disabled={saving}
+                aria-label={saving ? "Guardando seguridad" : "Guardar seguridad"}
                 className="inline-flex h-10 min-w-[140px] items-center justify-center rounded-full bg-white px-5 text-xs font-extrabold text-black transition hover:bg-[#e8e8e8] disabled:cursor-wait disabled:opacity-50">
-                {saving ? <span className="size-3.5 animate-spin rounded-full border-2 border-black/25 border-t-black" /> : null}
-                {saving ? "Guardando..." : "Guardar seguridad"}
+                {saving
+                  ? <span aria-hidden="true" className="size-4 animate-spin rounded-full border-2 border-black/20 border-t-black" />
+                  : "Guardar seguridad"}
               </button>
             </div>
           </div>
           {error && <p role="alert" className="text-xs text-[#e6aaaa]">{error}</p>}
         </div>
       </section>
+      {copied && (
+        <div
+          role="status"
+          aria-live="polite"
+          className="fixed bottom-5 left-1/2 z-[10200] flex -translate-x-1/2 items-center gap-2.5 rounded-xl border border-[#34463b] bg-[#202c33] px-4 py-3 text-sm font-semibold text-[#f3f6f4] shadow-[0_12px_36px_rgba(0,0,0,.45)]"
+        >
+          <span className="flex size-5 items-center justify-center rounded-full bg-[#25d366] text-[#102018]">
+            <Check className="h-3.5 w-3.5" strokeWidth={3} />
+          </span>
+          ¡Enlace copiado!
+        </div>
+      )}
     </div>
   );
 }

@@ -1,7 +1,7 @@
+import { compress as compressPdf } from "qpdf-compress";
 import * as pdfjsLib from "pdfjs-dist/legacy/build/pdf.mjs";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
-import { createRequire } from "node:module";
 
 const workerPath = path.join(
   process.cwd(),
@@ -14,55 +14,99 @@ const workerPath = path.join(
 
 pdfjsLib.GlobalWorkerOptions.workerSrc = pathToFileURL(workerPath).toString();
 
-type PdfLibSaveOptions = {
-  useObjectStreams: boolean;
-  addDefaultPage: boolean;
-  objectsPerTick: number;
-  updateFieldAppearances: boolean;
-};
-
-type PdfLibDocument = {
-  save(options: PdfLibSaveOptions): Promise<Uint8Array>;
-};
-
-type PdfLibModule = {
-  PDFDocument: {
-    load(
-      data: Uint8Array,
-      options: { updateMetadata: boolean },
-    ): Promise<PdfLibDocument>;
-  };
-};
-
-function loadPdfLib(): PdfLibModule | null {
-  try {
-    // Resolve at runtime instead of creating a mandatory Turbopack import.
-    // This prevents a stale local node_modules from breaking the entire app.
-    const require = createRequire(import.meta.url);
-    const moduleName = ["pdf", "-lib"].join("");
-    const loaded = require(moduleName) as Partial<PdfLibModule>;
-    return loaded.PDFDocument?.load ? loaded as PdfLibModule : null;
-  } catch {
-    return null;
-  }
-}
-
 const MAX_PDF_PAGES = 500;
 
 export interface CreatorDrivePdfInspection {
   bytes: Uint8Array;
   originalBytes: number;
   optimizedBytes: number;
+  savingsBytes: number;
+  savingsPercent: number;
   pageCount: number;
   optimized: boolean;
+  reason: "compressed" | "already_optimized" | "signed" | "interactive_form" | "no_smaller_output";
+}
+
+type PdfJsDocument = Awaited<ReturnType<typeof pdfjsLib.getDocument>["promise"]>;
+
+async function openPdf(bytes: Uint8Array) {
+  const loadingTask = pdfjsLib.getDocument({
+    data: new Uint8Array(bytes),
+    useWorkerFetch: false,
+    useSystemFonts: true,
+    enableXfa: false,
+    stopAtErrors: true,
+  });
+
+  try {
+    const document = await loadingTask.promise;
+    return { loadingTask, document };
+  } catch (error) {
+    await loadingTask.destroy().catch(() => undefined);
+    throw error;
+  }
+}
+
+async function closePdf(loadingTask: ReturnType<typeof pdfjsLib.getDocument>, document: PdfJsDocument) {
+  try {
+    await document.cleanup();
+  } catch {
+    // A cleanup failure must not hide the inspection result.
+  }
+  try {
+    await loadingTask.destroy();
+  } catch {
+    // PDF.js may already have destroyed the loading task.
+  }
+}
+
+async function validatePdfBytes(bytes: Uint8Array, expectedPageCount?: number) {
+  const { loadingTask, document } = await openPdf(bytes);
+  try {
+    if (!Number.isSafeInteger(document.numPages)
+      || document.numPages < 1
+      || document.numPages > MAX_PDF_PAGES
+      || (expectedPageCount !== undefined && document.numPages !== expectedPageCount)) {
+      return false;
+    }
+
+    const javascriptActions = await document.getJSActions();
+    if (javascriptActions && javascriptActions.size > 0) return false;
+
+    const attachments = await document.getAttachments();
+    if (attachments && attachments.size > 0) return false;
+
+    return true;
+  } finally {
+    await closePdf(loadingTask, document);
+  }
+}
+
+function unchangedResult(
+  input: Uint8Array,
+  pageCount: number,
+  reason: CreatorDrivePdfInspection["reason"],
+): CreatorDrivePdfInspection {
+  return {
+    bytes: new Uint8Array(input),
+    originalBytes: input.byteLength,
+    optimizedBytes: input.byteLength,
+    savingsBytes: 0,
+    savingsPercent: 0,
+    pageCount,
+    optimized: false,
+    reason,
+  };
 }
 
 /**
- * Parses an untrusted PDF without enabling scripting/XFA, rejects malformed
- * files and embedded JavaScript/attachments, then tries an object-stream
- * rewrite. The original is retained whenever the rewrite is not smaller.
+ * Inspects untrusted PDFs and tries QPDF/mozjpeg's lossless optimization mode.
  *
- * This is a local PDF safety inspection, not a signature-based antivirus.
+ * It never enables lossy image recompression or DPI downsampling. It preserves
+ * the original when the lossless result is not smaller, and skips rewriting
+ * signed or interactive-form PDFs to protect their functionality.
+ *
+ * This is structural/content inspection, not a signature-based antivirus.
  */
 export async function inspectAndOptimizeCreatorDrivePdf(
   input: Uint8Array,
@@ -71,92 +115,91 @@ export async function inspectAndOptimizeCreatorDrivePdf(
     throw new Error("El archivo no contiene una cabecera PDF válida.");
   }
 
-  const loadingTask = pdfjsLib.getDocument({
-    data: new Uint8Array(input),
-    useWorkerFetch: false,
-    useSystemFonts: true,
-    enableXfa: false,
-    stopAtErrors: true,
-  });
-
-  let pdf: Awaited<typeof loadingTask.promise> | null = null;
+  const { loadingTask, document } = await openPdf(input);
   let pageCount = 0;
+  let hasInteractiveForms = false;
 
   try {
-    pdf = await loadingTask.promise;
-    pageCount = pdf.numPages;
-
+    pageCount = document.numPages;
     if (!Number.isSafeInteger(pageCount) || pageCount < 1 || pageCount > MAX_PDF_PAGES) {
       throw new Error("El PDF debe tener entre 1 y " + MAX_PDF_PAGES + " páginas.");
     }
 
-    const javascriptActions = await pdf.getJSActions();
+    const javascriptActions = await document.getJSActions();
     if (javascriptActions && javascriptActions.size > 0) {
       throw new Error("El PDF contiene acciones JavaScript activas y no se puede subir.");
     }
 
-    const attachments = await pdf.getAttachments();
+    const attachments = await document.getAttachments();
     if (attachments && attachments.size > 0) {
       throw new Error("El PDF contiene archivos adjuntos incrustados y no se puede subir.");
+    }
+
+    // qpdf-compress flattens AcroForm fields. Preserve a fillable document
+    // instead of changing its editing behavior just to save a few bytes.
+    const fieldGetter = (document as typeof document & {
+      getFieldObjects?: () => Promise<Record<string, unknown[]> | null>;
+    }).getFieldObjects;
+    if (typeof fieldGetter === "function") {
+      const fieldObjects = await fieldGetter.call(document);
+      hasInteractiveForms = Boolean(fieldObjects && Object.keys(fieldObjects).length > 0);
     }
   } catch (error) {
     if (error instanceof Error && error.message.startsWith("El PDF")) throw error;
     throw new Error("No se pudo validar la estructura del PDF. Prueba con otro archivo.");
   } finally {
-    if (pdf) {
-      try {
-        await pdf.cleanup();
-      } catch {
-        // A cleanup failure must not hide the inspection result.
-      }
-    }
-    try {
-      await loadingTask.destroy();
-    } catch {
-      // PDF.js may already have destroyed the loading task.
-    }
+    await closePdf(loadingTask, document);
   }
 
-  const pdfLib = loadPdfLib();
-  if (!pdfLib) {
-    console.warn("[CreatorDrive PDF] pdf-lib no está instalado en este entorno; se conservará el PDF validado sin reescritura.");
-    return {
-      bytes: new Uint8Array(input),
-      originalBytes: input.byteLength,
-      optimizedBytes: input.byteLength,
-      pageCount,
-      optimized: false,
-    };
+  if (hasInteractiveForms) {
+    return unchangedResult(input, pageCount, "interactive_form");
+  }
+
+  // Rewriting a digitally signed PDF invalidates its byte-range signature.
+  // Leave signed source documents byte-for-byte intact.
+  const signaturePattern = /\/ByteRange\s*\[\s*\d+/;
+  if (signaturePattern.test(Buffer.from(input).toString("latin1"))) {
+    return unchangedResult(input, pageCount, "signed");
   }
 
   try {
-    const document = await pdfLib.PDFDocument.load(new Uint8Array(input), {
-      updateMetadata: false,
+    const candidate = await compressPdf(Buffer.from(input), {
+      lossy: false,
+      stripMetadata: false,
+      stripAttachments: false,
     });
-    const rewritten = await document.save({
-      useObjectStreams: true,
-      addDefaultPage: false,
-      objectsPerTick: 50,
-      updateFieldAppearances: false,
-    });
-    const optimized = rewritten.byteLength < input.byteLength;
-    const output = optimized ? new Uint8Array(rewritten) : new Uint8Array(input);
+    const candidateBytes = new Uint8Array(candidate);
+
+    // Keep the source unless lossless processing demonstrably reduces bytes.
+    if (candidateBytes.byteLength >= input.byteLength) {
+      return unchangedResult(input, pageCount, "already_optimized");
+    }
+
+    // Re-parse the result and compare its page count before trusting it.
+    const candidateIsValid = await validatePdfBytes(candidateBytes, pageCount);
+    if (!candidateIsValid) {
+      console.error("[CreatorDrive PDF] The lossless optimizer returned an invalid candidate; original retained.");
+      return unchangedResult(input, pageCount, "no_smaller_output");
+    }
+
+    const savingsBytes = input.byteLength - candidateBytes.byteLength;
+    const savingsPercent = Math.round((savingsBytes / input.byteLength) * 1000) / 10;
 
     return {
-      bytes: output,
+      bytes: candidateBytes,
       originalBytes: input.byteLength,
-      optimizedBytes: output.byteLength,
+      optimizedBytes: candidateBytes.byteLength,
+      savingsBytes,
+      savingsPercent,
       pageCount,
-      optimized,
+      optimized: true,
+      reason: "compressed",
     };
-  } catch {
-    // Some valid PDFs cannot be rewritten safely. Preserve the validated source.
-    return {
-      bytes: new Uint8Array(input),
-      originalBytes: input.byteLength,
-      optimizedBytes: input.byteLength,
-      pageCount,
-      optimized: false,
-    };
+  } catch (error) {
+    console.warn(
+      "[CreatorDrive PDF] Lossless optimization was unavailable for this file; validated original retained.",
+      error,
+    );
+    return unchangedResult(input, pageCount, "no_smaller_output");
   }
 }

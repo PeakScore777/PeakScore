@@ -19,6 +19,11 @@ test("carpetas y minicarpetas muestran Seguridad debajo de Editar", () => {
   assert.match(drive, /<CreatorDriveSecurityDialog/);
 });
 
+test("las minicarpetas heredan inicialmente los permisos de su carpeta padre", () => {
+  assert.match(drive, /if \(folderParentId\) \{[\s\S]*?folderPayload\.access_policy = parentFolder\?\.access_policy/);
+  assert.match(drive, /folderPayload\.download_policy = parentFolder\?\.download_policy/);
+});
+
 test("la ventana permite seleccionar acceso, descarga y copiar enlace", () => {
   assert.match(dialog, /professor_only/);
   assert.match(dialog, /paid_students/);

@@ -506,12 +506,22 @@ export default function CreatorDrive() {
         name: string;
         color: string;
         parent_id?: string | null;
+        access_policy?: DriveFolderAccessPolicy;
+        download_policy?: DriveFolderDownloadPolicy;
       } = {
         owner_id: userId,
         name: folderName.trim(),
         color: folderColor,
       };
       if (nestedFoldersSupported) folderPayload.parent_id = folderParentId;
+
+      // New minicarpetas inherit the parent's policies. The teacher can tighten
+      // either rule afterward from the child's own Security menu.
+      if (folderParentId) {
+        const parentFolder = folders.find((folder) => folder.id === folderParentId);
+        folderPayload.access_policy = parentFolder?.access_policy ?? "professor_only";
+        folderPayload.download_policy = parentFolder?.download_policy ?? "nobody";
+      }
 
       const { data, error: insertError } = await supabase
         .from("creator_drive_folders")

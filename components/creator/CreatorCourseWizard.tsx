@@ -1273,7 +1273,7 @@ export default function CreatorCourseWizard({
                       {MATERIAL_TYPES.map((item) => <option key={item}>{item}</option>)}
                     </select>
                   </div>
-                )}
+                ) : null}
               </div>
               {contentType === "material" && !documentMode && (
                 <div>

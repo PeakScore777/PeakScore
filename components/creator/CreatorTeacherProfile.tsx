@@ -140,10 +140,8 @@ export default function CreatorTeacherProfile({
         if (claimsError || !claimsData?.claims?.sub) return;
 
         const [statsResult, likesResult] = await Promise.all([
-          supabase.rpc("get_my_creator_dashboard_stats")
-            .abortSignal(AbortSignal.timeout(2200)),
-          supabase.rpc("get_my_creator_likes_count")
-            .abortSignal(AbortSignal.timeout(2200)),
+          withTimeout(supabase.rpc("get_my_creator_dashboard_stats"), 2200, "La consulta de estadísticas tardó demasiado."),
+          withTimeout(supabase.rpc("get_my_creator_likes_count"), 2200, "La consulta de me gusta tardó demasiado."),
         ]);
         if (cancelled) return;
 

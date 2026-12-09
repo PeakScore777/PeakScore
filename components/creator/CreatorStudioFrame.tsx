@@ -12,7 +12,7 @@ export default function CreatorStudioFrame({ children }: Props) {
 
   return (
     <CreatorStudioContext.Provider value={{ openCreator: setCreateType }}>
-      <div className="creator-studio-frame min-h-[calc(100dvh-76px)] bg-[#0f1010] text-[#edf1ed]">
+      <div className="creator-studio-frame min-h-[calc(100dvh-76px)] bg-[#080808] text-[#edf1ed]">
         {children}
       </div>
       {createType && (

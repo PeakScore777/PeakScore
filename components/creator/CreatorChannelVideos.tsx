@@ -77,12 +77,15 @@ function ChannelCarousel({
     const viewport = viewportRef.current;
     if (!viewport) return;
     const frame = window.requestAnimationFrame(() => {
-      if (pendingForwardRef.current
-        && pendingForwardWidthRef.current !== null
-        && viewport.scrollWidth > pendingForwardWidthRef.current + 2) {
-        pendingForwardRef.current = false;
-        pendingForwardWidthRef.current = null;
-        viewport.scrollBy({ left: viewport.clientWidth, behavior: "smooth" });
+      if (pendingForwardRef.current && pendingForwardWidthRef.current !== null) {
+        if (viewport.scrollWidth > pendingForwardWidthRef.current + 2) {
+          pendingForwardRef.current = false;
+          pendingForwardWidthRef.current = null;
+          viewport.scrollBy({ left: viewport.clientWidth, behavior: "smooth" });
+        } else if (!loadingMore) {
+          pendingForwardRef.current = false;
+          pendingForwardWidthRef.current = null;
+        }
       }
       updateArrows();
     });
@@ -92,7 +95,7 @@ function ChannelCarousel({
       window.cancelAnimationFrame(frame);
       observer?.disconnect();
     };
-  }, [children, updateArrows]);
+  }, [children, loadingMore, updateArrows]);
 
   const move = (direction: -1 | 1) => {
     const viewport = viewportRef.current;

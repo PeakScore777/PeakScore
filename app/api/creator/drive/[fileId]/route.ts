@@ -94,7 +94,7 @@ export async function GET(
   };
 
   if (rangeHeader) {
-    const match = /^bytes=(\\d*)-(\\d*)$/.exec(rangeHeader);
+    const match = /^bytes=(\d*)-(\d*)$/.exec(rangeHeader);
     if (!match) {
       return new NextResponse(null, {
         status: 416,
@@ -130,5 +130,5 @@ export async function GET(
       ...commonHeaders,
       "Content-Length": String(pdfBlob.size),
     },
-  });;
+  });
 }

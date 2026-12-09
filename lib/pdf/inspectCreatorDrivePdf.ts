@@ -208,6 +208,6 @@ export async function inspectAndOptimizeCreatorDrivePdf(
       "[CreatorDrive PDF] Lossless optimization was unavailable for this file; validated original retained.",
       error,
     );
-    return unchangedResult(input, pageCount, "no_smaller_output");
+    return unchangedResult(input, pageCount, "optimization_failed");
   }
 }

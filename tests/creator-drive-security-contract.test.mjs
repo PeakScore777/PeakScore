@@ -6,7 +6,7 @@ const read = (path) => readFileSync(new URL(path, import.meta.url), "utf8");
 const drive = read("../components/creator/CreatorDrive.tsx");
 const dialog = read("../components/creator/CreatorDriveSecurityDialog.tsx");
 const migration = read("../supabase/migrations/20261209160316_creator_drive_folder_security.sql");
-const hardeningMigration = read("../supabase/migrations/20261209160400_creator_drive_download_rpcs_invoker.sql");
+const hardeningMigration = read("../supabase/migrations/20261209160522_creator_drive_download_rpcs_invoker.sql");
 const route = read("../app/api/creator/drive/[fileId]/route.ts");
 const sharedPage = read("../app/biblioteca/[folderId]/page.tsx");
 const sharedComponent = read("../components/creator/CreatorSharedDriveFolder.tsx");

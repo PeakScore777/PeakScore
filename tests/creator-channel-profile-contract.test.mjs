@@ -94,7 +94,7 @@ test("el canal muestra contenido y portadas reales de documentos del Drive en Ma
   assert.match(videos, /from\("creator_drive_files"\)/);
   assert.match(videos, /count: "exact"/);
   assert.match(videos, /const from = materialPage <= 1 \? 0 : \(materialPage - 1\) \* ITEMS_PER_CAROUSEL_PAGE/);
-  assert.match(videos, /const to = materialPage <= 1 \? 5 : from \+ ITEMS_PER_CAROUSEL_PAGE - 1/);
+  assert.match(videos, /const to = from \+ ITEMS_PER_CAROUSEL_PAGE - 1/);
   assert.match(videos, /\.range\(from, to\)/);
   assert.match(videos, /setMaterialPageCount\(nextPageCount\)/);
   assert.doesNotMatch(videos, /loadAllChannelDocuments/);

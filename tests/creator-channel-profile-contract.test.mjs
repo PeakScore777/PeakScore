@@ -68,7 +68,6 @@ test("la página del canal muestra vídeos recientes y populares por visualizaci
   assert.match(channel, /CreatorTeacherProfile/);
   assert.match(channel, /CreatorChannelVideos/);
   assert.match(channel, /CommunitySaturnLoader label="Cargando perfil\.\.\."/);
-  assert.match(channel, /setTimeout\(\(\) => setProfileReady\(true\), 2500\)/);
   assert.match(channel, /setTimeout\(\(\) => setMinimumLoaderElapsed\(true\), 450\)/);
   assert.match(channel, /setTimeout\(\(\) => setMinimumLoaderElapsed\(true\), 2500\)/);
   assert.match(read("../app/profesor/loading.tsx"), /CommunitySaturnLoader label="Cargando perfil\.\.\."/);

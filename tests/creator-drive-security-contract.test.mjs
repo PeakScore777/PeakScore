@@ -121,3 +121,25 @@ test("el visor permite ocultar el botón de descarga para una vista compartida",
   assert.match(pdfViewer, /\{allowDownload && \(/);
   assert.match(pdfViewer, /fileUrl \+ "\?download=1"/);
 });
+
+test("crear nueva carpeta queda debajo del texto de ayuda y el signo más tiene un trazo más grueso", () => {
+  const emptyState = drive.slice(
+    drive.indexOf("rootFolders.length === 0"),
+    drive.indexOf(") : (", drive.indexOf("rootFolders.length === 0")),
+  );
+  const helpTextIndex = emptyState.indexOf("documentos de tus clases.");
+  const createButtonIndex = emptyState.indexOf("onClick={() => openCreateFolder(null)}");
+  assert.ok(helpTextIndex >= 0 && createButtonIndex > helpTextIndex);
+  assert.match(emptyState, /<Plus className="h-4 w-4 text-\[#f28b4b\]" strokeWidth=\{3\} \/>/);
+});
+
+test("crear carpeta recupera la sesión si aún no se ha cargado y muestra los errores dentro del modal", () => {
+  assert.match(drive, /let currentUserId = userId;[\s\S]*?if \(!currentUserId\) \{[\s\S]*?supabase\.auth\.getUser\(\)/);
+  assert.match(drive, /owner_id: currentUserId/);
+  assert.match(drive, /\.insert\(folderPayload\)[\s\S]*?\.select\(responseSelection\)[\s\S]*?\.single\(\)/);
+  assert.match(drive, /legacyFolderSelection = "id,name,color,created_at"/);
+  assert.match(drive, /catch \(folderError\)[\s\S]*?setError\(getFolderSaveErrorMessage\(folderError\)\)/);
+  assert.match(drive, /finally \{\s*setCreatingFolder\(false\)/);
+  assert.match(drive, /role="alert" className="rounded-lg border border-\[#70403c\]/);
+  assert.doesNotMatch(drive, /if \(!userId \|\| creatingFolder \|\| folderName\.trim\(\)\.length/);
+});

@@ -191,6 +191,7 @@ export default function CreatorDrive() {
   const [viewerUrl, setViewerUrl] = useState("");
   const [viewerLoading, setViewerLoading] = useState(false);
   const [viewerError, setViewerError] = useState("");
+  const viewerScrollRef = useRef<HTMLElement>(null);
   const [uploadPanelOpen, setUploadPanelOpen] = useState(false);
   const [uploadPanelExpanded, setUploadPanelExpanded] = useState(true);
   const [uploadPanelDone, setUploadPanelDone] = useState(false);
@@ -1394,7 +1395,12 @@ export default function CreatorDrive() {
               </button>
             </div>
           </header>
-          <main className="relative min-h-0 flex-1 overflow-y-auto overscroll-contain bg-[#202124]">
+          <main
+            ref={viewerScrollRef}
+            tabIndex={0}
+            aria-label="Desplazamiento del documento PDF"
+            className="relative min-h-0 flex-1 overflow-y-auto overscroll-contain bg-[#202124] [scrollbar-color:#315b87_#202124] [scrollbar-width:thin]"
+          >
             {viewerLoading && (
               <div className="absolute inset-0 z-10 flex items-center justify-center bg-[#202124] text-sm text-[#c2c8c3]">
                 <LoaderCircle className="mr-2 h-5 w-5 animate-spin" /> Abriendo documento…
@@ -1411,6 +1417,7 @@ export default function CreatorDrive() {
                 key={viewerFile.id}
                 fileUrl={viewerUrl}
                 title={viewerFile.original_filename}
+                scrollRootRef={viewerScrollRef}
               />
             )}
           </main>

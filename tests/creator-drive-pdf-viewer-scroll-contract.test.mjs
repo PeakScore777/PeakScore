@@ -5,14 +5,17 @@ import { readFileSync } from "node:fs";
 const drive = readFileSync(new URL("../components/creator/CreatorDrive.tsx", import.meta.url), "utf8");
 const viewer = readFileSync(new URL("../components/creator/CreatorPdfViewer.tsx", import.meta.url), "utf8");
 
-test("el visor usa una lista de páginas PDF dentro de la barra vertical de la derecha", () => {
-  assert.match(drive, /<CreatorPdfViewer[\s\S]*?fileUrl=\{viewerUrl\}/);
-  assert.doesNotMatch(drive, /<iframe[\s\S]*?Vista previa de /);
+test("la barra vertical larga del visor controla las páginas PDF y no se crea una segunda", () => {
+  assert.match(drive, /const viewerScrollRef = useRef<HTMLElement>\(null\)/);
+  assert.match(drive, /ref=\{viewerScrollRef\}[\s\S]*?overflow-y-auto/);
+  assert.match(drive, /scrollRootRef=\{viewerScrollRef\}/);
+  assert.match(viewer, /scrollRootRef: React\.RefObject<HTMLElement \| null>/);
   assert.match(viewer, /pdfjs\.getDocument\(\{ data: bytes \}\)/);
   assert.match(viewer, /Array\.from\(\{ length: pdfDocument\.numPages \}/);
-  assert.match(viewer, /overflow-auto overscroll-contain/);
-  assert.match(viewer, /\[scrollbar-color:#315b87_#202124\]/);
   assert.match(viewer, /data-pdf-page=\{pageNumber\}/);
   assert.match(viewer, /page\.render\(/);
+  assert.match(viewer, /scrollRootRef\.current/);
   assert.match(viewer, /scrollIntoView\(\{ behavior: "smooth"/);
+  assert.doesNotMatch(viewer, /overflow-auto|overflow-y-auto|overflow-scroll/);
+  assert.doesNotMatch(viewer, /ref=\{scrollRootRef\}[\s\S]*?className="[^"]*overflow-/);
 });

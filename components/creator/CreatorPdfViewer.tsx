@@ -7,13 +7,14 @@ import { ChevronLeft, ChevronRight, Download, LoaderCircle, Minus, Plus } from "
 type CreatorPdfViewerProps = {
   fileUrl: string;
   title: string;
+  scrollRootRef: React.RefObject<HTMLElement | null>;
 };
 
 type PdfPageProps = {
   document: PDFDocumentProxy;
   pageNumber: number;
   scale: number;
-  scrollRootRef: React.RefObject<HTMLDivElement | null>;
+  scrollRootRef: React.RefObject<HTMLElement | null>;
 };
 
 function PdfPage({ document, pageNumber, scale, scrollRootRef }: PdfPageProps) {
@@ -112,8 +113,7 @@ function PdfPage({ document, pageNumber, scale, scrollRootRef }: PdfPageProps) {
   );
 }
 
-export default function CreatorPdfViewer({ fileUrl, title }: CreatorPdfViewerProps) {
-  const scrollRootRef = useRef<HTMLDivElement>(null);
+export default function CreatorPdfViewer({ fileUrl, title, scrollRootRef }: CreatorPdfViewerProps) {
   const [pdfDocument, setPdfDocument] = useState<PDFDocumentProxy | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -207,8 +207,8 @@ export default function CreatorPdfViewer({ fileUrl, title }: CreatorPdfViewerPro
   }
 
   return (
-    <div className="flex h-full min-h-0 w-full flex-col bg-[#202124] text-white">
-      <div className="flex min-h-12 shrink-0 flex-wrap items-center justify-between gap-2 border-b border-[#4b4b4b] bg-[#323232] px-3 py-2">
+    <div className="flex min-h-full w-full flex-col bg-[#202124] text-white">
+      <div className="sticky top-0 z-20 flex min-h-12 shrink-0 flex-wrap items-center justify-between gap-2 border-b border-[#4b4b4b] bg-[#323232] px-3 py-2">
         <div className="flex items-center gap-2 text-xs font-semibold text-white/90">
           <button
             type="button"
@@ -272,13 +272,7 @@ export default function CreatorPdfViewer({ fileUrl, title }: CreatorPdfViewerPro
         </div>
       </div>
 
-      <div
-        ref={scrollRootRef}
-        onScroll={handleScroll}
-        tabIndex={0}
-        aria-label="Páginas del documento PDF"
-        className="min-h-0 flex-1 overflow-auto overscroll-contain px-3 py-4 focus:outline-none [scrollbar-color:#315b87_#202124] [scrollbar-width:thin]"
-      >
+      <div className="w-full px-3 py-4">
         {loading ? (
           <div className="flex min-h-[260px] items-center justify-center text-sm text-white/65">
             <LoaderCircle className="mr-2 h-5 w-5 animate-spin" /> Cargando páginas del documento...

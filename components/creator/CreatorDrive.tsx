@@ -363,19 +363,27 @@ export default function CreatorDrive() {
             <span className="text-[10px] tabular-nums text-[#7f8982]">{files.length}</span>
           </button>
 
-          <div className="mt-3 space-y-1">
-            {folders.map((folder) => (
-              <div key={folder.id} className="group flex items-center gap-1">
-                <button type="button" onClick={() => { setSelectedFolderId(folder.id); }} className={"flex min-h-10 min-w-0 flex-1 items-center justify-between gap-2 rounded-xl px-3 text-left text-xs font-semibold transition " + (selectedFolderId === folder.id ? "bg-[#242424] text-white" : "text-[#a8b0aa] hover:bg-white/[.045] hover:text-white")}>
-                  <span className="flex min-w-0 items-center gap-2.5">
-                    <Folder className="h-4 w-4 shrink-0" style={{ color: folder.color }} />
-                    <span className="truncate">{folder.name}</span>
-                  </span>
-                  <span className="shrink-0 text-[10px] tabular-nums text-[#7f8982]">{folderCounts.get(folder.id) ?? 0}</span>
-                </button>
-              </div>
-            ))}
-          </div>
+          {folders.length === 0 ? (
+            <div className="mt-7 flex flex-col items-center px-3 py-5 text-center">
+              <Folder className="h-9 w-9 text-[#656d67]" strokeWidth={1.6} />
+              <p className="mt-3 text-xs font-semibold text-[#c6cdc7]">Aún no hay carpetas</p>
+              <p className="mt-1 max-w-[190px] text-[11px] leading-5 text-[#7f8981]">Crea tu primera carpeta para organizar los documentos de tus clases.</p>
+            </div>
+          ) : (
+            <div className="mt-3 space-y-1">
+              {folders.map((folder) => (
+                <div key={folder.id} className="group flex items-center gap-1">
+                  <button type="button" onClick={() => { setSelectedFolderId(folder.id); }} className={"flex min-h-10 min-w-0 flex-1 items-center justify-between gap-2 rounded-xl px-3 text-left text-xs font-semibold transition " + (selectedFolderId === folder.id ? "bg-[#242424] text-white" : "text-[#a8b0aa] hover:bg-white/[.045] hover:text-white")}>
+                    <span className="flex min-w-0 items-center gap-2.5">
+                      <Folder className="h-4 w-4 shrink-0" style={{ color: folder.color }} />
+                      <span className="truncate">{folder.name}</span>
+                    </span>
+                    <span className="shrink-0 text-[10px] tabular-nums text-[#7f8982]">{folderCounts.get(folder.id) ?? 0}</span>
+                  </button>
+                </div>
+              ))}
+            </div>
+          )}
 
           <button type="button" onClick={() => setFolderModalOpen(true)} className="mt-4 inline-flex min-h-10 w-full items-center justify-center gap-2 rounded-xl border border-[#353535] bg-[#1b1b1b] px-3 text-xs font-bold text-[#d5d9d5] transition hover:bg-[#242424]">
             <Plus className="h-4 w-4" /> Crear nueva carpeta

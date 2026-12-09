@@ -370,7 +370,7 @@ export default function CreatorTeacherProfile() {
           </div>
 
           <div className="mt-5 flex flex-wrap items-center gap-2">
-            <Link href="/profesor/contenido" className="inline-flex h-10 items-center gap-2 rounded-full bg-white px-5 text-xs font-extrabold text-black transition hover:bg-[#e8e8e8]">
+            <Link href="/profesor/contenido?tipo=course" className="inline-flex h-10 items-center gap-2 rounded-full bg-white px-5 text-xs font-extrabold text-black transition hover:bg-[#e8e8e8]">
               <Video className="h-4 w-4" /> Administrar videos
             </Link>
             <Link href="/profesor/contenido?tipo=material" className="inline-flex h-10 items-center gap-2 rounded-full border border-[#444] px-5 text-xs font-bold text-[#e5e9e5] transition hover:bg-white/[.07]">

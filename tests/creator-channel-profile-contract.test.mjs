@@ -49,8 +49,8 @@ test("la página del canal muestra vídeos recientes y materiales populares", ()
 });
 
 test("los botones administran vídeos y material desde la lista de publicaciones", () => {
-  assert.match(profile, /href="\/profesor\/contenido"/);
+  assert.match(profile, /href="\/profesor\/contenido\?tipo=course"/);
   assert.match(profile, /href="\/profesor\/contenido\?tipo=material"/);
-  assert.match(managerPage, /tipo === "material" \? "material" : "all"/);
+  assert.match(managerPage, /tipo === "material" \? "material" : tipo === "course" \? "course" : "all"/);
   assert.match(manager, /initialFilter = "all"/);
 });

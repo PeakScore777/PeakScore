@@ -2,11 +2,14 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent } from "react";
 import {
+  ChevronLeft,
   Download,
   FileText,
   Folder,
   FolderPlus,
   LoaderCircle,
+  MoreHorizontal,
+  Pencil,
   Plus,
   Trash2,
   Upload,
@@ -16,6 +19,7 @@ import { supabase } from "@/lib/supabase/browser";
 
 type DriveFolder = {
   id: string;
+  parent_id: string | null;
   name: string;
   color: string;
   created_at: string;
@@ -32,11 +36,7 @@ type DriveFile = {
 };
 
 const MAX_FILE_BYTES = 15 * 1024 * 1024;
-
-const DOCUMENT_TYPES: Record<string, string> = {
-  pdf: "application/pdf",
-};
-
+const DOCUMENT_TYPES: Record<string, string> = { pdf: "application/pdf" };
 const FOLDER_COLORS = [
   "#8b929b", "#f28b4b", "#e4b83e", "#56a36a", "#3fa6a0",
   "#4c9fd6", "#8068d8", "#d86cae", "#df6b6b",
@@ -55,34 +55,32 @@ function formatDate(value: string) {
 }
 
 function safeStorageFilename(filename: string) {
-  const extension = filename.split(".").pop()?.toLowerCase() ?? "";
   const base = filename
-    .replace(/\.[^.]+$/, "")
+    .replace(/\\.pdf$/i, "")
     .normalize("NFKD")
-    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/[\\u0300-\\u036f]/g, "")
     .replace(/[^a-zA-Z0-9_-]+/g, "-")
     .replace(/^-+|-+$/g, "")
     .slice(0, 110) || "documento";
-  return base + (extension ? "." + extension : "");
+  return base + ".pdf";
 }
 
 function documentMime(file: File) {
   const extension = file.name.split(".").pop()?.toLowerCase() ?? "";
-  const expected = DOCUMENT_TYPES[extension];
-  if (!expected) return "";
-  if (file.type && file.type !== "application/octet-stream" && file.type !== expected) return "";
-  return expected;
+  if (extension !== "pdf") return "";
+  if (file.type && file.type !== "application/octet-stream" && file.type !== "application/pdf") return "";
+  return "application/pdf";
 }
 
-function DriveFolderIcon({ color }: { color: string }) {
+function DriveFolderIcon({ color, size = "h-5 w-5" }: { color: string; size?: string }) {
   return (
-    <svg aria-hidden="true" viewBox="0 0 24 24" className="h-4 w-4 shrink-0">
+    <svg aria-hidden="true" viewBox="0 0 24 24" className={size + " shrink-0"}>
       <path
         d="M3.2 7.1A2.1 2.1 0 0 1 5.3 5h4.1l2 2h7.3a2.1 2.1 0 0 1 2.1 2.1v8.8a2.1 2.1 0 0 1-2.1 2.1H5.3a2.1 2.1 0 0 1-2.1-2.1z"
         fill={color}
-        fillOpacity="0.56"
+        fillOpacity="0.82"
         stroke={color}
-        strokeWidth="1.6"
+        strokeWidth="1.5"
         strokeLinejoin="round"
       />
     </svg>
@@ -102,7 +100,11 @@ export default function CreatorDrive() {
   const [folderModalOpen, setFolderModalOpen] = useState(false);
   const [folderName, setFolderName] = useState("");
   const [folderColor, setFolderColor] = useState(FOLDER_COLORS[1]);
+  const [folderParentId, setFolderParentId] = useState<string | null>(null);
+  const [editingFolderId, setEditingFolderId] = useState<string | null>(null);
   const [creatingFolder, setCreatingFolder] = useState(false);
+  const [openMenuFolderId, setOpenMenuFolderId] = useState<string | null>(null);
+  const [busyFolderId, setBusyFolderId] = useState<string | null>(null);
   const [busyFileId, setBusyFileId] = useState<string | null>(null);
 
   const loadDrive = useCallback(async (knownUserId?: string) => {
@@ -123,7 +125,7 @@ export default function CreatorDrive() {
 
     const [folderResult, fileResult] = await Promise.all([
       supabase.from("creator_drive_folders")
-        .select("id,name,color,created_at")
+        .select("id,parent_id,name,color,created_at")
         .eq("owner_id", currentUserId)
         .order("created_at", { ascending: true }),
       supabase.from("creator_drive_files")
@@ -149,8 +151,17 @@ export default function CreatorDrive() {
     void loadDrive();
   }, [loadDrive]);
 
+  const selectedFolder = folders.find((folder) => folder.id === selectedFolderId) ?? null;
+  const rootFolders = useMemo(
+    () => folders.filter((folder) => folder.parent_id === null),
+    [folders],
+  );
+  const childFolders = useMemo(
+    () => selectedFolderId ? folders.filter((folder) => folder.parent_id === selectedFolderId) : [],
+    [folders, selectedFolderId],
+  );
   const visibleFiles = useMemo(
-    () => files.filter((file) => !selectedFolderId || file.folder_id === selectedFolderId),
+    () => files.filter((file) => file.folder_id === selectedFolderId),
     [files, selectedFolderId],
   );
 
@@ -162,30 +173,147 @@ export default function CreatorDrive() {
     return counts;
   }, [files]);
 
+  const activeRootFolderId = useMemo(() => {
+    if (!selectedFolderId) return null;
+    let current = folders.find((folder) => folder.id === selectedFolderId) ?? null;
+    while (current?.parent_id) {
+      current = folders.find((folder) => folder.id === current?.parent_id) ?? null;
+    }
+    return current?.id ?? null;
+  }, [folders, selectedFolderId]);
 
-  async function createFolder() {
+  function openCreateFolder(parentId: string | null) {
+    setFolderParentId(parentId);
+    setEditingFolderId(null);
+    setFolderName("");
+    setFolderColor(FOLDER_COLORS[1]);
+    setOpenMenuFolderId(null);
+    setFolderModalOpen(true);
+  }
+
+  function openEditFolder(folder: DriveFolder) {
+    setFolderParentId(folder.parent_id);
+    setEditingFolderId(folder.id);
+    setFolderName(folder.name);
+    setFolderColor(folder.color);
+    setOpenMenuFolderId(null);
+    setFolderModalOpen(true);
+  }
+
+  function closeFolderModal() {
+    if (creatingFolder) return;
+    setFolderModalOpen(false);
+    setEditingFolderId(null);
+    setFolderParentId(null);
+    setFolderName("");
+  }
+
+  async function saveFolder() {
     if (!userId || creatingFolder || folderName.trim().length < 1 || folderName.trim().length > 60) return;
     setCreatingFolder(true);
     setError("");
 
-    const { data, error: insertError } = await supabase
-      .from("creator_drive_folders")
-      .insert({ owner_id: userId, name: folderName.trim(), color: folderColor })
-      .select("id,name,color,created_at")
-      .single();
+    if (editingFolderId) {
+      const { data, error: updateError } = await supabase
+        .from("creator_drive_folders")
+        .update({ name: folderName.trim(), color: folderColor })
+        .eq("id", editingFolderId)
+        .eq("owner_id", userId)
+        .select("id,parent_id,name,color,created_at")
+        .single();
 
-    if (insertError || !data) {
-      setError(insertError?.code === "23505" ? "Ya existe una carpeta con ese nombre." : "No se pudo crear la carpeta.");
-      setCreatingFolder(false);
+      if (updateError || !data) {
+        setError(updateError?.code === "23505" ? "Ya existe una carpeta con ese nombre en esta ubicación." : "No se pudo actualizar la carpeta.");
+        setCreatingFolder(false);
+        return;
+      }
+
+      setFolders((current) => current.map((folder) => folder.id === editingFolderId ? data as DriveFolder : folder));
+    } else {
+      const { data, error: insertError } = await supabase
+        .from("creator_drive_folders")
+        .insert({
+          owner_id: userId,
+          parent_id: folderParentId,
+          name: folderName.trim(),
+          color: folderColor,
+        })
+        .select("id,parent_id,name,color,created_at")
+        .single();
+
+      if (insertError || !data) {
+        setError(insertError?.code === "23505" ? "Ya existe una carpeta con ese nombre en esta ubicación." : "No se pudo crear la carpeta.");
+        setCreatingFolder(false);
+        return;
+      }
+
+      setFolders((current) => [...current, data as DriveFolder]);
+      // Root folders open after creation; minicarpeta remains inside its parent.
+      setSelectedFolderId(folderParentId ?? data.id);
+    }
+
+    setFolderModalOpen(false);
+    setEditingFolderId(null);
+    setFolderParentId(null);
+    setFolderName("");
+    setFolderColor(FOLDER_COLORS[1]);
+    setCreatingFolder(false);
+  }
+
+  async function deleteFolder(folder: DriveFolder) {
+    if (!userId || busyFolderId) return;
+
+    const folderIds = new Set<string>([folder.id]);
+    let foundMore = true;
+    while (foundMore) {
+      foundMore = false;
+      folders.forEach((candidate) => {
+        if (candidate.parent_id && folderIds.has(candidate.parent_id) && !folderIds.has(candidate.id)) {
+          folderIds.add(candidate.id);
+          foundMore = true;
+        }
+      });
+    }
+
+    const relatedFiles = files.filter((file) => file.folder_id !== null && folderIds.has(file.folder_id));
+    const confirmed = window.confirm(
+      "¿Eliminar la carpeta " + folder.name + "? También se eliminarán sus minicarpeta y los PDF que contenga.",
+    );
+    if (!confirmed) return;
+
+    setBusyFolderId(folder.id);
+    setOpenMenuFolderId(null);
+    setError("");
+
+    if (relatedFiles.length > 0) {
+      const { error: storageError } = await supabase.storage
+        .from("creator-drive")
+        .remove(relatedFiles.map((file) => file.object_path));
+      if (storageError) {
+        setError("No se pudieron eliminar los PDF de la carpeta. No se eliminó la carpeta.");
+        setBusyFolderId(null);
+        return;
+      }
+    }
+
+    const { error: deleteError } = await supabase
+      .from("creator_drive_folders")
+      .delete()
+      .eq("id", folder.id)
+      .eq("owner_id", userId);
+
+    if (deleteError) {
+      setError("No se pudo eliminar la carpeta.");
+      setBusyFolderId(null);
       return;
     }
 
-    setFolders((current) => [...current, data as DriveFolder]);
-    setSelectedFolderId(data.id);
-    setFolderName("");
-    setFolderColor(FOLDER_COLORS[1]);
-    setFolderModalOpen(false);
-    setCreatingFolder(false);
+    setFolders((current) => current.filter((item) => !folderIds.has(item.id)));
+    setFiles((current) => current.filter((item) => item.folder_id === null || !folderIds.has(item.folder_id)));
+    if (selectedFolderId && folderIds.has(selectedFolderId)) {
+      setSelectedFolderId(folder.parent_id);
+    }
+    setBusyFolderId(null);
   }
 
   async function uploadFiles(event: ChangeEvent<HTMLInputElement>) {
@@ -329,15 +457,53 @@ export default function CreatorDrive() {
     setBusyFileId(null);
   }
 
+  function renderFolderMenu(folder: DriveFolder) {
+    if (openMenuFolderId !== folder.id) return null;
+    return (
+      <div className="absolute right-1 top-full z-[80] mt-1 w-48 overflow-hidden rounded-xl border border-[#383838] bg-[#1c1c1c] py-1 shadow-[0_14px_38px_rgba(0,0,0,.55)]">
+        <button
+          type="button"
+          onClick={() => openEditFolder(folder)}
+          className="flex w-full items-center gap-3 px-3.5 py-3 text-left text-xs font-semibold text-[#e6e6e6] transition hover:bg-white/[.06]"
+        >
+          <Pencil className="h-4 w-4 text-[#e78cb4]" /> Editar carpeta
+        </button>
+        <button
+          type="button"
+          onClick={() => void deleteFolder(folder)}
+          disabled={busyFolderId === folder.id}
+          className="flex w-full items-center gap-3 border-t border-[#303030] px-3.5 py-3 text-left text-xs font-semibold text-[#e77878] transition hover:bg-[#351d1d] disabled:opacity-50"
+        >
+          <Trash2 className="h-4 w-4" /> Eliminar carpeta
+        </button>
+      </div>
+    );
+  }
+
+  const hasMainContent = childFolders.length > 0 || visibleFiles.length > 0;
+
   return (
-    <section className="mt-6 overflow-hidden rounded-[22px] border border-[#303030] bg-[#0d0d0d]" aria-labelledby="creator-drive-title">
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#2b2b2b] px-4 py-4 sm:px-5">
-        <div>
-          <h2 id="creator-drive-title" className="text-lg font-extrabold tracking-[-.025em] text-white">Biblioteca de documentos</h2>
-        </div>
+    <section className="mt-6 overflow-visible rounded-[22px] border border-[#303030] bg-[#0d0d0d]" aria-labelledby="creator-drive-title">
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-t-[22px] border-b border-[#2b2b2b] px-4 py-4 sm:px-5">
+        <h2 id="creator-drive-title" className="text-lg font-extrabold tracking-[-.025em] text-white">Biblioteca de documentos</h2>
         <div className="flex items-center gap-2">
+          {selectedFolderId && (
+            <button
+              type="button"
+              onClick={() => openCreateFolder(selectedFolderId)}
+              disabled={!selectedFolder}
+              className="inline-flex h-10 items-center justify-center gap-2 rounded-full border border-[#414141] px-4 text-xs font-bold text-[#e1e5e1] transition hover:bg-white/[.06] disabled:opacity-40"
+            >
+              <Plus className="h-4 w-4 text-[#f28b4b]" /> Crear minicarpeta
+            </button>
+          )}
           <input ref={fileInputRef} type="file" multiple accept=".pdf,application/pdf" onChange={(event) => void uploadFiles(event)} disabled={uploading || !userId} className="sr-only" />
-          <button type="button" onClick={() => fileInputRef.current?.click()} disabled={uploading || !userId} className="inline-flex h-10 items-center justify-center gap-2 rounded-full bg-white px-4 text-xs font-extrabold text-[#111] transition hover:bg-[#e7e7e7] disabled:opacity-45">
+          <button
+            type="button"
+            onClick={() => fileInputRef.current?.click()}
+            disabled={uploading || !userId}
+            className="inline-flex h-10 items-center justify-center gap-2 rounded-full bg-white px-4 text-xs font-extrabold text-[#111] transition hover:bg-[#e7e7e7] disabled:opacity-45"
+          >
             {uploading ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <Upload className="h-4 w-4" />}
             {uploading ? uploadProgress || "Subiendo…" : "Subir documentos"}
           </button>
@@ -345,16 +511,20 @@ export default function CreatorDrive() {
       </div>
 
       <div className="grid min-h-[290px] lg:grid-cols-[250px_minmax(0,1fr)]">
-        <aside className="border-b border-[#2a2a2a] bg-[#101010] p-3 lg:border-b-0 lg:border-r">
+        <aside className="border-b border-[#2a2a2a] bg-[#101010] p-3 lg:rounded-bl-[22px] lg:border-b-0 lg:border-r">
           <div className="mb-2 px-2">
             <p className="text-xs font-extrabold text-[#dce2dc]">Carpetas</p>
           </div>
 
-          <button type="button" onClick={() => setFolderModalOpen(true)} className="mb-3 inline-flex min-h-10 w-full items-center justify-center gap-2 rounded-xl border border-[#353535] bg-[#1b1b1b] px-3 text-xs font-bold text-[#d5d9d5] transition hover:bg-[#242424]">
+          <button
+            type="button"
+            onClick={() => openCreateFolder(null)}
+            className="mb-3 inline-flex min-h-10 w-full items-center justify-center gap-2 rounded-xl border border-[#353535] bg-[#1b1b1b] px-3 text-xs font-bold text-[#d5d9d5] transition hover:bg-[#242424]"
+          >
             <Plus className="h-4 w-4 text-[#f28b4b]" /> Crear nueva carpeta
           </button>
 
-          {folders.length === 0 ? (
+          {rootFolders.length === 0 ? (
             <div className="mt-7 flex flex-col items-center px-3 py-5 text-center">
               <Folder className="h-9 w-9 text-[#656d67]" strokeWidth={1.6} />
               <p className="mt-3 text-xs font-semibold text-[#c6cdc7]">Aún no hay carpetas</p>
@@ -362,26 +532,50 @@ export default function CreatorDrive() {
             </div>
           ) : (
             <div className="mt-3 space-y-1">
-              {folders.map((folder) => (
-                <div key={folder.id} className="group flex items-center gap-1">
-                  <button type="button" onClick={() => { setSelectedFolderId(folder.id); }} className={"flex min-h-10 min-w-0 flex-1 items-center justify-between gap-2 rounded-xl px-3 text-left text-xs font-semibold transition " + (selectedFolderId === folder.id ? "bg-[#242424] text-white" : "text-[#a8b0aa] hover:bg-white/[.045] hover:text-white")}>
-                    <span className="flex min-w-0 items-center gap-2.5">
-                      <DriveFolderIcon color={folder.color} />
-                      <span className="truncate">{folder.name}</span>
-                    </span>
-                    <span className="shrink-0 text-[10px] tabular-nums text-[#7f8982]">{folderCounts.get(folder.id) ?? 0}</span>
-                  </button>
-                </div>
-              ))}
+              {rootFolders.map((folder) => {
+                const active = activeRootFolderId === folder.id;
+                return (
+                  <div key={folder.id} className="group relative">
+                    <button
+                      type="button"
+                      onClick={() => { setSelectedFolderId(folder.id); setOpenMenuFolderId(null); }}
+                      style={active ? { backgroundColor: folder.color + "2b" } : undefined}
+                      className={"flex min-h-11 w-full items-center justify-between gap-2 rounded-xl px-3 pr-10 text-left text-xs font-semibold transition " + (active ? "text-white" : "text-[#a8b0aa] hover:bg-white/[.045] hover:text-white")}
+                    >
+                      <span className="flex min-w-0 items-center gap-2.5">
+                        <DriveFolderIcon color={folder.color} />
+                        <span className="truncate">{folder.name}</span>
+                      </span>
+                      <span className={"shrink-0 text-[10px] tabular-nums text-[#7f8982] transition-opacity " + (openMenuFolderId === folder.id ? "opacity-0" : "group-hover:opacity-0")}>{folderCounts.get(folder.id) ?? 0}</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setOpenMenuFolderId((current) => current === folder.id ? null : folder.id)}
+                      aria-label={"Opciones de " + folder.name}
+                      className={"absolute right-2 top-1/2 inline-flex size-7 -translate-y-1/2 items-center justify-center rounded-md text-[#d0d5d0] transition hover:bg-white/10 " + (openMenuFolderId === folder.id ? "opacity-100" : "opacity-0 group-hover:opacity-100")}
+                    >
+                      <MoreHorizontal className="h-4 w-4" />
+                    </button>
+                    {renderFolderMenu(folder)}
+                  </div>
+                );
+              })}
             </div>
           )}
-
         </aside>
 
-        <div className="min-w-0 p-4 sm:p-5">
-          <div className="mb-4">
-            <h3 className="text-base font-extrabold text-white">Documentos</h3>
-          </div>
+        <div className="min-w-0 p-4 sm:p-5 lg:rounded-br-[22px]">
+          {selectedFolderId && (
+            <div className="mb-3">
+              <button
+                type="button"
+                onClick={() => { setSelectedFolderId(selectedFolder?.parent_id ?? null); setOpenMenuFolderId(null); }}
+                className="inline-flex h-8 items-center gap-1.5 rounded-lg px-2 text-xs font-semibold text-[#aeb7b0] transition hover:bg-white/[.06] hover:text-white"
+              >
+                <ChevronLeft className="h-4 w-4" /> Volver
+              </button>
+            </div>
+          )}
 
           {error && <p role="alert" className="mb-3 rounded-lg border border-[#633b3b] bg-[#241414] px-3 py-2 text-xs text-[#edaaaa]">{error}</p>}
 
@@ -392,64 +586,106 @@ export default function CreatorDrive() {
           )}
 
           {loading ? (
-            <div className="flex min-h-[190px] items-center justify-center text-xs text-[#7d877f]"><LoaderCircle className="mr-2 h-4 w-4 animate-spin" /> Cargando biblioteca…</div>
-          ) : visibleFiles.length === 0 ? (
-            <div className="flex min-h-[190px] flex-col items-center justify-center px-4 text-center">
-              <Folder className="h-9 w-9 text-[#6e7770]" strokeWidth={1.5} />
-              <p className="mt-3 text-sm font-bold text-[#d1d7d2]">{selectedFolderId ? "Esta carpeta está vacía" : "Aún no hay documentos"}</p>
+            <div className="flex min-h-[190px] items-center justify-center text-xs text-[#7d877f]">
+              <LoaderCircle className="mr-2 h-4 w-4 animate-spin" /> Cargando biblioteca…
             </div>
-          ) : (
-            <div className="overflow-hidden rounded-xl border border-[#303030]">
-              <div className="hidden grid-cols-[minmax(0,1fr)_100px_112px_76px] gap-3 border-b border-[#303030] bg-[#141414] px-4 py-2.5 text-[9px] font-bold uppercase tracking-[.1em] text-[#778179] sm:grid">
-                <span>Nombre</span><span>Tipo</span><span>Fecha</span><span className="text-right">Tamaño</span>
-              </div>
-              {visibleFiles.map((file) => {
-                const extension = file.original_filename.split(".").pop()?.toUpperCase() || "DOC";
-                return (
-                  <div key={file.id} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 border-b border-[#292929] px-3 py-3 last:border-b-0 sm:grid-cols-[minmax(0,1fr)_100px_112px_76px] sm:px-4">
-                    <div className="flex min-w-0 items-center gap-3">
-                      <div className="flex size-9 shrink-0 items-center justify-center rounded-lg border border-[#363636] bg-[#1b1b1b] text-[#d6ddd7]"><FileText className="h-4 w-4" /></div>
-                      <div className="min-w-0">
-                        <p className="truncate text-xs font-semibold text-[#e5e9e5]">{file.original_filename}</p>
-                        <p className="mt-1 text-[9px] text-[#747e76] sm:hidden">{extension} · {formatSize(Number(file.file_size_bytes))}</p>
-                      </div>
-                    </div>
-                    <span className="hidden text-[10px] font-semibold text-[#aab2ac] sm:block">{extension}</span>
-                    <span className="hidden text-[10px] text-[#808a82] sm:block">{formatDate(file.created_at)}</span>
-                    <div className="flex items-center justify-end gap-1">
-                      <span className="hidden text-right text-[10px] tabular-nums text-[#808a82] sm:block">{formatSize(Number(file.file_size_bytes))}</span>
-                      <button type="button" onClick={() => void downloadFile(file)} disabled={busyFileId === file.id} aria-label={"Descargar " + file.original_filename} title="Descargar" className="inline-flex size-8 items-center justify-center rounded-lg text-[#aeb8b0] transition hover:bg-white/[.07] hover:text-white disabled:opacity-40">
-                        {busyFileId === file.id ? <LoaderCircle className="h-3.5 w-3.5 animate-spin" /> : <Download className="h-3.5 w-3.5" />}
+          ) : hasMainContent ? (
+            <div className="w-full overflow-x-auto">
+              <div className="min-w-[650px] bg-white text-[#202520]">
+                <div className="grid grid-cols-[minmax(0,1fr)_130px_150px_125px] items-center gap-3 border-b border-[#dedede] bg-[#f7f8f7] px-4 py-3 text-[10px] font-semibold text-[#5d655f]">
+                  <span>Nombre</span>
+                  <span>Propietario</span>
+                  <span>Fecha de modificación</span>
+                  <span className="text-right">Tamaño</span>
+                </div>
+
+                {childFolders.map((folder) => (
+                  <div key={folder.id} className="group relative grid grid-cols-[minmax(0,1fr)_130px_150px_125px] items-center gap-3 border-b border-[#e5e7e5] bg-white px-4 py-3 transition hover:bg-[#f4f6f4]">
+                    <button type="button" onClick={() => { setSelectedFolderId(folder.id); setOpenMenuFolderId(null); }} className="flex min-w-0 items-center gap-3 text-left">
+                      <DriveFolderIcon color={folder.color} size="h-6 w-6" />
+                      <span className="truncate text-xs font-semibold text-[#252b26]">{folder.name}</span>
+                    </button>
+                    <span className="text-xs text-[#4f5751]">yo</span>
+                    <span className="text-xs text-[#68716a]">{formatDate(folder.created_at)}</span>
+                    <div className="flex items-center justify-end">
+                      <span className={"mr-2 text-xs text-[#69716a] transition-opacity " + (openMenuFolderId === folder.id ? "opacity-0" : "group-hover:opacity-0")}>{folderCounts.get(folder.id) ?? 0}</span>
+                      <button type="button" onClick={() => setOpenMenuFolderId((current) => current === folder.id ? null : folder.id)} aria-label={"Opciones de " + folder.name} className={"absolute right-3 top-1/2 inline-flex size-8 -translate-y-1/2 items-center justify-center rounded-md text-[#555d57] transition hover:bg-[#e7ebe7] " + (openMenuFolderId === folder.id ? "opacity-100" : "opacity-0 group-hover:opacity-100")}>
+                        <MoreHorizontal className="h-4 w-4" />
                       </button>
-                      <button type="button" onClick={() => void deleteFile(file)} disabled={busyFileId === file.id} aria-label={"Eliminar " + file.original_filename} title="Eliminar" className="inline-flex size-8 items-center justify-center rounded-lg text-[#c77d7d] transition hover:bg-[#351c1c] hover:text-[#ffb5b5] disabled:opacity-40">
-                        <Trash2 className="h-3.5 w-3.5" />
+                      {renderFolderMenu(folder)}
+                    </div>
+                  </div>
+                ))}
+
+                {visibleFiles.map((file) => (
+                  <div key={file.id} className="grid grid-cols-[minmax(0,1fr)_130px_150px_125px] items-center gap-3 border-b border-[#e5e7e5] bg-white px-4 py-3 transition hover:bg-[#f4f6f4]">
+                    <div className="flex min-w-0 items-center gap-3">
+                      <div className="flex size-9 shrink-0 items-center justify-center rounded-md bg-[#fff1f0] text-[#e34d4d]">
+                        <FileText className="h-5 w-5" />
+                      </div>
+                      <span className="truncate text-xs font-semibold text-[#252b26]">{file.original_filename}</span>
+                    </div>
+                    <span className="text-xs text-[#4f5751]">PDF</span>
+                    <span className="text-xs text-[#68716a]">{formatDate(file.created_at)}</span>
+                    <div className="flex items-center justify-end gap-1">
+                      <span className="mr-1 text-xs tabular-nums text-[#69716a]">{formatSize(Number(file.file_size_bytes))}</span>
+                      <button type="button" onClick={() => void downloadFile(file)} disabled={busyFileId === file.id} aria-label={"Descargar " + file.original_filename} title="Descargar" className="inline-flex size-8 items-center justify-center rounded-md text-[#69716a] transition hover:bg-[#e7ebe7] hover:text-[#202520] disabled:opacity-40">
+                        {busyFileId === file.id ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" />}
+                      </button>
+                      <button type="button" onClick={() => void deleteFile(file)} disabled={busyFileId === file.id} aria-label={"Eliminar " + file.original_filename} title="Eliminar" className="inline-flex size-8 items-center justify-center rounded-md text-[#bd5e5e] transition hover:bg-[#fce9e9] hover:text-[#9d2929] disabled:opacity-40">
+                        <Trash2 className="h-4 w-4" />
                       </button>
                     </div>
                   </div>
-                );
-              })}
+                ))}
+              </div>
+            </div>
+          ) : (
+            <div className="flex min-h-[190px] flex-col items-center justify-center px-4 text-center">
+              <Folder className="h-9 w-9 text-[#6e7770]" strokeWidth={1.5} />
+              <p className="mt-3 text-sm font-bold text-[#d1d7d2]">{selectedFolderId ? "Esta carpeta está vacía" : "Aún no hay documentos"}</p>
             </div>
           )}
         </div>
       </div>
 
       {folderModalOpen && (
-        <div className="fixed inset-0 z-[10030] flex items-center justify-center bg-black/75 p-4 backdrop-blur-[3px]" onMouseDown={(event) => { if (event.target === event.currentTarget && !creatingFolder) setFolderModalOpen(false); }}>
+        <div className="fixed inset-0 z-[10030] flex items-center justify-center bg-black/75 p-4 backdrop-blur-[3px]" onMouseDown={(event) => { if (event.target === event.currentTarget) closeFolderModal(); }}>
           <section role="dialog" aria-modal="true" aria-labelledby="creator-drive-folder-title" className="w-full max-w-[440px] overflow-hidden rounded-[22px] border border-[#393939] bg-[#111] text-white shadow-[0_25px_80px_rgba(0,0,0,.7)]">
             <header className="flex items-center justify-between border-b border-[#2d2d2d] px-5 py-4">
-              <h3 id="creator-drive-folder-title" className="text-base font-extrabold">Crear nueva carpeta</h3>
-              <button type="button" onClick={() => setFolderModalOpen(false)} disabled={creatingFolder} aria-label="Cerrar" className="inline-flex size-8 items-center justify-center rounded-lg text-[#9ca49d] transition hover:bg-white/[.07] hover:text-white"><X className="h-4 w-4" /></button>
+              <h3 id="creator-drive-folder-title" className="text-base font-extrabold">
+                {editingFolderId ? "Editar carpeta" : folderParentId ? "Crear minicarpeta" : "Crear nueva carpeta"}
+              </h3>
+              <button type="button" onClick={closeFolderModal} disabled={creatingFolder} aria-label="Cerrar" className="inline-flex size-8 items-center justify-center rounded-lg text-[#9ca49d] transition hover:bg-white/[.07] hover:text-white">
+                <X className="h-4 w-4" />
+              </button>
             </header>
             <div className="space-y-5 p-5">
               <div>
                 <label htmlFor="creator-drive-folder-name" className="mb-2 block text-xs font-bold text-[#c9d0ca]">Nombre</label>
-                <input id="creator-drive-folder-name" value={folderName} onChange={(event) => setFolderName(event.target.value.slice(0, 60))} maxLength={60} autoFocus placeholder="Nombre de la carpeta" className="h-11 w-full rounded-lg border border-[#414141] bg-[#191919] px-3 text-sm text-white outline-none transition placeholder:text-[#717a73] focus:border-[#929b94]" />
+                <input
+                  id="creator-drive-folder-name"
+                  value={folderName}
+                  onChange={(event) => setFolderName(event.target.value.slice(0, 60))}
+                  maxLength={60}
+                  autoFocus
+                  placeholder="Nombre de la carpeta"
+                  className="h-11 w-full rounded-lg border border-[#414141] bg-[#191919] px-3 text-sm text-white outline-none transition placeholder:text-[#717a73] focus:border-[#929b94]"
+                />
               </div>
               <div>
                 <p className="mb-2 text-xs font-bold text-[#c9d0ca]">Color</p>
                 <div className="grid grid-cols-5 gap-2">
                   {FOLDER_COLORS.map((color) => (
-                    <button key={color} type="button" onClick={() => setFolderColor(color)} aria-label={"Seleccionar color " + color} aria-pressed={folderColor === color} className={"flex h-10 items-center justify-center rounded-lg border transition " + (folderColor === color ? "border-white ring-2 ring-white/30" : "border-transparent hover:border-white/50")} style={{ backgroundColor: color }}>
+                    <button
+                      key={color}
+                      type="button"
+                      onClick={() => setFolderColor(color)}
+                      aria-label={"Seleccionar color " + color}
+                      aria-pressed={folderColor === color}
+                      className={"flex h-10 items-center justify-center rounded-lg border transition " + (folderColor === color ? "border-white ring-2 ring-white/30" : "border-transparent hover:border-white/50")}
+                      style={{ backgroundColor: color }}
+                    >
                       {folderColor === color ? <span className="text-sm font-black text-white">✓</span> : null}
                     </button>
                   ))}
@@ -457,10 +693,10 @@ export default function CreatorDrive() {
               </div>
             </div>
             <footer className="flex items-center justify-end gap-2 border-t border-[#2d2d2d] px-5 py-4">
-              <button type="button" onClick={() => setFolderModalOpen(false)} disabled={creatingFolder} className="h-10 rounded-full px-5 text-xs font-bold text-[#aeb6af] transition hover:bg-white/[.06]">Cancelar</button>
-              <button type="button" onClick={() => void createFolder()} disabled={creatingFolder || !folderName.trim()} className="inline-flex h-10 items-center gap-2 rounded-full bg-white px-5 text-xs font-extrabold text-[#111] transition hover:bg-[#e5e5e5] disabled:opacity-40">
-                {creatingFolder ? <LoaderCircle className="h-3.5 w-3.5 animate-spin" /> : <FolderPlus className="h-3.5 w-3.5" />}
-                Crear carpeta
+              <button type="button" onClick={closeFolderModal} disabled={creatingFolder} className="h-10 rounded-full px-5 text-xs font-bold text-[#aeb6af] transition hover:bg-white/[.06]">Cancelar</button>
+              <button type="button" onClick={() => void saveFolder()} disabled={creatingFolder || !folderName.trim()} className="inline-flex h-10 items-center gap-2 rounded-full bg-white px-5 text-xs font-extrabold text-[#111] transition hover:bg-[#e5e5e5] disabled:opacity-40">
+                {creatingFolder ? <LoaderCircle className="h-3.5 w-3.5 animate-spin" /> : editingFolderId ? <Pencil className="h-3.5 w-3.5" /> : <FolderPlus className="h-3.5 w-3.5" />}
+                {editingFolderId ? "Guardar cambios" : folderParentId ? "Crear minicarpeta" : "Crear carpeta"}
               </button>
             </footer>
           </section>

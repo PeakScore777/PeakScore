@@ -184,6 +184,7 @@ export default function CreatorDrive() {
   const [uploadPercent, setUploadPercent] = useState(0);
   const [uploadCurrentBytes, setUploadCurrentBytes] = useState(0);
   const [uploadCurrentVersion, setUploadCurrentVersion] = useState(1);
+  const [uploadCompressionSummary, setUploadCompressionSummary] = useState("");
   const [uploadWasCancelled, setUploadWasCancelled] = useState(false);
   const uploadRequestRef = useRef<XMLHttpRequest | null>(null);
   const uploadInspectAbortRef = useRef<AbortController | null>(null);
@@ -645,6 +646,7 @@ export default function CreatorDrive() {
       setUploadCurrentFile(file.name);
       setUploadCurrentVersion(existingVersions + 1);
       setUploadCurrentBytes(file.size);
+      setUploadCompressionSummary("");
       setUploadPercent(0);
 
       const fileId = crypto.randomUUID();
@@ -677,17 +679,27 @@ export default function CreatorDrive() {
         if (inspectionResponse.headers.get("X-PDF-Security-Check") !== "passed") {
           throw new Error("No se pudo completar la revisión de seguridad del PDF.");
         }
+        const originalBytes = Number(inspectionResponse.headers.get("X-PDF-Original-Bytes") ?? file.size);
+        const savingsBytes = Number(inspectionResponse.headers.get("X-PDF-Savings-Bytes") ?? 0);
+        const savingsPercent = Number(inspectionResponse.headers.get("X-PDF-Savings-Percent") ?? 0);
+        const optimizationReason = inspectionResponse.headers.get("X-PDF-Optimization-Reason");
         const preparedBlob = await inspectionResponse.blob();
         const preparedFile = new File([preparedBlob], file.name, {
           type: "application/pdf",
           lastModified: file.lastModified,
         });
         setUploadCurrentBytes(preparedFile.size);
-        setUploadProgress(
-          inspectionResponse.headers.get("X-PDF-Optimized") === "true"
-            ? "PDF revisado y optimizado."
-            : "PDF revisado; se conserva el original para no perder calidad.",
-        );
+
+        const compressionSummary = savingsBytes > 0
+          ? "Sin pérdida: " + formatSize(originalBytes) + " → " + formatSize(preparedFile.size) + " (" + savingsPercent.toFixed(1) + "% menos)."
+          : optimizationReason === "signed"
+            ? "PDF firmado: se conserva el original (" + formatSize(preparedFile.size) + ")."
+            : optimizationReason === "interactive_form"
+              ? "Formulario rellenable: se conserva el original (" + formatSize(preparedFile.size) + ")."
+              : "Ya estaba optimizado: se conserva " + formatSize(preparedFile.size) + " sin perder calidad.";
+        setUploadCompressionSummary(compressionSummary);
+        setUploadStage(savingsBytes > 0 ? "Compresión sin pérdida completada" : "Revisión y compresión completadas");
+        setUploadProgress(compressionSummary);
 
         if (uploadCancelledRef.current) {
           wasCancelled = true;
@@ -1418,9 +1430,14 @@ export default function CreatorDrive() {
                 <PdfFileIcon />
                 <div className="min-w-0 flex-1">
                   <p className="truncate text-xs font-medium text-[#edf1ed]">{uploadCurrentFile}</p>
-                  <p className="mt-0.5 text-[10px] text-[#879189]">
+                  <p className="mt-0.5 text-[10px] text-[#aab4ac]">
                     Versión {uploadCurrentVersion} · {formatSize(uploadCurrentBytes)}
                   </p>
+                  {uploadCompressionSummary && (
+                    <p className="mt-1 line-clamp-2 text-[10px] leading-4 text-[#83bd91]">
+                      {uploadCompressionSummary}
+                    </p>
+                  )}
                 </div>
                 {uploadPanelDone
                   ? uploadWasCancelled

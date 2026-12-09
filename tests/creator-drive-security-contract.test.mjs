@@ -32,6 +32,11 @@ test("la ventana elimina los iconos pedidos y las tarjetas de las opciones", () 
   assert.match(dialog, /Guardar seguridad/);
 });
 
+test("los errores visibles no exponen detalles de Supabase ni de migraciones", () => {
+  assert.doesNotMatch(drive, /Comprueba que la migración esté aplicada|Supabase|backend/i);
+  assert.match(drive, /No se pudieron guardar los cambios\. Inténtalo de nuevo\./);
+});
+
 test("un fallo al copiar el enlace no muestra mensajes técnicos ni prompts", () => {
   assert.doesNotMatch(dialog, /copyError|No se pudo copiar automáticamente|window\.prompt/);
   assert.match(dialog, /document\.execCommand\("copy"\)/);

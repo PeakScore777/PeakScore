@@ -436,7 +436,7 @@ export default function CreatorDrive() {
       .single();
 
     if (updateError || !data) {
-      setSecurityError("No se pudieron guardar los permisos. Comprueba que la migración esté aplicada.");
+      setSecurityError("No se pudieron guardar los cambios. Inténtalo de nuevo.");
       setSecuritySaving(false);
       return;
     }

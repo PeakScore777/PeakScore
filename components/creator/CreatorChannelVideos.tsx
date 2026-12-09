@@ -3,7 +3,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ChevronRight, X } from "lucide-react";
+import { ChevronRight, FileText, X } from "lucide-react";
 import { ModularCubeLoader } from "@/components/loading-ui/modular-cube-loader";
 import { supabase } from "@/lib/supabase/browser";
 import CreatorPdfViewer from "./CreatorPdfViewer";
@@ -13,6 +13,7 @@ type ChannelItem = {
   title: string;
   description: string | null;
   content_type: "course";
+  access_type: "free" | "premium";
   subject: string;
   created_at: string;
   published_at: string | null;
@@ -32,8 +33,19 @@ type ChannelDocument = {
   created_at: string;
 };
 
-const ITEMS_PER_CAROUSEL_PAGE = 4;
-const CAROUSEL_ARROW_THRESHOLD = 6;
+type ChannelPublishedMaterial = {
+  id: string;
+  title: string;
+  subject: string;
+  material_type: string;
+  original_filename: string;
+  mime_type: string;
+};
+
+type CreatorContentAccess = "free" | "premium";
+
+const ITEMS_PER_CAROUSEL_PAGE = 5;
+const CAROUSEL_ARROW_THRESHOLD = ITEMS_PER_CAROUSEL_PAGE;
 
 function ChannelNextCard({ label, onClick, className }: { label: string; onClick: () => void; className: string }) {
   return (
@@ -503,218 +515,260 @@ function CreatorChannelThumbnail({ item }: { item: ChannelItem }) {
   );
 }
 
+
+async function fetchCreatorChannelVideos(
+  ownerId: string,
+  accessType: CreatorContentAccess,
+  page: number,
+): Promise<{
+  items: ChannelItem[];
+  total: number;
+  pageCount: number;
+  visibleCount: number;
+}> {
+  const offset = Math.max(0, page - 1) * ITEMS_PER_CAROUSEL_PAGE;
+  const { data: rows, count, error } = await supabase
+    .from("creator_contents")
+    .select("id,title,description,content_type,subject,created_at,published_at,access_type", { count: "exact" })
+    .eq("owner_id", ownerId)
+    .eq("publication_status", "published")
+    .eq("visibility", "public")
+    .eq("content_type", "course")
+    .eq("access_type", accessType)
+    .order("published_at", { ascending: false })
+    .range(offset, offset + ITEMS_PER_CAROUSEL_PAGE - 1);
+
+  if (error) throw error;
+
+  const total = count ?? 0;
+  const pageCount = Math.max(1, Math.ceil(total / ITEMS_PER_CAROUSEL_PAGE));
+  const visibleCount = Math.min(ITEMS_PER_CAROUSEL_PAGE, Math.max(0, total - offset));
+  const currentRows = rows ?? [];
+  if (currentRows.length === 0) {
+    return { items: [], total, pageCount, visibleCount };
+  }
+
+  const ids = currentRows.map((row) => row.id);
+  const [
+    { data: assets, error: assetError },
+    { data: chapters, error: chapterError },
+    { data: metricRows, error: metricsError },
+  ] = await Promise.all([
+    supabase
+      .from("creator_content_assets")
+      .select("id,content_id,object_path,created_at,asset_type")
+      .eq("upload_status", "uploaded")
+      .in("asset_type", ["thumbnail", "course_video"])
+      .in("content_id", ids)
+      .order("created_at", { ascending: true }),
+    supabase
+      .from("creator_content_chapters")
+      .select("content_id,asset_id,sort_order")
+      .in("content_id", ids)
+      .order("sort_order", { ascending: true }),
+    supabase.rpc("get_creator_content_public_metrics", { p_content_ids: ids }),
+  ]);
+
+  if (assetError) {
+    console.error("[CreatorChannelVideos] Could not load video and thumbnail assets.", assetError);
+  }
+  if (chapterError) {
+    console.warn("[CreatorChannelVideos] Could not load chapter order for video posters.", chapterError);
+  }
+  if (metricsError) {
+    console.warn("[CreatorChannelVideos] Could not load public video metrics.", metricsError);
+  }
+
+  const thumbnailPathByContent = new Map<string, string>();
+  const videoPathByAssetId = new Map<string, string>();
+  const firstVideoPathByContent = new Map<string, string>();
+  for (const asset of assets ?? []) {
+    if (asset.asset_type === "thumbnail") {
+      thumbnailPathByContent.set(asset.content_id, asset.object_path);
+    } else if (asset.asset_type === "course_video") {
+      videoPathByAssetId.set(asset.id, asset.object_path);
+      if (!firstVideoPathByContent.has(asset.content_id)) {
+        firstVideoPathByContent.set(asset.content_id, asset.object_path);
+      }
+    }
+  }
+
+  const firstChapterAssetByContent = new Map<string, string>();
+  for (const chapter of chapters ?? []) {
+    if (!firstChapterAssetByContent.has(chapter.content_id)) {
+      firstChapterAssetByContent.set(chapter.content_id, chapter.asset_id);
+    }
+  }
+
+  const metricByContent = new Map<string, number>();
+  const typedMetrics = (metricRows ?? []) as Array<{
+    content_id: string;
+    view_count: number | string | null;
+  }>;
+  typedMetrics.forEach((row) => metricByContent.set(row.content_id, Number(row.view_count ?? 0)));
+
+  // Always retain the video URL, even when a thumbnail record exists. If the
+  // stored image/CDN copy is missing or corrupt, the card can extract a frame
+  // from the source video instead of staying black.
+  const videoPathByContent = new Map<string, string>();
+  for (const row of currentRows) {
+    const firstChapterAssetId = firstChapterAssetByContent.get(row.id);
+    const chapterVideoPath = firstChapterAssetId
+      ? videoPathByAssetId.get(firstChapterAssetId)
+      : null;
+    const fallbackVideoPath = firstVideoPathByContent.get(row.id);
+    if (chapterVideoPath || fallbackVideoPath) {
+      videoPathByContent.set(row.id, chapterVideoPath ?? fallbackVideoPath!);
+    }
+  }
+
+  const thumbnailPaths = Array.from(new Set([
+    ...thumbnailPathByContent.values(),
+    ...videoPathByContent.values(),
+  ]));
+  const signedUrlByPath = new Map<string, string>();
+  if (thumbnailPaths.length > 0) {
+    const { data: signedImages, error: signingError } = await supabase.storage
+      .from("creator-content")
+      .createSignedUrls(thumbnailPaths, 60 * 60);
+
+    if (signingError) {
+      console.warn("[CreatorChannelVideos] Private media signing failed; public thumbnail fallback will be used.", signingError);
+    }
+
+    (signedImages ?? []).forEach((image, index) => {
+      const objectPath = image.path || thumbnailPaths[index];
+      if (image.signedUrl && objectPath) signedUrlByPath.set(objectPath, image.signedUrl);
+    });
+  }
+
+  const items: ChannelItem[] = currentRows.map((row) => {
+    const thumbnailPath = thumbnailPathByContent.get(row.id) ?? null;
+    const videoPath = videoPathByContent.get(row.id) ?? null;
+    const publicThumbnailUrl = accessType === "free" && thumbnailPath
+      ? supabase.storage.from("creator-public-thumbnails").getPublicUrl(thumbnailPath).data.publicUrl
+      : null;
+
+    return {
+      ...row,
+      content_type: "course",
+      access_type: accessType,
+      thumbnail_url: thumbnailPath ? signedUrlByPath.get(thumbnailPath) ?? null : null,
+      thumbnail_fallback_url: publicThumbnailUrl,
+      preview_video_url: videoPath ? signedUrlByPath.get(videoPath) ?? null : null,
+      view_count: metricByContent.get(row.id) ?? 0,
+    };
+  });
+
+  return { items, total, pageCount, visibleCount };
+}
+
+function ChannelPublishedMaterialCard({ item }: { item: ChannelPublishedMaterial }) {
+  const extension = item.original_filename.split(".").pop()?.trim().toUpperCase().slice(0, 5) || "ARCHIVO";
+
+  return (
+    <Link href={"/explorador/" + item.id} prefetch={false} className="group block min-w-0">
+      <div className="relative flex aspect-[4/3] w-full items-center justify-center overflow-hidden rounded-2xl border border-[#303030] bg-[#111111] transition group-hover:border-[#5a5a5a] group-hover:bg-[#171717]">
+        <div className="flex flex-col items-center justify-center gap-3">
+          <span className="flex size-14 items-center justify-center rounded-xl border border-[#383838] bg-[#202020] text-[#e7e7e7]">
+            <FileText className="h-7 w-7" strokeWidth={1.7} />
+          </span>
+          <span className="rounded-md border border-[#444444] bg-[#202020] px-2.5 py-1 text-[9px] font-black tracking-[.12em] text-[#d9ded9]">
+            {extension}
+          </span>
+        </div>
+      </div>
+      <div className="mt-2 min-w-0 px-0.5">
+        <h3 className="truncate text-[12px] font-bold text-[#eef2ee] group-hover:text-white" title={item.title}>
+          {item.title}
+        </h3>
+        <p className="mt-1 truncate text-[10px] text-[#8d968f]">
+          {item.subject} · {item.material_type}
+        </p>
+      </div>
+    </Link>
+  );
+}
+
 export default function CreatorChannelVideos() {
   const [items, setItems] = useState<ChannelItem[]>([]);
+  const [premiumItems, setPremiumItems] = useState<ChannelItem[]>([]);
   const [documents, setDocuments] = useState<ChannelDocument[]>([]);
+  const [premiumMaterials, setPremiumMaterials] = useState<ChannelPublishedMaterial[]>([]);
   const [ownerId, setOwnerId] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
+  const [premiumContentLoading, setPremiumContentLoading] = useState(true);
   const [documentLoading, setDocumentLoading] = useState(true);
+  const [premiumMaterialLoading, setPremiumMaterialLoading] = useState(true);
   const [contentError, setContentError] = useState("");
+  const [premiumContentError, setPremiumContentError] = useState("");
   const [documentError, setDocumentError] = useState("");
+  const [premiumMaterialError, setPremiumMaterialError] = useState("");
   const [mode, setMode] = useState<ChannelMode>("content");
   const [materialPage, setMaterialPage] = useState(1);
   const [materialPageCount, setMaterialPageCount] = useState(1);
+  const [documentTotal, setDocumentTotal] = useState(0);
+  const [premiumMaterialPage, setPremiumMaterialPage] = useState(1);
+  const [premiumMaterialPageCount, setPremiumMaterialPageCount] = useState(1);
+  const [premiumMaterialTotal, setPremiumMaterialTotal] = useState(0);
   const [contentPage, setContentPage] = useState(1);
   const [contentPageCount, setContentPageCount] = useState(1);
   const [contentTotal, setContentTotal] = useState(0);
   const [contentLoadingCount, setContentLoadingCount] = useState<number | null>(null);
+  const [premiumContentPage, setPremiumContentPage] = useState(1);
+  const [premiumContentPageCount, setPremiumContentPageCount] = useState(1);
+  const [premiumContentTotal, setPremiumContentTotal] = useState(0);
+  const [premiumContentLoadingCount, setPremiumContentLoadingCount] = useState<number | null>(null);
   const [activeDocument, setActiveDocument] = useState<ChannelDocument | null>(null);
   const documentViewerScrollRef = useRef<HTMLDivElement>(null);
 
   const loadChannelItems = useCallback(async () => {
     setLoading(true);
     setContentError("");
-    setDocumentError("");
 
     const { data: authData, error: authError } = await supabase.auth.getUser();
     if (authError || !authData.user) {
       const message = "No se pudo cargar la información del canal.";
       setContentError(message);
+      setPremiumContentError(message);
       setDocumentError(message);
+      setPremiumMaterialError(message);
       setItems([]);
+      setPremiumItems([]);
       setDocuments([]);
-      setDocumentLoading(false);
+      setPremiumMaterials([]);
+      setContentTotal(0);
+      setPremiumContentTotal(0);
+      setDocumentTotal(0);
+      setPremiumMaterialTotal(0);
       setOwnerId(null);
       setLoading(false);
+      setPremiumContentLoading(false);
+      setDocumentLoading(false);
+      setPremiumMaterialLoading(false);
       return;
     }
 
-    setOwnerId(authData.user.id);
-    const contentPageOffset = contentPage <= 1 ? 0 : (contentPage - 1) * ITEMS_PER_CAROUSEL_PAGE;
-    const contentRangeEnd = contentPageOffset + ITEMS_PER_CAROUSEL_PAGE - 1;
-    const contentResult = await supabase
-      .from("creator_contents")
-      .select("id,title,description,content_type,subject,created_at,published_at,access_type", { count: "exact" })
-      .eq("owner_id", authData.user.id)
-      .eq("publication_status", "published")
-      .eq("visibility", "public")
-      .eq("content_type", "course")
-      .eq("access_type", "free")
-      .order("published_at", { ascending: false })
-      .range(contentPageOffset, contentRangeEnd);
+    const userId = authData.user.id;
+    setOwnerId(userId);
 
-    if (contentResult.error) {
+    try {
+      const result = await fetchCreatorChannelVideos(userId, "free", contentPage);
+      setItems(result.items);
+      setContentTotal(result.total);
+      setContentPageCount(result.pageCount);
+      setContentLoadingCount(result.visibleCount);
+      if (contentPage > result.pageCount) setContentPage(result.pageCount);
+    } catch (loadError) {
+      console.error("[CreatorChannelVideos] Could not load free channel videos.", loadError);
       setContentError("No se pudo cargar el contenido publicado.");
       setItems([]);
+      setContentTotal(0);
+      setContentPageCount(1);
+      setContentLoadingCount(0);
+    } finally {
       setLoading(false);
-      return;
     }
-
-    const totalFreeVideos = contentResult.count ?? 0;
-    const nextContentPageCount = totalFreeVideos > CAROUSEL_ARROW_THRESHOLD
-      ? Math.ceil(totalFreeVideos / ITEMS_PER_CAROUSEL_PAGE)
-      : 1;
-    const currentVideoCount = totalFreeVideos > CAROUSEL_ARROW_THRESHOLD
-      ? Math.min(ITEMS_PER_CAROUSEL_PAGE, Math.max(0, totalFreeVideos - contentPageOffset))
-      : totalFreeVideos;
-    setContentTotal(totalFreeVideos);
-    setContentLoadingCount(currentVideoCount);
-    setContentPageCount(nextContentPageCount);
-    if (contentPage > nextContentPageCount) {
-      setContentPage(nextContentPageCount);
-      return;
-    }
-
-    let contentRows = contentResult.data ?? [];
-    if (contentPage === 1 && totalFreeVideos > ITEMS_PER_CAROUSEL_PAGE && totalFreeVideos <= CAROUSEL_ARROW_THRESHOLD) {
-      const extraRowsResult = await supabase
-        .from("creator_contents")
-        .select("id,title,description,content_type,subject,created_at,published_at,access_type")
-        .eq("owner_id", authData.user.id)
-        .eq("publication_status", "published")
-        .eq("visibility", "public")
-        .eq("content_type", "course")
-        .eq("access_type", "free")
-        .order("published_at", { ascending: false })
-        .range(ITEMS_PER_CAROUSEL_PAGE, CAROUSEL_ARROW_THRESHOLD - 1);
-
-      if (extraRowsResult.error) {
-        setContentError("No se pudo cargar el contenido publicado.");
-        setItems([]);
-        setLoading(false);
-        return;
-      }
-      contentRows = [...contentRows, ...(extraRowsResult.data ?? [])];
-    }
-
-    const rows = contentRows.slice(0, currentVideoCount);
-    if (rows.length === 0) {
-      setItems([]);
-      setLoading(false);
-      return;
-    }
-
-    const ids = rows.map((row) => row.id);
-    const [
-      { data: assets, error: assetError },
-      { data: chapters, error: chapterError },
-      { data: metricRows, error: metricsError },
-    ] = await Promise.all([
-      supabase
-        .from("creator_content_assets")
-        .select("id,content_id,object_path,created_at,asset_type")
-        .eq("upload_status", "uploaded")
-        .in("asset_type", ["thumbnail", "course_video"])
-        .in("content_id", ids)
-        .order("created_at", { ascending: true }),
-      supabase
-        .from("creator_content_chapters")
-        .select("content_id,asset_id,sort_order")
-        .in("content_id", ids)
-        .order("sort_order", { ascending: true }),
-      supabase.rpc("get_creator_content_public_metrics", { p_content_ids: ids }),
-    ]);
-
-    if (assetError) {
-      console.error("[CreatorChannelVideos] Could not load video and thumbnail assets.", assetError);
-    }
-    if (chapterError) {
-      console.warn("[CreatorChannelVideos] Could not load chapter order for legacy video posters.", chapterError);
-    }
-    if (metricsError) {
-      console.warn("[CreatorChannelVideos] Could not load public video metrics.", metricsError);
-    }
-
-    const thumbnailPathByContent = new Map<string, string>();
-    const videoPathByAssetId = new Map<string, string>();
-    const firstVideoPathByContent = new Map<string, string>();
-    for (const asset of assets ?? []) {
-      if (asset.asset_type === "thumbnail") {
-        thumbnailPathByContent.set(asset.content_id, asset.object_path);
-      } else if (asset.asset_type === "course_video") {
-        videoPathByAssetId.set(asset.id, asset.object_path);
-        if (!firstVideoPathByContent.has(asset.content_id)) {
-          firstVideoPathByContent.set(asset.content_id, asset.object_path);
-        }
-      }
-    }
-
-    const firstChapterAssetByContent = new Map<string, string>();
-    for (const chapter of chapters ?? []) {
-      if (!firstChapterAssetByContent.has(chapter.content_id)) {
-        firstChapterAssetByContent.set(chapter.content_id, chapter.asset_id);
-      }
-    }
-
-    const metricByContent = new Map<string, number>();
-    const typedMetrics = (metricRows ?? []) as Array<{
-      content_id: string;
-      view_count: number | string | null;
-    }>;
-    typedMetrics.forEach((row) => metricByContent.set(row.content_id, Number(row.view_count ?? 0)));
-
-    const videoPathByContent = new Map<string, string>();
-    for (const row of rows) {
-      if (thumbnailPathByContent.has(row.id)) continue;
-      const firstChapterAssetId = firstChapterAssetByContent.get(row.id);
-      const chapterVideoPath = firstChapterAssetId
-        ? videoPathByAssetId.get(firstChapterAssetId)
-        : null;
-      const fallbackVideoPath = firstVideoPathByContent.get(row.id);
-      if (chapterVideoPath || fallbackVideoPath) {
-        videoPathByContent.set(row.id, chapterVideoPath ?? fallbackVideoPath!);
-      }
-    }
-
-    const thumbnailPaths = Array.from(new Set([
-      ...thumbnailPathByContent.values(),
-      ...videoPathByContent.values(),
-    ]));
-    const signedUrlByPath = new Map<string, string>();
-    if (thumbnailPaths.length > 0) {
-      const { data: signedImages, error: signingError } = await supabase.storage
-        .from("creator-content")
-        .createSignedUrls(thumbnailPaths, 60 * 60);
-
-      if (signingError) {
-        console.warn("[CreatorChannelVideos] Private media signing failed; public thumbnail fallback will be used.", signingError);
-      }
-
-      (signedImages ?? []).forEach((image, index) => {
-        const objectPath = image.path || thumbnailPaths[index];
-        if (image.signedUrl && objectPath) signedUrlByPath.set(objectPath, image.signedUrl);
-      });
-    }
-
-    const channelItems = rows.map((row) => {
-      const thumbnailPath = thumbnailPathByContent.get(row.id) ?? null;
-      const videoPath = videoPathByContent.get(row.id) ?? null;
-      const publicThumbnailUrl = thumbnailPath
-        ? supabase.storage.from("creator-public-thumbnails").getPublicUrl(thumbnailPath).data.publicUrl
-        : null;
-
-      return {
-        ...row,
-        content_type: "course" as const,
-        thumbnail_url: thumbnailPath ? signedUrlByPath.get(thumbnailPath) ?? null : null,
-        thumbnail_fallback_url: publicThumbnailUrl,
-        preview_video_url: videoPath ? signedUrlByPath.get(videoPath) ?? null : null,
-        view_count: metricByContent.get(row.id) ?? 0,
-      };
-    });
-
-    setItems(channelItems);
-    setLoading(false);
   }, [contentPage]);
 
   useEffect(() => {
@@ -728,6 +782,40 @@ export default function CreatorChannelVideos() {
     if (!ownerId) return;
 
     let cancelled = false;
+    setPremiumContentLoading(true);
+    setPremiumContentError("");
+    void fetchCreatorChannelVideos(ownerId, "premium", premiumContentPage)
+      .then((result) => {
+        if (cancelled) return;
+        setPremiumItems(result.items);
+        setPremiumContentTotal(result.total);
+        setPremiumContentPageCount(result.pageCount);
+        setPremiumContentLoadingCount(result.visibleCount);
+        if (premiumContentPage > result.pageCount) setPremiumContentPage(result.pageCount);
+      })
+      .catch((loadError) => {
+        if (cancelled) return;
+        console.error("[CreatorChannelVideos] Could not load premium channel videos.", loadError);
+        setPremiumContentError("No se pudo cargar el contenido Premium.");
+        setPremiumItems([]);
+        setPremiumContentTotal(0);
+        setPremiumContentPageCount(1);
+        setPremiumContentLoadingCount(0);
+      })
+      .finally(() => {
+        if (!cancelled) setPremiumContentLoading(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [ownerId, premiumContentPage]);
+
+  useEffect(() => {
+    if (!ownerId) return;
+
+    let cancelled = false;
+    setDocumentLoading(true);
     const loadDocumentPage = async () => {
       setDocumentError("");
 
@@ -745,30 +833,12 @@ export default function CreatorChannelVideos() {
           .range(from, to);
 
         if (cancelled) return;
-
-        if (documentsQueryError) {
-          throw documentsQueryError;
-        }
+        if (documentsQueryError) throw documentsQueryError;
 
         const totalDocuments = count ?? 0;
-        const usesCarousel = totalDocuments > CAROUSEL_ARROW_THRESHOLD;
-        const nextPageCount = usesCarousel ? Math.ceil(totalDocuments / ITEMS_PER_CAROUSEL_PAGE) : 1;
-        let pageRows = (data ?? []) as ChannelDocument[];
-        if (materialPage === 1 && totalDocuments > ITEMS_PER_CAROUSEL_PAGE && !usesCarousel) {
-          const extraRowsResult = await supabase
-            .from("creator_drive_files")
-            .select("id,folder_id,original_filename,mime_type,created_at")
-            .eq("owner_id", ownerId)
-            .eq("upload_status", "uploaded")
-            .eq("mime_type", "application/pdf")
-            .order("created_at", { ascending: false })
-            .order("id", { ascending: true })
-            .range(ITEMS_PER_CAROUSEL_PAGE, CAROUSEL_ARROW_THRESHOLD - 1);
-
-          if (extraRowsResult.error) throw extraRowsResult.error;
-          pageRows = [...pageRows, ...((extraRowsResult.data ?? []) as ChannelDocument[])];
-        }
-        setDocuments(pageRows.slice(0, usesCarousel ? ITEMS_PER_CAROUSEL_PAGE : 6));
+        const nextPageCount = Math.max(1, Math.ceil(totalDocuments / ITEMS_PER_CAROUSEL_PAGE));
+        setDocuments((data ?? []) as ChannelDocument[]);
+        setDocumentTotal(totalDocuments);
         setMaterialPageCount(nextPageCount);
         if (materialPage > nextPageCount) setMaterialPage(nextPageCount);
       } catch (documentsLoadError) {
@@ -776,6 +846,7 @@ export default function CreatorChannelVideos() {
           console.warn("[CreatorChannelVideos] Could not load the current Drive page.", documentsLoadError);
           setDocumentError("No se pudieron cargar los documentos del Drive.");
           setDocuments([]);
+          setDocumentTotal(0);
           setMaterialPageCount(1);
         }
       } finally {
@@ -789,12 +860,110 @@ export default function CreatorChannelVideos() {
     };
   }, [ownerId, materialPage]);
 
+  useEffect(() => {
+    if (!ownerId) return;
+
+    let cancelled = false;
+    setPremiumMaterialLoading(true);
+    setPremiumMaterialError("");
+    const loadPremiumMaterialPage = async () => {
+      try {
+        const from = (premiumMaterialPage - 1) * ITEMS_PER_CAROUSEL_PAGE;
+        const to = from + ITEMS_PER_CAROUSEL_PAGE - 1;
+        const { data: rows, count, error } = await supabase
+          .from("creator_contents")
+          .select("id,title,subject,material_type", { count: "exact" })
+          .eq("owner_id", ownerId)
+          .eq("content_type", "material")
+          .eq("access_type", "premium")
+          .eq("publication_status", "published")
+          .eq("visibility", "public")
+          .order("published_at", { ascending: false })
+          .range(from, to);
+
+        if (error) throw error;
+        if (cancelled) return;
+
+        const total = count ?? 0;
+        const nextPageCount = Math.max(1, Math.ceil(total / ITEMS_PER_CAROUSEL_PAGE));
+        setPremiumMaterialTotal(total);
+        setPremiumMaterialPageCount(nextPageCount);
+        if (premiumMaterialPage > nextPageCount) setPremiumMaterialPage(nextPageCount);
+
+        const contentIds = (rows ?? []).map((row) => row.id);
+        if (contentIds.length === 0) {
+          setPremiumMaterials([]);
+          return;
+        }
+
+        const { data: assets, error: assetsError } = await supabase
+          .from("creator_content_assets")
+          .select("content_id,original_filename,mime_type,created_at")
+          .eq("owner_id", ownerId)
+          .eq("asset_type", "material_file")
+          .eq("upload_status", "uploaded")
+          .in("content_id", contentIds)
+          .order("created_at", { ascending: false });
+
+        if (assetsError) throw assetsError;
+        if (cancelled) return;
+
+        const assetByContentId = new Map<string, {
+          original_filename: string;
+          mime_type: string;
+        }>();
+        for (const asset of assets ?? []) {
+          if (!assetByContentId.has(asset.content_id)) {
+            assetByContentId.set(asset.content_id, {
+              original_filename: asset.original_filename,
+              mime_type: asset.mime_type,
+            });
+          }
+        }
+
+        const publishedMaterials: ChannelPublishedMaterial[] = (rows ?? []).flatMap((row) => {
+          const asset = assetByContentId.get(row.id);
+          if (!asset) return [];
+          return [{
+            id: row.id,
+            title: row.title,
+            subject: row.subject,
+            material_type: row.material_type || "Material ICFES",
+            original_filename: asset.original_filename,
+            mime_type: asset.mime_type,
+          }];
+        });
+        setPremiumMaterials(publishedMaterials);
+      } catch (loadError) {
+        if (!cancelled) {
+          console.error("[CreatorChannelVideos] Could not load premium materials.", loadError);
+          setPremiumMaterialError("No se pudo cargar el material Premium.");
+          setPremiumMaterials([]);
+          setPremiumMaterialTotal(0);
+          setPremiumMaterialPageCount(1);
+        }
+      } finally {
+        if (!cancelled) setPremiumMaterialLoading(false);
+      }
+    };
+
+    void loadPremiumMaterialPage();
+    return () => {
+      cancelled = true;
+    };
+  }, [ownerId, premiumMaterialPage]);
+
   const pageDocuments = documents;
 
   const visibleItems = useMemo(() => items.slice().sort((a, b) =>
     new Date(b.published_at ?? b.created_at).getTime()
       - new Date(a.published_at ?? a.created_at).getTime(),
   ), [items]);
+
+  const visiblePremiumItems = useMemo(() => premiumItems.slice().sort((a, b) =>
+    new Date(b.published_at ?? b.created_at).getTime()
+      - new Date(a.published_at ?? a.created_at).getTime(),
+  ), [premiumItems]);
 
   return (
     <section className="mt-2 pb-9" aria-label="Contenido y material del canal">
@@ -819,83 +988,176 @@ export default function CreatorChannelVideos() {
         </div>
       </div>
 
-      <div className="min-h-[280px] pt-6">
+      <div className="min-h-[280px] space-y-8 pt-6">
         {mode === "material" ? (
-          documentLoading ? (
+          documentLoading || premiumMaterialLoading ? (
             <div className="flex min-h-[280px] items-center justify-center" role="status" aria-label="Cargando documentos">
               <ModularCubeLoader />
             </div>
-          ) : documentError ? (
-            <p role="alert" className="py-10 text-center text-sm text-[#d49b9b]">{documentError}</p>
-          ) : documents.length === 0 ? (
-            <div className="flex min-h-[260px] flex-col items-center justify-center px-5 text-center">
-              <h2 className="text-base font-bold text-[#e5e9e5]">Todavía no hay documentos</h2>
-              <p className="mt-2 text-sm text-[#8d968f]">Los documentos que subas a tu Drive aparecerán aquí.</p>
-            </div>
           ) : (
-            <>
-              <h2 className="mb-4 text-base font-extrabold text-[#eef2ee]">Gratuitos</h2>
-              <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
-                {pageDocuments.map((file) => (
-                  <PdfDocumentCover key={file.id} file={file} onOpen={() => setActiveDocument(file)} />
-                ))}
-                {materialPageCount > materialPage && (
-                  <ChannelNextCard
-                    label="Ver más documentos"
-                    onClick={() => {
-                      setDocumentLoading(true);
-                      setMaterialPage((page) => page + 1);
-                    }}
-                    className="group flex min-h-[225px] flex-col items-center justify-center gap-3 rounded-xl border border-[#303030] bg-[#111111] transition hover:border-[#5a5a5a] hover:bg-[#171717] xl:min-h-[250px] 2xl:min-h-[285px]"
-                  />
-                )}
-              </div>
-            </>
-          )
-        ) : loading ? (
-          contentLoadingCount !== null && contentLoadingCount > 0 ? (
-            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5" aria-label="Cargando vídeos">
-              {Array.from({ length: contentLoadingCount }, (_, index) => (
-                <div key={index} className="relative aspect-video overflow-hidden rounded-[18px] border border-[#292929] bg-[#111111]">
-                  <div className="absolute inset-0 flex items-center justify-center overflow-hidden">
-                    <div className="scale-[0.46]">
-                      <ModularCubeLoader />
-                    </div>
+            <div className="space-y-8">
+              {documentError && (
+                <p role="alert" className="rounded-xl border border-[#70403c] bg-[#291b1a] px-4 py-3 text-sm text-[#e7b6b1]">
+                  {documentError}
+                </p>
+              )}
+              {premiumMaterialError && (
+                <p role="alert" className="rounded-xl border border-[#70403c] bg-[#291b1a] px-4 py-3 text-sm text-[#e7b6b1]">
+                  {premiumMaterialError}
+                </p>
+              )}
+
+              {documents.length > 0 && (
+                <section aria-label="Material gratuito">
+                  <h2 className="mb-4 text-base font-extrabold text-[#eef2ee]">Gratuitos</h2>
+                  <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
+                    {pageDocuments.map((file) => (
+                      <PdfDocumentCover key={file.id} file={file} onOpen={() => setActiveDocument(file)} />
+                    ))}
+                    {materialPageCount > materialPage && (
+                      <ChannelNextCard
+                        label="Ver más documentos gratuitos"
+                        onClick={() => {
+                          setDocumentLoading(true);
+                          setMaterialPage((page) => page + 1);
+                        }}
+                        className="group flex min-h-[225px] flex-col items-center justify-center gap-3 rounded-xl border border-[#303030] bg-[#111111] transition hover:border-[#5a5a5a] hover:bg-[#171717] xl:min-h-[250px] 2xl:min-h-[285px]"
+                      />
+                    )}
                   </div>
-                  <div className="absolute inset-x-0 bottom-0 h-12 bg-gradient-to-t from-black/50 to-transparent" />
+                </section>
+              )}
+
+              {premiumMaterials.length > 0 && (
+                <section aria-label="Material Premium">
+                  <h2 className="mb-4 text-base font-extrabold text-[#eef2ee]">Premium</h2>
+                  <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
+                    {premiumMaterials.map((item) => (
+                      <ChannelPublishedMaterialCard key={item.id} item={item} />
+                    ))}
+                    {premiumMaterialPageCount > premiumMaterialPage && (
+                      <ChannelNextCard
+                        label="Ver más materiales Premium"
+                        onClick={() => {
+                          setPremiumMaterialLoading(true);
+                          setPremiumMaterialPage((page) => page + 1);
+                        }}
+                        className="group flex min-h-[225px] flex-col items-center justify-center gap-3 rounded-xl border border-[#303030] bg-[#111111] transition hover:border-[#5a5a5a] hover:bg-[#171717] xl:min-h-[250px] 2xl:min-h-[285px]"
+                      />
+                    )}
+                  </div>
+                </section>
+              )}
+
+              {!documentError && !premiumMaterialError && documentTotal === 0 && premiumMaterialTotal === 0 && (
+                <div className="flex min-h-[260px] flex-col items-center justify-center px-5 text-center">
+                  <h2 className="text-base font-bold text-[#e5e9e5]">Todavía no hay documentos</h2>
+                  <p className="mt-2 text-sm text-[#8d968f]">Los documentos que subas a tu Drive aparecerán aquí.</p>
                 </div>
-              ))}
-            </div>
-          ) : null
-        ) : contentError ? (
-          <p role="alert" className="py-10 text-center text-sm text-[#d49b9b]">{contentError}</p>
-        ) : visibleItems.length === 0 ? (
-          <div className="flex min-h-[260px] flex-col items-center justify-center px-5 text-center">
-            <h2 className="text-base font-bold text-[#e5e9e5]">Todavía no hay vídeos publicados</h2>
-          </div>
-        ) : (
-          <div className="space-y-4">
-            <header>
-              <h2 className="text-base font-extrabold text-[#eef2ee]">Gratuitos</h2>
-            </header>
-            <div className="grid grid-cols-2 gap-x-3 gap-y-5 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
-              {visibleItems.map((item) => (
-                <Link key={item.id} href={"/explorador/" + item.id} className="group block min-w-0">
-                  <CreatorChannelThumbnail item={item} />
-                </Link>
-              ))}
-              {contentPageCount > contentPage && (
-                <ChannelNextCard
-                  label="Ver más videos gratuitos"
-                  onClick={() => {
-                    setLoading(true);
-                    setContentLoadingCount(Math.min(ITEMS_PER_CAROUSEL_PAGE, Math.max(0, contentTotal - contentPage * ITEMS_PER_CAROUSEL_PAGE)));
-                    setContentPage((page) => page + 1);
-                  }}
-                  className="group flex aspect-video min-w-0 flex-col items-center justify-center gap-3 rounded-[18px] border border-[#303030] bg-[#111111] transition hover:border-[#5a5a5a] hover:bg-[#171717]"
-                />
               )}
             </div>
+          )
+        ) : (
+          <div className="space-y-8">
+            {loading ? (
+              contentLoadingCount !== null && contentLoadingCount > 0 ? (
+                <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5" aria-label="Cargando vídeos gratuitos">
+                  {Array.from({ length: contentLoadingCount }, (_, index) => (
+                    <div key={index} className="relative aspect-video overflow-hidden rounded-[18px] border border-[#292929] bg-[#111111]">
+                      <div className="absolute inset-0 flex items-center justify-center overflow-hidden">
+                        <div className="scale-[0.46]"><ModularCubeLoader /></div>
+                      </div>
+                      <div className="absolute inset-x-0 bottom-0 h-12 bg-gradient-to-t from-black/50 to-transparent" />
+                    </div>
+                  ))}
+                </div>
+              ) : null
+            ) : (
+              <>
+                {contentError && (
+                  <p role="alert" className="rounded-xl border border-[#70403c] bg-[#291b1a] px-4 py-3 text-sm text-[#e7b6b1]">
+                    {contentError}
+                  </p>
+                )}
+                {visibleItems.length > 0 && (
+                  <section aria-label="Vídeos gratuitos">
+                    <h2 className="mb-4 text-base font-extrabold text-[#eef2ee]">Gratuitos</h2>
+                    <div className="grid grid-cols-2 gap-x-3 gap-y-5 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
+                      {visibleItems.map((item) => (
+                        <Link key={item.id} href={"/explorador/" + item.id} className="group block min-w-0">
+                          <CreatorChannelThumbnail item={item} />
+                        </Link>
+                      ))}
+                      {contentPageCount > contentPage && (
+                        <ChannelNextCard
+                          label="Ver más videos gratuitos"
+                          onClick={() => {
+                            setLoading(true);
+                            setContentLoadingCount(Math.min(ITEMS_PER_CAROUSEL_PAGE, Math.max(0, contentTotal - contentPage * ITEMS_PER_CAROUSEL_PAGE)));
+                            setContentPage((page) => page + 1);
+                          }}
+                          className="group flex aspect-video min-w-0 flex-col items-center justify-center gap-3 rounded-[18px] border border-[#303030] bg-[#111111] transition hover:border-[#5a5a5a] hover:bg-[#171717]"
+                        />
+                      )}
+                    </div>
+                  </section>
+                )}
+              </>
+            )}
+
+            {premiumContentLoading ? (
+              premiumContentLoadingCount !== null && premiumContentLoadingCount > 0 ? (
+                <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5" aria-label="Cargando vídeos Premium">
+                  {Array.from({ length: premiumContentLoadingCount }, (_, index) => (
+                    <div key={index} className="relative aspect-video overflow-hidden rounded-[18px] border border-[#292929] bg-[#111111]">
+                      <div className="absolute inset-0 flex items-center justify-center overflow-hidden">
+                        <div className="scale-[0.46]"><ModularCubeLoader /></div>
+                      </div>
+                      <div className="absolute inset-x-0 bottom-0 h-12 bg-gradient-to-t from-black/50 to-transparent" />
+                    </div>
+                  ))}
+                </div>
+              ) : null
+            ) : (
+              <>
+                {premiumContentError && (
+                  <p role="alert" className="rounded-xl border border-[#70403c] bg-[#291b1a] px-4 py-3 text-sm text-[#e7b6b1]">
+                    {premiumContentError}
+                  </p>
+                )}
+                {visiblePremiumItems.length > 0 && (
+                  <section aria-label="Vídeos Premium">
+                    <h2 className="mb-4 text-base font-extrabold text-[#eef2ee]">Premium</h2>
+                    <div className="grid grid-cols-2 gap-x-3 gap-y-5 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
+                      {visiblePremiumItems.map((item) => (
+                        <Link key={item.id} href={"/explorador/" + item.id} className="group block min-w-0">
+                          <CreatorChannelThumbnail item={item} />
+                        </Link>
+                      ))}
+                      {premiumContentPageCount > premiumContentPage && (
+                        <ChannelNextCard
+                          label="Ver más videos Premium"
+                          onClick={() => {
+                            setPremiumContentLoading(true);
+                            setPremiumContentLoadingCount(Math.min(ITEMS_PER_CAROUSEL_PAGE, Math.max(0, premiumContentTotal - premiumContentPage * ITEMS_PER_CAROUSEL_PAGE)));
+                            setPremiumContentPage((page) => page + 1);
+                          }}
+                          className="group flex aspect-video min-w-0 flex-col items-center justify-center gap-3 rounded-[18px] border border-[#303030] bg-[#111111] transition hover:border-[#5a5a5a] hover:bg-[#171717]"
+                        />
+                      )}
+                    </div>
+                  </section>
+                )}
+              </>
+            )}
+
+            {!loading && !premiumContentLoading
+              && !contentError && !premiumContentError
+              && contentTotal === 0 && premiumContentTotal === 0 && (
+                <div className="flex min-h-[260px] flex-col items-center justify-center px-5 text-center">
+                  <h2 className="text-base font-bold text-[#e5e9e5]">Todavía no hay vídeos publicados</h2>
+                </div>
+              )}
           </div>
         )}
       </div>

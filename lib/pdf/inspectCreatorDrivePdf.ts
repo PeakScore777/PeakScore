@@ -24,7 +24,7 @@ export interface CreatorDrivePdfInspection {
   savingsPercent: number;
   pageCount: number;
   optimized: boolean;
-  reason: "compressed" | "already_optimized" | "signed" | "interactive_form" | "optimization_failed";
+  reason: "compressed" | "already_optimized" | "signed" | "interactive_form" | "color_managed" | "optimization_failed";
 }
 
 type PdfJsDocument = Awaited<ReturnType<typeof pdfjsLib.getDocument>["promise"]>;
@@ -157,9 +157,17 @@ export async function inspectAndOptimizeCreatorDrivePdf(
 
   // Rewriting a digitally signed PDF invalidates its byte-range signature.
   // Leave signed source documents byte-for-byte intact.
+  const inputText = Buffer.from(input).toString("latin1");
   const signaturePattern = /\/ByteRange\s*\[\s*\d+/;
-  if (signaturePattern.test(Buffer.from(input).toString("latin1"))) {
+  if (signaturePattern.test(inputText)) {
     return unchangedResult(input, pageCount, "signed");
+  }
+
+  // These documents rely on embedded color-management/output-intent data.
+  // The optimizer's structural rewrite can remove or replace those profiles,
+  // so retain these PDFs byte-for-byte to avoid any color-fidelity change.
+  if (/\/ICCBased\b|\/OutputIntents\b|pdfaid:/i.test(inputText)) {
+    return unchangedResult(input, pageCount, "color_managed");
   }
 
   try {

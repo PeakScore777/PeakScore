@@ -33,8 +33,11 @@ const creatorRouteLoader = read("../app/profesor/loading.tsx");
 test("Creator muestra Saturno mientras el servidor termina de cargar todos los datos del perfil", () => {
   assert.match(creatorChannel, /CommunitySaturnLoader label="Cargando perfil\.\.\."/);
   assert.match(creatorChannel, /top-\[76px\] bottom-0/);
-  assert.match(creatorChannel, /setTimeout\(\(\) => setMinimumLoaderElapsed\(true\), 450\)/);
-  assert.match(creatorChannel, /setTimeout\(\(\) => setMinimumLoaderElapsed\(true\), 2500\)/);
+  assert.match(creatorChannel, /minimumLoaderMs = 450/);
+  assert.match(creatorChannel, /maximumLoaderMs = 2500/);
+  assert.match(creatorServerPage, /setTimeout\(\(\) => resolve\(null\), 2350\)/);
+  assert.match(creatorServerPage, /Promise\.race\(\[loadCreatorProfile\(\), timeout\]\)/);
+  assert.match(creatorServerPage, /remainingMaximumLoaderMs/);
   assert.match(creatorRouteLoader, /CommunitySaturnLoader label="Cargando perfil\.\.\."/);
   assert.match(creatorServerPage, /Promise\.all\(\[/);
   assert.match(creatorServerPage, /get_my_creator_dashboard_stats/);

@@ -574,6 +574,8 @@ export default function PublishedCreatorContent({
 
       if (typeof data === "string" && data.length > 0) {
         viewSessionIdRef.current = data;
+        // Start the client throttle from the server-created session, not from page load.
+        lastViewHeartbeatAtRef.current = Date.now();
         return data;
       }
 

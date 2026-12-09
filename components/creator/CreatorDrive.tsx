@@ -33,7 +33,6 @@ type DriveFile = {
 };
 
 const MAX_FILE_BYTES = 15 * 1024 * 1024;
-const DRIVE_QUOTA_BYTES = 100 * 1024 * 1024;
 
 const DOCUMENT_TYPES: Record<string, string> = {
   pdf: "application/pdf",
@@ -163,8 +162,6 @@ export default function CreatorDrive() {
     return counts;
   }, [files]);
 
-  const usedBytes = files.reduce((total, file) => total + Number(file.file_size_bytes || 0), 0);
-  const usedPercent = Math.min(100, (usedBytes / DRIVE_QUOTA_BYTES) * 100);
 
   async function createFolder() {
     if (!userId || creatingFolder || folderName.trim().length < 1 || folderName.trim().length > 60) return;
@@ -336,9 +333,7 @@ export default function CreatorDrive() {
     <section className="mt-6 overflow-hidden rounded-[22px] border border-[#303030] bg-[#0d0d0d]" aria-labelledby="creator-drive-title">
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#2b2b2b] px-4 py-4 sm:px-5">
         <div>
-          <p className="text-[10px] font-extrabold uppercase tracking-[.16em] text-[#89938c]">Espacio del profesor</p>
-          <h2 id="creator-drive-title" className="mt-1 text-lg font-extrabold tracking-[-.025em] text-white">Biblioteca de documentos</h2>
-          <p className="mt-1 text-xs text-[#7e8881]">Guarda tus PDF y documentos para tenerlos organizados en un solo lugar.</p>
+          <h2 id="creator-drive-title" className="text-lg font-extrabold tracking-[-.025em] text-white">Biblioteca de documentos</h2>
         </div>
         <div className="flex items-center gap-2">
           <input ref={fileInputRef} type="file" multiple accept=".pdf,.doc,.docx,.ppt,.pptx,.xls,.xlsx,.txt,.csv" onChange={(event) => void uploadFiles(event)} disabled={uploading || !userId} className="sr-only" />
@@ -351,17 +346,9 @@ export default function CreatorDrive() {
 
       <div className="grid min-h-[290px] lg:grid-cols-[250px_minmax(0,1fr)]">
         <aside className="border-b border-[#2a2a2a] bg-[#101010] p-3 lg:border-b-0 lg:border-r">
-          <div className="mb-3 flex items-center justify-between px-2">
+          <div className="mb-3 px-2">
             <p className="text-xs font-extrabold text-[#dce2dc]">Carpetas</p>
-            <button type="button" onClick={() => setFolderModalOpen(true)} aria-label="Crear carpeta" title="Crear carpeta" className="inline-flex size-8 items-center justify-center rounded-lg text-[#c8d0ca] transition hover:bg-white/[.07] hover:text-white">
-              <FolderPlus className="h-4 w-4" />
-            </button>
           </div>
-
-          <button type="button" onClick={() => setSelectedFolderId(null)} className={"mb-1 flex min-h-10 w-full items-center justify-between gap-3 rounded-xl px-3 text-left text-xs font-semibold transition " + (!selectedFolderId ? "bg-[#242424] text-white" : "text-[#a8b0aa] hover:bg-white/[.045] hover:text-white")}>
-            <span className="flex min-w-0 items-center gap-2.5"><FileText className="h-4 w-4 shrink-0" /> Todos los documentos</span>
-            <span className="text-[10px] tabular-nums text-[#7f8982]">{files.length}</span>
-          </button>
 
           {folders.length === 0 ? (
             <div className="mt-7 flex flex-col items-center px-3 py-5 text-center">
@@ -386,25 +373,15 @@ export default function CreatorDrive() {
           )}
 
           <button type="button" onClick={() => setFolderModalOpen(true)} className="mt-4 inline-flex min-h-10 w-full items-center justify-center gap-2 rounded-xl border border-[#353535] bg-[#1b1b1b] px-3 text-xs font-bold text-[#d5d9d5] transition hover:bg-[#242424]">
-            <Plus className="h-4 w-4" /> Crear nueva carpeta
+            <Plus className="h-4 w-4 text-[#f28b4b]" /> Crear nueva carpeta
           </button>
 
-          <div className="mt-5 rounded-xl border border-[#2e2e2e] bg-[#151515] p-3">
-            <div className="flex items-center justify-between gap-2 text-[10px]">
-              <span className="font-bold text-[#9da69f]">Almacenamiento</span>
-              <span className="tabular-nums text-[#bdc4be]">{formatSize(usedBytes)} / 100 MB</span>
-            </div>
-            <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-[#303030]">
-              <div className="h-full rounded-full bg-[#9ba69e] transition-[width]" style={{ width: usedPercent + "%" }} />
-            </div>
-            <p className="mt-2 text-[9px] text-[#727c74]">Máximo 15 MB por documento.</p>
-          </div>
         </aside>
 
         <div className="min-w-0 p-4 sm:p-5">
           <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
             <div className="min-w-0">
-              <h3 className="truncate text-base font-extrabold text-white">{selectedFolder?.name ?? "Todos los documentos"}</h3>
+              <button type="button" onClick={() => setSelectedFolderId(null)} className="truncate text-left text-base font-extrabold text-white transition hover:text-[#f28b4b]">{selectedFolder?.name ?? "Todos los documentos"}</button>
               <p className="mt-1 text-[10px] text-[#7d877f]">{visibleFiles.length} {visibleFiles.length === 1 ? "documento" : "documentos"}</p>
             </div>
             <label className="relative w-full max-w-[230px]">
@@ -424,11 +401,10 @@ export default function CreatorDrive() {
           {loading ? (
             <div className="flex min-h-[190px] items-center justify-center text-xs text-[#7d877f]"><LoaderCircle className="mr-2 h-4 w-4 animate-spin" /> Cargando biblioteca…</div>
           ) : visibleFiles.length === 0 ? (
-            <div className="flex min-h-[190px] flex-col items-center justify-center rounded-xl border border-dashed border-[#393939] px-4 text-center">
+            <div className="flex min-h-[190px] flex-col items-center justify-center px-4 text-center">
               <Folder className="h-9 w-9 text-[#6e7770]" strokeWidth={1.5} />
               <p className="mt-3 text-sm font-bold text-[#d1d7d2]">{search ? "No hay coincidencias" : selectedFolder ? "Esta carpeta está vacía" : "Aún no hay documentos"}</p>
               <p className="mt-1 max-w-sm text-xs leading-5 text-[#7f8981]">{search ? "Prueba con otro nombre." : "Sube PDF, documentos de Word, presentaciones o hojas de cálculo para organizarlos aquí."}</p>
-              {!search && <button type="button" onClick={() => fileInputRef.current?.click()} className="mt-4 inline-flex h-9 items-center gap-2 rounded-full border border-[#414141] px-4 text-xs font-bold text-white transition hover:bg-white/[.06]"><Upload className="h-3.5 w-3.5" /> Subir documentos</button>}
             </div>
           ) : (
             <div className="overflow-hidden rounded-xl border border-[#303030]">

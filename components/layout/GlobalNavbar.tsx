@@ -9,7 +9,6 @@ import {
   Bug,
   ChevronDown,
   ClipboardCheck,
-  GraduationCap,
   LogOut,
   Menu,
   Moon,
@@ -818,7 +817,6 @@ export default function GlobalNavbar() {
                 onClick={closeMenus}
                 className={`${baseNavClass} ${isActivePath(pathname, "/profesor") ? activeNavClass : normalNavClass}`}
               >
-                <GraduationCap className="h-4 w-4" />
                 Creator
               </Link>
 
@@ -1308,7 +1306,6 @@ export default function GlobalNavbar() {
                   active={isActivePath(pathname, "/profesor")}
                   onClick={closeMenus}
                 >
-                  <GraduationCap size={18} />
                   <span>Creator Studio</span>
                 </MobileNavLink>
               </section>

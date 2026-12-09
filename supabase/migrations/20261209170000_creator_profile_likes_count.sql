@@ -1,4 +1,4 @@
-create or replace function public.get_my_creator_likes_count()
+create or replace function private.get_my_creator_likes_count()
 returns bigint
 language plpgsql
 stable
@@ -23,6 +23,19 @@ begin
 
   return coalesce(v_likes, 0);
 end;
+$function$;
+
+revoke all on function private.get_my_creator_likes_count() from public, anon, authenticated;
+grant execute on function private.get_my_creator_likes_count() to authenticated;
+
+create or replace function public.get_my_creator_likes_count()
+returns bigint
+language sql
+stable
+security invoker
+set search_path = ''
+as $function$
+  select private.get_my_creator_likes_count();
 $function$;
 
 revoke all on function public.get_my_creator_likes_count() from public, anon;

@@ -145,6 +145,19 @@ const securityHeaders = [
   },
 ];
 
+const creatorDriveSecurityHeaders = securityHeaders.map((header) => {
+  if (header.key === "X-Frame-Options") {
+    return { ...header, value: "SAMEORIGIN" };
+  }
+  if (header.key === "Content-Security-Policy") {
+    return {
+      ...header,
+      value: header.value.replace("frame-ancestors 'none'", "frame-ancestors 'self'"),
+    };
+  }
+  return header;
+});
+
 const nextConfig: NextConfig = {
   // Keep Turbopack anchored to this app, avoiding ambiguous workspace-root detection.
   turbopack: {
@@ -170,9 +183,15 @@ const nextConfig: NextConfig = {
 
   async headers() {
     return [
+      // Keep the strict clickjacking policy everywhere except the authenticated
+      // PDF endpoints, which must be embeddable by the same-origin Creator viewer.
       {
-        source: "/(.*)",
+        source: "/((?!api/creator/drive/).*)",
         headers: securityHeaders,
+      },
+      {
+        source: "/api/creator/drive/:path*",
+        headers: creatorDriveSecurityHeaders,
       },
     ];
   },

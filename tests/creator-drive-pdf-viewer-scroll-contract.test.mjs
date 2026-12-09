@@ -29,12 +29,12 @@ test("al abrir el PDF se oculta el scroll del navegador y queda el del documento
   assert.match(drive, /root\.style\.overflow = previousRootOverflow/);
   assert.match(drive, /overflow-hidden overscroll-none bg-\[#0b0b0b\]/);
   assert.match(drive, /\[scrollbar-width:thin\]/);
-  assert.match(drive, /\[&::\\-webkit-scrollbar\]:w-\[6px\]/);
+  assert.ok(drive.includes("[&::-webkit-scrollbar]:w-[6px]"));
   assert.match(drive, /scrollbar-color:#777777_#202124/);
   assert.match(drive, /fileId=\{viewerFile\.id\}/);
   assert.match(drive, /get_creator_drive_file_view_counts/);
   assert.match(drive, /<Eye className="h-3\.5 w-3\.5" \/>/);
-  assert.match(viewer, /record_creator_drive_file_view/);
+  assert.match(viewer, /onViewed\?\.\(\)/);
   assert.match(viewer, /creator_drive_file_annotations/);
   assert.match(viewer, /highlighter/);
   assert.match(viewer, /handlePointerDown/);
@@ -50,7 +50,7 @@ test("PDF.js destruye la tarea de carga y no llama destroy en PDFDocumentProxy",
 
 test("Creator channel Material uses gray narrow scroll and counts only rendered student views", () => {
   assert.match(channel, /\[scrollbar-width:thin\]/);
-  assert.match(channel, /\[&::\\-webkit-scrollbar\]:w-\[6px\]/);
+  assert.ok(channel.includes("[&::-webkit-scrollbar]:w-[6px]"));
   assert.match(channel, /const body = document\.body/);
   assert.match(channel, /body\.style\.overflow = "hidden"/);
   assert.match(channel, /fileId=\{activeDocument\.id\}/);

@@ -130,30 +130,9 @@ async function resolveExplorerCards(rows: ExplorerContent[]): Promise<ExplorerCa
   // Public catalogue thumbnails use stable object URLs, so browser and CDN
   // caches survive refreshes. The source videos remain in the private bucket
   // and are signed only when a viewer opens a publication.
-  const thumbnailPaths = uploadedAssets
-    .filter((asset) => asset.assetType === "thumbnail")
-    .map((asset) => asset.objectPath);
-  const uniqueVideoPaths = Array.from(new Set(
-    uploadedAssets
-      .filter((asset) => asset.assetType === "course_video")
-      .map((asset) => asset.objectPath),
-  ));
-  const previewUrlByPath = new Map<string, string>();
-
-  if (uniqueVideoPaths.length > 0) {
-    const { data: signedVideos } = await supabase
-      .storage
-      .from("creator-content")
-      .createSignedUrls(uniqueVideoPaths, 60 * 60);
-    (signedVideos ?? []).forEach((asset) => {
-      if (asset.path && asset.signedUrl) previewUrlByPath.set(asset.path, asset.signedUrl);
-    });
-  }
-
   return rows.map((item) => {
     const assets = uploadedAssets.filter((asset) => asset.contentId === item.id);
     const thumbnail = assets.find((asset) => asset.assetType === "thumbnail");
-    const courseVideo = assets.find((asset) => asset.assetType === "course_video");
     const thumbnailUrl = thumbnail
       ? supabase.storage.from("creator-public-thumbnails").getPublicUrl(thumbnail.objectPath).data.publicUrl
       : null;
@@ -161,8 +140,9 @@ async function resolveExplorerCards(rows: ExplorerContent[]): Promise<ExplorerCa
     return {
       ...item,
       thumbnailUrl,
-      // Video preview stays a separate, signed resource; only loaded on hover/viewport.
-      previewVideoUrl: courseVideo ? previewUrlByPath.get(courseVideo.objectPath) ?? null : null,
+      // The catalogue never signs or fetches source videos. Playback resolves
+      // its own private URL after the student opens the content page.
+      previewVideoUrl: null,
     };
   });
 }

@@ -276,7 +276,6 @@ export default function CreatorDrive() {
       });
     }
 
-    const relatedFiles = files.filter((file) => file.folder_id !== null && folderIds.has(file.folder_id));
     const confirmed = window.confirm(
       "¿Eliminar la carpeta " + folder.name + "? También se eliminarán sus minicarpeta y los PDF que contenga.",
     );
@@ -286,10 +285,36 @@ export default function CreatorDrive() {
     setOpenMenuFolderId(null);
     setError("");
 
-    if (relatedFiles.length > 0) {
+    const folderIdList = Array.from(folderIds);
+    const objectPaths: string[] = [];
+    let offset = 0;
+    const pageSize = 1000;
+
+    while (true) {
+      const { data: fileRows, error: fileRowsError } = await supabase
+        .from("creator_drive_files")
+        .select("object_path")
+        .eq("owner_id", userId)
+        .eq("upload_status", "uploaded")
+        .in("folder_id", folderIdList)
+        .order("created_at", { ascending: true })
+        .range(offset, offset + pageSize - 1);
+
+      if (fileRowsError) {
+        setError("No se pudieron preparar los PDF de la carpeta para eliminarlos.");
+        setBusyFolderId(null);
+        return;
+      }
+
+      (fileRows ?? []).forEach((row) => objectPaths.push(row.object_path));
+      if (!fileRows || fileRows.length < pageSize) break;
+      offset += pageSize;
+    }
+
+    for (let index = 0; index < objectPaths.length; index += 100) {
       const { error: storageError } = await supabase.storage
         .from("creator-drive")
-        .remove(relatedFiles.map((file) => file.object_path));
+        .remove(objectPaths.slice(index, index + 100));
       if (storageError) {
         setError("No se pudieron eliminar los PDF de la carpeta. No se eliminó la carpeta.");
         setBusyFolderId(null);

@@ -4,6 +4,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ChevronRight, X } from "lucide-react";
+import { ModularCubeLoader } from "@/components/loading-ui/modular-cube-loader";
 import { supabase } from "@/lib/supabase/browser";
 import CreatorPdfViewer from "./CreatorPdfViewer";
 
@@ -59,13 +60,21 @@ function PdfDocumentCover({
 
   useEffect(() => {
     let cancelled = false;
+    let timedOut = false;
+    let timeoutId: number | null = null;
     const abortController = new AbortController();
     let destroyLoadingTask: (() => Promise<void>) | null = null;
     let observer: IntersectionObserver | null = null;
 
     const renderCover = async () => {
-      if (cancelled) return;
+      if (cancelled || timedOut) return;
       setCoverState("loading");
+      timeoutId = window.setTimeout(() => {
+        timedOut = true;
+        abortController.abort();
+        void destroyLoadingTask?.();
+        if (!cancelled) setCoverState("error");
+      }, 2500);
 
       try {
         const response = await fetch("/api/creator/drive/" + encodeURIComponent(file.id), {
@@ -75,7 +84,7 @@ function PdfDocumentCover({
         if (!response.ok) throw new Error("No se pudo cargar la portada del PDF.");
 
         const bytes = new Uint8Array(await response.arrayBuffer());
-        if (cancelled) return;
+        if (cancelled || timedOut) return;
 
         const pdfjs = await import("pdfjs-dist");
         pdfjs.GlobalWorkerOptions.workerSrc = new URL(
@@ -92,10 +101,10 @@ function PdfDocumentCover({
           return destroyPromise;
         };
         const pdfDocument = await task.promise;
-        if (cancelled) return;
+        if (cancelled || timedOut) return;
 
         const page = await pdfDocument.getPage(1);
-        if (cancelled) return;
+        if (cancelled || timedOut) return;
 
         const baseViewport = page.getViewport({ scale: 1 });
         const scale = Math.min(0.38, 220 / baseViewport.width);
@@ -107,7 +116,7 @@ function PdfDocumentCover({
         canvas.width = Math.ceil(viewport.width);
         canvas.height = Math.ceil(viewport.height);
         await page.render({ canvas, canvasContext: context, viewport }).promise;
-        if (cancelled) return;
+        if (cancelled || timedOut) return;
 
         const blob = await new Promise<Blob | null>((resolve) => {
           canvas.toBlob(resolve, "image/webp", 0.86);
@@ -124,11 +133,12 @@ function PdfDocumentCover({
         setCoverUrl(nextUrl);
         setCoverState("ready");
       } catch (error) {
-        if (!cancelled) {
+        if (!cancelled && !timedOut) {
           console.warn("[CreatorChannelVideos] Could not render a PDF cover.", error);
           setCoverState("error");
         }
       } finally {
+        if (timeoutId !== null) window.clearTimeout(timeoutId);
         await destroyLoadingTask?.();
       }
     };

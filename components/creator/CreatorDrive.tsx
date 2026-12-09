@@ -2,9 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent } from "react";
 import {
-  ChevronLeft,
   Download,
-  FileText,
   Folder,
   FolderPlus,
   LoaderCircle,
@@ -84,6 +82,26 @@ function DriveFolderIcon({ color, size = "h-5 w-5" }: { color: string; size?: st
         strokeWidth="1.5"
         strokeLinejoin="round"
       />
+    </svg>
+  );
+}
+
+function PdfFileIcon() {
+  return (
+    <svg aria-hidden="true" viewBox="0 0 37 32" className="h-8 w-[37px] shrink-0">
+      <rect x="1" y="4" width="35" height="24" rx="3.5" fill="#ef4444" />
+      <text
+        x="18.5"
+        y="20"
+        textAnchor="middle"
+        fill="#ffffff"
+        fontSize="9"
+        fontWeight="800"
+        fontFamily="Arial, sans-serif"
+        letterSpacing="-.25"
+      >
+        PDF
+      </text>
     </svg>
   );
 }
@@ -632,18 +650,6 @@ export default function CreatorDrive() {
         </aside>
 
         <div className="min-w-0 p-4 sm:p-5 lg:rounded-br-[22px]">
-          {selectedFolderId && (
-            <div className="mb-3">
-              <button
-                type="button"
-                onClick={() => { setSelectedFolderId(selectedFolder?.parent_id ?? null); setOpenMenuFolderId(null); }}
-                className="inline-flex h-8 items-center gap-1.5 rounded-lg px-2 text-xs font-semibold text-[#aeb7b0] transition hover:bg-white/[.06] hover:text-white"
-              >
-                <ChevronLeft className="h-4 w-4" /> Volver
-              </button>
-            </div>
-          )}
-
           {error && <p role="alert" className="mb-3 rounded-lg border border-[#633b3b] bg-[#241414] px-3 py-2 text-xs text-[#edaaaa]">{error}</p>}
 
           {uploading && (
@@ -658,25 +664,26 @@ export default function CreatorDrive() {
             </div>
           ) : hasMainContent ? (
             <div className="w-full overflow-x-auto">
-              <div className="min-w-[650px] bg-white text-[#202520]">
-                <div className="grid grid-cols-[minmax(0,1fr)_130px_150px_125px] items-center gap-3 border-b border-[#dedede] bg-[#f7f8f7] px-4 py-3 text-[10px] font-semibold text-[#5d655f]">
+              <div className="min-w-[760px] bg-[#0d0d0d] text-[#f1f3f1]">
+                <div className="grid grid-cols-[minmax(0,1fr)_100px_170px_110px_76px] items-center gap-3 border-b border-[#303030] bg-[#111111] px-4 py-3 text-[10px] font-semibold text-[#aab2ac]">
                   <span>Nombre</span>
-                  <span>Propietario</span>
+                  <span className="text-center">Tipo</span>
                   <span>Fecha de modificación</span>
                   <span className="text-right">Tamaño</span>
+                  <span aria-hidden="true" />
                 </div>
 
                 {childFolders.map((folder) => (
-                  <div key={folder.id} className="group relative grid grid-cols-[minmax(0,1fr)_130px_150px_125px] items-center gap-3 border-b border-[#e5e7e5] bg-white px-4 py-3 transition hover:bg-[#f4f6f4]">
+                  <div key={folder.id} className="group relative grid grid-cols-[minmax(0,1fr)_100px_170px_110px_76px] items-center gap-3 border-b border-[#303030] bg-[#0d0d0d] px-4 py-3 transition hover:bg-[#171717]">
                     <button type="button" onClick={() => { setSelectedFolderId(folder.id); setOpenMenuFolderId(null); }} className="flex min-w-0 items-center gap-3 text-left">
                       <DriveFolderIcon color={folder.color} size="h-6 w-6" />
-                      <span className="truncate text-xs font-semibold text-[#252b26]">{folder.name}</span>
+                      <span className="truncate text-xs font-semibold text-[#f1f3f1]">{folder.name}</span>
                     </button>
-                    <span className="text-xs text-[#4f5751]">yo</span>
-                    <span className="text-xs text-[#68716a]">{formatDate(folder.created_at)}</span>
-                    <div className="flex items-center justify-end">
-                      <span className={"mr-2 text-xs text-[#69716a] transition-opacity " + (openMenuFolderId === folder.id ? "opacity-0" : "group-hover:opacity-0")}>{folderCounts.get(folder.id) ?? 0}</span>
-                      <button type="button" onClick={() => setOpenMenuFolderId((current) => current === folder.id ? null : folder.id)} aria-label={"Opciones de " + folder.name} className={"absolute right-3 top-1/2 inline-flex size-8 -translate-y-1/2 items-center justify-center rounded-md text-[#555d57] transition hover:bg-[#e7ebe7] " + (openMenuFolderId === folder.id ? "opacity-100" : "opacity-0 group-hover:opacity-100")}>
+                    <span className="text-center text-xs text-[#aeb7b0]">Carpeta</span>
+                    <span className="text-xs text-[#aeb7b0]">{formatDate(folder.created_at)}</span>
+                    <span className="text-right text-xs text-[#aeb7b0]">—</span>
+                    <div className="relative flex items-center justify-end">
+                      <button type="button" onClick={() => setOpenMenuFolderId((current) => current === folder.id ? null : folder.id)} aria-label={"Opciones de " + folder.name} className={"inline-flex size-8 items-center justify-center rounded-md text-[#aeb7b0] transition hover:bg-white/[.08] hover:text-white " + (openMenuFolderId === folder.id ? "opacity-100" : "opacity-0 group-hover:opacity-100")}>
                         <MoreHorizontal className="h-4 w-4" />
                       </button>
                       {renderFolderMenu(folder)}
@@ -685,21 +692,19 @@ export default function CreatorDrive() {
                 ))}
 
                 {visibleFiles.map((file) => (
-                  <div key={file.id} className="grid grid-cols-[minmax(0,1fr)_130px_150px_125px] items-center gap-3 border-b border-[#e5e7e5] bg-white px-4 py-3 transition hover:bg-[#f4f6f4]">
+                  <div key={file.id} className="grid grid-cols-[minmax(0,1fr)_100px_170px_110px_76px] items-center gap-3 border-b border-[#303030] bg-[#0d0d0d] px-4 py-3 transition hover:bg-[#171717]">
                     <div className="flex min-w-0 items-center gap-3">
-                      <div className="flex size-9 shrink-0 items-center justify-center rounded-md bg-[#fff1f0] text-[#e34d4d]">
-                        <FileText className="h-5 w-5" />
-                      </div>
-                      <span className="truncate text-xs font-semibold text-[#252b26]">{file.original_filename}</span>
+                      <PdfFileIcon />
+                      <span className="truncate text-xs font-semibold text-[#f1f3f1]">{file.original_filename}</span>
                     </div>
-                    <span className="text-xs text-[#4f5751]">PDF</span>
-                    <span className="text-xs text-[#68716a]">{formatDate(file.created_at)}</span>
+                    <span className="text-center text-xs font-semibold text-[#e5eae6]">PDF</span>
+                    <span className="text-xs text-[#aeb7b0]">{formatDate(file.created_at)}</span>
+                    <span className="text-right text-xs tabular-nums text-[#e0e5e1]">{formatSize(Number(file.file_size_bytes))}</span>
                     <div className="flex items-center justify-end gap-1">
-                      <span className="mr-1 text-xs tabular-nums text-[#69716a]">{formatSize(Number(file.file_size_bytes))}</span>
-                      <button type="button" onClick={() => void downloadFile(file)} disabled={busyFileId === file.id} aria-label={"Descargar " + file.original_filename} title="Descargar" className="inline-flex size-8 items-center justify-center rounded-md text-[#69716a] transition hover:bg-[#e7ebe7] hover:text-[#202520] disabled:opacity-40">
+                      <button type="button" onClick={() => void downloadFile(file)} disabled={busyFileId === file.id} aria-label={"Descargar " + file.original_filename} title="Descargar" className="inline-flex size-8 items-center justify-center rounded-md text-[#aeb7b0] transition hover:bg-white/[.08] hover:text-white disabled:opacity-40">
                         {busyFileId === file.id ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" />}
                       </button>
-                      <button type="button" onClick={() => void deleteFile(file)} disabled={busyFileId === file.id} aria-label={"Eliminar " + file.original_filename} title="Eliminar" className="inline-flex size-8 items-center justify-center rounded-md text-[#bd5e5e] transition hover:bg-[#fce9e9] hover:text-[#9d2929] disabled:opacity-40">
+                      <button type="button" onClick={() => void deleteFile(file)} disabled={busyFileId === file.id} aria-label={"Eliminar " + file.original_filename} title="Eliminar" className="inline-flex size-8 items-center justify-center rounded-md text-[#cf7777] transition hover:bg-[#3a1d1d] hover:text-[#ffaaaa] disabled:opacity-40">
                         <Trash2 className="h-4 w-4" />
                       </button>
                     </div>

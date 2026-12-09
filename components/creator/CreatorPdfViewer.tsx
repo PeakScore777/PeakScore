@@ -198,6 +198,13 @@ export default function CreatorPdfViewer({ fileUrl, title, scrollRootRef }: Crea
     }
   }, []);
 
+  useEffect(() => {
+    const container = scrollRootRef.current;
+    if (!container) return;
+    container.addEventListener("scroll", handleScroll, { passive: true });
+    return () => container.removeEventListener("scroll", handleScroll);
+  }, [handleScroll, scrollRootRef]);
+
   function goToPage(pageNumber: number) {
     if (!pdfDocument) return;
     const safePage = Math.max(1, Math.min(pdfDocument.numPages, Math.floor(pageNumber)));

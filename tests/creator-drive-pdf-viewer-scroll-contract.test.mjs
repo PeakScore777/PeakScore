@@ -14,6 +14,8 @@ test("la barra vertical larga del visor controla las páginas PDF y no se crea u
   assert.match(viewer, /Array\.from\(\{ length: pdfDocument\.numPages \}/);
   assert.match(viewer, /data-pdf-page=\{pageNumber\}/);
   assert.match(viewer, /page\.render\(/);
+  assert.match(viewer, /addEventListener\("scroll", handleScroll/);
+  assert.match(viewer, /removeEventListener\("scroll", handleScroll/);
   assert.match(viewer, /scrollRootRef\.current/);
   assert.match(viewer, /scrollIntoView\(\{ behavior: "smooth"/);
   assert.doesNotMatch(viewer, /overflow-auto|overflow-y-auto|overflow-scroll/);

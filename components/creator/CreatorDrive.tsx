@@ -851,7 +851,9 @@ export default function CreatorDrive() {
           <header className="flex items-center justify-between gap-3 border-b border-[#303030] px-4 py-3">
             <p className="text-sm font-semibold">
               {uploadPanelDone
-                ? uploadPanelError ? "Subida completada con avisos" : (uploadCompleted === 1 ? "1 subida completada" : uploadCompleted + " subidas completadas")
+                ? uploadPanelError
+                  ? uploadCompleted > 0 ? "Subida completada con avisos" : "No se pudo completar la subida"
+                  : (uploadCompleted === 1 ? "1 subida completada" : uploadCompleted + " subidas completadas")
                 : (uploadTotal === 1 ? "Subiendo 1 elemento" : "Subiendo " + uploadTotal + " elementos")}
             </p>
             <div className="flex items-center gap-1">

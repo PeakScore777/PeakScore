@@ -1,17 +1,21 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import {
   ArrowDownWideNarrow,
   ArrowUpWideNarrow,
   Eye,
   EyeOff,
-  Heart,
   LoaderCircle,
-  MessageCircle,
+  MoreVertical,
+  Pencil,
+  Pin,
+  PinOff,
   Reply,
-  Send,
+  ThumbsDown,
+  ThumbsUp,
+  Trash2,
   X,
 } from "lucide-react";
 import { supabase } from "@/lib/supabase/browser";
@@ -25,9 +29,31 @@ type CommentRow = {
   parent_id: string | null;
   body: string;
   is_hidden: boolean;
-  creator_hearted: boolean;
+  is_pinned: boolean;
   created_at: string;
+  updated_at: string;
 };
+
+type CommentReactionStats = {
+  likes: number;
+  dislikes: number;
+  reaction: "like" | "dislike" | null;
+};
+
+type CommentReactionRpcRow = {
+  comment_id?: string;
+  like_count: number | string;
+  dislike_count: number | string;
+  viewer_reaction: "like" | "dislike" | null;
+};
+
+function normalizeReactionStats(row: CommentReactionRpcRow): CommentReactionStats {
+  return {
+    likes: Number(row.like_count ?? 0),
+    dislikes: Number(row.dislike_count ?? 0),
+    reaction: row.viewer_reaction ?? null,
+  };
+}
 type ProfileRow = { id: string; full_name: string | null };
 type FilterMode = "all" | "unanswered" | "hidden";
 
@@ -61,6 +87,15 @@ export default function CreatorCommentsManager({ item, onClose }: Props) {
   const [replyText, setReplyText] = useState("");
   const [sendingReply, setSendingReply] = useState(false);
   const [busyCommentId, setBusyCommentId] = useState<string | null>(null);
+  const [reactionStats, setReactionStats] = useState<Map<string, CommentReactionStats>>(new Map());
+  const [openMenuId, setOpenMenuId] = useState<string | null>(null);
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [editingBody, setEditingBody] = useState("");
+  const [savingEdit, setSavingEdit] = useState(false);
+
+  const reactionStatsRef = useRef<Map<string, CommentReactionStats>>(new Map());
+  const reactionQueuesRef = useRef<Map<string, Promise<void>>>(new Map());
+  const reactionRevisionsRef = useRef<Map<string, number>>(new Map());
 
   const loadComments = useCallback(async () => {
     setLoading(true);
@@ -75,7 +110,7 @@ export default function CreatorCommentsManager({ item, onClose }: Props) {
 
     const { data, error } = await supabase
       .from("creator_content_comments")
-      .select("id,content_id,user_id,parent_id,body,is_hidden,creator_hearted,created_at")
+      .select("id,content_id,user_id,parent_id,body,is_hidden,is_pinned,created_at,updated_at")
       .eq("content_id", item.id)
       .order("created_at", { ascending: false })
       .limit(300);
@@ -90,16 +125,36 @@ export default function CreatorCommentsManager({ item, onClose }: Props) {
     setComments(rows);
     const userIds = Array.from(new Set(rows.map((row) => row.user_id)));
     if (userIds.length > 0) {
-      const { data: profiles } = await supabase
-        .from("profiles")
-        .select("id,full_name")
-        .in("id", userIds);
-      setNames(new Map(((profiles ?? []) as ProfileRow[]).map((profile) => [
+      const [profileResult, reactionResult] = await Promise.all([
+        supabase
+          .from("profiles")
+          .select("id,full_name")
+          .in("id", userIds),
+        rows.length
+          ? supabase.rpc("get_creator_content_comment_reaction_stats", {
+              p_comment_ids: rows.map((comment) => comment.id),
+            })
+          : Promise.resolve({ data: [] }),
+      ]);
+
+      setNames(new Map(((profileResult.data ?? []) as ProfileRow[]).map((profile) => [
         profile.id,
-        profile.full_name?.trim() || "Estudiante PeakScore",
+        profile.full_name?.trim() || "Usuario",
       ])));
+
+      const nextStats = new Map<string, CommentReactionStats>();
+      rows.forEach((comment) => {
+        nextStats.set(comment.id, { likes: 0, dislikes: 0, reaction: null });
+      });
+      ((reactionResult.data ?? []) as CommentReactionRpcRow[]).forEach((row) => {
+        if (row.comment_id) nextStats.set(row.comment_id, normalizeReactionStats(row));
+      });
+      reactionStatsRef.current = nextStats;
+      setReactionStats(nextStats);
     } else {
       setNames(new Map());
+      reactionStatsRef.current = new Map();
+      setReactionStats(new Map());
     }
     setLoading(false);
   }, [item.id]);
@@ -107,6 +162,17 @@ export default function CreatorCommentsManager({ item, onClose }: Props) {
   useEffect(() => {
     void loadComments();
   }, [loadComments]);
+
+  useEffect(() => {
+    function closeMenuOnOutsidePointer(event: PointerEvent) {
+      const target = event.target;
+      if (target instanceof Element && !target.closest("[data-creator-comment-menu]")) {
+        setOpenMenuId(null);
+      }
+    }
+    document.addEventListener("pointerdown", closeMenuOnOutsidePointer);
+    return () => document.removeEventListener("pointerdown", closeMenuOnOutsidePointer);
+  }, []);
 
   const childIds = useMemo(() => new Set(
     comments.filter((comment) => comment.parent_id).map((comment) => comment.parent_id as string),
@@ -164,7 +230,7 @@ export default function CreatorCommentsManager({ item, onClose }: Props) {
     }
   }
 
-  async function moderateComment(comment: CommentRow, patch: { is_hidden?: boolean; creator_hearted?: boolean }) {
+  async function moderateComment(comment: CommentRow, patch: { is_hidden?: boolean }) {
     if (busyCommentId) return;
     setBusyCommentId(comment.id);
     setLoadError("");
@@ -183,49 +249,213 @@ export default function CreatorCommentsManager({ item, onClose }: Props) {
     }
   }
 
+  function toggleCommentReaction(commentId: string, nextReaction: "like" | "dislike") {
+    const current = reactionStatsRef.current.get(commentId) ?? { likes: 0, dislikes: 0, reaction: null };
+    const target = current.reaction === nextReaction ? null : nextReaction;
+    const nextStats = new Map(reactionStatsRef.current);
+    nextStats.set(commentId, {
+      likes: Math.max(0, current.likes + (target === "like" ? 1 : 0) - (current.reaction === "like" ? 1 : 0)),
+      dislikes: Math.max(0, current.dislikes + (target === "dislike" ? 1 : 0) - (current.reaction === "dislike" ? 1 : 0)),
+      reaction: target,
+    });
+    reactionStatsRef.current = nextStats;
+    setReactionStats(nextStats);
+
+    const revision = (reactionRevisionsRef.current.get(commentId) ?? 0) + 1;
+    reactionRevisionsRef.current.set(commentId, revision);
+    const previousQueue = reactionQueuesRef.current.get(commentId) ?? Promise.resolve();
+    const nextQueue = previousQueue.catch(() => undefined).then(async () => {
+      const { data, error } = await supabase.rpc("toggle_creator_content_comment_reaction", {
+        p_comment_id: commentId,
+        p_reaction: target,
+      });
+      if (error) throw error;
+      if (reactionRevisionsRef.current.get(commentId) !== revision) return;
+      const row = Array.isArray(data) ? data[0] : data;
+      if (row) {
+        const reconciled = new Map(reactionStatsRef.current);
+        reconciled.set(commentId, normalizeReactionStats(row as CommentReactionRpcRow));
+        reactionStatsRef.current = reconciled;
+        setReactionStats(reconciled);
+      }
+    }).catch((error) => {
+      if (reactionRevisionsRef.current.get(commentId) !== revision) return;
+      setLoadError(error instanceof Error ? error.message : "No se pudo guardar la reacción.");
+      void loadComments();
+    });
+    reactionQueuesRef.current.set(commentId, nextQueue);
+  }
+
+  async function editComment(comment: CommentRow) {
+    const nextBody = editingBody.trim();
+    if (!nextBody || savingEdit) return;
+    setSavingEdit(true);
+    setLoadError("");
+    try {
+      const { error } = await supabase.rpc("edit_creator_content_comment", {
+        p_comment_id: comment.id,
+        p_body: nextBody,
+      });
+      if (error) throw error;
+      setEditingId(null);
+      setEditingBody("");
+      await loadComments();
+    } catch (error) {
+      setLoadError(error instanceof Error ? error.message : "No se pudo editar el comentario.");
+    } finally {
+      setSavingEdit(false);
+    }
+  }
+
+  async function pinComment(comment: CommentRow) {
+    if (comment.parent_id || comment.is_hidden) return;
+    const pinned = !comment.is_pinned;
+    const { error } = await supabase.rpc("set_creator_content_comment_pinned", {
+      p_comment_id: comment.id,
+      p_pinned: pinned,
+    });
+    if (error) {
+      setLoadError(error.message || "No se pudo fijar el comentario.");
+      return;
+    }
+    setOpenMenuId(null);
+    setComments((current) => current.map((entry) => ({
+      ...entry,
+      is_pinned: entry.id === comment.id ? pinned : pinned && entry.content_id === comment.content_id ? false : entry.is_pinned,
+    })));
+  }
+
+  async function deleteComment(comment: CommentRow) {
+    setOpenMenuId(null);
+    if (!window.confirm("¿Eliminar este comentario del vídeo y sus respuestas?")) return;
+    setBusyCommentId(comment.id);
+    setLoadError("");
+    try {
+      const { data, error } = await supabase
+        .from("creator_content_comments")
+        .delete()
+        .eq("id", comment.id)
+        .eq("content_id", item.id)
+        .select("id");
+      if (error || !data?.length) throw error ?? new Error("No se pudo eliminar el comentario.");
+      if (editingId === comment.id) {
+        setEditingId(null);
+        setEditingBody("");
+      }
+      await loadComments();
+    } catch (error) {
+      setLoadError(error instanceof Error ? error.message : "No se pudo eliminar el comentario.");
+    } finally {
+      setBusyCommentId(null);
+    }
+  }
+
   function renderComment(comment: CommentRow, isReply = false): ReactNode {
-    const author = names.get(comment.user_id) ?? (comment.user_id === currentUserId ? "Tú" : "Estudiante PeakScore");
-    const isCreator = comment.user_id === currentUserId;
+    const author = names.get(comment.user_id) ?? (comment.user_id === currentUserId ? "Tú" : "Usuario");
+    const isOwnComment = comment.user_id === currentUserId;
+    const stats = reactionStats.get(comment.id) ?? { likes: 0, dislikes: 0, reaction: null };
     return (
-      <article key={comment.id} className={isReply ? "ml-10 border-l border-[#383838] pl-4" : "border-b border-[#262626] py-5"}>
+      <article key={comment.id} className={isReply ? "ml-10 border-l border-[#383838] pl-4" : "py-5"}>
         <div className="flex items-start gap-3">
-          <div className={"flex size-9 shrink-0 items-center justify-center rounded-full border text-[10px] font-extrabold " + (isCreator ? "border-[#686868] bg-[#242424] text-white" : "border-[#484848] bg-[#1b1b1b] text-[#d4ddd5]")}>
+          <div className="flex size-9 shrink-0 items-center justify-center rounded-full border border-[#484848] bg-[#1b1b1b] text-[10px] font-extrabold text-[#d4ddd5]">
             {initials(author)}
           </div>
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
               <span className="text-xs font-bold text-[#edf1ed]">{author}</span>
-              {isCreator && <span className="rounded-sm border border-[#4a584c] px-1.5 py-0.5 text-[8px] font-bold uppercase tracking-[.1em] text-[#b8c6ba]">Profesor</span>}
               <span className="text-[10px] text-[#818c83]">{formatCommentDate(comment.created_at)}</span>
+              {comment.is_pinned && <span className="inline-flex items-center gap-1 rounded-full bg-[#242424] px-2 py-0.5 text-[9px] font-semibold text-[#d7ded8]"><Pin className="h-3 w-3" /> Fijado</span>}
               {comment.is_hidden && <span className="rounded-sm border border-[#75534e] px-1.5 py-0.5 text-[8px] font-bold uppercase tracking-[.1em] text-[#d7a79f]">Oculto</span>}
             </div>
-            <p className={"mt-2 whitespace-pre-wrap text-xs leading-6 " + (comment.is_hidden ? "text-[#979797]" : "text-[#d3dbd4]")}>{comment.body}</p>
-            {!isReply && (
-              <div className="mt-3 flex flex-wrap items-center gap-3">
-                <button type="button" onClick={() => { setReplyTo(replyTo === comment.id ? null : comment.id); setReplyText(""); }} className="inline-flex items-center gap-1.5 text-[10px] font-semibold text-[#d0d0d0] transition-colors hover:text-white">
-                  <Reply className="h-3.5 w-3.5" /> Responder
-                </button>
-                <button type="button" onClick={() => void moderateComment(comment, { creator_hearted: !comment.creator_hearted })} disabled={busyCommentId === comment.id} aria-pressed={comment.creator_hearted} className={"inline-flex items-center gap-1.5 text-[10px] font-semibold transition-colors disabled:opacity-40 " + (comment.creator_hearted ? "text-[#f0d5a4]" : "text-[#c3c3c3] hover:text-white")}>
-                  <Heart className={"h-3.5 w-3.5 " + (comment.creator_hearted ? "fill-current" : "")} /> {comment.creator_hearted ? "Marcado por ti" : "Marcar"}
-                </button>
-                <button type="button" onClick={() => void moderateComment(comment, { is_hidden: !comment.is_hidden })} disabled={busyCommentId === comment.id} className="inline-flex items-center gap-1.5 text-[10px] font-semibold text-[#c3c3c3] transition-colors hover:text-white disabled:opacity-40">
-                  {comment.is_hidden ? <Eye className="h-3.5 w-3.5" /> : <EyeOff className="h-3.5 w-3.5" />}
-                  {comment.is_hidden ? "Mostrar" : "Ocultar"}
-                </button>
+
+            {editingId === comment.id ? (
+              <div className="mt-2">
+                <textarea
+                  value={editingBody}
+                  onChange={(event) => setEditingBody(event.target.value.slice(0, 2000))}
+                  maxLength={2000}
+                  rows={3}
+                  autoFocus
+                  aria-label="Editar comentario"
+                  className="w-full resize-y border-b border-[#484848] bg-transparent px-0 py-2 text-xs leading-6 text-white outline-none placeholder:text-[#888] focus:border-[#a0a0a0]"
+                />
+                <div className="mt-2 flex justify-end gap-2">
+                  <button type="button" onClick={() => { setEditingId(null); setEditingBody(""); }} className="h-8 rounded-full px-3 text-[10px] font-semibold text-[#aab5ab] hover:bg-white/5">Cancelar</button>
+                  <button type="button" onClick={() => void editComment(comment)} disabled={!editingBody.trim() || savingEdit} className="h-8 rounded-full bg-white px-4 text-[10px] font-bold text-[#151815] hover:bg-[#e8ece8] disabled:opacity-40">
+                    {savingEdit ? <LoaderCircle className="inline h-3.5 w-3.5 animate-spin" /> : null} Guardar
+                  </button>
+                </div>
               </div>
+            ) : (
+              <p className={"mt-2 whitespace-pre-wrap text-xs leading-6 " + (comment.is_hidden ? "text-[#979797]" : "text-[#d3dbd4]")}>{comment.body}</p>
             )}
+
+            <div className="mt-3 flex flex-wrap items-center gap-3">
+              <button type="button" onClick={() => toggleCommentReaction(comment.id, "like")} aria-label="Me gusta este comentario" aria-pressed={stats.reaction === "like"} disabled={comment.is_hidden}
+                className={"inline-flex items-center gap-1.5 text-[10px] font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-40 " + (stats.reaction === "like" ? "text-white" : "text-[#a6aaa7] hover:text-white")}>
+                <ThumbsUp className={"h-3.5 w-3.5 " + (stats.reaction === "like" ? "fill-current" : "")} />
+                <span className="tabular-nums">{stats.likes}</span>
+              </button>
+              <button type="button" onClick={() => toggleCommentReaction(comment.id, "dislike")} aria-label="No me gusta este comentario" aria-pressed={stats.reaction === "dislike"} disabled={comment.is_hidden}
+                className={"inline-flex items-center gap-1.5 text-[10px] font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-40 " + (stats.reaction === "dislike" ? "text-white" : "text-[#a6aaa7] hover:text-white")}>
+                <ThumbsDown className={"h-3.5 w-3.5 " + (stats.reaction === "dislike" ? "fill-current" : "")} />
+                <span className="tabular-nums">{stats.dislikes}</span>
+              </button>
+
+              <div className="relative" data-creator-comment-menu>
+                <button type="button" aria-label="Más opciones del comentario" aria-expanded={openMenuId === comment.id}
+                  onClick={() => setOpenMenuId((current) => current === comment.id ? null : comment.id)}
+                  className="inline-flex size-7 items-center justify-center rounded-full text-[#a6aaa7] transition-colors hover:bg-white/10 hover:text-white">
+                  <MoreVertical className="h-4 w-4" />
+                </button>
+                {openMenuId === comment.id && (
+                  <div className="absolute left-0 top-full z-30 mt-2 min-w-[178px] overflow-hidden rounded-xl border border-[#393939] bg-[#111111] p-1 shadow-[0_12px_32px_rgba(0,0,0,.55)]">
+                    {!isReply && !comment.is_hidden && (
+                      <button type="button" onClick={() => void pinComment(comment)} className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-[11px] font-semibold text-[#dedede] transition-colors hover:bg-white/10">
+                        {comment.is_pinned ? <PinOff className="h-3.5 w-3.5" /> : <Pin className="h-3.5 w-3.5" />}
+                        {comment.is_pinned ? "Quitar fijado" : "Fijar comentario"}
+                      </button>
+                    )}
+                    {isOwnComment && !comment.is_hidden && (
+                      <button type="button" onClick={() => { setEditingId(comment.id); setEditingBody(comment.body); setOpenMenuId(null); }}
+                        className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-[11px] font-semibold text-[#dedede] transition-colors hover:bg-white/10">
+                        <Pencil className="h-3.5 w-3.5" /> Editar comentario
+                      </button>
+                    )}
+                    <button type="button" onClick={() => void deleteComment(comment)} disabled={busyCommentId === comment.id}
+                      className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-[11px] font-semibold text-[#dedede] transition-colors hover:bg-white/10 disabled:opacity-40">
+                      <Trash2 className="h-3.5 w-3.5" /> Eliminar comentario
+                    </button>
+                  </div>
+                )}
+              </div>
+
+              {!isReply && (
+                <>
+                  <button type="button" onClick={() => { setReplyTo(replyTo === comment.id ? null : comment.id); setReplyText(""); }} className="inline-flex items-center gap-1.5 text-[10px] font-semibold text-[#d0d0d0] transition-colors hover:text-white">
+                    <Reply className="h-3.5 w-3.5" /> Responder
+                  </button>
+                  <button type="button" onClick={() => void moderateComment(comment, { is_hidden: !comment.is_hidden })} disabled={busyCommentId === comment.id} className="inline-flex items-center gap-1.5 text-[10px] font-semibold text-[#c3c3c3] transition-colors hover:text-white disabled:opacity-40">
+                    {comment.is_hidden ? <Eye className="h-3.5 w-3.5" /> : <EyeOff className="h-3.5 w-3.5" />}
+                    {comment.is_hidden ? "Mostrar" : "Ocultar"}
+                  </button>
+                </>
+              )}
+            </div>
+
             {!isReply && replyTo === comment.id && (
-              <div className="mt-4 rounded-xl border border-[#424242] bg-[#111111] p-3">
+              <div className="mt-4">
                 <label htmlFor={"creator-comment-reply-" + comment.id} className="mb-2 block text-[10px] font-semibold text-[#cdcdcd]">Responder como profesor</label>
-                <textarea id={"creator-comment-reply-" + comment.id} value={replyText} onChange={(event) => setReplyText(event.target.value.slice(0, 2000))} rows={3} placeholder="Escribe una respuesta clara y respetuosa..." className="w-full resize-y rounded-lg border border-[#424242] bg-[#0c0c0c] px-3 py-2 text-xs leading-5 text-white outline-none placeholder:text-[#888888] focus:border-[#a0a0a0]" />
+                <textarea id={"creator-comment-reply-" + comment.id} value={replyText} onChange={(event) => setReplyText(event.target.value.slice(0, 2000))} rows={3} placeholder="Escribe una respuesta clara y respetuosa..." className="w-full resize-y border-b border-[#424242] bg-transparent px-0 py-2 text-xs leading-5 text-white outline-none placeholder:text-[#888888] focus:border-[#a0a0a0]" />
                 <div className="mt-2 flex justify-end gap-2">
                   <button type="button" onClick={() => setReplyTo(null)} className="h-8 rounded-full px-3 text-[10px] font-semibold text-[#aab5ab] hover:bg-white/5">Cancelar</button>
-                  <button type="button" onClick={() => void submitReply(comment.id)} disabled={!replyText.trim() || sendingReply} className="inline-flex h-8 items-center gap-1.5 rounded-full bg-white px-4 text-[10px] font-bold text-[#151815] hover:bg-[#e8ece8] disabled:opacity-40">
-                    {sendingReply ? <LoaderCircle className="h-3.5 w-3.5 animate-spin" /> : <Send className="h-3.5 w-3.5" />} Responder
+                  <button type="button" onClick={() => void submitReply(comment.id)} disabled={!replyText.trim() || sendingReply} className="inline-flex h-8 items-center rounded-full bg-white px-4 text-[10px] font-bold text-[#151815] hover:bg-[#e8ece8] disabled:opacity-40">
+                    {sendingReply ? "Enviando..." : "Responder"}
                   </button>
                 </div>
               </div>
             )}
+
             {!isReply && (childrenByParent.get(comment.id) ?? []).map((child) => (
               <div key={child.id} className="mt-4">
                 {renderComment(child, true)}
@@ -250,7 +480,7 @@ export default function CreatorCommentsManager({ item, onClose }: Props) {
 
         <div className="flex flex-wrap items-center gap-2 border-b border-[#292929] px-5 py-3 sm:px-7">
           <div className="flex items-center gap-2 text-[10px] font-semibold text-[#bababa]">
-            <MessageCircle className="h-4 w-4" /> {topLevelCount} comentarios
+            {topLevelCount} comentarios
           </div>
           <div className="mx-1 hidden h-5 w-px bg-[#303030] sm:block" />
           {([
@@ -289,7 +519,7 @@ export default function CreatorCommentsManager({ item, onClose }: Props) {
               <h2 className={"text-sm font-bold text-[#dedede] " + (filter === "unanswered" ? "relative -left-2" : "")}>{filter === "hidden" ? "No hay comentarios ocultos" : filter === "unanswered" ? "Todo está respondido" : "Todavía no hay comentarios"}</h2>
             </div>
           ) : (
-            <div className="divide-y divide-[#252c26]">
+            <div className="space-y-0">
               {visibleComments.map((comment) => renderComment(comment))}
             </div>
           )}

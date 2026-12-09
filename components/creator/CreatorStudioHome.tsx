@@ -50,6 +50,7 @@ type CreatorContentRow = {
   thumbnail_fallback_url: string | null;
   video_preview_url: string | null;
   thumbnail_cache_scope: string;
+  thumbnail_preview_generated?: boolean;
 };
 
 type RowAction = {
@@ -291,6 +292,7 @@ export default function CreatorStudioHome() {
   const [page, setPage] = useState(0);
   const [pageSize, setPageSize] = useState(30);
   const [rowAction, setRowAction] = useState<RowAction | null>(null);
+  const [openingEditorId, setOpeningEditorId] = useState<string | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<CreatorContentRow | null>(null);
   const [deletingContent, setDeletingContent] = useState(false);
   const [deleteContentError, setDeleteContentError] = useState("");
@@ -407,6 +409,81 @@ export default function CreatorStudioHome() {
     })));
     setLoading(false);
   }, []);
+
+  async function openPublicationEditor(item: CreatorContentRow) {
+    if (openingEditorId) return;
+    setOpeningEditorId(item.id);
+
+    try {
+      const { data: userData, error: userError } = await supabase.auth.getUser();
+      if (userError || !userData.user) {
+        throw new Error("Tu sesión no está disponible. Inicia sesión nuevamente.");
+      }
+
+      const { data: assets, error: assetsError } = await supabase
+        .from("creator_content_assets")
+        .select("object_path,asset_type,created_at")
+        .eq("content_id", item.id)
+        .eq("owner_id", userData.user.id)
+        .in("asset_type", ["thumbnail", "course_video"])
+        .eq("upload_status", "uploaded")
+        .order("created_at", { ascending: false });
+
+      if (assetsError) throw assetsError;
+
+      const latestThumbnail = assets?.find((asset) => asset.asset_type === "thumbnail") ?? null;
+      const latestVideo = assets?.find((asset) => asset.asset_type === "course_video") ?? null;
+      const assetPaths = Array.from(new Set(
+        [latestThumbnail?.object_path, latestVideo?.object_path].filter((value): value is string => Boolean(value)),
+      ));
+      const signedUrlByPath = new Map<string, string>();
+
+      if (assetPaths.length > 0) {
+        const { data: signedAssets, error: signingError } = await supabase.storage
+          .from("creator-content")
+          .createSignedUrls(assetPaths, 60 * 60);
+        if (signingError) throw signingError;
+        (signedAssets ?? []).forEach((asset) => {
+          if (asset.path && asset.signedUrl) signedUrlByPath.set(asset.path, asset.signedUrl);
+        });
+      }
+
+      const signedThumbnail = latestThumbnail?.object_path
+        ? signedUrlByPath.get(latestThumbnail.object_path) ?? null
+        : null;
+      const signedVideo = latestVideo?.object_path
+        ? signedUrlByPath.get(latestVideo.object_path) ?? null
+        : null;
+
+      let generatedPoster: string | null = null;
+      if (!signedThumbnail) {
+        try {
+          const cachedPoster = window.localStorage.getItem(creatorPosterCacheKey({
+            ...item,
+            thumbnail_cache_scope: userData.user.id,
+          }));
+          if (cachedPoster?.startsWith("data:image/")) generatedPoster = cachedPoster;
+        } catch {
+          // El editor todavía puede generar una portada desde la URL firmada del vídeo.
+        }
+      }
+
+      setRowAction({
+        kind: "edit",
+        item: {
+          ...item,
+          thumbnail_url: signedThumbnail ?? item.thumbnail_url ?? generatedPoster,
+          thumbnail_fallback_url: signedVideo ?? item.thumbnail_fallback_url,
+          video_preview_url: signedVideo ?? item.video_preview_url,
+          thumbnail_preview_generated: !signedThumbnail && Boolean(generatedPoster),
+        },
+      });
+    } catch (error) {
+      setLoadError(error instanceof Error ? error.message : "No se pudieron preparar la miniatura y el vídeo.");
+    } finally {
+      setOpeningEditorId(null);
+    }
+  }
 
   async function confirmDeleteContent() {
     const target = deleteTarget;
@@ -795,8 +872,8 @@ export default function CreatorStudioHome() {
                             >
                               <MessageCircle className="h-4 w-4" strokeWidth={1.9} />
                             </button>
-                            <button type="button" onClick={() => setRowAction({ kind: "edit", item })} aria-label={"Editar " + item.title} title="Editar publicación" className="inline-flex size-6 items-center justify-center rounded-md text-white transition-colors hover:bg-white/10 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60">
-                              <Pencil className="h-4 w-4" strokeWidth={1.9} />
+                            <button type="button" onClick={() => void openPublicationEditor(item)} disabled={openingEditorId === item.id} aria-label={"Editar " + item.title} title="Editar publicación" className="inline-flex size-6 items-center justify-center rounded-md text-white transition-colors hover:bg-white/10 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60 disabled:cursor-wait disabled:opacity-50">
+                              {openingEditorId === item.id ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <Pencil className="h-4 w-4" strokeWidth={1.9} />}
                             </button>
                           </div>
                         </div>

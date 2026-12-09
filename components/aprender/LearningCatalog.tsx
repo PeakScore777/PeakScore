@@ -407,6 +407,7 @@ function LearningExplorerSection() {
   const [activeSubject, setActiveSubject] = useState<(typeof EXPLORER_SUBJECTS)[number]>("Todos");
   const [items, setItems] = useState<ExplorerCardItem[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadingCardCount, setLoadingCardCount] = useState(1);
   const [loadingMore, setLoadingMore] = useState(false);
   const [hasMore, setHasMore] = useState(false);
   const [loadError, setLoadError] = useState("");
@@ -421,6 +422,18 @@ function LearningExplorerSection() {
       setLoadingMore(false);
       setHasMore(false);
       setLoadError("");
+
+      // Reuse the last real result count so F5 immediately paints one
+      // skeleton per known publication instead of a single fake card.
+      const loadingCountKey = "peakscore:explorer-count:v1:" + activeSubject;
+      try {
+        const cachedCount = Number(window.localStorage.getItem(loadingCountKey));
+        if (Number.isInteger(cachedCount) && cachedCount > 0) {
+          setLoadingCardCount(Math.min(cachedCount, EXPLORER_PAGE_SIZE));
+        }
+      } catch {
+        // The live count below remains the source of truth.
+      }
 
       let query = supabase
         .from("creator_contents")
@@ -443,6 +456,18 @@ function LearningExplorerSection() {
       }
 
       const rows = (data ?? []) as unknown as ExplorerContent[];
+      const actualCount = count ?? rows.length;
+      const nextLoadingCardCount = Math.min(
+        Math.max(actualCount, rows.length, 1),
+        EXPLORER_PAGE_SIZE,
+      );
+      setLoadingCardCount(nextLoadingCardCount);
+      try {
+        window.localStorage.setItem(loadingCountKey, String(actualCount));
+      } catch {
+        // Do not let storage restrictions affect the catalogue.
+      }
+
       const cards = await resolveExplorerCards(rows);
 
       if (!cancelled && generation === requestGenerationRef.current) {
@@ -539,10 +564,10 @@ function LearningExplorerSection() {
       </div>
 
       {loading ? (
-        <div className="mt-5 flex justify-center" aria-live="polite">
-          <div className="w-full max-w-[420px]">
-            <ExplorerThumbnailSkeleton />
-          </div>
+        <div className="mt-5 grid gap-5 sm:grid-cols-2 xl:grid-cols-3" aria-live="polite">
+          {Array.from({ length: loadingCardCount }, (_, index) => (
+            <ExplorerThumbnailSkeleton key={activeSubject + "-loading-" + index} />
+          ))}
         </div>
       ) : loadError ? (
         <p role="alert" className="mt-5 rounded-xl border border-[#f0d8d3] bg-white p-5 text-sm text-[#8b4138]">{loadError}</p>

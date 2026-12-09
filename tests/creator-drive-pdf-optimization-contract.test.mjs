@@ -57,10 +57,17 @@ test("el panel distingue una reducción real de un PDF ya optimizado", () => {
   assert.match(client, /X-PDF-Savings-Percent/);
   assert.match(client, /X-PDF-Optimization-Reason/);
   assert.match(client, /No hubo ahorro sin pérdida/);
-  assert.match(client, /No se pudo optimizar con seguridad/);
   assert.match(client, /perfil de color\/CMYK\/PDF-A/);
   assert.match(client, /PDF accesible\/etiquetado/);
   assert.match(client, /Sin pérdida:/);
+});
+
+test("si falla la optimización opcional, el PDF original sigue subiéndose sin aviso", () => {
+  assert.match(client, /const optimizationFailed = optimizationReason === "optimization_failed"/);
+  assert.match(client, /setUploadCompressionSummary\\(optimizationFailed \\? "" : compressionSummary\\)/);
+  assert.match(client, /optimizationFailed\\s*\\? "PDF listo para subir"/);
+  assert.match(client, /uploadPdfWithProgress\\([\\s\\S]*?preparedFile/);
+  assert.doesNotMatch(client, /No se pudo optimizar con seguridad|Se conserva el PDF original/);
 });
 
 test("el proyecto fija Node 22 y comprueba el binario nativo antes de iniciar", () => {

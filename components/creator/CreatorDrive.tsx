@@ -118,11 +118,14 @@ function uploadPdfWithProgress(
   file: File,
   onProgress: (percent: number) => void,
   onRequest: (request: XMLHttpRequest) => void,
+  auth: { apiKey: string; accessToken: string },
 ) {
   return new Promise<void>((resolve, reject) => {
     const request = new XMLHttpRequest();
     request.open("PUT", signedUrl, true);
     request.setRequestHeader("Content-Type", "application/pdf");
+    request.setRequestHeader("apikey", auth.apiKey);
+    request.setRequestHeader("Authorization", "Bearer " + auth.accessToken);
     request.upload.addEventListener("progress", (event) => {
       if (event.lengthComputable) onProgress(Math.min(100, Math.round((event.loaded / event.total) * 100)));
     });
@@ -692,6 +695,11 @@ export default function CreatorDrive() {
           throw signedError ?? new Error("No se pudo preparar la carga del documento.");
         }
 
+        const { data: authData, error: sessionError } = await supabase.auth.getSession();
+        if (sessionError || !authData.session?.access_token) {
+          throw new Error("Tu sesión expiró. Inicia sesión nuevamente.");
+        }
+
         if (uploadCancelledRef.current) {
           wasCancelled = true;
           throw new DOMException("La subida fue cancelada.", "AbortError");
@@ -708,6 +716,10 @@ export default function CreatorDrive() {
           },
           (request) => {
             uploadRequestRef.current = request;
+          },
+          {
+            apiKey: process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ?? "",
+            accessToken: authData.session.access_token,
           },
         );
         uploadRequestRef.current = null;
@@ -912,7 +924,7 @@ export default function CreatorDrive() {
         <div className="flex items-center gap-2">
           {selectedFolderId && (
             <>
-              <span title={selectedFolderPath} className="hidden max-w-[240px] truncate text-xs font-semibold text-[#abb4ad] md:block">
+              <span title={selectedFolderPath} className="max-w-[180px] truncate text-[11px] font-semibold text-[#abb4ad] sm:max-w-[240px] sm:text-xs">
                 {selectedFolderPath}
               </span>
               <button

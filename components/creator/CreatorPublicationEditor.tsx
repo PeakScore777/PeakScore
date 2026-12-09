@@ -501,7 +501,7 @@ export default function CreatorPublicationEditor({ item, onClose, onSaved }: Pro
                     <span className="text-[10px] text-[#859087]">Crear portada desde la clase</span>
                   </button>
                 </div>
-                {thumbnailPreview && (
+                {(thumbnailPreview || autoPosterPreview) && (
                   <div className="mt-4 flex flex-wrap items-center gap-4 rounded-xl border border-[#303030] bg-[#111111] p-3">
                     <img src={thumbnailPreview ?? autoPosterPreview ?? ""} alt="Vista previa de la miniatura" className="aspect-video w-[170px] rounded-lg border border-[#3d3d3d] object-cover" />
                     <div className="min-w-0 flex-1">

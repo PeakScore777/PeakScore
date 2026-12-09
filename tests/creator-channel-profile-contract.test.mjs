@@ -74,7 +74,7 @@ test("el canal muestra contenido y portadas reales de documentos del Drive en Ma
   assert.match(read("../app/profesor/loading.tsx"), /animate-pulse/);
   assert.match(profile, /initialProfile: CreatorTeacherProfileData \| null/);
   assert.match(profile, /useState<TeacherProfile \| null>\(initialProfile\)/);
-  assert.match(page, /Promise\.all\(\[/);
+  assert.doesNotMatch(page, /community_member_profiles|Promise\\.all/);
   assert.match(profile, /get_my_creator_dashboard_stats/);
   assert.match(profile, /get_my_creator_likes_count/);
   assert.match(profile, /supabase\.auth\.getClaims\(\)/);

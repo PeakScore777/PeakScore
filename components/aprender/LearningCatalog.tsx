@@ -147,10 +147,12 @@ function ExplorerCardThumbnail({
   title,
   subject,
   thumbnailUrl,
+  prioritize,
 }: {
   title: string;
   subject: string;
   thumbnailUrl: string | null;
+  prioritize: boolean;
 }) {
   const [imageLoaded, setImageLoaded] = useState(false);
   const [imageFailed, setImageFailed] = useState(false);
@@ -189,7 +191,8 @@ function ExplorerCardThumbnail({
           alt=""
           fill
           sizes="(min-width: 1280px) 33vw, (min-width: 640px) 50vw, 100vw"
-          loading="lazy"
+          loading={prioritize ? "eager" : "lazy"}
+          fetchPriority={prioritize ? "high" : "auto"}
           unoptimized
           onLoad={handleImageLoaded}
           onError={handleImageFailed}
@@ -376,7 +379,7 @@ function LearningExplorerSection() {
         </p>
       ) : (
         <div className="mt-5 grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
-          {items.map((item) => (
+          {items.map((item, index) => (
             <Link
               key={item.id}
               href={`/explorador/${item.id}`}
@@ -386,6 +389,7 @@ function LearningExplorerSection() {
                 title={item.title}
                 subject={item.subject}
                 thumbnailUrl={item.thumbnailUrl}
+                prioritize={index < 3}
               />
             </Link>
           ))}

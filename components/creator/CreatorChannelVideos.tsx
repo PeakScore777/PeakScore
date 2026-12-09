@@ -476,7 +476,7 @@ function CreatorChannelThumbnail({ item }: { item: ChannelItem }) {
           }}
         />
       ) : null}
-      {!imageLoaded && !thumbnailTimedOut && (
+      {thumbnailVisible && !imageLoaded && !thumbnailTimedOut && (
         <div className="pointer-events-none absolute inset-0 flex items-center justify-center overflow-hidden">
           <div className="scale-[0.46]">
             <ModularCubeLoader />

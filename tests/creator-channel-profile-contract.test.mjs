@@ -98,7 +98,7 @@ test("el canal muestra contenido y carpetas del Drive en la pestaña Material", 
   assert.match(videos, /type ChannelDocument/);
   assert.match(videos, /function PdfDocumentCover/);
   assert.match(videos, /pdfjs\.getDocument\(\{ data: bytes \}\)/);
-  assert.match(videos, /document\.getPage\(1\)/);
+  assert.match(videos, /pdfDocument\.getPage\(1\)/);
   assert.match(videos, /canvas\.toBlob\(resolve, "image\/webp", 0\.86\)/);
   assert.match(videos, /new IntersectionObserver/);
   assert.match(videos, /CreatorPdfViewer/);

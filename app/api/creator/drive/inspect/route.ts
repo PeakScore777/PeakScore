@@ -57,6 +57,10 @@ export async function POST(request: Request) {
         "X-PDF-Optimized": inspected.optimized ? "true" : "false",
         "X-PDF-Original-Bytes": String(inspected.originalBytes),
         "X-PDF-Prepared-Bytes": String(inspected.optimizedBytes),
+        "X-PDF-Savings-Bytes": String(inspected.savingsBytes),
+        "X-PDF-Savings-Percent": String(inspected.savingsPercent),
+        "X-PDF-Optimization-Reason": inspected.reason,
+        "X-PDF-Compression-Engine": "qpdf-compress-lossless",
       },
     });
     return response;

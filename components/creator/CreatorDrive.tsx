@@ -16,6 +16,7 @@ import {
   Upload,
   X,
 } from "lucide-react";
+import { createPortal } from "react-dom";
 import { supabase } from "@/lib/supabase/browser";
 
 type DriveFolder = {
@@ -158,6 +159,7 @@ export default function CreatorDrive() {
   const [editingFolderId, setEditingFolderId] = useState<string | null>(null);
   const [creatingFolder, setCreatingFolder] = useState(false);
   const [openMenuFolderId, setOpenMenuFolderId] = useState<string | null>(null);
+  const [folderMenuPosition, setFolderMenuPosition] = useState<{ top: number; left: number } | null>(null);
   const [busyFolderId, setBusyFolderId] = useState<string | null>(null);
   const [busyFileId, setBusyFileId] = useState<string | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<DeleteTarget | null>(null);
@@ -306,10 +308,35 @@ export default function CreatorDrive() {
     return current?.id ?? null;
   }, [folders, selectedFolderId]);
 
+  function toggleFolderMenu(folderId: string, anchor: HTMLButtonElement) {
+    if (openMenuFolderId === folderId) {
+      setOpenMenuFolderId(null);
+      setFolderMenuPosition(null);
+      return;
+    }
+
+    const rect = anchor.getBoundingClientRect();
+    const menuWidth = 192;
+    const menuHeight = 92;
+    const gap = 8;
+    const bottomWouldClip = rect.bottom + menuHeight + gap > window.innerHeight - 12;
+    const canFitAbove = rect.top >= menuHeight + gap + 12;
+    const placeAbove = bottomWouldClip && canFitAbove;
+    const top = placeAbove
+      ? rect.top - menuHeight - gap
+      : Math.max(12, Math.min(window.innerHeight - menuHeight - 12, rect.bottom + gap));
+    const left = Math.max(12, Math.min(window.innerWidth - menuWidth - 12, rect.right - menuWidth));
+
+    setFolderMenuPosition({ top, left });
+    setOpenMenuFolderId(folderId);
+  }
+
   function selectFolder(folderId: string | null) {
     setCurrentPage(1);
     setSelectedFolderId(folderId);
     setOpenMenuFolderId(null);
+    setFolderMenuPosition(null);
+    setFolderMenuPosition(null);
   }
 
   function openCreateFolder(parentId: string | null) {
@@ -318,6 +345,7 @@ export default function CreatorDrive() {
     setFolderName("");
     setFolderColor(FOLDER_COLORS[1]);
     setOpenMenuFolderId(null);
+    setFolderMenuPosition(null);
     setFolderModalOpen(true);
   }
 
@@ -327,6 +355,7 @@ export default function CreatorDrive() {
     setFolderName(folder.name);
     setFolderColor(folder.color);
     setOpenMenuFolderId(null);
+    setFolderMenuPosition(null);
     setFolderModalOpen(true);
   }
 
@@ -442,6 +471,7 @@ export default function CreatorDrive() {
 
     setBusyFolderId(folder.id);
     setOpenMenuFolderId(null);
+    setFolderMenuPosition(null);
     setError("");
 
     const folderIdList = Array.from(folderIds);
@@ -874,6 +904,7 @@ export default function CreatorDrive() {
 
   function requestDeleteFolder(folder: DriveFolder) {
     setOpenMenuFolderId(null);
+    setFolderMenuPosition(null);
     setDeleteTarget({ type: "folder", folder });
   }
 
@@ -892,9 +923,13 @@ export default function CreatorDrive() {
   }
 
   function renderFolderMenu(folder: DriveFolder) {
-    if (openMenuFolderId !== folder.id) return null;
-    return (
-      <div className="absolute right-1 top-full z-[80] mt-1 w-48 overflow-hidden rounded-xl border border-[#383838] bg-[#1c1c1c] py-1 shadow-[0_14px_38px_rgba(0,0,0,.55)]">
+    if (openMenuFolderId !== folder.id || !folderMenuPosition) return null;
+    return createPortal(
+      <div
+        style={{ top: folderMenuPosition.top, left: folderMenuPosition.left }}
+        className="fixed z-[10090] w-48 overflow-hidden rounded-xl border border-[#383838] bg-[#1c1c1c] py-1 shadow-[0_14px_38px_rgba(0,0,0,.65)]"
+        onMouseDown={(event) => event.stopPropagation()}
+      >
         <button
           type="button"
           onClick={() => openEditFolder(folder)}
@@ -910,7 +945,8 @@ export default function CreatorDrive() {
         >
           <Trash2 className="h-4 w-4" /> Eliminar carpeta
         </button>
-      </div>
+      </div>,
+      document.body,
     );
   }
 
@@ -990,7 +1026,7 @@ export default function CreatorDrive() {
                     </button>
                     <button
                       type="button"
-                      onClick={() => setOpenMenuFolderId((current) => current === folder.id ? null : folder.id)}
+                      onClick={(event) => toggleFolderMenu(folder.id, event.currentTarget)}
                       aria-label={"Opciones de " + folder.name}
                       className={"absolute right-2 top-1/2 inline-flex size-7 -translate-y-1/2 items-center justify-center rounded-md text-[#d0d5d0] transition hover:bg-white/10 " + (openMenuFolderId === folder.id ? "opacity-100" : "opacity-0 group-hover:opacity-100")}
                     >
@@ -1167,33 +1203,33 @@ export default function CreatorDrive() {
             aria-modal="true"
             aria-labelledby="creator-drive-delete-title"
             aria-describedby="creator-drive-delete-description"
-            className="relative w-full max-w-[700px] rounded-[28px] border border-[#383838] bg-[#090909] px-7 py-8 text-white shadow-[0_25px_80px_rgba(0,0,0,.75)] sm:px-10 sm:py-10"
+            className="relative w-full max-w-[560px] rounded-[24px] border border-[#383838] bg-[#090909] px-6 py-6 text-white shadow-[0_25px_80px_rgba(0,0,0,.75)] sm:px-8 sm:py-7"
           >
             <button
               type="button"
               onClick={() => setDeleteTarget(null)}
               disabled={deletingItem}
               aria-label="Cerrar"
-              className="absolute right-5 top-5 inline-flex size-9 items-center justify-center rounded-full text-[#a4a4a4] transition hover:bg-white/[.07] hover:text-white disabled:opacity-40"
+              className="absolute right-4 top-4 inline-flex size-8 items-center justify-center rounded-full text-[#a4a4a4] transition hover:bg-white/[.07] hover:text-white disabled:opacity-40"
             >
-              <X className="h-5 w-5" />
+              <X className="h-4 w-4" />
             </button>
-            <h3 id="creator-drive-delete-title" className="max-w-[570px] pr-7 text-[27px] font-extrabold leading-[1.12] tracking-[-.035em] sm:text-[34px]">
+            <h3 id="creator-drive-delete-title" className="max-w-[460px] pr-7 text-[23px] font-extrabold leading-[1.12] tracking-[-.035em] sm:text-[27px]">
               {deleteTarget.type === "folder"
                 ? "¿De verdad quieres eliminar esta carpeta?"
                 : "¿De verdad quieres eliminar este archivo?"}
             </h3>
-            <p id="creator-drive-delete-description" className="mt-6 max-w-[590px] text-base leading-7 text-[#a8a8a8] sm:text-[19px]">
+            <p id="creator-drive-delete-description" className="mt-4 max-w-[490px] text-sm leading-6 text-[#a8a8a8] sm:text-base sm:leading-6">
               {deleteTarget.type === "folder"
                 ? <>Se eliminarán la carpeta <span className="font-semibold text-[#dedede]">{deleteTarget.folder.name}</span>, sus minicarpeta y todos los PDF que contenga. No podrás recuperarlos después.</>
                 : <>Se eliminará <span className="font-semibold text-[#dedede]">{deleteTarget.file.original_filename}</span> de tu biblioteca. No podrás recuperarlo después.</>}
             </p>
-            <footer className="mt-8 flex flex-col-reverse justify-end gap-3 sm:flex-row sm:gap-4">
+            <footer className="mt-6 flex flex-col-reverse justify-end gap-2.5 sm:flex-row sm:gap-3">
               <button
                 type="button"
                 onClick={() => setDeleteTarget(null)}
                 disabled={deletingItem}
-                className="inline-flex min-h-[54px] min-w-[160px] items-center justify-center rounded-full border border-[#424242] bg-[#202020] px-7 text-sm font-bold text-[#f0f0f0] transition hover:bg-[#2a2a2a] disabled:opacity-40"
+                className="inline-flex min-h-[44px] min-w-[136px] items-center justify-center rounded-full border border-[#424242] bg-[#202020] px-5 text-xs font-bold text-[#f0f0f0] transition hover:bg-[#2a2a2a] disabled:opacity-40"
               >
                 Cancelar
               </button>
@@ -1201,9 +1237,9 @@ export default function CreatorDrive() {
                 type="button"
                 onClick={() => void confirmDeleteTarget()}
                 disabled={deletingItem}
-                className="inline-flex min-h-[54px] min-w-[230px] items-center justify-center gap-3 rounded-full bg-[#e84b5b] px-7 text-sm font-extrabold text-white shadow-[0_8px_24px_rgba(232,75,91,.18)] transition hover:bg-[#f05665] disabled:cursor-wait disabled:opacity-65"
+                className="inline-flex min-h-[44px] min-w-[190px] items-center justify-center gap-2 rounded-full bg-[#e84b5b] px-5 text-xs font-extrabold text-white shadow-[0_8px_24px_rgba(232,75,91,.18)] transition hover:bg-[#f05665] disabled:cursor-wait disabled:opacity-65"
               >
-                {deletingItem ? <LoaderCircle className="h-5 w-5 animate-spin" /> : <Trash2 className="h-5 w-5" />}
+                {deletingItem ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <Trash2 className="h-4 w-4" />}
                 {deletingItem ? "Eliminando…" : deleteTarget.type === "folder" ? "Eliminar carpeta" : "Eliminar archivo"}
               </button>
             </footer>

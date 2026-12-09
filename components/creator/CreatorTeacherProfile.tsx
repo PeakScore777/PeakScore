@@ -275,7 +275,7 @@ export default function CreatorTeacherProfile() {
   const assetBusy = Boolean(uploadingAsset || deletingAsset);
 
   return (
-    <section className="mt-[10px] mb-8 overflow-hidden rounded-[24px] border border-[#2d2d2d] bg-[#0c0c0c]" aria-labelledby="creator-teacher-profile-title">
+    <section className="mb-8 overflow-hidden rounded-[24px] border border-[#2d2d2d] bg-[#0c0c0c]" aria-labelledby="creator-teacher-profile-title">
       <div
         className="relative aspect-[5/1] min-h-[118px] max-h-[245px] w-full cursor-context-menu overflow-hidden bg-[radial-gradient(ellipse_at_50%_0%,#303030_0%,#171717_48%,#090909_100%)] sm:aspect-[6/1]"
         onContextMenu={(event) => openAssetMenu(event, "banner")}
@@ -298,7 +298,7 @@ export default function CreatorTeacherProfile() {
 
       <div className="flex flex-col gap-5 px-5 pb-6 pt-5 sm:px-8 sm:pb-7 lg:flex-row lg:items-start lg:gap-7">
         <div
-          className="relative -mt-1 h-[112px] w-[112px] shrink-0 cursor-context-menu overflow-hidden rounded-full border border-[#454545] bg-[#202020] shadow-[0_7px_24px_rgba(0,0,0,.35)] sm:h-[148px] sm:w-[148px] lg:-mt-2"
+          className="relative top-[10px] -mt-1 h-[112px] w-[112px] shrink-0 cursor-context-menu overflow-hidden rounded-full border border-[#454545] bg-[#202020] shadow-[0_7px_24px_rgba(0,0,0,.35)] sm:h-[148px] sm:w-[148px] lg:-mt-2"
           onContextMenu={(event) => openAssetMenu(event, "avatar")}
           aria-label="Foto de perfil. Clic derecho para cambiarla."
         >

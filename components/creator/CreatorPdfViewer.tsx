@@ -2,13 +2,54 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { PDFDocumentProxy } from "pdfjs-dist";
-import { ChevronLeft, ChevronRight, Download, LoaderCircle, Minus, Plus } from "lucide-react";
+import {
+  Check,
+  ChevronLeft,
+  ChevronRight,
+  Copy,
+  Crop,
+  Download,
+  Eraser,
+  Eye,
+  Highlighter,
+  LoaderCircle,
+  Minus,
+  Palette,
+  Pencil,
+  Plus,
+  Redo2,
+  Save,
+  Search,
+  Share2,
+  Square,
+  StickyNote,
+  Undo2,
+  X,
+} from "lucide-react";
+import { supabase } from "@/lib/supabase/browser";
+
+type PdfTool = "move" | "pen" | "highlighter" | "eraser" | "rectangle" | "note" | "crop";
+type PdfPoint = { x: number; y: number };
+type PdfAnnotationKind = "pen" | "highlighter" | "rectangle" | "note";
+type PdfAnnotation = {
+  id: string;
+  pageNumber: number;
+  kind: PdfAnnotationKind;
+  color: string;
+  width: number;
+  points: PdfPoint[];
+  text?: string;
+};
+
+type PdfCropSelection = { start: PdfPoint; end: PdfPoint };
 
 type CreatorPdfViewerProps = {
+  fileId: string;
   fileUrl: string;
   title: string;
   scrollRootRef: React.RefObject<HTMLElement | null>;
   allowDownload?: boolean;
+  onViewed?: () => void;
 };
 
 type PdfPageProps = {
@@ -16,21 +57,139 @@ type PdfPageProps = {
   pageNumber: number;
   scale: number;
   scrollRootRef: React.RefObject<HTMLElement | null>;
+  annotations: PdfAnnotation[];
+  activeTool: PdfTool;
+  selectedColor: string;
+  strokeWidth: number;
+  onAnnotationCommit: (annotation: PdfAnnotation) => void;
+  onAnnotationErase: (annotationId: string) => void;
+  onCropComplete: (message: string) => void;
+  onPageRendered?: () => void;
 };
 
-function PdfPage({ document, pageNumber, scale, scrollRootRef }: PdfPageProps) {
+const ANNOTATION_COLORS = [
+  "#111827", "#ffffff", "#777777", "#ef4444", "#f97316", "#eab308",
+  "#facc15", "#84cc16", "#16a34a", "#0f766e", "#06b6d4", "#2563eb",
+  "#7c3aed", "#db2777", "#92400e", "#f9a8d4",
+];
+
+function clamp01(value: number) {
+  return Math.min(1, Math.max(0, value));
+}
+
+function annotationPointDistance(a: PdfPoint, b: PdfPoint) {
+  return Math.hypot(a.x - b.x, a.y - b.y);
+}
+
+function drawAnnotation(
+  context: CanvasRenderingContext2D,
+  annotation: PdfAnnotation,
+  width: number,
+  height: number,
+) {
+  if (annotation.kind === "note") {
+    const point = annotation.points[0];
+    if (!point) return;
+    const x = point.x * width;
+    const y = point.y * height;
+    const maxTextWidth = Math.min(260, width * 0.42);
+    const padding = 9;
+    const fontSize = 13;
+    context.save();
+    context.font = "600 " + fontSize + "px system-ui, sans-serif";
+    const words = (annotation.text ?? "").split(/\s+/);
+    const lines: string[] = [];
+    let line = "";
+    for (const word of words) {
+      const next = line ? line + " " + word : word;
+      if (line && context.measureText(next).width > maxTextWidth - padding * 2) {
+        lines.push(line);
+        line = word;
+      } else {
+        line = next;
+      }
+    }
+    if (line) lines.push(line);
+    const lineHeight = fontSize * 1.45;
+    const boxWidth = Math.min(maxTextWidth, Math.max(90, ...lines.map((value) => context.measureText(value).width + padding * 2)));
+    const boxHeight = lines.length * lineHeight + padding * 2;
+    context.shadowColor = "rgba(0,0,0,.24)";
+    context.shadowBlur = 8;
+    context.fillStyle = "#fff1a8";
+    context.fillRect(x, y, boxWidth, boxHeight);
+    context.shadowBlur = 0;
+    context.fillStyle = "#202020";
+    lines.forEach((value, index) => context.fillText(value, x + padding, y + padding + fontSize + index * lineHeight, boxWidth - padding * 2));
+    context.restore();
+    return;
+  }
+
+  const points = annotation.points;
+  if (points.length === 0) return;
+  context.save();
+  context.lineCap = "round";
+  context.lineJoin = "round";
+  context.strokeStyle = annotation.color;
+  context.lineWidth = annotation.width;
+  context.globalAlpha = annotation.kind === "highlighter" ? 0.34 : 1;
+
+  if (annotation.kind === "rectangle") {
+    const first = points[0];
+    const last = points[points.length - 1] ?? first;
+    context.strokeRect(
+      Math.min(first.x, last.x) * width,
+      Math.min(first.y, last.y) * height,
+      Math.abs(last.x - first.x) * width,
+      Math.abs(last.y - first.y) * height,
+    );
+    context.restore();
+    return;
+  }
+
+  context.beginPath();
+  context.moveTo(points[0].x * width, points[0].y * height);
+  if (points.length === 1) {
+    context.lineTo(points[0].x * width + 0.01, points[0].y * height + 0.01);
+  } else {
+    for (let index = 1; index < points.length; index += 1) {
+      context.lineTo(points[index].x * width, points[index].y * height);
+    }
+  }
+  context.stroke();
+  context.restore();
+}
+
+function PdfPage({
+  document,
+  pageNumber,
+  scale,
+  scrollRootRef,
+  annotations,
+  activeTool,
+  selectedColor,
+  strokeWidth,
+  onAnnotationCommit,
+  onAnnotationErase,
+  onCropComplete,
+  onPageRendered,
+}: PdfPageProps) {
   const pageWrapperRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const annotationCanvasRef = useRef<HTMLCanvasElement>(null);
+  const draftRef = useRef<PdfAnnotation | null>(null);
+  const cropRef = useRef<PdfCropSelection | null>(null);
   const [visible, setVisible] = useState(false);
   const [pageSize, setPageSize] = useState({ width: 612 * scale, height: 792 * scale });
   const [renderError, setRenderError] = useState(false);
+  const [draftAnnotation, setDraftAnnotation] = useState<PdfAnnotation | null>(null);
+  const [draftCrop, setDraftCrop] = useState<PdfCropSelection | null>(null);
 
   useEffect(() => {
     const element = pageWrapperRef.current;
     const root = scrollRootRef.current;
     if (!element) return;
 
-    if (!("IntersectionObserver" in window)) {
+    if (!( "IntersectionObserver" in window)) {
       const frame = requestAnimationFrame(() => setVisible(true));
       return () => cancelAnimationFrame(frame);
     }
@@ -78,6 +237,7 @@ function PdfPage({ document, pageNumber, scale, scrollRootRef }: PdfPageProps) {
           viewport,
         });
         await renderTask.promise;
+        if (!cancelled && pageNumber === 1) onPageRendered?.();
       } catch (error) {
         if (!cancelled && !(error instanceof Error && error.name === "RenderingCancelledException")) {
           setRenderError(true);
@@ -89,14 +249,211 @@ function PdfPage({ document, pageNumber, scale, scrollRootRef }: PdfPageProps) {
       cancelled = true;
       renderTask?.cancel();
     };
-  }, [document, pageNumber, scale, visible]);
+  }, [document, pageNumber, scale, visible, onPageRendered]);
+
+  useEffect(() => {
+    const overlay = annotationCanvasRef.current;
+    if (!overlay) return;
+    const ratio = Math.min(window.devicePixelRatio || 1, 2);
+    overlay.width = Math.ceil(pageSize.width * ratio);
+    overlay.height = Math.ceil(pageSize.height * ratio);
+    overlay.style.width = pageSize.width + "px";
+    overlay.style.height = pageSize.height + "px";
+    const context = overlay.getContext("2d");
+    if (!context) return;
+    context.setTransform(ratio, 0, 0, ratio, 0, 0);
+    context.clearRect(0, 0, pageSize.width, pageSize.height);
+    annotations.forEach((annotation) => drawAnnotation(context, annotation, pageSize.width, pageSize.height));
+    if (draftAnnotation) drawAnnotation(context, draftAnnotation, pageSize.width, pageSize.height);
+    if (draftCrop) {
+      context.save();
+      context.setLineDash([7, 5]);
+      context.lineWidth = 1.5;
+      context.strokeStyle = "#777777";
+      context.fillStyle = "rgba(150,150,150,.12)";
+      const x = Math.min(draftCrop.start.x, draftCrop.end.x) * pageSize.width;
+      const y = Math.min(draftCrop.start.y, draftCrop.end.y) * pageSize.height;
+      const w = Math.abs(draftCrop.end.x - draftCrop.start.x) * pageSize.width;
+      const h = Math.abs(draftCrop.end.y - draftCrop.start.y) * pageSize.height;
+      context.fillRect(x, y, w, h);
+      context.strokeRect(x, y, w, h);
+      context.restore();
+    }
+  }, [annotations, draftAnnotation, draftCrop, pageSize]);
+
+  function toPagePoint(event: React.PointerEvent<HTMLCanvasElement>): PdfPoint {
+    const bounds = event.currentTarget.getBoundingClientRect();
+    return {
+      x: clamp01((event.clientX - bounds.left) / Math.max(1, bounds.width)),
+      y: clamp01((event.clientY - bounds.top) / Math.max(1, bounds.height)),
+    };
+  }
+
+  function eraseAt(point: PdfPoint) {
+    const nearby = annotations
+      .filter((annotation) => annotation.pageNumber === pageNumber)
+      .map((annotation) => ({
+        annotation,
+        distance: Math.min(...annotation.points.map((entry) => annotationPointDistance(point, entry))),
+      }))
+      .filter((entry) => entry.distance <= 0.034)
+      .sort((a, b) => a.distance - b.distance)[0];
+    if (nearby) onAnnotationErase(nearby.annotation.id);
+  }
+
+  function handlePointerDown(event: React.PointerEvent<HTMLCanvasElement>) {
+    if (activeTool === "move") return;
+    event.preventDefault();
+    event.currentTarget.setPointerCapture(event.pointerId);
+    const point = toPagePoint(event);
+
+    if (activeTool === "note") {
+      const text = window.prompt("Escribe tu nota para esta página:");
+      if (text?.trim()) {
+        onAnnotationCommit({
+          id: crypto.randomUUID(),
+          pageNumber,
+          kind: "note",
+          color: selectedColor,
+          width: 1,
+          points: [point],
+          text: text.trim().slice(0, 600),
+        });
+      }
+      return;
+    }
+
+    if (activeTool === "eraser") {
+      eraseAt(point);
+      return;
+    }
+
+    if (activeTool === "crop") {
+      const selection = { start: point, end: point };
+      cropRef.current = selection;
+      setDraftCrop(selection);
+      return;
+    }
+
+    const kind = activeTool === "highlighter"
+      ? "highlighter"
+      : activeTool === "rectangle"
+        ? "rectangle"
+        : "pen";
+    const annotation: PdfAnnotation = {
+      id: crypto.randomUUID(),
+      pageNumber,
+      kind,
+      color: selectedColor,
+      width: kind === "highlighter" ? Math.max(14, strokeWidth * 3.5) : strokeWidth,
+      points: [point],
+    };
+    draftRef.current = annotation;
+    setDraftAnnotation(annotation);
+  }
+
+  function handlePointerMove(event: React.PointerEvent<HTMLCanvasElement>) {
+    const point = toPagePoint(event);
+    if (activeTool === "eraser" && event.buttons > 0) {
+      eraseAt(point);
+      return;
+    }
+    if (activeTool === "crop" && cropRef.current) {
+      const next = { ...cropRef.current, end: point };
+      cropRef.current = next;
+      setDraftCrop(next);
+      return;
+    }
+    if (draftRef.current) {
+      const current = draftRef.current;
+      const next = {
+        ...current,
+        points: current.kind === "rectangle"
+          ? [current.points[0], point]
+          : [...current.points, point],
+      };
+      draftRef.current = next;
+      setDraftAnnotation(next);
+    }
+  }
+
+  async function finishCrop(selection: PdfCropSelection) {
+    const source = canvasRef.current;
+    if (!source) {
+      onCropComplete("No se pudo preparar el recorte.");
+      return;
+    }
+    const left = Math.min(selection.start.x, selection.end.x);
+    const top = Math.min(selection.start.y, selection.end.y);
+    const width = Math.abs(selection.end.x - selection.start.x);
+    const height = Math.abs(selection.end.y - selection.start.y);
+    if (width < 0.015 || height < 0.015) {
+      onCropComplete("Selecciona un área más grande para recortar.");
+      return;
+    }
+
+    const sx = Math.round(left * source.width);
+    const sy = Math.round(top * source.height);
+    const sw = Math.max(1, Math.round(width * source.width));
+    const sh = Math.max(1, Math.round(height * source.height));
+    const cropCanvas = window.document.createElement("canvas");
+    cropCanvas.width = sw;
+    cropCanvas.height = sh;
+    const context = cropCanvas.getContext("2d");
+    if (!context) {
+      onCropComplete("No se pudo preparar el recorte.");
+      return;
+    }
+    context.drawImage(source, sx, sy, sw, sh, 0, 0, sw, sh);
+    const blob = await new Promise<Blob | null>((resolve) => cropCanvas.toBlob(resolve, "image/png"));
+    if (!blob) {
+      onCropComplete("No se pudo crear la imagen recortada.");
+      return;
+    }
+
+    try {
+      if (navigator.clipboard?.write && typeof ClipboardItem !== "undefined") {
+        await navigator.clipboard.write([new ClipboardItem({ "image/png": blob })]);
+        onCropComplete("Recorte copiado al portapapeles.");
+        return;
+      }
+    } catch {
+      // Download the crop when clipboard access is unavailable.
+    }
+
+    const objectUrl = URL.createObjectURL(blob);
+    const anchor = window.document.createElement("a");
+    anchor.href = objectUrl;
+    anchor.download = "PeakScore-recorte-pagina-" + pageNumber + ".png";
+    anchor.click();
+    URL.revokeObjectURL(objectUrl);
+    onCropComplete("Recorte descargado como PNG.");
+  }
+
+  function handlePointerUp() {
+    if (activeTool === "crop" && cropRef.current) {
+      const selection = cropRef.current;
+      cropRef.current = null;
+      setDraftCrop(null);
+      void finishCrop(selection);
+      return;
+    }
+
+    if (draftRef.current) {
+      const completed = draftRef.current;
+      draftRef.current = null;
+      setDraftAnnotation(null);
+      if (completed.kind === "rectangle" && completed.points.length < 2) return;
+      onAnnotationCommit(completed);
+    }
+  }
 
   return (
     <section
       ref={pageWrapperRef}
       data-pdf-page={pageNumber}
       aria-label={"Página " + pageNumber}
-      className="mx-auto mb-4 flex w-fit max-w-full justify-center bg-white shadow-[0_3px_18px_rgba(0,0,0,.3)]"
+      className="relative mx-auto mb-4 w-fit max-w-full bg-white shadow-[0_3px_18px_rgba(0,0,0,.3)]"
       style={{ minHeight: pageSize.height, minWidth: Math.min(pageSize.width, 260) }}
     >
       {renderError ? (
@@ -104,18 +461,51 @@ function PdfPage({ document, pageNumber, scale, scrollRootRef }: PdfPageProps) {
           No se pudo representar esta página.
         </div>
       ) : (
-        <canvas
-          ref={canvasRef}
-          aria-label={"Contenido de la página " + pageNumber}
-          className="block h-auto max-w-full"
-          style={{ width: pageSize.width, maxWidth: "100%" }}
-        />
+        <>
+          <canvas
+            ref={canvasRef}
+            aria-label={"Contenido de la página " + pageNumber}
+            className="block h-auto max-w-full"
+            style={{ width: pageSize.width, maxWidth: "100%" }}
+          />
+          <canvas
+            ref={annotationCanvasRef}
+            aria-label={"Anotaciones de la página " + pageNumber}
+            className={"absolute left-0 top-0 z-10 " + (activeTool === "move" ? "pointer-events-none" : "touch-none")}
+            style={{
+              maxWidth: "100%",
+              pointerEvents: activeTool === "move" ? "none" : "auto",
+              cursor: activeTool === "move" ? "default" : activeTool === "eraser" ? "cell" : "crosshair",
+            }}
+            onPointerDown={handlePointerDown}
+            onPointerMove={handlePointerMove}
+            onPointerUp={handlePointerUp}
+            onPointerCancel={handlePointerUp}
+          />
+        </>
       )}
     </section>
   );
 }
 
-export default function CreatorPdfViewer({ fileUrl, title, scrollRootRef, allowDownload = true }: CreatorPdfViewerProps) {
+function isPdfAnnotation(value: unknown): value is PdfAnnotation {
+  if (!value || typeof value !== "object") return false;
+  const annotation = value as Partial<PdfAnnotation>;
+  return typeof annotation.id === "string"
+    && typeof annotation.pageNumber === "number"
+    && ["pen", "highlighter", "rectangle", "note"].includes(annotation.kind ?? "")
+    && Array.isArray(annotation.points)
+    && annotation.points.every((point) => point && typeof point.x === "number" && typeof point.y === "number");
+}
+
+export default function CreatorPdfViewer({
+  fileId,
+  fileUrl,
+  title,
+  scrollRootRef,
+  allowDownload = true,
+  onViewed,
+}: CreatorPdfViewerProps) {
   const [pdfDocument, setPdfDocument] = useState<PDFDocumentProxy | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -123,6 +513,26 @@ export default function CreatorPdfViewer({ fileUrl, title, scrollRootRef, allowD
   const [zoom, setZoom] = useState(1);
   const [viewportWidth, setViewportWidth] = useState(900);
   const [basePageWidth, setBasePageWidth] = useState(612);
+  const [activeTool, setActiveTool] = useState<PdfTool>("move");
+  const [selectedColor, setSelectedColor] = useState("#111827");
+  const [strokeWidth, setStrokeWidth] = useState(3);
+  const [paletteOpen, setPaletteOpen] = useState(false);
+  const [annotations, setAnnotations] = useState<PdfAnnotation[]>([]);
+  const [annotationHistory, setAnnotationHistory] = useState<PdfAnnotation[][]>([[]]);
+  const [historyIndex, setHistoryIndex] = useState(0);
+  const [annotationsLoaded, setAnnotationsLoaded] = useState(false);
+  const [viewerUserId, setViewerUserId] = useState<string | null>(null);
+  const [annotationsDirty, setAnnotationsDirty] = useState(false);
+  const [savingAnnotations, setSavingAnnotations] = useState(false);
+  const [annotationStatus, setAnnotationStatus] = useState("Cargando anotaciones…");
+  const [toolStatus, setToolStatus] = useState("");
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [searchQuery, setSearchQuery] = useState("");
+  const [searching, setSearching] = useState(false);
+  const [searchResults, setSearchResults] = useState<number[]>([]);
+  const [searchIndex, setSearchIndex] = useState(0);
+  const viewedRef = useRef(false);
+  const annotationRevisionRef = useRef(0);
 
   useEffect(() => {
     let cancelled = false;
@@ -184,6 +594,61 @@ export default function CreatorPdfViewer({ fileUrl, title, scrollRootRef, allowD
   }, [fileUrl]);
 
   useEffect(() => {
+    let cancelled = false;
+    setAnnotationsLoaded(false);
+    setViewerUserId(null);
+    setAnnotations([]);
+    setAnnotationHistory([[]]);
+    setHistoryIndex(0);
+    setAnnotationsDirty(false);
+    setAnnotationStatus("Cargando anotaciones…");
+
+    const readLocalAnnotations = () => {
+      try {
+        const raw = localStorage.getItem("peakscore:pdf-annotations:" + fileId);
+        const parsed: unknown = raw ? JSON.parse(raw) : [];
+        return Array.isArray(parsed) ? parsed.filter(isPdfAnnotation) : [];
+      } catch {
+        return [];
+      }
+    };
+
+    const loadAnnotations = async () => {
+      let restored = readLocalAnnotations();
+      try {
+        const { data: claimsData, error: claimsError } = await supabase.auth.getClaims();
+        const userId = claimsData?.claims?.sub;
+        if (!claimsError && typeof userId === "string" && userId) {
+          if (!cancelled) setViewerUserId(userId);
+          const { data, error: annotationError } = await supabase
+            .from("creator_drive_file_annotations")
+            .select("annotations")
+            .eq("file_id", fileId)
+            .eq("viewer_id", userId)
+            .maybeSingle();
+          if (!annotationError && data && Array.isArray(data.annotations)) {
+            restored = data.annotations.filter(isPdfAnnotation);
+          }
+        }
+      } catch (loadError) {
+        console.warn("[CreatorPdfViewer] Could not load cloud annotations; local notes remain available.", loadError);
+      }
+
+      if (cancelled) return;
+      setAnnotations(restored);
+      setAnnotationHistory([restored]);
+      setHistoryIndex(0);
+      setAnnotationStatus(restored.length > 0 ? "Notas listas" : "Sin anotaciones");
+      setAnnotationsLoaded(true);
+    };
+
+    void loadAnnotations();
+    return () => {
+      cancelled = true;
+    };
+  }, [fileId]);
+
+  useEffect(() => {
     const element = scrollRootRef.current;
     if (!element) return;
     const measure = () => setViewportWidth(element.clientWidth || 900);
@@ -191,7 +656,63 @@ export default function CreatorPdfViewer({ fileUrl, title, scrollRootRef, allowD
     const observer = new ResizeObserver(measure);
     observer.observe(element);
     return () => observer.disconnect();
-  }, [pdfDocument]);
+  }, [pdfDocument, scrollRootRef]);
+
+  useEffect(() => {
+    if (!annotationsLoaded || !annotationsDirty) return;
+    try {
+      localStorage.setItem("peakscore:pdf-annotations:" + fileId, JSON.stringify(annotations));
+      setAnnotationStatus("Guardado en este dispositivo");
+    } catch {
+      setAnnotationStatus("No se pudo guardar la copia local");
+    }
+  }, [annotations, annotationsDirty, annotationsLoaded, fileId]);
+
+  const saveAnnotations = useCallback(async () => {
+    if (!annotationsLoaded || !annotationsDirty || savingAnnotations) return;
+    const snapshot = annotations;
+    const revision = annotationRevisionRef.current;
+    try {
+      localStorage.setItem("peakscore:pdf-annotations:" + fileId, JSON.stringify(snapshot));
+    } catch {
+      setAnnotationStatus("No se pudo guardar la copia local");
+    }
+
+    if (!viewerUserId) {
+      setAnnotationStatus("Notas guardadas en este dispositivo");
+      setAnnotationsDirty(false);
+      return;
+    }
+
+    setSavingAnnotations(true);
+    setAnnotationStatus("Guardando notas…");
+    const { error: saveError } = await supabase
+      .from("creator_drive_file_annotations")
+      .upsert({
+        file_id: fileId,
+        viewer_id: viewerUserId,
+        annotations: snapshot,
+        updated_at: new Date().toISOString(),
+      }, { onConflict: "file_id,viewer_id" });
+    setSavingAnnotations(false);
+
+    if (saveError) {
+      console.warn("[CreatorPdfViewer] Cloud annotation save failed.", saveError);
+      setAnnotationStatus("Guardado en este dispositivo; no se pudo sincronizar");
+      return;
+    }
+
+    if (annotationRevisionRef.current === revision) setAnnotationsDirty(false);
+    setAnnotationStatus("Guardado en PeakScore");
+  }, [annotations, annotationsDirty, annotationsLoaded, fileId, savingAnnotations, viewerUserId]);
+
+  useEffect(() => {
+    if (!annotationsLoaded || !annotationsDirty) return;
+    const timeout = window.setTimeout(() => {
+      void saveAnnotations();
+    }, 900);
+    return () => window.clearTimeout(timeout);
+  }, [annotationsDirty, annotationsLoaded, annotations, saveAnnotations]);
 
   const pageScale = Math.max(0.45, Math.min(1.35, (viewportWidth - 72) / basePageWidth)) * zoom;
 
@@ -207,7 +728,7 @@ export default function CreatorPdfViewer({ fileUrl, title, scrollRootRef, allowD
         break;
       }
     }
-  }, []);
+  }, [scrollRootRef]);
 
   useEffect(() => {
     const container = scrollRootRef.current;
@@ -224,84 +745,335 @@ export default function CreatorPdfViewer({ fileUrl, title, scrollRootRef, allowD
     setCurrentPage(safePage);
   }
 
+  function commitAnnotations(next: PdfAnnotation[]) {
+    setAnnotations(next);
+    const nextHistory = [...annotationHistory.slice(0, historyIndex + 1), next].slice(-51);
+    setAnnotationHistory(nextHistory);
+    setHistoryIndex(nextHistory.length - 1);
+    annotationRevisionRef.current += 1;
+    setAnnotationsDirty(true);
+  }
+
+  function addAnnotation(annotation: PdfAnnotation) {
+    commitAnnotations([...annotations, annotation]);
+  }
+
+  function removeAnnotation(annotationId: string) {
+    commitAnnotations(annotations.filter((annotation) => annotation.id !== annotationId));
+  }
+
+  function undoAnnotation() {
+    if (historyIndex <= 0) return;
+    const nextIndex = historyIndex - 1;
+    setHistoryIndex(nextIndex);
+    setAnnotations(annotationHistory[nextIndex]);
+    annotationRevisionRef.current += 1;
+    setAnnotationsDirty(true);
+  }
+
+  function redoAnnotation() {
+    if (historyIndex >= annotationHistory.length - 1) return;
+    const nextIndex = historyIndex + 1;
+    setHistoryIndex(nextIndex);
+    setAnnotations(annotationHistory[nextIndex]);
+    annotationRevisionRef.current += 1;
+    setAnnotationsDirty(true);
+  }
+
+  const handlePageOneRendered = useCallback(() => {
+    if (viewedRef.current) return;
+    viewedRef.current = true;
+    onViewed?.();
+  }, [onViewed]);
+
+  async function searchDocument() {
+    const query = searchQuery.trim().toLocaleLowerCase("es");
+    if (!pdfDocument || !query || searching) return;
+    setSearching(true);
+    setSearchResults([]);
+    setSearchIndex(0);
+    const matches: number[] = [];
+    try {
+      for (let pageNumber = 1; pageNumber <= pdfDocument.numPages; pageNumber += 1) {
+        const page = await pdfDocument.getPage(pageNumber);
+        const textContent = await page.getTextContent();
+        const pageText = textContent.items
+          .map((item) => ("str" in item && typeof item.str === "string" ? item.str : ""))
+          .join(" ")
+          .toLocaleLowerCase("es");
+        if (pageText.includes(query)) matches.push(pageNumber);
+      }
+      setSearchResults(matches);
+      if (matches.length > 0) goToPage(matches[0]);
+      else setToolStatus("No se encontró el texto en el documento.");
+    } catch (searchError) {
+      console.warn("[CreatorPdfViewer] PDF text search failed.", searchError);
+      setToolStatus("No se pudo buscar dentro de este PDF.");
+    } finally {
+      setSearching(false);
+    }
+  }
+
+  function moveSearchResult(direction: -1 | 1) {
+    if (searchResults.length === 0) return;
+    const next = (searchIndex + direction + searchResults.length) % searchResults.length;
+    setSearchIndex(next);
+    goToPage(searchResults[next]);
+  }
+
+  async function copyDocumentLink() {
+    try {
+      await navigator.clipboard.writeText(window.location.origin + fileUrl);
+      setToolStatus("Enlace copiado.");
+    } catch {
+      setToolStatus("El navegador no permitió copiar el enlace.");
+    }
+  }
+
+  async function shareDocument() {
+    const shareData = {
+      title,
+      text: "Documento de estudio en PeakScore",
+      url: window.location.origin + fileUrl,
+    };
+    try {
+      if (navigator.share) {
+        await navigator.share(shareData);
+      } else {
+        await copyDocumentLink();
+      }
+    } catch (shareError) {
+      if (!(shareError instanceof Error && shareError.name === "AbortError")) {
+        await copyDocumentLink();
+      }
+    }
+  }
+
+  const toolButton = (
+    tool: PdfTool,
+    label: string,
+    icon: React.ReactNode,
+  ) => (
+    <button
+      key={tool}
+      type="button"
+      onClick={() => {
+        setActiveTool(tool);
+        setPaletteOpen(false);
+        setToolStatus(tool === "move" ? "Desplazamiento activado." : label + " activado.");
+      }}
+      aria-label={label}
+      aria-pressed={activeTool === tool}
+      title={label}
+      className={"inline-flex size-8 shrink-0 items-center justify-center rounded-md transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40 "
+        + (activeTool === tool ? "bg-[#515151] text-white ring-1 ring-[#a6a6a6]" : "text-[#d2d2d2] hover:bg-white/[.09] hover:text-white")}
+    >
+      {icon}
+    </button>
+  );
+
   return (
     <div className="flex min-h-full w-full flex-col bg-[#202124] text-white">
-      <div className="sticky top-0 z-20 flex min-h-12 shrink-0 flex-wrap items-center justify-between gap-2 border-b border-[#4b4b4b] bg-[#323232] px-3 py-2">
-        <div className="flex items-center gap-2 text-xs font-semibold text-white/90">
-          <button
-            type="button"
-            onClick={() => goToPage(currentPage - 1)}
-            disabled={!pdfDocument || currentPage <= 1}
-            aria-label="Página anterior"
-            className="rounded p-1.5 hover:bg-white/10 disabled:opacity-35"
-          >
-            <ChevronLeft className="h-4 w-4" />
+      <div className="sticky top-0 z-30 border-b border-[#444444] bg-[#292929] shadow-[0_2px_8px_rgba(0,0,0,.2)]">
+        <div className="relative flex min-h-11 flex-wrap items-center gap-1 border-b border-white/[.06] px-3 py-1">
+          {toolButton("move", "Desplazar documento", <Eye className="h-4 w-4" />)}
+          <span className="mx-1 h-5 w-px bg-white/15" />
+          {toolButton("pen", "Lápiz", <Pencil className="h-4 w-4" />)}
+          {toolButton("highlighter", "Resaltador", <Highlighter className="h-4 w-4" />)}
+          {toolButton("eraser", "Borrador", <Eraser className="h-4 w-4" />)}
+          {toolButton("rectangle", "Dibujar rectángulo", <Square className="h-4 w-4" />)}
+          {toolButton("note", "Añadir nota", <StickyNote className="h-4 w-4" />)}
+          {toolButton("crop", "Recortar y copiar", <Crop className="h-4 w-4" />)}
+          <span className="mx-1 h-5 w-px bg-white/15" />
+
+          <div className="relative">
+            <button
+              type="button"
+              onClick={() => setPaletteOpen((open) => !open)}
+              aria-label="Color y grosor del trazo"
+              aria-expanded={paletteOpen}
+              title="Color y grosor"
+              className="inline-flex h-8 items-center gap-2 rounded-md px-2 text-[#e5e5e5] transition hover:bg-white/[.09]"
+            >
+              <Palette className="h-4 w-4" />
+              <span className="size-3 rounded-full border border-white/60" style={{ backgroundColor: selectedColor }} />
+            </button>
+            {paletteOpen && (
+              <div className="absolute left-0 top-full z-50 mt-2 w-[270px] rounded-lg border border-[#505050] bg-[#282828] p-3 shadow-[0_16px_38px_rgba(0,0,0,.6)]">
+                <p className="mb-2 text-[11px] font-semibold text-[#e1e1e1]">Colores</p>
+                <div className="grid grid-cols-8 gap-2">
+                  {ANNOTATION_COLORS.map((color) => (
+                    <button
+                      key={color}
+                      type="button"
+                      onClick={() => setSelectedColor(color)}
+                      aria-label={"Seleccionar color " + color}
+                      aria-pressed={selectedColor === color}
+                      className={"size-6 rounded-full border transition " + (selectedColor === color ? "border-white ring-2 ring-white/60 ring-offset-2 ring-offset-[#282828]" : "border-white/15 hover:scale-110")}
+                      style={{ backgroundColor: color }}
+                    />
+                  ))}
+                </div>
+                <div className="mt-4">
+                  <div className="mb-2 flex items-center justify-between text-[11px] text-[#c7c7c7]">
+                    <span>Grosor del trazo</span>
+                    <span className="tabular-nums">{strokeWidth}px</span>
+                  </div>
+                  <input
+                    type="range"
+                    min={1}
+                    max={12}
+                    value={strokeWidth}
+                    onChange={(event) => setStrokeWidth(Number(event.target.value))}
+                    className="w-full accent-[#c7c7c7]"
+                    aria-label="Grosor del trazo"
+                  />
+                </div>
+              </div>
+            )}
+          </div>
+
+          <button type="button" onClick={undoAnnotation} disabled={historyIndex <= 0} aria-label="Deshacer" title="Deshacer" className="inline-flex size-8 shrink-0 items-center justify-center rounded-md text-[#d2d2d2] transition hover:bg-white/[.09] disabled:cursor-not-allowed disabled:opacity-30">
+            <Undo2 className="h-4 w-4" />
           </button>
-          <input
-            type="number"
-            min={1}
-            max={pdfDocument?.numPages ?? 1}
-            value={currentPage}
-            onChange={(event) => goToPage(Number(event.target.value))}
-            aria-label="Número de página"
-            className="h-6 w-10 rounded-sm border border-white/10 bg-[#181818] text-center text-xs text-white outline-none focus:border-white/40"
-          />
-          <span className="text-white/65">/ {pdfDocument?.numPages ?? "—"}</span>
-          <button
-            type="button"
-            onClick={() => goToPage(currentPage + 1)}
-            disabled={!pdfDocument || currentPage >= (pdfDocument?.numPages ?? 0)}
-            aria-label="Página siguiente"
-            className="rounded p-1.5 hover:bg-white/10 disabled:opacity-35"
-          >
-            <ChevronRight className="h-4 w-4" />
+          <button type="button" onClick={redoAnnotation} disabled={historyIndex >= annotationHistory.length - 1} aria-label="Rehacer" title="Rehacer" className="inline-flex size-8 shrink-0 items-center justify-center rounded-md text-[#d2d2d2] transition hover:bg-white/[.09] disabled:cursor-not-allowed disabled:opacity-30">
+            <Redo2 className="h-4 w-4" />
           </button>
+          <span className="mx-1 hidden h-5 w-px bg-white/15 sm:block" />
+          <button type="button" onClick={() => void saveAnnotations()} disabled={!annotationsDirty || savingAnnotations || !annotationsLoaded} aria-label="Guardar anotaciones" title="Guardar anotaciones" className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-md px-2 text-[11px] font-semibold text-[#e3e3e3] transition hover:bg-white/[.09] disabled:cursor-not-allowed disabled:opacity-35">
+            {savingAnnotations ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
+            <span className="hidden md:inline">Guardar</span>
+          </button>
+          <button type="button" onClick={() => setSearchOpen((open) => !open)} aria-label="Buscar texto en el PDF" title="Buscar en documento" aria-pressed={searchOpen} className={"inline-flex size-8 shrink-0 items-center justify-center rounded-md transition hover:bg-white/[.09] " + (searchOpen ? "bg-[#515151] text-white" : "text-[#d2d2d2]")}>
+            <Search className="h-4 w-4" />
+          </button>
+          <button type="button" onClick={() => void copyDocumentLink()} aria-label="Copiar enlace del documento" title="Copiar enlace" className="inline-flex size-8 shrink-0 items-center justify-center rounded-md text-[#d2d2d2] transition hover:bg-white/[.09]">
+            <Copy className="h-4 w-4" />
+          </button>
+          <button type="button" onClick={() => void shareDocument()} aria-label="Compartir documento" title="Compartir" className="inline-flex size-8 shrink-0 items-center justify-center rounded-md text-[#d2d2d2] transition hover:bg-white/[.09]">
+            <Share2 className="h-4 w-4" />
+          </button>
+          {toolStatus && (
+            <span className="ml-auto hidden max-w-[240px] truncate text-[10px] text-[#c1c1c1] lg:block" role="status">
+              {toolStatus}
+            </span>
+          )}
         </div>
 
-        <div className="flex items-center gap-2">
-          <button
-            type="button"
-            onClick={() => setZoom((value) => Math.max(0.65, Number((value - 0.1).toFixed(2))))}
-            disabled={zoom <= 0.65}
-            aria-label="Alejar"
-            className="rounded p-1.5 hover:bg-white/10 disabled:opacity-35"
-          >
-            <Minus className="h-4 w-4" />
-          </button>
-          <span className="min-w-12 text-center text-xs tabular-nums text-white/80">{Math.round(pageScale * 100)}%</span>
-          <button
-            type="button"
-            onClick={() => setZoom((value) => Math.min(2.25, Number((value + 0.1).toFixed(2))))}
-            disabled={zoom >= 2.25}
-            aria-label="Acercar"
-            className="rounded p-1.5 hover:bg-white/10 disabled:opacity-35"
-          >
-            <Plus className="h-4 w-4" />
-          </button>
-          {allowDownload && (
-            <a
-              href={fileUrl + "?download=1"}
-              download={title}
-              className="ml-1 rounded p-1.5 text-white/80 transition hover:bg-white/10 hover:text-white"
-              aria-label="Descargar PDF"
-              title="Descargar PDF"
+        {searchOpen && (
+          <div className="flex flex-wrap items-center gap-2 border-b border-white/[.06] px-3 py-2">
+            <input
+              type="search"
+              value={searchQuery}
+              onChange={(event) => setSearchQuery(event.target.value)}
+              onKeyDown={(event) => {
+                if (event.key === "Enter") void searchDocument();
+                if (event.key === "Escape") setSearchOpen(false);
+              }}
+              placeholder="Buscar una palabra o concepto…"
+              aria-label="Texto que deseas buscar"
+              className="h-8 min-w-[180px] flex-1 rounded-md border border-[#555555] bg-[#181818] px-3 text-xs text-white outline-none placeholder:text-[#858585] focus:border-[#b0b0b0]"
+            />
+            <button type="button" onClick={() => void searchDocument()} disabled={!searchQuery.trim() || searching} className="inline-flex h-8 items-center gap-1.5 rounded-md bg-[#4a4a4a] px-3 text-xs font-semibold text-white hover:bg-[#5c5c5c] disabled:opacity-40">
+              {searching ? <LoaderCircle className="h-3.5 w-3.5 animate-spin" /> : <Search className="h-3.5 w-3.5" />}
+              Buscar
+            </button>
+            {searchResults.length > 0 && (
+              <>
+                <span className="text-[11px] tabular-nums text-[#c9c9c9]">{searchIndex + 1} de {searchResults.length}</span>
+                <button type="button" onClick={() => moveSearchResult(-1)} aria-label="Resultado anterior" className="inline-flex size-7 items-center justify-center rounded text-white/80 hover:bg-white/10"><ChevronLeft className="h-4 w-4" /></button>
+                <button type="button" onClick={() => moveSearchResult(1)} aria-label="Resultado siguiente" className="inline-flex size-7 items-center justify-center rounded text-white/80 hover:bg-white/10"><ChevronRight className="h-4 w-4" /></button>
+              </>
+            )}
+            <button type="button" onClick={() => { setSearchOpen(false); setSearchResults([]); }} aria-label="Cerrar búsqueda" className="inline-flex size-7 items-center justify-center rounded text-white/70 hover:bg-white/10"><X className="h-4 w-4" /></button>
+          </div>
+        )}
+
+        <div className="flex min-h-10 flex-wrap items-center justify-between gap-2 bg-[#323232] px-3 py-1">
+          <div className="flex items-center gap-2 text-xs font-semibold text-white/90">
+            <button
+              type="button"
+              onClick={() => goToPage(currentPage - 1)}
+              disabled={!pdfDocument || currentPage <= 1}
+              aria-label="Página anterior"
+              className="rounded p-1.5 hover:bg-white/10 disabled:opacity-35"
             >
-              <Download className="h-4 w-4" />
-            </a>
-          )}
+              <ChevronLeft className="h-4 w-4" />
+            </button>
+            <input
+              type="number"
+              min={1}
+              max={pdfDocument?.numPages ?? 1}
+              value={currentPage}
+              onChange={(event) => goToPage(Number(event.target.value))}
+              aria-label="Número de página"
+              className="h-6 w-10 rounded-sm border border-white/10 bg-[#181818] text-center text-xs text-white outline-none focus:border-white/40"
+            />
+            <span className="text-white/65">/ {pdfDocument?.numPages ?? "—"}</span>
+            <button
+              type="button"
+              onClick={() => goToPage(currentPage + 1)}
+              disabled={!pdfDocument || currentPage >= (pdfDocument?.numPages ?? 0)}
+              aria-label="Página siguiente"
+              className="rounded p-1.5 hover:bg-white/10 disabled:opacity-35"
+            >
+              <ChevronRight className="h-4 w-4" />
+            </button>
+          </div>
+
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setZoom((value) => Math.max(0.65, Number((value - 0.1).toFixed(2))))}
+              disabled={zoom <= 0.65}
+              aria-label="Alejar"
+              className="rounded p-1.5 hover:bg-white/10 disabled:opacity-35"
+            >
+              <Minus className="h-4 w-4" />
+            </button>
+            <span className="min-w-12 text-center text-xs tabular-nums text-white/80">{Math.round(pageScale * 100)}%</span>
+            <button
+              type="button"
+              onClick={() => setZoom((value) => Math.min(2.25, Number((value + 0.1).toFixed(2))))}
+              disabled={zoom >= 2.25}
+              aria-label="Acercar"
+              className="rounded p-1.5 hover:bg-white/10 disabled:opacity-35"
+            >
+              <Plus className="h-4 w-4" />
+            </button>
+            {allowDownload && (
+              <a
+                href={fileUrl + (fileUrl.includes("?") ? "&" : "?") + "download=1"}
+                download={title}
+                className="ml-1 rounded p-1.5 text-white/80 transition hover:bg-white/10 hover:text-white"
+                aria-label="Descargar PDF"
+                title="Descargar PDF"
+              >
+                <Download className="h-4 w-4" />
+              </a>
+            )}
+          </div>
         </div>
       </div>
 
-      <div className="w-full px-3 py-4">
-        {loading ? (
-          <div className="flex min-h-[260px] items-center justify-center text-sm text-white/65">
-            <LoaderCircle className="mr-2 h-5 w-5 animate-spin" /> Cargando páginas del documento...
-          </div>
-        ) : error ? (
-          <div role="alert" className="flex min-h-[260px] items-center justify-center px-5 text-center text-sm text-[#e3b0b0]">
-            {error}
-          </div>
-        ) : pdfDocument ? (
+      {loading ? (
+        <div className="flex min-h-[260px] items-center justify-center text-sm text-white/65">
+          <LoaderCircle className="mr-2 h-5 w-5 animate-spin" /> Cargando páginas del documento...
+        </div>
+      ) : error ? (
+        <div role="alert" className="flex min-h-[260px] items-center justify-center px-5 text-center text-sm text-[#e3b0b0]">
+          {error}
+        </div>
+      ) : pdfDocument ? (
+        <div className="w-full px-3 py-4">
+          {annotationsDirty && !savingAnnotations && (
+            <p className="mx-auto mb-3 max-w-fit rounded-full border border-[#454545] bg-[#292929] px-3 py-1 text-[10px] text-[#c8c8c8]" role="status">
+              {annotationStatus}
+            </p>
+          )}
+          {!annotationsLoaded && (
+            <p className="mx-auto mb-3 max-w-fit text-[10px] text-[#929292]" role="status">Recuperando tus anotaciones…</p>
+          )}
           <div className="mx-auto flex w-full flex-col items-center">
             {Array.from({ length: pdfDocument.numPages }, (_, index) => (
               <PdfPage
@@ -310,11 +1082,19 @@ export default function CreatorPdfViewer({ fileUrl, title, scrollRootRef, allowD
                 pageNumber={index + 1}
                 scale={pageScale}
                 scrollRootRef={scrollRootRef}
+                annotations={annotations.filter((annotation) => annotation.pageNumber === index + 1)}
+                activeTool={activeTool}
+                selectedColor={selectedColor}
+                strokeWidth={strokeWidth}
+                onAnnotationCommit={addAnnotation}
+                onAnnotationErase={removeAnnotation}
+                onCropComplete={setToolStatus}
+                onPageRendered={index === 0 ? handlePageOneRendered : undefined}
               />
             ))}
           </div>
-        ) : null}
-      </div>
+        </div>
+      ) : null}
     </div>
   );
 }

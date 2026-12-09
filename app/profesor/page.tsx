@@ -18,10 +18,27 @@ type CreatorStatsRow = {
   followers?: number | string | null;
 };
 
-export default async function CreatorStudioPage() {
+type CreatorLoadResult = {
+  kind: "loaded";
+  initialProfile: CreatorTeacherProfileData | null;
+  initialStats: CreatorTeacherStats;
+  initialError?: string;
+} | {
+  kind: "unauthenticated";
+};
+
+const EMPTY_CREATOR_STATS: CreatorTeacherStats = {
+  published_courses: 0,
+  published_materials: 0,
+  total_views: 0,
+  followers: 0,
+  likes: 0,
+};
+
+async function loadCreatorProfile(): Promise<CreatorLoadResult> {
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
-  if (!user) redirect("/login");
+  if (!user) return { kind: "unauthenticated" };
 
   const [profileResult, statsResult, communityProfileResult, likesResult] = await Promise.all([
     supabase
@@ -56,15 +73,62 @@ export default async function CreatorStudioPage() {
     likes: !likesResult.error ? Number(likesResult.data ?? 0) : 0,
   };
 
-  const initialError = profileResult.error || !initialProfile
-    ? "No se pudo cargar tu perfil de Creator."
-    : undefined;
+  return {
+    kind: "loaded",
+    initialProfile,
+    initialStats,
+    initialError: profileResult.error || !initialProfile
+      ? "No se pudo cargar tu perfil de Creator."
+      : undefined,
+  };
+}
+
+export default async function CreatorStudioPage() {
+  const startedAt = Date.now();
+  let timeoutId: ReturnType<typeof setTimeout> | undefined;
+  const timeout = new Promise<null>((resolve) => {
+    timeoutId = setTimeout(() => resolve(null), 2350);
+  });
+
+  let result: CreatorLoadResult | null;
+  try {
+    result = await Promise.race([loadCreatorProfile(), timeout]);
+  } catch {
+    result = {
+      kind: "loaded",
+      initialProfile: null,
+      initialStats: EMPTY_CREATOR_STATS,
+      initialError: "No se pudo cargar tu perfil de Creator. Inténtalo nuevamente.",
+    };
+  } finally {
+    if (timeoutId) clearTimeout(timeoutId);
+  }
+
+  const elapsed = Date.now() - startedAt;
+  const remainingMinimumLoaderMs = Math.max(0, 450 - elapsed);
+  const remainingMaximumLoaderMs = Math.max(0, 2500 - elapsed);
+
+  if (!result) {
+    return (
+      <CreatorChannelPage
+        initialProfile={null}
+        initialStats={EMPTY_CREATOR_STATS}
+        initialError="La carga del perfil tardó demasiado. Inténtalo nuevamente."
+        minimumLoaderMs={remainingMinimumLoaderMs}
+        maximumLoaderMs={remainingMaximumLoaderMs}
+      />
+    );
+  }
+
+  if (result.kind === "unauthenticated") redirect("/login");
 
   return (
     <CreatorChannelPage
-      initialProfile={initialProfile}
-      initialStats={initialStats}
-      initialError={initialError}
+      initialProfile={result.initialProfile}
+      initialStats={result.initialStats}
+      initialError={result.initialError}
+      minimumLoaderMs={remainingMinimumLoaderMs}
+      maximumLoaderMs={remainingMaximumLoaderMs}
     />
   );
 }

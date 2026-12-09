@@ -64,7 +64,7 @@ test("el proyecto fija Node 22 y comprueba el binario nativo antes de iniciar", 
 });
 
 function makeUncompressedTextPdf() {
-  const prefix = "%PDF-1.4\\n%PeakScore test fixture\\n";
+  const prefix = "%PDF-1.4\n%PeakScore test fixture\n";
   const streamText = " ".repeat(24000) + "BT /F1 12 Tf 72 720 Td (PeakScore lossless compression test) Tj ET";
   const streamLength = Buffer.byteLength(streamText, "ascii");
   const objects = [
@@ -72,22 +72,22 @@ function makeUncompressedTextPdf() {
     "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
     "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 4 0 R >> >> /Contents 5 0 R >>",
     "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>",
-    "<< /Length " + streamLength + " >>\\nstream\\n" + streamText + "\\nendstream",
+    "<< /Length " + streamLength + " >>\nstream\n" + streamText + "\nendstream",
   ];
 
   let pdf = prefix;
   const offsets = [0];
   for (let index = 0; index < objects.length; index += 1) {
     offsets.push(Buffer.byteLength(pdf, "ascii"));
-    pdf += (index + 1) + " 0 obj\\n" + objects[index] + "\\nendobj\\n";
+    pdf += (index + 1) + " 0 obj\n" + objects[index] + "\nendobj\n";
   }
 
   const xrefOffset = Buffer.byteLength(pdf, "ascii");
-  pdf += "xref\\n0 6\\n0000000000 65535 f \\n";
+  pdf += "xref\n0 6\n0000000000 65535 f \n";
   for (const offset of offsets.slice(1)) {
-    pdf += String(offset).padStart(10, "0") + " 00000 n \\n";
+    pdf += String(offset).padStart(10, "0") + " 00000 n \n";
   }
-  pdf += "trailer\\n<< /Size 6 /Root 1 0 R >>\\nstartxref\\n" + xrefOffset + "\\n%%EOF\\n";
+  pdf += "trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n" + xrefOffset + "\n%%EOF\n";
   return Buffer.from(pdf, "ascii");
 }
 

@@ -8,6 +8,7 @@ type CreatorPdfViewerProps = {
   fileUrl: string;
   title: string;
   scrollRootRef: React.RefObject<HTMLElement | null>;
+  allowDownload?: boolean;
 };
 
 type PdfPageProps = {
@@ -113,7 +114,7 @@ function PdfPage({ document, pageNumber, scale, scrollRootRef }: PdfPageProps) {
   );
 }
 
-export default function CreatorPdfViewer({ fileUrl, title, scrollRootRef }: CreatorPdfViewerProps) {
+export default function CreatorPdfViewer({ fileUrl, title, scrollRootRef, allowDownload = true }: CreatorPdfViewerProps) {
   const [pdfDocument, setPdfDocument] = useState<PDFDocumentProxy | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -276,15 +277,17 @@ export default function CreatorPdfViewer({ fileUrl, title, scrollRootRef }: Crea
           >
             <Plus className="h-4 w-4" />
           </button>
-          <a
-            href={fileUrl}
-            download={title}
-            className="ml-1 rounded p-1.5 text-white/80 transition hover:bg-white/10 hover:text-white"
-            aria-label="Descargar PDF"
-            title="Descargar PDF"
-          >
-            <Download className="h-4 w-4" />
-          </a>
+          {allowDownload && (
+            <a
+              href={fileUrl + "?download=1"}
+              download={title}
+              className="ml-1 rounded p-1.5 text-white/80 transition hover:bg-white/10 hover:text-white"
+              aria-label="Descargar PDF"
+              title="Descargar PDF"
+            >
+              <Download className="h-4 w-4" />
+            </a>
+          )}
         </div>
       </div>
 

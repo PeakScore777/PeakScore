@@ -1,0 +1,62 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+
+const read = (path) => readFileSync(new URL(path, import.meta.url), "utf8");
+const drive = read("../components/creator/CreatorDrive.tsx");
+const dialog = read("../components/creator/CreatorDriveSecurityDialog.tsx");
+const migration = read("../supabase/migrations/20261209100000_creator_drive_folder_security.sql");
+const route = read("../app/api/creator/drive/[fileId]/route.ts");
+const sharedPage = read("../app/biblioteca/[folderId]/page.tsx");
+const sharedComponent = read("../components/creator/CreatorSharedDriveFolder.tsx");
+const pdfViewer = read("../components/creator/CreatorPdfViewer.tsx");
+
+test("carpetas y minicarpetas muestran Seguridad debajo de Editar", () => {
+  assert.match(drive, /onClick=\{\(\) => openEditFolder\(folder\)\}/);
+  assert.match(drive, /onClick=\{\(\) => openFolderSecurity\(folder\)\}/);
+  assert.match(drive, /Seguridad/);
+  assert.match(drive, /<CreatorDriveSecurityDialog/);
+});
+
+test("la ventana permite seleccionar acceso, descarga y copiar enlace", () => {
+  assert.match(dialog, /professor_only/);
+  assert.match(dialog, /paid_students/);
+  assert.match(dialog, /all_students/);
+  assert.match(dialog, /"nobody"/);
+  assert.match(dialog, /Copiar enlace/);
+  assert.match(dialog, /Guardar seguridad/);
+});
+
+test("las políticas consultan suscripción Premium activa y toda la cadena de carpetas", () => {
+  assert.match(migration, /s\.plan = 'premium'/);
+  assert.match(migration, /s\.status = 'active'/);
+  assert.match(migration, /s\.expires_at > pg_catalog\.now\(\)/);
+  assert.match(migration, /with recursive folder_chain/);
+  assert.match(migration, /creator_drive_can_access_folder/);
+  assert.match(migration, /creator_drive_can_download_file/);
+  assert.match(migration, /create policy creator_drive_folders_read_accessible/);
+  assert.match(migration, /create policy creator_drive_files_read_accessible/);
+});
+
+test("la API exige permiso para descarga explícita y no crea URLs de Storage", () => {
+  assert.match(route, /searchParams\.get\("download"\) === "1"/);
+  assert.match(route, /creator_drive_can_download/);
+  assert.match(route, /supabaseAdmin\.storage/);
+  assert.match(route, /downloadRequested \? "attachment" : "inline"/);
+  assert.doesNotMatch(route, /\.createSignedUrl\(/);
+});
+
+test("el enlace compartido lista solo carpetas y archivos autorizados por RLS", () => {
+  assert.match(sharedPage, /from\("creator_drive_folders"\)/);
+  assert.match(sharedPage, /from\("creator_drive_files"\)/);
+  assert.match(sharedPage, /creator_drive_downloadable_files/);
+  assert.match(sharedComponent, /\?download=1/);
+  assert.match(sharedComponent, /allowDownload=\{viewerFile\.canDownload\}/);
+});
+
+test("el visor permite ocultar el botón de descarga para una vista compartida", () => {
+  assert.match(pdfViewer, /allowDownload\?: boolean/);
+  assert.match(pdfViewer, /allowDownload = true/);
+  assert.match(pdfViewer, /\{allowDownload && \(/);
+  assert.match(pdfViewer, /fileUrl \+ "\?download=1"/);
+});

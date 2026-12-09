@@ -15,10 +15,15 @@ import {
   Trash2,
   Upload,
   X,
+  ShieldCheck,
 } from "lucide-react";
 import { createPortal } from "react-dom";
 import { supabase } from "@/lib/supabase/browser";
 import CreatorPdfViewer from "./CreatorPdfViewer";
+import CreatorDriveSecurityDialog, {
+  type DriveFolderAccessPolicy,
+  type DriveFolderDownloadPolicy,
+} from "./CreatorDriveSecurityDialog";
 
 type DriveFolder = {
   id: string;
@@ -26,6 +31,8 @@ type DriveFolder = {
   name: string;
   color: string;
   created_at: string;
+  access_policy: DriveFolderAccessPolicy;
+  download_policy: DriveFolderDownloadPolicy;
 };
 
 type DriveFile = {
@@ -192,6 +199,9 @@ export default function CreatorDrive() {
   const [viewerLoading, setViewerLoading] = useState(false);
   const [viewerError, setViewerError] = useState("");
   const viewerScrollRef = useRef<HTMLElement>(null);
+  const [securityFolder, setSecurityFolder] = useState<DriveFolder | null>(null);
+  const [securitySaving, setSecuritySaving] = useState(false);
+  const [securityError, setSecurityError] = useState("");
   const [uploadPanelOpen, setUploadPanelOpen] = useState(false);
   const [uploadPanelExpanded, setUploadPanelExpanded] = useState(true);
   const [uploadPanelDone, setUploadPanelDone] = useState(false);
@@ -250,7 +260,7 @@ export default function CreatorDrive() {
 
     const [folderResult, fileResult] = await Promise.all([
       supabase.from("creator_drive_folders")
-        .select("id,parent_id,name,color,created_at")
+        .select("id,parent_id,name,color,created_at,access_policy,download_policy")
         .eq("owner_id", currentUserId)
         .order("created_at", { ascending: true }),
       supabase.from("creator_drive_files")
@@ -280,6 +290,8 @@ export default function CreatorDrive() {
         loadedFolders = (legacyFolderResult.data ?? []).map((folder) => ({
           ...folder,
           parent_id: null,
+          access_policy: "professor_only" as const,
+          download_policy: "nobody" as const,
         })) as DriveFolder[];
       }
     }
@@ -360,7 +372,7 @@ export default function CreatorDrive() {
 
     const rect = anchor.getBoundingClientRect();
     const menuWidth = 192;
-    const menuHeight = 92;
+    const menuHeight = 138;
     const gap = 8;
     const bottomWouldClip = rect.bottom + menuHeight + gap > window.innerHeight - 12;
     const canFitAbove = rect.top >= menuHeight + gap + 12;
@@ -401,6 +413,42 @@ export default function CreatorDrive() {
     setFolderModalOpen(true);
   }
 
+  function openFolderSecurity(folder: DriveFolder) {
+    setSecurityError("");
+    setSecurityFolder(folder);
+    setOpenMenuFolderId(null);
+    setFolderMenuPosition(null);
+  }
+
+  async function saveFolderSecurity(
+    accessPolicy: DriveFolderAccessPolicy,
+    downloadPolicy: DriveFolderDownloadPolicy,
+  ) {
+    if (!userId || !securityFolder || securitySaving) return;
+    setSecuritySaving(true);
+    setSecurityError("");
+
+    const { data, error: updateError } = await supabase
+      .from("creator_drive_folders")
+      .update({ access_policy: accessPolicy, download_policy: downloadPolicy })
+      .eq("id", securityFolder.id)
+      .eq("owner_id", userId)
+      .select("id,access_policy,download_policy")
+      .single();
+
+    if (updateError || !data) {
+      setSecurityError("No se pudieron guardar los permisos. Comprueba que la migración esté aplicada.");
+      setSecuritySaving(false);
+      return;
+    }
+
+    setFolders((current) => current.map((folder) => folder.id === securityFolder.id
+      ? { ...folder, access_policy: data.access_policy, download_policy: data.download_policy }
+      : folder));
+    setSecurityFolder(null);
+    setSecuritySaving(false);
+  }
+
   function closeFolderModal() {
     if (creatingFolder) return;
     setFolderModalOpen(false);
@@ -432,7 +480,7 @@ export default function CreatorDrive() {
         .update({ name: folderName.trim(), color: folderColor })
         .eq("id", editingFolderId)
         .eq("owner_id", userId)
-        .select(nestedFoldersSupported ? "id,parent_id,name,color,created_at" : "id,name,color,created_at")
+        .select(nestedFoldersSupported ? "id,parent_id,name,color,created_at,access_policy,download_policy" : "id,name,color,created_at,access_policy,download_policy")
         .single();
 
       if (updateError || !data) {
@@ -448,6 +496,8 @@ export default function CreatorDrive() {
         name: returnedFolder.name,
         color: returnedFolder.color,
         created_at: returnedFolder.created_at,
+        access_policy: returnedFolder.access_policy,
+        download_policy: returnedFolder.download_policy,
       };
       setFolders((current) => current.map((folder) => folder.id === editingFolderId ? updatedFolder : folder));
     } else {
@@ -466,7 +516,7 @@ export default function CreatorDrive() {
       const { data, error: insertError } = await supabase
         .from("creator_drive_folders")
         .insert(folderPayload)
-        .select(nestedFoldersSupported ? "id,parent_id,name,color,created_at" : "id,name,color,created_at")
+        .select(nestedFoldersSupported ? "id,parent_id,name,color,created_at,access_policy,download_policy" : "id,name,color,created_at,access_policy,download_policy")
         .single();
 
       if (insertError || !data) {
@@ -482,6 +532,8 @@ export default function CreatorDrive() {
         name: returnedFolder.name,
         color: returnedFolder.color,
         created_at: returnedFolder.created_at,
+        access_policy: returnedFolder.access_policy,
+        download_policy: returnedFolder.download_policy,
       };
       setFolders((current) => [...current, createdFolder]);
       // Root folders open after creation; minicarpeta remains inside its parent.
@@ -998,6 +1050,13 @@ export default function CreatorDrive() {
         </button>
         <button
           type="button"
+          onClick={() => openFolderSecurity(folder)}
+          className="flex w-full items-center gap-3 border-t border-[#303030] px-3.5 py-3 text-left text-xs font-semibold text-[#d4ddd6] transition hover:bg-white/[.06]"
+        >
+          <ShieldCheck className="h-4 w-4 text-[#9fb7ce]" /> Seguridad
+        </button>
+        <button
+          type="button"
           onClick={() => requestDeleteFolder(folder)}
           disabled={busyFolderId === folder.id}
           className="flex w-full items-center gap-3 border-t border-[#303030] px-3.5 py-3 text-left text-xs font-semibold text-[#e77878] transition hover:bg-[#351d1d] disabled:opacity-50"
@@ -1216,6 +1275,23 @@ export default function CreatorDrive() {
           )}
         </div>
       </div>
+
+      {securityFolder && (
+        <CreatorDriveSecurityDialog
+          folderId={securityFolder.id}
+          folderName={securityFolder.name}
+          initialAccessPolicy={securityFolder.access_policy}
+          initialDownloadPolicy={securityFolder.download_policy}
+          saving={securitySaving}
+          error={securityError}
+          onClose={() => {
+            if (securitySaving) return;
+            setSecurityFolder(null);
+            setSecurityError("");
+          }}
+          onSave={(accessPolicy, downloadPolicy) => void saveFolderSecurity(accessPolicy, downloadPolicy)}
+        />
+      )}
 
       {folderModalOpen && (
         <div className="fixed inset-0 z-[10030] flex items-center justify-center bg-black/75 p-4 backdrop-blur-[3px]" onMouseDown={(event) => { if (event.target === event.currentTarget) closeFolderModal(); }}>

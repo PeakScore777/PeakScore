@@ -57,6 +57,9 @@ test("Creator channel Material uses gray narrow scroll and counts only rendered 
   assert.match(channel, /onViewed=\{recordActiveDocumentView\}/);
   assert.match(channel, /record_creator_drive_file_view/);
   assert.match(channel, /get_creator_drive_file_view_counts/);
+  assert.match(channel, /const \[pendingForward, setPendingForward\] = useState\(false\)/);
+  assert.match(channel, /disabled=\{loadingMore && pendingForward\}/);
+  assert.doesNotMatch(channel, /disabled=\{loadingMore && pendingForwardRef\.current\}/);
   assert.match(channel, /<Eye className="h-3\.5 w-3\.5" \/>/);
   assert.match(viewer, /if \(viewedRef\.current\) return/);
   assert.match(viewer, /onViewed\?\.\(\)/);

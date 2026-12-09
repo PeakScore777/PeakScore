@@ -410,6 +410,7 @@ export default function CreatorChannelVideos() {
 
   const loadChannelItems = useCallback(async () => {
     setLoading(true);
+    setDocumentLoading(true);
     setContentError("");
     setDocumentError("");
 
@@ -576,7 +577,6 @@ export default function CreatorChannelVideos() {
 
     let cancelled = false;
     const loadDocumentPage = async () => {
-      setDocumentLoading(true);
       setDocumentError("");
 
       try {
@@ -708,7 +708,10 @@ export default function CreatorChannelVideos() {
                 <nav aria-label="Paginación de documentos del canal" className="mt-6 flex items-center justify-center gap-3">
                   <button
                     type="button"
-                    onClick={() => setMaterialPage(Math.max(1, effectiveMaterialPage - 1))}
+                    onClick={() => {
+                      setDocumentLoading(true);
+                      setMaterialPage(Math.max(1, effectiveMaterialPage - 1));
+                    }}
                     disabled={effectiveMaterialPage <= 1}
                     aria-label="Documentos anteriores"
                     className="inline-flex size-9 items-center justify-center rounded-lg border border-[#383838] text-[#cbd2cc] transition hover:bg-white/[.08] disabled:cursor-not-allowed disabled:opacity-35"
@@ -720,7 +723,10 @@ export default function CreatorChannelVideos() {
                   </span>
                   <button
                     type="button"
-                    onClick={() => setMaterialPage(Math.min(materialPageCount, effectiveMaterialPage + 1))}
+                    onClick={() => {
+                      setDocumentLoading(true);
+                      setMaterialPage(Math.min(materialPageCount, effectiveMaterialPage + 1));
+                    }}
                     disabled={effectiveMaterialPage >= materialPageCount}
                     aria-label="Más documentos"
                     className="inline-flex size-9 items-center justify-center rounded-lg border border-[#383838] text-[#cbd2cc] transition hover:bg-white/[.08] disabled:cursor-not-allowed disabled:opacity-35"

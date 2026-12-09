@@ -84,6 +84,7 @@ function PdfDocumentCover({
     }
 
     let cancelled = false;
+    const abortController = new AbortController();
     let destroyLoadingTask: (() => Promise<void>) | null = null;
     let observer: IntersectionObserver | null = null;
 
@@ -94,6 +95,7 @@ function PdfDocumentCover({
       try {
         const response = await fetch("/api/creator/drive/" + encodeURIComponent(file.id), {
           cache: "no-store",
+          signal: abortController.signal,
         });
         if (!response.ok) throw new Error("No se pudo cargar la portada del PDF.");
 
@@ -171,6 +173,7 @@ function PdfDocumentCover({
 
     return () => {
       cancelled = true;
+      abortController.abort();
       observer?.disconnect();
       if (objectUrlRef.current) {
         URL.revokeObjectURL(objectUrlRef.current);

@@ -384,6 +384,25 @@ function ExplorerCardThumbnail({
   );
 }
 
+function ExplorerThumbnailSkeleton() {
+  const [showLoader, setShowLoader] = useState(true);
+
+  useEffect(() => {
+    const timeoutId = window.setTimeout(() => setShowLoader(false), 1000);
+    return () => window.clearTimeout(timeoutId);
+  }, []);
+
+  return (
+    <div className="grid aspect-video place-items-center overflow-hidden rounded-[24px] bg-[#111714]">
+      {showLoader ? (
+        <div className="scale-[0.42]">
+          <ModularCubeLoader />
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
 function LearningExplorerSection() {
   const [activeSubject, setActiveSubject] = useState<(typeof EXPLORER_SUBJECTS)[number]>("Todos");
   const [items, setItems] = useState<ExplorerCardItem[]>([]);
@@ -522,7 +541,7 @@ function LearningExplorerSection() {
       {loading ? (
         <div className="mt-5 grid gap-5 sm:grid-cols-2 xl:grid-cols-3" aria-live="polite">
           {[0, 1, 2].map((item) => (
-            <div key={item} className="aspect-video animate-pulse rounded-[24px] bg-[#080808]" />
+            <ExplorerThumbnailSkeleton key={item} />
           ))}
         </div>
       ) : loadError ? (

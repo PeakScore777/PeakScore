@@ -50,7 +50,10 @@
     "test:community-channel-write-access": "node --test tests/community-channel-write-access-contract.test.mjs",
     "test:offline-network-guard": "node --test tests/offline-network-guard.test.mjs",
     "test:creator-video-compression": "node --test tests/creator-video-compression-contract.test.mjs",
-    "test:creator-visibility": "node --test tests/creator-visibility-scheduling-contract.test.mjs"
+    "test:creator-visibility": "node --test tests/creator-visibility-scheduling-contract.test.mjs",
+    "predev": "node scripts/ensure-pdf-lib.mjs",
+    "predev:clean": "node scripts/ensure-pdf-lib.mjs",
+    "prebuild": "node scripts/ensure-pdf-lib.mjs"
   },
   "dependencies": {
     "@cos-design/photo-clothesline": "^3.7.4",

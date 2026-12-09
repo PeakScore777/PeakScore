@@ -496,6 +496,9 @@ function CreatorChannelThumbnail({ item }: { item: ChannelItem }) {
         generatedPosterRef.current = poster;
         setGeneratedPosterUrl(poster);
         resolveThumbnailLoad();
+        void cacheGeneratedThumbnail(item, poster).catch((cacheError) => {
+          console.warn("[CreatorChannelVideos] Could not persist the generated video thumbnail.", cacheError);
+        });
       } catch (posterError) {
         if (!cancelled && !abortController.signal.aborted) {
           console.warn("[CreatorChannelVideos] Could not generate a legacy video poster.", posterError);

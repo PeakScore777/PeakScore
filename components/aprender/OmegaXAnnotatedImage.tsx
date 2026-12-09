@@ -61,13 +61,27 @@ export function placeImageLabels(labels: Array<Pick<OmegaXImageLabel, "id" | "te
   return placed;
 }
 
-export function OmegaXAnnotatedImage({ id, src, caption, labels, pointed }: { id: string; src: string; caption: string; labels: OmegaXImageLabel[]; pointed?: string }) {
+export function OmegaXAnnotatedImage({ id, src, caption, labels, pointed, mode }: { id: string; src: string; caption: string; labels: OmegaXImageLabel[]; pointed?: string; mode?: "scene" | "specimen" }) {
+  // A scene with nothing to label is the protagonist: it fills the whole
+  // two-column slot as a framed 4:3 picture, no label gutters.
+  if (!labels.length) {
+    return (
+      <figure className={"omx-annotated is-full" + (mode === "scene" ? " is-scene" : "")} aria-label={caption}>
+        <svg viewBox="0 0 100 75" className="omx-annotated-svg" role="img" aria-label={caption}>
+          <defs><clipPath id={"omx-frame-" + id}><rect x="0" y="0" width="100" height="75" rx="1.6" /></clipPath></defs>
+          <image href={src} x="0" y="0" width="100" height="75" preserveAspectRatio="xMidYMid slice" clipPath={`url(#omx-frame-${id})`} className="omx-annotated-picture" />
+        </svg>
+        {caption ? <figcaption className="omx-annotated-caption">{caption}</figcaption> : null}
+      </figure>
+    );
+  }
   const { width, height, imageX, imageY, imageW, imageH } = ANNOTATED_VIEW;
   const placed = placeImageLabels(labels);
   return (
     <figure className="omx-annotated" aria-label={caption}>
       <svg viewBox={`0 0 ${width} ${height}`} className="omx-annotated-svg" overflow="visible" role="img" aria-label={caption + (labels.length ? ": " + labels.map((label) => label.text).join(", ") : "")}>
-        <image href={src} x={imageX} y={imageY} width={imageW} height={imageH} preserveAspectRatio="xMidYMid meet" className="omx-annotated-picture" />
+        <defs><clipPath id={"omx-frame-" + id}><rect x={imageX} y={imageY} width={imageW} height={imageH} rx="1.2" /></clipPath></defs>
+        <image href={src} x={imageX} y={imageY} width={imageW} height={imageH} preserveAspectRatio="xMidYMid meet" clipPath={mode === "scene" ? `url(#omx-frame-${id})` : undefined} className="omx-annotated-picture" />
         {placed.map((label, index) => {
           const isPointed = pointed === label.id;
           const elbowX = label.side === "left" ? label.labelX + 2 : label.labelX - 2;

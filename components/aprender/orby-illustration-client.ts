@@ -30,6 +30,8 @@ export async function createOrbyTeachingIllustration(input: {
   persist?: boolean;
   /** Paint the image's backdrop in this board colour so it looks drawn on the board. */
   boardColor?: [number, number, number];
+  /** Realistic class style: a full scene keeps its whole frame (no backdrop removal). */
+  mode?: "scene" | "specimen";
 }): Promise<OrbyGeneratedIllustration> {
   const generatedResponse = await fetch("/api/orby/generate-image", {
     method: "POST",
@@ -44,6 +46,7 @@ export async function createOrbyTeachingIllustration(input: {
       context: input.context ?? "",
       ...(input.scene ? { scene: input.scene, labels: input.labels ?? [] } : {}),
       ...(input.fast ? { fast: true, source: "omegax-class" } : {}),
+      ...(input.mode ? { mode: input.mode } : {}),
     }),
   });
   const generated = await generatedResponse.json().catch(() => ({})) as {
@@ -92,7 +95,9 @@ export async function createOrbyTeachingIllustration(input: {
       const context = canvas.getContext("2d", { willReadFrequently: true });
       if (!context) throw new Error("No se pudo preparar la ilustración.");
       context.drawImage(bitmap, 0, 0);
-      if (input.boardColor) removeBackdrop(context, canvas.width, canvas.height, input.boardColor);
+      // A full scene (a street, a sky, a crowd) has no backdrop to remove:
+      // flood-filling its bright edges would eat the sky or the smoke.
+      if (input.boardColor && input.mode !== "scene") removeBackdrop(context, canvas.width, canvas.height, input.boardColor);
       const blob = await new Promise<Blob>((resolve, reject) => canvas.toBlob(
         (result) => result ? resolve(result) : reject(new Error("No se pudo preparar la ilustración.")),
         "image/png",

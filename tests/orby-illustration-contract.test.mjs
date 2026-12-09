@@ -412,7 +412,7 @@ test("hand-drawn sketches: validated parts, drawn part by part, pointed at", asy
   assert.equal(sketch.parts[1].w, 24, "r becomes a diameter");
   assert.deepEqual([sketch.parts[2].x, sketch.parts[2].y, sketch.parts[2].color], [100, 0, "blue"], "out-of-canvas values are clamped, unknown colors default");
   assert.deepEqual(proto.sanitizeOmegaXAction({ a: "point", target: "s1", part: "nuc" }), { a: "point", target: "s1", part: "nuc" });
-  assert.match(proto.OMEGAX_STREAM_SYSTEM_PROMPT, /DIBUJAS EN CADA BLOQUE \(regla dura\)/);
+  assert.match(proto.OMEGAX_STREAM_SYSTEM_PROMPT, /ILUSTRAS EN CADA BLOQUE \(regla dura\)/);
   // Compact part syntax: a ten-part figure fits in one block.
   const compact = proto.sanitizeOmegaXAction({ a: "sketch", id: "s2", title: "Célula", parts: ["mem|blob|50|38|86|64|blue|fill|Membrana|top", "fl|arrow|10|10|30|40|red|||"] });
   assert.deepEqual(compact.parts[0], { id: "mem", shape: "blob", x: 50, y: 38, w: 86, h: 64, color: "blue", fill: true, label: "Membrana", side: "top" });
@@ -562,7 +562,7 @@ test("Studdy-style images: watercolor plates, shared cache with in-flight dedup,
   assert.match(route, /const pending = illustrationsInFlight\.get\(key\);\n\s+if \(pending\) return pending;/);
   assert.match(route, /illustrationCache\.size > ILLUSTRATION_CACHE_LIMIT/);
   assert.match(css, /@keyframes omx-dissolve/);
-  assert.match(proto.OMEGAX_STREAM_SYSTEM_PROMPT, /ELIGES EL MOTOR según lo que se enseña, como Studdy/);
+  assert.match(proto.OMEGAX_STREAM_SYSTEM_PROMPT, /ILUSTRAS EN CADA BLOQUE \(regla dura\), SIN QUE TE LO PIDAN/);
   const noImages = proto.buildOmegaXTurnPrompt({ topic: "x", title: "x", event: "continue", transcript: "", board: "", imagesAvailable: false });
   assert.match(noImages, /HOY NO HAY CUPO DE IMÁGENES/);
 });

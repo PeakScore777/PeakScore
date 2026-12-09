@@ -181,6 +181,10 @@ export async function createCloudflareEmbeddings(texts: string[], timeoutMs = 25
 const CLOUDFLARE_IMAGE_MODELS = {
   schnell: "@cf/black-forest-labs/flux-1-schnell",
   klein4b: "@cf/black-forest-labs/flux-2-klein-4b",
+  // Higher quality, still inside the free daily allocation, but Cloudflare
+  // bills about 1,364 neurons per image up to 1 MP: only ~5 images a day
+  // under the internal cap. Opt-in through CLOUDFLARE_IMAGE_MODEL=klein9b.
+  klein9b: "@cf/black-forest-labs/flux-2-klein-9b",
 } as const;
 
 export type CloudflareImageModelKey = keyof typeof CLOUDFLARE_IMAGE_MODELS;
@@ -207,9 +211,9 @@ export async function generateWithCloudflareImage(
 
   const { accountId, apiToken } = getConfig();
   let response: Response;
-  if (modelKey === "klein4b") {
-    // Cloudflare requires multipart even for text-only Klein 4B requests.
-    await reserveCloudflareNeurons(180, PEAKSCORE_DAILY_NEURON_LIMIT);
+  if (modelKey === "klein4b" || modelKey === "klein9b") {
+    // Cloudflare requires multipart even for text-only Klein requests.
+    await reserveCloudflareNeurons(modelKey === "klein9b" ? 1_400 : 180, PEAKSCORE_DAILY_NEURON_LIMIT);
     const form = new FormData();
     form.set("prompt", normalized);
     form.set("width", String(Math.min(1024, Math.max(512, Math.round(size.width / 16) * 16))));

@@ -29,10 +29,22 @@ export type OrbyIllustrationElement = {
   label: string;
 };
 
+/**
+ * How the picture is painted:
+ * - "scene": a full, realistic editorial illustration that fills the frame
+ *   (historical events, people, cities, landscapes, laboratories, machines).
+ * - "specimen": a hyper-detailed atlas-style subject (a cell, an organ, an
+ *   organism, an instrument) large on a clean light background so the board
+ *   can label it.
+ * Without a mode the original watercolor plate style is kept (Orby).
+ */
+export type OrbyIllustrationMode = "scene" | "specimen";
+
 export type OrbyIllustrationBrief = {
   /** English, concrete description of the whole composition. */
   scene: string;
   elements: OrbyIllustrationElement[];
+  mode?: OrbyIllustrationMode;
 };
 
 export type OrbyIllustrationLabel = { text: string; region: OrbyIllustrationRegion };
@@ -53,11 +65,33 @@ export const ORBY_ILLUSTRATION_STYLE = [
   "isolated on a plain pure white background with no backdrop, no paper texture, no color wash behind it, no shadow area and no frame",
   "wordless, unlabeled artwork"].join(", ");
 
+/**
+ * Realistic styles for the live class (FLUX.2 Klein follows long, concrete
+ * English descriptions well). Both keep every word out of the pixels.
+ */
+export const ORBY_SCENE_STYLE = [
+  "Highly detailed realistic editorial illustration for a premium history and science textbook, cinematic digital painting with near-photographic realism",
+  "natural human anatomy and proportions, distinct individual faces, hair, hands and period clothing, varied poses",
+  "rich textures and real materials, volumetric light, cast shadows and atmospheric depth",
+  "clear foreground, midground and background with correct perspective",
+  "full-bleed scene that fills the entire frame edge to edge",
+  "no text, no letters, no writing on signs, no logos, no watermark, no border"].join(", ");
+
+export const ORBY_SPECIMEN_STYLE = [
+  "Hyper-detailed realistic scientific illustration like a premium anatomy atlas or biology textbook plate, rendered in 3D with true volume",
+  "realistic tissue, membrane and surface textures, glossy highlights, soft studio lighting with gentle shadows",
+  "anatomically and scientifically accurate structures in correct proportions, cutaway view when internal structures matter",
+  "the subject large and centered, filling most of the frame, on a clean plain light neutral background",
+  "no text, no labels, no letters, no arrows, no watermark, no border"].join(", ");
+
 const MAX_SCENE = 420;
+/** The class model writes a structured scene (subject, setting, planes, light, materials, palette, camera). */
+const MAX_SCENE_RICH = 950;
 const MAX_DESCRIPTION = 150;
 const MAX_LABEL = 28;
 const MAX_ELEMENTS = 6;
 const MAX_PROMPT = 1_100;
+const MAX_PROMPT_RICH = 1_780;
 
 function clean(value: unknown, max: number): string {
   if (typeof value !== "string") return "";
@@ -85,7 +119,8 @@ export function isOrbyIllustrationRegion(value: unknown): value is OrbyIllustrat
 export function sanitizeOrbyIllustrationBrief(value: unknown): OrbyIllustrationBrief | null {
   if (!value || typeof value !== "object" || Array.isArray(value)) return null;
   const raw = value as Record<string, unknown>;
-  const scene = clean(raw.scene, MAX_SCENE);
+  const mode = raw.mode === "scene" || raw.mode === "specimen" ? raw.mode : undefined;
+  const scene = clean(raw.scene, mode ? MAX_SCENE_RICH : MAX_SCENE);
   if (!looksLikeSceneText(scene)) return null;
   const rawElements = Array.isArray(raw.elements) ? raw.elements.slice(0, MAX_ELEMENTS + 2) : [];
   const elements: OrbyIllustrationElement[] = [];
@@ -107,7 +142,7 @@ export function sanitizeOrbyIllustrationBrief(value: unknown): OrbyIllustrationB
     usedLabels.add(label.toLowerCase());
     elements.push({ description, region, label });
   }
-  return { scene, elements };
+  return { scene, elements, ...(mode ? { mode } : {}) };
 }
 
 const REGION_PHRASE: Record<OrbyIllustrationRegion, string> = {
@@ -124,18 +159,20 @@ const REGION_PHRASE: Record<OrbyIllustrationRegion, string> = {
 
 /** Builds the short English prompt actually sent to the diffusion model. */
 export function buildOrbyIllustrationPrompt(brief: OrbyIllustrationBrief): string {
+  const styleText = brief.mode === "scene" ? ORBY_SCENE_STYLE : brief.mode === "specimen" ? ORBY_SPECIMEN_STYLE : ORBY_ILLUSTRATION_STYLE;
+  const limit = brief.mode ? MAX_PROMPT_RICH : MAX_PROMPT;
   const parts: string[] = [brief.scene.replace(/[.\s]+$/, "") + "."];
   if (brief.elements.length) {
     parts.push("Composition: " + brief.elements
       .map((element) => element.description.replace(/[.\s]+$/, "") + " " + REGION_PHRASE[element.region])
       .join("; ") + ".");
   }
-  parts.push(ORBY_ILLUSTRATION_STYLE + ".");
+  parts.push(styleText + ".");
   let prompt = parts.join(" ");
-  if (prompt.length > MAX_PROMPT) {
+  if (prompt.length > limit) {
     // Keep the style suffix intact; trim the composition first.
-    const style = " " + ORBY_ILLUSTRATION_STYLE + ".";
-    prompt = prompt.slice(0, MAX_PROMPT - style.length).replace(/[;,]?\s*\S*$/, "") + "." + style;
+    const style = " " + styleText + ".";
+    prompt = prompt.slice(0, limit - style.length).replace(/[;,]?\s*\S*$/, "") + "." + style;
   }
   return prompt;
 }

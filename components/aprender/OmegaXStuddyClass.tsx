@@ -41,7 +41,7 @@ type BoardElement = {
   group?: string;
   /** A drawing that spans two columns (it gets room to be drawn large). */
   span?: 2;
-  image?: { status: "loading" | "ready" | "failed"; caption: string; src?: string; labels?: OrbyIllustrationLabel[]; anchors?: OmegaXImageLabel[]; pointed?: string };
+  image?: { status: "loading" | "ready" | "failed"; caption: string; src?: string; labels?: OrbyIllustrationLabel[]; anchors?: OmegaXImageLabel[]; pointed?: string; mode?: "scene" | "specimen" };
   /** Precision engine: a function graph or an inclined plane computed in SVG. */
   plot?: Extract<OmegaXAction, { a: "plot" }>;
   incline?: Extract<OmegaXAction, { a: "incline" }>;
@@ -1037,7 +1037,7 @@ export default function OmegaXStuddyClass({
             // Hybrid engine: the painted illustration gets a wide slot (two
             // columns) and its labels are SVG callouts anchored to the parts.
             const anchors = action.labels?.map((label) => ({ ...label })) ?? [];
-            addElement({ id: action.id, kind: "image", image: { status: "loading", caption: action.caption, anchors }, span: reserveWideSlot() });
+            addElement({ id: action.id, kind: "image", image: { status: "loading", caption: action.caption, anchors, mode: action.mode }, span: reserveWideSlot() });
             const elementId = action.id;
             // Each generation is cancellable: ending or restarting the class
             // aborts it, and a result for a drawing no longer on the board is dropped.
@@ -1052,6 +1052,7 @@ export default function OmegaXStuddyClass({
               signal: controller.signal,
               scene: action.scene,
               labels: action.labels,
+              mode: action.mode,
               fast: true,
               persist: false,
               boardColor: [255, 253, 248],
@@ -1699,12 +1700,12 @@ function BoardItem({ element, wideWidth, maxDrawingHeight }: { element: BoardEle
     return (
       <div data-omx-el={element.id} className={"omx-item relative omx-image" + (wideWidth ? " is-wide" : "")} style={wideWidth ? { width: wideWidth, maxWidth: wideWidth } : undefined}>
         {image.status === "loading" ? (
-          <div className="omx-image-loading" aria-label={"Dibujando: " + image.caption}>
+          <div className={"omx-image-loading" + (image.anchors?.length ? "" : " is-full")} aria-label={"Dibujando: " + image.caption}>
             {LOADING_DOTS.map((dot, index) => <span key={index} style={{ left: dot.x + "%", top: dot.y + "%", animationDelay: dot.delay + "ms" }} />)}
           </div>
         ) : (
           // Hybrid: painting + SVG callouts in one container (they move together).
-          <OmegaXAnnotatedImage id={element.id} src={image.src ?? ""} caption={image.caption} pointed={image.pointed}
+          <OmegaXAnnotatedImage id={element.id} src={image.src ?? ""} caption={image.caption} pointed={image.pointed} mode={image.mode}
             labels={image.anchors?.length ? image.anchors : (image.labels ?? []).map((label, index) => ({ id: "l" + (index + 1), text: label.text, region: label.region, part: "" }))} />
         )}
         {circle}

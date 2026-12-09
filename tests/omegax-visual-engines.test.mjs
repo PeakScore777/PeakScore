@@ -123,7 +123,7 @@ test("hybrid image: labels point at the exact part, sit beside the image and nev
 test("class engine wiring: two engines, wide slots, cancellable images, engine rules in the prompt", async () => {
   const engine = (await readFile(new URL("../components/aprender/OmegaXStuddyClass.tsx", import.meta.url), "utf8")).replace(/\r\n?/g, "\n");
   assert.match(engine, /case "plot":\n\s+case "incline":/);
-  assert.match(engine, /kind: "image", image: \{ status: "loading", caption: action\.caption, anchors \}, span: reserveWideSlot\(\)/);
+  assert.match(engine, /kind: "image", image: \{ status: "loading", caption: action\.caption, anchors, mode: action\.mode \}, span: reserveWideSlot\(\)/);
   assert.match(engine, /const controller = new AbortController\(\);/);
   assert.match(engine, /for \(const controller of imageAborts\) controller\.abort\(\);/);
   assert.match(engine, /if \(controller\.signal\.aborted\) return;/, "a stale result never lands on the board");
@@ -131,8 +131,44 @@ test("class engine wiring: two engines, wide slots, cancellable images, engine r
   const route = (await readFile(new URL("../app/api/orby/generate-image/route.ts", import.meta.url), "utf8")).replace(/\r\n?/g, "\n");
   assert.match(route, /generateWithCloudflareImage\(prompt, 4, \{ width: 1024, height: 768 \}\)/);
   const workers = (await readFile(new URL("../lib/ai/cloudflare-workers-ai.ts", import.meta.url), "utf8")).replace(/\r\n?/g, "\n");
-  assert.match(workers, /reserveCloudflareNeurons\(180, PEAKSCORE_DAILY_NEURON_LIMIT\)/, "free daily cap still enforced per image");
+  assert.match(workers, /reserveCloudflareNeurons\(modelKey === "klein9b" \? 1_400 : 180, PEAKSCORE_DAILY_NEURON_LIMIT\)/, "free daily cap still enforced per image");
   assert.match(proto.OMEGAX_STREAM_SYSTEM_PROMPT, /ELIGES EL MOTOR/);
-  assert.match(proto.OMEGAX_STREAM_SYSTEM_PROMPT, /gráficas de funciones → "plot"/);
+  assert.match(proto.OMEGAX_STREAM_SYSTEM_PROMPT, /funciones → "plot"/);
   assert.match(proto.OMEGAX_STREAM_SYSTEM_PROMPT, /las palabras NUNCA van pintadas/);
+});
+
+test("realistic illustrations: scenes are painted, never assembled from shapes", async () => {
+  const illustrationUrl = await load("../lib/ai/orby-illustration.ts");
+  const illustration = await import(illustrationUrl);
+  const bogotazo = "Downtown Bogotá street in April 1948 during riots, an overturned 1940s electric streetcar on wet cobblestones, men in suits and fedoras running, colonial buildings with balconies on fire, thick smoke columns rising into an overcast sky, low street-level wide-angle camera, warm firelight against cool grey daylight, ochre, brick red and charcoal palette, debris and broken glass in the foreground";
+  const scene = illustration.sanitizeOrbyIllustrationBrief({ mode: "scene", scene: bogotazo, elements: [] });
+  assert.equal(scene.mode, "scene");
+  assert.equal(scene.scene, bogotazo, "a rich scene is not truncated to the short limit");
+  const prompt = illustration.buildOrbyIllustrationPrompt(scene);
+  assert.match(prompt, /near-photographic realism/);
+  assert.match(prompt, /fills the entire frame/);
+  assert.doesNotMatch(prompt, /plain pure white background|watercolor/, "no isolated watercolor plate for a historical scene");
+  assert.ok(prompt.length <= 1_780);
+  const specimen = illustration.buildOrbyIllustrationPrompt({ mode: "specimen", scene: "One animal cell as a realistic 3D cutaway with nucleus and mitochondria", elements: [] });
+  assert.match(specimen, /anatomy atlas/);
+  assert.match(specimen, /no text, no labels/);
+  // Orby without a mode keeps its original plate style.
+  assert.match(illustration.buildOrbyIllustrationPrompt({ scene: "A green leaf with veins seen from above", elements: [] }), /watercolor/);
+
+  const image = proto.sanitizeOmegaXAction({ a: "image", id: "esc1", mode: "scene", caption: "Bogotá en llamas", prompt: "Bogotazo", scene: bogotazo });
+  assert.equal(image.mode, "scene");
+  assert.equal(image.scene, bogotazo);
+  assert.equal(proto.sanitizeOmegaXAction({ a: "image", id: "c1", caption: "Célula", prompt: "célula animal", scene: "One animal cell cutaway with nucleus", labels: [{ text: "Núcleo", x: 50, y: 50, part: "nucleus" }] }).mode, "specimen", "labelled subjects default to specimen");
+
+  const client = (await readFile(new URL("../components/aprender/orby-illustration-client.ts", import.meta.url), "utf8")).replace(/\r\n?/g, "\n");
+  assert.match(client, /if \(input\.boardColor && input\.mode !== "scene"\) removeBackdrop/, "a scene keeps its sky and smoke");
+  const route = (await readFile(new URL("../app/api/orby/generate-image/route.ts", import.meta.url), "utf8")).replace(/\r\n?/g, "\n");
+  assert.match(route, /const mode = body\.mode === "scene" \|\| body\.mode === "specimen" \? body\.mode : undefined;/);
+
+  const system = proto.OMEGAX_STREAM_SYSTEM_PROMPT;
+  assert.match(system, /JAMÁS armes una escena real con "sketch"/);
+  assert.match(system, /SOLO para esquemas/);
+  assert.match(system, /Nunca escribas nombres propios de personas reales en la scene/);
+  assert.match(system, /VARIAS MANERAS DE EXPLICAR UNA ESTRUCTURA/);
+  assert.match(proto.buildOmegaXTurnPrompt({ event: "continue", subject: "Sociales", topic: "Bogotazo", lessonSection: "x", imagesAvailable: false, blockIndex: 1 }), /NO se imita con figuras/);
 });

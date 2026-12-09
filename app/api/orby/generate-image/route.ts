@@ -128,7 +128,10 @@ export async function POST(request: Request) {
     // scene in the house style. Labels are drawn by the board, never painted.
     // The live class already writes an English scene and Spanish labels in its
     // own stream: use them directly and skip the extra brief call (~2-4 s).
+    // The live class asks for a realistic full scene or an atlas-style specimen.
+    const mode = body.mode === "scene" || body.mode === "specimen" ? body.mode : undefined;
     let brief: OrbyIllustrationBrief | null = body.scene === undefined ? null : sanitizeOrbyIllustrationBrief({
+      mode,
       scene: body.scene,
       elements: Array.isArray(body.labels)
         // Each label carries its own English "part" so Spanish never reaches the pixels.
@@ -157,6 +160,7 @@ export async function POST(request: Request) {
       });
     }
     if (!brief) brief = buildFallbackOrbyIllustrationBrief(topic, studentPrompt);
+    if (mode && !brief.mode) brief = { ...brief, mode };
     const prompt = buildOrbyIllustrationPrompt(brief);
     const labels = getOrbyIllustrationLabels(brief);
 

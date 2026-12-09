@@ -336,6 +336,76 @@ async function createVideoPoster(videoUrl: string, signal: AbortSignal): Promise
   }
 }
 
+async function cacheGeneratedThumbnail(item: ChannelItem, posterUrl: string) {
+  const { data: claimsData, error: claimsError } = await supabase.auth.getClaims();
+  const ownerId = claimsData?.claims?.sub;
+  if (claimsError || typeof ownerId !== "string" || !ownerId) return;
+
+  const response = await fetch(posterUrl);
+  if (!response.ok) throw new Error("No se pudo preparar la miniatura para guardarla.");
+  const blob = await response.blob();
+  if (!blob.size || blob.size > 2 * 1024 * 1024) {
+    throw new Error("La miniatura generada supera el límite permitido.");
+  }
+
+  const assetId = crypto.randomUUID();
+  const objectPath = ownerId + "/" + item.id + "/thumbnail/" + assetId + ".webp";
+  const file = new File([blob], "miniatura.webp", {
+    type: "image/webp",
+    lastModified: Date.now(),
+  });
+
+  const { error: insertError } = await supabase.from("creator_content_assets").insert({
+    id: assetId,
+    content_id: item.id,
+    owner_id: ownerId,
+    asset_type: "thumbnail",
+    bucket_id: "creator-content",
+    object_path: objectPath,
+    original_filename: "miniatura.webp",
+    mime_type: "image/webp",
+    file_size_bytes: file.size,
+  });
+  if (insertError) throw insertError;
+
+  const { error: reserveError } = await supabase.rpc("reserve_creator_content_upload", {
+    p_asset_id: assetId,
+  });
+  if (reserveError) throw reserveError;
+
+  const { data: signedData, error: signedError } = await supabase.storage
+    .from("creator-content")
+    .createSignedUploadUrl(objectPath);
+  if (signedError || !signedData?.token) {
+    throw signedError ?? new Error("No se pudo reservar la subida de la miniatura.");
+  }
+
+  const { error: uploadError } = await supabase.storage
+    .from("creator-content")
+    .uploadToSignedUrl(objectPath, signedData.token, file);
+  if (uploadError) throw uploadError;
+
+  const { error: completeError } = await supabase.rpc("complete_creator_content_upload", {
+    p_asset_id: assetId,
+  });
+  if (completeError) throw completeError;
+
+  // Only free, public videos get a CDN-readable copy. Premium images remain
+  // private and are served later with a short-lived signed URL.
+  if (item.access_type === "free") {
+    const { error: publicCopyError } = await supabase.storage
+      .from("creator-public-thumbnails")
+      .upload(objectPath, file, {
+        contentType: "image/webp",
+        cacheControl: "31536000",
+        upsert: false,
+      });
+    if (publicCopyError) {
+      console.warn("[CreatorChannelVideos] Private thumbnail saved; CDN copy will retry on next upload.", publicCopyError);
+    }
+  }
+}
+
 function CreatorChannelThumbnail({ item }: { item: ChannelItem }) {
   const containerRef = useRef<HTMLDivElement>(null);
   const [primaryFailed, setPrimaryFailed] = useState(!item.thumbnail_url);

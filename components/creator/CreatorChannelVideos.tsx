@@ -51,6 +51,7 @@ async function loadAllChannelDocuments(ownerId: string) {
       .select("id,folder_id,original_filename,mime_type,file_size_bytes,created_at")
       .eq("owner_id", ownerId)
       .eq("upload_status", "uploaded")
+      .eq("mime_type", "application/pdf")
       .order("created_at", { ascending: false })
       .order("id", { ascending: true })
       .range(offset, offset + batchSize - 1);
@@ -83,11 +84,11 @@ function PdfDocumentCover({
     }
 
     let cancelled = false;
-    let loadingTask: { destroy: () => Promise<void> } | null = null;
+    let destroyLoadingTask: (() => Promise<void>) | null = null;
     let observer: IntersectionObserver | null = null;
 
     const renderCover = async () => {
-      if (cancelled || coverState === "loading" || coverUrl) return;
+      if (cancelled) return;
       setCoverState("loading");
 
       try {
@@ -106,19 +107,23 @@ function PdfDocumentCover({
         ).toString();
 
         const task = pdfjs.getDocument({ data: bytes });
-        loadingTask = {
-          destroy: () => task.destroy().catch(() => undefined),
+        let destroyPromise: Promise<void> | null = null;
+        destroyLoadingTask = () => {
+          if (!destroyPromise) {
+            destroyPromise = task.destroy().catch(() => undefined);
+          }
+          return destroyPromise;
         };
-        const document = await task.promise;
+        const pdfDocument = await task.promise;
         if (cancelled) return;
 
-        const page = await document.getPage(1);
+        const page = await pdfDocument.getPage(1);
         if (cancelled) return;
 
         const baseViewport = page.getViewport({ scale: 1 });
         const scale = Math.min(0.46, 260 / baseViewport.width);
         const viewport = page.getViewport({ scale });
-        const canvas = document.createElement("canvas");
+        const canvas = window.document.createElement("canvas");
         const context = canvas.getContext("2d", { alpha: false });
         if (!context) throw new Error("No se pudo preparar la portada.");
 
@@ -147,7 +152,7 @@ function PdfDocumentCover({
           setCoverState("error");
         }
       } finally {
-        await loadingTask?.destroy();
+        await destroyLoadingTask?.();
       }
     };
 
@@ -171,10 +176,8 @@ function PdfDocumentCover({
         URL.revokeObjectURL(objectUrlRef.current);
         objectUrlRef.current = null;
       }
-      void loadingTask?.destroy();
+      void destroyLoadingTask?.();
     };
-    // cover state is intentionally excluded: the first visible render is a one-shot task.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [file.id, file.mime_type]);
 
   return (

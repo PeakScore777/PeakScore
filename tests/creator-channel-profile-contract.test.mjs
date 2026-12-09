@@ -112,4 +112,16 @@ test("los botones administran vídeos y material desde la lista de publicaciones
   assert.match(manager, /requestAnimationFrame\(\(\) => \{/);
   assert.match(videos, /requestAnimationFrame\(\(\) => \{/);
   assert.match(profile, /<Image[\s\S]*?profile\?\.profile_banner_url/);
+  assert.match(profile, /group\/banner relative block/);
+  assert.match(profile, /onClick=\{\(event\) => openAssetMenu\(event, "banner"\)\}/);
+  assert.match(profile, /group-hover\/banner:opacity-100/);
+  assert.match(profile, /Opciones del banner/);
+  assert.match(manager, /filter !== "material" && \([\s\S]*?Contenido del canal/);
+  assert.match(manager, /filter === "material" \? "mt-0" : "mt-7"/);
+  assert.match(manager, /filter !== "material" && \([\s\S]*?overflow-x-auto/);
+  assert.doesNotMatch(manager, /"No encontramos contenido"/);
+  assert.match(drive, /Ruta de la carpeta actual/);
+  assert.match(drive, /selectedFolderPath \|\| "Mi unidad"/);
+  assert.match(drive, /ml-auto flex shrink-0 items-center/);
+  assert.match(drive, /Subir documentos/);
 });

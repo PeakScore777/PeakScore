@@ -172,3 +172,30 @@ test("realistic illustrations: scenes are painted, never assembled from shapes",
   assert.match(system, /VARIAS MANERAS DE EXPLICAR UNA ESTRUCTURA/);
   assert.match(proto.buildOmegaXTurnPrompt({ event: "continue", subject: "Sociales", topic: "Bogotazo", lessonSection: "x", imagesAvailable: false, blockIndex: 1 }), /NO se imita con figuras/);
 });
+
+test("root fixes from the Bogotazo video: no fake figures, draw on request, never writing in silence", async () => {
+  // A 'pressure cooker' made of a box, a triangle and a circle is replaced by a real illustration.
+  assert.equal(proto.omegaXSketchNeedsRealImage([{ shape: "rect" }, { shape: "triangle" }, { shape: "circle" }]), true);
+  assert.equal(proto.omegaXSketchNeedsRealImage([{ shape: "blob" }, { shape: "heart" }]), true);
+  // Schematics stay as SVG: forces with arrows, atoms, division stages, connectors.
+  assert.equal(proto.omegaXSketchNeedsRealImage([{ shape: "rect" }, { shape: "arrow" }]), false);
+  assert.equal(proto.omegaXSketchNeedsRealImage([{ shape: "atom" }]), false);
+  assert.equal(proto.omegaXSketchNeedsRealImage([{ shape: "prophase" }, { shape: "metaphase" }]), false);
+  assert.equal(proto.omegaXSketchNeedsRealImage([{ shape: "ovum" }, { shape: "circle", from: "a", to: "b" }]), false);
+
+  for (const ask of ["dibújalo", "Dibuja eso", "muéstrame cómo se veía Bogotá", "quiero ver la célula", "grafica la parábola", "hazme una imagen"]) assert.equal(proto.isOmegaXDrawRequest(ask), true, ask);
+  for (const other of ["qué es una asonada", "sapa", "no entiendo"]) assert.equal(proto.isOmegaXDrawRequest(other), false, other);
+  assert.equal(proto.omegaXImageModeFor("el corazón humano"), "specimen");
+  assert.equal(proto.omegaXImageModeFor("una olla a presión en la Bogotá de 1948"), "scene");
+
+  const turn = proto.buildOmegaXTurnPrompt({ event: "student", message: "dibújalo", topic: "Bogotazo", title: "Bogotazo", transcript: "", board: "" });
+  assert.match(turn, /PIDIÓ VERLO DIBUJADO/);
+  assert.match(proto.OMEGAX_STREAM_SYSTEM_PROMPT, /NUNCA ESCRIBES CALLADA/);
+  assert.match(proto.OMEGAX_STREAM_SYSTEM_PROMPT, /metáfora .*"image" scene/);
+
+  const engine = (await readFile(new URL("../components/aprender/OmegaXStuddyClass.tsx", import.meta.url), "utf8")).replace(/\r\n?/g, "\n");
+  assert.match(engine, /if \(isNewSketch && omegaXSketchNeedsRealImage\(action\.parts\)\)/);
+  assert.match(engine, /block:draw-request-fallback/);
+  assert.match(engine, /if \(speechIdleRef\.current && !inQuestion\)/);
+  assert.match(engine, /queueRef\.current\.unshift\(line, action\)/, "the next line starts and the note is written during it");
+});

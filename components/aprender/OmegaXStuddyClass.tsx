@@ -21,7 +21,7 @@ import { OmegaXIncline, OmegaXPlot } from "@/components/aprender/OmegaXPrecise";
 import { OmegaXAnnotatedImage } from "@/components/aprender/OmegaXAnnotatedImage";
 import { OmegaXLiveVoice, type OmegaXLiveLine } from "@/components/aprender/omegax-live-voice";
 import { pauseOmegaXAudio, playPcmStream, resumeOmegaXAudio, unlockOmegaXAudio } from "@/components/aprender/omegax-pcm-player";
-import { createOmegaXLineParser, type OmegaXAction, type OmegaXClassEvent, type OmegaXColor, type OmegaXImageLabel, type OmegaXMarkColor, type OmegaXWriteStyle } from "@/lib/ai/omegax-stream-protocol";
+import { createOmegaXLineParser, isOmegaXDrawRequest, omegaXImageModeFor, omegaXSketchNeedsRealImage, type OmegaXAction, type OmegaXClassEvent, type OmegaXColor, type OmegaXImageLabel, type OmegaXMarkColor, type OmegaXWriteStyle } from "@/lib/ai/omegax-stream-protocol";
 import type { OrbyIllustrationLabel } from "@/lib/ai/orby-illustration";
 
 const subscribeNever = () => () => {};
@@ -260,6 +260,11 @@ export default function OmegaXStuddyClass({
   const naturalVoiceCooldownRef = useRef(0);
   const currentAudioRef = useRef<HTMLAudioElement | null>(null);
   const lastSpeechRef = useRef<Promise<void>>(Promise.resolve());
+  /** True when the teacher is not speaking (the last line finished). */
+  const speechIdleRef = useRef(true);
+  /** Sketch ids seen while parsing, and those replaced by a real illustration. */
+  const parsedSketchIdsRef = useRef(new Set<string>());
+  const convertedSketchIdsRef = useRef(new Set<string>());
   // Gemini Live reads the lesson (the voice the student knows from Live).
   /**
    * One fresh Live session per line (pre-connected, one waiting in reserve).
@@ -694,6 +699,7 @@ export default function OmegaXStuddyClass({
       // applies each distinct action once.
       const seen = new Set<string>();
       let delivered = 0;
+      let visualDelivered = false;
       timing("block:response", { event, blockIndex: blockIndexRef.current, ms: Math.round(performance.now() - requestStarted) });
       const parser = createOmegaXLineParser((action) => {
         if (generation !== generationRef.current) return;
@@ -716,6 +722,30 @@ export default function OmegaXStuddyClass({
           }
           recentLinesRef.current = [...recentLinesRef.current, spoken].slice(-24);
         }
+        // Figures pretending to be a real thing (a city, a pot, an organ made
+        // of boxes and circles) never reach the board: the same moment gets a
+        // generated illustration instead. Schematics (arrows, atoms, circuits,
+        // division stages) stay as SVG.
+        if (action.a === "sketch") {
+          if (convertedSketchIdsRef.current.has(action.id)) return;
+          const isNewSketch = !parsedSketchIdsRef.current.has(action.id);
+          parsedSketchIdsRef.current.add(action.id);
+          if (isNewSketch && omegaXSketchNeedsRealImage(action.parts)) {
+            convertedSketchIdsRef.current.add(action.id);
+            timing("sketch:replaced-by-image", { id: action.id });
+            if (imagesExhaustedRef.current) return;
+            const names = action.parts.map((part) => part.label).filter(Boolean).join(", ");
+            action = {
+              a: "image",
+              id: action.id,
+              caption: action.title,
+              prompt: (action.title + (names ? " (" + names + ")" : "") + ". Tema: " + topic).slice(0, 400),
+              mode: omegaXImageModeFor(action.title + " " + names + " " + topic),
+            };
+          }
+        }
+        if ((action.a === "point" || action.a === "connect" || action.a === "erase") && convertedSketchIdsRef.current.has(action.target)) return;
+        if (action.a === "image" || action.a === "plot" || action.a === "incline") visualDelivered = true;
         delivered += 1;
         if (action.a === "say" || action.a === "ask") prefetchVoice(action, action.text);
         queueRef.current.push(action);
@@ -738,6 +768,21 @@ export default function OmegaXStuddyClass({
         parser.push(chunk);
       }
       parser.end();
+      // The student asked to SEE it and the reply drew nothing: the class
+      // generates the illustration itself, right after the reply's first line.
+      if (event === "student" && message && isOmegaXDrawRequest(message) && !visualDelivered && !imagesExhaustedRef.current && generation === generationRef.current) {
+        const request: OmegaXAction = {
+          a: "image",
+          id: "req" + Date.now().toString(36),
+          caption: topic.slice(0, 70),
+          prompt: (message + ". Tema: " + topic).slice(0, 400),
+          mode: omegaXImageModeFor(message + " " + topic),
+        };
+        const firstSay = queueRef.current.findIndex((item) => item.a === "say");
+        queueRef.current.splice(firstSay >= 0 ? firstSay + 1 : 0, 0, request);
+        timing("block:draw-request-fallback", {});
+        wake();
+      }
       // Actions already reached the board: asking again would teach the same
       // part twice (and answer the student twice). Only an empty block retries.
       if (providerError && delivered > 0) providerError = "";
@@ -852,6 +897,7 @@ export default function OmegaXStuddyClass({
     const alive = () => !stoppedRef.current && runIdRef.current === runId;
     void requestBlock("start");
     lastSpeechRef.current = Promise.resolve();
+    speechIdleRef.current = true;
     // Warm the first voice session while the title is being written.
     {
       const first = OmegaXLiveVoice.connect();
@@ -865,6 +911,11 @@ export default function OmegaXStuddyClass({
       tick();
     });
 
+    const trackSpeech = (speech: Promise<void>) => {
+      lastSpeechRef.current = speech;
+      speechIdleRef.current = false;
+      void speech.then(() => { if (lastSpeechRef.current === speech) speechIdleRef.current = true; });
+    };
     const run = async () => {
       // The title writes itself while the first block and the voice are already
       // being prepared, so the class starts speaking right after it lands.
@@ -904,7 +955,7 @@ export default function OmegaXStuddyClass({
                 if (generation !== generationRef.current) break;
               }
             }
-            lastSpeechRef.current = speak(action.text, audioCacheRef.current.get(action));
+            trackSpeech(speak(action.text, audioCacheRef.current.get(action)));
             // Ask for the next block early so there is no silence between blocks.
             const remainingSpeech = queueRef.current.filter((item) => item.a === "say" || item.a === "ask").length;
             if (remainingSpeech <= 1 && !streamOpenRef.current && !awaitingAnswerRef.current && !queueRef.current.some((item) => item.a === "ask")) {
@@ -917,7 +968,7 @@ export default function OmegaXStuddyClass({
             await lastWriteRef.current;
             if (generation !== generationRef.current) break;
             awaitingAnswerRef.current = action.text;
-            lastSpeechRef.current = speak(action.text, audioCacheRef.current.get(action));
+            trackSpeech(speak(action.text, audioCacheRef.current.get(action)));
             await lastSpeechRef.current;
             if (generation !== generationRef.current) break;
             clearAnswerTimer();
@@ -966,6 +1017,30 @@ export default function OmegaXStuddyClass({
             await speechStartedRef.current;
             await lastWriteRef.current;
             if (generation !== generationRef.current) break;
+            // NEVER WRITING IN SILENCE: a note is written while the teacher
+            // talks. If her voice already stopped and another line is coming,
+            // that line starts first and the note is written during it (a
+            // Saber 11 question's text and options are the only exception).
+            const inQuestion = Boolean(questionGroupRef.current) || /pregunta|texto\s+(para|de)\s+(leer|lectura)|lee\s+el\s+texto/i.test(action.text);
+            if (speechIdleRef.current && !inQuestion) {
+              // The next spoken line (a question ends the turn: never pulled ahead).
+              const findNextSay = () => {
+                const index = queueRef.current.findIndex((item) => item.a === "say" || item.a === "ask");
+                return index >= 0 && queueRef.current[index].a === "say" ? index : -1;
+              };
+              let nextSay = findNextSay();
+              for (let waited = 0; nextSay < 0 && streamOpenRef.current && waited < 1_500; waited += 150) {
+                await waitForBoard(150, generation);
+                nextSay = findNextSay();
+              }
+              if (generation !== generationRef.current) break;
+              if (nextSay >= 0) {
+                const [line] = queueRef.current.splice(nextSay, 1);
+                queueRef.current.unshift(line, action);
+                timing("board:write-waits-for-voice", {});
+                break;
+              }
+            }
             if (!firstTheoryLoggedRef.current) { firstTheoryLoggedRef.current = true; timing("board:first-theory", {}); }
             // The question's heading opens the group; the "ask" closes it.
             // A question set shares one group with its text, so the options are
@@ -1373,6 +1448,9 @@ export default function OmegaXStuddyClass({
     circledConceptsRef.current.clear();
     questionGroupRef.current = null;
     copyReadyAtRef.current = 0;
+    speechIdleRef.current = true;
+    parsedSketchIdsRef.current.clear();
+    convertedSketchIdsRef.current.clear();
     blockIndexRef.current = 0;
     failuresRef.current = 0;
     lastWriteRef.current = Promise.resolve();

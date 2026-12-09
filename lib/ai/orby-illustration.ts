@@ -200,6 +200,7 @@ export const ORBY_ILLUSTRATION_BRIEF_SYSTEM_PROMPT = [
   "Return ONLY JSON: {\"scene\": string, \"elements\": [{\"description\": string, \"region\": string, \"label\": string}]}.",
   "scene: one concrete English sentence (max 60 words) describing exactly what is drawn — the real object, organism, mechanism or historical scene, its state and arrangement. Name concrete visual parts (for mitosis: 'one round cell pinching in the middle into two daughter cells, X-shaped purple chromosomes pulled apart by thin spindle fibers'). Never mention text, labels, letters, numbers, arrows with words, diagrams of words, charts or infographics.",
   "elements: 0 to 6 visible components the board will label. Each one gets its own distinct region from: top-left, top, top-right, left, center, right, bottom-left, bottom, bottom-right. Spread them so labels do not collide; the main subject is center. description is English (max 20 words) and must match the scene. label is the exact Spanish scientific term with correct accents, max 3 words (e.g. 'Membrana celular', 'Cromosomas', 'Huso mitótico').",
+  "Never write the name of a real person in scene: describe them by era, age, clothing, gesture and place.",
   "Be scientifically accurate. Only include structures that truly exist in that context (no chloroplasts in animal cells, no nucleus in bacteria). If the concept is abstract (a statistic, a reading skill, an equation), describe a simple concrete visual metaphor and return elements as [].",
 ].join("\n");
 

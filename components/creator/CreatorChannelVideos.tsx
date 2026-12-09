@@ -1115,41 +1115,43 @@ export default function CreatorChannelVideos() {
               {documents.length > 0 && (
                 <section aria-label="Material gratuito">
                   <h2 className="mb-4 text-base font-extrabold text-[#eef2ee]">Gratuitos</h2>
-                  <div className="relative grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
+                  <ChannelCarousel
+                    label="Material gratuito"
+                    hasMore={materialPageCount > materialPage}
+                    loadingMore={documentPageLoading}
+                    onLoadMore={() => {
+                      setDocumentPageLoading(true);
+                      setMaterialPage((page) => page + 1);
+                    }}
+                  >
                     {pageDocuments.map((file) => (
-                      <PdfDocumentCover key={file.id} file={file} onOpen={() => setActiveDocument(file)} />
+                      <div key={file.id} className="w-[calc((100%-12px)/2)] shrink-0 snap-start sm:w-[calc((100%-24px)/3)] xl:w-[calc((100%-48px)/5)]">
+                        <PdfDocumentCover file={file} onOpen={() => setActiveDocument(file)} />
+                      </div>
                     ))}
-                    {materialPageCount > materialPage && (
-                      <ChannelNextCard
-                        label="Ver más documentos gratuitos"
-                        onClick={() => {
-                          setDocumentLoading(true);
-                          setMaterialPage((page) => page + 1);
-                        }}
-                      />
-                    )}
-                  </div>
+                  </ChannelCarousel>
                 </section>
               )}
 
               {premiumMaterials.length > 0 && (
                 <section aria-label="Material Premium">
                   <h2 className="mb-4 text-base font-extrabold text-[#eef2ee]">Premium</h2>
-                  <div className="relative grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
+                  <ChannelCarousel
+                    label="Material Premium"
+                    hasMore={premiumMaterialPageCount > premiumMaterialPage}
+                    loadingMore={premiumMaterialPageLoading}
+                    onLoadMore={() => {
+                      setPremiumMaterialError("");
+                      setPremiumMaterialPageLoading(true);
+                      setPremiumMaterialPage((page) => page + 1);
+                    }}
+                  >
                     {premiumMaterials.map((item) => (
-                      <ChannelPublishedMaterialCard key={item.id} item={item} />
+                      <div key={item.id} className="w-[calc((100%-12px)/2)] shrink-0 snap-start sm:w-[calc((100%-24px)/3)] xl:w-[calc((100%-48px)/5)]">
+                        <ChannelPublishedMaterialCard item={item} />
+                      </div>
                     ))}
-                    {premiumMaterialPageCount > premiumMaterialPage && (
-                      <ChannelNextCard
-                        label="Ver más materiales Premium"
-                        onClick={() => {
-                          setPremiumMaterialError("");
-                          setPremiumMaterialLoading(true);
-                          setPremiumMaterialPage((page) => page + 1);
-                        }}
-                      />
-                    )}
-                  </div>
+                  </ChannelCarousel>
                 </section>
               )}
 
@@ -1186,23 +1188,21 @@ export default function CreatorChannelVideos() {
                 {visibleItems.length > 0 && (
                   <section aria-label="Vídeos gratuitos">
                     <h2 className="mb-4 text-base font-extrabold text-[#eef2ee]">Gratuitos</h2>
-                    <div className="relative grid grid-cols-2 gap-x-3 gap-y-5 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
+                    <ChannelCarousel
+                      label="Vídeos gratuitos"
+                      hasMore={contentPageCount > contentPage}
+                      loadingMore={contentPageLoading}
+                      onLoadMore={() => {
+                        setContentPageLoading(true);
+                        setContentPage((page) => page + 1);
+                      }}
+                    >
                       {visibleItems.map((item) => (
-                        <Link key={item.id} href={"/explorador/" + item.id} className="group block min-w-0">
+                        <Link key={item.id} href={"/explorador/" + item.id} className="group block w-[calc((100%-12px)/2)] shrink-0 snap-start sm:w-[calc((100%-24px)/3)] xl:w-[calc((100%-48px)/5)]">
                           <CreatorChannelThumbnail item={item} />
                         </Link>
                       ))}
-                      {contentPageCount > contentPage && (
-                        <ChannelNextCard
-                          label="Ver más videos gratuitos"
-                          onClick={() => {
-                            setLoading(true);
-                            setContentLoadingCount(Math.min(ITEMS_PER_CAROUSEL_PAGE, Math.max(0, contentTotal - contentPage * ITEMS_PER_CAROUSEL_PAGE)));
-                            setContentPage((page) => page + 1);
-                          }}
-                        />
-                      )}
-                    </div>
+                    </ChannelCarousel>
                   </section>
                 )}
               </>
@@ -1231,24 +1231,22 @@ export default function CreatorChannelVideos() {
                 {visiblePremiumItems.length > 0 && (
                   <section aria-label="Vídeos Premium">
                     <h2 className="mb-4 text-base font-extrabold text-[#eef2ee]">Premium</h2>
-                    <div className="relative grid grid-cols-2 gap-x-3 gap-y-5 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
+                    <ChannelCarousel
+                      label="Vídeos Premium"
+                      hasMore={premiumContentPageCount > premiumContentPage}
+                      loadingMore={premiumContentPageLoading}
+                      onLoadMore={() => {
+                        setPremiumContentError("");
+                        setPremiumContentPageLoading(true);
+                        setPremiumContentPage((page) => page + 1);
+                      }}
+                    >
                       {visiblePremiumItems.map((item) => (
-                        <Link key={item.id} href={"/explorador/" + item.id} className="group block min-w-0">
+                        <Link key={item.id} href={"/explorador/" + item.id} className="group block w-[calc((100%-12px)/2)] shrink-0 snap-start sm:w-[calc((100%-24px)/3)] xl:w-[calc((100%-48px)/5)]">
                           <CreatorChannelThumbnail item={item} />
                         </Link>
                       ))}
-                      {premiumContentPageCount > premiumContentPage && (
-                        <ChannelNextCard
-                          label="Ver más videos Premium"
-                          onClick={() => {
-                            setPremiumContentError("");
-                            setPremiumContentLoading(true);
-                            setPremiumContentLoadingCount(Math.min(ITEMS_PER_CAROUSEL_PAGE, Math.max(0, premiumContentTotal - premiumContentPage * ITEMS_PER_CAROUSEL_PAGE)));
-                            setPremiumContentPage((page) => page + 1);
-                          }}
-                        />
-                      )}
-                    </div>
+                    </ChannelCarousel>
                   </section>
                 )}
               </>

@@ -275,7 +275,7 @@ export default function CreatorTeacherProfile() {
   const assetBusy = Boolean(uploadingAsset || deletingAsset);
 
   return (
-    <section className="mb-8 overflow-hidden rounded-[24px] border border-[#2d2d2d] bg-[#0c0c0c]" aria-labelledby="creator-teacher-profile-title">
+    <section className="mt-[10px] mb-8 overflow-hidden rounded-[24px] border border-[#2d2d2d] bg-[#0c0c0c]" aria-labelledby="creator-teacher-profile-title">
       <div
         className="relative aspect-[5/1] min-h-[118px] max-h-[245px] w-full cursor-context-menu overflow-hidden bg-[radial-gradient(ellipse_at_50%_0%,#303030_0%,#171717_48%,#090909_100%)] sm:aspect-[6/1]"
         onContextMenu={(event) => openAssetMenu(event, "banner")}

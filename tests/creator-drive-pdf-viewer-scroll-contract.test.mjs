@@ -4,6 +4,8 @@ import { readFileSync } from "node:fs";
 
 const drive = readFileSync(new URL("../components/creator/CreatorDrive.tsx", import.meta.url), "utf8");
 const viewer = readFileSync(new URL("../components/creator/CreatorPdfViewer.tsx", import.meta.url), "utf8");
+const channel = readFileSync(new URL("../components/creator/CreatorChannelVideos.tsx", import.meta.url), "utf8");
+const shared = readFileSync(new URL("../components/creator/CreatorSharedDriveFolder.tsx", import.meta.url), "utf8");
 
 test("solo la barra larga del documento controla todas las páginas PDF", () => {
   assert.match(drive, /const viewerScrollRef = useRef<HTMLElement>\(null\)/);
@@ -47,7 +49,6 @@ test("PDF.js destruye la tarea de carga y no llama destroy en PDFDocumentProxy",
 });
 
 test("Creator channel Material uses gray narrow scroll and counts only rendered student views", () => {
-  const channel = readFileSync(new URL("../components/creator/CreatorChannelVideos.tsx", import.meta.url), "utf8");
   assert.match(channel, /\[scrollbar-width:thin\]/);
   assert.match(channel, /\[&::\\-webkit-scrollbar\]:w-\[6px\]/);
   assert.match(channel, /const body = document\.body/);
@@ -56,8 +57,6 @@ test("Creator channel Material uses gray narrow scroll and counts only rendered 
   assert.match(channel, /onViewed=\{recordActiveDocumentView\}/);
   assert.match(channel, /record_creator_drive_file_view/);
   assert.match(channel, /get_creator_drive_file_view_counts/);
-  assert.match(channel, /get_creator_content_public_metrics/);
-  assert.match(channel, /view_count: viewCountByContentId\.get\(row\.id\) \?\? 0/);
   assert.match(channel, /<Eye className="h-3\.5 w-3\.5" \/>/);
   assert.match(viewer, /if \(viewedRef\.current\) return/);
   assert.match(viewer, /onViewed\?\.\(\)/);

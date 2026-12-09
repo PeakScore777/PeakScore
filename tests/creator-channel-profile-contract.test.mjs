@@ -67,14 +67,11 @@ test("las imágenes se suben y eliminan mediante endpoints autenticados y del us
 test("el canal muestra contenido y portadas reales de documentos del Drive en Material", () => {
   assert.match(channel, /CreatorTeacherProfile/);
   assert.match(channel, /CreatorChannelVideos/);
-  assert.match(channel, /CommunitySaturnLoader label="Cargando perfil\.\.\."/);
-  assert.match(channel, /minimumLoaderMs = 450/);
-  assert.match(channel, /maximumLoaderMs = 2500/);
-  assert.match(page, /setTimeout\(\(\) => resolve\(null\), 2350\)/);
-  assert.match(page, /Promise\.race\(\[loadCreatorProfile\(\), timeout\]\)/);
-  assert.match(page, /remainingMinimumLoaderMs/);
-  assert.match(page, /remainingMaximumLoaderMs/);
-  assert.match(read("../app/profesor/loading.tsx"), /CommunitySaturnLoader label="Cargando perfil\.\.\."/);
+  assert.doesNotMatch(channel, /CommunitySaturnLoader|minimumLoaderMs|maximumLoaderMs/);
+  assert.match(page, /supabase\.auth\.getClaims\(\)/);
+  assert.match(page, /AbortSignal\.timeout\(1800\)/);
+  assert.doesNotMatch(page, /supabase\.auth\.getUser\(\)|Promise\.race|2350/);
+  assert.match(read("../app/profesor/loading.tsx"), /animate-pulse/);
   assert.match(profile, /initialProfile: CreatorTeacherProfileData \| null/);
   assert.match(profile, /useState<TeacherProfile \| null>\(initialProfile\)/);
   assert.match(page, /Promise\.all\(\[/);
@@ -113,7 +110,7 @@ test("el canal muestra contenido y portadas reales de documentos del Drive en Ma
   assert.match(videos, /signal: abortController\.signal/);
   assert.match(videos, /ITEMS_PER_CAROUSEL_PAGE = 5/);
   assert.match(videos, /CAROUSEL_ARROW_THRESHOLD = ITEMS_PER_CAROUSEL_PAGE/);
-  assert.match(videos, /total > CAROUSEL_ARROW_THRESHOLD \? Math\.ceil\(total \/ ITEMS_PER_CAROUSEL_PAGE\) : 1/);
+  assert.match(videos, /const hasNextPage = fetchedRows\.length > ITEMS_PER_CAROUSEL_PAGE/);
   assert.match(videos, /\.eq\("access_type", accessType\)/);
   assert.match(videos, /Gratuitos/);
   assert.match(videos, /<h2 className="mb-4 text-base font-extrabold text-\[#eef2ee\]">Gratuitos<\/h2>/);
@@ -130,7 +127,7 @@ test("el canal muestra contenido y portadas reales de documentos del Drive en Ma
   assert.match(videos, /createSignedUrls\(thumbnailPaths, 60 \* 60\)/);
   assert.match(videos, /thumbnail_fallback_url/);
   assert.match(videos, /preview_video_url/);
-  assert.match(videos, /creator_content_chapters/);
+  assert.doesNotMatch(videos, /from\("creator_content_chapters"\)/);
   assert.doesNotMatch(videos, /if \(thumbnailPathByContent\.has\(row\.id\)\) continue/);
   assert.match(videos, /"course_video"/);
   assert.match(videos, /createVideoPoster/);
@@ -148,9 +145,9 @@ test("el canal muestra contenido y portadas reales de documentos del Drive en Ma
   assert.match(videos, /\{item\.subject\}/);
   assert.match(videos, /\{item\.title\}/);
   assert.doesNotMatch(videos, /Los materiales públicos aparecerán aquí/);
-  assert.match(videos, /const typedMetrics = \(metricRows \?\? \[\]\) as Array<\{/);
+  assert.doesNotMatch(videos, /get_creator_content_public_metrics/);
   assert.match(videos, /content_id: string/);
-  assert.ok(videos.includes("view_count: number | string | null"));
+  assert.match(videos, /view_count: 0/);
   assert.match(videos, /\/explorador\//);
   assert.match(videos, /\.eq\("access_type", accessType\)/);
   assert.match(videos, /function ChannelPublishedMaterialCard/);

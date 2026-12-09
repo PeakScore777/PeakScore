@@ -127,7 +127,9 @@ test("los botones administran vídeos y material desde la lista de publicaciones
   assert.match(profile, /group-hover\/banner:opacity-100/);
   assert.match(profile, /Opciones del banner/);
   assert.match(manager, /filter !== "material" && \([\s\S]*?Contenido del canal/);
-  assert.match(manager, /filter === "material" \? "mt-0" : "mt-7"/);
+  assert.match(manager, /filter === "material" && \([\s\S]*?<CreatorDrive \/>/);
+  assert.match(manager, /if \(initialFilter === "material"\)/);
+  assert.match(manager, /className="mt-7 border-b border-\[#343937\]"/);
   assert.match(manager, /filter !== "material" && \([\s\S]*?overflow-x-auto/);
   assert.doesNotMatch(manager, /"No encontramos contenido"/);
   assert.match(drive, /Ruta de la carpeta actual/);

@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useRef, useState, type ChangeEvent, type KeyboardEvent, type MouseEvent, type PointerEvent as ReactPointerEvent } from "react";
 import { Check, LoaderCircle, Pencil, Smile, X } from "lucide-react";
 import { supabase } from "@/lib/supabase/browser";
+import { withTimeout } from "@/lib/utils/with-timeout";
 
 export type CreatorTeacherProfileData = {
   full_name: string | null;
@@ -102,12 +103,15 @@ export default function CreatorTeacherProfile({
         const userId = claimsData?.claims?.sub;
         if (claimsError || typeof userId !== "string" || !userId) return;
 
-        const { data: profileRow } = await supabase
-          .from("profiles")
-          .select("full_name,email,avatar_url,profile_banner_url,profile_bio,created_at")
-          .eq("id", userId)
-          .maybeSingle()
-          .abortSignal(AbortSignal.timeout(1200));
+        const { data: profileRow } = await withTimeout(
+          supabase
+            .from("profiles")
+            .select("full_name,email,avatar_url,profile_banner_url,profile_bio,created_at")
+            .eq("id", userId)
+            .maybeSingle(),
+          1200,
+          "La consulta del perfil tardó demasiado.",
+        );
 
         if (cancelled || !profileRow) return;
         setProfile({

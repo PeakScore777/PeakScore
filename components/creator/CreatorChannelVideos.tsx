@@ -87,6 +87,7 @@ function PdfDocumentCover({
         if (cancelled || timedOut) return;
 
         const pdfjs = await import("pdfjs-dist");
+        if (cancelled || timedOut || abortController.signal.aborted) return;
         pdfjs.GlobalWorkerOptions.workerSrc = new URL(
           "pdfjs-dist/build/pdf.worker.min.mjs",
           import.meta.url,
@@ -335,6 +336,7 @@ function CreatorChannelThumbnail({ item }: { item: ChannelItem }) {
   const [imageLoaded, setImageLoaded] = useState(false);
   const generatedPosterRef = useRef<string | null>(null);
   const thumbnailTimedOutRef = useRef(false);
+  const imageLoadedRef = useRef(false);
   const thumbnailDeadlineRef = useRef<number | null>(null);
   const thumbnailTimerRef = useRef<number | null>(null);
   const posterAbortRef = useRef<AbortController | null>(null);
@@ -342,21 +344,22 @@ function CreatorChannelThumbnail({ item }: { item: ChannelItem }) {
   const hasImage = Boolean(imageUrl) && !fallbackFailed;
   const displayedImageUrl = hasImage ? imageUrl : generatedPosterUrl;
 
-  const resolveThumbnailLoad = () => {
+  const resolveThumbnailLoad = useCallback(() => {
     if (thumbnailTimedOutRef.current) return;
+    imageLoadedRef.current = true;
     setImageLoaded(true);
     if (thumbnailTimerRef.current !== null) {
       window.clearTimeout(thumbnailTimerRef.current);
       thumbnailTimerRef.current = null;
     }
-  };
+  }, []);
 
   useEffect(() => {
     let observer: IntersectionObserver | null = null;
     let disposed = false;
 
     const startThumbnailDeadline = () => {
-      if (disposed || thumbnailDeadlineRef.current !== null) return;
+      if (disposed || imageLoadedRef.current || thumbnailTimedOutRef.current || thumbnailDeadlineRef.current !== null) return;
       const deadline = Date.now() + 2500;
       thumbnailDeadlineRef.current = deadline;
       setThumbnailVisible(true);
@@ -446,6 +449,7 @@ function CreatorChannelThumbnail({ item }: { item: ChannelItem }) {
     fallbackFailed,
     thumbnailVisible,
     thumbnailTimedOut,
+    resolveThumbnailLoad,
   ]);
 
   return (

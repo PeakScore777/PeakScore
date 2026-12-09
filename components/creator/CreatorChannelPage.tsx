@@ -12,21 +12,26 @@ export default function CreatorChannelPage({
   initialProfile,
   initialStats,
   initialError,
+  minimumLoaderMs = 450,
+  maximumLoaderMs = 2500,
 }: {
   initialProfile: CreatorTeacherProfileData | null;
   initialStats: CreatorTeacherStats;
   initialError?: string;
+  minimumLoaderMs?: number;
+  maximumLoaderMs?: number;
 }) {
-  const [minimumLoaderElapsed, setMinimumLoaderElapsed] = useState(false);
+  const [minimumLoaderElapsed, setMinimumLoaderElapsed] = useState(minimumLoaderMs <= 0);
 
   useEffect(() => {
-    const minimumTimer = window.setTimeout(() => setMinimumLoaderElapsed(true), 450);
-    const maximumTimer = window.setTimeout(() => setMinimumLoaderElapsed(true), 2500);
+    if (minimumLoaderMs <= 0 && maximumLoaderMs <= 0) return;
+    const minimumTimer = window.setTimeout(() => setMinimumLoaderElapsed(true), minimumLoaderMs);
+    const maximumTimer = window.setTimeout(() => setMinimumLoaderElapsed(true), maximumLoaderMs);
     return () => {
       window.clearTimeout(minimumTimer);
       window.clearTimeout(maximumTimer);
     };
-  }, []);
+  }, [minimumLoaderMs, maximumLoaderMs]);
 
   return (
     <main className="relative min-h-[calc(100dvh-76px)] bg-[#080808] px-4 py-5 text-[#f1f3f1] sm:px-7 lg:px-9 lg:py-7" aria-busy={!minimumLoaderElapsed}>

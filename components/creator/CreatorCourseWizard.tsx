@@ -945,25 +945,37 @@ export default function CreatorCourseWizard({
     });
     if (completeError) throw completeError;
 
-    // Duplicate only the lightweight thumbnail into the public CDN bucket.
-    // The original object remains in the private creator-content bucket.
-    if (kind === "thumbnail") {
-      const { data: publicUpload, error: publicUploadError } = await supabase.storage
-        .from("creator-public-thumbnails")
-        .upload(path, file, {
-          contentType: mimeType,
-          cacheControl: "31536000",
-          upsert: false,
-        });
-      if (publicUploadError) {
-        throw new Error("La miniatura se subió, pero no se pudo preparar su versión rápida para el Explorador.");
-      }
-      if (!publicUpload?.path) {
-        throw new Error("No se confirmó la copia pública de la miniatura.");
-      }
-    }
-
     return assetId;
+  }
+
+  async function publishThumbnailToCatalogue(userId: string, contentId: string) {
+    const { data: assets, error: assetError } = await supabase
+      .from("creator_content_assets")
+      .select("object_path,mime_type")
+      .eq("content_id", contentId)
+      .eq("owner_id", userId)
+      .eq("asset_type", "thumbnail")
+      .eq("upload_status", "uploaded")
+      .order("created_at", { ascending: false })
+      .limit(1);
+
+    if (assetError) throw assetError;
+    const asset = assets?.[0];
+    if (!asset?.object_path) return;
+
+    const { data: imageFile, error: downloadError } = await supabase.storage
+      .from("creator-content")
+      .download(asset.object_path);
+    if (downloadError || !imageFile) throw downloadError ?? new Error("No se pudo leer la miniatura privada.");
+
+    const { error: publicUploadError } = await supabase.storage
+      .from("creator-public-thumbnails")
+      .upload(asset.object_path, imageFile, {
+        contentType: asset.mime_type || imageFile.type || "image/webp",
+        cacheControl: "31536000",
+        upsert: true,
+      });
+    if (publicUploadError) throw publicUploadError;
   }
 
   async function submitContent(intent: "normal" | "premium_draft" | "premium_review" = "normal") {
@@ -984,6 +996,7 @@ export default function CreatorCourseWizard({
     setUploadProgress(0);
 
     let contentId = "";
+    let uploadedThumbnailAssetId: string | null = null;
     let generatedThumbnailFile: File | null = null;
     try {
       const { data: userData, error: userError } = await supabase.auth.getUser();
@@ -1081,7 +1094,7 @@ export default function CreatorCourseWizard({
       const thumbnailToUpload = thumbnailFile ?? generatedThumbnailFile;
       if (thumbnailToUpload) {
         setUploadStage("Subiendo miniatura del curso");
-        await uploadAsset({
+        uploadedThumbnailAssetId = await uploadAsset({
           userId,
           accessToken,
           contentId,
@@ -1120,6 +1133,19 @@ export default function CreatorCourseWizard({
           setSubmitMessage("Publicación programada para " + releaseLabel + ". Se activará en el siguiente ciclo automático; puede tardar unos minutos después de la hora elegida.");
         } else if (status === "published") {
           setPublishedStatus("published");
+          if (
+            uploadedThumbnailAssetId
+            && access === "free"
+            && submissionVisibility === "public"
+          ) {
+            setUploadStage("Preparando miniatura del Explorador");
+            try {
+              await publishThumbnailToCatalogue(userId, contentId);
+            } catch {
+              // Publication must stay successful if the independent image CDN has a temporary issue.
+              setSubmitMessage("Tu contenido se publicó. La miniatura rápida no pudo prepararse; puedes volver a guardar la portada desde Creator Studio.");
+            }
+          }
           if (visibility === "unlisted") {
             setPublishedContentUrl(window.location.origin + "/explorador/" + contentId);
           }

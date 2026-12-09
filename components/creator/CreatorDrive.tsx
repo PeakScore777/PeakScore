@@ -336,7 +336,6 @@ export default function CreatorDrive() {
     setSelectedFolderId(folderId);
     setOpenMenuFolderId(null);
     setFolderMenuPosition(null);
-    setFolderMenuPosition(null);
   }
 
   function openCreateFolder(parentId: string | null) {
@@ -1069,7 +1068,7 @@ export default function CreatorDrive() {
                     <span className="text-xs text-[#aeb7b0]">{formatDate(folder.created_at)}</span>
                     <span className="text-right text-xs text-[#aeb7b0]">—</span>
                     <div className="relative flex items-center justify-end">
-                      <button type="button" onClick={() => setOpenMenuFolderId((current) => current === folder.id ? null : folder.id)} aria-label={"Opciones de " + folder.name} className={"inline-flex size-8 items-center justify-center rounded-md text-[#aeb7b0] transition hover:bg-white/[.08] hover:text-white " + (openMenuFolderId === folder.id ? "opacity-100" : "opacity-0 group-hover:opacity-100")}>
+                      <button type="button" onClick={(event) => toggleFolderMenu(folder.id, event.currentTarget)} aria-label={"Opciones de " + folder.name} className={"inline-flex size-8 items-center justify-center rounded-md text-[#aeb7b0] transition hover:bg-white/[.08] hover:text-white " + (openMenuFolderId === folder.id ? "opacity-100" : "opacity-0 group-hover:opacity-100")}>
                         <MoreHorizontal className="h-4 w-4" />
                       </button>
                       {renderFolderMenu(folder)}

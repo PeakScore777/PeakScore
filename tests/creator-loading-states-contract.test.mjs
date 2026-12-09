@@ -70,13 +70,12 @@ test("las miniaturas de video y los PDFs terminan su estado de carga en un máxi
 });
 
 test("Material no simula tarjetas mientras consulta: muestra un solo loader y luego exactamente los PDFs reales", () => {
-  assert.match(creatorVideos, /mode === "material" \\? \\(\\s\\[\\s\\S\\]*?documentLoading \\|\\| premiumMaterialLoading \\? \\(\\s\\[\\s\\S\\]*?<ModularCubeLoader \\/>/);
+  assert.match(creatorVideos, /mode === "material" \? \([\s\S]*?documentLoading \|\| premiumMaterialLoading \? \([\s\S]*?<ModularCubeLoader \/>/);
   assert.doesNotMatch(creatorVideos, /Cargando portadas de documentos/);
   assert.match(creatorVideos, /pageDocuments\.map\(\(file\)/);
 });
 
 test("Creator no muestra un cubo global mientras espera el conteo real de videos", () => {
-  assert.match(creatorVideos, /contentLoadingCount !== null && contentLoadingCount > 0 \?/);
   assert.match(creatorVideos, /Array\.from\(\{ length: contentLoadingCount \}/);
   assert.match(creatorVideos, /contentLoadingCount !== null && contentLoadingCount > 0 \?/);
   assert.doesNotMatch(

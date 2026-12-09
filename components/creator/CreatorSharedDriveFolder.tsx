@@ -41,7 +41,7 @@ export default function CreatorSharedDriveFolder({ folder, childrenFolders, file
     }).catch((error) => {
       console.warn("[CreatorSharedDriveFolder] Could not record rendered PDF view.", error);
     });
-  }, [viewerFile?.id]);
+  }, [viewerFile]);
 
   useEffect(() => {
     if (!viewerFile) return;

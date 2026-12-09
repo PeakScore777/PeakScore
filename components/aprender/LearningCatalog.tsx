@@ -18,8 +18,8 @@ export default function LearningCatalog() {
               ¿Qué quieres aprender hoy?
             </h1>
             <p className="mt-3 max-w-2xl text-sm leading-6 text-[#4d6d50] sm:text-base sm:leading-7">
-              Escoge cómo quieres estudiar. Puedes tomar una clase con OmegaX,
-              practicar inglés o descubrir videos por materia.
+              Toma una clase con OmegaX o practica inglés paso a paso.
+              Tus cursos y videos están en Mira y aprende, dentro del menú Aprende.
             </p>
           </div>
         </header>
@@ -83,8 +83,6 @@ export default function LearningCatalog() {
 
           </div>
         </section>
-
-        <LearningExplorerSection />
 
       </div>
     </main>
@@ -403,7 +401,7 @@ function ExplorerThumbnailSkeleton() {
   );
 }
 
-function LearningExplorerSection() {
+export function LearningExplorerSection() {
   const [activeSubject, setActiveSubject] = useState<(typeof EXPLORER_SUBJECTS)[number]>("Todos");
   const [items, setItems] = useState<ExplorerCardItem[]>([]);
   const [loading, setLoading] = useState(true);
@@ -595,7 +593,7 @@ function LearningExplorerSection() {
           sizes="(min-width: 640px) 64px, 56px"
           className="h-14 w-14 shrink-0 object-contain sm:h-16 sm:w-16"
         />
-        <span className="-ml-2">Explorador</span>
+        <span className="-ml-2">Cursos y materiales</span>
       </h2>
 
       <div

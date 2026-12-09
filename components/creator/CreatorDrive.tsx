@@ -696,9 +696,17 @@ export default function CreatorDrive() {
             ? "PDF firmado: se conserva el original (" + formatSize(preparedFile.size) + ")."
             : optimizationReason === "interactive_form"
               ? "Formulario rellenable: se conserva el original (" + formatSize(preparedFile.size) + ")."
-              : "Ya estaba optimizado: se conserva " + formatSize(preparedFile.size) + " sin perder calidad.";
+              : optimizationReason === "optimization_failed"
+                ? "No se pudo optimizar con seguridad; se conserva el original (" + formatSize(preparedFile.size) + ")."
+                : "Ya estaba optimizado: se conserva " + formatSize(preparedFile.size) + " sin perder calidad.";
         setUploadCompressionSummary(compressionSummary);
-        setUploadStage(savingsBytes > 0 ? "Compresión sin pérdida completada" : "Revisión y compresión completadas");
+        setUploadStage(
+          savingsBytes > 0
+            ? "Compresión sin pérdida completada"
+            : optimizationReason === "optimization_failed"
+              ? "Se conserva el PDF original"
+              : "PDF revisado y optimizado"
+        );
         setUploadProgress(compressionSummary);
 
         if (uploadCancelledRef.current) {

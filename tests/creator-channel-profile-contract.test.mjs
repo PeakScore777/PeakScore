@@ -123,6 +123,7 @@ test("los botones administran vídeos y material desde la lista de publicaciones
   assert.match(profile, /href="\/profesor\/contenido\?tipo=course"/);
   assert.match(profile, /href="\/profesor\/contenido\?tipo=material"/);
   assert.match(managerPage, /tipo === "material" \? "material" : tipo === "course" \? "course" : "all"/);
+  assert.match(managerPage, /key=\{tipo \?\? "all"\}/);
   assert.doesNotMatch(drive, /<h2[^>]*>Biblioteca de documentos<\/h2>/);
   assert.doesNotMatch(channel, /CreatorDrive/);
   assert.match(manager, /filter === "material" && \([\s\S]*?<CreatorDrive \/>/);

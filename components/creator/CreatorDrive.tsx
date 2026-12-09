@@ -697,8 +697,10 @@ export default function CreatorDrive() {
             : optimizationReason === "interactive_form"
               ? "Formulario rellenable: se conserva el original (" + formatSize(preparedFile.size) + ")."
               : optimizationReason === "color_managed"
-                ? "PDF con perfil de color/PDF-A: se conserva el original (" + formatSize(preparedFile.size) + ")."
-                : optimizationReason === "optimization_failed"
+                ? "PDF con perfil de color/CMYK/PDF-A: se conserva el original (" + formatSize(preparedFile.size) + ")."
+                : optimizationReason === "tagged_document"
+                  ? "PDF accesible/etiquetado: se conserva el original (" + formatSize(preparedFile.size) + ")."
+                  : optimizationReason === "optimization_failed"
                   ? "No se pudo optimizar con seguridad; se conserva el original (" + formatSize(preparedFile.size) + ")."
                   : "Ya estaba optimizado: se conserva " + formatSize(preparedFile.size) + " sin perder calidad.";
         setUploadCompressionSummary(compressionSummary);

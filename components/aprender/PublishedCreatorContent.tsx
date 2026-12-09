@@ -370,14 +370,14 @@ function CreatorVideoPlayer({
               {formatVideoDuration(currentTime)} / {formatVideoDuration(duration)}
             </span>
             <button type="button" onClick={() => skip(-10)} aria-label="Retroceder 10 segundos"
-              className="relative flex size-8 shrink-0 items-center justify-center rounded-full text-white transition-colors hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70 sm:size-9">
-              <RotateCcw className="size-[26px] sm:size-[28px]" strokeWidth={2.4} />
-              <span className="pointer-events-none absolute inset-0 flex items-center justify-center pt-px text-[11px] font-black tracking-tight">10</span>
+              className="relative flex size-9 shrink-0 items-center justify-center rounded-full text-white transition-colors hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70 sm:size-10">
+              <RotateCcw className="size-[30px] sm:size-[32px]" strokeWidth={2.2} />
+              <span className="pointer-events-none absolute inset-x-0 top-1/2 z-10 -translate-y-1/2 text-center text-[10px] font-extrabold leading-none tracking-tight sm:text-[11px]">10</span>
             </button>
             <button type="button" onClick={() => skip(10)} aria-label="Adelantar 10 segundos"
               className="relative flex size-9 shrink-0 items-center justify-center rounded-full text-white transition-colors hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70 sm:size-10">
-              <RotateCw className="size-[26px] sm:size-[28px]" strokeWidth={2.4} />
-              <span className="pointer-events-none absolute inset-0 flex items-center justify-center pt-px text-[11px] font-black tracking-tight">10</span>
+              <RotateCw className="size-[30px] sm:size-[32px]" strokeWidth={2.2} />
+              <span className="pointer-events-none absolute inset-x-0 top-1/2 z-10 -translate-y-1/2 text-center text-[10px] font-extrabold leading-none tracking-tight sm:text-[11px]">10</span>
             </button>
           </div>
 

@@ -46,3 +46,31 @@ test("Creator muestra Saturno mientras el servidor termina de cargar todos los d
   assert.match(creatorProfile, /initialProfile: CreatorTeacherProfileData \| null/);
   assert.match(creatorProfile, /useState<TeacherProfile \| null>\(initialProfile\)/);
 });
+
+const creatorVideos = read("../components/creator/CreatorChannelVideos.tsx");
+
+test("Creator videos use the modular color cube and only show loading cards for real videos", () => {
+  assert.match(creatorVideos, /ModularCubeLoader/);
+  assert.match(creatorVideos, /const \[contentLoadingCount, setContentLoadingCount\] = useState\(0\)/);
+  assert.match(creatorVideos, /const currentVideoCount = totalFreeVideos > CAROUSEL_ARROW_THRESHOLD/);
+  assert.match(creatorVideos, /setContentLoadingCount\(currentVideoCount\)/);
+  assert.match(creatorVideos, /Array\.from\(\{ length: contentLoadingCount \}/);
+  assert.doesNotMatch(creatorVideos, /\[0, 1, 2, 3, 4\]\.map\(\(key\) => \([\s\S]*?Cargando vídeos/);
+  assert.match(creatorVideos, /contentTotal - contentPage \* ITEMS_PER_CAROUSEL_PAGE/);
+});
+
+test("las miniaturas de video y los PDFs terminan su estado de carga en un máximo de 2,5 segundos", () => {
+  assert.match(creatorVideos, /thumbnailDeadlineRef\.current = deadline/);
+  assert.match(creatorVideos, /Date\.now\(\) \+ 2500/);
+  assert.match(creatorVideos, /thumbnailTimerRef\.current = window\.setTimeout\(\(\) => \{[\s\S]*?setThumbnailTimedOut\(true\)[\s\S]*?\}, 2500\)/);
+  assert.match(creatorVideos, /function waitForVideoEvent\([\s\S]*?signal: AbortSignal[\s\S]*?deadline: number/);
+  assert.match(creatorVideos, /async function createVideoPoster\(videoUrl: string, signal: AbortSignal, deadline: number\)/);
+  assert.match(creatorVideos, /timeoutId = window\.setTimeout\(\(\) => \{[\s\S]*?setCoverState\("error"\)[\s\S]*?\}, 2500\)/);
+  assert.match(creatorVideos, /abortController\.abort\(\)/);
+});
+
+test("Material no simula tarjetas mientras consulta: muestra un solo loader y luego exactamente los PDFs reales", () => {
+  assert.match(creatorVideos, /mode === "material" \? \([\s\S]*?documentLoading \? \([\s\S]*?<ModularCubeLoader \/>/);
+  assert.doesNotMatch(creatorVideos, /Cargando portadas de documentos/);
+  assert.match(creatorVideos, /pageDocuments\.map\(\(file\)/);
+});

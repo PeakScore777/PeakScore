@@ -2,8 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
-import { ArrowLeft, BookOpen, Bot, Check, LoaderCircle, MessageSquare, Plus, Send, ShieldCheck, Sparkles, Trash2, UploadCloud, Play } from "lucide-react";
-import { clearOrbyPendingDocumentId, getOrbyPendingDocumentId, uploadOrbyPdfResumable } from "@/lib/supabase/orby-resumable-upload";
+import { ArrowLeft, BookOpen, Bot, Check, LoaderCircle, MessageSquare, Send, ShieldCheck, Sparkles, Trash2, Play } from "lucide-react";
 
 type KnowledgeDocument = {
   id: string; title: string; original_name: string; subject: string; topic: string;
@@ -160,11 +159,8 @@ export default function OrbyKnowledgeStudio() {
   const [messages,setMessages] = useState<ChatMessage[]>([]);
   const [hasOlderMessages,setHasOlderMessages] = useState(false);
   const [loadingOlder,setLoadingOlder] = useState(false);
-  const [file,setFile] = useState<File|null>(null);
   const [draft,setDraft] = useState("");
   const [loading,setLoading] = useState(false);
-  const [uploading,setUploading] = useState(false);
-  const [uploadProgress,setUploadProgress] = useState(0);
   const [enrichingDocument,setEnrichingDocument] = useState<string|null>(null);
   const [error,setError] = useState("");
   const [notice,setNotice] = useState("");
@@ -342,100 +338,6 @@ export default function OrbyKnowledgeStudio() {
     }
   }
 
-  async function uploadDocument(event:React.FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (!file) return;
-    if (file.size < 1 || file.size > 50_000_000) {
-      setError("El PDF debe pesar como máximo 50 MB.");
-      return;
-    }
-    if (file.type !== "application/pdf" || !file.name.toLowerCase().endsWith(".pdf")) {
-      setError("Selecciona un archivo PDF válido.");
-      return;
-    }
-
-    setUploading(true);
-    setError("");
-    setNotice("");
-    try {
-      const signResponse = await fetch("/api/admin/orby/knowledge/upload-url", {
-        method: "POST",
-        credentials: "same-origin",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          fileName: file.name,
-          documentId: getOrbyPendingDocumentId(file),
-          size: file.size,
-          contentType: file.type,
-        }),
-      });
-      const signed = await signResponse.json().catch(() => ({}));
-      if (!signResponse.ok || !signed.path || !signed.token || !signed.documentId || !signed.tusEndpoint || !signed.bucketName) {
-        throw new Error(signed.error || "No se pudo preparar la subida privada.");
-      }
-
-      setUploadProgress(0);
-      const uploaded = await uploadOrbyPdfResumable({
-        endpoint: signed.tusEndpoint,
-        token: signed.token,
-        apiKey: process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ?? "",
-        bucketName: signed.bucketName,
-        objectName: signed.path,
-        file,
-        onProgress: (uploadedBytes, totalBytes) => {
-          setUploadProgress(totalBytes > 0 ? Math.min(100, Math.round(uploadedBytes * 100 / totalBytes)) : 0);
-        },
-      });
-
-      const finalizeResponse = await fetch("/api/admin/orby/knowledge", {
-        method: "POST",
-        credentials: "same-origin",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          documentId: uploaded.documentId,
-          fileName: file.name,
-        }),
-      });
-      const payload = await finalizeResponse.json().catch(() => ({}));
-      if (!finalizeResponse.ok) {
-        throw new Error(payload.error || "El PDF se subió, pero no se pudo registrar en la biblioteca.");
-      }
-
-      clearOrbyPendingDocumentId(file);
-      setFile(null);
-      setUploadProgress(0);
-      const input = document.getElementById("orby-knowledge-file") as HTMLInputElement | null;
-      if (input) input.value = "";
-
-      // The upload action also starts one real worker cycle. If another
-      // document is older in the shared FIFO queue, it continues first.
-      const kickoffResponse = await fetch("/api/admin/orby/knowledge/automation/run", {
-        method: "POST",
-        credentials: "same-origin",
-        headers: { "Content-Type": "application/json" },
-        body: "{}",
-      });
-      const kickoff = await kickoffResponse.json().catch(() => ({}));
-      const uploadMessage = payload.message || "PDF guardado y añadido a la cola de Orby.";
-      if (kickoffResponse.ok && kickoff.state === "failed") {
-        setError(kickoff.message || "El PDF quedó guardado, pero el primer ciclo requiere reintento.");
-        setNotice(uploadMessage);
-      } else if (kickoffResponse.ok && kickoff.state !== "idle") {
-        setNotice(uploadMessage + " Primer ciclo iniciado: " + (kickoff.message || "Orby comenzó el procesamiento de la cola."));
-      } else if (kickoffResponse.status === 409) {
-        setNotice(uploadMessage + " Orby ya está ocupado; el documento quedó en cola y continuará cuando se libere el trabajador.");
-      } else {
-        setNotice(uploadMessage + " El documento quedó en cola; continuará cuando el trabajador esté disponible.");
-      }
-      await loadAll();
-    } catch (e) {
-      setError(e instanceof Error ? e.message : "No se pudo cargar el material.");
-    } finally {
-      setUploading(false);
-      setUploadProgress(0);
-    }
-  }
-
   async function runKnowledgeBatch() {
     if (manualProcessing) return;
     setManualProcessing(true);
@@ -554,16 +456,10 @@ export default function OrbyKnowledgeStudio() {
       {notice&&<div role="status" className="mb-4 rounded-xl border border-emerald-500/25 bg-emerald-500/10 px-4 py-3 text-sm text-emerald-200">{notice}</div>}
       <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1.05fr)_minmax(440px,.95fr)]">
         <section className="rounded-2xl border border-white/10 bg-[#11161c] p-5 sm:p-6">
-          <div className="mb-5 flex items-center justify-between gap-3"><div><p className="text-[10px] font-bold uppercase tracking-[.18em] text-orange-400">01 / KNOWLEDGE BASE</p><h2 className="mt-2 text-xl font-semibold">Material de referencia</h2><p className="mt-1 text-xs text-slate-400">PDFs privados · clasificación transversal automática · publicación manual</p></div><BookOpen className="h-6 w-6 text-orange-400"/></div>
-          <form onSubmit={uploadDocument} className="space-y-3 rounded-xl border border-white/10 bg-black/20 p-4">
-            <label className="block text-xs font-semibold text-slate-300">Archivo PDF (máximo 50 MB · carga reanudable)</label>
-            <label htmlFor="orby-knowledge-file" className="flex cursor-pointer items-center gap-3 rounded-lg border border-dashed border-white/15 bg-white/[0.025] p-4 transition hover:border-orange-400/45 hover:bg-orange-500/[0.04]"><UploadCloud className="h-5 w-5 shrink-0 text-orange-400"/><span className="min-w-0"><span className="block truncate text-xs font-medium text-white">{file?file.name:"Seleccionar documento PDF"}</span><span className="mt-1 block text-[10px] text-slate-500">{file?(file.size/1024/1024).toFixed(2)+" MB":"PDF de hasta 50 MB. Orby analiza texto, imágenes, tablas y páginas escaneadas."}</span></span><input id="orby-knowledge-file" type="file" accept="application/pdf,.pdf" className="sr-only" onChange={e=>setFile(e.target.files?.[0]??null)}/></label>
-            <div className="rounded-lg border border-orange-500/15 bg-orange-500/[0.05] px-3 py-3">
-              <p className="text-xs font-semibold text-orange-200">Clasificación automática</p>
-              <p className="mt-1 text-[10px] leading-5 text-slate-400">Orby guardará el PDF como material transversal de preparación Saber 11. El título se toma del nombre del archivo; no necesitas asignar materia ni tema.</p>
-            </div>
-            <button disabled={!file||uploading} className="inline-flex h-10 w-full items-center justify-center gap-2 rounded-lg bg-orange-500 px-4 text-xs font-bold text-[#1a1008] transition hover:bg-orange-400 disabled:cursor-not-allowed disabled:opacity-40">{uploading?<><LoaderCircle className="h-4 w-4 animate-spin"/> Subiendo PDF… {uploadProgress}%</>:<><Plus className="h-4 w-4"/> Subir a Orby y aprender</>}</button>
-          </form>
+          <div className="mb-5 flex items-center justify-between gap-3"><div><p className="text-[10px] font-bold uppercase tracking-[.18em] text-orange-400">01 / KNOWLEDGE BASE</p><h2 className="mt-2 text-xl font-semibold">Material de referencia</h2><p className="mt-1 text-xs text-slate-400">Conocimiento académico procesado · consulta y gestión</p></div><BookOpen className="h-6 w-6 text-orange-400"/></div>
+          <div className="rounded-xl border border-white/10 bg-black/20 p-4 text-xs leading-5 text-slate-400">
+            La carga de PDFs se retiró. Esta biblioteca conserva el conocimiento que ya fue procesado para consulta y administración.
+          </div>
           <section className="mt-4 rounded-xl border border-white/10 bg-black/20 p-4">
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div>

@@ -20,7 +20,7 @@ test("Creator Drive usa qpdf-compress en modo lossless", () => {
 
 test("el original se conserva cuando el resultado no pesa menos", () => {
   assert.match(inspector, /candidateBytes\.byteLength\s*>=\s*input\.byteLength/);
-  assert.match(inspector, /unchangedResult\(input, pageCount, "already_optimized"\)/);
+  assert.match(inspector, /unchangedResult\(input, pageCount, "no_savings"\)/);
   assert.match(inspector, /const savingsBytes = input\.byteLength - candidateBytes\.byteLength/);
 });
 
@@ -52,7 +52,7 @@ test("la API informa los bytes originales y el ahorro real", () => {
 test("el panel distingue una reducción real de un PDF ya optimizado", () => {
   assert.match(client, /X-PDF-Savings-Percent/);
   assert.match(client, /X-PDF-Optimization-Reason/);
-  assert.match(client, /Ya estaba optimizado/);
+  assert.match(client, /No hubo ahorro sin pérdida/);
   assert.match(client, /No se pudo optimizar con seguridad/);
   assert.match(client, /perfil de color\/CMYK\/PDF-A/);
   assert.match(client, /PDF accesible\/etiquetado/);

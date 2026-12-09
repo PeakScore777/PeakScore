@@ -2,7 +2,6 @@
 
 import CreatorTeacherProfile from "./CreatorTeacherProfile";
 import CreatorChannelVideos from "./CreatorChannelVideos";
-import CreatorDrive from "./CreatorDrive";
 
 export default function CreatorChannelPage() {
   return (
@@ -10,9 +9,6 @@ export default function CreatorChannelPage() {
       <div className="mx-auto max-w-[1440px]">
         <CreatorTeacherProfile />
         <CreatorChannelVideos />
-        <section className="mt-10 border-t border-[#292929] pt-8">
-          <CreatorDrive />
-        </section>
       </div>
     </main>
   );

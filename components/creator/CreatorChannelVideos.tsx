@@ -714,6 +714,7 @@ export default function CreatorChannelVideos() {
             </div>
           ) : (
             <>
+              <h2 className="mb-4 text-base font-extrabold text-[#eef2ee]">Gratuitos</h2>
               <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
                 {pageDocuments.map((file) => (
                   <PdfDocumentCover key={file.id} file={file} onOpen={() => setActiveDocument(file)} />
@@ -740,8 +741,7 @@ export default function CreatorChannelVideos() {
         ) : (
           <div className="space-y-4">
             <header>
-              <h2 className="text-base font-extrabold text-[#eef2ee]">Videos</h2>
-              <p className="mt-1 text-xs text-[#919a93]">Gratuitos</p>
+              <h2 className="text-base font-extrabold text-[#eef2ee]">Gratuitos</h2>
             </header>
             <div className="grid grid-cols-2 gap-x-3 gap-y-5 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
               {visibleItems.map((item) => (

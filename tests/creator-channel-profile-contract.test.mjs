@@ -62,6 +62,7 @@ test("la página del canal muestra vídeos recientes y populares por visualizaci
   assert.match(videos, /Contenido/);
   assert.doesNotMatch(videos, /Más recientes/);
   assert.doesNotMatch(videos, /visualizaciones ·/);
+  assert.match(videos, /role="group"/);
   assert.match(videos, /onPointerEnter=\{startVideoPreview\}/);
   assert.match(videos, /type="range"/);
   assert.doesNotMatch(videos, /group-hover\/thumbnail:scale/);

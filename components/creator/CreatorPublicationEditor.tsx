@@ -351,7 +351,6 @@ export default function CreatorPublicationEditor({ item, onClose, onSaved }: Pro
         item.publication_status === "published"
         && item.access_type === "free"
         && visibility === "public"
-        && item.visibility !== "public"
       ) {
         nextThumbnailPreview = await ensureExistingThumbnailInPublicCdn(userData.user.id);
       }

@@ -47,3 +47,36 @@ revoke all on function private.creator_comment_parent_is_valid(uuid, uuid)
   from public, anon, authenticated;
 grant execute on function private.creator_comment_parent_is_valid(uuid, uuid)
   to authenticated;
+
+-- A reply to a hidden parent must also be invisible to ordinary viewers,
+-- including direct comment queries and the public video's comment count.
+drop policy if exists creator_content_comments_read
+  on public.creator_content_comments;
+
+create policy creator_content_comments_read
+on public.creator_content_comments
+for select
+to authenticated
+using (
+  exists (
+    select 1
+    from public.creator_contents content
+    where content.id = creator_content_comments.content_id
+      and (
+        content.owner_id = (select auth.uid())
+        or (
+          content.publication_status = 'published'
+          and content.access_type = 'free'
+          and content.visibility in ('public', 'unlisted')
+          and creator_content_comments.is_hidden = false
+          and (
+            creator_content_comments.parent_id is null
+            or private.creator_comment_parent_is_valid(
+              creator_content_comments.content_id,
+              creator_content_comments.parent_id
+            )
+          )
+        )
+      )
+  )
+);

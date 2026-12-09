@@ -47,13 +47,15 @@ type CreatorContentAccess = "free" | "premium";
 const ITEMS_PER_CAROUSEL_PAGE = 5;
 const CAROUSEL_ARROW_THRESHOLD = ITEMS_PER_CAROUSEL_PAGE;
 
-function ChannelNextCard({ label, onClick, className }: { label: string; onClick: () => void; className: string }) {
+function ChannelNextCard({ label, onClick }: { label: string; onClick: () => void }) {
   return (
-    <button type="button" onClick={onClick} aria-label={label} className={className}>
-      <span className="flex size-12 items-center justify-center rounded-full border border-[#454545] bg-[#1c1c1c] text-[#eef2ee] transition group-hover:bg-[#292929] group-hover:text-white">
-        <ChevronRight className="h-6 w-6" strokeWidth={2.5} />
-      </span>
-      <span className="text-xs font-semibold text-[#b8c0b9]">Ver más</span>
+    <button
+      type="button"
+      onClick={onClick}
+      aria-label={label}
+      className="absolute right-0 top-1/2 z-20 flex size-12 -translate-y-1/2 items-center justify-center rounded-full border border-[#454545] bg-[#1c1c1c] text-[#eef2ee] shadow-[0_4px_18px_rgba(0,0,0,0.45)] transition hover:bg-[#292929] hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#888888]"
+    >
+      <ChevronRight className="h-6 w-6" strokeWidth={2.5} />
     </button>
   );
 }
@@ -1025,7 +1027,7 @@ export default function CreatorChannelVideos() {
               {documents.length > 0 && (
                 <section aria-label="Material gratuito">
                   <h2 className="mb-4 text-base font-extrabold text-[#eef2ee]">Gratuitos</h2>
-                  <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
+                  <div className="relative grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
                     {pageDocuments.map((file) => (
                       <PdfDocumentCover key={file.id} file={file} onOpen={() => setActiveDocument(file)} />
                     ))}
@@ -1036,7 +1038,6 @@ export default function CreatorChannelVideos() {
                           setDocumentLoading(true);
                           setMaterialPage((page) => page + 1);
                         }}
-                        className="group flex min-h-[225px] flex-col items-center justify-center gap-3 rounded-xl border border-[#303030] bg-[#111111] transition hover:border-[#5a5a5a] hover:bg-[#171717] xl:min-h-[250px] 2xl:min-h-[285px]"
                       />
                     )}
                   </div>
@@ -1046,7 +1047,7 @@ export default function CreatorChannelVideos() {
               {premiumMaterials.length > 0 && (
                 <section aria-label="Material Premium">
                   <h2 className="mb-4 text-base font-extrabold text-[#eef2ee]">Premium</h2>
-                  <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
+                  <div className="relative grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
                     {premiumMaterials.map((item) => (
                       <ChannelPublishedMaterialCard key={item.id} item={item} />
                     ))}
@@ -1058,7 +1059,6 @@ export default function CreatorChannelVideos() {
                           setPremiumMaterialLoading(true);
                           setPremiumMaterialPage((page) => page + 1);
                         }}
-                        className="group flex min-h-[225px] flex-col items-center justify-center gap-3 rounded-xl border border-[#303030] bg-[#111111] transition hover:border-[#5a5a5a] hover:bg-[#171717] xl:min-h-[250px] 2xl:min-h-[285px]"
                       />
                     )}
                   </div>
@@ -1077,7 +1077,7 @@ export default function CreatorChannelVideos() {
           <div className="space-y-8">
             {loading ? (
               contentLoadingCount !== null && contentLoadingCount > 0 ? (
-                <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5" aria-label="Cargando vídeos gratuitos">
+                <div className="relative grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5" aria-label="Cargando vídeos gratuitos">
                   {Array.from({ length: contentLoadingCount }, (_, index) => (
                     <div key={index} className="relative aspect-video overflow-hidden rounded-[18px] border border-[#292929] bg-[#111111]">
                       <div className="absolute inset-0 flex items-center justify-center overflow-hidden">
@@ -1098,7 +1098,7 @@ export default function CreatorChannelVideos() {
                 {visibleItems.length > 0 && (
                   <section aria-label="Vídeos gratuitos">
                     <h2 className="mb-4 text-base font-extrabold text-[#eef2ee]">Gratuitos</h2>
-                    <div className="grid grid-cols-2 gap-x-3 gap-y-5 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
+                    <div className="relative grid grid-cols-2 gap-x-3 gap-y-5 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
                       {visibleItems.map((item) => (
                         <Link key={item.id} href={"/explorador/" + item.id} className="group block min-w-0">
                           <CreatorChannelThumbnail item={item} />
@@ -1112,7 +1112,6 @@ export default function CreatorChannelVideos() {
                             setContentLoadingCount(Math.min(ITEMS_PER_CAROUSEL_PAGE, Math.max(0, contentTotal - contentPage * ITEMS_PER_CAROUSEL_PAGE)));
                             setContentPage((page) => page + 1);
                           }}
-                          className="group flex aspect-video min-w-0 flex-col items-center justify-center gap-3 rounded-[18px] border border-[#303030] bg-[#111111] transition hover:border-[#5a5a5a] hover:bg-[#171717]"
                         />
                       )}
                     </div>
@@ -1123,7 +1122,7 @@ export default function CreatorChannelVideos() {
 
             {premiumContentLoading ? (
               premiumContentLoadingCount !== null && premiumContentLoadingCount > 0 ? (
-                <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5" aria-label="Cargando vídeos Premium">
+                <div className="relative grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5" aria-label="Cargando vídeos Premium">
                   {Array.from({ length: premiumContentLoadingCount }, (_, index) => (
                     <div key={index} className="relative aspect-video overflow-hidden rounded-[18px] border border-[#292929] bg-[#111111]">
                       <div className="absolute inset-0 flex items-center justify-center overflow-hidden">
@@ -1144,7 +1143,7 @@ export default function CreatorChannelVideos() {
                 {visiblePremiumItems.length > 0 && (
                   <section aria-label="Vídeos Premium">
                     <h2 className="mb-4 text-base font-extrabold text-[#eef2ee]">Premium</h2>
-                    <div className="grid grid-cols-2 gap-x-3 gap-y-5 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
+                    <div className="relative grid grid-cols-2 gap-x-3 gap-y-5 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
                       {visiblePremiumItems.map((item) => (
                         <Link key={item.id} href={"/explorador/" + item.id} className="group block min-w-0">
                           <CreatorChannelThumbnail item={item} />
@@ -1159,7 +1158,6 @@ export default function CreatorChannelVideos() {
                             setPremiumContentLoadingCount(Math.min(ITEMS_PER_CAROUSEL_PAGE, Math.max(0, premiumContentTotal - premiumContentPage * ITEMS_PER_CAROUSEL_PAGE)));
                             setPremiumContentPage((page) => page + 1);
                           }}
-                          className="group flex aspect-video min-w-0 flex-col items-center justify-center gap-3 rounded-[18px] border border-[#303030] bg-[#111111] transition hover:border-[#5a5a5a] hover:bg-[#171717]"
                         />
                       )}
                     </div>

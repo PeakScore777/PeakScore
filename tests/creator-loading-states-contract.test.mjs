@@ -27,17 +27,19 @@ test("el reproductor muestra Spiral durante la carga y comienza al estar listo",
 
 const creatorChannel = read("../components/creator/CreatorChannelPage.tsx");
 const creatorProfile = read("../components/creator/CreatorTeacherProfile.tsx");
+const creatorServerPage = read("../app/profesor/page.tsx");
+const creatorRouteLoader = read("../app/profesor/loading.tsx");
 
-test("el perfil Creator reutiliza Saturno y termina la carga en un máximo de 2,5 segundos", () => {
+test("Creator muestra Saturno mientras el servidor termina de cargar todos los datos del perfil", () => {
   assert.match(creatorChannel, /CommunitySaturnLoader label="Cargando perfil\.\.\."/);
   assert.match(creatorChannel, /top-\[76px\] bottom-0/);
   assert.match(creatorChannel, /setTimeout\(\(\) => setMinimumLoaderElapsed\(true\), 450\)/);
-  assert.match(creatorChannel, /setTimeout\(\(\) => setProfileReady\(true\), 2500\)/);
-  assert.match(creatorProfile, /Promise\.all\(\[/);
-  assert.match(creatorProfile, /\.select\("full_name,email,avatar_url,profile_banner_url,profile_bio,created_at"\)/);
-  assert.match(creatorProfile, /get_my_creator_dashboard_stats/);
-  assert.match(creatorProfile, /community_member_profiles/);
-  assert.match(creatorProfile, /get_my_creator_likes_count/);
-  assert.match(creatorProfile, /\}, 2350\)/);
-  assert.match(creatorProfile, /onLoaded\?\.\(\)/);
+  assert.match(creatorChannel, /setTimeout\(\(\) => setMinimumLoaderElapsed\(true\), 2500\)/);
+  assert.match(creatorRouteLoader, /CommunitySaturnLoader label="Cargando perfil\.\.\."/);
+  assert.match(creatorServerPage, /Promise\.all\(\[/);
+  assert.match(creatorServerPage, /get_my_creator_dashboard_stats/);
+  assert.match(creatorServerPage, /community_member_profiles/);
+  assert.match(creatorServerPage, /get_my_creator_likes_count/);
+  assert.match(creatorProfile, /initialProfile: CreatorTeacherProfileData \| null/);
+  assert.match(creatorProfile, /useState<TeacherProfile \| null>\(initialProfile\)/);
 });

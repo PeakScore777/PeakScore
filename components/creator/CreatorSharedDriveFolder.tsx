@@ -1,9 +1,10 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { ArrowLeft, Download, FileText, Folder, LoaderCircle, X } from "lucide-react";
 import CreatorPdfViewer from "@/components/creator/CreatorPdfViewer";
+import { supabase } from "@/lib/supabase/browser";
 
 type SharedFolder = { id: string; parent_id: string | null; name: string; color: string };
 type SharedFile = {
@@ -28,6 +29,19 @@ export default function CreatorSharedDriveFolder({ folder, childrenFolders, file
   const [viewerUrl, setViewerUrl] = useState("");
   const [viewerLoading, setViewerLoading] = useState(false);
   const [viewerError, setViewerError] = useState("");
+
+  const recordDocumentView = useCallback(() => {
+    if (!viewerFile) return;
+    void supabase.rpc("record_creator_drive_file_view", {
+      p_file_id: viewerFile.id,
+    }).then(({ error }) => {
+      if (error) {
+        console.warn("[CreatorSharedDriveFolder] Could not record rendered PDF view.", error);
+      }
+    }).catch((error) => {
+      console.warn("[CreatorSharedDriveFolder] Could not record rendered PDF view.", error);
+    });
+  }, [viewerFile?.id]);
 
   useEffect(() => {
     if (!viewerFile) return;
@@ -137,11 +151,11 @@ export default function CreatorSharedDriveFolder({ folder, childrenFolders, file
             </button>
           </header>
           <main ref={scrollRootRef} tabIndex={0} aria-label="Desplazamiento del documento PDF"
-            className="relative min-h-0 flex-1 overflow-y-auto overscroll-contain bg-[#202124] [scrollbar-color:#315b87_#202124] [scrollbar-width:auto] [&::-webkit-scrollbar]:w-2.5 [&::-webkit-scrollbar-track]:bg-[#202124] [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:min-h-[110px] [&::-webkit-scrollbar-thumb]:bg-[#315b87] [&::-webkit-scrollbar-thumb:hover]:bg-[#477db3]">
+            className="relative min-h-0 flex-1 overflow-y-auto overscroll-contain bg-[#202124] [scrollbar-color:#777777_#202124] [scrollbar-width:thin] [&::-webkit-scrollbar]:w-[6px] [&::-webkit-scrollbar-track]:bg-[#202124] [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-[#777777] [&::-webkit-scrollbar-thumb:hover]:bg-[#9a9a9a]">
             {viewerLoading && <div className="absolute inset-0 z-10 flex items-center justify-center bg-[#202124] text-sm text-[#c2c8c3]"><LoaderCircle className="mr-2 h-5 w-5 animate-spin" /> Abriendo documento…</div>}
             {viewerError && <div role="alert" className="absolute inset-0 z-10 flex items-center justify-center px-5 text-center text-sm text-[#e3b0b0]">{viewerError}</div>}
-            {viewerUrl && <CreatorPdfViewer key={viewerFile.id} fileUrl={viewerUrl} title={viewerFile.original_filename}
-              scrollRootRef={scrollRootRef} allowDownload={viewerFile.canDownload} />}
+            {viewerUrl && <CreatorPdfViewer key={viewerFile.id} fileId={viewerFile.id} fileUrl={viewerUrl} title={viewerFile.original_filename}
+              scrollRootRef={scrollRootRef} allowDownload={viewerFile.canDownload} onViewed={recordDocumentView} />}
           </main>
         </div>
       )}

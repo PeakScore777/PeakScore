@@ -18,9 +18,9 @@ export default function CreatorStudioFrame({ children }: Props) {
       {createType && (
         <CreatorCourseWizard
           key={createType}
-          initialType={createType}
+          initialType={createType === "document" ? "material" : createType}
           modalMode
-          documentMode={createType === "material"}
+          documentMode={createType === "document"}
           onClose={() => {
             setCreateType(null);
             window.dispatchEvent(new Event("peakscore:creator-materials-refresh"));

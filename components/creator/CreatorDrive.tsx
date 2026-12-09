@@ -8,7 +8,6 @@ import {
   FolderPlus,
   LoaderCircle,
   Plus,
-  Search,
   Trash2,
   Upload,
   X,
@@ -36,14 +35,6 @@ const MAX_FILE_BYTES = 15 * 1024 * 1024;
 
 const DOCUMENT_TYPES: Record<string, string> = {
   pdf: "application/pdf",
-  doc: "application/msword",
-  docx: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-  ppt: "application/vnd.ms-powerpoint",
-  pptx: "application/vnd.openxmlformats-officedocument.presentationml.presentation",
-  xls: "application/vnd.ms-excel",
-  xlsx: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-  txt: "text/plain",
-  csv: "text/csv",
 };
 
 const FOLDER_COLORS = [
@@ -83,6 +74,21 @@ function documentMime(file: File) {
   return expected;
 }
 
+function DriveFolderIcon({ color }: { color: string }) {
+  return (
+    <svg aria-hidden="true" viewBox="0 0 24 24" className="h-4 w-4 shrink-0">
+      <path
+        d="M3.2 7.1A2.1 2.1 0 0 1 5.3 5h4.1l2 2h7.3a2.1 2.1 0 0 1 2.1 2.1v8.8a2.1 2.1 0 0 1-2.1 2.1H5.3a2.1 2.1 0 0 1-2.1-2.1z"
+        fill={color}
+        fillOpacity="0.38"
+        stroke={color}
+        strokeWidth="1.6"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+}
+
 export default function CreatorDrive() {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [userId, setUserId] = useState<string | null>(null);
@@ -97,7 +103,6 @@ export default function CreatorDrive() {
   const [folderName, setFolderName] = useState("");
   const [folderColor, setFolderColor] = useState(FOLDER_COLORS[1]);
   const [creatingFolder, setCreatingFolder] = useState(false);
-  const [search, setSearch] = useState("");
   const [busyFileId, setBusyFileId] = useState<string | null>(null);
 
   const loadDrive = useCallback(async (knownUserId?: string) => {
@@ -144,15 +149,10 @@ export default function CreatorDrive() {
     void loadDrive();
   }, [loadDrive]);
 
-  const selectedFolder = folders.find((folder) => folder.id === selectedFolderId) ?? null;
-  const visibleFiles = useMemo(() => {
-    const query = search.trim().toLocaleLowerCase("es");
-    return files.filter((file) => {
-      if (selectedFolderId && file.folder_id !== selectedFolderId) return false;
-      if (!query) return true;
-      return file.original_filename.toLocaleLowerCase("es").includes(query);
-    });
-  }, [files, search, selectedFolderId]);
+  const visibleFiles = useMemo(
+    () => files.filter((file) => !selectedFolderId || file.folder_id === selectedFolderId),
+    [files, selectedFolderId],
+  );
 
   const folderCounts = useMemo(() => {
     const counts = new Map<string, number>();
@@ -197,7 +197,7 @@ export default function CreatorDrive() {
     if (invalid) {
       setError(invalid.size > MAX_FILE_BYTES
         ? "Cada documento debe pesar máximo 15 MB."
-        : "Solo se permiten PDF, Word, PowerPoint, Excel, TXT y CSV. No se admiten imágenes ni videos.");
+        : "Solo se permiten documentos PDF.");
       return;
     }
 
@@ -336,7 +336,7 @@ export default function CreatorDrive() {
           <h2 id="creator-drive-title" className="text-lg font-extrabold tracking-[-.025em] text-white">Biblioteca de documentos</h2>
         </div>
         <div className="flex items-center gap-2">
-          <input ref={fileInputRef} type="file" multiple accept=".pdf,.doc,.docx,.ppt,.pptx,.xls,.xlsx,.txt,.csv" onChange={(event) => void uploadFiles(event)} disabled={uploading || !userId} className="sr-only" />
+          <input ref={fileInputRef} type="file" multiple accept=".pdf,application/pdf" onChange={(event) => void uploadFiles(event)} disabled={uploading || !userId} className="sr-only" />
           <button type="button" onClick={() => fileInputRef.current?.click()} disabled={uploading || !userId} className="inline-flex h-10 items-center justify-center gap-2 rounded-full bg-white px-4 text-xs font-extrabold text-[#111] transition hover:bg-[#e7e7e7] disabled:opacity-45">
             {uploading ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <Upload className="h-4 w-4" />}
             {uploading ? uploadProgress || "Subiendo…" : "Subir documentos"}
@@ -346,9 +346,13 @@ export default function CreatorDrive() {
 
       <div className="grid min-h-[290px] lg:grid-cols-[250px_minmax(0,1fr)]">
         <aside className="border-b border-[#2a2a2a] bg-[#101010] p-3 lg:border-b-0 lg:border-r">
-          <div className="mb-3 px-2">
+          <div className="mb-2 px-2">
             <p className="text-xs font-extrabold text-[#dce2dc]">Carpetas</p>
           </div>
+
+          <button type="button" onClick={() => setFolderModalOpen(true)} className="mb-3 inline-flex min-h-10 w-full items-center justify-center gap-2 rounded-xl border border-[#353535] bg-[#1b1b1b] px-3 text-xs font-bold text-[#d5d9d5] transition hover:bg-[#242424]">
+            <Plus className="h-4 w-4 text-[#f28b4b]" /> Crear nueva carpeta
+          </button>
 
           {folders.length === 0 ? (
             <div className="mt-7 flex flex-col items-center px-3 py-5 text-center">
@@ -362,7 +366,7 @@ export default function CreatorDrive() {
                 <div key={folder.id} className="group flex items-center gap-1">
                   <button type="button" onClick={() => { setSelectedFolderId(folder.id); }} className={"flex min-h-10 min-w-0 flex-1 items-center justify-between gap-2 rounded-xl px-3 text-left text-xs font-semibold transition " + (selectedFolderId === folder.id ? "bg-[#242424] text-white" : "text-[#a8b0aa] hover:bg-white/[.045] hover:text-white")}>
                     <span className="flex min-w-0 items-center gap-2.5">
-                      <Folder className="h-4 w-4 shrink-0" style={{ color: folder.color }} />
+                      <DriveFolderIcon color={folder.color} />
                       <span className="truncate">{folder.name}</span>
                     </span>
                     <span className="shrink-0 text-[10px] tabular-nums text-[#7f8982]">{folderCounts.get(folder.id) ?? 0}</span>
@@ -372,22 +376,11 @@ export default function CreatorDrive() {
             </div>
           )}
 
-          <button type="button" onClick={() => setFolderModalOpen(true)} className="mt-4 inline-flex min-h-10 w-full items-center justify-center gap-2 rounded-xl border border-[#353535] bg-[#1b1b1b] px-3 text-xs font-bold text-[#d5d9d5] transition hover:bg-[#242424]">
-            <Plus className="h-4 w-4 text-[#f28b4b]" /> Crear nueva carpeta
-          </button>
-
         </aside>
 
         <div className="min-w-0 p-4 sm:p-5">
-          <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-            <div className="min-w-0">
-              <button type="button" onClick={() => setSelectedFolderId(null)} className="truncate text-left text-base font-extrabold text-white transition hover:text-[#f28b4b]">{selectedFolder?.name ?? "Todos los documentos"}</button>
-              <p className="mt-1 text-[10px] text-[#7d877f]">{visibleFiles.length} {visibleFiles.length === 1 ? "documento" : "documentos"}</p>
-            </div>
-            <label className="relative w-full max-w-[230px]">
-              <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#737d75]" />
-              <input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Buscar documentos" aria-label="Buscar documentos" className="h-9 w-full rounded-full border border-[#373737] bg-[#151515] pl-9 pr-3 text-xs text-white outline-none transition placeholder:text-[#747d76] focus:border-[#777]" />
-            </label>
+          <div className="mb-4">
+            <h3 className="text-base font-extrabold text-white">Documentos</h3>
           </div>
 
           {error && <p role="alert" className="mb-3 rounded-lg border border-[#633b3b] bg-[#241414] px-3 py-2 text-xs text-[#edaaaa]">{error}</p>}
@@ -403,8 +396,7 @@ export default function CreatorDrive() {
           ) : visibleFiles.length === 0 ? (
             <div className="flex min-h-[190px] flex-col items-center justify-center px-4 text-center">
               <Folder className="h-9 w-9 text-[#6e7770]" strokeWidth={1.5} />
-              <p className="mt-3 text-sm font-bold text-[#d1d7d2]">{search ? "No hay coincidencias" : selectedFolder ? "Esta carpeta está vacía" : "Aún no hay documentos"}</p>
-              <p className="mt-1 max-w-sm text-xs leading-5 text-[#7f8981]">{search ? "Prueba con otro nombre." : "Sube PDF, documentos de Word, presentaciones o hojas de cálculo para organizarlos aquí."}</p>
+              <p className="mt-3 text-sm font-bold text-[#d1d7d2]">{selectedFolderId ? "Esta carpeta está vacía" : "Aún no hay documentos"}</p>
             </div>
           ) : (
             <div className="overflow-hidden rounded-xl border border-[#303030]">

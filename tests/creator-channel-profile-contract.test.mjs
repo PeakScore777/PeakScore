@@ -12,6 +12,8 @@ const sanitizer = read("../lib/security/sanitize-raster-image.ts");
 const manager = read("../components/creator/CreatorChannelContent.tsx");
 const managerPage = read("../app/profesor/contenido/page.tsx");
 const drive = read("../components/creator/CreatorDrive.tsx");
+const wizard = read("../components/creator/CreatorCourseWizard.tsx");
+const studioFrame = read("../components/creator/CreatorStudioFrame.tsx");
 
 test("Creator abre en formato de canal con banner, avatar, nombre y descripción editables", () => {
   assert.match(page, /CreatorChannelPage/);
@@ -176,6 +178,35 @@ test("el canal muestra contenido y portadas reales de documentos del Drive en Ma
   assert.match(videos, /premiumMaterialPageCount > premiumMaterialPage/);
 });
 
+test("Administrar material usa la biblioteca de canal, no el Drive", () => {
+  assert.match(manager, /<CreatorChannelVideos[\\s\\S]*?initialMode="material"[\\s\\S]*?managementMode/);
+  assert.match(manager, /onUploadDocument=\\{\\(\\) => openCreator\\("document"\\)\\}/);
+  assert.doesNotMatch(manager, /import CreatorDrive/);
+  assert.match(videos, /Material gratuito/);
+  assert.match(videos, /Material Premium/);
+  assert.match(videos, /freePublishedMaterials/);
+  assert.match(videos, /Subir documentos/);
+  assert.match(videos, /peakscore:creator-materials-refresh/);
+  assert.match(videos, /item\\.material_type === "Otro" \\? "Documento"/);
+});
+
+test("la subida de documentos tiene etapas propias y solo pide título y materia", () => {
+  assert.match(wizard, /DOCUMENT_STEPS = \\["Archivo", "Información", "Revisión", "Acceso"\\]/);
+  assert.match(wizard, /documentMode = false/);
+  assert.match(studioFrame, /documentMode=\\{createType === "document"\\}/);
+  assert.match(studioFrame, /initialType=\\{createType === "document" \\? "material" : createType\\}/);
+  assert.match(wizard, /documentMode \\? "Título del documento \\(obligatorio\\)"/);
+  assert.match(wizard, /documentMode \\? "Materia" : "Asignatura"/);
+  assert.match(wizard, /!documentMode && <div>[\\s\\S]*?creator-content-description/);
+  assert.match(wizard, /contentType === "material" && !documentMode/);
+  assert.doesNotMatch(wizard, /documentMode[\\s\\S]{0,600}Tema o competencia ICFES/);
+  assert.match(wizard, /documentMode \? "Revisión" : "Comprobaciones"/);
+  assert.match(wizard, /documentMode \? "Acceso" : "Acceso para estudiantes"/);
+  assert.match(wizard, /documentMode \? publicationTiming === "scheduled" \? "Programar documento" : "Publicar documento"/);
+  assert.match(wizard, /documentMode \? "Programar disponibilidad para estudiantes"/);
+  assert.match(wizard, /scheduled_at: access === "free" && publicationTiming === "scheduled" \? scheduledAtIso : null/);
+});
+
 test("los botones administran vídeos y material desde la lista de publicaciones", () => {
   assert.match(profile, /href="\/profesor\/contenido\?tipo=course"/);
   assert.match(profile, /href="\/profesor\/contenido\?tipo=material"/);
@@ -183,7 +214,7 @@ test("los botones administran vídeos y material desde la lista de publicaciones
   assert.match(managerPage, /key=\{tipo \?\? "all"\}/);
   assert.doesNotMatch(drive, /<h2[^>]*>Biblioteca de documentos<\/h2>/);
   assert.doesNotMatch(channel, /CreatorDrive/);
-  assert.match(manager, /filter === "material" && \([\s\S]*?<CreatorDrive \/>/);
+  assert.match(manager, /filter === "material" && \([\s\S]*?<CreatorChannelVideos/);
   assert.match(manager, /filter !== "material" && \([\s\S]*?FILTERS\.map/);
   assert.match(manager, /filter !== "material" && loadError/);
   assert.doesNotMatch(manager, /filter === "material" \? "mt-6 border-t/);
@@ -204,9 +235,9 @@ test("los botones administran vídeos y material desde la lista de publicaciones
   assert.match(profile, /group-hover\/banner:opacity-100/);
   assert.match(profile, /Opciones del banner/);
   assert.match(manager, /filter !== "material" && \([\s\S]*?Contenido del canal/);
-  assert.match(manager, /filter === "material" && \([\s\S]*?<CreatorDrive \/>/);
+  assert.match(manager, /filter === "material" && \([\s\S]*?<CreatorChannelVideos/);
   assert.match(manager, /if \(initialFilter === "material"\)/);
-  assert.match(manager, /if \(initialFilter === "material"\) \{\s*return \([\s\S]*?<CreatorDrive \/>/);
+  assert.match(manager, /if \(initialFilter === "material"\) \{\s*return \([\s\S]*?<CreatorChannelVideos[\s\S]*?initialMode="material"[\s\S]*?managementMode[\s\S]*?onUploadDocument=\{\(\) => openCreator\("document"\)\}/);
   assert.match(manager, /className="mt-7 border-b border-\[#343937\]"/);
   assert.match(manager, /filter !== "material" && \([\s\S]*?overflow-x-auto/);
   assert.doesNotMatch(manager, /"No encontramos contenido"/);
@@ -214,8 +245,7 @@ test("los botones administran vídeos y material desde la lista de publicaciones
   assert.doesNotMatch(drive, /Mi unidad/);
   assert.match(drive, /h-full min-h-0 w-full flex-col overflow-hidden rounded-none border-0/);
   assert.match(drive, /grid min-h-0 flex-1 grid-cols-1 grid-rows-\[auto_minmax\(0,1fr\)\]/);
-  assert.match(manager, /h-\[calc\(100dvh-76px\)\] min-h-0 w-full overflow-hidden/);
-  assert.match(manager, /h-full min-h-0 w-full p-0/);
+  assert.match(manager, /px-6 pb-8 pt-4 sm:px-8 lg:px-10/);
   assert.match(drive, /flex min-h-\[250px\] flex-1 flex-col items-center justify-center/);
   assert.match(drive, /flex shrink-0 flex-wrap items-center justify-end gap-2/);
   assert.match(drive, /Crear minicarpeta[\s\S]*?Subir documentos/);

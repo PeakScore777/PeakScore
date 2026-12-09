@@ -80,7 +80,7 @@ function DriveFolderIcon({ color }: { color: string }) {
       <path
         d="M3.2 7.1A2.1 2.1 0 0 1 5.3 5h4.1l2 2h7.3a2.1 2.1 0 0 1 2.1 2.1v8.8a2.1 2.1 0 0 1-2.1 2.1H5.3a2.1 2.1 0 0 1-2.1-2.1z"
         fill={color}
-        fillOpacity="0.38"
+        fillOpacity="0.56"
         stroke={color}
         strokeWidth="1.6"
         strokeLinejoin="round"

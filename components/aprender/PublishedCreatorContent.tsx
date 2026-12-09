@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type RefObject } from "react";
+import { useRouter } from "next/navigation";
 import Link from "next/link";
 import Image from "next/image";
 import { supabase } from "@/lib/supabase/browser";
@@ -14,6 +15,8 @@ import {
   Pause,
   PictureInPicture2,
   Play,
+  RotateCcw,
+  RotateCw,
   Settings2,
   Video,
   Volume2,
@@ -108,6 +111,10 @@ function CreatorVideoPlayer({
   onEnded,
 }: CreatorVideoPlayerProps) {
   const containerRef = useRef<HTMLDivElement>(null);
+  const seekTrackRef = useRef<HTMLDivElement>(null);
+  const scrubPreviewRef = useRef<HTMLVideoElement>(null);
+  const scrubTargetRef = useRef(0);
+  const draggingRef = useRef(false);
   const [playing, setPlaying] = useState(false);
   const [currentTime, setCurrentTime] = useState(0);
   const [duration, setDuration] = useState(0);
@@ -116,6 +123,9 @@ function CreatorVideoPlayer({
   const [speed, setSpeed] = useState(1);
   const [menuOpen, setMenuOpen] = useState(false);
   const [speedMenuOpen, setSpeedMenuOpen] = useState(false);
+  const [isScrubbing, setIsScrubbing] = useState(false);
+  const [scrubTime, setScrubTime] = useState(0);
+  const [scrubRatio, setScrubRatio] = useState(0);
 
   useEffect(() => {
     const video = videoRef.current;
@@ -128,6 +138,79 @@ function CreatorVideoPlayer({
     if (!autoPlay || !video) return;
     void video.play().catch(() => setPlaying(false));
   }, [autoPlay, src, videoRef]);
+
+  useEffect(() => {
+    const preview = scrubPreviewRef.current;
+    if (!preview || !isScrubbing || !Number.isFinite(scrubTime) || preview.readyState < 1) return;
+    try {
+      if (Math.abs(preview.currentTime - scrubTime) > 0.18) preview.currentTime = scrubTime;
+    } catch {
+      // Keep the last decoded preview frame while the browser resolves the new seek.
+    }
+  }, [isScrubbing, scrubTime]);
+
+  function updateScrubPosition(clientX: number) {
+    const track = seekTrackRef.current;
+    if (!track || duration <= 0) return;
+    const rect = track.getBoundingClientRect();
+    if (rect.width <= 0) return;
+    const ratio = Math.max(0, Math.min(1, (clientX - rect.left) / rect.width));
+    const target = ratio * duration;
+    scrubTargetRef.current = target;
+    setScrubRatio(ratio);
+    setScrubTime(target);
+    setIsScrubbing(true);
+  }
+
+  function startScrub(event: React.PointerEvent<HTMLDivElement>) {
+    if (!duration) return;
+    event.preventDefault();
+    event.stopPropagation();
+    draggingRef.current = true;
+    event.currentTarget.setPointerCapture(event.pointerId);
+    updateScrubPosition(event.clientX);
+  }
+
+  function finishScrub(event: React.PointerEvent<HTMLDivElement>) {
+    event.preventDefault();
+    event.stopPropagation();
+    if (!draggingRef.current) return;
+    draggingRef.current = false;
+    const video = videoRef.current;
+    if (video && duration > 0) {
+      const target = Math.max(0, Math.min(duration, scrubTargetRef.current));
+      try {
+        video.currentTime = target;
+        setCurrentTime(target);
+      } catch {
+        // Preserve playback if the browser cannot seek to this frame yet.
+      }
+    }
+    setIsScrubbing(false);
+    if (event.currentTarget.hasPointerCapture(event.pointerId)) {
+      event.currentTarget.releasePointerCapture(event.pointerId);
+    }
+  }
+
+  function handleSeekKeyDown(event: React.KeyboardEvent<HTMLDivElement>) {
+    if (!duration) return;
+    let next = currentTime;
+    if (event.key === "ArrowLeft") next -= 5;
+    else if (event.key === "ArrowRight") next += 5;
+    else if (event.key === "Home") next = 0;
+    else if (event.key === "End") next = duration;
+    else return;
+    event.preventDefault();
+    event.stopPropagation();
+    const target = Math.max(0, Math.min(duration, next));
+    const video = videoRef.current;
+    if (!video) return;
+    video.currentTime = target;
+    setCurrentTime(target);
+  }
+
+  const progress = duration > 0 ? Math.max(0, Math.min(100, (currentTime / duration) * 100)) : 0;
+  const previewLeft = Math.max(12, Math.min(88, scrubRatio * 100));
 
   function togglePlayback() {
     const video = videoRef.current;
@@ -216,22 +299,67 @@ function CreatorVideoPlayer({
       />
 
       <div className="pointer-events-none absolute inset-x-0 bottom-0 z-10 bg-gradient-to-t from-black/90 via-black/45 to-transparent px-3 pb-3 pt-10 sm:px-4 sm:pb-4">
-        <input
-          type="range"
-          min={0}
-          max={Math.max(duration, 0.1)}
-          step={0.1}
-          value={Math.min(currentTime, duration || 0)}
-          onChange={(event) => {
-            const video = videoRef.current;
-            if (!video) return;
-            const next = Number(event.target.value);
-            video.currentTime = next;
-            setCurrentTime(next);
-          }}
-          aria-label="Progreso del vídeo"
-          className="pointer-events-auto mb-2 block h-1 w-full cursor-pointer accent-[#2788ff]"
-        />
+        <div className="pointer-events-auto relative mb-1 h-6">
+          {isScrubbing && duration > 0 && (
+            <div
+              className="pointer-events-none absolute bottom-5 z-30 h-[78px] w-[132px] -translate-x-1/2 overflow-hidden rounded-lg border border-white/90 bg-[#080808] shadow-[0_4px_18px_rgba(0,0,0,.55)] sm:h-[90px] sm:w-[160px]"
+              style={{ left: previewLeft + "%" }}
+            >
+              <video
+                ref={scrubPreviewRef}
+                src={src}
+                muted
+                playsInline
+                preload="metadata"
+                tabIndex={-1}
+                aria-hidden="true"
+                onLoadedMetadata={(event) => {
+                  const preview = event.currentTarget;
+                  try {
+                    preview.currentTime = Math.min(duration, Math.max(0, scrubTargetRef.current));
+                  } catch {
+                    // Wait for the next pointer movement if the video is not seekable yet.
+                  }
+                }}
+                className="h-full w-full object-cover"
+              />
+              <span className="absolute bottom-1 right-1 rounded bg-black/80 px-1.5 py-0.5 text-[10px] font-semibold tabular-nums text-white">
+                {formatVideoDuration(scrubTime)}
+              </span>
+            </div>
+          )}
+          <div
+            ref={seekTrackRef}
+            role="slider"
+            tabIndex={0}
+            aria-label="Buscar en el vídeo"
+            aria-valuemin={0}
+            aria-valuemax={Math.floor(duration)}
+            aria-valuenow={Math.floor(isScrubbing ? scrubTime : currentTime)}
+            aria-valuetext={formatVideoDuration(isScrubbing ? scrubTime : currentTime) + " de " + formatVideoDuration(duration)}
+            onPointerEnter={(event) => updateScrubPosition(event.clientX)}
+            onPointerMove={(event) => updateScrubPosition(event.clientX)}
+            onPointerLeave={() => {
+              if (!draggingRef.current) setIsScrubbing(false);
+            }}
+            onPointerDown={startScrub}
+            onPointerUp={finishScrub}
+            onPointerCancel={() => {
+              draggingRef.current = false;
+              setIsScrubbing(false);
+            }}
+            onKeyDown={handleSeekKeyDown}
+            className="absolute inset-x-0 inset-y-0 z-20 flex h-full cursor-pointer touch-none items-center outline-none"
+          >
+            <div className="relative h-[3px] w-full overflow-visible rounded-full bg-white/45 transition-[height] duration-100 group-hover/player:h-[5px]">
+              <div className="absolute inset-y-0 left-0 rounded-full bg-[#2788ff]" style={{ width: progress + "%" }} />
+              {isScrubbing && (
+                <div className="absolute inset-y-[-1px] left-0 rounded-full bg-[#2788ff]/55" style={{ width: scrubRatio * 100 + "%" }} />
+              )}
+              <div className="absolute -top-[3px] h-[9px] w-[9px] -translate-x-1/2 rounded-full bg-[#2788ff] shadow-[0_0_0_2px_rgba(0,0,0,.25)]" style={{ left: (isScrubbing ? scrubRatio * 100 : progress) + "%" }} />
+            </div>
+          </div>
+        </div>
         <div className="pointer-events-auto flex items-center justify-between gap-2 text-white">
           <div className="flex min-w-0 items-center gap-2 sm:gap-3">
             <button type="button" onClick={togglePlayback} aria-label={playing ? "Pausar" : "Reproducir"}
@@ -242,12 +370,14 @@ function CreatorVideoPlayer({
               {formatVideoDuration(currentTime)} / {formatVideoDuration(duration)}
             </span>
             <button type="button" onClick={() => skip(-10)} aria-label="Retroceder 10 segundos"
-              className="inline-flex h-8 shrink-0 items-center rounded-md px-1.5 text-[10px] font-bold text-white/90 transition-colors hover:bg-white/15 hover:text-white sm:px-2 sm:text-xs">
-              −10
+              className="relative flex size-9 shrink-0 items-center justify-center rounded-full text-white transition-colors hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70 sm:size-10">
+              <RotateCcw className="size-[34px] sm:size-[38px]" strokeWidth={2.4} />
+              <span className="pointer-events-none absolute inset-0 flex items-center justify-center pt-px text-[11px] font-black tracking-tight">10</span>
             </button>
             <button type="button" onClick={() => skip(10)} aria-label="Adelantar 10 segundos"
-              className="inline-flex h-8 shrink-0 items-center rounded-md px-1.5 text-[10px] font-bold text-white/90 transition-colors hover:bg-white/15 hover:text-white sm:px-2 sm:text-xs">
-              +10
+              className="relative flex size-9 shrink-0 items-center justify-center rounded-full text-white transition-colors hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70 sm:size-10">
+              <RotateCw className="size-[34px] sm:size-[38px]" strokeWidth={2.4} />
+              <span className="pointer-events-none absolute inset-0 flex items-center justify-center pt-px text-[11px] font-black tracking-tight">10</span>
             </button>
           </div>
 
@@ -351,6 +481,8 @@ type PublishedCreatorContentProps = {
   thumbnailUrl: string | null;
   materialFilename: string | null;
   recommendations: Recommendation[];
+  initialAutoPlay: boolean;
+  autoplayQueue: string[];
 };
 
 function relativePublicationDate(value: string | null) {
@@ -376,12 +508,15 @@ export default function PublishedCreatorContent({
   thumbnailUrl,
   materialFilename,
   recommendations,
+  initialAutoPlay,
+  autoplayQueue,
 }: PublishedCreatorContentProps) {
+  const router = useRouter();
   const playable = chapters.filter((chapter) => Boolean(chapter.signedUrl));
   const [activeChapterId, setActiveChapterId] = useState(playable[0]?.id ?? "");
   const [descriptionExpanded, setDescriptionExpanded] = useState(false);
   const [viewCount, setViewCount] = useState(content.viewCount);
-  const [shouldAutoplayChapter, setShouldAutoplayChapter] = useState(false);
+  const [shouldAutoplayChapter, setShouldAutoplayChapter] = useState(initialAutoPlay);
   const playerContainerRef = useRef<HTMLDivElement>(null);
   const playerVideoRef = useRef<HTMLVideoElement>(null);
   const viewRecordedRef = useRef(false);
@@ -446,7 +581,23 @@ export default function PublishedCreatorContent({
                       if (nextChapter) {
                         setActiveChapterId(nextChapter.id);
                         setShouldAutoplayChapter(true);
+                        return;
                       }
+
+                      const playableRecommendations = recommendations.filter((item) => Boolean(item.previewVideoUrl));
+                      const nextVideoId = initialAutoPlay
+                        ? autoplayQueue[0]
+                        : playableRecommendations[0]?.id;
+                      if (!nextVideoId) return;
+
+                      const remainingQueue = initialAutoPlay
+                        ? autoplayQueue.slice(1)
+                        : playableRecommendations.slice(1).map((item) => item.id);
+                      const query = new URLSearchParams({
+                        autoplay: "1",
+                        queue: remainingQueue.join(","),
+                      });
+                      router.push("/explorador/" + encodeURIComponent(nextVideoId) + "?" + query.toString());
                     }}
                   />
                 ) : (

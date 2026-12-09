@@ -1,7 +1,7 @@
 import * as pdfjsLib from "pdfjs-dist/legacy/build/pdf.mjs";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
-import { PDFDocument } from "pdf-lib";
+import { createRequire } from "node:module";
 
 const workerPath = path.join(
   process.cwd(),
@@ -13,6 +13,39 @@ const workerPath = path.join(
 );
 
 pdfjsLib.GlobalWorkerOptions.workerSrc = pathToFileURL(workerPath).toString();
+
+type PdfLibSaveOptions = {
+  useObjectStreams: boolean;
+  addDefaultPage: boolean;
+  objectsPerTick: number;
+  updateFieldAppearances: boolean;
+};
+
+type PdfLibDocument = {
+  save(options: PdfLibSaveOptions): Promise<Uint8Array>;
+};
+
+type PdfLibModule = {
+  PDFDocument: {
+    load(
+      data: Uint8Array,
+      options: { updateMetadata: boolean },
+    ): Promise<PdfLibDocument>;
+  };
+};
+
+function loadPdfLib(): PdfLibModule | null {
+  try {
+    // Resolve at runtime instead of creating a mandatory Turbopack import.
+    // This prevents a stale local node_modules from breaking the entire app.
+    const require = createRequire(import.meta.url);
+    const moduleName = ["pdf", "-lib"].join("");
+    const loaded = require(moduleName) as Partial<PdfLibModule>;
+    return loaded.PDFDocument?.load ? loaded as PdfLibModule : null;
+  } catch {
+    return null;
+  }
+}
 
 const MAX_PDF_PAGES = 500;
 
@@ -84,8 +117,20 @@ export async function inspectAndOptimizeCreatorDrivePdf(
     }
   }
 
+  const pdfLib = loadPdfLib();
+  if (!pdfLib) {
+    console.warn("[CreatorDrive PDF] pdf-lib no está instalado en este entorno; se conservará el PDF validado sin reescritura.");
+    return {
+      bytes: new Uint8Array(input),
+      originalBytes: input.byteLength,
+      optimizedBytes: input.byteLength,
+      pageCount,
+      optimized: false,
+    };
+  }
+
   try {
-    const document = await PDFDocument.load(new Uint8Array(input), {
+    const document = await pdfLib.PDFDocument.load(new Uint8Array(input), {
       updateMetadata: false,
     });
     const rewritten = await document.save({
@@ -105,8 +150,7 @@ export async function inspectAndOptimizeCreatorDrivePdf(
       optimized,
     };
   } catch {
-    // Some valid PDFs cannot be rewritten safely by pdf-lib. Keep the original
-    // only after PDF.js has parsed it and the active-content checks have passed.
+    // Some valid PDFs cannot be rewritten safely. Preserve the validated source.
     return {
       bytes: new Uint8Array(input),
       originalBytes: input.byteLength,

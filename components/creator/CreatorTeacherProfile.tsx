@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type ChangeEvent } from "react";
-import { Camera, Check, LoaderCircle, Pencil, Users, Video, FileText, Eye, X } from "lucide-react";
+import { Camera, Check, LoaderCircle, Pencil, X } from "lucide-react";
 import { supabase } from "@/lib/supabase/browser";
 
 type TeacherProfile = {
@@ -190,7 +190,6 @@ export default function CreatorTeacherProfile() {
           </div>
 
           <div className="min-w-0 flex-1">
-            <p className="text-[10px] font-extrabold uppercase tracking-[.17em] text-[#8f9991]">Cuenta del profesor</p>
             <h1 id="creator-teacher-profile-title" className="mt-1 truncate text-xl font-extrabold tracking-[-.03em] text-white sm:text-2xl">
               {loading ? "Cargando perfil..." : displayName}
             </h1>
@@ -247,19 +246,19 @@ export default function CreatorTeacherProfile() {
 
       <div className="grid grid-cols-2 border-t border-[#292929] sm:grid-cols-4">
         <div className="border-b border-r border-[#292929] px-4 py-3.5 sm:border-b-0 sm:px-5">
-          <p className="flex items-center gap-2 text-[10px] font-semibold text-[#879189]"><Video className="h-3.5 w-3.5" /> Cursos publicados</p>
+          <p className="text-[10px] font-semibold text-[#879189]">Cursos publicados</p>
           <p className="mt-1.5 text-xl font-extrabold tabular-nums text-white">{formatCount(stats.published_courses)}</p>
         </div>
         <div className="border-b border-[#292929] px-4 py-3.5 sm:border-b-0 sm:border-r sm:px-5">
-          <p className="flex items-center gap-2 text-[10px] font-semibold text-[#879189]"><FileText className="h-3.5 w-3.5" /> Materiales</p>
+          <p className="text-[10px] font-semibold text-[#879189]">Materiales</p>
           <p className="mt-1.5 text-xl font-extrabold tabular-nums text-white">{formatCount(stats.published_materials)}</p>
         </div>
         <div className="border-r border-[#292929] px-4 py-3.5 sm:px-5">
-          <p className="flex items-center gap-2 text-[10px] font-semibold text-[#879189]"><Eye className="h-3.5 w-3.5" /> Visualizaciones</p>
+          <p className="text-[10px] font-semibold text-[#879189]">Visualizaciones</p>
           <p className="mt-1.5 text-xl font-extrabold tabular-nums text-white">{formatCount(stats.total_views)}</p>
         </div>
         <div className="px-4 py-3.5 sm:px-5">
-          <p className="flex items-center gap-2 text-[10px] font-semibold text-[#879189]"><Users className="h-3.5 w-3.5" /> Seguidores</p>
+          <p className="text-[10px] font-semibold text-[#879189]">Seguidores</p>
           <p className="mt-1.5 text-xl font-extrabold tabular-nums text-white">{formatCount(stats.followers)}</p>
         </div>
       </div>

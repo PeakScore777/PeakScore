@@ -96,6 +96,7 @@ test("la página del canal muestra vídeos recientes y populares por visualizaci
   assert.match(videos, /thumbnail_fallback_url/);
   assert.match(videos, /preview_video_url/);
   assert.match(videos, /creator_content_chapters/);
+  assert.match(videos, /if \(thumbnailPathByContent\.has\(row\.id\)\) continue/);
   assert.match(videos, /"course_video"/);
   assert.match(videos, /createVideoPoster/);
   assert.match(videos, /new IntersectionObserver/);

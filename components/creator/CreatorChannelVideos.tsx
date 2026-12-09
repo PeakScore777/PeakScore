@@ -508,6 +508,8 @@ export default function CreatorChannelVideos() {
   const [materialPageCount, setMaterialPageCount] = useState(1);
   const [contentPage, setContentPage] = useState(1);
   const [contentPageCount, setContentPageCount] = useState(1);
+  const [contentTotal, setContentTotal] = useState(0);
+  const [contentLoadingCount, setContentLoadingCount] = useState(0);
   const [activeDocument, setActiveDocument] = useState<ChannelDocument | null>(null);
   const documentViewerScrollRef = useRef<HTMLDivElement>(null);
 
@@ -531,7 +533,7 @@ export default function CreatorChannelVideos() {
 
     setOwnerId(authData.user.id);
     const contentPageOffset = contentPage <= 1 ? 0 : (contentPage - 1) * ITEMS_PER_CAROUSEL_PAGE;
-    const contentRangeEnd = contentPage <= 1 ? 5 : contentPageOffset + ITEMS_PER_CAROUSEL_PAGE - 1;
+    const contentRangeEnd = contentPageOffset + ITEMS_PER_CAROUSEL_PAGE - 1;
     const contentResult = await supabase
       .from("creator_contents")
       .select("id,title,description,content_type,subject,created_at,published_at,access_type", { count: "exact" })
@@ -554,16 +556,40 @@ export default function CreatorChannelVideos() {
     const nextContentPageCount = totalFreeVideos > CAROUSEL_ARROW_THRESHOLD
       ? Math.ceil(totalFreeVideos / ITEMS_PER_CAROUSEL_PAGE)
       : 1;
+    const currentVideoCount = totalFreeVideos > CAROUSEL_ARROW_THRESHOLD
+      ? Math.min(ITEMS_PER_CAROUSEL_PAGE, Math.max(0, totalFreeVideos - contentPageOffset))
+      : totalFreeVideos;
+    setContentTotal(totalFreeVideos);
+    setContentLoadingCount(currentVideoCount);
     setContentPageCount(nextContentPageCount);
     if (contentPage > nextContentPageCount) {
       setContentPage(nextContentPageCount);
       return;
     }
 
-    const rows = (contentResult.data ?? []).slice(
-      0,
-      totalFreeVideos > CAROUSEL_ARROW_THRESHOLD ? ITEMS_PER_CAROUSEL_PAGE : 6,
-    );
+    let contentRows = contentResult.data ?? [];
+    if (contentPage === 1 && totalFreeVideos > ITEMS_PER_CAROUSEL_PAGE && totalFreeVideos <= CAROUSEL_ARROW_THRESHOLD) {
+      const extraRowsResult = await supabase
+        .from("creator_contents")
+        .select("id,title,description,content_type,subject,created_at,published_at,access_type")
+        .eq("owner_id", authData.user.id)
+        .eq("publication_status", "published")
+        .eq("visibility", "public")
+        .eq("content_type", "course")
+        .eq("access_type", "free")
+        .order("published_at", { ascending: false })
+        .range(ITEMS_PER_CAROUSEL_PAGE, CAROUSEL_ARROW_THRESHOLD - 1);
+
+      if (extraRowsResult.error) {
+        setContentError("No se pudo cargar el contenido publicado.");
+        setItems([]);
+        setLoading(false);
+        return;
+      }
+      contentRows = [...contentRows, ...(extraRowsResult.data ?? [])];
+    }
+
+    const rows = contentRows.slice(0, currentVideoCount);
     if (rows.length === 0) {
       setItems([]);
       setLoading(false);
@@ -699,7 +725,7 @@ export default function CreatorChannelVideos() {
 
       try {
         const from = materialPage <= 1 ? 0 : (materialPage - 1) * ITEMS_PER_CAROUSEL_PAGE;
-        const to = materialPage <= 1 ? 5 : from + ITEMS_PER_CAROUSEL_PAGE - 1;
+        const to = from + ITEMS_PER_CAROUSEL_PAGE - 1;
         const { data, count, error: documentsQueryError } = await supabase
           .from("creator_drive_files")
           .select("id,folder_id,original_filename,mime_type,created_at", { count: "exact" })
@@ -719,7 +745,22 @@ export default function CreatorChannelVideos() {
         const totalDocuments = count ?? 0;
         const usesCarousel = totalDocuments > CAROUSEL_ARROW_THRESHOLD;
         const nextPageCount = usesCarousel ? Math.ceil(totalDocuments / ITEMS_PER_CAROUSEL_PAGE) : 1;
-        setDocuments(((data ?? []) as ChannelDocument[]).slice(0, usesCarousel ? ITEMS_PER_CAROUSEL_PAGE : 6));
+        let pageRows = (data ?? []) as ChannelDocument[];
+        if (materialPage === 1 && totalDocuments > ITEMS_PER_CAROUSEL_PAGE && !usesCarousel) {
+          const extraRowsResult = await supabase
+            .from("creator_drive_files")
+            .select("id,folder_id,original_filename,mime_type,created_at")
+            .eq("owner_id", ownerId)
+            .eq("upload_status", "uploaded")
+            .eq("mime_type", "application/pdf")
+            .order("created_at", { ascending: false })
+            .order("id", { ascending: true })
+            .range(ITEMS_PER_CAROUSEL_PAGE, CAROUSEL_ARROW_THRESHOLD - 1);
+
+          if (extraRowsResult.error) throw extraRowsResult.error;
+          pageRows = [...pageRows, ...((extraRowsResult.data ?? []) as ChannelDocument[])];
+        }
+        setDocuments(pageRows.slice(0, usesCarousel ? ITEMS_PER_CAROUSEL_PAGE : 6));
         setMaterialPageCount(nextPageCount);
         if (materialPage > nextPageCount) setMaterialPage(nextPageCount);
       } catch (documentsLoadError) {

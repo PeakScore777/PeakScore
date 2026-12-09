@@ -813,7 +813,7 @@ export default function CreatorStudioHome() {
                             onClick={() => { setDeleteContentError(""); setDeleteTarget(item); }}
                             aria-label={"Eliminar vídeo " + item.title}
                             title="Eliminar vídeo"
-                            className="inline-flex size-8 shrink-0 items-center justify-center rounded-lg border border-[#4b3030] text-[#f07b7b] transition-colors hover:border-[#e54848] hover:bg-[#3a1717] hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#ef5555]/70"
+                            className="inline-flex size-8 shrink-0 items-center justify-center rounded-lg text-[#f07b7b] transition-colors hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#ef5555]/70"
                           >
                             <Trash2 className="h-4 w-4" strokeWidth={1.9} />
                           </button>

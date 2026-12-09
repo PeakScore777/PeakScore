@@ -1080,15 +1080,17 @@ export default function CreatorDrive() {
   const hasMainContent = childFolders.length > 0 || visibleFiles.length > 0;
 
   return (
-    <section className="mt-6 overflow-visible rounded-[22px] border border-[#303030] bg-[#0d0d0d]" aria-label="Materiales privados del profesor">
+    <section className="flex h-full min-h-0 w-full flex-col overflow-hidden rounded-none border-0 bg-[#0d0d0d]" aria-label="Materiales privados del profesor">
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-t-[22px] border-b border-[#2b2b2b] px-4 py-4 sm:px-5">
         <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
-          <div className="flex min-w-0 items-center gap-2 text-[#abb4ad]" aria-label="Ruta de la carpeta actual">
-            <Folder className="h-4 w-4 shrink-0 text-[#858f88]" />
-            <span title={selectedFolderPath || "Mi unidad"} className="max-w-[180px] truncate text-[11px] font-semibold sm:max-w-[280px] sm:text-xs">
-              {selectedFolderPath || "Mi unidad"}
-            </span>
-          </div>
+          {selectedFolderId && (
+            <div className="flex min-w-0 items-center gap-2 text-[#abb4ad]" aria-label="Ruta de la carpeta actual">
+              <Folder className="h-4 w-4 shrink-0 text-[#858f88]" />
+              <span title={selectedFolderPath} className="max-w-[180px] truncate text-[11px] font-semibold sm:max-w-[280px] sm:text-xs">
+                {selectedFolderPath}
+              </span>
+            </div>
+          )}
           {selectedFolderId && (
             <button
               type="button"
@@ -1115,8 +1117,8 @@ export default function CreatorDrive() {
         </div>
       </div>
 
-      <div className="grid min-h-[290px] lg:grid-cols-[250px_minmax(0,1fr)]">
-        <aside className="border-b border-[#2a2a2a] bg-[#101010] p-3 lg:rounded-bl-[22px] lg:border-b-0 lg:border-r">
+      <div className="grid min-h-0 flex-1 grid-cols-1 grid-rows-[auto_minmax(0,1fr)] overflow-hidden lg:grid-cols-[250px_minmax(0,1fr)] lg:grid-rows-1">
+        <aside className="max-h-48 overflow-y-auto border-b border-[#2a2a2a] bg-[#101010] p-3 lg:max-h-none lg:overflow-y-auto lg:border-b-0 lg:border-r">
           <div className="mb-2 px-2">
             <p className="text-xs font-extrabold text-[#dce2dc]">Carpetas</p>
           </div>
@@ -1173,7 +1175,7 @@ export default function CreatorDrive() {
           )}
         </aside>
 
-        <div className="min-w-0 p-4 sm:p-5 lg:rounded-br-[22px]">
+        <div className="min-h-0 min-w-0 overflow-y-auto p-4 sm:p-5">
           {error && <p role="alert" className="mb-3 rounded-lg border border-[#633b3b] bg-[#241414] px-3 py-2 text-xs text-[#edaaaa]">{error}</p>}
 
           {loading ? (

@@ -126,7 +126,15 @@ test("el canal muestra contenido y portadas reales de documentos del Drive en Ma
   assert.match(videos, /pendingForwardWidthRef/);
   assert.match(videos, /viewport\.scrollWidth > pendingForwardWidthRef\.current \+ 2/);
   assert.match(videos, /flex snap-x snap-mandatory gap-3 overflow-x-auto scroll-smooth/);
-  assert.match(videos, /xl:w-\[calc\(\(100%-48px\)\/5\)\]/);
+  assert.ok(videos.includes('w-[calc((100%_-_12px)_/_2)]'));
+  assert.ok(videos.includes('sm:w-[calc((100%_-_24px)_/_3)]'));
+  assert.ok(videos.includes('lg:w-[calc((100%_-_36px)_/_4)]'));
+  assert.ok(videos.includes('xl:w-[calc((100%_-_48px)_/_5)]'));
+  assert.match(videos, /group flex w-full min-w-0 flex-col/);
+  assert.match(videos, /group block w-full min-w-0/);
+  assert.match(videos, /contentPageLoading && Array\.from/);
+  assert.match(videos, /premiumContentPageLoading && Array\.from/);
+  assert.match(videos, /ModularCubeLoader/);
   assert.match(videos, /setItems\(\(current\) => contentPage > 1/);
   assert.match(videos, /setDocuments\(\(current\) => materialPage > 1/);
   assert.doesNotMatch(videos, /ChannelNextCard/);

@@ -49,7 +49,7 @@ type DeleteTarget =
   | { type: "file"; file: DriveFile };
 
 const MAX_FILE_BYTES = 15 * 1024 * 1024;
-const FILES_PER_PAGE = 6;
+const FILES_PER_PAGE = 17
 const FOLDER_COLORS = [
   "#8b929b", "#f28b4b", "#e4b83e", "#56a36a", "#3fa6a0",
   "#4c9fd6", "#8068d8", "#d86cae", "#df6b6b",
@@ -83,6 +83,29 @@ function getFolderSaveErrorMessage(error: unknown) {
   }
   if (code === "28000" || code === "PGRST301") return "Tu sesión caducó. Inicia sesión nuevamente.";
   return "No se pudo guardar la carpeta. Revisa tu conexión e inténtalo de nuevo.";
+}
+
+async function loadAllDriveFiles(ownerId: string) {
+  const allFiles: DriveFile[] = [];
+  const batchSize = 1000;
+
+  for (let offset = 0; ; offset += batchSize) {
+    const { data, error } = await supabase
+      .from("creator_drive_files")
+      .select("id,folder_id,object_path,original_filename,mime_type,file_size_bytes,created_at")
+      .eq("owner_id", ownerId)
+      .eq("upload_status", "uploaded")
+      .order("created_at", { ascending: false })
+      .order("id", { ascending: true })
+      .range(offset, offset + batchSize - 1);
+
+    if (error) return { data: null, error };
+    const batch = (data ?? []) as DriveFile[];
+    allFiles.push(...batch);
+    if (batch.length < batchSize) break;
+  }
+
+  return { data: allFiles, error: null };
 }
 
 function safeStorageFilename(filename: string) {
@@ -280,12 +303,7 @@ export default function CreatorDrive() {
         .select("id,parent_id,name,color,created_at,access_policy,download_policy")
         .eq("owner_id", currentUserId)
         .order("created_at", { ascending: true }),
-      supabase.from("creator_drive_files")
-        .select("id,folder_id,object_path,original_filename,mime_type,file_size_bytes,created_at")
-        .eq("owner_id", currentUserId)
-        .eq("upload_status", "uploaded")
-        .order("created_at", { ascending: false })
-        .range(0, 999),
+      loadAllDriveFiles(currentUserId),
     ]);
 
     let loadedFolders = (folderResult.data ?? []) as DriveFolder[];
@@ -1118,40 +1136,28 @@ export default function CreatorDrive() {
 
   return (
     <section className="flex h-full min-h-0 w-full flex-col overflow-hidden rounded-none border-0 bg-[#0d0d0d]" aria-label="Materiales privados del profesor">
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#2b2b2b] px-4 py-4 sm:px-6">
-        <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
-          {selectedFolderId && (
-            <div className="flex min-w-0 items-center gap-2 text-[#abb4ad]" aria-label="Ruta de la carpeta actual">
-              <Folder className="h-4 w-4 shrink-0 text-[#858f88]" />
-              <span title={selectedFolderPath} className="max-w-[180px] truncate text-[11px] font-semibold sm:max-w-[280px] sm:text-xs">
-                {selectedFolderPath}
-              </span>
-            </div>
-          )}
-          {selectedFolderId && (
-            <button
-              type="button"
-              onClick={() => openCreateFolder(selectedFolderId)}
-              disabled={!selectedFolder || childFolderLimitReached}
-              title={childFolderLimitReached ? "Esta carpeta ya tiene sus cinco minicarpetas" : "Crear una minicarpeta dentro de esta ubicación"}
-              className="inline-flex h-9 shrink-0 items-center justify-center gap-2 rounded-full border border-[#414141] px-3.5 text-[11px] font-bold text-[#e1e5e1] transition hover:bg-white/[.06] disabled:cursor-not-allowed disabled:opacity-40"
-            >
-              <Plus className="h-4 w-4 text-[#f28b4b]" /> Crear minicarpeta
-              <span className="text-[10px] text-[#879189]">{childFolders.length}/5</span>
-            </button>
-          )}
-        </div>
-        <div className="ml-auto flex shrink-0 items-center">
-          <input ref={fileInputRef} type="file" multiple accept=".pdf,application/pdf" onChange={(event) => void handleFileSelection(event)} disabled={uploading || !userId} className="sr-only" />
+      <div className="flex shrink-0 flex-wrap items-center justify-end gap-2 border-b border-[#2b2b2b] px-4 py-4 sm:px-6">
+        {selectedFolderId && (
           <button
             type="button"
-            onClick={() => fileInputRef.current?.click()}
-            disabled={uploading || !userId}
-            className="inline-flex h-10 items-center justify-center gap-2 rounded-full bg-white px-4 text-xs font-extrabold text-[#111] transition hover:bg-[#e7e7e7] disabled:opacity-45"
+            onClick={() => openCreateFolder(selectedFolderId)}
+            disabled={!selectedFolder || childFolderLimitReached}
+            title={childFolderLimitReached ? "Esta carpeta ya tiene sus cinco minicarpetas" : "Crear una minicarpeta dentro de esta ubicación"}
+            className="inline-flex h-10 shrink-0 items-center justify-center gap-2 rounded-full border border-[#414141] px-3.5 text-[11px] font-bold text-[#e1e5e1] transition hover:bg-white/[.06] disabled:cursor-not-allowed disabled:opacity-40"
           >
-            <Upload className="h-4 w-4" /> Subir documentos
+            <Plus className="h-4 w-4 text-[#f28b4b]" /> Crear minicarpeta
+            <span className="text-[10px] text-[#879189]">{childFolders.length}/5</span>
           </button>
-        </div>
+        )}
+        <input ref={fileInputRef} type="file" multiple accept=".pdf,application/pdf" onChange={(event) => void handleFileSelection(event)} disabled={uploading || !userId} className="sr-only" />
+        <button
+          type="button"
+          onClick={() => fileInputRef.current?.click()}
+          disabled={uploading || !userId}
+          className="inline-flex h-10 items-center justify-center gap-2 rounded-full bg-white px-4 text-xs font-extrabold text-[#111] transition hover:bg-[#e7e7e7] disabled:opacity-45"
+        >
+          <Upload className="h-4 w-4" /> Subir documentos
+        </button>
       </div>
 
       <div className="grid min-h-0 flex-1 grid-cols-1 grid-rows-[auto_minmax(0,1fr)] overflow-hidden lg:grid-cols-[250px_minmax(0,1fr)] lg:grid-rows-1">
@@ -1230,6 +1236,12 @@ export default function CreatorDrive() {
           ) : hasMainContent ? (
             <div className="w-full overflow-x-auto">
               <div className="min-w-[760px] bg-[#0d0d0d] text-[#f1f3f1]">
+                {selectedFolderId && (
+                  <div className="flex items-center gap-2 border-b border-[#262626] px-4 py-3 text-xs font-semibold text-[#c9d0ca]" aria-label="Carpeta actual">
+                    <Folder className="h-4 w-4 shrink-0 text-[#858f88]" />
+                    <span className="truncate" title={selectedFolderPath}>{selectedFolderPath}</span>
+                  </div>
+                )}
                 <div className="grid grid-cols-[minmax(0,1fr)_100px_170px_110px_76px] items-center gap-3 border-b border-[#303030] bg-transparent px-4 py-3 text-[10px] font-semibold text-[#aab2ac]">
                   <span>Nombre</span>
                   <span className="text-center">Tipo</span>

@@ -151,6 +151,7 @@ export default function CreatorTeacherProfile() {
     if (target instanceof Node && !bioEditorRef.current?.contains(target) && savingField !== "bio") {
       setBioDraft(profile?.profile_bio ?? "");
       setEditingBio(false);
+      setEmojiPickerOpen(false);
     }
   }, [profile?.profile_bio, savingField]);
 
@@ -177,7 +178,10 @@ export default function CreatorTeacherProfile() {
     const textarea = bioTextareaRef.current;
     const start = textarea?.selectionStart ?? bioDraft.length;
     const end = textarea?.selectionEnd ?? bioDraft.length;
-    const nextBio = (bioDraft.slice(0, start) + emoji + bioDraft.slice(end)).slice(0, 280);
+    const before = bioDraft.slice(0, start);
+    const after = bioDraft.slice(end);
+    if (before.length + emoji.length + after.length > 280) return;
+    const nextBio = before + emoji + after;
     setBioDraft(nextBio);
     setEmojiPickerOpen(false);
     window.requestAnimationFrame(() => {
@@ -222,8 +226,12 @@ export default function CreatorTeacherProfile() {
       full_name: nextName,
       profile_bio: nextBio,
     } : current);
-    if (field === "name") setEditingName(false);
-    else setEditingBio(false);
+    if (field === "name") {
+      setEditingName(false);
+    } else {
+      setEditingBio(false);
+      setEmojiPickerOpen(false);
+    }
     setNotice(field === "name" ? "Nombre actualizado." : "Descripción actualizada.");
     window.dispatchEvent(new Event("peakscore-profile-updated"));
     setSavingField(null);
@@ -417,6 +425,7 @@ export default function CreatorTeacherProfile() {
                       } else if (savingField !== "bio") {
                         setBioDraft(profile?.profile_bio ?? "");
                         setEditingBio(false);
+                        setEmojiPickerOpen(false);
                       }
                     }
                   }}

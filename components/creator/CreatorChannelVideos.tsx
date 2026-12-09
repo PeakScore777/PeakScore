@@ -77,12 +77,12 @@ function ChannelCarousel({
     const viewport = viewportRef.current;
     if (!viewport) return;
     const frame = window.requestAnimationFrame(() => {
-      if (pendingForwardRef.current && pendingForwardWidthRef.current !== null) {
+      if (pendingForwardRef.current && pendingForwardWidthRef.current !== null && !loadingMore) {
         if (viewport.scrollWidth > pendingForwardWidthRef.current + 2) {
           pendingForwardRef.current = false;
           pendingForwardWidthRef.current = null;
           viewport.scrollBy({ left: viewport.clientWidth, behavior: "smooth" });
-        } else if (!loadingMore) {
+        } else {
           pendingForwardRef.current = false;
           pendingForwardWidthRef.current = null;
         }
@@ -270,7 +270,7 @@ function PdfDocumentCover({
       type="button"
       onClick={onOpen}
       aria-label={"Abrir documento " + file.original_filename}
-      className="group flex min-w-0 flex-col overflow-hidden rounded-2xl border border-[#303030] bg-[#111111] text-left transition hover:border-[#5a5a5a] hover:bg-[#171717] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70"
+      className="group flex w-full min-w-0 flex-col overflow-hidden rounded-2xl border border-[#303030] bg-[#111111] text-left transition hover:border-[#5a5a5a] hover:bg-[#171717] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70"
     >
       <div className="relative flex aspect-[4/3] w-full items-center justify-center overflow-hidden bg-[#252525] p-4">
         {coverUrl ? (
@@ -1133,7 +1133,7 @@ export default function CreatorChannelVideos() {
                     }}
                   >
                     {pageDocuments.map((file) => (
-                      <div key={file.id} className="w-[calc((100%-12px)/2)] shrink-0 snap-start sm:w-[calc((100%-24px)/3)] xl:w-[calc((100%-48px)/5)]">
+                      <div key={file.id} className="w-[calc((100%_-_12px)_/_2)] shrink-0 snap-start sm:w-[calc((100%_-_24px)_/_3)] lg:w-[calc((100%_-_36px)_/_4)] xl:w-[calc((100%_-_48px)_/_5)]">
                         <PdfDocumentCover file={file} onOpen={() => setActiveDocument(file)} />
                       </div>
                     ))}
@@ -1155,7 +1155,7 @@ export default function CreatorChannelVideos() {
                     }}
                   >
                     {premiumMaterials.map((item) => (
-                      <div key={item.id} className="w-[calc((100%-12px)/2)] shrink-0 snap-start sm:w-[calc((100%-24px)/3)] xl:w-[calc((100%-48px)/5)]">
+                      <div key={item.id} className="w-[calc((100%_-_12px)_/_2)] shrink-0 snap-start sm:w-[calc((100%_-_24px)_/_3)] lg:w-[calc((100%_-_36px)_/_4)] xl:w-[calc((100%_-_48px)_/_5)]">
                         <ChannelPublishedMaterialCard item={item} />
                       </div>
                     ))}
@@ -1206,9 +1206,21 @@ export default function CreatorChannelVideos() {
                       }}
                     >
                       {visibleItems.map((item) => (
-                        <Link key={item.id} href={"/explorador/" + item.id} className="group block w-[calc((100%-12px)/2)] shrink-0 snap-start sm:w-[calc((100%-24px)/3)] xl:w-[calc((100%-48px)/5)]">
+                        <Link key={item.id} href={"/explorador/" + item.id} className="group block w-[calc((100%_-_12px)_/_2)] shrink-0 snap-start sm:w-[calc((100%_-_24px)_/_3)] lg:w-[calc((100%_-_36px)_/_4)] xl:w-[calc((100%_-_48px)_/_5)]">
                           <CreatorChannelThumbnail item={item} />
                         </Link>
+                      ))}
+                      {contentPageLoading && Array.from({
+                        length: Math.min(ITEMS_PER_CAROUSEL_PAGE, Math.max(0, contentTotal - (contentPage - 1) * ITEMS_PER_CAROUSEL_PAGE)),
+                      }, (_, index) => (
+                        <div key={"loading-free-" + index} className="w-[calc((100%_-_12px)_/_2)] shrink-0 snap-start sm:w-[calc((100%_-_24px)_/_3)] lg:w-[calc((100%_-_36px)_/_4)] xl:w-[calc((100%_-_48px)_/_5)]">
+                          <div className="relative aspect-video overflow-hidden rounded-[18px] border border-[#292929] bg-[#111111]">
+                            <div className="absolute inset-0 flex items-center justify-center overflow-hidden">
+                              <div className="scale-[0.46]"><ModularCubeLoader /></div>
+                            </div>
+                            <div className="absolute inset-x-0 bottom-0 h-12 bg-gradient-to-t from-black/50 to-transparent" />
+                          </div>
+                        </div>
                       ))}
                     </ChannelCarousel>
                   </section>
@@ -1250,9 +1262,21 @@ export default function CreatorChannelVideos() {
                       }}
                     >
                       {visiblePremiumItems.map((item) => (
-                        <Link key={item.id} href={"/explorador/" + item.id} className="group block w-[calc((100%-12px)/2)] shrink-0 snap-start sm:w-[calc((100%-24px)/3)] xl:w-[calc((100%-48px)/5)]">
+                        <Link key={item.id} href={"/explorador/" + item.id} className="group block w-[calc((100%_-_12px)_/_2)] shrink-0 snap-start sm:w-[calc((100%_-_24px)_/_3)] lg:w-[calc((100%_-_36px)_/_4)] xl:w-[calc((100%_-_48px)_/_5)]">
                           <CreatorChannelThumbnail item={item} />
                         </Link>
+                      ))}
+                      {premiumContentPageLoading && Array.from({
+                        length: Math.min(ITEMS_PER_CAROUSEL_PAGE, Math.max(0, premiumContentTotal - (premiumContentPage - 1) * ITEMS_PER_CAROUSEL_PAGE)),
+                      }, (_, index) => (
+                        <div key={"loading-premium-" + index} className="w-[calc((100%_-_12px)_/_2)] shrink-0 snap-start sm:w-[calc((100%_-_24px)_/_3)] lg:w-[calc((100%_-_36px)_/_4)] xl:w-[calc((100%_-_48px)_/_5)]">
+                          <div className="relative aspect-video overflow-hidden rounded-[18px] border border-[#292929] bg-[#111111]">
+                            <div className="absolute inset-0 flex items-center justify-center overflow-hidden">
+                              <div className="scale-[0.46]"><ModularCubeLoader /></div>
+                            </div>
+                            <div className="absolute inset-x-0 bottom-0 h-12 bg-gradient-to-t from-black/50 to-transparent" />
+                          </div>
+                        </div>
                       ))}
                     </ChannelCarousel>
                   </section>

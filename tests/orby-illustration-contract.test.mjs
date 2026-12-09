@@ -536,3 +536,21 @@ test("visual engine: recognizable illustrations, connectors, erase, rotation, st
   const [arrow] = resolveConnectors([...stages, { id: "c", shape: "arrow", x: 0, y: 0, w: 1, h: 1, color: "gray", fill: false, from: "ov1", to: "ov2" }]).filter((part) => part.id === "c");
   assert.ok(arrow.x > stages[0].x + stages[0].w / 2 - 0.5 && arrow.x2 < stages[1].x - stages[1].w / 2 + 0.5, "the arrow runs edge to edge between the two stages");
 });
+
+test("mitosis and the cell cycle are drawn stage by stage, and drawings never vanish", async () => {
+  const proto = await import(await compile("../lib/ai/omegax-stream-protocol.ts"));
+  for (const shape of ["interphase", "prophase", "metaphase", "anaphase", "telophase", "cytokinesis", "meiosis-cells", "cellcycle"]) {
+    assert.ok(proto.sanitizeOmegaXAction({ a: "sketch", id: "s", title: "", parts: [`p|${shape}|50|40|20|20|blue|||`] }), shape);
+  }
+  assert.match(proto.OMEGAX_STREAM_SYSTEM_PROMPT, /EXPLICACIÓN → ACCIÓN VISUAL → ANOTACIÓN/);
+  assert.match(proto.OMEGAX_STREAM_SYSTEM_PROMPT, /CICLO CELULAR Y G0/);
+  assert.match(proto.OMEGAX_STREAM_SYSTEM_PROMPT, /CONCEPTOS VECINOS SIN MEZCLAR/);
+  const engine = (await readFile(new URL("../components/aprender/OmegaXStuddyClass.tsx", import.meta.url), "utf8")).replace(/\r\n?/g, "\n");
+  // Parts are merged inside the state update (a fast second batch used to replace the first).
+  assert.match(engine, /parts: merge\(element\.sketch\.parts\)/);
+  assert.match(engine, /const isNew = !sketchIdsRef\.current\.has\(action\.id\);/);
+  assert.doesNotMatch(engine, /const existing = elementsRef\.current\.find\(\(element\) => element\.id === action\.id && element\.kind === "sketch"\)/);
+  // A whole drawing is never erased; the chat panel shrinks the board instead of covering it.
+  assert.match(engine, /element\.kind === "sketch" \|\| element\.kind === "diagram"\)\);/);
+  assert.match(engine, /transformOrigin: "top right"/);
+});

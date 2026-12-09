@@ -238,6 +238,8 @@ export default function OmegaXStuddyClass({
    * arrived right after a note could be placed in the note's column.
    */
   const occupiedColsRef = useRef(new Set<number>([0]));
+  /** Drawings already on the board, known at once (not after React renders). */
+  const sketchIdsRef = useRef(new Set<string>());
   const columnsPerPageRef = useRef(1);
   const imagesExhaustedRef = useRef(false);
   const runIdRef = useRef(0);
@@ -280,6 +282,10 @@ export default function OmegaXStuddyClass({
   const columnWidth = Math.round(Math.min(540, Math.max(300, viewport.width * (viewport.width < 768 ? 0.86 : 0.3))));
   const columnGap = viewport.width < 768 ? 28 : 52;
   const sidePadding = viewport.width < 768 ? 18 : 48;
+  // With the conversation panel open on a wide screen, the board shrinks
+  // toward the right so the panel never covers drawings, labels or notes.
+  const chatInset = chatOpen && viewport.width >= 1024 ? Math.min(420, viewport.width - 48) + 36 : 0;
+  const boardScale = chatInset ? (viewport.width - chatInset) / viewport.width : 1;
   const topPadding = viewport.width < 768 ? 64 : 72;
   const columnsPerPage = Math.max(1, Math.floor((viewport.width - sidePadding * 2 + columnGap) / (columnWidth + columnGap)));
   const [pageHeight, setPageHeight] = useState(600);
@@ -1045,14 +1051,23 @@ export default function OmegaXStuddyClass({
             await speechStartedRef.current;
             await lastWriteRef.current;
             if (generation !== generationRef.current) break;
-            const existing = elementsRef.current.find((element) => element.id === action.id && element.kind === "sketch");
-            const known = new Map((existing?.sketch?.parts ?? []).map((part) => [part.id, part]));
-            const added = action.parts.filter((part) => !known.has(part.id)).length;
-            for (const part of action.parts) known.set(part.id, part);
-            const parts = [...known.values()].slice(0, 24);
-            const title = action.title || existing?.sketch?.title || "";
-            if (existing) updateElement(action.id, (element) => ({ ...element, sketch: { title, parts, pointed: element.sketch?.pointed } }));
-            else {
+            // Merged inside the state update, never from elementsRef: that ref
+            // only catches up after React renders, so a second batch of parts
+            // arriving quickly used to REPLACE the first one — the cell lost
+            // its nucleus and organelles and "disappeared" during the class.
+            const isNew = !sketchIdsRef.current.has(action.id);
+            sketchIdsRef.current.add(action.id);
+            const merge = (previous: OmegaXSketchItem[] = []) => {
+              const known = new Map(previous.map((part) => [part.id, part]));
+              for (const part of action.parts) known.set(part.id, part);
+              return [...known.values()].slice(0, 32);
+            };
+            const added = action.parts.length;
+            if (!isNew) {
+              updateElement(action.id, (element) => element.sketch
+                ? { ...element, sketch: { title: action.title || element.sketch.title, parts: merge(element.sketch.parts), pointed: element.sketch.pointed } }
+                : element);
+            } else {
               // A new drawing gets room: it starts at the top of a fresh column
               // and spans that column and the next one on the same page, so the
               // structure is drawn large and its labels fit. The notes about it
@@ -1067,7 +1082,7 @@ export default function OmegaXStuddyClass({
                 reservedColsRef.current.add(target + 1);
                 span = 2;
               }
-              addElement({ id: action.id, kind: "sketch", sketch: { title, parts }, span });
+              addElement({ id: action.id, kind: "sketch", sketch: { title: action.title, parts: merge() }, span });
             }
             lastWriteRef.current = waitForBoard(700 + added * 650, generation);
             break;
@@ -1098,7 +1113,9 @@ export default function OmegaXStuddyClass({
                 ? { ...element, sketch: { ...element.sketch, parts: element.sketch.parts.filter((item) => item.id !== part && item.from !== part && item.to !== part), pointed: element.sketch.pointed === part ? undefined : element.sketch.pointed } }
                 : element);
             } else {
-              setElements((current) => current.filter((element) => element.id !== action.target || element.kind === "title"));
+              // A whole drawing is never erased by the model: drawings stay on the
+              // board for the rest of the class (only their parts can be corrected).
+              setElements((current) => current.filter((element) => element.id !== action.target || element.kind === "title" || element.kind === "sketch" || element.kind === "diagram"));
             }
             break;
           }
@@ -1308,6 +1325,7 @@ export default function OmegaXStuddyClass({
     currentColRef.current = 0;
     reservedColsRef.current.clear();
     occupiedColsRef.current = new Set([0]);
+    sketchIdsRef.current.clear();
     const fresh: BoardElement[] = [{ id: "title", kind: "title", col: 0, text: title, marks: [], bornAt: Date.now() }];
     elementsRef.current = fresh;
     setElements(fresh);
@@ -1359,7 +1377,7 @@ export default function OmegaXStuddyClass({
   return createPortal(
     <div className="omx-class fixed inset-0 z-[2000] flex flex-col bg-[#fffdf8]" role="dialog" aria-label={"Clase: " + title}>
       <div ref={boardRef} className="omx-board relative min-h-0 flex-1 overflow-y-auto overflow-x-hidden">
-        <div className="omx-pages relative" style={{ height: pageCount * pageHeight }}>
+        <div className="omx-pages relative" style={{ height: pageCount * pageHeight, transform: boardScale < 1 ? `scale(${boardScale})` : undefined, transformOrigin: "top right", transition: "transform 280ms ease" }}>
           {columns.map((column, columnIndex) => (
             <div
               key={columnIndex}

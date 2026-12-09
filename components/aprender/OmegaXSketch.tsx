@@ -240,7 +240,7 @@ function illustration(part: OmegaXSketchPart, stroke: string): { outline: string
         extras.push({ d: `M ${mx} ${y - h * 0.08} h ${(axonEnd - sx) / sheaths * 0.7} a ${h * 0.08} ${h * 0.08} 0 0 1 0 ${h * 0.16} h ${-(axonEnd - sx) / sheaths * 0.7} a ${h * 0.08} ${h * 0.08} 0 0 1 0 ${-h * 0.16} Z`, fill: "#fbf0c4", stroke: "#c9a21c", width: 0.3 });
       }
       const terminals = [-0.25, 0, 0.25].map((spread) => `M ${axonEnd} ${y} L ${right} ${y + spread * h} m 0 0 a 0.8 0.8 0 1 0 0.01 0`).join(" ");
-      return { outline: `M ${sx + sr} ${y} a ${sr} ${sr * 0.9} 0 1 0 0.01 0`, details: [dendrites, `M ${sx + sr} ${y} L ${axonEnd} ${y}`, terminals], closed: true, extras };
+      return { outline: circlePath(sx, y, sr), details: [dendrites, `M ${sx + sr} ${y} L ${axonEnd} ${y}`, terminals], closed: true, extras };
     }
     case "atom": {
       // Nucleus with protons and neutrons, orbits with electrons.
@@ -317,9 +317,184 @@ function illustration(part: OmegaXSketchPart, stroke: string): { outline: string
     }
     case "mark":
       return { outline: circlePath(x, y, 0.6), details: [], closed: true, extras: [{ d: circlePath(x, y, 0.6), fill: stroke }] };
+    case "interphase":
+    case "prophase":
+    case "metaphase":
+    case "anaphase":
+    case "telophase":
+    case "cytokinesis":
+    case "meiosis-cells":
+      return divisionStage(part);
+    case "cellcycle":
+      return cellCycle(part);
     default:
       return null;
   }
+}
+
+const MATERNAL = "#d3609a";
+const PATERNAL = "#2f86c9";
+const SPINDLE = "#9aa3ad";
+
+/** One duplicated chromosome: two sister chromatids joined at the centromere. */
+function duplicated(cx: number, cy: number, size: number, vertical = true): string {
+  const half = size / 2;
+  const gap = size * 0.18;
+  return vertical
+    ? `M ${cx - gap} ${cy - half} Q ${cx - gap * 0.2} ${cy} ${cx - gap} ${cy + half} M ${cx + gap} ${cy - half} Q ${cx + gap * 0.2} ${cy} ${cx + gap} ${cy + half}`
+    : `M ${cx - half} ${cy - gap} Q ${cx} ${cy - gap * 0.2} ${cx + half} ${cy - gap} M ${cx - half} ${cy + gap} Q ${cx} ${cy + gap * 0.2} ${cx + half} ${cy + gap}`;
+}
+
+
+/**
+ * Cell division stages (mitosis read left to right). Each stage is drawn as a
+ * cell with what defines it: chromatin in interphase; condensed duplicated
+ * chromosomes and centrosomes in prophase; chromosomes aligned on the
+ * equatorial plate with the spindle in metaphase; sister chromatids pulled to
+ * opposite poles in anaphase; two nuclei re-forming and the furrow in
+ * telophase; two identical daughter cells after cytokinesis. Homologous
+ * chromosomes are coloured by origin (maternal/paternal).
+ */
+function divisionStage(part: OmegaXSketchPart): { outline: string; details: string[]; closed: boolean; extras: Extra[] } {
+  const { x, y, w, h } = part;
+  const r = Math.min(w, h) / 2;
+  const size = r * 0.34;
+  const extras: Extra[] = [];
+  const add = (d: string, color: string, width = 0.75) => extras.push({ d, stroke: color, width });
+  const poles = (spread: number) => {
+    extras.push({ d: circlePath(x - spread, y, r * 0.06), fill: "#6b7280" });
+    extras.push({ d: circlePath(x + spread, y, r * 0.06), fill: "#6b7280" });
+  };
+  switch (part.shape) {
+    case "interphase": {
+      extras.push({ d: circlePath(x, y, r * 0.42), fill: "#e6defa", stroke: "#7a5cc7", width: 0.45 });
+      const random = seeded(part.id);
+      let chromatin = "";
+      for (let index = 0; index < 5; index += 1) {
+        const sx = x + (random() - 0.5) * r * 0.5;
+        const sy = y + (random() - 0.5) * r * 0.5;
+        chromatin += ` M ${sx} ${sy} q ${r * 0.08} ${-r * 0.1} ${r * 0.16} 0 t ${r * 0.16} 0`;
+      }
+      add(chromatin, "#7a5cc7", 0.4);
+      return { outline: circlePath(x, y, r), details: [], closed: true, extras };
+    }
+    case "prophase": {
+      extras.push({ d: circlePath(x, y, r * 0.48), stroke: "#7a5cc7", width: 0.35 });
+      poles(r * 0.72);
+      add(duplicated(x - r * 0.18, y - r * 0.15, size), MATERNAL);
+      add(duplicated(x + r * 0.12, y - r * 0.2, size), PATERNAL);
+      add(duplicated(x - r * 0.1, y + r * 0.2, size), PATERNAL);
+      add(duplicated(x + r * 0.2, y + r * 0.15, size), MATERNAL);
+      return { outline: circlePath(x, y, r), details: [], closed: true, extras };
+    }
+    case "metaphase": {
+      const spread = r * 0.8;
+      poles(spread);
+      const rows = [-0.42, -0.14, 0.14, 0.42];
+      let spindle = "";
+      for (const row of rows) spindle += ` M ${x - spread} ${y} L ${x} ${y + row * r} M ${x + spread} ${y} L ${x} ${y + row * r}`;
+      add(spindle, SPINDLE, 0.25);
+      add(`M ${x} ${y - r * 0.85} L ${x} ${y + r * 0.85}`, "#c9a21c", 0.3);
+      rows.forEach((row, index) => add(duplicated(x, y + row * r, size * 0.8, false), index % 2 ? PATERNAL : MATERNAL));
+      return { outline: circlePath(x, y, r), details: [], closed: true, extras };
+    }
+    case "anaphase": {
+      const rx = r * 1.12;
+      const ry = r * 0.9;
+      const spread = rx * 0.82;
+      poles(spread);
+      const rows = [-0.4, -0.13, 0.13, 0.4];
+      let spindle = "";
+      for (const row of rows) spindle += ` M ${x - spread} ${y} L ${x - r * 0.35} ${y + row * r} M ${x + spread} ${y} L ${x + r * 0.35} ${y + row * r}`;
+      add(spindle, SPINDLE, 0.25);
+      rows.forEach((row, index) => {
+        const color = index % 2 ? PATERNAL : MATERNAL;
+        add(pulledSide(x - r * 0.38, y + row * r, size * 0.7, -1), color);
+        add(pulledSide(x + r * 0.38, y + row * r, size * 0.7, 1), color);
+      });
+      return { outline: ellipsePath(x, y, rx, ry), details: [], closed: true, extras };
+    }
+    case "telophase": {
+      const rx = r * 1.2;
+      const ry = r * 0.85;
+      const furrow = r * 0.18;
+      const outline = `M ${x} ${y - ry + furrow} C ${x - rx * 0.4} ${y - ry * 1.15} ${x - rx} ${y - ry} ${x - rx} ${y} C ${x - rx} ${y + ry} ${x - rx * 0.4} ${y + ry * 1.15} ${x} ${y + ry - furrow} C ${x + rx * 0.4} ${y + ry * 1.15} ${x + rx} ${y + ry} ${x + rx} ${y} C ${x + rx} ${y - ry} ${x + rx * 0.4} ${y - ry * 1.15} ${x} ${y - ry + furrow} Z`;
+      for (const side of [-1, 1]) {
+        const nx = x + side * rx * 0.55;
+        extras.push({ d: circlePath(nx, y, r * 0.3), fill: "#e6defa", stroke: "#7a5cc7", width: 0.4 });
+        add(`M ${nx - r * 0.15} ${y - r * 0.05} q ${r * 0.08} ${-r * 0.1} ${r * 0.16} 0 M ${nx - r * 0.05} ${y + r * 0.1} q ${r * 0.08} ${-r * 0.1} ${r * 0.16} 0`, MATERNAL, 0.4);
+        add(`M ${nx - r * 0.12} ${y + r * 0.02} q ${r * 0.08} ${r * 0.1} ${r * 0.16} 0`, PATERNAL, 0.4);
+      }
+      return { outline, details: [], closed: true, extras };
+    }
+    case "cytokinesis":
+    case "meiosis-cells": {
+      // Two identical daughter cells (mitosis), or four haploid cells (meiosis).
+      const count = part.shape === "cytokinesis" ? 2 : 4;
+      const cellR = part.shape === "cytokinesis" ? Math.min(w / 4.4, h / 2.2) : Math.min(w / 8.8, h / 2.2);
+      let outline = "";
+      for (let index = 0; index < count; index += 1) {
+        const cx = x + (index - (count - 1) / 2) * cellR * 2.3;
+        outline += " " + circlePath(cx, y, cellR);
+        extras.push({ d: circlePath(cx, y, cellR * 0.42), fill: "#e6defa", stroke: "#7a5cc7", width: 0.4 });
+        if (count === 2) {
+          add(`M ${cx - cellR * 0.2} ${y - cellR * 0.05} q ${cellR * 0.1} ${-cellR * 0.12} ${cellR * 0.2} 0`, MATERNAL, 0.45);
+          add(`M ${cx - cellR * 0.05} ${y + cellR * 0.12} q ${cellR * 0.1} ${-cellR * 0.12} ${cellR * 0.2} 0`, PATERNAL, 0.45);
+        } else {
+          // Haploid: one chromosome of each pair, mixed origin.
+          add(`M ${cx - cellR * 0.1} ${y - cellR * 0.15} l 0 ${cellR * 0.3}`, index % 2 ? PATERNAL : MATERNAL, 0.6);
+          add(`M ${cx + cellR * 0.12} ${y - cellR * 0.12} l 0 ${cellR * 0.26}`, index < 2 ? MATERNAL : PATERNAL, 0.6);
+        }
+      }
+      return { outline: outline.trim(), details: [], closed: true, extras };
+    }
+    default:
+      return { outline: circlePath(x, y, r), details: [], closed: true, extras };
+  }
+}
+
+/** Chromatids moving to a pole, drawn as V shapes pointing toward that pole. */
+function pulledSide(cx: number, cy: number, size: number, toward: -1 | 1): string {
+  return `M ${cx - toward * size * 0.55} ${cy - size * 0.35} L ${cx} ${cy} L ${cx - toward * size * 0.55} ${cy + size * 0.35}`;
+}
+
+/**
+ * The cell cycle as a wheel: G1, S (DNA replication), G2 and M (mitosis), with
+ * the exit from G1 to G0 (cells that stop dividing, such as mature neurons).
+ */
+function cellCycle(part: OmegaXSketchPart): { outline: string; details: string[]; closed: boolean; extras: Extra[] } {
+  const { x, y, w, h } = part;
+  const r = Math.min(w * 0.62, h) / 2;
+  const phases: Array<{ name: string; from: number; to: number; color: string }> = [
+    { name: "G1", from: -90, to: 40, color: "#d7f1e2" },
+    { name: "S", from: 40, to: 150, color: "#d8ecfa" },
+    { name: "G2", from: 150, to: 225, color: "#fbf0c4" },
+    { name: "M", from: 225, to: 270, color: "#fadadf" },
+  ];
+  const point = (angle: number, radius: number) => [x + Math.cos((angle * Math.PI) / 180) * radius, y + Math.sin((angle * Math.PI) / 180) * radius];
+  const extras: Extra[] = [];
+  for (const phase of phases) {
+    const [ox1, oy1] = point(phase.from, r);
+    const [ox2, oy2] = point(phase.to, r);
+    const [ix1, iy1] = point(phase.from, r * 0.55);
+    const [ix2, iy2] = point(phase.to, r * 0.55);
+    const large = phase.to - phase.from > 180 ? 1 : 0;
+    extras.push({ d: `M ${ox1} ${oy1} A ${r} ${r} 0 ${large} 1 ${ox2} ${oy2} L ${ix2} ${iy2} A ${r * 0.55} ${r * 0.55} 0 ${large} 0 ${ix1} ${iy1} Z`, fill: phase.color, stroke: "#6b7280", width: 0.3 });
+    const [tx, ty] = point((phase.from + phase.to) / 2, r * 0.78);
+    extras.push({ d: "", text: { x: tx, y: ty + 1.4, value: phase.name, size: phase.name === "S" || phase.name === "M" ? 4.2 : 3.8 } });
+  }
+  // Direction of the cycle and the exit to G0.
+  const [ax, ay] = point(-20, r * 1.08);
+  const [bx, by] = point(10, r * 1.08);
+  const exitFrom = point(-40, r);
+  const g0 = [x + r * 1.45, y - r * 0.7];
+  extras.push({ d: `M ${ax} ${ay} A ${r * 1.08} ${r * 1.08} 0 0 1 ${bx} ${by} l -1.6 -0.6 M ${bx} ${by} l 0.2 -1.7`, stroke: "#444", width: 0.4 });
+  extras.push({ d: `M ${exitFrom[0]} ${exitFrom[1]} Q ${g0[0] - r * 0.2} ${g0[1] + r * 0.1} ${g0[0] - r * 0.22} ${g0[1]} l -1.5 -1 M ${g0[0] - r * 0.22} ${g0[1]} l -1.6 0.9`, stroke: "#d4425a", width: 0.5 });
+  extras.push({ d: circlePath(g0[0], g0[1], r * 0.2), fill: "#eceef1", stroke: "#6b7280", width: 0.35 });
+  extras.push({ d: "", text: { x: g0[0], y: g0[1] + 1.4, value: "G0", size: 3.8 } });
+  extras.push({ d: "", text: { x, y: y - 0.6, value: "Interfase", size: 3 } });
+  extras.push({ d: "", text: { x, y: y + 3, value: "(G1 + S + G2)", size: 2.2 } });
+  return { outline: circlePath(x, y, r), details: [], closed: false, extras };
 }
 
 function shapePaths(part: OmegaXSketchPart): { outline: string; details: string[]; closed: boolean; extras?: Extra[] } {
@@ -678,11 +853,10 @@ export function OmegaXSketch({ id, title, parts: rawParts, pointed, maxHeight }:
   const viewTop = (hasTop ? -10 : -2) - (title ? 8 : 0);
   const viewHeight = lowest + (hasBottom ? 10 : 2) - viewTop;
   // The canvas widens to fit the longest side label, so no label is clipped.
-  const extents = labels.map(({ part, side, at }) => side === "left" ? at[0] - labelWidth(part.label)
-    : side === "right" ? at[0] + labelWidth(part.label)
-      : at[0] + labelWidth(part.label) / 2);
-  const viewLeft = Math.min(-2, ...extents.filter((value, index) => labels[index].side !== "right")) - 2;
-  const viewRight = Math.max(102, ...extents.filter((value, index) => labels[index].side !== "left")) + 2;
+  const lefts = labels.map(({ part, side, at }) => side === "left" ? at[0] - labelWidth(part.label) : side === "right" ? at[0] : at[0] - labelWidth(part.label) / 2);
+  const rights = labels.map(({ part, side, at }) => side === "right" ? at[0] + labelWidth(part.label) : side === "left" ? at[0] : at[0] + labelWidth(part.label) / 2);
+  const viewLeft = Math.min(-2, ...lefts) - 2;
+  const viewRight = Math.max(102, ...rights) + 2;
   return (
     <svg viewBox={`${viewLeft} ${viewTop} ${viewRight - viewLeft} ${viewHeight}`} className="omx-sketch w-full" style={maxHeight ? { maxHeight } : undefined} role="img" aria-label={title || "Dibujo"} data-sketch={id}>
       {title ? <text x="50" y={viewTop + 6} textAnchor="middle" fontSize="4.6" fontWeight="700" className="omx-sketch-title">{title}</text> : null}

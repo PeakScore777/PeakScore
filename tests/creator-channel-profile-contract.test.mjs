@@ -50,7 +50,7 @@ test("la página del canal muestra vídeos recientes y materiales populares", ()
   assert.match(videos, /item\.content_type === "material"/);
   assert.match(videos, /typedMetrics as Array<\{/);
   assert.match(videos, /content_id: string/);
-  assert.match(videos, /view_count: number \\| string \\| null/);
+  assert.ok(videos.includes("view_count: number | string | null"));
   assert.match(videos, /\/explorador\//);
 });
 

@@ -11,7 +11,11 @@ const packageJson = JSON.parse(read("../package.json"));
 const preflight = read("../scripts/ensure-qpdf-compress.mjs");
 
 test("Creator Drive usa qpdf-compress en modo lossless", () => {
-  assert.match(inspector, /import \{ compress as compressPdf \} from "qpdf-compress"/);
+  assert.match(inspector, /createRequire\(path\.join\(process\.cwd\(\), "package\.json"\)\)/);
+  assert.match(inspector, /resolve\("qpdf-compress"\)/);
+  assert.match(inspector, /await import\(pathToFileURL\(packageEntry\)\.href\)/);
+  assert.doesNotMatch(inspector, /from "qpdf-compress"/);
+  assert.match(inspector, /compressPdfLosslessly\(Buffer\.from\(input\)/);
   assert.match(inspector, /lossy:\s*false/);
   assert.match(inspector, /stripMetadata:\s*false/);
   assert.match(inspector, /stripAttachments:\s*false/);

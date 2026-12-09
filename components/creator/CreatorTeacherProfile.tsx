@@ -90,7 +90,99 @@ export default function CreatorTeacherProfile({
   const [avatarCropZoom, setAvatarCropZoom] = useState(1);
   const [avatarCropX, setAvatarCropX] = useState(50);
   const [avatarCropY, setAvatarCropY] = useState(50);
-  const [error, setError] = useState(initialError);
+  // Initial data is provided by the server. If a database read times out, retry
+  // in the background without replacing the channel with an error or fake profile.
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    if (profile) return;
+    let cancelled = false;
+
+    const loadProfile = async () => {
+      try {
+        const { data: claimsData, error: claimsError } = await supabase.auth.getClaims();
+        const userId = claimsData?.claims?.sub;
+        if (claimsError || typeof userId !== "string" || !userId) return;
+
+        const [profileResult, communityProfileResult] = await Promise.all([
+          supabase
+            .from("profiles")
+            .select("full_name,email,avatar_url,profile_banner_url,profile_bio,created_at")
+            .eq("id", userId)
+            .maybeSingle()
+            .abortSignal(AbortSignal.timeout(1800)),
+          supabase
+            .from("community_member_profiles")
+            .select("account_name")
+            .eq("user_id", userId)
+            .maybeSingle()
+            .abortSignal(AbortSignal.timeout(1800)),
+        ]);
+
+        if (cancelled || !profileResult.data) return;
+        setProfile({
+          ...profileResult.data,
+          account_name: communityProfileResult.data?.account_name ?? null,
+        } as CreatorTeacherProfileData);
+      } catch (loadError) {
+        if (!cancelled) {
+          console.warn("[CreatorTeacherProfile] Background profile refresh failed.", loadError);
+        }
+      }
+    };
+
+    void loadProfile();
+    return () => {
+      cancelled = true;
+    };
+  }, [profile]);
+
+  useEffect(() => {
+    let cancelled = false;
+
+    const loadStats = async () => {
+      try {
+        const { data: claimsData, error: claimsError } = await supabase.auth.getClaims();
+        if (claimsError || !claimsData?.claims?.sub) return;
+
+        const [statsResult, likesResult] = await Promise.all([
+          supabase.rpc("get_my_creator_dashboard_stats")
+            .abortSignal(AbortSignal.timeout(2200)),
+          supabase.rpc("get_my_creator_likes_count")
+            .abortSignal(AbortSignal.timeout(2200)),
+        ]);
+        if (cancelled) return;
+
+        const statsRow = Array.isArray(statsResult.data)
+          ? statsResult.data[0] as {
+              published_courses?: number | string | null;
+              published_materials?: number | string | null;
+              total_views?: number | string | null;
+              followers?: number | string | null;
+            } | undefined
+          : undefined;
+
+        if (!statsResult.error || !likesResult.error) {
+          setStats((current) => ({
+            published_courses: Number(statsRow?.published_courses ?? current.published_courses),
+            published_materials: Number(statsRow?.published_materials ?? current.published_materials),
+            total_views: Number(statsRow?.total_views ?? current.total_views),
+            followers: Number(statsRow?.followers ?? current.followers),
+            likes: likesResult.error ? current.likes : Number(likesResult.data ?? 0),
+          }));
+        }
+      } catch (loadError) {
+        if (!cancelled) {
+          console.warn("[CreatorTeacherProfile] Background stats refresh failed.", loadError);
+        }
+      }
+    };
+
+    void loadStats();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
     const closeBioEditorOnOutsideClick = useCallback((event: PointerEvent) => {
     const target = event.target;

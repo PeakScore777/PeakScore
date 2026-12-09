@@ -426,7 +426,11 @@ export default function GlobalNavbar() {
     const handleNetworkOnline = () => {
       if (mounted) void refreshNavbarProfile();
     };
+    const handleCreatorProfileUpdated = () => {
+      if (mounted) void refreshNavbarProfile();
+    };
     window.addEventListener("online", handleNetworkOnline);
+    window.addEventListener("peakscore-profile-updated", handleCreatorProfileUpdated);
 
     const { data: { subscription } } = supabase.auth.onAuthStateChange((event) => {
       if (!mounted) return;
@@ -463,6 +467,7 @@ export default function GlobalNavbar() {
     return () => {
       mounted = false;
       window.removeEventListener("online", handleNetworkOnline);
+      window.removeEventListener("peakscore-profile-updated", handleCreatorProfileUpdated);
       subscription.unsubscribe();
     };
   }, [router]);

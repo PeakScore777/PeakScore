@@ -2,7 +2,7 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { supabase } from "@/lib/supabase/browser";
 
 type ChannelItem = {
@@ -14,148 +14,33 @@ type ChannelItem = {
   created_at: string;
   published_at: string | null;
   thumbnail_url: string | null;
-  fallback_video_url: string | null;
   view_count: number;
 };
 
 type ChannelMode = "recent" | "popular";
 
 function CreatorChannelThumbnail({ item }: { item: ChannelItem }) {
-  const containerRef = useRef<HTMLDivElement>(null);
-  const posterAttemptedRef = useRef(false);
-  const [useFallbackPoster, setUseFallbackPoster] = useState(!item.thumbnail_url);
-  const [generatedPosterUrl, setGeneratedPosterUrl] = useState<string | null>(null);
-
-  useEffect(() => {
-    if (!useFallbackPoster || !item.fallback_video_url || generatedPosterUrl || posterAttemptedRef.current) return;
-
-    let cancelled = false;
-    const container = containerRef.current;
-    if (!container) return;
-
-    const cacheKey = "peakscore:creator-channel-poster:v1:" + item.id;
-    try {
-      const cachedPoster = window.localStorage.getItem(cacheKey);
-      if (cachedPoster?.startsWith("data:image/")) {
-        const frame = window.requestAnimationFrame(() => setGeneratedPosterUrl(cachedPoster));
-        return () => window.cancelAnimationFrame(frame);
-      }
-    } catch {
-      // Poster extraction remains available when local storage is disabled.
-    }
-
-    const observer = new IntersectionObserver((entries) => {
-      if (posterAttemptedRef.current || !entries.some((entry) => entry.isIntersecting)) return;
-      posterAttemptedRef.current = true;
-      observer.disconnect();
-
-      void (async () => {
-        const video = document.createElement("video");
-        video.crossOrigin = "anonymous";
-        video.preload = "metadata";
-        video.muted = true;
-        video.playsInline = true;
-
-        const waitFor = (eventName: string, timeoutMs = 10000) => new Promise<void>((resolve, reject) => {
-          const timeout = window.setTimeout(() => {
-            cleanup();
-            reject(new Error("Video poster timeout"));
-          }, timeoutMs);
-
-          function cleanup() {
-            window.clearTimeout(timeout);
-            video.removeEventListener(eventName, onReady);
-            video.removeEventListener("error", onError);
-          }
-          function onReady() {
-            cleanup();
-            resolve();
-          }
-          function onError() {
-            cleanup();
-            reject(new Error("Video poster could not load"));
-          }
-
-          video.addEventListener(eventName, onReady, { once: true });
-          video.addEventListener("error", onError, { once: true });
-        });
-
-        try {
-          video.src = item.fallback_video_url as string;
-          video.load();
-          if (video.readyState < HTMLMediaElement.HAVE_METADATA) {
-            await waitFor("loadedmetadata");
-          }
-          if (cancelled || !Number.isFinite(video.duration) || video.duration <= 0) return;
-
-          const targetTime = Math.min(
-            Math.max(video.duration * 0.2, 0.25),
-            Math.max(video.duration - 0.1, 0.25),
-          );
-          const seeked = waitFor("seeked");
-          video.currentTime = targetTime;
-          await seeked;
-          if (video.readyState < HTMLMediaElement.HAVE_CURRENT_DATA) {
-            await waitFor("loadeddata");
-          }
-          if (cancelled || !video.videoWidth || !video.videoHeight) return;
-
-          const scale = Math.min(1, 640 / video.videoWidth);
-          const canvas = document.createElement("canvas");
-          canvas.width = Math.max(1, Math.round(video.videoWidth * scale));
-          canvas.height = Math.max(1, Math.round(video.videoHeight * scale));
-          const context = canvas.getContext("2d");
-          if (!context) return;
-          context.drawImage(video, 0, 0, canvas.width, canvas.height);
-
-          const poster = canvas.toDataURL("image/jpeg", 0.72);
-          if (cancelled) return;
-          setGeneratedPosterUrl(poster);
-          try {
-            window.localStorage.setItem(cacheKey, poster);
-          } catch {
-            // Keep the generated poster for this visit.
-          }
-        } catch {
-          // Keep the clean, neutral fallback if a browser cannot read this video.
-        } finally {
-          video.pause();
-          video.removeAttribute("src");
-          video.load();
-        }
-      })();
-    }, { rootMargin: "180px 0px" });
-
-    observer.observe(container);
-    return () => {
-      cancelled = true;
-      observer.disconnect();
-    };
-  }, [generatedPosterUrl, item.fallback_video_url, item.id, useFallbackPoster]);
-
-  const imageSource = item.thumbnail_url && !useFallbackPoster
-    ? item.thumbnail_url
-    : generatedPosterUrl;
-
   return (
     <div
-      ref={containerRef}
-      role="group"
+      role="img"
       aria-label={item.subject + ": " + item.title}
       className="group/thumbnail relative aspect-video overflow-hidden rounded-[24px] bg-[#111714]"
     >
-      {imageSource && (
+      {item.thumbnail_url ? (
         <Image
-          src={imageSource}
+          src={item.thumbnail_url}
           alt=""
           fill
           sizes="(min-width: 1280px) 33vw, (min-width: 640px) 50vw, 100vw"
           unoptimized
           className="object-cover"
-          onError={() => {
-            if (item.thumbnail_url && !useFallbackPoster) setUseFallbackPoster(true);
-          }}
         />
+      ) : (
+        <div className="absolute inset-0 bg-[linear-gradient(135deg,#202823,#101512_55%,#171d19)]">
+          <span className="absolute left-4 top-4 text-[10px] font-extrabold uppercase tracking-[.18em] text-white/35">
+            PeakScore
+          </span>
+        </div>
       )}
       <div
         aria-hidden="true"
@@ -222,36 +107,18 @@ export default function CreatorChannelVideos() {
         .select("content_id,object_path,created_at,asset_type")
         .eq("owner_id", authData.user.id)
         .eq("upload_status", "uploaded")
-        .in("asset_type", ["thumbnail", "course_video"])
+        .eq("asset_type", "thumbnail")
         .in("content_id", ids)
         .order("created_at", { ascending: false }),
       supabase.rpc("get_creator_content_public_metrics", { p_content_ids: ids }),
     ]);
 
     const thumbnailPathByContent = new Map<string, string>();
-    const videoPathByContent = new Map<string, string>();
     for (const asset of assets ?? []) {
       if (asset.asset_type === "thumbnail" && !thumbnailPathByContent.has(asset.content_id)) {
         thumbnailPathByContent.set(asset.content_id, asset.object_path);
-      } else if (asset.asset_type === "course_video" && !videoPathByContent.has(asset.content_id)) {
-        videoPathByContent.set(asset.content_id, asset.object_path);
       }
     }
-
-    // Generate a one-frame poster only for videos that do not have a saved thumbnail.
-    const pathsToSign = Array.from(new Set(
-      Array.from(videoPathByContent.entries())
-        .filter(([contentId]) => !thumbnailPathByContent.has(contentId))
-        .map(([, path]) => path),
-    ));
-    const { data: signedVideos } = pathsToSign.length
-      ? await supabase.storage.from("creator-content").createSignedUrls(pathsToSign, 60 * 60)
-      : { data: [] as Array<{ path?: string; signedUrl?: string | null }> };
-
-    const signedVideoByPath = new Map<string, string>();
-    (signedVideos ?? []).forEach((video) => {
-      if (video.path && video.signedUrl) signedVideoByPath.set(video.path, video.signedUrl);
-    });
 
     const metricByContent = new Map<string, number>();
     const typedMetrics = (metricRows ?? []) as Array<{
@@ -262,7 +129,6 @@ export default function CreatorChannelVideos() {
 
     setItems(rows.map((row) => {
       const thumbnailPath = thumbnailPathByContent.get(row.id);
-      const videoPath = videoPathByContent.get(row.id);
       const thumbnailUrl = thumbnailPath
         ? supabase.storage.from("creator-public-thumbnails").getPublicUrl(thumbnailPath).data.publicUrl
         : null;
@@ -271,7 +137,6 @@ export default function CreatorChannelVideos() {
         ...row,
         content_type: "course" as const,
         thumbnail_url: thumbnailUrl,
-        fallback_video_url: !thumbnailPath && videoPath ? signedVideoByPath.get(videoPath) ?? null : null,
         view_count: metricByContent.get(row.id) ?? 0,
       };
     }));

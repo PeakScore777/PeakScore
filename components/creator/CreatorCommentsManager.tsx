@@ -219,12 +219,17 @@ export default function CreatorCommentsManager({ item, onClose }: Props) {
         parent_id: parentId,
         body,
       });
-      if (error) throw error;
+      if (error) throw new Error(error.message || "No se pudo enviar la respuesta.");
       setReplyText("");
       setReplyTo(null);
       await loadComments();
     } catch (error) {
-      setLoadError(error instanceof Error ? error.message : "No se pudo enviar la respuesta.");
+      const message = error && typeof error === "object" && "message" in error
+        ? String(error.message || "")
+        : "";
+      setLoadError(
+        error instanceof Error ? error.message : message || "No se pudo enviar la respuesta.",
+      );
     } finally {
       setSendingReply(false);
     }
@@ -365,7 +370,7 @@ export default function CreatorCommentsManager({ item, onClose }: Props) {
               <span className="text-xs font-bold text-[#edf1ed]">{author}</span>
               <span className="text-[10px] text-[#818c83]">{formatCommentDate(comment.created_at)}</span>
               {comment.is_pinned && <span className="inline-flex items-center gap-1 rounded-full bg-[#242424] px-2 py-0.5 text-[9px] font-semibold text-[#d7ded8]"><Pin className="h-3 w-3" /> Fijado</span>}
-              {comment.is_hidden && <span className="rounded-sm border border-[#75534e] px-1.5 py-0.5 text-[8px] font-bold uppercase tracking-[.1em] text-[#d7a79f]">Oculto</span>}
+              {comment.is_hidden && <span className="text-[9px] font-bold uppercase tracking-[.1em] text-white">Oculto</span>}
             </div>
 
             {editingId === comment.id ? (
@@ -444,9 +449,8 @@ export default function CreatorCommentsManager({ item, onClose }: Props) {
             </div>
 
             {!isReply && replyTo === comment.id && (
-              <div className="mt-4">
-                <label htmlFor={"creator-comment-reply-" + comment.id} className="mb-2 block text-[10px] font-semibold text-[#cdcdcd]">Responder como profesor</label>
-                <textarea id={"creator-comment-reply-" + comment.id} value={replyText} onChange={(event) => setReplyText(event.target.value.slice(0, 2000))} rows={3} placeholder="Escribe una respuesta clara y respetuosa..." className="w-full resize-y border-b border-[#424242] bg-transparent px-0 py-2 text-xs leading-5 text-white outline-none placeholder:text-[#888888] focus:border-[#a0a0a0]" />
+              <div className="mt-2">
+                <textarea id={"creator-comment-reply-" + comment.id} value={replyText} onChange={(event) => setReplyText(event.target.value.slice(0, 2000))} rows={1} placeholder="Escribe una respuesta clara y respetuosa..." className="mt-0.5 min-h-[32px] max-h-[120px] w-full resize-none overflow-y-auto border-0 border-b border-[#424242] bg-transparent px-0 pt-0 pb-1 text-xs leading-5 text-white outline-none placeholder:text-[#888888] focus:border-[#a0a0a0]" />
                 <div className="mt-2 flex justify-end gap-2">
                   <button type="button" onClick={() => setReplyTo(null)} className="h-8 rounded-full px-3 text-[10px] font-semibold text-[#aab5ab] hover:bg-white/5">Cancelar</button>
                   <button type="button" onClick={() => void submitReply(comment.id)} disabled={!replyText.trim() || sendingReply} className="inline-flex h-8 items-center rounded-full bg-white px-4 text-[10px] font-bold text-[#151815] hover:bg-[#e8ece8] disabled:opacity-40">

@@ -1143,9 +1143,26 @@ export default function CreatorDrive() {
               </div>
             </div>
           ) : (
-            <div className="flex min-h-[190px] flex-col items-center justify-center px-4 text-center">
-              <Folder className="h-9 w-9 text-[#6e7770]" strokeWidth={1.5} />
-              <p className="mt-3 text-sm font-bold text-[#d1d7d2]">{selectedFolderId ? "Esta carpeta está vacía" : "Aún no hay documentos"}</p>
+            <div className="flex min-h-[250px] flex-col items-center justify-center px-4 py-6 text-center">
+              {selectedFolderId ? (
+                <>
+                  <img
+                    src="/images/creator/nova-empty-folder.webp"
+                    alt="Nova sosteniendo una caja vacía"
+                    width={220}
+                    height={220}
+                    loading="lazy"
+                    decoding="async"
+                    className="mb-3 h-40 w-auto object-contain sm:h-48"
+                  />
+                  <p className="text-sm font-bold text-[#d1d7d2]">Esta carpeta está vacía</p>
+                </>
+              ) : (
+                <>
+                  <Folder className="h-9 w-9 text-[#6e7770]" strokeWidth={1.5} />
+                  <p className="mt-3 text-sm font-bold text-[#d1d7d2]">Aún no hay documentos</p>
+                </>
+              )}
             </div>
           )}
 

@@ -64,7 +64,7 @@ test("las imágenes se suben y eliminan mediante endpoints autenticados y del us
   assert.match(sanitizer, /canvas\.encode\("webp", 90\)/);
 });
 
-test("el canal muestra contenido y carpetas del Drive en la pestaña Material", () => {
+test("el canal muestra contenido y portadas reales de documentos del Drive en Material", () => {
   assert.match(channel, /CreatorTeacherProfile/);
   assert.match(channel, /CreatorChannelVideos/);
   assert.match(channel, /CommunitySaturnLoader label="Cargando perfil\.\.\."/);

@@ -184,17 +184,15 @@ async function captureCreatorPoster(videoUrl: string): Promise<string> {
 function ContentThumbnail({ item }: { item: CreatorContentRow }) {
   const containerRef = useRef<HTMLDivElement>(null);
   const [cachedPoster, setCachedPoster] = useState<string | null>(null);
-  const [imageSource, setImageSource] = useState(item.thumbnail_url ?? item.thumbnail_fallback_url);
-  const [imageFailed, setImageFailed] = useState(false);
+  const [usingFallback, setUsingFallback] = useState(false);
+  const [fallbackFailed, setFallbackFailed] = useState(false);
 
   useEffect(() => {
-    setImageSource(item.thumbnail_url ?? item.thumbnail_fallback_url);
-    setImageFailed(false);
+    setCachedPoster(null);
+    setUsingFallback(false);
+    setFallbackFailed(false);
 
-    if (item.thumbnail_url || !item.video_preview_url) {
-      setCachedPoster(null);
-      return;
-    }
+    if (item.thumbnail_url) return;
 
     const cacheKey = creatorPosterCacheKey(item);
     try {
@@ -206,6 +204,8 @@ function ContentThumbnail({ item }: { item: CreatorContentRow }) {
     } catch {
       // Storage may be unavailable; extraction still works for this visit.
     }
+
+    if (!item.video_preview_url) return;
 
     const container = containerRef.current;
     if (!container) return;
@@ -241,13 +241,15 @@ function ContentThumbnail({ item }: { item: CreatorContentRow }) {
     item.video_preview_url,
   ]);
 
-  const src = item.thumbnail_url
-    ? (imageFailed ? item.thumbnail_fallback_url : item.thumbnail_url)
-    : cachedPoster ?? imageSource;
+  const primaryImage = item.thumbnail_url;
+  const fallbackImage = item.thumbnail_fallback_url;
+  const src = primaryImage
+    ? (usingFallback ? fallbackImage : primaryImage)
+    : cachedPoster;
 
   return (
     <div ref={containerRef} className="relative h-full w-full overflow-hidden bg-[#252a26]">
-      {src && !imageFailed ? (
+      {src && !fallbackFailed ? (
         <img
           src={src}
           alt={"Miniatura de " + item.title}
@@ -255,11 +257,10 @@ function ContentThumbnail({ item }: { item: CreatorContentRow }) {
           decoding="async"
           fetchPriority="low"
           onError={() => {
-            if (item.thumbnail_url && item.thumbnail_fallback_url && !imageFailed) {
-              setImageFailed(true);
-              setImageSource(item.thumbnail_fallback_url);
+            if (primaryImage && fallbackImage && !usingFallback) {
+              setUsingFallback(true);
             } else {
-              setImageFailed(true);
+              setFallbackFailed(true);
             }
           }}
           className="h-full w-full object-cover"

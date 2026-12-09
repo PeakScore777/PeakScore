@@ -165,8 +165,13 @@ export async function POST(request: Request) {
     // generated once and reused by every class on this server, and concurrent
     // requests for it share one generation. Prompts are built only from the
     // academic scene, never from student data, so reuse is safe.
-    const cacheKey = (fast ? "640x480|" : "default|") + prompt;
-    const generated = await cachedIllustration(cacheKey, () => generateWithCloudflareImage(prompt, 4, fast ? { width: 640, height: 480 } : undefined));
+    // The class shows the painting across two board columns, so it is
+    // generated at 1024×768 (no pixelation at that width). Klein 4B bills
+    // by 512² output tiles (4 tiles here, about 105 neurons); the internal
+    // budget already reserves 180 neurons per image at any size, so the
+    // daily image count under the free cap does not change.
+    const cacheKey = (fast ? "class-1024x768|" : "default|") + prompt;
+    const generated = await cachedIllustration(cacheKey, () => generateWithCloudflareImage(prompt, 4, { width: 1024, height: 768 }));
     const imageData = generated.image;
     // Workers AI TextToImage responses are PNG base64, including FLUX.2 Klein 4B.
     const mimeType = "image/png";

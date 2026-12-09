@@ -244,7 +244,7 @@ test("faster class: no thinking delay, one-step images in memory on the board co
   assert.match(title, /maxOutputTokens: 300/);
   const image = await readFile(new URL("../app/api/orby/generate-image/route.ts", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n"));
   assert.match(image, /body\.scene === undefined \? null : sanitizeOrbyIllustrationBrief/);
-  assert.match(image, /fast \? \{ width: 640, height: 480 \}/);
+  assert.match(image, /class-1024x768\|/);
   const engine = await readFile(new URL("../components/aprender/OmegaXStuddyClass.tsx", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n"));
   assert.match(engine, /persist: false,\n\s+boardColor: \[255, 253, 248\]/);
   const proto = await import(await compile("../lib/ai/omegax-stream-protocol.ts"));
@@ -562,7 +562,7 @@ test("Studdy-style images: watercolor plates, shared cache with in-flight dedup,
   assert.match(route, /const pending = illustrationsInFlight\.get\(key\);\n\s+if \(pending\) return pending;/);
   assert.match(route, /illustrationCache\.size > ILLUSTRATION_CACHE_LIMIT/);
   assert.match(css, /@keyframes omx-dissolve/);
-  assert.match(proto.OMEGAX_STREAM_SYSTEM_PROMPT, /CON DOS MOTORES, como Studdy/);
+  assert.match(proto.OMEGAX_STREAM_SYSTEM_PROMPT, /ELIGES EL MOTOR según lo que se enseña, como Studdy/);
   const noImages = proto.buildOmegaXTurnPrompt({ topic: "x", title: "x", event: "continue", transcript: "", board: "", imagesAvailable: false });
   assert.match(noImages, /HOY NO HAY CUPO DE IMÁGENES/);
 });

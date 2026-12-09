@@ -63,7 +63,6 @@ function clean(value: unknown, max: number): string {
   if (typeof value !== "string") return "";
   return value
     .normalize("NFC")
-    // eslint-disable-next-line no-control-regex
     .replace(/[\u0000-\u001f\u007f<>{}`]/g, " ")
     .replace(/\s+/g, " ")
     .trim()

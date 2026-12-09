@@ -17,7 +17,9 @@ export type OmegaXAction =
   | { a: "write"; id: string; text: string; style: OmegaXWriteStyle }
   | { a: "circle"; target: string; color: OmegaXColor; words?: string }
   | { a: "highlight"; target: string; words?: string; color?: OmegaXMarkColor }
-  | { a: "image"; id: string; prompt: string; caption: string; scene?: string; labels?: Array<{ text: string; region: string; part: string }> }
+  | { a: "image"; id: string; prompt: string; caption: string; scene?: string; labels?: OmegaXImageLabel[] }
+  | { a: "plot"; id: string; title: string; functions: OmegaXPlotFunction[]; x: [number, number]; y: [number, number]; points: OmegaXPlotPoint[] }
+  | { a: "incline"; id: string; title: string; angle: number; forces: OmegaXInclineForce[]; motion?: "up" | "down" | "rest" }
   | { a: "diagram"; id: string; title: string; nodes: Array<{ id: string; label: string }>; edges: Array<{ from: string; to: string }> }
   | { a: "sketch"; id: string; title: string; parts: OmegaXSketchPart[] }
   | { a: "point"; target: string; part: string }
@@ -181,15 +183,23 @@ export function sanitizeOmegaXAction(value: unknown): OmegaXAction | null {
       const scene = text(raw.scene, 420).replace(/\n/g, " ");
       const regions = new Set(["top-left", "top", "top-right", "left", "center", "right", "bottom-left", "bottom", "bottom-right"]);
       const used = new Set<string>();
-      const labels = (Array.isArray(raw.labels) ? raw.labels : []).slice(0, 6).flatMap((label) => {
+      const labels = (Array.isArray(raw.labels) ? raw.labels : []).slice(0, 6).flatMap((label, index) => {
         if (!label || typeof label !== "object") return [];
         const item = label as Record<string, unknown>;
         const labelText = text(item.text, 28).replace(/\n/g, " ");
         const part = text(item.part, 150).replace(/\n/g, " ");
-        const region = typeof item.region === "string" && regions.has(item.region) && !used.has(item.region) ? item.region : "";
-        if (!labelText || !part || !region) return [];
+        const hasPoint = Number.isFinite(Number(item.x)) && Number.isFinite(Number(item.y)) && item.x !== null && item.y !== null && item.x !== "" && item.y !== "";
+        const x = hasPoint ? num(item.x, 0, 100, 50) : undefined;
+        const y = hasPoint ? num(item.y, 0, 100, 50) : undefined;
+        // With a point, the region follows from it (used for the composition text).
+        const derived = x !== undefined && y !== undefined
+          ? (y < 34 ? "top" : y > 66 ? "bottom" : "") + (y < 34 || y > 66 ? (x < 34 ? "-left" : x > 66 ? "-right" : "") : (x < 34 ? "left" : x > 66 ? "right" : "center"))
+          : "";
+        const region = derived || (typeof item.region === "string" && regions.has(item.region) && !used.has(item.region) ? item.region : "");
+        if (!labelText || !part || !region || (!hasPoint && used.has(region))) return [];
         used.add(region);
-        return [{ text: labelText, region, part }];
+        const labelId = id(item.id) || "l" + (index + 1);
+        return [{ id: labelId, text: labelText, region, part, ...(x !== undefined && y !== undefined ? { x, y } : {}) }];
       });
       return {
         a: "image",
@@ -199,6 +209,44 @@ export function sanitizeOmegaXAction(value: unknown): OmegaXAction | null {
         ...(scene.length >= 20 ? { scene } : {}),
         ...(scene.length >= 20 && labels.length ? { labels } : {}),
       };
+    }
+    case "plot": {
+      // A function graph computed in the browser from the formula (never drawn by eye).
+      const elementId = id(raw.id);
+      if (!elementId) return null;
+      const colors = ["blue", "red", "green", "purple", "orange"] as const;
+      const rawFunctions = Array.isArray(raw.functions) ? raw.functions : raw.fn !== undefined ? [{ expr: raw.fn, label: raw.label }] : [];
+      const functions = rawFunctions.slice(0, 3).flatMap((item, index) => {
+        const entry = (item && typeof item === "object" ? item : { expr: item }) as Record<string, unknown>;
+        const expr = text(entry.expr, 80).replace(/\n/g, " ");
+        if (!expr || !/^[\d\sx+\-*/^().,|a-zA-Zπ=²³·×÷−]+$/.test(expr)) return [];
+        const color = colors.includes(entry.color as typeof colors[number]) ? entry.color as typeof colors[number] : colors[index];
+        return [{ expr, label: text(entry.label, 40).replace(/\n/g, " ") || "y = " + expr.replace(/^.*=/, "").trim(), color }];
+      });
+      if (!functions.length) return null;
+      const range = (value: unknown, fallback: [number, number]): [number, number] => {
+        if (!Array.isArray(value) || value.length !== 2) return fallback;
+        const low = num(value[0], -1_000, 1_000, fallback[0]);
+        const high = num(value[1], -1_000, 1_000, fallback[1]);
+        return high > low ? [low, high] : fallback;
+      };
+      const points = (Array.isArray(raw.points) ? raw.points : []).slice(0, 6).flatMap((point) => {
+        const values = Array.isArray(point) ? point : point && typeof point === "object" ? [(point as Record<string, unknown>).x, (point as Record<string, unknown>).y, (point as Record<string, unknown>).label] : [];
+        const px = Number(values[0]);
+        const py = Number(values[1]);
+        if (!Number.isFinite(px) || !Number.isFinite(py)) return [];
+        return [{ x: px, y: py, label: text(values[2], 30).replace(/\n/g, " ") }];
+      });
+      return { a: "plot", id: elementId, title: text(raw.title, 60).replace(/\n/g, " "), functions, x: range(raw.x, [-5, 5]), y: range(raw.y, [-5, 5]), points };
+    }
+    case "incline": {
+      // An inclined-plane free-body diagram whose geometry is computed from the angle.
+      const elementId = id(raw.id);
+      if (!elementId) return null;
+      const allowed: OmegaXInclineForce[] = ["weight", "normal", "friction", "applied", "components"];
+      const forces = (Array.isArray(raw.forces) ? raw.forces : ["weight", "normal"]).filter((force): force is OmegaXInclineForce => allowed.includes(force as OmegaXInclineForce));
+      const motion = raw.motion === "up" || raw.motion === "down" || raw.motion === "rest" ? raw.motion : undefined;
+      return { a: "incline", id: elementId, title: text(raw.title, 60).replace(/\n/g, " "), angle: num(raw.angle, 5, 75, 30), forces: [...new Set(forces.length ? forces : ["weight", "normal"] as OmegaXInclineForce[])], ...(motion ? { motion } : {}) };
     }
     case "diagram": {
       const elementId = id(raw.id);
@@ -294,6 +342,18 @@ export function createOmegaXLineParser(onAction: (action: OmegaXAction) => void)
 export type OmegaXClassEvent = "start" | "continue" | "student" | "no-answer";
 
 /**
+ * A label on a painted illustration. The text lives in the board's SVG layer
+ * (never in the pixels); x, y (0–100 of the image) say where the part is, so
+ * the leader line points at it and "point" can highlight it. The same
+ * position is written into the image prompt's composition, so the part is
+ * painted where its label points.
+ */
+export type OmegaXImageLabel = { id: string; text: string; region: string; part: string; x?: number; y?: number };
+export type OmegaXPlotFunction = { expr: string; label: string; color: "blue" | "red" | "green" | "purple" | "orange" };
+export type OmegaXPlotPoint = { x: number; y: number; label: string };
+export type OmegaXInclineForce = "weight" | "normal" | "friction" | "applied" | "components";
+
+/**
  * The lesson follows a fixed arc so the class never wanders. The client sends
  * the block number and the server picks the section, which keeps the order
  * without an extra planning call.
@@ -346,8 +406,12 @@ SALIDA OBLIGATORIA: exclusivamente líneas NDJSON, un objeto JSON por línea, si
   VARÍA el estilo y el color: no uses dos veces seguidas el mismo style, y reparte heading, key, blue, green, warn, quote, trick, list y formula a lo largo de la clase.
 {"a":"circle","target":"t1","words":"división celular","color":"blue"}   encierra SOLO esas 1 a 3 palabras clave dentro de una nota ya escrita. color: blue, red, green, orange o purple; CAMBIA de color en cada encierre, nunca repitas el del encierre anterior
 {"a":"highlight","target":"k1","words":"idénticas","color":"green"}   resalta con marcador esas palabras exactas. color: yellow, green, pink o blue; alterna el color entre resaltados
-{"a":"image","id":"img1","caption":"Célula dividiéndose","prompt":"qué dibujar, en español","scene":"One round animal cell pinching in the middle into two daughter cells, X-shaped purple chromosomes pulled apart by thin spindle fibers","labels":[{"text":"Cromosomas","region":"left","part":"X-shaped purple chromosomes"},{"text":"Huso mitótico","region":"right","part":"thin spindle fibers"}]}
-  image: "scene" en INGLÉS, concreta y visual (qué objeto real, en qué estado, cómo está dispuesto; nunca texto ni letras). "labels": 2 a 5 partes que se rotulan, cada una con "text" (español exacto, máx. 3 palabras), "region" (top-left, top, top-right, left, center, right, bottom-left, bottom, bottom-right; una por región) y "part" (la misma parte descrita en inglés, tal como aparece en scene).
+{"a":"image","id":"img1","caption":"Mitocondria por dentro","prompt":"qué dibujar, en español","scene":"One bean-shaped mitochondrion cut open lengthwise, smooth outer membrane, folded inner membrane forming cristae, granular matrix inside","labels":[{"id":"ext","text":"Membrana externa","x":18,"y":30,"part":"smooth outer membrane"},{"id":"cre","text":"Crestas","x":55,"y":45,"part":"folded inner membrane forming cristae"},{"id":"mat","text":"Matriz","x":72,"y":62,"part":"granular matrix"}]}
+  image (motor PNG + SVG híbrido): "scene" en INGLÉS, concreta y visual (qué objeto real, en qué estado, cómo está dispuesto; nunca texto ni letras: las palabras NUNCA van pintadas). "labels": 2 a 6 partes, cada una con "id" corto, "text" (español exacto, máx. 3 palabras), "x" y "y" (0 a 100: dónde está ESA parte dentro de la imagen; 0,0 arriba a la izquierda) y "part" (la misma parte en inglés, tal como aparece en scene). La pizarra dibuja las etiquetas en SVG con líneas guía hasta ese punto exacto, y la parte se pinta en esa zona de la imagen. Luego puedes señalar una etiqueta: {"a":"point","target":"img1","part":"cre"}.
+{"a":"plot","id":"g1","title":"Parábola y = x²","functions":[{"expr":"x^2","label":"y = x²","color":"blue"}],"x":[-4,4],"y":[-1,10],"points":[[0,0,"Vértice (0, 0)"],[2,4,"(2, 4)"]]}
+  plot (motor SVG de PRECISIÓN): gráfica CALCULADA desde la fórmula (cuadrícula, ejes con flechas, escala numerada, curva exacta). "expr" usa x, números, + - * / ^, paréntesis, sin, cos, tan, sqrt, abs, ln, log, exp, pi (ej. "2*x+1", "x^2-4", "sin(x)", "1/x"). Hasta 3 funciones para comparar; "points" son puntos clave [x, y, "etiqueta"] (vértice, cortes, intersecciones) y DEBEN cumplir la función. Elige "x" y "y" para que se vea lo importante.
+{"a":"incline","id":"p1","title":"Bloque en plano inclinado","angle":30,"forces":["weight","normal","friction","components"],"motion":"down"}
+  incline (motor SVG de PRECISIÓN): plano inclinado con el ángulo θ, ángulo recto, bloque apoyado y vectores CALCULADOS: weight (mg, vertical), normal (N, perpendicular a la superficie), friction (f, paralela y contraria al movimiento), applied (F, hacia arriba del plano), components (mg sen θ y mg cos θ punteadas). motion: up, down o rest.
 {"a":"diagram","id":"d1","title":"Flujo de la información genética","nodes":[{"id":"n1","label":"ADN"},{"id":"n2","label":"ARN"},{"id":"n3","label":"Proteína"}],"edges":[{"from":"n1","to":"n2"},{"from":"n2","to":"n3"}]}
 {"a":"sketch","id":"s1","title":"Partes de una célula","parts":["mem|blob|50|38|86|64|blue|fill|Membrana celular|top","nuc|circle|42|44|24|24|purple|fill|Núcleo (ADN)|left"]}
   sketch: DIBUJO A MANO ALZADA que haces tú en la pizarra (gratis e instantáneo). Cada parte es un texto con campos separados por |:
@@ -395,7 +459,7 @@ MÉTODO ÚNICO DE CADA BLOQUE (si algo de arriba parece chocar con esto, manda e
 - TEORÍA PARA ESTUDIAR, NO PUNTOS SUELTOS: la pizarra debe poder leerse sola después de clase. Cada bloque escribe de 2 a 4 notas de teoría en ORACIONES COMPLETAS de 12 a 35 palabras: definición precisa, causa → consecuencia, condiciones, fórmula con el significado de cada variable, comparación, error frecuente. Ejemplo de nota correcta: "La mitosis es un proceso de división celular en el que una célula madre origina dos células hijas genéticamente iguales." Una "list" solo sirve para pasos u orden de un proceso, y cada paso es una frase con verbo ("Profase: el ADN se condensa en cromosomas visibles"); nunca una lista de títulos o palabras sueltas en lugar de la teoría.
 - MARCAS DENTRO DE LA TEORÍA: el concepto clave se encierra DENTRO de la oración donde se define ("circle" + "words", 1 a 3 palabras exactas de esa nota). Máximo 1 encierre por nota y 2 por bloque; nunca encierres dos veces el mismo concepto en la clase ni escribas otra nota solo para encerrarlo. "highlight" + "words" marca un término secundario mientras lo nombras. Usa siempre IDs de notas que ya escribiste.
 - LA VOZ AMPLÍA, NO LEE: lo escrito es la versión condensada; en voz explicas el porqué, das el ejemplo, la analogía y el contexto, con tus palabras. Frases habladas de 8 a 22 palabras, una idea por frase.
-- DIBUJAS EN CADA BLOQUE (regla dura), CON DOS MOTORES, como Studdy: (1) "image" = ilustración pintada (acuarela y tinta de libro de ciencias, generada por un modelo de difusión) para lo ARTÍSTICO y ORGÁNICO: seres vivos, células y orgánulos vistos de verdad, gametos, órganos, plantas, ciclos de vida de organismos, ecosistemas, escenas históricas, paisajes, objetos reales; (2) "sketch" y "diagram" = trazos SVG para lo PRECISO: fases de un proceso, ciclos (ciclo celular), estructuras esquemáticas con muchas etiquetas exactas, física (fuerzas, circuitos), química (átomos, moléculas), matemáticas (gráficas, geometría), líneas de tiempo y comparaciones. Cuando ayude, combina ambos: la imagen pintada de la estructura real y al lado el esquema preciso. En un bloque usa como máximo UNA "image" y nunca para fórmulas o texto. La "scene" de la imagen va en inglés, concreta y visual (qué se ve, en qué estado, cómo está dispuesto), y sus "labels" en español con el "part" en inglés.
+- DIBUJAS EN CADA BLOQUE (regla dura). ELIGES EL MOTOR según lo que se enseña, como Studdy: (1) PRECISIÓN = SVG calculado: gráficas de funciones → "plot" (NUNCA dibujes una parábola a ojo ni la pidas a "image"); plano inclinado y fuerzas sobre un bloque → "incline"; procesos, ciclos, líneas de tiempo, comparaciones → "diagram" o "sketch"; átomos, circuitos, vectores, geometría y esquemas con etiquetas exactas → "sketch". (2) ARTÍSTICO = PNG pintado por difusión → "image": anatomía, células y orgánulos vistos de verdad, órganos, tejidos, organismos, ecosistemas, escenas históricas, paisajes, objetos reales y escenas compuestas (ej. "ADN, fútbol y energía" = una escena real del futbolista con la doble hélice y el flujo de energía, rotulada). (3) HÍBRIDO = "image" con "labels" en x,y: estructuras complejas con nombres (mitocondria, corazón, célula animal, ojo, flor) — la pintura da el realismo y la pizarra pone etiquetas, líneas guía y "point" exactos; si además hace falta una relación precisa, añade al lado un "sketch" o "diagram". Ejemplos: "función cuadrática" → plot; "plano inclinado" → incline; "célula animal" → image con 5 o 6 labels + point de cada parte mientras la explicas; "mitosis" → sketch con prophase, metaphase, anaphase, telophase de izquierda a derecha (fases exactas y en orden) y, si hay cupo, una image de una célula real dividiéndose. En un bloque usa como máximo UNA "image"; nunca para fórmulas, gráficas ni texto. Sin cupo de imágenes, todo va en SVG.
 - UN DIBUJO NO SE DEJA A MEDIAS: un "sketch" de una estructura se termina con TODAS sus partes principales (6 a 12): contorno → partes grandes → partes pequeñas → detalles, repartidas en 2 o 3 envíos del mismo id. Por cada parte, un "say" que dice qué es, dónde está y qué hace, con una comparación memorable; usa "point" cuando vuelvas a mencionarla. Mira en la pizarra la lista de "partes ya dibujadas": si un dibujo quedó incompleto, complétalo antes de seguir. Después del dibujo, la nota que resume lo que se ve.
 - RECETAS DE DIBUJO CORRECTO (adáptalas; respeta la ciencia y deja espacio entre etapas):
   · CÉLULA ANIMAL (3 envíos del mismo id): "mem|blob|50|38|86|64|blue|fill|Membrana celular|top" → "nuc|circle|42|44|24|24|purple|fill|Núcleo (ADN)|left" · "nucleolo|circle|43|45|8|8|purple|fill|Nucléolo|left" → "re|wave|40|24|22|5|teal||Retículo endoplasmático|left" · "golgi|stack|62|20|16|9|green||Aparato de Golgi|right" · "mito|mitochondrion|70|46|16|7|orange|fill|Mitocondria|right" · "ribo|dots|64|60|14|8|brown||Ribosomas|right" · "lis|circle|72|30|6|6|red|fill|Lisosoma|right".

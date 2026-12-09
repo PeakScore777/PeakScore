@@ -12,20 +12,23 @@
  * by voice or text, and the teacher answers immediately and continues.
  */
 
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type FormEvent } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type FormEvent } from "react";
 import { createPortal } from "react-dom";
 import { Keyboard, LogOut, MessageSquareText, Mic, MicOff, MoreHorizontal, Pause, Play, RotateCcw, Send, Volume2, VolumeX, X } from "lucide-react";
-import { IllustrationImage } from "@/components/aprender/OrbyBoard";
 import { createOrbyTeachingIllustration } from "@/components/aprender/orby-illustration-client";
 import { OmegaXSketch, type OmegaXSketchItem } from "@/components/aprender/OmegaXSketch";
+import { OmegaXIncline, OmegaXPlot } from "@/components/aprender/OmegaXPrecise";
+import { OmegaXAnnotatedImage } from "@/components/aprender/OmegaXAnnotatedImage";
 import { OmegaXLiveVoice, type OmegaXLiveLine } from "@/components/aprender/omegax-live-voice";
 import { pauseOmegaXAudio, playPcmStream, resumeOmegaXAudio, unlockOmegaXAudio } from "@/components/aprender/omegax-pcm-player";
-import { createOmegaXLineParser, type OmegaXAction, type OmegaXClassEvent, type OmegaXColor, type OmegaXMarkColor, type OmegaXWriteStyle } from "@/lib/ai/omegax-stream-protocol";
+import { createOmegaXLineParser, type OmegaXAction, type OmegaXClassEvent, type OmegaXColor, type OmegaXImageLabel, type OmegaXMarkColor, type OmegaXWriteStyle } from "@/lib/ai/omegax-stream-protocol";
 import type { OrbyIllustrationLabel } from "@/lib/ai/orby-illustration";
+
+const subscribeNever = () => () => {};
 
 type BoardElement = {
   id: string;
-  kind: "title" | "write" | "image" | "diagram" | "sketch";
+  kind: "title" | "write" | "image" | "diagram" | "sketch" | "plot" | "incline";
   col: number;
   style?: OmegaXWriteStyle;
   text?: string;
@@ -38,7 +41,10 @@ type BoardElement = {
   group?: string;
   /** A drawing that spans two columns (it gets room to be drawn large). */
   span?: 2;
-  image?: { status: "loading" | "ready" | "failed"; caption: string; src?: string; labels?: OrbyIllustrationLabel[] };
+  image?: { status: "loading" | "ready" | "failed"; caption: string; src?: string; labels?: OrbyIllustrationLabel[]; anchors?: OmegaXImageLabel[]; pointed?: string };
+  /** Precision engine: a function graph or an inclined plane computed in SVG. */
+  plot?: Extract<OmegaXAction, { a: "plot" }>;
+  incline?: Extract<OmegaXAction, { a: "incline" }>;
   diagram?: Extract<OmegaXAction, { a: "diagram" }>;
   sketch?: { title: string; parts: OmegaXSketchItem[]; pointed?: string };
   bornAt: number;
@@ -242,6 +248,8 @@ export default function OmegaXStuddyClass({
   const sketchIdsRef = useRef(new Set<string>());
   const columnsPerPageRef = useRef(1);
   const imagesExhaustedRef = useRef(false);
+  /** In-flight image generations; aborted when the class ends or restarts. */
+  const imageAbortsRef = useRef(new Set<AbortController>());
   const runIdRef = useRef(0);
   // Natural voice pipeline: each sentence's audio is generated as soon as its
   // line arrives, two at a time, so it is ready when the teacher reaches it.
@@ -264,8 +272,8 @@ export default function OmegaXStuddyClass({
   const liveBusyRef = useRef(false);
   const liveWaitersRef = useRef<Array<() => void>>([]);
   const voiceEngineRef = useRef<"live" | "tts" | "browser" | "">("");
-  const [portalReady, setPortalReady] = useState(false);
-  useEffect(() => { setPortalReady(true); }, []);
+  // True only in the browser (the portal needs document.body); no effect + setState.
+  const portalReady = useSyncExternalStore(subscribeNever, () => true, () => false);
 
   useEffect(() => { elementsRef.current = elements; }, [elements]);
 
@@ -598,6 +606,23 @@ export default function OmegaXStuddyClass({
     });
   }, []);
 
+  /**
+   * A new drawing (sketch, painted illustration, plot, inclined plane) gets
+   * room: it starts at the top of a fresh column and spans that column and
+   * the next one on the same page, so it is drawn large and its labels fit.
+   * The notes about it continue below it; the next free column follows.
+   */
+  const reserveWideSlot = useCallback((): 2 | undefined => {
+    const perPage = columnsPerPageRef.current;
+    if (perPage < 2) return undefined;
+    let target = currentColRef.current;
+    if (occupiedColsRef.current.has(target)) target += 1;
+    while (reservedColsRef.current.has(target) || target % perPage === perPage - 1) target += 1;
+    currentColRef.current = target;
+    reservedColsRef.current.add(target + 1);
+    return 2;
+  }, []);
+
   const updateElement = useCallback((id: string, patch: (element: BoardElement) => BoardElement) => {
     setElements((current) => current.map((element) => element.id === id ? patch(element) : element));
   }, []);
@@ -606,7 +631,13 @@ export default function OmegaXStuddyClass({
     .slice(-40)
     .map((element) => element.sketch
       ? element.id + " (dibujo «" + element.sketch.title + "»; partes ya dibujadas: " + element.sketch.parts.map((part) => part.id + "=" + (part.label ?? part.shape)).join(", ") + ")"
-      : element.id + ": " + (element.text ?? element.image?.caption ?? element.diagram?.title ?? "").replace(/\s+/g, " ").slice(0, 90))
+      : element.image?.anchors?.length
+        ? element.id + " (ilustración «" + element.image.caption + "»; etiquetas: " + element.image.anchors.map((label) => label.id + "=" + label.text).join(", ") + ")"
+        : element.plot
+          ? element.id + " (gráfica: " + element.plot.functions.map((fn) => fn.label).join(", ") + ")"
+          : element.incline
+            ? element.id + " (plano inclinado " + element.incline.angle + "°: " + element.incline.forces.join(", ") + ")"
+            : element.id + ": " + (element.text ?? element.image?.caption ?? element.diagram?.title ?? "").replace(/\s+/g, " ").slice(0, 90))
     .join("\n"), []);
 
   // ── Streaming blocks ──
@@ -1003,15 +1034,22 @@ export default function OmegaXStuddyClass({
             await speechStartedRef.current;
             await lastWriteRef.current;
             if (generation !== generationRef.current) break;
-            addElement({ id: action.id, kind: "image", image: { status: "loading", caption: action.caption } });
+            // Hybrid engine: the painted illustration gets a wide slot (two
+            // columns) and its labels are SVG callouts anchored to the parts.
+            const anchors = action.labels?.map((label) => ({ ...label })) ?? [];
+            addElement({ id: action.id, kind: "image", image: { status: "loading", caption: action.caption, anchors }, span: reserveWideSlot() });
             const elementId = action.id;
+            // Each generation is cancellable: ending or restarting the class
+            // aborts it, and a result for a drawing no longer on the board is dropped.
+            const controller = new AbortController();
+            imageAbortsRef.current.add(controller);
             const generateImage = () => createOrbyTeachingIllustration({
               assistantName: "OmegaX",
               subject,
               topic,
               prompt: action.prompt,
               context: action.caption,
-              signal: new AbortController().signal,
+              signal: controller.signal,
               scene: action.scene,
               labels: action.labels,
               fast: true,
@@ -1022,21 +1060,39 @@ export default function OmegaXStuddyClass({
             void generateImage()
               .catch((first) => {
                 const message = first instanceof Error ? first.message : String(first);
-                if (/cuota|quota/i.test(message)) throw first;
+                if (/cuota|quota/i.test(message) || controller.signal.aborted) throw first;
                 console.warn("[OmegaX Image] First attempt failed, retrying:", message);
                 return new Promise((resolve) => window.setTimeout(resolve, 1_200)).then(generateImage);
               })
-              .then(({ imagePath, labels }) => updateElement(elementId, (element) => ({
-                ...element,
-                image: { status: "ready", caption: element.image?.caption ?? "", src: imagePath, labels },
-              })))
+              .then(({ imagePath, labels }) => {
+                if (controller.signal.aborted) return;
+                updateElement(elementId, (element) => ({
+                  ...element,
+                  image: { ...element.image, status: "ready", caption: element.image?.caption ?? "", src: imagePath, labels },
+                }));
+              })
               .catch((failure) => {
+                if (controller.signal.aborted) return;
                 const message = failure instanceof Error ? failure.message : String(failure);
                 if (/cuota|quota/i.test(message)) imagesExhaustedRef.current = true;
                 console.warn("[OmegaX Image] Could not generate the drawing:", message);
                 updateElement(elementId, (element) => ({ ...element, image: { status: "failed", caption: element.image?.caption ?? "" } }));
-              });
+              })
+              .finally(() => imageAbortsRef.current.delete(controller));
             await waitForBoard(400, generation);
+            break;
+          }
+          case "plot":
+          case "incline": {
+            // Precision engine: geometry computed from the formula or the angle.
+            await speechStartedRef.current;
+            await lastWriteRef.current;
+            if (generation !== generationRef.current) break;
+            const exists = elementsRef.current.some((element) => element.id === action.id);
+            addElement(action.a === "plot"
+              ? { id: action.id, kind: "plot", plot: action, ...(exists ? {} : { span: reserveWideSlot() }) }
+              : { id: action.id, kind: "incline", incline: action, ...(exists ? {} : { span: reserveWideSlot() }) });
+            lastWriteRef.current = waitForBoard(action.a === "plot" ? 1_800 + action.points.length * 350 : 1_600 + action.forces.length * 450, generation);
             break;
           }
           case "diagram":
@@ -1073,17 +1129,7 @@ export default function OmegaXStuddyClass({
               // and spans that column and the next one on the same page, so the
               // structure is drawn large and its labels fit. The notes about it
               // continue below it; the next free column after the pair follows.
-              const perPage = columnsPerPageRef.current;
-              let span: 2 | undefined;
-              if (perPage >= 2) {
-                let target = currentColRef.current;
-                if (occupiedColsRef.current.has(target)) target += 1;
-                while (reservedColsRef.current.has(target) || target % perPage === perPage - 1) target += 1;
-                currentColRef.current = target;
-                reservedColsRef.current.add(target + 1);
-                span = 2;
-              }
-              addElement({ id: action.id, kind: "sketch", sketch: { title: action.title, parts: merge() }, span });
+              addElement({ id: action.id, kind: "sketch", sketch: { title: action.title, parts: merge() }, span: reserveWideSlot() });
             }
             lastWriteRef.current = waitForBoard(700 + added * 650, generation);
             break;
@@ -1124,9 +1170,12 @@ export default function OmegaXStuddyClass({
             // The teacher points at a part of a drawing while talking about it.
             await lastWriteRef.current;
             if (generation !== generationRef.current) break;
-            updateElement(action.target, (element) => element.sketch?.parts.some((part) => part.id === action.part)
-              ? { ...element, sketch: { ...element.sketch, pointed: action.part } }
-              : element);
+            updateElement(action.target, (element) => {
+              if (element.sketch?.parts.some((part) => part.id === action.part)) return { ...element, sketch: { ...element.sketch, pointed: action.part } };
+              // Hybrid image: point at a labelled part of the painting.
+              if (element.image?.anchors?.some((label) => label.id === action.part)) return { ...element, image: { ...element.image, pointed: action.part } };
+              return element;
+            });
             break;
           }
           case "newcol":
@@ -1139,14 +1188,18 @@ export default function OmegaXStuddyClass({
         }
       }
     };
+    const liveAll = liveAllRef.current;
+    const imageAborts = imageAbortsRef.current;
     void run();
     return () => {
       if (replyTimerRef.current !== null) window.clearTimeout(replyTimerRef.current);
-      for (const pending of liveAllRef.current) void pending.then((voice) => voice?.close());
-      liveAllRef.current.clear();
+      for (const pending of liveAll) void pending.then((voice) => voice?.close());
+      liveAll.clear();
       livePoolRef.current = [];
       stoppedRef.current = true;
       requestRef.current?.abort();
+      for (const controller of imageAborts) controller.abort();
+      imageAborts.clear();
       wake();
       stopSpeech();
       recognitionRef.current?.abort();
@@ -1644,16 +1697,15 @@ function BoardItem({ element, wideWidth, maxDrawingHeight }: { element: BoardEle
       ) : <div data-omx-el={element.id} className="hidden" />;
     }
     return (
-      <div data-omx-el={element.id} className="omx-item relative omx-image">
+      <div data-omx-el={element.id} className={"omx-item relative omx-image" + (wideWidth ? " is-wide" : "")} style={wideWidth ? { width: wideWidth, maxWidth: wideWidth } : undefined}>
         {image.status === "loading" ? (
           <div className="omx-image-loading" aria-label={"Dibujando: " + image.caption}>
             {LOADING_DOTS.map((dot, index) => <span key={index} style={{ left: dot.x + "%", top: dot.y + "%", animationDelay: dot.delay + "ms" }} />)}
           </div>
         ) : (
-          // A definite box: the illustration renderer fills its parent's height.
-          <div className="orby-board omx-image-ready" style={{ aspectRatio: image.labels?.length ? "100 / 52" : "4 / 3" }}>
-            <IllustrationImage visual={{ type: "image", title: image.caption, src: image.src ?? "", alt: image.caption || "Ilustración de la clase", ...(image.labels?.length ? { labels: image.labels } : {}) }} />
-          </div>
+          // Hybrid: painting + SVG callouts in one container (they move together).
+          <OmegaXAnnotatedImage id={element.id} src={image.src ?? ""} caption={image.caption} pointed={image.pointed}
+            labels={image.anchors?.length ? image.anchors : (image.labels ?? []).map((label, index) => ({ id: "l" + (index + 1), text: label.text, region: label.region, part: "" }))} />
         )}
         {circle}
       </div>
@@ -1664,6 +1716,26 @@ function BoardItem({ element, wideWidth, maxDrawingHeight }: { element: BoardEle
     return (
       <div data-omx-el={element.id} className={"omx-item omx-sketch-item relative" + (wideWidth ? " is-wide" : "")} style={wideWidth ? { width: wideWidth, maxWidth: wideWidth } : undefined}>
         <OmegaXSketch id={element.id} title={element.sketch.title} parts={element.sketch.parts} pointed={element.sketch.pointed} maxHeight={maxDrawingHeight} />
+      </div>
+    );
+  }
+
+  if (element.kind === "plot" && element.plot) {
+    const plot = element.plot;
+    return (
+      <div data-omx-el={element.id} className={"omx-item omx-sketch-item omx-precise-item relative" + (wideWidth ? " is-wide" : "")} style={wideWidth ? { width: wideWidth, maxWidth: wideWidth } : undefined}>
+        <OmegaXPlot id={element.id} title={plot.title} functions={plot.functions} x={plot.x} y={plot.y} points={plot.points} maxHeight={maxDrawingHeight} />
+        {circle}
+      </div>
+    );
+  }
+
+  if (element.kind === "incline" && element.incline) {
+    const incline = element.incline;
+    return (
+      <div data-omx-el={element.id} className={"omx-item omx-sketch-item omx-precise-item relative" + (wideWidth ? " is-wide" : "")} style={wideWidth ? { width: wideWidth, maxWidth: wideWidth } : undefined}>
+        <OmegaXIncline id={element.id} title={incline.title} angle={incline.angle} forces={incline.forces} motion={incline.motion} maxHeight={maxDrawingHeight} />
+        {circle}
       </div>
     );
   }

@@ -159,361 +159,54 @@ function ExplorerCardThumbnail({
   title,
   subject,
   thumbnailUrl,
-  previewVideoUrl,
 }: {
   title: string;
   subject: string;
   thumbnailUrl: string | null;
-  previewVideoUrl: string | null;
 }) {
-  const containerRef = useRef<HTMLDivElement>(null);
-  const timelineRef = useRef<HTMLDivElement>(null);
-  const videoRef = useRef<HTMLVideoElement>(null);
-  const scrubPreviewRef = useRef<HTMLVideoElement>(null);
-  const scrubTargetRef = useRef(0);
-  const draggingRef = useRef(false);
-  const pointerLeftCardRef = useRef(false);
-  const isHoveredRef = useRef(false);
-  const posterCapturedRef = useRef(false);
-  const [shouldLoadVideo, setShouldLoadVideo] = useState(false);
-  const [isHovered, setIsHovered] = useState(false);
-  const [frameReady, setFrameReady] = useState(false);
-  const [generatedPosterUrl, setGeneratedPosterUrl] = useState<string | null>(null);
-  const [frameFailed, setFrameFailed] = useState(false);
-  const [duration, setDuration] = useState(0);
-  const [currentTime, setCurrentTime] = useState(0);
-  const [isScrubbing, setIsScrubbing] = useState(false);
-  const [scrubTime, setScrubTime] = useState(0);
-  const [scrubRatio, setScrubRatio] = useState(0);
-  const [scrubPreviewLeft, setScrubPreviewLeft] = useState(80);
-
-  useEffect(() => {
-    // Preview videos are fetched only after the pointer enters the card.
-    // Static thumbnails are independently lazy-loaded by the browser.
-    if (!previewVideoUrl) return;
-  }, [previewVideoUrl]);
-
-  useEffect(() => {
-    const preview = scrubPreviewRef.current;
-    if (!preview || !isScrubbing || !Number.isFinite(scrubTime)) return;
-    if (preview.readyState < 1) return;
-    try {
-      if (Math.abs(preview.currentTime - scrubTime) > 0.18) preview.currentTime = scrubTime;
-    } catch {
-      // The preview remains on the most recent decoded frame until the next seek.
-    }
-  }, [scrubTime, isScrubbing]);
-
-  function captureFallbackPoster(video: HTMLVideoElement) {
-    if (thumbnailUrl || posterCapturedRef.current || !video.videoWidth || !video.videoHeight) return;
-    try {
-      const canvas = document.createElement("canvas");
-      const maxWidth = 640;
-      const scale = Math.min(1, maxWidth / video.videoWidth);
-      canvas.width = Math.max(1, Math.round(video.videoWidth * scale));
-      canvas.height = Math.max(1, Math.round(video.videoHeight * scale));
-      const context = canvas.getContext("2d");
-      if (!context) return;
-      context.drawImage(video, 0, 0, canvas.width, canvas.height);
-      const poster = canvas.toDataURL("image/webp", 0.78);
-      posterCapturedRef.current = true;
-      setGeneratedPosterUrl(poster);
-    } catch {
-      // Cross-origin storage settings may block canvas capture; the card remains on its dark fallback.
-    }
-  }
-
-  function beginPreview() {
-    pointerLeftCardRef.current = false;
-    isHoveredRef.current = true;
-    setIsHovered(true);
-    if (!previewVideoUrl || frameFailed) return;
-    setShouldLoadVideo(true);
-    const video = videoRef.current;
-    if (video?.readyState && video.readyState >= 2) {
-      void video.play().catch(() => undefined);
-    }
-  }
-
-  function stopPreview() {
-    pointerLeftCardRef.current = true;
-    isHoveredRef.current = false;
-    setIsHovered(false);
-    setIsScrubbing(false);
-    draggingRef.current = false;
-    const video = videoRef.current;
-    if (video) {
-      video.pause();
-      // The visible idle cover is a captured still frame, never the live preview element.
-      if (Number.isFinite(video.duration) && video.duration > 0) {
-        try {
-          video.currentTime = Math.min(1, Math.max(0, video.duration - 0.1));
-        } catch {
-          // The live element is hidden as soon as hover ends regardless of seek support.
-        }
-      }
-    }
-  }
-
-  function updateScrubPosition(clientX: number) {
-    const track = timelineRef.current;
-    const video = videoRef.current;
-    const total = video?.duration || duration;
-    if (!track || !Number.isFinite(total) || total <= 0) return;
-
-    const rect = track.getBoundingClientRect();
-    const ratio = Math.max(0, Math.min(1, (clientX - rect.left) / rect.width));
-    const target = ratio * total;
-    scrubTargetRef.current = target;
-    const cardRect = containerRef.current?.getBoundingClientRect();
-    if (cardRect) {
-      // Keep the entire preview bubble inside the card at both timeline extremes.
-      const halfBubbleWithMargin = Math.min(88, cardRect.width / 2);
-      const desiredLeft = clientX - cardRect.left;
-      const safeLeft = Math.max(
-        halfBubbleWithMargin,
-        Math.min(cardRect.width - halfBubbleWithMargin, desiredLeft),
-      );
-      setScrubPreviewLeft(safeLeft);
-    }
-    setScrubRatio(ratio);
-    setScrubTime(target);
-    setIsScrubbing(true);
-  }
-
-  function startScrub(event: PointerEvent<HTMLDivElement>) {
-    if (!previewVideoUrl || !duration) return;
-    event.preventDefault();
-    event.stopPropagation();
-    draggingRef.current = true;
-    event.currentTarget.setPointerCapture(event.pointerId);
-    updateScrubPosition(event.clientX);
-  }
-
-  function finishScrub(event: PointerEvent<HTMLDivElement>) {
-    event.preventDefault();
-    event.stopPropagation();
-    if (!draggingRef.current) return;
-    draggingRef.current = false;
-    const video = videoRef.current;
-    if (video && duration > 0) {
-      try {
-        video.currentTime = Math.min(duration, Math.max(0, scrubTargetRef.current));
-      } catch {
-        // The click remains on the timeline; playback resumes from the last valid seek.
-      }
-      if (isHoveredRef.current && !pointerLeftCardRef.current) void video.play().catch(() => undefined);
-    }
-    setIsScrubbing(false);
-    if (pointerLeftCardRef.current) stopPreview();
-    if (event.currentTarget.hasPointerCapture(event.pointerId)) {
-      event.currentTarget.releasePointerCapture(event.pointerId);
-    }
-  }
-
-  function handleTimelineKey(event: KeyboardEvent<HTMLDivElement>) {
-    if (!previewVideoUrl || !duration) return;
-    let next = currentTime;
-    if (event.key === "ArrowLeft") next -= 5;
-    else if (event.key === "ArrowRight") next += 5;
-    else if (event.key === "Home") next = 0;
-    else if (event.key === "End") next = duration;
-    else return;
-    event.preventDefault();
-    event.stopPropagation();
-    if (videoRef.current) {
-      videoRef.current.currentTime = Math.max(0, Math.min(duration, next));
-      if (isHoveredRef.current && !pointerLeftCardRef.current) void videoRef.current.play().catch(() => undefined);
-    }
-  }
-
-  const progress = duration > 0 ? Math.max(0, Math.min(100, (currentTime / duration) * 100)) : 0;
-  const previewActive = isHovered && Boolean(previewVideoUrl) && !frameFailed;
+  const [imageLoaded, setImageLoaded] = useState(false);
+  const [imageFailed, setImageFailed] = useState(false);
 
   return (
     <div
-      ref={containerRef}
-      role="group"
+      role="img"
       aria-label={subject + ": " + title}
-      onPointerEnter={beginPreview}
-      onPointerLeave={() => {
-        // Pointer capture can keep the timeline alive after the cursor leaves the card.
-        stopPreview();
-      }}
-      onMouseLeave={stopPreview}
-      onFocus={beginPreview}
-      onBlur={(event) => {
-        if (!event.currentTarget.contains(event.relatedTarget as Node | null)) stopPreview();
-      }}
-      className="group/thumbnail relative aspect-video overflow-hidden rounded-[24px] bg-[#080808]"
+      className="group/thumbnail relative aspect-video overflow-hidden rounded-[24px] bg-[#111714]"
     >
-      {thumbnailUrl ? (
+      {thumbnailUrl && !imageFailed ? (
         <Image
           src={thumbnailUrl}
           alt=""
           fill
           sizes="(min-width: 1280px) 33vw, (min-width: 640px) 50vw, 100vw"
+          loading="lazy"
           unoptimized
-          className={"object-cover transition-opacity duration-150 " + (isHovered && frameReady ? "opacity-0" : "opacity-100")}
-        />
-      ) : generatedPosterUrl ? (
-        <img
-          src={generatedPosterUrl}
-          alt=""
-          draggable={false}
-          className="absolute inset-0 h-full w-full object-cover"
+          onLoad={() => setImageLoaded(true)}
+          onError={() => setImageFailed(true)}
+          className={"object-cover transition-transform duration-300 group-hover/thumbnail:scale-[1.025] " + (imageLoaded ? "opacity-100" : "opacity-0")}
         />
       ) : null}
-
-      {previewVideoUrl && shouldLoadVideo && !frameFailed && (
-        <video
-          ref={videoRef}
-          src={previewVideoUrl}
-          muted
-          playsInline
-          preload={isHovered ? "auto" : "none"}
-          tabIndex={-1}
-          aria-hidden="true"
-          onLoadedMetadata={(event) => {
-            const video = event.currentTarget;
-            setDuration(Number.isFinite(video.duration) ? video.duration : 0);
-            if (!thumbnailUrl && video.duration > 0) {
-              try {
-                video.currentTime = Math.min(1, Math.max(0, video.duration - 0.1));
-              } catch {
-                // Some codecs become seekable only after the first frame is decoded.
-              }
-            }
-            if (isHoveredRef.current && !pointerLeftCardRef.current) void video.play().catch(() => undefined);
-          }}
-          onLoadedData={(event) => {
-            const video = event.currentTarget;
-            setFrameReady(true);
-            captureFallbackPoster(video);
-            if (isHoveredRef.current && !pointerLeftCardRef.current) void video.play().catch(() => undefined);
-          }}
-          onCanPlay={(event) => {
-            if (isHoveredRef.current && !pointerLeftCardRef.current) void event.currentTarget.play().catch(() => undefined);
-          }}
-          onSeeked={(event) => {
-            setFrameReady(true);
-            captureFallbackPoster(event.currentTarget);
-          }}
-          onTimeUpdate={(event) => setCurrentTime(event.currentTarget.currentTime)}
-          onDurationChange={(event) => {
-            if (Number.isFinite(event.currentTarget.duration)) setDuration(event.currentTarget.duration);
-          }}
-          onError={() => setFrameFailed(true)}
-          className={"absolute inset-0 h-full w-full object-cover " + (frameReady && (isHovered || !thumbnailUrl) ? "opacity-100" : "opacity-0")}
-        />
-      )}
-
-      {!thumbnailUrl && !generatedPosterUrl && (
-        <div className="absolute inset-0 grid place-items-center bg-[#111714]">
-          <span className="px-5 text-center text-sm font-bold text-white/75">{title}</span>
+      {!imageLoaded && (
+        <div className="absolute inset-0 grid place-items-center bg-[#111714] p-5 text-center">
+          <span className="text-sm font-bold text-white/80">{title}</span>
         </div>
       )}
-
-      {!previewActive && (
-        <>
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/90 via-black/25 to-transparent"
-          />
-          <div className="pointer-events-none absolute inset-x-0 bottom-0 p-3.5 pb-5 text-white sm:p-4 sm:pb-6">
-            <p className="text-[9px] font-bold uppercase tracking-[.12em] text-white/80 sm:text-[10px]">
-              {subject}
-            </p>
-            <h3 className="mt-0.5 line-clamp-2 text-[14px] font-extrabold leading-snug text-white sm:text-[15px]">
-              {title}
-            </h3>
-          </div>
-        </>
-      )}
-
-      {isHovered && previewVideoUrl && frameReady && duration > 0 && (
-        <>
-          {isScrubbing && (
-            <div
-              className="pointer-events-none absolute bottom-7 z-20 h-[78px] w-[132px] -translate-x-1/2 overflow-hidden rounded-lg border border-white/90 bg-[#080808] shadow-[0_4px_18px_rgba(0,0,0,.55)] sm:h-[90px] sm:w-[160px]"
-              style={{ left: scrubPreviewLeft + "px" }}
-            >
-              <video
-                ref={scrubPreviewRef}
-                src={previewVideoUrl}
-                muted
-                playsInline
-                preload="metadata"
-                tabIndex={-1}
-                aria-hidden="true"
-                onLoadedMetadata={(event) => {
-                  const preview = event.currentTarget;
-                  try {
-                    preview.currentTime = Math.min(duration, Math.max(0, scrubTargetRef.current));
-                  } catch {
-                    // Wait for the next pointer position if this codec is not seekable yet.
-                  }
-                }}
-                className="h-full w-full object-cover"
-              />
-              <span className="absolute bottom-1 right-1 rounded bg-black/80 px-1.5 py-0.5 text-[10px] font-semibold tabular-nums text-white">
-                {formatExplorerTime(scrubTime)}
-              </span>
-            </div>
-          )}
-
-          <div
-            ref={timelineRef}
-            role="slider"
-            tabIndex={0}
-            aria-label="Vista previa del vídeo"
-            aria-valuemin={0}
-            aria-valuemax={Math.floor(duration)}
-            aria-valuenow={Math.floor(isScrubbing ? scrubTime : currentTime)}
-            aria-valuetext={formatExplorerTime(isScrubbing ? scrubTime : currentTime) + " de " + formatExplorerTime(duration)}
-            onPointerEnter={(event) => {
-              event.stopPropagation();
-              updateScrubPosition(event.clientX);
-            }}
-            onPointerMove={(event) => {
-              event.stopPropagation();
-              updateScrubPosition(event.clientX);
-            }}
-            onPointerLeave={(event) => {
-              event.stopPropagation();
-              if (!draggingRef.current) setIsScrubbing(false);
-            }}
-            onPointerDown={startScrub}
-            onPointerUp={finishScrub}
-            onPointerCancel={(event) => {
-              event.stopPropagation();
-              draggingRef.current = false;
-              setIsScrubbing(false);
-              if (pointerLeftCardRef.current) stopPreview();
-            }}
-            onClick={(event) => {
-              event.preventDefault();
-              event.stopPropagation();
-            }}
-            onKeyDown={handleTimelineKey}
-            className="absolute inset-x-3 bottom-2 z-30 flex h-4 cursor-pointer touch-none items-center outline-none"
-          >
-            <div className="relative h-[3px] w-full overflow-visible rounded-full bg-white/45 transition-[height] duration-100 group-hover/thumbnail:h-[5px]">
-              <div className="absolute inset-y-0 left-0 rounded-full bg-[#2788ff]" style={{ width: progress + "%" }} />
-              <div className="absolute -top-[3px] h-[9px] w-[9px] -translate-x-1/2 rounded-full bg-[#2788ff] shadow-[0_0_0_2px_rgba(0,0,0,.25)]" style={{ left: progress + "%" }} />
-              {isScrubbing && (
-                <div className="absolute inset-y-[-1px] left-0 rounded-full bg-[#2788ff]/55" style={{ width: scrubRatio * 100 + "%" }} />
-              )}
-            </div>
-          </div>
-          <span className="pointer-events-none absolute bottom-3 right-3 z-10 rounded bg-black/65 px-1.5 py-0.5 text-[9px] font-semibold tabular-nums text-white">
-            {formatExplorerTime(isScrubbing ? scrubTime : currentTime)} / {formatExplorerTime(duration)}
-          </span>
-        </>
-      )}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/90 via-black/15 to-transparent"
+      />
+      <div className="pointer-events-none absolute inset-x-0 bottom-0 p-3.5 pb-5 text-white sm:p-4 sm:pb-6">
+        <p className="text-[9px] font-bold uppercase tracking-[.12em] text-white/80 sm:text-[10px]">
+          {subject}
+        </p>
+        <h3 className="mt-0.5 line-clamp-2 text-[14px] font-extrabold leading-snug text-white sm:text-[15px]">
+          {title}
+        </h3>
+      </div>
     </div>
   );
 }
+
 function LearningExplorerSection() {
   const [activeSubject, setActiveSubject] = useState<(typeof EXPLORER_SUBJECTS)[number]>("Todos");
   const [items, setItems] = useState<ExplorerCardItem[]>([]);
@@ -675,7 +368,6 @@ function LearningExplorerSection() {
                 title={item.title}
                 subject={item.subject}
                 thumbnailUrl={item.thumbnailUrl}
-                previewVideoUrl={item.previewVideoUrl}
               />
             </Link>
           ))}

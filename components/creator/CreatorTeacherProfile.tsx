@@ -33,14 +33,6 @@ type AssetMenu = {
   y: number;
 };
 
-const EMPTY_STATS: TeacherStats = {
-  published_courses: 0,
-  published_materials: 0,
-  total_views: 0,
-  followers: 0,
-  likes: 0,
-};
-
 const BIO_EMOJIS = [
   { emoji: "😀", label: "Sonrisa" },
   { emoji: "😊", label: "Amabilidad" },

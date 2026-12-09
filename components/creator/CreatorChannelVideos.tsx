@@ -330,34 +330,41 @@ function CreatorChannelThumbnail({ item }: { item: ChannelItem }) {
   const [primaryFailed, setPrimaryFailed] = useState(!item.thumbnail_url);
   const [fallbackFailed, setFallbackFailed] = useState(false);
   const [generatedPosterUrl, setGeneratedPosterUrl] = useState<string | null>(null);
+  const [thumbnailVisible, setThumbnailVisible] = useState(false);
+  const [thumbnailTimedOut, setThumbnailTimedOut] = useState(false);
+  const [imageLoaded, setImageLoaded] = useState(false);
   const generatedPosterRef = useRef<string | null>(null);
+  const thumbnailTimedOutRef = useRef(false);
+  const thumbnailDeadlineRef = useRef<number | null>(null);
+  const thumbnailTimerRef = useRef<number | null>(null);
+  const posterAbortRef = useRef<AbortController | null>(null);
   const imageUrl = primaryFailed ? item.thumbnail_fallback_url : item.thumbnail_url;
   const hasImage = Boolean(imageUrl) && !fallbackFailed;
+  const displayedImageUrl = hasImage ? imageUrl : generatedPosterUrl;
+
+  const resolveThumbnailLoad = () => {
+    if (thumbnailTimedOutRef.current) return;
+    setImageLoaded(true);
+    if (thumbnailTimerRef.current !== null) {
+      window.clearTimeout(thumbnailTimerRef.current);
+      thumbnailTimerRef.current = null;
+    }
+  };
 
   useEffect(() => {
-    const needsGeneratedPoster = (!item.thumbnail_url || primaryFailed)
-      && (!item.thumbnail_fallback_url || fallbackFailed)
-      && Boolean(item.preview_video_url);
-    if (!needsGeneratedPoster || generatedPosterRef.current) return;
-
-    let cancelled = false;
-    let objectUrl: string | null = null;
     let observer: IntersectionObserver | null = null;
+    let disposed = false;
 
-    const generate = async () => {
-      if (cancelled || !item.preview_video_url) return;
-      try {
-        const poster = await createVideoPoster(item.preview_video_url);
-        if (cancelled) {
-          URL.revokeObjectURL(poster);
-          return;
-        }
-        objectUrl = poster;
-        generatedPosterRef.current = poster;
-        setGeneratedPosterUrl(poster);
-      } catch (posterError) {
-        console.warn("[CreatorChannelVideos] Could not generate a legacy video poster.", posterError);
-      }
+    const startThumbnailDeadline = () => {
+      if (disposed || thumbnailDeadlineRef.current !== null) return;
+      const deadline = Date.now() + 2500;
+      thumbnailDeadlineRef.current = deadline;
+      setThumbnailVisible(true);
+      thumbnailTimerRef.current = window.setTimeout(() => {
+        thumbnailTimedOutRef.current = true;
+        posterAbortRef.current?.abort();
+        setThumbnailTimedOut(true);
+      }, 2500);
     };
 
     const element = containerRef.current;
@@ -365,17 +372,67 @@ function CreatorChannelThumbnail({ item }: { item: ChannelItem }) {
       observer = new IntersectionObserver((entries) => {
         if (entries.some((entry) => entry.isIntersecting)) {
           observer?.disconnect();
-          void generate();
+          startThumbnailDeadline();
         }
-      }, { rootMargin: "240px" });
+      }, { rootMargin: "180px" });
       observer.observe(element);
     } else {
-      void generate();
+      startThumbnailDeadline();
     }
 
     return () => {
-      cancelled = true;
+      disposed = true;
       observer?.disconnect();
+      if (thumbnailTimerRef.current !== null) {
+        window.clearTimeout(thumbnailTimerRef.current);
+        thumbnailTimerRef.current = null;
+      }
+      posterAbortRef.current?.abort();
+    };
+  }, [item.id]);
+
+  useEffect(() => {
+    const needsGeneratedPoster = thumbnailVisible
+      && (!item.thumbnail_url || primaryFailed)
+      && (!item.thumbnail_fallback_url || fallbackFailed)
+      && Boolean(item.preview_video_url)
+      && !thumbnailTimedOut;
+    if (!needsGeneratedPoster || generatedPosterRef.current || thumbnailDeadlineRef.current === null) return;
+
+    let cancelled = false;
+    let objectUrl: string | null = null;
+    const abortController = new AbortController();
+    posterAbortRef.current = abortController;
+
+    const generate = async () => {
+      if (cancelled || !item.preview_video_url || !thumbnailDeadlineRef.current) return;
+      try {
+        const poster = await createVideoPoster(
+          item.preview_video_url,
+          abortController.signal,
+          thumbnailDeadlineRef.current,
+        );
+        if (cancelled || abortController.signal.aborted || thumbnailTimedOutRef.current) {
+          URL.revokeObjectURL(poster);
+          return;
+        }
+        objectUrl = poster;
+        generatedPosterRef.current = poster;
+        setGeneratedPosterUrl(poster);
+        resolveThumbnailLoad();
+      } catch (posterError) {
+        if (!cancelled && !abortController.signal.aborted) {
+          console.warn("[CreatorChannelVideos] Could not generate a legacy video poster.", posterError);
+        }
+      }
+    };
+
+    void generate();
+
+    return () => {
+      cancelled = true;
+      abortController.abort();
+      if (posterAbortRef.current === abortController) posterAbortRef.current = null;
       if (objectUrl && generatedPosterRef.current === objectUrl) {
         generatedPosterRef.current = null;
         URL.revokeObjectURL(objectUrl);
@@ -387,9 +444,9 @@ function CreatorChannelThumbnail({ item }: { item: ChannelItem }) {
     item.preview_video_url,
     primaryFailed,
     fallbackFailed,
+    thumbnailVisible,
+    thumbnailTimedOut,
   ]);
-
-  const displayedImageUrl = hasImage ? imageUrl : generatedPosterUrl;
 
   return (
     <div
@@ -398,21 +455,29 @@ function CreatorChannelThumbnail({ item }: { item: ChannelItem }) {
       aria-label={item.subject + ": " + item.title}
       className="group/thumbnail relative aspect-video overflow-hidden rounded-[18px] bg-[#111111]"
     >
-      {displayedImageUrl ? (
+      {displayedImageUrl && !thumbnailTimedOut ? (
         <Image
           src={displayedImageUrl}
           alt=""
           fill
+          loading="lazy"
           sizes="(min-width: 1536px) 19vw, (min-width: 1024px) 24vw, (min-width: 640px) 31vw, 100vw"
           unoptimized
           className="object-cover"
+          onLoad={resolveThumbnailLoad}
           onError={() => {
+            if (thumbnailTimedOutRef.current) return;
             if (!primaryFailed) setPrimaryFailed(true);
             else setFallbackFailed(true);
           }}
         />
-      ) : (
-        <div className="absolute inset-0 bg-[#111111]" />
+      ) : null}
+      {!imageLoaded && !thumbnailTimedOut && (
+        <div className="pointer-events-none absolute inset-0 flex items-center justify-center overflow-hidden">
+          <div className="scale-[0.46]">
+            <ModularCubeLoader />
+          </div>
+        </div>
       )}
       <div
         aria-hidden="true"

@@ -213,6 +213,14 @@ jobs:
         if: always()
         run: npm run test:creator-drive-pdf-optimization
 
+      - name: Creator Drive access and download security contract tests
+        if: always()
+        run: npm run test:creator-drive-security
+
+      - name: Creator Drive permissions focused ESLint
+        if: always()
+        run: npx eslint "components/creator/CreatorDrive.tsx" "components/creator/CreatorPdfViewer.tsx" "components/creator/CreatorDriveSecurityDialog.tsx" "components/creator/CreatorSharedDriveFolder.tsx" "app/api/creator/drive/[fileId]/route.ts" "app/biblioteca/[folderId]/page.tsx"
+
       - name: Creator visibility and scheduling contract tests
         if: always()
         run: npm run test:creator-visibility

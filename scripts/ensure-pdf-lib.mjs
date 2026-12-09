@@ -1,4 +1,5 @@
 import { spawnSync } from "node:child_process";
+import { rmSync } from "node:fs";
 import { createRequire } from "node:module";
 
 const require = createRequire(import.meta.url);
@@ -44,4 +45,7 @@ if (result.status !== 0 || !hasPdfLib()) {
   process.exit(result.status ?? 1);
 }
 
-console.log("[Creator Drive] pdf-lib quedó instalado. Next.js puede iniciar.");
+// Turbopack may retain the earlier failed module-resolution result.
+rmSync(".next", { recursive: true, force: true });
+
+console.log("[Creator Drive] pdf-lib quedó instalado y la caché de Next.js fue limpiada.");

@@ -21,6 +21,12 @@ type ChapterRow = {
   asset_id: string;
 };
 
+type RecommendationMetricRow = {
+  content_id: string;
+  view_count: number | string | null;
+  like_count: number | string | null;
+};
+
 export default async function ExplorerCreatorContentPage({
   params,
   searchParams,
@@ -193,8 +199,10 @@ export default async function ExplorerCreatorContentPage({
     ? supabase.storage.from("community-profile-avatars").getPublicUrl(communityProfile.avatar_path).data.publicUrl
     : "/avatars/default-user.webp";
 
-  const recommendationMetricsById = new Map(
-    (recommendationMetricRows ?? []).map((row) => [row.content_id, row]),
+  const recommendationMetricsById = new Map<string, RecommendationMetricRow>(
+    ((recommendationMetricRows ?? []) as RecommendationMetricRow[]).map(
+      (row): [string, RecommendationMetricRow] => [row.content_id, row],
+    ),
   );
 
   const recommendations = recommendationsRaw.map((item) => {

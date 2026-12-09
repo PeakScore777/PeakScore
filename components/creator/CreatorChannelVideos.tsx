@@ -782,7 +782,6 @@ export default function CreatorChannelVideos() {
     if (!ownerId) return;
 
     let cancelled = false;
-    setPremiumContentLoading(true);
     setPremiumContentError("");
     void fetchCreatorChannelVideos(ownerId, "premium", premiumContentPage)
       .then((result) => {
@@ -815,7 +814,6 @@ export default function CreatorChannelVideos() {
     if (!ownerId) return;
 
     let cancelled = false;
-    setDocumentLoading(true);
     const loadDocumentPage = async () => {
       setDocumentError("");
 
@@ -866,7 +864,6 @@ export default function CreatorChannelVideos() {
     if (!ownerId) return;
 
     let cancelled = false;
-    setPremiumMaterialLoading(true);
     setPremiumMaterialError("");
     const loadPremiumMaterialPage = async () => {
       try {

@@ -203,7 +203,12 @@ function CreatorChannelThumbnail({ item }: { item: ChannelItem }) {
           aria-hidden="true"
           onLoadedMetadata={(event) => setPreviewDuration(Number.isFinite(event.currentTarget.duration) ? event.currentTarget.duration : 0)}
           onTimeUpdate={(event) => setPreviewTime(event.currentTarget.currentTime)}
-          onEnded={() => setIsPreviewing(false)}
+          onEnded={(event) => {
+            event.currentTarget.pause();
+            try { event.currentTarget.currentTime = 0; } catch { /* Keep the last decoded frame if seeking is unavailable. */ }
+            setPreviewTime(0);
+            setIsPreviewing(false);
+          }}
           className={"pointer-events-none absolute inset-0 h-full w-full object-cover transition-opacity duration-150 " + (isPreviewing ? "opacity-100" : "opacity-0")}
         />
       )}

@@ -2,7 +2,8 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ChevronLeft, ChevronRight, Download, FileText, MoreVertical, Pencil, Trash2, Upload } from "lucide-react";
+import { ChevronLeft, ChevronRight, Download, FileText, MoreVertical, Upload } from "lucide-react";
+import CreatorDriveSecurityDialog, { type DriveFolderAccessPolicy, type DriveFolderDownloadPolicy } from "./CreatorDriveSecurityDialog";
 import { ModularCubeLoader } from "@/components/loading-ui/modular-cube-loader";
 import { supabase } from "@/lib/supabase/browser";
 
@@ -24,6 +25,8 @@ type LegacyDriveDocument = {
   mime_type: string;
   file_size_bytes: number | string;
   created_at: string;
+  access_policy: DriveFolderAccessPolicy;
+  download_policy: DriveFolderDownloadPolicy;
 };
 
 const MATERIALS_PER_SECTION = 50;
@@ -145,6 +148,7 @@ function LegacyDocumentsCarousel({
   menuOpenFor,
   onToggleMenu,
   onEdit,
+  onSecurity,
   onDelete,
 }: {
   items: LegacyDriveDocument[];
@@ -153,6 +157,7 @@ function LegacyDocumentsCarousel({
   menuOpenFor: string | null;
   onToggleMenu: (itemId: string) => void;
   onEdit: (item: LegacyDriveDocument) => void;
+  onSecurity: (item: LegacyDriveDocument) => void;
   onDelete: (item: LegacyDriveDocument) => void;
 }) {
   const viewportRef = useRef<HTMLDivElement>(null);
@@ -231,17 +236,25 @@ function LegacyDocumentsCarousel({
                       type="button"
                       role="menuitem"
                       onClick={() => onEdit(item)}
-                      className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2.5 text-left text-xs font-semibold text-[#eeeeee] transition hover:bg-[#2b2b2b]"
+                      className="flex w-full items-center rounded-lg px-3 py-2.5 text-left text-xs font-semibold text-[#eeeeee] transition hover:bg-[#2b2b2b]"
                     >
-                      <Pencil className="h-4 w-4 text-[#aeb6af]" /> Editar
+                      Editar
+                    </button>
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={() => onSecurity(item)}
+                      className="flex w-full items-center rounded-lg px-3 py-2.5 text-left text-xs font-semibold text-[#eeeeee] transition hover:bg-[#2b2b2b]"
+                    >
+                      Seguridad
                     </button>
                     <button
                       type="button"
                       role="menuitem"
                       onClick={() => onDelete(item)}
-                      className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2.5 text-left text-xs font-semibold text-[#e58b8b] transition hover:bg-[#392020] hover:text-[#ffb1b1]"
+                      className="flex w-full items-center rounded-lg px-3 py-2.5 text-left text-xs font-semibold text-[#e58b8b] transition hover:bg-[#392020] hover:text-[#ffb1b1]"
                     >
-                      <Trash2 className="h-4 w-4" /> Eliminar
+                      Eliminar
                     </button>
                   </div>
                 )}
@@ -279,6 +292,9 @@ export default function CreatorChannelMaterialLibrary({
   const [savingFileId, setSavingFileId] = useState<string | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<LegacyDriveDocument | null>(null);
   const [deletingFileId, setDeletingFileId] = useState<string | null>(null);
+  const [securityDocument, setSecurityDocument] = useState<LegacyDriveDocument | null>(null);
+  const [securitySaving, setSecuritySaving] = useState(false);
+  const [securityError, setSecurityError] = useState("");
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
   const [refreshVersion, setRefreshVersion] = useState(0);
@@ -320,7 +336,7 @@ export default function CreatorChannelMaterialLibrary({
           loadAccess("premium"),
           supabase
             .from("creator_drive_files")
-            .select("id,object_path,original_filename,mime_type,file_size_bytes,created_at")
+            .select("id,object_path,original_filename,mime_type,file_size_bytes,created_at,access_policy,download_policy")
             .eq("owner_id", userData.user.id)
             .eq("upload_status", "uploaded")
             .eq("mime_type", "application/pdf")
@@ -406,6 +422,49 @@ export default function CreatorChannelMaterialLibrary({
 
   const toggleLegacyMenu = (itemId: string) => {
     setMenuOpenFor((current) => current === itemId ? null : itemId);
+  };
+
+  const openLegacyDocumentSecurity = (item: LegacyDriveDocument) => {
+    setMenuOpenFor(null);
+    setSecurityError("");
+    setSecurityDocument(item);
+  };
+
+  const saveLegacyDocumentSecurity = async (
+    accessPolicy: DriveFolderAccessPolicy,
+    downloadPolicy: DriveFolderDownloadPolicy,
+  ) => {
+    if (!securityDocument || securitySaving) return;
+    setSecuritySaving(true);
+    setSecurityError("");
+
+    try {
+      const { data: userData, error: userError } = await supabase.auth.getUser();
+      if (userError || !userData.user) {
+        throw new Error("Tu sesión no está disponible. Inicia sesión nuevamente.");
+      }
+
+      const { data, error } = await supabase
+        .from("creator_drive_files")
+        .update({ access_policy: accessPolicy, download_policy: downloadPolicy })
+        .eq("id", securityDocument.id)
+        .eq("owner_id", userData.user.id)
+        .select("id,access_policy,download_policy")
+        .single();
+
+      if (error || !data) {
+        throw error ?? new Error("No se pudieron guardar los permisos del documento.");
+      }
+
+      setLegacyDocuments((current) => current.map((item) => item.id === securityDocument.id
+        ? { ...item, access_policy: data.access_policy, download_policy: data.download_policy }
+        : item));
+      setSecurityDocument(null);
+    } catch (error) {
+      setSecurityError(error instanceof Error ? error.message : "No se pudieron guardar los permisos del documento.");
+    } finally {
+      setSecuritySaving(false);
+    }
   };
 
   const startEditingLegacyDocument = (item: LegacyDriveDocument) => {
@@ -535,7 +594,7 @@ export default function CreatorChannelMaterialLibrary({
         ) : (
           <>
             {legacyDocuments.length > 0 && (
-              <LegacyDocumentsCarousel items={legacyDocuments} onOpen={openLegacyDocument} openingFileId={openingFileId} menuOpenFor={menuOpenFor} onToggleMenu={toggleLegacyMenu} onEdit={startEditingLegacyDocument} onDelete={(item) => { setMenuOpenFor(null); setDeleteTarget(item); }} />
+              <LegacyDocumentsCarousel items={legacyDocuments} onOpen={openLegacyDocument} openingFileId={openingFileId} menuOpenFor={menuOpenFor} onToggleMenu={toggleLegacyMenu} onEdit={startEditingLegacyDocument} onSecurity={openLegacyDocumentSecurity} onDelete={(item) => { setMenuOpenFor(null); setDeleteTarget(item); }} />
             )}
             <MaterialCarousel label="Gratuitos" items={freeMaterials} />
             <MaterialCarousel label="Premium" items={premiumMaterials} />
@@ -549,6 +608,20 @@ export default function CreatorChannelMaterialLibrary({
           </>
         )}
       </div>
+      {securityDocument && (
+        <CreatorDriveSecurityDialog
+          folderId={securityDocument.id}
+          folderName={securityDocument.original_filename}
+          resourceType="document"
+          initialAccessPolicy={securityDocument.access_policy}
+          initialDownloadPolicy={securityDocument.download_policy}
+          saving={securitySaving}
+          error={securityError}
+          onClose={() => { if (!securitySaving) setSecurityDocument(null); }}
+          onSave={(accessPolicy, downloadPolicy) => void saveLegacyDocumentSecurity(accessPolicy, downloadPolicy)}
+        />
+      )}
+
       {editingDocument && (
         <div className="fixed inset-0 z-[120] flex items-center justify-center bg-black/75 p-4" onMouseDown={(event) => { if (event.target === event.currentTarget && !savingFileId) setEditingDocument(null); }}>
           <section role="dialog" aria-modal="true" aria-labelledby="edit-legacy-document-title" className="w-full max-w-md overflow-hidden rounded-2xl border border-[#414141] bg-[#111111] shadow-[0_24px_80px_rgba(0,0,0,0.75)]">

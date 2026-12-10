@@ -779,7 +779,7 @@ export default function CreatorTeacherProfile({
               <CreatorVerificationBadge />
               <span
                 role="tooltip"
-                className="pointer-events-none absolute left-full top-1/2 z-50 ml-3 flex w-[230px] -translate-y-1/2 translate-x-1.5 items-center gap-3 rounded-xl border border-[#bd75f0]/70 bg-[linear-gradient(135deg,#35104f_0%,#210b35_100%)] p-3 text-white opacity-0 shadow-[0_10px_30px_rgba(93,26,143,.42)] transition-all duration-200 group-hover/verification:translate-x-0 group-hover/verification:opacity-100 group-focus-within/verification:translate-x-0 group-focus-within/verification:opacity-100">
+                className="pointer-events-none absolute left-full top-1/2 z-50 ml-3 flex w-max min-w-[238px] -translate-y-1/2 translate-x-1.5 flex-nowrap items-center gap-3 rounded-xl border border-[#bd75f0]/70 bg-[linear-gradient(135deg,#35104f_0%,#210b35_100%)] px-3 py-2 text-white opacity-0 shadow-[0_10px_30px_rgba(93,26,143,.42)] transition-all duration-200 group-hover/verification:translate-x-0 group-hover/verification:opacity-100 group-focus-within/verification:translate-x-0 group-focus-within/verification:opacity-100">
                 <img
                   src="/images/creator/video-icon.webp"
                   alt=""
@@ -787,7 +787,7 @@ export default function CreatorTeacherProfile({
                   height="48"
                   className="h-12 w-[76px] shrink-0 rounded-md object-contain"
                 />
-                <span className="text-[13px] font-extrabold leading-tight">Profesor verificado</span>
+                <span className="whitespace-nowrap text-[13px] font-extrabold leading-none">Profesor verificado</span>
               </span>
             </span>
           </div>

@@ -499,7 +499,7 @@ function waitForVideoEvent(
   });
 }
 
-async function createVideoPoster(videoUrl: string, signal: AbortSignal): Promise<string> {
+async function createVideoPoster(videoUrl: string, signal: AbortSignal): Promise<Blob> {
   const video = document.createElement("video");
   video.crossOrigin = "anonymous";
   video.muted = true;
@@ -548,7 +548,7 @@ async function createVideoPoster(videoUrl: string, signal: AbortSignal): Promise
     if (!blob || signal.aborted) {
       throw new Error("No se pudo generar la miniatura del vídeo.");
     }
-    return URL.createObjectURL(blob);
+    return blob;
   } finally {
     video.pause();
     video.removeAttribute("src");
@@ -556,21 +556,20 @@ async function createVideoPoster(videoUrl: string, signal: AbortSignal): Promise
   }
 }
 
-async function cacheGeneratedThumbnail(item: ChannelItem, posterUrl: string) {
+async function cacheGeneratedThumbnail(item: ChannelItem, posterBlob: Blob) {
   const { data: claimsData, error: claimsError } = await supabase.auth.getClaims();
   const ownerId = claimsData?.claims?.sub;
   if (claimsError || typeof ownerId !== "string" || !ownerId) return;
 
-  const response = await fetch(posterUrl);
-  if (!response.ok) throw new Error("No se pudo preparar la miniatura para guardarla.");
-  const blob = await response.blob();
-  if (!blob.size || blob.size > 2 * 1024 * 1024) {
+  // Persist the original Blob directly. Its lifetime is independent of the
+  // temporary object URL used by the thumbnail preview.
+  if (!posterBlob.size || posterBlob.size > 2 * 1024 * 1024) {
     throw new Error("La miniatura generada supera el límite permitido.");
   }
 
   const assetId = crypto.randomUUID();
   const objectPath = ownerId + "/" + item.id + "/thumbnail/" + assetId + ".webp";
-  const file = new File([blob], "miniatura.webp", {
+  const file = new File([posterBlob], "miniatura.webp", {
     type: "image/webp",
     lastModified: Date.now(),
   });
@@ -707,16 +706,16 @@ function CreatorChannelThumbnail({ item }: { item: ChannelItem }) {
     const generate = async () => {
       if (cancelled || !item.preview_video_url) return;
       try {
-        const poster = await createVideoPoster(item.preview_video_url, abortController.signal);
-        if (cancelled || abortController.signal.aborted) {
-          URL.revokeObjectURL(poster);
-          return;
-        }
-        objectUrl = poster;
-        generatedPosterRef.current = poster;
-        setGeneratedPosterUrl(poster);
+        const posterBlob = await createVideoPoster(item.preview_video_url, abortController.signal);
+        if (cancelled || abortController.signal.aborted) return;
+
+        // The object URL is only for rendering; storage receives posterBlob
+        // directly so unmounting this card cannot break an in-flight save.
+        objectUrl = URL.createObjectURL(posterBlob);
+        generatedPosterRef.current = objectUrl;
+        setGeneratedPosterUrl(objectUrl);
         resolveThumbnailLoad();
-        void cacheGeneratedThumbnail(item, poster).catch((cacheError) => {
+        void cacheGeneratedThumbnail(item, posterBlob).catch((cacheError) => {
           console.warn("[CreatorChannelVideos] Could not persist the generated video thumbnail.", cacheError);
         });
       } catch (posterError) {

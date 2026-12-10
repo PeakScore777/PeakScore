@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ChevronLeft, ChevronRight, Download, FileText, Upload } from "lucide-react";
+import { ChevronLeft, ChevronRight, Download, Ellipsis, FileText, Pencil, Trash2, Upload } from "lucide-react";
 import { ModularCubeLoader } from "@/components/loading-ui/modular-cube-loader";
 import { supabase } from "@/lib/supabase/browser";
 
@@ -142,10 +142,18 @@ function LegacyDocumentsCarousel({
   items,
   onOpen,
   openingFileId,
+  menuOpenFor,
+  onToggleMenu,
+  onEdit,
+  onDelete,
 }: {
   items: LegacyDriveDocument[];
   onOpen: (item: LegacyDriveDocument) => void;
   openingFileId: string | null;
+  menuOpenFor: string | null;
+  onToggleMenu: (itemId: string) => void;
+  onEdit: (item: LegacyDriveDocument) => void;
+  onDelete: (item: LegacyDriveDocument) => void;
 }) {
   const viewportRef = useRef<HTMLDivElement>(null);
   const [canGoBack, setCanGoBack] = useState(false);
@@ -198,7 +206,7 @@ function LegacyDocumentsCarousel({
         {items.map((item) => {
           const size = formatFileSize(item.file_size_bytes);
           return (
-            <article key={item.id} className="group w-[calc((100%_-_12px)_/_2)] min-w-[150px] shrink-0 snap-start overflow-hidden rounded-2xl border border-[#303030] bg-[#111111] transition hover:border-[#555555] sm:w-[calc((100%_-_24px)_/_3)] lg:w-[calc((100%_-_36px)_/_4)] xl:w-[calc((100%_-_48px)_/_5)]">
+            <article key={item.id} className="group relative w-[calc((100%_-_12px)_/_2)] min-w-[150px] shrink-0 snap-start overflow-hidden rounded-2xl border border-[#303030] bg-[#111111] transition hover:border-[#555555] sm:w-[calc((100%_-_24px)_/_3)] lg:w-[calc((100%_-_36px)_/_4)] xl:w-[calc((100%_-_48px)_/_5)]">
               <button type="button" onClick={() => onOpen(item)} disabled={openingFileId === item.id} className="relative flex aspect-[4/3] w-full flex-col items-center justify-center gap-3 bg-[#242424] transition group-hover:bg-[#292929] disabled:cursor-wait">
                 <span className="absolute left-3 top-3 rounded-md bg-[#111111] px-2 py-1 text-[9px] font-black tracking-[.12em] text-[#e5e5e5]">PDF</span>
                 <span className="flex size-14 items-center justify-center rounded-xl border border-[#454545] bg-[#303030] text-[#ededed]">
@@ -206,6 +214,38 @@ function LegacyDocumentsCarousel({
                 </span>
                 <span className="text-xs font-semibold text-[#d5d5d5]">{openingFileId === item.id ? "Abriendo..." : "Documento guardado"}</span>
               </button>
+              <div className="absolute right-3 top-3 z-30">
+                <button
+                  type="button"
+                  onClick={() => onToggleMenu(item.id)}
+                  aria-label={`Opciones de ${item.original_filename}`}
+                  aria-haspopup="menu"
+                  aria-expanded={menuOpenFor === item.id}
+                  className="flex size-8 items-center justify-center rounded-full border border-[#454545] bg-[#151515]/95 text-[#dedede] shadow-lg transition hover:bg-[#303030] hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#888888]"
+                >
+                  <Ellipsis className="h-5 w-5" />
+                </button>
+                {menuOpenFor === item.id && (
+                  <div role="menu" className="absolute right-0 top-10 z-40 min-w-[150px] overflow-hidden rounded-xl border border-[#3b3b3b] bg-[#171717] p-1.5 shadow-[0_12px_36px_rgba(0,0,0,0.65)]">
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={() => onEdit(item)}
+                      className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2.5 text-left text-xs font-semibold text-[#eeeeee] transition hover:bg-[#2b2b2b]"
+                    >
+                      <Pencil className="h-4 w-4 text-[#aeb6af]" /> Editar
+                    </button>
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={() => onDelete(item)}
+                      className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2.5 text-left text-xs font-semibold text-[#e58b8b] transition hover:bg-[#392020] hover:text-[#ffb1b1]"
+                    >
+                      <Trash2 className="h-4 w-4" /> Eliminar
+                    </button>
+                  </div>
+                )}
+              </div>
               <div className="flex min-h-[66px] items-center gap-2 border-t border-[#303030] px-3 py-2.5">
                 <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-[#df4e55] text-[8px] font-black text-white">PDF</span>
                 <div className="min-w-0 flex-1">
@@ -233,6 +273,12 @@ export default function CreatorChannelMaterialLibrary({
   const [premiumMaterials, setPremiumMaterials] = useState<MaterialCard[]>([]);
   const [legacyDocuments, setLegacyDocuments] = useState<LegacyDriveDocument[]>([]);
   const [openingFileId, setOpeningFileId] = useState<string | null>(null);
+  const [menuOpenFor, setMenuOpenFor] = useState<string | null>(null);
+  const [editingDocument, setEditingDocument] = useState<LegacyDriveDocument | null>(null);
+  const [editFilename, setEditFilename] = useState("");
+  const [savingFileId, setSavingFileId] = useState<string | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<LegacyDriveDocument | null>(null);
+  const [deletingFileId, setDeletingFileId] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
   const [refreshVersion, setRefreshVersion] = useState(0);
@@ -358,6 +404,79 @@ export default function CreatorChannelMaterialLibrary({
     };
   }, [refreshVersion]);
 
+  const toggleLegacyMenu = (itemId: string) => {
+    setMenuOpenFor((current) => current === itemId ? null : itemId);
+  };
+
+  const startEditingLegacyDocument = (item: LegacyDriveDocument) => {
+    setEditingDocument(item);
+    setEditFilename(item.original_filename);
+    setMenuOpenFor(null);
+    setLoadError("");
+  };
+
+  const saveLegacyDocumentName = async () => {
+    if (!editingDocument || savingFileId) return;
+    const trimmed = editFilename.trim();
+    if (!trimmed || trimmed.length > 180 || /[\\/\\u0000-\\u001f]/.test(trimmed)) {
+      setLoadError("Escribe un nombre válido de máximo 180 caracteres, sin rutas ni caracteres de control.");
+      return;
+    }
+    const nextFilename = /\\.pdf$/i.test(trimmed) ? trimmed : `${trimmed}.pdf`;
+    setSavingFileId(editingDocument.id);
+    setLoadError("");
+    try {
+      const { data, error } = await supabase
+        .from("creator_drive_files")
+        .update({ original_filename: nextFilename, updated_at: new Date().toISOString() })
+        .eq("id", editingDocument.id)
+        .eq("owner_id", (await supabase.auth.getUser()).data.user?.id ?? "")
+        .select("id,original_filename")
+        .single();
+      if (error || !data) throw error ?? new Error("No se pudo actualizar el nombre del documento.");
+      setLegacyDocuments((current) => current.map((item) =>
+        item.id === editingDocument.id ? { ...item, original_filename: data.original_filename } : item
+      ));
+      setEditingDocument(null);
+      setEditFilename("");
+    } catch (error) {
+      setLoadError(error instanceof Error ? error.message : "No se pudo editar el documento.");
+    } finally {
+      setSavingFileId(null);
+    }
+  };
+
+  const deleteLegacyDocument = async () => {
+    if (!deleteTarget || deletingFileId) return;
+    setDeletingFileId(deleteTarget.id);
+    setLoadError("");
+    try {
+      const { data: userData, error: userError } = await supabase.auth.getUser();
+      if (userError || !userData.user) throw new Error("Tu sesión no está disponible. Inicia sesión nuevamente.");
+
+      const { error: storageError } = await supabase.storage
+        .from("creator-drive")
+        .remove([deleteTarget.object_path]);
+      if (storageError) throw storageError;
+
+      const { error: rowError } = await supabase
+        .from("creator_drive_files")
+        .delete()
+        .eq("id", deleteTarget.id)
+        .eq("owner_id", userData.user.id);
+      if (rowError) {
+        throw new Error("El archivo se retiró del almacenamiento, pero no se pudo limpiar su registro. Actualiza la biblioteca.");
+      }
+
+      setLegacyDocuments((current) => current.filter((item) => item.id !== deleteTarget.id));
+      setDeleteTarget(null);
+    } catch (error) {
+      setLoadError(error instanceof Error ? error.message : "No se pudo eliminar el documento.");
+    } finally {
+      setDeletingFileId(null);
+    }
+  };
+
   const openLegacyDocument = async (item: LegacyDriveDocument) => {
     if (openingFileId) return;
     setOpeningFileId(item.id);
@@ -413,7 +532,7 @@ export default function CreatorChannelMaterialLibrary({
         ) : (
           <>
             {legacyDocuments.length > 0 && (
-              <LegacyDocumentsCarousel items={legacyDocuments} onOpen={openLegacyDocument} openingFileId={openingFileId} />
+              <LegacyDocumentsCarousel items={legacyDocuments} onOpen={openLegacyDocument} openingFileId={openingFileId} menuOpenFor={menuOpenFor} onToggleMenu={toggleLegacyMenu} onEdit={startEditingLegacyDocument} onDelete={(item) => { setMenuOpenFor(null); setDeleteTarget(item); }} />
             )}
             <MaterialCarousel label="Gratuitos" items={freeMaterials} />
             <MaterialCarousel label="Premium" items={premiumMaterials} />
@@ -427,6 +546,50 @@ export default function CreatorChannelMaterialLibrary({
           </>
         )}
       </div>
+      {editingDocument && (
+        <div className="fixed inset-0 z-[120] flex items-center justify-center bg-black/75 p-4" onMouseDown={(event) => { if (event.target === event.currentTarget && !savingFileId) setEditingDocument(null); }}>
+          <section role="dialog" aria-modal="true" aria-labelledby="edit-legacy-document-title" className="w-full max-w-md overflow-hidden rounded-2xl border border-[#414141] bg-[#111111] shadow-[0_24px_80px_rgba(0,0,0,0.75)]">
+            <div className="flex items-center justify-between border-b border-[#303030] px-5 py-4">
+              <h2 id="edit-legacy-document-title" className="text-base font-bold text-white">Editar documento</h2>
+              <button type="button" onClick={() => setEditingDocument(null)} disabled={Boolean(savingFileId)} aria-label="Cerrar" className="flex size-8 items-center justify-center rounded-full text-[#a8a8a8] transition hover:bg-[#292929] hover:text-white disabled:opacity-40">
+                <span className="text-xl leading-none">×</span>
+              </button>
+            </div>
+            <div className="space-y-2 px-5 py-5">
+              <label htmlFor="legacy-document-filename" className="text-xs font-semibold text-[#c8c8c8]">Nombre del documento</label>
+              <input
+                id="legacy-document-filename"
+                value={editFilename}
+                onChange={(event) => setEditFilename(event.target.value)}
+                maxLength={180}
+                autoFocus
+                className="h-11 w-full rounded-xl border border-[#414141] bg-[#222222] px-3 text-sm text-white outline-none transition focus:border-[#8b8b8b]"
+              />
+              <p className="text-[11px] text-[#888888]">El archivo PDF no se modifica; solo cambia el nombre que aparece en la biblioteca.</p>
+            </div>
+            <div className="flex justify-end gap-2 border-t border-[#303030] px-5 py-4">
+              <button type="button" onClick={() => setEditingDocument(null)} disabled={Boolean(savingFileId)} className="h-10 rounded-full border border-[#424242] px-4 text-xs font-semibold text-[#dddddd] transition hover:bg-[#242424] disabled:opacity-40">Cancelar</button>
+              <button type="button" onClick={() => void saveLegacyDocumentName()} disabled={!editFilename.trim() || Boolean(savingFileId)} className="h-10 rounded-full bg-white px-5 text-xs font-extrabold text-black transition hover:bg-[#e7e7e7] disabled:cursor-wait disabled:opacity-50">{savingFileId ? "Guardando..." : "Guardar cambios"}</button>
+            </div>
+          </section>
+        </div>
+      )}
+
+      {deleteTarget && (
+        <div className="fixed inset-0 z-[120] flex items-center justify-center bg-black/75 p-4" onMouseDown={(event) => { if (event.target === event.currentTarget && !deletingFileId) setDeleteTarget(null); }}>
+          <section role="alertdialog" aria-modal="true" aria-labelledby="delete-legacy-document-title" className="w-full max-w-md overflow-hidden rounded-2xl border border-[#414141] bg-[#111111] shadow-[0_24px_80px_rgba(0,0,0,0.75)]">
+            <div className="px-5 py-5">
+              <h2 id="delete-legacy-document-title" className="text-base font-bold text-white">¿Eliminar este documento?</h2>
+              <p className="mt-2 break-words text-sm leading-6 text-[#a6a6a6]">{deleteTarget.original_filename}</p>
+              <p className="mt-2 text-xs text-[#888888]">Se eliminará el PDF del almacenamiento y dejará de aparecer en Material. Esta acción no se puede deshacer.</p>
+            </div>
+            <div className="flex justify-end gap-2 border-t border-[#303030] px-5 py-4">
+              <button type="button" onClick={() => setDeleteTarget(null)} disabled={Boolean(deletingFileId)} className="h-10 rounded-full border border-[#424242] px-4 text-xs font-semibold text-[#dddddd] transition hover:bg-[#242424] disabled:opacity-40">Cancelar</button>
+              <button type="button" onClick={() => void deleteLegacyDocument()} disabled={Boolean(deletingFileId)} className="h-10 rounded-full bg-[#b83f46] px-5 text-xs font-extrabold text-white transition hover:bg-[#ca4c53] disabled:cursor-wait disabled:opacity-50">{deletingFileId ? "Eliminando..." : "Eliminar documento"}</button>
+            </div>
+          </section>
+        </div>
+      )}
     </div>
   );
 }

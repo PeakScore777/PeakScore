@@ -36,7 +36,7 @@ export default async function ExplorerCreatorContentPage({
   searchParams: Promise<{ autoplay?: string | string[]; queue?: string | string[] }>;
 }) {
   const [{ id }, query] = await Promise.all([params, searchParams]);
-  const initialAutoPlay = query.autoplay === "1";
+  const initialAutoPlay = query.autoplay !== "0";
   const autoplayQueue = initialAutoPlay && typeof query.queue === "string"
     ? query.queue.split(",").map((value) => value.trim()).filter(Boolean).slice(0, 6)
     : [];
@@ -229,8 +229,7 @@ export default async function ExplorerCreatorContentPage({
       .from("creator_content_comments")
       .select("id", { count: "exact", head: true })
       .eq("content_id", content.id)
-      .eq("is_hidden", false)
-      .is("parent_id", null),
+      .eq("is_hidden", false),
     supabase
       .from("creator_content_assets")
       .select("id,asset_type,object_path,original_filename")

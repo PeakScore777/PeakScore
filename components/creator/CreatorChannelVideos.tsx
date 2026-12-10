@@ -25,14 +25,59 @@ type ChannelItem = {
 
 type ChannelMode = "content" | "material";
 
+type DriveFolderAccessPolicy = "professor_only" | "paid_students" | "all_students";
+
+type DriveFolderPolicyNode = {
+  id: string;
+  parent_id: string | null;
+  access_policy: DriveFolderAccessPolicy;
+};
+
 type ChannelDocument = {
   id: string;
   folder_id: string | null;
   original_filename: string;
   mime_type: string;
   created_at: string;
+  access_policy: DriveFolderAccessPolicy;
+  effective_access_policy: DriveFolderAccessPolicy;
   view_count: number;
 };
+
+const DRIVE_ACCESS_RESTRICTION_RANK: Record<DriveFolderAccessPolicy, number> = {
+  professor_only: 0,
+  paid_students: 1,
+  all_students: 2,
+};
+
+function resolveEffectiveDriveAccess(
+  file: Pick<ChannelDocument, "folder_id" | "access_policy">,
+  foldersById: Map<string, DriveFolderPolicyNode>,
+): DriveFolderAccessPolicy {
+  let effective = file.access_policy in DRIVE_ACCESS_RESTRICTION_RANK
+    ? file.access_policy
+    : "professor_only";
+  let folderId = file.folder_id;
+  const visited = new Set<string>();
+  let depth = 0;
+
+  while (folderId) {
+    if (visited.has(folderId) || depth >= 20) return "professor_only";
+    visited.add(folderId);
+    depth += 1;
+
+    const folder = foldersById.get(folderId);
+    // Missing ancestry must never make restricted material public.
+    if (!folder) return "professor_only";
+
+    if (DRIVE_ACCESS_RESTRICTION_RANK[folder.access_policy] < DRIVE_ACCESS_RESTRICTION_RANK[effective]) {
+      effective = folder.access_policy;
+    }
+    folderId = folder.parent_id;
+  }
+
+  return effective;
+}
 
 type ChannelPublishedMaterial = {
   id: string;
@@ -1147,10 +1192,11 @@ export default function CreatorChannelVideos({
         const to = from + ITEMS_PER_CAROUSEL_PAGE - 1;
         const { data, count, error: documentsQueryError } = await supabase
           .from("creator_drive_files")
-          .select("id,folder_id,original_filename,mime_type,created_at", { count: "exact" })
+          .select("id,folder_id,original_filename,mime_type,created_at,access_policy", { count: "exact" })
           .eq("owner_id", ownerId)
           .eq("upload_status", "uploaded")
           .eq("mime_type", "application/pdf")
+          .in("access_policy", ["all_students", "paid_students"])
           .order("created_at", { ascending: false })
           .order("id", { ascending: true })
           .range(from, to);
@@ -1162,8 +1208,43 @@ export default function CreatorChannelVideos({
         const nextPageCount = totalDocuments > CAROUSEL_ARROW_THRESHOLD
           ? Math.ceil(totalDocuments / ITEMS_PER_CAROUSEL_PAGE)
           : 1;
-        const fetchedDocuments = (data ?? []) as Omit<ChannelDocument, "view_count">[];
+        const fetchedDocuments = (data ?? []) as Array<Omit<ChannelDocument, "view_count" | "effective_access_policy">>;
         const documentIds = fetchedDocuments.map((file) => file.id);
+
+        // Match Administra material: resolve each PDF's effective policy through
+        // its complete parent-folder chain before choosing Gratis or Premium.
+        const folderNodes = new Map<string, DriveFolderPolicyNode>();
+        let nextFolderIds = Array.from(new Set(
+          fetchedDocuments
+            .map((file) => file.folder_id)
+            .filter((folderId): folderId is string => Boolean(folderId)),
+        ));
+
+        for (let depth = 0; nextFolderIds.length > 0 && depth < 20; depth += 1) {
+          const { data: folderRows, error: foldersError } = await supabase
+            .from("creator_drive_folders")
+            .select("id,parent_id,access_policy")
+            .eq("owner_id", ownerId)
+            .in("id", nextFolderIds);
+
+          if (foldersError) throw foldersError;
+
+          const unseenParents = new Set<string>();
+          for (const folder of folderRows ?? []) {
+            const node = folder as DriveFolderPolicyNode;
+            folderNodes.set(node.id, node);
+            if (node.parent_id && !folderNodes.has(node.parent_id)) unseenParents.add(node.parent_id);
+          }
+          nextFolderIds = Array.from(unseenParents);
+        }
+        if (cancelled) return;
+
+        const foldersById = new Map(folderNodes);
+        const classifiedDocuments = fetchedDocuments.map((file) => ({
+          ...file,
+          effective_access_policy: resolveEffectiveDriveAccess(file, foldersById),
+        }));
+
         const { data: viewRows, error: viewCountError } = documentIds.length
           ? await supabase.rpc("get_creator_drive_file_view_counts", { p_file_ids: documentIds })
           : { data: [], error: null };
@@ -1178,7 +1259,7 @@ export default function CreatorChannelVideos({
         const viewCountById = new Map<string, number>(
           typedViewRows.map((row) => [row.file_id, Number(row.view_count ?? 0)]),
         );
-        const nextDocuments: ChannelDocument[] = fetchedDocuments.map((file) => ({
+        const nextDocuments: ChannelDocument[] = classifiedDocuments.map((file) => ({
           ...file,
           view_count: viewCountById.get(file.id) ?? 0,
         }));
@@ -1399,7 +1480,14 @@ export default function CreatorChannelVideos({
     };
   }, [ownerId, premiumMaterialPage, materialRefreshKey]);
 
-  const pageDocuments = documents;
+  const freeDriveDocuments = useMemo(
+    () => documents.filter((file) => file.effective_access_policy === "all_students"),
+    [documents],
+  );
+  const premiumDriveDocuments = useMemo(
+    () => documents.filter((file) => file.effective_access_policy === "paid_students"),
+    [documents],
+  );
 
   const visibleItems = useMemo(() => items.slice().sort((a, b) =>
     new Date(b.published_at ?? b.created_at).getTime()
@@ -1473,7 +1561,7 @@ export default function CreatorChannelVideos({
                 </p>
               )}
 
-              {(documents.length > 0 || freePublishedMaterials.length > 0) && (
+              {(freeDriveDocuments.length > 0 || freePublishedMaterials.length > 0) && (
                 <section aria-label="Material gratuito">
                   <h2 className="mb-4 text-base font-extrabold text-[#eef2ee]">Gratuitos</h2>
                   <ChannelCarousel
@@ -1491,7 +1579,7 @@ export default function CreatorChannelVideos({
                       }
                     }}
                   >
-                    {pageDocuments.map((file) => (
+                    {freeDriveDocuments.map((file) => (
                       <div key={file.id} className="w-[calc((100%_-_12px)_/_2)] shrink-0 snap-start sm:w-[calc((100%_-_24px)_/_3)] lg:w-[calc((100%_-_36px)_/_4)] xl:w-[calc((100%_-_48px)_/_5)]">
                         <PdfDocumentCover file={file} onOpen={() => setActiveDocument(file)} />
                       </div>
@@ -1505,19 +1593,30 @@ export default function CreatorChannelVideos({
                 </section>
               )}
 
-              {premiumMaterials.length > 0 && (
+              {(premiumDriveDocuments.length > 0 || premiumMaterials.length > 0) && (
                 <section aria-label="Material Premium">
                   <h2 className="mb-4 text-base font-extrabold text-[#eef2ee]">Premium</h2>
                   <ChannelCarousel
                     label="Material Premium"
-                    hasMore={premiumMaterialPageCount > premiumMaterialPage}
-                    loadingMore={premiumMaterialPageLoading}
+                    hasMore={materialPageCount > materialPage || premiumMaterialPageCount > premiumMaterialPage}
+                    loadingMore={documentPageLoading || premiumMaterialPageLoading}
                     onLoadMore={() => {
-                      setPremiumMaterialError("");
-                      setPremiumMaterialPageLoading(true);
-                      setPremiumMaterialPage((page) => page + 1);
+                      if (materialPageCount > materialPage) {
+                        setDocumentPageLoading(true);
+                        setMaterialPage((page) => page + 1);
+                      }
+                      if (premiumMaterialPageCount > premiumMaterialPage) {
+                        setPremiumMaterialError("");
+                        setPremiumMaterialPageLoading(true);
+                        setPremiumMaterialPage((page) => page + 1);
+                      }
                     }}
                   >
+                    {premiumDriveDocuments.map((file) => (
+                      <div key={file.id} className="w-[calc((100%_-_12px)_/_2)] shrink-0 snap-start sm:w-[calc((100%_-_24px)_/_3)] lg:w-[calc((100%_-_36px)_/_4)] xl:w-[calc((100%_-_48px)_/_5)]">
+                        <PdfDocumentCover file={file} onOpen={() => setActiveDocument(file)} />
+                      </div>
+                    ))}
                     {premiumMaterials.map((item) => (
                       <div key={item.id} className="w-[calc((100%_-_12px)_/_2)] shrink-0 snap-start sm:w-[calc((100%_-_24px)_/_3)] lg:w-[calc((100%_-_36px)_/_4)] xl:w-[calc((100%_-_48px)_/_5)]">
                         <ChannelPublishedMaterialCard item={item} />

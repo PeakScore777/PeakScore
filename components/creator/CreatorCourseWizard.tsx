@@ -111,7 +111,7 @@ function DocumentThumbnailPreview({
 
   return (
     <div className={"relative flex w-full items-center justify-center overflow-hidden rounded-lg bg-[#202020] " + className}>
-      {file && isPdf && previewUrl ? (
+      {file && isPdf ? (
         <CreatorPdfThumbnail
           cacheKey={cacheKey}
           file={file}

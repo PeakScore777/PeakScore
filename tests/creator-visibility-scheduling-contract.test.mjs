@@ -86,6 +86,30 @@ testCase("publication editor changes Gratis and Premium through an owner-checked
   assert.doesNotMatch(accessEditorMigration, /grant update\s*\([^)]*access_type/i);
 });
 
+testCase("publication editor uses one visibility-style access menu and removes the save checkmark", () => {
+  assert.match(publicationEditor, /id="creator-edit-access"/);
+  assert.match(publicationEditor, /aria-haspopup="listbox"/);
+  assert.match(publicationEditor, /role="listbox" aria-label="Acceso para estudiantes"/);
+  assert.match(publicationEditor, /label: "Gratis"/);
+  assert.match(publicationEditor, /label: "Premium"/);
+  assert.doesNotMatch(publicationEditor, /role="radiogroup" aria-label="Acceso para estudiantes" className="grid grid-cols-2/);
+  assert.match(publicationEditor, /setAccessMenuOpen\(false\)/);
+  assert.match(publicationEditor, /className="creator-premium-access/);
+  assert.match(publicationEditor, /creator-premium-word/);
+  assert.match(publicationEditor, /onClick=\{\(\) => void saveChanges\(\)\}[\\s\\S]*?\{saving && <LoaderCircle/);
+  assert.doesNotMatch(publicationEditor, /\{saving \? <LoaderCircle[^\\n]+: <Check className="h-3\.5 w-3\.5"/);
+});
+
+testCase("public thumbnail copies are removed through Storage before changing a published free item's access", () => {
+  const cleanup = publicationEditor.indexOf("removedPublicThumbnailAssets = await removePublicThumbnailCopies(userData.user.id)");
+  const save = publicationEditor.indexOf('supabase.rpc("update_creator_publication_details"');
+  assert.ok(cleanup >= 0);
+  assert.ok(save > cleanup);
+  assert.match(publicationEditor, /storage\\s*\\n\\s*\.from\("creator-public-thumbnails"\)\\s*\\n\\s*\.remove\(paths\)/);
+  assert.match(publicationEditor, /restorePublicThumbnailCopies\(removedPublicThumbnailAssets\)/);
+  assert.match(publicationEditor, /creator-public-thumbnail/);
+});
+
 testCase("YouTube-style scheduling uses a compact date calendar, direct time input and Bogota timezone", () => {
   assert.ok(wizard.includes('const SCHEDULE_TIME_ZONE = "America/Bogota";'));
   assert.ok(wizard.includes("addDaysToDateInput(formatDateInputInTimeZone(new Date()), 1)"));

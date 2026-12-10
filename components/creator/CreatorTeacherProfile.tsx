@@ -3,7 +3,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState, type ChangeEvent, type KeyboardEvent, type MouseEvent, type PointerEvent as ReactPointerEvent } from "react";
-import { Check, Crown, Eye, FileText, Gift, LoaderCircle, Pencil, Play, Smile, Tag, X } from "lucide-react";
+import { Check, FileText, LoaderCircle, Pencil, Play, Smile, X } from "lucide-react";
 import { supabase } from "@/lib/supabase/browser";
 import { withTimeout } from "@/lib/utils/with-timeout";
 
@@ -587,7 +587,6 @@ export default function CreatorTeacherProfile({
 
   const displayName = profile?.full_name?.trim() || "Profesor PeakScore";
   const creatorPremiumPrice = profile?.creator_premium_monthly_price_cop ?? null;
-  const premiumCatalogCount = premiumSummary.premiumVideoCount + premiumSummary.premiumMaterialCount;
   const handle = publicHandle(profile);
   const assetBusy = Boolean(uploadingAsset || deletingAsset);
 
@@ -794,51 +793,14 @@ export default function CreatorTeacherProfile({
             <Link href="/profesor/contenido?tipo=material" className="inline-flex h-10 items-center rounded-full border border-[#444] px-5 text-xs font-bold text-[#e5e9e5] transition hover:bg-white/[.07]">
               Administrar material
             </Link>
+            <button
+              type="button"
+              onClick={openPremiumAdmin}
+              className="inline-flex h-10 items-center justify-center rounded-full border border-[#d3a82e] bg-[#211a0b] px-5 text-xs font-extrabold text-[#f5d36c] transition hover:bg-[#382a0b]"
+            >
+              Administrar Premium
+            </button>
           </div>
-          <section className="mt-4 max-w-[820px] rounded-2xl border border-[#594721] bg-[linear-gradient(120deg,#15120b,#0b0b0b)] p-4 shadow-[inset_0_0_22px_rgba(214,171,54,.04)]">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <div className="flex min-w-0 items-center gap-3">
-                <span className="flex size-10 shrink-0 items-center justify-center rounded-xl border border-[#9a782b] bg-[#211a0b] text-[#f5cc4d]">
-                  <Crown className="size-5" />
-                </span>
-                <div className="min-w-0">
-                  <h2 className="text-sm font-extrabold text-[#f4dda0]">Premium de tu canal</h2>
-                  <p className="mt-1 text-xs leading-5 text-[#b8ad91]">Precio, contenido incluido y vista del estudiante.</p>
-                </div>
-              </div>
-              <span className="rounded-full border border-[#574a2e] bg-black/30 px-3 py-1 text-[10px] font-bold text-[#d7c79f]">
-                {creatorPremiumPrice === null || premiumCatalogCount < 1 ? "Sin configurar" : "Activo"}
-              </span>
-            </div>
-            <div className="mt-4 grid gap-3 border-t border-[#4a402b] pt-3 sm:grid-cols-[1fr_1fr_1fr_auto] sm:items-center">
-              <div className="flex items-center gap-2">
-                <Play className="size-4 text-[#dca9ff]" />
-                <div>
-                  <p className="text-[10px] text-[#bdb4ca]">Videos Premium</p>
-                  <p className="text-sm font-extrabold text-white">{formatCount(premiumSummary.premiumVideoCount)}</p>
-                </div>
-              </div>
-              <div className="flex items-center gap-2">
-                <FileText className="size-4 text-[#8ec6ff]" />
-                <div>
-                  <p className="text-[10px] text-[#bdb4ca]">Material Premium</p>
-                  <p className="text-sm font-extrabold text-white">{formatCount(premiumSummary.premiumMaterialCount)}</p>
-                </div>
-              </div>
-              <div>
-                <p className="text-[10px] text-[#bdb4ca]">Precio mensual</p>
-                <p className="text-sm font-extrabold text-white">{creatorPremiumPrice === null || premiumCatalogCount < 1 ? "Sin configurar" : formatCop(creatorPremiumPrice)}</p>
-              </div>
-              <button
-                type="button"
-                onClick={openPremiumAdmin}
-                className="inline-flex h-10 items-center justify-center gap-2 rounded-full border border-[#d3a82e] bg-[#211a0b] px-4 text-xs font-extrabold text-[#f5d36c] transition hover:bg-[#382a0b]"
-              >
-                <Crown className="size-4" />
-                Administrar Premium
-              </button>
-            </div>
-          </section>
         </div>
       </div>
 
@@ -856,14 +818,9 @@ export default function CreatorTeacherProfile({
             onClick={(event) => event.stopPropagation()}
           >
             <header className="flex items-start justify-between gap-4 border-b border-[#4e4020] px-5 py-4 sm:px-6">
-              <div className="flex items-center gap-3">
-                <span className="flex size-10 items-center justify-center rounded-xl border border-[#9c792b] bg-[#211a0b] text-[#f4cb4e]">
-                  <Crown className="size-5" />
-                </span>
-                <div>
-                  <h2 id="creator-premium-admin-title" className="text-lg font-black sm:text-xl">Administrar Premium</h2>
-                  <p className="mt-1 text-xs text-[#b9b1a0]">Precio y contenido que recibe el estudiante.</p>
-                </div>
+              <div>
+                <h2 id="creator-premium-admin-title" className="text-lg font-black sm:text-xl">Administrar Premium</h2>
+                <p className="mt-1 text-xs text-[#b9b1a0]">Precio y contenido que recibe el estudiante.</p>
               </div>
               <button type="button" onClick={() => setPremiumAdminOpen(false)} disabled={savingPremiumPrice} aria-label="Cerrar Administrar Premium" className="inline-flex size-8 shrink-0 items-center justify-center text-white transition hover:text-[#ffd84d] disabled:opacity-40">
                 <X className="size-5" />
@@ -872,16 +829,16 @@ export default function CreatorTeacherProfile({
 
             <div className="grid grid-cols-3 gap-1 border-b border-[#383124] px-4 py-3 sm:px-6">
               {([
-                { id: "price", label: "Precio", Icon: Tag },
-                { id: "benefits", label: "Beneficios", Icon: Gift },
-                { id: "preview", label: "Vista previa", Icon: Eye },
-              ] as const).map(({ id, label, Icon }) => (
+                { id: "price", label: "Precio" },
+                { id: "benefits", label: "Beneficios" },
+                { id: "preview", label: "Vista previa" },
+              ] as const).map(({ id, label }) => (
                 <button key={id} type="button" role="tab" aria-selected={premiumAdminTab === id} onClick={() => setPremiumAdminTab(id)} className={`inline-flex min-h-10 items-center justify-center gap-2 rounded-xl border px-2 text-xs font-bold transition sm:text-sm ${
                   premiumAdminTab === id
                     ? "border-[#e9bf3d] bg-[#30240c] text-[#ffdf75] shadow-[0_0_14px_rgba(255,194,40,.13)]"
                     : "border-[#3b3b3b] bg-[#111] text-[#c5c5c5] hover:bg-white/[.05]"
                 }`}>
-                  <Icon className="size-4" />{label}
+                  {label}
                 </button>
               ))}
             </div>

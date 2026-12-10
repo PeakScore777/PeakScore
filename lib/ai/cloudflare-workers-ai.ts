@@ -385,7 +385,7 @@ export async function streamCloudflareText(
         signal,
         cache: "no-store",
       });
-    } catch (error) {
+    } catch {
       if (options.signal?.aborted) return;
       const kind: CloudflareFailureKind = error instanceof Error
         && (error.name === "TimeoutError" || error.name === "AbortError")
@@ -487,7 +487,7 @@ export async function streamCloudflareText(
       }
       if (buffer) consumeLine(buffer);
       if (!finished) flushEvent();
-    } catch (error) {
+    } catch {
       if (options.signal?.aborted) return;
       console.error("[Orby Cloudflare] Streaming response ended unexpectedly.", cloudflareLogFields({
         stage, model, kind: "CONNECTION_FAILED", correlationId,

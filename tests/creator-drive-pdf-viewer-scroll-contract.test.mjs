@@ -51,7 +51,7 @@ test("el lápiz, resaltador amarillo y borrador viven centrados junto a la naveg
   assert.match(viewer, /useState<PdfTool>\("pen"\)/);
   assert.doesNotMatch(viewer, /toolButton\("move"|<Eye\b|<Palette\b|<Pencil\b|<Highlighter\b|<Eraser\b/);
   assert.match(viewer, /flex min-w-\[180px\] flex-1 items-center justify-center gap-2[\s\S]*?<PdfPenIcon \/>[\s\S]*?<PdfHighlighterIcon \/>[\s\S]*?<PdfEraserIcon \/>/);
-  assert.match(viewer, /const penToolsLeft = Math\.max\(150, \(viewportWidth - renderedPageWidth\) \/ 2 \+ renderedPageWidth \* 0\.21 \+ 20\)/);
+  assert.match(viewer, /const penToolsLeft = Math\.max\(150, \(viewportWidth - renderedPageWidth\) \/ 2 \+ renderedPageWidth \* 0\.21 \+ 130\)/);
   assert.match(viewer, /style=\{\{ left: penToolsLeft \}\}/);
   assert.match(viewer, /aria-label="Lápiz: color y tamaño"/);
   assert.match(viewer, /setPaletteOpen\(\(open\) => !open\)/);
@@ -96,4 +96,17 @@ test("Creator channel Material uses gray narrow scroll and counts only rendered 
   assert.doesNotMatch(channel, /get_creator_content_public_metrics/);
   assert.match(trackingMigration, /if \(v_owner <> v_user\)[\s\S]*?return 0;/);
   assert.match(trackingMigration, /last_viewed_at = case[\s\S]*?else private\.creator_drive_file_views\.last_viewed_at/);
+});
+
+
+test("el visor confirma antes de salir cuando hay anotaciones pendientes", () => {
+  assert.match(viewer, /onRegisterCloseRequest\?: \(handler: \(\(\) => void\) \| null\) => void/);
+  assert.match(viewer, /setCloseConfirmationOpen\(true\)/);
+  assert.match(viewer, /¿Estás seguro de salirte sin guardar los cambios\?/);
+  assert.match(viewer, /No guardar[\s\S]*?Guardar[\s\S]*?Cancelar/);
+  assert.match(viewer, /const saveAnnotations = useCallback\(async \(\): Promise<boolean> =>/);
+  assert.doesNotMatch(viewer, /window\.setTimeout\(\(\) => \{\s*void saveAnnotations\(\)/);
+  assert.match(drive, /onRegisterCloseRequest=\{registerViewerCloseRequest\}/);
+  assert.match(shared, /onRegisterCloseRequest=\{registerViewerCloseRequest\}/);
+  assert.match(channel, /onRegisterCloseRequest=\{registerViewerCloseRequest\}/);
 });

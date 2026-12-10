@@ -16,6 +16,7 @@ import {
 } from "lucide-react";
 import { supabase } from "@/lib/supabase/browser";
 import { ModularCubeLoader } from "@/components/loading-ui/modular-cube-loader";
+import { AnimatedNumber } from "@/components/aprender/AnimatedNumber";
 
 type CommentRow = {
   id: string;
@@ -791,7 +792,7 @@ export default function CreatorContentComments({
     <section className="creator-comments-panel mt-6 min-w-0 bg-transparent text-[#111111] opacity-100">
       <div className="mb-2 flex justify-end">
         <span className="text-[11px] font-semibold tabular-nums text-[#777]">
-          {commentCount.toLocaleString("es-CO")} {commentCount === 1 ? "comentario" : "comentarios"}
+          <AnimatedNumber value={commentCount} /> {commentCount === 1 ? "comentario" : "comentarios"}
         </span>
       </div>
 

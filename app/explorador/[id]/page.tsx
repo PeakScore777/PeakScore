@@ -1,6 +1,7 @@
 import { notFound, redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import PublishedCreatorContent from "@/components/aprender/PublishedCreatorContent";
+import PremiumCreatorContentGate from "@/components/aprender/PremiumCreatorContentGate";
 
 export const metadata = {
   title: "Contenido educativo | PeakScore",
@@ -43,6 +44,120 @@ export default async function ExplorerCreatorContentPage({
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) redirect("/login");
 
+  // First read only the access metadata. Premium courses branch to a safe
+  // preview and never fetch their title, description, chapters, or playback URLs.
+  const { data: contentAccess, error: contentAccessError } = await supabase
+    .from("creator_contents")
+    .select("id,owner_id,content_type,publication_status,access_type,visibility")
+    .eq("id", id)
+    .maybeSingle();
+
+  if (contentAccessError || !contentAccess) notFound();
+
+  if (contentAccess.access_type === "premium") {
+    if (
+      contentAccess.content_type !== "course"
+      || contentAccess.publication_status !== "published"
+      || (contentAccess.visibility !== "public" && contentAccess.visibility !== "unlisted")
+    ) {
+      notFound();
+    }
+
+    const { data: premiumDetails, error: premiumDetailsError } = await supabase
+      .from("creator_contents")
+      .select("id,owner_id,subject,creator_name,premium_preview_path")
+      .eq("id", contentAccess.id)
+      .maybeSingle();
+
+    if (premiumDetailsError || !premiumDetails) notFound();
+
+    const [
+      { data: communityProfile },
+      { data: engagementRows },
+      { data: recommendationRows },
+    ] = await Promise.all([
+      supabase
+        .from("community_member_profiles")
+        .select("avatar_path")
+        .eq("user_id", premiumDetails.owner_id)
+        .maybeSingle(),
+      supabase.rpc("get_creator_content_engagement", { p_content_id: premiumDetails.id }),
+      supabase
+        .from("creator_contents")
+        .select("id,title,subject")
+        .eq("content_type", "course")
+        .eq("publication_status", "published")
+        .eq("access_type", "free")
+        .eq("visibility", "public")
+        .neq("id", premiumDetails.id)
+        .order("published_at", { ascending: false })
+        .limit(3),
+    ]);
+
+    const recommendationsRaw = recommendationRows ?? [];
+    const recommendationIds = recommendationsRaw.map((item) => item.id);
+    const { data: recommendationAssets } = recommendationIds.length
+      ? await supabase
+          .from("creator_content_assets")
+          .select("content_id,object_path,created_at")
+          .eq("asset_type", "thumbnail")
+          .eq("upload_status", "uploaded")
+          .in("content_id", recommendationIds)
+          .order("created_at", { ascending: false })
+      : { data: [] };
+
+    const recommendationThumbnailPathById = new Map<string, string>();
+    for (const asset of recommendationAssets ?? []) {
+      if (!recommendationThumbnailPathById.has(asset.content_id)) {
+        recommendationThumbnailPathById.set(asset.content_id, asset.object_path);
+      }
+    }
+
+    const recommendationPaths = Array.from(new Set(recommendationThumbnailPathById.values()));
+    const { data: recommendationSignedFiles } = recommendationPaths.length
+      ? await supabase.storage.from("creator-content").createSignedUrls(recommendationPaths, 60 * 60)
+      : { data: [] };
+    const recommendationSignedUrlByPath = new Map<string, string>();
+    (recommendationSignedFiles ?? []).forEach((file, index) => {
+      const objectPath = file.path || recommendationPaths[index];
+      if (objectPath && file.signedUrl) recommendationSignedUrlByPath.set(objectPath, file.signedUrl);
+    });
+
+    const engagement = Array.isArray(engagementRows) ? engagementRows[0] : engagementRows;
+    const creatorAvatarUrl = communityProfile?.avatar_path
+      ? supabase.storage.from("community-profile-avatars").getPublicUrl(communityProfile.avatar_path).data.publicUrl
+      : "/avatars/default-user.webp";
+    const premiumPreviewUrl = premiumDetails.premium_preview_path
+      ? supabase.storage.from("creator-public-thumbnails").getPublicUrl(premiumDetails.premium_preview_path).data.publicUrl
+      : null;
+
+    return (
+      <PremiumCreatorContentGate
+        contentId={premiumDetails.id}
+        creatorId={premiumDetails.owner_id}
+        creatorName={premiumDetails.creator_name || "Profesor PeakScore"}
+        creatorAvatarUrl={creatorAvatarUrl}
+        subject={premiumDetails.subject || "Contenido"}
+        previewUrl={premiumPreviewUrl}
+        followerCount={Number(engagement?.follower_count ?? 0)}
+        isFollowing={Boolean(engagement?.is_following)}
+        isOwnContent={user.id === premiumDetails.owner_id}
+        recommendations={recommendationsRaw.map((item) => {
+          const thumbnailPath = recommendationThumbnailPathById.get(item.id);
+          return {
+            id: item.id,
+            title: item.title,
+            subject: item.subject || "Contenido",
+            creatorName: "PeakScore",
+            thumbnailUrl: thumbnailPath
+              ? recommendationSignedUrlByPath.get(thumbnailPath) ?? null
+              : null,
+          };
+        })}
+      />
+    );
+  }
+
   const { data: content, error: contentError } = await supabase
     .from("creator_contents")
     .select("id,owner_id,title,description,subject,content_type,creator_name,course_name,material_type,material_topic,publication_status,access_type,visibility,published_at")
@@ -50,9 +165,6 @@ export default async function ExplorerCreatorContentPage({
     .maybeSingle();
 
   if (contentError || !content) notFound();
-  // Premium video detail and playback UX is intentionally not exposed through
-  // Explorer until its paid-access screen and purchase flow are implemented.
-  if (content.access_type === "premium") notFound();
 
   // Count a material once per authenticated student. The (content_id, viewer_id)
   // primary key prevents refreshes from inflating the displayed number.

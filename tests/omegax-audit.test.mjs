@@ -197,8 +197,8 @@ test("a failed illustration is never presented as drawn", async () => {
   const boardSource = (await readFile(new URL("../components/aprender/OrbyBoard.tsx", import.meta.url), "utf8")).replace(/\r\n?/g, "\n");
   assert.match(boardSource, /No se pudo dibujar \{visual\.title/);
   assert.match(boardSource, /Reintentar dibujo/);
-  assert.match(classSource, /No se pudo dibujar: \{image\.caption\}/);
-  assert.match(classSource, /image\.retryable !== false && onRetryImage/);
+  assert.match(classSource, /Sin ilustración: \{image\.caption\}/);
+  assert.match(classSource, /image\.retryable && onRetryImage/);
   assert.doesNotMatch(classSource, /image\.status === "failed"\) \{\n\s+return image\?\.caption \? \(\n\s+<div[^>]*omx-style-text/, "no more caption-as-note for a failed drawing");
   const tutor = (await readFile(new URL("../components/aprender/LessonAITutor.tsx", import.meta.url), "utf8")).replace(/\r\n?/g, "\n");
   assert.match(tutor, /updateSlot\(\{ \.\.\.slot, status: "failed", error:/);
@@ -250,7 +250,7 @@ test("prompts ask for width-first composition; OmegaX keeps a drawing on its pag
   const tutor = await readFile(new URL("../app/api/lesson-tutor/route.ts", import.meta.url), "utf8");
   assert.match(tutor, /COMPOSICIÓN ANCHO PRIMERO/);
   assert.doesNotMatch(tutor, /se muestra debajo de la anterior/);
-  assert.match(classSource, /if \(target % perPage === perPage - 1\) return undefined;/);
+  assert.match(classSource, /const place = placeStack\(stacksRef\.current, /);
   const renderer = await readFile(new URL("../components/aprender/OrbyBoard.tsx", import.meta.url), "utf8");
   assert.match(renderer, /return raw \? compactOrbyBoardLayout\(raw\) : undefined;/);
 });

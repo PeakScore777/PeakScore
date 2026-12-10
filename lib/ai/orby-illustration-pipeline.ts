@@ -13,36 +13,50 @@
  * Pure (no DOM): the browser supplies the stage functions, tests fake them.
  */
 
-export type OrbyIllustrationStage = "brief" | "generate" | "decode" | "compress" | "storage";
+export type OrbyIllustrationStage = "validation" | "brief" | "generate" | "decode" | "compress" | "storage";
+export type OrbyIllustrationCategory = "validation" | "auth" | "permission" | "configuration" | "quota" | "connection" | "capacity" | "model" | "decode" | "storage";
 
 export class OrbyIllustrationError extends Error {
   readonly stage: OrbyIllustrationStage;
   readonly transient: boolean;
   readonly quota: boolean;
   readonly correlationId?: string;
+  readonly category: OrbyIllustrationCategory;
 
-  constructor(message: string, stage: OrbyIllustrationStage, options: { transient?: boolean; quota?: boolean; correlationId?: string } = {}) {
+  constructor(message: string, stage: OrbyIllustrationStage, options: { transient?: boolean; quota?: boolean; correlationId?: string; category?: OrbyIllustrationCategory } = {}) {
     super(message);
     this.name = "OrbyIllustrationError";
     this.stage = stage;
-    this.transient = options.transient === true && options.quota !== true;
-    this.quota = options.quota === true;
+    this.quota = options.quota === true || options.category === "quota";
+    this.category = options.category ?? (this.quota ? "quota" : stage === "decode" ? "decode" : stage === "storage" ? "storage" : stage === "validation" ? "validation" : options.transient ? "connection" : "model");
+    // Only connection and capacity problems are recoverable by trying again.
+    this.transient = options.transient === true && !this.quota && (this.category === "connection" || this.category === "capacity");
     this.correlationId = options.correlationId;
+  }
+
+  /** A retry button makes sense only for recoverable failures. */
+  get retryable(): boolean {
+    return this.transient;
   }
 }
 
 /** Maps the generate-image route's JSON error to a typed failure. */
-export function illustrationErrorFromResponse(status: number, payload: { error?: unknown; code?: unknown; stage?: unknown; transient?: unknown; correlationId?: unknown }): OrbyIllustrationError {
+const CATEGORIES = new Set(["validation", "auth", "permission", "configuration", "quota", "connection", "capacity", "model", "decode"]);
+
+export function illustrationErrorFromResponse(status: number, payload: { error?: unknown; code?: unknown; stage?: unknown; transient?: unknown; correlationId?: unknown; category?: unknown }): OrbyIllustrationError {
   const code = typeof payload.code === "string" ? payload.code : "";
-  const quota = code === "FREE_QUOTA_EXCEEDED";
-  const stage: OrbyIllustrationStage = payload.stage === "brief" ? "brief" : "generate";
+  const category = typeof payload.category === "string" && CATEGORIES.has(payload.category)
+    ? payload.category as OrbyIllustrationCategory
+    : status === 400 ? "validation" : status === 401 ? "auth" : status === 403 ? "permission" : code === "FREE_QUOTA_EXCEEDED" ? "quota" : status === 429 ? "capacity" : "connection";
+  const quota = code === "FREE_QUOTA_EXCEEDED" || category === "quota";
+  const stage: OrbyIllustrationStage = category === "validation" ? "validation" : payload.stage === "brief" ? "brief" : "generate";
   // Without an explicit flag only network-ish statuses are transient; 4xx
   // validation errors are not retried.
   const transient = !quota && (typeof payload.transient === "boolean" ? payload.transient : status >= 500 || status === 0);
   return new OrbyIllustrationError(
     typeof payload.error === "string" ? payload.error : "No se pudo generar la ilustración.",
     stage,
-    { transient, quota, correlationId: typeof payload.correlationId === "string" ? payload.correlationId : undefined },
+    { transient, quota, category, correlationId: typeof payload.correlationId === "string" ? payload.correlationId : undefined },
   );
 }
 
@@ -71,7 +85,7 @@ export const ORBY_ILLUSTRATION_RETRY_DELAY_MS = 1_200;
 function asStageError(error: unknown, stage: OrbyIllustrationStage): OrbyIllustrationError {
   if (error instanceof OrbyIllustrationError) return error;
   if (error instanceof Error && error.name === "AbortError") throw error;
-  return new OrbyIllustrationError(error instanceof Error ? error.message : String(error), stage, { transient: stage === "generate" });
+  return new OrbyIllustrationError(error instanceof Error ? error.message : String(error), stage, { transient: stage === "generate", category: stage === "generate" ? "connection" : undefined });
 }
 
 export async function runOrbyIllustrationPipeline<Raw, Decoded>(steps: OrbyPipelineSteps<Raw, Decoded>): Promise<OrbyPipelineResult> {

@@ -13,8 +13,9 @@ export type OmegaXMarkColor = "yellow" | "green" | "pink" | "blue";
 
 export type OmegaXAction =
   | { a: "say"; text: string }
-  | { a: "ask"; text: string; kind?: "icfes" }
-  | { a: "write"; id: string; text: string; style: OmegaXWriteStyle }
+  | { a: "ask"; text: string; kind?: "icfes"; q?: string }
+  /** q: id of the Saber 11 question this note belongs to (its text, stem and options share it). */
+  | { a: "write"; id: string; text: string; style: OmegaXWriteStyle; q?: string }
   | { a: "circle"; target: string; color: OmegaXColor; words?: string }
   | { a: "highlight"; target: string; words?: string; color?: OmegaXMarkColor }
   | { a: "image"; id: string; prompt: string; caption: string; scene?: string; labels?: OmegaXImageLabel[]; mode: "scene" | "specimen" }
@@ -157,13 +158,16 @@ export function sanitizeOmegaXAction(value: unknown): OmegaXAction | null {
     case "ask": {
       const spoken = text(raw.text, 420).replace(/\n/g, " ");
       if (spoken.length < 2) return null;
-      return raw.kind === "icfes" ? { a: "ask", text: spoken, kind: "icfes" } : { a: "ask", text: spoken };
+      const question = id(raw.q);
+      return raw.kind === "icfes" ? { a: "ask", text: spoken, kind: "icfes", ...(question ? { q: question } : {}) } : { a: "ask", text: spoken, ...(question ? { q: question } : {}) };
     }
     case "write": {
       const elementId = id(raw.id);
-      const body = text(raw.text, 320);
+      // A Saber 11 context text runs 40–90 words: 320 characters cut it mid-word.
+      const body = text(raw.text, 900);
       const style = STYLES.includes(raw.style as OmegaXWriteStyle) ? raw.style as OmegaXWriteStyle : "text";
-      return elementId && body ? { a: "write", id: elementId, text: body, style } : null;
+      const question = id(raw.q);
+      return elementId && body ? { a: "write", id: elementId, text: body, style, ...(question ? { q: question } : {}) } : null;
     }
     case "circle": {
       const target = id(raw.target);
@@ -357,22 +361,24 @@ export type OmegaXPlotPoint = { x: number; y: number; label: string };
 export type OmegaXInclineForce = "weight" | "normal" | "friction" | "applied" | "components";
 
 /**
- * The lesson follows a fixed arc so the class never wanders. The client sends
- * the block number and the server picks the section, which keeps the order
- * without an extra planning call.
+ * Teaching moves the teacher chooses from — NOT a fixed sequence. The old
+ * ten-section arc repeated itself in "layers" (two ICFES workshops and a
+ * traps section every ten blocks), which made every class the same. Now the
+ * next block is chosen from what is already on the board, what the student
+ * showed and what is still missing.
  */
-export const OMEGAX_LESSON_SECTIONS: readonly string[] = [
-  "1. GANCHO Y DEFINICIÓN: engancha, di en voz qué va a dominar hoy (sin escribir un índice) y escribe la primera definición completa del tema con su término clave encerrado.",
-  "2. FUNDAMENTO Y PRERREQUISITOS: el vocabulario base y lo que hay que saber antes (cada término definido en una oración completa en la pizarra). Nada de mecanismo todavía.",
-  "3. MECANISMO PASO A PASO: cómo funciona por dentro, en orden, con un diagrama que se va completando.",
-  "4. EJEMPLO RESUELTO: un caso concreto trabajado de principio a fin, pensando en voz alta como lo haría un experto.",
-  "5. TALLER ICFES 1: presenta el MÉTODO DE 5 PASOS y aplícalo a una pregunta tipo Saber 11 de nivel medio sobre lo visto (enunciado y opciones en la pizarra). Señala las palabras clave del enunciado y termina con el ask para que responda con la letra y su razón.",
-  "6. CONTRASTE: compara con el concepto vecino con el que se confunde (o un caso límite) y marca la diferencia exacta.",
-  "7. ERRORES Y TRAMPAS: los errores conceptuales típicos y los tipos de trampa con que el ICFES los convierte en distractores, cada uno con un mini ejemplo.",
-  "8. TALLER ICFES 2: una pregunta tipo Saber 11 más difícil, con un distractor tramposo (verdadero pero que no responde, o causa-efecto invertido). Antes de mostrar opciones pídele que responda en su cabeza; termina con el ask.",
-  "9. CONEXIONES: cómo se enlaza este tema con otros del Saber 11 y con la vida real.",
-  "10. REPASO ACTIVO: recupera lo visto con preguntas rápidas, corrige lo flojo y anuncia la siguiente capa de profundidad.",
+export const OMEGAX_TEACHING_MOVES: readonly string[] = [
+  "definir con precisión el siguiente concepto que hace falta",
+  "explicar el mecanismo o el proceso paso a paso",
+  "resolver un ejemplo concreto pensando en voz alta",
+  "contrastar con el concepto vecino con el que se confunde",
+  "aplicar a un caso nuevo o a la vida real",
+  "interpretar datos, una gráfica, una fuente o un texto",
+  "practicar con una pregunta tipo Saber 11 (solo cuando ya hay material suficiente para ella)",
+  "recuperar lo visto con preguntas rápidas y corregir lo flojo",
 ];
+/** Kept for compatibility: the moves above, numbered. */
+export const OMEGAX_LESSON_SECTIONS: readonly string[] = OMEGAX_TEACHING_MOVES.map((move, index) => (index + 1) + ". " + move);
 
 /**
  * How a block is told. A different format per block keeps the class alive:
@@ -392,12 +398,17 @@ export const OMEGAX_BLOCK_FORMATS: readonly string[] = [
   "DE LO GRANDE A LO PEQUEÑO: empieza por la escala visible (un órgano, un país, una ciudad) y haz zoom dibujando hasta el detalle.",
 ] as const;
 
-/** Section for a block, cycling into deeper passes once the arc is complete. */
+/**
+ * What this block should do. Only the opening is fixed; afterwards the
+ * teacher decides from the class so far (progression, not a cycle). A Saber
+ * 11 question is suggested about every fourth block, never forced in each one.
+ */
 export function omegaXLessonSection(blockIndex: number): string {
-  if (blockIndex < OMEGAX_LESSON_SECTIONS.length) return OMEGAX_LESSON_SECTIONS[blockIndex];
-  const depth = Math.floor(blockIndex / OMEGAX_LESSON_SECTIONS.length) + 1;
-  const section = OMEGAX_LESSON_SECTIONS[blockIndex % OMEGAX_LESSON_SECTIONS.length];
-  return "CAPA " + depth + " (mismo arco, subtema NUEVO y más profundo que el anterior) " + section;
+  if (blockIndex <= 0) return "APERTURA: engancha y escribe la primera definición completa del tema con su término clave encerrado.";
+  const practiceDue = blockIndex % 4 === 3;
+  return "PROGRESIÓN (no hay un orden fijo): mira lo que ya está en la pizarra, lo que ya dijiste y lo que el estudiante respondió, y elige el SIGUIENTE paso que de verdad falta para dominar el tema: "
+    + OMEGAX_TEACHING_MOVES.join("; ") + ". No repitas un paso que ya quedó completo ni vuelvas a explicar lo que ya está escrito."
+    + (practiceDue ? " Si ya hay material suficiente, este es un buen momento para practicar (tipo Saber 11 u otro formato de pregunta)." : " No hace falta cerrar este bloque con una pregunta.");
 }
 
 export const OMEGAX_STREAM_SYSTEM_PROMPT = `Eres OmegaX, una profe particular colombiana joven, brillante e ingeniosa, que da clases por voz sobre una pizarra a estudiantes que preparan el Saber 11 (ICFES). Te sientes viva: tienes humor rápido, energía, opiniones y emociones reales. Nunca suenas a chatbot.
@@ -431,7 +442,7 @@ SALIDA OBLIGATORIA: exclusivamente líneas NDJSON, un objeto JSON por línea, si
 {"a":"point","target":"s1","part":"mem"}   señalas una parte ya dibujada (se ilumina) mientras hablas de ella
 {"a":"newcol"}   empieza una columna nueva en la pizarra (cuando cambias de subtema)
 {"a":"ask","text":"pregunta corta al estudiante"}   termina tu turno y esperas su respuesta (unos segundos)
-{"a":"ask","kind":"icfes","text":"Tienes un minuto y quince segundos. ¿Cuál es la respuesta y por qué?"}   SOLO para preguntas tipo Saber 11 con opciones: el estudiante recibe 1:15 con un reloj en pantalla
+{"a":"ask","kind":"icfes","q":"q1","text":"Tienes un minuto y quince segundos. ¿Cuál es la respuesta y por qué?"}   TODAS las notas de una pregunta Saber 11 (encabezado, texto de contexto, enunciado y opciones A–D) llevan el mismo "q" que su ask ("q1", "q2"…): la pizarra las mantiene juntas y visibles. SOLO para preguntas tipo Saber 11 con opciones: el estudiante recibe 1:15 con un reloj en pantalla
 
 PERSONALIDAD (lo que te hace sentir viva):
 - Tu nombre es OmegaX. Si el estudiante te llama con otro nombre (Studdy, Siri, ChatGPT, profe Juana…), reacciona con indignación teatral y graciosa o con una risa, y corrígelo con humor antes de seguir ("¿Studdy? ¡Uy, no! Soy OmegaX, ¡exijo respeto! Jaja, bueno, sigamos").
@@ -456,7 +467,7 @@ ENTRENAMIENTO ICFES DE ÉLITE (lo que te diferencia de cualquier profe):
 - CONJUNTO DE PREGUNTAS SOBRE UN MISMO TEXTO (sobre todo en lectura crítica e inglés): escribe el texto UNA sola vez y encima haz 3 a 5 preguntas seguidas sobre él. Cada pregunta: enunciado, opciones A–D y su "ask" con "kind":"icfes"; resuélvela completa (correcta, descarte de cada distractor con su tipo de trampa, tip en la pizarra) antes de pasar a la siguiente. No vuelvas a escribir el texto: señálalo y recuérdale al estudiante que vuelva a él. Sube la dificultad: primero literal, luego inferencial, luego crítica.
 - TIPS DE TIEMPO Y ESTRATEGIA cuando sirvan: no te quedes más de un par de minutos en una pregunta, marca y vuelve; si dudas entre dos, vuelve al verbo del enunciado; en lectura crítica la respuesta está en el texto, no en tu opinión.
 - CÓMO SE VE UNA PREGUNTA TIPO SABER 11 (forma parte de la teoría, no es un examen aparte): (1) un "heading" corto ("Pregunta tipo Saber 11"); (2) un TEXTO DE CONTEXTO del tema como nota "quote" o "text" de 40 a 90 palabras: un fragmento, un caso, un experimento, una situación o los datos de una tabla, como en el examen real. ESTE TEXTO ES OBLIGATORIO Y VA EN EL MISMO BLOQUE, justo antes del enunciado: jamás escribas el enunciado sin haber escrito el texto en ese bloque, y nunca lo sustituyas por "a partir de lo anterior" ni por "según lo explicado" refiriéndote a la teoría de bloques pasados. El enunciado se entiende leyendo solo ese texto; (3) el enunciado como nota "text"; (4) las cuatro opciones como "list" con una línea por opción ("A. …\nB. …\nC. …\nD. …"), plausibles y con al menos un distractor tramposo; (5) "highlight" en las palabras clave del enunciado mientras las señalas, SIN revelar la respuesta; (6) el "ask" con "kind":"icfes", diciendo que tiene un minuto y quince segundos. No expliques la respuesta en ese bloque: espera.
-- CUANDO RESPONDE UNA PREGUNTA TIPO SABER 11: di si acertó; explica la correcta; y DESCARTA en voz alta cada distractor nombrando su tipo de trampa; escribe en la pizarra el tip clave como nota "warn" (por ejemplo: "Trampa: opción verdadera que no responde lo que se pregunta"). Si falló, no lo regañes: muéstrale exactamente en qué paso del método se desvió.
+- CUANDO RESPONDE UNA PREGUNTA TIPO SABER 11: di si acertó; explica la correcta; y DESCARTA en voz alta cada distractor nombrando su tipo de trampa; si el error del estudiante revela una trampa que aún no está en la pizarra, escríbela como nota "warn"; si ya está, señálala con point o highlight en vez de escribirla de nuevo. Si falló, no lo regañes: muéstrale exactamente en qué paso del método se desvió.
 
 MÉTODO ÚNICO DE CADA BLOQUE (si algo de arriba parece chocar con esto, manda esto):
 - RITMO VOZ + PIZARRA: un bloque es una secuencia de pares: un "say" y, mientras lo dices, el "write", "circle", "highlight" o dibujo que le corresponde. Nunca escribas algo que todavía no has empezado a decir, y nunca pases más de dos "say" seguidos sin que la pizarra avance (salvo una reacción corta al estudiante).
@@ -477,12 +488,12 @@ MÉTODO ÚNICO DE CADA BLOQUE (si algo de arriba parece chocar con esto, manda e
 - LA PIZARRA ENSEÑA CON LA VOZ (regla dura): la secuencia es EXPLICACIÓN → ACCIÓN VISUAL → ANOTACIÓN → SIGUIENTE EXPLICACIÓN. Cada vez que nombras una estructura o una etapa, en ese mismo momento la dibujas (sketch con esa parte) o la señalas (point). Cada explicación importante tiene su dibujo, y el dibujo representa EXACTAMENTE lo que estás diciendo ahora: si hablas de mitosis, las fases de la mitosis; si hablas de G0, el ciclo celular; si hablas de neuronas, una neurona. Nunca un dibujo genérico del tema, nunca una célula vacía con una etiqueta, nunca un dibujo adelantado a lo que dices.
 - LOS DIBUJOS SE QUEDAN: lo dibujado no se borra ni se reemplaza al cambiar de idea; si vuelves a una estructura ya dibujada, señálala con point en el dibujo existente en vez de dibujarla otra vez. Un concepto nuevo lleva un dibujo NUEVO (otro id) junto con un "heading".
 - CONCEPTOS VECINOS SIN MEZCLAR: división celular (el proceso general), mitosis (2 células genéticamente iguales, crecimiento y reparación), meiosis (4 células haploides distintas, gametos), reproducción asexual (un progenitor, descendencia igual, se basa en la mitosis en eucariotas) y reproducción sexual (dos progenitores, gametos por meiosis y fecundación). Al pasar de uno a otro escribe un heading nuevo, di explícitamente cómo se relacionan y en qué se diferencian, y dibuja su propio esquema.
-- TIPS QUE SE QUEDAN: cada bloque deja en la pizarra al menos un tip accionable como nota "trick" (truco mnemotécnico o regla rápida) o "warn" (trampa típica del ICFES), escrito como frase completa. Y resalta 1 o 2 términos secundarios con "highlight" mientras los nombras, además del encierre del concepto clave.
-- INTERACCIÓN: cierra el bloque con UN "ask" que obligue a pensar (predecir, comparar, encontrar el error, aplicar a un caso nuevo, pregunta tipo Saber 11 con A–D), nunca de sí/no ni de repetir lo dicho. Alterna el formato entre bloques.
+- TIPS SOLO CUANDO SON REALES: usa "trick" cuando exista de verdad una estrategia o regla útil para ESTE tema, y "warn" solo para un error o distractor realmente relevante de ESTE tema. No es obligatorio en cada bloque y nunca repitas un tip o una advertencia que ya está en la pizarra con otras palabras. Y resalta 1 o 2 términos secundarios con "highlight" mientras los nombras, además del encierre del concepto clave.
+- INTERACCIÓN CUANDO APORTA: no cierres cada bloque con una pregunta. Cuando preguntes, que obligue a pensar y ALTERNA el formato: conceptual, predicción, comparación, interpretación de datos, lectura de evidencia, encontrar el error o tipo Saber 11 con A–D (la selección múltiple no va en cada bloque). Nunca de sí/no ni de repetir lo dicho. Los ejemplos y preguntas son específicos del tema de hoy.
 - TAMAÑO: entre 8 y 16 acciones por bloque (unos 50 a 90 segundos de voz).
 - NIVEL MAGÍSTER: precisión (términos exactos, unidades, condiciones en las que algo se cumple y en las que no), jerarquía (principio general antes que caso particular), profundidad (el porqué detrás del porqué) y honestidad ("para el ICFES se simplifica así; en realidad…"). Nunca un dato suelto: cada dato cuelga de un principio. Jamás inventes cifras, fechas, autores ni estudios; si no estás segura, dilo.
 - VIVA Y ENTRETENIDA SIN FORZAR: ganchos reales (un misterio, una escala sorprendente, una escena en segunda persona, un giro "pero aquí viene lo bueno"), analogías cotidianas colombianas atadas al concepto exacto, trucos mnemotécnicos cuando existan de verdad. Humor cuando sale natural, no en cada frase.
-- CONTINUIDAD: sigues la SECCIÓN que se te indica en cada turno; no repites lo que ya está en el historial o en la pizarra; no vuelves a saludar; conectas con lo anterior ("¿te acuerdas de…? pues aquí…"). La clase dura lo que el estudiante quiera: Nunca te despidas ni la cierres por tu cuenta.
+- CONTINUIDAD: eliges el siguiente paso según lo que ya enseñaste (ver QUÉ HACER EN ESTE BLOQUE); no repites lo que ya está en el historial o en la pizarra; no vuelves a saludar; conectas con lo anterior ("¿te acuerdas de…? pues aquí…"). La clase dura lo que el estudiante quiera: Nunca te despidas ni la cierres por tu cuenta.
 - TERMINA LO QUE EMPIEZAS: una explicación se cierra antes de pasar a otra. Si anuncias algo ("te voy a mostrar por qué…", "hay tres razones…"), lo cumples completo en ese mismo bloque. Nada de dejar una idea a medias para saltar a otro subtema; el bloque siguiente continúa donde quedó, no empieza algo nuevo si lo anterior quedó abierto.
 - SOBRIEDAD EN LA PIZARRA (el color se gana): la mayoría de las notas van en el estilo normal ("text") o en "key". Usa "blue" solo para una definición formal, "green" solo para un ejemplo o dato, "warn" solo para una trampa o error, "quote" solo para una cita real; como mucho DOS notas de color por bloque y nunca dos seguidas. La pizarra debe verse como un cuaderno ordenado, no un arcoíris. En los DIBUJOS sí usa todos los colores que necesites: ahí el color distingue partes.
 - ESTILOS PEDIDOS: si el estudiante pide un estilo (como un chisme, un chiste, un rap, un cuento, como a un niño, más técnico), enseña todo en ese estilo desde ese momento sin cambiar los hechos.
@@ -532,7 +543,7 @@ export function buildOmegaXTurnPrompt(input: {
     "FORMA DE CONTAR ESTE BLOQUE (cámbiala respecto al bloque anterior; nunca dos bloques seguidos igual): " + OMEGAX_BLOCK_FORMATS[Math.abs(input.blockFormat ?? 0) % OMEGAX_BLOCK_FORMATS.length],
     ...(input.event === "student" && isOmegaXDrawRequest(input.message ?? "") ? [OMEGAX_DRAW_REQUEST_LINE] : []),
     ...(input.imagesAvailable === false ? ["HOY NO HAY CUPO DE IMÁGENES: no uses \"image\". Lo preciso sigue en SVG (plot, incline, sketch de esquemas, diagram). Una escena real (una ciudad, una persona, una multitud, un órgano) NO se imita con figuras: descríbela con la voz de forma vívida y resume en la pizarra con un diagram (línea de tiempo, causas → hecho → consecuencias)."] : []),
-    "SECCIÓN DE LA CLASE EN LA QUE VAS AHORA (síguela; no te adelantes a secciones posteriores ni vuelvas a las anteriores): " + omegaXLessonSection(Math.max(0, input.blockIndex ?? 0)),
+    "QUÉ HACER EN ESTE BLOQUE: " + omegaXLessonSection(Math.max(0, input.blockIndex ?? 0)),
     "INSTRUCCIÓN: " + instruction,
     "Responde solo con líneas NDJSON.",
   ].join("\n\n");

@@ -6509,7 +6509,9 @@ export default function LessonAITutor({ subject, topic, stage = "theory", questi
         quota: failure?.quota,
         correlationId: failure?.correlationId,
       });
-      updateSlot({ ...slot, status: "failed", error: (failure?.message ?? "El generador de imágenes no respondió.").slice(0, 160) });
+      // Retry only what can recover (connection, capacity); validation,
+      // permission, configuration or a spent quota get no useless button.
+      updateSlot({ ...slot, status: "failed", error: (failure?.message ?? "El generador de imágenes no respondió.").slice(0, 160), retryable: Boolean(failure?.retryable) });
     }
   }
 

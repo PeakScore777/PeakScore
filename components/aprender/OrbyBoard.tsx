@@ -1611,7 +1611,7 @@ function IllustrationSlot({ visual }: { visual: Extract<OrbyBoardVisual, { type:
       <div role="alert" className="flex h-full w-full flex-col items-center justify-center gap-1.5 rounded-lg border border-dashed border-amber-300 bg-amber-50/60 p-2 text-center">
         <span className="text-[clamp(10px,1.1vw,13px)] font-semibold text-amber-800">No se pudo dibujar {visual.title ? "«" + visual.title + "»" : "la ilustración"}</span>
         <span className="text-[clamp(9px,1vw,12px)] leading-snug text-amber-700">{visual.error || "El generador de imágenes no respondió."}</span>
-        {retry ? <button type="button" onClick={() => retry(visual.request)} className="mt-0.5 rounded-full bg-amber-500 px-3 py-1 text-[11px] font-bold text-white hover:bg-amber-600">Reintentar dibujo</button> : null}
+        {retry && visual.retryable !== false ? <button type="button" onClick={() => retry(visual.request)} className="mt-0.5 rounded-full bg-amber-500 px-3 py-1 text-[11px] font-bold text-white hover:bg-amber-600">Reintentar dibujo</button> : null}
       </div>
     );
   }

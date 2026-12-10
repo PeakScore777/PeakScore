@@ -54,7 +54,7 @@ export type OrbyBoardVisual =
    * with an `image` visual at the same index (layout stays intact); if the
    * free image provider is unavailable it renders as a handwritten note.
    */
-  | { type: "illustration-request"; title: string; alt: string; request: string; status?: "pending" | "failed"; error?: string }
+  | { type: "illustration-request"; title: string; alt: string; request: string; status?: "pending" | "failed"; error?: string; retryable?: boolean }
   | {
       type: "vector-illustration";
       title: string;
@@ -387,6 +387,7 @@ function sanitizeVisual(value: unknown): OrbyBoardVisual | null {
       request,
       ...(status ? { status } : {}),
       ...(status === "failed" && typeof raw.error === "string" ? { error: safeText(raw.error, 160) } : {}),
+      ...(status === "failed" && typeof raw.retryable === "boolean" ? { retryable: raw.retryable } : {}),
     };
   }
 

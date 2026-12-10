@@ -15094,9 +15094,12 @@ html:has(.creator-studio-frame)::-webkit-scrollbar-corner,
 /* A realistic scene is the board's protagonist: framed, full slot width. */
 .omx-annotated.is-scene .omx-annotated-svg { filter: drop-shadow(0 2px 6px rgba(40, 30, 20, .18)); }
 .omx-image.is-wide .omx-image-loading.is-full { aspect-ratio: 4 / 3; }
-/* A class drawing that could not be generated says so (never passes for drawn). */
-.omx-image-failed { border: 1.5px dashed #e3b34c; background: #fff8e6; border-radius: 12px; padding: 14px 16px; text-align: center; aspect-ratio: auto; }
-.omx-image-failed-title { font-weight: 700; color: #8a5a00; font-size: .92rem; margin: 0 0 4px; }
-.omx-image-failed-reason { color: #9a6b12; font-size: .82rem; margin: 0 0 8px; }
-.omx-image-failed-retry { border-radius: 999px; background: #e5a32d; color: #fff; font-weight: 700; font-size: .78rem; padding: 5px 14px; }
+/* A class drawing that could not be generated: one compact line, never a big card. */
+.omx-image-failed { border-left: 3px solid #e3b34c; background: #fff8e6; border-radius: 6px; padding: 6px 10px; font-size: .8rem; line-height: 1.35; }
+.omx-image-failed-title { font-weight: 700; color: #8a5a00; }
+.omx-image-failed-reason { color: #9a6b12; }
+.omx-image-failed-retry { margin-left: 8px; border-radius: 999px; background: #e5a32d; color: #fff; font-weight: 700; font-size: .72rem; padding: 2px 10px; }
 .omx-image-failed-retry:hover { background: #c98b1c; }
+.omx-element-notice { margin-top: 4px; font-size: .75rem; color: #9a6b12; }
+/* The camera did not move (question in progress or manual scroll): offer it. */
+.omx-new-content { position: fixed; left: 50%; bottom: 128px; transform: translateX(-50%); z-index: 30; border-radius: 999px; background: #1f2937; color: #fff; font-weight: 700; font-size: .82rem; padding: 8px 16px; box-shadow: 0 6px 18px rgba(0,0,0,.18); }

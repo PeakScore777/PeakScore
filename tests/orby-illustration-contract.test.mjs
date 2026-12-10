@@ -286,8 +286,9 @@ test("spoken Spanish: ICFES is said as a word, not spelled; one key circle per b
 
 test("Studdy page flow, roomy circles, varied openings, notes, no voice notice on screen", async () => {
   const engine = await readFile(new URL("../components/aprender/OmegaXStuddyClass.tsx", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n"));
-  assert.match(engine, /const columnTop = \(col: number\) => Math\.floor\(col \/ columnsPerPage\) \* pageHeight \+ topPadding;/);
-  assert.match(engine, /board\.scrollTo\(\{ top: activePage \* pageHeight/);
+  // Positioned stacks (spatial organizer) and a camera that respects reading.
+  assert.match(engine, /const stackTop = \(stack: BoardStack\) => stack\.page \* pageHeight \+ topPadding \+ stack\.y;/);
+  assert.match(engine, /board\.scrollTo\(\{ top: page \* pageHeight/);
   assert.doesNotMatch(engine, /Se agotó la voz gratuita/);
   const css = await readFile(new URL("../app/globals.css", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n"));
   // A circle on a few words no longer adds big margins around the whole note.
@@ -359,11 +360,9 @@ test("elite ICFES training: method, traps, workshops in the lesson arc", async (
   assert.match(prompt, /MÉTODO DE 5 PASOS/);
   assert.match(prompt, /la opción verdadera que NO responde la pregunta/);
   assert.match(prompt, /nunca digas que son preguntas oficiales/);
-  const sections = proto.OMEGAX_LESSON_SECTIONS.join("\n");
-  assert.match(sections, /TALLER ICFES 1/);
-  assert.match(sections, /TALLER ICFES 2/);
-  // Deeper passes keep cycling through the workshops.
-  assert.match(proto.omegaXLessonSection(proto.OMEGAX_LESSON_SECTIONS.length + 4), /TALLER ICFES 1/);
+  // Practice is one of the teaching moves, chosen when it fits (no fixed cycle).
+  assert.match(proto.OMEGAX_TEACHING_MOVES.join("\n"), /pregunta tipo Saber 11/);
+  assert.match(proto.omegaXLessonSection(3), /buen momento para practicar/);
 });
 
 test("Saber 11 questions: context text, options, 1:15 visible clock, full explanation after", async () => {
@@ -383,19 +382,15 @@ test("Saber 11 questions: context text, options, 1:15 visible clock, full explan
 test("a Saber 11 question keeps its context text, stem and options together on the board", async () => {
   const engine = (await readFile(new URL("../components/aprender/OmegaXStuddyClass.tsx", import.meta.url), "utf8")).replace(/\r\n?/g, "\n");
   const proto = await import(await compile("../lib/ai/omegax-stream-protocol.ts"));
-  // The heading opens the group, the ask closes it, and overflow moves it whole.
-  // One group holds the text and every question asked about it.
-  assert.match(engine, /else if \(isQuestionHeading && !questionGroupRef\.current\) questionGroupRef\.current = "q" \+ action\.id;/);
-  assert.match(engine, /if \(action\.style === "heading" && !isQuestionHeading\) questionGroupRef\.current = null;/);
-  assert.match(engine, /\.length >= 12\) questionGroupRef\.current = null;/);
+  // A real question id groups the parts; the whole question is measured and placed at once.
+  assert.match(engine, /const questionId = action\.q \?\? \(looksLikeQuestion \? "q" \+ action\.id : null\);/);
+  assert.match(engine, /const parts = \[action, \.\.\.await gatherQuestion\(action, questionId, generation\)\];/);
   const proto2 = await import(await compile("../lib/ai/omegax-stream-protocol.ts"));
   assert.match(proto2.OMEGAX_STREAM_SYSTEM_PROMPT, /CONJUNTO DE PREGUNTAS SOBRE UN MISMO TEXTO/);
   assert.match(proto2.OMEGAX_STREAM_SYSTEM_PROMPT, /INGLÉS: son SIETE partes/);
   assert.match(proto2.OMEGAX_STREAM_SYSTEM_PROMPT, /encontrar la TESIS/);
-  assert.match(engine, /element\.group === group && element\.col === currentCol/);
-  assert.match(engine, /if \(!staying\.length\) return;/);
-  // No copy pause inside a question: the parts are written one after another.
-  assert.match(engine, /if \(copyReadyAtRef\.current && !questionGroupRef\.current\)/);
+  // Reading time applies inside a question too.
+  assert.match(engine, /if \(copyReadyAtRef\.current\) \{/);
   assert.match(proto.OMEGAX_STREAM_SYSTEM_PROMPT, /ESTE TEXTO ES OBLIGATORIO Y VA EN EL MISMO BLOQUE/);
 });
 
@@ -502,9 +497,8 @@ test("sketch layout: big figure, inner parts inside the outline and not piled up
 test("drawings never overlap notes: fresh column known at once, height capped to the page", async () => {
   const engine = (await readFile(new URL("../components/aprender/OmegaXStuddyClass.tsx", import.meta.url), "utf8")).replace(/\r\n?/g, "\n");
   const sketch = (await readFile(new URL("../components/aprender/OmegaXSketch.tsx", import.meta.url), "utf8")).replace(/\r\n?/g, "\n");
-  assert.match(engine, /occupiedColsRef\.current\.add\(currentColRef\.current\);\n\s+setElements/);
-  assert.match(engine, /if \(occupiedColsRef\.current\.has\(target\)\) target \+= 1;/);
-  assert.match(engine, /maxDrawingHeight=\{Math\.round\(\(pageHeight - topPadding - 28\) \* 0\.7\)\}/);
+  assert.match(engine, /const stack = openStack\(\{ height, wideHeight, preferWide: element\.kind !== "diagram", closed: true \}\);/);
+  assert.match(engine, /maxDrawingHeight=\{Math\.round\(usableHeight \* 0\.72\)\}/);
   assert.match(sketch, /style=\{maxHeight \? \{ maxHeight \} : undefined\}/);
 });
 

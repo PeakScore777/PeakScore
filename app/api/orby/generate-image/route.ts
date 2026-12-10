@@ -30,8 +30,15 @@ function allowClassImage(userId: string, limit = 40, windowMs = 3_600_000): bool
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-function jsonError(message: string, status: number) {
-  return NextResponse.json({ error: message }, {
+/**
+ * Every failure says which kind it is, so the board can tell a permanent
+ * problem (validation, auth, permission, configuration: never retried, no
+ * retry button) from a recoverable one (connection, capacity).
+ */
+export type ImageFailureCategory = "validation" | "auth" | "permission" | "configuration" | "quota" | "connection" | "capacity" | "model" | "decode";
+
+function jsonError(message: string, status: number, category: ImageFailureCategory = status === 401 ? "auth" : status === 403 ? "permission" : status === 503 ? "configuration" : "validation", code?: string) {
+  return NextResponse.json({ error: message, category, transient: category === "connection" || category === "capacity", stage: category === "validation" ? "validation" : "generate", ...(code ? { code } : {}) }, {
     status,
     headers: { "Cache-Control": "private, no-store" },
   });
@@ -86,10 +93,10 @@ export async function POST(request: Request) {
     const limit = liveClassTester
       ? { allowed: allowClassImage(user.id), unavailable: false }
       : await consumeUserRateLimit(supabase, "orby-generate-image");
-    if (limit.unavailable) return jsonError("La protección de generación de imágenes no está disponible.", 503);
+    if (limit.unavailable) return jsonError("La protección de generación de imágenes no está disponible.", 503, "connection");
     if (!limit.allowed) {
       return NextResponse.json(
-        { error: "Has solicitado demasiadas imágenes. Inténtalo más tarde; no se activará ningún servicio de pago." },
+        { error: "Has solicitado demasiadas imágenes. Inténtalo más tarde; no se activará ningún servicio de pago.", category: "quota", transient: false, code: "USER_RATE_LIMITED" },
         { status: 429, headers: { "Retry-After": "3600", "Cache-Control": "no-store" } },
       );
     }
@@ -113,7 +120,9 @@ export async function POST(request: Request) {
 
     const subject = normalizeIcfesSubject(subjectInput, [topic, studentPrompt, context].join(" "));
     if (!subject) {
-      return jsonError("Puedo crear apoyos visuales para Matemáticas, Lectura Crítica, Sociales y Ciudadanas, Ciencias Naturales e Inglés. Indica el área y el tema que quieres estudiar.", 400);
+      // Never guessed: the class resolves its area first; a request that still
+      // has none is a permanent validation error (not retried).
+      return jsonError("No pude identificar el área ICFES de «" + topic.slice(0, 60) + "». Elige Matemáticas, Lectura Crítica, Sociales y Ciudadanas, Ciencias Naturales o Inglés.", 400, "validation", "SUBJECT_REQUIRED");
     }
     if (assistantName === "Orby" && subject !== "Ciencias Naturales") {
       return jsonError("Orby está especializado en Ciencias Naturales. Para las demás áreas, continúa con OmegaX.", 400);
@@ -184,7 +193,7 @@ export async function POST(request: Request) {
     const mimeType = "image/png";
     if (!imageData || imageData.length > 12_000_000) {
       console.error("[Orby Image Generation] Model returned no usable image.", { stage: "generate", model: generated.model });
-      return NextResponse.json({ error: `${assistantName} no pudo preparar la imagen esta vez.`, code: "IMAGE_EMPTY_OUTPUT", stage: "generate", transient: true }, { status: 502 });
+      return NextResponse.json({ error: `${assistantName} no pudo preparar la imagen esta vez.`, code: "IMAGE_EMPTY_OUTPUT", category: "decode", stage: "generate", transient: false }, { status: 502 });
     }
 
     return NextResponse.json({
@@ -215,6 +224,7 @@ export async function POST(request: Request) {
       return NextResponse.json({
         error: `Se agotó la cuota gratuita diaria de imágenes de ${assistantName}. No se activará ningún servicio de pago. Vuelve a intentarlo después del reinicio diario.`,
         code: "FREE_QUOTA_EXCEEDED",
+        category: "quota",
         stage: "generate",
         transient: false,
       }, { status: 429, headers: { "Retry-After": "3600" } });
@@ -223,6 +233,7 @@ export async function POST(request: Request) {
       return NextResponse.json({
         error: "Cloudflare está temporalmente ocupado. La imagen no se enviará a otro proveedor; inténtalo de nuevo más tarde.",
         code: "PROVIDER_TEMPORARILY_BUSY",
+        category: "capacity",
         stage: "generate",
         transient: true,
         correlationId: cf?.correlationId,
@@ -230,10 +241,21 @@ export async function POST(request: Request) {
     }
     // The provider already got one retry for transient failures; the browser
     // may try once more only when the failure is transient.
-    const transient = !cf || ["CAPACITY_UNAVAILABLE", "TIMEOUT", "UPSTREAM_ERROR", "CONNECTION_FAILED", "EMPTY_OUTPUT"].includes(cf.kind ?? "");
+    const kind = cf?.kind ?? "";
+    const category: ImageFailureCategory = ["CAPACITY_UNAVAILABLE", "RATE_LIMITED"].includes(kind) ? "capacity"
+      : ["TIMEOUT", "UPSTREAM_ERROR", "CONNECTION_FAILED"].includes(kind) || !cf ? "connection"
+      : kind === "AUTH_FAILED" ? "auth"
+      : kind === "PERMISSION_DENIED" || kind === "PAID_PLAN_REQUIRED" ? "permission"
+      : kind === "MODEL_DEPRECATED" || kind === "MODEL_NOT_FOUND" ? "model"
+      : kind === "INVALID_REQUEST" ? "validation"
+      : kind === "EMPTY_OUTPUT" ? "decode"
+      : cf?.code === "DAILY_BUDGET_NOT_READY" || cf?.code === "FREE_TIER_NOT_CONFIRMED" || cf?.code === "API_TOKEN_MISSING" || cf?.code === "ACCOUNT_ID_INVALID" ? "configuration"
+      : "connection";
+    const transient = category === "connection" || category === "capacity";
     return NextResponse.json({
       error: "No se pudo generar la imagen (" + (cf?.kind ?? "error") + (cf?.correlationId ? ", ref. " + cf.correlationId : "") + "). No se activará otro proveedor de pago.",
       code: cf ? "IMAGE_" + (cf.kind ?? cf.code) : "IMAGE_FAILED",
+      category,
       stage: "generate",
       transient,
       correlationId: cf?.correlationId,

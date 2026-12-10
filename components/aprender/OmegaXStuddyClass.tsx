@@ -16,8 +16,9 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, use
 import { createPortal } from "react-dom";
 import { Keyboard, LogOut, MessageSquareText, Mic, MicOff, MoreHorizontal, Pause, Play, RotateCcw, Send, Volume2, VolumeX, X } from "lucide-react";
 import { createOrbyTeachingIllustration } from "@/components/aprender/orby-illustration-client";
+import { normalizeIcfesSubject } from "@/lib/ai/icfes-subject";
 import { OrbyIllustrationError } from "@/lib/ai/orby-illustration-pipeline";
-import { isRepeatedLine } from "@/lib/ai/omegax-line-dedupe";
+import { isRepeatedLine, isRepeatedNote } from "@/lib/ai/omegax-line-dedupe";
 import { OmegaXSketch, type OmegaXSketchItem } from "@/components/aprender/OmegaXSketch";
 import { OmegaXIncline, OmegaXPlot } from "@/components/aprender/OmegaXPrecise";
 import { OmegaXAnnotatedImage } from "@/components/aprender/OmegaXAnnotatedImage";
@@ -25,13 +26,18 @@ import { OmegaXLiveVoice, type OmegaXLiveLine } from "@/components/aprender/omeg
 import { pauseOmegaXAudio, playPcmStream, resumeOmegaXAudio, unlockOmegaXAudio } from "@/components/aprender/omegax-pcm-player";
 import { createOmegaXLineParser, isOmegaXDrawRequest, omegaXImageModeFor, omegaXSketchNeedsRealImage, omegaXTopicNeedsIllustration, type OmegaXAction, type OmegaXClassEvent, type OmegaXColor, type OmegaXImageLabel, type OmegaXMarkColor, type OmegaXWriteStyle } from "@/lib/ai/omegax-stream-protocol";
 import type { OrbyIllustrationLabel } from "@/lib/ai/orby-illustration";
+import { canAppend, lastBoardPage, placeStack, questionReadingMs, type BoardStack } from "@/lib/ai/omegax-board-layout";
 
 const subscribeNever = () => () => {};
+
+/** The title opens the board at the top-left. */
+const TITLE_STACK: BoardStack = { id: "s-title", page: 0, zone: 0, span: 1, y: 0, height: 0, reserved: 64, closed: true };
 
 type BoardElement = {
   id: string;
   kind: "title" | "write" | "image" | "diagram" | "sketch" | "plot" | "incline";
-  col: number;
+  /** The stack (positioned block of the board) this element lives in. */
+  stack: string;
   style?: OmegaXWriteStyle;
   text?: string;
   marks: string[];
@@ -39,16 +45,16 @@ type BoardElement = {
   circle?: OmegaXColor;
   circleWords?: { words: string; color: OmegaXColor };
   markColors?: Record<string, OmegaXMarkColor>;
-  /** Elements of one Saber 11 question stay together when a column overflows. */
+  /** Elements of one Saber 11 question (they share one stack). */
   group?: string;
-  /** A drawing that spans two columns (it gets room to be drawn large). */
-  span?: 2;
   image?: { status: "loading" | "ready" | "failed"; caption: string; src?: string; labels?: OrbyIllustrationLabel[]; anchors?: OmegaXImageLabel[]; pointed?: string; mode?: "scene" | "specimen"; error?: string; retryable?: boolean };
   /** Precision engine: a function graph or an inclined plane computed in SVG. */
   plot?: Extract<OmegaXAction, { a: "plot" }>;
   incline?: Extract<OmegaXAction, { a: "incline" }>;
   diagram?: Extract<OmegaXAction, { a: "diagram" }>;
   sketch?: { title: string; parts: OmegaXSketchItem[]; pointed?: string };
+  /** Short honest note under an element (e.g. why the painted version is missing). */
+  notice?: string;
   bornAt: number;
 };
 
@@ -153,7 +159,7 @@ export default function OmegaXStuddyClass({
   subject: string;
   onExit: () => void;
 }) {
-  const [elements, setElements] = useState<BoardElement[]>(() => [{ id: "title", kind: "title", col: 0, text: title, marks: [], bornAt: Date.now() }]);
+  const [elements, setElements] = useState<BoardElement[]>(() => [{ id: "title", kind: "title", stack: TITLE_STACK.id, text: title, marks: [], bornAt: Date.now() }]);
   const [subtitles, setSubtitles] = useState<SubtitleLine[]>([]);
   /** The last line had no audio from any Gemini voice (shown, never hidden). */
   const [voiceMissing, setVoiceMissing] = useState(false);
@@ -195,7 +201,17 @@ export default function OmegaXStuddyClass({
   /** Resolves when the current line actually starts sounding; board writing waits for it. */
   const speechStartedRef = useRef<Promise<void>>(Promise.resolve());
   const elementsRef = useRef(elements);
-  const currentColRef = useRef(0);
+  /** Positioned blocks of the board; placed stacks never move. */
+  const stacksRef = useRef<BoardStack[]>([TITLE_STACK]);
+  const [stacks, setStacks] = useState<BoardStack[]>([TITLE_STACK]);
+  /** Stack the next continuing note goes into. */
+  const currentStackRef = useRef(TITLE_STACK.id);
+  /** Hidden element used to measure a note before it is placed. */
+  const measureRef = useRef<HTMLDivElement | null>(null);
+  /** Last time the student scrolled the board by hand (the camera respects it). */
+  const userScrolledAtRef = useRef(0);
+  const programmaticScrollRef = useRef(false);
+  const [newContentBelow, setNewContentBelow] = useState(false);
   const awaitingAnswerRef = useRef<string | null>(null);
   const answerTimerRef = useRef<number | null>(null);
   const speakingTextRef = useRef("");
@@ -221,17 +237,12 @@ export default function OmegaXStuddyClass({
   const copyReadyAtRef = useRef(0);
   /** Set while the board is holding a Saber 11 question, so its parts stay together. */
   const questionGroupRef = useRef<string | null>(null);
-  /** Columns taken by the right half of a two-column drawing; nothing else goes there. */
-  const reservedColsRef = useRef(new Set<number>());
-  /**
-   * Columns that already hold something, updated at once when an element is
-   * added. elementsRef only catches up after React renders, so a drawing that
-   * arrived right after a note could be placed in the note's column.
-   */
-  const occupiedColsRef = useRef(new Set<number>([0]));
+  /** Stack that holds the current question, and its full text (for reading time). */
+  const questionStackRef = useRef("");
+  const questionTextRef = useRef("");
   /** Drawings already on the board, known at once (not after React renders). */
   const sketchIdsRef = useRef(new Set<string>());
-  const columnsPerPageRef = useRef(1);
+  const geometryRef = useRef({ zones: 1, pageHeight: 500, gap: 16, columnWidth: 360, columnGap: 52 });
   const imagesExhaustedRef = useRef(false);
   /** In-flight image generations; aborted when the class ends or restarts. */
   const imageAbortsRef = useRef(new Set<AbortController>());
@@ -249,8 +260,14 @@ export default function OmegaXStuddyClass({
   const speechIdleRef = useRef(true);
   /** Sketch ids seen while parsing, and those replaced by a real illustration. */
   const parsedSketchIdsRef = useRef(new Set<string>());
+  /** Notes already written in this class (for the cross-block board dedupe). */
+  const boardNotesRef = useRef<Array<{ text: string; style: string }>>([]);
+  /** Original SVG sketch behind each sketch that is being painted instead (its fallback). */
+  const fallbackSketchesRef = useRef(new Map<string, Extract<OmegaXAction, { a: "sketch" }>>());
   /** Blocks taught since the last illustration (drives the visual guarantee). */
   const blocksWithoutImageRef = useRef(0);
+  /** Illustrations the class added by itself (visual guarantee), capped per class. */
+  const autoImagesRef = useRef(0);
   const convertedSketchIdsRef = useRef(new Set<string>());
   // Gemini Live reads the lesson (the voice the student knows from Live).
   /**
@@ -276,9 +293,9 @@ export default function OmegaXStuddyClass({
     window.addEventListener("resize", measure);
     return () => window.removeEventListener("resize", measure);
   }, []);
-  // Studdy page flow: columns fill top-to-bottom; when the screen's columns
-  // are full, a new "page" starts below at the left and the camera scrolls
-  // down to it (left ↓, right ↓, right ↓, then left again further down…).
+  // Board surface: up to three work zones on desktop (left, centre, right),
+  // one on phones. Zones are areas, not columns filled in order: the spatial
+  // organizer (omegax-board-layout) places each block where there is room.
   const columnWidth = Math.round(Math.min(540, Math.max(300, viewport.width * (viewport.width < 768 ? 0.86 : 0.3))));
   const columnGap = viewport.width < 768 ? 28 : 52;
   const sidePadding = viewport.width < 768 ? 18 : 48;
@@ -287,60 +304,102 @@ export default function OmegaXStuddyClass({
   const chatInset = chatOpen && viewport.width >= 1024 ? Math.min(420, viewport.width - 48) + 36 : 0;
   const boardScale = chatInset ? (viewport.width - chatInset) / viewport.width : 1;
   const topPadding = viewport.width < 768 ? 64 : 72;
-  const columnsPerPage = Math.max(1, Math.floor((viewport.width - sidePadding * 2 + columnGap) / (columnWidth + columnGap)));
+  const zoneCount = Math.min(3, Math.max(1, Math.floor((viewport.width - sidePadding * 2 + columnGap) / (columnWidth + columnGap))));
   const [pageHeight, setPageHeight] = useState(600);
-  const columnCount = Math.max(1, ...elements.map((element) => element.col + 1));
-  const pageCount = Math.ceil(columnCount / columnsPerPage);
-  columnsPerPageRef.current = columnsPerPage;
-  const columnLeft = (col: number) => sidePadding + (col % columnsPerPage) * (columnWidth + columnGap);
-  const columnTop = (col: number) => Math.floor(col / columnsPerPage) * pageHeight + topPadding;
+  /** Usable height of a page: below the top bar, above the subtitles. */
+  const usableHeight = Math.max(240, pageHeight - topPadding - 96);
+  geometryRef.current = { zones: zoneCount, pageHeight: usableHeight, gap: 16, columnWidth, columnGap };
+  const pageCount = lastBoardPage(stacks) + 1;
+  const zoneLeft = (zone: number) => sidePadding + zone * (columnWidth + columnGap);
+  const stackTop = (stack: BoardStack) => stack.page * pageHeight + topPadding + stack.y;
 
   useLayoutEffect(() => {
     const board = boardRef.current;
     if (board) setPageHeight(board.clientHeight);
   }, [viewport]);
 
-  // When the newest element overflows its column, move it to the next column.
-  // A Saber 11 question is a group (context text, stem and options): it moves
-  // whole, so the student never sees the options without the text they refer to.
+  // Real sizes: every rendered stack is measured, so the organizer places
+  // the next block against what is actually on the board (no overlaps).
   useLayoutEffect(() => {
     const board = boardRef.current;
     if (!board) return;
-    const column = board.querySelector<HTMLElement>(`[data-omx-col="${currentColRef.current}"]`);
-    if (!column) return;
-    const available = pageHeight - topPadding - 28;
-    const items = Array.from(column.querySelectorAll<HTMLElement>("[data-omx-el]"));
-    if (items.length < 2) return;
-    const last = items[items.length - 1];
-    if (last.offsetTop + last.offsetHeight <= available) return;
-    const movedId = last.dataset.omxEl;
-    const currentCol = currentColRef.current;
-    const group = elementsRef.current.find((element) => element.id === movedId)?.group;
-    const moving = new Set(group
-      ? elementsRef.current.filter((element) => element.group === group && element.col === currentCol).map((element) => element.id)
-      : [movedId]);
-    // Moving the whole column would just repeat the overflow in the next one.
-    const staying = elementsRef.current.filter((element) => element.col === currentCol && !moving.has(element.id));
-    if (!staying.length) return;
-    let nextCol = currentCol + 1;
-    const movingWide = elementsRef.current.some((element) => moving.has(element.id) && element.span === 2);
-    const perPage = columnsPerPageRef.current;
-    // A two-column drawing needs its pair on the same page.
-    while (reservedColsRef.current.has(nextCol) || (movingWide && perPage >= 2 && nextCol % perPage === perPage - 1)) nextCol += 1;
-    if (movingWide) reservedColsRef.current.add(nextCol + 1);
-    currentColRef.current = nextCol;
-    occupiedColsRef.current.add(nextCol);
-    setElements((current) => current.map((element) => moving.has(element.id) ? { ...element, col: nextCol } : element));
-  }, [elements, pageHeight, topPadding]);
+    let changed = false;
+    const next = stacksRef.current.map((stack) => {
+      const node = board.querySelector<HTMLElement>(`[data-omx-stack="${stack.id}"]`);
+      if (!node) return stack;
+      const height = Math.ceil(node.offsetHeight);
+      if (height === stack.height) return stack;
+      changed = true;
+      return { ...stack, height };
+    });
+    if (changed) stacksRef.current = next;
+  }, [elements, stacks]);
 
-  // Camera: when writing starts on a new page, scroll down to it.
-  const activePage = Math.floor((columnCount - 1) / columnsPerPage);
-  useEffect(() => {
+  /**
+   * Camera. It moves only when new content was placed on a page the student
+   * cannot see, no Saber 11 question is being answered, and the student has
+   * not scrolled by hand in the last 12 s. Otherwise the reading position is
+   * left alone and a "new content below" button appears.
+   */
+  const followPage = useCallback((page: number) => {
     const board = boardRef.current;
     if (!board) return;
+    const viewed = Math.round(board.scrollTop / Math.max(1, pageHeight));
+    if (page === viewed) return;
+    // Locked while a Saber 11 question is being answered (the student reads it).
+    const answering = Boolean(awaitingAnswerRef.current);
+    if (answering || Date.now() - userScrolledAtRef.current < 12_000) {
+      setNewContentBelow(page > viewed);
+      return;
+    }
     const reducedMotion = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
-    board.scrollTo({ top: activePage * pageHeight, behavior: reducedMotion ? "auto" : "smooth" });
-  }, [activePage, pageHeight]);
+    programmaticScrollRef.current = true;
+    board.scrollTo({ top: page * pageHeight, behavior: reducedMotion ? "auto" : "smooth" });
+    window.setTimeout(() => { programmaticScrollRef.current = false; }, 900);
+    setNewContentBelow(false);
+  }, [pageHeight]);
+
+  /** Height a note will take once written, measured before it is placed. */
+  const measureNote = useCallback((text: string, style: OmegaXWriteStyle | undefined, width: number): number => {
+    const node = measureRef.current;
+    if (!node) return Math.ceil(text.length / 38) * 30 + 12;
+    node.style.width = width + "px";
+    node.className = "omx-item relative omx-style-" + (style ?? "text");
+    const paragraph = node.firstElementChild as HTMLElement | null;
+    if (paragraph) paragraph.textContent = text;
+    return Math.ceil(node.offsetHeight);
+  }, []);
+
+  const pendingFollowRef = useRef<number | null>(null);
+  /** Places a new stack with the organizer and returns its id. */
+  const openStack = useCallback((request: { height: number; wideHeight?: number; preferWide?: boolean; closed?: boolean; question?: string }) => {
+    const geometry = geometryRef.current;
+    const currentPage = lastBoardPage(stacksRef.current);
+    const place = placeStack(stacksRef.current, { height: request.height, wideHeight: request.wideHeight, preferWide: request.preferWide, currentPage }, geometry);
+    const stack: BoardStack = {
+      id: "s" + (stacksRef.current.length + 1) + "-" + Date.now().toString(36),
+      page: place.page,
+      zone: place.zone,
+      span: place.span,
+      y: place.y,
+      height: 0,
+      reserved: place.height,
+      ...(request.closed ? { closed: true } : {}),
+      ...(request.question ? { question: request.question } : {}),
+    };
+    stacksRef.current = [...stacksRef.current, stack];
+    setStacks(stacksRef.current);
+    // The camera follows after React rendered the new page (the board is
+    // tall enough to scroll there), see the effect below.
+    if (place.page !== currentPage) pendingFollowRef.current = place.page;
+    return stack;
+  }, []);
+  useEffect(() => {
+    const page = pendingFollowRef.current;
+    if (page === null) return;
+    pendingFollowRef.current = null;
+    followPage(page);
+  }, [stacks, followPage]);
 
   // ── Speech ──
 
@@ -587,37 +646,54 @@ export default function OmegaXStuddyClass({
   }, []);
 
   // ── Board operations ──
-  const addElement = useCallback((element: Omit<BoardElement, "col" | "marks" | "bornAt"> & { marks?: string[] }) => {
-    occupiedColsRef.current.add(currentColRef.current);
-    setElements((current) => {
-      const existing = current.find((item) => item.id === element.id);
-      // Same id again = the teacher keeps developing that drawing in place
-      // (new diagram nodes animate in; earlier ones stay).
-      if (existing) return current.map((item) => item.id === element.id ? { ...existing, ...element, marks: existing.marks, col: existing.col } : item);
-      return [...current, { marks: [], ...element, col: currentColRef.current, bornAt: Date.now() }];
-    });
-  }, []);
-
   /**
-   * A new drawing (sketch, painted illustration, plot, inclined plane) gets
-   * room: it starts at the top of a fresh column and spans that column and
-   * the next one on the same page, so it is drawn large and its labels fit.
-   * The notes about it continue below it; the next free column follows.
+   * Adds (or develops) an element. Placement is decided here, once, by the
+   * spatial organizer; an element never moves after the student saw it.
+   * - Same id again: the element develops in place.
+   * - A note continues the current stack when it fits below it; a heading or
+   *   a note that does not fit opens a new stack where there is room.
+   * - A drawing opens its own closed stack, two zones wide only when a pair
+   *   of zones really has room.
+   * - `stack` forces a stack (the parts of one Saber 11 question).
    */
-  const reserveWideSlot = useCallback((): 2 | undefined => {
-    const perPage = columnsPerPageRef.current;
-    if (perPage < 2) return undefined;
-    let target = currentColRef.current;
-    if (occupiedColsRef.current.has(target)) target += 1;
-    while (reservedColsRef.current.has(target)) target += 1;
-    currentColRef.current = target;
-    // Width first: in the page's last column there is no pair on this page.
-    // The drawing takes that single column instead of leaving it empty and
-    // jumping to a new page below.
-    if (target % perPage === perPage - 1) return undefined;
-    reservedColsRef.current.add(target + 1);
-    return 2;
-  }, []);
+  const addElement = useCallback((element: Omit<BoardElement, "stack" | "marks" | "bornAt"> & { marks?: string[]; stack?: string }) => {
+    const existing = elementsRef.current.find((item) => item.id === element.id);
+    let stackId = existing?.stack ?? element.stack;
+    if (!stackId) {
+      const geometry = geometryRef.current;
+      const single = geometry.columnWidth;
+      const wide = geometry.columnWidth * 2 + geometry.columnGap;
+      if (element.kind === "write") {
+        const height = measureNote(element.text ?? "", element.style, single);
+        const current = stacksRef.current.find((stack) => stack.id === currentStackRef.current);
+        if (current && element.style !== "heading" && canAppend(stacksRef.current, current, height, geometry)) {
+          stackId = current.id;
+          // The stack now promises this extra room (measured later).
+          const extra = height + geometry.gap;
+          stacksRef.current = stacksRef.current.map((stack) => stack.id === current.id ? { ...stack, reserved: Math.max(stack.reserved, stack.height) + extra } : stack);
+        } else {
+          stackId = openStack({ height }).id;
+        }
+        currentStackRef.current = stackId;
+      } else {
+        // Drawings: a 4:3 picture (taller for a labelled painting), capped.
+        const cap = Math.round(geometry.pageHeight * 0.72);
+        const aspect = element.kind === "image" ? (element.image?.anchors?.length ? 0.56 : 0.8) : element.kind === "diagram" ? 0.62 : 0.72;
+        const height = Math.min(cap, Math.round(single * aspect) + 36);
+        const wideHeight = Math.min(cap, Math.round(wide * aspect) + 36);
+        const stack = openStack({ height, wideHeight, preferWide: element.kind !== "diagram", closed: true });
+        stackId = stack.id;
+        // Notes about the drawing continue in a fresh stack placed beside or below it.
+        currentStackRef.current = "";
+      }
+    }
+    const placedStack = stackId;
+    setElements((current) => {
+      const found = current.find((item) => item.id === element.id);
+      if (found) return current.map((item) => item.id === element.id ? { ...found, ...element, marks: found.marks, stack: found.stack } : item);
+      return [...current, { marks: [], ...element, stack: placedStack, bornAt: Date.now() }];
+    });
+  }, [measureNote, openStack]);
 
   /**
    * Paints one class illustration. The pipeline already retries a transient
@@ -626,15 +702,26 @@ export default function OmegaXStuddyClass({
    * stays visible on the board with its reason and a retry button.
    */
   const imageRequestsRef = useRef(new Map<string, Extract<OmegaXAction, { a: "image" }>>());
+  /**
+   * The class's ICFES area: an explicit area wins; a generic label such as
+   * "Preparación Saber 11" is not an area, so the topic decides (Bogotazo,
+   * 9 de abril → Sociales y Ciudadanas). Null = unknown: no drawing request
+   * is sent that the image route would have to reject.
+   */
+  const classSubject = useMemo(() => normalizeIcfesSubject(subject, topic + " " + title), [subject, title, topic]);
   const startClassImage = useCallback((elementId: string, request: Extract<OmegaXAction, { a: "image" }>) => {
     imageRequestsRef.current.set(elementId, request);
     const patchElement = (id: string, patch: (element: BoardElement) => BoardElement) =>
       setElements((current) => current.map((element) => element.id === id ? patch(element) : element));
     const controller = new AbortController();
     imageAbortsRef.current.add(controller);
+    if (!classSubject) {
+      patchElement(elementId, (element) => ({ ...element, image: { ...element.image, status: "failed", caption: element.image?.caption ?? "", error: "No pude identificar el área ICFES de este tema, así que no pedí la ilustración.", retryable: false } }));
+      return;
+    }
     void createOrbyTeachingIllustration({
       assistantName: "OmegaX",
-      subject,
+      subject: classSubject,
       topic,
       prompt: request.prompt,
       context: request.caption,
@@ -658,13 +745,26 @@ export default function OmegaXStuddyClass({
         const typed = failure instanceof OrbyIllustrationError ? failure : null;
         if (typed?.quota) imagesExhaustedRef.current = true;
         console.warn("[OmegaX Image] Could not generate the drawing.", { stage: typed?.stage, transient: typed?.transient, quota: typed?.quota, correlationId: typed?.correlationId });
+        const reason = (typed?.message ?? "El generador de imágenes no respondió.").slice(0, 160);
+        const fallback = fallbackSketchesRef.current.get(elementId);
+        if (fallback) {
+          // The teacher had drawn an SVG sketch here: keep it instead of losing the drawing.
+          patchElement(elementId, (element) => ({ ...element, kind: "sketch", image: undefined, sketch: { title: fallback.title, parts: fallback.parts }, notice: "Ilustración no disponible: " + reason }));
+          sketchIdsRef.current.add(elementId);
+          return;
+        }
+        // No SVG to fall back to: a compact line (not a card that takes the
+        // drawing's space) with the real reason; the class keeps teaching and
+        // the next block is told to summarise the scene with a diagram.
         patchElement(elementId, (element) => ({
           ...element,
-          image: { ...element.image, status: "failed", caption: element.image?.caption ?? "", error: (typed?.message ?? "El generador de imágenes no respondió.").slice(0, 160), retryable: !typed?.quota },
+          image: { ...element.image, status: "failed", caption: element.image?.caption ?? "", error: reason, retryable: Boolean(typed?.retryable) },
         }));
+        const stackId = elementsRef.current.find((element) => element.id === elementId)?.stack;
+        if (stackId) stacksRef.current = stacksRef.current.map((stack) => stack.id === stackId ? { ...stack, reserved: 0 } : stack);
       })
       .finally(() => imageAbortsRef.current.delete(controller));
-  }, [subject, topic]);
+  }, [classSubject, topic]);
   const retryClassImage = useCallback((elementId: string) => {
     const request = imageRequestsRef.current.get(elementId);
     if (!request || imagesExhaustedRef.current) return;
@@ -678,7 +778,9 @@ export default function OmegaXStuddyClass({
 
   const boardSummary = useCallback(() => elementsRef.current
     .slice(-40)
-    .map((element) => element.sketch
+    .map((element) => element.image?.status === "failed"
+      ? element.id + " (ILUSTRACIÓN NO DISPONIBLE «" + element.image.caption + "»: " + (element.image.error ?? "") + " — no la pidas otra vez; resume esa escena con un diagram: línea de tiempo, causas → hecho → consecuencias o secuencia)"
+      : element.sketch
       ? element.id + " (dibujo «" + element.sketch.title + "»; partes ya dibujadas: " + element.sketch.parts.map((part) => part.id + "=" + (part.label ?? part.shape)).join(", ") + ")"
       : element.image?.anchors?.length
         ? element.id + " (ilustración «" + element.image.caption + "»; etiquetas: " + element.image.anchors.map((label) => label.id + "=" + label.text).join(", ") + ")"
@@ -720,8 +822,17 @@ export default function OmegaXStuddyClass({
           // The next block is requested while this one is still being taught;
           // without these lines the model did not know they were coming and
           // generated the same sentence or question again.
+          // Everything already prepared but not shown yet, drawings included,
+          // so the next block never draws or explains the same thing again.
           queued: queueRef.current
-            .map((item) => item.a === "say" || item.a === "ask" ? "Profe: " + item.text : item.a === "write" ? "Pizarra: " + item.text : "")
+            .map((item) => item.a === "say" || item.a === "ask" ? "Profe: " + item.text
+              : item.a === "write" ? "Pizarra: " + item.text
+              : item.a === "image" ? "Ilustración en preparación: " + item.caption
+              : item.a === "sketch" ? "Dibujo en preparación: " + item.title
+              : item.a === "diagram" ? "Diagrama en preparación: " + item.title
+              : item.a === "plot" ? "Gráfica en preparación: " + (item.title || item.functions.map((fn) => fn.label).join(", "))
+              : item.a === "incline" ? "Plano inclinado en preparación: " + item.title
+              : "")
             .filter(Boolean)
             .join("\n")
             .slice(0, 1_500),
@@ -744,6 +855,7 @@ export default function OmegaXStuddyClass({
       const seen = new Set<string>();
       let delivered = 0;
       let visualDelivered = false;
+      const droppedNoteIds = new Set<string>();
       timing("block:response", { event, blockIndex: blockIndexRef.current, ms: Math.round(performance.now() - requestStarted) });
       const parser = createOmegaXLineParser((action) => {
         if (generation !== generationRef.current) return;
@@ -771,13 +883,22 @@ export default function OmegaXStuddyClass({
         // generated illustration instead. Schematics (arrows, atoms, circuits,
         // division stages) stay as SVG.
         if (action.a === "sketch") {
-          if (convertedSketchIdsRef.current.has(action.id)) return;
+          // Later batches of a sketch that is being painted instead are kept
+          // as its SVG fallback (never thrown away).
+          if (convertedSketchIdsRef.current.has(action.id)) {
+            const batch = action;
+            const kept = fallbackSketchesRef.current.get(batch.id);
+            if (kept) fallbackSketchesRef.current.set(batch.id, { ...kept, parts: [...kept.parts.filter((part) => !batch.parts.some((next) => next.id === part.id)), ...batch.parts] });
+            return;
+          }
           const isNewSketch = !parsedSketchIdsRef.current.has(action.id);
           parsedSketchIdsRef.current.add(action.id);
-          if (isNewSketch && omegaXSketchNeedsRealImage(action.parts)) {
+          // Only when an illustration can really be requested (images left,
+          // area known); otherwise the sketch itself is drawn.
+          if (isNewSketch && omegaXSketchNeedsRealImage(action.parts) && !imagesExhaustedRef.current && classSubject) {
             convertedSketchIdsRef.current.add(action.id);
+            fallbackSketchesRef.current.set(action.id, action);
             timing("sketch:replaced-by-image", { id: action.id });
-            if (imagesExhaustedRef.current) return;
             const names = action.parts.map((part) => part.label).filter(Boolean).join(", ");
             action = {
               a: "image",
@@ -789,7 +910,22 @@ export default function OmegaXStuddyClass({
           }
         }
         if ((action.a === "point" || action.a === "connect" || action.a === "erase") && convertedSketchIdsRef.current.has(action.target)) return;
-        if (action.a === "image" || action.a === "plot" || action.a === "incline") visualDelivered = true;
+        // Board dedupe across blocks: the same note under another id, the same
+        // warning or tip reworded, or a question already complete on the
+        // board is not written twice (see isRepeatedNote for what is allowed).
+        if (action.a === "write") {
+          const note = { text: action.text, style: action.style, question: Boolean(action.q), correcting: event === "student" || event === "no-answer" };
+          if (isRepeatedNote(boardNotesRef.current, note)) {
+            timing("note:duplicate-dropped", { style: action.style });
+            droppedNoteIds.add(action.id);
+            return;
+          }
+          boardNotesRef.current = [...boardNotesRef.current, { text: action.text, style: action.style }].slice(-80);
+        }
+        if ((action.a === "circle" || action.a === "highlight") && droppedNoteIds.has(action.target)) return;
+        // Any real visual counts (a schematic sketch or a diagram too): the
+        // visual guarantee never asks for a redundant illustration.
+        if (action.a === "image" || action.a === "plot" || action.a === "incline" || action.a === "sketch" || action.a === "diagram") visualDelivered = true;
         delivered += 1;
         if (action.a === "say" || action.a === "ask") prefetchVoice(action, action.text);
         queueRef.current.push(action);
@@ -831,9 +967,14 @@ export default function OmegaXStuddyClass({
       // topic taught by seeing a real thing (a historical event, a place, an
       // organ, a cell) gets a generated illustration in the first block, and
       // again after three blocks without one.
-      if ((event === "start" || event === "continue") && !visualDelivered && !imagesExhaustedRef.current && generation === generationRef.current) {
+      // Only a block that really taught something can need a drawing, and the
+      // class adds at most four illustrations on its own (never in a loop).
+      if ((event === "start" || event === "continue") && delivered > 0 && !visualDelivered && autoImagesRef.current < 4 && !imagesExhaustedRef.current && generation === generationRef.current) {
         blocksWithoutImageRef.current += 1;
-        const classHasImage = elementsRef.current.some((element) => element.kind === "image") || queueRef.current.some((item) => item.a === "image");
+        // Decided by what the board really holds: a painted image (loading or
+        // shown) or a schematic already drawn for this topic counts.
+        const classHasImage = elementsRef.current.some((element) => (element.kind === "image" && element.image?.status !== "failed") || element.kind === "sketch" || element.kind === "diagram")
+          || queueRef.current.some((item) => item.a === "image" || item.a === "sketch" || item.a === "diagram");
         if (omegaXTopicNeedsIllustration(topic + " " + title) && (!classHasImage || blocksWithoutImageRef.current >= 3)) {
           const heading = [...queueRef.current].reverse().find((item) => item.a === "write" && item.style === "heading");
           const focus = heading && heading.a === "write" ? heading.text : title;
@@ -847,12 +988,16 @@ export default function OmegaXStuddyClass({
           const firstSay = queueRef.current.findIndex((item) => item.a === "say");
           queueRef.current.splice(firstSay >= 0 ? firstSay + 1 : queueRef.current.length, 0, guaranteed);
           blocksWithoutImageRef.current = 0;
+          autoImagesRef.current += 1;
           timing("block:visual-guarantee", { event });
           wake();
         }
       } else if (visualDelivered) {
         blocksWithoutImageRef.current = 0;
       }
+      // An empty block is a failure (backoff and retry), never a silent loop
+      // of empty requests.
+      if (!providerError && delivered === 0 && generation === generationRef.current) providerError = "empty";
       // Actions already reached the board: asking again would teach the same
       // part twice (and answer the student twice). Only an empty block retries.
       if (providerError && delivered > 0) providerError = "";
@@ -884,7 +1029,7 @@ export default function OmegaXStuddyClass({
         wake();
       }
     }
-  }, [boardSummary, prefetchVoice, title, topic, wake]);
+  }, [boardSummary, classSubject, prefetchVoice, title, topic, wake]);
 
   const clearAnswerTimer = useCallback(() => {
     if (answerTimerRef.current !== null) {
@@ -981,6 +1126,31 @@ export default function OmegaXStuddyClass({
       tick();
     });
 
+    /**
+     * The rest of a question's notes, read ahead from the queue: everything
+     * up to its "ask" (same q, or the next icfes ask for a model without q).
+     * Waits up to 6 s for the stream to deliver the end of the question.
+     */
+    const gatherQuestion = async (first: Extract<OmegaXAction, { a: "write" }>, questionId: string, generation: number) => {
+      const collect = () => {
+        const parts: Array<Extract<OmegaXAction, { a: "write" }>> = [];
+        for (const item of queueRef.current) {
+          if (item.a === "ask") return { parts, complete: true };
+          if (item.a === "write") {
+            if (item.q && item.q !== questionId) return { parts, complete: true };
+            if (!item.q && !first.q && item.style === "heading" && parts.length) return { parts, complete: true };
+            parts.push(item);
+          }
+        }
+        return { parts, complete: false };
+      };
+      let found = collect();
+      for (let waited = 0; !found.complete && streamOpenRef.current && waited < 6_000; waited += 200) {
+        await waitForBoard(200, generation);
+        found = collect();
+      }
+      return found.parts;
+    };
     const trackSpeech = (speech: Promise<void>) => {
       lastSpeechRef.current = speech;
       speechIdleRef.current = false;
@@ -1016,7 +1186,9 @@ export default function OmegaXStuddyClass({
             // Copy time counts from when the note finished being written, and
             // the teacher usually keeps talking while it is written: only the
             // time still missing is waited here, so there is no dead silence.
-            if (copyReadyAtRef.current && !questionGroupRef.current) {
+            // Copy/reading time applies inside a Saber 11 question too: the
+            // student must be able to read each part before the next one.
+            if (copyReadyAtRef.current) {
               const missing = copyReadyAtRef.current - Date.now();
               copyReadyAtRef.current = 0;
               if (missing > 150) {
@@ -1043,8 +1215,22 @@ export default function OmegaXStuddyClass({
             if (generation !== generationRef.current) break;
             clearAnswerTimer();
             if (action.kind === "icfes") {
-              // Saber 11 question: 1:15 on a visible clock. The clock stops
-              // while the class is paused; answering at any moment ends it.
+              // The question is complete on the board (every note written, the
+              // teacher finished asking). Its stack is closed: nothing else is
+              // added to it, and later content goes elsewhere.
+              const questionStack = questionStackRef.current;
+              if (questionStack) {
+                stacksRef.current = stacksRef.current.map((stack) => stack.id === questionStack ? { ...stack, closed: true } : stack);
+                setStacks(stacksRef.current);
+              }
+              // Real reading time before the clock: ~200 words per minute of
+              // the question's text and options (8–60 s). Answering earlier is
+              // always allowed. Then 1:15 on a visible clock, paused with the class.
+              const readingMs = questionReadingMs(questionTextRef.current || action.text);
+              questionGroupRef.current = null;
+              setStatus("Lee la pregunta con calma…");
+              await waitForBoard(readingMs, generation);
+              if (generation !== generationRef.current || awaitingAnswerRef.current !== action.text) break;
               setStatus("Te toca: responde con la letra y por qué (micrófono o escribiendo)");
               let remaining = ICFES_ANSWER_SECONDS;
               setCountdown(remaining);
@@ -1112,16 +1298,33 @@ export default function OmegaXStuddyClass({
               }
             }
             if (!firstTheoryLoggedRef.current) { firstTheoryLoggedRef.current = true; timing("board:first-theory", {}); }
-            // The question's heading opens the group; the "ask" closes it.
-            // A question set shares one group with its text, so the options are
-            // never shown apart from the text they are about. A heading that is
-            // not a question closes the set, and so does a group that grew too
-            // large to fit one column.
-            const isQuestionHeading = /pregunta|texto\s+(para|de)\s+(leer|lectura)|lee\s+el\s+texto/i.test(action.text);
-            if (action.style === "heading" && !isQuestionHeading) questionGroupRef.current = null;
-            else if (isQuestionHeading && !questionGroupRef.current) questionGroupRef.current = "q" + action.id;
-            if (questionGroupRef.current && elementsRef.current.filter((element) => element.group === questionGroupRef.current).length >= 12) questionGroupRef.current = null;
-            addElement({ id: action.id, kind: "write", style: action.style, text: action.text, group: questionGroupRef.current ?? undefined });
+            // A SABER 11 QUESTION IS ONE UNIT. Its notes share a real id ("q"),
+            // with the old wording heuristic only as a fallback for a model that
+            // forgot it. When the first note of a question arrives, the whole
+            // question (context text, stem, options) is gathered from the
+            // stream, measured, and placed at once in one stack where it fits
+            // entirely and stays visible; nothing of it moves afterwards.
+            const looksLikeQuestion = action.style === "heading" && /pregunta|texto\s+(para|de)\s+(leer|lectura)|lee\s+el\s+texto/i.test(action.text);
+            const questionId = action.q ?? (looksLikeQuestion ? "q" + action.id : null);
+            if (questionId && questionGroupRef.current !== questionId) {
+              questionGroupRef.current = questionId;
+              const parts = [action, ...await gatherQuestion(action, questionId, generation)];
+              if (generation !== generationRef.current) break;
+              const geometry = geometryRef.current;
+              const wide = geometry.columnWidth * 2 + geometry.columnGap;
+              const sum = (width: number) => parts.reduce((total, part) => total + measureNote(part.text, part.style, width) + geometry.gap, 0);
+              const height = sum(geometry.columnWidth);
+              const wideHeight = geometry.zones >= 2 ? sum(wide) : undefined;
+              // Long questions go across two zones when a pair has room, so the
+              // text is not squeezed (the type size never shrinks to fit).
+              const stack = openStack({ height, wideHeight, preferWide: height > geometry.pageHeight * 0.55, question: questionId });
+              questionStackRef.current = stack.id;
+              questionTextRef.current = parts.map((part) => part.text).join(" ");
+            } else if (!questionId && action.style === "heading") {
+              questionGroupRef.current = null;
+            }
+            const inQuestionStack = questionGroupRef.current && (action.q === questionGroupRef.current || !action.q) ? questionStackRef.current : "";
+            addElement({ id: action.id, kind: "write", style: action.style, text: action.text, group: inQuestionStack ? questionGroupRef.current ?? undefined : undefined, ...(inQuestionStack ? { stack: inQuestionStack } : {}) });
             lastWriteRef.current = waitForBoard(writeDuration(action.text) + 120, generation);
             copyReadyAtRef.current = Date.now() + writeDuration(action.text) + COPY_PAUSE_MS;
             break;
@@ -1182,7 +1385,7 @@ export default function OmegaXStuddyClass({
             // Hybrid engine: the painted illustration gets a wide slot (two
             // columns) and its labels are SVG callouts anchored to the parts.
             const anchors = action.labels?.map((label) => ({ ...label })) ?? [];
-            addElement({ id: action.id, kind: "image", image: { status: "loading", caption: action.caption, anchors, mode: action.mode }, span: reserveWideSlot() });
+            addElement({ id: action.id, kind: "image", image: { status: "loading", caption: action.caption, anchors, mode: action.mode } });
             startClassImage(action.id, action);
             await waitForBoard(400, generation);
             break;
@@ -1193,10 +1396,9 @@ export default function OmegaXStuddyClass({
             await speechStartedRef.current;
             await lastWriteRef.current;
             if (generation !== generationRef.current) break;
-            const exists = elementsRef.current.some((element) => element.id === action.id);
             addElement(action.a === "plot"
-              ? { id: action.id, kind: "plot", plot: action, ...(exists ? {} : { span: reserveWideSlot() }) }
-              : { id: action.id, kind: "incline", incline: action, ...(exists ? {} : { span: reserveWideSlot() }) });
+              ? { id: action.id, kind: "plot", plot: action }
+              : { id: action.id, kind: "incline", incline: action });
             lastWriteRef.current = waitForBoard(action.a === "plot" ? 1_800 + action.points.length * 350 : 1_600 + action.forces.length * 450, generation);
             break;
           }
@@ -1234,7 +1436,7 @@ export default function OmegaXStuddyClass({
               // and spans that column and the next one on the same page, so the
               // structure is drawn large and its labels fit. The notes about it
               // continue below it; the next free column after the pair follows.
-              addElement({ id: action.id, kind: "sketch", sketch: { title: action.title, parts: merge() }, span: reserveWideSlot() });
+              addElement({ id: action.id, kind: "sketch", sketch: { title: action.title, parts: merge() } });
             }
             lastWriteRef.current = waitForBoard(700 + added * 650, generation);
             break;
@@ -1284,11 +1486,9 @@ export default function OmegaXStuddyClass({
             break;
           }
           case "newcol":
-            if (elementsRef.current.some((element) => element.col === currentColRef.current)) {
-              let next = currentColRef.current + 1;
-              while (reservedColsRef.current.has(next)) next += 1;
-              currentColRef.current = next;
-            }
+            // "Use another part of the board": the next note opens a new stack
+            // wherever the organizer finds room.
+            currentStackRef.current = "";
             break;
         }
       }
@@ -1480,16 +1680,20 @@ export default function OmegaXStuddyClass({
     speechIdleRef.current = true;
     parsedSketchIdsRef.current.clear();
     convertedSketchIdsRef.current.clear();
+    fallbackSketchesRef.current.clear();
+    boardNotesRef.current = [];
     blocksWithoutImageRef.current = 0;
+    autoImagesRef.current = 0;
     blockIndexRef.current = 0;
     failuresRef.current = 0;
     lastWriteRef.current = Promise.resolve();
     lastSpeechRef.current = Promise.resolve();
-    currentColRef.current = 0;
-    reservedColsRef.current.clear();
-    occupiedColsRef.current = new Set([0]);
+    stacksRef.current = [TITLE_STACK];
+    setStacks(stacksRef.current);
+    currentStackRef.current = TITLE_STACK.id;
+    setNewContentBelow(false);
     sketchIdsRef.current.clear();
-    const fresh: BoardElement[] = [{ id: "title", kind: "title", col: 0, text: title, marks: [], bornAt: Date.now() }];
+    const fresh: BoardElement[] = [{ id: "title", kind: "title", stack: TITLE_STACK.id, text: title, marks: [], bornAt: Date.now() }];
     elementsRef.current = fresh;
     setElements(fresh);
     setSubtitles([]);
@@ -1527,35 +1731,59 @@ export default function OmegaXStuddyClass({
     onExit();
   }
 
-  const columns = useMemo(() => {
-    const grouped: BoardElement[][] = Array.from({ length: columnCount }, () => []);
-    for (const element of elements) grouped[Math.min(element.col, columnCount - 1)].push(element);
+  const stackElements = useMemo(() => {
+    const grouped = new Map<string, BoardElement[]>();
+    for (const element of elements) grouped.set(element.stack, [...(grouped.get(element.stack) ?? []), element]);
     return grouped;
-  }, [elements, columnCount]);
-
+  }, [elements]);
 
   // Full screen above the site navbar (z 1000), like Studdy. Portaled to <body>
   // so no parent stacking context can put the board under the header.
   if (!portalReady) return null;
   return createPortal(
     <div className="omx-class fixed inset-0 z-[2000] flex flex-col bg-[#fffdf8]" role="dialog" aria-label={"Clase: " + title}>
-      <div ref={boardRef} className="omx-board relative min-h-0 flex-1 overflow-y-auto overflow-x-hidden">
+      <div ref={boardRef} className="omx-board relative min-h-0 flex-1 overflow-y-auto overflow-x-hidden"
+        onScroll={() => {
+          if (programmaticScrollRef.current) return;
+          userScrolledAtRef.current = Date.now();
+          const board = boardRef.current;
+          if (board && Math.round(board.scrollTop / Math.max(1, pageHeight)) >= lastBoardPage(stacksRef.current)) setNewContentBelow(false);
+        }}>
         <div className="omx-pages relative" style={{ height: pageCount * pageHeight, transform: boardScale < 1 ? `scale(${boardScale})` : undefined, transformOrigin: "top right", transition: "transform 280ms ease" }}>
-          {columns.map((column, columnIndex) => (
-            <div
-              key={columnIndex}
-              data-omx-col={columnIndex}
-              className="omx-column absolute flex flex-col gap-4"
-              style={{ width: columnWidth, left: columnLeft(columnIndex), top: columnTop(columnIndex) }}
-            >
-              {column.map((element) => (
-                <BoardItem key={element.id} element={element} onRetryImage={retryClassImage} wideWidth={element.span === 2 ? columnWidth * 2 + columnGap : undefined}
-                  maxDrawingHeight={Math.round((pageHeight - topPadding - 28) * 0.7)} />
-              ))}
-            </div>
-          ))}
+          {stacks.map((stack) => {
+            const items = stackElements.get(stack.id);
+            if (!items?.length) return null;
+            const width = stack.span === 2 ? columnWidth * 2 + columnGap : columnWidth;
+            return (
+              <div
+                key={stack.id}
+                data-omx-stack={stack.id}
+                data-omx-question={stack.question}
+                className="omx-column absolute flex flex-col gap-4"
+                style={{ width, left: zoneLeft(stack.zone), top: stackTop(stack) }}
+              >
+                {items.map((element) => (
+                  <BoardItem key={element.id} element={element} onRetryImage={retryClassImage} wideWidth={stack.span === 2 && element.kind !== "write" ? width : undefined}
+                    maxDrawingHeight={Math.round(usableHeight * 0.72)} />
+                ))}
+              </div>
+            );
+          })}
+          {/* Hidden twin of a note: measures its final height before it is placed. */}
+          <div ref={measureRef} aria-hidden="true" className="omx-item relative" style={{ position: "absolute", visibility: "hidden", pointerEvents: "none", left: -10_000, top: 0 }}><p className="omx-write" /></div>
         </div>
       </div>
+
+      {newContentBelow ? (
+        <button type="button" className="omx-new-content" onClick={() => {
+          const board = boardRef.current;
+          if (!board) return;
+          programmaticScrollRef.current = true;
+          board.scrollTo({ top: lastBoardPage(stacksRef.current) * pageHeight, behavior: "smooth" });
+          window.setTimeout(() => { programmaticScrollRef.current = false; }, 900);
+          setNewContentBelow(false);
+        }}>Nuevo contenido abajo ↓</button>
+      ) : null}
 
       <div className="omx-subtitle pointer-events-none" aria-live="polite">
         <div className={"omx-subtitle-lines" + (hideSubtitles ? " is-hidden" : "")}>
@@ -1802,18 +2030,22 @@ function BoardItem({ element, wideWidth, maxDrawingHeight, onRetryImage }: { ele
     const image = element.image;
     if (!image) return <div data-omx-el={element.id} className="hidden" />;
     if (image.status === "failed") {
-      // Never shown as if it had been drawn: the missing picture says so, why,
-      // and can be tried again (not when the free daily quota is spent).
+      // Never shown as if it had been drawn, and never a big card in the
+      // drawing's place: one compact line with the real reason. A retry is
+      // offered only for recoverable failures (connection, capacity).
       return (
-        <div data-omx-el={element.id} role="alert" className={"omx-item relative omx-image omx-image-failed" + (wideWidth ? " is-wide" : "")} style={wideWidth ? { width: wideWidth, maxWidth: wideWidth } : undefined}>
-          <p className="omx-image-failed-title">No se pudo dibujar: {image.caption}</p>
-          <p className="omx-image-failed-reason">{image.error ?? "El generador de imágenes no respondió."}</p>
-          {image.retryable !== false && onRetryImage ? <button type="button" className="omx-image-failed-retry" onClick={() => onRetryImage(element.id)}>Reintentar dibujo</button> : null}
+        <div data-omx-el={element.id} role="note" className="omx-item relative omx-image-failed">
+          <span className="omx-image-failed-title">Sin ilustración: {image.caption}</span>
+          <span className="omx-image-failed-reason"> — {image.error ?? "El generador de imágenes no respondió."}</span>
+          {image.retryable && onRetryImage ? <button type="button" className="omx-image-failed-retry" onClick={() => onRetryImage(element.id)}>Reintentar</button> : null}
         </div>
       );
     }
     return (
-      <div data-omx-el={element.id} className={"omx-item relative omx-image" + (wideWidth ? " is-wide" : "")} style={wideWidth ? { width: wideWidth, maxWidth: wideWidth } : undefined}>
+      // Never taller than the drawing cap: the width follows the picture's
+      // aspect (4:3 scene, 2:1 with label gutters), centred in its stack.
+      <div data-omx-el={element.id} className={"omx-item relative omx-image" + (wideWidth ? " is-wide" : "")}
+        style={{ width: "100%", ...(wideWidth ? { width: wideWidth } : {}), maxWidth: maxDrawingHeight ? Math.round(maxDrawingHeight * ((image.anchors?.length || image.labels?.length) ? 2 : 4 / 3)) : wideWidth, marginInline: "auto" }}>
         {image.status === "loading" ? (
           <div className={"omx-image-loading" + (image.anchors?.length ? "" : " is-full")} aria-label={"Dibujando: " + image.caption}>
             {LOADING_DOTS.map((dot, index) => <span key={index} style={{ left: dot.x + "%", top: dot.y + "%", animationDelay: dot.delay + "ms" }} />)}
@@ -1832,6 +2064,7 @@ function BoardItem({ element, wideWidth, maxDrawingHeight, onRetryImage }: { ele
     return (
       <div data-omx-el={element.id} className={"omx-item omx-sketch-item relative" + (wideWidth ? " is-wide" : "")} style={wideWidth ? { width: wideWidth, maxWidth: wideWidth } : undefined}>
         <OmegaXSketch id={element.id} title={element.sketch.title} parts={element.sketch.parts} pointed={element.sketch.pointed} maxHeight={maxDrawingHeight} />
+        {element.notice ? <p className="omx-element-notice">{element.notice}</p> : null}
       </div>
     );
   }

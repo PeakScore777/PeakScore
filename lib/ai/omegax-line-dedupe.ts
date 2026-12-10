@@ -61,3 +61,39 @@ export function isRepeatedLine(history: readonly string[], next: string, options
     return novel <= 1 && shared / unique.size >= 0.8;
   });
 }
+
+export type BoardNote = { text: string; style: string };
+
+function sameContent(previous: string, next: string, maxNovel: number, minShared: number): boolean {
+  if (normalizeLine(previous) === normalizeLine(next)) return true;
+  const before = new Set(contentWords(previous));
+  const after = new Set(contentWords(next));
+  if (after.size < 2 || before.size < 2) return false;
+  let shared = 0;
+  for (const word of after) if (before.has(word)) shared += 1;
+  return after.size - shared <= maxNovel && shared / after.size >= minShared;
+}
+
+/**
+ * Whether a note about to be written on the board repeats one already
+ * written in this class (any id). It compares PURPOSE as well as words:
+ * - a warning or a tip is compared with earlier warnings/tips and dropped
+ *   when it says the same thing in slightly different words;
+ * - a definition or explanation is dropped only when it is the same text or
+ *   a near-copy, and never while correcting a student's answer (re-stating
+ *   it is then the point);
+ * - formulas may be written again (they are reused in exercises);
+ * - a question's notes are dropped only when the very same question was
+ *   already fully on the board, except during a correction.
+ */
+export function isRepeatedNote(history: readonly BoardNote[], next: BoardNote & { correcting?: boolean; question?: boolean }): boolean {
+  if (next.style === "formula") return false;
+  const recent = history.slice(-60);
+  if (next.style === "warn" || next.style === "trick") {
+    return recent.some((note) => (note.style === "warn" || note.style === "trick") && sameContent(note.text, next.text, 1, 0.7));
+  }
+  if (next.correcting) return false;
+  if (next.question) return recent.some((note) => normalizeLine(note.text) === normalizeLine(next.text) && normalizeLine(next.text).length > 24);
+  if (next.style === "heading") return recent.some((note) => note.style === "heading" && normalizeLine(note.text) === normalizeLine(next.text));
+  return recent.some((note) => note.style !== "warn" && note.style !== "trick" && sameContent(note.text, next.text, 0, 0.9));
+}

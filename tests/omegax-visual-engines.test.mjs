@@ -123,7 +123,7 @@ test("hybrid image: labels point at the exact part, sit beside the image and nev
 test("class engine wiring: two engines, wide slots, cancellable images, engine rules in the prompt", async () => {
   const engine = (await readFile(new URL("../components/aprender/OmegaXStuddyClass.tsx", import.meta.url), "utf8")).replace(/\r\n?/g, "\n");
   assert.match(engine, /case "plot":\n\s+case "incline":/);
-  assert.match(engine, /kind: "image", image: \{ status: "loading", caption: action\.caption, anchors, mode: action\.mode \}, span: reserveWideSlot\(\)/);
+  assert.match(engine, /kind: "image", image: \{ status: "loading", caption: action\.caption, anchors, mode: action\.mode \} \}\);/);
   assert.match(engine, /const controller = new AbortController\(\);/);
   assert.match(engine, /for \(const controller of imageAborts\) controller\.abort\(\);/);
   assert.match(engine, /if \(controller\.signal\.aborted\) return;/, "a stale result never lands on the board");
@@ -194,7 +194,7 @@ test("root fixes from the Bogotazo video: no fake figures, draw on request, neve
   assert.match(proto.OMEGAX_STREAM_SYSTEM_PROMPT, /metáfora .*"image" scene/);
 
   const engine = (await readFile(new URL("../components/aprender/OmegaXStuddyClass.tsx", import.meta.url), "utf8")).replace(/\r\n?/g, "\n");
-  assert.match(engine, /if \(isNewSketch && omegaXSketchNeedsRealImage\(action\.parts\)\)/);
+  assert.match(engine, /if \(isNewSketch && omegaXSketchNeedsRealImage\(action\.parts\) && !imagesExhaustedRef\.current && classSubject\)/);
   assert.match(engine, /block:draw-request-fallback/);
   assert.match(engine, /if \(speechIdleRef\.current && !inQuestion\)/);
   assert.match(engine, /queueRef\.current\.unshift\(line, action\)/, "the next line starts and the note is written during it");

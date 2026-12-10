@@ -91,8 +91,8 @@ type CreatorVideoPlayerProps = {
   autoPlay: boolean;
   videoRef: RefObject<HTMLVideoElement | null>;
   onPlay: () => void;
-  onPlaybackProgress: (positionSeconds: number) => void;
-  onEnded: () => void;
+  onPlaybackProgress: (positionSeconds: number, durationSeconds: number) => void;
+  onEnded: (positionSeconds: number, durationSeconds: number) => void;
 };
 
 function CreatorVideoPlayer({
@@ -296,14 +296,17 @@ function CreatorVideoPlayer({
         onTimeUpdate={(event) => {
           const video = event.currentTarget;
           setCurrentTime(video.currentTime);
-          if (!video.paused && !video.seeking) onPlaybackProgress(video.currentTime);
+          if (!video.paused && !video.seeking) onPlaybackProgress(video.currentTime, video.duration);
         }}
         onPlay={() => { setPlaying(true); onPlay(); }}
         onPause={() => {
           setPlaying(false);
           setIsBuffering(false);
         }}
-        onEnded={() => { setPlaying(false); onEnded(); }}
+        onEnded={(event) => {
+          setPlaying(false);
+          onEnded(event.currentTarget.currentTime, event.currentTarget.duration);
+        }}
         onClick={togglePlayback}
         className="absolute inset-0 h-full w-full bg-black object-contain"
         aria-label="Reproductor de vídeo"
@@ -467,10 +470,18 @@ const CLASS_RATINGS: ClassRating[] = [
   { label: "Excelente", emoji: "😍" },
 ];
 
-function CreatorClassReviewDialog({ onClose }: { onClose: () => void }) {
+function CreatorClassReviewDialog({
+  onClose,
+  onSubmit,
+}: {
+  onClose: () => void;
+  onSubmit: (rating: number, suggestion: string) => Promise<void>;
+}) {
   const [selectedRating, setSelectedRating] = useState<number | null>(null);
   const [suggestions, setSuggestions] = useState("");
   const [animationKey, setAnimationKey] = useState(0);
+  const [saving, setSaving] = useState(false);
+  const [submitError, setSubmitError] = useState("");
   const suggestionsRef = useRef<HTMLTextAreaElement>(null);
 
   useEffect(() => {
@@ -483,6 +494,19 @@ function CreatorClassReviewDialog({ onClose }: { onClose: () => void }) {
   function chooseRating(index: number) {
     setSelectedRating(index);
     setAnimationKey((current) => current + 1);
+    setSubmitError("");
+  }
+
+  async function submit() {
+    if (selectedRating === null || saving) return;
+    setSaving(true);
+    setSubmitError("");
+    try {
+      await onSubmit(selectedRating + 1, suggestions.trim());
+    } catch (error) {
+      setSubmitError(error instanceof Error ? error.message : "No se pudo guardar tu valoración. Inténtalo de nuevo.");
+      setSaving(false);
+    }
   }
 
   return (
@@ -490,13 +514,14 @@ function CreatorClassReviewDialog({ onClose }: { onClose: () => void }) {
       className="fixed inset-0 z-[12000] flex items-center justify-center bg-black/55 p-4 backdrop-blur-[3px]"
       role="presentation"
       onPointerDown={(event) => {
-        if (event.target === event.currentTarget) onClose();
+        if (event.target === event.currentTarget && !saving) onClose();
       }}
     >
       <section
         role="dialog"
         aria-modal="true"
         aria-labelledby="creator-class-review-title"
+        aria-busy={saving}
         className="creator-class-review-dialog w-full max-w-[470px] rounded-[24px] bg-white px-5 py-6 text-[#171717] shadow-[0_24px_90px_rgba(0,0,0,.32)] sm:px-7 sm:py-7"
       >
         <div className="flex items-start justify-between gap-4">
@@ -510,7 +535,8 @@ function CreatorClassReviewDialog({ onClose }: { onClose: () => void }) {
             type="button"
             onClick={onClose}
             aria-label="Cerrar valoración"
-            className="flex size-8 shrink-0 items-center justify-center rounded-full text-[#777] transition hover:bg-[#f1f1f1] hover:text-black"
+            disabled={saving}
+            className="flex size-8 shrink-0 items-center justify-center rounded-full text-[#777] transition hover:bg-[#f1f1f1] hover:text-black disabled:opacity-40"
           >
             <X className="size-[18px]" />
           </button>
@@ -525,8 +551,9 @@ function CreatorClassReviewDialog({ onClose }: { onClose: () => void }) {
                 type="button"
                 aria-pressed={selected}
                 aria-label={rating.label}
+                disabled={saving}
                 onClick={() => chooseRating(index)}
-                className="group flex min-w-0 flex-col items-center gap-2 rounded-xl px-1 py-2 transition-colors hover:bg-[#f7f4fb] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#9b59d0]"
+                className="group flex min-w-0 flex-col items-center gap-2 rounded-xl px-1 py-2 transition-colors hover:bg-[#f7f4fb] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#9b59d0] disabled:opacity-60"
               >
                 <span
                   className={[
@@ -558,17 +585,23 @@ function CreatorClassReviewDialog({ onClose }: { onClose: () => void }) {
             placeholder="Escribe aquí tus ideas para el profesor..."
             rows={1}
             maxLength={250}
-            className="creator-class-review-suggestions mt-2 block min-h-[76px] w-full resize-none overflow-hidden rounded-xl border border-[#dedede] bg-white px-3.5 py-3 text-[13px] leading-5 text-[#171717] outline-none transition-[height,border-color,box-shadow] duration-150 placeholder:text-[#a0a0a0] focus:border-[#9b59d0] focus:ring-2 focus:ring-[#9b59d0]/15"
+            disabled={saving}
+            className="creator-class-review-suggestions mt-2 block min-h-[76px] w-full resize-none overflow-hidden rounded-xl border border-[#dedede] bg-white px-3.5 py-3 text-[13px] leading-5 text-[#171717] outline-none transition-[height,border-color,box-shadow] duration-150 placeholder:text-[#a0a0a0] focus:border-[#9b59d0] focus:ring-2 focus:ring-[#9b59d0]/15 disabled:opacity-70"
           />
         </div>
+
+        {submitError && (
+          <p role="alert" className="mt-3 text-[12px] font-semibold text-[#bd3333]">{submitError}</p>
+        )}
 
         <div className="mt-5 flex justify-end">
           <button
             type="button"
-            onClick={onClose}
-            className="inline-flex h-10 min-w-[112px] items-center justify-center rounded-full bg-[#171717] px-5 text-[13px] font-extrabold text-white transition hover:bg-[#353535] active:scale-[.97]"
+            onClick={() => void submit()}
+            disabled={selectedRating === null || saving}
+            className="inline-flex h-10 min-w-[150px] items-center justify-center gap-2 rounded-full bg-[#171717] px-5 text-[13px] font-extrabold text-white transition hover:bg-[#353535] active:scale-[.97] disabled:cursor-not-allowed disabled:opacity-40"
           >
-            Listo
+            {saving ? <LoaderCircle className="size-4 animate-spin" /> : "Enviar valoración"}
           </button>
         </div>
       </section>
@@ -686,7 +719,12 @@ export default function PublishedCreatorContent({
   const [viewCount, setViewCount] = useState(content.viewCount);
   const [shouldAutoplayChapter, setShouldAutoplayChapter] = useState(initialAutoPlay);
   const [classReviewOpen, setClassReviewOpen] = useState(false);
+  const [classReviewSessionId, setClassReviewSessionId] = useState<string | null>(null);
   const playerContainerRef = useRef<HTMLDivElement>(null);
+  const ratingSessionIdRef = useRef<string | null>(null);
+  const ratingSessionAttemptedRef = useRef(false);
+  const ratingSessionStartPromiseRef = useRef<Promise<string | null> | null>(null);
+  const lastRatingHeartbeatAtRef = useRef(0);
   const playerVideoRef = useRef<HTMLVideoElement>(null);
   const viewSessionIdRef = useRef<string | null>(null);
   const viewSessionAttemptedRef = useRef(false);
@@ -705,6 +743,145 @@ export default function PublishedCreatorContent({
       if (chapterAdvanceTimerRef.current) clearTimeout(chapterAdvanceTimerRef.current);
     };
   }, []);
+
+  async function ensureClassRatingSession(): Promise<string | null> {
+    if (
+      content.content_type !== "course"
+      || content.isOwnContent
+      || content.publication_status !== "published"
+      || content.access_type !== "free"
+      || content.visibility === "private"
+      || ratingSessionAttemptedRef.current
+    ) {
+      return ratingSessionIdRef.current;
+    }
+
+    if (ratingSessionIdRef.current) return ratingSessionIdRef.current;
+    if (ratingSessionStartPromiseRef.current) return ratingSessionStartPromiseRef.current;
+
+    ratingSessionAttemptedRef.current = true;
+    const request = (async () => {
+      const { data, error } = await supabase.rpc("start_creator_content_rating_session", {
+        p_content_id: content.id,
+      });
+      if (error) {
+        console.warn("[CreatorClassRating] Could not start a rating session.", error);
+        ratingSessionAttemptedRef.current = false;
+        return null;
+      }
+      const result = data && typeof data === "object"
+        ? data as { session_id?: string; already_rated?: boolean }
+        : {};
+      if (typeof result.session_id === "string" && result.session_id) {
+        ratingSessionIdRef.current = result.session_id;
+        lastRatingHeartbeatAtRef.current = 0;
+        return result.session_id;
+      }
+      // No retry is needed for a video the student has already rated.
+      return null;
+    })();
+
+    ratingSessionStartPromiseRef.current = request;
+    try {
+      return await request;
+    } finally {
+      ratingSessionStartPromiseRef.current = null;
+    }
+  }
+
+  async function recordClassRatingProgress(
+    chapterId: string,
+    positionSeconds: number,
+    durationSeconds: number,
+    isEnded = false,
+  ): Promise<string | null> {
+    if (
+      content.content_type !== "course"
+      || content.isOwnContent
+      || !Number.isFinite(positionSeconds)
+      || !Number.isFinite(durationSeconds)
+      || durationSeconds <= 0
+    ) {
+      return null;
+    }
+
+    const video = playerVideoRef.current;
+    if (!isEnded && (!video || video.paused || video.seeking)) {
+      return ratingSessionIdRef.current;
+    }
+
+    const now = Date.now();
+    if (!isEnded && now - lastRatingHeartbeatAtRef.current < 8000) {
+      return ratingSessionIdRef.current;
+    }
+
+    const sessionId = await ensureClassRatingSession();
+    if (!sessionId) return null;
+
+    // Throttle regular heartbeats; always send a final position when the media ends.
+    lastRatingHeartbeatAtRef.current = now;
+    const { data, error } = await supabase.rpc("heartbeat_creator_content_rating_session", {
+      p_session_id: sessionId,
+      p_chapter_id: chapterId,
+      p_position_seconds: Math.max(0, Math.min(21600, positionSeconds)),
+      p_duration_seconds: Math.max(0.1, Math.min(21600, durationSeconds)),
+      p_is_ended: isEnded,
+    });
+    if (error) {
+      console.warn("[CreatorClassRating] Playback heartbeat was rejected.", error);
+    }
+    return sessionId;
+  }
+
+  function continueToNextVideo() {
+    const playableRecommendations = recommendations.filter((item) => item.hasVideo);
+    const nextVideoId = initialAutoPlay ? autoplayQueue[0] : playableRecommendations[0]?.id;
+    if (!nextVideoId) return;
+
+    const remainingQueue = initialAutoPlay
+      ? autoplayQueue.slice(1)
+      : playableRecommendations.slice(1).map((item) => item.id);
+    const query = new URLSearchParams({
+      autoplay: "1",
+      queue: remainingQueue.join(","),
+    });
+    router.push("/explorador/" + encodeURIComponent(nextVideoId) + "?" + query.toString());
+  }
+
+  function closeClassReview() {
+    setClassReviewOpen(false);
+    setClassReviewSessionId(null);
+    if (chapterAdvanceTimerRef.current) clearTimeout(chapterAdvanceTimerRef.current);
+    chapterAdvanceTimerRef.current = setTimeout(() => {
+      chapterAdvanceTimerRef.current = null;
+      continueToNextVideo();
+    }, 5000);
+  }
+
+  async function submitClassRating(rating: number, suggestion: string) {
+    const sessionId = classReviewSessionId ?? ratingSessionIdRef.current;
+    if (!sessionId) throw new Error("No encontramos una reproducción completada para esta valoración.");
+
+    const { data, error } = await supabase.rpc("submit_creator_content_rating", {
+      p_session_id: sessionId,
+      p_rating: rating,
+      p_suggestion: suggestion,
+    });
+    if (error) {
+      if (error.code === "23505") throw new Error("Ya calificaste este video.");
+      throw new Error("No se pudo guardar la reseña. Inténtalo nuevamente.");
+    }
+    const result = data && typeof data === "object"
+      ? data as { saved?: boolean; already_rated?: boolean }
+      : {};
+    if (!result.saved && !result.already_rated) {
+      throw new Error("La reseña no pudo confirmarse.");
+    }
+
+    ratingSessionIdRef.current = null;
+    ratingSessionAttemptedRef.current = true;
+    closeClassReview();
+  }
 
   async function ensurePlaybackViewSession(): Promise<string | null> {
     if (!canInteract || viewCountedRef.current || viewSessionIdRef.current) {
@@ -749,7 +926,12 @@ export default function PublishedCreatorContent({
     }
   }
 
-  async function recordPlaybackProgress(positionSeconds: number) {
+  async function recordPlaybackProgress(
+    positionSeconds: number,
+    durationSeconds: number,
+    chapterId: string,
+  ) {
+    void recordClassRatingProgress(chapterId, positionSeconds, durationSeconds);
     const video = playerVideoRef.current;
     if (
       !canInteract
@@ -851,14 +1033,22 @@ export default function PublishedCreatorContent({
                     onPlay={() => {
                       setShouldAutoplayChapter(false);
                       void ensurePlaybackViewSession();
+                      void ensureClassRatingSession();
                     }}
-                    onPlaybackProgress={(positionSeconds) => {
-                      void recordPlaybackProgress(positionSeconds);
+                    onPlaybackProgress={(positionSeconds, durationSeconds) => {
+                      void recordPlaybackProgress(positionSeconds, durationSeconds, activeChapter.id);
                     }}
-                    onEnded={() => {
+                    onEnded={async (positionSeconds, durationSeconds) => {
                       if (chapterAdvanceTimerRef.current) clearTimeout(chapterAdvanceTimerRef.current);
+                      const ratingSessionId = await recordClassRatingProgress(
+                        activeChapter.id,
+                        positionSeconds,
+                        durationSeconds,
+                        true,
+                      );
                       const currentIndex = playable.findIndex((chapter) => chapter.id === activeChapter.id);
                       const nextChapter = playable[currentIndex + 1];
+
                       if (nextChapter) {
                         chapterAdvanceTimerRef.current = setTimeout(() => {
                           chapterAdvanceTimerRef.current = null;
@@ -868,8 +1058,24 @@ export default function PublishedCreatorContent({
                         return;
                       }
 
-                      // Ask for a class rating only after the final chapter, for free and Premium content.
-                      setClassReviewOpen(true);
+                      if (ratingSessionId) {
+                        const { data, error } = await supabase.rpc("complete_creator_content_rating_session", {
+                          p_session_id: ratingSessionId,
+                        });
+                        const result = data && typeof data === "object"
+                          ? data as { eligible?: boolean; already_rated?: boolean }
+                          : {};
+                        if (!error && result.eligible) {
+                          setClassReviewSessionId(ratingSessionId);
+                          setClassReviewOpen(true);
+                          return;
+                        }
+                      }
+
+                      chapterAdvanceTimerRef.current = setTimeout(() => {
+                        chapterAdvanceTimerRef.current = null;
+                        continueToNextVideo();
+                      }, 5000);
                     }}
                   />
                 ) : (
@@ -1055,7 +1261,10 @@ export default function PublishedCreatorContent({
         </div>
       </div>
       {classReviewOpen && (
-        <CreatorClassReviewDialog onClose={() => setClassReviewOpen(false)} />
+        <CreatorClassReviewDialog
+          onClose={closeClassReview}
+          onSubmit={submitClassRating}
+        />
       )}
     </main>
   );

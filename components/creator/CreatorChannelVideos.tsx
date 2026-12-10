@@ -1736,7 +1736,7 @@ export default function CreatorChannelVideos({
         }
         .ps-creator-premium-card-subject {
           position: relative;
-          top: 5px;
+          top: 9px;
           color: #fff2fb;
           font-family: var(--font-silkscreen), monospace;
           font-size: clamp(8px, .76vw, 11px);

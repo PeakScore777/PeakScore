@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useSyncExternalStore } from "react";
 import Image from "next/image";
 import { FileText, LoaderCircle } from "lucide-react";
 
@@ -9,6 +9,41 @@ const MAX_CACHED_THUMBNAILS = 120;
 const thumbnailCache = new Map<string, Promise<string | null>>();
 let activeRenders = 0;
 const waitingRenders: Array<() => void> = [];
+
+type ThumbnailSnapshot = {
+  status: "idle" | "loading" | "ready" | "error";
+  src: string | null;
+};
+
+const EMPTY_THUMBNAIL_SNAPSHOT: ThumbnailSnapshot = {
+  status: "idle",
+  src: null,
+};
+const thumbnailSnapshots = new Map<string, ThumbnailSnapshot>();
+const thumbnailListeners = new Map<string, Set<() => void>>();
+
+function getThumbnailSnapshot(key: string): ThumbnailSnapshot {
+  return thumbnailSnapshots.get(key) ?? EMPTY_THUMBNAIL_SNAPSHOT;
+}
+
+function subscribeToThumbnail(key: string, listener: () => void) {
+  const listeners = thumbnailListeners.get(key) ?? new Set<() => void>();
+  listeners.add(listener);
+  thumbnailListeners.set(key, listeners);
+
+  return () => {
+    listeners.delete(listener);
+    if (listeners.size === 0) thumbnailListeners.delete(key);
+  };
+}
+
+function publishThumbnailSnapshot(key: string, next: ThumbnailSnapshot) {
+  const current = getThumbnailSnapshot(key);
+  if (current.status === next.status && current.src === next.src) return;
+
+  thumbnailSnapshots.set(key, next);
+  thumbnailListeners.get(key)?.forEach((listener) => listener());
+}
 
 function runWithRenderLimit<T>(task: () => Promise<T>): Promise<T> {
   return new Promise<T>((resolve, reject) => {
@@ -76,7 +111,6 @@ async function renderFirstPage(url: string): Promise<string | null> {
     });
     await renderTask.promise;
 
-    // A compact WebP data URL avoids creating long-lived object URLs for every card.
     try {
       return canvas.toDataURL("image/webp", 0.82);
     } catch {
@@ -121,54 +155,67 @@ type Props = {
 };
 
 export default function CreatorPdfThumbnail({ cacheKey, url, title, className = "" }: Props) {
-  const [visible, setVisible] = useState(false);
-  const [thumbnail, setThumbnail] = useState<string | null>(() => null);
-  const [failed, setFailed] = useState(false);
+  const subscribe = useCallback(
+    (listener: () => void) => subscribeToThumbnail(cacheKey, listener),
+    [cacheKey],
+  );
+  const getSnapshot = useCallback(
+    () => getThumbnailSnapshot(cacheKey),
+    [cacheKey],
+  );
+  const snapshot = useSyncExternalStore(subscribe, getSnapshot, getSnapshot);
 
   useEffect(() => {
-    if (visible || typeof IntersectionObserver === "undefined") {
-      setVisible(true);
-      return;
-    }
+    if (!url) return;
+
+    let cancelled = false;
+    const startRendering = () => {
+      if (cancelled) return;
+      const current = getThumbnailSnapshot(cacheKey);
+      if (current.status === "ready" || current.status === "loading") return;
+
+      publishThumbnailSnapshot(cacheKey, {
+        status: "loading",
+        src: null,
+      });
+
+      void getThumbnail(cacheKey, url).then((src) => {
+        publishThumbnailSnapshot(cacheKey, src
+          ? { status: "ready", src }
+          : { status: "error", src: null });
+      });
+    };
 
     const host = document.getElementById("creator-pdf-thumbnail-" + cacheKey);
-    if (!host) return;
+    if (!host || typeof IntersectionObserver === "undefined") {
+      startRendering();
+      return () => {
+        cancelled = true;
+      };
+    }
 
     const observer = new IntersectionObserver((entries) => {
       if (entries.some((entry) => entry.isIntersecting)) {
-        setVisible(true);
+        startRendering();
         observer.disconnect();
       }
     }, { rootMargin: "420px 0px" });
 
     observer.observe(host);
-    return () => observer.disconnect();
-  }, [cacheKey, visible]);
-
-  useEffect(() => {
-    if (!visible || !url) return;
-    let cancelled = false;
-    setFailed(false);
-
-    void getThumbnail(cacheKey, url).then((result) => {
-      if (cancelled) return;
-      setThumbnail(result);
-      setFailed(!result);
-    });
-
     return () => {
       cancelled = true;
+      observer.disconnect();
     };
-  }, [cacheKey, url, visible]);
+  }, [cacheKey, url]);
 
   return (
     <div
       id={"creator-pdf-thumbnail-" + cacheKey}
       className={"flex h-full w-full items-center justify-center overflow-hidden bg-[#242424] " + className}
     >
-      {thumbnail ? (
+      {snapshot.status === "ready" && snapshot.src ? (
         <Image
-          src={thumbnail}
+          src={snapshot.src}
           alt={"Primera página de " + title}
           width={420}
           height={540}
@@ -177,7 +224,7 @@ export default function CreatorPdfThumbnail({ cacheKey, url, title, className = 
           draggable={false}
           className="h-full w-full bg-white object-contain p-2"
         />
-      ) : failed ? (
+      ) : snapshot.status === "error" ? (
         <div className="flex flex-col items-center justify-center gap-3 text-[#ededed]">
           <span className="flex size-14 items-center justify-center rounded-xl border border-[#454545] bg-[#303030]">
             <FileText className="h-7 w-7" strokeWidth={1.7} />
@@ -187,11 +234,13 @@ export default function CreatorPdfThumbnail({ cacheKey, url, title, className = 
       ) : (
         <div className="flex flex-col items-center justify-center gap-2 text-[#d5d5d5]">
           <span className="flex size-12 items-center justify-center rounded-xl border border-[#454545] bg-[#303030]">
-            {visible
+            {snapshot.status === "loading"
               ? <LoaderCircle className="h-5 w-5 animate-spin" />
               : <FileText className="h-6 w-6" strokeWidth={1.7} />}
           </span>
-          <span className="text-[10px] font-semibold">{visible ? "Generando vista previa…" : "Vista previa PDF"}</span>
+          <span className="text-[10px] font-semibold">
+            {snapshot.status === "loading" ? "Generando vista previa…" : "Vista previa PDF"}
+          </span>
         </div>
       )}
     </div>

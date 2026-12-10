@@ -10,7 +10,6 @@ import CreatorContentActions from "@/components/aprender/CreatorContentActions";
 import {
   BookOpen,
   FileText,
-  Star,
   LoaderCircle,
   Maximize,
   MoreVertical,
@@ -1188,7 +1187,12 @@ export default function PublishedCreatorContent({
             <h1 className="mt-5 text-2xl font-black tracking-tight sm:text-3xl">{content.title}</h1>
 
             <div className="mt-4 flex flex-wrap items-center justify-between gap-4">
-              <div className="flex min-w-0 items-center gap-3">
+              <Link
+                href={"/canal/" + encodeURIComponent(content.creatorId)}
+                aria-label={"Ver canal de " + (content.creator_name || "Profesor PeakScore")}
+                title="Ver canal del profesor"
+                className="group flex min-w-0 items-center gap-3 rounded-xl outline-none transition-opacity hover:opacity-80 focus-visible:ring-2 focus-visible:ring-[#923BD0]"
+              >
                 <img
                   src={content.creatorAvatarUrl || "/avatars/default-user.webp"}
                   alt={"Foto de perfil de " + (content.creator_name || "Profesor PeakScore")}
@@ -1209,30 +1213,8 @@ export default function PublishedCreatorContent({
                     )}
                   </div>
                   <p className="mt-1 text-xs text-[#777]">{content.subject}</p>
-                  <div className="mt-1 flex items-center gap-1.5" aria-label={creatorRatingSummary.count > 0 ? `Valoración del profesor: ${creatorRatingSummary.average.toFixed(2)} de 5` : "Profesor sin valoraciones"}>
-                    <span className="flex items-center gap-[1px]" aria-hidden="true">
-                      {Array.from({ length: 5 }, (_, index) => {
-                        const fill = Math.max(0, Math.min(1, creatorRatingSummary.average - index));
-                        return (
-                          <span key={index} className="relative inline-flex size-[13px] shrink-0">
-                            <Star className="absolute inset-0 size-full fill-transparent text-[#d5a62e]" strokeWidth={2.2}/>
-                            {fill > 0 && (
-                              <span className="absolute inset-y-0 left-0 overflow-hidden" style={{ width: (fill * 100) + "%" }}>
-                                <Star className="size-[13px] fill-[#d5a62e] text-[#d5a62e]" strokeWidth={2.2}/>
-                              </span>
-                            )}
-                          </span>
-                        );
-                      })}
-                    </span>
-                    <span className="text-[10px] font-semibold text-[#777]">
-                      {creatorRatingSummary.count > 0
-                        ? creatorRatingSummary.average.toFixed(2) + "/5 · " + creatorRatingSummary.count.toLocaleString("es-CO")
-                        : "Aún sin valoraciones"}
-                    </span>
-                  </div>
                 </div>
-              </div>
+              </Link>
               {canInteract ? (
                 <CreatorContentActions
                   contentId={content.id}
@@ -1243,6 +1225,7 @@ export default function PublishedCreatorContent({
                   initialReaction={content.viewerReaction}
                   initialFollowing={content.isFollowing}
                   isOwnContent={content.isOwnContent}
+                  onViewCount={setViewCount}
                 />
               ) : (
                 <div className="text-xs text-[#777]">Interacciones no disponibles</div>

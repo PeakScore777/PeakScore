@@ -31,7 +31,7 @@ import { canAppend, lastBoardPage, placeStack, questionReadingMs, type BoardStac
 const subscribeNever = () => () => {};
 
 /** The title opens the board at the top-left. */
-const TITLE_STACK: BoardStack = { id: "s-title", page: 0, zone: 0, span: 1, y: 0, height: 0, reserved: 64, closed: true };
+const TITLE_STACK: BoardStack = { id: "s-title", page: 0, zone: 0, span: 1, y: 0, height: 0, reserved: 64 };
 
 type BoardElement = {
   id: string;
@@ -348,7 +348,9 @@ export default function OmegaXStuddyClass({
     if (page === viewed) return;
     // Locked while a Saber 11 question is being answered (the student reads it).
     const answering = Boolean(awaitingAnswerRef.current);
-    if (answering || Date.now() - userScrolledAtRef.current < 12_000) {
+    const questionOnTargetPage = stacksRef.current.some((stack) => stack.page === page && Boolean(stack.question));
+    const questionBeingPrepared = Boolean(questionGroupRef.current);
+    if (answering || questionOnTargetPage || questionBeingPrepared || Date.now() - userScrolledAtRef.current < 12_000) {
       setNewContentBelow(page > viewed);
       return;
     }
@@ -374,7 +376,10 @@ export default function OmegaXStuddyClass({
   /** Places a new stack with the organizer and returns its id. */
   const openStack = useCallback((request: { height: number; wideHeight?: number; preferWide?: boolean; closed?: boolean; question?: string }) => {
     const geometry = geometryRef.current;
-    const currentPage = lastBoardPage(stacksRef.current);
+    const board = boardRef.current;
+    const currentPage = request.question && board
+      ? Math.floor(board.scrollTop / Math.max(1, board.clientHeight))
+      : lastBoardPage(stacksRef.current);
     const place = placeStack(stacksRef.current, { height: request.height, wideHeight: request.wideHeight, preferWide: request.preferWide, currentPage }, geometry);
     const stack: BoardStack = {
       id: "s" + (stacksRef.current.length + 1) + "-" + Date.now().toString(36),
@@ -666,7 +671,10 @@ export default function OmegaXStuddyClass({
       if (element.kind === "write") {
         const height = measureNote(element.text ?? "", element.style, single);
         const current = stacksRef.current.find((stack) => stack.id === currentStackRef.current);
-        if (current && element.style !== "heading" && canAppend(stacksRef.current, current, height, geometry)) {
+        // The first explanation belongs directly below the title on the left.
+        // Headings may open later stacks, but must not abandon the title's area.
+        const titleOpeningNote = current?.id === TITLE_STACK.id && !current.closed;
+        if (current && (element.style !== "heading" || titleOpeningNote) && canAppend(stacksRef.current, current, height, geometry)) {
           stackId = current.id;
           // The stack now promises this extra room (measured later).
           const extra = height + geometry.gap;
@@ -1486,9 +1494,8 @@ export default function OmegaXStuddyClass({
             break;
           }
           case "newcol":
-            // "Use another part of the board": the next note opens a new stack
-            // wherever the organizer finds room.
-            currentStackRef.current = "";
+            // The model cannot send the first note away from the title area.
+            if (boardNotesRef.current.length > 0) currentStackRef.current = "";
             break;
         }
       }

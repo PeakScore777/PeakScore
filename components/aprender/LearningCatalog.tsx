@@ -423,6 +423,7 @@ export function LearningExplorerSection() {
         .from("creator_contents")
         .select("id,title,description,subject,content_type,creator_name,course_name,material_type,published_at,creator_content_assets(asset_type,object_path,upload_status)", { count: "exact" })
         .eq("publication_status", "published")
+        .eq("content_type", "course")
         .eq("access_type", "free")
         .eq("visibility", "public")
         .order("published_at", { ascending: false })
@@ -477,6 +478,7 @@ export function LearningExplorerSection() {
         .from("creator_contents")
         .select("id,title,description,subject,content_type,creator_name,course_name,material_type,published_at,creator_content_assets(asset_type,object_path,upload_status)", { count: "exact" })
         .eq("publication_status", "published")
+        .eq("content_type", "course")
         .eq("access_type", "free")
         .eq("visibility", "public")
         .order("published_at", { ascending: false })
@@ -520,7 +522,7 @@ export function LearningExplorerSection() {
           sizes="(min-width: 640px) 64px, 56px"
           className="h-14 w-14 shrink-0 object-contain sm:h-16 sm:w-16"
         />
-        <span className="-ml-2">Cursos y materiales</span>
+        <span className="-ml-2">Explorador</span>
       </h2>
 
       <div
@@ -562,8 +564,8 @@ export function LearningExplorerSection() {
       ) : items.length === 0 ? (
         <p className="mt-5 rounded-xl border border-[#e0e8df] bg-white p-5 text-sm text-[#6f7c70]">
           {activeSubject === "Todos"
-            ? "Todavía no hay cursos ni materiales gratuitos publicados."
-            : "Todavía no hay publicaciones gratuitas para esta materia."}
+            ? "Todavía no hay videos gratuitos publicados."
+            : "Todavía no hay videos gratuitos para esta materia."}
         </p>
       ) : (
         <div className="mt-5 grid gap-5 sm:grid-cols-2 xl:grid-cols-3">

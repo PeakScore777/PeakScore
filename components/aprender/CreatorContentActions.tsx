@@ -52,6 +52,26 @@ export default function CreatorContentActions({
     if (dislikeIconTimerRef.current) clearTimeout(dislikeIconTimerRef.current);
   }, []);
 
+
+
+  const refreshEngagement = useCallback(async () => {
+    const { data, error: readError } = await supabase.rpc("get_creator_content_engagement", {
+      p_content_id: contentId,
+    });
+    if (readError) throw readError;
+    const row = Array.isArray(data) ? data[0] : data;
+    if (!row) return;
+    const currentReaction = (row.viewer_reaction ?? null) as Reaction;
+    reactionRef.current = currentReaction;
+    setLikes(Number(row.like_count ?? 0));
+    setDislikes(Number(row.dislike_count ?? 0));
+    setFollowers(Number(row.follower_count ?? 0));
+    setReaction(currentReaction);
+    setFollowing(Boolean(row.is_following));
+    const nextViewCount = Number(row.view_count ?? 0);
+    if (Number.isFinite(nextViewCount)) onViewCount?.(nextViewCount);
+  }, [contentId, onViewCount]);
+
   useEffect(() => {
     const contentChannel = supabase
       .channel("creator-content:" + contentId)
@@ -75,24 +95,6 @@ export default function CreatorContentActions({
       void supabase.removeChannel(creatorChannel);
     };
   }, [contentId, creatorId, refreshEngagement]);
-
-  const refreshEngagement = useCallback(async () => {
-    const { data, error: readError } = await supabase.rpc("get_creator_content_engagement", {
-      p_content_id: contentId,
-    });
-    if (readError) throw readError;
-    const row = Array.isArray(data) ? data[0] : data;
-    if (!row) return;
-    const currentReaction = (row.viewer_reaction ?? null) as Reaction;
-    reactionRef.current = currentReaction;
-    setLikes(Number(row.like_count ?? 0));
-    setDislikes(Number(row.dislike_count ?? 0));
-    setFollowers(Number(row.follower_count ?? 0));
-    setReaction(currentReaction);
-    setFollowing(Boolean(row.is_following));
-    const nextViewCount = Number(row.view_count ?? 0);
-    if (Number.isFinite(nextViewCount)) onViewCount?.(nextViewCount);
-  }, [contentId, onViewCount]);
 
   function toggleReaction(next: "like" | "dislike") {
     const previous = reactionRef.current;
@@ -240,7 +242,7 @@ export default function CreatorContentActions({
             onClick={() => void toggleFollow()}
             disabled={followBusy}
             aria-pressed={following}
-            aria-label={following ? "Dejar de seguir al profesor" : "Seguir al profesor"}
+            aria-label={(following ? "Dejar de seguir al profesor. " : "Seguir al profesor. ") + followers.toLocaleString("es-CO") + " seguidores"}
             title={following ? "Dejar de seguir" : "Seguir profesor"}
             className={"ml-[25px] inline-flex size-10 items-center justify-center rounded-full transition-colors disabled:cursor-not-allowed disabled:opacity-60 " + (following ? "bg-[#dc3038] text-white hover:bg-[#b9232b]" : "bg-[#171717] text-white hover:bg-[#303030]")}
           >

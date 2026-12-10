@@ -38,11 +38,23 @@ type CreatorPremiumSummary = {
 };
 
 const PREMIUM_PRICE_OPTIONS = [
-  { value: 4900, label: "Básico", detail: "Para empezar" },
-  { value: 7900, label: "Equilibrado", detail: "Catálogo en crecimiento" },
-  { value: 12900, label: "Completo", detail: "Videos y materiales variados" },
-  { value: 19900, label: "Especializado", detail: "Biblioteca extensa" },
+  { value: 4900, label: "Básico", detail: "Para empezar", minimumItems: 1, tone: "basic" },
+  { value: 7900, label: "Equilibrado", detail: "Catálogo en crecimiento", minimumItems: 5, tone: "balanced" },
+  { value: 12900, label: "Completo", detail: "Videos y materiales variados", minimumItems: 12, tone: "complete" },
+  { value: 19900, label: "Especializado", detail: "Biblioteca extensa", minimumItems: 25, tone: "specialized" },
 ] as const;
+
+const PREMIUM_YOLANDA_FONT = '"Arial Rounded MT Bold", "Trebuchet MS", ui-rounded, system-ui, sans-serif';
+const PREMIUM_YOLANDA_STYLE = {
+  fontFamily: PREMIUM_YOLANDA_FONT,
+  fontWeight: 900 as const,
+  letterSpacing: "-.035em",
+  WebkitTextStroke: "0.55px currentColor",
+};
+
+function isPremiumPriceAvailable(minimumItems: number, catalogCount: number) {
+  return catalogCount >= minimumItems;
+}
 
 function formatCop(value: number) {
   return new Intl.NumberFormat("es-CO", {
@@ -364,7 +376,10 @@ export default function CreatorTeacherProfile({
     if (!profile || savingPremiumPrice) return;
 
     const nextPrice = Number(premiumPriceDraft);
-    const allowedPrice = PREMIUM_PRICE_OPTIONS.some((option) => option.value === nextPrice);
+    const catalogCount = premiumSummary.premiumVideoCount + premiumSummary.premiumMaterialCount;
+    const allowedPrice = PREMIUM_PRICE_OPTIONS.some(
+      (option) => option.value === nextPrice && isPremiumPriceAvailable(option.minimumItems, catalogCount),
+    );
     if (!allowedPrice) {
       setError("Elige uno de los cuatro precios disponibles.");
       return;
@@ -396,8 +411,12 @@ export default function CreatorTeacherProfile({
   }
 
   function openPremiumAdmin() {
+    const catalogCount = premiumSummary.premiumVideoCount + premiumSummary.premiumMaterialCount;
     const suggested = getSuggestedPremiumPrice(premiumSummary.premiumVideoCount, premiumSummary.premiumMaterialCount);
-    setPremiumPriceDraft(String(creatorPremiumPrice ?? suggested));
+    const savedPriceIsAvailable = PREMIUM_PRICE_OPTIONS.some(
+      (option) => option.value === creatorPremiumPrice && isPremiumPriceAvailable(option.minimumItems, catalogCount),
+    );
+    setPremiumPriceDraft(String(savedPriceIsAvailable ? creatorPremiumPrice : suggested));
     setPremiumAdminTab("price");
     setPremiumAdminOpen(true);
     setError("");
@@ -587,6 +606,7 @@ export default function CreatorTeacherProfile({
 
   const displayName = profile?.full_name?.trim() || "Profesor PeakScore";
   const creatorPremiumPrice = profile?.creator_premium_monthly_price_cop ?? null;
+  const premiumCatalogCount = premiumSummary.premiumVideoCount + premiumSummary.premiumMaterialCount;
   const handle = publicHandle(profile);
   const assetBusy = Boolean(uploadingAsset || deletingAsset);
 
@@ -820,7 +840,6 @@ export default function CreatorTeacherProfile({
             <header className="flex items-start justify-between gap-4 border-b border-[#4e4020] px-5 py-4 sm:px-6">
               <div>
                 <h2 id="creator-premium-admin-title" className="text-lg font-black sm:text-xl">Administrar Premium</h2>
-                <p className="mt-1 text-xs text-[#b9b1a0]">Precio y contenido que recibe el estudiante.</p>
               </div>
               <button type="button" onClick={() => setPremiumAdminOpen(false)} disabled={savingPremiumPrice} aria-label="Cerrar Administrar Premium" className="inline-flex size-8 shrink-0 items-center justify-center text-white transition hover:text-[#ffd84d] disabled:opacity-40">
                 <X className="size-5" />
@@ -853,27 +872,84 @@ export default function CreatorTeacherProfile({
                         {PREMIUM_PRICE_OPTIONS.map((option) => {
                           const selected = Number(premiumPriceDraft) === option.value;
                           const recommended = getSuggestedPremiumPrice(premiumSummary.premiumVideoCount, premiumSummary.premiumMaterialCount) === option.value;
+                          const available = isPremiumPriceAvailable(option.minimumItems, premiumCatalogCount);
+                          const labelStyle = option.tone === "basic"
+                            ? { color: "#54ed91", textShadow: "0 0 10px rgba(41,235,125,.45)" }
+                            : option.tone === "balanced"
+                              ? { color: "#ffe16b", textShadow: "0 0 10px rgba(255,211,57,.4)" }
+                              : option.tone === "complete"
+                                ? { color: "#d89aff", textShadow: "0 0 10px rgba(189,104,255,.45)" }
+                                : undefined;
+                          const priceStyle = option.tone === "basic"
+                            ? { color: "#8bffb5", textShadow: "0 0 8px rgba(54,240,128,.5), 0 0 18px rgba(54,240,128,.25)" }
+                            : option.tone === "balanced"
+                              ? { color: "#ffe16a", textShadow: "0 0 8px rgba(255,215,73,.5), 0 0 18px rgba(255,215,73,.24)" }
+                              : option.tone === "complete"
+                                ? { color: "#d7a0ff", textShadow: "0 0 8px rgba(187,112,255,.5), 0 0 18px rgba(187,112,255,.24)" }
+                                : undefined;
+                          const borderStyle = option.tone === "basic"
+                            ? { backgroundImage: "linear-gradient(#080b09,#080b09), linear-gradient(135deg,#baffd2,#20d876,#087b40)" }
+                            : option.tone === "balanced"
+                              ? { backgroundImage: "linear-gradient(#0b0a06,#0b0a06), linear-gradient(135deg,#fff0a4,#e7b92d,#8c6812)" }
+                              : option.tone === "complete"
+                                ? { backgroundImage: "linear-gradient(#0a080d,#0a080d), linear-gradient(135deg,#f1c5ff,#aa52eb,#58228e)" }
+                                : { backgroundImage: "linear-gradient(#080808,#080808), linear-gradient(120deg,#9a53ef,#55ed9b,#7b45d9,#55ed9b)" };
                           return (
-                            <button key={option.value} type="button" aria-pressed={selected} onClick={() => setPremiumPriceDraft(String(option.value))} className={`relative flex min-h-[108px] flex-col items-center justify-center rounded-xl border p-2 text-center transition ${
-                              selected
-                                ? "border-[#f3cb43] bg-[#2a200b] shadow-[0_0_16px_rgba(255,193,30,.2)]"
-                                : "border-[#454545] bg-[#111] hover:border-[#9f813c]"
-                            }`}>
-                              {recommended && <span className="absolute -top-2 rounded-full bg-[#f5ca35] px-2 py-0.5 text-[9px] font-black text-black">Recomendado</span>}
-                              <span className="text-[10px] font-semibold text-[#b8b8b8]">{option.label}</span>
-                              <strong className="mt-1 text-lg font-black text-white">{formatCop(option.value)}</strong>
-                              <span className="mt-0.5 text-[9px] text-[#b5b5b5]">/ mes</span>
-                              <span className="mt-1 text-[9px] text-[#d9c88f]">{option.detail}</span>
+                            <button
+                              key={option.value}
+                              type="button"
+                              aria-pressed={selected}
+                              aria-disabled={!available}
+                              disabled={!available}
+                              title={!available ? `Requiere al menos ${option.minimumItems} publicaciones Premium` : undefined}
+                              onClick={() => available && setPremiumPriceDraft(String(option.value))}
+                              className={`creator-premium-tier-card relative flex min-h-[118px] flex-col items-center justify-center rounded-xl border border-transparent p-2 text-center transition ${
+                                selected
+                                  ? "scale-[1.015] shadow-[0_0_18px_rgba(255,212,68,.18)]"
+                                  : "hover:-translate-y-0.5"
+                              } ${!available ? "cursor-not-allowed opacity-30 grayscale" : "cursor-pointer"} ${option.tone === "specialized" ? "creator-premium-specialized-border" : ""}`}
+                              style={{
+                                ...borderStyle,
+                                backgroundClip: "padding-box, border-box",
+                                backgroundOrigin: "border-box",
+                                ...(!available ? { filter: "grayscale(1)", boxShadow: "none" } : {}),
+                              }}
+                            >
+                              {recommended && (
+                                <span
+                                  className="absolute -top-2 rounded-full border border-[#39e980] bg-[#082f1c] px-2.5 py-0.5 text-[9px] font-black text-[#70ff9f] shadow-[0_0_12px_rgba(51,238,125,.4)]"
+                                  style={PREMIUM_YOLANDA_STYLE}
+                                >
+                                  Recomendado
+                                </span>
+                              )}
+                              <span
+                                className={`text-xs font-black ${option.tone === "specialized" ? "creator-premium-specialized-text" : ""}`}
+                                style={option.tone === "specialized" ? PREMIUM_YOLANDA_STYLE : { ...PREMIUM_YOLANDA_STYLE, ...labelStyle }}
+                              >
+                                {option.label}
+                              </span>
+                              <strong
+                                className={`mt-1 text-xl font-black ${option.tone === "specialized" ? "creator-premium-specialized-price" : ""}`}
+                                style={priceStyle}
+                              >
+                                {formatCop(option.value)}
+                              </strong>
+                              <span className="mt-0.5 text-[10px] text-[#d5d5d5]" style={PREMIUM_YOLANDA_STYLE}>/ mes</span>
+                              <span className="mt-1 text-[9px] text-[#bdbdbd]">{option.detail}</span>
+                              {!available && (
+                                <span className="mt-1 text-[9px] font-semibold text-[#777]">Requiere {option.minimumItems} publicaciones</span>
+                              )}
                             </button>
                           );
                         })}
                       </div>
                     </div>
-                    <aside className="rounded-xl border border-[#725c25] bg-[#171207] p-4">
+                    <aside className="creator-premium-range-card rounded-xl border border-transparent bg-[#050505] p-4">
                       <h3 className="text-xs font-bold text-[#f5d981]">Rango de PeakScore</h3>
-                      <p className="mt-2 text-xl font-black text-[#ffd54a]">$4.900 – $19.900</p>
-                      <p className="mt-1 text-[10px] text-[#bdb39a]">COP al mes</p>
-                      <p className="mt-3 border-t border-[#5a4922] pt-3 text-xs leading-5 text-[#d5cbb2]">Sugerido según la cantidad de videos y materiales Premium publicados.</p>
+                      <p className="creator-premium-range-glow mt-2 text-xl font-black">$4.900 – $19.900</p>
+                      <p className="mt-1 text-[10px] text-[#bdb39a]" style={PREMIUM_YOLANDA_STYLE}>COP al mes</p>
+                      <p className="mt-3 border-t border-[#303030] pt-3 text-xs leading-5 text-[#d5cbb2]">Los niveles superiores se habilitan con más contenido Premium publicado.</p>
                     </aside>
                   </div>
                   <div className="mt-4 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#3e3e3e] bg-[#111] px-4 py-3">
@@ -881,8 +957,8 @@ export default function CreatorTeacherProfile({
                       <p className="text-xs font-bold text-white">Tu catálogo Premium</p>
                       <p className="mt-1 text-[10px] text-[#aaa]">{formatCount(premiumSummary.premiumVideoCount)} videos · {formatCount(premiumSummary.premiumMaterialCount)} materiales</p>
                     </div>
-                    <p className="text-sm font-extrabold text-[#ffdc68]">
-                      {PREMIUM_PRICE_OPTIONS.some((option) => option.value === Number(premiumPriceDraft)) ? formatCop(Number(premiumPriceDraft)) + " / mes" : "Elige un precio"}
+                    <p className="creator-premium-catalog-price text-sm font-extrabold text-[#ffdc68]">
+                      {PREMIUM_PRICE_OPTIONS.some((option) => option.value === Number(premiumPriceDraft) && isPremiumPriceAvailable(option.minimumItems, premiumCatalogCount)) ? formatCop(Number(premiumPriceDraft)) + " / mes" : "Elige un precio"}
                     </p>
                   </div>
                   {premiumSummary.premiumVideoCount + premiumSummary.premiumMaterialCount === 0 && <p className="mt-3 text-xs text-[#f0bb81]">Publica contenido Premium para activar el precio.</p>}
@@ -941,6 +1017,38 @@ export default function CreatorTeacherProfile({
               </button>
             </footer>
           </section>
+          <style jsx global>{`
+            @keyframes creatorPremiumChromaShift {
+              0%, 100% { background-position: 0% 50%; }
+              50% { background-position: 100% 50%; }
+            }
+            @keyframes creatorPremiumChromaGlow {
+              0%, 100% { box-shadow: 0 0 8px rgba(154,83,239,.24), 0 0 18px rgba(85,237,155,.13); }
+              50% { box-shadow: 0 0 15px rgba(154,83,239,.38), 0 0 28px rgba(85,237,155,.24); }
+            }
+            .creator-premium-range-card {
+              background:
+                linear-gradient(#050505,#050505) padding-box,
+                linear-gradient(125deg,#8b4be7 0%,#44df8b 48%,#7540d0 100%) border-box;
+              border: 1.5px solid transparent;
+              animation: creatorPremiumChromaGlow 3.8s ease-in-out infinite;
+            }
+            .creator-premium-specialized-border {
+              background-size: 100% 100%, 240% 240% !important;
+              animation: creatorPremiumChromaShift 4s linear infinite, creatorPremiumChromaGlow 3.8s ease-in-out infinite;
+            }
+            .creator-premium-specialized-text,
+            .creator-premium-specialized-price,
+            .creator-premium-catalog-price {
+              color: transparent !important;
+              background-image: linear-gradient(100deg,#a65bfa 0%,#54efa1 48%,#a65bfa 100%);
+              background-size: 220% auto;
+              background-clip: text;
+              -webkit-background-clip: text;
+              animation: creatorPremiumChromaShift 4s linear infinite;
+              filter: drop-shadow(0 0 6px rgba(95,232,160,.4));
+            }
+          `}</style>
         </div>
       )}
 

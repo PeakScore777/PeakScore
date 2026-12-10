@@ -37,6 +37,33 @@ type CreatorPremiumSummary = {
   subjects: string[];
 };
 
+const CREATOR_PREMIUM_LETTER_COLORS = [
+  "linear-gradient(180deg, #ffb8ee 0%, #ff65d8 24%, #f000ba 65%, #ba00ac 100%)",
+  "linear-gradient(180deg, #dfc2ff 0%, #a65cff 24%, #7024ed 65%, #3710c3 100%)",
+  "linear-gradient(180deg, #b8f4ff 0%, #39baff 24%, #087dec 65%, #0649b8 100%)",
+  "linear-gradient(180deg, #ffc0d4 0%, #ff7ca3 24%, #f52880 65%, #c40053 100%)",
+  "linear-gradient(180deg, #fff0bc 0%, #ffd166 24%, #ff8b11 65%, #d45a00 100%)",
+  "linear-gradient(180deg, #ffffb1 0%, #fff05c 24%, #f9d21c 65%, #c79e00 100%)",
+  "linear-gradient(180deg, #dcffbb 0%, #8bff65 24%, #35e51b 65%, #069300 100%)",
+] as const;
+
+const CREATOR_PREMIUM_GUMMY_GLOSS = "linear-gradient(180deg, rgba(255,255,255,.9) 0%, rgba(255,255,255,.42) 8%, rgba(255,255,255,.06) 24%, transparent 43%, transparent 68%, rgba(0,0,0,.06) 82%, rgba(0,0,0,.28) 100%)";
+
+function CreatorPremiumGummyWordmark({ className }: { className: string }) {
+  return (
+    <div className={className} aria-label="PREMIUM">
+      {"PREMIUM".split("").map((letter, index) => (
+        <span
+          key={index}
+          style={{ backgroundImage: CREATOR_PREMIUM_GUMMY_GLOSS + ", " + CREATOR_PREMIUM_LETTER_COLORS[index] }}
+        >
+          {letter}
+        </span>
+      ))}
+    </div>
+  );
+}
+
 const PREMIUM_PRICE_OPTIONS = [
   { value: 4900, label: "Básico", detail: "Para empezar", minimumItems: 1, tone: "basic" },
   { value: 7900, label: "Equilibrado", detail: "Catálogo en crecimiento", minimumItems: 5, tone: "balanced" },
@@ -992,21 +1019,118 @@ export default function CreatorTeacherProfile({
               )}
 
               {premiumAdminTab === "preview" && (
-                <div className="mx-auto max-w-[560px] rounded-2xl border border-[#c79d35] bg-[radial-gradient(ellipse_at_50%_0%,#211a0b,#090909_55%)] p-5 shadow-[0_0_20px_rgba(255,193,30,.1)]">
-                  <p className="text-center text-[10px] font-bold uppercase tracking-[.18em] text-[#d4bb73]">Vista del estudiante</p>
-                  <h3 className="mt-3 text-center text-xl font-black">Premium de este canal</h3>
-                  <p className="mt-1 text-center text-xs text-[#aaa]">{displayName}</p>
-                  <div className="mt-5 grid grid-cols-2 gap-3">
-                    <div className="rounded-xl border border-[#9a46d5] bg-[#1b1025] p-3 text-center"><Play className="mx-auto size-5 text-[#e5b5ff]" /><strong className="mt-2 block text-2xl">{formatCount(premiumSummary.premiumVideoCount)}</strong><span className="text-[10px] text-[#cdb8db]">Videos Premium</span></div>
-                    <div className="rounded-xl border border-[#397dff] bg-[#0b192e] p-3 text-center"><FileText className="mx-auto size-5 text-[#a8d0ff]" /><strong className="mt-2 block text-2xl">{formatCount(premiumSummary.premiumMaterialCount)}</strong><span className="text-[10px] text-[#bfd7f2]">Material Premium</span></div>
+                <section className="relative mx-auto w-full max-w-[740px] overflow-hidden rounded-[24px] border-2 border-[#e8b932] bg-[radial-gradient(ellipse_at_50%_0%,#211b0d_0%,#090909_43%,#050505_100%)] p-3.5 text-white shadow-[0_0_18px_rgba(255,193,30,.38),0_0_54px_rgba(255,174,0,.16)] sm:p-5">
+                  <div className="pointer-events-none absolute inset-0 rounded-[22px] border border-[#fff1b0]/35" />
+
+                  <div className="relative z-[1] text-center">
+                    <h3 className="translate-y-[18px] font-black text-[clamp(19px,2.7vw,27px)] tracking-[.015em] text-white [font-family:var(--font-silkscreen),monospace]">
+                      CONTENIDO
+                    </h3>
+                    <CreatorPremiumGummyWordmark className="creator-premium-preview-wordmark mx-auto" />
+                    <p className="-translate-y-[18px] text-base font-extrabold text-white sm:text-lg">de este canal</p>
+                    <p className="mx-auto -mt-1 max-w-[580px] text-xs leading-5 text-[#c8c8ce] sm:text-sm">
+                      Desbloquea el contenido exclusivo que {displayName} ha publicado en este canal.
+                    </p>
                   </div>
-                  <div className="mt-4 rounded-xl border border-[#8d6c24] bg-[#1b1609] px-4 py-3 text-center">
-                    <span className="text-xs text-[#c8b98f]">Precio mensual</span>
-                    <strong className="mt-1 block text-3xl font-black text-[#ffd34d]">{premiumCatalogCount > 0 && PREMIUM_PRICE_OPTIONS.some((option) => option.value === Number(premiumPriceDraft) && isPremiumPriceAvailable(option.minimumItems, premiumCatalogCount)) ? formatCop(Number(premiumPriceDraft)) : "Sin contenido Premium"}</strong>
-                    <span className="text-xs text-[#c8b98f]" style={PREMIUM_YOLANDA_STYLE}>COP / mes</span>
+
+                  <div className="relative z-[1] mt-4 grid gap-3 sm:grid-cols-2">
+                    <section className="rounded-[18px] border border-[#c43cff] bg-[linear-gradient(145deg,rgba(95,20,129,.28),rgba(26,12,42,.82))] p-3 shadow-[0_0_16px_rgba(177,48,255,.18)]">
+                      <div className="flex items-center gap-3">
+                        <Image
+                          src="/images/creator/video-icon.webp"
+                          alt=""
+                          width={48}
+                          height={48}
+                          unoptimized
+                          className="size-12 shrink-0 object-contain"
+                        />
+                        <div>
+                          <h4 className="text-base font-black text-white">Contenido</h4>
+                          <p className="mt-0.5 text-xs font-semibold text-[#e8c8ff]">
+                            Videos Premium ({formatCount(premiumSummary.premiumVideoCount)})
+                          </p>
+                        </div>
+                      </div>
+                      <ul className="mt-3 space-y-2 text-xs leading-[1.35rem] text-[#f1eafa]">
+                        <li className="flex items-start gap-2">
+                          <Check className="mt-0.5 size-4 shrink-0 text-[#24e94e]" strokeWidth={3} />
+                          <span>{formatCount(premiumSummary.premiumVideoCount)} videos y clases exclusivas</span>
+                        </li>
+                        <li className="flex items-start gap-2">
+                          <Check className="mt-0.5 size-4 shrink-0 text-[#24e94e]" strokeWidth={3} />
+                          <span>Materias: {premiumSummary.subjects.length ? premiumSummary.subjects.join(", ") : "Contenido"}</span>
+                        </li>
+                        <li className="flex items-start gap-2">
+                          <Check className="mt-0.5 size-4 shrink-0 text-[#24e94e]" strokeWidth={3} />
+                          <span>Clases publicadas por este profesor</span>
+                        </li>
+                      </ul>
+                    </section>
+
+                    <section className="rounded-[18px] border border-[#397dff] bg-[linear-gradient(145deg,rgba(22,68,141,.3),rgba(9,23,48,.86))] p-3 shadow-[0_0_16px_rgba(47,114,255,.18)]">
+                      <div className="flex items-center gap-3">
+                        <Image
+                          src="/images/creator/material-icon.webp"
+                          alt=""
+                          width={48}
+                          height={48}
+                          unoptimized
+                          className="size-12 shrink-0 object-contain"
+                        />
+                        <div>
+                          <h4 className="text-base font-black text-white">Material</h4>
+                          <p className="mt-0.5 text-xs font-semibold text-[#c8dcff]">
+                            Material Premium ({formatCount(premiumSummary.premiumMaterialCount)})
+                          </p>
+                        </div>
+                      </div>
+                      {premiumSummary.materialBreakdown.length > 0 ? (
+                        <ul className="mt-3 space-y-2 text-xs leading-[1.35rem] text-[#edf4ff]">
+                          {premiumSummary.materialBreakdown.slice(0, 5).map((item) => (
+                            <li key={item.type} className="flex items-start gap-2">
+                              <Check className="mt-0.5 size-4 shrink-0 text-[#24e94e]" strokeWidth={3} />
+                              <span className="min-w-0 flex-1">{premiumMaterialLabel(item.type)}</span>
+                              <span className="shrink-0 font-extrabold text-[#ffe17a]">({formatCount(item.count)})</span>
+                            </li>
+                          ))}
+                        </ul>
+                      ) : (
+                        <p className="mt-3 text-xs leading-5 text-[#c5d6f1]">
+                          El profesor todavía no ha publicado materiales Premium en este canal.
+                        </p>
+                      )}
+                    </section>
                   </div>
-                  <p className="mt-4 text-center text-xs text-[#aaa]">Incluye el contenido Premium publicado en este canal.</p>
-                </div>
+
+                  <div className="relative z-[1] mt-4 flex flex-col items-center justify-between gap-2 rounded-[16px] border border-[#d9aa28] bg-[linear-gradient(110deg,rgba(79,54,8,.45),rgba(10,10,10,.88),rgba(79,54,8,.45))] px-3 py-3 sm:flex-row sm:px-5">
+                    <span className="text-sm font-bold text-[#f2e5c7]">Precio del canal</span>
+                    {creatorPremiumPrice !== null ? (
+                      <div className="text-center sm:text-right">
+                        <strong className="text-[clamp(24px,4vw,34px)] font-black text-[#ffd84d] drop-shadow-[0_0_12px_rgba(255,191,0,.35)]">
+                          {formatCop(creatorPremiumPrice)}
+                        </strong>
+                        <span className="ml-2 text-sm font-semibold text-[#ddd]">/ mes</span>
+                      </div>
+                    ) : (
+                      <span className="text-sm font-semibold text-[#e9d7a8]">El profesor aún no configura el precio.</span>
+                    )}
+                  </div>
+
+                  <div className="relative z-[1] mt-4 flex flex-col items-center gap-1.5">
+                    <button
+                      type="button"
+                      disabled={creatorPremiumPrice === null}
+                      className="w-full max-w-[380px] rounded-full border-2 border-[#e6b72d] bg-white px-5 py-3 text-center text-base font-black text-black shadow-[0_0_16px_rgba(255,198,36,.24)] transition disabled:cursor-not-allowed disabled:opacity-45"
+                    >
+                      <span className="creator-premium-preview-chroma">Obtener Premium</span>
+                    </button>
+                    {creatorPremiumPrice === null ? (
+                      <p className="text-center text-xs text-[#b7ab8e]">El botón se habilitará cuando el profesor configure el precio.</p>
+                    ) : (
+                      <p className="text-center text-xs text-[#b7ab8e]">El precio corresponde únicamente a este canal.</p>
+                    )}
+                  </div>
+                </section>
               )}
             </div>
 
@@ -1020,6 +1144,67 @@ export default function CreatorTeacherProfile({
             </footer>
           </section>
           <style jsx global>{`
+            @keyframes creatorPremiumPreviewChroma {
+              0% { background-position: 0% 50%; }
+              100% { background-position: 300% 50%; }
+            }
+            @keyframes creatorPremiumPreviewGummyChroma {
+              0%, 100% { filter: saturate(1.35) drop-shadow(0 4px 0 rgba(34,10,48,.78)); }
+              50% { filter: saturate(1.65) drop-shadow(0 4px 0 rgba(34,10,48,.78)); }
+            }
+            @keyframes creatorPremiumPreviewGummyShine {
+              0%, 12% { background-position: -120% 0, 0 0; }
+              58%, 100% { background-position: 220% 0, 0 0; }
+            }
+            .creator-premium-preview-wordmark {
+              display: inline-flex;
+              align-items: center;
+              justify-content: center;
+              gap: 2px;
+              width: fit-content;
+              max-width: 100%;
+              overflow: visible;
+              padding: .12em .1em .2em;
+              font-family: var(--font-name-sakura), system-ui, sans-serif;
+              font-size: clamp(34px, 5.3vw, 62px);
+              font-weight: 400;
+              font-style: normal;
+              letter-spacing: 0;
+              line-height: 1.12;
+              white-space: nowrap;
+              animation: creatorPremiumPreviewGummyChroma 18s linear infinite;
+            }
+            .creator-premium-preview-wordmark > span {
+              display: inline-block;
+              flex: 0 0 auto;
+              padding: .08em .006em .18em;
+              line-height: 1.28;
+              color: transparent;
+              background-clip: text;
+              -webkit-background-clip: text;
+              -webkit-text-fill-color: transparent;
+              -webkit-text-stroke: .65px rgba(255,255,255,.22);
+              text-shadow: none;
+              background-repeat: no-repeat;
+              background-size: 210% 100%, 100% 100%;
+              background-position: -120% 0, 0 0;
+              animation: creatorPremiumPreviewGummyShine 5.8s ease-in-out infinite;
+              overflow: visible;
+            }
+            .creator-premium-preview-chroma {
+              background-image: linear-gradient(100deg,#ff00c8 0%,#ff3b9f 12%,#a000ff 26%,#315bff 40%,#00d8ff 54%,#00f0ad 68%,#eaff00 81%,#ff8500 92%,#ff00c8 100%);
+              background-size: 300% 100%;
+              background-clip: text;
+              -webkit-background-clip: text;
+              color: transparent;
+              -webkit-text-fill-color: transparent;
+              animation: creatorPremiumPreviewChroma 5s linear infinite;
+            }
+            @media (prefers-reduced-motion: reduce) {
+              .creator-premium-preview-wordmark,
+              .creator-premium-preview-wordmark > span,
+              .creator-premium-preview-chroma { animation: none !important; }
+            }
             @keyframes creatorPremiumChromaShift {
               0%, 100% { background-position: 0% 50%; }
               50% { background-position: 100% 50%; }

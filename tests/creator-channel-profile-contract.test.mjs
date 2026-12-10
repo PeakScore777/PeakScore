@@ -158,7 +158,9 @@ test("el canal muestra contenido y portadas reales de documentos del Drive en Ma
   assert.match(videos, /setDocuments\(\(current\) => materialPage > 1/);
   assert.doesNotMatch(videos, /ChannelNextCard/);
   assert.match(videos, /aria-label=\{"Abrir documento " \+ file\.original_filename\}/);
-  assert.doesNotMatch(videos, /creator_drive_folders|ChannelFolder|Carpeta de material/);
+  assert.doesNotMatch(videos, /ChannelFolder|Carpeta de material/);
+  assert.match(videos, /\.from\("creator_drive_folders"\)/);
+  assert.match(videos, /\.select\("id,parent_id,access_policy"\)/);
   assert.doesNotMatch(videos, /Todavía no hay carpetas de material/);
   assert.match(videos, /creator-public-thumbnails/);
   assert.match(videos, /createSignedUrls\(thumbnailPaths, 60 \* 60\)/);

@@ -18,6 +18,7 @@ const studioFrame = read("../components/creator/CreatorStudioFrame.tsx");
 const documentMigration = read("../supabase/migrations/20261210004944_creator_document_materials.sql");
 const documentSecurityDialog = read("../components/creator/CreatorDriveSecurityDialog.tsx");
 const documentSecurityMigration = read("../supabase/migrations/20261210010111_creator_drive_file_security.sql");
+const documentAnnotationSecurityMigration = read("../supabase/migrations/20261210010115_creator_drive_annotation_file_access.sql");
 const driveFileRoute = read("../app/api/creator/drive/[fileId]/route.ts");
 const sharedDocumentPage = read("../app/biblioteca/documento/[fileId]/page.tsx");
 const sharedDocumentViewer = read("../components/creator/CreatorSharedDriveDocument.tsx");
@@ -228,6 +229,8 @@ test("Administrar material usa la biblioteca de canal, no el Drive", () => {
   assert.ok(documentSecurityMigration.includes("creator_drive_can_access_file"));
   assert.ok(documentSecurityMigration.includes("creator_drive_can_download_file"));
   assert.ok(documentSecurityMigration.includes("creator_drive_files_read_accessible"));
+  assert.ok(documentAnnotationSecurityMigration.includes("creator_drive_file_annotations_read_own_accessible"));
+  assert.ok(documentAnnotationSecurityMigration.includes("creator_drive_can_access_file"));
   assert.ok(driveFileRoute.includes('rpc("creator_drive_can_download"'));
   assert.ok(materialLibrary.includes('update({ original_filename: nextFilename, updated_at: new Date().toISOString() })'));
   assert.match(materialLibrary, /\.from\("creator-drive"\)[\s\S]*?\.remove\(\[deleteTarget\.object_path\]\)/);

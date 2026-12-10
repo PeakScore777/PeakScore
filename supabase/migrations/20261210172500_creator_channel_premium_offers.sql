@@ -52,6 +52,7 @@ returns table (
   premium_video_count bigint,
   premium_material_count bigint,
   premium_material_breakdown jsonb,
+  premium_subjects text[],
   monthly_price_cop integer
 )
 language sql
@@ -60,7 +61,7 @@ security definer
 set search_path = ''
 as $function$
   with premium_videos as (
-    select c.id
+    select c.id, c.subject
     from public.creator_contents c
     where c.owner_id = p_creator_id
       and c.content_type = 'course'
@@ -104,6 +105,13 @@ as $function$
         ) grouped
       ),
       '[]'::jsonb
+    ),
+    coalesce(
+      (
+        select array_agg(distinct pv.subject order by pv.subject)
+        from premium_videos pv
+      ),
+      array[]::text[]
     ),
     (
       select p.creator_premium_monthly_price_cop

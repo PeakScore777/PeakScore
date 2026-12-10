@@ -98,11 +98,9 @@ function formatBytes(bytes: number): string {
 
 function DocumentThumbnailPreview({
   file,
-  previewUrl,
   className = "",
 }: {
   file: File | null;
-  previewUrl: string | null;
   className?: string;
 }) {
   const isPdf = Boolean(file && mimeForFile(file, "material_file") === "application/pdf");
@@ -116,7 +114,7 @@ function DocumentThumbnailPreview({
       {file && isPdf && previewUrl ? (
         <CreatorPdfThumbnail
           cacheKey={cacheKey}
-          url={previewUrl}
+          file={file}
           title={file.name}
           className="absolute inset-0"
         />
@@ -441,7 +439,6 @@ export default function CreatorCourseWizard({
   const [previewRetryKey, setPreviewRetryKey] = useState(0);
   const [videoPreviewUrl, setVideoPreviewUrl] = useState<string | null>(null);
   const [thumbnailPreviewUrl, setThumbnailPreviewUrl] = useState<string | null>(null);
-  const [materialPreviewUrl, setMaterialPreviewUrl] = useState<string | null>(null);
   const [isFramePickerOpen, setIsFramePickerOpen] = useState(false);
   const [isGeneratingFrames, setIsGeneratingFrames] = useState(false);
   const [framePickerError, setFramePickerError] = useState("");
@@ -480,16 +477,6 @@ export default function CreatorCourseWizard({
     setThumbnailPreviewUrl(url);
     return () => URL.revokeObjectURL(url);
   }, [thumbnailFile]);
-
-  useEffect(() => {
-    if (!materialFile) {
-      setMaterialPreviewUrl(null);
-      return;
-    }
-    const url = URL.createObjectURL(materialFile);
-    setMaterialPreviewUrl(url);
-    return () => URL.revokeObjectURL(url);
-  }, [materialFile]);
 
   useEffect(() => {
     if (!modalMode) return;
@@ -1399,8 +1386,7 @@ export default function CreatorCourseWizard({
                 <div className="rounded-xl border border-[#424242] bg-[#292929] p-3">
                   <DocumentThumbnailPreview
                     file={materialFile}
-                    previewUrl={materialPreviewUrl}
-                    className="h-[152px]"
+                                        className="h-[152px]"
                   />
                   <p className="mt-2 truncate text-xs font-semibold text-[#e9e9e9]" title={materialFile?.name}>
                     {materialFile?.name || "Selecciona tu documento"}
@@ -1498,8 +1484,7 @@ export default function CreatorCourseWizard({
                 <div className="rounded-xl border border-[#424242] bg-[#292929] p-3">
                   <DocumentThumbnailPreview
                     file={materialFile}
-                    previewUrl={materialPreviewUrl}
-                    className="h-[152px]"
+                                        className="h-[152px]"
                   />
                   <p className="mt-2 truncate text-xs font-semibold text-[#e9e9e9]" title={materialFile?.name}>
                     {title.trim() || materialFile?.name || "Documento"}
@@ -1844,7 +1829,7 @@ export default function CreatorCourseWizard({
                   {contentType === "course" && videoPreviewUrl ? (
                     <video src={videoPreviewUrl} poster={thumbnailPreviewUrl ?? undefined} controls playsInline preload="metadata" className="h-full w-full object-contain" aria-label="Vista previa del contenido" />
                   ) : contentType === "material" && materialFile ? (
-                    <DocumentThumbnailPreview file={materialFile} previewUrl={materialPreviewUrl} className="h-full w-full rounded-none" />
+                    <DocumentThumbnailPreview file={materialFile} className="h-full w-full rounded-none" />
                   ) : thumbnailPreviewUrl ? (
                     <img src={thumbnailPreviewUrl} alt="Miniatura del contenido" className="h-full w-full object-cover" />
                   ) : (

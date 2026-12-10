@@ -385,7 +385,7 @@ export async function streamCloudflareText(
         signal,
         cache: "no-store",
       });
-    } catch {
+    } catch (error) {
       if (options.signal?.aborted) return;
       const kind: CloudflareFailureKind = error instanceof Error
         && (error.name === "TimeoutError" || error.name === "AbortError")

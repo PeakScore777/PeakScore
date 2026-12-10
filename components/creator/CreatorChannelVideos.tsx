@@ -998,10 +998,15 @@ function ChannelPublishedMaterialCard({ item }: { item: ChannelPublishedMaterial
   const isPdf = item.mime_type === "application/pdf";
 
   return (
-    <Link href={"/explorador/" + item.id} prefetch={false} className="group block w-full min-w-0">
-      <div className="relative flex aspect-[4/3] w-full items-center justify-center overflow-hidden rounded-2xl border border-[#303030] bg-[#242424] transition group-hover:border-[#5a5a5a] group-hover:bg-[#292929]">
+    <article className="group flex w-full min-w-0 flex-col overflow-hidden rounded-2xl border border-[#303030] bg-[#111111] text-left transition hover:border-[#5a5a5a] hover:bg-[#171717]">
+      <Link
+        href={"/explorador/" + item.id}
+        prefetch={false}
+        aria-label={"Abrir " + item.title}
+        className="relative flex aspect-[4/3] w-full items-center justify-center overflow-hidden bg-[#252525] p-4"
+      >
         {isPdf && (
-          <span className="absolute left-3 top-3 z-10 rounded-md bg-[#111111] px-2 py-1 text-[9px] font-black tracking-[.12em] text-[#e5e5e5]">
+          <span className="absolute left-3 top-3 z-10 rounded-md border border-white/10 bg-black/65 px-2 py-1 text-[9px] font-bold uppercase tracking-[.12em] text-white/85">
             PDF
           </span>
         )}
@@ -1013,19 +1018,27 @@ function ChannelPublishedMaterialCard({ item }: { item: ChannelPublishedMaterial
             className="absolute inset-0"
           />
         ) : (
-          <div className="flex flex-col items-center justify-center gap-3">
-            <span className="flex size-14 items-center justify-center rounded-xl border border-[#383838] bg-[#202020] text-[#e7e7e7]">
-              <FileText className="h-7 w-7" strokeWidth={1.7} />
-            </span>
-            <span className="rounded-md border border-[#444444] bg-[#202020] px-2.5 py-1 text-[9px] font-black tracking-[.12em] text-[#d9ded9]">{extension}</span>
+          <div className="flex h-full w-[68%] flex-col items-center justify-center rounded-sm border border-[#dcdcd8] bg-[#f0f0ed] text-[#d94f4f] shadow-[0_5px_22px_rgba(0,0,0,.35)]">
+            <span className="rounded-md bg-[#e34d4d] px-3 py-1.5 text-xs font-black tracking-wide text-white">{extension}</span>
+            <span className="mt-3 text-[10px] font-semibold text-[#616161]">Documento</span>
           </div>
         )}
+      </Link>
+
+      <div className="flex min-h-[58px] w-full min-w-0 items-center gap-2.5 border-t border-[#292929] px-3 py-2.5">
+        <span aria-hidden="true" className="flex h-8 w-7 shrink-0 items-center justify-center rounded-md bg-[#e34d4d] text-[8px] font-black text-white">
+          {isPdf ? "PDF" : extension}
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className="block truncate text-[11px] font-bold text-[#eef2ee] group-hover:text-white" title={item.original_filename}>
+            {item.original_filename}
+          </span>
+          <span className="mt-1 block truncate text-[10px] text-[#8d968f]">
+            {item.subject} · {item.material_type}
+          </span>
+        </span>
       </div>
-      <div className="mt-2 min-w-0 px-0.5">
-        <h3 className="truncate text-[12px] font-bold text-[#eef2ee] group-hover:text-white" title={item.title}>{item.title}</h3>
-        <p className="mt-1 truncate text-[10px] text-[#8d968f]">{item.subject} · {item.material_type}</p>
-      </div>
-    </Link>
+    </article>
   );
 }
 

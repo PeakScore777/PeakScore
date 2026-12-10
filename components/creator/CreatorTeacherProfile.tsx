@@ -269,7 +269,7 @@ export default function CreatorTeacherProfile({
 
   useEffect(() => {
     if (!premiumAdminOpen) return;
-    const closeOnEscape = (event: KeyboardEvent) => {
+    const closeOnEscape = (event: globalThis.KeyboardEvent) => {
       if (event.key === "Escape" && !savingPremiumPrice) setPremiumAdminOpen(false);
     };
     window.addEventListener("keydown", closeOnEscape);

@@ -82,8 +82,9 @@ export default function RootLayout({
   children: ReactNode;
 }) {
   return (
-    <html lang="es">
+    <html lang="es" translate="no">
       <head>
+        <meta name="google" content="notranslate" />
         {process.env.LIVEKIT_URL && (
           <meta name="peakscore-livekit-url" content={process.env.LIVEKIT_URL} />
         )}

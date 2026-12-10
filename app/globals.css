@@ -15228,3 +15228,23 @@ html:has(.creator-studio-frame)::-webkit-scrollbar-corner,
         @media (prefers-reduced-motion: reduce) {
           .creator-review-face-pop, .creator-class-review-dialog { animation: none !important; }
         }
+
+
+/* Shake the complete review dialog when the student tries to dismiss it incomplete. */
+@keyframes creatorReviewDialogShake {
+  0%, 100% { transform: translateX(0); }
+  14% { transform: translateX(-9px); }
+  28% { transform: translateX(8px); }
+  42% { transform: translateX(-7px); }
+  56% { transform: translateX(6px); }
+  70% { transform: translateX(-4px); }
+  84% { transform: translateX(2px); }
+}
+.creator-class-review-dialog-shake {
+  animation: creatorReviewDialogShake 460ms cubic-bezier(.36,.07,.19,.97);
+}
+@media (prefers-reduced-motion: reduce) {
+  .creator-class-review-dialog-shake {
+    animation: none !important;
+  }
+}

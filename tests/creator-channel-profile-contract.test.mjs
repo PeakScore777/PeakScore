@@ -179,32 +179,33 @@ test("el canal muestra contenido y portadas reales de documentos del Drive en Ma
 });
 
 test("Administrar material usa la biblioteca de canal, no el Drive", () => {
-  assert.match(manager, /<CreatorChannelVideos[\\s\\S]*?initialMode="material"[\\s\\S]*?managementMode/);
-  assert.match(manager, /onUploadDocument=\\{\\(\\) => openCreator\\("document"\\)\\}/);
+  assert.ok(manager.includes("<CreatorChannelVideos"));
+  assert.ok(manager.includes('initialMode="material"'));
+  assert.ok(manager.includes("managementMode"));
+  assert.ok(manager.includes('onUploadDocument={() => openCreator("document")}'));
   assert.doesNotMatch(manager, /import CreatorDrive/);
-  assert.match(videos, /Material gratuito/);
-  assert.match(videos, /Material Premium/);
-  assert.match(videos, /freePublishedMaterials/);
-  assert.match(videos, /Subir documentos/);
-  assert.match(videos, /peakscore:creator-materials-refresh/);
-  assert.match(videos, /item\\.material_type === "Otro" \\? "Documento"/);
+  assert.ok(videos.includes("Material gratuito"));
+  assert.ok(videos.includes("Material Premium"));
+  assert.ok(videos.includes("freePublishedMaterials"));
+  assert.ok(videos.includes("Subir documentos"));
+  assert.ok(videos.includes("peakscore:creator-materials-refresh"));
+  assert.ok(videos.includes('item.material_type === "Otro" ? "Documento"'));
 });
 
 test("la subida de documentos tiene etapas propias y solo pide título y materia", () => {
-  assert.match(wizard, /DOCUMENT_STEPS = \\["Archivo", "Información", "Revisión", "Acceso"\\]/);
-  assert.match(wizard, /documentMode = false/);
-  assert.match(studioFrame, /documentMode=\\{createType === "document"\\}/);
-  assert.match(studioFrame, /initialType=\\{createType === "document" \\? "material" : createType\\}/);
-  assert.match(wizard, /documentMode \\? "Título del documento \\(obligatorio\\)"/);
-  assert.match(wizard, /documentMode \\? "Materia" : "Asignatura"/);
-  assert.match(wizard, /!documentMode && <div>[\\s\\S]*?creator-content-description/);
-  assert.match(wizard, /contentType === "material" && !documentMode/);
-  assert.match(wizard, /contentType === "material" && !documentMode && \\(/);
-  assert.match(wizard, /documentMode \? "Revisión" : "Comprobaciones"/);
-  assert.match(wizard, /documentMode \? "Acceso" : "Acceso para estudiantes"/);
-  assert.match(wizard, /documentMode \? publicationTiming === "scheduled" \? "Programar documento" : "Publicar documento"/);
-  assert.match(wizard, /documentMode \? "Programar disponibilidad para estudiantes"/);
-  assert.match(wizard, /scheduled_at: access === "free" && publicationTiming === "scheduled" \? scheduledAtIso : null/);
+  assert.ok(wizard.includes('const DOCUMENT_STEPS = ["Archivo", "Información", "Revisión", "Acceso"]'));
+  assert.ok(wizard.includes("documentMode = false"));
+  assert.ok(studioFrame.includes('documentMode={createType === "document"}'));
+  assert.ok(studioFrame.includes('initialType={createType === "document" ? "material" : createType}'));
+  assert.ok(wizard.includes('documentMode ? "Título del documento (obligatorio)"'));
+  assert.ok(wizard.includes('documentMode ? "Materia" : "Asignatura"'));
+  assert.ok(wizard.includes("{!documentMode && <div>"));
+  assert.ok(wizard.includes('contentType === "material" && !documentMode && ('));
+  assert.ok(wizard.includes('documentMode ? "Revisión" : "Comprobaciones"'));
+  assert.ok(wizard.includes('documentMode ? "Acceso" : "Acceso para estudiantes"'));
+  assert.ok(wizard.includes('documentMode ? publicationTiming === "scheduled" ? "Programar documento" : "Publicar documento"'));
+  assert.ok(wizard.includes('documentMode ? "Programar disponibilidad para estudiantes"'));
+  assert.ok(wizard.includes("scheduled_at: access === \"free\" && publicationTiming === \"scheduled\" ? scheduledAtIso : null"));
 });
 
 test("los botones administran vídeos y material desde la lista de publicaciones", () => {

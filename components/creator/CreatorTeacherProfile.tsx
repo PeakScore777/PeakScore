@@ -778,18 +778,20 @@ export default function CreatorTeacherProfile({
             <CreatorVerificationBadge />
           </div>
 
-          <p className="mt-1 text-xs font-semibold text-[#d9dfda]">{handle}</p>
-          <div className="mt-2 flex flex-wrap items-center gap-2" aria-label="Valoración del profesor">
-            <div className="flex items-center gap-[3px]" aria-hidden="true">
-              {Array.from({ length: 5 }, (_, index) => (
-                <Star
-                  key={index}
-                  className="size-[17px] fill-transparent text-[#f5c451] sm:size-[18px]"
-                  strokeWidth={2.1}
-                />
-              ))}
+          <div className="mt-1 flex flex-wrap items-center">
+            <p className="text-xs font-semibold text-[#d9dfda]">{handle}</p>
+            <div className="ml-[80px] flex flex-wrap items-center gap-2 max-sm:ml-0 max-sm:mt-2" aria-label="Valoración del profesor">
+              <div className="flex items-center gap-[3px]" aria-hidden="true">
+                {Array.from({ length: 5 }, (_, index) => (
+                  <Star
+                    key={index}
+                    className="size-[17px] fill-transparent text-[#f5c451] sm:size-[18px]"
+                    strokeWidth={2.1}
+                  />
+                ))}
+              </div>
+              <span className="text-[11px] font-semibold text-[#a5a5a5]">Aún sin valoraciones</span>
             </div>
-            <span className="text-[11px] font-semibold text-[#a5a5a5]">Aún sin valoraciones</span>
           </div>
           <p className="mt-2 text-xs text-[#9ca69e]">
             {formatCount(stats.followers)} seguidores · {formatCount(stats.likes)} likes · {formatCount(stats.published_courses)} videos

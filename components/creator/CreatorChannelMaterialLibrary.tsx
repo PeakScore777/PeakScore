@@ -1,7 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import CreatorPdfThumbnail from "./CreatorPdfThumbnail";
 import { ChevronLeft, ChevronRight, Download, FileText, MoreVertical, Upload } from "lucide-react";
 import CreatorDriveSecurityDialog, { type DriveFolderAccessPolicy, type DriveFolderDownloadPolicy } from "./CreatorDriveSecurityDialog";
 import { ModularCubeLoader } from "@/components/loading-ui/modular-cube-loader";
@@ -16,10 +17,12 @@ type MaterialCard = {
   material_type: string;
   original_filename: string;
   mime_type: string;
+  previewUrl: string | null;
 };
 
 type LegacyDriveDocument = {
   id: string;
+  folder_id: string | null;
   object_path: string;
   original_filename: string;
   mime_type: string;
@@ -28,6 +31,47 @@ type LegacyDriveDocument = {
   access_policy: DriveFolderAccessPolicy;
   download_policy: DriveFolderDownloadPolicy;
 };
+
+type DriveFolderPolicyNode = {
+  id: string;
+  parent_id: string | null;
+  access_policy: DriveFolderAccessPolicy;
+};
+
+const ACCESS_RESTRICTION_RANK: Record<DriveFolderAccessPolicy, number> = {
+  professor_only: 0,
+  paid_students: 1,
+  all_students: 2,
+};
+
+function resolveEffectiveDriveAccess(
+  file: LegacyDriveDocument,
+  foldersById: Map<string, DriveFolderPolicyNode>,
+): DriveFolderAccessPolicy {
+  let effective = file.access_policy in ACCESS_RESTRICTION_RANK
+    ? file.access_policy
+    : "professor_only";
+  let folderId = file.folder_id;
+  const visited = new Set<string>();
+  let depth = 0;
+
+  while (folderId) {
+    if (visited.has(folderId) || depth >= 20) return "professor_only";
+    visited.add(folderId);
+    depth += 1;
+
+    const folder = foldersById.get(folderId);
+    // If a parent folder is missing from the ownership-scoped query, fail closed.
+    if (!folder) return "professor_only";
+
+    if (ACCESS_RESTRICTION_RANK[folder.access_policy] < ACCESS_RESTRICTION_RANK[effective]) {
+      effective = folder.access_policy;
+    }
+    folderId = folder.parent_id;
+  }
+
+  return effective;
+}
 
 const MATERIALS_PER_SECTION = 50;
 
@@ -108,14 +152,23 @@ function MaterialCarousel({
               className="group block w-[calc((100%_-_12px)_/_2)] min-w-[150px] shrink-0 snap-start sm:w-[calc((100%_-_24px)_/_3)] lg:w-[calc((100%_-_36px)_/_4)] xl:w-[calc((100%_-_48px)_/_5)]"
             >
               <div className="relative flex aspect-[4/3] w-full items-center justify-center overflow-hidden rounded-2xl border border-[#303030] bg-[#111111] transition group-hover:border-[#5a5a5a] group-hover:bg-[#171717]">
-                <div className="flex flex-col items-center justify-center gap-3">
-                  <span className="flex size-14 items-center justify-center rounded-xl border border-[#383838] bg-[#202020] text-[#e7e7e7]">
-                    <FileText className="h-7 w-7" strokeWidth={1.7} />
-                  </span>
-                  <span className="rounded-md border border-[#444444] bg-[#202020] px-2.5 py-1 text-[9px] font-black tracking-[.12em] text-[#d9ded9]">
-                    {extension}
-                  </span>
-                </div>
+                {item.previewUrl && item.mime_type === "application/pdf" ? (
+                  <CreatorPdfThumbnail
+                    cacheKey={"creator-content:" + item.id}
+                    url={item.previewUrl}
+                    title={item.title}
+                    className="absolute inset-0"
+                  />
+                ) : (
+                  <div className="flex flex-col items-center justify-center gap-3">
+                    <span className="flex size-14 items-center justify-center rounded-xl border border-[#383838] bg-[#202020] text-[#e7e7e7]">
+                      <FileText className="h-7 w-7" strokeWidth={1.7} />
+                    </span>
+                    <span className="rounded-md border border-[#444444] bg-[#202020] px-2.5 py-1 text-[9px] font-black tracking-[.12em] text-[#d9ded9]">
+                      {extension}
+                    </span>
+                  </div>
+                )}
               </div>
               <div className="mt-2 min-w-0 px-0.5">
                 <h3 className="truncate text-[12px] font-bold text-[#eef2ee] group-hover:text-white" title={item.title}>
@@ -143,6 +196,9 @@ function formatFileSize(value: number | string) {
 
 function LegacyDocumentsCarousel({
   items,
+  label = "Pendientes de publicación",
+  description = "Archivos que ya habías subido antes. Se conservan aquí hasta que decidas publicarlos como Gratis o Premium.",
+  showHeading = true,
   onOpen,
   openingFileId,
   menuOpenFor,
@@ -152,6 +208,9 @@ function LegacyDocumentsCarousel({
   onDelete,
 }: {
   items: LegacyDriveDocument[];
+  label?: string;
+  description?: string;
+  showHeading?: boolean;
   onOpen: (item: LegacyDriveDocument) => void;
   openingFileId: string | null;
   menuOpenFor: string | null;
@@ -194,7 +253,7 @@ function LegacyDocumentsCarousel({
   return (
     <section aria-label="Documentos pendientes de publicación" className="space-y-3">
       <div className="flex items-center justify-between gap-3">
-        <h2 className="text-base font-extrabold text-[#eef2ee]">Pendientes de publicación</h2>
+        {showHeading ? <h2 className="text-base font-extrabold text-[#eef2ee]">{label}</h2> : <span aria-hidden="true" /> }
         <div className="flex items-center gap-2">
           <button type="button" onClick={() => scroll(-1)} disabled={!canGoBack} aria-label="Ver documentos anteriores" className="flex size-8 items-center justify-center rounded-full border border-[#343434] bg-[#151515] text-[#dedede] transition hover:bg-[#242424] disabled:opacity-30">
             <ChevronLeft className="h-4 w-4" />
@@ -204,20 +263,23 @@ function LegacyDocumentsCarousel({
           </button>
         </div>
       </div>
-      <p className="text-xs leading-5 text-[#929a93]">
-        Archivos que ya habías subido antes. Se conservan aquí hasta que decidas publicarlos como Gratis o Premium.
-      </p>
+      {description && showHeading && <p className="text-xs leading-5 text-[#929a93]">{description}</p>}
       <div ref={viewportRef} className="flex gap-3 overflow-x-auto scroll-smooth pb-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
         {items.map((item) => {
           const size = formatFileSize(item.file_size_bytes);
           return (
             <article key={item.id} className="group relative w-[calc((100%_-_12px)_/_2)] min-w-[150px] shrink-0 snap-start overflow-hidden rounded-2xl border border-[#303030] bg-[#111111] transition hover:border-[#555555] sm:w-[calc((100%_-_24px)_/_3)] lg:w-[calc((100%_-_36px)_/_4)] xl:w-[calc((100%_-_48px)_/_5)]">
               <button type="button" onClick={() => onOpen(item)} disabled={openingFileId === item.id} className="relative flex aspect-[4/3] w-full flex-col items-center justify-center gap-3 bg-[#242424] transition group-hover:bg-[#292929] disabled:cursor-wait">
-                <span className="absolute left-3 top-3 rounded-md bg-[#111111] px-2 py-1 text-[9px] font-black tracking-[.12em] text-[#e5e5e5]">PDF</span>
-                <span className="flex size-14 items-center justify-center rounded-xl border border-[#454545] bg-[#303030] text-[#ededed]">
-                  <FileText className="h-7 w-7" strokeWidth={1.7} />
-                </span>
-                <span className="text-xs font-semibold text-[#d5d5d5]">{openingFileId === item.id ? "Abriendo..." : "Documento guardado"}</span>
+                <span className="absolute left-3 top-3 z-10 rounded-md bg-[#111111] px-2 py-1 text-[9px] font-black tracking-[.12em] text-[#e5e5e5]">PDF</span>
+                <CreatorPdfThumbnail
+                  cacheKey={"creator-drive:" + item.id}
+                  url={"/api/creator/drive/" + encodeURIComponent(item.id)}
+                  title={item.original_filename}
+                  className="absolute inset-0"
+                />
+                {openingFileId === item.id && (
+                  <span className="absolute bottom-3 right-3 z-10 rounded-md bg-black/75 px-2 py-1 text-[10px] font-semibold text-white">Abriendo...</span>
+                )}
               </button>
               <div className="absolute right-3 top-3 z-30">
                 <button
@@ -285,6 +347,7 @@ export default function CreatorChannelMaterialLibrary({
   const [freeMaterials, setFreeMaterials] = useState<MaterialCard[]>([]);
   const [premiumMaterials, setPremiumMaterials] = useState<MaterialCard[]>([]);
   const [legacyDocuments, setLegacyDocuments] = useState<LegacyDriveDocument[]>([]);
+  const [driveFolderPolicies, setDriveFolderPolicies] = useState<DriveFolderPolicyNode[]>([]);
   const [openingFileId, setOpeningFileId] = useState<string | null>(null);
   const [menuOpenFor, setMenuOpenFor] = useState<string | null>(null);
   const [editingDocument, setEditingDocument] = useState<LegacyDriveDocument | null>(null);
@@ -336,7 +399,7 @@ export default function CreatorChannelMaterialLibrary({
           loadAccess("premium"),
           supabase
             .from("creator_drive_files")
-            .select("id,object_path,original_filename,mime_type,file_size_bytes,created_at,access_policy,download_policy")
+            .select("id,folder_id,object_path,original_filename,mime_type,file_size_bytes,created_at,access_policy,download_policy")
             .eq("owner_id", userData.user.id)
             .eq("upload_status", "uploaded")
             .eq("mime_type", "application/pdf")
@@ -347,6 +410,37 @@ export default function CreatorChannelMaterialLibrary({
         if (premiumResult.error) throw premiumResult.error;
         if (legacyResult.error) throw legacyResult.error;
         if (cancelled) return;
+
+        // Load the complete ancestor chain for folders containing these PDFs.
+        // The documents are owner-scoped; inherited restrictions are resolved locally
+        // using the exact same most-restrictive policy order as the database.
+        const folderNodes = new Map<string, DriveFolderPolicyNode>();
+        let nextFolderIds = Array.from(new Set(
+          (legacyResult.data ?? [])
+            .map((file) => file.folder_id)
+            .filter((folderId): folderId is string => Boolean(folderId)),
+        ));
+
+        for (let depth = 0; nextFolderIds.length > 0 && depth < 20; depth += 1) {
+          const { data: folderRows, error: foldersError } = await supabase
+            .from("creator_drive_folders")
+            .select("id,parent_id,access_policy")
+            .eq("owner_id", userData.user.id)
+            .in("id", nextFolderIds);
+
+          if (foldersError) throw foldersError;
+
+          const unseenParents = new Set<string>();
+          for (const folder of folderRows ?? []) {
+            const node = folder as DriveFolderPolicyNode;
+            folderNodes.set(node.id, node);
+            if (node.parent_id && !folderNodes.has(node.parent_id)) unseenParents.add(node.parent_id);
+          }
+          nextFolderIds = Array.from(unseenParents);
+        }
+
+        if (cancelled) return;
+        setDriveFolderPolicies(Array.from(folderNodes.values()));
         setLegacyDocuments((legacyResult.data ?? []) as LegacyDriveDocument[]);
 
         const rows = [
@@ -364,7 +458,7 @@ export default function CreatorChannelMaterialLibrary({
 
         const { data: assets, error: assetsError } = await supabase
           .from("creator_content_assets")
-          .select("content_id,original_filename,mime_type,created_at")
+          .select("content_id,object_path,original_filename,mime_type,created_at")
           .eq("owner_id", userData.user.id)
           .eq("asset_type", "material_file")
           .eq("upload_status", "uploaded")
@@ -374,10 +468,27 @@ export default function CreatorChannelMaterialLibrary({
         if (assetsError) throw assetsError;
         if (cancelled) return;
 
-        const assetByContentId = new Map<string, { original_filename: string; mime_type: string }>();
+        const pdfAssetPaths = Array.from(new Set(
+          (assets ?? [])
+            .filter((asset) => asset.mime_type === "application/pdf" && Boolean(asset.object_path))
+            .map((asset) => asset.object_path),
+        ));
+        const { data: signedPdfAssets, error: signedPdfError } = pdfAssetPaths.length
+          ? await supabase.storage.from("creator-content").createSignedUrls(pdfAssetPaths, 60 * 60)
+          : { data: [], error: null };
+        if (signedPdfError) throw signedPdfError;
+
+        const signedPdfUrlByPath = new Map<string, string>();
+        (signedPdfAssets ?? []).forEach((asset, index) => {
+          const objectPath = asset.path || pdfAssetPaths[index];
+          if (objectPath && asset.signedUrl) signedPdfUrlByPath.set(objectPath, asset.signedUrl);
+        });
+
+        const assetByContentId = new Map<string, { object_path: string; original_filename: string; mime_type: string }>();
         for (const asset of assets ?? []) {
           if (!assetByContentId.has(asset.content_id)) {
             assetByContentId.set(asset.content_id, {
+              object_path: asset.object_path,
               original_filename: asset.original_filename,
               mime_type: asset.mime_type,
             });
@@ -394,6 +505,7 @@ export default function CreatorChannelMaterialLibrary({
             material_type: row.material_type || "Documento",
             original_filename: asset.original_filename,
             mime_type: asset.mime_type,
+            previewUrl: asset.mime_type === "application/pdf" ? signedPdfUrlByPath.get(asset.object_path) ?? null : null,
           }];
         });
 
@@ -406,6 +518,7 @@ export default function CreatorChannelMaterialLibrary({
           console.error("[CreatorChannelMaterialLibrary] Could not load published documents.", error);
           setLoadError(error instanceof Error ? error.message : "No se pudieron cargar los documentos.");
           setLegacyDocuments([]);
+          setDriveFolderPolicies([]);
           setFreeMaterials([]);
           setPremiumMaterials([]);
         }
@@ -419,6 +532,25 @@ export default function CreatorChannelMaterialLibrary({
       cancelled = true;
     };
   }, [refreshVersion]);
+
+  const foldersById = useMemo(
+    () => new Map(driveFolderPolicies.map((folder) => [folder.id, folder])),
+    [driveFolderPolicies],
+  );
+
+  const driveDocumentsByAccess = useMemo(() => {
+    const groups: Record<DriveFolderAccessPolicy, LegacyDriveDocument[]> = {
+      professor_only: [],
+      paid_students: [],
+      all_students: [],
+    };
+
+    legacyDocuments.forEach((file) => {
+      groups[resolveEffectiveDriveAccess(file, foldersById)].push(file);
+    });
+
+    return groups;
+  }, [legacyDocuments, foldersById]);
 
   const toggleLegacyMenu = (itemId: string) => {
     setMenuOpenFor((current) => current === itemId ? null : itemId);
@@ -593,11 +725,48 @@ export default function CreatorChannelMaterialLibrary({
           </div>
         ) : (
           <>
-            {legacyDocuments.length > 0 && (
-              <LegacyDocumentsCarousel items={legacyDocuments} onOpen={openLegacyDocument} openingFileId={openingFileId} menuOpenFor={menuOpenFor} onToggleMenu={toggleLegacyMenu} onEdit={startEditingLegacyDocument} onSecurity={openLegacyDocumentSecurity} onDelete={(item) => { setMenuOpenFor(null); setDeleteTarget(item); }} />
+            {driveDocumentsByAccess.professor_only.length > 0 && (
+              <LegacyDocumentsCarousel
+                items={driveDocumentsByAccess.professor_only}
+                label="Pendientes de publicación"
+                description="Archivos que ya habías subido antes. Se conservan aquí hasta que decidas publicarlos como Gratis o Premium."
+                onOpen={openLegacyDocument}
+                openingFileId={openingFileId}
+                menuOpenFor={menuOpenFor}
+                onToggleMenu={toggleLegacyMenu}
+                onEdit={startEditingLegacyDocument}
+                onSecurity={openLegacyDocumentSecurity}
+                onDelete={(item) => { setMenuOpenFor(null); setDeleteTarget(item); }}
+              />
             )}
             <MaterialCarousel label="Gratuitos" items={freeMaterials} />
+            {driveDocumentsByAccess.all_students.length > 0 && (
+              <LegacyDocumentsCarousel
+                items={driveDocumentsByAccess.all_students}
+                showHeading={false}
+                onOpen={openLegacyDocument}
+                openingFileId={openingFileId}
+                menuOpenFor={menuOpenFor}
+                onToggleMenu={toggleLegacyMenu}
+                onEdit={startEditingLegacyDocument}
+                onSecurity={openLegacyDocumentSecurity}
+                onDelete={(item) => { setMenuOpenFor(null); setDeleteTarget(item); }}
+              />
+            )}
             <MaterialCarousel label="Premium" items={premiumMaterials} />
+            {driveDocumentsByAccess.paid_students.length > 0 && (
+              <LegacyDocumentsCarousel
+                items={driveDocumentsByAccess.paid_students}
+                showHeading={false}
+                onOpen={openLegacyDocument}
+                openingFileId={openingFileId}
+                menuOpenFor={menuOpenFor}
+                onToggleMenu={toggleLegacyMenu}
+                onEdit={startEditingLegacyDocument}
+                onSecurity={openLegacyDocumentSecurity}
+                onDelete={(item) => { setMenuOpenFor(null); setDeleteTarget(item); }}
+              />
+            )}
             {!loadError && legacyDocuments.length === 0 && freeMaterials.length === 0 && premiumMaterials.length === 0 && (
               <div className="flex min-h-[180px] flex-col items-center justify-center px-5 text-center">
                 <FileText className="h-10 w-10 text-[#656565]" strokeWidth={1.4} />

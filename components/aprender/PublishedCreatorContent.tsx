@@ -111,6 +111,7 @@ function CreatorVideoPlayer({
   const draggingRef = useRef(false);
   const [playing, setPlaying] = useState(false);
   const [isBuffering, setIsBuffering] = useState(true);
+  const hasStartedPlaybackRef = useRef(false);
   const autoPlayAttemptedRef = useRef(false);
   const [currentTime, setCurrentTime] = useState(0);
   const [duration, setDuration] = useState(0);
@@ -131,6 +132,7 @@ function CreatorVideoPlayer({
 
   useEffect(() => {
     autoPlayAttemptedRef.current = false;
+    hasStartedPlaybackRef.current = false;
     setPlaying(false);
     setIsBuffering(true);
   }, [src]);
@@ -294,20 +296,34 @@ function CreatorVideoPlayer({
         onLoadedMetadata={(event) => setDuration(Number.isFinite(event.currentTarget.duration) ? event.currentTarget.duration : 0)}
         onDurationChange={(event) => setDuration(Number.isFinite(event.currentTarget.duration) ? event.currentTarget.duration : 0)}
         onCanPlay={(event) => {
+          const video = event.currentTarget;
           if (!autoPlay) {
             setIsBuffering(false);
             return;
           }
           if (autoPlayAttemptedRef.current) return;
           autoPlayAttemptedRef.current = true;
-          void event.currentTarget.play().catch(() => {
-            setPlaying(false);
-            setIsBuffering(false);
+          void video.play().catch(async () => {
+            // Browser autoplay policies may reject playback with sound. Retry muted
+            // so opening the video still starts the lesson without a second click.
+            try {
+              video.muted = true;
+              setMuted(true);
+              await video.play();
+            } catch {
+              setPlaying(false);
+              setIsBuffering(false);
+            }
           });
         }}
-        onWaiting={() => setIsBuffering(true)}
-        onStalled={() => setIsBuffering(true)}
+        onWaiting={() => {
+          if (!hasStartedPlaybackRef.current) setIsBuffering(true);
+        }}
+        onStalled={() => {
+          if (!hasStartedPlaybackRef.current) setIsBuffering(true);
+        }}
         onPlaying={() => {
+          hasStartedPlaybackRef.current = true;
           setPlaying(true);
           setIsBuffering(false);
         }}

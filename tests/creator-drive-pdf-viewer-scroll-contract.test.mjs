@@ -63,7 +63,7 @@ test("el lápiz, resaltador amarillo y borrador viven centrados junto a la naveg
   assert.match(viewer, /color: kind === "highlighter" \? HIGHLIGHTER_COLOR : selectedColor/);
   assert.match(viewer, /aria-label="Borrador: grosor"/);
   assert.match(viewer, /aria-label="Grosor del borrador"/);
-  assert.match(viewer, /min=\\{4\\} max=\\{36\\} step=\\{2\\}/);
+  assert.match(viewer, /min=\{4\} max=\{36\} step=\{2\}/);
   assert.match(viewer, /const \[eraserSize, setEraserSize\] = useState\(8\)/);
   assert.match(viewer, /const radiusPx = eraserSize \/ 2/);
   assert.match(viewer, /annotationDistancePx\(point, annotation, pageSize\.width, pageSize\.height\)/);

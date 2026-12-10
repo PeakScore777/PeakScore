@@ -183,6 +183,11 @@ test("el canal muestra contenido y portadas reales de documentos del Drive en Ma
   assert.doesNotMatch(videos, /Los materiales públicos aparecerán aquí/);
   assert.doesNotMatch(videos, /get_creator_content_public_metrics/);
   assert.match(videos, /cacheGeneratedThumbnail/);
+  assert.match(videos, /async function createVideoPoster\(videoUrl: string, signal: AbortSignal\): Promise<Blob>/);
+  assert.match(videos, /async function cacheGeneratedThumbnail\(item: ChannelItem, posterBlob: Blob\)/);
+  assert.match(videos, /new File\(\[posterBlob\]/);
+  assert.match(videos, /cacheGeneratedThumbnail\(item, posterBlob\)/);
+  assert.doesNotMatch(videos, /fetch\(posterUrl\)/);
   assert.match(videos, /view_count: 0/);
   assert.match(videos, /\/explorador\//);
   assert.match(videos, /\.eq\("access_type", accessType\)/);

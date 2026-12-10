@@ -190,6 +190,15 @@ test("Administrar material usa la biblioteca de canal, no el Drive", () => {
   assert.ok(materialLibrary.includes("Pendientes de publicación"));
   assert.ok(materialLibrary.includes("setLegacyDocuments((legacyResult.data ?? []) as LegacyDriveDocument[])"));
   assert.ok(materialLibrary.includes("createSignedUrl(item.object_path, 5 * 60)"));
+  assert.ok(materialLibrary.includes("aria-label={`Opciones de ${item.original_filename}`}"));
+  assert.ok(materialLibrary.includes("<MoreVertical className=\"h-5 w-5\" />"));
+  assert.ok(materialLibrary.includes("role=\"menuitem\""));
+  assert.ok(materialLibrary.includes("> Editar"));
+  assert.ok(materialLibrary.includes("> Eliminar"));
+  assert.ok(materialLibrary.includes('update({ original_filename: nextFilename, updated_at: new Date().toISOString() })'));
+  assert.ok(materialLibrary.includes('storage.remove([deleteTarget.object_path])'));
+  assert.ok(materialLibrary.includes('.from("creator_drive_files")'));
+  assert.ok(materialLibrary.includes('role="alertdialog"'));
   assert.ok(materialLibrary.includes("Gratuitos"));
   assert.ok(materialLibrary.includes("Premium"));
   assert.ok(materialLibrary.includes("freeMaterials"));

@@ -1475,7 +1475,7 @@ export default function CreatorChannelVideos({
 
               {(documents.length > 0 || freePublishedMaterials.length > 0) && (
                 <section aria-label="Material gratuito">
-                  <h2 className="relative top-[68px] mb-4 text-base font-extrabold text-[#eef2ee]">Gratuitos</h2>
+                  <h2 style={{ transform: "translateY(78px)" }} className="mb-4 text-base font-extrabold text-[#eef2ee]">Gratuitos</h2>
                   <ChannelCarousel
                     label="Material gratuito"
                     hasMore={materialPageCount > materialPage || freePublishedMaterialPageCount > freePublishedMaterialPage}
@@ -1507,7 +1507,7 @@ export default function CreatorChannelVideos({
 
               {premiumMaterials.length > 0 && (
                 <section aria-label="Material Premium">
-                  <h2 className="relative top-[68px] mb-4 text-base font-extrabold text-[#eef2ee]">Premium</h2>
+                  <h2 style={{ transform: "translateY(78px)" }} className="mb-4 text-base font-extrabold text-[#eef2ee]">Premium</h2>
                   <ChannelCarousel
                     label="Material Premium"
                     hasMore={premiumMaterialPageCount > premiumMaterialPage}

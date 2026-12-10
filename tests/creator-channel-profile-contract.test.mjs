@@ -10,6 +10,7 @@ const materialLibrary = read("../components/creator/CreatorChannelMaterialLibrar
 const pdfThumbnail = read("../components/creator/CreatorPdfThumbnail.tsx");
 const page = read("../app/profesor/page.tsx");
 const explorerContentPage = read("../app/explorador/[id]/page.tsx");
+const premiumContentGate = read("../components/aprender/PremiumCreatorContentGate.tsx");
 const assetRoute = read("../app/api/profile/assets/route.ts");
 const sanitizer = read("../lib/security/sanitize-raster-image.ts");
 const manager = read("../components/creator/CreatorChannelContent.tsx");
@@ -462,6 +463,25 @@ test("las acciones de Creator usan nombres claros para crear y publicar vídeos"
   assert.ok(wizard.includes('const COURSE_STEPS = ["Archivo", "Información", "Revisión", "Publicación"] as const;'));
   assert.ok(wizard.includes('{documentMode ? "Revisión" : contentType === "course" ? "Revisión" : "Comprobaciones"}'));
   assert.ok(wizard.includes('const MATERIAL_STEPS = ["Archivo", "Detalles", "Material", "Comprobaciones", "Visibilidad"] as const;'));
+});
+
+test("los vídeos Premium abren una pantalla segura de acceso sin exponer el vídeo", () => {
+  assert.match(explorerContentPage, /\.select\("id,owner_id,content_type,publication_status,access_type,visibility"\)/);
+  assert.match(explorerContentPage, /if \(contentAccess\.access_type === "premium"\)/);
+  assert.match(explorerContentPage, /contentAccess\.publication_status !== "published"/);
+  assert.match(explorerContentPage, /contentAccess\.visibility !== "public"/);
+  assert.match(explorerContentPage, /\.select\("id,owner_id,subject,creator_name,premium_preview_path"\)/);
+  assert.match(explorerContentPage, /<PremiumCreatorContentGate/);
+  assert.match(explorerContentPage, /creator-public-thumbnails/);
+  assert.doesNotMatch(explorerContentPage.slice(explorerContentPage.indexOf("if (contentAccess.access_type === \"premium\")"), explorerContentPage.indexOf("const { data: content, error: contentError }")), /creator_content_chapters|course_video|signedUrl/);
+  assert.match(premiumContentGate, /Este video es exclusivo para usuarios Premium/);
+  assert.match(premiumContentGate, /Obtener Premium/);
+  assert.match(premiumContentGate, /href="\/precios"/);
+  assert.match(premiumContentGate, /Contenido Premium/);
+  assert.match(premiumContentGate, /ps-premium-chroma/);
+  assert.match(premiumContentGate, /ps-premium-gold-outline/);
+  assert.match(premiumContentGate, /mask-composite: exclude/);
+  assert.doesNotMatch(premiumContentGate, /Crown|LockKeyhole|Candado|Corona/);
 });
 
 test("Creator Premium sections only render when their own content exists", () => {

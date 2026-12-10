@@ -103,7 +103,8 @@ function CreatorSubjectDropdown({ id, value, options, onChange, disabled = false
           onKeyDown={(event) => {
             if (event.key === "ArrowDown" || event.key === "ArrowUp") {
               event.preventDefault();
-              const current = options.indexOf(value);
+              const focusedValue = (document.activeElement as HTMLButtonElement | null)?.dataset.value;
+              const current = Math.max(0, options.indexOf(focusedValue || value));
               const next = (current + (event.key === "ArrowDown" ? 1 : -1) + options.length) % options.length;
               focusOption(next);
             } else if (event.key === "Home" || event.key === "End") {

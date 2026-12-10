@@ -1007,8 +1007,8 @@ export default function OmegaXStuddyClass({
       // organ, a cell) gets a generated illustration in the first block, and
       // again after three blocks without one.
       // Only a block that really taught something can need a drawing, and the
-      // class adds at most four illustrations on its own (never in a loop).
-      if ((event === "start" || event === "continue") && delivered > 0 && !visualDelivered && autoImagesRef.current < 4 && !imagesExhaustedRef.current && generation === generationRef.current) {
+      // class adds at most two illustrations on its own; useful explicit requests still work.
+      if ((event === "start" || event === "continue") && delivered > 0 && !visualDelivered && autoImagesRef.current < 2 && !imagesExhaustedRef.current && generation === generationRef.current) {
         blocksWithoutImageRef.current += 1;
         // Decided by what the board really holds: a painted image (loading or
         // shown) or a schematic already drawn for this topic counts.
@@ -1140,6 +1140,13 @@ export default function OmegaXStuddyClass({
     generationRef.current += 1;
     requestRef.current?.abort();
     queueRef.current = [];
+    for (const [id, prepared] of imagePreparationsRef.current) {
+      if (prepared.visible || elementsRef.current.some((element) => element.id === id)) continue;
+      prepared.controller.abort();
+      if (prepared.imagePath) URL.revokeObjectURL(prepared.imagePath);
+      imageAbortsRef.current.delete(prepared.controller);
+      imagePreparationsRef.current.delete(id);
+    }
     clearAnswerTimer();
     stopSpeech();
     setStatus("Te escucho…");

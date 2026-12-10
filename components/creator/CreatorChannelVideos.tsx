@@ -1022,7 +1022,6 @@ export default function CreatorChannelVideos({
   const [activeDocument, setActiveDocument] = useState<ChannelDocument | null>(null);
   const closeActiveDocument = useCallback(() => setActiveDocument(null), []);
   useEffect(() => {
-    if (!managementMode) return;
     const refreshMaterials = () => {
       setMaterialRefreshKey((value) => value + 1);
       setMaterialPage(1);
@@ -1037,7 +1036,7 @@ export default function CreatorChannelVideos({
     };
     window.addEventListener("peakscore:creator-materials-refresh", refreshMaterials);
     return () => window.removeEventListener("peakscore:creator-materials-refresh", refreshMaterials);
-  }, [managementMode]);
+  }, []);
 
   const documentViewerScrollRef = useRef<HTMLDivElement>(null);
   const viewerCloseRequestRef = useRef<(() => void) | null>(null);

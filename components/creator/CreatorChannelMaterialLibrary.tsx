@@ -555,6 +555,30 @@ export default function CreatorChannelMaterialLibrary({
           if (objectPath && asset.signedUrl) signedPdfUrlByPath.set(objectPath, asset.signedUrl);
         });
 
+        // Bulk signing can return per-file errors without failing the whole request.
+        // Retry only missing URLs individually so one document never loses its preview.
+        const missingPdfPaths = pdfAssetPaths.filter((path) => !signedPdfUrlByPath.has(path));
+        if (missingPdfPaths.length > 0) {
+          const retryResults = await Promise.all(
+            missingPdfPaths.map(async (path) => {
+              const { data, error } = await supabase.storage
+                .from("creator-content")
+                .createSignedUrl(path, 60 * 60);
+              if (error || !data?.signedUrl) {
+                console.warn("[CreatorChannelMaterialLibrary] Could not sign PDF preview URL.", {
+                  path,
+                  error,
+                });
+                return null;
+              }
+              return { path, signedUrl: data.signedUrl };
+            }),
+          );
+          retryResults.forEach((result) => {
+            if (result) signedPdfUrlByPath.set(result.path, result.signedUrl);
+          });
+        }
+
         const assetByContentId = new Map<string, { object_path: string; original_filename: string; mime_type: string }>();
         for (const asset of assets ?? []) {
           if (!assetByContentId.has(asset.content_id)) {

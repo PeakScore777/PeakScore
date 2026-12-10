@@ -186,7 +186,7 @@ function ChannelCarousel({
         role="region"
         aria-label={label}
         onScroll={updateArrows}
-        className="flex flex-nowrap snap-x snap-mandatory gap-3 overflow-x-auto scroll-smooth pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+        className="flex snap-x snap-mandatory gap-3 overflow-x-auto scroll-smooth pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
       >
         {children}
       </div>
@@ -1488,22 +1488,6 @@ export default function CreatorChannelVideos({
     [documents],
   );
 
-  // Drive uploads and already-published materials share one carousel per access tier.
-  const freeMaterialCards = useMemo(
-    () => [
-      ...freeDriveDocuments.map((file) => ({ id: "drive:" + file.id, kind: "drive" as const, file })),
-      ...freePublishedMaterials.map((item) => ({ id: "published:" + item.id, kind: "published" as const, item })),
-    ],
-    [freeDriveDocuments, freePublishedMaterials],
-  );
-  const premiumMaterialCards = useMemo(
-    () => [
-      ...premiumDriveDocuments.map((file) => ({ id: "drive:" + file.id, kind: "drive" as const, file })),
-      ...premiumMaterials.map((item) => ({ id: "published:" + item.id, kind: "published" as const, item })),
-    ],
-    [premiumDriveDocuments, premiumMaterials],
-  );
-
   const visibleItems = useMemo(() => items.slice().sort((a, b) =>
     new Date(b.published_at ?? b.created_at).getTime()
       - new Date(a.published_at ?? a.created_at).getTime(),
@@ -1594,11 +1578,14 @@ export default function CreatorChannelVideos({
                       }
                     }}
                   >
-                    {freeMaterialCards.map((entry) => (
-                      <div key={entry.id} className="w-[calc((100%_-_12px)_/_2)] flex-none snap-start sm:w-[calc((100%_-_24px)_/_3)] lg:w-[calc((100%_-_36px)_/_4)] xl:w-[calc((100%_-_48px)_/_5)]">
-                        {entry.kind === "drive"
-                          ? <PdfDocumentCover file={entry.file} onOpen={() => setActiveDocument(entry.file)} />
-                          : <ChannelPublishedMaterialCard item={entry.item} />}
+                    {freeDriveDocuments.map((file) => (
+                      <div key={file.id} className="w-[calc((100%_-_12px)_/_2)] shrink-0 snap-start sm:w-[calc((100%_-_24px)_/_3)] lg:w-[calc((100%_-_36px)_/_4)] xl:w-[calc((100%_-_48px)_/_5)]">
+                        <PdfDocumentCover file={file} onOpen={() => setActiveDocument(file)} />
+                      </div>
+                    ))}
+                    {freePublishedMaterials.map((item) => (
+                      <div key={item.id} className="w-[calc((100%_-_12px)_/_2)] shrink-0 snap-start sm:w-[calc((100%_-_24px)_/_3)] lg:w-[calc((100%_-_36px)_/_4)] xl:w-[calc((100%_-_48px)_/_5)]">
+                        <ChannelPublishedMaterialCard item={item} />
                       </div>
                     ))}
                   </ChannelCarousel>
@@ -1624,11 +1611,14 @@ export default function CreatorChannelVideos({
                       }
                     }}
                   >
-                    {premiumMaterialCards.map((entry) => (
-                      <div key={entry.id} className="w-[calc((100%_-_12px)_/_2)] flex-none snap-start sm:w-[calc((100%_-_24px)_/_3)] lg:w-[calc((100%_-_36px)_/_4)] xl:w-[calc((100%_-_48px)_/_5)]">
-                        {entry.kind === "drive"
-                          ? <PdfDocumentCover file={entry.file} onOpen={() => setActiveDocument(entry.file)} />
-                          : <ChannelPublishedMaterialCard item={entry.item} />}
+                    {premiumDriveDocuments.map((file) => (
+                      <div key={file.id} className="w-[calc((100%_-_12px)_/_2)] shrink-0 snap-start sm:w-[calc((100%_-_24px)_/_3)] lg:w-[calc((100%_-_36px)_/_4)] xl:w-[calc((100%_-_48px)_/_5)]">
+                        <PdfDocumentCover file={file} onOpen={() => setActiveDocument(file)} />
+                      </div>
+                    ))}
+                    {premiumMaterials.map((item) => (
+                      <div key={item.id} className="w-[calc((100%_-_12px)_/_2)] shrink-0 snap-start sm:w-[calc((100%_-_24px)_/_3)] lg:w-[calc((100%_-_36px)_/_4)] xl:w-[calc((100%_-_48px)_/_5)]">
+                        <ChannelPublishedMaterialCard item={item} />
                       </div>
                     ))}
                   </ChannelCarousel>

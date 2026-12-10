@@ -75,7 +75,7 @@ testCase("publication editor changes Gratis and Premium through an owner-checked
   assert.match(publicationEditor, /aria-checked=\{accessType === "free"\}/);
   assert.match(publicationEditor, /aria-checked=\{accessType === "premium"\}/);
   assert.match(publicationEditor, /bg-\[#050505\]/);
-  assert.match(publicationEditor, /backgroundColor: "#fbfbfa"/);
+  assert.match(publicationEditor, /bg-\[#fbfbfa\]/);
   assert.match(publicationEditor, /creator-premium-word/);
   assert.match(publicationEditor, /supabase\.rpc\("update_creator_publication_details"/);
   assert.match(accessEditorMigration, /create or replace function private\.update_creator_publication_details/);
@@ -94,7 +94,7 @@ testCase("publication editor uses one visibility-style access menu and removes t
   assert.match(publicationEditor, /label: "Premium"/);
   assert.doesNotMatch(publicationEditor, /role="radiogroup" aria-label="Acceso para estudiantes" className="grid grid-cols-2/);
   assert.match(publicationEditor, /setAccessMenuOpen\(false\)/);
-  assert.match(publicationEditor, /className="creator-premium-access/);
+  assert.match(publicationEditor, /isPremiumOption/);
   assert.match(publicationEditor, /creator-premium-word/);
   const saveButtonStart = publicationEditor.indexOf('onClick={() => void saveChanges()}');
   const saveButtonEnd = publicationEditor.indexOf("</button>", saveButtonStart);

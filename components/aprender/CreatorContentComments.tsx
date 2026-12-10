@@ -270,15 +270,24 @@ export default function CreatorContentComments({
   }, [loadComments]);
 
   useEffect(() => {
-    const channel = supabase
-      .channel("creator-content:" + contentId)
-      .on("broadcast", { event: "comments_updated" }, () => {
-        void loadComments(false);
-      })
-      .subscribe();
+    let disposed = false;
+    let channel: ReturnType<typeof supabase.channel> | null = null;
+
+    void supabase.realtime.setAuth().then(() => {
+      if (disposed) return;
+      channel = supabase
+        .channel("creator-content:" + contentId, { config: { private: true } })
+        .on("broadcast", { event: "comments_updated" }, () => {
+          void loadComments(false);
+        })
+        .subscribe();
+    }).catch((realtimeError) => {
+      console.warn("[CreatorContentComments] Could not authorize realtime channel.", realtimeError);
+    });
 
     return () => {
-      void supabase.removeChannel(channel);
+      disposed = true;
+      if (channel) void supabase.removeChannel(channel);
     };
   }, [contentId, loadComments]);
 

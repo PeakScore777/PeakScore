@@ -45,7 +45,10 @@ function AnimatedNumber({ value, className = "" }: AnimatedNumberProps) {
     return <span className={"tabular-nums " + className}>{frame.current}</span>;
   }
 
-  const previousDigits = Array.from(frame.previous).filter((character) => /\d/.test(character)).reverse().map(Number);
+  const previousDigits = Array.from(frame.previous)
+    .filter((character) => /\d/.test(character))
+    .reverse()
+    .map(Number);
   const characters = Array.from(frame.current);
   const previousByPosition = new Map<number, number>();
   let digitOrdinal = 0;
@@ -62,7 +65,13 @@ function AnimatedNumber({ value, className = "" }: AnimatedNumberProps) {
   let currentDigitOrdinal = 0;
 
   return (
-    <span className={"inline-flex items-baseline whitespace-nowrap tabular-nums " + className} aria-label={frame.current} aria-live="polite" aria-atomic="true">
+    <span
+      className={"tabular-nums " + className}
+      aria-label={frame.current}
+      aria-live="polite"
+      aria-atomic="true"
+      style={{ fontVariantNumeric: "tabular-nums", lineHeight: "inherit" }}
+    >
       {characters.map((character, index) => {
         if (!/\d/.test(character)) {
           return <span aria-hidden="true" key={"separator-" + index}>{character}</span>;
@@ -71,23 +80,52 @@ function AnimatedNumber({ value, className = "" }: AnimatedNumberProps) {
         const ordinal = currentDigitOrdinal++;
         const from = previousByPosition.get(index) ?? (Number(character) + 9) % 10;
         const to = Number(character);
-        if (from === to) return <span aria-hidden="true" key={"static-" + index}>{character}</span>;
+        if (from === to) {
+          return <span aria-hidden="true" key={"static-" + index}>{character}</span>;
+        }
 
         const distance = direction === 1 ? (to - from + 10) % 10 : (from - to + 10) % 10;
         const steps = distance === 0 ? 0 : 10 + distance;
-        const reel = Array.from({ length: steps + 1 }, (_, step) => (from + step * direction + 20) % 10);
+        const reel = Array.from(
+          { length: steps + 1 },
+          (_, step) => (from + step * direction + 20) % 10,
+        );
 
         return (
-          <span aria-hidden="true" key={"reel-" + frame.revision + "-" + index} className="relative inline-flex shrink-0 items-center justify-center overflow-hidden align-middle" style={{ width: "0.62em", height: "1.2em", lineHeight: "1.2em", verticalAlign: "middle" }}>
+          <span
+            aria-hidden="true"
+            key={"reel-" + frame.revision + "-" + index}
+            className="relative inline-block align-baseline overflow-hidden"
+            style={{
+              width: "0.62em",
+              height: "1em",
+              lineHeight: "1em",
+              verticalAlign: "baseline",
+              fontSize: "1em",
+            }}
+          >
             <motion.span
               initial={{ y: 0 }}
-              animate={{ y: direction === 1 ? "-" + steps * 1.2 + "em" : steps * 1.2 + "em" }}
-              transition={{ duration: 0.62 + Math.min(distance, 5) * 0.035, delay: Math.min(0.14, ordinal * 0.026), ease: [0.12, 0.82, 0.16, 1] }}
+              animate={{ y: direction === 1 ? "-" + steps + "em" : steps + "em" }}
+              transition={{
+                duration: 0.62 + Math.min(distance, 5) * 0.035,
+                delay: Math.min(0.14, ordinal * 0.026),
+                ease: [0.12, 0.82, 0.16, 1],
+              }}
               className="absolute left-0 top-0 flex flex-col"
-              style={{ willChange: "transform" }}
+              style={{ willChange: "transform", lineHeight: "1em" }}
             >
               {reel.map((digit, reelIndex) => (
-                <span key={reelIndex} className="flex shrink-0 items-center justify-center" style={{ width: "0.62em", height: "1.2em", lineHeight: "1.2em" }}>
+                <span
+                  key={reelIndex}
+                  className="block shrink-0 text-center"
+                  style={{
+                    width: "0.62em",
+                    height: "1em",
+                    lineHeight: "1em",
+                    fontSize: "1em",
+                  }}
+                >
                   {digit}
                 </span>
               ))}

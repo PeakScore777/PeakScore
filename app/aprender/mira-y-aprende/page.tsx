@@ -3,7 +3,6 @@ import { createClient } from "@/lib/supabase/server";
 import { LearningExplorerSection } from "@/components/aprender/LearningCatalog";
 
 export const metadata = {
-  title: "Mira y aprende | PeakScore",
   title: "Explorador | PeakScore",
   description: "Explora videos educativos gratuitos para preparar el examen Saber 11.",
 };

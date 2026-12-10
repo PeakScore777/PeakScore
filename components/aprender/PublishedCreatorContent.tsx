@@ -1045,7 +1045,13 @@ export default function PublishedCreatorContent({
       }
 
       const result = data && typeof data === "object"
-        ? data as { counted_now?: boolean; expired?: boolean; view_count?: number }
+        ? data as {
+            counted_now?: boolean;
+            already_counted?: boolean;
+            daily_limit_reached?: boolean;
+            expired?: boolean;
+            view_count?: number;
+          }
         : {};
 
       if (result.expired) {
@@ -1055,11 +1061,11 @@ export default function PublishedCreatorContent({
         return;
       }
 
-      if (result.counted_now) {
+      if (result.counted_now || result.already_counted || result.daily_limit_reached) {
         viewCountedRef.current = true;
-        if (typeof result.view_count === "number" && Number.isFinite(result.view_count)) {
-          setViewCount(result.view_count);
-        }
+      }
+      if (typeof result.view_count === "number" && Number.isFinite(result.view_count)) {
+        setViewCount(result.view_count);
       }
     } finally {
       viewHeartbeatInFlightRef.current = false;

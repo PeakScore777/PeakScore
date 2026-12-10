@@ -607,8 +607,8 @@ export default function CreatorChannelContent({ initialFilter = "all" }: { initi
                             <p className="mt-1 truncate text-[10px] text-[#8e9891]">{item.content_type === "course" ? item.course_name || "Curso en vídeo" : item.material_type || "Material ICFES"}</p>
                             <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1">
                               {item.publication_status === "published" && (
-                                <Link href={"/explorador/" + item.id} className="inline-flex items-center gap-1 text-[10px] font-semibold text-[#a8cdb1] hover:text-white">
-                                  Ver publicación <ArrowRight className="h-3 w-3" />
+                                <Link href={"/explorador/" + item.id} className="inline-flex items-center text-[10px] font-semibold text-white transition-colors hover:text-white/80">
+                                  Ver publicación
                                 </Link>
                               )}
                               <button
@@ -617,12 +617,13 @@ export default function CreatorChannelContent({ initialFilter = "all" }: { initi
                                 disabled={openingEditorId !== null}
                                 aria-label={"Editar " + item.title}
                                 title="Editar publicación"
-                                className="inline-flex items-center gap-1 text-[10px] font-semibold text-[#d4dbd5] transition-colors hover:text-white disabled:cursor-wait disabled:opacity-50"
+                                aria-label={"Editar " + item.title}
+                                title="Editar publicación"
+                                className="inline-flex items-center text-white transition-colors hover:text-white/80 disabled:cursor-wait disabled:opacity-50"
                               >
                                 {openingEditorId === item.id
-                                  ? <LoaderCircle className="h-3 w-3 animate-spin" />
-                                  : <Pencil className="h-3 w-3" />}
-                                Editar
+                                  ? <LoaderCircle className="h-3.5 w-3.5 animate-spin" />
+                                  : <Pencil className="h-3.5 w-3.5" />}
                               </button>
                               <button
                                 type="button"
@@ -633,11 +634,10 @@ export default function CreatorChannelContent({ initialFilter = "all" }: { initi
                                   ? "Los comentarios están disponibles para vídeos"
                                   : item.publication_status !== "published" || item.access_type !== "free" || item.visibility === "private"
                                     ? "Los comentarios estarán disponibles cuando el vídeo esté publicado, sea gratuito y visible"
-                                    : "Ver comentarios"}
-                                className="inline-flex items-center gap-1 text-[10px] font-semibold text-[#d4dbd5] transition-colors hover:text-white disabled:cursor-not-allowed disabled:opacity-35"
+                                    : "Comentarios"}
+                                className="inline-flex items-center text-white transition-colors hover:text-white/80 disabled:cursor-not-allowed disabled:opacity-35"
                               >
-                                <MessageCircle className="h-3 w-3" />
-                                Comentarios
+                                <MessageCircle className="h-3.5 w-3.5" />
                               </button>
                             </div>
                           </div>

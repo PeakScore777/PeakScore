@@ -1937,7 +1937,7 @@ export default function CreatorChannelVideos({
               {!documentError && !freePublishedMaterialError && !premiumMaterialError && documentTotal === 0 && freePublishedMaterialTotal === 0 && premiumMaterialTotal === 0 && (
                 <div className="flex min-h-[260px] flex-col items-center justify-center px-5 text-center">
                   <h2 className="text-base font-bold text-[#e5e9e5]">Todavía no hay documentos</h2>
-                  <p className="mt-2 text-sm text-[#8d968f]">Los documentos que subas aparecerán aquí.</p>
+
                 </div>
               )}
             </div>

@@ -370,7 +370,7 @@ test("la subida de documentos tiene etapas propias y solo pide título y materia
   assert.ok(wizard.includes('documentMode ? "Materia" : "Asignatura"'));
   assert.ok(wizard.includes("{!documentMode && <div>"));
   assert.ok(wizard.includes('contentType === "material" && !documentMode && ('));
-  assert.ok(wizard.includes('documentMode ? "Revisión" : "Comprobaciones"'));
+  assert.ok(wizard.includes('documentMode ? "Revisión" : contentType === "course" ? "Revisión" : "Comprobaciones"'));
   assert.ok(wizard.includes('documentMode ? "Acceso" : "Acceso para estudiantes"'));
   assert.ok(wizard.includes('documentMode ? publicationTiming === "scheduled" ? "Programar documento" : "Publicar documento"'));
   assert.ok(wizard.includes('documentMode ? "Programar disponibilidad para estudiantes"'));

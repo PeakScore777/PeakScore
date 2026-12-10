@@ -31,7 +31,7 @@ export default function CreatorContentActions({
 }: Props) {
   const [likes, setLikes] = useState(initialLikes);
   const [dislikes, setDislikes] = useState(initialDislikes);
-  const [followers, setFollowers] = useState(initialFollowers);
+  const [, setFollowers] = useState(initialFollowers);
   const [reaction, setReaction] = useState<Reaction>(initialReaction);
   const reactionRef = useRef<Reaction>(initialReaction);
   const reactionQueueRef = useRef<Promise<void>>(Promise.resolve());

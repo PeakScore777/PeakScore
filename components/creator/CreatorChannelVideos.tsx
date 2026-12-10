@@ -88,6 +88,7 @@ type ChannelPublishedMaterial = {
   original_filename: string;
   mime_type: string;
   previewUrl: string | null;
+  view_count: number;
 };
 
 type CreatorContentAccess = "free" | "premium";
@@ -138,6 +139,30 @@ async function createCreatorPdfPreviewUrls(
     if (result) signedUrlByPath.set(result.path, result.signedUrl);
   });
   return signedUrlByPath;
+}
+
+async function loadCreatorMaterialViewCounts(contentIds: string[]): Promise<Map<string, number>> {
+  const entries = await Promise.all(
+    contentIds.map(async (contentId) => {
+      try {
+        const { data, error } = await supabase.rpc("get_creator_content_engagement", {
+          p_content_id: contentId,
+        });
+        if (error) throw error;
+        const row = Array.isArray(data) ? data[0] : data;
+        const count = Number(row?.view_count ?? 0);
+        return [contentId, Number.isFinite(count) ? Math.max(0, count) : 0] as const;
+      } catch (error) {
+        console.warn("[CreatorChannelVideos] Could not load published material view count.", {
+          contentId,
+          error,
+        });
+        return [contentId, 0] as const;
+      }
+    }),
+  );
+
+  return new Map(entries);
 }
 
 const ITEMS_PER_CAROUSEL_PAGE = 5;
@@ -1037,6 +1062,14 @@ function ChannelPublishedMaterialCard({ item }: { item: ChannelPublishedMaterial
             {item.subject} · {item.material_type}
           </span>
         </span>
+        <span
+          className="inline-flex shrink-0 items-center gap-1 text-[10px] tabular-nums text-[#aeb7b0]"
+          title={item.view_count + " vistas verificadas"}
+          aria-label={item.view_count + " vistas"}
+        >
+          <Eye className="h-3.5 w-3.5" />
+          {item.view_count}
+        </span>
       </div>
     </article>
   );
@@ -1405,7 +1438,10 @@ export default function CreatorChannelVideos({
         if (assetsError) throw assetsError;
         if (cancelled) return;
 
-        const signedPdfUrlByPath = await createCreatorPdfPreviewUrls(assets ?? []);
+        const [signedPdfUrlByPath, viewCountByContentId] = await Promise.all([
+          createCreatorPdfPreviewUrls(assets ?? []),
+          loadCreatorMaterialViewCounts(contentIds),
+        ]);
         if (cancelled) return;
 
         const assetByContentId = new Map<string, {
@@ -1434,6 +1470,7 @@ export default function CreatorChannelVideos({
             original_filename: asset.original_filename,
             mime_type: asset.mime_type,
             previewUrl: asset.mime_type === "application/pdf" ? signedPdfUrlByPath.get(asset.object_path) ?? null : null,
+            view_count: viewCountByContentId.get(row.id) ?? 0,
           }];
         });
         setFreePublishedMaterials((current) => freePublishedMaterialPage > 1
@@ -1512,7 +1549,10 @@ export default function CreatorChannelVideos({
         if (assetsError) throw assetsError;
         if (cancelled) return;
 
-        const signedPdfUrlByPath = await createCreatorPdfPreviewUrls(assets ?? []);
+        const [signedPdfUrlByPath, viewCountByContentId] = await Promise.all([
+          createCreatorPdfPreviewUrls(assets ?? []),
+          loadCreatorMaterialViewCounts(contentIds),
+        ]);
         if (cancelled) return;
 
         const assetByContentId = new Map<string, {
@@ -1541,6 +1581,7 @@ export default function CreatorChannelVideos({
             original_filename: asset.original_filename,
             mime_type: asset.mime_type,
             previewUrl: asset.mime_type === "application/pdf" ? signedPdfUrlByPath.get(asset.object_path) ?? null : null,
+            view_count: viewCountByContentId.get(row.id) ?? 0,
           }];
         });
         setPremiumMaterials((current) => premiumMaterialPage > 1 ? [...current, ...publishedMaterials.filter((item) => !current.some((existing) => existing.id === item.id))] : publishedMaterials);

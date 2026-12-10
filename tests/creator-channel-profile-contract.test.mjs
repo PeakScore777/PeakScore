@@ -182,10 +182,9 @@ test("el canal muestra contenido y portadas reales de documentos del Drive en Ma
 
 test("Administrar material usa la biblioteca de canal, no el Drive", () => {
   assert.ok(manager.includes("<CreatorChannelMaterialLibrary"));
-  assert.ok(manager.includes('initialMode="material"'));
-  assert.ok(manager.includes("managementMode"));
   assert.ok(manager.includes('onUploadDocument={() => openCreator("document")}'));
-  assert.doesNotMatch(manager, /import CreatorDrive/);
+  assert.doesNotMatch(manager, /CreatorDrive|CreatorChannelVideos/);
+  assert.doesNotMatch(materialLibrary, /CreatorDrive|creator_drive_files|uploadPdfWithProgress|XMLHttpRequest/);
   assert.ok(materialLibrary.includes("Gratuitos"));
   assert.ok(materialLibrary.includes("Premium"));
   assert.ok(materialLibrary.includes("freeMaterials"));

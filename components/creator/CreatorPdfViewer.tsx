@@ -1,26 +1,18 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { PointerEvent as ReactPointerEvent, ReactNode } from "react";
+import type { PointerEvent as ReactPointerEvent } from "react";
 import type { PDFDocumentProxy } from "pdfjs-dist";
 import {
   ChevronLeft,
   ChevronRight,
-  Copy,
-  Crop,
-  Download,
   ChevronDown,
+  Download,
   LoaderCircle,
   Minus,
   Plus,
   Redo2,
-  Save,
-  Search,
-  Share2,
-  Square,
-  StickyNote,
   Undo2,
-  X,
 } from "lucide-react";
 import { supabase } from "@/lib/supabase/browser";
 
@@ -556,12 +548,6 @@ export default function CreatorPdfViewer({
   const [annotationsDirty, setAnnotationsDirty] = useState(false);
   const [savingAnnotations, setSavingAnnotations] = useState(false);
   const [annotationStatus, setAnnotationStatus] = useState("Cargando anotaciones…");
-  const [toolStatus, setToolStatus] = useState("");
-  const [searchOpen, setSearchOpen] = useState(false);
-  const [searchQuery, setSearchQuery] = useState("");
-  const [searching, setSearching] = useState(false);
-  const [searchResults, setSearchResults] = useState<number[]>([]);
-  const [searchIndex, setSearchIndex] = useState(0);
   const viewedRef = useRef(false);
   const annotationRevisionRef = useRef(0);
   const lastAutoSaveRevisionRef = useRef(0);
@@ -750,7 +736,6 @@ export default function CreatorPdfViewer({
       if (target instanceof HTMLElement && target.closest("input, textarea, [contenteditable='true']")) return;
       setPaletteOpen(false);
       setActiveTool("move");
-      setToolStatus("Desplazamiento activado.");
     };
     window.addEventListener("keydown", handleEscape);
     return () => window.removeEventListener("keydown", handleEscape);
@@ -758,7 +743,7 @@ export default function CreatorPdfViewer({
 
   const pageScale = Math.max(0.45, Math.min(1.35, (viewportWidth - 72) / basePageWidth)) * zoom;
   const renderedPageWidth = basePageWidth * pageScale;
-  const penToolsLeft = Math.max(150, (viewportWidth - renderedPageWidth) / 2 + renderedPageWidth * 0.21);
+  const penToolsLeft = Math.max(150, (viewportWidth - renderedPageWidth) / 2 + renderedPageWidth * 0.21 + 20);
 
   const handleScroll = useCallback(() => {
     const container = scrollRootRef.current;
@@ -830,157 +815,9 @@ export default function CreatorPdfViewer({
     onViewed?.();
   }, [onViewed]);
 
-  async function searchDocument() {
-    const query = searchQuery.trim().toLocaleLowerCase("es");
-    if (!pdfDocument || !query || searching) return;
-    setSearching(true);
-    setSearchResults([]);
-    setSearchIndex(0);
-    const matches: number[] = [];
-    try {
-      for (let pageNumber = 1; pageNumber <= pdfDocument.numPages; pageNumber += 1) {
-        const page = await pdfDocument.getPage(pageNumber);
-        const textContent = await page.getTextContent();
-        const pageText = textContent.items
-          .map((item) => ("str" in item && typeof item.str === "string" ? item.str : ""))
-          .join(" ")
-          .toLocaleLowerCase("es");
-        if (pageText.includes(query)) matches.push(pageNumber);
-      }
-      setSearchResults(matches);
-      if (matches.length > 0) goToPage(matches[0]);
-      else setToolStatus("No se encontró el texto en el documento.");
-    } catch (searchError) {
-      console.warn("[CreatorPdfViewer] PDF text search failed.", searchError);
-      setToolStatus("No se pudo buscar dentro de este PDF.");
-    } finally {
-      setSearching(false);
-    }
-  }
-
-  function moveSearchResult(direction: -1 | 1) {
-    if (searchResults.length === 0) return;
-    const next = (searchIndex + direction + searchResults.length) % searchResults.length;
-    setSearchIndex(next);
-    goToPage(searchResults[next]);
-  }
-
-  async function copyDocumentLink() {
-    try {
-      await navigator.clipboard.writeText(window.location.origin + fileUrl);
-      setToolStatus("Enlace copiado.");
-    } catch {
-      setToolStatus("El navegador no permitió copiar el enlace.");
-    }
-  }
-
-  async function shareDocument() {
-    const shareData = {
-      title,
-      text: "Documento de estudio en PeakScore",
-      url: window.location.origin + fileUrl,
-    };
-    try {
-      if (navigator.share) {
-        await navigator.share(shareData);
-      } else {
-        await copyDocumentLink();
-      }
-    } catch (shareError) {
-      if (!(shareError instanceof Error && shareError.name === "AbortError")) {
-        await copyDocumentLink();
-      }
-    }
-  }
-
-  const toolButton = (
-    tool: PdfTool,
-    label: string,
-    icon: ReactNode,
-  ) => (
-    <button
-      key={tool}
-      type="button"
-      onClick={() => {
-        setActiveTool((current) => current === tool ? "move" : tool);
-        setPaletteOpen(false);
-        setToolStatus(activeTool === tool ? "Desplazamiento activado." : label + " activado.");
-      }}
-      aria-label={label}
-      aria-pressed={activeTool === tool}
-      title={label}
-      className={"inline-flex size-8 shrink-0 items-center justify-center rounded-md transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40 "
-        + (activeTool === tool ? "bg-[#515151] text-white ring-1 ring-[#a6a6a6]" : "text-[#d2d2d2] hover:bg-white/[.09] hover:text-white")}
-    >
-      {icon}
-    </button>
-  );
-
   return (
     <div className="flex min-h-full w-full flex-col bg-[#202124] text-white">
       <div className="sticky top-0 z-30 border-b border-[#444444] bg-[#292929] shadow-[0_2px_8px_rgba(0,0,0,.2)]">
-        <div className="relative flex min-h-11 flex-wrap items-center gap-1 border-b border-white/[.06] px-3 py-1">
-          {toolButton("rectangle", "Dibujar rectángulo", <Square className="h-4 w-4" />)}
-          {toolButton("note", "Añadir nota", <StickyNote className="h-4 w-4" />)}
-          {toolButton("crop", "Recortar y copiar", <Crop className="h-4 w-4" />)}
-          <span className="mx-1 h-5 w-px bg-white/15" />
-
-          <button type="button" onClick={undoAnnotation} disabled={historyIndex <= 0} aria-label="Deshacer" title="Deshacer" className="inline-flex size-8 shrink-0 items-center justify-center rounded-md text-[#d2d2d2] transition hover:bg-white/[.09] disabled:cursor-not-allowed disabled:opacity-30">
-            <Undo2 className="h-4 w-4" />
-          </button>
-          <button type="button" onClick={redoAnnotation} disabled={historyIndex >= annotationHistory.length - 1} aria-label="Rehacer" title="Rehacer" className="inline-flex size-8 shrink-0 items-center justify-center rounded-md text-[#d2d2d2] transition hover:bg-white/[.09] disabled:cursor-not-allowed disabled:opacity-30">
-            <Redo2 className="h-4 w-4" />
-          </button>
-          <span className="mx-1 hidden h-5 w-px bg-white/15 sm:block" />
-          <button type="button" onClick={() => void saveAnnotations()} disabled={!annotationsDirty || savingAnnotations || !annotationsLoaded} aria-label="Guardar anotaciones" title="Guardar anotaciones" className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-md px-2 text-[11px] font-semibold text-[#e3e3e3] transition hover:bg-white/[.09] disabled:cursor-not-allowed disabled:opacity-35">
-            {savingAnnotations ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
-            <span className="hidden md:inline">Guardar</span>
-          </button>
-          <button type="button" onClick={() => setSearchOpen((open) => !open)} aria-label="Buscar texto en el PDF" title="Buscar en documento" aria-pressed={searchOpen} className={"inline-flex size-8 shrink-0 items-center justify-center rounded-md transition hover:bg-white/[.09] " + (searchOpen ? "bg-[#515151] text-white" : "text-[#d2d2d2]")}>
-            <Search className="h-4 w-4" />
-          </button>
-          <button type="button" onClick={() => void copyDocumentLink()} aria-label="Copiar enlace del documento" title="Copiar enlace" className="inline-flex size-8 shrink-0 items-center justify-center rounded-md text-[#d2d2d2] transition hover:bg-white/[.09]">
-            <Copy className="h-4 w-4" />
-          </button>
-          <button type="button" onClick={() => void shareDocument()} aria-label="Compartir documento" title="Compartir" className="inline-flex size-8 shrink-0 items-center justify-center rounded-md text-[#d2d2d2] transition hover:bg-white/[.09]">
-            <Share2 className="h-4 w-4" />
-          </button>
-          {toolStatus && (
-            <span className="ml-auto hidden max-w-[240px] truncate text-[10px] text-[#c1c1c1] lg:block" role="status">
-              {toolStatus}
-            </span>
-          )}
-        </div>
-
-        {searchOpen && (
-          <div className="flex flex-wrap items-center gap-2 border-b border-white/[.06] px-3 py-2">
-            <input
-              type="search"
-              value={searchQuery}
-              onChange={(event) => setSearchQuery(event.target.value)}
-              onKeyDown={(event) => {
-                if (event.key === "Enter") void searchDocument();
-                if (event.key === "Escape") setSearchOpen(false);
-              }}
-              placeholder="Buscar una palabra o concepto…"
-              aria-label="Texto que deseas buscar"
-              className="h-8 min-w-[180px] flex-1 rounded-md border border-[#555555] bg-[#181818] px-3 text-xs text-white outline-none placeholder:text-[#858585] focus:border-[#b0b0b0]"
-            />
-            <button type="button" onClick={() => void searchDocument()} disabled={!searchQuery.trim() || searching} className="inline-flex h-8 items-center gap-1.5 rounded-md bg-[#4a4a4a] px-3 text-xs font-semibold text-white hover:bg-[#5c5c5c] disabled:opacity-40">
-              {searching ? <LoaderCircle className="h-3.5 w-3.5 animate-spin" /> : <Search className="h-3.5 w-3.5" />}
-              Buscar
-            </button>
-            {searchResults.length > 0 && (
-              <>
-                <span className="text-[11px] tabular-nums text-[#c9c9c9]">{searchIndex + 1} de {searchResults.length}</span>
-                <button type="button" onClick={() => moveSearchResult(-1)} aria-label="Resultado anterior" className="inline-flex size-7 items-center justify-center rounded text-white/80 hover:bg-white/10"><ChevronLeft className="h-4 w-4" /></button>
-                <button type="button" onClick={() => moveSearchResult(1)} aria-label="Resultado siguiente" className="inline-flex size-7 items-center justify-center rounded text-white/80 hover:bg-white/10"><ChevronRight className="h-4 w-4" /></button>
-              </>
-            )}
-            <button type="button" onClick={() => { setSearchOpen(false); setSearchResults([]); }} aria-label="Cerrar búsqueda" className="inline-flex size-7 items-center justify-center rounded text-white/70 hover:bg-white/10"><X className="h-4 w-4" /></button>
-          </div>
-        )}
-
         <div className="relative flex min-h-12 flex-wrap items-center gap-2 bg-[#323232] px-3 py-1">
           <div className="flex shrink-0 items-center gap-2 text-xs font-semibold text-white/90">
             <button
@@ -1023,7 +860,6 @@ export default function CreatorPdfViewer({
                 onClick={() => {
                   setActiveTool("pen");
                   setPaletteOpen((open) => !open);
-                  setToolStatus("Lápiz activado.");
                 }}
                 aria-label="Lápiz: color y tamaño"
                 aria-expanded={paletteOpen}
@@ -1077,7 +913,6 @@ export default function CreatorPdfViewer({
               onClick={() => {
                 setActiveTool((current) => current === "highlighter" ? "move" : "highlighter");
                 setPaletteOpen(false);
-                setToolStatus(activeTool === "highlighter" ? "Desplazamiento activado." : "Resaltador amarillo activado.");
               }}
               aria-label="Marcar resaltado"
               aria-pressed={activeTool === "highlighter"}
@@ -1093,7 +928,6 @@ export default function CreatorPdfViewer({
               onClick={() => {
                 setActiveTool((current) => current === "eraser" ? "move" : "eraser");
                 setPaletteOpen(false);
-                setToolStatus(activeTool === "eraser" ? "Desplazamiento activado." : "Borrador activado.");
               }}
               aria-label="Borrador"
               aria-pressed={activeTool === "eraser"}
@@ -1136,6 +970,27 @@ export default function CreatorPdfViewer({
                 <Download className="h-4 w-4" />
               </a>
             )}
+            <span className="mx-1 h-5 w-px bg-white/15" aria-hidden="true" />
+            <button
+              type="button"
+              onClick={undoAnnotation}
+              disabled={historyIndex <= 0}
+              aria-label="Deshacer"
+              title="Deshacer"
+              className="inline-flex size-8 shrink-0 items-center justify-center rounded-md text-[#d2d2d2] transition hover:bg-white/[.09] disabled:cursor-not-allowed disabled:opacity-30"
+            >
+              <Undo2 className="h-4 w-4" />
+            </button>
+            <button
+              type="button"
+              onClick={redoAnnotation}
+              disabled={historyIndex >= annotationHistory.length - 1}
+              aria-label="Rehacer"
+              title="Rehacer"
+              className="inline-flex size-8 shrink-0 items-center justify-center rounded-md text-[#d2d2d2] transition hover:bg-white/[.09] disabled:cursor-not-allowed disabled:opacity-30"
+            >
+              <Redo2 className="h-4 w-4" />
+            </button>
           </div>
         </div>
       </div>
@@ -1172,7 +1027,7 @@ export default function CreatorPdfViewer({
                 strokeWidth={strokeWidth}
                 onAnnotationCommit={addAnnotation}
                 onAnnotationErase={removeAnnotation}
-                onCropComplete={setToolStatus}
+                onCropComplete={() => undefined}
                 onPageRendered={index === 0 ? handlePageOneRendered : undefined}
               />
             ))}

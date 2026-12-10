@@ -258,6 +258,7 @@ export default function CreatorTeacherProfile({
 
   useEffect(() => {
     let cancelled = false;
+    let realtimeChannel: ReturnType<typeof supabase.channel> | null = null;
 
     const loadStats = async () => {
       try {
@@ -265,6 +266,17 @@ export default function CreatorTeacherProfile({
         if (claimsError || !claimsData?.claims?.sub) return;
 
         const userId = String(claimsData.claims.sub);
+        if (!realtimeChannel) {
+          realtimeChannel = supabase
+            .channel("creator-channel:" + userId)
+            .on("broadcast", { event: "followers_updated" }, () => {
+              void loadStats();
+            })
+            .on("broadcast", { event: "channel_stats_updated" }, () => {
+              void loadStats();
+            })
+            .subscribe();
+        }
         const [statsResult, likesResult, premiumResult] = await Promise.all([
           withTimeout(supabase.rpc("get_my_creator_dashboard_stats"), 2200, "La consulta de estadísticas tardó demasiado."),
           withTimeout(supabase.rpc("get_my_creator_likes_count"), 2200, "La consulta de me gusta tardó demasiado."),
@@ -324,6 +336,7 @@ export default function CreatorTeacherProfile({
     void loadStats();
     return () => {
       cancelled = true;
+      if (realtimeChannel) void supabase.removeChannel(realtimeChannel);
     };
   }, []);
 

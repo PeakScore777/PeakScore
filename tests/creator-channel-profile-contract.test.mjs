@@ -6,6 +6,7 @@ const read = (path) => readFileSync(new URL(path, import.meta.url), "utf8");
 const profile = read("../components/creator/CreatorTeacherProfile.tsx");
 const channel = read("../components/creator/CreatorChannelPage.tsx");
 const videos = read("../components/creator/CreatorChannelVideos.tsx");
+const materialLibrary = read("../components/creator/CreatorChannelMaterialLibrary.tsx");
 const page = read("../app/profesor/page.tsx");
 const assetRoute = read("../app/api/profile/assets/route.ts");
 const sanitizer = read("../lib/security/sanitize-raster-image.ts");
@@ -180,17 +181,18 @@ test("el canal muestra contenido y portadas reales de documentos del Drive en Ma
 });
 
 test("Administrar material usa la biblioteca de canal, no el Drive", () => {
-  assert.ok(manager.includes("<CreatorChannelVideos"));
+  assert.ok(manager.includes("<CreatorChannelMaterialLibrary"));
   assert.ok(manager.includes('initialMode="material"'));
   assert.ok(manager.includes("managementMode"));
   assert.ok(manager.includes('onUploadDocument={() => openCreator("document")}'));
   assert.doesNotMatch(manager, /import CreatorDrive/);
-  assert.ok(videos.includes("Material gratuito"));
-  assert.ok(videos.includes("Material Premium"));
-  assert.ok(videos.includes("freePublishedMaterials"));
-  assert.ok(videos.includes("Subir documentos"));
-  assert.ok(videos.includes("peakscore:creator-materials-refresh"));
-  assert.ok(videos.includes("{item.subject} · {item.material_type}"));
+  assert.ok(materialLibrary.includes("Gratuitos"));
+  assert.ok(materialLibrary.includes("Premium"));
+  assert.ok(materialLibrary.includes("freeMaterials"));
+  assert.ok(materialLibrary.includes("Subir documentos"));
+  assert.ok(materialLibrary.includes("peakscore:creator-materials-refresh"));
+  assert.ok(materialLibrary.includes("{item.subject} · {item.material_type}"));
+  assert.doesNotMatch(manager, /<CreatorChannelVideos/);
 });
 
 test("la subida de documentos tiene etapas propias y solo pide título y materia", () => {

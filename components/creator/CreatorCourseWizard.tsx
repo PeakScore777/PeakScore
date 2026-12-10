@@ -11,6 +11,7 @@ import {
   AlertCircle,
   Check,
   ChevronDown,
+  BookOpen,
   ChevronLeft,
   ChevronRight,
   Link2,
@@ -30,6 +31,125 @@ const MATERIAL_STEPS = ["Archivo", "Detalles", "Material", "Comprobaciones", "Vi
 const DOCUMENT_STEPS = ["Archivo", "Información", "Revisión", "Acceso"] as const;
 const DOCUMENT_PDF_MAX_BYTES = 30 * 1024 * 1024;
 const OTHER_DOCUMENT_MAX_BYTES = 15 * 1024 * 1024;
+
+
+type CreatorSubjectDropdownProps = {
+  id: string;
+  value: string;
+  options: string[];
+  onChange: (value: string) => void;
+  disabled?: boolean;
+};
+
+function CreatorSubjectDropdown({ id, value, options, onChange, disabled = false }: CreatorSubjectDropdownProps) {
+  const [open, setOpen] = useState(false);
+  const rootRef = useRef<HTMLDivElement | null>(null);
+  const selectedIndex = Math.max(0, options.indexOf(value));
+
+  useEffect(() => {
+    if (!open) return;
+    const closeOnOutside = (event: PointerEvent) => {
+      if (event.target instanceof Node && !rootRef.current?.contains(event.target)) setOpen(false);
+    };
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setOpen(false);
+    };
+    document.addEventListener("pointerdown", closeOnOutside);
+    document.addEventListener("keydown", closeOnEscape);
+    return () => {
+      document.removeEventListener("pointerdown", closeOnOutside);
+      document.removeEventListener("keydown", closeOnEscape);
+    };
+  }, [open]);
+
+  const focusOption = (index: number) => {
+    const optionsList = rootRef.current?.querySelectorAll<HTMLButtonElement>('[role="option"]');
+    optionsList?.[Math.min(options.length - 1, Math.max(0, index))]?.focus();
+  };
+
+  return (
+    <div ref={rootRef} className="relative mt-2">
+      <button
+        id={id}
+        type="button"
+        aria-haspopup="listbox"
+        aria-expanded={open}
+        aria-controls={id + "-options"}
+        disabled={disabled}
+        onClick={() => setOpen((current) => !current)}
+        onKeyDown={(event) => {
+          if (event.key === "ArrowDown" || event.key === "Enter" || event.key === " ") {
+            event.preventDefault();
+            setOpen(true);
+            window.requestAnimationFrame(() => focusOption(selectedIndex));
+          }
+        }}
+        className={"group flex h-[50px] w-full items-center justify-between gap-3 rounded-xl border px-4 text-left text-sm font-semibold text-white outline-none transition-all duration-200 focus-visible:ring-2 focus-visible:ring-[#8fc69b]/60 disabled:cursor-not-allowed disabled:opacity-50 " + (open ? "border-[#78a985] bg-[#202a23] shadow-[0_0_0_3px_rgba(120,169,133,.10)]" : "border-[#414a43] bg-[#202320] hover:border-[#65766a] hover:bg-[#252a26]")}>
+        <span className="flex min-w-0 items-center gap-3">
+          <span className="flex size-8 shrink-0 items-center justify-center rounded-lg border border-white/[0.07] bg-white/[0.055] text-[#a8cdb1]">
+            <BookOpen className="h-4 w-4" />
+          </span>
+          <span className="truncate">{value}</span>
+        </span>
+        <ChevronDown className={"h-4 w-4 shrink-0 text-[#aeb8b0] transition-transform duration-200 " + (open ? "rotate-180 text-[#c7e3ce]" : "group-hover:text-white")} />
+      </button>
+
+      {open && (
+        <div
+          id={id + "-options"}
+          role="listbox"
+          aria-label="Selecciona una materia"
+          aria-activedescendant={id + "-option-" + selectedIndex}
+          onKeyDown={(event) => {
+            if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+              event.preventDefault();
+              const current = options.indexOf(value);
+              const next = (current + (event.key === "ArrowDown" ? 1 : -1) + options.length) % options.length;
+              focusOption(next);
+            } else if (event.key === "Home" || event.key === "End") {
+              event.preventDefault();
+              focusOption(event.key === "Home" ? 0 : options.length - 1);
+            } else if (event.key === "Enter") {
+              const focused = document.activeElement as HTMLButtonElement | null;
+              const nextValue = focused?.dataset.value;
+              if (nextValue) {
+                onChange(nextValue);
+                setOpen(false);
+              }
+            }
+          }}
+          className="absolute left-0 right-0 top-[calc(100%+8px)] z-[10030] overflow-hidden rounded-xl border border-[#465249] bg-[#171b18]/[.98] p-1.5 shadow-[0_18px_48px_rgba(0,0,0,.62)] ring-1 ring-black/40 backdrop-blur-xl animate-in fade-in slide-in-from-top-1 duration-150"
+        >
+          <div className="px-3 pb-2 pt-1.5 text-[10px] font-bold uppercase tracking-[.16em] text-[#77847a]">Materias ICFES</div>
+          {options.map((option, index) => {
+            const selected = option === value;
+            return (
+              <button
+                key={option}
+                id={id + "-option-" + index}
+                type="button"
+                role="option"
+                aria-selected={selected}
+                data-value={option}
+                onClick={() => {
+                  onChange(option);
+                  setOpen(false);
+                }}
+                className={"flex min-h-[44px] w-full items-center justify-between gap-3 rounded-lg px-3 text-left text-[13px] font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#8fc69b]/70 " + (selected ? "bg-[#26382b] text-[#e1f1e5]" : "text-[#d0d5d1] hover:bg-white/[.07] hover:text-white")}
+              >
+                <span className="flex min-w-0 items-center gap-3">
+                  <span className={"flex size-6 shrink-0 items-center justify-center rounded-md text-[10px] font-bold " + (selected ? "bg-[#8fc69b]/15 text-[#a8d7b3]" : "bg-white/[.055] text-[#8b968d]")}>{String(index + 1).padStart(2, "0")}</span>
+                  <span className="truncate">{option}</span>
+                </span>
+                {selected && <Check className="h-4 w-4 shrink-0 text-[#a8d7b3]" strokeWidth={2.5} />}
+              </button>
+            );
+          })}
+        </div>
+      )}
+    </div>
+  );
+}
 
 type ContentType = "course" | "material";
 type AccessType = "free" | "premium";
@@ -1314,9 +1434,7 @@ export default function CreatorCourseWizard({
               <div className="grid gap-4 sm:grid-cols-2">
                 <div>
                   <label htmlFor="creator-subject" className="text-xs font-semibold text-[#c8d0ca]">{documentMode ? "Materia" : "Asignatura"}</label>
-                  <select id="creator-subject" value={subject} onChange={(event) => setSubject(event.target.value)} disabled={isSubmitting} className="mt-2 h-11 w-full rounded-lg border border-[#4b4b4b] bg-[#242424] px-3 text-sm text-white outline-none focus:border-[#a8a8a8]">
-                    {SUBJECTS.map((item) => <option key={item}>{item}</option>)}
-                  </select>
+                  <CreatorSubjectDropdown id="creator-subject" value={subject} options={SUBJECTS} onChange={setSubject} disabled={isSubmitting} />
                 </div>
                 {contentType === "course" ? (
                   <div>

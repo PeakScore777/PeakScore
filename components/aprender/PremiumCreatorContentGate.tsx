@@ -119,33 +119,39 @@ export default function PremiumCreatorContentGate({
           filter: saturate(1.55) drop-shadow(0 0 8px rgba(196,38,255,.28));
           animation: ps-premium-chroma 5s linear infinite;
         }
+        @keyframes ps-premium-gummy-chroma {
+          0% { filter: hue-rotate(0deg) saturate(1.42) drop-shadow(0 4px 0 rgba(34,10,48,.76)) drop-shadow(0 0 14px rgba(255,40,205,.24)); }
+          50% { filter: hue-rotate(180deg) saturate(1.58) drop-shadow(0 4px 0 rgba(34,10,48,.76)) drop-shadow(0 0 16px rgba(20,220,255,.28)); }
+          100% { filter: hue-rotate(360deg) saturate(1.42) drop-shadow(0 4px 0 rgba(34,10,48,.76)) drop-shadow(0 0 14px rgba(255,40,205,.24)); }
+        }
         .ps-premium-wordmark {
           display: inline-flex;
           align-items: center;
           justify-content: center;
-          gap: 0;
+          gap: 2px;
+          width: fit-content;
           max-width: 100%;
           overflow: visible;
-          padding: .12em .08em .22em;
+          padding: .2em .1em .3em;
           font-family: var(--font-name-jellybean), system-ui, sans-serif;
-          font-size: clamp(38px, 6.4vw, 92px);
+          font-size: clamp(36px, 6.2vw, 90px);
           font-weight: 400;
           font-style: normal;
           letter-spacing: 0;
-          line-height: 1.22;
+          line-height: 1.3;
           white-space: nowrap;
-          filter: drop-shadow(0 4px 0 rgba(34,10,48,.78)) drop-shadow(0 0 13px rgba(207,54,255,.22));
+          animation: ps-premium-gummy-chroma 18s linear infinite;
         }
         .ps-premium-wordmark > span {
           display: inline-block;
           flex: 0 0 auto;
-          padding: .06em .006em .14em;
-          line-height: 1.2;
+          padding: .08em .006em .18em;
+          line-height: 1.28;
           color: transparent;
           background-clip: text;
           -webkit-background-clip: text;
           -webkit-text-fill-color: transparent;
-          -webkit-text-stroke: .7px rgba(255,255,255,.18);
+          -webkit-text-stroke: .65px rgba(255,255,255,.22);
           text-shadow: none;
           background-repeat: no-repeat;
           background-size: 100% 100%;
@@ -180,6 +186,7 @@ export default function PremiumCreatorContentGate({
         }
         @media (prefers-reduced-motion: reduce) {
           .ps-premium-chroma,
+          .ps-premium-gummy-chroma,
           .ps-premium-gold-outline::after,
           .ps-premium-pill::after { animation: none !important; }
         }
@@ -210,15 +217,16 @@ export default function PremiumCreatorContentGate({
               <div className="ps-premium-wordmark" aria-label="PREMIUM">
                 {"PREMIUM".split("").map((letter, index) => {
                   const letterColors = [
-                    "linear-gradient(180deg, #f5d5ff 0%, #c477ff 28%, #8a28ef 68%, #6500c8 100%)",
-                    "linear-gradient(180deg, #d4f2ff 0%, #75b4ff 28%, #236cff 68%, #1245d0 100%)",
-                    "linear-gradient(180deg, #c7ffe9 0%, #64f0ba 28%, #08d58d 68%, #00a968 100%)",
-                    "linear-gradient(180deg, #ffe0fb 0%, #ff91ed 28%, #ef36d7 68%, #bd00a9 100%)",
-                    "linear-gradient(180deg, #fff0c9 0%, #ffc16c 28%, #ff872f 68%, #db4d16 100%)",
-                    "linear-gradient(180deg, #fff9bd 0%, #ffe45e 28%, #ffc21b 68%, #d98900 100%)",
-                    "linear-gradient(180deg, #e5ffd2 0%, #a5f879 28%, #56df30 68%, #2cae0b 100%)",
+                    "linear-gradient(180deg, #ffb8ee 0%, #ff65d8 24%, #f000ba 65%, #ba00ac 100%)",
+                    "linear-gradient(180deg, #dfc2ff 0%, #a65cff 24%, #7024ed 65%, #3710c3 100%)",
+                    "linear-gradient(180deg, #b8f4ff 0%, #39baff 24%, #087dec 65%, #0649b8 100%)",
+                    "linear-gradient(180deg, #ffc0d4 0%, #ff7ca3 24%, #f52880 65%, #c40053 100%)",
+                    "linear-gradient(180deg, #fff0bc 0%, #ffd166 24%, #ff8b11 65%, #d45a00 100%)",
+                    "linear-gradient(180deg, #ffffb1 0%, #fff05c 24%, #f9d21c 65%, #c79e00 100%)",
+                    "linear-gradient(180deg, #dcffbb 0%, #8bff65 24%, #35e51b 65%, #069300 100%)",
                   ];
-                  return <span key={index} style={{ backgroundImage: letterColors[index] }}>{letter}</span>;
+                  const gummyGloss = "linear-gradient(180deg, rgba(255,255,255,.9) 0%, rgba(255,255,255,.42) 8%, rgba(255,255,255,.06) 24%, transparent 43%, transparent 68%, rgba(0,0,0,.06) 82%, rgba(0,0,0,.28) 100%)";
+                  return <span key={index} style={{ backgroundImage: gummyGloss + ", " + letterColors[index] }}>{letter}</span>;
                 })}
               </div>
               <p className="mt-4 max-w-[680px] font-bold leading-[1.25] text-white [font-family:var(--font-silkscreen),monospace] text-[clamp(13px,2vw,27px)]">

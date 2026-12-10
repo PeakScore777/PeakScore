@@ -13,6 +13,7 @@ const explorerContentPage = read("../app/explorador/[id]/page.tsx");
 const assetRoute = read("../app/api/profile/assets/route.ts");
 const sanitizer = read("../lib/security/sanitize-raster-image.ts");
 const manager = read("../components/creator/CreatorChannelContent.tsx");
+const creatorContentDeleteMigration = read("../supabase/migrations/20261209014049_creator_content_delete_owned.sql");
 const managerPage = read("../app/profesor/contenido/page.tsx");
 const drive = read("../components/creator/CreatorDrive.tsx");
 const wizard = read("../components/creator/CreatorCourseWizard.tsx");
@@ -425,6 +426,28 @@ test("los botones administran vídeos y material desde la lista de publicaciones
   assert.match(drive, /flex shrink-0 flex-wrap items-center justify-end gap-2/);
   assert.match(drive, /Crear minicarpeta[\s\S]*?Subir documentos/);
   assert.match(drive, /Subir documentos/);
+});
+
+test("Contenido del canal permite eliminar cada vídeo con confirmación y RPC protegido por propietario", () => {
+  assert.match(manager, /item\.content_type === "course" \? \([\s\S]*?aria-label=\{"Eliminar vídeo " \+ item\.title\}/);
+  assert.match(manager, /async function confirmDeleteContent\(\)/);
+  assert.match(manager, /from\("creator_content_assets"\)[\s\S]*?\.eq\("content_id", target\.id\)[\s\S]*?\.eq\("owner_id", userData\.user\.id\)/);
+  assert.match(manager, /\.remove\(paths\.slice\(index, index \+ 100\)\)/);
+  assert.match(manager, /supabase\.rpc\("delete_creator_content", \{[\s\S]*?p_content_id: target\.id/);
+  assert.match(manager, /role="alertdialog"/);
+  assert.match(manager, /¿Eliminar este vídeo\?/);
+  assert.match(creatorContentDeleteMigration, /create or replace function private\.delete_creator_content\(p_content_id uuid\)[\s\S]*?security definer/);
+  assert.match(creatorContentDeleteMigration, /where c\.id = p_content_id\s+and c\.owner_id = v_user/);
+  assert.match(creatorContentDeleteMigration, /delete from public\.creator_content_chapters/);
+  assert.match(creatorContentDeleteMigration, /delete from public\.creator_contents/);
+});
+
+test("las acciones de Creator usan nombres claros para crear y publicar vídeos", () => {
+  assert.equal((manager.match(/Añadir curso/g) ?? []).length, 2);
+  assert.doesNotMatch(manager, /Crear curso/);
+  assert.ok(wizard.includes('const COURSE_STEPS = ["Archivo", "Información", "Revisión", "Publicación"] as const;'));
+  assert.ok(wizard.includes('{documentMode ? "Revisión" : contentType === "course" ? "Revisión" : "Comprobaciones"}'));
+  assert.ok(wizard.includes('const MATERIAL_STEPS = ["Archivo", "Detalles", "Material", "Comprobaciones", "Visibilidad"] as const;'));
 });
 
 test("Creator Premium sections only render when their own content exists", () => {

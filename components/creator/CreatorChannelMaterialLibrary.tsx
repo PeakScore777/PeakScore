@@ -199,6 +199,7 @@ function LegacyDocumentsCarousel({
   label = "Pendientes de publicación",
   description = "Archivos que ya habías subido antes. Se conservan aquí hasta que decidas publicarlos como Gratis o Premium.",
   showHeading = true,
+  itemStatus = "Pendiente",
   onOpen,
   openingFileId,
   menuOpenFor,
@@ -211,6 +212,7 @@ function LegacyDocumentsCarousel({
   label?: string;
   description?: string;
   showHeading?: boolean;
+  itemStatus?: "Pendiente" | "Gratis" | "Premium";
   onOpen: (item: LegacyDriveDocument) => void;
   openingFileId: string | null;
   menuOpenFor: string | null;
@@ -251,7 +253,7 @@ function LegacyDocumentsCarousel({
   };
 
   return (
-    <section aria-label="Documentos pendientes de publicación" className="space-y-3">
+    <section aria-label={label} className="space-y-3">
       <div className="flex items-center justify-between gap-3">
         {showHeading ? <h2 className="text-base font-extrabold text-[#eef2ee]">{label}</h2> : <span aria-hidden="true" /> }
         <div className="flex items-center gap-2">
@@ -325,7 +327,7 @@ function LegacyDocumentsCarousel({
                 <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-[#df4e55] text-[8px] font-black text-white">PDF</span>
                 <div className="min-w-0 flex-1">
                   <p className="truncate text-[11px] font-bold text-[#eef2ee]" title={item.original_filename}>{item.original_filename}</p>
-                  <p className="mt-1 text-[10px] text-[#8d968f]">{size ? size + " · " : ""}Pendiente</p>
+                  <p className="mt-1 text-[10px] text-[#8d968f]">{size ? size + " · " : ""}{itemStatus}</p>
                 </div>
                 <button type="button" onClick={() => onOpen(item)} disabled={openingFileId === item.id} aria-label={`Abrir ${item.original_filename}`} title="Abrir PDF" className="flex size-8 shrink-0 items-center justify-center rounded-lg text-[#aeb6af] transition hover:bg-[#292929] hover:text-white disabled:opacity-40">
                   <Download className="h-4 w-4" />
@@ -744,6 +746,8 @@ export default function CreatorChannelMaterialLibrary({
               <LegacyDocumentsCarousel
                 items={driveDocumentsByAccess.all_students}
                 showHeading={false}
+                label="Gratuitos"
+                itemStatus="Gratis"
                 onOpen={openLegacyDocument}
                 openingFileId={openingFileId}
                 menuOpenFor={menuOpenFor}
@@ -758,6 +762,8 @@ export default function CreatorChannelMaterialLibrary({
               <LegacyDocumentsCarousel
                 items={driveDocumentsByAccess.paid_students}
                 showHeading={false}
+                label="Premium"
+                itemStatus="Premium"
                 onOpen={openLegacyDocument}
                 openingFileId={openingFileId}
                 menuOpenFor={menuOpenFor}

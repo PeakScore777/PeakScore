@@ -17,6 +17,7 @@ const drive = read("../components/creator/CreatorDrive.tsx");
 const wizard = read("../components/creator/CreatorCourseWizard.tsx");
 const studioFrame = read("../components/creator/CreatorStudioFrame.tsx");
 const documentMigration = read("../supabase/migrations/20261210004944_creator_document_materials.sql");
+const pdfUploadLimitMigration = read("../supabase/migrations/20261210020000_creator_pdf_upload_30mb.sql");
 const documentSecurityDialog = read("../components/creator/CreatorDriveSecurityDialog.tsx");
 const documentSecurityMigration = read("../supabase/migrations/20261210010111_creator_drive_file_security.sql");
 const documentAnnotationSecurityMigration = read("../supabase/migrations/20261210010115_creator_drive_annotation_file_access.sql");
@@ -270,6 +271,7 @@ test("Administrar material usa la biblioteca de canal, no el Drive", () => {
   assert.ok(pdfThumbnail.includes('canvas.toDataURL("image/webp", 0.82)'));
   assert.ok(pdfThumbnail.includes("thumbnailCache"));
   assert.ok(pdfThumbnail.includes("Documento PDF"));
+  assert.match(pdfThumbnail, /animate-pulse/);
   assert.ok(materialLibrary.includes("freeMaterials"));
   assert.ok(materialLibrary.includes('{freeMaterials.length > 0 && <MaterialCarousel label="Gratuitos" items={freeMaterials} />}'));
   assert.ok(materialLibrary.includes('showHeading={freeMaterials.length === 0}'));
@@ -284,6 +286,17 @@ test("Administrar material usa la biblioteca de canal, no el Drive", () => {
 test("la subida de documentos tiene etapas propias y solo pide título y materia", () => {
   assert.ok(wizard.includes('const DOCUMENT_STEPS = ["Archivo", "Información", "Revisión", "Acceso"]'));
   assert.ok(wizard.includes("documentMode = false"));
+  assert.ok(wizard.includes("DOCUMENT_PDF_MAX_BYTES = 30 * 1024 * 1024"));
+  assert.ok(wizard.includes("OTHER_DOCUMENT_MAX_BYTES = 15 * 1024 * 1024"));
+  assert.ok(wizard.includes("showPdfLimitToast"));
+  assert.ok(wizard.includes("El PDF supera el límite de 30 MB"));
+  assert.ok(wizard.includes("DocumentThumbnailPreview"));
+  assert.ok(wizard.includes("previewUrl={materialPreviewUrl}"));
+  assert.ok(wizard.includes("file={materialFile}"));
+  assert.doesNotMatch(wizard, /Archivo seleccionado/);
+  assert.ok(pdfUploadLimitMigration.includes("file_size_bytes <= 31457280"));
+  assert.ok(pdfUploadLimitMigration.includes("file_size_bytes <= 15728640"));
+  assert.ok(pdfUploadLimitMigration.includes("file_size_limit = greatest(coalesce(file_size_limit, 0), 31457280)"));
   assert.ok(studioFrame.includes('documentMode={createType === "document"}'));
   assert.ok(studioFrame.includes('initialType={createType === "document" ? "material" : createType}'));
   assert.ok(wizard.includes('documentMode ? "Título del documento (obligatorio)"'));

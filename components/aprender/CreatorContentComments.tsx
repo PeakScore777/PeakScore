@@ -40,7 +40,6 @@ type CommunityProfileRow = {
 type ProfileRow = {
   id: string;
   full_name: string | null;
-  avatar_url: string | null;
 };
 
 type CommentReactionStats = {
@@ -54,11 +53,6 @@ type CommentReactionRpcRow = {
   dislike_count: number | string;
   viewer_reaction: "like" | "dislike" | null;
 };
-
-function initials(value: string) {
-  return value.trim().split(/\s+/).filter(Boolean).slice(0, 2)
-    .map((part) => part.charAt(0).toLocaleUpperCase("es")).join("") || "PS";
-}
 
 function relativeTime(value: string) {
   const timestamp = new Date(value).getTime();
@@ -197,7 +191,7 @@ export default function CreatorContentComments({
         .in("user_id", accountIds),
       supabase
         .from("profiles")
-        .select("id,full_name,avatar_url")
+        .select("id,full_name")
         .in("id", accountIds),
       ids.length
         ? supabase.rpc("get_creator_content_comment_reaction_stats", { p_comment_ids: ids })

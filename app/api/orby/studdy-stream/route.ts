@@ -45,6 +45,17 @@ let geminiUnavailableUntil = 0;
  * a cancellation is not a failure, and quota, outage, bad request and network
  * are not the same problem.
  */
+function parseFormalResult(value: unknown): { id: string; chosen: string | null; answer: string; skill?: string } | undefined {
+  if (!value || typeof value !== "object") return undefined;
+  const raw = value as Record<string, unknown>;
+  const letter = (input: unknown) => typeof input === "string" && /^[A-D]$/.test(input) ? input : null;
+  const id = typeof raw.id === "string" ? raw.id.replace(/[^a-zA-Z0-9_-]/g, "").slice(0, 24) : "";
+  const answer = letter(raw.answer);
+  if (!id || !answer) return undefined;
+  const skill = typeof raw.skill === "string" ? raw.skill.replace(/\s+/g, " ").trim().slice(0, 80) : "";
+  return { id, chosen: letter(raw.chosen), answer, ...(skill ? { skill } : {}) };
+}
+
 function classifyClassFailure(status: number, detail: string): string {
   if (status === 429 || /quota|rate ?limit|resource_exhausted/i.test(detail)) return "quota";
   if (status === 401 || status === 403) return "auth";
@@ -134,6 +145,11 @@ export async function POST(request: Request) {
     objective: clean(body?.objective, 160),
     concept: clean(body?.concept, 120),
     taught: (Array.isArray(body?.taught) ? body.taught : []).slice(-12).map((item) => clean(item, 90)).filter(Boolean),
+    // The compact learning state of the class (bounded by the client and here).
+    session: clean(body?.session, 1_400),
+    // The deterministic grade of a formal Saber 11 answer, validated: only a
+    // letter A–D and an id survive.
+    formalResult: parseFormalResult(body?.formalResult),
     event,
     message,
     transcript: clean(body?.transcript, 6_000),

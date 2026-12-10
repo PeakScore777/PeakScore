@@ -217,7 +217,7 @@ test("class voice: natural voice prefetched per line, instant filler on interrup
   assert.match(engine, /await speechStartedRef\.current;/);
   // Live audio is streamed: playback starts on the first chunk, one isolated session per line.
   assert.match(engine, /const line = live\.stream\(toSpokenSpanish\(text\)\);\n\s+void line\.finished\.then\(\(\) => live\.close\(\)\);/, "one isolated Live session per line: no audio leaks into the next line");
-  assert.match(engine, /playPcmStream\(source\.line, \{/);
+  assert.match(engine, /playPcmStream\(line, \{/);
   // No fake "speech started": the board waits for real playback or the explicit no-voice path.
   assert.doesNotMatch(engine, /setTimeout\(\(\) => markStarted\(\), 30_000\)/);
   assert.match(engine, /onStart: \(\) => begin\("live-stream"\)/);
@@ -343,7 +343,8 @@ test("pace: calmer reading and ~3.25 s to copy a note before the next idea", asy
   assert.match(engine, /const COPY_PAUSE_MS = 3_250;/);
   // The pause counts from when the note finished: no silence stacked on top of the writing.
   assert.match(engine, /await waitForBoard\(Math\.min\(COPY_PAUSE_MS, missing\), generation\);/);
-  assert.match(engine, /const DEFAULT_VOICE_RATE = 1\.5;/);
+  // ~150 wpm by default (1.5 asked for ~195 wpm and sounded rushed).
+  assert.match(engine, /const DEFAULT_VOICE_RATE = 1\.15;/);
   assert.match(engine, /const MAX_VOICE_RATE = 3;/);
   assert.match(voice, /PAUSADO de profesora/);
   // The pace follows the student's choice in the menu, clamped to a safe range.
@@ -362,13 +363,15 @@ test("elite ICFES training: method, traps, workshops in the lesson arc", async (
   assert.match(prompt, /nunca digas que son preguntas oficiales/);
   // Practice is one of the teaching moves, chosen when it fits (no fixed cycle).
   assert.match(proto.OMEGAX_TEACHING_MOVES.join("\n"), /pregunta tipo Saber 11/);
-  assert.match(proto.omegaXLessonSection(3), /buen momento para practicar/);
+  assert.match(proto.omegaXLessonSection(3), /Practica \(con una pregunta Saber 11 completa\) cuando ya haya material suficiente/);
 });
 
 test("Saber 11 questions: context text, options, 1:15 visible clock, full explanation after", async () => {
   const proto = await import(await compile("../lib/ai/omegax-stream-protocol.ts"));
   const engine = (await readFile(new URL("../components/aprender/OmegaXStuddyClass.tsx", import.meta.url), "utf8")).replace(/\r\n?/g, "\n");
-  assert.deepEqual(proto.sanitizeOmegaXAction({ a: "ask", kind: "icfes", text: "¿Cuál es la respuesta?" }), { a: "ask", text: "¿Cuál es la respuesta?", kind: "icfes" });
+  // Without its question id an "icfes" ask cannot be tied to its notes: plain question, no clock.
+  assert.deepEqual(proto.sanitizeOmegaXAction({ a: "ask", kind: "icfes", text: "¿Cuál es la respuesta?" }), { a: "ask", text: "¿Cuál es la respuesta?" });
+  assert.deepEqual(proto.sanitizeOmegaXAction({ a: "ask", kind: "icfes", q: "q1", answer: "b", text: "¿Cuál es la respuesta?" }), { a: "ask", text: "¿Cuál es la respuesta?", kind: "icfes", q: "q1", answer: "B" });
   assert.deepEqual(proto.sanitizeOmegaXAction({ a: "ask", kind: "otro", text: "¿Y tú qué crees?" }), { a: "ask", text: "¿Y tú qué crees?" });
   assert.match(proto.OMEGAX_STREAM_SYSTEM_PROMPT, /TEXTO DE CONTEXTO del tema/);
   assert.match(engine, /const ICFES_ANSWER_SECONDS = 75;/);

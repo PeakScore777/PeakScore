@@ -17,11 +17,21 @@
  * caller ticks it once a second. Tested in tests/omegax-board.test.mjs.
  */
 
-export type OmegaXQuestionPhase = "reading" | "announcing" | "answering" | "done";
+/**
+ * idle: no formal question. completed: answered, timed out or cancelled. A
+ * conversational or comprehension question never leaves idle.
+ */
+export type OmegaXQuestionPhase = "idle" | "reading" | "announcing" | "answering" | "completed";
 
-export type OmegaXClock = { phase: OmegaXQuestionPhase; seconds: number };
+/** What the corner shows. "paused" is the class pause over the current phase. */
+export type OmegaXClock = { phase: Exclude<OmegaXQuestionPhase, "idle" | "completed">; seconds: number; paused?: boolean; questionId?: string };
+
+/** The phase as the interface reports it, with the pause layered on top. */
+export type OmegaXQuestionState = OmegaXQuestionPhase | "paused";
 
 export type QuestionTimerOptions = {
+  /** Id of the formal question (its "q"); a new question is a new timer. */
+  questionId?: string;
   /** Reading time for this question's text and options (questionReadingMs). */
   readingMs: number;
   /** Seconds to answer once the announcement ends (ICFES_ANSWER_SECONDS). */
@@ -49,16 +59,22 @@ export type OmegaXQuestionTimer = {
   /** The student answered, the class moved on, or it was interrupted. */
   stop: () => void;
   readonly phase: OmegaXQuestionPhase;
+  /** The phase with the pause on top: what the interface reports. */
+  readonly state: OmegaXQuestionState;
   readonly seconds: number;
+  readonly questionId?: string;
 };
 
 export function createOmegaXQuestionTimer(options: QuestionTimerOptions): OmegaXQuestionTimer {
   const readingSeconds = Math.max(1, Math.round(options.readingMs / 1_000));
   const answerSeconds = Math.max(1, Math.round(options.answerSeconds));
-  let phase: OmegaXQuestionPhase = "done";
+  let phase: OmegaXQuestionPhase = "idle";
   let seconds = 0;
+  let wasPaused = false;
 
-  const publish = () => options.onClock(phase === "done" ? null : { phase, seconds });
+  const publish = () => options.onClock(phase === "idle" || phase === "completed"
+    ? null
+    : { phase, seconds, ...(wasPaused ? { paused: true } : {}), ...(options.questionId ? { questionId: options.questionId } : {}) });
 
   /** Reading is over: the answer clock becomes visible at its full value. */
   const beginAnnouncement = () => {
@@ -71,18 +87,21 @@ export function createOmegaXQuestionTimer(options: QuestionTimerOptions): OmegaX
 
   return {
     start() {
+      if (phase !== "idle") return;
       phase = "reading";
       seconds = readingSeconds;
       publish();
     },
     tick() {
-      if (phase === "done" || phase === "announcing") return;
-      if (options.isPaused?.()) return;
+      if (phase === "idle" || phase === "completed") return;
+      const paused = Boolean(options.isPaused?.());
+      if (paused !== wasPaused) { wasPaused = paused; publish(); }
+      if (phase === "announcing" || paused) return;
       if (phase === "answering" && seconds <= 1 && (options.sinceLastTyped?.() ?? Number.POSITIVE_INFINITY) < (options.typingGraceMs ?? 0)) return;
       seconds -= 1;
       if (seconds > 0) { publish(); return; }
       if (phase === "reading") { beginAnnouncement(); return; }
-      phase = "done";
+      phase = "completed";
       publish();
       options.onTimeout();
     },
@@ -92,11 +111,14 @@ export function createOmegaXQuestionTimer(options: QuestionTimerOptions): OmegaX
       publish();
     },
     stop() {
-      phase = "done";
+      if (phase === "completed") return;
+      phase = "completed";
       seconds = 0;
       publish();
     },
     get phase() { return phase; },
+    get state() { return phase !== "idle" && phase !== "completed" && options.isPaused?.() ? "paused" : phase; },
+    get questionId() { return options.questionId; },
     get seconds() { return seconds; },
   };
 }
@@ -106,7 +128,10 @@ export function formatOmegaXClock(clock: OmegaXClock): { label: string; prefix?:
   const minutes = Math.floor(clock.seconds / 60);
   const label = minutes + ":" + String(clock.seconds % 60).padStart(2, "0");
   if (clock.phase === "reading") {
-    return { label, prefix: "LECTURA", low: false, aria: "Tiempo de lectura: " + clock.seconds + " segundos. Aún no empieza el tiempo para responder." };
+    return { label, prefix: clock.paused ? "PAUSA · LECTURA" : "LECTURA", low: false, aria: "Tiempo de lectura: " + clock.seconds + " segundos" + (clock.paused ? ", en pausa" : "") + ". Aún no empieza el tiempo para responder." };
+  }
+  if (clock.paused) {
+    return { label, prefix: "PAUSA", low: false, aria: "Tiempo para responder en pausa: quedan " + clock.seconds + " segundos." };
   }
   return {
     label,

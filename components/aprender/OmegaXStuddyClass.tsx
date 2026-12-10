@@ -17,14 +17,16 @@ import { createPortal } from "react-dom";
 import { Keyboard, LogOut, MessageSquareText, Mic, MicOff, MoreHorizontal, Pause, Play, RotateCcw, Send, Volume2, VolumeX, X } from "lucide-react";
 import { createOrbyTeachingIllustration } from "@/components/aprender/orby-illustration-client";
 import { isExamMaterialRequest, resolveIcfesClassSubject } from "@/lib/ai/icfes-subject";
+import { answerOmegaXSession, compactOmegaXSession, createOmegaXSessionState, gradeOmegaXSession, reduceOmegaXSession, type OmegaXSessionState } from "@/lib/ai/omegax-session-state";
 import { OrbyIllustrationError } from "@/lib/ai/orby-illustration-pipeline";
 import { isRepeatedLine, isRepeatedNote } from "@/lib/ai/omegax-line-dedupe";
 import { OmegaXSketch, type OmegaXSketchItem } from "@/components/aprender/OmegaXSketch";
 import { OmegaXIncline, OmegaXPlot } from "@/components/aprender/OmegaXPrecise";
 import { OmegaXAnnotatedImage } from "@/components/aprender/OmegaXAnnotatedImage";
 import { OmegaXLiveVoice, type OmegaXLiveLine } from "@/components/aprender/omegax-live-voice";
+import { createVoiceLineMetrics, fallbackPlaybackRate, logVoiceLine, type VoiceEndReason } from "@/components/aprender/omegax-voice-metrics";
 import { pauseOmegaXAudio, playPcmStream, resumeOmegaXAudio, unlockOmegaXAudio } from "@/components/aprender/omegax-pcm-player";
-import { createOmegaXLineParser, isOmegaXDrawRequest, isQuestionToStudent, omegaXImageModeFor, omegaXSketchMisusedFor, omegaXTopicNeedsIllustration, sanitizeOmegaXCaption, type OmegaXAction, type OmegaXClassEvent, type OmegaXColor, type OmegaXImageLabel, type OmegaXMarkColor, type OmegaXWriteStyle } from "@/lib/ai/omegax-stream-protocol";
+import { classifyOmegaXQuestion, createOmegaXLineParser, omegaXBookletPart, gradeOmegaXFormalAnswer, isOmegaXDrawRequest, isQuestionToStudent, validateOmegaXFormalQuestion, type OmegaXFormalQuestion, omegaXImageModeFor, omegaXSketchMisusedFor, omegaXTopicNeedsIllustration, sanitizeOmegaXCaption, type OmegaXAction, type OmegaXClassEvent, type OmegaXColor, type OmegaXImageLabel, type OmegaXMarkColor, type OmegaXWriteStyle } from "@/lib/ai/omegax-stream-protocol";
 import type { OrbyIllustrationLabel } from "@/lib/ai/orby-illustration";
 import { createImageJobRegistry, type ImageJobRegistry } from "@/lib/ai/omegax-image-jobs";
 import { createOmegaXQuestionTimer, formatOmegaXClock, type OmegaXClock, type OmegaXQuestionTimer } from "@/lib/ai/omegax-question-timer";
@@ -74,6 +76,8 @@ type BoardElement = {
   /** Exact-text engines: the browser writes them, no image model involved. */
   table?: Extract<OmegaXAction, { a: "table" }>;
   booklet?: Extract<OmegaXAction, { a: "booklet" }>;
+  /** Page of the booklet the teacher is pointing at ("p3"). */
+  bookletPointed?: string;
   sketch?: { title: string; parts: OmegaXSketchItem[]; pointed?: string };
   /** Short honest note under an element (e.g. why the painted version is missing). */
   notice?: string;
@@ -94,9 +98,13 @@ const REPLY_AFTER_QUIET_MS = 3_200;
 const MIC_SILENCE_COMMIT_MS = 1_100;
 /** Time to copy a finished note before the teacher moves on (asked: 3–3.5 s). */
 const COPY_PAUSE_MS = 3_250;
-/** Voice pace: 1 is a calm dictation pace; the class speaks at 1.5 by default. */
+/** Voice pace: 1 is a calm dictation pace (130 wpm); the class default is 1.15. */
 const MIN_VOICE_RATE = 0.7;
-const DEFAULT_VOICE_RATE = 1.5;
+// 1.15 ≈ 150 words per minute: a natural teacher. 1.5 asked the Live voice
+// for ~195 wpm ("ágil, habla rápido"), and the TTS fallback was additionally
+// played at 1.43×, which is what made sentences sound rushed. The student can
+// still choose any speed from the menu.
+const DEFAULT_VOICE_RATE = 1.15;
 const MAX_VOICE_RATE = 3;
 /** Mic: once the phrase is in, a short beat in case the student keeps talking. */
 const MIC_COMMIT_AFTER_FINAL_MS = 700;
@@ -231,8 +239,16 @@ export default function OmegaXStuddyClass({
   const currentStackRef = useRef(TITLE_STACK.id);
   /** Last sentence parsed: the moment an illustration must show. */
   const lastSayRef = useRef("");
+  /** Sequence number of spoken lines (voice metrics). */
+  const lineIdRef = useRef(0);
   /** The concept on the board now (latest heading) and the ones already taught. */
   const conceptRef = useRef("");
+  /** What the class has learnt so far (compact; see omegax-session-state). */
+  const sessionRef = useRef<OmegaXSessionState>(createOmegaXSessionState());
+  /** Notes of each Saber 11 question, by its "q", in the order they arrived. */
+  const questionNotesRef = useRef(new Map<string, Array<{ text: string; style: OmegaXWriteStyle; q?: string }>>());
+  /** The formal question waiting for an answer (validated), and its key. */
+  const formalQuestionRef = useRef<OmegaXFormalQuestion | null>(null);
   const taughtRef = useRef<string[]>([]);
   /** The next block must bring one visual that shows what it narrates. */
   const visualDueRef = useRef(false);
@@ -598,11 +614,20 @@ export default function OmegaXStuddyClass({
    * first sample audible (board may write) → line finished; or audio
    * unavailable (explicit subtitle-only line) or cancelled by an interruption.
    */
+  /**
+   * Speaks one line. States are kept apart: requested → audio available →
+   * first sample audible (only then may the board write) → finished; or no
+   * audio (explicit subtitle-only line), or cancelled by an interruption.
+   * Every line is measured (omegax-voice-metrics) and ends with ONE reason.
+   */
   const speak = useCallback((text: string, audio?: Promise<VoiceSource | null>, record = true) => new Promise<void>((resolve) => {
     speakingTextRef.current = text;
     let markStarted: () => void = () => undefined;
     speechStartedRef.current = new Promise<void>((done) => { markStarted = done; });
     if (record) transcriptRef.current = (transcriptRef.current + "\nProfe: " + text).slice(-6_000);
+    const words = text.split(/\s+/).filter(Boolean).length;
+    lineIdRef.current += 1;
+    const metrics = createVoiceLineMetrics({ id: lineIdRef.current, words, pace: voiceRateRef.current });
     let settled = false;
     let subtitleId = 0;
     const begin = (how: string) => {
@@ -610,10 +635,11 @@ export default function OmegaXStuddyClass({
         subtitleId = showSubtitleLine(text);
         if (record) appendChat("tutor", text);
       }
+      metrics.audible();
       markStarted();
       timing("line:start", { how });
     };
-    const finish = () => {
+    const finish = (reason: VoiceEndReason = "completed") => {
       if (settled) return;
       settled = true;
       lastSpeechEndedAtRef.current = Date.now();
@@ -621,83 +647,134 @@ export default function OmegaXStuddyClass({
       markStarted();
       speechEndRef.current = null;
       if (subtitleId) setSubtitleProgress(subtitleId, text.length);
-      timing("line:end", {});
+      logVoiceLine(metrics.end(reason));
+      timing("line:end", { reason });
       resolve();
     };
+    // Any stop requested from outside (an interruption, a restart) is a
+    // cancellation, never a voice failure.
+    const interrupted = () => finish("interrupted");
     // Degradation path, explicit: the line is shown and read at speaking pace,
     // marked as having no voice. Never a generic browser voice.
-    const subtitlesOnly = () => {
+    const subtitlesOnly = (reason: VoiceEndReason) => {
+      metrics.engine("subtitles");
       begin("subtitles-only");
-      setVoiceMissing(true);
+      if (reason !== "muted") setVoiceMissing(true);
       const started = Date.now();
       const total = Math.max(1_500, (text.length * 62) / voiceRateRef.current);
       const tick = window.setInterval(() => setSubtitleProgress(subtitleId, Math.round(text.length * (Date.now() - started) / total)), 120);
-      const timer = window.setTimeout(() => { window.clearInterval(tick); finish(); }, total);
-      speechEndRef.current = () => { window.clearInterval(tick); window.clearTimeout(timer); finish(); };
+      const timer = window.setTimeout(() => { window.clearInterval(tick); finish(reason); }, total);
+      speechEndRef.current = () => { window.clearInterval(tick); window.clearTimeout(timer); interrupted(); };
     };
-    if (mutedRef.current) { subtitlesOnly(); setVoiceMissing(false); return; }
-    speechEndRef.current = finish;
+    /**
+     * Plays a TTS clip (a whole line, or the missing tail of a Live line) at
+     * the class's speed: the clip's own speed is measured from its real
+     * duration and corrected gently (fallbackPlaybackRate), instead of the
+     * old fixed 0.95 × pace that made fallback lines much faster.
+     */
+    const playClip = (blob: Blob, clipWords: number, from: number, onDone: (ok: boolean) => void) => {
+      const url = URL.createObjectURL(blob);
+      const player = new Audio(url);
+      currentAudioRef.current = player;
+      let closed = false;
+      const close = (ok: boolean) => {
+        if (closed) return;
+        closed = true;
+        URL.revokeObjectURL(url);
+        if (currentAudioRef.current === player) currentAudioRef.current = null;
+        if (player.duration > 0) metrics.played(player.duration / player.playbackRate, player.currentTime / player.playbackRate);
+        onDone(ok);
+      };
+      player.onloadedmetadata = () => {
+        const rate = fallbackPlaybackRate(clipWords, player.duration, voiceRateRef.current);
+        player.playbackRate = rate;
+        metrics.rate(rate);
+      };
+      player.ontimeupdate = () => {
+        if (player.duration > 0 && subtitleId) setSubtitleProgress(subtitleId, Math.round(from + (text.length - from) * Math.min(1, player.currentTime / player.duration)));
+      };
+      player.onplaying = () => begin("tts-blob");
+      player.onended = () => close(true);
+      player.onerror = () => {
+        console.warn("[OmegaX Voice] TTS audio could not be decoded.", { code: player.error?.code });
+        close(false);
+      };
+      speechEndRef.current = () => { player.pause(); close(true); interrupted(); };
+      void player.play().catch(() => {
+        // Autoplay restriction: one short retry, then give up on this clip.
+        window.setTimeout(() => { void player.play().catch(() => close(false)); }, 300);
+      });
+    };
+    /** Nothing of the line was heard: the whole line through TTS, once. */
+    const wholeLineByTts = (cause: VoiceEndReason) => {
+      let cancelled = false;
+      speechEndRef.current = () => { cancelled = true; interrupted(); };
+      void fetchTts(text).then((blob) => {
+        if (cancelled || settled) return;
+        if (!blob) { metrics.fallback("unavailable"); subtitlesOnly(cause); return; }
+        metrics.engine("tts");
+        metrics.fallback("used");
+        playClip(blob, words, 0, (ok) => { if (ok) finish("completed"); else { metrics.fallback("failed"); subtitlesOnly("fallback-failed"); } });
+      });
+    };
+    if (mutedRef.current) { subtitlesOnly("muted"); setVoiceMissing(false); return; }
+    speechEndRef.current = interrupted;
     // Only a provider that never answers at all hits this cap.
     const timeout = new Promise<null>((done) => window.setTimeout(() => done(null), 15_000));
     void Promise.race([audio ?? Promise.resolve(null), timeout]).then((source) => {
       if (settled) return;
-      if (!source) { subtitlesOnly(); return; }
+      if (!source) { subtitlesOnly("no-audio"); return; }
       setVoiceMissing(false);
       if (source.kind === "stream") {
-        const words = text.split(/\s+/).length;
-        const handle = playPcmStream(source.line, {
-          estimateSeconds: words / 2.6,
+        metrics.engine("live");
+        const line = source.line;
+        // Every chunk as it arrives: gaps between chunks are the generation
+        // side; what is heard is the playback side.
+        let seen = 0;
+        const drain = () => { while (seen < line.chunks.length) { metrics.chunk(line.chunks[seen].byteLength); seen += 1; } };
+        drain();
+        const unsubscribe = line.subscribe(drain);
+        // stop() ends the player synchronously (onEnd runs inside it): an
+        // interruption must not be read as "nothing heard" and start a TTS.
+        let stoppedHere = false;
+        const handle = playPcmStream(line, {
+          estimateSeconds: words / ((130 * voiceRateRef.current) / 60),
           onStart: () => begin("live-stream"),
           onProgress: (fraction) => { if (subtitleId) setSubtitleProgress(subtitleId, Math.round(text.length * fraction)); },
-          onEnd: (heard) => {
-            if (!heard) { subtitlesOnly(); return; }
+          onEnd: (heard, played) => {
+            unsubscribe();
+            drain();
+            if (stoppedHere || settled) return;
+            if (played) metrics.played(played.scheduledSeconds, played.playedSeconds);
+            // Nothing audible: the whole line once through TTS (nothing was
+            // heard, so nothing is repeated). The old path went silent.
+            if (!heard) { wholeLineByTts(line.chunks.length ? "player-failed" : "no-audio"); return; }
             // The Live session stopped sending audio mid-sentence: read ONLY
-            // what was missing with the fallback voice, continuing the same
-            // subtitle instead of saying the whole line again.
-            const tail = source.line.remainingText();
-            if (!tail) { finish(); return; }
+            // what was missing, continuing the same subtitle.
+            const tail = line.remainingText();
+            if (!tail) {
+              finish(line.spokenFraction < 0.85 && !line.stalled ? "session-closed" : "completed");
+              return;
+            }
+            metrics.recovered();
             timing("voice:stall-resume", { words: tail.split(/\s+/).length });
             let cancelled = false;
-            speechEndRef.current = () => { cancelled = true; finish(); };
+            speechEndRef.current = () => { cancelled = true; interrupted(); };
             void fetchTts(tail).then((blob) => {
               if (cancelled || settled) return;
-              if (!blob) { finish(); return; }
-              const tailUrl = URL.createObjectURL(blob);
-              const tailPlayer = new Audio(tailUrl);
-              currentAudioRef.current = tailPlayer;
-              tailPlayer.playbackRate = 0.95 * voiceRateRef.current;
-              const done = () => { URL.revokeObjectURL(tailUrl); currentAudioRef.current = null; finish(); };
-              tailPlayer.onended = done;
-              tailPlayer.onerror = done;
-              speechEndRef.current = () => { tailPlayer.pause(); done(); };
-              void tailPlayer.play().catch(done);
+              if (!blob) { metrics.fallback("unavailable"); finish("stalled"); return; }
+              metrics.fallback("used");
+              const from = Math.max(0, text.length - tail.length);
+              playClip(blob, tail.split(/\s+/).length, from, (ok) => { if (!ok) metrics.fallback("failed"); finish(ok ? "completed" : "stalled"); });
             });
           },
         });
-        if (!handle) { subtitlesOnly(); return; }
-        speechEndRef.current = () => { handle.stop(); finish(); };
+        if (!handle) { unsubscribe(); wholeLineByTts("player-failed"); return; }
+        speechEndRef.current = () => { stoppedHere = true; handle.stop(); unsubscribe(); interrupted(); };
         return;
       }
-      const url = URL.createObjectURL(source.blob);
-      const player = new Audio(url);
-      currentAudioRef.current = player;
-      player.playbackRate = 0.95 * voiceRateRef.current;
-      const cleanup = () => { URL.revokeObjectURL(url); currentAudioRef.current = null; finish(); };
-      player.ontimeupdate = () => {
-        if (player.duration > 0 && subtitleId) setSubtitleProgress(subtitleId, Math.round(text.length * Math.min(1, player.currentTime / player.duration)));
-      };
-      player.onplaying = () => begin("tts-blob");
-      player.onended = cleanup;
-      player.onerror = () => {
-        console.warn("[OmegaX Voice] TTS audio could not be decoded.", { code: player.error?.code });
-        URL.revokeObjectURL(url);
-        subtitlesOnly();
-      };
-      speechEndRef.current = () => { player.pause(); cleanup(); };
-      void player.play().catch(() => {
-        // Autoplay restriction: one short retry, then the explicit subtitle path.
-        window.setTimeout(() => { void player.play().catch(() => { URL.revokeObjectURL(url); subtitlesOnly(); }); }, 300);
-      });
+      metrics.engine("tts");
+      playClip(source.blob, words, 0, (ok) => { if (ok) finish("completed"); else subtitlesOnly("player-failed"); });
     });
   }), [appendChat, fetchTts, setSubtitleProgress, showSubtitleLine]);
 
@@ -748,8 +825,14 @@ export default function OmegaXStuddyClass({
         // Drawings: a 4:3 picture (taller for a labelled painting), capped.
         const cap = Math.round(geometry.pageHeight * 0.72);
         const aspect = element.kind === "image" ? (element.image?.anchors?.length ? 0.56 : 0.8) : element.kind === "diagram" ? 0.62 : 0.72;
-        const height = Math.min(cap, Math.round(single * aspect) + 36);
-        const wideHeight = Math.min(cap, Math.round(wide * aspect) + 36);
+        // Exact-text engines are sized by their content, not by a picture
+        // aspect: a table by its rows, a booklet by its spreads (two pages
+        // each, the answer sheet last), so a multi-page booklet is not
+        // squeezed into one picture's slot.
+        const spreads = element.booklet ? Math.ceil(element.booklet.pages.length / 2) : 0;
+        const fixedHeight = element.table ? 56 + (element.table.rows.length + 1) * 42 + (element.table.title ? 34 : 0) : 0;
+        const height = element.booklet ? 70 + spreads * Math.round(single * 0.95) : fixedHeight || Math.min(cap, Math.round(single * aspect) + 36);
+        const wideHeight = element.booklet ? 70 + spreads * Math.round(wide * 0.62) : fixedHeight || Math.min(cap, Math.round(wide * aspect) + 36);
         // The opening drawing follows the reading order of the chosen
         // sequence: under the title (title → drawing → theory) or under the
         // first explanation (title → theory → drawing) — never in whichever
@@ -921,6 +1004,19 @@ export default function OmegaXStuddyClass({
     const generation = generationRef.current;
     circlesInBlockRef.current = 0;
     const requestStarted = performance.now();
+    // The answer to a formal Saber 11 question is graded HERE, against the
+    // stored key, before the model sees it: the correction starts from a fact,
+    // not from the model re-reading the board. The question is then closed.
+    const pendingFormal = formalQuestionRef.current;
+    let formalResult: { id: string; chosen: string | null; answer: string; skill?: string } | null = null;
+    if (pendingFormal && (event === "student" || event === "no-answer")) {
+      const grade = event === "student" && message ? gradeOmegaXFormalAnswer(message, pendingFormal.answer) : { chosen: null, result: "unknown" as const };
+      formalResult = { id: pendingFormal.id, chosen: grade.chosen, answer: pendingFormal.answer, ...(pendingFormal.skill ? { skill: pendingFormal.skill } : {}) };
+      sessionRef.current = gradeOmegaXSession(sessionRef.current, pendingFormal.skill ?? "", grade.result);
+      timing("question:graded", { q: pendingFormal.id, result: grade.result });
+      formalQuestionRef.current = null;
+    }
+    if (event === "student") sessionRef.current = answerOmegaXSession(sessionRef.current);
     try {
       const response = await fetch("/api/orby/studdy-stream", {
         method: "POST",
@@ -937,6 +1033,8 @@ export default function OmegaXStuddyClass({
           objective: title || topic,
           concept: conceptRef.current,
           taught: taughtRef.current.slice(-12),
+          session: compactOmegaXSession(sessionRef.current),
+          ...(formalResult ? { formalResult } : {}),
           event,
           message,
           transcript: transcriptRef.current,
@@ -990,6 +1088,11 @@ export default function OmegaXStuddyClass({
       const parser = createOmegaXLineParser((action) => {
         if (generation !== generationRef.current) return;
         if (askedInBlock) { timing("line:after-ask-dropped", { kind: action.a }); return; }
+        if (action.a === "plan") timing("block:plan", { approach: action.approach, visual: action.visual, question: action.question });
+        if (action.a === "write" && action.q) {
+          const notes = questionNotesRef.current.get(action.q) ?? [];
+          questionNotesRef.current.set(action.q, [...notes, { text: action.text, style: action.style, q: action.q }]);
+        }
         if (action.a !== "say" && action.a !== "ask") {
           const key = JSON.stringify(action);
           if (seen.has(key)) return;
@@ -1363,7 +1466,14 @@ export default function OmegaXStuddyClass({
           continue;
         }
         const generation = generationRef.current;
+        // Only what is actually executed enters the learning state (an
+        // interrupted block that was never said does not count as taught).
+        sessionRef.current = reduceOmegaXSession(sessionRef.current, action);
         switch (action.a) {
+          case "plan":
+          case "assess":
+            // Internal decisions of the teacher: never said, written or drawn.
+            break;
           case "say": {
             await lastSpeechRef.current;
             if (generation !== generationRef.current) break;
@@ -1395,7 +1505,21 @@ export default function OmegaXStuddyClass({
             if (generation !== generationRef.current) break;
             awaitingAnswerRef.current = action.text;
             clearAnswerTimer();
-            if (action.kind === "icfes") {
+            // Only a COMPLETE Saber 11 question may start the exam clock: its
+            // context, stem and four options must be on the board under the
+            // same "q", and the ask must carry the answer key. A conversational
+            // or comprehension question, or an incomplete one, is asked as a
+            // normal question — no clock, whatever the sentence says.
+            const formal = action.kind === "icfes" ? validateOmegaXFormalQuestion(action, questionNotesRef.current.get(action.q ?? "") ?? []) : null;
+            if (formal && !formal.ok) timing("question:formal-rejected", { q: action.q ?? "", missing: formal.missing.join(",") });
+            formalQuestionRef.current = formal?.ok ? formal.question : null;
+            if (!formal?.ok) {
+              timing("question:asked", { kind: classifyOmegaXQuestion(action.text) });
+              // A slightly longer breath before a question than between sentences.
+              await waitForBoard(450, generation);
+              if (generation !== generationRef.current) break;
+            }
+            if (formal?.ok) {
               // The question is complete on the board (every note written, the
               // teacher finished asking). Its stack is closed: nothing else is
               // added to it, and later content goes elsewhere.
@@ -1415,6 +1539,7 @@ export default function OmegaXStuddyClass({
               questionGroupRef.current = null;
               copyReadyAtRef.current = 0;
               const timer = createOmegaXQuestionTimer({
+                questionId: formal.question.id,
                 readingMs: questionReadingMs(questionTextRef.current || action.text),
                 answerSeconds: ICFES_ANSWER_SECONDS,
                 onClock: setClock,
@@ -1708,6 +1833,15 @@ export default function OmegaXStuddyClass({
               if (element.sketch?.parts.some((part) => part.id === action.part)) return { ...element, sketch: { ...element.sketch, pointed: action.part } };
               // Hybrid image: point at a labelled part of the painting.
               if (element.image?.anchors?.some((label) => label.id === action.part)) return { ...element, image: { ...element.image, pointed: action.part } };
+              // A row of a table ("row2"), or a page of the booklet ("q27", "p3", "sheet").
+              if (element.table && /^row\d+$/.test(action.part)) {
+                const row = Number(action.part.slice(3));
+                return row < element.table.rows.length ? { ...element, table: { ...element.table, highlight: row } } : element;
+              }
+              if (element.booklet) {
+                const page = omegaXBookletPart(element.booklet, action.part);
+                return page ? { ...element, bookletPointed: page } : element;
+              }
               return element;
             });
             break;
@@ -1918,6 +2052,9 @@ export default function OmegaXStuddyClass({
     blocksWithoutImageRef.current = 0;
     visualDueRef.current = false;
     blockIndexRef.current = 0;
+    sessionRef.current = createOmegaXSessionState();
+    questionNotesRef.current = new Map();
+    formalQuestionRef.current = null;
     failuresRef.current = 0;
     lastWriteRef.current = Promise.resolve();
     lastSpeechRef.current = Promise.resolve();
@@ -2044,8 +2181,8 @@ export default function OmegaXStuddyClass({
           // must be readable the instant the phase changes.
           const face = formatOmegaXClock(clock);
           return (
-            <p className={"omx-countdown" + (face.low ? " is-low" : "") + (clock.phase === "reading" ? " is-reading" : "")}
-              role="timer" aria-live="off" aria-label={face.aria}>
+            <p className={"omx-countdown" + (face.low ? " is-low" : "") + (clock.phase === "reading" ? " is-reading" : "") + (clock.paused ? " is-paused" : "")}
+              role="timer" aria-live="off" aria-label={face.aria} data-question={clock.questionId}>
               {face.prefix ? <span className="omx-countdown-phase">{face.prefix}</span> : null}
               {face.label}
             </p>
@@ -2350,7 +2487,7 @@ function BoardItem({ element, wideWidth, maxDrawingHeight, onRetryImage }: { ele
   if (element.kind === "booklet" && element.booklet) {
     return (
       <div data-omx-el={element.id} className={"omx-item omx-booklet-item relative" + (wideWidth ? " is-wide" : "")} style={wideWidth ? { width: wideWidth, maxWidth: wideWidth } : undefined}>
-        <OmegaXExamBooklet booklet={element.booklet} />
+        <OmegaXExamBooklet booklet={element.booklet} pointed={element.bookletPointed} />
         {circle}
       </div>
     );

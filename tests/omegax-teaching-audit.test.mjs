@@ -175,25 +175,26 @@ test("the booklet is an open booklet with the exact text, not a diffusion image"
   assert.equal(action.options.length, 4);
   assert.equal(action.marked, 1);
   assert.equal(action.answerSheet, true);
-  // Two pages, margins, folio, header, context, number, stem, A–D with bubbles.
-  assert.match(booklet, /className="omx-booklet-page is-left"/);
-  assert.match(booklet, /className="omx-booklet-page is-right"/);
-  assert.match(booklet, /\{booklet\.session\}/);
-  assert.match(booklet, /\{leftPage\}/);
-  assert.match(booklet, /\{booklet\.context\}/);
-  assert.match(booklet, /\{booklet\.number\}\./);
-  assert.match(booklet, /\{booklet\.stem\}/);
-  assert.match(booklet, /\{booklet\.options\.map/);
+  // Pages: interior question pages, then the answer sheet as the last page.
+  assert.deepEqual(action.pages.map((page) => page.kind), ["question", "sheet"]);
+  assert.match(booklet, /className="omx-booklet-leaf is-left"/);
+  assert.match(booklet, /className="omx-booklet-leaf is-right"/);
+  assert.match(booklet, /\{session\}/);
+  assert.match(booklet, /\{page\.folio\}/);
+  assert.match(booklet, /\{page\.context\}/);
+  assert.match(booklet, /\{page\.number\}\./);
+  assert.match(booklet, /\{page\.stem\}/);
+  assert.match(booklet, /\{page\.options\.map/);
   assert.match(booklet, /const LETTERS = \["A", "B", "C", "D"\]/);
   assert.match(booklet, /omx-booklet-bubble/);
   assert.match(booklet, /omx-booklet-sheet-title">Hoja de respuestas/);
   assert.match(booklet, /omx-booklet-pencil/);
   // A teaching mock-up, never passed off as an official page.
-  assert.match(booklet, /Material de práctica/);
+  assert.match(booklet, /Material de práctica · no es un cuadernillo oficial/);
   assert.equal(proto.sanitizeOmegaXAction({ a: "booklet", id: "c", stem: "x y z", options: ["a", "b"] }).session, "Simulacro Saber 11");
   // Depth on the desk, and it folds into one column on a phone.
-  assert.match(css, /\.omx-booklet-page\.is-left \{[^}]*perspective\(900px\) rotateY\(2\.2deg\)/);
-  assert.match(css, /@media \(max-width: 640px\) \{\n?[^@]*\.omx-booklet-pages \{ display: grid; \}/);
+  assert.match(css, /\.omx-booklet-leaf\.is-left \{[^}]*perspective\(1000px\) rotateY\(2deg\)/);
+  assert.match(css, /@media \(max-width: 640px\) \{\n?[^@]*\.omx-booklet-spread \{ display: grid; gap: 0; \}/);
   // Not a drawing: never queued as an image, and it counts as a visual.
   assert.match(engine, /addElement\(\{ id: action\.id, kind: "booklet", booklet: action \}\);/);
   assert.match(engine, /action\.a === "booklet"\) visualDelivered = true;/);
@@ -340,7 +341,7 @@ test("a stalled line resumes only what was missing, and its log says what happen
   assert.match(voice, /remainingText\(\)/);
   assert.match(voice, /lineInFlight: Boolean\(voice\.lineSpokenPercent\)/);
   // The class reads the tail with the fallback voice, not the whole line again.
-  assert.match(engine, /const tail = source\.line\.remainingText\(\);/);
+  assert.match(engine, /const tail = line\.remainingText\(\);/);
   assert.match(engine, /timing\("voice:stall-resume", \{ words: tail\.split\(\/\\s\+\/\)\.length \}\);/);
   assert.match(engine, /void fetchTts\(tail\)\.then\(\(blob\) => \{/);
   // The ephemeral-token notice is documented as informational, not a failure.

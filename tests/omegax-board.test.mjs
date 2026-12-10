@@ -217,8 +217,10 @@ test("prefetch sees pending visuals; the lesson is a progression, not a fixed te
   assert.match(prompt, /la selección múltiple no va en cada bloque/);
   assert.doesNotMatch(proto.omegaXLessonSection(15), /CAPA|TALLER ICFES/, "no repeating layers of the same arc");
   assert.match(proto.omegaXLessonSection(5), /PROGRESIÓN/);
-  // Consecutive blocks get different suggestions about questions.
-  assert.notEqual(proto.omegaXLessonSection(2), proto.omegaXLessonSection(3));
+  // No calendar: every block after the opening gets the same guidance, and
+  // practice is decided by the state of the class, not by the block number.
+  assert.equal(proto.omegaXLessonSection(2), proto.omegaXLessonSection(3));
+  assert.match(proto.omegaXLessonSection(3), /no por calendario/);
   // A long Saber 11 context text is not cut mid-word (found in the browser run).
   const long = "«" + "palabra ".repeat(80).trim() + "»";
   assert.equal(proto.sanitizeOmegaXAction({ a: "write", id: "t", text: long, style: "quote" }).text, long);
@@ -955,13 +957,13 @@ test("answering during the reading phase leaves no stale countdown", () => {
   h.timer.start();
   h.ticks(4);
   h.timer.stop();
-  assert.equal(h.timer.phase, "done");
+  assert.equal(h.timer.phase, "completed");
   assert.equal(h.log[h.log.length - 1], "clock:none", "the corner clears");
   h.ticks(100);
   assert.equal(h.log.includes("timeout"), false, "no timeout from the abandoned question");
   assert.equal(h.log.some((entry) => entry.startsWith("clock:announcing")), false, "no announcement after answering");
   h.timer.announcementDone();
-  assert.equal(h.timer.phase, "done");
+  assert.equal(h.timer.phase, "completed");
   // In the engine every exit stops the phase timer.
   assert.match(engine, /questionTimerRef\.current\?\.stop\(\);\n\s+questionTimerRef\.current = null;\n\s+setClock\(null\);/);
   assert.match(engine, /if \(!live\(\)\) \{ clearAnswerTimer\(\); return; \}\n\s+timer\.tick\(\);/);
@@ -992,14 +994,14 @@ test("pausing holds the exact time; the typing grace still protects the last sec
   assert.equal(h.log.includes("timeout"), false);
   h.typedAgo(Number.POSITIVE_INFINITY);
   h.ticks(1);
-  assert.deepEqual([h.timer.phase, h.log[h.log.length - 1]], ["done", "timeout"]);
+  assert.deepEqual([h.timer.phase, h.log[h.log.length - 1]], ["completed", "timeout"]);
   assert.match(engine, /isPaused: \(\) => pausedRef\.current,/);
   assert.match(engine, /typingGraceMs: TYPING_GRACE_MS,/);
 });
 
 test("the ICFES clock is only for Saber 11 asks, and two questions never share a timer", () => {
   const askCase = engine.slice(engine.indexOf('case "ask": {'), engine.indexOf('case "write": {'));
-  const icfes = askCase.slice(askCase.indexOf('if (action.kind === "icfes") {'));
+  const icfes = askCase.slice(askCase.indexOf('if (formal?.ok) {'));
   const plain = askCase.slice(askCase.indexOf("armAnswerTimer(ANSWER_WAIT_MS);") - 900);
   assert.match(icfes, /createOmegaXQuestionTimer\(\{/);
   assert.doesNotMatch(plain, /createOmegaXQuestionTimer|setClock/, "a normal question shows no ICFES clock");
@@ -1014,7 +1016,7 @@ test("the ICFES clock is only for Saber 11 asks, and two questions never share a
   second.timer.start();
   second.ticks(8);
   assert.deepEqual([second.timer.phase, second.timer.seconds], ["announcing", 75]);
-  assert.equal(first.timer.phase, "done");
+  assert.equal(first.timer.phase, "completed");
   assert.equal(first.log.includes("timeout"), false);
 });
 

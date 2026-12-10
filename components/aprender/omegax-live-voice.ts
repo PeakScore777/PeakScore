@@ -234,7 +234,7 @@ export class OmegaXLiveVoice {
   readonly connectedAt = Date.now();
 
   /** Reading pace chosen in the class menu; applies to every session opened after the change. */
-  static pace = 1.5;
+  static pace = 1.15;
 
   static async connect(): Promise<OmegaXLiveVoice | null> {
     try {

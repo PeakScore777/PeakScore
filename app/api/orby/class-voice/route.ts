@@ -21,7 +21,7 @@ const OMEGAX_LIVE_READER_INSTRUCTION = [
   "Cada mensaje es una frase NUEVA e independiente: léela UNA sola vez y detente. Nunca vuelvas a leer frases de mensajes anteriores ni repitas palabras o frases; si el texto ya terminó, guarda silencio.",
 ].join("\n");
 
-/** Reading pace chosen by the student (0.7 … 3; the class default is 1.5, a lively teacher). */
+/** Reading pace chosen by the student (0.7 … 3; the class default is 1.15, a natural teacher at ~150 wpm). */
 function paceInstruction(pace: number) {
   const wpm = Math.round(130 * pace);
   const feel = pace < 0.9 ? "MUY PAUSADO, vocalizando cada palabra"

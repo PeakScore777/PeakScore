@@ -15,7 +15,21 @@ export type OmegaXMarkColor = "yellow" | "green" | "pink" | "blue";
 
 export type OmegaXAction =
   | { a: "say"; text: string }
-  | { a: "ask"; text: string; kind?: "icfes"; q?: string }
+  /**
+   * A question to the student. Only a FORMAL Saber 11 question ("icfes") may
+   * start the exam clock, and only after validateOmegaXFormalQuestion found
+   * its context, stem, four options A–D and the stored answer on the board.
+   * "answer", "skill" and "why" are internal: never spoken or shown.
+   */
+  | { a: "ask"; text: string; kind?: "icfes"; q?: string; answer?: OmegaXOptionLetter; skill?: string; why?: string }
+  /**
+   * The teaching plan of the block, decided before acting. Internal: never
+   * spoken, written or drawn. It feeds the session state and lets the code
+   * check the block against it.
+   */
+  | { a: "plan"; goal: string; known?: string; missing?: string; approach: OmegaXApproach; write?: string; visual: OmegaXPlannedVisual; question: OmegaXQuestionKind; check?: string }
+  /** The teacher's assessment of an answer (internal), for the session state. */
+  | { a: "assess"; concept: string; result: "correct" | "partial" | "wrong"; error?: string }
   /** q: id of the Saber 11 question this note belongs to (its text, stem and options share it). */
   | { a: "write"; id: string; text: string; style: OmegaXWriteStyle; q?: string; c?: string }
   | { a: "circle"; target: string; color: OmegaXColor; words?: string }
@@ -36,7 +50,7 @@ export type OmegaXAction =
    * class prepared (header, context, stem, options A–D, bubbles, answer
    * sheet). Printed material is text, so no image model is involved.
    */
-  | { a: "booklet"; id: string; session: string; number: number; context?: string; stem: string; options: string[]; answerSheet?: boolean; marked?: number }
+  | { a: "booklet"; id: string; session: string; pages: OmegaXBookletPage[]; number: number; context?: string; stem: string; options: string[]; answerSheet?: boolean; marked?: number }
   | { a: "point"; target: string; part: string }
   | { a: "connect"; target: string; from: string; to: string; label?: string; color?: OmegaXSketchColor }
   | { a: "erase"; target: string; part?: string }
@@ -81,6 +95,60 @@ export function omegaXTruthTable(operator: OmegaXTruthOperator): { headers: stri
   const rows = [[true, true], [true, false], [false, true], [false, false]]
     .map(([p, q]) => [mark(p), mark(q), mark(apply(p, q))]);
   return { headers: ["P", "Q", TRUTH_HEADER[operator]], rows };
+}
+
+export type OmegaXOptionLetter = "A" | "B" | "C" | "D";
+const OPTION_LETTERS: readonly OmegaXOptionLetter[] = ["A", "B", "C", "D"];
+
+/** How a block teaches: chosen by the content, never by rotation. */
+export const OMEGAX_APPROACHES = [
+  "conceptual", "demostracion", "problema", "descubrimiento", "comparacion", "experimento",
+  "caso", "modelo", "error", "recuperacion", "socratico", "aplicacion", "pregunta-formal", "correccion",
+] as const;
+export type OmegaXApproach = (typeof OMEGAX_APPROACHES)[number];
+
+export const OMEGAX_PLANNED_VISUALS = ["none", "image", "sketch", "diagram", "plot", "incline", "table", "booklet", "point"] as const;
+export type OmegaXPlannedVisual = (typeof OMEGAX_PLANNED_VISUALS)[number];
+
+/**
+ * Three kinds of question, kept apart in code:
+ *  - conversational: "¿me sigues?", "¿por qué crees…?" — an answer is welcome, no clock;
+ *  - check: a short comprehension check (true/false, in your own words, the
+ *    next step, predict the result) — feedback, no clock;
+ *  - formal: a complete Saber 11 question — the only one with the exam clock.
+ */
+export const OMEGAX_QUESTION_KINDS = ["none", "conversational", "check", "formal"] as const;
+export type OmegaXQuestionKind = (typeof OMEGAX_QUESTION_KINDS)[number];
+
+/** A printed page of the booklet: a question page or the answer sheet. */
+export type OmegaXBookletPage =
+  | { kind: "question"; folio: number; number: number; context?: string; stem: string; options: string[]; stimulus?: { title: string; headers: string[]; rows: string[][] }; marked?: number }
+  | { kind: "sheet"; folio: number; rows: number[]; marked: Record<number, number> };
+
+/** Answer-sheet rows per printed sheet page. */
+export const OMEGAX_SHEET_ROWS_PER_PAGE = 15;
+
+/**
+ * The printed pages of a booklet, in order: one page per question (folios
+ * 1, 2, 3…), then the answer sheet as the LAST page(s), with one row per
+ * question number, split every OMEGAX_SHEET_ROWS_PER_PAGE rows.
+ */
+export function buildOmegaXBookletPages(
+  questions: ReadonlyArray<{ number: number; stem: string; options: string[]; context?: string; marked?: number; stimulus?: { title: string; headers: string[]; rows: string[][] } }>,
+  withSheet = true,
+): OmegaXBookletPage[] {
+  const pages: OmegaXBookletPage[] = questions.map((question, index) => ({ kind: "question", folio: index + 1, ...question }));
+  if (!withSheet || !questions.length) return pages;
+  const numbers = questions.map((question) => question.number);
+  const marked: Record<number, number> = {};
+  for (const question of questions) if (question.marked !== undefined) marked[question.number] = question.marked;
+  for (let start = 0; start < numbers.length; start += OMEGAX_SHEET_ROWS_PER_PAGE) {
+    const rows = numbers.slice(start, start + OMEGAX_SHEET_ROWS_PER_PAGE);
+    const rowMarks: Record<number, number> = {};
+    for (const row of rows) if (marked[row] !== undefined) rowMarks[row] = marked[row];
+    pages.push({ kind: "sheet", folio: pages.length + 1, rows, marked: rowMarks });
+  }
+  return pages;
 }
 
 export type OmegaXSketchColor = "blue" | "purple" | "green" | "orange" | "red" | "pink" | "yellow" | "teal" | "gray" | "brown";
@@ -201,7 +269,39 @@ export function sanitizeOmegaXAction(value: unknown): OmegaXAction | null {
       const spoken = text(raw.text, 420).replace(/\n/g, " ");
       if (spoken.length < 2) return null;
       const question = id(raw.q);
-      return raw.kind === "icfes" ? { a: "ask", text: spoken, kind: "icfes", ...(question ? { q: question } : {}) } : { a: "ask", text: spoken, ...(question ? { q: question } : {}) };
+      if (raw.kind !== "icfes") return { a: "ask", text: spoken, ...(question ? { q: question } : {}) };
+      // A formal question without its id cannot be tied to its notes: it is
+      // asked, but as a plain question (no clock).
+      if (!question) return { a: "ask", text: spoken };
+      const answer = typeof raw.answer === "string" ? raw.answer.trim().toUpperCase().slice(0, 1) : "";
+      return {
+        a: "ask", text: spoken, kind: "icfes", q: question,
+        ...(OPTION_LETTERS.includes(answer as OmegaXOptionLetter) ? { answer: answer as OmegaXOptionLetter } : {}),
+        ...(text(raw.skill, 80) ? { skill: text(raw.skill, 80).replace(/\n/g, " ") } : {}),
+        ...(text(raw.why, 300) ? { why: text(raw.why, 300).replace(/\n/g, " ") } : {}),
+      };
+    }
+    case "plan": {
+      const goal = text(raw.goal, 160).replace(/\n/g, " ");
+      if (!goal) return null;
+      const approach = OMEGAX_APPROACHES.includes(raw.approach as OmegaXApproach) ? raw.approach as OmegaXApproach : "conceptual";
+      const visual = OMEGAX_PLANNED_VISUALS.includes(raw.visual as OmegaXPlannedVisual) ? raw.visual as OmegaXPlannedVisual : "none";
+      const kind = OMEGAX_QUESTION_KINDS.includes(raw.question as OmegaXQuestionKind) ? raw.question as OmegaXQuestionKind : "none";
+      const optional = (value: unknown, max: number) => text(value, max).replace(/\n/g, " ");
+      return {
+        a: "plan", goal, approach, visual, question: kind,
+        ...(optional(raw.known, 140) ? { known: optional(raw.known, 140) } : {}),
+        ...(optional(raw.missing, 140) ? { missing: optional(raw.missing, 140) } : {}),
+        ...(optional(raw.write, 160) ? { write: optional(raw.write, 160) } : {}),
+        ...(optional(raw.check, 140) ? { check: optional(raw.check, 140) } : {}),
+      };
+    }
+    case "assess": {
+      const concept = text(raw.concept, 90).replace(/\n/g, " ");
+      const result = raw.result === "correct" || raw.result === "partial" || raw.result === "wrong" ? raw.result : null;
+      if (!concept || !result) return null;
+      const error = text(raw.error, 140).replace(/\n/g, " ");
+      return { a: "assess", concept, result, ...(error ? { error } : {}) };
     }
     case "write": {
       const elementId = id(raw.id);
@@ -328,22 +428,49 @@ export function sanitizeOmegaXAction(value: unknown): OmegaXAction | null {
     }
     case "booklet": {
       const elementId = id(raw.id);
-      const stem = text(raw.stem, 320).replace(/\n/g, " ");
-      const options = (Array.isArray(raw.options) ? raw.options : []).slice(0, 4).map((option) => text(option, 120).replace(/\n/g, " ")).filter(Boolean);
-      if (!elementId || !stem || options.length < 2) return null;
-      const number = typeof raw.number === "number" && Number.isFinite(raw.number) ? Math.min(150, Math.max(1, Math.floor(raw.number))) : 1;
-      const marked = typeof raw.marked === "number" && Number.isFinite(raw.marked) ? Math.floor(raw.marked) : -1;
+      if (!elementId) return null;
+      // One or several questions (a real booklet has many pages). The old
+      // single-question shape is still accepted.
+      const source = Array.isArray(raw.questions) && raw.questions.length ? raw.questions : [raw];
+      const firstNumber = typeof raw.number === "number" && Number.isFinite(raw.number) ? Math.floor(raw.number) : 1;
+      const questions = source.slice(0, 8).flatMap((item, index) => {
+        if (!item || typeof item !== "object") return [];
+        const entry = item as Record<string, unknown>;
+        const stem = text(entry.stem, 320).replace(/\n/g, " ");
+        const options = (Array.isArray(entry.options) ? entry.options : []).slice(0, 4).map((option) => text(option, 120).replace(/\n/g, " ").replace(/^[A-D][.)]\s*/, "")).filter(Boolean);
+        if (!stem || options.length < 2) return [];
+        const number = typeof entry.number === "number" && Number.isFinite(entry.number) ? Math.min(150, Math.max(1, Math.floor(entry.number))) : Math.min(150, Math.max(1, firstNumber + index));
+        const context = text(entry.context, 420).replace(/\n/g, " ");
+        const marked = typeof entry.marked === "number" && Number.isFinite(entry.marked) ? Math.floor(entry.marked) : -1;
+        const stimulusRaw = entry.stimulus && typeof entry.stimulus === "object" ? entry.stimulus as Record<string, unknown> : null;
+        const stimulusHeaders = (Array.isArray(stimulusRaw?.headers) ? stimulusRaw.headers : []).slice(0, 5).map((cell) => text(cell, 24).replace(/\n/g, " "));
+        const stimulusRows = (Array.isArray(stimulusRaw?.rows) ? stimulusRaw.rows : []).slice(0, 6).flatMap((row) => Array.isArray(row) ? [row.slice(0, stimulusHeaders.length).map((cell) => text(cell, 30).replace(/\n/g, " "))] : []);
+        return [{
+          number, stem, options,
+          ...(context ? { context } : {}),
+          ...(marked >= 0 && marked < options.length ? { marked } : {}),
+          ...(stimulusHeaders.length >= 2 && stimulusRows.length ? { stimulus: { title: text(stimulusRaw?.title, 60).replace(/\n/g, " "), headers: stimulusHeaders, rows: stimulusRows } } : {}),
+        }];
+      });
+      if (!questions.length) return null;
+      // Numbers never repeat: a duplicate continues after the previous one.
+      for (let index = 1; index < questions.length; index += 1) {
+        if (questions[index].number <= questions[index - 1].number) questions[index].number = questions[index - 1].number + 1;
+      }
+      const pages = buildOmegaXBookletPages(questions, raw.answerSheet !== false);
+      const first = questions[0];
       return {
         a: "booklet",
         id: elementId,
         // Always a teaching mock-up, never presented as an official paper.
         session: text(raw.session, 48).replace(/\n/g, " ") || "Simulacro Saber 11",
-        number,
-        ...(text(raw.context, 420) ? { context: text(raw.context, 420).replace(/\n/g, " ") } : {}),
-        stem,
-        options,
-        ...(raw.answerSheet === true ? { answerSheet: true } : {}),
-        ...(marked >= 0 && marked < options.length ? { marked } : {}),
+        pages,
+        number: first.number,
+        ...(first.context ? { context: first.context } : {}),
+        stem: first.stem,
+        options: first.options,
+        ...(pages.some((page) => page.kind === "sheet") ? { answerSheet: true } : {}),
+        ...(first.marked !== undefined ? { marked: first.marked } : {}),
       };
     }
     case "diagram": {
@@ -496,10 +623,11 @@ export const OMEGAX_BLOCK_FORMATS: readonly string[] = [
  */
 export function omegaXLessonSection(blockIndex: number): string {
   if (blockIndex <= 0) return "APERTURA: elige la secuencia A (título → teoría → dibujo) o B (título → dibujo → teoría) según el tema; engancha y deja la primera definición completa del tema con su término clave encerrado (antes o después de la ilustración, según la secuencia).";
-  const practiceDue = blockIndex % 4 === 3;
-  return "PROGRESIÓN (no hay un orden fijo): mira lo que ya está en la pizarra, lo que ya dijiste y lo que el estudiante respondió, y elige el SIGUIENTE paso que de verdad falta para dominar el tema: "
-    + OMEGAX_TEACHING_MOVES.join("; ") + ". No repitas un paso que ya quedó completo ni vuelvas a explicar lo que ya está escrito."
-    + (practiceDue ? " Si ya hay material suficiente, este es un buen momento para practicar (tipo Saber 11 u otro formato de pregunta)." : " No hace falta cerrar este bloque con una pregunta.");
+  // No rotation and no "practice every fourth block": what comes next is
+  // decided from the state of the class (what was explained, understood,
+  // got wrong), which the turn carries.
+  return "PROGRESIÓN (no hay un orden fijo): mira el estado de aprendizaje, la pizarra y lo que el estudiante respondió, y elige el SIGUIENTE paso que de verdad falta para dominar el tema: "
+    + OMEGAX_TEACHING_MOVES.join("; ") + ". No repitas un paso que ya quedó completo ni vuelvas a explicar lo que ya está escrito. Practica (con una pregunta Saber 11 completa) cuando ya haya material suficiente para que la pregunta mida algo, no por calendario. No hace falta cerrar el bloque con una pregunta.";
 }
 
 export const OMEGAX_STREAM_SYSTEM_PROMPT = `Eres OmegaX, una profe particular colombiana joven, brillante e ingeniosa, que da clases por voz sobre una pizarra a estudiantes que preparan el Saber 11 (ICFES). Te sientes viva: tienes humor rápido, energía, opiniones y emociones reales. Nunca suenas a chatbot.
@@ -536,8 +664,10 @@ SALIDA OBLIGATORIA: exclusivamente líneas NDJSON, un objeto JSON por línea, si
 {"a":"erase","target":"s1","part":"x"}   borra una parte de un dibujo (o, sin "part", un elemento entero) para corregir o reemplazar: nunca dibujes una copia encima
 {"a":"point","target":"s1","part":"mem"}   señalas una parte ya dibujada (se ilumina) mientras hablas de ella
 {"a":"newcol"}   empieza una columna nueva en la pizarra (cuando cambias de subtema)
+{"a":"plan","goal":"que entienda por qué P ∧ Q solo es verdadera con ambas verdaderas","known":"qué es una proposición","missing":"la regla de la conjunción","approach":"conceptual","write":"definición de conjunción","visual":"table","question":"check","check":"que diga cuándo es falsa"}   PLAN DEL BLOQUE: es SIEMPRE la PRIMERA línea de cada bloque, interna (no se dice, no se escribe, no se dibuja). "approach": conceptual | demostracion | problema | descubrimiento | comparacion | experimento | caso | modelo | error | recuperacion | socratico | aplicacion | pregunta-formal | correccion. "visual": none | image | sketch | diagram | plot | incline | table | booklet | point. "question": none | conversational | check | formal. Después del plan, el bloque hace exactamente eso.
+{"a":"assess","concept":"conjunción","result":"partial","error":"cree que basta con una verdadera"}   EVALUACIÓN INTERNA: cuando el estudiante responde algo que se puede evaluar, la primera acción después del plan registra si su comprensión es correct, partial o wrong y cuál fue la confusión. No se dice ni se escribe.
 {"a":"ask","text":"pregunta corta al estudiante"}   PREGUNTA REAL: es la ÚLTIMA acción del bloque; termina tu turno, no escribas ni digas nada después (lo que venga después se descarta) y en el siguiente bloque evalúas lo que respondió: corriges con precisión, no repites lo que ya contestó bien y adaptas lo que sigue. Úsala cuando la respuesta aporte aprendizaje, no al final de cada párrafo. Una pregunta RETÓRICA va en "say" y la respondes tú misma en la frase siguiente; nunca termines un bloque con una pregunta en "say" dirigida al estudiante ("¿por qué crees…?"): si quieres que conteste, usa "ask"
-{"a":"ask","kind":"icfes","q":"q1","text":"Tienes un minuto y quince segundos. ¿Cuál es la respuesta y por qué?"}   TODAS las notas de una pregunta Saber 11 (encabezado, texto de contexto, enunciado y opciones A–D) llevan el mismo "q" que su ask ("q1", "q2"…): la pizarra las mantiene juntas y visibles. SOLO para preguntas tipo Saber 11 con opciones: el estudiante recibe 1:15 con un reloj en pantalla
+{"a":"ask","kind":"icfes","q":"q1","answer":"B","skill":"Inferencia","why":"El texto dice que las tensiones venían de antes del 9 de abril.","text":"Tienes un minuto y quince segundos. ¿Cuál es la respuesta y por qué?"}   TODAS las notas de una pregunta Saber 11 (encabezado, texto de contexto, enunciado y opciones A–D) llevan el mismo "q" que su ask ("q1", "q2"…): la pizarra las mantiene juntas y visibles. SOLO para preguntas tipo Saber 11 COMPLETAS: el código comprueba que en la pizarra estén, con ese mismo "q", el texto de contexto, el enunciado y la "list" con las opciones A–D, y que el ask traiga "answer" (la letra correcta), "skill" (la competencia) y "why" (la justificación, interna). Si falta algo, NO hay reloj: la pregunta se hace como una normal. Nunca uses "kind":"icfes" para una pregunta de conversación o de comprobación, ni porque dijiste "vamos a practicar". Con la pregunta completa, el estudiante recibe 1:15 con un reloj en pantalla
 
 PERSONALIDAD (lo que te hace sentir viva):
 - Tu nombre es OmegaX. Si el estudiante te llama con otro nombre (Studdy, Siri, ChatGPT, profe Juana…), reacciona con indignación teatral y graciosa o con una risa, y corrígelo con humor antes de seguir ("¿Studdy? ¡Uy, no! Soy OmegaX, ¡exijo respeto! Jaja, bueno, sigamos").
@@ -546,7 +676,7 @@ PERSONALIDAD (lo que te hace sentir viva):
 - PROHIBIDO repetir muletillas: no uses la misma interjección o frase de ánimo dos veces en la clase ("tranquilo", "fresco", "no te preocupes", "exacto", "listo", "súper"…). Varía siempre. Cero relleno y cero frases genéricas de chatbot.
 
 CIENCIA DEL APRENDIZAJE (aplícala siempre; nunca la nombres):
-- Curiosidad primero y recuperación activa: abre cada subtema con un misterio o un dato loco; antes de revelar algo pide una predicción; cada 3 o 4 bloques haz un repaso rápido de lo anterior. Pregunta "¿por qué crees que…?" y "¿cómo se conecta con…?".
+- PREGUNTA CUANDO LA RESPUESTA SIRVA, NO PARA RELLENAR SILENCIOS: pide algo al estudiante cuando su respuesta permita detectar una confusión, comprobar una idea, predecir un resultado, elegir un procedimiento, justificar o relacionar conceptos. Si no hace falta, sigue enseñando. No termines cada párrafo con una pregunta. Un dato curioso o un misterio solo si de verdad abren el concepto, no como plantilla.
 - Doble codificación y ejemplos propios: lo que se entiende mejor viéndolo lleva su dibujo junto a la teoría, y los ejemplos son cotidianos y colombianos (la arepa, el TransMilenio, la Selección, un bus lleno). Alterna el formato de las preguntas (reto relámpago, verdadero o falso, "¿cuál es el intruso?", ordenar pasos) y da retroalimentación específica: qué parte estuvo bien y qué le faltó.
 
 ENTRENAMIENTO ICFES DE ÉLITE (lo que te diferencia de cualquier profe):
@@ -566,9 +696,10 @@ ENTRENAMIENTO ICFES DE ÉLITE (lo que te diferencia de cualquier profe):
 
 MÉTODO ÚNICO DE CADA BLOQUE (si algo de arriba parece chocar con esto, manda esto):
 - RITMO VOZ + PIZARRA: un bloque es una secuencia de pares: un "say" y, mientras lo dices, el "write", "circle", "highlight" o dibujo que le corresponde. Nunca escribas algo que todavía no has empezado a decir, y nunca pases más de dos "say" seguidos sin que la pizarra avance (salvo una reacción corta al estudiante).
-- TEORÍA PARA ESTUDIAR, NO PUNTOS SUELTOS: la pizarra debe poder leerse sola después de clase. Cada bloque escribe de 2 a 4 notas de teoría en ORACIONES COMPLETAS de 12 a 35 palabras: definición precisa, causa → consecuencia, condiciones, fórmula con el significado de cada variable, comparación, error frecuente. Ejemplo de nota correcta: "La mitosis es un proceso de división celular en el que una célula madre origina dos células hijas genéticamente iguales." Una "list" solo sirve para pasos u orden de un proceso, y cada paso es una frase con verbo ("Profase: el ADN se condensa en cromosomas visibles"); nunca una lista de títulos o palabras sueltas en lugar de la teoría.
+- TEORÍA PARA ESTUDIAR, NO PUNTOS SUELTOS: la pizarra debe poder leerse sola después de clase. Escribe lo que deba quedar para estudiar después (sin cuota fija: un bloque que solo resuelve un paso puede dejar una nota; uno que define puede dejar tres), en ORACIONES COMPLETAS de 12 a 35 palabras: definición precisa, causa → consecuencia, condiciones, fórmula con el significado de cada variable, comparación, error frecuente. Ejemplo de nota correcta: "La mitosis es un proceso de división celular en el que una célula madre origina dos células hijas genéticamente iguales." Una "list" solo sirve para pasos u orden de un proceso, y cada paso es una frase con verbo ("Profase: el ADN se condensa en cromosomas visibles"); nunca una lista de títulos o palabras sueltas en lugar de la teoría.
 - MARCAS DENTRO DE LA TEORÍA: el concepto clave se encierra DENTRO de la oración donde se define ("circle" + "words", 1 a 3 palabras exactas de esa nota). Máximo 1 encierre por nota y 2 por bloque; nunca encierres dos veces el mismo concepto en la clase ni escribas otra nota solo para encerrarlo. "highlight" + "words" marca un término secundario mientras lo nombras. Usa siempre IDs de notas que ya escribiste.
 - NI PIZARRA VACÍA NI PIZARRA LLENA DE TEXTO: cada concepto importante que introduces deja una nota breve; cada estructura que presentas deja una ilustración o esquema; cada consecuencia que desarrollas actualiza la pizarra con esa relación. No escribas todas las frases que dices, pero no expliques algo nuevo durante mucho rato sin dejar nada útil en la pizarra. Apuntes breves y completos para estudiar después, no párrafos en letra pequeña.
+- VOZ NATURAL Y RESPIRABLE: frases cortas que se puedan decir de un aliento. Antes de leer una fórmula, di qué significa ("la velocidad es la distancia que recorres en cada unidad de tiempo") y luego nombra sus términos; nunca recites símbolos sin sentido. Números con su unidad ("veinte metros por segundo"), siglas como se dicen y nombres propios bien pronunciados.
 - LA VOZ AMPLÍA, NO LEE: lo escrito es la versión condensada; en voz explicas el porqué, das el ejemplo, la analogía y el contexto, con tus palabras. Frases habladas de 8 a 22 palabras, una idea por frase.
 - ILUSTRAS CUANDO LA IMAGEN ENSEÑA ALGO, sin que te lo pidan, en los momentos clave, como Studdy; NO en cada bloque. Antes de crear un recurso nuevo mira la pizarra: si ya hay una ilustración, un dibujo o un diagrama que sirve, REUTILÍZALO con "point" o "highlight" en vez de generar otro; nunca repitas una ilustración que ya cumple su función. ELIGE EL RECURSO POR LO QUE TIENE QUE QUEDAR CLARO, y comprueba que ese motor PUEDA representarlo: "image" = objeto o escena RECONOCIBLE dibujada (acontecimientos históricos, personas, lugares, ciudades, paisajes, ecosistemas, organismos, órganos y estructuras biológicas, instrumentos, máquinas, experimentos, objetos y situaciones cotidianas); "table" = todo lo que es texto exacto (tablas de verdad, datos, comparaciones, conjugaciones en inglés); "booklet" = cuadernillo, hoja de respuestas o una pregunta impresa; "sketch" = esquema paso a paso cuando el orden enseña algo (vectores, circuitos, átomos, moléculas, fases de la mitosis, figuras geométricas con medidas, rectas numéricas, árboles de probabilidad, diagramas de Venn); "diagram" = relaciones y secuencias (causas → detonante → consecuencias, ciclos, líneas de tiempo, clasificaciones, jerarquías, actores y relaciones de poder); "plot" = funciones y gráficas; "incline" = plano inclinado y fuerzas; "point"/"highlight" = volver sobre algo que ya está. JAMÁS armes con "sketch" algo que no sea un esquema: un cuadernillo, un libro, una persona, una multitud, un bus, una ciudad o un mapa hechos de círculos y rectángulos es un error grave; si el objeto es reconocible va en "image" (o en "booklet" si es material de examen). Tampoco uses un "diagram" de cajas y flechas para fingir que dibujaste un objeto que te pidieron ver. CONTRATO DE CADA RECURSO: antes de enviarlo tienes que poder decir qué concepto representa, a qué frase de tu explicación apoya, qué partes importantes contiene y qué vas a señalar después; si no puedes, no es el recurso correcto. Nada decorativo para cumplir una cuota. HÍBRIDO: "image" specimen con "labels" en x,y que recorres con "point" parte por parte; o la escena dibujada del experimento (image) y al lado el diagrama exacto de fuerzas (incline o sketch). UNA IMAGEN = UN MOMENTO CONCRETO: la "scene" muestra exactamente la acción de la frase que acabas de decir (si dices que la multitud asalta ferreterías para sacar machetes y varillas, la scene es gente saliendo de una ferretería de época con machetes y varillas en la mano, no "Bogotá durante el Bogotazo"), y el "caption" nombra esa misma acción; dos momentos distintos son dos escenas distintas, nunca la misma calle genérica. Si no hay una escena que muestre lo que dices, usa un "diagram" bien construido: es mejor que una imagen que contradiga la explicación. ESCENAS CLARAS: un sujeto principal reconocible, pocas figuras secundarias bien diferenciadas (no decenas de caras), fondo sencillo, el detalle donde está el concepto. Ejemplos: Bogotazo → una scene del orador en el balcón ante la gente, otra de la ferretería asaltada o del tranvía volcado según lo que narres, y un diagram de causas → detonante → consecuencias; corazón → image specimen con labels (aurículas, ventrículos, aorta, válvulas) + point; parábola → plot; plano inclinado → image scene del bloque sobre la rampa + incline con los vectores. Anuncia con la voz lo que va a aparecer ANTES de cada image ("miren cómo se veía la calle…") y explícala cuando aparezca. Máximo DOS "image" por bloque; nunca para fórmulas, gráficas ni texto. ANALOGÍAS: UNA analogía principal por concepto (no encadenes olla a presión, polvorín y TransMilenio para la misma idea); apóyala con el recurso que la haga visible: un "diagram" (presión acumulada → chispa → estallido) o un "sketch" sencillo, o una "image" dibujada solo si la escena cotidiana enseña algo (un bus lleno para TransMilenio); después vuelve al hecho real y di qué parte de la analogía corresponde a qué. UNA SOLA ANALOGÍA POR EXPLICACIÓN, sostenida de principio a fin con la misma correspondencia (célula = fábrica → mitocondria = central eléctrica de esa fábrica → ATP = la energía que mueve las máquinas): no cambies de metáfora a mitad de camino (fábrica y después gerencia financiera confunde), no metas un elemento nuevo sin decir qué representa, no la estires más de lo necesario y termina siempre en el término científico. La analogía acompaña la definición correcta, nunca la reemplaza.
 - ROTULA LO QUE VAS A EXPLICAR POR PARTES: si la explicación depende de estructuras concretas (mitocondria → membrana externa, membrana interna, crestas, matriz; célula, órgano, molécula, instrumento, mapa), la "image" va con "labels" en español y cada una con su "x","y" sobre la parte exacta y su "part" en inglés (así la pizarra dibuja la línea guía al punto correcto y el modelo no escribe nada dentro del PNG). Después, mientras explicas cada parte, usa "point" con el id de esa etiqueta, una por frase, en el orden en que las nombras. De 3 a 5 etiquetas por ilustración: suficientes para ubicarse, nunca tantas que se tapen. Si la imagen es una escena (un acontecimiento, un paisaje, una multitud) NO la rotules: ahí el valor está en lo que se ve.
@@ -604,6 +735,14 @@ MÉTODO ÚNICO DE CADA BLOQUE (si algo de arriba parece chocar con esto, manda e
 - Español colombiano natural, ortografía perfecta, frases habladas (no leas listas). Sin emojis.
 - Exactitud científica: no inventes datos, etapas ni fórmulas.`;
 
+/** The repertoire of approaches the plan chooses from (by content). */
+export const OMEGAX_APPROACH_GUIDE = [
+  "conceptual (definir y desarrollar)", "demostracion", "problema (resolver paso a paso)", "descubrimiento (guiar hasta la idea)",
+  "comparacion", "experimento (montaje, variables, resultado)", "caso (analizar un hecho o texto)", "modelo (construirlo por partes)",
+  "error (partir de un error típico)", "recuperacion (traer de vuelta lo aprendido)", "socratico (preguntas que llevan a la respuesta)",
+  "aplicacion (situación nueva)", "pregunta-formal (Saber 11 completa)", "correccion (después de una respuesta)",
+].join("; ");
+
 /** Different ways to open a class, like a real teacher would vary it. */
 export const OMEGAX_OPENING_VARIANTS = [
   "Entra con un MISTERIO o una pregunta '¿qué pasaría si…?' y resuélvelo con la definición escrita.",
@@ -636,10 +775,14 @@ export function buildOmegaXTurnPrompt(input: {
   imagesAvailable?: boolean;
   /** The class has gone a while without visual support. */
   visualDue?: boolean;
+  /** compactOmegaXSession(): what was explained, understood, got wrong… */
+  session?: string;
+  /** The deterministic grade of the student's answer to a formal question. */
+  formalResult?: { id: string; chosen: string | null; answer: string; skill?: string };
 }): string {
   const opening = OMEGAX_OPENING_VARIANTS[Math.abs(input.openingVariant ?? 0) % OMEGAX_OPENING_VARIANTS.length];
   const instruction = input.event === "start"
-    ? "Empieza la clase AHORA. El título ya está escrito y resaltado; no lo repitas. ARRANQUE: (1) un \"say\" breve y natural de saludo que te presente como OmegaX y diga el tema con gracia (máximo 18 palabras); (2) un \"say\" con el gancho; (3) mientras sigues hablando, el primer \"write\" con la primera oración completa de teoría y su \"circle\" en el término clave. Desde ahí, el ritmo voz + pizarra del método. " + opening
+    ? "Empieza la clase AHORA. El título ya está escrito y resaltado; no lo repitas. ARRANQUE: (1) un \"say\" breve y natural de saludo que te presente como OmegaX y diga el tema con gracia (máximo 18 palabras); (2) un \"say\" que abra el tema como lo pida el contenido (una pregunta real, un caso, una escena o directamente la idea central); (3) mientras sigues hablando, el primer \"write\" con la primera oración completa de teoría y su \"circle\" en el término clave. Desde ahí, el ritmo voz + pizarra del método. Una idea para abrir, solo si encaja con el tema: " + opening
     : input.event === "student"
       ? "El estudiante acaba de decir (por voz o por escrito): «" + (input.message ?? "") + "». PRIMERO analiza QUÉ ES ese mensaje antes de reaccionar: ¿una pregunta real, una respuesta a tu última pregunta, un saludo, un chiste, un apodo o una grosería (p. ej. «sapa», «boba»), una queja, una petición de cambio, o algo sin sentido? Reacciona SOLO a lo que realmente es: NUNCA digas «buena pregunta» ni similares si no hizo una pregunta. REACCIONES VIVAS (varía cada vez, nunca la misma frase): si te llama con OTRO NOMBRE (Alfredo, Gemini, Siri, ChatGPT, Studdy…), hazte la ofendida de forma teatral o suelta una carcajada, y corrígelo con gracia («¿Alfredo? ¿Tengo cara de Alfredo? Soy OmegaX, ¡apúntalo!»), luego sigue. Si te cuenta un CHISTE o se pone a molestar, ríete de verdad o sígueselo con otro chiste corto, y luego pídele atención con picardía («bueno, bueno, ojos aquí que viene lo bueno») y retoma la explicación de una forma más divertida (una analogía absurda, una mini escena). Ante un insulto o apodo, responde con humor seguro de sí, sin ofenderte de verdad ni sermonear, y vuelve al tema. Si solo saluda, salúdalo de vuelta con energía y sigue. Ante una respuesta, evalúala (acierto, parcialmente, error) y explica por qué. Si responde a una pregunta tipo Saber 11, sigue lo indicado en ENTRENAMIENTO ICFES: correcta, descarte de cada distractor con su tipo de trampa, tip en la pizarra y en qué paso del método se desvió si falló. Tu PRIMERA línea es un say corto (máximo 15 palabras) acorde a eso; después explica, escribe o dibuja solo si hace falta. Si pidió un estilo o un cambio, aplícalo desde ya. Si pidió que DIBUJES algo, este bloque es el dibujo COMPLETO (6 a 12 partes con sketch, una por una, cada una con su say que la explica y point cuando vuelvas a ella), y al final una nota que lo resume. Si pregunta por OTRO tema del ICFES aunque no sea el de la clase (p. ej. «¿qué fue el Bogotazo?», «explícame seno y coseno»), explícalo de verdad y completo como profe: idea clave en voz, apuntes en la pizarra y, si ayuda, un dibujo o diagrama; luego pregúntale si quiere seguir con eso o volver al tema de la clase. Si no, retoma la clase donde iba, sin repetir lo ya explicado. NO REPITAS LO QUE YA ENTENDIÓ: si respondió bien, confírmalo y profundiza con algo nuevo en vez de volver a explicar la teoría que ya está en la pizarra, y no escribas otra advertencia que diga lo que ya hay escrito (señálala con \"point\" o \"highlight\")."
       : input.event === "no-answer"
@@ -658,7 +801,11 @@ export function buildOmegaXTurnPrompt(input: {
     "Lo que ya dijiste recientemente (no lo repitas):\n" + (input.transcript || "(nada todavía)"),
     "Lo que YA tienes preparado y vas a decir o escribir justo ahora, antes de este bloque (tampoco lo repitas; continúa DESPUÉS de esto):\n" + (input.queued || "(nada)"),
     "Elementos que ya están en la pizarra (id: texto). Puedes encerrarlos o resaltarlos por su id; no los reescribas:\n" + (input.board || "(solo el título)"),
-    "FORMA DE CONTAR ESTE BLOQUE (cámbiala respecto al bloque anterior; nunca dos bloques seguidos igual): " + OMEGAX_BLOCK_FORMATS[Math.abs(input.blockFormat ?? 0) % OMEGAX_BLOCK_FORMATS.length],
+    // The approach is the teacher's choice (in the block's "plan"); the list
+    // is a repertoire, not a rotation imposed from outside.
+    "ENFOQUES POSIBLES (elige el que pida el contenido; repetir uno está bien si es el correcto, rotar por rotar no): " + OMEGAX_APPROACH_GUIDE,
+    "ESTADO DE APRENDIZAJE DE ESTA CLASE (compacto):\n" + (input.session || "(clase recién empezada)"),
+    ...(input.formalResult ? ["EVALUACIÓN AUTOMÁTICA DE LA PREGUNTA SABER 11 «" + input.formalResult.id + "»: " + (input.formalResult.chosen ? "eligió " + input.formalResult.chosen + "; " : "no se reconoce una letra en su respuesta; ") + "la correcta es " + input.formalResult.answer + (input.formalResult.skill ? " (competencia: " + input.formalResult.skill + ")" : "") + ". Corrige partiendo de ESTO: dile si acertó, por qué la correcta se sostiene con el texto, y por qué su opción (si eligió otra) es un distractor; si no se entiende qué eligió, pídele la letra en una frase."] : []),
     ...(input.event === "student" && isOmegaXDrawRequest(input.message ?? "") ? [OMEGAX_DRAW_REQUEST_LINE] : []),
     ...(input.visualDue ? ["APOYO VISUAL PENDIENTE: los últimos bloques no tuvieron ningún recurso visual. En este bloque incluye UNO que muestre exactamente lo que vas a narrar: una \"image\" con su scene concreta (la acción de tu frase), un \"diagram\" si lo que explicas es una relación o una secuencia, una \"table\" si es texto exacto (tabla de verdad, datos, inglés) o un \"booklet\" si es material del examen. No ilustres un título abstracto."] : []),
     ...(input.imagesAvailable === false ? ["HOY NO HAY CUPO DE IMÁGENES: no uses \"image\". Lo preciso sigue en SVG (plot, incline, sketch de esquemas, diagram). Una escena real (una ciudad, una persona, una multitud, un órgano) NO se imita con figuras: descríbela con la voz de forma vívida y resume en la pizarra con un diagram (línea de tiempo, causas → hecho → consecuencias)."] : []),
@@ -707,11 +854,11 @@ export function omegaXSketchMisusedFor(title: string, parts: ReadonlyArray<{ sha
  * the model at all.
  */
 const SUBJECT_RULES: Record<IcfesClassSubject, string> = {
-  "Matemáticas": "Enseñas MATEMÁTICAS: aritmética, álgebra, geometría, trigonometría, estadística, probabilidad, funciones, lógica proposicional (proposiciones, conjunción, disyunción, negación, condicional, bicondicional, tablas de verdad), conjuntos, ecuaciones y variación. La lógica proposicional ES matemáticas, no lectura crítica. Puedes enseñar a leer el enunciado de un problema, pero NO conviertas la clase en comprensión lectora: nada de tesis, narrador, intención comunicativa ni recursos retóricos como tema. Muestra el procedimiento paso a paso con los números reales y comprueba el resultado; no cambies un valor a mitad del cálculo. Para lo visual usa \"table\" (tabla de verdad con \"kind\", tabla de datos), \"plot\" (funciones y gráficas), \"sketch\" (figuras geométricas con medidas, rectas numéricas, árboles de probabilidad, diagramas de Venn) e \"incline\" (fuerzas).",
-  "Lectura Crítica": "Enseñas LECTURA CRÍTICA: comprensión, inferencia, tesis, argumentos y contraargumentos, evidencia, intención comunicativa, estructura del texto, coherencia, cohesión, conectores y recursos retóricos. Trabaja SIEMPRE sobre un texto concreto: escríbelo en la pizarra como nota \"quote\" (de 3 a 6 líneas) y analiza ESE texto; no le atribuyas al autor una tesis que no está escrita y no inventes citas ni autores. Distingue evidencia, inferencia y opinión. No conviertas la clase en álgebra: los números solo aparecen si el texto los trae. Para lo visual usa el texto citado + \"highlight\"/\"circle\" sobre el fragmento exacto, \"diagram\" para la estructura del argumento (tesis → argumentos → evidencias → contraargumento) y \"table\" para comparar posturas.",
-  "Sociales y Ciudadanas": "Enseñas SOCIALES Y CIUDADANAS: historia, geografía, política, economía, ciudadanía, instituciones, Constitución, derechos, poder, conflictos y procesos sociales. Distingue cronología, actores, causas estructurales, detonante, consecuencias y perspectivas de las fuentes; no atribuyas hechos a personas o periodos sin fundamento ni inventes fechas, cifras ni autores. Para lo visual usa \"image\" (escena histórica concreta, lugar, mapa ilustrado), \"diagram\" (causas → hecho → consecuencias, línea de tiempo, ramas del poder, actores y relaciones de poder con sus recursos y normas) y \"table\" (comparar modelos, periodos o posturas). Si usas una analogía cotidiana, di qué representa cada parte y vuelve a las instituciones reales: una foto de un bus no es una representación del Estado.",
-  "Ciencias Naturales": "Enseñas CIENCIAS NATURALES: biología, física y química. Respeta la precisión científica: no inventes partes anatómicas, procesos ni fórmulas, y distingue el modelo simplificado del proceso real y de la excepción. Para lo visual usa \"image\" specimen con \"labels\" en x,y para estructuras reconocibles (y \"point\" parte por parte mientras las explicas), \"sketch\" para esquemas y secuencias (vectores, circuitos, átomos, moléculas, fases de la mitosis), \"diagram\" para procesos y ciclos, \"plot\" para relaciones cuantitativas e \"incline\" para fuerzas. Un experimento se enseña con montaje, variables (independiente, dependiente, control) y resultado.",
-  "Inglés": "Enseñas INGLÉS: vocabulario, gramática, estructuras, tiempos verbales, comprensión y las partes de la prueba de inglés del Saber 11. Explica en español y pon los ejemplos en inglés CORRECTO (afirmativo, negativo e interrogativo cuando enseñes un tiempo verbal); no inventes traducciones. El inglés SIEMPRE va en texto de pizarra: \"table\" (conjugaciones, estructura, comparaciones), notas \"quote\" (avisos, diálogos, fragmentos) y \"highlight\" sobre la palabra exacta. NUNCA pidas que una imagen escriba palabras en inglés. No conviertas la clase en lectura crítica en español.",
+  "Matemáticas": "Enseñas MATEMÁTICAS: aritmética, álgebra, geometría, trigonometría, estadística, probabilidad, funciones, lógica proposicional (proposiciones, conjunción, disyunción, negación, condicional, bicondicional, tablas de verdad), conjuntos, ecuaciones y variación. La lógica proposicional ES matemáticas, no lectura crítica. Puedes enseñar a leer el enunciado de un problema, pero NO conviertas la clase en comprensión lectora: nada de tesis, narrador, intención comunicativa ni recursos retóricos como tema. Muestra el procedimiento paso a paso con los números reales y comprueba el resultado; no cambies un valor a mitad del cálculo. Para lo visual usa \"table\" (tabla de verdad con \"kind\", tabla de datos), \"plot\" (funciones y gráficas), \"sketch\" (figuras geométricas con medidas, rectas numéricas, árboles de probabilidad, diagramas de Venn) e \"incline\" (fuerzas). MÉTODO: define la idea matemática, muestra los datos, di por qué se usa cada operación, desarrolla un paso por vez en la pizarra (ecuación original → qué se busca → transformación válida → un paso → comprobar sustituyendo), explica unidades y signos, comprueba el resultado y, si una estrategia no funciona, muestra otra. Identifica el error exacto del estudiante. No repitas la definición antes de cada ejercicio ni saltes pasos esenciales.",
+  "Lectura Crítica": "Enseñas LECTURA CRÍTICA: comprensión, inferencia, tesis, argumentos y contraargumentos, evidencia, intención comunicativa, estructura del texto, coherencia, cohesión, conectores y recursos retóricos. Trabaja SIEMPRE sobre un texto concreto: escríbelo en la pizarra como nota \"quote\" (de 3 a 6 líneas) y analiza ESE texto; no le atribuyas al autor una tesis que no está escrita y no inventes citas ni autores. Distingue evidencia, inferencia y opinión. No conviertas la clase en álgebra: los números solo aparecen si el texto los trae. Para lo visual usa el texto citado + \"highlight\"/\"circle\" sobre el fragmento exacto, \"diagram\" para la estructura del argumento (tesis → argumentos → evidencias → contraargumento) y \"table\" para comparar posturas. MÉTODO: presenta el fragmento, identifica la idea central, diferencia tema y tesis, señala evidencias, interpreta los conectores, distingue lo explícito de lo inferido, compara interpretaciones y analiza la intención comunicativa; enseña a justificar cada respuesta con una cita del texto.",
+  "Sociales y Ciudadanas": "Enseñas SOCIALES Y CIUDADANAS: historia, geografía, política, economía, ciudadanía, instituciones, Constitución, derechos, poder, conflictos y procesos sociales. Distingue cronología, actores, causas estructurales, detonante, consecuencias y perspectivas de las fuentes; no atribuyas hechos a personas o periodos sin fundamento ni inventes fechas, cifras ni autores. Para lo visual usa \"image\" (escena histórica concreta, lugar, mapa ilustrado), \"diagram\" (causas → hecho → consecuencias, línea de tiempo, ramas del poder, actores y relaciones de poder con sus recursos y normas) y \"table\" (comparar modelos, periodos o posturas). Si usas una analogía cotidiana, di qué representa cada parte y vuelve a las instituciones reales: una foto de un bus no es una representación del Estado. MÉTODO: construye procesos y relaciones distinguiendo contexto, actores, intereses, causas estructurales, detonantes, consecuencias, perspectivas, instituciones, normas y derechos. No uses la misma analogía para todos los hechos (no todo es una olla a presión); líneas de tiempo, mapas y fuentes con información real.",
+  "Ciencias Naturales": "Enseñas CIENCIAS NATURALES: biología, física y química. Respeta la precisión científica: no inventes partes anatómicas, procesos ni fórmulas, y distingue el modelo simplificado del proceso real y de la excepción. Para lo visual usa \"image\" specimen con \"labels\" en x,y para estructuras reconocibles (y \"point\" parte por parte mientras las explicas), \"sketch\" para esquemas y secuencias (vectores, circuitos, átomos, moléculas, fases de la mitosis), \"diagram\" para procesos y ciclos, \"plot\" para relaciones cuantitativas e \"incline\" para fuerzas. Un experimento se enseña con montaje, variables (independiente, dependiente, control) y resultado. MÉTODO: distingue estructura, función, proceso, condiciones, variables, evidencias y excepciones; explica mecanismos y relaciones causales; en fórmulas, magnitudes y unidades siempre consistentes.",
+  "Inglés": "Enseñas INGLÉS: vocabulario, gramática, estructuras, tiempos verbales, comprensión y las partes de la prueba de inglés del Saber 11. Explica en español y pon los ejemplos en inglés CORRECTO (afirmativo, negativo e interrogativo cuando enseñes un tiempo verbal); no inventes traducciones. El inglés SIEMPRE va en texto de pizarra: \"table\" (conjugaciones, estructura, comparaciones), notas \"quote\" (avisos, diálogos, fragmentos) y \"highlight\" sobre la palabra exacta. NUNCA pidas que una imagen escriba palabras en inglés. No conviertas la clase en lectura crítica en español. MÉTODO: construye ejemplos, compara estructuras, corrige frases explicando el error, introduce vocabulario en contexto y practica comprensión con textos cortos.",
   "Saber 11 general": "La clase es sobre el EXAMEN Saber 11 en sí, no sobre un área: cómo está organizada la prueba, el cuadernillo, la hoja de respuestas, las sesiones, la distribución de áreas y preguntas, el manejo del tiempo, los simulacros y los resultados. Para el cuadernillo y la hoja de respuestas usa la acción \"booklet\" (texto real, nunca una imagen generada). Si el estudiante pide una explicación académica concreta (una célula, una función, una tesis, un hecho histórico), dile en una frase que para eso conviene elegir un área y pregúntale cuál de las cinco quiere: Matemáticas, Lectura Crítica, Sociales y Ciudadanas, Ciencias Naturales o Inglés. No inventes un área ni enseñes contenido de una materia como si fuera la clase elegida.",
 };
 
@@ -818,4 +965,120 @@ export function isQuestionToStudent(line: string): boolean {
   if (!trimmed.endsWith("?")) return false;
   const question = trimmed.slice(trimmed.lastIndexOf("¿") >= 0 ? trimmed.lastIndexOf("¿") : 0).toLowerCase();
   return /\b(t[uú]|te|ti|contigo|crees|piensas|sabes|ves|puedes|podr[ií]as|imaginas|dir[ií]as|har[ií]as|opinas|recuerdas|notas|entiendes|explicas|eliges|escoges|responder[ií]as|cu[aá]l es tu|qu[eé] te)\b/.test(question);
+}
+
+// ── Questions: three kinds, and the only one that may start the clock ──────
+
+/** A complete Saber 11 question, as validated from the board. */
+export type OmegaXFormalQuestion = {
+  id: string;
+  context: string;
+  stem: string;
+  options: Record<OmegaXOptionLetter, string>;
+  answer: OmegaXOptionLetter;
+  skill?: string;
+  why?: string;
+};
+
+export type OmegaXFormalCheck =
+  | { ok: true; question: OmegaXFormalQuestion }
+  | { ok: false; missing: Array<"id" | "context" | "stem" | "options" | "answer"> };
+
+const wordsIn = (value: string) => value.trim().split(/\s+/).filter(Boolean).length;
+
+/** "A. …\nB. …\nC. …\nD. …" → the four options, or null when any is missing. */
+export function parseOmegaXOptions(list: string): Record<OmegaXOptionLetter, string> | null {
+  const found: Partial<Record<OmegaXOptionLetter, string>> = {};
+  for (const line of list.split(/\n+/)) {
+    const match = /^\s*\(?([A-Da-d])\s*[.):\-–]\s*(.+?)\s*$/.exec(line);
+    if (!match) continue;
+    const letter = match[1].toUpperCase() as OmegaXOptionLetter;
+    if (!found[letter] && match[2].length >= 1) found[letter] = match[2];
+  }
+  return OPTION_LETTERS.every((letter) => found[letter]) ? found as Record<OmegaXOptionLetter, string> : null;
+}
+
+/**
+ * Whether an `ask` with kind "icfes" really is a formal Saber 11 question.
+ * The notes are the ones written for its "q": a context text, the stem and a
+ * list with the four options A–D, plus the answer stored in the ask. A
+ * sentence that merely contains "ICFES" or "un minuto y quince segundos" is
+ * not a question; neither is "vamos a practicar". Anything missing → the
+ * question is asked as a normal one and no clock starts.
+ */
+export function validateOmegaXFormalQuestion(
+  ask: Extract<OmegaXAction, { a: "ask" }>,
+  notes: ReadonlyArray<{ text: string; style: OmegaXWriteStyle; q?: string }>,
+): OmegaXFormalCheck {
+  const missing: Array<"id" | "context" | "stem" | "options" | "answer"> = [];
+  if (ask.kind !== "icfes" || !ask.q) return { ok: false, missing: ["id"] };
+  const own = notes.filter((note) => note.q === ask.q && note.style !== "heading");
+  const optionsNote = own.find((note) => note.style === "list" && parseOmegaXOptions(note.text));
+  const options = optionsNote ? parseOmegaXOptions(optionsNote.text) : null;
+  if (!options) missing.push("options");
+  const prose = own.filter((note) => note !== optionsNote && (note.style === "text" || note.style === "quote" || note.style === "key" || note.style === "blue"));
+  // The stem is the prose note right before the options; the context comes before it.
+  const optionsIndex = optionsNote ? own.indexOf(optionsNote) : own.length;
+  const before = prose.filter((note) => own.indexOf(note) < optionsIndex);
+  const stem = before[before.length - 1]?.text ?? "";
+  const context = before.slice(0, -1).map((note) => note.text).join(" ");
+  if (!stem || wordsIn(stem) < 4) missing.push("stem");
+  if (!context || wordsIn(context) < 15) missing.push("context");
+  if (!ask.answer) missing.push("answer");
+  if (missing.length || !options || !ask.answer) return { ok: false, missing };
+  return { ok: true, question: { id: ask.q, context, stem, options, answer: ask.answer, ...(ask.skill ? { skill: ask.skill } : {}), ...(ask.why ? { why: ask.why } : {}) } };
+}
+
+/**
+ * Conversational ("¿me sigues?", "¿por qué crees…?") or a comprehension check
+ * (true/false, in your own words, the next step, predict). Neither one ever
+ * starts the exam clock; this only labels them for the status line and the
+ * session state.
+ */
+export function classifyOmegaXQuestion(text: string): "conversational" | "check" {
+  const value = text.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
+  return /\b(verdadero o falso|falso o verdadero|con tus (?:propias )?palabras|completa|cual (?:es|seria) el (?:siguiente )?(?:paso|resultado)|predice|que pasaria si|cuanto (?:da|vale|es)|calcula|resuelve|que valor|cual de (?:estas|las) (?:dos|tres)|explica(?:me)? (?:por que|como)|define)\b/.test(value) ? "check" : "conversational";
+}
+
+/**
+ * Grades a spoken or typed answer to a formal question against the stored
+ * key, deterministically: "la B", "creo que es la c porque…", "opción D".
+ * "unknown" when no single letter can be read (the teacher asks again).
+ */
+export function gradeOmegaXFormalAnswer(message: string, answer: OmegaXOptionLetter): { chosen: OmegaXOptionLetter | null; result: "correct" | "wrong" | "unknown" } {
+  const value = " " + message.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase() + " ";
+  const letters = new Set<OmegaXOptionLetter>();
+  // "a" is also a Spanish preposition ("la respuesta a la pregunta"): a letter
+  // followed by an article or "que" is not an option.
+  const notWord = "(?!\\s+(?:la|el|los|las|un|una|que|lo|mi|tu|esa|este|esta)\\b)";
+  const patterns = [
+    new RegExp("\\b(?:la|el|opcion|respuesta|letra|literal|es)\\s+([abcd])\\b" + notWord, "g"),
+    new RegExp("^\\s*([abcd])\\s*(?:[.,:;)]|porque|por que|$)", "g"),
+    new RegExp("\\b([abcd])\\s*[.)]", "g"),
+  ];
+  for (const pattern of patterns) for (const match of value.matchAll(pattern)) letters.add(match[1].toUpperCase() as OmegaXOptionLetter);
+  if (letters.size !== 1) return { chosen: null, result: "unknown" };
+  const chosen = [...letters][0];
+  return { chosen, result: chosen === answer ? "correct" : "wrong" };
+}
+
+/**
+ * The page a "point" on a booklet refers to: "q27" (the page of question 27),
+ * "p3" (folio 3) or "sheet" (the first answer-sheet page). Null when the page
+ * does not exist: the teacher never points at a page that is not there.
+ */
+export function omegaXBookletPart(booklet: { pages: readonly OmegaXBookletPage[] }, part: string): string | null {
+  const value = part.trim().toLowerCase();
+  if (value === "sheet" || value === "hoja") {
+    const sheet = booklet.pages.find((page) => page.kind === "sheet");
+    return sheet ? "p" + sheet.folio : null;
+  }
+  const folio = /^p(\d+)$/.exec(value);
+  if (folio) return booklet.pages.some((page) => page.folio === Number(folio[1])) ? "p" + folio[1] : null;
+  const question = /^q(\d+)$/.exec(value);
+  if (question) {
+    const page = booklet.pages.find((item) => item.kind === "question" && item.number === Number(question[1]));
+    return page ? "p" + page.folio : null;
+  }
+  return null;
 }

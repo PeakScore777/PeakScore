@@ -80,7 +80,7 @@ function toFloat32(bytes: Uint8Array): Float32Array<ArrayBuffer> {
  */
 export function playPcmStream(
   stream: OmegaXAudioStream,
-  callbacks: { onStart: () => void; onProgress: (fraction: number) => void; onEnd: (heardAnything: boolean) => void; estimateSeconds: number },
+  callbacks: { onStart: () => void; onProgress: (fraction: number) => void; onEnd: (heardAnything: boolean, played?: { scheduledSeconds: number; playedSeconds: number }) => void; estimateSeconds: number },
 ): PcmPlaybackHandle | null {
   const ctx = context();
   if (!ctx) return null;
@@ -111,7 +111,9 @@ export function playPcmStream(
     window.clearInterval(progressTimer);
     unsubscribe();
     callbacks.onProgress(1);
-    callbacks.onEnd(spans.length > 0);
+    // Scheduled vs actually played seconds: "scheduled but not heard" and a
+    // line cut short are told apart in the voice metrics.
+    callbacks.onEnd(spans.length > 0, { scheduledSeconds: totalScheduled(), playedSeconds: heard() });
     try { gain.disconnect(); } catch { /* already disconnected */ }
   };
 

@@ -3,10 +3,52 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { ThumbsDown, ThumbsUp, UserPlus, UserRoundCheck } from "lucide-react";
-import { TextAnimate } from "@/components/ui/text-animate";
 import { supabase } from "@/lib/supabase/browser";
 
 type Reaction = "like" | "dislike" | null;
+
+function TextAnimate({
+  children,
+  animation = "slideUp",
+  by = "word",
+}: {
+  children: string;
+  animation?: "slideUp";
+  by?: "word" | "character";
+}) {
+  const reduceMotion = useReducedMotion();
+  const parts = by === "character" ? Array.from(children) : children.trim().split(/\s+/);
+  if (reduceMotion) return <span>{children}</span>;
+
+  return (
+    <motion.span
+      aria-label={children}
+      className="inline-flex items-baseline"
+      initial="hidden"
+      animate="visible"
+      variants={{ hidden: {}, visible: { transition: { staggerChildren: 0.055 } } }}
+    >
+      {parts.map((part, index) => (
+        <span
+          key={index}
+          className="inline-block overflow-hidden align-bottom"
+          style={{ marginRight: index === parts.length - 1 ? 0 : by === "word" ? "0.28em" : 0 }}
+        >
+          <motion.span
+            className="inline-block"
+            variants={{
+              hidden: animation === "slideUp" ? { opacity: 0, y: "105%" } : { opacity: 0 },
+              visible: { opacity: 1, y: 0 },
+            }}
+            transition={{ duration: 0.25, ease: [0.22, 1, 0.36, 1] }}
+          >
+            {part}
+          </motion.span>
+        </span>
+      ))}
+    </motion.span>
+  );
+}
 
 const FOLLOW_PARTICLES = Array.from({ length: 20 }, (_, index) => {
   const angle = (index / 20) * Math.PI * 2;

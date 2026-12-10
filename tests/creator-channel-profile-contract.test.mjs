@@ -295,7 +295,10 @@ test("la subida de documentos tiene etapas propias y solo pide título y materia
   assert.ok(wizard.includes("El PDF supera el límite de 30 MB"));
   assert.ok(wizard.includes("DocumentThumbnailPreview"));
   assert.ok(wizard.includes("function CreatorSubjectDropdown"));
-  assert.ok(wizard.includes("Materias ICFES"));
+  assert.ok(wizard.includes('bg-[#080808]'));
+  assert.ok(wizard.includes('bg-[#292929] text-white'));
+  assert.ok(wizard.includes('focus-visible:ring-white/40'));
+  assert.doesNotMatch(wizard, /Materias ICFES|BookOpen|#[0-9a-fA-F]{6}/);
   assert.ok(wizard.includes('aria-haspopup="listbox"'));
   assert.ok(wizard.includes('<CreatorSubjectDropdown id="creator-subject" value={subject} options={SUBJECTS}'));
   assert.ok(wizard.includes('documentMode && step === 1 ? "h-[min(560px,calc(100dvh-24px))] sm:h-[min(560px,calc(100dvh-48px))] "'));

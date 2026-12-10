@@ -17,6 +17,12 @@ export type CreatorTeacherProfileData = {
   created_at: string | null;
   account_name: string | null;
   creator_premium_monthly_price_cop: number | null;
+  creator_rating_avg: number;
+  creator_rating_count: number;
+  creator_rating_students_count: number;
+  creator_rating_videos_count: number;
+  creator_is_verified: boolean;
+  creator_verified_at: string | null;
 };
 
 export type CreatorTeacherStats = {
@@ -225,7 +231,7 @@ export default function CreatorTeacherProfile({
         const { data: profileRow } = await withTimeout(
           supabase
             .from("profiles")
-            .select("full_name,email,avatar_url,profile_banner_url,profile_bio,created_at,creator_premium_monthly_price_cop")
+            .select("full_name,email,avatar_url,profile_banner_url,profile_bio,created_at,creator_premium_monthly_price_cop,creator_rating_avg,creator_rating_count,creator_rating_students_count,creator_rating_videos_count,creator_is_verified,creator_verified_at")
             .eq("id", userId)
             .maybeSingle(),
           1200,
@@ -776,7 +782,7 @@ export default function CreatorTeacherProfile({
               </button>
             )}
             <span className="group/verification relative inline-flex shrink-0 items-center">
-              <CreatorVerificationBadge />
+              {profile.creator_is_verified && <CreatorVerificationBadge />}
               <span
                 role="tooltip"
                 className="pointer-events-none absolute left-full top-1/2 z-50 ml-3 flex w-max min-w-[238px] -translate-y-1/2 translate-x-1.5 flex-nowrap items-center gap-1.5 rounded-xl border border-[#bd75f0]/70 bg-[linear-gradient(135deg,#35104f_0%,#210b35_100%)] pl-1.5 pr-3 py-2 text-white opacity-0 shadow-[0_10px_30px_rgba(93,26,143,.42)] transition-all duration-200 group-hover/verification:translate-x-0 group-hover/verification:opacity-100 group-focus-within/verification:translate-x-0 group-focus-within/verification:opacity-100">
@@ -796,15 +802,30 @@ export default function CreatorTeacherProfile({
             <p className="text-xs font-semibold text-[#d9dfda]">{handle}</p>
             <div className="ml-[58px] flex flex-wrap items-center gap-2 max-sm:ml-0 max-sm:mt-2" aria-label="Valoración del profesor">
               <div className="flex items-center gap-[3px]" aria-hidden="true">
-                {Array.from({ length: 5 }, (_, index) => (
-                  <Star
-                    key={index}
-                    className="size-[17px] fill-transparent text-[#f5c451] sm:size-[18px]"
-                    strokeWidth={2.1}
-                  />
-                ))}
+                {Array.from({ length: 5 }, (_, index) => {
+                  const fill = Math.max(0, Math.min(1, Number(profile.creator_rating_avg ?? 0) - index));
+                  return (
+                    <span key={index} className="relative inline-flex size-[18px] shrink-0 sm:size-[19px]">
+                      <Star className="absolute inset-0 size-full fill-transparent text-[#f5c451]" strokeWidth={2.1} />
+                      {fill > 0 && (
+                        <span className="absolute inset-y-0 left-0 overflow-hidden" style={{ width: (fill * 100) + "%" }}>
+                          <Star className="size-[18px] fill-[#f5c451] text-[#f5c451] sm:size-[19px]" strokeWidth={2.1} />
+                        </span>
+                      )}
+                    </span>
+                  );
+                })}
               </div>
-              <span className="text-[11px] font-semibold text-[#a5a5a5]">Aún sin valoraciones</span>
+              {profile.creator_rating_count > 0 ? (
+                <span className="text-[11px] font-bold text-[#d1a943]">
+                  {Number(profile.creator_rating_avg).toFixed(2)}/5
+                </span>
+              ) : null}
+              <span className="text-[11px] font-semibold text-[#a5a5a5]">
+                {profile.creator_rating_count > 0
+                  ? formatCount(profile.creator_rating_count) + (profile.creator_rating_count === 1 ? " valoración" : " valoraciones")
+                  : "Aún sin valoraciones"}
+              </span>
             </div>
           </div>
           <p className="mt-2 text-xs text-[#9ca69e]">

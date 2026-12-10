@@ -48,6 +48,24 @@ type CreatorContentAccess = "free" | "premium";
 const ITEMS_PER_CAROUSEL_PAGE = 5;
 const CAROUSEL_ARROW_THRESHOLD = ITEMS_PER_CAROUSEL_PAGE;
 
+function describeLoadError(error: unknown) {
+  if (error instanceof Error) {
+    return { name: error.name, message: error.message, stack: error.stack };
+  }
+  if (error && typeof error === "object") {
+    const value = error as Record<string, unknown>;
+    return {
+      name: typeof value.name === "string" ? value.name : "SupabaseError",
+      message: typeof value.message === "string" ? value.message : "Error sin mensaje",
+      code: typeof value.code === "string" ? value.code : undefined,
+      details: typeof value.details === "string" ? value.details : undefined,
+      hint: typeof value.hint === "string" ? value.hint : undefined,
+      status: typeof value.status === "number" || typeof value.status === "string" ? value.status : undefined,
+    };
+  }
+  return { name: "UnknownError", message: String(error) };
+}
+
 function ChannelCarousel({
   label,
   children,
@@ -832,6 +850,7 @@ export default function CreatorChannelVideos({
   const [materialPage, setMaterialPage] = useState(1);
   const [materialPageCount, setMaterialPageCount] = useState(1);
   const [documentTotal, setDocumentTotal] = useState(0);
+  const [freePublishedMaterialPage, setFreePublishedMaterialPage] = useState(1);
   const [freePublishedMaterialPageCount, setFreePublishedMaterialPageCount] = useState(1);
   const [freePublishedMaterialTotal, setFreePublishedMaterialTotal] = useState(0);
   const [premiumMaterialPage, setPremiumMaterialPage] = useState(1);
@@ -853,6 +872,7 @@ export default function CreatorChannelVideos({
     const refreshMaterials = () => {
       setMaterialRefreshKey((value) => value + 1);
       setMaterialPage(1);
+      setFreePublishedMaterialPage(1);
       setPremiumMaterialPage(1);
       setDocuments([]);
       setFreePublishedMaterials([]);
@@ -1085,8 +1105,9 @@ export default function CreatorChannelVideos({
     let cancelled = false;
     const loadFreePublishedMaterialPage = async () => {
       setFreePublishedMaterialError("");
+      let failureStage = "consulta de creator_contents";
       try {
-        const from = (materialPage - 1) * ITEMS_PER_CAROUSEL_PAGE;
+        const from = (freePublishedMaterialPage - 1) * ITEMS_PER_CAROUSEL_PAGE;
         const to = from + ITEMS_PER_CAROUSEL_PAGE - 1;
         const { data: rows, count, error } = await supabase
           .from("creator_contents")
@@ -1107,10 +1128,11 @@ export default function CreatorChannelVideos({
         setFreePublishedMaterialPageCount(Math.max(1, Math.ceil(total / ITEMS_PER_CAROUSEL_PAGE)));
         const contentIds = (rows ?? []).map((row) => row.id);
         if (contentIds.length === 0) {
-          setFreePublishedMaterials((current) => materialPage > 1 ? current : []);
+          setFreePublishedMaterials((current) => freePublishedMaterialPage > 1 ? current : []);
           return;
         }
 
+        failureStage = "consulta de creator_content_assets";
         const { data: assets, error: assetsError } = await supabase
           .from("creator_content_assets")
           .select("content_id,original_filename,mime_type,created_at")
@@ -1131,6 +1153,7 @@ export default function CreatorChannelVideos({
             });
           }
         }
+        failureStage = "procesamiento de materiales publicados";
         const publishedMaterials: ChannelPublishedMaterial[] = (rows ?? []).flatMap((row) => {
           const asset = assetByContentId.get(row.id);
           if (!asset) return [];
@@ -1143,12 +1166,15 @@ export default function CreatorChannelVideos({
             mime_type: asset.mime_type,
           }];
         });
-        setFreePublishedMaterials((current) => materialPage > 1
+        setFreePublishedMaterials((current) => freePublishedMaterialPage > 1
           ? [...current, ...publishedMaterials.filter((item) => !current.some((existing) => existing.id === item.id))]
           : publishedMaterials);
       } catch (loadError) {
         if (!cancelled) {
-          console.error("[CreatorChannelVideos] Could not load free published materials.", loadError);
+          console.warn("[CreatorChannelVideos] Could not load free published materials.", {
+            stage: failureStage,
+            error: describeLoadError(loadError),
+          });
           setFreePublishedMaterialError("No se pudo cargar el material gratuito.");
           setFreePublishedMaterials([]);
           setFreePublishedMaterialTotal(0);
@@ -1162,11 +1188,11 @@ export default function CreatorChannelVideos({
       }
     };
 
-    void loadFreePublishedMaterialPage();
+        void loadFreePublishedMaterialPage();
     return () => {
       cancelled = true;
     };
-  }, [ownerId, materialPage, materialRefreshKey]);
+  }, [ownerId, freePublishedMaterialPage, materialRefreshKey]);
 
   useEffect(() => {
     if (!ownerId) return;
@@ -1327,7 +1353,7 @@ export default function CreatorChannelVideos({
                   {documentError}
                 </p>
               )}
-              {freePublishedMaterialError && (
+              {freePublishedMaterialError && documents.length === 0 && freePublishedMaterials.length === 0 && (
                 <p role="alert" className="rounded-xl border border-[#70403c] bg-[#291b1a] px-4 py-3 text-sm text-[#e7b6b1]">
                   {freePublishedMaterialError}
                 </p>
@@ -1343,12 +1369,17 @@ export default function CreatorChannelVideos({
                   <h2 className="mb-4 text-base font-extrabold text-[#eef2ee]">Gratuitos</h2>
                   <ChannelCarousel
                     label="Material gratuito"
-                    hasMore={materialPageCount > materialPage || freePublishedMaterialPageCount > materialPage}
+                    hasMore={materialPageCount > materialPage || freePublishedMaterialPageCount > freePublishedMaterialPage}
                     loadingMore={documentPageLoading || freePublishedMaterialPageLoading}
                     onLoadMore={() => {
-                      setDocumentPageLoading(true);
-                      setFreePublishedMaterialPageLoading(true);
-                      setMaterialPage((page) => page + 1);
+                      if (materialPageCount > materialPage) {
+                        setDocumentPageLoading(true);
+                        setMaterialPage((page) => page + 1);
+                      }
+                      if (freePublishedMaterialPageCount > freePublishedMaterialPage) {
+                        setFreePublishedMaterialPageLoading(true);
+                        setFreePublishedMaterialPage((page) => page + 1);
+                      }
                     }}
                   >
                     {pageDocuments.map((file) => (

@@ -164,6 +164,83 @@ function ChannelCarousel({
   );
 }
 
+const PDF_COVER_MAX_CONCURRENT = 2;
+const PDF_COVER_TIMEOUT_MS = 12_000;
+const PDF_COVER_CACHE_LIMIT = 24;
+
+type PdfCoverQueueEntry = {
+  signal: AbortSignal;
+  start: () => void;
+  cancel: () => void;
+};
+
+const pdfCoverQueue: PdfCoverQueueEntry[] = [];
+const pdfCoverBlobCache = new Map<string, Blob>();
+let activePdfCoverRenders = 0;
+
+function pumpPdfCoverQueue() {
+  while (activePdfCoverRenders < PDF_COVER_MAX_CONCURRENT && pdfCoverQueue.length > 0) {
+    const next = pdfCoverQueue.shift();
+    if (!next) return;
+    if (next.signal.aborted) {
+      next.cancel();
+      continue;
+    }
+    next.start();
+  }
+}
+
+function schedulePdfCover<T>(signal: AbortSignal, work: () => Promise<T>): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    if (signal.aborted) {
+      reject(new DOMException("La portada ya no se necesita.", "AbortError"));
+      return;
+    }
+
+    let started = false;
+    const entry: PdfCoverQueueEntry = {
+      signal,
+      start: () => {
+        if (started) return;
+        started = true;
+        signal.removeEventListener("abort", handleAbort);
+        activePdfCoverRenders += 1;
+        void Promise.resolve()
+          .then(work)
+          .then(resolve, reject)
+          .finally(() => {
+            activePdfCoverRenders = Math.max(0, activePdfCoverRenders - 1);
+            pumpPdfCoverQueue();
+          });
+      },
+      cancel: () => {
+        const queuedIndex = pdfCoverQueue.indexOf(entry);
+        if (queuedIndex >= 0) pdfCoverQueue.splice(queuedIndex, 1);
+        signal.removeEventListener("abort", handleAbort);
+        reject(new DOMException("La portada ya no se necesita.", "AbortError"));
+      },
+    };
+
+    function handleAbort() {
+      if (!started) entry.cancel();
+    }
+
+    signal.addEventListener("abort", handleAbort, { once: true });
+    pdfCoverQueue.push(entry);
+    pumpPdfCoverQueue();
+  });
+}
+
+function rememberPdfCover(fileId: string, blob: Blob) {
+  pdfCoverBlobCache.delete(fileId);
+  pdfCoverBlobCache.set(fileId, blob);
+  while (pdfCoverBlobCache.size > PDF_COVER_CACHE_LIMIT) {
+    const oldestFileId = pdfCoverBlobCache.keys().next().value;
+    if (!oldestFileId) break;
+    pdfCoverBlobCache.delete(oldestFileId);
+  }
+}
+
 function PdfDocumentCover({
   file,
   onOpen,
@@ -187,15 +264,38 @@ function PdfDocumentCover({
     const renderCover = async () => {
       if (cancelled || timedOut) return;
       setCoverState("loading");
-      timeoutId = window.setTimeout(() => {
-        timedOut = true;
-        abortController.abort();
-        void destroyLoadingTask?.();
-        if (!cancelled) setCoverState("error");
-      }, 2500);
-
       try {
-        const response = await fetch("/api/creator/drive/" + encodeURIComponent(file.id), {
+        await schedulePdfCover(abortController.signal, async () => {
+          if (cancelled || abortController.signal.aborted) return;
+
+          const cachedBlob = pdfCoverBlobCache.get(file.id);
+          if (cachedBlob) {
+            const cachedUrl = URL.createObjectURL(cachedBlob);
+            if (cancelled) {
+              URL.revokeObjectURL(cachedUrl);
+              return;
+            }
+            objectUrlRef.current = cachedUrl;
+            setCoverUrl(cachedUrl);
+            setCoverState("ready");
+            return;
+          }
+
+          timeoutId = window.setTimeout(() => {
+            timedOut = true;
+            abortController.abort();
+            void destroyLoadingTask?.();
+            if (!cancelled) {
+              console.warn("[CreatorChannelVideos] PDF cover exceeded its render deadline.", {
+                fileId: file.id,
+                timeoutMs: PDF_COVER_TIMEOUT_MS,
+              });
+              setCoverState("error");
+            }
+          }, PDF_COVER_TIMEOUT_MS);
+
+          try {
+            const response = await fetch("/api/creator/drive/" + encodeURIComponent(file.id), {
           cache: "no-store",
           signal: abortController.signal,
         });
@@ -242,23 +342,33 @@ function PdfDocumentCover({
         });
         if (!blob) throw new Error("No se pudo crear la portada.");
 
-        const nextUrl = URL.createObjectURL(blob);
-        if (cancelled || timedOut) {
-          URL.revokeObjectURL(nextUrl);
-          return;
-        }
+            rememberPdfCover(file.id, blob);
+            const nextUrl = URL.createObjectURL(blob);
+            if (cancelled || timedOut || abortController.signal.aborted) {
+              URL.revokeObjectURL(nextUrl);
+              return;
+            }
 
-        objectUrlRef.current = nextUrl;
-        setCoverUrl(nextUrl);
-        setCoverState("ready");
+            objectUrlRef.current = nextUrl;
+            setCoverUrl(nextUrl);
+            setCoverState("ready");
+          } finally {
+            if (timeoutId !== null) {
+              window.clearTimeout(timeoutId);
+              timeoutId = null;
+            }
+            await destroyLoadingTask?.();
+          }
+        });
       } catch (error) {
-        if (!cancelled && !timedOut) {
-          console.warn("[CreatorChannelVideos] Could not render a PDF cover.", error);
+        if (!cancelled && !timedOut && !abortController.signal.aborted) {
+          console.warn("[CreatorChannelVideos] Could not render a PDF cover.", {
+            fileId: file.id,
+            filename: file.original_filename,
+            error,
+          });
           setCoverState("error");
         }
-      } finally {
-        if (timeoutId !== null) window.clearTimeout(timeoutId);
-        await destroyLoadingTask?.();
       }
     };
 

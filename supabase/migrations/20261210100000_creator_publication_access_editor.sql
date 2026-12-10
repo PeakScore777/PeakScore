@@ -27,11 +27,11 @@ begin
     raise exception 'authentication_required' using errcode = '28000';
   end if;
 
-  if p_access_type not in ('free', 'premium') then
+  if p_access_type is null or p_access_type not in ('free', 'premium') then
     raise exception 'invalid_creator_access_type' using errcode = '22023';
   end if;
 
-  if p_visibility not in ('private', 'unlisted', 'public') then
+  if p_visibility is null or p_visibility not in ('private', 'unlisted', 'public') then
     raise exception 'invalid_creator_visibility' using errcode = '22023';
   end if;
 

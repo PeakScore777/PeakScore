@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { GoogleGenAI, type GenerateContentConfig } from "@google/genai";
 import { createClient } from "@/lib/supabase/server";
-import { CloudflareWorkersAIError, streamCloudflareText, isCloudflareWorkersAIConfigured } from "@/lib/ai/cloudflare-workers-ai";
+import { CloudflareWorkersAIError, generateCloudflareText, isCloudflareWorkersAIConfigured } from "@/lib/ai/cloudflare-workers-ai";
 import { normalizeOrbyStudyTopic } from "@/lib/ai/orby-class-start";
 import { classifyOutOfScopeRequest, getOutOfScopeReply } from "@/lib/ai/orby-scope";
 import {
@@ -176,7 +176,7 @@ export async function POST(request: Request) {
         if (!geminiDone && !emitted && !request.signal.aborted) {
           if (!isCloudflareWorkersAIConfigured()) throw new Error("Gemini falló (" + lastDetail + ") y Cloudflare no está configurado.");
           try {
-            await streamCloudflareText(OMEGAX_STREAM_SYSTEM_PROMPT, userPrompt, (chunk) => parser.push(chunk), { maxTokens: 1_800, signal: request.signal });
+            parser.push(await generateCloudflareText(OMEGAX_STREAM_SYSTEM_PROMPT, userPrompt, 1_800));
           } catch (cloudflareError) {
             throw new Error("Gemini: " + (lastDetail || "omitido") + " | Cloudflare: " + (cloudflareError instanceof CloudflareWorkersAIError ? cloudflareError.code + " " + (cloudflareError.providerCode ?? "") : errorDetail(cloudflareError)));
           }

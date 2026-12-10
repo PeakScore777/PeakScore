@@ -136,6 +136,24 @@ function CreatorVideoPlayer({
     setIsBuffering(true);
   }, [src]);
 
+  const playbackProgressCallbackRef = useRef(onPlaybackProgress);
+
+  useEffect(() => {
+    playbackProgressCallbackRef.current = onPlaybackProgress;
+  }, [onPlaybackProgress]);
+
+  // Some browsers emit timeupdate irregularly, especially with background tabs.
+  // Use a steady playback heartbeat as a second source of progress updates.
+  useEffect(() => {
+    if (!playing) return;
+    const heartbeat = window.setInterval(() => {
+      const video = videoRef.current;
+      if (!video || video.paused || video.seeking || !Number.isFinite(video.duration)) return;
+      playbackProgressCallbackRef.current(video.currentTime, video.duration);
+    }, 8000);
+    return () => window.clearInterval(heartbeat);
+  }, [playing, src, videoRef]);
+
   function updateScrubPosition(clientX: number) {
     const track = seekTrackRef.current;
     if (!track || duration <= 0) return;
@@ -475,9 +493,13 @@ const CLASS_RATINGS: ClassRating[] = [
 function CreatorClassReviewDialog({
   onClose,
   onSubmit,
+  canSubmit,
+  blockedMessage,
 }: {
   onClose: () => void;
   onSubmit: (rating: number, suggestion: string) => Promise<void>;
+  canSubmit: boolean;
+  blockedMessage: string;
 }) {
   const [selectedRating, setSelectedRating] = useState<number | null>(null);
   const [suggestions, setSuggestions] = useState("");
@@ -595,12 +617,17 @@ function CreatorClassReviewDialog({
         {submitError && (
           <p role="alert" className="mt-3 text-[12px] font-semibold text-[#bd3333]">{submitError}</p>
         )}
+        {!canSubmit && (
+          <p role="status" className="mt-3 text-[12px] font-semibold leading-5 text-[#8a5a18]">
+            {blockedMessage || "Completa la reproducción del video para habilitar el envío de la valoración."}
+          </p>
+        )}
 
         <div className="mt-5 flex justify-end">
           <button
             type="button"
             onClick={() => void submit()}
-            disabled={selectedRating === null || saving}
+            disabled={selectedRating === null || saving || !canSubmit}
             className="inline-flex h-10 min-w-[150px] items-center justify-center gap-2 rounded-full bg-[#171717] px-5 text-[13px] font-extrabold text-white transition hover:bg-[#353535] active:scale-[.97] disabled:cursor-not-allowed disabled:opacity-40"
           >
             {saving ? <LoaderCircle className="size-4 animate-spin" /> : "Enviar valoración"}
@@ -690,6 +717,9 @@ export default function PublishedCreatorContent({
   const [shouldAutoplayChapter, setShouldAutoplayChapter] = useState(initialAutoPlay);
   const [classReviewOpen, setClassReviewOpen] = useState(false);
   const [classReviewSessionId, setClassReviewSessionId] = useState<string | null>(null);
+  const [classReviewCanSubmit, setClassReviewCanSubmit] = useState(false);
+  const [classReviewBlockedMessage, setClassReviewBlockedMessage] = useState("");
+  const ratingAlreadySubmittedRef = useRef(false);
   const playerContainerRef = useRef<HTMLDivElement>(null);
   const ratingSessionIdRef = useRef<string | null>(null);
   const ratingSessionAttemptedRef = useRef(false);
@@ -721,13 +751,14 @@ export default function PublishedCreatorContent({
       || content.publication_status !== "published"
       || content.access_type !== "free"
       || content.visibility === "private"
-      || ratingSessionAttemptedRef.current
+      || ratingAlreadySubmittedRef.current
     ) {
       return ratingSessionIdRef.current;
     }
 
     if (ratingSessionIdRef.current) return ratingSessionIdRef.current;
     if (ratingSessionStartPromiseRef.current) return ratingSessionStartPromiseRef.current;
+    if (ratingSessionAttemptedRef.current) return null;
 
     ratingSessionAttemptedRef.current = true;
     const request = (async () => {
@@ -863,6 +894,7 @@ export default function PublishedCreatorContent({
 
     ratingSessionIdRef.current = null;
     ratingSessionAttemptedRef.current = true;
+    ratingAlreadySubmittedRef.current = true;
     closeClassReview();
   }
 
@@ -1041,24 +1073,48 @@ export default function PublishedCreatorContent({
                         return;
                       }
 
+                      if (ratingAlreadySubmittedRef.current) {
+                        chapterAdvanceTimerRef.current = setTimeout(() => {
+                          chapterAdvanceTimerRef.current = null;
+                          continueToNextVideo();
+                        }, 5000);
+                        return;
+                      }
+
+                      let eligible = false;
+                      let blockedMessage = "No pudimos comprobar que hayas reproducido el video completo. Reprodúcelo sin saltar partes para habilitar el envío.";
                       if (ratingSessionId) {
                         const { data, error } = await supabase.rpc("complete_creator_content_rating_session", {
                           p_session_id: ratingSessionId,
                         });
                         const result = data && typeof data === "object"
-                          ? data as { eligible?: boolean; already_rated?: boolean }
+                          ? data as {
+                              eligible?: boolean;
+                              already_rated?: boolean;
+                              completed_chapters?: number;
+                              total_chapters?: number;
+                            }
                           : {};
-                        if (!error && result.eligible) {
-                          setClassReviewSessionId(ratingSessionId);
-                          setClassReviewOpen(true);
+                        if (!error && result.already_rated) {
+                          ratingAlreadySubmittedRef.current = true;
+                          chapterAdvanceTimerRef.current = setTimeout(() => {
+                            chapterAdvanceTimerRef.current = null;
+                            continueToNextVideo();
+                          }, 5000);
                           return;
+                        }
+                        eligible = !error && Boolean(result.eligible);
+                        if (!error && !eligible && typeof result.completed_chapters === "number" && typeof result.total_chapters === "number") {
+                          blockedMessage = "Has completado " + result.completed_chapters + " de " + result.total_chapters + " capítulos. Completa todos para enviar tu valoración.";
+                        } else if (error) {
+                          console.warn("[CreatorClassRating] Could not verify completed playback.", error);
                         }
                       }
 
-                      chapterAdvanceTimerRef.current = setTimeout(() => {
-                        chapterAdvanceTimerRef.current = null;
-                        continueToNextVideo();
-                      }, 5000);
+                      setClassReviewSessionId(ratingSessionId);
+                      setClassReviewCanSubmit(eligible);
+                      setClassReviewBlockedMessage(blockedMessage);
+                      setClassReviewOpen(true);
                     }}
                   />
                 ) : (
@@ -1277,6 +1333,8 @@ export default function PublishedCreatorContent({
         <CreatorClassReviewDialog
           onClose={closeClassReview}
           onSubmit={submitClassRating}
+          canSubmit={classReviewCanSubmit}
+          blockedMessage={classReviewBlockedMessage}
         />
       )}
     </main>

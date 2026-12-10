@@ -73,26 +73,37 @@ export default function CreatorContentActions({
   }, [contentId, onViewCount]);
 
   useEffect(() => {
-    const contentChannel = supabase
-      .channel("creator-content:" + contentId)
-      .on("broadcast", { event: "engagement_updated" }, () => {
-        void refreshEngagement().catch(() => undefined);
-      })
-      .on("broadcast", { event: "view_count_updated" }, () => {
-        void refreshEngagement().catch(() => undefined);
-      })
-      .subscribe();
+    let disposed = false;
+    let contentChannel: ReturnType<typeof supabase.channel> | null = null;
+    let creatorChannel: ReturnType<typeof supabase.channel> | null = null;
 
-    const creatorChannel = supabase
-      .channel("creator-channel:" + creatorId)
-      .on("broadcast", { event: "followers_updated" }, () => {
-        void refreshEngagement().catch(() => undefined);
-      })
-      .subscribe();
+    void supabase.realtime.setAuth().then(() => {
+      if (disposed) return;
+
+      contentChannel = supabase
+        .channel("creator-content:" + contentId, { config: { private: true } })
+        .on("broadcast", { event: "engagement_updated" }, () => {
+          void refreshEngagement().catch(() => undefined);
+        })
+        .on("broadcast", { event: "view_count_updated" }, () => {
+          void refreshEngagement().catch(() => undefined);
+        })
+        .subscribe();
+
+      creatorChannel = supabase
+        .channel("creator-channel:" + creatorId, { config: { private: true } })
+        .on("broadcast", { event: "followers_updated" }, () => {
+          void refreshEngagement().catch(() => undefined);
+        })
+        .subscribe();
+    }).catch((realtimeError) => {
+      console.warn("[CreatorContentActions] Could not authorize realtime channels.", realtimeError);
+    });
 
     return () => {
-      void supabase.removeChannel(contentChannel);
-      void supabase.removeChannel(creatorChannel);
+      disposed = true;
+      if (contentChannel) void supabase.removeChannel(contentChannel);
+      if (creatorChannel) void supabase.removeChannel(creatorChannel);
     };
   }, [contentId, creatorId, refreshEngagement]);
 

@@ -247,7 +247,7 @@ test("los botones administran vídeos y material desde la lista de publicaciones
   assert.match(manager, /filter !== "material" && \([\s\S]*?Contenido del canal/);
   assert.match(manager, /filter === "material" && \\([\\s\\S]*?<CreatorChannelMaterialLibrary/);
   assert.match(manager, /if \(initialFilter === "material"\)/);
-  assert.match(manager, /if \(initialFilter === "material"\) \{\s*return \([\s\S]*?<CreatorChannelVideos[\s\S]*?initialMode="material"[\s\S]*?managementMode[\s\S]*?onUploadDocument=\{\(\) => openCreator\("document"\)\}/);
+  assert.match(manager, /if \(initialFilter === "material"\) \{\s*return \([\s\S]*?<CreatorChannelMaterialLibrary[\s\S]*?onUploadDocument=\{\(\) => openCreator\("document"\)\}/);
   assert.match(manager, /className="mt-7 border-b border-\[#343937\]"/);
   assert.match(manager, /filter !== "material" && \([\s\S]*?overflow-x-auto/);
   assert.doesNotMatch(manager, /"No encontramos contenido"/);

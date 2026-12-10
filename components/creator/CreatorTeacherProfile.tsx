@@ -255,6 +255,15 @@ export default function CreatorTeacherProfile({
     };
   }, []);
 
+  useEffect(() => {
+    if (!premiumAdminOpen) return;
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key === "Escape" && !savingPremiumPrice) setPremiumAdminOpen(false);
+    };
+    window.addEventListener("keydown", closeOnEscape);
+    return () => window.removeEventListener("keydown", closeOnEscape);
+  }, [premiumAdminOpen, savingPremiumPrice]);
+
     const closeBioEditorOnOutsideClick = useCallback((event: PointerEvent) => {
     const target = event.target;
     if (target instanceof Node && !bioEditorRef.current?.contains(target) && savingField !== "bio") {
@@ -578,6 +587,7 @@ export default function CreatorTeacherProfile({
 
   const displayName = profile?.full_name?.trim() || "Profesor PeakScore";
   const creatorPremiumPrice = profile?.creator_premium_monthly_price_cop ?? null;
+  const premiumCatalogCount = premiumSummary.premiumVideoCount + premiumSummary.premiumMaterialCount;
   const handle = publicHandle(profile);
   const assetBusy = Boolean(uploadingAsset || deletingAsset);
 
@@ -797,7 +807,7 @@ export default function CreatorTeacherProfile({
                 </div>
               </div>
               <span className="rounded-full border border-[#574a2e] bg-black/30 px-3 py-1 text-[10px] font-bold text-[#d7c79f]">
-                {creatorPremiumPrice === null ? "Sin configurar" : "Activo"}
+                {creatorPremiumPrice === null || premiumCatalogCount < 1 ? "Sin configurar" : "Activo"}
               </span>
             </div>
             <div className="mt-4 grid gap-3 border-t border-[#4a402b] pt-3 sm:grid-cols-[1fr_1fr_1fr_auto] sm:items-center">
@@ -817,7 +827,7 @@ export default function CreatorTeacherProfile({
               </div>
               <div>
                 <p className="text-[10px] text-[#bdb4ca]">Precio mensual</p>
-                <p className="text-sm font-extrabold text-white">{creatorPremiumPrice === null ? "Sin configurar" : formatCop(creatorPremiumPrice)}</p>
+                <p className="text-sm font-extrabold text-white">{creatorPremiumPrice === null || premiumCatalogCount < 1 ? "Sin configurar" : formatCop(creatorPremiumPrice)}</p>
               </div>
               <button
                 type="button"
@@ -957,13 +967,15 @@ export default function CreatorTeacherProfile({
                   </div>
                   <div className="mt-4 rounded-xl border border-[#8d6c24] bg-[#1b1609] px-4 py-3 text-center">
                     <span className="text-xs text-[#c8b98f]">Precio mensual</span>
-                    <strong className="mt-1 block text-3xl font-black text-[#ffd34d]">{PREMIUM_PRICE_OPTIONS.some((option) => option.value === Number(premiumPriceDraft)) ? formatCop(Number(premiumPriceDraft)) : "Sin configurar"}</strong>
+                    <strong className="mt-1 block text-3xl font-black text-[#ffd34d]">{premiumCatalogCount > 0 && PREMIUM_PRICE_OPTIONS.some((option) => option.value === Number(premiumPriceDraft)) ? formatCop(Number(premiumPriceDraft)) : "Sin contenido Premium"}</strong>
                     <span className="text-xs text-[#c8b98f]">COP / mes</span>
                   </div>
                   <p className="mt-4 text-center text-xs text-[#aaa]">Incluye el contenido Premium publicado en este canal.</p>
                 </div>
               )}
             </div>
+
+            {error && <p role="alert" className="border-t border-[#5b2929] bg-[#291313] px-5 py-2 text-xs text-[#ffb5b5]">{error}</p>}
 
             <footer className="flex flex-wrap items-center justify-end gap-2 border-t border-[#4e4020] bg-black/30 px-4 py-3 sm:px-6">
               <button type="button" onClick={() => setPremiumAdminOpen(false)} disabled={savingPremiumPrice} className="inline-flex h-10 items-center justify-center rounded-full border border-[#4c4c4c] px-5 text-xs font-bold text-[#dedede] transition hover:bg-white/[.06] disabled:opacity-40">Cancelar</button>

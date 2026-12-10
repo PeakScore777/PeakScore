@@ -11,6 +11,7 @@ const pdfThumbnail = read("../components/creator/CreatorPdfThumbnail.tsx");
 const page = read("../app/profesor/page.tsx");
 const explorerContentPage = read("../app/explorador/[id]/page.tsx");
 const premiumContentGate = read("../components/aprender/PremiumCreatorContentGate.tsx");
+const pricingPage = read("../app/precios/page.tsx");
 const assetRoute = read("../app/api/profile/assets/route.ts");
 const sanitizer = read("../lib/security/sanitize-raster-image.ts");
 const manager = read("../components/creator/CreatorChannelContent.tsx");
@@ -477,6 +478,7 @@ test("los vídeos Premium abren una pantalla segura de acceso sin exponer el ví
   assert.match(premiumContentGate, /Este video es exclusivo para usuarios Premium/);
   assert.match(premiumContentGate, /Obtener Premium/);
   assert.match(premiumContentGate, /href="\/precios"/);
+  assert.match(pricingPage, /import Pricing from "@\/components\/Pricing"/);
   assert.match(premiumContentGate, /Contenido Premium/);
   assert.match(premiumContentGate, /ps-premium-chroma/);
   assert.match(premiumContentGate, /ps-premium-gold-outline/);

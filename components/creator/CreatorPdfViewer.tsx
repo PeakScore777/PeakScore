@@ -1098,7 +1098,7 @@ export default function CreatorPdfViewer({
                 {closeSaveError}
               </p>
             )}
-            <footer className="mt-7 flex flex-col-reverse justify-end gap-2.5 sm:flex-row">
+            <footer className="mt-7 flex flex-col justify-end gap-2.5 sm:flex-row">
               <button
                 type="button"
                 onClick={discardAndClose}

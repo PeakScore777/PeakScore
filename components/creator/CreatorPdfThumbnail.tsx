@@ -231,16 +231,23 @@ export default function CreatorPdfThumbnail({ cacheKey, url, title, className = 
           </span>
           <span className="text-xs font-semibold text-[#d5d5d5]">Documento PDF</span>
         </div>
+      ) : snapshot.status === "loading" ? (
+        <div className="flex h-full w-full items-center justify-center overflow-hidden bg-[#252525] p-3" aria-label="Generando miniatura del PDF">
+          <div className="flex h-[88%] max-h-[220px] w-[68%] animate-pulse flex-col gap-3 rounded-sm bg-[#eeeeeb] p-4 shadow-[0_5px_22px_rgba(0,0,0,.35)]">
+            <span className="h-2 w-2/3 rounded bg-[#c9ccc8]" />
+            <span className="h-1.5 w-full rounded bg-[#d8dad7]" />
+            <span className="h-1.5 w-5/6 rounded bg-[#d8dad7]" />
+            <span className="h-1.5 w-full rounded bg-[#d8dad7]" />
+            <span className="mt-3 h-16 w-full rounded bg-[#dfe1de]" />
+            <span className="h-1.5 w-3/4 rounded bg-[#d8dad7]" />
+          </div>
+        </div>
       ) : (
         <div className="flex flex-col items-center justify-center gap-2 text-[#d5d5d5]">
           <span className="flex size-12 items-center justify-center rounded-xl border border-[#454545] bg-[#303030]">
-            {snapshot.status === "loading"
-              ? <LoaderCircle className="h-5 w-5 animate-spin" />
-              : <FileText className="h-6 w-6" strokeWidth={1.7} />}
+            <FileText className="h-6 w-6" strokeWidth={1.7} />
           </span>
-          <span className="text-[10px] font-semibold">
-            {snapshot.status === "loading" ? "Generando vista previa…" : "Vista previa PDF"}
-          </span>
+          <span className="text-[10px] font-semibold">Vista previa PDF</span>
         </div>
       )}
     </div>

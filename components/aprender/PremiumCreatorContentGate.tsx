@@ -105,18 +105,67 @@ export default function PremiumCreatorContentGate({
           0% { background-position: 0% 50%; }
           100% { background-position: 300% 50%; }
         }
+        @keyframes ps-premium-letter-chroma {
+          0% { filter: hue-rotate(0deg) saturate(1.35) drop-shadow(0 4px 0 rgba(37,10,58,.7)) drop-shadow(0 0 15px rgba(255,37,193,.28)); }
+          100% { filter: hue-rotate(360deg) saturate(1.55) drop-shadow(0 4px 0 rgba(37,10,58,.7)) drop-shadow(0 0 18px rgba(0,220,255,.32)); }
+        }
         @keyframes ps-premium-gold-sheen {
           0% { background-position: 180% 50%; }
           100% { background-position: -80% 50%; }
         }
         .ps-premium-chroma {
-          background-image: linear-gradient(100deg, #e7c96f 0%, #f7f7f7 15%, #ed79ca 31%, #8d76ff 48%, #5bd9e2 65%, #b8e875 82%, #e7c96f 100%);
+          background-image: linear-gradient(100deg, #ff00c8 0%, #ff3b9f 12%, #a000ff 26%, #315bff 40%, #00d8ff 54%, #00f0ad 68%, #eaff00 81%, #ff8500 92%, #ff00c8 100%);
           background-size: 300% 100%;
           background-clip: text;
           -webkit-background-clip: text;
           color: transparent;
           -webkit-text-fill-color: transparent;
-          animation: ps-premium-chroma 6s linear infinite;
+          filter: saturate(1.55) drop-shadow(0 0 8px rgba(196,38,255,.28));
+          animation: ps-premium-chroma 5s linear infinite;
+        }
+        .ps-premium-wordmark {
+          display: inline-flex;
+          align-items: center;
+          justify-content: center;
+          gap: .005em;
+          font-family: var(--font-name-jellybean), system-ui, sans-serif;
+          font-size: clamp(48px, 6.8vw, 96px);
+          font-weight: 400;
+          font-style: normal;
+          letter-spacing: .005em;
+          line-height: .9;
+          white-space: nowrap;
+          animation: ps-premium-letter-chroma 12s linear infinite;
+        }
+        .ps-premium-wordmark > span {
+          display: inline-block;
+          padding-inline: .005em;
+          background-clip: text;
+          -webkit-background-clip: text;
+          color: transparent;
+          -webkit-text-fill-color: transparent;
+          -webkit-text-stroke: .55px rgba(255,255,255,.2);
+        }
+        .ps-premium-wordmark > span:nth-child(1) {
+          background-image: linear-gradient(180deg, #fff0fc 0%, #ff9bea 16%, #ff32c9 55%, #c800a4 100%);
+        }
+        .ps-premium-wordmark > span:nth-child(2) {
+          background-image: linear-gradient(180deg, #f7e9ff 0%, #d49aff 16%, #942fff 55%, #570dcc 100%);
+        }
+        .ps-premium-wordmark > span:nth-child(3) {
+          background-image: linear-gradient(180deg, #e8ffff 0%, #8cf0ff 16%, #10c5f1 55%, #087bbd 100%);
+        }
+        .ps-premium-wordmark > span:nth-child(4) {
+          background-image: linear-gradient(180deg, #fff0f5 0%, #ff9bb8 16%, #ff477e 55%, #d51d55 100%);
+        }
+        .ps-premium-wordmark > span:nth-child(5) {
+          background-image: linear-gradient(180deg, #fff9d9 0%, #ffe078 16%, #ffa323 55%, #d75c00 100%);
+        }
+        .ps-premium-wordmark > span:nth-child(6) {
+          background-image: linear-gradient(180deg, #ffffe8 0%, #f5ff9a 16%, #d5ec37 55%, #8ab800 100%);
+        }
+        .ps-premium-wordmark > span:nth-child(7) {
+          background-image: linear-gradient(180deg, #edfff5 0%, #91ffd0 16%, #26da8e 55%, #009d5b 100%);
         }
         .ps-premium-gold-outline {
           position: relative;
@@ -147,6 +196,7 @@ export default function PremiumCreatorContentGate({
         }
         @media (prefers-reduced-motion: reduce) {
           .ps-premium-chroma,
+          .ps-premium-wordmark,
           .ps-premium-gold-outline::after,
           .ps-premium-pill::after { animation: none !important; }
         }
@@ -174,8 +224,10 @@ export default function PremiumCreatorContentGate({
             <div aria-hidden="true" className="absolute inset-0 bg-black/25" />
 
             <div className="absolute inset-0 flex flex-col items-center justify-center px-5 pb-12 pt-5 text-center sm:px-10">
-              <div className="ps-premium-chroma font-black italic uppercase leading-none tracking-[.035em] drop-shadow-[0_3px_18px_rgba(226,74,205,.32)] text-[clamp(38px,6vw,88px)]">
-                PREMIUM
+              <div className="ps-premium-wordmark" aria-label="PREMIUM">
+                {"PREMIUM".split("").map((letter, index) => (
+                  <span key={index}>{letter}</span>
+                ))}
               </div>
               <p className="mt-4 max-w-[680px] font-bold leading-[1.25] text-white [font-family:var(--font-silkscreen),monospace] text-[clamp(13px,2vw,27px)]">
                 Este video es exclusivo para usuarios Premium

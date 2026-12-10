@@ -4,9 +4,11 @@ import Link from "next/link";
 import * as tus from "tus-js-client";
 import { useEffect, useMemo, useState, useRef, type ChangeEvent, type CSSProperties } from "react";
 import { supabase } from "@/lib/supabase/browser";
+import CreatorPdfThumbnail from "./CreatorPdfThumbnail";
 import { compressCreatorVideo, CREATOR_VIDEO_LIMIT_BYTES, CREATOR_VIDEO_SOURCE_LIMIT_BYTES } from "@/lib/creator/compress-video";
 import {
   ArrowLeft,
+  AlertCircle,
   Check,
   ChevronDown,
   ChevronLeft,
@@ -26,6 +28,8 @@ const MATERIAL_TYPES = ["Guía de estudio", "Taller de ejercicios", "Simulacro I
 const COURSE_STEPS = ["Archivo", "Detalles", "Comprobaciones", "Visibilidad"] as const;
 const MATERIAL_STEPS = ["Archivo", "Detalles", "Material", "Comprobaciones", "Visibilidad"] as const;
 const DOCUMENT_STEPS = ["Archivo", "Información", "Revisión", "Acceso"] as const;
+const DOCUMENT_PDF_MAX_BYTES = 30 * 1024 * 1024;
+const OTHER_DOCUMENT_MAX_BYTES = 15 * 1024 * 1024;
 
 type ContentType = "course" | "material";
 type AccessType = "free" | "premium";
@@ -90,6 +94,43 @@ function safeFilename(filename: string): string {
 function formatBytes(bytes: number): string {
   const mb = bytes / (1024 * 1024);
   return mb >= 1024 ? (mb / 1024).toFixed(2) + " GB" : mb.toFixed(1) + " MB";
+}
+
+function DocumentThumbnailPreview({
+  file,
+  previewUrl,
+  className = "",
+}: {
+  file: File | null;
+  previewUrl: string | null;
+  className?: string;
+}) {
+  const isPdf = Boolean(file && mimeForFile(file, "material_file") === "application/pdf");
+  const cacheKey = file
+    ? "creator-upload-" + safeFilename(file.name) + "-" + file.size + "-" + file.lastModified
+    : "creator-upload-empty";
+  const extension = file?.name.split(".").pop()?.toUpperCase() || "PDF";
+
+  return (
+    <div className={"relative flex w-full items-center justify-center overflow-hidden rounded-lg bg-[#202020] " + className}>
+      {file && isPdf && previewUrl ? (
+        <CreatorPdfThumbnail
+          cacheKey={cacheKey}
+          url={previewUrl}
+          title={file.name}
+          className="absolute inset-0"
+        />
+      ) : (
+        <div className="flex flex-col items-center justify-center gap-2 text-[#c9c9c9]">
+          <span className="flex size-12 items-center justify-center rounded-xl border border-[#454545] bg-[#303030]">
+            <FileText className="h-6 w-6" strokeWidth={1.7} />
+          </span>
+          <span className="text-[10px] font-semibold tracking-[.08em]">{extension}</span>
+          {file && !isPdf && <span className="text-[10px] text-[#858585]">Vista previa no disponible</span>}
+        </div>
+      )}
+    </div>
+  );
 }
 
 const SCHEDULE_TIME_ZONE = "America/Bogota";
@@ -362,6 +403,7 @@ export default function CreatorCourseWizard({
   const [materialFile, setMaterialFile] = useState<File | null>(null);
   const [thumbnailFile, setThumbnailFile] = useState<File | null>(null);
   const [fileError, setFileError] = useState("");
+  const [showPdfLimitToast, setShowPdfLimitToast] = useState(false);
   const [detailsValidationAttempted, setDetailsValidationAttempted] = useState(false);
   const detailsPanelRef = useRef<HTMLDivElement | null>(null);
   const detailsShakeAnimationRef = useRef<Animation | null>(null);
@@ -399,6 +441,7 @@ export default function CreatorCourseWizard({
   const [previewRetryKey, setPreviewRetryKey] = useState(0);
   const [videoPreviewUrl, setVideoPreviewUrl] = useState<string | null>(null);
   const [thumbnailPreviewUrl, setThumbnailPreviewUrl] = useState<string | null>(null);
+  const [materialPreviewUrl, setMaterialPreviewUrl] = useState<string | null>(null);
   const [isFramePickerOpen, setIsFramePickerOpen] = useState(false);
   const [isGeneratingFrames, setIsGeneratingFrames] = useState(false);
   const [framePickerError, setFramePickerError] = useState("");
@@ -437,6 +480,16 @@ export default function CreatorCourseWizard({
     setThumbnailPreviewUrl(url);
     return () => URL.revokeObjectURL(url);
   }, [thumbnailFile]);
+
+  useEffect(() => {
+    if (!materialFile) {
+      setMaterialPreviewUrl(null);
+      return;
+    }
+    const url = URL.createObjectURL(materialFile);
+    setMaterialPreviewUrl(url);
+    return () => URL.revokeObjectURL(url);
+  }, [materialFile]);
 
   useEffect(() => {
     if (!modalMode) return;
@@ -519,18 +572,32 @@ export default function CreatorCourseWizard({
       setFileError("Cada curso admite un solo vídeo. Para publicar otro vídeo, crea otro curso independiente.");
       return;
     }
-    const maxBytes = kind === "course_video" ? CREATOR_VIDEO_SOURCE_LIMIT_BYTES : 15 * 1024 * 1024;
+    const oversizedPdf = kind === "material_file" && selected.find((candidate) =>
+      mimeForFile(candidate, kind) === "application/pdf" && candidate.size > DOCUMENT_PDF_MAX_BYTES
+    );
+    if (oversizedPdf) {
+      setFileError("");
+      setShowPdfLimitToast(true);
+      return;
+    }
+
     const invalidFile = selected.find((candidate) => {
       const mime = mimeForFile(candidate, kind);
+      const maxBytes = kind === "course_video"
+        ? CREATOR_VIDEO_SOURCE_LIMIT_BYTES
+        : mime === "application/pdf"
+          ? DOCUMENT_PDF_MAX_BYTES
+          : OTHER_DOCUMENT_MAX_BYTES;
       return !mime || candidate.size <= 0 || candidate.size > maxBytes;
     });
     if (invalidFile) {
       setFileError(kind === "course_video"
         ? "Cada vídeo debe ser MP4 o WebM y pesar máximo 1 GB antes de optimizarlo."
-        : "Usa un archivo PDF, DOC, DOCX, PPT, PPTX, XLS o XLSX de máximo 15 MB.");
+        : "Los archivos Word, PowerPoint y Excel deben pesar máximo 15 MB.");
       return;
     }
 
+    setShowPdfLimitToast(false);
     setFileError("");
     if (contentType === "course") {
       const mainTitle = file.name.replace(/\.[^.]+$/, "").replace(/[_-]+/g, " ").trim();
@@ -1204,8 +1271,8 @@ export default function CreatorCourseWizard({
                     className="sr-only"
                   />
                 </label>
-                {contentType === "material" && (
-                  <p className="mt-5 text-[11px] text-[#929292]">PDF, DOC, DOCX, PPT, PPTX, XLS o XLSX · Máximo 15 MB</p>
+                {contentType === "material" && !documentMode && (
+                  <p className="mt-5 text-[11px] text-[#929292]">PDF, DOC, DOCX, PPT, PPTX, XLS o XLSX · PDF hasta 30 MB</p>
                 )}
                 {fileError && <p role="alert" className="mt-4 max-w-lg text-xs font-semibold text-[#ff9d91]">{fileError}</p>}
               </div>
@@ -1326,10 +1393,15 @@ export default function CreatorCourseWizard({
                   </div>
                 </div>
               ) : (
-                <div className="rounded-xl border border-[#424242] bg-[#292929] p-4">
-                  <h3 className="text-xs font-semibold text-[#ededed]">Archivo seleccionado</h3>
-                  <div className="mt-4 flex h-[170px] items-center justify-center rounded-lg bg-[#202020]"><FileText className="h-10 w-10 text-[#b6b6b6]" strokeWidth={1.5} /></div>
-                  <p className="mt-3 break-all text-xs font-semibold text-[#e9e9e9]">{materialFile?.name || "Selecciona tu material"}</p>
+                <div className="rounded-xl border border-[#424242] bg-[#292929] p-3">
+                  <DocumentThumbnailPreview
+                    file={materialFile}
+                    previewUrl={materialPreviewUrl}
+                    className="h-[152px]"
+                  />
+                  <p className="mt-2 truncate text-xs font-semibold text-[#e9e9e9]" title={materialFile?.name}>
+                    {materialFile?.name || "Selecciona tu documento"}
+                  </p>
                   <p className="mt-1 text-[10px] text-[#999]">{formattedSize}</p>
                 </div>
               )}
@@ -1361,7 +1433,8 @@ export default function CreatorCourseWizard({
         )}
 
         {step === checksStep && (
-          <div className="mx-auto max-w-[820px] space-y-7">
+          <div className={documentMode ? "grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(250px,.62fr)]" : "mx-auto max-w-[820px] space-y-7"}>
+            <div className={documentMode ? "min-w-0 space-y-7" : "space-y-7"}>
             <div className="space-y-2">
               <h2 className="relative top-[7px] text-[28px] font-bold tracking-tight text-[#f5f5f5]">{documentMode ? "Revisión" : "Comprobaciones"}</h2>
               <p className="max-w-[680px] text-sm leading-6 text-[#a6a6a6]">
@@ -1416,6 +1489,24 @@ export default function CreatorCourseWizard({
             <p className="text-[11px] leading-5 text-[#777]">
               {documentMode ? "Esta revisión no garantiza que el documento esté libre de errores o de reclamaciones posteriores." : "Recuerda: Estos resultados de las verificaciones no son definitivos. Más adelante pueden presentarse problemas que afecten a tu video."}
             </p>
+            </div>
+            {documentMode && (
+              <aside className="min-w-0">
+                <div className="rounded-xl border border-[#424242] bg-[#292929] p-3">
+                  <DocumentThumbnailPreview
+                    file={materialFile}
+                    previewUrl={materialPreviewUrl}
+                    className="h-[152px]"
+                  />
+                  <p className="mt-2 truncate text-xs font-semibold text-[#e9e9e9]" title={materialFile?.name}>
+                    {title.trim() || materialFile?.name || "Documento"}
+                  </p>
+                  <p className="mt-1 truncate text-[10px] text-[#999]" title={materialFile?.name}>
+                    {materialFile?.name} · {formattedSize}
+                  </p>
+                </div>
+              </aside>
+            )}
           </div>
         )}
 
@@ -1746,9 +1837,11 @@ export default function CreatorCourseWizard({
 
             <aside className="min-w-0 space-y-4">
               <div className="overflow-hidden rounded-xl border border-[#3d3d3d] bg-[#171717]">
-                <div className="aspect-video bg-[#080808]">
+                <div className={(documentMode ? "h-[160px]" : "aspect-video") + " bg-[#080808]"}>
                   {contentType === "course" && videoPreviewUrl ? (
                     <video src={videoPreviewUrl} poster={thumbnailPreviewUrl ?? undefined} controls playsInline preload="metadata" className="h-full w-full object-contain" aria-label="Vista previa del contenido" />
+                  ) : contentType === "material" && materialFile ? (
+                    <DocumentThumbnailPreview file={materialFile} previewUrl={materialPreviewUrl} className="h-full w-full rounded-none" />
                   ) : thumbnailPreviewUrl ? (
                     <img src={thumbnailPreviewUrl} alt="Miniatura del contenido" className="h-full w-full object-cover" />
                   ) : (
@@ -1757,7 +1850,7 @@ export default function CreatorCourseWizard({
                     </div>
                   )}
                 </div>
-                <div className="space-y-3 p-4">
+                <div className="space-y-2.5 p-3">
                   <p className="line-clamp-2 text-sm font-bold text-[#f1f1f1]">{title || "Título del contenido"}</p>
                   <p className="text-[11px] text-[#a1a1a1]">{subject} · {contentType === "course" ? courseName || "Curso en vídeo" : materialType}</p>
                   <div className="flex flex-wrap items-center gap-x-4 gap-y-1 pt-1">
@@ -1775,6 +1868,12 @@ export default function CreatorCourseWizard({
   }
 
   const modalNextDisabled = isSubmitting || Boolean(publishedStatus);
+
+  useEffect(() => {
+    if (!showPdfLimitToast) return;
+    const timeoutId = window.setTimeout(() => setShowPdfLimitToast(false), 3200);
+    return () => window.clearTimeout(timeoutId);
+  }, [showPdfLimitToast]);
 
   useEffect(() => {
     if (!showPublishedToast) return;
@@ -1856,6 +1955,19 @@ export default function CreatorCourseWizard({
 
   return (
     <>
+      {showPdfLimitToast && (
+        <div className="pointer-events-none fixed inset-x-0 top-6 z-[10030] flex justify-center px-4">
+          <div role="alert" aria-live="assertive" className="flex w-full max-w-[390px] items-center gap-3 rounded-2xl border border-[#474747] bg-[#171717] px-4 py-3 shadow-[0_14px_44px_rgba(0,0,0,.55)]">
+            <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-[#2c2c2c] text-[#dedede]">
+              <AlertCircle className="h-5 w-5" />
+            </span>
+            <span className="min-w-0">
+              <span className="block text-[13px] font-semibold text-white">El PDF supera el límite de 30 MB</span>
+              <span className="mt-0.5 block text-[11px] text-[#a6a6a6]">Selecciona un documento PDF de 30 MB o menos.</span>
+            </span>
+          </div>
+        </div>
+      )}
       {showPublishedToast && (
         <>
           <style>{`

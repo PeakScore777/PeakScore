@@ -89,7 +89,7 @@ test("a failed illustration keeps the SVG sketch it replaced; no SVG → compact
 
 test("a schematic drawing already delivered does not trigger a redundant illustration", () => {
   // Found in the browser run: empty blocks looped and each added an image.
-  assert.match(engine, /delivered > 0 && !visualDelivered && autoImagesRef\.current < 4/);
+  assert.match(engine, /delivered > 0 && !visualDelivered && autoImagesRef\.current < 2/);
   assert.match(engine, /if \(!providerError && delivered === 0 && generation === generationRef\.current\) providerError = "empty";/);
   assert.match(engine, /action\.a === "image" \|\| action\.a === "plot" \|\| action\.a === "incline" \|\| action\.a === "sketch" \|\| action\.a === "diagram"\) visualDelivered = true;/);
   assert.match(engine, /element\.kind === "image" && element\.image\?\.status !== "failed"\) \|\| element\.kind === "sketch" \|\| element\.kind === "diagram"/);
@@ -203,6 +203,7 @@ test("board dedupe: same note with another id, reworded warnings and tips — le
   assert.match(engine, /if \(isRepeatedNote\(boardNotesRef\.current, note\)\) \{/);
   assert.match(engine, /if \(action\.a === "image"\) prepareClassImage\(action\.id, action\);/);
   assert.match(engine, /prepareClassImage, title, topic, wake/);
+  assert.match(engine, /if \(prepared.visible \|\| elementsRef.current.some\(\(element\) => element.id === id\)\) continue;/);
 });
 
 test("prefetch sees pending visuals; the lesson is a progression, not a fixed ten-section cycle", async () => {

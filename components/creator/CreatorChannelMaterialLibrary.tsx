@@ -595,6 +595,7 @@ export default function CreatorChannelMaterialLibrary({
         ? { ...item, access_policy: data.access_policy, download_policy: data.download_policy }
         : item));
       setSecurityDocument(null);
+      window.dispatchEvent(new Event("peakscore:creator-materials-refresh"));
     } catch (error) {
       setSecurityError(error instanceof Error ? error.message : "No se pudieron guardar los permisos del documento.");
     } finally {

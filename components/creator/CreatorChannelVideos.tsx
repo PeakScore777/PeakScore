@@ -1055,7 +1055,7 @@ export default function CreatorChannelVideos({
       } catch (documentsLoadError) {
         if (!cancelled) {
           console.warn("[CreatorChannelVideos] Could not load the current Drive page.", documentsLoadError);
-          setDocumentError("No se pudieron cargar los documentos del Drive.");
+          setDocumentError("No se pudieron cargar los documentos.");
           setDocuments([]);
           setDocumentTotal(0);
           setMaterialPageCount(1);
@@ -1161,7 +1161,7 @@ export default function CreatorChannelVideos({
     return () => {
       cancelled = true;
     };
-  }, [ownerId, materialPage]);
+  }, [ownerId, materialPage, materialRefreshKey]);
 
   useEffect(() => {
     if (!ownerId) return;

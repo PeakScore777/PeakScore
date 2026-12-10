@@ -203,6 +203,12 @@ test("el canal muestra contenido y portadas reales de documentos del Drive en Ma
   assert.match(videos, /createSignedUrls\(paths, 60 \* 60\)/);
   assert.match(videos, /createSignedUrl\(path, 60 \* 60\)/);
   assert.match(videos, /<CreatorPdfThumbnail[\s\S]*?url=\{item\.previewUrl\}/);
+  assert.match(videos, /function ChannelPublishedMaterialCard[\s\S]*?<article className="group flex w-full min-w-0 flex-col overflow-hidden rounded-2xl border border-\[#303030\] bg-\[#111111\]/);
+  assert.match(videos, /aspect-\[4\/3\] w-full items-center justify-center overflow-hidden bg-\[#252525\] p-4/);
+  assert.match(videos, /min-h-\[58px\] w-full min-w-0 items-center gap-2\.5 border-t border-\[#292929\]/);
+  assert.match(videos, /item\.original_filename/);
+  assert.match(videos, /item\.subject\} · \{item\.material_type/);
+  assert.match(pdfThumbnail, /h-full max-h-full w-auto max-w-\[88%\] rounded-sm bg-white object-contain p-1\.5/);
   assert.match(videos, /\.eq\("content_type", "material"\)/);
   assert.match(videos, /\.select\("id,folder_id,original_filename,mime_type,created_at,access_policy"/);
   assert.match(videos, /\.in\("access_policy", \["all_students", "paid_students"\]\)/);

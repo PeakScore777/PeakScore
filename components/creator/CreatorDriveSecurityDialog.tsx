@@ -47,7 +47,7 @@ export default function CreatorDriveSecurityDialog({
 
   async function copyResourceLink() {
     const resourcePath = resourceType === "document"
-      ? "/api/creator/drive/" + encodeURIComponent(folderId)
+      ? "/biblioteca/documento/" + encodeURIComponent(folderId)
       : "/biblioteca/" + encodeURIComponent(folderId);
     const url = window.location.origin + resourcePath;
     try {

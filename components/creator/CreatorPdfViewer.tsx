@@ -743,7 +743,7 @@ export default function CreatorPdfViewer({
 
   const pageScale = Math.max(0.45, Math.min(1.35, (viewportWidth - 72) / basePageWidth)) * zoom;
   const renderedPageWidth = basePageWidth * pageScale;
-  const penToolsLeft = Math.max(150, (viewportWidth - renderedPageWidth) / 2 + renderedPageWidth * 0.21 + 120);
+  const penToolsLeft = Math.max(150, (viewportWidth - renderedPageWidth) / 2 + renderedPageWidth * 0.21 + 130);
 
   const handleScroll = useCallback(() => {
     const container = scrollRootRef.current;

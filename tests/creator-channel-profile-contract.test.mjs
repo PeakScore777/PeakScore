@@ -190,7 +190,7 @@ test("Administrar material usa la biblioteca de canal, no el Drive", () => {
   assert.ok(manager.includes("<CreatorChannelMaterialLibrary"));
   assert.ok(manager.includes('onUploadDocument={() => openCreator("document")}'));
   assert.doesNotMatch(manager, /CreatorDrive|CreatorChannelVideos/);
-  assert.doesNotMatch(materialLibrary, /<CreatorDrive(?:\\s|\\/|>)|uploadPdfWithProgress|XMLHttpRequest/);
+  assert.doesNotMatch(materialLibrary, /<CreatorDrive(?:\s|\/|>)|uploadPdfWithProgress|XMLHttpRequest/);
   assert.ok(materialLibrary.includes('from("creator_drive_files")'));
   assert.ok(materialLibrary.includes('from("creator-drive")'));
   assert.ok(materialLibrary.includes("Pendientes de publicación"));
@@ -199,8 +199,8 @@ test("Administrar material usa la biblioteca de canal, no el Drive", () => {
   assert.ok(materialLibrary.includes("aria-label={`Opciones de ${item.original_filename}`}"));
   assert.ok(materialLibrary.includes("<MoreVertical className=\"h-5 w-5\" />"));
   assert.ok(materialLibrary.includes("role=\"menuitem\""));
-  assert.match(materialLibrary, />\\s*Editar\\s*</);
-  assert.match(materialLibrary, />\\s*Eliminar\\s*</);
+  assert.match(materialLibrary, />\s*Editar\s*</);
+  assert.match(materialLibrary, />\s*Eliminar\s*</);
   assert.ok(materialLibrary.includes('update({ original_filename: nextFilename, updated_at: new Date().toISOString() })'));
   assert.match(materialLibrary, /\.from\("creator-drive"\)[\s\S]*?\.remove\(\[deleteTarget\.object_path\]\)/);
   assert.ok(materialLibrary.includes('.from("creator_drive_files")'));

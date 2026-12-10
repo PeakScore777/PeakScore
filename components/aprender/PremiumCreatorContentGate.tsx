@@ -433,11 +433,11 @@ export default function PremiumCreatorContentGate({
             </button>
 
             <div className="relative z-[1] text-center">
-              <h2 id="creator-premium-offer-title" className="translate-y-[17px] font-black text-[clamp(19px,2.7vw,27px)] tracking-[.015em] text-white [font-family:var(--font-silkscreen),monospace]">
+              <h2 id="creator-premium-offer-title" className="translate-y-[27px] font-black text-[clamp(19px,2.7vw,27px)] tracking-[.015em] text-white [font-family:var(--font-silkscreen),monospace]">
                 Contenido
               </h2>
               <PremiumGummyWordmark className="ps-premium-wordmark ps-premium-modal-wordmark mx-auto" />
-              <p className="-translate-y-[17px] text-base font-extrabold text-white sm:text-lg">de este canal</p>
+              <p className="-translate-y-[27px] text-base font-extrabold text-white sm:text-lg">de este canal</p>
               <p className="mx-auto -mt-1 max-w-[580px] text-xs leading-5 text-[#c8c8ce] sm:text-sm">
                 Desbloquea el contenido exclusivo que {creatorName} ha publicado en este canal.
               </p>

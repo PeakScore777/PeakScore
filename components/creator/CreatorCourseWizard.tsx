@@ -2087,7 +2087,7 @@ export default function CreatorCourseWizard({
               </div>
             ) : (
               <button type="button" onClick={() => void submitContent()} disabled={modalNextDisabled || !canContinue || (contentType === "course" && previewStatus !== "ready")} className="inline-flex h-10 items-center gap-2 rounded-full bg-[#f2f2f2] px-6 text-xs font-bold text-[#202020] transition-colors hover:bg-white disabled:cursor-not-allowed disabled:opacity-40">
-                {isSubmitting ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <Check className="h-4 w-4" />}
+                {isSubmitting ? <LoaderCircle className="h-4 w-4 animate-spin" /> : !documentMode ? <Check className="h-4 w-4" /> : null}
                 {isSubmitting ? "Procesando..." : documentMode ? publicationTiming === "scheduled" ? "Programar documento" : "Publicar documento" : visibility === "private" ? "Guardar privado" : publicationTiming === "scheduled" ? "Programar" : "Publicar"}
               </button>
             )}

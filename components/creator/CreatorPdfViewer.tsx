@@ -757,6 +757,8 @@ export default function CreatorPdfViewer({
   }, []);
 
   const pageScale = Math.max(0.45, Math.min(1.35, (viewportWidth - 72) / basePageWidth)) * zoom;
+  const renderedPageWidth = basePageWidth * pageScale;
+  const penToolsLeft = Math.max(150, (viewportWidth - renderedPageWidth) / 2 + renderedPageWidth * 0.21);
 
   const handleScroll = useCallback(() => {
     const container = scrollRootRef.current;
@@ -979,7 +981,7 @@ export default function CreatorPdfViewer({
           </div>
         )}
 
-        <div className="flex min-h-12 flex-wrap items-center gap-2 bg-[#323232] px-3 py-1">
+        <div className="relative flex min-h-12 flex-wrap items-center gap-2 bg-[#323232] px-3 py-1">
           <div className="flex shrink-0 items-center gap-2 text-xs font-semibold text-white/90">
             <button
               type="button"
@@ -1011,7 +1013,10 @@ export default function CreatorPdfViewer({
             </button>
           </div>
 
-          <div className="flex min-w-[180px] flex-1 items-center justify-center gap-2">
+          <div
+            className="z-20 flex min-w-[180px] flex-1 items-center justify-center gap-2 md:absolute md:top-1/2 md:min-w-0 md:flex-none md:-translate-y-1/2"
+            style={{ left: penToolsLeft }}
+          >
             <div className="relative">
               <button
                 type="button"

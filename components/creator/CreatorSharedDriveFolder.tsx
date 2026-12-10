@@ -25,6 +25,10 @@ function formatSize(bytes: number) {
 
 export default function CreatorSharedDriveFolder({ folder, childrenFolders, files }: Props) {
   const scrollRootRef = useRef<HTMLElement>(null);
+  const viewerCloseRequestRef = useRef<(() => void) | null>(null);
+  const registerViewerCloseRequest = useCallback((handler: (() => void) | null) => {
+    viewerCloseRequestRef.current = handler;
+  }, []);
   const [viewerFile, setViewerFile] = useState<SharedFile | null>(null);
   const [viewerUrl, setViewerUrl] = useState("");
   const [viewerLoading, setViewerLoading] = useState(false);
@@ -81,11 +85,11 @@ export default function CreatorSharedDriveFolder({ folder, childrenFolders, file
     }
   }
 
-  function closeViewer() {
+  const closeViewer = useCallback(() => {
     setViewerFile(null);
     setViewerUrl("");
     setViewerError("");
-  }
+  }, []);
 
   return (
     <main className="min-h-[calc(100dvh-76px)] bg-[#090909] px-3 py-6 text-white sm:px-6">
@@ -149,7 +153,11 @@ export default function CreatorSharedDriveFolder({ folder, childrenFolders, file
               <p className="truncate text-sm font-semibold">{viewerFile.original_filename}</p>
               <p className="text-[10px] text-[#879189]">Vista previa del documento</p>
             </div>
-            <button type="button" onClick={closeViewer} aria-label="Cerrar"
+            <button type="button" onClick={() => {
+              const requestClose = viewerCloseRequestRef.current;
+              if (requestClose) requestClose();
+              else closeViewer();
+            }} aria-label="Cerrar"
               className="inline-flex size-9 items-center justify-center rounded-lg text-[#c5ccc6] hover:bg-white/[.07]">
               <X className="h-5 w-5" />
             </button>
@@ -159,7 +167,8 @@ export default function CreatorSharedDriveFolder({ folder, childrenFolders, file
             {viewerLoading && <div className="absolute inset-0 z-10 flex items-center justify-center bg-[#202124] text-sm text-[#c2c8c3]"><LoaderCircle className="mr-2 h-5 w-5 animate-spin" /> Abriendo documento…</div>}
             {viewerError && <div role="alert" className="absolute inset-0 z-10 flex items-center justify-center px-5 text-center text-sm text-[#e3b0b0]">{viewerError}</div>}
             {viewerUrl && <CreatorPdfViewer key={viewerFile.id} fileId={viewerFile.id} fileUrl={viewerUrl} title={viewerFile.original_filename}
-              scrollRootRef={scrollRootRef} allowDownload={viewerFile.canDownload} onViewed={recordDocumentView} />}
+              scrollRootRef={scrollRootRef} allowDownload={viewerFile.canDownload} onViewed={recordDocumentView}
+              onCloseRequested={closeViewer} onRegisterCloseRequest={registerViewerCloseRequest} />}
           </main>
         </div>
       )}

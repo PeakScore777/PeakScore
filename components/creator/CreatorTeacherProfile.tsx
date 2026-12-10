@@ -267,8 +267,10 @@ export default function CreatorTeacherProfile({
 
         const userId = String(claimsData.claims.sub);
         if (!realtimeChannel) {
+          await supabase.realtime.setAuth();
+          if (cancelled) return;
           realtimeChannel = supabase
-            .channel("creator-channel:" + userId)
+            .channel("creator-channel:" + userId, { config: { private: true } })
             .on("broadcast", { event: "followers_updated" }, () => {
               void loadStats();
             })

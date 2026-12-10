@@ -11,7 +11,6 @@ import {
   AlertCircle,
   Check,
   ChevronDown,
-  BookOpen,
   ChevronLeft,
   ChevronRight,
   Link2,
@@ -84,14 +83,14 @@ function CreatorSubjectDropdown({ id, value, options, onChange, disabled = false
             window.requestAnimationFrame(() => focusOption(selectedIndex));
           }
         }}
-        className={"group flex h-[50px] w-full items-center justify-between gap-3 rounded-xl border px-4 text-left text-sm font-semibold text-white outline-none transition-all duration-200 focus-visible:ring-2 focus-visible:ring-[#8fc69b]/60 disabled:cursor-not-allowed disabled:opacity-50 " + (open ? "border-[#78a985] bg-[#202a23] shadow-[0_0_0_3px_rgba(120,169,133,.10)]" : "border-[#414a43] bg-[#202320] hover:border-[#65766a] hover:bg-[#252a26]")}>
+        className={"group flex h-[50px] w-full items-center justify-between gap-3 rounded-xl border px-4 text-left text-sm font-semibold text-white outline-none transition-all duration-200 focus-visible:ring-2 focus-visible:ring-white/35 disabled:cursor-not-allowed disabled:opacity-50 " + (open ? "border-[#555555] bg-[#171717] shadow-[0_0_0_3px_rgba(255,255,255,.06)]" : "border-[#353535] bg-[#111111] hover:border-[#555555] hover:bg-[#191919]")}>
         <span className="flex min-w-0 items-center gap-3">
           <span className="flex size-8 shrink-0 items-center justify-center rounded-lg border border-white/[0.07] bg-white/[0.055] text-[#a8cdb1]">
             <BookOpen className="h-4 w-4" />
           </span>
           <span className="truncate">{value}</span>
         </span>
-        <ChevronDown className={"h-4 w-4 shrink-0 text-[#aeb8b0] transition-transform duration-200 " + (open ? "rotate-180 text-[#c7e3ce]" : "group-hover:text-white")} />
+        <ChevronDown className={"h-4 w-4 shrink-0 text-[#aeb8b0] transition-transform duration-200 " + (open ? "rotate-180 text-white" : "group-hover:text-white")} />
       </button>
 
       {open && (
@@ -119,7 +118,7 @@ function CreatorSubjectDropdown({ id, value, options, onChange, disabled = false
               }
             }
           }}
-          className="absolute left-0 right-0 top-[calc(100%+8px)] z-[10030] overflow-hidden rounded-xl border border-[#465249] bg-[#171b18]/[.98] p-1.5 shadow-[0_18px_48px_rgba(0,0,0,.62)] ring-1 ring-black/40 backdrop-blur-xl animate-in fade-in slide-in-from-top-1 duration-150"
+          className="absolute left-0 right-0 top-[calc(100%+8px)] z-[10030] overflow-hidden rounded-xl border border-[#383838] bg-[#090909]/[.99] p-1.5 shadow-[0_18px_48px_rgba(0,0,0,.62)] ring-1 ring-black/40 backdrop-blur-xl animate-in fade-in slide-in-from-top-1 duration-150"
         >
           <div className="px-3 pb-2 pt-1.5 text-[10px] font-bold uppercase tracking-[.16em] text-[#77847a]">Materias ICFES</div>
           {options.map((option, index) => {
@@ -136,13 +135,13 @@ function CreatorSubjectDropdown({ id, value, options, onChange, disabled = false
                   onChange(option);
                   setOpen(false);
                 }}
-                className={"flex min-h-[44px] w-full items-center justify-between gap-3 rounded-lg px-3 text-left text-[13px] font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#8fc69b]/70 " + (selected ? "bg-[#26382b] text-[#e1f1e5]" : "text-[#d0d5d1] hover:bg-white/[.07] hover:text-white")}
+                className={"flex min-h-[44px] w-full items-center justify-between gap-3 rounded-lg px-3 text-left text-[13px] font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#8fc69b]/70 " + (selected ? "bg-[#292929] text-white" : "text-[#c8c8c8] hover:bg-[#1d1d1d] hover:text-white")}
               >
                 <span className="flex min-w-0 items-center gap-3">
-                  <span className={"flex size-6 shrink-0 items-center justify-center rounded-md text-[10px] font-bold " + (selected ? "bg-[#8fc69b]/15 text-[#a8d7b3]" : "bg-white/[.055] text-[#8b968d]")}>{String(index + 1).padStart(2, "0")}</span>
+                  <span className={"flex size-6 shrink-0 items-center justify-center rounded-md text-[10px] font-bold " + (selected ? "bg-white/[.09] text-white" : "bg-white/[.045] text-[#888888]")}>{String(index + 1).padStart(2, "0")}</span>
                   <span className="truncate">{option}</span>
                 </span>
-                {selected && <Check className="h-4 w-4 shrink-0 text-[#a8d7b3]" strokeWidth={2.5} />}
+                {selected && <Check className="h-4 w-4 shrink-0 text-white" strokeWidth={2.5} />}
               </button>
             );
           })}

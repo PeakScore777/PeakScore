@@ -96,8 +96,12 @@ testCase("publication editor uses one visibility-style access menu and removes t
   assert.match(publicationEditor, /setAccessMenuOpen\(false\)/);
   assert.match(publicationEditor, /className="creator-premium-access/);
   assert.match(publicationEditor, /creator-premium-word/);
-  assert.match(publicationEditor, /onClick=\{\(\) => void saveChanges\(\)\}[\\s\\S]*?\{saving && <LoaderCircle/);
-  assert.doesNotMatch(publicationEditor, /\{saving \? <LoaderCircle[^\\n]+: <Check className="h-3\.5 w-3\.5"/);
+  const saveButtonStart = publicationEditor.indexOf('onClick={() => void saveChanges()}');
+  const saveButtonEnd = publicationEditor.indexOf("</button>", saveButtonStart);
+  const saveButton = publicationEditor.slice(saveButtonStart, saveButtonEnd);
+  assert.ok(saveButtonStart >= 0 && saveButtonEnd > saveButtonStart);
+  assert.match(saveButton, /\{saving && <LoaderCircle/);
+  assert.doesNotMatch(saveButton, /<Check className=/);
 });
 
 testCase("public thumbnail copies are removed through Storage before changing a published free item's access", () => {
@@ -105,7 +109,7 @@ testCase("public thumbnail copies are removed through Storage before changing a 
   const save = publicationEditor.indexOf('supabase.rpc("update_creator_publication_details"');
   assert.ok(cleanup >= 0);
   assert.ok(save > cleanup);
-  assert.match(publicationEditor, /storage\\s*\\n\\s*\.from\("creator-public-thumbnails"\)\\s*\\n\\s*\.remove\(paths\)/);
+  assert.ok(publicationEditor.includes('.from("creator-public-thumbnails")\n      .remove(paths);'));
   assert.match(publicationEditor, /restorePublicThumbnailCopies\(removedPublicThumbnailAssets\)/);
   assert.match(publicationEditor, /creator-public-thumbnail/);
 });

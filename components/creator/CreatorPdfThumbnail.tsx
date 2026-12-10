@@ -47,7 +47,6 @@ async function renderFirstPage(url: string): Promise<string | null> {
 
     loadingTask = pdfjs.getDocument({
       data: bytes,
-      isEvalSupported: false,
       useSystemFonts: true,
     });
 

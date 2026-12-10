@@ -9,13 +9,9 @@ import {
   Copy,
   Crop,
   Download,
-  Eraser,
-  Eye,
-  Highlighter,
+  ChevronDown,
   LoaderCircle,
   Minus,
-  Palette,
-  Pencil,
   Plus,
   Redo2,
   Save,
@@ -67,11 +63,46 @@ type PdfPageProps = {
   onPageRendered?: () => void;
 };
 
+const HIGHLIGHTER_COLOR = "#fff000";
+
 const ANNOTATION_COLORS = [
-  "#111827", "#ffffff", "#777777", "#ef4444", "#f97316", "#eab308",
-  "#facc15", "#84cc16", "#16a34a", "#0f766e", "#06b6d4", "#2563eb",
-  "#7c3aed", "#db2777", "#92400e", "#f9a8d4",
+  "#000000", "#ffffff", "#dedfe0", "#bcbec2", "#999b9e", "#727478",
+  "#b50967", "#ed1c24", "#f15a24", "#ff9f00", "#ffc20e", "#fff000",
+  "#8de522", "#38d500", "#008c63", "#00a3c7", "#0758e9", "#4a00bb",
+  "#5d00d2", "#7700a8", "#f3d1c1", "#c8a07a", "#955d35", "#663a2b",
+  "#e75ee9", "#ffc28d", "#fff68c", "#90eec2", "#81cae9", "#c2b5fa",
 ];
+
+function PdfPenIcon() {
+  return (
+    <svg viewBox="0 0 24 24" aria-hidden="true" className="h-7 w-7">
+      <path d="M7.2 3.2h9.6l-1.6 9.1H8.8L7.2 3.2Z" fill="#f4f7fb" stroke="#aebdca" strokeWidth="1.25" strokeLinejoin="round" />
+      <path d="m8.8 12.3 3.2 8.4 3.2-8.4" fill="#dce8f5" stroke="#f5f8fc" strokeWidth="1.2" strokeLinejoin="round" />
+      <path d="M10.1 7.1h3.8M10.7 10h2.6" stroke="#26384b" strokeWidth="1.2" strokeLinecap="round" />
+      <path d="m11.1 17.5.9 3.2.9-3.2" fill="#0878ff" stroke="#0878ff" strokeWidth="1.3" strokeLinejoin="round" />
+    </svg>
+  );
+}
+
+function PdfHighlighterIcon() {
+  return (
+    <svg viewBox="0 0 24 24" aria-hidden="true" className="h-7 w-7">
+      <path d="m7.1 3.4 10.5 1.2-.6 7.1L6.5 10.5l.6-7.1Z" fill="#ffe100" stroke="#d3bd00" strokeWidth="1.1" strokeLinejoin="round" />
+      <path d="m6.5 10.5 10.5 1.2-5.2 8.6-6.3-.7 1-9.1Z" fill="#f6df00" stroke="#d3bd00" strokeWidth="1.1" strokeLinejoin="round" />
+      <path d="m8.1 13 6.8.8" stroke="#fff6a1" strokeWidth="1.1" strokeLinecap="round" />
+      <path d="m6.2 20.1 2.1.2" stroke="#eee8b0" strokeWidth="1.2" strokeLinecap="round" />
+    </svg>
+  );
+}
+
+function PdfEraserIcon() {
+  return (
+    <svg viewBox="0 0 24 24" aria-hidden="true" className="h-7 w-7">
+      <path d="m4.5 14.2 8.2-9a2 2 0 0 1 2.9-.1l4 3.7a2 2 0 0 1 .1 2.9l-7.1 7.8H9.1l-4.4-2.5a2 2 0 0 1-.2-2.8Z" fill="#d9dde1" stroke="#f0f2f4" strokeWidth="1.1" strokeLinejoin="round" />
+      <path d="m10.1 8 7.3 6.8M12.6 19.5h7" stroke="#777f88" strokeWidth="1.25" strokeLinecap="round" />
+    </svg>
+  );
+}
 
 function clamp01(value: number) {
   return Math.min(1, Math.max(0, value));
@@ -343,8 +374,8 @@ function PdfPage({
       id: crypto.randomUUID(),
       pageNumber,
       kind,
-      color: selectedColor,
-      width: kind === "highlighter" ? Math.max(14, strokeWidth * 3.5) : strokeWidth,
+      color: kind === "highlighter" ? HIGHLIGHTER_COLOR : selectedColor,
+      width: kind === "highlighter" ? Math.max(16, strokeWidth * 3.5) : strokeWidth,
       points: [point],
     };
     draftRef.current = annotation;
@@ -513,8 +544,8 @@ export default function CreatorPdfViewer({
   const [zoom, setZoom] = useState(1);
   const [viewportWidth, setViewportWidth] = useState(900);
   const [basePageWidth, setBasePageWidth] = useState(612);
-  const [activeTool, setActiveTool] = useState<PdfTool>("move");
-  const [selectedColor, setSelectedColor] = useState("#111827");
+  const [activeTool, setActiveTool] = useState<PdfTool>("pen");
+  const [selectedColor, setSelectedColor] = useState("#0758e9");
   const [strokeWidth, setStrokeWidth] = useState(3);
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [annotations, setAnnotations] = useState<PdfAnnotation[]>([]);
@@ -712,6 +743,19 @@ export default function CreatorPdfViewer({
     return () => window.clearTimeout(timeout);
   }, [annotationsDirty, annotationsLoaded, annotations, saveAnnotations]);
 
+  useEffect(() => {
+    const handleEscape = (event: KeyboardEvent) => {
+      if (event.key !== "Escape") return;
+      const target = event.target;
+      if (target instanceof HTMLElement && target.closest("input, textarea, [contenteditable='true']")) return;
+      setPaletteOpen(false);
+      setActiveTool("move");
+      setToolStatus("Desplazamiento activado.");
+    };
+    window.addEventListener("keydown", handleEscape);
+    return () => window.removeEventListener("keydown", handleEscape);
+  }, []);
+
   const pageScale = Math.max(0.45, Math.min(1.35, (viewportWidth - 72) / basePageWidth)) * zoom;
 
   const handleScroll = useCallback(() => {
@@ -856,9 +900,9 @@ export default function CreatorPdfViewer({
       key={tool}
       type="button"
       onClick={() => {
-        setActiveTool(tool);
+        setActiveTool((current) => current === tool ? "move" : tool);
         setPaletteOpen(false);
-        setToolStatus(tool === "move" ? "Desplazamiento activado." : label + " activado.");
+        setToolStatus(activeTool === tool ? "Desplazamiento activado." : label + " activado.");
       }}
       aria-label={label}
       aria-pressed={activeTool === tool}
@@ -874,62 +918,10 @@ export default function CreatorPdfViewer({
     <div className="flex min-h-full w-full flex-col bg-[#202124] text-white">
       <div className="sticky top-0 z-30 border-b border-[#444444] bg-[#292929] shadow-[0_2px_8px_rgba(0,0,0,.2)]">
         <div className="relative flex min-h-11 flex-wrap items-center gap-1 border-b border-white/[.06] px-3 py-1">
-          {toolButton("move", "Desplazar documento", <Eye className="h-4 w-4" />)}
-          <span className="mx-1 h-5 w-px bg-white/15" />
-          {toolButton("pen", "Lápiz", <Pencil className="h-4 w-4" />)}
-          {toolButton("highlighter", "Resaltador", <Highlighter className="h-4 w-4" />)}
-          {toolButton("eraser", "Borrador", <Eraser className="h-4 w-4" />)}
           {toolButton("rectangle", "Dibujar rectángulo", <Square className="h-4 w-4" />)}
           {toolButton("note", "Añadir nota", <StickyNote className="h-4 w-4" />)}
           {toolButton("crop", "Recortar y copiar", <Crop className="h-4 w-4" />)}
           <span className="mx-1 h-5 w-px bg-white/15" />
-
-          <div className="relative">
-            <button
-              type="button"
-              onClick={() => setPaletteOpen((open) => !open)}
-              aria-label="Color y grosor del trazo"
-              aria-expanded={paletteOpen}
-              title="Color y grosor"
-              className="inline-flex h-8 items-center gap-2 rounded-md px-2 text-[#e5e5e5] transition hover:bg-white/[.09]"
-            >
-              <Palette className="h-4 w-4" />
-              <span className="size-3 rounded-full border border-white/60" style={{ backgroundColor: selectedColor }} />
-            </button>
-            {paletteOpen && (
-              <div className="absolute left-0 top-full z-50 mt-2 w-[270px] rounded-lg border border-[#505050] bg-[#282828] p-3 shadow-[0_16px_38px_rgba(0,0,0,.6)]">
-                <p className="mb-2 text-[11px] font-semibold text-[#e1e1e1]">Colores</p>
-                <div className="grid grid-cols-8 gap-2">
-                  {ANNOTATION_COLORS.map((color) => (
-                    <button
-                      key={color}
-                      type="button"
-                      onClick={() => setSelectedColor(color)}
-                      aria-label={"Seleccionar color " + color}
-                      aria-pressed={selectedColor === color}
-                      className={"size-6 rounded-full border transition " + (selectedColor === color ? "border-white ring-2 ring-white/60 ring-offset-2 ring-offset-[#282828]" : "border-white/15 hover:scale-110")}
-                      style={{ backgroundColor: color }}
-                    />
-                  ))}
-                </div>
-                <div className="mt-4">
-                  <div className="mb-2 flex items-center justify-between text-[11px] text-[#c7c7c7]">
-                    <span>Grosor del trazo</span>
-                    <span className="tabular-nums">{strokeWidth}px</span>
-                  </div>
-                  <input
-                    type="range"
-                    min={1}
-                    max={12}
-                    value={strokeWidth}
-                    onChange={(event) => setStrokeWidth(Number(event.target.value))}
-                    className="w-full accent-[#c7c7c7]"
-                    aria-label="Grosor del trazo"
-                  />
-                </div>
-              </div>
-            )}
-          </div>
 
           <button type="button" onClick={undoAnnotation} disabled={historyIndex <= 0} aria-label="Deshacer" title="Deshacer" className="inline-flex size-8 shrink-0 items-center justify-center rounded-md text-[#d2d2d2] transition hover:bg-white/[.09] disabled:cursor-not-allowed disabled:opacity-30">
             <Undo2 className="h-4 w-4" />
@@ -987,8 +979,8 @@ export default function CreatorPdfViewer({
           </div>
         )}
 
-        <div className="flex min-h-10 flex-wrap items-center justify-between gap-2 bg-[#323232] px-3 py-1">
-          <div className="flex items-center gap-2 text-xs font-semibold text-white/90">
+        <div className="flex min-h-12 flex-wrap items-center gap-2 bg-[#323232] px-3 py-1">
+          <div className="flex shrink-0 items-center gap-2 text-xs font-semibold text-white/90">
             <button
               type="button"
               onClick={() => goToPage(currentPage - 1)}
@@ -1019,10 +1011,99 @@ export default function CreatorPdfViewer({
             </button>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex min-w-[180px] flex-1 items-center justify-center gap-2">
+            <div className="relative">
+              <button
+                type="button"
+                onClick={() => {
+                  setActiveTool("pen");
+                  setPaletteOpen((open) => !open);
+                  setToolStatus("Lápiz activado.");
+                }}
+                aria-label="Lápiz: color y tamaño"
+                aria-expanded={paletteOpen}
+                aria-pressed={activeTool === "pen"}
+                aria-keyshortcuts="Escape"
+                title="Lápiz"
+                className={"relative inline-flex size-10 shrink-0 items-center justify-center rounded-md border transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#39baff] "
+                  + (activeTool === "pen" ? "border-[#55bfff] bg-[#282828] shadow-[0_0_0_1px_rgba(85,191,255,.18)]" : "border-transparent hover:border-[#555] hover:bg-white/[.06]")}
+              >
+                <PdfPenIcon />
+                <ChevronDown className="absolute bottom-0.5 left-1/2 h-2.5 w-2.5 -translate-x-1/2 text-[#e7edf4]" strokeWidth={2.7} />
+              </button>
+              {paletteOpen && (
+                <div className="absolute left-0 top-full z-[60] mt-2 w-[min(402px,calc(100vw-24px))] rounded-md border border-[#4b4b4b] bg-[#242424] p-4 shadow-[0_16px_42px_rgba(0,0,0,.65)]">
+                  <p className="mb-3 text-base font-semibold text-[#ededed]">Colores</p>
+                  <div className="grid grid-cols-6 gap-x-3 gap-y-3">
+                    {ANNOTATION_COLORS.map((color) => (
+                      <button
+                        key={color}
+                        type="button"
+                        onClick={() => setSelectedColor(color)}
+                        aria-label={"Seleccionar color " + color}
+                        aria-pressed={selectedColor === color}
+                        className={"size-11 rounded-full border transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#55bfff] "
+                          + (selectedColor === color ? "border-white ring-2 ring-white/75 ring-offset-2 ring-offset-[#242424]" : "border-white/15 hover:scale-105")}
+                        style={{ backgroundColor: color }}
+                      />
+                    ))}
+                  </div>
+                  <div className="mt-5">
+                    <p className="mb-2 text-base font-semibold text-[#ededed]">Tamaño</p>
+                    <svg viewBox="0 0 340 64" className="mb-2 h-14 w-full" role="img" aria-label={"Vista previa del trazo de " + strokeWidth + " píxeles"}>
+                      <path d="M22 44 C72 4 104 15 149 34 S235 58 315 18" fill="none" stroke={selectedColor} strokeWidth={Math.max(3, strokeWidth * 1.7)} strokeLinecap="round" />
+                    </svg>
+                    <input
+                      type="range"
+                      min={1}
+                      max={12}
+                      value={strokeWidth}
+                      onChange={(event) => setStrokeWidth(Number(event.target.value))}
+                      className="w-full accent-[#43c0ff]"
+                      aria-label="Tamaño del lápiz"
+                    />
+                  </div>
+                </div>
+              )}
+            </div>
+
             <button
               type="button"
-              onClick={() => setZoom((value) => Math.max(0.65, Number((value - 0.1).toFixed(2))))}
+              onClick={() => {
+                setActiveTool((current) => current === "highlighter" ? "move" : "highlighter");
+                setPaletteOpen(false);
+                setToolStatus(activeTool === "highlighter" ? "Desplazamiento activado." : "Resaltador amarillo activado.");
+              }}
+              aria-label="Marcar resaltado"
+              aria-pressed={activeTool === "highlighter"}
+              title="Marcar resaltado"
+              className={"inline-flex size-10 shrink-0 items-center justify-center rounded-md border transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#55bfff] "
+                + (activeTool === "highlighter" ? "border-[#55bfff] bg-[#282828]" : "border-transparent hover:border-[#555] hover:bg-white/[.06]")}
+            >
+              <PdfHighlighterIcon />
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                setActiveTool((current) => current === "eraser" ? "move" : "eraser");
+                setPaletteOpen(false);
+                setToolStatus(activeTool === "eraser" ? "Desplazamiento activado." : "Borrador activado.");
+              }}
+              aria-label="Borrador"
+              aria-pressed={activeTool === "eraser"}
+              title="Borrador"
+              className={"inline-flex size-10 shrink-0 items-center justify-center rounded-md border transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#55bfff] "
+                + (activeTool === "eraser" ? "border-[#55bfff] bg-[#282828]" : "border-transparent hover:border-[#555] hover:bg-white/[.06]")}
+            >
+              <PdfEraserIcon />
+            </button>
+          </div>
+
+          <div className="flex shrink-0 items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setZoom((value) => Math.max(0.65, Number((value - 0.1).toFixed(2))))
               disabled={zoom <= 0.65}
               aria-label="Alejar"
               className="rounded p-1.5 hover:bg-white/10 disabled:opacity-35"

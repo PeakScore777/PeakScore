@@ -1977,8 +1977,18 @@ export default function CreatorChannelVideos({
                       }}
                     >
                       {visiblePremiumItems.map((item) => (
-                        <div key={item.id} aria-label={managementMode ? "Video Premium: " + item.title : "Vista previa Premium de " + item.subject} className="block w-[calc((100%_-_12px)_/_2)] shrink-0 snap-start sm:w-[calc((100%_-_24px)_/_3)] lg:w-[calc((100%_-_36px)_/_4)] xl:w-[calc((100%_-_48px)_/_5)]">
-                          <CreatorChannelThumbnail item={item} canSeePremiumTitle={managementMode} />
+                        <div key={item.id} className="block w-[calc((100%_-_12px)_/_2)] shrink-0 snap-start sm:w-[calc((100%_-_24px)_/_3)] lg:w-[calc((100%_-_36px)_/_4)] xl:w-[calc((100%_-_48px)_/_5)]">
+                          {managementMode ? (
+                            <CreatorChannelThumbnail item={item} canSeePremiumTitle />
+                          ) : (
+                            <Link
+                              href={"/explorador/" + encodeURIComponent(item.id)}
+                              aria-label={"Ver acceso Premium de " + item.subject}
+                              className="block rounded-[18px] outline-none focus-visible:ring-2 focus-visible:ring-[#e7c96f] focus-visible:ring-offset-2 focus-visible:ring-offset-[#080808]"
+                            >
+                              <CreatorChannelThumbnail item={item} />
+                            </Link>
+                          )}
                         </div>
                       ))}
                       {premiumContentPageLoading && Array.from({

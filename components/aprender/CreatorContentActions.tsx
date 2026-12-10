@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { LoaderCircle, ThumbsDown, ThumbsUp, UserCheck, UserPlus } from "lucide-react";
 import { supabase } from "@/lib/supabase/browser";
 
@@ -15,6 +15,7 @@ type Props = {
   initialReaction: Reaction;
   initialFollowing: boolean;
   isOwnContent: boolean;
+  onViewCount?: (count: number) => void;
 };
 
 export default function CreatorContentActions({
@@ -26,6 +27,7 @@ export default function CreatorContentActions({
   initialReaction,
   initialFollowing,
   isOwnContent,
+  onViewCount,
 }: Props) {
   const [likes, setLikes] = useState(initialLikes);
   const [dislikes, setDislikes] = useState(initialDislikes);
@@ -50,7 +52,31 @@ export default function CreatorContentActions({
     if (dislikeIconTimerRef.current) clearTimeout(dislikeIconTimerRef.current);
   }, []);
 
-  async function refreshEngagement() {
+  useEffect(() => {
+    const contentChannel = supabase
+      .channel("creator-content:" + contentId)
+      .on("broadcast", { event: "engagement_updated" }, () => {
+        void refreshEngagement().catch(() => undefined);
+      })
+      .on("broadcast", { event: "view_count_updated" }, () => {
+        void refreshEngagement().catch(() => undefined);
+      })
+      .subscribe();
+
+    const creatorChannel = supabase
+      .channel("creator-channel:" + creatorId)
+      .on("broadcast", { event: "followers_updated" }, () => {
+        void refreshEngagement().catch(() => undefined);
+      })
+      .subscribe();
+
+    return () => {
+      void supabase.removeChannel(contentChannel);
+      void supabase.removeChannel(creatorChannel);
+    };
+  }, [contentId, creatorId, refreshEngagement]);
+
+  const refreshEngagement = useCallback(async () => {
     const { data, error: readError } = await supabase.rpc("get_creator_content_engagement", {
       p_content_id: contentId,
     });
@@ -64,7 +90,9 @@ export default function CreatorContentActions({
     setFollowers(Number(row.follower_count ?? 0));
     setReaction(currentReaction);
     setFollowing(Boolean(row.is_following));
-  }
+    const nextViewCount = Number(row.view_count ?? 0);
+    if (Number.isFinite(nextViewCount)) onViewCount?.(nextViewCount);
+  }, [contentId, onViewCount]);
 
   function toggleReaction(next: "like" | "dislike") {
     const previous = reactionRef.current;
@@ -212,11 +240,11 @@ export default function CreatorContentActions({
             onClick={() => void toggleFollow()}
             disabled={followBusy}
             aria-pressed={following}
-            className={"ml-[25px] inline-flex h-10 items-center gap-2 rounded-full px-5 text-xs font-bold transition-colors disabled:cursor-not-allowed disabled:opacity-60 " + (following ? "border border-[#d4d4d4] bg-white text-[#303030] hover:bg-[#f3f3f3]" : "bg-[#171717] text-white hover:bg-[#303030]")}
+            aria-label={following ? "Dejar de seguir al profesor" : "Seguir al profesor"}
+            title={following ? "Dejar de seguir" : "Seguir profesor"}
+            className={"ml-[25px] inline-flex size-10 items-center justify-center rounded-full transition-colors disabled:cursor-not-allowed disabled:opacity-60 " + (following ? "bg-[#dc3038] text-white hover:bg-[#b9232b]" : "bg-[#171717] text-white hover:bg-[#303030]")}
           >
-            {followBusy ? <LoaderCircle className="h-3.5 w-3.5 animate-spin" /> : following ? <UserCheck className="h-3.5 w-3.5" /> : <UserPlus className="h-3.5 w-3.5" />}
-            {following ? "Siguiendo" : "Seguir"}
-            <span className={following ? "text-[#777]" : "text-white/65"}>{followers.toLocaleString("es-CO")}</span>
+            {followBusy ? <LoaderCircle className="h-4 w-4 animate-spin" /> : following ? <UserCheck className="h-[17px] w-[17px]" /> : <UserPlus className="h-[17px] w-[17px]" />}
           </button>
         )}
 

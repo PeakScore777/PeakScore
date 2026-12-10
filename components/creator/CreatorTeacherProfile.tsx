@@ -3,7 +3,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState, type ChangeEvent, type KeyboardEvent, type MouseEvent, type PointerEvent as ReactPointerEvent } from "react";
-import { Check, FileText, LoaderCircle, Pencil, Play, Smile, X } from "lucide-react";
+import { Check, FileText, LoaderCircle, Pencil, Play, Smile, Star, X } from "lucide-react";
 import { supabase } from "@/lib/supabase/browser";
 import { withTimeout } from "@/lib/utils/with-timeout";
 import { playMeetingEventSound } from "@/lib/community/meeting-sounds";
@@ -140,6 +140,32 @@ function publicHandle(profile: TeacherProfile | null) {
   const accountName = profile?.account_name?.trim().replace(/^@+/, "");
   const emailName = profile?.email?.split("@")[0]?.trim();
   return "@" + (accountName || emailName || "profesor");
+}
+
+function CreatorVerificationBadge() {
+  return (
+    <svg
+      viewBox="0 0 32 32"
+      role="img"
+      aria-label="Insignia de verificación"
+      className="ml-0.5 size-[29px] shrink-0 drop-shadow-[0_0_7px_rgba(169,91,235,.48)] sm:size-[32px]"
+    >
+      <path
+        d="M16 1.5c2.2 0 3.1 2.6 5.1 3.1 2 .5 4.1-.8 5.7.8 1.6 1.6.3 3.7.8 5.7.5 2 3.1 2.9 3.1 5.1s-2.6 3.1-3.1 5.1c-.5 2 .8 4.1-.8 5.7-1.6 1.6-3.7.3-5.7.8-2 .5-2.9 3.1-5.1 3.1s-3.1-2.6-5.1-3.1c-2-.5-4.1.8-5.7-.8-1.6-1.6-.3-3.7-.8-5.7C3.9 19.3 1.3 18.4 1.3 16.2s2.6-3.1 3.1-5.1c.5-2-.8-4.1.8-5.7 1.6-1.6 3.7-.3 5.7-.8 2-.5 2.9-3.1 5.1-3.1Z"
+        fill="#923BD0"
+        stroke="#C98AF5"
+        strokeWidth="1.1"
+      />
+      <path
+        d="m9.8 16.1 4.2 4.1 8.4-8.8"
+        fill="none"
+        stroke="#FFFFFF"
+        strokeWidth="3"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
 }
 
 export default function CreatorTeacherProfile({
@@ -749,9 +775,22 @@ export default function CreatorTeacherProfile({
                 <Pencil className="h-4 w-4 shrink-0 text-[#707970] opacity-0 transition group-hover:opacity-100" />
               </button>
             )}
+            <CreatorVerificationBadge />
           </div>
 
           <p className="mt-1 text-xs font-semibold text-[#d9dfda]">{handle}</p>
+          <div className="mt-2 flex flex-wrap items-center gap-2" aria-label="Valoración del profesor">
+            <div className="flex items-center gap-[3px]" aria-hidden="true">
+              {Array.from({ length: 5 }, (_, index) => (
+                <Star
+                  key={index}
+                  className="size-[17px] fill-transparent text-[#f5c451] sm:size-[18px]"
+                  strokeWidth={2.1}
+                />
+              ))}
+            </div>
+            <span className="text-[11px] font-semibold text-[#a5a5a5]">Aún sin valoraciones</span>
+          </div>
           <p className="mt-2 text-xs text-[#9ca69e]">
             {formatCount(stats.followers)} seguidores · {formatCount(stats.likes)} likes · {formatCount(stats.published_courses)} videos
           </p>

@@ -174,7 +174,8 @@ test("the question stays visible: no camera move while answering, closed stack, 
   assert.equal(layout.questionReadingMs(Array.from({ length: 900 }, () => "palabra").join(" ")), 60_000);
   assert.match(engine, /const answering = Boolean\(awaitingAnswerRef\.current\);\n\s+if \(answering \|\| Date\.now\(\) - userScrolledAtRef\.current < 12_000\) \{\n\s+setNewContentBelow\(page > viewed\);/);
   assert.match(engine, /stack\.id === questionStack \? \{ \.\.\.stack, closed: true \} : stack/);
-  assert.match(engine, /const readingMs = questionReadingMs\(questionTextRef\.current \|\| action\.text\);[\s\S]{0,200}await waitForBoard\(readingMs, generation\);[\s\S]{0,300}let remaining = ICFES_ANSWER_SECONDS;/);
+  assert.match(engine, /readingMs: questionReadingMs\(questionTextRef\.current \|\| action\.text\),[\s\S]{0,120}answerSeconds: ICFES_ANSWER_SECONDS,/);
+  assert.match(engine, /while \(timer\.phase === "reading" && live\(\)\) await waitForBoard\(200, generation\);/);
   // The old behaviour (camera tied to the newest column; overflow moving the question) is gone.
   assert.doesNotMatch(engine, /const activePage = Math\.floor\(\(columnCount - 1\)/);
   assert.doesNotMatch(engine, /moving\.has\(element\.id\) \? \{ \.\.\.element, col: nextCol \}/);
@@ -807,7 +808,7 @@ test("a real question waits: nothing after an ask is spoken; a closing «¿por q
   assert.match(engine, /if \(askedInBlock\) \{ timing\("line:after-ask-dropped"/);
   assert.match(engine, /if \(last\?\.a === "say" && isQuestionToStudent\(last\.text\)\) \{/);
   // While waiting, the class holds (timer armed only after she finished asking).
-  assert.match(engine, /awaitingAnswerRef\.current = action\.text;\n\s+trackSpeech\(speak\(action\.text/);
+  assert.match(engine, /awaitingAnswerRef\.current = action\.text;\n\s+clearAnswerTimer\(\);/);
   assert.match(proto2.OMEGAX_STREAM_SYSTEM_PROMPT, /PREGUNTA REAL: es la ÚLTIMA acción del bloque/);
 });
 
@@ -861,4 +862,234 @@ test("simulated images: loading → generated → shown, error and cancellation;
 test("Orby is untouched by the OmegaX image changes", () => {
   assert.match(clientSource, /if \(input\.mode === "scene" && sourceBlob\)/, "the direct path is only for OmegaX class scenes");
   assert.match(illustration.ORBY_ILLUSTRATION_STYLE, /premium natural history textbook plate/);
+});
+
+// ── Saber 11 clock: reading → announcement → answering ────────────────────
+const qtimer = await load("../lib/ai/omegax-question-timer.ts");
+
+/** Simulated clock: the timer has no timers of its own, the test ticks it. */
+function clockHarness({ readingMs = 15_000, answerSeconds = 75, typingGraceMs = 4_000 } = {}) {
+  const log = [];
+  let paused = false;
+  let sinceTyped = Number.POSITIVE_INFINITY;
+  const timer = qtimer.createOmegaXQuestionTimer({
+    readingMs,
+    answerSeconds,
+    onClock: (clock) => log.push(clock ? "clock:" + clock.phase + ":" + clock.seconds : "clock:none"),
+    onReadingDone: () => log.push("announce-starts"),
+    onTimeout: () => log.push("timeout"),
+    isPaused: () => paused,
+    sinceLastTyped: () => sinceTyped,
+    typingGraceMs,
+  });
+  return {
+    timer, log,
+    pause: (value) => { paused = value; },
+    typedAgo: (ms) => { sinceTyped = ms; },
+    ticks: (count) => { for (let i = 0; i < count; i += 1) timer.tick(); },
+    face: () => qtimer.formatOmegaXClock({ phase: timer.phase, seconds: timer.seconds }),
+  };
+}
+
+test("acceptance: a 15 s reading question — LECTURA 0:15 → 0:10 at 5 s → at 15 s the 1:15 clock and the announcement appear together", () => {
+  const h = clockHarness({ readingMs: 15_000 });
+  h.timer.start();
+  // Second 0: the question is complete and the reading clock is already there.
+  assert.deepEqual(h.log, ["clock:reading:15"]);
+  assert.deepEqual(h.face(), { label: "0:15", prefix: "LECTURA", low: false, aria: "Tiempo de lectura: 15 segundos. Aún no empieza el tiempo para responder." });
+  h.ticks(5);
+  assert.equal(h.face().label, "0:10", "second 5");
+  assert.equal(h.log.includes("announce-starts"), false, "nothing announced during reading");
+  h.ticks(9);
+  assert.equal(h.timer.phase, "reading");
+  h.ticks(1);
+  // Second 15: reading over. The clock shows 1:15 BEFORE the sentence starts.
+  const clockIndex = h.log.indexOf("clock:announcing:75");
+  const announceIndex = h.log.indexOf("announce-starts");
+  assert.ok(clockIndex >= 0 && announceIndex === clockIndex + 1, "1:15 is on screen when the announcement begins");
+  assert.equal(h.face().label, "1:15");
+  // No hidden wait: the announcement ends and the real countdown starts.
+  h.timer.announcementDone();
+  assert.equal(h.timer.seconds, 75, "the announcement spends no answer time");
+  h.ticks(1);
+  assert.deepEqual([h.timer.phase, h.timer.seconds], ["answering", 74]);
+  assert.equal(h.log.filter((entry) => entry === "clock:answering:74").length, 1);
+});
+
+test("the question is fully written before the reading phase, and reading has its own corner indicator", () => {
+  const askCase = engine.slice(engine.indexOf('case "ask": {'), engine.indexOf('case "write": {'));
+  assert.ok(askCase.indexOf("await lastWriteRef.current;") < askCase.indexOf("timer.start();"), "writing finished first");
+  assert.ok(askCase.indexOf("stack, closed: true") < askCase.indexOf("timer.start();"), "the question stack is closed first");
+  assert.match(engine, /timing\("question:reading", \{ seconds: timer\.seconds \}\)/);
+  // Corner: its own label, not the answer clock.
+  assert.match(engine, /\{face\.prefix \? <span className="omx-countdown-phase">\{face\.prefix\}<\/span> : null\}/);
+  assert.match(engine, /clock\.phase === "reading" \? " is-reading" : ""/);
+  assert.match(css, /\.omx-countdown\.is-reading \{/);
+  assert.match(css, /\.omx-topbar \{ position: fixed; top: 18px; right: 22px;[^}]*display: flex;[^}]*gap: 10px;/, "clock beside the exit/options pill, no overlap");
+  assert.doesNotMatch(css, /\.omx-countdown \{[^}]*animation/, "no entrance animation delaying the clock");
+});
+
+test("no answer time is spent while reading, and the announcement never comes first", () => {
+  const h = clockHarness({ readingMs: 20_000, answerSeconds: 75 });
+  h.timer.start();
+  h.ticks(19);
+  assert.deepEqual([h.timer.phase, h.timer.seconds], ["reading", 1]);
+  assert.equal(h.log.some((entry) => entry.startsWith("clock:answering")), false);
+  assert.equal(h.log.some((entry) => entry.startsWith("clock:announcing")), false);
+  h.ticks(1);
+  assert.deepEqual([h.timer.phase, h.timer.seconds], ["announcing", 75], "the full 1:15 survives the reading phase");
+  // Announcing holds: ticks during the sentence do not consume the answer time.
+  h.ticks(4);
+  assert.equal(h.timer.seconds, 75);
+  // In the engine the sentence is spoken only in the announcing phase.
+  const askCase = engine.slice(engine.indexOf('case "ask": {'), engine.indexOf('case "write": {'));
+  assert.ok(askCase.indexOf('while (timer.phase === "reading"') < askCase.indexOf("trackSpeech(speak(action.text"), "reading ends before the announcement");
+  assert.match(askCase, /if \(!live\(\) \|\| timer\.phase !== "announcing"\) break;\n\s+timer\.announcementDone\(\);/);
+  assert.doesNotMatch(askCase, /await waitForBoard\([^)]*\);\n\s+timer\.announcementDone/, "no hidden wait after the sentence");
+});
+
+test("answering during the reading phase leaves no stale countdown", () => {
+  const h = clockHarness({ readingMs: 15_000 });
+  h.timer.start();
+  h.ticks(4);
+  h.timer.stop();
+  assert.equal(h.timer.phase, "done");
+  assert.equal(h.log[h.log.length - 1], "clock:none", "the corner clears");
+  h.ticks(100);
+  assert.equal(h.log.includes("timeout"), false, "no timeout from the abandoned question");
+  assert.equal(h.log.some((entry) => entry.startsWith("clock:announcing")), false, "no announcement after answering");
+  h.timer.announcementDone();
+  assert.equal(h.timer.phase, "done");
+  // In the engine every exit stops the phase timer.
+  assert.match(engine, /questionTimerRef\.current\?\.stop\(\);\n\s+questionTimerRef\.current = null;\n\s+setClock\(null\);/);
+  assert.match(engine, /if \(!live\(\)\) \{ clearAnswerTimer\(\); return; \}\n\s+timer\.tick\(\);/);
+});
+
+test("pausing holds the exact time; the typing grace still protects the last second", () => {
+  const h = clockHarness({ readingMs: 10_000, answerSeconds: 5 });
+  h.timer.start();
+  h.ticks(3);
+  h.pause(true);
+  h.ticks(30);
+  assert.deepEqual([h.timer.phase, h.timer.seconds], ["reading", 7], "reading holds while paused");
+  h.pause(false);
+  h.ticks(7);
+  h.timer.announcementDone();
+  h.ticks(3);
+  assert.deepEqual([h.timer.phase, h.timer.seconds], ["answering", 2]);
+  h.pause(true);
+  h.ticks(10);
+  assert.equal(h.timer.seconds, 2, "answer seconds hold while paused");
+  h.pause(false);
+  h.ticks(1);
+  assert.equal(h.timer.seconds, 1);
+  // Still typing: the last second does not run out.
+  h.typedAgo(500);
+  h.ticks(5);
+  assert.deepEqual([h.timer.phase, h.timer.seconds], ["answering", 1]);
+  assert.equal(h.log.includes("timeout"), false);
+  h.typedAgo(Number.POSITIVE_INFINITY);
+  h.ticks(1);
+  assert.deepEqual([h.timer.phase, h.log[h.log.length - 1]], ["done", "timeout"]);
+  assert.match(engine, /isPaused: \(\) => pausedRef\.current,/);
+  assert.match(engine, /typingGraceMs: TYPING_GRACE_MS,/);
+});
+
+test("the ICFES clock is only for Saber 11 asks, and two questions never share a timer", () => {
+  const askCase = engine.slice(engine.indexOf('case "ask": {'), engine.indexOf('case "write": {'));
+  const icfes = askCase.slice(askCase.indexOf('if (action.kind === "icfes") {'));
+  const plain = askCase.slice(askCase.indexOf("armAnswerTimer(ANSWER_WAIT_MS);") - 900);
+  assert.match(icfes, /createOmegaXQuestionTimer\(\{/);
+  assert.doesNotMatch(plain, /createOmegaXQuestionTimer|setClock/, "a normal question shows no ICFES clock");
+  assert.match(plain, /armAnswerTimer\(ANSWER_WAIT_MS\);/, "its previous behaviour is kept");
+  // Each question builds its own timer and only the current one may act.
+  assert.match(icfes, /const live = \(\) => generation === generationRef\.current && awaitingAnswerRef\.current === answerKey && questionTimerRef\.current === timer;/);
+  const first = clockHarness({ readingMs: 8_000, answerSeconds: 75 });
+  const second = clockHarness({ readingMs: 8_000, answerSeconds: 75 });
+  first.timer.start();
+  first.ticks(3);
+  first.timer.stop();
+  second.timer.start();
+  second.ticks(8);
+  assert.deepEqual([second.timer.phase, second.timer.seconds], ["announcing", 75]);
+  assert.equal(first.timer.phase, "done");
+  assert.equal(first.log.includes("timeout"), false);
+});
+
+test("the clock is announced to screen readers and shows a low-time state", () => {
+  assert.match(engine, /role="timer" aria-live="off" aria-label=\{face\.aria\}/);
+  const reading = qtimer.formatOmegaXClock({ phase: "reading", seconds: 12 });
+  assert.match(reading.aria, /Aún no empieza el tiempo para responder/);
+  const announcing = qtimer.formatOmegaXClock({ phase: "announcing", seconds: 75 });
+  assert.match(announcing.aria, /El tiempo empieza cuando termine el anuncio/);
+  assert.equal(announcing.low, false, "never low while frozen at 1:15");
+  assert.deepEqual(qtimer.formatOmegaXClock({ phase: "answering", seconds: 75 }).label, "1:15");
+  assert.equal(qtimer.formatOmegaXClock({ phase: "answering", seconds: 15 }).low, true);
+  assert.equal(qtimer.formatOmegaXClock({ phase: "answering", seconds: 16 }).low, false);
+  assert.equal(qtimer.formatOmegaXClock({ phase: "answering", seconds: 9 }).label, "0:09");
+});
+
+// ── Drawing scale and scientific labels ──────────────────────────────────
+test("a drawing worth seeing big takes two zones under its theory, without changing column", () => {
+  const g = { zones: 3, pageHeight: 900, gap: 16 };
+  const theory = { id: "s1", page: 0, zone: 0, span: 1, y: 0, height: 200, reserved: 200 };
+  // Before: placeBelow copied the anchor's span → one narrow column.
+  assert.equal(layout.placeBelow([theory], theory, 300, g).span, 1);
+  const wide = layout.placeInReadingOrder([theory], theory, 300, g, undefined, { height: 420, preferred: true });
+  assert.deepEqual([wide.page, wide.zone, wide.span, wide.y], [0, 0, 2, 216], "two zones, same column start, under the theory");
+  assert.equal(wide.height, 420);
+  // The neighbouring zone busy at that height → one zone, still under the theory.
+  const busy = [theory, { id: "s2", page: 0, zone: 1, span: 1, y: 180, height: 400, reserved: 400 }];
+  const narrow = layout.placeInReadingOrder(busy, theory, 300, g, undefined, { height: 420, preferred: true });
+  assert.deepEqual([narrow.zone, narrow.span, narrow.y], [0, 1, 216]);
+  // One zone only (phone): never wider than the board.
+  const phone = { zones: 1, pageHeight: 900, gap: 16 };
+  const small = layout.placeInReadingOrder([theory], theory, 300, phone, undefined, { height: 420, preferred: true });
+  assert.deepEqual([small.zone, small.span], [0, 1], "no widening with a single zone");
+  assert.equal(layout.placeBelow([theory], theory, 300, phone, 2), null, "a two-zone slot never leaves the board");
+  // Notes after the drawing continue below it.
+  const drawing = { id: "img", page: 0, zone: 0, span: 2, y: 216, height: 0, reserved: 420, closed: true };
+  const after = layout.placeBelow([theory, drawing], drawing, 120, g);
+  assert.deepEqual([after.zone, after.span, after.y], [0, 2, 216 + 420 + g.gap]);
+  assert.match(engine, /placeInReadingOrder\(stacksRef\.current, request\.below, request\.height, geometry, undefined,\n\s+request\.wideHeight \? \{ height: request\.wideHeight, preferred: Boolean\(request\.preferWide\) \} : undefined\)/);
+  // A wide slot is rendered at the wide width and its reserved height.
+  assert.equal(layout.drawingHeight(drawing, 900), Math.min(Math.round(900 * 0.72), 420 - 36));
+});
+
+test("scientific parts are labelled on the board and pointed at one by one, never written in the PNG", async () => {
+  const prompt = proto2.OMEGAX_STREAM_SYSTEM_PROMPT;
+  assert.match(prompt, /ROTULA LO QUE VAS A EXPLICAR POR PARTES/);
+  assert.match(prompt, /mitocondria → membrana externa, membrana interna, crestas, matriz/);
+  assert.match(prompt, /usa "point" con el id de esa etiqueta, una por frase/);
+  assert.match(prompt, /De 3 a 5 etiquetas por ilustración/);
+  assert.match(prompt, /Si la imagen es una escena[^.]*NO la rotules/);
+  // Labels keep their x,y anchor and their English part; Spanish stays on the board.
+  const action = proto2.sanitizeOmegaXAction({
+    a: "image", id: "mit1", mode: "specimen", caption: "Mitocondria", prompt: "mitocondria",
+    scene: "One mitochondrion drawn as a textbook cutaway with the outer membrane, the folded inner membrane and the matrix clearly separated.",
+    labels: [
+      { id: "ext", text: "Membrana externa", x: 14, y: 20, part: "outer membrane" },
+      { id: "int", text: "Membrana interna", x: 40, y: 38, part: "folded inner membrane" },
+      { id: "cre", text: "Crestas mitocondriales", x: 62, y: 30, part: "cristae folds" },
+      { id: "mat", text: "Matriz mitocondrial", x: 50, y: 62, part: "inner matrix" },
+    ],
+  });
+  assert.equal(action.labels.length, 4, "four parts kept with their own anchors");
+  assert.deepEqual(action.labels.map((label) => [label.id, label.x, label.y]), [["ext", 14, 20], ["int", 40, 38], ["cre", 62, 30], ["mat", 50, 62]]);
+  const image = illustration.buildOrbyIllustrationPrompt({ mode: "specimen", scene: action.scene, elements: action.labels.map((label) => ({ description: label.part, region: "center", label: label.text })) }, "omegax-class");
+  for (const label of ["Membrana externa", "Crestas mitocondriales", "Matriz"]) assert.doesNotMatch(image, new RegExp(label));
+  assert.match(image, /completely wordless image/);
+  // point marks one label of an existing illustration instead of drawing again.
+  assert.deepEqual(proto2.sanitizeOmegaXAction({ a: "point", target: "mit1", part: "cre" }), { a: "point", target: "mit1", part: "cre" });
+  assert.match(engine, /element\.image\?\.anchors\?\.some\(\(label\) => label\.id === action\.part\)/);
+});
+
+test("one analogy per explanation, mapped back to the scientific term", () => {
+  const prompt = proto2.OMEGAX_STREAM_SYSTEM_PROMPT;
+  assert.match(prompt, /UNA SOLA ANALOGÍA POR EXPLICACIÓN/);
+  assert.match(prompt, /célula = fábrica → mitocondria = central eléctrica de esa fábrica → ATP/);
+  assert.match(prompt, /no metas un elemento nuevo sin decir qué representa/);
+  assert.match(prompt, /La analogía acompaña la definición correcta, nunca la reemplaza/);
+  assert.match(prompt, /NI PIZARRA VACÍA NI PIZARRA LLENA DE TEXTO/);
+  assert.match(prompt, /señala ese fragmento con "highlight" o "circle" sobre la nota de la pregunta/);
 });

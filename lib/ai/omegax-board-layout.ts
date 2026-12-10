@@ -120,13 +120,16 @@ export function placeStack(stacks: readonly BoardStack[], request: PlacementRequ
  * never sent to whichever zone happens to be emptiest. Returns null when it
  * does not fit there (then the general organizer decides).
  */
-export function placeBelow(stacks: readonly BoardStack[], anchor: BoardStack, height: number, geometry: BoardGeometry): { page: number; zone: number; span: 1 | 2; y: number; height: number } | null {
+export function placeBelow(stacks: readonly BoardStack[], anchor: BoardStack, height: number, geometry: BoardGeometry, span: 1 | 2 = anchor.span): { page: number; zone: number; span: 1 | 2; y: number; height: number } | null {
   const used = Math.max(anchor.height, anchor.reserved);
   const y = anchor.y + used + (used ? geometry.gap : 0);
   if (y + height > geometry.pageHeight) return null;
-  const candidate: BoardStack = { id: "candidate", page: anchor.page, zone: anchor.zone, span: anchor.span, y, height, reserved: height };
+  // Widening keeps the LEFT edge on the anchor's zone: the piece grows to the
+  // right, so the reading order never shifts sideways.
+  if (anchor.zone + span > geometry.zones) return null;
+  const candidate: BoardStack = { id: "candidate", page: anchor.page, zone: anchor.zone, span, y, height, reserved: height };
   if (stacks.some((other) => other.id !== anchor.id && stacksOverlap(candidate, other, geometry.gap))) return null;
-  return { page: anchor.page, zone: anchor.zone, span: anchor.span as 1 | 2, y, height };
+  return { page: anchor.page, zone: anchor.zone, span, y, height };
 }
 
 /**
@@ -142,7 +145,14 @@ export function placeBelow(stacks: readonly BoardStack[], anchor: BoardStack, he
  *  3. the top of the next page, in the anchor's zone — continuing downward,
  *     never sideways.
  */
-export function placeInReadingOrder(stacks: readonly BoardStack[], anchor: BoardStack, height: number, geometry: BoardGeometry, minHeight = 220): { page: number; zone: number; span: 1 | 2; y: number; height: number } {
+export function placeInReadingOrder(stacks: readonly BoardStack[], anchor: BoardStack, height: number, geometry: BoardGeometry, minHeight = 220, wide?: { height: number; preferred: boolean }): { page: number; zone: number; span: 1 | 2; y: number; height: number } {
+  // A drawing worth seeing big takes two zones FIRST, growing rightwards from
+  // the theory it belongs to: placeBelow used to copy the anchor's span, so a
+  // cell or an organ stayed as wide as one text column on a huge screen.
+  if (wide?.preferred && geometry.zones >= 2 && anchor.span === 1) {
+    const widened = placeBelow(stacks, anchor, wide.height, geometry, 2);
+    if (widened) return widened;
+  }
   const full = placeBelow(stacks, anchor, height, geometry);
   if (full) return full;
   const used = Math.max(anchor.height, anchor.reserved);
@@ -154,6 +164,12 @@ export function placeInReadingOrder(stacks: readonly BoardStack[], anchor: Board
   }
   for (let page = anchor.page + 1; ; page += 1) {
     const y = zoneSkyline(stacks, page, anchor.zone, geometry.gap);
+    if (wide?.preferred && geometry.zones >= 2 && anchor.zone + 2 <= geometry.zones) {
+      const wideY = Math.max(y, zoneSkyline(stacks, page, anchor.zone + 1, geometry.gap));
+      if (wideY + wide.height <= geometry.pageHeight || wideY === 0) {
+        return { page, zone: anchor.zone, span: 2, y: wideY, height: Math.min(wide.height, geometry.pageHeight) };
+      }
+    }
     const fits = y + height <= geometry.pageHeight || y === 0;
     if (fits) return { page, zone: anchor.zone, span: anchor.span as 1 | 2, y, height: Math.min(height, geometry.pageHeight) };
     if (page > anchor.page + 50) return { page, zone: anchor.zone, span: 1, y: 0, height };

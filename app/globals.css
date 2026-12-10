@@ -14831,6 +14831,9 @@ html:has(.peakscore-help-permissions)::-webkit-scrollbar-corner {
 @keyframes omx-subtitle-in { from { opacity: 0; transform: translateY(6px); } to { transform: none; } }
 .omx-countdown { display: inline-flex; align-items: center; height: 40px; margin: 0; padding: 0 16px; border-radius: 999px; background: #1f2937; color: #fff; font: 700 18px/1 Inter, system-ui, sans-serif; font-variant-numeric: tabular-nums; letter-spacing: .02em; box-shadow: 0 2px 10px rgba(0,0,0,.12); }
 .omx-countdown.is-low { background: #d4425a !important; animation: omx-pulse 1s ease-in-out infinite; }
+/* Reading phase: same place and size, clearly not the answer clock. */
+.omx-countdown.is-reading { background: #fffdf8; color: #3f4650; border: 2px solid #c9c3b5; gap: 8px; }
+.omx-countdown-phase { font-size: 11px; font-weight: 800; letter-spacing: .12em; color: #7b7363; }
 @keyframes omx-pulse { 50% { transform: scale(1.06); } }
 .omx-voice-missing { margin-top: 4px !important; font-size: 12px; color: #9a6b1e; }
 .omx-spoken { color: #1f1f1f; }

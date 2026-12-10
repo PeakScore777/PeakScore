@@ -374,7 +374,7 @@ test("Saber 11 questions: context text, options, 1:15 visible clock, full explan
   assert.match(engine, /const ICFES_ANSWER_SECONDS = 75;/);
   assert.match(engine, /role="timer"/);
   // The clock stops while paused; answering ends it.
-  assert.match(engine, /if \(pausedRef\.current\) return;\n\s+\/\/ Still typing/);
+  assert.match(engine, /isPaused: \(\) => pausedRef\.current,\n\s+sinceLastTyped: \(\) => Date\.now\(\) - lastTypedAtRef\.current,\n\s+typingGraceMs: TYPING_GRACE_MS,/);
   const noAnswer = proto.buildOmegaXTurnPrompt({ topic: "x", title: "x", event: "no-answer", transcript: "", board: "" });
   assert.match(noAnswer, /descarta CADA una de las otras opciones/);
 });

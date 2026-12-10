@@ -27,6 +27,7 @@ import { pauseOmegaXAudio, playPcmStream, resumeOmegaXAudio, unlockOmegaXAudio }
 import { createOmegaXLineParser, isOmegaXDrawRequest, isQuestionToStudent, omegaXImageModeFor, omegaXSketchNeedsRealImage, omegaXTopicNeedsIllustration, type OmegaXAction, type OmegaXClassEvent, type OmegaXColor, type OmegaXImageLabel, type OmegaXMarkColor, type OmegaXWriteStyle } from "@/lib/ai/omegax-stream-protocol";
 import type { OrbyIllustrationLabel } from "@/lib/ai/orby-illustration";
 import { createImageJobRegistry, type ImageJobRegistry } from "@/lib/ai/omegax-image-jobs";
+import { createOmegaXQuestionTimer, formatOmegaXClock, type OmegaXClock, type OmegaXQuestionTimer } from "@/lib/ai/omegax-question-timer";
 import { boardColumns, canAppend, drawingHeight, lastBoardPage, placeBelow, placeInReadingOrder, placeStack, questionReadingMs, type BoardStack } from "@/lib/ai/omegax-board-layout";
 
 const subscribeNever = () => () => {};
@@ -173,7 +174,8 @@ export default function OmegaXStuddyClass({
   /** The last line had no audio from any Gemini voice (shown, never hidden). */
   const [voiceMissing, setVoiceMissing] = useState(false);
   /** Seconds left to answer a Saber 11 question (null when no clock is running). */
-  const [countdown, setCountdown] = useState<number | null>(null);
+  /** Corner clock: reading countdown, then the answer time (see omegax-question-timer). */
+  const [clock, setClock] = useState<OmegaXClock | null>(null);
   const [paused, setPaused] = useState(false);
   const [muted, setMuted] = useState(false);
   const [micOn, setMicOn] = useState(false);
@@ -228,6 +230,8 @@ export default function OmegaXStuddyClass({
   const programmaticScrollRef = useRef(false);
   const [newContentBelow, setNewContentBelow] = useState(false);
   const awaitingAnswerRef = useRef<string | null>(null);
+  /** Phase timer of the Saber 11 question being answered (reading → announcing → answering). */
+  const questionTimerRef = useRef<OmegaXQuestionTimer | null>(null);
   const answerTimerRef = useRef<number | null>(null);
   const speakingTextRef = useRef("");
   const speechEndRef = useRef<(() => void) | null>(null);
@@ -390,7 +394,10 @@ export default function OmegaXStuddyClass({
     // Reading order first. The opening drawing never leaves its column
     // (smaller slot under the theory, or the next page); notes under a
     // drawing go under it when they fit, else the general organizer.
-    const place = (request.below && request.readingOrder ? placeInReadingOrder(stacksRef.current, request.below, request.height, geometry) : null)
+    const place = (request.below && request.readingOrder
+      ? placeInReadingOrder(stacksRef.current, request.below, request.height, geometry, undefined,
+        request.wideHeight ? { height: request.wideHeight, preferred: Boolean(request.preferWide) } : undefined)
+      : null)
       ?? (request.below ? placeBelow(stacksRef.current, request.below, request.height, geometry) : null)
       ?? placeStack(stacksRef.current, { height: request.height, wideHeight: request.wideHeight, preferWide: request.preferWide, currentPage }, geometry);
     const stack: BoardStack = {
@@ -1131,7 +1138,11 @@ export default function OmegaXStuddyClass({
       window.clearInterval(answerTimerRef.current);
     }
     answerTimerRef.current = null;
-    setCountdown(null);
+    // A stopped phase timer can no longer fire its timeout or paint a clock:
+    // answering during the reading phase never leaves a stale countdown.
+    questionTimerRef.current?.stop();
+    questionTimerRef.current = null;
+    setClock(null);
   }, []);
 
   /**
@@ -1319,9 +1330,6 @@ export default function OmegaXStuddyClass({
             await lastWriteRef.current;
             if (generation !== generationRef.current) break;
             awaitingAnswerRef.current = action.text;
-            trackSpeech(speak(action.text, audioCacheRef.current.get(action)));
-            await lastSpeechRef.current;
-            if (generation !== generationRef.current) break;
             clearAnswerTimer();
             if (action.kind === "icfes") {
               // The question is complete on the board (every note written, the
@@ -1332,32 +1340,55 @@ export default function OmegaXStuddyClass({
                 stacksRef.current = stacksRef.current.map((stack) => stack.id === questionStack ? { ...stack, closed: true } : stack);
                 setStacks(stacksRef.current);
               }
-              // Real reading time before the clock: ~200 words per minute of
-              // the question's text and options (8–60 s). Answering earlier is
-              // always allowed. Then 1:15 on a visible clock, paused with the class.
-              const readingMs = questionReadingMs(questionTextRef.current || action.text);
+              // THREE PHASES, so the announced time is always the time on
+              // screen. (1) READING: the question is complete on the board and
+              // its own countdown runs in the corner — the answer seconds are
+              // not being spent. (2) ANNOUNCEMENT: 1:15 appears the moment the
+              // teacher starts saying it, still frozen. (3) ANSWERING: the
+              // seconds run out. Answering during any phase is allowed and
+              // stops the clock; pausing the class holds it.
+              const answerKey = action.text;
               questionGroupRef.current = null;
-              setStatus("Lee la pregunta con calma…");
-              await waitForBoard(readingMs, generation);
-              if (generation !== generationRef.current || awaitingAnswerRef.current !== action.text) break;
-              setStatus("Te toca: responde con la letra y por qué (micrófono o escribiendo)");
-              let remaining = ICFES_ANSWER_SECONDS;
-              setCountdown(remaining);
+              copyReadyAtRef.current = 0;
+              const timer = createOmegaXQuestionTimer({
+                readingMs: questionReadingMs(questionTextRef.current || action.text),
+                answerSeconds: ICFES_ANSWER_SECONDS,
+                onClock: setClock,
+                onReadingDone: () => setStatus("Te toca: responde con la letra y por qué (micrófono o escribiendo)"),
+                onTimeout: () => {
+                  clearAnswerTimer();
+                  setStatus("");
+                  void requestBlock("no-answer");
+                  awaitingAnswerRef.current = null;
+                },
+                isPaused: () => pausedRef.current,
+                sinceLastTyped: () => Date.now() - lastTypedAtRef.current,
+                typingGraceMs: TYPING_GRACE_MS,
+              });
+              questionTimerRef.current = timer;
+              const live = () => generation === generationRef.current && awaitingAnswerRef.current === answerKey && questionTimerRef.current === timer;
+              setStatus("Lee la pregunta con calma… el tiempo para responder empieza después");
+              timer.start();
+              timing("question:reading", { seconds: timer.seconds });
               answerTimerRef.current = window.setInterval(() => {
-                if (awaitingAnswerRef.current !== action.text) { clearAnswerTimer(); return; }
-                if (pausedRef.current) return;
-                // Still typing in the last seconds: do not cut the student off.
-                if (remaining <= 1 && Date.now() - lastTypedAtRef.current < TYPING_GRACE_MS) return;
-                remaining -= 1;
-                setCountdown(remaining);
-                if (remaining > 0) return;
-                clearAnswerTimer();
-                setStatus("");
-                void requestBlock("no-answer");
-                awaitingAnswerRef.current = null;
+                if (!live()) { clearAnswerTimer(); return; }
+                timer.tick();
               }, 1_000);
+              while (timer.phase === "reading" && live()) await waitForBoard(200, generation);
+              if (!live() || timer.phase !== "announcing") break;
+              // The clock already shows 1:15 here: the sentence and the number
+              // appear together, with no hidden wait after it.
+              timing("question:announcing", { seconds: timer.seconds });
+              trackSpeech(speak(action.text, audioCacheRef.current.get(action)));
+              await lastSpeechRef.current;
+              if (!live() || timer.phase !== "announcing") break;
+              timer.announcementDone();
+              timing("question:answering", { seconds: timer.seconds });
               break;
             }
+            trackSpeech(speak(action.text, audioCacheRef.current.get(action)));
+            await lastSpeechRef.current;
+            if (generation !== generationRef.current) break;
             setStatus("Te toca: responde con el micrófono o escribiendo");
             const armAnswerTimer = (delay: number) => {
             answerTimerRef.current = window.setTimeout(() => {
@@ -1919,11 +1950,19 @@ export default function OmegaXStuddyClass({
 
       {/* Top-right corner: answer clock, exit, options. */}
       <div className="omx-topbar">
-        {countdown !== null ? (
-          <p className={"omx-countdown" + (countdown <= 15 ? " is-low" : "")} role="timer" aria-label={"Tiempo para responder: " + countdown + " segundos"}>
-            {Math.floor(countdown / 60)}:{String(countdown % 60).padStart(2, "0")}
-          </p>
-        ) : null}
+        {clock !== null ? (() => {
+          // Reading has its own label, so the student always knows why the
+          // answer clock is not running yet. No entrance animation: the number
+          // must be readable the instant the phase changes.
+          const face = formatOmegaXClock(clock);
+          return (
+            <p className={"omx-countdown" + (face.low ? " is-low" : "") + (clock.phase === "reading" ? " is-reading" : "")}
+              role="timer" aria-live="off" aria-label={face.aria}>
+              {face.prefix ? <span className="omx-countdown-phase">{face.prefix}</span> : null}
+              {face.label}
+            </p>
+          );
+        })() : null}
         <div className="omx-topbar-pill">
           <button type="button" onClick={() => { setMenuOpen(false); setConfirmExit(true); }} aria-label="Terminar la lección" className="omx-icon-btn"><LogOut size={19} /></button>
           <button type="button" onClick={() => setMenuOpen((current) => !current)} aria-label="Opciones de la clase" aria-expanded={menuOpen} className="omx-icon-btn"><MoreHorizontal size={20} /></button>

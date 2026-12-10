@@ -187,6 +187,13 @@ test("el canal muestra contenido y portadas reales de documentos del Drive en Ma
   assert.doesNotMatch(videos, /\.eq\("owner_id", authData\.user\.id\)[\s\S]*?\.eq\("asset_type", "thumbnail"\)/);
   assert.match(videos, /\{item\.subject\}/);
   assert.match(videos, /\{item\.title\}/);
+  assert.match(videos, /accessType === "premium" && !includePremiumTitle/);
+  assert.match(videos, /title: includePremiumTitle \?/);
+  assert.match(videos, /item\.access_type !== "premium" \|\| canSeePremiumTitle/);
+  assert.match(videos, /canSeePremiumTitle=\{managementMode\}/);
+  assert.match(videos, /ps-creator-premium-card-word/);
+  assert.match(videos, /ps-creator-premium-card-subject/);
+  assert.match(videos, /Vista previa Premium de " \+ item\.subject/);
   assert.doesNotMatch(videos, /Los materiales públicos aparecerán aquí/);
   assert.doesNotMatch(videos, /get_creator_content_public_metrics/);
   assert.match(videos, /cacheGeneratedThumbnail/);

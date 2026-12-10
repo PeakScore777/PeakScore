@@ -505,7 +505,7 @@ test("la oferta Premium del canal muestra conteos reales, material, precio y los
   assert.ok(profile.includes("PREMIUM_PRICE_OPTIONS"));
   assert.ok(profile.includes("get_creator_channel_premium_summary"));
   assert.ok(profile.includes("premiumAdminTab"));
-  assert.ok(profile.includes("premiumMaterialBreakdown"));
+  assert.ok(profile.includes("materialBreakdown"));
   assert.ok(profile.includes("$4.900 – $19.900"));
   assert.ok(profile.includes("Vista previa"));
   assert.ok(profile.includes("Beneficios"));

@@ -72,16 +72,16 @@ function AnimatedNumber({ value, className = "" }: AnimatedNumberProps) {
         const reel = Array.from({ length: steps + 1 }, (_, step) => (from + step * direction + 20) % 10);
 
         return (
-          <span aria-hidden="true" key={"reel-" + frame.revision + "-" + index} className="relative inline-block shrink-0 overflow-hidden align-[-0.08em]" style={{ width: "0.62em", height: "1em", lineHeight: "1em" }}>
+          <span aria-hidden="true" key={"reel-" + frame.revision + "-" + index} className="relative inline-flex shrink-0 items-center justify-center overflow-hidden align-middle" style={{ width: "0.62em", height: "1.2em", lineHeight: "1.2em", verticalAlign: "middle" }}>
             <motion.span
               initial={{ y: 0 }}
-              animate={{ y: direction === 1 ? "-" + steps + "em" : steps + "em" }}
+              animate={{ y: direction === 1 ? "-" + steps * 1.2 + "em" : steps * 1.2 + "em" }}
               transition={{ duration: 0.62 + Math.min(distance, 5) * 0.035, delay: Math.min(0.14, ordinal * 0.026), ease: [0.12, 0.82, 0.16, 1] }}
               className="absolute left-0 top-0 flex flex-col"
               style={{ willChange: "transform" }}
             >
               {reel.map((digit, reelIndex) => (
-                <span key={reelIndex} className="flex shrink-0 items-center justify-center" style={{ width: "0.62em", height: "1em", lineHeight: "1em" }}>
+                <span key={reelIndex} className="flex shrink-0 items-center justify-center" style={{ width: "0.62em", height: "1.2em", lineHeight: "1.2em" }}>
                   {digit}
                 </span>
               ))}

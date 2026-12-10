@@ -411,7 +411,7 @@ export default function PremiumCreatorContentGate({
 
       {premiumInfoOpen && (
         <div
-          className="fixed inset-0 z-[120] flex items-center justify-center overflow-y-auto bg-black/80 px-3 py-4 backdrop-blur-md sm:px-6"
+          className="fixed inset-x-0 bottom-0 top-[76px] z-[1200] flex items-center justify-center overflow-y-auto bg-black/80 px-3 py-3 backdrop-blur-md sm:top-[96px] sm:px-5 sm:py-3"
           role="presentation"
           onClick={() => setPremiumInfoOpen(false)}
         >
@@ -419,10 +419,10 @@ export default function PremiumCreatorContentGate({
             role="dialog"
             aria-modal="true"
             aria-labelledby="creator-premium-offer-title"
-            className="relative my-auto max-h-[calc(100dvh-32px)] w-full max-w-[790px] overflow-y-auto rounded-[28px] border-2 border-[#e8b932] bg-[radial-gradient(ellipse_at_50%_0%,#211b0d_0%,#090909_43%,#050505_100%)] p-5 text-white shadow-[0_0_22px_rgba(255,193,30,.42),0_0_70px_rgba(255,174,0,.18)] sm:p-7"
+            className="relative my-auto max-h-full w-full max-w-[740px] overflow-y-auto rounded-[24px] border-2 border-[#e8b932] bg-[radial-gradient(ellipse_at_50%_0%,#211b0d_0%,#090909_43%,#050505_100%)] p-3.5 text-white shadow-[0_0_18px_rgba(255,193,30,.38),0_0_54px_rgba(255,174,0,.16)] sm:p-5"
             onClick={(event) => event.stopPropagation()}
           >
-            <div className="pointer-events-none absolute inset-0 rounded-[26px] border border-[#fff1b0]/35" />
+            <div className="pointer-events-none absolute inset-0 rounded-[22px] border border-[#fff1b0]/35" />
             <button
               type="button"
               onClick={() => setPremiumInfoOpen(false)}
@@ -433,35 +433,35 @@ export default function PremiumCreatorContentGate({
             </button>
 
             <div className="relative z-[1] text-center">
-              <h2 id="creator-premium-offer-title" className="font-black text-[clamp(22px,3.2vw,32px)] tracking-[.015em] text-white [font-family:var(--font-silkscreen),monospace]">
+              <h2 id="creator-premium-offer-title" className="translate-y-[7px] font-black text-[clamp(19px,2.7vw,27px)] tracking-[.015em] text-white [font-family:var(--font-silkscreen),monospace]">
                 Contenido
               </h2>
               <PremiumGummyWordmark className="ps-premium-wordmark ps-premium-modal-wordmark mx-auto" />
-              <p className="mt-1 text-lg font-extrabold text-white sm:text-xl">de este canal</p>
-              <p className="mx-auto mt-3 max-w-[620px] text-sm leading-6 text-[#c8c8ce] sm:text-base">
+              <p className="-translate-y-[7px] text-base font-extrabold text-white sm:text-lg">de este canal</p>
+              <p className="mx-auto -mt-1 max-w-[580px] text-xs leading-5 text-[#c8c8ce] sm:text-sm">
                 Desbloquea el contenido exclusivo que {creatorName} ha publicado en este canal.
               </p>
             </div>
 
-            <div className="relative z-[1] mt-6 grid gap-4 sm:grid-cols-2">
-              <section className="rounded-[20px] border border-[#c43cff] bg-[linear-gradient(145deg,rgba(95,20,129,.28),rgba(26,12,42,.82))] p-4 shadow-[0_0_20px_rgba(177,48,255,.2)]">
+            <div className="relative z-[1] mt-4 grid gap-3 sm:grid-cols-2">
+              <section className="rounded-[18px] border border-[#c43cff] bg-[linear-gradient(145deg,rgba(95,20,129,.28),rgba(26,12,42,.82))] p-3 shadow-[0_0_16px_rgba(177,48,255,.18)]">
                 <div className="flex items-center gap-3">
                   <Image
                     src="/images/creator/video-icon.webp"
                     alt=""
-                    width={58}
-                    height={58}
+                    width={48}
+                    height={48}
                     unoptimized
-                    className="size-14 shrink-0 object-contain"
+                    className="size-12 shrink-0 object-contain"
                   />
                   <div>
-                    <h3 className="text-lg font-black text-white">Contenido</h3>
+                    <h3 className="text-base font-black text-white">Contenido</h3>
                     <p className="mt-0.5 text-xs font-semibold text-[#e8c8ff]">
                       Videos Premium ({formatCount(premiumVideoCount)})
                     </p>
                   </div>
                 </div>
-                <ul className="mt-4 space-y-2.5 text-sm leading-5 text-[#f1eafa]">
+                <ul className="mt-3 space-y-2 text-xs leading-[1.35rem] text-[#f1eafa]">
                   <li className="flex items-start gap-2">
                     <Check className="mt-0.5 size-4 shrink-0 text-[#24e94e]" strokeWidth={3} />
                     <span>{formatCount(premiumVideoCount)} videos y clases exclusivas</span>
@@ -477,25 +477,25 @@ export default function PremiumCreatorContentGate({
                 </ul>
               </section>
 
-              <section className="rounded-[20px] border border-[#397dff] bg-[linear-gradient(145deg,rgba(22,68,141,.3),rgba(9,23,48,.86))] p-4 shadow-[0_0_20px_rgba(47,114,255,.2)]">
+              <section className="rounded-[18px] border border-[#397dff] bg-[linear-gradient(145deg,rgba(22,68,141,.3),rgba(9,23,48,.86))] p-3 shadow-[0_0_16px_rgba(47,114,255,.18)]">
                 <div className="flex items-center gap-3">
                   <Image
                     src="/images/creator/material-icon.webp"
                     alt=""
-                    width={58}
-                    height={58}
+                    width={48}
+                    height={48}
                     unoptimized
-                    className="size-14 shrink-0 object-contain"
+                    className="size-12 shrink-0 object-contain"
                   />
                   <div>
-                    <h3 className="text-lg font-black text-white">Material</h3>
+                    <h3 className="text-base font-black text-white">Material</h3>
                     <p className="mt-0.5 text-xs font-semibold text-[#c8dcff]">
                       Material Premium ({formatCount(premiumMaterialCount)})
                     </p>
                   </div>
                 </div>
                 {premiumMaterialBreakdown.length > 0 ? (
-                  <ul className="mt-4 space-y-2.5 text-sm leading-5 text-[#edf4ff]">
+                  <ul className="mt-3 space-y-2 text-xs leading-[1.35rem] text-[#edf4ff]">
                     {premiumMaterialBreakdown.slice(0, 5).map((item) => (
                       <li key={item.type} className="flex items-start gap-2">
                         <Check className="mt-0.5 size-4 shrink-0 text-[#24e94e]" strokeWidth={3} />
@@ -505,14 +505,14 @@ export default function PremiumCreatorContentGate({
                     ))}
                   </ul>
                 ) : (
-                  <p className="mt-4 text-sm leading-6 text-[#c5d6f1]">
+                  <p className="mt-3 text-xs leading-5 text-[#c5d6f1]">
                     El profesor todavía no ha publicado materiales Premium en este canal.
                   </p>
                 )}
               </section>
             </div>
 
-            <div className="relative z-[1] mt-5 flex flex-col items-center justify-between gap-3 rounded-[17px] border border-[#d9aa28] bg-[linear-gradient(110deg,rgba(79,54,8,.45),rgba(10,10,10,.88),rgba(79,54,8,.45))] px-4 py-4 sm:flex-row sm:px-6">
+            <div className="relative z-[1] mt-4 flex flex-col items-center justify-between gap-2 rounded-[16px] border border-[#d9aa28] bg-[linear-gradient(110deg,rgba(79,54,8,.45),rgba(10,10,10,.88),rgba(79,54,8,.45))] px-3 py-3 sm:flex-row sm:px-5">
               <span className="text-sm font-bold text-[#f2e5c7]">Precio del canal</span>
               {monthlyPriceCop !== null ? (
                 <div className="text-center sm:text-right">
@@ -526,12 +526,12 @@ export default function PremiumCreatorContentGate({
               )}
             </div>
 
-            <div className="relative z-[1] mt-5 flex flex-col items-center gap-2">
+            <div className="relative z-[1] mt-4 flex flex-col items-center gap-1.5">
               <button
                 type="button"
                 disabled={monthlyPriceCop === null}
                 onClick={() => setPurchaseNotice(true)}
-                className="ps-premium-offer-cta w-full max-w-[420px] rounded-full border-2 border-[#e6b72d] bg-white px-6 py-4 text-center text-lg font-black text-black shadow-[0_0_20px_rgba(255,198,36,.28)] transition hover:brightness-105 disabled:cursor-not-allowed disabled:opacity-45"
+                className="ps-premium-offer-cta w-full max-w-[380px] rounded-full border-2 border-[#e6b72d] bg-white px-5 py-3 text-center text-base font-black text-black shadow-[0_0_16px_rgba(255,198,36,.24)] transition hover:brightness-105 disabled:cursor-not-allowed disabled:opacity-45"
               >
                 <span className="ps-premium-chroma">Obtener Premium</span>
               </button>

@@ -395,8 +395,8 @@ export default function CreatorContentComments({
     if (ids.length === 0) return;
 
     const requestId = ++reactionRefreshRequestRef.current;
-    const revisionsAtStart = new Map(
-      ids.map((id) => [id, reactionRevisionsRef.current.get(id) ?? 0]),
+    const revisionsAtStart = new Map<string, number>(
+      ids.map((id) => [id, reactionRevisionsRef.current.get(id) ?? 0] as const),
     );
     const { data, error: refreshError } = await supabase.rpc(
       "get_creator_content_comment_reaction_stats",

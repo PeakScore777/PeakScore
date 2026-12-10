@@ -867,7 +867,7 @@ export default function CreatorTeacherProfile({
                 <div>
                   <div className="grid gap-4 md:grid-cols-[1fr_230px]">
                     <div>
-                      <h3 className="relative -top-5 text-sm font-extrabold">Precio mensual (COP)</h3>
+                      <h3 className="relative -top-3 text-sm font-extrabold">Precio mensual (COP)</h3>
                       <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
                         {PREMIUM_PRICE_OPTIONS.map((option) => {
                           const selected = Number(premiumPriceDraft) === option.value;
@@ -887,7 +887,7 @@ export default function CreatorTeacherProfile({
                             color: "#fff",
                             WebkitTextStroke: `0.65px ${tierAccent}`,
                             textShadow: "none",
-                            letterSpacing: "0.01em",
+                            letterSpacing: "1px",
                           };
                           const borderStyle = option.tone === "basic"
                             ? { backgroundImage: "linear-gradient(#080b09,#080b09), linear-gradient(135deg,#baffd2,#20d876,#087b40)" }
@@ -926,13 +926,13 @@ export default function CreatorTeacherProfile({
                                 </span>
                               )}
                               <span
-                                className="creator-premium-yolanda-type text-[13px] font-black text-white"
+                                className="creator-premium-yolanda-type text-[15px] font-black text-white"
                                 style={tierLetterStyle}
                               >
                                 {option.label}
                               </span>
                               <strong
-                                className="creator-premium-yolanda-type mt-1 text-xl font-black text-white"
+                                className="creator-premium-yolanda-type mt-1 text-[22px] font-black text-white"
                                 style={tierLetterStyle}
                               >
                                 {formatCop(option.value)}
@@ -1012,7 +1012,7 @@ export default function CreatorTeacherProfile({
 
             {error && <p role="alert" className="border-t border-[#5b2929] bg-[#291313] px-5 py-2 text-xs text-[#ffb5b5]">{error}</p>}
 
-            <footer className="flex flex-wrap items-center justify-end gap-2 bg-black/30 px-4 py-3 sm:px-6">
+            <footer className="relative -top-2.5 flex flex-wrap items-center justify-end gap-2 bg-black/30 px-4 py-3 sm:px-6">
               <button type="button" onClick={() => setPremiumAdminOpen(false)} disabled={savingPremiumPrice} className="inline-flex h-10 items-center justify-center rounded-full border border-[#4c4c4c] px-5 text-xs font-bold text-[#dedede] transition hover:bg-white/[.06] disabled:opacity-40">Cancelar</button>
               <button type="button" onClick={() => void savePremiumPrice()} disabled={savingPremiumPrice || premiumCatalogCount < 1 || !PREMIUM_PRICE_OPTIONS.some((option) => option.value === Number(premiumPriceDraft) && isPremiumPriceAvailable(option.minimumItems, premiumCatalogCount))} className="inline-flex h-10 min-w-[150px] items-center justify-center gap-2 rounded-full bg-[#ffd43b] px-5 text-xs font-black text-black shadow-[0_0_17px_rgba(255,198,36,.22)] transition hover:bg-[#ffe27d] disabled:cursor-not-allowed disabled:opacity-40">
                 {savingPremiumPrice ? <LoaderCircle className="size-4 animate-spin" /> : "Guardar cambios"}
@@ -1063,7 +1063,7 @@ export default function CreatorTeacherProfile({
             .creator-premium-yolanda-type {
               font-family: var(--font-name-jellybean), "Chicle", cursive;
               font-weight: 400;
-              letter-spacing: .01em;
+              letter-spacing: 1px;
               paint-order: stroke fill;
               text-shadow: none !important;
             }

@@ -38,6 +38,8 @@ type CreatorPdfViewerProps = {
   scrollRootRef: React.RefObject<HTMLElement | null>;
   allowDownload?: boolean;
   onViewed?: () => void;
+  onCloseRequested?: () => void;
+  onRegisterCloseRequest?: (handler: (() => void) | null) => void;
 };
 
 type PdfPageProps = {
@@ -528,6 +530,8 @@ export default function CreatorPdfViewer({
   scrollRootRef,
   allowDownload = true,
   onViewed,
+  onCloseRequested,
+  onRegisterCloseRequest,
 }: CreatorPdfViewerProps) {
   const [pdfDocument, setPdfDocument] = useState<PDFDocumentProxy | null>(null);
   const [loading, setLoading] = useState(true);
@@ -548,9 +552,10 @@ export default function CreatorPdfViewer({
   const [annotationsDirty, setAnnotationsDirty] = useState(false);
   const [savingAnnotations, setSavingAnnotations] = useState(false);
   const [annotationStatus, setAnnotationStatus] = useState("Cargando anotaciones…");
+  const [closeConfirmationOpen, setCloseConfirmationOpen] = useState(false);
+  const [closeSaveError, setCloseSaveError] = useState("");
   const viewedRef = useRef(false);
   const annotationRevisionRef = useRef(0);
-  const lastAutoSaveRevisionRef = useRef(0);
 
   useEffect(() => {
     let cancelled = false;
@@ -671,75 +676,111 @@ export default function CreatorPdfViewer({
     return () => observer.disconnect();
   }, [pdfDocument, scrollRootRef]);
 
-  useEffect(() => {
-    if (!annotationsLoaded || !annotationsDirty) return;
-    try {
-      localStorage.setItem("peakscore:pdf-annotations:" + (viewerUserId ?? "session") + ":" + fileId, JSON.stringify(annotations));
-    } catch (storageError) {
-      console.warn("[CreatorPdfViewer] Could not save local annotation copy.", storageError);
-    }
-  }, [annotations, annotationsDirty, annotationsLoaded, fileId, viewerUserId]);
+  const saveAnnotations = useCallback(async (): Promise<boolean> => {
+    if (!annotationsLoaded || savingAnnotations) return false;
+    if (!annotationsDirty) return true;
 
-  const saveAnnotations = useCallback(async () => {
-    if (!annotationsLoaded || !annotationsDirty || savingAnnotations) return;
     const snapshot = annotations;
     const revision = annotationRevisionRef.current;
-    lastAutoSaveRevisionRef.current = revision;
-    try {
-      localStorage.setItem("peakscore:pdf-annotations:" + (viewerUserId ?? "session") + ":" + fileId, JSON.stringify(snapshot));
-    } catch {
-      setAnnotationStatus("No se pudo guardar la copia local");
-    }
+    const storageKey = "peakscore:pdf-annotations:" + (viewerUserId ?? "session") + ":" + fileId;
 
     if (!viewerUserId) {
+      try {
+        localStorage.setItem(storageKey, JSON.stringify(snapshot));
+      } catch (storageError) {
+        console.warn("[CreatorPdfViewer] Could not save local annotation copy.", storageError);
+        setAnnotationStatus("No se pudo guardar la copia local");
+        return false;
+      }
+      const unchanged = annotationRevisionRef.current === revision;
+      if (unchanged) setAnnotationsDirty(false);
       setAnnotationStatus("Notas guardadas en este dispositivo");
-      setAnnotationsDirty(false);
-      return;
+      return unchanged;
     }
 
     setSavingAnnotations(true);
     setAnnotationStatus("Guardando notas…");
-    const { error: saveError } = await supabase
-      .from("creator_drive_file_annotations")
-      .upsert({
-        file_id: fileId,
-        viewer_id: viewerUserId,
-        annotations: snapshot,
-        updated_at: new Date().toISOString(),
-      }, { onConflict: "file_id,viewer_id" });
-    setSavingAnnotations(false);
+    try {
+      const { error: saveError } = await supabase
+        .from("creator_drive_file_annotations")
+        .upsert({
+          file_id: fileId,
+          viewer_id: viewerUserId,
+          annotations: snapshot,
+          updated_at: new Date().toISOString(),
+        }, { onConflict: "file_id,viewer_id" });
 
-    if (saveError) {
+      if (saveError) {
+        console.warn("[CreatorPdfViewer] Cloud annotation save failed.", saveError);
+        setAnnotationStatus("No se pudieron guardar las anotaciones");
+        return false;
+      }
+
+      try {
+        localStorage.setItem(storageKey, JSON.stringify(snapshot));
+      } catch (storageError) {
+        console.warn("[CreatorPdfViewer] Could not save local annotation copy.", storageError);
+      }
+
+      const unchanged = annotationRevisionRef.current === revision;
+      if (unchanged) setAnnotationsDirty(false);
+      setAnnotationStatus("Guardado en PeakScore");
+      return unchanged;
+    } catch (saveError) {
       console.warn("[CreatorPdfViewer] Cloud annotation save failed.", saveError);
-      setAnnotationStatus("Guardado en este dispositivo; no se pudo sincronizar");
-      return;
+      setAnnotationStatus("No se pudieron guardar las anotaciones");
+      return false;
+    } finally {
+      setSavingAnnotations(false);
     }
-
-    if (annotationRevisionRef.current === revision) setAnnotationsDirty(false);
-    setAnnotationStatus("Guardado en PeakScore");
   }, [annotations, annotationsDirty, annotationsLoaded, fileId, savingAnnotations, viewerUserId]);
 
+  const requestClose = useCallback(() => {
+    if (annotationsDirty) {
+      setCloseSaveError("");
+      setCloseConfirmationOpen(true);
+      return;
+    }
+    onCloseRequested?.();
+  }, [annotationsDirty, onCloseRequested]);
+
   useEffect(() => {
-    if (!annotationsLoaded || !annotationsDirty) return;
-    const revision = annotationRevisionRef.current;
-    if (revision === 0 || revision === lastAutoSaveRevisionRef.current) return;
-    const timeout = window.setTimeout(() => {
-      void saveAnnotations();
-    }, 900);
-    return () => window.clearTimeout(timeout);
-  }, [annotationsDirty, annotationsLoaded, annotations, saveAnnotations]);
+    onRegisterCloseRequest?.(requestClose);
+    return () => onRegisterCloseRequest?.(null);
+  }, [onRegisterCloseRequest, requestClose]);
+
+  async function saveAndClose() {
+    if (savingAnnotations || !annotationsLoaded) return;
+    setCloseSaveError("");
+    const saved = await saveAnnotations();
+    if (saved) {
+      setCloseConfirmationOpen(false);
+      onCloseRequested?.();
+    } else {
+      setCloseSaveError("No se pudieron guardar las anotaciones. Revisa tu conexión e inténtalo de nuevo.");
+    }
+  }
+
+  function discardAndClose() {
+    setCloseConfirmationOpen(false);
+    onCloseRequested?.();
+  }
 
   useEffect(() => {
     const handleEscape = (event: KeyboardEvent) => {
       if (event.key !== "Escape") return;
       const target = event.target;
       if (target instanceof HTMLElement && target.closest("input, textarea, [contenteditable='true']")) return;
+      if (closeConfirmationOpen) {
+        setCloseConfirmationOpen(false);
+        return;
+      }
       setPaletteOpen(false);
       setActiveTool("move");
     };
     window.addEventListener("keydown", handleEscape);
     return () => window.removeEventListener("keydown", handleEscape);
-  }, []);
+  }, [closeConfirmationOpen]);
 
   const pageScale = Math.max(0.45, Math.min(1.35, (viewportWidth - 72) / basePageWidth)) * zoom;
   const renderedPageWidth = basePageWidth * pageScale;
@@ -781,6 +822,7 @@ export default function CreatorPdfViewer({
     setHistoryIndex(nextHistory.length - 1);
     annotationRevisionRef.current += 1;
     setAnnotationsDirty(true);
+    setAnnotationStatus("Cambios sin guardar");
   }
 
   function addAnnotation(annotation: PdfAnnotation) {
@@ -798,6 +840,7 @@ export default function CreatorPdfViewer({
     setAnnotations(annotationHistory[nextIndex]);
     annotationRevisionRef.current += 1;
     setAnnotationsDirty(true);
+    setAnnotationStatus("Cambios sin guardar");
   }
 
   function redoAnnotation() {
@@ -807,6 +850,7 @@ export default function CreatorPdfViewer({
     setAnnotations(annotationHistory[nextIndex]);
     annotationRevisionRef.current += 1;
     setAnnotationsDirty(true);
+    setAnnotationStatus("Cambios sin guardar");
   }
 
   const handlePageOneRendered = useCallback(() => {
@@ -1034,6 +1078,56 @@ export default function CreatorPdfViewer({
           </div>
         </div>
       ) : null}
+      {closeConfirmationOpen && (
+        <div className="fixed inset-0 z-[10090] flex items-center justify-center bg-black/75 p-4 backdrop-blur-[3px]">
+          <section
+            role="alertdialog"
+            aria-modal="true"
+            aria-labelledby="creator-pdf-unsaved-title"
+            aria-describedby="creator-pdf-unsaved-description"
+            className="w-full max-w-[540px] rounded-[22px] border border-[#383838] bg-[#090909] px-6 py-6 text-white shadow-[0_25px_80px_rgba(0,0,0,.75)] sm:px-8 sm:py-7"
+          >
+            <h3 id="creator-pdf-unsaved-title" className="pr-3 text-xl font-extrabold leading-tight tracking-[-.025em] sm:text-2xl">
+              ¿Estás seguro de salirte sin guardar los cambios?
+            </h3>
+            <p id="creator-pdf-unsaved-description" className="mt-3 text-sm leading-6 text-[#a8a8a8]">
+              Tienes anotaciones que todavía no has guardado en este documento.
+            </p>
+            {closeSaveError && (
+              <p role="alert" className="mt-4 rounded-lg border border-[#70403c] bg-[#291b1a] px-3 py-2 text-xs leading-5 text-[#e7b6b1]">
+                {closeSaveError}
+              </p>
+            )}
+            <footer className="mt-7 flex flex-col-reverse justify-end gap-2.5 sm:flex-row">
+              <button
+                type="button"
+                onClick={discardAndClose}
+                disabled={savingAnnotations}
+                className="inline-flex min-h-[44px] items-center justify-center rounded-full border border-[#424242] bg-[#202020] px-5 text-xs font-bold text-[#f0f0f0] transition hover:bg-[#2a2a2a] disabled:cursor-not-allowed disabled:opacity-40"
+              >
+                No guardar
+              </button>
+              <button
+                type="button"
+                onClick={() => void saveAndClose()}
+                disabled={savingAnnotations || !annotationsLoaded}
+                className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-full bg-white px-6 text-xs font-extrabold text-[#111] transition hover:bg-[#e5e5e5] disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                {savingAnnotations && <LoaderCircle className="h-4 w-4 animate-spin" />}
+                {savingAnnotations ? "Guardando…" : "Guardar"}
+              </button>
+              <button
+                type="button"
+                onClick={() => setCloseConfirmationOpen(false)}
+                disabled={savingAnnotations}
+                className="inline-flex min-h-[44px] items-center justify-center rounded-full px-5 text-xs font-bold text-[#aeb6af] transition hover:bg-white/[.06] disabled:cursor-not-allowed disabled:opacity-40"
+              >
+                Cancelar
+              </button>
+            </footer>
+          </section>
+        </div>
+      )}
     </div>
   );
 }

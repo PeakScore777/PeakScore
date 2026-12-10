@@ -1723,13 +1723,15 @@ export default function CreatorChannelVideos({
           position: absolute;
           z-index: 30;
           inset: 0;
-          border: 2px solid transparent;
+          padding: 3px;
           border-radius: inherit;
           pointer-events: none;
-          background:
-            linear-gradient(transparent, transparent) padding-box,
-            linear-gradient(100deg, #e7c96f 0%, #f2f2f2 17%, #e878c4 34%, #7d8cff 51%, #56d8dd 68%, #b8e875 84%, #e7c96f 100%) border-box;
-          background-size: 100% 100%, 300% 100%;
+          background: linear-gradient(100deg, #e7c96f 0%, #f2f2f2 17%, #e878c4 34%, #7d8cff 51%, #56d8dd 68%, #b8e875 84%, #e7c96f 100%);
+          background-size: 300% 100%;
+          -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+          -webkit-mask-composite: xor;
+          mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+          mask-composite: exclude;
           animation: ps-creator-premium-border-chroma 6s linear infinite;
         }
         .ps-creator-premium-card-subject {

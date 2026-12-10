@@ -26,7 +26,7 @@ import {
 
 const SUBJECTS = ["Matemáticas", "Lectura Crítica", "Ciencias Naturales", "Sociales y Ciudadanas", "Inglés"];
 const MATERIAL_TYPES = ["Guía de estudio", "Taller de ejercicios", "Simulacro ICFES", "Resumen", "Banco de preguntas", "Otro"];
-const COURSE_STEPS = ["Archivo", "Detalles", "Comprobaciones", "Visibilidad"] as const;
+const COURSE_STEPS = ["Archivo", "Información", "Revisión", "Publicación"] as const;
 const MATERIAL_STEPS = ["Archivo", "Detalles", "Material", "Comprobaciones", "Visibilidad"] as const;
 const DOCUMENT_STEPS = ["Archivo", "Información", "Revisión", "Acceso"] as const;
 const DOCUMENT_PDF_MAX_BYTES = 30 * 1024 * 1024;
@@ -1581,7 +1581,7 @@ export default function CreatorCourseWizard({
           <div className={documentMode ? "grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(250px,.62fr)]" : "mx-auto max-w-[820px] space-y-7"}>
             <div className={documentMode ? "min-w-0 space-y-7" : "space-y-7"}>
             <div className="space-y-2">
-              <h2 className="relative top-[7px] text-[28px] font-bold tracking-tight text-[#f5f5f5]">{documentMode ? "Revisión" : "Comprobaciones"}</h2>
+              <h2 className="relative top-[7px] text-[28px] font-bold tracking-tight text-[#f5f5f5]">{documentMode ? "Revisión" : contentType === "course" ? "Revisión" : "Comprobaciones"}</h2>
               <p className="max-w-[680px] text-sm leading-6 text-[#a6a6a6]">
                 {documentMode ? "Verificamos que el documento y la información necesaria para compartirlo estén listos." : "Revisamos que el archivo esté preparado y que los datos necesarios para publicar estén completos."}
               </p>

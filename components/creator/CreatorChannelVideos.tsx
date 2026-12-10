@@ -847,6 +847,7 @@ export default function CreatorChannelVideos({
   const [premiumContentLoadingCount, setPremiumContentLoadingCount] = useState<number | null>(null);
   const [materialRefreshKey, setMaterialRefreshKey] = useState(0);
   const [activeDocument, setActiveDocument] = useState<ChannelDocument | null>(null);
+  const closeActiveDocument = useCallback(() => setActiveDocument(null), []);
   useEffect(() => {
     if (!managementMode) return;
     const refreshMaterials = () => {
@@ -865,6 +866,10 @@ export default function CreatorChannelVideos({
   }, [managementMode]);
 
   const documentViewerScrollRef = useRef<HTMLDivElement>(null);
+  const viewerCloseRequestRef = useRef<(() => void) | null>(null);
+  const registerViewerCloseRequest = useCallback((handler: (() => void) | null) => {
+    viewerCloseRequestRef.current = handler;
+  }, []);
   const activeDocumentIdRef = useRef<string | null>(null);
 
   useEffect(() => {
@@ -1526,7 +1531,11 @@ export default function CreatorChannelVideos({
             </div>
             <button
               type="button"
-              onClick={() => setActiveDocument(null)}
+              onClick={() => {
+                const requestClose = viewerCloseRequestRef.current;
+                if (requestClose) requestClose();
+                else closeActiveDocument();
+              }}
               aria-label="Cerrar documento"
               className="inline-flex size-9 shrink-0 items-center justify-center rounded-full text-[#c3cbc5] transition hover:bg-white/[.08] hover:text-white"
             >
@@ -1546,6 +1555,8 @@ export default function CreatorChannelVideos({
               title={activeDocument.original_filename}
               scrollRootRef={documentViewerScrollRef}
               onViewed={recordActiveDocumentView}
+              onCloseRequested={closeActiveDocument}
+              onRegisterCloseRequest={registerViewerCloseRequest}
             />
           </main>
         </div>

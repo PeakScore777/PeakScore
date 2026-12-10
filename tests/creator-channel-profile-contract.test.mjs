@@ -287,6 +287,7 @@ test("la subida de documentos tiene etapas propias y solo pide título y materia
   assert.ok(wizard.includes('const DOCUMENT_STEPS = ["Archivo", "Información", "Revisión", "Acceso"]'));
   assert.ok(wizard.includes("documentMode = false"));
   assert.ok(wizard.includes("DOCUMENT_PDF_MAX_BYTES = 30 * 1024 * 1024"));
+  assert.ok(wizard.includes('file.size > (mimeType === "application/pdf" ? DOCUMENT_PDF_MAX_BYTES : OTHER_DOCUMENT_MAX_BYTES)'));
   assert.ok(wizard.includes("OTHER_DOCUMENT_MAX_BYTES = 15 * 1024 * 1024"));
   assert.ok(wizard.includes("showPdfLimitToast"));
   assert.ok(wizard.includes("El PDF supera el límite de 30 MB"));

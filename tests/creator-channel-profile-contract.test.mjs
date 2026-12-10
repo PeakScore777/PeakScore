@@ -478,7 +478,7 @@ test("los vídeos Premium muestran una pantalla de acceso y enlazan con los plan
   assert.ok(premiumContentGate.includes("var(--font-name-jellybean)"));
   assert.ok(premiumContentGate.includes("#ff00c8"));
   assert.ok(premiumContentGate.includes("#00d8ff"));
-  assert.ok(premiumContentGate.includes("gummyGloss + \", \" + letterColors[index]"));
+  assert.ok(premiumContentGate.includes('gummyGloss + ", " + letterColors[index]'));
   assert.ok(premiumContentGate.includes("#ff65d8"));
   assert.ok(premiumContentGate.includes("gap: 2px"));
   assert.ok(premiumContentGate.includes("ps-premium-gummy-chroma"));

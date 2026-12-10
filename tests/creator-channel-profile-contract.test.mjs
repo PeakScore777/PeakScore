@@ -272,7 +272,7 @@ test("Administrar material usa la biblioteca de canal, no el Drive", () => {
   assert.ok(pdfThumbnail.includes("page.render({"));
   assert.ok(pdfThumbnail.includes('canvas.toDataURL("image/webp", 0.82)'));
   assert.ok(pdfThumbnail.includes("thumbnailCache"));
-  assert.ok(pdfThumbnail.includes("Documento PDF"));
+  assert.ok(pdfThumbnail.includes("No se pudo generar la miniatura"));
   assert.match(pdfThumbnail, /animate-pulse/);
   assert.ok(materialLibrary.includes("freeMaterials"));
   assert.ok(materialLibrary.includes('{freeMaterials.length > 0 && <MaterialCarousel label="Gratuitos" items={freeMaterials} />}'));
@@ -294,7 +294,11 @@ test("la subida de documentos tiene etapas propias y solo pide título y materia
   assert.ok(wizard.includes("showPdfLimitToast"));
   assert.ok(wizard.includes("El PDF supera el límite de 30 MB"));
   assert.ok(wizard.includes("DocumentThumbnailPreview"));
-  assert.match(wizard, /documentMode && step === 1 \? "h-\[min\(560px,calc\(100dvh-24px\)\)\] sm:h-\[min\(560px,calc\(100dvh-48px\)\)\]"/);
+  assert.ok(wizard.includes("function CreatorSubjectDropdown"));
+  assert.ok(wizard.includes("Materias ICFES"));
+  assert.ok(wizard.includes('aria-haspopup="listbox"'));
+  assert.ok(wizard.includes('<CreatorSubjectDropdown id="creator-subject" value={subject} options={SUBJECTS}'));
+  assert.ok(wizard.includes('documentMode && step === 1 ? "h-[min(560px,calc(100dvh-24px))] sm:h-[min(560px,calc(100dvh-48px))] "'));
   assert.match(wizard, /documentMode && step === checksStep \? "h-\[min\(660px,calc\(100dvh-24px\)\)\] sm:h-\[min\(660px,calc\(100dvh-48px\)\)\]"/);
   assert.match(wizard, /documentMode && step === visibilityStep \? "h-\[min\(620px,calc\(100dvh-24px\)\)\] sm:h-\[min\(620px,calc\(100dvh-48px\)\)\]"/);
   assert.ok(wizard.includes("file={file}"));

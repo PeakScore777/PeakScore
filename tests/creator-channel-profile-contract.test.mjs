@@ -17,7 +17,7 @@ const wizard = read("../components/creator/CreatorCourseWizard.tsx");
 const studioFrame = read("../components/creator/CreatorStudioFrame.tsx");
 const documentMigration = read("../supabase/migrations/20261210004944_creator_document_materials.sql");
 const documentSecurityDialog = read("../components/creator/CreatorDriveSecurityDialog.tsx");
-const documentSecurityMigration = read("../supabase/migrations/20261210010000_creator_drive_file_security.sql");
+const documentSecurityMigration = read("../supabase/migrations/20261210010111_creator_drive_file_security.sql");
 const driveFileRoute = read("../app/api/creator/drive/[fileId]/route.ts");
 
 test("Creator abre en formato de canal con banner, avatar, nombre y descripción editables", () => {

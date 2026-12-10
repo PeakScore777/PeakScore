@@ -166,15 +166,21 @@ function MaterialCarousel({
         >
           {items.map((item) => {
             const extension = item.original_filename.split(".").pop()?.trim().toUpperCase().slice(0, 5) || "ARCHIVO";
+            const isPdf = item.mime_type === "application/pdf";
             return (
-              <Link
+              <article
                 key={"published:" + item.id}
-                href={`/explorador/${item.id}`}
-                prefetch={false}
-                className="group block w-[calc((100%_-_12px)_/_2)] min-w-[150px] shrink-0 snap-start sm:w-[calc((100%_-_24px)_/_3)] lg:w-[calc((100%_-_36px)_/_4)] xl:w-[calc((100%_-_48px)_/_5)]"
+                className="group relative w-[calc((100%_-_12px)_/_2)] min-w-[150px] shrink-0 snap-start overflow-hidden rounded-2xl border border-[#303030] bg-[#111111] transition hover:border-[#555555] sm:w-[calc((100%_-_24px)_/_3)] lg:w-[calc((100%_-_36px)_/_4)] xl:w-[calc((100%_-_48px)_/_5)]"
               >
-                <div className="relative flex aspect-[4/3] w-full items-center justify-center overflow-hidden rounded-2xl border border-[#303030] bg-[#111111] transition group-hover:border-[#5a5a5a] group-hover:bg-[#171717]">
-                  {item.previewUrl && item.mime_type === "application/pdf" ? (
+                <Link
+                  href={`/explorador/${item.id}`}
+                  prefetch={false}
+                  className="relative flex aspect-[4/3] w-full items-center justify-center overflow-hidden bg-[#242424] transition group-hover:bg-[#292929]"
+                >
+                  {isPdf && (
+                    <span className="absolute left-3 top-3 z-10 rounded-md bg-[#111111] px-2 py-1 text-[9px] font-black tracking-[.12em] text-[#e5e5e5]">PDF</span>
+                  )}
+                  {item.previewUrl && isPdf ? (
                     <CreatorPdfThumbnail
                       cacheKey={"creator-content:" + item.id}
                       url={item.previewUrl}
@@ -191,16 +197,17 @@ function MaterialCarousel({
                       </span>
                     </div>
                   )}
+                </Link>
+                <div className="flex min-h-[66px] items-center gap-2 border-t border-[#303030] px-3 py-2.5">
+                  <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-[#df4e55] text-[8px] font-black text-white">
+                    {isPdf ? "PDF" : extension}
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-[11px] font-bold text-[#eef2ee]" title={item.title}>{item.title}</p>
+                    <p className="mt-1 truncate text-[10px] text-[#8d968f]">{item.subject} · {item.material_type}</p>
+                  </div>
                 </div>
-                <div className="mt-2 min-w-0 px-0.5">
-                  <h3 className="truncate text-[12px] font-bold text-[#eef2ee] group-hover:text-white" title={item.title}>
-                    {item.title}
-                  </h3>
-                  <p className="mt-1 truncate text-[10px] text-[#8d968f]">
-                    {item.subject} · {item.material_type}
-                  </p>
-                </div>
-              </Link>
+              </article>
             );
           })}
           {legacyItems.map((item) => (

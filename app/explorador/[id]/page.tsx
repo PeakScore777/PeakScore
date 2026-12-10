@@ -75,6 +75,7 @@ export default async function ExplorerCreatorContentPage({
       { data: communityProfile },
       { data: engagementRows },
       { data: recommendationRows },
+      { data: premiumSummaryRows, error: premiumSummaryError },
     ] = await Promise.all([
       supabase
         .from("community_member_profiles")
@@ -92,7 +93,13 @@ export default async function ExplorerCreatorContentPage({
         .neq("id", premiumDetails.id)
         .order("published_at", { ascending: false })
         .limit(3),
+      supabase.rpc("get_creator_channel_premium_summary", { p_creator_id: premiumDetails.owner_id }),
     ]);
+
+    if (premiumSummaryError) {
+      console.warn("[CreatorExplorer] Could not load the creator Premium offer.", premiumSummaryError);
+    }
+    const premiumSummary = Array.isArray(premiumSummaryRows) ? premiumSummaryRows[0] : null;
 
     const recommendationsRaw = recommendationRows ?? [];
     const recommendationIds = recommendationsRaw.map((item) => item.id);
@@ -139,6 +146,10 @@ export default async function ExplorerCreatorContentPage({
         creatorAvatarUrl={creatorAvatarUrl}
         subject={premiumDetails.subject || "Contenido"}
         previewUrl={premiumPreviewUrl}
+        premiumVideoCount={Number(premiumSummary?.premium_video_count ?? 0)}
+        premiumMaterialCount={Number(premiumSummary?.premium_material_count ?? 0)}
+        premiumMaterialBreakdown={Array.isArray(premiumSummary?.premium_material_breakdown) ? premiumSummary.premium_material_breakdown as Array<{ type: string; count: number }> : []}
+        monthlyPriceCop={premiumSummary?.monthly_price_cop == null ? null : Number(premiumSummary.monthly_price_cop)}
         followerCount={Number(engagement?.follower_count ?? 0)}
         isFollowing={Boolean(engagement?.is_following)}
         isOwnContent={user.id === premiumDetails.owner_id}

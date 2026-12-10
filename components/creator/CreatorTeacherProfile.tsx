@@ -780,7 +780,7 @@ export default function CreatorTeacherProfile({
 
           <div className="mt-1 flex flex-wrap items-center">
             <p className="text-xs font-semibold text-[#d9dfda]">{handle}</p>
-            <div className="ml-[80px] flex flex-wrap items-center gap-2 max-sm:ml-0 max-sm:mt-2" aria-label="Valoración del profesor">
+            <div className="ml-[69px] flex flex-wrap items-center gap-2 max-sm:ml-0 max-sm:mt-2" aria-label="Valoración del profesor">
               <div className="flex items-center gap-[3px]" aria-hidden="true">
                 {Array.from({ length: 5 }, (_, index) => (
                   <Star

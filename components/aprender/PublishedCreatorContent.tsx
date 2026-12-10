@@ -18,6 +18,7 @@ import {
   Settings2,
   Video,
   Volume2,
+  X,
   VolumeX,
 } from "lucide-react";
 
@@ -453,6 +454,172 @@ function CreatorVideoPlayer({
   );
 }
 
+type ClassRating = {
+  label: string;
+  emoji: string;
+  smileEmoji: string;
+};
+
+const CLASS_RATINGS: ClassRating[] = [
+  { label: "Muy mala", emoji: "😣", smileEmoji: "😊" },
+  { label: "Mala", emoji: "😕", smileEmoji: "🙂" },
+  { label: "Normal", emoji: "😐", smileEmoji: "😐" },
+  { label: "Buena", emoji: "🙂", smileEmoji: "🙂" },
+  { label: "Excelente", emoji: "😍", smileEmoji: "😍" },
+];
+
+function CreatorClassReviewDialog({ onClose }: { onClose: () => void }) {
+  const [selectedRating, setSelectedRating] = useState<number | null>(null);
+  const [suggestions, setSuggestions] = useState("");
+  const [smilingRating, setSmilingRating] = useState<number | null>(null);
+  const smileTimeoutRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (smileTimeoutRef.current !== null) window.clearTimeout(smileTimeoutRef.current);
+    };
+  }, []);
+
+  function chooseRating(index: number) {
+    setSelectedRating(index);
+    if (smileTimeoutRef.current !== null) window.clearTimeout(smileTimeoutRef.current);
+    if (index <= 1) {
+      setSmilingRating(index);
+      smileTimeoutRef.current = window.setTimeout(() => {
+        setSmilingRating(null);
+        smileTimeoutRef.current = null;
+      }, 760);
+    } else {
+      setSmilingRating(null);
+      smileTimeoutRef.current = null;
+    }
+  }
+
+  return (
+    <div
+      className="fixed inset-0 z-[12000] flex items-center justify-center bg-black/55 p-4 backdrop-blur-[3px]"
+      role="presentation"
+      onPointerDown={(event) => {
+        if (event.target === event.currentTarget) onClose();
+      }}
+    >
+      <section
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="creator-class-review-title"
+        className="creator-class-review-dialog w-full max-w-[470px] rounded-[24px] bg-white px-5 py-6 text-[#171717] shadow-[0_24px_90px_rgba(0,0,0,.32)] sm:px-7 sm:py-7"
+      >
+        <div className="flex items-start justify-between gap-4">
+          <div className="min-w-0">
+            <h2 id="creator-class-review-title" className="text-[21px] font-black tracking-[-.035em] sm:text-[24px]">
+              ¿Qué te ha parecido la clase?
+            </h2>
+            <p className="mt-1 text-[13px] text-[#777]">Tu opinión puede ayudar a mejorar las próximas clases.</p>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Cerrar valoración"
+            className="flex size-8 shrink-0 items-center justify-center rounded-full text-[#777] transition hover:bg-[#f1f1f1] hover:text-black"
+          >
+            <X className="size-[18px]" />
+          </button>
+        </div>
+
+        <div className="mt-6 grid grid-cols-5 gap-1 sm:gap-2" role="group" aria-label="Selecciona tu valoración">
+          {CLASS_RATINGS.map((rating, index) => {
+            const selected = selectedRating === index;
+            const showSmile = smilingRating === index;
+            return (
+              <button
+                key={rating.label}
+                type="button"
+                aria-pressed={selected}
+                aria-label={rating.label}
+                onClick={() => chooseRating(index)}
+                className="group flex min-w-0 flex-col items-center gap-2 rounded-xl px-1 py-2 transition-colors hover:bg-[#f7f4fb] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#9b59d0]"
+              >
+                <span
+                  className={[
+                    "creator-review-face inline-flex size-12 items-center justify-center text-[34px] leading-none transition-all duration-200 sm:size-[54px] sm:text-[39px]",
+                    selected ? "creator-review-face-selected" : "creator-review-face-muted",
+                    selected ? "creator-review-face-pop" : "",
+                  ].join(" ")}
+                  key={selected ? "selected-" + index + "-" + (showSmile ? "smile" : "settled") : "idle-" + index}
+                >
+                  {showSmile ? rating.smileEmoji : rating.emoji}
+                </span>
+                <span className={"text-center text-[10px] font-bold leading-tight sm:text-[11px] " + (selected ? "text-[#6d269b]" : "text-[#888]")}>
+                  {rating.label}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+
+        <div className="mt-6">
+          <label htmlFor="creator-class-review-suggestions" className="text-[15px] font-extrabold">
+            ¿Qué sugerencias tienes?
+          </label>
+          <textarea
+            id="creator-class-review-suggestions"
+            value={suggestions}
+            onChange={(event) => setSuggestions(event.target.value.slice(0, 600))}
+            placeholder="Escribe aquí tus ideas para el profesor..."
+            rows={3}
+            maxLength={600}
+            className="mt-2 block w-full resize-y rounded-xl border border-[#dedede] bg-white px-3.5 py-3 text-[13px] leading-5 text-[#171717] outline-none transition placeholder:text-[#a0a0a0] focus:border-[#9b59d0] focus:ring-2 focus:ring-[#9b59d0]/15"
+          />
+        </div>
+
+        <div className="mt-5 flex flex-col-reverse items-center justify-between gap-3 sm:flex-row">
+          <p className="text-center text-[10px] leading-4 text-[#999] sm:text-left">
+            Esta vista previa todavía no envía ni guarda reseñas.
+          </p>
+          <button
+            type="button"
+            onClick={onClose}
+            className="inline-flex h-10 min-w-[112px] items-center justify-center rounded-full bg-[#171717] px-5 text-[13px] font-extrabold text-white transition hover:bg-[#353535] active:scale-[.97]"
+          >
+            Listo
+          </button>
+        </div>
+      </section>
+      <style jsx global>{`
+        @keyframes creatorReviewFacePop {
+          0% { transform: scale(.62) rotate(-12deg); }
+          58% { transform: scale(1.28) rotate(7deg); }
+          78% { transform: scale(.94) rotate(-2deg); }
+          100% { transform: scale(1) rotate(0); }
+        }
+        .creator-review-face-muted {
+          filter: grayscale(1);
+          opacity: .48;
+          transform: scale(.96);
+        }
+        .creator-review-face-selected {
+          filter: grayscale(0);
+          opacity: 1;
+          transform: scale(1.08);
+        }
+        .creator-review-face-pop {
+          animation: creatorReviewFacePop 560ms cubic-bezier(.2,.8,.25,1.2);
+        }
+        .creator-class-review-dialog {
+          animation: creatorReviewDialogIn 260ms cubic-bezier(.2,.8,.25,1);
+        }
+        @keyframes creatorReviewDialogIn {
+          from { opacity: 0; transform: translateY(12px) scale(.97); }
+          to { opacity: 1; transform: translateY(0) scale(1); }
+        }
+        @media (prefers-reduced-motion: reduce) {
+          .creator-review-face-pop, .creator-class-review-dialog { animation: none !important; }
+        }
+      `}</style>
+    </div>
+  );
+}
+
 type PublishedCreatorContentProps = {
   content: {
     id: string;
@@ -521,6 +688,7 @@ export default function PublishedCreatorContent({
   const [descriptionExpanded, setDescriptionExpanded] = useState(false);
   const [viewCount, setViewCount] = useState(content.viewCount);
   const [shouldAutoplayChapter, setShouldAutoplayChapter] = useState(initialAutoPlay);
+  const [classReviewOpen, setClassReviewOpen] = useState(false);
   const playerContainerRef = useRef<HTMLDivElement>(null);
   const playerVideoRef = useRef<HTMLVideoElement>(null);
   const viewSessionIdRef = useRef<string | null>(null);
@@ -692,31 +860,19 @@ export default function PublishedCreatorContent({
                     }}
                     onEnded={() => {
                       if (chapterAdvanceTimerRef.current) clearTimeout(chapterAdvanceTimerRef.current);
-                      chapterAdvanceTimerRef.current = setTimeout(() => {
-                        chapterAdvanceTimerRef.current = null;
-                        const currentIndex = playable.findIndex((chapter) => chapter.id === activeChapter.id);
-                        const nextChapter = playable[currentIndex + 1];
-                        if (nextChapter) {
+                      const currentIndex = playable.findIndex((chapter) => chapter.id === activeChapter.id);
+                      const nextChapter = playable[currentIndex + 1];
+                      if (nextChapter) {
+                        chapterAdvanceTimerRef.current = setTimeout(() => {
+                          chapterAdvanceTimerRef.current = null;
                           setActiveChapterId(nextChapter.id);
                           setShouldAutoplayChapter(true);
-                          return;
-                        }
+                        }, 5000);
+                        return;
+                      }
 
-                        const playableRecommendations = recommendations.filter((item) => item.hasVideo);
-                        const nextVideoId = initialAutoPlay
-                          ? autoplayQueue[0]
-                          : playableRecommendations[0]?.id;
-                        if (!nextVideoId) return;
-
-                        const remainingQueue = initialAutoPlay
-                          ? autoplayQueue.slice(1)
-                          : playableRecommendations.slice(1).map((item) => item.id);
-                        const query = new URLSearchParams({
-                          autoplay: "1",
-                          queue: remainingQueue.join(","),
-                        });
-                        router.push("/explorador/" + encodeURIComponent(nextVideoId) + "?" + query.toString());
-                      }, 5000);
+                      // Ask for a class rating only after the final chapter, for free and Premium content.
+                      setClassReviewOpen(true);
                     }}
                   />
                 ) : (
@@ -901,6 +1057,9 @@ export default function PublishedCreatorContent({
           </aside>
         </div>
       </div>
+      {classReviewOpen && (
+        <CreatorClassReviewDialog onClose={() => setClassReviewOpen(false)} />
+      )}
     </main>
   );
 }

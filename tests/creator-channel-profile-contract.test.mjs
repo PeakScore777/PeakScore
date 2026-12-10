@@ -12,6 +12,7 @@ const page = read("../app/profesor/page.tsx");
 const explorerContentPage = read("../app/explorador/[id]/page.tsx");
 const premiumContentGate = read("../components/aprender/PremiumCreatorContentGate.tsx");
 const pricingPage = read("../app/precios/page.tsx");
+const creatorPremiumOfferMigration = read("../supabase/migrations/20261210172500_creator_channel_premium_offers.sql");
 const assetRoute = read("../app/api/profile/assets/route.ts");
 const sanitizer = read("../lib/security/sanitize-raster-image.ts");
 const manager = read("../components/creator/CreatorChannelContent.tsx");
@@ -466,30 +467,38 @@ test("las acciones de Creator usan nombres claros para crear y publicar vídeos"
   assert.ok(wizard.includes('const MATERIAL_STEPS = ["Archivo", "Detalles", "Material", "Comprobaciones", "Visibilidad"] as const;'));
 });
 
-test("los vídeos Premium muestran una pantalla de acceso y enlazan con los planes", () => {
-  assert.ok(explorerContentPage.includes("PremiumCreatorContentGate"));
-  assert.ok(explorerContentPage.includes('if (contentAccess.access_type === "premium")'));
-  assert.ok(premiumContentGate.includes("Este video es exclusivo para usuarios Premium"));
-  assert.ok(premiumContentGate.includes("Obtener Premium"));
-  assert.ok(premiumContentGate.includes('href="/precios"'));
-  assert.ok(premiumContentGate.includes("Contenido Premium"));
-  assert.ok(premiumContentGate.includes("ps-premium-gold-outline"));
-  assert.ok(premiumContentGate.includes("ps-premium-wordmark"));
-  assert.ok(premiumContentGate.includes('className="ps-premium-wordmark translate-y-[15px]"'));
-  assert.ok(premiumContentGate.includes('className="relative -translate-y-[15px] mt-4'));
-  assert.ok(premiumContentGate.includes("var(--font-name-sakura)"));
-  assert.ok(premiumContentGate.includes("#ff00c8"));
-  assert.ok(premiumContentGate.includes("#00d8ff"));
-  assert.ok(premiumContentGate.includes('gummyGloss + ", " + letterColors[index]'));
-  assert.ok(premiumContentGate.includes("#ff65d8"));
-  assert.ok(premiumContentGate.includes("gap: 2px"));
-  assert.ok(premiumContentGate.includes("ps-premium-gummy-chroma"));
-  assert.ok(premiumContentGate.includes("ps-premium-gummy-shine"));
-  assert.ok(premiumContentGate.includes("font-size: clamp(50px, 8vw, 118px)"));
-  assert.ok(!premiumContentGate.includes("hue-rotate("));
-  assert.ok(premiumContentGate.includes("rgba(255,255,255,.9)"));
-  assert.ok(!premiumContentGate.includes("bottom-[54px]"));
-  assert.ok(premiumContentGate.includes("bg-transparent px-1 text-white"));
+test("la oferta Premium del canal muestra conteos reales, material, precio y los iconos del Creator", () => {
+  assert.ok(explorerContentPage.includes("get_creator_channel_premium_summary"));
+  assert.ok(explorerContentPage.includes("premiumVideoCount="));
+  assert.ok(explorerContentPage.includes("premiumMaterialCount="));
+  assert.ok(explorerContentPage.includes("premiumSubjects="));
+  assert.ok(explorerContentPage.includes("monthlyPriceCop="));
+
+  assert.ok(premiumContentGate.includes("setPremiumInfoOpen(true)"));
+  assert.ok(premiumContentGate.includes("premiumVideoCount"));
+  assert.ok(premiumContentGate.includes("premiumMaterialCount"));
+  assert.ok(premiumContentGate.includes("premiumMaterialBreakdown"));
+  assert.ok(premiumContentGate.includes("premiumSubjects"));
+  assert.ok(premiumContentGate.includes("monthlyPriceCop"));
+  assert.ok(premiumContentGate.includes("/images/creator/video-icon.webp"));
+  assert.ok(premiumContentGate.includes("/images/creator/material-icon.webp"));
+  assert.ok(premiumContentGate.includes("Precio del canal"));
+  assert.ok(premiumContentGate.includes("role=\"dialog\""));
+  assert.ok(premiumContentGate.includes("La suscripción y el pago por canal aún no están habilitados en PeakScore."));
+  assert.ok(premiumContentGate.includes('PremiumGummyWordmark className="ps-premium-wordmark translate-y-[30px]"'));
+  assert.ok(premiumContentGate.includes('className="relative -translate-y-[30px] mt-4'));
+
+  assert.ok(profile.includes("update_my_creator_premium_monthly_price"));
+  assert.ok(profile.includes("creator_premium_monthly_price_cop"));
+  assert.ok(page.includes("creator_premium_monthly_price_cop"));
+
+  assert.ok(creatorPremiumOfferMigration.includes("creator_premium_monthly_price_cop"));
+  assert.ok(creatorPremiumOfferMigration.includes("get_creator_channel_premium_summary"));
+  assert.ok(creatorPremiumOfferMigration.includes("update_my_creator_premium_monthly_price"));
+  assert.ok(creatorPremiumOfferMigration.includes("between 1000 and 500000"));
+});
+
+test("la ruta general de precios sigue disponible", () => {
   assert.ok(pricingPage.includes('import Pricing from "@/components/Pricing";'));
 });
 

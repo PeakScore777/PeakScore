@@ -148,7 +148,9 @@ export default function CreatorPublicationEditor({ item, onClose, onSaved }: Pro
   const [error, setError] = useState("");
   const [attemptedExit, setAttemptedExit] = useState(false);
   const [visibilityMenuOpen, setVisibilityMenuOpen] = useState(false);
+  const [accessMenuOpen, setAccessMenuOpen] = useState(false);
   const visibilityMenuRef = useRef<HTMLDivElement>(null);
+  const accessMenuRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     if (!thumbnailFile) return;
@@ -195,6 +197,7 @@ export default function CreatorPublicationEditor({ item, onClose, onSaved }: Pro
     setError("");
     setAttemptedExit(false);
     setVisibilityMenuOpen(false);
+    setAccessMenuOpen(false);
   }
 
   function requestClose() {
@@ -202,6 +205,7 @@ export default function CreatorPublicationEditor({ item, onClose, onSaved }: Pro
     if (hasChanges) {
       setAttemptedExit(true);
       setVisibilityMenuOpen(false);
+      setAccessMenuOpen(false);
       return;
     }
     onClose();
@@ -211,8 +215,9 @@ export default function CreatorPublicationEditor({ item, onClose, onSaved }: Pro
     function handleEscape(event: KeyboardEvent) {
       if (event.key !== "Escape") return;
       event.preventDefault();
-      if (visibilityMenuOpen) {
+      if (visibilityMenuOpen || accessMenuOpen) {
         setVisibilityMenuOpen(false);
+        setAccessMenuOpen(false);
         return;
       }
       if (saving) return;
@@ -224,12 +229,15 @@ export default function CreatorPublicationEditor({ item, onClose, onSaved }: Pro
     }
     window.addEventListener("keydown", handleEscape);
     return () => window.removeEventListener("keydown", handleEscape);
-  }, [hasChanges, onClose, saving, visibilityMenuOpen]);
+  }, [accessMenuOpen, hasChanges, onClose, saving, visibilityMenuOpen]);
 
   useEffect(() => {
     function handleOutsidePointer(event: PointerEvent) {
       if (!visibilityMenuRef.current?.contains(event.target as Node)) {
         setVisibilityMenuOpen(false);
+      }
+      if (!accessMenuRef.current?.contains(event.target as Node)) {
+        setAccessMenuOpen(false);
       }
     }
     document.addEventListener("pointerdown", handleOutsidePointer);
@@ -373,6 +381,75 @@ export default function CreatorPublicationEditor({ item, onClose, onSaved }: Pro
     return supabase.storage.from("creator-public-thumbnails").getPublicUrl(asset.object_path).data.publicUrl;
   }
 
+  async function removePublicThumbnailCopies(userId: string) {
+    const { data: assets, error: assetsError } = await supabase
+      .from("creator_content_assets")
+      .select("object_path,mime_type")
+      .eq("content_id", item.id)
+      .eq("owner_id", userId)
+      .eq("asset_type", "thumbnail")
+      .eq("upload_status", "uploaded");
+
+    if (assetsError) throw assetsError;
+
+    const publicAssets = (assets ?? []).filter((asset) => Boolean(asset.object_path));
+    const paths = Array.from(new Set(publicAssets.map((asset) => asset.object_path)));
+    if (paths.length === 0) return [];
+
+    // Storage files must be deleted through the Storage API. The existing
+    // database trigger only attempts its legacy DELETE after these rows are gone.
+    const { error: removeError } = await supabase.storage
+      .from("creator-public-thumbnails")
+      .remove(paths);
+    if (removeError) throw removeError;
+    return publicAssets;
+  }
+
+  async function restorePublicThumbnailCopies(
+    assets: Array<{ object_path: string; mime_type: string | null }>,
+  ) {
+    const restorationErrors: string[] = [];
+
+    for (const asset of assets) {
+      const { data: sourceFile, error: downloadError } = await supabase.storage
+        .from("creator-content")
+        .download(asset.object_path);
+      if (downloadError || !sourceFile) {
+        restorationErrors.push(asset.object_path);
+        continue;
+      }
+
+      const { error: uploadError } = await supabase.storage
+        .from("creator-public-thumbnails")
+        .upload(asset.object_path, sourceFile, {
+          contentType: asset.mime_type || sourceFile.type || "image/jpeg",
+          cacheControl: "31536000",
+          upsert: true,
+        });
+      if (uploadError) restorationErrors.push(asset.object_path);
+    }
+
+    return restorationErrors;
+  }
+
+  function getPublicationSaveError(error: unknown) {
+    if (error && typeof error === "object") {
+      const candidate = error as { message?: unknown; code?: unknown };
+      const code = typeof candidate.code === "string" ? candidate.code : "";
+      if (code === "42501" || code === "PGRST301") {
+        return "No tienes permiso para editar esta publicación. Recarga Creator e inténtalo de nuevo.";
+      }
+      if (code === "creator_visibility_locked") {
+        return "La visibilidad está bloqueada mientras se completa la revisión comercial.";
+      }
+      if (typeof candidate.message === "string" && candidate.message.trim()) {
+        return candidate.message;
+      }
+    }
+    if (error instanceof Error && error.message.trim()) return error.message;
+    return "No se pudieron guardar los cambios. Comprueba tu conexión e inténtalo de nuevo.";
+  }
+
   async function saveChanges() {
     if (saving || !hasChanges) return;
     if (title.trim().length < 3) {
@@ -386,9 +463,19 @@ export default function CreatorPublicationEditor({ item, onClose, onSaved }: Pro
 
     setSaving(true);
     setError("");
+    let removedPublicThumbnailAssets: Array<{ object_path: string; mime_type: string | null }> = [];
     try {
       const { data: userData, error: authError } = await supabase.auth.getUser();
       if (authError || !userData.user) throw new Error("Tu sesión no está disponible. Inicia sesión nuevamente.");
+
+      const wasPublicFreePublication = savedPublicationStatus === "published"
+        && savedValues.access_type === "free"
+        && savedValues.visibility === "public";
+      const willRemainPublicFree = accessType === "free" && visibility === "public";
+      if (wasPublicFreePublication && !willRemainPublicFree) {
+        removedPublicThumbnailAssets = await removePublicThumbnailCopies(userData.user.id);
+      }
+
       const { data: savedPublication, error: updateError } = await supabase.rpc("update_creator_publication_details", {
         p_content_id: item.id,
         p_title: title.trim(),
@@ -425,7 +512,14 @@ export default function CreatorPublicationEditor({ item, onClose, onSaved }: Pro
       setAttemptedExit(false);
       onSaved();
     } catch (saveError) {
-      setError(saveError instanceof Error ? saveError.message : "No se pudieron guardar los cambios.");
+      let message = getPublicationSaveError(saveError);
+      if (removedPublicThumbnailAssets.length > 0) {
+        const restoreErrors = await restorePublicThumbnailCopies(removedPublicThumbnailAssets);
+        if (restoreErrors.length > 0) {
+          message += " No se pudo restaurar alguna miniatura pública; vuelve a subirla desde el editor si no aparece en Mira y aprende.";
+        }
+      }
+      setError(message);
     } finally {
       setSaving(false);
     }
@@ -578,38 +672,59 @@ export default function CreatorPublicationEditor({ item, onClose, onSaved }: Pro
                   <h2 className="text-xs font-bold text-[#cbd3cc]">Acceso</h2>
                   <p className="mt-1 text-[10px] leading-4 text-[#89948c]">Elige si los estudiantes podrán entrar gratis o con Premium.</p>
                 </div>
-                <div role="radiogroup" aria-label="Acceso para estudiantes" className="grid grid-cols-2 gap-2">
+                <div ref={accessMenuRef} className="relative mt-2">
                   <button
+                    id="creator-edit-access"
                     type="button"
-                    role="radio"
-                    aria-checked={accessType === "free"}
-                    onClick={() => { setAccessType("free"); setError(""); }}
+                    aria-haspopup="listbox"
+                    aria-expanded={accessMenuOpen}
                     disabled={saving}
-                    className={"flex min-h-[88px] min-w-0 flex-col items-start justify-between rounded-xl border px-3 py-3 text-left transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60 " + (accessType === "free" ? "border-white bg-[#050505]" : "border-[#414141] bg-[#101010] hover:border-[#777]")}
-                  >
-                    <span className="block text-sm font-semibold tracking-[-.02em] text-white">Gratis</span>
-                    <span className="mt-2 block text-[10px] leading-4 text-[#b8b8b8]">Acceso sin pagar.</span>
-                    {accessType === "free" && <Check className="mt-2 h-4 w-4 text-white" strokeWidth={2.6} />}
-                  </button>
-                  <button
-                    type="button"
-                    role="radio"
-                    aria-checked={accessType === "premium"}
-                    onClick={() => { setAccessType("premium"); setError(""); }}
-                    disabled={saving}
-                    style={{
-                      border: "1.5px solid transparent",
-                      backgroundColor: "#fbfbfa",
-                      backgroundImage: "linear-gradient(#fbfbfa, #fbfbfa) padding-box, linear-gradient(110deg, #d4a93c, #f4eee0, #c29bff, #65cdd0, #80c98b, #e3b74b, #d4a93c) border-box",
-                      backgroundSize: "100% 100%, 300% 300%",
-                      animation: "peakscore-premium-border-shift 7s ease-in-out infinite",
+                    onClick={() => {
+                      setVisibilityMenuOpen(false);
+                      setAccessMenuOpen((open) => !open);
                     }}
-                    className="creator-premium-access flex min-h-[88px] min-w-0 flex-col items-start justify-between rounded-xl px-3 py-3 text-left transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#d3ad4e] disabled:cursor-wait disabled:opacity-60"
+                    className="flex h-11 w-full items-center justify-between rounded-lg border border-[#505050] bg-[#111111] px-3 text-left text-xs font-semibold text-white shadow-[inset_0_1px_0_rgba(255,255,255,.035)] outline-none transition-all hover:border-[#a8a8a8] hover:bg-[#171717] focus-visible:border-[#d4d4d4] focus-visible:ring-1 focus-visible:ring-[#d4d4d4]/50 disabled:cursor-not-allowed disabled:opacity-55"
                   >
-                    <span className="block creator-premium-word text-sm font-bold tracking-[.015em]">Premium</span>
-                    <span className="mt-2 block text-[10px] leading-4 text-[#424242]">Requiere aprobación comercial.</span>
-                    {accessType === "premium" && <Check className="mt-2 h-4 w-4 text-[#c69b22]" strokeWidth={2.8} />}
+                    <span className={accessType === "premium" ? "creator-premium-word font-bold" : "text-white"}>
+                      {accessType === "premium" ? "Premium" : "Gratis"}
+                    </span>
+                    <ChevronDown className={"h-4 w-4 text-[#b9b9b9] transition-transform duration-200 " + (accessMenuOpen ? "rotate-180" : "")} />
                   </button>
+                  {accessMenuOpen && (
+                    <div role="listbox" aria-label="Acceso para estudiantes" className="absolute left-0 right-0 top-full z-50 mt-2 overflow-hidden rounded-xl border border-[#555555] bg-[#0b0b0b] p-1.5 shadow-[0_16px_44px_rgba(0,0,0,.72),0_0_0_1px_rgba(255,255,255,.035)]">
+                      {[
+                        { value: "free" as const, label: "Gratis", detail: "Los estudiantes podrán acceder sin pagar." },
+                        { value: "premium" as const, label: "Premium", detail: "Contenido sujeto a aprobación comercial." },
+                      ].map((option) => {
+                        const selected = accessType === option.value;
+                        const isPremiumOption = option.value === "premium";
+                        return (
+                          <button
+                            key={option.value}
+                            type="button"
+                            role="option"
+                            aria-selected={selected}
+                            onClick={() => {
+                              setAccessType(option.value);
+                              setAccessMenuOpen(false);
+                              setError("");
+                            }}
+                            className={"group flex w-full items-center justify-between rounded-lg px-3 py-2.5 text-left transition-all duration-150 " + (selected && isPremiumOption
+                              ? "bg-[#fbfbfa] text-[#111111] shadow-[inset_0_0_0_1px_rgba(255,255,255,.9)]"
+                              : selected
+                                ? "bg-[#050505] text-white shadow-[inset_0_0_0_1px_rgba(255,255,255,.85)]"
+                                : "text-[#d5d5d5] hover:bg-[#202020] hover:text-white")}
+                          >
+                            <span className="flex min-w-0 flex-col gap-0.5">
+                              <span className={"text-xs font-semibold " + (isPremiumOption ? "creator-premium-word" : "")}>{option.label}</span>
+                              <span className={"text-[9px] " + (selected && isPremiumOption ? "text-[#555555]" : selected ? "text-[#b8b8b8]" : "text-[#858585]")}>{option.detail}</span>
+                            </span>
+                            {selected && <Check className={"ml-3 h-4 w-4 shrink-0 " + (isPremiumOption ? "text-[#c69b22]" : "text-white")} />}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  )}
                 </div>
                 <p className="text-[10px] leading-4 text-[#929e94]">{visibilityDescription}</p>
               </section>
@@ -623,7 +738,10 @@ export default function CreatorPublicationEditor({ item, onClose, onSaved }: Pro
                     aria-haspopup="listbox"
                     aria-expanded={visibilityMenuOpen}
                     disabled={visibilityDisabled}
-                    onClick={() => setVisibilityMenuOpen((open) => !open)}
+                    onClick={() => {
+                      setAccessMenuOpen(false);
+                      setVisibilityMenuOpen((open) => !open);
+                    }}
                     className="flex h-11 w-full items-center justify-between rounded-lg border border-[#505050] bg-[#111111] px-3 text-left text-xs font-semibold text-white shadow-[inset_0_1px_0_rgba(255,255,255,.035)] outline-none transition-all hover:border-[#a8a8a8] hover:bg-[#171717] focus-visible:border-[#d4d4d4] focus-visible:ring-1 focus-visible:ring-[#d4d4d4]/50 disabled:cursor-not-allowed disabled:opacity-55"
                   >
                     <span>{visibilityOptions.find((option) => option.value === visibility)?.label ?? "Público"}</span>
@@ -675,7 +793,7 @@ export default function CreatorPublicationEditor({ item, onClose, onSaved }: Pro
               <Undo2 className="h-3.5 w-3.5" /> Deshacer cambios
             </button>
             <button type="button" onClick={() => void saveChanges()} disabled={!hasChanges || saving} className={"inline-flex h-10 items-center gap-2 rounded-full border-2 px-6 text-xs font-bold transition-colors disabled:cursor-not-allowed disabled:opacity-35 " + (attemptedExit ? "border-[#e34b4b] bg-white text-[#151515] shadow-[0_0_14px_rgba(227,75,75,.18)] hover:bg-[#fff0f0]" : "border-white bg-white text-[#151515] hover:bg-[#e7e7e7]")}>
-              {saving ? <LoaderCircle className="h-3.5 w-3.5 animate-spin" /> : <Check className="h-3.5 w-3.5" />}
+              {saving && <LoaderCircle className="h-3.5 w-3.5 animate-spin" />}
               Guardar cambios
             </button>
           </div>

@@ -15,6 +15,7 @@ export type CreatorTeacherProfileData = {
   profile_bio: string;
   created_at: string | null;
   account_name: string | null;
+  creator_premium_monthly_price_cop: number | null;
 };
 
 export type CreatorTeacherStats = {
@@ -80,6 +81,9 @@ export default function CreatorTeacherProfile({
   const [nameDraft, setNameDraft] = useState("");
   const [bioDraft, setBioDraft] = useState("");
   const [savingField, setSavingField] = useState<"name" | "bio" | null>(null);
+  const [editingPremiumPrice, setEditingPremiumPrice] = useState(false);
+  const [premiumPriceDraft, setPremiumPriceDraft] = useState(initialProfile?.creator_premium_monthly_price_cop?.toString() ?? "");
+  const [savingPremiumPrice, setSavingPremiumPrice] = useState(false);
   const [uploadingAsset, setUploadingAsset] = useState<"avatar" | "banner" | null>(null);
   const [deletingAsset, setDeletingAsset] = useState<"avatar" | "banner" | null>(null);
   const [assetMenu, setAssetMenu] = useState<AssetMenu | null>(null);
@@ -106,7 +110,7 @@ export default function CreatorTeacherProfile({
         const { data: profileRow } = await withTimeout(
           supabase
             .from("profiles")
-            .select("full_name,email,avatar_url,profile_banner_url,profile_bio,created_at")
+            .select("full_name,email,avatar_url,profile_banner_url,profile_bio,created_at,creator_premium_monthly_price_cop")
             .eq("id", userId)
             .maybeSingle(),
           1200,
@@ -270,6 +274,37 @@ export default function CreatorTeacherProfile({
     }
     window.dispatchEvent(new Event("peakscore-profile-updated"));
     setSavingField(null);
+  }
+
+  async function savePremiumPrice() {
+    if (!profile || savingPremiumPrice) return;
+
+    const rawValue = premiumPriceDraft.trim();
+    const nextPrice = rawValue === "" ? null : Number(rawValue);
+    if (nextPrice !== null && (!Number.isInteger(nextPrice) || nextPrice < 1000 || nextPrice > 500000)) {
+      setError("El precio mensual debe estar entre $1.000 y $500.000 COP.");
+      return;
+    }
+
+    setSavingPremiumPrice(true);
+    setError("");
+    const { data, error: saveError } = await supabase.rpc("update_my_creator_premium_monthly_price", {
+      p_monthly_price_cop: nextPrice,
+    });
+
+    if (saveError || data !== true) {
+      setError("No se pudo guardar el precio Premium del canal.");
+      setSavingPremiumPrice(false);
+      return;
+    }
+
+    setProfile((current) => current ? {
+      ...current,
+      creator_premium_monthly_price_cop: nextPrice,
+    } : current);
+    setEditingPremiumPrice(false);
+    window.dispatchEvent(new Event("peakscore-profile-updated"));
+    setSavingPremiumPrice(false);
   }
 
   function openAssetMenu(event: MouseEvent<HTMLElement>, kind: "avatar" | "banner") {
@@ -455,6 +490,7 @@ export default function CreatorTeacherProfile({
   }
 
   const displayName = profile?.full_name?.trim() || "Profesor PeakScore";
+  const creatorPremiumPrice = profile?.creator_premium_monthly_price_cop ?? null;
   const handle = publicHandle(profile);
   const assetBusy = Boolean(uploadingAsset || deletingAsset);
 
@@ -662,6 +698,74 @@ export default function CreatorTeacherProfile({
               Administrar material
             </Link>
           </div>
+          <section className="mt-4 max-w-[690px] rounded-2xl border border-[#594721] bg-[#14110b] p-4">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="min-w-0">
+                <h2 className="text-sm font-extrabold text-[#f4dda0]">Precio Premium de tu canal</h2>
+                <p className="mt-1 text-xs leading-5 text-[#b8ad91]">
+                  Define el valor mensual que verán los estudiantes al consultar lo que desbloquea tu canal.
+                </p>
+              </div>
+              {!editingPremiumPrice && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setPremiumPriceDraft(creatorPremiumPrice?.toString() ?? "");
+                    setEditingPremiumPrice(true);
+                    setError("");
+                  }}
+                  className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full border border-[#80652c] px-4 text-xs font-bold text-[#f4dda0] transition hover:bg-[#3a2d12]"
+                >
+                  <Pencil className="h-3 w-3" />
+                  {creatorPremiumPrice === null ? "Configurar precio" : "Cambiar precio"}
+                </button>
+              )}
+            </div>
+            {editingPremiumPrice ? (
+              <div className="mt-3 flex flex-wrap items-end gap-2">
+                <label className="min-w-[180px] flex-1">
+                  <span className="mb-1 block text-[11px] font-semibold text-[#cbbd9a]">Precio mensual (COP)</span>
+                  <input
+                    type="number"
+                    min={1000}
+                    max={500000}
+                    step={500}
+                    value={premiumPriceDraft}
+                    onChange={(event) => setPremiumPriceDraft(event.target.value)}
+                    placeholder="Ej. 9900"
+                    aria-label="Precio mensual Premium en pesos colombianos"
+                    className="h-10 w-full rounded-lg border border-[#66542c] bg-[#090909] px-3 text-sm font-bold text-white outline-none focus:border-[#e8c45e]"
+                  />
+                </label>
+                <button
+                  type="button"
+                  onClick={() => void savePremiumPrice()}
+                  disabled={savingPremiumPrice}
+                  className="inline-flex h-10 items-center justify-center rounded-lg bg-white px-4 text-xs font-extrabold text-black disabled:opacity-50"
+                >
+                  {savingPremiumPrice ? <LoaderCircle className="h-4 w-4 animate-spin" /> : "Guardar"}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setPremiumPriceDraft(creatorPremiumPrice?.toString() ?? "");
+                    setEditingPremiumPrice(false);
+                  }}
+                  disabled={savingPremiumPrice}
+                  className="inline-flex h-10 items-center justify-center rounded-lg border border-[#665b43] px-4 text-xs font-bold text-[#d3c8ab] disabled:opacity-50"
+                >
+                  Cancelar
+                </button>
+                <p className="w-full text-[10px] text-[#93866a]">Puedes dejarlo vacío para quitar el precio configurado. Mínimo $1.000 y máximo $500.000 COP al mes.</p>
+              </div>
+            ) : (
+              <p className="mt-2 text-lg font-black text-white">
+                {creatorPremiumPrice === null
+                  ? <span className="text-sm font-semibold text-[#b8ad91]">Aún no has configurado un precio mensual.</span>
+                  : new Intl.NumberFormat("es-CO", { style: "currency", currency: "COP", maximumFractionDigits: 0 }).format(creatorPremiumPrice) + " / mes"}
+              </p>
+            )}
+          </section>
         </div>
       </div>
 

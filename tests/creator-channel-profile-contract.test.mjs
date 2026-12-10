@@ -475,13 +475,16 @@ test("los vídeos Premium muestran una pantalla de acceso y enlazan con los plan
   assert.ok(premiumContentGate.includes("Contenido Premium"));
   assert.ok(premiumContentGate.includes("ps-premium-gold-outline"));
   assert.ok(premiumContentGate.includes("ps-premium-wordmark"));
-  assert.ok(premiumContentGate.includes("var(--font-name-jellybean)"));
+  assert.ok(premiumContentGate.includes("var(--font-name-sakura)"));
   assert.ok(premiumContentGate.includes("#ff00c8"));
   assert.ok(premiumContentGate.includes("#00d8ff"));
   assert.ok(premiumContentGate.includes('gummyGloss + ", " + letterColors[index]'));
   assert.ok(premiumContentGate.includes("#ff65d8"));
   assert.ok(premiumContentGate.includes("gap: 2px"));
   assert.ok(premiumContentGate.includes("ps-premium-gummy-chroma"));
+  assert.ok(premiumContentGate.includes("ps-premium-gummy-shine"));
+  assert.ok(premiumContentGate.includes("font-size: clamp(50px, 8vw, 118px)"));
+  assert.ok(!premiumContentGate.includes("hue-rotate("));
   assert.ok(premiumContentGate.includes("rgba(255,255,255,.9)"));
   assert.ok(!premiumContentGate.includes("bottom-[54px]"));
   assert.ok(premiumContentGate.includes("bg-transparent px-1 text-white"));

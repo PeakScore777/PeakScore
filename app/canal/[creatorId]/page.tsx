@@ -46,23 +46,29 @@ export default async function PublicCreatorChannelPage({
 
   if (!user) redirect("/login");
 
-  const [{ data: profile, error: profileError }, { data: communityProfile }] = await Promise.all([
-    supabase
-      .from("profiles")
-      .select("id,full_name,avatar_url,profile_banner_url,profile_bio,creator_rating_avg,creator_rating_count,creator_is_verified")
-      .eq("id", creatorId)
-      .maybeSingle(),
-    supabase
-      .from("community_member_profiles")
-      .select("account_name,display_name")
-      .eq("user_id", creatorId)
-      .maybeSingle(),
-  ]);
+  const { data: publicProfileData, error: profileError } = await supabase.rpc(
+    "get_public_creator_channel_profile",
+    { p_creator_id: creatorId },
+  );
+  const profile = publicProfileData && typeof publicProfileData === "object"
+    ? publicProfileData as {
+        id: string;
+        full_name: string | null;
+        avatar_url: string | null;
+        profile_banner_url: string | null;
+        profile_bio: string | null;
+        creator_rating_avg: number | string | null;
+        creator_rating_count: number | string | null;
+        creator_is_verified: boolean | null;
+        account_name: string | null;
+        display_name: string | null;
+      }
+    : null;
 
   if (profileError || !profile) notFound();
 
-  const displayName = profile.full_name?.trim() || communityProfile?.display_name?.trim() || "Profesor PeakScore";
-  const accountName = communityProfile?.account_name?.trim().replace(/^@+/, "");
+  const displayName = profile.full_name?.trim() || profile.display_name?.trim() || "Profesor PeakScore";
+  const accountName = profile.account_name?.trim().replace(/^@+/, "");
   const ratingAverage = Number(profile.creator_rating_avg ?? 0);
   const ratingCount = Number(profile.creator_rating_count ?? 0);
   const isVerified = Boolean(profile.creator_is_verified);

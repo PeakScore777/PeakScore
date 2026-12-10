@@ -120,7 +120,6 @@ export default function PremiumCreatorContentGate({
         }
         .ps-premium-gold-outline {
           position: relative;
-          isolation: isolate;
           border: 2px solid #d9ae39;
           box-shadow: inset 0 0 0 1px rgba(255,241,175,.22), 0 0 10px rgba(232,184,56,.12);
         }
@@ -128,27 +127,15 @@ export default function PremiumCreatorContentGate({
           content: "";
           position: absolute;
           inset: -2px;
-          z-index: -1;
+          padding: 2px;
           border-radius: inherit;
           pointer-events: none;
-          background: linear-gradient(112deg, transparent 20%, rgba(255,255,255,.08) 34%, rgba(255,248,204,.95) 40%, rgba(255,255,255,.18) 46%, transparent 60%);
+          background: linear-gradient(112deg, transparent 20%, rgba(255,255,255,.08) 34%, rgba(255,248,204,.98) 40%, rgba(255,255,255,.18) 46%, transparent 60%);
           background-size: 240% 100%;
-          animation: ps-premium-gold-sheen 3.4s linear infinite;
-        }
-        .ps-premium-pill {
-          position: relative;
-          isolation: isolate;
-          overflow: hidden;
-        }
-        .ps-premium-pill::after {
-          content: "";
-          position: absolute;
-          inset: -2px;
-          z-index: -1;
-          border-radius: inherit;
-          pointer-events: none;
-          background: linear-gradient(112deg, transparent 18%, rgba(255,255,255,.06) 31%, rgba(255,250,219,.98) 38%, rgba(255,255,255,.18) 44%, transparent 58%);
-          background-size: 240% 100%;
+          -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+          -webkit-mask-composite: xor;
+          mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+          mask-composite: exclude;
           animation: ps-premium-gold-sheen 3.4s linear infinite;
         }
         .ps-premium-subject {
@@ -225,7 +212,7 @@ export default function PremiumCreatorContentGate({
         <aside className="min-w-0 space-y-5 xl:pt-2">
           <div>
             <h1 className="ps-premium-subject text-[clamp(18px,2vw,29px)] font-black uppercase leading-tight">{subject}</h1>
-            <div className="mt-3 inline-flex min-h-10 items-center rounded-full ps-premium-gold-outline ps-premium-pill bg-[#0d0c09] px-5 text-sm font-extrabold text-[#f4cc53]">
+            <div className="mt-3 inline-flex min-h-10 items-center rounded-full ps-premium-gold-outline bg-[#0d0c09] px-5 text-sm font-extrabold text-[#f4cc53]">
               Contenido Premium
             </div>
           </div>

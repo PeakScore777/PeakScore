@@ -834,7 +834,7 @@ export default function CreatorTeacherProfile({
             role="dialog"
             aria-modal="true"
             aria-labelledby="creator-premium-admin-title"
-            className="creator-premium-admin-frame relative my-auto w-full max-w-[900px] overflow-hidden rounded-[24px] border-2 border-transparent text-white"
+            className="creator-premium-admin-frame relative my-auto w-full max-w-[900px] max-h-[calc(100dvh-32px)] overflow-hidden rounded-[24px] border-2 border-transparent text-white"
             onClick={(event) => event.stopPropagation()}
           >
             <header className="flex items-start justify-between gap-4 border-b border-[#4e4020] px-5 py-4 sm:px-6">
@@ -862,12 +862,12 @@ export default function CreatorTeacherProfile({
               ))}
             </div>
 
-            <div className="max-h-[min(66dvh,620px)] overflow-y-auto px-4 py-4 sm:px-6 sm:py-5">
+            <div className="max-h-[min(66dvh,620px)] min-w-0 overflow-y-auto overflow-x-clip px-4 py-4 sm:px-6 sm:py-5">
               {premiumAdminTab === "price" && (
                 <div>
                   <div className="grid gap-4 md:grid-cols-[1fr_230px]">
                     <div>
-                      <h3 className="text-sm font-extrabold">Precio mensual (COP)</h3>
+                      <h3 className="relative -top-5 text-sm font-extrabold">Precio mensual (COP)</h3>
                       <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
                         {PREMIUM_PRICE_OPTIONS.map((option) => {
                           const selected = Number(premiumPriceDraft) === option.value;
@@ -882,10 +882,12 @@ export default function CreatorTeacherProfile({
                                 ? "#b65bea"
                                 : "#a65bfa";
                           const tierLetterStyle = {
-                            ...PREMIUM_YOLANDA_STYLE,
+                            fontFamily: "var(--font-name-jellybean), Chicle, cursive",
+                            fontWeight: 400,
                             color: "#fff",
-                            WebkitTextStroke: `0.8px ${tierAccent}`,
-                            textShadow: `0 0 5px ${tierAccent}, 0 0 12px ${tierAccent}88`,
+                            WebkitTextStroke: `0.65px ${tierAccent}`,
+                            textShadow: "none",
+                            letterSpacing: "0.01em",
                           };
                           const borderStyle = option.tone === "basic"
                             ? { backgroundImage: "linear-gradient(#080b09,#080b09), linear-gradient(135deg,#baffd2,#20d876,#087b40)" }
@@ -905,7 +907,7 @@ export default function CreatorTeacherProfile({
                               onClick={() => available && setPremiumPriceDraft(String(option.value))}
                               className={`creator-premium-tier-card relative flex min-h-[118px] flex-col items-center justify-center rounded-xl border border-transparent p-2 text-center transition ${
                                 selected
-                                  ? "scale-[1.015] shadow-[0_0_18px_rgba(255,212,68,.18)]"
+                                  ? "scale-[1.015]"
                                   : "hover:-translate-y-0.5"
                               } ${!available ? "cursor-not-allowed opacity-30 grayscale" : "cursor-pointer"} ${option.tone === "specialized" ? "creator-premium-specialized-border" : ""}`}
                               style={{
@@ -917,7 +919,7 @@ export default function CreatorTeacherProfile({
                             >
                               {recommended && (
                                 <span
-                                  className="absolute -top-3 rounded-full border border-[#a7ffc5] bg-[#168a49] px-3 py-1 text-[11px] font-black leading-none text-white shadow-[0_0_16px_rgba(51,238,125,.55)] sm:text-xs"
+                                  className="absolute -top-3 rounded-full border border-[#a7ffc5] bg-[#168a49] px-3 py-1 text-[11px] font-black leading-none text-white sm:text-xs"
                                   style={PREMIUM_YOLANDA_STYLE}
                                 >
                                   Recomendado
@@ -1047,7 +1049,7 @@ export default function CreatorTeacherProfile({
             }
             .creator-premium-specialized-border {
               background-size: 100% 100%, 240% 240% !important;
-              animation: creatorPremiumChromaShift 4s linear infinite, creatorPremiumChromaGlow 3.8s ease-in-out infinite;
+              animation: creatorPremiumChromaShift 4s linear infinite;
             }
             .creator-premium-catalog-price {
               color: transparent !important;
@@ -1059,10 +1061,11 @@ export default function CreatorTeacherProfile({
               filter: drop-shadow(0 0 6px rgba(95,232,160,.4));
             }
             .creator-premium-yolanda-type {
-              font-family: "Arial Rounded MT Bold", "Arial Black", "Trebuchet MS", ui-rounded, system-ui, sans-serif;
-              font-weight: 1000;
-              letter-spacing: -.045em;
+              font-family: var(--font-name-jellybean), "Chicle", cursive;
+              font-weight: 400;
+              letter-spacing: .01em;
               paint-order: stroke fill;
+              text-shadow: none !important;
             }
             .creator-premium-range-glow {
               color: #ffd34d !important;

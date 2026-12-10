@@ -78,13 +78,32 @@ const MATERIALS_PER_SECTION = 50;
 function MaterialCarousel({
   label,
   items,
+  legacyItems,
+  itemStatus,
+  onOpenLegacy,
+  openingFileId,
+  menuOpenFor,
+  onToggleMenu,
+  onEdit,
+  onSecurity,
+  onDelete,
 }: {
   label: string;
   items: MaterialCard[];
+  legacyItems: LegacyDriveDocument[];
+  itemStatus: "Gratis" | "Premium";
+  onOpenLegacy: (item: LegacyDriveDocument) => void;
+  openingFileId: string | null;
+  menuOpenFor: string | null;
+  onToggleMenu: (itemId: string) => void;
+  onEdit: (item: LegacyDriveDocument) => void;
+  onSecurity: (item: LegacyDriveDocument) => void;
+  onDelete: (item: LegacyDriveDocument) => void;
 }) {
   const viewportRef = useRef<HTMLDivElement>(null);
   const [canGoBack, setCanGoBack] = useState(false);
   const [canGoForward, setCanGoForward] = useState(false);
+  const totalItems = items.length + legacyItems.length;
 
   const updateArrows = useCallback(() => {
     const viewport = viewportRef.current;
@@ -104,7 +123,7 @@ function MaterialCarousel({
       viewport.removeEventListener("scroll", updateArrows);
       observer.disconnect();
     };
-  }, [items.length, updateArrows]);
+  }, [totalItems, updateArrows]);
 
   const scroll = (direction: -1 | 1) => {
     const viewport = viewportRef.current;
@@ -116,7 +135,7 @@ function MaterialCarousel({
     <section aria-label={label} className="space-y-4">
       <div className="flex items-center justify-between gap-3">
         <h2 className="text-base font-extrabold text-[#eef2ee]">{label}</h2>
-        {items.length > 0 && (
+        {totalItems > 0 && (
           <div className="flex items-center gap-2">
             <button
               type="button"
@@ -140,51 +159,65 @@ function MaterialCarousel({
         )}
       </div>
 
-      {items.length > 0 && (
-      <div
-        ref={viewportRef}
-        className="flex gap-3 overflow-x-auto scroll-smooth pb-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
-      >
-        {items.map((item) => {
-          const extension = item.original_filename.split(".").pop()?.trim().toUpperCase().slice(0, 5) || "ARCHIVO";
-          return (
-            <Link
-              key={item.id}
-              href={`/explorador/${item.id}`}
-              prefetch={false}
-              className="group block w-[calc((100%_-_12px)_/_2)] min-w-[150px] shrink-0 snap-start sm:w-[calc((100%_-_24px)_/_3)] lg:w-[calc((100%_-_36px)_/_4)] xl:w-[calc((100%_-_48px)_/_5)]"
-            >
-              <div className="relative flex aspect-[4/3] w-full items-center justify-center overflow-hidden rounded-2xl border border-[#303030] bg-[#111111] transition group-hover:border-[#5a5a5a] group-hover:bg-[#171717]">
-                {item.previewUrl && item.mime_type === "application/pdf" ? (
-                  <CreatorPdfThumbnail
-                    cacheKey={"creator-content:" + item.id}
-                    url={item.previewUrl}
-                    title={item.title}
-                    className="absolute inset-0"
-                  />
-                ) : (
-                  <div className="flex flex-col items-center justify-center gap-3">
-                    <span className="flex size-14 items-center justify-center rounded-xl border border-[#383838] bg-[#202020] text-[#e7e7e7]">
-                      <FileText className="h-7 w-7" strokeWidth={1.7} />
-                    </span>
-                    <span className="rounded-md border border-[#444444] bg-[#202020] px-2.5 py-1 text-[9px] font-black tracking-[.12em] text-[#d9ded9]">
-                      {extension}
-                    </span>
-                  </div>
-                )}
-              </div>
-              <div className="mt-2 min-w-0 px-0.5">
-                <h3 className="truncate text-[12px] font-bold text-[#eef2ee] group-hover:text-white" title={item.title}>
-                  {item.title}
-                </h3>
-                <p className="mt-1 truncate text-[10px] text-[#8d968f]">
-                  {item.subject} · {item.material_type}
-                </p>
-              </div>
-            </Link>
-          );
-        })}
-      </div>
+      {totalItems > 0 && (
+        <div
+          ref={viewportRef}
+          className="flex flex-nowrap items-start gap-3 overflow-x-auto scroll-smooth pb-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+        >
+          {items.map((item) => {
+            const extension = item.original_filename.split(".").pop()?.trim().toUpperCase().slice(0, 5) || "ARCHIVO";
+            return (
+              <Link
+                key={"published:" + item.id}
+                href={`/explorador/${item.id}`}
+                prefetch={false}
+                className="group block w-[calc((100%_-_12px)_/_2)] min-w-[150px] shrink-0 snap-start sm:w-[calc((100%_-_24px)_/_3)] lg:w-[calc((100%_-_36px)_/_4)] xl:w-[calc((100%_-_48px)_/_5)]"
+              >
+                <div className="relative flex aspect-[4/3] w-full items-center justify-center overflow-hidden rounded-2xl border border-[#303030] bg-[#111111] transition group-hover:border-[#5a5a5a] group-hover:bg-[#171717]">
+                  {item.previewUrl && item.mime_type === "application/pdf" ? (
+                    <CreatorPdfThumbnail
+                      cacheKey={"creator-content:" + item.id}
+                      url={item.previewUrl}
+                      title={item.title}
+                      className="absolute inset-0"
+                    />
+                  ) : (
+                    <div className="flex flex-col items-center justify-center gap-3">
+                      <span className="flex size-14 items-center justify-center rounded-xl border border-[#383838] bg-[#202020] text-[#e7e7e7]">
+                        <FileText className="h-7 w-7" strokeWidth={1.7} />
+                      </span>
+                      <span className="rounded-md border border-[#444444] bg-[#202020] px-2.5 py-1 text-[9px] font-black tracking-[.12em] text-[#d9ded9]">
+                        {extension}
+                      </span>
+                    </div>
+                  )}
+                </div>
+                <div className="mt-2 min-w-0 px-0.5">
+                  <h3 className="truncate text-[12px] font-bold text-[#eef2ee] group-hover:text-white" title={item.title}>
+                    {item.title}
+                  </h3>
+                  <p className="mt-1 truncate text-[10px] text-[#8d968f]">
+                    {item.subject} · {item.material_type}
+                  </p>
+                </div>
+              </Link>
+            );
+          })}
+          {legacyItems.map((item) => (
+            <LegacyDriveDocumentCard
+              key={"drive:" + item.id}
+              item={item}
+              itemStatus={itemStatus}
+              onOpen={onOpenLegacy}
+              openingFileId={openingFileId}
+              menuOpenFor={menuOpenFor}
+              onToggleMenu={onToggleMenu}
+              onEdit={onEdit}
+              onSecurity={onSecurity}
+              onDelete={onDelete}
+            />
+          ))}
+        </div>
       )}
     </section>
   );
@@ -196,6 +229,76 @@ function formatFileSize(value: number | string) {
   return bytes < 1024 * 1024
     ? `${Math.round(bytes / 1024)} KB`
     : `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+}
+
+function LegacyDriveDocumentCard({
+  item,
+  itemStatus,
+  onOpen,
+  openingFileId,
+  menuOpenFor,
+  onToggleMenu,
+  onEdit,
+  onSecurity,
+  onDelete,
+}: {
+  item: LegacyDriveDocument;
+  itemStatus: "Pendiente" | "Gratis" | "Premium";
+  onOpen: (item: LegacyDriveDocument) => void;
+  openingFileId: string | null;
+  menuOpenFor: string | null;
+  onToggleMenu: (itemId: string) => void;
+  onEdit: (item: LegacyDriveDocument) => void;
+  onSecurity: (item: LegacyDriveDocument) => void;
+  onDelete: (item: LegacyDriveDocument) => void;
+}) {
+  const size = formatFileSize(item.file_size_bytes);
+
+  return (
+    <article className="group relative w-[calc((100%_-_12px)_/_2)] min-w-[150px] shrink-0 snap-start overflow-hidden rounded-2xl border border-[#303030] bg-[#111111] transition hover:border-[#555555] sm:w-[calc((100%_-_24px)_/_3)] lg:w-[calc((100%_-_36px)_/_4)] xl:w-[calc((100%_-_48px)_/_5)]">
+      <button type="button" onClick={() => onOpen(item)} disabled={openingFileId === item.id} className="relative flex aspect-[4/3] w-full flex-col items-center justify-center gap-3 bg-[#242424] transition group-hover:bg-[#292929] disabled:cursor-wait">
+        <span className="absolute left-3 top-3 z-10 rounded-md bg-[#111111] px-2 py-1 text-[9px] font-black tracking-[.12em] text-[#e5e5e5]">PDF</span>
+        <CreatorPdfThumbnail
+          cacheKey={"creator-drive:" + item.id}
+          url={"/api/creator/drive/" + encodeURIComponent(item.id)}
+          title={item.original_filename}
+          className="absolute inset-0"
+        />
+        {openingFileId === item.id && (
+          <span className="absolute bottom-3 right-3 z-10 rounded-md bg-black/75 px-2 py-1 text-[10px] font-semibold text-white">Abriendo...</span>
+        )}
+      </button>
+      <div className="absolute right-3 top-3 z-30">
+        <button
+          type="button"
+          onClick={() => onToggleMenu(item.id)}
+          aria-label={`Opciones de ${item.original_filename}`}
+          aria-haspopup="menu"
+          aria-expanded={menuOpenFor === item.id}
+          className="flex size-8 items-center justify-center rounded-full border border-[#454545] bg-[#151515]/95 text-[#dedede] shadow-lg transition hover:bg-[#303030] hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#888888]"
+        >
+          <MoreVertical className="h-5 w-5" />
+        </button>
+        {menuOpenFor === item.id && (
+          <div role="menu" className="absolute right-0 top-10 z-40 min-w-[150px] overflow-hidden rounded-xl border border-[#3b3b3b] bg-[#171717] p-1.5 shadow-[0_12px_36px_rgba(0,0,0,0.65)]">
+            <button type="button" role="menuitem" onClick={() => onEdit(item)} className="flex w-full items-center rounded-lg px-3 py-2.5 text-left text-xs font-semibold text-[#eeeeee] transition hover:bg-[#2b2b2b]">Editar</button>
+            <button type="button" role="menuitem" onClick={() => onSecurity(item)} className="flex w-full items-center rounded-lg px-3 py-2.5 text-left text-xs font-semibold text-[#eeeeee] transition hover:bg-[#2b2b2b]">Seguridad</button>
+            <button type="button" role="menuitem" onClick={() => onDelete(item)} className="flex w-full items-center rounded-lg px-3 py-2.5 text-left text-xs font-semibold text-[#e58b8b] transition hover:bg-[#392020] hover:text-[#ffb1b1]">Eliminar</button>
+          </div>
+        )}
+      </div>
+      <div className="flex min-h-[66px] items-center gap-2 border-t border-[#303030] px-3 py-2.5">
+        <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-[#df4e55] text-[8px] font-black text-white">PDF</span>
+        <div className="min-w-0 flex-1">
+          <p className="truncate text-[11px] font-bold text-[#eef2ee]" title={item.original_filename}>{item.original_filename}</p>
+          <p className="mt-1 text-[10px] text-[#8d968f]">{size ? size + " · " : ""}{itemStatus}</p>
+        </div>
+        <button type="button" onClick={() => onOpen(item)} disabled={openingFileId === item.id} aria-label={`Abrir ${item.original_filename}`} title="Abrir PDF" className="flex size-8 shrink-0 items-center justify-center rounded-lg text-[#aeb6af] transition hover:bg-[#292929] hover:text-white disabled:opacity-40">
+          <Download className="h-4 w-4" />
+        </button>
+      </div>
+    </article>
+  );
 }
 
 function LegacyDocumentsCarousel({
@@ -268,75 +371,20 @@ function LegacyDocumentsCarousel({
         </div>
       </div>
       <div ref={viewportRef} className="flex gap-3 overflow-x-auto scroll-smooth pb-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-        {items.map((item) => {
-          const size = formatFileSize(item.file_size_bytes);
-          return (
-            <article key={item.id} className="group relative w-[calc((100%_-_12px)_/_2)] min-w-[150px] shrink-0 snap-start overflow-hidden rounded-2xl border border-[#303030] bg-[#111111] transition hover:border-[#555555] sm:w-[calc((100%_-_24px)_/_3)] lg:w-[calc((100%_-_36px)_/_4)] xl:w-[calc((100%_-_48px)_/_5)]">
-              <button type="button" onClick={() => onOpen(item)} disabled={openingFileId === item.id} className="relative flex aspect-[4/3] w-full flex-col items-center justify-center gap-3 bg-[#242424] transition group-hover:bg-[#292929] disabled:cursor-wait">
-                <span className="absolute left-3 top-3 z-10 rounded-md bg-[#111111] px-2 py-1 text-[9px] font-black tracking-[.12em] text-[#e5e5e5]">PDF</span>
-                <CreatorPdfThumbnail
-                  cacheKey={"creator-drive:" + item.id}
-                  url={"/api/creator/drive/" + encodeURIComponent(item.id)}
-                  title={item.original_filename}
-                  className="absolute inset-0"
-                />
-                {openingFileId === item.id && (
-                  <span className="absolute bottom-3 right-3 z-10 rounded-md bg-black/75 px-2 py-1 text-[10px] font-semibold text-white">Abriendo...</span>
-                )}
-              </button>
-              <div className="absolute right-3 top-3 z-30">
-                <button
-                  type="button"
-                  onClick={() => onToggleMenu(item.id)}
-                  aria-label={`Opciones de ${item.original_filename}`}
-                  aria-haspopup="menu"
-                  aria-expanded={menuOpenFor === item.id}
-                  className="flex size-8 items-center justify-center rounded-full border border-[#454545] bg-[#151515]/95 text-[#dedede] shadow-lg transition hover:bg-[#303030] hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#888888]"
-                >
-                  <MoreVertical className="h-5 w-5" />
-                </button>
-                {menuOpenFor === item.id && (
-                  <div role="menu" className="absolute right-0 top-10 z-40 min-w-[150px] overflow-hidden rounded-xl border border-[#3b3b3b] bg-[#171717] p-1.5 shadow-[0_12px_36px_rgba(0,0,0,0.65)]">
-                    <button
-                      type="button"
-                      role="menuitem"
-                      onClick={() => onEdit(item)}
-                      className="flex w-full items-center rounded-lg px-3 py-2.5 text-left text-xs font-semibold text-[#eeeeee] transition hover:bg-[#2b2b2b]"
-                    >
-                      Editar
-                    </button>
-                    <button
-                      type="button"
-                      role="menuitem"
-                      onClick={() => onSecurity(item)}
-                      className="flex w-full items-center rounded-lg px-3 py-2.5 text-left text-xs font-semibold text-[#eeeeee] transition hover:bg-[#2b2b2b]"
-                    >
-                      Seguridad
-                    </button>
-                    <button
-                      type="button"
-                      role="menuitem"
-                      onClick={() => onDelete(item)}
-                      className="flex w-full items-center rounded-lg px-3 py-2.5 text-left text-xs font-semibold text-[#e58b8b] transition hover:bg-[#392020] hover:text-[#ffb1b1]"
-                    >
-                      Eliminar
-                    </button>
-                  </div>
-                )}
-              </div>
-              <div className="flex min-h-[66px] items-center gap-2 border-t border-[#303030] px-3 py-2.5">
-                <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-[#df4e55] text-[8px] font-black text-white">PDF</span>
-                <div className="min-w-0 flex-1">
-                  <p className="truncate text-[11px] font-bold text-[#eef2ee]" title={item.original_filename}>{item.original_filename}</p>
-                  <p className="mt-1 text-[10px] text-[#8d968f]">{size ? size + " · " : ""}{itemStatus}</p>
-                </div>
-                <button type="button" onClick={() => onOpen(item)} disabled={openingFileId === item.id} aria-label={`Abrir ${item.original_filename}`} title="Abrir PDF" className="flex size-8 shrink-0 items-center justify-center rounded-lg text-[#aeb6af] transition hover:bg-[#292929] hover:text-white disabled:opacity-40">
-                  <Download className="h-4 w-4" />
-                </button>
-              </div>
-            </article>
-          );
-        })}
+        {items.map((item) => (
+          <LegacyDriveDocumentCard
+            key={item.id}
+            item={item}
+            itemStatus={itemStatus}
+            onOpen={onOpen}
+            openingFileId={openingFileId}
+            menuOpenFor={menuOpenFor}
+            onToggleMenu={onToggleMenu}
+            onEdit={onEdit}
+            onSecurity={onSecurity}
+            onDelete={onDelete}
+          />
+        ))}
       </div>
     </section>
   );
@@ -742,14 +790,13 @@ export default function CreatorChannelMaterialLibrary({
                 onDelete={(item) => { setMenuOpenFor(null); setDeleteTarget(item); }}
               />
             )}
-            {freeMaterials.length > 0 && <MaterialCarousel label="Gratuitos" items={freeMaterials} />}
-            {driveDocumentsByAccess.all_students.length > 0 && (
-              <LegacyDocumentsCarousel
-                items={driveDocumentsByAccess.all_students}
-                showHeading={freeMaterials.length === 0}
+            {(freeMaterials.length > 0 || driveDocumentsByAccess.all_students.length > 0) && (
+              <MaterialCarousel
                 label="Gratuitos"
+                items={freeMaterials}
+                legacyItems={driveDocumentsByAccess.all_students}
                 itemStatus="Gratis"
-                onOpen={openLegacyDocument}
+                onOpenLegacy={openLegacyDocument}
                 openingFileId={openingFileId}
                 menuOpenFor={menuOpenFor}
                 onToggleMenu={toggleLegacyMenu}
@@ -758,14 +805,13 @@ export default function CreatorChannelMaterialLibrary({
                 onDelete={(item) => { setMenuOpenFor(null); setDeleteTarget(item); }}
               />
             )}
-            {premiumMaterials.length > 0 && <MaterialCarousel label="Premium" items={premiumMaterials} />}
-            {driveDocumentsByAccess.paid_students.length > 0 && (
-              <LegacyDocumentsCarousel
-                items={driveDocumentsByAccess.paid_students}
-                showHeading={premiumMaterials.length === 0}
+            {(premiumMaterials.length > 0 || driveDocumentsByAccess.paid_students.length > 0) && (
+              <MaterialCarousel
                 label="Premium"
+                items={premiumMaterials}
+                legacyItems={driveDocumentsByAccess.paid_students}
                 itemStatus="Premium"
-                onOpen={openLegacyDocument}
+                onOpenLegacy={openLegacyDocument}
                 openingFileId={openingFileId}
                 menuOpenFor={menuOpenFor}
                 onToggleMenu={toggleLegacyMenu}

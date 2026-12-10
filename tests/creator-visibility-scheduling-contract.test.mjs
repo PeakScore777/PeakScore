@@ -5,7 +5,7 @@ import testCase from "node:test";
 const root = new URL("../", import.meta.url);
 const read = (path) => readFile(new URL(path, root), "utf8");
 
-const [wizard, migration, cronMigration, explorer, detailPage, detailView, creatorHome, priceBandMigration] = await Promise.all([
+const [wizard, migration, cronMigration, explorer, detailPage, detailView, creatorHome, priceBandMigration, publicationEditor, accessEditorMigration] = await Promise.all([
   read("components/creator/CreatorCourseWizard.tsx"),
   read("supabase/migrations/20261208153334_creator_visibility_and_scheduling.sql"),
   read("supabase/migrations/20261208154236_creator_supabase_cron.sql"),
@@ -14,6 +14,8 @@ const [wizard, migration, cronMigration, explorer, detailPage, detailView, creat
   read("components/aprender/PublishedCreatorContent.tsx"),
   read("components/creator/CreatorStudioHome.tsx"),
   read("supabase/migrations/20261208130000_creator_premium_price_band_optional.sql"),
+  read("components/creator/CreatorPublicationEditor.tsx"),
+  read("supabase/migrations/20261210100000_creator_publication_access_editor.sql"),
 ]);
 
 testCase("visibility and student access are independent selections", () => {
@@ -66,6 +68,22 @@ testCase("student access options use the visibility-row pattern with a visible P
   assert.match(wizard, /backgroundImage: "linear-gradient\(#fbfbfa, #fbfbfa\) padding-box/);
   assert.match(wizard, /creator-premium-word/);
   assert.match(wizard, /peakscore-premium-border-shift/);
+});
+
+testCase("publication editor changes Gratis and Premium through an owner-checked RPC", () => {
+  assert.match(publicationEditor, /role="radiogroup" aria-label="Acceso para estudiantes"/);
+  assert.match(publicationEditor, /aria-checked=\{accessType === "free"\}/);
+  assert.match(publicationEditor, /aria-checked=\{accessType === "premium"\}/);
+  assert.match(publicationEditor, /bg-\[#050505\]/);
+  assert.match(publicationEditor, /backgroundColor: "#fbfbfa"/);
+  assert.match(publicationEditor, /creator-premium-word/);
+  assert.match(publicationEditor, /supabase\.rpc\("update_creator_publication_details"/);
+  assert.match(accessEditorMigration, /create or replace function private\.update_creator_publication_details/);
+  assert.match(accessEditorMigration, /c\.owner_id = v_user/);
+  assert.match(accessEditorMigration, /v_next_status := 'pending_review'/);
+  assert.match(accessEditorMigration, /v_next_status := 'published'/);
+  assert.match(accessEditorMigration, /revoke all on function public\.update_creator_publication_details/);
+  assert.doesNotMatch(accessEditorMigration, /grant update\s*\([^)]*access_type/i);
 });
 
 testCase("YouTube-style scheduling uses a compact date calendar, direct time input and Bogota timezone", () => {

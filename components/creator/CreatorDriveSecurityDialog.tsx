@@ -133,7 +133,7 @@ export default function CreatorDriveSecurityDialog({
                   </span>
                   <span className="min-w-0 flex-1">
                     <span className="block text-[13px] font-semibold text-[#f0f2f0]">{option.label}</span>
-                    <span className="mt-1 block text-[11px] leading-4 text-[#969f98]">{option.value === "professor_only" ? `Nadie más puede abrir ${resourcePhrase}.` : option.detail}</span>
+                    <span className="mt-1 block text-[11px] leading-4 text-[#969f98]">{resourceType === "document" && option.value === "all_students" ? "Cualquier estudiante que pueda acceder al documento." : option.detail}</span>
                   </span>
                   {downloadPolicy === option.value && <Check className="mt-0.5 h-4 w-4 shrink-0 text-[#8bb8e8]" />}
                 </button>

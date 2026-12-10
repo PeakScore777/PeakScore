@@ -13,6 +13,7 @@ import {
   Library,
   Search,
   SlidersHorizontal,
+  Trash2,
   Video,
   X,
 } from "lucide-react";
@@ -126,6 +127,9 @@ export default function CreatorChannelContent({ initialFilter = "all" }: { initi
   const [newestFirst, setNewestFirst] = useState(true);
   const [page, setPage] = useState(0);
   const [pageSize, setPageSize] = useState(30);
+  const [deleteTarget, setDeleteTarget] = useState<CreatorContentRow | null>(null);
+  const [deletingContentId, setDeletingContentId] = useState<string | null>(null);
+  const [deleteError, setDeleteError] = useState("");
 
   const loadContents = useCallback(async () => {
     if (initialFilter === "material") {
@@ -197,6 +201,70 @@ export default function CreatorChannelContent({ initialFilter = "all" }: { initi
     })));
     setLoading(false);
   }, [initialFilter]);
+
+  async function confirmDeleteContent() {
+    if (!deleteTarget || deletingContentId) return;
+    const target = deleteTarget;
+    setDeletingContentId(target.id);
+    setDeleteError("");
+
+    try {
+      const { data: userData, error: userError } = await supabase.auth.getUser();
+      if (userError || !userData.user) {
+        throw new Error("Tu sesión no está disponible. Inicia sesión nuevamente.");
+      }
+
+      const { data: assets, error: assetsError } = await supabase
+        .from("creator_content_assets")
+        .select("bucket_id,object_path,upload_status")
+        .eq("content_id", target.id)
+        .eq("owner_id", userData.user.id);
+
+      if (assetsError) throw new Error("No se pudieron preparar los archivos para eliminar el vídeo.");
+
+      // Storage objects must be removed while their asset rows still exist,
+      // because the owner's Storage delete policy validates against those rows.
+      const pathsByBucket = new Map<string, string[]>();
+      for (const asset of assets ?? []) {
+        if (asset.upload_status !== "uploaded" || !asset.object_path) continue;
+        const paths = pathsByBucket.get(asset.bucket_id) ?? [];
+        paths.push(asset.object_path);
+        pathsByBucket.set(asset.bucket_id, paths);
+      }
+
+      for (const [bucketId, paths] of pathsByBucket) {
+        for (let index = 0; index < paths.length; index += 100) {
+          const { error: storageError } = await supabase.storage
+            .from(bucketId)
+            .remove(paths.slice(index, index + 100));
+          if (storageError) {
+            throw new Error("No se pudieron retirar todos los archivos del vídeo. No se eliminó la publicación.");
+          }
+        }
+      }
+
+      const { data, error } = await supabase.rpc("delete_creator_content", {
+        p_content_id: target.id,
+      });
+      if (error) throw new Error("No se pudo eliminar el vídeo. Inténtalo nuevamente.");
+
+      const result = data as { deleted?: boolean } | null;
+      if (!result?.deleted) {
+        throw new Error("No se pudo confirmar la eliminación del vídeo.");
+      }
+
+      setContents((current) => current.filter((item) => item.id !== target.id));
+      if (pageItems.length === 1 && safePage > 0) {
+        setPage((current) => Math.max(0, current - 1));
+      }
+      setDeleteTarget(null);
+      setDeleteError("");
+    } catch (error) {
+      setDeleteError(error instanceof Error ? error.message : "No se pudo eliminar el vídeo.");
+    } finally {
+      setDeletingContentId(null);
+    }
+  }
 
   useEffect(() => {
     const frame = window.requestAnimationFrame(() => {
@@ -403,19 +471,20 @@ export default function CreatorChannelContent({ initialFilter = "all" }: { initi
             {filter !== "material" && (
               <div className="mt-1 overflow-x-auto">
               <div className="min-w-[940px]">
-                <div className="grid grid-cols-[minmax(340px,2.1fr)_135px_180px_145px_130px_120px] items-center gap-4 border-b border-[#343937] px-4 py-3 text-[10px] font-semibold text-[#a5ada7]">
+                <div className="grid grid-cols-[minmax(340px,2.1fr)_135px_180px_145px_130px_120px_48px] items-center gap-4 border-b border-[#343937] px-4 py-3 text-[10px] font-semibold text-[#a5ada7]">
                   <span>Contenido</span>
                   <span>Formato</span>
                   <span>Asignatura</span>
                   <span>Estado</span>
                   <span>Fecha</span>
                   <span>Acceso</span>
+                  <span>Acciones</span>
                 </div>
 
                 {loading ? (
                   <div className="divide-y divide-[#282d29]" aria-live="polite" aria-label="Cargando contenido">
                     {[0, 1, 2, 3].map((item) => (
-                      <div key={item} className="grid grid-cols-[minmax(340px,2.1fr)_135px_180px_145px_130px_120px] items-center gap-4 px-4 py-4">
+                      <div key={item} className="grid grid-cols-[minmax(340px,2.1fr)_135px_180px_145px_130px_120px_48px] items-center gap-4 px-4 py-4">
                         <div className="flex items-center gap-4">
                           <div className="h-[66px] w-[116px] animate-pulse rounded-md bg-[#252a26]" />
                           <div className="flex-1 space-y-2">
@@ -423,7 +492,7 @@ export default function CreatorChannelContent({ initialFilter = "all" }: { initi
                             <div className="h-2.5 w-1/4 animate-pulse rounded bg-[#202421]" />
                           </div>
                         </div>
-                        {[0, 1, 2, 3, 4].map((cell) => <div key={cell} className="h-3 w-3/4 animate-pulse rounded bg-[#252a26]" />)}
+                        {[0, 1, 2, 3, 4, 5].map((cell) => <div key={cell} className="h-3 w-3/4 animate-pulse rounded bg-[#252a26]" />)}
                       </div>
                     ))}
                   </div>
@@ -456,7 +525,7 @@ export default function CreatorChannelContent({ initialFilter = "all" }: { initi
                 ) : (
                   <div className="divide-y divide-[#2b302c]">
                     {pageItems.map((item) => (
-                      <article key={item.id} className="grid grid-cols-[minmax(340px,2.1fr)_135px_180px_145px_130px_120px] items-center gap-4 px-4 py-3.5 transition-colors hover:bg-[#181b19]">
+                      <article key={item.id} className="grid grid-cols-[minmax(340px,2.1fr)_135px_180px_145px_130px_120px_48px] items-center gap-4 px-4 py-3.5 transition-colors hover:bg-[#181b19]">
                         <div className="flex min-w-0 items-center gap-4">
                           <div className="h-[66px] w-[116px] shrink-0 overflow-hidden rounded-md bg-[#242925]">
                             <ContentThumbnail item={item} />
@@ -476,6 +545,18 @@ export default function CreatorChannelContent({ initialFilter = "all" }: { initi
                         <span className={"inline-flex w-fit rounded-full border px-2.5 py-1 text-[10px] font-semibold " + statusClass(item.publication_status)}>{statusLabel(item.publication_status)}</span>
                         <span className="text-[11px] text-[#b6beb8]">{formatDate(item.published_at ?? item.created_at)}</span>
                         <span className="text-[11px] text-[#c4cbc5]">{item.access_type === "premium" ? "Premium" : "Gratis"}</span>
+                        {item.content_type === "course" ? (
+                          <button
+                            type="button"
+                            onClick={() => { setDeleteTarget(item); setDeleteError(""); }}
+                            disabled={Boolean(deletingContentId)}
+                            aria-label={"Eliminar vídeo " + item.title}
+                            title="Eliminar vídeo"
+                            className="inline-flex h-9 w-9 items-center justify-center rounded-lg text-[#9d9d9d] transition-colors hover:bg-[#342020] hover:text-[#f08b8b] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#9a5555] disabled:cursor-wait disabled:opacity-40"
+                          >
+                            <Trash2 className="h-4 w-4" strokeWidth={1.8} />
+                          </button>
+                        ) : <span aria-hidden="true" className="h-9 w-9" />}
                       </article>
                     ))}
                   </div>
@@ -509,6 +590,52 @@ export default function CreatorChannelContent({ initialFilter = "all" }: { initi
                   <button type="button" onClick={() => setPage((value) => Math.min(pageCount - 1, value + 1))} disabled={safePage >= pageCount - 1} aria-label="Página siguiente" className="rounded p-2 hover:bg-[#252a26] disabled:opacity-30"><ArrowRight className="h-3.5 w-3.5" /></button>
                   <button type="button" onClick={() => setPage(pageCount - 1)} disabled={safePage >= pageCount - 1} aria-label="Última página" className="rounded p-2 hover:bg-[#252a26] disabled:opacity-30"><ArrowRight className="h-3.5 w-3.5" /></button>
                 </div>
+              </div>
+            )}
+
+            {deleteTarget && (
+              <div
+                className="fixed inset-0 z-[120] flex items-center justify-center bg-black/75 p-4"
+                onMouseDown={(event) => {
+                  if (event.target === event.currentTarget && !deletingContentId) {
+                    setDeleteTarget(null);
+                    setDeleteError("");
+                  }
+                }}
+              >
+                <section
+                  role="alertdialog"
+                  aria-modal="true"
+                  aria-labelledby="delete-creator-video-title"
+                  className="w-full max-w-md overflow-hidden rounded-2xl border border-[#414141] bg-[#111111] shadow-[0_24px_80px_rgba(0,0,0,.75)]"
+                >
+                  <div className="px-5 py-5">
+                    <h2 id="delete-creator-video-title" className="text-base font-bold text-white">¿Eliminar este vídeo?</h2>
+                    <p className="mt-2 break-words text-sm font-semibold text-[#dedede]">{deleteTarget.title}</p>
+                    <p className="mt-2 text-xs leading-5 text-[#929292]">
+                      Se eliminará la publicación, sus capítulos y los archivos asociados. Esta acción no se puede deshacer.
+                    </p>
+                    {deleteError && <p role="alert" className="mt-3 rounded-lg border border-[#70403c] bg-[#291b1a] px-3 py-2 text-xs text-[#e7b6b1]">{deleteError}</p>}
+                  </div>
+                  <div className="flex justify-end gap-2 border-t border-[#303030] px-5 py-4">
+                    <button
+                      type="button"
+                      onClick={() => { setDeleteTarget(null); setDeleteError(""); }}
+                      disabled={Boolean(deletingContentId)}
+                      className="h-10 rounded-full border border-[#424242] px-4 text-xs font-semibold text-[#dddddd] transition hover:bg-[#242424] disabled:opacity-40"
+                    >
+                      Cancelar
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => void confirmDeleteContent()}
+                      disabled={Boolean(deletingContentId)}
+                      className="h-10 rounded-full bg-[#a63f46] px-5 text-xs font-extrabold text-white transition hover:bg-[#bc4b53] disabled:cursor-wait disabled:opacity-50"
+                    >
+                      {deletingContentId === deleteTarget.id ? "Eliminando..." : "Eliminar vídeo"}
+                    </button>
+                  </div>
+                </section>
               </div>
             )}
           </div>

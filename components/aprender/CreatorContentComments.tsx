@@ -537,10 +537,10 @@ export default function CreatorContentComments({
     // clicks restart the motion instead of leaving an already-running CSS class.
     setAnimatedReactions((current) => {
       const next = new Map(current);
-      const keys = next.get(commentId) ?? { like: 0, dislike: 0 };
+      const keys = { ...(next.get(commentId) ?? { like: 0, dislike: 0 }) };
       if (nextReaction === "like" || previous.reaction === "like") keys.like += 1;
       if (nextReaction === "dislike" || previous.reaction === "dislike") keys.dislike += 1;
-      next.set(commentId, { ...keys });
+      next.set(commentId, keys);
       return next;
     });
     reactionAnimationTimersRef.current.set(commentId, setTimeout(() => {

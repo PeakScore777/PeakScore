@@ -46,6 +46,8 @@ test("el lápiz, resaltador amarillo y borrador viven centrados junto a la naveg
   assert.match(viewer, /useState<PdfTool>\("pen"\)/);
   assert.doesNotMatch(viewer, /toolButton\("move"|<Eye\b|<Palette\b|<Pencil\b|<Highlighter\b|<Eraser\b/);
   assert.match(viewer, /flex min-w-\[180px\] flex-1 items-center justify-center gap-2[\s\S]*?<PdfPenIcon \/>[\s\S]*?<PdfHighlighterIcon \/>[\s\S]*?<PdfEraserIcon \/>/);
+  assert.match(viewer, /const penToolsLeft = Math\.max\(150, \(viewportWidth - renderedPageWidth\) \/ 2 \+ renderedPageWidth \* 0\.21\)/);
+  assert.match(viewer, /style=\{\{ left: penToolsLeft \}\}/);
   assert.match(viewer, /aria-label="Lápiz: color y tamaño"/);
   assert.match(viewer, /setPaletteOpen\(\(open\) => !open\)/);
   assert.match(viewer, /grid grid-cols-6 gap-x-3 gap-y-3/);

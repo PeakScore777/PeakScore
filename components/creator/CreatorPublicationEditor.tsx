@@ -401,7 +401,15 @@ export default function CreatorPublicationEditor({ item, onClose, onSaved }: Pro
     const { error: removeError } = await supabase.storage
       .from("creator-public-thumbnails")
       .remove(paths);
-    if (removeError) throw removeError;
+    if (removeError) {
+      // Storage may report a failed batch after processing some objects. Restore
+      // every source so the still-public publication keeps its thumbnail intact.
+      const restoreErrors = await restorePublicThumbnailCopies(publicAssets);
+      const detail = typeof removeError.message === "string" ? removeError.message : "Error de Storage";
+      throw new Error(restoreErrors.length > 0
+        ? detail + " No se pudieron restaurar todas las miniaturas públicas."
+        : detail);
+    }
     return publicAssets;
   }
 

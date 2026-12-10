@@ -395,7 +395,7 @@ function PdfDocumentCover({
       }
       void destroyLoadingTask?.();
     };
-  }, [file.id, file.mime_type]);
+  }, [file.id, file.mime_type, file.original_filename]);
 
   return (
     <button

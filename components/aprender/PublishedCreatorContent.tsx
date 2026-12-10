@@ -503,6 +503,7 @@ function CreatorClassReviewDialog({
   const [saving, setSaving] = useState(false);
   const [submitError, setSubmitError] = useState("");
   const [showRequiredBorder, setShowRequiredBorder] = useState(false);
+  const [shakeKey, setShakeKey] = useState(0);
   const suggestionsRef = useRef<HTMLTextAreaElement>(null);
 
   const hasRequiredFields = selectedRating !== null && suggestions.trim().length > 0;
@@ -546,6 +547,7 @@ function CreatorClassReviewDialog({
     if (saving) return;
     if (!hasRequiredFields) {
       setShowRequiredBorder(true);
+      setShakeKey((current) => current + 1);
       return;
     }
     // The X also saves the review when both required fields are complete.
@@ -565,9 +567,10 @@ function CreatorClassReviewDialog({
         aria-modal="true"
         aria-labelledby="creator-class-review-title"
         aria-busy={saving}
+        key={shakeKey}
         className={[
           "creator-class-review-dialog w-full max-w-[470px] rounded-[24px] border-2 bg-white px-5 py-6 text-[#171717] shadow-[0_24px_90px_rgba(0,0,0,.32)] transition-[border-color] duration-150 sm:px-7 sm:py-7",
-          showRequiredBorder ? "border-[#e5484d]" : "border-transparent",
+          showRequiredBorder ? "border-[#e5484d] creator-class-review-dialog-shake" : "border-transparent",
         ].join(" ")}
       >
         <div className="flex items-start justify-between gap-4">
@@ -588,7 +591,13 @@ function CreatorClassReviewDialog({
           </button>
         </div>
 
-        <div className="mt-6 grid grid-cols-5 gap-1 sm:gap-2" role="group" aria-label="Selecciona tu valoración">
+        <div
+          className={[
+            "mt-6 rounded-xl border-2 px-1 py-1 transition-colors duration-150",
+            showRequiredBorder && selectedRating === null ? "border-[#e5484d]" : "border-transparent",
+          ].join(" ")}
+        >
+          <div className="grid grid-cols-5 gap-1 sm:gap-2" role="group" aria-label="Selecciona tu valoración">
           {CLASS_RATINGS.map((rating, index) => {
             const selected = selectedRating === index;
             return (
@@ -617,6 +626,7 @@ function CreatorClassReviewDialog({
               </button>
             );
           })}
+          </div>
         </div>
 
         <div className="mt-6">
@@ -632,7 +642,12 @@ function CreatorClassReviewDialog({
             rows={1}
             maxLength={250}
             disabled={saving}
-            className="creator-class-review-suggestions mt-2 block min-h-[76px] w-full resize-none overflow-hidden rounded-xl border border-[#dedede] bg-white px-3.5 py-3 text-[13px] leading-5 text-[#171717] outline-none transition-[height,border-color,box-shadow] duration-150 placeholder:text-[#a0a0a0] focus:border-[#9b59d0] focus:ring-2 focus:ring-[#9b59d0]/15 disabled:opacity-70"
+            className={[
+              "creator-class-review-suggestions mt-2 block min-h-[76px] w-full resize-none overflow-hidden rounded-xl border bg-white px-3.5 py-3 text-[13px] leading-5 text-[#171717] outline-none transition-[height,border-color,box-shadow] duration-150 placeholder:text-[#a0a0a0] focus:ring-2 focus:ring-[#9b59d0]/15 disabled:opacity-70",
+              showRequiredBorder && suggestions.trim().length === 0
+                ? "border-[#e5484d] focus:border-[#e5484d]"
+                : "border-[#dedede] focus:border-[#9b59d0]",
+            ].join(" ")}
           />
         </div>
 

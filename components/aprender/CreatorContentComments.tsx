@@ -16,7 +16,82 @@ import {
 } from "lucide-react";
 import { supabase } from "@/lib/supabase/browser";
 import { ModularCubeLoader } from "@/components/loading-ui/modular-cube-loader";
-import { AnimatedNumber } from "@/components/aprender/AnimatedNumber";
+import { motion, useReducedMotion } from "framer-motion";
+
+type AnimatedNumberProps = {
+  value: number;
+  className?: string;
+};
+
+function AnimatedNumber({ value, className = "" }: AnimatedNumberProps) {
+  const reducedMotion = useReducedMotion();
+  const safeValue = Number.isFinite(value) ? Math.max(0, Math.trunc(value)) : 0;
+  const formatted = safeValue.toLocaleString("es-CO");
+  const [frame, setFrame] = useState({ previous: formatted, current: formatted, revision: 0 });
+
+  useEffect(() => {
+    setFrame((current) => current.current === formatted
+      ? current
+      : { previous: current.current, current: formatted, revision: current.revision + 1 });
+  }, [formatted]);
+
+  if (reducedMotion) {
+    return <span className={"tabular-nums " + className}>{frame.current}</span>;
+  }
+
+  const previousDigits = Array.from(frame.previous).filter((character) => /\d/.test(character)).reverse().map(Number);
+  const characters = Array.from(frame.current);
+  const previousByPosition = new Map<number, number>();
+  let digitOrdinal = 0;
+
+  for (let index = characters.length - 1; index >= 0; index -= 1) {
+    if (!/\d/.test(characters[index])) continue;
+    const nextDigit = Number(characters[index]);
+    previousByPosition.set(index, previousDigits[digitOrdinal] ?? (nextDigit + 9) % 10);
+    digitOrdinal += 1;
+  }
+
+  const previousTotal = Number(frame.previous.replace(/\D/g, "")) || 0;
+  const direction: 1 | -1 = safeValue >= previousTotal ? 1 : -1;
+  let currentDigitOrdinal = 0;
+
+  return (
+    <span className={"inline-flex items-baseline whitespace-nowrap tabular-nums " + className} aria-label={frame.current} aria-live="polite" aria-atomic="true">
+      {characters.map((character, index) => {
+        if (!/\d/.test(character)) {
+          return <span aria-hidden="true" key={"separator-" + index}>{character}</span>;
+        }
+
+        const ordinal = currentDigitOrdinal++;
+        const from = previousByPosition.get(index) ?? (Number(character) + 9) % 10;
+        const to = Number(character);
+        if (from === to) return <span aria-hidden="true" key={"static-" + index}>{character}</span>;
+
+        const distance = direction === 1 ? (to - from + 10) % 10 : (from - to + 10) % 10;
+        const steps = distance === 0 ? 0 : 10 + distance;
+        const reel = Array.from({ length: steps + 1 }, (_, step) => (from + step * direction + 20) % 10);
+
+        return (
+          <span aria-hidden="true" key={"reel-" + frame.revision + "-" + index} className="relative inline-block shrink-0 overflow-hidden align-[-0.08em]" style={{ width: "0.62em", height: "1em", lineHeight: "1em" }}>
+            <motion.span
+              initial={{ y: 0 }}
+              animate={{ y: direction === 1 ? "-" + steps + "em" : steps + "em" }}
+              transition={{ duration: 0.62 + Math.min(distance, 5) * 0.035, delay: Math.min(0.14, ordinal * 0.026), ease: [0.12, 0.82, 0.16, 1] }}
+              className="absolute left-0 top-0 flex flex-col"
+              style={{ willChange: "transform" }}
+            >
+              {reel.map((digit, reelIndex) => (
+                <span key={reelIndex} className="flex shrink-0 items-center justify-center" style={{ width: "0.62em", height: "1em", lineHeight: "1em" }}>
+                  {digit}
+                </span>
+              ))}
+            </motion.span>
+          </span>
+        );
+      })}
+    </span>
+  );
+}
 
 type CommentRow = {
   id: string;

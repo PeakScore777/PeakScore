@@ -1117,13 +1117,13 @@ export default function CreatorContentComments({
           background: #171717 !important;
         }
         @keyframes creator-count-arrive {
-          0% { transform: translateY(5px); opacity: 0; }
+          0% { transform: translateY(2px); opacity: 1; }
           100% { transform: translateY(0); opacity: 1; }
         }
         .creator-comment-reaction-icon { display:inline-flex; width:20px; height:20px; align-items:center; justify-content:center; flex:0 0 20px; }
         .creator-comment-reaction-button { background:transparent !important; border:0; outline-offset:3px; }
         .creator-comment-reaction-button:hover { background:transparent !important; }
-        .creator-count-arrive { animation:creator-count-arrive 180ms ease-out both; }
+        .creator-count-arrive { animation:creator-count-arrive 120ms ease-out both; }
         @media (prefers-reduced-motion: reduce) { .creator-count-arrive { animation:none !important; } }
       `}</style>
 

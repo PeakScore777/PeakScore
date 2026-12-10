@@ -874,20 +874,19 @@ export default function CreatorTeacherProfile({
                           const recommended = getSuggestedPremiumPrice(premiumSummary.premiumVideoCount, premiumSummary.premiumMaterialCount) === option.value;
                           // Keep all four tiers selectable while their visual styles are being reviewed. Save validation remains enforced below.
                           const available = true;
-                          const labelStyle = option.tone === "basic"
-                            ? { color: "#54ed91", textShadow: "0 0 10px rgba(41,235,125,.45)" }
+                          const tierAccent = option.tone === "basic"
+                            ? "#35e27d"
                             : option.tone === "balanced"
-                              ? { color: "#ffe16b", textShadow: "0 0 10px rgba(255,211,57,.4)" }
+                              ? "#e8ba35"
                               : option.tone === "complete"
-                                ? { color: "#d89aff", textShadow: "0 0 10px rgba(189,104,255,.45)" }
-                                : undefined;
-                          const priceStyle = option.tone === "basic"
-                            ? { color: "#8bffb5", textShadow: "0 0 8px rgba(54,240,128,.5), 0 0 18px rgba(54,240,128,.25)" }
-                            : option.tone === "balanced"
-                              ? { color: "#ffe16a", textShadow: "0 0 8px rgba(255,215,73,.5), 0 0 18px rgba(255,215,73,.24)" }
-                              : option.tone === "complete"
-                                ? { color: "#d7a0ff", textShadow: "0 0 8px rgba(187,112,255,.5), 0 0 18px rgba(187,112,255,.24)" }
-                                : undefined;
+                                ? "#b65bea"
+                                : "#a65bfa";
+                          const tierLetterStyle = {
+                            ...PREMIUM_YOLANDA_STYLE,
+                            color: "#fff",
+                            WebkitTextStroke: `0.8px ${tierAccent}`,
+                            textShadow: `0 0 5px ${tierAccent}, 0 0 12px ${tierAccent}88`,
+                          };
                           const borderStyle = option.tone === "basic"
                             ? { backgroundImage: "linear-gradient(#080b09,#080b09), linear-gradient(135deg,#baffd2,#20d876,#087b40)" }
                             : option.tone === "balanced"
@@ -918,21 +917,21 @@ export default function CreatorTeacherProfile({
                             >
                               {recommended && (
                                 <span
-                                  className="absolute -top-2 rounded-full border border-[#8dfbb6] bg-[#168a49] px-2.5 py-0.5 text-[9px] font-black text-white shadow-[0_0_14px_rgba(51,238,125,.48)]"
+                                  className="absolute -top-3 rounded-full border border-[#a7ffc5] bg-[#168a49] px-3 py-1 text-[11px] font-black leading-none text-white shadow-[0_0_16px_rgba(51,238,125,.55)] sm:text-xs"
                                   style={PREMIUM_YOLANDA_STYLE}
                                 >
                                   Recomendado
                                 </span>
                               )}
                               <span
-                                className={`text-xs font-black ${option.tone === "specialized" ? "creator-premium-specialized-text" : ""}`}
-                                style={option.tone === "specialized" ? PREMIUM_YOLANDA_STYLE : { ...PREMIUM_YOLANDA_STYLE, ...labelStyle }}
+                                className="creator-premium-yolanda-type text-[13px] font-black text-white"
+                                style={tierLetterStyle}
                               >
                                 {option.label}
                               </span>
                               <strong
-                                className={`mt-1 text-xl font-black ${option.tone === "specialized" ? "creator-premium-specialized-price" : ""}`}
-                                style={priceStyle}
+                                className="creator-premium-yolanda-type mt-1 text-xl font-black text-white"
+                                style={tierLetterStyle}
                               >
                                 {formatCop(option.value)}
                               </strong>
@@ -949,7 +948,7 @@ export default function CreatorTeacherProfile({
                     <aside className="creator-premium-range-card rounded-xl border border-transparent bg-[#050505] p-4">
                       <h3 className="text-xs font-bold text-[#f5d981]">Rango de PeakScore</h3>
                       <p className="creator-premium-range-glow mt-2 text-xl font-black">$4.900 – $19.900</p>
-                      <p className="mt-1 text-[10px] text-[#f5df9b]" style={{ ...PREMIUM_YOLANDA_STYLE, transform: "translateX(30px)" }}>COP al mes</p>
+                      <p className="mt-1 text-[10px] text-[#f5df9b]" style={{ ...PREMIUM_YOLANDA_STYLE, transform: "translateX(60px)" }}>COP al mes</p>
                       <p className="mt-3 text-xs leading-5 text-[#e2d4af]">Los niveles superiores se habilitan con más contenido Premium publicado.</p>
                     </aside>
                   </div>
@@ -1011,7 +1010,7 @@ export default function CreatorTeacherProfile({
 
             {error && <p role="alert" className="border-t border-[#5b2929] bg-[#291313] px-5 py-2 text-xs text-[#ffb5b5]">{error}</p>}
 
-            <footer className="flex flex-wrap items-center justify-end gap-2 border-t border-[#4e4020] bg-black/30 px-4 py-3 sm:px-6">
+            <footer className="flex flex-wrap items-center justify-end gap-2 bg-black/30 px-4 py-3 sm:px-6">
               <button type="button" onClick={() => setPremiumAdminOpen(false)} disabled={savingPremiumPrice} className="inline-flex h-10 items-center justify-center rounded-full border border-[#4c4c4c] px-5 text-xs font-bold text-[#dedede] transition hover:bg-white/[.06] disabled:opacity-40">Cancelar</button>
               <button type="button" onClick={() => void savePremiumPrice()} disabled={savingPremiumPrice || premiumCatalogCount < 1 || !PREMIUM_PRICE_OPTIONS.some((option) => option.value === Number(premiumPriceDraft) && isPremiumPriceAvailable(option.minimumItems, premiumCatalogCount))} className="inline-flex h-10 min-w-[150px] items-center justify-center gap-2 rounded-full bg-[#ffd43b] px-5 text-xs font-black text-black shadow-[0_0_17px_rgba(255,198,36,.22)] transition hover:bg-[#ffe27d] disabled:cursor-not-allowed disabled:opacity-40">
                 {savingPremiumPrice ? <LoaderCircle className="size-4 animate-spin" /> : "Guardar cambios"}
@@ -1050,8 +1049,6 @@ export default function CreatorTeacherProfile({
               background-size: 100% 100%, 240% 240% !important;
               animation: creatorPremiumChromaShift 4s linear infinite, creatorPremiumChromaGlow 3.8s ease-in-out infinite;
             }
-            .creator-premium-specialized-text,
-            .creator-premium-specialized-price,
             .creator-premium-catalog-price {
               color: transparent !important;
               background-image: linear-gradient(100deg,#a65bfa 0%,#54efa1 48%,#a65bfa 100%);
@@ -1060,6 +1057,12 @@ export default function CreatorTeacherProfile({
               -webkit-background-clip: text;
               animation: creatorPremiumChromaShift 4s linear infinite;
               filter: drop-shadow(0 0 6px rgba(95,232,160,.4));
+            }
+            .creator-premium-yolanda-type {
+              font-family: "Arial Rounded MT Bold", "Arial Black", "Trebuchet MS", ui-rounded, system-ui, sans-serif;
+              font-weight: 1000;
+              letter-spacing: -.045em;
+              paint-order: stroke fill;
             }
             .creator-premium-range-glow {
               color: #ffd34d !important;

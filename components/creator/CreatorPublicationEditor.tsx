@@ -137,6 +137,8 @@ export default function CreatorPublicationEditor({ item, onClose, onSaved }: Pro
     access_type: item.access_type,
   }));
   const [savedThumbnailPreview, setSavedThumbnailPreview] = useState<string | null>(item.thumbnail_url);
+  const [savedPremiumPreviewPath, setSavedPremiumPreviewPath] = useState<string | null>(item.premium_preview_path);
+  const [premiumPreviewPath, setPremiumPreviewPath] = useState<string | null>(item.premium_preview_path);
   const [title, setTitle] = useState(item.title);
   const [description, setDescription] = useState(item.description);
   const [visibility, setVisibility] = useState<Publication["visibility"]>(item.visibility);
@@ -186,13 +188,14 @@ export default function CreatorPublicationEditor({ item, onClose, onSaved }: Pro
     || visibility !== savedValues.visibility
     || accessType !== savedValues.access_type
     || Boolean(thumbnailFile)
-    || (item.content_type === "course" && accessType === "premium" && !item.premium_preview_path);
+    || (item.content_type === "course" && accessType === "premium" && !premiumPreviewPath);
 
   function resetChanges() {
     setTitle(savedValues.title);
     setDescription(savedValues.description);
     setVisibility(savedValues.visibility);
     setAccessType(savedValues.access_type);
+    setPremiumPreviewPath(savedPremiumPreviewPath);
     setPublicationStatus(savedPublicationStatus);
     setThumbnailFile(null);
     setThumbnailPreview(savedThumbnailPreview);
@@ -570,6 +573,8 @@ export default function CreatorPublicationEditor({ item, onClose, onSaved }: Pro
 
       setSavedValues({ title: title.trim(), description: description.trim(), visibility, access_type: accessType });
       setSavedPublicationStatus(nextPublicationStatus);
+      setSavedPremiumPreviewPath(nextPremiumPreviewPath);
+      setPremiumPreviewPath(nextPremiumPreviewPath);
       setSavedThumbnailPreview(nextThumbnailPreview);
       if (thumbnailFile) {
         setThumbnailFile(null);

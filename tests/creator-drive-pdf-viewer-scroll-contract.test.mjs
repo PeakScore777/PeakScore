@@ -8,7 +8,7 @@ const channel = readFileSync(new URL("../components/creator/CreatorChannelVideos
 const shared = readFileSync(new URL("../components/creator/CreatorSharedDriveFolder.tsx", import.meta.url), "utf8");
 const trackingMigration = readFileSync(new URL("../supabase/migrations/20261209235452_creator_drive_view_tracking_privacy.sql", import.meta.url), "utf8");
 const annotationsMigration = readFileSync(new URL("../supabase/migrations/20261209233718_creator_drive_file_views_and_annotations.sql", import.meta.url), "utf8");
-const annotationAccessMigration = readFileSync(new URL("../supabase/migrations/20261210011000_creator_drive_annotation_file_access.sql", import.meta.url), "utf8");
+const annotationAccessMigration = readFileSync(new URL("../supabase/migrations/20261210010115_creator_drive_annotation_file_access.sql", import.meta.url), "utf8");
 
 test("solo la barra larga del documento controla todas las páginas PDF", () => {
   assert.match(drive, /const viewerScrollRef = useRef<HTMLElement>\(null\)/);

@@ -10,6 +10,7 @@ import CreatorContentActions from "@/components/aprender/CreatorContentActions";
 import {
   BookOpen,
   FileText,
+  LoaderCircle,
   Maximize,
   MoreVertical,
   Pause,

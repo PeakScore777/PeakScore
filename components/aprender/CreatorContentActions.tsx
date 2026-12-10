@@ -336,11 +336,6 @@ export default function CreatorContentActions({
                   className="pointer-events-auto absolute left-1/2 top-[calc(100%+10px)] z-40 inline-flex -translate-x-1/2 items-center gap-2 whitespace-nowrap rounded-xl border border-[#a56be0]/35 bg-[#17121f]/95 px-3 py-2 text-[11px] font-bold text-white shadow-[0_10px_32px_rgba(0,0,0,.34),0_0_18px_rgba(146,59,208,.18)] backdrop-blur-xl"
                 >
                   <span className="absolute left-1/2 top-[-4px] size-2 -translate-x-1/2 rotate-45 rounded-[2px] border-l border-t border-[#a56be0]/35 bg-[#17121f]" />
-                  <span className="relative flex size-5 shrink-0 items-center justify-center rounded-md bg-[#923bd0]/25 text-[#d5adff]">
-                    {following
-                      ? <UserRoundCheck className="size-3.5" strokeWidth={2.2} />
-                      : <UserPlus className="size-3.5" strokeWidth={2.2} />}
-                  </span>
                   <TextAnimate key={following ? "unfollow-label" : "follow-label"} animation="slideUp" by="word" duration={0.24} staggerDelay={0.055}>
                     {following ? "Dejar de seguir" : "Seguir profesor"}
                   </TextAnimate>

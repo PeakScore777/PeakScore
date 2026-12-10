@@ -11,7 +11,6 @@ type Props = {
   creatorId: string;
   initialLikes: number;
   initialDislikes: number;
-  initialFollowers: number;
   initialReaction: Reaction;
   initialFollowing: boolean;
   isOwnContent: boolean;
@@ -23,7 +22,6 @@ export default function CreatorContentActions({
   creatorId,
   initialLikes,
   initialDislikes,
-  initialFollowers,
   initialReaction,
   initialFollowing,
   isOwnContent,
@@ -31,7 +29,6 @@ export default function CreatorContentActions({
 }: Props) {
   const [likes, setLikes] = useState(initialLikes);
   const [dislikes, setDislikes] = useState(initialDislikes);
-  const [, setFollowers] = useState(initialFollowers);
   const [reaction, setReaction] = useState<Reaction>(initialReaction);
   const reactionRef = useRef<Reaction>(initialReaction);
   const reactionQueueRef = useRef<Promise<void>>(Promise.resolve());
@@ -68,7 +65,6 @@ export default function CreatorContentActions({
     reactionRef.current = currentReaction;
     setLikes(Number(row.like_count ?? 0));
     setDislikes(Number(row.dislike_count ?? 0));
-    setFollowers(Number(row.follower_count ?? 0));
     setReaction(currentReaction);
     setFollowing(Boolean(row.is_following));
     const nextViewCount = Number(row.view_count ?? 0);
@@ -190,19 +186,19 @@ export default function CreatorContentActions({
     if (followBusy || isOwnContent) return;
     setFollowBusy(true);
     setError("");
+    const nextFollowing = !following;
+    setFollowing(nextFollowing);
+    if (followBurstTimerRef.current) clearTimeout(followBurstTimerRef.current);
+    if (nextFollowing) {
+      setFollowBurst(true);
+      followBurstTimerRef.current = setTimeout(() => setFollowBurst(false), 430);
+    } else {
+      setFollowBurst(false);
+    }
+
     try {
       const { data: auth, error: authError } = await supabase.auth.getUser();
       if (authError || !auth.user) throw new Error("Inicia sesión para seguir a este profesor.");
-      const nextFollowing = !following;
-      setFollowing(nextFollowing);
-      setFollowers((current) => Math.max(0, current + (nextFollowing ? 1 : -1)));
-      if (followBurstTimerRef.current) clearTimeout(followBurstTimerRef.current);
-      if (nextFollowing) {
-        setFollowBurst(true);
-        followBurstTimerRef.current = setTimeout(() => setFollowBurst(false), 430);
-      } else {
-        setFollowBurst(false);
-      }
 
       if (nextFollowing) {
         const { error: insertError } = await supabase.from("creator_creator_follows")

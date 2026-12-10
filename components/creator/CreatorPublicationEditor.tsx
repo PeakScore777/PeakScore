@@ -9,7 +9,6 @@ import {
   ImagePlus,
   LoaderCircle,
   Undo2,
-  Video,
   X,
 } from "lucide-react";
 import { supabase } from "@/lib/supabase/browser";
@@ -54,11 +53,6 @@ function createFilename(file: File) {
 function formatBytes(bytes: number) {
   if (bytes < 1024 * 1024) return Math.max(1, Math.round(bytes / 1024)) + " KB";
   return (bytes / (1024 * 1024)).toFixed(1) + " MB";
-}
-
-function makeFrameFile(blob: Blob, title: string) {
-  const safeTitle = title.trim().replace(/[^a-zA-Z0-9_-]+/g, "-").slice(0, 70) || "peakscore-video";
-  return new File([blob], safeTitle + "-miniatura.jpg", { type: "image/jpeg" });
 }
 
 async function extractVideoFrameBlob(videoUrl: string): Promise<Blob> {
@@ -147,7 +141,6 @@ export default function CreatorPublicationEditor({ item, onClose, onSaved }: Pro
   const [thumbnailPreview, setThumbnailPreview] = useState<string | null>(item.thumbnail_url);
   const [autoPosterPreview, setAutoPosterPreview] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
-  const [capturing, setCapturing] = useState(false);
   const [error, setError] = useState("");
   const [attemptedExit, setAttemptedExit] = useState(false);
   const [visibilityMenuOpen, setVisibilityMenuOpen] = useState(false);
@@ -246,21 +239,6 @@ export default function CreatorPublicationEditor({ item, onClose, onSaved }: Pro
     }
     setError("");
     setThumbnailFile(file);
-  }
-
-  async function captureVideoFrame() {
-    if (!item.video_preview_url || capturing) return;
-    setCapturing(true);
-    setError("");
-    try {
-      const blob = await extractVideoFrameBlob(item.video_preview_url);
-      setThumbnailFile(makeFrameFile(blob, title));
-      setAutoPosterPreview(null);
-    } catch (captureError) {
-      setError(captureError instanceof Error ? captureError.message : "No se pudo generar la miniatura.");
-    } finally {
-      setCapturing(false);
-    }
   }
 
   async function uploadReplacementThumbnail(userId: string): Promise<string> {
@@ -488,18 +466,13 @@ export default function CreatorPublicationEditor({ item, onClose, onSaved }: Pro
                   <h2 className="text-sm font-extrabold text-[#e9eee9]">Miniatura</h2>
                   <p className="mt-1 text-xs text-[#89948c]">Elige una portada clara que identifique esta publicación.</p>
                 </div>
-                <div className="grid gap-3 sm:grid-cols-2">
+                <div className="grid gap-3">
                   <label className="group flex min-h-[88px] cursor-pointer flex-col items-center justify-center gap-2 rounded-xl border border-[#444444] bg-[#111111] px-4 py-4 text-center transition-colors hover:border-[#a9b4aa] hover:bg-[#1b1b1b]">
                     <ImagePlus className="h-6 w-6 text-[#d5ddd6]" strokeWidth={1.7} />
                     <span className="text-xs font-semibold text-[#e0e6e0]">Subir miniatura</span>
                     <span className="text-[10px] text-[#859087]">JPG, PNG o WebP · Máximo 2 MB</span>
                     <input type="file" accept="image/png,image/jpeg,image/webp" onChange={handleThumbnailChange} disabled={saving} className="sr-only" />
                   </label>
-                  <button type="button" onClick={() => void captureVideoFrame()} disabled={!item.video_preview_url || capturing || saving} className="flex min-h-[88px] flex-col items-center justify-center gap-2 rounded-xl border border-[#444444] bg-[#111111] px-4 py-4 text-center transition-colors hover:border-[#a9b4aa] hover:bg-[#1b1b1b] disabled:cursor-not-allowed disabled:opacity-35">
-                    {capturing ? <LoaderCircle className="h-6 w-6 animate-spin text-white" /> : <Video className="h-6 w-6 text-[#d5ddd6]" strokeWidth={1.7} />}
-                    <span className="text-xs font-semibold text-[#e0e6e0]">Capturar fotograma del vídeo</span>
-                    <span className="text-[10px] text-[#859087]">Crear portada desde la clase</span>
-                  </button>
                 </div>
                 {(thumbnailPreview || autoPosterPreview) && (
                   <div className="mt-4 flex flex-wrap items-center gap-4 rounded-xl border border-[#303030] bg-[#111111] p-3">

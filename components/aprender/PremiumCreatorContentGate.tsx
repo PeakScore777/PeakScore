@@ -3,8 +3,8 @@
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
-import { Maximize2, MoreVertical, Play, Volume2 } from "lucide-react";
+import { useEffect, useState } from "react";
+import { Check, Maximize2, MoreVertical, Play, Volume2, X } from "lucide-react";
 import { supabase } from "@/lib/supabase/browser";
 
 type PremiumRecommendation = {
@@ -15,6 +15,57 @@ type PremiumRecommendation = {
   thumbnailUrl: string | null;
 };
 
+type PremiumMaterialBreakdownItem = {
+  type: string;
+  count: number;
+};
+
+const PREMIUM_LETTER_COLORS = [
+  "linear-gradient(180deg, #ffb8ee 0%, #ff65d8 24%, #f000ba 65%, #ba00ac 100%)",
+  "linear-gradient(180deg, #dfc2ff 0%, #a65cff 24%, #7024ed 65%, #3710c3 100%)",
+  "linear-gradient(180deg, #b8f4ff 0%, #39baff 24%, #087dec 65%, #0649b8 100%)",
+  "linear-gradient(180deg, #ffc0d4 0%, #ff7ca3 24%, #f52880 65%, #c40053 100%)",
+  "linear-gradient(180deg, #fff0bc 0%, #ffd166 24%, #ff8b11 65%, #d45a00 100%)",
+  "linear-gradient(180deg, #ffffb1 0%, #fff05c 24%, #f9d21c 65%, #c79e00 100%)",
+  "linear-gradient(180deg, #dcffbb 0%, #8bff65 24%, #35e51b 65%, #069300 100%)",
+];
+
+const PREMIUM_GUMMY_GLOSS = "linear-gradient(180deg, rgba(255,255,255,.9) 0%, rgba(255,255,255,.42) 8%, rgba(255,255,255,.06) 24%, transparent 43%, transparent 68%, rgba(0,0,0,.06) 82%, rgba(0,0,0,.28) 100%)";
+
+function PremiumGummyWordmark({ className }: { className: string }) {
+  return (
+    <div className={className} aria-label="PREMIUM">
+      {"PREMIUM".split("").map((letter, index) => (
+        <span
+          key={index}
+          style={{ backgroundImage: PREMIUM_GUMMY_GLOSS + ", " + PREMIUM_LETTER_COLORS[index] }}
+        >
+          {letter}
+        </span>
+      ))}
+    </div>
+  );
+}
+
+function premiumMaterialTypeLabel(type: string) {
+  switch (type) {
+    case "Guía de estudio": return "Guías de estudio";
+    case "Taller de ejercicios": return "Talleres y ejercicios";
+    case "Simulacro ICFES": return "Simulacros ICFES";
+    case "Resumen": return "Resúmenes";
+    case "Banco de preguntas": return "Bancos de preguntas";
+    default: return "Material de apoyo";
+  }
+}
+
+function formatCopPrice(value: number) {
+  return new Intl.NumberFormat("es-CO", {
+    style: "currency",
+    currency: "COP",
+    maximumFractionDigits: 0,
+  }).format(value);
+}
+
 type Props = {
   contentId: string;
   creatorId: string;
@@ -22,6 +73,11 @@ type Props = {
   creatorAvatarUrl: string;
   subject: string;
   previewUrl: string | null;
+  premiumVideoCount: number;
+  premiumMaterialCount: number;
+  premiumMaterialBreakdown: PremiumMaterialBreakdownItem[];
+  premiumSubjects: string[];
+  monthlyPriceCop: number | null;
   followerCount: number;
   isFollowing: boolean;
   isOwnContent: boolean;
@@ -39,6 +95,11 @@ export default function PremiumCreatorContentGate({
   creatorAvatarUrl,
   subject,
   previewUrl,
+  premiumVideoCount,
+  premiumMaterialCount,
+  premiumMaterialBreakdown,
+  premiumSubjects,
+  monthlyPriceCop,
   followerCount: initialFollowerCount,
   isFollowing: initialFollowing,
   isOwnContent,
@@ -49,6 +110,20 @@ export default function PremiumCreatorContentGate({
   const [following, setFollowing] = useState(initialFollowing);
   const [followBusy, setFollowBusy] = useState(false);
   const [followError, setFollowError] = useState("");
+  const [premiumInfoOpen, setPremiumInfoOpen] = useState(false);
+  const [purchaseNotice, setPurchaseNotice] = useState(false);
+
+  useEffect(() => {
+    if (!premiumInfoOpen) {
+      setPurchaseNotice(false);
+      return;
+    }
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setPremiumInfoOpen(false);
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [premiumInfoOpen]);
 
   async function toggleFollow() {
     if (followBusy || isOwnContent) return;
@@ -182,6 +257,11 @@ export default function PremiumCreatorContentGate({
           mask-composite: exclude;
           animation: ps-premium-gold-sheen 3.4s linear infinite;
         }
+        .ps-premium-modal-wordmark {
+          font-size: clamp(36px, 6vw, 65px);
+          line-height: 1.12;
+          padding: .12em .12em .18em;
+        }
         .ps-premium-subject {
           font-family: var(--font-silkscreen), monospace;
           color: #fff0fa;
@@ -220,21 +300,7 @@ export default function PremiumCreatorContentGate({
             <div aria-hidden="true" className="absolute inset-0 bg-black/25" />
 
             <div className="absolute inset-0 flex flex-col items-center justify-center px-5 pb-12 pt-5 text-center sm:px-10">
-              <div className="ps-premium-wordmark translate-y-[30px]" aria-label="PREMIUM">
-                {"PREMIUM".split("").map((letter, index) => {
-                  const letterColors = [
-                    "linear-gradient(180deg, #ffb8ee 0%, #ff65d8 24%, #f000ba 65%, #ba00ac 100%)",
-                    "linear-gradient(180deg, #dfc2ff 0%, #a65cff 24%, #7024ed 65%, #3710c3 100%)",
-                    "linear-gradient(180deg, #b8f4ff 0%, #39baff 24%, #087dec 65%, #0649b8 100%)",
-                    "linear-gradient(180deg, #ffc0d4 0%, #ff7ca3 24%, #f52880 65%, #c40053 100%)",
-                    "linear-gradient(180deg, #fff0bc 0%, #ffd166 24%, #ff8b11 65%, #d45a00 100%)",
-                    "linear-gradient(180deg, #ffffb1 0%, #fff05c 24%, #f9d21c 65%, #c79e00 100%)",
-                    "linear-gradient(180deg, #dcffbb 0%, #8bff65 24%, #35e51b 65%, #069300 100%)",
-                  ];
-                  const gummyGloss = "linear-gradient(180deg, rgba(255,255,255,.9) 0%, rgba(255,255,255,.42) 8%, rgba(255,255,255,.06) 24%, transparent 43%, transparent 68%, rgba(0,0,0,.06) 82%, rgba(0,0,0,.28) 100%)";
-                  return <span key={index} style={{ backgroundImage: gummyGloss + ", " + letterColors[index] }}>{letter}</span>;
-                })}
-              </div>
+              <PremiumGummyWordmark className="ps-premium-wordmark translate-y-[30px]" />
               <p className="relative -translate-y-[30px] mt-4 max-w-[680px] font-bold leading-[1.25] text-white [font-family:var(--font-silkscreen),monospace] text-[clamp(13px,2vw,27px)]">
                 Este video es exclusivo para usuarios Premium
               </p>
@@ -246,12 +312,13 @@ export default function PremiumCreatorContentGate({
                 >
                   Volver
                 </button>
-                <Link
-                  href="/precios"
+                <button
+                  type="button"
+                  onClick={() => setPremiumInfoOpen(true)}
                   className="ps-premium-gold-outline min-h-[58px] rounded-[19px] bg-white px-8 py-3 text-center text-base font-black transition hover:bg-[#fff9e7] sm:min-w-[300px] sm:text-lg"
                 >
                   <span className="ps-premium-chroma">Obtener Premium</span>
-                </Link>
+                </button>
               </div>
             </div>
 
@@ -269,9 +336,13 @@ export default function PremiumCreatorContentGate({
         <aside className="min-w-0 space-y-5 xl:pt-2">
           <div>
             <h1 className="ps-premium-subject text-[clamp(18px,2vw,29px)] font-black uppercase leading-tight">{subject}</h1>
-            <div className="mt-3 inline-flex min-h-10 items-center rounded-full ps-premium-gold-outline bg-[#0d0c09] px-5 text-sm font-extrabold text-[#f4cc53]">
+            <button
+              type="button"
+              onClick={() => setPremiumInfoOpen(true)}
+              className="mt-3 inline-flex min-h-10 items-center rounded-full ps-premium-gold-outline bg-[#0d0c09] px-5 text-sm font-extrabold text-[#f4cc53] transition hover:bg-[#211a0d]"
+            >
               Contenido Premium
-            </div>
+            </button>
           </div>
 
           <section className="flex items-center gap-3">
@@ -337,6 +408,147 @@ export default function PremiumCreatorContentGate({
           </div>
         </aside>
       </div>
+
+      {premiumInfoOpen && (
+        <div
+          className="fixed inset-0 z-[120] flex items-center justify-center overflow-y-auto bg-black/80 px-3 py-4 backdrop-blur-md sm:px-6"
+          role="presentation"
+          onClick={() => setPremiumInfoOpen(false)}
+        >
+          <section
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="creator-premium-offer-title"
+            className="relative my-auto max-h-[calc(100dvh-32px)] w-full max-w-[790px] overflow-y-auto rounded-[28px] border-2 border-[#e8b932] bg-[radial-gradient(ellipse_at_50%_0%,#211b0d_0%,#090909_43%,#050505_100%)] p-5 text-white shadow-[0_0_22px_rgba(255,193,30,.42),0_0_70px_rgba(255,174,0,.18)] sm:p-7"
+            onClick={(event) => event.stopPropagation()}
+          >
+            <div className="pointer-events-none absolute inset-0 rounded-[26px] border border-[#fff1b0]/35" />
+            <button
+              type="button"
+              onClick={() => setPremiumInfoOpen(false)}
+              aria-label="Cerrar información Premium"
+              className="absolute right-3 top-3 z-10 inline-flex size-9 items-center justify-center rounded-xl border border-[#c99b2c] bg-black/70 text-white transition hover:bg-[#34260b]"
+            >
+              <X className="size-5" />
+            </button>
+
+            <div className="relative z-[1] text-center">
+              <h2 id="creator-premium-offer-title" className="font-black text-[clamp(22px,3.2vw,32px)] tracking-[.015em] text-white [font-family:var(--font-silkscreen),monospace]">
+                Contenido
+              </h2>
+              <PremiumGummyWordmark className="ps-premium-wordmark ps-premium-modal-wordmark mx-auto" />
+              <p className="mt-1 text-lg font-extrabold text-white sm:text-xl">de este canal</p>
+              <p className="mx-auto mt-3 max-w-[620px] text-sm leading-6 text-[#c8c8ce] sm:text-base">
+                Desbloquea el contenido exclusivo que {creatorName} ha publicado en este canal.
+              </p>
+            </div>
+
+            <div className="relative z-[1] mt-6 grid gap-4 sm:grid-cols-2">
+              <section className="rounded-[20px] border border-[#c43cff] bg-[linear-gradient(145deg,rgba(95,20,129,.28),rgba(26,12,42,.82))] p-4 shadow-[0_0_20px_rgba(177,48,255,.2)]">
+                <div className="flex items-center gap-3">
+                  <Image
+                    src="/images/creator/video-icon.webp"
+                    alt=""
+                    width={58}
+                    height={58}
+                    unoptimized
+                    className="size-14 shrink-0 object-contain"
+                  />
+                  <div>
+                    <h3 className="text-lg font-black text-white">Contenido</h3>
+                    <p className="mt-0.5 text-xs font-semibold text-[#e8c8ff]">
+                      Videos Premium ({formatCount(premiumVideoCount)})
+                    </p>
+                  </div>
+                </div>
+                <ul className="mt-4 space-y-2.5 text-sm leading-5 text-[#f1eafa]">
+                  <li className="flex items-start gap-2">
+                    <Check className="mt-0.5 size-4 shrink-0 text-[#24e94e]" strokeWidth={3} />
+                    <span>{formatCount(premiumVideoCount)} videos y clases exclusivas</span>
+                  </li>
+                  <li className="flex items-start gap-2">
+                    <Check className="mt-0.5 size-4 shrink-0 text-[#24e94e]" strokeWidth={3} />
+                    <span>Materias: {premiumSubjects.length ? premiumSubjects.join(", ") : subject}</span>
+                  </li>
+                  <li className="flex items-start gap-2">
+                    <Check className="mt-0.5 size-4 shrink-0 text-[#24e94e]" strokeWidth={3} />
+                    <span>Clases publicadas por este profesor</span>
+                  </li>
+                </ul>
+              </section>
+
+              <section className="rounded-[20px] border border-[#397dff] bg-[linear-gradient(145deg,rgba(22,68,141,.3),rgba(9,23,48,.86))] p-4 shadow-[0_0_20px_rgba(47,114,255,.2)]">
+                <div className="flex items-center gap-3">
+                  <Image
+                    src="/images/creator/material-icon.webp"
+                    alt=""
+                    width={58}
+                    height={58}
+                    unoptimized
+                    className="size-14 shrink-0 object-contain"
+                  />
+                  <div>
+                    <h3 className="text-lg font-black text-white">Material</h3>
+                    <p className="mt-0.5 text-xs font-semibold text-[#c8dcff]">
+                      Material Premium ({formatCount(premiumMaterialCount)})
+                    </p>
+                  </div>
+                </div>
+                {premiumMaterialBreakdown.length > 0 ? (
+                  <ul className="mt-4 space-y-2.5 text-sm leading-5 text-[#edf4ff]">
+                    {premiumMaterialBreakdown.slice(0, 5).map((item) => (
+                      <li key={item.type} className="flex items-start gap-2">
+                        <Check className="mt-0.5 size-4 shrink-0 text-[#24e94e]" strokeWidth={3} />
+                        <span className="min-w-0 flex-1">{premiumMaterialTypeLabel(item.type)}</span>
+                        <span className="shrink-0 font-extrabold text-[#ffe17a]">({formatCount(Number(item.count) || 0)})</span>
+                      </li>
+                    ))}
+                  </ul>
+                ) : (
+                  <p className="mt-4 text-sm leading-6 text-[#c5d6f1]">
+                    El profesor todavía no ha publicado materiales Premium en este canal.
+                  </p>
+                )}
+              </section>
+            </div>
+
+            <div className="relative z-[1] mt-5 flex flex-col items-center justify-between gap-3 rounded-[17px] border border-[#d9aa28] bg-[linear-gradient(110deg,rgba(79,54,8,.45),rgba(10,10,10,.88),rgba(79,54,8,.45))] px-4 py-4 sm:flex-row sm:px-6">
+              <span className="text-sm font-bold text-[#f2e5c7]">Precio del canal</span>
+              {monthlyPriceCop !== null ? (
+                <div className="text-center sm:text-right">
+                  <strong className="text-[clamp(24px,4vw,34px)] font-black text-[#ffd84d] drop-shadow-[0_0_12px_rgba(255,191,0,.35)]">
+                    {formatCopPrice(monthlyPriceCop)}
+                  </strong>
+                  <span className="ml-2 text-sm font-semibold text-[#ddd]">/ mes</span>
+                </div>
+              ) : (
+                <span className="text-sm font-semibold text-[#e9d7a8]">El profesor aún no configura el precio.</span>
+              )}
+            </div>
+
+            <div className="relative z-[1] mt-5 flex flex-col items-center gap-2">
+              <button
+                type="button"
+                disabled={monthlyPriceCop === null}
+                onClick={() => setPurchaseNotice(true)}
+                className="ps-premium-offer-cta w-full max-w-[420px] rounded-full border-2 border-[#e6b72d] bg-white px-6 py-4 text-center text-lg font-black text-black shadow-[0_0_20px_rgba(255,198,36,.28)] transition hover:brightness-105 disabled:cursor-not-allowed disabled:opacity-45"
+              >
+                <span className="ps-premium-chroma">Obtener Premium</span>
+              </button>
+              {monthlyPriceCop === null ? (
+                <p className="text-center text-xs text-[#b7ab8e]">El botón se habilitará cuando el profesor configure el precio.</p>
+              ) : (
+                <p className="text-center text-xs text-[#b7ab8e]">
+                  {purchaseNotice
+                    ? "La suscripción y el pago por canal aún no están habilitados en PeakScore."
+                    : "El precio corresponde únicamente a este canal."}
+                </p>
+              )}
+            </div>
+          </section>
+        </div>
+      )}
+
     </main>
   );
 }

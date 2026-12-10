@@ -51,6 +51,7 @@ type PdfPageProps = {
   activeTool: PdfTool;
   selectedColor: string;
   strokeWidth: number;
+  eraserSize: number;
   onAnnotationCommit: (annotation: PdfAnnotation) => void;
   onAnnotationErase: (annotationId: string) => void;
   onCropComplete: (message: string) => void;
@@ -102,9 +103,47 @@ function clamp01(value: number) {
   return Math.min(1, Math.max(0, value));
 }
 
-function annotationPointDistance(a: PdfPoint, b: PdfPoint) {
-  return Math.hypot(a.x - b.x, a.y - b.y);
+function distanceToSegmentPx(point: PdfPoint, start: PdfPoint, end: PdfPoint, width: number, height: number) {
+  const px = point.x * width;
+  const py = point.y * height;
+  const sx = start.x * width;
+  const sy = start.y * height;
+  const dx = end.x * width - sx;
+  const dy = end.y * height - sy;
+  const lengthSquared = dx * dx + dy * dy;
+  const projection = lengthSquared > 0
+    ? Math.max(0, Math.min(1, ((px - sx) * dx + (py - sy) * dy) / lengthSquared))
+    : 0;
+  return Math.hypot(px - (sx + projection * dx), py - (sy + projection * dy));
 }
+
+function annotationDistancePx(point: PdfPoint, annotation: PdfAnnotation, width: number, height: number) {
+  const points = annotation.points;
+  if (points.length === 0) return Number.POSITIVE_INFINITY;
+  if (annotation.kind === "note" || points.length === 1) {
+    return Math.hypot((point.x - points[0].x) * width, (point.y - points[0].y) * height);
+  }
+  if (annotation.kind === "rectangle") {
+    const first = points[0];
+    const last = points[points.length - 1];
+    const tl = { x: Math.min(first.x, last.x), y: Math.min(first.y, last.y) };
+    const tr = { x: Math.max(first.x, last.x), y: Math.min(first.y, last.y) };
+    const br = { x: Math.max(first.x, last.x), y: Math.max(first.y, last.y) };
+    const bl = { x: Math.min(first.x, last.x), y: Math.max(first.y, last.y) };
+    return Math.min(
+      distanceToSegmentPx(point, tl, tr, width, height),
+      distanceToSegmentPx(point, tr, br, width, height),
+      distanceToSegmentPx(point, br, bl, width, height),
+      distanceToSegmentPx(point, bl, tl, width, height),
+    );
+  }
+  let minimum = Number.POSITIVE_INFINITY;
+  for (let index = 1; index < points.length; index += 1) {
+    minimum = Math.min(minimum, distanceToSegmentPx(point, points[index - 1], points[index], width, height));
+  }
+  return minimum;
+}
+
 
 function drawAnnotation(
   context: CanvasRenderingContext2D,
@@ -193,6 +232,7 @@ function PdfPage({
   activeTool,
   selectedColor,
   strokeWidth,
+  eraserSize,
   onAnnotationCommit,
   onAnnotationErase,
   onCropComplete,
@@ -314,13 +354,14 @@ function PdfPage({
   }
 
   function eraseAt(point: PdfPoint) {
+    const radiusPx = eraserSize / 2;
     const nearby = annotations
       .filter((annotation) => annotation.pageNumber === pageNumber)
       .map((annotation) => ({
         annotation,
-        distance: Math.min(...annotation.points.map((entry) => annotationPointDistance(point, entry))),
+        distance: annotationDistancePx(point, annotation, pageSize.width, pageSize.height),
       }))
-      .filter((entry) => entry.distance <= 0.034)
+      .filter((entry) => entry.distance <= radiusPx + Math.max(0, entry.annotation.width / 2))
       .sort((a, b) => a.distance - b.distance)[0];
     if (nearby) onAnnotationErase(nearby.annotation.id);
   }
@@ -543,7 +584,9 @@ export default function CreatorPdfViewer({
   const [activeTool, setActiveTool] = useState<PdfTool>("pen");
   const [selectedColor, setSelectedColor] = useState("#0758e9");
   const [strokeWidth, setStrokeWidth] = useState(3);
+  const [eraserSize, setEraserSize] = useState(8);
   const [paletteOpen, setPaletteOpen] = useState(false);
+  const [eraserSettingsOpen, setEraserSettingsOpen] = useState(false);
   const [annotations, setAnnotations] = useState<PdfAnnotation[]>([]);
   const [annotationHistory, setAnnotationHistory] = useState<PdfAnnotation[][]>([[]]);
   const [historyIndex, setHistoryIndex] = useState(0);
@@ -776,6 +819,7 @@ export default function CreatorPdfViewer({
         return;
       }
       setPaletteOpen(false);
+      setEraserSettingsOpen(false);
       setActiveTool("move");
     };
     window.addEventListener("keydown", handleEscape);
@@ -903,6 +947,7 @@ export default function CreatorPdfViewer({
                 type="button"
                 onClick={() => {
                   setActiveTool("pen");
+                  setEraserSettingsOpen(false);
                   setPaletteOpen((open) => !open);
                 }}
                 aria-label="Lápiz: color y tamaño"
@@ -957,6 +1002,7 @@ export default function CreatorPdfViewer({
               onClick={() => {
                 setActiveTool((current) => current === "highlighter" ? "move" : "highlighter");
                 setPaletteOpen(false);
+                setEraserSettingsOpen(false);
               }}
               aria-label="Marcar resaltado"
               aria-pressed={activeTool === "highlighter"}
@@ -967,20 +1013,41 @@ export default function CreatorPdfViewer({
               <PdfHighlighterIcon />
             </button>
 
-            <button
-              type="button"
-              onClick={() => {
-                setActiveTool((current) => current === "eraser" ? "move" : "eraser");
-                setPaletteOpen(false);
-              }}
-              aria-label="Borrador"
-              aria-pressed={activeTool === "eraser"}
-              title="Borrador"
-              className={"inline-flex size-10 shrink-0 items-center justify-center rounded-md border transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#55bfff] "
-                + (activeTool === "eraser" ? "border-[#55bfff] bg-[#282828]" : "border-transparent hover:border-[#555] hover:bg-white/[.06]")}
-            >
-              <PdfEraserIcon />
-            </button>
+            <div className="relative">
+              <button
+                type="button"
+                onClick={() => {
+                  const nextTool = activeTool === "eraser" ? "move" : "eraser";
+                  setActiveTool(nextTool);
+                  setPaletteOpen(false);
+                  setEraserSettingsOpen(nextTool === "eraser");
+                }}
+                aria-label="Borrador: grosor"
+                aria-expanded={eraserSettingsOpen}
+                aria-pressed={activeTool === "eraser"}
+                title="Borrador y grosor"
+                className={"inline-flex size-10 shrink-0 items-center justify-center rounded-md border transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#55bfff] "
+                  + (activeTool === "eraser" ? "border-[#55bfff] bg-[#282828]" : "border-transparent hover:border-[#555] hover:bg-white/[.06]")}
+              >
+                <PdfEraserIcon />
+              </button>
+              {eraserSettingsOpen && (
+                <div className="absolute left-0 top-full z-[60] mt-2 w-[min(280px,calc(100vw-24px))] rounded-md border border-[#4b4b4b] bg-[#242424] p-4 shadow-[0_16px_42px_rgba(0,0,0,.65)]">
+                  <div className="mb-3 flex items-center justify-between gap-3">
+                    <p className="text-sm font-semibold text-[#ededed]">Grosor del borrador</p>
+                    <span className="text-xs tabular-nums text-[#c5c5c5]">{eraserSize} px</span>
+                  </div>
+                  <div className="mb-3 flex h-12 items-center justify-center rounded-md bg-[#1b1b1b]">
+                    <span aria-hidden="true" className="rounded-full bg-white/90" style={{ width: eraserSize, height: eraserSize }} />
+                  </div>
+                  <input type="range" min={4} max={36} step={2} value={eraserSize}
+                    onChange={(event) => setEraserSize(Number(event.target.value))}
+                    className="w-full accent-[#43c0ff]" aria-label="Grosor del borrador"
+                    aria-valuetext={eraserSize + " píxeles"} />
+                  <p className="mt-2 text-[11px] leading-4 text-[#9da49e]">Un tamaño pequeño borra solo los trazos que toques.</p>
+                </div>
+              )}
+            </div>
           </div>
 
           <div className="flex shrink-0 items-center gap-2">
@@ -1069,6 +1136,7 @@ export default function CreatorPdfViewer({
                 activeTool={activeTool}
                 selectedColor={selectedColor}
                 strokeWidth={strokeWidth}
+                eraserSize={eraserSize}
                 onAnnotationCommit={addAnnotation}
                 onAnnotationErase={removeAnnotation}
                 onCropComplete={() => undefined}

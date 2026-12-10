@@ -11,6 +11,7 @@ import {
 } from "@/lib/ai/orby-illustration";
 import { createClient } from "@/lib/supabase/server";
 import { classifyOutOfScopeRequest, getOutOfScopeReply, normalizeIcfesSubject } from "@/lib/ai/orby-scope";
+import { ICFES_GENERAL, isExamMaterialRequest, type IcfesClassSubject } from "@/lib/ai/icfes-subject";
 import { consumeUserRateLimit, getContentLengthError, isSameOriginMutation } from "@/lib/security/request-guards";
 import { isGeminiLiveAdultTester } from "@/lib/ai/provider-free-tier";
 
@@ -120,10 +121,14 @@ export async function POST(request: Request) {
     const outOfScope = body.source === "omegax-class" ? null : classifyOutOfScopeRequest(studentPrompt);
     if (outOfScope) return jsonError(getOutOfScopeReply(outOfScope), 400);
 
-    const subject = normalizeIcfesSubject(subjectInput, [topic, studentPrompt, context].join(" "));
+    // The area is never guessed. An object of the exam itself (a booklet, an
+    // answer sheet, the desk on test day) belongs to the general Saber 11
+    // context and must not fail for lack of an area; anything academic still
+    // needs one, and no area is invented for it.
+    const area = normalizeIcfesSubject(subjectInput, [topic, studentPrompt, context].join(" "));
+    const examMaterial = isExamMaterialRequest([studentPrompt, context, topic].join(" "));
+    const subject: IcfesClassSubject | null = area ?? (examMaterial ? ICFES_GENERAL : null);
     if (!subject) {
-      // Never guessed: the class resolves its area first; a request that still
-      // has none is a permanent validation error (not retried).
       return jsonError("No pude identificar el área ICFES de «" + topic.slice(0, 60) + "». Elige Matemáticas, Lectura Crítica, Sociales y Ciudadanas, Ciencias Naturales o Inglés.", 400, "validation", "SUBJECT_REQUIRED");
     }
     if (assistantName === "Orby" && subject !== "Ciencias Naturales") {

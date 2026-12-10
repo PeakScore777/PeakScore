@@ -16,7 +16,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, use
 import { createPortal } from "react-dom";
 import { Keyboard, LogOut, MessageSquareText, Mic, MicOff, MoreHorizontal, Pause, Play, RotateCcw, Send, Volume2, VolumeX, X } from "lucide-react";
 import { createOrbyTeachingIllustration } from "@/components/aprender/orby-illustration-client";
-import { normalizeIcfesSubject } from "@/lib/ai/icfes-subject";
+import { isExamMaterialRequest, resolveIcfesClassSubject } from "@/lib/ai/icfes-subject";
 import { OrbyIllustrationError } from "@/lib/ai/orby-illustration-pipeline";
 import { isRepeatedLine, isRepeatedNote } from "@/lib/ai/omegax-line-dedupe";
 import { OmegaXSketch, type OmegaXSketchItem } from "@/components/aprender/OmegaXSketch";
@@ -24,10 +24,12 @@ import { OmegaXIncline, OmegaXPlot } from "@/components/aprender/OmegaXPrecise";
 import { OmegaXAnnotatedImage } from "@/components/aprender/OmegaXAnnotatedImage";
 import { OmegaXLiveVoice, type OmegaXLiveLine } from "@/components/aprender/omegax-live-voice";
 import { pauseOmegaXAudio, playPcmStream, resumeOmegaXAudio, unlockOmegaXAudio } from "@/components/aprender/omegax-pcm-player";
-import { createOmegaXLineParser, isOmegaXDrawRequest, isQuestionToStudent, omegaXImageModeFor, omegaXSketchNeedsRealImage, omegaXTopicNeedsIllustration, type OmegaXAction, type OmegaXClassEvent, type OmegaXColor, type OmegaXImageLabel, type OmegaXMarkColor, type OmegaXWriteStyle } from "@/lib/ai/omegax-stream-protocol";
+import { createOmegaXLineParser, isOmegaXDrawRequest, isQuestionToStudent, omegaXImageModeFor, omegaXSketchMisusedFor, omegaXTopicNeedsIllustration, sanitizeOmegaXCaption, type OmegaXAction, type OmegaXClassEvent, type OmegaXColor, type OmegaXImageLabel, type OmegaXMarkColor, type OmegaXWriteStyle } from "@/lib/ai/omegax-stream-protocol";
 import type { OrbyIllustrationLabel } from "@/lib/ai/orby-illustration";
 import { createImageJobRegistry, type ImageJobRegistry } from "@/lib/ai/omegax-image-jobs";
 import { createOmegaXQuestionTimer, formatOmegaXClock, type OmegaXClock, type OmegaXQuestionTimer } from "@/lib/ai/omegax-question-timer";
+import OmegaXBoardTable from "@/components/aprender/OmegaXBoardTable";
+import OmegaXExamBooklet from "@/components/aprender/OmegaXExamBooklet";
 import { boardColumns, canAppend, drawingHeight, lastBoardPage, placeBelow, placeInReadingOrder, placeStack, questionReadingMs, type BoardStack } from "@/lib/ai/omegax-board-layout";
 
 const subscribeNever = () => () => {};
@@ -41,11 +43,18 @@ const subscribeNever = () => () => {};
  */
 const TITLE_STACK: BoardStack = { id: "s-title", page: 0, zone: 0, span: 1, y: 0, height: 0, reserved: 64 };
 
-const DRAWING_KINDS = new Set(["image", "sketch", "diagram", "plot", "incline"]);
+/** The loose cloud of colored dots shown while an illustration is painted. */
+const LOADING_DOTS = Array.from({ length: 70 }, (_, index) => {
+  const angle = index * 2.399963;
+  const radius = Math.sqrt(index / 70);
+  return { x: 50 + Math.cos(angle) * radius * 34, y: 50 + Math.sin(angle) * radius * 30, delay: (index * 37) % 1_400 };
+});
+
+const DRAWING_KINDS = new Set(["image", "sketch", "diagram", "plot", "incline", "table", "booklet"]);
 type ImageRequest = Extract<OmegaXAction, { a: "image" }>;
 type BoardElement = {
   id: string;
-  kind: "title" | "write" | "image" | "diagram" | "sketch" | "plot" | "incline";
+  kind: "title" | "write" | "image" | "diagram" | "sketch" | "plot" | "incline" | "table" | "booklet";
   /** The stack (positioned block of the board) this element lives in. */
   stack: string;
   style?: OmegaXWriteStyle;
@@ -62,6 +71,9 @@ type BoardElement = {
   plot?: Extract<OmegaXAction, { a: "plot" }>;
   incline?: Extract<OmegaXAction, { a: "incline" }>;
   diagram?: Extract<OmegaXAction, { a: "diagram" }>;
+  /** Exact-text engines: the browser writes them, no image model involved. */
+  table?: Extract<OmegaXAction, { a: "table" }>;
+  booklet?: Extract<OmegaXAction, { a: "booklet" }>;
   sketch?: { title: string; parts: OmegaXSketchItem[]; pointed?: string };
   /** Short honest note under an element (e.g. why the painted version is missing). */
   notice?: string;
@@ -219,6 +231,9 @@ export default function OmegaXStuddyClass({
   const currentStackRef = useRef(TITLE_STACK.id);
   /** Last sentence parsed: the moment an illustration must show. */
   const lastSayRef = useRef("");
+  /** The concept on the board now (latest heading) and the ones already taught. */
+  const conceptRef = useRef("");
+  const taughtRef = useRef<string[]>([]);
   /** The next block must bring one visual that shows what it narrates. */
   const visualDueRef = useRef(false);
   /** The drawing whose explanation is written next (placed right under it). */
@@ -634,7 +649,30 @@ export default function OmegaXStuddyClass({
           estimateSeconds: words / 2.6,
           onStart: () => begin("live-stream"),
           onProgress: (fraction) => { if (subtitleId) setSubtitleProgress(subtitleId, Math.round(text.length * fraction)); },
-          onEnd: (heard) => { if (!heard) { subtitlesOnly(); return; } finish(); },
+          onEnd: (heard) => {
+            if (!heard) { subtitlesOnly(); return; }
+            // The Live session stopped sending audio mid-sentence: read ONLY
+            // what was missing with the fallback voice, continuing the same
+            // subtitle instead of saying the whole line again.
+            const tail = source.line.remainingText();
+            if (!tail) { finish(); return; }
+            timing("voice:stall-resume", { words: tail.split(/\s+/).length });
+            let cancelled = false;
+            speechEndRef.current = () => { cancelled = true; finish(); };
+            void fetchTts(tail).then((blob) => {
+              if (cancelled || settled) return;
+              if (!blob) { finish(); return; }
+              const tailUrl = URL.createObjectURL(blob);
+              const tailPlayer = new Audio(tailUrl);
+              currentAudioRef.current = tailPlayer;
+              tailPlayer.playbackRate = 0.95 * voiceRateRef.current;
+              const done = () => { URL.revokeObjectURL(tailUrl); currentAudioRef.current = null; finish(); };
+              tailPlayer.onended = done;
+              tailPlayer.onerror = done;
+              speechEndRef.current = () => { tailPlayer.pause(); done(); };
+              void tailPlayer.play().catch(done);
+            });
+          },
         });
         if (!handle) { subtitlesOnly(); return; }
         speechEndRef.current = () => { handle.stop(); finish(); };
@@ -661,7 +699,7 @@ export default function OmegaXStuddyClass({
         window.setTimeout(() => { void player.play().catch(() => { URL.revokeObjectURL(url); subtitlesOnly(); }); }, 300);
       });
     });
-  }), [appendChat, setSubtitleProgress, showSubtitleLine]);
+  }), [appendChat, fetchTts, setSubtitleProgress, showSubtitleLine]);
 
   const stopSpeech = useCallback(() => {
     currentAudioRef.current?.pause();
@@ -747,7 +785,9 @@ export default function OmegaXStuddyClass({
    * 9 de abril → Sociales y Ciudadanas). Null = unknown: no drawing request
    * is sent that the image route would have to reject.
    */
-  const classSubject = useMemo(() => normalizeIcfesSubject(subject, topic + " " + title), [subject, title, topic]);
+  // The area of the class (or the exam itself for a general Saber 11 class);
+  // never guessed, and it does not change during the class.
+  const classSubject = useMemo(() => resolveIcfesClassSubject(subject, topic + " " + title), [subject, title, topic]);
   // Images in three moments (request → background generation → presentation
   // after the verbal intro): see lib/ai/omegax-image-jobs.ts.
   const imageJobsRef = useRef<ImageJobRegistry<ImageRequest, { imagePath: string; labels: OrbyIllustrationLabel[] }> | null>(null);
@@ -801,7 +841,7 @@ export default function OmegaXStuddyClass({
     const patchElement = (id: string, patch: (element: BoardElement) => BoardElement) =>
       setElements((current) => current.map((element) => element.id === id ? patch(element) : element));
     if (!classSubject) {
-      patchElement(elementId, (element) => ({ ...element, image: { ...element.image, status: "failed", caption: element.image?.caption ?? "", error: "No pude identificar el área ICFES de este tema, así que no pedí la ilustración.", retryable: false } }));
+      patchElement(elementId, (element) => ({ ...element, image: { ...element.image, status: "failed", caption: element.image?.caption ?? "", error: "para esta ilustración necesito saber de qué área es la clase.", retryable: false } }));
       return;
     }
     if (!prefetchClassImage(request)) {
@@ -823,7 +863,7 @@ export default function OmegaXStuddyClass({
         const fallback = fallbackSketchesRef.current.get(elementId);
         if (fallback) {
           // The teacher had drawn an SVG sketch here: keep it instead of losing the drawing.
-          patchElement(elementId, (element) => ({ ...element, kind: "sketch", image: undefined, sketch: { title: fallback.title, parts: fallback.parts }, notice: "Ilustración no disponible: " + reason }));
+          patchElement(elementId, (element) => ({ ...element, kind: "sketch", image: undefined, sketch: { title: fallback.title, parts: fallback.parts }, notice: "Ilustración no disponible: " + reason.slice(0, 110) }));
           sketchIdsRef.current.add(elementId);
           return;
         }
@@ -890,6 +930,13 @@ export default function OmegaXStuddyClass({
         body: JSON.stringify({
           topic,
           title,
+          // The area the student chose travels with every block: without it
+          // the model only saw the topic and a maths class could drift into
+          // reading comprehension.
+          subject: classSubject ?? subject,
+          objective: title || topic,
+          concept: conceptRef.current,
+          taught: taughtRef.current.slice(-12),
           event,
           message,
           transcript: transcriptRef.current,
@@ -905,6 +952,8 @@ export default function OmegaXStuddyClass({
               : item.a === "image" ? "Ilustración en preparación: " + item.caption
               : item.a === "sketch" ? "Dibujo en preparación: " + item.title
               : item.a === "diagram" ? "Diagrama en preparación: " + item.title
+              : item.a === "table" ? "Tabla en preparación: " + item.title
+              : item.a === "booklet" ? "Cuadernillo en preparación: pregunta " + item.number
               : item.a === "plot" ? "Gráfica en preparación: " + (item.title || item.functions.map((fn) => fn.label).join(", "))
               : item.a === "incline" ? "Plano inclinado en preparación: " + item.title
               : "")
@@ -977,7 +1026,17 @@ export default function OmegaXStuddyClass({
           parsedSketchIdsRef.current.add(action.id);
           // Only when an illustration can really be requested (images left,
           // area known); otherwise the sketch itself is drawn.
-          if (isNewSketch && omegaXSketchNeedsRealImage(action.parts) && !imagesExhaustedRef.current && classSubject) {
+          // Primitives cannot draw a booklet or a crowd: exam material goes to
+          // the booklet engine (the next block writes it, with real text) and
+          // a real object goes to the drawing engine.
+          const misused = isNewSketch ? omegaXSketchMisusedFor(action.title, action.parts) : null;
+          if (misused === "booklet") {
+            convertedSketchIdsRef.current.add(action.id);
+            visualDueRef.current = true;
+            timing("sketch:dropped-needs-booklet", { id: action.id });
+            return;
+          }
+          if (isNewSketch && misused === "image" && !imagesExhaustedRef.current && classSubject) {
             convertedSketchIdsRef.current.add(action.id);
             fallbackSketchesRef.current.set(action.id, action);
             timing("sketch:replaced-by-image", { id: action.id });
@@ -1015,7 +1074,7 @@ export default function OmegaXStuddyClass({
         if ((action.a === "circle" || action.a === "highlight") && droppedNoteIds.has(action.target)) return;
         // Any real visual counts (a schematic sketch or a diagram too): the
         // visual guarantee never asks for a redundant illustration.
-        if (action.a === "image" || action.a === "plot" || action.a === "incline" || action.a === "sketch" || action.a === "diagram") visualDelivered = true;
+        if (action.a === "image" || action.a === "plot" || action.a === "incline" || action.a === "sketch" || action.a === "diagram" || action.a === "table" || action.a === "booklet") visualDelivered = true;
         delivered += 1;
         if (action.a === "say" || action.a === "ask") prefetchVoice(action, action.text);
         if (action.a === "ask") askedInBlock = true;
@@ -1059,11 +1118,16 @@ export default function OmegaXStuddyClass({
       }
       // The student asked to SEE it and the reply drew nothing: the class
       // generates the illustration itself, right after the reply's first line.
-      if (event === "student" && message && isOmegaXDrawRequest(message) && !visualDelivered && !imagesExhaustedRef.current && generation === generationRef.current) {
+      if (event === "student" && message && isOmegaXDrawRequest(message) && !visualDelivered && isExamMaterialRequest(message) && generation === generationRef.current) {
+        // A booklet or an answer sheet is printed text: never a generated
+        // image. The next block writes it with the booklet engine.
+        visualDueRef.current = true;
+        timing("block:draw-request-needs-booklet", {});
+      } else if (event === "student" && message && isOmegaXDrawRequest(message) && !visualDelivered && !imagesExhaustedRef.current && generation === generationRef.current) {
         const request: OmegaXAction = {
           a: "image",
           id: "req" + Date.now().toString(36),
-          caption: topic.slice(0, 70),
+          caption: sanitizeOmegaXCaption(topic.slice(0, 70)),
           prompt: (message + ". Tema: " + topic).slice(0, 400),
           mode: omegaXImageModeFor(message + " " + topic),
         };
@@ -1129,7 +1193,7 @@ export default function OmegaXStuddyClass({
         wake();
       }
     }
-  }, [boardSummary, classSubject, isDuplicateImage, prefetchClassImage, prefetchVoice, title, topic, wake]);
+  }, [boardSummary, classSubject, isDuplicateImage, subject, prefetchClassImage, prefetchVoice, title, topic, wake]);
 
   const clearAnswerTimer = useCallback(() => {
     if (answerTimerRef.current !== null) {
@@ -1463,6 +1527,12 @@ export default function OmegaXStuddyClass({
             } else if (!questionId && action.style === "heading") {
               questionGroupRef.current = null;
             }
+            if (action.style === "heading" && !action.q) {
+              // Real class context for the next block: what is being explained
+              // now and what has already been taught (never invented).
+              conceptRef.current = action.text;
+              if (!taughtRef.current.includes(action.text)) taughtRef.current = [...taughtRef.current, action.text].slice(-20);
+            }
             const inQuestionStack = questionGroupRef.current && (action.q === questionGroupRef.current || !action.q) ? questionStackRef.current : "";
             addElement({ id: action.id, kind: "write", style: action.style, text: action.text, group: inQuestionStack ? questionGroupRef.current ?? undefined : undefined, ...(inQuestionStack ? { stack: inQuestionStack } : {}) });
             lastWriteRef.current = waitForBoard(writeDuration(action.text) + 120, generation);
@@ -1549,6 +1619,22 @@ export default function OmegaXStuddyClass({
             if (generation !== generationRef.current) break;
             addElement({ id: action.id, kind: "diagram", diagram: action });
             await waitForBoard(900 + action.nodes.length * 180, generation);
+            break;
+          case "table":
+            // Exact text, written by the browser: a truth table, a data table,
+            // an English conjugation. Nothing goes through the image model.
+            await speechStartedRef.current;
+            await lastWriteRef.current;
+            if (generation !== generationRef.current) break;
+            addElement({ id: action.id, kind: "table", table: action });
+            await waitForBoard(700 + action.rows.length * 220, generation);
+            break;
+          case "booklet":
+            await speechStartedRef.current;
+            await lastWriteRef.current;
+            if (generation !== generationRef.current) break;
+            addElement({ id: action.id, kind: "booklet", booklet: action });
+            await waitForBoard(1_400 + action.options.length * 200, generation);
             break;
           case "sketch": {
             // Drawn part by part: re-sending the same id adds parts (only the
@@ -1827,6 +1913,8 @@ export default function OmegaXStuddyClass({
     convertedSketchIdsRef.current.clear();
     fallbackSketchesRef.current.clear();
     boardNotesRef.current = [];
+    conceptRef.current = "";
+    taughtRef.current = [];
     blocksWithoutImageRef.current = 0;
     visualDueRef.current = false;
     blockIndexRef.current = 0;
@@ -2189,8 +2277,10 @@ function BoardItem({ element, wideWidth, maxDrawingHeight, onRetryImage }: { ele
       // offered only for recoverable failures (connection, capacity).
       return (
         <div data-omx-el={element.id} role="note" className="omx-item relative omx-image-failed">
-          <span className="omx-image-failed-title">Sin ilustración: {image.caption}</span>
-          <span className="omx-image-failed-reason"> — {image.error ?? "El generador de imágenes no respondió."}</span>
+          {/* Short and in the student's words: the reason and the internal
+              description stay in the console, never on the board. */}
+          <span className="omx-image-failed-title">Sin ilustración</span>
+          <span className="omx-image-failed-reason"> — {image.error ?? "no pude dibujarla ahora."}</span>
           {image.retryable && onRetryImage ? <button type="button" className="omx-image-failed-retry" onClick={() => onRetryImage(element.id)}>Reintentar</button> : null}
         </div>
       );
@@ -2201,19 +2291,13 @@ function BoardItem({ element, wideWidth, maxDrawingHeight, onRetryImage }: { ele
       <div data-omx-el={element.id} className={"omx-item relative omx-image" + (wideWidth ? " is-wide" : "")}
         style={{ width: "100%", ...(wideWidth ? { width: wideWidth } : {}), maxWidth: maxDrawingHeight ? Math.round(maxDrawingHeight * ((image.anchors?.length || image.labels?.length) ? 2 : 4 / 3)) : wideWidth, marginInline: "auto" }}>
         {image.status === "loading" ? (
-          // The reserved surface: same size and aspect as the final picture
-          // (4:3 scene, 2:1 labelled plate), a pencil frame that draws itself
-          // once and a few sketch strokes, then stays still with its caption.
-          // It never pretends to be the picture.
-          <div className="omx-image-loading" role="status" aria-label={"Preparando ilustración: " + image.caption}
+          // The reserved slot while the drawing is generated: the colored
+          // dots of PeakScore, centred, and NOT a word — the caption and the
+          // internal description never belong in a loading state. Same size
+          // and aspect as the final picture, which replaces it in place.
+          <div className="omx-image-loading" role="status" aria-label="Dibujo en proceso"
             style={{ aspectRatio: image.anchors?.length ? "2 / 1" : "4 / 3" }}>
-            <svg viewBox="0 0 100 75" preserveAspectRatio="none" className="omx-image-loading-frame" aria-hidden="true">
-              <rect x="1.2" y="1.2" width="97.6" height="72.6" rx="1.8" pathLength={1} />
-              <path d="M14 58 C 26 44, 34 52, 46 40 S 70 30, 86 22" pathLength={1} />
-              <path d="M18 64 L 82 64" pathLength={1} />
-            </svg>
-            <span className="omx-image-loading-text">Preparando ilustración…</span>
-            {image.caption ? <span className="omx-image-loading-caption">{image.caption}</span> : null}
+            {LOADING_DOTS.map((dot, index) => <span key={index} style={{ left: dot.x + "%", top: dot.y + "%", animationDelay: dot.delay + "ms" }} />)}
           </div>
         ) : (
           // Hybrid: painting + SVG callouts in one container (they move together).
@@ -2249,6 +2333,24 @@ function BoardItem({ element, wideWidth, maxDrawingHeight, onRetryImage }: { ele
     return (
       <div data-omx-el={element.id} className={"omx-item omx-sketch-item omx-precise-item relative" + (wideWidth ? " is-wide" : "")} style={wideWidth ? { width: wideWidth, maxWidth: wideWidth } : undefined}>
         <OmegaXIncline id={element.id} title={incline.title} angle={incline.angle} forces={incline.forces} motion={incline.motion} maxHeight={maxDrawingHeight} />
+        {circle}
+      </div>
+    );
+  }
+
+  if (element.kind === "table" && element.table) {
+    return (
+      <div data-omx-el={element.id} className="omx-item omx-table-item relative">
+        <OmegaXBoardTable table={element.table} />
+        {circle}
+      </div>
+    );
+  }
+
+  if (element.kind === "booklet" && element.booklet) {
+    return (
+      <div data-omx-el={element.id} className={"omx-item omx-booklet-item relative" + (wideWidth ? " is-wide" : "")} style={wideWidth ? { width: wideWidth, maxWidth: wideWidth } : undefined}>
+        <OmegaXExamBooklet booklet={element.booklet} />
         {circle}
       </div>
     );

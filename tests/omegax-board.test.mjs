@@ -34,7 +34,7 @@ test("Bogotazo without an explicit area is Sociales y Ciudadanas; an explicit ar
   assert.equal(n("Matemáticas", "estadística del Bogotazo"), "Matemáticas", "explicit selection beats incidental words");
   assert.equal(n("Preparación Saber 11", "hola"), null, "unknown stays unknown (no guessing)");
   // The class resolves the area itself and never sends the generic label.
-  assert.match(engine, /const classSubject = useMemo\(\(\) => normalizeIcfesSubject\(subject, topic \+ " " \+ title\)/);
+  assert.match(engine, /const classSubject = useMemo\(\(\) => resolveIcfesClassSubject\(subject, topic \+ " " \+ title\)/);
   assert.match(engine, /subject: classSubject,/);
   assert.match(engine, /if \(!classSubject\) \{\n\s+patchElement\(elementId[^\n]*retryable: false/);
 });
@@ -82,7 +82,7 @@ test("a failed illustration keeps the SVG sketch it replaced; no SVG → compact
   // Later batches of the same sketch are kept as part of its fallback, not dropped.
   assert.match(engine, /if \(kept\) fallbackSketchesRef\.current\.set\(batch\.id,/);
   // With the quota spent (or no known area) the sketch is simply drawn.
-  assert.match(engine, /omegaXSketchNeedsRealImage\(action\.parts\) && !imagesExhaustedRef\.current && classSubject\)/);
+  assert.match(engine, /misused === "image" && !imagesExhaustedRef\.current && classSubject\)/);
   // The failed drawing stops reserving its space and the model is told to summarise with a diagram.
   assert.match(engine, /stack\.id === stackId \? \{ \.\.\.stack, reserved: 0 \} : stack/);
   assert.match(engine, /ILUSTRACIÓN NO DISPONIBLE «/);
@@ -93,7 +93,7 @@ test("a schematic drawing already delivered does not trigger a redundant illustr
   // Found in the browser run: empty blocks looped and each added an image.
   assert.match(engine, /delivered > 0 && generation === generationRef\.current\) \{\n\s+if \(visualDelivered\) \{/);
   assert.match(engine, /if \(!providerError && delivered === 0 && generation === generationRef\.current\) providerError = "empty";/);
-  assert.match(engine, /action\.a === "image" \|\| action\.a === "plot" \|\| action\.a === "incline" \|\| action\.a === "sketch" \|\| action\.a === "diagram"\) visualDelivered = true;/);
+  assert.match(engine, /action\.a === "image" \|\| action\.a === "plot" \|\| action\.a === "incline" \|\| action\.a === "sketch" \|\| action\.a === "diagram" \|\| action\.a === "table" \|\| action\.a === "booklet"\) visualDelivered = true;/);
   assert.match(engine, /DRAWING_KINDS\.has\(element\.kind\) && element\.image\?\.status !== "failed"/);
 });
 
@@ -669,7 +669,7 @@ test("Orby keeps its previous styles and prompt exactly", () => {
 test("labels are Spanish board callouts from the structured labels, never text inside the image", async () => {
   const protoSource = await read("../lib/ai/omegax-stream-protocol.ts");
   assert.match(protoSource, /La imagen NO lleva texto/);
-  assert.match(protoSource, /los nombres van en "labels" en español y los dibuja la pizarra/);
+  assert.match(protoSource, /los rótulos van en "labels" \(los dibuja la pizarra en español\)/);
   assert.match(protoSource, /APERTURA DE LA CLASE \(elige UNA según el tema/);
   assert.doesNotMatch(protoSource, /near-photographic|cinematic|hiperdetallado|realistic 3D cutaway/i);
   const brief = illustration.sanitizeOrbyIllustrationBrief({ mode: "specimen", scene: "An animal cell drawn as a textbook cutaway.", elements: [{ description: "large nucleus", region: "center", label: "Núcleo" }, { description: "mitochondria", region: "right", label: "Mitocondria" }] });
@@ -854,9 +854,11 @@ test("simulated images: loading → generated → shown, error and cancellation;
   assert.match(route, /timings: \{ briefMs, generateMs, cache: cacheUse \}/);
   assert.match(route, /"Server-Timing"/);
   // Loading surface: finite pencil frame, label, reduced motion respected.
-  assert.match(engine, /Preparando ilustración…/);
-  assert.match(css, /animation: omx-loading-draw 1\.6s ease-out forwards;/);
-  assert.doesNotMatch(css, /omx-image-loading[^\n]*infinite/);
+  assert.doesNotMatch(engine, /Preparando ilustración/, "a loading slot shows dots, never words");
+  assert.match(engine, /\{LOADING_DOTS\.map\(\(dot, index\) =>/);
+  // The reserved slot keeps the picture's size while the colored dots pulse in it.
+  assert.match(css, /\.omx-image-loading \{ display: grid; place-items: center;/);
+  assert.match(css, /\.omx-image-loading span \{[^}]*animation: omx-dot/);
 });
 
 test("Orby is untouched by the OmegaX image changes", () => {

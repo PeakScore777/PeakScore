@@ -14783,17 +14783,15 @@ html:has(.peakscore-help-permissions)::-webkit-scrollbar-corner {
 @keyframes omx-dissolve { from { --omx-dot: 0px; } 85% { --omx-dot: 6px; } to { --omx-dot: 12px; } }
 @media (prefers-reduced-motion: reduce) { .omx-image-ready .orby-board-illustration-reveal { animation: none !important; -webkit-mask-image: none; mask-image: none; } }
 .omx-image-loading { position: relative; width: 100%; aspect-ratio: 4 / 3; }
-/* Reserved drawing surface while the illustration is generated: paper tone,
-   a pencil frame and two strokes drawn ONCE (finite), a quiet label. */
-.omx-image-loading { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; border-radius: 8px; background: #fbf8f1; }
-.omx-image-loading-frame { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
-.omx-image-loading-frame rect, .omx-image-loading-frame path { fill: none; stroke: #8d8a82; stroke-width: .5; stroke-linecap: round; vector-effect: non-scaling-stroke; stroke-dasharray: 1; stroke-dashoffset: 1; animation: omx-loading-draw 1.6s ease-out forwards; }
-.omx-image-loading-frame rect { stroke-width: 1.4; stroke: #b8b3a7; }
-.omx-image-loading-frame path { stroke-width: 1.2; opacity: .55; animation-delay: .9s; animation-duration: 2.4s; }
-@keyframes omx-loading-draw { to { stroke-dashoffset: 0; } }
-.omx-image-loading-text { position: relative; font-family: var(--font-handwriting), "Kalam", cursive; font-size: 1.05rem; color: #6b675e; animation: omx-fade-in .6s ease-out .4s both; }
-.omx-image-loading-caption { position: relative; font-size: .8rem; font-style: italic; color: #8d8a82; max-width: 80%; text-align: center; }
-@media (prefers-reduced-motion: reduce) { .omx-image-loading-frame rect, .omx-image-loading-frame path { animation: none; stroke-dashoffset: 0; } }
+/* Reserved slot while the illustration is generated: PeakScore's colored
+   dots, centred in the exact space the picture will take. No words: a
+   caption or a generation brief must never be read as a loading message. */
+.omx-image-loading { display: grid; place-items: center; border-radius: 8px; background: #fbf8f1; }
+.omx-image-loading span { position: absolute; width: 6px; height: 6px; margin: -3px 0 0 -3px; border-radius: 50%; background: #e9b8cf; opacity: .15; animation: omx-dot 1.4s ease-in-out infinite; }
+.omx-image-loading span:nth-child(3n) { background: #9fd3e6; }
+.omx-image-loading span:nth-child(4n) { background: #b9e3c4; }
+@keyframes omx-dot { 50% { opacity: .95; transform: scale(1.15); } }
+@media (prefers-reduced-motion: reduce) { .omx-image-loading span { animation: none; opacity: .6; } }
 
 .omx-item.omx-diagram-item { width: 100%; max-width: 440px; align-self: flex-start; margin: 6px 0 10px; }
 /* Hand-drawn figures: each new part strokes in, then its leader line and label. */
@@ -14829,6 +14827,56 @@ html:has(.peakscore-help-permissions)::-webkit-scrollbar-corner {
 .omx-subtitle-age-1 { opacity: .55; font-size: .93em; }
 .omx-subtitle-age-2 { opacity: .28; font-size: .88em; }
 @keyframes omx-subtitle-in { from { opacity: 0; transform: translateY(6px); } to { transform: none; } }
+/* ── OmegaX exact-text engines: board table and exam booklet ───────────── */
+.omx-table { margin: 0; width: 100%; font-family: Inter, system-ui, sans-serif; color: #26303d; }
+.omx-table-title { margin: 0 0 8px; font-family: var(--font-handwriting), "Kalam", cursive; font-size: 1.15rem; color: #1f2937; }
+.omx-table table { width: 100%; border-collapse: collapse; background: #fffdf8; border: 1.5px solid #cfc8b8; border-radius: 8px; overflow: hidden; }
+.omx-table th, .omx-table td { padding: 9px 12px; border: 1px solid #ded7c7; font-size: clamp(.9rem, .55rem + .6vw, 1.05rem); text-align: left; }
+.omx-table th { background: #f1ece0; font-weight: 700; letter-spacing: .01em; }
+.omx-table tbody tr { opacity: 0; transform: translateY(-4px); transition: opacity 220ms ease-out, transform 220ms ease-out; }
+.omx-table tbody tr.is-in { opacity: 1; transform: none; }
+.omx-table tbody tr.is-marked td { background: #fff4c2; font-weight: 700; }
+.omx-table.is-truth th, .omx-table.is-truth td { text-align: center; font-variant-numeric: tabular-nums; }
+.omx-table td.is-value { font-weight: 700; letter-spacing: .04em; }
+.omx-table td.is-true { color: #1f7a4d; }
+.omx-table td.is-false { color: #b3402f; }
+
+.omx-booklet { position: relative; margin: 0; width: 100%; padding: 26px 18px 34px; border-radius: 12px; font-family: Inter, system-ui, sans-serif; color: #2b2b28; }
+.omx-booklet-desk { position: absolute; inset: 0; border-radius: 12px; background: linear-gradient(170deg, #e9e2d4, #d9cfbd); box-shadow: inset 0 1px 0 #fff8ec; }
+.omx-booklet-pages { position: relative; display: flex; align-items: stretch; filter: drop-shadow(0 10px 18px rgba(60, 48, 30, .28)); }
+.omx-booklet-page { flex: 1 1 0; min-width: 0; padding: 14px 16px 22px; background: linear-gradient(#fffefa, #f7f3e8); }
+.omx-booklet-page.is-left { border-radius: 4px 0 0 4px; transform: perspective(900px) rotateY(2.2deg); box-shadow: inset -10px 0 14px -10px rgba(90, 74, 48, .45); }
+.omx-booklet-page.is-right { border-radius: 0 4px 4px 0; transform: perspective(900px) rotateY(-2.2deg); box-shadow: inset 10px 0 14px -10px rgba(90, 74, 48, .45); }
+.omx-booklet-spine { width: 10px; background: linear-gradient(90deg, #cdc3ae, #efe9db 45%, #cdc3ae); }
+.omx-booklet-head { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; padding-bottom: 6px; margin-bottom: 10px; border-bottom: 1px solid #ddd5c2; }
+.omx-booklet-session { font-size: .68rem; font-weight: 700; letter-spacing: .09em; text-transform: uppercase; color: #6d6450; }
+.omx-booklet-folio { font-size: .72rem; color: #8a8270; font-variant-numeric: tabular-nums; }
+.omx-booklet-instruction { margin: 0 0 8px; font-size: .68rem; font-weight: 700; letter-spacing: .06em; color: #5d5544; }
+.omx-booklet-context { margin: 0; font-size: clamp(.8rem, .5rem + .5vw, .95rem); line-height: 1.5; text-align: justify; hyphens: auto; }
+.omx-booklet-mock { margin: 14px 0 0; font-size: .62rem; letter-spacing: .08em; text-transform: uppercase; color: #a39880; }
+.omx-booklet-number { margin: 0 0 2px; font-size: .95rem; font-weight: 700; }
+.omx-booklet-stem { margin: 0 0 10px; font-size: clamp(.82rem, .5rem + .55vw, 1rem); line-height: 1.45; }
+.omx-booklet-options { margin: 0; padding: 0; list-style: none; display: grid; gap: 7px; }
+.omx-booklet-options li { display: flex; align-items: flex-start; gap: 8px; font-size: clamp(.78rem, .48rem + .5vw, .95rem); line-height: 1.35; }
+.omx-booklet-bubble { flex: 0 0 auto; display: grid; place-items: center; width: 18px; height: 18px; border: 1.4px solid #6f6757; border-radius: 999px; font-size: .62rem; font-weight: 700; color: #6f6757; }
+.omx-booklet-options li.is-marked .omx-booklet-bubble { background: #3f3b36; border-color: #3f3b36; color: #fffdf8; }
+.omx-booklet-options li.is-marked .omx-booklet-option { font-weight: 600; }
+.omx-booklet-sheet { position: relative; margin: 14px auto 0; width: min(280px, 100%); padding: 10px 12px 12px; border-radius: 4px; background: #fffdf6; box-shadow: 0 6px 14px rgba(60, 48, 30, .22); }
+.omx-booklet-sheet-title { margin: 0 0 6px; font-size: .62rem; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: #6d6450; }
+.omx-booklet-sheet ul { margin: 0; padding: 0; list-style: none; display: grid; gap: 5px; }
+.omx-booklet-sheet li { display: flex; align-items: center; gap: 6px; }
+.omx-booklet-sheet-row { width: 20px; font-size: .64rem; color: #8a8270; font-variant-numeric: tabular-nums; }
+.omx-booklet-sheet-bubble { display: grid; place-items: center; width: 15px; height: 15px; border: 1.2px solid #8a8270; border-radius: 999px; font-size: .52rem; color: #8a8270; }
+.omx-booklet-sheet-bubble.is-filled { background: #3f3b36; border-color: #3f3b36; color: #3f3b36; }
+.omx-booklet-pencil { position: absolute; right: 14px; bottom: 8px; width: min(120px, 38%); opacity: .95; }
+@media (max-width: 640px) {
+  .omx-booklet { padding: 16px 10px 26px; }
+  .omx-booklet-pages { display: grid; }
+  .omx-booklet-page.is-left, .omx-booklet-page.is-right { transform: none; border-radius: 4px; box-shadow: none; }
+  .omx-booklet-page.is-left { border-bottom: 1px dashed #ded5c0; }
+  .omx-booklet-spine { display: none; }
+  .omx-booklet-pencil { display: none; }
+}
 .omx-countdown { display: inline-flex; align-items: center; height: 40px; margin: 0; padding: 0 16px; border-radius: 999px; background: #1f2937; color: #fff; font: 700 18px/1 Inter, system-ui, sans-serif; font-variant-numeric: tabular-nums; letter-spacing: .02em; box-shadow: 0 2px 10px rgba(0,0,0,.12); }
 .omx-countdown.is-low { background: #d4425a !important; animation: omx-pulse 1s ease-in-out infinite; }
 /* Reading phase: same place and size, clearly not the answer clock. */

@@ -198,7 +198,8 @@ test("a failed illustration is never presented as drawn", async () => {
   const boardSource = (await readFile(new URL("../components/aprender/OrbyBoard.tsx", import.meta.url), "utf8")).replace(/\r\n?/g, "\n");
   assert.match(boardSource, /No se pudo dibujar \{visual\.title/);
   assert.match(boardSource, /Reintentar dibujo/);
-  assert.match(classSource, /Sin ilustración: \{image\.caption\}/);
+  assert.match(classSource, /<span className="omx-image-failed-title">Sin ilustración<\/span>/);
+  assert.doesNotMatch(classSource, /Sin ilustración: \{image\.caption\}/, "the caption of a failed drawing is not shown");
   assert.match(classSource, /image\.retryable && onRetryImage/);
   assert.doesNotMatch(classSource, /image\.status === "failed"\) \{\n\s+return image\?\.caption \? \(\n\s+<div[^>]*omx-style-text/, "no more caption-as-note for a failed drawing");
   const tutor = (await readFile(new URL("../components/aprender/LessonAITutor.tsx", import.meta.url), "utf8")).replace(/\r\n?/g, "\n");

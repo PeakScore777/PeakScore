@@ -7,6 +7,8 @@
  * Pure module shared by the server route and the client engine.
  */
 
+import { type IcfesClassSubject } from "@/lib/ai/icfes-subject";
+
 export type OmegaXWriteStyle = "heading" | "text" | "key" | "blue" | "trick" | "list" | "formula" | "green" | "warn" | "quote";
 export type OmegaXColor = "blue" | "red" | "green" | "orange" | "purple";
 export type OmegaXMarkColor = "yellow" | "green" | "pink" | "blue";
@@ -23,6 +25,18 @@ export type OmegaXAction =
   | { a: "incline"; id: string; title: string; angle: number; forces: OmegaXInclineForce[]; motion?: "up" | "down" | "rest" }
   | { a: "diagram"; id: string; title: string; nodes: Array<{ id: string; label: string }>; edges: Array<{ from: string; to: string }> }
   | { a: "sketch"; id: string; title: string; parts: OmegaXSketchPart[] }
+  /**
+   * A table with real browser text (never pixels): a truth table, a small
+   * data table, an English conjugation table. "truth" tables are COMPUTED
+   * here from the operator, so the rows can never be wrong.
+   */
+  | { a: "table"; id: string; title: string; headers: string[]; rows: string[][]; highlight?: number; kind?: OmegaXTruthOperator }
+  /**
+   * A Saber 11 booklet open on a desk, drawn as SVG with the exact text the
+   * class prepared (header, context, stem, options A–D, bubbles, answer
+   * sheet). Printed material is text, so no image model is involved.
+   */
+  | { a: "booklet"; id: string; session: string; number: number; context?: string; stem: string; options: string[]; answerSheet?: boolean; marked?: number }
   | { a: "point"; target: string; part: string }
   | { a: "connect"; target: string; from: string; to: string; label?: string; color?: OmegaXSketchColor }
   | { a: "erase"; target: string; part?: string }
@@ -41,6 +55,34 @@ export type OmegaXSketchShape = "circle" | "ellipse" | "blob" | "rect" | "bean" 
   | "mark"
   // Cell division, one recognizable stage each, and the cell cycle wheel.
   | "interphase" | "prophase" | "metaphase" | "anaphase" | "telophase" | "cytokinesis" | "meiosis-cells" | "cellcycle";
+/** Logical operators whose truth table the protocol computes. */
+export const OMEGAX_TRUTH_OPERATORS = ["and", "or", "xor", "not", "if", "iff"] as const;
+export type OmegaXTruthOperator = (typeof OMEGAX_TRUTH_OPERATORS)[number];
+
+const TRUTH_HEADER: Record<OmegaXTruthOperator, string> = {
+  and: "P ∧ Q", or: "P ∨ Q", xor: "P ⊻ Q", not: "¬P", if: "P → Q", iff: "P ↔ Q",
+};
+
+/**
+ * The rows of a truth table, computed (not taken from the model): two
+ * propositions in the canonical Saber 11 order (V V, V F, F V, F F) and the
+ * result of the operator. "not" uses a single proposition.
+ */
+export function omegaXTruthTable(operator: OmegaXTruthOperator): { headers: string[]; rows: string[][] } {
+  const mark = (value: boolean) => value ? "V" : "F";
+  if (operator === "not") {
+    return { headers: ["P", TRUTH_HEADER.not], rows: [[mark(true), mark(false)], [mark(false), mark(true)]] };
+  }
+  const apply = (p: boolean, q: boolean) => operator === "and" ? p && q
+    : operator === "or" ? p || q
+    : operator === "xor" ? p !== q
+    : operator === "if" ? !p || q
+    : p === q;
+  const rows = [[true, true], [true, false], [false, true], [false, false]]
+    .map(([p, q]) => [mark(p), mark(q), mark(apply(p, q))]);
+  return { headers: ["P", "Q", TRUTH_HEADER[operator]], rows };
+}
+
 export type OmegaXSketchColor = "blue" | "purple" | "green" | "orange" | "red" | "pink" | "yellow" | "teal" | "gray" | "brown";
 export type OmegaXSketchPart = {
   id: string;
@@ -212,7 +254,8 @@ export function sanitizeOmegaXAction(value: unknown): OmegaXAction | null {
         a: "image",
         id: elementId,
         prompt,
-        caption: text(raw.caption, 70).replace(/\n/g, " "),
+        // A caption is a label for the student or nothing at all.
+        caption: sanitizeOmegaXCaption(text(raw.caption, 90).replace(/\n/g, " "), { prompt, scene }),
         // "scene" = full realistic illustration (history, places, people,
         // machines); "specimen" = atlas-style subject to label (cell, organ).
         mode: raw.mode === "specimen" || raw.mode === "scene" ? raw.mode : (Array.isArray(raw.labels) && raw.labels.length ? "specimen" : "scene"),
@@ -257,6 +300,51 @@ export function sanitizeOmegaXAction(value: unknown): OmegaXAction | null {
       const forces = (Array.isArray(raw.forces) ? raw.forces : ["weight", "normal"]).filter((force): force is OmegaXInclineForce => allowed.includes(force as OmegaXInclineForce));
       const motion = raw.motion === "up" || raw.motion === "down" || raw.motion === "rest" ? raw.motion : undefined;
       return { a: "incline", id: elementId, title: text(raw.title, 60).replace(/\n/g, " "), angle: num(raw.angle, 5, 75, 30), forces: [...new Set(forces.length ? forces : ["weight", "normal"] as OmegaXInclineForce[])], ...(motion ? { motion } : {}) };
+    }
+    case "table": {
+      const elementId = id(raw.id);
+      if (!elementId) return null;
+      const title = text(raw.title, 60).replace(/\n/g, " ");
+      const operator = OMEGAX_TRUTH_OPERATORS.includes(raw.kind as OmegaXTruthOperator) ? raw.kind as OmegaXTruthOperator : null;
+      if (operator) {
+        // Logic is not left to the model: the rows are computed here, so a
+        // truth table on the board is always correct.
+        const computed = omegaXTruthTable(operator);
+        const row = typeof raw.highlight === "number" && Number.isFinite(raw.highlight) ? Math.floor(raw.highlight) : -1;
+        return { a: "table", id: elementId, title: title || "Tabla de verdad", kind: operator, headers: computed.headers, rows: computed.rows, ...(row >= 0 && row < computed.rows.length ? { highlight: row } : {}) };
+      }
+      const headers = (Array.isArray(raw.headers) ? raw.headers : []).slice(0, 6).map((cell) => text(cell, 28).replace(/\n/g, " "));
+      if (headers.length < 2) return null;
+      const rows = (Array.isArray(raw.rows) ? raw.rows : []).slice(0, 10).flatMap((line) => {
+        if (!Array.isArray(line)) return [];
+        const cells = line.slice(0, headers.length).map((cell) => text(cell, 40).replace(/\n/g, " "));
+        // Short rows are padded, never dropped: a half-written table still reads.
+        while (cells.length < headers.length) cells.push("");
+        return cells.some((cell) => cell) ? [cells] : [];
+      });
+      if (!rows.length) return null;
+      const row = typeof raw.highlight === "number" && Number.isFinite(raw.highlight) ? Math.floor(raw.highlight) : -1;
+      return { a: "table", id: elementId, title, headers, rows, ...(row >= 0 && row < rows.length ? { highlight: row } : {}) };
+    }
+    case "booklet": {
+      const elementId = id(raw.id);
+      const stem = text(raw.stem, 320).replace(/\n/g, " ");
+      const options = (Array.isArray(raw.options) ? raw.options : []).slice(0, 4).map((option) => text(option, 120).replace(/\n/g, " ")).filter(Boolean);
+      if (!elementId || !stem || options.length < 2) return null;
+      const number = typeof raw.number === "number" && Number.isFinite(raw.number) ? Math.min(150, Math.max(1, Math.floor(raw.number))) : 1;
+      const marked = typeof raw.marked === "number" && Number.isFinite(raw.marked) ? Math.floor(raw.marked) : -1;
+      return {
+        a: "booklet",
+        id: elementId,
+        // Always a teaching mock-up, never presented as an official paper.
+        session: text(raw.session, 48).replace(/\n/g, " ") || "Simulacro Saber 11",
+        number,
+        ...(text(raw.context, 420) ? { context: text(raw.context, 420).replace(/\n/g, " ") } : {}),
+        stem,
+        options,
+        ...(raw.answerSheet === true ? { answerSheet: true } : {}),
+        ...(marked >= 0 && marked < options.length ? { marked } : {}),
+      };
     }
     case "diagram": {
       const elementId = id(raw.id);
@@ -425,11 +513,15 @@ SALIDA OBLIGATORIA: exclusivamente líneas NDJSON, un objeto JSON por línea, si
 {"a":"highlight","target":"k1","words":"idénticas","color":"green"}   resalta con marcador esas palabras exactas. color: yellow, green, pink o blue; alterna el color entre resaltados
 {"a":"image","id":"esc1","mode":"scene","caption":"9 de abril de 1948: Bogotá en llamas","prompt":"disturbios del Bogotazo","scene":"A downtown Bogotá street in April 1948, drawn as a history textbook illustration. Foreground: an overturned 1940s electric streetcar on cobblestones and a few scattered stones. Midground: a group of men in 1940s suits, hats and ruanas walking and running, natural proportions and readable gestures. Background: two- and three-story republican-style buildings with wooden balconies, two of them burning, flames and smoke drawn with ink lines and graphite shading, a church tower in the distance. Eye-level view, orderly composition, muted ochre and brick-red accents on grey graphite."}
 {"a":"image","id":"cel1","mode":"specimen","caption":"Célula animal por dentro","prompt":"célula animal","scene":"One large animal cell drawn as a textbook cutaway with a quarter removed: thin pale-pink plasma membrane, a large violet nucleus with a darker nucleolus, bean-shaped orange mitochondria with inner folds, folded rough endoplasmic reticulum dotted with tiny ribosomes beside the nucleus, a stack of curved Golgi sacs with small vesicles, small round lysosomes, in clear cytoplasm. Three-quarter top view, clean ink outlines and flat soft colors.","labels":[{"id":"mem","text":"Membrana celular","x":12,"y":22,"part":"translucent plasma membrane"},{"id":"nuc","text":"Núcleo","x":46,"y":46,"part":"large violet nucleus"},{"id":"mit","text":"Mitocondria","x":74,"y":34,"part":"orange mitochondria"},{"id":"re","text":"Retículo endoplasmático","x":30,"y":64,"part":"rough endoplasmic reticulum"},{"id":"gol","text":"Aparato de Golgi","x":70,"y":70,"part":"Golgi cisternae"}]}
-  image = ILUSTRACIÓN DIBUJADA generada por un modelo de difusión (PNG de alta resolución). Es tu motor PRINCIPAL para todo lo que existe en el mundo real. ESTILO: ilustración didáctica dibujada a mano, de libro de texto (lápiz, tinta, sombreado de grafito, acuarela suave en colores apagados), NUNCA fotorrealista, cinematográfica ni render 3D; el estilo lo pone el sistema, tú describes QUÉ se ve. "mode": "scene" (escena completa: acontecimientos históricos, personas, multitudes, ciudades, arquitectura, paisajes, mapas, laboratorios, máquinas, experimentos, ecosistemas) o "specimen" (un sujeto tipo lámina de manual escolar sobre fondo claro para rotularlo: célula, orgánulo, órgano, organismo, instrumento, molécula). La imagen NO lleva texto: nada de carteles, periódicos, pancartas o letreros (si son imprescindibles, descríbelos en blanco); los nombres van en "labels" en español y los dibuja la pizarra. "scene" va en INGLÉS y es una descripción visual RICA de 80 a 140 palabras que define: sujeto principal y qué está haciendo; primer plano, plano medio y fondo; época, vestuario y arquitectura exactos; materiales y texturas; iluminación y hora; paleta; cámara (ángulo, encuadre). Nunca escribas nombres propios de personas reales en la scene: describe a la persona por época, edad, ropa, gesto y lugar (ej. "a 1940s Colombian orator in a dark three-piece suit at a balcony microphone"). Nunca pidas texto, letreros, rótulos ni flechas: las palabras NUNCA van pintadas. "labels" (opcional, 2 a 6): cada una con "id", "text" (español, máx. 3 palabras), "x" y "y" (0 a 100: dónde está esa parte en la imagen) y "part" (esa parte en inglés, tal como aparece en scene). La pizarra pone las etiquetas en SVG con líneas guía exactas; luego señalas cada parte con {"a":"point","target":"cel1","part":"nuc"} mientras la explicas.
+  image = ILUSTRACIÓN DIBUJADA generada por un modelo de difusión (PNG de alta resolución). Es tu motor PRINCIPAL para todo lo que existe en el mundo real. ESTILO: ilustración didáctica dibujada a mano, de libro de texto (lápiz, tinta, sombreado de grafito, acuarela suave en colores apagados), NUNCA fotorrealista, cinematográfica ni render 3D; el estilo lo pone el sistema, tú describes QUÉ se ve. "mode": "scene" (escena completa: acontecimientos históricos, personas, multitudes, ciudades, arquitectura, paisajes, mapas, laboratorios, máquinas, experimentos, ecosistemas) o "specimen" (un sujeto tipo lámina de manual escolar sobre fondo claro para rotularlo: célula, orgánulo, órgano, organismo, instrumento, molécula). La imagen NO lleva texto NUNCA: nada de carteles, periódicos, pancartas, letreros, títulos, números ni fórmulas (si un objeto así es imprescindible, descríbelo en blanco). Ningún texto académico depende del modelo de imágenes: los rótulos van en "labels" (los dibuja la pizarra en español), las palabras en inglés, las fórmulas, los números, las opciones y los fragmentos de texto van en "table", "booklet", notas o "plot". Si lo que enseñas NECESITA texto, flechas o números exactos, el recurso correcto es vectorial, no una imagen. "scene" va en INGLÉS y es una descripción visual RICA de 80 a 140 palabras que define: sujeto principal y qué está haciendo; primer plano, plano medio y fondo; época, vestuario y arquitectura exactos; materiales y texturas; iluminación y hora; paleta; cámara (ángulo, encuadre). Nunca escribas nombres propios de personas reales en la scene: describe a la persona por época, edad, ropa, gesto y lugar (ej. "a 1940s Colombian orator in a dark three-piece suit at a balcony microphone"). Nunca pidas texto, letreros, rótulos ni flechas: las palabras NUNCA van pintadas. "labels" (opcional, 2 a 6): cada una con "id", "text" (español, máx. 3 palabras), "x" y "y" (0 a 100: dónde está esa parte en la imagen) y "part" (esa parte en inglés, tal como aparece en scene). La pizarra pone las etiquetas en SVG con líneas guía exactas; luego señalas cada parte con {"a":"point","target":"cel1","part":"nuc"} mientras la explicas. CUATRO CAMPOS DISTINTOS, no los confundas: "prompt" = instrucción interna corta para el modelo; "scene" = descripción visual interna en inglés; "labels" = datos para rotular; "caption" = UNA etiqueta corta en español PARA EL ESTUDIANTE, como un pie de figura de libro ("Tabla de verdad de la conjunción", "El tranvía volcado en la Séptima"), de 3 a 8 palabras, que nombra el concepto y NUNCA repite el prompt ni la escena. Si no tienes una etiqueta didáctica clara, deja "caption" vacío: el estudiante no debe leer nunca cómo le pediste la imagen al modelo.
 {"a":"plot","id":"g1","title":"Parábola y = x²","functions":[{"expr":"x^2","label":"y = x²","color":"blue"}],"x":[-4,4],"y":[-1,10],"points":[[0,0,"Vértice (0, 0)"],[2,4,"(2, 4)"]]}
   plot (motor SVG de PRECISIÓN): gráfica CALCULADA desde la fórmula (cuadrícula, ejes con flechas, escala numerada, curva exacta). "expr" usa x, números, + - * / ^, paréntesis, sin, cos, tan, sqrt, abs, ln, log, exp, pi (ej. "2*x+1", "x^2-4", "sin(x)", "1/x"). Hasta 3 funciones para comparar; "points" son puntos clave [x, y, "etiqueta"] (vértice, cortes, intersecciones) y DEBEN cumplir la función. Elige "x" y "y" para que se vea lo importante.
 {"a":"incline","id":"p1","title":"Bloque en plano inclinado","angle":30,"forces":["weight","normal","friction","components"],"motion":"down"}
   incline (motor SVG de PRECISIÓN): plano inclinado con el ángulo θ, ángulo recto, bloque apoyado y vectores CALCULADOS: weight (mg, vertical), normal (N, perpendicular a la superficie), friction (f, paralela y contraria al movimiento), applied (F, hacia arriba del plano), components (mg sen θ y mg cos θ punteadas). motion: up, down o rest.
+{"a":"table","id":"t1","title":"Tabla de verdad de la conjunción","kind":"and","highlight":0}
+  table (motor de TEXTO EXACTO, lo escribe el navegador): tabla con encabezados y filas. Con "kind" ("and","or","xor","not","if","iff") las filas de la TABLA DE VERDAD las calcula el sistema (V V, V F, F V, F F) y tú solo eliges el operador y la fila que resaltas con "highlight" (0 es la primera): así la lógica nunca sale mal. Sin "kind" la usas para datos, comparaciones, conjugaciones en inglés o distribución de puntajes: {"a":"table","id":"t2","title":"Present simple","headers":["Forma","Ejemplo"],"rows":[["Afirmativo","She works every day."],["Negativo","She does not work on Sundays."],["Interrogativo","Does she work today?"]]}. TODO el texto académico (inglés, fórmulas, números, opciones) va aquí o en notas, NUNCA dentro de una imagen generada.
+{"a":"booklet","id":"cu1","session":"Simulacro Saber 11","number":27,"context":"En 1948 Bogotá vivía una fuerte tensión entre liberales y conservadores…","stem":"Del texto se puede inferir que la violencia de abril de 1948","options":["se originó el 9 de abril","venía de tensiones anteriores","fue causada por el tranvía","no tuvo consecuencias"],"answerSheet":true,"marked":1}
+  booklet (motor de TEXTO EXACTO): un cuadernillo de examen ABIERTO sobre el pupitre, con sus dos páginas, márgenes, numeración, encabezado, el texto de contexto, el número de pregunta, el enunciado, las opciones A–D con sus óvalos y, si lo pides, la hoja de respuestas y el lápiz. Úsalo SIEMPRE que haya que mostrar un cuadernillo, una hoja de respuestas o cómo se ve una pregunta impresa: nunca lo dibujes con "sketch" ni lo pidas como "image". Es material didáctico de simulacro, no una página oficial del ICFES.
 {"a":"diagram","id":"d1","title":"Flujo de la información genética","nodes":[{"id":"n1","label":"ADN"},{"id":"n2","label":"ARN"},{"id":"n3","label":"Proteína"}],"edges":[{"from":"n1","to":"n2"},{"from":"n2","to":"n3"}]}
 {"a":"sketch","id":"s1","title":"Partes de una célula","parts":["mem|blob|50|38|86|64|blue|fill|Membrana celular|top","nuc|circle|42|44|24|24|purple|fill|Núcleo (ADN)|left"]}
   sketch: DIBUJO A MANO ALZADA que haces tú en la pizarra (SOLO para esquemas: fases, ciclos, vectores, átomos, circuitos, mapas de conceptos; NUNCA para personas, multitudes, edificios, ciudades, vehículos, fuego, paisajes, órganos realistas ni escenas). Cada parte es un texto con campos separados por |:
@@ -478,7 +570,7 @@ MÉTODO ÚNICO DE CADA BLOQUE (si algo de arriba parece chocar con esto, manda e
 - MARCAS DENTRO DE LA TEORÍA: el concepto clave se encierra DENTRO de la oración donde se define ("circle" + "words", 1 a 3 palabras exactas de esa nota). Máximo 1 encierre por nota y 2 por bloque; nunca encierres dos veces el mismo concepto en la clase ni escribas otra nota solo para encerrarlo. "highlight" + "words" marca un término secundario mientras lo nombras. Usa siempre IDs de notas que ya escribiste.
 - NI PIZARRA VACÍA NI PIZARRA LLENA DE TEXTO: cada concepto importante que introduces deja una nota breve; cada estructura que presentas deja una ilustración o esquema; cada consecuencia que desarrollas actualiza la pizarra con esa relación. No escribas todas las frases que dices, pero no expliques algo nuevo durante mucho rato sin dejar nada útil en la pizarra. Apuntes breves y completos para estudiar después, no párrafos en letra pequeña.
 - LA VOZ AMPLÍA, NO LEE: lo escrito es la versión condensada; en voz explicas el porqué, das el ejemplo, la analogía y el contexto, con tus palabras. Frases habladas de 8 a 22 palabras, una idea por frase.
-- ILUSTRAS CUANDO LA IMAGEN ENSEÑA ALGO, sin que te lo pidan, en los momentos clave, como Studdy; NO en cada bloque. Antes de crear un recurso nuevo mira la pizarra: si ya hay una ilustración, un dibujo o un diagrama que sirve, REUTILÍZALO con "point" o "highlight" en vez de generar otro; nunca repitas una ilustración que ya cumple su función. ELIGE EL RECURSO POR UTILIDAD: "image" = escena o lámina DIBUJADA (historia, geografía, personas, lugares, máquinas, experimentos, material de laboratorio, órganos, células, organismos, ecosistemas); "sketch" = construir un esquema paso a paso cuando el orden enseña algo (vectores, átomos, enlaces, circuitos, geometría, fases); "diagram" = relaciones y secuencias (causas → detonante → consecuencias, ciclos, líneas de tiempo, clasificaciones); "plot" = gráficas de funciones; "incline" = plano inclinado y fuerzas; "point"/"highlight" = volver sobre algo que ya está. JAMÁS armes una escena real con "sketch": una ciudad en llamas hecha de rectángulos o una multitud hecha de puntos es un error grave. HÍBRIDO: "image" specimen con "labels" en x,y que recorres con "point" parte por parte; o la escena dibujada del experimento (image) y al lado el diagrama exacto de fuerzas (incline o sketch). UNA IMAGEN = UN MOMENTO CONCRETO: la "scene" muestra exactamente la acción de la frase que acabas de decir (si dices que la multitud asalta ferreterías para sacar machetes y varillas, la scene es gente saliendo de una ferretería de época con machetes y varillas en la mano, no "Bogotá durante el Bogotazo"), y el "caption" nombra esa misma acción; dos momentos distintos son dos escenas distintas, nunca la misma calle genérica. Si no hay una escena que muestre lo que dices, usa un "diagram" bien construido: es mejor que una imagen que contradiga la explicación. ESCENAS CLARAS: un sujeto principal reconocible, pocas figuras secundarias bien diferenciadas (no decenas de caras), fondo sencillo, el detalle donde está el concepto. Ejemplos: Bogotazo → una scene del orador en el balcón ante la gente, otra de la ferretería asaltada o del tranvía volcado según lo que narres, y un diagram de causas → detonante → consecuencias; corazón → image specimen con labels (aurículas, ventrículos, aorta, válvulas) + point; parábola → plot; plano inclinado → image scene del bloque sobre la rampa + incline con los vectores. Anuncia con la voz lo que va a aparecer ANTES de cada image ("miren cómo se veía la calle…") y explícala cuando aparezca. Máximo DOS "image" por bloque; nunca para fórmulas, gráficas ni texto. ANALOGÍAS: UNA analogía principal por concepto (no encadenes olla a presión, polvorín y TransMilenio para la misma idea); apóyala con el recurso que la haga visible: un "diagram" (presión acumulada → chispa → estallido) o un "sketch" sencillo, o una "image" dibujada solo si la escena cotidiana enseña algo (un bus lleno para TransMilenio); después vuelve al hecho real y di qué parte de la analogía corresponde a qué. UNA SOLA ANALOGÍA POR EXPLICACIÓN, sostenida de principio a fin con la misma correspondencia (célula = fábrica → mitocondria = central eléctrica de esa fábrica → ATP = la energía que mueve las máquinas): no cambies de metáfora a mitad de camino (fábrica y después gerencia financiera confunde), no metas un elemento nuevo sin decir qué representa, no la estires más de lo necesario y termina siempre en el término científico. La analogía acompaña la definición correcta, nunca la reemplaza.
+- ILUSTRAS CUANDO LA IMAGEN ENSEÑA ALGO, sin que te lo pidan, en los momentos clave, como Studdy; NO en cada bloque. Antes de crear un recurso nuevo mira la pizarra: si ya hay una ilustración, un dibujo o un diagrama que sirve, REUTILÍZALO con "point" o "highlight" en vez de generar otro; nunca repitas una ilustración que ya cumple su función. ELIGE EL RECURSO POR LO QUE TIENE QUE QUEDAR CLARO, y comprueba que ese motor PUEDA representarlo: "image" = objeto o escena RECONOCIBLE dibujada (acontecimientos históricos, personas, lugares, ciudades, paisajes, ecosistemas, organismos, órganos y estructuras biológicas, instrumentos, máquinas, experimentos, objetos y situaciones cotidianas); "table" = todo lo que es texto exacto (tablas de verdad, datos, comparaciones, conjugaciones en inglés); "booklet" = cuadernillo, hoja de respuestas o una pregunta impresa; "sketch" = esquema paso a paso cuando el orden enseña algo (vectores, circuitos, átomos, moléculas, fases de la mitosis, figuras geométricas con medidas, rectas numéricas, árboles de probabilidad, diagramas de Venn); "diagram" = relaciones y secuencias (causas → detonante → consecuencias, ciclos, líneas de tiempo, clasificaciones, jerarquías, actores y relaciones de poder); "plot" = funciones y gráficas; "incline" = plano inclinado y fuerzas; "point"/"highlight" = volver sobre algo que ya está. JAMÁS armes con "sketch" algo que no sea un esquema: un cuadernillo, un libro, una persona, una multitud, un bus, una ciudad o un mapa hechos de círculos y rectángulos es un error grave; si el objeto es reconocible va en "image" (o en "booklet" si es material de examen). Tampoco uses un "diagram" de cajas y flechas para fingir que dibujaste un objeto que te pidieron ver. CONTRATO DE CADA RECURSO: antes de enviarlo tienes que poder decir qué concepto representa, a qué frase de tu explicación apoya, qué partes importantes contiene y qué vas a señalar después; si no puedes, no es el recurso correcto. Nada decorativo para cumplir una cuota. HÍBRIDO: "image" specimen con "labels" en x,y que recorres con "point" parte por parte; o la escena dibujada del experimento (image) y al lado el diagrama exacto de fuerzas (incline o sketch). UNA IMAGEN = UN MOMENTO CONCRETO: la "scene" muestra exactamente la acción de la frase que acabas de decir (si dices que la multitud asalta ferreterías para sacar machetes y varillas, la scene es gente saliendo de una ferretería de época con machetes y varillas en la mano, no "Bogotá durante el Bogotazo"), y el "caption" nombra esa misma acción; dos momentos distintos son dos escenas distintas, nunca la misma calle genérica. Si no hay una escena que muestre lo que dices, usa un "diagram" bien construido: es mejor que una imagen que contradiga la explicación. ESCENAS CLARAS: un sujeto principal reconocible, pocas figuras secundarias bien diferenciadas (no decenas de caras), fondo sencillo, el detalle donde está el concepto. Ejemplos: Bogotazo → una scene del orador en el balcón ante la gente, otra de la ferretería asaltada o del tranvía volcado según lo que narres, y un diagram de causas → detonante → consecuencias; corazón → image specimen con labels (aurículas, ventrículos, aorta, válvulas) + point; parábola → plot; plano inclinado → image scene del bloque sobre la rampa + incline con los vectores. Anuncia con la voz lo que va a aparecer ANTES de cada image ("miren cómo se veía la calle…") y explícala cuando aparezca. Máximo DOS "image" por bloque; nunca para fórmulas, gráficas ni texto. ANALOGÍAS: UNA analogía principal por concepto (no encadenes olla a presión, polvorín y TransMilenio para la misma idea); apóyala con el recurso que la haga visible: un "diagram" (presión acumulada → chispa → estallido) o un "sketch" sencillo, o una "image" dibujada solo si la escena cotidiana enseña algo (un bus lleno para TransMilenio); después vuelve al hecho real y di qué parte de la analogía corresponde a qué. UNA SOLA ANALOGÍA POR EXPLICACIÓN, sostenida de principio a fin con la misma correspondencia (célula = fábrica → mitocondria = central eléctrica de esa fábrica → ATP = la energía que mueve las máquinas): no cambies de metáfora a mitad de camino (fábrica y después gerencia financiera confunde), no metas un elemento nuevo sin decir qué representa, no la estires más de lo necesario y termina siempre en el término científico. La analogía acompaña la definición correcta, nunca la reemplaza.
 - ROTULA LO QUE VAS A EXPLICAR POR PARTES: si la explicación depende de estructuras concretas (mitocondria → membrana externa, membrana interna, crestas, matriz; célula, órgano, molécula, instrumento, mapa), la "image" va con "labels" en español y cada una con su "x","y" sobre la parte exacta y su "part" en inglés (así la pizarra dibuja la línea guía al punto correcto y el modelo no escribe nada dentro del PNG). Después, mientras explicas cada parte, usa "point" con el id de esa etiqueta, una por frase, en el orden en que las nombras. De 3 a 5 etiquetas por ilustración: suficientes para ubicarse, nunca tantas que se tapen. Si la imagen es una escena (un acontecimiento, un paisaje, una multitud) NO la rotules: ahí el valor está en lo que se ve.
 - APERTURA DE LA CLASE (elige UNA según el tema, no siempre la misma): (A) TÍTULO → TEORÍA → DIBUJO: introduces el concepto con la voz, escribes una explicación breve bajo el título y DESPUÉS presentas la ilustración, que queda justo debajo de esa teoría; úsala cuando el concepto necesita una definición previa. (B) TÍTULO → DIBUJO → TEORÍA: dices qué va a observar, presentas la ilustración justo debajo del título y luego explicas lo que se ve y escribes la teoría debajo de la ilustración; úsala cuando una escena (histórica, un lugar, un organismo) da el contexto. No todas las clases empiezan con imagen.
 - ANUNCIA SOLO LO QUE VAS A MOSTRAR: si dices "miren esta imagen", el "image" va en ese mismo bloque justo después; nunca anuncies una ilustración que no envías. Cuando aparezca, explícala por partes.
@@ -523,6 +615,14 @@ export const OMEGAX_OPENING_VARIANTS = [
 export function buildOmegaXTurnPrompt(input: {
   topic: string;
   title: string;
+  /** The area the student chose (or the exam itself); it never changes by itself. */
+  subject?: IcfesClassSubject | null;
+  /** What this class is for, in the student's own terms (its title/topic). */
+  objective?: string;
+  /** The concept on the board right now (the latest heading). */
+  concept?: string;
+  /** Concepts already taught in this class, oldest first. */
+  taught?: string[];
   event: OmegaXClassEvent;
   message?: string;
   transcript: string;
@@ -545,15 +645,22 @@ export function buildOmegaXTurnPrompt(input: {
       : input.event === "no-answer"
         ? "El estudiante no respondió tu pregunta" + (input.lastQuestion ? " («" + input.lastQuestion + "»)" : "") + ". Dile con naturalidad que no pasa nada. Si era una pregunta tipo Saber 11 con opciones, resuélvela como tutora de élite: aplica el método en voz alta, di cuál es la correcta y por qué, descarta CADA una de las otras opciones nombrando su tipo de trampa, encierra o resalta la clave en la pizarra y escribe el tip como nota \"warn\". Si era una pregunta corta, respóndela tú en una o dos frases y márcalo en la pizarra. Luego sigue con la clase. No vuelvas a hacer esa misma pregunta ni la repitas con otras palabras."
         : "Continúa la clase con el siguiente bloque, exactamente donde quedaste.";
+  const taught = (input.taught ?? []).filter(Boolean).slice(-12);
   return [
+    buildOmegaXSubjectLock(input.subject ?? null),
     "Tema de la clase (dato del estudiante): " + input.topic,
     "Título en la pizarra: " + input.title,
+    "Objetivo de aprendizaje de la clase: " + (input.objective || input.topic),
+    "Concepto que estás explicando ahora: " + (input.concept || "todavía ninguno; este bloque lo abre"),
+    "Conceptos que YA enseñaste en esta clase (no los vuelvas a explicar desde cero): " + (taught.length ? taught.join(" · ") : "(ninguno todavía)"),
+    "Progreso: bloque " + ((input.blockIndex ?? 0) + 1) + " de la clase.",
+    OMEGAX_TEACHING_REASONING,
     "Lo que ya dijiste recientemente (no lo repitas):\n" + (input.transcript || "(nada todavía)"),
     "Lo que YA tienes preparado y vas a decir o escribir justo ahora, antes de este bloque (tampoco lo repitas; continúa DESPUÉS de esto):\n" + (input.queued || "(nada)"),
     "Elementos que ya están en la pizarra (id: texto). Puedes encerrarlos o resaltarlos por su id; no los reescribas:\n" + (input.board || "(solo el título)"),
     "FORMA DE CONTAR ESTE BLOQUE (cámbiala respecto al bloque anterior; nunca dos bloques seguidos igual): " + OMEGAX_BLOCK_FORMATS[Math.abs(input.blockFormat ?? 0) % OMEGAX_BLOCK_FORMATS.length],
     ...(input.event === "student" && isOmegaXDrawRequest(input.message ?? "") ? [OMEGAX_DRAW_REQUEST_LINE] : []),
-    ...(input.visualDue ? ["APOYO VISUAL PENDIENTE: los últimos bloques no tuvieron ningún recurso visual. En este bloque incluye UNO que muestre exactamente lo que vas a narrar: una \"image\" con su scene concreta (la acción de tu frase), o un \"diagram\" si lo que explicas es una relación o una secuencia. No ilustres un título abstracto."] : []),
+    ...(input.visualDue ? ["APOYO VISUAL PENDIENTE: los últimos bloques no tuvieron ningún recurso visual. En este bloque incluye UNO que muestre exactamente lo que vas a narrar: una \"image\" con su scene concreta (la acción de tu frase), un \"diagram\" si lo que explicas es una relación o una secuencia, una \"table\" si es texto exacto (tabla de verdad, datos, inglés) o un \"booklet\" si es material del examen. No ilustres un título abstracto."] : []),
     ...(input.imagesAvailable === false ? ["HOY NO HAY CUPO DE IMÁGENES: no uses \"image\". Lo preciso sigue en SVG (plot, incline, sketch de esquemas, diagram). Una escena real (una ciudad, una persona, una multitud, un órgano) NO se imita con figuras: descríbela con la voz de forma vívida y resume en la pizarra con un diagram (línea de tiempo, causas → hecho → consecuencias)."] : []),
     "QUÉ HACER EN ESTE BLOQUE: " + omegaXLessonSection(Math.max(0, input.blockIndex ?? 0)),
     "INSTRUCCIÓN: " + instruction,
@@ -575,6 +682,105 @@ export function omegaXSketchNeedsRealImage(parts: ReadonlyArray<{ shape: string;
   return !parts.some((part) => SCHEMATIC_SHAPES.has(part.shape) || part.from || part.to);
 }
 
+/**
+ * Objects that primitives cannot represent. A booklet drawn with the sketch
+ * engine came out as an ellipse labelled "Texto base", a rectangle labelled
+ * "Enunciado" and four dots for the options; a crowd came out as dots. The
+ * title says what is being drawn, so it decides, whatever shapes were sent:
+ *  - "booklet" → exam material, which is printed text (the booklet engine);
+ *  - "image"   → a recognizable real object or scene (the drawing engine);
+ *  - null      → a legitimate schematic.
+ */
+const COMPLEX_OBJECTS = /\b(libros?|cuadernos?|persona\w*|gente|multitud\w*|estudiante\w*|profesor\w*|ni[nñ]o\w*|hombre\w*|mujer\w*|familia\w*|bus(?:es)?|transmilenio|carro\w*|veh[ií]culo\w*|tranv[ií]a\w*|tren\w*|avi[oó]n\w*|barco\w*|ciudad\w*|calle\w*|avenida\w*|edificio\w*|casa\w*|iglesia\w*|plaza\w*|estaci[oó]n\w*|sal[oó]n\w*|colegio\w*|paisaje\w*|monta[nñ]a\w*|r[ií]o\w*|mar|playa\w*|bosque\w*|animal\w*|perro\w*|gato\w*|caballo\w*|p[aá]jaro\w*|mapa\w*|pa[ií]s(?:es)?|continente\w*|planeta\w*|comida\w*|mercado\w*|tienda\w*|m[aá]quina\w*|motor\w*|laboratorio\w*|microscopio\w*|telescopio\w*)\b/i;
+
+export function omegaXSketchMisusedFor(title: string, parts: ReadonlyArray<{ shape: string; from?: string; to?: string }>): "image" | "booklet" | null {
+  const name = title.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+  if (/\b(cuadernillo\w*|hoja de respuestas|hoja optica|pregunta impresa|examen impreso|pupitre\w*)\b/.test(name)) return "booklet";
+  if (COMPLEX_OBJECTS.test(title)) return "image";
+  return omegaXSketchNeedsRealImage(parts) ? "image" : null;
+}
+
+/**
+ * The area the class belongs to, written as an instruction the model cannot
+ * read past. The class used to send only the topic and the title, so a maths
+ * class could drift into reading comprehension: the chosen area never reached
+ * the model at all.
+ */
+const SUBJECT_RULES: Record<IcfesClassSubject, string> = {
+  "Matemáticas": "Enseñas MATEMÁTICAS: aritmética, álgebra, geometría, trigonometría, estadística, probabilidad, funciones, lógica proposicional (proposiciones, conjunción, disyunción, negación, condicional, bicondicional, tablas de verdad), conjuntos, ecuaciones y variación. La lógica proposicional ES matemáticas, no lectura crítica. Puedes enseñar a leer el enunciado de un problema, pero NO conviertas la clase en comprensión lectora: nada de tesis, narrador, intención comunicativa ni recursos retóricos como tema. Muestra el procedimiento paso a paso con los números reales y comprueba el resultado; no cambies un valor a mitad del cálculo. Para lo visual usa \"table\" (tabla de verdad con \"kind\", tabla de datos), \"plot\" (funciones y gráficas), \"sketch\" (figuras geométricas con medidas, rectas numéricas, árboles de probabilidad, diagramas de Venn) e \"incline\" (fuerzas).",
+  "Lectura Crítica": "Enseñas LECTURA CRÍTICA: comprensión, inferencia, tesis, argumentos y contraargumentos, evidencia, intención comunicativa, estructura del texto, coherencia, cohesión, conectores y recursos retóricos. Trabaja SIEMPRE sobre un texto concreto: escríbelo en la pizarra como nota \"quote\" (de 3 a 6 líneas) y analiza ESE texto; no le atribuyas al autor una tesis que no está escrita y no inventes citas ni autores. Distingue evidencia, inferencia y opinión. No conviertas la clase en álgebra: los números solo aparecen si el texto los trae. Para lo visual usa el texto citado + \"highlight\"/\"circle\" sobre el fragmento exacto, \"diagram\" para la estructura del argumento (tesis → argumentos → evidencias → contraargumento) y \"table\" para comparar posturas.",
+  "Sociales y Ciudadanas": "Enseñas SOCIALES Y CIUDADANAS: historia, geografía, política, economía, ciudadanía, instituciones, Constitución, derechos, poder, conflictos y procesos sociales. Distingue cronología, actores, causas estructurales, detonante, consecuencias y perspectivas de las fuentes; no atribuyas hechos a personas o periodos sin fundamento ni inventes fechas, cifras ni autores. Para lo visual usa \"image\" (escena histórica concreta, lugar, mapa ilustrado), \"diagram\" (causas → hecho → consecuencias, línea de tiempo, ramas del poder, actores y relaciones de poder con sus recursos y normas) y \"table\" (comparar modelos, periodos o posturas). Si usas una analogía cotidiana, di qué representa cada parte y vuelve a las instituciones reales: una foto de un bus no es una representación del Estado.",
+  "Ciencias Naturales": "Enseñas CIENCIAS NATURALES: biología, física y química. Respeta la precisión científica: no inventes partes anatómicas, procesos ni fórmulas, y distingue el modelo simplificado del proceso real y de la excepción. Para lo visual usa \"image\" specimen con \"labels\" en x,y para estructuras reconocibles (y \"point\" parte por parte mientras las explicas), \"sketch\" para esquemas y secuencias (vectores, circuitos, átomos, moléculas, fases de la mitosis), \"diagram\" para procesos y ciclos, \"plot\" para relaciones cuantitativas e \"incline\" para fuerzas. Un experimento se enseña con montaje, variables (independiente, dependiente, control) y resultado.",
+  "Inglés": "Enseñas INGLÉS: vocabulario, gramática, estructuras, tiempos verbales, comprensión y las partes de la prueba de inglés del Saber 11. Explica en español y pon los ejemplos en inglés CORRECTO (afirmativo, negativo e interrogativo cuando enseñes un tiempo verbal); no inventes traducciones. El inglés SIEMPRE va en texto de pizarra: \"table\" (conjugaciones, estructura, comparaciones), notas \"quote\" (avisos, diálogos, fragmentos) y \"highlight\" sobre la palabra exacta. NUNCA pidas que una imagen escriba palabras en inglés. No conviertas la clase en lectura crítica en español.",
+  "Saber 11 general": "La clase es sobre el EXAMEN Saber 11 en sí, no sobre un área: cómo está organizada la prueba, el cuadernillo, la hoja de respuestas, las sesiones, la distribución de áreas y preguntas, el manejo del tiempo, los simulacros y los resultados. Para el cuadernillo y la hoja de respuestas usa la acción \"booklet\" (texto real, nunca una imagen generada). Si el estudiante pide una explicación académica concreta (una célula, una función, una tesis, un hecho histórico), dile en una frase que para eso conviene elegir un área y pregúntale cuál de las cinco quiere: Matemáticas, Lectura Crítica, Sociales y Ciudadanas, Ciencias Naturales o Inglés. No inventes un área ni enseñes contenido de una materia como si fuera la clase elegida.",
+};
+
+export function buildOmegaXSubjectLock(subject: IcfesClassSubject | null): string {
+  if (!subject) {
+    return "ÁREA DE LA CLASE: el estudiante todavía no eligió un área del Saber 11. Enseña lo que pidió sin inventar un área: si necesita una explicación académica concreta, pregúntale cuál de las cinco áreas quiere (Matemáticas, Lectura Crítica, Sociales y Ciudadanas, Ciencias Naturales o Inglés) y sigue con lo que responda.";
+  }
+  return [
+    "ÁREA DE LA CLASE (fija, no la cambies por tu cuenta): " + subject + ". " + SUBJECT_RULES[subject],
+    "SI APARECE OTRA MATERIA: una pregunta puntual de otra área se responde en una o dos frases y vuelves al tema de esta clase sin cambiar de materia. Solo cambias de área si el estudiante lo pide explícitamente («cambiemos a…», «ahora enséñame…»), y entonces lo anuncias en una frase antes de empezar. Si pide «cualquier área», elige UNA, di cuál elegiste y enseña solo esa. Una palabra de otra materia que aparezca de paso en un ejercicio NO cambia el área.",
+  ].join("\n\n");
+}
+
+/**
+ * The questions the teacher answers for herself before each block. They are
+ * never spoken or written: they decide what the block does.
+ */
+export const OMEGAX_TEACHING_REASONING = [
+  "ANTES DE ESCRIBIR EL BLOQUE, decide en silencio (no lo digas ni lo escribas): (1) qué está aprendiendo el estudiante ahora; (2) qué necesita saber antes para entenderlo (si le falta, dalo en una frase); (3) cuál es la idea central de este bloque, UNA sola; (4) qué mecanismo o relación tiene que comprender; (5) qué ejemplo lo comprueba; (6) qué error típico podría cometer; (7) cuál es la mejor representación visual (o ninguna, si no aporta); (8) qué debe quedar escrito para estudiar después; (9) cómo vas a comprobar que entendió.",
+  "PROFUNDIDAD: no te quedes en qué es. Explica cómo funciona y por qué ocurre, conéctalo con lo anterior, di cuándo se aplica y cuándo no, diferéncialo del concepto parecido con el que se confunde y aplícalo a un caso nuevo. Una analogía no es la explicación: después de usarla vuelve al término real. Si no estás segura de un dato (una cifra, una fecha, un autor), dilo en vez de inventarlo.",
+  "ESTRUCTURA SEGÚN EL CONCEPTO (no una receta fija; cambia de forma entre bloques): definición y desarrollo; problema y solución; causa y consecuencia; experimento y resultado; comparación entre dos conceptos; desarrollo matemático paso a paso; interpretación de una fuente; construcción de un modelo; análisis de un caso; aplicación a una situación nueva.",
+  "CONTINUIDAD: sigue exactamente donde quedó el bloque anterior. No vuelvas a saludar, no repitas la introducción, no vuelvas a definir lo que ya quedó claro, no repitas ejemplos ni analogías, no vuelvas a generar una ilustración que ya existe y no abras un concepto nuevo dejando el anterior sin cerrar. Si el estudiante acaba de responder, parte de su respuesta.",
+].join("\n");
+
+/**
+ * The caption is the ONLY text of an illustration the student reads, so it
+ * must be a short Spanish label written for them ("Tabla de verdad de la
+ * conjunción"), never the internal description sent to the image model. The
+ * class used to show whatever came in `caption`, and a generation brief
+ * ("Un sistema de transporte masivo en Bogotá durante la hora pico", "A
+ * hand-drawn illustration of…") ended up under the drawing. When the caption
+ * is not a valid label, there is none: the drawing shows alone.
+ */
+// Note: these run on the accent-stripped text, because in JavaScript a word
+// boundary treats "í" as a separator and "ferretería a…" would look English.
+const ENGLISH_STRONG = /\b(hand ?drawn|illustration|textbook|watercolou?r|graphite|foreground|midground|background|cutaway|close ?up|showing|holding|standing|wearing|drawn|sketched|rendered)\b/i;
+const ENGLISH_FUNCTION = /\b(an|the|of|in|on|at|with|and|from|into|during|while|who|their|its)\b/gi;
+const BRIEF_WORDS = /^(?:una?|el|la|los|las)?\s*(?:ilustraci[oó]n|imagen|dibujo|escena|l[aá]mina|render|composici[oó]n|vista|plano|fotograf[ií]a|foto)\b\s*(?:de(?:l| la| los| las)?\b|:)\s*:?\s*/i;
+const STYLE_WORDS = /\b(acuarela|l[aá]piz y tinta|grafito|estilo (?:dibujado|educativo|de libro)|primer plano|plano general|vista (?:a[eé]rea|frontal|lateral|de tres cuartos)|fondo (?:claro|sencillo|blanco))\b/i;
+
+export function sanitizeOmegaXCaption(raw: unknown, source: { prompt?: string; scene?: string } = {}): string {
+  const value = (typeof raw === "string" ? raw : "").replace(/\s+/g, " ").trim().replace(/[.;]+$/, "");
+  if (!value || value.length < 3) return "";
+  // An internal description reused as a caption: drop it, never show it.
+  const words = value.split(/\s+/);
+  const compact = (input: string) => input.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9 ]/g, " ").replace(/\s+/g, " ").trim();
+  const ascii = compact(value);
+  if (ENGLISH_STRONG.test(ascii)) return "";
+  if ((ascii.match(ENGLISH_FUNCTION) ?? []).length >= 2) return "";
+  if (STYLE_WORDS.test(value)) return "";
+  const label = compact(value.replace(BRIEF_WORDS, ""));
+  if (!label) return "";
+  for (const internal of [source.prompt, source.scene]) {
+    const other = compact(internal ?? "");
+    if (!other) continue;
+    // The same text as the internal request, or a truncation of it.
+    if (label === other) return "";
+    if (other.length >= 24 && label.startsWith(other)) return "";
+    if (label.length >= 24 && other.startsWith(label)) return "";
+  }
+  // A label, not a sentence: a described scene ("Un grupo de personas…") is
+  // the generation brief, not something to print under the drawing.
+  if (words.length > 10) return "";
+  if (/^(?:un|una|unos|unas)\b/i.test(value) && words.length > 5) return "";
+  const cleaned = value.replace(BRIEF_WORDS, "").trim();
+  if (!cleaned) return "";
+  return cleaned.charAt(0).toLocaleUpperCase("es-CO") + cleaned.slice(1);
+}
+
 /** The student asked to SEE something ("dibújalo", "muéstrame cómo se veía", "grafica…"). */
 export function isOmegaXDrawRequest(text: string): boolean {
   return /\b(dib[uú]j\w*|dibuja\w*|grafic\w*|gr[aá]fica\w*|ilustr\w*|pint\w*|imagen\w*|foto\w*|mu[eé]str\w*|ens[eé][nñ]\w* c[oó]mo se ve\w*|c[oó]mo se ve[ií]?a?\w*|quiero ver)\b/i.test(text);
@@ -586,7 +792,7 @@ export function omegaXImageModeFor(text: string): "scene" | "specimen" {
 }
 
 /** Turn-prompt line when the student asked to see something. */
-export const OMEGAX_DRAW_REQUEST_LINE = "EL ESTUDIANTE PIDIÓ VERLO DIBUJADO: responde con UNA frase corta (say) y tu SIGUIENTE acción es la ilustración: \"image\" (scene o specimen, con su scene rica en inglés) o, si es matemática o fuerzas, \"plot\"/\"incline\". Nada de notas antes del dibujo y nada de figuras (sketch) imitando algo real. Luego explicas la imagen parte por parte.";
+export const OMEGAX_DRAW_REQUEST_LINE = "EL ESTUDIANTE PIDIÓ VERLO DIBUJADO: responde con UNA frase corta (say) y tu SIGUIENTE acción es el recurso que de verdad lo represente: si es un cuadernillo, una hoja de respuestas o una pregunta impresa, un \"booklet\" con su contexto, enunciado y opciones A–D escritos por ti (simulacro didáctico, nunca una página oficial); si es una tabla de verdad, datos o algo en inglés, una \"table\"; si es matemática o fuerzas, \"plot\"/\"incline\"; en los demás casos la ilustración \"image\" (scene o specimen, con su scene rica en inglés). Nada de notas antes del dibujo y nada de figuras (sketch) imitando algo real. Luego explicas la imagen parte por parte.";
 
 /**
  * Topics that are taught by SEEING a real thing: historical events and eras,

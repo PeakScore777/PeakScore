@@ -43,8 +43,14 @@ export class OmegaXLiveLine implements OmegaXAudioStream {
 
   get bytes() { return this.chunks.reduce((sum, chunk) => sum + chunk.byteLength, 0); }
 
+  /** When the last audio chunk of this line arrived (to measure a stall). */
+  lastChunkAt = 0;
+  /** Set when the audio stopped arriving in the middle of the sentence. */
+  stalled = false;
+
   push(chunk: Uint8Array) {
     if (this.done) return;
+    this.lastChunkAt = Date.now();
     this.chunks.push(chunk);
     if (!this.firstSettled) { this.firstSettled = true; this.resolveFirst(true); }
     for (const listener of this.listeners) listener();
@@ -52,6 +58,29 @@ export class OmegaXLiveLine implements OmegaXAudioStream {
 
   /** Transcript received after the sentence was fully said. */
   heardAfter = "";
+
+  /**
+   * How much of the line was actually spoken, from the audio received and,
+   * when Live sent its transcript, from how much of the sentence it covers.
+   */
+  get spokenFraction(): number {
+    const byAudio = this.bytes / Math.max(1, expectedBytes(this));
+    const byHeard = this.heard ? spokenCoverage(this.text, this.heard) : 0;
+    return Math.min(1, Math.max(byAudio, byHeard));
+  }
+
+  /**
+   * What is still missing when a line stalls, word-aligned, so the class can
+   * read ONLY the tail with the fallback voice instead of repeating the whole
+   * sentence. Empty when the line finished or barely anything is left.
+   */
+  remainingText(): string {
+    if (!this.stalled) return "";
+    const words = this.text.split(/\s+/).filter(Boolean);
+    const from = Math.max(0, Math.min(words.length, Math.round(words.length * Math.min(0.95, this.spokenFraction))));
+    const tail = words.slice(from);
+    return tail.length >= 3 && from > 0 ? tail.join(" ") : tail.length >= 3 ? this.text : "";
+  }
 
   /**
    * Silent stretches (≥ 220 ms below a low level) in the audio received so far,
@@ -220,6 +249,11 @@ export class OmegaXLiveVoice {
       if (!response.ok || payload.available !== true || typeof payload.token !== "string" || typeof payload.model !== "string") return null;
       const { GoogleGenAI, Modality } = await import("@google/genai");
       const voice = new OmegaXLiveVoice();
+      // The SDK prints "Ephemeral token support is experimental and may change
+      // in future versions" when connecting with a short-lived token. It is an
+      // informational notice of the v1alpha API, not an error and not a cause
+      // of cut audio: the class uses ephemeral tokens on purpose, so the
+      // browser never holds the API key.
       const ai = new GoogleGenAI({ apiKey: payload.token, httpOptions: { apiVersion: "v1alpha" } });
       const opened = new Promise<void>((resolve, reject) => {
         const timer = window.setTimeout(() => reject(new Error("timeout")), 8_000);
@@ -232,7 +266,9 @@ export class OmegaXLiveVoice {
             onerror: () => { console.warn("[OmegaX Voice] GEMINI_LIVE socket error."); voice.die(); },
             onclose: (event) => {
               const closeEvent = event as unknown as { code?: number; reason?: string } | undefined;
-              if (voice.alive) console.warn("[OmegaX Voice] GEMINI_LIVE closed.", { code: closeEvent?.code, reason: String(closeEvent?.reason ?? "").slice(0, 160), sessionAgeMs: Date.now() - voice.connectedAt });
+              // A session that closes with a line in flight is reported with
+              // how much of it was spoken: that is what cuts a sentence short.
+              if (voice.alive) console.warn("[OmegaX Voice] GEMINI_LIVE closed.", { code: closeEvent?.code, reason: String(closeEvent?.reason ?? "").slice(0, 160), lineInFlight: Boolean(voice.lineSpokenPercent), spokenPercent: voice.lineSpokenPercent, sessionAgeMs: Date.now() - voice.connectedAt });
               voice.die();
             },
           },
@@ -315,9 +351,19 @@ export class OmegaXLiveVoice {
     this.timer = window.setTimeout(() => {
       if (this.current !== current) return;
       if (current.chunks.length) {
-        // Audio stalled mid-line. Whatever already played stays (a line that
-        // started is never read twice); the line ends and the session closes.
-        console.warn("[OmegaX Voice] GEMINI_LIVE audio stalled mid-line; ending the line.", { sessionAgeMs: Date.now() - this.connectedAt });
+        // Audio stalled mid-line. What already played stays (the sentence is
+        // never read again from the start); the class reads only the missing
+        // tail with the fallback voice, and this session is closed.
+        current.stalled = true;
+        const remaining = current.remainingText();
+        console.warn("[OmegaX Voice] GEMINI_LIVE audio stalled mid-line.", {
+          sinceLastChunkMs: current.lastChunkAt ? Date.now() - current.lastChunkAt : null,
+          spokenPercent: Math.round(current.spokenFraction * 100),
+          transcript: current.heard ? "yes" : "no",
+          words: current.text.split(/\s+/).length,
+          resuming: remaining ? "tail" : "nothing",
+          sessionAgeMs: Date.now() - this.connectedAt,
+        });
         this.draining = true;
         this.finish(true);
         return;
@@ -401,6 +447,11 @@ export class OmegaXLiveVoice {
     line.end(!stalled);
     if (this.draining) { this.close(); return; }
     this.pump();
+  }
+
+  /** Percentage spoken of the line in flight, for close/abort logs. */
+  get lineSpokenPercent(): number | null {
+    return this.current ? Math.round(this.current.spokenFraction * 100) : null;
   }
 
   private die() {

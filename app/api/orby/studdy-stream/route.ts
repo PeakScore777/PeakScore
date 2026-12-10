@@ -3,6 +3,7 @@ import { GoogleGenAI, type GenerateContentConfig } from "@google/genai";
 import { createClient } from "@/lib/supabase/server";
 import { CloudflareWorkersAIError, isCloudflareWorkersAIConfigured, streamCloudflareText } from "@/lib/ai/cloudflare-workers-ai";
 import { normalizeOrbyStudyTopic } from "@/lib/ai/orby-class-start";
+import { resolveIcfesClassSubject } from "@/lib/ai/icfes-subject";
 import { classifyOutOfScopeRequest, getOutOfScopeReply } from "@/lib/ai/orby-scope";
 import {
   OMEGAX_STREAM_SYSTEM_PROMPT,
@@ -38,6 +39,21 @@ type Provider = "gemini" | "cloudflare" | null;
 // After every Gemini model fails, go straight to Cloudflare for a while so
 // each block does not pay for the failed attempts again.
 let geminiUnavailableUntil = 0;
+
+/**
+ * Why a block did not arrive, in one word, so the console says what to do:
+ * a cancellation is not a failure, and quota, outage, bad request and network
+ * are not the same problem.
+ */
+function classifyClassFailure(status: number, detail: string): string {
+  if (status === 429 || /quota|rate ?limit|resource_exhausted/i.test(detail)) return "quota";
+  if (status === 401 || status === 403) return "auth";
+  if (status === 400) return "bad-request";
+  if (status >= 500) return "provider-outage";
+  if (/abort|cancel/i.test(detail)) return "cancelled";
+  if (/fetch|network|timeout|socket|ENOTFOUND|ECONN/i.test(detail)) return "network";
+  return "error: " + detail.slice(0, 90);
+}
 
 function errorDetail(error: unknown): string {
   const status = (error as { status?: unknown })?.status;
@@ -105,9 +121,19 @@ export async function POST(request: Request) {
     return new Response(stream, { headers: { ...noStore, "Content-Type": "application/x-ndjson; charset=utf-8" } });
   }
 
+  // The area the student chose, validated here too (never guessed): an
+  // explicit area wins, otherwise the topic decides, and a class about the
+  // exam itself keeps the general Saber 11 context instead of a made-up area.
+  const title = clean(body?.title, 80) || topic;
+  const subject = resolveIcfesClassSubject(clean(body?.subject, 80), topic + " " + title);
+
   const userPrompt = buildOmegaXTurnPrompt({
     topic,
-    title: clean(body?.title, 80) || topic,
+    title,
+    subject,
+    objective: clean(body?.objective, 160),
+    concept: clean(body?.concept, 120),
+    taught: (Array.isArray(body?.taught) ? body.taught : []).slice(-12).map((item) => clean(item, 90)).filter(Boolean),
     event,
     message,
     transcript: clean(body?.transcript, 6_000),
@@ -132,12 +158,21 @@ export async function POST(request: Request) {
       try {
         let geminiDone = false;
         let lastDetail = "";
+        // Set when the client asked for this block to stop (an interruption, a
+        // new block, leaving the class): never a provider failure.
+        let cancelled = false;
         if (provider === "gemini" && Date.now() >= geminiUnavailableUntil) {
           const client = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY?.trim() ?? "" });
           // Thinking adds seconds before the first line: turn it off (2.5: budget 0,
           // 3.x: minimal level). If a model rejects that, retry it with defaults.
           const attempts = classModels().flatMap((model) => [{ model, fast: true }, { model, fast: false }]);
           let lastStatus = 0;
+          // One line per block instead of one per attempt, and a cancellation
+          // is never reported as a provider failure: the class aborts the
+          // previous request whenever the student interrupts or a new block
+          // replaces it, and those aborts filled the console with
+          // "Gemini model failed … This operation was aborted".
+          const failures: string[] = [];
           for (const { model, fast } of attempts) {
             if (request.signal.aborted || emitted) break;
             if (!fast && lastStatus !== 400) continue;
@@ -163,18 +198,29 @@ export async function POST(request: Request) {
             } catch (modelError) {
               lastStatus = Number((modelError as { status?: unknown }).status) || 0;
               lastDetail = errorDetail(modelError);
-              console.warn("[OmegaX Class] Gemini model failed:", model, fast ? "(fast)" : "(default)", lastDetail);
+              if (request.signal.aborted || (modelError as { name?: unknown }).name === "AbortError") {
+                // Asked for by the client (interruption, a new block, leaving
+                // the class): nothing failed, so no fallback and no pause.
+                cancelled = true;
+                break;
+              }
+              failures.push(model + (fast ? " (fast)" : "") + ": " + classifyClassFailure(lastStatus, lastDetail));
               if (emitted) { geminiDone = true; break; }
             }
+          }
+          if (cancelled) {
+            console.info("[OmegaX Class] Block cancelled by the student.", { emitted });
+          } else if (failures.length) {
+            console.warn("[OmegaX Class] Gemini did not deliver this block.", { attempts: failures.length, failures: failures.slice(0, 4), lastStatus });
           }
           // Only a real provider outage pauses Gemini, and briefly. A request the
           // student cancelled (interrupting the teacher) aborts Gemini too; that
           // used to switch the whole class to Cloudflare for 5 minutes.
-          if (!geminiDone && !emitted && !request.signal.aborted && (lastStatus === 429 || lastStatus >= 500)) {
+          if (!geminiDone && !emitted && !cancelled && !request.signal.aborted && (lastStatus === 429 || lastStatus >= 500)) {
             geminiUnavailableUntil = Date.now() + 30_000;
           }
         }
-        if (!geminiDone && !emitted && !request.signal.aborted) {
+        if (!geminiDone && !emitted && !cancelled && !request.signal.aborted) {
           if (!isCloudflareWorkersAIConfigured()) throw new Error("Gemini falló (" + lastDetail + ") y Cloudflare no está configurado.");
           try {
             // Streamed: every NDJSON line reaches the class as soon as it is

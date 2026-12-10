@@ -132,8 +132,8 @@ test("class engine wiring: two engines, wide slots, cancellable images, engine r
   assert.match(route, /generateWithCloudflareImage\(prompt, 4, \{ width: 1024, height: 768 \}\)/);
   const workers = (await readFile(new URL("../lib/ai/cloudflare-workers-ai.ts", import.meta.url), "utf8")).replace(/\r\n?/g, "\n");
   assert.match(workers, /reserveCloudflareNeurons\(modelKey === "klein9b" \? 1_400 : 180, PEAKSCORE_DAILY_NEURON_LIMIT\)/, "free daily cap still enforced per image");
-  assert.match(proto.OMEGAX_STREAM_SYSTEM_PROMPT, /ELIGE EL RECURSO POR UTILIDAD/);
-  assert.match(proto.OMEGAX_STREAM_SYSTEM_PROMPT, /"plot" = gráficas de funciones/);
+  assert.match(proto.OMEGAX_STREAM_SYSTEM_PROMPT, /ELIGE EL RECURSO POR LO QUE TIENE QUE QUEDAR CLARO/);
+  assert.match(proto.OMEGAX_STREAM_SYSTEM_PROMPT, /"plot" = funciones y gráficas/);
   assert.match(proto.OMEGAX_STREAM_SYSTEM_PROMPT, /las palabras NUNCA van pintadas/);
 });
 
@@ -166,7 +166,7 @@ test("realistic illustrations: scenes are painted, never assembled from shapes",
   assert.match(route, /const mode = body\.mode === "scene" \|\| body\.mode === "specimen" \? body\.mode : undefined;/);
 
   const system = proto.OMEGAX_STREAM_SYSTEM_PROMPT;
-  assert.match(system, /JAMÁS armes una escena real con "sketch"/);
+  assert.match(system, /JAMÁS armes con "sketch" algo que no sea un esquema/);
   assert.match(system, /SOLO para esquemas/);
   assert.match(system, /Nunca escribas nombres propios de personas reales en la scene/);
   assert.match(system, /HÍBRIDO: "image" specimen con "labels"/);
@@ -194,7 +194,7 @@ test("root fixes from the Bogotazo video: no fake figures, draw on request, neve
   assert.match(proto.OMEGAX_STREAM_SYSTEM_PROMPT, /ANALOGÍAS: UNA analogía principal por concepto/);
 
   const engine = (await readFile(new URL("../components/aprender/OmegaXStuddyClass.tsx", import.meta.url), "utf8")).replace(/\r\n?/g, "\n");
-  assert.match(engine, /if \(isNewSketch && omegaXSketchNeedsRealImage\(action\.parts\) && !imagesExhaustedRef\.current && classSubject\)/);
+  assert.match(engine, /if \(isNewSketch && misused === "image" && !imagesExhaustedRef\.current && classSubject\)/);
   assert.match(engine, /block:draw-request-fallback/);
   assert.match(engine, /if \(speechIdleRef\.current && !inQuestion\)/);
   assert.match(engine, /queueRef\.current\.unshift\(line, action\)/, "the next line starts and the note is written during it");

@@ -116,28 +116,31 @@ function MaterialCarousel({
     <section aria-label={label} className="space-y-4">
       <div className="flex items-center justify-between gap-3">
         <h2 className="text-base font-extrabold text-[#eef2ee]">{label}</h2>
-        <div className="flex items-center gap-2">
-          <button
-            type="button"
-            onClick={() => scroll(-1)}
-            disabled={!canGoBack}
-            aria-label={`Ver ${label.toLowerCase()} anteriores`}
-            className="flex size-8 items-center justify-center rounded-full border border-[#343434] bg-[#151515] text-[#dedede] transition hover:bg-[#242424] disabled:cursor-not-allowed disabled:opacity-30"
-          >
-            <ChevronLeft className="h-4 w-4" />
-          </button>
-          <button
-            type="button"
-            onClick={() => scroll(1)}
-            disabled={!canGoForward}
-            aria-label={`Ver más ${label.toLowerCase()}`}
-            className="flex size-8 items-center justify-center rounded-full border border-[#343434] bg-[#151515] text-[#dedede] transition hover:bg-[#242424] disabled:cursor-not-allowed disabled:opacity-30"
-          >
-            <ChevronRight className="h-4 w-4" />
-          </button>
-        </div>
+        {items.length > 0 && (
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => scroll(-1)}
+              disabled={!canGoBack}
+              aria-label={`Ver ${label.toLowerCase()} anteriores`}
+              className="flex size-8 items-center justify-center rounded-full border border-[#343434] bg-[#151515] text-[#dedede] transition hover:bg-[#242424] disabled:cursor-not-allowed disabled:opacity-30"
+            >
+              <ChevronLeft className="h-4 w-4" />
+            </button>
+            <button
+              type="button"
+              onClick={() => scroll(1)}
+              disabled={!canGoForward}
+              aria-label={`Ver más ${label.toLowerCase()}`}
+              className="flex size-8 items-center justify-center rounded-full border border-[#343434] bg-[#151515] text-[#dedede] transition hover:bg-[#242424] disabled:cursor-not-allowed disabled:opacity-30"
+            >
+              <ChevronRight className="h-4 w-4" />
+            </button>
+          </div>
+        )}
       </div>
 
+      {items.length > 0 && (
       <div
         ref={viewportRef}
         className="flex gap-3 overflow-x-auto scroll-smooth pb-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
@@ -182,6 +185,7 @@ function MaterialCarousel({
           );
         })}
       </div>
+      )}
     </section>
   );
 }

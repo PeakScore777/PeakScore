@@ -276,7 +276,7 @@ export default function CreatorContentComments({
     void supabase.realtime.setAuth().then(() => {
       if (disposed) return;
       channel = supabase
-        .channel("creator-content:" + contentId, { config: { private: true } })
+        .channel("creator-content-comments:" + contentId, { config: { private: true } })
         .on("broadcast", { event: "comments_updated" }, () => {
           void loadComments(false);
         })

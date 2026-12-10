@@ -191,8 +191,12 @@ export default function CreatorContentActions({
     reactionQueueRef.current = reactionQueueRef.current
       .catch(() => undefined)
       .then(async () => {
-        const { data: auth, error: authError } = await supabase.auth.getUser();
-        if (authError || !auth.user) throw new Error("Inicia sesión para reaccionar.");
+        // getSession reads the locally cached session. RLS remains the
+        // authority for the write, so a separate Auth network round-trip is
+        // unnecessary on every tap.
+        const { data: sessionData, error: authError } = await supabase.auth.getSession();
+        const userId = sessionData.session?.user.id;
+        if (authError || !userId) throw new Error("Inicia sesión para reaccionar.");
 
         const query = supabase.from("creator_content_reactions");
         if (target === null) {
@@ -203,7 +207,7 @@ export default function CreatorContentActions({
         } else {
           const { error: upsertError } = await query.upsert({
             content_id: contentId,
-            user_id: auth.user.id,
+            user_id: userId,
             reaction: target,
             updated_at: new Date().toISOString(),
           }, { onConflict: "content_id,user_id" });
@@ -211,8 +215,8 @@ export default function CreatorContentActions({
         }
 
         if (revision === reactionRevisionRef.current) {
-          // This refresh is intentionally after the instant visual response.
-          await refreshEngagement();
+          // The optimistic count is already correct for this write. The
+          // Realtime event reconciles remote changes without a second RPC here.
           setReactionPending(false);
         }
       })

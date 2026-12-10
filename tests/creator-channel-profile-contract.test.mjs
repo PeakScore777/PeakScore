@@ -294,7 +294,10 @@ test("la subida de documentos tiene etapas propias y solo pide título y materia
   assert.ok(wizard.includes("showPdfLimitToast"));
   assert.ok(wizard.includes("El PDF supera el límite de 30 MB"));
   assert.ok(wizard.includes("DocumentThumbnailPreview"));
-  assert.ok(wizard.includes("previewUrl={materialPreviewUrl}"));
+  assert.ok(wizard.includes("file={file}"));
+  assert.doesNotMatch(wizard, /materialPreviewUrl|previewUrl=\{materialPreviewUrl\}/);
+  assert.ok(pdfThumbnail.includes("source.arrayBuffer()"));
+  assert.ok(pdfThumbnail.includes("file?: File"));
   assert.ok(wizard.includes("file={materialFile}"));
   assert.doesNotMatch(wizard, /Archivo seleccionado/);
   assert.ok(pdfUploadLimitMigration.includes("file_size_bytes <= 31457280"));

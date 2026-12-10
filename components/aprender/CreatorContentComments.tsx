@@ -269,6 +269,19 @@ export default function CreatorContentComments({
     void loadComments();
   }, [loadComments]);
 
+  useEffect(() => {
+    const channel = supabase
+      .channel("creator-content:" + contentId)
+      .on("broadcast", { event: "comments_updated" }, () => {
+        void loadComments(false);
+      })
+      .subscribe();
+
+    return () => {
+      void supabase.removeChannel(channel);
+    };
+  }, [contentId, loadComments]);
+
   useEffect(() => () => {
     reactionAnimationTimersRef.current.forEach((timer) => clearTimeout(timer));
     reactionAnimationTimersRef.current.clear();

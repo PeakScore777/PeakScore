@@ -5,7 +5,7 @@ import testCase from "node:test";
 const root = new URL("../", import.meta.url);
 const read = (path) => readFile(new URL(path, root), "utf8");
 
-const [wizard, migration, cronMigration, explorer, detailPage, detailView, creatorHome, priceBandMigration, publicationEditor, accessEditorMigration] = await Promise.all([
+const [wizard, migration, cronMigration, explorer, detailPage, detailView, creatorHome, priceBandMigration, publicationEditor, accessEditorMigration, storageCleanupMigration] = await Promise.all([
   read("components/creator/CreatorCourseWizard.tsx"),
   read("supabase/migrations/20261208153334_creator_visibility_and_scheduling.sql"),
   read("supabase/migrations/20261208154236_creator_supabase_cron.sql"),
@@ -16,6 +16,7 @@ const [wizard, migration, cronMigration, explorer, detailPage, detailView, creat
   read("supabase/migrations/20261208130000_creator_premium_price_band_optional.sql"),
   read("components/creator/CreatorPublicationEditor.tsx"),
   read("supabase/migrations/20261210144844_creator_publication_access_editor.sql"),
+  read("supabase/migrations/20261210150050_creator_public_thumbnail_storage_api_cleanup.sql"),
 ]);
 
 testCase("visibility and student access are independent selections", () => {
@@ -112,6 +113,14 @@ testCase("public thumbnail copies are removed through Storage before changing a 
   assert.ok(publicationEditor.includes('.from("creator-public-thumbnails")\n      .remove(paths);'));
   assert.match(publicationEditor, /restorePublicThumbnailCopies\(removedPublicThumbnailAssets\)/);
   assert.match(publicationEditor, /creator-public-thumbnail/);
+});
+
+testCase("public thumbnail cleanup no longer issues forbidden SQL DELETE statements", () => {
+  assert.match(storageCleanupMigration, /drop trigger if exists creator_public_thumbnail_visibility_sync/);
+  assert.match(storageCleanupMigration, /drop trigger if exists creator_public_thumbnail_asset_delete_sync/);
+  assert.match(storageCleanupMigration, /drop function if exists private\.sync_creator_public_thumbnail_visibility/);
+  assert.match(storageCleanupMigration, /drop function if exists private\.sync_creator_public_thumbnail_asset_delete/);
+  assert.match(publicationEditor, /storage\\s*\\n\\s*\.from\("creator-public-thumbnails"\)\\s*\\n\\s*\.remove\(paths\)/);
 });
 
 testCase("YouTube-style scheduling uses a compact date calendar, direct time input and Bogota timezone", () => {

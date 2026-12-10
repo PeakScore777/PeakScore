@@ -132,11 +132,15 @@ export default function CreatorPublicationEditor({ item, onClose, onSaved }: Pro
     title: item.title,
     description: item.description,
     visibility: item.visibility,
+    access_type: item.access_type,
   }));
   const [savedThumbnailPreview, setSavedThumbnailPreview] = useState<string | null>(item.thumbnail_url);
   const [title, setTitle] = useState(item.title);
   const [description, setDescription] = useState(item.description);
   const [visibility, setVisibility] = useState<Publication["visibility"]>(item.visibility);
+  const [accessType, setAccessType] = useState<Publication["access_type"]>(item.access_type);
+  const [publicationStatus, setPublicationStatus] = useState(item.publication_status);
+  const [savedPublicationStatus, setSavedPublicationStatus] = useState(item.publication_status);
   const [thumbnailFile, setThumbnailFile] = useState<File | null>(null);
   const [thumbnailPreview, setThumbnailPreview] = useState<string | null>(item.thumbnail_url);
   const [autoPosterPreview, setAutoPosterPreview] = useState<string | null>(null);
@@ -176,12 +180,15 @@ export default function CreatorPublicationEditor({ item, onClose, onSaved }: Pro
   const hasChanges = title !== savedValues.title
     || description !== savedValues.description
     || visibility !== savedValues.visibility
+    || accessType !== savedValues.access_type
     || Boolean(thumbnailFile);
 
   function resetChanges() {
     setTitle(savedValues.title);
     setDescription(savedValues.description);
     setVisibility(savedValues.visibility);
+    setAccessType(savedValues.access_type);
+    setPublicationStatus(savedPublicationStatus);
     setThumbnailFile(null);
     setThumbnailPreview(savedThumbnailPreview);
     setAutoPosterPreview(null);
@@ -241,7 +248,11 @@ export default function CreatorPublicationEditor({ item, onClose, onSaved }: Pro
     setThumbnailFile(file);
   }
 
-  async function uploadReplacementThumbnail(userId: string): Promise<string> {
+  async function uploadReplacementThumbnail(
+    userId: string,
+    nextAccessType: Publication["access_type"],
+    nextPublicationStatus: string,
+  ): Promise<string> {
     if (!thumbnailFile) {
       throw new Error("Selecciona una miniatura antes de guardarla.");
     }
@@ -282,8 +293,8 @@ export default function CreatorPublicationEditor({ item, onClose, onSaved }: Pro
     const { error: completeError } = await supabase.rpc("complete_creator_content_upload", { p_asset_id: assetId });
     if (completeError) throw completeError;
 
-    const isPublicFreePublication = item.publication_status === "published"
-      && item.access_type === "free"
+    const isPublicFreePublication = nextPublicationStatus === "published"
+      && nextAccessType === "free"
       && visibility === "public";
 
     let previewUrl: string;
@@ -316,10 +327,14 @@ export default function CreatorPublicationEditor({ item, onClose, onSaved }: Pro
     return previewUrl;
   }
 
-  async function ensureExistingThumbnailInPublicCdn(userId: string) {
+  async function ensureExistingThumbnailInPublicCdn(
+    userId: string,
+    nextAccessType: Publication["access_type"],
+    nextPublicationStatus: string,
+  ) {
     if (
-      item.publication_status !== "published"
-      || item.access_type !== "free"
+      nextPublicationStatus !== "published"
+      || nextAccessType !== "free"
       || visibility !== "public"
     ) {
       return item.thumbnail_url;
@@ -374,29 +389,34 @@ export default function CreatorPublicationEditor({ item, onClose, onSaved }: Pro
     try {
       const { data: userData, error: authError } = await supabase.auth.getUser();
       if (authError || !userData.user) throw new Error("Tu sesión no está disponible. Inicia sesión nuevamente.");
-      const { error: updateError } = await supabase
-        .from("creator_contents")
-        .update({
-          title: title.trim(),
-          description: description.trim(),
-          visibility,
-        })
-        .eq("id", item.id)
-        .eq("owner_id", userData.user.id);
+      const { data: savedPublication, error: updateError } = await supabase.rpc("update_creator_publication_details", {
+        p_content_id: item.id,
+        p_title: title.trim(),
+        p_description: description.trim(),
+        p_visibility: visibility,
+        p_access_type: accessType,
+      });
       if (updateError) throw updateError;
+
+      const savedResult = (Array.isArray(savedPublication) ? savedPublication[0] : savedPublication) as {
+        publication_status?: string;
+      } | null;
+      const nextPublicationStatus = savedResult?.publication_status ?? publicationStatus;
+      setPublicationStatus(nextPublicationStatus);
 
       let nextThumbnailPreview = thumbnailPreview;
       if (thumbnailFile) {
-        nextThumbnailPreview = await uploadReplacementThumbnail(userData.user.id);
+        nextThumbnailPreview = await uploadReplacementThumbnail(userData.user.id, accessType, nextPublicationStatus);
       } else if (
-        item.publication_status === "published"
-        && item.access_type === "free"
+        nextPublicationStatus === "published"
+        && accessType === "free"
         && visibility === "public"
       ) {
-        nextThumbnailPreview = await ensureExistingThumbnailInPublicCdn(userData.user.id);
+        nextThumbnailPreview = await ensureExistingThumbnailInPublicCdn(userData.user.id, accessType, nextPublicationStatus);
       }
 
-      setSavedValues({ title: title.trim(), description: description.trim(), visibility });
+      setSavedValues({ title: title.trim(), description: description.trim(), visibility, access_type: accessType });
+      setSavedPublicationStatus(nextPublicationStatus);
       setSavedThumbnailPreview(nextThumbnailPreview);
       if (thumbnailFile) {
         setThumbnailFile(null);
@@ -411,18 +431,24 @@ export default function CreatorPublicationEditor({ item, onClose, onSaved }: Pro
     }
   }
 
-  const visibilityDisabled = saving || item.publication_status === "pending_review" || item.publication_status === "private";
+  const visibilityDisabled = saving || accessType === "premium" || publicationStatus === "pending_review" || publicationStatus === "private";
   const visibilityOptions: Array<{ value: Publication["visibility"]; label: string; detail: string }> = [
-    ...(item.publication_status !== "scheduled" ? [{ value: "private" as const, label: "Privado", detail: "Solo tú puedes acceder" }] : []),
+    ...(publicationStatus !== "scheduled" ? [{ value: "private" as const, label: "Privado", detail: "Solo tú puedes acceder" }] : []),
     { value: "unlisted", label: "No listado", detail: "Acceso mediante enlace" },
     { value: "public", label: "Público", detail: "Visible en Mira y aprende" },
   ];
 
-  const visibilityDescription = visibility === "private"
-    ? "Solo tú puedes abrir esta publicación desde Creator Studio."
-    : visibility === "unlisted"
-      ? "No aparecerá en Mira y aprende. Comparte el enlace directo."
-      : "Los estudiantes podrán encontrarla en Mira y aprende.";
+  const visibilityDescription = accessType === "premium"
+    ? publicationStatus === "pending_review"
+      ? "El contenido está en revisión comercial y no estará disponible para estudiantes hasta su aprobación."
+      : publicationStatus === "draft"
+        ? "El borrador Premium permanece privado hasta que se envíe a revisión comercial."
+        : "El contenido Premium requiere aprobación comercial antes de estar disponible para estudiantes."
+    : visibility === "private"
+      ? "Solo tú puedes abrir esta publicación desde Creator Studio."
+      : visibility === "unlisted"
+        ? "No aparecerá en Mira y aprende. Comparte el enlace directo."
+        : "Los estudiantes podrán encontrarla en Mira y aprende.";
 
   return (
     <div className="fixed inset-0 z-[10010] flex items-center justify-center bg-black/80 p-2 backdrop-blur-[3px] sm:p-5">
@@ -432,8 +458,28 @@ export default function CreatorPublicationEditor({ item, onClose, onSaved }: Pro
           18%, 54%, 86% { transform: translateX(-5px); }
           36%, 70% { transform: translateX(5px); }
         }
+        @keyframes peakscore-premium-border-shift {
+          0% { background-position: 0 0, 0% 50%; }
+          50% { background-position: 0 0, 100% 50%; }
+          100% { background-position: 0 0, 0% 50%; }
+        }
+        @keyframes peakscore-premium-text-shift {
+          0% { background-position: 0% 50%; }
+          100% { background-position: 300% 50%; }
+        }
+        .creator-premium-word {
+          background-image: linear-gradient(90deg, #b17c11, #d84e84, #805bd3, #238ec2, #168d6a, #bb8b1b, #b17c11);
+          background-size: 300% 100%;
+          animation: peakscore-premium-text-shift 5s linear infinite;
+          background-clip: text;
+          -webkit-background-clip: text;
+          color: transparent;
+          -webkit-text-fill-color: transparent;
+        }
         @media (prefers-reduced-motion: reduce) {
-          .ps-unsaved-shake { animation: none !important; }
+          .ps-unsaved-shake,
+          .creator-premium-word,
+          .creator-premium-access { animation: none !important; }
         }
       `}</style>
       <section role="dialog" aria-modal="true" aria-labelledby="creator-publication-editor-title" className={"flex h-[min(820px,calc(100dvh-24px))] w-[min(1320px,calc(100vw-24px))] flex-col overflow-hidden rounded-[20px] border bg-[#080808] text-[#edf1ed] shadow-[0_32px_110px_rgba(0,0,0,.7)] transition-[border-color,box-shadow] duration-200 " + (attemptedExit ? "border-[#e34b4b] shadow-[0_0_0_1px_rgba(227,75,75,.45),0_0_28px_rgba(227,75,75,.13),0_32px_110px_rgba(0,0,0,.7)] ps-unsaved-shake animate-[ps-unsaved-shake_480ms_ease-in-out]" : "border-[#3e3e3e]") + " sm:h-[min(820px,calc(100dvh-48px))]"}>
@@ -522,10 +568,51 @@ export default function CreatorPublicationEditor({ item, onClose, onSaved }: Pro
                   <h2 className="line-clamp-2 text-sm font-bold text-white">{title.trim() || "Título de la publicación"}</h2>
                   <p className="line-clamp-2 text-xs leading-5 text-[#98a29a]">{description.trim() || "La descripción aparecerá aquí."}</p>
                   <div className="flex items-center gap-2 border-t border-[#303030] pt-3 text-[10px] text-[#a3ada4]">
-                    <span>{item.subject}</span><span className="text-[#5c675e]">·</span><span>{item.access_type === "premium" ? "Premium" : "Gratis"}</span>
+                    <span>{item.subject}</span><span className="text-[#5c675e]">·</span><span>{accessType === "premium" ? "Premium" : "Gratis"}</span>
                   </div>
                 </div>
               </div>
+
+              <section className="min-w-0 space-y-3">
+                <div>
+                  <h2 className="text-xs font-bold text-[#cbd3cc]">Acceso</h2>
+                  <p className="mt-1 text-[10px] leading-4 text-[#89948c]">Elige si los estudiantes podrán entrar gratis o con Premium.</p>
+                </div>
+                <div role="radiogroup" aria-label="Acceso para estudiantes" className="grid grid-cols-2 gap-2">
+                  <button
+                    type="button"
+                    role="radio"
+                    aria-checked={accessType === "free"}
+                    onClick={() => { setAccessType("free"); setError(""); }}
+                    disabled={saving}
+                    className={"flex min-h-[88px] min-w-0 flex-col items-start justify-between rounded-xl border px-3 py-3 text-left transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60 " + (accessType === "free" ? "border-white bg-[#050505]" : "border-[#414141] bg-[#101010] hover:border-[#777]")}
+                  >
+                    <span className="block text-sm font-semibold tracking-[-.02em] text-white">Gratis</span>
+                    <span className="mt-2 block text-[10px] leading-4 text-[#b8b8b8]">Acceso sin pagar.</span>
+                    {accessType === "free" && <Check className="mt-2 h-4 w-4 text-white" strokeWidth={2.6} />}
+                  </button>
+                  <button
+                    type="button"
+                    role="radio"
+                    aria-checked={accessType === "premium"}
+                    onClick={() => { setAccessType("premium"); setError(""); }}
+                    disabled={saving}
+                    style={{
+                      border: "1.5px solid transparent",
+                      backgroundColor: "#fbfbfa",
+                      backgroundImage: "linear-gradient(#fbfbfa, #fbfbfa) padding-box, linear-gradient(110deg, #d4a93c, #f4eee0, #c29bff, #65cdd0, #80c98b, #e3b74b, #d4a93c) border-box",
+                      backgroundSize: "100% 100%, 300% 300%",
+                      animation: "peakscore-premium-border-shift 7s ease-in-out infinite",
+                    }}
+                    className="creator-premium-access flex min-h-[88px] min-w-0 flex-col items-start justify-between rounded-xl px-3 py-3 text-left transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#d3ad4e] disabled:cursor-wait disabled:opacity-60"
+                  >
+                    <span className="block creator-premium-word text-sm font-bold tracking-[.015em]">Premium</span>
+                    <span className="mt-2 block text-[10px] leading-4 text-[#424242]">Requiere aprobación comercial.</span>
+                    {accessType === "premium" && <Check className="mt-2 h-4 w-4 text-[#c69b22]" strokeWidth={2.8} />}
+                  </button>
+                </div>
+                <p className="text-[10px] leading-4 text-[#929e94]">{visibilityDescription}</p>
+              </section>
 
               <div className="min-w-0">
                 <label htmlFor="creator-edit-visibility" className="block text-xs font-bold text-[#cbd3cc]">Quién puede ver esta publicación</label>
@@ -570,7 +657,7 @@ export default function CreatorPublicationEditor({ item, onClose, onSaved }: Pro
                     </div>
                   )}
                 </div>
-                <p className="mt-3 text-[11px] leading-5 text-[#929e94]">{item.publication_status === "private" ? "Esta publicación se guardó como privada. Para hacerla visible, vuelve a iniciar el proceso de publicación." : item.publication_status === "pending_review" ? "La visibilidad está bloqueada mientras se completa la revisión comercial." : visibilityDescription}</p>
+                <p className="mt-3 text-[11px] leading-5 text-[#929e94]">{publicationStatus === "private" ? "Esta publicación se guardó como privada. Para hacerla visible, vuelve a iniciar el proceso de publicación." : publicationStatus === "pending_review" ? "La visibilidad está bloqueada mientras se completa la revisión comercial." : accessType === "premium" ? "La visibilidad se mantiene bloqueada para respetar el proceso de aprobación Premium." : visibilityDescription}</p>
               </div>
             </aside>
           </div>

@@ -17,6 +17,7 @@ type MaterialCard = {
   material_type: string;
   original_filename: string;
   mime_type: string;
+  object_path: string;
   previewUrl: string | null;
 };
 
@@ -81,6 +82,7 @@ function MaterialCarousel({
   legacyItems,
   itemStatus,
   onOpenLegacy,
+  onDownloadPublished,
   openingFileId,
   menuOpenFor,
   onToggleMenu,
@@ -93,6 +95,7 @@ function MaterialCarousel({
   legacyItems: LegacyDriveDocument[];
   itemStatus: "Gratis" | "Premium";
   onOpenLegacy: (item: LegacyDriveDocument) => void;
+  onDownloadPublished: (item: MaterialCard) => void;
   openingFileId: string | null;
   menuOpenFor: string | null;
   onToggleMenu: (itemId: string) => void;
@@ -206,6 +209,16 @@ function MaterialCarousel({
                     <p className="truncate text-[11px] font-bold text-[#eef2ee]" title={item.title}>{item.title}</p>
                     <p className="mt-1 truncate text-[10px] text-[#8d968f]">{item.subject} · {item.material_type}</p>
                   </div>
+                  <button
+                    type="button"
+                    onClick={() => onDownloadPublished(item)}
+                    disabled={openingFileId === item.id}
+                    aria-label={`Descargar ${item.original_filename}`}
+                    title="Descargar"
+                    className="flex size-8 shrink-0 items-center justify-center rounded-lg text-[#aeb6af] transition hover:bg-[#292929] hover:text-white disabled:cursor-wait disabled:opacity-40"
+                  >
+                    <Download className="h-4 w-4" />
+                  </button>
                 </div>
               </article>
             );
@@ -563,6 +576,7 @@ export default function CreatorChannelMaterialLibrary({
             material_type: row.material_type || "Documento",
             original_filename: asset.original_filename,
             mime_type: asset.mime_type,
+            object_path: asset.object_path,
             previewUrl: asset.mime_type === "application/pdf" ? signedPdfUrlByPath.get(asset.object_path) ?? null : null,
           }];
         });
@@ -730,6 +744,31 @@ export default function CreatorChannelMaterialLibrary({
     }
   };
 
+  const downloadPublishedMaterial = async (item: MaterialCard) => {
+    if (openingFileId) return;
+    setOpeningFileId(item.id);
+    setLoadError("");
+    try {
+      const { data, error } = await supabase.storage
+        .from("creator-content")
+        .download(item.object_path);
+      if (error || !data) throw error ?? new Error("No se pudo descargar el documento.");
+
+      const blobUrl = URL.createObjectURL(data);
+      const link = document.createElement("a");
+      link.href = blobUrl;
+      link.download = item.original_filename;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      window.setTimeout(() => URL.revokeObjectURL(blobUrl), 1000);
+    } catch (error) {
+      setLoadError(error instanceof Error ? error.message : "No se pudo descargar el documento.");
+    } finally {
+      setOpeningFileId(null);
+    }
+  };
+
   const openLegacyDocument = async (item: LegacyDriveDocument) => {
     if (openingFileId) return;
     setOpeningFileId(item.id);
@@ -804,6 +843,7 @@ export default function CreatorChannelMaterialLibrary({
                 legacyItems={driveDocumentsByAccess.all_students}
                 itemStatus="Gratis"
                 onOpenLegacy={openLegacyDocument}
+                onDownloadPublished={downloadPublishedMaterial}
                 openingFileId={openingFileId}
                 menuOpenFor={menuOpenFor}
                 onToggleMenu={toggleLegacyMenu}
@@ -819,6 +859,7 @@ export default function CreatorChannelMaterialLibrary({
                 legacyItems={driveDocumentsByAccess.paid_students}
                 itemStatus="Premium"
                 onOpenLegacy={openLegacyDocument}
+                onDownloadPublished={downloadPublishedMaterial}
                 openingFileId={openingFileId}
                 menuOpenFor={menuOpenFor}
                 onToggleMenu={toggleLegacyMenu}

@@ -15,7 +15,7 @@ const [wizard, migration, cronMigration, explorer, detailPage, detailView, creat
   read("components/creator/CreatorStudioHome.tsx"),
   read("supabase/migrations/20261208130000_creator_premium_price_band_optional.sql"),
   read("components/creator/CreatorPublicationEditor.tsx"),
-  read("supabase/migrations/20261210100000_creator_publication_access_editor.sql"),
+  read("supabase/migrations/20261210144844_creator_publication_access_editor.sql"),
 ]);
 
 testCase("visibility and student access are independent selections", () => {

@@ -39,6 +39,7 @@ type CreatorContentRow = {
   content_type: "course" | "material";
   subject: string;
   access_type: "free" | "premium";
+  premium_preview_path: string | null;
   visibility: "private" | "unlisted" | "public";
   publication_status: PublicationStatus;
   created_at: string;
@@ -310,7 +311,7 @@ export default function CreatorStudioHome() {
 
     const { data, error } = await supabase
       .from("creator_contents")
-      .select("id,title,description,content_type,subject,access_type,visibility,publication_status,created_at,published_at,scheduled_at,material_type,course_name")
+      .select("id,title,description,content_type,subject,access_type,premium_preview_path,visibility,publication_status,created_at,published_at,scheduled_at,material_type,course_name")
       .eq("owner_id", userData.user.id)
       .order("created_at", { ascending: false })
       .limit(100);

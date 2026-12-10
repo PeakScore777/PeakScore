@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ChevronLeft, ChevronRight, Download, Ellipsis, FileText, Pencil, Trash2, Upload } from "lucide-react";
+import { ChevronLeft, ChevronRight, Download, FileText, MoreVertical, Pencil, Trash2, Upload } from "lucide-react";
 import { ModularCubeLoader } from "@/components/loading-ui/modular-cube-loader";
 import { supabase } from "@/lib/supabase/browser";
 
@@ -223,7 +223,7 @@ function LegacyDocumentsCarousel({
                   aria-expanded={menuOpenFor === item.id}
                   className="flex size-8 items-center justify-center rounded-full border border-[#454545] bg-[#151515]/95 text-[#dedede] shadow-lg transition hover:bg-[#303030] hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#888888]"
                 >
-                  <Ellipsis className="h-5 w-5" />
+                  <MoreVertical className="h-5 w-5" />
                 </button>
                 {menuOpenFor === item.id && (
                   <div role="menu" className="absolute right-0 top-10 z-40 min-w-[150px] overflow-hidden rounded-xl border border-[#3b3b3b] bg-[#171717] p-1.5 shadow-[0_12px_36px_rgba(0,0,0,0.65)]">

@@ -202,6 +202,7 @@ export default async function ExplorerCreatorContentPage({
   const [
     { data: communityProfile },
     { data: engagementRows },
+    { data: creatorRatingSummaryData },
     { data: recommendationRows },
     { count: commentCount },
     { data: assetRows, error: assetError },
@@ -213,6 +214,7 @@ export default async function ExplorerCreatorContentPage({
       .eq("user_id", content.owner_id)
       .maybeSingle(),
     supabase.rpc("get_creator_content_engagement", { p_content_id: content.id }),
+    supabase.rpc("get_creator_rating_summary", { p_creator_id: content.owner_id }),
     supabase
       .from("creator_contents")
       .select("id,owner_id,title,subject,creator_name,published_at")
@@ -246,6 +248,13 @@ export default async function ExplorerCreatorContentPage({
   if (assetError || chapterError) notFound();
 
   const engagement = Array.isArray(engagementRows) ? engagementRows[0] : engagementRows;
+  const creatorRatingSummary = creatorRatingSummaryData && typeof creatorRatingSummaryData === "object"
+    ? creatorRatingSummaryData as {
+        rating_avg?: number | string | null;
+        rating_count?: number | string | null;
+        is_verified?: boolean | null;
+      }
+    : {};
   const assets = (assetRows ?? []) as AssetRow[];
   const assetById = new Map(assets.map((asset) => [asset.id, asset]));
   const chaptersRaw = (chapterRows ?? []) as ChapterRow[];
@@ -381,6 +390,9 @@ export default async function ExplorerCreatorContentPage({
         viewerId: user.id,
         commentCount: commentCount ?? 0,
         creatorAvatarUrl,
+        creatorRatingAvg: Number(creatorRatingSummary.rating_avg ?? 0),
+        creatorRatingCount: Number(creatorRatingSummary.rating_count ?? 0),
+        creatorIsVerified: Boolean(creatorRatingSummary.is_verified),
         viewCount: Number(engagement?.view_count ?? 0),
         publishedAt: content.published_at,
         likeCount: Number(engagement?.like_count ?? 0),

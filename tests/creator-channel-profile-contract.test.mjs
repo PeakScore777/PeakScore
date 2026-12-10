@@ -184,7 +184,12 @@ test("Administrar material usa la biblioteca de canal, no el Drive", () => {
   assert.ok(manager.includes("<CreatorChannelMaterialLibrary"));
   assert.ok(manager.includes('onUploadDocument={() => openCreator("document")}'));
   assert.doesNotMatch(manager, /CreatorDrive|CreatorChannelVideos/);
-  assert.doesNotMatch(materialLibrary, /CreatorDrive|creator_drive_files|uploadPdfWithProgress|XMLHttpRequest/);
+  assert.doesNotMatch(materialLibrary, /CreatorDrive|uploadPdfWithProgress|XMLHttpRequest/);
+  assert.ok(materialLibrary.includes('from("creator_drive_files")'));
+  assert.ok(materialLibrary.includes('from("creator-drive")'));
+  assert.ok(materialLibrary.includes("Pendientes de publicación"));
+  assert.ok(materialLibrary.includes("setLegacyDocuments((legacyResult.data ?? []) as LegacyDriveDocument[])"));
+  assert.ok(materialLibrary.includes("createSignedUrl(item.object_path, 5 * 60)"));
   assert.ok(materialLibrary.includes("Gratuitos"));
   assert.ok(materialLibrary.includes("Premium"));
   assert.ok(materialLibrary.includes("freeMaterials"));

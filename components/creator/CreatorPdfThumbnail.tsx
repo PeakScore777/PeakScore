@@ -242,7 +242,7 @@ export default function CreatorPdfThumbnail({ cacheKey, url, file, title, classN
           unoptimized
           decoding="async"
           draggable={false}
-          className="h-full w-full bg-white object-contain p-2"
+          className="h-full max-h-full w-auto max-w-[88%] rounded-sm bg-white object-contain p-1.5 shadow-[0_5px_22px_rgba(0,0,0,.45)]"
         />
       ) : snapshot.status === "error" && nativePreviewUrl ? (
         <iframe

@@ -149,6 +149,7 @@ export default async function ExplorerCreatorContentPage({
         premiumVideoCount={Number(premiumSummary?.premium_video_count ?? 0)}
         premiumMaterialCount={Number(premiumSummary?.premium_material_count ?? 0)}
         premiumMaterialBreakdown={Array.isArray(premiumSummary?.premium_material_breakdown) ? premiumSummary.premium_material_breakdown as Array<{ type: string; count: number }> : []}
+        premiumSubjects={Array.isArray(premiumSummary?.premium_subjects) ? premiumSummary.premium_subjects as string[] : []}
         monthlyPriceCop={premiumSummary?.monthly_price_cop == null ? null : Number(premiumSummary.monthly_price_cop)}
         followerCount={Number(engagement?.follower_count ?? 0)}
         isFollowing={Boolean(engagement?.is_following)}

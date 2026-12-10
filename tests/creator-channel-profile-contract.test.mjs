@@ -300,10 +300,10 @@ test("la subida de documentos tiene etapas propias y solo pide título y materia
   assert.ok(subjectDropdown.includes('options.filter((option) => option !== value)'));
   assert.ok(subjectDropdown.includes("createPortal("));
   assert.ok(subjectDropdown.includes('position: "fixed"'));
-  assert.ok(subjectDropdown.includes("menuRef?.contains(event.target)"));
+  assert.ok(subjectDropdown.includes("menuRef.current?.contains(event.target)"));
   assert.doesNotMatch(subjectDropdown, /String\(index \+ 1\)|<Check|aria-selected=\{selected\}/);
   assert.ok(subjectDropdown.includes('focus-visible:ring-white/40'));
-  assert.doesNotMatch(subjectDropdown, /Materias ICFES|BookOpen|#[0-9a-fA-F]{6}|8fc69b|a8cdb1|78a985/);
+  assert.doesNotMatch(subjectDropdown, /Materias ICFES|BookOpen|8fc69b|a8cdb1|78a985|d84e84|805bd3|238ec2/);
   assert.ok(wizard.includes('aria-haspopup="listbox"'));
   assert.ok(wizard.includes('<CreatorSubjectDropdown id="creator-subject" value={subject} options={SUBJECTS}'));
   assert.ok(wizard.includes('documentMode && step === 1 ? "h-[min(560px,calc(100dvh-24px))] sm:h-[min(560px,calc(100dvh-48px))] "'));

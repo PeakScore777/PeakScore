@@ -22,7 +22,11 @@ type PageContext = {
 
 function isExcludedPath(pathname: string): boolean {
   const path = pathname.replace(/\/+$/, "") || "/";
-  if (path === "/" || path === "/orby" || path === "/aprender" || path === "/aprender/juegos" || path === "/profesor" || path.startsWith("/profesor/")) return true;
+  if (
+    path === "/" || path === "/orby" || path === "/aprender" || path === "/aprender/juegos"
+    || path === "/profesor" || path.startsWith("/profesor/")
+    || path === "/creator" || path.startsWith("/creator/")
+  ) return true;
   return [
     "/ayuda",
     "/landing",
@@ -32,7 +36,9 @@ function isExcludedPath(pathname: string): boolean {
     "/update-password",
     "/simulacros",
     "/dashboard/simulacros",
-    // Public Creator watch pages use the full playback surface without a floating tutor pill.
+    // Creator channels and watch pages use their own teaching/content surfaces.
+    "/creator",
+    "/canal",
     "/explorador",
     // The community has its own persistent chat composer; don't cover it
     // with the global OmegaX pill on the bottom-right corner.

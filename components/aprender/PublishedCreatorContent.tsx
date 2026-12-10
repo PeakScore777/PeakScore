@@ -493,20 +493,19 @@ const CLASS_RATINGS: ClassRating[] = [
 function CreatorClassReviewDialog({
   onClose,
   onSubmit,
-  canSubmit,
-  blockedMessage,
 }: {
   onClose: () => void;
   onSubmit: (rating: number, suggestion: string) => Promise<void>;
-  canSubmit: boolean;
-  blockedMessage: string;
 }) {
   const [selectedRating, setSelectedRating] = useState<number | null>(null);
   const [suggestions, setSuggestions] = useState("");
   const [animationKey, setAnimationKey] = useState(0);
   const [saving, setSaving] = useState(false);
   const [submitError, setSubmitError] = useState("");
+  const [showRequiredBorder, setShowRequiredBorder] = useState(false);
   const suggestionsRef = useRef<HTMLTextAreaElement>(null);
+
+  const hasRequiredFields = selectedRating !== null && suggestions.trim().length > 0;
 
   useEffect(() => {
     const textarea = suggestionsRef.current;
@@ -515,6 +514,10 @@ function CreatorClassReviewDialog({
     textarea.style.height = Math.max(76, textarea.scrollHeight) + "px";
   }, [suggestions]);
 
+  useEffect(() => {
+    if (hasRequiredFields) setShowRequiredBorder(false);
+  }, [hasRequiredFields]);
+
   function chooseRating(index: number) {
     setSelectedRating(index);
     setAnimationKey((current) => current + 1);
@@ -522,15 +525,31 @@ function CreatorClassReviewDialog({
   }
 
   async function submit() {
-    if (selectedRating === null || saving) return;
+    if (saving) return;
+    if (!hasRequiredFields) {
+      setShowRequiredBorder(true);
+      setSubmitError("");
+      return;
+    }
+
     setSaving(true);
     setSubmitError("");
     try {
-      await onSubmit(selectedRating + 1, suggestions.trim());
+      await onSubmit(selectedRating! + 1, suggestions.trim());
     } catch (error) {
       setSubmitError(error instanceof Error ? error.message : "No se pudo guardar tu valoración. Inténtalo de nuevo.");
       setSaving(false);
     }
+  }
+
+  function requestClose() {
+    if (saving) return;
+    if (!hasRequiredFields) {
+      setShowRequiredBorder(true);
+      return;
+    }
+    // The X also saves the review when both required fields are complete.
+    void submit();
   }
 
   return (
@@ -538,7 +557,7 @@ function CreatorClassReviewDialog({
       className="fixed inset-0 z-[12000] flex items-center justify-center bg-black/55 p-4 backdrop-blur-[3px]"
       role="presentation"
       onPointerDown={(event) => {
-        if (event.target === event.currentTarget && !saving) onClose();
+        if (event.target === event.currentTarget) requestClose();
       }}
     >
       <section
@@ -546,7 +565,10 @@ function CreatorClassReviewDialog({
         aria-modal="true"
         aria-labelledby="creator-class-review-title"
         aria-busy={saving}
-        className="creator-class-review-dialog w-full max-w-[470px] rounded-[24px] bg-white px-5 py-6 text-[#171717] shadow-[0_24px_90px_rgba(0,0,0,.32)] sm:px-7 sm:py-7"
+        className={[
+          "creator-class-review-dialog w-full max-w-[470px] rounded-[24px] border-2 bg-white px-5 py-6 text-[#171717] shadow-[0_24px_90px_rgba(0,0,0,.32)] transition-[border-color] duration-150 sm:px-7 sm:py-7",
+          showRequiredBorder ? "border-[#e5484d]" : "border-transparent",
+        ].join(" ")}
       >
         <div className="flex items-start justify-between gap-4">
           <div className="min-w-0">
@@ -557,7 +579,7 @@ function CreatorClassReviewDialog({
           </div>
           <button
             type="button"
-            onClick={onClose}
+            onClick={requestClose}
             aria-label="Cerrar valoración"
             disabled={saving}
             className="flex size-8 shrink-0 items-center justify-center rounded-full text-[#777] transition hover:bg-[#f1f1f1] hover:text-black disabled:opacity-40"
@@ -617,24 +639,18 @@ function CreatorClassReviewDialog({
         {submitError && (
           <p role="alert" className="mt-3 text-[12px] font-semibold text-[#bd3333]">{submitError}</p>
         )}
-        {!canSubmit && (
-          <p role="status" className="mt-3 text-[12px] font-semibold leading-5 text-[#8a5a18]">
-            {blockedMessage || "Completa la reproducción del video para habilitar el envío de la valoración."}
-          </p>
-        )}
 
         <div className="mt-5 flex justify-end">
           <button
             type="button"
             onClick={() => void submit()}
-            disabled={selectedRating === null || saving || !canSubmit}
+            disabled={!hasRequiredFields || saving}
             className="inline-flex h-10 min-w-[150px] items-center justify-center gap-2 rounded-full bg-[#171717] px-5 text-[13px] font-extrabold text-white transition hover:bg-[#353535] active:scale-[.97] disabled:cursor-not-allowed disabled:opacity-40"
           >
             {saving ? <LoaderCircle className="size-4 animate-spin" /> : "Enviar valoración"}
           </button>
         </div>
       </section>
-
     </div>
   );
 }
@@ -717,8 +733,6 @@ export default function PublishedCreatorContent({
   const [shouldAutoplayChapter, setShouldAutoplayChapter] = useState(initialAutoPlay);
   const [classReviewOpen, setClassReviewOpen] = useState(false);
   const [classReviewSessionId, setClassReviewSessionId] = useState<string | null>(null);
-  const [classReviewCanSubmit, setClassReviewCanSubmit] = useState(false);
-  const [classReviewBlockedMessage, setClassReviewBlockedMessage] = useState("");
   const ratingAlreadySubmittedRef = useRef(false);
   const playerContainerRef = useRef<HTMLDivElement>(null);
   const ratingSessionIdRef = useRef<string | null>(null);
@@ -1104,19 +1118,12 @@ export default function PublishedCreatorContent({
                         return;
                       }
 
-                      let eligible = false;
-                      let blockedMessage = "No pudimos comprobar que hayas reproducido el video completo. Reprodúcelo sin saltar partes para habilitar el envío.";
                       if (ratingSessionId) {
                         const { data, error } = await supabase.rpc("complete_creator_content_rating_session", {
                           p_session_id: ratingSessionId,
                         });
                         const result = data && typeof data === "object"
-                          ? data as {
-                              eligible?: boolean;
-                              already_rated?: boolean;
-                              completed_chapters?: number;
-                              total_chapters?: number;
-                            }
+                          ? data as { eligible?: boolean; already_rated?: boolean }
                           : {};
                         if (!error && result.already_rated) {
                           ratingAlreadySubmittedRef.current = true;
@@ -1126,17 +1133,12 @@ export default function PublishedCreatorContent({
                           }, 5000);
                           return;
                         }
-                        eligible = !error && Boolean(result.eligible);
-                        if (!error && !eligible && typeof result.completed_chapters === "number" && typeof result.total_chapters === "number") {
-                          blockedMessage = "Has completado " + result.completed_chapters + " de " + result.total_chapters + " capítulos. Completa todos para enviar tu valoración.";
-                        } else if (error) {
-                          console.warn("[CreatorClassRating] Could not verify completed playback.", error);
+                        if (error || !result.eligible) {
+                          console.warn("[CreatorClassRating] The end-of-video event could not be recorded as completed.", error);
                         }
                       }
 
                       setClassReviewSessionId(ratingSessionId);
-                      setClassReviewCanSubmit(eligible);
-                      setClassReviewBlockedMessage(blockedMessage);
                       setClassReviewOpen(true);
                     }}
                   />
@@ -1356,8 +1358,6 @@ export default function PublishedCreatorContent({
         <CreatorClassReviewDialog
           onClose={closeClassReview}
           onSubmit={submitClassRating}
-          canSubmit={classReviewCanSubmit}
-          blockedMessage={classReviewBlockedMessage}
         />
       )}
     </main>

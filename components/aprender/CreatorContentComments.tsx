@@ -239,7 +239,8 @@ export default function CreatorContentComments({
   const [commentToDelete, setCommentToDelete] = useState<CommentRow | null>(null);
   const [deletingComment, setDeletingComment] = useState(false);
   const [reactionStats, setReactionStats] = useState<Map<string, CommentReactionStats>>(new Map());
-  const [animatedReactions, setAnimatedReactions] = useState<Map<string, "like" | "dislike">>(new Map());
+  const [animatedReactions, setAnimatedReactions] = useState<Map<string, { like: number; dislike: number }>>(new Map());
+  const prefersReducedMotion = useReducedMotion();
 
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const emojiPickerRef = useRef<HTMLDivElement>(null);
@@ -532,8 +533,16 @@ export default function CreatorContentComments({
     const target = previous.reaction === nextReaction ? null : nextReaction;
     const oldTimer = reactionAnimationTimersRef.current.get(commentId);
     if (oldTimer) clearTimeout(oldTimer);
-    // Animate the exact icon the user clicked, even when removing its reaction.
-    setAnimatedReactions((current) => new Map(current).set(commentId, nextReaction));
+    // Match the video reaction pop exactly and increment a key so rapid repeat
+    // clicks restart the motion instead of leaving an already-running CSS class.
+    setAnimatedReactions((current) => {
+      const next = new Map(current);
+      const keys = next.get(commentId) ?? { like: 0, dislike: 0 };
+      if (nextReaction === "like" || previous.reaction === "like") keys.like += 1;
+      if (nextReaction === "dislike" || previous.reaction === "dislike") keys.dislike += 1;
+      next.set(commentId, { ...keys });
+      return next;
+    });
     reactionAnimationTimersRef.current.set(commentId, setTimeout(() => {
       setAnimatedReactions((current) => {
         const next = new Map(current);
@@ -702,7 +711,7 @@ export default function CreatorContentComments({
       : null;
     const hiddenReplyCount = Math.max(0, descendants.length - 1);
     const stats = reactionStats.get(comment.id) ?? { likes: 0, dislikes: 0, reaction: null };
-    const animatedReaction = animatedReactions.get(comment.id);
+    const animatedReaction = animatedReactions.get(comment.id) ?? { like: 0, dislike: 0 };
     const atMaxDepth = depth >= 3;
     const likeActive = stats.reaction === "like";
     const dislikeActive = stats.reaction === "dislike";
@@ -780,18 +789,30 @@ export default function CreatorContentComments({
                       <button type="button" onClick={() => toggleCommentReaction(comment.id, "like")}
                         aria-label="Me gusta este comentario" aria-pressed={likeActive}
                         className={"creator-comment-reaction-button inline-flex h-8 items-center gap-1 rounded-full px-2 text-[11px] font-semibold " + (likeActive ? "text-[#111] font-extrabold" : "text-[#666]")}>
-                        <span className="creator-comment-reaction-icon">
-                          <ThumbsUp className={"creator-comment-jelly-icon h-4 w-4 " + (likeActive ? "fill-[#111111] stroke-[#111111] " : "fill-transparent stroke-[#666666] ") + (animatedReaction === "like" ? "is-clicking" : "")} strokeWidth={1.8} />
-                        </span>
-                        <span className="tabular-nums">{stats.likes}</span>
+                        <motion.span
+                          key={"edit-comment-like-" + comment.id + "-" + animatedReaction.like}
+                          className="creator-comment-reaction-icon"
+                          initial={animatedReaction.like > 0 && !prefersReducedMotion ? { scale: 0.08, opacity: 0 } : false}
+                          animate={{ scale: animatedReaction.like > 0 && !prefersReducedMotion ? [1.18, 0.92, 1] : 1, opacity: 1 }}
+                          transition={{ scale: { duration: 0.48, times: [0, 0.62, 1], ease: [0.2, 0.8, 0.25, 1] }, opacity: { duration: 0.16 } }}
+                        >
+                          <ThumbsUp className={"h-4 w-4 transition-[fill,stroke] duration-200 " + (likeActive ? "fill-[#111111] stroke-[#111111]" : "fill-transparent stroke-[#666666]")} strokeWidth={1.8} />
+                        </motion.span>
+                        <span key={"edit-comment-like-count-" + stats.likes} className="creator-count-arrive tabular-nums">{stats.likes}</span>
                       </button>
                       <button type="button" onClick={() => toggleCommentReaction(comment.id, "dislike")}
                         aria-label="No me gusta este comentario" aria-pressed={dislikeActive}
                         className={"creator-comment-reaction-button inline-flex h-8 items-center gap-1 rounded-full px-2 text-[11px] font-semibold " + (dislikeActive ? "text-[#111] font-extrabold" : "text-[#666]")}>
-                        <span className="creator-comment-reaction-icon">
-                          <ThumbsDown className={"creator-comment-jelly-icon h-4 w-4 " + (dislikeActive ? "fill-[#111111] stroke-[#111111] " : "fill-transparent stroke-[#666666] ") + (animatedReaction === "dislike" ? "is-clicking" : "")} strokeWidth={1.8} />
-                        </span>
-                        <span className="tabular-nums">{stats.dislikes}</span>
+                        <motion.span
+                          key={"edit-comment-dislike-" + comment.id + "-" + animatedReaction.dislike}
+                          className="creator-comment-reaction-icon"
+                          initial={animatedReaction.dislike > 0 && !prefersReducedMotion ? { scale: 0.08, opacity: 0 } : false}
+                          animate={{ scale: animatedReaction.dislike > 0 && !prefersReducedMotion ? [1.18, 0.92, 1] : 1, opacity: 1 }}
+                          transition={{ scale: { duration: 0.48, times: [0, 0.62, 1], ease: [0.2, 0.8, 0.25, 1] }, opacity: { duration: 0.16 } }}
+                        >
+                          <ThumbsDown className={"h-4 w-4 transition-[fill,stroke] duration-200 " + (dislikeActive ? "fill-[#111111] stroke-[#111111]" : "fill-transparent stroke-[#666666]")} strokeWidth={1.8} />
+                        </motion.span>
+                        <span key={"edit-comment-dislike-count-" + stats.dislikes} className="creator-count-arrive tabular-nums">{stats.dislikes}</span>
                       </button>
                     </div>
                     <div className="relative flex items-center gap-1.5">
@@ -831,28 +852,38 @@ export default function CreatorContentComments({
                   <button type="button" onClick={() => toggleCommentReaction(comment.id, "like")}
                     aria-label="Me gusta este comentario" aria-pressed={likeActive}
                     className={"creator-comment-reaction-button inline-flex h-8 items-center gap-1.5 rounded-full px-2.5 text-[11px] font-semibold " + (likeActive ? "text-[#111] font-extrabold" : "text-[#666]")}>
-                    <span className="creator-comment-reaction-icon">
+                    <motion.span
+                      key={"comment-like-" + comment.id + "-" + animatedReaction.like}
+                      className="creator-comment-reaction-icon"
+                      initial={animatedReaction.like > 0 && !prefersReducedMotion ? { scale: 0.08, opacity: 0 } : false}
+                      animate={{ scale: animatedReaction.like > 0 && !prefersReducedMotion ? [1.18, 0.92, 1] : 1, opacity: 1 }}
+                      transition={{ scale: { duration: 0.48, times: [0, 0.62, 1], ease: [0.2, 0.8, 0.25, 1] }, opacity: { duration: 0.16 } }}
+                    >
                       <ThumbsUp
-                        className={"creator-comment-jelly-icon h-4 w-4 " +
-                          (likeActive ? "fill-[#111111] stroke-[#111111] " : "fill-transparent stroke-[#666666] ") +
-                          (animatedReaction === "like" ? "is-clicking" : "")}
+                        className={"h-4 w-4 transition-[fill,stroke] duration-200 " +
+                          (likeActive ? "fill-[#111111] stroke-[#111111]" : "fill-transparent stroke-[#666666]")}
                         strokeWidth={1.8}
                       />
-                    </span>
-                    <span className="tabular-nums">{stats.likes}</span>
+                    </motion.span>
+                    <span key={"comment-like-count-" + stats.likes} className="creator-count-arrive tabular-nums">{stats.likes}</span>
                   </button>
                   <button type="button" onClick={() => toggleCommentReaction(comment.id, "dislike")}
                     aria-label="No me gusta este comentario" aria-pressed={dislikeActive}
                     className={"creator-comment-reaction-button inline-flex h-8 items-center gap-1.5 rounded-full px-2.5 text-[11px] font-semibold " + (dislikeActive ? "text-[#111] font-extrabold" : "text-[#666]")}>
-                    <span className="creator-comment-reaction-icon">
+                    <motion.span
+                      key={"comment-dislike-" + comment.id + "-" + animatedReaction.dislike}
+                      className="creator-comment-reaction-icon"
+                      initial={animatedReaction.dislike > 0 && !prefersReducedMotion ? { scale: 0.08, opacity: 0 } : false}
+                      animate={{ scale: animatedReaction.dislike > 0 && !prefersReducedMotion ? [1.18, 0.92, 1] : 1, opacity: 1 }}
+                      transition={{ scale: { duration: 0.48, times: [0, 0.62, 1], ease: [0.2, 0.8, 0.25, 1] }, opacity: { duration: 0.16 } }}
+                    >
                       <ThumbsDown
-                        className={"creator-comment-jelly-icon h-4 w-4 " +
-                          (dislikeActive ? "fill-[#111111] stroke-[#111111] " : "fill-transparent stroke-[#666666] ") +
-                          (animatedReaction === "dislike" ? "is-clicking" : "")}
+                        className={"h-4 w-4 transition-[fill,stroke] duration-200 " +
+                          (dislikeActive ? "fill-[#111111] stroke-[#111111]" : "fill-transparent stroke-[#666666]")}
                         strokeWidth={1.8}
                       />
-                    </span>
-                    <span className="tabular-nums">{stats.dislikes}</span>
+                    </motion.span>
+                    <span key={"comment-dislike-count-" + stats.dislikes} className="creator-count-arrive tabular-nums">{stats.dislikes}</span>
                   </button>
                   {!atMaxDepth && (
                     <button type="button" onClick={() => {
@@ -1041,25 +1072,9 @@ export default function CreatorContentComments({
           opacity: 1 !important;
           background: #171717 !important;
         }
-        /* Exact Community VC microphone-icon jelly, applied only to comment thumbs. */
-        @keyframes ps-comment-vc-control-jelly {
-          0%   { scale:1 1; rotate:0deg; }
-          18%  { scale:1.14 .84; rotate:-3deg; }
-          36%  { scale:.88 1.14; rotate:2.4deg; }
-          54%  { scale:1.09 .93; rotate:-1.3deg; }
-          72%  { scale:.96 1.06; rotate:.7deg; }
-          88%  { scale:1.025 .985; rotate:-.25deg; }
-          100% { scale:1 1; rotate:0deg; }
-        }
         .creator-comment-reaction-icon { display:inline-flex; width:20px; height:20px; align-items:center; justify-content:center; flex:0 0 20px; }
-        .creator-comment-jelly-icon { transform-origin:center; }
-        .creator-comment-jelly-icon.is-clicking { animation:ps-comment-vc-control-jelly .68s cubic-bezier(.2,.78,.22,1) both; }
         .creator-comment-reaction-button { background:transparent !important; border:0; outline-offset:3px; }
         .creator-comment-reaction-button:hover { background:transparent !important; }
-        .creator-comment-reaction-button:hover .creator-comment-jelly-icon,
-        .creator-comment-reaction-button:focus-visible .creator-comment-jelly-icon { animation:ps-comment-vc-control-jelly .68s cubic-bezier(.2,.78,.22,1) both; }
-        .creator-comment-reaction-button:active .creator-comment-jelly-icon { animation:ps-comment-vc-control-jelly .68s cubic-bezier(.2,.78,.22,1) both; }
-        @media (prefers-reduced-motion: reduce) { .creator-comment-jelly-icon { animation:none !important; } }
       `}</style>
 
       {loading ? (

@@ -31,7 +31,7 @@ import { canAppend, lastBoardPage, placeStack, questionReadingMs, type BoardStac
 const subscribeNever = () => () => {};
 
 /** The title opens the board at the top-left. */
-const TITLE_STACK: BoardStack = { id: "s-title", page: 0, zone: 0, span: 1, y: 0, height: 0, reserved: 64 };
+const TITLE_STACK: BoardStack = { id: "s-title", page: 0, zone: 0, span: 1, y: 0, height: 0, reserved: 64, closed: true };
 
 type BoardElement = {
   id: string;
@@ -81,12 +81,6 @@ const MIC_COMMIT_AFTER_FINAL_MS = 700;
 /** Subtitle lines kept on screen: the active one plus two fading above it. */
 const SUBTITLE_LINES = 3;
 
-type PreparedClassImage = {
-  controller: AbortController;
-  promise: Promise<{ imagePath: string; labels: OrbyIllustrationLabel[] }>;
-  imagePath?: string;
-  visible?: boolean;
-};
 type SubtitleLine = { id: number; text: string; spoken: number };
 type ChatEntry = { id: number; who: "student" | "tutor"; text: string };
 
@@ -252,7 +246,6 @@ export default function OmegaXStuddyClass({
   const imagesExhaustedRef = useRef(false);
   /** In-flight image generations; aborted when the class ends or restarts. */
   const imageAbortsRef = useRef(new Set<AbortController>());
-  const imagePreparationsRef = useRef(new Map<string, PreparedClassImage>());
   const runIdRef = useRef(0);
   // Natural voice pipeline: each sentence's audio is generated as soon as its
   // line arrives, two at a time, so it is ready when the teacher reaches it.
@@ -355,9 +348,7 @@ export default function OmegaXStuddyClass({
     if (page === viewed) return;
     // Locked while a Saber 11 question is being answered (the student reads it).
     const answering = Boolean(awaitingAnswerRef.current);
-    const questionOnTargetPage = stacksRef.current.some((stack) => stack.page === page && Boolean(stack.question));
-    const questionBeingPrepared = Boolean(questionGroupRef.current);
-    if (answering || questionOnTargetPage || questionBeingPrepared || Date.now() - userScrolledAtRef.current < 12_000) {
+    if (answering || Date.now() - userScrolledAtRef.current < 12_000) {
       setNewContentBelow(page > viewed);
       return;
     }
@@ -383,10 +374,7 @@ export default function OmegaXStuddyClass({
   /** Places a new stack with the organizer and returns its id. */
   const openStack = useCallback((request: { height: number; wideHeight?: number; preferWide?: boolean; closed?: boolean; question?: string }) => {
     const geometry = geometryRef.current;
-    const board = boardRef.current;
-    const currentPage = request.question && board
-      ? Math.floor(board.scrollTop / Math.max(1, board.clientHeight))
-      : lastBoardPage(stacksRef.current);
+    const currentPage = lastBoardPage(stacksRef.current);
     const place = placeStack(stacksRef.current, { height: request.height, wideHeight: request.wideHeight, preferWide: request.preferWide, currentPage }, geometry);
     const stack: BoardStack = {
       id: "s" + (stacksRef.current.length + 1) + "-" + Date.now().toString(36),
@@ -678,10 +666,7 @@ export default function OmegaXStuddyClass({
       if (element.kind === "write") {
         const height = measureNote(element.text ?? "", element.style, single);
         const current = stacksRef.current.find((stack) => stack.id === currentStackRef.current);
-        // The first explanation belongs directly below the title on the left.
-        // Headings may open later stacks, but must not abandon the title's area.
-        const titleOpeningNote = current?.id === TITLE_STACK.id && !current.closed;
-        if (current && (element.style !== "heading" || titleOpeningNote) && canAppend(stacksRef.current, current, height, geometry)) {
+        if (current && element.style !== "heading" && canAppend(stacksRef.current, current, height, geometry)) {
           stackId = current.id;
           // The stack now promises this extra room (measured later).
           const extra = height + geometry.gap;
@@ -724,18 +709,17 @@ export default function OmegaXStuddyClass({
    * is sent that the image route would have to reject.
    */
   const classSubject = useMemo(() => normalizeIcfesSubject(subject, topic + " " + title), [subject, title, topic]);
-  const prepareClassImage = useCallback((elementId: string, request: Extract<OmegaXAction, { a: "image" }>) => {
+  const startClassImage = useCallback((elementId: string, request: Extract<OmegaXAction, { a: "image" }>) => {
     imageRequestsRef.current.set(elementId, request);
-    const existing = imagePreparationsRef.current.get(elementId);
-    if (existing) return existing;
-    if (!classSubject || imagesExhaustedRef.current) return null;
+    const patchElement = (id: string, patch: (element: BoardElement) => BoardElement) =>
+      setElements((current) => current.map((element) => element.id === id ? patch(element) : element));
     const controller = new AbortController();
     imageAbortsRef.current.add(controller);
-    const prepared: PreparedClassImage = {
-      controller,
-      promise: Promise.resolve({ imagePath: "", labels: [] }),
-    };
-    prepared.promise = createOrbyTeachingIllustration({
+    if (!classSubject) {
+      patchElement(elementId, (element) => ({ ...element, image: { ...element.image, status: "failed", caption: element.image?.caption ?? "", error: "No pude identificar el área ICFES de este tema, así que no pedí la ilustración.", retryable: false } }));
+      return;
+    }
+    void createOrbyTeachingIllustration({
       assistantName: "OmegaX",
       subject: classSubject,
       topic,
@@ -748,60 +732,39 @@ export default function OmegaXStuddyClass({
       fast: true,
       persist: false,
       boardColor: [255, 253, 248],
-    }).then((result) => {
-      prepared.imagePath = result.imagePath;
-      return { imagePath: result.imagePath, labels: result.labels };
-    });
-    // Attach immediately to prevent an unhandled rejection while the board is
-    // still writing the preceding explanation.
-    void prepared.promise.catch(() => undefined);
-    imagePreparationsRef.current.set(elementId, prepared);
-    return prepared;
+    })
+      .then(({ imagePath, labels }) => {
+        if (controller.signal.aborted) return;
+        patchElement(elementId, (element) => ({
+          ...element,
+          image: { ...element.image, status: "ready", caption: element.image?.caption ?? "", src: imagePath, labels, error: undefined },
+        }));
+      })
+      .catch((failure) => {
+        if (controller.signal.aborted) return;
+        const typed = failure instanceof OrbyIllustrationError ? failure : null;
+        if (typed?.quota) imagesExhaustedRef.current = true;
+        console.warn("[OmegaX Image] Could not generate the drawing.", { stage: typed?.stage, transient: typed?.transient, quota: typed?.quota, correlationId: typed?.correlationId });
+        const reason = (typed?.message ?? "El generador de imágenes no respondió.").slice(0, 160);
+        const fallback = fallbackSketchesRef.current.get(elementId);
+        if (fallback) {
+          // The teacher had drawn an SVG sketch here: keep it instead of losing the drawing.
+          patchElement(elementId, (element) => ({ ...element, kind: "sketch", image: undefined, sketch: { title: fallback.title, parts: fallback.parts }, notice: "Ilustración no disponible: " + reason }));
+          sketchIdsRef.current.add(elementId);
+          return;
+        }
+        // No SVG to fall back to: a compact line (not a card that takes the
+        // drawing's space) with the real reason; the class keeps teaching and
+        // the next block is told to summarise the scene with a diagram.
+        patchElement(elementId, (element) => ({
+          ...element,
+          image: { ...element.image, status: "failed", caption: element.image?.caption ?? "", error: reason, retryable: Boolean(typed?.retryable) },
+        }));
+        const stackId = elementsRef.current.find((element) => element.id === elementId)?.stack;
+        if (stackId) stacksRef.current = stacksRef.current.map((stack) => stack.id === stackId ? { ...stack, reserved: 0 } : stack);
+      })
+      .finally(() => imageAbortsRef.current.delete(controller));
   }, [classSubject, topic]);
-
-  const startClassImage = useCallback((elementId: string, request: Extract<OmegaXAction, { a: "image" }>) => {
-    imageRequestsRef.current.set(elementId, request);
-    const patchElement = (id: string, patch: (element: BoardElement) => BoardElement) =>
-      setElements((current) => current.map((element) => element.id === id ? patch(element) : element));
-    if (!classSubject) {
-      patchElement(elementId, (element) => ({ ...element, image: { ...element.image, status: "failed", caption: element.image?.caption ?? "", error: "No pude identificar el área ICFES de este tema, así que no pedí la ilustración.", retryable: false } }));
-      return;
-    }
-    const prepared = prepareClassImage(elementId, request);
-    if (!prepared) return;
-    prepared.visible = true;
-    void prepared.promise.then(({ imagePath, labels }) => {
-      if (prepared.controller.signal.aborted) {
-        URL.revokeObjectURL(imagePath);
-        return;
-      }
-      patchElement(elementId, (element) => ({
-        ...element,
-        image: { ...element.image, status: "ready", caption: element.image?.caption ?? "", src: imagePath, labels, error: undefined },
-      }));
-    }, (failure) => {
-      if (prepared.controller.signal.aborted) return;
-      const typed = failure instanceof OrbyIllustrationError ? failure : null;
-      if (typed?.quota) imagesExhaustedRef.current = true;
-      console.warn("[OmegaX Image] Could not generate the drawing.", { stage: typed?.stage, transient: typed?.transient, quota: typed?.quota, correlationId: typed?.correlationId });
-      const reason = (typed?.message ?? "El generador de imágenes no respondió.").slice(0, 160);
-      const fallback = fallbackSketchesRef.current.get(elementId);
-      if (fallback) {
-        patchElement(elementId, (element) => ({ ...element, kind: "sketch", image: undefined, sketch: { title: fallback.title, parts: fallback.parts }, notice: "Ilustración no disponible: " + reason }));
-        sketchIdsRef.current.add(elementId);
-        return;
-      }
-      patchElement(elementId, (element) => ({
-        ...element,
-        image: { ...element.image, status: "failed", caption: element.image?.caption ?? "", error: reason, retryable: Boolean(typed?.retryable) },
-      }));
-      const stackId = elementsRef.current.find((element) => element.id === elementId)?.stack;
-      if (stackId) stacksRef.current = stacksRef.current.map((stack) => stack.id === stackId ? { ...stack, reserved: 0 } : stack);
-    }).finally(() => {
-      imageAbortsRef.current.delete(prepared.controller);
-      if (imagePreparationsRef.current.get(elementId) === prepared) imagePreparationsRef.current.delete(elementId);
-    });
-  }, [classSubject, prepareClassImage]);
   const retryClassImage = useCallback((elementId: string) => {
     const request = imageRequestsRef.current.get(elementId);
     if (!request || imagesExhaustedRef.current) return;
@@ -962,7 +925,6 @@ export default function OmegaXStuddyClass({
         if ((action.a === "circle" || action.a === "highlight") && droppedNoteIds.has(action.target)) return;
         // Any real visual counts (a schematic sketch or a diagram too): the
         // visual guarantee never asks for a redundant illustration.
-        if (action.a === "image") prepareClassImage(action.id, action);
         if (action.a === "image" || action.a === "plot" || action.a === "incline" || action.a === "sketch" || action.a === "diagram") visualDelivered = true;
         delivered += 1;
         if (action.a === "say" || action.a === "ask") prefetchVoice(action, action.text);
@@ -996,7 +958,6 @@ export default function OmegaXStuddyClass({
           prompt: (message + ". Tema: " + topic).slice(0, 400),
           mode: omegaXImageModeFor(message + " " + topic),
         };
-        prepareClassImage(request.id, request);
         const firstSay = queueRef.current.findIndex((item) => item.a === "say");
         queueRef.current.splice(firstSay >= 0 ? firstSay + 1 : 0, 0, request);
         timing("block:draw-request-fallback", {});
@@ -1007,8 +968,8 @@ export default function OmegaXStuddyClass({
       // organ, a cell) gets a generated illustration in the first block, and
       // again after three blocks without one.
       // Only a block that really taught something can need a drawing, and the
-      // class adds at most two illustrations on its own; useful explicit requests still work.
-      if ((event === "start" || event === "continue") && delivered > 0 && !visualDelivered && autoImagesRef.current < 2 && !imagesExhaustedRef.current && generation === generationRef.current) {
+      // class adds at most four illustrations on its own (never in a loop).
+      if ((event === "start" || event === "continue") && delivered > 0 && !visualDelivered && autoImagesRef.current < 4 && !imagesExhaustedRef.current && generation === generationRef.current) {
         blocksWithoutImageRef.current += 1;
         // Decided by what the board really holds: a painted image (loading or
         // shown) or a schematic already drawn for this topic counts.
@@ -1024,7 +985,6 @@ export default function OmegaXStuddyClass({
             prompt: ("Ilustración realista de: " + focus + ". Tema: " + topic).slice(0, 400),
             mode: omegaXImageModeFor(focus + " " + topic),
           };
-          prepareClassImage(guaranteed.id, guaranteed);
           const firstSay = queueRef.current.findIndex((item) => item.a === "say");
           queueRef.current.splice(firstSay >= 0 ? firstSay + 1 : queueRef.current.length, 0, guaranteed);
           blocksWithoutImageRef.current = 0;
@@ -1069,7 +1029,7 @@ export default function OmegaXStuddyClass({
         wake();
       }
     }
-  }, [boardSummary, classSubject, prefetchVoice, prepareClassImage, title, topic, wake]);
+  }, [boardSummary, classSubject, prefetchVoice, title, topic, wake]);
 
   const clearAnswerTimer = useCallback(() => {
     if (answerTimerRef.current !== null) {
@@ -1093,13 +1053,6 @@ export default function OmegaXStuddyClass({
     generationRef.current += 1;
     requestRef.current?.abort();
     queueRef.current = [];
-    for (const [id, prepared] of imagePreparationsRef.current) {
-      if (prepared.visible || elementsRef.current.some((element) => element.id === id)) continue;
-      prepared.controller.abort();
-      if (prepared.imagePath) URL.revokeObjectURL(prepared.imagePath);
-      imageAbortsRef.current.delete(prepared.controller);
-      imagePreparationsRef.current.delete(id);
-    }
     clearAnswerTimer();
     stopSpeech();
     pendingMessageRef.current = (pendingMessageRef.current ? pendingMessageRef.current + " " : "") + clean;
@@ -1140,13 +1093,6 @@ export default function OmegaXStuddyClass({
     generationRef.current += 1;
     requestRef.current?.abort();
     queueRef.current = [];
-    for (const [id, prepared] of imagePreparationsRef.current) {
-      if (prepared.visible || elementsRef.current.some((element) => element.id === id)) continue;
-      prepared.controller.abort();
-      if (prepared.imagePath) URL.revokeObjectURL(prepared.imagePath);
-      imageAbortsRef.current.delete(prepared.controller);
-      imagePreparationsRef.current.delete(id);
-    }
     clearAnswerTimer();
     stopSpeech();
     setStatus("Te escucho…");
@@ -1540,8 +1486,9 @@ export default function OmegaXStuddyClass({
             break;
           }
           case "newcol":
-            // The model cannot send the first note away from the title area.
-            if (boardNotesRef.current.length > 0) currentStackRef.current = "";
+            // "Use another part of the board": the next note opens a new stack
+            // wherever the organizer finds room.
+            currentStackRef.current = "";
             break;
         }
       }
@@ -1558,7 +1505,6 @@ export default function OmegaXStuddyClass({
       requestRef.current?.abort();
       for (const controller of imageAborts) controller.abort();
       imageAborts.clear();
-      imagePreparationsRef.current.clear();
       wake();
       stopSpeech();
       recognitionRef.current?.abort();
@@ -1742,12 +1688,6 @@ export default function OmegaXStuddyClass({
     failuresRef.current = 0;
     lastWriteRef.current = Promise.resolve();
     lastSpeechRef.current = Promise.resolve();
-    for (const prepared of imagePreparationsRef.current.values()) {
-      prepared.controller.abort();
-      if (prepared.imagePath) URL.revokeObjectURL(prepared.imagePath);
-    }
-    imagePreparationsRef.current.clear();
-    imageAbortsRef.current.clear();
     stacksRef.current = [TITLE_STACK];
     setStacks(stacksRef.current);
     currentStackRef.current = TITLE_STACK.id;

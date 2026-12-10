@@ -1108,7 +1108,7 @@ export default function CreatorPdfViewer({
           <div className="flex shrink-0 items-center gap-2">
             <button
               type="button"
-              onClick={() => setZoom((value) => Math.max(0.65, Number((value - 0.1).toFixed(2))))
+              onClick={() => setZoom((value) => Math.max(0.65, Number((value - 0.1).toFixed(2))))}
               disabled={zoom <= 0.65}
               aria-label="Alejar"
               className="rounded p-1.5 hover:bg-white/10 disabled:opacity-35"

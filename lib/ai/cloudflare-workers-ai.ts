@@ -358,7 +358,7 @@ export async function streamCloudflareText(
   const correlationId = cloudflareCorrelationId();
   const stage: CloudflareStage = "text";
   const model = TUTOR_MODEL;
-  const url = \`https://api.cloudflare.com/client/v4/accounts/\${accountId}/ai/run/\${model}\`;
+  const url = `https://api.cloudflare.com/client/v4/accounts/${accountId}/ai/run/${model}`;
   let response: Response | null = null;
 
   for (let attempt = 1; attempt <= 2; attempt += 1) {
@@ -369,7 +369,7 @@ export async function streamCloudflareText(
       response = await fetch(url, {
         method: "POST",
         headers: {
-          Authorization: \`Bearer \${apiToken}\`,
+          Authorization: `Bearer ${apiToken}`,
           "Content-Type": "application/json",
         },
         body: JSON.stringify({

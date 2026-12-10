@@ -120,9 +120,12 @@ export default function PremiumCreatorContentGate({
           animation: ps-premium-chroma 5s linear infinite;
         }
         @keyframes ps-premium-gummy-chroma {
-          0% { filter: hue-rotate(0deg) saturate(1.42) drop-shadow(0 4px 0 rgba(34,10,48,.76)) drop-shadow(0 0 14px rgba(255,40,205,.24)); }
-          50% { filter: hue-rotate(180deg) saturate(1.58) drop-shadow(0 4px 0 rgba(34,10,48,.76)) drop-shadow(0 0 16px rgba(20,220,255,.28)); }
-          100% { filter: hue-rotate(360deg) saturate(1.42) drop-shadow(0 4px 0 rgba(34,10,48,.76)) drop-shadow(0 0 14px rgba(255,40,205,.24)); }
+          0%, 100% { filter: saturate(1.35) drop-shadow(0 4px 0 rgba(34,10,48,.78)) drop-shadow(0 0 13px rgba(255,40,205,.24)); }
+          50% { filter: saturate(1.65) drop-shadow(0 4px 0 rgba(34,10,48,.78)) drop-shadow(0 0 19px rgba(20,220,255,.34)); }
+        }
+        @keyframes ps-premium-gummy-shine {
+          0%, 12% { background-position: -120% 0, 0 0; }
+          58%, 100% { background-position: 220% 0, 0 0; }
         }
         .ps-premium-wordmark {
           display: inline-flex;
@@ -133,12 +136,12 @@ export default function PremiumCreatorContentGate({
           max-width: 100%;
           overflow: visible;
           padding: .2em .1em .3em;
-          font-family: var(--font-name-jellybean), system-ui, sans-serif;
-          font-size: clamp(36px, 6.2vw, 90px);
+          font-family: var(--font-name-sakura), system-ui, sans-serif;
+          font-size: clamp(50px, 8vw, 118px);
           font-weight: 400;
           font-style: normal;
           letter-spacing: 0;
-          line-height: 1.3;
+          line-height: 1.16;
           white-space: nowrap;
           animation: ps-premium-gummy-chroma 18s linear infinite;
         }
@@ -154,7 +157,9 @@ export default function PremiumCreatorContentGate({
           -webkit-text-stroke: .65px rgba(255,255,255,.22);
           text-shadow: none;
           background-repeat: no-repeat;
-          background-size: 100% 100%;
+          background-size: 210% 100%, 100% 100%;
+          background-position: -120% 0, 0 0;
+          animation: ps-premium-gummy-shine 5.8s ease-in-out infinite;
           overflow: visible;
         }
         .ps-premium-gold-outline {
@@ -187,6 +192,7 @@ export default function PremiumCreatorContentGate({
         @media (prefers-reduced-motion: reduce) {
           .ps-premium-chroma,
           .ps-premium-gummy-chroma,
+          .ps-premium-wordmark > span,
           .ps-premium-gold-outline::after,
           .ps-premium-pill::after { animation: none !important; }
         }

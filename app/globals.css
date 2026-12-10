@@ -14783,11 +14783,17 @@ html:has(.peakscore-help-permissions)::-webkit-scrollbar-corner {
 @keyframes omx-dissolve { from { --omx-dot: 0px; } 85% { --omx-dot: 6px; } to { --omx-dot: 12px; } }
 @media (prefers-reduced-motion: reduce) { .omx-image-ready .orby-board-illustration-reveal { animation: none !important; -webkit-mask-image: none; mask-image: none; } }
 .omx-image-loading { position: relative; width: 100%; aspect-ratio: 4 / 3; }
-.omx-image-loading span { position: absolute; }
-.omx-image-loading span { width: 6px; height: 6px; border-radius: 50%; background: #e9b8cf; opacity: .15; animation: omx-dot 1.4s ease-in-out infinite; }
-.omx-image-loading span:nth-child(3n) { background: #9fd3e6; }
-.omx-image-loading span:nth-child(4n) { background: #b9e3c4; }
-@keyframes omx-dot { 50% { opacity: .95; transform: scale(1.15); } }
+/* Reserved drawing surface while the illustration is generated: paper tone,
+   a pencil frame and two strokes drawn ONCE (finite), a quiet label. */
+.omx-image-loading { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; border-radius: 8px; background: #fbf8f1; }
+.omx-image-loading-frame { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.omx-image-loading-frame rect, .omx-image-loading-frame path { fill: none; stroke: #8d8a82; stroke-width: .5; stroke-linecap: round; vector-effect: non-scaling-stroke; stroke-dasharray: 1; stroke-dashoffset: 1; animation: omx-loading-draw 1.6s ease-out forwards; }
+.omx-image-loading-frame rect { stroke-width: 1.4; stroke: #b8b3a7; }
+.omx-image-loading-frame path { stroke-width: 1.2; opacity: .55; animation-delay: .9s; animation-duration: 2.4s; }
+@keyframes omx-loading-draw { to { stroke-dashoffset: 0; } }
+.omx-image-loading-text { position: relative; font-family: var(--font-handwriting), "Kalam", cursive; font-size: 1.05rem; color: #6b675e; animation: omx-fade-in .6s ease-out .4s both; }
+.omx-image-loading-caption { position: relative; font-size: .8rem; font-style: italic; color: #8d8a82; max-width: 80%; text-align: center; }
+@media (prefers-reduced-motion: reduce) { .omx-image-loading-frame rect, .omx-image-loading-frame path { animation: none; stroke-dashoffset: 0; } }
 
 .omx-item.omx-diagram-item { width: 100%; max-width: 440px; align-self: flex-start; margin: 6px 0 10px; }
 /* Hand-drawn figures: each new part strokes in, then its leader line and label. */
@@ -15071,7 +15077,6 @@ html:has(.creator-studio-frame)::-webkit-scrollbar-corner,
 
 /* ── OmegaX hybrid + precision engines ── */
 .omx-item.omx-image.is-wide { align-self: flex-start; margin: 0 0 12px; }
-.omx-image.is-wide .omx-image-loading { aspect-ratio: 100 / 50; }
 .omx-annotated { margin: 0; width: 100%; }
 .omx-annotated-svg { display: block; width: 100%; height: auto; overflow: visible; }
 .omx-annotated-picture { animation: omx-annotated-reveal 1.1s ease-out both; image-rendering: auto; }
@@ -15093,7 +15098,6 @@ html:has(.creator-studio-frame)::-webkit-scrollbar-corner,
 }
 /* A realistic scene is the board's protagonist: framed, full slot width. */
 .omx-annotated.is-scene .omx-annotated-svg { filter: drop-shadow(0 2px 6px rgba(40, 30, 20, .18)); }
-.omx-image.is-wide .omx-image-loading.is-full { aspect-ratio: 4 / 3; }
 /* A class drawing that could not be generated: one compact line, never a big card. */
 .omx-image-failed { border-left: 3px solid #e3b34c; background: #fff8e6; border-radius: 6px; padding: 6px 10px; font-size: .8rem; line-height: 1.35; }
 .omx-image-failed-title { font-weight: 700; color: #8a5a00; }

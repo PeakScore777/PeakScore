@@ -41,8 +41,14 @@ export async function createOrbyTeachingIllustration(input: {
   boardColor?: [number, number, number];
   /** Realistic class style: a full scene keeps its whole frame (no backdrop removal). */
   mode?: "scene" | "specimen";
+  /** Per-stage timings (ms) for the class log: network, server, decode, prepare. */
+  onTiming?: (stage: "response" | "decoded" | "prepared", data: Record<string, string | number | boolean>) => void;
 }): Promise<OrbyGeneratedIllustration> {
   let labels: OrbyIllustrationLabel[] = [];
+  let sourceBlob: Blob | null = null;
+  const started = performance.now();
+  const mark = (stage: "response" | "decoded" | "prepared", data: Record<string, string | number | boolean> = {}) =>
+    input.onTiming?.(stage, { ms: Math.round(performance.now() - started), ...data });
   const result = await runOrbyIllustrationPipeline<GeneratedPayload, ImageBitmap>({
     signal: input.signal,
     generate: async () => {
@@ -68,7 +74,15 @@ export async function createOrbyTeachingIllustration(input: {
         if (input.signal.aborted) throw error;
         throw new OrbyIllustrationError("No hubo conexión con el generador de imágenes.", "generate", { transient: true });
       }
-      const payload = await response.json().catch(() => ({})) as { imageDataUrl?: unknown; labels?: unknown; error?: unknown; code?: unknown; stage?: unknown; transient?: unknown; correlationId?: unknown };
+      const payload = await response.json().catch(() => ({})) as { imageDataUrl?: unknown; labels?: unknown; error?: unknown; code?: unknown; stage?: unknown; transient?: unknown; correlationId?: unknown; timings?: { briefMs?: unknown; generateMs?: unknown; cache?: unknown } };
+      // Time to the full response (network + server), with the server's own
+      // split: brief (text model), image generation, and cache use.
+      mark("response", {
+        status: response.status,
+        serverBriefMs: typeof payload.timings?.briefMs === "number" ? payload.timings.briefMs : -1,
+        serverGenerateMs: typeof payload.timings?.generateMs === "number" ? payload.timings.generateMs : -1,
+        cache: typeof payload.timings?.cache === "string" ? payload.timings.cache : "unknown",
+      });
       if (!response.ok || typeof payload.imageDataUrl !== "string") throw illustrationErrorFromResponse(response.status, payload);
       const match = payload.imageDataUrl.match(/^data:(image\/(?:jpeg|png|webp));base64,([A-Za-z0-9+/=]+)$/);
       if (!match) throw new OrbyIllustrationError("La ilustración generada no tiene un formato válido.", "decode");
@@ -89,12 +103,22 @@ export async function createOrbyTeachingIllustration(input: {
       const bytes = new Uint8Array(binary.length);
       for (let index = 0; index < binary.length; index += 1) bytes[index] = binary.charCodeAt(index);
       try {
-        return await createImageBitmap(new Blob([bytes], { type: raw.mime }));
+        sourceBlob = new Blob([bytes], { type: raw.mime });
+        const bitmap = await createImageBitmap(sourceBlob);
+        mark("decoded", { bytes: bytes.length });
+        return bitmap;
       } catch {
         throw new OrbyIllustrationError("La imagen generada no se pudo decodificar.", "decode");
       }
     },
     show: async (bitmap) => {
+      // A full class scene keeps its whole frame: no backdrop to remove, so
+      // the decoded file is shown as it came (skips a canvas redraw and a
+      // 1024×768 PNG re-encode, a few hundred ms on the class's critical path).
+      if (input.mode === "scene" && sourceBlob) {
+        mark("prepared", { path: "direct" });
+        return URL.createObjectURL(sourceBlob);
+      }
       const canvas = document.createElement("canvas");
       canvas.width = bitmap.width;
       canvas.height = bitmap.height;
@@ -108,6 +132,7 @@ export async function createOrbyTeachingIllustration(input: {
         (value) => value ? resolve(value) : reject(new OrbyIllustrationError("No se pudo preparar la ilustración.", "compress")),
         "image/png",
       ));
+      mark("prepared", { path: "canvas" });
       return URL.createObjectURL(blob);
     },
     store: input.persist === false ? undefined : async (bitmap) => {

@@ -91,10 +91,10 @@ test("a failed illustration keeps the SVG sketch it replaced; no SVG → compact
 
 test("a schematic drawing already delivered does not trigger a redundant illustration", () => {
   // Found in the browser run: empty blocks looped and each added an image.
-  assert.match(engine, /delivered > 0 && !visualDelivered && autoImagesRef\.current < 4/);
+  assert.match(engine, /delivered > 0 && generation === generationRef\.current\) \{\n\s+if \(visualDelivered\) \{/);
   assert.match(engine, /if \(!providerError && delivered === 0 && generation === generationRef\.current\) providerError = "empty";/);
   assert.match(engine, /action\.a === "image" \|\| action\.a === "plot" \|\| action\.a === "incline" \|\| action\.a === "sketch" \|\| action\.a === "diagram"\) visualDelivered = true;/);
-  assert.match(engine, /element\.kind === "image" && element\.image\?\.status !== "failed"\) \|\| element\.kind === "sketch" \|\| element\.kind === "diagram"/);
+  assert.match(engine, /DRAWING_KINDS\.has\(element\.kind\) && element\.image\?\.status !== "failed"/);
 });
 
 // ── Board ─────────────────────────────────────────────────────────────────
@@ -318,9 +318,9 @@ test("an image starts generating when its action is parsed, before the teacher r
   await tick();
   assert.equal(calls.length, 1, "prefetch is idempotent per id");
   // The engine calls it from the parser, and for the inserted images too.
-  assert.match(engine, /if \(action\.a === "image"\) \{\n\s+if \(isDuplicateImage\(action\)\)[^\n]+\n\s+prefetchClassImage\(action\);/);
+  assert.match(engine, /if \(action\.a === "image"\) \{\n\s+if \(isDuplicateImage\(action\)\)[^\n]+\n\s+timing\("image:received"[^\n]+\n\s+prefetchClassImage\(action\);/);
   assert.match(engine, /if \(request\.a === "image"\) prefetchClassImage\(request\);/);
-  assert.match(engine, /if \(guaranteed\.a === "image"\) prefetchClassImage\(guaranteed\);/);
+  assert.doesNotMatch(engine, /const guaranteed: OmegaXAction/, "no image is invented from a heading any more");
 });
 
 // 6. Presentation only after the verbal intro.
@@ -339,7 +339,7 @@ test("the picture is shown only once its slot is presented (after the intro), wi
   assert.equal(typeof shown[0][1].sinceRequestMs, "number");
   assert.equal(shown[0][1].waitedOnBoardMs >= 0, true);
   // In the engine the slot appears after the voice started and the previous note finished.
-  assert.match(engine, /case "image": \{[\s\S]{0,400}await speechStartedRef\.current;\n\s+await lastWriteRef\.current;[\s\S]{0,500}startClassImage\(action\.id, action\);/);
+  assert.match(engine, /case "image": \{[\s\S]{0,400}await speechStartedRef\.current;\n\s+await lastWriteRef\.current;[\s\S]{0,700}startClassImage\(action\.id, action\);/);
   assert.match(engine, /timing: \(event, data\) => timing\(event, data\)/);
 });
 
@@ -588,7 +588,7 @@ test("opening A: title → theory → drawing puts the drawing right under the t
   assert.deepEqual([drawing.zone, drawing.y], [0, title.reserved + g3.gap], "under the theory, same zone");
   assert.notEqual(drawing.zone, 1, "never the centre of an empty board");
   assert.match(engine, /const opening = !elementsRef\.current\.some\(\(item\) => DRAWING_KINDS\.has\(item\.kind\)\);/);
-  assert.match(engine, /closed: true, below: anchor \}\);/);
+  assert.match(engine, /closed: true, below: anchor, readingOrder: true \}\);/);
 });
 
 test("opening B: title → drawing → theory: drawing under the title, the theory under the drawing", () => {
@@ -680,4 +680,185 @@ test("labels are Spanish board callouts from the structured labels, never text i
 test("a failed opening image keeps its SVG fallback in the same slot", () => {
   assert.match(engine, /patchElement\(elementId, \(element\) => \(\{ \.\.\.element, kind: "sketch", image: undefined, sketch: \{ title: fallback\.title, parts: fallback\.parts \}/);
   assert.doesNotMatch(engine, /kind: "sketch", image: undefined, stack:/, "the fallback never changes stack");
+});
+
+// ── Audit: composition, image timings, «Silencio», warnings, real questions ──
+const proto2 = await load("../lib/ai/omegax-stream-protocol.ts");
+const clientSource = await read("../components/aprender/orby-illustration-client.ts");
+const css = await read("../app/globals.css");
+
+function openingBoard(width, pageHeight) {
+  const cols = layout.boardColumns(width);
+  return { cols, g: { zones: cols.zones, pageHeight, gap: 16 } };
+}
+
+test("A at 1366×768: theory fills most of the column → the drawing stays under it (smaller) or moves down, never sideways", () => {
+  const { cols, g } = openingBoard(1366, 600);
+  const drawing = Math.round(cols.columnWidth * 0.8) + 36;
+  const title = { id: "s-title", page: 0, zone: 0, span: 1, y: 0, height: 64, reserved: 64 + 16 + 180 };
+  // The old path: placeBelow fails and the organizer picks the empty centre/right zone.
+  assert.equal(layout.placeBelow([title], title, drawing, g), null, "it really does not fit at full size");
+  const old = layout.placeStack([title], { height: drawing, currentPage: 0 }, g);
+  assert.notEqual(old.zone, 0, "this was the bug: same page, another zone");
+  const fixed = layout.placeInReadingOrder([title], title, drawing, g);
+  assert.deepEqual([fixed.page, fixed.zone], [0, 0], "same column, right under the theory");
+  assert.equal(fixed.y, title.reserved + g.gap);
+  assert.ok(fixed.height < drawing && fixed.y + fixed.height <= g.pageHeight, "a smaller slot that fits the page");
+  // No room left at all → next page, same column, top.
+  const full = { ...title, reserved: 560 };
+  const next = layout.placeInReadingOrder([full], full, drawing, g);
+  assert.deepEqual([next.page, next.zone, next.y], [1, 0, 0]);
+});
+
+test("B: title → drawing → theory at 1920×1080 and 1366×768; the slot never changes once reserved", () => {
+  for (const [w, h] of [[1920, 900], [1366, 600]]) {
+    const { cols, g } = openingBoard(w, h);
+    const title = { id: "s-title", page: 0, zone: 0, span: 1, y: 0, height: 64, reserved: 64 };
+    const height = Math.round(cols.columnWidth * 0.8) + 36;
+    const place = layout.placeInReadingOrder([title], title, height, g);
+    assert.deepEqual([place.page, place.zone, place.y], [0, 0, 80], w + ": directly under the title");
+    const drawing = { id: "img", ...place, height: 0, reserved: place.height, closed: true };
+    const theory = layout.placeBelow([title, drawing], drawing, 120, g) ?? layout.placeStack([title, drawing], { height: 120, currentPage: 0 }, g);
+    if (theory.page === 0 && theory.zone === 0) assert.equal(theory.y, drawing.y + drawing.reserved + g.gap, "the theory under the picture");
+    // Loading surface and picture share the slot height.
+    assert.equal(layout.drawingHeight(drawing, h), Math.min(Math.round(h * 0.72), Math.max(160, drawing.reserved - 36)));
+  }
+  assert.match(engine, /maxDrawingHeight=\{drawingHeight\(stack, usableHeight\)\}/);
+  assert.match(engine, /style=\{\{ aspectRatio: image\.anchors\?\.length \? "2 \/ 1" : "4 \/ 3" \}\}/, "loading has the final aspect");
+});
+
+test("balanced columns: two wide zones at 1920 and 1366, centred; a third only on very wide screens; one on phones", () => {
+  const hd = layout.boardColumns(1920);
+  assert.equal(hd.zones, 2);
+  assert.ok(hd.columnWidth >= 640, "wide teaching columns at 1920");
+  assert.equal(hd.sidePadding * 2 + hd.columnWidth * 2 + hd.columnGap, 1920, "centred, no empty strip on one side");
+  const laptop = layout.boardColumns(1366);
+  assert.equal(laptop.zones, 2);
+  assert.ok(Math.abs(laptop.sidePadding * 2 + laptop.columnWidth * 2 + laptop.columnGap - 1366) <= 1);
+  assert.ok(laptop.columnWidth > 560, "the old 410 px columns left ~400 px empty at the right");
+  assert.equal(layout.boardColumns(2560).zones, 3);
+  const tablet = layout.boardColumns(1024);
+  assert.equal(tablet.zones, 2);
+  assert.ok(tablet.columnWidth >= 300);
+  const portrait = layout.boardColumns(820);
+  assert.ok(portrait.columnWidth >= 300 && portrait.zones === 2);
+  const phone = layout.boardColumns(390);
+  assert.equal(phone.zones, 1);
+  assert.ok(phone.columnWidth <= 390 && phone.sidePadding >= 12);
+  for (const w of [390, 820, 1024, 1366, 1920, 2560]) {
+    const c = layout.boardColumns(w);
+    assert.ok(c.sidePadding >= 12 && c.columnWidth * c.zones + c.columnGap * (c.zones - 1) + c.sidePadding * 2 <= w + 1, w + " fits");
+  }
+  assert.match(engine, /boardColumns\(viewport\.width\)/);
+});
+
+test("no generic card: the class never invents an image from a heading («Silencio»)", () => {
+  assert.doesNotMatch(engine, /"Ilustración realista de: "/);
+  assert.doesNotMatch(engine, /block:visual-guarantee/);
+  assert.match(engine, /visualDue: visualDueRef\.current,/);
+  const prompt = proto2.buildOmegaXTurnPrompt({ topic: "Bogotazo", title: "x", event: "continue", transcript: "", board: "", visualDue: true });
+  assert.match(prompt, /APOYO VISUAL PENDIENTE/);
+  assert.match(prompt, /No ilustres un título abstracto/);
+  assert.doesNotMatch(proto2.buildOmegaXTurnPrompt({ topic: "Bogotazo", title: "x", event: "continue", transcript: "", board: "" }), /APOYO VISUAL PENDIENTE/);
+});
+
+test("caption, scene and narration match: one image per concrete moment; the narration goes with the request", () => {
+  const prompt = proto2.OMEGAX_STREAM_SYSTEM_PROMPT;
+  assert.match(prompt, /UNA IMAGEN = UN MOMENTO CONCRETO/);
+  assert.match(prompt, /ferretería de época con machetes y varillas/);
+  assert.match(prompt, /el "caption" nombra esa misma acción/);
+  assert.match(prompt, /es mejor que una imagen que contradiga la explicación/);
+  assert.match(engine, /const narration = lastSayRef\.current;/);
+  assert.match(engine, /Lo que se está explicando: " \+ narration/);
+  // No contradictory realism left in the class prompt.
+  assert.doesNotMatch(prompt, /foto realista|ilustración realista ya armada|ILUSTRACIÓN REAL\b/);
+});
+
+test("conceptual warning dedupe: same distinction in other words is dropped; a new confusion is kept", () => {
+  const w1 = { text: "Trampa ICFES: confundir el detonante coyuntural con las causas estructurales profundas.", style: "warn" };
+  const w2 = { text: "Trampa ICFES: creer que el detonante creó el problema y no que solo lo liberó.", style: "warn" };
+  const w3 = { text: "Trampa ICFES: creer que La Violencia partidista nació exclusivamente el 9 de abril y no que heredó odios sectarios rurales.", style: "warn" };
+  assert.equal(dedupe.isRepeatedNote([w1], w2), true, "same distinction reworded");
+  assert.equal(dedupe.isRepeatedNote([w1], w3), false, "a different confusion");
+  assert.equal(dedupe.isRepeatedNote([w1], { text: "Ojo: invertir causa y efecto entre dos hechos.", style: "warn" }), false, "cause/effect alone is not the same warning");
+  // Explicit concept keys win over the heuristic both ways.
+  assert.equal(dedupe.isRepeatedNote([{ ...w1, concept: "detonante-vs-estructural" }], { text: "Diferencia clave: la chispa no es la pólvora.", style: "warn", concept: "detonante-vs-estructural" }), true);
+  assert.equal(dedupe.isRepeatedNote([{ ...w1, concept: "a" }], { ...w2, concept: "b" }), false);
+  // Explanations are never filtered by concept.
+  assert.equal(dedupe.isRepeatedNote([w1], { text: "El detonante liberó tensiones estructurales acumuladas durante décadas.", style: "text" }), false);
+  assert.deepEqual(proto2.sanitizeOmegaXAction({ a: "write", id: "w9", text: "x y z", style: "warn", c: "Detonante vs Estructural" }).c, "detonante-vs-estructural");
+  assert.match(engine, /concept: action\.c/);
+  assert.match(proto2.OMEGAX_STREAM_SYSTEM_PROMPT, /No encabeces todas con "Trampa ICFES"/);
+});
+
+test("analogies: one per concept, supported by a diagram or sketch, then mapped back to the real event", () => {
+  const prompt = proto2.OMEGAX_STREAM_SYSTEM_PROMPT;
+  assert.match(prompt, /UNA analogía principal por concepto \(no encadenes olla a presión, polvorín y TransMilenio/);
+  assert.match(prompt, /un "diagram" \(presión acumulada → chispa → estallido\)/);
+  assert.match(prompt, /después vuelve al hecho real/);
+  assert.doesNotMatch(prompt, /analogía o metáfora .* también se ilustra con "image"/);
+});
+
+test("a real question waits: nothing after an ask is spoken; a closing «¿por qué crees…?» becomes an ask", () => {
+  assert.equal(proto2.isQuestionToStudent("¿Por qué crees que el asesinato de un solo hombre incendió el país?"), true);
+  assert.equal(proto2.isQuestionToStudent("¿Ves por qué culpar solo al nueve de abril es un error?"), true);
+  assert.equal(proto2.isQuestionToStudent("¿Y qué pasó después? La ciudad ardió."), false, "answered by the teacher");
+  assert.equal(proto2.isQuestionToStudent("¿Qué pasó después?"), false, "rhetorical, not addressed to the student");
+  assert.match(engine, /if \(askedInBlock\) \{ timing\("line:after-ask-dropped"/);
+  assert.match(engine, /if \(last\?\.a === "say" && isQuestionToStudent\(last\.text\)\) \{/);
+  // While waiting, the class holds (timer armed only after she finished asking).
+  assert.match(engine, /awaitingAnswerRef\.current = action\.text;\n\s+trackSpeech\(speak\(action\.text/);
+  assert.match(proto2.OMEGAX_STREAM_SYSTEM_PROMPT, /PREGUNTA REAL: es la ÚLTIMA acción del bloque/);
+});
+
+test("simulated images: loading → generated → shown, error and cancellation; prefetch once and never waits for the voice", async () => {
+  const events = [];
+  const released = [];
+  const jobs = imageJobs.createImageJobRegistry({ keyOf: (r) => r.scene, release: (r) => released.push(r.imagePath), timing: (e, d) => events.push(e + ":" + d.id) });
+  let calls = 0;
+  const ok = deferred();
+  const generate = () => { calls += 1; return ok.promise; };
+  jobs.prefetch({ id: "a", scene: "ferretería asaltada" }, generate);
+  jobs.prefetch({ id: "a", scene: "ferretería asaltada" }, generate);
+  assert.equal(jobs.isDuplicate({ id: "b", scene: "ferretería asaltada" }), true);
+  await tick();
+  assert.equal(calls, 1, "one generation per scene");
+  ok.resolve({ imagePath: "blob:a" });
+  await tick();
+  const shown = [];
+  jobs.present("a", { onReady: (r) => shown.push(r.imagePath), onError: assert.fail });
+  await tick();
+  assert.deepEqual(shown, ["blob:a"]);
+  const bad = deferred();
+  jobs.prefetch({ id: "c", scene: "otra" }, () => bad.promise);
+  const errors = [];
+  jobs.present("c", { onReady: assert.fail, onError: (e) => errors.push(e.message) });
+  bad.reject(new Error("capacity"));
+  await tick(); await tick();
+  assert.deepEqual(errors, ["capacity"]);
+  const late = deferred();
+  jobs.prefetch({ id: "d", scene: "tercera" }, () => late.promise);
+  jobs.cancelUnshown();
+  late.resolve({ imagePath: "blob:d" });
+  await tick(); await tick();
+  assert.deepEqual(released, ["blob:d"]);
+  assert.deepEqual(events.filter((e) => e.startsWith("image:shown")), ["image:shown:a"]);
+  // Prefetch is a plain call in the parser (no await): the voice is never blocked.
+  assert.doesNotMatch(engine, /await prefetchClassImage/);
+  // Stage timings: received → requested → response (server brief/generate/cache) → decoded → prepared → slot → shown.
+  for (const stage of ["image:received", "image:slot"]) assert.match(engine, new RegExp('"' + stage + '"'));
+  assert.match(clientSource, /mark\("response", \{/);
+  assert.match(clientSource, /mark\("decoded"/);
+  assert.match(clientSource, /mark\("prepared", \{ path: "direct" \}\)/, "scenes skip the canvas re-encode");
+  assert.match(route, /timings: \{ briefMs, generateMs, cache: cacheUse \}/);
+  assert.match(route, /"Server-Timing"/);
+  // Loading surface: finite pencil frame, label, reduced motion respected.
+  assert.match(engine, /Preparando ilustración…/);
+  assert.match(css, /animation: omx-loading-draw 1\.6s ease-out forwards;/);
+  assert.doesNotMatch(css, /omx-image-loading[^\n]*infinite/);
+});
+
+test("Orby is untouched by the OmegaX image changes", () => {
+  assert.match(clientSource, /if \(input\.mode === "scene" && sourceBlob\)/, "the direct path is only for OmegaX class scenes");
+  assert.match(illustration.ORBY_ILLUSTRATION_STYLE, /premium natural history textbook plate/);
 });

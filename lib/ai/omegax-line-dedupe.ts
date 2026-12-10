@@ -62,7 +62,47 @@ export function isRepeatedLine(history: readonly string[], next: string, options
   });
 }
 
-export type BoardNote = { text: string; style: string };
+export type BoardNote = { text: string; style: string; concept?: string };
+
+/**
+ * Conceptual repetition. Two warnings can share almost no words and still
+ * teach the same distinction ("confundir el detonante coyuntural con las
+ * causas estructurales" / "creer que el detonante creó el problema y no que
+ * solo lo liberó"). Each warning is reduced to the set of IDEAS it contrasts,
+ * from a small table of the distinctions Saber 11 keeps testing. Two warnings
+ * that contrast the same two or more ideas are the same warning.
+ * Explanations ("text", "key"…) are never judged this way: only warnings and
+ * tips, which are meant to be one per confusion.
+ */
+const CONCEPT_CLASSES: ReadonlyArray<[string, RegExp]> = [
+  ["trigger", /\b(detonant\w*|chispa\w*|gatillo\w*|coyuntur\w*|inmediat\w*|desencaden\w*|liber[oóa]\w*|disparad\w*)\b/],
+  ["structural", /\b(estructural\w*|profund\w*|de fondo|acumulad\w*|largo plazo|problema\w*|tensi[oó]n\w*|ra[ií]z|ra[ií]ces)\b/],
+  ["cause", /\b(causa\w*|origen\w*|provoc\w*)\b/],
+  ["effect", /\b(consecuencia\w*|efecto\w*|resultado\w*)\b/],
+  ["correlation", /\b(correlaci[oó]n\w*|coincid\w*|al mismo tiempo)\b/],
+  ["opinion", /\b(opini[oó]n\w*|juicio\w* de valor|valoraci[oó]n\w*)\b/],
+  ["fact", /\b(hecho\w* verificable\w*|dato\w*|evidencia\w*)\b/],
+  ["mitosis", /\bmitosis\b/],
+  ["meiosis", /\bmeiosis\b/],
+  ["mass", /\bmasa\b/],
+  ["weight", /\bpeso\b/],
+  ["speed", /\b(rapidez|velocidad)\b/],
+  ["acceleration", /\baceleraci[oó]n\b/],
+];
+
+export function conceptSignature(text: string): string[] {
+  const value = text.toLowerCase();
+  return CONCEPT_CLASSES.filter(([, pattern]) => pattern.test(value)).map(([key]) => key).sort();
+}
+
+function sameConcept(previous: BoardNote, next: BoardNote): boolean {
+  if (previous.concept && next.concept) return previous.concept === next.concept;
+  const before = conceptSignature(previous.text);
+  const after = conceptSignature(next.text);
+  // A cause/effect pair alone is too common to mean "same warning".
+  const specific = after.filter((key) => key !== "cause" && key !== "effect");
+  return specific.length >= 1 && after.length >= 2 && after.every((key) => before.includes(key));
+}
 
 function sameContent(previous: string, next: string, maxNovel: number, minShared: number): boolean {
   if (normalizeLine(previous) === normalizeLine(next)) return true;
@@ -90,7 +130,8 @@ export function isRepeatedNote(history: readonly BoardNote[], next: BoardNote & 
   if (next.style === "formula") return false;
   const recent = history.slice(-60);
   if (next.style === "warn" || next.style === "trick") {
-    return recent.some((note) => (note.style === "warn" || note.style === "trick") && sameContent(note.text, next.text, 1, 0.7));
+    return recent.some((note) => (note.style === "warn" || note.style === "trick")
+      && (sameContent(note.text, next.text, 1, 0.7) || (note.style === next.style && sameConcept(note, next))));
   }
   if (next.correcting) return false;
   if (next.question) return recent.some((note) => normalizeLine(note.text) === normalizeLine(next.text) && normalizeLine(next.text).length > 24);

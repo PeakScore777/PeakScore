@@ -129,6 +129,61 @@ export function placeBelow(stacks: readonly BoardStack[], anchor: BoardStack, he
   return { page: anchor.page, zone: anchor.zone, span: anchor.span as 1 | 2, y, height };
 }
 
+/**
+ * The opening drawing in reading order. placeBelow alone returned null when
+ * the picture did not fit under the theory (title + a few notes + a 4:3
+ * picture is taller than a 1366×768 page), and openStack then fell back to
+ * placeStack, which picked the emptiest zone at the top of the SAME page:
+ * the drawing jumped to the centre/right, beside the theory instead of under
+ * it. Now, in order:
+ *  1. full size right under the anchor;
+ *  2. a smaller slot in the room left under it, if that is still a real
+ *     drawing (at least `minHeight` and 55 % of the requested height);
+ *  3. the top of the next page, in the anchor's zone — continuing downward,
+ *     never sideways.
+ */
+export function placeInReadingOrder(stacks: readonly BoardStack[], anchor: BoardStack, height: number, geometry: BoardGeometry, minHeight = 220): { page: number; zone: number; span: 1 | 2; y: number; height: number } {
+  const full = placeBelow(stacks, anchor, height, geometry);
+  if (full) return full;
+  const used = Math.max(anchor.height, anchor.reserved);
+  const top = anchor.y + used + (used ? geometry.gap : 0);
+  const room = geometry.pageHeight - top;
+  if (room >= Math.max(minHeight, Math.round(height * 0.55))) {
+    const fitted = placeBelow(stacks, anchor, room, geometry);
+    if (fitted) return fitted;
+  }
+  for (let page = anchor.page + 1; ; page += 1) {
+    const y = zoneSkyline(stacks, page, anchor.zone, geometry.gap);
+    const fits = y + height <= geometry.pageHeight || y === 0;
+    if (fits) return { page, zone: anchor.zone, span: anchor.span as 1 | 2, y, height: Math.min(height, geometry.pageHeight) };
+    if (page > anchor.page + 50) return { page, zone: anchor.zone, span: 1, y: 0, height };
+  }
+}
+
+/**
+ * Board columns for a screen width. Two teaching zones are the default on
+ * desktop and tablet, wide enough to use the screen (no three narrow columns
+ * with two of them nearly empty, no 400 px strip left blank at 1366 px), and
+ * centred. A third zone only on very wide screens, where three columns are
+ * still at least 600 px each. Text size never changes; columns are capped at
+ * a readable measure.
+ */
+export function boardColumns(width: number): { zones: number; columnWidth: number; columnGap: number; sidePadding: number } {
+  if (width < 768) {
+    const columnWidth = Math.round(Math.max(280, Math.min(560, width * 0.9)));
+    return { zones: 1, columnWidth, columnGap: 28, sidePadding: Math.max(12, Math.round((width - columnWidth) / 2)) };
+  }
+  const gap = width < 1100 ? 36 : 56;
+  const padding = width < 1100 ? 24 : 48;
+  const available = width - padding * 2;
+  const MAX = 680;
+  const third = (available - gap * 2) / 3;
+  const zones = third >= 600 ? 3 : 2;
+  const columnWidth = Math.round(Math.min(MAX, (available - gap * (zones - 1)) / zones));
+  const used = columnWidth * zones + gap * (zones - 1);
+  return { zones, columnWidth, columnGap: gap, sidePadding: Math.round((width - used) / 2) };
+}
+
 /** Last page that holds content. */
 export function lastBoardPage(stacks: readonly BoardStack[]): number {
   return stacks.reduce((page, stack) => Math.max(page, stack.page), 0);
@@ -151,4 +206,14 @@ export function stacksOverlap(a: BoardStack, b: BoardStack, gap = 0): boolean {
 export function questionReadingMs(text: string): number {
   const words = text.trim().split(/\s+/).filter(Boolean).length;
   return Math.min(60_000, Math.max(8_000, Math.round((words / 200) * 60_000)));
+}
+
+/**
+ * Height a drawing may use in its stack: its reserved slot (the loading
+ * surface and the final picture share it, so nothing moves when it arrives),
+ * never more than 72 % of the page.
+ */
+export function drawingHeight(stack: BoardStack, usableHeight: number): number {
+  const cap = Math.round(usableHeight * 0.72);
+  return stack.closed && !stack.question && stack.reserved > 0 ? Math.min(cap, Math.max(160, stack.reserved - 36)) : cap;
 }

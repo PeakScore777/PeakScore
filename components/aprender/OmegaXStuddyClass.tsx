@@ -24,10 +24,10 @@ import { OmegaXIncline, OmegaXPlot } from "@/components/aprender/OmegaXPrecise";
 import { OmegaXAnnotatedImage } from "@/components/aprender/OmegaXAnnotatedImage";
 import { OmegaXLiveVoice, type OmegaXLiveLine } from "@/components/aprender/omegax-live-voice";
 import { pauseOmegaXAudio, playPcmStream, resumeOmegaXAudio, unlockOmegaXAudio } from "@/components/aprender/omegax-pcm-player";
-import { createOmegaXLineParser, isOmegaXDrawRequest, omegaXImageModeFor, omegaXSketchNeedsRealImage, omegaXTopicNeedsIllustration, type OmegaXAction, type OmegaXClassEvent, type OmegaXColor, type OmegaXImageLabel, type OmegaXMarkColor, type OmegaXWriteStyle } from "@/lib/ai/omegax-stream-protocol";
+import { createOmegaXLineParser, isOmegaXDrawRequest, isQuestionToStudent, omegaXImageModeFor, omegaXSketchNeedsRealImage, omegaXTopicNeedsIllustration, type OmegaXAction, type OmegaXClassEvent, type OmegaXColor, type OmegaXImageLabel, type OmegaXMarkColor, type OmegaXWriteStyle } from "@/lib/ai/omegax-stream-protocol";
 import type { OrbyIllustrationLabel } from "@/lib/ai/orby-illustration";
 import { createImageJobRegistry, type ImageJobRegistry } from "@/lib/ai/omegax-image-jobs";
-import { canAppend, lastBoardPage, placeBelow, placeStack, questionReadingMs, type BoardStack } from "@/lib/ai/omegax-board-layout";
+import { boardColumns, canAppend, drawingHeight, lastBoardPage, placeBelow, placeInReadingOrder, placeStack, questionReadingMs, type BoardStack } from "@/lib/ai/omegax-board-layout";
 
 const subscribeNever = () => () => {};
 
@@ -215,6 +215,10 @@ export default function OmegaXStuddyClass({
   const [stacks, setStacks] = useState<BoardStack[]>([TITLE_STACK]);
   /** Stack the next continuing note goes into. */
   const currentStackRef = useRef(TITLE_STACK.id);
+  /** Last sentence parsed: the moment an illustration must show. */
+  const lastSayRef = useRef("");
+  /** The next block must bring one visual that shows what it narrates. */
+  const visualDueRef = useRef(false);
   /** The drawing whose explanation is written next (placed right under it). */
   const belowDrawingRef = useRef("");
   /** Hidden element used to measure a note before it is placed. */
@@ -277,7 +281,6 @@ export default function OmegaXStuddyClass({
   /** Blocks taught since the last illustration (drives the visual guarantee). */
   const blocksWithoutImageRef = useRef(0);
   /** Illustrations the class added by itself (visual guarantee), capped per class. */
-  const autoImagesRef = useRef(0);
   const convertedSketchIdsRef = useRef(new Set<string>());
   // Gemini Live reads the lesson (the voice the student knows from Live).
   /**
@@ -306,15 +309,14 @@ export default function OmegaXStuddyClass({
   // Board surface: up to three work zones on desktop (left, centre, right),
   // one on phones. Zones are areas, not columns filled in order: the spatial
   // organizer (omegax-board-layout) places each block where there is room.
-  const columnWidth = Math.round(Math.min(540, Math.max(300, viewport.width * (viewport.width < 768 ? 0.86 : 0.3))));
-  const columnGap = viewport.width < 768 ? 28 : 52;
-  const sidePadding = viewport.width < 768 ? 18 : 48;
+  // Two balanced teaching zones (a third only on very wide screens), centred;
+  // see boardColumns in omegax-board-layout.
+  const { columnWidth, columnGap, sidePadding, zones: zoneCount } = boardColumns(viewport.width);
   // With the conversation panel open on a wide screen, the board shrinks
   // toward the right so the panel never covers drawings, labels or notes.
   const chatInset = chatOpen && viewport.width >= 1024 ? Math.min(420, viewport.width - 48) + 36 : 0;
   const boardScale = chatInset ? (viewport.width - chatInset) / viewport.width : 1;
   const topPadding = viewport.width < 768 ? 64 : 72;
-  const zoneCount = Math.min(3, Math.max(1, Math.floor((viewport.width - sidePadding * 2 + columnGap) / (columnWidth + columnGap))));
   const [pageHeight, setPageHeight] = useState(600);
   /** Usable height of a page: below the top bar, above the subtitles. */
   const usableHeight = Math.max(240, pageHeight - topPadding - 96);
@@ -382,12 +384,14 @@ export default function OmegaXStuddyClass({
 
   const pendingFollowRef = useRef<number | null>(null);
   /** Places a new stack with the organizer and returns its id. */
-  const openStack = useCallback((request: { height: number; wideHeight?: number; preferWide?: boolean; closed?: boolean; question?: string; below?: BoardStack }) => {
+  const openStack = useCallback((request: { height: number; wideHeight?: number; preferWide?: boolean; closed?: boolean; question?: string; below?: BoardStack; readingOrder?: boolean }) => {
     const geometry = geometryRef.current;
     const currentPage = lastBoardPage(stacksRef.current);
-    // Reading order first: directly under the given stack when it fits there;
-    // otherwise the general organizer (several columns, new page at the end).
-    const place = (request.below ? placeBelow(stacksRef.current, request.below, request.height, geometry) : null)
+    // Reading order first. The opening drawing never leaves its column
+    // (smaller slot under the theory, or the next page); notes under a
+    // drawing go under it when they fit, else the general organizer.
+    const place = (request.below && request.readingOrder ? placeInReadingOrder(stacksRef.current, request.below, request.height, geometry) : null)
+      ?? (request.below ? placeBelow(stacksRef.current, request.below, request.height, geometry) : null)
       ?? placeStack(stacksRef.current, { height: request.height, wideHeight: request.wideHeight, preferWide: request.preferWide, currentPage }, geometry);
     const stack: BoardStack = {
       id: "s" + (stacksRef.current.length + 1) + "-" + Date.now().toString(36),
@@ -708,7 +712,7 @@ export default function OmegaXStuddyClass({
         // before the picture is generated, and never moves afterwards.
         const opening = !elementsRef.current.some((item) => DRAWING_KINDS.has(item.kind));
         const anchor = opening ? stacksRef.current.find((stack) => stack.id === currentStackRef.current && !stack.closed) : undefined;
-        const stack = openStack({ height, wideHeight, preferWide: element.kind !== "diagram", closed: true, below: anchor });
+        const stack = openStack({ height, wideHeight, preferWide: element.kind !== "diagram", closed: true, below: anchor, readingOrder: true });
         stackId = stack.id;
         // Notes about the drawing continue right below it when they fit.
         currentStackRef.current = "";
@@ -762,12 +766,15 @@ export default function OmegaXStuddyClass({
     const jobs = imageJobsRef.current!;
     if (jobs.get(request.id)) return jobs.get(request.id)!;
     if (!classSubject || imagesExhaustedRef.current) return null;
+    const narration = lastSayRef.current;
     return jobs.prefetch(request, (current, signal) => createOrbyTeachingIllustration({
       assistantName: "OmegaX",
       subject: classSubject,
       topic,
       prompt: current.prompt,
-      context: current.caption,
+      // What the teacher just said: when the class sends no scene, the
+      // server's brief draws THIS moment, not a generic one for the topic.
+      context: (current.caption + (narration ? ". Lo que se está explicando: " + narration : "")).slice(0, 600),
       signal,
       scene: current.scene,
       labels: current.labels,
@@ -775,6 +782,7 @@ export default function OmegaXStuddyClass({
       fast: true,
       persist: false,
       boardColor: [255, 253, 248],
+      onTiming: (stage, data) => timing("image:" + stage, { id: current.id, ...data }),
     }));
   }, [classSubject, topic]);
   const isDuplicateImage = useCallback((request: ImageRequest) => imageJobsRef.current!.isDuplicate(request), []);
@@ -900,6 +908,7 @@ export default function OmegaXStuddyClass({
           blockIndex: blockIndexRef.current,
           formatSeed: formatSeedRef.current,
           imagesAvailable: !imagesExhaustedRef.current,
+          visualDue: visualDueRef.current,
         }),
       });
       if (!response.ok || !response.body) {
@@ -917,8 +926,14 @@ export default function OmegaXStuddyClass({
       let visualDelivered = false;
       const droppedNoteIds = new Set<string>();
       timing("block:response", { event, blockIndex: blockIndexRef.current, ms: Math.round(performance.now() - requestStarted) });
+      // A real question ("ask") ends the teacher's turn: whatever the model
+      // wrote after it in the same block would be said over the student's
+      // answer, so it is dropped (the next block reacts to the answer).
+      let askedInBlock = false;
+      const blockActions: OmegaXAction[] = [];
       const parser = createOmegaXLineParser((action) => {
         if (generation !== generationRef.current) return;
+        if (askedInBlock) { timing("line:after-ask-dropped", { kind: action.a }); return; }
         if (action.a !== "say" && action.a !== "ask") {
           const key = JSON.stringify(action);
           if (seen.has(key)) return;
@@ -975,19 +990,20 @@ export default function OmegaXStuddyClass({
         // the teacher is still talking (it is shown later, in order).
         if (action.a === "image") {
           if (isDuplicateImage(action)) { timing("image:duplicate-dropped", { id: action.id }); return; }
+          timing("image:received", { id: action.id, sinceBlockMs: Math.round(performance.now() - requestStarted) });
           prefetchClassImage(action);
         }
         // Board dedupe across blocks: the same note under another id, the same
         // warning or tip reworded, or a question already complete on the
         // board is not written twice (see isRepeatedNote for what is allowed).
         if (action.a === "write") {
-          const note = { text: action.text, style: action.style, question: Boolean(action.q), correcting: event === "student" || event === "no-answer" };
+          const note = { text: action.text, style: action.style, concept: action.c, question: Boolean(action.q), correcting: event === "student" || event === "no-answer" };
           if (isRepeatedNote(boardNotesRef.current, note)) {
             timing("note:duplicate-dropped", { style: action.style });
             droppedNoteIds.add(action.id);
             return;
           }
-          boardNotesRef.current = [...boardNotesRef.current, { text: action.text, style: action.style }].slice(-80);
+          boardNotesRef.current = [...boardNotesRef.current, { text: action.text, style: action.style, concept: action.c }].slice(-80);
         }
         if ((action.a === "circle" || action.a === "highlight") && droppedNoteIds.has(action.target)) return;
         // Any real visual counts (a schematic sketch or a diagram too): the
@@ -995,6 +1011,9 @@ export default function OmegaXStuddyClass({
         if (action.a === "image" || action.a === "plot" || action.a === "incline" || action.a === "sketch" || action.a === "diagram") visualDelivered = true;
         delivered += 1;
         if (action.a === "say" || action.a === "ask") prefetchVoice(action, action.text);
+        if (action.a === "ask") askedInBlock = true;
+        lastSayRef.current = action.a === "say" ? action.text : lastSayRef.current;
+        blockActions.push(action);
         queueRef.current.push(action);
         wake();
       });
@@ -1015,6 +1034,22 @@ export default function OmegaXStuddyClass({
         parser.push(chunk);
       }
       parser.end();
+      // A block that ends with a question TO the student in a plain "say"
+      // ("¿Por qué crees que…?") is a real question: it becomes an "ask", so
+      // the class waits for the answer instead of moving on as if it had one.
+      if (!askedInBlock && generation === generationRef.current) {
+        const last = blockActions[blockActions.length - 1];
+        if (last?.a === "say" && isQuestionToStudent(last.text)) {
+          const index = queueRef.current.lastIndexOf(last);
+          if (index >= 0) {
+            const asked: OmegaXAction = { a: "ask", text: last.text };
+            const audio = audioCacheRef.current.get(last);
+            if (audio) audioCacheRef.current.set(asked, audio);
+            queueRef.current[index] = asked;
+            timing("line:question-became-ask", {});
+          }
+        }
+      }
       // The student asked to SEE it and the reply drew nothing: the class
       // generates the illustration itself, right after the reply's first line.
       if (event === "student" && message && isOmegaXDrawRequest(message) && !visualDelivered && !imagesExhaustedRef.current && generation === generationRef.current) {
@@ -1031,38 +1066,27 @@ export default function OmegaXStuddyClass({
         timing("block:draw-request-fallback", {});
         wake();
       }
-      // Visual guarantee, independent of the model remembering to draw: a
-      // topic taught by seeing a real thing (a historical event, a place, an
-      // organ, a cell) gets a generated illustration in the first block, and
-      // again after three blocks without one.
-      // Only a block that really taught something can need a drawing, and the
-      // class adds at most four illustrations on its own (never in a loop).
-      if ((event === "start" || event === "continue") && delivered > 0 && !visualDelivered && autoImagesRef.current < 4 && !imagesExhaustedRef.current && generation === generationRef.current) {
-        blocksWithoutImageRef.current += 1;
-        // Decided by what the board really holds: a painted image (loading or
-        // shown) or a schematic already drawn for this topic counts.
-        const classHasImage = elementsRef.current.some((element) => (element.kind === "image" && element.image?.status !== "failed") || element.kind === "sketch" || element.kind === "diagram")
-          || queueRef.current.some((item) => item.a === "image" || item.a === "sketch" || item.a === "diagram");
-        if (omegaXTopicNeedsIllustration(topic + " " + title) && (!classHasImage || blocksWithoutImageRef.current >= 3)) {
-          const heading = [...queueRef.current].reverse().find((item) => item.a === "write" && item.style === "heading");
-          const focus = heading && heading.a === "write" ? heading.text : title;
-          const guaranteed: OmegaXAction = {
-            a: "image",
-            id: "auto" + Date.now().toString(36),
-            caption: focus.slice(0, 70),
-            prompt: ("Ilustración realista de: " + focus + ". Tema: " + topic).slice(0, 400),
-            mode: omegaXImageModeFor(focus + " " + topic),
-          };
-          const firstSay = queueRef.current.findIndex((item) => item.a === "say");
-          if (guaranteed.a === "image") prefetchClassImage(guaranteed);
-          queueRef.current.splice(firstSay >= 0 ? firstSay + 1 : queueRef.current.length, 0, guaranteed);
+      // Visual support, without inventing images. The class used to insert
+      // its own "image" here, built from the latest heading ("Ilustración
+      // realista de: <heading>") and slotted after the block's first line.
+      // For an abstract heading the image model drew a grey icon card (the
+      // "Silencio" card), and for a history heading a generic street that did
+      // not match what was being said. Now the NEXT block is asked for one
+      // visual that shows exactly what it narrates (image or diagram), so the
+      // scene, caption and voice come from the same place.
+      if ((event === "start" || event === "continue") && delivered > 0 && generation === generationRef.current) {
+        if (visualDelivered) {
           blocksWithoutImageRef.current = 0;
-          autoImagesRef.current += 1;
-          timing("block:visual-guarantee", { event });
-          wake();
+          visualDueRef.current = false;
+        } else {
+          blocksWithoutImageRef.current += 1;
+          const classHasVisual = elementsRef.current.some((element) => DRAWING_KINDS.has(element.kind) && element.image?.status !== "failed");
+          visualDueRef.current = omegaXTopicNeedsIllustration(topic + " " + title) ? (!classHasVisual || blocksWithoutImageRef.current >= 3) : blocksWithoutImageRef.current >= 3;
+          if (visualDueRef.current) timing("block:visual-due", { event });
         }
       } else if (visualDelivered) {
         blocksWithoutImageRef.current = 0;
+        visualDueRef.current = false;
       }
       // An empty block is a failure (backoff and retry), never a silent loop
       // of empty requests.
@@ -1471,6 +1495,7 @@ export default function OmegaXStuddyClass({
             // columns) and its labels are SVG callouts anchored to the parts.
             const anchors = action.labels?.map((label) => ({ ...label })) ?? [];
             addElement({ id: action.id, kind: "image", image: { status: "loading", caption: action.caption, anchors, mode: action.mode } });
+            timing("image:slot", { id: action.id, generated: Boolean(imageJobsRef.current?.get(action.id)?.generatedAt) });
             startClassImage(action.id, action);
             await waitForBoard(400, generation);
             break;
@@ -1772,7 +1797,7 @@ export default function OmegaXStuddyClass({
     fallbackSketchesRef.current.clear();
     boardNotesRef.current = [];
     blocksWithoutImageRef.current = 0;
-    autoImagesRef.current = 0;
+    visualDueRef.current = false;
     blockIndexRef.current = 0;
     failuresRef.current = 0;
     lastWriteRef.current = Promise.resolve();
@@ -1854,7 +1879,7 @@ export default function OmegaXStuddyClass({
               >
                 {items.map((element) => (
                   <BoardItem key={element.id} element={element} onRetryImage={retryClassImage} wideWidth={stack.span === 2 && element.kind !== "write" ? width : undefined}
-                    maxDrawingHeight={Math.round(usableHeight * 0.72)} />
+                    maxDrawingHeight={drawingHeight(stack, usableHeight)} />
                 ))}
               </div>
             );
@@ -2137,8 +2162,19 @@ function BoardItem({ element, wideWidth, maxDrawingHeight, onRetryImage }: { ele
       <div data-omx-el={element.id} className={"omx-item relative omx-image" + (wideWidth ? " is-wide" : "")}
         style={{ width: "100%", ...(wideWidth ? { width: wideWidth } : {}), maxWidth: maxDrawingHeight ? Math.round(maxDrawingHeight * ((image.anchors?.length || image.labels?.length) ? 2 : 4 / 3)) : wideWidth, marginInline: "auto" }}>
         {image.status === "loading" ? (
-          <div className={"omx-image-loading" + (image.anchors?.length ? "" : " is-full")} aria-label={"Dibujando: " + image.caption}>
-            {LOADING_DOTS.map((dot, index) => <span key={index} style={{ left: dot.x + "%", top: dot.y + "%", animationDelay: dot.delay + "ms" }} />)}
+          // The reserved surface: same size and aspect as the final picture
+          // (4:3 scene, 2:1 labelled plate), a pencil frame that draws itself
+          // once and a few sketch strokes, then stays still with its caption.
+          // It never pretends to be the picture.
+          <div className="omx-image-loading" role="status" aria-label={"Preparando ilustración: " + image.caption}
+            style={{ aspectRatio: image.anchors?.length ? "2 / 1" : "4 / 3" }}>
+            <svg viewBox="0 0 100 75" preserveAspectRatio="none" className="omx-image-loading-frame" aria-hidden="true">
+              <rect x="1.2" y="1.2" width="97.6" height="72.6" rx="1.8" pathLength={1} />
+              <path d="M14 58 C 26 44, 34 52, 46 40 S 70 30, 86 22" pathLength={1} />
+              <path d="M18 64 L 82 64" pathLength={1} />
+            </svg>
+            <span className="omx-image-loading-text">Preparando ilustración…</span>
+            {image.caption ? <span className="omx-image-loading-caption">{image.caption}</span> : null}
           </div>
         ) : (
           // Hybrid: painting + SVG callouts in one container (they move together).
@@ -2211,11 +2247,6 @@ function circleColorFor(requested: OmegaXColor, style?: OmegaXWriteStyle): Omega
 }
 
 /** A loose oval cloud of dots shown while an illustration is being painted. */
-const LOADING_DOTS = Array.from({ length: 70 }, (_, index) => {
-  const angle = index * 2.399963;
-  const radius = Math.sqrt(index / 70);
-  return { x: 50 + Math.cos(angle) * radius * 34, y: 50 + Math.sin(angle) * radius * 30, delay: (index * 37) % 1_400 };
-});
 
 const DIAGRAM_COLORS = ["#4b9fd8", "#5f8fd0", "#e2a03f", "#3db6a6", "#9b7fd6", "#e07a8b"];
 

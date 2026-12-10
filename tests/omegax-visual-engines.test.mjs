@@ -132,8 +132,8 @@ test("class engine wiring: two engines, wide slots, cancellable images, engine r
   assert.match(route, /generateWithCloudflareImage\(prompt, 4, \{ width: 1024, height: 768 \}\)/);
   const workers = (await readFile(new URL("../lib/ai/cloudflare-workers-ai.ts", import.meta.url), "utf8")).replace(/\r\n?/g, "\n");
   assert.match(workers, /reserveCloudflareNeurons\(modelKey === "klein9b" \? 1_400 : 180, PEAKSCORE_DAILY_NEURON_LIMIT\)/, "free daily cap still enforced per image");
-  assert.match(proto.OMEGAX_STREAM_SYSTEM_PROMPT, /ELIGES EL MOTOR/);
-  assert.match(proto.OMEGAX_STREAM_SYSTEM_PROMPT, /funciones → "plot"/);
+  assert.match(proto.OMEGAX_STREAM_SYSTEM_PROMPT, /ELIGE EL RECURSO POR UTILIDAD/);
+  assert.match(proto.OMEGAX_STREAM_SYSTEM_PROMPT, /"plot" = gráficas de funciones/);
   assert.match(proto.OMEGAX_STREAM_SYSTEM_PROMPT, /las palabras NUNCA van pintadas/);
 });
 
@@ -169,7 +169,7 @@ test("realistic illustrations: scenes are painted, never assembled from shapes",
   assert.match(system, /JAMÁS armes una escena real con "sketch"/);
   assert.match(system, /SOLO para esquemas/);
   assert.match(system, /Nunca escribas nombres propios de personas reales en la scene/);
-  assert.match(system, /VARIAS MANERAS DE EXPLICAR UNA ESTRUCTURA/);
+  assert.match(system, /HÍBRIDO: "image" specimen con "labels"/);
   assert.match(proto.buildOmegaXTurnPrompt({ event: "continue", subject: "Sociales", topic: "Bogotazo", lessonSection: "x", imagesAvailable: false, blockIndex: 1 }), /NO se imita con figuras/);
 });
 
@@ -191,7 +191,7 @@ test("root fixes from the Bogotazo video: no fake figures, draw on request, neve
   const turn = proto.buildOmegaXTurnPrompt({ event: "student", message: "dibújalo", topic: "Bogotazo", title: "Bogotazo", transcript: "", board: "" });
   assert.match(turn, /PIDIÓ VERLO DIBUJADO/);
   assert.match(proto.OMEGAX_STREAM_SYSTEM_PROMPT, /NUNCA ESCRIBES CALLADA/);
-  assert.match(proto.OMEGAX_STREAM_SYSTEM_PROMPT, /metáfora .*"image" scene/);
+  assert.match(proto.OMEGAX_STREAM_SYSTEM_PROMPT, /ANALOGÍAS: UNA analogía principal por concepto/);
 
   const engine = (await readFile(new URL("../components/aprender/OmegaXStuddyClass.tsx", import.meta.url), "utf8")).replace(/\r\n?/g, "\n");
   assert.match(engine, /if \(isNewSketch && omegaXSketchNeedsRealImage\(action\.parts\) && !imagesExhaustedRef\.current && classSubject\)/);

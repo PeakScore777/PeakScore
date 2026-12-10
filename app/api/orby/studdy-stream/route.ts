@@ -116,6 +116,7 @@ export async function POST(request: Request) {
     lastQuestion: clean(body?.lastQuestion, 300),
     openingVariant: Math.floor(Math.random() * 4),
     imagesAvailable: body?.imagesAvailable !== false,
+    visualDue: body?.visualDue === true,
     // Rotates with the block number from a random start, so consecutive blocks never share a format.
     blockFormat: (typeof body?.formatSeed === "number" && Number.isFinite(body.formatSeed) ? Math.floor(Math.abs(body.formatSeed)) : 0) + (typeof body?.blockIndex === "number" && Number.isFinite(body.blockIndex) ? Math.floor(body.blockIndex) : 0),
     blockIndex: typeof body?.blockIndex === "number" && Number.isFinite(body.blockIndex) ? Math.min(400, Math.max(0, Math.floor(body.blockIndex))) : 0,

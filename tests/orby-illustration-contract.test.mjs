@@ -497,8 +497,8 @@ test("sketch layout: big figure, inner parts inside the outline and not piled up
 test("drawings never overlap notes: fresh column known at once, height capped to the page", async () => {
   const engine = (await readFile(new URL("../components/aprender/OmegaXStuddyClass.tsx", import.meta.url), "utf8")).replace(/\r\n?/g, "\n");
   const sketch = (await readFile(new URL("../components/aprender/OmegaXSketch.tsx", import.meta.url), "utf8")).replace(/\r\n?/g, "\n");
-  assert.match(engine, /const stack = openStack\(\{ height, wideHeight, preferWide: element\.kind !== "diagram", closed: true, below: anchor \}\);/);
-  assert.match(engine, /maxDrawingHeight=\{Math\.round\(usableHeight \* 0\.72\)\}/);
+  assert.match(engine, /const stack = openStack\(\{ height, wideHeight, preferWide: element\.kind !== "diagram", closed: true, below: anchor, readingOrder: true \}\);/);
+  assert.match(engine, /maxDrawingHeight=\{drawingHeight\(stack, usableHeight\)\}/);
   assert.match(sketch, /style=\{maxHeight \? \{ maxHeight \} : undefined\}/);
 });
 
@@ -553,7 +553,7 @@ test("Studdy-style images: watercolor plates, shared cache with in-flight dedup,
   const route = (await readFile(new URL("../app/api/orby/generate-image/route.ts", import.meta.url), "utf8")).replace(/\r\n?/g, "\n");
   const css = (await readFile(new URL("../app/globals.css", import.meta.url), "utf8")).replace(/\r\n?/g, "\n");
   const proto = await import(await compile("../lib/ai/omegax-stream-protocol.ts"));
-  assert.match(route, /const pending = illustrationsInFlight\.get\(key\);\n\s+if \(pending\) return pending;/);
+  assert.match(route, /const pending = illustrationsInFlight\.get\(key\);\n\s+if \(pending\) \{ onCache\?\.\("shared"\); return pending; \}/);
   assert.match(route, /illustrationCache\.size > ILLUSTRATION_CACHE_LIMIT/);
   assert.match(css, /@keyframes omx-dissolve/);
   assert.match(proto.OMEGAX_STREAM_SYSTEM_PROMPT, /ILUSTRAS CUANDO LA IMAGEN ENSEÑA ALGO, sin que te lo pidan/);

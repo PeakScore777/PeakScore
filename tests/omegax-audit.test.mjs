@@ -142,7 +142,7 @@ test("a historical scene produces a visual request even without «dibújalo»", 
   assert.equal(board.ensureOrbyIllustrationRequest(withSlot, { title: "x", alt: "x", request: "otra escena distinta" }), withSlot);
   const engine = classSource;
   assert.match(engine, /omegaXTopicNeedsIllustration\(topic \+ " " \+ title\)/);
-  assert.match(engine, /block:visual-guarantee/);
+  assert.match(engine, /block:visual-due/, "a class without visuals asks the next block for one");
 });
 
 function fakeSteps(overrides = {}) {

@@ -55,15 +55,17 @@ const illustrationCache = new Map<string, GeneratedIllustration>();
 const illustrationsInFlight = new Map<string, Promise<GeneratedIllustration>>();
 const ILLUSTRATION_CACHE_LIMIT = 60;
 
-async function cachedIllustration(key: string, generate: () => Promise<GeneratedIllustration>): Promise<GeneratedIllustration> {
+async function cachedIllustration(key: string, generate: () => Promise<GeneratedIllustration>, onCache?: (use: "hit" | "shared" | "miss") => void): Promise<GeneratedIllustration> {
   const cached = illustrationCache.get(key);
   if (cached) {
     illustrationCache.delete(key);
     illustrationCache.set(key, cached);
+    onCache?.("hit");
     return cached;
   }
   const pending = illustrationsInFlight.get(key);
-  if (pending) return pending;
+  if (pending) { onCache?.("shared"); return pending; }
+  onCache?.("miss");
   const run = generate()
     .then((result) => {
       if (result.image) {
@@ -151,6 +153,8 @@ export async function POST(request: Request) {
         }))
         : [],
     });
+    const briefStarted = Date.now();
+    const usedBrief = !brief;
     if (!brief) try {
       const briefText = await generateCloudflareIllustrationBrief(
         ORBY_ILLUSTRATION_BRIEF_SYSTEM_PROMPT,
@@ -188,7 +192,13 @@ export async function POST(request: Request) {
     // budget already reserves 180 neurons per image at any size, so the
     // daily image count under the free cap does not change.
     const cacheKey = (fast ? "class-1024x768|" : "default|") + prompt;
-    const generated = await cachedIllustration(cacheKey, () => generateWithCloudflareImage(prompt, 4, { width: 1024, height: 768 }));
+    const briefMs = usedBrief ? Date.now() - briefStarted : 0;
+    let cacheUse: "hit" | "shared" | "miss" = "miss";
+    const generateStarted = Date.now();
+    const generated = await cachedIllustration(cacheKey, () => generateWithCloudflareImage(prompt, 4, { width: 1024, height: 768 }), (use) => { cacheUse = use; });
+    const generateMs = Date.now() - generateStarted;
+    // Stage timings (no prompt, no student data): brief, generation, cache.
+    console.info("[Orby Image Generation] Timings.", { assistant: assistantName, briefMs, generateMs, cache: cacheUse });
     const imageData = generated.image;
     // Workers AI TextToImage responses are PNG base64, including FLUX.2 Klein 4B.
     const mimeType = "image/png";
@@ -203,7 +213,8 @@ export async function POST(request: Request) {
       caption: "Apoyo visual generado para " + subject + ": " + topic + ". Úsalo junto con la explicación escrita y verifica las etiquetas o datos importantes.",
       labels,
       model: generated.model,
-    }, { headers: { "Cache-Control": "private, no-store" } });
+      timings: { briefMs, generateMs, cache: cacheUse },
+    }, { headers: { "Cache-Control": "private, no-store", "Server-Timing": `brief;dur=${briefMs}, generate;dur=${generateMs}` } });
   } catch (error) {
     const typed = error as { code?: unknown };
     const exhaustedFreeQuota = error instanceof CloudflareWorkersAIError

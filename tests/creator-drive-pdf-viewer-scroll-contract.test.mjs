@@ -101,7 +101,7 @@ test("Creator channel Material uses gray narrow scroll and counts only rendered 
   assert.match(drive, /get_creator_drive_file_view_counts/);
   assert.match(channel, /get_creator_drive_file_view_counts/);
   assert.doesNotMatch(channel, /get_creator_content_public_metrics/);
-  assert.match(trackingMigration, /if \(v_owner <> v_user\)[\s\S]*?return 0;/);
+  assert.match(trackingMigration, /if v_owner <> v_user then[\s\S]*?return 0;/);
   assert.match(trackingMigration, /last_viewed_at = case[\s\S]*?else private\.creator_drive_file_views\.last_viewed_at/);
 });
 

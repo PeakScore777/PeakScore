@@ -12,6 +12,7 @@ import {
   X,
 } from "lucide-react";
 import { supabase } from "@/lib/supabase/browser";
+import { createBlurredPremiumThumbnail } from "@/lib/creator/premium-thumbnail";
 
 type Publication = {
   id: string;
@@ -25,6 +26,7 @@ type Publication = {
   course_name: string | null;
   material_type: string | null;
   thumbnail_url: string | null;
+  premium_preview_path: string | null;
   video_preview_url: string | null;
   thumbnail_preview_generated?: boolean;
 };
@@ -183,7 +185,8 @@ export default function CreatorPublicationEditor({ item, onClose, onSaved }: Pro
     || description !== savedValues.description
     || visibility !== savedValues.visibility
     || accessType !== savedValues.access_type
-    || Boolean(thumbnailFile);
+    || Boolean(thumbnailFile)
+    || (item.content_type === "course" && accessType === "premium" && !item.premium_preview_path);
 
   function resetChanges() {
     setTitle(savedValues.title);
@@ -440,6 +443,32 @@ export default function CreatorPublicationEditor({ item, onClose, onSaved }: Pro
     return restorationErrors;
   }
 
+  async function uploadBlurredPremiumPreview(userId: string, source: Blob): Promise<string> {
+    const blurredFile = await createBlurredPremiumThumbnail(source);
+    const path = [userId, item.id, "premium-preview", crypto.randomUUID() + ".webp"].join("/");
+    const { error: uploadError } = await supabase.storage
+      .from("creator-public-thumbnails")
+      .upload(path, blurredFile, {
+        contentType: "image/webp",
+        cacheControl: "31536000",
+        upsert: false,
+      });
+    if (uploadError) throw uploadError;
+    return path;
+  }
+
+  async function getPremiumPreviewSource(): Promise<Blob> {
+    if (thumbnailFile) return thumbnailFile;
+    const sourceUrl = thumbnailPreview ?? autoPosterPreview ?? item.thumbnail_url;
+    if (sourceUrl) {
+      const response = await fetch(sourceUrl, { cache: "no-store" });
+      if (!response.ok) throw new Error("No se pudo recuperar la miniatura para crear su vista Premium.");
+      return response.blob();
+    }
+    if (item.video_preview_url) return extractVideoFrameBlob(item.video_preview_url);
+    throw new Error("Sube una miniatura para mostrar la vista previa Premium del video.");
+  }
+
   function getPublicationSaveError(error: unknown) {
     if (error && typeof error === "object") {
       const candidate = error as { message?: unknown; code?: unknown };
@@ -449,6 +478,9 @@ export default function CreatorPublicationEditor({ item, onClose, onSaved }: Pro
       }
       if (code === "creator_visibility_locked") {
         return "La visibilidad está bloqueada mientras se completa la revisión comercial.";
+      }
+      if (code === "premium_preview_required") {
+        return "No se pudo preparar la miniatura desenfocada. Vuelve a guardar la publicación.";
       }
       if (typeof candidate.message === "string" && candidate.message.trim()) {
         return candidate.message;
@@ -472,6 +504,7 @@ export default function CreatorPublicationEditor({ item, onClose, onSaved }: Pro
     setSaving(true);
     setError("");
     let removedPublicThumbnailAssets: Array<{ object_path: string; mime_type: string | null }> = [];
+    let newlyUploadedPremiumPreviewPath: string | null = null;
     try {
       const { data: userData, error: authError } = await supabase.auth.getUser();
       if (authError || !userData.user) throw new Error("Tu sesión no está disponible. Inicia sesión nuevamente.");
@@ -482,6 +515,25 @@ export default function CreatorPublicationEditor({ item, onClose, onSaved }: Pro
       const willRemainPublicFree = accessType === "free" && visibility === "public";
       if (wasPublicFreePublication && !willRemainPublicFree) {
         removedPublicThumbnailAssets = await removePublicThumbnailCopies(userData.user.id);
+      }
+
+      let nextThumbnailPreview = thumbnailPreview;
+      if (thumbnailFile) {
+        nextThumbnailPreview = await uploadReplacementThumbnail(userData.user.id, accessType, "draft");
+      }
+
+      let nextPremiumPreviewPath = accessType === "premium" && item.content_type === "course"
+        ? item.premium_preview_path
+        : null;
+      if (accessType === "premium" && item.content_type === "course" && (thumbnailFile || !nextPremiumPreviewPath)) {
+        const source = await getPremiumPreviewSource();
+        newlyUploadedPremiumPreviewPath = await uploadBlurredPremiumPreview(userData.user.id, source);
+        nextPremiumPreviewPath = newlyUploadedPremiumPreviewPath;
+        const { error: previewPathError } = await supabase.rpc("set_creator_premium_preview_path", {
+          p_content_id: item.id,
+          p_preview_path: nextPremiumPreviewPath,
+        });
+        if (previewPathError) throw previewPathError;
       }
 
       const { data: savedPublication, error: updateError } = await supabase.rpc("update_creator_publication_details", {
@@ -499,15 +551,21 @@ export default function CreatorPublicationEditor({ item, onClose, onSaved }: Pro
       const nextPublicationStatus = savedResult?.publication_status ?? publicationStatus;
       setPublicationStatus(nextPublicationStatus);
 
-      let nextThumbnailPreview = thumbnailPreview;
-      if (thumbnailFile) {
-        nextThumbnailPreview = await uploadReplacementThumbnail(userData.user.id, accessType, nextPublicationStatus);
-      } else if (
+      if (
         nextPublicationStatus === "published"
         && accessType === "free"
         && visibility === "public"
       ) {
         nextThumbnailPreview = await ensureExistingThumbnailInPublicCdn(userData.user.id, accessType, nextPublicationStatus);
+      }
+
+      if (accessType === "free" && item.premium_preview_path) {
+        const { error: oldPreviewCleanupError } = await supabase.storage
+          .from("creator-public-thumbnails")
+          .remove([item.premium_preview_path]);
+        if (oldPreviewCleanupError) {
+          console.warn("[CreatorPublicationEditor] Could not remove an unused blurred Premium preview.", oldPreviewCleanupError);
+        }
       }
 
       setSavedValues({ title: title.trim(), description: description.trim(), visibility, access_type: accessType });
@@ -521,6 +579,13 @@ export default function CreatorPublicationEditor({ item, onClose, onSaved }: Pro
       onSaved();
     } catch (saveError) {
       let message = getPublicationSaveError(saveError);
+      if (newlyUploadedPremiumPreviewPath) {
+        await supabase.rpc("set_creator_premium_preview_path", {
+          p_content_id: item.id,
+          p_preview_path: item.premium_preview_path ?? null,
+        });
+        await supabase.storage.from("creator-public-thumbnails").remove([newlyUploadedPremiumPreviewPath]);
+      }
       if (removedPublicThumbnailAssets.length > 0) {
         const restoreErrors = await restorePublicThumbnailCopies(removedPublicThumbnailAssets);
         if (restoreErrors.length > 0) {
@@ -541,11 +606,9 @@ export default function CreatorPublicationEditor({ item, onClose, onSaved }: Pro
   ];
 
   const visibilityDescription = accessType === "premium"
-    ? publicationStatus === "pending_review"
-      ? "El contenido está en revisión comercial y no estará disponible para estudiantes hasta su aprobación."
-      : publicationStatus === "draft"
-        ? "El borrador Premium permanece privado hasta que se envíe a revisión comercial."
-        : "El contenido Premium requiere aprobación comercial antes de estar disponible para estudiantes."
+    ? item.content_type === "course"
+      ? "El video aparecerá en la sección Premium del perfil del profesor y no se mostrará en Explorador."
+      : "El material Premium conserva su acceso protegido para estudiantes."
     : visibility === "private"
       ? "Solo tú puedes abrir esta publicación desde Creator Studio."
       : visibility === "unlisted"

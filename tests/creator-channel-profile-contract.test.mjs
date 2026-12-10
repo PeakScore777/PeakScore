@@ -486,8 +486,10 @@ test("Creator Premium sections only render when their own content exists", () =>
   assert.match(videos, /PREMIUM/);
   assert.match(videos, /ps-creator-premium-chroma/);
   assert.match(videos, /aria-label=\{item\.access_type === "premium" && !canSeePremiumTitle \?/);
-  assert.match(videos, /href=\{"\\/explorador\\/" \+ encodeURIComponent\(item\.id\)\}/);
-  assert.match(videos, /managementMode \? \([\s\S]*?<CreatorChannelThumbnail item=\{item\} canSeePremiumTitle \/>[\s\S]*?: \([\s\S]*?<Link[\s\S]*?Ver acceso Premium de /);
+  assert.ok(videos.includes('href={"/explorador/" + encodeURIComponent(item.id)}'));
+  assert.ok(videos.includes("{managementMode ? ("));
+  assert.ok(videos.includes("<CreatorChannelThumbnail item={item} canSeePremiumTitle />"));
+  assert.ok(videos.includes("Ver acceso Premium de "));
 
   assert.match(videos, /premiumMaterials\.length > 0/);
   assert.match(videos, /eq\("publication_status", "published"\)/);

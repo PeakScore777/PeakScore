@@ -851,7 +851,7 @@ export default function CreatorPublicationEditor({ item, onClose, onSaved }: Pro
                     </div>
                   )}
                 </div>
-                <p className="mt-3 text-[11px] leading-5 text-[#929e94]">{publicationStatus === "private" ? "Esta publicación se guardó como privada. Para hacerla visible, vuelve a iniciar el proceso de publicación." : publicationStatus === "pending_review" ? "La visibilidad está bloqueada mientras se completa la revisión comercial." : accessType === "premium" ? "La visibilidad se mantiene bloqueada para respetar el proceso de aprobación Premium." : visibilityDescription}</p>
+                <p className="mt-3 text-[11px] leading-5 text-[#929e94]">{publicationStatus === "private" ? "Esta publicación se guardó como privada. Para hacerla visible, vuelve a iniciar el proceso de publicación." : publicationStatus === "pending_review" && item.content_type !== "course" ? "La visibilidad del material se mantiene bloqueada durante su revisión." : accessType === "premium" && item.content_type === "course" ? "El video Premium aparecerá debajo de Gratuitos en este perfil y no se mostrará en Explorador." : visibilityDescription}</p>
               </div>
             </aside>
           </div>

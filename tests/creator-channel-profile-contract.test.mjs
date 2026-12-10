@@ -15,6 +15,7 @@ const manager = read("../components/creator/CreatorChannelContent.tsx");
 const managerPage = read("../app/profesor/contenido/page.tsx");
 const drive = read("../components/creator/CreatorDrive.tsx");
 const wizard = read("../components/creator/CreatorCourseWizard.tsx");
+const globalStyles = read("../app/globals.css");
 const subjectDropdown = wizard.slice(wizard.indexOf("function CreatorSubjectDropdown"), wizard.indexOf("\ntype ContentType"));
 const studioFrame = read("../components/creator/CreatorStudioFrame.tsx");
 const documentMigration = read("../supabase/migrations/20261210004944_creator_document_materials.sql");
@@ -301,6 +302,10 @@ test("la subida de documentos tiene etapas propias y solo pide título y materia
   assert.ok(subjectDropdown.includes("createPortal("));
   assert.ok(subjectDropdown.includes('position: "fixed"'));
   assert.ok(subjectDropdown.includes("zIndex: 10050"));
+  assert.ok(subjectDropdown.includes("creator-subject-dropdown-options"));
+  assert.ok(globalStyles.includes(".creator-subject-dropdown-options::-webkit-scrollbar"));
+  assert.ok(globalStyles.includes("scrollbar-width: none !important;"));
+  assert.ok(globalStyles.includes("display: none !important;"));
   assert.ok(subjectDropdown.includes("menuRef.current?.contains(event.target)"));
   assert.doesNotMatch(subjectDropdown, /String\(index \+ 1\)|<Check|aria-selected=\{selected\}/);
   assert.ok(subjectDropdown.includes('focus-visible:ring-white/40'));

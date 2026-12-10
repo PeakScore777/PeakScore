@@ -607,47 +607,7 @@ function CreatorClassReviewDialog({
           </button>
         </div>
       </section>
-      <style jsx global>{`
-        @keyframes creatorReviewFacePop {
-          0% { transform: scale(.62) rotate(-12deg); }
-          58% { transform: scale(1.28) rotate(7deg); }
-          78% { transform: scale(.94) rotate(-2deg); }
-          100% { transform: scale(1) rotate(0); }
-        }
-        .creator-review-face-muted {
-          filter: grayscale(1);
-          opacity: .48;
-          transform: scale(.96);
-        }
-        .creator-review-face-selected {
-          filter: grayscale(0);
-          opacity: 1;
-          transform: scale(1.08);
-        }
-        .creator-review-face-pop {
-          animation: creatorReviewFacePop 560ms cubic-bezier(.2,.8,.25,1.2);
-        }
-        .creator-class-review-suggestions {
-          scrollbar-width: none;
-          -ms-overflow-style: none;
-          resize: none !important;
-        }
-        .creator-class-review-suggestions::-webkit-scrollbar {
-          display: none;
-          width: 0;
-          height: 0;
-        }
-        .creator-class-review-dialog {
-          animation: creatorReviewDialogIn 260ms cubic-bezier(.2,.8,.25,1);
-        }
-        @keyframes creatorReviewDialogIn {
-          from { opacity: 0; transform: translateY(12px) scale(.97); }
-          to { opacity: 1; transform: translateY(0) scale(1); }
-        }
-        @media (prefers-reduced-motion: reduce) {
-          .creator-review-face-pop, .creator-class-review-dialog { animation: none !important; }
-        }
-      `}</style>
+
     </div>
   );
 }

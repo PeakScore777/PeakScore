@@ -105,10 +105,6 @@ export default function PremiumCreatorContentGate({
           0% { background-position: 0% 50%; }
           100% { background-position: 300% 50%; }
         }
-        @keyframes ps-premium-letter-chroma {
-          0% { filter: hue-rotate(0deg) saturate(1.35) drop-shadow(0 4px 0 rgba(37,10,58,.7)) drop-shadow(0 0 15px rgba(255,37,193,.28)); }
-          100% { filter: hue-rotate(360deg) saturate(1.55) drop-shadow(0 4px 0 rgba(37,10,58,.7)) drop-shadow(0 0 18px rgba(0,220,255,.32)); }
-        }
         @keyframes ps-premium-gold-sheen {
           0% { background-position: 180% 50%; }
           100% { background-position: -80% 50%; }
@@ -127,45 +123,33 @@ export default function PremiumCreatorContentGate({
           display: inline-flex;
           align-items: center;
           justify-content: center;
-          gap: .005em;
+          gap: 0;
+          max-width: 100%;
+          overflow: visible;
+          padding: .12em .08em .22em;
           font-family: var(--font-name-jellybean), system-ui, sans-serif;
-          font-size: clamp(48px, 6.8vw, 96px);
+          font-size: clamp(38px, 6.4vw, 92px);
           font-weight: 400;
           font-style: normal;
-          letter-spacing: .005em;
-          line-height: .9;
+          letter-spacing: 0;
+          line-height: 1.22;
           white-space: nowrap;
-          animation: ps-premium-letter-chroma 12s linear infinite;
+          filter: drop-shadow(0 4px 0 rgba(34,10,48,.78)) drop-shadow(0 0 13px rgba(207,54,255,.22));
         }
         .ps-premium-wordmark > span {
           display: inline-block;
-          padding-inline: .005em;
+          flex: 0 0 auto;
+          padding: .06em .006em .14em;
+          line-height: 1.2;
+          color: transparent;
           background-clip: text;
           -webkit-background-clip: text;
-          color: transparent;
           -webkit-text-fill-color: transparent;
-          -webkit-text-stroke: .55px rgba(255,255,255,.2);
-        }
-        .ps-premium-wordmark > span:nth-child(1) {
-          background-image: linear-gradient(180deg, #fff0fc 0%, #ff9bea 16%, #ff32c9 55%, #c800a4 100%);
-        }
-        .ps-premium-wordmark > span:nth-child(2) {
-          background-image: linear-gradient(180deg, #f7e9ff 0%, #d49aff 16%, #942fff 55%, #570dcc 100%);
-        }
-        .ps-premium-wordmark > span:nth-child(3) {
-          background-image: linear-gradient(180deg, #e8ffff 0%, #8cf0ff 16%, #10c5f1 55%, #087bbd 100%);
-        }
-        .ps-premium-wordmark > span:nth-child(4) {
-          background-image: linear-gradient(180deg, #fff0f5 0%, #ff9bb8 16%, #ff477e 55%, #d51d55 100%);
-        }
-        .ps-premium-wordmark > span:nth-child(5) {
-          background-image: linear-gradient(180deg, #fff9d9 0%, #ffe078 16%, #ffa323 55%, #d75c00 100%);
-        }
-        .ps-premium-wordmark > span:nth-child(6) {
-          background-image: linear-gradient(180deg, #ffffe8 0%, #f5ff9a 16%, #d5ec37 55%, #8ab800 100%);
-        }
-        .ps-premium-wordmark > span:nth-child(7) {
-          background-image: linear-gradient(180deg, #edfff5 0%, #91ffd0 16%, #26da8e 55%, #009d5b 100%);
+          -webkit-text-stroke: .7px rgba(255,255,255,.18);
+          text-shadow: none;
+          background-repeat: no-repeat;
+          background-size: 100% 100%;
+          overflow: visible;
         }
         .ps-premium-gold-outline {
           position: relative;
@@ -196,7 +180,6 @@ export default function PremiumCreatorContentGate({
         }
         @media (prefers-reduced-motion: reduce) {
           .ps-premium-chroma,
-          .ps-premium-wordmark,
           .ps-premium-gold-outline::after,
           .ps-premium-pill::after { animation: none !important; }
         }
@@ -225,9 +208,18 @@ export default function PremiumCreatorContentGate({
 
             <div className="absolute inset-0 flex flex-col items-center justify-center px-5 pb-12 pt-5 text-center sm:px-10">
               <div className="ps-premium-wordmark" aria-label="PREMIUM">
-                {"PREMIUM".split("").map((letter, index) => (
-                  <span key={index}>{letter}</span>
-                ))}
+                {"PREMIUM".split("").map((letter, index) => {
+                  const letterColors = [
+                    "linear-gradient(180deg, #f5d5ff 0%, #c477ff 28%, #8a28ef 68%, #6500c8 100%)",
+                    "linear-gradient(180deg, #d4f2ff 0%, #75b4ff 28%, #236cff 68%, #1245d0 100%)",
+                    "linear-gradient(180deg, #c7ffe9 0%, #64f0ba 28%, #08d58d 68%, #00a968 100%)",
+                    "linear-gradient(180deg, #ffe0fb 0%, #ff91ed 28%, #ef36d7 68%, #bd00a9 100%)",
+                    "linear-gradient(180deg, #fff0c9 0%, #ffc16c 28%, #ff872f 68%, #db4d16 100%)",
+                    "linear-gradient(180deg, #fff9bd 0%, #ffe45e 28%, #ffc21b 68%, #d98900 100%)",
+                    "linear-gradient(180deg, #e5ffd2 0%, #a5f879 28%, #56df30 68%, #2cae0b 100%)",
+                  ];
+                  return <span key={index} style={{ backgroundImage: letterColors[index] }}>{letter}</span>;
+                })}
               </div>
               <p className="mt-4 max-w-[680px] font-bold leading-[1.25] text-white [font-family:var(--font-silkscreen),monospace] text-[clamp(13px,2vw,27px)]">
                 Este video es exclusivo para usuarios Premium
@@ -249,8 +241,7 @@ export default function PremiumCreatorContentGate({
               </div>
             </div>
 
-            <div className="pointer-events-none absolute inset-x-4 bottom-[54px] h-[3px] rounded-full bg-white/40 sm:inset-x-5" />
-            <div className="absolute inset-x-4 bottom-0 flex h-[50px] items-center gap-4 bg-gradient-to-t from-black/85 to-transparent px-1 text-white sm:inset-x-5 sm:gap-6">
+            <div className="absolute inset-x-4 bottom-0 flex h-[50px] items-center gap-4 bg-transparent px-1 text-white sm:inset-x-5 sm:gap-6">
               <span className="inline-flex size-8 items-center justify-center text-white/90" aria-hidden="true"><Play className="size-5 fill-white" /></span>
               <span className="whitespace-nowrap text-xs font-semibold tabular-nums">0:00 / --:--</span>
               <div className="h-[3px] min-w-0 flex-1 rounded-full bg-white/35" />

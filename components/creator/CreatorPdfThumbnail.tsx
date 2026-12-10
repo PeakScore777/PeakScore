@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useSyncExternalStore } from "react";
 import Image from "next/image";
-import { FileText, LoaderCircle } from "lucide-react";
+import { FileText } from "lucide-react";
 
 const MAX_ACTIVE_RENDERS = 2;
 const MAX_CACHED_THUMBNAILS = 120;

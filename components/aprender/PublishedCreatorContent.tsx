@@ -42,7 +42,14 @@ function AnimatedNumber({ value, className = "" }: AnimatedNumberProps) {
   }, [formatted]);
 
   if (reducedMotion) {
-    return <span className={"tabular-nums " + className}>{frame.current}</span>;
+    return (
+      <span
+        className={"tabular-nums " + className}
+        style={{ position: "relative", top: "0.16em", fontVariantNumeric: "tabular-nums" }}
+      >
+        {frame.current}
+      </span>
+    );
   }
 
   const previousDigits = Array.from(frame.previous)
@@ -70,7 +77,12 @@ function AnimatedNumber({ value, className = "" }: AnimatedNumberProps) {
       aria-label={frame.current}
       aria-live="polite"
       aria-atomic="true"
-      style={{ fontVariantNumeric: "tabular-nums", lineHeight: "inherit" }}
+      style={{
+        fontVariantNumeric: "tabular-nums",
+        lineHeight: "inherit",
+        position: "relative",
+        top: "0.16em",
+      }}
     >
       {characters.map((character, index) => {
         if (!/\d/.test(character)) {

@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Image from "next/image";
 import { FileText, LoaderCircle } from "lucide-react";
 
 const MAX_ACTIVE_RENDERS = 2;
@@ -166,9 +167,12 @@ export default function CreatorPdfThumbnail({ cacheKey, url, title, className = 
       className={"flex h-full w-full items-center justify-center overflow-hidden bg-[#242424] " + className}
     >
       {thumbnail ? (
-        <img
+        <Image
           src={thumbnail}
           alt={"Primera página de " + title}
+          width={420}
+          height={540}
+          unoptimized
           decoding="async"
           draggable={false}
           className="h-full w-full bg-white object-contain p-2"

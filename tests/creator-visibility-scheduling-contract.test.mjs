@@ -71,9 +71,9 @@ testCase("student access options use the visibility-row pattern with a visible P
 });
 
 testCase("publication editor changes Gratis and Premium through an owner-checked RPC", () => {
-  assert.match(publicationEditor, /role="radiogroup" aria-label="Acceso para estudiantes"/);
-  assert.match(publicationEditor, /aria-checked=\{accessType === "free"\}/);
-  assert.match(publicationEditor, /aria-checked=\{accessType === "premium"\}/);
+  assert.match(publicationEditor, /role="listbox" aria-label="Acceso para estudiantes"/);
+  assert.match(publicationEditor, /aria-selected=\{selected\}/);
+  assert.match(publicationEditor, /accessType === option\.value/);
   assert.match(publicationEditor, /bg-\[#050505\]/);
   assert.match(publicationEditor, /bg-\[#fbfbfa\]/);
   assert.match(publicationEditor, /creator-premium-word/);

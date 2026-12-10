@@ -536,7 +536,7 @@ export default function CreatorChannelMaterialLibrary({
   }, [refreshVersion]);
 
   const foldersById = useMemo(
-    () => new Map(driveFolderPolicies.map((folder) => [folder.id, folder])),
+    () => new Map(driveFolderPolicies.map((folder) => [folder.id, folder] as const)),
     [driveFolderPolicies],
   );
 

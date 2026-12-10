@@ -15,7 +15,7 @@ const managerPage = read("../app/profesor/contenido/page.tsx");
 const drive = read("../components/creator/CreatorDrive.tsx");
 const wizard = read("../components/creator/CreatorCourseWizard.tsx");
 const studioFrame = read("../components/creator/CreatorStudioFrame.tsx");
-const documentMigration = read("../supabase/migrations/20261209200000_creator_document_materials.sql");
+const documentMigration = read("../supabase/migrations/20261210004944_creator_document_materials.sql");
 
 test("Creator abre en formato de canal con banner, avatar, nombre y descripción editables", () => {
   assert.match(page, /CreatorChannelPage/);
@@ -97,6 +97,12 @@ test("el canal muestra contenido y portadas reales de documentos del Drive en Ma
   assert.match(videos, /from\("creator_drive_files"\)/);
   assert.match(videos, /count: "exact"/);
   assert.match(videos, /const from = materialPage <= 1 \? 0 : \(materialPage - 1\) \* ITEMS_PER_CAROUSEL_PAGE/);
+  assert.match(videos, /const from = \(freePublishedMaterialPage - 1\) \* ITEMS_PER_CAROUSEL_PAGE/);
+  assert.match(videos, /\}, \[ownerId, freePublishedMaterialPage, materialRefreshKey\]\)/);
+  assert.match(videos, /stage: failureStage/);
+  assert.match(videos, /describeLoadError\(loadError\)/);
+  assert.doesNotMatch(videos, /console\.error\("\[CreatorChannelVideos\] Could not load free published materials\./);
+  assert.match(videos, /freePublishedMaterialError && documents\.length === 0 && freePublishedMaterials\.length === 0/);
   assert.match(videos, /const to = from \+ ITEMS_PER_CAROUSEL_PAGE - 1/);
   assert.match(videos, /\.range\(from, to\)/);
   assert.match(videos, /setMaterialPageCount\(nextPageCount\)/);

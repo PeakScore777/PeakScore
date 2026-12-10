@@ -484,6 +484,13 @@ test("la oferta Premium del canal muestra conteos reales, material, precio y los
   assert.ok(premiumContentGate.includes("/images/creator/material-icon.webp"));
   assert.ok(premiumContentGate.includes("Precio del canal"));
   assert.ok(premiumContentGate.includes("role=\"dialog\""));
+  assert.ok(premiumContentGate.includes("z-[1200]"));
+  assert.ok(premiumContentGate.includes("top-[76px]"));
+  assert.ok(premiumContentGate.includes("sm:top-[96px]"));
+  assert.ok(premiumContentGate.includes("max-w-[740px]"));
+  assert.ok(premiumContentGate.includes("max-h-full"));
+  assert.ok(premiumContentGate.includes("translate-y-[7px] font-black"));
+  assert.ok(premiumContentGate.includes("-translate-y-[7px] text-base"));
   assert.ok(premiumContentGate.includes("La suscripción y el pago por canal aún no están habilitados en PeakScore."));
   assert.ok(premiumContentGate.includes('PremiumGummyWordmark className="ps-premium-wordmark translate-y-[30px]"'));
   assert.ok(premiumContentGate.includes(":global(.ps-premium-wordmark)"));

@@ -474,6 +474,11 @@ test("los vídeos Premium muestran una pantalla de acceso y enlazan con los plan
   assert.ok(premiumContentGate.includes('href="/precios"'));
   assert.ok(premiumContentGate.includes("Contenido Premium"));
   assert.ok(premiumContentGate.includes("ps-premium-gold-outline"));
+  assert.ok(premiumContentGate.includes("ps-premium-wordmark"));
+  assert.ok(premiumContentGate.includes("var(--font-name-jellybean)"));
+  assert.ok(premiumContentGate.includes("#ff00c8"));
+  assert.ok(premiumContentGate.includes("#00d8ff"));
+  assert.ok(premiumContentGate.includes("ps-premium-letter-chroma"));
   assert.ok(pricingPage.includes('import Pricing from "@/components/Pricing";'));
 });
 

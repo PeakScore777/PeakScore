@@ -19,6 +19,8 @@ const documentMigration = read("../supabase/migrations/20261210004944_creator_do
 const documentSecurityDialog = read("../components/creator/CreatorDriveSecurityDialog.tsx");
 const documentSecurityMigration = read("../supabase/migrations/20261210010111_creator_drive_file_security.sql");
 const driveFileRoute = read("../app/api/creator/drive/[fileId]/route.ts");
+const sharedDocumentPage = read("../app/biblioteca/documento/[fileId]/page.tsx");
+const sharedDocumentViewer = read("../components/creator/CreatorSharedDriveDocument.tsx");
 
 test("Creator abre en formato de canal con banner, avatar, nombre y descripción editables", () => {
   assert.match(page, /CreatorChannelPage/);
@@ -216,7 +218,11 @@ test("Administrar material usa la biblioteca de canal, no el Drive", () => {
   assert.ok(documentSecurityDialog.includes("Quién puede acceder a {resourcePhrase}"));
   assert.ok(documentSecurityDialog.includes("Quién puede descargar {resourcePhrase}"));
   assert.ok(documentSecurityDialog.includes("Copiar enlace del documento"));
-  assert.ok(documentSecurityDialog.includes("/api/creator/drive/"));
+  assert.ok(documentSecurityDialog.includes("/biblioteca/documento/"));
+  assert.ok(sharedDocumentPage.includes('.from("creator_drive_files")'));
+  assert.ok(sharedDocumentPage.includes('rpc(\n    "creator_drive_can_download"'));
+  assert.ok(sharedDocumentViewer.includes("allowDownload={canDownload}"));
+  assert.ok(sharedDocumentViewer.includes("CreatorPdfViewer"));
   assert.ok(documentSecurityMigration.includes("add column if not exists access_policy"));
   assert.ok(documentSecurityMigration.includes("add column if not exists download_policy"));
   assert.ok(documentSecurityMigration.includes("creator_drive_can_access_file"));

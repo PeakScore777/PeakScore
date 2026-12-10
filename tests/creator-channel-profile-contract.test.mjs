@@ -13,6 +13,7 @@ const explorerContentPage = read("../app/explorador/[id]/page.tsx");
 const premiumContentGate = read("../components/aprender/PremiumCreatorContentGate.tsx");
 const pricingPage = read("../app/precios/page.tsx");
 const creatorPremiumOfferMigration = read("../supabase/migrations/20261210172500_creator_channel_premium_offers.sql");
+const creatorPremiumPriceTiersMigration = read("../supabase/migrations/20261210190000_creator_premium_price_tiers.sql");
 const assetRoute = read("../app/api/profile/assets/route.ts");
 const sanitizer = read("../lib/security/sanitize-raster-image.ts");
 const manager = read("../components/creator/CreatorChannelContent.tsx");
@@ -500,6 +501,19 @@ test("la oferta Premium del canal muestra conteos reales, material, precio y los
 
   assert.ok(profile.includes("update_my_creator_premium_monthly_price"));
   assert.ok(profile.includes("creator_premium_monthly_price_cop"));
+  assert.ok(profile.includes("Administrar Premium"));
+  assert.ok(profile.includes("PREMIUM_PRICE_OPTIONS"));
+  assert.ok(profile.includes("get_creator_channel_premium_summary"));
+  assert.ok(profile.includes("premiumAdminTab"));
+  assert.ok(profile.includes("premiumMaterialBreakdown"));
+  assert.ok(profile.includes("$4.900 – $19.900"));
+  assert.ok(profile.includes("Vistas del estudiante") === false);
+  assert.ok(profile.includes("Vista previa"));
+  assert.ok(profile.includes("Beneficios"));
+  assert.ok(profile.includes("Recomendado"));
+  assert.ok(profile.includes("Guardar cambios"));
+
+
   assert.ok(page.includes("creator_premium_monthly_price_cop"));
 
   assert.ok(creatorPremiumOfferMigration.includes("creator_premium_monthly_price_cop"));
@@ -510,6 +524,10 @@ test("la oferta Premium del canal muestra conteos reales, material, precio y los
   assert.ok(creatorPremiumOfferMigration.includes("private.get_creator_channel_premium_summary"));
   assert.ok(creatorPremiumOfferMigration.includes("language sql\nsecurity invoker"));
   assert.ok(creatorPremiumOfferMigration.includes("revoke all on function private.get_creator_channel_premium_summary(uuid)"));
+  assert.ok(creatorPremiumPriceTiersMigration.includes("in (4900, 7900, 12900, 19900)"));
+  assert.ok(creatorPremiumPriceTiersMigration.includes("creator_premium_monthly_price_cop_tier_check"));
+  assert.ok(creatorPremiumPriceTiersMigration.includes("creator_premium_price_not_allowed"));
+
 
 });
 

@@ -4,7 +4,8 @@ import { LearningExplorerSection } from "@/components/aprender/LearningCatalog";
 
 export const metadata = {
   title: "Mira y aprende | PeakScore",
-  description: "Descubre cursos y materiales gratuitos para preparar el examen Saber 11.",
+  title: "Explorador | PeakScore",
+  description: "Explora videos educativos gratuitos para preparar el examen Saber 11.",
 };
 
 export default async function MiraYAprendePage() {

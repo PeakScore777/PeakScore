@@ -6,7 +6,8 @@ const drive = readFileSync(new URL("../components/creator/CreatorDrive.tsx", imp
 const viewer = readFileSync(new URL("../components/creator/CreatorPdfViewer.tsx", import.meta.url), "utf8");
 const channel = readFileSync(new URL("../components/creator/CreatorChannelVideos.tsx", import.meta.url), "utf8");
 const shared = readFileSync(new URL("../components/creator/CreatorSharedDriveFolder.tsx", import.meta.url), "utf8");
-const trackingMigration = readFileSync(new URL("../supabase/migrations/20261209194500_creator_drive_view_tracking_privacy.sql", import.meta.url), "utf8");
+const trackingMigration = readFileSync(new URL("../supabase/migrations/20261209235452_creator_drive_view_tracking_privacy.sql", import.meta.url), "utf8");
+const annotationsMigration = readFileSync(new URL("../supabase/migrations/20261209233718_creator_drive_file_views_and_annotations.sql", import.meta.url), "utf8");
 
 test("solo la barra larga del documento controla todas las páginas PDF", () => {
   assert.match(drive, /const viewerScrollRef = useRef<HTMLElement>\(null\)/);
@@ -60,7 +61,13 @@ test("el lápiz, resaltador amarillo y borrador viven centrados junto a la naveg
   assert.match(viewer, /aria-label="Marcar resaltado"/);
   assert.match(viewer, /const HIGHLIGHTER_COLOR = "#fff000"/);
   assert.match(viewer, /color: kind === "highlighter" \? HIGHLIGHTER_COLOR : selectedColor/);
-  assert.match(viewer, /aria-label="Borrador"/);
+  assert.match(viewer, /aria-label="Borrador: grosor"/);
+  assert.match(viewer, /aria-label="Grosor del borrador"/);
+  assert.match(viewer, /min={4} max={36} step={2}/);
+  assert.match(viewer, /const \[eraserSize, setEraserSize\] = useState\(8\)/);
+  assert.match(viewer, /const radiusPx = eraserSize \/ 2/);
+  assert.match(viewer, /annotationDistancePx\(point, annotation, pageSize\.width, pageSize\.height\)/);
+  assert.match(viewer, /distanceToSegmentPx/);
   assert.match(viewer, /setActiveTool\("move"\)/);
 });
 
@@ -109,4 +116,28 @@ test("el visor confirma antes de salir cuando hay anotaciones pendientes", () =>
   assert.match(drive, /onRegisterCloseRequest=\{registerViewerCloseRequest\}/);
   assert.match(shared, /onRegisterCloseRequest=\{registerViewerCloseRequest\}/);
   assert.match(channel, /onRegisterCloseRequest=\{registerViewerCloseRequest\}/);
+});
+
+
+test("las anotaciones de un PDF son privadas por archivo y por lector", () => {
+  assert.match(viewer, /localStorage\.getItem\("peakscore:pdf-annotations:" \+ userId \+ ":" \+ fileId\)/);
+  assert.match(viewer, /\.eq\("file_id", fileId\)\s*\.eq\("viewer_id", userId\)/);
+  assert.match(viewer, /viewer_id: viewerUserId/);
+  assert.match(viewer, /ref=\{canvasRef\}/);
+  assert.match(viewer, /ref=\{annotationCanvasRef\}/);
+  assert.match(annotationsMigration, /primary key \(file_id, viewer_id\)/);
+  assert.match(annotationsMigration, /create policy creator_drive_file_annotations_read_own_accessible/);
+  assert.match(annotationsMigration, /create policy creator_drive_file_annotations_insert_own_accessible/);
+  assert.match(annotationsMigration, /create policy creator_drive_file_annotations_update_own_accessible/);
+  assert.match(annotationsMigration, /create policy creator_drive_file_annotations_delete_own_accessible/);
+  assert.ok((annotationsMigration.match(/viewer_id = \(select auth\.uid\(\)\)/g) ?? []).length >= 5);
+});
+
+test("el borrador borra por distancia en píxeles y permite ajustar su grosor", () => {
+  assert.match(viewer, /eraserSize: number/);
+  assert.match(viewer, /annotationDistancePx/);
+  assert.match(viewer, /const radiusPx = eraserSize \/ 2/);
+  assert.match(viewer, /Grosor del borrador/);
+  assert.match(viewer, /aria-label="Grosor del borrador"/);
+  assert.match(viewer, /setEraserSize\(Number\(event\.target\.value\)\)/);
 });

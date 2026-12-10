@@ -8,6 +8,7 @@ const channel = readFileSync(new URL("../components/creator/CreatorChannelVideos
 const shared = readFileSync(new URL("../components/creator/CreatorSharedDriveFolder.tsx", import.meta.url), "utf8");
 const trackingMigration = readFileSync(new URL("../supabase/migrations/20261209235452_creator_drive_view_tracking_privacy.sql", import.meta.url), "utf8");
 const annotationsMigration = readFileSync(new URL("../supabase/migrations/20261209233718_creator_drive_file_views_and_annotations.sql", import.meta.url), "utf8");
+const annotationAccessMigration = readFileSync(new URL("../supabase/migrations/20261210011000_creator_drive_annotation_file_access.sql", import.meta.url), "utf8");
 
 test("solo la barra larga del documento controla todas las páginas PDF", () => {
   assert.match(drive, /const viewerScrollRef = useRef<HTMLElement>\(null\)/);
@@ -128,11 +129,12 @@ test("las anotaciones de un PDF son privadas por archivo y por lector", () => {
   assert.match(viewer, /ref=\{canvasRef\}/);
   assert.match(viewer, /ref=\{annotationCanvasRef\}/);
   assert.match(annotationsMigration, /primary key \(file_id, viewer_id\)/);
-  assert.match(annotationsMigration, /create policy creator_drive_file_annotations_read_own_accessible/);
-  assert.match(annotationsMigration, /create policy creator_drive_file_annotations_insert_own_accessible/);
-  assert.match(annotationsMigration, /create policy creator_drive_file_annotations_update_own_accessible/);
-  assert.match(annotationsMigration, /create policy creator_drive_file_annotations_delete_own_accessible/);
-  assert.ok((annotationsMigration.match(/viewer_id = \(select auth\.uid\(\)\)/g) ?? []).length >= 5);
+  assert.match(annotationAccessMigration, /create policy creator_drive_file_annotations_read_own_accessible/);
+  assert.match(annotationAccessMigration, /create policy creator_drive_file_annotations_insert_own_accessible/);
+  assert.match(annotationAccessMigration, /create policy creator_drive_file_annotations_update_own_accessible/);
+  assert.match(annotationAccessMigration, /create policy creator_drive_file_annotations_delete_own_accessible/);
+  assert.ok((annotationAccessMigration.match(/viewer_id = \(select auth\.uid\(\)\)/g) ?? []).length >= 5);
+  assert.match(annotationAccessMigration, /private\.creator_drive_can_access_file\(file_id, \(select auth\.uid\(\)\)\)/);
 });
 
 test("el borrador borra por distancia en píxeles y permite ajustar su grosor", () => {

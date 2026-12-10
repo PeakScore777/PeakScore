@@ -5,6 +5,7 @@ import { createPortal } from "react-dom";
 import * as tus from "tus-js-client";
 import { useEffect, useMemo, useState, useRef, type ChangeEvent, type CSSProperties } from "react";
 import { supabase } from "@/lib/supabase/browser";
+import { createBlurredPremiumThumbnail } from "@/lib/creator/premium-thumbnail";
 import CreatorPdfThumbnail from "./CreatorPdfThumbnail";
 import { compressCreatorVideo, CREATOR_VIDEO_LIMIT_BYTES, CREATOR_VIDEO_SOURCE_LIMIT_BYTES } from "@/lib/creator/compress-video";
 import {
@@ -1201,12 +1202,11 @@ export default function CreatorCourseWizard({
 
   async function submitContent(intent: "normal" | "premium_draft" | "premium_review" = "normal") {
     if (submissionInFlightRef.current || !selectedFile || !rightsConfirmed || !canContinue || isSubmitting || publishedStatus) return;
-    if (access === "premium" && intent === "normal") return;
 
     const isPremiumDraft = access === "premium" && intent === "premium_draft";
-    const isPremiumReview = access === "premium" && intent === "premium_review";
+    const isPremiumReview = access === "premium" && intent === "premium_review" && contentType !== "course";
     const submissionVisibility: ContentVisibility = access === "premium"
-      ? (isPremiumReview ? "public" : "private")
+      ? (isPremiumDraft ? "private" : contentType === "course" ? "public" : isPremiumReview ? "public" : "private")
       : documentMode ? "public" : visibility;
 
     submissionInFlightRef.current = true;
@@ -1327,13 +1327,35 @@ export default function CreatorCourseWizard({
         });
       }
 
+      if (access === "premium" && contentType === "course") {
+        if (!thumbnailToUpload) {
+          throw new Error("El video Premium necesita una miniatura para mostrar su vista previa desenfocada.");
+        }
+        setUploadStage("Preparando vista previa Premium");
+        const blurredPreview = await createBlurredPremiumThumbnail(thumbnailToUpload);
+        const previewPath = [userId, contentId, "premium-preview", crypto.randomUUID() + ".webp"].join("/");
+        const { error: previewUploadError } = await supabase.storage
+          .from("creator-public-thumbnails")
+          .upload(previewPath, blurredPreview, {
+            contentType: "image/webp",
+            cacheControl: "31536000",
+            upsert: false,
+          });
+        if (previewUploadError) throw previewUploadError;
+        const { error: previewPathError } = await supabase.rpc("set_creator_premium_preview_path", {
+          p_content_id: contentId,
+          p_preview_path: previewPath,
+        });
+        if (previewPathError) throw previewPathError;
+      }
+
       if (isPremiumDraft) {
         // Leave the row as "draft" so it stays in the private drafts queue.
         // The uploaded assets are complete, but the content is not submitted for review.
         setPublishedStatus("draft");
         setSubmitMessage("Tu contenido Premium se guardó en Borradores privados. No se ha enviado a revisión comercial.");
       } else {
-        setUploadStage(isPremiumReview ? "Enviando a revisión comercial" : "Verificando la publicación");
+        setUploadStage(isPremiumReview ? "Enviando material a revisión comercial" : "Verificando la publicación");
         const { data: submitted, error: submitError } = await supabase.rpc("submit_creator_content", {
           p_content_id: contentId,
         });
@@ -2077,12 +2099,12 @@ export default function CreatorCourseWizard({
                 </button>
                 <button
                   type="button"
-                  onClick={() => void submitContent("premium_review")}
+                  onClick={() => void submitContent(contentType === "course" ? "normal" : "premium_review")}
                   disabled={modalNextDisabled || !canContinue || (contentType === "course" && previewStatus !== "ready")}
                   className="inline-flex h-10 items-center gap-2 rounded-full bg-[#f2f2f2] px-6 text-xs font-bold text-[#202020] transition-colors hover:bg-white disabled:cursor-not-allowed disabled:opacity-40"
                 >
                   {isSubmitting && <LoaderCircle className="h-4 w-4 animate-spin" />}
-                  Enviar a revisión
+                  {contentType === "course" ? "Publicar video Premium" : "Enviar a revisión"}
                 </button>
               </div>
             ) : (
@@ -2208,7 +2230,7 @@ export default function CreatorCourseWizard({
                 {step < steps.length - 1 ? <button type="button" onClick={nextStep} disabled={!canContinue || isSubmitting} className={primaryButton}>Siguiente</button> : access === "premium" ? (
                   <div className="flex flex-wrap justify-end gap-2">
                     <button type="button" onClick={() => void submitContent("premium_draft")} disabled={modalNextDisabled || !canContinue || (contentType === "course" && previewStatus !== "ready") || isSubmitting} className="inline-flex min-h-11 items-center justify-center rounded-lg border border-[#555] bg-[#222] px-4 text-sm font-semibold text-[#e7e7e7] transition-colors hover:bg-[#303030] disabled:cursor-not-allowed disabled:opacity-40">Guardar borrador privado</button>
-                    <button type="button" onClick={() => void submitContent("premium_review")} disabled={modalNextDisabled || !canContinue || (contentType === "course" && previewStatus !== "ready") || isSubmitting} className={primaryButton}>{isSubmitting ? "Procesando..." : "Enviar a revisión"}</button>
+                    <button type="button" onClick={() => void submitContent(contentType === "course" ? "normal" : "premium_review")} disabled={modalNextDisabled || !canContinue || (contentType === "course" && previewStatus !== "ready") || isSubmitting} className={primaryButton}>{isSubmitting ? "Procesando..." : contentType === "course" ? "Publicar video Premium" : "Enviar a revisión"}</button>
                   </div>
                 ) : <button type="button" onClick={() => void submitContent()} disabled={modalNextDisabled || !canContinue || (contentType === "course" && previewStatus !== "ready")} className={primaryButton}>{isSubmitting ? "Procesando..." : visibility === "private" ? "Guardar privado" : publicationTiming === "scheduled" ? "Programar" : "Publicar contenido"}</button>}
               </div>

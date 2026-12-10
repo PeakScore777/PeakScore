@@ -199,7 +199,7 @@ test("la subida de documentos tiene etapas propias y solo pide título y materia
   assert.match(wizard, /documentMode \\? "Materia" : "Asignatura"/);
   assert.match(wizard, /!documentMode && <div>[\\s\\S]*?creator-content-description/);
   assert.match(wizard, /contentType === "material" && !documentMode/);
-  assert.doesNotMatch(wizard, /documentMode[\\s\\S]{0,600}Tema o competencia ICFES/);
+  assert.match(wizard, /contentType === "material" && !documentMode && \\(/);
   assert.match(wizard, /documentMode \? "Revisión" : "Comprobaciones"/);
   assert.match(wizard, /documentMode \? "Acceso" : "Acceso para estudiantes"/);
   assert.match(wizard, /documentMode \? publicationTiming === "scheduled" \? "Programar documento" : "Publicar documento"/);

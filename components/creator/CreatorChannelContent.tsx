@@ -11,6 +11,9 @@ import {
   Clapperboard,
   FileText,
   Library,
+  LoaderCircle,
+  MessageCircle,
+  Pencil,
   Search,
   SlidersHorizontal,
   Trash2,
@@ -21,23 +24,29 @@ import { supabase } from "@/lib/supabase/browser";
 import { useCreatorStudio } from "./CreatorStudioContext";
 import CreatorStudioDropdown from "./CreatorStudioDropdown";
 import CreatorChannelMaterialLibrary from "./CreatorChannelMaterialLibrary";
+import CreatorPublicationEditor from "./CreatorPublicationEditor";
+import CreatorCommentsManager from "./CreatorCommentsManager";
 
 type ContentType = "course" | "material";
-type PublicationStatus = "draft" | "published" | "pending_review" | "rejected";
+type PublicationStatus = "draft" | "private" | "scheduled" | "published" | "pending_review" | "rejected";
 type ChannelFilter = "all" | "course" | "material" | "draft" | "pending" | "published";
 
 type CreatorContentRow = {
   id: string;
   title: string;
+  description: string;
   content_type: ContentType;
   subject: string;
   access_type: "free" | "premium";
+  visibility: "private" | "unlisted" | "public";
   publication_status: PublicationStatus;
   created_at: string;
   published_at: string | null;
   material_type: string | null;
   course_name: string | null;
   thumbnail_url: string | null;
+  video_preview_url: string | null;
+  thumbnail_preview_generated?: boolean;
 };
 
 const FILTERS: { id: ChannelFilter; label: string }[] = [
@@ -130,6 +139,9 @@ export default function CreatorChannelContent({ initialFilter = "all" }: { initi
   const [deleteTarget, setDeleteTarget] = useState<CreatorContentRow | null>(null);
   const [deletingContentId, setDeletingContentId] = useState<string | null>(null);
   const [deleteError, setDeleteError] = useState("");
+  const [activeEditorItem, setActiveEditorItem] = useState<CreatorContentRow | null>(null);
+  const [activeCommentsItem, setActiveCommentsItem] = useState<CreatorContentRow | null>(null);
+  const [openingEditorId, setOpeningEditorId] = useState<string | null>(null);
 
   const loadContents = useCallback(async () => {
     if (initialFilter === "material") {
@@ -151,7 +163,7 @@ export default function CreatorChannelContent({ initialFilter = "all" }: { initi
 
     const { data, error } = await supabase
       .from("creator_contents")
-      .select("id,title,content_type,subject,access_type,publication_status,created_at,published_at,material_type,course_name")
+      .select("id,title,description,content_type,subject,access_type,visibility,publication_status,created_at,published_at,material_type,course_name")
       .eq("owner_id", userData.user.id)
       .order("created_at", { ascending: false })
       .limit(100);
@@ -162,7 +174,7 @@ export default function CreatorChannelContent({ initialFilter = "all" }: { initi
       return;
     }
 
-    const rows = (data ?? []) as unknown as Omit<CreatorContentRow, "thumbnail_url">[];
+    const rows = (data ?? []) as unknown as Omit<CreatorContentRow, "thumbnail_url" | "video_preview_url">[];
     let thumbnailsByContent = new Map<string, string>();
 
     if (rows.length > 0) {
@@ -198,9 +210,69 @@ export default function CreatorChannelContent({ initialFilter = "all" }: { initi
     setContents(rows.map((item) => ({
       ...item,
       thumbnail_url: thumbnailsByContent.get(item.id) ?? null,
+      video_preview_url: null,
     })));
     setLoading(false);
   }, [initialFilter]);
+
+  async function openPublicationEditor(item: CreatorContentRow) {
+    if (openingEditorId) return;
+    setOpeningEditorId(item.id);
+    setLoadError("");
+
+    try {
+      const { data: userData, error: userError } = await supabase.auth.getUser();
+      if (userError || !userData.user) {
+        throw new Error("Tu sesión no está disponible. Inicia sesión nuevamente.");
+      }
+
+      const { data: assets, error: assetsError } = await supabase
+        .from("creator_content_assets")
+        .select("object_path,asset_type,created_at")
+        .eq("content_id", item.id)
+        .eq("owner_id", userData.user.id)
+        .in("asset_type", ["thumbnail", "course_video"])
+        .eq("upload_status", "uploaded")
+        .order("created_at", { ascending: false });
+
+      if (assetsError) throw assetsError;
+
+      const latestThumbnail = assets?.find((asset) => asset.asset_type === "thumbnail") ?? null;
+      const latestVideo = assets?.find((asset) => asset.asset_type === "course_video") ?? null;
+      const assetPaths = Array.from(new Set(
+        [latestThumbnail?.object_path, latestVideo?.object_path].filter((value): value is string => Boolean(value)),
+      ));
+      const signedUrlByPath = new Map<string, string>();
+
+      if (assetPaths.length > 0) {
+        const { data: signedAssets, error: signingError } = await supabase.storage
+          .from("creator-content")
+          .createSignedUrls(assetPaths, 60 * 60);
+        if (signingError) throw signingError;
+        (signedAssets ?? []).forEach((asset) => {
+          if (asset.path && asset.signedUrl) signedUrlByPath.set(asset.path, asset.signedUrl);
+        });
+      }
+
+      const signedThumbnail = latestThumbnail?.object_path
+        ? signedUrlByPath.get(latestThumbnail.object_path) ?? null
+        : null;
+      const signedVideo = latestVideo?.object_path
+        ? signedUrlByPath.get(latestVideo.object_path) ?? null
+        : null;
+
+      setActiveEditorItem({
+        ...item,
+        thumbnail_url: signedThumbnail ?? item.thumbnail_url,
+        video_preview_url: signedVideo,
+        thumbnail_preview_generated: false,
+      });
+    } catch (error) {
+      setLoadError(error instanceof Error ? error.message : "No se pudo abrir el editor de la publicación.");
+    } finally {
+      setOpeningEditorId(null);
+    }
+  }
 
   async function confirmDeleteContent() {
     if (!deleteTarget || deletingContentId) return;
@@ -533,11 +605,41 @@ export default function CreatorChannelContent({ initialFilter = "all" }: { initi
                           <div className="min-w-0">
                             <h3 className="truncate text-[12px] font-semibold text-[#e7ebe8]">{item.title}</h3>
                             <p className="mt-1 truncate text-[10px] text-[#8e9891]">{item.content_type === "course" ? item.course_name || "Curso en vídeo" : item.material_type || "Material ICFES"}</p>
-                            {item.publication_status === "published" && (
-                              <Link href={"/explorador/" + item.id} className="mt-1 inline-flex items-center gap-1 text-[10px] font-semibold text-[#a8cdb1] hover:text-white">
-                                Abrir publicación <ArrowRight className="h-3 w-3" />
-                              </Link>
-                            )}
+                            <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1">
+                              {item.publication_status === "published" && (
+                                <Link href={"/explorador/" + item.id} className="inline-flex items-center gap-1 text-[10px] font-semibold text-[#a8cdb1] hover:text-white">
+                                  Ver publicación <ArrowRight className="h-3 w-3" />
+                                </Link>
+                              )}
+                              <button
+                                type="button"
+                                onClick={() => void openPublicationEditor(item)}
+                                disabled={openingEditorId !== null}
+                                aria-label={"Editar " + item.title}
+                                title="Editar publicación"
+                                className="inline-flex items-center gap-1 text-[10px] font-semibold text-[#d4dbd5] transition-colors hover:text-white disabled:cursor-wait disabled:opacity-50"
+                              >
+                                {openingEditorId === item.id
+                                  ? <LoaderCircle className="h-3 w-3 animate-spin" />
+                                  : <Pencil className="h-3 w-3" />}
+                                Editar
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => setActiveCommentsItem(item)}
+                                disabled={item.content_type !== "course" || item.publication_status !== "published" || item.access_type !== "free" || item.visibility === "private"}
+                                aria-label={"Comentarios de " + item.title}
+                                title={item.content_type !== "course"
+                                  ? "Los comentarios están disponibles para vídeos"
+                                  : item.publication_status !== "published" || item.access_type !== "free" || item.visibility === "private"
+                                    ? "Los comentarios estarán disponibles cuando el vídeo esté publicado, sea gratuito y visible"
+                                    : "Ver comentarios"}
+                                className="inline-flex items-center gap-1 text-[10px] font-semibold text-[#d4dbd5] transition-colors hover:text-white disabled:cursor-not-allowed disabled:opacity-35"
+                              >
+                                <MessageCircle className="h-3 w-3" />
+                                Comentarios
+                              </button>
+                            </div>
                           </div>
                         </div>
                         <span className="text-[11px] text-[#c4cbc5]">{item.content_type === "course" ? "Curso en vídeo" : "Material ICFES"}</span>
@@ -593,6 +695,19 @@ export default function CreatorChannelContent({ initialFilter = "all" }: { initi
               </div>
             )}
 
+            {activeEditorItem && (
+              <CreatorPublicationEditor
+                item={activeEditorItem}
+                onClose={() => setActiveEditorItem(null)}
+                onSaved={() => { void loadContents(); }}
+              />
+            )}
+            {activeCommentsItem && (
+              <CreatorCommentsManager
+                item={activeCommentsItem}
+                onClose={() => setActiveCommentsItem(null)}
+              />
+            )}
             {deleteTarget && (
               <div
                 className="fixed inset-0 z-[120] flex items-center justify-center bg-black/75 p-4"

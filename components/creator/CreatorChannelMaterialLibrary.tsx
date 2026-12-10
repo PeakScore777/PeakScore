@@ -201,7 +201,6 @@ function formatFileSize(value: number | string) {
 function LegacyDocumentsCarousel({
   items,
   label = "Pendientes de publicación",
-  description = "Archivos que ya habías subido antes. Se conservan aquí hasta que decidas publicarlos como Gratis o Premium.",
   showHeading = true,
   itemStatus = "Pendiente",
   onOpen,
@@ -214,7 +213,6 @@ function LegacyDocumentsCarousel({
 }: {
   items: LegacyDriveDocument[];
   label?: string;
-  description?: string;
   showHeading?: boolean;
   itemStatus?: "Pendiente" | "Gratis" | "Premium";
   onOpen: (item: LegacyDriveDocument) => void;
@@ -257,7 +255,7 @@ function LegacyDocumentsCarousel({
   };
 
   return (
-    <section aria-label={label} className="space-y-3">
+    <section aria-label={label} className="space-y-1">
       <div className="flex items-center justify-between gap-3">
         {showHeading ? <h2 className="text-base font-extrabold text-[#eef2ee]">{label}</h2> : <span aria-hidden="true" /> }
         <div className="flex items-center gap-2">
@@ -269,7 +267,6 @@ function LegacyDocumentsCarousel({
           </button>
         </div>
       </div>
-      {description && showHeading && <p className="text-xs leading-5 text-[#929a93]">{description}</p>}
       <div ref={viewportRef} className="flex gap-3 overflow-x-auto scroll-smooth pb-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
         {items.map((item) => {
           const size = formatFileSize(item.file_size_bytes);
@@ -735,7 +732,6 @@ export default function CreatorChannelMaterialLibrary({
               <LegacyDocumentsCarousel
                 items={driveDocumentsByAccess.professor_only}
                 label="Pendientes de publicación"
-                description="Archivos que ya habías subido antes. Se conservan aquí hasta que decidas publicarlos como Gratis o Premium."
                 onOpen={openLegacyDocument}
                 openingFileId={openingFileId}
                 menuOpenFor={menuOpenFor}

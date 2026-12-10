@@ -722,9 +722,9 @@ export default function PublishedCreatorContent({
   const [descriptionExpanded, setDescriptionExpanded] = useState(false);
   const [viewCount, setViewCount] = useState(content.viewCount);
   const [creatorRatingSummary, setCreatorRatingSummary] = useState({
-    average: creatorRatingSummary.average,
-    count: creatorRatingSummary.count,
-    isVerified: creatorRatingSummary.isVerified,
+    average: content.creatorRatingAvg,
+    count: content.creatorRatingCount,
+    isVerified: content.creatorIsVerified,
   });
   const [shouldAutoplayChapter, setShouldAutoplayChapter] = useState(initialAutoPlay);
   const [classReviewOpen, setClassReviewOpen] = useState(false);

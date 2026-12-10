@@ -881,7 +881,7 @@ function CreatorChannelThumbnail({ item }: { item: ChannelItem }) {
           loading="lazy"
           sizes="(min-width: 1536px) 19vw, (min-width: 1024px) 24vw, (min-width: 640px) 31vw, 100vw"
           unoptimized
-          className="object-cover"
+          className={item.access_type === "premium" ? "object-cover scale-[1.08] blur-[7px] brightness-[.72]" : "object-cover"}
           onLoad={resolveThumbnailLoad}
           onError={() => {
             // Allow the public fallback URL to load even after the loader deadline.
@@ -901,6 +901,13 @@ function CreatorChannelThumbnail({ item }: { item: ChannelItem }) {
         aria-hidden="true"
         className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/90 via-black/15 to-transparent"
       />
+      {item.access_type === "premium" && (
+        <div className="pointer-events-none absolute inset-0 flex items-center justify-center bg-black/10">
+          <span className="ps-creator-premium-chroma relative z-10 px-3 text-center text-[clamp(16px,2.1vw,25px)] font-black italic uppercase leading-none tracking-[.14em] drop-shadow-[0_2px_16px_rgba(0,0,0,.95)]">
+            PREMIUM
+          </span>
+        </div>
+      )}
       <div className="pointer-events-none absolute inset-x-0 bottom-0 p-2.5 pb-5 text-white sm:p-3 sm:pb-6">
         <p className="text-[9px] font-bold uppercase tracking-[.12em] text-white/80 sm:text-[10px]">
           {item.subject}
@@ -927,7 +934,7 @@ async function fetchCreatorChannelVideos(
   const offset = Math.max(0, page - 1) * ITEMS_PER_CAROUSEL_PAGE;
   const { data: rows, error } = await supabase
     .from("creator_contents")
-    .select("id,title,description,content_type,subject,created_at,published_at,access_type")
+    .select("id,title,description,content_type,subject,created_at,published_at,access_type,premium_preview_path")
     .eq("owner_id", ownerId)
     .eq("publication_status", "published")
     .eq("visibility", "public")
@@ -951,6 +958,22 @@ async function fetchCreatorChannelVideos(
   }
 
   const ids = currentRows.map((row) => row.id);
+
+  if (accessType === "premium") {
+    const items: ChannelItem[] = currentRows.map((row) => ({
+      ...row,
+      content_type: "course",
+      access_type: "premium",
+      thumbnail_url: null,
+      thumbnail_fallback_url: row.premium_preview_path
+        ? supabase.storage.from("creator-public-thumbnails").getPublicUrl(row.premium_preview_path).data.publicUrl
+        : null,
+      preview_video_url: null,
+      view_count: 0,
+    }));
+    return { items, total, pageCount, visibleCount };
+  }
+
   const { data: assets, error: assetError } = await supabase
     .from("creator_content_assets")
     .select("id,content_id,object_path,created_at,asset_type")
@@ -1631,6 +1654,24 @@ export default function CreatorChannelVideos({
 
   return (
     <section className="mt-2 pb-9" aria-label="Contenido y material del canal">
+      <style>{`
+        @keyframes ps-creator-premium-chroma-shift {
+          0% { background-position: 0% 50%; }
+          100% { background-position: 300% 50%; }
+        }
+        .ps-creator-premium-chroma {
+          background-image: linear-gradient(100deg, #e7c96f 0%, #f2f2f2 17%, #e878c4 34%, #7d8cff 51%, #56d8dd 68%, #b8e875 84%, #e7c96f 100%);
+          background-size: 300% 100%;
+          background-clip: text;
+          -webkit-background-clip: text;
+          color: transparent;
+          -webkit-text-fill-color: transparent;
+          animation: ps-creator-premium-chroma-shift 6s linear infinite;
+        }
+        @media (prefers-reduced-motion: reduce) {
+          .ps-creator-premium-chroma { animation: none !important; }
+        }
+      `}</style>
       <div className="border-b border-[#303030]">
         <div className="flex min-h-12 items-center justify-between gap-4">
           {managementMode ? (
@@ -1843,7 +1884,7 @@ export default function CreatorChannelVideos({
                 )}
                 {visiblePremiumItems.length > 0 && (
                   <section aria-label="Vídeos Premium">
-                    <h2 className="mb-4 text-base font-extrabold text-[#eef2ee]">Premium</h2>
+                    <h2 className="ps-creator-premium-chroma mb-4 w-fit text-xl font-black italic tracking-[.035em]">Premium</h2>
                     <ChannelCarousel
                       label="Vídeos Premium"
                       hasMore={premiumContentPageCount > premiumContentPage}
@@ -1855,9 +1896,9 @@ export default function CreatorChannelVideos({
                       }}
                     >
                       {visiblePremiumItems.map((item) => (
-                        <Link key={item.id} href={"/explorador/" + item.id} className="group block w-[calc((100%_-_12px)_/_2)] shrink-0 snap-start sm:w-[calc((100%_-_24px)_/_3)] lg:w-[calc((100%_-_36px)_/_4)] xl:w-[calc((100%_-_48px)_/_5)]">
+                        <div key={item.id} aria-label={"Video Premium: " + item.title} className="block w-[calc((100%_-_12px)_/_2)] shrink-0 snap-start sm:w-[calc((100%_-_24px)_/_3)] lg:w-[calc((100%_-_36px)_/_4)] xl:w-[calc((100%_-_48px)_/_5)]">
                           <CreatorChannelThumbnail item={item} />
-                        </Link>
+                        </div>
                       ))}
                       {premiumContentPageLoading && Array.from({
                         length: Math.min(ITEMS_PER_CAROUSEL_PAGE, Math.max(0, premiumContentTotal - (premiumContentPage - 1) * ITEMS_PER_CAROUSEL_PAGE)),

@@ -14,7 +14,7 @@ alter table public.profiles
 comment on column public.profiles.creator_premium_monthly_price_cop is
   'Precio mensual en COP de la suscripción Premium al canal del profesor. NULL significa que aún no está configurado.';
 
-create or replace function public.update_my_creator_premium_monthly_price(
+create or replace function private.update_my_creator_premium_monthly_price(
   p_monthly_price_cop integer
 )
 returns boolean
@@ -42,10 +42,28 @@ begin
 end;
 $function$;
 
-revoke all on function public.update_my_creator_premium_monthly_price(integer) from public, anon;
-grant execute on function public.update_my_creator_premium_monthly_price(integer) to authenticated;
+revoke all on function private.update_my_creator_premium_monthly_price(integer)
+  from public, anon, authenticated;
+grant execute on function private.update_my_creator_premium_monthly_price(integer)
+  to authenticated;
 
-create or replace function public.get_creator_channel_premium_summary(
+create or replace function public.update_my_creator_premium_monthly_price(
+  p_monthly_price_cop integer
+)
+returns boolean
+language sql
+security invoker
+set search_path = ''
+as $function$
+  select private.update_my_creator_premium_monthly_price(p_monthly_price_cop);
+$function$;
+
+revoke all on function public.update_my_creator_premium_monthly_price(integer)
+  from public, anon;
+grant execute on function public.update_my_creator_premium_monthly_price(integer)
+  to authenticated;
+
+create or replace function private.get_creator_channel_premium_summary(
   p_creator_id uuid
 )
 returns table (
@@ -128,5 +146,31 @@ as $function$
     );
 $function$;
 
-revoke all on function public.get_creator_channel_premium_summary(uuid) from public, anon;
-grant execute on function public.get_creator_channel_premium_summary(uuid) to authenticated;
+revoke all on function private.get_creator_channel_premium_summary(uuid)
+  from public, anon, authenticated;
+grant execute on function private.get_creator_channel_premium_summary(uuid)
+  to authenticated;
+
+create or replace function public.get_creator_channel_premium_summary(
+  p_creator_id uuid
+)
+returns table (
+  premium_video_count bigint,
+  premium_material_count bigint,
+  premium_material_breakdown jsonb,
+  premium_subjects text[],
+  monthly_price_cop integer
+)
+language sql
+stable
+security invoker
+set search_path = ''
+as $function$
+  select *
+  from private.get_creator_channel_premium_summary(p_creator_id);
+$function$;
+
+revoke all on function public.get_creator_channel_premium_summary(uuid)
+  from public, anon;
+grant execute on function public.get_creator_channel_premium_summary(uuid)
+  to authenticated;

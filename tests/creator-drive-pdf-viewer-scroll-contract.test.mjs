@@ -5,6 +5,7 @@ import { readFileSync } from "node:fs";
 const drive = readFileSync(new URL("../components/creator/CreatorDrive.tsx", import.meta.url), "utf8");
 const viewer = readFileSync(new URL("../components/creator/CreatorPdfViewer.tsx", import.meta.url), "utf8");
 const channel = readFileSync(new URL("../components/creator/CreatorChannelVideos.tsx", import.meta.url), "utf8");
+const pdfCover = channel.slice(channel.indexOf("const PDF_COVER_MAX_CONCURRENT"), channel.indexOf("\nfunction waitForVideoEvent("));
 const shared = readFileSync(new URL("../components/creator/CreatorSharedDriveFolder.tsx", import.meta.url), "utf8");
 const trackingMigration = readFileSync(new URL("../supabase/migrations/20261209235452_creator_drive_view_tracking_privacy.sql", import.meta.url), "utf8");
 const annotationsMigration = readFileSync(new URL("../supabase/migrations/20261209233718_creator_drive_file_views_and_annotations.sql", import.meta.url), "utf8");
@@ -144,4 +145,16 @@ test("el borrador borra por distancia en píxeles y permite ajustar su grosor", 
   assert.match(viewer, /Grosor del borrador/);
   assert.match(viewer, /aria-label="Grosor del borrador"/);
   assert.match(viewer, /setEraserSize\(Number\(event\.target\.value\)\)/);
+});
+
+
+test("las miniaturas PDF usan cola limitada, plazo real y caché de sesión", () => {
+  assert.match(pdfCover, /PDF_COVER_MAX_CONCURRENT = 2/);
+  assert.match(pdfCover, /PDF_COVER_TIMEOUT_MS = 12_000/);
+  assert.match(pdfCover, /activePdfCoverRenders < PDF_COVER_MAX_CONCURRENT/);
+  assert.match(pdfCover, /schedulePdfCover\\(abortController\\.signal, async \\(\\) =>/);
+  assert.match(pdfCover, /pdfCoverBlobCache\\.get\\(file\\.id\\)/);
+  assert.match(pdfCover, /rememberPdfCover\\(file\\.id, blob\\)/);
+  assert.match(pdfCover, /signal\\.addEventListener\\("abort", handleAbort/);
+  assert.doesNotMatch(pdfCover, /}, 2500\\)/);
 });

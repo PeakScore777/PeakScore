@@ -171,6 +171,17 @@ export default function CreatorPdfThumbnail({ cacheKey, url, file, title, classN
     [cacheKey],
   );
   const snapshot = useSyncExternalStore(subscribe, getSnapshot, getSnapshot);
+  const [nativePreviewUrl, setNativePreviewUrl] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!file) {
+      setNativePreviewUrl(url ?? null);
+      return;
+    }
+    const objectUrl = URL.createObjectURL(file);
+    setNativePreviewUrl(objectUrl);
+    return () => URL.revokeObjectURL(objectUrl);
+  }, [file, url]);
 
   useEffect(() => {
     const source = file ?? url;
@@ -233,12 +244,20 @@ export default function CreatorPdfThumbnail({ cacheKey, url, file, title, classN
           draggable={false}
           className="h-full w-full bg-white object-contain p-2"
         />
+      ) : snapshot.status === "error" && nativePreviewUrl ? (
+        <iframe
+          src={nativePreviewUrl + "#page=1&toolbar=0&navpanes=0&scrollbar=0&view=FitH"}
+          title={"Vista previa de " + title}
+          aria-label={"Primera página de " + title}
+          tabIndex={-1}
+          className="h-full w-full border-0 bg-white"
+        />
       ) : snapshot.status === "error" ? (
         <div className="flex flex-col items-center justify-center gap-3 text-[#ededed]">
           <span className="flex size-14 items-center justify-center rounded-xl border border-[#454545] bg-[#303030]">
             <FileText className="h-7 w-7" strokeWidth={1.7} />
           </span>
-          <span className="text-xs font-semibold text-[#d5d5d5]">Documento PDF</span>
+          <span className="text-xs font-semibold text-[#d5d5d5]">No se pudo generar la miniatura</span>
         </div>
       ) : snapshot.status === "loading" ? (
         <div className="flex h-full w-full items-center justify-center overflow-hidden bg-[#252525] p-3" aria-label="Generando miniatura del PDF">

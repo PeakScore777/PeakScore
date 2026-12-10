@@ -240,6 +240,10 @@ export default function CreatorDrive() {
   const [viewerLoading, setViewerLoading] = useState(false);
   const [viewerError, setViewerError] = useState("");
   const viewerScrollRef = useRef<HTMLElement>(null);
+  const viewerCloseRequestRef = useRef<(() => void) | null>(null);
+  const registerViewerCloseRequest = useCallback((handler: (() => void) | null) => {
+    viewerCloseRequestRef.current = handler;
+  }, []);
   const [fileViewCounts, setFileViewCounts] = useState<Record<string, number>>({});
   const [securityFolder, setSecurityFolder] = useState<DriveFolder | null>(null);
   const [securitySaving, setSecuritySaving] = useState(false);
@@ -1605,7 +1609,11 @@ export default function CreatorDrive() {
               )}
               <button
                 type="button"
-                onClick={closePdfViewer}
+                onClick={() => {
+                  const requestClose = viewerCloseRequestRef.current;
+                  if (requestClose) requestClose();
+                  else closePdfViewer();
+                }}
                 aria-label="Cerrar vista previa"
                 className="inline-flex size-9 items-center justify-center rounded-full text-[#c3cbc5] transition hover:bg-white/[.08] hover:text-white"
               >
@@ -1637,6 +1645,8 @@ export default function CreatorDrive() {
                 fileUrl={viewerUrl}
                 title={viewerFile.original_filename}
                 scrollRootRef={viewerScrollRef}
+                onCloseRequested={closePdfViewer}
+                onRegisterCloseRequest={registerViewerCloseRequest}
               />
             )}
           </main>

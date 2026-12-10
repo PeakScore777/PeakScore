@@ -39,14 +39,19 @@ test("al abrir el PDF se oculta el scroll del navegador y queda el del documento
   assert.match(viewer, /creator_drive_file_annotations/);
   assert.match(viewer, /highlighter/);
   assert.match(viewer, /handlePointerDown/);
-  assert.match(viewer, /searchDocument/);
+  assert.doesNotMatch(viewer, /searchDocument|searchOpen|copyDocumentLink|shareDocument/);
+  assert.doesNotMatch(viewer, /min-h-11 flex-wrap items-center gap-1|Resaltador amarillo activado/);
+  assert.match(viewer, /aria-label="Deshacer"/);
+  assert.match(viewer, /aria-label="Rehacer"/);
+  assert.ok(viewer.indexOf('aria-label="Descargar PDF"') < viewer.indexOf('aria-label="Deshacer"'));
+  assert.ok(viewer.indexOf('aria-label="Descargar PDF"') < viewer.indexOf('aria-label="Rehacer"'));
 });
 
 test("el lápiz, resaltador amarillo y borrador viven centrados junto a la navegación del PDF", () => {
   assert.match(viewer, /useState<PdfTool>\("pen"\)/);
   assert.doesNotMatch(viewer, /toolButton\("move"|<Eye\b|<Palette\b|<Pencil\b|<Highlighter\b|<Eraser\b/);
   assert.match(viewer, /flex min-w-\[180px\] flex-1 items-center justify-center gap-2[\s\S]*?<PdfPenIcon \/>[\s\S]*?<PdfHighlighterIcon \/>[\s\S]*?<PdfEraserIcon \/>/);
-  assert.match(viewer, /const penToolsLeft = Math\.max\(150, \(viewportWidth - renderedPageWidth\) \/ 2 \+ renderedPageWidth \* 0\.21\)/);
+  assert.match(viewer, /const penToolsLeft = Math\.max\(150, \(viewportWidth - renderedPageWidth\) \/ 2 \+ renderedPageWidth \* 0\.21 \+ 20\)/);
   assert.match(viewer, /style=\{\{ left: penToolsLeft \}\}/);
   assert.match(viewer, /aria-label="Lápiz: color y tamaño"/);
   assert.match(viewer, /setPaletteOpen\(\(open\) => !open\)/);

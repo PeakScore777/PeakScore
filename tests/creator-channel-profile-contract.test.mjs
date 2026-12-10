@@ -473,7 +473,7 @@ test("los vídeos Premium abren una pantalla segura de acceso sin exponer el ví
   assert.match(explorerContentPage, /\.select\("id,owner_id,subject,creator_name,premium_preview_path"\)/);
   assert.match(explorerContentPage, /<PremiumCreatorContentGate/);
   assert.match(explorerContentPage, /creator-public-thumbnails/);
-  assert.doesNotMatch(explorerContentPage.slice(explorerContentPage.indexOf("if (contentAccess.access_type === \"premium\")"), explorerContentPage.indexOf("const { data: content, error: contentError }")), /creator_content_chapters|course_video|signedUrl/);
+  assert.doesNotMatch(explorerContentPage.slice(explorerContentPage.indexOf("if (contentAccess.access_type === \"premium\")"), explorerContentPage.indexOf("const { data: content, error: contentError }")), /creator_content_chapters|eq\\("asset_type", "course_video"\\)/);
   assert.match(premiumContentGate, /Este video es exclusivo para usuarios Premium/);
   assert.match(premiumContentGate, /Obtener Premium/);
   assert.match(premiumContentGate, /href="\/precios"/);

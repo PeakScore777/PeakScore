@@ -611,6 +611,9 @@ export default function CreatorContentComments({
       if (reactionRevisionsRef.current.get(commentId) !== revision) return;
       const row = Array.isArray(data) ? data[0] : data;
       if (row) {
+        // A Realtime stats read may have started before this RPC committed.
+        // Invalidate it before applying the authoritative row from this write.
+        reactionRefreshRequestRef.current += 1;
         updateReactionStats(commentId, () => normalizeReactionRow(row as CommentReactionRpcRow));
       }
     }).catch((reactionError) => {
@@ -833,11 +836,11 @@ export default function CreatorContentComments({
                         <motion.span
                           key={"edit-comment-like-" + comment.id + "-" + animatedReaction.like}
                           className="creator-comment-reaction-icon"
-                          initial={animatedReaction.like > 0 && !prefersReducedMotion ? { scale: 0.08, opacity: 0 } : false}
-                          animate={{ scale: animatedReaction.like > 0 && !prefersReducedMotion ? [1.18, 0.92, 1] : 1, opacity: 1 }}
-                          transition={{ scale: { duration: 0.48, times: [0, 0.62, 1], ease: [0.2, 0.8, 0.25, 1] }, opacity: { duration: 0.16 } }}
+                          initial={animatedReaction.like > 0 && !prefersReducedMotion ? { scale: 0.9, opacity: 1 } : false}
+                          animate={{ scale: animatedReaction.like > 0 && !prefersReducedMotion ? [1.08, 0.96, 1] : 1, opacity: 1 }}
+                          transition={{ scale: { duration: 0.18, times: [0, 0.62, 1], ease: [0.2, 0.8, 0.25, 1] }, opacity: { duration: 0.16 } }}
                         >
-                          <ThumbsUp className={"h-4 w-4 transition-[fill,stroke] duration-200 " + (likeActive ? "fill-[#111111] stroke-[#111111]" : "fill-transparent stroke-[#666666]")} strokeWidth={1.8} />
+                          <ThumbsUp className={"h-4 w-4 transition-[fill,stroke] duration-75 " + (likeActive ? "fill-[#111111] stroke-[#111111]" : "fill-transparent stroke-[#666666]")} strokeWidth={1.8} />
                         </motion.span>
                         <span key={"edit-comment-like-count-" + stats.likes} className="creator-count-arrive tabular-nums">{stats.likes}</span>
                       </button>
@@ -847,11 +850,11 @@ export default function CreatorContentComments({
                         <motion.span
                           key={"edit-comment-dislike-" + comment.id + "-" + animatedReaction.dislike}
                           className="creator-comment-reaction-icon"
-                          initial={animatedReaction.dislike > 0 && !prefersReducedMotion ? { scale: 0.08, opacity: 0 } : false}
-                          animate={{ scale: animatedReaction.dislike > 0 && !prefersReducedMotion ? [1.18, 0.92, 1] : 1, opacity: 1 }}
-                          transition={{ scale: { duration: 0.48, times: [0, 0.62, 1], ease: [0.2, 0.8, 0.25, 1] }, opacity: { duration: 0.16 } }}
+                          initial={animatedReaction.dislike > 0 && !prefersReducedMotion ? { scale: 0.9, opacity: 1 } : false}
+                          animate={{ scale: animatedReaction.dislike > 0 && !prefersReducedMotion ? [1.08, 0.96, 1] : 1, opacity: 1 }}
+                          transition={{ scale: { duration: 0.18, times: [0, 0.62, 1], ease: [0.2, 0.8, 0.25, 1] }, opacity: { duration: 0.16 } }}
                         >
-                          <ThumbsDown className={"h-4 w-4 transition-[fill,stroke] duration-200 " + (dislikeActive ? "fill-[#111111] stroke-[#111111]" : "fill-transparent stroke-[#666666]")} strokeWidth={1.8} />
+                          <ThumbsDown className={"h-4 w-4 transition-[fill,stroke] duration-75 " + (dislikeActive ? "fill-[#111111] stroke-[#111111]" : "fill-transparent stroke-[#666666]")} strokeWidth={1.8} />
                         </motion.span>
                         <span key={"edit-comment-dislike-count-" + stats.dislikes} className="creator-count-arrive tabular-nums">{stats.dislikes}</span>
                       </button>
@@ -896,12 +899,12 @@ export default function CreatorContentComments({
                     <motion.span
                       key={"comment-like-" + comment.id + "-" + animatedReaction.like}
                       className="creator-comment-reaction-icon"
-                      initial={animatedReaction.like > 0 && !prefersReducedMotion ? { scale: 0.08, opacity: 0 } : false}
-                      animate={{ scale: animatedReaction.like > 0 && !prefersReducedMotion ? [1.18, 0.92, 1] : 1, opacity: 1 }}
-                      transition={{ scale: { duration: 0.48, times: [0, 0.62, 1], ease: [0.2, 0.8, 0.25, 1] }, opacity: { duration: 0.16 } }}
+                      initial={animatedReaction.like > 0 && !prefersReducedMotion ? { scale: 0.9, opacity: 1 } : false}
+                      animate={{ scale: animatedReaction.like > 0 && !prefersReducedMotion ? [1.08, 0.96, 1] : 1, opacity: 1 }}
+                      transition={{ scale: { duration: 0.18, times: [0, 0.62, 1], ease: [0.2, 0.8, 0.25, 1] }, opacity: { duration: 0.16 } }}
                     >
                       <ThumbsUp
-                        className={"h-4 w-4 transition-[fill,stroke] duration-200 " +
+                        className={"h-4 w-4 transition-[fill,stroke] duration-75 " +
                           (likeActive ? "fill-[#111111] stroke-[#111111]" : "fill-transparent stroke-[#666666]")}
                         strokeWidth={1.8}
                       />
@@ -914,12 +917,12 @@ export default function CreatorContentComments({
                     <motion.span
                       key={"comment-dislike-" + comment.id + "-" + animatedReaction.dislike}
                       className="creator-comment-reaction-icon"
-                      initial={animatedReaction.dislike > 0 && !prefersReducedMotion ? { scale: 0.08, opacity: 0 } : false}
-                      animate={{ scale: animatedReaction.dislike > 0 && !prefersReducedMotion ? [1.18, 0.92, 1] : 1, opacity: 1 }}
-                      transition={{ scale: { duration: 0.48, times: [0, 0.62, 1], ease: [0.2, 0.8, 0.25, 1] }, opacity: { duration: 0.16 } }}
+                      initial={animatedReaction.dislike > 0 && !prefersReducedMotion ? { scale: 0.9, opacity: 1 } : false}
+                      animate={{ scale: animatedReaction.dislike > 0 && !prefersReducedMotion ? [1.08, 0.96, 1] : 1, opacity: 1 }}
+                      transition={{ scale: { duration: 0.18, times: [0, 0.62, 1], ease: [0.2, 0.8, 0.25, 1] }, opacity: { duration: 0.16 } }}
                     >
                       <ThumbsDown
-                        className={"h-4 w-4 transition-[fill,stroke] duration-200 " +
+                        className={"h-4 w-4 transition-[fill,stroke] duration-75 " +
                           (dislikeActive ? "fill-[#111111] stroke-[#111111]" : "fill-transparent stroke-[#666666]")}
                         strokeWidth={1.8}
                       />

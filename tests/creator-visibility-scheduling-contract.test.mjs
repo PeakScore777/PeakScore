@@ -49,7 +49,7 @@ testCase("only public free content is discoverable in the Explorer", () => {
   assert.match(explorer, /\.eq\("access_type", "free"\)/);
   assert.match(explorer, /\.eq\("visibility", "public"\)/);
   assert.match(detailPage, /\.eq\("id", id\)\s*\.maybeSingle\(\)/);
-  assert.match(detailView, /content\.visibility === "unlisted" \? "No listado"/);
+  assert.match(detailView, /content\.publication_status === "published"[\s\S]*content\.access_type === "free"[\s\S]*content\.visibility !== "private"/);
 });
 
 testCase("Premium videos publish directly to the teacher profile and stay out of Explorer", () => {

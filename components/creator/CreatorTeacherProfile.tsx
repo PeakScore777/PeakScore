@@ -834,7 +834,7 @@ export default function CreatorTeacherProfile({
             role="dialog"
             aria-modal="true"
             aria-labelledby="creator-premium-admin-title"
-            className="relative my-auto w-full max-w-[900px] overflow-hidden rounded-[24px] border-2 border-[#d7ae39] bg-[radial-gradient(ellipse_at_50%_0%,#201908_0%,#090909_48%,#050505_100%)] text-white shadow-[0_0_25px_rgba(255,196,40,.25),0_0_70px_rgba(255,174,0,.12)]"
+            className="creator-premium-admin-frame relative my-auto w-full max-w-[900px] overflow-hidden rounded-[24px] border-2 border-transparent text-white"
             onClick={(event) => event.stopPropagation()}
           >
             <header className="flex items-start justify-between gap-4 border-b border-[#4e4020] px-5 py-4 sm:px-6">
@@ -872,7 +872,8 @@ export default function CreatorTeacherProfile({
                         {PREMIUM_PRICE_OPTIONS.map((option) => {
                           const selected = Number(premiumPriceDraft) === option.value;
                           const recommended = getSuggestedPremiumPrice(premiumSummary.premiumVideoCount, premiumSummary.premiumMaterialCount) === option.value;
-                          const available = isPremiumPriceAvailable(option.minimumItems, premiumCatalogCount);
+                          // Keep all four tiers selectable while their visual styles are being reviewed. Save validation remains enforced below.
+                          const available = true;
                           const labelStyle = option.tone === "basic"
                             ? { color: "#54ed91", textShadow: "0 0 10px rgba(41,235,125,.45)" }
                             : option.tone === "balanced"
@@ -917,7 +918,7 @@ export default function CreatorTeacherProfile({
                             >
                               {recommended && (
                                 <span
-                                  className="absolute -top-2 rounded-full border border-[#39e980] bg-[#082f1c] px-2.5 py-0.5 text-[9px] font-black text-[#70ff9f] shadow-[0_0_12px_rgba(51,238,125,.4)]"
+                                  className="absolute -top-2 rounded-full border border-[#8dfbb6] bg-[#168a49] px-2.5 py-0.5 text-[9px] font-black text-white shadow-[0_0_14px_rgba(51,238,125,.48)]"
                                   style={PREMIUM_YOLANDA_STYLE}
                                 >
                                   Recomendado
@@ -948,8 +949,8 @@ export default function CreatorTeacherProfile({
                     <aside className="creator-premium-range-card rounded-xl border border-transparent bg-[#050505] p-4">
                       <h3 className="text-xs font-bold text-[#f5d981]">Rango de PeakScore</h3>
                       <p className="creator-premium-range-glow mt-2 text-xl font-black">$4.900 – $19.900</p>
-                      <p className="mt-1 text-[10px] text-[#bdb39a]" style={PREMIUM_YOLANDA_STYLE}>COP al mes</p>
-                      <p className="mt-3 border-t border-[#303030] pt-3 text-xs leading-5 text-[#d5cbb2]">Los niveles superiores se habilitan con más contenido Premium publicado.</p>
+                      <p className="mt-1 text-[10px] text-[#f5df9b]" style={{ ...PREMIUM_YOLANDA_STYLE, transform: "translateX(30px)" }}>COP al mes</p>
+                      <p className="mt-3 text-xs leading-5 text-[#e2d4af]">Los niveles superiores se habilitan con más contenido Premium publicado.</p>
                     </aside>
                   </div>
                   <div className="mt-4 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#3e3e3e] bg-[#111] px-4 py-3">
@@ -1023,15 +1024,27 @@ export default function CreatorTeacherProfile({
               50% { background-position: 100% 50%; }
             }
             @keyframes creatorPremiumChromaGlow {
-              0%, 100% { box-shadow: 0 0 8px rgba(154,83,239,.24), 0 0 18px rgba(85,237,155,.13); }
-              50% { box-shadow: 0 0 15px rgba(154,83,239,.38), 0 0 28px rgba(85,237,155,.24); }
+              0%, 100% { box-shadow: 0 0 10px rgba(154,83,239,.28), 0 0 24px rgba(85,237,155,.17); }
+              50% { box-shadow: 0 0 18px rgba(154,83,239,.46), 0 0 36px rgba(85,237,155,.3); }
+            }
+            @keyframes creatorPremiumGoldGlow {
+              0%, 100% { box-shadow: 0 0 8px rgba(255,205,75,.26), 0 0 20px rgba(255,185,38,.14); }
+              50% { box-shadow: 0 0 15px rgba(255,211,77,.48), 0 0 30px rgba(255,185,38,.27); }
+            }
+            .creator-premium-admin-frame {
+              border: 2px solid transparent;
+              background:
+                radial-gradient(ellipse at 50% 0%,#201908 0%,#090909 48%,#050505 100%) padding-box,
+                linear-gradient(125deg,#9a53ef 0%,#55ed9b 30%,#f4d26d 52%,#55ed9b 75%,#9a53ef 100%) border-box;
+              background-size: 100% 100%, 260% 260%;
+              animation: creatorPremiumChromaShift 5s linear infinite, creatorPremiumChromaGlow 3.8s ease-in-out infinite;
             }
             .creator-premium-range-card {
               background:
                 linear-gradient(#050505,#050505) padding-box,
-                linear-gradient(125deg,#8b4be7 0%,#44df8b 48%,#7540d0 100%) border-box;
+                linear-gradient(125deg,#fff0a6 0%,#d5a52b 30%,#ffe28a 60%,#936a16 100%) border-box;
               border: 1.5px solid transparent;
-              animation: creatorPremiumChromaGlow 3.8s ease-in-out infinite;
+              animation: creatorPremiumGoldGlow 3.8s ease-in-out infinite;
             }
             .creator-premium-specialized-border {
               background-size: 100% 100%, 240% 240% !important;
@@ -1039,8 +1052,7 @@ export default function CreatorTeacherProfile({
             }
             .creator-premium-specialized-text,
             .creator-premium-specialized-price,
-            .creator-premium-catalog-price,
-            .creator-premium-range-glow {
+            .creator-premium-catalog-price {
               color: transparent !important;
               background-image: linear-gradient(100deg,#a65bfa 0%,#54efa1 48%,#a65bfa 100%);
               background-size: 220% auto;
@@ -1048,6 +1060,10 @@ export default function CreatorTeacherProfile({
               -webkit-background-clip: text;
               animation: creatorPremiumChromaShift 4s linear infinite;
               filter: drop-shadow(0 0 6px rgba(95,232,160,.4));
+            }
+            .creator-premium-range-glow {
+              color: #ffd34d !important;
+              text-shadow: 0 0 8px rgba(255,211,77,.58), 0 0 18px rgba(255,190,45,.34);
             }
           `}</style>
         </div>

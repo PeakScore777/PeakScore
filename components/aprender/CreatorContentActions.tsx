@@ -215,9 +215,11 @@ export default function CreatorContentActions({
         }
 
         if (revision === reactionRevisionRef.current) {
-          // The optimistic count is already correct for this write. The
-          // Realtime event reconciles remote changes without a second RPC here.
+          // A Realtime read may have started while this write was in flight.
+          // Invalidate it before refreshing from the committed database state.
+          engagementRefreshRequestRef.current += 1;
           setReactionPending(false);
+          void refreshEngagement().catch(() => undefined);
         }
       })
       .catch(async (actionError) => {
@@ -284,10 +286,10 @@ export default function CreatorContentActions({
     <>
       <style jsx>{`
         @keyframes ps-creator-count-arrive {
-          0% { transform: translateY(5px); opacity: 0; }
+          0% { transform: translateY(2px); opacity: 1; }
           100% { transform: translateY(0); opacity: 1; }
         }
-        .creator-count-arrive { animation: ps-creator-count-arrive 180ms ease-out both; }
+        .creator-count-arrive { animation: ps-creator-count-arrive 120ms ease-out both; }
         @media (prefers-reduced-motion: reduce) {
           .creator-count-arrive { animation: none !important; }
         }
@@ -416,19 +418,19 @@ export default function CreatorContentActions({
             <motion.span
               key={"like-icon-" + likeAnimationKey}
               className="creator-reaction-icon"
-              initial={likeAnimationKey > 0 && !prefersReducedMotion ? { scale: 0.08, opacity: 0 } : false}
+              initial={likeAnimationKey > 0 && !prefersReducedMotion ? { scale: 0.9, opacity: 1 } : false}
               animate={{
-                scale: likeAnimationKey > 0 && !prefersReducedMotion ? [1.18, 0.92, 1] : 1,
+                scale: likeAnimationKey > 0 && !prefersReducedMotion ? [1.08, 0.96, 1] : 1,
                 opacity: 1,
               }}
               transition={{
-                scale: { duration: 0.48, times: [0, 0.62, 1], ease: [0.2, 0.8, 0.25, 1] },
+                scale: { duration: 0.18, times: [0, 0.62, 1], ease: [0.2, 0.8, 0.25, 1] },
                 opacity: { duration: 0.16, ease: "easeOut" },
               }}
             >
               <ThumbsUp
                 className={
-                  "h-[18px] w-[18px] transition-[fill,stroke] duration-200 " +
+                  "h-[18px] w-[18px] transition-[fill,stroke] duration-75 " +
                   (reaction === "like"
                     ? "fill-[#1877F2] stroke-[#1877F2]"
                     : "fill-white stroke-[#171717]")
@@ -450,19 +452,19 @@ export default function CreatorContentActions({
             <motion.span
               key={"dislike-icon-" + dislikeAnimationKey}
               className="creator-reaction-icon"
-              initial={dislikeAnimationKey > 0 && !prefersReducedMotion ? { scale: 0.08, opacity: 0 } : false}
+              initial={dislikeAnimationKey > 0 && !prefersReducedMotion ? { scale: 0.9, opacity: 1 } : false}
               animate={{
-                scale: dislikeAnimationKey > 0 && !prefersReducedMotion ? [1.18, 0.92, 1] : 1,
+                scale: dislikeAnimationKey > 0 && !prefersReducedMotion ? [1.08, 0.96, 1] : 1,
                 opacity: 1,
               }}
               transition={{
-                scale: { duration: 0.48, times: [0, 0.62, 1], ease: [0.2, 0.8, 0.25, 1] },
+                scale: { duration: 0.18, times: [0, 0.62, 1], ease: [0.2, 0.8, 0.25, 1] },
                 opacity: { duration: 0.16, ease: "easeOut" },
               }}
             >
               <ThumbsDown
                 className={
-                  "h-[18px] w-[18px] transition-[fill,stroke] duration-200 " +
+                  "h-[18px] w-[18px] transition-[fill,stroke] duration-75 " +
                   (reaction === "dislike"
                     ? "fill-[#E53945] stroke-[#E53945]"
                     : "fill-white stroke-[#171717]")

@@ -90,6 +90,7 @@ export default function CreatorContentActions({
   const reactionRef = useRef<Reaction>(initialReaction);
   const reactionQueueRef = useRef<Promise<void>>(Promise.resolve());
   const reactionRevisionRef = useRef(0);
+  const engagementRefreshRequestRef = useRef(0);
   const [reactionPending, setReactionPending] = useState(false);
   const [likeAnimationKey, setLikeAnimationKey] = useState(0);
   const [dislikeAnimationKey, setDislikeAnimationKey] = useState(0);
@@ -108,10 +109,14 @@ export default function CreatorContentActions({
 
 
   const refreshEngagement = useCallback(async () => {
+    const requestId = ++engagementRefreshRequestRef.current;
     const { data, error: readError } = await supabase.rpc("get_creator_content_engagement", {
       p_content_id: contentId,
     });
     if (readError) throw readError;
+    // Multiple broadcast events and local writes can overlap. Ignore older
+    // reads so a stale response never rolls the visible reaction/count backward.
+    if (requestId !== engagementRefreshRequestRef.current) return;
     const row = Array.isArray(data) ? data[0] : data;
     if (!row) return;
     const currentReaction = (row.viewer_reaction ?? null) as Reaction;
@@ -163,6 +168,8 @@ export default function CreatorContentActions({
     const previous = reactionRef.current;
     const target: Reaction = previous === next ? null : next;
     const revision = ++reactionRevisionRef.current;
+    // Invalidate any engagement fetch that began before this user's latest tap.
+    engagementRefreshRequestRef.current += 1;
 
     // Update the interface immediately. Saving to Supabase happens in the background.
     reactionRef.current = target;
@@ -230,6 +237,7 @@ export default function CreatorContentActions({
     setFollowBusy(true);
     setError("");
     const nextFollowing = !following;
+    engagementRefreshRequestRef.current += 1;
     setFollowing(nextFollowing);
     if (followBurstTimerRef.current) clearTimeout(followBurstTimerRef.current);
     if (nextFollowing) {

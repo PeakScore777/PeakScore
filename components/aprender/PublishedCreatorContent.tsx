@@ -1243,7 +1243,6 @@ export default function PublishedCreatorContent({
                   creatorId={content.creatorId}
                   initialLikes={content.likeCount}
                   initialDislikes={content.dislikeCount}
-                  initialFollowers={content.followerCount}
                   initialReaction={content.viewerReaction}
                   initialFollowing={content.isFollowing}
                   isOwnContent={content.isOwnContent}

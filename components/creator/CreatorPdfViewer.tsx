@@ -354,14 +354,21 @@ function PdfPage({
   }
 
   function eraseAt(point: PdfPoint) {
+    const bounds = annotationCanvasRef.current?.getBoundingClientRect();
+    const visibleWidth = Math.max(1, bounds?.width ?? pageSize.width);
+    const visibleHeight = Math.max(1, bounds?.height ?? pageSize.height);
     const radiusPx = eraserSize / 2;
     const nearby = annotations
       .filter((annotation) => annotation.pageNumber === pageNumber)
-      .map((annotation) => ({
-        annotation,
-        distance: annotationDistancePx(point, annotation, pageSize.width, pageSize.height),
-      }))
-      .filter((entry) => entry.distance <= radiusPx + Math.max(0, entry.annotation.width / 2))
+      .map((annotation) => {
+        const visibleStrokeWidth = annotation.width * (visibleWidth / Math.max(1, pageSize.width));
+        return {
+          annotation,
+          distance: annotationDistancePx(point, annotation, visibleWidth, visibleHeight),
+          visibleStrokeWidth,
+        };
+      })
+      .filter((entry) => entry.distance <= radiusPx + Math.max(0, entry.visibleStrokeWidth / 2))
       .sort((a, b) => a.distance - b.distance)[0];
     if (nearby) onAnnotationErase(nearby.annotation.id);
   }

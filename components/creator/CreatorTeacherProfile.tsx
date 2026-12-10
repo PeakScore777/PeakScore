@@ -6,6 +6,7 @@ import { useCallback, useEffect, useRef, useState, type ChangeEvent, type Keyboa
 import { Check, FileText, LoaderCircle, Pencil, Play, Smile, X } from "lucide-react";
 import { supabase } from "@/lib/supabase/browser";
 import { withTimeout } from "@/lib/utils/with-timeout";
+import { playMeetingEventSound } from "@/lib/community/meeting-sounds";
 
 export type CreatorTeacherProfileData = {
   full_name: string | null;
@@ -930,7 +931,11 @@ export default function CreatorTeacherProfile({
                               aria-disabled={!available}
                               disabled={!available}
                               title={!available ? `Requiere al menos ${option.minimumItems} publicaciones Premium` : undefined}
-                              onClick={() => available && setPremiumPriceDraft(String(option.value))}
+                              onClick={() => {
+                                if (!available) return;
+                                void playMeetingEventSound("interface-click");
+                                setPremiumPriceDraft(String(option.value));
+                              }}
                               className={`creator-premium-tier-card relative flex min-h-[118px] flex-col items-center justify-center rounded-xl border border-transparent p-2 text-center transition ${
                                 selected
                                   ? "scale-[1.015]"

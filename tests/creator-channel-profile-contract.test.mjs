@@ -263,6 +263,10 @@ test("Administrar material usa la biblioteca de canal, no el Drive", () => {
   assert.ok(pdfThumbnail.includes("thumbnailCache"));
   assert.ok(pdfThumbnail.includes("Documento PDF"));
   assert.ok(materialLibrary.includes("freeMaterials"));
+  assert.ok(materialLibrary.includes('{freeMaterials.length > 0 && <MaterialCarousel label="Gratuitos" items={freeMaterials} />}'));
+  assert.ok(materialLibrary.includes('showHeading={freeMaterials.length === 0}'));
+  assert.ok(materialLibrary.includes('{premiumMaterials.length > 0 && <MaterialCarousel label="Premium" items={premiumMaterials} />}'));
+  assert.ok(materialLibrary.includes('showHeading={premiumMaterials.length === 0}'));
   assert.ok(materialLibrary.includes("Subir documentos"));
   assert.ok(materialLibrary.includes("peakscore:creator-materials-refresh"));
   assert.ok(materialLibrary.includes("{item.subject} · {item.material_type}"));

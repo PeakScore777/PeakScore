@@ -351,7 +351,7 @@ export default function CreatorChannelContent({ initialFilter = "all" }: { initi
                   </button>
                   <button type="button" onClick={() => openCreator("course")} className="inline-flex min-h-10 items-center gap-2 rounded-full bg-[#f1f3f1] px-4 text-xs font-bold text-[#202421] transition-colors hover:bg-white">
                     <Clapperboard className="h-4 w-4" strokeWidth={1.8} />
-                    Crear curso
+                    Añadir curso
                   </button>
                 </div>
               </header>
@@ -514,7 +514,7 @@ export default function CreatorChannelContent({ initialFilter = "all" }: { initi
                     ) : (
                       <div className="mt-4 flex flex-wrap justify-center gap-2">
                         <button type="button" onClick={() => openCreator("course")} className="inline-flex h-9 items-center gap-2 rounded-full bg-[#f1f3f1] px-4 text-xs font-bold text-[#202421] hover:bg-white">
-                          <Clapperboard className="h-3.5 w-3.5" /> Crear curso
+                          <Clapperboard className="h-3.5 w-3.5" /> Añadir curso
                         </button>
                         <button type="button" onClick={() => openCreator("material")} className="inline-flex h-9 items-center gap-2 rounded-full border border-[#414743] px-4 text-xs font-semibold text-white hover:bg-[#202421]">
                           <FileText className="h-3.5 w-3.5" /> Subir material

@@ -745,7 +745,7 @@ async function cacheGeneratedThumbnail(item: ChannelItem, posterBlob: Blob) {
   }
 }
 
-function CreatorChannelThumbnail({ item }: { item: ChannelItem }) {
+function CreatorChannelThumbnail({ item, canSeePremiumTitle = false }: { item: ChannelItem; canSeePremiumTitle?: boolean }) {
   const containerRef = useRef<HTMLDivElement>(null);
   const [primaryFailed, setPrimaryFailed] = useState(!item.thumbnail_url);
   const [fallbackFailed, setFallbackFailed] = useState(false);
@@ -870,7 +870,7 @@ function CreatorChannelThumbnail({ item }: { item: ChannelItem }) {
     <div
       ref={containerRef}
       role="group"
-      aria-label={item.subject + ": " + item.title}
+      aria-label={item.access_type === "premium" && !canSeePremiumTitle ? "Vista previa Premium de " + item.subject : item.subject + ": " + item.title}
       className="group/thumbnail relative aspect-video overflow-hidden rounded-[18px] bg-[#111111]"
     >
       {displayedImageUrl ? (
@@ -903,18 +903,20 @@ function CreatorChannelThumbnail({ item }: { item: ChannelItem }) {
       />
       {item.access_type === "premium" && (
         <div className="pointer-events-none absolute inset-0 flex items-center justify-center bg-black/10">
-          <span className="ps-creator-premium-chroma relative z-10 px-3 text-center text-[clamp(16px,2.1vw,25px)] font-black italic uppercase leading-none tracking-[.14em] drop-shadow-[0_2px_16px_rgba(0,0,0,.95)]">
-            PREMIUM
+          <span className="ps-creator-premium-card-word relative z-10 px-3 text-center text-[clamp(23px,2.8vw,34px)] uppercase leading-none" aria-label="PREMIUM">
+            {"PREMIUM".split("").map((letter, index) => <span key={index}>{letter}</span>)}
           </span>
         </div>
       )}
       <div className="pointer-events-none absolute inset-x-0 bottom-0 p-2.5 pb-5 text-white sm:p-3 sm:pb-6">
-        <p className="text-[9px] font-bold uppercase tracking-[.12em] text-white/80 sm:text-[10px]">
+        <p className={item.access_type === "premium" ? "ps-creator-premium-card-subject" : "text-[9px] font-bold uppercase tracking-[.12em] text-white/80 sm:text-[10px]"}>
           {item.subject}
         </p>
-        <p className="mt-0.5 line-clamp-2 text-[12px] font-extrabold leading-snug text-white sm:text-[13px]">
-          {item.title}
-        </p>
+        {(item.access_type !== "premium" || canSeePremiumTitle) && (
+          <p className="mt-0.5 line-clamp-2 text-[12px] font-extrabold leading-snug text-white sm:text-[13px]">
+            {item.title}
+          </p>
+        )}
       </div>
     </div>
   );
@@ -925,6 +927,7 @@ async function fetchCreatorChannelVideos(
   ownerId: string,
   accessType: CreatorContentAccess,
   page: number,
+  includePremiumTitle = false,
 ): Promise<{
   items: ChannelItem[];
   total: number;
@@ -934,7 +937,11 @@ async function fetchCreatorChannelVideos(
   const offset = Math.max(0, page - 1) * ITEMS_PER_CAROUSEL_PAGE;
   const { data: rows, error } = await supabase
     .from("creator_contents")
-    .select("id,title,description,content_type,subject,created_at,published_at,access_type,premium_preview_path")
+    .select(
+      accessType === "premium" && !includePremiumTitle
+        ? "id,subject,content_type,created_at,published_at,access_type,premium_preview_path"
+        : "id,title,description,content_type,subject,created_at,published_at,access_type,premium_preview_path",
+    )
     .eq("owner_id", ownerId)
     .eq("publication_status", "published")
     .eq("visibility", "public")
@@ -962,6 +969,8 @@ async function fetchCreatorChannelVideos(
   if (accessType === "premium") {
     const items: ChannelItem[] = currentRows.map((row) => ({
       ...row,
+      title: includePremiumTitle ? (row as { title?: string }).title ?? "" : "",
+      description: includePremiumTitle ? (row as { description?: string | null }).description ?? null : null,
       content_type: "course",
       access_type: "premium",
       thumbnail_url: null,
@@ -1280,7 +1289,7 @@ export default function CreatorChannelVideos({
     if (!ownerId) return;
 
     let cancelled = false;
-    void fetchCreatorChannelVideos(ownerId, "premium", premiumContentPage)
+    void fetchCreatorChannelVideos(ownerId, "premium", premiumContentPage, managementMode)
       .then((result) => {
         if (cancelled) return;
         setPremiumItems((current) => premiumContentPage > 1 ? [...current, ...result.items.filter((item) => !current.some((existing) => existing.id === item.id))] : result.items);
@@ -1308,7 +1317,7 @@ export default function CreatorChannelVideos({
     return () => {
       cancelled = true;
     };
-  }, [ownerId, premiumContentPage]);
+  }, [ownerId, premiumContentPage, managementMode]);
 
   useEffect(() => {
     if (!ownerId) return;
@@ -1668,8 +1677,46 @@ export default function CreatorChannelVideos({
           -webkit-text-fill-color: transparent;
           animation: ps-creator-premium-chroma-shift 6s linear infinite;
         }
+        @keyframes ps-creator-premium-card-chroma {
+          0% { filter: hue-rotate(0deg) saturate(1.08); }
+          100% { filter: hue-rotate(360deg) saturate(1.08); }
+        }
+        .ps-creator-premium-card-word {
+          display: inline-flex;
+          align-items: center;
+          gap: .015em;
+          font-family: var(--font-name-jellybean), system-ui, sans-serif;
+          font-weight: 400;
+          letter-spacing: .015em;
+          -webkit-text-stroke: .45px rgba(255,255,255,.28);
+          filter: drop-shadow(0 3px 0 rgba(18,10,24,.72)) drop-shadow(0 7px 12px rgba(0,0,0,.62));
+          animation: ps-creator-premium-card-chroma 8s linear infinite;
+        }
+        .ps-creator-premium-card-word > span {
+          display: inline-block;
+          color: #ff9858;
+          text-shadow: 0 2px 0 rgba(70,24,42,.52), 0 0 9px rgba(255,140,180,.24);
+        }
+        .ps-creator-premium-card-word > span:nth-child(2) { color: #ff5fb7; }
+        .ps-creator-premium-card-word > span:nth-child(3) { color: #9a75f3; }
+        .ps-creator-premium-card-word > span:nth-child(4) { color: #ff994a; }
+        .ps-creator-premium-card-word > span:nth-child(5) { color: #f15bc3; }
+        .ps-creator-premium-card-word > span:nth-child(6) { color: #7779ee; }
+        .ps-creator-premium-card-word > span:nth-child(7) { color: #ff865d; }
+        .ps-creator-premium-card-subject {
+          color: #fff2fb;
+          font-family: var(--font-silkscreen), monospace;
+          font-size: clamp(8px, .76vw, 11px);
+          font-weight: 700;
+          line-height: 1.45;
+          letter-spacing: .035em;
+          text-transform: uppercase;
+          -webkit-text-stroke: .42px #ed78bd;
+          text-shadow: 1px 1px 0 #642650, 2px 2px 0 rgba(0,0,0,.78);
+        }
         @media (prefers-reduced-motion: reduce) {
-          .ps-creator-premium-chroma { animation: none !important; }
+          .ps-creator-premium-chroma,
+          .ps-creator-premium-card-word { animation: none !important; }
         }
       `}</style>
       <div className="border-b border-[#303030]">
@@ -1896,8 +1943,8 @@ export default function CreatorChannelVideos({
                       }}
                     >
                       {visiblePremiumItems.map((item) => (
-                        <div key={item.id} aria-label={"Video Premium: " + item.title} className="block w-[calc((100%_-_12px)_/_2)] shrink-0 snap-start sm:w-[calc((100%_-_24px)_/_3)] lg:w-[calc((100%_-_36px)_/_4)] xl:w-[calc((100%_-_48px)_/_5)]">
-                          <CreatorChannelThumbnail item={item} />
+                        <div key={item.id} aria-label={managementMode ? "Video Premium: " + item.title : "Vista previa Premium de " + item.subject} className="block w-[calc((100%_-_12px)_/_2)] shrink-0 snap-start sm:w-[calc((100%_-_24px)_/_3)] lg:w-[calc((100%_-_36px)_/_4)] xl:w-[calc((100%_-_48px)_/_5)]">
+                          <CreatorChannelThumbnail item={item} canSeePremiumTitle={managementMode} />
                         </div>
                       ))}
                       {premiumContentPageLoading && Array.from({

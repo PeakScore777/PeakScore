@@ -134,7 +134,9 @@ testCase("YouTube-style scheduling uses a compact date calendar, direct time inp
   assert.ok(wizard.includes("addDaysToDateInput(formatDateInputInTimeZone(new Date()), 1)"));
   assert.ok(wizard.includes('const [scheduledTime, setScheduledTime] = useState("00:00");'));
   assert.ok(wizard.includes('role="dialog" aria-label="Seleccionar fecha de publicación"'));
-  assert.ok(wizard.includes("buildCalendarMonth(new Date(calendarMonth.getFullYear(), calendarMonth.getMonth() + 1, 1))"));
+  assert.ok(wizard.includes("const visibleCalendarMonths = useMemo("));
+  assert.ok(wizard.includes("new Date(calendarMonth.getFullYear(), calendarMonth.getMonth() + 1, 1)"));
+  assert.ok(wizard.includes(".map(buildCalendarMonth)"));
   assert.ok(wizard.includes('id="creator-schedule-time"'));
   assert.ok(wizard.includes('type="time"'));
   assert.ok(wizard.includes('lang="es-CO"'));
@@ -168,8 +170,10 @@ testCase("Premium private saving leaves the content editable as a draft", () => 
   assert.match(creatorHome, /publication_status === "draft"/);
 });
 
-testCase("Premium pending review is not labelled as public in Creator Studio", () => {
-  assert.match(creatorHome, /item\.access_type === "premium" && item\.publication_status === "pending_review" \? "Revisión comercial"/);
+testCase("Premium videos publish without commercial review while pending materials remain visibly in review", () => {
+  assert.match(creatorHome, /case "pending_review": return "En revisión"/);
+  assert.match(wizard, /contentType === "course" \? "Publicar video Premium" : "Enviar a revisión"/);
+  assert.match(premiumProfileMigration, /when v_content\.content_type = 'course' and v_content\.access_type = 'premium' then 'published'/);
 });
 
 testCase("scheduled content is released by the Supabase database scheduler", () => {

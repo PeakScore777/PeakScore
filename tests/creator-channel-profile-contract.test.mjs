@@ -197,6 +197,12 @@ test("el canal muestra contenido y portadas reales de documentos del Drive en Ma
   assert.match(videos, /\/explorador\//);
   assert.match(videos, /\.eq\("access_type", accessType\)/);
   assert.match(videos, /function ChannelPublishedMaterialCard/);
+  assert.match(videos, /type ChannelPublishedMaterial = \{[\s\S]*?previewUrl: string \| null/);
+  assert.equal((videos.match(/\.select\("content_id,object_path,original_filename,mime_type,created_at"\)/g) ?? []).length, 2);
+  assert.equal((videos.match(/createCreatorPdfPreviewUrls\(assets \?\? \[\]\)/g) ?? []).length, 2);
+  assert.match(videos, /createSignedUrls\(paths, 60 \* 60\)/);
+  assert.match(videos, /createSignedUrl\(path, 60 \* 60\)/);
+  assert.match(videos, /<CreatorPdfThumbnail[\s\S]*?url=\{item\.previewUrl\}/);
   assert.match(videos, /\.eq\("content_type", "material"\)/);
   assert.match(videos, /\.select\("id,folder_id,original_filename,mime_type,created_at,access_policy"/);
   assert.match(videos, /\.in\("access_policy", \["all_students", "paid_students"\]\)/);

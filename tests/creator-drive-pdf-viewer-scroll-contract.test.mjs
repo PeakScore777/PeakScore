@@ -66,7 +66,9 @@ test("el lápiz, resaltador amarillo y borrador viven centrados junto a la naveg
   assert.match(viewer, /min=\{4\} max=\{36\} step=\{2\}/);
   assert.match(viewer, /const \[eraserSize, setEraserSize\] = useState\(8\)/);
   assert.match(viewer, /const radiusPx = eraserSize \/ 2/);
-  assert.match(viewer, /annotationDistancePx\(point, annotation, pageSize\.width, pageSize\.height\)/);
+  assert.match(viewer, /annotationCanvasRef\.current\?\.getBoundingClientRect\(\)/);
+  assert.match(viewer, /annotationDistancePx\(point, annotation, visibleWidth, visibleHeight\)/);
+  assert.match(viewer, /visibleStrokeWidth = annotation\.width \* \(visibleWidth \/ Math\.max\(1, pageSize\.width\)\)/);
   assert.match(viewer, /distanceToSegmentPx/);
   assert.match(viewer, /setActiveTool\("move"\)/);
 });

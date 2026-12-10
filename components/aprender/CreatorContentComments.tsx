@@ -247,6 +247,8 @@ export default function CreatorContentComments({
   const reactionStatsRef = useRef<Map<string, CommentReactionStats>>(new Map());
   const reactionQueuesRef = useRef<Map<string, Promise<void>>>(new Map());
   const reactionRevisionsRef = useRef<Map<string, number>>(new Map());
+  const reactionRefreshRequestRef = useRef(0);
+  const commentIdsRef = useRef<string[]>([]);
   const reactionAnimationTimersRef = useRef<Map<string, ReturnType<typeof setTimeout>>>(new Map());
   const menuRef = useRef<HTMLDivElement>(null);
 
@@ -262,6 +264,8 @@ export default function CreatorContentComments({
   }, []);
 
   const loadComments = useCallback(async (showLoading = true) => {
+    // A full comment reload supersedes any reaction-only refresh in flight.
+    reactionRefreshRequestRef.current += 1;
     if (showLoading) setLoading(true);
     setError("");
 
@@ -291,6 +295,7 @@ export default function CreatorContentComments({
     }
 
     const rows = (data ?? []) as CommentRow[];
+    commentIdsRef.current = rows.map((comment) => comment.id);
     setComments(rows);
     if (!countError && nextCount !== null) setCommentCount(nextCount);
 
@@ -298,6 +303,7 @@ export default function CreatorContentComments({
     const accountIds = Array.from(new Set([...rows.map((comment) => comment.user_id), viewerId].filter(Boolean)));
 
     if (accountIds.length === 0) {
+      commentIdsRef.current = [];
       setNames(new Map());
       setHandles(new Map());
       setAvatarUrls(new Map());
@@ -384,6 +390,39 @@ export default function CreatorContentComments({
     if (showLoading) setLoading(false);
   }, [contentId]);
 
+  const refreshCommentReactionStats = useCallback(async () => {
+    const ids = commentIdsRef.current;
+    if (ids.length === 0) return;
+
+    const requestId = ++reactionRefreshRequestRef.current;
+    const revisionsAtStart = new Map(
+      ids.map((id) => [id, reactionRevisionsRef.current.get(id) ?? 0]),
+    );
+    const { data, error: refreshError } = await supabase.rpc(
+      "get_creator_content_comment_reaction_stats",
+      { p_comment_ids: ids },
+    );
+
+    if (refreshError) {
+      console.warn("[CreatorContentComments] Could not refresh reaction counts.", refreshError);
+      return;
+    }
+    if (requestId !== reactionRefreshRequestRef.current) return;
+
+    // Only merge server counts for comments that were not tapped again while
+    // this request was in flight. This keeps the UI responsive during rapid taps.
+    const nextStats = new Map(reactionStatsRef.current);
+    ((data ?? []) as Array<CommentReactionRpcRow & { comment_id: string }>).forEach((row) => {
+      const revisionAtStart = revisionsAtStart.get(row.comment_id);
+      const currentRevision = reactionRevisionsRef.current.get(row.comment_id) ?? 0;
+      if (revisionAtStart === undefined || currentRevision !== revisionAtStart) return;
+      nextStats.set(row.comment_id, normalizeReactionRow(row));
+    });
+
+    reactionStatsRef.current = nextStats;
+    setReactionStats(nextStats);
+  }, []);
+
   useEffect(() => {
     void loadComments();
   }, [loadComments]);
@@ -397,7 +436,9 @@ export default function CreatorContentComments({
       channel = supabase
         .channel("creator-content-comments:" + contentId, { config: { private: true } })
         .on("broadcast", { event: "comments_updated" }, () => {
-          void loadComments(false);
+          // Reaction broadcasts only need the compact stats RPC. Reloading
+          // comments, profiles and signed avatars on every tap caused lag.
+          void refreshCommentReactionStats();
         })
         .subscribe();
     }).catch((realtimeError) => {
@@ -408,7 +449,7 @@ export default function CreatorContentComments({
       disposed = true;
       if (channel) void supabase.removeChannel(channel);
     };
-  }, [contentId, loadComments]);
+  }, [contentId, refreshCommentReactionStats]);
 
   useEffect(() => () => {
     reactionAnimationTimersRef.current.forEach((timer) => clearTimeout(timer));

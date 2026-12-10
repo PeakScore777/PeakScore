@@ -1066,7 +1066,7 @@ function ChannelPublishedMaterialCard({ item }: { item: ChannelPublishedMaterial
           </span>
         </span>
         <span
-          className="inline-flex min-w-[38px] shrink-0 items-center justify-center gap-1 rounded-md border border-[#343434] bg-[#191919] px-1.5 py-1 text-[10px] font-semibold tabular-nums text-[#c5cbc5]"
+          className="inline-flex min-w-[38px] shrink-0 items-center justify-center gap-1 text-[10px] font-semibold tabular-nums text-[#c5cbc5]"
           title={viewCount + " vistas verificadas"}
           aria-label={viewCount + " vistas"}
         >

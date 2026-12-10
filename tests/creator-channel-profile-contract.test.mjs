@@ -14,6 +14,7 @@ const managerPage = read("../app/profesor/contenido/page.tsx");
 const drive = read("../components/creator/CreatorDrive.tsx");
 const wizard = read("../components/creator/CreatorCourseWizard.tsx");
 const studioFrame = read("../components/creator/CreatorStudioFrame.tsx");
+const documentMigration = read("../supabase/migrations/20261209200000_creator_document_materials.sql");
 
 test("Creator abre en formato de canal con banner, avatar, nombre y descripción editables", () => {
   assert.match(page, /CreatorChannelPage/);
@@ -205,6 +206,12 @@ test("la subida de documentos tiene etapas propias y solo pide título y materia
   assert.ok(wizard.includes('documentMode ? "Acceso" : "Acceso para estudiantes"'));
   assert.ok(wizard.includes('documentMode ? publicationTiming === "scheduled" ? "Programar documento" : "Publicar documento"'));
   assert.ok(wizard.includes('documentMode ? "Programar disponibilidad para estudiantes"'));
+  assert.ok(wizard.includes('description: documentMode ? "" : description.trim()'));
+  assert.ok(wizard.includes('documentMode ? "Documento" : materialType'));
+  assert.ok(wizard.includes('material_topic: contentType === "material" && !documentMode ? materialFocus.trim() : null'));
+  assert.ok(documentMigration.includes("material_type = 'Documento'"));
+  assert.ok(documentMigration.includes("description = ''"));
+  assert.ok(documentMigration.includes("material_topic is null"));
   assert.ok(wizard.includes("scheduled_at: access === \"free\" && publicationTiming === \"scheduled\" ? scheduledAtIso : null"));
 });
 

@@ -224,7 +224,7 @@ test("los botones administran vídeos y material desde la lista de publicaciones
   assert.match(managerPage, /key=\{tipo \?\? "all"\}/);
   assert.doesNotMatch(drive, /<h2[^>]*>Biblioteca de documentos<\/h2>/);
   assert.doesNotMatch(channel, /CreatorDrive/);
-  assert.match(manager, /filter === "material" && \([\s\S]*?<CreatorChannelVideos/);
+  assert.match(manager, /filter === "material" && \\([\\s\\S]*?<CreatorChannelMaterialLibrary/);
   assert.match(manager, /filter !== "material" && \([\s\S]*?FILTERS\.map/);
   assert.match(manager, /filter !== "material" && loadError/);
   assert.doesNotMatch(manager, /filter === "material" \? "mt-6 border-t/);
@@ -245,7 +245,7 @@ test("los botones administran vídeos y material desde la lista de publicaciones
   assert.match(profile, /group-hover\/banner:opacity-100/);
   assert.match(profile, /Opciones del banner/);
   assert.match(manager, /filter !== "material" && \([\s\S]*?Contenido del canal/);
-  assert.match(manager, /filter === "material" && \([\s\S]*?<CreatorChannelVideos/);
+  assert.match(manager, /filter === "material" && \\([\\s\\S]*?<CreatorChannelMaterialLibrary/);
   assert.match(manager, /if \(initialFilter === "material"\)/);
   assert.match(manager, /if \(initialFilter === "material"\) \{\s*return \([\s\S]*?<CreatorChannelVideos[\s\S]*?initialMode="material"[\s\S]*?managementMode[\s\S]*?onUploadDocument=\{\(\) => openCreator\("document"\)\}/);
   assert.match(manager, /className="mt-7 border-b border-\[#343937\]"/);

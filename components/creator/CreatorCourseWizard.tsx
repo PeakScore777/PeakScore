@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { createPortal } from "react-dom";
 import * as tus from "tus-js-client";
 import { useEffect, useMemo, useState, useRef, type ChangeEvent, type CSSProperties } from "react";
 import { supabase } from "@/lib/supabase/browser";
@@ -42,29 +43,67 @@ type CreatorSubjectDropdownProps = {
 
 function CreatorSubjectDropdown({ id, value, options, onChange, disabled = false }: CreatorSubjectDropdownProps) {
   const [open, setOpen] = useState(false);
+  const [menuPosition, setMenuPosition] = useState<{ top: number; left: number; width: number; maxHeight: number } | null>(null);
   const rootRef = useRef<HTMLDivElement | null>(null);
-  const selectedIndex = Math.max(0, options.indexOf(value));
+  const menuRef = useRef<HTMLDivElement | null>(null);
+  const availableOptions = options.filter((option) => option !== value);
+
+  const focusOption = (index: number) => {
+    const optionsList = menuRef.current?.querySelectorAll<HTMLButtonElement>('[role="option"]');
+    optionsList?.[Math.min(availableOptions.length - 1, Math.max(0, index))]?.focus();
+  };
+
+  const showMenu = () => {
+    if (disabled || availableOptions.length === 0) return;
+    const trigger = rootRef.current?.querySelector<HTMLButtonElement>("button");
+    if (!trigger) return;
+
+    const rect = trigger.getBoundingClientRect();
+    const viewportPadding = 12;
+    const estimatedHeight = Math.min(availableOptions.length * 44 + 12, Math.floor(window.innerHeight * 0.45));
+    const spaceBelow = window.innerHeight - rect.bottom - viewportPadding;
+    const spaceAbove = rect.top - viewportPadding;
+    const placeBelow = spaceBelow >= estimatedHeight || spaceBelow >= spaceAbove;
+    const maxHeight = Math.max(120, Math.min(estimatedHeight, placeBelow ? spaceBelow : spaceAbove));
+    const top = placeBelow
+      ? Math.min(rect.bottom + 8, window.innerHeight - maxHeight - viewportPadding)
+      : Math.max(viewportPadding, rect.top - maxHeight - 8);
+
+    setMenuPosition({
+      top,
+      left: Math.max(viewportPadding, Math.min(rect.left, window.innerWidth - rect.width - viewportPadding)),
+      width: rect.width,
+      maxHeight,
+    });
+    setOpen(true);
+    window.requestAnimationFrame(() => focusOption(0));
+  };
 
   useEffect(() => {
     if (!open) return;
     const closeOnOutside = (event: PointerEvent) => {
-      if (event.target instanceof Node && !rootRef.current?.contains(event.target)) setOpen(false);
+      if (!(event.target instanceof Node)) return;
+      if (rootRef.current?.contains(event.target) || menuRef.current?.contains(event.target)) return;
+      setOpen(false);
     };
     const closeOnEscape = (event: KeyboardEvent) => {
-      if (event.key === "Escape") setOpen(false);
+      if (event.key === "Escape") {
+        setOpen(false);
+        rootRef.current?.querySelector<HTMLButtonElement>("button")?.focus();
+      }
     };
+    const closeOnViewportChange = () => setOpen(false);
     document.addEventListener("pointerdown", closeOnOutside);
     document.addEventListener("keydown", closeOnEscape);
+    document.addEventListener("scroll", closeOnViewportChange, true);
+    window.addEventListener("resize", closeOnViewportChange);
     return () => {
       document.removeEventListener("pointerdown", closeOnOutside);
       document.removeEventListener("keydown", closeOnEscape);
+      document.removeEventListener("scroll", closeOnViewportChange, true);
+      window.removeEventListener("resize", closeOnViewportChange);
     };
   }, [open]);
-
-  const focusOption = (index: number) => {
-    const optionsList = rootRef.current?.querySelectorAll<HTMLButtonElement>('[role="option"]');
-    optionsList?.[Math.min(options.length - 1, Math.max(0, index))]?.focus();
-  };
 
   return (
     <div ref={rootRef} className="relative mt-2">
@@ -75,12 +114,14 @@ function CreatorSubjectDropdown({ id, value, options, onChange, disabled = false
         aria-expanded={open}
         aria-controls={id + "-options"}
         disabled={disabled}
-        onClick={() => setOpen((current) => !current)}
+        onClick={() => {
+          if (open) setOpen(false);
+          else showMenu();
+        }}
         onKeyDown={(event) => {
           if (event.key === "ArrowDown" || event.key === "Enter" || event.key === " ") {
             event.preventDefault();
-            setOpen(true);
-            window.requestAnimationFrame(() => focusOption(selectedIndex));
+            if (!open) showMenu();
           }
         }}
         className={"group flex h-[50px] w-full items-center justify-between gap-3 rounded-xl border px-4 text-left text-sm font-semibold text-white outline-none transition-all duration-200 focus-visible:ring-2 focus-visible:ring-white/35 disabled:cursor-not-allowed disabled:opacity-50 " + (open ? "border-[#555555] bg-[#171717] shadow-[0_0_0_3px_rgba(255,255,255,.06)]" : "border-[#353535] bg-[#111111] hover:border-[#555555] hover:bg-[#191919]")}
@@ -89,22 +130,29 @@ function CreatorSubjectDropdown({ id, value, options, onChange, disabled = false
         <ChevronDown className={"h-4 w-4 shrink-0 text-[#aaaaaa] transition-transform duration-200 " + (open ? "rotate-180 text-white" : "group-hover:text-white")} />
       </button>
 
-      {open && (
+      {open && menuPosition && typeof document !== "undefined" && createPortal(
         <div
+          ref={menuRef}
           id={id + "-options"}
           role="listbox"
           aria-label="Selecciona una materia"
-          aria-activedescendant={id + "-option-" + selectedIndex}
+          style={{
+            position: "fixed",
+            top: menuPosition.top,
+            left: menuPosition.left,
+            width: menuPosition.width,
+            maxHeight: menuPosition.maxHeight,
+          }}
           onKeyDown={(event) => {
             if (event.key === "ArrowDown" || event.key === "ArrowUp") {
               event.preventDefault();
               const focusedValue = (document.activeElement as HTMLButtonElement | null)?.dataset.value;
-              const current = Math.max(0, options.indexOf(focusedValue || value));
-              const next = (current + (event.key === "ArrowDown" ? 1 : -1) + options.length) % options.length;
+              const current = Math.max(0, availableOptions.indexOf(focusedValue || ""));
+              const next = (current + (event.key === "ArrowDown" ? 1 : -1) + availableOptions.length) % availableOptions.length;
               focusOption(next);
             } else if (event.key === "Home" || event.key === "End") {
               event.preventDefault();
-              focusOption(event.key === "Home" ? 0 : options.length - 1);
+              focusOption(event.key === "Home" ? 0 : availableOptions.length - 1);
             } else if (event.key === "Enter") {
               const focused = document.activeElement as HTMLButtonElement | null;
               const nextValue = focused?.dataset.value;
@@ -114,33 +162,27 @@ function CreatorSubjectDropdown({ id, value, options, onChange, disabled = false
               }
             }
           }}
-          className="absolute left-0 right-0 top-[calc(100%+8px)] z-[10030] overflow-hidden rounded-xl border border-[#383838] bg-[#080808] p-1.5 shadow-[0_18px_48px_rgba(0,0,0,.72)] ring-1 ring-white/[.04] animate-in fade-in slide-in-from-top-1 duration-150"
+          className="overflow-y-auto overscroll-contain rounded-xl border border-[#383838] bg-[#080808] p-1.5 shadow-[0_18px_48px_rgba(0,0,0,.82)] ring-1 ring-white/[.04] animate-in fade-in slide-in-from-top-1 duration-150"
         >
-          {options.map((option, index) => {
-            const selected = option === value;
-            return (
-              <button
-                key={option}
-                id={id + "-option-" + index}
-                type="button"
-                role="option"
-                aria-selected={selected}
-                data-value={option}
-                onClick={() => {
-                  onChange(option);
-                  setOpen(false);
-                }}
-                className={"flex min-h-[44px] w-full items-center justify-between gap-3 rounded-lg px-3 text-left text-[13px] font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-white/40 " + (selected ? "bg-[#292929] text-white" : "text-[#c8c8c8] hover:bg-[#1d1d1d] hover:text-white")}
-              >
-                <span className="flex min-w-0 items-center gap-3">
-                  <span className={"flex size-6 shrink-0 items-center justify-center rounded-md text-[10px] font-bold " + (selected ? "bg-white/[.09] text-white" : "bg-white/[.045] text-[#888888]")}>{String(index + 1).padStart(2, "0")}</span>
-                  <span className="truncate">{option}</span>
-                </span>
-                {selected && <Check className="h-4 w-4 shrink-0 text-white" strokeWidth={2.5} />}
-              </button>
-            );
-          })}
-        </div>
+          {availableOptions.map((option) => (
+            <button
+              key={option}
+              id={id + "-option-" + options.indexOf(option)}
+              type="button"
+              role="option"
+              aria-selected={false}
+              data-value={option}
+              onClick={() => {
+                onChange(option);
+                setOpen(false);
+              }}
+              className="flex min-h-[44px] w-full items-center rounded-lg px-3 text-left text-[13px] font-medium text-[#c8c8c8] transition-colors duration-150 hover:bg-[#1d1d1d] hover:text-white focus-visible:bg-[#1d1d1d] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-white/40"
+            >
+              <span className="truncate">{option}</span>
+            </button>
+          ))}
+        </div>,
+        document.body,
       )}
     </div>
   );

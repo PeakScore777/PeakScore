@@ -871,7 +871,7 @@ function CreatorChannelThumbnail({ item, canSeePremiumTitle = false }: { item: C
       ref={containerRef}
       role="group"
       aria-label={item.access_type === "premium" && !canSeePremiumTitle ? "Vista previa Premium de " + item.subject : item.subject + ": " + item.title}
-      className="group/thumbnail relative aspect-video overflow-hidden rounded-[18px] bg-[#111111]"
+      className={"group/thumbnail relative aspect-video overflow-hidden rounded-[18px] bg-[#111111]" + (item.access_type === "premium" ? " ps-creator-premium-card-frame" : "")}
     >
       {displayedImageUrl ? (
         <Image
@@ -903,8 +903,8 @@ function CreatorChannelThumbnail({ item, canSeePremiumTitle = false }: { item: C
       />
       {item.access_type === "premium" && (
         <div className="pointer-events-none absolute inset-0 flex items-center justify-center bg-black/10">
-          <span className="ps-creator-premium-card-word relative z-10 px-3 text-center text-[clamp(23px,2.8vw,34px)] uppercase leading-none" aria-label="PREMIUM">
-            {"PREMIUM".split("").map((letter, index) => <span key={index}>{letter}</span>)}
+          <span className="ps-creator-premium-chroma ps-creator-premium-card-word relative z-10 px-3 text-center text-[clamp(23px,2.8vw,34px)] uppercase leading-none" aria-label="PREMIUM">
+            PREMIUM
           </span>
         </div>
       )}
@@ -1706,33 +1706,35 @@ export default function CreatorChannelVideos({
           -webkit-text-fill-color: transparent;
           animation: ps-creator-premium-chroma-shift 6s linear infinite;
         }
-        @keyframes ps-creator-premium-card-chroma {
-          0% { filter: hue-rotate(0deg) saturate(1.08); }
-          100% { filter: hue-rotate(360deg) saturate(1.08); }
-        }
         .ps-creator-premium-card-word {
-          display: inline-flex;
-          align-items: center;
-          gap: .015em;
+          display: inline-block;
           font-family: var(--font-name-jellybean), system-ui, sans-serif;
           font-weight: 400;
           letter-spacing: .015em;
           -webkit-text-stroke: .45px rgba(255,255,255,.28);
           filter: drop-shadow(0 3px 0 rgba(18,10,24,.72)) drop-shadow(0 7px 12px rgba(0,0,0,.62));
-          animation: ps-creator-premium-card-chroma 8s linear infinite;
         }
-        .ps-creator-premium-card-word > span {
-          display: inline-block;
-          color: #ff9858;
-          text-shadow: 0 2px 0 rgba(70,24,42,.52), 0 0 9px rgba(255,140,180,.24);
+        @keyframes ps-creator-premium-border-chroma {
+          0% { background-position: 0% 50%; filter: hue-rotate(0deg); }
+          100% { background-position: 300% 50%; filter: hue-rotate(360deg); }
         }
-        .ps-creator-premium-card-word > span:nth-child(2) { color: #ff5fb7; }
-        .ps-creator-premium-card-word > span:nth-child(3) { color: #9a75f3; }
-        .ps-creator-premium-card-word > span:nth-child(4) { color: #ff994a; }
-        .ps-creator-premium-card-word > span:nth-child(5) { color: #f15bc3; }
-        .ps-creator-premium-card-word > span:nth-child(6) { color: #7779ee; }
-        .ps-creator-premium-card-word > span:nth-child(7) { color: #ff865d; }
+        .ps-creator-premium-card-frame::after {
+          content: "";
+          position: absolute;
+          z-index: 30;
+          inset: 0;
+          border: 2px solid transparent;
+          border-radius: inherit;
+          pointer-events: none;
+          background:
+            linear-gradient(transparent, transparent) padding-box,
+            linear-gradient(100deg, #e7c96f 0%, #f2f2f2 17%, #e878c4 34%, #7d8cff 51%, #56d8dd 68%, #b8e875 84%, #e7c96f 100%) border-box;
+          background-size: 100% 100%, 300% 100%;
+          animation: ps-creator-premium-border-chroma 6s linear infinite;
+        }
         .ps-creator-premium-card-subject {
+          position: relative;
+          top: 5px;
           color: #fff2fb;
           font-family: var(--font-silkscreen), monospace;
           font-size: clamp(8px, .76vw, 11px);
@@ -1745,7 +1747,8 @@ export default function CreatorChannelVideos({
         }
         @media (prefers-reduced-motion: reduce) {
           .ps-creator-premium-chroma,
-          .ps-creator-premium-card-word { animation: none !important; }
+          .ps-creator-premium-card-word,
+          .ps-creator-premium-card-frame::after { animation: none !important; }
         }
       `}</style>
       <div className="border-b border-[#303030]">

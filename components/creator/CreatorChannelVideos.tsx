@@ -1328,7 +1328,7 @@ export default function CreatorChannelVideos({
     void supabase.realtime.setAuth().then(() => {
       if (disposed) return;
       channel = supabase
-        .channel("creator-channel:" + ownerId, { config: { private: true } })
+        .channel("creator-channel-videos:" + ownerId, { config: { private: true } })
         .on("broadcast", { event: "channel_content_view_updated" }, (payload) => {
           const changedContentId = typeof payload?.content_id === "string" ? payload.content_id : "";
           if (!changedContentId) return;

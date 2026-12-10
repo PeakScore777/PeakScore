@@ -1246,7 +1246,7 @@ export default function CreatorCourseWizard({
             <div className="min-w-0 space-y-5">
               <div>
                 <label htmlFor="creator-content-title" className="text-xs font-semibold text-[#c8d0ca]">{contentType === "course" ? "Título (obligatorio)" : documentMode ? "Título del documento (obligatorio)" : "Título del material (obligatorio)"}</label>
-                <input id="creator-content-title" value={title} onChange={(event) => setTitle(event.target.value.slice(0, 100))} maxLength={100} placeholder={contentType === "course" ? "Añade un título para tu curso" : "Añade un título para tu material"} disabled={isSubmitting} aria-invalid={detailsValidationAttempted && !title.trim()} className={"mt-2 h-12 w-full rounded-lg border px-3.5 text-sm text-white outline-none transition focus:ring-2 focus:ring-white/10 " + (detailsValidationAttempted && !title.trim() ? "border-[#e15f5f] bg-[#242424] focus:border-[#f07878] focus:ring-white/10" : "border-[#4b4b4b] bg-[#242424] focus:border-[#a8a8a8]")} />
+                <input id="creator-content-title" value={title} onChange={(event) => setTitle(event.target.value.slice(0, 100))} maxLength={100} placeholder={contentType === "course" ? "Añade un título para tu curso" : documentMode ? "Añade un título para tu documento" : "Añade un título para tu material"} disabled={isSubmitting} aria-invalid={detailsValidationAttempted && !title.trim()} className={"mt-2 h-12 w-full rounded-lg border px-3.5 text-sm text-white outline-none transition focus:ring-2 focus:ring-white/10 " + (detailsValidationAttempted && !title.trim() ? "border-[#e15f5f] bg-[#242424] focus:border-[#f07878] focus:ring-white/10" : "border-[#4b4b4b] bg-[#242424] focus:border-[#a8a8a8]")} />
                 <p className="mt-1 text-right text-[10px] text-[#858585]">{title.length}/100</p>
               </div>
               {!documentMode && <div>
@@ -1510,7 +1510,7 @@ export default function CreatorCourseWizard({
               <section className="space-y-4">
                 <div>
                   <h3 className="text-[16px] font-bold text-[#f2f2f2]">{documentMode ? "Acceso" : "Acceso para estudiantes"}</h3>
-                  <p className="mt-1 text-xs leading-5 text-[#9d9d9d]">Define si tus estudiantes podrán consultar el documento gratis o con acceso Premium.</p>
+                  <p className="mt-1 text-xs leading-5 text-[#9d9d9d]">{documentMode ? "Define si tus estudiantes podrán consultar el documento gratis o con acceso Premium." : "Define si podrán entrar gratis o si el contenido será Premium."}</p>
                 </div>
 
                 <div role="radiogroup" aria-label="Acceso para estudiantes" className="mt-5 space-y-2.5">

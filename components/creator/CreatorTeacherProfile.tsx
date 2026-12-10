@@ -3,7 +3,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState, type ChangeEvent, type KeyboardEvent, type MouseEvent, type PointerEvent as ReactPointerEvent } from "react";
-import { Check, LoaderCircle, Pencil, Smile, X } from "lucide-react";
+import { Check, Crown, Eye, FileText, Gift, LoaderCircle, Pencil, Play, Smile, Tag, X } from "lucide-react";
 import { supabase } from "@/lib/supabase/browser";
 import { withTimeout } from "@/lib/utils/with-timeout";
 
@@ -28,6 +28,48 @@ export type CreatorTeacherStats = {
 
 type TeacherProfile = CreatorTeacherProfileData;
 type TeacherStats = CreatorTeacherStats;
+
+type PremiumAdminTab = "price" | "benefits" | "preview";
+type CreatorPremiumSummary = {
+  premiumVideoCount: number;
+  premiumMaterialCount: number;
+  materialBreakdown: Array<{ type: string; count: number }>;
+  subjects: string[];
+};
+
+const PREMIUM_PRICE_OPTIONS = [
+  { value: 4900, label: "Básico", detail: "Para empezar" },
+  { value: 7900, label: "Equilibrado", detail: "Catálogo en crecimiento" },
+  { value: 12900, label: "Completo", detail: "Videos y materiales variados" },
+  { value: 19900, label: "Especializado", detail: "Biblioteca extensa" },
+] as const;
+
+function formatCop(value: number) {
+  return new Intl.NumberFormat("es-CO", {
+    style: "currency",
+    currency: "COP",
+    maximumFractionDigits: 0,
+  }).format(value);
+}
+
+function getSuggestedPremiumPrice(videoCount: number, materialCount: number) {
+  const total = videoCount + materialCount;
+  if (total >= 25) return 19900;
+  if (total >= 12) return 12900;
+  if (total >= 5) return 7900;
+  return 4900;
+}
+
+function premiumMaterialLabel(type: string) {
+  switch (type) {
+    case "Guía de estudio": return "Guías de estudio";
+    case "Taller de ejercicios": return "Talleres de ejercicios";
+    case "Simulacro ICFES": return "Simulacros ICFES";
+    case "Resumen": return "Resúmenes";
+    case "Banco de preguntas": return "Bancos de preguntas";
+    default: return "Material de apoyo";
+  }
+}
 
 type AssetMenu = {
   kind: "avatar" | "banner";
@@ -81,9 +123,16 @@ export default function CreatorTeacherProfile({
   const [nameDraft, setNameDraft] = useState("");
   const [bioDraft, setBioDraft] = useState("");
   const [savingField, setSavingField] = useState<"name" | "bio" | null>(null);
-  const [editingPremiumPrice, setEditingPremiumPrice] = useState(false);
+  const [premiumAdminOpen, setPremiumAdminOpen] = useState(false);
+  const [premiumAdminTab, setPremiumAdminTab] = useState<PremiumAdminTab>("price");
   const [premiumPriceDraft, setPremiumPriceDraft] = useState(initialProfile?.creator_premium_monthly_price_cop?.toString() ?? "");
   const [savingPremiumPrice, setSavingPremiumPrice] = useState(false);
+  const [premiumSummary, setPremiumSummary] = useState<CreatorPremiumSummary>({
+    premiumVideoCount: 0,
+    premiumMaterialCount: 0,
+    materialBreakdown: [],
+    subjects: [],
+  });
   const [uploadingAsset, setUploadingAsset] = useState<"avatar" | "banner" | null>(null);
   const [deletingAsset, setDeletingAsset] = useState<"avatar" | "banner" | null>(null);
   const [assetMenu, setAssetMenu] = useState<AssetMenu | null>(null);
@@ -143,9 +192,11 @@ export default function CreatorTeacherProfile({
         const { data: claimsData, error: claimsError } = await supabase.auth.getClaims();
         if (claimsError || !claimsData?.claims?.sub) return;
 
-        const [statsResult, likesResult] = await Promise.all([
+        const userId = String(claimsData.claims.sub);
+        const [statsResult, likesResult, premiumResult] = await Promise.all([
           withTimeout(supabase.rpc("get_my_creator_dashboard_stats"), 2200, "La consulta de estadísticas tardó demasiado."),
           withTimeout(supabase.rpc("get_my_creator_likes_count"), 2200, "La consulta de me gusta tardó demasiado."),
+          withTimeout(supabase.rpc("get_creator_channel_premium_summary", { p_creator_id: userId }), 2200, "La consulta de contenido Premium tardó demasiado."),
         ]);
         if (cancelled) return;
 
@@ -166,6 +217,30 @@ export default function CreatorTeacherProfile({
             followers: Number(statsRow?.followers ?? current.followers),
             likes: likesResult.error ? current.likes : Number(likesResult.data ?? 0),
           }));
+        }
+
+        if (!premiumResult.error) {
+          const premiumRow = Array.isArray(premiumResult.data)
+            ? premiumResult.data[0] as {
+                premium_video_count?: number | string | null;
+                premium_material_count?: number | string | null;
+                premium_material_breakdown?: Array<{ type: string; count: number | string }> | null;
+                premium_subjects?: string[] | null;
+              } | undefined
+            : undefined;
+          setPremiumSummary({
+            premiumVideoCount: Number(premiumRow?.premium_video_count ?? 0),
+            premiumMaterialCount: Number(premiumRow?.premium_material_count ?? 0),
+            materialBreakdown: Array.isArray(premiumRow?.premium_material_breakdown)
+              ? premiumRow.premium_material_breakdown.map((item) => ({
+                  type: String(item.type ?? ""),
+                  count: Number(item.count ?? 0),
+                })).filter((item) => item.type && item.count > 0)
+              : [],
+            subjects: Array.isArray(premiumRow?.premium_subjects)
+              ? premiumRow.premium_subjects.filter((item): item is string => typeof item === "string" && item.length > 0)
+              : [],
+          });
         }
       } catch (loadError) {
         if (!cancelled) {
@@ -279,10 +354,14 @@ export default function CreatorTeacherProfile({
   async function savePremiumPrice() {
     if (!profile || savingPremiumPrice) return;
 
-    const rawValue = premiumPriceDraft.trim();
-    const nextPrice = rawValue === "" ? null : Number(rawValue);
-    if (nextPrice !== null && (!Number.isInteger(nextPrice) || nextPrice < 1000 || nextPrice > 500000)) {
-      setError("El precio mensual debe estar entre $1.000 y $500.000 COP.");
+    const nextPrice = Number(premiumPriceDraft);
+    const allowedPrice = PREMIUM_PRICE_OPTIONS.some((option) => option.value === nextPrice);
+    if (!allowedPrice) {
+      setError("Elige uno de los cuatro precios disponibles.");
+      return;
+    }
+    if (premiumSummary.premiumVideoCount + premiumSummary.premiumMaterialCount < 1) {
+      setError("Publica contenido Premium antes de activar el precio.");
       return;
     }
 
@@ -302,9 +381,17 @@ export default function CreatorTeacherProfile({
       ...current,
       creator_premium_monthly_price_cop: nextPrice,
     } : current);
-    setEditingPremiumPrice(false);
+    setPremiumAdminOpen(false);
     window.dispatchEvent(new Event("peakscore-profile-updated"));
     setSavingPremiumPrice(false);
+  }
+
+  function openPremiumAdmin() {
+    const suggested = getSuggestedPremiumPrice(premiumSummary.premiumVideoCount, premiumSummary.premiumMaterialCount);
+    setPremiumPriceDraft(String(creatorPremiumPrice ?? suggested));
+    setPremiumAdminTab("price");
+    setPremiumAdminOpen(true);
+    setError("");
   }
 
   function openAssetMenu(event: MouseEvent<HTMLElement>, kind: "avatar" | "banner") {
@@ -698,76 +785,195 @@ export default function CreatorTeacherProfile({
               Administrar material
             </Link>
           </div>
-          <section className="mt-4 max-w-[690px] rounded-2xl border border-[#594721] bg-[#14110b] p-4">
+          <section className="mt-4 max-w-[820px] rounded-2xl border border-[#594721] bg-[linear-gradient(120deg,#15120b,#0b0b0b)] p-4 shadow-[inset_0_0_22px_rgba(214,171,54,.04)]">
             <div className="flex flex-wrap items-center justify-between gap-3">
-              <div className="min-w-0">
-                <h2 className="text-sm font-extrabold text-[#f4dda0]">Precio Premium de tu canal</h2>
-                <p className="mt-1 text-xs leading-5 text-[#b8ad91]">
-                  Define el valor mensual que verán los estudiantes al consultar lo que desbloquea tu canal.
-                </p>
+              <div className="flex min-w-0 items-center gap-3">
+                <span className="flex size-10 shrink-0 items-center justify-center rounded-xl border border-[#9a782b] bg-[#211a0b] text-[#f5cc4d]">
+                  <Crown className="size-5" />
+                </span>
+                <div className="min-w-0">
+                  <h2 className="text-sm font-extrabold text-[#f4dda0]">Premium de tu canal</h2>
+                  <p className="mt-1 text-xs leading-5 text-[#b8ad91]">Precio, contenido incluido y vista del estudiante.</p>
+                </div>
               </div>
-              {!editingPremiumPrice && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setPremiumPriceDraft(creatorPremiumPrice?.toString() ?? "");
-                    setEditingPremiumPrice(true);
-                    setError("");
-                  }}
-                  className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full border border-[#80652c] px-4 text-xs font-bold text-[#f4dda0] transition hover:bg-[#3a2d12]"
-                >
-                  <Pencil className="h-3 w-3" />
-                  {creatorPremiumPrice === null ? "Configurar precio" : "Cambiar precio"}
-                </button>
-              )}
+              <span className="rounded-full border border-[#574a2e] bg-black/30 px-3 py-1 text-[10px] font-bold text-[#d7c79f]">
+                {creatorPremiumPrice === null ? "Sin configurar" : "Activo"}
+              </span>
             </div>
-            {editingPremiumPrice ? (
-              <div className="mt-3 flex flex-wrap items-end gap-2">
-                <label className="min-w-[180px] flex-1">
-                  <span className="mb-1 block text-[11px] font-semibold text-[#cbbd9a]">Precio mensual (COP)</span>
-                  <input
-                    type="number"
-                    min={1000}
-                    max={500000}
-                    step={500}
-                    value={premiumPriceDraft}
-                    onChange={(event) => setPremiumPriceDraft(event.target.value)}
-                    placeholder="Ej. 9900"
-                    aria-label="Precio mensual Premium en pesos colombianos"
-                    className="h-10 w-full rounded-lg border border-[#66542c] bg-[#090909] px-3 text-sm font-bold text-white outline-none focus:border-[#e8c45e]"
-                  />
-                </label>
-                <button
-                  type="button"
-                  onClick={() => void savePremiumPrice()}
-                  disabled={savingPremiumPrice}
-                  className="inline-flex h-10 items-center justify-center rounded-lg bg-white px-4 text-xs font-extrabold text-black disabled:opacity-50"
-                >
-                  {savingPremiumPrice ? <LoaderCircle className="h-4 w-4 animate-spin" /> : "Guardar"}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setPremiumPriceDraft(creatorPremiumPrice?.toString() ?? "");
-                    setEditingPremiumPrice(false);
-                  }}
-                  disabled={savingPremiumPrice}
-                  className="inline-flex h-10 items-center justify-center rounded-lg border border-[#665b43] px-4 text-xs font-bold text-[#d3c8ab] disabled:opacity-50"
-                >
-                  Cancelar
-                </button>
-                <p className="w-full text-[10px] text-[#93866a]">Puedes dejarlo vacío para quitar el precio configurado. Mínimo $1.000 y máximo $500.000 COP al mes.</p>
+            <div className="mt-4 grid gap-3 border-t border-[#4a402b] pt-3 sm:grid-cols-[1fr_1fr_1fr_auto] sm:items-center">
+              <div className="flex items-center gap-2">
+                <Play className="size-4 text-[#dca9ff]" />
+                <div>
+                  <p className="text-[10px] text-[#bdb4ca]">Videos Premium</p>
+                  <p className="text-sm font-extrabold text-white">{formatCount(premiumSummary.premiumVideoCount)}</p>
+                </div>
               </div>
-            ) : (
-              <p className="mt-2 text-lg font-black text-white">
-                {creatorPremiumPrice === null
-                  ? <span className="text-sm font-semibold text-[#b8ad91]">Aún no has configurado un precio mensual.</span>
-                  : new Intl.NumberFormat("es-CO", { style: "currency", currency: "COP", maximumFractionDigits: 0 }).format(creatorPremiumPrice) + " / mes"}
-              </p>
-            )}
+              <div className="flex items-center gap-2">
+                <FileText className="size-4 text-[#8ec6ff]" />
+                <div>
+                  <p className="text-[10px] text-[#bdb4ca]">Material Premium</p>
+                  <p className="text-sm font-extrabold text-white">{formatCount(premiumSummary.premiumMaterialCount)}</p>
+                </div>
+              </div>
+              <div>
+                <p className="text-[10px] text-[#bdb4ca]">Precio mensual</p>
+                <p className="text-sm font-extrabold text-white">{creatorPremiumPrice === null ? "Sin configurar" : formatCop(creatorPremiumPrice)}</p>
+              </div>
+              <button
+                type="button"
+                onClick={openPremiumAdmin}
+                className="inline-flex h-10 items-center justify-center gap-2 rounded-full border border-[#d3a82e] bg-[#211a0b] px-4 text-xs font-extrabold text-[#f5d36c] transition hover:bg-[#382a0b]"
+              >
+                <Crown className="size-4" />
+                Administrar Premium
+              </button>
+            </div>
           </section>
         </div>
       </div>
+
+      {premiumAdminOpen && (
+        <div
+          className="fixed inset-0 z-[1200] flex items-center justify-center overflow-y-auto bg-black/80 px-3 py-4 backdrop-blur-md sm:px-5"
+          role="presentation"
+          onClick={() => !savingPremiumPrice && setPremiumAdminOpen(false)}
+        >
+          <section
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="creator-premium-admin-title"
+            className="relative my-auto w-full max-w-[900px] overflow-hidden rounded-[24px] border-2 border-[#d7ae39] bg-[radial-gradient(ellipse_at_50%_0%,#201908_0%,#090909_48%,#050505_100%)] text-white shadow-[0_0_25px_rgba(255,196,40,.25),0_0_70px_rgba(255,174,0,.12)]"
+            onClick={(event) => event.stopPropagation()}
+          >
+            <header className="flex items-start justify-between gap-4 border-b border-[#4e4020] px-5 py-4 sm:px-6">
+              <div className="flex items-center gap-3">
+                <span className="flex size-10 items-center justify-center rounded-xl border border-[#9c792b] bg-[#211a0b] text-[#f4cb4e]">
+                  <Crown className="size-5" />
+                </span>
+                <div>
+                  <h2 id="creator-premium-admin-title" className="text-lg font-black sm:text-xl">Administrar Premium</h2>
+                  <p className="mt-1 text-xs text-[#b9b1a0]">Precio y contenido que recibe el estudiante.</p>
+                </div>
+              </div>
+              <button type="button" onClick={() => setPremiumAdminOpen(false)} disabled={savingPremiumPrice} aria-label="Cerrar Administrar Premium" className="inline-flex size-8 shrink-0 items-center justify-center text-white transition hover:text-[#ffd84d] disabled:opacity-40">
+                <X className="size-5" />
+              </button>
+            </header>
+
+            <div className="grid grid-cols-3 gap-1 border-b border-[#383124] px-4 py-3 sm:px-6">
+              {([
+                { id: "price", label: "Precio", Icon: Tag },
+                { id: "benefits", label: "Beneficios", Icon: Gift },
+                { id: "preview", label: "Vista previa", Icon: Eye },
+              ] as const).map(({ id, label, Icon }) => (
+                <button key={id} type="button" role="tab" aria-selected={premiumAdminTab === id} onClick={() => setPremiumAdminTab(id)} className={`inline-flex min-h-10 items-center justify-center gap-2 rounded-xl border px-2 text-xs font-bold transition sm:text-sm ${
+                  premiumAdminTab === id
+                    ? "border-[#e9bf3d] bg-[#30240c] text-[#ffdf75] shadow-[0_0_14px_rgba(255,194,40,.13)]"
+                    : "border-[#3b3b3b] bg-[#111] text-[#c5c5c5] hover:bg-white/[.05]"
+                }`}>
+                  <Icon className="size-4" />{label}
+                </button>
+              ))}
+            </div>
+
+            <div className="max-h-[min(66dvh,620px)] overflow-y-auto px-4 py-4 sm:px-6 sm:py-5">
+              {premiumAdminTab === "price" && (
+                <div>
+                  <div className="grid gap-4 md:grid-cols-[1fr_230px]">
+                    <div>
+                      <h3 className="text-sm font-extrabold">Precio mensual (COP)</h3>
+                      <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
+                        {PREMIUM_PRICE_OPTIONS.map((option) => {
+                          const selected = Number(premiumPriceDraft) === option.value;
+                          const recommended = getSuggestedPremiumPrice(premiumSummary.premiumVideoCount, premiumSummary.premiumMaterialCount) === option.value;
+                          return (
+                            <button key={option.value} type="button" aria-pressed={selected} onClick={() => setPremiumPriceDraft(String(option.value))} className={`relative flex min-h-[108px] flex-col items-center justify-center rounded-xl border p-2 text-center transition ${
+                              selected
+                                ? "border-[#f3cb43] bg-[#2a200b] shadow-[0_0_16px_rgba(255,193,30,.2)]"
+                                : "border-[#454545] bg-[#111] hover:border-[#9f813c]"
+                            }`}>
+                              {recommended && <span className="absolute -top-2 rounded-full bg-[#f5ca35] px-2 py-0.5 text-[9px] font-black text-black">Recomendado</span>}
+                              <span className="text-[10px] font-semibold text-[#b8b8b8]">{option.label}</span>
+                              <strong className="mt-1 text-lg font-black text-white">{formatCop(option.value)}</strong>
+                              <span className="mt-0.5 text-[9px] text-[#b5b5b5]">/ mes</span>
+                              <span className="mt-1 text-[9px] text-[#d9c88f]">{option.detail}</span>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                    <aside className="rounded-xl border border-[#725c25] bg-[#171207] p-4">
+                      <h3 className="text-xs font-bold text-[#f5d981]">Rango de PeakScore</h3>
+                      <p className="mt-2 text-xl font-black text-[#ffd54a]">$4.900 – $19.900</p>
+                      <p className="mt-1 text-[10px] text-[#bdb39a]">COP al mes</p>
+                      <p className="mt-3 border-t border-[#5a4922] pt-3 text-xs leading-5 text-[#d5cbb2]">Sugerido según la cantidad de videos y materiales Premium publicados.</p>
+                    </aside>
+                  </div>
+                  <div className="mt-4 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#3e3e3e] bg-[#111] px-4 py-3">
+                    <div>
+                      <p className="text-xs font-bold text-white">Tu catálogo Premium</p>
+                      <p className="mt-1 text-[10px] text-[#aaa]">{formatCount(premiumSummary.premiumVideoCount)} videos · {formatCount(premiumSummary.premiumMaterialCount)} materiales</p>
+                    </div>
+                    <p className="text-sm font-extrabold text-[#ffdc68]">
+                      {PREMIUM_PRICE_OPTIONS.some((option) => option.value === Number(premiumPriceDraft)) ? formatCop(Number(premiumPriceDraft)) + " / mes" : "Elige un precio"}
+                    </p>
+                  </div>
+                  {premiumSummary.premiumVideoCount + premiumSummary.premiumMaterialCount === 0 && <p className="mt-3 text-xs text-[#f0bb81]">Publica contenido Premium para activar el precio.</p>}
+                </div>
+              )}
+
+              {premiumAdminTab === "benefits" && (
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <section className="rounded-xl border border-[#9a46d5] bg-[#1b1025] p-4">
+                    <div className="flex items-center gap-2"><Play className="size-5 text-[#e5b5ff]" /><h3 className="text-sm font-bold">Videos y clases</h3></div>
+                    <p className="mt-2 text-3xl font-black text-white">{formatCount(premiumSummary.premiumVideoCount)}</p>
+                    <p className="text-xs text-[#d0bddc]">Videos Premium publicados en tu canal.</p>
+                    {premiumSummary.subjects.length > 0 && <p className="mt-3 border-t border-white/10 pt-3 text-xs text-[#e7d7f0]">Materias: {premiumSummary.subjects.join(", ")}</p>}
+                  </section>
+                  <section className="rounded-xl border border-[#397dff] bg-[#0b192e] p-4">
+                    <div className="flex items-center gap-2"><FileText className="size-5 text-[#a8d0ff]" /><h3 className="text-sm font-bold">Material descargable</h3></div>
+                    <p className="mt-2 text-3xl font-black text-white">{formatCount(premiumSummary.premiumMaterialCount)}</p>
+                    <p className="text-xs text-[#bfd7f2]">Materiales Premium con archivo publicado.</p>
+                    {premiumSummary.materialBreakdown.length > 0 && (
+                      <ul className="mt-3 space-y-1.5 border-t border-white/10 pt-3">
+                        {premiumSummary.materialBreakdown.map((item) => (
+                          <li key={item.type} className="flex items-center justify-between gap-3 text-xs text-[#e2edfb]"><span>{premiumMaterialLabel(item.type)}</span><strong>{formatCount(item.count)}</strong></li>
+                        ))}
+                      </ul>
+                    )}
+                  </section>
+                  <p className="text-xs leading-5 text-[#b8b8b8] sm:col-span-2">El estudiante paga para desbloquear los videos y materiales Premium publicados en este canal.</p>
+                </div>
+              )}
+
+              {premiumAdminTab === "preview" && (
+                <div className="mx-auto max-w-[560px] rounded-2xl border border-[#c79d35] bg-[radial-gradient(ellipse_at_50%_0%,#211a0b,#090909_55%)] p-5 shadow-[0_0_20px_rgba(255,193,30,.1)]">
+                  <p className="text-center text-[10px] font-bold uppercase tracking-[.18em] text-[#d4bb73]">Vista del estudiante</p>
+                  <h3 className="mt-3 text-center text-xl font-black">Premium de este canal</h3>
+                  <p className="mt-1 text-center text-xs text-[#aaa]">{displayName}</p>
+                  <div className="mt-5 grid grid-cols-2 gap-3">
+                    <div className="rounded-xl border border-[#9a46d5] bg-[#1b1025] p-3 text-center"><Play className="mx-auto size-5 text-[#e5b5ff]" /><strong className="mt-2 block text-2xl">{formatCount(premiumSummary.premiumVideoCount)}</strong><span className="text-[10px] text-[#cdb8db]">Videos Premium</span></div>
+                    <div className="rounded-xl border border-[#397dff] bg-[#0b192e] p-3 text-center"><FileText className="mx-auto size-5 text-[#a8d0ff]" /><strong className="mt-2 block text-2xl">{formatCount(premiumSummary.premiumMaterialCount)}</strong><span className="text-[10px] text-[#bfd7f2]">Material Premium</span></div>
+                  </div>
+                  <div className="mt-4 rounded-xl border border-[#8d6c24] bg-[#1b1609] px-4 py-3 text-center">
+                    <span className="text-xs text-[#c8b98f]">Precio mensual</span>
+                    <strong className="mt-1 block text-3xl font-black text-[#ffd34d]">{PREMIUM_PRICE_OPTIONS.some((option) => option.value === Number(premiumPriceDraft)) ? formatCop(Number(premiumPriceDraft)) : "Sin configurar"}</strong>
+                    <span className="text-xs text-[#c8b98f]">COP / mes</span>
+                  </div>
+                  <p className="mt-4 text-center text-xs text-[#aaa]">Incluye el contenido Premium publicado en este canal.</p>
+                </div>
+              )}
+            </div>
+
+            <footer className="flex flex-wrap items-center justify-end gap-2 border-t border-[#4e4020] bg-black/30 px-4 py-3 sm:px-6">
+              <button type="button" onClick={() => setPremiumAdminOpen(false)} disabled={savingPremiumPrice} className="inline-flex h-10 items-center justify-center rounded-full border border-[#4c4c4c] px-5 text-xs font-bold text-[#dedede] transition hover:bg-white/[.06] disabled:opacity-40">Cancelar</button>
+              <button type="button" onClick={() => void savePremiumPrice()} disabled={savingPremiumPrice || premiumSummary.premiumVideoCount + premiumSummary.premiumMaterialCount < 1 || !PREMIUM_PRICE_OPTIONS.some((option) => option.value === Number(premiumPriceDraft))} className="inline-flex h-10 min-w-[150px] items-center justify-center gap-2 rounded-full bg-[#ffd43b] px-5 text-xs font-black text-black shadow-[0_0_17px_rgba(255,198,36,.22)] transition hover:bg-[#ffe27d] disabled:cursor-not-allowed disabled:opacity-40">
+                {savingPremiumPrice ? <LoaderCircle className="size-4 animate-spin" /> : "Guardar cambios"}
+              </button>
+            </footer>
+          </section>
+        </div>
+      )}
 
       {error && (
         <div className="px-5 py-3 sm:px-8">

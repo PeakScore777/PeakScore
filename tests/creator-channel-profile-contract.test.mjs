@@ -192,6 +192,11 @@ test("el canal muestra contenido y portadas reales de documentos del Drive en Ma
   assert.match(videos, /item\.access_type !== "premium" \|\| canSeePremiumTitle/);
   assert.match(videos, /canSeePremiumTitle=\{managementMode\}/);
   assert.match(videos, /ps-creator-premium-card-word/);
+  assert.match(videos, /ps-creator-premium-chroma ps-creator-premium-card-word/);
+  assert.match(videos, /ps-creator-premium-card-frame/);
+  assert.match(videos, /border: 2px solid transparent/);
+  assert.match(videos, /top: 5px/);
+  assert.match(videos, /ps-creator-premium-card-frame::after/);
   assert.match(videos, /ps-creator-premium-card-subject/);
   assert.match(videos, /Vista previa Premium de " \+ item\.subject/);
   assert.doesNotMatch(videos, /Los materiales públicos aparecerán aquí/);

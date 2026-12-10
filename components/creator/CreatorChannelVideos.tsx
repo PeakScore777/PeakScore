@@ -7,6 +7,7 @@ import { ChevronRight, Eye, FileText, Upload, X } from "lucide-react";
 import { ModularCubeLoader } from "@/components/loading-ui/modular-cube-loader";
 import { supabase } from "@/lib/supabase/browser";
 import CreatorPdfViewer from "./CreatorPdfViewer";
+import CreatorPdfThumbnail from "./CreatorPdfThumbnail";
 
 type ChannelItem = {
   id: string;
@@ -86,9 +87,58 @@ type ChannelPublishedMaterial = {
   material_type: string;
   original_filename: string;
   mime_type: string;
+  previewUrl: string | null;
 };
 
 type CreatorContentAccess = "free" | "premium";
+
+type CreatorMaterialAssetForPreview = {
+  object_path: string;
+  mime_type: string;
+};
+
+async function createCreatorPdfPreviewUrls(
+  assets: CreatorMaterialAssetForPreview[],
+): Promise<Map<string, string>> {
+  const paths = Array.from(new Set(
+    assets
+      .filter((asset) => asset.mime_type === "application/pdf" && Boolean(asset.object_path))
+      .map((asset) => asset.object_path),
+  ));
+  const signedUrlByPath = new Map<string, string>();
+  if (paths.length === 0) return signedUrlByPath;
+
+  const { data, error } = await supabase.storage
+    .from("creator-content")
+    .createSignedUrls(paths, 60 * 60);
+  if (error) {
+    console.warn("[CreatorChannelVideos] Bulk PDF preview signing failed; retrying individually.", error);
+  }
+
+  (data ?? []).forEach((asset, index) => {
+    const path = asset.path || paths[index];
+    if (path && asset.signedUrl) signedUrlByPath.set(path, asset.signedUrl);
+  });
+
+  const missingPaths = paths.filter((path) => !signedUrlByPath.has(path));
+  const retries = await Promise.all(
+    missingPaths.map(async (path) => {
+      const { data: signed, error: signError } = await supabase.storage
+        .from("creator-content")
+        .createSignedUrl(path, 60 * 60);
+      if (signError || !signed?.signedUrl) {
+        console.warn("[CreatorChannelVideos] Could not sign published PDF preview.", { path, error: signError });
+        return null;
+      }
+      return { path, signedUrl: signed.signedUrl };
+    }),
+  );
+
+  retries.forEach((result) => {
+    if (result) signedUrlByPath.set(result.path, result.signedUrl);
+  });
+  return signedUrlByPath;
+}
 
 const ITEMS_PER_CAROUSEL_PAGE = 5;
 const CAROUSEL_ARROW_THRESHOLD = ITEMS_PER_CAROUSEL_PAGE;
@@ -945,26 +995,35 @@ async function fetchCreatorChannelVideos(
 
 function ChannelPublishedMaterialCard({ item }: { item: ChannelPublishedMaterial }) {
   const extension = item.original_filename.split(".").pop()?.trim().toUpperCase().slice(0, 5) || "ARCHIVO";
+  const isPdf = item.mime_type === "application/pdf";
 
   return (
     <Link href={"/explorador/" + item.id} prefetch={false} className="group block w-full min-w-0">
-      <div className="relative flex aspect-[4/3] w-full items-center justify-center overflow-hidden rounded-2xl border border-[#303030] bg-[#111111] transition group-hover:border-[#5a5a5a] group-hover:bg-[#171717]">
-        <div className="flex flex-col items-center justify-center gap-3">
-          <span className="flex size-14 items-center justify-center rounded-xl border border-[#383838] bg-[#202020] text-[#e7e7e7]">
-            <FileText className="h-7 w-7" strokeWidth={1.7} />
+      <div className="relative flex aspect-[4/3] w-full items-center justify-center overflow-hidden rounded-2xl border border-[#303030] bg-[#242424] transition group-hover:border-[#5a5a5a] group-hover:bg-[#292929]">
+        {isPdf && (
+          <span className="absolute left-3 top-3 z-10 rounded-md bg-[#111111] px-2 py-1 text-[9px] font-black tracking-[.12em] text-[#e5e5e5]">
+            PDF
           </span>
-          <span className="rounded-md border border-[#444444] bg-[#202020] px-2.5 py-1 text-[9px] font-black tracking-[.12em] text-[#d9ded9]">
-            {extension}
-          </span>
-        </div>
+        )}
+        {isPdf && item.previewUrl ? (
+          <CreatorPdfThumbnail
+            cacheKey={"creator-published-material:" + item.id}
+            url={item.previewUrl}
+            title={item.original_filename}
+            className="absolute inset-0"
+          />
+        ) : (
+          <div className="flex flex-col items-center justify-center gap-3">
+            <span className="flex size-14 items-center justify-center rounded-xl border border-[#383838] bg-[#202020] text-[#e7e7e7]">
+              <FileText className="h-7 w-7" strokeWidth={1.7} />
+            </span>
+            <span className="rounded-md border border-[#444444] bg-[#202020] px-2.5 py-1 text-[9px] font-black tracking-[.12em] text-[#d9ded9]">{extension}</span>
+          </div>
+        )}
       </div>
       <div className="mt-2 min-w-0 px-0.5">
-        <h3 className="truncate text-[12px] font-bold text-[#eef2ee] group-hover:text-white" title={item.title}>
-          {item.title}
-        </h3>
-        <p className="mt-1 truncate text-[10px] text-[#8d968f]">
-          {item.subject} · {item.material_type}
-        </p>
+        <h3 className="truncate text-[12px] font-bold text-[#eef2ee] group-hover:text-white" title={item.title}>{item.title}</h3>
+        <p className="mt-1 truncate text-[10px] text-[#8d968f]">{item.subject} · {item.material_type}</p>
       </div>
     </Link>
   );
@@ -1324,7 +1383,7 @@ export default function CreatorChannelVideos({
         failureStage = "consulta de creator_content_assets";
         const { data: assets, error: assetsError } = await supabase
           .from("creator_content_assets")
-          .select("content_id,original_filename,mime_type,created_at")
+          .select("content_id,object_path,original_filename,mime_type,created_at")
           .eq("owner_id", ownerId)
           .eq("asset_type", "material_file")
           .eq("upload_status", "uploaded")
@@ -1333,10 +1392,18 @@ export default function CreatorChannelVideos({
         if (assetsError) throw assetsError;
         if (cancelled) return;
 
-        const assetByContentId = new Map<string, { original_filename: string; mime_type: string }>();
+        const signedPdfUrlByPath = await createCreatorPdfPreviewUrls(assets ?? []);
+        if (cancelled) return;
+
+        const assetByContentId = new Map<string, {
+          object_path: string;
+          original_filename: string;
+          mime_type: string;
+        }>();
         for (const asset of assets ?? []) {
           if (!assetByContentId.has(asset.content_id)) {
             assetByContentId.set(asset.content_id, {
+              object_path: asset.object_path,
               original_filename: asset.original_filename,
               mime_type: asset.mime_type,
             });
@@ -1353,6 +1420,7 @@ export default function CreatorChannelVideos({
             material_type: row.material_type || "Documento",
             original_filename: asset.original_filename,
             mime_type: asset.mime_type,
+            previewUrl: asset.mime_type === "application/pdf" ? signedPdfUrlByPath.get(asset.object_path) ?? null : null,
           }];
         });
         setFreePublishedMaterials((current) => freePublishedMaterialPage > 1
@@ -1421,7 +1489,7 @@ export default function CreatorChannelVideos({
 
         const { data: assets, error: assetsError } = await supabase
           .from("creator_content_assets")
-          .select("content_id,original_filename,mime_type,created_at")
+          .select("content_id,object_path,original_filename,mime_type,created_at")
           .eq("owner_id", ownerId)
           .eq("asset_type", "material_file")
           .eq("upload_status", "uploaded")
@@ -1431,13 +1499,18 @@ export default function CreatorChannelVideos({
         if (assetsError) throw assetsError;
         if (cancelled) return;
 
+        const signedPdfUrlByPath = await createCreatorPdfPreviewUrls(assets ?? []);
+        if (cancelled) return;
+
         const assetByContentId = new Map<string, {
+          object_path: string;
           original_filename: string;
           mime_type: string;
         }>();
         for (const asset of assets ?? []) {
           if (!assetByContentId.has(asset.content_id)) {
             assetByContentId.set(asset.content_id, {
+              object_path: asset.object_path,
               original_filename: asset.original_filename,
               mime_type: asset.mime_type,
             });
@@ -1454,6 +1527,7 @@ export default function CreatorChannelVideos({
             material_type: row.material_type || "Material ICFES",
             original_filename: asset.original_filename,
             mime_type: asset.mime_type,
+            previewUrl: asset.mime_type === "application/pdf" ? signedPdfUrlByPath.get(asset.object_path) ?? null : null,
           }];
         });
         setPremiumMaterials((current) => premiumMaterialPage > 1 ? [...current, ...publishedMaterials.filter((item) => !current.some((existing) => existing.id === item.id))] : publishedMaterials);

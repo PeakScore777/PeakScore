@@ -724,6 +724,7 @@ export default function PublishedCreatorContent({
   const ratingSessionIdRef = useRef<string | null>(null);
   const ratingSessionAttemptedRef = useRef(false);
   const ratingSessionStartPromiseRef = useRef<Promise<string | null> | null>(null);
+  const ratingHeartbeatPromiseRef = useRef<Promise<void> | null>(null);
   const lastRatingHeartbeatAtRef = useRef(0);
   const playerVideoRef = useRef<HTMLVideoElement>(null);
   const viewSessionIdRef = useRef<string | null>(null);
@@ -778,6 +779,9 @@ export default function PublishedCreatorContent({
         lastRatingHeartbeatAtRef.current = 0;
         return result.session_id;
       }
+      if (result.already_rated) {
+        ratingAlreadySubmittedRef.current = true;
+      }
       // No retry is needed for a video the student has already rated.
       return null;
     })();
@@ -811,25 +815,44 @@ export default function PublishedCreatorContent({
       return ratingSessionIdRef.current;
     }
 
-    const now = Date.now();
-    if (!isEnded && now - lastRatingHeartbeatAtRef.current < 8000) {
-      return ratingSessionIdRef.current;
-    }
-
     const sessionId = await ensureClassRatingSession();
     if (!sessionId) return null;
 
-    // Throttle regular heartbeats; always send a final position when the media ends.
-    lastRatingHeartbeatAtRef.current = now;
-    const { data, error } = await supabase.rpc("heartbeat_creator_content_rating_session", {
-      p_session_id: sessionId,
-      p_chapter_id: chapterId,
-      p_position_seconds: Math.max(0, Math.min(21600, positionSeconds)),
-      p_duration_seconds: Math.max(0.1, Math.min(21600, durationSeconds)),
-      p_is_ended: isEnded,
-    });
-    if (error) {
-      console.warn("[CreatorClassRating] Playback heartbeat was rejected.", error);
+    // Do not send concurrent heartbeats for the same player session. The final
+    // ended heartbeat waits for the previous progress update before submitting.
+    if (ratingHeartbeatPromiseRef.current) {
+      if (!isEnded) return sessionId;
+      await ratingHeartbeatPromiseRef.current;
+    }
+
+    const heartbeatAt = Date.now();
+    if (!isEnded && heartbeatAt - lastRatingHeartbeatAtRef.current < 8000) {
+      return sessionId;
+    }
+
+    lastRatingHeartbeatAtRef.current = heartbeatAt;
+    const heartbeatRequest = (async () => {
+      const { error } = await supabase.rpc("heartbeat_creator_content_rating_session", {
+        p_session_id: sessionId,
+        p_chapter_id: chapterId,
+        p_position_seconds: Math.max(0, Math.min(21600, positionSeconds)),
+        p_duration_seconds: Math.max(0.1, Math.min(21600, durationSeconds)),
+        p_is_ended: isEnded,
+      });
+      if (error) {
+        console.warn("[CreatorClassRating] Playback heartbeat was rejected.", error);
+      }
+    })();
+
+    ratingHeartbeatPromiseRef.current = heartbeatRequest;
+    try {
+      await heartbeatRequest;
+    } catch (error) {
+      console.warn("[CreatorClassRating] Playback heartbeat request failed.", error);
+    } finally {
+      if (ratingHeartbeatPromiseRef.current === heartbeatRequest) {
+        ratingHeartbeatPromiseRef.current = null;
+      }
     }
     return sessionId;
   }

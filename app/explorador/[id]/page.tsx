@@ -51,6 +51,26 @@ export default async function ExplorerCreatorContentPage({
 
   if (contentError || !content) notFound();
 
+  // Count a material once per authenticated student. The (content_id, viewer_id)
+  // primary key prevents refreshes from inflating the displayed number.
+  if (
+    content.content_type === "material"
+    && content.publication_status === "published"
+    && content.access_type === "free"
+    && (content.visibility === "public" || content.visibility === "unlisted")
+    && user.id !== content.owner_id
+  ) {
+    const { error: viewInsertError } = await supabase
+      .from("creator_content_views")
+      .upsert(
+        { content_id: content.id, viewer_id: user.id },
+        { onConflict: "content_id,viewer_id", ignoreDuplicates: true },
+      );
+    if (viewInsertError) {
+      console.warn("[CreatorExplorer] Could not record material view.", viewInsertError);
+    }
+  }
+
   // Fetch the current video's main data concurrently instead of serial requests.
   const [
     { data: communityProfile },

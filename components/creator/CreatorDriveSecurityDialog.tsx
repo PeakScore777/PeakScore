@@ -33,7 +33,8 @@ const DOWNLOAD_OPTIONS: { value: DriveFolderDownloadPolicy; label: string; detai
 export default function CreatorDriveSecurityDialog({
   folderId, folderName, resourceType = "folder", initialAccessPolicy, initialDownloadPolicy, saving, error, onClose, onSave,
 }: Props) {
-  const resourceLabel = resourceType === "document" ? "documento" : "carpeta";
+  const resourceTitle = resourceType === "document" ? "Seguridad del documento" : "Seguridad de la carpeta";
+  const resourcePhrase = resourceType === "document" ? "este documento" : "esta carpeta";
   const [accessPolicy, setAccessPolicy] = useState<DriveFolderAccessPolicy>(initialAccessPolicy);
   const [downloadPolicy, setDownloadPolicy] = useState<DriveFolderDownloadPolicy>(initialDownloadPolicy);
   const [copied, setCopied] = useState(false);
@@ -83,7 +84,7 @@ export default function CreatorDriveSecurityDialog({
         className="my-auto w-full max-w-[620px] overflow-hidden rounded-[22px] border border-[#3b3b3b] bg-[#101010] text-white shadow-[0_28px_90px_rgba(0,0,0,.75)]">
         <header className="flex items-start justify-between gap-4 border-b border-[#2c2c2c] px-5 py-4 sm:px-6">
           <div className="min-w-0">
-            <h3 id="creator-drive-security-title" className="text-base font-extrabold">Seguridad del {resourceLabel}</h3>
+            <h3 id="creator-drive-security-title" className="text-base font-extrabold">{resourceTitle}</h3>
             <p className="mt-1 truncate text-xs text-[#929b94]">{folderName}</p>
           </div>
           <button type="button" onClick={onClose} disabled={saving} aria-label="Cerrar seguridad"
@@ -95,7 +96,7 @@ export default function CreatorDriveSecurityDialog({
         <div className="max-h-[min(70dvh,650px)] space-y-6 overflow-y-auto px-5 py-5 sm:px-6 [scrollbar-color:#858585_transparent] [scrollbar-width:thin] [&::-webkit-scrollbar]:w-2 [&::-webkit-scrollbar-track]:bg-transparent [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-[#858585] [&::-webkit-scrollbar-thumb:hover]:bg-[#a0a0a0]">
           <section>
             <div className="mb-3">
-              <h4 className="text-sm font-bold">Quién puede acceder a este {resourceLabel}</h4>
+              <h4 className="text-sm font-bold">Quién puede acceder a {resourcePhrase}</h4>
             </div>
             <div role="radiogroup" aria-label="Quién puede acceder" className="space-y-2">
               {ACCESS_OPTIONS.map((option) => (
@@ -107,7 +108,7 @@ export default function CreatorDriveSecurityDialog({
                   </span>
                   <span className="min-w-0 flex-1">
                     <span className="block text-[13px] font-semibold text-[#f0f2f0]">{option.label}</span>
-                    <span className="mt-1 block text-[11px] leading-4 text-[#969f98]">{option.detail}</span>
+                    <span className="mt-1 block text-[11px] leading-4 text-[#969f98]">{option.value === "professor_only" ? `Nadie más puede abrir ${resourcePhrase}.` : option.detail}</span>
                   </span>
                   {accessPolicy === option.value && <Check className="mt-0.5 h-4 w-4 shrink-0 text-[#8bb8e8]" />}
                 </button>
@@ -117,7 +118,7 @@ export default function CreatorDriveSecurityDialog({
 
           <section>
             <div className="mb-3">
-              <h4 className="text-sm font-bold">Quién puede descargar este {resourceLabel}</h4>
+              <h4 className="text-sm font-bold">Quién puede descargar {resourcePhrase}</h4>
             </div>
             <div role="radiogroup" aria-label="Quién puede descargar" className="space-y-2">
               {DOWNLOAD_OPTIONS.map((option) => (
@@ -129,7 +130,7 @@ export default function CreatorDriveSecurityDialog({
                   </span>
                   <span className="min-w-0 flex-1">
                     <span className="block text-[13px] font-semibold text-[#f0f2f0]">{option.label}</span>
-                    <span className="mt-1 block text-[11px] leading-4 text-[#969f98]">{option.detail}</span>
+                    <span className="mt-1 block text-[11px] leading-4 text-[#969f98]">{option.value === "professor_only" ? `Nadie más puede abrir ${resourcePhrase}.` : option.detail}</span>
                   </span>
                   {downloadPolicy === option.value && <Check className="mt-0.5 h-4 w-4 shrink-0 text-[#8bb8e8]" />}
                 </button>

@@ -281,6 +281,10 @@ test("Administrar material usa la biblioteca de canal, no el Drive", () => {
   assert.ok(materialLibrary.includes('legacyItems={driveDocumentsByAccess.paid_students}'));
   assert.ok(materialLibrary.includes('const totalItems = items.length + legacyItems.length'));
   assert.ok(materialLibrary.includes('legacyItems.map((item) => ('));
+  assert.ok(materialLibrary.includes('min-h-[66px] items-center gap-2 border-t border-[#303030]'));
+  assert.ok(materialLibrary.includes('key={"published:" + item.id}'));
+  assert.ok(materialLibrary.includes('<article'));
+  assert.ok(materialLibrary.includes('item.subject} · {item.material_type}'));
   assert.ok(materialLibrary.includes('flex flex-nowrap items-start gap-3 overflow-x-auto'));
   assert.ok(materialLibrary.includes('onOpenLegacy={openLegacyDocument}'));
   assert.doesNotMatch(materialLibrary, /LegacyDocumentsCarousel[\\s\\S]*?items={driveDocumentsByAccess\\.(all_students|paid_students)}/);

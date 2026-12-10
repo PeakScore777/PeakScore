@@ -502,6 +502,12 @@ test("la oferta Premium del canal muestra conteos reales, material, precio y los
   assert.ok(profile.includes("update_my_creator_premium_monthly_price"));
   assert.ok(profile.includes("creator_premium_monthly_price_cop"));
   assert.ok(profile.includes("Administrar Premium"));
+  assert.ok(profile.indexOf("Administrar material") < profile.indexOf("Administrar Premium"));
+  assert.ok(!profile.includes("Premium de tu canal"));
+  assert.ok(!profile.includes("Crown"));
+  assert.ok(!profile.includes("Tag"));
+  assert.ok(!profile.includes("Gift"));
+  assert.ok(!profile.includes("Eye"));
   assert.ok(profile.includes("PREMIUM_PRICE_OPTIONS"));
   assert.ok(profile.includes("get_creator_channel_premium_summary"));
   assert.ok(profile.includes("premiumAdminTab"));

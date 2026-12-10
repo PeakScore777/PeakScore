@@ -418,19 +418,22 @@ export default function CreatorChannelMaterialLibrary({
   const saveLegacyDocumentName = async () => {
     if (!editingDocument || savingFileId) return;
     const trimmed = editFilename.trim();
-    if (!trimmed || trimmed.length > 180 || /[\\/\\u0000-\\u001f]/.test(trimmed)) {
+    if (!trimmed || trimmed.length > 180 || trimmed.includes("/") || trimmed.includes("\\") || Array.from(trimmed).some((character) => character.charCodeAt(0) < 32)) {
       setLoadError("Escribe un nombre válido de máximo 180 caracteres, sin rutas ni caracteres de control.");
       return;
     }
-    const nextFilename = /\\.pdf$/i.test(trimmed) ? trimmed : `${trimmed}.pdf`;
+    const nextFilename = trimmed.toLowerCase().endsWith(".pdf") ? trimmed : `${trimmed}.pdf`;
     setSavingFileId(editingDocument.id);
     setLoadError("");
     try {
+      const { data: userData, error: userError } = await supabase.auth.getUser();
+      if (userError || !userData.user) throw new Error("Tu sesión no está disponible. Inicia sesión nuevamente.");
+
       const { data, error } = await supabase
         .from("creator_drive_files")
         .update({ original_filename: nextFilename, updated_at: new Date().toISOString() })
         .eq("id", editingDocument.id)
-        .eq("owner_id", (await supabase.auth.getUser()).data.user?.id ?? "")
+        .eq("owner_id", userData.user.id)
         .select("id,original_filename")
         .single();
       if (error || !data) throw error ?? new Error("No se pudo actualizar el nombre del documento.");

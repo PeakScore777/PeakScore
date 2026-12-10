@@ -1142,10 +1142,12 @@ function ChannelPublishedMaterialCard({ item }: { item: ChannelPublishedMaterial
 export default function CreatorChannelVideos({
   initialMode = "content",
   managementMode = false,
+  initialOwnerId,
   onUploadDocument,
 }: {
   initialMode?: ChannelMode;
   managementMode?: boolean;
+  initialOwnerId?: string;
   onUploadDocument?: () => void;
 }) {
   const [items, setItems] = useState<ChannelItem[]>([]);
@@ -1260,9 +1262,13 @@ export default function CreatorChannelVideos({
     if (contentPage === 1) setLoading(true);
     setContentError("");
 
-    const { data: claimsData, error: claimsError } = await supabase.auth.getClaims();
-    const userId = claimsData?.claims?.sub;
-    if (claimsError || typeof userId !== "string" || !userId) {
+    let userId = initialOwnerId ?? "";
+    if (!userId) {
+      const { data: claimsData, error: claimsError } = await supabase.auth.getClaims();
+      const claimedUserId = claimsData?.claims?.sub;
+      if (!claimsError && typeof claimedUserId === "string") userId = claimedUserId;
+    }
+    if (!userId) {
       const message = "No se pudo cargar la información del canal.";
       setContentError(message);
       setPremiumContentError(message);
@@ -1305,7 +1311,7 @@ export default function CreatorChannelVideos({
       setLoading(false);
       setContentPageLoading(false);
     }
-  }, [contentPage]);
+  }, [contentPage, initialOwnerId]);
 
   useEffect(() => {
     const frame = window.requestAnimationFrame(() => {
@@ -1313,6 +1319,36 @@ export default function CreatorChannelVideos({
     });
     return () => window.cancelAnimationFrame(frame);
   }, [loadChannelItems]);
+
+  useEffect(() => {
+    if (!ownerId) return;
+
+    const channel = supabase
+      .channel("creator-channel:" + ownerId)
+      .on("broadcast", { event: "channel_content_view_updated" }, (payload) => {
+        const changedContentId = typeof payload?.content_id === "string" ? payload.content_id : "";
+        const nextViewCount = Number(payload?.view_count);
+        if (!changedContentId || !Number.isFinite(nextViewCount)) return;
+
+        setItems((current) => current.map((item) => (
+          item.id === changedContentId ? { ...item, view_count: nextViewCount } : item
+        )));
+        setPremiumItems((current) => current.map((item) => (
+          item.id === changedContentId ? { ...item, view_count: nextViewCount } : item
+        )));
+        setFreePublishedMaterials((current) => current.map((item) => (
+          item.id === changedContentId ? { ...item, view_count: nextViewCount } : item
+        )));
+        setPremiumMaterials((current) => current.map((item) => (
+          item.id === changedContentId ? { ...item, view_count: nextViewCount } : item
+        )));
+      })
+      .subscribe();
+
+    return () => {
+      void supabase.removeChannel(channel);
+    };
+  }, [ownerId]);
 
   useEffect(() => {
     if (!ownerId) return;

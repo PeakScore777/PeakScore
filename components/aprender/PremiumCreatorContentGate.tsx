@@ -202,7 +202,7 @@ export default function PremiumCreatorContentGate({
           0%, 12% { background-position: -120% 0, 0 0; }
           58%, 100% { background-position: 220% 0, 0 0; }
         }
-        .ps-premium-wordmark {
+        :global(.ps-premium-wordmark) {
           display: inline-flex;
           align-items: center;
           justify-content: center;
@@ -220,7 +220,7 @@ export default function PremiumCreatorContentGate({
           white-space: nowrap;
           animation: ps-premium-gummy-chroma 18s linear infinite;
         }
-        .ps-premium-wordmark > span {
+        :global(.ps-premium-wordmark > span) {
           display: inline-block;
           flex: 0 0 auto;
           padding: .08em .006em .18em;
@@ -257,7 +257,7 @@ export default function PremiumCreatorContentGate({
           mask-composite: exclude;
           animation: ps-premium-gold-sheen 3.4s linear infinite;
         }
-        .ps-premium-modal-wordmark {
+        :global(.ps-premium-modal-wordmark) {
           font-size: clamp(36px, 6vw, 65px);
           line-height: 1.12;
           padding: .12em .12em .18em;
@@ -272,7 +272,7 @@ export default function PremiumCreatorContentGate({
         @media (prefers-reduced-motion: reduce) {
           .ps-premium-chroma,
           .ps-premium-gummy-chroma,
-          .ps-premium-wordmark > span,
+          :global(.ps-premium-wordmark > span),
           .ps-premium-gold-outline::after,
           .ps-premium-pill::after { animation: none !important; }
         }

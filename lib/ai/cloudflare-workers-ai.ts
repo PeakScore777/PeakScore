@@ -371,6 +371,7 @@ export async function streamCloudflareText(
         headers: {
           Authorization: `Bearer ${apiToken}`,
           "Content-Type": "application/json",
+          Accept: "text/event-stream",
         },
         body: JSON.stringify({
           messages: [
@@ -476,7 +477,10 @@ export async function streamCloudflareText(
     try {
       while (!finished) {
         const part = await reader.read();
-        if (part.done) break;
+        if (part.done) {
+          buffer += decoder.decode();
+          break;
+        }
         buffer += decoder.decode(part.value, { stream: true });
         const lines = buffer.split(/\r?\n/);
         buffer = lines.pop() ?? "";

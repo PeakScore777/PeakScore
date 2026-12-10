@@ -190,7 +190,7 @@ test("Administrar material usa la biblioteca de canal, no el Drive", () => {
   assert.ok(videos.includes("freePublishedMaterials"));
   assert.ok(videos.includes("Subir documentos"));
   assert.ok(videos.includes("peakscore:creator-materials-refresh"));
-  assert.ok(videos.includes('item.material_type === "Otro" ? "Documento"'));
+  assert.ok(videos.includes("{item.subject} · {item.material_type}"));
 });
 
 test("la subida de documentos tiene etapas propias y solo pide título y materia", () => {

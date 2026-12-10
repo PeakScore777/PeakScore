@@ -287,10 +287,13 @@ test("Administrar material usa la biblioteca de canal, no el Drive", () => {
   assert.ok(pdfThumbnail.includes("No se pudo generar la miniatura"));
   assert.match(pdfThumbnail, /animate-pulse/);
   assert.ok(materialLibrary.includes("freeMaterials"));
-  assert.ok(materialLibrary.includes('{freeMaterials.length > 0 && <MaterialCarousel label="Gratuitos" items={freeMaterials} />}'));
-  assert.ok(materialLibrary.includes('showHeading={freeMaterials.length === 0}'));
-  assert.ok(materialLibrary.includes('{premiumMaterials.length > 0 && <MaterialCarousel label="Premium" items={premiumMaterials} />}'));
-  assert.ok(materialLibrary.includes('showHeading={premiumMaterials.length === 0}'));
+  assert.ok(materialLibrary.includes('legacyItems={driveDocumentsByAccess.all_students}'));
+  assert.ok(materialLibrary.includes('legacyItems={driveDocumentsByAccess.paid_students}'));
+  assert.ok(materialLibrary.includes('const totalItems = items.length + legacyItems.length'));
+  assert.ok(materialLibrary.includes('legacyItems.map((item) => ('));
+  assert.ok(materialLibrary.includes('flex flex-nowrap items-start gap-3 overflow-x-auto'));
+  assert.ok(materialLibrary.includes('onOpenLegacy={openLegacyDocument}'));
+  assert.doesNotMatch(materialLibrary, /LegacyDocumentsCarousel[\\s\\S]*?items={driveDocumentsByAccess\\.(all_students|paid_students)}/);
   assert.ok(materialLibrary.includes("Subir documentos"));
   assert.ok(materialLibrary.includes("peakscore:creator-materials-refresh"));
   assert.ok(materialLibrary.includes("{item.subject} · {item.material_type}"));

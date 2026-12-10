@@ -42,6 +42,21 @@ test("al abrir el PDF se oculta el scroll del navegador y queda el del documento
   assert.match(viewer, /searchDocument/);
 });
 
+test("el lápiz, resaltador amarillo y borrador viven centrados junto a la navegación del PDF", () => {
+  assert.match(viewer, /useState<PdfTool>\("pen"\)/);
+  assert.doesNotMatch(viewer, /toolButton\("move"|<Eye\b|<Palette\b|<Pencil\b|<Highlighter\b|<Eraser\b/);
+  assert.match(viewer, /flex min-w-\[180px\] flex-1 items-center justify-center gap-2[\s\S]*?<PdfPenIcon \/>[\s\S]*?<PdfHighlighterIcon \/>[\s\S]*?<PdfEraserIcon \/>/);
+  assert.match(viewer, /aria-label="Lápiz: color y tamaño"/);
+  assert.match(viewer, /setPaletteOpen\(\(open\) => !open\)/);
+  assert.match(viewer, /grid grid-cols-6 gap-x-3 gap-y-3/);
+  assert.match(viewer, /Tamaño/);
+  assert.match(viewer, /aria-label="Marcar resaltado"/);
+  assert.match(viewer, /const HIGHLIGHTER_COLOR = "#fff000"/);
+  assert.match(viewer, /color: kind === "highlighter" \? HIGHLIGHTER_COLOR : selectedColor/);
+  assert.match(viewer, /aria-label="Borrador"/);
+  assert.match(viewer, /setActiveTool\("move"\)/);
+});
+
 test("PDF.js destruye la tarea de carga y no llama destroy en PDFDocumentProxy", () => {
   assert.match(viewer, /destroyLoadingTask = \(\) =>/);
   assert.match(viewer, /loadingTask\.destroy\(\)/);

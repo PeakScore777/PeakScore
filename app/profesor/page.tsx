@@ -36,7 +36,7 @@ async function loadCreatorProfile(): Promise<{
     const { data: profileRow } = await withTimeout(
       supabase
         .from("profiles")
-        .select("full_name,email,avatar_url,profile_banner_url,profile_bio,created_at")
+        .select("full_name,email,avatar_url,profile_banner_url,profile_bio,created_at,creator_premium_monthly_price_cop")
         .eq("id", userId)
         .maybeSingle(),
       1200,

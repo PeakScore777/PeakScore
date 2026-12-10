@@ -1021,6 +1021,9 @@ async function fetchCreatorChannelVideos(
 function ChannelPublishedMaterialCard({ item }: { item: ChannelPublishedMaterial }) {
   const extension = item.original_filename.split(".").pop()?.trim().toUpperCase().slice(0, 5) || "ARCHIVO";
   const isPdf = item.mime_type === "application/pdf";
+  const viewCount = Number.isFinite(item.view_count)
+    ? Math.max(0, Math.trunc(item.view_count))
+    : 0;
 
   return (
     <article className="group flex w-full min-w-0 flex-col overflow-hidden rounded-2xl border border-[#303030] bg-[#111111] text-left transition hover:border-[#5a5a5a] hover:bg-[#171717]">
@@ -1063,12 +1066,12 @@ function ChannelPublishedMaterialCard({ item }: { item: ChannelPublishedMaterial
           </span>
         </span>
         <span
-          className="inline-flex shrink-0 items-center gap-1 text-[10px] tabular-nums text-[#aeb7b0]"
-          title={item.view_count + " vistas verificadas"}
-          aria-label={item.view_count + " vistas"}
+          className="inline-flex min-w-[38px] shrink-0 items-center justify-center gap-1 rounded-md border border-[#343434] bg-[#191919] px-1.5 py-1 text-[10px] font-semibold tabular-nums text-[#c5cbc5]"
+          title={viewCount + " vistas verificadas"}
+          aria-label={viewCount + " vistas"}
         >
-          <Eye className="h-3.5 w-3.5" />
-          {item.view_count}
+          <Eye className="h-3.5 w-3.5 shrink-0" />
+          <span className="inline-block min-w-[7px] text-center">{String(viewCount)}</span>
         </span>
       </div>
     </article>

@@ -1989,7 +1989,7 @@ export default function CreatorCourseWizard({
             aria-modal="true"
             aria-labelledby="creator-upload-title"
             className={
-              "flex h-[min(790px,calc(100dvh-24px))] w-[min(1040px,calc(100vw-16px))] flex-col overflow-hidden rounded-[22px] border bg-[#080808] text-[#ededed] shadow-[0_30px_100px_rgba(0,0,0,.62)] transition-colors duration-150 sm:h-[min(790px,calc(100dvh-48px))] sm:w-[min(1040px,calc(100vw-40px))] " +
+              "flex " + (documentMode && step === 1 ? "h-[min(560px,calc(100dvh-24px))] sm:h-[min(560px,calc(100dvh-48px))] " : "h-[min(790px,calc(100dvh-24px))] sm:h-[min(790px,calc(100dvh-48px))] ") + "w-[min(1040px,calc(100vw-16px))] flex-col overflow-hidden rounded-[22px] border bg-[#080808] text-[#ededed] shadow-[0_30px_100px_rgba(0,0,0,.62)] transition-colors duration-150 sm:w-[min(1040px,calc(100vw-40px))] " +
               ((step === 1 && detailsValidationAttempted && !detailsStepReady) || (step === checksStep && rightsValidationAttempted && !rightsConfirmed) ? "border-[#d95757]" : "border-[#414141]")
             }
           >

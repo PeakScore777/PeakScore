@@ -45,8 +45,11 @@ export default function CreatorDriveSecurityDialog({
     return () => window.clearTimeout(timeout);
   }, [copied]);
 
-  async function copyFolderLink() {
-    const url = window.location.origin + "/biblioteca/" + encodeURIComponent(folderId);
+  async function copyResourceLink() {
+    const resourcePath = resourceType === "document"
+      ? "/api/creator/drive/" + encodeURIComponent(folderId)
+      : "/biblioteca/" + encodeURIComponent(folderId);
+    const url = window.location.origin + resourcePath;
     try {
       if (navigator.clipboard?.writeText) {
         await navigator.clipboard.writeText(url);
@@ -150,12 +153,10 @@ export default function CreatorDriveSecurityDialog({
 
           <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[#2d2d2d] pt-4">
             <div className="min-w-0">
-              {resourceType === "folder" && (
-                <button type="button" onClick={() => void copyFolderLink()}
-                  className="inline-flex items-center gap-2 rounded-lg border border-[#3b3b3b] px-3 py-2 text-xs font-semibold text-[#d7ded8] transition hover:bg-white/[.06]">
-                  <Link2 className="h-3.5 w-3.5" /> Copiar enlace <Copy className="h-3 w-3 text-[#87928a]" />
-                </button>
-              )}
+              <button type="button" onClick={() => void copyResourceLink()}
+                className="inline-flex items-center gap-2 rounded-lg border border-[#3b3b3b] px-3 py-2 text-xs font-semibold text-[#d7ded8] transition hover:bg-white/[.06]">
+                <Link2 className="h-3.5 w-3.5" /> {resourceType === "document" ? "Copiar enlace del documento" : "Copiar enlace"} <Copy className="h-3 w-3 text-[#87928a]" />
+              </button>
 
 
             </div>

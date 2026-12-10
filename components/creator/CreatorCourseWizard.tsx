@@ -163,7 +163,7 @@ function CreatorSubjectDropdown({ id, value, options, onChange, disabled = false
               }
             }
           }}
-          className="overflow-y-auto overscroll-contain rounded-xl border border-[#383838] bg-[#080808] p-1.5 shadow-[0_18px_48px_rgba(0,0,0,.82)] ring-1 ring-white/[.04] animate-in fade-in slide-in-from-top-1 duration-150"
+          className="creator-subject-dropdown-options overflow-y-auto overscroll-contain rounded-xl border border-[#383838] bg-[#080808] p-1.5 shadow-[0_18px_48px_rgba(0,0,0,.82)] ring-1 ring-white/[.04] animate-in fade-in slide-in-from-top-1 duration-150"
         >
           {availableOptions.map((option) => (
             <button

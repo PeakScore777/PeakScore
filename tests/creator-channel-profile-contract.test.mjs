@@ -102,7 +102,7 @@ test("el canal muestra contenido y portadas reales de documentos del Drive en Ma
   assert.doesNotMatch(videos, /startVideoPreview|stopVideoPreview|isPreviewing|Adelantar vista previa/);
   assert.doesNotMatch(videos, /<video[\s>]/);
   assert.doesNotMatch(videos, /group-hover\/thumbnail:scale/);
-  assert.match(videos, /className="object-cover"/);
+  assert.match(videos, /className=\{item\.access_type === "premium" \? "object-cover/);
   assert.match(videos, /Material/);
   assert.doesNotMatch(videos, /Popular/);
   assert.match(videos, /\.eq\("content_type", "course"\)/);

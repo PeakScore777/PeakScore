@@ -29,7 +29,7 @@ export type CreatorTeacherStats = {
 type TeacherProfile = CreatorTeacherProfileData;
 type TeacherStats = CreatorTeacherStats;
 
-type PremiumAdminTab = "price" | "benefits" | "preview";
+type PremiumAdminTab = "price" | "preview";
 type CreatorPremiumSummary = {
   premiumVideoCount: number;
   premiumMaterialCount: number;
@@ -432,7 +432,7 @@ export default function CreatorTeacherProfile({
       ...current,
       creator_premium_monthly_price_cop: nextPrice,
     } : current);
-    setPremiumAdminOpen(false);
+    setPremiumPriceDraft(String(nextPrice));
     window.dispatchEvent(new Event("peakscore-profile-updated"));
     setSavingPremiumPrice(false);
   }
@@ -631,7 +631,7 @@ export default function CreatorTeacherProfile({
     }
   }
 
-  const displayName = profile?.full_name?.trim() || "Profesor PeakScore";
+  const displayName = profile?.full_name?.trim() || profile?.account_name?.trim().replace(/^@+/, "") || "Profesor PeakScore";
   const creatorPremiumPrice = profile?.creator_premium_monthly_price_cop ?? null;
   const premiumCatalogCount = premiumSummary.premiumVideoCount + premiumSummary.premiumMaterialCount;
   const handle = publicHandle(profile);
@@ -873,10 +873,9 @@ export default function CreatorTeacherProfile({
               </button>
             </header>
 
-            <div className="grid grid-cols-3 gap-1 border-b border-[#383124] px-4 py-3 sm:px-6">
+            <div className="grid grid-cols-2 gap-1 border-b border-[#383124] px-4 py-3 sm:px-6">
               {([
                 { id: "price", label: "Precio" },
-                { id: "benefits", label: "Beneficios" },
                 { id: "preview", label: "Vista previa" },
               ] as const).map(({ id, label }) => (
                 <button key={id} type="button" role="tab" aria-selected={premiumAdminTab === id} onClick={() => setPremiumAdminTab(id)} className={`inline-flex min-h-10 items-center justify-center gap-2 rounded-xl border px-2 text-xs font-bold transition sm:text-sm ${
@@ -889,7 +888,7 @@ export default function CreatorTeacherProfile({
               ))}
             </div>
 
-            <div className="max-h-[min(66dvh,620px)] min-w-0 overflow-y-auto overflow-x-clip px-4 py-4 sm:px-6 sm:py-5">
+            <div className="creator-premium-admin-scroll max-h-[min(66dvh,620px)] min-w-0 overflow-y-auto overflow-x-clip px-4 py-4 sm:px-6 sm:py-5">
               {premiumAdminTab === "price" && (
                 <div>
                   <div className="grid gap-4 md:grid-cols-[1fr_230px]">
@@ -991,30 +990,6 @@ export default function CreatorTeacherProfile({
                     </p>
                   </div>
                   {premiumSummary.premiumVideoCount + premiumSummary.premiumMaterialCount === 0 && <p className="mt-3 text-xs text-[#f0bb81]">Publica contenido Premium para activar el precio.</p>}
-                </div>
-              )}
-
-              {premiumAdminTab === "benefits" && (
-                <div className="grid gap-3 sm:grid-cols-2">
-                  <section className="rounded-xl border border-[#9a46d5] bg-[#1b1025] p-4">
-                    <div className="flex items-center gap-2"><Play className="size-5 text-[#e5b5ff]" /><h3 className="text-sm font-bold">Videos y clases</h3></div>
-                    <p className="mt-2 text-3xl font-black text-white">{formatCount(premiumSummary.premiumVideoCount)}</p>
-                    <p className="text-xs text-[#d0bddc]">Videos Premium publicados en tu canal.</p>
-                    {premiumSummary.subjects.length > 0 && <p className="mt-3 border-t border-white/10 pt-3 text-xs text-[#e7d7f0]">Materias: {premiumSummary.subjects.join(", ")}</p>}
-                  </section>
-                  <section className="rounded-xl border border-[#397dff] bg-[#0b192e] p-4">
-                    <div className="flex items-center gap-2"><FileText className="size-5 text-[#a8d0ff]" /><h3 className="text-sm font-bold">Material descargable</h3></div>
-                    <p className="mt-2 text-3xl font-black text-white">{formatCount(premiumSummary.premiumMaterialCount)}</p>
-                    <p className="text-xs text-[#bfd7f2]">Materiales Premium con archivo publicado.</p>
-                    {premiumSummary.materialBreakdown.length > 0 && (
-                      <ul className="mt-3 space-y-1.5 border-t border-white/10 pt-3">
-                        {premiumSummary.materialBreakdown.map((item) => (
-                          <li key={item.type} className="flex items-center justify-between gap-3 text-xs text-[#e2edfb]"><span>{premiumMaterialLabel(item.type)}</span><strong>{formatCount(item.count)}</strong></li>
-                        ))}
-                      </ul>
-                    )}
-                  </section>
-                  <p className="text-xs leading-5 text-[#b8b8b8] sm:col-span-2">El estudiante paga para desbloquear los videos y materiales Premium publicados en este canal.</p>
                 </div>
               )}
 
@@ -1144,6 +1119,28 @@ export default function CreatorTeacherProfile({
             </footer>
           </section>
           <style jsx global>{`
+            .creator-premium-admin-scroll {
+              scrollbar-width: thin;
+              scrollbar-color: #858585 transparent;
+              scrollbar-gutter: stable;
+            }
+            .creator-premium-admin-scroll::-webkit-scrollbar {
+              width: 6px;
+              height: 6px;
+              background: transparent;
+            }
+            .creator-premium-admin-scroll::-webkit-scrollbar-track,
+            .creator-premium-admin-scroll::-webkit-scrollbar-track-piece {
+              background: transparent;
+            }
+            .creator-premium-admin-scroll::-webkit-scrollbar-thumb {
+              background: #858585;
+              border: 0;
+              border-radius: 999px;
+            }
+            .creator-premium-admin-scroll::-webkit-scrollbar-thumb:hover {
+              background: #b0b0b0;
+            }
             @keyframes creatorPremiumPreviewChroma {
               0% { background-position: 0% 50%; }
               100% { background-position: 300% 50%; }

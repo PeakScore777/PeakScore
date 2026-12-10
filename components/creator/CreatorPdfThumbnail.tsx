@@ -101,6 +101,9 @@ function getThumbnail(cacheKey: string, url: string): Promise<string | null> {
 
   const task = runWithRenderLimit(() => renderFirstPage(url));
   thumbnailCache.set(cacheKey, task);
+  void task.then((result) => {
+    if (!result && thumbnailCache.get(cacheKey) === task) thumbnailCache.delete(cacheKey);
+  });
 
   if (thumbnailCache.size > MAX_CACHED_THUMBNAILS) {
     const oldestKey = thumbnailCache.keys().next().value;
@@ -161,14 +164,14 @@ export default function CreatorPdfThumbnail({ cacheKey, url, title, className = 
   return (
     <div
       id={"creator-pdf-thumbnail-" + cacheKey}
-      className={"relative flex h-full w-full items-center justify-center overflow-hidden bg-[#242424] " + className}
+      className={"flex h-full w-full items-center justify-center overflow-hidden bg-[#242424] " + className}
     >
       {thumbnail ? (
         <img
           src={thumbnail}
           alt={"Primera página de " + title}
-          loading="lazy"
           decoding="async"
+          draggable={false}
           className="h-full w-full bg-white object-contain p-2"
         />
       ) : failed ? (

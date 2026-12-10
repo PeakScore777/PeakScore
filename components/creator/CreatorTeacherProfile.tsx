@@ -1000,8 +1000,8 @@ export default function CreatorTeacherProfile({
                   </div>
                   <div className="mt-4 rounded-xl border border-[#8d6c24] bg-[#1b1609] px-4 py-3 text-center">
                     <span className="text-xs text-[#c8b98f]">Precio mensual</span>
-                    <strong className="mt-1 block text-3xl font-black text-[#ffd34d]">{premiumCatalogCount > 0 && PREMIUM_PRICE_OPTIONS.some((option) => option.value === Number(premiumPriceDraft)) ? formatCop(Number(premiumPriceDraft)) : "Sin contenido Premium"}</strong>
-                    <span className="text-xs text-[#c8b98f]">COP / mes</span>
+                    <strong className="mt-1 block text-3xl font-black text-[#ffd34d]">{premiumCatalogCount > 0 && PREMIUM_PRICE_OPTIONS.some((option) => option.value === Number(premiumPriceDraft) && isPremiumPriceAvailable(option.minimumItems, premiumCatalogCount)) ? formatCop(Number(premiumPriceDraft)) : "Sin contenido Premium"}</strong>
+                    <span className="text-xs text-[#c8b98f]" style={PREMIUM_YOLANDA_STYLE}>COP / mes</span>
                   </div>
                   <p className="mt-4 text-center text-xs text-[#aaa]">Incluye el contenido Premium publicado en este canal.</p>
                 </div>
@@ -1012,7 +1012,7 @@ export default function CreatorTeacherProfile({
 
             <footer className="flex flex-wrap items-center justify-end gap-2 border-t border-[#4e4020] bg-black/30 px-4 py-3 sm:px-6">
               <button type="button" onClick={() => setPremiumAdminOpen(false)} disabled={savingPremiumPrice} className="inline-flex h-10 items-center justify-center rounded-full border border-[#4c4c4c] px-5 text-xs font-bold text-[#dedede] transition hover:bg-white/[.06] disabled:opacity-40">Cancelar</button>
-              <button type="button" onClick={() => void savePremiumPrice()} disabled={savingPremiumPrice || premiumSummary.premiumVideoCount + premiumSummary.premiumMaterialCount < 1 || !PREMIUM_PRICE_OPTIONS.some((option) => option.value === Number(premiumPriceDraft))} className="inline-flex h-10 min-w-[150px] items-center justify-center gap-2 rounded-full bg-[#ffd43b] px-5 text-xs font-black text-black shadow-[0_0_17px_rgba(255,198,36,.22)] transition hover:bg-[#ffe27d] disabled:cursor-not-allowed disabled:opacity-40">
+              <button type="button" onClick={() => void savePremiumPrice()} disabled={savingPremiumPrice || premiumCatalogCount < 1 || !PREMIUM_PRICE_OPTIONS.some((option) => option.value === Number(premiumPriceDraft) && isPremiumPriceAvailable(option.minimumItems, premiumCatalogCount))} className="inline-flex h-10 min-w-[150px] items-center justify-center gap-2 rounded-full bg-[#ffd43b] px-5 text-xs font-black text-black shadow-[0_0_17px_rgba(255,198,36,.22)] transition hover:bg-[#ffe27d] disabled:cursor-not-allowed disabled:opacity-40">
                 {savingPremiumPrice ? <LoaderCircle className="size-4 animate-spin" /> : "Guardar cambios"}
               </button>
             </footer>
@@ -1039,7 +1039,8 @@ export default function CreatorTeacherProfile({
             }
             .creator-premium-specialized-text,
             .creator-premium-specialized-price,
-            .creator-premium-catalog-price {
+            .creator-premium-catalog-price,
+            .creator-premium-range-glow {
               color: transparent !important;
               background-image: linear-gradient(100deg,#a65bfa 0%,#54efa1 48%,#a65bfa 100%);
               background-size: 220% auto;

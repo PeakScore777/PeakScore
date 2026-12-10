@@ -267,6 +267,8 @@ test("Administrar material usa la biblioteca de canal, no el Drive", () => {
   assert.ok(materialLibrary.includes('itemStatus="Gratis"'));
   assert.ok(materialLibrary.includes('url={"/api/creator/drive/" + encodeURIComponent(item.id)}'));
   assert.ok(materialLibrary.includes('createSignedUrls(pdfAssetPaths, 60 * 60)'));
+  assert.ok(materialLibrary.includes("const missingPdfPaths = pdfAssetPaths.filter((path) => !signedPdfUrlByPath.has(path))"));
+  assert.ok(materialLibrary.includes('.createSignedUrl(path, 60 * 60)'));
   assert.ok(materialLibrary.includes('cacheKey={"creator-content:" + item.id}'));
   assert.ok(pdfThumbnail.includes("MAX_ACTIVE_RENDERS = 2"));
   assert.ok(pdfThumbnail.includes("new IntersectionObserver"));

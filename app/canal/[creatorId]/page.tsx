@@ -2,6 +2,7 @@ import { notFound, redirect } from "next/navigation";
 import { Star } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
 import CreatorChannelVideos from "@/components/creator/CreatorChannelVideos";
+import PublicCreatorChannelStats from "@/components/creator/PublicCreatorChannelStats";
 
 export const dynamic = "force-dynamic";
 
@@ -46,10 +47,10 @@ export default async function PublicCreatorChannelPage({
 
   if (!user) redirect("/login");
 
-  const { data: publicProfileData, error: profileError } = await supabase.rpc(
-    "get_public_creator_channel_profile",
-    { p_creator_id: creatorId },
-  );
+  const [{ data: publicProfileData, error: profileError }, { data: publicStatsData }] = await Promise.all([
+    supabase.rpc("get_public_creator_channel_profile", { p_creator_id: creatorId }),
+    supabase.rpc("get_public_creator_channel_stats", { p_creator_id: creatorId }),
+  ]);
   const profile = publicProfileData && typeof publicProfileData === "object"
     ? publicProfileData as {
         id: string;
@@ -73,6 +74,13 @@ export default async function PublicCreatorChannelPage({
   const ratingCount = Number(profile.creator_rating_count ?? 0);
   const isVerified = Boolean(profile.creator_is_verified);
   const bannerUrl = profile.profile_banner_url || null;
+  const initialChannelStats = publicStatsData && typeof publicStatsData === "object"
+    ? {
+        followers: Math.max(0, Number((publicStatsData as Record<string, unknown>).followers ?? 0)),
+        likes: Math.max(0, Number((publicStatsData as Record<string, unknown>).likes ?? 0)),
+        videos: Math.max(0, Number((publicStatsData as Record<string, unknown>).videos ?? 0)),
+      }
+    : { followers: 0, likes: 0, videos: 0 };
 
   return (
     <main className="min-h-[calc(100dvh-76px)] bg-[#080808] px-4 py-5 text-[#f1f3f1] sm:px-7 lg:px-9 lg:py-7">
@@ -96,6 +104,7 @@ export default async function PublicCreatorChannelPage({
                 {isVerified && <VerificationRosette />}
               </div>
               {accountName && <p className="mt-1 text-xs font-semibold text-white/55">@{accountName}</p>}
+              <PublicCreatorChannelStats creatorId={creatorId} initialStats={initialChannelStats} />
               <div className="mt-2 flex flex-wrap items-center gap-2" aria-label={ratingCount > 0 ? "Valoración del profesor: " + ratingAverage.toFixed(2) + " de 5" : "Profesor sin valoraciones"}>
                 <div className="flex items-center gap-[2px]" aria-hidden="true">
                   {Array.from({ length: 5 }, (_, index) => {

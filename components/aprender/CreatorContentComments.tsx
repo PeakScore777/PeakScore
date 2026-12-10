@@ -157,8 +157,7 @@ export default function CreatorContentComments({
         .from("creator_content_comments")
         .select("id", { count: "exact", head: true })
         .eq("content_id", contentId)
-        .eq("is_hidden", false)
-        .is("parent_id", null),
+        .eq("is_hidden", false),
     ]);
 
     const viewerId = authData.user?.id ?? "";
@@ -243,9 +242,8 @@ export default function CreatorContentComments({
       if (handle) nextHandles.set(id, handle);
 
       const avatar = (community?.avatar_path ? signedAvatarByPath.get(community.avatar_path) : null)
-        || profile?.avatar_url
-        || "";
-      if (avatar) nextAvatars.set(id, avatar);
+        || "/avatars/default-user.png";
+      nextAvatars.set(id, avatar);
     });
 
     setNames(nextNames);
@@ -355,7 +353,7 @@ export default function CreatorContentComments({
     }
 
     setError("");
-    if (parentId === null) setCommentCount((current) => current + 1);
+    setCommentCount((current) => current + 1);
     await loadComments(false);
     return true;
   }
@@ -543,15 +541,15 @@ export default function CreatorContentComments({
   }
 
   function avatarFor(id: string, name: string, size = "size-10") {
-    const src = avatarUrls.get(id);
-    return src ? (
-      <img src={src} alt={"Foto de perfil de " + name} loading="lazy" decoding="async"
-        className={size + " shrink-0 rounded-full border border-[#e4e4e4] bg-[#f2f2f2] object-cover"} />
-    ) : (
-      <div aria-label={"Foto de perfil de " + name}
-        className={size + " flex shrink-0 items-center justify-center rounded-full border border-[#dedede] bg-[#f1f1f1] text-[10px] font-extrabold text-[#555]"}>
-        {initials(name)}
-      </div>
+    const src = avatarUrls.get(id) || "/avatars/default-user.png";
+    return (
+      <img
+        src={src}
+        alt={"Foto de perfil de " + name}
+        loading="lazy"
+        decoding="async"
+        className={size + " shrink-0 rounded-full border border-[#e4e4e4] bg-[#f2f2f2] object-cover"}
+      />
     );
   }
 

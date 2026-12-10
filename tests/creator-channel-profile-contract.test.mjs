@@ -297,6 +297,8 @@ test("la subida de documentos tiene etapas propias y solo pide título y materia
   assert.ok(wizard.includes("file={file}"));
   assert.doesNotMatch(wizard, /materialPreviewUrl|previewUrl=\{materialPreviewUrl\}/);
   assert.ok(pdfThumbnail.includes("source.arrayBuffer()"));
+  assert.ok(pdfThumbnail.includes("nativePreviewUrl + \"#page=1&toolbar=0&navpanes=0&scrollbar=0&view=FitH\""));
+  assert.ok(pdfThumbnail.includes("<iframe"));
   assert.ok(pdfThumbnail.includes("file?: File"));
   assert.ok(wizard.includes("file={materialFile}"));
   assert.doesNotMatch(wizard, /Archivo seleccionado/);

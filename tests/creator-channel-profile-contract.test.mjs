@@ -486,6 +486,9 @@ test("Creator Premium sections only render when their own content exists", () =>
   assert.match(videos, /PREMIUM/);
   assert.match(videos, /ps-creator-premium-chroma/);
   assert.match(videos, /aria-label=\{managementMode \? "Video Premium: " \+ item\.title : "Vista previa Premium de " \+ item\.subject\}/);
+  assert.match(videos, /href=\{"\\/explorador\\/" \+ encodeURIComponent\(item\.id\)\}/);
+  assert.match(videos, /managementMode \? \([\s\S]*?<CreatorChannelThumbnail item=\{item\} canSeePremiumTitle \/>[\s\S]*?: \([\s\S]*?<Link[\s\S]*?Ver acceso Premium de /);
+
   assert.match(videos, /premiumMaterials\.length > 0/);
   assert.match(videos, /eq\("publication_status", "published"\)/);
   assert.match(videos, /eq\("visibility", "public"\)/);

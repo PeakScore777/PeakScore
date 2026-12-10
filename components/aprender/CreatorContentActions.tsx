@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { LoaderCircle, ThumbsDown, ThumbsUp, UserCheck, UserPlus } from "lucide-react";
+import { ThumbsDown, ThumbsUp, UserPlus, UserRound } from "lucide-react";
 import { supabase } from "@/lib/supabase/browser";
 
 type Reaction = "like" | "dislike" | null;
@@ -45,11 +45,14 @@ export default function CreatorContentActions({
   const dislikeIconTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [following, setFollowing] = useState(initialFollowing);
   const [followBusy, setFollowBusy] = useState(false);
+  const [followBurst, setFollowBurst] = useState(false);
+  const followBurstTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [error, setError] = useState("");
 
   useEffect(() => () => {
     if (likeIconTimerRef.current) clearTimeout(likeIconTimerRef.current);
     if (dislikeIconTimerRef.current) clearTimeout(dislikeIconTimerRef.current);
+    if (followBurstTimerRef.current) clearTimeout(followBurstTimerRef.current);
   }, []);
 
 
@@ -193,6 +196,13 @@ export default function CreatorContentActions({
       const nextFollowing = !following;
       setFollowing(nextFollowing);
       setFollowers((current) => Math.max(0, current + (nextFollowing ? 1 : -1)));
+      if (followBurstTimerRef.current) clearTimeout(followBurstTimerRef.current);
+      if (nextFollowing) {
+        setFollowBurst(true);
+        followBurstTimerRef.current = setTimeout(() => setFollowBurst(false), 430);
+      } else {
+        setFollowBurst(false);
+      }
 
       if (nextFollowing) {
         const { error: insertError } = await supabase.from("creator_creator_follows")
@@ -207,6 +217,8 @@ export default function CreatorContentActions({
       }
       void refreshEngagement().catch(() => undefined);
     } catch (actionError) {
+      setFollowBurst(false);
+      if (followBurstTimerRef.current) clearTimeout(followBurstTimerRef.current);
       void refreshEngagement().catch(() => undefined);
       setError(actionError instanceof Error ? actionError.message : "No se pudo actualizar el seguimiento.");
     } finally {
@@ -217,6 +229,19 @@ export default function CreatorContentActions({
   return (
     <>
       <style jsx>{`
+        @keyframes ps-creator-follow-plus-explode {
+          0% { transform: scale(1) rotate(0deg); opacity: 1; }
+          35% { transform: scale(1.65) rotate(24deg); opacity: 1; }
+          72% { transform: scale(1.25) rotate(55deg); opacity: .55; }
+          100% { transform: scale(.08) rotate(105deg); opacity: 0; }
+        }
+        @keyframes ps-creator-follow-person-enter {
+          0% { transform: scale(.62) translateX(5px); opacity: 0; }
+          65% { transform: scale(1.12) translateX(-1px); opacity: 1; }
+          100% { transform: scale(1) translateX(0); opacity: 1; }
+        }
+        .creator-follow-plus-explode { animation: ps-creator-follow-plus-explode 420ms cubic-bezier(.2,.85,.28,1) both; }
+        .creator-follow-person-enter { animation: ps-creator-follow-person-enter 250ms cubic-bezier(.18,.89,.32,1.25) both; }
         @keyframes ps-creator-like-impact {
           0% { transform: scale(.55,.55) rotate(-13deg); opacity: .45; }
           22% { transform: scale(1.32,.76) rotate(9deg); opacity: 1; }
@@ -242,7 +267,7 @@ export default function CreatorContentActions({
         .creator-sad-impact { animation: ps-creator-sad-impact 640ms cubic-bezier(.18,.89,.32,1.25) both; }
         .creator-count-arrive { animation: ps-creator-count-arrive 180ms ease-out both; }
         @media (prefers-reduced-motion: reduce) {
-          .creator-like-impact, .creator-sad-impact, .creator-count-arrive { animation: none !important; }
+          .creator-like-impact, .creator-sad-impact, .creator-count-arrive, .creator-follow-plus-explode, .creator-follow-person-enter { animation: none !important; }
         }
       `}</style>
 
@@ -253,11 +278,17 @@ export default function CreatorContentActions({
             onClick={() => void toggleFollow()}
             disabled={followBusy}
             aria-pressed={following}
-            aria-label={(following ? "Dejar de seguir al profesor. " : "Seguir al profesor. ") + followers.toLocaleString("es-CO") + " seguidores"}
+            aria-label={following ? "Dejar de seguir al profesor" : "Seguir al profesor"}
             title={following ? "Dejar de seguir" : "Seguir profesor"}
-            className={"ml-[25px] inline-flex size-10 items-center justify-center rounded-full transition-colors disabled:cursor-not-allowed disabled:opacity-60 " + (following ? "bg-[#dc3038] text-white hover:bg-[#b9232b]" : "bg-[#171717] text-white hover:bg-[#303030]")}
+            className={"ml-[25px] inline-flex size-10 items-center justify-center rounded-full transition-[background-color,transform] duration-200 disabled:cursor-not-allowed disabled:opacity-100 " + (following ? "bg-[#dc3038] text-white hover:bg-[#b9232b]" : "bg-[#171717] text-white hover:bg-[#303030]")}
           >
-            {followBusy ? <LoaderCircle className="h-4 w-4 animate-spin" /> : following ? <UserCheck className="h-[17px] w-[17px]" /> : <UserPlus className="h-[17px] w-[17px]" />}
+            {followBurst ? (
+              <UserPlus key="follow-plus-burst" className="creator-follow-plus-explode h-[18px] w-[18px]" />
+            ) : following ? (
+              <UserRound key="follow-person" className="creator-follow-person-enter h-[18px] w-[18px]" />
+            ) : (
+              <UserPlus key="follow-plus" className="h-[18px] w-[18px]" />
+            )}
           </button>
         )}
 

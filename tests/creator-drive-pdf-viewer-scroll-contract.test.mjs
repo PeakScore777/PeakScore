@@ -152,9 +152,9 @@ test("las miniaturas PDF usan cola limitada, plazo real y caché de sesión", ()
   assert.match(pdfCover, /PDF_COVER_MAX_CONCURRENT = 2/);
   assert.match(pdfCover, /PDF_COVER_TIMEOUT_MS = 12_000/);
   assert.match(pdfCover, /activePdfCoverRenders < PDF_COVER_MAX_CONCURRENT/);
-  assert.match(pdfCover, /schedulePdfCover\\(abortController\\.signal, async \\(\\) =>/);
-  assert.match(pdfCover, /pdfCoverBlobCache\\.get\\(file\\.id\\)/);
-  assert.match(pdfCover, /rememberPdfCover\\(file\\.id, blob\\)/);
-  assert.match(pdfCover, /signal\\.addEventListener\\("abort", handleAbort/);
-  assert.doesNotMatch(pdfCover, /}, 2500\\)/);
+  assert.match(pdfCover, /schedulePdfCover\(abortController\.signal, async \(\) =>/);
+  assert.match(pdfCover, /pdfCoverBlobCache\.get\(file\.id\)/);
+  assert.match(pdfCover, /rememberPdfCover\(file\.id, blob\)/);
+  assert.match(pdfCover, /signal\.addEventListener\("abort", handleAbort/);
+  assert.doesNotMatch(pdfCover, /}, 2500\)/);
 });

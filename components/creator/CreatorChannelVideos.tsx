@@ -1322,31 +1322,51 @@ export default function CreatorChannelVideos({
 
   useEffect(() => {
     if (!ownerId) return;
+    let disposed = false;
+    let channel: ReturnType<typeof supabase.channel> | null = null;
 
-    const channel = supabase
-      .channel("creator-channel:" + ownerId)
-      .on("broadcast", { event: "channel_content_view_updated" }, (payload) => {
-        const changedContentId = typeof payload?.content_id === "string" ? payload.content_id : "";
-        const nextViewCount = Number(payload?.view_count);
-        if (!changedContentId || !Number.isFinite(nextViewCount)) return;
+    void supabase.realtime.setAuth().then(() => {
+      if (disposed) return;
+      channel = supabase
+        .channel("creator-channel:" + ownerId, { config: { private: true } })
+        .on("broadcast", { event: "channel_content_view_updated" }, (payload) => {
+          const changedContentId = typeof payload?.content_id === "string" ? payload.content_id : "";
+          if (!changedContentId) return;
 
-        setItems((current) => current.map((item) => (
-          item.id === changedContentId ? { ...item, view_count: nextViewCount } : item
-        )));
-        setPremiumItems((current) => current.map((item) => (
-          item.id === changedContentId ? { ...item, view_count: nextViewCount } : item
-        )));
-        setFreePublishedMaterials((current) => current.map((item) => (
-          item.id === changedContentId ? { ...item, view_count: nextViewCount } : item
-        )));
-        setPremiumMaterials((current) => current.map((item) => (
-          item.id === changedContentId ? { ...item, view_count: nextViewCount } : item
-        )));
-      })
-      .subscribe();
+          // Do not trust counters carried by WebSocket messages. Re-read the
+          // authorized aggregate from Postgres for the exact published content.
+          void supabase.rpc("get_creator_content_engagement", {
+            p_content_id: changedContentId,
+          }).then(({ data, error }) => {
+            if (disposed || error) return;
+            const row = Array.isArray(data) ? data[0] : data;
+            const nextViewCount = Number(row?.view_count);
+            if (!Number.isFinite(nextViewCount)) return;
+
+            setItems((current) => current.map((item) => (
+              item.id === changedContentId ? { ...item, view_count: nextViewCount } : item
+            )));
+            setPremiumItems((current) => current.map((item) => (
+              item.id === changedContentId ? { ...item, view_count: nextViewCount } : item
+            )));
+            setFreePublishedMaterials((current) => current.map((item) => (
+              item.id === changedContentId ? { ...item, view_count: nextViewCount } : item
+            )));
+            setPremiumMaterials((current) => current.map((item) => (
+              item.id === changedContentId ? { ...item, view_count: nextViewCount } : item
+            )));
+          }).catch((error) => {
+            console.warn("[CreatorChannelVideos] Could not refresh live view count.", error);
+          });
+        })
+        .subscribe();
+    }).catch((realtimeError) => {
+      console.warn("[CreatorChannelVideos] Could not authorize realtime channel.", realtimeError);
+    });
 
     return () => {
-      void supabase.removeChannel(channel);
+      disposed = true;
+      if (channel) void supabase.removeChannel(channel);
     };
   }, [ownerId]);
 

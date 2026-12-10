@@ -7,6 +7,7 @@ import Image from "next/image";
 import { supabase } from "@/lib/supabase/browser";
 import CreatorContentComments from "@/components/aprender/CreatorContentComments";
 import CreatorContentActions from "@/components/aprender/CreatorContentActions";
+import { AnimatedNumber } from "@/components/aprender/AnimatedNumber";
 import {
   BookOpen,
   FileText,
@@ -1255,7 +1256,7 @@ export default function PublishedCreatorContent({
 
             <section className="mt-5 rounded-xl bg-[#f1f1f1] px-4 py-3 text-sm text-[#202020]">
               <div className="mb-1 flex flex-wrap items-center gap-x-2 text-xs font-bold">
-                <span>{viewCount.toLocaleString("es-CO")} vistas</span>
+                <span className="inline-flex items-baseline gap-1"><AnimatedNumber value={viewCount} className="font-bold" /> vistas</span>
                 <span>{relativePublicationDate(content.publishedAt)}</span>
               </div>
               {content.description.trim() && (
@@ -1360,7 +1361,7 @@ export default function PublishedCreatorContent({
                         <span className="block line-clamp-2 text-xs font-bold leading-5 text-[#202020] group-hover:text-black">{item.title}</span>
                         <span className="mt-1 block truncate text-[10px] text-[#777]">{item.creatorName}</span>
                         <span className="mt-1 block text-[10px] text-[#777]">
-                          {item.viewCount.toLocaleString("es-CO")} vistas · {item.likeCount.toLocaleString("es-CO")} me gusta
+                          <AnimatedNumber value={item.viewCount} /> vistas · {item.likeCount.toLocaleString("es-CO")} me gusta
                         </span>
                       </span>
                     </Link>

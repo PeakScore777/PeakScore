@@ -120,7 +120,7 @@ testCase("public thumbnail cleanup no longer issues forbidden SQL DELETE stateme
   assert.match(storageCleanupMigration, /drop trigger if exists creator_public_thumbnail_asset_delete_sync/);
   assert.match(storageCleanupMigration, /drop function if exists private\.sync_creator_public_thumbnail_visibility/);
   assert.match(storageCleanupMigration, /drop function if exists private\.sync_creator_public_thumbnail_asset_delete/);
-  assert.match(publicationEditor, /storage\\s*\\n\\s*\.from\("creator-public-thumbnails"\)\\s*\\n\\s*\.remove\(paths\)/);
+  assert.ok(publicationEditor.includes('.from("creator-public-thumbnails")\n      .remove(paths);'));
 });
 
 testCase("YouTube-style scheduling uses a compact date calendar, direct time input and Bogota timezone", () => {

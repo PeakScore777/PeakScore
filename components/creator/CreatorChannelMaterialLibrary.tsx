@@ -745,11 +745,11 @@ export default function CreatorChannelMaterialLibrary({
                 onDelete={(item) => { setMenuOpenFor(null); setDeleteTarget(item); }}
               />
             )}
-            <MaterialCarousel label="Gratuitos" items={freeMaterials} />
+            {freeMaterials.length > 0 && <MaterialCarousel label="Gratuitos" items={freeMaterials} />}
             {driveDocumentsByAccess.all_students.length > 0 && (
               <LegacyDocumentsCarousel
                 items={driveDocumentsByAccess.all_students}
-                showHeading={false}
+                showHeading={freeMaterials.length === 0}
                 label="Gratuitos"
                 itemStatus="Gratis"
                 onOpen={openLegacyDocument}
@@ -761,11 +761,11 @@ export default function CreatorChannelMaterialLibrary({
                 onDelete={(item) => { setMenuOpenFor(null); setDeleteTarget(item); }}
               />
             )}
-            <MaterialCarousel label="Premium" items={premiumMaterials} />
+            {premiumMaterials.length > 0 && <MaterialCarousel label="Premium" items={premiumMaterials} />}
             {driveDocumentsByAccess.paid_students.length > 0 && (
               <LegacyDocumentsCarousel
                 items={driveDocumentsByAccess.paid_students}
-                showHeading={false}
+                showHeading={premiumMaterials.length === 0}
                 label="Premium"
                 itemStatus="Premium"
                 onOpen={openLegacyDocument}

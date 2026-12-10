@@ -198,6 +198,13 @@ export default function CreatorChannelContent({ initialFilter = "all" }: { initi
     setLoading(false);
   }, [initialFilter]);
 
+  useEffect(() => {
+    const frame = window.requestAnimationFrame(() => {
+      void loadContents();
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, [loadContents]);
+
   const counts = useMemo(() => ({
     all: contents.length,
     course: contents.filter((item) => item.content_type === "course").length,

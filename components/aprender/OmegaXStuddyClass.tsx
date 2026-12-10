@@ -85,6 +85,7 @@ type PreparedClassImage = {
   controller: AbortController;
   promise: Promise<{ imagePath: string; labels: OrbyIllustrationLabel[] }>;
   imagePath?: string;
+  visible?: boolean;
 };
 type SubtitleLine = { id: number; text: string; spoken: number };
 type ChatEntry = { id: number; who: "student" | "tutor"; text: string };
@@ -768,6 +769,7 @@ export default function OmegaXStuddyClass({
     }
     const prepared = prepareClassImage(elementId, request);
     if (!prepared) return;
+    prepared.visible = true;
     void prepared.promise.then(({ imagePath, labels }) => {
       if (prepared.controller.signal.aborted) {
         URL.revokeObjectURL(imagePath);
@@ -1092,7 +1094,7 @@ export default function OmegaXStuddyClass({
     requestRef.current?.abort();
     queueRef.current = [];
     for (const [id, prepared] of imagePreparationsRef.current) {
-      if (elementsRef.current.some((element) => element.id === id)) continue;
+      if (prepared.visible || elementsRef.current.some((element) => element.id === id)) continue;
       prepared.controller.abort();
       if (prepared.imagePath) URL.revokeObjectURL(prepared.imagePath);
       imageAbortsRef.current.delete(prepared.controller);

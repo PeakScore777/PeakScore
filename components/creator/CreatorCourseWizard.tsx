@@ -972,6 +972,9 @@ export default function CreatorCourseWizard({
     const assetId = crypto.randomUUID();
     const mimeType = mimeForFile(file, kind);
     if (!mimeType) throw new Error("El formato del archivo no está permitido.");
+    if (kind === "material_file" && file.size > (mimeType === "application/pdf" ? DOCUMENT_PDF_MAX_BYTES : OTHER_DOCUMENT_MAX_BYTES)) {
+      throw new Error(mimeType === "application/pdf" ? "El PDF supera el límite de 30 MB." : "Los archivos Word, PowerPoint y Excel deben pesar máximo 15 MB.");
+    }
     const path = [
       userId,
       contentId,
@@ -1272,7 +1275,7 @@ export default function CreatorCourseWizard({
                   />
                 </label>
                 {contentType === "material" && !documentMode && (
-                  <p className="mt-5 text-[11px] text-[#929292]">PDF, DOC, DOCX, PPT, PPTX, XLS o XLSX · PDF hasta 30 MB</p>
+                  <p className="mt-5 text-[11px] text-[#929292]">PDF hasta 30 MB · Otros formatos hasta 15 MB</p>
                 )}
                 {fileError && <p role="alert" className="mt-4 max-w-lg text-xs font-semibold text-[#ff9d91]">{fileError}</p>}
               </div>

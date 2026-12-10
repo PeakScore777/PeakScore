@@ -20,8 +20,8 @@ test("carpetas y minicarpetas muestran Seguridad debajo de Editar", () => {
 });
 
 test("las minicarpetas heredan inicialmente los permisos de su carpeta padre", () => {
-  assert.match(drive, /if \(folderParentId\) \{[\s\S]*?folderPayload\.access_policy = parentFolder\?\.access_policy/);
-  assert.match(drive, /folderPayload\.download_policy = parentFolder\?\.download_policy/);
+  assert.match(drive, /if \(folderParentId\) \{[\s\S]*?if \(!parentFolder\) throw[\s\S]*?folderPayload\.access_policy = parentFolder\.access_policy/);
+  assert.match(drive, /folderPayload\.download_policy = parentFolder\.download_policy/);
 });
 
 test("la ventana elimina los iconos pedidos y las tarjetas de las opciones", () => {

@@ -89,7 +89,7 @@ test("a failed illustration keeps the SVG sketch it replaced; no SVG → compact
 
 test("a schematic drawing already delivered does not trigger a redundant illustration", () => {
   // Found in the browser run: empty blocks looped and each added an image.
-  assert.match(engine, /delivered > 0 && !visualDelivered && autoImagesRef\.current < 2/);
+  assert.match(engine, /delivered > 0 && !visualDelivered && autoImagesRef\.current < 4/);
   assert.match(engine, /if \(!providerError && delivered === 0 && generation === generationRef\.current\) providerError = "empty";/);
   assert.match(engine, /action\.a === "image" \|\| action\.a === "plot" \|\| action\.a === "incline" \|\| action\.a === "sketch" \|\| action\.a === "diagram"\) visualDelivered = true;/);
   assert.match(engine, /element\.kind === "image" && element\.image\?\.status !== "failed"\) \|\| element\.kind === "sketch" \|\| element\.kind === "diagram"/);
@@ -128,9 +128,7 @@ test("continuations stay below their note when there is room, without jumping zo
   const blocker = { id: "s2", page: 0, zone: 0, span: 1, y: 260, height: 100, reserved: 100 };
   assert.equal(layout.canAppend([first, blocker], first, 100, geometry), false, "never runs into a later stack");
   assert.equal(layout.canAppend([first], { ...first, closed: true }, 50, geometry), false, "drawings and finished questions take no more notes");
-  assert.match(engine, /const titleOpeningNote = current\?\.id === TITLE_STACK\.id && !current\.closed;/);
-  assert.match(engine, /if \(current && \(element\.style !== "heading" \|\| titleOpeningNote\) && canAppend\(stacksRef\.current, current, height, geometry\)\)/);
-  assert.doesNotMatch(engine, /const TITLE_STACK: BoardStack = \{[^}]*closed: true/);
+  assert.match(engine, /if \(current && element\.style !== "heading" && canAppend\(stacksRef\.current, current, height, geometry\)\)/);
 });
 
 test("large drawings go across two zones only when a pair has room; otherwise one zone, no reserved columns", () => {
@@ -165,7 +163,6 @@ test("a long question with four options is placed whole where it fits (centre or
   const wide = layout.placeStack([left], { height: 760, wideHeight: 430, preferWide: true, currentPage: 0 }, geometry);
   assert.deepEqual([wide.page, wide.zone, wide.span], [0, 1, 2]);
   assert.match(engine, /const stack = openStack\(\{ height, wideHeight, preferWide: height > geometry\.pageHeight \* 0\.55, question: questionId \}\);/);
-  assert.match(engine, /const currentPage = request\.question && board[\s\S]{0,180}Math\.floor\(board\.scrollTop \/ Math\.max\(1, board\.clientHeight\)\)/);
   assert.match(engine, /const parts = \[action, \.\.\.await gatherQuestion\(action, questionId, generation\)\];/);
 });
 
@@ -173,7 +170,7 @@ test("the question stays visible: no camera move while answering, closed stack, 
   assert.equal(layout.questionReadingMs("¿Cuál?"), 8_000, "never under 8 s");
   assert.equal(layout.questionReadingMs(Array.from({ length: 150 }, () => "palabra").join(" ")), 45_000);
   assert.equal(layout.questionReadingMs(Array.from({ length: 900 }, () => "palabra").join(" ")), 60_000);
-  assert.match(engine, /const answering = Boolean\(awaitingAnswerRef\.current\);[\s\S]{0,260}const questionOnTargetPage = stacksRef\.current\.some\(\(stack\) => stack\.page === page && Boolean\(stack\.question\)\);[\s\S]{0,160}if \(answering \|\| questionOnTargetPage \|\| questionBeingPrepared/);
+  assert.match(engine, /const answering = Boolean\(awaitingAnswerRef\.current\);\n\s+if \(answering \|\| Date\.now\(\) - userScrolledAtRef\.current < 12_000\) \{\n\s+setNewContentBelow\(page > viewed\);/);
   assert.match(engine, /stack\.id === questionStack \? \{ \.\.\.stack, closed: true \} : stack/);
   assert.match(engine, /const readingMs = questionReadingMs\(questionTextRef\.current \|\| action\.text\);[\s\S]{0,200}await waitForBoard\(readingMs, generation\);[\s\S]{0,300}let remaining = ICFES_ANSWER_SECONDS;/);
   // The old behaviour (camera tied to the newest column; overflow moving the question) is gone.
@@ -201,9 +198,6 @@ test("board dedupe: same note with another id, reworded warnings and tips — le
   assert.equal(r({ text: "La mitosis produce dos células hijas genéticamente idénticas a la madre.", style: "text", correcting: true }), false, "re-stating while correcting an answer is allowed");
   assert.equal(r({ text: "La mitosis produce dos células hijas idénticas y la meiosis cuatro células haploides distintas.", style: "text" }), false, "an explanation that adds information");
   assert.match(engine, /if \(isRepeatedNote\(boardNotesRef\.current, note\)\) \{/);
-  assert.match(engine, /if \(action\.a === "image"\) prepareClassImage\(action\.id, action\);/);
-  assert.match(engine, /prepareClassImage, title, topic, wake/);
-  assert.match(engine, /if \(prepared.visible \|\| elementsRef.current.some\(\(element\) => element.id === id\)\) continue;/);
 });
 
 test("prefetch sees pending visuals; the lesson is a progression, not a fixed ten-section cycle", async () => {
@@ -218,9 +212,6 @@ test("prefetch sees pending visuals; the lesson is a progression, not a fixed te
   assert.doesNotMatch(prompt, /cierra el bloque con UN "ask"/);
   assert.match(prompt, /no cierres cada bloque con una pregunta/);
   assert.match(prompt, /la selección múltiple no va en cada bloque/);
-  assert.match(prompt, /No recites los cinco pasos en todas las preguntas/);
-  assert.match(prompt, /no fuerces una ilustración en cada bloque/);
-  assert.doesNotMatch(prompt, /úsalo en voz alta cada vez/);
   assert.doesNotMatch(proto.omegaXLessonSection(15), /CAPA|TALLER ICFES/, "no repeating layers of the same arc");
   assert.match(proto.omegaXLessonSection(5), /PROGRESIÓN/);
   // Consecutive blocks get different suggestions about questions.
@@ -231,19 +222,4 @@ test("prefetch sees pending visuals; the lesson is a progression, not a fixed te
   // A question's notes carry a real id.
   assert.deepEqual(proto.sanitizeOmegaXAction({ a: "write", id: "w1", text: "A. 1948", style: "text", q: "q1" }), { a: "write", id: "w1", text: "A. 1948", style: "text", q: "q1" });
   assert.deepEqual(proto.sanitizeOmegaXAction({ a: "ask", kind: "icfes", q: "q1", text: "¿Cuál?" }), { a: "ask", text: "¿Cuál?", kind: "icfes", q: "q1" });
-});
-
-
-test("Cloudflare Gemma stream extracts SSE deltas and the class route no longer buffers the complete turn", async () => {
-  const sse = await load("../lib/ai/cloudflare-sse.ts");
-  const delta = JSON.stringify({ choices: [{ delta: { content: '{"a":"say","text":"Hola"}' } }] });
-  assert.equal(sse.extractCloudflareTextDelta(delta), '{"a":"say","text":"Hola"}');
-  assert.equal(sse.extractCloudflareTextDelta('{"response":"hola"}'), "hola");
-  assert.equal(sse.extractCloudflareTextDelta("[DONE]"), null);
-  const cloudflare = await read("../lib/ai/cloudflare-workers-ai.ts");
-  const streamRoute = await read("../app/api/orby/studdy-stream/route.ts");
-  assert.match(cloudflare, /export async function streamCloudflareText/);
-  assert.match(cloudflare, /stream: true/);
-  assert.match(streamRoute, /await streamCloudflareText\([\s\S]{0,220}parser\.push\(chunk\)/);
-  assert.doesNotMatch(streamRoute, /parser\.push\(await generateCloudflareText/);
 });

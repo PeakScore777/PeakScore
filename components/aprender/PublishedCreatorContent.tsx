@@ -721,6 +721,11 @@ export default function PublishedCreatorContent({
   const [activeChapterId, setActiveChapterId] = useState(playable[0]?.id ?? "");
   const [descriptionExpanded, setDescriptionExpanded] = useState(false);
   const [viewCount, setViewCount] = useState(content.viewCount);
+  const [creatorRatingSummary, setCreatorRatingSummary] = useState({
+    average: creatorRatingSummary.average,
+    count: creatorRatingSummary.count,
+    isVerified: creatorRatingSummary.isVerified,
+  });
   const [shouldAutoplayChapter, setShouldAutoplayChapter] = useState(initialAutoPlay);
   const [classReviewOpen, setClassReviewOpen] = useState(false);
   const [classReviewSessionId, setClassReviewSessionId] = useState<string | null>(null);
@@ -876,10 +881,23 @@ export default function PublishedCreatorContent({
       throw new Error("No se pudo guardar la reseña. Inténtalo nuevamente.");
     }
     const result = data && typeof data === "object"
-      ? data as { saved?: boolean; already_rated?: boolean }
+      ? data as {
+          saved?: boolean;
+          already_rated?: boolean;
+          creator_rating_avg?: number | string;
+          creator_rating_count?: number;
+          creator_is_verified?: boolean;
+        }
       : {};
     if (!result.saved && !result.already_rated) {
       throw new Error("La reseña no pudo confirmarse.");
+    }
+    if (result.saved) {
+      setCreatorRatingSummary((current) => ({
+        average: Number(result.creator_rating_avg ?? current.average),
+        count: Number(result.creator_rating_count ?? current.count),
+        isVerified: Boolean(result.creator_is_verified ?? current.isVerified),
+      }));
     }
 
     ratingSessionIdRef.current = null;
@@ -1126,7 +1144,7 @@ export default function PublishedCreatorContent({
                 <div className="min-w-0">
                   <div className="flex min-w-0 items-center gap-1.5">
                     <p className="truncate text-sm font-extrabold text-[#111]">{content.creator_name || "Profesor PeakScore"}</p>
-                    {content.creatorIsVerified && (
+                    {creatorRatingSummary.isVerified && (
                       <svg viewBox="0 0 32 32" role="img" aria-label="Profesor verificado" className="size-[17px] shrink-0">
                         <path d="M16 1.5c2.2 0 3.1 2.6 5.1 3.1 2 .5 4.1-.8 5.7.8 1.6 1.6.3 3.7.8 5.7.5 2 3.1 2.9 3.1 5.1s-2.6 3.1-3.1 5.1c-.5 2 .8 4.1-.8 5.7-1.6 1.6-3.7.3-5.7.8-2 .5-2.9 3.1-5.1 3.1s-3.1-2.6-5.1-3.1c-2-.5-4.1.8-5.7-.8-1.6-1.6-.3-3.7-.8-5.7C3.9 19.3 1.3 18.4 1.3 16.2s2.6-3.1 3.1-5.1c.5-2-.8-4.1.8-5.7 1.6-1.6 3.7-.3 5.7-.8 2-.5 2.9-3.1 5.1-3.1Z" fill="#923BD0" stroke="#C98AF5" strokeWidth="1.1"/>
                         <path d="m9.8 16.1 4.2 4.1 8.4-8.8" fill="none" stroke="#fff" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"/>
@@ -1134,10 +1152,10 @@ export default function PublishedCreatorContent({
                     )}
                   </div>
                   <p className="mt-1 text-xs text-[#777]">{content.subject}</p>
-                  <div className="mt-1 flex items-center gap-1.5" aria-label={content.creatorRatingCount > 0 ? `Valoración del profesor: ${content.creatorRatingAvg.toFixed(2)} de 5` : "Profesor sin valoraciones"}>
+                  <div className="mt-1 flex items-center gap-1.5" aria-label={creatorRatingSummary.count > 0 ? `Valoración del profesor: ${creatorRatingSummary.average.toFixed(2)} de 5` : "Profesor sin valoraciones"}>
                     <span className="flex items-center gap-[1px]" aria-hidden="true">
                       {Array.from({ length: 5 }, (_, index) => {
-                        const fill = Math.max(0, Math.min(1, content.creatorRatingAvg - index));
+                        const fill = Math.max(0, Math.min(1, creatorRatingSummary.average - index));
                         return (
                           <span key={index} className="relative inline-flex size-[13px] shrink-0">
                             <Star className="absolute inset-0 size-full fill-transparent text-[#d5a62e]" strokeWidth={2.2}/>
@@ -1151,8 +1169,8 @@ export default function PublishedCreatorContent({
                       })}
                     </span>
                     <span className="text-[10px] font-semibold text-[#777]">
-                      {content.creatorRatingCount > 0
-                        ? content.creatorRatingAvg.toFixed(2) + "/5 · " + content.creatorRatingCount.toLocaleString("es-CO")
+                      {creatorRatingSummary.count > 0
+                        ? creatorRatingSummary.average.toFixed(2) + "/5 · " + creatorRatingSummary.count.toLocaleString("es-CO")
                         : "Aún sin valoraciones"}
                     </span>
                   </div>

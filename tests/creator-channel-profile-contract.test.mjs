@@ -193,6 +193,14 @@ test("el canal muestra contenido y portadas reales de documentos del Drive en Ma
   assert.match(videos, /\.eq\("access_type", accessType\)/);
   assert.match(videos, /function ChannelPublishedMaterialCard/);
   assert.match(videos, /\.eq\("content_type", "material"\)/);
+  assert.match(videos, /\.select\("id,folder_id,original_filename,mime_type,created_at,access_policy"/);
+  assert.match(videos, /\.in\("access_policy", \["all_students", "paid_students"\]\)/);
+  assert.match(videos, /resolveEffectiveDriveAccess\(file, foldersById\)/);
+  assert.match(videos, /effective_access_policy === "all_students"/);
+  assert.match(videos, /effective_access_policy === "paid_students"/);
+  assert.match(videos, /premiumDriveDocuments\.map\(\(file\) =>/);
+  assert.match(videos, /window\.addEventListener\("peakscore:creator-materials-refresh"/);
+  assert.ok(materialLibrary.includes('window.dispatchEvent(new Event("peakscore:creator-materials-refresh"))'));
   assert.match(videos, /\.eq\("access_type", "premium"\)/);
   assert.match(videos, /premiumContentPageCount > premiumContentPage/);
   assert.match(videos, /premiumMaterialPageCount > premiumMaterialPage/);

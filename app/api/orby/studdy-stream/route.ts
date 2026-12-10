@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { GoogleGenAI, type GenerateContentConfig } from "@google/genai";
 import { createClient } from "@/lib/supabase/server";
-import { CloudflareWorkersAIError, generateCloudflareText, isCloudflareWorkersAIConfigured } from "@/lib/ai/cloudflare-workers-ai";
+import { CloudflareWorkersAIError, isCloudflareWorkersAIConfigured, streamCloudflareText } from "@/lib/ai/cloudflare-workers-ai";
 import { normalizeOrbyStudyTopic } from "@/lib/ai/orby-class-start";
 import { classifyOutOfScopeRequest, getOutOfScopeReply } from "@/lib/ai/orby-scope";
 import {
@@ -176,8 +176,18 @@ export async function POST(request: Request) {
         if (!geminiDone && !emitted && !request.signal.aborted) {
           if (!isCloudflareWorkersAIConfigured()) throw new Error("Gemini falló (" + lastDetail + ") y Cloudflare no está configurado.");
           try {
-            parser.push(await generateCloudflareText(OMEGAX_STREAM_SYSTEM_PROMPT, userPrompt, 1_800));
+            // Streamed: every NDJSON line reaches the class as soon as it is
+            // complete (the parser keeps a partial line until its newline).
+            // The student's request signal cancels the upstream call.
+            await streamCloudflareText(OMEGAX_STREAM_SYSTEM_PROMPT, userPrompt, {
+              maxTokens: 1_800,
+              signal: request.signal,
+              onText: (text) => parser.push(text),
+            });
           } catch (cloudflareError) {
+            if (request.signal.aborted) throw cloudflareError;
+            // Some actions already reached the class: keep them (no retry of the block).
+            if (emitted) throw Object.assign(new Error("PARTIAL_BLOCK"), { partial: true });
             throw new Error("Gemini: " + (lastDetail || "omitido") + " | Cloudflare: " + (cloudflareError instanceof CloudflareWorkersAIError ? cloudflareError.code + " " + (cloudflareError.providerCode ?? "") : errorDetail(cloudflareError)));
           }
         }
@@ -187,6 +197,12 @@ export async function POST(request: Request) {
         // sentence again and again. Now it is a silent, retryable error instead.
         if (!emitted && !request.signal.aborted) throw new Error("EMPTY_BLOCK");
       } catch (error) {
+        // A cut after some actions were sent: the block stands as delivered.
+        if ((error as { partial?: unknown }).partial === true) {
+          parser.end();
+          try { controller.close(); } catch { /* already closed */ }
+          return;
+        }
         const quota = (error instanceof CloudflareWorkersAIError && (error.code === "QUOTA_EXCEEDED" || error.code === "DAILY_BUDGET_EXCEEDED"))
           || /429|quota|RESOURCE_EXHAUSTED/i.test(error instanceof Error ? error.message : "");
         const detail = errorDetail(error);

@@ -2,6 +2,7 @@ import "server-only";
 
 import { isCloudflareWorkersAIFreeTierConfigured, readCloudflareCredentials } from "@/lib/ai/provider-free-tier";
 import { supabaseAdmin } from "@/lib/supabase/admin";
+import { createWorkersAIStreamDecoder } from "@/lib/ai/workers-ai-stream";
 import {
   classifyCloudflareFailure,
   cloudflareCorrelationId,
@@ -332,6 +333,109 @@ export async function generateCloudflareText(systemPrompt: string, userPrompt: s
       : typeof choice === "string" ? choice : "";
   if (!text.trim()) throw new CloudflareWorkersAIError("EMPTY_RESPONSE");
   return text;
+}
+
+/**
+ * The same tutor call as generateCloudflareText, but streamed (stream: true):
+ * each generated piece reaches `onText` as it arrives, so the class can start
+ * speaking and writing from the first NDJSON line instead of waiting for the
+ * whole block. Same free model, same daily neuron reservation (made once,
+ * before the request), same error classification; no other provider.
+ *
+ * - A transient failure is retried once, and only before any text arrived
+ *   (afterwards the caller already acted on the text).
+ * - `signal` (the student's request) aborts the upstream request and stops
+ *   reading, so a cancelled class block stops consuming the model.
+ * - Resolves with the number of characters received; throws EMPTY_RESPONSE
+ *   when the stream ended without text.
+ */
+export async function streamCloudflareText(
+  systemPrompt: string,
+  userPrompt: string,
+  options: { maxTokens?: number; signal?: AbortSignal; onText: (text: string) => void },
+): Promise<number> {
+  const boundedTokens = Math.min(2_400, Math.max(128, Math.trunc(options.maxTokens ?? 1_800)));
+  const { accountId, apiToken } = getConfig();
+  await reserveCloudflareNeurons(Math.ceil(60 + boundedTokens * 0.0273 * 1.5 + ((systemPrompt.length + userPrompt.length) / 4) * 0.0091 * 1.5));
+  const correlationId = cloudflareCorrelationId();
+  const body = JSON.stringify({
+    messages: [
+      { role: "system", content: systemPrompt.slice(0, 8_000) },
+      { role: "user", content: userPrompt.slice(0, 12_000) },
+    ],
+    temperature: 0.6,
+    max_tokens: boundedTokens,
+    chat_template_kwargs: { enable_thinking: false },
+    stream: true,
+  });
+  let received = 0;
+  for (let attempt = 1; ; attempt += 1) {
+    if (options.signal?.aborted) throw new DOMException("Aborted", "AbortError");
+    let response: Response;
+    try {
+      response = await fetch(`https://api.cloudflare.com/client/v4/accounts/${accountId}/ai/run/${TUTOR_MODEL}`, {
+        method: "POST",
+        headers: { Authorization: `Bearer ${apiToken}`, "Content-Type": "application/json", Accept: "text/event-stream" },
+        body,
+        signal: options.signal ? AbortSignal.any([options.signal, AbortSignal.timeout(45_000)]) : AbortSignal.timeout(45_000),
+        cache: "no-store",
+      });
+    } catch (error) {
+      if (options.signal?.aborted) throw error;
+      const kind: CloudflareFailureKind = error instanceof Error && error.name === "TimeoutError" ? "TIMEOUT" : "CONNECTION_FAILED";
+      console.error("[Orby Cloudflare] Stream failed before a response.", cloudflareLogFields({ stage: "text", model: TUTOR_MODEL, kind, correlationId, attempt }));
+      if (attempt === 1) { await new Promise((resolve) => setTimeout(resolve, TRANSIENT_RETRY_DELAY_MS)); continue; }
+      throw new CloudflareWorkersAIError(legacyCode(kind), undefined, undefined, { kind, stage: "text", model: TUTOR_MODEL, correlationId });
+    }
+    if (!response.ok || !response.body) {
+      const envelope = await response.json().catch(() => null) as CloudflareRunEnvelope<unknown> | null;
+      const providerCode = typeof envelope?.errors?.[0]?.code === "number" ? envelope.errors[0].code : undefined;
+      const message = typeof envelope?.errors?.[0]?.message === "string" ? envelope.errors[0].message : "";
+      const kind = classifyCloudflareFailure({ status: response.status, providerCode, message });
+      console.error("[Orby Cloudflare] Stream rejected.", cloudflareLogFields({ stage: "text", model: TUTOR_MODEL, status: response.status, providerCode, kind, correlationId, attempt }));
+      if (attempt === 1 && isTransientCloudflareFailure(kind)) { await new Promise((resolve) => setTimeout(resolve, TRANSIENT_RETRY_DELAY_MS)); continue; }
+      throw new CloudflareWorkersAIError(legacyCode(kind), response.status, providerCode, { kind, stage: "text", model: TUTOR_MODEL, correlationId });
+    }
+    const reader = response.body.getReader();
+    let streamError: { message: string; code?: number } | null = null;
+    const decoder = createWorkersAIStreamDecoder((event) => {
+      if (event.kind === "text") { received += event.text.length; options.onText(event.text); }
+      else if (event.kind === "error") streamError = { message: event.message, code: event.code };
+    });
+    const stopReading = () => { void reader.cancel().catch(() => undefined); };
+    options.signal?.addEventListener("abort", stopReading, { once: true });
+    try {
+      for (;;) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        if (options.signal?.aborted) break;
+        if (value) decoder.push(value);
+        if (streamError || decoder.done || options.signal?.aborted) break;
+      }
+      // Cancelled by the client: stop here, deliver nothing more.
+      if (options.signal?.aborted) { stopReading(); throw new DOMException("Aborted", "AbortError"); }
+      decoder.end();
+    } catch (failure) {
+      if (options.signal?.aborted) throw failure instanceof DOMException && failure.name === "AbortError" ? failure : new DOMException("Aborted", "AbortError");
+      // The connection dropped mid-stream: the text already delivered stands.
+      if (received > 0) {
+        console.warn("[Orby Cloudflare] Stream cut after text arrived.", cloudflareLogFields({ stage: "text", model: TUTOR_MODEL, kind: "CONNECTION_FAILED", correlationId, attempt }));
+        return received;
+      }
+      throw new CloudflareWorkersAIError("CONNECTION_FAILED", undefined, undefined, { kind: "CONNECTION_FAILED", stage: "text", model: TUTOR_MODEL, correlationId });
+    } finally {
+      options.signal?.removeEventListener("abort", stopReading);
+      if (decoder.done) stopReading();
+    }
+    const failure = streamError as { message: string; code?: number } | null;
+    if (failure && received === 0) {
+      const kind = classifyCloudflareFailure({ status: 500, providerCode: failure.code, message: failure.message });
+      console.error("[Orby Cloudflare] Stream error event.", cloudflareLogFields({ stage: "text", model: TUTOR_MODEL, providerCode: failure.code, kind, correlationId, attempt }));
+      throw new CloudflareWorkersAIError(legacyCode(kind), 500, failure.code, { kind, stage: "text", model: TUTOR_MODEL, correlationId });
+    }
+    if (!received) throw new CloudflareWorkersAIError("EMPTY_RESPONSE", 200, undefined, { kind: "EMPTY_OUTPUT", stage: "text", model: TUTOR_MODEL, correlationId });
+    return received;
+  }
 }
 
 // No TTS function is exported from this module: current Cloudflare speech

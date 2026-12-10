@@ -125,7 +125,7 @@ test("class engine wiring: two engines, wide slots, cancellable images, engine r
   assert.match(engine, /case "plot":\n\s+case "incline":/);
   assert.match(engine, /kind: "image", image: \{ status: "loading", caption: action\.caption, anchors, mode: action\.mode \} \}\);/);
   assert.match(engine, /const controller = new AbortController\(\);/);
-  assert.match(engine, /for \(const controller of imageAborts\) controller\.abort\(\);/);
+  assert.match(engine, /imageJobs\?\.cancelAll\(\);/, "unmount cancels every pending illustration");
   assert.match(engine, /if \(controller\.signal\.aborted\) return;/, "a stale result never lands on the board");
   assert.match(engine, /image\?\.anchors\?\.some\(\(label\) => label\.id === action\.part\)/, "point works on image labels");
   const route = (await readFile(new URL("../app/api/orby/generate-image/route.ts", import.meta.url), "utf8")).replace(/\r\n?/g, "\n");

@@ -193,7 +193,7 @@ test("class engine: continuous blocks, interruptions, 2.5 s start, subtitles wit
   assert.match(engine, /void requestBlock\("no-answer"\)/);
   assert.match(engine, /void requestBlock\("student", full\)/);
   assert.match(engine, /const REPLY_AFTER_QUIET_MS = 3_200;/);
-  assert.match(engine, /requestRef\.current\?\.abort\(\);\n\s+queueRef\.current = \[\];/);
+  assert.match(engine, /requestRef\.current\?\.abort\(\);\n\s+forgetUnsaid\(\);\n\s+queueRef\.current = \[\];/);
   const css = await readFile(new URL("../app/globals.css", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n"));
   assert.match(css, /\.omx-subtitle p \{ margin: 0; background: none; box-shadow: none; \}/);
   assert.match(css, /#orby-tutor-panel \.orby-live-captions \{ translate: 0 40px; \}/);
@@ -206,7 +206,7 @@ test("the streamed class renders before the study-home early return", async () =
   assert.ok(overlay > 0 && overlay < home, "the class must not be hidden behind the home screen");
   const route = await readFile(new URL("../app/api/orby/studdy-stream/route.ts", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n"));
   assert.match(route, /classModels\(\)\.flatMap/);
-  assert.match(route, /generateCloudflareText\(OMEGAX_STREAM_SYSTEM_PROMPT/);
+  assert.match(route, /streamCloudflareText\(OMEGAX_STREAM_SYSTEM_PROMPT/);
 });
 
 test("class voice: natural voice prefetched per line, instant filler on interruption", async () => {
@@ -329,7 +329,7 @@ test("mic interruptions are live: the teacher stops on speech, commits on a shor
   assert.match(engine, /silenceTimer = window\.setTimeout\(\(\) => commit\(latestHeard, MIC_COMMIT_AFTER_FINAL_MS\), MIC_SILENCE_COMMIT_MS\);/);
   assert.match(engine, /const MIC_SILENCE_COMMIT_MS = 1_100;/);
   // Holding drops the queued explanation so she does not keep talking over the student.
-  assert.match(engine, /studentHoldRef\.current = true;\n\s+copyReadyAtRef\.current = 0;\n\s+generationRef\.current \+= 1;\n\s+requestRef\.current\?\.abort\(\);\n\s+queueRef\.current = \[\];/);
+  assert.match(engine, /studentHoldRef\.current = true;\n\s+copyReadyAtRef\.current = 0;\n\s+generationRef\.current \+= 1;\n\s+requestRef\.current\?\.abort\(\);\n\s+forgetUnsaid\(\);\n\s+queueRef\.current = \[\];/);
   // Echo is only the teacher's own audible voice.
   assert.match(engine, /if \(!speaking\) return false;/);
   // Personality for wrong names and jokes.
@@ -407,7 +407,7 @@ test("hand-drawn sketches: validated parts, drawn part by part, pointed at", asy
   assert.equal(sketch.parts[1].w, 24, "r becomes a diameter");
   assert.deepEqual([sketch.parts[2].x, sketch.parts[2].y, sketch.parts[2].color], [100, 0, "blue"], "out-of-canvas values are clamped, unknown colors default");
   assert.deepEqual(proto.sanitizeOmegaXAction({ a: "point", target: "s1", part: "nuc" }), { a: "point", target: "s1", part: "nuc" });
-  assert.match(proto.OMEGAX_STREAM_SYSTEM_PROMPT, /ILUSTRAS EN CADA BLOQUE \(regla dura\)/);
+  assert.match(proto.OMEGAX_STREAM_SYSTEM_PROMPT, /ILUSTRAS CUANDO LA IMAGEN ENSEÑA ALGO/);
   // Compact part syntax: a ten-part figure fits in one block.
   const compact = proto.sanitizeOmegaXAction({ a: "sketch", id: "s2", title: "Célula", parts: ["mem|blob|50|38|86|64|blue|fill|Membrana|top", "fl|arrow|10|10|30|40|red|||"] });
   assert.deepEqual(compact.parts[0], { id: "mem", shape: "blob", x: 50, y: 38, w: 86, h: 64, color: "blue", fill: true, label: "Membrana", side: "top" });
@@ -556,7 +556,7 @@ test("Studdy-style images: watercolor plates, shared cache with in-flight dedup,
   assert.match(route, /const pending = illustrationsInFlight\.get\(key\);\n\s+if \(pending\) return pending;/);
   assert.match(route, /illustrationCache\.size > ILLUSTRATION_CACHE_LIMIT/);
   assert.match(css, /@keyframes omx-dissolve/);
-  assert.match(proto.OMEGAX_STREAM_SYSTEM_PROMPT, /ILUSTRAS EN CADA BLOQUE \(regla dura\), SIN QUE TE LO PIDAN/);
+  assert.match(proto.OMEGAX_STREAM_SYSTEM_PROMPT, /ILUSTRAS CUANDO LA IMAGEN ENSEÑA ALGO, sin que te lo pidan/);
   const noImages = proto.buildOmegaXTurnPrompt({ topic: "x", title: "x", event: "continue", transcript: "", board: "", imagesAvailable: false });
   assert.match(noImages, /HOY NO HAY CUPO DE IMÁGENES/);
 });

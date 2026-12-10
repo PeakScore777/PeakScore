@@ -74,7 +74,11 @@ export function zoneSkyline(stacks: readonly BoardStack[], page: number, zone: n
 /** Whether a stack still has room below it for `height` without reaching the next stack or the page end. */
 export function canAppend(stacks: readonly BoardStack[], stack: BoardStack, height: number, geometry: BoardGeometry): boolean {
   if (stack.closed) return false;
-  const top = stack.y + stack.height + (stack.height ? geometry.gap : 0);
+  // The stack's real bottom is the larger of what was measured and what was
+  // promised: right after the title renders its height may still read 0,
+  // and a note placed at "y + 0" would land on top of the title.
+  const used = Math.max(stack.height, stack.reserved);
+  const top = stack.y + used + (used ? geometry.gap : 0);
   const bottom = top + height;
   if (bottom > geometry.pageHeight) return false;
   // Nothing placed later may sit in the way below it.

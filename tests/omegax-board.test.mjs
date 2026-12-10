@@ -15,6 +15,8 @@ const layout = await load("../lib/ai/omegax-board-layout.ts");
 const pipeline = await load("../lib/ai/orby-illustration-pipeline.ts");
 const dedupe = await load("../lib/ai/omegax-line-dedupe.ts");
 const engine = await read("../components/aprender/OmegaXStuddyClass.tsx");
+const imageJobs = await load("../lib/ai/omegax-image-jobs.ts");
+const sse = await load("../lib/ai/workers-ai-stream.ts");
 const route = await read("../app/api/orby/generate-image/route.ts");
 
 // ── Drawings ──────────────────────────────────────────────────────────────
@@ -128,7 +130,7 @@ test("continuations stay below their note when there is room, without jumping zo
   const blocker = { id: "s2", page: 0, zone: 0, span: 1, y: 260, height: 100, reserved: 100 };
   assert.equal(layout.canAppend([first, blocker], first, 100, geometry), false, "never runs into a later stack");
   assert.equal(layout.canAppend([first], { ...first, closed: true }, 50, geometry), false, "drawings and finished questions take no more notes");
-  assert.match(engine, /if \(current && element\.style !== "heading" && canAppend\(stacksRef\.current, current, height, geometry\)\)/);
+  assert.match(engine, /if \(current && \(element\.style !== "heading" \|\| underTitle\) && canAppend\(stacksRef\.current, current, height, geometry\)\)/);
 });
 
 test("large drawings go across two zones only when a pair has room; otherwise one zone, no reserved columns", () => {
@@ -222,4 +224,342 @@ test("prefetch sees pending visuals; the lesson is a progression, not a fixed te
   // A question's notes carry a real id.
   assert.deepEqual(proto.sanitizeOmegaXAction({ a: "write", id: "w1", text: "A. 1948", style: "text", q: "q1" }), { a: "write", id: "w1", text: "A. 1948", style: "text", q: "q1" });
   assert.deepEqual(proto.sanitizeOmegaXAction({ a: "ask", kind: "icfes", q: "q1", text: "¿Cuál?" }), { a: "ask", text: "¿Cuál?", kind: "icfes", q: "q1" });
+});
+
+// ── Audit of the class video (Dec 2026) ───────────────────────────────────
+
+// 1. Title and first note.
+test("the first note goes right under the title, in the same zone — whatever the title's height", () => {
+  // TITLE_STACK is open (not closed) and reserves its height before it is measured.
+  assert.match(engine, /const TITLE_STACK: BoardStack = \{ id: "s-title", page: 0, zone: 0, span: 1, y: 0, height: 0, reserved: 64 \}/);
+  assert.match(engine, /const underTitle = current\?\.id === TITLE_STACK\.id && !elementsRef\.current\.some/);
+  for (const titleHeight of [0, 48, 64, 120]) {
+    const title = { id: "s-title", page: 0, zone: 0, span: 1, y: 0, height: titleHeight, reserved: 64 };
+    for (const note of [40, 96, 260]) {
+      assert.equal(layout.canAppend([title], title, note, geometry), true, `title ${titleHeight}px + note ${note}px`);
+      // The note starts below whichever is larger: measured title or reservation.
+      const top = Math.max(titleHeight, 64) + geometry.gap;
+      assert.ok(top + note <= geometry.pageHeight);
+      assert.ok(top >= titleHeight, "never over the title");
+    }
+  }
+  // A fresh board: nothing placed yet, the title stack is the only one.
+  assert.equal(layout.lastBoardPage([]), 0);
+});
+
+// 2. Stacks of varied heights on boards of varied widths never overlap.
+test("stacks of mixed heights and widths never overlap, never leave the page, never move", () => {
+  let seed = 7;
+  const rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  for (const zones of [2, 3, 4]) {
+    const g = { zones, pageHeight: 800, gap: 16 };
+    const stacks = [];
+    for (let i = 0; i < 40; i += 1) {
+      const height = Math.round(40 + rand() * 520);
+      const preferWide = rand() < 0.25;
+      const place = layout.placeStack(stacks, { height, wideHeight: Math.round(height * 0.6), preferWide, currentPage: 0 }, g);
+      const used = place.height ?? height;
+      assert.ok(place.y + used <= g.pageHeight, "inside the page");
+      assert.ok(place.zone + place.span <= zones, "inside the board");
+      const placed = { id: "s" + i, page: place.page, zone: place.zone, span: place.span, y: place.y, height: used, reserved: used };
+      const snapshot = JSON.stringify(stacks);
+      for (const other of stacks) assert.equal(layout.stacksOverlap(placed, other), false, `${zones} zones: s${i} × ${other.id}`);
+      stacks.push(placed);
+      assert.equal(JSON.stringify(stacks.slice(0, -1)), snapshot);
+    }
+  }
+});
+
+// 3. Questions whole and readable, even on a narrow board.
+test("a Saber 11 question is never split: it fits whole in one zone or across two, on any width", () => {
+  for (const zones of [1, 2, 3]) {
+    const g = { zones, pageHeight: 800, gap: 16 };
+    const busy = [{ id: "n", page: 0, zone: 0, span: 1, y: 0, height: 500, reserved: 500 }];
+    const place = layout.placeStack(busy, { height: 640, wideHeight: 420, preferWide: zones > 1, currentPage: 0, question: "q1" }, g);
+    const used = place.height ?? 640;
+    assert.ok(place.y + used <= g.pageHeight, `${zones} zones: the whole question fits on its page`);
+    assert.equal(layout.stacksOverlap({ id: "q", ...place, height: used, reserved: used }, busy[0]), false);
+  }
+  // Nothing new is appended to a question's stack: it is closed when complete.
+  const question = { id: "q", page: 0, zone: 1, span: 1, y: 0, height: 300, reserved: 300, closed: true, question: "q1" };
+  assert.equal(layout.canAppend([question], question, 40, geometry), false);
+});
+
+// 4. Camera while reading and answering.
+test("the camera stays on the question while it is read and answered", () => {
+  assert.match(engine, /const answering = Boolean\(awaitingAnswerRef\.current\);/);
+  assert.match(engine, /if \(answering \|\| Date\.now\(\) - userScrolledAtRef\.current < 12_000\) \{/);
+  assert.equal(layout.questionReadingMs("¿Cuál?") >= 8_000, true);
+});
+
+const deferred = () => { let resolve, reject; const promise = new Promise((a, b) => { resolve = a; reject = b; }); return { promise, resolve, reject }; };
+const tick = () => new Promise((resolve) => setTimeout(resolve, 0));
+function registry() {
+  const events = [];
+  const released = [];
+  const jobs = imageJobs.createImageJobRegistry({
+    keyOf: (r) => (r.scene || r.prompt).toLowerCase(),
+    release: (result) => released.push(result.imagePath),
+    timing: (event, data) => events.push([event, data.id]),
+  });
+  return { jobs, events, released };
+}
+
+// 5. Early generation.
+test("an image starts generating when its action is parsed, before the teacher reaches it", async () => {
+  const { jobs, events } = registry();
+  const calls = [];
+  const generate = (r, signal) => { calls.push(r.id); return new Promise(() => undefined, signal); };
+  jobs.prefetch({ id: "i1", prompt: "Gaitán en la Séptima" }, generate);
+  await tick();
+  assert.deepEqual(calls, ["i1"], "the request left without waiting for the voice");
+  assert.deepEqual(events[0], ["image:requested", "i1"]);
+  jobs.prefetch({ id: "i1", prompt: "Gaitán en la Séptima" }, generate);
+  await tick();
+  assert.equal(calls.length, 1, "prefetch is idempotent per id");
+  // The engine calls it from the parser, and for the inserted images too.
+  assert.match(engine, /if \(action\.a === "image"\) \{\n\s+if \(isDuplicateImage\(action\)\)[^\n]+\n\s+prefetchClassImage\(action\);/);
+  assert.match(engine, /if \(request\.a === "image"\) prefetchClassImage\(request\);/);
+  assert.match(engine, /if \(guaranteed\.a === "image"\) prefetchClassImage\(guaranteed\);/);
+});
+
+// 6. Presentation only after the verbal intro.
+test("the picture is shown only once its slot is presented (after the intro), with real timings", async () => {
+  const { jobs, events } = registry();
+  const gen = deferred();
+  jobs.prefetch({ id: "i1", prompt: "a" }, () => gen.promise);
+  gen.resolve({ imagePath: "blob:1", labels: [] });
+  await tick();
+  assert.ok(events.some(([e]) => e === "image:generated"), "generated before the teacher got there");
+  assert.ok(!events.some(([e]) => e === "image:shown"), "but not shown yet");
+  const shown = [];
+  assert.equal(jobs.present("i1", { onReady: (r, info) => shown.push([r.imagePath, info]), onError: assert.fail }), true);
+  await tick();
+  assert.equal(shown[0][0], "blob:1");
+  assert.equal(typeof shown[0][1].sinceRequestMs, "number");
+  assert.equal(shown[0][1].waitedOnBoardMs >= 0, true);
+  // In the engine the slot appears after the voice started and the previous note finished.
+  assert.match(engine, /case "image": \{[\s\S]{0,400}await speechStartedRef\.current;\n\s+await lastWriteRef\.current;[\s\S]{0,500}startClassImage\(action\.id, action\);/);
+  assert.match(engine, /timing: \(event, data\) => timing\(event, data\)/);
+});
+
+// 7. Interruption and restart.
+test("an interruption cancels only unshown images; a restart drops every late result and releases it", async () => {
+  const { jobs, released } = registry();
+  const shownGen = deferred();
+  const pendingGen = deferred();
+  const signals = {};
+  jobs.prefetch({ id: "shown", prompt: "a" }, (r, signal) => { signals.shown = signal; return shownGen.promise; });
+  jobs.prefetch({ id: "later", prompt: "b" }, (r, signal) => { signals.later = signal; return pendingGen.promise; });
+  await tick();
+  const ready = [];
+  jobs.present("shown", { onReady: (r) => ready.push(r.imagePath), onError: () => undefined });
+  assert.equal(jobs.cancelUnshown(), 1);
+  assert.equal(signals.later.aborted, true, "the unshown request is cancelled");
+  assert.equal(signals.shown.aborted, false, "the image on the board keeps loading");
+  shownGen.resolve({ imagePath: "blob:shown" });
+  pendingGen.resolve({ imagePath: "blob:late" });
+  await tick(); await tick();
+  assert.deepEqual(ready, ["blob:shown"]);
+  assert.deepEqual(released, ["blob:late"], "the cancelled picture's object URL is released");
+  // Restart: a job of the old class can never reach the new board.
+  const old = deferred();
+  jobs.prefetch({ id: "old", prompt: "c" }, () => old.promise);
+  const late = [];
+  jobs.present("old", { onReady: (r) => late.push(r), onError: () => undefined });
+  jobs.cancelAll();
+  old.resolve({ imagePath: "blob:old" });
+  await tick(); await tick();
+  assert.deepEqual(late, [], "nothing from the previous class appears");
+  assert.ok(released.includes("blob:old"));
+  assert.equal(jobs.present("old", { onReady: assert.fail, onError: assert.fail }), false);
+  assert.match(engine, /forgetUnsaid\(\);\n\s+queueRef\.current = \[\];\n\s+clearAnswerTimer\(\);\n\s+stopSpeech\(\);\n\s+cancelUnshownImages\(\);/);
+  assert.match(engine, /imageJobsRef\.current\?\.cancelAll\(\);/);
+  assert.match(engine, /imageJobs\?\.cancelAll\(\);/, "unmount cancels too");
+});
+
+// 8. No duplicates.
+test("the same illustration is not requested twice; a different scene is", () => {
+  const { jobs } = registry();
+  const never = () => new Promise(() => undefined);
+  jobs.prefetch({ id: "i1", prompt: "Gaitán en la Séptima", scene: "Gaitán saliendo de su oficina" }, never);
+  assert.equal(jobs.isDuplicate({ id: "i2", prompt: "otra", scene: "GAITÁN SALIENDO DE SU OFICINA" }), true);
+  assert.equal(jobs.isDuplicate({ id: "i3", prompt: "Tranvía incendiado en Bogotá" }), false);
+  assert.equal(jobs.isDuplicate({ id: "i1", prompt: "Gaitán en la Séptima", scene: "Gaitán saliendo de su oficina" }), false, "the same id is the same job, not a duplicate");
+  // After an interruption the cancelled scene may be requested again.
+  jobs.cancelUnshown();
+  assert.equal(jobs.isDuplicate({ id: "i2", prompt: "otra", scene: "Gaitán saliendo de su oficina" }), false);
+});
+
+// 9. SVG fallback and compact failure.
+test("a failed image falls back to its SVG sketch, or to a compact note that frees the slot; retry works", async () => {
+  const { jobs } = registry();
+  const failing = deferred();
+  jobs.prefetch({ id: "i1", prompt: "a" }, () => failing.promise);
+  const errors = [];
+  jobs.present("i1", { onReady: assert.fail, onError: (e) => errors.push(e.message) });
+  failing.reject(new Error("quota"));
+  await tick(); await tick();
+  assert.deepEqual(errors, ["quota"], "the error reaches the board with its reason");
+  // Retry: the slot's old job is forgotten and a new one can start.
+  jobs.forget("i1");
+  const again = deferred();
+  jobs.prefetch({ id: "i1", prompt: "a" }, () => again.promise);
+  const ok = [];
+  jobs.present("i1", { onReady: (r) => ok.push(r.imagePath), onError: assert.fail });
+  again.resolve({ imagePath: "blob:retry" });
+  await tick(); await tick();
+  assert.deepEqual(ok, ["blob:retry"]);
+  assert.match(engine, /const fallback = fallbackSketchesRef\.current\.get\(elementId\);\n\s+if \(fallback\) \{/);
+  assert.match(engine, /stack\.id === stackId \? \{ \.\.\.stack, reserved: 0 \} : stack/, "no big empty space after a failure");
+  assert.match(engine, /if \(typed\?\.quota\) imagesExhaustedRef\.current = true;/);
+});
+
+// 10. NDJSON over SSE, split anywhere.
+function sseBytes(texts, { done = true } = {}) {
+  const events = texts.map((text) => "data: " + JSON.stringify({ response: text }) + "\n\n").join("") + (done ? "data: [DONE]\n\n" : "");
+  return new TextEncoder().encode(events);
+}
+function decodeAll(bytes, cut) {
+  const out = [];
+  let finished = 0;
+  const decoder = sse.createWorkersAIStreamDecoder((event) => { if (event.kind === "text") out.push(event.text); else if (event.kind === "done") finished += 1; else out.push("ERR:" + event.message); });
+  let at = 0;
+  for (const size of cut) { if (at >= bytes.length) break; decoder.push(bytes.slice(at, at + size)); at += size; }
+  if (at < bytes.length) decoder.push(bytes.slice(at));
+  decoder.end();
+  return { text: out.join(""), finished };
+}
+test("the Workers AI SSE decoder rebuilds NDJSON split at any byte, including inside UTF-8 and JSON", () => {
+  const ndjson = '{"a":"say","text":"La célula se divide en mitosis — ¿ves?"}\n{"a":"write","id":"w1","text":"Ñandú: 2 células hijas","style":"text"}\n';
+  const pieces = [ndjson.slice(0, 7), ndjson.slice(7, 23), ndjson.slice(23, 41), ndjson.slice(41)];
+  const bytes = sseBytes(pieces);
+  const whole = decodeAll(bytes, [bytes.length]);
+  assert.equal(whole.text, ndjson);
+  assert.equal(whole.finished, 1);
+  for (const size of [1, 2, 3, 5, 7, 13]) {
+    const result = decodeAll(bytes, Array.from({ length: bytes.length }, () => size));
+    assert.equal(result.text, ndjson, "chunks of " + size + " bytes");
+    assert.equal(result.finished, 1);
+  }
+  // Every NDJSON line parses back once the text is joined.
+  assert.deepEqual(ndjson.trim().split("\n").map((line) => JSON.parse(line).a), ["say", "write"]);
+  // CRLF framing, OpenAI-shaped chunks, a final event without a blank line.
+  const crlf = new TextEncoder().encode('data: {"choices":[{"delta":{"content":"ho"}}]}\r\n\r\ndata: {"response":"la"}');
+  assert.equal(decodeAll(crlf, [3, 4, 50, 9, 100]).text, "hola");
+  // Empty stream and malformed events.
+  assert.equal(decodeAll(new TextEncoder().encode(""), []).text, "");
+  assert.equal(decodeAll(new TextEncoder().encode("data: {roto\n\ndata: [DONE]\n\n"), [5]).text, "");
+  // A provider error inside the stream is reported, not swallowed.
+  const err = decodeAll(new TextEncoder().encode('data: {"success":false,"errors":[{"code":3036,"message":"daily limit"}]}\n\n'), [10]);
+  assert.match(err.text, /^ERR:/);
+});
+
+// 11. streamCloudflareText: progressive, cancellable, errors classified.
+async function loadStreaming() {
+  const transpile = (source) => ts.transpileModule(source.replace(/\r\n?/g, "\n"), { compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 } }).outputText;
+  const url = (code) => "data:text/javascript;base64," + Buffer.from(code).toString("base64");
+  const errors = url(transpile(await read("../lib/ai/cloudflare-errors.ts")));
+  const decoder = url(transpile(await read("../lib/ai/workers-ai-stream.ts")));
+  const freeTier = url('export const readCloudflareCredentials = () => ({ accountId: "' + "a".repeat(32) + '", apiToken: "test" }); export const isCloudflareWorkersAIFreeTierConfigured = () => true;');
+  const admin = url("export const supabaseAdmin = { rpc: async (name, args) => { (globalThis.__omxRpc ??= []).push([name, args]); return globalThis.__omxRpcResult ?? { data: { allowed: true }, error: null }; } };");
+  const source = (await read("../lib/ai/cloudflare-workers-ai.ts"))
+    .replace('import "server-only";', "")
+    .replace('"@/lib/ai/provider-free-tier"', JSON.stringify(freeTier))
+    .replace('"@/lib/supabase/admin"', JSON.stringify(admin))
+    .replace('"@/lib/ai/workers-ai-stream"', JSON.stringify(decoder))
+    .replace('"@/lib/ai/cloudflare-errors"', JSON.stringify(errors));
+  assert.doesNotMatch(source, /from "@\//, "every alias import was stubbed");
+  return import(url(transpile(source)));
+}
+function streamingResponse(chunks, { gapMs = 0, status = 200 } = {}) {
+  let cancelled = false;
+  const body = new ReadableStream({
+    async pull(controller) {
+      if (cancelled) return;
+      const next = chunks.shift();
+      if (next === undefined) { controller.close(); return; }
+      if (gapMs) await new Promise((resolve) => setTimeout(resolve, gapMs));
+      controller.enqueue(typeof next === "string" ? new TextEncoder().encode(next) : next);
+    },
+    cancel() { cancelled = true; },
+  });
+  return { response: new Response(body, { status, headers: { "content-type": "text/event-stream" } }), wasCancelled: () => cancelled };
+}
+test("the Cloudflare fallback streams for real, stops when the client cancels and classifies errors", async () => {
+  const cf = await loadStreaming();
+  const realFetch = globalThis.fetch;
+  try {
+    // Progressive: each piece reaches onText as it arrives, before the end.
+    const bytes = sseBytes(['{"a":"say","text":"Ho', 'la"}\n', '{"a":"say","text":"Año"}\n']);
+    const parts = [bytes.slice(0, 11), bytes.slice(11, 40), bytes.slice(40, 41), bytes.slice(41)];
+    const sent = [];
+    globalThis.fetch = async (url, init) => { sent.push(JSON.parse(init.body)); return streamingResponse([...parts], { gapMs: 5 }).response; };
+    const seen = [];
+    const n = await cf.streamCloudflareText("sys", "user", { onText: (text) => seen.push(text) });
+    assert.equal(seen.join(""), '{"a":"say","text":"Hola"}\n{"a":"say","text":"Año"}\n');
+    assert.ok(seen.length >= 2, "delivered in several pieces, not one blob at the end");
+    assert.equal(n, seen.join("").length);
+    assert.equal(sent[0].stream, true);
+    assert.ok(globalThis.__omxRpc.some(([name]) => name === "orby_reserve_cloudflare_neuron_budget"), "the free budget is reserved first");
+
+    // Budget exhausted: no request to Cloudflare at all.
+    globalThis.__omxRpcResult = { data: { allowed: false }, error: null };
+    let fetched = false;
+    globalThis.fetch = async () => { fetched = true; throw new Error("unexpected"); };
+    await assert.rejects(cf.streamCloudflareText("s", "u", { onText: () => undefined }), (error) => error instanceof cf.CloudflareWorkersAIError);
+    assert.equal(fetched, false);
+    globalThis.__omxRpcResult = undefined;
+
+    // Client cancellation: the body stops being read.
+    const controller = new AbortController();
+    const endless = Array.from({ length: 200 }, (_, i) => "data: " + JSON.stringify({ response: "x" + i }) + "\n\n");
+    const live = streamingResponse(endless, { gapMs: 3 });
+    globalThis.fetch = async () => live.response;
+    const got = [];
+    const pending = cf.streamCloudflareText("s", "u", { signal: controller.signal, onText: (text) => { got.push(text); if (got.length === 3) controller.abort(); } });
+    await assert.rejects(pending, (error) => error.name === "AbortError");
+    await tick();
+    assert.ok(got.length < 10, "stopped consuming after the abort");
+    assert.equal(live.wasCancelled(), true, "the upstream body was cancelled");
+
+    // HTTP error from Cloudflare (quota): a classified error, no paid fallback.
+    globalThis.fetch = async () => new Response(JSON.stringify({ success: false, errors: [{ code: 3036, message: "daily free allocation" }] }), { status: 429, headers: { "content-type": "application/json" } });
+    await assert.rejects(cf.streamCloudflareText("s", "u", { onText: () => undefined }), (error) => error instanceof cf.CloudflareWorkersAIError);
+
+    // Empty stream: an explicit error, not a silent empty class.
+    globalThis.fetch = async () => streamingResponse(["data: [DONE]\n\n"]).response;
+    await assert.rejects(cf.streamCloudflareText("s", "u", { onText: () => undefined }), (error) => error instanceof cf.CloudflareWorkersAIError);
+  } finally {
+    globalThis.fetch = realFetch;
+  }
+  const routeSource = await read("../app/api/orby/studdy-stream/route.ts");
+  assert.match(routeSource, /streamCloudflareText\(OMEGAX_STREAM_SYSTEM_PROMPT, userPrompt, \{[\s\S]{0,120}signal: request\.signal,[\s\S]{0,80}onText: \(text\) => parser\.push\(text\)/);
+  assert.doesNotMatch(routeSource, /parser\.push\(await generateCloudflareText/);
+});
+
+// 12. Phrase dedupe without hiding new explanations.
+test("voice dedupe drops repeats and stock transitions, but keeps explanations that add something", () => {
+  const history = [
+    "La mitosis es la división de una célula en dos células hijas idénticas.",
+    "¡Vamos con la siguiente!",
+    "En la anafase las cromátidas hermanas se separan hacia los polos.",
+  ];
+  const r = (line) => dedupe.isRepeatedLine(history, line);
+  assert.equal(r("La mitosis es la división de una célula en dos células hijas idénticas."), true, "exact repeat");
+  assert.equal(r("La mitosis divide una célula en dos hijas idénticas."), true, "reworded with nothing new");
+  assert.equal(r("¡Vamos con la siguiente!"), true, "the same transition right after");
+  assert.equal(r("En la telofase se forman dos núcleos nuevos y la célula se estrangula."), false, "a new stage is new information");
+  assert.equal(r("La C es correcta porque en la anafase se separan las cromátidas; la B confunde la anafase con la metafase."), false, "explaining the answer and a distractor is kept");
+  // Lines dropped by an interruption leave the memory, so the reply can say them.
+  assert.match(engine, /const forgetUnsaid = useCallback\(\(\) => \{/);
+  // The prompt asks for variety without forbidding the explanation of distractors.
+  return read("../lib/ai/omegax-stream-protocol.ts").then((protoSource) => {
+    assert.match(protoSource, /SIN REPETICIONES MECÁNICAS/);
+    assert.match(protoSource, /explicas la correcta y los distractores relevantes/);
+    assert.match(protoSource, /enséñalo completo UNA vez en la clase/);
+    assert.match(protoSource, /ANUNCIA SOLO LO QUE VAS A MOSTRAR/);
+    assert.doesNotMatch(protoSource, /ILUSTRAS EN CADA BLOQUE/);
+    assert.match(protoSource, /REUTILÍZALO con "point" o "highlight"/);
+  });
 });

@@ -18,6 +18,7 @@ const errors = await import(errorsUrl);
 const cloudflare = await import(await load("../lib/ai/cloudflare-workers-ai.ts", {
   "server-only": stub("export {};"),
   "@/lib/ai/cloudflare-errors": errorsUrl,
+  "@/lib/ai/workers-ai-stream": await load("../lib/ai/workers-ai-stream.ts"),
   "@/lib/supabase/admin": stub("export const supabaseAdmin = { rpc: async (...args) => globalThis.__omxRpc(...args) };"),
   "@/lib/ai/provider-free-tier": stub("export const readCloudflareCredentials = () => ({ accountId: 'a'.repeat(32), apiToken: 'test-token' }); export const isCloudflareWorkersAIFreeTierConfigured = () => true;"),
 }));

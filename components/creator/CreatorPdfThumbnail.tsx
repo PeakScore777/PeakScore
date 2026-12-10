@@ -63,28 +63,33 @@ function runWithRenderLimit<T>(task: () => Promise<T>): Promise<T> {
   });
 }
 
-async function renderFirstPage(url: string): Promise<string | null> {
+async function renderFirstPage(source: string | File): Promise<string | null> {
   let loadingTask: { promise: Promise<import("pdfjs-dist").PDFDocumentProxy>; destroy: () => Promise<void> } | null = null;
   let canvas: HTMLCanvasElement | null = null;
 
   try {
-    const response = await fetch(url, {
-      cache: "no-store",
-      credentials: "same-origin",
-    });
-    if (!response.ok) throw new Error("No se pudo cargar el PDF.");
+    // Locally selected documents are parsed from their File bytes directly.
+    // This avoids fetching a temporary blob: URL, which may fail in embedded
+    // upload dialogs even though the selected PDF itself is valid.
+    let bytes: Uint8Array;
+    if (typeof source === "string") {
+      const response = await fetch(source, {
+        cache: "no-store",
+        credentials: "same-origin",
+      });
+      if (!response.ok) throw new Error("No se pudo cargar el PDF.");
+      bytes = new Uint8Array(await response.arrayBuffer());
+    } else {
+      bytes = new Uint8Array(await source.arrayBuffer());
+    }
 
-    const bytes = new Uint8Array(await response.arrayBuffer());
     const pdfjs = await import("pdfjs-dist");
     pdfjs.GlobalWorkerOptions.workerSrc = new URL(
       "pdfjs-dist/build/pdf.worker.min.mjs",
       import.meta.url,
     ).toString();
 
-    loadingTask = pdfjs.getDocument({
-      data: bytes,
-      useSystemFonts: true,
-    });
+    loadingTask = pdfjs.getDocument({ data: bytes });
 
     const pdf = await loadingTask.promise;
     if (pdf.numPages < 1) return null;
@@ -116,7 +121,8 @@ async function renderFirstPage(url: string): Promise<string | null> {
     } catch {
       return canvas.toDataURL("image/png");
     }
-  } catch {
+  } catch (error) {
+    console.warn("[CreatorPdfThumbnail] Could not render the first PDF page.", error);
     return null;
   } finally {
     if (canvas) {
@@ -129,11 +135,11 @@ async function renderFirstPage(url: string): Promise<string | null> {
   }
 }
 
-function getThumbnail(cacheKey: string, url: string): Promise<string | null> {
+function getThumbnail(cacheKey: string, source: string | File): Promise<string | null> {
   const cached = thumbnailCache.get(cacheKey);
   if (cached) return cached;
 
-  const task = runWithRenderLimit(() => renderFirstPage(url));
+  const task = runWithRenderLimit(() => renderFirstPage(source));
   thumbnailCache.set(cacheKey, task);
   void task.then((result) => {
     if (!result && thumbnailCache.get(cacheKey) === task) thumbnailCache.delete(cacheKey);
@@ -149,12 +155,13 @@ function getThumbnail(cacheKey: string, url: string): Promise<string | null> {
 
 type Props = {
   cacheKey: string;
-  url: string;
+  url?: string;
+  file?: File;
   title: string;
   className?: string;
 };
 
-export default function CreatorPdfThumbnail({ cacheKey, url, title, className = "" }: Props) {
+export default function CreatorPdfThumbnail({ cacheKey, url, file, title, className = "" }: Props) {
   const subscribe = useCallback(
     (listener: () => void) => subscribeToThumbnail(cacheKey, listener),
     [cacheKey],
@@ -166,7 +173,8 @@ export default function CreatorPdfThumbnail({ cacheKey, url, title, className = 
   const snapshot = useSyncExternalStore(subscribe, getSnapshot, getSnapshot);
 
   useEffect(() => {
-    if (!url) return;
+    const source = file ?? url;
+    if (!source) return;
 
     let cancelled = false;
     const startRendering = () => {
@@ -179,7 +187,8 @@ export default function CreatorPdfThumbnail({ cacheKey, url, title, className = 
         src: null,
       });
 
-      void getThumbnail(cacheKey, url).then((src) => {
+      void getThumbnail(cacheKey, source).then((src) => {
+        if (cancelled) return;
         publishThumbnailSnapshot(cacheKey, src
           ? { status: "ready", src }
           : { status: "error", src: null });
@@ -206,7 +215,7 @@ export default function CreatorPdfThumbnail({ cacheKey, url, title, className = 
       cancelled = true;
       observer.disconnect();
     };
-  }, [cacheKey, url]);
+  }, [cacheKey, url, file]);
 
   return (
     <div

@@ -50,6 +50,9 @@ export default async function ExplorerCreatorContentPage({
     .maybeSingle();
 
   if (contentError || !content) notFound();
+  // Premium video detail and playback UX is intentionally not exposed through
+  // Explorer until its paid-access screen and purchase flow are implemented.
+  if (content.access_type === "premium") notFound();
 
   // Count a material once per authenticated student. The (content_id, viewer_id)
   // primary key prevents refreshes from inflating the displayed number.

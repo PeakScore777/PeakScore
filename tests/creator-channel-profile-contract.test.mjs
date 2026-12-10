@@ -351,8 +351,8 @@ test("la subida de documentos tiene etapas propias y solo pide título y materia
   assert.ok(wizard.includes('aria-haspopup="listbox"'));
   assert.ok(wizard.includes('<CreatorSubjectDropdown id="creator-subject" value={subject} options={SUBJECTS}'));
   assert.ok(wizard.includes('documentMode && step === 1 ? "h-[min(560px,calc(100dvh-24px))] sm:h-[min(560px,calc(100dvh-48px))] "'));
-  assert.match(wizard, /documentMode && step === checksStep \? "h-\[min\(660px,calc\(100dvh-24px\)\)\] sm:h-\[min\(660px,calc\(100dvh-48px\)\)\]"/);
-  assert.match(wizard, /documentMode && step === visibilityStep \? "h-\[min\(620px,calc\(100dvh-24px\)\)\] sm:h-\[min\(620px,calc\(100dvh-48px\)\)\]"/);
+  assert.match(wizard, /documentMode && step === checksStep \? "h-\[min\(660px,calc\(100dvh-24px\)\)\] sm:h-\[min\(660px,calc\(100dvh-48px\)\)\] "/);
+  assert.match(wizard, /documentMode && step === visibilityStep \? "h-\[min\(620px,calc\(100dvh-24px\)\)\] sm:h-\[min\(620px,calc\(100dvh-48px\)\)\] "/);
   assert.ok(wizard.includes("file={file}"));
   assert.doesNotMatch(wizard, /materialPreviewUrl|previewUrl=\{materialPreviewUrl\}/);
   assert.ok(pdfThumbnail.includes("source.arrayBuffer()"));

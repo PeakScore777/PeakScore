@@ -147,18 +147,23 @@ function CreatorStatsAnimatedNumber({ value }: { value: number }) {
   const reduceMotion = useReducedMotion();
   const safeValue = Number.isFinite(value) ? Math.max(0, Math.trunc(value)) : 0;
   const formatted = safeValue.toLocaleString("es-CO");
-  const [frame, setFrame] = useState({ previous: formatted, current: formatted, revision: 0 });
+  const [lastValue, setLastValue] = useState(safeValue);
+  const [previousValue, setPreviousValue] = useState(safeValue);
+  const [revision, setRevision] = useState(0);
 
-  useEffect(() => {
-    setFrame((current) => current.current === formatted
-      ? current
-      : { previous: current.current, current: formatted, revision: current.revision + 1 });
-  }, [formatted]);
+  // A guarded render-phase update keeps the last committed value available
+  // for the reel animation without scheduling a synchronous state update in an effect.
+  if (lastValue !== safeValue) {
+    setPreviousValue(lastValue);
+    setLastValue(safeValue);
+    setRevision((current) => current + 1);
+  }
 
-  if (reduceMotion) return <span className="tabular-nums">{frame.current}</span>;
+  const previousFormatted = previousValue.toLocaleString("es-CO");
+  if (reduceMotion) return <span className="tabular-nums">{formatted}</span>;
 
-  const oldDigits = Array.from(frame.previous).filter((character) => /\d/.test(character)).reverse().map(Number);
-  const chars = Array.from(frame.current);
+  const oldDigits = Array.from(previousFormatted).filter((character) => /\d/.test(character)).reverse().map(Number);
+  const chars = Array.from(formatted);
   const previousAt = new Map<number, number>();
   let oldIndex = 0;
   for (let index = chars.length - 1; index >= 0; index -= 1) {
@@ -168,12 +173,12 @@ function CreatorStatsAnimatedNumber({ value }: { value: number }) {
     oldIndex += 1;
   }
 
-  const oldValue = Number(frame.previous.replace(/\D/g, "")) || 0;
+  const oldValue = previousValue;
   const direction: 1 | -1 = safeValue >= oldValue ? 1 : -1;
   let ordinal = 0;
 
   return (
-    <span className="inline-flex items-baseline whitespace-nowrap tabular-nums" aria-label={frame.current} aria-live="polite" aria-atomic="true">
+    <span className="inline-flex items-baseline whitespace-nowrap tabular-nums" aria-label={formatted} aria-live="polite" aria-atomic="true">
       {chars.map((character, index) => {
         if (!/\d/.test(character)) return <span aria-hidden="true" key={"sep-" + index}>{character}</span>;
         const position = ordinal++;
@@ -185,7 +190,7 @@ function CreatorStatsAnimatedNumber({ value }: { value: number }) {
         const steps = distance === 0 ? 0 : 10 + distance;
         const reel = Array.from({ length: steps + 1 }, (_, step) => (from + step * direction + 20) % 10);
         return (
-          <span key={"reel-" + frame.revision + "-" + index} aria-hidden="true"
+          <span key={"reel-" + revision + "-" + index} aria-hidden="true"
             className="relative inline-block align-baseline overflow-hidden"
             style={{ width: "0.62em", height: "1em", lineHeight: "1em" }}>
             <motion.span

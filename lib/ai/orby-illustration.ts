@@ -84,6 +84,60 @@ export const ORBY_SPECIMEN_STYLE = [
   "the subject large and centered, filling most of the frame, on a clean plain light neutral background",
   "no text, no labels, no letters, no arrows, no watermark, no border"].join(", ");
 
+/**
+ * OmegaX live-class art direction (Studdy-style): hand-drawn educational
+ * illustration, NOT photorealism. Orby keeps the styles above unchanged;
+ * these apply only when the request comes from the OmegaX class.
+ * The old class styles asked for "cinematic digital painting with
+ * near-photographic realism", "volumetric light" and "hyper-detailed 3D"
+ * renders, which produced movie-poster images.
+ */
+export const OMEGAX_CLASS_SCENE_STYLE = [
+  "Hand-drawn educational textbook illustration in pencil and ink",
+  "clean visible slightly organic pencil and ink outlines, soft graphite shading and cross-hatching",
+  "light transparent watercolor washes in muted colors: warm greys, ochre, soft browns, muted greens, muted brick red and soft blue",
+  "people drawn with natural, well-proportioned bodies, readable gestures and simple faces, not hyperrealistic",
+  "simple, orderly, easy to read composition with a clear main subject, light uncluttered background, even soft daylight",
+  "looks like a page of a school history or science book drawn by an illustrator",
+].join(", ");
+
+export const OMEGAX_CLASS_MAP_STYLE = [
+  "Hand-drawn illustrated atlas map for a school textbook",
+  "fine ink lines for coasts, rivers, borders and relief, soft muted watercolor fills for land and water, small hand-drawn mountain and settlement symbols",
+  "clear geographic relationships, simple and readable, light paper-white background",
+].join(", ");
+
+export const OMEGAX_CLASS_SPECIMEN_STYLE = [
+  "Clean educational textbook illustration of the subject, like a school biology or science manual plate",
+  "precise ink outlines with flat soft watercolor colors and gentle shading, scientifically correct structures and proportions, parts clearly separated and easy to recognize",
+  "cutaway view when internal structures matter, moderate colors, subject large and centered on a plain light background",
+].join(", ");
+
+/** Every OmegaX picture is wordless: labels are drawn by the board in Spanish. */
+export const OMEGAX_CLASS_NO_TEXT = "completely wordless image: no text, no letters, no numbers, no words, no titles, no captions, no signs with writing, no banners, no newspapers with print, no signatures, no logos, no watermark; any board, sign or paper is blank. No photorealism, no cinematic lighting, no 3D render, no movie poster look, no dramatic glow, no duplicated or deformed figures, no busy background";
+
+/** Objects that invite the image model to invent writing, rewritten as blank. */
+const WRITING_PROPS: Array<[RegExp, string]> = [
+  [/\b(news ?papers?|headlines?)\b/gi, "plain blank papers"],
+  [/\b(banners?|placards?|posters?|pennants?)\b/gi, "plain blank cloths"],
+  [/\b(signboards?|shop ?signs?|street ?signs?|road ?signs?|signs)\b/gi, "plain blank boards"],
+  [/\b(sign)\b/gi, "plain blank board"],
+  [/\b(inscriptions?|lettering|graffiti|slogans?|captions?|subtitles?|titles?|text|words|letters|writing|written|labels?|labeled|labelled)\b/gi, ""],
+];
+
+export function stripWritingProps(text: string): string {
+  let out = text;
+  for (const [pattern, replacement] of WRITING_PROPS) out = out.replace(pattern, replacement);
+  return out.replace(/\s+([,.;])/g, "$1").replace(/\s{2,}/g, " ").trim();
+}
+
+/** Whether a scene is a map (atlas style instead of a street scene). */
+export function isMapScene(scene: string): boolean {
+  return /\b(map|atlas|cartograph|territor(y|ies) of|borders of)\b/i.test(scene);
+}
+
+export type OrbyIllustrationVariant = "orby" | "omegax-class";
+
 const MAX_SCENE = 420;
 /** The class model writes a structured scene (subject, setting, planes, light, materials, palette, camera). */
 const MAX_SCENE_RICH = 950;
@@ -158,7 +212,8 @@ const REGION_PHRASE: Record<OrbyIllustrationRegion, string> = {
 };
 
 /** Builds the short English prompt actually sent to the diffusion model. */
-export function buildOrbyIllustrationPrompt(brief: OrbyIllustrationBrief): string {
+export function buildOrbyIllustrationPrompt(brief: OrbyIllustrationBrief, variant: OrbyIllustrationVariant = "orby"): string {
+  if (variant === "omegax-class") return buildOmegaXClassPrompt(brief);
   const styleText = brief.mode === "scene" ? ORBY_SCENE_STYLE : brief.mode === "specimen" ? ORBY_SPECIMEN_STYLE : ORBY_ILLUSTRATION_STYLE;
   const limit = brief.mode ? MAX_PROMPT_RICH : MAX_PROMPT;
   const parts: string[] = [brief.scene.replace(/[.\s]+$/, "") + "."];
@@ -175,6 +230,29 @@ export function buildOrbyIllustrationPrompt(brief: OrbyIllustrationBrief): strin
     prompt = prompt.slice(0, limit - style.length).replace(/[;,]?\s*\S*$/, "") + "." + style;
   }
   return prompt;
+}
+
+/**
+ * OmegaX class prompt: the scene and part descriptions with writing-inviting
+ * props made blank, the hand-drawn textbook style (map, specimen or scene),
+ * and the no-text clause. The style and no-text clause are never trimmed.
+ */
+function buildOmegaXClassPrompt(brief: OrbyIllustrationBrief): string {
+  const scene = stripWritingProps(brief.scene).replace(/[.\s]+$/, "");
+  const styleText = isMapScene(scene) ? OMEGAX_CLASS_MAP_STYLE : brief.mode === "specimen" ? OMEGAX_CLASS_SPECIMEN_STYLE : OMEGAX_CLASS_SCENE_STYLE;
+  const parts: string[] = [scene + "."];
+  const elements = brief.elements.map((element) => stripWritingProps(element.description).replace(/[.\s]+$/, "")).filter(Boolean);
+  if (elements.length) {
+    parts.push("Composition: " + brief.elements
+      .map((element, index) => (elements[index] ?? "") + " " + REGION_PHRASE[element.region])
+      .filter((item) => item.trim().length > 3)
+      .join("; ") + ".");
+  }
+  const suffix = " " + styleText + ". " + OMEGAX_CLASS_NO_TEXT + ".";
+  let prompt = parts.join(" ");
+  const room = MAX_PROMPT_RICH - suffix.length;
+  if (prompt.length > room) prompt = prompt.slice(0, room).replace(/[;,]?\s*\S*$/, "") + ".";
+  return prompt + suffix;
 }
 
 /**

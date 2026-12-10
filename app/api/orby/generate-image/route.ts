@@ -173,7 +173,8 @@ export async function POST(request: Request) {
     }
     if (!brief) brief = buildFallbackOrbyIllustrationBrief(topic, studentPrompt);
     if (mode && !brief.mode) brief = { ...brief, mode };
-    const prompt = buildOrbyIllustrationPrompt(brief);
+    // OmegaX classes get their own hand-drawn textbook art direction; Orby keeps its style.
+    const prompt = buildOrbyIllustrationPrompt(brief, assistantName === "OmegaX" ? "omegax-class" : "orby");
     const labels = getOrbyIllustrationLabels(brief);
 
     const fast = body.fast === true;

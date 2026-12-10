@@ -112,6 +112,23 @@ export function placeStack(stacks: readonly BoardStack[], request: PlacementRequ
   }
 }
 
+/**
+ * Reading order: a piece placed directly under `anchor`, in the anchor's own
+ * zone(s), starting at its real bottom (measured or promised). Used for the
+ * opening of a class (title → theory → drawing, or title → drawing → theory)
+ * and for the notes that explain a drawing, so the first illustration is
+ * never sent to whichever zone happens to be emptiest. Returns null when it
+ * does not fit there (then the general organizer decides).
+ */
+export function placeBelow(stacks: readonly BoardStack[], anchor: BoardStack, height: number, geometry: BoardGeometry): { page: number; zone: number; span: 1 | 2; y: number; height: number } | null {
+  const used = Math.max(anchor.height, anchor.reserved);
+  const y = anchor.y + used + (used ? geometry.gap : 0);
+  if (y + height > geometry.pageHeight) return null;
+  const candidate: BoardStack = { id: "candidate", page: anchor.page, zone: anchor.zone, span: anchor.span, y, height, reserved: height };
+  if (stacks.some((other) => other.id !== anchor.id && stacksOverlap(candidate, other, geometry.gap))) return null;
+  return { page: anchor.page, zone: anchor.zone, span: anchor.span as 1 | 2, y, height };
+}
+
 /** Last page that holds content. */
 export function lastBoardPage(stacks: readonly BoardStack[]): number {
   return stacks.reduce((page, stack) => Math.max(page, stack.page), 0);

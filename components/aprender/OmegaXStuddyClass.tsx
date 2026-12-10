@@ -27,7 +27,7 @@ import { pauseOmegaXAudio, playPcmStream, resumeOmegaXAudio, unlockOmegaXAudio }
 import { createOmegaXLineParser, isOmegaXDrawRequest, omegaXImageModeFor, omegaXSketchNeedsRealImage, omegaXTopicNeedsIllustration, type OmegaXAction, type OmegaXClassEvent, type OmegaXColor, type OmegaXImageLabel, type OmegaXMarkColor, type OmegaXWriteStyle } from "@/lib/ai/omegax-stream-protocol";
 import type { OrbyIllustrationLabel } from "@/lib/ai/orby-illustration";
 import { createImageJobRegistry, type ImageJobRegistry } from "@/lib/ai/omegax-image-jobs";
-import { canAppend, lastBoardPage, placeStack, questionReadingMs, type BoardStack } from "@/lib/ai/omegax-board-layout";
+import { canAppend, lastBoardPage, placeBelow, placeStack, questionReadingMs, type BoardStack } from "@/lib/ai/omegax-board-layout";
 
 const subscribeNever = () => () => {};
 
@@ -40,6 +40,7 @@ const subscribeNever = () => () => {};
  */
 const TITLE_STACK: BoardStack = { id: "s-title", page: 0, zone: 0, span: 1, y: 0, height: 0, reserved: 64 };
 
+const DRAWING_KINDS = new Set(["image", "sketch", "diagram", "plot", "incline"]);
 type ImageRequest = Extract<OmegaXAction, { a: "image" }>;
 type BoardElement = {
   id: string;
@@ -214,6 +215,8 @@ export default function OmegaXStuddyClass({
   const [stacks, setStacks] = useState<BoardStack[]>([TITLE_STACK]);
   /** Stack the next continuing note goes into. */
   const currentStackRef = useRef(TITLE_STACK.id);
+  /** The drawing whose explanation is written next (placed right under it). */
+  const belowDrawingRef = useRef("");
   /** Hidden element used to measure a note before it is placed. */
   const measureRef = useRef<HTMLDivElement | null>(null);
   /** Last time the student scrolled the board by hand (the camera respects it). */
@@ -379,10 +382,13 @@ export default function OmegaXStuddyClass({
 
   const pendingFollowRef = useRef<number | null>(null);
   /** Places a new stack with the organizer and returns its id. */
-  const openStack = useCallback((request: { height: number; wideHeight?: number; preferWide?: boolean; closed?: boolean; question?: string }) => {
+  const openStack = useCallback((request: { height: number; wideHeight?: number; preferWide?: boolean; closed?: boolean; question?: string; below?: BoardStack }) => {
     const geometry = geometryRef.current;
     const currentPage = lastBoardPage(stacksRef.current);
-    const place = placeStack(stacksRef.current, { height: request.height, wideHeight: request.wideHeight, preferWide: request.preferWide, currentPage }, geometry);
+    // Reading order first: directly under the given stack when it fits there;
+    // otherwise the general organizer (several columns, new page at the end).
+    const place = (request.below ? placeBelow(stacksRef.current, request.below, request.height, geometry) : null)
+      ?? placeStack(stacksRef.current, { height: request.height, wideHeight: request.wideHeight, preferWide: request.preferWide, currentPage }, geometry);
     const stack: BoardStack = {
       id: "s" + (stacksRef.current.length + 1) + "-" + Date.now().toString(36),
       page: place.page,
@@ -676,13 +682,17 @@ export default function OmegaXStuddyClass({
         // The first piece under the title always joins it (even a heading),
         // so the opening reads as one composition.
         const underTitle = current?.id === TITLE_STACK.id && !elementsRef.current.some((item) => item.stack === TITLE_STACK.id && item.kind !== "title");
+        // Notes that explain a drawing go right under it (title → drawing →
+        // theory); a new section heading is free to start elsewhere.
+        const drawing = stacksRef.current.find((stack) => stack.id === belowDrawingRef.current);
+        belowDrawingRef.current = "";
         if (current && (element.style !== "heading" || underTitle) && canAppend(stacksRef.current, current, height, geometry)) {
           stackId = current.id;
           // The stack now promises this extra room (measured later).
           const extra = height + geometry.gap;
           stacksRef.current = stacksRef.current.map((stack) => stack.id === current.id ? { ...stack, reserved: Math.max(stack.reserved, stack.height) + extra } : stack);
         } else {
-          stackId = openStack({ height }).id;
+          stackId = openStack({ height, below: element.style !== "heading" ? drawing : undefined }).id;
         }
         currentStackRef.current = stackId;
       } else {
@@ -691,10 +701,18 @@ export default function OmegaXStuddyClass({
         const aspect = element.kind === "image" ? (element.image?.anchors?.length ? 0.56 : 0.8) : element.kind === "diagram" ? 0.62 : 0.72;
         const height = Math.min(cap, Math.round(single * aspect) + 36);
         const wideHeight = Math.min(cap, Math.round(wide * aspect) + 36);
-        const stack = openStack({ height, wideHeight, preferWide: element.kind !== "diagram", closed: true });
+        // The opening drawing follows the reading order of the chosen
+        // sequence: under the title (title → drawing → theory) or under the
+        // first explanation (title → theory → drawing) — never in whichever
+        // zone is emptiest. The slot (and its loading state) is reserved here,
+        // before the picture is generated, and never moves afterwards.
+        const opening = !elementsRef.current.some((item) => DRAWING_KINDS.has(item.kind));
+        const anchor = opening ? stacksRef.current.find((stack) => stack.id === currentStackRef.current && !stack.closed) : undefined;
+        const stack = openStack({ height, wideHeight, preferWide: element.kind !== "diagram", closed: true, below: anchor });
         stackId = stack.id;
-        // Notes about the drawing continue in a fresh stack placed beside or below it.
+        // Notes about the drawing continue right below it when they fit.
         currentStackRef.current = "";
+        belowDrawingRef.current = stack.id;
       }
     }
     const placedStack = stackId;
@@ -1762,6 +1780,7 @@ export default function OmegaXStuddyClass({
     stacksRef.current = [TITLE_STACK];
     setStacks(stacksRef.current);
     currentStackRef.current = TITLE_STACK.id;
+    belowDrawingRef.current = "";
     setNewContentBelow(false);
     sketchIdsRef.current.clear();
     const fresh: BoardElement[] = [{ id: "title", kind: "title", stack: TITLE_STACK.id, text: title, marks: [], bornAt: Date.now() }];

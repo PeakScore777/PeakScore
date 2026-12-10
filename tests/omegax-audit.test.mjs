@@ -251,7 +251,7 @@ test("prompts ask for width-first composition; OmegaX keeps a drawing on its pag
   const tutor = await readFile(new URL("../app/api/lesson-tutor/route.ts", import.meta.url), "utf8");
   assert.match(tutor, /COMPOSICIÓN ANCHO PRIMERO/);
   assert.doesNotMatch(tutor, /se muestra debajo de la anterior/);
-  assert.match(classSource, /const place = placeStack\(stacksRef\.current, /);
+  assert.match(classSource, /\?\? placeStack\(stacksRef\.current, /);
   const renderer = await readFile(new URL("../components/aprender/OrbyBoard.tsx", import.meta.url), "utf8");
   assert.match(renderer, /return raw \? compactOrbyBoardLayout\(raw\) : undefined;/);
 });

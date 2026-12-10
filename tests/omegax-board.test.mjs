@@ -563,3 +563,121 @@ test("voice dedupe drops repeats and stock transitions, but keeps explanations t
     assert.match(protoSource, /REUTILÍZALO con "point" o "highlight"/);
   });
 });
+
+// ── Opening sequences, drawing placement and OmegaX art direction ─────────
+const illustration = await load("../lib/ai/orby-illustration.ts");
+const g3 = { zones: 3, pageHeight: 800, gap: 16 };
+const titleStack = () => ({ id: "s-title", page: 0, zone: 0, span: 1, y: 0, height: 48, reserved: 64 });
+
+// Simulates the engine's rule: opening drawing under the current open stack,
+// its explanation under the drawing, everything else with the organizer.
+function placeDrawing(stacks, anchor, height) {
+  const place = layout.placeBelow(stacks, anchor, height, g3) ?? layout.placeStack(stacks, { height, currentPage: 0 }, g3);
+  const stack = { id: "img", ...place, height: 0, reserved: place.height, closed: true };
+  stacks.push(stack);
+  return stack;
+}
+
+test("opening A: title → theory → drawing puts the drawing right under the theory, in the title's zone", () => {
+  const title = titleStack();
+  const stacks = [title];
+  // Theory appended to the title stack (engine: canAppend + reserved grows).
+  assert.equal(layout.canAppend(stacks, title, 90, g3), true);
+  title.reserved = 64 + 90 + g3.gap;
+  const drawing = placeDrawing(stacks, title, 280);
+  assert.deepEqual([drawing.zone, drawing.y], [0, title.reserved + g3.gap], "under the theory, same zone");
+  assert.notEqual(drawing.zone, 1, "never the centre of an empty board");
+  assert.match(engine, /const opening = !elementsRef\.current\.some\(\(item\) => DRAWING_KINDS\.has\(item\.kind\)\);/);
+  assert.match(engine, /closed: true, below: anchor \}\);/);
+});
+
+test("opening B: title → drawing → theory: drawing under the title, the theory under the drawing", () => {
+  const title = titleStack();
+  const stacks = [title];
+  const drawing = placeDrawing(stacks, title, 280);
+  assert.deepEqual([drawing.zone, drawing.y], [0, 64 + g3.gap]);
+  const theory = layout.placeBelow(stacks, drawing, 120, g3);
+  assert.deepEqual([theory.zone, theory.y], [0, drawing.y + 280 + g3.gap], "notes continue below the illustration");
+  assert.match(engine, /stackId = openStack\(\{ height, below: element\.style !== "heading" \? drawing : undefined \}\)\.id;/);
+  assert.match(engine, /belowDrawingRef\.current = stack\.id;/);
+});
+
+test("the loading slot is the final slot: reserved before generation, the picture replaces it in place", () => {
+  // Slot added once (status loading) and then patched by id: same stack, no re-placement.
+  assert.match(engine, /addElement\(\{ id: action\.id, kind: "image", image: \{ status: "loading"/);
+  assert.match(engine, /onReady: \(\{ imagePath, labels \}\) => \{\n\s+patchElement\(elementId,/);
+  assert.match(engine, /if \(found\) return current\.map\(\(item\) => item\.id === element\.id \? \{ \.\.\.found, \.\.\.element, marks: found\.marks, stack: found\.stack \}/, "an update keeps its stack");
+  // A placed stack is never moved by later placements.
+  const stacks = [titleStack()];
+  const drawing = placeDrawing(stacks, stacks[0], 300);
+  const before = JSON.stringify(drawing);
+  for (let i = 0; i < 6; i += 1) {
+    const p = layout.placeStack(stacks, { height: 200, currentPage: 0 }, g3);
+    stacks.push({ id: "n" + i, ...p, reserved: p.height });
+  }
+  assert.equal(JSON.stringify(drawing), before);
+});
+
+test("after the opening the organizer still spreads the class over the columns", () => {
+  const stacks = [titleStack()];
+  placeDrawing(stacks, stacks[0], 300);
+  const zones = new Set();
+  for (let i = 0; i < 8; i += 1) {
+    const p = layout.placeStack(stacks, { height: 220, currentPage: 0 }, g3);
+    const s = { id: "n" + i, ...p, reserved: p.height };
+    for (const other of stacks) assert.equal(layout.stacksOverlap(s, other), false);
+    stacks.push(s);
+    if (p.page === 0) zones.add(p.zone);
+  }
+  assert.deepEqual([...zones].sort(), [0, 1, 2], "all three columns are used");
+  // Too tall to fit under the anchor → organizer, never off the page.
+  const tall = layout.placeBelow([titleStack()], { ...titleStack(), reserved: 700 }, 300, g3);
+  assert.equal(tall, null);
+});
+
+test("OmegaX scenes use hand-drawn textbook art direction, never photorealism; maps get the atlas style", () => {
+  const bogotazo = { mode: "scene", scene: "A Bogotá street in April 1948 with an overturned streetcar, people running, burning buildings and a newspaper stand with headlines and a political banner.", elements: [] };
+  const prompt = illustration.buildOrbyIllustrationPrompt(bogotazo, "omegax-class");
+  assert.match(prompt, /Hand-drawn educational textbook illustration in pencil and ink/);
+  assert.match(prompt, /graphite/);
+  assert.doesNotMatch(prompt, /cinematic digital painting|near-photographic|volumetric light|Hyper-detailed|rendered in 3D/i);
+  assert.doesNotMatch(prompt.split(" Hand-drawn")[0], /headlines|banner|newspaper/i, "writing-inviting props are made blank");
+  assert.match(prompt, /plain blank/);
+  assert.match(prompt, /no text, no letters, no numbers/);
+  const map = illustration.buildOrbyIllustrationPrompt({ mode: "scene", scene: "A map of Colombia showing the Andes, the Magdalena river and the Caribbean coast.", elements: [] }, "omegax-class");
+  assert.match(map, /illustrated atlas map/);
+  const cell = illustration.buildOrbyIllustrationPrompt({ mode: "specimen", scene: "One animal cell cutaway with nucleus and mitochondria clearly separated.", elements: [{ description: "large violet nucleus", region: "center", label: "Núcleo" }] }, "omegax-class");
+  assert.match(cell, /school biology or science manual plate/);
+  assert.doesNotMatch(cell, /Núcleo/, "the Spanish label never reaches the pixels");
+  // Long scenes never lose the style or the no-text clause.
+  const long = illustration.buildOrbyIllustrationPrompt({ mode: "scene", scene: "A crowded colonial plaza ".repeat(60), elements: [] }, "omegax-class");
+  assert.ok(long.endsWith(illustration.OMEGAX_CLASS_NO_TEXT + "."));
+  // The route uses the OmegaX variant only for OmegaX.
+  assert.match(route, /buildOrbyIllustrationPrompt\(brief, assistantName === "OmegaX" \? "omegax-class" : "orby"\)/);
+});
+
+test("Orby keeps its previous styles and prompt exactly", () => {
+  const brief = { scene: "A plant cell with chloroplasts and a large central vacuole.", elements: [{ description: "green chloroplasts", region: "left", label: "Cloroplastos" }] };
+  const plain = illustration.buildOrbyIllustrationPrompt(brief);
+  assert.equal(plain, illustration.buildOrbyIllustrationPrompt(brief, "orby"));
+  assert.ok(plain.endsWith(illustration.ORBY_ILLUSTRATION_STYLE + "."));
+  assert.match(illustration.ORBY_SCENE_STYLE, /cinematic digital painting/, "Orby's own scene style is untouched");
+  assert.ok(illustration.buildOrbyIllustrationPrompt({ ...brief, mode: "specimen" }).endsWith(illustration.ORBY_SPECIMEN_STYLE + "."));
+});
+
+test("labels are Spanish board callouts from the structured labels, never text inside the image", async () => {
+  const protoSource = await read("../lib/ai/omegax-stream-protocol.ts");
+  assert.match(protoSource, /La imagen NO lleva texto/);
+  assert.match(protoSource, /los nombres van en "labels" en español y los dibuja la pizarra/);
+  assert.match(protoSource, /APERTURA DE LA CLASE \(elige UNA según el tema/);
+  assert.doesNotMatch(protoSource, /near-photographic|cinematic|hiperdetallado|realistic 3D cutaway/i);
+  const brief = illustration.sanitizeOrbyIllustrationBrief({ mode: "specimen", scene: "An animal cell drawn as a textbook cutaway.", elements: [{ description: "large nucleus", region: "center", label: "Núcleo" }, { description: "mitochondria", region: "right", label: "Mitocondria" }] });
+  assert.deepEqual(illustration.getOrbyIllustrationLabels(brief), [{ text: "Núcleo", region: "center" }, { text: "Mitocondria", region: "right" }]);
+  const prompt = illustration.buildOrbyIllustrationPrompt(brief, "omegax-class");
+  for (const label of ["Núcleo", "Mitocondria"]) assert.doesNotMatch(prompt, new RegExp(label));
+});
+
+test("a failed opening image keeps its SVG fallback in the same slot", () => {
+  assert.match(engine, /patchElement\(elementId, \(element\) => \(\{ \.\.\.element, kind: "sketch", image: undefined, sketch: \{ title: fallback\.title, parts: fallback\.parts \}/);
+  assert.doesNotMatch(engine, /kind: "sketch", image: undefined, stack:/, "the fallback never changes stack");
+});

@@ -92,7 +92,7 @@ test("board accepts labeled images and illustration slots, rejects unsafe ones",
 test("image route sends the two-stage prompt and returns board labels", async () => {
   const route = await readFile(new URL("../app/api/orby/generate-image/route.ts", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n"));
   assert.match(route, /generateCloudflareIllustrationBrief\(/);
-  assert.match(route, /buildOrbyIllustrationPrompt\(brief\)/);
+  assert.match(route, /buildOrbyIllustrationPrompt\(brief, assistantName === "OmegaX" \? "omegax-class" : "orby"\)/);
   assert.match(route, /labels,/);
   assert.doesNotMatch(route, /Eres el generador visual educativo/);
 });
@@ -497,7 +497,7 @@ test("sketch layout: big figure, inner parts inside the outline and not piled up
 test("drawings never overlap notes: fresh column known at once, height capped to the page", async () => {
   const engine = (await readFile(new URL("../components/aprender/OmegaXStuddyClass.tsx", import.meta.url), "utf8")).replace(/\r\n?/g, "\n");
   const sketch = (await readFile(new URL("../components/aprender/OmegaXSketch.tsx", import.meta.url), "utf8")).replace(/\r\n?/g, "\n");
-  assert.match(engine, /const stack = openStack\(\{ height, wideHeight, preferWide: element\.kind !== "diagram", closed: true \}\);/);
+  assert.match(engine, /const stack = openStack\(\{ height, wideHeight, preferWide: element\.kind !== "diagram", closed: true, below: anchor \}\);/);
   assert.match(engine, /maxDrawingHeight=\{Math\.round\(usableHeight \* 0\.72\)\}/);
   assert.match(sketch, /style=\{maxHeight \? \{ maxHeight \} : undefined\}/);
 });

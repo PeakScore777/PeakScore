@@ -128,7 +128,9 @@ test("continuations stay below their note when there is room, without jumping zo
   const blocker = { id: "s2", page: 0, zone: 0, span: 1, y: 260, height: 100, reserved: 100 };
   assert.equal(layout.canAppend([first, blocker], first, 100, geometry), false, "never runs into a later stack");
   assert.equal(layout.canAppend([first], { ...first, closed: true }, 50, geometry), false, "drawings and finished questions take no more notes");
-  assert.match(engine, /const titleOpeningNote = current\?\.id === TITLE_STACK\.id && !current\.closed;/);\n  assert.match(engine, /if \(current && \(element\.style !== "heading" \|\| titleOpeningNote\) && canAppend\(stacksRef\.current, current, height, geometry\)\)/);\n  assert.doesNotMatch(engine, /const TITLE_STACK: BoardStack = \{[^}]*closed: true/);
+  assert.match(engine, /const titleOpeningNote = current\?\.id === TITLE_STACK\.id && !current\.closed;/);
+  assert.match(engine, /if \(current && \(element\.style !== "heading" \|\| titleOpeningNote\) && canAppend\(stacksRef\.current, current, height, geometry\)\)/);
+  assert.doesNotMatch(engine, /const TITLE_STACK: BoardStack = \{[^}]*closed: true/);
 });
 
 test("large drawings go across two zones only when a pair has room; otherwise one zone, no reserved columns", () => {
@@ -162,7 +164,8 @@ test("a long question with four options is placed whole where it fits (centre or
   // A very long one goes wide (text not squeezed) when two zones have room.
   const wide = layout.placeStack([left], { height: 760, wideHeight: 430, preferWide: true, currentPage: 0 }, geometry);
   assert.deepEqual([wide.page, wide.zone, wide.span], [0, 1, 2]);
-  assert.match(engine, /const stack = openStack\(\{ height, wideHeight, preferWide: height > geometry\.pageHeight \* 0\.55, question: questionId \}\);/);\n  assert.match(engine, /const currentPage = request\.question && board[\s\S]{0,180}Math\.floor\(board\.scrollTop \/ Math\.max\(1, board\.clientHeight\)\)/);
+  assert.match(engine, /const stack = openStack\(\{ height, wideHeight, preferWide: height > geometry\.pageHeight \* 0\.55, question: questionId \}\);/);
+  assert.match(engine, /const currentPage = request\.question && board[\s\S]{0,180}Math\.floor\(board\.scrollTop \/ Math\.max\(1, board\.clientHeight\)\)/);
   assert.match(engine, /const parts = \[action, \.\.\.await gatherQuestion\(action, questionId, generation\)\];/);
 });
 
@@ -197,7 +200,9 @@ test("board dedupe: same note with another id, reworded warnings and tips — le
   assert.equal(r({ text: "v = d / t", style: "formula" }), false, "formulas are reused");
   assert.equal(r({ text: "La mitosis produce dos células hijas genéticamente idénticas a la madre.", style: "text", correcting: true }), false, "re-stating while correcting an answer is allowed");
   assert.equal(r({ text: "La mitosis produce dos células hijas idénticas y la meiosis cuatro células haploides distintas.", style: "text" }), false, "an explanation that adds information");
-  assert.match(engine, /if \(isRepeatedNote\(boardNotesRef\.current, note\)\) \{/);\n  assert.match(engine, /if \(action\.a === "image"\) prepareClassImage\(action\.id, action\);/);\n  assert.match(engine, /prepareClassImage, title, topic, wake/);
+  assert.match(engine, /if \(isRepeatedNote\(boardNotesRef\.current, note\)\) \{/);
+  assert.match(engine, /if \(action\.a === "image"\) prepareClassImage\(action\.id, action\);/);
+  assert.match(engine, /prepareClassImage, title, topic, wake/);
 });
 
 test("prefetch sees pending visuals; the lesson is a progression, not a fixed ten-section cycle", async () => {
@@ -211,7 +216,10 @@ test("prefetch sees pending visuals; the lesson is a progression, not a fixed te
   assert.doesNotMatch(prompt, /cada bloque deja en la pizarra al menos un tip/);
   assert.doesNotMatch(prompt, /cierra el bloque con UN "ask"/);
   assert.match(prompt, /no cierres cada bloque con una pregunta/);
-  assert.match(prompt, /la selección múltiple no va en cada bloque/);\n  assert.match(prompt, /No recites los cinco pasos en todas las preguntas/);\n  assert.match(prompt, /no fuerces una ilustración en cada bloque/);\n  assert.doesNotMatch(prompt, /úsalo en voz alta cada vez/);
+  assert.match(prompt, /la selección múltiple no va en cada bloque/);
+  assert.match(prompt, /No recites los cinco pasos en todas las preguntas/);
+  assert.match(prompt, /no fuerces una ilustración en cada bloque/);
+  assert.doesNotMatch(prompt, /úsalo en voz alta cada vez/);
   assert.doesNotMatch(proto.omegaXLessonSection(15), /CAPA|TALLER ICFES/, "no repeating layers of the same arc");
   assert.match(proto.omegaXLessonSection(5), /PROGRESIÓN/);
   // Consecutive blocks get different suggestions about questions.

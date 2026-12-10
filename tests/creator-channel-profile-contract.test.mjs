@@ -452,6 +452,13 @@ test("las acciones de Creator usan nombres claros para crear y publicar vídeos"
 
 test("Creator Premium sections only render when their own content exists", () => {
   assert.match(videos, /visiblePremiumItems\.length > 0/);
+  assert.match(videos, /if \(accessType === "premium"\)/);
+  assert.match(videos, /thumbnail_fallback_url: row\.premium_preview_path/);
+  assert.match(videos, /preview_video_url: null/);
+  assert.match(videos, /blur-\[7px\]/);
+  assert.match(videos, /PREMIUM/);
+  assert.match(videos, /ps-creator-premium-chroma/);
+  assert.match(videos, /aria-label=\{"Video Premium: " \+ item\.title\}/);
   assert.match(videos, /premiumMaterials\.length > 0/);
   assert.match(videos, /eq\("publication_status", "published"\)/);
   assert.match(videos, /eq\("visibility", "public"\)/);

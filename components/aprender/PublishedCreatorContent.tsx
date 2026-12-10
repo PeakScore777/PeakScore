@@ -457,42 +457,32 @@ function CreatorVideoPlayer({
 type ClassRating = {
   label: string;
   emoji: string;
-  smileEmoji: string;
 };
 
 const CLASS_RATINGS: ClassRating[] = [
-  { label: "Muy mala", emoji: "😣", smileEmoji: "😊" },
-  { label: "Mala", emoji: "😕", smileEmoji: "🙂" },
-  { label: "Normal", emoji: "😐", smileEmoji: "😐" },
-  { label: "Buena", emoji: "🙂", smileEmoji: "🙂" },
-  { label: "Excelente", emoji: "😍", smileEmoji: "😍" },
+  { label: "Muy mala", emoji: "😣" },
+  { label: "Mala", emoji: "😕" },
+  { label: "Normal", emoji: "😐" },
+  { label: "Buena", emoji: "🙂" },
+  { label: "Excelente", emoji: "😍" },
 ];
 
 function CreatorClassReviewDialog({ onClose }: { onClose: () => void }) {
   const [selectedRating, setSelectedRating] = useState<number | null>(null);
   const [suggestions, setSuggestions] = useState("");
-  const [smilingRating, setSmilingRating] = useState<number | null>(null);
-  const smileTimeoutRef = useRef<number | null>(null);
+  const [animationKey, setAnimationKey] = useState(0);
+  const suggestionsRef = useRef<HTMLTextAreaElement>(null);
 
   useEffect(() => {
-    return () => {
-      if (smileTimeoutRef.current !== null) window.clearTimeout(smileTimeoutRef.current);
-    };
-  }, []);
+    const textarea = suggestionsRef.current;
+    if (!textarea) return;
+    textarea.style.height = "auto";
+    textarea.style.height = Math.max(76, textarea.scrollHeight) + "px";
+  }, [suggestions]);
 
   function chooseRating(index: number) {
     setSelectedRating(index);
-    if (smileTimeoutRef.current !== null) window.clearTimeout(smileTimeoutRef.current);
-    if (index <= 1) {
-      setSmilingRating(index);
-      smileTimeoutRef.current = window.setTimeout(() => {
-        setSmilingRating(null);
-        smileTimeoutRef.current = null;
-      }, 760);
-    } else {
-      setSmilingRating(null);
-      smileTimeoutRef.current = null;
-    }
+    setAnimationKey((current) => current + 1);
   }
 
   return (
@@ -529,7 +519,6 @@ function CreatorClassReviewDialog({ onClose }: { onClose: () => void }) {
         <div className="mt-6 grid grid-cols-5 gap-1 sm:gap-2" role="group" aria-label="Selecciona tu valoración">
           {CLASS_RATINGS.map((rating, index) => {
             const selected = selectedRating === index;
-            const showSmile = smilingRating === index;
             return (
               <button
                 key={rating.label}
@@ -545,9 +534,9 @@ function CreatorClassReviewDialog({ onClose }: { onClose: () => void }) {
                     selected ? "creator-review-face-selected" : "creator-review-face-muted",
                     selected ? "creator-review-face-pop" : "",
                   ].join(" ")}
-                  key={selected ? "selected-" + index + "-" + (showSmile ? "smile" : "settled") : "idle-" + index}
+                  key={selected ? "selected-" + index + "-" + animationKey : "idle-" + index}
                 >
-                  {showSmile ? rating.smileEmoji : rating.emoji}
+                  {rating.emoji}
                 </span>
                 <span className={"text-center text-[10px] font-bold leading-tight sm:text-[11px] " + (selected ? "text-[#6d269b]" : "text-[#888]")}>
                   {rating.label}
@@ -562,20 +551,18 @@ function CreatorClassReviewDialog({ onClose }: { onClose: () => void }) {
             ¿Qué sugerencias tienes?
           </label>
           <textarea
+            ref={suggestionsRef}
             id="creator-class-review-suggestions"
             value={suggestions}
-            onChange={(event) => setSuggestions(event.target.value.slice(0, 600))}
+            onChange={(event) => setSuggestions(event.target.value.slice(0, 250))}
             placeholder="Escribe aquí tus ideas para el profesor..."
-            rows={3}
-            maxLength={600}
-            className="mt-2 block w-full resize-y rounded-xl border border-[#dedede] bg-white px-3.5 py-3 text-[13px] leading-5 text-[#171717] outline-none transition placeholder:text-[#a0a0a0] focus:border-[#9b59d0] focus:ring-2 focus:ring-[#9b59d0]/15"
+            rows={1}
+            maxLength={250}
+            className="creator-class-review-suggestions mt-2 block min-h-[76px] w-full resize-none overflow-hidden rounded-xl border border-[#dedede] bg-white px-3.5 py-3 text-[13px] leading-5 text-[#171717] outline-none transition-[height,border-color,box-shadow] duration-150 placeholder:text-[#a0a0a0] focus:border-[#9b59d0] focus:ring-2 focus:ring-[#9b59d0]/15"
           />
         </div>
 
-        <div className="mt-5 flex flex-col-reverse items-center justify-between gap-3 sm:flex-row">
-          <p className="text-center text-[10px] leading-4 text-[#999] sm:text-left">
-            Esta vista previa todavía no envía ni guarda reseñas.
-          </p>
+        <div className="mt-5 flex justify-end">
           <button
             type="button"
             onClick={onClose}
@@ -604,6 +591,16 @@ function CreatorClassReviewDialog({ onClose }: { onClose: () => void }) {
         }
         .creator-review-face-pop {
           animation: creatorReviewFacePop 560ms cubic-bezier(.2,.8,.25,1.2);
+        }
+        .creator-class-review-suggestions {
+          scrollbar-width: none;
+          -ms-overflow-style: none;
+          resize: none !important;
+        }
+        .creator-class-review-suggestions::-webkit-scrollbar {
+          display: none;
+          width: 0;
+          height: 0;
         }
         .creator-class-review-dialog {
           animation: creatorReviewDialogIn 260ms cubic-bezier(.2,.8,.25,1);

@@ -923,6 +923,18 @@ function CreatorChannelThumbnail({ item, canSeePremiumTitle = false }: { item: C
 }
 
 
+type CreatorChannelVideoQueryRow = {
+  id: string;
+  title?: string | null;
+  description?: string | null;
+  content_type: string;
+  subject: string;
+  created_at: string;
+  published_at: string | null;
+  access_type: string;
+  premium_preview_path: string | null;
+};
+
 async function fetchCreatorChannelVideos(
   ownerId: string,
   accessType: CreatorContentAccess,
@@ -935,24 +947,39 @@ async function fetchCreatorChannelVideos(
   visibleCount: number;
 }> {
   const offset = Math.max(0, page - 1) * ITEMS_PER_CAROUSEL_PAGE;
-  const { data: rows, error } = await supabase
-    .from("creator_contents")
-    .select(
-      accessType === "premium" && !includePremiumTitle
-        ? "id,subject,content_type,created_at,published_at,access_type,premium_preview_path"
-        : "id,title,description,content_type,subject,created_at,published_at,access_type,premium_preview_path",
-    )
-    .eq("owner_id", ownerId)
-    .eq("publication_status", "published")
-    .eq("visibility", "public")
-    .eq("content_type", "course")
-    .eq("access_type", accessType)
-    .order("published_at", { ascending: false })
-    .range(offset, offset + ITEMS_PER_CAROUSEL_PAGE);
+  let selectedRows: CreatorChannelVideoQueryRow[] = [];
 
-  if (error) throw error;
+  if (accessType === "premium" && !includePremiumTitle) {
+    const { data, error } = await supabase
+      .from("creator_contents")
+      .select("id,subject,content_type,created_at,published_at,access_type,premium_preview_path")
+      .eq("owner_id", ownerId)
+      .eq("publication_status", "published")
+      .eq("visibility", "public")
+      .eq("content_type", "course")
+      .eq("access_type", accessType)
+      .order("published_at", { ascending: false })
+      .range(offset, offset + ITEMS_PER_CAROUSEL_PAGE);
 
-  const fetchedRows = rows ?? [];
+    if (error) throw error;
+    selectedRows = (data ?? []) as unknown as CreatorChannelVideoQueryRow[];
+  } else {
+    const { data, error } = await supabase
+      .from("creator_contents")
+      .select("id,title,description,content_type,subject,created_at,published_at,access_type,premium_preview_path")
+      .eq("owner_id", ownerId)
+      .eq("publication_status", "published")
+      .eq("visibility", "public")
+      .eq("content_type", "course")
+      .eq("access_type", accessType)
+      .order("published_at", { ascending: false })
+      .range(offset, offset + ITEMS_PER_CAROUSEL_PAGE);
+
+    if (error) throw error;
+    selectedRows = (data ?? []) as unknown as CreatorChannelVideoQueryRow[];
+  }
+
+  const fetchedRows = selectedRows;
   const hasNextPage = fetchedRows.length > ITEMS_PER_CAROUSEL_PAGE;
   const currentRows = fetchedRows.slice(0, ITEMS_PER_CAROUSEL_PAGE);
   const total = hasNextPage
@@ -1038,6 +1065,8 @@ async function fetchCreatorChannelVideos(
 
     return {
       ...row,
+      title: row.title ?? "",
+      description: row.description ?? null,
       content_type: "course",
       access_type: accessType,
       thumbnail_url: thumbnailPath ? signedUrlByPath.get(thumbnailPath) ?? null : null,

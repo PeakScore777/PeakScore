@@ -498,7 +498,7 @@ test("la oferta Premium del canal muestra conteos reales, material, precio y los
   assert.ok(creatorPremiumOfferMigration.includes("between 1000 and 500000"));
   assert.ok(creatorPremiumOfferMigration.includes("private.update_my_creator_premium_monthly_price"));
   assert.ok(creatorPremiumOfferMigration.includes("private.get_creator_channel_premium_summary"));
-  assert.ok(creatorPremiumOfferMigration.includes("language sql\\nsecurity invoker"));
+  assert.ok(creatorPremiumOfferMigration.includes("language sql\nsecurity invoker"));
   assert.ok(creatorPremiumOfferMigration.includes("revoke all on function private.get_creator_channel_premium_summary(uuid)"));
 
 });

@@ -617,8 +617,6 @@ export default function CreatorChannelContent({ initialFilter = "all" }: { initi
                                 disabled={openingEditorId !== null}
                                 aria-label={"Editar " + item.title}
                                 title="Editar publicación"
-                                aria-label={"Editar " + item.title}
-                                title="Editar publicación"
                                 className="inline-flex items-center text-white transition-colors hover:text-white/80 disabled:cursor-wait disabled:opacity-50"
                               >
                                 {openingEditorId === item.id

@@ -300,6 +300,7 @@ test("la subida de documentos tiene etapas propias y solo pide título y materia
   assert.ok(subjectDropdown.includes('options.filter((option) => option !== value)'));
   assert.ok(subjectDropdown.includes("createPortal("));
   assert.ok(subjectDropdown.includes('position: "fixed"'));
+  assert.ok(subjectDropdown.includes("zIndex: 10050"));
   assert.ok(subjectDropdown.includes("menuRef.current?.contains(event.target)"));
   assert.doesNotMatch(subjectDropdown, /String\(index \+ 1\)|<Check|aria-selected=\{selected\}/);
   assert.ok(subjectDropdown.includes('focus-visible:ring-white/40'));

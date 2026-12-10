@@ -509,6 +509,18 @@ test("la oferta Premium del canal muestra conteos reales, material, precio y los
   assert.ok(!profile.includes("Gift"));
   assert.ok(!profile.includes("Eye"));
   assert.ok(profile.includes("PREMIUM_PRICE_OPTIONS"));
+  assert.ok(profile.includes("minimumItems: 1"));
+  assert.ok(profile.includes("minimumItems: 5"));
+  assert.ok(profile.includes("minimumItems: 12"));
+  assert.ok(profile.includes("minimumItems: 25"));
+  assert.ok(profile.includes("disabled={!available}"));
+  assert.ok(profile.includes("isPremiumPriceAvailable"));
+  assert.ok(profile.includes("const premiumCatalogCount = premiumSummary.premiumVideoCount + premiumSummary.premiumMaterialCount;"));
+  assert.ok(profile.includes("PREMIUM_YOLANDA_STYLE"));
+  assert.ok(profile.includes("creator-premium-range-card"));
+  assert.ok(profile.includes("creator-premium-range-glow"));
+  assert.ok(profile.includes("creatorPremiumChromaGlow"));
+  assert.ok(!profile.includes("Precio y contenido que recibe el estudiante."));
   assert.ok(profile.includes("get_creator_channel_premium_summary"));
   assert.ok(profile.includes("premiumAdminTab"));
   assert.ok(profile.includes("materialBreakdown"));

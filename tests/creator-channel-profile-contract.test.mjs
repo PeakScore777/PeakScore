@@ -202,7 +202,7 @@ test("Administrar material usa la biblioteca de canal, no el Drive", () => {
   assert.ok(materialLibrary.includes("> Editar"));
   assert.ok(materialLibrary.includes("> Eliminar"));
   assert.ok(materialLibrary.includes('update({ original_filename: nextFilename, updated_at: new Date().toISOString() })'));
-  assert.ok(materialLibrary.includes('storage.remove([deleteTarget.object_path])'));
+  assert.match(materialLibrary, /\.from\("creator-drive"\)[\s\S]*?\.remove\(\[deleteTarget\.object_path\]\)/);
   assert.ok(materialLibrary.includes('.from("creator_drive_files")'));
   assert.ok(materialLibrary.includes('role="alertdialog"'));
   assert.ok(materialLibrary.includes("Gratuitos"));

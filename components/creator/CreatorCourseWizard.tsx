@@ -138,6 +138,7 @@ function CreatorSubjectDropdown({ id, value, options, onChange, disabled = false
           aria-label="Selecciona una materia"
           style={{
             position: "fixed",
+            zIndex: 10050,
             top: menuPosition.top,
             left: menuPosition.left,
             width: menuPosition.width,

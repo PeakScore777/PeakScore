@@ -232,9 +232,9 @@ test("Administrar material usa la biblioteca de canal, no el Drive", () => {
   assert.ok(materialLibrary.includes("role=\"menuitem\""));
   assert.doesNotMatch(materialLibrary, /Pencil|Trash2/);
   const documentMenuStart = materialLibrary.indexOf('role="menu"');
-  const editMenuIndex = materialLibrary.indexOf(">\n                      Editar", documentMenuStart);
-  const securityMenuIndex = materialLibrary.indexOf(">\n                      Seguridad", documentMenuStart);
-  const deleteMenuIndex = materialLibrary.indexOf(">\n                      Eliminar", documentMenuStart);
+  const editMenuIndex = materialLibrary.indexOf('role="menuitem" onClick={() => onEdit(item)}', documentMenuStart);
+  const securityMenuIndex = materialLibrary.indexOf('role="menuitem" onClick={() => onSecurity(item)}', documentMenuStart);
+  const deleteMenuIndex = materialLibrary.indexOf('role="menuitem" onClick={() => onDelete(item)}', documentMenuStart);
   assert.ok(documentMenuStart >= 0 && editMenuIndex < securityMenuIndex && securityMenuIndex < deleteMenuIndex);
   assert.ok(materialLibrary.includes('onSecurity={openLegacyDocumentSecurity}'));
   assert.ok(materialLibrary.includes('resourceType="document"'));

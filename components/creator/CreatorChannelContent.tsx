@@ -19,7 +19,7 @@ import {
 import { supabase } from "@/lib/supabase/browser";
 import { useCreatorStudio } from "./CreatorStudioContext";
 import CreatorStudioDropdown from "./CreatorStudioDropdown";
-import CreatorChannelVideos from "./CreatorChannelVideos";
+import CreatorChannelMaterialLibrary from "./CreatorChannelMaterialLibrary";
 
 type ContentType = "course" | "material";
 type PublicationStatus = "draft" | "published" | "pending_review" | "rejected";
@@ -245,9 +245,7 @@ export default function CreatorChannelContent({ initialFilter = "all" }: { initi
     return (
       <main className="min-h-[calc(100dvh-76px)] w-full bg-[#080808] text-[#f1f3f1]">
         <section className="w-full px-6 pb-8 pt-4 sm:px-8 lg:px-10">
-          <CreatorChannelVideos
-            initialMode="material"
-            managementMode
+          <CreatorChannelMaterialLibrary
             onUploadDocument={() => openCreator("document")}
           />
         </section>
@@ -396,9 +394,7 @@ export default function CreatorChannelContent({ initialFilter = "all" }: { initi
 
             {filter === "material" && (
               <div className="mt-0">
-                <CreatorChannelVideos
-                  initialMode="material"
-                  managementMode
+                <CreatorChannelMaterialLibrary
                   onUploadDocument={() => openCreator("document")}
                 />
               </div>

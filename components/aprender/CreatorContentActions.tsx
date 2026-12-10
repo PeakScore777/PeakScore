@@ -1,10 +1,24 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ThumbsDown, ThumbsUp, UserPlus, UserRound } from "lucide-react";
+import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
+import { ThumbsDown, ThumbsUp, UserPlus, UserRoundCheck } from "lucide-react";
 import { supabase } from "@/lib/supabase/browser";
 
 type Reaction = "like" | "dislike" | null;
+
+const FOLLOW_PARTICLES = Array.from({ length: 20 }, (_, index) => {
+  const angle = (index / 20) * Math.PI * 2;
+  const distance = 38 + ((index * 13) % 30);
+  return {
+    id: index,
+    x: Math.cos(angle) * distance,
+    y: Math.sin(angle) * distance,
+    size: index % 3 === 0 ? 8 : 6,
+    isStar: index % 2 === 0,
+    color: ["#a78bfa", "#ec4899", "#f59e0b", "#f97316", "#ef4444", "#84cc16", "#facc15"][index % 7],
+  };
+});
 
 type Props = {
   contentId: string;
@@ -44,6 +58,7 @@ export default function CreatorContentActions({
   const [followBusy, setFollowBusy] = useState(false);
   const [followBurst, setFollowBurst] = useState(false);
   const followBurstTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const prefersReducedMotion = useReducedMotion();
   const [error, setError] = useState("");
 
   useEffect(() => () => {
@@ -191,7 +206,10 @@ export default function CreatorContentActions({
     if (followBurstTimerRef.current) clearTimeout(followBurstTimerRef.current);
     if (nextFollowing) {
       setFollowBurst(true);
-      followBurstTimerRef.current = setTimeout(() => setFollowBurst(false), 430);
+      followBurstTimerRef.current = setTimeout(() => {
+        setFollowBurst(false);
+        followBurstTimerRef.current = null;
+      }, 1200);
     } else {
       setFollowBurst(false);
     }
@@ -225,19 +243,6 @@ export default function CreatorContentActions({
   return (
     <>
       <style jsx>{`
-        @keyframes ps-creator-follow-plus-explode {
-          0% { transform: scale(1) rotate(0deg); opacity: 1; }
-          35% { transform: scale(1.65) rotate(24deg); opacity: 1; }
-          72% { transform: scale(1.25) rotate(55deg); opacity: .55; }
-          100% { transform: scale(.08) rotate(105deg); opacity: 0; }
-        }
-        @keyframes ps-creator-follow-person-enter {
-          0% { transform: scale(.62) translateX(5px); opacity: 0; }
-          65% { transform: scale(1.12) translateX(-1px); opacity: 1; }
-          100% { transform: scale(1) translateX(0); opacity: 1; }
-        }
-        .creator-follow-plus-explode { animation: ps-creator-follow-plus-explode 420ms cubic-bezier(.2,.85,.28,1) both; }
-        .creator-follow-person-enter { animation: ps-creator-follow-person-enter 250ms cubic-bezier(.18,.89,.32,1.25) both; }
         @keyframes ps-creator-like-impact {
           0% { transform: scale(.55,.55) rotate(-13deg); opacity: .45; }
           22% { transform: scale(1.32,.76) rotate(9deg); opacity: 1; }
@@ -269,23 +274,91 @@ export default function CreatorContentActions({
 
       <div className="flex min-w-0 flex-wrap items-center gap-3">
         {!isOwnContent && (
-          <button
-            type="button"
-            onClick={() => void toggleFollow()}
-            disabled={followBusy}
-            aria-pressed={following}
-            aria-label={following ? "Dejar de seguir al profesor" : "Seguir al profesor"}
-            title={following ? "Dejar de seguir" : "Seguir profesor"}
-            className={"ml-[25px] inline-flex size-10 items-center justify-center rounded-full transition-[background-color,transform] duration-200 disabled:cursor-not-allowed disabled:opacity-100 " + (following ? "bg-[#dc3038] text-white hover:bg-[#b9232b]" : "bg-[#171717] text-white hover:bg-[#303030]")}
-          >
-            {followBurst ? (
-              <UserPlus key="follow-plus-burst" className="creator-follow-plus-explode h-[18px] w-[18px]" />
-            ) : following ? (
-              <UserRound key="follow-person" className="creator-follow-person-enter h-[18px] w-[18px]" />
-            ) : (
-              <UserPlus key="follow-plus" className="h-[18px] w-[18px]" />
-            )}
-          </button>
+          <motion.div className="relative ml-[25px] inline-flex size-10 items-center justify-center">
+            <AnimatePresence>
+              {followBurst && !prefersReducedMotion && FOLLOW_PARTICLES.map((particle) => (
+                <motion.span
+                  key={"follow-particle-" + particle.id}
+                  aria-hidden="true"
+                  className="pointer-events-none absolute z-20"
+                  initial={{ opacity: 0, scale: 0, x: "-50%", y: "-50%", left: "50%", top: "50%", rotate: 0 }}
+                  animate={{
+                    opacity: [0, 1, 0],
+                    scale: [0, 0.9 + (particle.id % 3) * 0.16, 0],
+                    x: ["-50%", `calc(${particle.x}px - 50%)`],
+                    y: ["-50%", `calc(${particle.y}px - 50%)`],
+                    rotate: [0, particle.isStar ? 160 : 90],
+                  }}
+                  exit={{ opacity: 0, scale: 0 }}
+                  transition={{ duration: 1.02, delay: (particle.id % 5) * 0.018, ease: "easeOut" }}
+                  style={{
+                    width: particle.size,
+                    height: particle.size,
+                    backgroundColor: particle.color,
+                    borderRadius: particle.isStar ? 1 : 999,
+                    clipPath: particle.isStar
+                      ? "polygon(50% 0%, 61% 35%, 98% 35%, 68% 57%, 79% 91%, 50% 70%, 21% 91%, 32% 57%, 2% 35%, 39% 35%)"
+                      : undefined,
+                    boxShadow: "0 0 10px " + particle.color + "88",
+                  }}
+                />
+              ))}
+            </AnimatePresence>
+
+            <motion.button
+              type="button"
+              onClick={() => void toggleFollow()}
+              disabled={followBusy}
+              aria-pressed={following}
+              aria-label={following ? "Dejar de seguir al profesor" : "Seguir al profesor"}
+              title={following ? "Dejar de seguir" : "Seguir profesor"}
+              animate={{
+                backgroundColor: following
+                  ? followBurst && !prefersReducedMotion
+                    ? ["#16a34a", "#84cc16", "#d7d936", "#facc15", "#f59e0b", "#f97316", "#ef4444", "#dc3038"]
+                    : "#dc3038"
+                  : "#171717",
+                scale: followBurst && !prefersReducedMotion ? [1, 1.15, 0.96, 1] : 1,
+              }}
+              transition={{
+                backgroundColor: { duration: 1.2, ease: "linear" },
+                scale: { duration: 0.42, ease: [0.22, 1, 0.36, 1] },
+              }}
+              className="relative z-10 inline-flex size-10 items-center justify-center overflow-visible rounded-full text-white shadow-[0_2px_9px_rgba(0,0,0,.18)] disabled:cursor-not-allowed disabled:opacity-100"
+            >
+              <AnimatePresence mode="wait" initial={false}>
+                {following ? (
+                  <motion.span
+                    key="following-user-check"
+                    initial={{ opacity: 0, y: 10, scale: 0.58 }}
+                    animate={{ opacity: 1, y: 0, scale: 1 }}
+                    exit={{ opacity: 0, y: -8, scale: 0.72 }}
+                    transition={{ duration: 0.27, ease: [0.22, 1, 0.36, 1] }}
+                    className="inline-flex items-center justify-center"
+                  >
+                    <motion.span
+                      animate={followBurst && !prefersReducedMotion ? { rotate: [0, -15, 15, -15, 15, 0] } : { rotate: 0 }}
+                      transition={{ duration: 0.72, delay: 0.18, ease: "easeInOut" }}
+                      className="inline-flex"
+                    >
+                      <UserRoundCheck className="h-[19px] w-[19px]" strokeWidth={2.2} />
+                    </motion.span>
+                  </motion.span>
+                ) : (
+                  <motion.span
+                    key="not-following-user-plus"
+                    initial={{ opacity: 0, y: -7, scale: 0.76 }}
+                    animate={{ opacity: 1, y: 0, scale: 1 }}
+                    exit={{ opacity: 0, y: 8, scale: 0.65 }}
+                    transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
+                    className="inline-flex items-center justify-center"
+                  >
+                    <UserPlus className="h-[19px] w-[19px]" strokeWidth={2.2} />
+                  </motion.span>
+                )}
+              </AnimatePresence>
+            </motion.button>
+          </motion.div>
         )}
 
         <div role="group" aria-label="Reacciones del vídeo" aria-busy={reactionPending} className="ml-auto inline-flex h-10 items-center overflow-hidden rounded-full border border-[#171717] bg-white shadow-[0_1px_2px_rgba(0,0,0,.06)]">

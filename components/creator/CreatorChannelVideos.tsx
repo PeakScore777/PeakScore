@@ -88,6 +88,7 @@ type ChannelPublishedMaterial = {
   original_filename: string;
   mime_type: string;
   previewUrl: string | null;
+  previewIsBlurred: boolean;
   view_count: number;
 };
 
@@ -1102,7 +1103,16 @@ function ChannelPublishedMaterialCard({ item, isPremium = false }: { item: Chann
             PDF
           </span>
         )}
-        {isPdf && item.previewUrl ? (
+        {isPdf && item.previewUrl && isPremium && item.previewIsBlurred ? (
+          <Image
+            src={item.previewUrl}
+            alt=""
+            fill
+            unoptimized
+            sizes="(min-width: 1280px) 19vw, (min-width: 1024px) 24vw, (min-width: 640px) 31vw, 100vw"
+            className="scale-[1.08] object-cover blur-[3px] brightness-[.72]"
+          />
+        ) : isPdf && item.previewUrl ? (
           <CreatorPdfThumbnail
             cacheKey={"creator-published-material:" + item.id}
             url={item.previewUrl}
@@ -1614,13 +1624,8 @@ export default function CreatorChannelVideos({
             material_type: row.material_type || "Documento",
             original_filename: asset.original_filename,
             mime_type: asset.mime_type,
-            previewUrl: asset.mime_type === "application/pdf"
-              ? (managementMode
-                ? signedPdfUrlByPath.get(asset.object_path) ?? null
-                : row.premium_preview_path
-                  ? supabase.storage.from("creator-public-thumbnails").getPublicUrl(row.premium_preview_path).data.publicUrl
-                  : null)
-              : null,
+            previewUrl: asset.mime_type === "application/pdf" ? signedPdfUrlByPath.get(asset.object_path) ?? null : null,
+            previewIsBlurred: false,
             view_count: viewCountByContentId.get(row.id) ?? 0,
           }];
         });
@@ -1662,7 +1667,7 @@ export default function CreatorChannelVideos({
         const to = from + ITEMS_PER_CAROUSEL_PAGE - 1;
         const { data: rows, count, error } = await supabase
           .from("creator_contents")
-          .select("id,title,subject,material_type", { count: "exact" })
+          .select("id,title,subject,material_type,premium_preview_path", { count: "exact" })
           .eq("owner_id", ownerId)
           .eq("content_type", "material")
           .eq("access_type", "premium")
@@ -1731,7 +1736,14 @@ export default function CreatorChannelVideos({
             material_type: row.material_type || "Material ICFES",
             original_filename: asset.original_filename,
             mime_type: asset.mime_type,
-            previewUrl: asset.mime_type === "application/pdf" ? signedPdfUrlByPath.get(asset.object_path) ?? null : null,
+            previewUrl: asset.mime_type === "application/pdf"
+              ? (managementMode
+                ? signedPdfUrlByPath.get(asset.object_path) ?? null
+                : row.premium_preview_path
+                  ? supabase.storage.from("creator-public-thumbnails").getPublicUrl(row.premium_preview_path).data.publicUrl
+                  : null)
+              : null,
+            previewIsBlurred: Boolean(!managementMode && row.premium_preview_path),
             view_count: viewCountByContentId.get(row.id) ?? 0,
           }];
         });

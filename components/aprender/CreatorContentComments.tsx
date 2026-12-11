@@ -906,7 +906,7 @@ export default function CreatorContentComments({
                       <MoreVertical className="h-4 w-4" />
                     </button>
                     {openMenuId === comment.id && (
-                      <div className={"absolute right-0 top-8 z-[100] min-w-[184px] max-w-[calc(100vw-2rem)] overflow-hidden rounded-xl border p-1 shadow-[0_12px_32px_rgba(0,0,0,.5)] " + (theme === "dark" ? "border-white/10 bg-[#202020]" : "border-[#dedede] bg-white")}>
+                      <div className={"creator-comment-options-menu absolute right-0 top-8 z-[100] min-w-[184px] max-w-[calc(100vw-2rem)] overflow-hidden rounded-xl border p-1 shadow-[0_12px_32px_rgba(0,0,0,.5)] " + (theme === "dark" ? "border-white/10 bg-[#202020]" : "border-[#dedede] bg-white")}>
                         {canEdit && (
                           <button type="button" onClick={() => { setEditingId(comment.id); setEditingBody(comment.body); setEditEmojiOpen(false); setOpenMenuId(null); }}
                             className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-xs font-medium text-[#333] hover:bg-[#f1f1f1]">

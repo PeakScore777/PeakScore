@@ -1,3 +1,37 @@
+const SPIRAL_DOTS = [
+  { top: 2, left: 22, size: 4, opacity: 0.28 },
+  { top: 6, left: 32, size: 5, opacity: 0.4 },
+  { top: 15, left: 38, size: 6, opacity: 0.55 },
+  { top: 27, left: 36, size: 7, opacity: 0.7 },
+  { top: 36, left: 27, size: 9, opacity: 0.88 },
+  { top: 37, left: 15, size: 10, opacity: 1 },
+  { top: 28, left: 5, size: 8, opacity: 0.78 },
+  { top: 16, left: 2, size: 6, opacity: 0.54 },
+] as const;
+
+function SpiralLoader({ label }: { label: string }) {
+  return (
+    <span role="status" aria-label={label} className="inline-flex items-center justify-center">
+      <span aria-hidden="true" className="relative size-12 animate-spin" style={{ animationDuration: "900ms" }}>
+        {SPIRAL_DOTS.map((dot, index) => (
+          <span
+            key={index}
+            className="absolute rounded-full bg-white"
+            style={{
+              top: dot.top,
+              left: dot.left,
+              width: dot.size,
+              height: dot.size,
+              opacity: dot.opacity,
+            }}
+          />
+        ))}
+      </span>
+      <span className="sr-only">{label}</span>
+    </span>
+  );
+}
+
 function SkeletonBlock({
   className = "",
 }: {
@@ -48,9 +82,7 @@ export default function ExplorerCreatorContentLoading() {
             <div className="relative aspect-video w-full overflow-hidden rounded-[14px] bg-[#0b0b0b]">
               <div className="absolute inset-0 animate-pulse bg-[radial-gradient(ellipse_at_center,rgba(78,78,78,.26)_0%,rgba(30,30,30,.14)_46%,transparent_78%)]" />
               <div className="absolute inset-0 flex items-center justify-center">
-                <div className="flex size-14 items-center justify-center rounded-full border border-white/20 bg-white/[.08]">
-                  <div className="size-5 animate-spin rounded-full border-2 border-white/25 border-t-white/80" />
-                </div>
+                <SpiralLoader label="Cargando vídeo..." />
               </div>
               <div className="absolute inset-x-0 bottom-0 flex items-center gap-3 bg-gradient-to-t from-black/80 to-transparent px-4 pb-3 pt-9">
                 <SkeletonBlock className="h-3 w-3 rounded-full bg-white/35" />

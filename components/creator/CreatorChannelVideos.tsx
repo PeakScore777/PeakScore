@@ -1193,6 +1193,7 @@ export default function CreatorChannelVideos({
   const [premiumContentTotal, setPremiumContentTotal] = useState(0);
   const [premiumContentLoadingCount, setPremiumContentLoadingCount] = useState<number | null>(null);
   const [materialRefreshKey, setMaterialRefreshKey] = useState(0);
+  const [channelContentRefreshKey, setChannelContentRefreshKey] = useState(0);
   const [activeDocument, setActiveDocument] = useState<ChannelDocument | null>(null);
   const closeActiveDocument = useCallback(() => setActiveDocument(null), []);
   useEffect(() => {
@@ -1208,8 +1209,19 @@ export default function CreatorChannelVideos({
       setFreePublishedMaterialLoading(true);
       setPremiumMaterialLoading(true);
     };
+    const refreshChannelContent = () => {
+      setChannelContentRefreshKey((value) => value + 1);
+      setContentPage(1);
+      setPremiumContentPage(1);
+      setLoading(true);
+      setPremiumContentLoading(true);
+    };
     window.addEventListener("peakscore:creator-materials-refresh", refreshMaterials);
-    return () => window.removeEventListener("peakscore:creator-materials-refresh", refreshMaterials);
+    window.addEventListener("peakscore:creator-content-refresh", refreshChannelContent);
+    return () => {
+      window.removeEventListener("peakscore:creator-materials-refresh", refreshMaterials);
+      window.removeEventListener("peakscore:creator-content-refresh", refreshChannelContent);
+    };
   }, []);
 
   const documentViewerScrollRef = useRef<HTMLDivElement>(null);
@@ -1314,7 +1326,7 @@ export default function CreatorChannelVideos({
       setLoading(false);
       setContentPageLoading(false);
     }
-  }, [contentPage, initialOwnerId]);
+  }, [contentPage, initialOwnerId, channelContentRefreshKey]);
 
   useEffect(() => {
     const frame = window.requestAnimationFrame(() => {
@@ -1405,7 +1417,7 @@ export default function CreatorChannelVideos({
     return () => {
       cancelled = true;
     };
-  }, [ownerId, premiumContentPage, managementMode]);
+  }, [ownerId, premiumContentPage, managementMode, channelContentRefreshKey]);
 
   useEffect(() => {
     if (!ownerId) return;

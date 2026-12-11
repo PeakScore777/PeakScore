@@ -1988,9 +1988,7 @@ export default function CreatorCourseWizard({
               ) : (
                 <section className="space-y-3">
                   <h3 className="text-[15px] font-semibold text-[#f5f5f5]">Disponibilidad Premium</h3>
-                  <p className="text-xs leading-5 text-[#c8c0b4]">
-                    Tu contenido se publicará directamente en la sección Premium del canal del profesor. No aparecerá en el Explorador.
-                  </p>
+
                   <div className="space-y-1.5 pt-1">
                     <p className="text-xs font-semibold text-[#f5f5f5]">Visible en tu canal</p>
                     <p className="text-[11px] leading-5 text-[#a9a095]">Los estudiantes podrán encontrarlo desde tu canal y acceder según la modalidad Premium.</p>

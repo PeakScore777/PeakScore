@@ -1426,12 +1426,12 @@ export default function CreatorContentComments({
           --ps-send-radius: 13px;
           position: relative;
           display: flex;
-          width: 112px;
-          min-width: 112px;
-          height: 42px;
+          width: 84px;
+          min-width: 84px;
+          height: 36px;
           align-items: center;
           justify-content: center;
-          padding: 5px 9px;
+          padding: 3px 6px;
           overflow: visible;
           border: 0;
           border-radius: var(--ps-send-radius);
@@ -1439,7 +1439,7 @@ export default function CreatorContentComments({
           color: #171717 !important;
           cursor: pointer;
           font-family: inherit;
-          font-size: 12px;
+          font-size: 10px;
           font-style: normal;
           font-weight: 750;
           letter-spacing: -.15px;
@@ -1462,9 +1462,9 @@ export default function CreatorContentComments({
         .ps-chispa-send-button::before {
           content: "";
           position: absolute;
-          inset: 4px 5px 5px;
+          inset: 3px 4px 4px;
           z-index: 1;
-          border-radius: 11px;
+          border-radius: 9px;
           background: linear-gradient(to top,#ffffff,#fafafa);
           filter: blur(.35px);
           pointer-events: none;
@@ -1513,7 +1513,7 @@ export default function CreatorContentComments({
           z-index: 3;
           display: flex;
           align-items: center;
-          padding-left: 22px;
+          padding-left: 19px;
           white-space: nowrap;
         }
         .ps-chispa-send-icon {
@@ -1528,8 +1528,8 @@ export default function CreatorContentComments({
           transition: transform .3s ease;
         }
         .ps-chispa-send-icon svg {
-          width: 17px;
-          height: 17px;
+          width: 14px;
+          height: 14px;
           overflow: visible;
           color: #191919;
         }
@@ -1587,8 +1587,8 @@ export default function CreatorContentComments({
         }
         @keyframes ps-chispa-send-takeoff {
           0% { opacity: 1; }
-          60% { opacity: 1; transform: translateX(48px) rotate(35deg) scale(1.35); }
-          100% { opacity: 0; transform: translateX(104px) rotate(35deg) scale(0); }
+          60% { opacity: 1; transform: translateX(30px) rotate(35deg) scale(1.25); }
+          100% { opacity: 0; transform: translateX(62px) rotate(35deg) scale(0); }
         }
         .ps-chispa-send-button.is-sent .ps-chispa-send-state--sent {
           display: flex;

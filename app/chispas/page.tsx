@@ -41,10 +41,17 @@ type CreatorProfileRow = {
 export default async function ChispasPage({
   searchParams,
 }: {
-  searchParams: Promise<{ video?: string | string[] }>;
+  searchParams: Promise<{ video?: string | string[]; returnTo?: string | string[] }>;
 }) {
   const query = await searchParams;
   const requestedVideoId = typeof query.video === "string" ? query.video : null;
+  const requestedReturnTo = typeof query.returnTo === "string" ? query.returnTo : "";
+  const returnTo = requestedReturnTo.startsWith("/")
+    && !requestedReturnTo.startsWith("//")
+    && !requestedReturnTo.includes("\\")
+    && (requestedReturnTo.startsWith("/canal/") || requestedReturnTo === "/explorador" || requestedReturnTo.startsWith("/explorador/"))
+    ? requestedReturnTo
+    : "/explorador";
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) redirect("/login?next=" + encodeURIComponent(requestedVideoId ? "/chispas?video=" + requestedVideoId : "/chispas"));
@@ -84,7 +91,7 @@ export default async function ChispasPage({
     ];
   }
 
-  if (!rows.length) return <ChispasFeed key={requestedVideoId ?? "latest"} items={[]} initialVideoId={requestedVideoId ?? undefined} initialHasMore={false} initialOffset={0}/>;
+  if (!rows.length) return <ChispasFeed key={requestedVideoId ?? "latest"} items={[]} initialVideoId={requestedVideoId ?? undefined} initialHasMore={false} initialOffset={0} returnTo={returnTo}/>;
 
   const ids = rows.map((item) => item.id);
   const ownerIds = Array.from(new Set(rows.map((item) => item.owner_id)));
@@ -174,5 +181,5 @@ export default async function ChispasPage({
     }];
   });
 
-  return <ChispasFeed key={requestedVideoId ?? "latest"} items={items} initialVideoId={requestedVideoId ?? undefined} initialHasMore={(latestRows ?? []).length === 24} initialOffset={(latestRows ?? []).length}/>;
+  return <ChispasFeed key={requestedVideoId ?? "latest"} items={items} initialVideoId={requestedVideoId ?? undefined} initialHasMore={(latestRows ?? []).length === 24} initialOffset={(latestRows ?? []).length} returnTo={returnTo}/>;
 }

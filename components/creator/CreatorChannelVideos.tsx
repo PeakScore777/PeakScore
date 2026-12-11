@@ -2,6 +2,7 @@
 
 import Image from "next/image";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { ChevronRight, Eye, FileText, Upload, X } from "lucide-react";
 import { ModularCubeLoader } from "@/components/loading-ui/modular-cube-loader";
@@ -27,58 +28,6 @@ type ChannelItem = {
 type ChannelMode = "content" | "material";
 
 type DriveFolderAccessPolicy = "professor_only" | "paid_students" | "all_students";
-
-type DriveFolderPolicyNode = {
-  id: string;
-  parent_id: string | null;
-  access_policy: DriveFolderAccessPolicy;
-};
-
-type ChannelDocument = {
-  id: string;
-  folder_id: string | null;
-  original_filename: string;
-  mime_type: string;
-  created_at: string;
-  access_policy: DriveFolderAccessPolicy;
-  effective_access_policy: DriveFolderAccessPolicy;
-  view_count: number;
-};
-
-const DRIVE_ACCESS_RESTRICTION_RANK: Record<DriveFolderAccessPolicy, number> = {
-  professor_only: 0,
-  paid_students: 1,
-  all_students: 2,
-};
-
-function resolveEffectiveDriveAccess(
-  file: Pick<ChannelDocument, "folder_id" | "access_policy">,
-  foldersById: Map<string, DriveFolderPolicyNode>,
-): DriveFolderAccessPolicy {
-  let effective = file.access_policy in DRIVE_ACCESS_RESTRICTION_RANK
-    ? file.access_policy
-    : "professor_only";
-  let folderId = file.folder_id;
-  const visited = new Set<string>();
-  let depth = 0;
-
-  while (folderId) {
-    if (visited.has(folderId) || depth >= 20) return "professor_only";
-    visited.add(folderId);
-    depth += 1;
-
-    const folder = foldersById.get(folderId);
-    // Missing ancestry must never make restricted material public.
-    if (!folder) return "professor_only";
-
-    if (DRIVE_ACCESS_RESTRICTION_RANK[folder.access_policy] < DRIVE_ACCESS_RESTRICTION_RANK[effective]) {
-      effective = folder.access_policy;
-    }
-    folderId = folder.parent_id;
-  }
-
-  return effective;
-}
 
 type ChannelPublishedMaterial = {
   id: string;
@@ -1185,6 +1134,7 @@ export default function CreatorChannelVideos({
   initialOwnerId?: string;
   onUploadDocument?: () => void;
 }) {
+  const router = useRouter();
   const [items, setItems] = useState<ChannelItem[]>([]);
   const [premiumItems, setPremiumItems] = useState<ChannelItem[]>([]);
   const [documents, setDocuments] = useState<ChannelDocument[]>([]);
@@ -1460,68 +1410,41 @@ export default function CreatorChannelVideos({
 
       try {
         const from = materialPage <= 1 ? 0 : (materialPage - 1) * ITEMS_PER_CAROUSEL_PAGE;
-        const to = from + ITEMS_PER_CAROUSEL_PAGE - 1;
-        const { data, count, error: documentsQueryError } = await supabase
-          .from("creator_drive_files")
-          .select("id,folder_id,original_filename,mime_type,created_at,access_policy", { count: "exact" })
-          .eq("owner_id", ownerId)
-          .eq("upload_status", "uploaded")
-          .eq("mime_type", "application/pdf")
-          .in("access_policy", ["all_students", "paid_students"])
-          .order("created_at", { ascending: false })
-          .order("id", { ascending: true })
-          .range(from, to);
+        const { data, error: documentsQueryError } = await supabase.rpc(
+          "get_creator_channel_drive_materials",
+          {
+            p_creator_id: ownerId,
+            p_limit: ITEMS_PER_CAROUSEL_PAGE,
+            p_offset: from,
+          },
+        );
 
         if (cancelled) return;
         if (documentsQueryError) throw documentsQueryError;
 
-        const totalDocuments = count ?? 0;
+        // This RPC exposes only channel-safe document metadata. The original PDF
+        // remains private and is still protected by the Drive API + RLS.
+        const documentRows = (data ?? []) as Array<{
+          id: string;
+          folder_id: string | null;
+          original_filename: string;
+          mime_type: string;
+          created_at: string;
+          effective_access_policy: DriveFolderAccessPolicy;
+          total_count: number | string | null;
+        }>;
+        const totalDocuments = Number(documentRows[0]?.total_count ?? 0);
         const nextPageCount = totalDocuments > CAROUSEL_ARROW_THRESHOLD
           ? Math.ceil(totalDocuments / ITEMS_PER_CAROUSEL_PAGE)
           : 1;
-        const fetchedDocuments = (data ?? []) as Array<Omit<ChannelDocument, "view_count" | "effective_access_policy">>;
-        const documentIds = fetchedDocuments.map((file) => file.id);
-
-        // Match Administra material: resolve each PDF's effective policy through
-        // its complete parent-folder chain before choosing Gratis or Premium.
-        const folderNodes = new Map<string, DriveFolderPolicyNode>();
-        let nextFolderIds = Array.from(new Set(
-          fetchedDocuments
-            .map((file) => file.folder_id)
-            .filter((folderId): folderId is string => Boolean(folderId)),
-        ));
-
-        for (let depth = 0; nextFolderIds.length > 0 && depth < 20; depth += 1) {
-          const { data: folderRows, error: foldersError } = await supabase
-            .from("creator_drive_folders")
-            .select("id,parent_id,access_policy")
-            .eq("owner_id", ownerId)
-            .in("id", nextFolderIds);
-
-          if (foldersError) throw foldersError;
-
-          const unseenParents = new Set<string>();
-          for (const folder of folderRows ?? []) {
-            const node = folder as DriveFolderPolicyNode;
-            folderNodes.set(node.id, node);
-            if (node.parent_id && !folderNodes.has(node.parent_id)) unseenParents.add(node.parent_id);
-          }
-          nextFolderIds = Array.from(unseenParents);
-        }
-        if (cancelled) return;
-
-        const foldersById = new Map(folderNodes);
-        const classifiedDocuments = fetchedDocuments.map((file) => ({
-          ...file,
-          effective_access_policy: resolveEffectiveDriveAccess(file, foldersById),
-        }));
+        const documentIds = documentRows.map((file) => file.id);
 
         const { data: viewRows, error: viewCountError } = documentIds.length
           ? await supabase.rpc("get_creator_drive_file_view_counts", { p_file_ids: documentIds })
           : { data: [], error: null };
         if (cancelled) return;
         if (viewCountError) {
-          console.warn("[CreatorChannelVideos] Could not load private Drive view counts.", viewCountError);
+          console.warn("[CreatorChannelVideos] Could not load channel Drive view counts.", viewCountError);
         }
         const typedViewRows = (viewRows ?? []) as Array<{
           file_id: string;
@@ -1530,11 +1453,19 @@ export default function CreatorChannelVideos({
         const viewCountById = new Map<string, number>(
           typedViewRows.map((row) => [row.file_id, Number(row.view_count ?? 0)]),
         );
-        const nextDocuments: ChannelDocument[] = classifiedDocuments.map((file) => ({
-          ...file,
+        const nextDocuments: ChannelDocument[] = documentRows.map((file) => ({
+          id: file.id,
+          folder_id: file.folder_id,
+          original_filename: file.original_filename,
+          mime_type: file.mime_type,
+          created_at: file.created_at,
+          access_policy: file.effective_access_policy,
+          effective_access_policy: file.effective_access_policy,
           view_count: viewCountById.get(file.id) ?? 0,
         }));
-        setDocuments((current) => materialPage > 1 ? [...current, ...nextDocuments.filter((item) => !current.some((existing) => existing.id === item.id))] : nextDocuments);
+        setDocuments((current) => materialPage > 1
+          ? [...current, ...nextDocuments.filter((item) => !current.some((existing) => existing.id === item.id))]
+          : nextDocuments);
         setDocumentTotal(totalDocuments);
         setMaterialPageCount(nextPageCount);
         if (materialPage > nextPageCount) setMaterialPage(nextPageCount);
@@ -1977,7 +1908,7 @@ export default function CreatorChannelVideos({
                   >
                     {premiumDriveDocuments.map((file) => (
                       <div key={file.id} className="w-[calc((100%_-_12px)_/_2)] shrink-0 snap-start sm:w-[calc((100%_-_24px)_/_3)] lg:w-[calc((100%_-_36px)_/_4)] xl:w-[calc((100%_-_48px)_/_5)]">
-                        <PdfDocumentCover file={file} onOpen={() => setActiveDocument(file)} isPremium />
+                        <PdfDocumentCover file={file} onOpen={() => router.push("/explorador/material/" + encodeURIComponent(file.id))} isPremium />
                       </div>
                     ))}
                     {premiumMaterials.map((item) => (

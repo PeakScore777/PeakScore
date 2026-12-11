@@ -84,7 +84,7 @@ export default async function ChispasPage({
     ];
   }
 
-  if (!rows.length) return <ChispasFeed items={[]} initialVideoId={requestedVideoId ?? undefined} initialHasMore={false} initialOffset={0}/>;
+  if (!rows.length) return <ChispasFeed key={requestedVideoId ?? "latest"} items={[]} initialVideoId={requestedVideoId ?? undefined} initialHasMore={false} initialOffset={0}/>;
 
   const ids = rows.map((item) => item.id);
   const ownerIds = Array.from(new Set(rows.map((item) => item.owner_id)));
@@ -174,5 +174,5 @@ export default async function ChispasPage({
     }];
   });
 
-  return <ChispasFeed items={items} initialVideoId={requestedVideoId ?? undefined} initialHasMore={(latestRows ?? []).length === 24} initialOffset={(latestRows ?? []).length}/>;
+  return <ChispasFeed key={requestedVideoId ?? "latest"} items={items} initialVideoId={requestedVideoId ?? undefined} initialHasMore={(latestRows ?? []).length === 24} initialOffset={(latestRows ?? []).length}/>;
 }

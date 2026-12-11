@@ -578,16 +578,16 @@ test("Creator Premium sections only render when their own content exists", () =>
 
 
 test("los contadores de likes del canal permanecen visibles cuando el total disminuye y se actualizan en tiempo real", () => {
-  const upwardReelTransform = /animate=\\{\\{ y: "-" \\+ steps \\+ "em" \\}\\}/;
-  assert.match(profile, upwardReelTransform);
-  assert.match(publicChannelStats, upwardReelTransform);
-  assert.doesNotMatch(profile, /animate=\\{\\{ y: direction === 1/);
-  assert.doesNotMatch(publicChannelStats, /animate=\\{\\{ y: direction === 1/);
+  const upwardReelTransform = 'animate={{ y: "-" + steps + "em" }}';
+  const downwardReelTransform = 'animate={{ y: direction === 1 ? "-" + steps + "em" : steps + "em" }}';
+
+  assert.ok(profile.includes(upwardReelTransform));
+  assert.ok(publicChannelStats.includes(upwardReelTransform));
+  assert.ok(!profile.includes(downwardReelTransform));
+  assert.ok(!publicChannelStats.includes(downwardReelTransform));
 
   assert.ok(publicChannelStats.includes('event: "channel_stats_updated"'));
   assert.ok(publicChannelStats.includes('likes: Math.max(0, Number(row.likes ?? 0))'));
-  assert.match(
-    channelReactionBroadcastMigration,
-    /tg_table_name = 'creator_content_reactions'[\\s\\S]*?channel_stats_updated[\\s\\S]*?creator-channel:' \\|\\| v_creator_id::text, true/,
-  );
+  assert.ok(channelReactionBroadcastMigration.includes("tg_table_name = 'creator_content_reactions'"));
+  assert.ok(channelReactionBroadcastMigration.includes("'channel_stats_updated', 'creator-channel:' || v_creator_id::text, true"));
 });

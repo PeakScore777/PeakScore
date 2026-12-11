@@ -237,7 +237,9 @@ test("el canal muestra contenido y portadas reales de documentos del Drive en Ma
   assert.match(explorerContentPage, /user\.id !== content\.owner_id/);
   assert.match(videos, /type ChannelPublishedMaterial = \{[\s\S]*?previewUrl: string \| null/);
   assert.equal((videos.match(/\.select\("content_id,object_path,original_filename,mime_type,created_at"\)/g) ?? []).length, 2);
-  assert.equal((videos.match(/createCreatorPdfPreviewUrls\(assets \?\? \[\]\)/g) ?? []).length, 2);
+  assert.equal((videos.match(/createCreatorPdfPreviewUrls\(assets \?\? \[\], (?:true|managementMode)\)/g) ?? []).length, 2);
+  assert.ok(videos.includes("createCreatorPdfPreviewUrls(assets ?? [], true)"));
+  assert.ok(videos.includes("createCreatorPdfPreviewUrls(assets ?? [], managementMode)"));
   assert.match(videos, /createSignedUrls\(paths, 60 \* 60\)/);
   assert.match(videos, /createSignedUrl\(path, 60 \* 60\)/);
   assert.match(videos, /<CreatorPdfThumbnail[\s\S]*?url=\{item\.previewUrl\}/);

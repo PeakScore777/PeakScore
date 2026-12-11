@@ -1419,6 +1419,28 @@ export default function CreatorContentComments({
           transform: translateY(-2px);
         }
 
+        .creator-comments-panel-dark > .ps-chispa-comment-composer {
+          border-top: 0 !important;
+          padding-top: 10px;
+        }
+        .creator-comments-panel-dark :global(.ps-chispa-send-button),
+        .creator-comments-panel-dark :global(.ps-chispa-send-button *),
+        .creator-comments-panel-dark :global(.ps-chispa-send-button .ps-chispa-send-label > span) {
+          color: #171717 !important;
+          -webkit-text-fill-color: #171717 !important;
+        }
+        @media (prefers-reduced-motion: reduce) {
+          .ps-chispa-send-button,
+          .ps-chispa-send-button *,
+          .ps-chispa-send-outline::before {
+            animation: none !important;
+            transition: none !important;
+          }
+        }
+
+      `}</style>
+
+      <style jsx global>{`
         .ps-chispa-send-button {
           --ps-send-primary: #a6dc42;
           --ps-send-neutral-1: #ffffff;
@@ -1615,25 +1637,6 @@ export default function CreatorContentComments({
         .ps-chispa-send-button.is-disabled::after {
           box-shadow: none;
         }
-        .creator-comments-panel-dark > .ps-chispa-comment-composer {
-          border-top: 0 !important;
-          padding-top: 10px;
-        }
-        .creator-comments-panel-dark :global(.ps-chispa-send-button),
-        .creator-comments-panel-dark :global(.ps-chispa-send-button *),
-        .creator-comments-panel-dark :global(.ps-chispa-send-button .ps-chispa-send-label > span) {
-          color: #171717 !important;
-          -webkit-text-fill-color: #171717 !important;
-        }
-        @media (prefers-reduced-motion: reduce) {
-          .ps-chispa-send-button,
-          .ps-chispa-send-button *,
-          .ps-chispa-send-outline::before {
-            animation: none !important;
-            transition: none !important;
-          }
-        }
-
       `}</style>
 
       {loading ? (

@@ -64,3 +64,14 @@ test("PREMIUM usa tipografía más gominola, letras separadas y Chroma continuo"
   assert.ok(gate.includes("font-family: var(--font-name-jellybean), system-ui, sans-serif;"));
   assert.ok(gate.includes("font-family: var(--font-press-start), monospace;"));
 });
+
+test("los materiales muestran únicamente la ventana Premium, sin reproductor ni página de videos detrás", () => {
+  assert.ok(gate.includes('{contentType !== "material" && ('));
+  assert.ok(gate.includes('className={contentType === "material" ? "ps-premium-gate min-h-dvh bg-[#050505] p-0 text-white"'));
+  assert.ok(gate.includes('className={contentType === "material" ? "fixed inset-0 z-[1200]'));
+  assert.ok(gate.includes('overflow-y-auto bg-[#050505] px-3 py-4 sm:px-5'));
+  assert.ok(gate.includes("onClick={closePremiumInfo}"));
+  assert.ok(gate.includes('if (contentType === "material") {'));
+  assert.ok(gate.includes("router.back();"));
+  assert.ok(gate.includes('if (event.key === "Escape") closePremiumInfo();'));
+});

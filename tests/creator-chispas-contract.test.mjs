@@ -6,6 +6,7 @@ const read = (path) => readFileSync(new URL(path, import.meta.url), "utf8");
 const uploader = read("../components/creator/CreatorChispasUploader.tsx");
 const uploadProgressComponent = read("../components/creator/CreatorUploadProgress.tsx");
 const feed = read("../components/aprender/ChispasFeed.tsx");
+const comments = read("../components/aprender/CreatorContentComments.tsx");
 const feedPage = read("../app/chispas/page.tsx");
 const publicCreatorChannelPage = read("../app/canal/[creatorId]/page.tsx");
 const channelVideos = read("../components/creator/CreatorChannelVideos.tsx");
@@ -240,6 +241,21 @@ test("Chispas muestra la identidad del canal Creator y no el perfil de la comuni
   assert.ok(feed.includes("profile?.account_name?.trim()"));
   assert.doesNotMatch(feedPage, /community_member_profiles|community-profile-avatars/);
   assert.doesNotMatch(feed, /community_member_profiles|community-profile-avatars/);
+});
+
+test("Chispas usa controles accesibles y modernos y muestra comentarios en un panel lateral", () => {
+  assert.doesNotMatch(feed, /CHISPAS\s*<\\/div>/);
+  assert.match(feed, /function ChispaSoundSwitch/);
+  assert.match(feed, /ps-chispa-sound-toggle/);
+  assert.match(feed, /Uiverse\\.io by vinodjangid07/);
+  assert.match(feed, /function ChispaActionTooltip/);
+  assert.match(feed, /ps-chispa-action-tooltip/);
+  assert.doesNotMatch(feed, /title="Like"|title="Compartir"|title=\{checked \? "Quitar de guardados"/);
+  assert.match(feed, /Comentarios de la Chispa/);
+  assert.match(feed, /sm:right-4 sm:w-\[min\(430px,calc\(100vw-2rem\)\)\]/);
+  assert.match(feed, /theme="dark"/);
+  assert.match(comments, /theme\?: "light" \| "dark"/);
+  assert.match(comments, /creator-comments-panel-dark/);
 });
 
 test("el feed vertical reproduce, navega por gestos y teclado y conecta interacciones reales", () => {

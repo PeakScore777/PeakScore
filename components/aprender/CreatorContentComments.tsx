@@ -251,7 +251,7 @@ function ChispaSendCommentButton({
         <span className="ps-chispa-send-icon">
           <svg stroke="black" strokeWidth="0.5px" width="1.2em" height="1.2em" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
             <path d="M12 22.75C6.07 22.75 1.25 17.93 1.25 12C1.25 6.07 6.07 1.25 12 1.25C17.93 1.25 22.75 6.07 22.75 12C22.75 17.93 17.93 22.75 12 22.75ZM12 2.75C6.9 2.75 2.75 6.9 2.75 12C2.75 17.1 6.9 21.25 12 21.25C17.1 21.25 21.25 17.1 21.25 12C21.25 6.9 17.1 2.75 12 2.75Z" fill="currentColor" />
-            <path d="M10.5795 15.5801C10.3795 15.5801 10.1895 15.5001 10.0495 15.3601L7.21945 12.5301C6.92945 12.2401 6.92945 11.7601 7.21945 11.4701C7.50945 11.1801 7.98945 11.1801 8.27945 8.6301L16.7795 8.6301C17.0695 8.9201 17.0695 9.4001 16.7795 9.6901L11.1095 15.3601C10.9695 15.5001 10.7795 15.5801 10.5795 15.5801Z" fill="currentColor" />
+            <path d="M10.5795 15.5801C10.3795 15.5801 10.1895 15.5001 10.0495 15.3601L7.21945 12.5301C6.92945 12.2401 6.92945 11.7601 7.21945 11.4701C7.50945 11.1801 7.98945 11.1801 8.27945 11.4701L10.5795 13.7701L15.7195 8.6301C16.0095 8.3401 16.4895 8.3401 16.7795 8.6301C17.0695 8.9201 17.0695 9.4001 16.7795 9.6901L11.1095 15.3601C10.9695 15.5001 10.7795 15.5801 10.5795 15.5801Z" fill="currentColor" />
           </svg>
         </span>
         <p aria-label="Enviado">
@@ -1369,7 +1369,9 @@ export default function CreatorContentComments({
           margin-top: auto;
           padding: 10px 0 2px;
           background: #101010;
-          border-top: 0;
+          border: 0 !important;
+          border-top: 0 !important;
+          box-shadow: none !important;
         }
         .creator-comments-panel-dark > .mt-2,
         .creator-comments-panel-dark > [role="status"] {
@@ -1378,12 +1380,20 @@ export default function CreatorContentComments({
           flex: 1 1 auto;
           overflow-y: auto;
           overflow-x: hidden;
-          scrollbar-width: none;
+          scrollbar-width: none !important;
+          -ms-overflow-style: none !important;
           overscroll-behavior: contain;
+          border: 0 !important;
+          box-shadow: none !important;
         }
         .creator-comments-panel-dark > .mt-2::-webkit-scrollbar,
+        .creator-comments-panel-dark > .mt-2::-webkit-scrollbar-track,
+        .creator-comments-panel-dark > .mt-2::-webkit-scrollbar-thumb,
         .creator-comments-panel-dark > [role="status"]::-webkit-scrollbar {
-          display: none;
+          display: none !important;
+          width: 0 !important;
+          height: 0 !important;
+          background: transparent !important;
         }
         .creator-comments-panel-dark .divide-y > :not([hidden]) ~ :not([hidden]) {
           border-top-width: 0 !important;
@@ -1469,8 +1479,145 @@ export default function CreatorContentComments({
           color: #ffb9b9 !important;
         }
 
+
         /* From Uiverse.io by 00Kubi - https://uiverse.io/00Kubi/red-crab-76
            MIT License, Copyright (c) marcelodolza (Marcelo Dolza), 00Kubi (Kubi) */
+        :global(.ps-chispa-send-button) {
+          --primary: #a5e6c2; --neutral-1: #ffffff; --neutral-2: #f3f4f6; --radius: 12px;
+          width: 84px; min-width: 84px; max-width: 84px; height: 36px; min-height: 36px; max-height: 36px;
+          padding: 0 7px; display: flex; flex: 0 0 84px; align-items: center; justify-content: center;
+          position: relative; overflow: hidden; cursor: pointer; border: 0; border-radius: var(--radius);
+          background: linear-gradient(var(--neutral-1),var(--neutral-2)); color: #111111 !important;
+          -webkit-text-fill-color: #111111 !important; text-shadow: 0 1px 1px rgba(0,0,0,.2);
+          box-shadow: 0 1px 1px rgba(255,255,255,.4), 0 7px 14px rgba(0,0,0,.15), 0 2px 5px rgba(0,0,0,.1);
+          font-family: Inter,system-ui,sans-serif; font-size: 10px; font-style: normal; font-weight: 700;
+          letter-spacing: -.2px; line-height: 1; transition: all .4s cubic-bezier(.175,.885,.32,1.275);
+          opacity: 1 !important;
+        }
+        :global(.ps-chispa-send-button:hover:not(:disabled)) {
+          transform: translateY(-1px) scale(1.02);
+          box-shadow: 0 2px 2px rgba(255,255,255,.4), 0 10px 18px rgba(0,0,0,.18), 0 4px 7px rgba(0,0,0,.1);
+        }
+        :global(.ps-chispa-send-button:active:not(:disabled)) {
+          transform: scale(1);
+          box-shadow: 0 0 1px 2px rgba(255,255,255,.3), 0 5px 2px -3px rgba(0,0,0,.2);
+        }
+        :global(.ps-chispa-send-button:disabled) { cursor: not-allowed; opacity: 1 !important; }
+        :global(.ps-chispa-send-button)::after {
+          content: ""; position: absolute; inset: 0; border-radius: var(--radius); border: 2px solid transparent;
+          background: linear-gradient(var(--neutral-1),var(--neutral-2)) padding-box, linear-gradient(to bottom,rgba(0,0,0,.1),rgba(0,0,0,.45)) border-box;
+          z-index: 0; transition: all .4s ease; pointer-events: none;
+        }
+        :global(.ps-chispa-send-button:hover:not(:disabled))::after {
+          transform: scale(1.05,1.1); box-shadow: inset 0 -1px 3px 0 #fff;
+        }
+        :global(.ps-chispa-send-button)::before {
+          content: ""; inset: 4px; position: absolute; background: linear-gradient(to top,var(--neutral-1),var(--neutral-2));
+          border-radius: 30px; filter: blur(.5px); z-index: 2; pointer-events: none;
+        }
+        :global(.ps-chispa-send-outline) {
+          position: absolute; border-radius: inherit; overflow: hidden; z-index: 1; opacity: 0;
+          transition: opacity .4s ease; inset: -2px -3.5px; pointer-events: none;
+        }
+        :global(.ps-chispa-send-outline)::before {
+          content: ""; position: absolute; inset: -100%;
+          background: conic-gradient(from 180deg,transparent 60%,var(--primary) 85%,transparent 100%);
+          animation: ps-chispa-send-spin 2.5s linear infinite; animation-play-state: paused; opacity: .7;
+        }
+        @keyframes ps-chispa-send-spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+        :global(.ps-chispa-send-button:hover:not(:disabled) .ps-chispa-send-outline) { opacity: 1; }
+        :global(.ps-chispa-send-button:hover:not(:disabled) .ps-chispa-send-outline::before) { animation-play-state: running; }
+        :global(.ps-chispa-send-state) {
+          padding-left: 21px; z-index: 3; display: flex; position: relative; align-items: center;
+          white-space: nowrap; color: #111111 !important;
+        }
+        :global(.ps-chispa-send-state p) {
+          display: flex; align-items: center; justify-content: center; margin: 0; padding: 0;
+          color: #111111 !important; -webkit-text-fill-color: #111111 !important;
+        }
+        :global(.ps-chispa-send-state p span) {
+          display: block; opacity: 0; color: #111111 !important; -webkit-text-fill-color: #111111 !important;
+          animation: ps-chispa-send-slide-down .8s ease forwards calc(var(--i) * .03s);
+        }
+        :global(.ps-chispa-send-state--default p span:nth-child(1)) { --i: 0; }
+        :global(.ps-chispa-send-state--default p span:nth-child(2)) { --i: 1; }
+        :global(.ps-chispa-send-state--default p span:nth-child(3)) { --i: 2; }
+        :global(.ps-chispa-send-state--default p span:nth-child(4)) { --i: 3; }
+        :global(.ps-chispa-send-state--default p span:nth-child(5)) { --i: 4; }
+        :global(.ps-chispa-send-state--default p span:nth-child(6)) { --i: 5; }
+        :global(.ps-chispa-send-state--sent p span:nth-child(1)) { --i: 0; }
+        :global(.ps-chispa-send-state--sent p span:nth-child(2)) { --i: 1; }
+        :global(.ps-chispa-send-state--sent p span:nth-child(3)) { --i: 2; }
+        :global(.ps-chispa-send-state--sent p span:nth-child(4)) { --i: 3; }
+        :global(.ps-chispa-send-state--sent p span:nth-child(5)) { --i: 4; }
+        :global(.ps-chispa-send-state--sent p span:nth-child(6)) { --i: 5; }
+        :global(.ps-chispa-send-state--sent p span:nth-child(7)) { --i: 6; }
+        :global(.ps-chispa-send-state--sent p span:nth-child(8)) { --i: 7; }
+        :global(.ps-chispa-send-state--sent p span:nth-child(9)) { --i: 8; }
+        :global(.ps-chispa-send-button:hover:not(:disabled) .ps-chispa-send-state--default p span) {
+          opacity: 1; animation: ps-chispa-send-wave .5s ease forwards calc(var(--i) * .02s);
+        }
+        :global(.ps-chispa-send-button:focus-visible .ps-chispa-send-state--default p span) {
+          opacity: 1; animation: ps-chispa-send-disappear .6s ease forwards calc(var(--i) * .03s);
+        }
+        @keyframes ps-chispa-send-wave {
+          30% { opacity: 1; transform: translateY(4px) rotate(0); }
+          50% { opacity: 1; transform: translateY(-4px) rotate(0); color: var(--primary); }
+          100% { opacity: 1; transform: translateY(0) rotate(0); }
+        }
+        @keyframes ps-chispa-send-slide-down {
+          0% { opacity: 0; transform: translateY(-20px) translateX(5px) rotate(-90deg); color: var(--primary); filter: blur(5px); }
+          30% { opacity: 1; transform: translateY(4px) rotate(0); filter: blur(0); }
+          50% { opacity: 1; transform: translateY(-3px) rotate(0); }
+          100% { opacity: 1; transform: translateY(0) rotate(0); }
+        }
+        @keyframes ps-chispa-send-disappear {
+          from { opacity: 1; }
+          to { opacity: 0; transform: translateX(5px) translateY(20px); color: var(--primary); filter: blur(5px); }
+        }
+        :global(.ps-chispa-send-icon) {
+          position: absolute; left: 0; top: 0; bottom: 0; margin: auto; width: 15px; height: 15px;
+          transform: scale(1.15); transition: all .3s ease; display: flex; align-items: center; justify-content: center;
+          color: #111111 !important;
+        }
+        :global(.ps-chispa-send-icon svg) { width: 15px; height: 15px; overflow: visible; }
+        :global(.ps-chispa-send-button:hover:not(:disabled) .ps-chispa-send-state--default .ps-chispa-send-icon) { transform: rotate(45deg) scale(1.15); }
+        :global(.ps-chispa-send-state--default .ps-chispa-send-icon)::before {
+          content: ""; position: absolute; top: 50%; height: 2px; width: 0; left: -5px;
+          background: linear-gradient(to right,transparent,rgba(0,0,0,.5));
+        }
+        :global(.ps-chispa-send-button.is-sent .ps-chispa-send-state--default .ps-chispa-send-icon)::before { animation: ps-chispa-send-contrail .8s linear forwards; }
+        @keyframes ps-chispa-send-contrail {
+          0% { width: 0; opacity: 1; } 8% { width: 15px; } 60% { opacity: .7; width: 80px; } 100% { opacity: 0; width: 160px; }
+        }
+        :global(.ps-chispa-send-state--default .ps-chispa-send-icon svg) { animation: ps-chispa-send-land .6s ease forwards; }
+        :global(.ps-chispa-send-button.is-sent .ps-chispa-send-state--default .ps-chispa-send-icon svg) { animation: ps-chispa-send-take-off .8s linear forwards; }
+        :global(.ps-chispa-send-button.is-sent .ps-chispa-send-state--default .ps-chispa-send-icon) { transform: rotate(0) scale(1.15); }
+        @keyframes ps-chispa-send-take-off {
+          0% { opacity: 1; } 60% { opacity: 1; transform: translateX(80px) rotate(45deg) scale(2.2); }
+          100% { opacity: 0; transform: translateX(180px) rotate(45deg) scale(0); }
+        }
+        @keyframes ps-chispa-send-land {
+          0% { transform: translateX(-60px) translateY(30px) rotate(-50deg) scale(2); opacity: 0; filter: blur(3px); }
+          100% { transform: translateX(0) translateY(0) rotate(0) scale(1); opacity: 1; filter: blur(0); }
+        }
+        :global(.ps-chispa-send-state--sent) { display: none; }
+        :global(.ps-chispa-send-button.is-sent .ps-chispa-send-state--default) { position: absolute; }
+        :global(.ps-chispa-send-button.is-sent .ps-chispa-send-state--sent) { display: flex; }
+        :global(.ps-chispa-send-button.is-sent .ps-chispa-send-state--sent p span) {
+          opacity: 0; animation: ps-chispa-send-slide-down .8s ease forwards calc(var(--i) * .1s);
+        }
+        :global(.ps-chispa-send-state--sent .ps-chispa-send-icon svg) { transform: scale(1.25); margin-right: 5px; }
+        :global(.ps-chispa-send-button.is-sent .ps-chispa-send-state--sent .ps-chispa-send-icon svg) {
+          opacity: 0; animation: ps-chispa-send-appear 1.2s ease forwards .64s;
+        }
+        @keyframes ps-chispa-send-appear {
+          0% { opacity: 0; transform: scale(4) rotate(-40deg); color: var(--primary); filter: blur(4px); }
+          30% { opacity: 1; transform: scale(.6); filter: blur(1px); }
+          50% { opacity: 1; transform: scale(1.2); filter: blur(0); }
+          100% { opacity: 1; transform: scale(1); }
+        }
+
         .ps-chispa-comment-form {
           min-width: 0;
           border: 0 !important;
@@ -1575,6 +1722,41 @@ export default function CreatorContentComments({
           border-radius: 12px;
           box-shadow: 0 12px 32px rgba(0,0,0,.6);
         }
+
+        :global(.ps-chispa-reply-form) { width: 100%; min-width: 0; border: 0 !important; padding: 0 !important; }
+        :global(.ps-chispa-reply-input-shell) {
+          height: 44px !important; min-height: 44px !important; max-height: 44px !important;
+          border: 1px solid #3a3a3a !important; border-radius: 999px !important;
+          background: #222222 !important; overflow: hidden; box-shadow: none !important;
+        }
+        :global(.ps-chispa-reply-text-input) {
+          display: block; flex: 1 1 auto; width: 100%; min-width: 0;
+          height: 42px !important; min-height: 42px !important; max-height: 42px !important;
+          padding: 0 44px 0 15px !important; border: 0 !important; border-radius: 999px !important;
+          outline: 0 !important; box-shadow: none !important; background: transparent !important;
+          color: #f4f4f4 !important; -webkit-text-fill-color: #f4f4f4 !important;
+          font: inherit; font-size: 13px; line-height: 42px; white-space: nowrap;
+          overflow-x: auto; overflow-y: hidden; text-overflow: clip; scrollbar-width: none !important;
+        }
+        :global(.ps-chispa-reply-text-input::-webkit-scrollbar) {
+          display: none !important; width: 0 !important; height: 0 !important;
+        }
+        :global(.ps-chispa-reply-text-input::placeholder) {
+          color: #929292 !important; -webkit-text-fill-color: #929292 !important;
+        }
+        .creator-comments-panel-dark > .ps-chispa-comment-composer,
+        .creator-comments-panel-dark > .mt-2 {
+          border: 0 !important; border-top: 0 !important; box-shadow: none !important;
+        }
+        .creator-comments-panel-dark > .mt-2 {
+          flex: 1 1 auto; min-height: 0; scrollbar-width: none !important; -ms-overflow-style: none !important;
+        }
+        .creator-comments-panel-dark > .mt-2::-webkit-scrollbar,
+        .creator-comments-panel-dark > .mt-2::-webkit-scrollbar-track,
+        .creator-comments-panel-dark > .mt-2::-webkit-scrollbar-thumb {
+          display: none !important; width: 0 !important; height: 0 !important; background: transparent !important;
+        }
+
         .creator-comments-panel-dark .ps-chispa-comment-composer,
         .creator-comments-panel-dark .ps-chispa-comment-input-shell {
           flex-shrink: 0;
@@ -1603,7 +1785,7 @@ export default function CreatorContentComments({
           <span className="text-xs font-medium text-[#666666]">Cargando comentarios</span>
         </div>
       ) : rootComments.length === 0 ? null : (
-        <div className={theme === "dark" ? "mt-2 min-h-0 overflow-y-auto overflow-x-hidden divide-y-0 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" : "mt-2 divide-y divide-[#ededed]"}>
+        <div className={theme === "dark" ? "ps-chispa-comments-list mt-2 min-h-0 overflow-y-auto overflow-x-hidden divide-y-0" : "mt-2 divide-y divide-[#ededed]"}>
           {rootComments.map((comment) => renderComment(comment))}
         </div>
       )}

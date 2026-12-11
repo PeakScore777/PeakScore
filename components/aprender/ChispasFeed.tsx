@@ -94,14 +94,6 @@ export default function ChispasFeed({
   const nextOffsetRef = useRef(initialOffset);
   const loadingMoreRef = useRef(false);
 
-  useEffect(() => {
-    setFeedItems(items);
-    setHasMore(initialHasMore);
-    nextOffsetRef.current = initialOffset;
-    loadingMoreRef.current = false;
-    setLoadingMore(false);
-  }, [items, initialHasMore, initialOffset]);
-
   const orderedItems = useMemo(() => {
     if (!initialVideoId) return feedItems;
     const index = feedItems.findIndex((item) => item.id === initialVideoId);

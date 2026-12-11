@@ -1,0 +1,94 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+
+const read = (path) => readFileSync(new URL(path, import.meta.url), "utf8");
+const uploader = read("../components/creator/CreatorChispasUploader.tsx");
+const feed = read("../components/aprender/ChispasFeed.tsx");
+const feedPage = read("../app/chispas/page.tsx");
+const channelVideos = read("../components/creator/CreatorChannelVideos.tsx");
+const channelRail = read("../components/creator/ChispasChannelRail.tsx");
+const studio = read("../components/creator/CreatorStudioHome.tsx");
+const migration = read("../supabase/migrations/20261211103000_creator_chispas_short_video_feed.sql");
+const engagementMigration = read("../supabase/migrations/20261211104500_creator_chispas_bulk_engagement.sql");
+const explorer = read("../app/explorador/[id]/page.tsx");
+
+test("Creator publica Chispas verticales usando compresión y subida reanudable existentes", () => {
+  assert.match(uploader, /inspectVerticalVideo/);
+  assert.match(uploader, /SHORT_DURATION_SECONDS = 90/);
+  assert.match(uploader, /video\.videoHeight < video\.videoWidth \* 1\.03/);
+  assert.match(uploader, /compressCreatorVideo\(/);
+  assert.match(uploader, /uploadTus\(/);
+  assert.match(uploader, /reserve_creator_content_upload/);
+  assert.match(uploader, /complete_creator_content_upload/);
+  assert.match(uploader, /asset_type: kind/);
+  assert.match(uploader, /creator_content_chapters/);
+  assert.match(uploader, /is_short: true/);
+  assert.match(uploader, /submit_creator_short_video/);
+  assert.match(uploader, /Enviar a revisión/);
+});
+
+test("las Chispas permanecen ocultas hasta revisión y solo son públicas cuando se aprueban", () => {
+  assert.match(migration, /publication_status = 'pending_review'/);
+  assert.match(migration, /access_type = 'free'/);
+  assert.match(migration, /visibility = 'public'/);
+  assert.match(migration, /creator_short_video_saves enable row level security/);
+  assert.match(migration, /using \(user_id = \(select auth\.uid\(\)\)\)/);
+  assert.match(migration, /grant execute on function public\.submit_creator_short_video\(uuid\) to authenticated/);
+  assert.match(feedPage, /\.eq\("is_short", true\)/);
+  assert.match(feedPage, /\.eq\("publication_status", "published"\)/);
+  assert.match(feedPage, /\.eq\("access_type", "free"\)/);
+  assert.match(feedPage, /\.eq\("visibility", "public"\)/);
+});
+
+test("Chispas aparece debajo de los videos gratuitos sin mezclarse con cursos normales", () => {
+  assert.match(channelVideos, /import ChispasChannelRail/);
+  assert.match(channelVideos, /<ChispasChannelRail creatorId=\{ownerId\} \/>/);
+  assert.equal((channelVideos.match(/\.eq\("is_short", false\)/g) ?? []).length, 2);
+  assert.match(channelRail, /Chispas/);
+  assert.match(channelRail, /aspect-\[9\/16\]/);
+  assert.match(channelRail, /\/chispas\?video=/);
+});
+
+test("Creator Studio permite subir y filtrar publicaciones Chispas", () => {
+  assert.match(studio, /CreatorChispasUploader/);
+  assert.match(studio, /id: "chispas", label: "Chispas"/);
+  assert.match(studio, /if \(filter === "chispas"\) return item\.is_short/);
+  assert.match(studio, /chispas: contents\.filter\(\(item\) => item\.is_short\)/);
+  assert.match(studio, /Chispa · Video vertical/);
+  assert.match(studio, /\/chispas\?video=/);
+});
+
+test("el feed vertical reproduce, navega por gestos y teclado y conecta interacciones reales", () => {
+  assert.match(feed, /snap-y snap-mandatory/);
+  assert.match(feed, /IntersectionObserver/);
+  assert.match(feed, /ArrowDown/);
+  assert.match(feed, /ArrowUp/);
+  assert.match(feed, /autoPlay=\{active && !paused\}/);
+  assert.match(feed, /preload=\{active \? "auto"/);
+  assert.match(feed, /start_creator_content_view_session/);
+  assert.match(feed, /heartbeat_creator_content_view_session/);
+  assert.match(feed, /creator_content_reactions/);
+  assert.match(feed, /creator_creator_follows/);
+  assert.match(feed, /creator_short_video_saves/);
+  assert.match(feed, /CreatorContentComments/);
+  assert.match(feed, /navigator\.share/);
+  assert.match(feed, /navigator\.clipboard\.writeText/);
+});
+
+test("el feed obtiene métricas en una consulta agregada y solo para Chispas públicas", () => {
+  assert.match(feedPage, /get_creator_chispas_engagement/);
+  assert.match(feedPage, /createSignedUrls/);
+  assert.match(engagementMigration, /security definer/);
+  assert.match(engagementMigration, /content\.is_short = true/);
+  assert.match(engagementMigration, /content\.publication_status = 'published'/);
+  assert.match(engagementMigration, /content\.access_type = 'free'/);
+  assert.match(engagementMigration, /content\.visibility = 'public'/);
+  assert.match(engagementMigration, /comment_count bigint/);
+  assert.match(engagementMigration, /grant execute on function public\.get_creator_chispas_engagement\(uuid\[\]\) to authenticated/);
+});
+
+test("abrir una URL de una Chispa entra al reproductor vertical en lugar del explorador de cursos", () => {
+  assert.match(explorer, /select\("id,owner_id,content_type,is_short,publication_status,access_type,visibility"\)/);
+  assert.match(explorer, /if \(contentAccess\.is_short\) redirect\("\/chispas\?video="/);
+});

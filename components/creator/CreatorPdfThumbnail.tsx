@@ -153,6 +153,21 @@ function getThumbnail(cacheKey: string, source: string | File): Promise<string |
   return task;
 }
 
+export async function createCreatorPdfPagePreviewFile(file: File): Promise<File | null> {
+  if (file.type !== "application/pdf" || file.size === 0) return null;
+  const dataUrl = await renderFirstPage(file);
+  if (!dataUrl) return null;
+  const response = await fetch(dataUrl);
+  if (!response.ok) return null;
+  const blob = await response.blob();
+  if (!blob.type.startsWith("image/") || blob.size === 0) return null;
+  const extension = blob.type === "image/png" ? "png" : "webp";
+  return new File([blob], "premium-material-preview." + extension, {
+    type: blob.type,
+    lastModified: Date.now(),
+  });
+}
+
 type Props = {
   cacheKey: string;
   url?: string;

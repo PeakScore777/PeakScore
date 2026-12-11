@@ -282,6 +282,6 @@ test("la auditoría humana es posterior a la publicación y está restringida a 
   assert.match(queue, /Revisé las imágenes, clips y fragmentos visuales/);
   assert.match(queue, /Retirar publicación/);
   assert.match(queue, /licencia, permiso o evidencia revisaste/);
-  assert.match(route, /note\\.length < 10/);
+  assert.match(route, /note\.length < 10/);
   assert.match(courseWizard, /derechos o permisos necesarios sobre este contenido, incluidos el video, la música, el audio/);
 });

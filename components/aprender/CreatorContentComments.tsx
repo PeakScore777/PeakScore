@@ -1767,9 +1767,9 @@ export default function CreatorContentComments({
         }
 
         @media (prefers-reduced-motion: reduce) {
-          .ps-chispa-send-button,
-          .ps-chispa-send-button *,
-          .ps-chispa-send-outline::before {
+          :global(.ps-chispa-send-button),
+          :global(.ps-chispa-send-button *),
+          :global(.ps-chispa-send-outline::before) {
             animation: none !important;
             transition: none !important;
           }

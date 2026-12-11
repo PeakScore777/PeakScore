@@ -65,11 +65,24 @@ export default async function ExplorerCreatorContentPage({
 
     const { data: premiumDetails, error: premiumDetailsError } = await supabase
       .from("creator_contents")
-      .select("id,owner_id,title,subject,content_type,material_type,creator_name,premium_preview_path")
+      .select("id,owner_id,subject,content_type,material_type,creator_name,premium_preview_path")
       .eq("id", contentAccess.id)
       .maybeSingle();
 
     if (premiumDetailsError || !premiumDetails) notFound();
+
+    // Only the Premium material gate needs a title for its document card.
+    // Course titles remain unread in the student-facing Premium video route.
+    let premiumMaterialTitle: string | null = null;
+    if (premiumDetails.content_type === "material") {
+      const { data: titleRow, error: titleError } = await supabase
+        .from("creator_contents")
+        .select("title")
+        .eq("id", premiumDetails.id)
+        .maybeSingle();
+      if (titleError || !titleRow) notFound();
+      premiumMaterialTitle = titleRow.title;
+    }
 
     const [
       { data: communityProfile },
@@ -142,7 +155,7 @@ export default async function ExplorerCreatorContentPage({
       <PremiumCreatorContentGate
         contentId={premiumDetails.id}
         contentType={premiumDetails.content_type === "material" ? "material" : "course"}
-        contentTitle={premiumDetails.content_type === "material" ? premiumDetails.title : null}
+        contentTitle={premiumMaterialTitle}
         creatorId={premiumDetails.owner_id}
         creatorName={premiumDetails.creator_name || "Profesor PeakScore"}
         creatorAvatarUrl={creatorAvatarUrl}

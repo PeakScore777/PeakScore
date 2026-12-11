@@ -1047,10 +1047,12 @@ export default function ChispasFeed({
         .ps-chispa-heart-filled {
           width: 24px;
           height: 24px;
-          fill: var(--ps-chispa-heart-color);
+          fill: #ffffff;
           position: absolute;
+          transition: fill .18s ease;
         }
         .ps-chispa-heart-filled {
+          fill: var(--ps-chispa-heart-color);
           animation: ps-chispa-heart-filled 1s;
           display: none;
         }
@@ -1205,7 +1207,7 @@ export default function ChispasFeed({
           cursor: pointer;
           font-size: var(--ps-chispa-save-size);
           user-select: none;
-          fill: var(--ps-chispa-save-color);
+          fill: #ffffff;
         }
         .ps-chispa-save-container .ps-chispa-save-regular,
         .ps-chispa-save-container .ps-chispa-save-solid {
@@ -1217,12 +1219,14 @@ export default function ChispasFeed({
         }
         .ps-chispa-save-container .ps-chispa-save-solid {
           display: none;
+          fill: #ffff00;
         }
         .ps-chispa-save-container input:checked ~ .ps-chispa-save-regular {
           display: none;
         }
         .ps-chispa-save-container input:checked ~ .ps-chispa-save-solid {
           display: block;
+          animation: ps-chispa-save-fill .5s;
         }
         .ps-chispa-save-container input {
           position: absolute;

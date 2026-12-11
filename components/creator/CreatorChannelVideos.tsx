@@ -9,6 +9,7 @@ import { ModularCubeLoader } from "@/components/loading-ui/modular-cube-loader";
 import { supabase } from "@/lib/supabase/browser";
 import CreatorPdfViewer from "./CreatorPdfViewer";
 import CreatorPdfThumbnail from "./CreatorPdfThumbnail";
+import ChispasChannelRail from "./ChispasChannelRail";
 
 type ChannelItem = {
   id: string;
@@ -933,6 +934,7 @@ async function fetchCreatorChannelVideos(
       .eq("publication_status", "published")
       .eq("visibility", "public")
       .eq("content_type", "course")
+      .eq("is_short", false)
       .eq("access_type", accessType)
       .order("published_at", { ascending: false })
       .range(offset, offset + ITEMS_PER_CAROUSEL_PAGE);
@@ -947,6 +949,7 @@ async function fetchCreatorChannelVideos(
       .eq("publication_status", "published")
       .eq("visibility", "public")
       .eq("content_type", "course")
+      .eq("is_short", false)
       .eq("access_type", accessType)
       .order("published_at", { ascending: false })
       .range(offset, offset + ITEMS_PER_CAROUSEL_PAGE);
@@ -1995,6 +1998,8 @@ export default function CreatorChannelVideos({
                 )}
               </>
             )}
+
+            <ChispasChannelRail creatorId={ownerId} />
 
             {premiumContentLoading ? (
               premiumContentLoadingCount !== null && premiumContentLoadingCount > 0 ? (

@@ -72,9 +72,21 @@ jobs:
         if: always()
         run: npx eslint "components/creator/CreatorChannelVideos.tsx"
 
-      - name: Creator Chispas focused ESLint
+      - name: Chispas vertical feed focused ESLint
         if: always()
-        run: npx eslint "components/aprender/ChispasFeed.tsx" "app/chispas/page.tsx" "components/creator/ChispasChannelRail.tsx" "components/creator/CreatorChispasUploader.tsx"
+        run: npx eslint "components/aprender/ChispasFeed.tsx"
+
+      - name: Chispas server route focused ESLint
+        if: always()
+        run: npx eslint "app/chispas/page.tsx"
+
+      - name: Chispas channel rail focused ESLint
+        if: always()
+        run: npx eslint "components/creator/ChispasChannelRail.tsx"
+
+      - name: Chispas uploader focused ESLint
+        if: always()
+        run: npx eslint "components/creator/CreatorChispasUploader.tsx"
 
       - name: Creator channel routes and endpoints focused ESLint
         if: always()

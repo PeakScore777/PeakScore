@@ -762,7 +762,7 @@ export default function ChispasFeed({
                     <p className="text-[10px] font-semibold text-white/45">{item.subject} · {formatCount(viewCounts.get(item.id) ?? item.views)} vistas</p>
                   </div>
                 </aside>
-                <div className="relative col-start-1 row-start-1 h-full max-h-[880px] aspect-[9/16] w-auto max-w-full justify-self-center overflow-hidden rounded-2xl border border-white/10 bg-[#121212] shadow-[0_20px_80px_rgba(0,0,0,.65)] lg:col-start-2">
+                <div className="relative col-start-1 row-start-1 h-auto max-h-[880px] w-[min(100%,495px,calc((100dvh-100px)*0.5625))] max-w-full aspect-[9/16] justify-self-center overflow-hidden rounded-2xl border border-white/10 bg-[#121212] shadow-[0_20px_80px_rgba(0,0,0,.65)] lg:col-start-2">
                   <video
                     ref={(element) => setVideoRef(item.id, element)}
                     src={item.videoUrl}

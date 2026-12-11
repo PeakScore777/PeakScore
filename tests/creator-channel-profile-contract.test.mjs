@@ -723,6 +723,9 @@ test("los materiales Premium usan miniatura PDF borrosa, borde Chroma y PREMIUM 
   assert.ok(videos.includes("ps-creator-premium-card-frame border-transparent"));
   assert.ok(videos.includes("ps-creator-premium-chroma ps-creator-premium-card-word"));
   assert.ok(videos.includes("ChannelPublishedMaterialCard item={item} isPremium"));
+  assert.ok(videos.includes("<PdfDocumentCover file={file} onOpen={() => setActiveDocument(file)} isPremium />"));
+  assert.ok(videos.includes("function PdfDocumentCover({"));
+  assert.ok(videos.includes("className={\"group relative flex w-full min-w-0 flex-col overflow-hidden rounded-2xl border bg-[#111111]"));
   assert.ok(pdfThumbnail.includes("export async function createCreatorPdfPagePreviewFile(file: File)"));
   assert.ok(wizard.includes('contentType === "material" && selectedFile.type === "application/pdf"'));
 });

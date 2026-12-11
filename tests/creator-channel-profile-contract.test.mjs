@@ -4,6 +4,8 @@ import { readFileSync } from "node:fs";
 
 const read = (path) => readFileSync(new URL(path, import.meta.url), "utf8");
 const profile = read("../components/creator/CreatorTeacherProfile.tsx");
+const publicChannelStats = read("../components/creator/PublicCreatorChannelStats.tsx");
+const channelReactionBroadcastMigration = read("../supabase/migrations/20261210220443_creator_broadcast_topics_by_component.sql");
 const channel = read("../components/creator/CreatorChannelPage.tsx");
 const videos = read("../components/creator/CreatorChannelVideos.tsx");
 const materialLibrary = read("../components/creator/CreatorChannelMaterialLibrary.tsx");
@@ -572,4 +574,20 @@ test("Creator Premium sections only render when their own content exists", () =>
   assert.match(videos, /eq\("asset_type", "material_file"\)/);
   assert.match(videos, /eq\("upload_status", "uploaded"\)/);
   assert.match(videos, /ITEMS_PER_CAROUSEL_PAGE = 5/);
+});
+
+
+test("los contadores de likes del canal permanecen visibles cuando el total disminuye y se actualizan en tiempo real", () => {
+  const upwardReelTransform = /animate=\\{\\{ y: "-" \\+ steps \\+ "em" \\}\\}/;
+  assert.match(profile, upwardReelTransform);
+  assert.match(publicChannelStats, upwardReelTransform);
+  assert.doesNotMatch(profile, /animate=\\{\\{ y: direction === 1/);
+  assert.doesNotMatch(publicChannelStats, /animate=\\{\\{ y: direction === 1/);
+
+  assert.ok(publicChannelStats.includes('event: "channel_stats_updated"'));
+  assert.ok(publicChannelStats.includes('likes: Math.max(0, Number(row.likes ?? 0))'));
+  assert.match(
+    channelReactionBroadcastMigration,
+    /tg_table_name = 'creator_content_reactions'[\\s\\S]*?channel_stats_updated[\\s\\S]*?creator-channel:' \\|\\| v_creator_id::text, true/,
+  );
 });

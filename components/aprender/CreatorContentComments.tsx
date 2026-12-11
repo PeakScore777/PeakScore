@@ -1187,7 +1187,7 @@ export default function CreatorContentComments({
                   <form className="mt-3 flex items-start gap-2" onSubmit={(event) => { event.preventDefault(); void submitReply(comment.id); }}>
                     {avatarFor(userId, "Tu perfil", "size-7")}
                     <div className="min-w-0 flex-1">
-                      <textarea autoFocus value={replyBody} onChange={(event) => setReplyBody(event.target.value.slice(0, 500))}
+                      <textarea ref={replyInputRef} autoFocus value={replyBody} onChange={(event) => setReplyBody(event.target.value.slice(0, 500))}
                         maxLength={500} rows={1} placeholder="Escribe tu respuesta..."
                         className="min-h-9 w-full resize-none border-0 border-b border-[#d4d4d4] bg-transparent px-0 py-2 text-xs text-[#222] outline-none placeholder:text-[#999] focus:border-[#555]" />
                       <div className="mt-2 flex justify-end gap-2">
@@ -1961,7 +1961,7 @@ export default function CreatorContentComments({
         }
         :global(.ps-chispa-reply-text-input) {
           display: block; flex: 1 1 auto; width: 100%; min-width: 0;
-          height: 44px !important; min-height: 44px !important; max-height: 144px !important;
+          height: 44px; min-height: 44px; max-height: 144px;
           padding: 10px 62px 10px 15px !important; border: 0 !important; border-radius: 20px !important;
           outline: 0 !important; box-shadow: none !important; background: transparent !important;
           color: #f4f4f4 !important; -webkit-text-fill-color: #f4f4f4 !important;

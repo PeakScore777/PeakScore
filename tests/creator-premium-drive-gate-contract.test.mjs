@@ -7,7 +7,7 @@ const channel = read("../components/creator/CreatorChannelVideos.tsx");
 const gate = read("../components/aprender/PremiumCreatorContentGate.tsx");
 const driveGate = read("../app/explorador/material/[fileId]/page.tsx");
 const fontRecovery = read("../components/layout/FontResumeRecovery.tsx");
-const migration = read("../supabase/migrations/20261211025000_creator_public_premium_drive_material_cards.sql");
+const migration = read("../supabase/migrations/20261211030458_creator_public_premium_drive_material_cards.sql");
 
 test("el canal lista metadatos seguros de materiales Drive y abre la compuerta Premium", () => {
   assert.match(channel, /get_creator_channel_drive_materials/);

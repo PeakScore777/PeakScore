@@ -56,6 +56,10 @@ jobs:
         if: always()
         run: npm run test:creator-channel-profile
 
+      - name: Creator explorer refresh skeleton contract tests
+        if: always()
+        run: npm run test:explorer-refresh-skeleton
+
       - name: Creator teacher profile focused ESLint
         if: always()
         run: npx eslint "components/creator/CreatorTeacherProfile.tsx"

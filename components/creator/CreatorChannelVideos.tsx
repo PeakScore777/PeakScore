@@ -1358,7 +1358,7 @@ export default function CreatorChannelVideos({
             setPremiumMaterials((current) => current.map((item) => (
               item.id === changedContentId ? { ...item, view_count: nextViewCount } : item
             )));
-          }).catch((error) => {
+          }, (error: unknown) => {
             console.warn("[CreatorChannelVideos] Could not refresh live view count.", error);
           });
         })

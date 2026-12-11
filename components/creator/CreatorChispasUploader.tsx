@@ -568,10 +568,11 @@ export default function CreatorChispasUploader({ onCreated }: { onCreated?: () =
                       </div>
                     </section>
 
-                    <section className="rounded-xl border border-white/10 bg-[#101010] p-4">
+                    <section className="space-y-2">
+                      <h3 className="text-xs font-semibold text-white/80">Portada</h3>
                       <div className="flex w-fit flex-col items-center gap-2">
-                        <div className="relative aspect-[9/16] w-[76px] overflow-hidden rounded-lg border border-white/10 bg-[#171717]">
-                          {posterPreviewUrl ? <img src={posterPreviewUrl} alt="Portada de la Chispa" className="h-full w-full object-cover"/> : <div className="h-full w-full bg-[#171717]"/>}
+                        <div className="relative aspect-[9/16] w-[76px] overflow-hidden rounded-lg">
+                          {posterPreviewUrl ? <img src={posterPreviewUrl} alt="Portada de la Chispa" className="h-full w-full object-cover"/> : <div className="h-full w-full"/>}
                         </div>
                         <button type="button" onClick={() => posterInputRef.current?.click()} disabled={!file || !posterPreviewUrl || busy || draftCreated} className="inline-flex h-8 items-center justify-center rounded-lg border border-white/15 px-3 text-[11px] font-semibold text-white/80 transition hover:border-white/30 hover:bg-white/[.06] disabled:cursor-not-allowed disabled:opacity-35">Editar portada</button>
                       </div>

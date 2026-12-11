@@ -650,42 +650,40 @@ export default function CreatorContentComments({
     setEditSaving(false);
   }
 
-  async function deleteComment(comment: CommentRow) {
+  function deleteComment(comment: CommentRow) {
     setOpenMenuId(null);
-    if (comment.user_id === userId) {
-      setCommentToDelete(comment);
-      return;
-    }
-
-    const confirmed = window.confirm("¿Eliminar este comentario del vídeo y sus respuestas?");
-    if (!confirmed) return;
-
-    const { data, error: deleteError } = await supabase
-      .from("creator_content_comments")
-      .delete()
-      .eq("id", comment.id)
-      .select("id");
-    if (deleteError || !data?.length) {
-      setError(deleteError?.message || "No tienes permiso para eliminar este comentario.");
-      return;
-    }
-    await loadComments(false);
+    // Use the same in-app confirmation dialog for comments from students
+    // and for comments deleted by the video owner. Never show browser confirm().
+    setCommentToDelete(comment);
   }
 
-  async function confirmDeleteOwnComment() {
+  async function confirmDeleteComment() {
     const comment = commentToDelete;
     if (!comment || deletingComment) return;
 
     setDeletingComment(true);
-    const { data, error: deleteError } = await supabase
-      .from("creator_content_comments")
-      .delete()
-      .eq("id", comment.id)
-      .eq("user_id", userId)
-      .select("id");
+    setError("");
 
-    if (deleteError || !data?.length) {
-      setError(deleteError?.message || "No se pudo eliminar tu comentario.");
+    const deleteRequest = comment.user_id === userId
+      ? await supabase
+          .from("creator_content_comments")
+          .delete()
+          .eq("id", comment.id)
+          .eq("user_id", userId)
+          .select("id")
+      : await supabase
+          .from("creator_content_comments")
+          .delete()
+          .eq("id", comment.id)
+          .select("id");
+
+    if (deleteRequest.error || !deleteRequest.data?.length) {
+      setError(
+        deleteRequest.error?.message
+          || (comment.user_id === userId
+            ? "No se pudo eliminar tu comentario."
+            : "No tienes permiso para eliminar este comentario."),
+      );
       setDeletingComment(false);
       return;
     }
@@ -1058,8 +1056,8 @@ export default function CreatorContentComments({
           <section
             role="alertdialog"
             aria-modal="true"
-            aria-labelledby="delete-own-comment-title"
-            aria-describedby="delete-own-comment-description"
+            aria-labelledby="delete-comment-title"
+            aria-describedby="delete-comment-description"
             className="relative w-full max-w-[540px] rounded-[22px] bg-white px-4 pb-5 pt-6 text-[#202124] shadow-[0_24px_80px_rgba(0,0,0,.18)] sm:px-7 sm:pb-6 sm:pt-7"
           >
             <button
@@ -1072,18 +1070,20 @@ export default function CreatorContentComments({
               <span aria-hidden="true" className="text-[27px] font-light leading-none">×</span>
             </button>
 
-            <h2 id="delete-own-comment-title" className="max-w-[450px] pr-7 text-[21px] font-extrabold leading-[1.2] tracking-[-.025em] sm:text-[25px]">
-              ¿De verdad quieres eliminar tu comentario?
+            <h2 id="delete-comment-title" className="max-w-[450px] pr-7 text-[21px] font-extrabold leading-[1.2] tracking-[-.025em] sm:text-[25px]">
+              {commentToDelete.user_id === userId
+                ? "¿De verdad quieres eliminar tu comentario?"
+                : "¿Eliminar este comentario del vídeo?"}
             </h2>
-            <p id="delete-own-comment-description" className="mt-3 max-w-[460px] text-[13px] leading-5 text-[#777b80] sm:text-[15px] sm:leading-6">
-              Esto eliminará tu comentario y sus respuestas. No podrás recuperarlo después.
+            <p id="delete-comment-description" className="mt-3 max-w-[460px] text-[13px] leading-5 text-[#777b80] sm:text-[15px] sm:leading-6">
+              Esto eliminará el comentario y sus respuestas. No podrás recuperarlo después.
             </p>
 
             <div className="mt-5 flex flex-col items-stretch justify-end gap-2 sm:mt-6 sm:flex-row sm:items-center sm:gap-3">
               <button
                 type="button"
                 disabled={deletingComment}
-                onClick={() => void confirmDeleteOwnComment()}
+                onClick={() => void confirmDeleteComment()}
                 className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-full bg-[#ff5360] px-5 text-[13px] font-extrabold text-white shadow-[0_8px_18px_rgba(255,83,96,.18)] transition hover:bg-[#ef4653] disabled:cursor-not-allowed disabled:opacity-65 sm:min-w-[170px] sm:text-[14px]"
               >
                 {deletingComment ? <LoaderCircle className="size-5 animate-spin" /> : null}

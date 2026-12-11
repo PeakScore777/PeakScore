@@ -54,6 +54,7 @@ function premiumMaterialTypeLabel(type: string) {
     case "Simulacro ICFES": return "Simulacros ICFES";
     case "Resumen": return "Resúmenes";
     case "Banco de preguntas": return "Bancos de preguntas";
+    case "Documentos de la biblioteca": return "Documentos de la biblioteca";
     default: return "Material de apoyo";
   }
 }
@@ -114,7 +115,7 @@ export default function PremiumCreatorContentGate({
   const [following, setFollowing] = useState(initialFollowing);
   const [followBusy, setFollowBusy] = useState(false);
   const [followError, setFollowError] = useState("");
-  const [premiumInfoOpen, setPremiumInfoOpen] = useState(false);
+  const [premiumInfoOpen, setPremiumInfoOpen] = useState(contentType === "material");
   const [purchaseNotice, setPurchaseNotice] = useState(false);
 
   useEffect(() => {

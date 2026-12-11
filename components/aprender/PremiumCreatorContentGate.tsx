@@ -314,11 +314,21 @@ export default function PremiumCreatorContentGate({
           padding: .12em .12em .18em;
         }
         .ps-premium-subject {
-          font-family: var(--font-silkscreen), monospace;
+          font-family: var(--font-name-jellybean), system-ui, sans-serif;
+          font-size: 1.12em;
+          font-weight: 400;
           color: #fff0fa;
           letter-spacing: .015em;
           -webkit-text-stroke: .55px #ed78bd;
           text-shadow: 1px 1px 0 #6b2a58, 2px 2px 0 rgba(0,0,0,.8);
+        }
+        .ps-premium-exclusive-message {
+          font-family: var(--font-press-start), monospace;
+          font-size: clamp(9px, 1.35vw, 17px);
+          font-weight: 400;
+          line-height: 1.9;
+          letter-spacing: 0;
+          text-wrap: balance;
         }
         @media (prefers-reduced-motion: reduce) {
           .ps-premium-chroma,
@@ -352,7 +362,7 @@ export default function PremiumCreatorContentGate({
 
             <div className="absolute inset-0 flex flex-col items-center justify-center px-5 pb-12 pt-5 text-center sm:px-10">
               <PremiumGummyWordmark className="ps-premium-wordmark translate-y-[30px]" />
-              <p className="relative -translate-y-[30px] mt-4 max-w-[680px] font-bold leading-[1.25] text-white [font-family:var(--font-silkscreen),monospace] text-[clamp(13px,2vw,27px)]">
+              <p className="ps-premium-exclusive-message relative -translate-y-[30px] mt-4 max-w-[680px] text-white">
                 {contentType === "material" ? "Este material es exclusivo para usuarios Premium" : "Este video es exclusivo para usuarios Premium"}
               </p>
               <div className="mt-7 flex w-full max-w-[610px] flex-col-reverse justify-center gap-3 sm:flex-row sm:gap-5">
@@ -393,7 +403,7 @@ export default function PremiumCreatorContentGate({
 
         <aside className="min-w-0 space-y-5 xl:pt-2">
           <div>
-            <h1 className="ps-premium-subject text-[clamp(18px,2vw,29px)] font-black uppercase leading-tight">{contentType === "material" && contentTitle ? contentTitle : subject}</h1>
+            <h1 className="ps-premium-subject text-[clamp(18px,2vw,29px)] font-normal uppercase leading-tight">{contentType === "material" && contentTitle ? contentTitle : subject}</h1>
             <button
               type="button"
               onClick={() => setPremiumInfoOpen(true)}

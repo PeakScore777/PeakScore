@@ -243,27 +243,24 @@ test("Chispas muestra la identidad del canal Creator y no el perfil de la comuni
   assert.doesNotMatch(feed, /community_member_profiles|community-profile-avatars/);
 });
 
-test("El compositor de Chispas usa el diseño TikTok y la animación real de enviar", () => {
+test("El compositor de Chispas usa un botón de envío compacto y conserva el diseño TikTok", () => {
   assert.ok(comments.includes("ps-chispa-comment-composer"));
   assert.ok(comments.includes('theme === "dark" ? ('));
-  assert.ok(comments.includes(') : (\n      <div className="flex items-start gap-3">\n        {avatarFor(userId, "Tu perfil", "size-9")}\n        <form'));
-  assert.ok(comments.includes('className={"ps-chispa-send-button " +'));
-  assert.ok(comments.includes('setTimeout(() => setSent(false), 1900)'));
   assert.ok(comments.includes("ps-chispa-comment-input-shell"));
   assert.ok(comments.includes("ps-chispa-comment-emoji-button"));
   assert.ok(comments.includes("ps-chispa-comment-textarea"));
   assert.ok(comments.includes("function ChispaSendCommentButton"));
   assert.ok(comments.includes("From Uiverse.io by 00Kubi - https://uiverse.io/00Kubi/red-crab-76"));
-  assert.ok(comments.includes("ps-chispa-send-button.is-sent"));
-  assert.ok(comments.includes("width: 84px;\n          min-width: 84px;"));
-  assert.ok(comments.includes('<style jsx global>{`\n        .ps-chispa-send-button {'));
-  assert.ok(comments.includes('`}</style>'));
-  assert.ok(comments.includes("height: 36px;"));
-  assert.ok(comments.includes("setSent(true)"));
-  assert.ok(comments.includes("insertComment(null, body)"));
+  assert.ok(comments.includes("h-9 w-[84px] min-w-[84px] max-w-[84px] shrink-0"));
+  assert.ok(comments.includes("size-[14px] shrink-0"));
+  assert.ok(comments.includes("<AnimatePresence mode=\"wait\" initial={false}>"));
+  assert.ok(comments.includes("¡Enviado!"));
+  assert.ok(comments.includes("const success = await insertComment(null, body);"));
+  assert.ok(comments.indexOf("setSent(true)") > comments.indexOf("const success = await insertComment(null, body);"));
+  assert.ok(comments.includes("scrollbar-gutter: stable;"));
+  assert.ok(feed.includes('style={{ scrollbarGutter: "stable" }}'));
+  assert.ok(comments.includes("setTimeout(() => setSent(false), 1900)"));
   assert.ok(comments.includes("border-top: 0"));
-  assert.ok(comments.includes("border: 0 !important;"));
-  assert.ok(comments.includes("Enviar".split("").join("")));
 });
 
 test("Chispas usa controles accesibles y modernos y muestra comentarios en un panel lateral", () => {

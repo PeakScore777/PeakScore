@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from "react";
 import * as tus from "tus-js-client";
-import { Bookmark, CheckCircle2, ChevronDown, Heart, Image as ImageIcon, LoaderCircle, MessageCircle, Plus, RefreshCw, Share2, Upload, Video, X } from "lucide-react";
+import { Bookmark, CheckCircle2, ChevronDown, Heart, LoaderCircle, MessageCircle, Plus, RefreshCw, Share2, Upload, Video, X } from "lucide-react";
 import CreatorUploadProgress from "./CreatorUploadProgress";
 import { supabase } from "@/lib/supabase/browser";
 import {
@@ -144,7 +144,7 @@ async function createPoster(file: File) {
     video.src = url;
     video.load();
     if (video.readyState < HTMLMediaElement.HAVE_METADATA) await waitForVideoEvent(video, "loadedmetadata");
-    const target = Math.min(Math.max(video.duration * 0.2, 0.1), Math.max(video.duration - 0.05, 0.1));
+    const target = Math.min(0.1, Math.max(video.duration - 0.01, 0));
     const seeked = waitForVideoEvent(video, "seeked");
     video.currentTime = target;
     await seeked;
@@ -593,10 +593,6 @@ export default function CreatorChispasUploader({ onCreated }: { onCreated?: () =
                 <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_270px]">
                   <div className="min-w-0 space-y-5">
                     <section className="space-y-4">
-                      <div>
-                        <h3 className="text-sm font-bold text-white">Detalles</h3>
-                        <p className="mt-1 text-[11px] text-white/40">Información que verán los estudiantes al descubrir tu Chispa.</p>
-                      </div>
                       <label className="block text-xs font-semibold text-white/80">
                         Título
                         <input value={title} disabled={draftCreated} onChange={(event) => setTitle(event.target.value.slice(0,100))} maxLength={100} placeholder="Ej. Un truco para factorizar" className="mt-2 h-11 w-full rounded-lg border border-white/12 bg-[#151515] px-3.5 text-sm font-medium text-white outline-none transition placeholder:text-white/30 focus:border-white/45 focus:bg-[#191919]"/>
@@ -619,15 +615,11 @@ export default function CreatorChispasUploader({ onCreated }: { onCreated?: () =
                     </section>
 
                     <section className="rounded-xl border border-white/10 bg-[#101010] p-4">
-                      <div className="flex items-start justify-between gap-3">
-                        <div><h3 className="text-xs font-bold text-white">Portada</h3><p className="mt-1 max-w-sm text-[11px] leading-5 text-white/45">Usaremos un fotograma del video o puedes seleccionar una imagen propia.</p></div>
-                        <button type="button" onClick={()=>posterInputRef.current?.click()} disabled={!file || !posterPreviewUrl || busy || draftCreated} className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg border border-white/15 px-3 text-[11px] font-semibold text-white/80 transition hover:bg-white/[.06] disabled:opacity-35"><ImageIcon className="size-3.5"/>{customPoster?"Reemplazar":"Editar portada"}</button>
-                      </div>
-                      <div className="mt-3 flex items-center gap-3">
-                        <div className="relative aspect-[9/16] w-[58px] shrink-0 overflow-hidden rounded-md border border-white/10 bg-[#171717]">
-                          {posterPreviewUrl ? <img src={posterPreviewUrl} alt="Vista previa de la portada" className="h-full w-full object-cover"/> : <div className="flex h-full items-center justify-center text-white/25"><ImageIcon className="size-5"/></div>}
+                      <div className="flex w-fit flex-col items-center gap-2">
+                        <div className="relative aspect-[9/16] w-[76px] overflow-hidden rounded-lg border border-white/10 bg-[#171717]">
+                          {posterPreviewUrl ? <img src={posterPreviewUrl} alt="Portada de la Chispa" className="h-full w-full object-cover"/> : <div className="h-full w-full bg-[#171717]"/>}
                         </div>
-                        <div className="min-w-0"><p className="text-xs font-semibold text-white/80">{posterPreviewUrl?(customPoster?posterFile?.name:"Fotograma automático"):"Portada pendiente"}</p><p className="mt-1 text-[10px] leading-5 text-white/40">{posterPreviewUrl?"La miniatura se usará en las tarjetas y en el feed.":"Selecciona un video para generar una portada automáticamente."}</p></div>
+                        <button type="button" onClick={() => posterInputRef.current?.click()} disabled={!file || !posterPreviewUrl || busy || draftCreated} className="inline-flex h-8 items-center justify-center rounded-lg border border-white/15 px-3 text-[11px] font-semibold text-white/80 transition hover:border-white/30 hover:bg-white/[.06] disabled:cursor-not-allowed disabled:opacity-35">Editar portada</button>
                       </div>
                     </section>
 
@@ -644,14 +636,12 @@ export default function CreatorChispasUploader({ onCreated }: { onCreated?: () =
 
                   <aside className="min-w-0">
                     <div className="sticky top-0">
-                      <div className="mb-3 flex items-center justify-between gap-3"><h3 className="text-xs font-bold text-white">Vista previa</h3><span className="text-[10px] text-white/35">Feed Chispas</span></div>
                       <div className="relative mx-auto aspect-[9/16] w-full max-w-[230px] overflow-hidden rounded-[28px] border-[5px] border-[#292929] bg-black shadow-[0_18px_50px_rgba(0,0,0,.35)]">
-                        {previewUrl ? <video src={previewUrl} className="h-full w-full object-cover" muted playsInline autoPlay loop preload="metadata"/> : <button type="button" onClick={()=>fileInputRef.current?.click()} className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-[#101010] text-white/50 transition hover:bg-[#151515]"><span className="grid size-14 place-items-center rounded-full border border-white/15 bg-white/[.05]"><Upload className="size-5"/></span><span className="text-[11px] font-semibold">Seleccionar video</span></button>}
+                        {previewUrl ? <video src={previewUrl} className="h-full w-full object-cover" muted playsInline autoPlay loop preload="metadata"/> : <div className="absolute inset-0 bg-[#101010]"/>}
                         <div className="pointer-events-none absolute inset-x-3 top-3 flex items-center justify-between text-[9px] font-bold text-white [text-shadow:0_1px_5px_rgba(0,0,0,.8)]"><span>PeakScore</span><span>Chispas</span></div>
                         <div className="pointer-events-none absolute bottom-4 left-3 right-10 space-y-1 text-white [text-shadow:0_1px_5px_rgba(0,0,0,.9)]"><p className="text-[10px] font-bold">{title.trim()||"Título de tu Chispa"}</p><p className="line-clamp-2 text-[9px] text-white/85">{description.trim()||subject}</p></div>
                         <div className="pointer-events-none absolute bottom-5 right-2 flex flex-col items-center gap-3 text-white drop-shadow"><Heart className="size-4"/><MessageCircle className="size-4"/><Bookmark className="size-4"/><Share2 className="size-4"/></div>
                       </div>
-                      <p className="mx-auto mt-3 max-w-[230px] text-center text-[10px] leading-5 text-white/35">La vista previa representa cómo se verá el video en el feed vertical.</p>
                     </div>
                   </aside>
                 </div>

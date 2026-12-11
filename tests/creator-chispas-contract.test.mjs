@@ -26,7 +26,7 @@ test("el modal de Chispas evita validación nativa y mantiene el límite de desc
   assert.match(uploader, /<p className="text-xs leading-6 text-white">/);
 });
 
-test("el publicador de Chispas incorpora ficha de archivo, portada, ajustes y preview", () => {
+test("el publicador de Chispas muestra archivo, portada automática y reproductor sin textos auxiliares", () => {
   assert.match(uploader, /Archivo de video/);
   assert.match(uploader, /Archivo listo para preparar y subir a PeakScore/);
   assert.match(uploader, /Reemplazar/);
@@ -35,9 +35,10 @@ test("el publicador de Chispas incorpora ficha de archivo, portada, ajustes y pr
   assert.match(uploader, /function choosePoster/);
   assert.match(uploader, /Ajustes de publicación/);
   assert.match(uploader, /Tras revisión/);
-  assert.match(uploader, /Vista previa/);
+  assert.doesNotMatch(uploader, /Información que verán los estudiantes|Usaremos un fotograma del video|Selecciona un video para generar una portada automáticamente|Portada pendiente|Vista previa<|Feed Chispas|La vista previa representa/);
   assert.match(uploader, /aspect-\[9\/16\]/);
   assert.match(uploader, /CreatorUploadProgress progress=\{progress\}/);
+  assert.match(uploader, /const target = Math\.min\(0\.1, Math\.max\(video\.duration - 0\.01, 0\)\)/);
 });
 
 test("la portada personalizada acepta JPG PNG WebP hasta 2 MB y se usa al subir", () => {

@@ -104,6 +104,6 @@ test("YouTube conserva el reproductor, la información y las recomendaciones mie
   assert.match(explorerLoading, /Channel identity and video actions/);
   assert.match(explorerLoading, /View count and description/);
   assert.match(explorerLoading, /SkeletonBlock className="h-6 w-\[min\(72%,620px\)\]/);
-  assert.match(explorerLoading, /w-\[min\(42%,168px\)\]/);
+  assert.match(explorerLoading, /w-\[142px\]/);
 });
 

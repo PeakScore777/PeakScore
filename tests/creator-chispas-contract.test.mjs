@@ -16,7 +16,8 @@ const publicationEditor = read("../components/creator/CreatorPublicationEditor.t
 const migration = read("../supabase/migrations/20261211152122_creator_chispas_short_video_feed.sql");
 const engagementMigration = read("../supabase/migrations/20261211153016_creator_chispas_bulk_engagement.sql");
 const genericSubmitGuardMigration = read("../supabase/migrations/20261211153157_creator_content_generic_submit_disallow_short_bypass.sql");
-const videoQuotaAuditMigration = read("../supabase/migrations/20261211192500_creator_video_daily_quota_and_human_audit.sql");
+const videoQuotaAuditMigration = read("../supabase/migrations/20261211191948_creator_video_daily_quota_and_human_audit.sql");
+const videoAuditEvidenceMigration = read("../supabase/migrations/20261211192145_creator_video_audit_require_evidence.sql");
 const explorer = read("../app/explorador/[id]/page.tsx");
 
 test("el modal de Chispas mantiene el límite de descripción y elimina los textos redundantes", () => {
@@ -266,13 +267,13 @@ test("el gestor de contenido expone la subida de Chispas sin ocultarla entre fil
 
 
 test("la auditoría humana es posterior a la publicación y está restringida a administradores", () => {
-  const migration = read("../supabase/migrations/20261211192500_creator_video_daily_quota_and_human_audit.sql");
+  const migration = read("../supabase/migrations/20261211191948_creator_video_daily_quota_and_human_audit.sql");
   const route = read("../app/api/admin/creator-video-audit/[id]/review/route.ts");
   const page = read("../app/dashboard/admin/creator-video-audit/page.tsx");
   const queue = read("../components/admin/CreatorVideoRightsAuditQueue.tsx");
   assert.match(migration, /creator_video_human_audits/);
-  assert.match(migration, /p_action is null or p_action not in \\('clear', 'takedown'\\)/);
-  assert.match(migration, /creator_video_audit_evidence_required/);
+  assert.match(videoAuditEvidenceMigration, /p_action is null or p_action not in \\('clear', 'takedown'\\)/);
+  assert.match(videoAuditEvidenceMigration, /creator_video_audit_evidence_required/);
   assert.match(route, /profile\?\.role !== "admin"/);
   assert.match(route, /review_creator_video_human_audit/);
   assert.match(page, /requireAdmin\(\)/);

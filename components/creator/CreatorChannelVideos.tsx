@@ -232,7 +232,7 @@ function ChannelCarousel({
       {canGoBack && (
         <button type="button" aria-label={"Volver en " + label} onClick={() => move(-1)}
           style={{ top: "calc(50% - 4px)", left: "-19px" }}
-          className="absolute z-20 flex size-12 -translate-y-1/2 items-center justify-center rounded-full border border-[#333333] bg-[#050505]/95 text-[#eef2ee] shadow-[0_4px_18px_rgba(0,0,0,0.6)] transition hover:bg-[#141414] hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#888888]">
+          className="absolute z-20 flex size-12 -translate-y-1/2 items-center justify-center rounded-full border border-[#333333] bg-[#000000] text-[#eef2ee] shadow-[0_4px_18px_rgba(0,0,0,0.6)] transition hover:bg-[#000000] hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#888888]">
           <ChevronRight className="h-6 w-6 rotate-180" strokeWidth={2.5} />
         </button>
       )}
@@ -240,7 +240,7 @@ function ChannelCarousel({
         <button type="button" aria-label={"Ver más en " + label} onClick={() => move(1)}
           disabled={loadingMore && pendingForward}
           style={{ top: "calc(50% - 4px)", right: "-19px" }}
-          className="absolute z-20 flex size-12 -translate-y-1/2 items-center justify-center rounded-full border border-[#333333] bg-[#050505]/95 text-[#eef2ee] shadow-[0_4px_18px_rgba(0,0,0,0.6)] transition hover:bg-[#141414] hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#888888] disabled:cursor-wait disabled:opacity-60">
+          className="absolute z-20 flex size-12 -translate-y-1/2 items-center justify-center rounded-full border border-[#333333] bg-[#000000] text-[#eef2ee] shadow-[0_4px_18px_rgba(0,0,0,0.6)] transition hover:bg-[#000000] hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#888888] disabled:cursor-wait disabled:opacity-60">
           <ChevronRight className="h-6 w-6" strokeWidth={2.5} />
         </button>
       )}

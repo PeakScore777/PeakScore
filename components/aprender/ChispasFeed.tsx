@@ -259,6 +259,121 @@ function ChispaHeartLike({
   );
 }
 
+function ChispaShareWheel({
+  open,
+  copied,
+  onToggle,
+  onShare,
+}: {
+  open: boolean;
+  copied: boolean;
+  onToggle: () => void;
+  onShare: (destination: "x" | "facebook" | "linkedin" | "copy") => void;
+}) {
+  return (
+    <div className="ps-chispa-share-wrap">
+      <motion.button
+        type="button"
+        onClick={onToggle}
+        aria-label={open ? "Cerrar opciones para compartir" : "Abrir opciones para compartir"}
+        aria-haspopup="menu"
+        aria-expanded={open}
+        title="Compartir"
+        whileTap={{ scale: 0.88 }}
+        className="grid size-11 place-items-center rounded-full bg-black/55 text-white backdrop-blur transition hover:bg-black/80 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+      >
+        <motion.span
+          animate={{ rotate: open ? 45 : 0, scale: open ? 1.08 : 1 }}
+          transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
+          className="inline-flex"
+        >
+          <Send className="size-6" />
+        </motion.span>
+      </motion.button>
+
+      <AnimatePresence>
+        {open && (
+          <motion.div
+            key="chispa-share-wheel"
+            role="menu"
+            aria-label="Opciones para compartir"
+            initial={{ opacity: 0, scale: 0.72, x: 14, y: 8 }}
+            animate={{ opacity: 1, scale: 1, x: 0, y: 0 }}
+            exit={{ opacity: 0, scale: 0.78, x: 12, y: 6 }}
+            transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
+            className="ps-chispa-share-wheel-main-container"
+          >
+            <div className="ps-chispa-share-wheel-main">
+              <div className="ps-chispa-share-wheel-up">
+                <motion.button
+                  type="button"
+                  role="menuitem"
+                  aria-label="Compartir en X"
+                  title="X"
+                  whileHover={{ scale: 1.08 }}
+                  whileTap={{ scale: 0.94 }}
+                  onClick={() => onShare("x")}
+                  className="ps-chispa-share-card ps-chispa-share-card-x"
+                >
+                  <svg viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="M23.953 4.57a10 10 0 01-2.825.775 4.958 4.958 0 002.163-2.723c-.951.555-2.005.959-3.127 1.184a4.92 4.92 0 00-8.384 4.482C7.69 8.095 4.067 6.13 1.64 3.162a4.822 4.822 0 00-.666 2.475c0 1.71.87 3.213 2.188 4.096a4.904 4.904 0 01-2.228-.616v.06a4.923 4.923 0 003.946 4.827 4.996 4.996 0 01-2.212.085 4.936 4.936 0 004.604 3.417 9.867 9.867 0 01-6.102 2.105c-.39 0-.779-.023-1.17-.067a13.995 13.995 0 007.557 2.209c9.053 0 13.998-7.496 13.998-13.985 0-.21 0-.42-.015-.63A9.935 9.935 0 0024 4.59z" />
+                  </svg>
+                </motion.button>
+                <motion.button
+                  type="button"
+                  role="menuitem"
+                  aria-label="Compartir en Facebook"
+                  title="Facebook"
+                  whileHover={{ scale: 1.08 }}
+                  whileTap={{ scale: 0.94 }}
+                  onClick={() => onShare("facebook")}
+                  className="ps-chispa-share-card ps-chispa-share-card-facebook"
+                >
+                  <svg viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="M24 12.073c0-6.627-5.373-12-12-12s-12 5.373-12 12c0 5.99 4.388 10.954 10.125 11.854v-8.385H7.078v-3.47h3.047V9.43c0-3.007 1.792-4.669 4.533-4.669 1.312 0 2.686.235 2.686.235v2.953H15.83c-1.491 0-1.956.925-1.956 1.874v2.25h3.328l-.532 3.47h-2.796v8.385C19.612 23.027 24 18.062 24 12.073z" />
+                  </svg>
+                </motion.button>
+              </div>
+              <div className="ps-chispa-share-wheel-down">
+                <motion.button
+                  type="button"
+                  role="menuitem"
+                  aria-label="Compartir en LinkedIn"
+                  title="LinkedIn"
+                  whileHover={{ scale: 1.08 }}
+                  whileTap={{ scale: 0.94 }}
+                  onClick={() => onShare("linkedin")}
+                  className="ps-chispa-share-card ps-chispa-share-card-linkedin"
+                >
+                  <svg viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="M20.447 20.452h-3.554v-5.569c0-1.328-.027-3.037-1.852-3.037-1.853 0-2.136 1.445-2.136 2.939v5.667H9.351V9h3.414v1.561h.046c.477-.9 1.637-1.85 3.37-1.85 3.601 0 4.267 2.37 4.267 5.455v6.286zM5.337 7.433c-1.144 0-2.063-.926-2.063-2.065 0-1.138.92-2.063 2.063-2.063 1.14 0 2.064.925 2.064 2.063 0 1.139-.925 2.065-2.064 2.065zm1.782 13.019H3.555V9h3.564v11.452zM22.225 0H1.771C.792 0 0 .774 0 1.729v20.542C0 23.227.792 24 1.771 24h20.451C23.2 24 24 23.227 24 22.271V1.729C24 .774 23.2 0 22.222 0h.003z" />
+                  </svg>
+                </motion.button>
+                <motion.button
+                  type="button"
+                  role="menuitem"
+                  aria-label={copied ? "Enlace copiado" : "Copiar enlace"}
+                  title={copied ? "Copiado" : "Copiar enlace"}
+                  whileHover={{ scale: 1.08 }}
+                  whileTap={{ scale: 0.94 }}
+                  onClick={() => onShare("copy")}
+                  className="ps-chispa-share-card ps-chispa-share-card-copy"
+                >
+                  {copied ? (
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 16.2 4.8 12l-1.4 1.4L9 19 21 7l-1.4-1.4z"/></svg>
+                  ) : (
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16 1H6a2 2 0 0 0-2 2v14h2V3h10V1zm3 4H10a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h9a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2zm0 16h-9V7h9v14z"/></svg>
+                  )}
+                </motion.button>
+              </div>
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </div>
+  );
+}
+
 function formatCount(value: number) {
   if (value >= 1_000_000) return (value / 1_000_000).toFixed(value >= 10_000_000 ? 0 : 1).replace(".", ",") + " M";
   if (value >= 1_000) return (value / 1_000).toFixed(value >= 10_000 ? 0 : 1).replace(".", ",") + " mil";
@@ -290,6 +405,7 @@ export default function ChispasFeed({
   const [paused, setPaused] = useState(false);
   const [commentsOpen, setCommentsOpen] = useState(false);
   const [shareCopied, setShareCopied] = useState(false);
+  const [shareOpenId, setShareOpenId] = useState<string | null>(null);
   const [commentAnimationKey, setCommentAnimationKey] = useState(0);
   const [saveAnimationKey, setSaveAnimationKey] = useState(0);
   const [shareAnimationKey, setShareAnimationKey] = useState(0);
@@ -566,6 +682,7 @@ export default function ChispasFeed({
         setActiveIndex(index);
         setPaused(false);
         setCommentsOpen(false);
+        setShareOpenId(null);
         setError("");
       }
     }, { root, threshold: [0.45, 0.65, 0.82] });
@@ -596,6 +713,10 @@ export default function ChispasFeed({
         if (event.key === "Escape") setCommentsOpen(false);
         return;
       }
+      if (event.key === "Escape" && shareOpenId) {
+        setShareOpenId(null);
+        return;
+      }
       if (event.key === "ArrowDown" || event.key === "PageDown") {
         event.preventDefault();
         goTo(activeIndexRef.current + 1);
@@ -611,7 +732,7 @@ export default function ChispasFeed({
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [commentsOpen, goTo]);
+  }, [commentsOpen, goTo, shareOpenId]);
 
   const updateReaction = async (item: ChispaFeedItem) => {
     const previous = engagement.get(item.id) ?? { likes: item.likes, reaction: item.reaction };
@@ -729,28 +850,34 @@ export default function ChispasFeed({
     }
   };
 
-  const shareItem = async (item: ChispaFeedItem) => {
-    setShareAnimationKey((key) => key + 1);
+  const shareItem = async (
+    item: ChispaFeedItem,
+    destination: "x" | "facebook" | "linkedin" | "copy",
+  ) => {
     const url = window.location.origin + "/chispas?video=" + encodeURIComponent(item.id) + "&returnTo=" + encodeURIComponent(returnTo);
-    try {
-      if (navigator.share) {
-        await navigator.share({ title: item.title, text: item.description, url });
-      } else {
+    const encodedUrl = encodeURIComponent(url);
+    const encodedText = encodeURIComponent(item.title || "Mira esta Chispa en PeakScore");
+    setShareCopied(false);
+
+    if (destination === "copy") {
+      try {
         await navigator.clipboard.writeText(url);
         setShareCopied(true);
-        window.setTimeout(() => setShareCopied(false), 1600);
+        window.setTimeout(() => setShareCopied(false), 1800);
+      } catch {
+        setError("No se pudo copiar el enlace.");
       }
-    } catch (shareError) {
-      if (shareError instanceof Error && shareError.name !== "AbortError") {
-        try {
-          await navigator.clipboard.writeText(url);
-          setShareCopied(true);
-          window.setTimeout(() => setShareCopied(false), 1600);
-        } catch {
-          setError("No se pudo compartir el enlace.");
-        }
-      }
+      setShareOpenId(null);
+      return;
     }
+
+    const shareTargets = {
+      x: "https://twitter.com/intent/tweet?url=" + encodedUrl + "&text=" + encodedText,
+      facebook: "https://www.facebook.com/sharer/sharer.php?u=" + encodedUrl,
+      linkedin: "https://www.linkedin.com/sharing/share-offsite/?url=" + encodedUrl,
+    };
+    window.open(shareTargets[destination], "_blank", "noopener,noreferrer");
+    setShareOpenId(null);
   };
 
   if (!orderedItems.length) {
@@ -768,7 +895,7 @@ export default function ChispasFeed({
 
   return (
     <main className="relative h-[calc(100dvh-76px)] overflow-hidden bg-[#080808] text-white">
-      <style jsx global>{\`
+      <style jsx global>{`
         /* From Uiverse.io by catraco - https://uiverse.io/catraco/plastic-moth-91
            MIT License, Copyright (c) catraco (Catraco) */
         .ps-chispa-heart {
@@ -838,7 +965,114 @@ export default function ChispasFeed({
           .ps-chispa-heart-filled,
           .ps-chispa-heart-celebrate { animation: none !important; }
         }
-      \`}</style>
+        /* From Uiverse.io by Mohammad-Rahme-576 - https://uiverse.io/Mohammad-Rahme-576/hard-starfish-64
+           MIT License, Copyright (c) Mohammad-Rahme-576 */
+        /* From Uiverse.io by AngelSg444734 - https://uiverse.io/AngelSg444734/cold-elephant-62
+           MIT License, Copyright (c) Praashoo7 (Prashant), AngelSg444734 (The_Potatop) */
+        .ps-chispa-share-wrap {
+          position: relative;
+          display: inline-flex;
+          align-items: center;
+          justify-content: center;
+          overflow: visible;
+        }
+        .ps-chispa-share-wheel-main-container {
+          position: absolute;
+          z-index: 80;
+          right: calc(100% + 14px);
+          bottom: -8px;
+          padding: 6px;
+          border-radius: 18px;
+          background: rgba(10, 10, 10, .92);
+          box-shadow: 0 16px 38px rgba(0, 0, 0, .48);
+          backdrop-filter: blur(14px);
+        }
+        .ps-chispa-share-wheel-main {
+          display: flex;
+          flex-direction: column;
+          gap: .55em;
+        }
+        .ps-chispa-share-wheel-up,
+        .ps-chispa-share-wheel-down {
+          display: flex;
+          flex-direction: row;
+          gap: .55em;
+        }
+        .ps-chispa-share-card {
+          display: flex;
+          width: 76px;
+          height: 76px;
+          flex: 0 0 76px;
+          align-items: center;
+          justify-content: center;
+          border: 0;
+          background: rgb(30, 30, 30);
+          box-shadow: rgba(50, 50, 93, .25) 0 2px 5px -1px, rgba(0, 0, 0, .3) 0 1px 3px -1px;
+          transition: background .2s ease, scale .2s ease, box-shadow .2s ease;
+          cursor: pointer;
+        }
+        .ps-chispa-share-card svg {
+          width: 34px;
+          height: 34px;
+          fill: azure;
+          transition: transform .2s ease, fill .2s ease;
+        }
+        .ps-chispa-share-card-x {
+          outline: 4px solid red;
+          border-radius: 76px 5px 5px 5px;
+        }
+        .ps-chispa-share-card-facebook {
+          outline: 4px solid rgb(0, 166, 255);
+          border-radius: 5px 76px 5px 5px;
+        }
+        .ps-chispa-share-card-linkedin {
+          outline: 4px solid rgb(93, 250, 255);
+          border-radius: 5px 5px 5px 76px;
+        }
+        .ps-chispa-share-card-copy {
+          outline: 4px solid rgb(217, 0, 255);
+          border-radius: 5px 5px 76px 5px;
+        }
+        .ps-chispa-share-card-x:hover {
+          background: rgb(161, 0, 0);
+        }
+        .ps-chispa-share-card-facebook:hover {
+          background: rgb(0, 40, 198);
+        }
+        .ps-chispa-share-card-linkedin:hover {
+          background: rgb(0, 160, 166);
+        }
+        .ps-chispa-share-card-copy:hover {
+          background: rgb(169, 0, 199);
+        }
+        .ps-chispa-share-card:hover {
+          box-shadow: 0 8px 18px rgba(0, 0, 0, .34);
+        }
+        .ps-chispa-share-card:hover svg {
+          transform: scale(1.12);
+          fill: #fff;
+        }
+        @media (max-width: 520px) {
+          .ps-chispa-share-wheel-main-container {
+            right: calc(100% + 8px);
+          }
+          .ps-chispa-share-card {
+            width: 64px;
+            height: 64px;
+            flex-basis: 64px;
+          }
+          .ps-chispa-share-card svg {
+            width: 28px;
+            height: 28px;
+          }
+        }
+        @media (prefers-reduced-motion: reduce) {
+          .ps-chispa-share-card,
+          .ps-chispa-share-card svg {
+            transition: none !important;
+          }
+        }
+      `}</style>
       <div className="pointer-events-none absolute left-4 top-4 z-30 text-xs font-black tracking-wide text-white">
         CHISPAS
       </div>
@@ -959,10 +1193,12 @@ export default function ChispasFeed({
                     <motion.span key={"save-" + saveAnimationKey} initial={false} animate={{ scale: [1, saved ? 1.18 : 0.92, 1], rotate: [0, saved ? 8 : -8, 0] }} transition={{ duration: 0.3, ease: [0.22, 1, 0.36, 1] }} className="grid size-11 place-items-center rounded-full bg-black/55 backdrop-blur transition hover:bg-black/80"><Bookmark className={"size-6 " + (saved ? "fill-current" : "")}/></motion.span>
                     <span className="text-[10px] font-black">{saved ? "Guardado" : "Guardar"}</span>
                   </motion.button>
-                  <motion.button type="button" onClick={() => void shareItem(item)} aria-label="Compartir" whileTap={{ scale: 0.88 }} className="flex flex-col items-center gap-1 text-white">
-                    <motion.span key={"share-" + shareAnimationKey} initial={false} animate={{ scale: [1, 1.16, 1], x: [0, 3, 0], y: [0, -3, 0], rotate: [0, -8, 0] }} transition={{ duration: 0.34, ease: [0.22, 1, 0.36, 1] }} className="grid size-11 place-items-center rounded-full bg-black/55 backdrop-blur transition hover:bg-black/80"><Send className="size-6"/></motion.span>
-                    <span className="text-[10px] font-black">{shareCopied ? "Copiado" : "Compartir"}</span>
-                  </motion.button>
+                  <ChispaShareWheel
+                    open={shareOpenId === item.id}
+                    copied={shareCopied}
+                    onToggle={() => setShareOpenId((current) => current === item.id ? null : item.id)}
+                    onShare={(destination) => void shareItem(item, destination)}
+                  />
                 </aside>
               </div>
             </section>

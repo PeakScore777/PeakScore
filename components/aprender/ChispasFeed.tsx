@@ -259,6 +259,8 @@ function ChispaHeartLike({
   );
 }
 
+/* From Uiverse.io by Mohammad-Rahme-576 - https://uiverse.io/Mohammad-Rahme-576/hard-starfish-64; MIT License, Copyright (c) Mohammad-Rahme-576. */
+/* From Uiverse.io by AngelSg444734 - https://uiverse.io/AngelSg444734/cold-elephant-62; MIT License, Copyright (c) Praashoo7 (Prashant), AngelSg444734 (The_Potatop). */
 function ChispaShareWheel({
   open,
   copied,
@@ -271,7 +273,7 @@ function ChispaShareWheel({
   onShare: (destination: "x" | "facebook" | "linkedin" | "copy") => void;
 }) {
   return (
-    <div className="ps-chispa-share-wrap">
+    <div className={"ps-chispa-share-wrap " + (open ? "ps-chispa-share-open" : "")}>
       <motion.button
         type="button"
         onClick={onToggle}
@@ -408,7 +410,6 @@ export default function ChispasFeed({
   const [shareOpenId, setShareOpenId] = useState<string | null>(null);
   const [commentAnimationKey, setCommentAnimationKey] = useState(0);
   const [saveAnimationKey, setSaveAnimationKey] = useState(0);
-  const [shareAnimationKey, setShareAnimationKey] = useState(0);
   const [followBusyId, setFollowBusyId] = useState<string | null>(null);
   const [followBurstId, setFollowBurstId] = useState<string | null>(null);
   const followBurstTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -439,6 +440,18 @@ export default function ChispasFeed({
   useEffect(() => () => {
     if (followBurstTimerRef.current) window.clearTimeout(followBurstTimerRef.current);
   }, []);
+
+  useEffect(() => {
+    if (!shareOpenId) return;
+    const closeWhenOutside = (event: PointerEvent) => {
+      const openWheel = document.querySelector(".ps-chispa-share-open");
+      if (openWheel && event.target instanceof Node && !openWheel.contains(event.target)) {
+        setShareOpenId(null);
+      }
+    };
+    document.addEventListener("pointerdown", closeWhenOutside);
+    return () => document.removeEventListener("pointerdown", closeWhenOutside);
+  }, [shareOpenId]);
 
   const activeItem = orderedItems[activeIndex] ?? orderedItems[0];
   const loadMore = useCallback(async () => {

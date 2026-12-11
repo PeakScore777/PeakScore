@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from "react";
 import Image from "next/image";
 import * as tus from "tus-js-client";
-import { Bookmark, CheckCircle2, ChevronDown, Heart, LoaderCircle, MessageCircle, Plus, Share2, Upload, X } from "lucide-react";
+import { Bookmark, ChevronDown, Heart, LoaderCircle, MessageCircle, Plus, Share2, Upload, X } from "lucide-react";
 import CreatorUploadProgress from "./CreatorUploadProgress";
 import { supabase } from "@/lib/supabase/browser";
 import {
@@ -166,7 +166,6 @@ export default function CreatorChispasUploader({ onCreated }: { onCreated?: () =
   const [progress, setProgress] = useState(0);
   const [stage, setStage] = useState("");
   const [error, setError] = useState("");
-  const [success, setSuccess] = useState(false);
   const [draftCreated, setDraftCreated] = useState(false);
   const [busy, setBusy] = useState(false);
   const [preparingFile, setPreparingFile] = useState(false);
@@ -238,7 +237,6 @@ export default function CreatorChispasUploader({ onCreated }: { onCreated?: () =
     setProgress(0);
     setStage("");
     setError("");
-    setSuccess(false);
     setDraftCreated(false);
     pendingContentIdRef.current = null;
     pendingVideoAssetRef.current = null;
@@ -519,9 +517,9 @@ export default function CreatorChispasUploader({ onCreated }: { onCreated?: () =
       if (submitError) throw submitError;
       setProgress(100);
       setStage("Publicada");
-      setSuccess(true);
       completed = true;
       onCreated?.();
+      setOpen(false);
     } catch (submitError) {
       const message = submitError instanceof Error ? submitError.message : "No se pudo publicar la Chispa.";
       setError(message.includes("creator_daily_video_limit_reached")
@@ -552,95 +550,86 @@ export default function CreatorChispasUploader({ onCreated }: { onCreated?: () =
               <h2 id="creator-chispa-title" className="text-lg font-black">Publicar una Chispa</h2>
               <button type="button" disabled={busy || draftCreated} onClick={() => setOpen(false)} aria-label="Cerrar" className="inline-flex size-9 items-center justify-center rounded-full text-white/70 transition hover:bg-white/10 disabled:opacity-40"><X className="size-5"/></button>
             </header>
-            {success ? (
-              <div className="px-6 py-10 text-center">
-                <CheckCircle2 className="mx-auto size-12 text-emerald-400"/>
-                <h3 className="mt-4 text-xl font-black">Tu Chispa ya está publicada</h3>
-                <p className="mx-auto mt-2 max-w-md text-sm leading-6 text-white/60">Ya aparece en Chispas. El equipo de PeakScore hará una comprobación humana posterior de los derechos de música, audio e imágenes. Si se detecta material sin autorización, podremos retirarlo.</p>
-                <button type="button" onClick={() => { setOpen(false); resetForm(); }} className="mt-6 rounded-full bg-white px-6 py-2.5 text-sm font-bold text-black">Listo</button>
-              </div>
-            ) : (
-              <form onSubmit={(event) => void submit(event)} className="creator-chispas-scroll min-h-0 flex-1 space-y-5 overflow-y-auto overscroll-contain px-5 py-5 [scrollbar-color:#777_transparent] [scrollbar-width:thin] [&::-webkit-scrollbar]:w-1.5 [&::-webkit-scrollbar-track]:bg-transparent [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-[#666] [&::-webkit-scrollbar-thumb:hover]:bg-[#888]">
-                <input ref={fileInputRef} type="file" accept="video/mp4,video/webm,.mp4,.webm" onChange={chooseFile} className="sr-only"/>
-                <input ref={posterInputRef} type="file" accept="image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp" onChange={choosePoster} className="sr-only"/>
+            <form onSubmit={(event) => void submit(event)} className="creator-chispas-scroll min-h-0 flex-1 space-y-5 overflow-y-auto overscroll-contain px-5 py-5 [scrollbar-color:#777_transparent] [scrollbar-width:thin] [&::-webkit-scrollbar]:w-1.5 [&::-webkit-scrollbar-track]:bg-transparent [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-[#666] [&::-webkit-scrollbar-thumb:hover]:bg-[#888]">
+              <input ref={fileInputRef} type="file" accept="video/mp4,video/webm,.mp4,.webm" onChange={chooseFile} className="sr-only"/>
+              <input ref={posterInputRef} type="file" accept="image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp" onChange={choosePoster} className="sr-only"/>
 
-                <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_270px]">
-                  <div className="min-w-0 space-y-5">
-                    <section className="space-y-4">
-                      <label className="block text-xs font-semibold text-white/80">
-                        Título
-                        <input value={title} disabled={draftCreated} onChange={(event) => setTitle(event.target.value.slice(0,100))} maxLength={100} placeholder="Ej. Un truco para factorizar" className="mt-2 h-11 w-full rounded-lg border border-white/12 bg-[#151515] px-3.5 text-sm font-medium text-white outline-none transition placeholder:text-white/30 focus:border-white/45 focus:bg-[#191919]"/>
-                      </label>
-                      <label className="block text-xs font-semibold text-white/80">
-                        <span className="flex items-center justify-between gap-3"><span>Descripción</span><span className="text-[10px] font-medium tabular-nums text-white/40">{description.length}/250</span></span>
-                        <textarea value={description} disabled={draftCreated} onChange={(event) => { const value=event.target.value.slice(0,250); setDescription(value); event.currentTarget.style.height="auto"; event.currentTarget.style.height=Math.min(event.currentTarget.scrollHeight,208)+"px"; }} maxLength={250} rows={4} className="mt-2 min-h-24 max-h-[208px] w-full resize-none overflow-hidden rounded-lg border border-white/12 bg-[#151515] px-3.5 py-3 text-sm font-medium leading-6 text-white outline-none transition focus:border-white/45 focus:bg-[#191919]"/>
-                      </label>
-                      <div className="space-y-2">
-                        <label className="block text-xs font-semibold text-white/80">Materia</label>
-                        <div className="relative" ref={subjectDropdownRef}>
-                          <button type="button" disabled={draftCreated} aria-haspopup="listbox" aria-expanded={subjectMenuOpen} onClick={() => setSubjectMenuOpen((value)=>!value)} className="flex h-11 w-full items-center justify-between rounded-lg border border-white/12 bg-[#151515] px-3.5 text-left text-sm font-semibold text-white outline-none transition hover:border-white/35 hover:bg-[#191919] focus-visible:ring-2 focus-visible:ring-white/35 disabled:opacity-50">
-                            <span>{subject}</span><ChevronDown className={"size-4 text-white/55 transition-transform "+(subjectMenuOpen?"rotate-180":"")}/>
-                          </button>
-                          {subjectMenuOpen && <div role="listbox" aria-label="Materias disponibles" className="absolute inset-x-0 top-[calc(100%+6px)] z-30 max-h-36 overflow-y-auto overscroll-contain rounded-lg border border-white/15 bg-[#111111] p-1 shadow-[0_18px_50px_rgba(0,0,0,.75)] [scrollbar-color:#777_transparent] [scrollbar-width:thin] [&::-webkit-scrollbar]:w-1 [&::-webkit-scrollbar-track]:bg-transparent [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-[#666] [&::-webkit-scrollbar-thumb:hover]:bg-[#888]">
-                            {SUBJECTS.filter((item)=>item!==subject).map((item)=><button key={item} type="button" role="option" aria-selected={false} onClick={()=>{setSubject(item);setSubjectMenuOpen(false);}} className="flex min-h-8 w-full items-center rounded-md px-3 text-left text-[13px] font-medium text-white/75 transition hover:bg-white/[.09] hover:text-white focus-visible:bg-white/[.09] focus-visible:outline-none">{item}</button>)}
-                          </div>}
-                        </div>
-                      </div>
-                    </section>
-
-                    <section className="space-y-2">
-                      <h3 className="text-xs font-semibold text-white/80">Portada</h3>
-                      <div className="flex w-fit flex-col items-start gap-2">
-                        <div className="relative h-[135px] w-[76px] shrink-0 overflow-hidden rounded-lg border border-white/15 bg-[#151515] shadow-[inset_0_1px_8px_rgba(0,0,0,.35)]">
-                          {posterPreviewUrl ? (
-                            <img src={posterPreviewUrl} alt="Portada de la Chispa" className="h-full w-full object-cover"/>
-                          ) : (
-                            <div className="h-full w-full bg-[#151515]"/>
-                          )}
-                        </div>
-                        <button type="button" onClick={() => posterInputRef.current?.click()} disabled={!file || !posterPreviewUrl || busy || draftCreated} className="inline-flex h-8 items-center justify-center rounded-lg border border-white/15 px-3 text-[11px] font-semibold text-white/80 transition hover:border-white/30 hover:bg-white/[.06] disabled:cursor-not-allowed disabled:opacity-35">Editar portada</button>
-                      </div>
-                    </section>
-
-                  </div>
-
-                  <aside className="min-w-0">
-                    <div className="sticky top-0">
-                      <div className="relative mx-auto aspect-[9/16] w-full max-w-[230px] overflow-hidden rounded-[28px] border-[5px] border-[#292929] bg-black shadow-[0_18px_50px_rgba(0,0,0,.35)]">
-                        {previewUrl ? (
-                          <video src={previewUrl} className="h-full w-full object-cover" muted playsInline autoPlay loop preload="metadata"/>
-                        ) : (
-                          <button
-                            type="button"
-                            aria-label="Seleccionar video"
-                            disabled={busy || draftCreated || preparingFile}
-                            onClick={() => fileInputRef.current?.click()}
-                            className="absolute inset-0 flex items-center justify-center bg-[#101010] text-white/60 transition hover:bg-[#151515] hover:text-white disabled:cursor-not-allowed"
-                          >
-                            {preparingFile ? <LoaderCircle className="size-7 animate-spin"/> : <Plus className="size-8" strokeWidth={1.6}/>}
-                          </button>
-                        )}
-                        <div className="pointer-events-none absolute inset-x-3 top-3 flex items-center justify-between text-[9px] font-bold text-white [text-shadow:0_1px_5px_rgba(0,0,0,.8)]"><Image src="/images/branding/peakscore-navbar-logo.png" alt="PeakScore" width={24} height={24} unoptimized className="size-6 object-contain"/><span>Chispas</span></div>
-                        <div className="pointer-events-none absolute bottom-4 left-3 right-10 space-y-1 text-white [text-shadow:0_1px_5px_rgba(0,0,0,.9)]"><p className="text-[10px] font-bold">{title.trim()||"Título de tu Chispa"}</p><p className="line-clamp-2 text-[9px] text-white/85">{description.trim()||subject}</p></div>
-                        <div className="pointer-events-none absolute bottom-5 right-2 flex flex-col items-center gap-3 text-white drop-shadow"><Heart className="size-4"/><MessageCircle className="size-4"/><Bookmark className="size-4"/><Share2 className="size-4"/></div>
+              <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_270px]">
+                <div className="min-w-0 space-y-5">
+                  <section className="space-y-4">
+                    <label className="block text-xs font-semibold text-white/80">
+                      Título
+                      <input value={title} disabled={draftCreated} onChange={(event) => setTitle(event.target.value.slice(0,100))} maxLength={100} placeholder="Ej. Un truco para factorizar" className="mt-2 h-11 w-full rounded-lg border border-white/12 bg-[#151515] px-3.5 text-sm font-medium text-white outline-none transition placeholder:text-white/30 focus:border-white/45 focus:bg-[#191919]"/>
+                    </label>
+                    <label className="block text-xs font-semibold text-white/80">
+                      <span className="flex items-center justify-between gap-3"><span>Descripción</span><span className="text-[10px] font-medium tabular-nums text-white/40">{description.length}/250</span></span>
+                      <textarea value={description} disabled={draftCreated} onChange={(event) => { const value=event.target.value.slice(0,250); setDescription(value); event.currentTarget.style.height="auto"; event.currentTarget.style.height=Math.min(event.currentTarget.scrollHeight,208)+"px"; }} maxLength={250} rows={4} className="mt-2 min-h-24 max-h-[208px] w-full resize-none overflow-hidden rounded-lg border border-white/12 bg-[#151515] px-3.5 py-3 text-sm font-medium leading-6 text-white outline-none transition focus:border-white/45 focus:bg-[#191919]"/>
+                    </label>
+                    <div className="space-y-2">
+                      <label className="block text-xs font-semibold text-white/80">Materia</label>
+                      <div className="relative" ref={subjectDropdownRef}>
+                        <button type="button" disabled={draftCreated} aria-haspopup="listbox" aria-expanded={subjectMenuOpen} onClick={() => setSubjectMenuOpen((value)=>!value)} className="flex h-11 w-full items-center justify-between rounded-lg border border-white/12 bg-[#151515] px-3.5 text-left text-sm font-semibold text-white outline-none transition hover:border-white/35 hover:bg-[#191919] focus-visible:ring-2 focus-visible:ring-white/35 disabled:opacity-50">
+                          <span>{subject}</span><ChevronDown className={"size-4 text-white/55 transition-transform "+(subjectMenuOpen?"rotate-180":"")}/>
+                        </button>
+                        {subjectMenuOpen && <div role="listbox" aria-label="Materias disponibles" className="absolute inset-x-0 top-[calc(100%+6px)] z-30 max-h-36 overflow-y-auto overscroll-contain rounded-lg border border-white/15 bg-[#111111] p-1 shadow-[0_18px_50px_rgba(0,0,0,.75)] [scrollbar-color:#777_transparent] [scrollbar-width:thin] [&::-webkit-scrollbar]:w-1 [&::-webkit-scrollbar-track]:bg-transparent [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-[#666] [&::-webkit-scrollbar-thumb:hover]:bg-[#888]">
+                          {SUBJECTS.filter((item)=>item!==subject).map((item)=><button key={item} type="button" role="option" aria-selected={false} onClick={()=>{setSubject(item);setSubjectMenuOpen(false);}} className="flex min-h-8 w-full items-center rounded-md px-3 text-left text-[13px] font-medium text-white/75 transition hover:bg-white/[.09] hover:text-white focus-visible:bg-white/[.09] focus-visible:outline-none">{item}</button>)}
+                        </div>}
                       </div>
                     </div>
-                  </aside>
+                  </section>
+
+                  <section className="space-y-2">
+                    <h3 className="text-xs font-semibold text-white/80">Portada</h3>
+                    <div className="flex w-fit flex-col items-start gap-2">
+                      <div className="relative h-[135px] w-[76px] shrink-0 overflow-hidden rounded-lg border border-white/15 bg-[#151515] shadow-[inset_0_1px_8px_rgba(0,0,0,.35)]">
+                        {posterPreviewUrl ? (
+                          <img src={posterPreviewUrl} alt="Portada de la Chispa" className="h-full w-full object-cover"/>
+                        ) : (
+                          <div className="h-full w-full bg-[#151515]"/>
+                        )}
+                      </div>
+                      <button type="button" onClick={() => posterInputRef.current?.click()} disabled={!file || !posterPreviewUrl || busy || draftCreated} className="inline-flex h-8 items-center justify-center rounded-lg border border-white/15 px-3 text-[11px] font-semibold text-white/80 transition hover:border-white/30 hover:bg-white/[.06] disabled:cursor-not-allowed disabled:opacity-35">Editar portada</button>
+                    </div>
+                  </section>
+
                 </div>
 
-                <label className="flex cursor-pointer items-start gap-3 rounded-lg border border-white/10 bg-white/[.025] px-3.5 py-3 text-[11px] leading-5 text-white/75">
-                  <input type="checkbox" checked={rightsConfirmed} onChange={(event) => setRightsConfirmed(event.target.checked)} disabled={busy || draftCreated} className="mt-0.5 size-4 shrink-0 accent-white"/>
-                  <span>Confirmo que tengo los derechos o permisos necesarios para todo el video, incluida la música, el audio, las imágenes y los fragmentos de terceros.</span>
-                </label>
-                <p className="text-[10px] leading-5 text-white/40">Máximo 2 Chispas al día por cuenta. La publicación es inmediata y la comprobación de derechos se realiza después.</p>
-                {error && <p role="alert" aria-live="polite" className="rounded-lg border border-white/10 bg-[#141414] px-3.5 py-2.5 text-[11px] leading-5 text-white/75">{error}</p>}
-                {busy && <CreatorUploadProgress progress={progress} stage={stage} fileName={file?.name} tone="green"/>}
-                <footer className="flex flex-wrap justify-end gap-2 border-t border-white/10 pt-4">
-                  <button type="button" disabled={busy||draftCreated} onClick={()=>setOpen(false)} className="h-10 rounded-full border border-white/20 px-5 text-xs font-semibold text-white/70 hover:bg-white/5 disabled:opacity-40">Cancelar</button>
-                  <button type="submit" disabled={busy||preparingFile||!file||!rightsConfirmed||title.trim().length<3||description.trim().length<3} className="inline-flex h-10 items-center gap-2 rounded-full bg-white px-6 text-xs font-black text-black transition hover:bg-white/90 disabled:cursor-not-allowed disabled:opacity-40">{busy?<LoaderCircle className="size-4 animate-spin"/>:<Upload className="size-4"/>}{busy?"Subiendo...":draftCreated?"Reintentar subida":"Publicar Chispa"}</button>
-                </footer>
-              </form>
-            )}
+                <aside className="min-w-0">
+                  <div className="sticky top-0">
+                    <div className="relative mx-auto aspect-[9/16] w-full max-w-[230px] overflow-hidden rounded-[28px] border-[5px] border-[#292929] bg-black shadow-[0_18px_50px_rgba(0,0,0,.35)]">
+                      {previewUrl ? (
+                        <video src={previewUrl} className="h-full w-full object-cover" muted playsInline autoPlay loop preload="metadata"/>
+                      ) : (
+                        <button
+                          type="button"
+                          aria-label="Seleccionar video"
+                          disabled={busy || draftCreated || preparingFile}
+                          onClick={() => fileInputRef.current?.click()}
+                          className="absolute inset-0 flex items-center justify-center bg-[#101010] text-white/60 transition hover:bg-[#151515] hover:text-white disabled:cursor-not-allowed"
+                        >
+                          {preparingFile ? <LoaderCircle className="size-7 animate-spin"/> : <Plus className="size-8" strokeWidth={1.6}/>}
+                        </button>
+                      )}
+                      <div className="pointer-events-none absolute inset-x-3 top-3 flex items-center justify-between text-[9px] font-bold text-white [text-shadow:0_1px_5px_rgba(0,0,0,.8)]"><Image src="/images/branding/peakscore-navbar-logo.png" alt="PeakScore" width={24} height={24} unoptimized className="size-6 object-contain"/><span>Chispas</span></div>
+                      <div className="pointer-events-none absolute bottom-4 left-3 right-10 space-y-1 text-white [text-shadow:0_1px_5px_rgba(0,0,0,.9)]"><p className="text-[10px] font-bold">{title.trim()||"Título de tu Chispa"}</p><p className="line-clamp-2 text-[9px] text-white/85">{description.trim()||subject}</p></div>
+                      <div className="pointer-events-none absolute bottom-5 right-2 flex flex-col items-center gap-3 text-white drop-shadow"><Heart className="size-4"/><MessageCircle className="size-4"/><Bookmark className="size-4"/><Share2 className="size-4"/></div>
+                    </div>
+                  </div>
+                </aside>
+              </div>
+
+              <label className="flex cursor-pointer items-start gap-3 rounded-lg border border-white/10 bg-white/[.025] px-3.5 py-3 text-[11px] leading-5 text-white/75">
+                <input type="checkbox" checked={rightsConfirmed} onChange={(event) => setRightsConfirmed(event.target.checked)} disabled={busy || draftCreated} className="mt-0.5 size-4 shrink-0 accent-white"/>
+                <span>Confirmo que tengo los derechos o permisos necesarios para todo el video, incluida la música, el audio, las imágenes y los fragmentos de terceros.</span>
+              </label>
+              <p className="text-[10px] leading-5 text-white/40">Máximo 2 Chispas al día por cuenta. La publicación es inmediata y la comprobación de derechos se realiza después.</p>
+              {error && <p role="alert" aria-live="polite" className="rounded-lg border border-white/10 bg-[#141414] px-3.5 py-2.5 text-[11px] leading-5 text-white/75">{error}</p>}
+              {busy && <CreatorUploadProgress progress={progress} stage={stage} fileName={file?.name} tone="neutral"/>}
+              <footer className="flex flex-wrap justify-end gap-2 border-t border-white/10 pt-4">
+                <button type="button" disabled={busy||draftCreated} onClick={()=>setOpen(false)} className="h-10 rounded-full border border-white/20 px-5 text-xs font-semibold text-white/70 hover:bg-white/5 disabled:opacity-40">Cancelar</button>
+                <button type="submit" disabled={busy||preparingFile||!file||!rightsConfirmed||title.trim().length<3||description.trim().length<3} className="inline-flex h-10 items-center gap-2 rounded-full bg-white px-6 text-xs font-black text-black transition hover:bg-white/90 disabled:cursor-not-allowed disabled:opacity-40">{busy?<LoaderCircle className="size-4 animate-spin"/>:<Upload className="size-4"/>}{busy?"Subiendo...":draftCreated?"Reintentar subida":"Publicar Chispa"}</button>
+              </footer>
+            </form>
           </section>
         </div>
       )}

@@ -100,13 +100,16 @@ type CreatorMaterialAssetForPreview = {
 
 async function createCreatorPdfPreviewUrls(
   assets: CreatorMaterialAssetForPreview[],
+  allowSourcePreview = true,
 ): Promise<Map<string, string>> {
+  const signedUrlByPath = new Map<string, string>();
+  if (!allowSourcePreview) return signedUrlByPath;
+
   const paths = Array.from(new Set(
     assets
       .filter((asset) => asset.mime_type === "application/pdf" && Boolean(asset.object_path))
       .map((asset) => asset.object_path),
   ));
-  const signedUrlByPath = new Map<string, string>();
   if (paths.length === 0) return signedUrlByPath;
 
   const { data, error } = await supabase.storage
@@ -1559,7 +1562,7 @@ export default function CreatorChannelVideos({
         if (cancelled) return;
 
         const [signedPdfUrlByPath, viewCountByContentId] = await Promise.all([
-          createCreatorPdfPreviewUrls(assets ?? []),
+          createCreatorPdfPreviewUrls(assets ?? [], managementMode),
           loadCreatorMaterialViewCounts(contentIds),
         ]);
         if (cancelled) return;

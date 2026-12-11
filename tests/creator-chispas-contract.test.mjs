@@ -292,6 +292,9 @@ test("El botón Enviar de Chispas conserva el tamaño compacto y la animación o
   assert.ok(feed.includes("import CreatorContentComments, { AnimatedNumber }"));
   assert.ok(comments.includes("@keyframes ps-chispa-send-wave"));
   assert.ok(comments.includes("@keyframes ps-chispa-send-take-off"));
+  assert.ok(comments.includes("translateX(36px)"));
+  assert.ok(comments.includes("translateX(80px) rotate(45deg) scale(0)"));
+  assert.ok(comments.includes("--primary: #4f46e5;"));
   assert.ok(comments.includes("@keyframes ps-chispa-send-contrail"));
   assert.ok(comments.includes("@keyframes ps-chispa-send-appear"));
   assert.ok(comments.includes('<p aria-label="Enviado">'));

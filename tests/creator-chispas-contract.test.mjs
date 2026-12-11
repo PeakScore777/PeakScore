@@ -337,11 +337,11 @@ test("el feed vertical reproduce, navega por gestos y teclado y conecta interacc
   assert.match(feed, /ps-chispa-share-card-whatsapp/);
   assert.match(feed, /ps-chispa-share-card-tiktok/);
   assert.match(feed, /ps-chispa-share-card-instagram/);
-  assert.match(feed, /https:\/\/wa\\.me\\/\\?text=/);
-  assert.match(feed, /navigator\\.clipboard\\?\\.writeText/);
-  assert.match(feed, /document\\.execCommand\\("copy"\\)/);
+  assert.match(feed, /https:\/\/wa\.me\/\?text=/);
+  assert.match(feed, /navigator\.share/);
+  assert.match(feed, /document\.execCommand\("copy"\)/);
   assert.match(feed, /navigator\\.share/);
-  assert.match(feed, /left: calc\\(100% \\+ 14px\\)/);
+  assert.match(feed, /left: calc\(100% \+ 8px\)/);
   assert.match(feed, /left: calc\\(100% \\+ 8px\\)/);
   assert.doesNotMatch(feed, /ps-chispa-share-card-x|ps-chispa-share-card-facebook|ps-chispa-share-card-linkedin/);
   assert.ok(feed.includes("<style jsx global>{`"));

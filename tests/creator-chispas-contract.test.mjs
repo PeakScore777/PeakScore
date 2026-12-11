@@ -9,6 +9,7 @@ const feed = read("../components/aprender/ChispasFeed.tsx");
 const feedPage = read("../app/chispas/page.tsx");
 const channelVideos = read("../components/creator/CreatorChannelVideos.tsx");
 const channelRail = read("../components/creator/ChispasChannelRail.tsx");
+const globalOmegaLauncher = read("../components/layout/GlobalOrbyClassroomLauncher.tsx");
 const channelContentManager = read("../components/creator/CreatorChannelContent.tsx");
 const studio = read("../components/creator/CreatorStudioHome.tsx");
 const courseWizard = read("../components/creator/CreatorCourseWizard.tsx");
@@ -91,7 +92,7 @@ test("la carga de Chispas usa zona 9:16 amplia, selector compacto, cierre exteri
 test("los flujos de carga de cursos y Chispas usan el progreso premium", () => {
   assert.match(courseWizard, /CreatorUploadProgress/);
   assert.match(courseWizard, /fileName=\{videoFile\?\.name/);
-  assert.match(uploader, /tone="green"/);
+  assert.match(uploader, /tone="neutral"/);
   assert.match(courseWizard, /tone="violet"/);
 });
 
@@ -149,7 +150,8 @@ test("Creator limita y audita publicaciones de video sin mezclar materiales", ()
   assert.match(uploader, /rightsConfirmed/);
   assert.match(uploader, /derechos o permisos necesarios para todo el video/);
   assert.match(uploader, /Publicar Chispa/);
-  assert.match(uploader, /Tu Chispa ya está publicada/);
+  assert.doesNotMatch(uploader, /Tu Chispa ya está publicada|<CheckCircle2|>Listo</button>/);
+  assert.match(uploader, /onCreated\?\.\(\);[\\s\\S]*?setOpen\(false\);/);
   assert.match(courseWizard, /get_creator_video_daily_quota/);
   assert.match(courseWizard, /creator_daily_video_limit_reached/);
   assert.match(courseWizard, /videos tienen un límite de 2 publicaciones al día/);
@@ -260,6 +262,23 @@ test("Chispas no aparece en el canal hasta que haya videos publicados", () => {
   assert.match(channelRail, /<h2[^>]*>Chispas/);
   assert.doesNotMatch(channelRail, /Sparkles|Aprende en segundos|CreatorChispasUploader|Todavía no has publicado Chispas|isOwnChannel/);
   assert.match(channelRail, /if \(!creatorId \|\| loading \|\| items\.length === 0\) return null/);
+});
+
+test("Chispas conserva el canal de origen, oculta el launcher y organiza el reproductor en tres columnas", () => {
+  assert.match(channelRail, /returnTo=/);
+  assert.doesNotMatch(channelRail, /bg-black\/55 px-2 py-1[^>]*>CHISPA</);
+  assert.match(feedPage, /requestedReturnTo\.startsWith\("\/canal\/"\)/);
+  assert.match(feedPage, /requestedReturnTo === "\/explorador"/);
+  assert.match(feedPage, /encodeURIComponent\(returnTo\)/);
+  assert.match(feed, /href=\{returnTo\}/);
+  assert.match(feed, /lg:grid-cols-\[minmax\(190px,250px\)_minmax\(0,1fr\)_84px\]/);
+  assert.match(feed, /ChispaFollowAction/);
+  assert.match(feed, /<UserPlus/);
+  assert.match(feed, /<UserRoundCheck/);
+  assert.match(feed, /whileTap/);
+  assert.match(feed, /setShareAnimationKey/);
+  assert.match(feed, /encodeURIComponent\(returnTo\)/);
+  assert.match(globalOmegaLauncher, /"\/chispas"/);
 });
 
 test("el gestor de contenido expone la subida de Chispas sin ocultarla entre filtros", () => {

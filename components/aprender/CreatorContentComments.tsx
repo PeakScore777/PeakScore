@@ -1307,10 +1307,9 @@ export default function CreatorContentComments({
           <section
             role="alertdialog"
             aria-modal="true"
-            className="creator-comment-delete-dialog relative"
             aria-labelledby="delete-comment-title"
             aria-describedby="delete-comment-description"
-            className={"w-full max-w-[540px] rounded-[22px] border px-4 pb-5 pt-6 shadow-[0_24px_80px_rgba(0,0,0,.55)] sm:px-7 sm:pb-6 sm:pt-7 " + (theme === "dark" ? "border-white/10 bg-[#202020] text-white" : "border-transparent bg-white text-[#202124]")}
+            className={"creator-comment-delete-dialog relative w-full max-w-[540px] rounded-[22px] border px-4 pb-5 pt-6 shadow-[0_24px_80px_rgba(0,0,0,.55)] sm:px-7 sm:pb-6 sm:pt-7 " + (theme === "dark" ? "border-white/10 bg-[#202020] text-white" : "border-transparent bg-white text-[#202124]")}
           >
             <button
               type="button"

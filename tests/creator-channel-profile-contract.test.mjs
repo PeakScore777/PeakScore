@@ -755,3 +755,9 @@ test("al abrir un material Premium se muestra directamente la oferta del canal y
   assert.ok(profile.includes('window.addEventListener("peakscore:creator-content-refresh", refreshCreatorSummary)'));
   assert.ok(profile.includes("window.removeEventListener(\"peakscore:creator-content-refresh\", refreshCreatorSummary)"));
 });
+
+test("las dos flechas del carrusel Premium usan un fondo casi negro", () => {
+  assert.equal((videos.match(/bg-\\\[#050505\\\]\\/95/g) ?? []).length, 2);
+  assert.equal((videos.match(/hover:bg-\\\[#141414\\\]/g) ?? []).length, 2);
+  assert.equal((videos.match(/border-\\\[#333333\\\]/g) ?? []).length, 2);
+});

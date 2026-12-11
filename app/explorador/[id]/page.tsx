@@ -48,11 +48,13 @@ export default async function ExplorerCreatorContentPage({
   // gate and never fetches source files, chapters, or playback URLs.
   const { data: contentAccess, error: contentAccessError } = await supabase
     .from("creator_contents")
-    .select("id,owner_id,content_type,publication_status,access_type,visibility")
+    .select("id,owner_id,content_type,is_short,publication_status,access_type,visibility")
     .eq("id", id)
     .maybeSingle();
 
   if (contentAccessError || !contentAccess) notFound();
+
+  if (contentAccess.is_short) redirect("/chispas?video=" + encodeURIComponent(id));
 
   if (contentAccess.access_type === "premium") {
     if (

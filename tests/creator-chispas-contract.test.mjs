@@ -41,6 +41,9 @@ test("las Chispas permanecen ocultas hasta revisión y solo son públicas cuando
   assert.match(feedPage, /\.eq\("publication_status", "published"\)/);
   assert.match(feedPage, /\.eq\("access_type", "free"\)/);
   assert.match(feedPage, /\.eq\("visibility", "public"\)/);
+  assert.match(feedPage, /initialHasMore=\{\(latestRows \?\? \[\]\)\.length === 24\}/);
+  assert.match(feedPage, /initialOffset=\{\(latestRows \?\? \[\]\)\.length\}/);
+
 });
 
 test("Chispas aparece debajo de los videos gratuitos sin mezclarse con cursos normales", () => {
@@ -63,6 +66,12 @@ test("Creator Studio permite subir y filtrar publicaciones Chispas", () => {
 
 test("el feed vertical reproduce, navega por gestos y teclado y conecta interacciones reales", () => {
   assert.match(feed, /snap-y snap-mandatory/);
+  assert.match(feed, /loadMore = useCallback/);
+  assert.match(feed, /CHISPAS_PAGE_SIZE = 12/);
+  assert.match(feed, /activeIndex >= orderedItems\.length - 3/);
+  assert.match(feed, /supabase\.rpc\("get_creator_chispas_engagement"/);
+  assert.match(feed, /Cargando más Chispas/);
+
   assert.match(feed, /IntersectionObserver/);
   assert.match(feed, /ArrowDown/);
   assert.match(feed, /ArrowUp/);

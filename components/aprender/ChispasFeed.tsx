@@ -2,6 +2,7 @@
 
 import Image from "next/image";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import Link from "next/link";
 import {
   ArrowLeft,
@@ -16,6 +17,8 @@ import {
   Volume2,
   VolumeX,
   X,
+  UserPlus,
+  UserRoundCheck,
 } from "lucide-react";
 import CreatorContentComments from "./CreatorContentComments";
 import { supabase } from "@/lib/supabase/browser";
@@ -50,6 +53,7 @@ type FeedProps = {
   initialVideoId?: string;
   initialHasMore?: boolean;
   initialOffset?: number;
+  returnTo?: string;
 };
 
 type ChispaPageRow = {
@@ -76,6 +80,141 @@ type ChispaStatsRow = {
 
 const CHISPAS_PAGE_SIZE = 12;
 
+const FOLLOW_PARTICLES = Array.from({ length: 20 }, (_, index) => {
+  const angle = (index / 20) * Math.PI * 2;
+  const distance = 38 + ((index * 13) % 30);
+  return {
+    id: index,
+    x: Math.cos(angle) * distance,
+    y: Math.sin(angle) * distance,
+    size: index % 3 === 0 ? 8 : 6,
+    isStar: index % 2 === 0,
+    color: ["#a78bfa", "#ec4899", "#f59e0b", "#f97316", "#ef4444", "#84cc16", "#facc15"][index % 7],
+  };
+});
+
+function ChispaFollowAction({
+  following,
+  busy,
+  burst,
+  onClick,
+}: {
+  following: boolean;
+  busy: boolean;
+  burst: boolean;
+  onClick: () => void;
+}) {
+  const [tooltipOpen, setTooltipOpen] = useState(false);
+  const prefersReducedMotion = useReducedMotion();
+
+  return (
+    <motion.div
+      className="relative inline-flex size-10 shrink-0 items-center justify-center"
+      onHoverStart={() => setTooltipOpen(true)}
+      onHoverEnd={() => setTooltipOpen(false)}
+      onFocusCapture={() => setTooltipOpen(true)}
+      onBlurCapture={() => setTooltipOpen(false)}
+    >
+      <AnimatePresence>
+        {tooltipOpen && (
+          <motion.span
+            key={following ? "unfollow-tooltip" : "follow-tooltip"}
+            initial={{ opacity: 0, y: -7, scale: 0.94 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: -4, scale: 0.96 }}
+            transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
+            className="pointer-events-none absolute left-1/2 top-[calc(100%+10px)] z-40 inline-flex -translate-x-1/2 items-center whitespace-nowrap rounded-xl border border-[#a56be0]/35 bg-[#17121f]/95 px-3 py-2 text-[11px] font-bold text-white shadow-[0_10px_32px_rgba(0,0,0,.34),0_0_18px_rgba(146,59,208,.18)] backdrop-blur-xl"
+          >
+            {following ? "Dejar de seguir" : "Seguir profesor"}
+          </motion.span>
+        )}
+      </AnimatePresence>
+      <AnimatePresence>
+        {burst && !prefersReducedMotion && FOLLOW_PARTICLES.map((particle) => (
+          <motion.span
+            key={"follow-particle-" + particle.id}
+            aria-hidden="true"
+            className="pointer-events-none absolute z-20"
+            initial={{ opacity: 0, scale: 0, x: "-50%", y: "-50%", left: "50%", top: "50%", rotate: 0 }}
+            animate={{
+              opacity: [0, 1, 0],
+              scale: [0, 0.9 + (particle.id % 3) * 0.16, 0],
+              x: ["-50%", `calc(${particle.x}px - 50%)`],
+              y: ["-50%", `calc(${particle.y}px - 50%)`],
+              rotate: [0, particle.isStar ? 160 : 90],
+            }}
+            exit={{ opacity: 0, scale: 0 }}
+            transition={{ duration: 1.02, delay: (particle.id % 5) * 0.018, ease: "easeOut" }}
+            style={{
+              width: particle.size,
+              height: particle.size,
+              backgroundColor: particle.color,
+              borderRadius: particle.isStar ? 1 : 999,
+              clipPath: particle.isStar
+                ? "polygon(50% 0%, 61% 35%, 98% 35%, 68% 57%, 79% 91%, 50% 70%, 21% 91%, 32% 57%, 2% 35%, 39% 35%)"
+                : undefined,
+              boxShadow: "0 0 10px " + particle.color + "88",
+            }}
+          />
+        ))}
+      </AnimatePresence>
+      <motion.button
+        type="button"
+        onClick={onClick}
+        disabled={busy}
+        aria-pressed={following}
+        aria-label={following ? "Dejar de seguir al profesor" : "Seguir al profesor"}
+        animate={{
+          backgroundColor: following
+            ? burst && !prefersReducedMotion
+              ? ["#16a34a", "#84cc16", "#d7d936", "#facc15", "#f59e0b", "#f97316", "#ef4444", "#dc3038"]
+              : "#dc3038"
+            : "#171717",
+          scale: burst && !prefersReducedMotion ? [1, 1.15, 0.96, 1] : 1,
+        }}
+        transition={{
+          backgroundColor: { duration: 1.2, ease: "linear" },
+          scale: { duration: 0.42, ease: [0.22, 1, 0.36, 1] },
+        }}
+        whileTap={{ scale: 0.92 }}
+        className="relative z-10 inline-flex size-10 items-center justify-center overflow-visible rounded-full text-white shadow-[0_2px_9px_rgba(0,0,0,.18)] disabled:cursor-not-allowed disabled:opacity-100"
+      >
+        <AnimatePresence mode="wait" initial={false}>
+          {following ? (
+            <motion.span
+              key="following-user-check"
+              initial={{ opacity: 0, y: 10, scale: 0.58 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              exit={{ opacity: 0, y: -8, scale: 0.72 }}
+              transition={{ duration: 0.27, ease: [0.22, 1, 0.36, 1] }}
+              className="inline-flex items-center justify-center"
+            >
+              <motion.span
+                animate={burst && !prefersReducedMotion ? { rotate: [0, -15, 15, -15, 15, 0] } : { rotate: 0 }}
+                transition={{ duration: 0.72, delay: 0.18, ease: "easeInOut" }}
+                className="inline-flex"
+              >
+                <UserRoundCheck className="h-[19px] w-[19px]" strokeWidth={2.2} />
+              </motion.span>
+            </motion.span>
+          ) : (
+            <motion.span
+              key="not-following-user-plus"
+              initial={{ opacity: 0, y: -7, scale: 0.76 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              exit={{ opacity: 0, y: 8, scale: 0.65 }}
+              transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
+              className="inline-flex items-center justify-center"
+            >
+              <UserPlus className="h-[19px] w-[19px]" strokeWidth={2.2} />
+            </motion.span>
+          )}
+        </AnimatePresence>
+      </motion.button>
+    </motion.div>
+  );
+}
+
 function formatCount(value: number) {
   if (value >= 1_000_000) return (value / 1_000_000).toFixed(value >= 10_000_000 ? 0 : 1).replace(".", ",") + " M";
   if (value >= 1_000) return (value / 1_000).toFixed(value >= 10_000 ? 0 : 1).replace(".", ",") + " mil";
@@ -87,6 +226,7 @@ export default function ChispasFeed({
   initialVideoId,
   initialHasMore = false,
   initialOffset = items.length,
+  returnTo = "/explorador",
 }: FeedProps) {
   const [feedItems, setFeedItems] = useState(items);
   const [hasMore, setHasMore] = useState(initialHasMore);
@@ -106,6 +246,14 @@ export default function ChispasFeed({
   const [paused, setPaused] = useState(false);
   const [commentsOpen, setCommentsOpen] = useState(false);
   const [shareCopied, setShareCopied] = useState(false);
+  const [likeAnimationKey, setLikeAnimationKey] = useState(0);
+  const [commentAnimationKey, setCommentAnimationKey] = useState(0);
+  const [saveAnimationKey, setSaveAnimationKey] = useState(0);
+  const [shareAnimationKey, setShareAnimationKey] = useState(0);
+  const [followBusyId, setFollowBusyId] = useState<string | null>(null);
+  const [followBurstId, setFollowBurstId] = useState<string | null>(null);
+  const followBurstTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const prefersReducedMotion = useReducedMotion();
   const [error, setError] = useState("");
   const [engagement, setEngagement] = useState<Map<string, ReactionState>>(
     () => new Map(orderedItems.map((item) => [item.id, { likes: item.likes, reaction: item.reaction }])),
@@ -128,6 +276,10 @@ export default function ChispasFeed({
   );
   const [playbackProgress, setPlaybackProgress] = useState<Map<string, number>>(new Map());
   const progressUpdateAtRef = useRef<Map<string, number>>(new Map());
+
+  useEffect(() => () => {
+    if (followBurstTimerRef.current) window.clearTimeout(followBurstTimerRef.current);
+  }, []);
 
   const activeItem = orderedItems[activeIndex] ?? orderedItems[0];
   const loadMore = useCallback(async () => {
@@ -419,6 +571,7 @@ export default function ChispasFeed({
   }, [commentsOpen, goTo]);
 
   const updateReaction = async (item: ChispaFeedItem) => {
+    setLikeAnimationKey((key) => key + 1);
     const previous = engagement.get(item.id) ?? { likes: item.likes, reaction: item.reaction };
     const target: Reaction = previous.reaction === "like" ? null : "like";
     const nextLikes = Math.max(0, previous.likes + (target === "like" ? 1 : 0) - (previous.reaction === "like" ? 1 : 0));
@@ -460,6 +613,7 @@ export default function ChispasFeed({
   };
 
   const toggleSave = async (item: ChispaFeedItem) => {
+    setSaveAnimationKey((key) => key + 1);
     const hadSaved = savedIds.has(item.id);
     setSavedIds((current) => {
       const next = new Set(current);
@@ -488,23 +642,39 @@ export default function ChispasFeed({
   };
 
   const toggleFollow = async (item: ChispaFeedItem) => {
-    if (item.isOwnContent) return;
+    if (item.isOwnContent || followBusyId) return;
     const wasFollowing = followingIds.has(item.ownerId);
+    const nextFollowing = !wasFollowing;
+    setFollowBusyId(item.ownerId);
     setFollowingIds((current) => {
       const next = new Set(current);
-      if (wasFollowing) next.delete(item.ownerId);
-      else next.add(item.ownerId);
+      if (nextFollowing) next.add(item.ownerId);
+      else next.delete(item.ownerId);
       return next;
     });
+    if (followBurstTimerRef.current) window.clearTimeout(followBurstTimerRef.current);
+    if (nextFollowing) {
+      setFollowBurstId(item.ownerId);
+      followBurstTimerRef.current = window.setTimeout(() => {
+        setFollowBurstId(null);
+        followBurstTimerRef.current = null;
+      }, 1200);
+    } else {
+      setFollowBurstId(null);
+    }
+
     try {
       const { data: session, error: authError } = await supabase.auth.getSession();
       const userId = session.session?.user.id;
       if (authError || !userId) throw new Error("Inicia sesión para seguir al profesor.");
-      const result = wasFollowing
-        ? await supabase.from("creator_creator_follows").delete().eq("creator_id", item.ownerId).eq("follower_id", userId)
-        : await supabase.from("creator_creator_follows").insert({ creator_id: item.ownerId, follower_id: userId });
+      const result = nextFollowing
+        ? await supabase.from("creator_creator_follows").insert({ creator_id: item.ownerId, follower_id: userId })
+        : await supabase.from("creator_creator_follows").delete().eq("creator_id", item.ownerId).eq("follower_id", userId);
       if (result.error) throw result.error;
     } catch (followError) {
+      if (followBurstTimerRef.current) window.clearTimeout(followBurstTimerRef.current);
+      followBurstTimerRef.current = null;
+      setFollowBurstId(null);
       setFollowingIds((current) => {
         const next = new Set(current);
         if (wasFollowing) next.add(item.ownerId);
@@ -512,10 +682,13 @@ export default function ChispasFeed({
         return next;
       });
       setError(followError instanceof Error ? followError.message : "No se pudo seguir al profesor.");
+    } finally {
+      setFollowBusyId(null);
     }
   };
 
   const shareItem = async (item: ChispaFeedItem) => {
+    setShareAnimationKey((key) => key + 1);
     const url = window.location.origin + "/chispas?video=" + encodeURIComponent(item.id);
     try {
       if (navigator.share) {
@@ -553,11 +726,10 @@ export default function ChispasFeed({
 
   return (
     <main className="relative h-[calc(100dvh-76px)] overflow-hidden bg-[#080808] text-white">
-      <div className="pointer-events-none absolute left-4 top-4 z-30 flex items-center gap-2 text-xs font-black tracking-wide text-white">
-        <span className="grid size-8 place-items-center rounded-full border border-white/20 bg-black/60"><Play className="ml-0.5 size-3.5 fill-white"/></span>
+      <div className="pointer-events-none absolute left-4 top-4 z-30 text-xs font-black tracking-wide text-white">
         CHISPAS
       </div>
-      <Link href="/" aria-label="Volver al inicio" className="absolute right-4 top-4 z-30 inline-flex size-9 items-center justify-center rounded-full bg-black/55 text-white/80 backdrop-blur transition hover:bg-black/80 hover:text-white"><ArrowLeft className="size-4"/></Link>
+      <Link href={returnTo} aria-label="Volver" title="Volver al contenido anterior" className="absolute right-4 top-4 z-30 inline-flex size-9 items-center justify-center rounded-full bg-black/55 text-white/80 backdrop-blur transition hover:bg-black/80 hover:text-white"><ArrowLeft className="size-4"/></Link>
 
       <div ref={viewportRef} tabIndex={0} className="h-full snap-y snap-mandatory overflow-y-auto overscroll-contain [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
         {orderedItems.map((item, index) => {
@@ -567,8 +739,30 @@ export default function ChispasFeed({
           const following = followingIds.has(item.ownerId);
           return (
             <section key={item.id} data-chispa-index={index} className="relative flex h-[calc(100dvh-76px)] min-h-[500px] snap-start snap-always items-center justify-center px-3 py-3 sm:px-5">
-              <div className="relative flex h-full max-h-[880px] min-w-0 items-center justify-center gap-4 sm:gap-6">
-                <div className="relative h-full max-h-[880px] aspect-[9/16] max-w-[calc(100vw-92px)] overflow-hidden rounded-2xl border border-white/10 bg-[#121212] shadow-[0_20px_80px_rgba(0,0,0,.65)]">
+              <div className="relative mx-auto grid h-full max-h-[880px] w-full max-w-[1360px] grid-cols-[minmax(0,1fr)_54px] items-center gap-2 lg:grid-cols-[minmax(190px,250px)_minmax(0,1fr)_84px] lg:gap-7">
+                <aside className="hidden h-[70%] min-h-0 flex-col justify-center gap-5 pr-2 lg:col-start-1 lg:flex">
+                  <Link href={"/canal/" + encodeURIComponent(item.ownerId)} className="flex min-w-0 items-center gap-3 rounded-xl outline-none transition-opacity hover:opacity-80 focus-visible:ring-2 focus-visible:ring-white/50">
+                    <Image src={item.avatarUrl} alt="" width={48} height={48} unoptimized className="size-12 shrink-0 rounded-full border border-white/15 object-cover"/>
+                    <span className="min-w-0">
+                      <span className="block truncate text-sm font-black text-white">{item.creatorName}</span>
+                      <span className="mt-1 block truncate text-xs text-white/55">{item.creatorHandle ? "@" + item.creatorHandle : "Profesor PeakScore"}</span>
+                    </span>
+                  </Link>
+                  {!item.isOwnContent && (
+                    <ChispaFollowAction
+                      following={following}
+                      busy={followBusyId === item.ownerId}
+                      burst={followBurstId === item.ownerId}
+                      onClick={() => void toggleFollow(item)}
+                    />
+                  )}
+                  <div className="space-y-2 border-t border-white/10 pt-5">
+                    <h2 className="text-base font-black leading-6 text-white">{item.title}</h2>
+                    {item.description.trim() && <p className="whitespace-pre-wrap text-xs leading-5 text-white/65">{item.description}</p>}
+                    <p className="text-[10px] font-semibold text-white/45">{item.subject} · {formatCount(viewCounts.get(item.id) ?? item.views)} vistas</p>
+                  </div>
+                </aside>
+                <div className="relative col-start-1 row-start-1 h-full max-h-[880px] aspect-[9/16] w-auto max-w-full justify-self-center overflow-hidden rounded-2xl border border-white/10 bg-[#121212] shadow-[0_20px_80px_rgba(0,0,0,.65)] lg:col-start-2">
                   <video
                     ref={(element) => setVideoRef(item.id, element)}
                     src={item.videoUrl}
@@ -605,22 +799,28 @@ export default function ChispasFeed({
                     </button>
                   )}
                   <div className="pointer-events-none absolute inset-x-0 bottom-0 h-56 bg-gradient-to-t from-black/90 via-black/35 to-transparent"/>
-                  <div className="absolute inset-x-4 bottom-5 z-10">
+                  <div className="absolute inset-x-4 bottom-5 z-10 lg:hidden">
                     <div className="flex items-center gap-2">
-                      <Image src={item.avatarUrl} alt="" width={36} height={36} unoptimized className="size-9 rounded-full border border-white/30 object-cover"/>
-                      <div className="min-w-0">
-                        <p className="truncate text-xs font-black text-white">{item.creatorName}</p>
-                        <p className="truncate text-[10px] text-white/60">{item.creatorHandle ? "@" + item.creatorHandle : item.subject}</p>
-                      </div>
+                      <Link href={"/canal/" + encodeURIComponent(item.ownerId)} className="flex min-w-0 flex-1 items-center gap-2 outline-none">
+                        <Image src={item.avatarUrl} alt="" width={36} height={36} unoptimized className="size-9 shrink-0 rounded-full border border-white/30 object-cover"/>
+                        <span className="min-w-0">
+                          <span className="block truncate text-xs font-black text-white">{item.creatorName}</span>
+                          <span className="block truncate text-[10px] text-white/60">{item.creatorHandle ? "@" + item.creatorHandle : item.subject}</span>
+                        </span>
+                      </Link>
                       {!item.isOwnContent && (
-                        <button type="button" onClick={() => void toggleFollow(item)} className={"ml-1 h-8 shrink-0 rounded-full px-3 text-[10px] font-black transition " + (following ? "border border-white/55 bg-black/40 text-white" : "bg-[#ed315b] text-white hover:bg-[#ff456f]")}>
-                          {following ? "Siguiendo" : "Seguir"}
-                        </button>
+                        <ChispaFollowAction
+                          following={following}
+                          busy={followBusyId === item.ownerId}
+                          burst={followBurstId === item.ownerId}
+                          onClick={() => void toggleFollow(item)}
+                        />
                       )}
                     </div>
                     <h2 className="mt-3 line-clamp-2 text-sm font-black leading-5 text-white sm:text-base">{item.title}</h2>
                     <p className="mt-1 line-clamp-3 whitespace-pre-wrap text-xs leading-5 text-white/80">{item.description}</p>
                     <p className="mt-2 text-[10px] font-semibold text-white/65">{item.subject} · {formatCount(viewCounts.get(item.id) ?? item.views)} vistas</p>
+                  </div>
                   </div>
                   <div className="absolute inset-x-0 bottom-0 z-20 h-[2px] bg-white/20">
                     <div className="h-full bg-white/90 transition-[width] duration-150" key={item.id} style={{ width: (playbackProgress.get(item.id) ?? 0) + "%" }}/>
@@ -633,23 +833,23 @@ export default function ChispasFeed({
                   </button>
                 </div>
 
-                <aside className="flex h-[70%] max-h-[610px] shrink-0 flex-col items-center justify-end gap-5">
-                  <button type="button" onClick={() => void updateReaction(item)} aria-pressed={stats.reaction === "like"} aria-label="Me gusta" className={"flex flex-col items-center gap-1 transition " + (stats.reaction === "like" ? "text-[#ff416b]" : "text-white")}>
-                    <span className={"grid size-11 place-items-center rounded-full bg-black/55 backdrop-blur transition " + (stats.reaction === "like" ? "scale-110" : "hover:bg-black/80")}><Heart className={"size-6 " + (stats.reaction === "like" ? "fill-current" : "")}/></span>
+                <aside className="col-start-2 row-start-1 flex h-[70%] max-h-[610px] shrink-0 flex-col items-center justify-end gap-5 lg:col-start-3">
+                  <motion.button type="button" onClick={() => void updateReaction(item)} aria-pressed={stats.reaction === "like"} aria-label="Me gusta" whileTap={{ scale: 0.88 }} className={"flex flex-col items-center gap-1 transition " + (stats.reaction === "like" ? "text-[#ff416b]" : "text-white")}>
+                    <motion.span key={"like-" + item.id + "-" + likeAnimationKey} initial={likeAnimationKey > 0 && !prefersReducedMotion ? { scale: 0.75, rotate: -18 } : false} animate={{ scale: stats.reaction === "like" ? [1, 1.22, 1] : 1, rotate: 0 }} transition={{ duration: 0.34, ease: [0.22, 1, 0.36, 1] }} className={"grid size-11 place-items-center rounded-full bg-black/55 backdrop-blur transition " + (stats.reaction === "like" ? "scale-110" : "hover:bg-black/80")}><Heart className={"size-6 " + (stats.reaction === "like" ? "fill-current" : "")}/></motion.span>
                     <span className="text-[10px] font-black tabular-nums">{formatCount(stats.likes)}</span>
-                  </button>
-                  <button type="button" onClick={() => setCommentsOpen(true)} aria-label="Abrir comentarios" className="flex flex-col items-center gap-1 text-white">
-                    <span className="grid size-11 place-items-center rounded-full bg-black/55 backdrop-blur transition hover:bg-black/80"><MessageCircle className="size-6"/></span>
+                  </motion.button>
+                  <motion.button type="button" onClick={() => { setCommentAnimationKey((key) => key + 1); setCommentsOpen(true); }} aria-label="Abrir comentarios" whileTap={{ scale: 0.88 }} className="flex flex-col items-center gap-1 text-white">
+                    <motion.span key={"comment-" + commentAnimationKey} initial={false} animate={{ scale: [1, 1.16, 1], rotate: [0, -7, 0] }} transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }} className="grid size-11 place-items-center rounded-full bg-black/55 backdrop-blur transition hover:bg-black/80"><MessageCircle className="size-6"/></motion.span>
                     <span className="text-[10px] font-black tabular-nums">{formatCount(item.commentCount)}</span>
-                  </button>
-                  <button type="button" onClick={() => void toggleSave(item)} aria-pressed={saved} aria-label={saved ? "Quitar de guardados" : "Guardar"} className={"flex flex-col items-center gap-1 " + (saved ? "text-[#f4cb64]" : "text-white")}>
-                    <span className="grid size-11 place-items-center rounded-full bg-black/55 backdrop-blur transition hover:bg-black/80"><Bookmark className={"size-6 " + (saved ? "fill-current" : "")}/></span>
+                  </motion.button>
+                  <motion.button type="button" onClick={() => void toggleSave(item)} aria-pressed={saved} aria-label={saved ? "Quitar de guardados" : "Guardar"} whileTap={{ scale: 0.88 }} className={"flex flex-col items-center gap-1 " + (saved ? "text-[#f4cb64]" : "text-white")}>
+                    <motion.span key={"save-" + saveAnimationKey} initial={false} animate={{ scale: [1, saved ? 1.18 : 0.92, 1], rotate: [0, saved ? 8 : -8, 0] }} transition={{ duration: 0.3, ease: [0.22, 1, 0.36, 1] }} className="grid size-11 place-items-center rounded-full bg-black/55 backdrop-blur transition hover:bg-black/80"><Bookmark className={"size-6 " + (saved ? "fill-current" : "")}/></motion.span>
                     <span className="text-[10px] font-black">{saved ? "Guardado" : "Guardar"}</span>
-                  </button>
-                  <button type="button" onClick={() => void shareItem(item)} aria-label="Compartir" className="flex flex-col items-center gap-1 text-white">
-                    <span className="grid size-11 place-items-center rounded-full bg-black/55 backdrop-blur transition hover:bg-black/80"><Send className="size-6"/></span>
+                  </motion.button>
+                  <motion.button type="button" onClick={() => void shareItem(item)} aria-label="Compartir" whileTap={{ scale: 0.88 }} className="flex flex-col items-center gap-1 text-white">
+                    <motion.span key={"share-" + shareAnimationKey} initial={false} animate={{ scale: [1, 1.16, 1], x: [0, 3, 0], y: [0, -3, 0], rotate: [0, -8, 0] }} transition={{ duration: 0.34, ease: [0.22, 1, 0.36, 1] }} className="grid size-11 place-items-center rounded-full bg-black/55 backdrop-blur transition hover:bg-black/80"><Send className="size-6"/></motion.span>
                     <span className="text-[10px] font-black">{shareCopied ? "Copiado" : "Compartir"}</span>
-                  </button>
+                  </motion.button>
                 </aside>
               </div>
             </section>

@@ -43,3 +43,10 @@ test("las tipografías locales se recuperan al volver de una pestaña suspendida
   assert.match(fontRecovery, /pageshow/);
   assert.match(fontRecovery, /document\.fonts\.load/);
 });
+
+test("la materia usa Gominola y el mensaje de bloqueo usa la fuente Pixel", () => {
+  assert.match(gate, /\.ps-premium-subject\s*\{[\s\S]*?font-family:\s*var\(--font-name-jellybean\)/);
+  assert.match(gate, /\.ps-premium-exclusive-message\s*\{[\s\S]*?font-family:\s*var\(--font-press-start\)/);
+  assert.match(gate, /className="ps-premium-exclusive-message relative/);
+  assert.match(gate, /className="ps-premium-subject[^"]*font-normal/);
+});

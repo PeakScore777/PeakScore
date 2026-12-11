@@ -373,8 +373,8 @@ export default function PremiumCreatorContentGate({
             <div aria-hidden="true" className="absolute inset-0 bg-black/25" />
 
             <div className="absolute inset-0 flex flex-col items-center justify-center px-5 pb-12 pt-5 text-center sm:px-10">
-              <PremiumGummyWordmark className="ps-premium-wordmark translate-y-[30px]" />
-              <p className="ps-premium-exclusive-message relative -translate-y-[30px] mt-4 max-w-[680px] text-white">
+              <PremiumGummyWordmark className="ps-premium-wordmark translate-y-[35px]" />
+              <p className="ps-premium-exclusive-message relative -translate-y-[35px] mt-4 max-w-[680px] text-white">
                 {contentType === "material" ? "Este material es exclusivo para usuarios Premium" : "Este video es exclusivo para usuarios Premium"}
               </p>
               <div className="mt-7 flex w-full max-w-[610px] flex-col-reverse justify-center gap-3 sm:flex-row sm:gap-5">

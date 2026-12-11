@@ -706,7 +706,7 @@ export default function CreatorStudioHome() {
             </div>
             <div className="flex flex-wrap items-center gap-2">
               <CreatorChispasUploader onCreated={() => { void loadContents(); }} />
-              <button type="button" onClick={() => openCreator("course")} className="inline-flex min-h-14 items-center gap-2.5 rounded-full border border-[#7145a5] bg-[#542b83] px-3.5 text-xs font-bold text-white transition-colors hover:bg-[#66369b]">
+              <button type="button" onClick={() => openCreator("course")} className="inline-flex h-11 items-center gap-1 rounded-full border border-[#7145a5] bg-[#542b83] px-3.5 text-xs font-bold text-white transition-colors hover:bg-[#66369b]">
                 <Plus className="size-5 shrink-0" strokeWidth={2.4} aria-hidden="true" /> Añadir curso
               </button>
             </div>
@@ -838,7 +838,7 @@ export default function CreatorStudioHome() {
                     <button type="button" onClick={clearFilters} className="mt-3 text-xs font-semibold text-[#a8cdb1] hover:text-white">Limpiar filtros</button>
                   ) : (
                     <div className="mt-4 flex flex-wrap justify-center gap-2">
-                      <button type="button" onClick={() => openCreator("course")} className="inline-flex min-h-14 items-center gap-2.5 rounded-full border border-[#7145a5] bg-[#542b83] px-4 text-xs font-bold text-white transition hover:bg-[#66369b]">
+                      <button type="button" onClick={() => openCreator("course")} className="inline-flex h-11 items-center gap-1 rounded-full border border-[#7145a5] bg-[#542b83] px-4 text-xs font-bold text-white transition hover:bg-[#66369b]">
                         <Plus className="size-5 shrink-0" strokeWidth={2.4} aria-hidden="true" /> Añadir curso
                       </button>
                     </div>

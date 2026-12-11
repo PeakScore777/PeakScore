@@ -55,16 +55,23 @@ test("los flujos de carga de cursos y Chispas usan el progreso premium", () => {
   assert.match(courseWizard, /tone="violet"/);
 });
 
-test("los botones de Chispas y curso usan un signo más en lugar de la miniatura", () => {
+test("los botones de Chispas, material y curso son compactos, uniformes y usan un más discreto", () => {
   assert.match(uploader, /<Plus className="size-5 shrink-0" strokeWidth=\{2\.4\}/);
   assert.match(channelContentManager, /<Plus className="size-5 shrink-0" strokeWidth=\{2\.4\}/);
   assert.match(studio, /<Plus className="size-5 shrink-0" strokeWidth=\{2\.4\}/);
   assert.doesNotMatch(uploader, /video-icon\.webp/);
   assert.doesNotMatch(channelContentManager, /video-icon\.webp/);
   assert.doesNotMatch(studio, /video-icon\.webp/);
+  assert.match(uploader, /h-11 items-center gap-1/);
+  assert.match(channelContentManager, /h-11 items-center gap-1 rounded-full border border-\[#414743\]/);
+  assert.match(channelContentManager, /h-11 items-center gap-1 rounded-full border border-\[#7145a5\]/);
+  assert.match(studio, /h-11 items-center gap-1/);
+  assert.match(uploader, /<Upload className="size-6" strokeWidth=\{1\.65\}\/>/);
   assert.match(uploader, /bg-\[#176b38\]/);
   assert.match(channelContentManager, /bg-\[#542b83\]/);
   assert.match(studio, /bg-\[#542b83\]/);
+  assert.match(uploader, /border border-white\/10 bg-\[#141414\] px-3\.5 py-2\.5/);
+  assert.doesNotMatch(uploader, /bg-red-500\/10/);
 });
 
 test("Creator usa logo oficial y colores de marca para publicar Chispas y crear cursos", () => {

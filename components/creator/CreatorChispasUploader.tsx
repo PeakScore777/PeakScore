@@ -471,7 +471,7 @@ export default function CreatorChispasUploader({ onCreated }: { onCreated?: () =
 
   return (
     <>
-      <button type="button" onClick={() => { resetForm(); setOpen(true); }} className="inline-flex min-h-14 items-center gap-2.5 rounded-full border border-[#2e8b4d] bg-[#176b38] px-4 text-xs font-bold text-white transition hover:border-[#46a964] hover:bg-[#208246]">
+      <button type="button" onClick={() => { resetForm(); setOpen(true); }} className="inline-flex h-11 items-center gap-1 rounded-full border border-[#2e8b4d] bg-[#176b38] px-4 text-xs font-bold text-white transition hover:border-[#46a964] hover:bg-[#208246]">
         <Plus className="size-5 shrink-0" strokeWidth={2.4} aria-hidden="true" />
         Subir Chispa
       </button>
@@ -507,7 +507,7 @@ export default function CreatorChispasUploader({ onCreated }: { onCreated?: () =
                       ) : (
                         <span className="absolute inset-0 flex items-center justify-center">
                           <span className="grid size-36 place-items-center rounded-full bg-[#343434] text-white shadow-[0_10px_30px_rgba(0,0,0,.32)] transition duration-200 group-hover:scale-[1.04] group-hover:bg-[#3d3d3d]">
-                            <Upload className="size-11" strokeWidth={1.65}/>
+                            <Upload className="size-6" strokeWidth={1.65}/>
                           </span>
                         </span>
                       )}
@@ -596,7 +596,11 @@ export default function CreatorChispasUploader({ onCreated }: { onCreated?: () =
                   </div>
                 </div>
 
-                {error && <p role="alert" className="rounded-lg border border-red-500/30 bg-red-500/10 px-3 py-2 text-xs text-red-200">{error}</p>}
+                {error && (
+                  <p role="alert" aria-live="polite" className="rounded-lg border border-white/10 bg-[#141414] px-3.5 py-2.5 text-[11px] leading-5 text-white/75">
+                    {error}
+                  </p>
+                )}
                 {busy && <CreatorUploadProgress progress={progress} stage={stage} fileName={file?.name} tone="green" />}
                 <footer className="flex flex-wrap justify-end gap-2 border-t border-white/10 pt-4">
                   <button type="button" disabled={busy || draftCreated} onClick={() => setOpen(false)} className="h-10 rounded-full border border-white/20 px-5 text-xs font-semibold text-white/70 hover:bg-white/5 disabled:opacity-40">Cancelar</button>

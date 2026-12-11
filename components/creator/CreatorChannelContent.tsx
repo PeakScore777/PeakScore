@@ -432,11 +432,11 @@ export default function CreatorChannelContent({ initialFilter = "all" }: { initi
                     void loadContents();
                     window.dispatchEvent(new Event("peakscore:creator-content-refresh"));
                   }} />
-                  <button type="button" onClick={() => openCreator("material")} className="inline-flex min-h-14 items-center gap-2 rounded-full border border-[#414743] bg-transparent px-4 text-xs font-semibold text-[#e0e5e1] transition-colors hover:bg-[#202421]">
+                  <button type="button" onClick={() => openCreator("material")} className="inline-flex h-11 items-center gap-1 rounded-full border border-[#414743] bg-transparent px-4 text-xs font-semibold text-[#e0e5e1] transition-colors hover:bg-[#202421]">
                     <FileText className="h-4 w-4" strokeWidth={1.8} />
                     Subir material
                   </button>
-                  <button type="button" onClick={() => openCreator("course")} className="inline-flex min-h-14 items-center gap-2.5 rounded-full border border-[#7145a5] bg-[#542b83] px-4 text-xs font-bold text-white transition-colors hover:bg-[#66369b]">
+                  <button type="button" onClick={() => openCreator("course")} className="inline-flex h-11 items-center gap-1 rounded-full border border-[#7145a5] bg-[#542b83] px-4 text-xs font-bold text-white transition-colors hover:bg-[#66369b]">
                     <Plus className="size-5 shrink-0" strokeWidth={2.4} aria-hidden="true" />
                     Añadir curso
                   </button>
@@ -600,10 +600,10 @@ export default function CreatorChannelContent({ initialFilter = "all" }: { initi
                       <button type="button" onClick={clearFilters} className="mt-3 text-xs font-semibold text-[#a8cdb1] hover:text-white">Limpiar filtros</button>
                     ) : (
                       <div className="mt-4 flex flex-wrap justify-center gap-2">
-                        <button type="button" onClick={() => openCreator("course")} className="inline-flex min-h-14 items-center gap-2.5 rounded-full border border-[#7145a5] bg-[#542b83] px-4 text-xs font-bold text-white transition hover:bg-[#66369b]">
+                        <button type="button" onClick={() => openCreator("course")} className="inline-flex h-11 items-center gap-1 rounded-full border border-[#7145a5] bg-[#542b83] px-4 text-xs font-bold text-white transition hover:bg-[#66369b]">
                           <Plus className="size-5 shrink-0" strokeWidth={2.4} aria-hidden="true" /> Añadir curso
                         </button>
-                        <button type="button" onClick={() => openCreator("material")} className="inline-flex min-h-14 items-center gap-2 rounded-full border border-[#414743] px-4 text-xs font-semibold text-white hover:bg-[#202421]">
+                        <button type="button" onClick={() => openCreator("material")} className="inline-flex h-11 items-center gap-1 rounded-full border border-[#414743] px-4 text-xs font-semibold text-white hover:bg-[#202421]">
                           <FileText className="h-3.5 w-3.5" /> Subir material
                         </button>
                       </div>

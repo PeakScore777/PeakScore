@@ -10,7 +10,6 @@ import {
   ArrowUpDown,
   BarChart3,
   ChevronDown,
-  Clapperboard,
   FileText,
   Library,
   MessageCircle,

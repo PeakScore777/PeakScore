@@ -9,7 +9,6 @@ import {
   ArrowRight,
   ArrowUpDown,
   ChevronDown,
-  Clapperboard,
   FileText,
   Library,
   LoaderCircle,

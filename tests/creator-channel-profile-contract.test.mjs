@@ -26,6 +26,8 @@ const managerPage = read("../app/profesor/contenido/page.tsx");
 const drive = read("../components/creator/CreatorDrive.tsx");
 const wizard = read("../components/creator/CreatorCourseWizard.tsx");
 const globalStyles = read("../app/globals.css");
+const learningCatalog = read("../components/aprender/LearningCatalog.tsx");
+const premiumPublishingMigration = read("../supabase/migrations/20261210270000_creator_premium_channel_only_publication.sql");
 const subjectDropdown = wizard.slice(wizard.indexOf("function CreatorSubjectDropdown"), wizard.indexOf("\ntype ContentType"));
 const studioFrame = read("../components/creator/CreatorStudioFrame.tsx");
 const documentMigration = read("../supabase/migrations/20261210004944_creator_document_materials.sql");
@@ -633,4 +635,36 @@ test("la valoración solo se abre cuando el servidor confirma una sesión comple
   assert.ok(completionFailureBranch.includes("return;"));
   assert.ok(sessionAssignment > completionGuard);
   assert.ok(!endedHandler.includes("setClassReviewSessionId(ratingSessionId);"));
+});
+
+
+test("el alta de cursos limita la descripción a 1000 caracteres y usa un scrollbar fino sin pista oscura", () => {
+  assert.ok(wizard.includes("description.slice(0, 1000)"));
+  assert.ok(wizard.includes("maxLength={1000}"));
+  assert.ok(wizard.includes("{description.length}/1000"));
+  assert.ok(wizard.includes("creator-course-description-scrollbar"));
+  assert.ok(wizard.includes('text-[#f5f5f5]">Archivo optimizado'));
+  assert.ok(globalStyles.includes(".creator-course-description-scrollbar"));
+  assert.ok(globalStyles.includes("scrollbar-color: #858585 transparent"));
+  assert.ok(globalStyles.includes("background: transparent !important"));
+});
+
+test("Premium se publica en el canal del profesor sin revisión y el Explorador sigue siendo Gratis", () => {
+  assert.ok(!wizard.includes("premium_review"));
+  assert.ok(!wizard.includes("isPremiumReview"));
+  assert.ok(!wizard.includes("Revisión comercial"));
+  assert.ok(!wizard.includes("Pendiente de aprobación"));
+  assert.ok(!wizard.includes("Enviar a revisión"));
+  assert.ok(wizard.includes("Disponibilidad Premium"));
+  assert.ok(wizard.includes("No aparecerá en el Explorador"));
+  assert.ok(wizard.includes("Publicar material Premium"));
+  assert.ok(wizard.includes('access === "premium" ? (isPremiumDraft ? "private" : "public")'));
+  assert.ok(videos.includes('aria-label="Vídeos Premium"'));
+  assert.ok(videos.includes('aria-label="Material Premium"'));
+  assert.ok(learningCatalog.includes('.eq("access_type", "free")'));
+  assert.ok(premiumPublishingMigration.includes("drop constraint if exists creator_contents_premium_review"));
+  assert.ok(premiumPublishingMigration.includes("publication_status = 'published'"));
+  assert.ok(premiumPublishingMigration.includes("commercial_approved = false"));
+  assert.ok(premiumPublishingMigration.includes("when v_content.visibility = 'private' then 'private'"));
+  assert.ok(premiumPublishingMigration.includes("else 'published'"));
 });

@@ -63,4 +63,4 @@ test("PREMIUM usa tipografía más gominola, letras separadas y Chroma continuo"
   assert.ok(!gate.includes('"PREMIUM".split("")'));
   assert.ok(gate.includes("font-family: var(--font-name-jellybean), system-ui, sans-serif;"));
   assert.ok(gate.includes("font-family: var(--font-press-start), monospace;"));
-});;
+});

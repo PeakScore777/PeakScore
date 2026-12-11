@@ -211,15 +211,6 @@ function normalizeReactionRow(row: CommentReactionRpcRow): CommentReactionStats 
 /* From Uiverse.io by 00Kubi - https://uiverse.io/00Kubi/red-crab-76
  * MIT License, Copyright (c) marcelodolza (Marcelo Dolza), 00Kubi (Kubi)
  */
-/* From Uiverse.io by 00Kubi - https://uiverse.io/00Kubi/red-crab-76
- * MIT License, Copyright (c) marcelodolza (Marcelo Dolza), 00Kubi (Kubi)
- */
-/* From Uiverse.io by 00Kubi - https://uiverse.io/00Kubi/red-crab-76
- * MIT License, Copyright (c) marcelodolza (Marcelo Dolza), 00Kubi (Kubi)
- */
-/* From Uiverse.io by 00Kubi - https://uiverse.io/00Kubi/red-crab-76
- * MIT License, Copyright (c) marcelodolza (Marcelo Dolza), 00Kubi (Kubi)
- */
 function ChispaSendCommentButton({
   disabled,
   sending,
@@ -1614,15 +1605,15 @@ export default function CreatorContentComments({
         :global(.ps-chispa-send-button.is-sending .ps-chispa-send-state--default .ps-chispa-send-icon)::before,
         :global(.ps-chispa-send-button.is-sent .ps-chispa-send-state--default .ps-chispa-send-icon)::before { animation: ps-chispa-send-contrail .8s linear forwards; }
         @keyframes ps-chispa-send-contrail {
-          0% { width: 0; opacity: 1; } 8% { width: 15px; } 60% { opacity: .7; width: 80px; } 100% { opacity: 0; width: 160px; }
+          0% { width: 0; opacity: 1; } 8% { width: 7px; } 60% { opacity: .7; width: 40px; } 100% { opacity: 0; width: 80px; }
         }
         :global(.ps-chispa-send-state--default .ps-chispa-send-icon svg) { animation: ps-chispa-send-land .6s ease forwards; }
         :global(.ps-chispa-send-button.is-sending .ps-chispa-send-state--default .ps-chispa-send-icon svg),
         :global(.ps-chispa-send-button.is-sent .ps-chispa-send-state--default .ps-chispa-send-icon svg) { animation: ps-chispa-send-take-off .8s linear forwards; }
         :global(.ps-chispa-send-button.is-sent .ps-chispa-send-state--default .ps-chispa-send-icon) { transform: rotate(0) scale(1.15); }
         @keyframes ps-chispa-send-take-off {
-          0% { opacity: 1; } 60% { opacity: 1; transform: translateX(80px) rotate(45deg) scale(2.2); }
-          100% { opacity: 0; transform: translateX(180px) rotate(45deg) scale(0); }
+          0% { opacity: 1; } 60% { opacity: 1; transform: translateX(36px) rotate(45deg) scale(2.2); }
+          100% { opacity: 0; transform: translateX(80px) rotate(45deg) scale(0); }
         }
         @keyframes ps-chispa-send-land {
           0% { transform: translateX(-60px) translateY(30px) rotate(-50deg) scale(2); opacity: 0; filter: blur(3px); }

@@ -20,15 +20,7 @@ type PremiumMaterialBreakdownItem = {
   count: number;
 };
 
-const PREMIUM_LETTER_COLORS = [
-  "linear-gradient(180deg, #ffb8ee 0%, #ff65d8 24%, #f000ba 65%, #ba00ac 100%)",
-  "linear-gradient(180deg, #dfc2ff 0%, #a65cff 24%, #7024ed 65%, #3710c3 100%)",
-  "linear-gradient(180deg, #b8f4ff 0%, #39baff 24%, #087dec 65%, #0649b8 100%)",
-  "linear-gradient(180deg, #ffc0d4 0%, #ff7ca3 24%, #f52880 65%, #c40053 100%)",
-  "linear-gradient(180deg, #fff0bc 0%, #ffd166 24%, #ff8b11 65%, #d45a00 100%)",
-  "linear-gradient(180deg, #ffffb1 0%, #fff05c 24%, #f9d21c 65%, #c79e00 100%)",
-  "linear-gradient(180deg, #dcffbb 0%, #8bff65 24%, #35e51b 65%, #069300 100%)",
-];
+const PREMIUM_CHROMA_GRADIENT = "linear-gradient(100deg, #ff00c8 0%, #ff3b9f 12%, #a000ff 26%, #315bff 40%, #00d8ff 54%, #00f0ad 68%, #eaff00 81%, #ff8500 92%, #ff00c8 100%)";
 
 const PREMIUM_GUMMY_GLOSS = "linear-gradient(180deg, rgba(255,255,255,.9) 0%, rgba(255,255,255,.42) 8%, rgba(255,255,255,.06) 24%, transparent 43%, transparent 68%, rgba(0,0,0,.06) 82%, rgba(0,0,0,.28) 100%)";
 
@@ -38,7 +30,7 @@ function PremiumGummyWordmark({ className }: { className: string }) {
       {"PREMIUM".split("").map((letter, index) => (
         <span
           key={index}
-          style={{ backgroundImage: PREMIUM_GUMMY_GLOSS + ", " + PREMIUM_LETTER_COLORS[index] }}
+          style={{ backgroundImage: PREMIUM_GUMMY_GLOSS + ", " + PREMIUM_CHROMA_GRADIENT }}
         >
           {letter}
         </span>
@@ -250,8 +242,8 @@ export default function PremiumCreatorContentGate({
           50% { filter: saturate(1.65) drop-shadow(0 4px 0 rgba(34,10,48,.78)) drop-shadow(0 0 19px rgba(20,220,255,.34)); }
         }
         @keyframes ps-premium-gummy-shine {
-          0%, 12% { background-position: -120% 0, 0 0; }
-          58%, 100% { background-position: 220% 0, 0 0; }
+          0%, 12% { background-position: -120% 0, 0% 50%; }
+          58%, 100% { background-position: 220% 0, 100% 50%; }
         }
         :global(.ps-premium-wordmark) {
           display: inline-flex;
@@ -262,7 +254,7 @@ export default function PremiumCreatorContentGate({
           max-width: 100%;
           overflow: visible;
           padding: .2em .1em .3em;
-          font-family: var(--font-name-sakura), system-ui, sans-serif;
+          font-family: var(--font-name-jellybean), system-ui, sans-serif;
           font-size: clamp(50px, 8vw, 118px);
           font-weight: 400;
           font-style: normal;
@@ -283,7 +275,7 @@ export default function PremiumCreatorContentGate({
           -webkit-text-stroke: .65px rgba(255,255,255,.22);
           text-shadow: none;
           background-repeat: no-repeat;
-          background-size: 210% 100%, 100% 100%;
+          background-size: 210% 100%, 300% 100%;
           background-position: -120% 0, 0 0;
           animation: ps-premium-gummy-shine 5.8s ease-in-out infinite;
           overflow: visible;

@@ -215,6 +215,51 @@ function ChispaFollowAction({
   );
 }
 
+/* From Uiverse.io by catraco - https://uiverse.io/catraco/plastic-moth-91
+ * MIT License, Copyright (c) catraco (Catraco)
+ */
+function ChispaHeartLike({
+  checked,
+  count,
+  onChange,
+}: {
+  checked: boolean;
+  count: string;
+  onChange: () => void;
+}) {
+  return (
+    <div className="flex flex-col items-center gap-1 text-white">
+      <div className="ps-chispa-heart" title="Like">
+        <input
+          type="checkbox"
+          className="ps-chispa-heart-checkbox"
+          checked={checked}
+          onChange={onChange}
+          aria-label="Me gusta"
+          aria-pressed={checked}
+        />
+        <div className="ps-chispa-heart-svg-container" aria-hidden="true">
+          <svg viewBox="0 0 24 24" className="ps-chispa-heart-outline" xmlns="http://www.w3.org/2000/svg">
+            <path d="M17.5,1.917a6.4,6.4,0,0,0-5.5,3.3,6.4,6.4,0,0,0-5.5-3.3A6.8,6.8,0,0,0,0,8.967c0,4.547,4.786,9.513,8.8,12.88a4.974,4.974,0,0,0,6.4,0C19.214,18.48,24,13.514,24,8.967A6.8,6.8,0,0,0,17.5,1.917Zm-3.585,18.4a2.973,2.973,0,0,1-3.83,0C4.947,16.006,2,11.87,2,8.967a4.8,4.8,0,0,1,4.5-5.05A4.8,4.8,0,0,1,11,8.967a1,1,0,0,0,2,0,4.8,4.8,0,0,1,4.5-5.05A4.8,4.8,0,0,1,22,8.967C22,11.87,19.053,16.006,13.915,20.313Z" />
+          </svg>
+          <svg viewBox="0 0 24 24" className="ps-chispa-heart-filled" xmlns="http://www.w3.org/2000/svg">
+            <path d="M17.5,1.917a6.4,6.4,0,0,0-5.5,3.3,6.4,6.4,0,0,0-5.5-3.3A6.8,6.8,0,0,0,0,8.967c0,4.547,4.786,9.513,8.8,12.88a4.974,4.974,0,0,0,6.4,0C19.214,18.48,24,13.514,24,8.967A6.8,6.8,0,0,0,17.5,1.917Z" />
+          </svg>
+          <svg className="ps-chispa-heart-celebrate" width="100" height="100" xmlns="http://www.w3.org/2000/svg">
+            <polygon points="10,10 20,20" />
+            <polygon points="10,50 20,50" />
+            <polygon points="20,80 30,70" />
+            <polygon points="90,10 80,20" />
+            <polygon points="90,50 80,50" />
+            <polygon points="80,80 70,70" />
+          </svg>
+        </div>
+      </div>
+      <span className="text-[10px] font-black tabular-nums">{count}</span>
+    </div>
+  );
+}
+
 function formatCount(value: number) {
   if (value >= 1_000_000) return (value / 1_000_000).toFixed(value >= 10_000_000 ? 0 : 1).replace(".", ",") + " M";
   if (value >= 1_000) return (value / 1_000).toFixed(value >= 10_000 ? 0 : 1).replace(".", ",") + " mil";
@@ -726,6 +771,77 @@ export default function ChispasFeed({
 
   return (
     <main className="relative h-[calc(100dvh-76px)] overflow-hidden bg-[#080808] text-white">
+      <style jsx global>{\`
+        /* From Uiverse.io by catraco - https://uiverse.io/catraco/plastic-moth-91
+           MIT License, Copyright (c) catraco (Catraco) */
+        .ps-chispa-heart {
+          --ps-chispa-heart-color: rgb(255, 91, 137);
+          position: relative;
+          width: 50px;
+          height: 50px;
+          transition: .3s;
+        }
+        .ps-chispa-heart .ps-chispa-heart-checkbox {
+          position: absolute;
+          inset: 0;
+          width: 100%;
+          height: 100%;
+          margin: 0;
+          opacity: 0;
+          z-index: 20;
+          cursor: pointer;
+        }
+        .ps-chispa-heart .ps-chispa-heart-checkbox:focus-visible {
+          outline: 2px solid white;
+          outline-offset: 3px;
+          border-radius: 50%;
+        }
+        .ps-chispa-heart-svg-container {
+          width: 100%;
+          height: 100%;
+          display: flex;
+          justify-content: center;
+          align-items: center;
+        }
+        .ps-chispa-heart-outline,
+        .ps-chispa-heart-filled {
+          width: 24px;
+          height: 24px;
+          fill: var(--ps-chispa-heart-color);
+          position: absolute;
+        }
+        .ps-chispa-heart-filled {
+          animation: ps-chispa-heart-filled 1s;
+          display: none;
+        }
+        .ps-chispa-heart-celebrate {
+          position: absolute;
+          animation: ps-chispa-heart-celebrate .5s;
+          animation-fill-mode: forwards;
+          display: none;
+          stroke: var(--ps-chispa-heart-color);
+          fill: var(--ps-chispa-heart-color);
+          stroke-width: 2px;
+        }
+        .ps-chispa-heart-checkbox:checked ~ .ps-chispa-heart-svg-container .ps-chispa-heart-filled,
+        .ps-chispa-heart-checkbox:checked ~ .ps-chispa-heart-svg-container .ps-chispa-heart-celebrate {
+          display: block;
+        }
+        @keyframes ps-chispa-heart-filled {
+          0% { transform: scale(0); }
+          25% { transform: scale(1.2); }
+          50% { transform: scale(1); filter: brightness(1.5); }
+        }
+        @keyframes ps-chispa-heart-celebrate {
+          0% { transform: scale(0); }
+          50% { opacity: 1; filter: brightness(1.5); }
+          100% { transform: scale(1.4); opacity: 0; display: none; }
+        }
+        @media (prefers-reduced-motion: reduce) {
+          .ps-chispa-heart-filled,
+          .ps-chispa-heart-celebrate { animation: none !important; }
+        }
+      \`}</style>
       <div className="pointer-events-none absolute left-4 top-4 z-30 text-xs font-black tracking-wide text-white">
         CHISPAS
       </div>
@@ -833,10 +949,11 @@ export default function ChispasFeed({
                 </div>
 
                 <aside className="col-start-2 row-start-1 flex h-[70%] max-h-[610px] shrink-0 flex-col items-center justify-end gap-5 lg:col-start-3">
-                  <motion.button type="button" onClick={() => void updateReaction(item)} aria-pressed={stats.reaction === "like"} aria-label="Me gusta" whileTap={{ scale: 0.88 }} className={"flex flex-col items-center gap-1 transition " + (stats.reaction === "like" ? "text-[#ff416b]" : "text-white")}>
-                    <motion.span key={"like-" + item.id + "-" + likeAnimationKey} initial={likeAnimationKey > 0 && !prefersReducedMotion ? { scale: 0.75, rotate: -18 } : false} animate={{ scale: stats.reaction === "like" ? [1, 1.22, 1] : 1, rotate: 0 }} transition={{ duration: 0.34, ease: [0.22, 1, 0.36, 1] }} className={"grid size-11 place-items-center rounded-full bg-black/55 backdrop-blur transition " + (stats.reaction === "like" ? "scale-110" : "hover:bg-black/80")}><Heart className={"size-6 " + (stats.reaction === "like" ? "fill-current" : "")}/></motion.span>
-                    <span className="text-[10px] font-black tabular-nums">{formatCount(stats.likes)}</span>
-                  </motion.button>
+                  <ChispaHeartLike
+                    checked={stats.reaction === "like"}
+                    count={formatCount(stats.likes)}
+                    onChange={() => void updateReaction(item)}
+                  />
                   <motion.button type="button" onClick={() => { setCommentAnimationKey((key) => key + 1); setCommentsOpen(true); }} aria-label="Abrir comentarios" whileTap={{ scale: 0.88 }} className="flex flex-col items-center gap-1 text-white">
                     <motion.span key={"comment-" + commentAnimationKey} initial={false} animate={{ scale: [1, 1.16, 1], rotate: [0, -7, 0] }} transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }} className="grid size-11 place-items-center rounded-full bg-black/55 backdrop-blur transition hover:bg-black/80"><MessageCircle className="size-6"/></motion.span>
                     <span className="text-[10px] font-black tabular-nums">{formatCount(item.commentCount)}</span>

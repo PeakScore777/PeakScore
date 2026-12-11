@@ -757,7 +757,7 @@ test("al abrir un material Premium se muestra directamente la oferta del canal y
 });
 
 test("las dos flechas del carrusel Premium usan un fondo casi negro", () => {
-  assert.equal((videos.match(/bg-\\\[#050505\\\]\\/95/g) ?? []).length, 2);
-  assert.equal((videos.match(/hover:bg-\\\[#141414\\\]/g) ?? []).length, 2);
-  assert.equal((videos.match(/border-\\\[#333333\\\]/g) ?? []).length, 2);
+  assert.equal(videos.split("bg-[#050505]/95").length - 1, 2);
+  assert.equal(videos.split("hover:bg-[#141414]").length - 1, 2);
+  assert.equal(videos.split("border-[#333333]").length - 1, 2);
 });

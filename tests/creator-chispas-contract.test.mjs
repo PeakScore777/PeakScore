@@ -9,9 +9,9 @@ const feedPage = read("../app/chispas/page.tsx");
 const channelVideos = read("../components/creator/CreatorChannelVideos.tsx");
 const channelRail = read("../components/creator/ChispasChannelRail.tsx");
 const studio = read("../components/creator/CreatorStudioHome.tsx");
-const migration = read("../supabase/migrations/20261211103000_creator_chispas_short_video_feed.sql");
-const engagementMigration = read("../supabase/migrations/20261211104500_creator_chispas_bulk_engagement.sql");
-const genericSubmitGuardMigration = read("../supabase/migrations/20261211110000_creator_content_generic_submit_disallow_short_bypass.sql");
+const migration = read("../supabase/migrations/20261211152122_creator_chispas_short_video_feed.sql");
+const engagementMigration = read("../supabase/migrations/20261211153016_creator_chispas_bulk_engagement.sql");
+const genericSubmitGuardMigration = read("../supabase/migrations/20261211153157_creator_content_generic_submit_disallow_short_bypass.sql");
 const explorer = read("../app/explorador/[id]/page.tsx");
 
 test("Creator publica Chispas verticales usando compresión y subida reanudable existentes", () => {

@@ -48,7 +48,7 @@ test("las Chispas permanecen ocultas hasta revisión y solo son públicas cuando
 
 test("Chispas aparece debajo de los videos gratuitos sin mezclarse con cursos normales", () => {
   assert.match(channelVideos, /import ChispasChannelRail/);
-  assert.match(channelVideos, /<ChispasChannelRail creatorId=\{ownerId\} \/>/);
+  assert.match(channelVideos, /<ChispasChannelRail key=\{ownerId \?\? "no-owner"\} creatorId=\{ownerId\} \/>/);
   assert.equal((channelVideos.match(/\.eq\("is_short", false\)/g) ?? []).length, 2);
   assert.match(channelRail, /Chispas/);
   assert.match(channelRail, /aspect-\[9\/16\]/);

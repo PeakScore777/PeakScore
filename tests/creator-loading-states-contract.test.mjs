@@ -91,3 +91,19 @@ test("Creator pagina por separado las secciones gratuitas y Premium de cinco en 
   assert.match(creatorVideos, /premiumContentTotal - premiumContentPage \* ITEMS_PER_CAROUSEL_PAGE/);
   assert.match(creatorVideos, /Ver más materiales Premium/);
 });
+
+const explorerLoading = read("../app/explorador/[id]/loading.tsx");
+
+test("YouTube conserva el reproductor, la información y las recomendaciones mientras F5 resuelve la página", () => {
+  assert.match(explorerLoading, /aria-busy="true"/);
+  assert.match(explorerLoading, /aspect-video w-full overflow-hidden rounded-\[14px\] bg-\[#0b0b0b\]/);
+  assert.match(explorerLoading, /grid-cols-\[minmax\(0,1fr\)_430px\]/);
+  assert.match(explorerLoading, /Cargando reproductor e información/);
+  assert.match(explorerLoading, /Cargando vídeos recomendados/);
+  assert.match(explorerLoading, /Array\.from\(\{ length: 7 \}\)/);
+  assert.match(explorerLoading, /Channel identity and video actions/);
+  assert.match(explorerLoading, /View count and description/);
+  assert.match(explorerLoading, /SkeletonBlock className="h-6 w-\[min\(72%,620px\)\]/);
+  assert.match(explorerLoading, /w-\[min\(42%,168px\)\]/);
+});
+

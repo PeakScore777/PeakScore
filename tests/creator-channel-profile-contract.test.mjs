@@ -681,3 +681,20 @@ test("Premium se publica en el canal del profesor sin revisión y el Explorador 
   assert.ok(explorerContentPage.includes('contentType={premiumDetails.content_type === "material" ? "material" : "course"}'));
   assert.ok(premiumContentGate.includes("Este material es exclusivo para usuarios Premium"));
 });
+
+
+test("al confirmar una publicación Gratis o Premium se cierra el asistente sin mostrar mensajes de éxito", () => {
+  const submitStart = wizard.indexOf("async function submitContent(");
+  const submitEnd = wizard.indexOf("\n\n\n  function renderStageContent()", submitStart);
+  assert.ok(submitStart >= 0 && submitEnd > submitStart);
+  const submitFlow = wizard.slice(submitStart, submitEnd);
+  const publishedBranch = submitFlow.indexOf('} else if (status === "published") {');
+  const closeCall = submitFlow.indexOf("if (shouldCloseAfterPublish && modalMode) onClose?.();");
+  assert.ok(publishedBranch >= 0);
+  assert.ok(submitFlow.indexOf("shouldCloseAfterPublish = true;", publishedBranch) > publishedBranch);
+  assert.ok(closeCall > publishedBranch);
+  assert.ok(!wizard.includes("showPublishedToast"));
+  assert.ok(!wizard.includes("setShowPublishedToast"));
+  assert.ok(!publishedBranch.includes("setSubmitMessage("));
+  assert.ok(wizard.includes('if (access === "free" && visibility === "unlisted")'));
+});

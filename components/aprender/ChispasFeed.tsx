@@ -64,7 +64,13 @@ type ChispaPageRow = {
 };
 
 type ChispaAssetRow = { content_id: string; asset_type: "course_video" | "thumbnail"; object_path: string };
-type ChispaProfileRow = { user_id: string; display_name: string | null; account_name: string | null; avatar_path: string | null };
+type ChispaCreatorProfileRow = {
+  id: string;
+  full_name: string | null;
+  display_name: string | null;
+  account_name: string | null;
+  avatar_url: string | null;
+};
 type ChispaStatsRow = {
   content_id: string;
   like_count: number | string;
@@ -523,7 +529,7 @@ export default function ChispasFeed({
       const ownerIds = Array.from(new Set(rows.map((row) => row.owner_id)));
       const [
         { data: assets, error: assetsError },
-        { data: profiles },
+        creatorProfiles,
         { data: savedRows },
         { data: statsRows, error: statsError },
       ] = await Promise.all([
@@ -534,10 +540,16 @@ export default function ChispasFeed({
           .in("asset_type", ["course_video", "thumbnail"])
           .eq("upload_status", "uploaded")
           .order("created_at", { ascending: false }),
-        supabase
-          .from("community_member_profiles")
-          .select("user_id,display_name,account_name,avatar_path")
-          .in("user_id", ownerIds),
+        Promise.all(ownerIds.map(async (ownerId) => {
+          const { data, error } = await supabase.rpc("get_public_creator_channel_profile", {
+            p_creator_id: ownerId,
+          });
+          if (error) {
+            console.warn("[Chispas] Could not load public Creator channel profile.", { ownerId, error });
+            return null;
+          }
+          return data && typeof data === "object" ? data as ChispaCreatorProfileRow : null;
+        })),
         supabase
           .from("creator_short_video_saves")
           .select("content_id")
@@ -568,7 +580,9 @@ export default function ChispasFeed({
       });
 
       const profileById = new Map(
-        ((profiles ?? []) as ChispaProfileRow[]).map((profile) => [profile.user_id, profile]),
+        creatorProfiles
+          .filter((profile): profile is ChispaCreatorProfileRow => profile !== null)
+          .map((profile) => [profile.id, profile]),
       );
       const statsById = new Map(
         ((statsRows ?? []) as ChispaStatsRow[]).map((row) => [row.content_id, row]),
@@ -583,16 +597,14 @@ export default function ChispasFeed({
         if (!videoUrl) return [];
         const profile = profileById.get(row.owner_id);
         const stats = statsById.get(row.id);
-        const avatarUrl = profile?.avatar_path
-          ? supabase.storage.from("community-profile-avatars").getPublicUrl(profile.avatar_path).data.publicUrl
-          : "/avatars/default-user.webp";
+        const avatarUrl = profile?.avatar_url || "/avatars/default-user.webp";
         return [{
           id: row.id,
           ownerId: row.owner_id,
           title: row.title,
           description: row.description,
           subject: row.subject,
-          creatorName: profile?.display_name?.trim() || row.creator_name || "Profesor PeakScore",
+          creatorName: profile?.full_name?.trim() || profile?.display_name?.trim() || "Profesor PeakScore",
           creatorHandle: profile?.account_name?.trim().replace(/^@+/, "") || "",
           avatarUrl,
           videoUrl,

@@ -4,7 +4,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { Check, Maximize2, MoreVertical, Play, Volume2, X } from "lucide-react";
+import { Check, FileText, Maximize2, MoreVertical, Play, Volume2, X } from "lucide-react";
 import { supabase } from "@/lib/supabase/browser";
 
 type PremiumRecommendation = {
@@ -68,6 +68,8 @@ function formatCopPrice(value: number) {
 
 type Props = {
   contentId: string;
+  contentType?: "course" | "material";
+  contentTitle?: string | null;
   creatorId: string;
   creatorName: string;
   creatorAvatarUrl: string;
@@ -90,6 +92,8 @@ function formatCount(value: number) {
 
 export default function PremiumCreatorContentGate({
   contentId,
+  contentType = "course",
+  contentTitle = null,
   creatorId,
   creatorName,
   creatorAvatarUrl,
@@ -281,8 +285,8 @@ export default function PremiumCreatorContentGate({
       <div className="mx-auto grid max-w-[1600px] items-start gap-6 xl:grid-cols-[minmax(0,1fr)_410px]">
         <section className="min-w-0">
           <div
-            className="relative aspect-video w-full overflow-hidden rounded-[22px] border border-[#45405b] bg-[#111116] shadow-[0_14px_44px_rgba(0,0,0,.35)]"
-            aria-label="Reproductor bloqueado para contenido Premium"
+            className={"relative " + (contentType === "material" ? "aspect-[4/3]" : "aspect-video") + " w-full overflow-hidden rounded-[22px] border border-[#45405b] bg-[#111116] shadow-[0_14px_44px_rgba(0,0,0,.35)]"}
+            aria-label={contentType === "material" ? "Documento protegido por acceso Premium" : "Reproductor bloqueado para contenido Premium"}
           >
             {previewUrl ? (
               <Image
@@ -302,7 +306,7 @@ export default function PremiumCreatorContentGate({
             <div className="absolute inset-0 flex flex-col items-center justify-center px-5 pb-12 pt-5 text-center sm:px-10">
               <PremiumGummyWordmark className="ps-premium-wordmark translate-y-[30px]" />
               <p className="relative -translate-y-[30px] mt-4 max-w-[680px] font-bold leading-[1.25] text-white [font-family:var(--font-silkscreen),monospace] text-[clamp(13px,2vw,27px)]">
-                Este video es exclusivo para usuarios Premium
+                {contentType === "material" ? "Este material es exclusivo para usuarios Premium" : "Este video es exclusivo para usuarios Premium"}
               </p>
               <div className="mt-7 flex w-full max-w-[610px] flex-col-reverse justify-center gap-3 sm:flex-row sm:gap-5">
                 <button
@@ -322,20 +326,27 @@ export default function PremiumCreatorContentGate({
               </div>
             </div>
 
-            <div className="absolute inset-x-4 bottom-0 flex h-[50px] items-center gap-4 bg-transparent px-1 text-white sm:inset-x-5 sm:gap-6">
-              <span className="inline-flex size-8 items-center justify-center text-white/90" aria-hidden="true"><Play className="size-5 fill-white" /></span>
-              <span className="whitespace-nowrap text-xs font-semibold tabular-nums">0:00 / --:--</span>
-              <div className="h-[3px] min-w-0 flex-1 rounded-full bg-white/35" />
-              <Volume2 className="size-5 shrink-0" aria-hidden="true" />
-              <span className="hidden text-xs font-bold sm:inline">1x</span>
-              <Maximize2 className="size-5 shrink-0" aria-hidden="true" />
-            </div>
+            {contentType === "material" ? (
+              <div className="absolute inset-x-4 bottom-0 flex h-[58px] items-center justify-center gap-2 text-white/90">
+                <FileText className="size-5" aria-hidden="true" />
+                <span className="text-xs font-semibold">Documento protegido</span>
+              </div>
+            ) : (
+              <div className="absolute inset-x-4 bottom-0 flex h-[50px] items-center gap-4 bg-transparent px-1 text-white sm:inset-x-5 sm:gap-6">
+                <span className="inline-flex size-8 items-center justify-center text-white/90" aria-hidden="true"><Play className="size-5 fill-white" /></span>
+                <span className="whitespace-nowrap text-xs font-semibold tabular-nums">0:00 / --:--</span>
+                <div className="h-[3px] min-w-0 flex-1 rounded-full bg-white/35" />
+                <Volume2 className="size-5 shrink-0" aria-hidden="true" />
+                <span className="hidden text-xs font-bold sm:inline">1x</span>
+                <Maximize2 className="size-5 shrink-0" aria-hidden="true" />
+              </div>
+            )}
           </div>
         </section>
 
         <aside className="min-w-0 space-y-5 xl:pt-2">
           <div>
-            <h1 className="ps-premium-subject text-[clamp(18px,2vw,29px)] font-black uppercase leading-tight">{subject}</h1>
+            <h1 className="ps-premium-subject text-[clamp(18px,2vw,29px)] font-black uppercase leading-tight">{contentType === "material" && contentTitle ? contentTitle : subject}</h1>
             <button
               type="button"
               onClick={() => setPremiumInfoOpen(true)}
@@ -373,7 +384,7 @@ export default function PremiumCreatorContentGate({
           {followError && <p role="alert" className="text-xs text-[#f1a2a2]">{followError}</p>}
 
           <div className="rounded-[14px] bg-[#1b1b23] px-4 py-4 text-sm leading-[1.55] text-[#e0e0e5]">
-            Video exclusivo para usuarios Premium. Desbloquea este y todo el contenido avanzado de {subject}.
+            {contentType === "material" ? "Material exclusivo para usuarios Premium." : "Video exclusivo para usuarios Premium."} Desbloquea este y todo el contenido avanzado de {subject}.
           </div>
 
           <div className="border-t border-[#2c2c32] pt-5">

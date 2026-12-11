@@ -514,7 +514,7 @@ test("la oferta Premium del canal muestra conteos reales, material, precio y los
   assert.ok(premiumContentGate.includes(":global(.ps-premium-wordmark)"));
   assert.ok(premiumContentGate.includes(":global(.ps-premium-wordmark > span)"));
   assert.ok(premiumContentGate.includes(":global(.ps-premium-modal-wordmark)"));
-  assert.ok(premiumContentGate.includes('className="relative -translate-y-[30px] mt-4'));
+  assert.ok(premiumContentGate.includes('className="ps-premium-exclusive-message relative -translate-y-[30px] mt-4'));
 
   assert.ok(profile.includes("update_my_creator_premium_monthly_price"));
   assert.ok(profile.includes("creator_premium_monthly_price_cop"));

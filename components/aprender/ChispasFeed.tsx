@@ -320,6 +320,7 @@ function ChispaShareWheel({
         aria-label={open ? "Cerrar opciones para compartir" : "Abrir opciones para compartir"}
         aria-haspopup="menu"
         aria-expanded={open}
+        whileHover={{ scale: 1.08 }}
         whileTap={{ scale: 0.88 }}
         className="grid size-11 place-items-center rounded-full bg-black/55 text-white backdrop-blur transition hover:bg-black/80 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
       >
@@ -1100,7 +1101,10 @@ export default function ChispasFeed({
           position: relative;
           width: 50px;
           height: 50px;
-          transition: .3s;
+          transition: transform .2s cubic-bezier(.22,1,.36,1);
+        }
+        .ps-chispa-heart:hover {
+          transform: scale(1.1);
         }
         .ps-chispa-heart .ps-chispa-heart-checkbox {
           position: absolute;
@@ -1289,6 +1293,10 @@ export default function ChispasFeed({
           font-size: var(--ps-chispa-save-size);
           user-select: none;
           fill: #ffffff;
+          transition: transform .2s cubic-bezier(.22,1,.36,1);
+        }
+        .ps-chispa-save-container:hover {
+          transform: scale(1.1);
         }
         .ps-chispa-save-container .ps-chispa-save-regular,
         .ps-chispa-save-container .ps-chispa-save-solid {
@@ -1554,7 +1562,7 @@ export default function ChispasFeed({
                     onChange={() => void updateReaction(item)}
                   />
                   <ChispaActionTooltip label="Comentarios">
-                    <motion.button type="button" onClick={() => { setCommentPanelCount(item.commentCount); setCommentAnimationKey((key) => key + 1); setCommentsOpen(true); }} aria-label="Abrir comentarios" whileTap={{ scale: 0.88 }} className="flex flex-col items-center gap-1 text-white">
+                    <motion.button type="button" onClick={() => { setCommentPanelCount(item.commentCount); setCommentAnimationKey((key) => key + 1); setCommentsOpen(true); }} aria-label="Abrir comentarios" whileHover={{ scale: 1.08 }} whileTap={{ scale: 0.88 }} className="flex flex-col items-center gap-1 text-white">
                       <motion.span key={"comment-" + commentAnimationKey} initial={false} animate={{ scale: [1, 1.16, 1], rotate: [0, -7, 0] }} transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }} className="grid size-11 place-items-center rounded-full bg-black/55 backdrop-blur transition hover:bg-black/80"><MessageCircle className="size-6"/></motion.span>
                       <span className="text-[10px] font-black tabular-nums">{formatCount(item.commentCount)}</span>
                     </motion.button>
@@ -1597,8 +1605,12 @@ export default function ChispasFeed({
       {error && <div role="alert" className="absolute bottom-3 left-1/2 z-40 -translate-x-1/2 rounded-full border border-red-300/20 bg-black/85 px-4 py-2 text-xs text-red-100">{error}</div>}
 
       {commentsOpen && activeItem && (
-        <div
-          className="fixed inset-0 z-[12000] bg-black/45 backdrop-blur-[2px]"
+        <motion.div
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+          transition={{ duration: 0.16 }}
+          className="fixed inset-0 z-[12000] bg-transparent"
           onMouseDown={(event) => {
             if (event.target === event.currentTarget) setCommentsOpen(false);
           }}
@@ -1624,7 +1636,7 @@ export default function ChispasFeed({
               <CreatorContentComments contentId={activeItem.id} creatorId={activeItem.ownerId} initialCount={activeItem.commentCount} theme="dark" onCountChange={setCommentPanelCount}/>
             </div>
           </motion.aside>
-        </div>
+        </motion.div>
       )}
     </main>
   );

@@ -87,6 +87,7 @@ export default function ChispasFeed({ items, initialVideoId }: FeedProps) {
     () => new Map(orderedItems.map((item) => [item.id, item.views])),
   );
   const [playbackProgress, setPlaybackProgress] = useState<Map<string, number>>(new Map());
+  const progressUpdateAtRef = useRef<Map<string, number>>(new Map());
 
   const activeItem = orderedItems[activeIndex] ?? orderedItems[0];
   const startViewSession = useCallback(async (item: ChispaFeedItem) => {
@@ -366,7 +367,7 @@ export default function ChispasFeed({ items, initialVideoId }: FeedProps) {
           return (
             <section key={item.id} data-chispa-index={index} className="relative flex h-[calc(100dvh-76px)] min-h-[500px] snap-start snap-always items-center justify-center px-3 py-3 sm:px-5">
               <div className="relative flex h-full max-h-[880px] min-w-0 items-center justify-center gap-4 sm:gap-6">
-                <div className="relative h-full max-h-[880px] aspect-[9/16] overflow-hidden rounded-2xl border border-white/10 bg-[#121212] shadow-[0_20px_80px_rgba(0,0,0,.65)]">
+                <div className="relative h-full max-h-[880px] aspect-[9/16] max-w-[calc(100vw-92px)] overflow-hidden rounded-2xl border border-white/10 bg-[#121212] shadow-[0_20px_80px_rgba(0,0,0,.65)]">
                   <video
                     ref={(element) => setVideoRef(item.id, element)}
                     src={item.videoUrl}

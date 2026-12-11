@@ -7,6 +7,7 @@ const profile = read("../components/creator/CreatorTeacherProfile.tsx");
 const publicChannelStats = read("../components/creator/PublicCreatorChannelStats.tsx");
 const channelReactionBroadcastMigration = read("../supabase/migrations/20261210220443_creator_broadcast_topics_by_component.sql");
 const channel = read("../components/creator/CreatorChannelPage.tsx");
+const creatorContentComments = read("../components/aprender/CreatorContentComments.tsx");
 const videos = read("../components/creator/CreatorChannelVideos.tsx");
 const materialLibrary = read("../components/creator/CreatorChannelMaterialLibrary.tsx");
 const pdfThumbnail = read("../components/creator/CreatorPdfThumbnail.tsx");
@@ -590,4 +591,17 @@ test("los contadores de likes del canal permanecen visibles cuando el total dism
   assert.ok(publicChannelStats.includes('likes: Math.max(0, Number(row.likes ?? 0))'));
   assert.ok(channelReactionBroadcastMigration.includes("tg_table_name = 'creator_content_reactions'"));
   assert.ok(channelReactionBroadcastMigration.includes("'channel_stats_updated', 'creator-channel:' || v_creator_id::text, true"));
+});
+
+
+test("eliminar cualquier comentario usa el diálogo de PeakScore y nunca el confirm nativo del navegador", () => {
+  assert.doesNotMatch(creatorContentComments, /window\\.confirm\\(/);
+  assert.match(creatorContentComments, /function deleteComment\\(comment: CommentRow\\)/);
+  assert.match(creatorContentComments, /setCommentToDelete\\(comment\\)/);
+  assert.match(creatorContentComments, /async function confirmDeleteComment\\(\\)/);
+  assert.match(creatorContentComments, /role="alertdialog"/);
+  assert.match(creatorContentComments, /¿Eliminar este comentario del vídeo\?/);
+  assert.match(creatorContentComments, /No podrás recuperarlo después/);
+  assert.match(creatorContentComments, /onClick=\\{\\(\\) => void confirmDeleteComment\\(\\)\\}/);
+  assert.match(creatorContentComments, /\.eq\\("user_id", userId\\)/);
 });

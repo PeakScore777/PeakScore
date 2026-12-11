@@ -1741,7 +1741,7 @@ export default function CreatorContentComments({
           transform: scale(.9);
         }
         :global(.ps-chispa-comment-emoji-popover) {
-          position: relative;
+          position: absolute;
           display: flex !important;
           align-items: center;
           justify-content: flex-start;
@@ -1762,6 +1762,10 @@ export default function CreatorContentComments({
           border-color: #d7d2cd !important;
           background: #e8e4df !important;
           box-shadow: 0 10px 28px rgba(0,0,0,.16);
+        }
+        :global(.ps-chispa-comment-emoji-popover:hover) {
+          transform: scaleX(1.015);
+          transition: transform .3s ease;
         }
         :global(.ps-chispa-comment-emoji-choice) {
           position: relative;

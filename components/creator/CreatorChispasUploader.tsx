@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from "react";
 import * as tus from "tus-js-client";
-import { CheckCircle2, ChevronDown, LoaderCircle, Plus, Upload, X } from "lucide-react";
+import { Bookmark, CheckCircle2, ChevronDown, Heart, Image as ImageIcon, LoaderCircle, MessageCircle, Plus, RefreshCw, Share2, Upload, Video, X } from "lucide-react";
 import CreatorUploadProgress from "./CreatorUploadProgress";
 import { supabase } from "@/lib/supabase/browser";
 import {
@@ -14,6 +14,20 @@ import {
 const SUBJECTS = ["Matemáticas", "Lectura Crítica", "Ciencias Naturales", "Sociales y Ciudadanas", "Inglés"] as const;
 const POSTER_LIMIT_BYTES = 2 * 1024 * 1024;
 const SHORT_DURATION_SECONDS = 90;
+type VideoMetadata = { duration: number; width: number; height: number };
+function formatFileSize(bytes: number) {
+  return bytes < 1024 * 1024 ? (bytes / 1024).toFixed(0) + " KB" : (bytes / (1024 * 1024)).toFixed(2) + " MB";
+}
+function formatVideoDuration(seconds: number) {
+  return Math.floor(seconds / 60) + ":" + String(Math.floor(seconds % 60)).padStart(2, "0");
+}
+function resolutionLabel(height: number) {
+  if (height >= 2160) return "4K";
+  if (height >= 1440) return "1440p";
+  if (height >= 1080) return "1080p";
+  if (height >= 720) return "720p";
+  return "SD";
+}
 
 type UploadKind = "course_video" | "thumbnail";
 type PendingAsset = { id: string; path: string; fileSize: number; mimeType: string; filename: string };
@@ -88,7 +102,7 @@ function waitForVideoEvent(video: HTMLVideoElement, eventName: string, timeoutMs
   });
 }
 
-async function inspectVerticalVideo(file: File): Promise<number> {
+async function inspectVerticalVideo(file: File): Promise<VideoMetadata> {
   if (!["video/mp4", "video/webm"].includes(file.type)) {
     throw new Error("Usa un video MP4 o WebM.");
   }
@@ -111,7 +125,7 @@ async function inspectVerticalVideo(file: File): Promise<number> {
     if (!video.videoWidth || !video.videoHeight || video.videoHeight < video.videoWidth * 1.03) {
       throw new Error("El video debe ser vertical (formato 9:16 o similar).");
     }
-    return video.duration;
+    return { duration: video.duration, width: video.videoWidth, height: video.videoHeight };
   } finally {
     video.pause();
     video.removeAttribute("src");
@@ -170,8 +184,13 @@ export default function CreatorChispasUploader({ onCreated }: { onCreated?: () =
   const [success, setSuccess] = useState(false);
   const [draftCreated, setDraftCreated] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [videoDuration, setVideoDuration] = useState<number | null>(null);
+  const [videoMetadata, setVideoMetadata] = useState<VideoMetadata | null>(null);
+  const [preparingFile, setPreparingFile] = useState(false);
+  const [posterFile, setPosterFile] = useState<File | null>(null);
+  const [posterPreviewUrl, setPosterPreviewUrl] = useState<string | null>(null);
+  const [customPoster, setCustomPoster] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const posterInputRef = useRef<HTMLInputElement>(null);
   const subjectDropdownRef = useRef<HTMLDivElement>(null);
   const pendingContentIdRef = useRef<string | null>(null);
   const pendingVideoAssetRef = useRef<PendingAsset | null>(null);
@@ -179,11 +198,14 @@ export default function CreatorChispasUploader({ onCreated }: { onCreated?: () =
   const busyRef = useRef(false);
   const preparedFilesRef = useRef<{ video: File; poster: File; cleanup: () => Promise<void> } | null>(null);
   const previewUrlRef = useRef<string | null>(null);
+  const posterPreviewUrlRef = useRef<string | null>(null);
   const selectionRevisionRef = useRef(0);
 
   useEffect(() => () => {
     if (previewUrlRef.current) URL.revokeObjectURL(previewUrlRef.current);
+    if (posterPreviewUrlRef.current) URL.revokeObjectURL(posterPreviewUrlRef.current);
     previewUrlRef.current = null;
+    posterPreviewUrlRef.current = null;
   }, []);
 
   useEffect(() => {
@@ -218,7 +240,13 @@ export default function CreatorChispasUploader({ onCreated }: { onCreated?: () =
     if (previewUrlRef.current) URL.revokeObjectURL(previewUrlRef.current);
     previewUrlRef.current = null;
     setPreviewUrl(null);
-    setVideoDuration(null);
+    if (posterPreviewUrlRef.current) URL.revokeObjectURL(posterPreviewUrlRef.current);
+    posterPreviewUrlRef.current = null;
+    setPosterPreviewUrl(null);
+    setPosterFile(null);
+    setCustomPoster(false);
+    setPreparingFile(false);
+    setVideoMetadata(null);
     setFile(null);
     setTitle("");
     setDescription("");
@@ -240,21 +268,65 @@ export default function CreatorChispasUploader({ onCreated }: { onCreated?: () =
     event.target.value = "";
     if (!selected) return;
     setError("");
+    setPreparingFile(true);
+    setFile(null);
+    setVideoMetadata(null);
+    setPreviewUrl(null);
+    if (previewUrlRef.current) URL.revokeObjectURL(previewUrlRef.current);
+    previewUrlRef.current = null;
+    setPosterFile(null);
+    setCustomPoster(false);
+    setPosterPreviewUrl(null);
+    if (posterPreviewUrlRef.current) URL.revokeObjectURL(posterPreviewUrlRef.current);
+    posterPreviewUrlRef.current = null;
     const revision = ++selectionRevisionRef.current;
-    void inspectVerticalVideo(selected)
-      .then((duration) => {
+    void (async () => {
+      try {
+        const metadata = await inspectVerticalVideo(selected);
         if (revision !== selectionRevisionRef.current) return;
         const nextPreviewUrl = URL.createObjectURL(selected);
-        if (previewUrlRef.current) URL.revokeObjectURL(previewUrlRef.current);
         previewUrlRef.current = nextPreviewUrl;
         setPreviewUrl(nextPreviewUrl);
-        setVideoDuration(duration);
+        setVideoMetadata(metadata);
         setFile(selected);
-      })
-      .catch((inspectionError) => {
+        try {
+          const generatedPoster = await createPoster(selected);
+          if (revision !== selectionRevisionRef.current) return;
+          const nextPosterUrl = URL.createObjectURL(generatedPoster);
+          posterPreviewUrlRef.current = nextPosterUrl;
+          setPosterPreviewUrl(nextPosterUrl);
+          setPosterFile(generatedPoster);
+        } catch {
+          setPosterFile(null);
+        }
+      } catch (inspectionError) {
         if (revision !== selectionRevisionRef.current) return;
         setError(inspectionError instanceof Error ? inspectionError.message : "No se pudo validar el video.");
-      });
+      } finally {
+        if (revision === selectionRevisionRef.current) setPreparingFile(false);
+      }
+    })();
+  }
+
+  function choosePoster(event: ChangeEvent<HTMLInputElement>) {
+    const selected = event.target.files?.[0] ?? null;
+    event.target.value = "";
+    if (!selected) return;
+    if (!["image/jpeg", "image/png", "image/webp"].includes(selected.type)) {
+      setError("La portada debe ser JPG, PNG o WebP.");
+      return;
+    }
+    if (selected.size <= 0 || selected.size > POSTER_LIMIT_BYTES) {
+      setError("La portada no puede superar 2 MB.");
+      return;
+    }
+    setError("");
+    const nextUrl = URL.createObjectURL(selected);
+    if (posterPreviewUrlRef.current) URL.revokeObjectURL(posterPreviewUrlRef.current);
+    posterPreviewUrlRef.current = nextUrl;
+    setPosterPreviewUrl(nextUrl);
+    setPosterFile(selected);
+    setCustomPoster(true);
   }
 
   async function uploadAsset(args: {
@@ -363,7 +435,7 @@ export default function CreatorChispasUploader({ onCreated }: { onCreated?: () =
         setStage("Generando portada");
         let poster: File;
         try {
-          poster = await createPoster(compressed.file);
+          poster = posterFile ?? await createPoster(compressed.file);
         } catch (posterError) {
           await compressed.cleanup().catch(() => undefined);
           throw posterError;
@@ -491,123 +563,104 @@ export default function CreatorChispasUploader({ onCreated }: { onCreated?: () =
                 <button type="button" onClick={() => { setOpen(false); resetForm(); }} className="mt-6 rounded-full bg-white px-6 py-2.5 text-sm font-bold text-black">Listo</button>
               </div>
             ) : (
-              <form onSubmit={(event) => void submit(event)} className="space-y-5 px-5 py-5">
-                <div className="grid gap-5 sm:grid-cols-[236px_minmax(0,1fr)]">
-                  <div>
-                    <input ref={fileInputRef} type="file" accept="video/mp4,video/webm,.mp4,.webm" onChange={chooseFile} className="sr-only"/>
-                    <button
-                      type="button"
-                      onClick={() => fileInputRef.current?.click()}
-                      disabled={draftCreated || busy}
-                      aria-label={file ? "Cambiar video de Chispa" : "Seleccionar video de Chispa"}
-                      className="group relative block aspect-[9/16] w-full overflow-hidden rounded-2xl border border-white/15 bg-[#111111] text-white outline-none transition duration-200 hover:border-white/40 hover:bg-[#171717] focus-visible:ring-2 focus-visible:ring-white/60 disabled:cursor-not-allowed disabled:opacity-50"
-                    >
-                      {previewUrl ? (
-                        <video src={previewUrl} className="h-full w-full object-cover" muted playsInline autoPlay loop preload="metadata" />
-                      ) : (
-                        <span className="absolute inset-0 flex items-center justify-center">
-                          <span className="grid size-36 place-items-center rounded-full bg-[#343434] text-white shadow-[0_10px_30px_rgba(0,0,0,.32)] transition duration-200 group-hover:scale-[1.04] group-hover:bg-[#3d3d3d]">
-                            <Upload className="size-6" strokeWidth={1.65}/>
-                          </span>
-                        </span>
-                      )}
-                      {file && !busy && !draftCreated && (
-                        <span className="absolute inset-0 flex items-center justify-center bg-black/0 opacity-0 transition group-hover:bg-black/30 group-hover:opacity-100">
-                          <Upload className="size-8 drop-shadow-lg"/>
-                        </span>
-                      )}
-                      {videoDuration !== null && (
-                        <span className="absolute bottom-3 right-3 rounded-full border border-white/15 bg-black/75 px-2.5 py-1 text-[10px] font-semibold text-white backdrop-blur">
-                          {videoDuration.toFixed(1)} s
-                        </span>
-                      )}
-                    </button>
-                  </div>
+              <form onSubmit={(event) => void submit(event)} className="min-h-0 flex-1 space-y-5 overflow-y-auto px-5 py-5">
+                <input ref={fileInputRef} type="file" accept="video/mp4,video/webm,.mp4,.webm" onChange={chooseFile} className="sr-only"/>
+                <input ref={posterInputRef} type="file" accept="image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp" onChange={choosePoster} className="sr-only"/>
 
-                  <div className="space-y-4">
-                    <label className="block text-xs font-semibold text-white/80">Título
-                      <input
-                        value={title}
-                        disabled={draftCreated}
-                        onChange={(event) => setTitle(event.target.value.slice(0, 100))}
-                        maxLength={100}
-                       
-                        placeholder="Ej. Un truco para factorizar"
-                        className="mt-2 h-12 w-full rounded-xl border border-white/12 bg-[#151515] px-4 text-sm font-medium text-white outline-none transition placeholder:text-white/30 focus:border-white/45 focus:bg-[#191919]"
-                      />
-                    </label>
-                    <label className="block text-xs font-semibold text-white/80">
-                      <span className="flex items-center justify-between gap-3">
-                        <span>Descripción</span>
-                        <span className="text-[10px] font-medium tabular-nums text-white/40">{description.length}/250</span>
-                      </span>
-                      <textarea
-                        value={description}
-                        disabled={draftCreated}
-                        onChange={(event) => {
-                          const nextValue = event.target.value.slice(0, 250);
-                          setDescription(nextValue);
-                          event.currentTarget.style.height = "auto";
-                          event.currentTarget.style.height = Math.min(event.currentTarget.scrollHeight, 208) + "px";
-                        }}
-                        maxLength={250}
-                        rows={4}
-                        className="mt-2 min-h-28 max-h-[208px] w-full resize-none overflow-hidden rounded-xl border border-white/12 bg-[#151515] px-4 py-3 text-sm font-medium leading-6 text-white outline-none transition focus:border-white/45 focus:bg-[#191919]"
-                      />
-                    </label>
-                    <div className="space-y-2">
-                      <label className="block text-xs font-semibold text-white/80">Materia</label>
-                      <div className="relative" ref={subjectDropdownRef}>
-                        <button
-                          type="button"
-                          disabled={draftCreated}
-                          aria-haspopup="listbox"
-                          aria-expanded={subjectMenuOpen}
-                          onClick={() => setSubjectMenuOpen((value) => !value)}
-                          className="flex h-12 w-full items-center justify-between rounded-xl border border-white/12 bg-[#151515] px-4 text-left text-sm font-semibold text-white outline-none transition hover:border-white/35 hover:bg-[#191919] focus-visible:ring-2 focus-visible:ring-white/35 disabled:opacity-50"
-                        >
-                          <span>{subject}</span>
-                          <ChevronDown className={"size-4 text-white/55 transition-transform " + (subjectMenuOpen ? "rotate-180" : "")}/>
-                        </button>
-                        {subjectMenuOpen && (
-                          <div role="listbox" aria-label="Materias disponibles" className="absolute inset-x-0 top-[calc(100%+6px)] z-30 max-h-36 overflow-y-auto overscroll-contain rounded-xl border border-white/15 bg-[#111111] p-1 shadow-[0_18px_50px_rgba(0,0,0,.75)] [scrollbar-color:#555_#111] [scrollbar-width:thin]">
-                            {SUBJECTS.filter((item) => item !== subject).map((item) => (
-                              <button
-                                key={item}
-                                type="button"
-                                role="option"
-                                aria-selected={false}
-                                onClick={() => {
-                                  setSubject(item);
-                                  setSubjectMenuOpen(false);
-                                }}
-                                className="flex min-h-8 w-full items-center rounded-lg px-3 text-left text-[13px] font-medium text-white/75 transition hover:bg-white/[.09] hover:text-white focus-visible:bg-white/[.09] focus-visible:outline-none"
-                              >
-                                {item}
-                              </button>
-                            ))}
-                          </div>
-                        )}
+                <section className="rounded-xl border border-white/10 bg-[#111111] p-4">
+                  <div className="flex flex-wrap items-center justify-between gap-4">
+                    <div className="flex min-w-0 items-center gap-3">
+                      <div className="grid size-11 shrink-0 place-items-center rounded-xl border border-white/10 bg-white/[.04] text-white/65">
+                        <Video className="size-5" strokeWidth={1.7}/>
+                      </div>
+                      <div className="min-w-0">
+                        <p className="text-[11px] font-semibold uppercase tracking-[.12em] text-white/45">Archivo de video</p>
+                        <p className="mt-1 truncate text-sm font-semibold text-white">{file?.name ?? (preparingFile ? "Preparando archivo..." : "Ningún video seleccionado")}</p>
+                        {file && videoMetadata && <p className="mt-1 text-[11px] text-white/45">{resolutionLabel(videoMetadata.height)} · {videoMetadata.width} × {videoMetadata.height} · {formatFileSize(file.size)} · {formatVideoDuration(videoMetadata.duration)}</p>}
                       </div>
                     </div>
-                    <p className="text-xs leading-6 text-white">
-                      Todas las Chispas se publican gratis y en formato público. El video pasa a revisión antes de aparecer en el feed.
-                    </p>
+                    <button type="button" onClick={() => fileInputRef.current?.click()} disabled={busy || draftCreated || preparingFile} className="inline-flex h-9 shrink-0 items-center gap-2 rounded-lg border border-white/15 bg-white/[.045] px-3.5 text-xs font-semibold text-white/85 transition hover:border-white/35 hover:bg-white/[.08] disabled:opacity-40">
+                      {file ? <RefreshCw className="size-3.5"/> : <Plus className="size-4"/>}
+                      {preparingFile ? "Preparando..." : file ? "Reemplazar" : "Seleccionar video"}
+                    </button>
                   </div>
+                  <div className="mt-3 h-[3px] overflow-hidden rounded-full bg-white/[.07]">
+                    <div className={"h-full rounded-full transition-[width] duration-500 " + (file ? "w-full bg-[#61b77a]" : preparingFile ? "w-2/3 animate-pulse bg-white/50" : "w-0")}/>
+                  </div>
+                  <p className="mt-2 text-[10px] text-white/45">{file ? "Archivo listo para preparar y subir a PeakScore." : "Selecciona un video vertical MP4 o WebM para comenzar."}</p>
+                </section>
+
+                <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_270px]">
+                  <div className="min-w-0 space-y-5">
+                    <section className="space-y-4">
+                      <div>
+                        <h3 className="text-sm font-bold text-white">Detalles</h3>
+                        <p className="mt-1 text-[11px] text-white/40">Información que verán los estudiantes al descubrir tu Chispa.</p>
+                      </div>
+                      <label className="block text-xs font-semibold text-white/80">
+                        Título
+                        <input value={title} disabled={draftCreated} onChange={(event) => setTitle(event.target.value.slice(0,100))} maxLength={100} placeholder="Ej. Un truco para factorizar" className="mt-2 h-11 w-full rounded-lg border border-white/12 bg-[#151515] px-3.5 text-sm font-medium text-white outline-none transition placeholder:text-white/30 focus:border-white/45 focus:bg-[#191919]"/>
+                      </label>
+                      <label className="block text-xs font-semibold text-white/80">
+                        <span className="flex items-center justify-between gap-3"><span>Descripción</span><span className="text-[10px] font-medium tabular-nums text-white/40">{description.length}/250</span></span>
+                        <textarea value={description} disabled={draftCreated} onChange={(event) => { const value=event.target.value.slice(0,250); setDescription(value); event.currentTarget.style.height="auto"; event.currentTarget.style.height=Math.min(event.currentTarget.scrollHeight,208)+"px"; }} maxLength={250} rows={4} className="mt-2 min-h-24 max-h-[208px] w-full resize-none overflow-hidden rounded-lg border border-white/12 bg-[#151515] px-3.5 py-3 text-sm font-medium leading-6 text-white outline-none transition focus:border-white/45 focus:bg-[#191919]"/>
+                      </label>
+                      <div className="space-y-2">
+                        <label className="block text-xs font-semibold text-white/80">Materia</label>
+                        <div className="relative" ref={subjectDropdownRef}>
+                          <button type="button" disabled={draftCreated} aria-haspopup="listbox" aria-expanded={subjectMenuOpen} onClick={() => setSubjectMenuOpen((value)=>!value)} className="flex h-11 w-full items-center justify-between rounded-lg border border-white/12 bg-[#151515] px-3.5 text-left text-sm font-semibold text-white outline-none transition hover:border-white/35 hover:bg-[#191919] focus-visible:ring-2 focus-visible:ring-white/35 disabled:opacity-50">
+                            <span>{subject}</span><ChevronDown className={"size-4 text-white/55 transition-transform "+(subjectMenuOpen?"rotate-180":"")}/>
+                          </button>
+                          {subjectMenuOpen && <div role="listbox" aria-label="Materias disponibles" className="absolute inset-x-0 top-[calc(100%+6px)] z-30 max-h-36 overflow-y-auto overscroll-contain rounded-lg border border-white/15 bg-[#111111] p-1 shadow-[0_18px_50px_rgba(0,0,0,.75)] [scrollbar-color:#555_#111] [scrollbar-width:thin]">
+                            {SUBJECTS.filter((item)=>item!==subject).map((item)=><button key={item} type="button" role="option" aria-selected={false} onClick={()=>{setSubject(item);setSubjectMenuOpen(false);}} className="flex min-h-8 w-full items-center rounded-md px-3 text-left text-[13px] font-medium text-white/75 transition hover:bg-white/[.09] hover:text-white focus-visible:bg-white/[.09] focus-visible:outline-none">{item}</button>)}
+                          </div>}
+                        </div>
+                      </div>
+                    </section>
+
+                    <section className="rounded-xl border border-white/10 bg-[#101010] p-4">
+                      <div className="flex items-start justify-between gap-3">
+                        <div><h3 className="text-xs font-bold text-white">Portada</h3><p className="mt-1 max-w-sm text-[11px] leading-5 text-white/45">Usaremos un fotograma del video o puedes seleccionar una imagen propia.</p></div>
+                        <button type="button" onClick={()=>posterInputRef.current?.click()} disabled={!file || !posterPreviewUrl || busy || draftCreated} className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg border border-white/15 px-3 text-[11px] font-semibold text-white/80 transition hover:bg-white/[.06] disabled:opacity-35"><ImageIcon className="size-3.5"/>{customPoster?"Reemplazar":"Editar portada"}</button>
+                      </div>
+                      <div className="mt-3 flex items-center gap-3">
+                        <div className="relative aspect-[9/16] w-[58px] shrink-0 overflow-hidden rounded-md border border-white/10 bg-[#171717]">
+                          {posterPreviewUrl ? <img src={posterPreviewUrl} alt="Vista previa de la portada" className="h-full w-full object-cover"/> : <div className="flex h-full items-center justify-center text-white/25"><ImageIcon className="size-5"/></div>}
+                        </div>
+                        <div className="min-w-0"><p className="text-xs font-semibold text-white/80">{posterPreviewUrl?(customPoster?posterFile?.name:"Fotograma automático"):"Portada pendiente"}</p><p className="mt-1 text-[10px] leading-5 text-white/40">{posterPreviewUrl?"La miniatura se usará en las tarjetas y en el feed.":"Selecciona un video para generar una portada automáticamente."}</p></div>
+                      </div>
+                    </section>
+
+                    <section className="rounded-xl border border-white/10 bg-[#101010] p-4">
+                      <h3 className="text-xs font-bold text-white">Ajustes de publicación</h3>
+                      <div className="mt-3 grid gap-3 sm:grid-cols-3">
+                        <div><p className="text-[10px] uppercase tracking-[.1em] text-white/40">Visibilidad</p><p className="mt-1 text-xs font-semibold text-white">Pública</p></div>
+                        <div><p className="text-[10px] uppercase tracking-[.1em] text-white/40">Acceso</p><p className="mt-1 text-xs font-semibold text-white">Gratuito</p></div>
+                        <div><p className="text-[10px] uppercase tracking-[.1em] text-white/40">Publicación</p><p className="mt-1 text-xs font-semibold text-white">Tras revisión</p></div>
+                      </div>
+                      <p className="mt-3 border-t border-white/[.07] pt-3 text-[10px] leading-5 text-white/45">Las Chispas son gratuitas y públicas. El video se mantiene fuera del feed hasta completar la revisión.</p>
+                    </section>
+                  </div>
+
+                  <aside className="min-w-0">
+                    <div className="sticky top-0">
+                      <div className="mb-3 flex items-center justify-between gap-3"><h3 className="text-xs font-bold text-white">Vista previa</h3><span className="text-[10px] text-white/35">Feed Chispas</span></div>
+                      <div className="relative mx-auto aspect-[9/16] w-full max-w-[230px] overflow-hidden rounded-[28px] border-[5px] border-[#292929] bg-black shadow-[0_18px_50px_rgba(0,0,0,.35)]">
+                        {previewUrl ? <video src={previewUrl} className="h-full w-full object-cover" muted playsInline autoPlay loop preload="metadata"/> : <button type="button" onClick={()=>fileInputRef.current?.click()} className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-[#101010] text-white/50 transition hover:bg-[#151515]"><span className="grid size-14 place-items-center rounded-full border border-white/15 bg-white/[.05]"><Upload className="size-5"/></span><span className="text-[11px] font-semibold">Seleccionar video</span></button>}
+                        <div className="pointer-events-none absolute inset-x-3 top-3 flex items-center justify-between text-[9px] font-bold text-white [text-shadow:0_1px_5px_rgba(0,0,0,.8)]"><span>PeakScore</span><span>Chispas</span></div>
+                        <div className="pointer-events-none absolute bottom-4 left-3 right-10 space-y-1 text-white [text-shadow:0_1px_5px_rgba(0,0,0,.9)]"><p className="text-[10px] font-bold">{title.trim()||"Título de tu Chispa"}</p><p className="line-clamp-2 text-[9px] text-white/85">{description.trim()||subject}</p></div>
+                        <div className="pointer-events-none absolute bottom-5 right-2 flex flex-col items-center gap-3 text-white drop-shadow"><Heart className="size-4"/><MessageCircle className="size-4"/><Bookmark className="size-4"/><Share2 className="size-4"/></div>
+                      </div>
+                      <p className="mx-auto mt-3 max-w-[230px] text-center text-[10px] leading-5 text-white/35">La vista previa representa cómo se verá el video en el feed vertical.</p>
+                    </div>
+                  </aside>
                 </div>
 
-                {error && (
-                  <p role="alert" aria-live="polite" className="rounded-lg border border-white/10 bg-[#141414] px-3.5 py-2.5 text-[11px] leading-5 text-white/75">
-                    {error}
-                  </p>
-                )}
-                {busy && <CreatorUploadProgress progress={progress} stage={stage} fileName={file?.name} tone="green" />}
+                {error && <p role="alert" aria-live="polite" className="rounded-lg border border-white/10 bg-[#141414] px-3.5 py-2.5 text-[11px] leading-5 text-white/75">{error}</p>}
+                {busy && <CreatorUploadProgress progress={progress} stage={stage} fileName={file?.name} tone="green"/>}
                 <footer className="flex flex-wrap justify-end gap-2 border-t border-white/10 pt-4">
-                  <button type="button" disabled={busy || draftCreated} onClick={() => setOpen(false)} className="h-10 rounded-full border border-white/20 px-5 text-xs font-semibold text-white/70 hover:bg-white/5 disabled:opacity-40">Cancelar</button>
-                  <button type="submit" disabled={busy || !file || title.trim().length < 3 || description.trim().length < 3} className="inline-flex h-10 items-center gap-2 rounded-full bg-white px-6 text-xs font-black text-black transition hover:bg-white/90 disabled:cursor-not-allowed disabled:opacity-40">
-                    {busy ? <LoaderCircle className="size-4 animate-spin"/> : <Upload className="size-4"/>}
-                    {busy ? "Subiendo..." : draftCreated ? "Reintentar subida" : "Enviar a revisión"}
-                  </button>
+                  <button type="button" disabled={busy||draftCreated} onClick={()=>setOpen(false)} className="h-10 rounded-full border border-white/20 px-5 text-xs font-semibold text-white/70 hover:bg-white/5 disabled:opacity-40">Cancelar</button>
+                  <button type="submit" disabled={busy||preparingFile||!file||title.trim().length<3||description.trim().length<3} className="inline-flex h-10 items-center gap-2 rounded-full bg-white px-6 text-xs font-black text-black transition hover:bg-white/90 disabled:cursor-not-allowed disabled:opacity-40">{busy?<LoaderCircle className="size-4 animate-spin"/>:<Upload className="size-4"/>}{busy?"Subiendo...":draftCreated?"Reintentar subida":"Enviar a revisión"}</button>
                 </footer>
               </form>
             )}

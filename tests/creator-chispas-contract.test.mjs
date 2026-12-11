@@ -26,6 +26,26 @@ test("el modal de Chispas evita validación nativa y mantiene el límite de desc
   assert.match(uploader, /<p className="text-xs leading-6 text-white">/);
 });
 
+test("el publicador de Chispas incorpora ficha de archivo, portada, ajustes y preview", () => {
+  assert.match(uploader, /Archivo de video/);
+  assert.match(uploader, /Archivo listo para preparar y subir a PeakScore/);
+  assert.match(uploader, /Reemplazar/);
+  assert.match(uploader, /resolutionLabel\(videoMetadata\.height\)/);
+  assert.match(uploader, /Editar portada/);
+  assert.match(uploader, /function choosePoster/);
+  assert.match(uploader, /Ajustes de publicación/);
+  assert.match(uploader, /Tras revisión/);
+  assert.match(uploader, /Vista previa/);
+  assert.match(uploader, /aspect-\[9\/16\]/);
+  assert.match(uploader, /CreatorUploadProgress progress=\{progress\}/);
+});
+
+test("la portada personalizada acepta JPG PNG WebP hasta 2 MB y se usa al subir", () => {
+  assert.match(uploader, /POSTER_LIMIT_BYTES/);
+  assert.match(uploader, /posterFile \?\? await createPoster\(compressed\.file\)/);
+  assert.match(uploader, /kind: "thumbnail"/);
+});
+
 test("el modal de Chispas usa una zona 9:16 clicable y una interfaz oscura sin textos auxiliares", () => {
   assert.match(uploader, /onClick=\{\(\) => fileInputRef\.current\?\.click\(\)\}/);
   assert.match(uploader, /aspect-\[9\/16\]/);
@@ -74,19 +94,16 @@ test("los botones de Chispas, material y curso son compactos, uniformes y usan u
   assert.doesNotMatch(uploader, /bg-red-500\/10/);
 });
 
-test("Creator usa logo oficial y colores de marca para publicar Chispas y crear cursos", () => {
+test("Creator mantiene los botones de Chispas y curso con su signo más y colores de marca", () => {
+  assert.match(uploader, /<Plus className="size-5 shrink-0"/);
+  assert.match(channelContentManager, /<Plus className="size-5 shrink-0"/);
+  assert.match(studio, /<Plus className="size-5 shrink-0"/);
   assert.match(uploader, /bg-\[#176b38\]/);
-  assert.match(uploader, /\/images\/creator\/video-icon\.webp/);
-  assert.match(channelContentManager, /\/images\/creator\/video-icon\.webp/);
-  assert.match(studio, /\/images\/creator\/video-icon\.webp/);
-  assert.match(uploadProgressComponent, /\/images\/creator\/video-icon\.webp/);
-  assert.doesNotMatch(uploader, /peakscore-navbar-logo\.png/);
-  assert.doesNotMatch(channelContentManager, /peakscore-navbar-logo\.png/);
-  assert.doesNotMatch(studio, /peakscore-navbar-logo\.png/);
-
   assert.match(channelContentManager, /bg-\[#542b83\]/);
-  assert.match(channelContentManager, /peakscore-navbar-logo\.png/);
   assert.match(studio, /bg-\[#542b83\]/);
+  assert.doesNotMatch(uploader, /video-icon\.webp|peakscore-navbar-logo\.png/);
+  assert.doesNotMatch(channelContentManager, /video-icon\.webp|peakscore-navbar-logo\.png/);
+  assert.doesNotMatch(studio, /video-icon\.webp|peakscore-navbar-logo\.png/);
 });
 
 test("el formulario de video no muestra el texto genérico de arrastrar y soltar", () => {

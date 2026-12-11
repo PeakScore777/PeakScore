@@ -6,6 +6,7 @@ const read = (path) => readFileSync(new URL(path, import.meta.url), "utf8");
 const profile = read("../components/creator/CreatorTeacherProfile.tsx");
 const publicChannelStats = read("../components/creator/PublicCreatorChannelStats.tsx");
 const channelReactionBroadcastMigration = read("../supabase/migrations/20261210220443_creator_broadcast_topics_by_component.sql");
+const commentReactionSplitMigration = read("../supabase/migrations/20261211233000_creator_realtime_metrics_and_comment_event_split.sql");
 const channel = read("../components/creator/CreatorChannelPage.tsx");
 const creatorContentComments = read("../components/aprender/CreatorContentComments.tsx");
 const publishedCreatorContent = read("../components/aprender/PublishedCreatorContent.tsx");
@@ -603,6 +604,10 @@ test("los contadores de likes del canal permanecen visibles cuando el total dism
 
   assert.ok(publicChannelStats.includes('event: "channel_stats_updated"'));
   assert.ok(publicChannelStats.includes('likes: Math.max(0, Number(row.likes ?? 0))'));
+  assert.ok(publicChannelStats.includes("views: number"));
+  assert.ok(publicChannelStats.includes("stats.views"));
+  assert.ok(commentReactionSplitMigration.includes("comment_reactions_updated"));
+  assert.ok(commentReactionSplitMigration.includes("creator-content-comments:"));
   assert.ok(channelReactionBroadcastMigration.includes("tg_table_name = 'creator_content_reactions'"));
   assert.ok(channelReactionBroadcastMigration.includes("'channel_stats_updated', 'creator-channel:' || v_creator_id::text, true"));
 });

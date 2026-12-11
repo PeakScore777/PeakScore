@@ -714,9 +714,11 @@ test("al cerrar el asistente tras publicar se refresca de inmediato el listado d
 
 
 test("los materiales Premium usan miniatura PDF borrosa, borde Chroma y PREMIUM centrado", () => {
-  assert.ok(videos.includes("createCreatorPdfPagePreviewFile(selectedFile)"));
-  assert.ok(videos.includes("createBlurredPremiumThumbnail(pagePreview)"));
+  assert.ok(wizard.includes("createCreatorPdfPagePreviewFile(selectedFile)"));
+  assert.ok(wizard.includes("createBlurredPremiumThumbnail(pagePreview)"));
   assert.ok(videos.includes('.getPublicUrl(row.premium_preview_path).data.publicUrl'));
+  assert.ok(videos.includes("previewIsBlurred: Boolean(!managementMode && row.premium_preview_path)"));
+  assert.ok(videos.includes("isPremium && item.previewIsBlurred"));
   assert.ok(videos.includes('isPremium ? "scale-[1.08] blur-[7px] brightness-[.72]"'));
   assert.ok(videos.includes("ps-creator-premium-card-frame border-transparent"));
   assert.ok(videos.includes("ps-creator-premium-chroma ps-creator-premium-card-word"));

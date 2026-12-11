@@ -328,7 +328,13 @@ export default function CreatorChispasUploader({ onCreated }: { onCreated?: () =
           throw new Error("El video comprimido supera el límite de Creator.");
         }
         setStage("Generando portada");
-        const poster = await createPoster(compressed.file);
+        let poster: File;
+        try {
+          poster = await createPoster(compressed.file);
+        } catch (posterError) {
+          await compressed.cleanup().catch(() => undefined);
+          throw posterError;
+        }
         preparedFilesRef.current = { video: compressed.file, poster, cleanup: compressed.cleanup };
 
         const contentId = crypto.randomUUID();

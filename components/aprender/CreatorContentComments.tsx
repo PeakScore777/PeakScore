@@ -960,7 +960,7 @@ export default function CreatorContentComments({
                             <span className="creator-comment-reaction-icon">
                               <ThumbsUp className={"h-4 w-4 transition-[fill,stroke] duration-75 " + (likeActive ? "fill-[#111111] stroke-[#111111]" : "fill-transparent stroke-[#666666]")} strokeWidth={1.8} />
                             </span>
-                            <span key={"edit-comment-like-count-" + stats.likes} className="creator-count-arrive tabular-nums">{stats.likes}</span>
+                            <span key={"edit-comment-like-count-" + stats.likes} className="tabular-nums">{stats.likes}</span>
                           </button>
                           <button
                             type="button"
@@ -972,7 +972,7 @@ export default function CreatorContentComments({
                             <span className="creator-comment-reaction-icon">
                               <ThumbsDown className={"h-4 w-4 transition-[fill,stroke] duration-75 " + (dislikeActive ? "fill-[#111111] stroke-[#111111]" : "fill-transparent stroke-[#666666]")} strokeWidth={1.8} />
                             </span>
-                            <span key={"edit-comment-dislike-count-" + stats.dislikes} className="creator-count-arrive tabular-nums">{stats.dislikes}</span>
+                            <span key={"edit-comment-dislike-count-" + stats.dislikes} className="tabular-nums">{stats.dislikes}</span>
                           </button>
                         </>
                       )}
@@ -1052,7 +1052,7 @@ export default function CreatorContentComments({
                                           strokeWidth={1.8}
                                         />
                                       </span>
-                                      <span key={"comment-like-count-" + stats.likes} className="creator-count-arrive tabular-nums">{stats.likes}</span>
+                                      <span key={"comment-like-count-" + stats.likes} className="tabular-nums">{stats.likes}</span>
                                     </button>
                                     <button type="button" onClick={() => toggleCommentReaction(comment.id, "dislike")}
                                       aria-label="No me gusta este comentario" aria-pressed={dislikeActive}
@@ -1064,7 +1064,7 @@ export default function CreatorContentComments({
                                           strokeWidth={1.8}
                                         />
                                       </span>
-                                      <span key={"comment-dislike-count-" + stats.dislikes} className="creator-count-arrive tabular-nums">{stats.dislikes}</span>
+                                      <span key={"comment-dislike-count-" + stats.dislikes} className="tabular-nums">{stats.dislikes}</span>
                                     </button>
                                     {!atMaxDepth && (
                                       <button type="button" onClick={() => {

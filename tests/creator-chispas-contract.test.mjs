@@ -18,12 +18,13 @@ const engagementMigration = read("../supabase/migrations/20261211153016_creator_
 const genericSubmitGuardMigration = read("../supabase/migrations/20261211153157_creator_content_generic_submit_disallow_short_bypass.sql");
 const explorer = read("../app/explorador/[id]/page.tsx");
 
-test("el modal de Chispas evita validación nativa y mantiene el límite de descripción", () => {
+test("el modal de Chispas mantiene el límite de descripción y elimina los textos redundantes", () => {
   assert.match(uploader, /maxLength=\{250\}/);
-  assert.match(uploader, /Math\.min\(event\.currentTarget\.scrollHeight, 208\)/);
+  assert.match(uploader, /Math\.min\(event\.currentTarget\.scrollHeight,\s*208\)/);
   assert.doesNotMatch(uploader, /required|minLength=/);
   assert.match(uploader, /SUBJECTS\.filter\(\(item\) => item !== subject\)/);
-  assert.match(uploader, /<p className="text-xs leading-6 text-white">/);
+  assert.doesNotMatch(uploader, /Información que verán los estudiantes|Usaremos un fotograma del video|Portada pendiente|Selecciona un video para generar una portada automáticamente|La vista previa representa/);
+  assert.match(uploader, /Editar portada/);
 });
 
 test("el publicador de Chispas muestra archivo, portada automática y reproductor sin textos auxiliares", () => {

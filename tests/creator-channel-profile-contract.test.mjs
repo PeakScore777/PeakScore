@@ -8,6 +8,7 @@ const publicChannelStats = read("../components/creator/PublicCreatorChannelStats
 const channelReactionBroadcastMigration = read("../supabase/migrations/20261210220443_creator_broadcast_topics_by_component.sql");
 const channel = read("../components/creator/CreatorChannelPage.tsx");
 const creatorContentComments = read("../components/aprender/CreatorContentComments.tsx");
+const publishedCreatorContent = read("../components/aprender/PublishedCreatorContent.tsx");
 const videos = read("../components/creator/CreatorChannelVideos.tsx");
 const materialLibrary = read("../components/creator/CreatorChannelMaterialLibrary.tsx");
 const pdfThumbnail = read("../components/creator/CreatorPdfThumbnail.tsx");
@@ -604,4 +605,24 @@ test("eliminar cualquier comentario usa el diálogo de PeakScore y nunca el conf
   assert.ok(creatorContentComments.includes("No podrás recuperarlo después"));
   assert.ok(creatorContentComments.includes("onClick={() => void confirmDeleteComment()}"));
   assert.ok(creatorContentComments.includes('.eq("user_id", userId)'));
+});
+
+
+test("la valoración solo se abre cuando el servidor confirma una sesión completada", () => {
+  const endedHandlerStart = publishedCreatorContent.indexOf("onEnded={async (positionSeconds, durationSeconds) => {");
+  const endedHandlerEnd = publishedCreatorContent.indexOf("\n                    }}", endedHandlerStart);
+  assert.ok(endedHandlerStart >= 0);
+  assert.ok(endedHandlerEnd > endedHandlerStart);
+
+  const endedHandler = publishedCreatorContent.slice(endedHandlerStart, endedHandlerEnd);
+  const missingSessionGuard = endedHandler.indexOf("if (!ratingSessionId)");
+  const completionGuard = endedHandler.indexOf("if (error || !result.eligible)");
+  const openReview = endedHandler.indexOf("setClassReviewOpen(true)");
+
+  assert.ok(missingSessionGuard >= 0);
+  assert.ok(completionGuard > missingSessionGuard);
+  assert.ok(openReview > completionGuard);
+  assert.ok(endedHandler.includes("closeClassReview();\\n                        return;"));
+  assert.ok(endedHandler.includes("setClassReviewSessionId("));
+  assert.ok(!endedHandler.includes("setClassReviewSessionId(ratingSessionId);"));
 });

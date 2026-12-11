@@ -646,6 +646,9 @@ test("el alta de cursos limita la descripción a 1000 caracteres y usa un scroll
   assert.ok(wizard.includes("maxLength={1000}"));
   assert.ok(wizard.includes("{description.length}/1000"));
   assert.ok(wizard.includes("creator-course-description-scrollbar"));
+  assert.ok(wizard.includes('import { ModularCubeLoader } from "@/components/loading-ui/modular-cube-loader"'));
+  assert.match(wizard, /isGeneratingFrames \? \([\s\S]*?<ModularCubeLoader \/>/);
+  assert.match(wizard, /scale-\[0\.42\][\s\S]*?<ModularCubeLoader \/>/);
   assert.ok(wizard.includes('text-[#f5f5f5]">Archivo optimizado'));
   assert.ok(globalStyles.includes(".creator-course-description-scrollbar"));
   assert.ok(globalStyles.includes("scrollbar-color: #858585 transparent"));

@@ -87,7 +87,7 @@ function waitForVideoEvent(video: HTMLVideoElement, eventName: string, timeoutMs
   });
 }
 
-async function inspectVerticalVideo(file: File) {
+async function inspectVerticalVideo(file: File): Promise<number> {
   if (!["video/mp4", "video/webm"].includes(file.type)) {
     throw new Error("Usa un video MP4 o WebM.");
   }
@@ -110,6 +110,7 @@ async function inspectVerticalVideo(file: File) {
     if (!video.videoWidth || !video.videoHeight || video.videoHeight < video.videoWidth * 1.03) {
       throw new Error("El video debe ser vertical (formato 9:16 o similar).");
     }
+    return video.duration;
   } finally {
     video.pause();
     video.removeAttribute("src");
@@ -174,32 +175,13 @@ export default function CreatorChispasUploader({ onCreated }: { onCreated?: () =
   const pendingThumbnailAssetRef = useRef<PendingAsset | null>(null);
   const busyRef = useRef(false);
   const preparedFilesRef = useRef<{ video: File; poster: File; cleanup: () => Promise<void> } | null>(null);
+  const previewUrlRef = useRef<string | null>(null);
+  const selectionRevisionRef = useRef(0);
 
-  useEffect(() => {
-    if (!file) {
-      setPreviewUrl(null);
-      setVideoDuration(null);
-      return;
-    }
-    const url = URL.createObjectURL(file);
-    setPreviewUrl(url);
-    let cancelled = false;
-    const video = document.createElement("video");
-    video.preload = "metadata";
-    video.onloadedmetadata = () => {
-      if (!cancelled && Number.isFinite(video.duration)) setVideoDuration(video.duration);
-      URL.revokeObjectURL(url);
-    };
-    video.onerror = () => URL.revokeObjectURL(url);
-    video.src = url;
-    return () => {
-      cancelled = true;
-      video.onloadedmetadata = null;
-      video.onerror = null;
-      video.removeAttribute("src");
-      URL.revokeObjectURL(url);
-    };
-  }, [file]);
+  useEffect(() => () => {
+    if (previewUrlRef.current) URL.revokeObjectURL(previewUrlRef.current);
+    previewUrlRef.current = null;
+  }, []);
 
   useEffect(() => {
     if (!open) return;
@@ -211,6 +193,11 @@ export default function CreatorChispasUploader({ onCreated }: { onCreated?: () =
   }, [open]);
 
   function resetForm() {
+    selectionRevisionRef.current += 1;
+    if (previewUrlRef.current) URL.revokeObjectURL(previewUrlRef.current);
+    previewUrlRef.current = null;
+    setPreviewUrl(null);
+    setVideoDuration(null);
     setFile(null);
     setTitle("");
     setDescription("");
@@ -231,9 +218,21 @@ export default function CreatorChispasUploader({ onCreated }: { onCreated?: () =
     event.target.value = "";
     if (!selected) return;
     setError("");
+    const revision = ++selectionRevisionRef.current;
     void inspectVerticalVideo(selected)
-      .then(() => setFile(selected))
-      .catch((inspectionError) => setError(inspectionError instanceof Error ? inspectionError.message : "No se pudo validar el video."));
+      .then((duration) => {
+        if (revision !== selectionRevisionRef.current) return;
+        const nextPreviewUrl = URL.createObjectURL(selected);
+        if (previewUrlRef.current) URL.revokeObjectURL(previewUrlRef.current);
+        previewUrlRef.current = nextPreviewUrl;
+        setPreviewUrl(nextPreviewUrl);
+        setVideoDuration(duration);
+        setFile(selected);
+      })
+      .catch((inspectionError) => {
+        if (revision !== selectionRevisionRef.current) return;
+        setError(inspectionError instanceof Error ? inspectionError.message : "No se pudo validar el video.");
+      });
   }
 
   async function uploadAsset(args: {

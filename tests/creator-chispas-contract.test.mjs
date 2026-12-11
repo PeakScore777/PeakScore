@@ -11,6 +11,7 @@ const channelRail = read("../components/creator/ChispasChannelRail.tsx");
 const studio = read("../components/creator/CreatorStudioHome.tsx");
 const migration = read("../supabase/migrations/20261211103000_creator_chispas_short_video_feed.sql");
 const engagementMigration = read("../supabase/migrations/20261211104500_creator_chispas_bulk_engagement.sql");
+const genericSubmitGuardMigration = read("../supabase/migrations/20261211110000_creator_content_generic_submit_disallow_short_bypass.sql");
 const explorer = read("../app/explorador/[id]/page.tsx");
 
 test("Creator publica Chispas verticales usando compresión y subida reanudable existentes", () => {
@@ -30,6 +31,7 @@ test("Creator publica Chispas verticales usando compresión y subida reanudable 
 
 test("las Chispas permanecen ocultas hasta revisión y solo son públicas cuando se aprueban", () => {
   assert.match(migration, /publication_status = 'pending_review'/);
+  assert.match(genericSubmitGuardMigration, /if v_content\.is_short then[\s\S]*?creator_short_requires_review_flow/);
   assert.match(migration, /access_type = 'free'/);
   assert.match(migration, /visibility = 'public'/);
   assert.match(migration, /creator_short_video_saves enable row level security/);

@@ -77,6 +77,7 @@ test("el feed vertical reproduce, navega por gestos y teclado y conecta interacc
   assert.match(feed, /ArrowUp/);
   assert.match(feed, /autoPlay=\{active && !paused\}/);
   assert.match(feed, /preload=\{active \? "auto"/);
+  assert.match(feed, /index === activeIndex \+ 1 \? "metadata" : "none"/);
   assert.match(feed, /start_creator_content_view_session/);
   assert.match(feed, /heartbeat_creator_content_view_session/);
   assert.match(feed, /creator_content_reactions/);

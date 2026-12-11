@@ -1,8 +1,9 @@
 "use client";
 
 import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from "react";
+import Image from "next/image";
 import * as tus from "tus-js-client";
-import { Bookmark, CheckCircle2, ChevronDown, Heart, LoaderCircle, MessageCircle, Plus, RefreshCw, Share2, Upload, Video, X } from "lucide-react";
+import { Bookmark, CheckCircle2, ChevronDown, Heart, LoaderCircle, MessageCircle, Plus, Share2, Upload, X } from "lucide-react";
 import CreatorUploadProgress from "./CreatorUploadProgress";
 import { supabase } from "@/lib/supabase/browser";
 import {
@@ -14,21 +15,6 @@ import {
 const SUBJECTS = ["Matemáticas", "Lectura Crítica", "Ciencias Naturales", "Sociales y Ciudadanas", "Inglés"] as const;
 const POSTER_LIMIT_BYTES = 2 * 1024 * 1024;
 const SHORT_DURATION_SECONDS = 90;
-type VideoMetadata = { duration: number; width: number; height: number };
-function formatFileSize(bytes: number) {
-  return bytes < 1024 * 1024 ? (bytes / 1024).toFixed(0) + " KB" : (bytes / (1024 * 1024)).toFixed(2) + " MB";
-}
-function formatVideoDuration(seconds: number) {
-  return Math.floor(seconds / 60) + ":" + String(Math.floor(seconds % 60)).padStart(2, "0");
-}
-function resolutionLabel(height: number) {
-  if (height >= 2160) return "4K";
-  if (height >= 1440) return "1440p";
-  if (height >= 1080) return "1080p";
-  if (height >= 720) return "720p";
-  return "SD";
-}
-
 type UploadKind = "course_video" | "thumbnail";
 type PendingAsset = { id: string; path: string; fileSize: number; mimeType: string; filename: string };
 
@@ -102,7 +88,7 @@ function waitForVideoEvent(video: HTMLVideoElement, eventName: string, timeoutMs
   });
 }
 
-async function inspectVerticalVideo(file: File): Promise<VideoMetadata> {
+async function inspectVerticalVideo(file: File): Promise<void> {
   if (!["video/mp4", "video/webm"].includes(file.type)) {
     throw new Error("Usa un video MP4 o WebM.");
   }
@@ -125,7 +111,6 @@ async function inspectVerticalVideo(file: File): Promise<VideoMetadata> {
     if (!video.videoWidth || !video.videoHeight || video.videoHeight < video.videoWidth * 1.03) {
       throw new Error("El video debe ser vertical (formato 9:16 o similar).");
     }
-    return { duration: video.duration, width: video.videoWidth, height: video.videoHeight };
   } finally {
     video.pause();
     video.removeAttribute("src");
@@ -184,7 +169,6 @@ export default function CreatorChispasUploader({ onCreated }: { onCreated?: () =
   const [success, setSuccess] = useState(false);
   const [draftCreated, setDraftCreated] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [videoMetadata, setVideoMetadata] = useState<VideoMetadata | null>(null);
   const [preparingFile, setPreparingFile] = useState(false);
   const [posterFile, setPosterFile] = useState<File | null>(null);
   const [posterPreviewUrl, setPosterPreviewUrl] = useState<string | null>(null);
@@ -244,7 +228,6 @@ export default function CreatorChispasUploader({ onCreated }: { onCreated?: () =
     setPosterPreviewUrl(null);
     setPosterFile(null);
     setPreparingFile(false);
-    setVideoMetadata(null);
     setFile(null);
     setTitle("");
     setDescription("");
@@ -268,7 +251,6 @@ export default function CreatorChispasUploader({ onCreated }: { onCreated?: () =
     setError("");
     setPreparingFile(true);
     setFile(null);
-    setVideoMetadata(null);
     setPreviewUrl(null);
     if (previewUrlRef.current) URL.revokeObjectURL(previewUrlRef.current);
     previewUrlRef.current = null;
@@ -279,12 +261,11 @@ export default function CreatorChispasUploader({ onCreated }: { onCreated?: () =
     const revision = ++selectionRevisionRef.current;
     void (async () => {
       try {
-        const metadata = await inspectVerticalVideo(selected);
+        await inspectVerticalVideo(selected);
         if (revision !== selectionRevisionRef.current) return;
         const nextPreviewUrl = URL.createObjectURL(selected);
         previewUrlRef.current = nextPreviewUrl;
         setPreviewUrl(nextPreviewUrl);
-        setVideoMetadata(metadata);
         setFile(selected);
         try {
           const generatedPoster = await createPoster(selected);
@@ -545,9 +526,9 @@ export default function CreatorChispasUploader({ onCreated }: { onCreated?: () =
       </button>
 
       {open && (
-        <div className="fixed inset-0 z-[10080] flex items-center justify-center overflow-y-auto bg-black/85 px-3 py-5 backdrop-blur-sm" onMouseDown={(event) => { if (event.target === event.currentTarget && !busy) setOpen(false); }}>
-          <section role="dialog" aria-modal="true" aria-labelledby="creator-chispa-title" className="my-auto w-full max-w-3xl overflow-hidden rounded-2xl border border-white/15 bg-[#0b0b0b] text-white shadow-[0_28px_90px_rgba(0,0,0,.7)]">
-            <header className="flex items-center justify-between border-b border-white/10 px-5 py-4">
+        <div className="fixed inset-0 z-[10080] flex items-center justify-center overflow-hidden bg-black/85 px-3 py-4 backdrop-blur-sm" onMouseDown={(event) => { if (event.target === event.currentTarget && !busy) setOpen(false); }}>
+          <section role="dialog" aria-modal="true" aria-labelledby="creator-chispa-title" className="my-auto flex max-h-[calc(100dvh-2rem)] w-full max-w-3xl flex-col overflow-hidden rounded-2xl border border-white/15 bg-[#0b0b0b] text-white shadow-[0_28px_90px_rgba(0,0,0,.7)]">
+            <header className="flex shrink-0 items-center justify-between border-b border-white/10 px-5 py-4">
               <h2 id="creator-chispa-title" className="text-lg font-black">Publicar una Chispa</h2>
               <button type="button" disabled={busy || draftCreated} onClick={() => setOpen(false)} aria-label="Cerrar" className="inline-flex size-9 items-center justify-center rounded-full text-white/70 transition hover:bg-white/10 disabled:opacity-40"><X className="size-5"/></button>
             </header>
@@ -559,32 +540,9 @@ export default function CreatorChispasUploader({ onCreated }: { onCreated?: () =
                 <button type="button" onClick={() => { setOpen(false); resetForm(); }} className="mt-6 rounded-full bg-white px-6 py-2.5 text-sm font-bold text-black">Listo</button>
               </div>
             ) : (
-              <form onSubmit={(event) => void submit(event)} className="min-h-0 flex-1 space-y-5 overflow-y-auto px-5 py-5">
+              <form onSubmit={(event) => void submit(event)} className="min-h-0 flex-1 space-y-5 overflow-y-auto overscroll-contain px-5 py-5">
                 <input ref={fileInputRef} type="file" accept="video/mp4,video/webm,.mp4,.webm" onChange={chooseFile} className="sr-only"/>
                 <input ref={posterInputRef} type="file" accept="image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp" onChange={choosePoster} className="sr-only"/>
-
-                <section className="rounded-xl border border-white/10 bg-[#111111] p-4">
-                  <div className="flex flex-wrap items-center justify-between gap-4">
-                    <div className="flex min-w-0 items-center gap-3">
-                      <div className="grid size-11 shrink-0 place-items-center rounded-xl border border-white/10 bg-white/[.04] text-white/65">
-                        <Video className="size-5" strokeWidth={1.7}/>
-                      </div>
-                      <div className="min-w-0">
-                        <p className="text-[11px] font-semibold uppercase tracking-[.12em] text-white/45">Archivo de video</p>
-                        <p className="mt-1 truncate text-sm font-semibold text-white">{file?.name ?? (preparingFile ? "Preparando archivo..." : "Ningún video seleccionado")}</p>
-                        {file && videoMetadata && <p className="mt-1 text-[11px] text-white/45">{resolutionLabel(videoMetadata.height)} · {videoMetadata.width} × {videoMetadata.height} · {formatFileSize(file.size)} · {formatVideoDuration(videoMetadata.duration)}</p>}
-                      </div>
-                    </div>
-                    <button type="button" onClick={() => fileInputRef.current?.click()} disabled={busy || draftCreated || preparingFile} className="inline-flex h-9 shrink-0 items-center gap-2 rounded-lg border border-white/15 bg-white/[.045] px-3.5 text-xs font-semibold text-white/85 transition hover:border-white/35 hover:bg-white/[.08] disabled:opacity-40">
-                      {file ? <RefreshCw className="size-3.5"/> : <Plus className="size-4"/>}
-                      {preparingFile ? "Preparando..." : file ? "Reemplazar" : "Seleccionar video"}
-                    </button>
-                  </div>
-                  <div className="mt-3 h-[3px] overflow-hidden rounded-full bg-white/[.07]">
-                    <div className={"h-full rounded-full transition-[width] duration-500 " + (file ? "w-full bg-[#61b77a]" : preparingFile ? "w-2/3 animate-pulse bg-white/50" : "w-0")}/>
-                  </div>
-                  <p className="mt-2 text-[10px] text-white/45">{file ? "Archivo listo para preparar y subir a PeakScore." : "Selecciona un video vertical MP4 o WebM para comenzar."}</p>
-                </section>
 
                 <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_270px]">
                   <div className="min-w-0 space-y-5">
@@ -619,22 +577,25 @@ export default function CreatorChispasUploader({ onCreated }: { onCreated?: () =
                       </div>
                     </section>
 
-                    <section className="rounded-xl border border-white/10 bg-[#101010] p-4">
-                      <h3 className="text-xs font-bold text-white">Ajustes de publicación</h3>
-                      <div className="mt-3 grid gap-3 sm:grid-cols-3">
-                        <div><p className="text-[10px] uppercase tracking-[.1em] text-white/40">Visibilidad</p><p className="mt-1 text-xs font-semibold text-white">Pública</p></div>
-                        <div><p className="text-[10px] uppercase tracking-[.1em] text-white/40">Acceso</p><p className="mt-1 text-xs font-semibold text-white">Gratuito</p></div>
-                        <div><p className="text-[10px] uppercase tracking-[.1em] text-white/40">Publicación</p><p className="mt-1 text-xs font-semibold text-white">Tras revisión</p></div>
-                      </div>
-                      <p className="mt-3 border-t border-white/[.07] pt-3 text-[10px] leading-5 text-white/45">Las Chispas son gratuitas y públicas. El video se mantiene fuera del feed hasta completar la revisión.</p>
-                    </section>
                   </div>
 
                   <aside className="min-w-0">
                     <div className="sticky top-0">
                       <div className="relative mx-auto aspect-[9/16] w-full max-w-[230px] overflow-hidden rounded-[28px] border-[5px] border-[#292929] bg-black shadow-[0_18px_50px_rgba(0,0,0,.35)]">
-                        {previewUrl ? <video src={previewUrl} className="h-full w-full object-cover" muted playsInline autoPlay loop preload="metadata"/> : <div className="absolute inset-0 bg-[#101010]"/>}
-                        <div className="pointer-events-none absolute inset-x-3 top-3 flex items-center justify-between text-[9px] font-bold text-white [text-shadow:0_1px_5px_rgba(0,0,0,.8)]"><span>PeakScore</span><span>Chispas</span></div>
+                        {previewUrl ? (
+                          <video src={previewUrl} className="h-full w-full object-cover" muted playsInline autoPlay loop preload="metadata"/>
+                        ) : (
+                          <button
+                            type="button"
+                            aria-label="Seleccionar video"
+                            disabled={busy || draftCreated || preparingFile}
+                            onClick={() => fileInputRef.current?.click()}
+                            className="absolute inset-0 flex items-center justify-center bg-[#101010] text-white/60 transition hover:bg-[#151515] hover:text-white disabled:cursor-not-allowed"
+                          >
+                            {preparingFile ? <LoaderCircle className="size-7 animate-spin"/> : <Plus className="size-8" strokeWidth={1.6}/>}
+                          </button>
+                        )}
+                        <div className="pointer-events-none absolute inset-x-3 top-3 flex items-center justify-between text-[9px] font-bold text-white [text-shadow:0_1px_5px_rgba(0,0,0,.8)]"><Image src="/images/branding/peakscore-navbar-logo.png" alt="PeakScore" width={24} height={24} unoptimized className="size-6 object-contain"/><span>Chispas</span></div>
                         <div className="pointer-events-none absolute bottom-4 left-3 right-10 space-y-1 text-white [text-shadow:0_1px_5px_rgba(0,0,0,.9)]"><p className="text-[10px] font-bold">{title.trim()||"Título de tu Chispa"}</p><p className="line-clamp-2 text-[9px] text-white/85">{description.trim()||subject}</p></div>
                         <div className="pointer-events-none absolute bottom-5 right-2 flex flex-col items-center gap-3 text-white drop-shadow"><Heart className="size-4"/><MessageCircle className="size-4"/><Bookmark className="size-4"/><Share2 className="size-4"/></div>
                       </div>

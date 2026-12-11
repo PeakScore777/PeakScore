@@ -27,19 +27,20 @@ test("el modal de Chispas mantiene el límite de descripción y elimina los text
   assert.match(uploader, /Editar portada/);
 });
 
-test("el publicador de Chispas muestra archivo, portada automática y reproductor sin textos auxiliares", () => {
-  assert.match(uploader, /Archivo de video/);
-  assert.match(uploader, /Archivo listo para preparar y subir a PeakScore/);
-  assert.match(uploader, /Reemplazar/);
-  assert.match(uploader, /resolutionLabel\(videoMetadata\.height\)/);
+test("el publicador de Chispas elimina la tarjeta de archivo y los ajustes y deja el preview como selector", () => {
+  assert.doesNotMatch(uploader, /Archivo de video|Ningún video seleccionado|Selecciona un video vertical MP4 o WebM para comenzar|Archivo listo para preparar y subir a PeakScore/);
+  assert.doesNotMatch(uploader, /Ajustes de publicación|Visibilidad|Acceso|Tras revisión|Las Chispas son gratuitas y públicas/);
+  assert.match(uploader, /aria-label="Seleccionar video"/);
+  assert.match(uploader, /onClick=\{\(\) => fileInputRef\.current\?\.click\(\)\}/);
+  assert.match(uploader, /src="\/images\/branding\/peakscore-navbar-logo\.png"/);
   assert.match(uploader, /Editar portada/);
   assert.match(uploader, /function choosePoster/);
-  assert.match(uploader, /Ajustes de publicación/);
-  assert.match(uploader, /Tras revisión/);
-  assert.doesNotMatch(uploader, /Información que verán los estudiantes|Usaremos un fotograma del video|Selecciona un video para generar una portada automáticamente|Portada pendiente|Vista previa<|Feed Chispas|La vista previa representa/);
   assert.match(uploader, /aspect-\[9\/16\]/);
   assert.match(uploader, /CreatorUploadProgress progress=\{progress\}/);
   assert.match(uploader, /const target = Math\.min\(0\.1, Math\.max\(video\.duration - 0\.01, 0\)\)/);
+  assert.match(uploader, /className="fixed inset-0[^"]*overflow-hidden/);
+  assert.match(uploader, /max-h-\[calc\(100dvh-2rem\)\][^"]*flex-col/);
+  assert.match(uploader, /min-h-0 flex-1 space-y-5 overflow-y-auto overscroll-contain/);
 });
 
 test("la portada personalizada acepta JPG PNG WebP hasta 2 MB y se usa al subir", () => {

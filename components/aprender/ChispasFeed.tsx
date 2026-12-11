@@ -80,8 +80,66 @@ export default function ChispasFeed({ items, initialVideoId }: FeedProps) {
   const videoRefs = useRef<Map<string, HTMLVideoElement>>(new Map());
   const activeIndexRef = useRef(0);
   const actionQueueRef = useRef<Map<string, Promise<void>>>(new Map());
+  const viewSessionByIdRef = useRef<Map<string, string>>(new Map());
+  const viewSessionStartRef = useRef<Map<string, Promise<string | null>>>(new Map());
+  const viewHeartbeatAtRef = useRef<Map<string, number>>(new Map());
+  const [viewCounts, setViewCounts] = useState<Map<string, number>>(
+    () => new Map(orderedItems.map((item) => [item.id, item.views])),
+  );
+  const [playbackProgress, setPlaybackProgress] = useState<Map<string, number>>(new Map());
 
   const activeItem = orderedItems[activeIndex] ?? orderedItems[0];
+  const startViewSession = useCallback(async (item: ChispaFeedItem) => {
+    if (item.isOwnContent || viewSessionByIdRef.current.has(item.id)) return viewSessionByIdRef.current.get(item.id) ?? null;
+    const pending = viewSessionStartRef.current.get(item.id);
+    if (pending) return pending;
+    const request = (async () => {
+      const { data, error: startError } = await supabase.rpc("start_creator_content_view_session", {
+        p_content_id: item.id,
+      });
+      if (startError) return null;
+      if (typeof data === "string" && data.length > 0) {
+        viewSessionByIdRef.current.set(item.id, data);
+        viewHeartbeatAtRef.current.set(item.id, Date.now());
+        return data;
+      }
+      return null;
+    })();
+    viewSessionStartRef.current.set(item.id, request);
+    try {
+      return await request;
+    } finally {
+      viewSessionStartRef.current.delete(item.id);
+    }
+  }, []);
+
+  const recordViewProgress = useCallback(async (item: ChispaFeedItem, positionSeconds: number) => {
+    if (item.isOwnContent || !Number.isFinite(positionSeconds)) return;
+    const lastHeartbeat = viewHeartbeatAtRef.current.get(item.id) ?? 0;
+    if (Date.now() - lastHeartbeat < 9000) return;
+    const sessionId = viewSessionByIdRef.current.get(item.id) ?? await startViewSession(item);
+    if (!sessionId) return;
+    viewHeartbeatAtRef.current.set(item.id, Date.now());
+    const { data, error: heartbeatError } = await supabase.rpc("heartbeat_creator_content_view_session", {
+      p_session_id: sessionId,
+      p_position_seconds: Math.max(0, Math.min(86400, positionSeconds)),
+    });
+    if (heartbeatError) return;
+    const result = data && typeof data === "object" ? data as { view_count?: number; expired?: boolean } : {};
+    if (result.expired) {
+      viewSessionByIdRef.current.delete(item.id);
+      viewHeartbeatAtRef.current.delete(item.id);
+      return;
+    }
+    if (typeof result.view_count === "number" && Number.isFinite(result.view_count)) {
+      setViewCounts((current) => {
+        const next = new Map(current);
+        next.set(item.id, result.view_count!);
+        return next;
+      });
+    }
+  }, [startViewSession]);
+
 
   const setVideoRef = useCallback((id: string, element: HTMLVideoElement | null) => {
     if (element) videoRefs.current.set(id, element);
@@ -343,10 +401,10 @@ export default function ChispasFeed({ items, initialVideoId }: FeedProps) {
                     </div>
                     <h2 className="mt-3 line-clamp-2 text-sm font-black leading-5 text-white sm:text-base">{item.title}</h2>
                     <p className="mt-1 line-clamp-3 whitespace-pre-wrap text-xs leading-5 text-white/80">{item.description}</p>
-                    <p className="mt-2 text-[10px] font-semibold text-white/65">{item.subject} · {formatCount(item.views)} vistas</p>
+                    <p className="mt-2 text-[10px] font-semibold text-white/65">{item.subject} · {formatCount(viewCounts.get(item.id) ?? item.views)} vistas</p>
                   </div>
                   <div className="absolute inset-x-0 bottom-0 z-20 h-[2px] bg-white/20">
-                    <div className="h-full w-0 bg-white/90" key={item.id}/>
+                    <div className="h-full bg-white/90 transition-[width] duration-150" key={item.id} style={{ width: (playbackProgress.get(item.id) ?? 0) + "%" }}/>
                   </div>
                   <button type="button" onClick={() => setMuted((value) => !value)} aria-label={muted ? "Activar sonido" : "Silenciar"} className="absolute right-3 top-3 z-10 inline-flex size-9 items-center justify-center rounded-full bg-black/55 text-white backdrop-blur hover:bg-black/75">
                     {muted ? <VolumeX className="size-4"/> : <Volume2 className="size-4"/>}

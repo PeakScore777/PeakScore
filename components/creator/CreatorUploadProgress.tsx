@@ -6,7 +6,7 @@ type Props = {
   progress: number;
   stage: string;
   fileName?: string | null;
-  tone?: "green" | "violet";
+  tone?: "green" | "violet" | "neutral";
 };
 
 export default function CreatorUploadProgress({
@@ -18,7 +18,7 @@ export default function CreatorUploadProgress({
   const percentage = Math.max(0, Math.min(100, Math.round(progress)));
   const circumference = 2 * Math.PI * 18;
   const offset = circumference - (percentage / 100) * circumference;
-  const accent = tone === "violet" ? "#b18ae8" : "#75c884";
+  const accent = tone === "violet" ? "#b18ae8" : tone === "green" ? "#75c884" : "#d8d8d8";
 
   return (
     <div className="relative isolate overflow-hidden rounded-2xl border border-white/10 bg-[#101010] px-4 py-3.5 text-white shadow-[0_12px_36px_rgba(0,0,0,.22)]">
@@ -67,9 +67,8 @@ export default function CreatorUploadProgress({
               <span className="peakscore-upload-shimmer absolute inset-y-0 left-0 w-1/2 bg-gradient-to-r from-transparent via-white/55 to-transparent" />
             </div>
           </div>
-          <div className="mt-1.5 flex min-w-0 items-center justify-between gap-3">
-            <span className="min-w-0 truncate text-[10px] text-white/45">{fileName || "Procesando archivo de video"}</span>
-            <span className="shrink-0 text-[9px] font-semibold uppercase tracking-[.12em] text-white/35">{percentage >= 100 ? "Completado" : "En curso"}</span>
+          <div className="mt-1.5 min-w-0">
+            <span className="block min-w-0 truncate text-[10px] text-white/45">{fileName || "Procesando archivo de video"}</span>
           </div>
         </div>
       </div>

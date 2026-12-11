@@ -920,7 +920,7 @@ export default function ChispasFeed({
     destination: "whatsapp" | "tiktok" | "instagram" | "copy",
   ) => {
     const url = window.location.origin + "/chispas?video=" + encodeURIComponent(item.id) + "&returnTo=" + encodeURIComponent(returnTo);
-    const shareText = (item.title ? item.title + " — " : "") + "Mira esta Chispa en PeakScore: " + url;
+    const shareText = item.title ? item.title + " — Mira esta Chispa en PeakScore." : "Mira esta Chispa en PeakScore.";
     setShareCopied(false);
 
     if (destination === "copy") {

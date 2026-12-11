@@ -17,7 +17,7 @@ import {
 } from "lucide-react";
 import { supabase } from "@/lib/supabase/browser";
 import { ModularCubeLoader } from "@/components/loading-ui/modular-cube-loader";
-import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
+import { motion, useReducedMotion } from "framer-motion";
 
 type AnimatedNumberProps = {
   value: number;
@@ -216,6 +216,9 @@ function normalizeReactionRow(row: CommentReactionRpcRow): CommentReactionStats 
 /* From Uiverse.io by 00Kubi - https://uiverse.io/00Kubi/red-crab-76
  * MIT License, Copyright (c) marcelodolza (Marcelo Dolza), 00Kubi (Kubi)
  */
+/* From Uiverse.io by 00Kubi - https://uiverse.io/00Kubi/red-crab-76
+ * MIT License, Copyright (c) marcelodolza (Marcelo Dolza), 00Kubi (Kubi)
+ */
 function ChispaSendCommentButton({
   disabled,
   sending,
@@ -226,83 +229,36 @@ function ChispaSendCommentButton({
   sent: boolean;
 }) {
   return (
-    <motion.button
+    <button
       type="submit"
       disabled={disabled || sending || sent}
       aria-label={sent ? "Comentario enviado" : sending ? "Enviando comentario" : "Enviar comentario"}
-      whileHover={!disabled && !sending && !sent ? { y: -1, scale: 1.025 } : undefined}
-      whileTap={!disabled && !sending && !sent ? { scale: 0.97 } : undefined}
-      style={{ color: "#111111", WebkitTextFillColor: "#111111" }}
-      className="relative isolate inline-flex h-9 w-[84px] min-w-[84px] max-w-[84px] shrink-0 items-center justify-center overflow-hidden rounded-[12px] border border-[#d5d5d5] bg-gradient-to-b from-white to-[#ededed] px-2 text-[10px] font-bold leading-none text-[#111111] shadow-[0_3px_8px_rgba(0,0,0,0.25)] transition-shadow hover:shadow-[0_5px_12px_rgba(0,0,0,0.32)] disabled:cursor-not-allowed disabled:opacity-100"
+      className={"ps-chispa-send-button " + (sent ? "is-sent" : "")}
     >
-      <span aria-hidden="true" className="pointer-events-none absolute inset-[3px] rounded-[9px] bg-gradient-to-b from-white to-[#f7f7f7]" />
-      <AnimatePresence mode="wait" initial={false}>
-        {sent ? (
-          <motion.span
-            key="sent"
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            transition={{ duration: 0.12 }}
-            className="relative z-10 inline-flex items-center justify-center gap-1 whitespace-nowrap"
-            style={{ color: "#111111", WebkitTextFillColor: "#111111" }}
-          >
-            <motion.svg
-              initial={{ opacity: 1, x: 0, y: 0, rotate: 0, scale: 1 }}
-              animate={{ opacity: 0, x: 58, y: -18, rotate: 36, scale: 0.35 }}
-              transition={{ duration: 0.62, ease: "easeIn" }}
-              viewBox="0 0 24 24"
-              className="size-[14px] shrink-0"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="1.8"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              aria-hidden="true"
-            >
-              <path d="m21 3-7.2 18-3.9-7.9L2 9.2 21 3Z" />
-              <path d="M21 3 9.9 13.1" />
-            </motion.svg>
-            <motion.svg
-              initial={{ opacity: 0, scale: 0.35, rotate: -25 }}
-              animate={{ opacity: 1, scale: 1, rotate: 0 }}
-              transition={{ delay: 0.64, duration: 0.28, type: "spring", stiffness: 360, damping: 18 }}
-              viewBox="0 0 24 24"
-              className="size-[13px] shrink-0"
-              fill="none"
-              aria-hidden="true"
-            >
-              <circle cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="1.8" />
-              <path d="m7.5 12.3 3 3 6-6.2" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
-            </motion.svg>
-            <motion.span
-              initial={{ opacity: 0, y: 3 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ delay: 0.64, duration: 0.2 }}
-              style={{ color: "#111111", WebkitTextFillColor: "#111111" }}
-            >
-              ¡Enviado!
-            </motion.span>
-          </motion.span>
-        ) : (
-          <motion.span
-            key="send"
-            initial={{ opacity: 0, x: -4 }}
-            animate={{ opacity: 1, x: 0 }}
-            exit={{ opacity: 0, x: 4 }}
-            transition={{ duration: 0.16 }}
-            className="relative z-10 inline-flex items-center justify-center gap-1.5 whitespace-nowrap"
-            style={{ color: "#111111", WebkitTextFillColor: "#111111" }}
-          >
-            <svg viewBox="0 0 24 24" className="size-[14px] shrink-0" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-              <path d="m21 3-7.2 18-3.9-7.9L2 9.2 21 3Z" />
-              <path d="M21 3 9.9 13.1" />
-            </svg>
-            <span style={{ color: "#111111", WebkitTextFillColor: "#111111" }}>{sending ? "Enviando" : "Enviar"}</span>
-          </motion.span>
-        )}
-      </AnimatePresence>
-    </motion.button>
+      <span className="ps-chispa-send-outline" aria-hidden="true" />
+      <span className="ps-chispa-send-state ps-chispa-send-state--default" aria-hidden={sent}>
+        <span className="ps-chispa-send-icon">
+          <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" height="1.2em" width="1.2em" aria-hidden="true">
+            <path fill="currentColor" d="M14.2199 21.63C13.0399 21.63 11.3699 20.8 10.0499 16.83L9.32988 14.67L7.16988 13.95C3.20988 12.63 2.37988 10.96 2.37988 9.78001C2.37988 8.61001 3.20988 6.93001 7.16988 5.60001L15.6599 2.77001C17.7799 2.06001 19.5499 2.27001 20.6399 3.35001C21.7299 4.43001 21.9399 6.21001 21.2299 8.33001L18.3999 16.82C17.0699 20.8 15.3999 21.63 14.2199 21.63ZM7.63988 7.03001C4.85988 7.96001 3.86988 9.06001 3.86988 9.78001C3.86988 10.5 4.85988 11.6 7.63988 12.52L10.1599 13.36C10.3799 13.43 10.5599 13.61 10.6299 13.83L11.4699 16.35C12.3899 19.13 13.4999 20.12 14.2199 20.12C14.9399 20.12 16.0399 19.13 16.9699 16.35L19.7999 7.86001C20.3099 6.32001 20.2199 5.06001 19.5699 4.41001C18.9199 3.76001 17.6599 3.68001 16.1299 4.19001L7.63988 7.03001Z" />
+            <path fill="currentColor" d="M10.11 14.4C9.92005 14.4 9.73005 14.33 9.58005 14.18C9.29005 13.89 9.29005 13.41 9.58005 13.12L13.16 9.53C13.45 9.24 13.93 9.24 14.22 9.53C14.51 9.82 14.51 10.3 14.22 10.59L10.64 14.18C10.5 14.33 10.3 14.4 10.11 14.4Z" />
+          </svg>
+        </span>
+        <p aria-label={sending ? "Enviando" : "Enviar"}>
+          <span>E</span><span>n</span><span>v</span><span>i</span><span>a</span><span>r</span>
+        </p>
+      </span>
+      <span className="ps-chispa-send-state ps-chispa-send-state--sent" aria-hidden={!sent}>
+        <span className="ps-chispa-send-icon">
+          <svg stroke="black" strokeWidth="0.5px" width="1.2em" height="1.2em" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+            <path d="M12 22.75C6.07 22.75 1.25 17.93 1.25 12C1.25 6.07 6.07 1.25 12 1.25C17.93 1.25 22.75 6.07 22.75 12C22.75 17.93 17.93 22.75 12 22.75ZM12 2.75C6.9 2.75 2.75 6.9 2.75 12C2.75 17.1 6.9 21.25 12 21.25C17.1 21.25 21.25 17.1 21.25 12C21.25 6.9 17.1 2.75 12 2.75Z" fill="currentColor" />
+            <path d="M10.5795 15.5801C10.3795 15.5801 10.1895 15.5001 10.0495 15.3601L7.21945 12.5301C6.92945 12.2401 6.92945 11.7601 7.21945 11.4701C7.50945 11.1801 7.98945 11.1801 8.27945 8.6301L16.7795 8.6301C17.0695 8.9201 17.0695 9.4001 16.7795 9.6901L11.1095 15.3601C10.9695 15.5001 10.7795 15.5801 10.5795 15.5801Z" fill="currentColor" />
+          </svg>
+        </span>
+        <p aria-label="Enviado">
+          <span>¡</span><span>E</span><span>n</span><span>v</span><span>i</span><span>a</span><span>d</span><span>o</span><span>!</span>
+        </p>
+      </span>
+    </button>
   );
 }
 
@@ -1030,12 +986,8 @@ export default function CreatorContentComments({
               {editingId !== comment.id && (
                 theme === "dark" ? (
                   <div className="relative -top-[3px] mt-1 flex w-full items-center justify-between gap-3">
-                    <div className="flex min-w-0 items-center gap-2 text-[10px] font-medium text-white/45">
+                    <div className="ps-chispa-comment-meta flex min-w-0 items-center gap-3 text-[10px] font-medium text-white/45">
                       <span>{relativeTime(comment.created_at)}</span>
-                      {comment.updated_at !== comment.created_at && <span>· editado</span>}
-                      {comment.is_pinned && <span className="text-[#e8c66a]">· Fijado</span>}
-                    </div>
-                    <div className="ml-auto flex shrink-0 items-center gap-3">
                       {!atMaxDepth && (
                         <button
                           type="button"
@@ -1045,31 +997,33 @@ export default function CreatorContentComments({
                             setReplyEmojiPickerOpen(false);
                             setExpandedReplyIds((current) => new Set(current).add(comment.id));
                           }}
-                          className="inline-flex h-7 items-center bg-transparent px-0 text-[11px] font-semibold text-white/60 transition-colors hover:text-white"
+                          className="ps-chispa-comment-meta-reply inline-flex h-7 items-center bg-transparent px-0 text-[11px] font-semibold text-white/75 transition-colors hover:text-white"
                         >
                           Responder
                         </button>
                       )}
-                      <motion.button
-                        type="button"
-                        onClick={() => toggleCommentReaction(comment.id, "like")}
-                        aria-label="Me gusta este comentario"
-                        aria-pressed={likeActive}
-                        whileTap={{ scale: 0.82 }}
-                        className="relative -top-[3px] inline-flex h-7 items-center gap-1 bg-transparent px-0 text-[11px] text-white/65"
-                      >
-                        <motion.span
-                          key={"comment-heart-" + comment.id + "-" + animatedReaction.like}
-                          initial={animatedReaction.like > 0 && !prefersReducedMotion ? { scale: 0.6 } : false}
-                          animate={{ scale: animatedReaction.like > 0 && !prefersReducedMotion ? [1.35, 0.92, 1] : 1 }}
-                          transition={{ duration: 0.24, ease: [0.2, 0.8, 0.25, 1] }}
-                          className="inline-flex"
-                        >
-                          <Heart className={"size-[17px] transition-colors " + (likeActive ? "fill-[#ff4f79] stroke-[#ff4f79]" : "fill-transparent stroke-white/65")} strokeWidth={1.8} />
-                        </motion.span>
-                        <span className="tabular-nums">{stats.likes}</span>
-                      </motion.button>
+                      {comment.updated_at !== comment.created_at && <span>· editado</span>}
+                      {comment.is_pinned && <span className="text-[#e8c66a]">· Fijado</span>}
                     </div>
+                    <motion.button
+                      type="button"
+                      onClick={() => toggleCommentReaction(comment.id, "like")}
+                      aria-label="Me gusta este comentario"
+                      aria-pressed={likeActive}
+                      whileTap={{ scale: 0.82 }}
+                      className="relative -top-[3px] inline-flex h-7 shrink-0 items-center gap-1 bg-transparent px-0 text-[11px] text-white/65"
+                    >
+                      <motion.span
+                        key={"comment-heart-" + comment.id + "-" + animatedReaction.like}
+                        initial={animatedReaction.like > 0 && !prefersReducedMotion ? { scale: 0.6 } : false}
+                        animate={{ scale: animatedReaction.like > 0 && !prefersReducedMotion ? [1.35, 0.92, 1] : 1 }}
+                        transition={{ duration: 0.24, ease: [0.2, 0.8, 0.25, 1] }}
+                        className="inline-flex"
+                      >
+                        <Heart className={"size-[17px] transition-colors " + (likeActive ? "fill-[#ff4f79] stroke-[#ff4f79]" : "fill-transparent stroke-white/65")} strokeWidth={1.8} />
+                      </motion.span>
+                      <span className="tabular-nums">{stats.likes}</span>
+                    </motion.button>
                   </div>
                 ) : (
                   
@@ -1127,11 +1081,11 @@ export default function CreatorContentComments({
               {replyingTo === comment.id && (
                 theme === "dark" ? (
                   <form
-                    className="mt-2 flex items-center gap-2"
+                    className="ps-chispa-reply-form mt-2 flex min-w-0 items-center gap-2"
                     onSubmit={(event) => { event.preventDefault(); void submitReply(comment.id); }}
                   >
                     {avatarFor(userId, "Tu perfil", "size-7")}
-                    <div className="ps-chispa-comment-input-shell relative flex min-w-0 flex-1 items-center">
+                    <div className="ps-chispa-reply-input-shell relative flex h-11 min-w-0 flex-1 items-center">
                       {replyEmojiPickerOpen && (
                         <div className="ps-chispa-comment-emoji-popover absolute bottom-full right-0 z-[100] mb-2 flex items-center gap-1 rounded-2xl p-2 shadow-[0_10px_30px_rgba(0,0,0,.45)]">
                           {["😀", "🙂", "😂", "🤔", "👏", "❤️", "👍", "🎉"].map((emoji) => (
@@ -1140,15 +1094,15 @@ export default function CreatorContentComments({
                           ))}
                         </div>
                       )}
-                      <textarea
+                      <input
                         autoFocus
+                        type="text"
                         value={replyBody}
                         onChange={(event) => setReplyBody(event.target.value.slice(0, 2000))}
                         maxLength={2000}
-                        rows={1}
                         placeholder="Añade una respuesta..."
                         aria-label="Añade una respuesta"
-                        className="ps-chispa-comment-textarea"
+                        className="ps-chispa-reply-text-input"
                       />
                       <button
                         type="button"
@@ -1165,19 +1119,6 @@ export default function CreatorContentComments({
                       sending={replySending}
                       sent={replySentId === comment.id}
                     />
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setReplyingTo(null);
-                        setReplyBody("");
-                        setReplyEmojiPickerOpen(false);
-                        setReplySentId(null);
-                      }}
-                      aria-label="Cancelar respuesta"
-                      className="grid size-7 shrink-0 place-items-center rounded-full text-white/45 transition hover:bg-white/10 hover:text-white"
-                    >
-                      ×
-                    </button>
                   </form>
                 ) : (
                   <form className="mt-3 flex items-start gap-2" onSubmit={(event) => { event.preventDefault(); void submitReply(comment.id); }}>

@@ -195,7 +195,9 @@ function CreatorStatsAnimatedNumber({ value }: { value: number }) {
             style={{ width: "0.62em", height: "1em", lineHeight: "1em" }}>
             <motion.span
               initial={{ y: 0 }}
-              animate={{ y: direction === 1 ? "-" + steps + "em" : steps + "em" }}
+              // The digit strip always moves upward to bring the target reel cell into view.
+              // `direction` changes the reel order, not the transform direction.
+              animate={{ y: "-" + steps + "em" }}
               transition={{ duration: 0.62 + Math.min(distance, 5) * 0.035, delay: Math.min(0.14, position * 0.026), ease: [0.12, 0.82, 0.16, 1] }}
               className="absolute left-0 top-0 flex flex-col"
               style={{ lineHeight: "1em", willChange: "transform" }}>

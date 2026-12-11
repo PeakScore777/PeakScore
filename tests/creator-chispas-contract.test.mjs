@@ -15,6 +15,17 @@ const engagementMigration = read("../supabase/migrations/20261211153016_creator_
 const genericSubmitGuardMigration = read("../supabase/migrations/20261211153157_creator_content_generic_submit_disallow_short_bypass.sql");
 const explorer = read("../app/explorador/[id]/page.tsx");
 
+test("el modal de Chispas usa una zona 9:16 clicable y una interfaz oscura sin textos auxiliares", () => {
+  assert.match(uploader, /onClick=\{\(\) => fileInputRef\.current\?\.click\(\)\}/);
+  assert.match(uploader, /aspect-\[9\/16\]/);
+  assert.match(uploader, /maxLength=\{250\}/);
+  assert.match(uploader, /description\.length\}\/250/);
+  assert.match(uploader, /SUBJECTS\.filter\(\(item\) => item !== subject\)/);
+  assert.match(uploader, /role="listbox"/);
+  assert.doesNotMatch(uploader, /Creator Studio|Elegir video|Video vertical 9:16|MP4 o WebM · vertical/);
+  assert.doesNotMatch(uploader, /rounded-xl border border-white\/10 bg-white\/\[\.03\]/);
+});
+
 test("Creator publica Chispas verticales usando compresión y subida reanudable existentes", () => {
   assert.match(uploader, /inspectVerticalVideo/);
   assert.match(uploader, /SHORT_DURATION_SECONDS = 90/);
@@ -54,6 +65,9 @@ test("Chispas aparece debajo de los videos gratuitos sin mezclarse con cursos no
   assert.match(channelRail, /Chispas/);
   assert.match(channelRail, /aspect-\[9\/16\]/);
   assert.match(channelRail, /\/chispas\?video=/);
+  assert.match(channelVideos, /visibleItems\.length > 0/);
+  assert.match(channelVideos, /visiblePremiumItems\.length > 0/);
+
 });
 
 test("Creator Studio permite subir y filtrar publicaciones Chispas", () => {
@@ -114,8 +128,8 @@ test("el encabezado de Chispas no usa estrella ni eslogan genérico y permite pu
   assert.doesNotMatch(channelRail, /Sparkles|Aprende en segundos/);
   assert.match(channelRail, /authData\.user\?\.id === creatorId/);
   assert.match(channelRail, /isOwnChannel \? \(/);
-  assert.match(channelRail, /<CreatorChispasUploader onCreated=/);
-  assert.match(channelRail, /Todavía no has publicado Chispas/);
+  assert.doesNotMatch(channelRail, /CreatorChispasUploader|Todavía no has publicado Chispas|Sparkles/);
+  assert.match(channelRail, /if \(!creatorId \|\| loading \|\| items\.length === 0\) return null/);
 });
 
 test("el gestor de contenido expone la subida de Chispas sin ocultarla entre filtros", () => {

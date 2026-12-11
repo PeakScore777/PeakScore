@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from "react";
 import * as tus from "tus-js-client";
-import { CheckCircle2, Clapperboard, LoaderCircle, Upload, X } from "lucide-react";
+import { CheckCircle2, ChevronDown, Clapperboard, LoaderCircle, Upload, X } from "lucide-react";
 import { supabase } from "@/lib/supabase/browser";
 import {
   compressCreatorVideo,
@@ -162,6 +162,7 @@ export default function CreatorChispasUploader({ onCreated }: { onCreated?: () =
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
   const [subject, setSubject] = useState<(typeof SUBJECTS)[number]>(SUBJECTS[0]);
+  const [subjectMenuOpen, setSubjectMenuOpen] = useState(false);
   const [progress, setProgress] = useState(0);
   const [stage, setStage] = useState("");
   const [error, setError] = useState("");
@@ -186,11 +187,15 @@ export default function CreatorChispasUploader({ onCreated }: { onCreated?: () =
   useEffect(() => {
     if (!open) return;
     const onEscape = (event: KeyboardEvent) => {
+      if (event.key === "Escape" && subjectMenuOpen) {
+        setSubjectMenuOpen(false);
+        return;
+      }
       if (event.key === "Escape" && !busyRef.current) setOpen(false);
     };
     window.addEventListener("keydown", onEscape);
     return () => window.removeEventListener("keydown", onEscape);
-  }, [open]);
+  }, [open, subjectMenuOpen]);
 
   function resetForm() {
     selectionRevisionRef.current += 1;
@@ -202,6 +207,7 @@ export default function CreatorChispasUploader({ onCreated }: { onCreated?: () =
     setTitle("");
     setDescription("");
     setSubject(SUBJECTS[0]);
+    setSubjectMenuOpen(false);
     setProgress(0);
     setStage("");
     setError("");
@@ -306,7 +312,19 @@ export default function CreatorChispasUploader({ onCreated }: { onCreated?: () =
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (busyRef.current || !file || title.trim().length < 3 || description.trim().length < 3) return;
+    if (busyRef.current) return;
+    if (!file) {
+      setError("Selecciona un video vertical para continuar.");
+      return;
+    }
+    if (title.trim().length < 3) {
+      setError("El título debe tener al menos 3 caracteres.");
+      return;
+    }
+    if (description.trim().length < 3) {
+      setError("La descripción debe tener al menos 3 caracteres.");
+      return;
+    }
     busyRef.current = true;
     setBusy(true);
     setError("");
@@ -445,10 +463,7 @@ export default function CreatorChispasUploader({ onCreated }: { onCreated?: () =
         <div className="fixed inset-0 z-[10080] flex items-center justify-center overflow-y-auto bg-black/85 px-3 py-5 backdrop-blur-sm" onMouseDown={(event) => { if (event.target === event.currentTarget && !busy) setOpen(false); }}>
           <section role="dialog" aria-modal="true" aria-labelledby="creator-chispa-title" className="my-auto w-full max-w-2xl overflow-hidden rounded-2xl border border-white/15 bg-[#0b0b0b] text-white shadow-[0_28px_90px_rgba(0,0,0,.7)]">
             <header className="flex items-center justify-between border-b border-white/10 px-5 py-4">
-              <div>
-                <p className="text-[10px] font-bold uppercase tracking-[.18em] text-white/45">Creator Studio</p>
-                <h2 id="creator-chispa-title" className="mt-1 text-lg font-black">Publicar una Chispa</h2>
-              </div>
+              <h2 id="creator-chispa-title" className="text-lg font-black">Publicar una Chispa</h2>
               <button type="button" disabled={busy || draftCreated} onClick={() => setOpen(false)} aria-label="Cerrar" className="inline-flex size-9 items-center justify-center rounded-full text-white/70 transition hover:bg-white/10 disabled:opacity-40"><X className="size-5"/></button>
             </header>
             {success ? (
@@ -462,30 +477,99 @@ export default function CreatorChispasUploader({ onCreated }: { onCreated?: () =
               <form onSubmit={(event) => void submit(event)} className="space-y-5 px-5 py-5">
                 <div className="grid gap-5 sm:grid-cols-[210px_minmax(0,1fr)]">
                   <div>
-                    <div className="relative aspect-[9/16] overflow-hidden rounded-xl border border-white/15 bg-[#171717]">
-                      {previewUrl ? <video src={previewUrl} className="h-full w-full object-cover" muted playsInline controls /> : <div className="flex h-full flex-col items-center justify-center gap-3 text-white/45"><Upload className="size-8"/><span className="px-4 text-center text-xs">Video vertical 9:16</span></div>}
-                      {videoDuration !== null && <span className="absolute bottom-2 right-2 rounded bg-black/75 px-2 py-1 text-[10px]">{videoDuration.toFixed(1)} s</span>}
-                    </div>
                     <input ref={fileInputRef} type="file" accept="video/mp4,video/webm,.mp4,.webm" onChange={chooseFile} className="sr-only"/>
-                    <button type="button" onClick={() => fileInputRef.current?.click()} disabled={draftCreated} className="mt-3 inline-flex h-10 w-full items-center justify-center gap-2 rounded-lg border border-white/20 bg-white/[.06] text-xs font-bold hover:bg-white/10 disabled:cursor-not-allowed disabled:opacity-40"><Upload className="size-4"/> {draftCreated ? "Video preparado" : file ? "Cambiar video" : "Elegir video"}</button>
-                    <p className="mt-2 text-[10px] leading-5 text-white/45">MP4 o WebM · vertical · máximo 90 segundos. Se comprime antes de subir.</p>
+                    <button
+                      type="button"
+                      onClick={() => fileInputRef.current?.click()}
+                      disabled={draftCreated || busy}
+                      aria-label={file ? "Cambiar video de Chispa" : "Seleccionar video de Chispa"}
+                      className="group relative block aspect-[9/16] w-full overflow-hidden rounded-2xl border border-white/15 bg-[#111111] text-white outline-none transition duration-200 hover:border-white/40 hover:bg-[#171717] focus-visible:ring-2 focus-visible:ring-white/60 disabled:cursor-not-allowed disabled:opacity-50"
+                    >
+                      {previewUrl ? (
+                        <video src={previewUrl} className="h-full w-full object-cover" muted playsInline autoPlay loop preload="metadata" />
+                      ) : (
+                        <span className="absolute inset-0 flex items-center justify-center text-white/45 transition group-hover:text-white/85">
+                          <Upload className="size-9" strokeWidth={1.55}/>
+                        </span>
+                      )}
+                      {file && !busy && !draftCreated && (
+                        <span className="absolute inset-0 flex items-center justify-center bg-black/0 opacity-0 transition group-hover:bg-black/30 group-hover:opacity-100">
+                          <Upload className="size-8 drop-shadow-lg"/>
+                        </span>
+                      )}
+                      {videoDuration !== null && (
+                        <span className="absolute bottom-3 right-3 rounded-full border border-white/15 bg-black/75 px-2.5 py-1 text-[10px] font-semibold text-white backdrop-blur">
+                          {videoDuration.toFixed(1)} s
+                        </span>
+                      )}
+                    </button>
                   </div>
 
                   <div className="space-y-4">
-                    <label className="block text-xs font-semibold text-white/75">Título
-                      <input value={title} disabled={draftCreated} onChange={(event) => setTitle(event.target.value.slice(0,100))} maxLength={100} required minLength={3} placeholder="Ej. Un truco para factorizar" className="mt-2 h-11 w-full rounded-lg border border-white/15 bg-[#171717] px-3 text-sm text-white outline-none focus:border-white/45"/>
+                    <label className="block text-xs font-semibold text-white/80">Título
+                      <input
+                        value={title}
+                        disabled={draftCreated}
+                        onChange={(event) => setTitle(event.target.value.slice(0, 100))}
+                        maxLength={100}
+                        minLength={3}
+                        placeholder="Ej. Un truco para factorizar"
+                        className="mt-2 h-12 w-full rounded-xl border border-white/12 bg-[#151515] px-4 text-sm font-medium text-white outline-none transition placeholder:text-white/30 focus:border-white/45 focus:bg-[#191919]"
+                      />
                     </label>
-                    <label className="block text-xs font-semibold text-white/75">Descripción
-                      <textarea value={description} disabled={draftCreated} onChange={(event) => setDescription(event.target.value.slice(0,5000))} maxLength={5000} required minLength={3} rows={5} placeholder="Explica qué aprenderá el estudiante..." className="mt-2 w-full resize-y rounded-lg border border-white/15 bg-[#171717] px-3 py-3 text-sm text-white outline-none focus:border-white/45"/>
+                    <label className="block text-xs font-semibold text-white/80">
+                      <span className="flex items-center justify-between gap-3">
+                        <span>Descripción</span>
+                        <span className="text-[10px] font-medium tabular-nums text-white/40">{description.length}/250</span>
+                      </span>
+                      <textarea
+                        value={description}
+                        disabled={draftCreated}
+                        onChange={(event) => setDescription(event.target.value.slice(0, 250))}
+                        maxLength={250}
+                        minLength={3}
+                        rows={4}
+                        className="mt-2 h-28 w-full resize-none overflow-hidden rounded-xl border border-white/12 bg-[#151515] px-4 py-3 text-sm font-medium leading-6 text-white outline-none transition focus:border-white/45 focus:bg-[#191919]"
+                      />
                     </label>
-                    <label className="block text-xs font-semibold text-white/75">Materia
-                      <select value={subject} disabled={draftCreated} onChange={(event) => setSubject(event.target.value as (typeof SUBJECTS)[number])} className="mt-2 h-11 w-full rounded-lg border border-white/15 bg-[#171717] px-3 text-sm text-white outline-none focus:border-white/45">
-                        {SUBJECTS.map((item) => <option key={item} value={item}>{item}</option>)}
-                      </select>
-                    </label>
-                    <div className="rounded-xl border border-white/10 bg-white/[.03] p-3 text-xs leading-5 text-white/55">
-                      Todas las Chispas se publican gratis y en formato público. El video pasa a revisión antes de aparecer en el feed.
+                    <div className="space-y-2">
+                      <label className="block text-xs font-semibold text-white/80">Materia</label>
+                      <div className="relative">
+                        <button
+                          type="button"
+                          disabled={draftCreated}
+                          aria-haspopup="listbox"
+                          aria-expanded={subjectMenuOpen}
+                          onClick={() => setSubjectMenuOpen((value) => !value)}
+                          className="flex h-12 w-full items-center justify-between rounded-xl border border-white/12 bg-[#151515] px-4 text-left text-sm font-semibold text-white outline-none transition hover:border-white/35 hover:bg-[#191919] focus-visible:ring-2 focus-visible:ring-white/35 disabled:opacity-50"
+                        >
+                          <span>{subject}</span>
+                          <ChevronDown className={"size-4 text-white/55 transition-transform " + (subjectMenuOpen ? "rotate-180" : "")}/>
+                        </button>
+                        {subjectMenuOpen && (
+                          <div role="listbox" aria-label="Materias disponibles" className="absolute inset-x-0 top-[calc(100%+8px)] z-30 overflow-hidden rounded-xl border border-white/15 bg-[#111111] p-1.5 shadow-[0_18px_50px_rgba(0,0,0,.75)]">
+                            {SUBJECTS.filter((item) => item !== subject).map((item) => (
+                              <button
+                                key={item}
+                                type="button"
+                                role="option"
+                                aria-selected={false}
+                                onClick={() => {
+                                  setSubject(item);
+                                  setSubjectMenuOpen(false);
+                                }}
+                                className="flex min-h-10 w-full items-center rounded-lg px-3 text-left text-sm font-medium text-white/75 transition hover:bg-white/[.09] hover:text-white focus-visible:bg-white/[.09] focus-visible:outline-none"
+                              >
+                                {item}
+                              </button>
+                            ))}
+                          </div>
+                        )}
+                      </div>
                     </div>
+                    <p className="text-xs leading-6 text-white">
+                      Todas las Chispas se publican gratis y en formato público. El video pasa a revisión antes de aparecer en el feed.
+                    </p>
                   </div>
                 </div>
 

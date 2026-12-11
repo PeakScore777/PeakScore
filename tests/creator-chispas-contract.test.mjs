@@ -83,7 +83,9 @@ test("la carga de Chispas usa zona 9:16 amplia, selector compacto, cierre exteri
   assert.match(uploader, /CreatorUploadProgress progress=\{progress\}/);
   assert.match(uploadProgressComponent, /peakscore-upload-shimmer/);
   assert.match(uploadProgressComponent, /strokeDashoffset=\{offset\}/);
-  assert.match(uploadProgressComponent, /peakscore-navbar-logo\.png/);
+  assert.match(uploadProgressComponent, /video-icon\.webp/);
+  assert.match(uploadProgressComponent, /role="progressbar"/);
+  assert.match(uploadProgressComponent, /peakscore-upload-shimmer/);
 });
 
 test("los flujos de carga de cursos y Chispas usan el progreso premium", () => {

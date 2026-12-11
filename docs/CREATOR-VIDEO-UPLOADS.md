@@ -40,3 +40,14 @@ Supabase Pro has storage and egress quotas, not unlimited storage or bandwidth. 
 - A long lesson that cannot fit with a reasonable minimum video bitrate is rejected with an explanation. Do not lower `MIN_VIDEO_BITRATE` merely to increase upload acceptance.
 - TUS remains configured with 6 MiB chunks, retries and resume support. Compression runs before the asset is reserved because Supabase and the database record the final compressed size.
 - Real-world performance still needs representative MP4/WebM tests on low-memory phones, laptops and desktops before promising processing times.
+
+
+## Chispas and course-video publication policy
+
+- Chispas publish immediately after their private upload is complete. Their row is also added to a separate human-rights audit queue; that queue does not block the feed.
+- Each creator may publish at most **2 Chispas per Bogotá calendar day**.
+- Each creator may publish at most **2 normal course videos per Bogotá calendar day**, with Free and Premium sharing the same allowance. Chispas use a separate allowance; document/material uploads do not consume either video allowance.
+- The quota is enforced in PostgreSQL with a transaction-scoped advisory lock and a persistent ledger, so concurrent tabs cannot exceed the cap and deleting an item does not restore a slot.
+- Human auditors review music/audio rights and visual rights after publication. A flagged upload can be taken down from its public surfaces.
+- Creators must affirm that they own or have permission to use the video, music, audio, images and third-party clips. That declaration is not proof of a licence and does not guarantee that no later copyright claim can occur.
+- No AI provider is treated as a copyright-clearance service. AI safety classification and speech transcription may assist a later workflow, but neither establishes ownership or a licence.

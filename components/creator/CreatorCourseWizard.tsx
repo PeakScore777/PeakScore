@@ -713,6 +713,8 @@ export default function CreatorCourseWizard({
     const selected = files.filter(Boolean);
     const file = selected[0];
     if (!file) return;
+    setRightsConfirmed(false);
+    setRightsValidationAttempted(false);
 
     const kind: AssetKind = contentType === "course" ? "course_video" : "material_file";
     if (kind === "course_video" && selected.length > 1) {

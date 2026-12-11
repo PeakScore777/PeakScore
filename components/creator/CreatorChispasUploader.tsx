@@ -251,6 +251,7 @@ export default function CreatorChispasUploader({ onCreated }: { onCreated?: () =
     event.target.value = "";
     if (!selected) return;
     setError("");
+    setRightsConfirmed(false);
     setPreparingFile(true);
     setFile(null);
     setPreviewUrl(null);

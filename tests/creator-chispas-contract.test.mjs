@@ -16,6 +16,7 @@ const publicationEditor = read("../components/creator/CreatorPublicationEditor.t
 const migration = read("../supabase/migrations/20261211152122_creator_chispas_short_video_feed.sql");
 const engagementMigration = read("../supabase/migrations/20261211153016_creator_chispas_bulk_engagement.sql");
 const genericSubmitGuardMigration = read("../supabase/migrations/20261211153157_creator_content_generic_submit_disallow_short_bypass.sql");
+const videoQuotaAuditMigration = read("../supabase/migrations/20261211192500_creator_video_daily_quota_and_human_audit.sql");
 const explorer = read("../app/explorador/[id]/page.tsx");
 
 test("el modal de Chispas mantiene el límite de descripción y elimina los textos redundantes", () => {
@@ -132,6 +133,24 @@ test("la visibilidad con enlace tiene una etiqueta más clara en Creator", () =>
   assert.match(studio, /"Solo con enlace"/);
 });
 
+test("Creator limita y audita publicaciones de video sin mezclar materiales", () => {
+  assert.match(videoQuotaAuditMigration, /quota_scope text not null check \(quota_scope in \('chispas', 'course_video'\)\)/);
+  assert.match(videoQuotaAuditMigration, /hashtextextended/);
+  assert.match(videoQuotaAuditMigration, /creator_daily_video_limit_reached/);
+  assert.match(videoQuotaAuditMigration, /America\/Bogota/);
+  assert.match(videoQuotaAuditMigration, /access_type/);
+  assert.match(videoQuotaAuditMigration, /status = 'pending'/);
+  assert.match(videoQuotaAuditMigration, /publication_status = 'rejected'/);
+  assert.match(uploader, /get_creator_video_daily_quota/);
+  assert.match(uploader, /rightsConfirmed/);
+  assert.match(uploader, /rights or permisos necesarios para todo el video/);
+  assert.match(uploader, /Publicar Chispa/);
+  assert.match(uploader, /Tu Chispa ya está publicada/);
+  assert.match(courseWizard, /get_creator_video_daily_quota/);
+  assert.match(courseWizard, /creator_daily_video_limit_reached/);
+  assert.match(courseWizard, /videos tienen un límite de 2 publicaciones al día/);
+});
+
 test("Creator publica Chispas verticales usando compresión y subida reanudable existentes", () => {
   assert.match(uploader, /inspectVerticalVideo/);
   assert.match(uploader, /SHORT_DURATION_SECONDS = 90/);
@@ -147,8 +166,11 @@ test("Creator publica Chispas verticales usando compresión y subida reanudable 
   assert.match(uploader, /Enviar a revisión/);
 });
 
-test("las Chispas permanecen ocultas hasta revisión y solo son públicas cuando se aprueban", () => {
-  assert.match(migration, /publication_status = 'pending_review'/);
+test("las Chispas se publican de inmediato y pasan a una auditoría humana independiente", () => {
+  assert.match(videoQuotaAuditMigration, /publication_status = 'published'/);
+  assert.match(videoQuotaAuditMigration, /publication_status = 'published'[\s\S]*?human_audit_status', 'pending'/);
+  assert.match(videoQuotaAuditMigration, /creator_video_human_audits/);
+  assert.doesNotMatch(videoQuotaAuditMigration, /publication_status = 'pending_review'/);
   assert.match(genericSubmitGuardMigration, /if v_content\.is_short then[\s\S]*?creator_short_requires_review_flow/);
   assert.match(migration, /access_type = 'free'/);
   assert.match(migration, /visibility = 'public'/);
@@ -240,4 +262,21 @@ test("el gestor de contenido expone la subida de Chispas sin ocultarla entre fil
   assert.match(channelContentManager, /<CreatorChispasUploader onCreated=/);
   assert.match(channelContentManager, /Subir material/);
   assert.match(channelContentManager, /Añadir curso/);
+});
+
+
+test("la auditoría humana es posterior a la publicación y está restringida a administradores", () => {
+  const migration = read("../supabase/migrations/20261211192500_creator_video_daily_quota_and_human_audit.sql");
+  const route = read("../app/api/admin/creator-video-audit/[id]/review/route.ts");
+  const page = read("../app/dashboard/admin/creator-video-audit/page.tsx");
+  const queue = read("../components/admin/CreatorVideoRightsAuditQueue.tsx");
+  assert.match(migration, /creator_video_human_audits/);
+  assert.match(migration, /p_action in \('clear', 'takedown'\)/);
+  assert.match(route, /profile\?\.role !== "admin"/);
+  assert.match(route, /review_creator_video_human_audit/);
+  assert.match(page, /requireAdmin\(\)/);
+  assert.match(page, /createSignedUrl/);
+  assert.match(queue, /Revisé la música y el audio/);
+  assert.match(queue, /Revisé las imágenes, clips y fragmentos visuales/);
+  assert.match(queue, /Retirar publicación/);
 });

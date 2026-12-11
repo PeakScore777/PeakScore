@@ -63,7 +63,7 @@ begin
   if v_user is null then
     raise exception 'authentication_required' using errcode = '28000';
   end if;
-  if p_scope not in ('chispas', 'course_video') then
+  if p_scope is null or p_scope not in ('chispas', 'course_video') then
     raise exception 'invalid_creator_video_quota_scope' using errcode = '22023';
   end if;
 
@@ -120,7 +120,7 @@ begin
   if v_user is null then
     raise exception 'authentication_required' using errcode = '28000';
   end if;
-  if p_content_id is null or p_quota_date is null or p_scope not in ('chispas', 'course_video') then
+  if p_content_id is null or p_quota_date is null or p_scope is null or p_scope not in ('chispas', 'course_video') then
     raise exception 'invalid_creator_video_quota_reservation' using errcode = '22023';
   end if;
 

@@ -85,6 +85,7 @@ type Props = {
   isFollowing: boolean;
   isOwnContent: boolean;
   recommendations: PremiumRecommendation[];
+  canFollow?: boolean;
 };
 
 function formatCount(value: number) {
@@ -109,6 +110,7 @@ export default function PremiumCreatorContentGate({
   isFollowing: initialFollowing,
   isOwnContent,
   recommendations,
+  canFollow = true,
 }: Props) {
   const router = useRouter();
   const [followers, setFollowers] = useState(initialFollowerCount);
@@ -117,6 +119,43 @@ export default function PremiumCreatorContentGate({
   const [followError, setFollowError] = useState("");
   const [premiumInfoOpen, setPremiumInfoOpen] = useState(contentType === "material");
   const [purchaseNotice, setPurchaseNotice] = useState(false);
+  const [currentPremiumVideoCount, setCurrentPremiumVideoCount] = useState(premiumVideoCount);
+  const [currentPremiumMaterialCount, setCurrentPremiumMaterialCount] = useState(premiumMaterialCount);
+  const [currentPremiumMaterialBreakdown, setCurrentPremiumMaterialBreakdown] = useState(premiumMaterialBreakdown);
+  const [currentPremiumSubjects, setCurrentPremiumSubjects] = useState(premiumSubjects);
+  const [currentMonthlyPriceCop, setCurrentMonthlyPriceCop] = useState(monthlyPriceCop);
+
+  // The offer may stay open while the page is alive. Refresh counts on open so
+  // newly published Premium materials are reflected instead of showing stale zeros.
+  useEffect(() => {
+    if (!premiumInfoOpen) return;
+    let active = true;
+
+    void supabase.rpc("get_creator_channel_premium_summary", { p_creator_id: creatorId })
+      .then(({ data, error }) => {
+        if (!active) return;
+        if (error) throw error;
+        const row = Array.isArray(data) ? data[0] : data;
+        if (!row) return;
+
+        setCurrentPremiumVideoCount(Math.max(0, Number(row.premium_video_count ?? 0)));
+        setCurrentPremiumMaterialCount(Math.max(0, Number(row.premium_material_count ?? 0)));
+        setCurrentPremiumMaterialBreakdown(
+          Array.isArray(row.premium_material_breakdown)
+            ? row.premium_material_breakdown as PremiumMaterialBreakdownItem[]
+            : [],
+        );
+        setCurrentPremiumSubjects(Array.isArray(row.premium_subjects) ? row.premium_subjects as string[] : []);
+        setCurrentMonthlyPriceCop(row.monthly_price_cop == null ? null : Number(row.monthly_price_cop));
+      })
+      .catch((error: unknown) => {
+        if (active) console.warn("[PremiumCreatorContentGate] Could not refresh the channel Premium summary.", error);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [premiumInfoOpen, creatorId]);
 
   useEffect(() => {
     if (!premiumInfoOpen) {
@@ -370,7 +409,7 @@ export default function PremiumCreatorContentGate({
               <p className="truncate text-sm font-extrabold text-white">{creatorName}</p>
               <p className="mt-1 text-xs text-[#a5a5aa]">{formatCount(followers)} suscriptores</p>
             </div>
-            {!isOwnContent && (
+            {!isOwnContent && canFollow && (
               <button
                 type="button"
                 onClick={() => void toggleFollow()}
@@ -469,7 +508,7 @@ export default function PremiumCreatorContentGate({
                   <div>
                     <h3 className="text-base font-black text-white">Contenido</h3>
                     <p className="mt-0.5 text-xs font-semibold text-[#e8c8ff]">
-                      Videos Premium ({formatCount(premiumVideoCount)})
+                      Videos Premium ({formatCount(currentPremiumVideoCount)})
                     </p>
                   </div>
                 </div>
@@ -480,7 +519,7 @@ export default function PremiumCreatorContentGate({
                   </li>
                   <li className="flex items-start gap-2">
                     <Check className="mt-0.5 size-4 shrink-0 text-[#24e94e]" strokeWidth={3} />
-                    <span>Materias: {premiumSubjects.length ? premiumSubjects.join(", ") : subject}</span>
+                    <span>Materias: {currentPremiumSubjects.length ? currentPremiumSubjects.join(", ") : subject}</span>
                   </li>
                   <li className="flex items-start gap-2">
                     <Check className="mt-0.5 size-4 shrink-0 text-[#24e94e]" strokeWidth={3} />
@@ -502,13 +541,13 @@ export default function PremiumCreatorContentGate({
                   <div>
                     <h3 className="text-base font-black text-white">Material</h3>
                     <p className="mt-0.5 text-xs font-semibold text-[#c8dcff]">
-                      Material Premium ({formatCount(premiumMaterialCount)})
+                      Material Premium ({formatCount(currentPremiumMaterialCount)})
                     </p>
                   </div>
                 </div>
-                {premiumMaterialBreakdown.length > 0 ? (
+                {currentPremiumMaterialBreakdown.length > 0 ? (
                   <ul className="mt-3 space-y-2 text-xs leading-[1.35rem] text-[#edf4ff]">
-                    {premiumMaterialBreakdown.slice(0, 5).map((item) => (
+                    {currentPremiumMaterialBreakdown.slice(0, 5).map((item) => (
                       <li key={item.type} className="flex items-start gap-2">
                         <Check className="mt-0.5 size-4 shrink-0 text-[#24e94e]" strokeWidth={3} />
                         <span className="min-w-0 flex-1">{premiumMaterialTypeLabel(item.type)}</span>
@@ -526,10 +565,10 @@ export default function PremiumCreatorContentGate({
 
             <div className="relative z-[1] mt-4 flex flex-col items-center justify-between gap-2 rounded-[16px] border border-[#d9aa28] bg-[linear-gradient(110deg,rgba(79,54,8,.45),rgba(10,10,10,.88),rgba(79,54,8,.45))] px-3 py-3 sm:flex-row sm:px-5">
               <span className="text-sm font-bold text-[#f2e5c7]">Precio del canal</span>
-              {monthlyPriceCop !== null ? (
+              {currentMonthlyPriceCop !== null ? (
                 <div className="text-center sm:text-right">
                   <strong className="text-[clamp(24px,4vw,34px)] font-black text-[#ffd84d] drop-shadow-[0_0_12px_rgba(255,191,0,.35)]">
-                    {formatCopPrice(monthlyPriceCop)}
+                    {formatCopPrice(currentMonthlyPriceCop)}
                   </strong>
                   <span className="ml-2 text-sm font-semibold text-[#ddd]">/ mes</span>
                 </div>

@@ -10,10 +10,10 @@ function RecommendationSkeleton({ index }: { index: number }) {
   return (
     <div
       aria-hidden="true"
-      className="flex min-w-0 gap-3 rounded-xl"
+      className="flex min-w-0 gap-3 rounded-xl p-1.5"
       style={{ animationDelay: (index * 65) + "ms" }}
     >
-      <div className="relative aspect-video w-[min(42%,168px)] shrink-0 overflow-hidden rounded-[10px] bg-[#e7e7e7]">
+      <div className="relative aspect-video w-[142px] shrink-0 overflow-hidden rounded-[10px] bg-[#e7e7e7]">
         <div className="absolute inset-0 animate-pulse bg-gradient-to-br from-[#ededed] via-[#dedede] to-[#f2f2f2]" />
         <div className="absolute bottom-2 right-2 h-4 w-10 animate-pulse rounded-sm bg-black/20" />
       </div>
@@ -108,12 +108,8 @@ export default function ExplorerCreatorContentLoading() {
           </section>
 
           <aside className="min-w-0 space-y-4" aria-label="Cargando vídeos recomendados">
-            <div className="flex items-center gap-2 overflow-hidden">
-              <SkeletonBlock className="h-8 w-[66px] rounded-full" />
-              <SkeletonBlock className="h-8 w-[132px] rounded-full" />
-              <SkeletonBlock className="h-8 w-[94px] rounded-full" />
-            </div>
-            <div className="space-y-4">
+            <SkeletonBlock className="mb-3 h-5 w-48" />
+            <div className="space-y-3">
               {Array.from({ length: 7 }).map((_, index) => (
                 <RecommendationSkeleton key={index} index={index} />
               ))}

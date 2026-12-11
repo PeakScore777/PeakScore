@@ -220,12 +220,12 @@ test("Chispas muestra la identidad del canal Creator y no el perfil de la comuni
   assert.match(publicCreatorChannelPage, /get_public_creator_channel_profile/);
   assert.match(feedPage, /get_public_creator_channel_profile/);
   assert.match(feed, /get_public_creator_channel_profile/);
-  assert.match(feedPage, /profile\\?\.full_name\\?\.trim\(\) \|\| profile\\?\.display_name\\?\.trim\(\)/);
-  assert.match(feed, /profile\\?\.full_name\\?\.trim\(\) \|\| profile\\?\.display_name\\?\.trim\(\)/);
-  assert.match(feedPage, /profile\\?\.avatar_url/);
-  assert.match(feed, /profile\\?\.avatar_url/);
-  assert.match(feedPage, /profile\\?\.account_name/);
-  assert.match(feed, /profile\\?\.account_name/);
+  assert.ok(feedPage.includes("profile?.full_name?.trim() || profile?.display_name?.trim()"));
+  assert.ok(feed.includes("profile?.full_name?.trim() || profile?.display_name?.trim()"));
+  assert.ok(feedPage.includes("profile?.avatar_url ||"));
+  assert.ok(feed.includes("profile?.avatar_url ||"));
+  assert.ok(feedPage.includes("profile?.account_name?.trim()"));
+  assert.ok(feed.includes("profile?.account_name?.trim()"));
   assert.doesNotMatch(feedPage, /community_member_profiles|community-profile-avatars/);
   assert.doesNotMatch(feed, /community_member_profiles|community-profile-avatars/);
 });

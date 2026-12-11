@@ -118,7 +118,9 @@ test("el canal muestra contenido y portadas reales de documentos del Drive en Ma
   assert.match(videos, /Material/);
   assert.doesNotMatch(videos, /Popular/);
   assert.match(videos, /\.eq\("content_type", "course"\)/);
-  assert.match(videos, /from\("creator_drive_files"\)/);
+  assert.match(videos, /get_creator_channel_drive_materials/);
+  assert.match(videos, /p_creator_id: ownerId/);
+  assert.doesNotMatch(videos, /\.from\("creator_drive_files"\)/);
   assert.match(videos, /count: "exact"/);
   assert.match(videos, /const from = materialPage <= 1 \? 0 : \(materialPage - 1\) \* ITEMS_PER_CAROUSEL_PAGE/);
   assert.match(videos, /const from = \(freePublishedMaterialPage - 1\) \* ITEMS_PER_CAROUSEL_PAGE/);
@@ -251,9 +253,9 @@ test("el canal muestra contenido y portadas reales de documentos del Drive en Ma
   assert.match(videos, /item\.subject\} · \{item\.material_type/);
   assert.match(pdfThumbnail, /h-full max-h-full w-auto max-w-\[88%\] rounded-sm bg-white object-contain p-1\.5/);
   assert.match(videos, /\.eq\("content_type", "material"\)/);
-  assert.match(videos, /\.select\("id,folder_id,original_filename,mime_type,created_at,access_policy"/);
-  assert.match(videos, /\.in\("access_policy", \["all_students", "paid_students"\]\)/);
-  assert.match(videos, /resolveEffectiveDriveAccess\(file, foldersById\)/);
+  assert.match(videos, /effective_access_policy/);
+  assert.match(videos, /get_creator_channel_drive_materials/);
+  assert.doesNotMatch(videos, /resolveEffectiveDriveAccess/);
   assert.match(videos, /effective_access_policy === "all_students"/);
   assert.match(videos, /effective_access_policy === "paid_students"/);
   assert.match(videos, /premiumDriveDocuments\.map\(\(file\) =>/);

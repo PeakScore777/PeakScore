@@ -58,7 +58,7 @@
     "test:creator-loading-states": "node --test tests/creator-loading-states-contract.test.mjs",
     "test:creator-drive-viewer-scroll": "node --test tests/creator-drive-pdf-viewer-scroll-contract.test.mjs",
     "test:creator-drive-security": "node --test tests/creator-drive-security-contract.test.mjs",
-    "test:creator-channel-profile": "node --test tests/creator-channel-profile-contract.test.mjs",
+    "test:creator-channel-profile": "node --test tests/creator-channel-profile-contract.test.mjs tests/creator-premium-drive-gate-contract.test.mjs",
     "test:creator-premium-drive-gate": "node --test tests/creator-premium-drive-gate-contract.test.mjs"
   },
   "dependencies": {

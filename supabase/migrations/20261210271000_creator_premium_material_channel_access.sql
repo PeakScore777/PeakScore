@@ -142,7 +142,7 @@ begin
         end if;
       else
         if p_visibility = 'private' then
-          if v_content.publication_status in ('published', 'scheduled') then
+          if v_content.publication_status in ('published', 'scheduled', 'pending_review') then
             v_next_status := 'private';
           end if;
           v_next_visibility := 'private';

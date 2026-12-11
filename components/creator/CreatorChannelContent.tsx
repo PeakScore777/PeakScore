@@ -346,6 +346,15 @@ export default function CreatorChannelContent({ initialFilter = "all" }: { initi
     return () => window.cancelAnimationFrame(frame);
   }, [loadContents]);
 
+  useEffect(() => {
+    const refreshContents = () => {
+      setPage(0);
+      void loadContents();
+    };
+    window.addEventListener("peakscore:creator-content-refresh", refreshContents);
+    return () => window.removeEventListener("peakscore:creator-content-refresh", refreshContents);
+  }, [loadContents]);
+
   const counts = useMemo(() => ({
     all: contents.length,
     course: contents.filter((item) => item.content_type === "course").length,

@@ -243,6 +243,24 @@ test("Chispas muestra la identidad del canal Creator y no el perfil de la comuni
   assert.doesNotMatch(feed, /community_member_profiles|community-profile-avatars/);
 });
 
+test("Chispas muestra comentarios estilo TikTok con corazón, respuestas inline y sin scrollbar visible", () => {
+  assert.ok(comments.includes('theme === "dark" ? ('));
+  assert.ok(comments.includes('<Heart className={'));
+  assert.ok(comments.includes('className="relative -top-[3px] mt-1 flex w-full items-center justify-between gap-3"'));
+  assert.ok(comments.includes('className="relative -top-[5px] mt-1 whitespace-pre-wrap break-words text-sm leading-6 text-white"'));
+  assert.ok(comments.includes('className="inline-flex h-7 items-center bg-transparent px-0 text-[11px] font-semibold text-white/60'));
+  assert.ok(comments.includes('className="absolute right-0 top-8 z-[100]'));
+  assert.ok(comments.includes('creator-comment-options-menu'));
+  assert.ok(comments.includes('className="ps-chispa-comment-composer flex items-center gap-2.5"'));
+  assert.ok(comments.includes('className="mt-2 flex items-center gap-2"'));
+  assert.ok(comments.includes("scrollbar-width: none;"));
+  assert.ok(comments.includes("border-top-width: 0 !important;"));
+  assert.ok(feed.includes("[scrollbar-width:none] [&::-webkit-scrollbar]:hidden"));
+  assert.doesNotMatch(comments, /creator-comments-panel-dark > \.mt-2\.divide-y/);
+  assert.ok(comments.includes("animate={{ opacity: 0, x: 58, y: -18, rotate: 36, scale: 0.35 }}"));
+  assert.ok(comments.includes('style={{ color: "#111111", WebkitTextFillColor: "#111111" }}'));
+});
+
 test("El compositor de Chispas usa un botón de envío compacto y conserva el diseño TikTok", () => {
   assert.ok(comments.includes("ps-chispa-comment-composer"));
   assert.ok(comments.includes('theme === "dark" ? ('));

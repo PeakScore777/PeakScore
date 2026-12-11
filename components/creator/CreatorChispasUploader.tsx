@@ -449,7 +449,7 @@ export default function CreatorChispasUploader({ onCreated }: { onCreated?: () =
                 <p className="text-[10px] font-bold uppercase tracking-[.18em] text-white/45">Creator Studio</p>
                 <h2 id="creator-chispa-title" className="mt-1 text-lg font-black">Publicar una Chispa</h2>
               </div>
-              <button type="button" disabled={busy || Boolean(pendingContentIdRef.current)} onClick={() => setOpen(false)} aria-label="Cerrar" className="inline-flex size-9 items-center justify-center rounded-full text-white/70 transition hover:bg-white/10 disabled:opacity-40"><X className="size-5"/></button>
+              <button type="button" disabled={busy || draftCreated} onClick={() => setOpen(false)} aria-label="Cerrar" className="inline-flex size-9 items-center justify-center rounded-full text-white/70 transition hover:bg-white/10 disabled:opacity-40"><X className="size-5"/></button>
             </header>
             {success ? (
               <div className="px-6 py-10 text-center">
@@ -497,7 +497,7 @@ export default function CreatorChispasUploader({ onCreated }: { onCreated?: () =
                   </div>
                 )}
                 <footer className="flex flex-wrap justify-end gap-2 border-t border-white/10 pt-4">
-                  <button type="button" disabled={busy || Boolean(pendingContentIdRef.current)} onClick={() => setOpen(false)} className="h-10 rounded-full border border-white/20 px-5 text-xs font-semibold text-white/70 hover:bg-white/5 disabled:opacity-40">Cancelar</button>
+                  <button type="button" disabled={busy || draftCreated} onClick={() => setOpen(false)} className="h-10 rounded-full border border-white/20 px-5 text-xs font-semibold text-white/70 hover:bg-white/5 disabled:opacity-40">Cancelar</button>
                   <button type="submit" disabled={busy || !file || title.trim().length < 3 || description.trim().length < 3} className="inline-flex h-10 items-center gap-2 rounded-full bg-white px-6 text-xs font-black text-black transition hover:bg-white/90 disabled:cursor-not-allowed disabled:opacity-40">
                     {busy ? <LoaderCircle className="size-4 animate-spin"/> : <Upload className="size-4"/>}
                     {busy ? "Subiendo..." : draftCreated ? "Reintentar subida" : "Enviar a revisión"}

@@ -76,7 +76,7 @@ export default async function ChispasPage({
       .eq("access_type", "free")
       .eq("visibility", "public")
       .maybeSingle();
-    if (requestedRow) rows = [requestedRow as ChispaRow, ...rows].slice(0, 24);
+    if (requestedRow) rows = [requestedRow as ChispaRow, ...rows];
   } else if (requestedVideoId) {
     rows = [
       rows.find((item) => item.id === requestedVideoId)!,
@@ -84,7 +84,7 @@ export default async function ChispasPage({
     ];
   }
 
-  if (!rows.length) return <ChispasFeed items={[]} initialVideoId={requestedVideoId ?? undefined}/>;
+  if (!rows.length) return <ChispasFeed items={[]} initialVideoId={requestedVideoId ?? undefined} initialHasMore={false} initialOffset={0}/>;
 
   const ids = rows.map((item) => item.id);
   const ownerIds = Array.from(new Set(rows.map((item) => item.owner_id)));
@@ -174,5 +174,5 @@ export default async function ChispasPage({
     }];
   });
 
-  return <ChispasFeed items={items} initialVideoId={requestedVideoId ?? undefined}/>;
+  return <ChispasFeed items={items} initialVideoId={requestedVideoId ?? undefined} initialHasMore={(latestRows ?? []).length === 24} initialOffset={(latestRows ?? []).length}/>;
 }

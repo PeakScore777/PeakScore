@@ -255,6 +255,8 @@ test("El compositor de Chispas usa el diseño TikTok y la animación real de env
   assert.ok(comments.includes("function ChispaSendCommentButton"));
   assert.ok(comments.includes("From Uiverse.io by 00Kubi - https://uiverse.io/00Kubi/red-crab-76"));
   assert.ok(comments.includes("ps-chispa-send-button.is-sent"));
+  assert.ok(comments.includes("width: 84px;\n          min-width: 84px;"));
+  assert.ok(comments.includes("height: 36px;"));
   assert.ok(comments.includes("setSent(true)"));
   assert.ok(comments.includes("insertComment(null, body)"));
   assert.ok(comments.includes("border-top: 0"));

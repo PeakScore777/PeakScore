@@ -24,7 +24,7 @@ type AnimatedNumberProps = {
   className?: string;
 };
 
-function AnimatedNumber({ value, className = "" }: AnimatedNumberProps) {
+export function AnimatedNumber({ value, className = "" }: AnimatedNumberProps) {
   const reducedMotion = useReducedMotion();
   const safeValue = Number.isFinite(value) ? Math.max(0, Math.trunc(value)) : 0;
   const formatted = safeValue.toLocaleString("es-CO");
@@ -233,7 +233,7 @@ function ChispaSendCommentButton({
       type="submit"
       disabled={disabled || sending || sent}
       aria-label={sent ? "Comentario enviado" : sending ? "Enviando comentario" : "Enviar comentario"}
-      className={"ps-chispa-send-button " + (sent ? "is-sent" : "")}
+      className={"ps-chispa-send-button " + (sending ? "is-sending" : sent ? "is-sent" : "")}
     >
       <span className="ps-chispa-send-outline" aria-hidden="true" />
       <span className="ps-chispa-send-state ps-chispa-send-state--default" aria-hidden={sent}>
@@ -309,6 +309,7 @@ export default function CreatorContentComments({
   const prefersReducedMotion = useReducedMotion();
 
   const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const replyInputRef = useRef<HTMLInputElement>(null);
   const sentResetTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const replySentResetTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const emojiPickerRef = useRef<HTMLDivElement>(null);
@@ -504,8 +505,11 @@ export default function CreatorContentComments({
       channel = supabase
         .channel("creator-content-comments:" + contentId, { config: { private: true } })
         .on("broadcast", { event: "comments_updated" }, () => {
-          // Reaction broadcasts only need the compact stats RPC. Reloading
-          // comments, profiles and signed avatars on every tap caused lag.
+          // Comment inserts, edits and deletes refresh the list and the count.
+          void loadComments(false);
+        })
+        .on("broadcast", { event: "comment_reactions_updated" }, () => {
+          // Reactions refresh only their compact aggregate, not avatars or comments.
           void refreshCommentReactionStats();
         })
         .subscribe();
@@ -517,7 +521,7 @@ export default function CreatorContentComments({
       disposed = true;
       if (channel) void supabase.removeChannel(channel);
     };
-  }, [contentId, refreshCommentReactionStats]);
+  }, [contentId, loadComments, refreshCommentReactionStats]);
 
   useEffect(() => () => {
     reactionAnimationTimersRef.current.forEach((timer) => clearTimeout(timer));
@@ -588,7 +592,7 @@ export default function CreatorContentComments({
 
     setError("");
     setCommentCount((current) => current + 1);
-    await loadComments(false);
+    void loadComments(false);
     return true;
   }
 
@@ -639,6 +643,21 @@ export default function CreatorContentComments({
       textareaRef.current?.focus();
       const cursor = Math.min(start + emoji.length, 2000);
       textareaRef.current?.setSelectionRange(cursor, cursor);
+    });
+  }
+
+  function insertReplyEmoji(emoji: string) {
+    const input = replyInputRef.current;
+    const start = input?.selectionStart ?? replyBody.length;
+    const end = input?.selectionEnd ?? replyBody.length;
+    const next = (replyBody.slice(0, start) + emoji + replyBody.slice(end)).slice(0, 2000);
+    setReplyBody(next);
+    setReplyEmojiPickerOpen(false);
+    requestAnimationFrame(() => {
+      const activeInput = replyInputRef.current;
+      activeInput?.focus();
+      const cursor = Math.min(start + emoji.length, 2000);
+      activeInput?.setSelectionRange(cursor, cursor);
     });
   }
 
@@ -842,7 +861,7 @@ export default function CreatorContentComments({
 
     return (
       <div key={comment.id} className={depth === 1 ? "ml-11 sm:ml-[52px]" : ""}>
-        <article className={"relative py-4 " + (openMenuId === comment.id ? "z-50" : "z-0")}>
+        <article className={"relative " + (theme === "dark" ? "py-[5px] " : "py-4 ") + (replyingTo === comment.id && replyEmojiPickerOpen ? "z-[70]" : openMenuId === comment.id ? "z-50" : "z-0")}>
           <div className="flex items-start gap-3">
             {avatarFor(comment.user_id, name, depth > 0 ? "size-8" : "size-10")}
             <div className="min-w-0 flex-1">
@@ -866,19 +885,19 @@ export default function CreatorContentComments({
                         {canEdit && (
                           <button type="button" onClick={() => { setEditingId(comment.id); setEditingBody(comment.body); setEditEmojiOpen(false); setOpenMenuId(null); }}
                             className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-xs font-medium text-[#333] hover:bg-[#f1f1f1]">
-                            <Pencil className="h-3.5 w-3.5" /> Editar
+                            <Pencil className="h-3.5 w-3.5" /> <span className="creator-comment-menu-label">Editar</span>
                           </button>
                         )}
                         {canManage && !comment.parent_id && (
                           <button type="button" onClick={() => void pinComment(comment)}
                             className="flex w-full items-center gap-2 rounded-lg px-3 py-2.5 text-left text-xs font-medium text-[#333] hover:bg-[#f1f1f1]">
                             {comment.is_pinned ? <PinOff className="h-3.5 w-3.5" /> : <Pin className="h-3.5 w-3.5" />}
-                            {comment.is_pinned ? "Quitar fijado" : "Fijar comentario"}
+                            {<span className="creator-comment-menu-label">{comment.is_pinned ? "Quitar fijado" : "Fijar comentario"}</span>}
                           </button>
                         )}
                         <button type="button" onClick={() => void deleteComment(comment)}
-                          className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-xs font-semibold text-[#a23d3d] hover:bg-[#fff1f1]">
-                          <Trash2 className="h-3.5 w-3.5" /> {canEdit ? "Eliminar" : "Eliminar del vídeo"}
+                          className={"creator-comment-delete-option flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-xs font-semibold " + (theme === "dark" ? "text-[#ff9aa2]" : "text-[#a23d3d] hover:bg-[#fff1f1]")}>
+                          <Trash2 className="h-3.5 w-3.5" /> <span className="creator-comment-menu-label">{canEdit ? "Eliminar" : "Eliminar del vídeo"}</span>
                         </button>
                       </div>
                     )}
@@ -1089,12 +1108,13 @@ export default function CreatorContentComments({
                       {replyEmojiPickerOpen && (
                         <div className="ps-chispa-comment-emoji-popover absolute bottom-full right-0 z-[100] mb-2 flex items-center gap-1 rounded-2xl p-2 shadow-[0_10px_30px_rgba(0,0,0,.45)]">
                           {["😀", "🙂", "😂", "🤔", "👏", "❤️", "👍", "🎉"].map((emoji) => (
-                            <button key={emoji} type="button" onClick={() => setReplyBody((current) => (current + emoji).slice(0, 2000))} aria-label={"Insertar " + emoji}
+                            <button key={emoji} type="button" onPointerDown={(event) => event.preventDefault()} onClick={() => insertReplyEmoji(emoji)} aria-label={"Insertar " + emoji}
                               className="ps-chispa-comment-emoji-choice">{emoji}</button>
                           ))}
                         </div>
                       )}
                       <input
+                        ref={replyInputRef}
                         autoFocus
                         type="text"
                         value={replyBody}
@@ -1106,6 +1126,7 @@ export default function CreatorContentComments({
                       />
                       <button
                         type="button"
+                        onPointerDown={(event) => event.preventDefault()}
                         onClick={() => setReplyEmojiPickerOpen((open) => !open)}
                         aria-expanded={replyEmojiPickerOpen}
                         aria-label="Insertar emoji en la respuesta"
@@ -1277,7 +1298,7 @@ export default function CreatorContentComments({
 
       {commentToDelete && (
         <div
-          className="fixed inset-0 z-[100] flex items-center justify-center bg-black/35 px-4 py-6 backdrop-blur-[2px]"
+          className={"fixed inset-0 z-[100] flex items-center justify-center px-4 py-6 backdrop-blur-[2px] " + (theme === "dark" ? "bg-black/75" : "bg-black/35")}
           onMouseDown={(event) => {
             if (event.target === event.currentTarget && !deletingComment) setCommentToDelete(null);
           }}
@@ -1285,9 +1306,10 @@ export default function CreatorContentComments({
           <section
             role="alertdialog"
             aria-modal="true"
+            className="creator-comment-delete-dialog relative"
             aria-labelledby="delete-comment-title"
             aria-describedby="delete-comment-description"
-            className="relative w-full max-w-[540px] rounded-[22px] bg-white px-4 pb-5 pt-6 text-[#202124] shadow-[0_24px_80px_rgba(0,0,0,.18)] sm:px-7 sm:pb-6 sm:pt-7"
+            className={"w-full max-w-[540px] rounded-[22px] border px-4 pb-5 pt-6 shadow-[0_24px_80px_rgba(0,0,0,.55)] sm:px-7 sm:pb-6 sm:pt-7 " + (theme === "dark" ? "border-white/10 bg-[#202020] text-white" : "border-transparent bg-white text-[#202124]")}
           >
             <button
               type="button"
@@ -1299,12 +1321,12 @@ export default function CreatorContentComments({
               <span aria-hidden="true" className="text-[27px] font-light leading-none">×</span>
             </button>
 
-            <h2 id="delete-comment-title" className="max-w-[450px] pr-7 text-[21px] font-extrabold leading-[1.2] tracking-[-.025em] sm:text-[25px]">
+            <h2 id="delete-comment-title" className={"max-w-[450px] pr-7 text-[21px] font-extrabold leading-[1.2] tracking-[-.025em] sm:text-[25px] " + (theme === "dark" ? "text-white" : "text-[#202124]")}>
               {commentToDelete.user_id === userId
                 ? "¿De verdad quieres eliminar tu comentario?"
                 : "¿Eliminar este comentario del vídeo?"}
             </h2>
-            <p id="delete-comment-description" className="mt-3 max-w-[460px] text-[13px] leading-5 text-[#777b80] sm:text-[15px] sm:leading-6">
+            <p id="delete-comment-description" className={"mt-3 max-w-[460px] text-[13px] leading-5 sm:text-[15px] sm:leading-6 " + (theme === "dark" ? "text-white/65" : "text-[#777b80]")}>
               Esto eliminará el comentario y sus respuestas. No podrás recuperarlo después.
             </p>
 
@@ -1314,17 +1336,19 @@ export default function CreatorContentComments({
                 disabled={deletingComment}
                 onClick={() => void confirmDeleteComment()}
                 className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-full bg-[#ff5360] px-5 text-[13px] font-extrabold text-white shadow-[0_8px_18px_rgba(255,83,96,.18)] transition hover:bg-[#ef4653] disabled:cursor-not-allowed disabled:opacity-65 sm:min-w-[170px] sm:text-[14px]"
+                style={{ color: "#ffffff", WebkitTextFillColor: "#ffffff" }}
               >
                 {deletingComment ? <LoaderCircle className="size-5 animate-spin" /> : null}
-                {deletingComment ? "Eliminando..." : "Borrar comentario"}
+                <span className="creator-comment-menu-label">{deletingComment ? "Eliminando..." : "Borrar comentario"}</span>
               </button>
               <button
                 type="button"
                 disabled={deletingComment}
                 onClick={() => setCommentToDelete(null)}
                 className="inline-flex min-h-[44px] items-center justify-center rounded-full bg-[#12aee0] px-5 text-[13px] font-extrabold text-white shadow-[0_8px_18px_rgba(18,174,224,.18)] transition hover:bg-[#079dcc] disabled:cursor-not-allowed disabled:opacity-55 sm:min-w-[140px] sm:text-[14px]"
+                style={{ color: "#ffffff", WebkitTextFillColor: "#ffffff" }}
               >
-                Cancelar
+                <span className="creator-comment-menu-label">Cancelar</span>
               </button>
             </div>
           </section>
@@ -1557,7 +1581,8 @@ export default function CreatorContentComments({
         :global(.ps-chispa-send-button:hover:not(:disabled) .ps-chispa-send-state--default p span) {
           opacity: 1; animation: ps-chispa-send-wave .5s ease forwards calc(var(--i) * .02s);
         }
-        :global(.ps-chispa-send-button:focus-visible .ps-chispa-send-state--default p span) {
+        :global(.ps-chispa-send-button:focus-visible .ps-chispa-send-state--default p span),
+        :global(.ps-chispa-send-button.is-sending .ps-chispa-send-state--default p span) {
           opacity: 1; animation: ps-chispa-send-disappear .6s ease forwards calc(var(--i) * .03s);
         }
         @keyframes ps-chispa-send-wave {
@@ -1586,11 +1611,13 @@ export default function CreatorContentComments({
           content: ""; position: absolute; top: 50%; height: 2px; width: 0; left: -5px;
           background: linear-gradient(to right,transparent,rgba(0,0,0,.5));
         }
+        :global(.ps-chispa-send-button.is-sending .ps-chispa-send-state--default .ps-chispa-send-icon)::before,
         :global(.ps-chispa-send-button.is-sent .ps-chispa-send-state--default .ps-chispa-send-icon)::before { animation: ps-chispa-send-contrail .8s linear forwards; }
         @keyframes ps-chispa-send-contrail {
           0% { width: 0; opacity: 1; } 8% { width: 15px; } 60% { opacity: .7; width: 80px; } 100% { opacity: 0; width: 160px; }
         }
         :global(.ps-chispa-send-state--default .ps-chispa-send-icon svg) { animation: ps-chispa-send-land .6s ease forwards; }
+        :global(.ps-chispa-send-button.is-sending .ps-chispa-send-state--default .ps-chispa-send-icon svg),
         :global(.ps-chispa-send-button.is-sent .ps-chispa-send-state--default .ps-chispa-send-icon svg) { animation: ps-chispa-send-take-off .8s linear forwards; }
         :global(.ps-chispa-send-button.is-sent .ps-chispa-send-state--default .ps-chispa-send-icon) { transform: rotate(0) scale(1.15); }
         @keyframes ps-chispa-send-take-off {
@@ -1723,11 +1750,52 @@ export default function CreatorContentComments({
           box-shadow: 0 12px 32px rgba(0,0,0,.6);
         }
 
+        .creator-comment-menu-label {
+          display: inline-block;
+          transform-origin: center;
+        }
+        .creator-comment-options-menu button:hover .creator-comment-menu-label,
+        .creator-comment-delete-dialog button:hover .creator-comment-menu-label {
+          animation: creator-comment-menu-jelly 560ms both;
+        }
+        @keyframes creator-comment-menu-jelly {
+          0% { transform: scale(1, 1); }
+          24% { transform: scale(1.18, .82) rotate(-2deg); }
+          42% { transform: scale(.88, 1.14) rotate(1.5deg); }
+          60% { transform: scale(1.08, .94) rotate(-.6deg); }
+          78% { transform: scale(.97, 1.03); }
+          100% { transform: scale(1, 1); }
+        }
+        .creator-comments-panel-dark .creator-comment-options-menu .creator-comment-delete-option {
+          color: #ff9aa2 !important;
+          -webkit-text-fill-color: #ff9aa2 !important;
+          background: rgba(255, 83, 96, .1) !important;
+        }
+        .creator-comments-panel-dark .creator-comment-options-menu .creator-comment-delete-option:hover {
+          color: #ffffff !important;
+          -webkit-text-fill-color: #ffffff !important;
+          background: rgba(255, 83, 96, .22) !important;
+        }
+        .creator-comment-delete-dialog button:hover .creator-comment-menu-label {
+          animation: creator-comment-menu-jelly 560ms both;
+        }
+
+
         :global(.ps-chispa-reply-form) { width: 100%; min-width: 0; border: 0 !important; padding: 0 !important; }
         :global(.ps-chispa-reply-input-shell) {
           height: 44px !important; min-height: 44px !important; max-height: 44px !important;
           border: 1px solid #3a3a3a !important; border-radius: 999px !important;
-          background: #222222 !important; overflow: hidden; box-shadow: none !important;
+          background: #222222 !important; overflow: visible !important; box-shadow: none !important;
+          position: relative; z-index: 1;
+        }
+        .creator-comments-panel-dark .ps-chispa-reply-form:focus-within {
+          position: relative;
+          z-index: 70;
+        }
+        .creator-comments-panel-dark .ps-chispa-comment-emoji-popover {
+          z-index: 1000 !important;
+          max-width: min(300px, calc(100vw - 44px));
+          overflow: visible;
         }
         :global(.ps-chispa-reply-text-input) {
           display: block; flex: 1 1 auto; width: 100%; min-width: 0;

@@ -314,24 +314,26 @@ function ChispaShareWheel({
 }) {
   return (
     <div className={"ps-chispa-share-wrap " + (open ? "ps-chispa-share-open" : "")}>
-      <motion.button
-        type="button"
-        onClick={onToggle}
-        aria-label={open ? "Cerrar opciones para compartir" : "Abrir opciones para compartir"}
-        aria-haspopup="menu"
-        aria-expanded={open}
-        whileHover={{ scale: 1.08 }}
-        whileTap={{ scale: 0.88 }}
-        className="grid size-11 place-items-center rounded-full bg-black/55 text-white backdrop-blur transition hover:bg-black/80 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
-      >
-        <motion.span
-          animate={{ rotate: open ? 45 : 0, scale: open ? 1.08 : 1 }}
-          transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
-          className="inline-flex"
+      <ChispaActionTooltip label="Compartir">
+        <motion.button
+          type="button"
+          onClick={onToggle}
+          aria-label={open ? "Cerrar opciones para compartir" : "Abrir opciones para compartir"}
+          aria-haspopup="menu"
+          aria-expanded={open}
+          whileHover={{ scale: 1.08 }}
+          whileTap={{ scale: 0.88 }}
+          className="grid size-11 place-items-center rounded-full bg-black/55 text-white backdrop-blur transition hover:bg-black/80 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
         >
-          <Send className="size-6" />
-        </motion.span>
-      </motion.button>
+          <motion.span
+            animate={{ rotate: open ? 45 : 0, scale: open ? 1.08 : 1 }}
+            transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
+            className="inline-flex"
+          >
+            <Send className="size-6" />
+          </motion.span>
+        </motion.button>
+      </ChispaActionTooltip>
 
       <AnimatePresence>
         {open && (
@@ -1575,14 +1577,12 @@ export default function ChispasFeed({
                       />
                     </div>
                   </ChispaActionTooltip>
-                  <ChispaActionTooltip label="Compartir">
-                    <ChispaShareWheel
-                      open={shareOpenId === item.id}
-                      copied={shareCopied}
-                      onToggle={() => setShareOpenId((current) => current === item.id ? null : item.id)}
-                      onShare={(destination) => void shareItem(item, destination)}
-                    />
-                  </ChispaActionTooltip>
+                  <ChispaShareWheel
+                    open={shareOpenId === item.id}
+                    copied={shareCopied}
+                    onToggle={() => setShareOpenId((current) => current === item.id ? null : item.id)}
+                    onShare={(destination) => void shareItem(item, destination)}
+                  />
                 </aside>
               </div>
             </section>

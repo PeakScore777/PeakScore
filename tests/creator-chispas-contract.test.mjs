@@ -55,6 +55,15 @@ test("los flujos de carga de cursos y Chispas usan el progreso premium", () => {
   assert.match(courseWizard, /tone="violet"/);
 });
 
+test("los iconos de los botones de Chispas y Añadir curso se muestran a tamaño 12", () => {
+  assert.match(uploader, /width=\{48\} height=\{48\}[^>]*className="size-12/);
+  assert.match(channelContentManager, /width=\{48\} height=\{48\}[^>]*className="size-12/);
+  assert.match(studio, /width=\{48\} height=\{48\}[^>]*className="size-12/);
+  assert.match(uploader, /min-h-14/);
+  assert.match(channelContentManager, /min-h-14/);
+  assert.match(studio, /min-h-14/);
+});
+
 test("Creator usa logo oficial y colores de marca para publicar Chispas y crear cursos", () => {
   assert.match(uploader, /bg-\[#176b38\]/);
   assert.match(uploader, /\/images\/creator\/video-icon\.webp/);

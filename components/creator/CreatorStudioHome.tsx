@@ -706,8 +706,8 @@ export default function CreatorStudioHome() {
             </div>
             <div className="flex flex-wrap items-center gap-2">
               <CreatorChispasUploader onCreated={() => { void loadContents(); }} />
-              <button type="button" onClick={() => openCreator("course")} className="inline-flex min-h-9 items-center gap-2 rounded-full border border-[#7145a5] bg-[#542b83] px-3.5 text-xs font-bold text-white transition-colors hover:bg-[#66369b]">
-                <Image src="/images/creator/video-icon.webp" alt="" width={19} height={19} unoptimized className="size-[19px] object-contain" /> Añadir curso
+              <button type="button" onClick={() => openCreator("course")} className="inline-flex min-h-14 items-center gap-2.5 rounded-full border border-[#7145a5] bg-[#542b83] px-3.5 text-xs font-bold text-white transition-colors hover:bg-[#66369b]">
+                <Image src="/images/creator/video-icon.webp" alt="" width={48} height={48} unoptimized className="size-12 shrink-0 object-contain" /> Añadir curso
               </button>
             </div>
           </header>
@@ -838,8 +838,8 @@ export default function CreatorStudioHome() {
                     <button type="button" onClick={clearFilters} className="mt-3 text-xs font-semibold text-[#a8cdb1] hover:text-white">Limpiar filtros</button>
                   ) : (
                     <div className="mt-4 flex flex-wrap justify-center gap-2">
-                      <button type="button" onClick={() => openCreator("course")} className="inline-flex h-9 items-center gap-2 rounded-full border border-[#7145a5] bg-[#542b83] px-4 text-xs font-bold text-white transition hover:bg-[#66369b]">
-                        <Image src="/images/creator/video-icon.webp" alt="" width={18} height={18} unoptimized className="size-[18px] object-contain" /> Añadir curso
+                      <button type="button" onClick={() => openCreator("course")} className="inline-flex min-h-14 items-center gap-2.5 rounded-full border border-[#7145a5] bg-[#542b83] px-4 text-xs font-bold text-white transition hover:bg-[#66369b]">
+                        <Image src="/images/creator/video-icon.webp" alt="" width={48} height={48} unoptimized className="size-12 shrink-0 object-contain" /> Añadir curso
                       </button>
                     </div>
                   )}

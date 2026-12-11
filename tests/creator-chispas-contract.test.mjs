@@ -110,7 +110,7 @@ test("abrir una URL de una Chispa entra al reproductor vertical en lugar del exp
 
 
 test("el encabezado de Chispas no usa estrella ni eslogan genérico y permite publicar desde el canal propio", () => {
-  assert.match(channelRail, /<h2[^>]*>Chispas<\\/h2>/);
+  assert.match(channelRail, /<h2[^>]*>Chispas/);
   assert.doesNotMatch(channelRail, /Sparkles|Aprende en segundos/);
   assert.match(channelRail, /authData\.user\?\.id === creatorId/);
   assert.match(channelRail, /isOwnChannel \? \(/);

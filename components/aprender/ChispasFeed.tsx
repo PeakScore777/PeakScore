@@ -1554,7 +1554,7 @@ export default function ChispasFeed({
                   </Link>
                     <h2 className="text-base font-black leading-6 text-white">{item.title}</h2>
                     {item.description.trim() && <p className="whitespace-pre-wrap text-xs leading-5 text-white/65">{item.description}</p>}
-                    <p className="text-[10px] font-semibold text-white/45">{item.subject} · <AnimatedNumber value={viewCounts.get(item.id) ?? item.views} /> vistas</p>
+                    <p className="text-[10px] font-semibold text-white/45">{item.subject} · <AnimatedNumber value={viewCounts.get(item.id) ?? item.views} stagger={false} /> vistas</p>
                   </div>
                 </aside>
                 <div className="relative col-start-1 row-start-1 h-auto max-h-[880px] w-[min(100%,495px,calc((100dvh-100px)*0.5625))] max-w-full aspect-[9/16] justify-self-center overflow-hidden rounded-2xl border border-white/10 bg-[#121212] shadow-[0_20px_80px_rgba(0,0,0,.65)] lg:col-start-2 lg:-translate-x-10">
@@ -1614,7 +1614,7 @@ export default function ChispasFeed({
                     </div>
                     <h2 className="mt-3 line-clamp-2 text-sm font-black leading-5 text-white sm:text-base">{item.title}</h2>
                     <p className="mt-1 line-clamp-3 whitespace-pre-wrap text-xs leading-5 text-white/80">{item.description}</p>
-                    <p className="mt-2 text-[10px] font-semibold text-white/65">{item.subject} · <AnimatedNumber value={viewCounts.get(item.id) ?? item.views} /> vistas</p>
+                    <p className="mt-2 text-[10px] font-semibold text-white/65">{item.subject} · <AnimatedNumber value={viewCounts.get(item.id) ?? item.views} stagger={false} /> vistas</p>
                   </div>
                   <div className="absolute inset-x-0 bottom-0 z-20 h-[2px] bg-white/20">
                     <div className="h-full bg-white/90 transition-[width] duration-150" key={item.id} style={{ width: (playbackProgress.get(item.id) ?? 0) + "%" }}/>
@@ -1630,13 +1630,13 @@ export default function ChispasFeed({
                 <aside className="col-start-2 row-start-1 flex h-[70%] max-h-[610px] shrink-0 translate-y-[90px] flex-col items-center justify-end gap-5 lg:col-start-3 lg:-translate-x-[370px]">
                   <ChispaHeartLike
                     checked={stats.reaction === "like"}
-                    count={<AnimatedNumber value={stats.likes} />}
+                    count={<AnimatedNumber value={stats.likes} stagger={false} />}
                     onChange={() => void updateReaction(item)}
                   />
                   <ChispaActionTooltip label="Comentarios">
                     <motion.button type="button" onClick={() => { setCommentPanelCount(item.commentCount); setCommentAnimationKey((key) => key + 1); setCommentsOpen(true); }} aria-label="Abrir comentarios" whileHover={{ scale: 1.08 }} whileTap={{ scale: 0.88 }} className="flex flex-col items-center gap-1 text-white">
                       <motion.span key={"comment-" + commentAnimationKey} initial={false} animate={{ scale: [1, 1.16, 1], rotate: [0, -7, 0] }} transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }} className="grid size-11 place-items-center rounded-full bg-black/55 backdrop-blur transition hover:bg-black/80"><MessageCircle className="size-6"/></motion.span>
-                      <span className="text-[10px] font-black tabular-nums"><AnimatedNumber value={item.commentCount} /></span>
+                      <span className="text-[10px] font-black tabular-nums"><AnimatedNumber value={item.commentCount} stagger={false} /></span>
                     </motion.button>
                   </ChispaActionTooltip>
                   <ChispaActionTooltip label={saved ? "Quitar de guardados" : "Guardar video"}>
@@ -1698,7 +1698,7 @@ export default function ChispasFeed({
             <header className="flex h-14 shrink-0 items-center justify-between border-0 px-4">
               <div className="flex min-w-0 items-center gap-2">
                 <h2 className="text-sm font-extrabold text-white">Comentarios</h2>
-                <span className="text-xs font-medium tabular-nums text-white/45"><AnimatedNumber value={commentPanelCount} /></span>
+                <span className="text-xs font-medium tabular-nums text-white/45"><AnimatedNumber value={commentPanelCount} stagger={false} /></span>
               </div>
               <button type="button" onClick={() => setCommentsOpen(false)} aria-label="Cerrar comentarios" className="grid size-9 place-items-center rounded-full text-white/70 transition hover:bg-white/10 hover:text-white"><X className="size-5"/></button>
             </header>

@@ -249,6 +249,8 @@ test("Chispas usa controles accesibles y modernos y muestra comentarios en un pa
   assert.match(feed, /ps-chispa-sound-toggle/);
   assert.ok(feed.includes("From Uiverse.io by vinodjangid07 - https://uiverse.io/vinodjangid07/average-jellyfish-29"));
   assert.match(feed, /function ChispaActionTooltip/);
+  assert.match(feed, /<ChispaActionTooltip label="Compartir">\\s*<motion\\.button/);
+  assert.doesNotMatch(feed, /<ChispaActionTooltip label="Compartir">\\s*<ChispaShareWheel/);
   assert.match(feed, /ps-chispa-action-tooltip/);
   assert.doesNotMatch(feed, /title="Like"|title="Compartir"|title=\{checked \? "Quitar de guardados"/);
   assert.match(feed, /Comentarios de la Chispa/);

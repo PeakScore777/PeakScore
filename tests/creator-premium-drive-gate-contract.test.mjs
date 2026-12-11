@@ -8,6 +8,7 @@ const gate = read("../components/aprender/PremiumCreatorContentGate.tsx");
 const driveGate = read("../app/explorador/material/[fileId]/page.tsx");
 const fontRecovery = read("../components/layout/FontResumeRecovery.tsx");
 const migration = read("../supabase/migrations/20261211030458_creator_public_premium_drive_material_cards.sql");
+const creatorChannelGuardMigration = read("../supabase/migrations/20261211031341_creator_channel_drive_metadata_public_channel_guard.sql");
 
 test("el canal lista metadatos seguros de materiales Drive y abre la compuerta Premium", () => {
   assert.match(channel, /get_creator_channel_drive_materials/);
@@ -22,6 +23,8 @@ test("la ruta de un PDF Premium nunca entrega el archivo original", () => {
   assert.match(driveGate, /canFollow=\{false\}/);
   assert.match(migration, /get_creator_channel_drive_materials/);
   assert.match(migration, /get_creator_channel_drive_material\(/);
+  assert.match(creatorChannelGuardMigration, /c\.visibility in/);
+  assert.match(creatorChannelGuardMigration, /c\.publication_status = 'published'/);
   assert.match(migration, /grant execute on function public\.get_creator_channel_drive_materials[\s\S]*?to authenticated/);
   assert.doesNotMatch(
     migration.slice(migration.indexOf("returns table ("), migration.indexOf("language sql")),

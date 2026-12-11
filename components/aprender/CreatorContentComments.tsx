@@ -5,6 +5,7 @@ import type { FormEvent, ReactNode } from "react";
 import {
   LoaderCircle,
   MoreVertical,
+  Heart,
   Pencil,
   Pin,
   PinOff,
@@ -221,6 +222,18 @@ function ChispaSendCommentButton({
   sending: boolean;
   sent: boolean;
 }) {
+  const [showSentCheck, setShowSentCheck] = useState(false);
+
+  useEffect(() => {
+    if (!sent) {
+      setShowSentCheck(false);
+      return;
+    }
+    setShowSentCheck(false);
+    const timer = window.setTimeout(() => setShowSentCheck(true), 640);
+    return () => window.clearTimeout(timer);
+  }, [sent]);
+
   return (
     <motion.button
       type="submit"
@@ -228,23 +241,39 @@ function ChispaSendCommentButton({
       aria-label={sent ? "Comentario enviado" : sending ? "Enviando comentario" : "Enviar comentario"}
       whileHover={!disabled && !sending && !sent ? { y: -1, scale: 1.025 } : undefined}
       whileTap={!disabled && !sending && !sent ? { scale: 0.97 } : undefined}
-      className="relative isolate inline-flex h-9 w-[84px] min-w-[84px] max-w-[84px] shrink-0 items-center justify-center overflow-hidden rounded-[12px] border border-[#d5d5d5] bg-gradient-to-b from-white to-[#ededed] px-2 text-[10px] font-bold leading-none text-[#171717] shadow-[0_3px_8px_rgba(0,0,0,0.25)] transition-shadow hover:shadow-[0_5px_12px_rgba(0,0,0,0.32)] disabled:cursor-not-allowed disabled:opacity-55"
+      style={{ color: "#111111", WebkitTextFillColor: "#111111" }}
+      className="relative isolate inline-flex h-9 w-[84px] min-w-[84px] max-w-[84px] shrink-0 items-center justify-center overflow-hidden rounded-[12px] border border-[#d5d5d5] bg-gradient-to-b from-white to-[#ededed] px-2 text-[10px] font-bold leading-none text-[#111111] shadow-[0_3px_8px_rgba(0,0,0,0.25)] transition-shadow hover:shadow-[0_5px_12px_rgba(0,0,0,0.32)] disabled:cursor-not-allowed disabled:opacity-100"
     >
       <span aria-hidden="true" className="pointer-events-none absolute inset-[3px] rounded-[9px] bg-gradient-to-b from-white to-[#f7f7f7]" />
       <AnimatePresence mode="wait" initial={false}>
-        {sent ? (
+        {sent && !showSentCheck ? (
+          <motion.span
+            key="plane-flight"
+            initial={{ opacity: 1, x: 0, y: 0, rotate: 0, scale: 1 }}
+            animate={{ opacity: 0, x: 58, y: -18, rotate: 36, scale: 0.35 }}
+            transition={{ duration: 0.62, ease: "easeIn" }}
+            className="relative z-10 inline-flex items-center justify-center"
+            style={{ color: "#111111" }}
+          >
+            <svg viewBox="0 0 24 24" className="size-[16px]" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d="m21 3-7.2 18-3.9-7.9L2 9.2 21 3Z" />
+              <path d="M21 3 9.9 13.1" />
+            </svg>
+          </motion.span>
+        ) : sent && showSentCheck ? (
           <motion.span
             key="sent"
-            initial={{ opacity: 0, y: 5, scale: 0.92 }}
+            initial={{ opacity: 0, y: 5, scale: 0.9 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: -4, scale: 0.96 }}
             transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
             className="relative z-10 inline-flex items-center justify-center gap-1 whitespace-nowrap"
+            style={{ color: "#111111", WebkitTextFillColor: "#111111" }}
           >
             <motion.svg
               initial={{ opacity: 0, scale: 0.35, rotate: -25 }}
               animate={{ opacity: 1, scale: 1, rotate: 0 }}
-              transition={{ delay: 0.12, duration: 0.28, type: "spring", stiffness: 360, damping: 18 }}
+              transition={{ delay: 0.08, duration: 0.28, type: "spring", stiffness: 360, damping: 18 }}
               viewBox="0 0 24 24"
               className="size-[13px] shrink-0"
               fill="none"
@@ -253,7 +282,7 @@ function ChispaSendCommentButton({
               <circle cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="1.8" />
               <path d="m7.5 12.3 3 3 6-6.2" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
             </motion.svg>
-            <span>¡Enviado!</span>
+            <span style={{ color: "#111111", WebkitTextFillColor: "#111111" }}>¡Enviado!</span>
           </motion.span>
         ) : (
           <motion.span
@@ -263,31 +292,16 @@ function ChispaSendCommentButton({
             exit={{ opacity: 0, x: 4 }}
             transition={{ duration: 0.16 }}
             className="relative z-10 inline-flex items-center justify-center gap-1.5 whitespace-nowrap"
+            style={{ color: "#111111", WebkitTextFillColor: "#111111" }}
           >
-            <motion.svg
-              viewBox="0 0 24 24"
-              className="size-[14px] shrink-0"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="1.8"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              aria-hidden="true"
-              animate={sending ? { x: 2, y: -2, rotate: 25 } : { x: 0, y: 0, rotate: 0 }}
-              transition={{ duration: 0.2 }}
-            >
+            <svg viewBox="0 0 24 24" className="size-[14px] shrink-0" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
               <path d="m21 3-7.2 18-3.9-7.9L2 9.2 21 3Z" />
               <path d="M21 3 9.9 13.1" />
-            </motion.svg>
-            <span>{sending ? "Enviando" : "Enviar"}</span>
+            </svg>
+            <span style={{ color: "#111111", WebkitTextFillColor: "#111111" }}>{sending ? "Enviando" : "Enviar"}</span>
           </motion.span>
         )}
       </AnimatePresence>
-      {!disabled && !sending && !sent && (
-        <span aria-hidden="true" className="pointer-events-none absolute inset-0 rounded-[12px] opacity-0 transition-opacity duration-200 hover:opacity-100">
-          <span className="absolute inset-0 rounded-[12px] ring-1 ring-inset ring-[#a6dc42]/70" />
-        </span>
-      )}
     </motion.button>
   );
 }
@@ -325,6 +339,8 @@ export default function CreatorContentComments({
   const [replyingTo, setReplyingTo] = useState<string | null>(null);
   const [replyBody, setReplyBody] = useState("");
   const [replySending, setReplySending] = useState(false);
+  const [replySentId, setReplySentId] = useState<string | null>(null);
+  const [replyEmojiPickerOpen, setReplyEmojiPickerOpen] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editingBody, setEditingBody] = useState("");
   const [editSaving, setEditSaving] = useState(false);
@@ -338,6 +354,7 @@ export default function CreatorContentComments({
 
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const sentResetTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const replySentResetTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const emojiPickerRef = useRef<HTMLDivElement>(null);
   const reactionStatsRef = useRef<Map<string, CommentReactionStats>>(new Map());
   const reactionQueuesRef = useRef<Map<string, Promise<void>>>(new Map());
@@ -550,6 +567,7 @@ export default function CreatorContentComments({
     reactionAnimationTimersRef.current.forEach((timer) => clearTimeout(timer));
     reactionAnimationTimersRef.current.clear();
     if (sentResetTimerRef.current) clearTimeout(sentResetTimerRef.current);
+    if (replySentResetTimerRef.current) clearTimeout(replySentResetTimerRef.current);
   }, []);
 
   useEffect(() => {
@@ -641,8 +659,15 @@ export default function CreatorContentComments({
     const success = await insertComment(parentId, replyBody);
     if (success) {
       setReplyBody("");
-      setReplyingTo(null);
+      setReplyEmojiPickerOpen(false);
+      setReplySentId(parentId);
+      setReplyingTo(parentId);
       setExpandedReplyIds((current) => new Set(current).add(parentId));
+      if (replySentResetTimerRef.current) clearTimeout(replySentResetTimerRef.current);
+      replySentResetTimerRef.current = setTimeout(() => {
+        setReplySentId(null);
+        setReplyingTo((current) => current === parentId ? null : current);
+      }, 1900);
     }
     setReplySending(false);
   }
@@ -861,27 +886,27 @@ export default function CreatorContentComments({
 
     return (
       <div key={comment.id} className={depth === 1 ? "ml-11 sm:ml-[52px]" : ""}>
-        <article className="relative py-4">
+        <article className={"relative py-4 " + (openMenuId === comment.id ? "z-50" : "z-0")}>
           <div className="flex items-start gap-3">
             {avatarFor(comment.user_id, name, depth > 0 ? "size-8" : "size-10")}
             <div className="min-w-0 flex-1">
               <div className="flex items-start justify-between gap-3">
                 <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
                   <span className="truncate text-xs font-bold text-[#222]">{label}</span>
-                  <span className="text-[10px] text-[#858585]">{relativeTime(comment.created_at)}</span>
+                  {theme !== "dark" && <span className="text-[10px] text-[#858585]">{relativeTime(comment.created_at)}</span>}
                   {comment.is_pinned && <span className="inline-flex items-center gap-1 rounded-full bg-[#f0f0f0] px-2 py-0.5 text-[9px] font-semibold text-[#333]"><Pin className="h-3 w-3" /> Fijado</span>}
-                  {comment.updated_at !== comment.created_at && <span className="text-[9px] text-[#888]">editado</span>}
+                  {theme !== "dark" && comment.updated_at !== comment.created_at && <span className="text-[9px] text-[#888]">editado</span>}
                 </div>
                 {(canEdit || canManage) && (
-                  <div className="relative shrink-0" ref={openMenuId === comment.id ? menuRef : undefined}>
+                  <div className="relative z-[60] shrink-0" ref={openMenuId === comment.id ? menuRef : undefined}>
                     <button type="button" aria-label="Más opciones del comentario"
                       aria-expanded={openMenuId === comment.id}
                       onClick={() => setOpenMenuId((current) => current === comment.id ? null : comment.id)}
-                      className="flex size-7 items-center justify-center rounded-full text-[#777] transition-colors hover:bg-[#eeeeee] hover:text-[#111]">
+                      className={"flex size-8 items-center justify-center rounded-full transition-colors " + (theme === "dark" ? "text-white/70 hover:bg-white/10 hover:text-white" : "text-[#777] hover:bg-[#eeeeee] hover:text-[#111]")}>
                       <MoreVertical className="h-4 w-4" />
                     </button>
                     {openMenuId === comment.id && (
-                      <div className="absolute left-full top-1/2 z-30 ml-2 min-w-[184px] max-w-[calc(100vw-2rem)] -translate-y-1/2 overflow-hidden rounded-xl border border-[#dedede] bg-white p-1 shadow-[0_12px_32px_rgba(0,0,0,.14)] max-sm:left-auto max-sm:right-0 max-sm:top-8 max-sm:ml-0 max-sm:translate-y-0">
+                      <div className={"absolute right-0 top-8 z-[100] min-w-[184px] max-w-[calc(100vw-2rem)] overflow-hidden rounded-xl border p-1 shadow-[0_12px_32px_rgba(0,0,0,.5)] " + (theme === "dark" ? "border-white/10 bg-[#202020]" : "border-[#dedede] bg-white")}>
                         {canEdit && (
                           <button type="button" onClick={() => { setEditingId(comment.id); setEditingBody(comment.body); setEditEmojiOpen(false); setOpenMenuId(null); }}
                             className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-xs font-medium text-[#333] hover:bg-[#f1f1f1]">
@@ -929,34 +954,40 @@ export default function CreatorContentComments({
                   />
                   <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
                     <div className="flex items-center gap-1">
-                      <button type="button" onClick={() => toggleCommentReaction(comment.id, "like")}
-                        aria-label="Me gusta este comentario" aria-pressed={likeActive}
-                        className={"creator-comment-reaction-button inline-flex h-8 items-center gap-1 rounded-full px-2 text-[11px] font-semibold " + (likeActive ? "text-[#111] font-extrabold" : "text-[#666]")}>
-                        <motion.span
+                      {theme !== "dark" && (
+                        <>
+                          
+                          <button type="button" onClick={() => toggleCommentReaction(comment.id, "like")}
+                          aria-label="Me gusta este comentario" aria-pressed={likeActive}
+                          className={"creator-comment-reaction-button inline-flex h-8 items-center gap-1 rounded-full px-2 text-[11px] font-semibold " + (likeActive ? "text-[#111] font-extrabold" : "text-[#666]")}>
+                          <motion.span
                           key={"edit-comment-like-" + comment.id + "-" + animatedReaction.like}
                           className="creator-comment-reaction-icon"
                           initial={animatedReaction.like > 0 && !prefersReducedMotion ? { scale: 0.9, opacity: 1 } : false}
                           animate={{ scale: animatedReaction.like > 0 && !prefersReducedMotion ? [1.08, 0.96, 1] : 1, opacity: 1 }}
                           transition={{ scale: { duration: 0.18, times: [0, 0.62, 1], ease: [0.2, 0.8, 0.25, 1] }, opacity: { duration: 0.16 } }}
-                        >
+                          >
                           <ThumbsUp className={"h-4 w-4 transition-[fill,stroke] duration-75 " + (likeActive ? "fill-[#111111] stroke-[#111111]" : "fill-transparent stroke-[#666666]")} strokeWidth={1.8} />
-                        </motion.span>
-                        <span key={"edit-comment-like-count-" + stats.likes} className="creator-count-arrive tabular-nums">{stats.likes}</span>
-                      </button>
-                      <button type="button" onClick={() => toggleCommentReaction(comment.id, "dislike")}
-                        aria-label="No me gusta este comentario" aria-pressed={dislikeActive}
-                        className={"creator-comment-reaction-button inline-flex h-8 items-center gap-1 rounded-full px-2 text-[11px] font-semibold " + (dislikeActive ? "text-[#111] font-extrabold" : "text-[#666]")}>
-                        <motion.span
+                          </motion.span>
+                          <span key={"edit-comment-like-count-" + stats.likes} className="creator-count-arrive tabular-nums">{stats.likes}</span>
+                          </button>
+                          <button type="button" onClick={() => toggleCommentReaction(comment.id, "dislike")}
+                          aria-label="No me gusta este comentario" aria-pressed={dislikeActive}
+                          className={"creator-comment-reaction-button inline-flex h-8 items-center gap-1 rounded-full px-2 text-[11px] font-semibold " + (dislikeActive ? "text-[#111] font-extrabold" : "text-[#666]")}>
+                          <motion.span
                           key={"edit-comment-dislike-" + comment.id + "-" + animatedReaction.dislike}
                           className="creator-comment-reaction-icon"
                           initial={animatedReaction.dislike > 0 && !prefersReducedMotion ? { scale: 0.9, opacity: 1 } : false}
                           animate={{ scale: animatedReaction.dislike > 0 && !prefersReducedMotion ? [1.08, 0.96, 1] : 1, opacity: 1 }}
                           transition={{ scale: { duration: 0.18, times: [0, 0.62, 1], ease: [0.2, 0.8, 0.25, 1] }, opacity: { duration: 0.16 } }}
-                        >
+                          >
                           <ThumbsDown className={"h-4 w-4 transition-[fill,stroke] duration-75 " + (dislikeActive ? "fill-[#111111] stroke-[#111111]" : "fill-transparent stroke-[#666666]")} strokeWidth={1.8} />
-                        </motion.span>
-                        <span key={"edit-comment-dislike-count-" + stats.dislikes} className="creator-count-arrive tabular-nums">{stats.dislikes}</span>
-                      </button>
+                          </motion.span>
+                          <span key={"edit-comment-dislike-count-" + stats.dislikes} className="creator-count-arrive tabular-nums">{stats.dislikes}</span>
+                          </button>
+                          </div>
+                        </>
+                      )}
                     </div>
                     <div className="relative flex items-center gap-1.5">
                       {editEmojiOpen && (
@@ -987,79 +1018,180 @@ export default function CreatorContentComments({
                   </div>
                 </div>
               ) : (
-                <p className="mt-1 whitespace-pre-wrap break-words text-sm leading-6 text-[#333]">{comment.body}</p>
+                <p className={theme === "dark" ? "relative -top-[5px] mt-1 whitespace-pre-wrap break-words text-sm leading-6 text-white" : "mt-1 whitespace-pre-wrap break-words text-sm leading-6 text-[#333]"}>{comment.body}</p>
               )}
 
               {editingId !== comment.id && (
-                <div className="mt-2 flex flex-wrap items-center gap-1.5">
-                  <button type="button" onClick={() => toggleCommentReaction(comment.id, "like")}
-                    aria-label="Me gusta este comentario" aria-pressed={likeActive}
-                    className={"creator-comment-reaction-button inline-flex h-8 items-center gap-1.5 rounded-full px-2.5 text-[11px] font-semibold " + (likeActive ? "text-[#111] font-extrabold" : "text-[#666]")}>
-                    <motion.span
-                      key={"comment-like-" + comment.id + "-" + animatedReaction.like}
-                      className="creator-comment-reaction-icon"
-                      initial={animatedReaction.like > 0 && !prefersReducedMotion ? { scale: 0.9, opacity: 1 } : false}
-                      animate={{ scale: animatedReaction.like > 0 && !prefersReducedMotion ? [1.08, 0.96, 1] : 1, opacity: 1 }}
-                      transition={{ scale: { duration: 0.18, times: [0, 0.62, 1], ease: [0.2, 0.8, 0.25, 1] }, opacity: { duration: 0.16 } }}
-                    >
-                      <ThumbsUp
-                        className={"h-4 w-4 transition-[fill,stroke] duration-75 " +
-                          (likeActive ? "fill-[#111111] stroke-[#111111]" : "fill-transparent stroke-[#666666]")}
-                        strokeWidth={1.8}
-                      />
-                    </motion.span>
-                    <span key={"comment-like-count-" + stats.likes} className="creator-count-arrive tabular-nums">{stats.likes}</span>
-                  </button>
-                  <button type="button" onClick={() => toggleCommentReaction(comment.id, "dislike")}
-                    aria-label="No me gusta este comentario" aria-pressed={dislikeActive}
-                    className={"creator-comment-reaction-button inline-flex h-8 items-center gap-1.5 rounded-full px-2.5 text-[11px] font-semibold " + (dislikeActive ? "text-[#111] font-extrabold" : "text-[#666]")}>
-                    <motion.span
-                      key={"comment-dislike-" + comment.id + "-" + animatedReaction.dislike}
-                      className="creator-comment-reaction-icon"
-                      initial={animatedReaction.dislike > 0 && !prefersReducedMotion ? { scale: 0.9, opacity: 1 } : false}
-                      animate={{ scale: animatedReaction.dislike > 0 && !prefersReducedMotion ? [1.08, 0.96, 1] : 1, opacity: 1 }}
-                      transition={{ scale: { duration: 0.18, times: [0, 0.62, 1], ease: [0.2, 0.8, 0.25, 1] }, opacity: { duration: 0.16 } }}
-                    >
-                      <ThumbsDown
-                        className={"h-4 w-4 transition-[fill,stroke] duration-75 " +
-                          (dislikeActive ? "fill-[#111111] stroke-[#111111]" : "fill-transparent stroke-[#666666]")}
-                        strokeWidth={1.8}
-                      />
-                    </motion.span>
-                    <span key={"comment-dislike-count-" + stats.dislikes} className="creator-count-arrive tabular-nums">{stats.dislikes}</span>
-                  </button>
-                  {!atMaxDepth && (
-                    <button type="button" onClick={() => {
-                      setReplyingTo((current) => current === comment.id ? null : comment.id);
-                      setReplyBody("");
-                      setExpandedReplyIds((current) => new Set(current).add(comment.id));
-                    }}
-                      className="inline-flex h-8 items-center gap-1.5 rounded-full px-3 text-[11px] font-bold text-[#444] transition-colors hover:bg-[#eeeeee]">
-                      <Reply className="h-3.5 w-3.5" /> Contestar
-                    </button>
-                  )}
-                </div>
+                theme === "dark" ? (
+                  <div className="relative -top-[3px] mt-1 flex w-full items-center justify-between gap-3">
+                    <div className="flex min-w-0 items-center gap-2 text-[10px] font-medium text-white/45">
+                      <span>{relativeTime(comment.created_at)}</span>
+                      {comment.updated_at !== comment.created_at && <span>· editado</span>}
+                      {comment.is_pinned && <span className="text-[#e8c66a]">· Fijado</span>}
+                    </div>
+                    <div className="ml-auto flex shrink-0 items-center gap-3">
+                      {!atMaxDepth && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setReplyingTo((current) => current === comment.id ? null : comment.id);
+                            setReplyBody("");
+                            setReplyEmojiPickerOpen(false);
+                            setExpandedReplyIds((current) => new Set(current).add(comment.id));
+                          }}
+                          className="inline-flex h-7 items-center bg-transparent px-0 text-[11px] font-semibold text-white/60 transition-colors hover:text-white"
+                        >
+                          Responder
+                        </button>
+                      )}
+                      <motion.button
+                        type="button"
+                        onClick={() => toggleCommentReaction(comment.id, "like")}
+                        aria-label="Me gusta este comentario"
+                        aria-pressed={likeActive}
+                        whileTap={{ scale: 0.82 }}
+                        className="relative -top-[3px] inline-flex h-7 items-center gap-1 bg-transparent px-0 text-[11px] text-white/65"
+                      >
+                        <motion.span
+                          key={"comment-heart-" + comment.id + "-" + animatedReaction.like}
+                          initial={animatedReaction.like > 0 && !prefersReducedMotion ? { scale: 0.6 } : false}
+                          animate={{ scale: animatedReaction.like > 0 && !prefersReducedMotion ? [1.35, 0.92, 1] : 1 }}
+                          transition={{ duration: 0.24, ease: [0.2, 0.8, 0.25, 1] }}
+                          className="inline-flex"
+                        >
+                          <Heart className={"size-[17px] transition-colors " + (likeActive ? "fill-[#ff4f79] stroke-[#ff4f79]" : "fill-transparent stroke-white/65")} strokeWidth={1.8} />
+                        </motion.span>
+                        <span className="tabular-nums">{stats.likes}</span>
+                      </motion.button>
+                    </div>
+                  </div>
+                ) : (
+                  
+                                  <div className="mt-2 flex flex-wrap items-center gap-1.5">
+                                    <button type="button" onClick={() => toggleCommentReaction(comment.id, "like")}
+                                      aria-label="Me gusta este comentario" aria-pressed={likeActive}
+                                      className={"creator-comment-reaction-button inline-flex h-8 items-center gap-1.5 rounded-full px-2.5 text-[11px] font-semibold " + (likeActive ? "text-[#111] font-extrabold" : "text-[#666]")}>
+                                      <motion.span
+                                        key={"comment-like-" + comment.id + "-" + animatedReaction.like}
+                                        className="creator-comment-reaction-icon"
+                                        initial={animatedReaction.like > 0 && !prefersReducedMotion ? { scale: 0.9, opacity: 1 } : false}
+                                        animate={{ scale: animatedReaction.like > 0 && !prefersReducedMotion ? [1.08, 0.96, 1] : 1, opacity: 1 }}
+                                        transition={{ scale: { duration: 0.18, times: [0, 0.62, 1], ease: [0.2, 0.8, 0.25, 1] }, opacity: { duration: 0.16 } }}
+                                      >
+                                        <ThumbsUp
+                                          className={"h-4 w-4 transition-[fill,stroke] duration-75 " +
+                                            (likeActive ? "fill-[#111111] stroke-[#111111]" : "fill-transparent stroke-[#666666]")}
+                                          strokeWidth={1.8}
+                                        />
+                                      </motion.span>
+                                      <span key={"comment-like-count-" + stats.likes} className="creator-count-arrive tabular-nums">{stats.likes}</span>
+                                    </button>
+                                    <button type="button" onClick={() => toggleCommentReaction(comment.id, "dislike")}
+                                      aria-label="No me gusta este comentario" aria-pressed={dislikeActive}
+                                      className={"creator-comment-reaction-button inline-flex h-8 items-center gap-1.5 rounded-full px-2.5 text-[11px] font-semibold " + (dislikeActive ? "text-[#111] font-extrabold" : "text-[#666]")}>
+                                      <motion.span
+                                        key={"comment-dislike-" + comment.id + "-" + animatedReaction.dislike}
+                                        className="creator-comment-reaction-icon"
+                                        initial={animatedReaction.dislike > 0 && !prefersReducedMotion ? { scale: 0.9, opacity: 1 } : false}
+                                        animate={{ scale: animatedReaction.dislike > 0 && !prefersReducedMotion ? [1.08, 0.96, 1] : 1, opacity: 1 }}
+                                        transition={{ scale: { duration: 0.18, times: [0, 0.62, 1], ease: [0.2, 0.8, 0.25, 1] }, opacity: { duration: 0.16 } }}
+                                      >
+                                        <ThumbsDown
+                                          className={"h-4 w-4 transition-[fill,stroke] duration-75 " +
+                                            (dislikeActive ? "fill-[#111111] stroke-[#111111]" : "fill-transparent stroke-[#666666]")}
+                                          strokeWidth={1.8}
+                                        />
+                                      </motion.span>
+                                      <span key={"comment-dislike-count-" + stats.dislikes} className="creator-count-arrive tabular-nums">{stats.dislikes}</span>
+                                    </button>
+                                    {!atMaxDepth && (
+                                      <button type="button" onClick={() => {
+                                        setReplyingTo((current) => current === comment.id ? null : comment.id);
+                                        setReplyBody("");
+                                        setExpandedReplyIds((current) => new Set(current).add(comment.id));
+                                      }}
+                                        className="inline-flex h-8 items-center gap-1.5 rounded-full px-3 text-[11px] font-bold text-[#444] transition-colors hover:bg-[#eeeeee]">
+                                        <Reply className="h-3.5 w-3.5" /> Contestar
+                                      </button>
+                                    )}
+                                  </div>
+                )
               )}
 
               {replyingTo === comment.id && (
-                <form className="mt-3 flex items-start gap-2" onSubmit={(event) => { event.preventDefault(); void submitReply(comment.id); }}>
-                  {avatarFor(userId, "Tu perfil", "size-7")}
-                  <div className="min-w-0 flex-1">
-                    <textarea autoFocus value={replyBody} onChange={(event) => setReplyBody(event.target.value.slice(0, 2000))}
-                      maxLength={2000} rows={1} placeholder="Escribe tu respuesta..."
-                      className="min-h-9 w-full resize-none border-0 border-b border-[#d4d4d4] bg-transparent px-0 py-2 text-xs text-[#222] outline-none placeholder:text-[#999] focus:border-[#555]" />
-                    <div className="mt-2 flex justify-end gap-2">
-                      <button type="button" onClick={() => { setReplyingTo(null); setReplyBody(""); }}
-                        className="rounded-full px-3 py-1.5 text-[11px] font-semibold text-[#666] hover:bg-[#eee]">Cancelar</button>
-                      <button type="submit" disabled={!replyBody.trim() || replySending}
-                        className="creator-comment-submit-button rounded-full bg-[#171717] px-4 py-1.5 text-[11px] font-bold text-white disabled:cursor-not-allowed">
-                        {replySending ? "Enviando..." : "Enviar respuesta"}
+                theme === "dark" ? (
+                  <form
+                    className="mt-2 flex items-center gap-2"
+                    onSubmit={(event) => { event.preventDefault(); void submitReply(comment.id); }}
+                  >
+                    {avatarFor(userId, "Tu perfil", "size-7")}
+                    <div className="ps-chispa-comment-input-shell relative flex min-w-0 flex-1 items-center">
+                      {replyEmojiPickerOpen && (
+                        <div className="ps-chispa-comment-emoji-popover absolute bottom-full right-0 z-[100] mb-2 flex items-center gap-1 rounded-2xl p-2 shadow-[0_10px_30px_rgba(0,0,0,.45)]">
+                          {["😀", "🙂", "😂", "🤔", "👏", "❤️", "👍", "🎉"].map((emoji) => (
+                            <button key={emoji} type="button" onClick={() => setReplyBody((current) => (current + emoji).slice(0, 2000))} aria-label={"Insertar " + emoji}
+                              className="ps-chispa-comment-emoji-choice">{emoji}</button>
+                          ))}
+                        </div>
+                      )}
+                      <textarea
+                        autoFocus
+                        value={replyBody}
+                        onChange={(event) => setReplyBody(event.target.value.slice(0, 2000))}
+                        maxLength={2000}
+                        rows={1}
+                        placeholder="Añade una respuesta..."
+                        aria-label="Añade una respuesta"
+                        className="ps-chispa-comment-textarea"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setReplyEmojiPickerOpen((open) => !open)}
+                        aria-expanded={replyEmojiPickerOpen}
+                        aria-label="Insertar emoji en la respuesta"
+                        className={"ps-chispa-comment-emoji-button " + (replyEmojiPickerOpen ? "is-open" : "")}
+                      >
+                        <Smile className="size-[17px]" />
                       </button>
                     </div>
-                  </div>
-                </form>
+                    <ChispaSendCommentButton
+                      disabled={!replyBody.trim() || !userId}
+                      sending={replySending}
+                      sent={replySentId === comment.id}
+                    />
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setReplyingTo(null);
+                        setReplyBody("");
+                        setReplyEmojiPickerOpen(false);
+                        setReplySentId(null);
+                      }}
+                      aria-label="Cancelar respuesta"
+                      className="grid size-7 shrink-0 place-items-center rounded-full text-white/45 transition hover:bg-white/10 hover:text-white"
+                    >
+                      ×
+                    </button>
+                  </form>
+                ) : (
+                  <form className="mt-3 flex items-start gap-2" onSubmit={(event) => { event.preventDefault(); void submitReply(comment.id); }}>
+                    {avatarFor(userId, "Tu perfil", "size-7")}
+                    <div className="min-w-0 flex-1">
+                      <textarea autoFocus value={replyBody} onChange={(event) => setReplyBody(event.target.value.slice(0, 2000))}
+                        maxLength={2000} rows={1} placeholder="Escribe tu respuesta..."
+                        className="min-h-9 w-full resize-none border-0 border-b border-[#d4d4d4] bg-transparent px-0 py-2 text-xs text-[#222] outline-none placeholder:text-[#999] focus:border-[#555]" />
+                      <div className="mt-2 flex justify-end gap-2">
+                        <button type="button" onClick={() => { setReplyingTo(null); setReplyBody(""); }}
+                          className="rounded-full px-3 py-1.5 text-[11px] font-semibold text-[#666] hover:bg-[#eee]">Cancelar</button>
+                        <button type="submit" disabled={!replyBody.trim() || replySending}
+                          className="creator-comment-submit-button rounded-full bg-[#171717] px-4 py-1.5 text-[11px] font-bold text-white disabled:cursor-not-allowed">
+                          {replySending ? "Enviando..." : "Enviar respuesta"}
+                        </button>
+                      </div>
+                    </div>
+                  </form>
+                )
               )}
-            </div>
           </div>
         </article>
 
@@ -1291,18 +1423,47 @@ export default function CreatorContentComments({
           background: #101010;
           border-top: 0;
         }
-        .creator-comments-panel-dark > .mt-2.divide-y,
+        .creator-comments-panel-dark > .mt-2,
         .creator-comments-panel-dark > [role="status"] {
           order: 2;
           min-height: 0;
           flex: 1 1 auto;
           overflow-y: auto;
           overflow-x: hidden;
-          scrollbar-gutter: stable;
+          scrollbar-width: none;
           overscroll-behavior: contain;
         }
-        .creator-comments-panel-dark > .mt-2.divide-y {
-          border-color: rgba(255,255,255,.1) !important;
+        .creator-comments-panel-dark > .mt-2::-webkit-scrollbar,
+        .creator-comments-panel-dark > [role="status"]::-webkit-scrollbar {
+          display: none;
+        }
+        .creator-comments-panel-dark .divide-y > :not([hidden]) ~ :not([hidden]) {
+          border-top-width: 0 !important;
+        }
+        .creator-comments-panel-dark .creator-comment-options-menu {
+          position: absolute;
+          right: 0;
+          top: 2rem;
+          z-index: 100;
+          max-height: min(260px, 55dvh);
+          overflow-y: auto;
+          overflow-x: hidden;
+          scrollbar-width: none;
+          border: 1px solid rgba(255,255,255,.12);
+          background: #202020;
+          color: #fff;
+        }
+        .creator-comments-panel-dark .creator-comment-options-menu::-webkit-scrollbar {
+          display: none;
+        }
+        .creator-comments-panel-dark .creator-comment-options-menu button {
+          color: #f0f0f0 !important;
+        }
+        .creator-comments-panel-dark .creator-comment-options-menu button:hover {
+          background: #303030 !important;
+        }
+        .creator-comments-panel-dark .creator-comment-options-menu button:last-child {
+          color: #ff9a9a !important;
         }
         .creator-comments-panel-dark :global(p),
         .creator-comments-panel-dark :global(span),
@@ -1461,6 +1622,20 @@ export default function CreatorContentComments({
           border-top: 0 !important;
           padding-top: 10px;
         }
+
+        .creator-comments-panel-dark .creator-comment-options-menu {
+          border-radius: 12px;
+          box-shadow: 0 12px 32px rgba(0,0,0,.6);
+        }
+        .creator-comments-panel-dark .ps-chispa-comment-composer,
+        .creator-comments-panel-dark .ps-chispa-comment-input-shell {
+          flex-shrink: 0;
+        }
+        .creator-comments-panel-dark .ps-chispa-comment-input-shell textarea {
+          color: #ffffff !important;
+          -webkit-text-fill-color: #ffffff !important;
+        }
+
         @media (prefers-reduced-motion: reduce) {
           .ps-chispa-send-button,
           .ps-chispa-send-button *,
@@ -1480,7 +1655,7 @@ export default function CreatorContentComments({
           <span className="text-xs font-medium text-[#666666]">Cargando comentarios</span>
         </div>
       ) : rootComments.length === 0 ? null : (
-        <div className="mt-2 divide-y divide-[#ededed]">
+        <div className={theme === "dark" ? "mt-2 min-h-0 overflow-y-auto overflow-x-hidden divide-y-0 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" : "mt-2 divide-y divide-[#ededed]"}>
           {rootComments.map((comment) => renderComment(comment))}
         </div>
       )}

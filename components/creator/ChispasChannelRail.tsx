@@ -2,8 +2,8 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { useEffect, useState } from "react";
-import { Play } from "lucide-react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { ChevronRight } from "lucide-react";
 import { supabase } from "@/lib/supabase/browser";
 
 type ChispaCard = {
@@ -16,10 +16,25 @@ type ChispaCard = {
 export default function ChispasChannelRail({ creatorId }: { creatorId: string | null }) {
   const [items, setItems] = useState<ChispaCard[]>([]);
   const [loading, setLoading] = useState(Boolean(creatorId));
+  const viewportRef = useRef<HTMLDivElement>(null);
+  const [canGoBack, setCanGoBack] = useState(false);
+  const [canGoForward, setCanGoForward] = useState(false);
+
+  const updateArrows = useCallback(() => {
+    const viewport = viewportRef.current;
+    if (!viewport) return;
+    setCanGoBack(viewport.scrollLeft > 3);
+    setCanGoForward(viewport.scrollLeft + viewport.clientWidth < viewport.scrollWidth - 3);
+  }, []);
 
   useEffect(() => {
-    if (!creatorId) return;
+    if (!creatorId) {
+      setItems([]);
+      setLoading(false);
+      return;
+    }
     let cancelled = false;
+    setLoading(true);
     void (async () => {
       try {
         const { data, error } = await supabase
@@ -50,7 +65,9 @@ export default function ChispasChannelRail({ creatorId }: { creatorId: string | 
           .order("created_at", { ascending: false });
         if (assetError) throw assetError;
         const pathById = new Map<string, string>();
-        for (const asset of assets ?? []) if (!pathById.has(asset.content_id)) pathById.set(asset.content_id, asset.object_path);
+        for (const asset of assets ?? []) {
+          if (!pathById.has(asset.content_id)) pathById.set(asset.content_id, asset.object_path);
+        }
         const paths = Array.from(new Set(pathById.values()));
         const { data: signedAssets } = paths.length
           ? await supabase.storage.from("creator-content").createSignedUrls(paths, 60 * 60)
@@ -79,6 +96,24 @@ export default function ChispasChannelRail({ creatorId }: { creatorId: string | 
     return () => { cancelled = true; };
   }, [creatorId]);
 
+  useEffect(() => {
+    const viewport = viewportRef.current;
+    if (!viewport) return;
+    const frame = window.requestAnimationFrame(updateArrows);
+    const observer = typeof ResizeObserver !== "undefined" ? new ResizeObserver(updateArrows) : null;
+    observer?.observe(viewport);
+    return () => {
+      window.cancelAnimationFrame(frame);
+      observer?.disconnect();
+    };
+  }, [items, loading, updateArrows]);
+
+  const move = (direction: -1 | 1) => {
+    const viewport = viewportRef.current;
+    if (!viewport) return;
+    viewport.scrollBy({ left: direction * viewport.clientWidth, behavior: "smooth" });
+  };
+
   if (!creatorId || loading || items.length === 0) return null;
 
   return (
@@ -86,18 +121,66 @@ export default function ChispasChannelRail({ creatorId }: { creatorId: string | 
       <div className="flex items-center justify-between gap-3">
         <h2 className="text-base font-extrabold text-[#eef2ee]">Chispas</h2>
       </div>
-      <div className="flex snap-x gap-3 overflow-x-auto pb-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-        {items.map((item)=>(
-          <Link key={item.id} href={"/chispas?video=" + encodeURIComponent(item.id) + "&returnTo=" + encodeURIComponent("/canal/" + creatorId)} className="group relative aspect-[9/16] w-[118px] shrink-0 snap-start overflow-hidden rounded-xl border border-white/10 bg-[#151515] outline-none transition hover:-translate-y-1 hover:border-white/35 sm:w-[136px]">
-            {item.thumbnailUrl ? <Image src={item.thumbnailUrl} alt={item.title} fill unoptimized sizes="(max-width: 640px) 118px, 136px" className="object-cover transition duration-300 group-hover:scale-[1.035]"/> : <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_top,#443026,#101010_60%)]"/>}
-            <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/10 to-transparent"/>
-            <span className="absolute inset-0 flex items-center justify-center opacity-0 transition group-hover:opacity-100">
-              <span className="flex size-10 items-center justify-center rounded-full bg-black/70 text-white backdrop-blur"><Play className="ml-0.5 size-4 fill-white"/></span>
-            </span>
-            <span className="absolute inset-x-2 bottom-2 line-clamp-3 text-[11px] font-bold leading-4 text-white">{item.title}</span>
-          </Link>
-        ))}
-
+      <div className="relative">
+        <div
+          ref={viewportRef}
+          role="region"
+          aria-label="Vídeos Chispas del canal"
+          onScroll={updateArrows}
+          className="flex snap-x snap-mandatory gap-3 overflow-x-auto scroll-smooth pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+        >
+          {items.map((item) => (
+            <Link
+              key={item.id}
+              href={"/chispas?video=" + encodeURIComponent(item.id) + "&returnTo=" + encodeURIComponent("/canal/" + creatorId)}
+              className="group relative aspect-[9/16] w-[calc((100%_-_12px)_/_2)] shrink-0 snap-start overflow-hidden rounded-xl border border-white/10 bg-[#151515] outline-none sm:w-[calc((100%_-_24px)_/_3)] lg:w-[calc((100%_-_36px)_/_4)] xl:w-[calc((100%_-_48px)_/_5)]"
+            >
+              {item.thumbnailUrl ? (
+                <Image
+                  src={item.thumbnailUrl}
+                  alt={item.title}
+                  fill
+                  unoptimized
+                  sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, (max-width: 1280px) 25vw, 20vw"
+                  className="object-cover"
+                />
+              ) : (
+                <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_top,#443026,#101010_60%)]" />
+              )}
+              <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/10 to-transparent" />
+              <span className="absolute inset-0 flex items-center justify-center opacity-0 transition-opacity duration-200 group-hover:opacity-100">
+                <span className="flex size-10 items-center justify-center rounded-full bg-black/70 text-white backdrop-blur">
+                  <ChevronRight className="ml-0.5 size-4 rotate-0 fill-white" />
+                </span>
+              </span>
+              <span className="absolute inset-x-3 bottom-3 line-clamp-3 text-xs font-bold leading-4 text-white">
+                {item.title}
+              </span>
+            </Link>
+          ))}
+        </div>
+        {canGoBack && (
+          <button
+            type="button"
+            aria-label="Volver en Chispas"
+            onClick={() => move(-1)}
+            style={{ top: "calc(50% - 4px)", left: "-19px" }}
+            className="absolute z-[40] isolate flex size-12 -translate-y-1/2 items-center justify-center rounded-full border border-[#333333] bg-[#080808] text-[#eef2ee] shadow-[0_4px_18px_rgba(0,0,0,0.6)] transition hover:bg-[#080808] hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#888888]"
+          >
+            <ChevronRight className="h-6 w-6 rotate-180" strokeWidth={2.5} />
+          </button>
+        )}
+        {canGoForward && (
+          <button
+            type="button"
+            aria-label="Ver más en Chispas"
+            onClick={() => move(1)}
+            style={{ top: "calc(50% - 4px)", right: "-19px" }}
+            className="absolute z-[40] isolate flex size-12 -translate-y-1/2 items-center justify-center rounded-full border border-[#333333] bg-[#080808] text-[#eef2ee] shadow-[0_4px_18px_rgba(0,0,0,0.6)] transition hover:bg-[#080808] hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#888888]"
+          >
+            <ChevronRight className="h-6 w-6" strokeWidth={2.5} />
+          </button>
+        )}
       </div>
     </section>
   );

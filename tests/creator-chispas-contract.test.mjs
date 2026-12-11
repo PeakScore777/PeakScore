@@ -35,6 +35,7 @@ test("el publicador de Chispas elimina la tarjeta de archivo y los ajustes y dej
   assert.match(uploader, /src="\/images\/branding\/peakscore-navbar-logo\.png"/);
   assert.match(uploader, /<h3 className="text-xs font-semibold text-white\/80">Portada<\/h3>/);
   assert.match(uploader, /h-\[135px\] w-\[76px\].*border border-white\/15 bg-\[#151515\]/);
+  assert.match(uploader, /flex w-fit flex-col items-start gap-2/);
   assert.match(uploader, /Editar portada/);
   assert.match(uploader, /<section className="space-y-2">[\s\S]*?<h3 className="text-xs font-semibold text-white\/80">Portada/);
   assert.doesNotMatch(uploader, /rounded-xl border border-white\/10 bg-\[#101010\] p-4/);

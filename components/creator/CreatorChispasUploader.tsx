@@ -570,7 +570,7 @@ export default function CreatorChispasUploader({ onCreated }: { onCreated?: () =
 
                     <section className="space-y-2">
                       <h3 className="text-xs font-semibold text-white/80">Portada</h3>
-                      <div className="flex w-fit flex-col items-center gap-2">
+                      <div className="flex w-fit flex-col items-start gap-2">
                         <div className="relative h-[135px] w-[76px] shrink-0 overflow-hidden rounded-lg border border-white/15 bg-[#151515] shadow-[inset_0_1px_8px_rgba(0,0,0,.35)]">
                           {posterPreviewUrl ? (
                             <img src={posterPreviewUrl} alt="Portada de la Chispa" className="h-full w-full object-cover"/>

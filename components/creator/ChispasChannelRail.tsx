@@ -15,7 +15,8 @@ type ChispaCard = {
 
 export default function ChispasChannelRail({ creatorId }: { creatorId: string | null }) {
   const [items, setItems] = useState<ChispaCard[]>([]);
-  const [loading, setLoading] = useState(Boolean(creatorId));
+  const [loadedCreatorId, setLoadedCreatorId] = useState<string | null>(null);
+  const loading = Boolean(creatorId && loadedCreatorId !== creatorId);
   const viewportRef = useRef<HTMLDivElement>(null);
   const [canGoBack, setCanGoBack] = useState(false);
   const [canGoForward, setCanGoForward] = useState(false);
@@ -30,7 +31,6 @@ export default function ChispasChannelRail({ creatorId }: { creatorId: string | 
   useEffect(() => {
     if (!creatorId) return;
     let cancelled = false;
-    setLoading(true);
     void (async () => {
       try {
         const { data, error } = await supabase
@@ -47,7 +47,10 @@ export default function ChispasChannelRail({ creatorId }: { creatorId: string | 
         if (error) throw error;
         const rows = data ?? [];
         if (!rows.length) {
-          if (!cancelled) setItems([]);
+          if (!cancelled) {
+            setItems([]);
+            setLoadedCreatorId(creatorId);
+          }
           return;
         }
         const ids = rows.map((row) => row.id);
@@ -80,13 +83,13 @@ export default function ChispasChannelRail({ creatorId }: { creatorId: string | 
           subject: row.subject,
           thumbnailUrl: pathById.has(row.id) ? urlByPath.get(pathById.get(row.id)!) ?? null : null,
         })));
+        setLoadedCreatorId(creatorId);
       } catch (error) {
         if (!cancelled) {
           console.warn("[ChispasChannelRail] Could not load channel short videos.", error);
           setItems([]);
+          setLoadedCreatorId(creatorId);
         }
-      } finally {
-        if (!cancelled) setLoading(false);
       }
     })();
     return () => { cancelled = true; };

@@ -622,7 +622,15 @@ test("la valoración solo se abre cuando el servidor confirma una sesión comple
   assert.ok(missingSessionGuard >= 0);
   assert.ok(completionGuard > missingSessionGuard);
   assert.ok(openReview > completionGuard);
-  assert.ok(endedHandler.includes("closeClassReview();\\n                        return;"));
-  assert.ok(endedHandler.includes("setClassReviewSessionId("));
+  const completionRequestStart = endedHandler.indexOf('const { data, error } = await supabase.rpc("complete_creator_content_rating_session"');
+  const missingSessionBranch = endedHandler.slice(missingSessionGuard, completionRequestStart);
+  const sessionAssignment = endedHandler.indexOf("setClassReviewSessionId(");
+  const completionFailureBranch = endedHandler.slice(completionGuard, sessionAssignment);
+
+  assert.ok(missingSessionBranch.includes("closeClassReview();"));
+  assert.ok(missingSessionBranch.includes("return;"));
+  assert.ok(completionFailureBranch.includes("closeClassReview();"));
+  assert.ok(completionFailureBranch.includes("return;"));
+  assert.ok(sessionAssignment > completionGuard);
   assert.ok(!endedHandler.includes("setClassReviewSessionId(ratingSessionId);"));
 });

@@ -1192,7 +1192,7 @@ export default function ChispasFeed({
                   </button>
                 </div>
 
-                <aside className="col-start-2 row-start-1 flex h-[70%] max-h-[610px] shrink-0 flex-col items-center justify-end gap-5 lg:col-start-3 lg:-translate-x-[400px]">
+                <aside className="col-start-2 row-start-1 flex h-[70%] max-h-[610px] shrink-0 flex-col items-center justify-end gap-5 lg:col-start-3 lg:-translate-x-[385px]">
                   <ChispaHeartLike
                     checked={stats.reaction === "like"}
                     count={formatCount(stats.likes)}

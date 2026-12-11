@@ -595,13 +595,13 @@ test("los contadores de likes del canal permanecen visibles cuando el total dism
 
 
 test("eliminar cualquier comentario usa el diálogo de PeakScore y nunca el confirm nativo del navegador", () => {
-  assert.doesNotMatch(creatorContentComments, /window\\.confirm\\(/);
-  assert.match(creatorContentComments, /function deleteComment\\(comment: CommentRow\\)/);
-  assert.match(creatorContentComments, /setCommentToDelete\\(comment\\)/);
-  assert.match(creatorContentComments, /async function confirmDeleteComment\\(\\)/);
-  assert.match(creatorContentComments, /role="alertdialog"/);
-  assert.match(creatorContentComments, /¿Eliminar este comentario del vídeo\?/);
-  assert.match(creatorContentComments, /No podrás recuperarlo después/);
-  assert.match(creatorContentComments, /onClick=\\{\\(\\) => void confirmDeleteComment\\(\\)\\}/);
-  assert.match(creatorContentComments, /\.eq\\("user_id", userId\\)/);
+  assert.ok(!creatorContentComments.includes("window.confirm("));
+  assert.ok(creatorContentComments.includes("function deleteComment(comment: CommentRow)"));
+  assert.ok(creatorContentComments.includes("setCommentToDelete(comment)"));
+  assert.ok(creatorContentComments.includes("async function confirmDeleteComment()"));
+  assert.ok(creatorContentComments.includes('role="alertdialog"'));
+  assert.ok(creatorContentComments.includes("¿Eliminar este comentario del vídeo?"));
+  assert.ok(creatorContentComments.includes("No podrás recuperarlo después"));
+  assert.ok(creatorContentComments.includes("onClick={() => void confirmDeleteComment()}"));
+  assert.ok(creatorContentComments.includes('.eq("user_id", userId)'));
 });

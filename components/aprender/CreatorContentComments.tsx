@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import type { CSSProperties, FormEvent, ReactNode } from "react";
+import type { FormEvent, ReactNode } from "react";
 import {
   LoaderCircle,
   MoreVertical,
@@ -16,7 +16,7 @@ import {
 } from "lucide-react";
 import { supabase } from "@/lib/supabase/browser";
 import { ModularCubeLoader } from "@/components/loading-ui/modular-cube-loader";
-import { motion, useReducedMotion } from "framer-motion";
+import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 
 type AnimatedNumberProps = {
   value: number;
@@ -209,6 +209,9 @@ function normalizeReactionRow(row: CommentReactionRpcRow): CommentReactionStats 
 /* From Uiverse.io by 00Kubi - https://uiverse.io/00Kubi/red-crab-76
  * MIT License, Copyright (c) marcelodolza (Marcelo Dolza), 00Kubi (Kubi)
  */
+/* From Uiverse.io by 00Kubi - https://uiverse.io/00Kubi/red-crab-76
+ * MIT License, Copyright (c) marcelodolza (Marcelo Dolza), 00Kubi (Kubi)
+ */
 function ChispaSendCommentButton({
   disabled,
   sending,
@@ -219,40 +222,73 @@ function ChispaSendCommentButton({
   sent: boolean;
 }) {
   return (
-    <button
+    <motion.button
       type="submit"
       disabled={disabled || sending || sent}
       aria-label={sent ? "Comentario enviado" : sending ? "Enviando comentario" : "Enviar comentario"}
-      className={"ps-chispa-send-button " + (sent ? "is-sent" : "") + ((disabled && !sent) || sending ? " is-disabled" : "")}
+      whileHover={!disabled && !sending && !sent ? { y: -1, scale: 1.025 } : undefined}
+      whileTap={!disabled && !sending && !sent ? { scale: 0.97 } : undefined}
+      className="relative isolate inline-flex h-9 w-[84px] min-w-[84px] max-w-[84px] shrink-0 items-center justify-center overflow-hidden rounded-[12px] border border-[#d5d5d5] bg-gradient-to-b from-white to-[#ededed] px-2 text-[10px] font-bold leading-none text-[#171717] shadow-[0_3px_8px_rgba(0,0,0,0.25)] transition-shadow hover:shadow-[0_5px_12px_rgba(0,0,0,0.32)] disabled:cursor-not-allowed disabled:opacity-55"
     >
-      <span className="ps-chispa-send-outline" aria-hidden="true" />
-      <span className="ps-chispa-send-state ps-chispa-send-state--default" aria-hidden={sent}>
-        <span className="ps-chispa-send-icon">
-          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" aria-hidden="true">
-            <path fill="currentColor" d="M14.2199 21.63C13.0399 21.63 11.3699 20.8 10.0499 16.83L9.32988 14.67L7.16988 13.95C3.20988 12.63 2.37988 10.96 2.37988 9.78001C2.37988 8.61001 3.20988 6.93001 7.16988 5.60001L15.6599 2.77001C17.7799 2.06001 19.5499 2.27001 20.6399 3.35001C21.7299 4.43001 21.9399 6.21001 21.2299 8.33001L18.3999 16.82C17.0699 20.8 15.3999 21.63 14.2199 21.63ZM7.63988 7.03001C4.85988 7.96001 3.86988 9.06001 3.86988 9.78001C3.86988 10.5 4.85988 11.6 7.63988 12.52L10.1599 13.36C10.3799 13.43 10.5599 13.61 10.6299 13.83L11.4699 16.35C12.3899 19.13 13.4999 20.12 14.2199 20.12C14.9399 20.12 16.0399 19.13 16.9699 16.35L19.7999 7.86001C20.3099 6.32001 20.2199 5.06001 19.5699 4.41001C18.9199 3.76001 17.6599 3.68001 16.1299 4.19001L7.63988 7.03001Z" />
-            <path fill="currentColor" d="M10.11 14.4C9.92005 14.4 9.73005 14.33 9.58005 14.18C9.29005 13.89 9.29005 13.41 9.58005 13.12L13.16 9.53C13.45 9.24 13.93 9.24 14.22 9.53C14.51 9.82 14.51 10.3 14.22 10.59L10.64 14.18C10.5 14.33 10.3 14.4 10.11 14.4Z" />
-          </svg>
+      <span aria-hidden="true" className="pointer-events-none absolute inset-[3px] rounded-[9px] bg-gradient-to-b from-white to-[#f7f7f7]" />
+      <AnimatePresence mode="wait" initial={false}>
+        {sent ? (
+          <motion.span
+            key="sent"
+            initial={{ opacity: 0, y: 5, scale: 0.92 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: -4, scale: 0.96 }}
+            transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
+            className="relative z-10 inline-flex items-center justify-center gap-1 whitespace-nowrap"
+          >
+            <motion.svg
+              initial={{ opacity: 0, scale: 0.35, rotate: -25 }}
+              animate={{ opacity: 1, scale: 1, rotate: 0 }}
+              transition={{ delay: 0.12, duration: 0.28, type: "spring", stiffness: 360, damping: 18 }}
+              viewBox="0 0 24 24"
+              className="size-[13px] shrink-0"
+              fill="none"
+              aria-hidden="true"
+            >
+              <circle cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="1.8" />
+              <path d="m7.5 12.3 3 3 6-6.2" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+            </motion.svg>
+            <span>¡Enviado!</span>
+          </motion.span>
+        ) : (
+          <motion.span
+            key="send"
+            initial={{ opacity: 0, x: -4 }}
+            animate={{ opacity: 1, x: 0 }}
+            exit={{ opacity: 0, x: 4 }}
+            transition={{ duration: 0.16 }}
+            className="relative z-10 inline-flex items-center justify-center gap-1.5 whitespace-nowrap"
+          >
+            <motion.svg
+              viewBox="0 0 24 24"
+              className="size-[14px] shrink-0"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.8"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              aria-hidden="true"
+              animate={sending ? { x: 2, y: -2, rotate: 25 } : { x: 0, y: 0, rotate: 0 }}
+              transition={{ duration: 0.2 }}
+            >
+              <path d="m21 3-7.2 18-3.9-7.9L2 9.2 21 3Z" />
+              <path d="M21 3 9.9 13.1" />
+            </motion.svg>
+            <span>{sending ? "Enviando" : "Enviar"}</span>
+          </motion.span>
+        )}
+      </AnimatePresence>
+      {!disabled && !sending && !sent && (
+        <span aria-hidden="true" className="pointer-events-none absolute inset-0 rounded-[12px] opacity-0 transition-opacity duration-200 hover:opacity-100">
+          <span className="absolute inset-0 rounded-[12px] ring-1 ring-inset ring-[#a6dc42]/70" />
         </span>
-        <span className="ps-chispa-send-label" aria-hidden="true">
-          {"Enviar".split("").map((character, index) => (
-            <span key={index} style={{ "--i": index } as CSSProperties}>{character}</span>
-          ))}
-        </span>
-      </span>
-      <span className="ps-chispa-send-state ps-chispa-send-state--sent" aria-hidden={!sent}>
-        <span className="ps-chispa-send-icon">
-          <svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-            <path d="M12 22.75C6.07 22.75 1.25 17.93 1.25 12C1.25 6.07 6.07 1.25 12 1.25C17.93 1.25 22.75 6.07 22.75 12C22.75 17.93 17.93 22.75 12 22.75ZM12 2.75C6.9 2.75 2.75 6.9 2.75 12C2.75 17.1 6.9 21.25 12 21.25C17.1 21.25 21.25 17.1 21.25 12C21.25 6.9 17.1 2.75 12 2.75Z" fill="currentColor"/>
-            <path d="M10.5795 15.5801C10.3795 15.5801 10.1895 15.5001 10.0495 15.3601L7.21945 12.5301C6.92945 12.2401 6.92945 11.7601 7.21945 11.4701C7.50945 11.1801 7.98945 11.1801 8.27945 11.4701L10.5795 13.7701L15.7195 8.6301C16.0095 8.3401 16.4895 8.3401 16.7795 8.6301C17.0695 8.9201 17.0695 9.4001 16.7795 9.6901L11.1095 15.3601C10.9695 15.5001 10.7795 15.5801 10.5795 15.5801Z" fill="currentColor"/>
-          </svg>
-        </span>
-        <span className="ps-chispa-send-label" aria-hidden="true">
-          {"¡Enviado!".split("").map((character, index) => (
-            <span key={index} style={{ "--i": index } as CSSProperties}>{character}</span>
-          ))}
-        </span>
-      </span>
-    </button>
+      )}
+    </motion.button>
   );
 }
 
@@ -1261,6 +1297,8 @@ export default function CreatorContentComments({
           min-height: 0;
           flex: 1 1 auto;
           overflow-y: auto;
+          overflow-x: hidden;
+          scrollbar-gutter: stable;
           overscroll-behavior: contain;
         }
         .creator-comments-panel-dark > .mt-2.divide-y {
@@ -1423,12 +1461,6 @@ export default function CreatorContentComments({
           border-top: 0 !important;
           padding-top: 10px;
         }
-        .creator-comments-panel-dark :global(.ps-chispa-send-button),
-        .creator-comments-panel-dark :global(.ps-chispa-send-button *),
-        .creator-comments-panel-dark :global(.ps-chispa-send-button .ps-chispa-send-label > span) {
-          color: #171717 !important;
-          -webkit-text-fill-color: #171717 !important;
-        }
         @media (prefers-reduced-motion: reduce) {
           .ps-chispa-send-button,
           .ps-chispa-send-button *,
@@ -1440,204 +1472,7 @@ export default function CreatorContentComments({
 
       `}</style>
 
-      <style jsx global>{`
-        .ps-chispa-send-button {
-          --ps-send-primary: #a6dc42;
-          --ps-send-neutral-1: #ffffff;
-          --ps-send-neutral-2: #eeeeee;
-          --ps-send-radius: 13px;
-          position: relative;
-          display: flex;
-          width: 84px;
-          min-width: 84px;
-          height: 36px;
-          align-items: center;
-          justify-content: center;
-          padding: 3px 6px;
-          overflow: visible;
-          border: 0;
-          border-radius: var(--ps-send-radius);
-          background: transparent;
-          color: #171717 !important;
-          cursor: pointer;
-          font-family: inherit;
-          font-size: 10px;
-          font-style: normal;
-          font-weight: 750;
-          letter-spacing: -.15px;
-          text-shadow: none;
-          box-shadow: 0 1px 1px rgba(255,255,255,.28), 0 7px 16px rgba(0,0,0,.26), 0 2px 4px rgba(0,0,0,.15);
-          transition: transform .3s cubic-bezier(.175,.885,.32,1.275), box-shadow .3s ease;
-          isolation: isolate;
-        }
-        .ps-chispa-send-button::after {
-          content: "";
-          position: absolute;
-          inset: 0;
-          z-index: 0;
-          border: 1.5px solid transparent;
-          border-radius: inherit;
-          background: linear-gradient(var(--ps-send-neutral-1),var(--ps-send-neutral-2)) padding-box,
-            linear-gradient(to bottom,rgba(0,0,0,.1),rgba(0,0,0,.42)) border-box;
-          transition: transform .35s ease, box-shadow .35s ease;
-        }
-        .ps-chispa-send-button::before {
-          content: "";
-          position: absolute;
-          inset: 3px 4px 4px;
-          z-index: 1;
-          border-radius: 9px;
-          background: linear-gradient(to top,#ffffff,#fafafa);
-          filter: blur(.35px);
-          pointer-events: none;
-        }
-        .ps-chispa-send-button:hover:not(:disabled) {
-          transform: translateY(-2px) scale(1.025);
-          box-shadow: 0 2px 2px rgba(255,255,255,.25), 0 12px 22px rgba(0,0,0,.3), 0 5px 9px rgba(0,0,0,.18);
-        }
-        .ps-chispa-send-button:hover:not(:disabled)::after {
-          transform: scale(1.035,1.08);
-          box-shadow: inset 0 -1px 3px rgba(255,255,255,.95);
-        }
-        .ps-chispa-send-button:active:not(:disabled) {
-          transform: scale(.98);
-        }
-        .ps-chispa-send-outline {
-          position: absolute;
-          inset: -2px -3px;
-          z-index: 1;
-          overflow: hidden;
-          border-radius: inherit;
-          opacity: 0;
-          transition: opacity .3s ease;
-          pointer-events: none;
-        }
-        .ps-chispa-send-outline::before {
-          content: "";
-          position: absolute;
-          inset: -100%;
-          background: conic-gradient(from 180deg,transparent 60%,var(--ps-send-primary) 85%,transparent 100%);
-          opacity: .7;
-          animation: ps-chispa-send-spin 2.5s linear infinite;
-          animation-play-state: paused;
-        }
-        @keyframes ps-chispa-send-spin {
-          to { transform: rotate(360deg); }
-        }
-        .ps-chispa-send-button:hover:not(:disabled) .ps-chispa-send-outline {
-          opacity: 1;
-        }
-        .ps-chispa-send-button:hover:not(:disabled) .ps-chispa-send-outline::before {
-          animation-play-state: running;
-        }
-        .ps-chispa-send-state {
-          position: relative;
-          z-index: 3;
-          display: flex;
-          align-items: center;
-          padding-left: 19px;
-          white-space: nowrap;
-        }
-        .ps-chispa-send-icon {
-          position: absolute;
-          left: 0;
-          top: 0;
-          bottom: 0;
-          display: flex;
-          align-items: center;
-          justify-content: center;
-          transform: scale(1.12);
-          transition: transform .3s ease;
-        }
-        .ps-chispa-send-icon svg {
-          width: 14px;
-          height: 14px;
-          overflow: visible;
-          color: #191919;
-        }
-        .ps-chispa-send-state--default .ps-chispa-send-icon svg {
-          animation: ps-chispa-send-land .6s ease forwards;
-        }
-        @keyframes ps-chispa-send-land {
-          0% { transform: translateX(-24px) translateY(13px) rotate(-50deg) scale(1.8); opacity: 0; filter: blur(2px); }
-          100% { transform: translate(0) rotate(0) scale(1); opacity: 1; filter: blur(0); }
-        }
-        .ps-chispa-send-label {
-          display: flex;
-          align-items: center;
-          justify-content: center;
-          color: #171717 !important;
-          line-height: 1;
-        }
-        .ps-chispa-send-label > span {
-          display: block;
-          color: #171717 !important;
-          opacity: 0;
-          animation: ps-chispa-send-slide-down .8s ease forwards calc(var(--i) * .03s);
-        }
-        .ps-chispa-send-button:hover:not(:disabled) .ps-chispa-send-label > span {
-          opacity: 1;
-          animation: ps-chispa-send-wave .5s ease forwards calc(var(--i) * .02s);
-        }
-        @keyframes ps-chispa-send-wave {
-          30% { opacity: 1; transform: translateY(3px); }
-          50% { opacity: 1; transform: translateY(-3px); color: var(--ps-send-primary); }
-          100% { opacity: 1; transform: translateY(0); }
-        }
-        @keyframes ps-chispa-send-slide-down {
-          0% { opacity: 0; transform: translateY(-12px) translateX(3px) rotate(-45deg); color: var(--ps-send-primary); filter: blur(3px); }
-          30% { opacity: 1; transform: translateY(2px) rotate(0); filter: blur(0); }
-          50% { opacity: 1; transform: translateY(-2px); }
-          100% { opacity: 1; transform: translateY(0); }
-        }
-        .ps-chispa-send-state--sent {
-          display: none;
-        }
-        .ps-chispa-send-state--sent .ps-chispa-send-icon svg {
-          opacity: 0;
-          margin-right: 5px;
-          animation: none;
-        }
-        .ps-chispa-send-button.is-sent .ps-chispa-send-state--default {
-          position: absolute;
-        }
-        .ps-chispa-send-button.is-sent .ps-chispa-send-state--default .ps-chispa-send-icon {
-          transform: rotate(0) scale(1.12);
-        }
-        .ps-chispa-send-button.is-sent .ps-chispa-send-state--default .ps-chispa-send-icon svg {
-          animation: ps-chispa-send-takeoff .8s linear forwards;
-        }
-        @keyframes ps-chispa-send-takeoff {
-          0% { opacity: 1; }
-          60% { opacity: 1; transform: translateX(30px) rotate(35deg) scale(1.25); }
-          100% { opacity: 0; transform: translateX(62px) rotate(35deg) scale(0); }
-        }
-        .ps-chispa-send-button.is-sent .ps-chispa-send-state--sent {
-          display: flex;
-        }
-        .ps-chispa-send-button.is-sent .ps-chispa-send-state--sent .ps-chispa-send-label > span {
-          opacity: 0;
-          animation: ps-chispa-send-slide-down .8s ease forwards calc(var(--i) * .06s);
-        }
-        .ps-chispa-send-button.is-sent .ps-chispa-send-state--sent .ps-chispa-send-icon svg {
-          opacity: 0;
-          animation: ps-chispa-send-appear 1s ease forwards .45s;
-        }
-        @keyframes ps-chispa-send-appear {
-          0% { opacity: 0; transform: scale(2.5) rotate(-25deg); filter: blur(3px); }
-          35% { opacity: 1; transform: scale(.7); filter: blur(.5px); }
-          60% { opacity: 1; transform: scale(1.15); filter: blur(0); }
-          100% { opacity: 1; transform: scale(1); }
-        }
-        .ps-chispa-send-button.is-disabled {
-          cursor: not-allowed;
-          opacity: .55;
-          box-shadow: 0 2px 7px rgba(0,0,0,.18);
-        }
-        .ps-chispa-send-button.is-disabled::after {
-          box-shadow: none;
-        }
-      `}</style>
+
 
       {loading ? (
         <div className="flex min-h-[230px] flex-col items-center justify-center gap-1 py-5" role="status" aria-live="polite">

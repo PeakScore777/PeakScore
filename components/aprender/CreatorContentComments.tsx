@@ -1198,6 +1198,7 @@ export default function CreatorContentComments({
                   </form>
                 )
               )}
+            </div>
           </div>
         </article>
 

@@ -69,6 +69,7 @@ test("el feed vertical reproduce, navega por gestos y teclado y conecta interacc
   assert.match(feed, /loadMore = useCallback/);
   assert.match(feed, /CHISPAS_PAGE_SIZE = 12/);
   assert.match(feed, /activeIndex >= orderedItems\.length - 3/);
+  assert.match(feed, /requestAnimationFrame\(\(\) => \{\s*void loadMore\(\);\s*\}\)/);
   assert.match(feed, /supabase\.rpc\("get_creator_chispas_engagement"/);
   assert.match(feed, /Cargando más Chispas/);
 

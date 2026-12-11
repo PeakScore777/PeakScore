@@ -345,10 +345,15 @@ export default function ChispasFeed({
     setActiveIndex(safeIndex);
     const target = viewportRef.current?.querySelector<HTMLElement>('[data-chispa-index="' + safeIndex + '"]');
     target?.scrollIntoView({ behavior: "smooth", block: "start" });
-  }, [orderedItems.length, feedItems.length]);
+  }, [orderedItems.length]);
 
   useEffect(() => {
-    if (hasMore && activeIndex >= orderedItems.length - 3) void loadMore();
+    if (!hasMore || activeIndex < orderedItems.length - 3) return;
+    // Start pagination after the current effect flush. loadMore updates React state.
+    const frame = window.requestAnimationFrame(() => {
+      void loadMore();
+    });
+    return () => window.cancelAnimationFrame(frame);
   }, [activeIndex, hasMore, loadMore, orderedItems.length]);
 
   useEffect(() => {

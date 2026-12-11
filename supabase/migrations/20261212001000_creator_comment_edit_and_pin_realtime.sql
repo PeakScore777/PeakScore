@@ -2,15 +2,8 @@
 alter table public.creator_content_comments
   add column if not exists edited_at timestamptz;
 
--- Preserve the previous "edited" label for comments whose updated_at was
--- changed by editing rather than by a pin operation. Old pinned rows are
--- intentionally excluded because earlier versions also changed updated_at
--- when pinning and those two events cannot be distinguished reliably.
-update public.creator_content_comments
-set edited_at = updated_at
-where edited_at is null
-  and updated_at > created_at
-  and is_pinned = false;
+-- Historical updated_at values are ambiguous because earlier pin operations
+-- also touched that column. Leave edited_at null until a real text edit occurs.
 
 -- Enforce the 500-character cap in the database as well as the UI.
 drop policy if exists creator_content_comments_insert

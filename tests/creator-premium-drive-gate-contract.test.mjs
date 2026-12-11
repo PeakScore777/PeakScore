@@ -50,3 +50,12 @@ test("la materia usa Gominola y el mensaje de bloqueo usa la fuente Pixel", () =
   assert.match(gate, /className="ps-premium-exclusive-message relative/);
   assert.match(gate, /className="ps-premium-subject[^"]*font-normal/);
 });
+
+test("PREMIUM usa la misma Gominola con relleno Chroma animado", () => {
+  assert.match(gate, /\.ps-premium-wordmark\s*\{[\s\S]*?font-family:\s*var\(--font-name-jellybean\)/);
+  assert.match(gate, /PREMIUM_CHROMA_GRADIENT/);
+  assert.match(gate, /#ff00c8[\s\S]*?#a000ff[\s\S]*?#315bff[\s\S]*?#00d8ff[\s\S]*?#00f0ad[\s\S]*?#eaff00[\s\S]*?#ff8500/);
+  assert.match(gate, /@keyframes ps-premium-gummy-shine[\s\S]*?100% 50%/);
+  assert.match(gate, /background-size: 210% 100%, 300% 100%/);
+  assert.doesNotMatch(gate, /PREMIUM_LETTER_COLORS/);
+});

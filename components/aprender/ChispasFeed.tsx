@@ -1,7 +1,8 @@
 "use client";
 
 import Image from "next/image";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
+import type { ReactNode } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import Link from "next/link";
 import {
@@ -12,8 +13,6 @@ import {
   Pause,
   Play,
   Send,
-  Volume2,
-  VolumeX,
   X,
   UserPlus,
   UserRoundCheck,
@@ -222,6 +221,40 @@ function ChispaFollowAction({
 /* From Uiverse.io by catraco - https://uiverse.io/catraco/plastic-moth-91
  * MIT License, Copyright (c) catraco (Catraco)
  */
+function ChispaActionTooltip({
+  label,
+  children,
+}: {
+  label: string;
+  children: ReactNode;
+}) {
+  const [open, setOpen] = useState(false);
+  return (
+    <motion.div
+      className="relative inline-flex flex-col items-center justify-center"
+      onHoverStart={() => setOpen(true)}
+      onHoverEnd={() => setOpen(false)}
+      onFocusCapture={() => setOpen(true)}
+      onBlurCapture={() => setOpen(false)}
+    >
+      <AnimatePresence>
+        {open && (
+          <motion.span
+            initial={{ opacity: 0, x: -5, scale: 0.94 }}
+            animate={{ opacity: 1, x: 0, scale: 1 }}
+            exit={{ opacity: 0, x: -4, scale: 0.96 }}
+            transition={{ duration: 0.16, ease: [0.22, 1, 0.36, 1] }}
+            className="ps-chispa-action-tooltip"
+          >
+            {label}
+          </motion.span>
+        )}
+      </AnimatePresence>
+      {children}
+    </motion.div>
+  );
+}
+
 function ChispaHeartLike({
   checked,
   count,
@@ -232,8 +265,9 @@ function ChispaHeartLike({
   onChange: () => void;
 }) {
   return (
-    <div className="flex flex-col items-center gap-1 text-white">
-      <div className="ps-chispa-heart" title="Like">
+    <ChispaActionTooltip label={checked ? "Te gusta" : "Me gusta"}>
+      <div className="flex flex-col items-center gap-1 text-white">
+      <div className="ps-chispa-heart">
         <input
           type="checkbox"
           className="ps-chispa-heart-checkbox"
@@ -260,7 +294,8 @@ function ChispaHeartLike({
         </div>
       </div>
       <span className="text-[10px] font-black tabular-nums">{count}</span>
-    </div>
+      </div>
+    </ChispaActionTooltip>
   );
 }
 
@@ -285,7 +320,6 @@ function ChispaShareWheel({
         aria-label={open ? "Cerrar opciones para compartir" : "Abrir opciones para compartir"}
         aria-haspopup="menu"
         aria-expanded={open}
-        title="Compartir"
         whileTap={{ scale: 0.88 }}
         className="grid size-11 place-items-center rounded-full bg-black/55 text-white backdrop-blur transition hover:bg-black/80 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
       >
@@ -316,7 +350,6 @@ function ChispaShareWheel({
                   type="button"
                   role="menuitem"
                   aria-label="Compartir por WhatsApp"
-                  title="WhatsApp"
                   whileHover={{ scale: 1.08 }}
                   whileTap={{ scale: 0.94 }}
                   onClick={() => onShare("whatsapp")}
@@ -330,7 +363,6 @@ function ChispaShareWheel({
                   type="button"
                   role="menuitem"
                   aria-label="Compartir en TikTok"
-                  title="TikTok"
                   whileHover={{ scale: 1.08 }}
                   whileTap={{ scale: 0.94 }}
                   onClick={() => onShare("tiktok")}
@@ -346,7 +378,6 @@ function ChispaShareWheel({
                   type="button"
                   role="menuitem"
                   aria-label="Compartir en Instagram"
-                  title="Instagram"
                   whileHover={{ scale: 1.08 }}
                   whileTap={{ scale: 0.94 }}
                   onClick={() => onShare("instagram")}
@@ -362,7 +393,6 @@ function ChispaShareWheel({
                   type="button"
                   role="menuitem"
                   aria-label={copied ? "Enlace copiado" : "Copiar enlace"}
-                  title={copied ? "Copiado" : "Copiar enlace"}
                   whileHover={{ scale: 1.08 }}
                   whileTap={{ scale: 0.94 }}
                   onClick={() => onShare("copy")}
@@ -386,6 +416,45 @@ function ChispaShareWheel({
 /* From Uiverse.io by Omar-Molotov - https://uiverse.io/Omar-Molotov/thin-rat-38
  * MIT License, Copyright (c) catraco (Catraco), Omar-Molotov
  */
+/* From Uiverse.io by vinodjangid07 - https://uiverse.io/vinodjangid07/average-jellyfish-29
+ * MIT License, Copyright (c) vinodjangid07 (Vinod Jangid)
+ */
+function ChispaSoundSwitch({
+  muted,
+  onChange,
+}: {
+  muted: boolean;
+  onChange: () => void;
+}) {
+  const inputId = useId();
+  return (
+    <div className="ps-chispa-sound-control">
+      <input
+        id={inputId}
+        type="checkbox"
+        className="ps-chispa-sound-input"
+        checked={muted}
+        onChange={onChange}
+        aria-label={muted ? "Activar sonido" : "Silenciar"}
+      />
+      <label htmlFor={inputId} className="ps-chispa-sound-toggle" aria-hidden="true">
+        <span className="ps-chispa-sound-speaker">
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 75 75">
+            <path d="M39.389,13.769 L22.235,28.606 L6,28.606 L6,47.699 L21.989,47.699 L39.389,62.75 L39.389,13.769z" fill="#fff" stroke="#fff" strokeWidth="5" strokeLinejoin="round"/>
+            <path d="M48,27.6a19.5,19.5 0 0 1 0,21.4M55.1,20.5a30,30 0 0 1 0,35.6M61.6,14a38.8 38.8 0 0 1 0,48.6" fill="none" stroke="#fff" strokeWidth="5" strokeLinecap="round"/>
+          </svg>
+        </span>
+        <span className="ps-chispa-sound-muted">
+          <svg viewBox="0 0 75 75" stroke="#fff" strokeWidth="5">
+            <path d="m39,14-17,15H6V48H22l17,15z" fill="#fff" strokeLinejoin="round"/>
+            <path d="m49,26 20,24m0-24-20,24" fill="#fff" strokeLinecap="round"/>
+          </svg>
+        </span>
+      </label>
+    </div>
+  );
+}
+
 function ChispaBookmarkCheckbox({
   checked,
   onChange,
@@ -396,7 +465,6 @@ function ChispaBookmarkCheckbox({
   return (
     <label
       className="ps-chispa-save-container"
-      title={checked ? "Quitar de guardados" : "Guardar video"}
       aria-label={checked ? "Quitar video de guardados" : "Guardar video"}
     >
       <input
@@ -1270,10 +1338,111 @@ export default function ChispasFeed({
             animation: none !important;
           }
         }
+        .ps-chispa-action-tooltip {
+          position: absolute;
+          left: calc(100% + 9px);
+          top: 50%;
+          z-index: 100;
+          transform: translateY(-50%);
+          pointer-events: none;
+          display: inline-flex;
+          align-items: center;
+          white-space: nowrap;
+          border: 1px solid rgba(255,255,255,.12);
+          border-radius: 10px;
+          background: rgba(20,20,20,.96);
+          color: #fff;
+          padding: 7px 11px;
+          font-size: 11px;
+          font-weight: 650;
+          letter-spacing: .01em;
+          box-shadow: 0 8px 24px rgba(0,0,0,.4);
+          backdrop-filter: blur(12px);
+        }
+        .ps-chispa-action-tooltip::before {
+          content: "";
+          position: absolute;
+          right: 100%;
+          top: 50%;
+          transform: translateY(-50%);
+          border: 5px solid transparent;
+          border-right-color: rgba(20,20,20,.96);
+        }
+        .ps-chispa-sound-control {
+          width: 40px;
+          height: 40px;
+          position: relative;
+        }
+        .ps-chispa-sound-input {
+          position: absolute;
+          width: 1px;
+          height: 1px;
+          opacity: 0;
+          pointer-events: none;
+        }
+        .ps-chispa-sound-toggle {
+          width: 40px;
+          height: 40px;
+          position: relative;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          background-color: rgba(39,39,39,.78);
+          border-radius: 50%;
+          cursor: pointer;
+          transition: background-color .3s ease, transform .2s ease;
+          box-shadow: 2px 2px 10px rgba(0,0,0,.13);
+          overflow: hidden;
+          backdrop-filter: blur(8px);
+        }
+        .ps-chispa-sound-speaker,
+        .ps-chispa-sound-muted {
+          width: 100%;
+          height: 100%;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          z-index: 2;
+          transition: opacity .3s ease, transform .3s ease;
+        }
+        .ps-chispa-sound-speaker svg,
+        .ps-chispa-sound-muted svg {
+          width: 20px;
+          height: 20px;
+        }
+        .ps-chispa-sound-muted {
+          position: absolute;
+          opacity: 0;
+          z-index: 3;
+          transform: scale(.8) rotate(-12deg);
+        }
+        .ps-chispa-sound-input:checked + .ps-chispa-sound-toggle .ps-chispa-sound-speaker {
+          opacity: 0;
+          transform: scale(.8) rotate(12deg);
+        }
+        .ps-chispa-sound-input:checked + .ps-chispa-sound-toggle .ps-chispa-sound-muted {
+          opacity: 1;
+          transform: scale(1) rotate(0);
+        }
+        .ps-chispa-sound-toggle:hover {
+          background-color: rgb(61,61,61);
+        }
+        .ps-chispa-sound-input:active + .ps-chispa-sound-toggle {
+          transform: scale(.88);
+        }
+        .ps-chispa-sound-input:focus-visible + .ps-chispa-sound-toggle {
+          outline: 2px solid white;
+          outline-offset: 3px;
+        }
+        @media (prefers-reduced-motion: reduce) {
+          .ps-chispa-action-tooltip,
+          .ps-chispa-sound-speaker,
+          .ps-chispa-sound-muted,
+          .ps-chispa-sound-toggle {
+            transition: none !important;
+          }
+        }
       `}</style>
-      <div className="pointer-events-none absolute left-4 top-4 z-30 text-xs font-black tracking-wide text-white">
-        CHISPAS
-      </div>
       <Link href={returnTo} aria-label="Volver" title="Volver al contenido anterior" className="absolute right-4 top-4 z-30 inline-flex size-9 items-center justify-center rounded-full bg-black/55 text-white/80 backdrop-blur transition hover:bg-black/80 hover:text-white"><ArrowLeft className="size-4"/></Link>
 
       <div ref={viewportRef} tabIndex={0} className="h-full snap-y snap-mandatory overflow-y-auto overscroll-contain [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
@@ -1369,9 +1538,9 @@ export default function ChispasFeed({
                   <div className="absolute inset-x-0 bottom-0 z-20 h-[2px] bg-white/20">
                     <div className="h-full bg-white/90 transition-[width] duration-150" key={item.id} style={{ width: (playbackProgress.get(item.id) ?? 0) + "%" }}/>
                   </div>
-                  <button type="button" onClick={() => setMuted((value) => !value)} aria-label={muted ? "Activar sonido" : "Silenciar"} className="absolute right-3 top-3 z-10 inline-flex size-9 items-center justify-center rounded-full bg-black/55 text-white backdrop-blur hover:bg-black/75">
-                    {muted ? <VolumeX className="size-4"/> : <Volume2 className="size-4"/>}
-                  </button>
+                  <div className="absolute right-3 top-3 z-10">
+                    <ChispaSoundSwitch muted={muted} onChange={() => setMuted((value) => !value)} />
+                  </div>
                   <button type="button" onClick={() => setPaused((value) => !value)} aria-label={paused ? "Reproducir" : "Pausar"} className="absolute left-3 top-3 z-10 inline-flex size-9 items-center justify-center rounded-full bg-black/45 text-white/85 backdrop-blur hover:bg-black/70">
                     {paused ? <Play className="size-4 fill-white"/> : <Pause className="size-4"/>}
                   </button>
@@ -1383,22 +1552,28 @@ export default function ChispasFeed({
                     count={formatCount(stats.likes)}
                     onChange={() => void updateReaction(item)}
                   />
-                  <motion.button type="button" onClick={() => { setCommentAnimationKey((key) => key + 1); setCommentsOpen(true); }} aria-label="Abrir comentarios" whileTap={{ scale: 0.88 }} className="flex flex-col items-center gap-1 text-white">
-                    <motion.span key={"comment-" + commentAnimationKey} initial={false} animate={{ scale: [1, 1.16, 1], rotate: [0, -7, 0] }} transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }} className="grid size-11 place-items-center rounded-full bg-black/55 backdrop-blur transition hover:bg-black/80"><MessageCircle className="size-6"/></motion.span>
-                    <span className="text-[10px] font-black tabular-nums">{formatCount(item.commentCount)}</span>
-                  </motion.button>
-                  <div className="grid size-11 place-items-center text-white">
-                    <ChispaBookmarkCheckbox
-                      checked={saved}
-                      onChange={() => void toggleSave(item)}
+                  <ChispaActionTooltip label="Comentarios">
+                    <motion.button type="button" onClick={() => { setCommentAnimationKey((key) => key + 1); setCommentsOpen(true); }} aria-label="Abrir comentarios" whileTap={{ scale: 0.88 }} className="flex flex-col items-center gap-1 text-white">
+                      <motion.span key={"comment-" + commentAnimationKey} initial={false} animate={{ scale: [1, 1.16, 1], rotate: [0, -7, 0] }} transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }} className="grid size-11 place-items-center rounded-full bg-black/55 backdrop-blur transition hover:bg-black/80"><MessageCircle className="size-6"/></motion.span>
+                      <span className="text-[10px] font-black tabular-nums">{formatCount(item.commentCount)}</span>
+                    </motion.button>
+                  </ChispaActionTooltip>
+                  <ChispaActionTooltip label={saved ? "Quitar de guardados" : "Guardar video"}>
+                    <div className="grid size-11 place-items-center text-white">
+                      <ChispaBookmarkCheckbox
+                        checked={saved}
+                        onChange={() => void toggleSave(item)}
+                      />
+                    </div>
+                  </ChispaActionTooltip>
+                  <ChispaActionTooltip label="Compartir">
+                    <ChispaShareWheel
+                      open={shareOpenId === item.id}
+                      copied={shareCopied}
+                      onToggle={() => setShareOpenId((current) => current === item.id ? null : item.id)}
+                      onShare={(destination) => void shareItem(item, destination)}
                     />
-                  </div>
-                  <ChispaShareWheel
-                    open={shareOpenId === item.id}
-                    copied={shareCopied}
-                    onToggle={() => setShareOpenId((current) => current === item.id ? null : item.id)}
-                    onShare={(destination) => void shareItem(item, destination)}
-                  />
+                  </ChispaActionTooltip>
                 </aside>
               </div>
             </section>
@@ -1421,11 +1596,33 @@ export default function ChispasFeed({
       {error && <div role="alert" className="absolute bottom-3 left-1/2 z-40 -translate-x-1/2 rounded-full border border-red-300/20 bg-black/85 px-4 py-2 text-xs text-red-100">{error}</div>}
 
       {commentsOpen && activeItem && (
-        <div className="fixed inset-0 z-[12000] flex items-end justify-center bg-black/70 p-2 backdrop-blur-sm sm:items-center sm:p-5" onMouseDown={(event) => { if (event.target === event.currentTarget) setCommentsOpen(false); }}>
-          <section role="dialog" aria-modal="true" aria-label="Comentarios de la Chispa" className="relative max-h-[88dvh] w-full max-w-2xl overflow-y-auto rounded-2xl bg-white p-4 text-black shadow-2xl sm:p-6">
-            <button type="button" onClick={() => setCommentsOpen(false)} aria-label="Cerrar comentarios" className="absolute right-3 top-3 z-10 grid size-9 place-items-center rounded-full bg-black/5 text-black/70 hover:bg-black/10"><X className="size-4"/></button>
-            <CreatorContentComments contentId={activeItem.id} creatorId={activeItem.ownerId} initialCount={activeItem.commentCount}/>
-          </section>
+        <div
+          className="fixed inset-0 z-[12000] bg-black/45 backdrop-blur-[2px]"
+          onMouseDown={(event) => {
+            if (event.target === event.currentTarget) setCommentsOpen(false);
+          }}
+        >
+          <motion.aside
+            role="dialog"
+            aria-modal="true"
+            aria-label="Comentarios de la Chispa"
+            initial={{ opacity: 0, x: 36 }}
+            animate={{ opacity: 1, x: 0 }}
+            exit={{ opacity: 0, x: 36 }}
+            transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
+            className="absolute inset-x-0 bottom-0 flex max-h-[82dvh] min-h-[55dvh] flex-col overflow-hidden rounded-t-2xl border border-white/10 bg-[#101010] text-white shadow-2xl sm:inset-y-4 sm:left-auto sm:right-4 sm:w-[min(430px,calc(100vw-2rem))] sm:max-h-none sm:min-h-0 sm:rounded-2xl"
+          >
+            <header className="flex h-14 shrink-0 items-center justify-between border-b border-white/10 px-4">
+              <div className="flex min-w-0 items-center gap-2">
+                <h2 className="text-sm font-extrabold text-white">Comentarios</h2>
+                <span className="text-xs font-medium tabular-nums text-white/45">{formatCount(activeItem.commentCount)}</span>
+              </div>
+              <button type="button" onClick={() => setCommentsOpen(false)} aria-label="Cerrar comentarios" className="grid size-9 place-items-center rounded-full text-white/70 transition hover:bg-white/10 hover:text-white"><X className="size-5"/></button>
+            </header>
+            <div className="min-h-0 flex-1 overflow-y-auto px-4 py-2 sm:px-5">
+              <CreatorContentComments contentId={activeItem.id} creatorId={activeItem.ownerId} initialCount={activeItem.commentCount} theme="dark"/>
+            </div>
+          </motion.aside>
         </div>
       )}
     </main>

@@ -249,7 +249,7 @@ test("Chispas muestra comentarios estilo TikTok con corazón, respuestas inline 
   assert.ok(comments.includes('className="relative -top-[3px] mt-1 flex w-full items-center justify-between gap-3"'));
   assert.ok(comments.includes('className="relative -top-[5px] mt-1 whitespace-pre-wrap break-words text-sm leading-6 text-white"'));
   assert.ok(comments.includes('className="inline-flex h-7 items-center bg-transparent px-0 text-[11px] font-semibold text-white/60'));
-  assert.ok(comments.includes('className="absolute right-0 top-8 z-[100]'));
+  assert.ok(comments.includes('className={"creator-comment-options-menu absolute right-0 top-8 z-[100]' ));
   assert.ok(comments.includes('creator-comment-options-menu'));
   assert.ok(comments.includes('className="ps-chispa-comment-composer flex items-center gap-2.5"'));
   assert.ok(comments.includes('className="mt-2 flex items-center gap-2"'));

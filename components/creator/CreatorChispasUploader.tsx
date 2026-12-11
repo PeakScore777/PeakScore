@@ -540,7 +540,7 @@ export default function CreatorChispasUploader({ onCreated }: { onCreated?: () =
                 <button type="button" onClick={() => { setOpen(false); resetForm(); }} className="mt-6 rounded-full bg-white px-6 py-2.5 text-sm font-bold text-black">Listo</button>
               </div>
             ) : (
-              <form onSubmit={(event) => void submit(event)} className="min-h-0 flex-1 space-y-5 overflow-y-auto overscroll-contain px-5 py-5">
+              <form onSubmit={(event) => void submit(event)} className="creator-chispas-scroll min-h-0 flex-1 space-y-5 overflow-y-auto overscroll-contain px-5 py-5 [scrollbar-color:#777_transparent] [scrollbar-width:thin] [&::-webkit-scrollbar]:w-1.5 [&::-webkit-scrollbar-track]:bg-transparent [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-[#666] [&::-webkit-scrollbar-thumb:hover]:bg-[#888]">
                 <input ref={fileInputRef} type="file" accept="video/mp4,video/webm,.mp4,.webm" onChange={chooseFile} className="sr-only"/>
                 <input ref={posterInputRef} type="file" accept="image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp" onChange={choosePoster} className="sr-only"/>
 
@@ -561,7 +561,7 @@ export default function CreatorChispasUploader({ onCreated }: { onCreated?: () =
                           <button type="button" disabled={draftCreated} aria-haspopup="listbox" aria-expanded={subjectMenuOpen} onClick={() => setSubjectMenuOpen((value)=>!value)} className="flex h-11 w-full items-center justify-between rounded-lg border border-white/12 bg-[#151515] px-3.5 text-left text-sm font-semibold text-white outline-none transition hover:border-white/35 hover:bg-[#191919] focus-visible:ring-2 focus-visible:ring-white/35 disabled:opacity-50">
                             <span>{subject}</span><ChevronDown className={"size-4 text-white/55 transition-transform "+(subjectMenuOpen?"rotate-180":"")}/>
                           </button>
-                          {subjectMenuOpen && <div role="listbox" aria-label="Materias disponibles" className="absolute inset-x-0 top-[calc(100%+6px)] z-30 max-h-36 overflow-y-auto overscroll-contain rounded-lg border border-white/15 bg-[#111111] p-1 shadow-[0_18px_50px_rgba(0,0,0,.75)] [scrollbar-color:#555_#111] [scrollbar-width:thin]">
+                          {subjectMenuOpen && <div role="listbox" aria-label="Materias disponibles" className="absolute inset-x-0 top-[calc(100%+6px)] z-30 max-h-36 overflow-y-auto overscroll-contain rounded-lg border border-white/15 bg-[#111111] p-1 shadow-[0_18px_50px_rgba(0,0,0,.75)] [scrollbar-color:#777_transparent] [scrollbar-width:thin] [&::-webkit-scrollbar]:w-1 [&::-webkit-scrollbar-track]:bg-transparent [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-[#666] [&::-webkit-scrollbar-thumb:hover]:bg-[#888]">
                             {SUBJECTS.filter((item)=>item!==subject).map((item)=><button key={item} type="button" role="option" aria-selected={false} onClick={()=>{setSubject(item);setSubjectMenuOpen(false);}} className="flex min-h-8 w-full items-center rounded-md px-3 text-left text-[13px] font-medium text-white/75 transition hover:bg-white/[.09] hover:text-white focus-visible:bg-white/[.09] focus-visible:outline-none">{item}</button>)}
                           </div>}
                         </div>

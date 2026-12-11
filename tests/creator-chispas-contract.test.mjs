@@ -48,6 +48,12 @@ test("el publicador de Chispas elimina la tarjeta de archivo y los ajustes y dej
   assert.match(uploader, /className="fixed inset-0[^"]*overflow-hidden/);
   assert.match(uploader, /max-h-\[calc\(100dvh-2rem\)\][^"]*flex-col/);
   assert.match(uploader, /min-h-0 flex-1 space-y-5 overflow-y-auto overscroll-contain/);
+  assert.match(uploader, /scrollbar-color:#777_transparent/);
+  assert.match(uploader, /scrollbar-width:thin/);
+  assert.match(uploader, /\[&::-webkit-scrollbar-track\]:bg-transparent/);
+  assert.match(uploader, /\[&::-webkit-scrollbar-thumb\]:bg-\[#666\]/);
+  assert.doesNotMatch(uploader, /scrollbar-color:#777_#111/);
+
 });
 
 test("la portada personalizada acepta JPG PNG WebP hasta 2 MB y se usa al subir", () => {

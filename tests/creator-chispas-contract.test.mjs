@@ -243,6 +243,21 @@ test("Chispas muestra la identidad del canal Creator y no el perfil de la comuni
   assert.doesNotMatch(feed, /community_member_profiles|community-profile-avatars/);
 });
 
+test("El compositor de Chispas usa el diseño TikTok y la animación real de enviar", () => {
+  assert.ok(comments.includes("ps-chispa-comment-composer"));
+  assert.ok(comments.includes("ps-chispa-comment-input-shell"));
+  assert.ok(comments.includes("ps-chispa-comment-emoji-button"));
+  assert.ok(comments.includes("ps-chispa-comment-textarea"));
+  assert.ok(comments.includes("function ChispaSendCommentButton"));
+  assert.ok(comments.includes("From Uiverse.io by 00Kubi - https://uiverse.io/00Kubi/red-crab-76"));
+  assert.ok(comments.includes("ps-chispa-send-button.is-sent"));
+  assert.ok(comments.includes("setSent(true)"));
+  assert.ok(comments.includes("insertComment(null, body)"));
+  assert.ok(comments.includes("border-top: 0"));
+  assert.ok(comments.includes("border: 0 !important;"));
+  assert.ok(comments.includes("Enviar".split("").join("")));
+});
+
 test("Chispas usa controles accesibles y modernos y muestra comentarios en un panel lateral", () => {
   assert.doesNotMatch(feed, /<div className="pointer-events-none absolute left-4 top-4 z-30 text-xs font-black tracking-wide text-white">\s*CHISPAS\s*<\/div>/);
   assert.match(feed, /function ChispaSoundSwitch/);

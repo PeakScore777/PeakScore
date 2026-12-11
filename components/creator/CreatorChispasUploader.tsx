@@ -188,7 +188,6 @@ export default function CreatorChispasUploader({ onCreated }: { onCreated?: () =
   const [preparingFile, setPreparingFile] = useState(false);
   const [posterFile, setPosterFile] = useState<File | null>(null);
   const [posterPreviewUrl, setPosterPreviewUrl] = useState<string | null>(null);
-  const [customPoster, setCustomPoster] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const posterInputRef = useRef<HTMLInputElement>(null);
   const subjectDropdownRef = useRef<HTMLDivElement>(null);
@@ -244,7 +243,6 @@ export default function CreatorChispasUploader({ onCreated }: { onCreated?: () =
     posterPreviewUrlRef.current = null;
     setPosterPreviewUrl(null);
     setPosterFile(null);
-    setCustomPoster(false);
     setPreparingFile(false);
     setVideoMetadata(null);
     setFile(null);
@@ -275,7 +273,6 @@ export default function CreatorChispasUploader({ onCreated }: { onCreated?: () =
     if (previewUrlRef.current) URL.revokeObjectURL(previewUrlRef.current);
     previewUrlRef.current = null;
     setPosterFile(null);
-    setCustomPoster(false);
     setPosterPreviewUrl(null);
     if (posterPreviewUrlRef.current) URL.revokeObjectURL(posterPreviewUrlRef.current);
     posterPreviewUrlRef.current = null;
@@ -326,7 +323,6 @@ export default function CreatorChispasUploader({ onCreated }: { onCreated?: () =
     posterPreviewUrlRef.current = nextUrl;
     setPosterPreviewUrl(nextUrl);
     setPosterFile(selected);
-    setCustomPoster(true);
   }
 
   async function uploadAsset(args: {

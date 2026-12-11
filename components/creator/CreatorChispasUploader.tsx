@@ -172,6 +172,7 @@ export default function CreatorChispasUploader({ onCreated }: { onCreated?: () =
   const pendingVideoAssetRef = useRef<PendingAsset | null>(null);
   const pendingThumbnailAssetRef = useRef<PendingAsset | null>(null);
   const busyRef = useRef(false);
+  const preparedFilesRef = useRef<{ video: File; poster: File; cleanup: () => Promise<void> } | null>(null);
 
   useEffect(() => {
     if (!file) {
@@ -220,6 +221,7 @@ export default function CreatorChispasUploader({ onCreated }: { onCreated?: () =
     pendingContentIdRef.current = null;
     pendingVideoAssetRef.current = null;
     pendingThumbnailAssetRef.current = null;
+    preparedFilesRef.current = null;
   }
 
   function chooseFile(event: ChangeEvent<HTMLInputElement>) {
@@ -308,7 +310,7 @@ export default function CreatorChispasUploader({ onCreated }: { onCreated?: () =
     setBusy(true);
     setError("");
     setProgress(0);
-    let compressedCleanup: (() => Promise<void>) | null = null;
+    let completed = false;
     try {
       const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
       const user = sessionData.session?.user;
@@ -319,10 +321,13 @@ export default function CreatorChispasUploader({ onCreated }: { onCreated?: () =
         await inspectVerticalVideo(file);
         setStage("Comprimiendo sin perder legibilidad");
         const compressed = await compressCreatorVideo(file, (value) => setProgress(Math.round(value * 20)));
-        compressedCleanup = compressed.cleanup;
-        if (compressed.file.size > CREATOR_VIDEO_LIMIT_BYTES) throw new Error("El video comprimido supera el límite de Creator.");
+        if (compressed.file.size > CREATOR_VIDEO_LIMIT_BYTES) {
+          await compressed.cleanup().catch(() => undefined);
+          throw new Error("El video comprimido supera el límite de Creator.");
+        }
         setStage("Generando portada");
         const poster = await createPoster(compressed.file);
+        preparedFilesRef.current = { video: compressed.file, poster, cleanup: compressed.cleanup };
 
         const contentId = crypto.randomUUID();
         const { error: contentError } = await supabase.from("creator_contents").insert({
@@ -336,36 +341,58 @@ export default function CreatorChispasUploader({ onCreated }: { onCreated?: () =
           access_type: "free",
           is_short: true,
         });
-        if (contentError) throw contentError;
+        if (contentError) {
+          await compressed.cleanup().catch(() => undefined);
+          preparedFilesRef.current = null;
+          throw contentError;
+        }
         pendingContentIdRef.current = contentId;
+      }
 
-        setStage("Subiendo video");
-        await uploadAsset({
-          file: compressed.file,
-          kind: "course_video",
-          contentId,
-          ownerId: user.id,
-          accessToken,
-          onProgress: (value) => setProgress(20 + Math.round(value * 0.62)),
-        });
-        setStage("Subiendo portada");
-        await uploadAsset({
-          file: poster,
-          kind: "thumbnail",
-          contentId,
-          ownerId: user.id,
-          accessToken,
-          onProgress: (value) => setProgress(82 + Math.round(value * 0.12)),
-        });
-        const { data: videoAsset, error: assetQueryError } = await supabase
-          .from("creator_content_assets")
-          .select("id")
-          .eq("content_id", contentId)
-          .eq("owner_id", user.id)
-          .eq("asset_type", "course_video")
-          .eq("upload_status", "uploaded")
-          .maybeSingle();
-        if (assetQueryError || !videoAsset) throw assetQueryError ?? new Error("No se confirmó el video subido.");
+      const prepared = preparedFilesRef.current;
+      if (!prepared || !pendingContentIdRef.current) {
+        throw new Error("No se pudo recuperar el video preparado. Selecciona el archivo nuevamente.");
+      }
+      const contentId = pendingContentIdRef.current;
+
+      setStage("Subiendo video");
+      await uploadAsset({
+        file: prepared.video,
+        kind: "course_video",
+        contentId,
+        ownerId: user.id,
+        accessToken,
+        onProgress: (value) => setProgress(20 + Math.round(value * 0.62)),
+      });
+      setStage("Subiendo portada");
+      await uploadAsset({
+        file: prepared.poster,
+        kind: "thumbnail",
+        contentId,
+        ownerId: user.id,
+        accessToken,
+        onProgress: (value) => setProgress(82 + Math.round(value * 0.12)),
+      });
+
+      const { data: videoAsset, error: assetQueryError } = await supabase
+        .from("creator_content_assets")
+        .select("id")
+        .eq("content_id", contentId)
+        .eq("owner_id", user.id)
+        .eq("asset_type", "course_video")
+        .eq("upload_status", "uploaded")
+        .maybeSingle();
+      if (assetQueryError || !videoAsset) throw assetQueryError ?? new Error("No se confirmó el video subido.");
+
+      const { data: existingChapter, error: chapterQueryError } = await supabase
+        .from("creator_content_chapters")
+        .select("id")
+        .eq("content_id", contentId)
+        .eq("owner_id", user.id)
+        .eq("asset_id", videoAsset.id)
+        .maybeSingle();
+      if (chapterQueryError) throw chapterQueryError;
+      if (!existingChapter) {
         const { error: chapterError } = await supabase.from("creator_content_chapters").insert({
           content_id: contentId,
           owner_id: user.id,
@@ -373,12 +400,10 @@ export default function CreatorChispasUploader({ onCreated }: { onCreated?: () =
           title: "Video corto",
           sort_order: 1,
         });
-        if (chapterError && !chapterError.message.toLowerCase().includes("duplicate")) throw chapterError;
-      } else {
-        setStage("Reanudando la subida anterior");
+        if (chapterError) throw chapterError;
       }
 
-      if (!pendingContentIdRef.current) throw new Error("No se pudo recuperar el borrador de la Chispa.");
+
       setStage("Enviando a revisión");
       const { error: submitError } = await supabase.rpc("submit_creator_short_video", {
         p_content_id: pendingContentIdRef.current,
@@ -387,12 +412,16 @@ export default function CreatorChispasUploader({ onCreated }: { onCreated?: () =
       setProgress(100);
       setStage("En revisión");
       setSuccess(true);
+      completed = true;
       onCreated?.();
     } catch (submitError) {
       setError(submitError instanceof Error ? submitError.message : "No se pudo publicar la Chispa.");
       setStage("Puedes reintentar; la subida reanudable conserva el progreso.");
     } finally {
-      if (compressedCleanup) await compressedCleanup().catch(() => undefined);
+      if (completed && preparedFilesRef.current) {
+        await preparedFilesRef.current.cleanup().catch(() => undefined);
+        preparedFilesRef.current = null;
+      }
       busyRef.current = false;
       setBusy(false);
     }
@@ -412,7 +441,7 @@ export default function CreatorChispasUploader({ onCreated }: { onCreated?: () =
                 <p className="text-[10px] font-bold uppercase tracking-[.18em] text-white/45">Creator Studio</p>
                 <h2 id="creator-chispa-title" className="mt-1 text-lg font-black">Publicar una Chispa</h2>
               </div>
-              <button type="button" disabled={busy} onClick={() => setOpen(false)} aria-label="Cerrar" className="inline-flex size-9 items-center justify-center rounded-full text-white/70 transition hover:bg-white/10 disabled:opacity-40"><X className="size-5"/></button>
+              <button type="button" disabled={busy || Boolean(pendingContentIdRef.current)} onClick={() => setOpen(false)} aria-label="Cerrar" className="inline-flex size-9 items-center justify-center rounded-full text-white/70 transition hover:bg-white/10 disabled:opacity-40"><X className="size-5"/></button>
             </header>
             {success ? (
               <div className="px-6 py-10 text-center">
@@ -460,7 +489,7 @@ export default function CreatorChispasUploader({ onCreated }: { onCreated?: () =
                   </div>
                 )}
                 <footer className="flex flex-wrap justify-end gap-2 border-t border-white/10 pt-4">
-                  <button type="button" disabled={busy} onClick={() => setOpen(false)} className="h-10 rounded-full border border-white/20 px-5 text-xs font-semibold text-white/70 hover:bg-white/5 disabled:opacity-40">Cancelar</button>
+                  <button type="button" disabled={busy || Boolean(pendingContentIdRef.current)} onClick={() => setOpen(false)} className="h-10 rounded-full border border-white/20 px-5 text-xs font-semibold text-white/70 hover:bg-white/5 disabled:opacity-40">Cancelar</button>
                   <button type="submit" disabled={busy || !file || title.trim().length < 3 || description.trim().length < 3} className="inline-flex h-10 items-center gap-2 rounded-full bg-white px-6 text-xs font-black text-black transition hover:bg-white/90 disabled:cursor-not-allowed disabled:opacity-40">
                     {busy ? <LoaderCircle className="size-4 animate-spin"/> : <Upload className="size-4"/>}
                     {busy ? "Subiendo..." : "Enviar a revisión"}

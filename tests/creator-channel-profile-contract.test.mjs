@@ -29,6 +29,7 @@ const globalStyles = read("../app/globals.css");
 const learningCatalog = read("../components/aprender/LearningCatalog.tsx");
 const premiumPublishingMigration = read("../supabase/migrations/20261210270000_creator_premium_channel_only_publication.sql");
 const premiumMaterialChannelMigration = read("../supabase/migrations/20261210271000_creator_premium_material_channel_access.sql");
+const creatorDrivePremiumSummaryMigration = read("../supabase/migrations/20261210273000_creator_channel_summary_include_drive_premium.sql");
 const subjectDropdown = wizard.slice(wizard.indexOf("function CreatorSubjectDropdown"), wizard.indexOf("\ntype ContentType"));
 const studioFrame = read("../components/creator/CreatorStudioFrame.tsx");
 const documentMigration = read("../supabase/migrations/20261210004944_creator_document_materials.sql");
@@ -728,4 +729,19 @@ test("los materiales Premium usan miniatura PDF borrosa, borde Chroma y PREMIUM 
   assert.ok(videos.includes("className={\"group relative flex w-full min-w-0 flex-col overflow-hidden rounded-2xl border bg-[#111111]"));
   assert.ok(pdfThumbnail.includes("export async function createCreatorPdfPagePreviewFile(file: File)"));
   assert.ok(wizard.includes('contentType === "material" && selectedFile.type === "application/pdf"'));
+});
+
+
+test("al abrir un material Premium se muestra directamente la oferta del canal y el contador incluye PDFs Premium de Drive", () => {
+  assert.ok(premiumContentGate.includes("useState(contentType === \"material\")"));
+  assert.ok(premiumContentGate.includes('case "Documentos de la biblioteca": return "Documentos de la biblioteca";'));
+  assert.ok(creatorDrivePremiumSummaryMigration.includes("premium_drive_materials"));
+  assert.ok(creatorDrivePremiumSummaryMigration.includes("public.creator_drive_files"));
+  assert.ok(creatorDrivePremiumSummaryMigration.includes("public.creator_drive_folders"));
+  assert.ok(creatorDrivePremiumSummaryMigration.includes("f.access_policy"));
+  assert.ok(creatorDrivePremiumSummaryMigration.includes("parent.access_policy"));
+  assert.ok(creatorDrivePremiumSummaryMigration.includes("upload_status = 'uploaded'"));
+  assert.ok(creatorDrivePremiumSummaryMigration.includes("access.access_rank = 1"));
+  assert.ok(profile.includes('window.addEventListener("peakscore:creator-content-refresh", refreshCreatorSummary)'));
+  assert.ok(profile.includes("window.removeEventListener(\"peakscore:creator-content-refresh\", refreshCreatorSummary)"));
 });

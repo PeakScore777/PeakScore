@@ -211,14 +211,19 @@ export default function CreatorContentComments({
   creatorId,
   initialCount,
   theme = "light",
+  onCountChange,
 }: {
   contentId: string;
   creatorId: string;
   initialCount: number;
   theme?: "light" | "dark";
+  onCountChange?: (count: number) => void;
 }) {
   const [comments, setComments] = useState<CommentRow[]>([]);
   const [commentCount, setCommentCount] = useState(initialCount);
+  useEffect(() => {
+    onCountChange?.(commentCount);
+  }, [commentCount, onCountChange]);
   const [names, setNames] = useState<Map<string, string>>(new Map());
   const [handles, setHandles] = useState<Map<string, string>>(new Map());
   const [avatarUrls, setAvatarUrls] = useState<Map<string, string>>(new Map());
@@ -1137,9 +1142,7 @@ export default function CreatorContentComments({
           margin-top: 0 !important;
         }
         .creator-comments-panel-dark > .mb-2 {
-          order: 1;
-          margin-bottom: .5rem;
-          flex: 0 0 auto;
+          display: none;
         }
         .creator-comments-panel-dark > .flex.items-start {
           order: 3;

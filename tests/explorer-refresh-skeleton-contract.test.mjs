@@ -6,6 +6,15 @@ const read = (path) => readFileSync(new URL(path, import.meta.url), "utf8");
 const loading = read("../app/explorador/[id]/loading.tsx");
 const page = read("../components/aprender/PublishedCreatorContent.tsx");
 
+test("el reproductor conserva el SpiralLoader original de PeakScore y no usa el anillo nuevo", () => {
+  assert.ok(loading.includes("const SPIRAL_DOTS = ["));
+  assert.ok(loading.includes("function SpiralLoader({ label }: { label: string })"));
+  assert.ok(loading.includes('animationDuration: "900ms"'));
+  assert.ok(loading.includes('<SpiralLoader label="Cargando vídeo..." />'));
+  assert.ok(!loading.includes("border-white/20 bg-white/[.08]"));
+  assert.ok(!loading.includes("border-2 border-white/25 border-t-white/80"));
+});
+
 test("F5 reserva el reproductor con su proporción final mientras se resuelve el video", () => {
   assert.match(loading, /aria-busy="true"/);
   assert.match(loading, /aria-label="Cargando vídeo y contenido relacionado"/);

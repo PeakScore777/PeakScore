@@ -165,6 +165,7 @@ export default function CreatorChispasUploader({ onCreated }: { onCreated?: () =
   const [stage, setStage] = useState("");
   const [error, setError] = useState("");
   const [success, setSuccess] = useState(false);
+  const [draftCreated, setDraftCreated] = useState(false);
   const [busy, setBusy] = useState(false);
   const [videoDuration, setVideoDuration] = useState<number | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -218,6 +219,7 @@ export default function CreatorChispasUploader({ onCreated }: { onCreated?: () =
     setStage("");
     setError("");
     setSuccess(false);
+    setDraftCreated(false);
     pendingContentIdRef.current = null;
     pendingVideoAssetRef.current = null;
     pendingThumbnailAssetRef.current = null;
@@ -347,6 +349,7 @@ export default function CreatorChispasUploader({ onCreated }: { onCreated?: () =
           throw contentError;
         }
         pendingContentIdRef.current = contentId;
+        setDraftCreated(true);
       }
 
       const prepared = preparedFilesRef.current;
@@ -459,19 +462,19 @@ export default function CreatorChispasUploader({ onCreated }: { onCreated?: () =
                       {videoDuration !== null && <span className="absolute bottom-2 right-2 rounded bg-black/75 px-2 py-1 text-[10px]">{videoDuration.toFixed(1)} s</span>}
                     </div>
                     <input ref={fileInputRef} type="file" accept="video/mp4,video/webm,.mp4,.webm" onChange={chooseFile} className="sr-only"/>
-                    <button type="button" onClick={() => fileInputRef.current?.click()} className="mt-3 inline-flex h-10 w-full items-center justify-center gap-2 rounded-lg border border-white/20 bg-white/[.06] text-xs font-bold hover:bg-white/10"><Upload className="size-4"/> {file ? "Cambiar video" : "Elegir video"}</button>
+                    <button type="button" onClick={() => fileInputRef.current?.click()} disabled={draftCreated} className="mt-3 inline-flex h-10 w-full items-center justify-center gap-2 rounded-lg border border-white/20 bg-white/[.06] text-xs font-bold hover:bg-white/10 disabled:cursor-not-allowed disabled:opacity-40"><Upload className="size-4"/> {draftCreated ? "Video preparado" : file ? "Cambiar video" : "Elegir video"}</button>
                     <p className="mt-2 text-[10px] leading-5 text-white/45">MP4 o WebM · vertical · máximo 90 segundos. Se comprime antes de subir.</p>
                   </div>
 
                   <div className="space-y-4">
                     <label className="block text-xs font-semibold text-white/75">Título
-                      <input value={title} onChange={(event) => setTitle(event.target.value.slice(0,100))} maxLength={100} required minLength={3} placeholder="Ej. Un truco para factorizar" className="mt-2 h-11 w-full rounded-lg border border-white/15 bg-[#171717] px-3 text-sm text-white outline-none focus:border-white/45"/>
+                      <input value={title} disabled={draftCreated} onChange={(event) => setTitle(event.target.value.slice(0,100))} maxLength={100} required minLength={3} placeholder="Ej. Un truco para factorizar" className="mt-2 h-11 w-full rounded-lg border border-white/15 bg-[#171717] px-3 text-sm text-white outline-none focus:border-white/45"/>
                     </label>
                     <label className="block text-xs font-semibold text-white/75">Descripción
-                      <textarea value={description} onChange={(event) => setDescription(event.target.value.slice(0,5000))} maxLength={5000} required minLength={3} rows={5} placeholder="Explica qué aprenderá el estudiante..." className="mt-2 w-full resize-y rounded-lg border border-white/15 bg-[#171717] px-3 py-3 text-sm text-white outline-none focus:border-white/45"/>
+                      <textarea value={description} disabled={draftCreated} onChange={(event) => setDescription(event.target.value.slice(0,5000))} maxLength={5000} required minLength={3} rows={5} placeholder="Explica qué aprenderá el estudiante..." className="mt-2 w-full resize-y rounded-lg border border-white/15 bg-[#171717] px-3 py-3 text-sm text-white outline-none focus:border-white/45"/>
                     </label>
                     <label className="block text-xs font-semibold text-white/75">Materia
-                      <select value={subject} onChange={(event) => setSubject(event.target.value as (typeof SUBJECTS)[number])} className="mt-2 h-11 w-full rounded-lg border border-white/15 bg-[#171717] px-3 text-sm text-white outline-none focus:border-white/45">
+                      <select value={subject} disabled={draftCreated} onChange={(event) => setSubject(event.target.value as (typeof SUBJECTS)[number])} className="mt-2 h-11 w-full rounded-lg border border-white/15 bg-[#171717] px-3 text-sm text-white outline-none focus:border-white/45">
                         {SUBJECTS.map((item) => <option key={item} value={item}>{item}</option>)}
                       </select>
                     </label>
@@ -492,7 +495,7 @@ export default function CreatorChispasUploader({ onCreated }: { onCreated?: () =
                   <button type="button" disabled={busy || Boolean(pendingContentIdRef.current)} onClick={() => setOpen(false)} className="h-10 rounded-full border border-white/20 px-5 text-xs font-semibold text-white/70 hover:bg-white/5 disabled:opacity-40">Cancelar</button>
                   <button type="submit" disabled={busy || !file || title.trim().length < 3 || description.trim().length < 3} className="inline-flex h-10 items-center gap-2 rounded-full bg-white px-6 text-xs font-black text-black transition hover:bg-white/90 disabled:cursor-not-allowed disabled:opacity-40">
                     {busy ? <LoaderCircle className="size-4 animate-spin"/> : <Upload className="size-4"/>}
-                    {busy ? "Subiendo..." : "Enviar a revisión"}
+                    {busy ? "Subiendo..." : draftCreated ? "Reintentar subida" : "Enviar a revisión"}
                   </button>
                 </footer>
               </form>

@@ -3,8 +3,9 @@
 import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { Play, Sparkles } from "lucide-react";
+import { Play } from "lucide-react";
 import { supabase } from "@/lib/supabase/browser";
+import CreatorChispasUploader from "./CreatorChispasUploader";
 
 type ChispaCard = {
   id: string;
@@ -16,12 +17,17 @@ type ChispaCard = {
 export default function ChispasChannelRail({ creatorId }: { creatorId: string | null }) {
   const [items, setItems] = useState<ChispaCard[]>([]);
   const [loading, setLoading] = useState(Boolean(creatorId));
+  const [isOwnChannel, setIsOwnChannel] = useState(false);
+  const [refreshKey, setRefreshKey] = useState(0);
 
   useEffect(() => {
     if (!creatorId) return;
     let cancelled = false;
+    setLoading(true);
     void (async () => {
       try {
+        const { data: authData } = await supabase.auth.getUser();
+        if (!cancelled) setIsOwnChannel(authData.user?.id === creatorId);
         const { data, error } = await supabase
           .from("creator_contents")
           .select("id,title,subject")
@@ -77,24 +83,26 @@ export default function ChispasChannelRail({ creatorId }: { creatorId: string | 
       }
     })();
     return () => { cancelled = true; };
-  }, [creatorId]);
+  }, [creatorId, refreshKey]);
 
-  if (!creatorId || (!loading && items.length === 0)) return null;
+  if (!creatorId || (!loading && items.length === 0 && !isOwnChannel)) return null;
 
   return (
     <section aria-label="Chispas" className="space-y-3">
       <div className="flex items-center justify-between gap-3">
-        <div className="flex items-center gap-2">
-          <Sparkles className="size-4 text-[#f0c65c]" />
-          <h2 className="text-base font-extrabold text-[#eef2ee]">Chispas</h2>
-          <span className="text-[10px] font-semibold text-white/40">Aprende en segundos</span>
+        <h2 className="text-base font-extrabold text-[#eef2ee]">Chispas</h2>
+        <div className="flex items-center gap-3">
+          {isOwnChannel ? (
+            <CreatorChispasUploader onCreated={() => setRefreshKey((value) => value + 1)} />
+          ) : (
+            <span className="text-[10px] text-white/40">{items.length > 0 ? items.length + " videos" : "Cargando..."}</span>
+          )}
         </div>
-        <span className="text-[10px] text-white/40">{items.length > 0 ? items.length + " videos" : "Cargando..."}</span>
       </div>
       <div className="flex snap-x gap-3 overflow-x-auto pb-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
         {loading && items.length === 0 ? Array.from({length:5},(_,index)=>(
           <div key={index} className="aspect-[9/16] w-[118px] shrink-0 animate-pulse rounded-xl bg-[#1d1d1d] sm:w-[136px]"/>
-        )) : items.map((item)=>(
+        )) : items.length > 0 ? items.map((item)=>(
           <Link key={item.id} href={"/chispas?video="+encodeURIComponent(item.id)} className="group relative aspect-[9/16] w-[118px] shrink-0 snap-start overflow-hidden rounded-xl border border-white/10 bg-[#151515] outline-none transition hover:-translate-y-1 hover:border-white/35 sm:w-[136px]">
             {item.thumbnailUrl ? <Image src={item.thumbnailUrl} alt={item.title} fill unoptimized sizes="(max-width: 640px) 118px, 136px" className="object-cover transition duration-300 group-hover:scale-[1.035]"/> : <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_top,#443026,#101010_60%)]"/>}
             <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/10 to-transparent"/>
@@ -104,7 +112,11 @@ export default function ChispasChannelRail({ creatorId }: { creatorId: string | 
             </span>
             <span className="absolute inset-x-2 bottom-2 line-clamp-3 text-[11px] font-bold leading-4 text-white">{item.title}</span>
           </Link>
-        ))}
+        )) : isOwnChannel ? (
+          <div className="flex min-h-[150px] w-full items-center justify-center rounded-xl border border-dashed border-white/15 bg-white/[.025] px-5 text-center">
+            <p className="max-w-sm text-xs leading-5 text-white/55">Todavía no has publicado Chispas. Sube tu primer video vertical desde aquí.</p>
+          </div>
+        ) : null}
       </div>
     </section>
   );

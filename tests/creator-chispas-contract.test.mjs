@@ -8,6 +8,7 @@ const feed = read("../components/aprender/ChispasFeed.tsx");
 const feedPage = read("../app/chispas/page.tsx");
 const channelVideos = read("../components/creator/CreatorChannelVideos.tsx");
 const channelRail = read("../components/creator/ChispasChannelRail.tsx");
+const channelContentManager = read("../components/creator/CreatorChannelContent.tsx");
 const studio = read("../components/creator/CreatorStudioHome.tsx");
 const migration = read("../supabase/migrations/20261211152122_creator_chispas_short_video_feed.sql");
 const engagementMigration = read("../supabase/migrations/20261211153016_creator_chispas_bulk_engagement.sql");
@@ -105,4 +106,21 @@ test("el feed obtiene métricas en una consulta agregada y solo para Chispas pú
 test("abrir una URL de una Chispa entra al reproductor vertical en lugar del explorador de cursos", () => {
   assert.match(explorer, /select\("id,owner_id,content_type,is_short,publication_status,access_type,visibility"\)/);
   assert.match(explorer, /if \(contentAccess\.is_short\) redirect\("\/chispas\?video="/);
+});
+
+
+test("el encabezado de Chispas no usa estrella ni eslogan genérico y permite publicar desde el canal propio", () => {
+  assert.match(channelRail, /<h2[^>]*>Chispas<\\/h2>/);
+  assert.doesNotMatch(channelRail, /Sparkles|Aprende en segundos/);
+  assert.match(channelRail, /authData\.user\?\.id === creatorId/);
+  assert.match(channelRail, /isOwnChannel \? \(/);
+  assert.match(channelRail, /<CreatorChispasUploader onCreated=/);
+  assert.match(channelRail, /Todavía no has publicado Chispas/);
+});
+
+test("el gestor de contenido expone la subida de Chispas sin ocultarla entre filtros", () => {
+  assert.match(channelContentManager, /import CreatorChispasUploader/);
+  assert.match(channelContentManager, /<CreatorChispasUploader onCreated=/);
+  assert.match(channelContentManager, /Subir material/);
+  assert.match(channelContentManager, /Añadir curso/);
 });

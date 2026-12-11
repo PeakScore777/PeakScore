@@ -171,7 +171,7 @@ test("el canal muestra contenido y portadas reales de documentos del Drive en Ma
   assert.ok(videos.includes('sm:w-[calc((100%_-_24px)_/_3)]'));
   assert.ok(videos.includes('lg:w-[calc((100%_-_36px)_/_4)]'));
   assert.ok(videos.includes('xl:w-[calc((100%_-_48px)_/_5)]'));
-  assert.match(videos, /group (?:relative )?flex w-full min-w-0 flex-col/);
+  assert.ok(videos.includes('className={"group relative flex w-full min-w-0 flex-col overflow-hidden rounded-2xl border'));
   assert.match(videos, /group (?:relative )?flex w-full min-w-0 flex-col[\\s\\S]*?overflow-hidden rounded-2xl border/);
   assert.match(videos, /contentPageLoading && Array\.from/);
   assert.match(videos, /premiumContentPageLoading && Array\.from/);

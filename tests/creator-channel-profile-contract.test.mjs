@@ -130,12 +130,15 @@ test("el canal muestra contenido y portadas reales de documentos del Drive en Ma
   assert.match(videos, /describeLoadError\(loadError\)/);
   assert.doesNotMatch(videos, /console\.error\("\[CreatorChannelVideos\] Could not load free published materials\./);
   assert.match(videos, /freePublishedMaterialError && documents\.length === 0 && freePublishedMaterials\.length === 0/);
-  assert.match(videos, /const to = from \+ ITEMS_PER_CAROUSEL_PAGE - 1/);
-  assert.match(videos, /\.range\(from, to\)/);
+  assert.match(videos, /p_limit: ITEMS_PER_CAROUSEL_PAGE/);
+  assert.match(videos, /p_offset: from/);
+  assert.match(creatorChannelDriveMetadataMigration, /limit greatest\(1, least\(coalesce\(p_limit, 5\), 20\)\)/);
+  assert.match(creatorChannelDriveMetadataMigration, /offset greatest\(coalesce\(p_offset, 0\), 0\)/);
   assert.match(videos, /setMaterialPageCount\(nextPageCount\)/);
   assert.doesNotMatch(videos, /loadAllChannelDocuments/);
   assert.match(videos, /\.eq\("upload_status", "uploaded"\)/);
   assert.match(videos, /mime_type: string/);
+  assert.match(creatorChannelDriveMetadataMigration, /f\.mime_type = 'application\\/pdf'/);
   assert.match(videos, /type ChannelDocument/);
   assert.match(videos, /function PdfDocumentCover/);
   assert.match(videos, /pdfjs\.getDocument\(\{ data: bytes \}\)/);

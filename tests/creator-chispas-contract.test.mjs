@@ -202,6 +202,12 @@ test("Chispas aparece debajo de los videos gratuitos sin mezclarse con cursos no
   assert.match(channelRail, /Chispas/);
   assert.match(channelRail, /aspect-\[9\/16\]/);
   assert.match(channelRail, /\/chispas\?video=/);
+  assert.match(channelRail, /xl:w-\[calc\(\(100%_-_48px\)_\/_5\)\]/);
+  assert.match(channelRail, /aria-label="Ver más en Chispas"/);
+  assert.match(channelRail, /aria-label="Volver en Chispas"/);
+  assert.match(channelRail, /scrollBy\(\{ left: direction \* viewport\.clientWidth/);
+  assert.doesNotMatch(channelRail, /group-hover:scale|hover:-translate-y-1/);
+  assert.match(channelRail, /ResizeObserver/);
   assert.match(channelVideos, /visibleItems\.length > 0/);
   assert.match(channelVideos, /visiblePremiumItems\.length > 0/);
 
@@ -214,6 +220,12 @@ test("Creator Studio permite subir y filtrar publicaciones Chispas", () => {
   assert.match(studio, /chispas: contents\.filter\(\(item\) => item\.is_short\)/);
   assert.match(studio, /Chispa · Video vertical/);
   assert.match(studio, /\/chispas\?video=/);
+});
+
+test("el perfil público del canal no tiene un panel gris detrás de la identidad", () => {
+  assert.match(publicCreatorChannelPage, /<section className="overflow-hidden rounded-2xl">/);
+  assert.doesNotMatch(publicCreatorChannelPage, /border border-white\/10 bg-\[#101010\]/);
+  assert.match(publicCreatorChannelPage, /border-4 border-\[#080808\]/);
 });
 
 test("Chispas muestra la identidad del canal Creator y no el perfil de la comunidad", () => {

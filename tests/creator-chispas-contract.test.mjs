@@ -15,6 +15,14 @@ const engagementMigration = read("../supabase/migrations/20261211153016_creator_
 const genericSubmitGuardMigration = read("../supabase/migrations/20261211153157_creator_content_generic_submit_disallow_short_bypass.sql");
 const explorer = read("../app/explorador/[id]/page.tsx");
 
+test("el modal de Chispas evita validación nativa y mantiene el límite de descripción", () => {
+  assert.match(uploader, /maxLength=\{250\}/);
+  assert.match(uploader, /Math\.min\(event\.currentTarget\.scrollHeight, 208\)/);
+  assert.doesNotMatch(uploader, /required|minLength=/);
+  assert.match(uploader, /SUBJECTS\.filter\(\(item\) => item !== subject\)/);
+  assert.match(uploader, /<p className="text-xs leading-6 text-white">/);
+});
+
 test("el modal de Chispas usa una zona 9:16 clicable y una interfaz oscura sin textos auxiliares", () => {
   assert.match(uploader, /onClick=\{\(\) => fileInputRef\.current\?\.click\(\)\}/);
   assert.match(uploader, /aspect-\[9\/16\]/);
@@ -123,12 +131,9 @@ test("abrir una URL de una Chispa entra al reproductor vertical en lugar del exp
 });
 
 
-test("el encabezado de Chispas no usa estrella ni eslogan genérico y permite publicar desde el canal propio", () => {
+test("Chispas no aparece en el canal hasta que haya videos publicados", () => {
   assert.match(channelRail, /<h2[^>]*>Chispas/);
-  assert.doesNotMatch(channelRail, /Sparkles|Aprende en segundos/);
-  assert.match(channelRail, /authData\.user\?\.id === creatorId/);
-  assert.match(channelRail, /isOwnChannel \? \(/);
-  assert.doesNotMatch(channelRail, /CreatorChispasUploader|Todavía no has publicado Chispas|Sparkles/);
+  assert.doesNotMatch(channelRail, /Sparkles|Aprende en segundos|CreatorChispasUploader|Todavía no has publicado Chispas|isOwnChannel/);
   assert.match(channelRail, /if \(!creatorId \|\| loading \|\| items\.length === 0\) return null/);
 });
 

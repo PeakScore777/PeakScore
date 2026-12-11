@@ -512,7 +512,7 @@ export default function CreatorChispasUploader({ onCreated }: { onCreated?: () =
                         disabled={draftCreated}
                         onChange={(event) => setTitle(event.target.value.slice(0, 100))}
                         maxLength={100}
-                        minLength={3}
+                       
                         placeholder="Ej. Un truco para factorizar"
                         className="mt-2 h-12 w-full rounded-xl border border-white/12 bg-[#151515] px-4 text-sm font-medium text-white outline-none transition placeholder:text-white/30 focus:border-white/45 focus:bg-[#191919]"
                       />
@@ -525,11 +525,15 @@ export default function CreatorChispasUploader({ onCreated }: { onCreated?: () =
                       <textarea
                         value={description}
                         disabled={draftCreated}
-                        onChange={(event) => setDescription(event.target.value.slice(0, 250))}
+                        onChange={(event) => {
+                          const nextValue = event.target.value.slice(0, 250);
+                          setDescription(nextValue);
+                          event.currentTarget.style.height = "auto";
+                          event.currentTarget.style.height = Math.min(event.currentTarget.scrollHeight, 208) + "px";
+                        }}
                         maxLength={250}
-                        minLength={3}
                         rows={4}
-                        className="mt-2 h-28 w-full resize-none overflow-hidden rounded-xl border border-white/12 bg-[#151515] px-4 py-3 text-sm font-medium leading-6 text-white outline-none transition focus:border-white/45 focus:bg-[#191919]"
+                        className="mt-2 min-h-28 max-h-[208px] w-full resize-none overflow-hidden rounded-xl border border-white/12 bg-[#151515] px-4 py-3 text-sm font-medium leading-6 text-white outline-none transition focus:border-white/45 focus:bg-[#191919]"
                       />
                     </label>
                     <div className="space-y-2">

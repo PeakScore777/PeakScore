@@ -543,16 +543,16 @@ begin
     raise exception 'admin_required' using errcode = '42501';
   end if;
 
-  if p_action not in ('clear', 'takedown') then
+  if p_action is null or p_action not in ('clear', 'takedown') then
     raise exception 'invalid_creator_video_audit_action' using errcode = '22023';
   end if;
 
-  if p_note is not null and char_length(p_note) > 1000 then
-    raise exception 'creator_video_audit_note_too_long' using errcode = '22023';
+  if p_note is null or char_length(pg_catalog.btrim(p_note)) < 10 then
+    raise exception 'creator_video_audit_evidence_required' using errcode = '22023';
   end if;
 
-  if p_action = 'takedown' and char_length(pg_catalog.btrim(coalesce(p_note, ''))) < 10 then
-    raise exception 'creator_video_audit_note_required' using errcode = '22023';
+  if char_length(p_note) > 1000 then
+    raise exception 'creator_video_audit_note_too_long' using errcode = '22023';
   end if;
 
   select *

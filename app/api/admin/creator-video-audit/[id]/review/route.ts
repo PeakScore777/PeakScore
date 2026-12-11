@@ -51,8 +51,8 @@ export async function POST(
     : "";
 
   if (action !== "clear" && action !== "takedown") return fail("Acción no permitida.", 400);
-  if (note.length > 1000 || (action === "takedown" && note.length < 10)) {
-    return fail("Para retirar una publicación escribe un motivo de entre 10 y 1.000 caracteres.", 400);
+  if (note.length < 10 || note.length > 1000) {
+    return fail("Escribe qué licencia, autorización o evidencia revisaste (entre 10 y 1.000 caracteres).", 400);
   }
 
   const { data, error } = await supabaseAdmin.rpc("review_creator_video_human_audit", {

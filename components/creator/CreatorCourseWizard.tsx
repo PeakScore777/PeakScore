@@ -1692,7 +1692,7 @@ export default function CreatorCourseWizard({
               }} disabled={isSubmitting || Boolean(publishedStatus)} aria-invalid={rightsValidationAttempted && !rightsConfirmed} className="sr-only" />
               <RightsCheckAnimation checked={rightsConfirmed} />
               <span className={"flex-1 text-xs leading-5 " + (rightsConfirmed ? "font-semibold text-[#d3e8d8]" : "text-[#c9c9c9]")}>
-                Confirmo que tengo los derechos o permisos necesarios para publicar este contenido y los documentos o imágenes que contiene.
+                Confirmo que tengo los derechos o permisos necesarios sobre este contenido, incluidos el video, la música, el audio, las imágenes, los documentos y los fragmentos de terceros.
               </span>
             </label>
 

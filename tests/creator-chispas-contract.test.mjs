@@ -143,7 +143,7 @@ test("Creator limita y audita publicaciones de video sin mezclar materiales", ()
   assert.match(videoQuotaAuditMigration, /publication_status = 'rejected'/);
   assert.match(uploader, /get_creator_video_daily_quota/);
   assert.match(uploader, /rightsConfirmed/);
-  assert.match(uploader, /rights or permisos necesarios para todo el video/);
+  assert.match(uploader, /derechos o permisos necesarios para todo el video/);
   assert.match(uploader, /Publicar Chispa/);
   assert.match(uploader, /Tu Chispa ya está publicada/);
   assert.match(courseWizard, /get_creator_video_daily_quota/);
@@ -271,7 +271,8 @@ test("la auditoría humana es posterior a la publicación y está restringida a 
   const page = read("../app/dashboard/admin/creator-video-audit/page.tsx");
   const queue = read("../components/admin/CreatorVideoRightsAuditQueue.tsx");
   assert.match(migration, /creator_video_human_audits/);
-  assert.match(migration, /p_action in \('clear', 'takedown'\)/);
+  assert.match(migration, /p_action is null or p_action not in \\('clear', 'takedown'\\)/);
+  assert.match(migration, /creator_video_audit_evidence_required/);
   assert.match(route, /profile\?\.role !== "admin"/);
   assert.match(route, /review_creator_video_human_audit/);
   assert.match(page, /requireAdmin\(\)/);
@@ -279,4 +280,7 @@ test("la auditoría humana es posterior a la publicación y está restringida a 
   assert.match(queue, /Revisé la música y el audio/);
   assert.match(queue, /Revisé las imágenes, clips y fragmentos visuales/);
   assert.match(queue, /Retirar publicación/);
+  assert.match(queue, /licencia, permiso o evidencia revisaste/);
+  assert.match(route, /note\\.length < 10/);
+  assert.match(courseWizard, /derechos o permisos necesarios sobre este contenido, incluidos el video, la música, el audio/);
 });

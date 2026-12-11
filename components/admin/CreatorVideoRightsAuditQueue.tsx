@@ -32,8 +32,8 @@ export default function CreatorVideoRightsAuditQueue({ items }: { items: Creator
       setErrors((current) => ({ ...current, [item.auditId]: "Confirma ambas comprobaciones antes de cerrar la auditoría." }));
       return;
     }
-    if (action === "takedown" && note.length < 10) {
-      setErrors((current) => ({ ...current, [item.auditId]: "Escribe un motivo de al menos 10 caracteres para retirar el video." }));
+    if (note.length < 10) {
+      setErrors((current) => ({ ...current, [item.auditId]: "Registra qué licencia, permiso o evidencia revisaste (mínimo 10 caracteres)." }));
       return;
     }
 
@@ -107,17 +107,17 @@ export default function CreatorVideoRightsAuditQueue({ items }: { items: Creator
                 </label>
                 <label className="block text-xs font-semibold text-slate-300">
                   Nota de auditoría
-                  <textarea value={notes[item.auditId] ?? ""} disabled={busy} onChange={(event) => setNotes((current) => ({ ...current, [item.auditId]: event.target.value.slice(0,1000) }))} rows={3} maxLength={1000} placeholder="Observaciones o referencia de la licencia..." className="mt-2 w-full resize-y rounded-lg border border-white/10 bg-[#080f1e] p-3 text-xs font-normal text-white outline-none placeholder:text-slate-600 focus:border-cyan-300/40"/>
+                  <textarea value={notes[item.auditId] ?? ""} disabled={busy} onChange={(event) => setNotes((current) => ({ ...current, [item.auditId]: event.target.value.slice(0,1000) }))} rows={3} maxLength={1000} placeholder="Describe la licencia, autorización o evidencia revisada..." className="mt-2 w-full resize-y rounded-lg border border-white/10 bg-[#080f1e] p-3 text-xs font-normal text-white outline-none placeholder:text-slate-600 focus:border-cyan-300/40"/>
                 </label>
                 {errors[item.auditId] && <p role="alert" className="rounded-lg border border-red-300/20 bg-red-300/[.05] p-3 text-xs text-red-200">{errors[item.auditId]}</p>}
-                <button type="button" disabled={busy || !check.audio || !check.visuals} onClick={() => void review(item, "clear")} className="inline-flex h-10 w-full items-center justify-center gap-2 rounded-lg bg-emerald-600 px-4 text-xs font-bold text-white transition hover:bg-emerald-500 disabled:cursor-not-allowed disabled:opacity-40">
+                <button type="button" disabled={busy || !check.audio || !check.visuals || (notes[item.auditId] ?? "").trim().length < 10} onClick={() => void review(item, "clear") } className="inline-flex h-10 w-full items-center justify-center gap-2 rounded-lg bg-emerald-600 px-4 text-xs font-bold text-white transition hover:bg-emerald-500 disabled:cursor-not-allowed disabled:opacity-40">
                   {busy ? <LoaderCircle className="size-4 animate-spin"/> : <ShieldCheck className="size-4"/>}
                   Marcar sin incidencias
                 </button>
                 <button type="button" disabled={busy || (notes[item.auditId] ?? "").trim().length < 10} onClick={() => void review(item, "takedown")} className="inline-flex h-10 w-full items-center justify-center gap-2 rounded-lg border border-red-300/25 bg-red-300/[.05] px-4 text-xs font-bold text-red-100 transition hover:bg-red-300/10 disabled:cursor-not-allowed disabled:opacity-40">
                   <ShieldAlert className="size-4"/> Retirar publicación
                 </button>
-                <p className="text-[10px] leading-5 text-slate-600">La auditoría se realiza después de publicar. Retirar oculta el contenido del feed y del canal público.</p>
+                <p className="text-[10px] leading-5 text-slate-600">La auditoría se realiza después de publicar. Registra la evidencia revisada; si no puedes acreditar los derechos, no marques el video como limpio. Retirar oculta el contenido del feed y del canal público.</p>
               </aside>
             </div>
           </article>

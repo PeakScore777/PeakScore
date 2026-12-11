@@ -30,6 +30,7 @@ const learningCatalog = read("../components/aprender/LearningCatalog.tsx");
 const premiumPublishingMigration = read("../supabase/migrations/20261210270000_creator_premium_channel_only_publication.sql");
 const premiumMaterialChannelMigration = read("../supabase/migrations/20261210271000_creator_premium_material_channel_access.sql");
 const creatorDrivePremiumSummaryMigration = read("../supabase/migrations/20261210273000_creator_channel_summary_include_drive_premium.sql");
+const creatorChannelDriveMetadataMigration = read("../supabase/migrations/20261211030458_creator_public_premium_drive_material_cards.sql");
 const subjectDropdown = wizard.slice(wizard.indexOf("function CreatorSubjectDropdown"), wizard.indexOf("\ntype ContentType"));
 const studioFrame = read("../components/creator/CreatorStudioFrame.tsx");
 const documentMigration = read("../supabase/migrations/20261210004944_creator_document_materials.sql");
@@ -134,7 +135,7 @@ test("el canal muestra contenido y portadas reales de documentos del Drive en Ma
   assert.match(videos, /setMaterialPageCount\(nextPageCount\)/);
   assert.doesNotMatch(videos, /loadAllChannelDocuments/);
   assert.match(videos, /\.eq\("upload_status", "uploaded"\)/);
-  assert.match(videos, /\.eq\("mime_type", "application\/pdf"\)/);
+  assert.match(videos, /mime_type: string/);
   assert.match(videos, /type ChannelDocument/);
   assert.match(videos, /function PdfDocumentCover/);
   assert.match(videos, /pdfjs\.getDocument\(\{ data: bytes \}\)/);
@@ -177,8 +178,9 @@ test("el canal muestra contenido y portadas reales de documentos del Drive en Ma
   assert.doesNotMatch(videos, /ChannelNextCard/);
   assert.match(videos, /aria-label=\{"Abrir documento " \+ file\.original_filename\}/);
   assert.doesNotMatch(videos, /ChannelFolder|Carpeta de material/);
-  assert.match(videos, /\.from\("creator_drive_folders"\)/);
-  assert.match(videos, /\.select\("id,parent_id,access_policy"\)/);
+  assert.match(creatorChannelDriveMetadataMigration, /public\.creator_drive_folders/);
+  assert.match(creatorChannelDriveMetadataMigration, /parent\.owner_id = chain\.owner_id/);
+  assert.match(creatorChannelDriveMetadataMigration, /access\.access_rank in \(1, 2\)/);
   assert.doesNotMatch(videos, /Todavía no hay carpetas de material/);
   assert.match(videos, /creator-public-thumbnails/);
   assert.match(videos, /createSignedUrls\(thumbnailPaths, 60 \* 60\)/);

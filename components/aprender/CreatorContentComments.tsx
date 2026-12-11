@@ -1486,7 +1486,7 @@ export default function CreatorContentComments({
           --primary: #a5e6c2; --neutral-1: #ffffff; --neutral-2: #f3f4f6; --radius: 12px;
           width: 84px; min-width: 84px; max-width: 84px; height: 36px; min-height: 36px; max-height: 36px;
           padding: 0 7px; display: flex; flex: 0 0 84px; align-items: center; justify-content: center;
-          position: relative; overflow: hidden; cursor: pointer; border: 0; border-radius: var(--radius);
+          position: relative; cursor: pointer; border: 0; border-radius: var(--radius);
           background: linear-gradient(var(--neutral-1),var(--neutral-2)); color: #111111 !important;
           -webkit-text-fill-color: #111111 !important; text-shadow: 0 1px 1px rgba(0,0,0,.2);
           box-shadow: 0 1px 1px rgba(255,255,255,.4), 0 7px 14px rgba(0,0,0,.15), 0 2px 5px rgba(0,0,0,.1);
@@ -1562,12 +1562,12 @@ export default function CreatorContentComments({
         }
         @keyframes ps-chispa-send-wave {
           30% { opacity: 1; transform: translateY(4px) rotate(0); }
-          50% { opacity: 1; transform: translateY(-4px) rotate(0); color: var(--primary); }
-          100% { opacity: 1; transform: translateY(0) rotate(0); }
+          50% { opacity: 1; transform: translateY(-4px) rotate(0); color: var(--primary); -webkit-text-fill-color: var(--primary) !important; }
+          100% { opacity: 1; transform: translateY(0) rotate(0); color: #111111; -webkit-text-fill-color: #111111 !important; }
         }
         @keyframes ps-chispa-send-slide-down {
-          0% { opacity: 0; transform: translateY(-20px) translateX(5px) rotate(-90deg); color: var(--primary); filter: blur(5px); }
-          30% { opacity: 1; transform: translateY(4px) rotate(0); filter: blur(0); }
+          0% { opacity: 0; transform: translateY(-20px) translateX(5px) rotate(-90deg); color: var(--primary); -webkit-text-fill-color: var(--primary) !important; filter: blur(5px); }
+          30% { opacity: 1; transform: translateY(4px) rotate(0); color: #111111; -webkit-text-fill-color: #111111 !important; filter: blur(0); }
           50% { opacity: 1; transform: translateY(-3px) rotate(0); }
           100% { opacity: 1; transform: translateY(0) rotate(0); }
         }

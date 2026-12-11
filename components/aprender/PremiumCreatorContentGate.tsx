@@ -359,7 +359,6 @@ export default function PremiumCreatorContentGate({
         }
       `}</style>
 
-      {contentType !== "material" && (
       <div className="mx-auto grid max-w-[1600px] items-start gap-6 xl:grid-cols-[minmax(0,1fr)_410px]">
         <section className="min-w-0">
           <div
@@ -497,7 +496,6 @@ export default function PremiumCreatorContentGate({
           </div>
         </aside>
       </div>
-      )}
 
       {premiumInfoOpen && (
         <div

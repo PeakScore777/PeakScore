@@ -24,7 +24,7 @@ test("el modal de Chispas mantiene el límite de descripción y elimina los text
   assert.match(uploader, /maxLength=\{250\}/);
   assert.match(uploader, /Math\.min\(event\.currentTarget\.scrollHeight,\s*208\)/);
   assert.doesNotMatch(uploader, /required|minLength=/);
-  assert.match(uploader, /SUBJECTS\.filter\(\(item\) => item !== subject\)/);
+  assert.match(uploader, /SUBJECTS\.filter\(\(item\)\s*=>\s*item\s*!==\s*subject\)/);
   assert.doesNotMatch(uploader, /Información que verán los estudiantes|Usaremos un fotograma del video|Portada pendiente|Selecciona un video para generar una portada automáticamente|La vista previa representa/);
   assert.match(uploader, /Editar portada/);
 });
@@ -41,7 +41,7 @@ test("el publicador de Chispas elimina la tarjeta de archivo y los ajustes y dej
   assert.match(uploader, /Editar portada/);
   assert.match(uploader, /<section className="space-y-2">[\s\S]*?<h3 className="text-xs font-semibold text-white\/80">Portada/);
   assert.doesNotMatch(uploader, /rounded-xl border border-white\/10 bg-\[#101010\] p-4/);
-  assert.match(uploader, /aspect-\[9\/16\] w-\[76px\] overflow-hidden rounded-lg/);
+  assert.match(uploader, /h-\[135px\] w-\[76px\] shrink-0 overflow-hidden rounded-lg border border-white\/15 bg-\[#151515\]/);
   assert.match(uploader, /Editar portada/);
   assert.match(uploader, /function choosePoster/);
   assert.match(uploader, /aspect-\[9\/16\]/);
@@ -69,15 +69,15 @@ test("el modal de Chispas usa una zona 9:16 clicable y una interfaz oscura sin t
   assert.match(uploader, /aspect-\[9\/16\]/);
   assert.match(uploader, /maxLength=\{250\}/);
   assert.match(uploader, /description\.length\}\/250/);
-  assert.match(uploader, /SUBJECTS\.filter\(\(item\) => item !== subject\)/);
+  assert.match(uploader, /SUBJECTS\.filter\(\(item\)\s*=>\s*item\s*!==\s*subject\)/);
   assert.match(uploader, /role="listbox"/);
   assert.doesNotMatch(uploader, /Creator Studio|Elegir video|Video vertical 9:16|MP4 o WebM · vertical/);
   assert.doesNotMatch(uploader, /rounded-xl border border-white\/10 bg-white\/\[\.03\]/);
 });
 
 test("la carga de Chispas usa zona 9:16 amplia, selector compacto, cierre exterior y progreso de marca", () => {
-  assert.match(uploader, /size-36 place-items-center rounded-full bg-\[#343434\]/);
-  assert.match(uploader, /sm:grid-cols-\[236px_minmax\(0,1fr\)\]/);
+  assert.match(uploader, /aria-label="Seleccionar video"/);
+  assert.match(uploader, /lg:grid-cols-\[minmax\(0,1fr\)_270px\]/);
   assert.match(uploader, /max-h-36 overflow-y-auto/);
   assert.match(uploader, /document\.addEventListener\("pointerdown", onPointerDown\)/);
   assert.match(uploader, /CreatorUploadProgress progress=\{progress\}/);
@@ -104,7 +104,7 @@ test("los botones de Chispas, material y curso son compactos, uniformes y usan u
   assert.match(channelContentManager, /h-11 items-center gap-1 rounded-full border border-\[#414743\]/);
   assert.match(channelContentManager, /h-11 items-center gap-1 rounded-full border border-\[#7145a5\]/);
   assert.match(studio, /h-11 items-center gap-1/);
-  assert.match(uploader, /<Upload className="size-6" strokeWidth=\{1\.65\}\/>/);
+  assert.match(uploader, /<Upload className="size-4"\/>/);
   assert.match(uploader, /bg-\[#176b38\]/);
   assert.match(channelContentManager, /bg-\[#542b83\]/);
   assert.match(studio, /bg-\[#542b83\]/);
@@ -119,7 +119,8 @@ test("Creator mantiene los botones de Chispas y curso con su signo más y colore
   assert.match(uploader, /bg-\[#176b38\]/);
   assert.match(channelContentManager, /bg-\[#542b83\]/);
   assert.match(studio, /bg-\[#542b83\]/);
-  assert.doesNotMatch(uploader, /video-icon\.webp|peakscore-navbar-logo\.png/);
+  assert.doesNotMatch(uploader, /video-icon\.webp/);
+  assert.match(uploader, /src="\/images\/branding\/peakscore-navbar-logo\.png"/);
   assert.doesNotMatch(channelContentManager, /video-icon\.webp|peakscore-navbar-logo\.png/);
   assert.doesNotMatch(studio, /video-icon\.webp|peakscore-navbar-logo\.png/);
 });
@@ -164,7 +165,8 @@ test("Creator publica Chispas verticales usando compresión y subida reanudable 
   assert.match(uploader, /creator_content_chapters/);
   assert.match(uploader, /is_short: true/);
   assert.match(uploader, /submit_creator_short_video/);
-  assert.match(uploader, /Enviar a revisión/);
+  assert.match(uploader, /Publicar Chispa/);
+  assert.match(uploader, /submit_creator_short_video/);
 });
 
 test("las Chispas se publican de inmediato y pasan a una auditoría humana independiente", () => {
@@ -272,7 +274,7 @@ test("la auditoría humana es posterior a la publicación y está restringida a 
   const page = read("../app/dashboard/admin/creator-video-audit/page.tsx");
   const queue = read("../components/admin/CreatorVideoRightsAuditQueue.tsx");
   assert.match(migration, /creator_video_human_audits/);
-  assert.match(videoAuditEvidenceMigration, /p_action is null or p_action not in \\('clear', 'takedown'\\)/);
+  assert.match(videoAuditEvidenceMigration, /p_action is null or p_action not in \('clear', 'takedown'\)/);
   assert.match(videoAuditEvidenceMigration, /creator_video_audit_evidence_required/);
   assert.match(route, /profile\?\.role !== "admin"/);
   assert.match(route, /review_creator_video_human_audit/);

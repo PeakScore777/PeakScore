@@ -143,6 +143,19 @@ export default async function ChispasPage({
 
   const profileById = new Map(((profiles ?? []) as CreatorProfileRow[]).map((profile) => [profile.user_id, profile]));
   const engagementById = new Map(engagementRows);
+  const commentCountRows = await Promise.all(rows.map(async (item) => {
+    const { count, error } = await supabase
+      .from("creator_content_comments")
+      .select("id", { count: "exact", head: true })
+      .eq("content_id", item.id)
+      .eq("is_hidden", false);
+    if (error) {
+      console.warn("[Chispas] Could not count comments.", { contentId: item.id, error });
+      return [item.id, 0] as const;
+    }
+    return [item.id, Math.max(0, Number(count ?? 0))] as const;
+  }));
+  const commentCountById = new Map(commentCountRows);
   const savedIds = new Set((savedRows ?? []).map((row) => row.content_id));
 
   const items: ChispaFeedItem[] = rows.flatMap((item) => {
@@ -172,7 +185,7 @@ export default async function ChispasPage({
       reaction: engagement?.viewer_reaction ?? null,
       following: Boolean(engagement?.is_following),
       saved: savedIds.has(item.id),
-      commentCount: 0,
+      commentCount: commentCountById.get(item.id) ?? 0,
       isOwnContent: item.owner_id === user.id,
     }];
   });

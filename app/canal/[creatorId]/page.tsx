@@ -79,8 +79,9 @@ export default async function PublicCreatorChannelPage({
         followers: Math.max(0, Number((publicStatsData as Record<string, unknown>).followers ?? 0)),
         likes: Math.max(0, Number((publicStatsData as Record<string, unknown>).likes ?? 0)),
         videos: Math.max(0, Number((publicStatsData as Record<string, unknown>).videos ?? 0)),
+        views: Math.max(0, Number((publicStatsData as Record<string, unknown>).views ?? 0)),
       }
-    : { followers: 0, likes: 0, videos: 0 };
+    : { followers: 0, likes: 0, videos: 0, views: 0 };
 
   return (
     <main className="min-h-[calc(100dvh-76px)] bg-[#080808] px-4 py-5 text-[#f1f3f1] sm:px-7 lg:px-9 lg:py-7">

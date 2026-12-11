@@ -1028,7 +1028,7 @@ export default function CreatorContentComments({
                     </div>
                     <button
                       type="button"
-                      onClick={() => toggleCommentReaction(comment.id, "like")>
+                      onClick={() => toggleCommentReaction(comment.id, "like")}
                       aria-label="Me gusta este comentario"
                       aria-pressed={likeActive}
                       className="relative -top-[3px] inline-flex h-7 shrink-0 items-center gap-1 bg-transparent px-0 text-[11px] text-white/65"
@@ -1903,7 +1903,7 @@ export default function CreatorContentComments({
           width: 100%; min-width: 0; border: 0 !important; padding: 0 !important;
           gap: 6px !important; align-items: flex-start !important;
         }
-        .creator-comments-panel-dark .ps-chispa-reply-form .ps-chispa-send-button {
+        :global(.creator-comments-panel-dark .ps-chispa-reply-form .ps-chispa-send-button) {
           width: 72px; min-width: 72px; max-width: 72px; flex: 0 0 72px;
         }
         :global(.ps-chispa-reply-input-shell) {

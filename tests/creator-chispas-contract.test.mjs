@@ -276,7 +276,7 @@ test("El botón Enviar de Chispas conserva el tamaño compacto y la animación o
   assert.ok(comments.includes("@keyframes ps-chispa-send-take-off"));
   assert.ok(comments.includes("@keyframes ps-chispa-send-contrail"));
   assert.ok(comments.includes("@keyframes ps-chispa-send-appear"));
-  assert.ok(comments.includes("¡Enviado!"));
+  assert.ok(comments.includes('<p aria-label="Enviado">'));
   assert.ok(comments.includes("const success = await insertComment(null, body);"));
   assert.ok(comments.indexOf("setSent(true)") > comments.indexOf("const success = await insertComment(null, body);"));
   assert.ok(comments.includes("setTimeout(() => setSent(false), 1900)"));

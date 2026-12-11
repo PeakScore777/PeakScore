@@ -244,17 +244,19 @@ test("Chispas muestra la identidad del canal Creator y no el perfil de la comuni
 });
 
 test("Chispas usa controles accesibles y modernos y muestra comentarios en un panel lateral", () => {
-  assert.doesNotMatch(feed, /CHISPAS\s*<\\/div>/);
+  assert.doesNotMatch(feed, /<div className="pointer-events-none absolute left-4 top-4 z-30 text-xs font-black tracking-wide text-white">\s*CHISPAS\s*<\/div>/);
   assert.match(feed, /function ChispaSoundSwitch/);
   assert.match(feed, /ps-chispa-sound-toggle/);
-  assert.match(feed, /Uiverse\\.io by vinodjangid07/);
+  assert.ok(feed.includes("From Uiverse.io by vinodjangid07 - https://uiverse.io/vinodjangid07/average-jellyfish-29"));
   assert.match(feed, /function ChispaActionTooltip/);
   assert.match(feed, /ps-chispa-action-tooltip/);
   assert.doesNotMatch(feed, /title="Like"|title="Compartir"|title=\{checked \? "Quitar de guardados"/);
   assert.match(feed, /Comentarios de la Chispa/);
   assert.match(feed, /sm:right-4 sm:w-\[min\(430px,calc\(100vw-2rem\)\)\]/);
   assert.match(feed, /theme="dark"/);
+  assert.match(feed, /onCountChange=\{setCommentPanelCount\}/);
   assert.match(comments, /theme\?: "light" \| "dark"/);
+  assert.match(comments, /onCountChange\?: \(count: number\) => void/);
   assert.match(comments, /creator-comments-panel-dark/);
 });
 

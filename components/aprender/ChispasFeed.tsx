@@ -8,7 +8,6 @@ import {
   ArrowLeft,
   ArrowUp,
   ArrowDown,
-  Bookmark,
   MessageCircle,
   Pause,
   Play,
@@ -378,6 +377,48 @@ function ChispaShareWheel({
   );
 }
 
+/* From Uiverse.io by Omar-Molotov - https://uiverse.io/Omar-Molotov/thin-rat-38
+ * MIT License, Copyright (c) catraco (Catraco), Omar-Molotov
+ */
+function ChispaBookmarkCheckbox({
+  checked,
+  onChange,
+}: {
+  checked: boolean;
+  onChange: () => void;
+}) {
+  return (
+    <label
+      className="ps-chispa-save-container"
+      title={checked ? "Quitar de guardados" : "Guardar video"}
+      aria-label={checked ? "Quitar video de guardados" : "Guardar video"}
+    >
+      <input
+        type="checkbox"
+        checked={checked}
+        onChange={onChange}
+        aria-label={checked ? "Quitar video de guardados" : "Guardar video"}
+      />
+      <svg
+        className="ps-chispa-save-regular"
+        xmlns="http://www.w3.org/2000/svg"
+        viewBox="0 0 384 512"
+        aria-hidden="true"
+      >
+        <path d="M0 48C0 21.5 21.5 0 48 0l0 48V441.4l130.1-92.9c8.3-6 19.6-6 27.9 0L336 441.4V48H48V0H336c26.5 0 48 21.5 48 48V488c0 9-5 17.2-13 21.3s-17.6 3.4-24.9-1.8L192 397.5 37.9 507.5c-7.3 5.2-16.9 5.9-24.9 1.8S0 497 0 488V48z" />
+      </svg>
+      <svg
+        className="ps-chispa-save-solid"
+        xmlns="http://www.w3.org/2000/svg"
+        viewBox="0 0 384 512"
+        aria-hidden="true"
+      >
+        <path d="M0 48V487.7C0 501.1 10.9 512 24.3 512c5 0 9.9-1.5 14-4.4L192 400 345.7 507.6c4.1 2.9 9 4.4 14 4.4c13.4 0 24.3-10.9 24.3-24.3V48c0-26.5-21.5-48-48-48H48C21.5 0 0 21.5 0 48z" />
+      </svg>
+    </label>
+  );
+}
+
 function formatCount(value: number) {
   if (value >= 1_000_000) return (value / 1_000_000).toFixed(value >= 10_000_000 ? 0 : 1).replace(".", ",") + " M";
   if (value >= 1_000) return (value / 1_000).toFixed(value >= 10_000 ? 0 : 1).replace(".", ",") + " mil";
@@ -411,7 +452,6 @@ export default function ChispasFeed({
   const [shareCopied, setShareCopied] = useState(false);
   const [shareOpenId, setShareOpenId] = useState<string | null>(null);
   const [commentAnimationKey, setCommentAnimationKey] = useState(0);
-  const [saveAnimationKey, setSaveAnimationKey] = useState(0);
   const [followBusyId, setFollowBusyId] = useState<string | null>(null);
   const [followBurstId, setFollowBurstId] = useState<string | null>(null);
   const followBurstTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -791,7 +831,6 @@ export default function ChispasFeed({
   };
 
   const toggleSave = async (item: ChispaFeedItem) => {
-    setSaveAnimationKey((key) => key + 1);
     const hadSaved = savedIds.has(item.id);
     setSavedIds((current) => {
       const next = new Set(current);
@@ -1152,6 +1191,69 @@ export default function ChispasFeed({
             transition: none !important;
           }
         }
+        /* From Uiverse.io by Omar-Molotov - https://uiverse.io/Omar-Molotov/thin-rat-38
+           MIT License, Copyright (c) catraco (Catraco), Omar-Molotov */
+        .ps-chispa-save-container {
+          --ps-chispa-save-color: #ffff00;
+          --ps-chispa-save-size: 26px;
+          display: flex;
+          width: 44px;
+          height: 44px;
+          justify-content: center;
+          align-items: center;
+          position: relative;
+          cursor: pointer;
+          font-size: var(--ps-chispa-save-size);
+          user-select: none;
+          fill: var(--ps-chispa-save-color);
+        }
+        .ps-chispa-save-container .ps-chispa-save-regular,
+        .ps-chispa-save-container .ps-chispa-save-solid {
+          position: absolute;
+          width: 22px;
+          height: 29px;
+          animation: ps-chispa-save-fill .5s;
+          transform-origin: top;
+        }
+        .ps-chispa-save-container .ps-chispa-save-solid {
+          display: none;
+        }
+        .ps-chispa-save-container input:checked ~ .ps-chispa-save-regular {
+          display: none;
+        }
+        .ps-chispa-save-container input:checked ~ .ps-chispa-save-solid {
+          display: block;
+        }
+        .ps-chispa-save-container input {
+          position: absolute;
+          inset: 0;
+          opacity: 0;
+          cursor: pointer;
+          width: 100%;
+          height: 100%;
+          margin: 0;
+          z-index: 2;
+        }
+        .ps-chispa-save-container input:focus-visible + .ps-chispa-save-regular {
+          outline: 2px solid white;
+          outline-offset: 5px;
+          border-radius: 2px;
+        }
+        @keyframes ps-chispa-save-fill {
+          0% {
+            transform: scale(0);
+            opacity: 0;
+          }
+          50% {
+            transform: scaleY(1.2);
+          }
+        }
+        @media (prefers-reduced-motion: reduce) {
+          .ps-chispa-save-container .ps-chispa-save-regular,
+          .ps-chispa-save-container .ps-chispa-save-solid {
+            animation: none !important;
+          }
+        }
       `}</style>
       <div className="pointer-events-none absolute left-4 top-4 z-30 text-xs font-black tracking-wide text-white">
         CHISPAS
@@ -1269,10 +1371,12 @@ export default function ChispasFeed({
                     <motion.span key={"comment-" + commentAnimationKey} initial={false} animate={{ scale: [1, 1.16, 1], rotate: [0, -7, 0] }} transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }} className="grid size-11 place-items-center rounded-full bg-black/55 backdrop-blur transition hover:bg-black/80"><MessageCircle className="size-6"/></motion.span>
                     <span className="text-[10px] font-black tabular-nums">{formatCount(item.commentCount)}</span>
                   </motion.button>
-                  <motion.button type="button" onClick={() => void toggleSave(item)} aria-pressed={saved} aria-label={saved ? "Quitar de guardados" : "Guardar"} whileTap={{ scale: 0.88 }} className={"flex flex-col items-center gap-1 " + (saved ? "text-[#f4cb64]" : "text-white")}>
-                    <motion.span key={"save-" + saveAnimationKey} initial={false} animate={{ scale: [1, saved ? 1.18 : 0.92, 1], rotate: [0, saved ? 8 : -8, 0] }} transition={{ duration: 0.3, ease: [0.22, 1, 0.36, 1] }} className="grid size-11 place-items-center rounded-full bg-black/55 backdrop-blur transition hover:bg-black/80"><Bookmark className={"size-6 " + (saved ? "fill-current" : "")}/></motion.span>
-                    <span className="text-[10px] font-black">{saved ? "Guardado" : "Guardar"}</span>
-                  </motion.button>
+                  <div className="grid size-11 place-items-center text-white">
+                    <ChispaBookmarkCheckbox
+                      checked={saved}
+                      onChange={() => void toggleSave(item)}
+                    />
+                  </div>
                   <ChispaShareWheel
                     open={shareOpenId === item.id}
                     copied={shareCopied}
@@ -1297,6 +1401,7 @@ export default function ChispasFeed({
         <button type="button" aria-label="Siguiente video" onClick={() => goTo(activeIndex + 1)} disabled={activeIndex >= orderedItems.length - 1} className="pointer-events-auto grid size-10 place-items-center rounded-full bg-black/55 text-white backdrop-blur transition hover:bg-black/85 disabled:opacity-25"><ArrowDown className="size-5"/></button>
       </div>
 
+      {shareCopied && <div role="status" aria-live="polite" className="absolute bottom-3 left-1/2 z-40 -translate-x-1/2 rounded-full border border-white/15 bg-[#171717]/95 px-4 py-2 text-xs font-semibold text-white shadow-xl">¡Enlace copiado!</div>}
       {error && <div role="alert" className="absolute bottom-3 left-1/2 z-40 -translate-x-1/2 rounded-full border border-red-300/20 bg-black/85 px-4 py-2 text-xs text-red-100">{error}</div>}
 
       {commentsOpen && activeItem && (

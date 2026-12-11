@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import {
@@ -609,7 +610,7 @@ export default function ChispasFeed({
                   <div className="pointer-events-none absolute inset-x-0 bottom-0 h-56 bg-gradient-to-t from-black/90 via-black/35 to-transparent"/>
                   <div className="absolute inset-x-4 bottom-5 z-10">
                     <div className="flex items-center gap-2">
-                      <img src={item.avatarUrl} alt="" className="size-9 rounded-full border border-white/30 object-cover"/>
+                      <Image src={item.avatarUrl} alt="" width={36} height={36} unoptimized className="size-9 rounded-full border border-white/30 object-cover"/>
                       <div className="min-w-0">
                         <p className="truncate text-xs font-black text-white">{item.creatorName}</p>
                         <p className="truncate text-[10px] text-white/60">{item.creatorHandle ? "@" + item.creatorHandle : item.subject}</p>

@@ -1632,7 +1632,7 @@ export default function ChispasFeed({
               </div>
               <button type="button" onClick={() => setCommentsOpen(false)} aria-label="Cerrar comentarios" className="grid size-9 place-items-center rounded-full text-white/70 transition hover:bg-white/10 hover:text-white"><X className="size-5"/></button>
             </header>
-            <div className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden px-4 py-2 sm:px-5" style={{ scrollbarGutter: "stable" }}>
+            <div className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden [scrollbar-width:none] [&::-webkit-scrollbar]:hidden px-4 py-2 sm:px-5">
               <CreatorContentComments contentId={activeItem.id} creatorId={activeItem.ownerId} initialCount={activeItem.commentCount} theme="dark" onCountChange={setCommentPanelCount}/>
             </div>
           </motion.aside>

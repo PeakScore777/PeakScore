@@ -707,7 +707,7 @@ export default function CreatorStudioHome() {
             <div className="flex flex-wrap items-center gap-2">
               <CreatorChispasUploader onCreated={() => { void loadContents(); }} />
               <button type="button" onClick={() => openCreator("course")} className="inline-flex min-h-9 items-center gap-2 rounded-full border border-[#7145a5] bg-[#542b83] px-3.5 text-xs font-bold text-white transition-colors hover:bg-[#66369b]">
-                <Image src="/images/branding/peakscore-navbar-logo.png" alt="" width={19} height={19} unoptimized className="size-[19px] object-contain" /> Añadir curso
+                <Image src="/images/creator/video-icon.webp" alt="" width={19} height={19} unoptimized className="size-[19px] object-contain" /> Añadir curso
               </button>
             </div>
           </header>
@@ -839,7 +839,7 @@ export default function CreatorStudioHome() {
                   ) : (
                     <div className="mt-4 flex flex-wrap justify-center gap-2">
                       <button type="button" onClick={() => openCreator("course")} className="inline-flex h-9 items-center gap-2 rounded-full border border-[#7145a5] bg-[#542b83] px-4 text-xs font-bold text-white transition hover:bg-[#66369b]">
-                        <Image src="/images/branding/peakscore-navbar-logo.png" alt="" width={18} height={18} unoptimized className="size-[18px] object-contain" /> Añadir curso
+                        <Image src="/images/creator/video-icon.webp" alt="" width={18} height={18} unoptimized className="size-[18px] object-contain" /> Añadir curso
                       </button>
                     </div>
                   )}

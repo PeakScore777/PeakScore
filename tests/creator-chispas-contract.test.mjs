@@ -57,6 +57,14 @@ test("los flujos de carga de cursos y Chispas usan el progreso premium", () => {
 
 test("Creator usa logo oficial y colores de marca para publicar Chispas y crear cursos", () => {
   assert.match(uploader, /bg-\[#176b38\]/);
+  assert.match(uploader, /\/images\/creator\/video-icon\.webp/);
+  assert.match(channelContentManager, /\/images\/creator\/video-icon\.webp/);
+  assert.match(studio, /\/images\/creator\/video-icon\.webp/);
+  assert.match(uploadProgressComponent, /\/images\/creator\/video-icon\.webp/);
+  assert.doesNotMatch(uploader, /peakscore-navbar-logo\.png/);
+  assert.doesNotMatch(channelContentManager, /peakscore-navbar-logo\.png/);
+  assert.doesNotMatch(studio, /peakscore-navbar-logo\.png/);
+
   assert.match(channelContentManager, /bg-\[#542b83\]/);
   assert.match(channelContentManager, /peakscore-navbar-logo\.png/);
   assert.match(studio, /bg-\[#542b83\]/);

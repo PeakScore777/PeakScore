@@ -437,7 +437,7 @@ export default function CreatorChannelContent({ initialFilter = "all" }: { initi
                     Subir material
                   </button>
                   <button type="button" onClick={() => openCreator("course")} className="inline-flex min-h-10 items-center gap-2 rounded-full border border-[#7145a5] bg-[#542b83] px-4 text-xs font-bold text-white transition-colors hover:bg-[#66369b]">
-                    <Image src="/images/branding/peakscore-navbar-logo.png" alt="" width={20} height={20} unoptimized className="size-5 object-contain" />
+                    <Image src="/images/creator/video-icon.webp" alt="" width={20} height={20} unoptimized className="size-5 object-contain" />
                     Añadir curso
                   </button>
                 </div>
@@ -601,7 +601,7 @@ export default function CreatorChannelContent({ initialFilter = "all" }: { initi
                     ) : (
                       <div className="mt-4 flex flex-wrap justify-center gap-2">
                         <button type="button" onClick={() => openCreator("course")} className="inline-flex h-9 items-center gap-2 rounded-full border border-[#7145a5] bg-[#542b83] px-4 text-xs font-bold text-white transition hover:bg-[#66369b]">
-                          <Image src="/images/branding/peakscore-navbar-logo.png" alt="" width={18} height={18} unoptimized className="size-[18px] object-contain" /> Añadir curso
+                          <Image src="/images/creator/video-icon.webp" alt="" width={18} height={18} unoptimized className="size-[18px] object-contain" /> Añadir curso
                         </button>
                         <button type="button" onClick={() => openCreator("material")} className="inline-flex h-9 items-center gap-2 rounded-full border border-[#414743] px-4 text-xs font-semibold text-white hover:bg-[#202421]">
                           <FileText className="h-3.5 w-3.5" /> Subir material

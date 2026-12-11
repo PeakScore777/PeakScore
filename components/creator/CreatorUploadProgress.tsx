@@ -55,7 +55,7 @@ export default function CreatorUploadProgress({
               className="transition-[stroke-dashoffset] duration-500 ease-out"
             />
           </svg>
-          <Image src="/images/branding/peakscore-navbar-logo.png" alt="" width={25} height={25} unoptimized className="relative size-[25px] object-contain drop-shadow-[0_0_9px_rgba(255,255,255,.22)]" />
+          <Image src="/images/creator/video-icon.webp" alt="" width={25} height={25} unoptimized className="relative size-[25px] object-contain drop-shadow-[0_0_9px_rgba(255,255,255,.22)]" />
         </div>
         <div className="min-w-0 flex-1">
           <div className="flex items-center justify-between gap-3">

@@ -473,7 +473,7 @@ export default function CreatorChispasUploader({ onCreated }: { onCreated?: () =
   return (
     <>
       <button type="button" onClick={() => { resetForm(); setOpen(true); }} className="inline-flex min-h-10 items-center gap-2 rounded-full border border-[#2e8b4d] bg-[#176b38] px-4 text-xs font-bold text-white transition hover:border-[#46a964] hover:bg-[#208246]">
-        <Image src="/images/branding/peakscore-navbar-logo.png" alt="" width={21} height={21} unoptimized className="size-[21px] object-contain" />
+        <Image src="/images/creator/video-icon.webp" alt="" width={21} height={21} unoptimized className="size-[21px] object-contain" />
         Subir Chispa
       </button>
 

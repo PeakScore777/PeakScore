@@ -523,6 +523,7 @@ export default function ChispasFeed({
   const [muted, setMuted] = useState(true);
   const [paused, setPaused] = useState(false);
   const [commentsOpen, setCommentsOpen] = useState(false);
+  const [commentPanelCount, setCommentPanelCount] = useState(0);
   const [shareCopied, setShareCopied] = useState(false);
   const [shareOpenId, setShareOpenId] = useState<string | null>(null);
   const [commentAnimationKey, setCommentAnimationKey] = useState(0);
@@ -1443,7 +1444,7 @@ export default function ChispasFeed({
           }
         }
       `}</style>
-      <Link href={returnTo} aria-label="Volver" title="Volver al contenido anterior" className="absolute right-4 top-4 z-30 inline-flex size-9 items-center justify-center rounded-full bg-black/55 text-white/80 backdrop-blur transition hover:bg-black/80 hover:text-white"><ArrowLeft className="size-4"/></Link>
+      <Link href={returnTo} aria-label="Volver" className="absolute right-4 top-4 z-30 inline-flex size-9 items-center justify-center rounded-full bg-black/55 text-white/80 backdrop-blur transition hover:bg-black/80 hover:text-white"><ArrowLeft className="size-4"/></Link>
 
       <div ref={viewportRef} tabIndex={0} className="h-full snap-y snap-mandatory overflow-y-auto overscroll-contain [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
         {orderedItems.map((item, index) => {
@@ -1553,7 +1554,7 @@ export default function ChispasFeed({
                     onChange={() => void updateReaction(item)}
                   />
                   <ChispaActionTooltip label="Comentarios">
-                    <motion.button type="button" onClick={() => { setCommentAnimationKey((key) => key + 1); setCommentsOpen(true); }} aria-label="Abrir comentarios" whileTap={{ scale: 0.88 }} className="flex flex-col items-center gap-1 text-white">
+                    <motion.button type="button" onClick={() => { setCommentPanelCount(item.commentCount); setCommentAnimationKey((key) => key + 1); setCommentsOpen(true); }} aria-label="Abrir comentarios" whileTap={{ scale: 0.88 }} className="flex flex-col items-center gap-1 text-white">
                       <motion.span key={"comment-" + commentAnimationKey} initial={false} animate={{ scale: [1, 1.16, 1], rotate: [0, -7, 0] }} transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }} className="grid size-11 place-items-center rounded-full bg-black/55 backdrop-blur transition hover:bg-black/80"><MessageCircle className="size-6"/></motion.span>
                       <span className="text-[10px] font-black tabular-nums">{formatCount(item.commentCount)}</span>
                     </motion.button>
@@ -1615,12 +1616,12 @@ export default function ChispasFeed({
             <header className="flex h-14 shrink-0 items-center justify-between border-b border-white/10 px-4">
               <div className="flex min-w-0 items-center gap-2">
                 <h2 className="text-sm font-extrabold text-white">Comentarios</h2>
-                <span className="text-xs font-medium tabular-nums text-white/45">{formatCount(activeItem.commentCount)}</span>
+                <span className="text-xs font-medium tabular-nums text-white/45">{formatCount(commentPanelCount)}</span>
               </div>
               <button type="button" onClick={() => setCommentsOpen(false)} aria-label="Cerrar comentarios" className="grid size-9 place-items-center rounded-full text-white/70 transition hover:bg-white/10 hover:text-white"><X className="size-5"/></button>
             </header>
             <div className="min-h-0 flex-1 overflow-y-auto px-4 py-2 sm:px-5">
-              <CreatorContentComments contentId={activeItem.id} creatorId={activeItem.ownerId} initialCount={activeItem.commentCount} theme="dark"/>
+              <CreatorContentComments contentId={activeItem.id} creatorId={activeItem.ownerId} initialCount={activeItem.commentCount} theme="dark" onCountChange={setCommentPanelCount}/>
             </div>
           </motion.aside>
         </div>

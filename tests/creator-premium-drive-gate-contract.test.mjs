@@ -51,11 +51,16 @@ test("la materia usa Gominola y el mensaje de bloqueo usa la fuente Pixel", () =
   assert.match(gate, /className="ps-premium-subject[^"]*font-normal/);
 });
 
-test("PREMIUM usa la misma Gominola con relleno Chroma animado", () => {
-  assert.match(gate, /:global\(\.ps-premium-wordmark\)\s*\{[\s\S]*?font-family:\s*var\(--font-name-jellybean\)/);
-  assert.match(gate, /PREMIUM_CHROMA_GRADIENT/);
-  assert.match(gate, /#ff00c8[\s\S]*?#a000ff[\s\S]*?#315bff[\s\S]*?#00d8ff[\s\S]*?#00f0ad[\s\S]*?#eaff00[\s\S]*?#ff8500/);
-  assert.match(gate, /@keyframes ps-premium-gummy-shine[\s\S]*?100% 50%/);
-  assert.match(gate, /background-size: 210% 100%, 300% 100%/);
-  assert.doesNotMatch(gate, /PREMIUM_LETTER_COLORS/);
-});
+test("PREMIUM usa tipografía más gominola, letras separadas y Chroma continuo", () => {
+  assert.match(gate, /:global\\(\\.ps-premium-wordmark\\)\\s*\\{[\\s\\S]*?font-family:\\s*var\\(--font-name-sakura\\)/);
+  assert.match(gate, /:global\\(\\.ps-premium-wordmark-text\\)/);
+  assert.match(gate, /font-family: var\\(--font-name-sakura\\), var\\(--font-name-jellybean\\)/);
+  assert.match(gate, /letter-spacing: \.045em/);
+  assert.match(gate, /-webkit-text-stroke: 1\.25px/);
+  assert.match(gate, /PREMIUM[\\s\\S]*?background-size: 100% 100%, 360% 100%/);
+  assert.match(gate, /@keyframes ps-premium-chroma-flow[\\s\\S]*?100% 50%/);
+  assert.match(gate, /@keyframes ps-premium-gummy-glow/);
+  assert.doesNotMatch(gate, /"PREMIUM"\\.split\\("\\."\\)/);
+  assert.match(gate, /font-family: var\\(--font-name-jellybean\\), system-ui, sans-serif/);
+  assert.match(gate, /font-family: var\\(--font-press-start\\), monospace/);
+});;

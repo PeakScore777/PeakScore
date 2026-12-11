@@ -15248,3 +15248,34 @@ html:has(.creator-studio-frame)::-webkit-scrollbar-corner,
     animation: none !important;
   }
 }
+
+
+/* Creator course description: slim thumb with a transparent track. */
+.creator-course-description-scrollbar {
+  scrollbar-width: thin;
+  scrollbar-color: #858585 transparent;
+  scrollbar-gutter: auto;
+}
+.creator-course-description-scrollbar::-webkit-scrollbar {
+  width: 5px;
+  height: 5px;
+  background: transparent !important;
+}
+.creator-course-description-scrollbar::-webkit-scrollbar-track,
+.creator-course-description-scrollbar::-webkit-scrollbar-corner {
+  border: 0 !important;
+  border-radius: 999px;
+  background: transparent !important;
+  box-shadow: none !important;
+}
+.creator-course-description-scrollbar::-webkit-scrollbar-thumb {
+  min-height: 32px;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  background: #858585;
+  background-clip: padding-box;
+}
+.creator-course-description-scrollbar::-webkit-scrollbar-thumb:hover {
+  background: #b0b0b0;
+  background-clip: padding-box;
+}

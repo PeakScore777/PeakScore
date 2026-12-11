@@ -29,6 +29,17 @@ type ChannelMode = "content" | "material";
 
 type DriveFolderAccessPolicy = "professor_only" | "paid_students" | "all_students";
 
+type ChannelDocument = {
+  id: string;
+  folder_id: string | null;
+  original_filename: string;
+  mime_type: string;
+  created_at: string;
+  access_policy: DriveFolderAccessPolicy;
+  effective_access_policy: DriveFolderAccessPolicy;
+  view_count: number;
+};
+
 type ChannelPublishedMaterial = {
   id: string;
   title: string;

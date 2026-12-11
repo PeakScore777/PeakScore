@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import type { FormEvent, ReactNode } from "react";
+import type { CSSProperties, FormEvent, ReactNode } from "react";
 import {
   LoaderCircle,
   MoreVertical,
@@ -206,6 +206,56 @@ function normalizeReactionRow(row: CommentReactionRpcRow): CommentReactionStats 
   };
 }
 
+/* From Uiverse.io by 00Kubi - https://uiverse.io/00Kubi/red-crab-76
+ * MIT License, Copyright (c) marcelodolza (Marcelo Dolza), 00Kubi (Kubi)
+ */
+function ChispaSendCommentButton({
+  disabled,
+  sending,
+  sent,
+}: {
+  disabled: boolean;
+  sending: boolean;
+  sent: boolean;
+}) {
+  return (
+    <button
+      type="submit"
+      disabled={disabled || sending || sent}
+      aria-label={sent ? "Comentario enviado" : sending ? "Enviando comentario" : "Enviar comentario"}
+      className={"ps-chispa-send-button " + (sent ? "is-sent" : "") + (disabled || sending || sent ? " is-disabled" : "")}
+    >
+      <span className="ps-chispa-send-outline" aria-hidden="true" />
+      <span className="ps-chispa-send-state ps-chispa-send-state--default" aria-hidden={sent}>
+        <span className="ps-chispa-send-icon">
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" aria-hidden="true">
+            <path fill="currentColor" d="M14.2199 21.63C13.0399 21.63 11.3699 20.8 10.0499 16.83L9.32988 14.67L7.16988 13.95C3.20988 12.63 2.37988 10.96 2.37988 9.78001C2.37988 8.61001 3.20988 6.93001 7.16988 5.60001L15.6599 2.77001C17.7799 2.06001 19.5499 2.27001 20.6399 3.35001C21.7299 4.43001 21.9399 6.21001 21.2299 8.33001L18.3999 16.82C17.0699 20.8 15.3999 21.63 14.2199 21.63ZM7.63988 7.03001C4.85988 7.96001 3.86988 9.06001 3.86988 9.78001C3.86988 10.5 4.85988 11.6 7.63988 12.52L10.1599 13.36C10.3799 13.43 10.5599 13.61 10.6299 13.83L11.4699 16.35C12.3899 19.13 13.4999 20.12 14.2199 20.12C14.9399 20.12 16.0399 19.13 16.9699 16.35L19.7999 7.86001C20.3099 6.32001 20.2199 5.06001 19.5699 4.41001C18.9199 3.76001 17.6599 3.68001 16.1299 4.19001L7.63988 7.03001Z" />
+            <path fill="currentColor" d="M10.11 14.4C9.92005 14.4 9.73005 14.33 9.58005 14.18C9.29005 13.89 9.29005 13.41 9.58005 13.12L13.16 9.53C13.45 9.24 13.93 9.24 14.22 9.53C14.51 9.82 14.51 10.3 14.22 10.59L10.64 14.18C10.5 14.33 10.3 14.4 10.11 14.4Z" />
+          </svg>
+        </span>
+        <span className="ps-chispa-send-label" aria-hidden="true">
+          {"Enviar".split("").map((character, index) => (
+            <span key={index} style={{ "--i": index } as CSSProperties}>{character}</span>
+          ))}
+        </span>
+      </span>
+      <span className="ps-chispa-send-state ps-chispa-send-state--sent" aria-hidden={!sent}>
+        <span className="ps-chispa-send-icon">
+          <svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+            <path d="M12 22.75C6.07 22.75 1.25 17.93 1.25 12C1.25 6.07 6.07 1.25 12 1.25C17.93 1.25 22.75 6.07 22.75 12C22.75 17.93 17.93 22.75 12 22.75ZM12 2.75C6.9 2.75 2.75 6.9 2.75 12C2.75 17.1 6.9 21.25 12 21.25C17.1 21.25 21.25 17.1 21.25 12C21.25 6.9 17.1 2.75 12 2.75Z" fill="currentColor"/>
+            <path d="M10.5795 15.5801C10.3795 15.5801 10.1895 15.5001 10.0495 15.3601L7.21945 12.5301C6.92945 12.2401 6.92945 11.7601 7.21945 11.4701C7.50945 11.1801 7.98945 11.1801 8.27945 11.4701L10.5795 13.7701L15.7195 8.6301C16.0095 8.3401 16.4895 8.3401 16.7795 8.6301C17.0695 8.9201 17.0695 9.4001 16.7795 9.6901L11.1095 15.3601C10.9695 15.5001 10.7795 15.5801 10.5795 15.5801Z" fill="currentColor"/>
+          </svg>
+        </span>
+        <span className="ps-chispa-send-label" aria-hidden="true">
+          {"¡Enviado!".split("").map((character, index) => (
+            <span key={index} style={{ "--i": index } as CSSProperties}>{character}</span>
+          ))}
+        </span>
+      </span>
+    </button>
+  );
+}
+
 export default function CreatorContentComments({
   contentId,
   creatorId,
@@ -232,6 +282,7 @@ export default function CreatorContentComments({
   const [composerActive, setComposerActive] = useState(false);
   const [loading, setLoading] = useState(true);
   const [sending, setSending] = useState(false);
+  const [sent, setSent] = useState(false);
   const [error, setError] = useState("");
   const [emojiPickerOpen, setEmojiPickerOpen] = useState(false);
   const [expandedReplyIds, setExpandedReplyIds] = useState<Set<string>>(new Set());
@@ -250,6 +301,7 @@ export default function CreatorContentComments({
   const prefersReducedMotion = useReducedMotion();
 
   const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const sentResetTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const emojiPickerRef = useRef<HTMLDivElement>(null);
   const reactionStatsRef = useRef<Map<string, CommentReactionStats>>(new Map());
   const reactionQueuesRef = useRef<Map<string, Promise<void>>>(new Map());
@@ -461,14 +513,17 @@ export default function CreatorContentComments({
   useEffect(() => () => {
     reactionAnimationTimersRef.current.forEach((timer) => clearTimeout(timer));
     reactionAnimationTimersRef.current.clear();
+    if (sentResetTimerRef.current) clearTimeout(sentResetTimerRef.current);
   }, []);
 
   useEffect(() => {
     const textarea = textareaRef.current;
     if (!textarea) return;
     textarea.style.height = "auto";
-    textarea.style.height = Math.min(Math.max(textarea.scrollHeight, 46), 240) + "px";
-  }, [body]);
+    const minHeight = theme === "dark" ? 44 : 46;
+    const maxHeight = theme === "dark" ? 144 : 240;
+    textarea.style.height = Math.min(Math.max(textarea.scrollHeight, minHeight), maxHeight) + "px";
+  }, [body, theme]);
 
   useEffect(() => {
     function handleOutsidePointer(event: PointerEvent) {
@@ -536,6 +591,9 @@ export default function CreatorContentComments({
       setBody("");
       setEmojiPickerOpen(false);
       setComposerActive(false);
+      setSent(true);
+      if (sentResetTimerRef.current) clearTimeout(sentResetTimerRef.current);
+      sentResetTimerRef.current = setTimeout(() => setSent(false), 1900);
       textareaRef.current?.blur();
     }
     setSending(false);
@@ -1004,6 +1062,50 @@ export default function CreatorContentComments({
         </span>
       </div>
 
+      {theme === "dark" ? (
+        <div className="ps-chispa-comment-composer flex items-center gap-2.5">
+          {avatarFor(userId, "Tu perfil", "size-9")}
+          <form onSubmit={submitComment} className="ps-chispa-comment-form flex min-w-0 flex-1 items-center gap-2">
+            <div className="ps-chispa-comment-input-shell relative flex min-w-0 flex-1 items-center" ref={emojiPickerRef}>
+              {emojiPickerOpen && (
+                <div className="ps-chispa-comment-emoji-popover absolute bottom-full right-0 z-30 mb-2 flex items-center gap-1 rounded-2xl p-2 shadow-[0_10px_30px_rgba(0,0,0,.45)]">
+                  {["😀", "🙂", "😂", "🤔", "👏", "❤️", "👍", "🎉"].map((emoji) => (
+                    <button key={emoji} type="button" onClick={() => insertEmoji(emoji)} aria-label={"Insertar " + emoji}
+                      className="ps-chispa-comment-emoji-choice">
+                      {emoji}
+                    </button>
+                  ))}
+                </div>
+              )}
+              <textarea
+                ref={textareaRef}
+                id={"creator-content-comment-" + contentId}
+                value={body}
+                onChange={(event) => setBody(event.target.value.slice(0, 2000))}
+                maxLength={2000}
+                rows={1}
+                placeholder="Añade un comentario..."
+                aria-label="Añade un comentario"
+                className="ps-chispa-comment-textarea"
+              />
+              <button
+                type="button"
+                onClick={() => setEmojiPickerOpen((open) => !open)}
+                aria-expanded={emojiPickerOpen}
+                aria-label="Insertar emoji"
+                className={"ps-chispa-comment-emoji-button " + (emojiPickerOpen ? "is-open" : "")}
+              >
+                <Smile className="size-[18px]" />
+              </button>
+            </div>
+            <ChispaSendCommentButton
+              disabled={!body.trim() || !userId}
+              sending={sending}
+              sent={sent}
+            />
+          </form>
+        </div>
+      ) : (
       <div className="flex items-start gap-3">
         {avatarFor(userId, "Tu perfil", "size-9")}
         <form
@@ -1053,6 +1155,7 @@ export default function CreatorContentComments({
           )}
         </form>
       </div>
+      )}
 
       {error && <p role="alert" className="mt-4 rounded-lg border border-[#e4cccc] bg-[#fff6f5] px-3 py-2 text-xs text-[#9b4d45]">{error}</p>}
 
@@ -1144,13 +1247,13 @@ export default function CreatorContentComments({
         .creator-comments-panel-dark > .mb-2 {
           display: none;
         }
-        .creator-comments-panel-dark > .flex.items-start {
+        .creator-comments-panel-dark > .ps-chispa-comment-composer {
           order: 3;
           flex: 0 0 auto;
           margin-top: auto;
-          padding-top: 12px;
+          padding: 10px 0 2px;
           background: #101010;
-          border-top: 1px solid rgba(255,255,255,.12);
+          border-top: 0;
         }
         .creator-comments-panel-dark > .mt-2.divide-y,
         .creator-comments-panel-dark > [role="status"] {
@@ -1218,6 +1321,319 @@ export default function CreatorContentComments({
           background: rgba(120,35,35,.2) !important;
           color: #ffb9b9 !important;
         }
+
+        /* From Uiverse.io by 00Kubi - https://uiverse.io/00Kubi/red-crab-76
+           MIT License, Copyright (c) marcelodolza (Marcelo Dolza), 00Kubi (Kubi) */
+        .ps-chispa-comment-form {
+          min-width: 0;
+          border: 0 !important;
+          padding: 0 !important;
+          display: flex;
+          align-items: center;
+          gap: 8px;
+        }
+        .ps-chispa-comment-input-shell {
+          min-width: 0;
+          min-height: 44px;
+          border: 1px solid #3a3a3a;
+          border-radius: 999px;
+          background: #222222;
+          display: flex;
+          align-items: center;
+          transition: border-color .18s ease, background .18s ease;
+        }
+        .ps-chispa-comment-input-shell:focus-within {
+          border-color: #656565;
+          background: #272727;
+        }
+        .ps-chispa-comment-textarea {
+          display: block;
+          flex: 1 1 auto;
+          min-width: 0;
+          min-height: 42px;
+          max-height: 144px;
+          width: 100%;
+          resize: none;
+          overflow-y: auto;
+          padding: 11px 44px 10px 15px;
+          border: 0 !important;
+          outline: 0 !important;
+          box-shadow: none !important;
+          border-radius: 999px;
+          background: transparent !important;
+          color: #f4f4f4 !important;
+          font-size: 13px;
+          line-height: 20px;
+          scrollbar-width: none;
+        }
+        .ps-chispa-comment-textarea::-webkit-scrollbar {
+          display: none;
+        }
+        .ps-chispa-comment-textarea::placeholder {
+          color: #929292 !important;
+        }
+        .ps-chispa-comment-emoji-button {
+          position: absolute;
+          right: 6px;
+          top: 50%;
+          transform: translateY(-50%);
+          display: flex;
+          width: 32px;
+          height: 32px;
+          flex: 0 0 32px;
+          align-items: center;
+          justify-content: center;
+          border: 0;
+          border-radius: 50%;
+          background: transparent;
+          color: #b8b8b8 !important;
+          transition: color .16s ease, background .16s ease, transform .16s ease;
+        }
+        .ps-chispa-comment-emoji-button:hover,
+        .ps-chispa-comment-emoji-button.is-open {
+          background: rgba(255,255,255,.09);
+          color: #ffffff !important;
+        }
+        .ps-chispa-comment-emoji-button:active {
+          transform: translateY(-50%) scale(.88);
+        }
+        .ps-chispa-comment-emoji-popover {
+          border: 1px solid #404040;
+          background: #202020;
+        }
+        .ps-chispa-comment-emoji-choice {
+          display: flex;
+          width: 32px;
+          height: 32px;
+          align-items: center;
+          justify-content: center;
+          border: 0;
+          border-radius: 8px;
+          background: transparent;
+          color: #ffffff !important;
+          font-size: 18px;
+          transition: background .15s ease, transform .15s ease;
+        }
+        .ps-chispa-comment-emoji-choice:hover {
+          background: #383838;
+          transform: translateY(-2px);
+        }
+
+        .ps-chispa-send-button {
+          --ps-send-primary: #a6dc42;
+          --ps-send-neutral-1: #ffffff;
+          --ps-send-neutral-2: #eeeeee;
+          --ps-send-radius: 13px;
+          position: relative;
+          display: flex;
+          width: 112px;
+          min-width: 112px;
+          height: 42px;
+          align-items: center;
+          justify-content: center;
+          padding: 5px 9px;
+          overflow: visible;
+          border: 0;
+          border-radius: var(--ps-send-radius);
+          background: transparent;
+          color: #171717 !important;
+          cursor: pointer;
+          font-family: inherit;
+          font-size: 12px;
+          font-style: normal;
+          font-weight: 750;
+          letter-spacing: -.15px;
+          text-shadow: none;
+          box-shadow: 0 1px 1px rgba(255,255,255,.28), 0 7px 16px rgba(0,0,0,.26), 0 2px 4px rgba(0,0,0,.15);
+          transition: transform .3s cubic-bezier(.175,.885,.32,1.275), box-shadow .3s ease;
+          isolation: isolate;
+        }
+        .ps-chispa-send-button::after {
+          content: "";
+          position: absolute;
+          inset: 0;
+          z-index: 0;
+          border: 1.5px solid transparent;
+          border-radius: inherit;
+          background: linear-gradient(var(--ps-send-neutral-1),var(--ps-send-neutral-2)) padding-box,
+            linear-gradient(to bottom,rgba(0,0,0,.1),rgba(0,0,0,.42)) border-box;
+          transition: transform .35s ease, box-shadow .35s ease;
+        }
+        .ps-chispa-send-button::before {
+          content: "";
+          position: absolute;
+          inset: 4px 5px 5px;
+          z-index: 1;
+          border-radius: 11px;
+          background: linear-gradient(to top,#ffffff,#fafafa);
+          filter: blur(.35px);
+          pointer-events: none;
+        }
+        .ps-chispa-send-button:hover:not(:disabled) {
+          transform: translateY(-2px) scale(1.025);
+          box-shadow: 0 2px 2px rgba(255,255,255,.25), 0 12px 22px rgba(0,0,0,.3), 0 5px 9px rgba(0,0,0,.18);
+        }
+        .ps-chispa-send-button:hover:not(:disabled)::after {
+          transform: scale(1.035,1.08);
+          box-shadow: inset 0 -1px 3px rgba(255,255,255,.95);
+        }
+        .ps-chispa-send-button:active:not(:disabled) {
+          transform: scale(.98);
+        }
+        .ps-chispa-send-outline {
+          position: absolute;
+          inset: -2px -3px;
+          z-index: 1;
+          overflow: hidden;
+          border-radius: inherit;
+          opacity: 0;
+          transition: opacity .3s ease;
+          pointer-events: none;
+        }
+        .ps-chispa-send-outline::before {
+          content: "";
+          position: absolute;
+          inset: -100%;
+          background: conic-gradient(from 180deg,transparent 60%,var(--ps-send-primary) 85%,transparent 100%);
+          opacity: .7;
+          animation: ps-chispa-send-spin 2.5s linear infinite;
+          animation-play-state: paused;
+        }
+        @keyframes ps-chispa-send-spin {
+          to { transform: rotate(360deg); }
+        }
+        .ps-chispa-send-button:hover:not(:disabled) .ps-chispa-send-outline {
+          opacity: 1;
+        }
+        .ps-chispa-send-button:hover:not(:disabled) .ps-chispa-send-outline::before {
+          animation-play-state: running;
+        }
+        .ps-chispa-send-state {
+          position: relative;
+          z-index: 3;
+          display: flex;
+          align-items: center;
+          padding-left: 22px;
+          white-space: nowrap;
+        }
+        .ps-chispa-send-icon {
+          position: absolute;
+          left: 0;
+          top: 0;
+          bottom: 0;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          transform: scale(1.12);
+          transition: transform .3s ease;
+        }
+        .ps-chispa-send-icon svg {
+          width: 17px;
+          height: 17px;
+          overflow: visible;
+          color: #191919;
+        }
+        .ps-chispa-send-state--default .ps-chispa-send-icon svg {
+          animation: ps-chispa-send-land .6s ease forwards;
+        }
+        @keyframes ps-chispa-send-land {
+          0% { transform: translateX(-24px) translateY(13px) rotate(-50deg) scale(1.8); opacity: 0; filter: blur(2px); }
+          100% { transform: translate(0) rotate(0) scale(1); opacity: 1; filter: blur(0); }
+        }
+        .ps-chispa-send-label {
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          color: #171717 !important;
+          line-height: 1;
+        }
+        .ps-chispa-send-label > span {
+          display: block;
+          color: #171717 !important;
+          opacity: 0;
+          animation: ps-chispa-send-slide-down .8s ease forwards calc(var(--i) * .03s);
+        }
+        .ps-chispa-send-button:hover:not(:disabled) .ps-chispa-send-label > span {
+          opacity: 1;
+          animation: ps-chispa-send-wave .5s ease forwards calc(var(--i) * .02s);
+        }
+        @keyframes ps-chispa-send-wave {
+          30% { opacity: 1; transform: translateY(3px); }
+          50% { opacity: 1; transform: translateY(-3px); color: var(--ps-send-primary); }
+          100% { opacity: 1; transform: translateY(0); }
+        }
+        @keyframes ps-chispa-send-slide-down {
+          0% { opacity: 0; transform: translateY(-12px) translateX(3px) rotate(-45deg); color: var(--ps-send-primary); filter: blur(3px); }
+          30% { opacity: 1; transform: translateY(2px) rotate(0); filter: blur(0); }
+          50% { opacity: 1; transform: translateY(-2px); }
+          100% { opacity: 1; transform: translateY(0); }
+        }
+        .ps-chispa-send-state--sent {
+          display: none;
+        }
+        .ps-chispa-send-state--sent .ps-chispa-send-icon svg {
+          opacity: 0;
+          margin-right: 5px;
+          animation: none;
+        }
+        .ps-chispa-send-button.is-sent .ps-chispa-send-state--default {
+          position: absolute;
+        }
+        .ps-chispa-send-button.is-sent .ps-chispa-send-state--default .ps-chispa-send-icon {
+          transform: rotate(0) scale(1.12);
+        }
+        .ps-chispa-send-button.is-sent .ps-chispa-send-state--default .ps-chispa-send-icon svg {
+          animation: ps-chispa-send-takeoff .8s linear forwards;
+        }
+        @keyframes ps-chispa-send-takeoff {
+          0% { opacity: 1; }
+          60% { opacity: 1; transform: translateX(48px) rotate(35deg) scale(1.35); }
+          100% { opacity: 0; transform: translateX(104px) rotate(35deg) scale(0); }
+        }
+        .ps-chispa-send-button.is-sent .ps-chispa-send-state--sent {
+          display: flex;
+        }
+        .ps-chispa-send-button.is-sent .ps-chispa-send-state--sent .ps-chispa-send-label > span {
+          opacity: 0;
+          animation: ps-chispa-send-slide-down .8s ease forwards calc(var(--i) * .06s);
+        }
+        .ps-chispa-send-button.is-sent .ps-chispa-send-state--sent .ps-chispa-send-icon svg {
+          opacity: 0;
+          animation: ps-chispa-send-appear 1s ease forwards .45s;
+        }
+        @keyframes ps-chispa-send-appear {
+          0% { opacity: 0; transform: scale(2.5) rotate(-25deg); filter: blur(3px); }
+          35% { opacity: 1; transform: scale(.7); filter: blur(.5px); }
+          60% { opacity: 1; transform: scale(1.15); filter: blur(0); }
+          100% { opacity: 1; transform: scale(1); }
+        }
+        .ps-chispa-send-button.is-disabled {
+          cursor: not-allowed;
+          opacity: .55;
+          box-shadow: 0 2px 7px rgba(0,0,0,.18);
+        }
+        .ps-chispa-send-button.is-disabled::after {
+          box-shadow: none;
+        }
+        .creator-comments-panel-dark > .ps-chispa-comment-composer {
+          border-top: 0 !important;
+          padding-top: 10px;
+        }
+        .creator-comments-panel-dark :global(.ps-chispa-send-button),
+        .creator-comments-panel-dark :global(.ps-chispa-send-button *),
+        .creator-comments-panel-dark :global(.ps-chispa-send-button .ps-chispa-send-label > span) {
+          color: #171717 !important;
+          -webkit-text-fill-color: #171717 !important;
+        }
+        @media (prefers-reduced-motion: reduce) {
+          .ps-chispa-send-button,
+          .ps-chispa-send-button *,
+          .ps-chispa-send-outline::before {
+            animation: none !important;
+            transition: none !important;
+          }
+        }
+
       `}</style>
 
       {loading ? (

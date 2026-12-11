@@ -243,43 +243,47 @@ test("Chispas muestra la identidad del canal Creator y no el perfil de la comuni
   assert.doesNotMatch(feed, /community_member_profiles|community-profile-avatars/);
 });
 
-test("Chispas muestra comentarios estilo TikTok con corazón, respuestas inline y sin scrollbar visible", () => {
+test("Chispas muestra comentarios TikTok con respuesta compacta y sin separadores ni scrollbar visible", () => {
   assert.ok(comments.includes('theme === "dark" ? ('));
   assert.ok(comments.includes('<Heart className={'));
   assert.ok(comments.includes('className="relative -top-[3px] mt-1 flex w-full items-center justify-between gap-3"'));
+  assert.ok(comments.includes("ps-chispa-comment-meta-reply"));
   assert.ok(comments.includes('"relative -top-[5px] mt-1 whitespace-pre-wrap break-words text-sm leading-6 text-white"'));
-  assert.ok(comments.includes('className="inline-flex h-7 items-center bg-transparent px-0 text-[11px] font-semibold text-white/60'));
-  assert.ok(comments.includes('className={"creator-comment-options-menu absolute right-0 top-8 z-[100]' ));
-  assert.ok(comments.includes('creator-comment-options-menu'));
+  assert.ok(comments.includes('className={"creator-comment-options-menu absolute right-0 top-8 z-[100]'));
+  assert.ok(comments.includes("creator-comment-options-menu"));
   assert.ok(comments.includes('className="ps-chispa-comment-composer flex items-center gap-2.5"'));
-  assert.ok(comments.includes('className="mt-2 flex items-center gap-2"'));
-  assert.ok(comments.includes("scrollbar-width: none;"));
+  assert.ok(comments.includes('className="ps-chispa-reply-input-shell relative flex h-11 min-w-0 flex-1 items-center"'));
+  assert.ok(comments.includes('className="ps-chispa-reply-text-input"'));
+  assert.ok(!comments.includes('aria-label="Cancelar respuesta"'));
+  assert.ok(comments.includes("scrollbar-width: none !important;"));
   assert.ok(comments.includes("border-top-width: 0 !important;"));
-  assert.ok(feed.includes("[scrollbar-width:none] [&::-webkit-scrollbar]:hidden"));
+  assert.ok(feed.includes("ps-chispa-comments-viewport min-h-0 flex-1 overflow-hidden"));
+  assert.ok(comments.includes("ps-chispa-comments-list mt-2 min-h-0 overflow-y-auto"));
   assert.doesNotMatch(comments, /creator-comments-panel-dark > \.mt-2\.divide-y/);
-  assert.ok(comments.includes("animate={{ opacity: 0, x: 58, y: -18, rotate: 36, scale: 0.35 }}"));
-  assert.ok(comments.includes('style={{ color: "#111111", WebkitTextFillColor: "#111111" }}'));
+  assert.doesNotMatch(feed, /<header className="[^"]*border-b border-white\/10/);
 });
 
-test("El compositor de Chispas usa un botón de envío compacto y conserva el diseño TikTok", () => {
+test("El botón Enviar de Chispas conserva el tamaño compacto y la animación original de Uiverse", () => {
   assert.ok(comments.includes("ps-chispa-comment-composer"));
-  assert.ok(comments.includes('theme === "dark" ? ('));
   assert.ok(comments.includes("ps-chispa-comment-input-shell"));
   assert.ok(comments.includes("ps-chispa-comment-emoji-button"));
-  assert.ok(comments.includes("ps-chispa-comment-textarea"));
   assert.ok(comments.includes("function ChispaSendCommentButton"));
   assert.ok(comments.includes("From Uiverse.io by 00Kubi - https://uiverse.io/00Kubi/red-crab-76"));
-  assert.ok(comments.includes("h-9 w-[84px] min-w-[84px] max-w-[84px] shrink-0"));
-  assert.ok(comments.includes("size-[14px] shrink-0"));
-  assert.ok(comments.includes("<AnimatePresence mode=\"wait\" initial={false}>"));
+  assert.ok(comments.includes("ps-chispa-send-state--default"));
+  assert.ok(comments.includes("ps-chispa-send-state--sent"));
+  assert.ok(comments.includes("ps-chispa-send-button.is-sent"));
+  assert.ok(comments.includes("@keyframes ps-chispa-send-wave"));
+  assert.ok(comments.includes("@keyframes ps-chispa-send-take-off"));
+  assert.ok(comments.includes("@keyframes ps-chispa-send-contrail"));
+  assert.ok(comments.includes("@keyframes ps-chispa-send-appear"));
   assert.ok(comments.includes("¡Enviado!"));
   assert.ok(comments.includes("const success = await insertComment(null, body);"));
   assert.ok(comments.indexOf("setSent(true)") > comments.indexOf("const success = await insertComment(null, body);"));
   assert.ok(comments.includes("setTimeout(() => setSent(false), 1900)"));
-  assert.ok(comments.includes("border-top: 0"));
-  assert.ok(comments.includes('style={{ color: "#111111", WebkitTextFillColor: "#111111" }}'));
-  assert.ok(comments.includes("x: 58, y: -18, rotate: 36"));
-  assert.ok(comments.includes("scrollbar-width: none;"));
+  assert.ok(comments.includes("color: #111111 !important;"));
+  assert.ok(comments.includes("-webkit-text-fill-color: #111111 !important;"));
+  assert.ok(comments.includes("width: 84px;"));
+  assert.ok(comments.includes("height: 36px;"));
 });
 
 test("Chispas usa controles accesibles y modernos y muestra comentarios en un panel lateral", () => {

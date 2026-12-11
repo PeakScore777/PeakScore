@@ -236,6 +236,12 @@ test("el feed vertical reproduce, navega por gestos y teclado y conecta interacc
   assert.match(feed, /creator_content_reactions/);
   assert.match(feed, /creator_creator_follows/);
   assert.match(feed, /creator_short_video_saves/);
+  assert.match(feed, /function ChispaBookmarkCheckbox/);
+  assert.match(feed, /ps-chispa-save-solid/);
+  assert.match(feed, /@keyframes ps-chispa-save-fill/);
+  assert.match(feed, /checked=\{saved\}/);
+  assert.match(feed, /¡Enlace copiado!/);
+  assert.doesNotMatch(feed, /saved \? "Guardado" : "Guardar"/);
   assert.match(feed, /CreatorContentComments/);
   assert.match(feed, /function ChispaShareWheel/);
   assert.match(feed, /ps-chispa-share-card-whatsapp/);
@@ -250,7 +256,7 @@ test("el feed vertical reproduce, navega por gestos y teclado y conecta interacc
   assert.doesNotMatch(feed, /ps-chispa-share-card-x|ps-chispa-share-card-facebook|ps-chispa-share-card-linkedin/);
   assert.ok(feed.includes("<style jsx global>{`"));
   assert.ok(feed.includes("`}</style>"));
-  assert.doesNotMatch(feed, /navigator\.share/);
+
 });
 
 test("el feed obtiene métricas en una consulta agregada y solo para Chispas públicas", () => {

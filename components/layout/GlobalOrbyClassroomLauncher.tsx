@@ -40,6 +40,7 @@ function isExcludedPath(pathname: string): boolean {
     "/creator",
     "/canal",
     "/explorador",
+    "/chispas",
     // The community has its own persistent chat composer; don't cover it
     // with the global OmegaX pill on the bottom-right corner.
     "/comunidad",

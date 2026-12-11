@@ -131,8 +131,12 @@ export default function PremiumCreatorContentGate({
     if (!premiumInfoOpen) return;
     let active = true;
 
-    void supabase.rpc("get_creator_channel_premium_summary", { p_creator_id: creatorId })
-      .then(({ data, error }) => {
+    const refreshPremiumSummary = async () => {
+      try {
+        const { data, error } = await supabase.rpc(
+          "get_creator_channel_premium_summary",
+          { p_creator_id: creatorId },
+        );
         if (!active) return;
         if (error) throw error;
         const row = Array.isArray(data) ? data[0] : data;
@@ -147,11 +151,14 @@ export default function PremiumCreatorContentGate({
         );
         setCurrentPremiumSubjects(Array.isArray(row.premium_subjects) ? row.premium_subjects as string[] : []);
         setCurrentMonthlyPriceCop(row.monthly_price_cop == null ? null : Number(row.monthly_price_cop));
-      })
-      .catch((error: unknown) => {
-        if (active) console.warn("[PremiumCreatorContentGate] Could not refresh the channel Premium summary.", error);
-      });
+      } catch (error) {
+        if (active) {
+          console.warn("[PremiumCreatorContentGate] Could not refresh the channel Premium summary.", error);
+        }
+      }
+    };
 
+    void refreshPremiumSummary();
     return () => {
       active = false;
     };

@@ -7,7 +7,6 @@ import {
   ArrowUp,
   ArrowDown,
   Bookmark,
-  Check,
   Heart,
   MessageCircle,
   Pause,
@@ -378,7 +377,24 @@ export default function ChispasFeed({ items, initialVideoId }: FeedProps) {
                     playsInline
                     muted={muted}
                     onClick={() => active && setPaused((value) => !value)}
-                    onEnded={() => active && goTo(index + 1)}
+                    onPlay={() => {
+                      if (active) void startViewSession(item);
+                    }}
+                    onTimeUpdate={(event) => {
+                      const video = event.currentTarget;
+                      if (!active || !Number.isFinite(video.duration) || video.duration <= 0) return;
+                      const percent = Math.max(0, Math.min(100, video.currentTime / video.duration * 100));
+                      const now = Date.now();
+                      if (now - (progressUpdateAtRef.current.get(item.id) ?? 0) >= 250) {
+                        progressUpdateAtRef.current.set(item.id, now);
+                        setPlaybackProgress((current) => {
+                          const next = new Map(current);
+                          next.set(item.id, percent);
+                          return next;
+                        });
+                      }
+                      void recordViewProgress(item, video.currentTime);
+                    }}
                     className="size-full cursor-pointer bg-black object-contain"
                   />
                   {active && paused && (

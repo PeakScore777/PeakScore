@@ -1807,7 +1807,7 @@ export default function CreatorCourseWizard({
                   >
                     <span className="min-w-0 flex-1">
                       <span className="block creator-premium-word text-[15px] font-bold tracking-[.015em]">Premium</span>
-                      <span className="mt-1 block text-xs leading-5 text-[#424242]">Se publica en el canal del profesor y no aparece en el Explorador. No requiere verificación previa.</span>
+                      <span className="mt-1 block text-xs leading-5 text-[#424242]">Se publica en el canal del profesor y no aparece en el Explorador.</span>
                     </span>
                     {access === "premium" && <Check className="mt-0.5 h-5 w-5 shrink-0 text-[#c69b22]" strokeWidth={2.8} />}
                   </button>
@@ -1991,7 +1991,7 @@ export default function CreatorCourseWizard({
                 <section className="space-y-3">
                   <h3 className="text-[15px] font-semibold text-[#f5f5f5]">Disponibilidad Premium</h3>
                   <p className="text-xs leading-5 text-[#c8c0b4]">
-                    Tu contenido se publicará directamente en la sección Premium del canal del profesor. No aparecerá en el Explorador y no requiere verificación previa.
+                    Tu contenido se publicará directamente en la sección Premium del canal del profesor. No aparecerá en el Explorador.
                   </p>
                   <div className="space-y-1.5 pt-1">
                     <p className="text-xs font-semibold text-[#f5f5f5]">Visible en tu canal</p>

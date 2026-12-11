@@ -663,7 +663,7 @@ test("Premium se publica en el canal del profesor sin revisión y el Explorador 
   assert.ok(!wizard.includes("Enviar a revisión"));
   assert.ok(wizard.includes("Disponibilidad Premium"));
   assert.ok(!wizard.includes("Tu contenido se publicará directamente en la sección Premium del canal del profesor."));
-  assert.ok(wizard.includes("No aparecerá en el Explorador"));
+  assert.ok(wizard.includes("Se publica en el canal del profesor y no aparece en el Explorador."));
   assert.ok(wizard.includes("Publicar material Premium"));
   assert.match(wizard, /const submissionVisibility: ContentVisibility = access === "premium"\s*\?\s*\(isPremiumDraft \? "private" : "public"\)/);
   assert.ok(videos.includes('aria-label="Vídeos Premium"'));

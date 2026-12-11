@@ -202,7 +202,7 @@ export default function CreatorContentActions({
         if (target === null) {
           const { error: deleteError } = await query.delete()
             .eq("content_id", contentId)
-            .eq("user_id", auth.user.id);
+            .eq("user_id", userId);
           if (deleteError) throw deleteError;
         } else {
           const { error: upsertError } = await query.upsert({

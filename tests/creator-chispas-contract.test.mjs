@@ -237,8 +237,15 @@ test("el feed vertical reproduce, navega por gestos y teclado y conecta interacc
   assert.match(feed, /creator_creator_follows/);
   assert.match(feed, /creator_short_video_saves/);
   assert.match(feed, /CreatorContentComments/);
-  assert.match(feed, /navigator\.share/);
-  assert.match(feed, /navigator\.clipboard\.writeText/);
+  assert.match(feed, /function ChispaShareWheel/);
+  assert.match(feed, /ps-chispa-share-card-x/);
+  assert.match(feed, /ps-chispa-share-card-facebook/);
+  assert.match(feed, /ps-chispa-share-card-linkedin/);
+  assert.match(feed, /shareTargets/);
+  assert.match(feed, /navigator\\.clipboard\\.writeText/);
+  assert.match(feed, /<style jsx global>\\{\`/);
+  assert.match(feed, /\`\\}<\\/style>/);
+  assert.doesNotMatch(feed, /navigator\\.share/);
 });
 
 test("el feed obtiene métricas en una consulta agregada y solo para Chispas públicas", () => {

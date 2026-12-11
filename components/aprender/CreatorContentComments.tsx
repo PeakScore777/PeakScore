@@ -213,6 +213,9 @@ function normalizeReactionRow(row: CommentReactionRpcRow): CommentReactionStats 
 /* From Uiverse.io by 00Kubi - https://uiverse.io/00Kubi/red-crab-76
  * MIT License, Copyright (c) marcelodolza (Marcelo Dolza), 00Kubi (Kubi)
  */
+/* From Uiverse.io by 00Kubi - https://uiverse.io/00Kubi/red-crab-76
+ * MIT License, Copyright (c) marcelodolza (Marcelo Dolza), 00Kubi (Kubi)
+ */
 function ChispaSendCommentButton({
   disabled,
   sending,
@@ -222,18 +225,6 @@ function ChispaSendCommentButton({
   sending: boolean;
   sent: boolean;
 }) {
-  const [showSentCheck, setShowSentCheck] = useState(false);
-
-  useEffect(() => {
-    if (!sent) {
-      setShowSentCheck(false);
-      return;
-    }
-    setShowSentCheck(false);
-    const timer = window.setTimeout(() => setShowSentCheck(true), 640);
-    return () => window.clearTimeout(timer);
-  }, [sent]);
-
   return (
     <motion.button
       type="submit"
@@ -246,34 +237,36 @@ function ChispaSendCommentButton({
     >
       <span aria-hidden="true" className="pointer-events-none absolute inset-[3px] rounded-[9px] bg-gradient-to-b from-white to-[#f7f7f7]" />
       <AnimatePresence mode="wait" initial={false}>
-        {sent && !showSentCheck ? (
-          <motion.span
-            key="plane-flight"
-            initial={{ opacity: 1, x: 0, y: 0, rotate: 0, scale: 1 }}
-            animate={{ opacity: 0, x: 58, y: -18, rotate: 36, scale: 0.35 }}
-            transition={{ duration: 0.62, ease: "easeIn" }}
-            className="relative z-10 inline-flex items-center justify-center"
-            style={{ color: "#111111" }}
-          >
-            <svg viewBox="0 0 24 24" className="size-[16px]" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-              <path d="m21 3-7.2 18-3.9-7.9L2 9.2 21 3Z" />
-              <path d="M21 3 9.9 13.1" />
-            </svg>
-          </motion.span>
-        ) : sent && showSentCheck ? (
+        {sent ? (
           <motion.span
             key="sent"
-            initial={{ opacity: 0, y: 5, scale: 0.9 }}
-            animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, y: -4, scale: 0.96 }}
-            transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.12 }}
             className="relative z-10 inline-flex items-center justify-center gap-1 whitespace-nowrap"
             style={{ color: "#111111", WebkitTextFillColor: "#111111" }}
           >
             <motion.svg
+              initial={{ opacity: 1, x: 0, y: 0, rotate: 0, scale: 1 }}
+              animate={{ opacity: 0, x: 58, y: -18, rotate: 36, scale: 0.35 }}
+              transition={{ duration: 0.62, ease: "easeIn" }}
+              viewBox="0 0 24 24"
+              className="size-[14px] shrink-0"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.8"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              aria-hidden="true"
+            >
+              <path d="m21 3-7.2 18-3.9-7.9L2 9.2 21 3Z" />
+              <path d="M21 3 9.9 13.1" />
+            </motion.svg>
+            <motion.svg
               initial={{ opacity: 0, scale: 0.35, rotate: -25 }}
               animate={{ opacity: 1, scale: 1, rotate: 0 }}
-              transition={{ delay: 0.08, duration: 0.28, type: "spring", stiffness: 360, damping: 18 }}
+              transition={{ delay: 0.64, duration: 0.28, type: "spring", stiffness: 360, damping: 18 }}
               viewBox="0 0 24 24"
               className="size-[13px] shrink-0"
               fill="none"
@@ -282,7 +275,14 @@ function ChispaSendCommentButton({
               <circle cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="1.8" />
               <path d="m7.5 12.3 3 3 6-6.2" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
             </motion.svg>
-            <span style={{ color: "#111111", WebkitTextFillColor: "#111111" }}>¡Enviado!</span>
+            <motion.span
+              initial={{ opacity: 0, y: 3 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ delay: 0.64, duration: 0.2 }}
+              style={{ color: "#111111", WebkitTextFillColor: "#111111" }}
+            >
+              ¡Enviado!
+            </motion.span>
           </motion.span>
         ) : (
           <motion.span

@@ -275,10 +275,11 @@ test("El compositor de Chispas usa un botón de envío compacto y conserva el di
   assert.ok(comments.includes("¡Enviado!"));
   assert.ok(comments.includes("const success = await insertComment(null, body);"));
   assert.ok(comments.indexOf("setSent(true)") > comments.indexOf("const success = await insertComment(null, body);"));
-  assert.ok(comments.includes("scrollbar-gutter: stable;"));
-  assert.ok(feed.includes('style={{ scrollbarGutter: "stable" }}'));
   assert.ok(comments.includes("setTimeout(() => setSent(false), 1900)"));
   assert.ok(comments.includes("border-top: 0"));
+  assert.ok(comments.includes('style={{ color: "#111111", WebkitTextFillColor: "#111111" }}'));
+  assert.ok(comments.includes("x: 58, y: -18, rotate: 36"));
+  assert.ok(comments.includes("scrollbar-width: none;"));
 });
 
 test("Chispas usa controles accesibles y modernos y muestra comentarios en un panel lateral", () => {
@@ -287,8 +288,8 @@ test("Chispas usa controles accesibles y modernos y muestra comentarios en un pa
   assert.match(feed, /ps-chispa-sound-toggle/);
   assert.ok(feed.includes("From Uiverse.io by vinodjangid07 - https://uiverse.io/vinodjangid07/average-jellyfish-29"));
   assert.match(feed, /function ChispaActionTooltip/);
-  assert.match(feed, /<ChispaActionTooltip label="Compartir">\\s*<motion\\.button/);
-  assert.doesNotMatch(feed, /<ChispaActionTooltip label="Compartir">\\s*<ChispaShareWheel/);
+  assert.ok(feed.includes('<ChispaActionTooltip label="Compartir">\n        <motion.button'));
+  assert.ok(!feed.includes('<ChispaActionTooltip label="Compartir">\n                    <ChispaShareWheel'));
   assert.match(feed, /ps-chispa-action-tooltip/);
   assert.doesNotMatch(feed, /title="Like"|title="Compartir"|title=\{checked \? "Quitar de guardados"/);
   assert.match(feed, /Comentarios de la Chispa/);

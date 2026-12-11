@@ -1283,14 +1283,14 @@ export default function ChispasFeed({
                     />
                   )}
                   <div className="space-y-2 pt-5">
-                    <h2 className="text-base font-black leading-6 text-white">{item.title}</h2>
-                  <Link href={"/canal/" + encodeURIComponent(item.ownerId)} className="flex min-w-0 items-center gap-3 rounded-xl outline-none transition-opacity hover:opacity-80 focus-visible:ring-2 focus-visible:ring-white/50">
+                    <Link href={"/canal/" + encodeURIComponent(item.ownerId)} className="flex min-w-0 items-center gap-3 rounded-xl outline-none transition-opacity hover:opacity-80 focus-visible:ring-2 focus-visible:ring-white/50">
                     <Image src={item.avatarUrl} alt="" width={48} height={48} unoptimized className="size-12 shrink-0 rounded-full border border-white/15 object-cover"/>
                     <span className="min-w-0">
                       <span className="block truncate text-sm font-black text-white">{item.creatorName}</span>
                       <span className="mt-1 block truncate text-xs text-white/55">{item.creatorHandle ? "@" + item.creatorHandle : "Profesor PeakScore"}</span>
                     </span>
                   </Link>
+                    <h2 className="text-base font-black leading-6 text-white">{item.title}</h2>
                     {item.description.trim() && <p className="whitespace-pre-wrap text-xs leading-5 text-white/65">{item.description}</p>}
                     <p className="text-[10px] font-semibold text-white/45">{item.subject} · {formatCount(viewCounts.get(item.id) ?? item.views)} vistas</p>
                   </div>

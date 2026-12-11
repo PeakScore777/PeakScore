@@ -243,7 +243,7 @@ test("el canal muestra contenido y portadas reales de documentos del Drive en Ma
   assert.match(videos, /createSignedUrls\(paths, 60 \* 60\)/);
   assert.match(videos, /createSignedUrl\(path, 60 \* 60\)/);
   assert.match(videos, /<CreatorPdfThumbnail[\s\S]*?url=\{item\.previewUrl\}/);
-  assert.match(videos, /function ChannelPublishedMaterialCard[\s\S]*?<article className="group flex w-full min-w-0 flex-col overflow-hidden rounded-2xl border border-\[#303030\] bg-\[#111111\]/);
+  assert.match(videos, /function ChannelPublishedMaterialCard[\s\S]*?<article className=\{\s*"group relative flex w-full min-w-0 flex-col overflow-hidden rounded-2xl border bg-\[#111111\]/);
   assert.match(videos, /aspect-\[4\/3\] w-full items-center justify-center overflow-hidden bg-\[#252525\] p-4/);
   assert.match(videos, /min-h-\[58px\] w-full min-w-0 items-center gap-2\.5 border-t border-\[#292929\]/);
   assert.match(videos, /item\.original_filename/);
@@ -710,4 +710,17 @@ test("al cerrar el asistente tras publicar se refresca de inmediato el listado d
   assert.ok(videos.includes("setChannelContentRefreshKey((value) => value + 1)"));
   assert.ok(videos.includes("[contentPage, initialOwnerId, channelContentRefreshKey]"));
   assert.ok(videos.includes("[ownerId, premiumContentPage, managementMode, channelContentRefreshKey]"));
+});
+
+
+test("los materiales Premium usan miniatura PDF borrosa, borde Chroma y PREMIUM centrado", () => {
+  assert.ok(videos.includes("createCreatorPdfPagePreviewFile(selectedFile)"));
+  assert.ok(videos.includes("createBlurredPremiumThumbnail(pagePreview)"));
+  assert.ok(videos.includes('.getPublicUrl(row.premium_preview_path).data.publicUrl'));
+  assert.ok(videos.includes('isPremium ? "scale-[1.08] blur-[7px] brightness-[.72]"'));
+  assert.ok(videos.includes("ps-creator-premium-card-frame border-transparent"));
+  assert.ok(videos.includes("ps-creator-premium-chroma ps-creator-premium-card-word"));
+  assert.ok(videos.includes("ChannelPublishedMaterialCard item={item} isPremium"));
+  assert.ok(pdfThumbnail.includes("export async function createCreatorPdfPagePreviewFile(file: File)"));
+  assert.ok(wizard.includes('contentType === "material" && selectedFile.type === "application/pdf"'));
 });

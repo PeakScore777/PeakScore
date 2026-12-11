@@ -1,37 +1,123 @@
+function SkeletonBlock({
+  className = "",
+}: {
+  className?: string;
+}) {
+  return <div aria-hidden="true" className={"animate-pulse rounded-md bg-[#e8e8e8] " + className} />;
+}
+
+function RecommendationSkeleton({ index }: { index: number }) {
+  return (
+    <div
+      aria-hidden="true"
+      className="flex min-w-0 gap-3 rounded-xl"
+      style={{ animationDelay: (index * 65) + "ms" }}
+    >
+      <div className="relative aspect-video w-[min(42%,168px)] shrink-0 overflow-hidden rounded-[10px] bg-[#e7e7e7]">
+        <div className="absolute inset-0 animate-pulse bg-gradient-to-br from-[#ededed] via-[#dedede] to-[#f2f2f2]" />
+        <div className="absolute bottom-2 right-2 h-4 w-10 animate-pulse rounded-sm bg-black/20" />
+      </div>
+      <div className="min-w-0 flex-1 space-y-2 pt-0.5">
+        <SkeletonBlock className="h-3.5 w-[96%]" />
+        <SkeletonBlock className="h-3.5 w-[76%]" />
+        <div className="space-y-1.5 pt-1">
+          <SkeletonBlock className="h-2.5 w-[55%]" />
+          <SkeletonBlock className="h-2.5 w-[42%]" />
+        </div>
+      </div>
+    </div>
+  );
+}
+
 export default function ExplorerCreatorContentLoading() {
   return (
-    <main className="min-h-[calc(100dvh-76px)] bg-white px-3 py-5 text-[#111] sm:px-6 sm:py-7" aria-label="Cargando vídeo">
+    <main
+      className="min-h-[calc(100dvh-76px)] bg-white px-3 py-4 text-[#111] sm:px-6 sm:py-6"
+      aria-label="Cargando vídeo y contenido relacionado"
+      aria-busy="true"
+    >
       <div className="mx-auto max-w-[1600px]">
-        <div className="mb-4 h-5 w-40 animate-pulse rounded bg-[#ededed]" />
+        <div className="mb-4 flex items-center gap-2">
+          <SkeletonBlock className="h-4 w-4 rounded-full" />
+          <SkeletonBlock className="h-4 w-24" />
+        </div>
+
         <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_430px]">
-          <section className="min-w-0">
-            <div className="aspect-video w-full animate-pulse rounded-2xl bg-[#171717]" />
-            <div className="mt-5 h-8 w-3/5 animate-pulse rounded bg-[#ededed]" />
-            <div className="mt-4 flex items-center gap-3">
-              <div className="size-11 animate-pulse rounded-full bg-[#ededed]" />
-              <div className="space-y-2">
-                <div className="h-3.5 w-28 animate-pulse rounded bg-[#ededed]" />
-                <div className="h-3 w-20 animate-pulse rounded bg-[#ededed]" />
-              </div>
-            </div>
-            <div className="mt-5 space-y-2 rounded-xl bg-[#f1f1f1] p-4">
-              <div className="h-3 w-36 animate-pulse rounded bg-[#e3e3e3]" />
-              <div className="h-3 w-full animate-pulse rounded bg-[#e3e3e3]" />
-              <div className="h-3 w-4/5 animate-pulse rounded bg-[#e3e3e3]" />
-            </div>
-          </section>
-          <aside className="space-y-6">
-            <div className="h-5 w-44 animate-pulse rounded bg-[#ededed]" />
-            {Array.from({ length: 4 }).map((_, index) => (
-              <div key={index} className="flex gap-3">
-                <div className="aspect-video w-[142px] shrink-0 animate-pulse rounded-lg bg-[#ededed]" />
-                <div className="flex-1 space-y-2 pt-1">
-                  <div className="h-3.5 w-full animate-pulse rounded bg-[#ededed]" />
-                  <div className="h-3 w-2/3 animate-pulse rounded bg-[#ededed]" />
-                  <div className="h-3 w-1/2 animate-pulse rounded bg-[#ededed]" />
+          <section className="min-w-0" aria-label="Cargando reproductor e información">
+            {/* YouTube keeps the player geometry stable while its poster and stream resolve. */}
+            <div className="relative aspect-video w-full overflow-hidden rounded-[14px] bg-[#0b0b0b]">
+              <div className="absolute inset-0 animate-pulse bg-[radial-gradient(ellipse_at_center,rgba(78,78,78,.26)_0%,rgba(30,30,30,.14)_46%,transparent_78%)]" />
+              <div className="absolute inset-0 flex items-center justify-center">
+                <div className="flex size-14 items-center justify-center rounded-full border border-white/20 bg-white/[.08]">
+                  <div className="size-5 animate-spin rounded-full border-2 border-white/25 border-t-white/80" />
                 </div>
               </div>
-            ))}
+              <div className="absolute inset-x-0 bottom-0 flex items-center gap-3 bg-gradient-to-t from-black/80 to-transparent px-4 pb-3 pt-9">
+                <SkeletonBlock className="h-3 w-3 rounded-full bg-white/35" />
+                <SkeletonBlock className="h-2 w-12 bg-white/25" />
+                <SkeletonBlock className="h-1 flex-1 rounded-full bg-white/25" />
+                <SkeletonBlock className="h-3 w-3 rounded-full bg-white/35" />
+                <SkeletonBlock className="h-3 w-3 rounded-full bg-white/35" />
+              </div>
+            </div>
+
+            {/* Title appears in the same place as soon as the page data arrives. */}
+            <div className="mt-4 space-y-2">
+              <SkeletonBlock className="h-6 w-[min(72%,620px)] rounded-md sm:h-7" />
+              <SkeletonBlock className="h-4 w-[min(38%,320px)]" />
+            </div>
+
+            {/* Channel identity and video actions reserve their final row before hydration. */}
+            <div className="mt-5 flex min-w-0 flex-wrap items-center gap-3">
+              <SkeletonBlock className="size-10 shrink-0 rounded-full" />
+              <div className="min-w-[112px] flex-1 space-y-2">
+                <SkeletonBlock className="h-3.5 w-32 max-w-full" />
+                <SkeletonBlock className="h-3 w-24 max-w-full" />
+              </div>
+              <SkeletonBlock className="h-9 w-28 rounded-full" />
+              <div className="ml-auto flex items-center gap-2">
+                {Array.from({ length: 5 }).map((_, index) => (
+                  <SkeletonBlock key={index} className="size-9 rounded-full" />
+                ))}
+              </div>
+            </div>
+
+            {/* View count and description load underneath without moving the player. */}
+            <div className="mt-5 rounded-xl bg-[#f2f2f2] p-4">
+              <div className="mb-3 flex items-center gap-2">
+                <SkeletonBlock className="h-3 w-20 bg-[#dedede]" />
+                <SkeletonBlock className="h-3 w-24 bg-[#dedede]" />
+              </div>
+              <div className="space-y-2">
+                <SkeletonBlock className="h-3 w-full bg-[#dedede]" />
+                <SkeletonBlock className="h-3 w-[94%] bg-[#dedede]" />
+                <SkeletonBlock className="h-3 w-[68%] bg-[#dedede]" />
+              </div>
+            </div>
+
+            <div className="mt-7 space-y-4">
+              <SkeletonBlock className="h-5 w-36" />
+              <div className="flex items-start gap-3">
+                <SkeletonBlock className="size-9 rounded-full" />
+                <div className="flex-1 space-y-2">
+                  <SkeletonBlock className="h-3.5 w-40" />
+                  <SkeletonBlock className="h-12 w-full rounded-xl" />
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <aside className="min-w-0 space-y-4" aria-label="Cargando vídeos recomendados">
+            <div className="flex items-center gap-2 overflow-hidden">
+              <SkeletonBlock className="h-8 w-[66px] rounded-full" />
+              <SkeletonBlock className="h-8 w-[132px] rounded-full" />
+              <SkeletonBlock className="h-8 w-[94px] rounded-full" />
+            </div>
+            <div className="space-y-4">
+              {Array.from({ length: 7 }).map((_, index) => (
+                <RecommendationSkeleton key={index} index={index} />
+              ))}
+            </div>
           </aside>
         </div>
       </div>

@@ -32,10 +32,11 @@ type EngagementRow = {
 };
 
 type CreatorProfileRow = {
-  user_id: string;
+  id: string;
+  full_name: string | null;
   display_name: string | null;
   account_name: string | null;
-  avatar_path: string | null;
+  avatar_url: string | null;
 };
 
 export default async function ChispasPage({
@@ -102,7 +103,7 @@ export default async function ChispasPage({
   const ownerIds = Array.from(new Set(rows.map((item) => item.owner_id)));
   const [
     { data: assets, error: assetsError },
-    { data: profiles },
+    creatorProfiles,
     { data: savedRows },
     { data: engagementRows, error: engagementError },
   ] = await Promise.all([
@@ -113,10 +114,16 @@ export default async function ChispasPage({
       .in("asset_type", ["course_video", "thumbnail"])
       .eq("upload_status", "uploaded")
       .order("created_at", { ascending: false }),
-    supabase
-      .from("community_member_profiles")
-      .select("user_id,display_name,account_name,avatar_path")
-      .in("user_id", ownerIds),
+    Promise.all(ownerIds.map(async (ownerId) => {
+      const { data, error } = await supabase.rpc("get_public_creator_channel_profile", {
+        p_creator_id: ownerId,
+      });
+      if (error) {
+        console.warn("[Chispas] Could not load public Creator channel profile.", { ownerId, error });
+        return null;
+      }
+      return data && typeof data === "object" ? data as CreatorProfileRow : null;
+    })),
     supabase
       .from("creator_short_video_saves")
       .select("content_id")
@@ -148,7 +155,11 @@ export default async function ChispasPage({
     if (objectPath && entry.signedUrl) signedUrlByPath.set(objectPath, entry.signedUrl);
   });
 
-  const profileById = new Map(((profiles ?? []) as CreatorProfileRow[]).map((profile) => [profile.user_id, profile]));
+  const profileById = new Map(
+    creatorProfiles
+      .filter((profile): profile is CreatorProfileRow => profile !== null)
+      .map((profile) => [profile.id, profile]),
+  );
   const engagementById = new Map(
     ((engagementRows ?? []) as EngagementRow[]).map((row) => [row.content_id, row]),
   );
@@ -160,16 +171,14 @@ export default async function ChispasPage({
     if (!videoUrl) return [];
     const profile = profileById.get(item.owner_id);
     const engagement = engagementById.get(item.id);
-    const avatarUrl = profile?.avatar_path
-      ? supabase.storage.from("community-profile-avatars").getPublicUrl(profile.avatar_path).data.publicUrl
-      : "/avatars/default-user.webp";
+    const avatarUrl = profile?.avatar_url || "/avatars/default-user.webp";
     return [{
       id: item.id,
       ownerId: item.owner_id,
       title: item.title,
       description: item.description,
       subject: item.subject,
-      creatorName: profile?.display_name?.trim() || item.creator_name || "Profesor PeakScore",
+      creatorName: profile?.full_name?.trim() || profile?.display_name?.trim() || "Profesor PeakScore",
       creatorHandle: profile?.account_name?.trim().replace(/^@+/, "") || "",
       avatarUrl,
       videoUrl,

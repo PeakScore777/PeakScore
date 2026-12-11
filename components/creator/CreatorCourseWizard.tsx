@@ -7,6 +7,7 @@ import { useEffect, useMemo, useState, useRef, type ChangeEvent, type CSSPropert
 import { supabase } from "@/lib/supabase/browser";
 import { createBlurredPremiumThumbnail } from "@/lib/creator/premium-thumbnail";
 import CreatorPdfThumbnail, { createCreatorPdfPagePreviewFile } from "./CreatorPdfThumbnail";
+import CreatorUploadProgress from "./CreatorUploadProgress";
 import { ModularCubeLoader } from "@/components/loading-ui/modular-cube-loader";
 import { compressCreatorVideo, CREATOR_VIDEO_LIMIT_BYTES, CREATOR_VIDEO_SOURCE_LIMIT_BYTES } from "@/lib/creator/compress-video";
 import {
@@ -1449,10 +1450,14 @@ export default function CreatorCourseWizard({
                 <div className="flex h-[116px] w-[116px] items-center justify-center rounded-full bg-[#373737] text-[#f1f1f1] shadow-[0_10px_30px_rgba(0,0,0,.22)]">
                   <Upload className="h-12 w-12" strokeWidth={1.7} />
                 </div>
-                <h2 className="mt-7 text-[17px] font-semibold text-[#f3f3f3]">
-                  {contentType === "course" ? "Arrastra y suelta archivos de vídeo para subirlos" : documentMode ? "Arrastra y suelta documentos para subirlos" : "Arrastra y suelta tu material para subirlo"}
-                </h2>
-                <p className="mt-2 text-xs text-[#a3a3a3]">o</p>
+                {contentType !== "course" && (
+                  <>
+                    <h2 className="mt-7 text-[17px] font-semibold text-[#f3f3f3]">
+                      {documentMode ? "Arrastra y suelta documentos para subirlos" : "Arrastra y suelta tu material para subirlo"}
+                    </h2>
+                    <p className="mt-2 text-xs text-[#a3a3a3]">o</p>
+                  </>
+                )}
                 <label className="mt-4 inline-flex h-11 cursor-pointer items-center justify-center rounded-full bg-[#f4f4f4] px-6 text-[13px] font-bold text-[#202020] transition-colors hover:bg-white">
                   Seleccionar {contentType === "course" ? "archivos" : documentMode ? "documento" : "archivo"}
                   <input
@@ -1763,7 +1768,7 @@ export default function CreatorCourseWizard({
                     >
                       <span aria-hidden="true" className={"mt-1 flex size-[17px] shrink-0 items-center justify-center rounded-full border " + (visibility === "unlisted" ? "border-white bg-white" : "border-[#777]")}>{visibility === "unlisted" && <span className="size-2 rounded-full bg-[#151515]" />}</span>
                       <span className="min-w-0 flex-1">
-                        <span className="block text-sm font-semibold text-[#f0f0f0]">No listado</span>
+                        <span className="block text-sm font-semibold text-[#f0f0f0]">Solo con enlace</span>
                         <span className="mt-1 block text-xs leading-5 text-[#9c9c9c]">No aparece en el Explorador. Cualquier estudiante con el enlace y sesión iniciada podrá abrirlo.</span>
                       </span>
                     </button>
@@ -1866,10 +1871,10 @@ export default function CreatorCourseWizard({
                   </div>
   
                   {!documentMode && visibility === "private" ? (
-                    <p className="mt-3 text-[11px] leading-5 text-[#999]">Para programar una publicación, selecciona Público o No listado. El contenido privado se guarda solo para ti.</p>
+                    <p className="mt-3 text-[11px] leading-5 text-[#999]">Para programar una publicación, selecciona Público o Solo con enlace. El contenido privado se guarda solo para ti.</p>
                   ) : publicationTiming === "scheduled" ? (
                     <div className="mt-4 rounded-xl border border-[#414141] bg-[#171717] p-4">
-                      <p className="text-xs font-semibold text-[#e6e6e6]">{documentMode ? "Programar disponibilidad para estudiantes" : `Programar como ${visibility === "public" ? "público" : "no listado"}`}</p>
+                      <p className="text-xs font-semibold text-[#e6e6e6]">{documentMode ? "Programar disponibilidad para estudiantes" : `Programar como ${visibility === "public" ? "público" : "solo con enlace"}`}</p>
                       <div className="mt-4 grid grid-cols-1 items-end gap-2.5 sm:grid-cols-[minmax(190px,1.1fr)_minmax(145px,.8fr)]">
                         <div className="relative min-w-0">
                           <label className="mb-1.5 block text-[11px] font-semibold text-[#bdbdbd]">Fecha</label>
@@ -2040,7 +2045,7 @@ export default function CreatorCourseWizard({
                   <p className="line-clamp-2 text-sm font-bold text-[#f1f1f1]">{title || "Título del contenido"}</p>
                   <p className="text-[11px] text-[#a1a1a1]">{subject} · {contentType === "course" ? courseName || "Curso en vídeo" : materialType}</p>
                   <div className="flex flex-wrap items-center gap-x-4 gap-y-1 pt-1">
-                    <span className="text-[10px] font-medium tracking-[.04em] text-[#aaa]">{access === "premium" ? (publishedStatus === "draft" ? "Borrador privado" : "Canal del profesor") : visibility === "private" ? "Privado" : visibility === "unlisted" ? "No listado" : "Público"}</span>
+                    <span className="text-[10px] font-medium tracking-[.04em] text-[#aaa]">{access === "premium" ? (publishedStatus === "draft" ? "Borrador privado" : "Canal del profesor") : visibility === "private" ? "Privado" : visibility === "unlisted" ? "Solo con enlace" : "Público"}</span>
                     <span className={access === "premium" ? "bg-gradient-to-r from-[#f0ddb8] via-[#d7c5e9] to-[#b6ded8] bg-clip-text text-[10px] font-semibold tracking-[.12em] text-transparent" : "text-[10px] font-semibold tracking-[.12em] text-[#b7cfbc]"}>{access === "premium" ? "PREMIUM" : "GRATIS"}</span>
                   </div>
                 </div>
@@ -2071,12 +2076,13 @@ export default function CreatorCourseWizard({
     return (
       <footer className="shrink-0 border-t border-[#292929] bg-[#080808] px-5 py-3 sm:px-7">
         {isSubmitting && (
-          <div className="mb-3" aria-live="polite">
-            <div className="flex items-center justify-between gap-3 text-[11px] font-semibold text-[#d6e1ec]">
-              <span className="flex min-w-0 items-center gap-2"><LoaderCircle className="h-3.5 w-3.5 shrink-0 animate-spin text-[#9abce4]" /><span className="truncate">{uploadStage || "Preparando tu contenido"}</span></span>
-              <span className="shrink-0 tabular-nums">{uploadProgress}%</span>
-            </div>
-            <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-[#3a3a3a]"><div className="h-full rounded-full bg-gradient-to-r from-[#244465] to-[#8ab0d8] transition-[width] duration-300" style={{ width: uploadProgress + "%" }} /></div>
+          <div className="mb-3">
+            <CreatorUploadProgress
+              progress={uploadProgress}
+              stage={uploadStage}
+              fileName={videoFile?.name ?? materialFile?.name}
+              tone="violet"
+            />
           </div>
         )}
         {submitError && <p role="alert" className="mb-3 rounded-lg border border-[#70403c] bg-[#351f1d] px-3 py-2 text-xs text-[#f0b5ae]">{submitError}</p>}
@@ -2216,7 +2222,7 @@ export default function CreatorCourseWizard({
             </div>
             <section className="rounded-xl border border-[#303732] bg-[#171b18] p-5 sm:p-7">
               {renderStageContent()}
-              {isSubmitting && <div className="mt-6 text-xs text-[#d6e1ec]">{uploadStage} · {uploadProgress}%</div>}
+              {isSubmitting && <div className="mt-6"><CreatorUploadProgress progress={uploadProgress} stage={uploadStage} fileName={videoFile?.name ?? materialFile?.name} tone="violet" /></div>}
               {submitError && <p role="alert" className="mt-4 text-xs text-[#ff9d91]">{submitError}</p>}
               {submitMessage && <p className="mt-4 text-xs text-[#c7e2ce]">{submitMessage}</p>}
               <div className="mt-8 flex items-center justify-between border-t border-[#343a35] pt-5">

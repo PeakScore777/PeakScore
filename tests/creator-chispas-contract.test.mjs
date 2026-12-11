@@ -4,12 +4,15 @@ import { readFileSync } from "node:fs";
 
 const read = (path) => readFileSync(new URL(path, import.meta.url), "utf8");
 const uploader = read("../components/creator/CreatorChispasUploader.tsx");
+const uploadProgressComponent = read("../components/creator/CreatorUploadProgress.tsx");
 const feed = read("../components/aprender/ChispasFeed.tsx");
 const feedPage = read("../app/chispas/page.tsx");
 const channelVideos = read("../components/creator/CreatorChannelVideos.tsx");
 const channelRail = read("../components/creator/ChispasChannelRail.tsx");
 const channelContentManager = read("../components/creator/CreatorChannelContent.tsx");
 const studio = read("../components/creator/CreatorStudioHome.tsx");
+const courseWizard = read("../components/creator/CreatorCourseWizard.tsx");
+const publicationEditor = read("../components/creator/CreatorPublicationEditor.tsx");
 const migration = read("../supabase/migrations/20261211152122_creator_chispas_short_video_feed.sql");
 const engagementMigration = read("../supabase/migrations/20261211153016_creator_chispas_bulk_engagement.sql");
 const genericSubmitGuardMigration = read("../supabase/migrations/20261211153157_creator_content_generic_submit_disallow_short_bypass.sql");
@@ -32,6 +35,41 @@ test("el modal de Chispas usa una zona 9:16 clicable y una interfaz oscura sin t
   assert.match(uploader, /role="listbox"/);
   assert.doesNotMatch(uploader, /Creator Studio|Elegir video|Video vertical 9:16|MP4 o WebM · vertical/);
   assert.doesNotMatch(uploader, /rounded-xl border border-white\/10 bg-white\/\[\.03\]/);
+});
+
+test("la carga de Chispas usa zona 9:16 amplia, selector compacto, cierre exterior y progreso de marca", () => {
+  assert.match(uploader, /size-36 place-items-center rounded-full bg-\[#343434\]/);
+  assert.match(uploader, /sm:grid-cols-\[236px_minmax\(0,1fr\)\]/);
+  assert.match(uploader, /max-h-36 overflow-y-auto/);
+  assert.match(uploader, /document\.addEventListener\("pointerdown", onPointerDown\)/);
+  assert.match(uploader, /CreatorUploadProgress progress=\{progress\}/);
+  assert.match(uploadProgressComponent, /peakscore-upload-shimmer/);
+  assert.match(uploadProgressComponent, /strokeDashoffset=\{offset\}/);
+  assert.match(uploadProgressComponent, /peakscore-navbar-logo\.png/);
+});
+
+test("los flujos de carga de cursos y Chispas usan el progreso premium", () => {
+  assert.match(courseWizard, /CreatorUploadProgress/);
+  assert.match(courseWizard, /fileName=\{videoFile\?\.name/);
+  assert.match(uploader, /tone="green"/);
+  assert.match(courseWizard, /tone="violet"/);
+});
+
+test("Creator usa logo oficial y colores de marca para publicar Chispas y crear cursos", () => {
+  assert.match(uploader, /bg-\[#176b38\]/);
+  assert.match(channelContentManager, /bg-\[#542b83\]/);
+  assert.match(channelContentManager, /peakscore-navbar-logo\.png/);
+  assert.match(studio, /bg-\[#542b83\]/);
+});
+
+test("el formulario de video no muestra el texto genérico de arrastrar y soltar", () => {
+  assert.doesNotMatch(courseWizard, /Arrastra y suelta archivos de vídeo para subirlos/);
+});
+
+test("la visibilidad con enlace tiene una etiqueta más clara en Creator", () => {
+  assert.match(courseWizard, /Solo con enlace/);
+  assert.match(publicationEditor, /label: "Solo con enlace"/);
+  assert.match(studio, /"Solo con enlace"/);
 });
 
 test("Creator publica Chispas verticales usando compresión y subida reanudable existentes", () => {

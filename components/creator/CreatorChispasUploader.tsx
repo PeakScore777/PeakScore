@@ -1,8 +1,10 @@
 "use client";
 
+import Image from "next/image";
 import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from "react";
 import * as tus from "tus-js-client";
-import { CheckCircle2, ChevronDown, Clapperboard, LoaderCircle, Upload, X } from "lucide-react";
+import { CheckCircle2, ChevronDown, LoaderCircle, Upload, X } from "lucide-react";
+import CreatorUploadProgress from "./CreatorUploadProgress";
 import { supabase } from "@/lib/supabase/browser";
 import {
   compressCreatorVideo,
@@ -171,6 +173,7 @@ export default function CreatorChispasUploader({ onCreated }: { onCreated?: () =
   const [busy, setBusy] = useState(false);
   const [videoDuration, setVideoDuration] = useState<number | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const subjectDropdownRef = useRef<HTMLDivElement>(null);
   const pendingContentIdRef = useRef<string | null>(null);
   const pendingVideoAssetRef = useRef<PendingAsset | null>(null);
   const pendingThumbnailAssetRef = useRef<PendingAsset | null>(null);
@@ -193,8 +196,22 @@ export default function CreatorChispasUploader({ onCreated }: { onCreated?: () =
       }
       if (event.key === "Escape" && !busyRef.current) setOpen(false);
     };
+    const onPointerDown = (event: PointerEvent) => {
+      if (
+        subjectMenuOpen &&
+        subjectDropdownRef.current &&
+        event.target instanceof Node &&
+        !subjectDropdownRef.current.contains(event.target)
+      ) {
+        setSubjectMenuOpen(false);
+      }
+    };
     window.addEventListener("keydown", onEscape);
-    return () => window.removeEventListener("keydown", onEscape);
+    document.addEventListener("pointerdown", onPointerDown);
+    return () => {
+      window.removeEventListener("keydown", onEscape);
+      document.removeEventListener("pointerdown", onPointerDown);
+    };
   }, [open, subjectMenuOpen]);
 
   function resetForm() {
@@ -455,13 +472,14 @@ export default function CreatorChispasUploader({ onCreated }: { onCreated?: () =
 
   return (
     <>
-      <button type="button" onClick={() => { resetForm(); setOpen(true); }} className="inline-flex min-h-10 items-center gap-2 rounded-full border border-[#737373] bg-[#151515] px-4 text-xs font-bold text-white transition hover:bg-[#222222]">
-        <Clapperboard className="h-4 w-4" /> Subir Chispa
+      <button type="button" onClick={() => { resetForm(); setOpen(true); }} className="inline-flex min-h-10 items-center gap-2 rounded-full border border-[#2e8b4d] bg-[#176b38] px-4 text-xs font-bold text-white transition hover:border-[#46a964] hover:bg-[#208246]">
+        <Image src="/images/branding/peakscore-navbar-logo.png" alt="" width={21} height={21} unoptimized className="size-[21px] object-contain" />
+        Subir Chispa
       </button>
 
       {open && (
         <div className="fixed inset-0 z-[10080] flex items-center justify-center overflow-y-auto bg-black/85 px-3 py-5 backdrop-blur-sm" onMouseDown={(event) => { if (event.target === event.currentTarget && !busy) setOpen(false); }}>
-          <section role="dialog" aria-modal="true" aria-labelledby="creator-chispa-title" className="my-auto w-full max-w-2xl overflow-hidden rounded-2xl border border-white/15 bg-[#0b0b0b] text-white shadow-[0_28px_90px_rgba(0,0,0,.7)]">
+          <section role="dialog" aria-modal="true" aria-labelledby="creator-chispa-title" className="my-auto w-full max-w-3xl overflow-hidden rounded-2xl border border-white/15 bg-[#0b0b0b] text-white shadow-[0_28px_90px_rgba(0,0,0,.7)]">
             <header className="flex items-center justify-between border-b border-white/10 px-5 py-4">
               <h2 id="creator-chispa-title" className="text-lg font-black">Publicar una Chispa</h2>
               <button type="button" disabled={busy || draftCreated} onClick={() => setOpen(false)} aria-label="Cerrar" className="inline-flex size-9 items-center justify-center rounded-full text-white/70 transition hover:bg-white/10 disabled:opacity-40"><X className="size-5"/></button>
@@ -475,7 +493,7 @@ export default function CreatorChispasUploader({ onCreated }: { onCreated?: () =
               </div>
             ) : (
               <form onSubmit={(event) => void submit(event)} className="space-y-5 px-5 py-5">
-                <div className="grid gap-5 sm:grid-cols-[210px_minmax(0,1fr)]">
+                <div className="grid gap-5 sm:grid-cols-[236px_minmax(0,1fr)]">
                   <div>
                     <input ref={fileInputRef} type="file" accept="video/mp4,video/webm,.mp4,.webm" onChange={chooseFile} className="sr-only"/>
                     <button
@@ -488,8 +506,10 @@ export default function CreatorChispasUploader({ onCreated }: { onCreated?: () =
                       {previewUrl ? (
                         <video src={previewUrl} className="h-full w-full object-cover" muted playsInline autoPlay loop preload="metadata" />
                       ) : (
-                        <span className="absolute inset-0 flex items-center justify-center text-white/45 transition group-hover:text-white/85">
-                          <Upload className="size-9" strokeWidth={1.55}/>
+                        <span className="absolute inset-0 flex items-center justify-center">
+                          <span className="grid size-36 place-items-center rounded-full bg-[#343434] text-white shadow-[0_10px_30px_rgba(0,0,0,.32)] transition duration-200 group-hover:scale-[1.04] group-hover:bg-[#3d3d3d]">
+                            <Upload className="size-11" strokeWidth={1.65}/>
+                          </span>
                         </span>
                       )}
                       {file && !busy && !draftCreated && (
@@ -538,7 +558,7 @@ export default function CreatorChispasUploader({ onCreated }: { onCreated?: () =
                     </label>
                     <div className="space-y-2">
                       <label className="block text-xs font-semibold text-white/80">Materia</label>
-                      <div className="relative">
+                      <div className="relative" ref={subjectDropdownRef}>
                         <button
                           type="button"
                           disabled={draftCreated}
@@ -551,7 +571,7 @@ export default function CreatorChispasUploader({ onCreated }: { onCreated?: () =
                           <ChevronDown className={"size-4 text-white/55 transition-transform " + (subjectMenuOpen ? "rotate-180" : "")}/>
                         </button>
                         {subjectMenuOpen && (
-                          <div role="listbox" aria-label="Materias disponibles" className="absolute inset-x-0 top-[calc(100%+8px)] z-30 overflow-hidden rounded-xl border border-white/15 bg-[#111111] p-1.5 shadow-[0_18px_50px_rgba(0,0,0,.75)]">
+                          <div role="listbox" aria-label="Materias disponibles" className="absolute inset-x-0 top-[calc(100%+6px)] z-30 max-h-36 overflow-y-auto overscroll-contain rounded-xl border border-white/15 bg-[#111111] p-1 shadow-[0_18px_50px_rgba(0,0,0,.75)] [scrollbar-color:#555_#111] [scrollbar-width:thin]">
                             {SUBJECTS.filter((item) => item !== subject).map((item) => (
                               <button
                                 key={item}
@@ -562,7 +582,7 @@ export default function CreatorChispasUploader({ onCreated }: { onCreated?: () =
                                   setSubject(item);
                                   setSubjectMenuOpen(false);
                                 }}
-                                className="flex min-h-10 w-full items-center rounded-lg px-3 text-left text-sm font-medium text-white/75 transition hover:bg-white/[.09] hover:text-white focus-visible:bg-white/[.09] focus-visible:outline-none"
+                                className="flex min-h-8 w-full items-center rounded-lg px-3 text-left text-[13px] font-medium text-white/75 transition hover:bg-white/[.09] hover:text-white focus-visible:bg-white/[.09] focus-visible:outline-none"
                               >
                                 {item}
                               </button>
@@ -578,12 +598,7 @@ export default function CreatorChispasUploader({ onCreated }: { onCreated?: () =
                 </div>
 
                 {error && <p role="alert" className="rounded-lg border border-red-500/30 bg-red-500/10 px-3 py-2 text-xs text-red-200">{error}</p>}
-                {busy && (
-                  <div className="rounded-xl border border-white/10 bg-white/[.035] p-3">
-                    <div className="flex items-center justify-between gap-3 text-xs"><span className="inline-flex items-center gap-2"><LoaderCircle className="size-4 animate-spin"/>{stage}</span><span className="tabular-nums">{progress}%</span></div>
-                    <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-white/10"><div className="h-full rounded-full bg-white transition-[width]" style={{width:progress+"%"}}/></div>
-                  </div>
-                )}
+                {busy && <CreatorUploadProgress progress={progress} stage={stage} fileName={file?.name} tone="green" />}
                 <footer className="flex flex-wrap justify-end gap-2 border-t border-white/10 pt-4">
                   <button type="button" disabled={busy || draftCreated} onClick={() => setOpen(false)} className="h-10 rounded-full border border-white/20 px-5 text-xs font-semibold text-white/70 hover:bg-white/5 disabled:opacity-40">Cancelar</button>
                   <button type="submit" disabled={busy || !file || title.trim().length < 3 || description.trim().length < 3} className="inline-flex h-10 items-center gap-2 rounded-full bg-white px-6 text-xs font-black text-black transition hover:bg-white/90 disabled:cursor-not-allowed disabled:opacity-40">

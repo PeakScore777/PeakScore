@@ -606,7 +606,7 @@ export default function CreatorPublicationEditor({ item, onClose, onSaved }: Pro
   const visibilityDisabled = saving || accessType === "premium" || publicationStatus === "pending_review" || publicationStatus === "private";
   const visibilityOptions: Array<{ value: Publication["visibility"]; label: string; detail: string }> = [
     ...(publicationStatus !== "scheduled" ? [{ value: "private" as const, label: "Privado", detail: "Solo tú puedes acceder" }] : []),
-    { value: "unlisted", label: "No listado", detail: "Acceso mediante enlace" },
+    { value: "unlisted", label: "Solo con enlace", detail: "Acceso mediante enlace" },
     { value: "public", label: "Público", detail: "Visible en Mira y aprende" },
   ];
 

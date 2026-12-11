@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
@@ -14,7 +15,6 @@ import {
   Library,
   MessageCircle,
   Pencil,
-  Plus,
   RefreshCw,
   Search,
   SlidersHorizontal,
@@ -76,7 +76,7 @@ const FILTERS: { id: ContentFilter; label: string }[] = [
 function statusLabel(item: CreatorContentRow) {
   switch (item.publication_status) {
     case "published":
-      return item.visibility === "unlisted" ? "No listado" : item.visibility === "private" ? "Privado" : "Público";
+      return item.visibility === "unlisted" ? "Solo con enlace" : item.visibility === "private" ? "Privado" : "Público";
     case "private": return "Privado";
     case "scheduled": return "Programado";
     case "pending_review": return "En revisión";
@@ -707,8 +707,8 @@ export default function CreatorStudioHome() {
             </div>
             <div className="flex flex-wrap items-center gap-2">
               <CreatorChispasUploader onCreated={() => { void loadContents(); }} />
-              <button type="button" onClick={() => openCreator("course")} className="inline-flex min-h-9 items-center gap-2 rounded-full bg-[#f1f3f1] px-3.5 text-xs font-bold text-[#202421] transition-colors hover:bg-white">
-                <Plus className="h-4 w-4" /> Crear curso
+              <button type="button" onClick={() => openCreator("course")} className="inline-flex min-h-9 items-center gap-2 rounded-full border border-[#7145a5] bg-[#542b83] px-3.5 text-xs font-bold text-white transition-colors hover:bg-[#66369b]">
+                <Image src="/images/branding/peakscore-navbar-logo.png" alt="" width={19} height={19} unoptimized className="size-[19px] object-contain" /> Añadir curso
               </button>
             </div>
           </header>
@@ -839,8 +839,8 @@ export default function CreatorStudioHome() {
                     <button type="button" onClick={clearFilters} className="mt-3 text-xs font-semibold text-[#a8cdb1] hover:text-white">Limpiar filtros</button>
                   ) : (
                     <div className="mt-4 flex flex-wrap justify-center gap-2">
-                      <button type="button" onClick={() => openCreator("course")} className="inline-flex h-9 items-center gap-2 rounded-full bg-[#f1f3f1] px-4 text-xs font-bold text-[#202421] hover:bg-white">
-                        <Clapperboard className="h-3.5 w-3.5" /> Crear curso
+                      <button type="button" onClick={() => openCreator("course")} className="inline-flex h-9 items-center gap-2 rounded-full border border-[#7145a5] bg-[#542b83] px-4 text-xs font-bold text-white transition hover:bg-[#66369b]">
+                        <Image src="/images/branding/peakscore-navbar-logo.png" alt="" width={18} height={18} unoptimized className="size-[18px] object-contain" /> Añadir curso
                       </button>
                     </div>
                   )}

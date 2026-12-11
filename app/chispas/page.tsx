@@ -54,7 +54,12 @@ export default async function ChispasPage({
     : "/explorador";
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
-  if (!user) redirect("/login?next=" + encodeURIComponent(requestedVideoId ? "/chispas?video=" + requestedVideoId : "/chispas"));
+  if (!user) {
+    const nextPath = requestedVideoId
+      ? "/chispas?video=" + encodeURIComponent(requestedVideoId) + "&returnTo=" + encodeURIComponent(returnTo)
+      : "/chispas?returnTo=" + encodeURIComponent(returnTo);
+    redirect("/login?next=" + encodeURIComponent(nextPath));
+  }
 
   const { data: latestRows, error: feedError } = await supabase
     .from("creator_contents")

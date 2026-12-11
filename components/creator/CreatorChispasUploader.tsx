@@ -1,9 +1,8 @@
 "use client";
 
-import Image from "next/image";
 import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from "react";
 import * as tus from "tus-js-client";
-import { CheckCircle2, ChevronDown, LoaderCircle, Upload, X } from "lucide-react";
+import { CheckCircle2, ChevronDown, LoaderCircle, Plus, Upload, X } from "lucide-react";
 import CreatorUploadProgress from "./CreatorUploadProgress";
 import { supabase } from "@/lib/supabase/browser";
 import {
@@ -473,7 +472,7 @@ export default function CreatorChispasUploader({ onCreated }: { onCreated?: () =
   return (
     <>
       <button type="button" onClick={() => { resetForm(); setOpen(true); }} className="inline-flex min-h-14 items-center gap-2.5 rounded-full border border-[#2e8b4d] bg-[#176b38] px-4 text-xs font-bold text-white transition hover:border-[#46a964] hover:bg-[#208246]">
-        <Image src="/images/creator/video-icon.webp" alt="" width={48} height={48} unoptimized className="size-12 shrink-0 object-contain" />
+        <Plus className="size-5 shrink-0" strokeWidth={2.4} aria-hidden="true" />
         Subir Chispa
       </button>
 

@@ -1,6 +1,5 @@
 "use client";
 
-import Image from "next/image";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
@@ -14,6 +13,7 @@ import {
   LoaderCircle,
   MessageCircle,
   Pencil,
+  Plus,
   Search,
   SlidersHorizontal,
   Trash2,
@@ -437,7 +437,7 @@ export default function CreatorChannelContent({ initialFilter = "all" }: { initi
                     Subir material
                   </button>
                   <button type="button" onClick={() => openCreator("course")} className="inline-flex min-h-14 items-center gap-2.5 rounded-full border border-[#7145a5] bg-[#542b83] px-4 text-xs font-bold text-white transition-colors hover:bg-[#66369b]">
-                    <Image src="/images/creator/video-icon.webp" alt="" width={48} height={48} unoptimized className="size-12 shrink-0 object-contain" />
+                    <Plus className="size-5 shrink-0" strokeWidth={2.4} aria-hidden="true" />
                     Añadir curso
                   </button>
                 </div>
@@ -601,7 +601,7 @@ export default function CreatorChannelContent({ initialFilter = "all" }: { initi
                     ) : (
                       <div className="mt-4 flex flex-wrap justify-center gap-2">
                         <button type="button" onClick={() => openCreator("course")} className="inline-flex min-h-14 items-center gap-2.5 rounded-full border border-[#7145a5] bg-[#542b83] px-4 text-xs font-bold text-white transition hover:bg-[#66369b]">
-                          <Image src="/images/creator/video-icon.webp" alt="" width={48} height={48} unoptimized className="size-12 shrink-0 object-contain" /> Añadir curso
+                          <Plus className="size-5 shrink-0" strokeWidth={2.4} aria-hidden="true" /> Añadir curso
                         </button>
                         <button type="button" onClick={() => openCreator("material")} className="inline-flex min-h-14 items-center gap-2 rounded-full border border-[#414743] px-4 text-xs font-semibold text-white hover:bg-[#202421]">
                           <FileText className="h-3.5 w-3.5" /> Subir material

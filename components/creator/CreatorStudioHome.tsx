@@ -1,6 +1,5 @@
 "use client";
 
-import Image from "next/image";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
@@ -14,6 +13,7 @@ import {
   Library,
   MessageCircle,
   Pencil,
+  Plus,
   RefreshCw,
   Search,
   SlidersHorizontal,
@@ -707,7 +707,7 @@ export default function CreatorStudioHome() {
             <div className="flex flex-wrap items-center gap-2">
               <CreatorChispasUploader onCreated={() => { void loadContents(); }} />
               <button type="button" onClick={() => openCreator("course")} className="inline-flex min-h-14 items-center gap-2.5 rounded-full border border-[#7145a5] bg-[#542b83] px-3.5 text-xs font-bold text-white transition-colors hover:bg-[#66369b]">
-                <Image src="/images/creator/video-icon.webp" alt="" width={48} height={48} unoptimized className="size-12 shrink-0 object-contain" /> Añadir curso
+                <Plus className="size-5 shrink-0" strokeWidth={2.4} aria-hidden="true" /> Añadir curso
               </button>
             </div>
           </header>
@@ -839,7 +839,7 @@ export default function CreatorStudioHome() {
                   ) : (
                     <div className="mt-4 flex flex-wrap justify-center gap-2">
                       <button type="button" onClick={() => openCreator("course")} className="inline-flex min-h-14 items-center gap-2.5 rounded-full border border-[#7145a5] bg-[#542b83] px-4 text-xs font-bold text-white transition hover:bg-[#66369b]">
-                        <Image src="/images/creator/video-icon.webp" alt="" width={48} height={48} unoptimized className="size-12 shrink-0 object-contain" /> Añadir curso
+                        <Plus className="size-5 shrink-0" strokeWidth={2.4} aria-hidden="true" /> Añadir curso
                       </button>
                     </div>
                   )}

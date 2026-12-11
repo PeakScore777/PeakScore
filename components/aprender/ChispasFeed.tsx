@@ -1273,7 +1273,7 @@ export default function ChispasFeed({
           return (
             <section key={item.id} data-chispa-index={index} className="relative flex h-[calc(100dvh-76px)] min-h-[500px] snap-start snap-always items-center justify-center px-3 py-3 sm:px-5">
               <div className="relative mx-auto grid h-full max-h-[880px] w-full max-w-[1360px] grid-cols-[minmax(0,1fr)_54px] items-center gap-2 lg:grid-cols-[minmax(190px,250px)_minmax(0,1fr)_84px] lg:gap-7">
-                <aside className="hidden h-[70%] min-h-0 flex-col justify-center gap-5 pr-2 lg:col-start-1 lg:flex lg:translate-x-[210px] lg:translate-y-[208px]">
+                <aside className="hidden h-[70%] min-h-0 flex-col justify-center gap-5 pr-2 lg:col-start-1 lg:flex lg:translate-x-[260px] lg:translate-y-[248px]">
                   <Link href={"/canal/" + encodeURIComponent(item.ownerId)} className="flex min-w-0 items-center gap-3 rounded-xl outline-none transition-opacity hover:opacity-80 focus-visible:ring-2 focus-visible:ring-white/50">
                     <Image src={item.avatarUrl} alt="" width={48} height={48} unoptimized className="size-12 shrink-0 rounded-full border border-white/15 object-cover"/>
                     <span className="min-w-0">

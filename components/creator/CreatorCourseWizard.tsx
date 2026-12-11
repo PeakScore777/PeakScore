@@ -6,7 +6,7 @@ import * as tus from "tus-js-client";
 import { useEffect, useMemo, useState, useRef, type ChangeEvent, type CSSProperties } from "react";
 import { supabase } from "@/lib/supabase/browser";
 import { createBlurredPremiumThumbnail } from "@/lib/creator/premium-thumbnail";
-import CreatorPdfThumbnail from "./CreatorPdfThumbnail";
+import CreatorPdfThumbnail, { createCreatorPdfPagePreviewFile } from "./CreatorPdfThumbnail";
 import { ModularCubeLoader } from "@/components/loading-ui/modular-cube-loader";
 import { compressCreatorVideo, CREATOR_VIDEO_LIMIT_BYTES, CREATOR_VIDEO_SOURCE_LIMIT_BYTES } from "@/lib/creator/compress-video";
 import {
@@ -1332,6 +1332,29 @@ export default function CreatorCourseWizard({
         }
         setUploadStage("Preparando vista previa Premium");
         const blurredPreview = await createBlurredPremiumThumbnail(thumbnailToUpload);
+        const previewPath = [userId, contentId, "premium-preview", crypto.randomUUID() + ".webp"].join("/");
+        const { error: previewUploadError } = await supabase.storage
+          .from("creator-public-thumbnails")
+          .upload(previewPath, blurredPreview, {
+            contentType: "image/webp",
+            cacheControl: "31536000",
+            upsert: false,
+          });
+        if (previewUploadError) throw previewUploadError;
+        const { error: previewPathError } = await supabase.rpc("set_creator_premium_preview_path", {
+          p_content_id: contentId,
+          p_preview_path: previewPath,
+        });
+        if (previewPathError) throw previewPathError;
+      }
+
+      if (access === "premium" && contentType === "material" && selectedFile.type === "application/pdf") {
+        setUploadStage("Preparando vista previa Premium del PDF");
+        const pagePreview = await createCreatorPdfPagePreviewFile(selectedFile);
+        if (!pagePreview) {
+          throw new Error("No pudimos generar la vista previa del PDF Premium. Inténtalo nuevamente.");
+        }
+        const blurredPreview = await createBlurredPremiumThumbnail(pagePreview);
         const previewPath = [userId, contentId, "premium-preview", crypto.randomUUID() + ".webp"].join("/");
         const { error: previewUploadError } = await supabase.storage
           .from("creator-public-thumbnails")

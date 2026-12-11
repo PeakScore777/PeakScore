@@ -44,8 +44,8 @@ export default async function ExplorerCreatorContentPage({
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) redirect("/login");
 
-  // First read only the access metadata. Premium courses branch to a safe
-  // preview and never fetch their title, description, chapters, or playback URLs.
+  // First read only access metadata. Premium content branches to a safe
+  // gate and never fetches source files, chapters, or playback URLs.
   const { data: contentAccess, error: contentAccessError } = await supabase
     .from("creator_contents")
     .select("id,owner_id,content_type,publication_status,access_type,visibility")
@@ -56,7 +56,7 @@ export default async function ExplorerCreatorContentPage({
 
   if (contentAccess.access_type === "premium") {
     if (
-      contentAccess.content_type !== "course"
+      !["course", "material"].includes(contentAccess.content_type)
       || contentAccess.publication_status !== "published"
       || (contentAccess.visibility !== "public" && contentAccess.visibility !== "unlisted")
     ) {
@@ -65,7 +65,7 @@ export default async function ExplorerCreatorContentPage({
 
     const { data: premiumDetails, error: premiumDetailsError } = await supabase
       .from("creator_contents")
-      .select("id,owner_id,subject,creator_name,premium_preview_path")
+      .select("id,owner_id,title,subject,content_type,material_type,creator_name,premium_preview_path")
       .eq("id", contentAccess.id)
       .maybeSingle();
 
@@ -141,6 +141,8 @@ export default async function ExplorerCreatorContentPage({
     return (
       <PremiumCreatorContentGate
         contentId={premiumDetails.id}
+        contentType={premiumDetails.content_type === "material" ? "material" : "course"}
+        contentTitle={premiumDetails.content_type === "material" ? premiumDetails.title : null}
         creatorId={premiumDetails.owner_id}
         creatorName={premiumDetails.creator_name || "Profesor PeakScore"}
         creatorAvatarUrl={creatorAvatarUrl}

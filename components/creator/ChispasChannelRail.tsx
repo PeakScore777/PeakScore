@@ -3,7 +3,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ChevronRight } from "lucide-react";
+import { ChevronRight, Play } from "lucide-react";
 import { supabase } from "@/lib/supabase/browser";
 
 type ChispaCard = {
@@ -150,7 +150,7 @@ export default function ChispasChannelRail({ creatorId }: { creatorId: string | 
               <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/10 to-transparent" />
               <span className="absolute inset-0 flex items-center justify-center opacity-0 transition-opacity duration-200 group-hover:opacity-100">
                 <span className="flex size-10 items-center justify-center rounded-full bg-black/70 text-white backdrop-blur">
-                  <ChevronRight className="ml-0.5 size-4 rotate-0 fill-white" />
+                  <Play className="ml-0.5 size-4 fill-white" />
                 </span>
               </span>
               <span className="absolute inset-x-3 bottom-3 line-clamp-3 text-xs font-bold leading-4 text-white">

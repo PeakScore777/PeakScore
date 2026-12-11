@@ -149,6 +149,21 @@ export default async function AdminPage() {
               </div>
             </Link>
 
+            {/* AUDITORÍA DE DERECHOS DE VIDEO */}
+            <Link
+              href="/dashboard/admin/creator-video-audit"
+              className="group rounded-2xl border border-cyan-300/20 bg-slate-950 p-6 text-left shadow-sm transition hover:-translate-y-1 hover:border-cyan-300/40 hover:shadow-[0_18px_45px_rgba(34,211,238,.10)]"
+            >
+              <div className="mb-5 flex h-12 w-12 items-center justify-center rounded-xl border border-cyan-300/20 bg-cyan-300/10 text-cyan-200">
+                <ShieldCheck size={24} />
+              </div>
+              <h3 className="text-lg font-bold text-white">Auditoría de videos</h3>
+              <p className="mt-2 text-sm leading-6 text-slate-400">
+                Revisa manualmente la música, el audio, las imágenes y los fragmentos de Chispas y cursos gratuitos o Premium ya publicados.
+              </p>
+              <div className="mt-5 text-sm font-semibold text-cyan-200">Abrir auditoría →</div>
+            </Link>
+
             {/* PROFESORES PEAKSCORE */}
             <Link
               href="/dashboard/admin/community-professors"

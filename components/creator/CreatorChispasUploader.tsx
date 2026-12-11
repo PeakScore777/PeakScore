@@ -170,6 +170,7 @@ export default function CreatorChispasUploader({ onCreated }: { onCreated?: () =
   const [draftCreated, setDraftCreated] = useState(false);
   const [busy, setBusy] = useState(false);
   const [preparingFile, setPreparingFile] = useState(false);
+  const [rightsConfirmed, setRightsConfirmed] = useState(false);
   const [posterFile, setPosterFile] = useState<File | null>(null);
   const [posterPreviewUrl, setPosterPreviewUrl] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -228,6 +229,7 @@ export default function CreatorChispasUploader({ onCreated }: { onCreated?: () =
     setPosterPreviewUrl(null);
     setPosterFile(null);
     setPreparingFile(false);
+    setRightsConfirmed(false);
     setFile(null);
     setTitle("");
     setDescription("");
@@ -390,6 +392,10 @@ export default function CreatorChispasUploader({ onCreated }: { onCreated?: () =
       setError("La descripción debe tener al menos 3 caracteres.");
       return;
     }
+    if (!rightsConfirmed) {
+      setError("Confirma que tienes los derechos o permisos de todo el video, incluida la música y las imágenes.");
+      return;
+    }
     busyRef.current = true;
     setBusy(true);
     setError("");
@@ -400,6 +406,16 @@ export default function CreatorChispasUploader({ onCreated }: { onCreated?: () =
       const user = sessionData.session?.user;
       const accessToken = sessionData.session?.access_token;
       if (sessionError || !user || !accessToken) throw new Error("Tu sesión no está disponible. Inicia sesión nuevamente.");
+
+      const { data: quota, error: quotaError } = await supabase.rpc("get_creator_video_daily_quota", {
+        p_scope: "chispas",
+        p_quota_date: null,
+      });
+      if (quotaError) throw quotaError;
+      if (Number((quota as { remaining?: number } | null)?.remaining ?? 0) <= 0) {
+        throw new Error("Ya publicaste tus 2 Chispas de hoy. Podrás subir otras 2 mañana.");
+      }
+
       if (!pendingContentIdRef.current) {
         setStage("Validando el video vertical");
         await inspectVerticalVideo(file);
@@ -495,18 +511,21 @@ export default function CreatorChispasUploader({ onCreated }: { onCreated?: () =
       }
 
 
-      setStage("Enviando a revisión");
+      setStage("Publicando Chispa");
       const { error: submitError } = await supabase.rpc("submit_creator_short_video", {
         p_content_id: pendingContentIdRef.current,
       });
       if (submitError) throw submitError;
       setProgress(100);
-      setStage("En revisión");
+      setStage("Publicada");
       setSuccess(true);
       completed = true;
       onCreated?.();
     } catch (submitError) {
-      setError(submitError instanceof Error ? submitError.message : "No se pudo publicar la Chispa.");
+      const message = submitError instanceof Error ? submitError.message : "No se pudo publicar la Chispa.";
+      setError(message.includes("creator_daily_video_limit_reached")
+        ? "Ya publicaste tus 2 Chispas de hoy. Podrás subir otras 2 mañana."
+        : message);
       setStage("Puedes reintentar; la subida reanudable conserva el progreso.");
     } finally {
       if (completed && preparedFilesRef.current) {
@@ -535,8 +554,8 @@ export default function CreatorChispasUploader({ onCreated }: { onCreated?: () =
             {success ? (
               <div className="px-6 py-10 text-center">
                 <CheckCircle2 className="mx-auto size-12 text-emerald-400"/>
-                <h3 className="mt-4 text-xl font-black">Tu Chispa está en revisión</h3>
-                <p className="mx-auto mt-2 max-w-md text-sm leading-6 text-white/60">La publicación quedó privada mientras se revisa. Cuando sea aprobada, aparecerá en Chispas para los estudiantes.</p>
+                <h3 className="mt-4 text-xl font-black">Tu Chispa ya está publicada</h3>
+                <p className="mx-auto mt-2 max-w-md text-sm leading-6 text-white/60">Ya aparece en Chispas. El equipo de PeakScore hará una comprobación humana posterior de los derechos de música, audio e imágenes. Si se detecta material sin autorización, podremos retirarlo.</p>
                 <button type="button" onClick={() => { setOpen(false); resetForm(); }} className="mt-6 rounded-full bg-white px-6 py-2.5 text-sm font-bold text-black">Listo</button>
               </div>
             ) : (
@@ -608,11 +627,16 @@ export default function CreatorChispasUploader({ onCreated }: { onCreated?: () =
                   </aside>
                 </div>
 
+                <label className="flex cursor-pointer items-start gap-3 rounded-lg border border-white/10 bg-white/[.025] px-3.5 py-3 text-[11px] leading-5 text-white/75">
+                  <input type="checkbox" checked={rightsConfirmed} onChange={(event) => setRightsConfirmed(event.target.checked)} disabled={busy || draftCreated} className="mt-0.5 size-4 shrink-0 accent-white"/>
+                  <span>Confirmo que tengo los derechos o permisos necesarios para todo el video, incluida la música, el audio, las imágenes y los fragmentos de terceros.</span>
+                </label>
+                <p className="text-[10px] leading-5 text-white/40">Máximo 2 Chispas al día por cuenta. La publicación es inmediata y la comprobación de derechos se realiza después.</p>
                 {error && <p role="alert" aria-live="polite" className="rounded-lg border border-white/10 bg-[#141414] px-3.5 py-2.5 text-[11px] leading-5 text-white/75">{error}</p>}
                 {busy && <CreatorUploadProgress progress={progress} stage={stage} fileName={file?.name} tone="green"/>}
                 <footer className="flex flex-wrap justify-end gap-2 border-t border-white/10 pt-4">
                   <button type="button" disabled={busy||draftCreated} onClick={()=>setOpen(false)} className="h-10 rounded-full border border-white/20 px-5 text-xs font-semibold text-white/70 hover:bg-white/5 disabled:opacity-40">Cancelar</button>
-                  <button type="submit" disabled={busy||preparingFile||!file||title.trim().length<3||description.trim().length<3} className="inline-flex h-10 items-center gap-2 rounded-full bg-white px-6 text-xs font-black text-black transition hover:bg-white/90 disabled:cursor-not-allowed disabled:opacity-40">{busy?<LoaderCircle className="size-4 animate-spin"/>:<Upload className="size-4"/>}{busy?"Subiendo...":draftCreated?"Reintentar subida":"Enviar a revisión"}</button>
+                  <button type="submit" disabled={busy||preparingFile||!file||!rightsConfirmed||title.trim().length<3||description.trim().length<3} className="inline-flex h-10 items-center gap-2 rounded-full bg-white px-6 text-xs font-black text-black transition hover:bg-white/90 disabled:cursor-not-allowed disabled:opacity-40">{busy?<LoaderCircle className="size-4 animate-spin"/>:<Upload className="size-4"/>}{busy?"Subiendo...":draftCreated?"Reintentar subida":"Publicar Chispa"}</button>
                 </footer>
               </form>
             )}

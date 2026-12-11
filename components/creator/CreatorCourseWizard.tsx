@@ -1233,6 +1233,17 @@ export default function CreatorCourseWizard({
       if (contentType === "course" && !videoFile) {
         throw new Error("Selecciona el video principal del curso antes de publicar.");
       }
+      if (contentType === "course" && !isPremiumDraft) {
+        const quotaDate = access === "free" && publicationTiming === "scheduled" ? scheduledDate : null;
+        const { data: quota, error: quotaError } = await supabase.rpc("get_creator_video_daily_quota", {
+          p_scope: "course_video",
+          p_quota_date: quotaDate,
+        });
+        if (quotaError) throw quotaError;
+        if (Number((quota as { remaining?: number } | null)?.remaining ?? 0) <= 0) {
+          throw new Error("Ya alcanzaste las 2 publicaciones de video de ese día. Los videos gratuitos y Premium comparten el límite.");
+        }
+      }
       contentId = crypto.randomUUID();
 
       const { error: contentError } = await supabase.from("creator_contents").insert({
@@ -1424,7 +1435,10 @@ export default function CreatorCourseWizard({
       setUploadStage("Contenido verificado");
       if (shouldCloseAfterPublish && modalMode) onClose?.();
     } catch (error) {
-      const message = error instanceof Error ? error.message : "No se pudo completar la publicación.";
+      const rawMessage = error instanceof Error ? error.message : "No se pudo completar la publicación.";
+      const message = rawMessage.includes("creator_daily_video_limit_reached")
+        ? "Ya alcanzaste las 2 publicaciones de video de ese día. Los videos gratuitos y Premium comparten el límite."
+        : rawMessage;
       setSubmitError(message);
       if (contentId) {
         setSubmitMessage("El borrador quedó guardado si se alcanzó a crear. Revisa el estado antes de volver a publicar para evitar duplicados.");
@@ -1681,7 +1695,9 @@ export default function CreatorCourseWizard({
             </label>
 
             <p className="text-[11px] leading-5 text-[#777]">
-              {documentMode ? "Esta revisión no garantiza que el documento esté libre de errores o de reclamaciones posteriores." : "Recuerda: Estos resultados de las verificaciones no son definitivos. Más adelante pueden presentarse problemas que afecten a tu video."}
+              {documentMode
+                ? "Esta revisión no garantiza que el documento esté libre de errores o de reclamaciones posteriores."
+                : "Los videos tienen un límite de 2 publicaciones al día por cuenta; Free y Premium comparten el mismo cupo. La comprobación humana de derechos ocurre después de publicar."}
             </p>
             </div>
             {documentMode && (

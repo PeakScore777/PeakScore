@@ -695,6 +695,7 @@ test("al confirmar una publicación Gratis o Premium se cierra el asistente sin 
   assert.ok(closeCall > publishedBranch);
   assert.ok(!wizard.includes("showPublishedToast"));
   assert.ok(!wizard.includes("setShowPublishedToast"));
-  assert.ok(!publishedBranch.includes("setSubmitMessage("));
+  const publishedBranchText = submitFlow.slice(publishedBranch, closeCall);
+  assert.ok(!publishedBranchText.includes("setSubmitMessage("));
   assert.ok(wizard.includes('if (access === "free" && visibility === "unlisted")'));
 });

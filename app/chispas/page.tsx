@@ -21,12 +21,14 @@ type AssetRow = {
 };
 
 type EngagementRow = {
+  content_id: string;
   like_count: number | string | null;
   dislike_count: number | string | null;
   viewer_reaction: "like" | "dislike" | null;
   follower_count: number | string | null;
   is_following: boolean | null;
   view_count: number | string | null;
+  comment_count: number | string | null;
 };
 
 type CreatorProfileRow = {
@@ -90,7 +92,7 @@ export default async function ChispasPage({
     { data: assets, error: assetsError },
     { data: profiles },
     { data: savedRows },
-    engagementRows,
+    { data: engagementRows, error: engagementError },
   ] = await Promise.all([
     supabase
       .from("creator_content_assets")
@@ -108,18 +110,11 @@ export default async function ChispasPage({
       .select("content_id")
       .eq("user_id", user.id)
       .in("content_id", ids),
-    Promise.all(rows.map(async (item) => {
-      const { data, error } = await supabase.rpc("get_creator_content_engagement", { p_content_id: item.id });
-      if (error) {
-        console.warn("[Chispas] Could not load engagement for a video.", { id: item.id, error });
-        return [item.id, null] as const;
-      }
-      const value = Array.isArray(data) ? data[0] : data;
-      return [item.id, (value ?? null) as EngagementRow | null] as const;
-    })),
+    supabase.rpc("get_creator_chispas_engagement", { p_content_ids: ids }),
   ]);
 
   if (assetsError) console.warn("[Chispas] Could not load public short-video assets.", assetsError);
+  if (engagementError) console.warn("[Chispas] Could not load aggregated engagement.", engagementError);
 
   const pathByContent = new Map<string, { video?: string; thumbnail?: string }>();
   for (const asset of (assets ?? []) as AssetRow[]) {
@@ -142,20 +137,9 @@ export default async function ChispasPage({
   });
 
   const profileById = new Map(((profiles ?? []) as CreatorProfileRow[]).map((profile) => [profile.user_id, profile]));
-  const engagementById = new Map(engagementRows);
-  const commentCountRows = await Promise.all(rows.map(async (item) => {
-    const { count, error } = await supabase
-      .from("creator_content_comments")
-      .select("id", { count: "exact", head: true })
-      .eq("content_id", item.id)
-      .eq("is_hidden", false);
-    if (error) {
-      console.warn("[Chispas] Could not count comments.", { contentId: item.id, error });
-      return [item.id, 0] as const;
-    }
-    return [item.id, Math.max(0, Number(count ?? 0))] as const;
-  }));
-  const commentCountById = new Map(commentCountRows);
+  const engagementById = new Map(
+    ((engagementRows ?? []) as EngagementRow[]).map((row) => [row.content_id, row]),
+  );
   const savedIds = new Set((savedRows ?? []).map((row) => row.content_id));
 
   const items: ChispaFeedItem[] = rows.flatMap((item) => {
@@ -185,7 +169,7 @@ export default async function ChispasPage({
       reaction: engagement?.viewer_reaction ?? null,
       following: Boolean(engagement?.is_following),
       saved: savedIds.has(item.id),
-      commentCount: commentCountById.get(item.id) ?? 0,
+      commentCount: Math.max(0, Number(engagement?.comment_count ?? 0)),
       isOwnContent: item.owner_id === user.id,
     }];
   });

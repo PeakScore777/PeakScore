@@ -568,7 +568,7 @@ export default function ChispasFeed({
                     ref={(element) => setVideoRef(item.id, element)}
                     src={item.videoUrl}
                     poster={item.thumbnailUrl ?? undefined}
-                    preload={active ? "auto" : "none"}
+                    preload={active ? "auto" : index === activeIndex + 1 ? "metadata" : "none"}
                     autoPlay={active && !paused}
                     loop
                     playsInline

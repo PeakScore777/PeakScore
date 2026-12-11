@@ -24,6 +24,7 @@ export default function CreatorStudioFrame({ children }: Props) {
           onClose={() => {
             setCreateType(null);
             window.dispatchEvent(new Event("peakscore:creator-materials-refresh"));
+            window.dispatchEvent(new Event("peakscore:creator-content-refresh"));
           }}
         />
       )}

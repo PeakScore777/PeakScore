@@ -254,6 +254,42 @@ function ChispaSendCommentButton({
   );
 }
 
+
+/* From Uiverse.io by Mayurwaghgpr - https://uiverse.io/Mayurwaghgpr/foolish-liger-76
+ * MIT License, Copyright (c) Mayurwaghgpr (mayur wagh)
+ */
+const CHISPA_QUICK_REACTIONS = [
+  { emoji: "😀", label: "Sonrisa" },
+  { emoji: "🙂", label: "Alegría" },
+  { emoji: "😂", label: "Risa" },
+  { emoji: "🤔", label: "Pensando" },
+  { emoji: "👏", label: "Aplausos" },
+  { emoji: "❤️", label: "Corazón" },
+  { emoji: "👍", label: "Me gusta" },
+  { emoji: "🎉", label: "Celebración" },
+] as const;
+
+function QuickReactionButtons({ onSelect }: { onSelect: (emoji: string) => void }) {
+  return (
+    <>
+      {CHISPA_QUICK_REACTIONS.map(({ emoji, label }) => (
+        <button
+          key={emoji}
+          type="button"
+          onPointerDown={(event) => event.preventDefault()}
+          onClick={() => onSelect(emoji)}
+          aria-label={"Insertar " + label}
+          title={label}
+          data-label={label}
+          className="ps-chispa-comment-emoji-choice"
+        >
+          <span aria-hidden="true">{emoji}</span>
+        </button>
+      ))}
+    </>
+  );
+}
+
 export default function CreatorContentComments({
   contentId,
   creatorId,
@@ -305,6 +341,7 @@ export default function CreatorContentComments({
   const sentResetTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const replySentResetTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const emojiPickerRef = useRef<HTMLDivElement>(null);
+  const replyEmojiPickerRef = useRef<HTMLDivElement>(null);
   const reactionStatsRef = useRef<Map<string, CommentReactionStats>>(new Map());
   const reactionQueuesRef = useRef<Map<string, Promise<void>>>(new Map());
   const reactionRevisionsRef = useRef<Map<string, number>>(new Map());
@@ -535,11 +572,12 @@ export default function CreatorContentComments({
     function handleOutsidePointer(event: PointerEvent) {
       const target = event.target as Node;
       if (emojiPickerOpen && !emojiPickerRef.current?.contains(target)) setEmojiPickerOpen(false);
+      if (replyEmojiPickerOpen && !replyEmojiPickerRef.current?.contains(target)) setReplyEmojiPickerOpen(false);
       if (openMenuId && !menuRef.current?.contains(target)) setOpenMenuId(null);
     }
     document.addEventListener("pointerdown", handleOutsidePointer);
     return () => document.removeEventListener("pointerdown", handleOutsidePointer);
-  }, [emojiPickerOpen, openMenuId]);
+  }, [emojiPickerOpen, replyEmojiPickerOpen, openMenuId]);
 
   const childrenByParent = useMemo(() => {
     const grouped = new Map<string, CommentRow[]>();
@@ -876,19 +914,19 @@ export default function CreatorContentComments({
                       <div className={"creator-comment-options-menu absolute right-0 top-8 z-[100] min-w-[184px] max-w-[calc(100vw-2rem)] overflow-hidden rounded-xl border p-1 shadow-[0_12px_32px_rgba(0,0,0,.5)] " + (theme === "dark" ? "border-white/10 bg-[#202020]" : "border-[#dedede] bg-white")}>
                         {canEdit && (
                           <button type="button" onClick={() => { setEditingId(comment.id); setEditingBody(comment.body); setEditEmojiOpen(false); setOpenMenuId(null); }}
-                            className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-xs font-medium text-[#333] hover:bg-[#f1f1f1]">
+                            className="creator-comment-menu-item flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-xs font-medium text-[#333] hover:bg-[#f1f1f1]">
                             <Pencil className="h-3.5 w-3.5" /> <span className="creator-comment-menu-label">Editar</span>
                           </button>
                         )}
                         {canManage && !comment.parent_id && (
                           <button type="button" onClick={() => void pinComment(comment)}
-                            className="flex w-full items-center gap-2 rounded-lg px-3 py-2.5 text-left text-xs font-medium text-[#333] hover:bg-[#f1f1f1]">
+                            className="creator-comment-menu-item flex w-full items-center gap-2 rounded-lg px-3 py-2.5 text-left text-xs font-medium text-[#333] hover:bg-[#f1f1f1]">
                             {comment.is_pinned ? <PinOff className="h-3.5 w-3.5" /> : <Pin className="h-3.5 w-3.5" />}
                             {<span className="creator-comment-menu-label">{comment.is_pinned ? "Quitar fijado" : "Fijar comentario"}</span>}
                           </button>
                         )}
                         <button type="button" onClick={() => void deleteComment(comment)}
-                          className={"creator-comment-delete-option flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-xs font-semibold " + (theme === "dark" ? "text-[#ff9aa2]" : "text-[#a23d3d] hover:bg-[#fff1f1]")}>
+                          className={"creator-comment-menu-item creator-comment-delete-option flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-xs font-semibold " + (theme === "dark" ? "text-[#ff9aa2]" : "text-[#a23d3d] hover:bg-[#fff1f1]")}>
                           <Trash2 className="h-3.5 w-3.5" /> <span className="creator-comment-menu-label">{canEdit ? "Eliminar" : "Eliminar del vídeo"}</span>
                         </button>
                       </div>
@@ -964,13 +1002,8 @@ export default function CreatorContentComments({
                     </div>
                     <div className="relative flex items-center gap-1.5">
                       {editEmojiOpen && (
-                        <div className="absolute bottom-full right-0 z-30 mb-2 flex items-center gap-1 rounded-xl border border-[#dedede] bg-white p-2 shadow-[0_8px_28px_rgba(0,0,0,.13)]">
-                          {["😀", "🙂", "😂", "🤔", "👏", "❤️", "👍", "🎉"].map((emoji) => (
-                            <button key={emoji} type="button" onClick={() => appendEditEmoji(emoji)} aria-label={"Insertar " + emoji}
-                              className="flex size-8 items-center justify-center rounded-lg text-lg transition-colors hover:bg-[#f0f0f0]">
-                              {emoji}
-                            </button>
-                          ))}
+                        <div className="ps-chispa-comment-emoji-popover absolute bottom-full right-0 z-30 mb-2" data-theme={theme}>
+                          {<QuickReactionButtons onSelect={appendEditEmoji} />}
                         </div>
                       )}
                       <button type="button" onClick={() => setEditEmojiOpen((open) => !open)} aria-label="Insertar emoji en el comentario"
@@ -1096,13 +1129,10 @@ export default function CreatorContentComments({
                     onSubmit={(event) => { event.preventDefault(); void submitReply(comment.id); }}
                   >
                     {avatarFor(userId, "Tu perfil", "size-7")}
-                    <div className="ps-chispa-reply-input-shell relative flex h-11 min-w-0 flex-1 items-center">
+                    <div ref={replyEmojiPickerRef} className="ps-chispa-reply-input-shell relative flex h-11 min-w-0 flex-1 items-center">
                       {replyEmojiPickerOpen && (
-                        <div className="ps-chispa-comment-emoji-popover absolute bottom-full right-0 z-[100] mb-2 flex items-center gap-1 rounded-2xl p-2 shadow-[0_10px_30px_rgba(0,0,0,.45)]">
-                          {["😀", "🙂", "😂", "🤔", "👏", "❤️", "👍", "🎉"].map((emoji) => (
-                            <button key={emoji} type="button" onPointerDown={(event) => event.preventDefault()} onClick={() => insertReplyEmoji(emoji)} aria-label={"Insertar " + emoji}
-                              className="ps-chispa-comment-emoji-choice">{emoji}</button>
-                          ))}
+                        <div className="ps-chispa-comment-emoji-popover absolute bottom-full right-0 z-[100] mb-2" data-theme="dark">
+                          {<QuickReactionButtons onSelect={insertReplyEmoji} />}
                         </div>
                       )}
                       <input
@@ -1197,13 +1227,8 @@ export default function CreatorContentComments({
           <form onSubmit={submitComment} className="ps-chispa-comment-form flex min-w-0 flex-1 items-center gap-2">
             <div className="ps-chispa-comment-input-shell relative flex min-w-0 flex-1 items-center" ref={emojiPickerRef}>
               {emojiPickerOpen && (
-                <div className="ps-chispa-comment-emoji-popover absolute bottom-full right-0 z-30 mb-2 flex items-center gap-1 rounded-2xl p-2 shadow-[0_10px_30px_rgba(0,0,0,.45)]">
-                  {["😀", "🙂", "😂", "🤔", "👏", "❤️", "👍", "🎉"].map((emoji) => (
-                    <button key={emoji} type="button" onClick={() => insertEmoji(emoji)} aria-label={"Insertar " + emoji}
-                      className="ps-chispa-comment-emoji-choice">
-                      {emoji}
-                    </button>
-                  ))}
+                <div className="ps-chispa-comment-emoji-popover absolute bottom-full right-0 z-30 mb-2" data-theme="dark">
+                  {<QuickReactionButtons onSelect={insertEmoji} />}
                 </div>
               )}
               <textarea
@@ -1257,13 +1282,8 @@ export default function CreatorContentComments({
           {composerActive && (
           <div className="relative mt-2 flex min-h-9 items-center justify-end gap-2" ref={emojiPickerRef}>
             {emojiPickerOpen && (
-              <div className="absolute bottom-full right-0 z-20 mb-2 flex items-center gap-1 rounded-xl border border-[#dedede] bg-white p-2 shadow-[0_8px_28px_rgba(0,0,0,.13)]">
-                {["😀", "🙂", "😂", "🤔", "👏", "❤️", "👍", "🎉"].map((emoji) => (
-                  <button key={emoji} type="button" onClick={() => insertEmoji(emoji)} aria-label={"Insertar " + emoji}
-                    className="flex size-8 items-center justify-center rounded-lg text-lg transition-colors hover:bg-[#f0f0f0]">
-                    {emoji}
-                  </button>
-                ))}
+              <div className="ps-chispa-comment-emoji-popover absolute bottom-full right-0 z-30 mb-2" data-theme="light">
+                {<QuickReactionButtons onSelect={insertEmoji} />}
               </div>
             )}
             <button type="button" onClick={() => setEmojiPickerOpen((open) => !open)} aria-expanded={emojiPickerOpen}
@@ -1431,9 +1451,14 @@ export default function CreatorContentComments({
         }
         .creator-comments-panel-dark .creator-comment-options-menu button {
           color: #f0f0f0 !important;
+          background: transparent !important;
+          transform: none !important;
+          transition: background-color .18s ease, color .18s ease;
         }
-        .creator-comments-panel-dark .creator-comment-options-menu button:hover {
-          background: #303030 !important;
+        .creator-comments-panel-dark .creator-comment-options-menu .creator-comment-menu-item:hover,
+        .creator-comments-panel-dark .creator-comment-options-menu .creator-comment-menu-item:focus-visible {
+          background: #2b3034 !important;
+          color: #ffffff !important;
         }
         .creator-comments-panel-dark .creator-comment-options-menu button:last-child {
           color: #ff9a9a !important;
@@ -1652,10 +1677,11 @@ export default function CreatorContentComments({
           min-width: 0;
           min-height: 44px;
           border: 1px solid #3a3a3a;
-          border-radius: 999px;
+          border-radius: 22px;
           background: #222222;
           display: flex;
-          align-items: center;
+          align-items: stretch;
+          position: relative;
           transition: border-color .18s ease, background .18s ease;
         }
         .ps-chispa-comment-input-shell:focus-within {
@@ -1671,11 +1697,11 @@ export default function CreatorContentComments({
           width: 100%;
           resize: none;
           overflow-y: auto;
-          padding: 11px 44px 10px 15px;
+          padding: 11px 52px 10px 15px;
           border: 0 !important;
           outline: 0 !important;
           box-shadow: none !important;
-          border-radius: 999px;
+          border-radius: 20px;
           background: transparent !important;
           color: #f4f4f4 !important;
           font-size: 13px;
@@ -1690,9 +1716,10 @@ export default function CreatorContentComments({
         }
         .ps-chispa-comment-emoji-button {
           position: absolute;
-          right: 6px;
-          top: 50%;
-          transform: translateY(-50%);
+          right: 7px;
+          top: auto;
+          bottom: 6px;
+          transform: none;
           display: flex;
           width: 32px;
           height: 32px;
@@ -1711,28 +1738,109 @@ export default function CreatorContentComments({
           color: #ffffff !important;
         }
         .ps-chispa-comment-emoji-button:active {
-          transform: translateY(-50%) scale(.88);
+          transform: scale(.9);
         }
-        .ps-chispa-comment-emoji-popover {
-          border: 1px solid #404040;
-          background: #202020;
+        :global(.ps-chispa-comment-emoji-popover) {
+          position: relative;
+          display: flex !important;
+          align-items: center;
+          justify-content: flex-start;
+          gap: 5px;
+          width: max-content;
+          max-width: min(370px, calc(100vw - 32px));
+          padding: 8px;
+          overflow: visible;
+          isolation: isolate;
+          border: 1px solid #414141 !important;
+          border-radius: 22px;
+          background: #202020 !important;
+          box-shadow: 0 12px 32px rgba(0,0,0,.58);
+          opacity: 1 !important;
+          backdrop-filter: none !important;
         }
-        .ps-chispa-comment-emoji-choice {
-          display: flex;
-          width: 32px;
-          height: 32px;
+        :global(.ps-chispa-comment-emoji-popover[data-theme="light"]) {
+          border-color: #d7d2cd !important;
+          background: #e8e4df !important;
+          box-shadow: 0 10px 28px rgba(0,0,0,.16);
+        }
+        :global(.ps-chispa-comment-emoji-choice) {
+          position: relative;
+          display: inline-flex;
+          flex: 0 0 36px;
+          width: 36px;
+          height: 36px;
           align-items: center;
           justify-content: center;
+          padding: 0;
           border: 0;
-          border-radius: 8px;
-          background: transparent;
+          border-radius: 999px;
+          background: #292929 !important;
           color: #ffffff !important;
-          font-size: 18px;
-          transition: background .15s ease, transform .15s ease;
+          font-size: 20px;
+          line-height: 1;
+          cursor: pointer;
+          transition: background-color .22s ease, transform .28s cubic-bezier(.2,.8,.2,1), box-shadow .22s ease;
         }
-        .ps-chispa-comment-emoji-choice:hover {
-          background: #383838;
-          transform: translateY(-2px);
+        :global(.ps-chispa-comment-emoji-popover[data-theme="light"] .ps-chispa-comment-emoji-choice) {
+          background: #ffffff !important;
+          color: #191818 !important;
+        }
+        :global(.ps-chispa-comment-emoji-choice::before) {
+          content: attr(data-label);
+          position: absolute;
+          left: 50%;
+          bottom: calc(100% + 8px);
+          z-index: 3;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          height: 20px;
+          padding: 0 7px;
+          border-radius: 6px;
+          background: #080808;
+          color: #ffffff;
+          font-size: 10px;
+          font-weight: 650;
+          line-height: 1;
+          white-space: nowrap;
+          opacity: 0;
+          pointer-events: none;
+          transform: translate(-50%, 4px);
+          transition: opacity .16s ease, transform .16s ease;
+        }
+        :global(.ps-chispa-comment-emoji-popover[data-theme="light"] .ps-chispa-comment-emoji-choice::before) {
+          background: #191818;
+          color: #ffffff;
+        }
+        :global(.ps-chispa-comment-emoji-choice:hover),
+        :global(.ps-chispa-comment-emoji-choice:focus-visible) {
+          z-index: 4;
+          background: #3b3b3b !important;
+          box-shadow: 0 5px 12px rgba(0,0,0,.28);
+          transform: translateY(-6px) scale(1.16);
+        }
+        :global(.ps-chispa-comment-emoji-popover[data-theme="light"] .ps-chispa-comment-emoji-choice:hover),
+        :global(.ps-chispa-comment-emoji-popover[data-theme="light"] .ps-chispa-comment-emoji-choice:focus-visible) {
+          background: #ffffff !important;
+        }
+        :global(.ps-chispa-comment-emoji-choice:hover::before),
+        :global(.ps-chispa-comment-emoji-choice:focus-visible::before) {
+          opacity: 1;
+          transform: translate(-50%, 0);
+        }
+        @media (max-width: 420px) {
+          :global(.ps-chispa-comment-emoji-popover) { gap: 3px; padding: 7px; }
+          :global(.ps-chispa-comment-emoji-choice) { flex-basis: 34px; width: 34px; height: 34px; font-size: 19px; }
+        }
+        @media (prefers-reduced-motion: reduce) {
+          :global(.ps-chispa-comment-emoji-choice),
+          :global(.ps-chispa-comment-emoji-choice::before) {
+            transition: none !important;
+          }
+          :global(.ps-chispa-comment-emoji-choice:hover),
+          :global(.ps-chispa-comment-emoji-choice:focus-visible) {
+            transform: none !important;
+          }
         }
 
         .creator-comments-panel-dark > .ps-chispa-comment-composer {
@@ -1747,39 +1855,29 @@ export default function CreatorContentComments({
 
         .creator-comment-menu-label {
           display: inline-block;
-          transform-origin: center;
+          transform: none;
+          transition: color .18s ease;
         }
-        .creator-comment-options-menu button:hover .creator-comment-menu-label,
-        .creator-comment-delete-dialog button:hover .creator-comment-menu-label {
-          animation: creator-comment-menu-jelly 560ms both;
-        }
-        @keyframes creator-comment-menu-jelly {
-          0% { transform: scale(1, 1); }
-          24% { transform: scale(1.18, .82) rotate(-2deg); }
-          42% { transform: scale(.88, 1.14) rotate(1.5deg); }
-          60% { transform: scale(1.08, .94) rotate(-.6deg); }
-          78% { transform: scale(.97, 1.03); }
-          100% { transform: scale(1, 1); }
+        .creator-comment-options-menu .creator-comment-menu-item {
+          transform: none !important;
+          transition: background-color .18s ease, color .18s ease;
         }
         .creator-comments-panel-dark .creator-comment-options-menu .creator-comment-delete-option {
           color: #ff9aa2 !important;
           -webkit-text-fill-color: #ff9aa2 !important;
-          background: rgba(255, 83, 96, .1) !important;
+          background: transparent !important;
         }
         .creator-comments-panel-dark .creator-comment-options-menu .creator-comment-delete-option:hover {
           color: #ffffff !important;
           -webkit-text-fill-color: #ffffff !important;
-          background: rgba(255, 83, 96, .22) !important;
-        }
-        .creator-comment-delete-dialog button:hover .creator-comment-menu-label {
-          animation: creator-comment-menu-jelly 560ms both;
+          background: #2b3034 !important;
         }
 
 
         :global(.ps-chispa-reply-form) { width: 100%; min-width: 0; border: 0 !important; padding: 0 !important; }
         :global(.ps-chispa-reply-input-shell) {
           height: 44px !important; min-height: 44px !important; max-height: 44px !important;
-          border: 1px solid #3a3a3a !important; border-radius: 999px !important;
+          border: 1px solid #3a3a3a !important; border-radius: 22px !important;
           background: #222222 !important; overflow: visible !important; box-shadow: none !important;
           position: relative; z-index: 1;
         }
@@ -1789,13 +1887,15 @@ export default function CreatorContentComments({
         }
         .creator-comments-panel-dark .ps-chispa-comment-emoji-popover {
           z-index: 1000 !important;
-          max-width: min(300px, calc(100vw - 44px));
+          max-width: min(370px, calc(100vw - 32px));
           overflow: visible;
+          background: #202020 !important;
+          opacity: 1 !important;
         }
         :global(.ps-chispa-reply-text-input) {
           display: block; flex: 1 1 auto; width: 100%; min-width: 0;
           height: 42px !important; min-height: 42px !important; max-height: 42px !important;
-          padding: 0 44px 0 15px !important; border: 0 !important; border-radius: 999px !important;
+          padding: 0 52px 0 15px !important; border: 0 !important; border-radius: 20px !important;
           outline: 0 !important; box-shadow: none !important; background: transparent !important;
           color: #f4f4f4 !important; -webkit-text-fill-color: #f4f4f4 !important;
           font: inherit; font-size: 13px; line-height: 42px; white-space: nowrap;

@@ -1999,7 +1999,7 @@ export default function CreatorChannelVideos({
               </>
             )}
 
-            <ChispasChannelRail creatorId={ownerId} />
+            <ChispasChannelRail key={ownerId ?? "no-owner"} creatorId={ownerId} />
 
             {premiumContentLoading ? (
               premiumContentLoadingCount !== null && premiumContentLoadingCount > 0 ? (

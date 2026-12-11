@@ -7,6 +7,7 @@ import { useEffect, useMemo, useState, useRef, type ChangeEvent, type CSSPropert
 import { supabase } from "@/lib/supabase/browser";
 import { createBlurredPremiumThumbnail } from "@/lib/creator/premium-thumbnail";
 import CreatorPdfThumbnail from "./CreatorPdfThumbnail";
+import { ModularCubeLoader } from "@/components/loading-ui/modular-cube-loader";
 import { compressCreatorVideo, CREATOR_VIDEO_LIMIT_BYTES, CREATOR_VIDEO_SOURCE_LIMIT_BYTES } from "@/lib/creator/compress-video";
 import {
   ArrowLeft,
@@ -2255,7 +2256,9 @@ export default function CreatorCourseWizard({
               <div className="creator-upload-scroll min-h-[150px] flex-1 overflow-y-auto bg-[#080808] px-5 py-6 sm:px-7">
                 {isGeneratingFrames ? (
                   <div className="flex min-h-[150px] flex-col items-center justify-center gap-3 text-center">
-                    <LoaderCircle className="h-7 w-7 animate-spin text-[#a8c6e4]" />
+                    <div className="scale-[0.42]">
+                      <ModularCubeLoader />
+                    </div>
                     <p className="text-xs font-medium text-[#c6c6c6]">Preparando tres fotogramas del vídeo...</p>
                   </div>
                 ) : framePickerError ? (

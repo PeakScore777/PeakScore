@@ -662,6 +662,7 @@ test("Premium se publica en el canal del profesor sin revisión y el Explorador 
   assert.ok(!wizard.includes("Pendiente de aprobación"));
   assert.ok(!wizard.includes("Enviar a revisión"));
   assert.ok(wizard.includes("Disponibilidad Premium"));
+  assert.ok(!wizard.includes("Tu contenido se publicará directamente en la sección Premium del canal del profesor."));
   assert.ok(wizard.includes("No aparecerá en el Explorador"));
   assert.ok(wizard.includes("Publicar material Premium"));
   assert.match(wizard, /const submissionVisibility: ContentVisibility = access === "premium"\s*\?\s*\(isPremiumDraft \? "private" : "public"\)/);
@@ -698,4 +699,15 @@ test("al confirmar una publicación Gratis o Premium se cierra el asistente sin 
   const publishedBranchText = submitFlow.slice(publishedBranch, closeCall);
   assert.ok(!publishedBranchText.includes("setSubmitMessage("));
   assert.ok(wizard.includes('if (access === "free" && visibility === "unlisted")'));
+});
+
+
+test("al cerrar el asistente tras publicar se refresca de inmediato el listado del canal y sus secciones de videos", () => {
+  assert.ok(studioFrame.includes('new Event("peakscore:creator-content-refresh")'));
+  assert.ok(manager.includes('window.addEventListener("peakscore:creator-content-refresh", refreshContents)'));
+  assert.ok(manager.includes("void loadContents();"));
+  assert.ok(videos.includes('window.addEventListener("peakscore:creator-content-refresh", refreshChannelContent)'));
+  assert.ok(videos.includes("setChannelContentRefreshKey((value) => value + 1)"));
+  assert.ok(videos.includes("[contentPage, initialOwnerId, channelContentRefreshKey]"));
+  assert.ok(videos.includes("[ownerId, premiumContentPage, managementMode, channelContentRefreshKey]"));
 });

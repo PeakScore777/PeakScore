@@ -615,10 +615,13 @@ export default function ChispasFeed({
           ? { ...item, likes, dislikes, views, reaction, commentCount }
           : item));
         setCommentPanelCount(commentCount);
-      })().finally(() => {
-        if (refreshInFlight === request) refreshInFlight = null;
+      })().catch((refreshError: unknown) => {
+        console.warn("[Chispas] Could not refresh live metrics.", refreshError);
       });
       refreshInFlight = request;
+      void request.finally(() => {
+        if (refreshInFlight === request) refreshInFlight = null;
+      });
       return request;
     };
 

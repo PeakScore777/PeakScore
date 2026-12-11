@@ -210,10 +210,12 @@ export default function CreatorContentComments({
   contentId,
   creatorId,
   initialCount,
+  theme = "light",
 }: {
   contentId: string;
   creatorId: string;
   initialCount: number;
+  theme?: "light" | "dark";
 }) {
   const [comments, setComments] = useState<CommentRow[]>([]);
   const [commentCount, setCommentCount] = useState(initialCount);
@@ -987,7 +989,10 @@ export default function CreatorContentComments({
   }
 
   return (
-    <section className="creator-comments-panel mt-6 min-w-0 bg-transparent text-[#111111] opacity-100">
+    <section
+      data-theme={theme}
+      className={"creator-comments-panel min-w-0 bg-transparent opacity-100 " + (theme === "dark" ? "creator-comments-panel-dark flex h-full min-h-0 flex-col text-white" : "mt-6 text-[#111111]")}
+    >
       <div className="mb-2 flex justify-end">
         <span className="text-[11px] font-semibold tabular-nums text-[#777]">
           <AnimatedNumber value={commentCount} /> {commentCount === 1 ? "comentario" : "comentarios"}
@@ -1125,6 +1130,91 @@ export default function CreatorContentComments({
         .creator-comment-reaction-button:hover { background:transparent !important; }
         .creator-count-arrive { animation:creator-count-arrive 120ms ease-out both; }
         @media (prefers-reduced-motion: reduce) { .creator-count-arrive { animation:none !important; } }
+
+        .creator-comments-panel-dark {
+          color: #f4f4f4 !important;
+          height: 100%;
+          margin-top: 0 !important;
+        }
+        .creator-comments-panel-dark > .mb-2 {
+          order: 1;
+          margin-bottom: .5rem;
+          flex: 0 0 auto;
+        }
+        .creator-comments-panel-dark > .flex.items-start {
+          order: 3;
+          flex: 0 0 auto;
+          margin-top: auto;
+          padding-top: 12px;
+          background: #101010;
+          border-top: 1px solid rgba(255,255,255,.12);
+        }
+        .creator-comments-panel-dark > .mt-2.divide-y,
+        .creator-comments-panel-dark > [role="status"] {
+          order: 2;
+          min-height: 0;
+          flex: 1 1 auto;
+          overflow-y: auto;
+          overscroll-behavior: contain;
+        }
+        .creator-comments-panel-dark > .mt-2.divide-y {
+          border-color: rgba(255,255,255,.1) !important;
+        }
+        .creator-comments-panel-dark :global(p),
+        .creator-comments-panel-dark :global(span),
+        .creator-comments-panel-dark :global(button),
+        .creator-comments-panel-dark :global(label),
+        .creator-comments-panel-dark :global(strong),
+        .creator-comments-panel-dark :global(div) {
+          color: #e7e7e7;
+        }
+        .creator-comments-panel-dark :global([class*="text-[#222]"]),
+        .creator-comments-panel-dark :global([class*="text-[#333]"]),
+        .creator-comments-panel-dark :global([class*="text-[#444]"]),
+        .creator-comments-panel-dark :global([class*="text-[#111]"]) {
+          color: #f0f0f0 !important;
+        }
+        .creator-comments-panel-dark :global([class*="text-[#666]"]),
+        .creator-comments-panel-dark :global([class*="text-[#777]"]),
+        .creator-comments-panel-dark :global([class*="text-[#858585]"]),
+        .creator-comments-panel-dark :global([class*="text-[#888]"]) {
+          color: #a5a5a5 !important;
+        }
+        .creator-comments-panel-dark :global([class*="bg-white"]),
+        .creator-comments-panel-dark :global([class*="bg-[#f0"]),
+        .creator-comments-panel-dark :global([class*="bg-[#f1"]),
+        .creator-comments-panel-dark :global([class*="bg-[#eee"]),
+        .creator-comments-panel-dark :global([class*="bg-[#ededed"]) {
+          background: #1d1d1d !important;
+        }
+        .creator-comments-panel-dark :global([class*="border-[#dedede"]),
+        .creator-comments-panel-dark :global([class*="border-[#d4d4d4"]),
+        .creator-comments-panel-dark :global([class*="border-[#e4e4e4"]) {
+          border-color: #3b3b3b !important;
+        }
+        .creator-comments-panel-dark :global(input),
+        .creator-comments-panel-dark :global(textarea) {
+          color: #fff !important;
+          border-color: #454545 !important;
+          background: transparent !important;
+        }
+        .creator-comments-panel-dark :global(input::placeholder),
+        .creator-comments-panel-dark :global(textarea::placeholder) {
+          color: #858585 !important;
+        }
+        .creator-comments-panel-dark :global(.creator-comment-submit-button) {
+          color: #fff !important;
+          -webkit-text-fill-color: #fff !important;
+          background: #292929 !important;
+        }
+        .creator-comments-panel-dark :global(.creator-comment-reaction-button:hover) {
+          background: rgba(255,255,255,.07) !important;
+        }
+        .creator-comments-panel-dark :global([role="alert"]) {
+          border-color: rgba(255,105,105,.25) !important;
+          background: rgba(120,35,35,.2) !important;
+          color: #ffb9b9 !important;
+        }
       `}</style>
 
       {loading ? (

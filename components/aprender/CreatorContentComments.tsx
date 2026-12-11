@@ -1498,7 +1498,7 @@ export default function CreatorContentComments({
         /* From Uiverse.io by 00Kubi - https://uiverse.io/00Kubi/red-crab-76
            MIT License, Copyright (c) marcelodolza (Marcelo Dolza), 00Kubi (Kubi) */
         :global(.ps-chispa-send-button) {
-          --primary: #a5e6c2; --neutral-1: #ffffff; --neutral-2: #f3f4f6; --radius: 12px;
+          --primary: #4f46e5; --neutral-1: #ffffff; --neutral-2: #f3f4f6; --radius: 12px;
           width: 84px; min-width: 84px; max-width: 84px; height: 36px; min-height: 36px; max-height: 36px;
           padding: 0 7px; display: flex; flex: 0 0 84px; align-items: center; justify-content: center;
           position: relative; cursor: pointer; border: 0; border-radius: var(--radius);

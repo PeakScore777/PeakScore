@@ -21,6 +21,7 @@ const engagementMigration = read("../supabase/migrations/20261211153016_creator_
 const genericSubmitGuardMigration = read("../supabase/migrations/20261211153157_creator_content_generic_submit_disallow_short_bypass.sql");
 const videoQuotaAuditMigration = read("../supabase/migrations/20261211191948_creator_video_daily_quota_and_human_audit.sql");
 const videoAuditEvidenceMigration = read("../supabase/migrations/20261211192145_creator_video_audit_require_evidence.sql");
+const realtimeMetricsMigration = read("../supabase/migrations/20261211233000_creator_realtime_metrics_and_comment_event_split.sql");
 const explorer = read("../app/explorador/[id]/page.tsx");
 
 test("el modal de Chispas mantiene el límite de descripción y elimina los textos redundantes", () => {
@@ -282,7 +283,12 @@ test("El botón Enviar de Chispas conserva el tamaño compacto y la animación o
   assert.ok(feed.includes('event: "engagement_updated"'));
   assert.ok(feed.includes('event: "view_count_updated"'));
   assert.ok(feed.includes('event: "comments_updated"'));
-  assert.ok(feed.includes("<AnimatedNumber value={item.commentCount} />"));
+  assert.ok(comments.includes('event: "comment_reactions_updated"'));
+  assert.match(realtimeMetricsMigration, /'comment_reactions_updated'/);
+  assert.match(realtimeMetricsMigration, /'views', coalesce\(v_views, 0\)/);
+  assert.match(realtimeMetricsMigration, /from public\.creator_content_views v[\s\S]*?where c\.owner_id = p_creator_id/);
+  assert.match(publicCreatorChannelPage, /views: Math\.max\(0, Number\(\(publicStatsData as Record<string, unknown>\)\.views \?\? 0\)\)/);
+  assert.match(feed, /<AnimatedNumber value=\{item\.commentCount\}(?: stagger=\{false\})? \/>/);
   assert.ok(feed.includes("import CreatorContentComments, { AnimatedNumber }"));
   assert.ok(comments.includes("@keyframes ps-chispa-send-wave"));
   assert.ok(comments.includes("@keyframes ps-chispa-send-take-off"));

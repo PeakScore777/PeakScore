@@ -138,7 +138,7 @@ test("el canal muestra contenido y portadas reales de documentos del Drive en Ma
   assert.doesNotMatch(videos, /loadAllChannelDocuments/);
   assert.match(videos, /\.eq\("upload_status", "uploaded"\)/);
   assert.match(videos, /mime_type: string/);
-  assert.match(creatorChannelDriveMetadataMigration, /f\.mime_type = 'application\\/pdf'/);
+  assert.ok(creatorChannelDriveMetadataMigration.includes("f.mime_type = 'application/pdf'"));
   assert.match(videos, /type ChannelDocument/);
   assert.match(videos, /function PdfDocumentCover/);
   assert.match(videos, /pdfjs\.getDocument\(\{ data: bytes \}\)/);

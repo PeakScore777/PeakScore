@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { Play, Sparkles } from "lucide-react";
@@ -100,7 +101,7 @@ export default function ChispasChannelRail({ creatorId }: { creatorId: string | 
           <div key={index} className="aspect-[9/16] w-[118px] shrink-0 animate-pulse rounded-xl bg-[#1d1d1d] sm:w-[136px]"/>
         )) : items.map((item)=>(
           <Link key={item.id} href={"/chispas?video="+encodeURIComponent(item.id)} className="group relative aspect-[9/16] w-[118px] shrink-0 snap-start overflow-hidden rounded-xl border border-white/10 bg-[#151515] outline-none transition hover:-translate-y-1 hover:border-white/35 sm:w-[136px]">
-            {item.thumbnailUrl ? <img src={item.thumbnailUrl} alt={item.title} loading="lazy" decoding="async" className="absolute inset-0 size-full object-cover transition duration-300 group-hover:scale-[1.035]"/> : <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_top,#443026,#101010_60%)]"/>}
+            {item.thumbnailUrl ? <Image src={item.thumbnailUrl} alt={item.title} fill unoptimized sizes="(max-width: 640px) 118px, 136px" className="object-cover transition duration-300 group-hover:scale-[1.035]"/> : <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_top,#443026,#101010_60%)]"/>}
             <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/10 to-transparent"/>
             <span className="absolute left-2 top-2 rounded-full bg-black/55 px-2 py-1 text-[9px] font-bold text-white/80">CHISPA</span>
             <span className="absolute inset-0 flex items-center justify-center opacity-0 transition group-hover:opacity-100">

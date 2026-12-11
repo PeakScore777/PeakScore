@@ -22,9 +22,10 @@ import { motion, useReducedMotion } from "framer-motion";
 type AnimatedNumberProps = {
   value: number;
   className?: string;
+  stagger?: boolean;
 };
 
-export function AnimatedNumber({ value, className = "" }: AnimatedNumberProps) {
+export function AnimatedNumber({ value, className = "", stagger = true }: AnimatedNumberProps) {
   const reducedMotion = useReducedMotion();
   const safeValue = Number.isFinite(value) ? Math.max(0, Math.trunc(value)) : 0;
   const formatted = safeValue.toLocaleString("es-CO");
@@ -116,7 +117,7 @@ export function AnimatedNumber({ value, className = "" }: AnimatedNumberProps) {
               animate={{ y: direction === 1 ? "-" + steps + "em" : steps + "em" }}
               transition={{
                 duration: 0.62 + Math.min(distance, 5) * 0.035,
-                delay: Math.min(0.14, ordinal * 0.026),
+                delay: stagger ? Math.min(0.14, ordinal * 0.026) : 0,
                 ease: [0.12, 0.82, 0.16, 1],
               }}
               className="absolute left-0 top-0 flex flex-col"
@@ -1630,6 +1631,10 @@ export default function CreatorContentComments({
         }
         :global(.ps-chispa-send-state--sent) { display: none; }
         :global(.ps-chispa-send-button.is-sent .ps-chispa-send-state--default) { position: absolute; }
+        :global(.ps-chispa-send-button.is-sent .ps-chispa-send-state--default p span) {
+          opacity: 0 !important;
+          animation: none !important;
+        }
         :global(.ps-chispa-send-button.is-sent .ps-chispa-send-state--sent) { display: flex; }
         :global(.ps-chispa-send-button.is-sent .ps-chispa-send-state--sent p span) {
           opacity: 0; animation: ps-chispa-send-slide-down .8s ease forwards calc(var(--i) * .1s);

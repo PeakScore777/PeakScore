@@ -56,6 +56,10 @@ jobs:
         if: always()
         run: npm run test:creator-channel-profile
 
+      - name: Creator Chispas contract tests
+        if: always()
+        run: npm run test:creator-chispas
+
       - name: Creator explorer refresh skeleton contract tests
         if: always()
         run: npm run test:explorer-refresh-skeleton
@@ -67,6 +71,10 @@ jobs:
       - name: Creator channel videos focused ESLint
         if: always()
         run: npx eslint "components/creator/CreatorChannelVideos.tsx"
+
+      - name: Creator Chispas focused ESLint
+        if: always()
+        run: npx eslint "components/aprender/ChispasFeed.tsx" "app/chispas/page.tsx" "components/creator/ChispasChannelRail.tsx" "components/creator/CreatorChispasUploader.tsx"
 
       - name: Creator channel routes and endpoints focused ESLint
         if: always()

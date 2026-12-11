@@ -28,11 +28,7 @@ export default function ChispasChannelRail({ creatorId }: { creatorId: string | 
   }, []);
 
   useEffect(() => {
-    if (!creatorId) {
-      setItems([]);
-      setLoading(false);
-      return;
-    }
+    if (!creatorId) return;
     let cancelled = false;
     setLoading(true);
     void (async () => {

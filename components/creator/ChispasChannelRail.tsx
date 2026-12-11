@@ -23,7 +23,6 @@ export default function ChispasChannelRail({ creatorId }: { creatorId: string | 
   useEffect(() => {
     if (!creatorId) return;
     let cancelled = false;
-    setLoading(true);
     void (async () => {
       try {
         const { data: authData } = await supabase.auth.getUser();

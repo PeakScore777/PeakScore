@@ -85,7 +85,7 @@ export default async function PublicCreatorChannelPage({
   return (
     <main className="min-h-[calc(100dvh-76px)] bg-[#080808] px-4 py-5 text-[#f1f3f1] sm:px-7 lg:px-9 lg:py-7">
       <div className="mx-auto max-w-[1440px]">
-        <section className="overflow-hidden rounded-2xl border border-white/10 bg-[#101010]">
+        <section className="overflow-hidden rounded-2xl">
           <div
             className="relative h-[150px] bg-[radial-gradient(ellipse_at_50%_0%,rgba(146,59,208,.32),transparent_65%),linear-gradient(135deg,#17121c,#080808)] sm:h-[190px]"
             style={bannerUrl ? { backgroundImage: "linear-gradient(180deg,rgba(8,8,8,.08),rgba(8,8,8,.72)),url(" + JSON.stringify(bannerUrl) + ")", backgroundSize: "cover", backgroundPosition: "center" } : undefined}
@@ -96,7 +96,7 @@ export default async function PublicCreatorChannelPage({
               alt={"Foto de " + displayName}
               width={112}
               height={112}
-              className="-mt-12 size-24 shrink-0 rounded-full border-4 border-[#101010] bg-[#252525] object-cover sm:-mt-14 sm:size-28"
+              className="-mt-12 size-24 shrink-0 rounded-full border-4 border-[#080808] object-cover sm:-mt-14 sm:size-28"
             />
             <div className="min-w-0 flex-1 pb-1">
               <div className="flex flex-wrap items-center gap-2">

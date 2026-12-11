@@ -405,9 +405,14 @@ export default function CreatorTeacherProfile({
       }
     };
 
+    const refreshCreatorSummary = () => {
+      void loadStats();
+    };
+    window.addEventListener("peakscore:creator-content-refresh", refreshCreatorSummary);
     void loadStats();
     return () => {
       cancelled = true;
+      window.removeEventListener("peakscore:creator-content-refresh", refreshCreatorSummary);
       if (realtimeChannel) void supabase.removeChannel(realtimeChannel);
     };
   }, []);

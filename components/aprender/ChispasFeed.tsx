@@ -44,7 +44,36 @@ export type ChispaFeedItem = {
 };
 
 type ReactionState = { likes: number; reaction: Reaction };
-type FeedProps = { items: ChispaFeedItem[]; initialVideoId?: string };
+type FeedProps = {
+  items: ChispaFeedItem[];
+  initialVideoId?: string;
+  initialHasMore?: boolean;
+  initialOffset?: number;
+};
+
+type ChispaPageRow = {
+  id: string;
+  owner_id: string;
+  title: string;
+  description: string;
+  subject: string;
+  creator_name: string | null;
+};
+
+type ChispaAssetRow = { content_id: string; asset_type: "course_video" | "thumbnail"; object_path: string };
+type ChispaProfileRow = { user_id: string; display_name: string | null; account_name: string | null; avatar_path: string | null };
+type ChispaStatsRow = {
+  content_id: string;
+  like_count: number | string;
+  dislike_count: number | string;
+  viewer_reaction: Reaction;
+  follower_count: number | string;
+  is_following: boolean;
+  view_count: number | string;
+  comment_count: number | string;
+};
+
+const CHISPAS_PAGE_SIZE = 12;
 
 function formatCount(value: number) {
   if (value >= 1_000_000) return (value / 1_000_000).toFixed(value >= 10_000_000 ? 0 : 1).replace(".", ",") + " M";
@@ -52,13 +81,32 @@ function formatCount(value: number) {
   return String(Math.max(0, value));
 }
 
-export default function ChispasFeed({ items, initialVideoId }: FeedProps) {
+export default function ChispasFeed({
+  items,
+  initialVideoId,
+  initialHasMore = false,
+  initialOffset = items.length,
+}: FeedProps) {
+  const [feedItems, setFeedItems] = useState(items);
+  const [hasMore, setHasMore] = useState(initialHasMore);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const nextOffsetRef = useRef(initialOffset);
+  const loadingMoreRef = useRef(false);
+
+  useEffect(() => {
+    setFeedItems(items);
+    setHasMore(initialHasMore);
+    nextOffsetRef.current = initialOffset;
+    loadingMoreRef.current = false;
+    setLoadingMore(false);
+  }, [items, initialHasMore, initialOffset]);
+
   const orderedItems = useMemo(() => {
-    if (!initialVideoId) return items;
-    const index = items.findIndex((item) => item.id === initialVideoId);
-    if (index <= 0) return items;
-    return [items[index], ...items.slice(0, index), ...items.slice(index + 1)];
-  }, [items, initialVideoId]);
+    if (!initialVideoId) return feedItems;
+    const index = feedItems.findIndex((item) => item.id === initialVideoId);
+    if (index <= 0) return feedItems;
+    return [feedItems[index], ...feedItems.slice(0, index), ...feedItems.slice(index + 1)];
+  }, [feedItems, initialVideoId]);
 
   const [activeIndex, setActiveIndex] = useState(0);
   const [muted, setMuted] = useState(true);
@@ -89,6 +137,158 @@ export default function ChispasFeed({ items, initialVideoId }: FeedProps) {
   const progressUpdateAtRef = useRef<Map<string, number>>(new Map());
 
   const activeItem = orderedItems[activeIndex] ?? orderedItems[0];
+  const loadMore = useCallback(async () => {
+    if (!hasMore || loadingMoreRef.current) return;
+    loadingMoreRef.current = true;
+    setLoadingMore(true);
+    try {
+      const from = nextOffsetRef.current;
+      const to = from + CHISPAS_PAGE_SIZE - 1;
+      const { data, error: queryError } = await supabase
+        .from("creator_contents")
+        .select("id,owner_id,title,description,subject,creator_name")
+        .eq("is_short", true)
+        .eq("content_type", "course")
+        .eq("publication_status", "published")
+        .eq("access_type", "free")
+        .eq("visibility", "public")
+        .order("published_at", { ascending: false })
+        .range(from, to);
+      if (queryError) throw queryError;
+      const rows = (data ?? []) as ChispaPageRow[];
+      nextOffsetRef.current = from + rows.length;
+      if (rows.length < CHISPAS_PAGE_SIZE) setHasMore(false);
+      if (!rows.length) return;
+
+      const ids = rows.map((row) => row.id);
+      const ownerIds = Array.from(new Set(rows.map((row) => row.owner_id)));
+      const [
+        { data: assets, error: assetsError },
+        { data: profiles },
+        { data: savedRows },
+        { data: statsRows, error: statsError },
+      ] = await Promise.all([
+        supabase
+          .from("creator_content_assets")
+          .select("content_id,asset_type,object_path")
+          .in("content_id", ids)
+          .in("asset_type", ["course_video", "thumbnail"])
+          .eq("upload_status", "uploaded")
+          .order("created_at", { ascending: false }),
+        supabase
+          .from("community_member_profiles")
+          .select("user_id,display_name,account_name,avatar_path")
+          .in("user_id", ownerIds),
+        supabase
+          .from("creator_short_video_saves")
+          .select("content_id")
+          .in("content_id", ids),
+        supabase.rpc("get_creator_chispas_engagement", { p_content_ids: ids }),
+      ]);
+      if (assetsError) throw assetsError;
+      if (statsError) throw statsError;
+
+      const pathById = new Map<string, { video?: string; thumbnail?: string }>();
+      for (const asset of (assets ?? []) as ChispaAssetRow[]) {
+        const paths = pathById.get(asset.content_id) ?? {};
+        if (asset.asset_type === "course_video" && !paths.video) paths.video = asset.object_path;
+        if (asset.asset_type === "thumbnail" && !paths.thumbnail) paths.thumbnail = asset.object_path;
+        pathById.set(asset.content_id, paths);
+      }
+      const uniquePaths = Array.from(new Set(
+        Array.from(pathById.values()).flatMap((paths) => [paths.video, paths.thumbnail])
+          .filter((value): value is string => Boolean(value)),
+      ));
+      const { data: signedRows } = uniquePaths.length
+        ? await supabase.storage.from("creator-content").createSignedUrls(uniquePaths, 60 * 60)
+        : { data: [] };
+      const signedUrlByPath = new Map<string, string>();
+      (signedRows ?? []).forEach((entry, index) => {
+        const objectPath = entry.path || uniquePaths[index];
+        if (objectPath && entry.signedUrl) signedUrlByPath.set(objectPath, entry.signedUrl);
+      });
+
+      const profileById = new Map(
+        ((profiles ?? []) as ChispaProfileRow[]).map((profile) => [profile.user_id, profile]),
+      );
+      const statsById = new Map(
+        ((statsRows ?? []) as ChispaStatsRow[]).map((row) => [row.content_id, row]),
+      );
+      const savedIdSet = new Set((savedRows ?? []).map((row) => row.content_id));
+      const { data: session } = await supabase.auth.getSession();
+      const userId = session.session?.user.id ?? "";
+
+      const nextItems: ChispaFeedItem[] = rows.flatMap((row) => {
+        const paths = pathById.get(row.id);
+        const videoUrl = paths?.video ? signedUrlByPath.get(paths.video) : null;
+        if (!videoUrl) return [];
+        const profile = profileById.get(row.owner_id);
+        const stats = statsById.get(row.id);
+        const avatarUrl = profile?.avatar_path
+          ? supabase.storage.from("community-profile-avatars").getPublicUrl(profile.avatar_path).data.publicUrl
+          : "/avatars/default-user.webp";
+        return [{
+          id: row.id,
+          ownerId: row.owner_id,
+          title: row.title,
+          description: row.description,
+          subject: row.subject,
+          creatorName: profile?.display_name?.trim() || row.creator_name || "Profesor PeakScore",
+          creatorHandle: profile?.account_name?.trim().replace(/^@+/, "") || "",
+          avatarUrl,
+          videoUrl,
+          thumbnailUrl: paths?.thumbnail ? signedUrlByPath.get(paths.thumbnail) ?? null : null,
+          likes: Math.max(0, Number(stats?.like_count ?? 0)),
+          dislikes: Math.max(0, Number(stats?.dislike_count ?? 0)),
+          views: Math.max(0, Number(stats?.view_count ?? 0)),
+          followers: Math.max(0, Number(stats?.follower_count ?? 0)),
+          reaction: stats?.viewer_reaction ?? null,
+          following: Boolean(stats?.is_following),
+          saved: savedIdSet.has(row.id),
+          commentCount: Math.max(0, Number(stats?.comment_count ?? 0)),
+          isOwnContent: row.owner_id === userId,
+        }];
+      });
+
+      const newIds = new Set<string>();
+      setFeedItems((current) => {
+        const existing = new Set(current.map((item) => item.id));
+        const uniqueItems = nextItems.filter((item) => !existing.has(item.id) && !newIds.has(item.id));
+        uniqueItems.forEach((item) => newIds.add(item.id));
+        return [...current, ...uniqueItems];
+      });
+      setEngagement((current) => {
+        const next = new Map(current);
+        nextItems.forEach((item) => {
+          if (!next.has(item.id)) next.set(item.id, { likes: item.likes, reaction: item.reaction });
+        });
+        return next;
+      });
+      setViewCounts((current) => {
+        const next = new Map(current);
+        nextItems.forEach((item) => next.set(item.id, item.views));
+        return next;
+      });
+      setSavedIds((current) => {
+        const next = new Set(current);
+        nextItems.forEach((item) => { if (item.saved) next.add(item.id); });
+        return next;
+      });
+      setFollowingIds((current) => {
+        const next = new Set(current);
+        nextItems.forEach((item) => { if (item.following) next.add(item.ownerId); });
+        return next;
+      });
+    } catch (loadError) {
+      console.warn("[Chispas] Could not load the next feed page.", loadError);
+      setError("No se pudieron cargar más Chispas. Sigue bajando para reintentar.");
+    } finally {
+      loadingMoreRef.current = false;
+      setLoadingMore(false);
+    }
+  }, [hasMore]);
+
+
   const startViewSession = useCallback(async (item: ChispaFeedItem) => {
     if (item.isOwnContent || viewSessionByIdRef.current.has(item.id)) return viewSessionByIdRef.current.get(item.id) ?? null;
     const pending = viewSessionStartRef.current.get(item.id);
@@ -152,7 +352,11 @@ export default function ChispasFeed({ items, initialVideoId }: FeedProps) {
     setActiveIndex(safeIndex);
     const target = viewportRef.current?.querySelector<HTMLElement>('[data-chispa-index="' + safeIndex + '"]');
     target?.scrollIntoView({ behavior: "smooth", block: "start" });
-  }, [orderedItems.length]);
+  }, [orderedItems.length, feedItems.length]);
+
+  useEffect(() => {
+    if (hasMore && activeIndex >= orderedItems.length - 3) void loadMore();
+  }, [activeIndex, hasMore, loadMore, orderedItems.length]);
 
   useEffect(() => {
     const root = viewportRef.current;
@@ -453,6 +657,12 @@ export default function ChispasFeed({ items, initialVideoId }: FeedProps) {
             </section>
           );
         })}
+        {loadingMore && (
+          <div className="flex h-16 items-center justify-center gap-2 text-xs font-semibold text-white/55" aria-live="polite">
+            <span className="size-4 animate-spin rounded-full border-2 border-white/20 border-t-white/80" />
+            Cargando más Chispas...
+          </div>
+        )}
       </div>
 
       <div className="pointer-events-none absolute right-4 top-1/2 z-30 hidden -translate-y-1/2 flex-col gap-2 sm:flex">

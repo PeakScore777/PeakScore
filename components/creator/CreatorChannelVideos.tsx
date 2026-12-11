@@ -1562,7 +1562,7 @@ export default function CreatorChannelVideos({
         if (cancelled) return;
 
         const [signedPdfUrlByPath, viewCountByContentId] = await Promise.all([
-          createCreatorPdfPreviewUrls(assets ?? [], managementMode),
+          createCreatorPdfPreviewUrls(assets ?? [], true),
           loadCreatorMaterialViewCounts(contentIds),
         ]);
         if (cancelled) return;
@@ -1673,7 +1673,7 @@ export default function CreatorChannelVideos({
         if (cancelled) return;
 
         const [signedPdfUrlByPath, viewCountByContentId] = await Promise.all([
-          createCreatorPdfPreviewUrls(assets ?? []),
+          createCreatorPdfPreviewUrls(assets ?? [], managementMode),
           loadCreatorMaterialViewCounts(contentIds),
         ]);
         if (cancelled) return;

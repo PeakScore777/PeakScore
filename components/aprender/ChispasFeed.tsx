@@ -9,7 +9,6 @@ import {
   ArrowUp,
   ArrowDown,
   Bookmark,
-  Heart,
   MessageCircle,
   Pause,
   Play,
@@ -291,7 +290,6 @@ export default function ChispasFeed({
   const [paused, setPaused] = useState(false);
   const [commentsOpen, setCommentsOpen] = useState(false);
   const [shareCopied, setShareCopied] = useState(false);
-  const [likeAnimationKey, setLikeAnimationKey] = useState(0);
   const [commentAnimationKey, setCommentAnimationKey] = useState(0);
   const [saveAnimationKey, setSaveAnimationKey] = useState(0);
   const [shareAnimationKey, setShareAnimationKey] = useState(0);
@@ -616,7 +614,6 @@ export default function ChispasFeed({
   }, [commentsOpen, goTo]);
 
   const updateReaction = async (item: ChispaFeedItem) => {
-    setLikeAnimationKey((key) => key + 1);
     const previous = engagement.get(item.id) ?? { likes: item.likes, reaction: item.reaction };
     const target: Reaction = previous.reaction === "like" ? null : "like";
     const nextLikes = Math.max(0, previous.likes + (target === "like" ? 1 : 0) - (previous.reaction === "like" ? 1 : 0));

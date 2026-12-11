@@ -20,21 +20,10 @@ type PremiumMaterialBreakdownItem = {
   count: number;
 };
 
-const PREMIUM_CHROMA_GRADIENT = "linear-gradient(100deg, #ff00c8 0%, #ff3b9f 12%, #a000ff 26%, #315bff 40%, #00d8ff 54%, #00f0ad 68%, #eaff00 81%, #ff8500 92%, #ff00c8 100%)";
-
-const PREMIUM_GUMMY_GLOSS = "linear-gradient(180deg, rgba(255,255,255,.9) 0%, rgba(255,255,255,.42) 8%, rgba(255,255,255,.06) 24%, transparent 43%, transparent 68%, rgba(0,0,0,.06) 82%, rgba(0,0,0,.28) 100%)";
-
 function PremiumGummyWordmark({ className }: { className: string }) {
   return (
     <div className={className} aria-label="PREMIUM">
-      {"PREMIUM".split("").map((letter, index) => (
-        <span
-          key={index}
-          style={{ backgroundImage: PREMIUM_GUMMY_GLOSS + ", " + PREMIUM_CHROMA_GRADIENT }}
-        >
-          {letter}
-        </span>
-      ))}
+      <span className="ps-premium-wordmark-text">PREMIUM</span>
     </div>
   );
 }
@@ -237,48 +226,79 @@ export default function PremiumCreatorContentGate({
           filter: saturate(1.55) drop-shadow(0 0 8px rgba(196,38,255,.28));
           animation: ps-premium-chroma 5s linear infinite;
         }
-        @keyframes ps-premium-gummy-chroma {
-          0%, 100% { filter: saturate(1.35) drop-shadow(0 4px 0 rgba(34,10,48,.78)) drop-shadow(0 0 13px rgba(255,40,205,.24)); }
-          50% { filter: saturate(1.65) drop-shadow(0 4px 0 rgba(34,10,48,.78)) drop-shadow(0 0 19px rgba(20,220,255,.34)); }
+        @keyframes ps-premium-chroma-flow {
+          0% { background-position: 0 0, 0% 50%; }
+          100% { background-position: 0 0, 100% 50%; }
         }
-        @keyframes ps-premium-gummy-shine {
-          0%, 12% { background-position: -120% 0, 0% 50%; }
-          58%, 100% { background-position: 220% 0, 100% 50%; }
+        @keyframes ps-premium-gummy-glow {
+          0%, 100% {
+            filter: saturate(1.55)
+              drop-shadow(0 3px 0 rgba(92,20,82,.96))
+              drop-shadow(0 7px 0 rgba(43,8,57,.98))
+              drop-shadow(0 12px 14px rgba(0,0,0,.58))
+              drop-shadow(0 0 12px rgba(255,20,205,.24));
+          }
+          50% {
+            filter: saturate(1.9)
+              drop-shadow(0 3px 0 rgba(92,20,82,.96))
+              drop-shadow(0 7px 0 rgba(43,8,57,.98))
+              drop-shadow(0 13px 17px rgba(0,0,0,.62))
+              drop-shadow(0 0 22px rgba(0,226,255,.34));
+          }
         }
         :global(.ps-premium-wordmark) {
           display: inline-flex;
           align-items: center;
           justify-content: center;
-          gap: 2px;
           width: fit-content;
           max-width: 100%;
           overflow: visible;
-          padding: .2em .1em .3em;
-          font-family: var(--font-name-jellybean), system-ui, sans-serif;
-          font-size: clamp(50px, 8vw, 118px);
+          padding: .32em .3em .48em;
+          font-family: var(--font-name-sakura), var(--font-name-jellybean), system-ui, sans-serif;
+          font-size: clamp(48px, 8vw, 116px);
           font-weight: 400;
           font-style: normal;
-          letter-spacing: 0;
-          line-height: 1.16;
+          letter-spacing: .045em;
+          line-height: 1.34;
           white-space: nowrap;
-          animation: ps-premium-gummy-chroma 18s linear infinite;
         }
-        :global(.ps-premium-wordmark > span) {
+        :global(.ps-premium-wordmark-text) {
           display: inline-block;
-          flex: 0 0 auto;
-          padding: .08em .006em .18em;
-          line-height: 1.28;
+          max-width: 100%;
+          overflow: visible;
+          padding: .04em .12em .22em;
           color: transparent;
+          background-image:
+            linear-gradient(180deg,
+              rgba(255,255,255,.98) 0%,
+              rgba(255,255,255,.54) 7%,
+              rgba(255,255,255,.13) 19%,
+              rgba(255,255,255,0) 38%,
+              rgba(255,255,255,0) 64%,
+              rgba(30,0,40,.18) 82%,
+              rgba(0,0,0,.42) 100%),
+            linear-gradient(105deg,
+              #ff00dc 0%,
+              #ff3b9f 10%,
+              #ff8a00 23%,
+              #fff000 34%,
+              #72ff00 45%,
+              #00f0a8 56%,
+              #00dfff 67%,
+              #315bff 78%,
+              #a000ff 90%,
+              #ff00dc 100%);
+          background-size: 100% 100%, 360% 100%;
+          background-position: 0 0, 0% 50%;
+          background-repeat: no-repeat;
           background-clip: text;
           -webkit-background-clip: text;
           -webkit-text-fill-color: transparent;
-          -webkit-text-stroke: .65px rgba(255,255,255,.22);
+          -webkit-text-stroke: 1.25px rgba(255,255,255,.32);
           text-shadow: none;
-          background-repeat: no-repeat;
-          background-size: 210% 100%, 300% 100%;
-          background-position: -120% 0, 0 0;
-          animation: ps-premium-gummy-shine 5.8s ease-in-out infinite;
-          overflow: visible;
+          animation:
+            ps-premium-chroma-flow 4.6s linear infinite,
+            ps-premium-gummy-glow 3.6s ease-in-out infinite;
         }
         .ps-premium-gold-outline {
           position: relative;
@@ -325,7 +345,7 @@ export default function PremiumCreatorContentGate({
         @media (prefers-reduced-motion: reduce) {
           .ps-premium-chroma,
           .ps-premium-gummy-chroma,
-          :global(.ps-premium-wordmark > span),
+          :global(.ps-premium-wordmark-text),
           .ps-premium-gold-outline::after,
           .ps-premium-pill::after { animation: none !important; }
         }

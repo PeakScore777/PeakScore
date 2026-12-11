@@ -590,7 +590,6 @@ export default function CreatorCourseWizard({
   const submissionInFlightRef = useRef(false);
   const [submitError, setSubmitError] = useState("");
   const [submitMessage, setSubmitMessage] = useState("");
-  const [showPublishedToast, setShowPublishedToast] = useState(false);
   const [publishedStatus, setPublishedStatus] = useState<"draft" | "published" | "pending_review" | "private" | "scheduled" | null>(null);
   const [preparedPreview, setPreparedPreview] = useState<PreparedVideoPreview | null>(null);
   const [previewStatus, setPreviewStatus] = useState<"idle" | "optimizing" | "ready" | "error">("idle");
@@ -1213,11 +1212,11 @@ export default function CreatorCourseWizard({
     setIsSubmitting(true);
     setSubmitError("");
     setSubmitMessage("");
-    setShowPublishedToast(false);
     setPublishedContentUrl("");
     setUploadProgress(0);
 
     let contentId = "";
+    let shouldCloseAfterPublish = false;
     let uploadedThumbnailAssetId: string | null = null;
     let generatedThumbnailFile: File | null = null;
     try {
@@ -1376,6 +1375,7 @@ export default function CreatorCourseWizard({
           setSubmitMessage("Publicación programada para " + releaseLabel + ". Se activará en el siguiente ciclo automático; puede tardar unos minutos después de la hora elegida.");
         } else if (status === "published") {
           setPublishedStatus("published");
+          shouldCloseAfterPublish = true;
           if (
             uploadedThumbnailAssetId
             && access === "free"
@@ -1389,18 +1389,16 @@ export default function CreatorCourseWizard({
               setSubmitMessage("Tu contenido se publicó. La miniatura rápida no pudo prepararse; puedes volver a guardar la portada desde Creator Studio.");
             }
           }
-          if (access === "premium") {
-            setSubmitMessage("Tu contenido Premium se publicó en el canal del profesor. No aparecerá en el Explorador.");
-          } else if (visibility === "unlisted") {
+          if (access === "free" && visibility === "unlisted") {
             setPublishedContentUrl(window.location.origin + "/explorador/" + contentId);
           }
-          setShowPublishedToast(true);
         } else {
           throw new Error("El servidor no confirmó la publicación en el canal del profesor. Inténtalo nuevamente.");
         }
       }
       setUploadProgress(100);
       setUploadStage("Contenido verificado");
+      if (shouldCloseAfterPublish && modalMode) onClose?.();
     } catch (error) {
       const message = error instanceof Error ? error.message : "No se pudo completar la publicación.";
       setSubmitError(message);
@@ -2043,12 +2041,6 @@ export default function CreatorCourseWizard({
   }, [showPdfLimitToast]);
 
   useEffect(() => {
-    if (!showPublishedToast) return;
-    const timeoutId = window.setTimeout(() => setShowPublishedToast(false), 2500);
-    return () => window.clearTimeout(timeoutId);
-  }, [showPublishedToast]);
-
-  useEffect(() => {
     if (step === 1 && detailsValidationAttempted && detailsStepReady) {
       setDetailsValidationAttempted(false);
     }
@@ -2134,26 +2126,6 @@ export default function CreatorCourseWizard({
             </span>
           </div>
         </div>
-      )}
-      {showPublishedToast && (
-        <>
-          <style>{`
-            @keyframes ps-published-toast-fade {
-              0% { opacity: 0; transform: translateY(-8px) scale(.98); }
-              12% { opacity: 1; transform: translateY(0) scale(1); }
-              78% { opacity: 1; transform: translateY(0) scale(1); }
-              100% { opacity: 0; transform: translateY(-6px) scale(.99); }
-            }
-            @media (prefers-reduced-motion: reduce) {
-              .ps-published-toast { animation: none !important; }
-            }
-          `}</style>
-          <div className="pointer-events-none fixed inset-x-0 top-6 z-[10020] flex justify-center px-4">
-            <div role="status" aria-live="polite" className="ps-published-toast rounded-xl bg-white px-5 py-3 text-sm font-semibold text-[#171717] shadow-[0_12px_36px_rgba(0,0,0,.28)] animate-[ps-published-toast-fade_2.5s_ease-in-out_forwards]">
-              Publicado
-            </div>
-          </div>
-        </>
       )}
       {modalMode ? (
         <div

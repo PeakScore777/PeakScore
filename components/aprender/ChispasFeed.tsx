@@ -689,7 +689,7 @@ export default function ChispasFeed({
 
   const shareItem = async (item: ChispaFeedItem) => {
     setShareAnimationKey((key) => key + 1);
-    const url = window.location.origin + "/chispas?video=" + encodeURIComponent(item.id);
+    const url = window.location.origin + "/chispas?video=" + encodeURIComponent(item.id) + "&returnTo=" + encodeURIComponent(returnTo);
     try {
       if (navigator.share) {
         await navigator.share({ title: item.title, text: item.description, url });
@@ -820,7 +820,6 @@ export default function ChispasFeed({
                     <h2 className="mt-3 line-clamp-2 text-sm font-black leading-5 text-white sm:text-base">{item.title}</h2>
                     <p className="mt-1 line-clamp-3 whitespace-pre-wrap text-xs leading-5 text-white/80">{item.description}</p>
                     <p className="mt-2 text-[10px] font-semibold text-white/65">{item.subject} · {formatCount(viewCounts.get(item.id) ?? item.views)} vistas</p>
-                  </div>
                   </div>
                   <div className="absolute inset-x-0 bottom-0 z-20 h-[2px] bg-white/20">
                     <div className="h-full bg-white/90 transition-[width] duration-150" key={item.id} style={{ width: (playbackProgress.get(item.id) ?? 0) + "%" }}/>

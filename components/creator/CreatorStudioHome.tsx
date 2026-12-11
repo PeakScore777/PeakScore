@@ -28,15 +28,17 @@ import { useCreatorStudio } from "./CreatorStudioContext";
 import CreatorStudioDropdown from "./CreatorStudioDropdown";
 import CreatorPublicationEditor from "./CreatorPublicationEditor";
 import CreatorCommentsManager from "./CreatorCommentsManager";
+import CreatorChispasUploader from "./CreatorChispasUploader";
 
 type PublicationStatus = "draft" | "private" | "scheduled" | "published" | "pending_review" | "rejected";
-type ContentFilter = "all" | "course" | "material" | "draft" | "private" | "pending" | "scheduled" | "published";
+type ContentFilter = "all" | "course" | "chispas" | "material" | "draft" | "private" | "pending" | "scheduled" | "published";
 
 type CreatorContentRow = {
   id: string;
   title: string;
   description: string;
   content_type: "course" | "material";
+  is_short: boolean;
   subject: string;
   access_type: "free" | "premium";
   premium_preview_path: string | null;
@@ -62,6 +64,7 @@ type RowAction = {
 const FILTERS: { id: ContentFilter; label: string }[] = [
   { id: "all", label: "Todo" },
   { id: "course", label: "Cursos" },
+  { id: "chispas", label: "Chispas" },
   { id: "material", label: "Materiales" },
   { id: "draft", label: "Borradores" },
   { id: "private", label: "Privados" },
@@ -105,7 +108,9 @@ function formatDate(value: string) {
 
 function matchesFilter(item: CreatorContentRow, filter: ContentFilter) {
   if (filter === "all") return true;
-  if (filter === "course" || filter === "material") return item.content_type === filter;
+  if (filter === "chispas") return item.is_short;
+  if (filter === "course") return item.content_type === "course" && !item.is_short;
+  if (filter === "material") return item.content_type === "material";
   if (filter === "draft") return item.publication_status === "draft";
   if (filter === "private") return item.publication_status === "private";
   if (filter === "pending") return item.publication_status === "pending_review";
@@ -311,7 +316,7 @@ export default function CreatorStudioHome() {
 
     const { data, error } = await supabase
       .from("creator_contents")
-      .select("id,title,description,content_type,subject,access_type,premium_preview_path,visibility,publication_status,created_at,published_at,scheduled_at,material_type,course_name")
+      .select("id,title,description,content_type,is_short,subject,access_type,premium_preview_path,visibility,publication_status,created_at,published_at,scheduled_at,material_type,course_name")
       .eq("owner_id", userData.user.id)
       .order("created_at", { ascending: false })
       .limit(100);
@@ -562,7 +567,8 @@ export default function CreatorStudioHome() {
 
   const counts = useMemo(() => ({
     all: contents.length,
-    course: contents.filter((item) => item.content_type === "course").length,
+    course: contents.filter((item) => item.content_type === "course" && !item.is_short).length,
+    chispas: contents.filter((item) => item.is_short).length,
     material: contents.filter((item) => item.content_type === "material").length,
     draft: contents.filter((item) => item.publication_status === "draft").length,
     private: contents.filter((item) => item.publication_status === "private").length,
@@ -700,6 +706,7 @@ export default function CreatorStudioHome() {
               <h1 className="mt-1 text-[27px] font-extrabold tracking-[-.04em] sm:text-[30px]">Mis publicaciones</h1>
             </div>
             <div className="flex flex-wrap items-center gap-2">
+              <CreatorChispasUploader onCreated={() => { void loadContents(); }} />
               <button type="button" onClick={() => openCreator("course")} className="inline-flex min-h-9 items-center gap-2 rounded-full bg-[#f1f3f1] px-3.5 text-xs font-bold text-[#202421] transition-colors hover:bg-white">
                 <Plus className="h-4 w-4" /> Crear curso
               </button>
@@ -848,10 +855,10 @@ export default function CreatorStudioHome() {
                         </div>
                         <div className="min-w-0">
                           <h3 className="truncate text-[12px] font-semibold text-[#e7ebe8]">{item.title}</h3>
-                          <p className="mt-1 truncate text-[10px] text-[#8e9891]">{item.content_type === "course" ? item.course_name || "Curso en vídeo" : item.material_type || "Material ICFES"}</p>
+                          <p className="mt-1 truncate text-[10px] text-[#8e9891]">{item.is_short ? "Chispa · Video vertical" : item.content_type === "course" ? item.course_name || "Curso en vídeo" : item.material_type || "Material ICFES"}</p>
                           <div className="mt-1.5 flex items-center gap-3">
-                            {["published", "private", "scheduled", "pending_review"].includes(item.publication_status) && (
-                              <Link href={"/explorador/" + item.id} className="inline-flex items-center text-[10px] font-semibold text-[#d1d6d2] transition-colors hover:text-white">
+                            {(["published", "private", "scheduled", "pending_review"].includes(item.publication_status) && (!item.is_short || item.publication_status === "published")) && (
+                              <Link href={item.is_short ? "/chispas?video=" + encodeURIComponent(item.id) : "/explorador/" + item.id} className="inline-flex items-center text-[10px] font-semibold text-[#d1d6d2] transition-colors hover:text-white">
                                 Ver contenido
                               </Link>
                             )}
@@ -874,7 +881,7 @@ export default function CreatorStudioHome() {
                           </div>
                         </div>
                       </div>
-                      <span className="text-[11px] text-[#c4cbc5]">{item.content_type === "course" ? "Curso en vídeo" : "Material ICFES"}</span>
+                      <span className="text-[11px] text-[#c4cbc5]">{item.is_short ? "Chispas" : item.content_type === "course" ? "Curso en vídeo" : "Material ICFES"}</span>
                       <span className="text-[11px] text-[#c4cbc5]">{item.subject}</span>
                       <span className={"text-[11px] font-semibold " + statusTextTone(item)}>{statusLabel(item)}</span>
                       <span className="text-[11px] text-[#b6beb8]">{formatDate(item.scheduled_at ?? item.published_at ?? item.created_at)}</span>

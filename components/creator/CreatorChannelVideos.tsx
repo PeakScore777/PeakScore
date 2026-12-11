@@ -1728,7 +1728,7 @@ export default function CreatorChannelVideos({
     return () => {
       cancelled = true;
     };
-  }, [ownerId, premiumMaterialPage, materialRefreshKey]);
+  }, [ownerId, premiumMaterialPage, materialRefreshKey, managementMode]);
 
   const freeDriveDocuments = useMemo(
     () => documents.filter((file) => file.effective_access_policy === "all_students"),

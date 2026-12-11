@@ -88,10 +88,9 @@ export default function ChispasChannelRail({ creatorId }: { creatorId: string | 
       </div>
       <div className="flex snap-x gap-3 overflow-x-auto pb-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
         {items.map((item)=>(
-          <Link key={item.id} href={"/chispas?video="+encodeURIComponent(item.id)} className="group relative aspect-[9/16] w-[118px] shrink-0 snap-start overflow-hidden rounded-xl border border-white/10 bg-[#151515] outline-none transition hover:-translate-y-1 hover:border-white/35 sm:w-[136px]">
+          <Link key={item.id} href={"/chispas?video=" + encodeURIComponent(item.id) + "&returnTo=" + encodeURIComponent("/canal/" + creatorId)} className="group relative aspect-[9/16] w-[118px] shrink-0 snap-start overflow-hidden rounded-xl border border-white/10 bg-[#151515] outline-none transition hover:-translate-y-1 hover:border-white/35 sm:w-[136px]">
             {item.thumbnailUrl ? <Image src={item.thumbnailUrl} alt={item.title} fill unoptimized sizes="(max-width: 640px) 118px, 136px" className="object-cover transition duration-300 group-hover:scale-[1.035]"/> : <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_top,#443026,#101010_60%)]"/>}
             <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/10 to-transparent"/>
-            <span className="absolute left-2 top-2 rounded-full bg-black/55 px-2 py-1 text-[9px] font-bold text-white/80">CHISPA</span>
             <span className="absolute inset-0 flex items-center justify-center opacity-0 transition group-hover:opacity-100">
               <span className="flex size-10 items-center justify-center rounded-full bg-black/70 text-white backdrop-blur"><Play className="ml-0.5 size-4 fill-white"/></span>
             </span>

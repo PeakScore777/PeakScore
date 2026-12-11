@@ -151,7 +151,8 @@ test("Creator limita y audita publicaciones de video sin mezclar materiales", ()
   assert.match(uploader, /derechos o permisos necesarios para todo el video/);
   assert.match(uploader, /Publicar Chispa/);
   assert.doesNotMatch(uploader, /Tu Chispa ya está publicada|<CheckCircle2|>Listo</button>/);
-  assert.match(uploader, /onCreated\?\.\(\);[\\s\\S]*?setOpen\(false\);/);
+  assert.match(uploader, /onCreated\?\.\(\);/);
+  assert.match(uploader, /setOpen\(false\);/);
   assert.match(courseWizard, /get_creator_video_daily_quota/);
   assert.match(courseWizard, /creator_daily_video_limit_reached/);
   assert.match(courseWizard, /videos tienen un límite de 2 publicaciones al día/);

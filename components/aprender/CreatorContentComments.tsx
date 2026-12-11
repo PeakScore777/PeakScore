@@ -956,36 +956,42 @@ export default function CreatorContentComments({
                     <div className="flex items-center gap-1">
                       {theme !== "dark" && (
                         <>
-                          
-                          <button type="button" onClick={() => toggleCommentReaction(comment.id, "like")}
-                          aria-label="Me gusta este comentario" aria-pressed={likeActive}
-                          className={"creator-comment-reaction-button inline-flex h-8 items-center gap-1 rounded-full px-2 text-[11px] font-semibold " + (likeActive ? "text-[#111] font-extrabold" : "text-[#666]")}>
-                          <motion.span
-                          key={"edit-comment-like-" + comment.id + "-" + animatedReaction.like}
-                          className="creator-comment-reaction-icon"
-                          initial={animatedReaction.like > 0 && !prefersReducedMotion ? { scale: 0.9, opacity: 1 } : false}
-                          animate={{ scale: animatedReaction.like > 0 && !prefersReducedMotion ? [1.08, 0.96, 1] : 1, opacity: 1 }}
-                          transition={{ scale: { duration: 0.18, times: [0, 0.62, 1], ease: [0.2, 0.8, 0.25, 1] }, opacity: { duration: 0.16 } }}
+                          <button
+                            type="button"
+                            onClick={() => toggleCommentReaction(comment.id, "like")}
+                            aria-label="Me gusta este comentario"
+                            aria-pressed={likeActive}
+                            className={"creator-comment-reaction-button inline-flex h-8 items-center gap-1 rounded-full px-2 text-[11px] font-semibold " + (likeActive ? "text-[#111] font-extrabold" : "text-[#666]")}
                           >
-                          <ThumbsUp className={"h-4 w-4 transition-[fill,stroke] duration-75 " + (likeActive ? "fill-[#111111] stroke-[#111111]" : "fill-transparent stroke-[#666666]")} strokeWidth={1.8} />
-                          </motion.span>
-                          <span key={"edit-comment-like-count-" + stats.likes} className="creator-count-arrive tabular-nums">{stats.likes}</span>
+                            <motion.span
+                              key={"edit-comment-like-" + comment.id + "-" + animatedReaction.like}
+                              className="creator-comment-reaction-icon"
+                              initial={animatedReaction.like > 0 && !prefersReducedMotion ? { scale: 0.9, opacity: 1 } : false}
+                              animate={{ scale: animatedReaction.like > 0 && !prefersReducedMotion ? [1.08, 0.96, 1] : 1, opacity: 1 }}
+                              transition={{ scale: { duration: 0.18, times: [0, 0.62, 1], ease: [0.2, 0.8, 0.25, 1] }, opacity: { duration: 0.16 } }}
+                            >
+                              <ThumbsUp className={"h-4 w-4 transition-[fill,stroke] duration-75 " + (likeActive ? "fill-[#111111] stroke-[#111111]" : "fill-transparent stroke-[#666666]")} strokeWidth={1.8} />
+                            </motion.span>
+                            <span key={"edit-comment-like-count-" + stats.likes} className="creator-count-arrive tabular-nums">{stats.likes}</span>
                           </button>
-                          <button type="button" onClick={() => toggleCommentReaction(comment.id, "dislike")}
-                          aria-label="No me gusta este comentario" aria-pressed={dislikeActive}
-                          className={"creator-comment-reaction-button inline-flex h-8 items-center gap-1 rounded-full px-2 text-[11px] font-semibold " + (dislikeActive ? "text-[#111] font-extrabold" : "text-[#666]")}>
-                          <motion.span
-                          key={"edit-comment-dislike-" + comment.id + "-" + animatedReaction.dislike}
-                          className="creator-comment-reaction-icon"
-                          initial={animatedReaction.dislike > 0 && !prefersReducedMotion ? { scale: 0.9, opacity: 1 } : false}
-                          animate={{ scale: animatedReaction.dislike > 0 && !prefersReducedMotion ? [1.08, 0.96, 1] : 1, opacity: 1 }}
-                          transition={{ scale: { duration: 0.18, times: [0, 0.62, 1], ease: [0.2, 0.8, 0.25, 1] }, opacity: { duration: 0.16 } }}
+                          <button
+                            type="button"
+                            onClick={() => toggleCommentReaction(comment.id, "dislike")}
+                            aria-label="No me gusta este comentario"
+                            aria-pressed={dislikeActive}
+                            className={"creator-comment-reaction-button inline-flex h-8 items-center gap-1 rounded-full px-2 text-[11px] font-semibold " + (dislikeActive ? "text-[#111] font-extrabold" : "text-[#666]")}
                           >
-                          <ThumbsDown className={"h-4 w-4 transition-[fill,stroke] duration-75 " + (dislikeActive ? "fill-[#111111] stroke-[#111111]" : "fill-transparent stroke-[#666666]")} strokeWidth={1.8} />
-                          </motion.span>
-                          <span key={"edit-comment-dislike-count-" + stats.dislikes} className="creator-count-arrive tabular-nums">{stats.dislikes}</span>
+                            <motion.span
+                              key={"edit-comment-dislike-" + comment.id + "-" + animatedReaction.dislike}
+                              className="creator-comment-reaction-icon"
+                              initial={animatedReaction.dislike > 0 && !prefersReducedMotion ? { scale: 0.9, opacity: 1 } : false}
+                              animate={{ scale: animatedReaction.dislike > 0 && !prefersReducedMotion ? [1.08, 0.96, 1] : 1, opacity: 1 }}
+                              transition={{ scale: { duration: 0.18, times: [0, 0.62, 1], ease: [0.2, 0.8, 0.25, 1] }, opacity: { duration: 0.16 } }}
+                            >
+                              <ThumbsDown className={"h-4 w-4 transition-[fill,stroke] duration-75 " + (dislikeActive ? "fill-[#111111] stroke-[#111111]" : "fill-transparent stroke-[#666666]")} strokeWidth={1.8} />
+                            </motion.span>
+                            <span key={"edit-comment-dislike-count-" + stats.dislikes} className="creator-count-arrive tabular-nums">{stats.dislikes}</span>
                           </button>
-                          </div>
                         </>
                       )}
                     </div>

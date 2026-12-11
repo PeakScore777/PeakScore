@@ -8,6 +8,7 @@ type ChannelStats = {
   followers: number;
   likes: number;
   videos: number;
+  views: number;
 };
 
 function RollingStatNumber({ value }: { value: number }) {
@@ -98,6 +99,7 @@ export default function PublicCreatorChannelStats({
         followers: Math.max(0, Number(row.followers ?? 0)),
         likes: Math.max(0, Number(row.likes ?? 0)),
         videos: Math.max(0, Number(row.videos ?? 0)),
+        views: Math.max(0, Number(row.views ?? 0)),
       });
     };
 
@@ -126,6 +128,8 @@ export default function PublicCreatorChannelStats({
       <RollingStatNumber value={stats.likes} /> likes
       <span aria-hidden="true">·</span>
       <RollingStatNumber value={stats.videos} /> videos
+      <span aria-hidden="true">·</span>
+      <RollingStatNumber value={stats.views} /> vistas
     </p>
   );
 }

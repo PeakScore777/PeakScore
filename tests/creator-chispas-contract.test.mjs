@@ -245,6 +245,10 @@ test("Chispas muestra la identidad del canal Creator y no el perfil de la comuni
 
 test("El compositor de Chispas usa el diseño TikTok y la animación real de enviar", () => {
   assert.ok(comments.includes("ps-chispa-comment-composer"));
+  assert.ok(comments.includes('theme === "dark" ? ('));
+  assert.ok(comments.includes(') : (\n      <div className="flex items-start gap-3">\n        {avatarFor(userId, "Tu perfil", "size-9")}\n        <form'));
+  assert.ok(comments.includes('className="ps-chispa-send-button "'));
+  assert.ok(comments.includes('setTimeout(() => setSent(false), 1900)'));
   assert.ok(comments.includes("ps-chispa-comment-input-shell"));
   assert.ok(comments.includes("ps-chispa-comment-emoji-button"));
   assert.ok(comments.includes("ps-chispa-comment-textarea"));

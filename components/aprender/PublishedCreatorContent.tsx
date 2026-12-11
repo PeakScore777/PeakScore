@@ -1268,27 +1268,41 @@ export default function PublishedCreatorContent({
                         return;
                       }
 
-                      if (ratingSessionId) {
-                        const { data, error } = await supabase.rpc("complete_creator_content_rating_session", {
-                          p_session_id: ratingSessionId,
-                        });
-                        const result = data && typeof data === "object"
-                          ? data as { eligible?: boolean; already_rated?: boolean }
-                          : {};
-                        if (!error && result.already_rated) {
-                          ratingAlreadySubmittedRef.current = true;
-                          chapterAdvanceTimerRef.current = setTimeout(() => {
-                            chapterAdvanceTimerRef.current = null;
-                            continueToNextVideo();
-                          }, 5000);
-                          return;
-                        }
-                        if (error || !result.eligible) {
-                          console.warn("[CreatorClassRating] The end-of-video event could not be recorded as completed.", error);
-                        }
+                      // The review dialog must never appear without a valid server session.
+                      // Owners, already-rated students, failed session starts, and incomplete
+                      // courses are not eligible to submit a rating.
+                      if (!ratingSessionId) {
+                        closeClassReview();
+                        return;
                       }
 
-                      setClassReviewSessionId(ratingSessionId);
+                      const { data, error } = await supabase.rpc("complete_creator_content_rating_session", {
+                        p_session_id: ratingSessionId,
+                      });
+                      const result = data && typeof data === "object"
+                        ? data as { eligible?: boolean; already_rated?: boolean; session_id?: string }
+                        : {};
+
+                      if (!error && result.already_rated) {
+                        ratingAlreadySubmittedRef.current = true;
+                        closeClassReview();
+                        return;
+                      }
+
+                      if (error || !result.eligible) {
+                        console.warn(
+                          "[CreatorClassRating] Rating dialog withheld because the server did not confirm a completed course.",
+                          error ?? result,
+                        );
+                        closeClassReview();
+                        return;
+                      }
+
+                      setClassReviewSessionId(
+                        typeof result.session_id === "string" && result.session_id
+                          ? result.session_id
+                          : ratingSessionId,
+                      );
                       setClassReviewOpen(true);
                     }}
                   />

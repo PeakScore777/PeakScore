@@ -151,11 +151,19 @@ export default function PremiumCreatorContentGate({
       return;
     }
     const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") setPremiumInfoOpen(false);
+      if (event.key === "Escape") closePremiumInfo();
     };
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [premiumInfoOpen]);
+  }, [premiumInfoOpen, contentType, router]);
+
+  function closePremiumInfo() {
+    if (contentType === "material") {
+      router.back();
+      return;
+    }
+    setPremiumInfoOpen(false);
+  }
 
   async function toggleFollow() {
     if (followBusy || isOwnContent) return;
@@ -206,7 +214,7 @@ export default function PremiumCreatorContentGate({
   }
 
   return (
-    <main className="ps-premium-gate min-h-[calc(100dvh-76px)] bg-[#07070a] px-3 py-5 text-white sm:px-6 sm:py-7">
+    <main className={contentType === "material" ? "ps-premium-gate min-h-dvh bg-[#050505] p-0 text-white" : "ps-premium-gate min-h-[calc(100dvh-76px)] bg-[#07070a] px-3 py-5 text-white sm:px-6 sm:py-7"}>
       <style jsx>{`
         @keyframes ps-premium-chroma {
           0% { background-position: 0% 50%; }
@@ -351,6 +359,7 @@ export default function PremiumCreatorContentGate({
         }
       `}</style>
 
+      {contentType !== "material" && (
       <div className="mx-auto grid max-w-[1600px] items-start gap-6 xl:grid-cols-[minmax(0,1fr)_410px]">
         <section className="min-w-0">
           <div
@@ -488,12 +497,13 @@ export default function PremiumCreatorContentGate({
           </div>
         </aside>
       </div>
+      )}
 
       {premiumInfoOpen && (
         <div
-          className="fixed inset-x-0 bottom-0 top-[76px] z-[1200] flex items-center justify-center overflow-y-auto bg-black/80 px-3 py-3 backdrop-blur-md sm:top-[96px] sm:px-5 sm:py-3"
+          className={contentType === "material" ? "fixed inset-0 z-[1200] flex items-center justify-center overflow-y-auto bg-[#050505] px-3 py-4 sm:px-5" : "fixed inset-x-0 bottom-0 top-[76px] z-[1200] flex items-center justify-center overflow-y-auto bg-black/80 px-3 py-3 backdrop-blur-md sm:top-[96px] sm:px-5 sm:py-3"}
           role="presentation"
-          onClick={() => setPremiumInfoOpen(false)}
+          onClick={closePremiumInfo}
         >
           <section
             role="dialog"
@@ -505,7 +515,7 @@ export default function PremiumCreatorContentGate({
             <div className="pointer-events-none absolute inset-0 rounded-[22px] border border-[#fff1b0]/35" />
             <button
               type="button"
-              onClick={() => setPremiumInfoOpen(false)}
+              onClick={closePremiumInfo}
               aria-label="Cerrar información Premium"
               className="absolute right-3 top-3 z-10 inline-flex size-9 items-center justify-center text-white transition hover:scale-110 hover:text-[#ffd84d]"
             >

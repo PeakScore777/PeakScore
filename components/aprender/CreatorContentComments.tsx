@@ -223,7 +223,7 @@ function ChispaSendCommentButton({
       type="submit"
       disabled={disabled || sending || sent}
       aria-label={sent ? "Comentario enviado" : sending ? "Enviando comentario" : "Enviar comentario"}
-      className={"ps-chispa-send-button " + (sent ? "is-sent" : "") + (disabled || sending || sent ? " is-disabled" : "")}
+      className={"ps-chispa-send-button " + (sent ? "is-sent" : "") + (disabled || sending ? " is-disabled" : "")}
     >
       <span className="ps-chispa-send-outline" aria-hidden="true" />
       <span className="ps-chispa-send-state ps-chispa-send-state--default" aria-hidden={sent}>

@@ -578,7 +578,7 @@ export default function CreatorContentComments({
     textarea.style.height = "44px";
     const maxHeight = 144;
     textarea.style.height = Math.min(Math.max(textarea.scrollHeight, 44), maxHeight) + "px";
-  }, [replyBody, replyingTo]);
+  }, [replyBody, replyingTo, theme]);
 
   useEffect(() => {
     function handleOutsidePointer(event: PointerEvent) {

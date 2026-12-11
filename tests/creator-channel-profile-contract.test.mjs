@@ -608,6 +608,8 @@ test("los contadores de likes del canal permanecen visibles cuando el total dism
   assert.ok(publicChannelStats.includes("stats.views"));
   assert.ok(commentReactionSplitMigration.includes("comment_reactions_updated"));
   assert.ok(commentReactionSplitMigration.includes("creator-content-comments:"));
+  assert.ok(commentReactionSplitMigration.includes("public.creator_content_views"));
+  assert.ok(commentReactionSplitMigration.includes("'views', coalesce(v_views, 0)"));
   assert.ok(channelReactionBroadcastMigration.includes("tg_table_name = 'creator_content_reactions'"));
   assert.ok(channelReactionBroadcastMigration.includes("'channel_stats_updated', 'creator-channel:' || v_creator_id::text, true"));
 });

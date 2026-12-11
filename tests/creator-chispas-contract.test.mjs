@@ -7,6 +7,7 @@ const uploader = read("../components/creator/CreatorChispasUploader.tsx");
 const uploadProgressComponent = read("../components/creator/CreatorUploadProgress.tsx");
 const feed = read("../components/aprender/ChispasFeed.tsx");
 const feedPage = read("../app/chispas/page.tsx");
+const publicCreatorChannelPage = read("../app/canal/[creatorId]/page.tsx");
 const channelVideos = read("../components/creator/CreatorChannelVideos.tsx");
 const channelRail = read("../components/creator/ChispasChannelRail.tsx");
 const globalOmegaLauncher = read("../components/layout/GlobalOrbyClassroomLauncher.tsx");
@@ -213,6 +214,20 @@ test("Creator Studio permite subir y filtrar publicaciones Chispas", () => {
   assert.match(studio, /chispas: contents\.filter\(\(item\) => item\.is_short\)/);
   assert.match(studio, /Chispa · Video vertical/);
   assert.match(studio, /\/chispas\?video=/);
+});
+
+test("Chispas muestra la identidad del canal Creator y no el perfil de la comunidad", () => {
+  assert.match(publicCreatorChannelPage, /get_public_creator_channel_profile/);
+  assert.match(feedPage, /get_public_creator_channel_profile/);
+  assert.match(feed, /get_public_creator_channel_profile/);
+  assert.match(feedPage, /profile\\?\.full_name\\?\.trim\(\) \|\| profile\\?\.display_name\\?\.trim\(\)/);
+  assert.match(feed, /profile\\?\.full_name\\?\.trim\(\) \|\| profile\\?\.display_name\\?\.trim\(\)/);
+  assert.match(feedPage, /profile\\?\.avatar_url/);
+  assert.match(feed, /profile\\?\.avatar_url/);
+  assert.match(feedPage, /profile\\?\.account_name/);
+  assert.match(feed, /profile\\?\.account_name/);
+  assert.doesNotMatch(feedPage, /community_member_profiles|community-profile-avatars/);
+  assert.doesNotMatch(feed, /community_member_profiles|community-profile-avatars/);
 });
 
 test("el feed vertical reproduce, navega por gestos y teclado y conecta interacciones reales", () => {

@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { FormEvent, ReactNode } from "react";
 import {
+  CheckCircle2,
   LoaderCircle,
   MoreVertical,
   Heart,
@@ -324,6 +325,7 @@ export default function CreatorContentComments({
   const [replyBody, setReplyBody] = useState("");
   const [replySending, setReplySending] = useState(false);
   const [replySentId, setReplySentId] = useState<string | null>(null);
+  const [replySuccessToast, setReplySuccessToast] = useState(false);
   const [replyEmojiPickerOpen, setReplyEmojiPickerOpen] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editingBody, setEditingBody] = useState("");
@@ -337,9 +339,10 @@ export default function CreatorContentComments({
   const prefersReducedMotion = useReducedMotion();
 
   const textareaRef = useRef<HTMLTextAreaElement>(null);
-  const replyInputRef = useRef<HTMLInputElement>(null);
+  const replyInputRef = useRef<HTMLTextAreaElement>(null);
   const sentResetTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const replySentResetTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const replyToastResetTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const emojiPickerRef = useRef<HTMLDivElement>(null);
   const replyEmojiPickerRef = useRef<HTMLDivElement>(null);
   const reactionStatsRef = useRef<Map<string, CommentReactionStats>>(new Map());
@@ -557,6 +560,7 @@ export default function CreatorContentComments({
     reactionAnimationTimersRef.current.clear();
     if (sentResetTimerRef.current) clearTimeout(sentResetTimerRef.current);
     if (replySentResetTimerRef.current) clearTimeout(replySentResetTimerRef.current);
+    if (replyToastResetTimerRef.current) clearTimeout(replyToastResetTimerRef.current);
   }, []);
 
   useEffect(() => {
@@ -567,6 +571,14 @@ export default function CreatorContentComments({
     const maxHeight = theme === "dark" ? 144 : 240;
     textarea.style.height = Math.min(Math.max(textarea.scrollHeight, minHeight), maxHeight) + "px";
   }, [body, theme]);
+
+  useEffect(() => {
+    const textarea = replyInputRef.current;
+    if (!textarea) return;
+    textarea.style.height = "44px";
+    const maxHeight = 144;
+    textarea.style.height = Math.min(Math.max(textarea.scrollHeight, 44), maxHeight) + "px";
+  }, [replyBody, replyingTo]);
 
   useEffect(() => {
     function handleOutsidePointer(event: PointerEvent) {
@@ -600,7 +612,7 @@ export default function CreatorContentComments({
   [comments]);
 
   async function insertComment(parentId: string | null, text: string) {
-    const message = text.trim();
+    const message = text.trim().slice(0, 500);
     if (!message) return false;
     const { data: authData, error: authError } = await supabase.auth.getUser();
     if (authError || !authData.user) {
@@ -651,6 +663,9 @@ export default function CreatorContentComments({
       setReplyBody("");
       setReplyEmojiPickerOpen(false);
       setReplySentId(parentId);
+      setReplySuccessToast(true);
+      if (replyToastResetTimerRef.current) clearTimeout(replyToastResetTimerRef.current);
+      replyToastResetTimerRef.current = setTimeout(() => setReplySuccessToast(false), 1800);
       setReplyingTo(parentId);
       setExpandedReplyIds((current) => new Set(current).add(parentId));
       if (replySentResetTimerRef.current) clearTimeout(replySentResetTimerRef.current);
@@ -666,12 +681,12 @@ export default function CreatorContentComments({
     const textarea = textareaRef.current;
     const start = textarea?.selectionStart ?? body.length;
     const end = textarea?.selectionEnd ?? body.length;
-    const next = (body.slice(0, start) + emoji + body.slice(end)).slice(0, 2000);
+    const next = (body.slice(0, start) + emoji + body.slice(end)).slice(0, 500);
     setBody(next);
     setEmojiPickerOpen(false);
     requestAnimationFrame(() => {
       textareaRef.current?.focus();
-      const cursor = Math.min(start + emoji.length, 2000);
+      const cursor = Math.min(start + emoji.length, 500);
       textareaRef.current?.setSelectionRange(cursor, cursor);
     });
   }
@@ -680,13 +695,13 @@ export default function CreatorContentComments({
     const input = replyInputRef.current;
     const start = input?.selectionStart ?? replyBody.length;
     const end = input?.selectionEnd ?? replyBody.length;
-    const next = (replyBody.slice(0, start) + emoji + replyBody.slice(end)).slice(0, 2000);
+    const next = (replyBody.slice(0, start) + emoji + replyBody.slice(end)).slice(0, 500);
     setReplyBody(next);
     setReplyEmojiPickerOpen(false);
     requestAnimationFrame(() => {
       const activeInput = replyInputRef.current;
       activeInput?.focus();
-      const cursor = Math.min(start + emoji.length, 2000);
+      const cursor = Math.min(start + emoji.length, 500);
       activeInput?.setSelectionRange(cursor, cursor);
     });
   }
@@ -757,12 +772,12 @@ export default function CreatorContentComments({
   }
 
   function appendEditEmoji(emoji: string) {
-    setEditingBody((current) => (current + emoji).slice(0, 2000));
+    setEditingBody((current) => (current + emoji).slice(0, 500));
     setEditEmojiOpen(false);
   }
 
   async function editComment(comment: CommentRow) {
-    const nextBody = editingBody.trim();
+    const nextBody = editingBody.trim().slice(0, 500);
     if (!nextBody || editSaving) return;
     setEditSaving(true);
     const { error: editError } = await supabase.rpc("edit_creator_content_comment", {
@@ -882,7 +897,6 @@ export default function CreatorContentComments({
           return likesDifference || new Date(a.created_at).getTime() - new Date(b.created_at).getTime();
         })[0]
       : null;
-    const hiddenReplyCount = Math.max(0, descendants.length - 1);
     const stats = reactionStats.get(comment.id) ?? { likes: 0, dislikes: 0, reaction: null };
     const animatedReaction = animatedReactions.get(comment.id) ?? { like: 0, dislike: 0 };
     const atMaxDepth = depth >= 3;
@@ -940,7 +954,7 @@ export default function CreatorContentComments({
                   <input
                     type="text"
                     value={editingBody}
-                    onChange={(event) => setEditingBody(event.target.value.slice(0, 2000))}
+                    onChange={(event) => setEditingBody(event.target.value.slice(0, 500))}
                     onKeyDown={(event) => {
                       if (event.key === "Enter") {
                         event.preventDefault();
@@ -952,7 +966,7 @@ export default function CreatorContentComments({
                         setEditEmojiOpen(false);
                       }
                     }}
-                    maxLength={2000}
+                    maxLength={500}
                     autoFocus
                     aria-label="Editar comentario"
                     className="block min-h-[42px] w-full border-0 border-b border-[#d4d4d4] bg-transparent px-0 py-2 text-sm leading-6 text-[#222] outline-none placeholder:text-[#999] focus:border-[#555]"
@@ -1135,13 +1149,19 @@ export default function CreatorContentComments({
                           {<QuickReactionButtons onSelect={insertReplyEmoji} />}
                         </div>
                       )}
-                      <input
+                      <textarea
                         ref={replyInputRef}
                         autoFocus
-                        type="text"
+                        rows={1}
                         value={replyBody}
-                        onChange={(event) => setReplyBody(event.target.value.slice(0, 2000))}
-                        maxLength={2000}
+                        onChange={(event) => setReplyBody(event.target.value.slice(0, 500))}
+                        onKeyDown={(event) => {
+                          if (event.key === "Enter" && !event.shiftKey) {
+                            event.preventDefault();
+                            void submitReply(comment.id);
+                          }
+                        }}
+                        maxLength={500}
                         placeholder="Añade una respuesta..."
                         aria-label="Añade una respuesta"
                         className="ps-chispa-reply-text-input"
@@ -1167,8 +1187,8 @@ export default function CreatorContentComments({
                   <form className="mt-3 flex items-start gap-2" onSubmit={(event) => { event.preventDefault(); void submitReply(comment.id); }}>
                     {avatarFor(userId, "Tu perfil", "size-7")}
                     <div className="min-w-0 flex-1">
-                      <textarea autoFocus value={replyBody} onChange={(event) => setReplyBody(event.target.value.slice(0, 2000))}
-                        maxLength={2000} rows={1} placeholder="Escribe tu respuesta..."
+                      <textarea autoFocus value={replyBody} onChange={(event) => setReplyBody(event.target.value.slice(0, 500))}
+                        maxLength={500} rows={1} placeholder="Escribe tu respuesta..."
                         className="min-h-9 w-full resize-none border-0 border-b border-[#d4d4d4] bg-transparent px-0 py-2 text-xs text-[#222] outline-none placeholder:text-[#999] focus:border-[#555]" />
                       <div className="mt-2 flex justify-end gap-2">
                         <button type="button" onClick={() => { setReplyingTo(null); setReplyBody(""); }}
@@ -1191,10 +1211,13 @@ export default function CreatorContentComments({
             {expanded
               ? children.map((child) => renderComment(child, depth + 1, false, true))
               : bestReply && renderComment(bestReply, depth + 1, true)}
-            {hiddenReplyCount > 0 && !forceExpanded && (
+            {!forceExpanded && (
               <button type="button" onClick={() => toggleReplies(comment.id)}
-                className={"mt-1 inline-flex items-center gap-2 rounded-full py-1.5 pr-3 text-[11px] font-bold transition-colors hover:bg-[#f0f0f0] " + (depth === 0 ? "ml-11 sm:ml-[52px]" : "")}>
-                {expanded ? "Ver menos" : "Ver más · " + hiddenReplyCount + (hiddenReplyCount === 1 ? " respuesta" : " respuestas")}
+                aria-expanded={expanded}
+                className={"mt-1 inline-flex items-center gap-2 rounded-full py-1.5 pr-3 text-[11px] font-bold text-white/65 transition-colors hover:bg-white/5 hover:text-white " + (depth === 0 ? "ml-11 sm:ml-[52px]" : "")}>
+                {expanded
+                  ? "Contraer respuestas"
+                  : "Ver " + descendants.length + (descendants.length === 1 ? " respuesta" : " respuestas")}
               </button>
             )}
           </div>
@@ -1235,8 +1258,8 @@ export default function CreatorContentComments({
                 ref={textareaRef}
                 id={"creator-content-comment-" + contentId}
                 value={body}
-                onChange={(event) => setBody(event.target.value.slice(0, 2000))}
-                maxLength={2000}
+                onChange={(event) => setBody(event.target.value.slice(0, 500))}
+                maxLength={500}
                 rows={1}
                 placeholder="Añade un comentario..."
                 aria-label="Añade un comentario"
@@ -1275,8 +1298,8 @@ export default function CreatorContentComments({
           className="min-w-0 flex-1 border-b border-[#d4d4d4] pb-3"
         >
           <textarea ref={textareaRef} id={"creator-content-comment-" + contentId}
-            value={body} onChange={(event) => setBody(event.target.value.slice(0, 2000))}
-            maxLength={2000} rows={1} placeholder="Añade un comentario..." aria-label="Añade un comentario"
+            value={body} onChange={(event) => setBody(event.target.value.slice(0, 500))}
+            maxLength={500} rows={1} placeholder="Añade un comentario..." aria-label="Añade un comentario"
             className="block min-h-[46px] max-h-[240px] w-full resize-none overflow-y-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden border-0 border-b border-transparent bg-transparent px-0 py-3 text-sm leading-6 text-[#222] outline-none placeholder:text-[#929292] transition-colors focus:border-[#777]" />
 
           {composerActive && (
@@ -1307,6 +1330,13 @@ export default function CreatorContentComments({
       )}
 
       {error && <p role="alert" className="mt-4 rounded-lg border border-[#e4cccc] bg-[#fff6f5] px-3 py-2 text-xs text-[#9b4d45]">{error}</p>}
+
+      {replySuccessToast && (
+        <div className="ps-chispa-reply-success-toast" role="status" aria-live="polite">
+          <CheckCircle2 className="size-5 shrink-0" strokeWidth={2.2} />
+          <span>Respuesta enviada</span>
+        </div>
+      )}
 
       {commentToDelete && (
         <div
@@ -1745,10 +1775,13 @@ export default function CreatorContentComments({
           display: flex !important;
           align-items: center;
           justify-content: flex-start;
-          gap: 5px;
-          width: max-content;
-          max-width: min(370px, calc(100vw - 32px));
-          padding: 8px;
+          gap: 3px;
+          left: 0;
+          right: auto;
+          width: min(350px, 100%);
+          max-width: 100%;
+          box-sizing: border-box;
+          padding: 7px;
           overflow: visible;
           isolation: isolate;
           border: 1px solid #414141 !important;
@@ -1765,13 +1798,14 @@ export default function CreatorContentComments({
           box-shadow: 0 10px 28px rgba(0,0,0,.16);
         }
         :global(.ps-chispa-comment-emoji-popover:hover) {
-          transform: scaleX(1.05);
+          transform: none;
         }
         :global(.ps-chispa-comment-emoji-choice) {
           position: relative;
           display: inline-flex;
-          flex: 0 0 36px;
-          width: 36px;
+          flex: 1 1 0;
+          min-width: 0;
+          width: auto;
           height: 36px;
           align-items: center;
           justify-content: center;
@@ -1836,7 +1870,33 @@ export default function CreatorContentComments({
           :global(.ps-chispa-comment-emoji-popover) { gap: 3px; padding: 7px; }
           :global(.ps-chispa-comment-emoji-choice) { flex-basis: 34px; width: 34px; height: 34px; font-size: 19px; }
         }
+        .ps-chispa-reply-success-toast {
+          position: fixed;
+          left: 50%;
+          top: 50%;
+          z-index: 120;
+          display: inline-flex;
+          align-items: center;
+          gap: 10px;
+          padding: 14px 20px;
+          border: 1px solid rgba(255,255,255,.1);
+          border-radius: 14px;
+          background: #3b3b3b;
+          color: #ffffff !important;
+          box-shadow: 0 16px 48px rgba(0,0,0,.4);
+          font-size: 14px;
+          font-weight: 700;
+          pointer-events: none;
+          transform: translate(-50%, -50%);
+          animation: ps-chispa-reply-toast 1.8s ease both;
+        }
+        @keyframes ps-chispa-reply-toast {
+          0% { opacity: 0; transform: translate(-50%, calc(-50% + 8px)) scale(.97); }
+          12%, 78% { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+          100% { opacity: 0; transform: translate(-50%, calc(-50% - 4px)) scale(.99); }
+        }
         @media (prefers-reduced-motion: reduce) {
+          .ps-chispa-reply-success-toast { animation: none; }
           :global(.ps-chispa-comment-emoji-choice),
           :global(.ps-chispa-comment-emoji-choice::before) {
             transition: none !important;
@@ -1880,10 +1940,13 @@ export default function CreatorContentComments({
 
         :global(.ps-chispa-reply-form) { width: 100%; min-width: 0; border: 0 !important; padding: 0 !important; }
         :global(.ps-chispa-reply-input-shell) {
-          height: 44px !important; min-height: 44px !important; max-height: 44px !important;
+          height: auto !important; min-height: 46px !important; max-height: 146px !important;
           border: 1px solid #3a3a3a !important; border-radius: 22px !important;
           background: #222222 !important; overflow: visible !important; box-shadow: none !important;
-          position: relative; z-index: 1;
+          position: relative; z-index: 1; align-items: stretch !important;
+        }
+        :global(.ps-chispa-reply-input-shell .ps-chispa-comment-emoji-button) {
+          right: 17px;
         }
         .creator-comments-panel-dark .ps-chispa-reply-form:focus-within {
           position: relative;
@@ -1898,12 +1961,12 @@ export default function CreatorContentComments({
         }
         :global(.ps-chispa-reply-text-input) {
           display: block; flex: 1 1 auto; width: 100%; min-width: 0;
-          height: 42px !important; min-height: 42px !important; max-height: 42px !important;
-          padding: 0 52px 0 15px !important; border: 0 !important; border-radius: 20px !important;
+          height: 44px !important; min-height: 44px !important; max-height: 144px !important;
+          padding: 10px 62px 10px 15px !important; border: 0 !important; border-radius: 20px !important;
           outline: 0 !important; box-shadow: none !important; background: transparent !important;
           color: #f4f4f4 !important; -webkit-text-fill-color: #f4f4f4 !important;
-          font: inherit; font-size: 13px; line-height: 42px; white-space: nowrap;
-          overflow-x: auto; overflow-y: hidden; text-overflow: clip; scrollbar-width: none !important;
+          font: inherit; font-size: 13px; line-height: 20px; white-space: pre-wrap; overflow-wrap: anywhere;
+          resize: none; overflow-x: hidden; overflow-y: auto; scrollbar-width: none !important;
         }
         :global(.ps-chispa-reply-text-input::-webkit-scrollbar) {
           display: none !important; width: 0 !important; height: 0 !important;

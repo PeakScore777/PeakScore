@@ -642,7 +642,7 @@ test("la valoración solo se abre cuando el servidor confirma una sesión comple
 
 
 test("el alta de cursos limita la descripción a 1000 caracteres y usa un scrollbar fino sin pista oscura", () => {
-  assert.ok(wizard.includes("description.slice(0, 1000)"));
+  assert.ok(wizard.includes("event.target.value.slice(0, 1000)"));
   assert.ok(wizard.includes("maxLength={1000}"));
   assert.ok(wizard.includes("{description.length}/1000"));
   assert.ok(wizard.includes("creator-course-description-scrollbar"));
@@ -661,7 +661,7 @@ test("Premium se publica en el canal del profesor sin revisión y el Explorador 
   assert.ok(wizard.includes("Disponibilidad Premium"));
   assert.ok(wizard.includes("No aparecerá en el Explorador"));
   assert.ok(wizard.includes("Publicar material Premium"));
-  assert.ok(wizard.includes('access === "premium" ? (isPremiumDraft ? "private" : "public")'));
+  assert.match(wizard, /const submissionVisibility: ContentVisibility = access === "premium"\s*\?\s*\(isPremiumDraft \? "private" : "public"\)/);
   assert.ok(videos.includes('aria-label="Vídeos Premium"'));
   assert.ok(videos.includes('aria-label="Material Premium"'));
   assert.ok(learningCatalog.includes('.eq("access_type", "free")'));

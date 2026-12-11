@@ -1757,6 +1757,7 @@ export default function CreatorContentComments({
           box-shadow: 0 12px 32px rgba(0,0,0,.58);
           opacity: 1 !important;
           backdrop-filter: none !important;
+          transition: transform .3s ease;
         }
         :global(.ps-chispa-comment-emoji-popover[data-theme="light"]) {
           border-color: #d7d2cd !important;
@@ -1764,8 +1765,7 @@ export default function CreatorContentComments({
           box-shadow: 0 10px 28px rgba(0,0,0,.16);
         }
         :global(.ps-chispa-comment-emoji-popover:hover) {
-          transform: scaleX(1.015);
-          transition: transform .3s ease;
+          transform: scaleX(1.05);
         }
         :global(.ps-chispa-comment-emoji-choice) {
           position: relative;
@@ -1783,7 +1783,7 @@ export default function CreatorContentComments({
           font-size: 20px;
           line-height: 1;
           cursor: pointer;
-          transition: background-color .22s ease, transform .28s cubic-bezier(.2,.8,.2,1), box-shadow .22s ease;
+          transition: background-color .3s ease, transform .3s ease, box-shadow .3s ease;
         }
         :global(.ps-chispa-comment-emoji-popover[data-theme="light"] .ps-chispa-comment-emoji-choice) {
           background: #ffffff !important;
@@ -1821,7 +1821,7 @@ export default function CreatorContentComments({
           z-index: 4;
           background: #3b3b3b !important;
           box-shadow: 0 5px 12px rgba(0,0,0,.28);
-          transform: translateY(-6px) scale(1.16);
+          transform: translateY(-20px) scale(1.25);
         }
         :global(.ps-chispa-comment-emoji-popover[data-theme="light"] .ps-chispa-comment-emoji-choice:hover),
         :global(.ps-chispa-comment-emoji-popover[data-theme="light"] .ps-chispa-comment-emoji-choice:focus-visible) {

@@ -368,9 +368,11 @@ function rememberPdfCover(fileId: string, blob: Blob) {
 function PdfDocumentCover({
   file,
   onOpen,
+  isPremium = false,
 }: {
   file: ChannelDocument;
   onOpen: () => void;
+  isPremium?: boolean;
 }) {
   const cardRef = useRef<HTMLButtonElement>(null);
   const objectUrlRef = useRef<string | null>(null);
@@ -527,7 +529,7 @@ function PdfDocumentCover({
       type="button"
       onClick={onOpen}
       aria-label={"Abrir documento " + file.original_filename}
-      className="group flex w-full min-w-0 flex-col overflow-hidden rounded-2xl border border-[#303030] bg-[#111111] text-left transition hover:border-[#5a5a5a] hover:bg-[#171717] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70"
+      className={"group relative flex w-full min-w-0 flex-col overflow-hidden rounded-2xl border bg-[#111111] text-left transition hover:bg-[#171717] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70 " + (isPremium ? "ps-creator-premium-card-frame border-transparent" : "border-[#303030] hover:border-[#5a5a5a]")}
     >
       <div className="relative flex aspect-[4/3] w-full items-center justify-center overflow-hidden bg-[#252525] p-4">
         {coverUrl ? (
@@ -536,7 +538,7 @@ function PdfDocumentCover({
             alt={"Portada de " + file.original_filename}
             loading="lazy"
             decoding="async"
-            className="h-full max-h-full w-auto max-w-full rounded-sm object-contain shadow-[0_5px_22px_rgba(0,0,0,.45)]"
+            className={"h-full max-h-full w-auto max-w-full rounded-sm object-contain shadow-[0_5px_22px_rgba(0,0,0,.45)] " + (isPremium ? "scale-[1.08] blur-[7px] brightness-[.72]" : "")}
           />
         ) : coverState === "loading" ? (
           <div className="flex h-full w-[68%] animate-pulse flex-col gap-3 rounded-sm bg-[#eeeeeb] p-4 shadow-[0_5px_22px_rgba(0,0,0,.35)]">
@@ -548,14 +550,24 @@ function PdfDocumentCover({
             <span className="h-1.5 w-3/4 rounded bg-[#d8dad7]" />
           </div>
         ) : (
-          <div className="flex h-full w-[68%] flex-col items-center justify-center rounded-sm border border-[#dcdcd8] bg-[#f0f0ed] text-[#d94f4f] shadow-[0_5px_22px_rgba(0,0,0,.35)]">
+          <div className={"flex h-full w-[68%] flex-col items-center justify-center rounded-sm border border-[#dcdcd8] bg-[#f0f0ed] text-[#d94f4f] shadow-[0_5px_22px_rgba(0,0,0,.35)] " + (isPremium ? "scale-[1.08] blur-[7px] brightness-[.72]" : "")}>
             <span className="rounded-md bg-[#e34d4d] px-3 py-1.5 text-xs font-black tracking-wide text-white">PDF</span>
             <span className="mt-3 text-[10px] font-semibold text-[#616161]">Documento</span>
           </div>
         )}
-        <span className="absolute left-3 top-3 rounded-md border border-white/10 bg-black/65 px-2 py-1 text-[9px] font-bold uppercase tracking-[.12em] text-white/85">
+        <span className="absolute left-3 top-3 z-20 rounded-md border border-white/10 bg-black/65 px-2 py-1 text-[9px] font-bold uppercase tracking-[.12em] text-white/85">
           PDF
         </span>
+        {isPremium && (
+          <>
+            <div aria-hidden="true" className="pointer-events-none absolute inset-0 z-10 bg-black/20" />
+            <div className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center bg-black/10">
+              <span className="ps-creator-premium-chroma ps-creator-premium-card-word px-3 text-center text-[clamp(23px,2.8vw,34px)] uppercase leading-none" aria-label="PREMIUM">
+                PREMIUM
+              </span>
+            </div>
+          </>
+        )}
       </div>
 
       <div className="flex min-h-[58px] w-full min-w-0 items-center gap-2.5 border-t border-[#292929] px-3 py-2.5">
@@ -1965,7 +1977,7 @@ export default function CreatorChannelVideos({
                   >
                     {premiumDriveDocuments.map((file) => (
                       <div key={file.id} className="w-[calc((100%_-_12px)_/_2)] shrink-0 snap-start sm:w-[calc((100%_-_24px)_/_3)] lg:w-[calc((100%_-_36px)_/_4)] xl:w-[calc((100%_-_48px)_/_5)]">
-                        <PdfDocumentCover file={file} onOpen={() => setActiveDocument(file)} />
+                        <PdfDocumentCover file={file} onOpen={() => setActiveDocument(file)} isPremium />
                       </div>
                     ))}
                     {premiumMaterials.map((item) => (

@@ -1082,7 +1082,7 @@ async function fetchCreatorChannelVideos(
   return { items, total, pageCount, visibleCount };
 }
 
-function ChannelPublishedMaterialCard({ item }: { item: ChannelPublishedMaterial }) {
+function ChannelPublishedMaterialCard({ item, isPremium = false }: { item: ChannelPublishedMaterial; isPremium?: boolean }) {
   const extension = item.original_filename.split(".").pop()?.trim().toUpperCase().slice(0, 5) || "ARCHIVO";
   const isPdf = item.mime_type === "application/pdf";
   const viewCount = Number.isFinite(item.view_count)
@@ -1090,7 +1090,7 @@ function ChannelPublishedMaterialCard({ item }: { item: ChannelPublishedMaterial
     : 0;
 
   return (
-    <article className="group flex w-full min-w-0 flex-col overflow-hidden rounded-2xl border border-[#303030] bg-[#111111] text-left transition hover:border-[#5a5a5a] hover:bg-[#171717]">
+    <article className={"group relative flex w-full min-w-0 flex-col overflow-hidden rounded-2xl border bg-[#111111] text-left transition hover:bg-[#171717] " + (isPremium ? "ps-creator-premium-card-frame border-transparent" : "border-[#303030] hover:border-[#5a5a5a]")}>
       <Link
         href={"/explorador/" + item.id}
         prefetch={false}
@@ -1107,13 +1107,23 @@ function ChannelPublishedMaterialCard({ item }: { item: ChannelPublishedMaterial
             cacheKey={"creator-published-material:" + item.id}
             url={item.previewUrl}
             title={item.original_filename}
-            className="absolute inset-0"
+            className={"absolute inset-0 " + (isPremium ? "scale-[1.08] blur-[7px] brightness-[.72]" : "")}
           />
         ) : (
-          <div className="flex h-full w-[68%] flex-col items-center justify-center rounded-sm border border-[#dcdcd8] bg-[#f0f0ed] text-[#d94f4f] shadow-[0_5px_22px_rgba(0,0,0,.35)]">
+          <div className={"flex h-full w-[68%] flex-col items-center justify-center rounded-sm border border-[#dcdcd8] bg-[#f0f0ed] text-[#d94f4f] shadow-[0_5px_22px_rgba(0,0,0,.35)] " + (isPremium ? "scale-[1.08] blur-[7px] brightness-[.72]" : "")}>
             <span className="rounded-md bg-[#e34d4d] px-3 py-1.5 text-xs font-black tracking-wide text-white">{extension}</span>
             <span className="mt-3 text-[10px] font-semibold text-[#616161]">Documento</span>
           </div>
+        )}
+        {isPremium && (
+          <>
+            <div aria-hidden="true" className="pointer-events-none absolute inset-0 bg-black/20" />
+            <div className="pointer-events-none absolute inset-0 flex items-center justify-center bg-black/10">
+              <span className="ps-creator-premium-chroma ps-creator-premium-card-word relative z-10 px-3 text-center text-[clamp(23px,2.8vw,34px)] uppercase leading-none" aria-label="PREMIUM">
+                PREMIUM
+              </span>
+            </div>
+          </>
         )}
       </Link>
 
@@ -1540,7 +1550,7 @@ export default function CreatorChannelVideos({
         const to = from + ITEMS_PER_CAROUSEL_PAGE - 1;
         const { data: rows, count, error } = await supabase
           .from("creator_contents")
-          .select("id,title,subject,material_type", { count: "exact" })
+          .select("id,title,subject,material_type,premium_preview_path", { count: "exact" })
           .eq("owner_id", ownerId)
           .eq("content_type", "material")
           .eq("access_type", "free")
@@ -1604,7 +1614,13 @@ export default function CreatorChannelVideos({
             material_type: row.material_type || "Documento",
             original_filename: asset.original_filename,
             mime_type: asset.mime_type,
-            previewUrl: asset.mime_type === "application/pdf" ? signedPdfUrlByPath.get(asset.object_path) ?? null : null,
+            previewUrl: asset.mime_type === "application/pdf"
+              ? (managementMode
+                ? signedPdfUrlByPath.get(asset.object_path) ?? null
+                : row.premium_preview_path
+                  ? supabase.storage.from("creator-public-thumbnails").getPublicUrl(row.premium_preview_path).data.publicUrl
+                  : null)
+              : null,
             view_count: viewCountByContentId.get(row.id) ?? 0,
           }];
         });
@@ -1918,7 +1934,7 @@ export default function CreatorChannelVideos({
 
               {(premiumDriveDocuments.length > 0 || premiumMaterials.length > 0) && (
                 <section aria-label="Material Premium">
-                  <h2 className="mb-4 text-base font-extrabold text-[#eef2ee]">Premium</h2>
+                  <h2 className="ps-creator-premium-chroma mb-4 w-fit text-xl font-black italic tracking-[.035em]">Premium</h2>
                   <ChannelCarousel
                     label="Material Premium"
                     hasMore={materialPageCount > materialPage || premiumMaterialPageCount > premiumMaterialPage}
@@ -1942,7 +1958,7 @@ export default function CreatorChannelVideos({
                     ))}
                     {premiumMaterials.map((item) => (
                       <div key={item.id} className="w-[calc((100%_-_12px)_/_2)] shrink-0 snap-start sm:w-[calc((100%_-_24px)_/_3)] lg:w-[calc((100%_-_36px)_/_4)] xl:w-[calc((100%_-_48px)_/_5)]">
-                        <ChannelPublishedMaterialCard item={item} />
+                        <ChannelPublishedMaterialCard item={item} isPremium />
                       </div>
                     ))}
                   </ChannelCarousel>

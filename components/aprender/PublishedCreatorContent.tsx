@@ -85,8 +85,11 @@ function AnimatedNumber({ value, className = "" }: AnimatedNumberProps) {
           return <span aria-hidden="true" key={"static-" + index}>{character}</span>;
         }
 
+        // Build only the digits between the previous and next values.
+        // Always translate upward by the exact number of rows; using a positive
+        // offset for decrements pushed the final digit outside its clipping box.
         const distance = direction === 1 ? (to - from + 10) % 10 : (from - to + 10) % 10;
-        const steps = distance === 0 ? 0 : 10 + distance;
+        const steps = distance;
         const reel = Array.from(
           { length: steps + 1 },
           (_, step) => (from + step * direction + 20) % 10,
@@ -107,7 +110,7 @@ function AnimatedNumber({ value, className = "" }: AnimatedNumberProps) {
           >
             <motion.span
               initial={{ y: 0 }}
-              animate={{ y: direction === 1 ? "-" + steps + "em" : steps + "em" }}
+              animate={{ y: "-" + steps + "em" }}
               transition={{
                 duration: 0.62 + Math.min(distance, 5) * 0.035,
                 delay: Math.min(0.14, ordinal * 0.026),
@@ -528,9 +531,9 @@ function CreatorVideoPlayer({
           onClick={() => { setMenuOpen((open) => !open); setSpeedMenuOpen(false); }}
           aria-label="Más opciones del vídeo"
           aria-expanded={menuOpen}
-          className={"flex size-8 items-center justify-center rounded-full transition-colors " + (placement === "top" ? "bg-[#707070]/80 text-white shadow-[0_1px_6px_rgba(0,0,0,.28)] hover:bg-[#858585]/90" : "text-white hover:bg-white/15")}
+          className={"flex items-center justify-center rounded-full transition-colors " + (placement === "top" ? "size-9 bg-[#707070]/80 text-white shadow-[0_1px_6px_rgba(0,0,0,.28)] hover:bg-[#858585]/90" : "size-8 text-white hover:bg-white/15")}
         >
-          <MoreVertical className="size-[18px]" />
+          <MoreVertical className={placement === "top" ? "size-5" : "size-[18px]"} />
         </button>
         {menuOpen && (
           <>
@@ -656,9 +659,9 @@ function CreatorVideoPlayer({
             aria-hidden="true"
             className={
               playbackFeedback === "rewind"
-                ? "absolute left-[12%] top-1/2 flex -translate-y-1/2 items-center gap-1.5 text-white drop-shadow-[0_2px_5px_rgba(0,0,0,.7)]"
+                ? "absolute left-[calc(12%-8px)] top-1/2 flex -translate-y-1/2 items-center gap-1.5 text-white drop-shadow-[0_2px_5px_rgba(0,0,0,.7)]"
                 : playbackFeedback === "forward"
-                  ? "absolute right-[12%] top-1/2 flex -translate-y-1/2 items-center gap-1.5 text-white drop-shadow-[0_2px_5px_rgba(0,0,0,.7)]"
+                  ? "absolute right-[calc(12%-8px)] top-1/2 flex -translate-y-1/2 items-center gap-1.5 text-white drop-shadow-[0_2px_5px_rgba(0,0,0,.7)]"
                   : "absolute inset-0 flex items-center justify-center"
             }
           >
@@ -800,7 +803,7 @@ function CreatorVideoPlayer({
 
       <div className="pointer-events-auto absolute right-[7px] top-3 z-30 flex items-center gap-1 sm:hidden">
         <button type="button" onClick={toggleMute} aria-label={muted ? "Activar sonido" : "Silenciar"}
-          className="flex size-9 items-center justify-center rounded-full bg-black/30 text-white shadow-sm backdrop-blur-[2px]">
+          className="flex size-9 items-center justify-center rounded-full bg-[#707070]/80 text-white shadow-[0_1px_6px_rgba(0,0,0,.28)] backdrop-blur-[2px]">
           {muted || volume === 0 ? <VolumeX className="size-[19px]" /> : <Volume2 className="size-[19px]" />}
         </button>
         {renderMoreMenu("top")}

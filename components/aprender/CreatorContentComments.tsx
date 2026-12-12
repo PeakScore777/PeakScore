@@ -1125,7 +1125,7 @@ export default function CreatorContentComments({
                         aria-expanded={replyEmojiPickerOpen}
                         aria-label="Insertar emoji en la respuesta"
                         className={"ps-chispa-comment-emoji-button " + (replyEmojiPickerOpen ? "is-open" : "")}
-                        style={{ position: "absolute", right: "13px", bottom: "9px", top: "auto", transform: "none" }}
+                        style={{ position: "absolute", right: "13px", bottom: "12px", top: "auto", transform: "none" }}
                       >
                         <Smile className="size-[17px]" />
                       </button>

@@ -3,7 +3,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState, type ChangeEvent, type KeyboardEvent, type MouseEvent, type PointerEvent as ReactPointerEvent } from "react";
-import { Check, LoaderCircle, Pencil, Play, Smile, Star, X } from "lucide-react";
+import { Check, Clapperboard, Eye, LoaderCircle, Pencil, Play, Smile, Star, ThumbsUp, Users, X } from "lucide-react";
 import { motion, useReducedMotion } from "framer-motion";
 import { supabase } from "@/lib/supabase/browser";
 import { withTimeout } from "@/lib/utils/with-timeout";
@@ -888,45 +888,30 @@ export default function CreatorTeacherProfile({
             </span>
           </div>
 
-          <div className="mt-1 flex flex-wrap items-center">
+          <div className="mt-1">
             <p className="text-xs font-semibold text-[#d9dfda]">{handle}</p>
-            <div className="ml-[58px] flex flex-wrap items-center gap-2 max-sm:ml-0 max-sm:mt-2" aria-label="Valoración del profesor">
-              <div className="flex items-center gap-[3px]" aria-hidden="true">
-                {Array.from({ length: 5 }, (_, index) => {
-                  const fill = Math.max(0, Math.min(1, Number(profile.creator_rating_avg ?? 0) - index));
-                  return (
-                    <span key={index} className="relative inline-flex size-[18px] shrink-0 sm:size-[19px]">
-                      <Star className="absolute inset-0 size-full fill-transparent text-[#f5c451]" strokeWidth={2.1} />
-                      {fill > 0 && (
-                        <span className="absolute inset-y-0 left-0 overflow-hidden" style={{ width: (fill * 100) + "%" }}>
-                          <Star className="size-[18px] fill-[#f5c451] text-[#f5c451] sm:size-[19px]" strokeWidth={2.1} />
-                        </span>
-                      )}
-                    </span>
-                  );
-                })}
-              </div>
-              {profile.creator_rating_count > 0 ? (
-                <span className="text-[11px] font-bold text-[#d1a943]">
-                  {Number(profile.creator_rating_avg).toFixed(2)}/5
-                </span>
-              ) : null}
-              <span className="text-[11px] font-semibold text-[#a5a5a5]">
-                {profile.creator_rating_count > 0
-                  ? formatCount(profile.creator_rating_count) + (profile.creator_rating_count === 1 ? " valoración" : " valoraciones")
-                  : "Aún sin valoraciones"}
-              </span>
-            </div>
           </div>
-          <p className="mt-2 inline-flex flex-wrap items-center gap-x-1 text-xs text-[#9ca69e]">
-            <CreatorStatsAnimatedNumber value={stats.followers} /> seguidores
-            <span aria-hidden="true">·</span>
-            <CreatorStatsAnimatedNumber value={stats.likes} /> likes
-            <span aria-hidden="true">·</span>
-            <CreatorStatsAnimatedNumber value={stats.published_courses} /> videos
-          </p>
+          <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-[#d9dfda]" aria-label="Estadísticas del canal">
+            <span className="inline-flex items-center gap-1.5" aria-label={formatCount(stats.followers) + " seguidores"} title="Seguidores">
+              <Users aria-hidden="true" className="size-[15px] shrink-0" fill="#050505" stroke="#ffffff" strokeWidth={1.8} />
+              <CreatorStatsAnimatedNumber value={stats.followers} />
+            </span>
+            <span className="inline-flex items-center gap-1.5" aria-label={formatCount(stats.likes) + " likes"} title="Me gusta">
+              <ThumbsUp aria-hidden="true" className="size-[15px] shrink-0" fill="#050505" stroke="#ffffff" strokeWidth={1.8} />
+              <CreatorStatsAnimatedNumber value={stats.likes} />
+            </span>
+            <span className="inline-flex items-center gap-1.5" aria-label={formatCount(stats.published_courses) + " videos"} title="Videos">
+              <Clapperboard aria-hidden="true" className="size-[15px] shrink-0" fill="#050505" stroke="#ffffff" strokeWidth={1.8} />
+              <CreatorStatsAnimatedNumber value={stats.published_courses} />
+            </span>
+            <span className="inline-flex items-center gap-1.5" aria-label={formatCount(stats.total_views) + " vistas"} title="Vistas">
+              <Eye aria-hidden="true" className="size-[15px] shrink-0" fill="#050505" stroke="#ffffff" strokeWidth={1.8} />
+              <CreatorStatsAnimatedNumber value={stats.total_views} />
+            </span>
+          </div>
 
-          <div className="mt-3">
+          <div className="relative mt-1 min-h-[36px] max-w-[850px]">
+            <div className="max-w-[190px]">
             {editingBio ? (
               <div ref={bioEditorRef} className="max-w-[760px]">
                 <textarea
@@ -1002,6 +987,34 @@ export default function CreatorTeacherProfile({
                 </button>
               </div>
             )}
+            </div>
+            <div className="mt-2 flex flex-wrap items-center gap-2 sm:absolute sm:left-[200px] sm:top-0 sm:mt-0" aria-label="Valoración del profesor">
+              <div className="flex items-center gap-[3px]" aria-hidden="true">
+                {Array.from({ length: 5 }, (_, index) => {
+                  const fill = Math.max(0, Math.min(1, Number(profile.creator_rating_avg ?? 0) - index));
+                  return (
+                    <span key={index} className="relative inline-flex size-[18px] shrink-0 sm:size-[19px]">
+                      <Star className="absolute inset-0 size-full fill-transparent text-[#f5c451]" strokeWidth={2.1} />
+                      {fill > 0 && (
+                        <span className="absolute inset-y-0 left-0 overflow-hidden" style={{ width: (fill * 100) + "%" }}>
+                          <Star className="size-[18px] fill-[#f5c451] text-[#f5c451] sm:size-[19px]" strokeWidth={2.1} />
+                        </span>
+                      )}
+                    </span>
+                  );
+                })}
+              </div>
+              {profile.creator_rating_count > 0 ? (
+                <span className="text-[11px] font-bold text-[#d1a943]">
+                  {Number(profile.creator_rating_avg).toFixed(2)}/5
+                </span>
+              ) : null}
+              <span className="text-[11px] font-semibold text-[#a5a5a5]">
+                {profile.creator_rating_count > 0
+                  ? formatCount(profile.creator_rating_count) + (profile.creator_rating_count === 1 ? " valoración" : " valoraciones")
+                  : "Aún sin valoraciones"}
+              </span>
+            </div>
           </div>
 
           <div className="mt-5 flex flex-wrap items-center gap-2">

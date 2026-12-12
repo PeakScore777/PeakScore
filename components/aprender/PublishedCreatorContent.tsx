@@ -13,6 +13,8 @@ import {
   LoaderCircle,
   Maximize,
   MoreVertical,
+  ChevronLeft,
+  ChevronRight,
   Pause,
   PictureInPicture2,
   Play,
@@ -472,7 +474,7 @@ function CreatorVideoPlayer({
           onClick={() => { setMenuOpen((open) => !open); setSpeedMenuOpen(false); }}
           aria-label="Más opciones del vídeo"
           aria-expanded={menuOpen}
-          className="flex size-8 items-center justify-center rounded-full text-white transition-colors hover:bg-white/15"
+          className={"flex size-8 items-center justify-center rounded-full transition-colors hover:bg-white/15 " + (placement === "top" ? "text-[#a6a6a6]" : "text-white")}
         >
           <MoreVertical className="size-[18px]" />
         </button>
@@ -590,31 +592,45 @@ function CreatorVideoPlayer({
       )}
 
       {playbackFeedback && (
-        <motion.div
-          key={playbackFeedback}
-          initial={{ opacity: 0, scale: 0.78 }}
-          animate={{ opacity: 1, scale: 1 }}
-          transition={{ duration: 0.16, ease: [0.22, 1, 0.36, 1] }}
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-0 z-20 flex items-center justify-center sm:hidden"
-        >
-          <span className="flex size-[68px] items-center justify-center gap-1 rounded-full bg-[#5b5b5b]/75 text-white shadow-lg backdrop-blur-[2px]">
-            {playbackFeedback === "pause" && <Pause className="size-9 fill-white" strokeWidth={1.5} />}
-            {playbackFeedback === "play" && <Play className="ml-1 size-9 fill-white" strokeWidth={1.5} />}
+        <div className="pointer-events-none absolute inset-0 z-20 sm:hidden">
+          <motion.div
+            key={playbackFeedback}
+            initial={{ opacity: 0, scale: 0.82 }}
+            animate={{ opacity: 1, scale: 1 }}
+            transition={{ duration: 0.16, ease: [0.22, 1, 0.36, 1] }}
+            aria-hidden="true"
+            className={
+              playbackFeedback === "rewind"
+                ? "absolute left-[12%] top-1/2 flex -translate-y-1/2 items-center gap-1.5 text-white drop-shadow-[0_2px_5px_rgba(0,0,0,.7)]"
+                : playbackFeedback === "forward"
+                  ? "absolute right-[12%] top-1/2 flex -translate-y-1/2 items-center gap-1.5 text-white drop-shadow-[0_2px_5px_rgba(0,0,0,.7)]"
+                  : "absolute inset-0 flex items-center justify-center"
+            }
+          >
+            {playbackFeedback === "pause" && (
+              <span className="flex size-[68px] items-center justify-center rounded-full bg-[#5b5b5b]/75 text-white shadow-lg backdrop-blur-[2px]">
+                <Pause className="size-9 fill-white" strokeWidth={1.5} />
+              </span>
+            )}
+            {playbackFeedback === "play" && (
+              <span className="flex size-[68px] items-center justify-center rounded-full bg-[#5b5b5b]/75 text-white shadow-lg backdrop-blur-[2px]">
+                <Play className="ml-1 size-9 fill-white" strokeWidth={1.5} />
+              </span>
+            )}
             {playbackFeedback === "rewind" && (
               <>
-                <RotateCcw className="size-7" strokeWidth={2.5} />
-                <span className="text-[13px] font-extrabold">10</span>
+                <ChevronLeft className="size-7" strokeWidth={2.8} />
+                <span className="text-[28px] font-extrabold leading-none">-10</span>
               </>
             )}
             {playbackFeedback === "forward" && (
               <>
-                <RotateCw className="size-7" strokeWidth={2.5} />
-                <span className="text-[13px] font-extrabold">10</span>
+                <span className="text-[28px] font-extrabold leading-none">+10</span>
+                <ChevronRight className="size-7" strokeWidth={2.8} />
               </>
             )}
-          </span>
-        </motion.div>
+          </motion.div>
+        </div>
       )}
 
       <div className="pointer-events-none absolute inset-x-0 bottom-0 z-10 bg-gradient-to-t from-black/90 via-black/45 to-transparent px-3 pb-0 pt-8 sm:px-4 sm:pb-4 sm:pt-10">
@@ -727,7 +743,7 @@ function CreatorVideoPlayer({
         </div>
       </div>
 
-      <div className="pointer-events-auto absolute right-3 top-3 z-30 flex items-center gap-1 sm:hidden">
+      <div className="pointer-events-auto absolute right-[7px] top-3 z-30 flex items-center gap-1 sm:hidden">
         <button type="button" onClick={toggleMute} aria-label={muted ? "Activar sonido" : "Silenciar"}
           className="flex size-9 items-center justify-center rounded-full bg-black/30 text-white shadow-sm backdrop-blur-[2px]">
           {muted || volume === 0 ? <VolumeX className="size-[19px]" /> : <Volume2 className="size-[19px]" />}

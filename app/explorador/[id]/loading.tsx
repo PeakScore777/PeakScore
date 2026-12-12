@@ -66,14 +66,14 @@ function RecommendationSkeleton({ index }: { index: number }) {
 export default function ExplorerCreatorContentLoading() {
   return (
     <main
-      className="min-h-[calc(100dvh-76px)] bg-white px-3 py-4 text-[#111] sm:px-6 sm:py-6"
+      className="min-h-[calc(100dvh-76px)] bg-white px-3 py-5 text-[#111] sm:px-6 sm:py-7"
       aria-label="Cargando vídeo y contenido relacionado"
       aria-busy="true"
     >
       <div className="mx-auto max-w-[1600px]">
-        <div className="mb-4 flex items-center gap-2">
-          <SkeletonBlock className="h-4 w-4 rounded-full" />
-          <SkeletonBlock className="h-4 w-24" />
+        <div className="mb-3 flex items-center gap-2">
+          <SkeletonBlock className="size-10 shrink-0 rounded-xl" />
+          <SkeletonBlock className="h-6 w-28 rounded-md" />
         </div>
 
         <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_430px]">
@@ -94,7 +94,7 @@ export default function ExplorerCreatorContentLoading() {
             </div>
 
             {/* Title appears in the same place as soon as the page data arrives. */}
-            <div className="mt-4 space-y-2">
+            <div className="mt-5 space-y-2">
               <SkeletonBlock className="h-6 w-[min(72%,620px)] rounded-md sm:h-7" />
               <SkeletonBlock className="h-4 w-[min(38%,320px)]" />
             </div>

@@ -15502,6 +15502,7 @@ html.ps-video-mobile-fullscreen .global-navbar-mobile-drawer-layer {
           display: flex;
           width: 44px;
           height: 44px;
+          flex: 0 0 44px;
           justify-content: center;
           align-items: center;
           position: relative;
@@ -15509,18 +15510,23 @@ html.ps-video-mobile-fullscreen .global-navbar-mobile-drawer-layer {
           font-size: var(--ps-chispa-save-size);
           user-select: none;
           fill: #ffffff;
-          transition: transform .2s cubic-bezier(.22,1,.36,1);
+          transform: none;
         }
-        .ps-chispa-save-container:hover {
-          transform: scale(1.1);
+        @media (hover: hover) and (pointer: fine) {
+          .ps-chispa-save-container:hover {
+            transform: scale(1.1);
+          }
         }
         .ps-chispa-save-container .ps-chispa-save-regular,
         .ps-chispa-save-container .ps-chispa-save-solid {
           position: absolute;
+          top: 50%;
+          left: 50%;
           width: 22px;
           height: 29px;
-          animation: ps-chispa-save-fill .5s;
-          transform-origin: top;
+          transform: translate(-50%, -50%);
+          transform-origin: center;
+          animation: none;
         }
         .ps-chispa-save-container .ps-chispa-save-solid {
           display: none;
@@ -15531,6 +15537,10 @@ html.ps-video-mobile-fullscreen .global-navbar-mobile-drawer-layer {
         }
         .ps-chispa-save-container input:checked ~ .ps-chispa-save-solid {
           display: block;
+          animation: none;
+        }
+        .ps-chispa-save-container.ps-chispa-save-animating input:not(:checked) ~ .ps-chispa-save-regular,
+        .ps-chispa-save-container.ps-chispa-save-animating input:checked ~ .ps-chispa-save-solid {
           animation: ps-chispa-save-fill .5s;
         }
         .ps-chispa-save-container input {
@@ -15550,11 +15560,15 @@ html.ps-video-mobile-fullscreen .global-navbar-mobile-drawer-layer {
         }
         @keyframes ps-chispa-save-fill {
           0% {
-            transform: scale(0);
+            transform: translate(-50%, -50%) scale(0);
             opacity: 0;
           }
           50% {
-            transform: scaleY(1.2);
+            transform: translate(-50%, -50%) scaleY(1.2);
+          }
+          100% {
+            transform: translate(-50%, -50%) scale(1);
+            opacity: 1;
           }
         }
         @media (prefers-reduced-motion: reduce) {
@@ -15693,6 +15707,10 @@ html.ps-video-mobile-fullscreen .global-navbar-mobile-drawer-layer {
 .ps-chispa-save-container .ps-chispa-save-solid {
   top: 50%;
   left: 50%;
+  width: 22px;
+  height: 29px;
   transform: translate(-50%, -50%);
+  transform-origin: center;
+  animation: none;
 }
 

@@ -1538,7 +1538,7 @@ export default function ChispasFeed({
                     open={shareOpenId === item.id}
                     copied={shareCopied}
                     onToggle={() => {
-                      if (window.matchMedia("(max-width: 639px)").matches) {
+                      if (window.matchMedia("(pointer: coarse)").matches) {
                         shareNativeItem(item);
                         return;
                       }

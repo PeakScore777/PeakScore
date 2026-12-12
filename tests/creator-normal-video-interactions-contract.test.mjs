@@ -88,7 +88,7 @@ test("video actions persist saves and open the reusable comments bottom sheet", 
   assert.match(actions, /onPointerDown=\{\(event\) => commentsDragControls\.start\(event\)\}/);
   assert.doesNotMatch(actions, /<motion\.div[\s\S]*?drag="y"[\s\S]*?commentsDragControls/);
   assert.match(actions, /drag="y"/);
-  assert.match(actions, /dragConstraints=\{\{ top: -140, bottom: 140 \}\}/);
+  assert.match(actions, /dragConstraints=\{\{ top: -160, bottom: 760 \}\}/);
   assert.match(actions, /setCommentsExpanded\(true\)/);
   assert.match(actions, /!compact && !isOwnContent/);
   assert.match(actions, /showSave &&/);

@@ -3,7 +3,7 @@
 import Image from "next/image";
 import { memo, useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import type { ReactNode } from "react";
-import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
+import { AnimatePresence, motion, useDragControls, useReducedMotion } from "framer-motion";
 import Link from "next/link";
 import {
   ArrowUp,
@@ -547,6 +547,8 @@ export default function ChispasFeed({
   const [paused, setPaused] = useState(false);
   const [commentsOpen, setCommentsOpen] = useState(false);
   const [commentPanelCount, setCommentPanelCount] = useState(0);
+  const [commentsExpanded, setCommentsExpanded] = useState(false);
+  const commentsDragControls = useDragControls();
   const [shareCopied, setShareCopied] = useState(false);
   const [shareFeedback, setShareFeedback] = useState("¡Enlace copiado!");
   const [manualCopyUrl, setManualCopyUrl] = useState<string | null>(null);
@@ -1304,6 +1306,22 @@ export default function ChispasFeed({
     }
   };
 
+  const shareNativeItem = (item: ChispaFeedItem) => {
+    const url = window.location.origin + "/chispas?video=" + encodeURIComponent(item.id) + "&returnTo=" + encodeURIComponent(returnTo);
+    const title = item.title?.trim() || "Chispa en PeakScore";
+    const text = title + " — Mira esta Chispa en PeakScore.";
+
+    if (typeof navigator.share !== "function") {
+      setShareOpenId(item.id);
+      return;
+    }
+
+    void navigator.share({ title, text, url }).catch((shareError: unknown) => {
+      if (shareError instanceof DOMException && shareError.name === "AbortError") return;
+      setShareOpenId(item.id);
+    });
+  };
+
   const shareItem = async (
     item: ChispaFeedItem,
     destination: "whatsapp" | "tiktok" | "instagram" | "copy",
@@ -1519,7 +1537,13 @@ export default function ChispasFeed({
                   <ChispaShareWheel
                     open={shareOpenId === item.id}
                     copied={shareCopied}
-                    onToggle={() => setShareOpenId((current) => current === item.id ? null : item.id)}
+                    onToggle={() => {
+                      if (window.matchMedia("(max-width: 639px)").matches) {
+                        shareNativeItem(item);
+                        return;
+                      }
+                      setShareOpenId((current) => current === item.id ? null : item.id);
+                    }}
                     onShare={(destination) => void shareItem(item, destination)}
                   />
                 </aside>

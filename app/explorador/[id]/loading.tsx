@@ -182,22 +182,6 @@ export default function ExplorerCreatorContentLoading() {
               </div>
             </div>
 
-            {/* The real page renders this dark comments preview card on mobile. */}
-            <div className="mt-5 flex min-h-[118px] w-full flex-col gap-3 rounded-[16px] bg-[#262626] px-4 py-3.5">
-              <div className="flex items-center gap-2">
-                <span className="text-sm font-bold text-white">Comentarios</span>
-                <SkeletonBlock className="h-3 w-5 rounded-sm bg-white/20" />
-              </div>
-              <div className="flex min-w-0 items-start gap-3">
-                <SkeletonBlock className="size-9 shrink-0 rounded-full bg-white/15" />
-                <div className="min-w-0 flex-1 space-y-2 pt-0.5">
-                  <SkeletonBlock className="h-3 w-28 bg-white/15" />
-                  <SkeletonBlock className="h-3.5 w-full bg-white/15" />
-                  <SkeletonBlock className="h-3.5 w-[76%] bg-white/15" />
-                </div>
-              </div>
-            </div>
-
             {/* Desktop channel identity/actions sit before comments, like the real page. */}
             <div className="mt-4 hidden min-w-0 items-center justify-between gap-4 sm:flex">
               <div className="flex min-w-0 items-center gap-3">
@@ -212,6 +196,22 @@ export default function ExplorerCreatorContentLoading() {
                 <SkeletonBlock className="h-10 w-24 rounded-full" />
                 <SkeletonBlock className="h-10 w-24 rounded-full" />
                 <SkeletonBlock className="h-10 w-10 rounded-full" />
+              </div>
+            </div>
+
+            {/* The real page renders this dark comments preview card on mobile. */}
+            <div className="mt-5 flex min-h-[118px] w-full flex-col gap-3 rounded-[16px] bg-[#262626] px-4 py-3.5">
+              <div className="flex items-center gap-2">
+                <span className="text-sm font-bold text-white">Comentarios</span>
+                <SkeletonBlock className="h-3 w-5 rounded-sm bg-white/20" />
+              </div>
+              <div className="flex min-w-0 items-start gap-3">
+                <SkeletonBlock className="size-9 shrink-0 rounded-full bg-white/15" />
+                <div className="min-w-0 flex-1 space-y-2 pt-0.5">
+                  <SkeletonBlock className="h-3 w-28 bg-white/15" />
+                  <SkeletonBlock className="h-3.5 w-full bg-white/15" />
+                  <SkeletonBlock className="h-3.5 w-[76%] bg-white/15" />
+                </div>
               </div>
             </div>
 

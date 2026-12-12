@@ -530,7 +530,7 @@ export default function PremiumCreatorContentGate({
           transition: transform .2s ease;
         }
         .ps-premium-offer-card-feature-art--offset {
-          transform: translateX(8px);
+          transform: translateX(4px);
         }
         .ps-premium-offer-card-feature-art--video {
           transform: translateX(7px);

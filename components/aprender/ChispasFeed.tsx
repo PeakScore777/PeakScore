@@ -1,7 +1,7 @@
 "use client";
 
 import Image from "next/image";
-import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
+import { memo, useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import Link from "next/link";
@@ -255,7 +255,7 @@ function ChispaActionTooltip({
   );
 }
 
-function ChispaHeartLike({
+const ChispaHeartLike = memo(function ChispaHeartLike({
   checked,
   count,
   onChange,
@@ -297,7 +297,7 @@ function ChispaHeartLike({
       </div>
     </ChispaActionTooltip>
   );
-}
+});
 
 /* From Uiverse.io by Mohammad-Rahme-576 - https://uiverse.io/Mohammad-Rahme-576/hard-starfish-64; MIT License, Copyright (c) Mohammad-Rahme-576. */
 /* From Uiverse.io by AngelSg444734 - https://uiverse.io/AngelSg444734/cold-elephant-62; MIT License, Copyright (c) Praashoo7 (Prashant), AngelSg444734 (The_Potatop). */
@@ -543,6 +543,10 @@ export default function ChispasFeed({
   );
   const engagementRef = useRef(engagement);
   const reactionRevisionRef = useRef<Map<string, number>>(new Map());
+  const orderedItemsRef = useRef(orderedItems);
+  orderedItemsRef.current = orderedItems;
+  const updateReactionRef = useRef<(item: ChispaFeedItem) => void>(() => undefined);
+  const reactionHandlersRef = useRef<Map<string, () => void>>(new Map());
   const [savedIds, setSavedIds] = useState<Set<string>>(
     () => new Set(orderedItems.filter((item) => item.saved).map((item) => item.id)),
   );
@@ -1012,6 +1016,19 @@ export default function ChispasFeed({
     await nextQueue;
   };
 
+  updateReactionRef.current = (item) => { void updateReaction(item); };
+  const getReactionHandler = useCallback((itemId: string) => {
+    let handler = reactionHandlersRef.current.get(itemId);
+    if (!handler) {
+      handler = () => {
+        const latestItem = orderedItemsRef.current.find((entry) => entry.id === itemId);
+        if (latestItem) updateReactionRef.current(latestItem);
+      };
+      reactionHandlersRef.current.set(itemId, handler);
+    }
+    return handler;
+  }, []);
+
   const toggleSave = async (item: ChispaFeedItem) => {
     const hadSaved = savedIds.has(item.id);
     setSavedIds((current) => {
@@ -1204,10 +1221,10 @@ export default function ChispasFeed({
           position: relative;
           width: 50px;
           height: 50px;
-          transition: transform .2s cubic-bezier(.22,1,.36,1);
+          transition: none !important;
         }
         .ps-chispa-heart:hover {
-          transform: scale(1.1);
+          transform: none;
         }
         .ps-chispa-heart .ps-chispa-heart-checkbox {
           position: absolute;
@@ -1237,16 +1254,18 @@ export default function ChispasFeed({
           height: 24px;
           fill: #ffffff;
           position: absolute;
-          transition: fill .18s ease;
+          transition: none !important;
         }
         .ps-chispa-heart-filled {
           fill: var(--ps-chispa-heart-color);
-          animation: ps-chispa-heart-filled .18s ease-out both;
+          animation: ps-chispa-heart-filled .09s ease-out both;
+          animation-delay: 0s !important;
           display: none;
         }
         .ps-chispa-heart-celebrate {
           position: absolute;
-          animation: ps-chispa-heart-celebrate .2s ease-out;
+          animation: ps-chispa-heart-celebrate .1s ease-out;
+          animation-delay: 0s !important;
           animation-fill-mode: forwards;
           display: none;
           stroke: var(--ps-chispa-heart-color);
@@ -1258,9 +1277,9 @@ export default function ChispasFeed({
           display: block;
         }
         @keyframes ps-chispa-heart-filled {
-          0% { transform: scale(0); }
-          25% { transform: scale(1.2); }
-          50% { transform: scale(1); filter: brightness(1.5); }
+          0% { transform: scale(1); }
+          45% { transform: scale(1.16); }
+          100% { transform: scale(1); }
         }
         @keyframes ps-chispa-heart-celebrate {
           0% { transform: scale(0); }
@@ -1665,7 +1684,7 @@ export default function ChispasFeed({
                   <ChispaHeartLike
                     checked={stats.reaction === "like"}
                     count={likeCount}
-                    onChange={() => void updateReaction(item)}
+                    onChange={getReactionHandler(item.id)}
                   />
                   <ChispaActionTooltip label="Comentarios">
                     <motion.button type="button" onClick={() => { setCommentPanelCount(commentCount); setCommentAnimationKey((key) => key + 1); setCommentsOpen(true); }} aria-label="Abrir comentarios" whileHover={{ scale: 1.08 }} whileTap={{ scale: 0.88 }} className="flex flex-col items-center gap-1 text-white">

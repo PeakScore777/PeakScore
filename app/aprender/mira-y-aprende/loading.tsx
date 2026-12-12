@@ -55,7 +55,8 @@ export default function MiraYAprendeLoading() {
               <SkeletonBlock
                 key={"subject-loading-" + index}
                 className="h-10 shrink-0 rounded-full border border-[#d7dfd6] bg-[#e7ede5]"
-                              />
+                style={{ width: width + "px" }}
+              />
             ))}
           </div>
 

@@ -1,0 +1,52 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import test from "node:test";
+
+const read = (path) => readFileSync(new URL(path, import.meta.url), "utf8");
+
+const explorer = read("../components/aprender/LearningCatalog.tsx");
+const actions = read("../components/aprender/CreatorContentActions.tsx");
+const comments = read("../components/aprender/CreatorContentComments.tsx");
+const watchPage = read("../app/explorador/[id]/page.tsx");
+const player = read("../components/aprender/PublishedCreatorContent.tsx");
+const migration = read("../supabase/migrations/20261212185500_creator_content_saves_and_explorer_interactions.sql");
+
+test("mobile Explorer keeps Chispas in its rail and wires normal-video actions", () => {
+  assert.match(explorer, /\.eq\("is_short", false\)/);
+  assert.match(explorer, /<ChispasChannelRail creatorId=\{null\} mode="explorer" mobileInline/);
+  assert.match(explorer, /<CreatorContentActions[\s\S]*?initialCommentCount=\{item\.commentCount\}[\s\S]*?compact/);
+  assert.match(explorer, /get_creator_explorer_card_interactions/);
+  assert.match(explorer, /offset \+= 48/);
+});
+
+test("normal-video watch recommendations never request or render Chispas", () => {
+  assert.match(watchPage, /\.eq\("is_short", false\)/);
+  assert.doesNotMatch(watchPage, /chispasRows|chispasRecommendations|get_creator_chispas_engagement/);
+  assert.doesNotMatch(player, /chispas/i);
+  assert.match(player, /recommendations\.map/);
+  assert.match(player, /initialSaved=\{content\.initialSaved\}/);
+});
+
+test("video actions persist saves and open the reusable comments bottom sheet", () => {
+  assert.match(actions, /creator_content_saves/);
+  assert.match(actions, /setCommentsOpen\(true\)/);
+  assert.match(actions, /showComments && commentsOpen/);
+  assert.match(actions, /<CreatorContentComments/);
+  assert.match(actions, /compact && !isOwnContent/);
+  assert.match(actions, /showSave &&/);
+});
+
+test("dark comment sheet supports featured and newest sorting", () => {
+  assert.match(comments, /Destacados/);
+  assert.match(comments, /Más recientes/);
+  assert.match(comments, /sortMode === "featured"/);
+  assert.match(comments, /reactionStats\.get\(a\.id\)/);
+});
+
+test("normal-video saves are protected by authenticated RLS and bounded interaction RPC", () => {
+  assert.match(migration, /create table if not exists public\.creator_content_saves/);
+  assert.match(migration, /alter table public\.creator_content_saves enable row level security/);
+  assert.match(migration, /user_id = \(select auth\.uid\(\)\)/);
+  assert.match(migration, /too_many_explorer_content_ids/);
+  assert.match(migration, /is_saved/);
+});

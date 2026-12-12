@@ -64,6 +64,10 @@ jobs:
         if: always()
         run: npm run test:explorer-refresh-skeleton
 
+      - name: Normal video and mobile Explorer interaction contract tests
+        if: always()
+        run: npm run test:creator-normal-video-interactions
+
       - name: Creator teacher profile focused ESLint
         if: always()
         run: npx eslint "components/creator/CreatorTeacherProfile.tsx"

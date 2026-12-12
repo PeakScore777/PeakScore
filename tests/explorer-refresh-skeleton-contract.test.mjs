@@ -86,10 +86,10 @@ test("el reproductor conserva el SpiralLoader original de PeakScore y no usa el 
 test("F5 reserva el reproductor con su proporción final mientras se resuelve el video", () => {
   assert.match(loading, /aria-busy="true"/);
   assert.match(loading, /aria-label="Cargando vídeo y contenido relacionado"/);
-  assert.match(loading, /-mx-3 relative aspect-\[16\/10\] w-full overflow-hidden rounded-none bg-\[#0b0b0b\] sm:mx-0 sm:aspect-video sm:rounded-2xl/);
+  assert.match(loading, /-mx-3 relative aspect-\[4\/3\] w-full overflow-hidden rounded-none bg-\[#0b0b0b\] sm:mx-0 sm:aspect-video sm:rounded-2xl/);
   assert.match(loading, /className="relative size-12 animate-spin"/);
   assert.match(loading, /SPIRAL_DOTS\.map\(\(dot, index\) =>/);
-  assert.match(page, /aspect-\[16\/10\] w-full overflow-hidden bg-black sm:aspect-video/);
+  assert.match(page, /aspect-\[4\/3\] w-full overflow-hidden bg-black sm:aspect-video/);
   assert.match(page, /-mx-3 overflow-hidden rounded-none bg-black shadow-sm/);
 });
 

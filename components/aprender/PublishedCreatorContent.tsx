@@ -5,12 +5,10 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import Image from "next/image";
 import { supabase } from "@/lib/supabase/browser";
-import CreatorContentComments from "@/components/aprender/CreatorContentComments";
 import CreatorContentActions from "@/components/aprender/CreatorContentActions";
 import { motion, useReducedMotion } from "framer-motion";
 import {
   BookOpen,
-  ChevronRight,
   FileText,
   LoaderCircle,
   Maximize,
@@ -153,15 +151,6 @@ type Recommendation = {
   likeCount: number;
   thumbnailUrl: string | null;
   hasVideo: boolean;
-};
-
-type ChispaRecommendation = {
-  id: string;
-  title: string;
-  creatorName: string;
-  viewCount: number;
-  publishedAt: string | null;
-  thumbnailUrl: string | null;
 };
 
 function formatVideoDuration(seconds: number) {
@@ -815,6 +804,7 @@ type PublishedCreatorContentProps = {
     creatorId: string;
     viewerId: string;
     commentCount: number;
+    initialSaved: boolean;
     title: string;
     description: string;
     subject: string;
@@ -844,7 +834,6 @@ type PublishedCreatorContentProps = {
   thumbnailUrl: string | null;
   materialFilename: string | null;
   recommendations: Recommendation[];
-  chispasRecommendations: ChispaRecommendation[];
   initialAutoPlay: boolean;
   autoplayQueue: string[];
 };
@@ -872,7 +861,6 @@ export default function PublishedCreatorContent({
   thumbnailUrl,
   materialFilename,
   recommendations,
-  chispasRecommendations,
   initialAutoPlay,
   autoplayQueue,
 }: PublishedCreatorContentProps) {
@@ -891,27 +879,6 @@ export default function PublishedCreatorContent({
   const [classReviewSessionId, setClassReviewSessionId] = useState<string | null>(null);
   const ratingAlreadySubmittedRef = useRef(false);
   const playerContainerRef = useRef<HTMLDivElement>(null);
-  const chispasCarouselRef = useRef<HTMLDivElement>(null);
-  const [chispasCanGoBack, setChispasCanGoBack] = useState(false);
-  const [chispasCanGoForward, setChispasCanGoForward] = useState(false);
-
-  const updateChispasArrows = useCallback(() => {
-    const viewport = chispasCarouselRef.current;
-    if (!viewport) return;
-    setChispasCanGoBack(viewport.scrollLeft > 3);
-    setChispasCanGoForward(
-      viewport.scrollLeft + viewport.clientWidth < viewport.scrollWidth - 3,
-    );
-  }, []);
-
-  const moveChispas = (direction: -1 | 1) => {
-    const viewport = chispasCarouselRef.current;
-    if (!viewport) return;
-    viewport.scrollBy({
-      left: direction * viewport.clientWidth,
-      behavior: "smooth",
-    });
-  };
   const ratingSessionIdRef = useRef<string | null>(null);
   const ratingSessionAttemptedRef = useRef(false);
   const ratingSessionStartPromiseRef = useRef<Promise<string | null> | null>(null);
@@ -935,20 +902,6 @@ export default function PublishedCreatorContent({
       if (chapterAdvanceTimerRef.current) clearTimeout(chapterAdvanceTimerRef.current);
     };
   }, []);
-
-  useEffect(() => {
-    const viewport = chispasCarouselRef.current;
-    if (!viewport) return;
-    const frame = window.requestAnimationFrame(updateChispasArrows);
-    const observer = typeof ResizeObserver !== "undefined"
-      ? new ResizeObserver(updateChispasArrows)
-      : null;
-    observer?.observe(viewport);
-    return () => {
-      window.cancelAnimationFrame(frame);
-      observer?.disconnect();
-    };
-  }, [chispasRecommendations.length, updateChispasArrows]);
 
   async function ensureClassRatingSession(): Promise<string | null> {
     if (
@@ -1421,6 +1374,8 @@ export default function PublishedCreatorContent({
                   initialReaction={content.viewerReaction}
                   initialFollowing={content.isFollowing}
                   isOwnContent={content.isOwnContent}
+                   initialCommentCount={content.commentCount}
+                   initialSaved={content.initialSaved}
                   onViewCount={setViewCount}
                 />
               ) : (
@@ -1452,9 +1407,6 @@ export default function PublishedCreatorContent({
               )}
             </section>
 
-            {content.content_type === "course" && canInteract && (
-              <CreatorContentComments contentId={content.id} creatorId={content.creatorId} initialCount={content.commentCount} />
-            )}
           </section>
 
           <aside className="min-w-0 space-y-6">
@@ -1515,85 +1467,6 @@ export default function PublishedCreatorContent({
                 </div>
                 <p className="mt-4 rounded-lg bg-[#f2f2f2] p-4 text-sm font-semibold text-[#333]">{content.material_type}</p>
                 <p className="mt-3 text-xs leading-5 text-[#777]">{content.subject} · {content.material_topic}</p>
-              </section>
-            )}
-
-            {chispasRecommendations.length > 0 && (
-              <section aria-label="Chispas relacionadas" className="min-w-0">
-                <div className="relative">
-                  <div
-                    ref={chispasCarouselRef}
-                    role="region"
-                    aria-label="Carrusel de Chispas"
-                    onScroll={updateChispasArrows}
-                    className="flex snap-x snap-mandatory gap-2.5 overflow-x-auto scroll-smooth pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
-                  >
-                    {chispasRecommendations.map((item) => (
-                      <Link
-                        key={item.id}
-                        href={"/chispas?video=" + encodeURIComponent(item.id) + "&returnTo=" + encodeURIComponent("/explorador/" + content.id)}
-                        prefetch
-                        aria-label={"Ver Chispa: " + item.title}
-                        className="group w-[calc((100%_-_20px)_/_3)] shrink-0 snap-start rounded-xl text-left outline-none focus-visible:ring-2 focus-visible:ring-[#4c9b61] focus-visible:ring-offset-2"
-                      >
-                        <span className="relative mb-2 block aspect-[2/3] w-full overflow-hidden rounded-xl bg-[#151515]">
-                          {item.thumbnailUrl ? (
-                            <Image
-                              src={item.thumbnailUrl}
-                              alt=""
-                              fill
-                              unoptimized
-                              sizes="(min-width: 1280px) 130px, (min-width: 640px) 30vw, 28vw"
-                              className="object-cover transition-transform duration-300 group-hover:scale-[1.04]"
-                            />
-                          ) : (
-                            <span className="absolute inset-0 flex items-center justify-center bg-[radial-gradient(ellipse_at_top,#443026,#101010_68%)] text-white/80">
-                              <Play className="size-7 fill-white" />
-                            </span>
-                          )}
-                          <span className="absolute inset-x-0 bottom-0 h-16 bg-gradient-to-t from-black/70 to-transparent" />
-                          <span className="absolute bottom-2 left-2 rounded bg-black/65 px-1.5 py-0.5 text-[9px] font-bold text-white">
-                            CHISPA
-                          </span>
-                          <span className="absolute right-2 top-2 flex size-7 items-center justify-center rounded-full bg-black/55 text-white opacity-0 backdrop-blur-sm transition-opacity group-hover:opacity-100">
-                            <Play className="ml-0.5 size-3.5 fill-white" />
-                          </span>
-                        </span>
-                        <span className="block line-clamp-2 text-[11px] font-bold leading-4 text-[#202020] group-hover:text-black">
-                          {item.title}
-                        </span>
-                        <span className="mt-1 block truncate text-[10px] text-[#777]">
-                          {item.creatorName}
-                        </span>
-                        <span className="mt-0.5 block text-[10px] text-[#777]">
-                          <AnimatedNumber value={item.viewCount} /> vistas · {relativePublicationDate(item.publishedAt)}
-                        </span>
-                      </Link>
-                    ))}
-                  </div>
-                  {chispasCanGoBack && (
-                    <button
-                      type="button"
-                      aria-label="Volver en Chispas"
-                      onClick={() => moveChispas(-1)}
-                      style={{ top: "calc(50% - 4px)", left: "-19px" }}
-                      className="absolute z-[40] isolate flex size-12 -translate-y-1/2 items-center justify-center rounded-full border border-[#333333] bg-[#080808] text-[#eef2ee] shadow-[0_4px_18px_rgba(0,0,0,0.6)] transition hover:bg-[#080808] hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#888888]"
-                    >
-                      <ChevronRight className="h-6 w-6 rotate-180" strokeWidth={2.5} />
-                    </button>
-                  )}
-                  {chispasCanGoForward && (
-                    <button
-                      type="button"
-                      aria-label="Ver más Chispas"
-                      onClick={() => moveChispas(1)}
-                      style={{ top: "calc(50% - 4px)", right: "-19px" }}
-                      className="absolute z-[40] isolate flex size-12 -translate-y-1/2 items-center justify-center rounded-full border border-[#333333] bg-[#080808] text-[#eef2ee] shadow-[0_4px_18px_rgba(0,0,0,0.6)] transition hover:bg-[#080808] hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#888888]"
-                    >
-                      <ChevronRight className="h-6 w-6" strokeWidth={2.5} />
-                    </button>
-                  )}
-                </div>
               </section>
             )}
 

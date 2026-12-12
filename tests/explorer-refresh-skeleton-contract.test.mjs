@@ -43,7 +43,7 @@ test("Aprende no ofrece Niveles en su menú desplegable", () => {
   assert.doesNotMatch(globalNavbar, /label: "Niveles"/);
   assert.match(globalNavbar, /label: "Juegos"/);
   assert.match(globalNavbar, /label: "Mira y aprende"/);
-  assert.match(globalNavbar, /label: "Simulacros"/);
+  assert.match(globalNavbar, /const LEARN_ITEMS: NavigationItem\[\] = \[[\s\S]*?label: "Juegos"[\s\S]*?label: "Mira y aprende"[\s\S]*?\];/);
 });
 
 test("el reproductor conserva el SpiralLoader original de PeakScore y no usa el anillo nuevo", () => {

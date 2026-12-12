@@ -1238,7 +1238,7 @@ export default function CreatorContentComments({
           </div>
         )}
         <span className={"text-[11px] font-semibold tabular-nums " + (theme === "dark" ? "text-white/60" : "text-[#777]")}>
-          <AnimatedNumber value={commentCount} /> {commentCount === 1 ? "comentario" : "comentarios"}
+          {commentCount.toLocaleString("es-CO")} {commentCount === 1 ? "comentario" : "comentarios"}
         </span>
       </div>
 

@@ -26,6 +26,25 @@ test("normal-video watch recommendations never request or render Chispas", () =>
   assert.match(player, /recommendations\.map/);
   assert.match(player, /initialSaved=\{content\.initialSaved\}/);
   assert.match(player, /commentPreview=\{content\.commentPreview\}/);
+  assert.match(player, /mt-2 sm:hidden/);
+  assert.match(player, /@content\.creatorHandle/);
+  assert.match(player, /AnimatedNumber value=\{likeCount\}/);
+  assert.match(player, /AnimatedNumber value=\{viewCount\}/);
+  assert.match(player, /descriptionExpanded \? "" : "line-clamp-2"/);
+  assert.match(player, /descriptionExpanded \? "Mostrar menos" : "más"/);
+  assert.match(actions, /onLikesCount\?: \(count: number\) => void/);
+  assert.match(actions, /onLikesCount\?\.\(optimisticLikes\)/);
+  assert.doesNotMatch(actions, /mobileIdentity\.handle|mobileIdentity\.subject/);
+  assert.match(player, /function handleVideoClick\(event: React\.MouseEvent/);
+  assert.match(player, /matchMedia\("\(max-width: 639px\)"\)/);
+  assert.match(player, /previousTap\.side === side/);
+  assert.match(player, /skip\(side \* 10\)/);
+  assert.match(player, /pointer-events-auto mb-\[3px\] flex h-8 items-end justify-between sm:hidden/);
+  assert.match(player, /pointer-events-auto hidden items-center justify-between gap-2 text-white sm:flex/);
+  assert.match(player, /absolute right-3 top-3 z-30 flex items-center gap-1 sm:hidden/);
+  assert.match(player, /playbackFeedback === "pause"/);
+  assert.match(player, /playbackFeedback === "play"/);
+  assert.match(player, /touchAction: "manipulation"/);
   assert.match(player, /showSave=\{content\.content_type === "course" && content\.access_type === "free"\}/);
   assert.match(player, /aspect-\[16\/10\] w-full overflow-hidden bg-black sm:aspect-video/);
   assert.match(player, /-mx-3 overflow-hidden rounded-none bg-black shadow-sm/);
@@ -56,7 +75,6 @@ test("video actions persist saves and open the reusable comments bottom sheet", 
   assert.match(actions, /size-9 shrink-0 items-center justify-center sm:ml-\[25px\] sm:size-10/);
   assert.match(actions, /hidden items-center gap-2 sm:inline-flex/);
   assert.match(actions, /w-full min-w-0 flex-nowrap items-center gap-1\.5/);
-  assert.match(actions, /@" \+ mobileIdentity\.handle/);
 });
 
 test("dark comment sheet supports featured and newest sorting", () => {

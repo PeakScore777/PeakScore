@@ -33,7 +33,7 @@ test("normal-video watch recommendations never request or render Chispas", () =>
   assert.match(player, /description\.trim\(\)\.length > 120/);
   assert.match(player, /descriptionExpanded \? "Mostrar menos" : "más"/);
   assert.match(player, /@\{content\.creatorHandle/);
-  assert.match(player, /AnimatedNumber value=\{likeCount\}/);
+  assert.match(player, /const steps = distance;/);\n  assert.match(player, /animate=\{\{ y: "-" \+ steps \+ "em" \}\}/);\n  assert.doesNotMatch(player, /: steps \+ "em"/);\n  assert.match(player, /AnimatedNumber value=\{likeCount\}/);
   assert.match(player, /AnimatedNumber value=\{viewCount\}/);
   assert.match(player, /description\.trim\(\)\.length > 120/);
   assert.match(player, /descriptionExpanded \? "Mostrar menos" : "más"/);
@@ -51,9 +51,9 @@ test("normal-video watch recommendations never request or render Chispas", () =>
   assert.match(player, /pointer-events-auto mb-\[3px\] flex h-8 items-end justify-between sm:hidden/);
   assert.match(player, /pointer-events-auto hidden items-center justify-between gap-2 text-white sm:flex/);
   assert.match(player, /absolute right-\[7px\] top-3 z-30 flex items-center gap-1 sm:hidden/);
-  assert.match(player, /playbackFeedback === "rewind"[\s\S]*?left-\[12%\][\s\S]*?>-10<\/span>/);
-  assert.match(player, /playbackFeedback === "forward"[\s\S]*?right-\[12%\][\s\S]*?>\+10<\/span>/);
-  assert.match(player, /text-\[#a6a6a6\]/);
+  assert.match(player, /playbackFeedback === "rewind"[\s\S]*?left-\[calc\(12%-8px\)\][\s\S]*?>-10<\/span>/);
+  assert.match(player, /playbackFeedback === "forward"[\s\S]*?right-\[calc\(12%-8px\)\][\s\S]*?>\+10<\/span>/);
+  assert.match(player, /placement === "top" \? "size-9 bg-\[#707070\]\/80 text-white/);\n  assert.match(player, /size-9 items-center justify-center rounded-full bg-\[#707070\]\/80/);\n  assert.match(player, /placement === "top" \? "size-5" : "size-\[18px\]"/);
   assert.match(player, /playbackFeedback === "pause"/);
   assert.match(player, /playbackFeedback === "play"/);
   assert.match(player, /touchAction: "manipulation"/);
@@ -61,7 +61,7 @@ test("normal-video watch recommendations never request or render Chispas", () =>
   assert.match(player, /aspect-\[4\/3\] w-full overflow-hidden bg-black sm:aspect-video/);
   assert.match(player, /object-cover sm:object-contain/);
   assert.match(player, /data-ps-creator-video-player="true"/);
-  assert.match(player, /orientation\.lock\?\.\("landscape"\)/);
+  assert.match(player, /orientation\.lock\?\.\("landscape"\)/);\n  assert.match(player, /orientationBeforeFullscreenRef\.current = orientation\.type/);\n  assert.match(player, /orientation\.lock\?\.\(previousOrientation\)/);\n  assert.match(player, /orientation\.unlock\?\(\)/);
   assert.match(player, /ps-video-mobile-fullscreen/);
   assert.match(globalCss, /html\.ps-video-mobile-fullscreen \[data-peakscore-global-navbar="true"\]/);
   assert.match(globalCss, /\[data-ps-creator-video-player="true"\]:fullscreen/);

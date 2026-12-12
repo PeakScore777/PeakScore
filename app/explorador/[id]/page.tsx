@@ -112,7 +112,7 @@ export default async function ExplorerCreatorContentPage({
         .eq("visibility", "public")
         .neq("id", premiumDetails.id)
         .order("published_at", { ascending: false })
-        .limit(3),
+        .limit(12),
       supabase.rpc("get_creator_channel_premium_summary", { p_creator_id: premiumDetails.owner_id }),
     ]);
 

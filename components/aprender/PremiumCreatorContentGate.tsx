@@ -4,7 +4,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { BookOpen, FileText, GraduationCap, Maximize2, MoreVertical, Play, UserRound, Video, Volume2, X } from "lucide-react";
+import { BookOpen, FileText, GraduationCap, Maximize2, MoreVertical, Play, Video, Volume2, X } from "lucide-react";
 import { supabase } from "@/lib/supabase/browser";
 
 type PremiumRecommendation = {
@@ -327,11 +327,6 @@ export default function PremiumCreatorContentGate({
           mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
           mask-composite: exclude;
           animation: ps-premium-gold-sheen 3.4s linear infinite;
-        }
-        :global(.ps-premium-modal-wordmark) {
-          font-size: clamp(36px, 6vw, 65px);
-          line-height: 1.12;
-          padding: .12em .12em .18em;
         }
         .ps-premium-subject {
           font-family: var(--font-name-jellybean), system-ui, sans-serif;

@@ -1802,6 +1802,12 @@ export default function CreatorChannelVideos({
           display: flex;
           align-items: center;
           justify-content: center;
+          perspective: 900px;
+          transform-style: preserve-3d;
+          filter:
+            drop-shadow(0 2px 1px rgba(0, 0, 0, .48))
+            drop-shadow(0 7px 5px rgba(0, 0, 0, .32))
+            drop-shadow(0 14px 10px rgba(0, 0, 0, .2));
           pointer-events: none;
         }
         .ps-creator-premium-ribbon::before {
@@ -1809,17 +1815,28 @@ export default function CreatorChannelVideos({
           position: absolute;
           width: 150%;
           height: 40px;
-          background-image: linear-gradient(45deg, #ff6547 0%, #ffb144 51%, #ff7053 100%);
-          transform: rotate(-45deg) translateY(-20px);
+          background-image:
+            linear-gradient(180deg, rgba(255, 255, 255, .32) 0%, rgba(255, 255, 255, .08) 38%, rgba(145, 43, 17, .2) 100%),
+            linear-gradient(45deg, #ff6547 0%, #ffb144 51%, #ff7053 100%);
+          transform: rotate(-45deg) translateY(-20px) translateZ(10px) rotateX(-6deg);
+          transform-origin: center center;
+          transform-style: preserve-3d;
+          backface-visibility: hidden;
           display: flex;
           align-items: center;
           justify-content: center;
           color: #fff;
           font-size: 12px;
-          font-weight: 600;
+          font-weight: 700;
           letter-spacing: .1em;
           text-transform: uppercase;
-          box-shadow: 0 5px 10px rgba(0, 0, 0, .23);
+          border-top: 1px solid rgba(255, 255, 255, .58);
+          border-bottom: 3px solid rgba(151, 47, 22, .48);
+          box-shadow:
+            inset 0 1px 0 rgba(255, 255, 255, .28),
+            inset 0 -3px 0 rgba(128, 37, 18, .22),
+            0 3px 0 rgba(151, 47, 22, .72),
+            0 8px 12px rgba(0, 0, 0, .34);
         }
         .ps-creator-premium-ribbon::after {
           content: "";

@@ -3,7 +3,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState, type ChangeEvent, type KeyboardEvent, type MouseEvent, type PointerEvent as ReactPointerEvent } from "react";
-import { Check, Clapperboard, Eye, LoaderCircle, Pencil, Play, Smile, Star, ThumbsUp, Users, X } from "lucide-react";
+import { Check, LoaderCircle, Pencil, Play, Smile, Star, X } from "lucide-react";
 import { motion, useReducedMotion } from "framer-motion";
 import { supabase } from "@/lib/supabase/browser";
 import { withTimeout } from "@/lib/utils/with-timeout";
@@ -36,6 +36,36 @@ export type CreatorTeacherStats = {
 
 type TeacherProfile = CreatorTeacherProfileData;
 type TeacherStats = CreatorTeacherStats;
+
+type CreatorMetricIconKind = "followers" | "likes" | "videos" | "views";
+
+function CreatorChannelMetricIcon({ kind }: { kind: CreatorMetricIconKind }) {
+  return (
+    <svg aria-hidden="true" viewBox="0 0 20 20" className="size-[18px] shrink-0" fill="#050505" stroke="#ffffff" strokeWidth={1.65} strokeLinecap="round" strokeLinejoin="round">
+      {kind === "followers" ? (
+        <>
+          <circle cx="7" cy="6" r="2.65" />
+          <circle cx="14" cy="6.5" r="2.25" />
+          <path d="M1.8 16.7c.25-3.1 2.05-5.05 5.15-5.05s4.9 1.95 5.15 5.05H1.8Z" />
+          <path d="M11.1 12.2c.75-.75 1.7-1.12 2.9-1.12 2.35 0 3.9 1.55 4.15 4.45h-5.1" />
+        </>
+      ) : kind === "likes" ? (
+        <path d="M7.2 9.1 10.7 3c.45-.8 1.65-.55 1.75.35l.18 3.35h3.25c1.25 0 2.05 1.15 1.65 2.3l-2.05 6.05c-.3.9-1.05 1.35-2.05 1.35H7.2M3 8.3h4.2v8.1H3z" />
+      ) : kind === "videos" ? (
+        <>
+          <path d="M2 6.8h16v10.3H2z" />
+          <path d="M2.5 2.8 18 5.1l-.75 3.2L1.9 6z" />
+          <path d="m5 3.2 2.4 3.2M10.2 4l2.4 3.2M15.2 4.7l2.1 2.8" />
+        </>
+      ) : (
+        <>
+          <path d="M1.4 10s3.05-5.2 8.6-5.2 8.6 5.2 8.6 5.2-3.05 5.2-8.6 5.2S1.4 10 1.4 10Z" />
+          <circle cx="10" cy="10" r="2.55" />
+        </>
+      )}
+    </svg>
+  );
+}
 
 type PremiumAdminTab = "price" | "preview";
 type CreatorPremiumSummary = {
@@ -893,19 +923,19 @@ export default function CreatorTeacherProfile({
           </div>
           <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-[#d9dfda]" aria-label="Estadísticas del canal">
             <span className="inline-flex items-center gap-1.5" aria-label={formatCount(stats.followers) + " seguidores"} title="Seguidores">
-              <Users aria-hidden="true" className="size-[15px] shrink-0" fill="#050505" stroke="#ffffff" strokeWidth={1.8} />
+              <CreatorChannelMetricIcon kind="followers" />
               <CreatorStatsAnimatedNumber value={stats.followers} />
             </span>
             <span className="inline-flex items-center gap-1.5" aria-label={formatCount(stats.likes) + " likes"} title="Me gusta">
-              <ThumbsUp aria-hidden="true" className="size-[15px] shrink-0" fill="#050505" stroke="#ffffff" strokeWidth={1.8} />
+              <CreatorChannelMetricIcon kind="likes" />
               <CreatorStatsAnimatedNumber value={stats.likes} />
             </span>
             <span className="inline-flex items-center gap-1.5" aria-label={formatCount(stats.published_courses) + " videos"} title="Videos">
-              <Clapperboard aria-hidden="true" className="size-[15px] shrink-0" fill="#050505" stroke="#ffffff" strokeWidth={1.8} />
+              <CreatorChannelMetricIcon kind="videos" />
               <CreatorStatsAnimatedNumber value={stats.published_courses} />
             </span>
             <span className="inline-flex items-center gap-1.5" aria-label={formatCount(stats.total_views) + " vistas"} title="Vistas">
-              <Eye aria-hidden="true" className="size-[15px] shrink-0" fill="#050505" stroke="#ffffff" strokeWidth={1.8} />
+              <CreatorChannelMetricIcon kind="views" />
               <CreatorStatsAnimatedNumber value={stats.total_views} />
             </span>
           </div>

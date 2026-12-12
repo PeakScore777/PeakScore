@@ -205,12 +205,12 @@ test("las Chispas se publican de inmediato y pasan a una auditoría humana indep
 test("el reproductor del Explorador muestra tres Chispas como la fila vertical de YouTube", () => {
   assert.match(explorer, /\.eq\("is_short", true\)/);
   assert.match(explorer, /\.eq\("is_short", false\)/);
-  assert.match(explorer, /\.eq\("is_short", true\)[\s\S]*?\.limit\(12\)/);
+  assert.match(explorer, /\.eq\("is_short", true\)[\s\S]*?\.limit\(100\)/);
   assert.match(explorer, /\.eq\("content_type", "course"\)/);
   assert.match(explorer, /\.eq\("publication_status", "published"\)/);
   assert.match(explorer, /\.eq\("access_type", "free"\)/);
   assert.match(explorer, /\.eq\("visibility", "public"\)/);
-  assert.match(explorer, /\.limit\(12\)/);
+  assert.match(explorer, /\.limit\(100\)/);
   assert.match(explorer, /get_creator_chispas_engagement/);
   assert.match(explorer, /chispasRecommendations=\{chispasRecommendations\}/);
   assert.match(publishedExplorerContent, /type ChispaRecommendation/);
@@ -385,7 +385,8 @@ test("El botón Enviar de Chispas conserva el tamaño compacto y la animación o
   assert.match(realtimeMetricsMigration, /'views', coalesce\(v_views, 0\)/);
   assert.match(realtimeMetricsMigration, /from public\.creator_content_views v[\s\S]*?where c\.owner_id = p_creator_id/);
   assert.match(publicCreatorChannelPage, /views: Math\.max\(0, Number\(\(publicStatsData as Record<string, unknown>\)\.views \?\? 0\)\)/);
-  assert.match(feed, /<AnimatedNumber value=\{item\.commentCount\}(?: stagger=\{false\})? \/>/);
+  assert.ok(feed.includes("const commentCount = Math.max(0, Number.isFinite(Number(item.commentCount))"));
+  assert.match(feed, /<AnimatedNumber value=\{commentCount\}(?: stagger=\{false\})? \/>/);
   assert.ok(feed.includes("import CreatorContentComments, { AnimatedNumber }"));
   assert.ok(comments.includes("@keyframes ps-chispa-send-wave"));
   assert.ok(comments.includes("@keyframes ps-chispa-send-take-off"));
@@ -575,7 +576,7 @@ test("el carrusel del Explorador pinta Chispas publicadas antes de cargar miniat
   assert.match(channelRail, /Thumbnail enhancement failed; keeping Chispa cards visible/);
   assert.match(channelRail, /if \(!scopeKey\) return null/);
   assert.match(channelRail, /if \(mode !== "explorer"\) return null/);
-  assert.match(channelRail, /mode === "explorer" \? "text-\[#263329\]" : "text-\[#eef2ee\]"/);
+  assert.match(channelRail, /mode === "explorer" \? "text-\[28px\] leading-9 text-white sm:text-base sm:leading-normal sm:text-\[#263329\]" : "text-\[#eef2ee\]"/);
   assert.match(channelRail, /Todavía no hay Chispas publicadas\./);
 });
 
@@ -598,7 +599,8 @@ test("Chispas conserva el canal de origen, oculta el launcher y organiza el repr
   assert.match(feed, /<UserPlus/);
   assert.match(feed, /<UserRoundCheck/);
   assert.match(feed, /whileTap/);
-  assert.match(feed, /setShareAnimationKey/);
+  assert.match(feed, /setShareOpenId\(\(current\) => current === item\.id \? null : item\.id\)/);
+  assert.match(feed, /<ChispaShareWheel/);
   assert.match(feed, /encodeURIComponent\(returnTo\)/);
   assert.match(globalOmegaLauncher, /"\/chispas"/);
 });

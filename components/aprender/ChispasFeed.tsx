@@ -1521,7 +1521,7 @@ export default function ChispasFeed({
                     onChange={() => { void updateReaction(item); }}
                   />
                   <ChispaActionTooltip label="Comentarios">
-                    <motion.button type="button" onClick={() => { setCommentPanelCount(commentCount); setCommentAnimationKey((key) => key + 1); setCommentsOpen(true); }} aria-label="Abrir comentarios" whileHover={{ scale: 1.08 }} whileTap={{ scale: 0.88 }} className="flex flex-col items-center gap-1 text-white">
+                    <motion.button type="button" onClick={() => { setCommentPanelCount(commentCount); setCommentsExpanded(false); setCommentAnimationKey((key) => key + 1); setCommentsOpen(true); }} aria-label="Abrir comentarios" whileHover={{ scale: 1.08 }} whileTap={{ scale: 0.88 }} className="flex flex-col items-center gap-1 text-white">
                       <motion.span key={"comment-" + commentAnimationKey} initial={false} animate={{ scale: [1, 1.16, 1], rotate: [0, -7, 0] }} transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }} className="grid size-11 place-items-center rounded-full bg-transparent text-white transition sm:bg-black/55 sm:backdrop-blur sm:hover:bg-black/80"><MessageCircle className="size-6"/></motion.span>
                       <span className="text-[10px] font-black tabular-nums"><AnimatedNumber value={commentCount} stagger={false} /></span>
                     </motion.button>
@@ -1593,40 +1593,89 @@ export default function ChispasFeed({
         </div>
       )}
 
-      {commentsOpen && activeItem && (
-        <motion.div
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          exit={{ opacity: 0 }}
-          transition={{ duration: 0.16 }}
-          className="fixed inset-0 z-[12000] bg-transparent"
-          onMouseDown={(event) => {
-            if (event.target === event.currentTarget) setCommentsOpen(false);
-          }}
-        >
-          <motion.aside
-            role="dialog"
-            aria-modal="true"
-            aria-label="Comentarios de la Chispa"
-            initial={{ opacity: 0, x: 36 }}
-            animate={{ opacity: 1, x: 0 }}
-            exit={{ opacity: 0, x: 36 }}
-            transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
-            className="absolute inset-x-0 bottom-0 flex max-h-[82dvh] min-h-[55dvh] flex-col overflow-hidden rounded-t-2xl border border-white/10 bg-[#101010] text-white shadow-2xl sm:inset-y-4 sm:left-auto sm:right-4 sm:w-[min(430px,calc(100vw-2rem))] sm:max-h-none sm:min-h-0 sm:rounded-2xl"
+      <AnimatePresence>
+        {commentsOpen && activeItem && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.16 }}
+            className="fixed inset-0 z-[12000] flex items-end justify-center bg-black/55 backdrop-blur-[1px] sm:items-center sm:px-5 sm:py-6"
+            onMouseDown={(event) => {
+              if (event.target === event.currentTarget) setCommentsOpen(false);
+            }}
           >
-            <header className="flex h-14 shrink-0 items-center justify-between border-0 px-4">
-              <div className="flex min-w-0 items-center gap-2">
-                <h2 className="text-sm font-extrabold text-white">Comentarios</h2>
-                <span className="text-xs font-medium tabular-nums text-white/45"><AnimatedNumber value={Math.max(0, Number.isFinite(Number(commentPanelCount)) ? Math.trunc(Number(commentPanelCount)) : 0)} stagger={false} /></span>
+            <motion.section
+              role="dialog"
+              aria-modal="true"
+              aria-label="Comentarios de la Chispa"
+              initial={{ y: "100%", opacity: 0.96 }}
+              animate={{ y: 0, opacity: 1 }}
+              exit={{ y: "100%", opacity: 0.96 }}
+              transition={{ type: "spring", stiffness: 330, damping: 34 }}
+              drag="y"
+              dragControls={commentsDragControls}
+              dragListener={false}
+              dragConstraints={{ top: -160, bottom: 760 }}
+              dragElastic={0.08}
+              dragMomentum={false}
+              onDragEnd={(_, info) => {
+                if (info.offset.y < -36) setCommentsExpanded(true);
+                if (info.offset.y > 55) {
+                  if (commentsExpanded) setCommentsExpanded(false);
+                  else setCommentsOpen(false);
+                }
+              }}
+              className={"flex w-full max-w-[760px] flex-col overflow-hidden rounded-t-[22px] border border-white/10 bg-[#101010] text-white shadow-[0_-12px_60px_rgba(0,0,0,.45)] transition-[height] duration-300 ease-out sm:rounded-[22px] " + (commentsExpanded ? "h-[min(84dvh,1280px)]" : "h-[min(58dvh,780px)] sm:h-[min(84dvh,780px)]")}
+            >
+              <div className="flex shrink-0 flex-col border-b border-white/10 px-5 pb-3">
+                <div
+                  role="button"
+                  tabIndex={0}
+                  aria-label="Mantén pulsado y desliza para mover los comentarios"
+                  onPointerDown={(event) => commentsDragControls.start(event)}
+                  onKeyDown={(event) => {
+                    if (event.key === "Enter" || event.key === " ") {
+                      event.preventDefault();
+                      setCommentsExpanded((current) => !current);
+                    }
+                    if (event.key === "Escape") setCommentsOpen(false);
+                  }}
+                  className="mx-auto mt-2.5 flex h-4 w-12 shrink-0 touch-none cursor-grab items-center justify-center rounded-full active:cursor-grabbing sm:hidden"
+                >
+                  <span className="pointer-events-none h-1 w-12 rounded-full bg-white/25" />
+                </div>
+                <div className="flex h-[64px] items-center justify-between gap-3">
+                  <div className="flex min-w-0 items-baseline gap-3">
+                    <h2 className="text-[20px] font-bold tracking-tight">Comentarios</h2>
+                    <span className="text-sm font-medium tabular-nums text-white/65">
+                      <AnimatedNumber value={Math.max(0, Number.isFinite(Number(commentPanelCount)) ? Math.trunc(Number(commentPanelCount)) : 0)} stagger={false} />
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setCommentsOpen(false)}
+                    aria-label="Cerrar comentarios"
+                    className="inline-flex size-10 shrink-0 items-center justify-center rounded-full text-white transition-colors hover:bg-white/10"
+                  >
+                    <X className="size-6" />
+                  </button>
+                </div>
               </div>
-              <button type="button" onClick={() => setCommentsOpen(false)} aria-label="Cerrar comentarios" className="grid size-9 place-items-center rounded-full text-white/70 transition hover:bg-white/10 hover:text-white"><X className="size-5"/></button>
-            </header>
-            <div className="ps-chispa-comments-viewport min-h-0 flex-1 overflow-hidden px-4 py-2 sm:px-5">
-              <CreatorContentComments contentId={activeItem.id} creatorId={activeItem.ownerId} initialCount={activeItem.commentCount} theme="dark" onCountChange={setCommentPanelCount}/>
-            </div>
-          </motion.aside>
-        </motion.div>
-      )}
+              <div className="min-h-0 flex-1 px-5 pb-[max(12px,env(safe-area-inset-bottom))] pt-3">
+                <CreatorContentComments
+                  contentId={activeItem.id}
+                  creatorId={activeItem.ownerId}
+                  initialCount={commentPanelCount}
+                  theme="dark"
+                  showSorting
+                  onCountChange={setCommentPanelCount}
+                />
+              </div>
+            </motion.section>
+          </motion.div>
+        )}
+      </AnimatePresence>  )}
     </main>
   );
 }

@@ -46,7 +46,7 @@ function ChispaCardSkeleton() {
   return (
     <div
       aria-hidden="true"
-      className="relative aspect-[9/16] overflow-hidden bg-[#151515]"
+      className="relative aspect-[2/3] overflow-hidden bg-[#151515]"
     >
       <div className="absolute inset-0 animate-pulse bg-gradient-to-br from-[#303030] via-[#1a1a1a] to-[#303030]" />
       <div className="absolute inset-x-0 bottom-0 h-20 animate-pulse bg-gradient-to-t from-black/80 to-transparent" />

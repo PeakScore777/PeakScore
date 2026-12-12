@@ -987,7 +987,7 @@ export default function CreatorContentComments({
                     </div>
                     <div className="relative flex items-center gap-1.5">
                       {editEmojiOpen && (
-                        <div className="ps-chispa-comment-emoji-popover absolute bottom-full right-0 z-30 mb-2" data-theme={theme}>
+                        <div className="ps-chispa-comment-emoji-popover absolute bottom-full right-0 z-30 mb-0" data-theme={theme}>
                           {<QuickReactionButtons onSelect={appendEditEmoji} />}
                         </div>
                       )}
@@ -1095,7 +1095,7 @@ export default function CreatorContentComments({
                     {avatarFor(userId, "Tu perfil", "size-8")}
                     <div ref={replyEmojiPickerRef} className="ps-chispa-reply-input-shell relative flex h-11 min-w-0 flex-1 items-center">
                       {replyEmojiPickerOpen && (
-                        <div className="ps-chispa-comment-emoji-popover absolute bottom-full right-0 z-[100] mb-2" data-theme="dark">
+                        <div className="ps-chispa-comment-emoji-popover absolute bottom-full right-0 z-[100] mb-0" data-theme="dark">
                           {<QuickReactionButtons onSelect={insertReplyEmoji} />}
                         </div>
                       )}
@@ -1201,7 +1201,7 @@ export default function CreatorContentComments({
           <form onSubmit={submitComment} className="ps-chispa-comment-form flex min-w-0 flex-1 items-center gap-2">
             <div className="ps-chispa-comment-input-shell relative flex min-w-0 flex-1 items-center" ref={emojiPickerRef}>
               {emojiPickerOpen && (
-                <div className="ps-chispa-comment-emoji-popover absolute bottom-full right-0 z-30 mb-2" data-theme="dark">
+                <div className="ps-chispa-comment-emoji-popover absolute bottom-full right-0 z-30 mb-0" data-theme="dark">
                   {<QuickReactionButtons onSelect={insertEmoji} />}
                 </div>
               )}
@@ -1256,7 +1256,7 @@ export default function CreatorContentComments({
           {composerActive && (
           <div className="relative mt-2 flex min-h-9 items-center justify-end gap-2" ref={emojiPickerRef}>
             {emojiPickerOpen && (
-              <div className="ps-chispa-comment-emoji-popover absolute bottom-full right-0 z-30 mb-2" data-theme="light">
+              <div className="ps-chispa-comment-emoji-popover absolute bottom-full right-0 z-30 mb-0" data-theme="light">
                 {<QuickReactionButtons onSelect={insertEmoji} />}
               </div>
             )}
@@ -1741,15 +1741,18 @@ export default function CreatorContentComments({
           box-shadow: 0 12px 32px rgba(0,0,0,.58);
           opacity: 1 !important;
           backdrop-filter: none !important;
+          transform: scaleX(1);
+          transform-origin: center;
           transition: transform .3s ease;
+          will-change: transform;
+        }
+        :global(.ps-chispa-comment-emoji-popover:hover) {
+          transform: scaleX(1.05);
         }
         :global(.ps-chispa-comment-emoji-popover[data-theme="light"]) {
           border-color: #d7d2cd !important;
           background: #e8e4df !important;
           box-shadow: 0 10px 28px rgba(0,0,0,.16);
-        }
-        :global(.ps-chispa-comment-emoji-popover:hover) {
-          transform: none;
         }
         :global(.ps-chispa-comment-emoji-choice) {
           position: relative;

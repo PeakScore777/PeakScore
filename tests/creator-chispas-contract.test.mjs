@@ -438,9 +438,18 @@ test("Chispas usa controles accesibles y modernos y muestra comentarios en un pa
   assert.match(feed, /ps-chispa-action-tooltip/);
   assert.doesNotMatch(feed, /title="Like"|title="Compartir"|title=\{checked \? "Quitar de guardados"/);
   assert.match(feed, /Comentarios de la Chispa/);
-  assert.match(feed, /sm:right-4 sm:w-\[min\(430px,calc\(100vw-2rem\)\)\]/);
+  assert.match(feed, /max-w-\[760px\]/);
   assert.match(feed, /theme="dark"/);
   assert.match(feed, /onCountChange=\{setCommentPanelCount\}/);
+  assert.match(feed, /useDragControls/);
+  assert.match(feed, /dragControls=\{commentsDragControls\}/);
+  assert.match(feed, /dragListener=\{false\}/);
+  assert.match(feed, /dragConstraints=\{\{ top: -160, bottom: 760 \}\}/);
+  assert.match(feed, /h-\[min\(58dvh,780px\)\]/);
+  assert.match(feed, /h-\[min\(84dvh,1280px\)\]/);
+  assert.match(feed, /showSorting/);
+  assert.match(feed, /pb-\[max\(12px,env\(safe-area-inset-bottom\)\)\]/);
+  assert.match(feed, /commentsExpanded \? "h-\[min\(84dvh,1280px\)\]"/);
   assert.match(comments, /theme\?: "light" \| "dark"/);
   assert.match(comments, /onCountChange\?: \(count: number\) => void/);
   assert.match(comments, /creator-comments-panel-dark/);
@@ -545,12 +554,14 @@ test("el feed vertical reproduce, navega por gestos y teclado y conecta interacc
   assert.match(feed, /window\.open\(target, "_blank", "noopener,noreferrer"\)/);
   assert.match(feed, /shareFeedback/);
   assert.match(feed, /Enlace copiado\. Pégalo en /);
-  assert.doesNotMatch(feed, /navigator\.share/);
+  assert.match(feed, /navigator\.share\(\{ title, text, url \}\)/);
+  assert.match(feed, /shareNativeItem\(item\)/);
+  assert.match(feed, /if \(window\.matchMedia\("\(pointer: coarse\)"\)\.matches\)/);\n  assert.match(feed, /window\.matchMedia\("\(pointer: coarse\)"\)/);
   assert.match(feed, /left: calc\(100% \+ 14px\)/);
   assert.match(feed, /left: calc\(100% \+ 8px\)/);
   assert.doesNotMatch(feed, /ps-chispa-share-card-x|ps-chispa-share-card-facebook|ps-chispa-share-card-linkedin/);
-  assert.ok(feed.includes("<style jsx global>{`"));
-  assert.ok(feed.includes("`}</style>"));
+  assert.doesNotMatch(feed, /<style jsx global>/);
+  assert.match(feed, /styleIsLoadedGlobally|ps-chispa-share-wheel-main-container/);
 
 });
 
@@ -658,7 +669,7 @@ test("Chispas llena el viewport móvil y mantiene un único botón Seguir en el 
 });
 
 test("el video de Chispas ocupa todo el espacio móvil y recubre el fondo sin márgenes negros laterales", () => {
-  assert.match(feed, /h-\[calc\(100dvh-76px\)\][^"]*overflow-hidden px-0 py-0 sm:px-5 sm:py-3/);
+  assert.match(feed, /h-\[calc\(100svh-76px\)\][^"]*overflow-hidden px-0 py-0 sm:px-5 sm:py-3/);
   assert.match(feed, /grid h-full w-full max-w-none grid-cols-1 items-center gap-0 sm:max-h-\[880px\]/);
   assert.match(feed, /absolute inset-0 z-0 col-start-1 row-start-1 h-full max-h-none w-full max-w-none aspect-auto/);
   assert.match(feed, /rounded-none border-0 bg-black shadow-none sm:relative/);

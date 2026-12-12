@@ -10,7 +10,7 @@ const comments = read("../components/aprender/CreatorContentComments.tsx");
 const watchPage = read("../app/explorador/[id]/page.tsx");
 const watchLoading = read("../app/explorador/[id]/loading.tsx");
 const player = read("../components/aprender/PublishedCreatorContent.tsx");
-const migration = read("../supabase/migrations/20261212185500_creator_content_saves_and_explorer_interactions.sql");
+const migration = read("../supabase/migrations/20261212220900_creator_content_saves_and_explorer_interactions.sql");
 const globalCss = read("../app/globals.css");
 
 test("mobile Explorer keeps Chispas in its rail and wires normal-video actions", () => {

@@ -285,11 +285,17 @@ function ExplorerCardThumbnail({
     try {
       const cachedPoster = window.localStorage.getItem(cacheKey);
       if (cachedPoster?.startsWith("data:image/")) {
-        setGeneratedPosterUrl(cachedPoster);
-        setImageLoaded(true);
-        setShowLoader(false);
         posterAttemptedRef.current = true;
-        return;
+        const frameId = window.requestAnimationFrame(() => {
+          if (cancelled) return;
+          setGeneratedPosterUrl(cachedPoster);
+          setImageLoaded(true);
+          setShowLoader(false);
+        });
+        return () => {
+          cancelled = true;
+          window.cancelAnimationFrame(frameId);
+        };
       }
     } catch {
       // Storage may be disabled; poster generation still works for this visit.

@@ -1401,13 +1401,13 @@ export default function ChispasFeed({
           display: none;
           stroke: var(--ps-chispa-heart-color);
           fill: var(--ps-chispa-heart-color);
-          stroke-width: 1.25px;
+          stroke-width: 2px;
         }
         @media (max-width: 639px) {
           .ps-chispa-heart-outline {
             fill: none;
             stroke: #ffffff;
-            stroke-width: 2px;
+            stroke-width: 1.25px;
           }
           .ps-chispa-heart-checkbox:checked ~ .ps-chispa-heart-svg-container .ps-chispa-heart-outline {
             display: none;

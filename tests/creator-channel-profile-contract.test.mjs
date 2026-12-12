@@ -256,7 +256,12 @@ test("el canal muestra contenido y portadas reales de documentos del Drive en Ma
   assert.match(videos, /ps-creator-premium-uiverse-card/);
   assert.match(videos, /ps-creator-premium-ribbon::before/);
   assert.match(videos, /content: "Premium"/);
-  assert.match(videos, /transform: rotate\(-45deg\) translateY\(-20px\)/);
+  assert.match(videos, /transform: rotate\(-45deg\) translateY\(-20px\) translateZ\(10px\) rotateX\(-6deg\)/);
+  assert.match(videos, /perspective: 900px/);
+  assert.match(videos, /transform-style: preserve-3d/);
+  assert.match(videos, /drop-shadow\(0 14px 10px rgba\(0, 0, 0, \.2\)\)/);
+  assert.match(videos, /border-bottom: 3px solid rgba\(151, 47, 22, \.48\)/);
+  assert.match(videos, /0 8px 12px rgba\(0, 0, 0, \.34\)/);
   assert.match(videos, /box-shadow: 140px -140px #cc3f47/);
   assert.match(premiumVideoThumbnail, /absolute inset-0 overflow-hidden rounded-\[18px\][\s\S]*?ps-creator-premium-ribbon/);
   assert.match(videos, /\.ps-creator-premium-ribbon \{[\s\S]*?top: -10px;[\s\S]*?left: -10px;[\s\S]*?z-index: 40;/);

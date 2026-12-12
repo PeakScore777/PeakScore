@@ -492,12 +492,13 @@ function CreatorVideoPlayer({
         };
         if (mobileFullscreenRequestedRef.current && previousOrientation) {
           try {
+            // Restore the pre-fullscreen orientation while fullscreen is still
+            // active; the fullscreenchange handler releases the lock afterwards.
             await orientation.lock?.(previousOrientation);
           } catch {
             // Unlocking on fullscreenchange below remains the fallback.
           }
         }
-        orientation.unlock?.();
         await document.exitFullscreen();
       } catch {
         // The browser may reject exiting fullscreen after an OS-level gesture.

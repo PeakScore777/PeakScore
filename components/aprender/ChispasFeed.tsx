@@ -261,7 +261,7 @@ function ChispaHeartLike({
   onChange,
 }: {
   checked: boolean;
-  count: ReactNode;
+  count: number;
   onChange: () => void;
 }) {
   return (
@@ -293,7 +293,7 @@ function ChispaHeartLike({
           </svg>
         </div>
       </div>
-      <span className="text-[10px] font-black tabular-nums">{count}</span>
+      <span className="text-[10px] font-black tabular-nums" aria-live="polite">{Math.max(0, Number.isFinite(count) ? Math.trunc(count) : 0)}</span>
       </div>
     </ChispaActionTooltip>
   );
@@ -1219,12 +1219,12 @@ export default function ChispasFeed({
         }
         .ps-chispa-heart-filled {
           fill: var(--ps-chispa-heart-color);
-          animation: ps-chispa-heart-filled 1s;
+          animation: ps-chispa-heart-filled .18s ease-out both;
           display: none;
         }
         .ps-chispa-heart-celebrate {
           position: absolute;
-          animation: ps-chispa-heart-celebrate .5s;
+          animation: ps-chispa-heart-celebrate .2s ease-out;
           animation-fill-mode: forwards;
           display: none;
           stroke: var(--ps-chispa-heart-color);
@@ -1641,7 +1641,7 @@ export default function ChispasFeed({
                 <aside className="col-start-2 row-start-1 flex h-[70%] max-h-[610px] shrink-0 translate-y-[90px] flex-col items-center justify-end gap-5 lg:col-start-3 lg:-translate-x-[370px]">
                   <ChispaHeartLike
                     checked={stats.reaction === "like"}
-                    count={<AnimatedNumber value={likeCount} stagger={false} />}
+                    count={likeCount}
                     onChange={() => void updateReaction(item)}
                   />
                   <ChispaActionTooltip label="Comentarios">

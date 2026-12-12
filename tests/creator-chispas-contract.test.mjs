@@ -7,6 +7,8 @@ const uploader = read("../components/creator/CreatorChispasUploader.tsx");
 const uploadProgressComponent = read("../components/creator/CreatorUploadProgress.tsx");
 const feed = read("../components/aprender/ChispasFeed.tsx");
 const globalCss = read("../app/globals.css");
+const globalNavbar = read("../components/layout/GlobalNavbar.tsx");
+const musicPlayer = read("../components/layout/PeakScoreMusicPlayer.tsx");
 const comments = read("../components/aprender/CreatorContentComments.tsx");
 const feedPage = read("../app/chispas/page.tsx");
 const publicCreatorChannelPage = read("../app/canal/[creatorId]/page.tsx");
@@ -455,6 +457,14 @@ test("Chispas usa controles accesibles y modernos y muestra comentarios en un pa
   assert.match(comments, /creator-comments-panel-dark/);
 });
 
+
+test("el navbar reserva los controles musicales durante la carga de sesión para evitar saltos en F5", () => {
+  assert.match(globalNavbar, /<PeakScoreMusicPlayer[\\s\\S]*?isAuthenticated=\\{isAuthenticated\\}[\\s\\S]*?isAuthLoading=\\{profileLoading\\}/);
+  assert.match(musicPlayer, /isAuthLoading\\?: boolean/);
+  assert.match(musicPlayer, /isAuthLoading = false/);
+  assert.match(musicPlayer, /\\(isAuthenticated \\|\\| isAuthLoading\\) && !requiresAutomaticMusic/);
+  assert.match(musicPlayer, /disabled=\\{!isAuthenticated\\}/);
+});
 
 test("Chispas ofrece el enlace seleccionable cuando el navegador bloquea la copia", () => {
   assert.match(feed, /manualCopyUrl/);

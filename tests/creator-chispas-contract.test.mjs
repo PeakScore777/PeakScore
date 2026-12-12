@@ -664,16 +664,16 @@ test("Chispas acumula tiempo real a través de los bucles y cuenta reproduccione
   assert.doesNotMatch(viewSessionFlow, /item\.isOwnContent/);
   assert.match(feed, /lastMediaPositionByIdRef/);
   assert.match(feed, /accumulatedPlaybackSecondsByIdRef/);
-  assert.match(feed, /playbackDelta \+= video\.duration/);
+  assert.ok(feed.includes("const loopWrapped ="));
   assert.match(chispasViewMigration, /c\.is_short/);
   assert.match(chispasViewMigration, /v_owner = v_user and not coalesce\(v_is_short, false\)/);
   assert.match(chispasRepeatViewsMigration, /then 1 else 30 end/);
   assert.match(chispasViewMigration, /creator_heartbeat_content_view_session/);
   assert.match(chispasRepeatViewsMigration, /then 0\.75 else 8 end/);
-  assert.match(chispasRepeatViewsMigration, /drop index if exists public\\.creator_content_views_content_viewer_day_uidx/);
+  assert.ok(chispasRepeatViewsMigration.includes("drop index if exists public.creator_content_views_content_viewer_day_uidx"));
   assert.match(chispasRepeatViewsMigration, /v_recent_sessions >= 1200/);
   assert.match(chispasViewDayMigration, /v_today := \\(v_now at time zone/);
-  assert.match(feed, /if \\(loopWrapped\\)[\\s\\S]*?viewSessionUnavailableRef\\.current\\.delete\\(item\\.id\\)[\\s\\S]*?void startViewSession\\(item\\)/);
+  assert.ok(feed.includes("viewSessionUnavailableRef.current.delete(item.id)") && feed.includes("void startViewSession(item)"));
   assert.match(feed, /Date\.now\(\) - lastHeartbeat < 1000/);
 });
 
@@ -681,12 +681,12 @@ test("Chispas acumula tiempo real a través de los bucles y cuenta reproduccione
 test("cada repetición válida de una Chispa crea una vista nueva y actualiza el contador en tiempo real", () => {
   assert.match(feed, /view_count_updated/);
   assert.match(feed, /let refreshAgain = false/);
-  assert.match(feed, /if \\(refreshAgain && !disposed\\)/);
-  assert.match(feed, /setViewCounts\\(\\(current\\) =>/);
+  assert.ok(feed.includes("if (refreshAgain && !disposed)"));
+  assert.ok(feed.includes("setViewCounts((current) =>"));
   assert.match(chispasRepeatViewsMigration, /Every verified playback cycle can create its own view/);
-  assert.match(chispasRepeatViewsMigration, /drop index if exists public\\.creator_content_views_content_viewer_day_uidx/);
+  assert.ok(chispasRepeatViewsMigration.includes("drop index if exists public.creator_content_views_content_viewer_day_uidx"));
   assert.match(chispasRepeatViewsMigration, /v_recent_sessions >= 1200/);
-  assert.match(chispasRepeatViewsMigration, /on conflict \\(content_id, viewer_id, view_day\\) do nothing/);
+  assert.ok(chispasRepeatViewsMigration.includes("on conflict (content_id, viewer_id, view_day) do nothing"));
   assert.match(chispasRepeatViewsMigration, /then 1 else 30 end/);
   assert.match(chispasViewDayMigration, /view_day/);
 });

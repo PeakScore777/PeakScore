@@ -377,6 +377,7 @@ test("el Me gusta de Chispas reproduce la animación Uiverse completa y conserva
   assert.match(feed, /count=\{likeCount\}/);
   assert.match(feed, /animation: ps-chispa-heart-filled 1s/);
   assert.match(feed, /animation: ps-chispa-heart-celebrate \.5s/);
+  assert.match(feed, /ps-chispa-heart-outline,[\s\S]*?fill: var\(--ps-chispa-heart-color\)/);
   assert.match(feed, /0% \{ transform: scale\(0\); \}/);
   assert.match(feed, /25% \{ transform: scale\(1\.2\); \}/);
   assert.match(feed, /50% \{ transform: scale\(1\); filter: brightness\(1\.5\); \}/);

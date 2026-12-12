@@ -1585,9 +1585,8 @@ export default function PublishedCreatorContent({
                 <span className="whitespace-nowrap text-[#606060]">
                   <AnimatedNumber value={likeCount} className="align-baseline" /> Me gusta
                 </span>
-                <span className="text-[#777]">·</span>
                 <span className="whitespace-nowrap text-[#606060]">
-                  <AnimatedNumber value={viewCount} /> visualizaciones
+                  <AnimatedNumber value={viewCount} className="align-baseline" /> visualizaciones
                 </span>
                 {content.description.trim().length > 120 && (
                   <>

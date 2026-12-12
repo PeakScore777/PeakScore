@@ -351,8 +351,8 @@ export default function PremiumCreatorContentGate({
           --ps-offer-shadow: #000000;
           --ps-offer-pattern: #cfcfcf;
           position: relative;
-          width: min(100%, 20em);
-          max-width: 20em;
+          width: min(100%, 42em);
+          max-width: 42em;
           background: var(--ps-offer-bg);
           border: .35em solid var(--ps-offer-text);
           border-radius: .6em;
@@ -430,12 +430,12 @@ export default function PremiumCreatorContentGate({
         }
         .ps-premium-offer-card-title-area {
           position: relative;
-          padding: 1.4em;
-          padding-right: 3.7em;
+          padding: 1.5em 2em;
+          padding-right: 4.4em;
           background: var(--ps-offer-primary);
           color: var(--ps-offer-bg);
           font-weight: 800;
-          font-size: 1.12em;
+          font-size: 1.3em;
           display: flex;
           justify-content: space-between;
           align-items: center;
@@ -459,7 +459,7 @@ export default function PremiumCreatorContentGate({
           z-index: 1;
           min-width: 0;
           line-height: 1.2;
-          font-size: clamp(.78rem, 3.1vw, 1rem);
+          font-size: clamp(1rem, 2.1vw, 1.4rem);
         }
         .ps-premium-offer-card-tag {
           position: relative;
@@ -467,7 +467,7 @@ export default function PremiumCreatorContentGate({
           flex: 0 0 auto;
           background: var(--ps-offer-bg);
           color: var(--ps-offer-text);
-          font-size: .58em;
+          font-size: .68em;
           font-weight: 800;
           padding: .4em .7em;
           border: .15em solid var(--ps-offer-text);
@@ -484,14 +484,14 @@ export default function PremiumCreatorContentGate({
         }
         .ps-premium-offer-card-body {
           position: relative;
-          padding: 1.5em;
+          padding: 1.9em 2em 2em;
           z-index: 2;
         }
         .ps-premium-offer-card-description {
           margin-bottom: 1.5em;
           color: var(--ps-offer-text);
-          font-size: .95em;
-          line-height: 1.42;
+          font-size: 1.12em;
+          line-height: 1.5;
           font-weight: 500;
         }
         .ps-premium-offer-card-feature-grid {
@@ -513,10 +513,10 @@ export default function PremiumCreatorContentGate({
           transform: translateX(.2em);
         }
         .ps-premium-offer-card-feature-art {
-          width: 3em;
-          height: 3em;
+          width: 3.8em;
+          height: 3.8em;
           display: flex;
-          flex: 0 0 3em;
+          flex: 0 0 3.8em;
           align-items: center;
           justify-content: center;
           overflow: hidden;
@@ -559,7 +559,7 @@ export default function PremiumCreatorContentGate({
           min-width: 0;
           overflow-wrap: normal;
           word-break: normal;
-          font-size: .82em;
+          font-size: 1em;
           font-weight: 650;
           color: var(--ps-offer-text);
           line-height: 1.35;
@@ -567,8 +567,8 @@ export default function PremiumCreatorContentGate({
         .ps-premium-offer-card-material-note {
           margin: -.25em 0 1.1em;
           color: #383838;
-          font-size: .72em;
-          line-height: 1.45;
+          font-size: .86em;
+          line-height: 1.5;
         }
         .ps-premium-offer-card-actions {
           display: flex;
@@ -594,7 +594,7 @@ export default function PremiumCreatorContentGate({
         .ps-premium-offer-card-price {
           position: relative;
           min-width: 0;
-          font-size: 1.8em;
+          font-size: 2.25em;
           font-weight: 800;
           color: var(--ps-offer-text);
           background: var(--ps-offer-bg);
@@ -630,9 +630,9 @@ export default function PremiumCreatorContentGate({
           flex: 0 0 auto;
           background: var(--ps-offer-secondary);
           color: var(--ps-offer-bg);
-          font-size: .9em;
+          font-size: 1em;
           font-weight: 800;
-          padding: .7em 1.2em;
+          padding: .85em 1.4em;
           border: .2em solid var(--ps-offer-text);
           border-radius: .4em;
           box-shadow: .3em .3em 0 var(--ps-offer-shadow);
@@ -751,8 +751,8 @@ export default function PremiumCreatorContentGate({
           background: #ffb144;
         }
         @media (max-width: 380px) {
-          .ps-premium-offer-card-body { padding: 1.05em 1em 1.15em; }
-          .ps-premium-offer-card-title-area { padding: 1em; padding-right: 3.3em; }
+          .ps-premium-offer-card-body { padding: 1.2em 1.35em 1.35em; }
+          .ps-premium-offer-card-title-area { padding: 1.2em 1.35em; padding-right: 4em; }
           .ps-premium-offer-card-feature-grid { gap: .8em .55em; }
           .ps-premium-offer-card-feature-text { font-size: .72em; }
           .ps-premium-offer-card-button { padding: .68em .72em; font-size: .72em; }
@@ -915,7 +915,7 @@ export default function PremiumCreatorContentGate({
             role="dialog"
             aria-modal="true"
             aria-labelledby="creator-premium-offer-title"
-            className="relative my-auto w-full max-w-[20em] overflow-visible"
+            className="relative my-auto w-full max-w-[42em] overflow-visible"
             onClick={(event) => event.stopPropagation()}
           >
             <button

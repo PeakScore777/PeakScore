@@ -28,6 +28,15 @@ type RecommendationMetricRow = {
   like_count: number | string | null;
 };
 
+function shuffleExplorerRecommendations<T>(values: T[]): T[] {
+  const shuffled = [...values];
+  for (let index = shuffled.length - 1; index > 0; index -= 1) {
+    const swapIndex = Math.floor(Math.random() * (index + 1));
+    [shuffled[index], shuffled[swapIndex]] = [shuffled[swapIndex], shuffled[index]];
+  }
+  return shuffled;
+}
+
 type ChispaRecommendationMetricRow = {
   content_id: string;
   view_count: number | string | null;
@@ -124,7 +133,7 @@ export default async function ExplorerCreatorContentPage({
         .eq("visibility", "public")
         .neq("id", premiumDetails.id)
         .order("published_at", { ascending: false })
-        .limit(12),
+        .limit(48),
       supabase.rpc("get_creator_channel_premium_summary", { p_creator_id: premiumDetails.owner_id }),
     ]);
 
@@ -133,7 +142,7 @@ export default async function ExplorerCreatorContentPage({
     }
     const premiumSummary = Array.isArray(premiumSummaryRows) ? premiumSummaryRows[0] : null;
 
-    const recommendationsRaw = recommendationRows ?? [];
+    const recommendationsRaw = shuffleExplorerRecommendations(recommendationRows ?? []).slice(0, 12);
     const recommendationIds = recommendationsRaw.map((item) => item.id);
     const { data: recommendationAssets } = recommendationIds.length
       ? await supabase
@@ -260,7 +269,7 @@ export default async function ExplorerCreatorContentPage({
       .eq("visibility", "public")
       .neq("id", content.id)
       .order("published_at", { ascending: false })
-      .limit(6),
+      .limit(48),
     supabase
       .from("creator_contents")
       .select("id,owner_id,title,creator_name,published_at")
@@ -271,7 +280,7 @@ export default async function ExplorerCreatorContentPage({
       .eq("visibility", "public")
       .neq("id", content.id)
       .order("published_at", { ascending: false })
-      .limit(12),
+      .limit(100),
     supabase
       .from("creator_content_comments")
       .select("id", { count: "exact", head: true })
@@ -304,7 +313,7 @@ export default async function ExplorerCreatorContentPage({
   const assets = (assetRows ?? []) as AssetRow[];
   const assetById = new Map(assets.map((asset) => [asset.id, asset]));
   const chaptersRaw = (chapterRows ?? []) as ChapterRow[];
-  const recommendationsRaw = recommendationRows ?? [];
+  const recommendationsRaw = shuffleExplorerRecommendations(recommendationRows ?? []).slice(0, 6);
   const recommendationIds = recommendationsRaw.map((item) => item.id);
 
   // Fetch all recommendation thumbnail paths and first chapter references together.
@@ -330,7 +339,7 @@ export default async function ExplorerCreatorContentPage({
       : Promise.resolve({ data: [] }),
   ]);
 
-  const chispasRaw = chispasRows ?? [];
+  const chispasRaw = shuffleExplorerRecommendations(chispasRows ?? []).slice(0, 12);
   const chispasIds = chispasRaw.map((item) => item.id);
   const [
     { data: chispasAssets },

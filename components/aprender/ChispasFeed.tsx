@@ -1595,13 +1595,13 @@ export default function ChispasFeed({
                   </Link>
                     <h2 className="text-base font-black leading-6 text-white">{item.title}</h2>
                     {item.description.trim() && <p className="whitespace-pre-wrap text-xs leading-5 text-white/65">{item.description}</p>}
-                    <p className="flex flex-wrap items-center gap-x-2 text-[10px] font-semibold text-white/45">
+                    <p className="flex flex-wrap items-center gap-x-2 text-[10px] font-semibold text-white">
                       <span>{item.subject}</span>
                       <span className="inline-flex items-center gap-1.5 leading-none" title="Visualizaciones">
                         <span className="relative -top-[2px] inline-flex items-center">
                           <AnimatedNumber value={viewCounts.get(item.id) ?? item.views} stagger={false} />
                         </span>
-                        <svg viewBox="0 0 24 24" className="size-[13px] shrink-0" fill="none" aria-hidden="true">
+                        <svg viewBox="0 0 24 24" className="relative -top-[2px] size-[13px] shrink-0" fill="none" aria-hidden="true">
                           <path d="M2.2 12s3.5-6.1 9.8-6.1 9.8 6.1 9.8 6.1-3.5 6.1-9.8 6.1S2.2 12 2.2 12Z" fill="#050505" stroke="#ffffff" strokeWidth="1.8" strokeLinejoin="round" />
                           <circle cx="12" cy="12" r="3.15" fill="#050505" stroke="#ffffff" strokeWidth="1.6" />
                         </svg>
@@ -1663,13 +1663,13 @@ export default function ChispasFeed({
                     </div>
                     <h2 className="mt-3 line-clamp-2 text-sm font-black leading-5 text-white sm:text-base">{item.title}</h2>
                     <p className="mt-1 line-clamp-3 whitespace-pre-wrap text-xs leading-5 text-white/80">{item.description}</p>
-                    <p className="mt-2 flex flex-wrap items-center gap-x-2 text-[10px] font-semibold text-white/65">
+                    <p className="mt-2 flex flex-wrap items-center gap-x-2 text-[10px] font-semibold text-white">
                       <span>{item.subject}</span>
                       <span className="inline-flex items-center gap-1.5 leading-none" title="Visualizaciones">
                         <span className="relative -top-[2px] inline-flex items-center">
                           <AnimatedNumber value={viewCounts.get(item.id) ?? item.views} stagger={false} />
                         </span>
-                        <svg viewBox="0 0 24 24" className="size-[13px] shrink-0" fill="none" aria-hidden="true">
+                        <svg viewBox="0 0 24 24" className="relative -top-[2px] size-[13px] shrink-0" fill="none" aria-hidden="true">
                           <path d="M2.2 12s3.5-6.1 9.8-6.1 9.8 6.1 9.8 6.1-3.5 6.1-9.8 6.1S2.2 12 2.2 12Z" fill="#050505" stroke="#ffffff" strokeWidth="1.8" strokeLinejoin="round" />
                           <circle cx="12" cy="12" r="3.15" fill="#050505" stroke="#ffffff" strokeWidth="1.6" />
                         </svg>

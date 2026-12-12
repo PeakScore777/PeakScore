@@ -668,5 +668,5 @@ test("Chispas acumula tiempo real a través de los bucles y cuenta reproduccione
   assert.match(chispasViewMigration, /then 3 else 30 end/);
   assert.match(chispasViewMigration, /creator_heartbeat_content_view_session/);
   assert.match(chispasHeartbeatMigration, /then 2 else 8 end/);
-  assert.match(feed, /Date\\.now\\(\\) - lastHeartbeat < 3500/);
+  assert.match(feed, /Date\.now\(\) - lastHeartbeat < 3500/);
 });

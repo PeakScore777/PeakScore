@@ -3,7 +3,7 @@
 import Image from "next/image";
 import { memo, useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import type { ReactNode } from "react";
-import { AnimatePresence, motion, useDragControls, useReducedMotion } from "framer-motion";
+import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import Link from "next/link";
 import {
   ArrowUp,
@@ -559,7 +559,7 @@ export default function ChispasFeed({
   const [commentsOpen, setCommentsOpen] = useState(false);
   const [commentPanelCount, setCommentPanelCount] = useState(0);
   const [commentsExpanded, setCommentsExpanded] = useState(false);
-  const commentsDragControls = useDragControls();
+  const commentsDragStartYRef = useRef<number | null>(null);
   const [shareCopied, setShareCopied] = useState(false);
   const [shareFeedback, setShareFeedback] = useState("¡Enlace copiado!");
   const [manualCopyUrl, setManualCopyUrl] = useState<string | null>(null);
@@ -585,6 +585,25 @@ export default function ChispasFeed({
   );
   const viewportRef = useRef<HTMLDivElement>(null);
   const videoRefs = useRef<Map<string, HTMLVideoElement>>(new Map());
+
+  useEffect(() => {
+    if (!commentsOpen) return;
+
+    const viewport = viewportRef.current;
+    const previousViewportOverflowY = viewport?.style.overflowY ?? "";
+    const previousBodyOverflow = document.body.style.overflow;
+    const previousBodyOverscroll = document.body.style.overscrollBehavior;
+
+    if (viewport) viewport.style.overflowY = "hidden";
+    document.body.style.overflow = "hidden";
+    document.body.style.overscrollBehavior = "none";
+
+    return () => {
+      if (viewport) viewport.style.overflowY = previousViewportOverflowY;
+      document.body.style.overflow = previousBodyOverflow;
+      document.body.style.overscrollBehavior = previousBodyOverscroll;
+    };
+  }, [commentsOpen]);
   const activeIndexRef = useRef(0);
   const actionQueueRef = useRef<Map<string, Promise<void>>>(new Map());
   const viewSessionByIdRef = useRef<Map<string, string>>(new Map());
@@ -1611,7 +1630,7 @@ export default function ChispasFeed({
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             transition={{ duration: 0.16 }}
-            className="fixed inset-0 z-[12000] flex items-end justify-center bg-black/55 backdrop-blur-[1px] sm:items-center sm:px-5 sm:py-6"
+            className="fixed inset-0 z-[12000] flex items-end justify-center overflow-hidden overscroll-contain bg-black/55 backdrop-blur-[1px] sm:items-center sm:px-5 sm:py-6"
             onMouseDown={(event) => {
               if (event.target === event.currentTarget) setCommentsOpen(false);
             }}
@@ -1624,19 +1643,6 @@ export default function ChispasFeed({
               animate={{ y: 0, opacity: 1 }}
               exit={{ y: "100%", opacity: 0.96 }}
               transition={{ type: "spring", stiffness: 330, damping: 34 }}
-              drag="y"
-              dragControls={commentsDragControls}
-              dragListener={false}
-              dragConstraints={{ top: -160, bottom: 760 }}
-              dragElastic={0.08}
-              dragMomentum={false}
-              onDragEnd={(_, info) => {
-                if (info.offset.y < -36) setCommentsExpanded(true);
-                if (info.offset.y > 55) {
-                  if (commentsExpanded) setCommentsExpanded(false);
-                  else setCommentsOpen(false);
-                }
-              }}
               className={"flex w-full max-w-[760px] flex-col overflow-hidden rounded-t-[22px] border border-white/10 bg-[#101010] text-white shadow-[0_-12px_60px_rgba(0,0,0,.45)] transition-[height] duration-300 ease-out sm:rounded-[22px] " + (commentsExpanded ? "h-[min(88dvh,1280px)]" : "h-[min(68dvh,840px)] sm:h-[min(84dvh,840px)]")}
             >
               <div className="flex shrink-0 flex-col border-b border-white/10 px-5 pb-3">
@@ -1644,7 +1650,25 @@ export default function ChispasFeed({
                   role="button"
                   tabIndex={0}
                   aria-label="Mantén pulsado y desliza para mover los comentarios"
-                  onPointerDown={(event) => commentsDragControls.start(event)}
+                  onPointerDown={(event) => {
+                    commentsDragStartYRef.current = event.clientY;
+                    event.currentTarget.setPointerCapture(event.pointerId);
+                  }}
+                  onPointerUp={(event) => {
+                    const startY = commentsDragStartYRef.current;
+                    commentsDragStartYRef.current = null;
+                    if (startY === null) return;
+
+                    const offsetY = event.clientY - startY;
+                    if (offsetY < -36) setCommentsExpanded(true);
+                    if (offsetY > 55) {
+                      if (commentsExpanded) setCommentsExpanded(false);
+                      else setCommentsOpen(false);
+                    }
+                  }}
+                  onPointerCancel={() => {
+                    commentsDragStartYRef.current = null;
+                  }}
                   onKeyDown={(event) => {
                     if (event.key === "Enter" || event.key === " ") {
                       event.preventDefault();
@@ -1673,7 +1697,7 @@ export default function ChispasFeed({
                   </button>
                 </div>
               </div>
-              <div className="min-h-0 flex-1 px-3 pb-[max(12px,env(safe-area-inset-bottom))] pt-3 sm:px-5">
+              <div className="ps-chispa-comments-viewport min-h-0 flex-1 overflow-hidden px-3 pb-[max(12px,env(safe-area-inset-bottom))] pt-3 sm:px-5">
                 <CreatorContentComments
                   contentId={activeItem.id}
                   creatorId={activeItem.ownerId}

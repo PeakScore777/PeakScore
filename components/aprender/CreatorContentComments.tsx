@@ -2049,7 +2049,16 @@ export default function CreatorContentComments({
           border: 0 !important; border-top: 0 !important; box-shadow: none !important;
         }
         .creator-comments-panel-dark > .mt-2 {
-          flex: 1 1 auto; min-height: 0; scrollbar-width: none !important; -ms-overflow-style: none !important;
+          flex: 1 1 auto;
+          min-height: 0;
+          max-height: 100%;
+          overflow-y: auto;
+          overflow-x: hidden;
+          overscroll-behavior-y: contain;
+          -webkit-overflow-scrolling: touch;
+          touch-action: pan-y;
+          scrollbar-width: none !important;
+          -ms-overflow-style: none !important;
         }
         .creator-comments-panel-dark > .mt-2::-webkit-scrollbar,
         .creator-comments-panel-dark > .mt-2::-webkit-scrollbar-track,
@@ -2064,6 +2073,24 @@ export default function CreatorContentComments({
         .creator-comments-panel-dark .ps-chispa-comment-input-shell textarea {
           color: #ffffff !important;
           -webkit-text-fill-color: #ffffff !important;
+        }
+
+        :global(.creator-comments-panel-dark-chispa-feed .ps-chispa-comments-list) {
+          display: block;
+          min-height: 0;
+          max-height: 100%;
+          overflow-x: hidden;
+          overflow-y: auto;
+          overscroll-behavior-y: contain;
+          -webkit-overflow-scrolling: touch;
+          touch-action: pan-y;
+          flex: 1 1 auto;
+          scrollbar-width: none;
+        }
+        :global(.creator-comments-panel-dark-chispa-feed .ps-chispa-comments-list::-webkit-scrollbar) {
+          display: none;
+          width: 0;
+          height: 0;
         }
 
         /* TikTok-like compact composer, enabled only in the Chispas mobile sheet. */

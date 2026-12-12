@@ -889,6 +889,7 @@ export default function GlobalNavbar() {
             <PeakScoreMusicPlayer
               theme={theme}
               isAuthenticated={isAuthenticated}
+              isAuthLoading={profileLoading}
             />
 
             {/* PERFIL */}

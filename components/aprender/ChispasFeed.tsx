@@ -1660,7 +1660,7 @@ export default function ChispasFeed({
                   <div className="flex min-w-0 items-baseline gap-3">
                     <h2 className="text-[20px] font-bold tracking-tight">Comentarios</h2>
                     <span className="text-sm font-medium tabular-nums text-white/65">
-                      <AnimatedNumber value={Math.max(0, Number.isFinite(Number(commentPanelCount)) ? Math.trunc(Number(commentPanelCount)) : 0)} stagger={false} />
+                      {Math.max(0, Number.isFinite(Number(commentPanelCount)) ? Math.trunc(Number(commentPanelCount)) : 0).toLocaleString("es-CO")}
                     </span>
                   </div>
                   <button

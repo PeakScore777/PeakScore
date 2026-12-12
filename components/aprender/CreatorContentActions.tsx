@@ -363,7 +363,7 @@ export default function CreatorContentActions({
         }
       `}</style>
 
-      <div className={mobileIdentity ? "flex min-w-0 flex-nowrap items-center gap-1.5 sm:flex-wrap sm:gap-3" : "flex min-w-0 flex-wrap items-center gap-3"}>
+      <div className={mobileIdentity ? "flex w-full min-w-0 flex-nowrap items-center gap-1.5 sm:w-auto sm:flex-wrap sm:gap-3" : "flex min-w-0 flex-wrap items-center gap-3"}>
         {mobileIdentity && (
           <Link
             href={mobileIdentity.href}

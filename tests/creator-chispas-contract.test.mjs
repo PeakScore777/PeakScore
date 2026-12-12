@@ -204,15 +204,18 @@ test("el reproductor del Explorador muestra tres Chispas como la fila vertical d
   assert.match(explorer, /\.eq\("publication_status", "published"\)/);
   assert.match(explorer, /\.eq\("access_type", "free"\)/);
   assert.match(explorer, /\.eq\("visibility", "public"\)/);
-  assert.match(explorer, /\.limit\(3\)/);
+  assert.match(explorer, /\.limit\(12\)/);
   assert.match(explorer, /get_creator_chispas_engagement/);
   assert.match(explorer, /chispasRecommendations=\{chispasRecommendations\}/);
   assert.match(publishedExplorerContent, /type ChispaRecommendation/);
-  assert.match(publishedExplorerContent, /chispasRecommendations\.slice\(0, 3\)/);
-  assert.match(publishedExplorerContent, /grid grid-cols-3 gap-2\.5/);
+  assert.match(publishedExplorerContent, /chispasRecommendations\.map\(\(item\) =>/);
+  assert.match(publishedExplorerContent, /w-\[calc\(\(100%_-_20px\)_\/_3\)\] shrink-0 snap-start/);
   assert.match(publishedExplorerContent, /aspect-\[2\/3\]/);
   assert.match(publishedExplorerContent, /\/chispas\?video=/);
   assert.match(publishedExplorerContent, /returnTo=/);
+  assert.match(publishedExplorerContent, /chispasCarouselRef\.current/);
+  assert.match(publishedExplorerContent, /aria-label="Ver más Chispas"/);
+  assert.match(publishedExplorerContent, /scrollBy\(\{ left: viewport\.clientWidth, behavior: "smooth" \}\)/);
   assert.match(publishedExplorerContent, /relativePublicationDate\(item\.publishedAt\)/);
 });
 

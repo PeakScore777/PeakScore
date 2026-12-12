@@ -264,6 +264,7 @@ function CreatorVideoPlayer({
   const holdToSpeedRecognizedRef = useRef(false);
   const holdToSpeedActiveRef = useRef(false);
   const holdPreviousPlaybackRateRef = useRef(1);
+  const lastTouchPointerUpAtRef = useRef(0);
 
   useEffect(() => {
     const video = videoRef.current;
@@ -433,7 +434,7 @@ function CreatorVideoPlayer({
   }
 
   function handleVideoPointerDown(event: React.PointerEvent<HTMLVideoElement>) {
-    if (!window.matchMedia("(max-width: 639px)").matches || event.pointerType !== "touch") return;
+    if (event.pointerType !== "touch") return;
 
     const video = event.currentTarget;
     if (holdToSpeedTimerRef.current) clearTimeout(holdToSpeedTimerRef.current);
@@ -489,7 +490,8 @@ function CreatorVideoPlayer({
   }
 
   function handleVideoPointerUp(event: React.PointerEvent<HTMLVideoElement>) {
-    if (!window.matchMedia("(max-width: 639px)").matches) return;
+    if (event.pointerType !== "touch") return;
+    lastTouchPointerUpAtRef.current = Date.now();
 
     // A recognized long press is a speed gesture, never a play/pause or seek tap.
     if (finishMobileHoldToSpeed(event.pointerId)) {
@@ -497,20 +499,16 @@ function CreatorVideoPlayer({
       return;
     }
 
-    // Normal taps continue through the double-tap seek / center play-pause logic.
+    // Touch gestures work in both portrait and landscape, including fullscreen.
     event.preventDefault();
     handleMobileVideoTap(event.clientX);
   }
 
   function handleVideoClick(event: React.MouseEvent<HTMLVideoElement>) {
-    if (!window.matchMedia("(max-width: 639px)").matches) {
-      togglePlayback();
-      return;
-    }
-
-    // Keep keyboard activation accessible. Pointer-generated mobile clicks are
-    // intentionally ignored because handleVideoPointerUp already processed them.
-    if (event.detail === 0) togglePlayback();
+    // Ignore the synthetic click following any touch gesture. Keyboard and
+    // mouse activation remain available on desktop.
+    if (Date.now() - lastTouchPointerUpAtRef.current < 900) return;
+    togglePlayback();
   }
 
   function changeVolume(nextVolume: number) {

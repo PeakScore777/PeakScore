@@ -368,6 +368,23 @@ test("El botón Enviar de Chispas conserva el tamaño compacto y la animación o
   assert.ok(comments.includes("height: 36px;"));
 });
 
+test("el Me gusta de Chispas reproduce la animación Uiverse completa y conserva el estado real", () => {
+  assert.match(feed, /From Uiverse\.io by catraco - https:\/\/uiverse\.io\/catraco\/plastic-moth-91/);
+  assert.match(feed, /MIT License, Copyright \(c\) catraco \(Catraco\)/);
+  assert.match(feed, /checked=\{checked\}/);
+  assert.match(feed, /onChange=\{onChange\}/);
+  assert.match(feed, /checked=\{stats\.reaction === "like"\}/);
+  assert.match(feed, /count=\{likeCount\}/);
+  assert.match(feed, /animation: ps-chispa-heart-filled 1s/);
+  assert.match(feed, /animation: ps-chispa-heart-celebrate \.5s/);
+  assert.match(feed, /0% \{ transform: scale\(0\); \}/);
+  assert.match(feed, /25% \{ transform: scale\(1\.2\); \}/);
+  assert.match(feed, /50% \{ transform: scale\(1\); filter: brightness\(1\.5\); \}/);
+  assert.match(feed, /100% \{ transform: scale\(1\.4\); opacity: 0; display: none; \}/);
+  assert.match(feed, /const target: Reaction = previous\.reaction === "like" \? null : "like";/);
+  assert.match(feed, /supabase\.from\("creator_content_reactions"\)/);
+});
+
 test("Chispas usa controles accesibles y modernos y muestra comentarios en un panel lateral", () => {
   assert.doesNotMatch(feed, /<div className="pointer-events-none absolute left-4 top-4 z-30 text-xs font-black tracking-wide text-white">\s*CHISPAS\s*<\/div>/);
   assert.match(feed, /function ChispaSoundSwitch/);

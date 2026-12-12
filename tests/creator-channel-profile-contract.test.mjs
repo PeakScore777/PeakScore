@@ -582,6 +582,9 @@ test("la oferta Premium del canal muestra conteos reales, material, precio y los
   assert.ok(premiumContentGate.includes("grid-template-columns: repeat(2, minmax(0, 1fr))"));
   assert.ok(premiumContentGate.includes("justify-content: flex-start"));
   assert.ok(premiumContentGate.includes("Canal del profesor"));
+  assert.ok(premiumContentGate.includes('/images/creator/premium-teacher-channel.webp'));
+  assert.ok(premiumContentGate.includes('ps-premium-offer-card-feature-art--teacher'));
+  assert.ok(!premiumContentGate.includes('<GraduationCap aria-hidden'));
   assert.ok(!premiumContentGate.includes("<BookOpen aria-hidden"));
   assert.ok(!premiumContentGate.includes("<Video aria-hidden"));
   assert.ok(premiumContentGate.includes("ps-premium-offer-card-actions"));

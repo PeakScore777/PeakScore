@@ -282,8 +282,6 @@ function QuickReactionButtons({ onSelect }: { onSelect: (emoji: string) => void 
           onPointerDown={(event) => event.preventDefault()}
           onClick={() => onSelect(emoji)}
           aria-label={"Insertar " + label}
-          title={label}
-          data-label={label}
           className="ps-chispa-comment-emoji-choice"
         >
           <span aria-hidden="true">{emoji}</span>
@@ -1734,7 +1732,7 @@ export default function CreatorContentComments({
           width: min(350px, 100%);
           max-width: 100%;
           box-sizing: border-box;
-          padding: 7px;
+          padding: 27px 7px 7px;
           overflow: visible;
           isolation: isolate;
           border: 1px solid #414141 !important;
@@ -1778,33 +1776,6 @@ export default function CreatorContentComments({
           box-shadow: none !important;
           color: #191818 !important;
         }
-        :global(.ps-chispa-comment-emoji-choice::before) {
-          content: attr(data-label);
-          position: absolute;
-          left: 50%;
-          bottom: calc(100% + 8px);
-          z-index: 3;
-          display: flex;
-          align-items: center;
-          justify-content: center;
-          height: 20px;
-          padding: 0 7px;
-          border-radius: 6px;
-          background: #080808;
-          color: #ffffff;
-          font-size: 10px;
-          font-weight: 650;
-          line-height: 1;
-          white-space: nowrap;
-          opacity: 0;
-          pointer-events: none;
-          transform: translate(-50%, 4px);
-          transition: opacity .16s ease, transform .16s ease;
-        }
-        :global(.ps-chispa-comment-emoji-popover[data-theme="light"] .ps-chispa-comment-emoji-choice::before) {
-          background: #191818;
-          color: #ffffff;
-        }
         /* Keep the button's hit area stationary. Only the emoji artwork lifts,
            so the cursor can move just below the artwork without losing hover. */
         :global(.ps-chispa-comment-emoji-choice) {
@@ -1834,11 +1805,6 @@ export default function CreatorContentComments({
         :global(.ps-chispa-comment-emoji-popover[data-theme="light"] .ps-chispa-comment-emoji-choice:focus-visible) {
           background: transparent !important;
           box-shadow: none !important;
-        }
-        :global(.ps-chispa-comment-emoji-choice:hover::before),
-        :global(.ps-chispa-comment-emoji-choice:focus-visible::before) {
-          opacity: 1;
-          transform: translate(-50%, 0);
         }
         @media (max-width: 420px) {
           :global(.ps-chispa-comment-emoji-popover) { gap: 3px; padding: 7px; }
@@ -1872,8 +1838,7 @@ export default function CreatorContentComments({
         @media (prefers-reduced-motion: reduce) {
           .ps-chispa-reply-success-toast { animation: none; }
           :global(.ps-chispa-comment-emoji-choice),
-          :global(.ps-chispa-comment-emoji-choice > span),
-          :global(.ps-chispa-comment-emoji-choice::before) {
+          :global(.ps-chispa-comment-emoji-choice > span) {
             transition: none !important;
           }
           :global(.ps-chispa-comment-emoji-choice:hover),

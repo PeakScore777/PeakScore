@@ -901,9 +901,7 @@ function CreatorChannelThumbnail({ item, canSeePremiumTitle = false }: { item: C
         {item.access_type === "premium" && (
           /* From Uiverse.io by mrhyddenn - https://uiverse.io/mrhyddenn/massive-earwig-94
              MIT License, Copyright (c) mrhyddenn */
-          <span className="ps-creator-premium-ribbon" aria-hidden="true">
-            <span className="sr-only">Premium</span>
-          </span>
+          <span className="ps-creator-premium-ribbon" aria-hidden="true" />
         )}
       </div>
     </div>
@@ -1798,9 +1796,9 @@ export default function CreatorChannelVideos({
           overflow: hidden;
           width: 150px;
           height: 150px;
-          top: 0;
-          left: 0;
-          z-index: 20;
+          top: -10px;
+          left: -10px;
+          z-index: 40;
           display: flex;
           align-items: center;
           justify-content: center;
@@ -1830,7 +1828,7 @@ export default function CreatorChannelVideos({
           bottom: 0;
           left: 0;
           height: 10px;
-          z-index: 0;
+          z-index: -1;
           box-shadow: 140px -140px #cc3f47;
           background-image: linear-gradient(45deg, #ff512f 0%, #f09819 51%, #ff512f 100%);
         }

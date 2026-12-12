@@ -519,7 +519,7 @@ export default function PremiumCreatorContentGate({
           flex: 0 0 3.8em;
           align-items: center;
           justify-content: center;
-          overflow: hidden;
+          overflow: visible;
         }
         .ps-premium-offer-card-feature-art img {
           display: block;
@@ -529,8 +529,17 @@ export default function PremiumCreatorContentGate({
           filter: drop-shadow(0 2px 2px rgba(0, 0, 0, .18));
           transition: transform .2s ease;
         }
+        .ps-premium-offer-card-feature-art--offset {
+          transform: translateX(8px);
+        }
+        .ps-premium-offer-card-feature-art--books img {
+          transform: scale(1.5);
+        }
         .ps-premium-offer-card-feature-item:hover .ps-premium-offer-card-feature-art img {
           transform: translateY(-2px) scale(1.06);
+        }
+        .ps-premium-offer-card-feature-item:hover .ps-premium-offer-card-feature-art--books img {
+          transform: translateY(-2px) scale(1.58);
         }
         .ps-premium-offer-card-feature-icon {
           width: 2.05em;
@@ -694,28 +703,6 @@ export default function PremiumCreatorContentGate({
         }
         .ps-premium-offer-card:hover .ps-premium-offer-card-accent-shape {
           transform: rotate(55deg) scale(1.1);
-        }
-        .ps-premium-offer-card-stamp {
-          position: absolute;
-          bottom: 1.05em;
-          left: 1.05em;
-          width: 3.4em;
-          height: 3.4em;
-          display: flex;
-          align-items: center;
-          justify-content: center;
-          border: .15em solid rgba(0, 0, 0, .3);
-          border-radius: 50%;
-          transform: rotate(-15deg);
-          opacity: .2;
-          z-index: 1;
-          pointer-events: none;
-        }
-        .ps-premium-offer-card-stamp-text {
-          font-size: .52em;
-          font-weight: 800;
-          text-transform: uppercase;
-          letter-spacing: .05em;
         }
         .ps-premium-offer-card-corner-slice {
           position: absolute;
@@ -974,7 +961,7 @@ export default function PremiumCreatorContentGate({
                   </div>
 
                   <div className="ps-premium-offer-card-feature-item">
-                    <div className="ps-premium-offer-card-feature-art">
+                    <div className="ps-premium-offer-card-feature-art ps-premium-offer-card-feature-art--offset">
                       <Image
                         src="/images/creator/premium-material-document.webp"
                         alt=""
@@ -989,7 +976,7 @@ export default function PremiumCreatorContentGate({
                   </div>
 
                   <div className="ps-premium-offer-card-feature-item">
-                    <div className="ps-premium-offer-card-feature-art">
+                    <div className="ps-premium-offer-card-feature-art ps-premium-offer-card-feature-art--offset ps-premium-offer-card-feature-art--books">
                       <Image
                         src="/images/illustrations/books-stack.webp"
                         alt=""
@@ -1074,9 +1061,6 @@ export default function PremiumCreatorContentGate({
 
               <div className="ps-premium-offer-card-accent-shape" aria-hidden="true" />
               <div className="ps-premium-offer-card-corner-slice" aria-hidden="true" />
-              <div className="ps-premium-offer-card-stamp" aria-hidden="true">
-                <span className="ps-premium-offer-card-stamp-text">PeakScore</span>
-              </div>
             </div>
           </section>
         </div>

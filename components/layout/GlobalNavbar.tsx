@@ -73,11 +73,6 @@ const CHARACTER_AVATARS: Record<string, string> = {
 
 const LEARN_ITEMS: NavigationItem[] = [
   {
-    href: "/aprender",
-    label: "Niveles",
-    description: "Avanza por los mundos de PeakScore.",
-  },
-  {
     href: "/aprender/juegos",
     label: "Juegos",
     description: "Aprende jugando y resuelve desafíos.",

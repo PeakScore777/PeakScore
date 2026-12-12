@@ -26,10 +26,10 @@ function ChispaThumbnailCard({
     <Link
       href={"/chispas?video=" + encodeURIComponent(item.id) + "&returnTo=" + encodeURIComponent(returnTo)}
       className={
-        "group relative block shrink-0 snap-start overflow-hidden border border-white/10 bg-[#151515] outline-none " +
+        "group relative block shrink-0 snap-start overflow-hidden bg-[#151515] outline-none " +
         (mobile
-          ? "aspect-[2/3] w-full rounded-[2px]"
-          : "aspect-[9/16] w-[calc((100%_-_12px)_/_2)] rounded-xl sm:w-[calc((100%_-_24px)_/_3)] lg:w-[calc((100%_-_36px)_/_4)] xl:w-[calc((100%_-_48px)_/_5)]")
+          ? "aspect-[2/3] w-full rounded-none border-0"
+          : "aspect-[9/16] w-[calc((100%_-_12px)_/_2)] rounded-xl border border-white/10 sm:w-[calc((100%_-_24px)_/_3)] lg:w-[calc((100%_-_36px)_/_4)] xl:w-[calc((100%_-_48px)_/_5)]")
       }
     >
       {item.thumbnailUrl ? (
@@ -231,7 +231,7 @@ export default function ChispasChannelRail({
         : "space-y-3"}
     >
       <div className="flex items-center justify-between gap-3 px-4 py-6 sm:px-0 sm:py-0">
-        <h2 className={"text-[22px] font-extrabold " + (mode === "explorer" ? "text-white sm:text-base sm:text-[#263329]" : "text-[#eef2ee]")}>
+        <h2 className={"font-extrabold " + (mode === "explorer" ? "text-[28px] leading-9 text-white sm:text-base sm:leading-normal sm:text-[#263329]" : "text-[#eef2ee]")}>
           Chispas
         </h2>
         {mode === "explorer" && (

@@ -643,19 +643,19 @@ test("la ficha lateral de Chispas sube 6px y seguir queda encima de me gusta", (
 
   const leftAside = feed.slice(leftAsideStart, leftAsideEnd);
   const rightAside = feed.slice(rightAsideStart, rightAsideEnd);
-  assert.match(leftAside, /lg:translate-y-\\[232px\\]/);
+  assert.ok(leftAside.includes("lg:translate-y-[232px]"));
   assert.doesNotMatch(leftAside, /<ChispaFollowAction/);
   assert.match(rightAside, /flex-col items-center justify-end gap-5/);
-  assert.match(rightAside, /!item\\.isOwnContent[\\s\\S]*?<ChispaFollowAction[\\s\\S]*?<ChispaHeartLike/);
+  assert.ok(rightAside.indexOf("!item.isOwnContent") >= 0 && rightAside.indexOf("!item.isOwnContent") < rightAside.indexOf("<ChispaFollowAction") && rightAside.indexOf("<ChispaFollowAction") < rightAside.indexOf("<ChispaHeartLike"));
 });
 
 
 test("los metadatos de Chispas alinean el contador y usan un ojo negro con borde blanco", () => {
   assert.equal((feed.match(/title="Visualizaciones"/g) ?? []).length, 2);
-  assert.equal((feed.match(/className="relative -top-\\[2px\\] inline-flex items-center"/g) ?? []).length, 2);
-  assert.equal((feed.match(/M2\\.2 12s3\\.5-6\\.1 9\\.8-6\\.1/g) ?? []).length, 2);
-  assert.equal((feed.match(/stroke="#ffffff" strokeWidth="1\\.8"/g) ?? []).length, 2);
-  assert.doesNotMatch(feed, /\\{item\\.subject\\} · <AnimatedNumber/);
+  assert.equal(feed.split('className="relative -top-[2px] inline-flex items-center"').length - 1, 2);
+  assert.equal(feed.split("M2.2 12s3.5-6.1 9.8-6.1").length - 1, 2);
+  assert.equal(feed.split('stroke="#ffffff" strokeWidth="1.8"').length - 1, 2);
+  assert.ok(!feed.includes("{item.subject} · <AnimatedNumber"));
   assert.doesNotMatch(feed, /> vistas</);
 });
 
@@ -670,7 +670,7 @@ test("Chispas acumula tiempo real a través de los bucles y cuenta reproduccione
   assert.ok(videoElement.includes("completeViewSession(item, durationSeconds, finalPositionSeconds)"));
   assert.ok(videoElement.includes("video.currentTime = 0"));
   assert.ok(videoElement.includes("await video.play()"));
-  assert.doesNotMatch(videoElement, /\\n\\s+loop\\s*\\n/);
+  assert.ok(!videoElement.split(String.fromCharCode(10)).some((line) => line.trim() === "loop"));
   assert.ok(feed.includes('supabase.rpc("complete_creator_content_view_session"'));
   assert.match(chispasViewMigration, /c\.is_short/);
   assert.match(chispasViewMigration, /v_owner = v_user and not coalesce\(v_is_short, false\)/);
@@ -703,10 +703,10 @@ test("una vista de Chispas solo se inserta cuando termina el video completo", ()
   const videoElement = feed.slice(feed.indexOf("<video"), feed.indexOf('className="size-full cursor-pointer bg-black object-contain"'));
   assert.ok(videoElement.includes("onEnded={(event) => {"));
   assert.ok(videoElement.includes("completeViewSession(item, durationSeconds, finalPositionSeconds)"));
-  assert.doesNotMatch(videoElement, /\\n\\s+loop\\s*\\n/);
+  assert.ok(!videoElement.split(String.fromCharCode(10)).some((line) => line.trim() === "loop"));
   assert.match(chispasCompletionMigration, /awaiting_completion/);
-  assert.match(chispasCompletionMigration, /p_position_seconds < p_duration_seconds - 0\\.15/);
+  assert.ok(chispasCompletionMigration.includes("p_position_seconds < p_duration_seconds - 0.15"));
   assert.match(chispasCompletionMigration, /video_not_fully_verified/);
   assert.match(chispasCompletionMigration, /creator_complete_content_view_session/);
-  assert.match(chispasCompletionMigration, /create or replace function public\\.complete_creator_content_view_session/);
+  assert.ok(chispasCompletionMigration.includes("create or replace function public.complete_creator_content_view_session"));
 });

@@ -287,8 +287,10 @@ test("spoken Spanish: ICFES is said as a word, not spelled; one key circle per b
 test("Studdy page flow, roomy circles, varied openings, notes, no voice notice on screen", async () => {
   const engine = await readFile(new URL("../components/aprender/OmegaXStuddyClass.tsx", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n"));
   // Positioned stacks (spatial organizer) and a camera that respects reading.
-  assert.match(engine, /const stackTop = \(stack: BoardStack\) => stack\.page \* pageHeight \+ topPadding \+ stack\.y;/);
-  assert.match(engine, /board\.scrollTo\(\{ top: page \* pageHeight/);
+  // Studdy's infinite canvas: pages side by side, the camera slides sideways.
+  assert.match(engine, /const stackLeft = \(stack: BoardStack\) => stack\.page \* pageWidth \+ zoneLeft\(stack\.zone\);/);
+  assert.match(engine, /const stackTop = \(stack: BoardStack\) => topPadding \+ stack\.y;/);
+  assert.match(engine, /board\.scrollTo\(\{ left: target, behavior: reducedMotion \? "auto" : "smooth" \}\);/);
   assert.doesNotMatch(engine, /Se agotó la voz gratuita/);
   const css = await readFile(new URL("../app/globals.css", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n"));
   // A circle on a few words no longer adds big margins around the whole note.
@@ -549,7 +551,9 @@ test("mitosis and the cell cycle are drawn stage by stage, and drawings never va
   assert.doesNotMatch(engine, /const existing = elementsRef\.current\.find\(\(element\) => element\.id === action\.id && element\.kind === "sketch"\)/);
   // A whole drawing is never erased; the chat panel shrinks the board instead of covering it.
   assert.match(engine, /element\.kind === "sketch" \|\| element\.kind === "diagram"\)\);/);
-  assert.match(engine, /transformOrigin: "top right"/);
+  // The canvas is shifted right and scaled so the panel never covers it.
+  assert.match(engine, /translateX\(\$\{chatInset\}px\) scale\(\$\{boardScale\}\)/);
+  assert.match(engine, /transformOrigin: "top left"/);
 });
 
 test("Studdy-style images: watercolor plates, shared cache with in-flight dedup, dot dissolve, quota-aware prompt", async () => {

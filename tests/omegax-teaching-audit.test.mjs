@@ -108,8 +108,9 @@ test("the turn carries the real context of the class: objective, concept, what i
   assert.match(prompt, /Progreso: bloque 4 de la clase/);
   assert.match(turn({ subject: "Inglés" }), /Concepto que estás explicando ahora: todavía ninguno/);
   // It comes from the board, never invented: headings become the concept.
-  assert.match(engine, /conceptRef\.current = action\.text;/);
-  assert.match(engine, /taughtRef\.current = \[\.\.\.taughtRef\.current, action\.text\]/);
+  // (the heading's plain text: color markup such as [rojo:…] never reaches the context)
+  assert.match(engine, /conceptRef\.current = ink\.text;/);
+  assert.match(engine, /taughtRef\.current = \[\.\.\.taughtRef\.current, ink\.text\]/);
   assert.match(engine, /taught: taughtRef\.current\.slice\(-12\),/);
 });
 

@@ -12,7 +12,7 @@
  * by voice or text, and the teacher answers immediately and continues.
  */
 
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type FormEvent } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type FormEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { Keyboard, LogOut, MessageSquareText, Mic, MicOff, MoreHorizontal, Pause, Play, RotateCcw, Send, Volume2, VolumeX, X } from "lucide-react";
 import { createOrbyTeachingIllustration } from "@/components/aprender/orby-illustration-client";
@@ -29,6 +29,7 @@ import { pauseOmegaXAudio, playPcmStream, resumeOmegaXAudio, unlockOmegaXAudio }
 import { classifyOmegaXQuestion, createOmegaXLineParser, omegaXBookletPart, gradeOmegaXFormalAnswer, isOmegaXDrawRequest, isQuestionToStudent, validateOmegaXFormalQuestion, type OmegaXFormalQuestion, omegaXImageModeFor, omegaXSketchMisusedFor, omegaXTopicNeedsIllustration, sanitizeOmegaXCaption, type OmegaXAction, type OmegaXClassEvent, type OmegaXColor, type OmegaXImageLabel, type OmegaXMarkColor, type OmegaXWriteStyle } from "@/lib/ai/omegax-stream-protocol";
 import type { OrbyIllustrationLabel } from "@/lib/ai/orby-illustration";
 import { createImageJobRegistry, type ImageJobRegistry } from "@/lib/ai/omegax-image-jobs";
+import { omegaXLabelRanges, omegaXQuestionForBoard, parseOmegaXInk, stripOmegaXInk, type OmegaXInk } from "@/lib/ai/omegax-ink";
 import { createOmegaXQuestionTimer, formatOmegaXClock, type OmegaXClock, type OmegaXQuestionTimer } from "@/lib/ai/omegax-question-timer";
 import OmegaXBoardTable from "@/components/aprender/OmegaXBoardTable";
 import OmegaXExamBooklet from "@/components/aprender/OmegaXExamBooklet";
@@ -66,6 +67,16 @@ type BoardElement = {
   circle?: OmegaXColor;
   circleWords?: { words: string; color: OmegaXColor };
   markColors?: Record<string, OmegaXMarkColor>;
+  /** Words in colored ink inside the note ("[rojo:Liberales] vs. [azul:Conservadores]"). */
+  inks?: OmegaXInk[];
+  /** Hand-drawn lines under words ("" = the whole note). */
+  underlines?: Array<{ words: string; color: OmegaXColor; at: number }>;
+  /** Crossed-out words: a discarded option, a myth ("" = the whole note). */
+  strikes?: Array<{ words: string; at: number }>;
+  /** Soft colored panel behind the whole note (Studdy's summary block). */
+  box?: OmegaXMarkColor;
+  /** When each highlight was drawn, so a later re-render never replays it. */
+  marksAt?: Record<string, number>;
   /** Elements of one Saber 11 question (they share one stack). */
   group?: string;
   image?: { status: "loading" | "ready" | "failed"; caption: string; src?: string; labels?: OrbyIllustrationLabel[]; anchors?: OmegaXImageLabel[]; pointed?: string; mode?: "scene" | "specimen"; error?: string; retryable?: boolean };
@@ -357,8 +368,17 @@ export default function OmegaXStuddyClass({
   const usableHeight = Math.max(240, pageHeight - topPadding - 96);
   geometryRef.current = { zones: zoneCount, pageHeight: usableHeight, gap: 16, columnWidth, columnGap };
   const pageCount = lastBoardPage(stacks) + 1;
+  // STUDDY'S INFINITE CANVAS: the "pages" of the organizer sit side by side,
+  // left to right, one screen wide each. The class grows to the right column
+  // after column, and the camera slides sideways to the newest one, leaving
+  // the previous column in view (see followStack).
+  const pageWidth = viewport.width;
   const zoneLeft = (zone: number) => sidePadding + zone * (columnWidth + columnGap);
-  const stackTop = (stack: BoardStack) => stack.page * pageHeight + topPadding + stack.y;
+  const stackLeft = (stack: BoardStack) => stack.page * pageWidth + zoneLeft(stack.zone);
+  const stackTop = (stack: BoardStack) => topPadding + stack.y;
+  /** Latest board geometry for the camera (a stable callback reads it). */
+  const cameraRef = useRef({ pageWidth, sidePadding, columnWidth, columnGap, chatInset, boardScale });
+  cameraRef.current = { pageWidth, sidePadding, columnWidth, columnGap, chatInset, boardScale };
 
   useLayoutEffect(() => {
     const board = boardRef.current;
@@ -383,32 +403,54 @@ export default function OmegaXStuddyClass({
   }, [elements, stacks]);
 
   /**
-   * Camera. It moves only when new content was placed on a page the student
-   * cannot see, no Saber 11 question is being answered, and the student has
-   * not scrolled by hand in the last 12 s. Otherwise the reading position is
-   * left alone and a "new content below" button appears.
+   * Camera, Studdy style: the board slides sideways just enough to show the
+   * newest stack whole, so the column before it stays in view (continuity),
+   * instead of jumping a whole screen. It does not move while a Saber 11
+   * question is being answered, nor within 12 s of the student scrolling by
+   * hand; then a "new content" button appears instead.
    */
-  const followPage = useCallback((page: number) => {
+  /** Screen x of a board x (the chat panel shifts and scales the canvas). */
+  const screenX = (x: number) => cameraRef.current.chatInset + cameraRef.current.boardScale * x;
+  const stackSpan = (stack: BoardStack) => {
+    const camera = cameraRef.current;
+    const left = stack.page * camera.pageWidth + camera.sidePadding + stack.zone * (camera.columnWidth + camera.columnGap);
+    const width = stack.span === 2 ? camera.columnWidth * 2 + camera.columnGap : camera.columnWidth;
+    return { left: screenX(left), right: screenX(left + width) };
+  };
+  /** Where the camera must be for a stack to be fully visible (null = it already is). */
+  const cameraTargetFor = (board: HTMLElement, stack: BoardStack): number | null => {
+    const { left, right } = stackSpan(stack);
+    const margin = Math.max(16, cameraRef.current.sidePadding);
+    const viewLeft = board.scrollLeft + cameraRef.current.chatInset;
+    const viewRight = board.scrollLeft + board.clientWidth;
+    if (right + margin > viewRight) return Math.max(0, Math.round(right + margin - board.clientWidth));
+    if (left - margin < viewLeft) return Math.max(0, Math.round(left - margin - cameraRef.current.chatInset));
+    return null;
+  };
+  const followStack = useCallback((stack: BoardStack) => {
     const board = boardRef.current;
     if (!board) return;
-    const viewed = Math.round(board.scrollTop / Math.max(1, pageHeight));
-    if (page === viewed) return;
+    const target = cameraTargetFor(board, stack);
+    if (target === null) return;
     // Locked while a Saber 11 question is being answered (the student reads it).
     const answering = Boolean(awaitingAnswerRef.current);
     if (answering || Date.now() - userScrolledAtRef.current < 12_000) {
-      setNewContentBelow(page > viewed);
+      setNewContentBelow(target > board.scrollLeft);
       return;
     }
     const reducedMotion = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
     programmaticScrollRef.current = true;
-    board.scrollTo({ top: page * pageHeight, behavior: reducedMotion ? "auto" : "smooth" });
+    board.scrollTo({ left: target, behavior: reducedMotion ? "auto" : "smooth" });
     window.setTimeout(() => { programmaticScrollRef.current = false; }, 900);
     setNewContentBelow(false);
-  }, [pageHeight]);
+    // The helpers read refs only; the callback stays stable.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   /** Height a note will take once written, measured before it is placed. */
   const measureNote = useCallback((text: string, style: OmegaXWriteStyle | undefined, width: number): number => {
     const node = measureRef.current;
+    text = stripOmegaXInk(text);
     if (!node) return Math.ceil(text.length / 38) * 30 + 12;
     node.style.width = width + "px";
     node.className = "omx-item relative omx-style-" + (style ?? "text");
@@ -417,7 +459,7 @@ export default function OmegaXStuddyClass({
     return Math.ceil(node.offsetHeight);
   }, []);
 
-  const pendingFollowRef = useRef<number | null>(null);
+  const pendingFollowRef = useRef<BoardStack | null>(null);
   /** Places a new stack with the organizer and returns its id. */
   const openStack = useCallback((request: { height: number; wideHeight?: number; preferWide?: boolean; closed?: boolean; question?: string; below?: BoardStack; readingOrder?: boolean }) => {
     const geometry = geometryRef.current;
@@ -446,15 +488,22 @@ export default function OmegaXStuddyClass({
     setStacks(stacksRef.current);
     // The camera follows after React rendered the new page (the board is
     // tall enough to scroll there), see the effect below.
-    if (place.page !== currentPage) pendingFollowRef.current = place.page;
+    // Every new stack is followed (a new column on the same screen too).
+    pendingFollowRef.current = stack;
     return stack;
   }, []);
   useEffect(() => {
-    const page = pendingFollowRef.current;
-    if (page === null) return;
+    const stack = pendingFollowRef.current;
+    if (stack === null) return;
     pendingFollowRef.current = null;
-    followPage(page);
-  }, [stacks, followPage]);
+    followStack(stack);
+  }, [stacks, followStack]);
+  // Opening or closing the chat panel shifts and scales the canvas, and a
+  // resize changes the columns: keep the newest stack in view.
+  useEffect(() => {
+    const newest = stacksRef.current[stacksRef.current.length - 1];
+    if (newest && newest.id !== TITLE_STACK.id) followStack(newest);
+  }, [chatOpen, viewport, followStack]);
 
   // ── Speech ──
 
@@ -1091,7 +1140,7 @@ export default function OmegaXStuddyClass({
         if (action.a === "plan") timing("block:plan", { approach: action.approach, visual: action.visual, question: action.question });
         if (action.a === "write" && action.q) {
           const notes = questionNotesRef.current.get(action.q) ?? [];
-          questionNotesRef.current.set(action.q, [...notes, { text: action.text, style: action.style, q: action.q }]);
+          questionNotesRef.current.set(action.q, [...notes, { text: stripOmegaXInk(action.text), style: action.style, q: action.q }]);
         }
         if (action.a !== "say" && action.a !== "ask") {
           const key = JSON.stringify(action);
@@ -1166,15 +1215,15 @@ export default function OmegaXStuddyClass({
         // warning or tip reworded, or a question already complete on the
         // board is not written twice (see isRepeatedNote for what is allowed).
         if (action.a === "write") {
-          const note = { text: action.text, style: action.style, concept: action.c, question: Boolean(action.q), correcting: event === "student" || event === "no-answer" };
+          const note = { text: stripOmegaXInk(action.text), style: action.style, concept: action.c, question: Boolean(action.q), correcting: event === "student" || event === "no-answer" };
           if (isRepeatedNote(boardNotesRef.current, note)) {
             timing("note:duplicate-dropped", { style: action.style });
             droppedNoteIds.add(action.id);
             return;
           }
-          boardNotesRef.current = [...boardNotesRef.current, { text: action.text, style: action.style, concept: action.c }].slice(-80);
+          boardNotesRef.current = [...boardNotesRef.current, { text: note.text, style: action.style, concept: action.c }].slice(-80);
         }
-        if ((action.a === "circle" || action.a === "highlight") && droppedNoteIds.has(action.target)) return;
+        if ((action.a === "circle" || action.a === "highlight" || action.a === "underline" || action.a === "strike" || action.a === "box") && droppedNoteIds.has(action.target)) return;
         // Any real visual counts (a schematic sketch or a diagram too): the
         // visual guarantee never asks for a redundant illustration.
         if (action.a === "image" || action.a === "plot" || action.a === "incline" || action.a === "sketch" || action.a === "diagram" || action.a === "table" || action.a === "booklet") visualDelivered = true;
@@ -1255,7 +1304,10 @@ export default function OmegaXStuddyClass({
         } else {
           blocksWithoutImageRef.current += 1;
           const classHasVisual = elementsRef.current.some((element) => DRAWING_KINDS.has(element.kind) && element.image?.status !== "failed");
-          visualDueRef.current = omegaXTopicNeedsIllustration(topic + " " + title) ? (!classHasVisual || blocksWithoutImageRef.current >= 3) : blocksWithoutImageRef.current >= 3;
+          // Studdy's cadence: a visual on (almost) every subtopic. A topic that
+          // can be drawn (history, biology, places) gets one in the very next
+          // block; an abstract one (logic, grammar) after two blocks of notes.
+          visualDueRef.current = omegaXTopicNeedsIllustration(topic + " " + title) ? (!classHasVisual || blocksWithoutImageRef.current >= 1) : blocksWithoutImageRef.current >= 2;
           if (visualDueRef.current) timing("block:visual-due", { event });
         }
       } else if (visualDelivered) {
@@ -1575,6 +1627,17 @@ export default function OmegaXStuddyClass({
               timing("question:answering", { seconds: timer.seconds });
               break;
             }
+            // Studdy writes the question to the student on the board while it is
+            // asked ("¿Qué crees que pasa…?", with its options A/B on their own
+            // lines), so it stays visible while the student thinks.
+            const boardQuestion = omegaXQuestionForBoard(action.text);
+            const questionKey = normalizeForEcho(boardQuestion).slice(0, 60);
+            if (boardQuestion && !elementsRef.current.some((element) => element.kind === "write" && normalizeForEcho(element.text ?? "").includes(questionKey))) {
+              addElement({ id: "ask" + Date.now().toString(36), kind: "write", style: "question", text: boardQuestion });
+              boardNotesRef.current = [...boardNotesRef.current, { text: boardQuestion, style: "question" }].slice(-80);
+              lastWriteRef.current = waitForBoard(writeDuration(boardQuestion) + 120, generation);
+              timing("question:written", { chars: boardQuestion.length });
+            }
             trackSpeech(speak(action.text, audioCacheRef.current.get(action)));
             await lastSpeechRef.current;
             if (generation !== generationRef.current) break;
@@ -1627,6 +1690,8 @@ export default function OmegaXStuddyClass({
               }
             }
             if (!firstTheoryLoggedRef.current) { firstTheoryLoggedRef.current = true; timing("board:first-theory", {}); }
+            // Colored words are markup in the stream and plain text on the board.
+            const ink = parseOmegaXInk(action.text);
             // A SABER 11 QUESTION IS ONE UNIT. Its notes share a real id ("q"),
             // with the old wording heuristic only as a fallback for a model that
             // forgot it. When the first note of a question arrives, the whole
@@ -1648,20 +1713,20 @@ export default function OmegaXStuddyClass({
               // text is not squeezed (the type size never shrinks to fit).
               const stack = openStack({ height, wideHeight, preferWide: height > geometry.pageHeight * 0.55, question: questionId });
               questionStackRef.current = stack.id;
-              questionTextRef.current = parts.map((part) => part.text).join(" ");
+              questionTextRef.current = parts.map((part) => stripOmegaXInk(part.text)).join(" ");
             } else if (!questionId && action.style === "heading") {
               questionGroupRef.current = null;
             }
             if (action.style === "heading" && !action.q) {
               // Real class context for the next block: what is being explained
               // now and what has already been taught (never invented).
-              conceptRef.current = action.text;
-              if (!taughtRef.current.includes(action.text)) taughtRef.current = [...taughtRef.current, action.text].slice(-20);
+              conceptRef.current = ink.text;
+              if (!taughtRef.current.includes(ink.text)) taughtRef.current = [...taughtRef.current, ink.text].slice(-20);
             }
             const inQuestionStack = questionGroupRef.current && (action.q === questionGroupRef.current || !action.q) ? questionStackRef.current : "";
-            addElement({ id: action.id, kind: "write", style: action.style, text: action.text, group: inQuestionStack ? questionGroupRef.current ?? undefined : undefined, ...(inQuestionStack ? { stack: inQuestionStack } : {}) });
-            lastWriteRef.current = waitForBoard(writeDuration(action.text) + 120, generation);
-            copyReadyAtRef.current = Date.now() + writeDuration(action.text) + COPY_PAUSE_MS;
+            addElement({ id: action.id, kind: "write", style: action.style, text: ink.text, ...(ink.inks.length ? { inks: ink.inks } : {}), group: inQuestionStack ? questionGroupRef.current ?? undefined : undefined, ...(inQuestionStack ? { stack: inQuestionStack } : {}) });
+            lastWriteRef.current = waitForBoard(writeDuration(ink.text) + 120, generation);
+            copyReadyAtRef.current = Date.now() + writeDuration(ink.text) + COPY_PAUSE_MS;
             break;
           }
           case "circle": {
@@ -1705,9 +1770,41 @@ export default function OmegaXStuddyClass({
             if (words && (target.marks.some((mark) => normalizeForEcho(mark) === normalizeForEcho(words))
               || (target.circleWords && normalizeForEcho(target.circleWords.words) === normalizeForEcho(words)))) break;
             updateElement(action.target, (element) => words
-              ? { ...element, marks: [...element.marks, words], markColors: { ...element.markColors, [words]: markerColorFor(element) } }
+              ? { ...element, marks: [...element.marks, words], markColors: { ...element.markColors, [words]: markerColorFor(element, action.color) }, marksAt: { ...element.marksAt, [words]: Date.now() } }
               : { ...element, markAll: true });
             await waitForBoard(600, generation);
+            break;
+          }
+          case "underline":
+          case "strike": {
+            // Studdy's other pen marks: a line under the words that matter, or
+            // a line through what was ruled out (a discarded option stays
+            // readable under the line). Only on finished text.
+            await lastWriteRef.current;
+            if (generation !== generationRef.current) break;
+            const target = elementsRef.current.find((element) => element.id === action.target);
+            if (!target || target.kind !== "write") break;
+            const text = (target.text ?? "").toLocaleLowerCase("es");
+            const words = action.words && text.includes(action.words.toLocaleLowerCase("es")) ? action.words : "";
+            const same = (item: { words: string }) => normalizeForEcho(item.words) === normalizeForEcho(words);
+            if (action.a === "underline") {
+              if (target.underlines?.some(same)) break;
+              updateElement(action.target, (element) => ({ ...element, underlines: [...(element.underlines ?? []), { words, color: action.color ?? (element.style === "warn" ? "red" : "blue"), at: Date.now() }] }));
+            } else {
+              if (target.strikes?.some(same)) break;
+              updateElement(action.target, (element) => ({ ...element, strikes: [...(element.strikes ?? []), { words, at: Date.now() }] }));
+            }
+            await waitForBoard(550, generation);
+            break;
+          }
+          case "box": {
+            await lastWriteRef.current;
+            if (generation !== generationRef.current) break;
+            const target = elementsRef.current.find((element) => element.id === action.target);
+            // Lists already sit on their own mint card.
+            if (!target || target.kind !== "write" || target.box || target.style === "list") break;
+            updateElement(action.target, (element) => ({ ...element, box: action.color ?? "green" }));
+            await waitForBoard(500, generation);
             break;
           }
           case "image": {
@@ -2073,7 +2170,7 @@ export default function OmegaXStuddyClass({
     setError("");
     setRating(null);
     if (pausedRef.current) { pausedRef.current = false; setPaused(false); resumeOmegaXAudio(); }
-    boardRef.current?.scrollTo({ top: 0, behavior: "smooth" });
+    boardRef.current?.scrollTo({ left: 0, behavior: "smooth" });
     timing("class:restart", {});
     void requestBlock("start");
     wake();
@@ -2113,14 +2210,20 @@ export default function OmegaXStuddyClass({
   if (!portalReady) return null;
   return createPortal(
     <div className="omx-class fixed inset-0 z-[2000] flex flex-col bg-[#fffdf8]" role="dialog" aria-label={"Clase: " + title}>
-      <div ref={boardRef} className="omx-board relative min-h-0 flex-1 overflow-y-auto overflow-x-hidden"
+      <div ref={boardRef} className="omx-board relative min-h-0 flex-1 overflow-x-auto overflow-y-hidden"
+        onWheel={(event) => {
+          // A mouse wheel moves the canvas sideways (it has no vertical scroll).
+          const board = boardRef.current;
+          if (board && Math.abs(event.deltaY) > Math.abs(event.deltaX)) board.scrollLeft += event.deltaY;
+        }}
         onScroll={() => {
           if (programmaticScrollRef.current) return;
           userScrolledAtRef.current = Date.now();
           const board = boardRef.current;
-          if (board && Math.round(board.scrollTop / Math.max(1, pageHeight)) >= lastBoardPage(stacksRef.current)) setNewContentBelow(false);
+          const newest = stacksRef.current[stacksRef.current.length - 1];
+          if (board && newest && cameraTargetFor(board, newest) === null) setNewContentBelow(false);
         }}>
-        <div className="omx-pages relative" style={{ height: pageCount * pageHeight, transform: boardScale < 1 ? `scale(${boardScale})` : undefined, transformOrigin: "top right", transition: "transform 280ms ease" }}>
+        <div className="omx-pages relative" style={{ height: pageHeight, width: pageCount * pageWidth, transform: boardScale < 1 ? `translateX(${chatInset}px) scale(${boardScale})` : undefined, transformOrigin: "top left", transition: "transform 280ms ease" }}>
           {stacks.map((stack) => {
             const items = stackElements.get(stack.id);
             if (!items?.length) return null;
@@ -2131,7 +2234,7 @@ export default function OmegaXStuddyClass({
                 data-omx-stack={stack.id}
                 data-omx-question={stack.question}
                 className="omx-column absolute flex flex-col gap-4"
-                style={{ width, left: zoneLeft(stack.zone), top: stackTop(stack) }}
+                style={{ width, left: stackLeft(stack), top: stackTop(stack) }}
               >
                 {items.map((element) => (
                   <BoardItem key={element.id} element={element} onRetryImage={retryClassImage} wideWidth={stack.span === 2 && element.kind !== "write" ? width : undefined}
@@ -2150,10 +2253,12 @@ export default function OmegaXStuddyClass({
           const board = boardRef.current;
           if (!board) return;
           programmaticScrollRef.current = true;
-          board.scrollTo({ top: lastBoardPage(stacksRef.current) * pageHeight, behavior: "smooth" });
+          const newest = stacksRef.current[stacksRef.current.length - 1];
+          const target = newest ? cameraTargetFor(board, newest) : null;
+          if (target !== null) board.scrollTo({ left: target, behavior: "smooth" });
           window.setTimeout(() => { programmaticScrollRef.current = false; }, 900);
           setNewContentBelow(false);
-        }}>Nuevo contenido abajo ↓</button>
+        }}>Nuevo contenido →</button>
       ) : null}
 
       <div className="omx-subtitle pointer-events-none" aria-live="polite">
@@ -2340,47 +2445,120 @@ function CircleMark({ color, tight = false }: { color: OmegaXColor; tight?: bool
   );
 }
 
-function renderMarked(text: string, marks: string[], perChar: number, startDelay: number, circled?: { words: string; color: OmegaXColor }, bornAt = Date.now(), markColors?: Record<string, OmegaXMarkColor>) {
+/** Pen marks a note can carry, besides the text itself. */
+type NoteMarks = {
+  marks?: string[];
+  markColors?: Record<string, OmegaXMarkColor>;
+  marksAt?: Record<string, number>;
+  circled?: { words: string; color: OmegaXColor };
+  inks?: OmegaXInk[];
+  underlines?: Array<{ words: string; color: OmegaXColor; at: number }>;
+  strikes?: Array<{ words: string; at: number }>;
+  /** Bold "Etiqueta:" at the start of each line. */
+  labels?: boolean;
+};
+
+/**
+ * A mark drawn earlier must not be drawn again when the note re-renders (a
+ * later mark splits the text into new segments and remounts them): its
+ * animation starts in the past, so it shows finished.
+ */
+function drawnAt(at: number | undefined): CSSProperties | undefined {
+  if (!at) return undefined;
+  const age = Date.now() - at;
+  return age > 40 ? { animationDelay: `-${Math.min(age, 9_000)}ms` } : undefined;
+}
+
+function renderMarked(text: string, perChar: number, startDelay: number, bornAt = Date.now(), pen: NoteMarks = {}) {
   // Re-renders (a circle or highlight added later) must not re-type shown text.
   const elapsed = Date.now() - bornAt;
-  // Split into marked / unmarked segments, then reveal character by character.
   const lowered = text.toLocaleLowerCase("es");
-  const ranges: Array<[number, number]> = [];
-  const rangeKinds = new Map<number, "mark" | "circle">();
-  for (const mark of marks) {
-    const index = lowered.indexOf(mark.toLocaleLowerCase("es"));
-    if (index >= 0) { ranges.push([index, index + mark.length]); rangeKinds.set(index, "mark"); }
+  const find = (words: string): [number, number] | null => {
+    if (!words) return [0, text.length];
+    const index = lowered.indexOf(words.toLocaleLowerCase("es"));
+    return index >= 0 ? [index, index + words.length] : null;
+  };
+  // Every mark is a range; the text is cut at every range edge and each piece
+  // carries the marks that cover it (they may overlap: a struck option can be
+  // circled, a red word can be highlighted).
+  type Layer =
+    | { kind: "mark"; color: OmegaXMarkColor; at?: number }
+    | { kind: "circle" }
+    | { kind: "ink"; color: string }
+    | { kind: "underline"; color: OmegaXColor; at: number }
+    | { kind: "strike"; at: number }
+    | { kind: "label" };
+  const ranges: Array<{ start: number; end: number; layer: Layer }> = [];
+  for (const mark of pen.marks ?? []) {
+    const range = find(mark);
+    if (range && mark) ranges.push({ start: range[0], end: range[1], layer: { kind: "mark", color: pen.markColors?.[mark] ?? "yellow", at: pen.marksAt?.[mark] } });
   }
-  if (circled) {
-    const index = lowered.indexOf(circled.words.toLocaleLowerCase("es"));
-    if (index >= 0) { ranges.push([index, index + circled.words.length]); rangeKinds.set(index, "circle"); }
+  if (pen.circled) {
+    const range = find(pen.circled.words);
+    if (range && pen.circled.words) ranges.push({ start: range[0], end: range[1], layer: { kind: "circle" } });
   }
-  ranges.sort((a, b) => a[0] - b[0]);
-  const segments: Array<{ text: string; marked: boolean; circle?: boolean; start: number }> = [];
-  let cursor = 0;
-  for (const [start, end] of ranges) {
-    if (start < cursor) continue;
-    if (start > cursor) segments.push({ text: text.slice(cursor, start), marked: false, start: cursor });
-    const kind = rangeKinds.get(start);
-    segments.push({ text: text.slice(start, end), marked: kind === "mark", circle: kind === "circle", start });
-    cursor = end;
+  for (const ink of pen.inks ?? []) if (ink.end <= text.length) ranges.push({ start: ink.start, end: ink.end, layer: { kind: "ink", color: ink.color } });
+  for (const line of pen.underlines ?? []) {
+    const range = find(line.words);
+    if (range) ranges.push({ start: range[0], end: range[1], layer: { kind: "underline", color: line.color, at: line.at } });
   }
-  if (cursor < text.length) segments.push({ text: text.slice(cursor), marked: false, start: cursor });
-  return segments.map((segment, segmentIndex) => {
-    const chars = Array.from(segment.text).map((char, index) => (
+  for (const line of pen.strikes ?? []) {
+    const range = find(line.words);
+    if (range) ranges.push({ start: range[0], end: range[1], layer: { kind: "strike", at: line.at } });
+  }
+  if (pen.labels) for (const [start, end] of omegaXLabelRanges(text)) ranges.push({ start, end, layer: { kind: "label" } });
+
+  const edges = new Set([0, text.length]);
+  for (const range of ranges) { edges.add(range.start); edges.add(range.end); }
+  const cuts = [...edges].filter((edge) => edge >= 0 && edge <= text.length).sort((a, b) => a - b);
+  type Piece = { start: number; end: number; layers: Layer[]; circle: boolean };
+  const pieces: Piece[] = [];
+  for (let index = 0; index + 1 < cuts.length; index += 1) {
+    const start = cuts[index];
+    const end = cuts[index + 1];
+    if (end <= start) continue;
+    const layers = ranges.filter((range) => range.start <= start && range.end >= end).map((range) => range.layer);
+    pieces.push({ start, end, layers, circle: layers.some((layer) => layer.kind === "circle") });
+  }
+
+  const renderPiece = (piece: Piece, key: number) => {
+    let node: ReactNode = Array.from(text.slice(piece.start, piece.end)).map((char, index) => (
       char === "\n"
         ? <br key={index} />
-        : startDelay + (segment.start + index) * perChar <= elapsed
+        : startDelay + (piece.start + index) * perChar <= elapsed
           ? <span key={index}>{char}</span>
-          : <span key={index} className="omx-char" style={{ animationDelay: `${startDelay + (segment.start + index) * perChar - elapsed}ms` }}>{char}</span>
+          : <span key={index} className="omx-char" style={{ animationDelay: `${startDelay + (piece.start + index) * perChar - elapsed}ms` }}>{char}</span>
     ));
-    if (segment.circle && circled) return <span key={segmentIndex} className="omx-circle-word">{chars}<CircleMark color={circled.color} tight /></span>;
-    const markColor = segment.marked ? markColors?.[segment.text] : undefined;
-    return segment.marked
-      ? <mark key={segmentIndex} className={"omx-mark" + (markColor && markColor !== "yellow" ? " omx-mark-" + markColor : "")}>{chars}</mark>
-      : <span key={segmentIndex}>{chars}</span>;
-  });
+    // Inner to outer: ink color, bold label, strike, underline, marker.
+    for (const layer of piece.layers) if (layer.kind === "ink") node = <span className={"omx-ink omx-ink-" + layer.color}>{node}</span>;
+    if (piece.layers.some((layer) => layer.kind === "label")) node = <strong className="omx-label">{node}</strong>;
+    for (const layer of piece.layers) {
+      if (layer.kind === "strike") node = <span className="omx-strike" style={drawnAt(layer.at)}>{node}</span>;
+    }
+    for (const layer of piece.layers) {
+      if (layer.kind === "underline") node = <span className={"omx-underline omx-underline-" + layer.color} style={drawnAt(layer.at)}>{node}</span>;
+    }
+    const mark = piece.layers.find((layer): layer is Extract<Layer, { kind: "mark" }> => layer.kind === "mark");
+    if (mark) node = <mark className={"omx-mark" + (mark.color !== "yellow" ? " omx-mark-" + mark.color : "")} style={drawnAt(mark.at)}>{node}</mark>;
+    return <span key={key}>{node}</span>;
+  };
+
+  // The circled words stay in ONE wrapper (the loop measures it), even when
+  // other marks cut them into several pieces.
+  const out: ReactNode[] = [];
+  for (let index = 0; index < pieces.length; index += 1) {
+    if (!pieces[index].circle || !pen.circled) { out.push(renderPiece(pieces[index], index)); continue; }
+    const group: ReactNode[] = [];
+    const first = index;
+    while (index < pieces.length && pieces[index].circle) { group.push(renderPiece(pieces[index], index)); index += 1; }
+    index -= 1;
+    out.push(<span key={"c" + first} className="omx-circle-word">{group}<CircleMark color={pen.circled.color} tight /></span>);
+  }
+  return out;
 }
+
+/** Styles whose lines may open with a bold label ("Dato clave: …"). */
+const LABEL_STYLES = new Set<OmegaXWriteStyle>(["text", "blue", "green", "list", "question", "warn", "trick"]);
 
 function BoardItem({ element, wideWidth, maxDrawingHeight, onRetryImage }: { element: BoardElement; wideWidth?: number; maxDrawingHeight?: number; onRetryImage?: (id: string) => void }) {
   const circle = element.circle ? <CircleMark color={element.circle} /> : null;
@@ -2390,7 +2568,7 @@ function BoardItem({ element, wideWidth, maxDrawingHeight, onRetryImage }: { ele
     return (
       <div data-omx-el={element.id} className="omx-item relative">
         <h1 className="omx-title" style={{ ["--omx-marker-delay"]: `${duration + 80}ms` } as CSSProperties}>
-          {renderMarked(element.text ?? "", [], TITLE_CHAR_MS, 0, undefined, element.bornAt)}
+          {renderMarked(element.text ?? "", TITLE_CHAR_MS, 0, element.bornAt)}
         </h1>
       </div>
     );
@@ -2398,8 +2576,11 @@ function BoardItem({ element, wideWidth, maxDrawingHeight, onRetryImage }: { ele
 
   if (element.kind === "write") {
     return (
-      <div data-omx-el={element.id} className={"omx-item relative omx-style-" + (element.style ?? "text") + (element.markAll ? " omx-mark-all" : "") + (element.circleWords ? " omx-circled" : element.circle ? " omx-circled omx-circled-whole" : "")}>
-        <p className="omx-write">{renderMarked(element.text ?? "", element.marks, CHAR_MS, 0, element.circleWords, element.bornAt, element.markColors)}</p>
+      <div data-omx-el={element.id} className={"omx-item relative omx-style-" + (element.style ?? "text") + (element.markAll ? " omx-mark-all" : "") + (element.circleWords ? " omx-circled" : element.circle ? " omx-circled omx-circled-whole" : "") + (element.box ? " omx-boxed omx-box-" + element.box : "")}>
+        <p className="omx-write">{renderMarked(element.text ?? "", CHAR_MS, 0, element.bornAt, {
+          marks: element.marks, markColors: element.markColors, marksAt: element.marksAt, circled: element.circleWords,
+          inks: element.inks, underlines: element.underlines, strikes: element.strikes, labels: LABEL_STYLES.has(element.style ?? "text"),
+        })}</p>
         {circle}
       </div>
     );
@@ -2515,7 +2696,9 @@ function BoardItem({ element, wideWidth, maxDrawingHeight, onRetryImage }: { ele
  * except on the mint list cards, where yellow turns muddy and pink is used.
  * Only drawings use the full palette.
  */
-function markerColorFor(element: BoardElement): OmegaXMarkColor {
+function markerColorFor(element: BoardElement, requested?: OmegaXMarkColor): OmegaXMarkColor {
+  // Studdy alternates yellow, mint and sky-blue markers; yellow turns muddy on the mint list card.
+  if (requested && !(requested === "yellow" && element.style === "list")) return requested;
   return element.style === "list" ? "pink" : "yellow";
 }
 

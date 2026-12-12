@@ -172,7 +172,7 @@ test("the question stays visible: no camera move while answering, closed stack, 
   assert.equal(layout.questionReadingMs("¿Cuál?"), 8_000, "never under 8 s");
   assert.equal(layout.questionReadingMs(Array.from({ length: 150 }, () => "palabra").join(" ")), 45_000);
   assert.equal(layout.questionReadingMs(Array.from({ length: 900 }, () => "palabra").join(" ")), 60_000);
-  assert.match(engine, /const answering = Boolean\(awaitingAnswerRef\.current\);\n\s+if \(answering \|\| Date\.now\(\) - userScrolledAtRef\.current < 12_000\) \{\n\s+setNewContentBelow\(page > viewed\);/);
+  assert.match(engine, /const answering = Boolean\(awaitingAnswerRef\.current\);\n\s+if \(answering \|\| Date\.now\(\) - userScrolledAtRef\.current < 12_000\) \{\n\s+setNewContentBelow\(target > board\.scrollLeft\);/);
   assert.match(engine, /stack\.id === questionStack \? \{ \.\.\.stack, closed: true \} : stack/);
   assert.match(engine, /readingMs: questionReadingMs\(questionTextRef\.current \|\| action\.text\),[\s\S]{0,120}answerSeconds: ICFES_ANSWER_SECONDS,/);
   assert.match(engine, /while \(timer\.phase === "reading" && live\(\)\) await waitForBoard\(200, generation\);/);
@@ -181,7 +181,7 @@ test("the question stays visible: no camera move while answering, closed stack, 
   assert.doesNotMatch(engine, /moving\.has\(element\.id\) \? \{ \.\.\.element, col: nextCol \}/);
   // Manual scrolling is respected and offered back with a button.
   assert.match(engine, /userScrolledAtRef\.current = Date\.now\(\);/);
-  assert.match(engine, /Nuevo contenido abajo ↓/);
+  assert.match(engine, /Nuevo contenido →/);
 });
 
 // ── Repetition ────────────────────────────────────────────────────────────

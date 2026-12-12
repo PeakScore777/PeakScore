@@ -14702,6 +14702,15 @@ html:has(.peakscore-help-permissions)::-webkit-scrollbar-corner {
 
 /* ── OmegaX Studdy class engine ─────────────────────────────────────────── */
 .omx-class { font-family: var(--font-handwriting), "Kalam", "Segoe Print", cursive; color: #1d1d1b; }
+/* The board itself writes in a narrow marker hand (Caveat), like Studdy; the
+   controls, menus and subtitles keep the class font. Caveat runs small, so the
+   board sizes are a step larger than Kalam's. */
+.omx-board { font-family: var(--font-omx-hand), var(--font-handwriting), "Segoe Print", cursive; }
+.omx-board .omx-write { font-size: clamp(20px, 1.68vw, 27px); line-height: 1.32; }
+.omx-board .omx-style-heading .omx-write { font-size: clamp(24px, 2.1vw, 32px); }
+.omx-board .omx-title { font-size: clamp(30px, 2.9vw, 42px); line-height: 1.2; }
+/* Studdy writes list items in the normal hand; only their labels are bold. */
+.omx-board .omx-style-list .omx-write { font-weight: 400; }
 .omx-board { background: #fffdf8; }
 .omx-column { transition: left 400ms ease; }
 .omx-item { break-inside: avoid; }
@@ -14761,6 +14770,36 @@ html:has(.peakscore-help-permissions)::-webkit-scrollbar-corner {
 .omx-circle-green path { stroke: #1aa06f; }
 .omx-circle-orange path { stroke: #e8862a; }
 .omx-circle-purple path { stroke: #8a5cd6; }
+
+/* Studdy pen marks inside a note: colored ink, bold labels, underline,
+   crossed out, and a soft panel behind a whole block. */
+.omx-label { font-weight: 700; }
+.omx-ink-red { color: #d93a4f; }
+.omx-ink-blue { color: #1f8fd0; }
+.omx-ink-green { color: #1a8f6a; }
+.omx-ink-purple { color: #7f56c9; }
+.omx-ink-orange { color: #e07a1f; }
+.omx-underline, .omx-strike {
+  background-repeat: no-repeat; -webkit-box-decoration-break: clone; box-decoration-break: clone;
+}
+.omx-underline { padding-bottom: 1px; background-position: 0 100%; background-size: 0% 3px; animation: omx-underline-draw 520ms cubic-bezier(.3,.7,.2,1) forwards; }
+.omx-underline-blue { background-image: linear-gradient(#23a6dd, #23a6dd); }
+.omx-underline-red { background-image: linear-gradient(#e0485a, #e0485a); }
+.omx-underline-green { background-image: linear-gradient(#1aa06f, #1aa06f); }
+.omx-underline-orange { background-image: linear-gradient(#e8862a, #e8862a); }
+.omx-underline-purple { background-image: linear-gradient(#8a5cd6, #8a5cd6); }
+.omx-strike { background-image: linear-gradient(#e0485a, #e0485a); background-position: 0 58%; background-size: 0% 2.5px; animation: omx-strike-draw 480ms cubic-bezier(.3,.7,.2,1) forwards; }
+@keyframes omx-underline-draw { to { background-size: 100% 3px; } }
+@keyframes omx-strike-draw { to { background-size: 100% 2.5px; } }
+.omx-item.omx-boxed { padding: 10px 20px 12px 14px; border-radius: 18px 22px 20px 6px; animation: omx-box-in 450ms ease both; }
+.omx-box-green { background-color: #c9f0e9; }
+.omx-box-yellow { background-color: #fff1b8; }
+.omx-box-blue { background-color: #d8edff; }
+.omx-box-pink { background-color: #ffdbe7; }
+@keyframes omx-box-in { from { background-color: rgba(255, 255, 255, 0); } }
+/* The question to the student, written while it is asked. */
+.omx-column > .omx-style-question { margin-top: 8px; }
+.omx-style-question .omx-write { font-weight: 600; }
 .omx-draw { stroke-dasharray: 1; stroke-dashoffset: 1; animation: omx-draw 520ms ease-out forwards; }
 @keyframes omx-draw { to { stroke-dashoffset: 0; } }
 
@@ -14959,6 +14998,9 @@ button.omx-menu-row:hover { background: #f6f7f9; }
   .omx-char, .omx-diagram-node { animation: none; opacity: 1; }
   .omx-title, .omx-mark, .omx-mark-all .omx-write { animation: none; background-size: 100% 100%; }
   .omx-circle path, .omx-draw { animation: none; stroke-dashoffset: 0; }
+  .omx-underline { animation: none; background-size: 100% 3px; }
+  .omx-strike { animation: none; background-size: 100% 2.5px; }
+  .omx-item.omx-boxed { animation: none; }
   .omx-column { transition: none; }
 }
 

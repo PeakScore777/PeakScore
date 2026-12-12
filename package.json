@@ -39,7 +39,7 @@
     "test:monitor-projection": "node --test tests/monitor-projective-quad.test.mjs",
     "test:navbar-performance": "node --test tests/navbar-performance-contract.test.mjs",
     "test:orby": "node --test tests/orby-request-filter.test.mjs",
-    "test:orby-illustration": "node --test tests/orby-illustration-contract.test.mjs tests/omegax-pcm-player.test.mjs tests/omegax-visual-engines.test.mjs tests/omegax-audit.test.mjs tests/omegax-board.test.mjs tests/omegax-teaching-audit.test.mjs tests/omegax-supreme.test.mjs",
+    "test:orby-illustration": "node --test tests/orby-illustration-contract.test.mjs tests/omegax-pcm-player.test.mjs tests/omegax-visual-engines.test.mjs tests/omegax-audit.test.mjs tests/omegax-board.test.mjs tests/omegax-teaching-audit.test.mjs tests/omegax-supreme.test.mjs tests/omegax-studdy-parity.test.mjs",
     "test:peakstyle": "node --test tests/peakstyle-cosmetics-contract.test.mjs",
     "test:rafael-gemini": "node --test tests/rafael-gemini-contract.test.mjs",
     "test:rafael-guardian": "node --test tests/rafael-guardian-contract.test.mjs",

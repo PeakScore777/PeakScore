@@ -638,6 +638,7 @@ export default function CreatorContentActions({
                   creatorId={creatorId}
                   initialCount={commentCount}
                   theme="dark"
+                  showSorting
                   onCountChange={setCommentCount}
                 />
               </div>

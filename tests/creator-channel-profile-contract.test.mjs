@@ -558,6 +558,15 @@ test("la oferta Premium del canal muestra conteos reales, material, precio y los
   assert.ok(premiumContentGate.includes("ps-premium-offer-card-pattern-grid"));
   assert.ok(premiumContentGate.includes("ps-premium-offer-card-title-area"));
   assert.ok(premiumContentGate.includes("ps-premium-offer-card-feature-grid"));
+  assert.ok(premiumContentGate.includes("ps-premium-offer-card-feature-art"));
+  assert.ok(premiumContentGate.includes("/images/creator/premium-video-peakscore.webp"));
+  assert.ok(premiumContentGate.includes("/images/creator/premium-material-document.webp"));
+  assert.ok(premiumContentGate.includes("/images/illustrations/books-stack.webp"));
+  assert.ok(premiumContentGate.includes("grid-template-columns: repeat(2, minmax(0, 1fr))"));
+  assert.ok(premiumContentGate.includes("justify-content: flex-start"));
+  assert.ok(premiumContentGate.includes("Canal del profesor"));
+  assert.ok(!premiumContentGate.includes("<BookOpen aria-hidden"));
+  assert.ok(!premiumContentGate.includes("<Video aria-hidden"));
   assert.ok(premiumContentGate.includes("ps-premium-offer-card-actions"));
   assert.ok(premiumContentGate.includes("ps-premium-offer-card-button"));
   assert.ok(premiumContentGate.includes("From Uiverse.io by seoulchik"));

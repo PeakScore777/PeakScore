@@ -1711,23 +1711,25 @@ export default function ChispasFeed({
                       void (async () => {
                         try {
                           await completeViewSession(item, durationSeconds, finalPositionSeconds);
-                        } finally {
-                          // The completed clip gets one view. A new loop gets a new session.
-                          viewSessionByIdRef.current.delete(item.id);
-                          viewSessionUnavailableRef.current.delete(item.id);
-                          viewHeartbeatAtRef.current.delete(item.id);
-                          lastMediaPositionByIdRef.current.set(item.id, 0);
-                          accumulatedPlaybackSecondsByIdRef.current.set(item.id, 0);
-                          const progressBar = progressBarRefs.current.get(item.id);
-                          if (progressBar) progressBar.style.transform = "scaleX(0)";
+                        } catch (completionError) {
+                          console.warn("[Chispas] Could not finalize the completed playback.", completionError);
+                        }
 
-                          if (!video.isConnected || !active || paused) return;
-                          video.currentTime = 0;
-                          try {
-                            await video.play();
-                          } catch (playError) {
-                            console.warn("[Chispas] Could not restart the next playback cycle.", playError);
-                          }
+                        // The completed clip gets one view. A new loop gets a new session.
+                        viewSessionByIdRef.current.delete(item.id);
+                        viewSessionUnavailableRef.current.delete(item.id);
+                        viewHeartbeatAtRef.current.delete(item.id);
+                        lastMediaPositionByIdRef.current.set(item.id, 0);
+                        accumulatedPlaybackSecondsByIdRef.current.set(item.id, 0);
+                        const progressBar = progressBarRefs.current.get(item.id);
+                        if (progressBar) progressBar.style.transform = "scaleX(0)";
+
+                        if (!video.isConnected || !active || paused) return;
+                        video.currentTime = 0;
+                        try {
+                          await video.play();
+                        } catch (playError) {
+                          console.warn("[Chispas] Could not restart the next playback cycle.", playError);
                         }
                       })();
                     }}

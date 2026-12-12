@@ -247,7 +247,7 @@ export default async function ExplorerCreatorContentPage({
     { data: engagementRows },
     { data: creatorRatingSummaryData },
     { data: recommendationRows },
-    { count: commentCount },
+    commentCount,
     { data: savedContent },
     { data: commentPreviewRow },
     { data: assetRows, error: assetError },
@@ -271,11 +271,35 @@ export default async function ExplorerCreatorContentPage({
       .neq("id", content.id)
       .order("published_at", { ascending: false })
       .limit(48),
-    supabase
-      .from("creator_content_comments")
-      .select("id", { count: "exact", head: true })
-      .eq("content_id", content.id)
-      .eq("is_hidden", false),
+    // Public Explorer videos use the same SECURITY DEFINER interaction
+    // RPC as the catalogue cards. A direct table count can be reduced by RLS
+    // on a hard refresh, which made an existing thread appear to have 0 comments.
+    (async () => {
+      if (content.visibility === "public") {
+        const { data, error } = await supabase.rpc("get_creator_explorer_card_interactions", {
+          p_content_ids: [content.id],
+        });
+        if (!error && Array.isArray(data) && data.length > 0) {
+          const count = Number(data[0].comment_count ?? 0);
+          return Number.isFinite(count) ? Math.max(0, Math.trunc(count)) : 0;
+        }
+        if (error) {
+          console.warn("[CreatorExplorer] Could not load verified comment count.", error);
+        }
+      }
+
+      // Unlisted content is intentionally outside the public Explorer RPC;
+      // retain its existing authenticated count path.
+      const { count, error } = await supabase
+        .from("creator_content_comments")
+        .select("id", { count: "exact", head: true })
+        .eq("content_id", content.id)
+        .eq("is_hidden", false);
+      if (error) {
+        console.warn("[CreatorExplorer] Could not load comment count fallback.", error);
+      }
+      return count ?? 0;
+    })(),
     supabase
       .from("creator_content_saves")
       .select("content_id")
@@ -480,7 +504,7 @@ export default async function ExplorerCreatorContentPage({
         id: content.id,
         creatorId: content.owner_id,
         viewerId: user.id,
-        commentCount: commentCount ?? 0,
+        commentCount,
         initialSaved: Boolean(savedContent),
         commentPreview,
         creatorAvatarUrl,

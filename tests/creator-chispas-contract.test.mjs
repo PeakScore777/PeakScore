@@ -456,7 +456,7 @@ test("Chispas usa controles accesibles y modernos y muestra comentarios en un pa
   assert.match(feed, /h-\[min\(68dvh,840px\)\] sm:h-\[min\(84dvh,840px\)\]/);
   assert.match(feed, /showSorting/);
   assert.match(feed, /pb-\[max\(12px,env\(safe-area-inset-bottom\)\)\]/);
-  assert.match(feed, /commentsExpanded \? "h-\[min\(84dvh,1280px\)\]"/);
+  assert.match(feed, /commentsExpanded \? "h-\[min\(88dvh,1280px\)\]"/);
   assert.match(comments, /theme\?: "light" \| "dark"/);
   assert.match(comments, /onCountChange\?: \(count: number\) => void/);
   assert.match(comments, /commentCount\.toLocaleString\("es-CO"\)/);

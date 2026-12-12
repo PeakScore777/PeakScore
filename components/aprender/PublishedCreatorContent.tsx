@@ -1380,7 +1380,7 @@ export default function PublishedCreatorContent({
                    initialSaved={content.initialSaved}
                    commentPreview={content.commentPreview}
                    showComments={content.content_type === "course"}
-                   showSave={content.content_type === "course"}
+                   showSave={content.content_type === "course" && content.access_type === "free"}
                   onViewCount={setViewCount}
                 />
               ) : (

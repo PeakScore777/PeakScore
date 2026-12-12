@@ -759,7 +759,18 @@ export default function CreatorContentComments({
 
   async function editComment(comment: CommentRow) {
     const nextBody = editingBody.trim().slice(0, 500);
+    const originalBody = comment.body.trim().slice(0, 500);
     if (!nextBody || editSaving) return;
+
+    // Saving an unchanged comment is a no-op: do not call the RPC or set edited_at.
+    if (nextBody === originalBody) {
+      setEditingId(null);
+      setEditingBody("");
+      setEditEmojiOpen(false);
+      setError("");
+      return;
+    }
+
     setEditSaving(true);
     const { error: editError } = await supabase.rpc("edit_creator_content_comment", {
       p_comment_id: comment.id,
@@ -1002,7 +1013,7 @@ export default function CreatorContentComments({
                         className="inline-flex h-8 items-center rounded-full px-3 text-xs font-semibold text-[#666] transition-colors hover:bg-[#f1f1f1]">
                         Cancelar
                       </button>
-                      <button type="button" disabled={!editingBody.trim() || editSaving} onClick={() => void editComment(comment)}
+                      <button type="button" disabled={!editingBody.trim() || editingBody.trim().slice(0, 500) === comment.body.trim().slice(0, 500) || editSaving} onClick={() => void editComment(comment)}
                         className="inline-flex h-8 items-center rounded-full bg-[#171717] px-4 text-xs font-bold text-white disabled:opacity-40">
                         {editSaving ? <LoaderCircle className="h-3.5 w-3.5 animate-spin" /> : null}
                         Guardar

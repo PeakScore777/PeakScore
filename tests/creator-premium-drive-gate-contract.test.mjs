@@ -66,10 +66,14 @@ test("PREMIUM usa tipografía más gominola, letras separadas y Chroma continuo"
 });
 
 test("los materiales muestran únicamente la ventana Premium, sin reproductor ni página de videos detrás", () => {
-  assert.ok(gate.includes('{contentType !== "material" && ('));
-  assert.ok(gate.includes('className={contentType === "material" ? "ps-premium-gate min-h-dvh bg-[#050505] p-0 text-white"'));
-  assert.ok(gate.includes('className={contentType === "material" ? "fixed inset-0 z-[1200]'));
-  assert.ok(gate.includes('overflow-y-auto bg-[#050505] px-3 py-4 sm:px-5'));
+  assert.ok(gate.includes('contentType === "material" ? "ps-premium-gate min-h-dvh bg-[#050505] p-0 text-white"'));
+  assert.ok(gate.includes('contentType === "material" ? "aspect-[4/3]" : "aspect-video"'));
+  assert.ok(gate.includes('contentType === "material" ? "Documento protegido por acceso Premium" : "Reproductor bloqueado para contenido Premium"'));
+  assert.ok(gate.includes('contentType === "material" ? "Este material es exclusivo para usuarios Premium" : "Este video es exclusivo para usuarios Premium"'));
+  assert.ok(gate.includes('contentType === "material" ? "fixed inset-0 z-[1200]'));
+  assert.ok(gate.includes('overflow-y-auto bg-[#050505] px-5 py-8'));
+  assert.ok(gate.includes('contentType === "material" ? ('));
+  assert.ok(gate.includes('<FileText className="size-5" aria-hidden="true" />'));
   assert.ok(gate.includes("onClick={closePremiumInfo}"));
   assert.ok(gate.includes('if (contentType === "material") {'));
   assert.ok(gate.includes("router.back();"));

@@ -158,25 +158,45 @@ async function resolveExplorerCards(rows: ExplorerContent[]): Promise<ExplorerCa
 async function attachExplorerCardMetadata(cards: ExplorerCardItem[]): Promise<ExplorerCardItem[]> {
   if (cards.length === 0) return cards;
 
-  const contentIds = cards.map((item) => item.id);
-  const [metadataResult, interactionsResult, sessionResult] = await Promise.all([
-    supabase.rpc("get_creator_explorer_card_metadata", { p_content_ids: contentIds }),
-    supabase.rpc("get_creator_explorer_card_interactions", { p_content_ids: contentIds }),
+  // Both metadata RPCs deliberately cap requests at 48 ids. The initial
+  // Explorer pool is larger, so split it into bounded batches instead of
+  // losing all creator actions when the pool grows beyond one page.
+  const cardBatches: ExplorerCardItem[][] = [];
+  for (let offset = 0; offset < cards.length; offset += 48) {
+    cardBatches.push(cards.slice(offset, offset + 48));
+  }
+
+  const [batchResults, sessionResult] = await Promise.all([
+    Promise.all(cardBatches.map(async (batch) => {
+      const ids = batch.map((item) => item.id);
+      return Promise.all([
+        supabase.rpc("get_creator_explorer_card_metadata", { p_content_ids: ids }),
+        supabase.rpc("get_creator_explorer_card_interactions", { p_content_ids: ids }),
+      ]);
+    })),
     supabase.auth.getSession(),
   ]);
 
-  if (metadataResult.error) {
-    console.warn("[LearningExplorer] Could not load public creator card metadata.", metadataResult.error);
-  }
-  if (interactionsResult.error) {
-    console.warn("[LearningExplorer] Could not load creator card interactions.", interactionsResult.error);
-  }
+  const metadataRows: ExplorerCardMetadataRow[] = [];
+  const interactionRows: ExplorerCardInteractionsRow[] = [];
+  batchResults.forEach(([metadataResult, interactionsResult]) => {
+    if (metadataResult.error) {
+      console.warn("[LearningExplorer] Could not load public creator card metadata.", metadataResult.error);
+    } else {
+      metadataRows.push(...((metadataResult.data ?? []) as ExplorerCardMetadataRow[]));
+    }
+    if (interactionsResult.error) {
+      console.warn("[LearningExplorer] Could not load creator card interactions.", interactionsResult.error);
+    } else {
+      interactionRows.push(...((interactionsResult.data ?? []) as ExplorerCardInteractionsRow[]));
+    }
+  });
 
   const metadataById = new Map(
-    ((metadataResult.data ?? []) as ExplorerCardMetadataRow[]).map((row) => [row.content_id, row]),
+    metadataRows.map((row) => [row.content_id, row]),
   );
   const interactionsById = new Map(
-    ((interactionsResult.data ?? []) as ExplorerCardInteractionsRow[]).map((row) => [row.content_id, row]),
+    interactionRows.map((row) => [row.content_id, row]),
   );
   const viewerId = sessionResult.data.session?.user.id ?? "";
 

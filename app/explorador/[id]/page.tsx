@@ -271,7 +271,7 @@ export default async function ExplorerCreatorContentPage({
       .eq("visibility", "public")
       .neq("id", content.id)
       .order("published_at", { ascending: false })
-      .limit(3),
+      .limit(12),
     supabase
       .from("creator_content_comments")
       .select("id", { count: "exact", head: true })

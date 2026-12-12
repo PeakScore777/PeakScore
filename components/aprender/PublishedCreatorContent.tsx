@@ -1486,9 +1486,6 @@ export default function PublishedCreatorContent({
 
             {chispasRecommendations.length > 0 && (
               <section aria-label="Chispas relacionadas" className="min-w-0">
-                <div className="mb-3">
-                  <h2 className="text-base font-black">Chispas</h2>
-                </div>
                 <div className="relative">
                   <div
                     ref={chispasCarouselRef}

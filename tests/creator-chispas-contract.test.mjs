@@ -467,12 +467,10 @@ test("los likes rápidos leen el estado optimista más reciente y no pisan clics
   assert.match(feed, /const reactionRevisionAtRequest = reactionRevisionRef\.current\.get\(activeContentId\)/);
 });
 
-test("el corazón de cada Chispa está memoizado y conserva un callback estable por video", () => {
+test("el corazón de cada Chispa está memoizado y usa el elemento actual sin refs durante el render", () => {
   assert.match(feed, /const ChispaHeartLike = memo\(function ChispaHeartLike/);
-  assert.match(feed, /reactionHandlersRef = useRef<Map<string, \(\) => void>>/);
-  assert.match(feed, /const getReactionHandler = useCallback\(\(itemId: string\)/);
-  assert.match(feed, /onChange=\{getReactionHandler\(item\.id\)\}/);
-  assert.match(feed, /const latestItem = orderedItemsRef\.current\.find/);
+  assert.match(feed, /onChange=\{\(\) => \{ void updateReaction\(item\); \}\}/);
+  assert.doesNotMatch(feed, /reactionHandlersRef|getReactionHandler|orderedItemsRef|updateReactionRef/);
 });
 
 test("la reacción visual reproduce la animación original de Uiverse al cambiar el checkbox", () => {

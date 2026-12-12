@@ -1182,7 +1182,7 @@ export default function CreatorContentComments({
           </div>
         </article>
 
-        {!compactPreview && descendants.length > 0 && (
+        {descendants.length > 0 && (
           <div className="pb-1">
             {expanded
               ? children.map((child) => renderComment(child, depth + 1, true))

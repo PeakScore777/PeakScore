@@ -396,7 +396,7 @@ function CreatorVideoPlayer({
   return (
     <div
       ref={containerRef}
-      className="group/player relative aspect-video w-full overflow-hidden bg-black"
+      className="group/player relative aspect-[16/10] w-full overflow-hidden bg-black sm:aspect-video"
       onContextMenu={(event) => event.preventDefault()}
     >
       <video
@@ -805,6 +805,7 @@ type PublishedCreatorContentProps = {
     viewerId: string;
     commentCount: number;
     initialSaved: boolean;
+    creatorHandle: string;
     commentPreview: { authorName: string; body: string; avatarUrl: string | null } | null;
     title: string;
     description: string;
@@ -1225,7 +1226,7 @@ export default function PublishedCreatorContent({
         <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_430px]">
           <section className="min-w-0">
             {content.content_type === "course" ? (
-              <div ref={playerContainerRef} className="overflow-hidden rounded-2xl bg-black shadow-sm scroll-mt-24">
+              <div ref={playerContainerRef} className="-mx-3 overflow-hidden rounded-none bg-black shadow-sm scroll-mt-24 sm:mx-0 sm:rounded-2xl">
                 {activeChapter?.signedUrl ? (
                   <CreatorVideoPlayer
                     key={activeChapter.id}
@@ -1308,7 +1309,7 @@ export default function PublishedCreatorContent({
                     }}
                   />
                 ) : (
-                  <div className="flex aspect-video items-center justify-center px-5 text-center text-sm text-white/70">
+                  <div className="flex aspect-[16/10] items-center justify-center px-5 text-center text-sm text-white/70 sm:aspect-video">
                     El vídeo no está disponible en este momento.
                   </div>
                 )}
@@ -1342,7 +1343,7 @@ export default function PublishedCreatorContent({
                 href={"/canal/" + encodeURIComponent(content.creatorId)}
                 aria-label={"Ver canal de " + (content.creator_name || "Profesor PeakScore")}
                 title="Ver canal del profesor"
-                className="group flex min-w-0 items-center gap-3 rounded-xl outline-none transition-opacity hover:opacity-80 focus-visible:ring-2 focus-visible:ring-[#923BD0]"
+                className="group hidden min-w-0 items-center gap-3 rounded-xl outline-none transition-opacity hover:opacity-80 focus-visible:ring-2 focus-visible:ring-[#923BD0] sm:flex"
               >
                 <img
                   src={content.creatorAvatarUrl || "/avatars/default-user.webp"}
@@ -1376,6 +1377,20 @@ export default function PublishedCreatorContent({
                   initialReaction={content.viewerReaction}
                   initialFollowing={content.isFollowing}
                   isOwnContent={content.isOwnContent}
+
+                  mobileIdentity={{
+
+                    href: "/canal/" + encodeURIComponent(content.creatorId),
+
+                    avatarUrl: content.creatorAvatarUrl || "/avatars/default-user.webp",
+
+                    handle: content.creatorHandle,
+
+                    subject: content.subject,
+
+                    alt: content.creator_name || "Profesor PeakScore",
+
+                  }}
                    initialCommentCount={content.commentCount}
                    initialSaved={content.initialSaved}
                    commentPreview={content.commentPreview}

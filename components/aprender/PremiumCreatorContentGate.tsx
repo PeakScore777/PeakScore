@@ -532,14 +532,23 @@ export default function PremiumCreatorContentGate({
         .ps-premium-offer-card-feature-art--offset {
           transform: translateX(8px);
         }
+        .ps-premium-offer-card-feature-art--video {
+          transform: translateX(7px);
+        }
+        .ps-premium-offer-card-feature-art--books {
+          transform: translateX(5px);
+        }
+        .ps-premium-offer-card-feature-art--material img {
+          mix-blend-mode: screen;
+        }
         .ps-premium-offer-card-feature-art--books img {
-          transform: scale(1.5);
+          transform: scale(3);
         }
         .ps-premium-offer-card-feature-item:hover .ps-premium-offer-card-feature-art img {
           transform: translateY(-2px) scale(1.06);
         }
         .ps-premium-offer-card-feature-item:hover .ps-premium-offer-card-feature-art--books img {
-          transform: translateY(-2px) scale(1.58);
+          transform: translateY(-2px) scale(3.08);
         }
         .ps-premium-offer-card-feature-icon {
           width: 2.05em;
@@ -946,9 +955,9 @@ export default function PremiumCreatorContentGate({
 
                 <div className="ps-premium-offer-card-feature-grid">
                   <div className="ps-premium-offer-card-feature-item">
-                    <div className="ps-premium-offer-card-feature-art">
+                    <div className="ps-premium-offer-card-feature-art ps-premium-offer-card-feature-art--video">
                       <Image
-                        src="/images/creator/premium-video-peakscore.webp"
+                        src="/images/creator/video-icon.webp"
                         alt=""
                         width={48}
                         height={48}
@@ -961,9 +970,9 @@ export default function PremiumCreatorContentGate({
                   </div>
 
                   <div className="ps-premium-offer-card-feature-item">
-                    <div className="ps-premium-offer-card-feature-art ps-premium-offer-card-feature-art--offset">
+                    <div className="ps-premium-offer-card-feature-art ps-premium-offer-card-feature-art--offset ps-premium-offer-card-feature-art--material">
                       <Image
-                        src="/images/creator/premium-material-document.webp"
+                        src="/images/creator/material-icon.webp"
                         alt=""
                         width={48}
                         height={48}
@@ -976,12 +985,12 @@ export default function PremiumCreatorContentGate({
                   </div>
 
                   <div className="ps-premium-offer-card-feature-item">
-                    <div className="ps-premium-offer-card-feature-art ps-premium-offer-card-feature-art--offset ps-premium-offer-card-feature-art--books">
+                    <div className="ps-premium-offer-card-feature-art ps-premium-offer-card-feature-art--books">
                       <Image
                         src="/images/illustrations/books-stack.webp"
                         alt=""
-                        width={48}
-                        height={48}
+                        width={96}
+                        height={96}
                         unoptimized
                       />
                     </div>

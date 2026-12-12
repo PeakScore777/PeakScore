@@ -288,8 +288,12 @@ function ExplorerCardThumbnail({
         posterAttemptedRef.current = true;
         const frameId = window.requestAnimationFrame(() => {
           if (cancelled) return;
+          // The cached poster is applied in the next animation frame, not during render.
+          // eslint-disable-next-line react-hooks/set-state-in-effect -- apply an external cache result after the effect has committed.
           setGeneratedPosterUrl(cachedPoster);
+          // eslint-disable-next-line react-hooks/set-state-in-effect -- paired with the cached poster frame update above.
           setImageLoaded(true);
+          // eslint-disable-next-line react-hooks/set-state-in-effect -- dismiss the loading affordance with the cached frame.
           setShowLoader(false);
         });
         return () => {

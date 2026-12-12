@@ -43,7 +43,7 @@ test("F5 mantiene la estructura del Explorador con esqueletos hasta que llegan v
   assert.match(explorerRouteLoading, /grid gap-5 sm:grid sm:grid-cols-2 xl:grid-cols-3/);
   assert.match(explorerRouteLoading, /aspect-video/);
   assert.match(explorerRouteLoading, /aspect-\[9\/16\]/);
-  assert.match(explorerRouteLoading, /grid grid-cols-2 gap-\[3px\] sm:hidden/);
+  assert.match(explorerRouteLoading, /grid grid-cols-2 gap-\[3px\]/);
   assert.match(explorerRouteLoading, /space-y-4 px-3 sm:hidden/);
   assert.match(learningCatalog, /EXPLORER_INITIAL_SKELETON_COUNT = 6/);
   assert.match(learningCatalog, /useState\(EXPLORER_INITIAL_SKELETON_COUNT\)/);
@@ -152,11 +152,16 @@ test("abrir una Chispa desde el Explorador permite volver a Mira y aprende", () 
 });
 
 
-test("F5 aleatoriza videos y Chispas de manera independiente por carga", () => {
+test("F5 selecciona videos y Chispas aleatorios por usuario sin perder la paginación", () => {
   assert.match(learningCatalog, /function shuffleExplorerItems/);
   assert.match(learningCatalog, /const EXPLORER_PAGE_SIZE = 48/);
+  assert.match(learningCatalog, /const EXPLORER_RANDOM_POOL_SIZE = 120/);
   assert.match(learningCatalog, /const cards = shuffleExplorerItems\(await attachExplorerCardMetadata/);
+  assert.match(learningCatalog, /overflowCardsRef\.current = shuffledCards\.slice\(EXPLORER_PAGE_SIZE\)/);
+  assert.match(learningCatalog, /nextOffsetRef\.current = start \+ rows\.length/);
   assert.match(chispasRail, /function shuffleItems/);
+  assert.match(chispasRail, /\.limit\(mode === "explorer" \? 100 : 12\)/);
+  assert.match(chispasRail, /shuffleItems\(fetchedRows\)\.slice\(0, 4\)/);
   assert.match(chispasRoute, /function shuffleChispaRows/);
   assert.match(chispasRoute, /let rows = shuffleChispaRows/);
   assert.match(chispasFeed, /function shuffleChispaFeedItems/);

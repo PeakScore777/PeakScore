@@ -27,10 +27,7 @@ const proto = await load("../lib/ai/omegax-stream-protocol.ts");
 const subjects = await load("../lib/ai/icfes-subject.ts");
 const engine = await read("../components/aprender/OmegaXStuddyClass.tsx");
 const classRoute = await read("../app/api/orby/studdy-stream/route.ts");
-const imageRoute = await read("../app/api/orby/generate-image/route.ts");
-const boardTable = await read("../components/aprender/OmegaXBoardTable.tsx");
 const voice = await read("../components/aprender/omegax-live-voice.ts");
-const css = await read("../app/globals.css");
 
 const turn = (extra = {}) => proto.buildOmegaXTurnPrompt({ topic: "x", title: "x", event: "continue", transcript: "", board: "", ...extra });
 

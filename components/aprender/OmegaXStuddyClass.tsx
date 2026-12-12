@@ -19,17 +19,19 @@ import { createOrbyTeachingIllustration } from "@/components/aprender/orby-illus
 import { resolveIcfesClassSubject } from "@/lib/ai/icfes-subject";
 import { answerOmegaXSession, compactOmegaXSession, createOmegaXSessionState, gradeOmegaXSession, reduceOmegaXSession, type OmegaXSessionState } from "@/lib/ai/omegax-session-state";
 import { OrbyIllustrationError } from "@/lib/ai/orby-illustration-pipeline";
-import { isRepeatedLine, isRepeatedNote } from "@/lib/ai/omegax-line-dedupe";
+import { isRepeatedLine, isRepeatedNote, isTeacherEchoHeard } from "@/lib/ai/omegax-line-dedupe";
 import { OmegaXSketch, type OmegaXSketchItem } from "@/components/aprender/OmegaXSketch";
 import { OmegaXIncline, OmegaXPlot } from "@/components/aprender/OmegaXPrecise";
 import { OmegaXAnnotatedImage } from "@/components/aprender/OmegaXAnnotatedImage";
 import { OmegaXLiveVoice, type OmegaXLiveLine } from "@/components/aprender/omegax-live-voice";
 import { createVoiceLineMetrics, fallbackPlaybackRate, logVoiceLine, type VoiceEndReason } from "@/components/aprender/omegax-voice-metrics";
 import { pauseOmegaXAudio, playPcmStream, resumeOmegaXAudio, unlockOmegaXAudio } from "@/components/aprender/omegax-pcm-player";
-import { classifyOmegaXQuestion, createOmegaXLineParser, gradeOmegaXFormalAnswer, isOmegaXDrawRequest, isQuestionToStudent, validateOmegaXFormalQuestion, type OmegaXFormalQuestion, omegaXImageModeFor, omegaXSketchMisusedFor, omegaXTopicNeedsIllustration, sanitizeOmegaXCaption, type OmegaXAction, type OmegaXClassEvent, type OmegaXColor, type OmegaXImageLabel, type OmegaXMarkColor, type OmegaXWriteStyle } from "@/lib/ai/omegax-stream-protocol";
+import { classifyOmegaXQuestion, createOmegaXLineParser, gradeOmegaXFormalAnswer, isOmegaXDrawRequest, isQuestionToStudent, validateOmegaXFormalQuestion, type OmegaXFormalCheck, type OmegaXFormalQuestion, omegaXImageModeFor, omegaXSketchMisusedFor, omegaXTopicNeedsIllustration, sanitizeOmegaXCaption, type OmegaXAction, type OmegaXClassEvent, type OmegaXColor, type OmegaXImageLabel, type OmegaXMarkColor, type OmegaXWriteStyle } from "@/lib/ai/omegax-stream-protocol";
 import type { OrbyIllustrationLabel } from "@/lib/ai/orby-illustration";
 import { createImageJobRegistry, type ImageJobRegistry } from "@/lib/ai/omegax-image-jobs";
 import { omegaXLabelRanges, omegaXQuestionForBoard, parseOmegaXInk, stripOmegaXInk, type OmegaXInk } from "@/lib/ai/omegax-ink";
+import { checkOmegaXLabels, classVocabulary } from "@/lib/ai/omegax-label-check";
+import { FORMAL_ANNOUNCEMENT, parseSpokenChoices, readAnswerKey, recoverSpokenQuestion, resolveFormalQuestionId, type AnswerKey, type FormalRoute } from "@/lib/ai/omegax-formal-question";
 import { createOmegaXQuestionTimer, formatOmegaXClock, type OmegaXClock, type OmegaXQuestionTimer } from "@/lib/ai/omegax-question-timer";
 import OmegaXBoardTable from "@/components/aprender/OmegaXBoardTable";
 import { boardColumns, canAppend, drawingHeight, lastBoardPage, placeBelow, placeInReadingOrder, placeStack, questionReadingMs, type BoardStack } from "@/lib/ai/omegax-board-layout";
@@ -928,6 +930,56 @@ export default function OmegaXStuddyClass({
     };
   }, []);
 
+  /**
+   * Saber 11 keys. A question rebuilt from a spoken line (or asked without its
+   * key) gets ONE controlled request to the same free provider for its answer
+   * key, started as soon as the question is known so it is ready by the time
+   * the student has read it. A key is never invented: no key, no clock.
+   */
+  const recoveredQuestionsRef = useRef(new Set<string>());
+  const answerKeysRef = useRef(new Map<string, Promise<AnswerKey | null>>());
+  const startAnswerKey = useCallback((q: string, question: { context: string; stem: string; options: readonly string[] | Record<string, string> }) => {
+    const existing = answerKeysRef.current.get(q);
+    if (existing) return existing;
+    const options = Array.isArray(question.options)
+      ? question.options.map((option, index) => "ABCD"[index] + ". " + option).join("\n")
+      : Object.entries(question.options).map(([letter, option]) => letter + ". " + option).join("\n");
+    const controller = new AbortController();
+    const timeout = window.setTimeout(() => controller.abort(), 15_000);
+    const job = (async (): Promise<AnswerKey | null> => {
+      try {
+        const response = await fetch("/api/orby/studdy-stream", {
+          method: "POST",
+          credentials: "same-origin",
+          headers: { "Content-Type": "application/json" },
+          signal: controller.signal,
+          body: JSON.stringify({ topic, title, subject, event: "answer-key", question: { context: question.context, stem: question.stem, options } }),
+        });
+        if (!response.ok || !response.body) return null;
+        const actions: OmegaXAction[] = [];
+        const parser = createOmegaXLineParser((action) => { actions.push(action); });
+        const reader = response.body.getReader();
+        const decoder = new TextDecoder();
+        for (;;) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          parser.push(decoder.decode(value, { stream: true }));
+        }
+        parser.end();
+        const key = readAnswerKey(actions);
+        timing("question:key", { q, found: Boolean(key) });
+        return key;
+      } catch {
+        timing("question:key", { q, found: false });
+        return null;
+      } finally {
+        window.clearTimeout(timeout);
+      }
+    })();
+    answerKeysRef.current.set(q, job);
+    return job;
+  }, [subject, title, topic]);
+
   /** Moment 1: the generation starts as soon as the action is parsed. */
   const prefetchClassImage = useCallback((request: ImageRequest) => {
     const jobs = imageJobsRef.current!;
@@ -955,6 +1007,21 @@ export default function OmegaXStuddyClass({
   const isDuplicateImage = useCallback((request: ImageRequest) => imageJobsRef.current!.isDuplicate(request), []);
   const cancelUnshownImages = useCallback(() => { imageJobsRef.current!.cancelUnshown(); }, []);
 
+  /**
+   * Labels over an illustration are checked word by word before they are
+   * drawn (validated academic vocabulary + the words this class already used);
+   * a label that cannot be validated is left out, never shown misspelled.
+   */
+  const checkLabels = useCallback(<T extends { text: string }>(labels: readonly T[], source: "class" | "route", caption = ""): T[] => {
+    const words = classVocabulary([topic, title, caption, transcriptRef.current, ...elementsRef.current.map((element) => element.text)]);
+    const { kept, dropped } = checkOmegaXLabels(labels, words);
+    if (dropped.length) {
+      timing("image:labels-dropped", { source, count: dropped.length });
+      console.warn("[OmegaX Image] Labels left out (not a validated term):", { source, dropped });
+    }
+    return kept;
+  }, [title, topic]);
+
   /** Moment 3: the slot is on the board (after the intro); show it when ready. */
   const startClassImage = useCallback((elementId: string, request: ImageRequest) => {
     imageRequestsRef.current.set(elementId, request);
@@ -970,9 +1037,10 @@ export default function OmegaXStuddyClass({
     }
     imageJobsRef.current!.present(elementId, {
       onReady: ({ imagePath, labels }) => {
+        const checked = checkLabels(labels, "route", request.caption);
         patchElement(elementId, (element) => ({
           ...element,
-          image: { ...element.image, status: "ready", caption: element.image?.caption ?? "", src: imagePath, labels, error: undefined },
+          image: { ...element.image, status: "ready", caption: element.image?.caption ?? "", src: imagePath, labels: checked, error: undefined },
         }));
       },
       onError: (failure) => {
@@ -998,7 +1066,7 @@ export default function OmegaXStuddyClass({
         if (stackId) stacksRef.current = stacksRef.current.map((stack) => stack.id === stackId ? { ...stack, reserved: 0 } : stack);
       },
     });
-  }, [classSubject, prefetchClassImage]);
+  }, [checkLabels, classSubject, prefetchClassImage]);
   const retryClassImage = useCallback((elementId: string) => {
     const request = imageRequestsRef.current.get(elementId);
     if (!request || imagesExhaustedRef.current) return;
@@ -1121,14 +1189,38 @@ export default function OmegaXStuddyClass({
       // answer, so it is dropped (the next block reacts to the answer).
       let askedInBlock = false;
       const blockActions: OmegaXAction[] = [];
-      const parser = createOmegaXLineParser((action) => {
+      /**
+       * A Saber 11 question the model SPOKE (a "say", or an "ask" with the
+       * options inside its text) instead of writing it: it becomes real board
+       * notes (stem + "Opciones:" with A–D, one "q") and a formal ask, and
+       * its key is requested now if the model did not give one. A question
+       * with 2–3 options is a normal pedagogical question and is left alone.
+       */
+      const expandSpokenQuestion = (action: OmegaXAction): OmegaXAction[] => {
+        if (action.a !== "say" && action.a !== "ask") return [action];
+        const choices = parseSpokenChoices(action.text);
+        if (!choices || choices.kind !== "formal") return [action];
+        // The model already wrote this question as notes and only reads it aloud.
+        const written = blockActions.find((item) => item.a === "write" && item.q && item.style === "list" && /(^|\n)\s*D[.):]/.test(item.text));
+        if (written && written.a === "write") {
+          if (action.a === "ask" && action.kind !== "icfes") return [{ ...action, kind: "icfes", q: written.q }];
+          return [action];
+        }
+        const route: FormalRoute = action.a === "say" ? "A:spoken-as-say" : action.text.length > 220 ? "B:too-long-for-the-normal-writer" : "C:missing-notes";
+        const q = "q" + Date.now().toString(36);
+        recoveredQuestionsRef.current.add(q);
+        const expanded = recoverSpokenQuestion(action, choices, q);
+        const ask = expanded[expanded.length - 1];
+        if (ask.a === "ask" && !ask.answer) startAnswerKey(q, { context: expanded.find((item) => item.a === "write" && item.id === q + "c")?.a === "write" ? choices.preamble : "", stem: choices.stem, options: choices.options });
+        timing("question:formal-route", { route, q });
+        console.info("[OmegaX Question] A spoken A–D question was rebuilt as board notes.", { route, q, chars: action.text.length });
+        return expanded;
+      };
+      const parser = createOmegaXLineParser((incoming) => { for (const item of expandSpokenQuestion(incoming)) handleLine(item); });
+      const handleLine = (action: OmegaXAction) => {
         if (generation !== generationRef.current) return;
         if (askedInBlock) { timing("line:after-ask-dropped", { kind: action.a }); return; }
         if (action.a === "plan") timing("block:plan", { approach: action.approach, visual: action.visual, question: action.question });
-        if (action.a === "write" && action.q) {
-          const notes = questionNotesRef.current.get(action.q) ?? [];
-          questionNotesRef.current.set(action.q, [...notes, { text: stripOmegaXInk(action.text), style: action.style, q: action.q }]);
-        }
         if (action.a !== "say" && action.a !== "ask") {
           const key = JSON.stringify(action);
           if (seen.has(key)) return;
@@ -1142,7 +1234,7 @@ export default function OmegaXStuddyClass({
           const spoken = normalizeForEcho(action.text);
           // Exact repeats, and the same sentence reworded a little (most of its
           // meaningful words already said in one recent line), are dropped.
-          if (isRepeatedLine(recentLinesRef.current, spoken)) {
+          if (!(action.a === "ask" && action.kind === "icfes") && isRepeatedLine(recentLinesRef.current, spoken)) {
             timing("line:duplicate-dropped", { kind: action.a });
             return;
           }
@@ -1214,7 +1306,7 @@ export default function OmegaXStuddyClass({
         blockActions.push(action);
         queueRef.current.push(action);
         wake();
-      });
+      };
       const reader = response.body.getReader();
       const decoder = new TextDecoder();
       for (;;) {
@@ -1232,6 +1324,17 @@ export default function OmegaXStuddyClass({
         parser.push(chunk);
       }
       parser.end();
+      // The model wrote a complete A–D question on the board (notes with a
+      // "q") but never asked it formally: the class asks it, with the clock,
+      // instead of moving on as if nothing had been asked (root cause A).
+      if (!askedInBlock && generation === generationRef.current) {
+        const written = [...blockActions].reverse().find((item) => item.a === "write" && item.q && item.style === "list" && /(^|\n)\s*D[.):]/.test(item.text));
+        if (written && written.a === "write" && written.q) {
+          timing("question:formal-route", { route: "A:spoken-as-say", q: written.q });
+          console.info("[OmegaX Question] The written question had no formal ask; asking it with the clock.", { q: written.q });
+          handleLine({ a: "ask", kind: "icfes", q: written.q, text: FORMAL_ANNOUNCEMENT });
+        }
+      }
       // A block that ends with a question TO the student in a plain "say"
       // ("¿Por qué crees que…?") is a real question: it becomes an "ask", so
       // the class waits for the answer instead of moving on as if it had one.
@@ -1323,7 +1426,7 @@ export default function OmegaXStuddyClass({
         wake();
       }
     }
-  }, [boardSummary, classSubject, isDuplicateImage, subject, prefetchClassImage, prefetchVoice, title, topic, wake]);
+  }, [boardSummary, classSubject, isDuplicateImage, subject, prefetchClassImage, prefetchVoice, startAnswerKey, title, topic, wake]);
 
   const clearAnswerTimer = useCallback(() => {
     if (answerTimerRef.current !== null) {
@@ -1537,8 +1640,37 @@ export default function OmegaXStuddyClass({
             // same "q", and the ask must carry the answer key. A conversational
             // or comprehension question, or an incomplete one, is asked as a
             // normal question — no clock, whatever the sentence says.
-            const formal = action.kind === "icfes" ? validateOmegaXFormalQuestion(action, questionNotesRef.current.get(action.q ?? "") ?? []) : null;
-            if (formal && !formal.ok) timing("question:formal-rejected", { q: action.q ?? "", missing: formal.missing.join(",") });
+            let formal: OmegaXFormalCheck | null = null;
+            let formalDegraded = false;
+            if (action.kind === "icfes") {
+              // Root cause C: a formal ask that lost its "q" belongs to the
+              // question last written on the board; one without its key gets
+              // the controlled key request. Neither is downgraded in silence.
+              const q = resolveFormalQuestionId(action, [...questionNotesRef.current.keys()]);
+              if (!action.q) {
+                timing("question:formal-route", { route: "C:missing-id", q });
+                console.info("[OmegaX Question] Formal ask without its id; tied to the question on the board.", { q });
+              }
+              const recovered = recoveredQuestionsRef.current.has(q);
+              let check = validateOmegaXFormalQuestion({ ...action, q }, questionNotesRef.current.get(q) ?? [], { allowStemOnly: recovered });
+              if (!check.ok && check.partial) {
+                if (!recovered) timing("question:formal-route", { route: "C:missing-key", q });
+                setStatus("Preparando la pregunta…");
+                const partial = check.partial;
+                const key = await Promise.race([startAnswerKey(q, partial), wait(12_000).then(() => null)]);
+                if (generation !== generationRef.current) break;
+                setStatus("");
+                if (key) check = { ok: true, question: { ...partial, answer: key.answer, ...(key.skill ? { skill: key.skill } : {}), ...(key.why ? { why: key.why } : {}) } };
+              }
+              if (check.ok) {
+                if (action.q && action.answer && !recovered) timing("question:formal-route", { route: "complete", q });
+              } else {
+                formalDegraded = true;
+                timing("question:formal-rejected", { q, missing: check.missing.join(",") });
+                console.warn("[OmegaX Question] Formal question incomplete: no 1:15 clock.", { q, missing: check.missing });
+              }
+              formal = check;
+            }
             formalQuestionRef.current = formal?.ok ? formal.question : null;
             if (!formal?.ok) {
               timing("question:asked", { kind: classifyOmegaXQuestion(action.text) });
@@ -1605,7 +1737,9 @@ export default function OmegaXStuddyClass({
             // Studdy writes the question to the student on the board while it is
             // asked ("¿Qué crees que pasa…?", with its options A/B on their own
             // lines), so it stays visible while the student thinks.
-            const boardQuestion = omegaXQuestionForBoard(action.text);
+            // A formal question is already on the board as its own notes; its
+            // announcement ("Tienes un minuto…") is not written again.
+            const boardQuestion = action.kind === "icfes" ? "" : omegaXQuestionForBoard(action.text);
             const questionKey = normalizeForEcho(boardQuestion).slice(0, 60);
             if (boardQuestion && !elementsRef.current.some((element) => element.kind === "write" && normalizeForEcho(element.text ?? "").includes(questionKey))) {
               addElement({ id: "ask" + Date.now().toString(36), kind: "write", style: "question", text: boardQuestion });
@@ -1616,7 +1750,11 @@ export default function OmegaXStuddyClass({
             trackSpeech(speak(action.text, audioCacheRef.current.get(action)));
             await lastSpeechRef.current;
             if (generation !== generationRef.current) break;
-            setStatus("Te toca: responde con el micrófono o escribiendo");
+            // A formal question that could not get its key is said out loud
+            // instead of quietly becoming a 10-second question.
+            setStatus(formalDegraded
+              ? "Esta vez no hay reloj: no pude preparar la clave de la pregunta. Respóndela igual y la revisamos juntos."
+              : "Te toca: responde con el micrófono o escribiendo");
             const armAnswerTimer = (delay: number) => {
             answerTimerRef.current = window.setTimeout(() => {
               answerTimerRef.current = null;
@@ -1629,7 +1767,8 @@ export default function OmegaXStuddyClass({
               awaitingAnswerRef.current = null;
             }, delay);
             };
-            armAnswerTimer(ANSWER_WAIT_MS);
+            // A formal question without a key still deserves the full time to think.
+            armAnswerTimer(formalDegraded ? ICFES_ANSWER_SECONDS * 1_000 : ANSWER_WAIT_MS);
             break;
           }
           case "write": {
@@ -1700,6 +1839,14 @@ export default function OmegaXStuddyClass({
             }
             const inQuestionStack = questionGroupRef.current && (action.q === questionGroupRef.current || !action.q) ? questionStackRef.current : "";
             addElement({ id: action.id, kind: "write", style: action.style, text: ink.text, ...(ink.inks.length ? { inks: ink.inks } : {}), group: inQuestionStack ? questionGroupRef.current ?? undefined : undefined, ...(inQuestionStack ? { stack: inQuestionStack } : {}) });
+            // The notes a formal question is validated against are the ones
+            // really written on the board, here. They used to be recorded when
+            // the line was parsed, before the board dedupe could drop it, so a
+            // question could "pass" with a note nobody saw.
+            if (action.q) {
+              const notes = questionNotesRef.current.get(action.q) ?? [];
+              questionNotesRef.current.set(action.q, [...notes, { text: ink.text, style: action.style, q: action.q }]);
+            }
             lastWriteRef.current = waitForBoard(writeDuration(ink.text) + 120, generation);
             copyReadyAtRef.current = Date.now() + writeDuration(ink.text) + COPY_PAUSE_MS;
             break;
@@ -1791,7 +1938,7 @@ export default function OmegaXStuddyClass({
             if (generation !== generationRef.current) break;
             // Hybrid engine: the painted illustration gets a wide slot (two
             // columns) and its labels are SVG callouts anchored to the parts.
-            const anchors = action.labels?.map((label) => ({ ...label })) ?? [];
+            const anchors = checkLabels(action.labels?.map((label) => ({ ...label })) ?? [], "class", action.caption);
             addElement({ id: action.id, kind: "image", image: { status: "loading", caption: action.caption, anchors, mode: action.mode } });
             timing("image:slot", { id: action.id, generated: Boolean(imageJobsRef.current?.get(action.id)?.generatedAt) });
             startClassImage(action.id, action);
@@ -1969,12 +2116,7 @@ export default function OmegaXStuddyClass({
     // Only while she is audible (plus a short tail): when she is quiet, words
     // that happen to match the lesson are the student's own answer.
     const speaking = speechEndRef.current !== null || Date.now() - lastSpeechEndedAtRef.current < 800;
-    if (!speaking) return false;
-    const words = normalizeForEcho(heard).split(" ").filter((word) => word.length > 2);
-    if (!words.length) return true;
-    const teacher = new Set(normalizeForEcho([speakingTextRef.current, ...recentLinesRef.current.slice(-3)].join(" ")).split(" "));
-    const shared = words.filter((word) => teacher.has(word)).length;
-    return shared / words.length >= 0.7;
+    return isTeacherEchoHeard(heard, [speakingTextRef.current, ...recentLinesRef.current.slice(-3)], speaking, normalizeForEcho);
   }
 
   function startMic() {

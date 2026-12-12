@@ -206,7 +206,8 @@ test("the streamed class renders before the study-home early return", async () =
   assert.ok(overlay > 0 && overlay < home, "the class must not be hidden behind the home screen");
   const route = await readFile(new URL("../app/api/orby/studdy-stream/route.ts", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n"));
   assert.match(route, /classModels\(\)\.flatMap/);
-  assert.match(route, /streamCloudflareText\(OMEGAX_STREAM_SYSTEM_PROMPT/);
+  assert.match(route, /streamCloudflareText\(systemPrompt/);
+  assert.match(route, /const systemPrompt = keyRequest \? OMEGAX_ANSWER_KEY_SYSTEM_PROMPT : OMEGAX_STREAM_SYSTEM_PROMPT;/);
 });
 
 test("class voice: natural voice prefetched per line, instant filler on interruption", async () => {
@@ -333,7 +334,8 @@ test("mic interruptions are live: the teacher stops on speech, commits on a shor
   // Holding drops the queued explanation so she does not keep talking over the student.
   assert.match(engine, /studentHoldRef\.current = true;\n\s+copyReadyAtRef\.current = 0;\n\s+generationRef\.current \+= 1;\n\s+requestRef\.current\?\.abort\(\);\n\s+forgetUnsaid\(\);\n\s+queueRef\.current = \[\];/);
   // Echo is only the teacher's own audible voice.
-  assert.match(engine, /if \(!speaking\) return false;/);
+  // (the guard is now a pure function: quiet teacher → it is the student)
+  assert.match(engine, /return isTeacherEchoHeard\(heard, \[speakingTextRef\.current, \.\.\.recentLinesRef\.current\.slice\(-3\)\], speaking, normalizeForEcho\);/);
   // Personality for wrong names and jokes.
   assert.match(proto, /si te llama con OTRO NOMBRE \(Alfredo, Gemini/);
   assert.match(proto, /Si te cuenta un CHISTE/);
@@ -371,8 +373,9 @@ test("elite ICFES training: method, traps, workshops in the lesson arc", async (
 test("Saber 11 questions: context text, options, 1:15 visible clock, full explanation after", async () => {
   const proto = await import(await compile("../lib/ai/omegax-stream-protocol.ts"));
   const engine = (await readFile(new URL("../components/aprender/OmegaXStuddyClass.tsx", import.meta.url), "utf8")).replace(/\r\n?/g, "\n");
-  // Without its question id an "icfes" ask cannot be tied to its notes: plain question, no clock.
-  assert.deepEqual(proto.sanitizeOmegaXAction({ a: "ask", kind: "icfes", text: "¿Cuál es la respuesta?" }), { a: "ask", text: "¿Cuál es la respuesta?" });
+  // Without its id an "icfes" ask STAYS formal: the class ties it to the question
+  // on the board or refuses the clock out loud (no silent 10-second question).
+  assert.deepEqual(proto.sanitizeOmegaXAction({ a: "ask", kind: "icfes", text: "¿Cuál es la respuesta?" }), { a: "ask", text: "¿Cuál es la respuesta?", kind: "icfes" });
   assert.deepEqual(proto.sanitizeOmegaXAction({ a: "ask", kind: "icfes", q: "q1", answer: "b", text: "¿Cuál es la respuesta?" }), { a: "ask", text: "¿Cuál es la respuesta?", kind: "icfes", q: "q1", answer: "B" });
   assert.deepEqual(proto.sanitizeOmegaXAction({ a: "ask", kind: "otro", text: "¿Y tú qué crees?" }), { a: "ask", text: "¿Y tú qué crees?" });
   assert.match(proto.OMEGAX_STREAM_SYSTEM_PROMPT, /TEXTO DE CONTEXTO del tema/);

@@ -97,3 +97,53 @@ Se eliminaron `components/aprender/OmegaXExamBooklet.tsx`, la acción `booklet` 
 | Profe poco viva | — | Prompt: genio que lo vuelve fácil, humor colombiano que enseña (la mitocondria = la planta eléctrica del barrio), retos al estudiante, cero repeticiones, y los dibujos se explican como en una exposición |
 
 Tiempos que ya estaban y se mantienen: 10 s para responder una pregunta normal (sin reloj en pantalla) y 1:15 con reloj para una pregunta tipo Saber 11; si no responde, la profe la resuelve completa.
+
+## 6. Auditoría de integridad (11/12): preguntas Saber 11, eco de voz y etiquetas
+
+### 6.1 Preguntas Saber 11 que no se escribían y no activaban el 1:15 — causas reales
+
+Las tres rutas eran reales y se reprodujeron con NDJSON en `tests/omegax-integrity.test.mjs`:
+
+| Ruta | Causa en el código | Efecto |
+|---|---|---|
+| **A** | El modelo dice la pregunta completa en un `say` que termina en «…D. El ADN se duplica al revés.». `isQuestionToStudent` exigía que el texto terminara en `?`, así que no se convertía en `ask`. | Sin espera, nada escrito y sin reloj. |
+| **B** | `omegaXQuestionForBoard` rechaza textos de más de 220 caracteres; la pregunta del ADN tiene ~300. | Aunque fuera `ask`, no se escribía en la pizarra. |
+| **C** | `sanitizeOmegaXAction` convertía un `ask` con `kind:"icfes"` pero sin `q` en una pregunta normal; uno sin clave fallaba la validación y caía al flujo normal. | Espera normal de 10 s en silencio, en lugar de 1:15. |
+| extra | Las notas de la pregunta se registraban **al parsear**, antes del deduplicador de la pizarra. | Una pregunta podía validarse con una nota que nunca se mostró. |
+
+**Corrección:**
+- `lib/ai/omegax-formal-question.ts` (nuevo, puro): `parseSpokenChoices` detecta opciones con letras en una línea hablada. **Solo 4 opciones A–D después de un enunciado real** se tratan como candidata Saber 11; con 2–3 opciones («¿Qué prefieres? A… B…») sigue siendo una pregunta pedagógica normal. Que el texto mencione el examen no la vuelve formal.
+- Una pregunta A–D hablada se reconstruye como notas reales con un mismo `q` (enunciado y «Opciones:» con A–D, más el contexto si lo dijo) y un `ask` formal. La voz la sigue leyendo mientras se escribe.
+- `ask` formal sin `q`: se mantiene formal y se ata a la última pregunta escrita en la pizarra.
+- Sin clave: **un único pedido controlado** al mismo proveedor gratuito (`event:"answer-key"` en `studdy-stream`, temperatura 0, una línea `{"a":"key",...}`). Solo se acepta una letra A–D; nunca se inventa. Se lanza apenas se conoce la pregunta y se espera como máximo 12 s.
+- Si aun así no hay clave: no hay reloj falso. Se avisa en pantalla («Esta vez no hay reloj…»), se registra en consola y el estudiante tiene 75 s, no 10.
+- Las notas de la pregunta se registran **cuando se escriben en la pizarra**.
+- El anuncio «Tienes un minuto y quince segundos…» queda exento del filtro de líneas repetidas, para que una segunda pregunta no pierda su anuncio.
+- Instrumentación: `[OmegaX Timing] question:formal-route` con `route` = `complete` | `A:spoken-as-say` | `B:too-long-for-the-normal-writer` | `C:missing-id` | `C:missing-key` | `C:missing-notes`, más `question:key` y `question:formal-rejected`.
+- `omegax-question-timer.ts` **no se tocó**: ya hacía lectura → anuncio (1:15 congelado) → 75 s. El problema era que el flujo nunca llegaba a usarlo.
+
+### 6.2 Eco de la voz («…la luna. Luna.») — causa real
+
+En `omegax-live-voice.ts`, si el **primer** evento `outputTranscription` ya traía la frase completa más el eco, todo quedaba guardado en `heard`, `fullAt` se marcaba en 0 y el eco nunca pasaba por `echoesSentence`. Además, el corte se hacía en `turnComplete`, cuando el estudiante a veces ya lo había oído.
+
+**Corrección:**
+- `extraAfterSentence` alinea la frase palabra por palabra contra todo lo oído (sin depender de cómo llegan los trozos) y devuelve solo lo dicho después de su última palabra.
+- `echoCutPoint` corta **en cuanto llega el audio del eco**: busca la última pausa tras la cual llegó como mucho el largo del eco y antes de la cual el ritmo es humano (1,4–4,8 palabras/s). Una pausa de coma dentro de la frase no pasa esa prueba. El reproductor cancela el audio programado después del corte. El corte en `turnComplete` queda como respaldo.
+- La guarda contra la voz de la profe que entra por el micrófono pasa a `isTeacherEchoHeard`, que es pura: solo actúa mientras ella suena, y una respuesta que nombra una opción («la B…») nunca se descarta.
+- `isRepeatedLine` (entre acciones) sigue igual. Funcionan juntos: uno evita que se encole la misma frase y el otro corta el eco dentro del audio de una frase.
+
+### 6.3 Etiquetas mal escritas — causa real y origen separado
+
+- **Etiquetas SVG:** llegan de dos fuentes, las `labels` del modelo de la clase y las etiquetas que devuelve la ruta de imágenes. Se aceptaban por largo, posición y región, sin mirar las palabras. Ahora `lib/ai/omegax-label-check.ts` (local y determinista) exige que **cada palabra** esté en un vocabulario académico validado o en las palabras que la propia clase ya escribió o dijo. Solo se restauran tildes de una palabra conocida (Proteina → Proteína). Una palabra desconocida elimina la etiqueta entera, sin sustituirla por otra parecida. Las descartadas se registran como `image:labels-dropped` con su fuente (`class` o `route`).
+- **Pseudotexto dentro de los píxeles (p. ej. «PDD», «IX»):** el estilo de los dibujos que agregué en la ronda anterior decía «generous space around it **for labels**». Mencionar etiquetas en la parte positiva del prompt invita al modelo de difusión a pintar rótulos. Se quitó, y una prueba verifica que la parte positiva no contenga «label». Esto se ataca desde el prompt; no se puede verificar en los píxeles sin generar imágenes.
+
+### 6.4 Verificación
+- `npm run test:orby-illustration`: 172/172 (incluye 18 pruebas nuevas en `tests/omegax-integrity.test.mjs`).
+- `npm run test:orby`: 386/386.
+- `npx tsc --noEmit`: sin errores en OmegaX. El único error es `components/aprender/ChispasFeed.tsx(1074)`, previo y ajeno.
+- `npm run lint`: ningún archivo nuevo con problemas; los 57 archivos con avisos o errores ya estaban así. Todo lo de OmegaX queda limpio.
+- `npm run build`: aquí no se puede completar. Las 33 fallas son descargas de Google Fonts bloqueadas por la red de esta máquina, en todas las fuentes del proyecto. Además, `npm run build` ejecuta `npm test` primero, y ese paso ya fallaba antes por las suites de reuniones de comunidad.
+
+### 6.5 Pendiente
+- Probar con las claves reales: el pedido de clave (`answer-key`) contra Gemini o Cloudflare, el corte temprano del eco con audio real de Gemini Live y si la pseudoescritura dentro de las imágenes bajó.
+- Si el `ask` formal llega sin `q` y en la pizarra no hay ninguna pregunta, no hay nada que recuperar: se avisa y no hay reloj.

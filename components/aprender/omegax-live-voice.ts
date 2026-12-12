@@ -69,6 +69,8 @@ export class OmegaXLiveLine implements OmegaXAudioStream {
    * it is cut when the turn ends.
    */
   echo = false;
+  /** Words Live said after the full sentence (the echo), to size the cut. */
+  echoWords = 0;
 
   /**
    * How much of the line was actually spoken, from the audio received and,
@@ -139,6 +141,30 @@ export class OmegaXLiveLine implements OmegaXAudioStream {
   }
 
   /** The pause closest to `target` (and after `min`); else `target`. */
+  /**
+   * Where to cut an echo EARLY, before the turn ends (the player cancels
+   * scheduled audio past the cut, but not audio already heard): the last
+   * pause after which only about the echo's length of audio has arrived, and
+   * before which the sentence was said at a human pace. A comma pause inside
+   * the sentence fails the pace check (too many words for too little audio)
+   * and is never chosen. Null until the echo's audio has started arriving.
+   */
+  echoCutPoint(sentenceWords: number): number | null {
+    if (!this.echo || this.echoWords < 1) return null;
+    const bytesPerSecond = this.sampleRate * 2;
+    const total = this.bytes;
+    const candidates = this.pauses();
+    for (let index = candidates.length - 1; index >= 0; index -= 1) {
+      const at = candidates[index];
+      const before = at / bytesPerSecond;
+      const after = (total - at) / bytesPerSecond;
+      if (before <= 0) continue;
+      const pace = sentenceWords / before;
+      if (after >= 0.12 && after <= this.echoWords * 0.6 + 0.5 && pace >= 1.4 && pace <= 4.8) return at;
+    }
+    return null;
+  }
+
   /** The last pause at or after `min` (the start of a trailing echo), or null. */
   lastPauseAfter(min: number): number | null {
     const candidates = this.pauses().filter((at) => at >= min);
@@ -206,6 +232,38 @@ export function spokenCoverage(target: string, heard: string): number {
 const RUNAWAY_FACTOR = 2.2;
 
 /** The sentence's opening (first three meaningful words, in order) appears in `after`. */
+/**
+ * The words Live said AFTER the whole sentence, whatever the chunking of its
+ * transcript: the sentence is aligned word by word (4-letter keys, in order)
+ * against everything heard, and what follows its last word is extra. Empty
+ * while the sentence is not fully heard. This is what the echo check reads:
+ * it used to read only transcript chunks that arrived after a "complete"
+ * flag, so an echo inside the SAME chunk as the end of the sentence
+ * ("…miraba la luna. Luna.") was never seen.
+ */
+export function extraAfterSentence(sentence: string, heard: string): string {
+  const goal = words(sentence);
+  const said = words(heard);
+  if (!goal.length || !said.length) return "";
+  let matched = 0;
+  let cursor = 0;
+  let last = -1;
+  for (const word of goal) {
+    const key = word.slice(0, 4);
+    const found = said.findIndex((item, index) => index >= cursor && item.slice(0, 4) === key);
+    if (found === -1) continue;
+    matched += 1;
+    cursor = found + 1;
+    last = found;
+  }
+  // Only once (nearly) every word of the sentence was said, and its LAST word
+  // among them: before that, extra words may just be the sentence's own end.
+  if (matched / goal.length < 0.9 || last < 0) return "";
+  const lastKey = goal[goal.length - 1].slice(0, 4);
+  if (said[last].slice(0, 4) !== lastKey) return "";
+  return said.slice(last + 1).join(" ");
+}
+
 /**
  * Whether words said AFTER the whole sentence repeat part of it (the echo of
  * its last words, a key word said twice). One meaningful word is enough, as
@@ -429,19 +487,21 @@ export class OmegaXLiveVoice {
     if (transcript) {
       if (line.completeAtBytes === null) {
         line.heard += transcript;
-        if (spokenCoverage(line.text, line.heard) >= 0.9) {
-          line.completeAtBytes = line.bytes;
-          if (spokenCoverage(line.text, line.heard) >= 1) line.fullAt = 0;
-        }
+        if (spokenCoverage(line.text, line.heard) >= 0.9) line.completeAtBytes = line.bytes;
       } else {
         line.heardAfter += transcript;
-        // Every word of the sentence is in: anything said from here on is extra.
-        if (line.fullAt < 0 && spokenCoverage(line.text, line.heard + " " + line.heardAfter) >= 1) {
-          line.fullAt = line.heardAfter.length;
-        } else if (line.fullAt >= 0 && !line.echo && echoesSentence(line.text, line.heardAfter.slice(line.fullAt))) {
-          line.echo = true;
-          console.info("[OmegaX Voice] GEMINI_LIVE echoed the end of the sentence; the echo is cut when the turn ends.");
-        }
+      }
+      // Everything heard so far, as one text: the echo is found whether it
+      // came in the same chunk as the end of the sentence or in a later one.
+      const extra = extraAfterSentence(line.text, line.heard + " " + line.heardAfter);
+      if (extra && line.fullAt < 0) line.fullAt = 0;
+      if (extra && line.echo) line.echoWords = words(extra).length;
+      if (extra && !line.echo && echoesSentence(line.text, extra)) {
+        line.echo = true;
+        line.echoWords = words(extra).length;
+        console.info("[OmegaX Voice] GEMINI_LIVE echoed the end of the sentence; cutting it.", { echoWords: line.echoWords });
+      }
+      if (line.completeAtBytes !== null) {
         if (startsAgain(line.text, line.heardAfter)) {
           const cutAt = line.pauseBefore(line.bytes, expectedBytes(line) * 0.6);
           console.info("[OmegaX Voice] GEMINI_LIVE restarted the sentence; cut at the pause before the repeat.", { cutMs: Math.round((cutAt / (line.sampleRate * 2)) * 1000) });
@@ -459,6 +519,18 @@ export class OmegaXLiveVoice {
       if (rate && !line.chunks.length) line.sampleRate = rate;
       line.push(base64ToBytes(data));
       this.armTimer(STALL_TIMEOUT_MS);
+      // The echo is cut as soon as its audio starts arriving, not when the
+      // turn ends: by then the student may already have heard it.
+      if (line.echo) {
+        const echoAt = line.echoCutPoint(words(line.text).length);
+        if (echoAt !== null) {
+          console.info("[OmegaX Voice] GEMINI_LIVE echo cut early.", { cutMs: Math.round((echoAt / (line.sampleRate * 2)) * 1000) });
+          line.cut(echoAt);
+          this.draining = true;
+          this.finish();
+          return;
+        }
+      }
       // Far beyond any reading of this sentence at the chosen pace, with no
       // turn end: a loop the transcript did not reveal. Cut at the pause
       // closest to where the sentence should have ended.

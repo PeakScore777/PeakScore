@@ -110,7 +110,7 @@ export const OMEGAX_CLASS_MAP_STYLE = [
 export const OMEGAX_CLASS_SPECIMEN_STYLE = [
   "Clean educational textbook illustration of the subject, like a school biology or science manual plate painted by a professional scientific illustrator",
   "precise confident ink outlines, soft watercolor and gouache colors with gentle gradients and soft shadows that give volume, scientifically correct structures and proportions, every part clearly separated, distinct in color and easy to recognize",
-  "appealing friendly stylized look, not photographic; cutaway view when internal structures matter, subject large and centered with generous space around it for labels, on a plain light background",
+  "appealing friendly stylized look, not photographic; cutaway view when internal structures matter, subject large and centered with a generous empty margin around it, on a plain light background",
 ].join(", ");
 
 /** Every OmegaX picture is wordless: labels are drawn by the board in Spanish. */

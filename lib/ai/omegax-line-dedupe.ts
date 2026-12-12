@@ -138,3 +138,22 @@ export function isRepeatedNote(history: readonly BoardNote[], next: BoardNote & 
   if (next.style === "heading") return recent.some((note) => note.style === "heading" && normalizeLine(note.text) === normalizeLine(next.text));
   return recent.some((note) => note.style !== "warn" && note.style !== "trick" && sameContent(note.text, next.text, 0, 0.9));
 }
+
+
+/**
+ * Whether what the microphone heard is the teacher's own voice coming back
+ * from the speakers (not the student). Only while she is audible: when she
+ * is quiet, words that match the lesson are the student's own answer. An
+ * answer that names an option ("la B", "C porque…") is never an echo, even
+ * when the student reads the option the teacher just read.
+ */
+export function isTeacherEchoHeard(heard: string, teacherLines: readonly string[], teacherAudible: boolean, normalize: (value: string) => string): boolean {
+  if (!teacherAudible) return false;
+  const value = normalize(heard);
+  if (/(^| )(la |el |opcion |letra |respuesta )?[abcd]( |$)/.test(" " + value + " ") && value.split(" ").length <= 12) return false;
+  const words = value.split(" ").filter((word) => word.length > 2);
+  if (!words.length) return true;
+  const teacher = new Set(normalize(teacherLines.join(" ")).split(" "));
+  const shared = words.filter((word) => teacher.has(word)).length;
+  return shared / words.length >= 0.7;
+}

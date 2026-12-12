@@ -64,13 +64,16 @@ test("only a complete Saber 11 question passes as formal; anything missing is a 
 test("a sentence about the clock or 'vamos a practicar' never makes a formal question", () => {
   // No kind: a plain ask, whatever it says.
   assert.deepEqual(proto.sanitizeOmegaXAction({ a: "ask", text: "Tienes un minuto y quince segundos, es tipo ICFES" }), { a: "ask", text: "Tienes un minuto y quince segundos, es tipo ICFES" });
-  // kind icfes with no id: plain ask.
-  assert.equal(proto.sanitizeOmegaXAction({ a: "ask", kind: "icfes", text: "Vamos a practicar" }).kind, undefined);
+  // kind icfes with no id stays formal (it used to become a 10-second question
+  // in silence), but without notes on the board it can never start a clock.
+  const noId = proto.sanitizeOmegaXAction({ a: "ask", kind: "icfes", text: "Vamos a practicar" });
+  assert.equal(noId.kind, "icfes");
+  assert.equal(proto.validateOmegaXFormalQuestion(noId, []).ok, false);
   // kind icfes with an id but no notes on the board: rejected.
   const practice = proto.sanitizeOmegaXAction({ a: "ask", kind: "icfes", q: "q9", answer: "A", text: "Vamos a practicar" });
   assert.equal(proto.validateOmegaXFormalQuestion(practice, []).ok, false);
   // The engine only builds a timer when validation passed.
-  assert.match(askCase, /const formal = action\.kind === "icfes" \? validateOmegaXFormalQuestion\(action, questionNotesRef\.current\.get\(action\.q \?\? ""\) \?\? \[\]\) : null;/);
+  assert.match(askCase, /let check = validateOmegaXFormalQuestion\(\{ \.\.\.action, q \}, questionNotesRef\.current\.get\(q\) \?\? \[\], \{ allowStemOnly: recovered \}\);/);
   assert.match(askCase, /timing\("question:formal-rejected"/);
   assert.match(askCase, /if \(formal\?\.ok\) \{/);
   assert.equal((askCase.match(/createOmegaXQuestionTimer\(/g) ?? []).length, 1);
@@ -85,7 +88,7 @@ test("case 4 and 5: conversational and comprehension questions wait for the stud
   assert.equal(proto.classifyOmegaXQuestion("¿Cuál es el siguiente paso?"), "check");
   // Both go through the normal question path: a short breath, then the plain wait.
   assert.match(askCase, /timing\("question:asked", \{ kind: classifyOmegaXQuestion\(action\.text\) \}\);\n\s+\/\/ A slightly longer breath before a question than between sentences\.\n\s+await waitForBoard\(450, generation\);/);
-  assert.match(askCase, /armAnswerTimer\(ANSWER_WAIT_MS\);/);
+  assert.match(askCase, /armAnswerTimer\(formalDegraded \? ICFES_ANSWER_SECONDS \* 1_000 : ANSWER_WAIT_MS\);/);
   // The answer is processed in the normal context and closes the pending question.
   assert.match(engine, /if \(event === "student"\) sessionRef\.current = answerOmegaXSession\(sessionRef\.current\);/);
 });
@@ -146,9 +149,7 @@ test("timer states: idle → reading → announcing → answering → completed,
   assert.match(engine, /data-question=\{clock\.questionId\}/);
 });
 
-// ── Part II: the booklet is a document ────────────────────────────────────
-
-const question = (number, extra = {}) => ({ number, stem: "Enunciado de la pregunta " + number, options: ["uno", "dos", "tres", "cuatro"], ...extra });
+// ── Part II: the cuadernillo is drawn ─────────────────────────────────────
 
 test("a cuadernillo is DRAWN, never rendered as a document with a question inside", () => {
   // Measured on the Studdy recording of 10 Dec 2026: the booklet and its

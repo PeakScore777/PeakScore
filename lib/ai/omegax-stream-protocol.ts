@@ -28,6 +28,12 @@ export type OmegaXAction =
    * check the block against it.
    */
   | { a: "plan"; goal: string; known?: string; missing?: string; approach: OmegaXApproach; write?: string; visual: OmegaXPlannedVisual; question: OmegaXQuestionKind; check?: string }
+  /**
+   * The answer key of a Saber 11 question, returned by the controlled second
+   * request the class makes when the model asked a formal question without
+   * its key (never shown, never spoken).
+   */
+  | { a: "key"; q?: string; answer: OmegaXOptionLetter; skill?: string; why?: string }
   /** The teacher's assessment of an answer (internal), for the session state. */
   | { a: "assess"; concept: string; result: "correct" | "partial" | "wrong"; error?: string }
   /** q: id of the Saber 11 question this note belongs to (its text, stem and options share it). */
@@ -242,13 +248,25 @@ export function sanitizeOmegaXAction(value: unknown): OmegaXAction | null {
       if (spoken.length < 2) return null;
       const question = id(raw.q);
       if (raw.kind !== "icfes") return { a: "ask", text: spoken, ...(question ? { q: question } : {}) };
-      // A formal question without its id cannot be tied to its notes: it is
-      // asked, but as a plain question (no clock).
-      if (!question) return { a: "ask", text: spoken };
+      // A formal ask WITHOUT its id used to be downgraded here to a plain
+      // question, so the class ran the 10-second wait instead of the 1:15
+      // clock (root cause C). It stays formal: the class ties it to the
+      // question written on the board, or refuses the clock out loud.
       const answer = typeof raw.answer === "string" ? raw.answer.trim().toUpperCase().slice(0, 1) : "";
       return {
-        a: "ask", text: spoken, kind: "icfes", q: question,
+        a: "ask", text: spoken, kind: "icfes", ...(question ? { q: question } : {}),
         ...(OPTION_LETTERS.includes(answer as OmegaXOptionLetter) ? { answer: answer as OmegaXOptionLetter } : {}),
+        ...(text(raw.skill, 80) ? { skill: text(raw.skill, 80).replace(/\n/g, " ") } : {}),
+        ...(text(raw.why, 300) ? { why: text(raw.why, 300).replace(/\n/g, " ") } : {}),
+      };
+    }
+    case "key": {
+      const answer = typeof raw.answer === "string" ? raw.answer.trim().toUpperCase().slice(0, 1) : "";
+      if (!OPTION_LETTERS.includes(answer as OmegaXOptionLetter)) return null;
+      const question = id(raw.q);
+      return {
+        a: "key", answer: answer as OmegaXOptionLetter,
+        ...(question ? { q: question } : {}),
         ...(text(raw.skill, 80) ? { skill: text(raw.skill, 80).replace(/\n/g, " ") } : {}),
         ...(text(raw.why, 300) ? { why: text(raw.why, 300).replace(/\n/g, " ") } : {}),
       };
@@ -688,6 +706,25 @@ MÉTODO ÚNICO DE CADA BLOQUE (si algo de arriba parece chocar con esto, manda e
 - Español colombiano natural, ortografía perfecta, frases habladas (no leas listas). Sin emojis.
 - Exactitud científica: no inventes datos, etapas ni fórmulas.`;
 
+/**
+ * The controlled second request for a key: the model already wrote the
+ * question (context, stem, options) but did not send its correct answer.
+ * It answers with ONE line, and only a letter A–D is accepted.
+ */
+export const OMEGAX_ANSWER_KEY_SYSTEM_PROMPT = `Eres un corrector experto del examen Saber 11 de Colombia. Te doy una pregunta de selección múltiple ya escrita (contexto, enunciado y opciones A, B, C y D). Resuélvela con rigor y responde EXCLUSIVAMENTE con UNA línea JSON, sin texto antes ni después:
+{"a":"key","answer":"B","skill":"competencia evaluada en pocas palabras","why":"justificación breve basada en el contexto y el enunciado"}
+"answer" es la letra de la ÚNICA opción correcta. Si ninguna opción es correcta o hay dos correctas, responde {"a":"key","answer":"X"}.`;
+
+export function buildOmegaXAnswerKeyPrompt(question: { subject?: string | null; context: string; stem: string; options: Record<OmegaXOptionLetter, string> }): string {
+  return [
+    question.subject ? "Área: " + question.subject : "",
+    question.context ? "Contexto: " + question.context : "",
+    "Enunciado: " + question.stem,
+    ...OPTION_LETTERS.map((letter) => letter + ". " + question.options[letter]),
+    "Responde solo con la línea JSON.",
+  ].filter(Boolean).join("\n");
+}
+
 /** The repertoire of approaches the plan chooses from (by content). */
 export const OMEGAX_APPROACH_GUIDE = [
   "conceptual (definir y desarrollar)", "demostracion", "problema (resolver paso a paso)", "descubrimiento (guiar hasta la idea)",
@@ -915,10 +952,17 @@ export function omegaXTopicNeedsIllustration(text: string): boolean {
  * the second person.
  */
 export function isQuestionToStudent(line: string): boolean {
-  const trimmed = line.trim();
-  if (!trimmed.endsWith("?")) return false;
+  let trimmed = line.trim();
+  // "¿Qué prefieres? A. Un reto de lectura. B. Un ejercicio de lógica." ends
+  // with a period after the last option but is a question (root cause A).
+  if (!trimmed.endsWith("?")) {
+    const options = /(?:^|[\s?])\(?A[.):]\s+\S[\s\S]*?\sB[.):]\s+\S/.exec(trimmed);
+    const head = options ? trimmed.slice(0, options.index + 1).trim() : "";
+    if (!head.endsWith("?")) return false;
+    trimmed = head;
+  }
   const question = trimmed.slice(trimmed.lastIndexOf("¿") >= 0 ? trimmed.lastIndexOf("¿") : 0).toLowerCase();
-  return /\b(t[uú]|te|ti|contigo|crees|piensas|sabes|ves|puedes|podr[ií]as|imaginas|dir[ií]as|har[ií]as|opinas|recuerdas|notas|entiendes|explicas|eliges|escoges|responder[ií]as|cu[aá]l es tu|qu[eé] te)\b/.test(question);
+  return /\b(t[uú]|te|ti|contigo|crees|piensas|sabes|ves|puedes|podr[ií]as|imaginas|dir[ií]as|har[ií]as|opinas|recuerdas|notas|entiendes|explicas|eliges|escoges|prefieres|quieres|quisieras|elegir[ií]as|escoger[ií]as|intentar[ií]as|responder[ií]as|cu[aá]l es tu|qu[eé] te)\b/.test(question);
 }
 
 // ── Questions: three kinds, and the only one that may start the clock ──────
@@ -936,7 +980,12 @@ export type OmegaXFormalQuestion = {
 
 export type OmegaXFormalCheck =
   | { ok: true; question: OmegaXFormalQuestion }
-  | { ok: false; missing: Array<"id" | "context" | "stem" | "options" | "answer"> };
+  | {
+    ok: false;
+    missing: Array<"id" | "context" | "stem" | "options" | "answer">;
+    /** Everything but the key, when only the key is missing (the class can ask for it). */
+    partial?: Omit<OmegaXFormalQuestion, "answer" | "skill" | "why">;
+  };
 
 const wordsIn = (value: string) => value.trim().split(/\s+/).filter(Boolean).length;
 
@@ -963,6 +1012,11 @@ export function parseOmegaXOptions(list: string): Record<OmegaXOptionLetter, str
 export function validateOmegaXFormalQuestion(
   ask: Extract<OmegaXAction, { a: "ask" }>,
   notes: ReadonlyArray<{ text: string; style: OmegaXWriteStyle; q?: string }>,
+  /**
+   * A question the class rebuilt from a spoken A–D line may have no separate
+   * context: a self-contained stem of 12+ words then stands on its own.
+   */
+  rules: { allowStemOnly?: boolean } = {},
 ): OmegaXFormalCheck {
   const missing: Array<"id" | "context" | "stem" | "options" | "answer"> = [];
   if (ask.kind !== "icfes" || !ask.q) return { ok: false, missing: ["id"] };
@@ -977,8 +1031,14 @@ export function validateOmegaXFormalQuestion(
   const stem = before[before.length - 1]?.text ?? "";
   const context = before.slice(0, -1).map((note) => note.text).join(" ");
   if (!stem || wordsIn(stem) < 4) missing.push("stem");
-  if (!context || wordsIn(context) < 15) missing.push("context");
+  const selfContained = rules.allowStemOnly === true && wordsIn(stem) >= 12;
+  if ((!context || wordsIn(context) < 15) && !selfContained) missing.push("context");
   if (!ask.answer) missing.push("answer");
+  // Only the key is missing: hand back what IS on the board, so the class can
+  // ask for the key instead of downgrading the question (it never invents one).
+  if (missing.length === 1 && missing[0] === "answer" && options) {
+    return { ok: false, missing, partial: { id: ask.q, context, stem, options } };
+  }
   if (missing.length || !options || !ask.answer) return { ok: false, missing };
   return { ok: true, question: { id: ask.q, context, stem, options, answer: ask.answer, ...(ask.skill ? { skill: ask.skill } : {}), ...(ask.why ? { why: ask.why } : {}) } };
 }

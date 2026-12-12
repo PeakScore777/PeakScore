@@ -47,7 +47,7 @@ test("the question to the student is written as Studdy writes it", () => {
   assert.equal(ink.omegaXQuestionForBoard("Sigamos con lo que viene."), "", "not a question");
   assert.equal(ink.omegaXQuestionForBoard("¿Y?"), "", "too short to be worth writing");
   // The engine writes it while asking, once, only for a non-formal question.
-  assert.match(engine, /const boardQuestion = omegaXQuestionForBoard\(action\.text\);/);
+  assert.match(engine, /const boardQuestion = action\.kind === "icfes" \? "" : omegaXQuestionForBoard\(action\.text\);/);
   assert.match(engine, /addElement\(\{ id: "ask" \+ Date\.now\(\)\.toString\(36\), kind: "write", style: "question", text: boardQuestion \}\);/);
 });
 

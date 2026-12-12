@@ -6,8 +6,11 @@ import { normalizeOrbyStudyTopic } from "@/lib/ai/orby-class-start";
 import { resolveIcfesClassSubject } from "@/lib/ai/icfes-subject";
 import { classifyOutOfScopeRequest, getOutOfScopeReply } from "@/lib/ai/orby-scope";
 import {
+  OMEGAX_ANSWER_KEY_SYSTEM_PROMPT,
   OMEGAX_STREAM_SYSTEM_PROMPT,
+  buildOmegaXAnswerKeyPrompt,
   buildOmegaXTurnPrompt,
+  parseOmegaXOptions,
   createOmegaXLineParser,
   type OmegaXAction,
   type OmegaXClassEvent,
@@ -106,8 +109,16 @@ export async function POST(request: Request) {
 
   const body = await request.json().catch(() => null) as Record<string, unknown> | null;
   const topic = normalizeOrbyStudyTopic(body?.topic);
-  const event = EVENTS.includes(body?.event as OmegaXClassEvent) ? body?.event as OmegaXClassEvent : null;
+  // "answer-key": the controlled second request for the key of a Saber 11
+  // question the model wrote without one (see lib/ai/omegax-formal-question.ts).
+  const keyRequest = body?.event === "answer-key";
+  const event = keyRequest ? "continue" as OmegaXClassEvent : EVENTS.includes(body?.event as OmegaXClassEvent) ? body?.event as OmegaXClassEvent : null;
   if (!topic || !event) return NextResponse.json({ error: "La clase no es válida." }, { status: 400, headers: noStore });
+  const keyQuestion = keyRequest && body?.question && typeof body.question === "object" ? body.question as Record<string, unknown> : null;
+  const keyOptions = keyQuestion ? parseOmegaXOptions(clean(keyQuestion.options, 900)) : null;
+  if (keyRequest && (!keyQuestion || !keyOptions || clean(keyQuestion.stem, 400).split(/\s+/).length < 4)) {
+    return NextResponse.json({ error: "La pregunta no es válida." }, { status: 400, headers: noStore });
+  }
   const message = clean(body?.message, 600);
   if (event === "student" && !message) return NextResponse.json({ error: "Falta el mensaje del estudiante." }, { status: 400, headers: noStore });
 
@@ -138,7 +149,13 @@ export async function POST(request: Request) {
   const title = clean(body?.title, 80) || topic;
   const subject = resolveIcfesClassSubject(clean(body?.subject, 80), topic + " " + title);
 
-  const userPrompt = buildOmegaXTurnPrompt({
+  const systemPrompt = keyRequest ? OMEGAX_ANSWER_KEY_SYSTEM_PROMPT : OMEGAX_STREAM_SYSTEM_PROMPT;
+  const userPrompt = keyRequest && keyQuestion && keyOptions ? buildOmegaXAnswerKeyPrompt({
+    subject,
+    context: clean(keyQuestion.context, 900),
+    stem: clean(keyQuestion.stem, 400),
+    options: keyOptions,
+  }) : buildOmegaXTurnPrompt({
     topic,
     title,
     subject,
@@ -194,9 +211,10 @@ export async function POST(request: Request) {
             if (!fast && lastStatus !== 400) continue;
             try {
               const config = {
-                systemInstruction: OMEGAX_STREAM_SYSTEM_PROMPT,
-                temperature: 0.75,
-                maxOutputTokens: 4_000,
+                systemInstruction: systemPrompt,
+                // A key is a decision, not prose: no creativity, one short line.
+                temperature: keyRequest ? 0 : 0.75,
+                maxOutputTokens: keyRequest ? 400 : 4_000,
                 abortSignal: request.signal,
                 ...(fast ? { thinkingConfig: model.startsWith("gemini-2.5") ? { thinkingBudget: 0 } : { thinkingLevel: "MINIMAL" } } : {}),
               } as GenerateContentConfig;
@@ -242,8 +260,8 @@ export async function POST(request: Request) {
             // Streamed: every NDJSON line reaches the class as soon as it is
             // complete (the parser keeps a partial line until its newline).
             // The student's request signal cancels the upstream call.
-            await streamCloudflareText(OMEGAX_STREAM_SYSTEM_PROMPT, userPrompt, {
-              maxTokens: 1_800,
+            await streamCloudflareText(systemPrompt, userPrompt, {
+              maxTokens: keyRequest ? 300 : 1_800,
               signal: request.signal,
               onText: (text) => parser.push(text),
             });

@@ -540,7 +540,9 @@ test("the Cloudflare fallback streams for real, stops when the client cancels an
     globalThis.fetch = realFetch;
   }
   const routeSource = await read("../app/api/orby/studdy-stream/route.ts");
-  assert.match(routeSource, /streamCloudflareText\(OMEGAX_STREAM_SYSTEM_PROMPT, userPrompt, \{[\s\S]{0,120}signal: request\.signal,[\s\S]{0,80}onText: \(text\) => parser\.push\(text\)/);
+  // The system prompt is the class one, or the answer-key one for a key request.
+  assert.match(routeSource, /const systemPrompt = keyRequest \? OMEGAX_ANSWER_KEY_SYSTEM_PROMPT : OMEGAX_STREAM_SYSTEM_PROMPT;/);
+  assert.match(routeSource, /streamCloudflareText\(systemPrompt, userPrompt, \{[\s\S]{0,120}signal: request\.signal,[\s\S]{0,80}onText: \(text\) => parser\.push\(text\)/);
   assert.doesNotMatch(routeSource, /parser\.push\(await generateCloudflareText/);
 });
 
@@ -611,7 +613,8 @@ test("opening B: title → drawing → theory: drawing under the title, the theo
 test("the loading slot is the final slot: reserved before generation, the picture replaces it in place", () => {
   // Slot added once (status loading) and then patched by id: same stack, no re-placement.
   assert.match(engine, /addElement\(\{ id: action\.id, kind: "image", image: \{ status: "loading"/);
-  assert.match(engine, /onReady: \(\{ imagePath, labels \}\) => \{\n\s+patchElement\(elementId,/);
+  // (labels are checked word by word first, then the same slot is patched)
+  assert.match(engine, /onReady: \(\{ imagePath, labels \}\) => \{\n\s+const checked = checkLabels\(labels, "route", request\.caption\);\n\s+patchElement\(elementId,/);
   assert.match(engine, /if \(found\) return current\.map\(\(item\) => item\.id === element\.id \? \{ \.\.\.found, \.\.\.element, marks: found\.marks, stack: found\.stack \}/, "an update keeps its stack");
   // A placed stack is never moved by later placements.
   const stacks = [titleStack()];
@@ -1005,10 +1008,10 @@ test("pausing holds the exact time; the typing grace still protects the last sec
 test("the ICFES clock is only for Saber 11 asks, and two questions never share a timer", () => {
   const askCase = engine.slice(engine.indexOf('case "ask": {'), engine.indexOf('case "write": {'));
   const icfes = askCase.slice(askCase.indexOf('if (formal?.ok) {'));
-  const plain = askCase.slice(askCase.indexOf("armAnswerTimer(ANSWER_WAIT_MS);") - 900);
+  const plain = askCase.slice(askCase.indexOf("armAnswerTimer(formalDegraded ? ICFES_ANSWER_SECONDS * 1_000 : ANSWER_WAIT_MS);") - 900);
   assert.match(icfes, /createOmegaXQuestionTimer\(\{/);
   assert.doesNotMatch(plain, /createOmegaXQuestionTimer|setClock/, "a normal question shows no ICFES clock");
-  assert.match(plain, /armAnswerTimer\(ANSWER_WAIT_MS\);/, "its previous behaviour is kept");
+  assert.match(plain, /armAnswerTimer\(formalDegraded \? ICFES_ANSWER_SECONDS \* 1_000 : ANSWER_WAIT_MS\);/, "its previous behaviour is kept (10 s), a keyless formal question gets 75 s without a clock");
   // Each question builds its own timer and only the current one may act.
   assert.match(icfes, /const live = \(\) => generation === generationRef\.current && awaitingAnswerRef\.current === answerKey && questionTimerRef\.current === timer;/);
   const first = clockHarness({ readingMs: 8_000, answerSeconds: 75 });

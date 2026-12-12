@@ -283,7 +283,8 @@ test("repeated lines: exact, short, paraphrased — and legitimate continuations
   // works across blocks: the window is the class, not the block
   const long = Array.from({ length: 30 }, (_, index) => "Frase de relleno número " + index + " con contenido distinto " + "abcdefghijklmnopqrstuvwxyz"[index % 26]);
   assert.equal(dedupe.isRepeatedLine([history[0], ...long], history[0]), true);
-  assert.match(classSource, /if \(isRepeatedLine\(recentLinesRef\.current, spoken\)\)/);
+  // (the announcement of a formal question is the only line exempt: two questions share it)
+  assert.match(classSource, /if \(!\(action\.a === "ask" && action\.kind === "icfes"\) && isRepeatedLine\(recentLinesRef\.current, spoken\)\)/);
   assert.match(classSource, /recentLinesRef\.current = \[\.\.\.recentLinesRef\.current, spoken\]\.slice\(-40\)/);
 });
 

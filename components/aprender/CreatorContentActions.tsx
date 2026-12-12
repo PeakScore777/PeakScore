@@ -2,7 +2,8 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
-import { ThumbsDown, ThumbsUp, UserPlus, UserRoundCheck } from "lucide-react";
+import { Bookmark, BookmarkCheck, MessageCircle, ThumbsDown, ThumbsUp, UserPlus, UserRoundCheck, X } from "lucide-react";
+import CreatorContentComments from "./CreatorContentComments";
 import { supabase } from "@/lib/supabase/browser";
 
 type Reaction = "like" | "dislike" | null;
@@ -71,6 +72,9 @@ type Props = {
   initialReaction: Reaction;
   initialFollowing: boolean;
   isOwnContent: boolean;
+  initialCommentCount?: number;
+  initialSaved?: boolean;
+  compact?: boolean;
   onViewCount?: (count: number) => void;
 };
 
@@ -82,6 +86,9 @@ export default function CreatorContentActions({
   initialReaction,
   initialFollowing,
   isOwnContent,
+  initialCommentCount = 0,
+  initialSaved = false,
+  compact = false,
   onViewCount,
 }: Props) {
   const [likes, setLikes] = useState(initialLikes);
@@ -92,6 +99,10 @@ export default function CreatorContentActions({
   const reactionRevisionRef = useRef(0);
   const engagementRefreshRequestRef = useRef(0);
   const [reactionPending, setReactionPending] = useState(false);
+  const [commentCount, setCommentCount] = useState(initialCommentCount);
+  const [saved, setSaved] = useState(initialSaved);
+  const [saveBusy, setSaveBusy] = useState(false);
+  const [commentsOpen, setCommentsOpen] = useState(false);
   const [likeAnimationKey, setLikeAnimationKey] = useState(0);
   const [dislikeAnimationKey, setDislikeAnimationKey] = useState(0);
   const [following, setFollowing] = useState(initialFollowing);
@@ -101,6 +112,25 @@ export default function CreatorContentActions({
   const followBurstTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const prefersReducedMotion = useReducedMotion();
   const [error, setError] = useState("");
+
+  useEffect(() => {
+    setCommentCount(initialCommentCount);
+    setSaved(initialSaved);
+  }, [contentId, initialCommentCount, initialSaved]);
+
+  useEffect(() => {
+    if (!commentsOpen) return;
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setCommentsOpen(false);
+    };
+    window.addEventListener("keydown", closeOnEscape);
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      window.removeEventListener("keydown", closeOnEscape);
+    };
+  }, [commentsOpen]);
 
   useEffect(() => () => {
     if (followBurstTimerRef.current) clearTimeout(followBurstTimerRef.current);
@@ -130,6 +160,7 @@ export default function CreatorContentActions({
   }, [contentId, onViewCount]);
 
   useEffect(() => {
+    if (compact) return;
     let disposed = false;
     let contentChannel: ReturnType<typeof supabase.channel> | null = null;
     let creatorChannel: ReturnType<typeof supabase.channel> | null = null;
@@ -162,7 +193,38 @@ export default function CreatorContentActions({
       if (contentChannel) void supabase.removeChannel(contentChannel);
       if (creatorChannel) void supabase.removeChannel(creatorChannel);
     };
-  }, [contentId, creatorId, refreshEngagement]);
+  }, [contentId, creatorId, refreshEngagement, compact]);
+
+  async function toggleSave() {
+    if (saveBusy) return;
+    const nextSaved = !saved;
+    setSaved(nextSaved);
+    setSaveBusy(true);
+    setError("");
+    try {
+      const { data: sessionData, error: authError } = await supabase.auth.getSession();
+      const userId = sessionData.session?.user.id;
+      if (authError || !userId) throw new Error("Inicia sesión para guardar este vídeo.");
+      if (nextSaved) {
+        const { error: saveError } = await supabase.from("creator_content_saves").upsert(
+          { content_id: contentId, user_id: userId },
+          { onConflict: "content_id,user_id", ignoreDuplicates: true },
+        );
+        if (saveError) throw saveError;
+      } else {
+        const { error: deleteError } = await supabase.from("creator_content_saves")
+          .delete()
+          .eq("content_id", contentId)
+          .eq("user_id", userId);
+        if (deleteError) throw deleteError;
+      }
+    } catch (saveError) {
+      setSaved(!nextSaved);
+      setError(saveError instanceof Error ? saveError.message : "No se pudo actualizar Guardados.");
+    } finally {
+      setSaveBusy(false);
+    }
+  }
 
   function toggleReaction(next: "like" | "dislike") {
     const previous = reactionRef.current;
@@ -406,14 +468,24 @@ export default function CreatorContentActions({
           </motion.div>
         )}
 
-        <div role="group" aria-label="Reacciones del vídeo" aria-busy={reactionPending} className="ml-auto inline-flex h-10 items-center overflow-hidden rounded-full border border-[#171717] bg-white shadow-[0_1px_2px_rgba(0,0,0,.06)]">
+        <div
+          role="group"
+          aria-label="Reacciones del vídeo"
+          aria-busy={reactionPending}
+          className={compact
+            ? "ml-auto inline-flex h-9 items-center gap-3 text-white"
+            : "ml-auto inline-flex h-10 items-center overflow-hidden rounded-full border border-[#171717] bg-white shadow-[0_1px_2px_rgba(0,0,0,.06)]"}
+        >
           <button
             type="button"
             onClick={() => toggleReaction("like")}
+            disabled={isOwnContent}
             aria-label="Me gusta"
             aria-pressed={reaction === "like"}
             title="Me gusta"
-            className={"inline-flex h-full min-w-[78px] items-center justify-center gap-2 rounded-l-full px-4 text-xs font-bold transition-[background-color,color] duration-150 hover:bg-[#f0f0f0] " + (reaction === "like" ? "bg-[#eeeeee] text-[#111111]" : "bg-white text-[#333333]")}
+            className={compact
+              ? "inline-flex h-9 items-center gap-1.5 rounded-full text-[11px] font-semibold text-white/85 transition hover:text-white disabled:opacity-60"
+              : "inline-flex h-full min-w-[78px] items-center justify-center gap-2 rounded-l-full px-4 text-xs font-bold transition-[background-color,color] duration-150 hover:bg-[#f0f0f0] " + (reaction === "like" ? "bg-[#eeeeee] text-[#111111]" : "bg-white text-[#333333]")}
           >
             <motion.span
               key={"like-icon-" + likeAnimationKey}
@@ -433,51 +505,138 @@ export default function CreatorContentActions({
                   "h-[18px] w-[18px] transition-[fill,stroke] duration-75 " +
                   (reaction === "like"
                     ? "fill-[#1877F2] stroke-[#1877F2]"
-                    : "fill-white stroke-[#171717]")
+                    : compact ? "fill-none stroke-white" : "fill-white stroke-[#171717]")
                 }
                 strokeWidth={2.1}
               />
             </motion.span>
             <span key={"like-count-" + likes} className="creator-count-arrive tabular-nums">{likes.toLocaleString("es-CO")}</span>
           </button>
-          <span className="h-6 w-px bg-[#171717]/20" />
+          {!compact && (
+            <>
+              <span className="h-6 w-px bg-[#171717]/20" />
+              <button
+                type="button"
+                onClick={() => toggleReaction("dislike")}
+                disabled={isOwnContent}
+                aria-label="No me gusta"
+                aria-pressed={reaction === "dislike"}
+                title="No me gusta"
+                className={"inline-flex h-full min-w-[58px] items-center justify-center gap-2 rounded-r-full px-4 text-xs transition-[background-color,color] duration-150 hover:bg-[#f0f0f0] " + (reaction === "dislike" ? "bg-[#eeeeee] text-[#111111]" : "bg-white text-[#333333]")}
+              >
+                <motion.span
+                  key={"dislike-icon-" + dislikeAnimationKey}
+                  className="creator-reaction-icon"
+                  initial={dislikeAnimationKey > 0 && !prefersReducedMotion ? { scale: 0.9, opacity: 1 } : false}
+                  animate={{
+                    scale: dislikeAnimationKey > 0 && !prefersReducedMotion ? [1.08, 0.96, 1] : 1,
+                    opacity: 1,
+                  }}
+                  transition={{
+                    scale: { duration: 0.18, times: [0, 0.62, 1], ease: [0.2, 0.8, 0.25, 1] },
+                    opacity: { duration: 0.16, ease: "easeOut" },
+                  }}
+                >
+                  <ThumbsDown
+                    className={
+                      "h-[18px] w-[18px] transition-[fill,stroke] duration-75 " +
+                      (reaction === "dislike"
+                        ? "fill-[#E53945] stroke-[#E53945]"
+                        : "fill-white stroke-[#171717]")
+                    }
+                    strokeWidth={2.1}
+                  />
+                </motion.span>
+                <span key={"dislike-count-" + dislikes} className="creator-count-arrive tabular-nums text-[11px] font-semibold">{dislikes.toLocaleString("es-CO")}</span>
+                <span className="sr-only">{dislikes.toLocaleString("es-CO")}</span>
+              </button>
+            </>
+          )}
+        </div>
+
+        <div className={compact ? "inline-flex items-center gap-3 text-white" : "inline-flex items-center gap-2"}>
           <button
             type="button"
-            onClick={() => toggleReaction("dislike")}
-            aria-label="No me gusta"
-            aria-pressed={reaction === "dislike"}
-            title="No me gusta"
-            className={"inline-flex h-full min-w-[58px] items-center justify-center gap-2 rounded-r-full px-4 text-xs transition-[background-color,color] duration-150 hover:bg-[#f0f0f0] " + (reaction === "dislike" ? "bg-[#eeeeee] text-[#111111]" : "bg-white text-[#333333]")}
+            onClick={() => setCommentsOpen(true)}
+            aria-label={"Abrir comentarios. " + commentCount + " comentarios"}
+            aria-haspopup="dialog"
+            className={compact
+              ? "inline-flex h-9 items-center gap-1.5 rounded-full text-[11px] font-semibold text-white/85 transition hover:text-white"
+              : "inline-flex h-10 items-center gap-2 rounded-full bg-[#f0f0f0] px-3 text-xs font-bold text-[#222] transition hover:bg-[#e6e6e6]"}
           >
-            <motion.span
-              key={"dislike-icon-" + dislikeAnimationKey}
-              className="creator-reaction-icon"
-              initial={dislikeAnimationKey > 0 && !prefersReducedMotion ? { scale: 0.9, opacity: 1 } : false}
-              animate={{
-                scale: dislikeAnimationKey > 0 && !prefersReducedMotion ? [1.08, 0.96, 1] : 1,
-                opacity: 1,
-              }}
-              transition={{
-                scale: { duration: 0.18, times: [0, 0.62, 1], ease: [0.2, 0.8, 0.25, 1] },
-                opacity: { duration: 0.16, ease: "easeOut" },
-              }}
-            >
-              <ThumbsDown
-                className={
-                  "h-[18px] w-[18px] transition-[fill,stroke] duration-75 " +
-                  (reaction === "dislike"
-                    ? "fill-[#E53945] stroke-[#E53945]"
-                    : "fill-white stroke-[#171717]")
-                }
-                strokeWidth={2.1}
-              />
-            </motion.span>
-            <span key={"dislike-count-" + dislikes} className="creator-count-arrive tabular-nums text-[11px] font-semibold">{dislikes.toLocaleString("es-CO")}</span>
-            <span className="sr-only">{dislikes.toLocaleString("es-CO")}</span>
+            <MessageCircle className="size-[19px]" strokeWidth={2} />
+            <span className="tabular-nums">{commentCount.toLocaleString("es-CO")}</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => void toggleSave()}
+            disabled={saveBusy}
+            aria-label={saved ? "Quitar vídeo de Guardados" : "Guardar vídeo"}
+            aria-pressed={saved}
+            title={saved ? "Guardado" : "Guardar"}
+            className={compact
+              ? "inline-flex size-9 items-center justify-center rounded-full text-white/85 transition hover:text-white disabled:opacity-50"
+              : "inline-flex h-10 items-center gap-2 rounded-full bg-[#f0f0f0] px-3 text-xs font-bold text-[#222] transition hover:bg-[#e6e6e6] disabled:opacity-50"}
+          >
+            {saved ? <BookmarkCheck className="size-[19px]" /> : <Bookmark className="size-[19px]" />}
+            {!compact && <span>{saved ? "Guardado" : "Guardar"}</span>}
           </button>
         </div>
+
         {error && <p role="alert" className="basis-full text-right text-[10px] text-[#a23b3b]">{error}</p>}
       </div>
+
+      <AnimatePresence>
+        {commentsOpen && (
+          <motion.div
+            className="fixed inset-0 z-[120] flex items-end justify-center bg-black/55 backdrop-blur-[1px] sm:items-center sm:px-5 sm:py-6"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            onMouseDown={(event) => {
+              if (event.target === event.currentTarget) setCommentsOpen(false);
+            }}
+          >
+            <motion.section
+              role="dialog"
+              aria-modal="true"
+              aria-label="Comentarios del vídeo"
+              initial={{ y: "100%", opacity: 0.96 }}
+              animate={{ y: 0, opacity: 1 }}
+              exit={{ y: "100%", opacity: 0.96 }}
+              transition={{ type: "spring", stiffness: 330, damping: 34 }}
+              className="flex h-[min(86dvh,780px)] w-full max-w-[760px] flex-col overflow-hidden rounded-t-[22px] border border-white/10 bg-[#101010] text-white shadow-[0_-12px_60px_rgba(0,0,0,.45)] sm:rounded-[22px]"
+            >
+              <div className="flex shrink-0 flex-col border-b border-white/10 px-5 pb-3">
+                <span className="mx-auto mt-2.5 h-1 w-12 rounded-full bg-white/25 sm:hidden" />
+                <div className="flex h-[64px] items-center justify-between gap-3">
+                  <div className="flex min-w-0 items-baseline gap-3">
+                    <h2 className="text-[20px] font-bold tracking-tight">Comentarios</h2>
+                    <span className="text-sm font-medium tabular-nums text-white/65">{commentCount.toLocaleString("es-CO")}</span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setCommentsOpen(false)}
+                    aria-label="Cerrar comentarios"
+                    className="inline-flex size-10 shrink-0 items-center justify-center rounded-full text-white transition-colors hover:bg-white/10"
+                  >
+                    <X className="size-6" />
+                  </button>
+                </div>
+              </div>
+              <div className="min-h-0 flex-1 px-5 pb-[max(12px,env(safe-area-inset-bottom))] pt-3">
+                <CreatorContentComments
+                  contentId={contentId}
+                  creatorId={creatorId}
+                  initialCount={commentCount}
+                  theme="dark"
+                  onCountChange={setCommentCount}
+                />
+              </div>
+            </motion.section>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </>
   );
 }

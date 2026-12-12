@@ -89,7 +89,7 @@ test("normal-video watch recommendations never request or render Chispas", () =>
   assert.ok(mobileActionsIndex < desktopActionsIndex && desktopActionsIndex < commentsCardIndex);
   assert.ok(commentsCardIndex < courseContentIndex);
   assert.match(watchLoading, /ps-explorer-skeleton-wave/);
-  assert.match(watchLoading, /aspect-\[4\/3\] w-full overflow-hidden rounded-none bg-\[#080808\] sm:mx-0 sm:aspect-video/);
+  assert.match(watchLoading, /-mx-3 overflow-hidden rounded-none bg-black shadow-sm scroll-mt-24 sm:mx-0 sm:rounded-2xl/);\n  assert.match(watchLoading, /group\/player relative aspect-\[4\/3\] w-full overflow-hidden bg-\[#080808\] sm:aspect-video/);
   assert.match(player, /onPointerUp=\{handleVideoPointerUp\}/);
   assert.match(player, /function handleMobileVideoTap\(clientX: number\)/);
   assert.match(player, /matchMedia\("\(max-width: 639px\)"\)/);

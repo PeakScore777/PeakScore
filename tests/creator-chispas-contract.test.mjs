@@ -217,8 +217,15 @@ test("el reproductor del Explorador muestra tres Chispas como la fila vertical d
   assert.match(publishedExplorerContent, /\/chispas\?video=/);
   assert.match(publishedExplorerContent, /returnTo=/);
   assert.match(publishedExplorerContent, /chispasCarouselRef\.current/);
+  assert.match(publishedExplorerContent, /updateChispasArrows/);
+  assert.match(publishedExplorerContent, /new ResizeObserver\(updateChispasArrows\)/);
+  assert.match(publishedExplorerContent, /chispasCanGoForward &&/);
+  assert.match(publishedExplorerContent, /chispasCanGoBack &&/);
+  assert.match(publishedExplorerContent, /size-12 -translate-y-1\/2/);
+  assert.match(publishedExplorerContent, /right: "-19px"/);
+  assert.match(publishedExplorerContent, /left: "-19px"/);
   assert.match(publishedExplorerContent, /aria-label="Ver más Chispas"/);
-  assert.match(publishedExplorerContent, /scrollBy\(\{ left: viewport\.clientWidth, behavior: "smooth" \}\)/);
+  assert.match(publishedExplorerContent, /left: direction \* viewport\.clientWidth/);
   assert.match(publishedExplorerContent, /relativePublicationDate\(item\.publishedAt\)/);
 });
 

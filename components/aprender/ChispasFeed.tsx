@@ -255,6 +255,9 @@ function ChispaActionTooltip({
   );
 }
 
+/* From Uiverse.io by catraco - https://uiverse.io/catraco/plastic-moth-91
+ * MIT License, Copyright (c) catraco (Catraco)
+ */
 const ChispaHeartLike = memo(function ChispaHeartLike({
   checked,
   count,
@@ -1221,10 +1224,7 @@ export default function ChispasFeed({
           position: relative;
           width: 50px;
           height: 50px;
-          transition: none !important;
-        }
-        .ps-chispa-heart:hover {
-          transform: none;
+          transition: .3s;
         }
         .ps-chispa-heart .ps-chispa-heart-checkbox {
           position: absolute;
@@ -1258,14 +1258,12 @@ export default function ChispasFeed({
         }
         .ps-chispa-heart-filled {
           fill: var(--ps-chispa-heart-color);
-          animation: ps-chispa-heart-filled .09s ease-out both;
-          animation-delay: 0s !important;
+          animation: ps-chispa-heart-filled 1s;
           display: none;
         }
         .ps-chispa-heart-celebrate {
           position: absolute;
-          animation: ps-chispa-heart-celebrate .1s ease-out;
-          animation-delay: 0s !important;
+          animation: ps-chispa-heart-celebrate .5s;
           animation-fill-mode: forwards;
           display: none;
           stroke: var(--ps-chispa-heart-color);
@@ -1277,9 +1275,9 @@ export default function ChispasFeed({
           display: block;
         }
         @keyframes ps-chispa-heart-filled {
-          0% { transform: scale(1); }
-          45% { transform: scale(1.16); }
-          100% { transform: scale(1); }
+          0% { transform: scale(0); }
+          25% { transform: scale(1.2); }
+          50% { transform: scale(1); filter: brightness(1.5); }
         }
         @keyframes ps-chispa-heart-celebrate {
           0% { transform: scale(0); }

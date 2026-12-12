@@ -529,6 +529,8 @@ export default function ChispasFeed({
   const [commentPanelCount, setCommentPanelCount] = useState(0);
   const [shareCopied, setShareCopied] = useState(false);
   const [shareFeedback, setShareFeedback] = useState("¡Enlace copiado!");
+  const [manualCopyUrl, setManualCopyUrl] = useState<string | null>(null);
+  const manualCopyInputRef = useRef<HTMLInputElement>(null);
   const [shareOpenId, setShareOpenId] = useState<string | null>(null);
   const [commentAnimationKey, setCommentAnimationKey] = useState(0);
   const [followBusyId, setFollowBusyId] = useState<string | null>(null);
@@ -1082,6 +1084,7 @@ export default function ChispasFeed({
         textarea.remove();
         if (!copied) throw new Error("clipboard unavailable");
       }
+      setManualCopyUrl(null);
       setShareFeedback("¡Enlace copiado!");
       setShareCopied(true);
       setError("");
@@ -1102,12 +1105,16 @@ export default function ChispasFeed({
         const copied = document.execCommand("copy");
         textarea.remove();
         if (!copied) throw new Error("copy command rejected");
+        setManualCopyUrl(null);
+        setShareFeedback("¡Enlace copiado!");
         setShareCopied(true);
         setError("");
         window.setTimeout(() => setShareCopied(false), 1800);
         return true;
       } catch {
-        setError("El navegador bloqueó la copia. Mantén pulsado el enlace para copiarlo.");
+        setError("");
+        setShareCopied(false);
+        setManualCopyUrl(url);
         return false;
       }
     }
@@ -1532,6 +1539,8 @@ export default function ChispasFeed({
         {orderedItems.map((item, index) => {
           const active = index === activeIndex;
           const stats = engagement.get(item.id) ?? { likes: item.likes, reaction: item.reaction };
+          const likeCount = Math.max(0, Number.isFinite(Number(stats.likes)) ? Math.trunc(Number(stats.likes)) : 0);
+          const commentCount = Math.max(0, Number.isFinite(Number(item.commentCount)) ? Math.trunc(Number(item.commentCount)) : 0);
           const saved = savedIds.has(item.id);
           const following = followingIds.has(item.ownerId);
           return (
@@ -1632,13 +1641,13 @@ export default function ChispasFeed({
                 <aside className="col-start-2 row-start-1 flex h-[70%] max-h-[610px] shrink-0 translate-y-[90px] flex-col items-center justify-end gap-5 lg:col-start-3 lg:-translate-x-[370px]">
                   <ChispaHeartLike
                     checked={stats.reaction === "like"}
-                    count={<AnimatedNumber value={stats.likes} stagger={false} />}
+                    count={<AnimatedNumber value={likeCount} stagger={false} />}
                     onChange={() => void updateReaction(item)}
                   />
                   <ChispaActionTooltip label="Comentarios">
-                    <motion.button type="button" onClick={() => { setCommentPanelCount(item.commentCount); setCommentAnimationKey((key) => key + 1); setCommentsOpen(true); }} aria-label="Abrir comentarios" whileHover={{ scale: 1.08 }} whileTap={{ scale: 0.88 }} className="flex flex-col items-center gap-1 text-white">
+                    <motion.button type="button" onClick={() => { setCommentPanelCount(commentCount); setCommentAnimationKey((key) => key + 1); setCommentsOpen(true); }} aria-label="Abrir comentarios" whileHover={{ scale: 1.08 }} whileTap={{ scale: 0.88 }} className="flex flex-col items-center gap-1 text-white">
                       <motion.span key={"comment-" + commentAnimationKey} initial={false} animate={{ scale: [1, 1.16, 1], rotate: [0, -7, 0] }} transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }} className="grid size-11 place-items-center rounded-full bg-black/55 backdrop-blur transition hover:bg-black/80"><MessageCircle className="size-6"/></motion.span>
-                      <span className="text-[10px] font-black tabular-nums"><AnimatedNumber value={item.commentCount} stagger={false} /></span>
+                      <span className="text-[10px] font-black tabular-nums"><AnimatedNumber value={commentCount} stagger={false} /></span>
                     </motion.button>
                   </ChispaActionTooltip>
                   <ChispaActionTooltip label={saved ? "Quitar de guardados" : "Guardar video"}>
@@ -1676,6 +1685,32 @@ export default function ChispasFeed({
       {shareCopied && <div role="status" aria-live="polite" className="absolute bottom-3 left-1/2 z-40 -translate-x-1/2 rounded-full border border-white/15 bg-[#171717]/95 px-4 py-2 text-xs font-semibold text-white shadow-xl">{shareFeedback}</div>}
       {error && <div role="alert" className="absolute bottom-3 left-1/2 z-40 -translate-x-1/2 rounded-full border border-red-300/20 bg-black/85 px-4 py-2 text-xs text-red-100">{error}</div>}
 
+      {manualCopyUrl && (
+        <div className="fixed inset-0 z-[120] grid place-items-center bg-black/65 px-4 backdrop-blur-sm">
+          <section role="dialog" aria-modal="true" aria-labelledby="chispa-manual-copy-title" className="w-full max-w-md rounded-2xl border border-white/10 bg-[#1b1b1b] p-5 text-white shadow-2xl">
+            <div className="flex items-center justify-between gap-3">
+              <h2 id="chispa-manual-copy-title" className="text-base font-bold">Copia el enlace de la Chispa</h2>
+              <button type="button" onClick={() => setManualCopyUrl(null)} aria-label="Cerrar" className="grid size-8 shrink-0 place-items-center rounded-full text-white/60 transition hover:bg-white/10 hover:text-white"><X className="size-4" /></button>
+            </div>
+            <p className="mt-2 text-sm text-white/65">El navegador no permitió copiarlo automáticamente. Selecciona el enlace y cópialo manualmente.</p>
+            <input
+              ref={manualCopyInputRef}
+              autoFocus
+              readOnly
+              value={manualCopyUrl}
+              onFocus={(event) => event.currentTarget.select()}
+              onClick={(event) => event.currentTarget.select()}
+              aria-label="Enlace de la Chispa"
+              className="mt-4 h-11 w-full select-all rounded-lg border border-white/15 bg-black/35 px-3 text-sm text-white outline-none focus:border-white/40"
+            />
+            <div className="mt-3 flex items-center justify-between gap-3">
+              <span className="text-[11px] text-white/45">Ctrl+C o mantener pulsado para copiar</span>
+              <button type="button" onClick={() => { manualCopyInputRef.current?.focus(); manualCopyInputRef.current?.select(); }} className="rounded-lg bg-white px-4 py-2 text-xs font-bold text-black transition hover:bg-white/85">Seleccionar enlace</button>
+            </div>
+          </section>
+        </div>
+      )}
+
       {commentsOpen && activeItem && (
         <motion.div
           initial={{ opacity: 0 }}
@@ -1700,7 +1735,7 @@ export default function ChispasFeed({
             <header className="flex h-14 shrink-0 items-center justify-between border-0 px-4">
               <div className="flex min-w-0 items-center gap-2">
                 <h2 className="text-sm font-extrabold text-white">Comentarios</h2>
-                <span className="text-xs font-medium tabular-nums text-white/45"><AnimatedNumber value={commentPanelCount} stagger={false} /></span>
+                <span className="text-xs font-medium tabular-nums text-white/45"><AnimatedNumber value={Math.max(0, Number.isFinite(Number(commentPanelCount)) ? Math.trunc(Number(commentPanelCount)) : 0)} stagger={false} /></span>
               </div>
               <button type="button" onClick={() => setCommentsOpen(false)} aria-label="Cerrar comentarios" className="grid size-9 place-items-center rounded-full text-white/70 transition hover:bg-white/10 hover:text-white"><X className="size-5"/></button>
             </header>

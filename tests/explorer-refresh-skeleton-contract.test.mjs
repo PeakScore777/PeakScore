@@ -28,6 +28,10 @@ test("el Explorador muestra Chispas como cuadrícula Shorts en móvil y conserva
   assert.match(chispasRail, /\.eq\("visibility", "public"\)/);
   assert.match(chispasRail, /\/aprender\/mira-y-aprende/);
   assert.match(chispasRail, /grid grid-cols-2 gap-\[3px\] sm:hidden/);
+  assert.ok(chispasRail.includes('.limit(mode === "explorer" ? 4 : 12)'));
+  assert.ok(chispasRail.includes('Array.from({ length: 4 }, (_, index) => {'));
+  assert.ok(chispasRail.includes('aria-label="Espacio disponible para una próxima Chispa"'));
+  assert.ok(chispasRail.includes("Próxima Chispa"));
   assert.match(chispasRail, /relative hidden sm:block/);
   assert.match(chispasRail, /aspect-\[2\/3\] w-full rounded-none border-0/);
   assert.match(chispasRail, /aspect-\[9\/16\] w-\[calc/);

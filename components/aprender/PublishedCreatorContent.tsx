@@ -613,7 +613,7 @@ function CreatorVideoPlayer({
           </button>
         </div>
 
-        <div className="pointer-events-auto relative mb-0 h-6 sm:mb-1">
+        <div className="pointer-events-auto relative mb-0 h-[3px] sm:mb-1 sm:h-6">
           {isScrubbing && duration > 0 && (
             <span
               className="pointer-events-none absolute bottom-5 z-30 -translate-x-1/2 rounded-lg bg-[#080808]/95 px-2.5 py-1.5 text-[11px] font-semibold tabular-nums text-white shadow-lg"

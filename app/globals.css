@@ -15275,28 +15275,27 @@ html:has(.creator-studio-frame)::-webkit-scrollbar-corner,
 }
 
 
-/* Mobile creator video: native fullscreen landscape presentation. */
-@media (max-width: 639px) {
-  html.ps-video-mobile-fullscreen [data-peakscore-global-navbar="true"],
-  html.ps-video-mobile-fullscreen .global-navbar-mobile-drawer-layer {
-    display: none !important;
-  }
+/* Mobile creator video: native fullscreen landscape presentation.
+   Keep these rules active after rotation, when the viewport width exceeds 639px. */
+html.ps-video-mobile-fullscreen [data-peakscore-global-navbar="true"],
+html.ps-video-mobile-fullscreen .global-navbar-mobile-drawer-layer {
+  display: none !important;
+}
 
-  [data-ps-creator-video-player="true"]:fullscreen {
-    position: fixed !important;
-    inset: 0 !important;
-    width: 100vw !important;
-    height: 100dvh !important;
-    max-width: none !important;
-    aspect-ratio: auto !important;
-    border-radius: 0 !important;
-    background: #000 !important;
-    z-index: 2147483000 !important;
-  }
+[data-ps-creator-video-player="true"]:fullscreen {
+  position: fixed !important;
+  inset: 0 !important;
+  width: 100vw !important;
+  height: 100dvh !important;
+  max-width: none !important;
+  aspect-ratio: auto !important;
+  border-radius: 0 !important;
+  background: #000 !important;
+  z-index: 2147483000 !important;
+}
 
-  [data-ps-creator-video-player="true"]:fullscreen > video {
-    width: 100% !important;
-    height: 100% !important;
-    object-fit: contain !important;
-  }
+[data-ps-creator-video-player="true"]:fullscreen > video {
+  width: 100% !important;
+  height: 100% !important;
+  object-fit: contain !important;
 }

@@ -1731,8 +1731,11 @@ export default function CreatorContentComments({
           right: auto;
           width: min(350px, 100%);
           max-width: 100%;
+          height: 62px !important;
+          min-height: 62px !important;
+          max-height: 62px !important;
           box-sizing: border-box;
-          padding: 27px 7px 7px;
+          padding: 20px 7px 4px !important;
           overflow: visible;
           isolation: isolate;
           border: 1px solid #414141 !important;
@@ -1760,10 +1763,14 @@ export default function CreatorContentComments({
           flex: 1 1 0;
           min-width: 0;
           width: auto;
-          height: 36px;
+          height: 36px !important;
+          min-height: 36px !important;
+          max-height: 36px !important;
           align-items: center;
           justify-content: center;
-          padding: 0;
+          padding: 0 !important;
+          margin: 0 !important;
+          line-height: 1 !important;
           border: 0;
           border-radius: 0;
           background: transparent !important;
@@ -1810,8 +1817,21 @@ export default function CreatorContentComments({
           box-shadow: none !important;
         }
         @media (max-width: 420px) {
-          :global(.ps-chispa-comment-emoji-popover) { gap: 3px; padding: 7px; }
-          :global(.ps-chispa-comment-emoji-choice) { flex-basis: 34px; width: 34px; height: 34px; font-size: 19px; }
+          :global(.ps-chispa-comment-emoji-popover) {
+            gap: 3px;
+            height: 62px !important;
+            min-height: 62px !important;
+            max-height: 62px !important;
+            padding: 20px 7px 4px !important;
+          }
+          :global(.ps-chispa-comment-emoji-choice) {
+            flex-basis: 34px;
+            width: 34px;
+            height: 34px !important;
+            min-height: 34px !important;
+            max-height: 34px !important;
+            font-size: 19px;
+          }
         }
         .ps-chispa-reply-success-toast {
           position: fixed;

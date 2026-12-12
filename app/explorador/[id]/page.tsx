@@ -172,7 +172,8 @@ export default async function ExplorerCreatorContentPage({
     });
 
     const engagement = Array.isArray(engagementRows) ? engagementRows[0] : engagementRows;
-    const creatorAvatarUrl = communityProfile?.avatar_path
+    const creatorHandle = communityProfile?.account_name?.trim().replace(/^@+/, "") || "";
+  const creatorAvatarUrl = communityProfile?.avatar_path
       ? supabase.storage.from("community-profile-avatars").getPublicUrl(communityProfile.avatar_path).data.publicUrl
       : "/avatars/default-user.webp";
     const premiumPreviewUrl = premiumDetails.premium_preview_path
@@ -255,7 +256,7 @@ export default async function ExplorerCreatorContentPage({
   ] = await Promise.all([
     supabase
       .from("community_member_profiles")
-      .select("avatar_path")
+      .select("avatar_path,account_name")
       .eq("user_id", content.owner_id)
       .maybeSingle(),
     supabase.rpc("get_creator_content_engagement", { p_content_id: content.id }),
@@ -483,6 +484,7 @@ export default async function ExplorerCreatorContentPage({
         initialSaved: Boolean(savedContent),
         commentPreview,
         creatorAvatarUrl,
+        creatorHandle,
         creatorRatingAvg: Number(creatorRatingSummary.rating_avg ?? 0),
         creatorRatingCount: Number(creatorRatingSummary.rating_count ?? 0),
         creatorIsVerified: Boolean(creatorRatingSummary.is_verified),

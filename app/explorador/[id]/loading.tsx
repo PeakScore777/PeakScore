@@ -201,21 +201,11 @@ export default function ExplorerCreatorContentLoading() {
               </div>
             </div>
 
-            {/* The real page renders this dark comments preview card on mobile. */}
-            <div className="mt-5 flex min-h-[118px] w-full flex-col gap-3 rounded-[16px] bg-[#262626] px-4 py-3.5">
-              <div className="flex items-center gap-2">
-                <span className="text-sm font-bold text-white">Comentarios</span>
-                <SkeletonBlock className="h-3 w-5 rounded-sm bg-white/20" />
-              </div>
-              <div className="flex min-w-0 items-start gap-3">
-                <SkeletonBlock className="size-9 shrink-0 rounded-full bg-white/15" />
-                <div className="min-w-0 flex-1 space-y-2 pt-0.5">
-                  <SkeletonBlock className="h-3 w-28 bg-white/15" />
-                  <SkeletonBlock className="h-3.5 w-full bg-white/15" />
-                  <SkeletonBlock className="h-3.5 w-[76%] bg-white/15" />
-                </div>
-              </div>
-            </div>
+            {/* Empty neutral placeholder for the comments card; no fake text or avatars. */}
+            <div
+              aria-hidden="true"
+              className="ps-explorer-skeleton mt-5 h-[118px] w-full rounded-[16px] sm:hidden"
+            />
 
             <div className="mt-5 hidden rounded-xl bg-[#f1f1f1] px-4 py-3 sm:block">
               <div className="mb-2 flex items-center gap-2">

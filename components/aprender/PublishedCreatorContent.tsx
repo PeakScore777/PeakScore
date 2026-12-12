@@ -154,6 +154,15 @@ type Recommendation = {
   hasVideo: boolean;
 };
 
+type ChispaRecommendation = {
+  id: string;
+  title: string;
+  creatorName: string;
+  viewCount: number;
+  publishedAt: string | null;
+  thumbnailUrl: string | null;
+};
+
 function formatVideoDuration(seconds: number) {
   if (!Number.isFinite(seconds) || seconds < 0) return "";
   const total = Math.floor(seconds);
@@ -834,6 +843,7 @@ type PublishedCreatorContentProps = {
   thumbnailUrl: string | null;
   materialFilename: string | null;
   recommendations: Recommendation[];
+  chispasRecommendations: ChispaRecommendation[];
   initialAutoPlay: boolean;
   autoplayQueue: string[];
 };
@@ -861,6 +871,7 @@ export default function PublishedCreatorContent({
   thumbnailUrl,
   materialFilename,
   recommendations,
+  chispasRecommendations,
   initialAutoPlay,
   autoplayQueue,
 }: PublishedCreatorContentProps) {
@@ -1468,6 +1479,59 @@ export default function PublishedCreatorContent({
                 </div>
                 <p className="mt-4 rounded-lg bg-[#f2f2f2] p-4 text-sm font-semibold text-[#333]">{content.material_type}</p>
                 <p className="mt-3 text-xs leading-5 text-[#777]">{content.subject} · {content.material_topic}</p>
+              </section>
+            )}
+
+            {chispasRecommendations.length > 0 && (
+              <section aria-label="Chispas relacionadas" className="min-w-0">
+                <div className="mb-3 flex items-center justify-between gap-2">
+                  <h2 className="text-base font-black">Chispas</h2>
+                  <span className="text-[10px] font-semibold text-[#777]">Vídeos cortos</span>
+                </div>
+                <div className="grid grid-cols-3 gap-2.5">
+                  {chispasRecommendations.slice(0, 3).map((item) => (
+                    <Link
+                      key={item.id}
+                      href={"/chispas?video=" + encodeURIComponent(item.id) + "&returnTo=" + encodeURIComponent("/explorador/" + content.id)}
+                      prefetch
+                      aria-label={"Ver Chispa: " + item.title}
+                      className="group min-w-0 rounded-xl text-left outline-none focus-visible:ring-2 focus-visible:ring-[#4c9b61] focus-visible:ring-offset-2"
+                    >
+                      <span className="relative mb-2 block aspect-[2/3] w-full overflow-hidden rounded-xl bg-[#151515]">
+                        {item.thumbnailUrl ? (
+                          <Image
+                            src={item.thumbnailUrl}
+                            alt=""
+                            fill
+                            unoptimized
+                            sizes="(min-width: 1280px) 130px, (min-width: 640px) 30vw, 28vw"
+                            className="object-cover transition-transform duration-300 group-hover:scale-[1.04]"
+                          />
+                        ) : (
+                          <span className="absolute inset-0 flex items-center justify-center bg-[radial-gradient(ellipse_at_top,#443026,#101010_68%)] text-white/80">
+                            <Play className="size-7 fill-white" />
+                          </span>
+                        )}
+                        <span className="absolute inset-x-0 bottom-0 h-16 bg-gradient-to-t from-black/70 to-transparent" />
+                        <span className="absolute bottom-2 left-2 rounded bg-black/65 px-1.5 py-0.5 text-[9px] font-bold text-white">
+                          CHISPA
+                        </span>
+                        <span className="absolute right-2 top-2 flex size-7 items-center justify-center rounded-full bg-black/55 text-white opacity-0 backdrop-blur-sm transition-opacity group-hover:opacity-100">
+                          <Play className="ml-0.5 size-3.5 fill-white" />
+                        </span>
+                      </span>
+                      <span className="block line-clamp-2 text-[11px] font-bold leading-4 text-[#202020] group-hover:text-black">
+                        {item.title}
+                      </span>
+                      <span className="mt-1 block truncate text-[10px] text-[#777]">
+                        {item.creatorName}
+                      </span>
+                      <span className="mt-0.5 block text-[10px] text-[#777]">
+                        <AnimatedNumber value={item.viewCount} /> vistas · {relativePublicationDate(item.publishedAt)}
+                      </span>
+                    </Link>
+                  ))}
+                </div>
               </section>
             )}
 

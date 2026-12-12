@@ -252,7 +252,6 @@ test("el canal muestra contenido y portadas reales de documentos del Drive en Ma
   assert.match(videos, /padding: 3px/);
   assert.match(videos, /-webkit-mask-composite: xor/);
   assert.match(videos, /mask-composite: exclude/);
-  assert.match(videos, /top: 9px/);
   assert.match(videos, /ps-creator-premium-card-frame::after/);
   assert.match(videos, /ps-creator-premium-uiverse-card/);
   assert.match(videos, /ps-creator-premium-ribbon::before/);

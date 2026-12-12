@@ -453,7 +453,8 @@ test("Chispas usa controles accesibles y modernos y muestra comentarios en un pa
   assert.match(feed, /dragListener=\{false\}/);
   assert.match(feed, /dragConstraints=\{\{ top: -160, bottom: 760 \}\}/);
   assert.match(feed, /h-\[min\(58dvh,780px\)\]/);
-  assert.match(feed, /h-\[min\(84dvh,1280px\)\]/);
+  assert.match(feed, /h-\[min\(88dvh,1280px\)\]/);
+  assert.match(feed, /h-\[min\(68dvh,840px\)\] sm:h-\[min\(84dvh,840px\)\]/);
   assert.match(feed, /showSorting/);
   assert.match(feed, /pb-\[max\(12px,env\(safe-area-inset-bottom\)\)\]/);
   assert.match(feed, /commentsExpanded \? "h-\[min\(84dvh,1280px\)\]"/);
@@ -461,6 +462,13 @@ test("Chispas usa controles accesibles y modernos y muestra comentarios en un pa
   assert.match(comments, /onCountChange\?: \(count: number\) => void/);
   assert.match(comments, /commentCount\.toLocaleString\("es-CO"\)/);
   assert.doesNotMatch(comments, /<AnimatedNumber value=\{commentCount\}/);
+  assert.match(comments, /min-height: 56px;/);
+  assert.match(comments, /min-height: 54px;[\s\S]*?padding: 15px 50px 14px 15px;/);
+  assert.match(comments, /top: 50%;[\s\S]*?bottom: auto;[\s\S]*?transform: translateY\(-50%\);/);
+  assert.match(comments, /width: 80px; min-width: 80px; max-width: 80px; height: 40px; min-height: 40px; max-height: 40px;/);
+  assert.match(comments, /flex: 0 0 80px/);
+  assert.match(comments, /ps-chispa-comment-composer flex items-center gap-2/);
+  assert.match(comments, /ps-chispa-comment-form flex min-w-0 flex-1 items-center gap-1\.5/);
   assert.match(comments, /creator-comments-panel-dark/);
 });
 

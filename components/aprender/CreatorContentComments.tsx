@@ -1939,7 +1939,7 @@ export default function CreatorContentComments({
           position: relative; z-index: 1; align-items: stretch !important;
         }
         :global(.ps-chispa-reply-input-shell .ps-chispa-comment-emoji-button) {
-          right: 27px;
+          right: 33px;
           bottom: 5px;
         }
         .creator-comments-panel-dark .ps-chispa-reply-form:focus-within {

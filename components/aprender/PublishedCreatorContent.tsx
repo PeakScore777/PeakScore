@@ -10,6 +10,7 @@ import CreatorContentActions from "@/components/aprender/CreatorContentActions";
 import { motion, useReducedMotion } from "framer-motion";
 import {
   BookOpen,
+  ChevronRight,
   FileText,
   LoaderCircle,
   Maximize,
@@ -890,6 +891,7 @@ export default function PublishedCreatorContent({
   const [classReviewSessionId, setClassReviewSessionId] = useState<string | null>(null);
   const ratingAlreadySubmittedRef = useRef(false);
   const playerContainerRef = useRef<HTMLDivElement>(null);
+  const chispasCarouselRef = useRef<HTMLDivElement>(null);
   const ratingSessionIdRef = useRef<string | null>(null);
   const ratingSessionAttemptedRef = useRef(false);
   const ratingSessionStartPromiseRef = useRef<Promise<string | null> | null>(null);
@@ -1488,49 +1490,69 @@ export default function PublishedCreatorContent({
                   <h2 className="text-base font-black">Chispas</h2>
                   <span className="text-[10px] font-semibold text-[#777]">Vídeos cortos</span>
                 </div>
-                <div className="grid grid-cols-3 gap-2.5">
-                  {chispasRecommendations.slice(0, 3).map((item) => (
-                    <Link
-                      key={item.id}
-                      href={"/chispas?video=" + encodeURIComponent(item.id) + "&returnTo=" + encodeURIComponent("/explorador/" + content.id)}
-                      prefetch
-                      aria-label={"Ver Chispa: " + item.title}
-                      className="group min-w-0 rounded-xl text-left outline-none focus-visible:ring-2 focus-visible:ring-[#4c9b61] focus-visible:ring-offset-2"
-                    >
-                      <span className="relative mb-2 block aspect-[2/3] w-full overflow-hidden rounded-xl bg-[#151515]">
-                        {item.thumbnailUrl ? (
-                          <Image
-                            src={item.thumbnailUrl}
-                            alt=""
-                            fill
-                            unoptimized
-                            sizes="(min-width: 1280px) 130px, (min-width: 640px) 30vw, 28vw"
-                            className="object-cover transition-transform duration-300 group-hover:scale-[1.04]"
-                          />
-                        ) : (
-                          <span className="absolute inset-0 flex items-center justify-center bg-[radial-gradient(ellipse_at_top,#443026,#101010_68%)] text-white/80">
-                            <Play className="size-7 fill-white" />
+                <div className="relative">
+                  <div
+                    ref={chispasCarouselRef}
+                    role="region"
+                    aria-label="Carrusel de Chispas"
+                    className="flex snap-x snap-mandatory gap-2.5 overflow-x-auto scroll-smooth pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+                  >
+                    {chispasRecommendations.map((item) => (
+                      <Link
+                        key={item.id}
+                        href={"/chispas?video=" + encodeURIComponent(item.id) + "&returnTo=" + encodeURIComponent("/explorador/" + content.id)}
+                        prefetch
+                        aria-label={"Ver Chispa: " + item.title}
+                        className="group w-[calc((100%_-_20px)_/_3)] shrink-0 snap-start rounded-xl text-left outline-none focus-visible:ring-2 focus-visible:ring-[#4c9b61] focus-visible:ring-offset-2"
+                      >
+                        <span className="relative mb-2 block aspect-[2/3] w-full overflow-hidden rounded-xl bg-[#151515]">
+                          {item.thumbnailUrl ? (
+                            <Image
+                              src={item.thumbnailUrl}
+                              alt=""
+                              fill
+                              unoptimized
+                              sizes="(min-width: 1280px) 130px, (min-width: 640px) 30vw, 28vw"
+                              className="object-cover transition-transform duration-300 group-hover:scale-[1.04]"
+                            />
+                          ) : (
+                            <span className="absolute inset-0 flex items-center justify-center bg-[radial-gradient(ellipse_at_top,#443026,#101010_68%)] text-white/80">
+                              <Play className="size-7 fill-white" />
+                            </span>
+                          )}
+                          <span className="absolute inset-x-0 bottom-0 h-16 bg-gradient-to-t from-black/70 to-transparent" />
+                          <span className="absolute bottom-2 left-2 rounded bg-black/65 px-1.5 py-0.5 text-[9px] font-bold text-white">
+                            CHISPA
                           </span>
-                        )}
-                        <span className="absolute inset-x-0 bottom-0 h-16 bg-gradient-to-t from-black/70 to-transparent" />
-                        <span className="absolute bottom-2 left-2 rounded bg-black/65 px-1.5 py-0.5 text-[9px] font-bold text-white">
-                          CHISPA
+                          <span className="absolute right-2 top-2 flex size-7 items-center justify-center rounded-full bg-black/55 text-white opacity-0 backdrop-blur-sm transition-opacity group-hover:opacity-100">
+                            <Play className="ml-0.5 size-3.5 fill-white" />
+                          </span>
                         </span>
-                        <span className="absolute right-2 top-2 flex size-7 items-center justify-center rounded-full bg-black/55 text-white opacity-0 backdrop-blur-sm transition-opacity group-hover:opacity-100">
-                          <Play className="ml-0.5 size-3.5 fill-white" />
+                        <span className="block line-clamp-2 text-[11px] font-bold leading-4 text-[#202020] group-hover:text-black">
+                          {item.title}
                         </span>
-                      </span>
-                      <span className="block line-clamp-2 text-[11px] font-bold leading-4 text-[#202020] group-hover:text-black">
-                        {item.title}
-                      </span>
-                      <span className="mt-1 block truncate text-[10px] text-[#777]">
-                        {item.creatorName}
-                      </span>
-                      <span className="mt-0.5 block text-[10px] text-[#777]">
-                        <AnimatedNumber value={item.viewCount} /> vistas · {relativePublicationDate(item.publishedAt)}
-                      </span>
-                    </Link>
-                  ))}
+                        <span className="mt-1 block truncate text-[10px] text-[#777]">
+                          {item.creatorName}
+                        </span>
+                        <span className="mt-0.5 block text-[10px] text-[#777]">
+                          <AnimatedNumber value={item.viewCount} /> vistas · {relativePublicationDate(item.publishedAt)}
+                        </span>
+                      </Link>
+                    ))}
+                  </div>
+                  {chispasRecommendations.length > 3 && (
+                    <button
+                      type="button"
+                      aria-label="Ver más Chispas"
+                      onClick={() => {
+                        const viewport = chispasCarouselRef.current;
+                        viewport?.scrollBy({ left: viewport.clientWidth, behavior: "smooth" });
+                      }}
+                      className="absolute right-0 top-[34%] z-10 flex size-9 translate-x-1/3 items-center justify-center rounded-full border border-[#dedede] bg-white text-[#222] shadow-lg transition hover:bg-[#f3f3f3]"
+                    >
+                      <ChevronRight className="size-5" strokeWidth={2.5} />
+                    </button>
+                  )}
                 </div>
               </section>
             )}

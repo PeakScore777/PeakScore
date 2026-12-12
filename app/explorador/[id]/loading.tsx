@@ -79,7 +79,7 @@ export default function ExplorerCreatorContentLoading() {
         <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_430px]">
           <section className="min-w-0" aria-label="Cargando reproductor e información">
             {/* YouTube keeps the player geometry stable while its poster and stream resolve. */}
-            <div className="relative aspect-video w-full overflow-hidden rounded-[14px] bg-[#0b0b0b]">
+            <div className="-mx-3 relative aspect-[16/10] w-full overflow-hidden rounded-none bg-[#0b0b0b] sm:mx-0 sm:aspect-video sm:rounded-2xl">
               <div className="absolute inset-0 animate-pulse bg-[radial-gradient(ellipse_at_center,rgba(78,78,78,.26)_0%,rgba(30,30,30,.14)_46%,transparent_78%)]" />
               <div className="absolute inset-0 flex items-center justify-center">
                 <SpiralLoader label="Cargando vídeo..." />

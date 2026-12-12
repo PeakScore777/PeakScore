@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, type RefObject } from "react";
+import { useCallback, useEffect, useRef, useState, type RefObject } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import Image from "next/image";
@@ -892,6 +892,26 @@ export default function PublishedCreatorContent({
   const ratingAlreadySubmittedRef = useRef(false);
   const playerContainerRef = useRef<HTMLDivElement>(null);
   const chispasCarouselRef = useRef<HTMLDivElement>(null);
+  const [chispasCanGoBack, setChispasCanGoBack] = useState(false);
+  const [chispasCanGoForward, setChispasCanGoForward] = useState(false);
+
+  const updateChispasArrows = useCallback(() => {
+    const viewport = chispasCarouselRef.current;
+    if (!viewport) return;
+    setChispasCanGoBack(viewport.scrollLeft > 3);
+    setChispasCanGoForward(
+      viewport.scrollLeft + viewport.clientWidth < viewport.scrollWidth - 3,
+    );
+  }, []);
+
+  const moveChispas = (direction: -1 | 1) => {
+    const viewport = chispasCarouselRef.current;
+    if (!viewport) return;
+    viewport.scrollBy({
+      left: direction * viewport.clientWidth,
+      behavior: "smooth",
+    });
+  };
   const ratingSessionIdRef = useRef<string | null>(null);
   const ratingSessionAttemptedRef = useRef(false);
   const ratingSessionStartPromiseRef = useRef<Promise<string | null> | null>(null);
@@ -915,6 +935,20 @@ export default function PublishedCreatorContent({
       if (chapterAdvanceTimerRef.current) clearTimeout(chapterAdvanceTimerRef.current);
     };
   }, []);
+
+  useEffect(() => {
+    const viewport = chispasCarouselRef.current;
+    if (!viewport) return;
+    const frame = window.requestAnimationFrame(updateChispasArrows);
+    const observer = typeof ResizeObserver !== "undefined"
+      ? new ResizeObserver(updateChispasArrows)
+      : null;
+    observer?.observe(viewport);
+    return () => {
+      window.cancelAnimationFrame(frame);
+      observer?.disconnect();
+    };
+  }, [chispasRecommendations.length, updateChispasArrows]);
 
   async function ensureClassRatingSession(): Promise<string | null> {
     if (
@@ -1491,6 +1525,7 @@ export default function PublishedCreatorContent({
                     ref={chispasCarouselRef}
                     role="region"
                     aria-label="Carrusel de Chispas"
+                    onScroll={updateChispasArrows}
                     className="flex snap-x snap-mandatory gap-2.5 overflow-x-auto scroll-smooth pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
                   >
                     {chispasRecommendations.map((item) => (
@@ -1536,17 +1571,26 @@ export default function PublishedCreatorContent({
                       </Link>
                     ))}
                   </div>
-                  {chispasRecommendations.length > 3 && (
+                  {chispasCanGoBack && (
+                    <button
+                      type="button"
+                      aria-label="Volver en Chispas"
+                      onClick={() => moveChispas(-1)}
+                      style={{ top: "calc(50% - 4px)", left: "-19px" }}
+                      className="absolute z-[40] isolate flex size-12 -translate-y-1/2 items-center justify-center rounded-full border border-[#333333] bg-[#080808] text-[#eef2ee] shadow-[0_4px_18px_rgba(0,0,0,0.6)] transition hover:bg-[#080808] hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#888888]"
+                    >
+                      <ChevronRight className="h-6 w-6 rotate-180" strokeWidth={2.5} />
+                    </button>
+                  )}
+                  {chispasCanGoForward && (
                     <button
                       type="button"
                       aria-label="Ver más Chispas"
-                      onClick={() => {
-                        const viewport = chispasCarouselRef.current;
-                        viewport?.scrollBy({ left: viewport.clientWidth, behavior: "smooth" });
-                      }}
-                      className="absolute right-0 top-[34%] z-10 flex size-9 translate-x-1/3 items-center justify-center rounded-full border border-[#dedede] bg-white text-[#222] shadow-lg transition hover:bg-[#f3f3f3]"
+                      onClick={() => moveChispas(1)}
+                      style={{ top: "calc(50% - 4px)", right: "-19px" }}
+                      className="absolute z-[40] isolate flex size-12 -translate-y-1/2 items-center justify-center rounded-full border border-[#333333] bg-[#080808] text-[#eef2ee] shadow-[0_4px_18px_rgba(0,0,0,0.6)] transition hover:bg-[#080808] hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#888888]"
                     >
-                      <ChevronRight className="size-5" strokeWidth={2.5} />
+                      <ChevronRight className="h-6 w-6" strokeWidth={2.5} />
                     </button>
                   )}
                 </div>

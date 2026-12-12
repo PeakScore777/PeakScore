@@ -1584,15 +1584,7 @@ export default function ChispasFeed({
           return (
             <section key={item.id} data-chispa-index={index} className="relative flex h-[calc(100dvh-76px)] min-h-[500px] snap-start snap-always items-center justify-center px-3 py-3 sm:px-5">
               <div className="relative mx-auto grid h-full max-h-[880px] w-full max-w-[1360px] grid-cols-[minmax(0,1fr)_54px] items-center gap-2 lg:grid-cols-[minmax(190px,250px)_minmax(0,1fr)_84px] lg:gap-7">
-                <aside className="hidden h-[70%] min-h-0 flex-col justify-center gap-5 pr-2 lg:col-start-1 lg:flex lg:translate-x-[279px] lg:translate-y-[238px]">
-                  {!item.isOwnContent && (
-                    <ChispaFollowAction
-                      following={following}
-                      busy={followBusyId === item.ownerId}
-                      burst={followBurstId === item.ownerId}
-                      onClick={() => void toggleFollow(item)}
-                    />
-                  )}
+                <aside className="hidden h-[70%] min-h-0 flex-col justify-center gap-5 pr-2 lg:col-start-1 lg:flex lg:translate-x-[279px] lg:translate-y-[232px]">
                   <div className="space-y-2 pt-5">
                     <Link href={"/canal/" + encodeURIComponent(item.ownerId)} className="flex min-w-0 items-center gap-3 rounded-xl outline-none transition-opacity hover:opacity-80 focus-visible:ring-2 focus-visible:ring-white/50">
                     <Image src={item.avatarUrl} alt="" width={48} height={48} unoptimized className="size-12 shrink-0 rounded-full border border-white/15 object-cover"/>
@@ -1678,6 +1670,14 @@ export default function ChispasFeed({
                 </div>
 
                 <aside className="col-start-2 row-start-1 flex h-[70%] max-h-[610px] shrink-0 translate-y-[90px] flex-col items-center justify-end gap-5 lg:col-start-3 lg:-translate-x-[370px]">
+                  {!item.isOwnContent && (
+                    <ChispaFollowAction
+                      following={following}
+                      busy={followBusyId === item.ownerId}
+                      burst={followBurstId === item.ownerId}
+                      onClick={() => void toggleFollow(item)}
+                    />
+                  )}
                   <ChispaHeartLike
                     checked={stats.reaction === "like"}
                     count={likeCount}

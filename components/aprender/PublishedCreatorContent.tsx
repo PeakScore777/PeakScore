@@ -1486,9 +1486,8 @@ export default function PublishedCreatorContent({
 
             {chispasRecommendations.length > 0 && (
               <section aria-label="Chispas relacionadas" className="min-w-0">
-                <div className="mb-3 flex items-center justify-between gap-2">
+                <div className="mb-3">
                   <h2 className="text-base font-black">Chispas</h2>
-                  <span className="text-[10px] font-semibold text-[#777]">Vídeos cortos</span>
                 </div>
                 <div className="relative">
                   <div
@@ -1558,7 +1557,6 @@ export default function PublishedCreatorContent({
             )}
 
             <section>
-              <h2 className="mb-3 text-base font-black">Más vídeos del Explorador</h2>
               {recommendations.length > 0 ? (
                 <div className="space-y-3">
                   {recommendations.map((item) => (

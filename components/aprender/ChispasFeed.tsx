@@ -911,6 +911,57 @@ export default function ChispasFeed({
   }, [startViewSession]);
 
 
+  const completeViewSession = useCallback(async (
+    item: ChispaFeedItem,
+    durationSeconds: number,
+    finalPositionSeconds: number,
+  ) => {
+    if (
+      !Number.isFinite(durationSeconds)
+      || !Number.isFinite(finalPositionSeconds)
+      || durationSeconds <= 0
+    ) return false;
+
+    const sessionId = viewSessionByIdRef.current.get(item.id) ?? await startViewSession(item);
+    if (!sessionId) return false;
+
+    const { data, error: completionError } = await supabase.rpc("complete_creator_content_view_session", {
+      p_session_id: sessionId,
+      p_duration_seconds: Math.max(0, Math.min(600, durationSeconds)),
+      p_position_seconds: Math.max(0, Math.min(600, finalPositionSeconds)),
+    });
+
+    if (completionError) {
+      console.warn("[Chispas] Could not register completed playback.", completionError);
+      return false;
+    }
+
+    const result = data && typeof data === "object" ? data as {
+      view_count?: number;
+      counted_now?: boolean;
+      already_counted?: boolean;
+      expired?: boolean;
+      invalid_content?: boolean;
+      video_not_finished?: boolean;
+      video_not_fully_verified?: boolean;
+      playback_not_verified?: boolean;
+    } : {};
+
+    if (typeof result.view_count === "number" && Number.isFinite(result.view_count)) {
+      setViewCounts((current) => {
+        const next = new Map(current);
+        next.set(item.id, result.view_count!);
+        return next;
+      });
+      setFeedItems((current) => current.map((entry) => entry.id === item.id
+        ? { ...entry, views: result.view_count! }
+        : entry));
+    }
+
+    return result.counted_now === true || result.already_counted === true;
+  }, [startViewSession]);
+
+
   const setVideoRef = useCallback((id: string, element: HTMLVideoElement | null) => {
     if (element) videoRefs.current.set(id, element);
     else videoRefs.current.delete(id);
@@ -1645,12 +1696,40 @@ export default function ChispasFeed({
                     poster={item.thumbnailUrl ?? undefined}
                     preload={active ? "auto" : index === activeIndex + 1 ? "metadata" : "none"}
                     autoPlay={active && !paused}
-                    loop
                     playsInline
                     muted={muted}
                     onClick={() => active && setPaused((value) => !value)}
                     onPlay={() => {
                       if (active) void startViewSession(item);
+                    }}
+                    onEnded={(event) => {
+                      const video = event.currentTarget;
+                      if (!active) return;
+                      const durationSeconds = video.duration;
+                      const finalPositionSeconds = video.currentTime;
+
+                      void (async () => {
+                        try {
+                          await completeViewSession(item, durationSeconds, finalPositionSeconds);
+                        } finally {
+                          // The completed clip gets one view. A new loop gets a new session.
+                          viewSessionByIdRef.current.delete(item.id);
+                          viewSessionUnavailableRef.current.delete(item.id);
+                          viewHeartbeatAtRef.current.delete(item.id);
+                          lastMediaPositionByIdRef.current.set(item.id, 0);
+                          accumulatedPlaybackSecondsByIdRef.current.set(item.id, 0);
+                          const progressBar = progressBarRefs.current.get(item.id);
+                          if (progressBar) progressBar.style.transform = "scaleX(0)";
+
+                          if (!video.isConnected || !active || paused) return;
+                          video.currentTime = 0;
+                          try {
+                            await video.play();
+                          } catch (playError) {
+                            console.warn("[Chispas] Could not restart the next playback cycle.", playError);
+                          }
+                        }
+                      })();
                     }}
                     onTimeUpdate={(event) => {
                       const video = event.currentTarget;
@@ -1668,25 +1747,6 @@ export default function ChispasFeed({
                         accumulatedPlayback += Math.max(0, video.currentTime);
                       } else {
                         const playbackDelta = video.currentTime - previousMediaPosition;
-                        const loopWrapped =
-                          playbackDelta < 0
-                          && Number.isFinite(video.duration)
-                          && video.duration > 0
-                          && previousMediaPosition >= video.duration * 0.75
-                          && video.currentTime <= video.duration * 0.25;
-
-                        if (loopWrapped) {
-                          // Each natural loop is a new playback and must get a fresh session.
-                          viewSessionByIdRef.current.delete(item.id);
-                          viewSessionUnavailableRef.current.delete(item.id);
-                          viewHeartbeatAtRef.current.delete(item.id);
-                          accumulatedPlayback = Math.max(0, video.currentTime);
-                          lastMediaPositionByIdRef.current.set(item.id, video.currentTime);
-                          accumulatedPlaybackSecondsByIdRef.current.set(item.id, accumulatedPlayback);
-                          void startViewSession(item);
-                          return;
-                        }
-
                         if (Number.isFinite(playbackDelta) && playbackDelta > 0) {
                           accumulatedPlayback += playbackDelta;
                         }

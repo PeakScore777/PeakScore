@@ -395,6 +395,15 @@ test("el Me gusta de Chispas reproduce la animación Uiverse completa y conserva
   assert.match(feed, /count=\{likeCount\}/);
   assert.match(feed, /animation: ps-chispa-heart-filled 1s/);
   assert.match(feed, /animation: ps-chispa-heart-celebrate \.5s/);
+  assert.match(feed, /@media \(max-width: 639px\) \{[\s\S]*?\.ps-chispa-heart-outline \{[\s\S]*?fill: none;[\s\S]*?stroke: #ffffff;/);
+  assert.match(feed, /ps-chispa-heart-checkbox:checked ~ \.ps-chispa-heart-svg-container \.ps-chispa-heart-outline \{\s*display: none;/);
+  assert.match(feed, /ps-chispa-heart-checkbox:checked ~ \.ps-chispa-heart-svg-container \.ps-chispa-heart-filled/);
+  assert.match(feed, /bg-transparent text-white transition sm:bg-black\/55 sm:backdrop-blur sm:hover:bg-black\/80/);
+  assert.match(feed, /expandedDescriptionIds/);
+  assert.match(feed, /descriptionIsLong = item\.description\.trim\(\)\.length > 100/);
+  assert.match(feed, /line-clamp-2 whitespace-pre-wrap pr-14 text-xs leading-5 text-white\/90/);
+  assert.match(feed, /Ver más/);
+  assert.match(feed, /\bmenos\b/);
   assert.match(feed, /ps-chispa-heart-outline,[\s\S]*?fill: var\(--ps-chispa-heart-color\)/);
   assert.match(feed, /0% \{ transform: scale\(0\); \}/);
   assert.match(feed, /25% \{ transform: scale\(1\.2\); \}/);

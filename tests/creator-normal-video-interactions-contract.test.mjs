@@ -35,7 +35,13 @@ test("normal-video watch recommendations never request or render Chispas", () =>
   assert.match(player, /@\{content\.creatorHandle/);
   const counterComponent = player.slice(player.indexOf("function AnimatedNumber"), player.indexOf("\ntype Chapter"));
   assert.match(counterComponent, /verticalAlign: "baseline"/);
-  assert.doesNotMatch(counterComponent, /motion\.span|animate=/);
+  assert.match(counterComponent, /motion\.span/);
+  assert.match(counterComponent, /animate=\{\{ y: "-" \+ distance \+ "em" \}\}/);
+  assert.match(counterComponent, /const ordinal = digitPosition--/);
+  assert.match(counterComponent, /\.reverse\(\)/);
+  assert.match(counterComponent, /height: "1em"/);
+  assert.match(counterComponent, /overflow-hidden/);
+  assert.match(counterComponent, /reducedMotion/);
   assert.match(counterComponent, /tabular-nums/);
   assert.match(player, /AnimatedNumber value=\{likeCount\}/);
   assert.match(player, /AnimatedNumber value=\{viewCount\}/);

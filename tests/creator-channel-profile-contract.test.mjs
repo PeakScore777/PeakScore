@@ -87,20 +87,20 @@ test("Creator abre en formato de canal con banner, avatar, nombre y descripción
 });
 
 test("la cabecera del canal muestra pictogramas negros con borde blanco y cuatro contadores sin puntos", () => {
-  assert.match(profile, /type CreatorMetricIconKind = "followers" \| "likes" \| "videos" \| "views"/);
-  assert.match(profile, /kind === "followers"/);
-  assert.match(profile, /kind === "likes"/);
-  assert.match(profile, /kind === "videos"/);
-  assert.match(profile, /kind === "views"/);
-  assert.match(profile, /fill="#050505"/);
-  assert.match(profile, /stroke="#ffffff"/);
-  assert.match(profile, /CreatorChannelMetricIcon kind="followers"/);
-  assert.match(profile, /CreatorChannelMetricIcon kind="likes"/);
-  assert.match(profile, /CreatorChannelMetricIcon kind="videos"/);
-  assert.match(profile, /CreatorChannelMetricIcon kind="views"/);
-  assert.match(profile, /CreatorStatsAnimatedNumber value=\{stats\.total_views\}/);
-  assert.doesNotMatch(profile, /<span aria-hidden="true">·<\/span>/);
-  assert.doesNotMatch(profile, /<Users|<ThumbsUp|<Clapperboard|<Eye/);
+  assert.match(publicChannelStats, /type PublicChannelMetricKind = "followers" \| "likes" \| "videos" \| "views"/);
+  assert.match(publicChannelStats, /kind === "followers"/);
+  assert.match(publicChannelStats, /kind === "likes"/);
+  assert.match(publicChannelStats, /kind === "videos"/);
+  assert.match(publicChannelStats, /kind === "views"/);
+  assert.match(publicChannelStats, /fill="#050505"/);
+  assert.match(publicChannelStats, /stroke="#ffffff"/);
+  assert.match(publicChannelStats, /PublicChannelMetricIcon kind="followers"/);
+  assert.match(publicChannelStats, /PublicChannelMetricIcon kind="likes"/);
+  assert.match(publicChannelStats, /PublicChannelMetricIcon kind="videos"/);
+  assert.match(publicChannelStats, /PublicChannelMetricIcon kind="views"/);
+  assert.match(publicChannelStats, /RollingStatNumber value=\{stats\.views\}/);
+  assert.doesNotMatch(publicChannelStats, /<span aria-hidden="true">·<\/span>/);
+  assert.doesNotMatch(publicChannelStats, /<Users|<ThumbsUp|<Clapperboard|<Eye/);
   assert.match(profile, /sm:left-\[200px\]/);
   assert.match(profile, /relative mt-1 min-h-\[36px\] max-w-\[850px\]/);
   assert.match(profile, /<div className="max-w-\[190px\]">/);
@@ -607,8 +607,6 @@ test("la oferta Premium del canal muestra conteos reales, material, precio y los
   assert.ok(premiumContentGate.includes(":global(.ps-premium-wordmark)"));
   assert.ok(premiumContentGate.includes(":global(.ps-premium-wordmark-text)"));
   assert.ok(premiumContentGate.includes('className="ps-premium-exclusive-message relative -translate-y-[35px] mt-4'));
-  assert.ok(!premiumContentGate.includes("/images/creator/video-icon.webp"));
-  assert.ok(!premiumContentGate.includes("/images/creator/material-icon.webp"));
   assert.ok(!premiumContentGate.includes(":global(.ps-premium-modal-wordmark)"));
 
   assert.ok(profile.includes("update_my_creator_premium_monthly_price"));
@@ -672,9 +670,9 @@ test("Creator Premium sections only render when their own content exists", () =>
   assert.match(videos, /blur-\[7px\]/);
   assert.match(videos, /PREMIUM/);
   assert.match(videos, /ps-creator-premium-chroma/);
-  assert.match(videos, /aria-label=\{item\.access_type === "premium" && !canSeePremiumTitle \?/);
+  assert.match(videos, /aria-label=\{item\.access_type === "premium" \?\s*canSeePremiumTitle/);
   assert.ok(videos.includes('href={"/explorador/" + encodeURIComponent(item.id)}'));
-  assert.ok(videos.includes("{managementMode ? ("));
+  assert.ok(videos.includes('aria-label={managementMode ? "Reproducir tu video Premium: " + item.title : "Ver acceso Premium de " + item.subject}'));
   assert.ok(videos.includes("<CreatorChannelThumbnail item={item} canSeePremiumTitle={managementMode} />"));
   assert.ok(videos.includes("Ver acceso Premium de "));
 

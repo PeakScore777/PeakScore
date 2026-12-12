@@ -560,7 +560,6 @@ export default function ChispasFeed({
     orderedItemsRef.current = orderedItems;
   }, [orderedItems]);
   const updateReactionRef = useRef<(item: ChispaFeedItem) => void>(() => undefined);
-  const reactionHandlersRef = useRef<Map<string, () => void>>(new Map());
   const [savedIds, setSavedIds] = useState<Set<string>>(
     () => new Set(orderedItems.filter((item) => item.saved).map((item) => item.id)),
   );
@@ -973,6 +972,72 @@ export default function ChispasFeed({
   }, [startViewSession]);
 
 
+  const handleVideoEnded = useCallback(async (
+    item: ChispaFeedItem,
+    index: number,
+    video: HTMLVideoElement,
+  ) => {
+    if (activeIndexRef.current !== index || paused) return;
+
+    try {
+      await completeViewSession(item, video.duration, video.currentTime);
+    } catch (completionError) {
+      console.warn("[Chispas] Could not finalize the completed playback.", completionError);
+    }
+
+    // The completed clip gets one view. A new loop gets a new session.
+    viewSessionByIdRef.current.delete(item.id);
+    viewSessionUnavailableRef.current.delete(item.id);
+    viewHeartbeatAtRef.current.delete(item.id);
+    lastMediaPositionByIdRef.current.set(item.id, 0);
+    accumulatedPlaybackSecondsByIdRef.current.set(item.id, 0);
+    const progressBar = progressBarRefs.current.get(item.id);
+    if (progressBar) progressBar.style.transform = "scaleX(0)";
+
+    if (!video.isConnected || activeIndexRef.current !== index || paused) return;
+    video.currentTime = 0;
+    try {
+      await video.play();
+    } catch (playError) {
+      console.warn("[Chispas] Could not restart the next playback cycle.", playError);
+    }
+  }, [completeViewSession, paused]);
+
+  const handleVideoTimeUpdate = useCallback((
+    item: ChispaFeedItem,
+    index: number,
+    video: HTMLVideoElement,
+  ) => {
+    if (
+      activeIndexRef.current !== index
+      || paused
+      || !Number.isFinite(video.duration)
+      || video.duration <= 0
+    ) return;
+
+    const percent = Math.max(0, Math.min(100, video.currentTime / video.duration * 100));
+    const now = Date.now();
+    if (now - (progressUpdateAtRef.current.get(item.id) ?? 0) >= 80) {
+      progressUpdateAtRef.current.set(item.id, now);
+      const progressBar = progressBarRefs.current.get(item.id);
+      if (progressBar) progressBar.style.transform = "scaleX(" + percent / 100 + ")";
+    }
+
+    const previousMediaPosition = lastMediaPositionByIdRef.current.get(item.id);
+    let accumulatedPlayback = accumulatedPlaybackSecondsByIdRef.current.get(item.id) ?? 0;
+    if (previousMediaPosition === undefined) {
+      accumulatedPlayback += Math.max(0, video.currentTime);
+    } else {
+      const playbackDelta = video.currentTime - previousMediaPosition;
+      if (Number.isFinite(playbackDelta) && playbackDelta > 0) {
+        accumulatedPlayback += playbackDelta;
+      }
+    }
+    lastMediaPositionByIdRef.current.set(item.id, video.currentTime);
+    accumulatedPlaybackSecondsByIdRef.current.set(item.id, accumulatedPlayback);
+    void recordViewProgress(item, accumulatedPlayback);
+  }, [paused, recordViewProgress]);
+
   const setVideoRef = useCallback((id: string, element: HTMLVideoElement | null) => {
     if (element) videoRefs.current.set(id, element);
     else videoRefs.current.delete(id);
@@ -1110,17 +1175,13 @@ export default function ChispasFeed({
     await nextQueue;
   };
 
-  updateReactionRef.current = (item) => { void updateReaction(item); };
-  const getReactionHandler = useCallback((itemId: string) => {
-    let handler = reactionHandlersRef.current.get(itemId);
-    if (!handler) {
-      handler = () => {
-        const latestItem = orderedItemsRef.current.find((entry) => entry.id === itemId);
-        if (latestItem) updateReactionRef.current(latestItem);
-      };
-      reactionHandlersRef.current.set(itemId, handler);
-    }
-    return handler;
+  useEffect(() => {
+    updateReactionRef.current = (item) => { void updateReaction(item); };
+  }, [updateReaction]);
+
+  const getReactionHandler = useCallback((itemId: string) => () => {
+    const latestItem = orderedItemsRef.current.find((entry) => entry.id === itemId);
+    if (latestItem) updateReactionRef.current(latestItem);
   }, []);
 
   const toggleSave = async (item: ChispaFeedItem) => {
@@ -1714,59 +1775,10 @@ export default function ChispasFeed({
                       if (active) void startViewSession(item);
                     }}
                     onEnded={(event) => {
-                      const video = event.currentTarget;
-                      if (!active) return;
-                      const durationSeconds = video.duration;
-                      const finalPositionSeconds = video.currentTime;
-
-                      void (async () => {
-                        try {
-                          await completeViewSession(item, durationSeconds, finalPositionSeconds);
-                        } catch (completionError) {
-                          console.warn("[Chispas] Could not finalize the completed playback.", completionError);
-                        }
-
-                        // The completed clip gets one view. A new loop gets a new session.
-                        viewSessionByIdRef.current.delete(item.id);
-                        viewSessionUnavailableRef.current.delete(item.id);
-                        viewHeartbeatAtRef.current.delete(item.id);
-                        lastMediaPositionByIdRef.current.set(item.id, 0);
-                        accumulatedPlaybackSecondsByIdRef.current.set(item.id, 0);
-                        const progressBar = progressBarRefs.current.get(item.id);
-                        if (progressBar) progressBar.style.transform = "scaleX(0)";
-
-                        if (!video.isConnected || !active || paused || activeIndexRef.current !== index) return;
-                        video.currentTime = 0;
-                        try {
-                          await video.play();
-                        } catch (playError) {
-                          console.warn("[Chispas] Could not restart the next playback cycle.", playError);
-                        }
-                      })();
+                      void handleVideoEnded(item, index, event.currentTarget);
                     }}
                     onTimeUpdate={(event) => {
-                      const video = event.currentTarget;
-                      if (!active || !Number.isFinite(video.duration) || video.duration <= 0) return;
-                      const percent = Math.max(0, Math.min(100, video.currentTime / video.duration * 100));
-                      const now = Date.now();
-                      if (now - (progressUpdateAtRef.current.get(item.id) ?? 0) >= 80) {
-                        progressUpdateAtRef.current.set(item.id, now);
-                        const progressBar = progressBarRefs.current.get(item.id);
-                        if (progressBar) progressBar.style.transform = "scaleX(" + percent / 100 + ")";
-                      }
-                      const previousMediaPosition = lastMediaPositionByIdRef.current.get(item.id);
-                      let accumulatedPlayback = accumulatedPlaybackSecondsByIdRef.current.get(item.id) ?? 0;
-                      if (previousMediaPosition === undefined) {
-                        accumulatedPlayback += Math.max(0, video.currentTime);
-                      } else {
-                        const playbackDelta = video.currentTime - previousMediaPosition;
-                        if (Number.isFinite(playbackDelta) && playbackDelta > 0) {
-                          accumulatedPlayback += playbackDelta;
-                        }
-                      }
-                      lastMediaPositionByIdRef.current.set(item.id, video.currentTime);
-                      accumulatedPlaybackSecondsByIdRef.current.set(item.id, accumulatedPlayback);
-                      void recordViewProgress(item, accumulatedPlayback);
+                      handleVideoTimeUpdate(item, index, event.currentTarget);
                     }}
                     className="size-full cursor-pointer bg-black object-contain"
                   />

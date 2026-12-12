@@ -482,11 +482,11 @@ function CreatorVideoPlayer({
   }
 
   function handleVideoPointerCancel(event: React.PointerEvent<HTMLVideoElement>) {
-    if (finishMobileHoldToSpeed(event.pointerId)) {
-      lastTapRef.current = null;
-      if (singleTapTimerRef.current) clearTimeout(singleTapTimerRef.current);
-      singleTapTimerRef.current = null;
-    }
+    if (event.pointerType !== "touch") return;
+    finishMobileHoldToSpeed(event.pointerId);
+    lastTapRef.current = null;
+    if (singleTapTimerRef.current) clearTimeout(singleTapTimerRef.current);
+    singleTapTimerRef.current = null;
   }
 
   function handleVideoPointerUp(event: React.PointerEvent<HTMLVideoElement>) {

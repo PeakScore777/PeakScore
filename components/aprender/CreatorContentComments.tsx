@@ -1882,7 +1882,7 @@ export default function CreatorContentComments({
           }
           :global(.ps-chispa-comment-emoji-choice:hover > span),
           :global(.ps-chispa-comment-emoji-choice:focus-visible > span) {
-            transform: translateY(-20px) scale(1.25);
+            transform: none !important;
           }
         }
 

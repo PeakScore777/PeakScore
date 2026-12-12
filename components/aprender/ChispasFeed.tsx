@@ -1252,12 +1252,11 @@ export default function ChispasFeed({
         .ps-chispa-heart-filled {
           width: 24px;
           height: 24px;
-          fill: #ffffff;
+          fill: var(--ps-chispa-heart-color);
           position: absolute;
           transition: none !important;
         }
         .ps-chispa-heart-filled {
-          fill: var(--ps-chispa-heart-color);
           animation: ps-chispa-heart-filled 1s;
           display: none;
         }

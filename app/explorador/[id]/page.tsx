@@ -172,7 +172,6 @@ export default async function ExplorerCreatorContentPage({
     });
 
     const engagement = Array.isArray(engagementRows) ? engagementRows[0] : engagementRows;
-    const creatorHandle = communityProfile?.account_name?.trim().replace(/^@+/, "") || "";
   const creatorAvatarUrl = communityProfile?.avatar_path
       ? supabase.storage.from("community-profile-avatars").getPublicUrl(communityProfile.avatar_path).data.publicUrl
       : "/avatars/default-user.webp";
@@ -450,6 +449,7 @@ export default async function ExplorerCreatorContentPage({
   const creatorAvatarUrl = communityProfile?.avatar_path
     ? supabase.storage.from("community-profile-avatars").getPublicUrl(communityProfile.avatar_path).data.publicUrl
     : "/avatars/default-user.webp";
+  const creatorHandle = communityProfile?.account_name?.trim().replace(/^@+/, "") || "";
 
   const recommendationMetricsById = new Map<string, RecommendationMetricRow>(
     ((recommendationMetricRows ?? []) as RecommendationMetricRow[]).map(

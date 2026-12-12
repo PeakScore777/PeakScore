@@ -1363,7 +1363,7 @@ export default function ChispasFeed({
 
   if (!orderedItems.length) {
     return (
-      <main className="grid min-h-[calc(100dvh-76px)] place-items-center bg-[#080808] px-5 text-white">
+      <main className="grid min-h-[calc(100svh-76px)] place-items-center bg-[#080808] px-5 text-white">
         <div className="max-w-sm text-center">
           <span className="mx-auto flex size-14 items-center justify-center rounded-full border border-white/10 bg-white/[.04]"><Play className="size-6"/></span>
           <h1 className="mt-4 text-2xl font-black">Todavía no hay Chispas</h1>
@@ -1375,7 +1375,7 @@ export default function ChispasFeed({
   }
 
   return (
-    <main className="relative h-[calc(100dvh-76px)] overflow-hidden bg-[#080808] text-white">
+    <main className="relative h-[calc(100svh-76px)] overflow-hidden bg-[#080808] text-white">
       
       
 
@@ -1390,7 +1390,7 @@ export default function ChispasFeed({
           const descriptionExpanded = expandedDescriptionIds.has(item.id);
           const descriptionIsLong = item.description.trim().length > 100;
           return (
-            <section key={item.id} data-chispa-index={index} className="relative flex h-[calc(100dvh-76px)] min-h-[500px] snap-start snap-always items-center justify-center overflow-hidden px-0 py-0 sm:px-5 sm:py-3">
+            <section key={item.id} data-chispa-index={index} className="relative flex h-[calc(100svh-76px)] min-h-[500px] snap-start snap-always items-center justify-center overflow-hidden px-0 py-0 sm:px-5 sm:py-3">
               <div className="relative mx-auto grid h-full w-full max-w-none grid-cols-1 items-center gap-0 sm:max-h-[880px] sm:max-w-[1360px] sm:grid-cols-[minmax(0,1fr)_54px] sm:gap-2 lg:grid-cols-[minmax(190px,250px)_minmax(0,1fr)_84px] lg:gap-7">
                 <aside className="hidden h-[70%] min-h-0 flex-col justify-center gap-5 pr-2 lg:col-start-1 lg:flex lg:translate-x-[279px] lg:translate-y-[232px]">
                   <div className="space-y-2 pt-5">
@@ -1405,7 +1405,7 @@ export default function ChispasFeed({
                     {item.description.trim() && <p className="whitespace-pre-wrap text-xs leading-5 text-white/65">{item.description}</p>}
                   </div>
                 </aside>
-                <div className="absolute inset-0 z-0 col-start-1 row-start-1 h-full max-h-none w-full max-w-none aspect-auto justify-self-stretch overflow-hidden rounded-none border-0 bg-black shadow-none sm:relative sm:inset-auto sm:h-auto sm:max-h-[880px] sm:w-[min(100%,495px,calc((100dvh-100px)*0.5625))] sm:max-w-full sm:aspect-[9/16] sm:justify-self-center sm:rounded-2xl sm:border sm:border-white/10 sm:bg-[#121212] sm:shadow-[0_20px_80px_rgba(0,0,0,.65)] lg:col-start-2 lg:-translate-x-10">
+                <div className="absolute inset-0 z-0 col-start-1 row-start-1 h-full max-h-none w-full max-w-none aspect-auto justify-self-stretch overflow-hidden rounded-none border-0 bg-black shadow-none sm:relative sm:inset-auto sm:h-auto sm:max-h-[880px] sm:w-[min(100%,495px,calc((100svh-100px)*0.5625))] sm:max-w-full sm:aspect-[9/16] sm:justify-self-center sm:rounded-2xl sm:border sm:border-white/10 sm:bg-[#121212] sm:shadow-[0_20px_80px_rgba(0,0,0,.65)] lg:col-start-2 lg:-translate-x-10">
                   <video
                     ref={(element) => setVideoRef(item.id, element)}
                     src={item.videoUrl}

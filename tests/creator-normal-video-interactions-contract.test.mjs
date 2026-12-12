@@ -26,6 +26,7 @@ test("normal-video watch recommendations never request or render Chispas", () =>
   assert.match(player, /recommendations\.map/);
   assert.match(player, /initialSaved=\{content\.initialSaved\}/);
   assert.match(player, /commentPreview=\{content\.commentPreview\}/);
+  assert.match(player, /showSave=\{content\.content_type === "course" && content\.access_type === "free"\}/);
   assert.match(watchPage, /\.is\("parent_id", null\)/);
   assert.match(watchPage, /commentPreview = \{/);
 });

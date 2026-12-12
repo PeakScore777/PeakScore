@@ -268,16 +268,10 @@ function ExplorerCardThumbnail({
   const containerRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    setImageLoaded(false);
-    setImageFailed(false);
-    setShowLoader(true);
-    setGeneratedPosterUrl(null);
-    posterAttemptedRef.current = false;
-
-    // Never hold the card on a spinner for more than one second.
+    // Never hold a card on a spinner for more than one second.
     const timeoutId = window.setTimeout(() => setShowLoader(false), 1000);
     return () => window.clearTimeout(timeoutId);
-  }, [thumbnailUrl, fallbackVideoUrl]);
+  }, []);
 
   useEffect(() => {
     if (thumbnailUrl || !fallbackVideoUrl || posterAttemptedRef.current) return;
@@ -772,6 +766,7 @@ export function LearningExplorerSection() {
                   className="block min-w-0 outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-white/60"
                 >
                   <ExplorerCardThumbnail
+                    key={item.id + ":" + (item.thumbnailUrl ?? "") + ":" + (item.fallbackVideoUrl ?? "")}
                     title={item.title}
                     subject={item.subject}
                     thumbnailUrl={item.thumbnailUrl}
@@ -834,6 +829,7 @@ export function LearningExplorerSection() {
                 className="group block min-w-0 overflow-hidden rounded-[24px] border border-[#dfe6df] bg-[#080808] shadow-[0_3px_12px_rgba(27,55,31,.04)] transition-[border-color,box-shadow] duration-300 hover:border-[#aebfaf] hover:shadow-[0_12px_28px_rgba(27,55,31,.16)] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#39a965]/20"
               >
                 <ExplorerCardThumbnail
+                  key={item.id + ":" + (item.thumbnailUrl ?? "") + ":" + (item.fallbackVideoUrl ?? "")}
                   title={item.title}
                   subject={item.subject}
                   thumbnailUrl={item.thumbnailUrl}

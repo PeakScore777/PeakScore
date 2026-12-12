@@ -682,9 +682,9 @@ function CreatorVideoPlayer({
             aria-hidden="true"
             className={
               playbackFeedback === "rewind"
-                ? "absolute left-[calc(12%-8px)] top-1/2 flex -translate-y-1/2 items-center gap-1.5 text-white drop-shadow-[0_2px_5px_rgba(0,0,0,.7)]"
+                ? "absolute left-[12%] top-1/2 flex -translate-x-2 -translate-y-1/2 items-center gap-1.5 text-white drop-shadow-[0_2px_5px_rgba(0,0,0,.7)]"
                 : playbackFeedback === "forward"
-                  ? "absolute right-[calc(12%-8px)] top-1/2 flex -translate-y-1/2 items-center gap-1.5 text-white drop-shadow-[0_2px_5px_rgba(0,0,0,.7)]"
+                  ? "absolute right-[12%] top-1/2 flex translate-x-2 -translate-y-1/2 items-center gap-1.5 text-white drop-shadow-[0_2px_5px_rgba(0,0,0,.7)]"
                   : "absolute inset-0 flex items-center justify-center"
             }
           >

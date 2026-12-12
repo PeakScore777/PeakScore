@@ -75,7 +75,8 @@ test("F5 reserva el reproductor con su proporción final mientras se resuelve el
   assert.match(loading, /aria-busy="true"/);
   assert.match(loading, /aria-label="Cargando vídeo y contenido relacionado"/);
   assert.match(loading, /aspect-video w-full overflow-hidden rounded-\[14px\] bg-\[#0b0b0b\]/);
-  assert.match(loading, /animate-spin rounded-full border-2/);
+  assert.match(loading, /className="relative size-12 animate-spin"/);
+  assert.match(loading, /SPIRAL_DOTS\.map\(\(dot, index\) =>/);
   assert.match(page, /aspect-video w-full/);
 });
 

@@ -394,11 +394,14 @@ test("el Me gusta de Chispas reproduce la animación Uiverse completa y conserva
   assert.match(feed, /onChange=\{onChange\}/);
   assert.match(feed, /checked=\{stats\.reaction === "like"\}/);
   assert.match(feed, /count=\{likeCount\}/);
-  assert.match(feed, /animation: ps-chispa-heart-filled 1s/);
-  assert.match(feed, /animation: ps-chispa-heart-celebrate \.5s/);
-  assert.match(feed, /@media \(max-width: 639px\) \{[\s\S]*?\.ps-chispa-heart-outline \{[\s\S]*?fill: none;[\s\S]*?stroke: #ffffff;/);
-  assert.match(feed, /strokeWidth=\{2\}/);\n  assert.match(feed, /className="ps-chispa-heart-outline"[\s\S]*?strokeWidth=\{2\}/);\n  assert.match(feed, /className="ps-chispa-heart-filled"[\s\S]*?strokeWidth=\{2\}/);\n  assert.doesNotMatch(feed, /stroke-width: 1\.25px/);
-  assert.match(feed, /ps-chispa-heart-checkbox:checked ~ \.ps-chispa-heart-svg-container \.ps-chispa-heart-outline \{\s*display: none;/);
+  assert.match(globalCss, /animation: ps-chispa-heart-filled 1s/);
+  assert.match(globalCss, /animation: ps-chispa-heart-celebrate \.5s/);
+  assert.match(globalCss, /@media \(max-width: 639px\) \{[\s\S]*?\.ps-chispa-heart-outline \{[\s\S]*?fill: none;[\s\S]*?stroke: #ffffff;/);
+  assert.match(feed, /strokeWidth=\{2\}/);
+  assert.match(feed, /className="ps-chispa-heart-outline"[\s\S]*?strokeWidth=\{2\}/);
+  assert.match(feed, /className="ps-chispa-heart-filled"[\s\S]*?strokeWidth=\{2\}/);
+  assert.doesNotMatch(feed, /stroke-width: 1\.25px/);
+  assert.match(globalCss, /ps-chispa-heart-checkbox:checked ~ \.ps-chispa-heart-svg-container \.ps-chispa-heart-outline \{\s*display: none;/);
   assert.doesNotMatch(feed, /aria-label="Volver"/);
   assert.doesNotMatch(feed, /<ArrowLeft/);
   assert.match(feed, /bottom-\\[17%\\] right-2 z-30[\\s\\S]*?translate-y-\\[40px\\]/);
@@ -407,14 +410,14 @@ test("el Me gusta de Chispas reproduce la animación Uiverse completa y conserva
   assert.match(globalCss, /\\.ps-chispa-heart-outline,[\\s\\S]*?top: 0;[\\s\\S]*?margin: auto;/);
   assert.match(globalCss, /\\.ps-chispa-sound-input[\\s\\S]*?width: 1px;[\\s\\S]*?height: 1px;/);
   assert.match(globalCss, /\\.ps-chispa-save-container input[\\s\\S]*?appearance: none;/);
-  assert.match(feed, /ps-chispa-heart-checkbox:checked ~ \.ps-chispa-heart-svg-container \.ps-chispa-heart-filled/);
+  assert.match(globalCss, /ps-chispa-heart-checkbox:checked ~ \.ps-chispa-heart-svg-container \.ps-chispa-heart-filled/);
   assert.match(feed, /bg-transparent text-white transition sm:bg-black\/55 sm:backdrop-blur sm:hover:bg-black\/80/);
   assert.match(feed, /expandedDescriptionIds/);
   assert.match(feed, /descriptionIsLong = item\.description\.trim\(\)\.length > 100/);
   assert.match(feed, /line-clamp-2 whitespace-pre-wrap pr-14 text-xs leading-5 text-white\/90/);
   assert.match(feed, /Ver más/);
   assert.match(feed, /\bmenos\b/);
-  assert.match(feed, /ps-chispa-heart-outline,[\s\S]*?fill: var\(--ps-chispa-heart-color\)/);
+  assert.match(globalCss, /ps-chispa-heart-outline,[\s\S]*?fill: var\(--ps-chispa-heart-color\)/);
   assert.match(feed, /0% \{ transform: scale\(0\); \}/);
   assert.match(feed, /25% \{ transform: scale\(1\.2\); \}/);
   assert.match(feed, /50% \{ transform: scale\(1\); filter: brightness\(1\.5\); \}/);
@@ -476,8 +479,8 @@ test("el corazón de cada Chispa está memoizado y usa el elemento actual sin re
 test("la reacción visual reproduce la animación original de Uiverse al cambiar el checkbox", () => {
   assert.match(feed, /checked=\{checked\}/);
   assert.match(feed, /onChange=\{onChange\}/);
-  assert.match(feed, /animation: ps-chispa-heart-filled 1s/);
-  assert.match(feed, /animation: ps-chispa-heart-celebrate \.5s/);
+  assert.match(globalCss, /animation: ps-chispa-heart-filled 1s/);
+  assert.match(globalCss, /animation: ps-chispa-heart-celebrate \.5s/);
   assert.match(feed, /0% \{ transform: scale\(0\); \}/);
   assert.match(feed, /25% \{ transform: scale\(1\.2\); \}/);
   assert.match(feed, /50% \{ transform: scale\(1\); filter: brightness\(1\.5\); \}/);
@@ -489,7 +492,7 @@ test("el contador de likes es instantáneo y nunca oculta el cero", () => {
   assert.match(feed, /count=\{likeCount\}/);
   assert.match(feed, /count: number/);
   assert.ok(feed.includes('aria-live="polite">{Math.max(0, Number.isFinite(count) ? Math.trunc(count) : 0)'));
-  assert.match(feed, /animation: ps-chispa-heart-filled 1s/);
+  assert.match(globalCss, /animation: ps-chispa-heart-filled 1s/);
   assert.doesNotMatch(feed, /count=\{<AnimatedNumber value=\{likeCount\}/);
 });
 
@@ -526,7 +529,7 @@ test("el feed vertical reproduce, navega por gestos y teclado y conecta interacc
   assert.match(feed, /creator_short_video_saves/);
   assert.match(feed, /function ChispaBookmarkCheckbox/);
   assert.match(feed, /ps-chispa-save-solid/);
-  assert.match(feed, /@keyframes ps-chispa-save-fill/);
+  assert.match(globalCss, /@keyframes ps-chispa-save-fill/);
   assert.match(feed, /checked=\{saved\}/);
   assert.match(feed, /¡Enlace copiado!/);
   assert.doesNotMatch(feed, /saved \? "Guardado" : "Guardar"/);

@@ -259,7 +259,8 @@ test("el canal muestra contenido y portadas reales de documentos del Drive en Ma
   assert.match(videos, /content: "Premium"/);
   assert.match(videos, /transform: rotate\(-45deg\) translateY\(-20px\)/);
   assert.match(videos, /box-shadow: 140px -140px #cc3f47/);
-  assert.match(premiumVideoThumbnail, /ps-creator-premium-ribbon/);
+  assert.match(premiumVideoThumbnail, /absolute inset-0 overflow-hidden rounded-\[18px\][\s\S]*?ps-creator-premium-ribbon/);
+  assert.match(videos, /\.ps-creator-premium-ribbon \{[\s\S]*?top: 0;[\s\S]*?left: 0;[\s\S]*?z-index: 20;/);
   assert.doesNotMatch(premiumVideoThumbnail, /PREMIUM|ps-creator-premium-card-subject|ps-creator-premium-chroma/);
   assert.match(premiumVideoThumbnail, /Vista previa de contenido Premium/);
   assert.match(premiumVideoThumbnail, /item\.access_type !== "premium" &&/);

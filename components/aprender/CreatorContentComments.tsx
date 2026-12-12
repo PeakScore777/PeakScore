@@ -898,7 +898,7 @@ export default function CreatorContentComments({
                 <div className="flex min-w-0 flex-wrap items-center gap-x-[5px] gap-y-1">
                   <span className="truncate text-xs font-bold text-[#222]">{label}</span>
                   {comment.edited_at && <span className="shrink-0 text-[10px] font-medium text-[#888]">(editado)</span>}
-                  {comment.is_pinned && <span className="shrink-0 text-[10px] font-semibold text-[#d5b65d]">Fijado</span>}
+                  {comment.is_pinned && <span className="shrink-0 text-[10px] font-semibold text-[#d5b65d]">📌Fijado</span>}
                   {theme !== "dark" && <span className="ml-1 text-[10px] text-[#858585]">{relativeTime(comment.created_at)}</span>}
                 </div>
                 {(canEdit || canManage) && (
@@ -1125,6 +1125,7 @@ export default function CreatorContentComments({
                         aria-expanded={replyEmojiPickerOpen}
                         aria-label="Insertar emoji en la respuesta"
                         className={"ps-chispa-comment-emoji-button " + (replyEmojiPickerOpen ? "is-open" : "")}
+                        style={{ position: "absolute", right: "13px", bottom: "5px", top: "auto", transform: "none" }}
                       >
                         <Smile className="size-[17px]" />
                       </button>

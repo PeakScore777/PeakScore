@@ -23,7 +23,6 @@ const videoQuotaAuditMigration = read("../supabase/migrations/20261211191948_cre
 const videoAuditEvidenceMigration = read("../supabase/migrations/20261211192145_creator_video_audit_require_evidence.sql");
 const realtimeMetricsMigration = read("../supabase/migrations/20261211233000_creator_realtime_metrics_and_comment_event_split.sql");
 const chispasViewMigration = read("../supabase/migrations/20261212161041_creator_chispas_verified_views_owner_and_loop_progress.sql");
-const chispasHeartbeatMigration = read("../supabase/migrations/20261212161256_creator_chispas_fast_initial_view_heartbeat.sql");
 const chispasRepeatViewsMigration = read("../supabase/migrations/20261212170027_creator_chispas_count_every_verified_loop_realtime.sql");
 const chispasViewDayMigration = read("../supabase/migrations/20261212170108_creator_chispas_restore_view_day_value_without_dedupe.sql");
 const chispasCompletionMigration = read("../supabase/migrations/20261212170836_creator_chispas_count_view_only_after_full_playback.sql");

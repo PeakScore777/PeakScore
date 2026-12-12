@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { Bookmark, MessageCircle, MoreHorizontal, Play, ThumbsUp } from "lucide-react";
 import Link from "next/link";
 import Image from "next/image";
 import { supabase } from "@/lib/supabase/browser";
@@ -36,6 +37,7 @@ type ExplorerContent = {
   subject: string;
   content_type: "course" | "material";
   creator_name: string | null;
+  owner_id: string;
   course_name: string | null;
   material_type: string | null;
   published_at: string | null;
@@ -45,6 +47,21 @@ type ExplorerContent = {
 type ExplorerCardItem = ExplorerContent & {
   thumbnailUrl: string | null;
   fallbackVideoUrl: string | null;
+  creatorDisplayName: string;
+  creatorHandle: string;
+  creatorAvatarUrl: string;
+  viewCount: number;
+  likeCount: number;
+};
+
+type ExplorerCardMetadataRow = {
+  content_id: string;
+  owner_id: string;
+  creator_name: string | null;
+  creator_handle: string | null;
+  avatar_url: string | null;
+  view_count: number | string | null;
+  like_count: number | string | null;
 };
 
 const EXPLORER_PAGE_SIZE = 24;
@@ -101,8 +118,70 @@ async function resolveExplorerCards(rows: ExplorerContent[]): Promise<ExplorerCa
       fallbackVideoUrl: !thumbnail && courseVideo
         ? signedVideoByPath.get(courseVideo.objectPath) ?? null
         : null,
+      creatorDisplayName: item.creator_name?.trim() || "Profesor PeakScore",
+      creatorHandle: "",
+      creatorAvatarUrl: "/avatars/default-user.webp",
+      viewCount: 0,
+      likeCount: 0,
     };
   });
+}
+
+
+
+async function attachExplorerCardMetadata(cards: ExplorerCardItem[]): Promise<ExplorerCardItem[]> {
+  if (cards.length === 0) return cards;
+
+  const { data, error } = await supabase.rpc("get_creator_explorer_card_metadata", {
+    p_content_ids: cards.map((item) => item.id),
+  });
+  if (error) {
+    console.warn("[LearningExplorer] Could not load public creator card metadata.", error);
+    return cards;
+  }
+
+  const metadataById = new Map(
+    ((data ?? []) as ExplorerCardMetadataRow[]).map((row) => [row.content_id, row]),
+  );
+
+  return cards.map((item) => {
+    const metadata = metadataById.get(item.id);
+    if (!metadata) return item;
+    const views = Number(metadata.view_count ?? 0);
+    const likes = Number(metadata.like_count ?? 0);
+    return {
+      ...item,
+      creatorDisplayName: metadata.creator_name?.trim() || item.creatorDisplayName,
+      creatorHandle: metadata.creator_handle?.trim() || "",
+      creatorAvatarUrl: metadata.avatar_url?.trim() || "/avatars/default-user.webp",
+      viewCount: Number.isFinite(views) ? Math.max(0, Math.trunc(views)) : 0,
+      likeCount: Number.isFinite(likes) ? Math.max(0, Math.trunc(likes)) : 0,
+    };
+  });
+}
+
+function formatExplorerViewCount(value: number) {
+  const count = Math.max(0, Math.trunc(Number.isFinite(value) ? value : 0));
+  return new Intl.NumberFormat("es-CO", {
+    notation: count >= 1000 ? "compact" : "standard",
+    maximumFractionDigits: 1,
+  }).format(count);
+}
+
+function formatExplorerRelativeDate(value: string | null) {
+  if (!value) return "publicado";
+  const timestamp = new Date(value).getTime();
+  if (!Number.isFinite(timestamp)) return "publicado";
+  const elapsedMinutes = Math.max(0, Math.floor((Date.now() - timestamp) / 60_000));
+  if (elapsedMinutes < 1) return "ahora";
+  if (elapsedMinutes < 60) return "hace " + elapsedMinutes + " min";
+  const elapsedHours = Math.floor(elapsedMinutes / 60);
+  if (elapsedHours < 24) return "hace " + elapsedHours + " h";
+  const elapsedDays = Math.floor(elapsedHours / 24);
+  if (elapsedDays < 7) return "hace " + elapsedDays + " d";
+  if (elapsedDays < 30) return "hace " + Math.floor(elapsedDays / 7) + " sem";
+  if (elapsedDays < 365) return "hace " + Math.floor(elapsedDays / 30) + " mes";
+  return "hace " + Math.floor(elapsedDays / 365) + " a";
 }
 
 function ExplorerCardThumbnail({
@@ -111,12 +190,14 @@ function ExplorerCardThumbnail({
   thumbnailUrl,
   fallbackVideoUrl,
   prioritize,
+  presentation = "overlay",
 }: {
   title: string;
   subject: string;
   thumbnailUrl: string | null;
   fallbackVideoUrl: string | null;
   prioritize: boolean;
+  presentation?: "overlay" | "feed";
 }) {
   const [imageLoaded, setImageLoaded] = useState(false);
   const [imageFailed, setImageFailed] = useState(false);
@@ -269,7 +350,9 @@ function ExplorerCardThumbnail({
       role="img"
       aria-label={subject + ": " + title}
       ref={containerRef}
-      className="group/thumbnail relative aspect-video overflow-hidden rounded-[24px] bg-[#111714]"
+      className={"group/thumbnail relative aspect-video overflow-hidden bg-[#111714] " + (
+        presentation === "feed" ? "rounded-t-[18px] rounded-b-none" : "rounded-[24px]"
+      )}
     >
       {(thumbnailUrl || generatedPosterUrl) && !imageFailed && (
         <Image
@@ -298,17 +381,39 @@ function ExplorerCardThumbnail({
         </div>
       )}
 
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/90 via-black/15 to-transparent"
-      />
-      <div className="pointer-events-none absolute inset-x-0 bottom-0 p-3.5 pb-5 text-white sm:p-4 sm:pb-6">
-        <p className="text-[9px] font-bold uppercase tracking-[.12em] text-white/80 sm:text-[10px]">
-          {subject}
-        </p>
-        <h3 className="mt-0.5 line-clamp-2 text-[14px] font-extrabold leading-snug text-white sm:text-[15px]">
-          {title}
-        </h3>
+      {presentation === "overlay" && (
+        <>
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/90 via-black/15 to-transparent"
+          />
+          <div className="pointer-events-none absolute inset-x-0 bottom-0 p-3.5 pb-5 text-white sm:p-4 sm:pb-6">
+            <p className="text-[9px] font-bold uppercase tracking-[.12em] text-white/80 sm:text-[10px]">
+              {subject}
+            </p>
+            <h3 className="mt-0.5 line-clamp-2 text-[14px] font-extrabold leading-snug text-white sm:text-[15px]">
+              {title}
+            </h3>
+          </div>
+        </>
+      )}
+    </div>
+  );
+}
+
+function ExplorerFeedSkeleton() {
+  return (
+    <div aria-hidden="true" className="overflow-hidden rounded-[18px] bg-[#202020]">
+      <div className="aspect-video animate-pulse bg-gradient-to-br from-[#303030] via-[#202020] to-[#303030]" />
+      <div className="space-y-3 px-3.5 py-3.5">
+        <div className="h-4 w-4/5 animate-pulse rounded bg-white/10" />
+        <div className="flex items-center gap-2">
+          <div className="size-10 shrink-0 animate-pulse rounded-full bg-white/10" />
+          <div className="flex-1 space-y-2">
+            <div className="h-3 w-2/5 animate-pulse rounded bg-white/10" />
+            <div className="h-2.5 w-3/5 animate-pulse rounded bg-white/10" />
+          </div>
+        </div>
       </div>
     </div>
   );
@@ -422,7 +527,7 @@ export function LearningExplorerSection() {
 
       let query = supabase
         .from("creator_contents")
-        .select("id,title,description,subject,content_type,creator_name,course_name,material_type,published_at,creator_content_assets(asset_type,object_path,upload_status)", { count: "exact" })
+        .select("id,owner_id,title,description,subject,content_type,creator_name,course_name,material_type,published_at,creator_content_assets(asset_type,object_path,upload_status)", { count: "exact" })
         .eq("publication_status", "published")
         .eq("content_type", "course")
         .eq("is_short", false)
@@ -455,7 +560,7 @@ export function LearningExplorerSection() {
         // Do not let storage restrictions affect the catalogue.
       }
 
-      const cards = await resolveExplorerCards(rows);
+      const cards = await attachExplorerCardMetadata(await resolveExplorerCards(rows));
 
       if (!cancelled && generation === requestGenerationRef.current) {
         setItems(cards);
@@ -478,7 +583,7 @@ export function LearningExplorerSection() {
     try {
       let query = supabase
         .from("creator_contents")
-        .select("id,title,description,subject,content_type,creator_name,course_name,material_type,published_at,creator_content_assets(asset_type,object_path,upload_status)", { count: "exact" })
+        .select("id,owner_id,title,description,subject,content_type,creator_name,course_name,material_type,published_at,creator_content_assets(asset_type,object_path,upload_status)", { count: "exact" })
         .eq("publication_status", "published")
         .eq("content_type", "course")
         .eq("is_short", false)
@@ -497,7 +602,7 @@ export function LearningExplorerSection() {
       }
 
       const rows = (data ?? []) as unknown as ExplorerContent[];
-      const cards = await resolveExplorerCards(rows);
+      const cards = await attachExplorerCardMetadata(await resolveExplorerCards(rows));
       if (generation !== requestGenerationRef.current) return;
 
       setItems((current) => {

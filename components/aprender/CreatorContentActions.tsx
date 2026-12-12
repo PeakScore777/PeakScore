@@ -599,9 +599,9 @@ export default function CreatorContentActions({
             <button
               type="button"
               onClick={() => {
-              setCommentsExpanded(false);
-              setCommentsOpen(true);
-            }}
+                setCommentsExpanded(false);
+                setCommentsOpen(true);
+              }}
               aria-label={"Abrir comentarios. " + commentCount + " comentarios"}
               aria-haspopup="dialog"
               className={compact

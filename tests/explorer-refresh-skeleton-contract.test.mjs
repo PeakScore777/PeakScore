@@ -26,15 +26,15 @@ test("el Explorador muestra Chispas debajo de los cursos gratuitos con el mismo 
 });
 
 test("F5 mantiene la estructura del Explorador con esqueletos hasta que llegan videos y Chispas", () => {
-  assert.match(explorerRoute, /<LearningExplorerSection \/>[\\s\\S]*<ChispasChannelRail creatorId=\\{null\\} mode="explorer" \/>/);
+  assert.match(explorerRoute, /<LearningExplorerSection \/>[\s\S]*<ChispasChannelRail creatorId=\{null\} mode="explorer" \/>/);
   assert.match(explorerRouteLoading, /aria-label="Cargando el Explorador"/);
   assert.match(explorerRouteLoading, /aria-busy="true"/);
   assert.match(explorerRouteLoading, /grid gap-5 sm:grid-cols-2 xl:grid-cols-3/);
   assert.match(explorerRouteLoading, /aspect-video/);
-  assert.match(explorerRouteLoading, /aspect-\\[9\\/16\\]/);
+  assert.match(explorerRouteLoading, /aspect-\[9\/16\]/);
   assert.match(learningCatalog, /EXPLORER_INITIAL_SKELETON_COUNT = 6/);
-  assert.match(learningCatalog, /useState\\(EXPLORER_INITIAL_SKELETON_COUNT\\)/);
-  assert.match(chispasRail, /if \\(mode !== "explorer"\\) return null/);
+  assert.match(learningCatalog, /useState\(EXPLORER_INITIAL_SKELETON_COUNT\)/);
+  assert.match(chispasRail, /if \(mode !== "explorer"\) return null/);
   assert.match(chispasRail, /aria-busy="true"/);
 });
 

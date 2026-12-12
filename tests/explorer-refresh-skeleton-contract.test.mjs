@@ -28,7 +28,7 @@ test("el Explorador intercala Chispas reales después de dos videos normales en 
   assert.match(chispasRail, /\.eq\("publication_status", "published"\)/);
   assert.match(chispasRail, /\.eq\("access_type", "free"\)/);
   assert.match(chispasRail, /\.eq\("visibility", "public"\)/);
-  assert.match(chispasRail, /\.limit\(mode === "explorer" \? 100 : 12\)/);
+  assert.match(chispasRail, /\.limit\(mode === "explorer" && mobileInline \? 100 : 12\)/);
   assert.match(chispasRail, /shuffleItems\(fetchedRows\)\.slice\(0, 4\)/);
   assert.match(chispasRail, /grid grid-cols-2 gap-\[3px\] sm:hidden/);
   assert.match(chispasRail, /aspect-\[2\/3\] w-full rounded-none border-0/);
@@ -160,7 +160,7 @@ test("F5 selecciona videos y Chispas aleatorios por usuario sin perder la pagina
   assert.match(learningCatalog, /overflowCardsRef\.current = shuffledCards\.slice\(EXPLORER_PAGE_SIZE\)/);
   assert.match(learningCatalog, /nextOffsetRef\.current = start \+ rows\.length/);
   assert.match(chispasRail, /function shuffleItems/);
-  assert.match(chispasRail, /\.limit\(mode === "explorer" \? 100 : 12\)/);
+  assert.match(chispasRail, /\.limit\(mode === "explorer" && mobileInline \? 100 : 12\)/);
   assert.match(chispasRail, /shuffleItems\(fetchedRows\)\.slice\(0, 4\)/);
   assert.match(chispasRoute, /function shuffleChispaRows/);
   assert.match(chispasRoute, /let rows = shuffleChispaRows/);

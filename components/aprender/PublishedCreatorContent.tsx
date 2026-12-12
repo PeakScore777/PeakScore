@@ -560,7 +560,7 @@ function CreatorVideoPlayer({
           onEnded(event.currentTarget.currentTime, event.currentTarget.duration);
         }}
         onClick={handleVideoClick}
-        className="absolute inset-0 h-full w-full bg-black object-contain"
+        className="absolute inset-0 h-full w-full bg-black object-contain" style={{ touchAction: "manipulation" }}
         aria-label="Reproductor de vídeo"
       />
 
@@ -598,8 +598,8 @@ function CreatorVideoPlayer({
         </motion.div>
       )}
 
-      <div className="pointer-events-none absolute inset-x-0 bottom-0 z-10 bg-gradient-to-t from-black/90 via-black/45 to-transparent px-3 pb-2 pt-8 sm:px-4 sm:pb-4 sm:pt-10">
-        <div className="pointer-events-auto mb-[3px] flex h-6 items-center justify-between sm:hidden">
+      <div className="pointer-events-none absolute inset-x-0 bottom-0 z-10 bg-gradient-to-t from-black/90 via-black/45 to-transparent px-3 pb-0 pt-8 sm:px-4 sm:pb-4 sm:pt-10">
+        <div className="pointer-events-auto mb-[3px] flex h-8 items-end justify-between sm:hidden">
           <span className="rounded-md bg-black/30 px-1.5 py-0.5 text-[11px] font-medium tabular-nums text-white">
             {formatVideoDuration(currentTime)} / {formatVideoDuration(duration)}
           </span>
@@ -613,7 +613,7 @@ function CreatorVideoPlayer({
           </button>
         </div>
 
-        <div className="pointer-events-auto relative mb-1 h-6">
+        <div className="pointer-events-auto relative mb-0 h-6 sm:mb-1">
           {isScrubbing && duration > 0 && (
             <span
               className="pointer-events-none absolute bottom-5 z-30 -translate-x-1/2 rounded-lg bg-[#080808]/95 px-2.5 py-1.5 text-[11px] font-semibold tabular-nums text-white shadow-lg"
@@ -643,7 +643,7 @@ function CreatorVideoPlayer({
               setIsScrubbing(false);
             }}
             onKeyDown={handleSeekKeyDown}
-            className="absolute inset-x-0 inset-y-0 z-20 flex h-full cursor-pointer touch-none items-center outline-none"
+            className="absolute inset-x-0 bottom-0 z-20 flex h-full cursor-pointer touch-none items-end outline-none sm:inset-y-0 sm:items-center"
           >
             <div className="relative h-[3px] w-full overflow-visible rounded-full bg-white/45 transition-[height] duration-100 group-hover/player:h-[5px]">
               <div className="absolute inset-y-0 left-0 rounded-full bg-[#2788ff]" style={{ width: progress + "%" }} />

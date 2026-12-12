@@ -4,7 +4,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { FileText, GraduationCap, Maximize2, MoreVertical, Play, Volume2, X } from "lucide-react";
+import { FileText, Maximize2, MoreVertical, Play, Volume2, X } from "lucide-react";
 import { supabase } from "@/lib/supabase/browser";
 
 type PremiumRecommendation = {
@@ -541,6 +541,12 @@ export default function PremiumCreatorContentGate({
         .ps-premium-offer-card-feature-art--material img {
           mix-blend-mode: screen;
         }
+        .ps-premium-offer-card-feature-art--teacher img {
+          width: 150%;
+          height: 150%;
+          max-width: none;
+          object-fit: contain;
+        }
         .ps-premium-offer-card-feature-art--books img {
           transform: scale(3);
         }
@@ -1000,8 +1006,14 @@ export default function PremiumCreatorContentGate({
                   </div>
 
                   <div className="ps-premium-offer-card-feature-item">
-                    <div className="ps-premium-offer-card-feature-icon">
-                      <GraduationCap aria-hidden="true" />
+                    <div className="ps-premium-offer-card-feature-art ps-premium-offer-card-feature-art--teacher">
+                      <Image
+                        src="/images/creator/premium-teacher-channel.webp"
+                        alt=""
+                        width={96}
+                        height={96}
+                        unoptimized
+                      />
                     </div>
                     <span className="ps-premium-offer-card-feature-text" title={creatorName}>
                       Canal del profesor

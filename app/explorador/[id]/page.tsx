@@ -37,11 +37,6 @@ function shuffleExplorerRecommendations<T>(values: T[]): T[] {
   return shuffled;
 }
 
-type ChispaRecommendationMetricRow = {
-  content_id: string;
-  view_count: number | string | null;
-};
-
 export default async function ExplorerCreatorContentPage({
   params,
   searchParams,
@@ -247,8 +242,8 @@ export default async function ExplorerCreatorContentPage({
     { data: engagementRows },
     { data: creatorRatingSummaryData },
     { data: recommendationRows },
-    { data: chispasRows },
     { count: commentCount },
+    { data: savedContent },
     { data: assetRows, error: assetError },
     { data: chapterRows, error: chapterError },
   ] = await Promise.all([
@@ -271,21 +266,16 @@ export default async function ExplorerCreatorContentPage({
       .order("published_at", { ascending: false })
       .limit(48),
     supabase
-      .from("creator_contents")
-      .select("id,owner_id,title,creator_name,published_at")
-      .eq("is_short", true)
-      .eq("content_type", "course")
-      .eq("publication_status", "published")
-      .eq("access_type", "free")
-      .eq("visibility", "public")
-      .neq("id", content.id)
-      .order("published_at", { ascending: false })
-      .limit(100),
-    supabase
       .from("creator_content_comments")
       .select("id", { count: "exact", head: true })
       .eq("content_id", content.id)
       .eq("is_hidden", false),
+    supabase
+      .from("creator_content_saves")
+      .select("content_id")
+      .eq("content_id", content.id)
+      .eq("user_id", user.id)
+      .maybeSingle(),
     supabase
       .from("creator_content_assets")
       .select("id,asset_type,object_path,original_filename")
@@ -339,37 +329,10 @@ export default async function ExplorerCreatorContentPage({
       : Promise.resolve({ data: [] }),
   ]);
 
-  const chispasRaw = shuffleExplorerRecommendations(chispasRows ?? []).slice(0, 12);
-  const chispasIds = chispasRaw.map((item) => item.id);
-  const [
-    { data: chispasAssets },
-    { data: chispasMetricRows },
-  ] = await Promise.all([
-    chispasIds.length
-      ? supabase
-          .from("creator_content_assets")
-          .select("content_id,object_path,created_at")
-          .eq("asset_type", "thumbnail")
-          .eq("upload_status", "uploaded")
-          .in("content_id", chispasIds)
-          .order("created_at", { ascending: false })
-      : Promise.resolve({ data: [] }),
-    chispasIds.length
-      ? supabase.rpc("get_creator_chispas_engagement", { p_content_ids: chispasIds })
-      : Promise.resolve({ data: [] }),
-  ]);
-
   const recommendationThumbnailPathById = new Map<string, string>();
   for (const asset of recommendationAssets ?? []) {
     if (!recommendationThumbnailPathById.has(asset.content_id)) {
       recommendationThumbnailPathById.set(asset.content_id, asset.object_path);
-    }
-  }
-
-  const chispasThumbnailPathById = new Map<string, string>();
-  for (const asset of chispasAssets ?? []) {
-    if (!chispasThumbnailPathById.has(asset.content_id)) {
-      chispasThumbnailPathById.set(asset.content_id, asset.object_path);
     }
   }
 
@@ -416,7 +379,6 @@ export default async function ExplorerCreatorContentPage({
   const allObjectPaths = Array.from(new Set([
     ...assets.map((asset) => asset.object_path),
     ...recommendationThumbnailPathById.values(),
-    ...chispasThumbnailPathById.values(),
   ]));
   const { data: signedFiles } = allObjectPaths.length
     ? await supabase.storage.from("creator-content").createSignedUrls(allObjectPaths, 60 * 60)
@@ -462,24 +424,6 @@ export default async function ExplorerCreatorContentPage({
     };
   });
 
-  const chispasMetricsById = new Map<string, ChispaRecommendationMetricRow>(
-    ((chispasMetricRows ?? []) as ChispaRecommendationMetricRow[]).map(
-      (row): [string, ChispaRecommendationMetricRow] => [row.content_id, row],
-    ),
-  );
-  const chispasRecommendations = chispasRaw.map((item) => {
-    const stats = chispasMetricsById.get(item.id);
-    const thumbnailPath = chispasThumbnailPathById.get(item.id);
-    return {
-      id: item.id,
-      title: item.title,
-      creatorName: item.creator_name || "Profesor PeakScore",
-      viewCount: Number(stats?.view_count ?? 0),
-      publishedAt: item.published_at,
-      thumbnailUrl: thumbnailPath ? signedUrlByPath.get(thumbnailPath) ?? null : null,
-    };
-  });
-
   return (
     <PublishedCreatorContent
       key={content.id}
@@ -490,6 +434,7 @@ export default async function ExplorerCreatorContentPage({
         creatorId: content.owner_id,
         viewerId: user.id,
         commentCount: commentCount ?? 0,
+        initialSaved: Boolean(savedContent),
         creatorAvatarUrl,
         creatorRatingAvg: Number(creatorRatingSummary.rating_avg ?? 0),
         creatorRatingCount: Number(creatorRatingSummary.rating_count ?? 0),
@@ -519,7 +464,6 @@ export default async function ExplorerCreatorContentPage({
       thumbnailUrl={thumbnailAsset ? signedUrlByPath.get(thumbnailAsset.object_path) ?? null : null}
       materialFilename={materialAsset?.original_filename ?? null}
       recommendations={recommendations}
-      chispasRecommendations={chispasRecommendations}
     />
   );
 }

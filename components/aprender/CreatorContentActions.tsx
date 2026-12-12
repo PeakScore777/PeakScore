@@ -119,11 +119,6 @@ export default function CreatorContentActions({
   const [error, setError] = useState("");
 
   useEffect(() => {
-    setCommentCount(initialCommentCount);
-    setSaved(initialSaved);
-  }, [contentId, initialCommentCount, initialSaved]);
-
-  useEffect(() => {
     if (!commentsOpen) return;
     const previousOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";

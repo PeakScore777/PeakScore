@@ -22,6 +22,7 @@ const genericSubmitGuardMigration = read("../supabase/migrations/20261211153157_
 const videoQuotaAuditMigration = read("../supabase/migrations/20261211191948_creator_video_daily_quota_and_human_audit.sql");
 const videoAuditEvidenceMigration = read("../supabase/migrations/20261211192145_creator_video_audit_require_evidence.sql");
 const realtimeMetricsMigration = read("../supabase/migrations/20261211233000_creator_realtime_metrics_and_comment_event_split.sql");
+const chispasViewMigration = read("../supabase/migrations/20261212161041_creator_chispas_verified_views_owner_and_loop_progress.sql");
 const explorer = read("../app/explorador/[id]/page.tsx");
 const publishedExplorerContent = read("../components/aprender/PublishedCreatorContent.tsx");
 
@@ -652,4 +653,17 @@ test("los metadatos de Chispas alinean el contador y usan un ojo negro con borde
   assert.equal((feed.match(/stroke="#ffffff" strokeWidth="1\\.8"/g) ?? []).length, 2);
   assert.doesNotMatch(feed, /\\{item\\.subject\\} · <AnimatedNumber/);
   assert.doesNotMatch(feed, /> vistas</);
+});
+
+
+test("Chispas acumula tiempo real a través de los bucles y cuenta reproducciones propias verificadas", () => {
+  const viewSessionFlow = feed.slice(feed.indexOf("const startViewSession"), feed.indexOf("const setVideoRef"));
+  assert.doesNotMatch(viewSessionFlow, /item\\.isOwnContent/);
+  assert.match(feed, /lastMediaPositionByIdRef/);
+  assert.match(feed, /accumulatedPlaybackSecondsByIdRef/);
+  assert.match(feed, /playbackDelta \\+= video\\.duration/);
+  assert.match(chispasViewMigration, /c\\.is_short/);
+  assert.match(chispasViewMigration, /v_owner = v_user and not coalesce\\(v_is_short, false\\)/);
+  assert.match(chispasViewMigration, /then 3 else 30 end/);
+  assert.match(chispasViewMigration, /creator_heartbeat_content_view_session/);
 });

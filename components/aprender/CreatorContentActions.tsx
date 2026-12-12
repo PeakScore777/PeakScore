@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { Bookmark, BookmarkCheck, MessageCircle, ThumbsDown, ThumbsUp, UserPlus, UserRoundCheck, X } from "lucide-react";
 import Image from "next/image";
+import Link from "next/link";
 import CreatorContentComments from "./CreatorContentComments";
 import { supabase } from "@/lib/supabase/browser";
 
@@ -76,6 +77,7 @@ type Props = {
   initialCommentCount?: number;
   initialSaved?: boolean;
   commentPreview?: { authorName: string; body: string; avatarUrl: string | null } | null;
+  mobileIdentity?: { href: string; avatarUrl: string; handle: string; subject: string; alt: string };
   compact?: boolean;
   showComments?: boolean;
   showSave?: boolean;
@@ -93,6 +95,7 @@ export default function CreatorContentActions({
   initialCommentCount = 0,
   initialSaved = false,
   commentPreview = null,
+  mobileIdentity,
   compact = false,
   showComments = true,
   showSave = true,
@@ -360,10 +363,29 @@ export default function CreatorContentActions({
         }
       `}</style>
 
-      <div className="flex min-w-0 flex-wrap items-center gap-3">
+      <div className={mobileIdentity ? "flex min-w-0 flex-nowrap items-center gap-1.5 sm:flex-wrap sm:gap-3" : "flex min-w-0 flex-wrap items-center gap-3"}>
+        {mobileIdentity && (
+          <Link
+            href={mobileIdentity.href}
+            aria-label={"Ver perfil de " + mobileIdentity.alt}
+            className="inline-flex size-11 shrink-0 items-center justify-center overflow-hidden rounded-full sm:hidden"
+          >
+            <Image
+              src={mobileIdentity.avatarUrl}
+              alt={"Foto de perfil de " + mobileIdentity.alt}
+              width={44}
+              height={44}
+              unoptimized
+              className="size-11 rounded-full border border-[#e4e4e4] bg-[#f2f2f2] object-cover"
+            />
+          </Link>
+        )}
+
         {!compact && !isOwnContent && (
           <motion.div
-            className="relative ml-[25px] inline-flex size-10 items-center justify-center"
+            className={mobileIdentity
+              ? "relative inline-flex size-9 shrink-0 items-center justify-center sm:ml-[25px] sm:size-10"
+              : "relative ml-[25px] inline-flex size-10 items-center justify-center"}
             onHoverStart={() => setFollowTooltipOpen(true)}
             onHoverEnd={() => setFollowTooltipOpen(false)}
             onFocusCapture={() => setFollowTooltipOpen(true)}
@@ -434,7 +456,7 @@ export default function CreatorContentActions({
                 backgroundColor: { duration: 1.2, ease: "linear" },
                 scale: { duration: 0.42, ease: [0.22, 1, 0.36, 1] },
               }}
-              className="relative z-10 inline-flex size-10 items-center justify-center overflow-visible rounded-full text-white shadow-[0_2px_9px_rgba(0,0,0,.18)] disabled:cursor-not-allowed disabled:opacity-100"
+              className="relative z-10 inline-flex size-9 items-center justify-center overflow-visible rounded-full text-white shadow-[0_2px_9px_rgba(0,0,0,.18)] disabled:cursor-not-allowed disabled:opacity-100 sm:size-10"
             >
               <AnimatePresence mode="wait" initial={false}>
                 {following ? (
@@ -471,13 +493,24 @@ export default function CreatorContentActions({
           </motion.div>
         )}
 
+        {mobileIdentity && (
+          <div className="min-w-0 flex-1 sm:hidden">
+            <span className="block truncate text-[13px] font-extrabold leading-5 text-[#111]">
+              {mobileIdentity.handle ? "@" + mobileIdentity.handle.replace(/^@+/, "") : ""}
+            </span>
+            <span className="mt-0.5 block truncate text-[11px] leading-4 text-[#777]">{mobileIdentity.subject}</span>
+          </div>
+        )}
+
         <div
           role="group"
           aria-label="Reacciones del vídeo"
           aria-busy={reactionPending}
           className={compact
             ? "ml-auto inline-flex h-9 items-center gap-3 text-white"
-            : "ml-auto inline-flex h-10 items-center overflow-hidden rounded-full border border-[#171717] bg-white shadow-[0_1px_2px_rgba(0,0,0,.06)]"}
+            : mobileIdentity
+              ? "ml-auto inline-flex h-9 shrink-0 items-center overflow-hidden rounded-full border border-[#171717] bg-white shadow-[0_1px_2px_rgba(0,0,0,.06)] sm:h-10"
+              : "ml-auto inline-flex h-10 items-center overflow-hidden rounded-full border border-[#171717] bg-white shadow-[0_1px_2px_rgba(0,0,0,.06)]"}
         >
           <button
             type="button"
@@ -557,7 +590,11 @@ export default function CreatorContentActions({
           )}
         </div>
 
-        <div className={compact ? "inline-flex items-center gap-3 text-white" : "inline-flex items-center gap-2"}>
+        <div className={compact
+          ? "inline-flex items-center gap-3 text-white"
+          : mobileIdentity
+            ? "hidden items-center gap-2 sm:inline-flex"
+            : "inline-flex items-center gap-2"}>
           {showComments && (
             <button
               type="button"

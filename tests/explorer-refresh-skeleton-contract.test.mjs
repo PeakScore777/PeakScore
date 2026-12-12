@@ -29,7 +29,8 @@ test("el Explorador muestra Chispas como cuadrícula Shorts en móvil y conserva
   assert.match(chispasRail, /\/aprender\/mira-y-aprende/);
   assert.match(chispasRail, /grid grid-cols-2 gap-\[3px\] sm:hidden/);
   assert.match(chispasRail, /relative hidden sm:block/);
-  assert.match(chispasRail, /aspect-\[9\/16\]/);
+  assert.match(chispasRail, /aspect-\[2\/3\] w-full rounded-none border-0/);
+  assert.match(chispasRail, /aspect-\[9\/16\] w-\[calc/);
   assert.match(chispasRail, /aria-label="Ver todas las Chispas"/);
 });
 

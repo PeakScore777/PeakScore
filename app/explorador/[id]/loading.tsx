@@ -103,7 +103,7 @@ export default function ExplorerCreatorContentLoading() {
 
       <div className="mx-auto max-w-[1600px]">
         <Link
-          href="/aprender#mira-y-aprende"
+          href="/aprender#learning-explorer-title"
           prefetch
           className="mb-3 inline-flex items-center gap-2 text-lg font-semibold leading-none text-[#606060]"
         >
@@ -148,7 +148,7 @@ export default function ExplorerCreatorContentLoading() {
               <SkeletonBlock className="h-7 w-[min(72%,620px)] rounded-md" />
             </div>
 
-            <div className="mt-2 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+            <div className="mt-2 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 sm:hidden">
               <SkeletonBlock className="h-3.5 w-24 rounded-sm" />
               <span aria-hidden="true" className="text-[#c7c7c7]">·</span>
               <SkeletonBlock className="h-3.5 w-16 rounded-sm" />
@@ -156,7 +156,7 @@ export default function ExplorerCreatorContentLoading() {
               <SkeletonBlock className="hidden h-3.5 w-7 rounded-sm sm:block" />
             </div>
 
-            <div className="mt-2 rounded-xl bg-[#f1f1f1] px-3.5 py-3">
+            <div className="mt-2 rounded-xl bg-[#f1f1f1] px-3.5 py-3 sm:hidden">
               <div className="space-y-2">
                 <SkeletonBlock className="h-3 w-full bg-[#e4e4e4]" />
                 <SkeletonBlock className="h-3 w-[94%] bg-[#e4e4e4]" />
@@ -165,7 +165,7 @@ export default function ExplorerCreatorContentLoading() {
             </div>
 
             {/* Match the actual 44px profile, follow button, and reaction controls row. */}
-            <div className="mt-4 flex w-full min-w-0 flex-nowrap items-center justify-between gap-1.5 sm:gap-3">
+            <div className="mt-4 flex w-full min-w-0 flex-nowrap items-center justify-between gap-1.5 sm:hidden">
               <div className="flex shrink-0 items-center gap-1.5">
                 <SkeletonBlock className="size-11 rounded-full" />
                 <SkeletonBlock className="size-11 rounded-full" />
@@ -183,7 +183,7 @@ export default function ExplorerCreatorContentLoading() {
             </div>
 
             {/* The real page renders this dark comments preview card on mobile. */}
-            <div className="mt-5 flex min-h-[118px] w-full flex-col gap-3 rounded-[16px] bg-[#262626] px-4 py-3.5 sm:hidden">
+            <div className="mt-5 flex min-h-[118px] w-full flex-col gap-3 rounded-[16px] bg-[#262626] px-4 py-3.5">
               <div className="flex items-center gap-2">
                 <span className="text-sm font-bold text-white">Comentarios</span>
                 <SkeletonBlock className="h-3 w-5 rounded-sm bg-white/20" />
@@ -198,7 +198,7 @@ export default function ExplorerCreatorContentLoading() {
               </div>
             </div>
 
-            {/* Desktop keeps the creator/channel row after the title, as on the real page. */}
+            {/* Desktop channel identity/actions sit before comments, like the real page. */}
             <div className="mt-4 hidden min-w-0 items-center justify-between gap-4 sm:flex">
               <div className="flex min-w-0 items-center gap-3">
                 <SkeletonBlock className="size-11 shrink-0 rounded-full" />
@@ -208,8 +208,10 @@ export default function ExplorerCreatorContentLoading() {
                 </div>
               </div>
               <div className="flex items-center gap-2">
+                <SkeletonBlock className="h-10 w-10 rounded-full" />
                 <SkeletonBlock className="h-10 w-24 rounded-full" />
                 <SkeletonBlock className="h-10 w-24 rounded-full" />
+                <SkeletonBlock className="h-10 w-10 rounded-full" />
               </div>
             </div>
 

@@ -5,6 +5,28 @@ import { readFileSync } from "node:fs";
 const read = (path) => readFileSync(new URL(path, import.meta.url), "utf8");
 const loading = read("../app/explorador/[id]/loading.tsx");
 const page = read("../components/aprender/PublishedCreatorContent.tsx");
+const learningCatalog = read("../components/aprender/LearningCatalog.tsx");
+const chispasRail = read("../components/creator/ChispasChannelRail.tsx");
+const omegaLauncher = read("../components/layout/GlobalOrbyClassroomLauncher.tsx");
+
+test("el Explorador muestra Chispas debajo de los cursos gratuitos con el mismo carrusel de los canales", () => {
+  assert.match(learningCatalog, /<LearningExplorerSection \/>[\s\S]*<ChispasChannelRail creatorId=\{null\} mode="explorer" \/>/);
+  assert.match(learningCatalog, /import ChispasChannelRail from "@\/components\/creator\/ChispasChannelRail"/);
+  assert.match(chispasRail, /mode\?: "channel" \| "explorer"/);
+  assert.match(chispasRail, /mode === "explorer" \? "explorer" : creatorId/);
+  assert.match(chispasRail, /\.eq\("is_short", true\)/);
+  assert.match(chispasRail, /\.eq\("publication_status", "published"\)/);
+  assert.match(chispasRail, /\.eq\("access_type", "free"\)/);
+  assert.match(chispasRail, /\.eq\("visibility", "public"\)/);
+  assert.match(chispasRail, /mode === "explorer" \? "\/aprender" : "\/canal\/" \+ creatorId/);
+  assert.match(chispasRail, /aspect-\[9\/16\]/);
+});
+
+test("el botón flotante de OmegaX no se muestra en el Explorador", () => {
+  assert.match(omegaLauncher, /path === "\/aprender" \|\| path\.startsWith\("\/aprender\/"\)/);
+  assert.match(omegaLauncher, /path === "\/explorador" \|\| path\.startsWith\("\/explorador\/"\)/);
+  assert.match(omegaLauncher, /if \(!isAuthenticated \|\| isExcludedPath\(pathname\)\) return null/);
+});
 
 test("el reproductor conserva el SpiralLoader original de PeakScore y no usa el anillo nuevo", () => {
   assert.ok(loading.includes("const SPIRAL_DOTS = ["));

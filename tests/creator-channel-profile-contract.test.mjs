@@ -565,6 +565,13 @@ test("la oferta Premium del canal muestra conteos reales, material, precio y los
   assert.ok(premiumContentGate.includes("/images/creator/premium-video-peakscore.webp"));
   assert.ok(premiumContentGate.includes("/images/creator/premium-material-document.webp"));
   assert.ok(premiumContentGate.includes("/images/illustrations/books-stack.webp"));
+  assert.ok(premiumContentGate.includes("ps-premium-offer-card-feature-art--offset"));
+  assert.ok(premiumContentGate.includes("transform: translateX(8px)"));
+  assert.ok(premiumContentGate.includes("ps-premium-offer-card-feature-art--books"));
+  assert.ok(premiumContentGate.includes("transform: scale(1.5)"));
+  assert.ok(!premiumContentGate.includes("ps-premium-offer-card-stamp"));
+  assert.ok(premiumContentGate.includes("/images/creator/premium-material-document.webp"));
+  assert.ok(premiumContentGate.includes("/images/illustrations/books-stack.webp"));
   assert.ok(premiumContentGate.includes("grid-template-columns: repeat(2, minmax(0, 1fr))"));
   assert.ok(premiumContentGate.includes("justify-content: flex-start"));
   assert.ok(premiumContentGate.includes("Canal del profesor"));

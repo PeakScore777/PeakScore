@@ -1243,9 +1243,9 @@ export default function CreatorContentComments({
       </div>
 
       {theme === "dark" ? (
-        <div className="ps-chispa-comment-composer flex items-center gap-2.5">
+        <div className="ps-chispa-comment-composer flex items-center gap-2">
           {avatarFor(userId, "Tu perfil", "size-9")}
-          <form onSubmit={submitComment} className="ps-chispa-comment-form flex min-w-0 flex-1 items-center gap-2">
+          <form onSubmit={submitComment} className="ps-chispa-comment-form flex min-w-0 flex-1 items-center gap-1.5">
             <div className="ps-chispa-comment-input-shell relative flex min-w-0 flex-1 items-center" ref={emojiPickerRef}>
               {emojiPickerOpen && (
                 <div className="ps-chispa-comment-emoji-popover absolute bottom-full right-0 z-30 mb-0" data-theme="dark">
@@ -1434,7 +1434,7 @@ export default function CreatorContentComments({
           order: 3;
           flex: 0 0 auto;
           margin-top: auto;
-          padding: 10px 0 2px;
+          padding: 12px 0 4px;
           background: #101010;
           border: 0 !important;
           border-top: 0 !important;
@@ -1556,8 +1556,8 @@ export default function CreatorContentComments({
            MIT License, Copyright (c) marcelodolza (Marcelo Dolza), 00Kubi (Kubi) */
         :global(.ps-chispa-send-button) {
           --primary: #4f46e5; --neutral-1: #ffffff; --neutral-2: #f3f4f6; --radius: 12px;
-          width: 84px; min-width: 84px; max-width: 84px; height: 36px; min-height: 36px; max-height: 36px;
-          padding: 0 7px; display: flex; flex: 0 0 84px; align-items: center; justify-content: center;
+          width: 80px; min-width: 80px; max-width: 80px; height: 40px; min-height: 40px; max-height: 40px;
+          padding: 0 7px; display: flex; flex: 0 0 80px; align-items: center; justify-content: center;
           position: relative; cursor: pointer; border: 0; border-radius: var(--radius);
           background: linear-gradient(var(--neutral-1),var(--neutral-2)); color: #111111 !important;
           -webkit-text-fill-color: #111111 !important; text-shadow: 0 1px 1px rgba(0,0,0,.2);
@@ -1707,7 +1707,7 @@ export default function CreatorContentComments({
         }
         .ps-chispa-comment-input-shell {
           min-width: 0;
-          min-height: 44px;
+          min-height: 56px;
           border: 1px solid #3a3a3a;
           border-radius: 22px;
           background: #222222;
@@ -1724,12 +1724,12 @@ export default function CreatorContentComments({
           display: block;
           flex: 1 1 auto;
           min-width: 0;
-          min-height: 42px;
+          min-height: 54px;
           max-height: 144px;
           width: 100%;
           resize: none;
           overflow-y: auto;
-          padding: 11px 52px 10px 15px;
+          padding: 15px 50px 14px 15px;
           border: 0 !important;
           outline: 0 !important;
           box-shadow: none !important;
@@ -1748,10 +1748,10 @@ export default function CreatorContentComments({
         }
         .ps-chispa-comment-emoji-button {
           position: absolute;
-          right: 7px;
-          top: auto;
-          bottom: 6px;
-          transform: none;
+          right: 8px;
+          top: 50%;
+          bottom: auto;
+          transform: translateY(-50%);
           display: flex;
           width: 32px;
           height: 32px;
@@ -1770,7 +1770,7 @@ export default function CreatorContentComments({
           color: #ffffff !important;
         }
         .ps-chispa-comment-emoji-button:active {
-          transform: scale(.9);
+          transform: translateY(-50%) scale(.9);
         }
         :global(.ps-chispa-comment-emoji-popover) {
           position: absolute;
@@ -1814,9 +1814,9 @@ export default function CreatorContentComments({
           flex: 1 1 0;
           min-width: 0;
           width: auto;
-          height: 36px !important;
-          min-height: 36px !important;
-          max-height: 36px !important;
+          height: 40px !important;
+          min-height: 40px !important;
+          max-height: 40px !important;
           align-items: center;
           justify-content: center;
           padding: 0 !important;

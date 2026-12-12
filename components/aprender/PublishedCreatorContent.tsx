@@ -259,6 +259,7 @@ function CreatorVideoPlayer({
   useEffect(() => () => {
     if (feedbackTimerRef.current) clearTimeout(feedbackTimerRef.current);
     if (singleTapTimerRef.current) clearTimeout(singleTapTimerRef.current);
+    lastTapRef.current = null;
   }, [src]);
 
   const playbackProgressCallbackRef = useRef(onPlaybackProgress);

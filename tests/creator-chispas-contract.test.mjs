@@ -550,6 +550,12 @@ test("el feed vertical reproduce, navega por gestos y teclado y conecta interacc
   assert.match(feed, /function ChispaBookmarkCheckbox/);
   assert.match(feed, /ps-chispa-save-solid/);
   assert.match(globalCss, /@keyframes ps-chispa-save-fill/);
+  assert.match(feed, /ps-chispa-save-animating/);
+  assert.match(feed, /onAnimationEnd=\{\(\) => setAnimating\(false\)\}/);
+  assert.match(globalCss, /\.ps-chispa-save-container \.ps-chispa-save-regular,[\s\S]*?animation: none;/);
+  assert.match(globalCss, /\.ps-chispa-save-container\.ps-chispa-save-animating input:not\(:checked\) ~ \.ps-chispa-save-regular,[\s\S]*?animation: ps-chispa-save-fill \.5s;/);
+  assert.match(globalCss, /flex: 0 0 44px;/);
+  assert.match(globalCss, /@media \(hover: hover\) and \(pointer: fine\)/);
   assert.match(feed, /checked=\{saved\}/);
   assert.match(feed, /¡Enlace copiado!/);
   assert.doesNotMatch(feed, /saved \? "Guardado" : "Guardar"/);

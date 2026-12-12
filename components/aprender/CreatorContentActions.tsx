@@ -75,6 +75,8 @@ type Props = {
   initialCommentCount?: number;
   initialSaved?: boolean;
   compact?: boolean;
+  showComments?: boolean;
+  showSave?: boolean;
   onViewCount?: (count: number) => void;
 };
 
@@ -89,6 +91,8 @@ export default function CreatorContentActions({
   initialCommentCount = 0,
   initialSaved = false,
   compact = false,
+  showComments = true,
+  showSave = true,
   onViewCount,
 }: Props) {
   const [likes, setLikes] = useState(initialLikes);
@@ -555,39 +559,43 @@ export default function CreatorContentActions({
         </div>
 
         <div className={compact ? "inline-flex items-center gap-3 text-white" : "inline-flex items-center gap-2"}>
-          <button
-            type="button"
-            onClick={() => setCommentsOpen(true)}
-            aria-label={"Abrir comentarios. " + commentCount + " comentarios"}
-            aria-haspopup="dialog"
-            className={compact
-              ? "inline-flex h-9 items-center gap-1.5 rounded-full text-[11px] font-semibold text-white/85 transition hover:text-white"
-              : "inline-flex h-10 items-center gap-2 rounded-full bg-[#f0f0f0] px-3 text-xs font-bold text-[#222] transition hover:bg-[#e6e6e6]"}
-          >
-            <MessageCircle className="size-[19px]" strokeWidth={2} />
-            <span className="tabular-nums">{commentCount.toLocaleString("es-CO")}</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => void toggleSave()}
-            disabled={saveBusy}
-            aria-label={saved ? "Quitar vídeo de Guardados" : "Guardar vídeo"}
-            aria-pressed={saved}
-            title={saved ? "Guardado" : "Guardar"}
-            className={compact
-              ? "inline-flex size-9 items-center justify-center rounded-full text-white/85 transition hover:text-white disabled:opacity-50"
-              : "inline-flex h-10 items-center gap-2 rounded-full bg-[#f0f0f0] px-3 text-xs font-bold text-[#222] transition hover:bg-[#e6e6e6] disabled:opacity-50"}
-          >
-            {saved ? <BookmarkCheck className="size-[19px]" /> : <Bookmark className="size-[19px]" />}
-            {!compact && <span>{saved ? "Guardado" : "Guardar"}</span>}
-          </button>
+          {showComments && (
+            <button
+              type="button"
+              onClick={() => setCommentsOpen(true)}
+              aria-label={"Abrir comentarios. " + commentCount + " comentarios"}
+              aria-haspopup="dialog"
+              className={compact
+                ? "inline-flex h-9 items-center gap-1.5 rounded-full text-[11px] font-semibold text-white/85 transition hover:text-white"
+                : "inline-flex h-10 items-center gap-2 rounded-full bg-[#f0f0f0] px-3 text-xs font-bold text-[#222] transition hover:bg-[#e6e6e6]"}
+            >
+              <MessageCircle className="size-[19px]" strokeWidth={2} />
+              <span className="tabular-nums">{commentCount.toLocaleString("es-CO")}</span>
+            </button>
+          )}
+          {showSave && (
+            <button
+              type="button"
+              onClick={() => void toggleSave()}
+              disabled={saveBusy}
+              aria-label={saved ? "Quitar vídeo de Guardados" : "Guardar vídeo"}
+              aria-pressed={saved}
+              title={saved ? "Guardado" : "Guardar"}
+              className={compact
+                ? "inline-flex size-9 items-center justify-center rounded-full text-white/85 transition hover:text-white disabled:opacity-50"
+                : "inline-flex h-10 items-center gap-2 rounded-full bg-[#f0f0f0] px-3 text-xs font-bold text-[#222] transition hover:bg-[#e6e6e6] disabled:opacity-50"}
+            >
+              {saved ? <BookmarkCheck className="size-[19px]" /> : <Bookmark className="size-[19px]" />}
+              {!compact && <span>{saved ? "Guardado" : "Guardar"}</span>}
+            </button>
+          )}
         </div>
 
         {error && <p role="alert" className="basis-full text-right text-[10px] text-[#a23b3b]">{error}</p>}
       </div>
 
       <AnimatePresence>
-        {commentsOpen && (
+        {showComments && commentsOpen && (
           <motion.div
             className="fixed inset-0 z-[120] flex items-end justify-center bg-black/55 backdrop-blur-[1px] sm:items-center sm:px-5 sm:py-6"
             initial={{ opacity: 0 }}

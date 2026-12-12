@@ -83,6 +83,15 @@ type ChispaStatsRow = {
 
 const CHISPAS_PAGE_SIZE = 12;
 
+function shuffleChispaFeedItems<T>(values: T[]): T[] {
+  const shuffled = [...values];
+  for (let index = shuffled.length - 1; index > 0; index -= 1) {
+    const swapIndex = Math.floor(Math.random() * (index + 1));
+    [shuffled[index], shuffled[swapIndex]] = [shuffled[swapIndex], shuffled[index]];
+  }
+  return shuffled;
+}
+
 const FOLLOW_PARTICLES = Array.from({ length: 20 }, (_, index) => {
   const angle = (index / 20) * Math.PI * 2;
   const distance = 38 + ((index * 13) % 30);
@@ -705,7 +714,7 @@ export default function ChispasFeed({
         .order("published_at", { ascending: false })
         .range(from, to);
       if (queryError) throw queryError;
-      const rows = (data ?? []) as ChispaPageRow[];
+      const rows = shuffleChispaFeedItems((data ?? []) as ChispaPageRow[]);
       nextOffsetRef.current = from + rows.length;
       if (rows.length < CHISPAS_PAGE_SIZE) setHasMore(false);
       if (!rows.length) return;

@@ -528,6 +528,7 @@ export default function ChispasFeed({
   const [commentsOpen, setCommentsOpen] = useState(false);
   const [commentPanelCount, setCommentPanelCount] = useState(0);
   const [shareCopied, setShareCopied] = useState(false);
+  const [shareFeedback, setShareFeedback] = useState("¡Enlace copiado!");
   const [shareOpenId, setShareOpenId] = useState<string | null>(null);
   const [commentAnimationKey, setCommentAnimationKey] = useState(0);
   const [followBusyId, setFollowBusyId] = useState<string | null>(null);
@@ -1081,9 +1082,10 @@ export default function ChispasFeed({
         textarea.remove();
         if (!copied) throw new Error("clipboard unavailable");
       }
+      setShareFeedback("¡Enlace copiado!");
       setShareCopied(true);
       setError("");
-      window.setTimeout(() => setShareCopied(false), 1800);
+      window.setTimeout(() => setShareCopied(false), 2200);
       return true;
     } catch {
       // Last-resort fallback for browser permission policies and non-secure origins.
@@ -1117,7 +1119,9 @@ export default function ChispasFeed({
   ) => {
     const url = window.location.origin + "/chispas?video=" + encodeURIComponent(item.id) + "&returnTo=" + encodeURIComponent(returnTo);
     const shareText = item.title ? item.title + " — Mira esta Chispa en PeakScore." : "Mira esta Chispa en PeakScore.";
+    const sharePayload = shareText + " " + url;
     setShareCopied(false);
+    setError("");
 
     if (destination === "copy") {
       await copyShareLink(url);
@@ -1126,29 +1130,24 @@ export default function ChispasFeed({
     }
 
     if (destination === "whatsapp") {
-      window.open("https://wa.me/?text=" + encodeURIComponent(shareText), "_blank", "noopener,noreferrer");
+      window.open("https://wa.me/?text=" + encodeURIComponent(sharePayload), "_blank", "noopener,noreferrer");
       setShareOpenId(null);
       return;
     }
 
-    // Instagram and TikTok do not publish a generic web URL for prefilled link sharing.
-    // Use the device share sheet so users can select the app when it is installed.
-    if (navigator.share) {
-      try {
-        await navigator.share({ title: item.title || "Chispa de PeakScore", text: shareText, url });
-        setShareOpenId(null);
-        return;
-      } catch (shareError) {
-        if (shareError instanceof Error && shareError.name === "AbortError") return;
-      }
-    }
+    // Instagram and TikTok do not expose a supported web URL that accepts a
+    // prefilled arbitrary Chispa link. Open the chosen service synchronously
+    // from the click (before awaiting clipboard permission), then let the user
+    // paste the copied link wherever that platform allows sharing.
+    const isInstagram = destination === "instagram";
+    const platformName = isInstagram ? "Instagram" : "TikTok";
+    const target = isInstagram ? "https://www.instagram.com/" : "https://www.tiktok.com/";
+    window.open(target, "_blank", "noopener,noreferrer");
 
-    // Desktop/browser fallback: copy the link and open the requested service.
     const copied = await copyShareLink(url);
     if (copied) {
-      const target = destination === "instagram" ? "https://www.instagram.com/" : "https://www.tiktok.com/";
-      window.open(target, "_blank", "noopener,noreferrer");
-      setError("Enlace copiado. Pégalo en " + (destination === "instagram" ? "Instagram" : "TikTok") + ".");
+      setShareFeedback("Enlace copiado. Pégalo en " + platformName + ".");
+      window.setTimeout(() => setShareCopied(false), 2600);
     }
     setShareOpenId(null);
   };
@@ -1674,7 +1673,7 @@ export default function ChispasFeed({
         <button type="button" aria-label="Siguiente video" onClick={() => goTo(activeIndex + 1)} disabled={activeIndex >= orderedItems.length - 1} className="pointer-events-auto grid size-10 place-items-center rounded-full bg-black/55 text-white backdrop-blur transition hover:bg-black/85 disabled:opacity-25"><ArrowDown className="size-5"/></button>
       </div>
 
-      {shareCopied && <div role="status" aria-live="polite" className="absolute bottom-3 left-1/2 z-40 -translate-x-1/2 rounded-full border border-white/15 bg-[#171717]/95 px-4 py-2 text-xs font-semibold text-white shadow-xl">¡Enlace copiado!</div>}
+      {shareCopied && <div role="status" aria-live="polite" className="absolute bottom-3 left-1/2 z-40 -translate-x-1/2 rounded-full border border-white/15 bg-[#171717]/95 px-4 py-2 text-xs font-semibold text-white shadow-xl">{shareFeedback}</div>}
       {error && <div role="alert" className="absolute bottom-3 left-1/2 z-40 -translate-x-1/2 rounded-full border border-red-300/20 bg-black/85 px-4 py-2 text-xs text-red-100">{error}</div>}
 
       {commentsOpen && activeItem && (

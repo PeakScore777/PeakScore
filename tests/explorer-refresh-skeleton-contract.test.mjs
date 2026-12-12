@@ -8,6 +8,7 @@ const page = read("../components/aprender/PublishedCreatorContent.tsx");
 const learningCatalog = read("../components/aprender/LearningCatalog.tsx");
 const chispasRail = read("../components/creator/ChispasChannelRail.tsx");
 const omegaLauncher = read("../components/layout/GlobalOrbyClassroomLauncher.tsx");
+const globalNavbar = read("../components/layout/GlobalNavbar.tsx");
 
 test("el Explorador muestra Chispas debajo de los cursos gratuitos con el mismo carrusel de los canales", () => {
   assert.match(learningCatalog, /<LearningExplorerSection \/>[\s\S]*<ChispasChannelRail creatorId=\{null\} mode="explorer" \/>/);
@@ -26,6 +27,23 @@ test("el botón flotante de OmegaX no se muestra en el Explorador", () => {
   assert.match(omegaLauncher, /path === "\/aprender" \|\| path\.startsWith\("\/aprender\/"\)/);
   assert.match(omegaLauncher, /path === "\/explorador" \|\| path\.startsWith\("\/explorador\/"\)/);
   assert.match(omegaLauncher, /if \(!isAuthenticated \|\| isExcludedPath\(pathname\)\) return null/);
+});
+
+test("los videos gratuitos del Explorador excluyen Chispas en la primera página y en Cargar más", () => {
+  const freeQueries = learningCatalog.split('.eq("content_type", "course")').slice(1);
+  assert.equal(freeQueries.length, 2);
+  for (const query of freeQueries) {
+    assert.match(query, /\.eq\("is_short", false\)/);
+    assert.match(query, /\.eq\("access_type", "free"\)/);
+  }
+  assert.match(chispasRail, /\.eq\("is_short", true\)/);
+});
+
+test("Aprende no ofrece Niveles en su menú desplegable", () => {
+  assert.doesNotMatch(globalNavbar, /label: "Niveles"/);
+  assert.match(globalNavbar, /label: "Juegos"/);
+  assert.match(globalNavbar, /label: "Mira y aprende"/);
+  assert.match(globalNavbar, /label: "Simulacros"/);
 });
 
 test("el reproductor conserva el SpiralLoader original de PeakScore y no usa el anillo nuevo", () => {

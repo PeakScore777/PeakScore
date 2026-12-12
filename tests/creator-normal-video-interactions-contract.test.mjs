@@ -27,10 +27,10 @@ test("normal-video watch recommendations never request or render Chispas", () =>
   assert.match(player, /initialSaved=\{content\.initialSaved\}/);
   assert.match(player, /commentPreview=\{content\.commentPreview\}/);
   assert.match(player, /mt-2 sm:hidden/);
-  assert.match(player, /<h1 className="mt-5 text-2xl font-black tracking-tight sm:text-3xl">\{content\.title\}<\/h1>[\s\S]*?@content\.creatorHandle/);
+  assert.match(player, /<h1 className="mt-5 text-2xl font-black tracking-tight sm:text-3xl">\{content\.title\}<\/h1>[\s\S]*?@\{content\.creatorHandle/);
   assert.match(player, /AnimatedNumber value=\{likeCount\}[\s\S]*?AnimatedNumber value=\{viewCount\}/);
   assert.match(player, /descriptionExpanded \? "" : "line-clamp-2"/);
-  assert.match(player, /@content\.creatorHandle/);
+  assert.match(player, /@\{content\.creatorHandle/);
   assert.match(player, /AnimatedNumber value=\{likeCount\}/);
   assert.match(player, /AnimatedNumber value=\{viewCount\}/);
   assert.match(player, /descriptionExpanded \? "" : "line-clamp-2"/);

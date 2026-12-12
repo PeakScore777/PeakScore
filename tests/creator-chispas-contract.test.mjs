@@ -278,7 +278,7 @@ test("guardar un comentario sin cambiar su texto no lo marca como editado", () =
 test("fijar comentarios no los marca como editados y los espectadores reciben el cambio en tiempo real", () => {
   const pinMigration = read("../supabase/migrations/20261211234424_creator_comment_edit_and_pin_realtime.sql");
   assert.match(comments, /edited_at/);
-  assert.match(comments, /comment\.edited_at && <span>· editado<\/span>/);
+  assert.match(comments, /comment\.edited_at && <span className="shrink-0 text-\[10px\] font-medium text-\[\#888\]">\(editado\)<\/span>/);
   assert.match(comments, /\.order\("is_pinned", \{ ascending: false \}\)/);
   assert.match(comments, /comments_updated/);
   assert.match(pinMigration, /add column if not exists edited_at timestamptz/);

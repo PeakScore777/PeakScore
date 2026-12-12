@@ -84,7 +84,7 @@ test("video actions persist saves and open the reusable comments bottom sheet", 
   assert.match(actions, /mobileIdentity && \(/);
   assert.match(actions, /size-11 shrink-0 items-center justify-center overflow-hidden rounded-full sm:hidden/);
   assert.match(actions, /ml-\[3px\] inline-flex size-11 shrink-0 items-center.*sm:ml-\[25px\] sm:size-10/);
-  assert.match(actions, /hidden -translate-x-1\/2 items-center gap-2[\\s\\S]*?sm:inline-flex/);
+  assert.match(actions, /hidden -translate-x-1\/2 items-center gap-2[\s\S]*?sm:inline-flex/);
   assert.match(actions, /inline-flex size-11 items-center justify-center overflow-visible/);
   assert.match(actions, /hidden items-center gap-2 sm:inline-flex/);
   assert.match(actions, /w-full min-w-0 flex-nowrap items-center gap-1\.5/);

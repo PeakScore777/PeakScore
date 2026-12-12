@@ -284,6 +284,12 @@ test("AnimatedNumber muestra solo los dígitos necesarios y no da vueltas extra"
   assert.match(comments, /delay: stagger \? Math\.min\(0\.08, ordinal \* 0\.018\) : 0/);
 });
 
+test("AnimatedNumber mantiene visible el cero al bajar de uno a cero", () => {
+  assert.match(comments, /const reel = Array\.from\([\s\S]*from \+ step \* direction/);
+  assert.match(comments, /animate=\{\{ y: "-" \+ steps \+ "em" \}\}/);
+  assert.doesNotMatch(comments, /animate=\{\{ y: direction === 1/);
+});
+
 test("los likes y sus contadores se actualizan sin animación de entrada retardada", () => {
   assert.match(comments, /updateReactionStats\(commentId, \(current\) =>/);
   assert.doesNotMatch(comments, /animatedReactions|reactionAnimationTimersRef/);

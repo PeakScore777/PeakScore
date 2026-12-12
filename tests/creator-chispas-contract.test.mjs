@@ -613,39 +613,49 @@ test("la auditoría humana es posterior a la publicación y está restringida a 
 });
 
 
-test("la ficha lateral de Chispas sube 6px y seguir queda encima de me gusta", () => {
+test("Chispas llena el viewport móvil y mantiene un único botón Seguir en el carril de acciones", () => {
   const leftAsideStart = feed.indexOf('<aside className="hidden h-[70%]');
   const leftAsideEnd = feed.indexOf("</aside>", leftAsideStart);
-  const rightAsideStart = feed.indexOf('<aside className="col-start-2 row-start-1');
+  const mobileOverlayStart = feed.indexOf('<div className="absolute inset-x-4 bottom-5 z-10 lg:hidden">');
+  const mobileOverlayEnd = feed.indexOf("</div>", feed.indexOf("</div>", mobileOverlayStart) + 7);
+  const rightAsideStart = feed.indexOf('<aside className="absolute bottom-[17%] right-2');
   const rightAsideEnd = feed.indexOf("</aside>", rightAsideStart);
   assert.ok(leftAsideStart >= 0 && leftAsideEnd > leftAsideStart);
+  assert.ok(mobileOverlayStart >= 0 && mobileOverlayEnd > mobileOverlayStart);
   assert.ok(rightAsideStart >= 0 && rightAsideEnd > rightAsideStart);
-
   const leftAside = feed.slice(leftAsideStart, leftAsideEnd);
+  const mobileOverlay = feed.slice(mobileOverlayStart, mobileOverlayEnd);
   const rightAside = feed.slice(rightAsideStart, rightAsideEnd);
   assert.ok(leftAside.includes("lg:translate-y-[232px]"));
   assert.doesNotMatch(leftAside, /<ChispaFollowAction/);
-  assert.match(rightAside, /flex-col items-center justify-end gap-5/);
+  assert.doesNotMatch(mobileOverlay, /<ChispaFollowAction/);
+  assert.match(rightAside, /absolute bottom-\[17%\] right-2/);
+  assert.match(rightAside, /sm:relative sm:bottom-auto sm:right-auto/);
   assert.ok(rightAside.indexOf("!item.isOwnContent") >= 0 && rightAside.indexOf("!item.isOwnContent") < rightAside.indexOf("<ChispaFollowAction") && rightAside.indexOf("<ChispaFollowAction") < rightAside.indexOf("<ChispaHeartLike"));
 });
 
-
-test("los metadatos de Chispas alinean el contador y usan un ojo negro con borde blanco", () => {
-  assert.equal((feed.match(/title="Visualizaciones"/g) ?? []).length, 2);
-  assert.equal(feed.split('className="relative -top-[2px] inline-flex items-center"').length - 1, 2);
-  assert.equal(feed.split("M2.2 12s3.5-6.1 9.8-6.1").length - 1, 2);
-  assert.equal(feed.split('stroke="#ffffff" strokeWidth="1.8"').length - 1, 2);
-  assert.ok(!feed.includes("{item.subject} · <AnimatedNumber"));
-  assert.doesNotMatch(feed, /> vistas</);
+test("el video de Chispas ocupa todo el espacio móvil y recubre el fondo sin márgenes negros laterales", () => {
+  assert.match(feed, /h-\[calc\(100dvh-76px\)\][^"]*overflow-hidden px-0 py-0 sm:px-5 sm:py-3/);
+  assert.match(feed, /grid h-full w-full max-w-none grid-cols-1 items-center gap-0 sm:max-h-\[880px\]/);
+  assert.match(feed, /absolute inset-0 z-0 col-start-1 row-start-1 h-full max-h-none w-full max-w-none aspect-auto/);
+  assert.match(feed, /rounded-none border-0 bg-black shadow-none sm:relative/);
+  assert.match(feed, /size-full cursor-pointer bg-black object-cover sm:object-contain/);
 });
 
+test("el feed de Chispas no muestra materia ni visualizaciones sobre el video", () => {
+  assert.equal((feed.match(/title="Visualizaciones"/g) ?? []).length, 0);
+  assert.equal(feed.split("M2.2 12s3.5-6.1 9.8-6.1").length - 1, 0);
+  assert.doesNotMatch(feed, /> vistas</);
+  assert.doesNotMatch(feed, /<span>\{item\.subject\}<\/span>/);
+  assert.doesNotMatch(feed, /<AnimatedNumber value=\{viewCounts\.get\(item\.id\)/);
+});
 
 test("Chispas acumula tiempo real a través de los bucles y cuenta reproducciones propias verificadas", () => {
   const viewSessionFlow = feed.slice(feed.indexOf("const startViewSession"), feed.indexOf("const setVideoRef"));
   assert.doesNotMatch(viewSessionFlow, /item\.isOwnContent/);
   assert.match(feed, /lastMediaPositionByIdRef/);
   assert.match(feed, /accumulatedPlaybackSecondsByIdRef/);
-  const videoElement = feed.slice(feed.indexOf("<video"), feed.indexOf('className="size-full cursor-pointer bg-black object-contain"'));
+  const videoElement = feed.slice(feed.indexOf("<video"), feed.indexOf('className="size-full cursor-pointer bg-black object-cover sm:object-contain"'));
   const completionHandler = feed.slice(feed.indexOf("const handleVideoEnded"), feed.indexOf("const handleVideoTimeUpdate"));
   assert.ok(videoElement.includes("onEnded={(event) => {"));
   assert.ok(videoElement.includes("handleVideoEnded(item, index, event.currentTarget)"));
@@ -682,7 +692,7 @@ test("cada repetición válida de una Chispa crea una vista nueva y actualiza el
 
 
 test("una vista de Chispas solo se inserta cuando termina el video completo", () => {
-  const videoElement = feed.slice(feed.indexOf("<video"), feed.indexOf('className="size-full cursor-pointer bg-black object-contain"'));
+  const videoElement = feed.slice(feed.indexOf("<video"), feed.indexOf('className="size-full cursor-pointer bg-black object-cover sm:object-contain"'));
   const completionHandler = feed.slice(feed.indexOf("const handleVideoEnded"), feed.indexOf("const handleVideoTimeUpdate"));
   assert.ok(videoElement.includes("onEnded={(event) => {"));
   assert.ok(videoElement.includes("handleVideoEnded(item, index, event.currentTarget)"));

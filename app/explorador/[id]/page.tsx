@@ -28,6 +28,11 @@ type RecommendationMetricRow = {
   like_count: number | string | null;
 };
 
+type CommentPreviewRow = {
+  user_id: string;
+  body: string;
+};
+
 function shuffleExplorerRecommendations<T>(values: T[]): T[] {
   const shuffled = [...values];
   for (let index = shuffled.length - 1; index > 0; index -= 1) {
@@ -244,6 +249,7 @@ export default async function ExplorerCreatorContentPage({
     { data: recommendationRows },
     { count: commentCount },
     { data: savedContent },
+    { data: commentPreviewRow },
     { data: assetRows, error: assetError },
     { data: chapterRows, error: chapterError },
   ] = await Promise.all([
@@ -277,6 +283,16 @@ export default async function ExplorerCreatorContentPage({
       .eq("user_id", user.id)
       .maybeSingle(),
     supabase
+      .from("creator_content_comments")
+      .select("user_id,body")
+      .eq("content_id", content.id)
+      .eq("is_hidden", false)
+      .is("parent_id", null)
+      .order("is_pinned", { ascending: false })
+      .order("created_at", { ascending: false })
+      .limit(1)
+      .maybeSingle(),
+    supabase
       .from("creator_content_assets")
       .select("id,asset_type,object_path,original_filename")
       .eq("content_id", content.id)
@@ -291,6 +307,36 @@ export default async function ExplorerCreatorContentPage({
   ]);
 
   if (assetError || chapterError) notFound();
+
+  const commentPreviewRowTyped = commentPreviewRow as CommentPreviewRow | null;
+  let commentPreview: { authorName: string; body: string; avatarUrl: string | null } | null = null;
+  if (commentPreviewRowTyped) {
+    const [{ data: previewCommunityProfile }, { data: previewProfile }] = await Promise.all([
+      supabase
+        .from("community_member_profiles")
+        .select("display_name,avatar_path")
+        .eq("user_id", commentPreviewRowTyped.user_id)
+        .maybeSingle(),
+      supabase
+        .from("profiles")
+        .select("full_name")
+        .eq("id", commentPreviewRowTyped.user_id)
+        .maybeSingle(),
+    ]);
+    const previewAvatarPath = previewCommunityProfile?.avatar_path ?? null;
+    const { data: previewAvatar } = previewAvatarPath
+      ? await supabase.storage
+          .from("community-profile-avatars")
+          .createSignedUrl(previewAvatarPath, 60 * 60)
+      : { data: null };
+    commentPreview = {
+      authorName: previewCommunityProfile?.display_name?.trim()
+        || previewProfile?.full_name?.trim()
+        || "Estudiante PeakScore",
+      body: commentPreviewRowTyped.body,
+      avatarUrl: previewAvatar?.signedUrl ?? null,
+    };
+  }
 
   const engagement = Array.isArray(engagementRows) ? engagementRows[0] : engagementRows;
   const creatorRatingSummary = creatorRatingSummaryData && typeof creatorRatingSummaryData === "object"
@@ -435,6 +481,7 @@ export default async function ExplorerCreatorContentPage({
         viewerId: user.id,
         commentCount: commentCount ?? 0,
         initialSaved: Boolean(savedContent),
+        commentPreview,
         creatorAvatarUrl,
         creatorRatingAvg: Number(creatorRatingSummary.rating_avg ?? 0),
         creatorRatingCount: Number(creatorRatingSummary.rating_count ?? 0),

@@ -694,8 +694,8 @@ export default function CreatorContentActions({
               drag="y"
               dragControls={commentsDragControls}
               dragListener={false}
-              dragConstraints={{ top: 0, bottom: 0 }}
-              dragElastic={0.12}
+              dragConstraints={{ top: -160, bottom: 760 }}
+              dragElastic={0.08}
               dragMomentum={false}
               onDragEnd={(_, info) => {
                 if (info.offset.y < -36) setCommentsExpanded(true);

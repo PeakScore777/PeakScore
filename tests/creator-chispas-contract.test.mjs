@@ -28,6 +28,7 @@ const chispasViewDayMigration = read("../supabase/migrations/20261212170108_crea
 const chispasCompletionMigration = read("../supabase/migrations/20261212170836_creator_chispas_count_view_only_after_full_playback.sql");
 const explorer = read("../app/explorador/[id]/page.tsx");
 const publishedExplorerContent = read("../components/aprender/PublishedCreatorContent.tsx");
+const learningExplorer = read("../components/aprender/LearningCatalog.tsx");
 
 test("el modal de Chispas mantiene el límite de descripción y elimina los textos redundantes", () => {
   assert.match(uploader, /maxLength=\{250\}/);
@@ -202,38 +203,16 @@ test("las Chispas se publican de inmediato y pasan a una auditoría humana indep
 
 });
 
-test("el reproductor del Explorador muestra tres Chispas como la fila vertical de YouTube", () => {
-  assert.match(explorer, /\.eq\("is_short", true\)/);
+test("Chispas permanece en el Explorador y nunca entra en videos normales", () => {
+  assert.match(learningExplorer, /\.eq\("is_short", false\)/);
+  assert.match(learningExplorer, /<ChispasChannelRail creatorId=\{null\} mode="explorer" mobileInline \/>/);
+  assert.match(learningExplorer, /index === Math\.min\(1, items\.length - 1\)/);
   assert.match(explorer, /\.eq\("is_short", false\)/);
-  assert.match(explorer, /\.eq\("is_short", true\)[\s\S]*?\.limit\(100\)/);
-  assert.match(explorer, /\.eq\("content_type", "course"\)/);
-  assert.match(explorer, /\.eq\("publication_status", "published"\)/);
-  assert.match(explorer, /\.eq\("access_type", "free"\)/);
-  assert.match(explorer, /\.eq\("visibility", "public"\)/);
-  assert.match(explorer, /\.limit\(100\)/);
-  assert.match(explorer, /get_creator_chispas_engagement/);
-  assert.match(explorer, /chispasRecommendations=\{chispasRecommendations\}/);
-  assert.match(publishedExplorerContent, /type ChispaRecommendation/);
-  assert.doesNotMatch(publishedExplorerContent, /<h2 className="text-base font-black">Chispas<\/h2>/);
-  assert.match(publishedExplorerContent, /chispasRecommendations\.map\(\(item\) =>/);
-  assert.match(publishedExplorerContent, /w-\[calc\(\(100%_-_20px\)_\/_3\)\] shrink-0 snap-start/);
-  assert.match(publishedExplorerContent, /aspect-\[2\/3\]/);
-  assert.match(publishedExplorerContent, /\/chispas\?video=/);
-  assert.match(publishedExplorerContent, /returnTo=/);
-  assert.match(publishedExplorerContent, /chispasCarouselRef\.current/);
-  assert.match(publishedExplorerContent, /updateChispasArrows/);
-  assert.match(publishedExplorerContent, /new ResizeObserver\(updateChispasArrows\)/);
-  assert.match(publishedExplorerContent, /chispasCanGoForward &&/);
-  assert.match(publishedExplorerContent, /chispasCanGoBack &&/);
-  assert.match(publishedExplorerContent, /size-12 -translate-y-1\/2/);
-  assert.match(publishedExplorerContent, /right: "-19px"/);
-  assert.match(publishedExplorerContent, /left: "-19px"/);
-  assert.match(publishedExplorerContent, /aria-label="Ver más Chispas"/);
-  assert.match(publishedExplorerContent, /left: direction \* viewport\.clientWidth/);
-  assert.match(publishedExplorerContent, /relativePublicationDate\(item\.publishedAt\)/);
-});
-
-test("Chispas aparece debajo de los videos gratuitos sin mezclarse con cursos normales", () => {
+  assert.doesNotMatch(explorer, /chispasRows|chispasRecommendations|get_creator_chispas_engagement/);
+  assert.doesNotMatch(publishedExplorerContent, /chispas/i);
+  assert.match(publishedExplorerContent, /recommendations\.map\(\(item\) =>/);
+  assert.match(publishedExplorerContent, /\/explorador\//);
+});\n\ntest("Chispas aparece debajo de los videos gratuitos sin mezclarse con cursos normales", () => {
   assert.match(channelVideos, /import ChispasChannelRail/);
   assert.match(channelVideos, /<ChispasChannelRail key=\{ownerId \?\? "no-owner"\} creatorId=\{ownerId\} \/>/);
   assert.equal((channelVideos.match(/\.eq\("is_short", false\)/g) ?? []).length, 2);

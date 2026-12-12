@@ -461,9 +461,9 @@ test("Chispas usa controles accesibles y modernos y muestra comentarios en un pa
 test("el navbar reserva los controles musicales durante la carga de sesión para evitar saltos en F5", () => {
   assert.match(globalNavbar, /<PeakScoreMusicPlayer[\s\S]*?isAuthenticated=\{isAuthenticated\}[\s\S]*?isAuthLoading=\{profileLoading\}/);
   assert.match(musicPlayer, /isAuthLoading\?: boolean/);
-  assert.match(musicPlayer, /isAuthLoading\?: boolean/);
+  assert.match(musicPlayer, /isAuthLoading = false/);
   assert.match(musicPlayer, /\(isAuthenticated \|\| isAuthLoading\) && !requiresAutomaticMusic/);
-  assert.match(musicPlayer, /disabled=\\{!isAuthenticated\\}/);
+  assert.match(musicPlayer, /disabled=\{!isAuthenticated\}/);
 });
 
 test("Chispas ofrece el enlace seleccionable cuando el navegador bloquea la copia", () => {

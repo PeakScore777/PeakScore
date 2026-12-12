@@ -92,7 +92,8 @@ test("la columna derecha reserva Chispas verticales y siete recomendaciones anch
   assert.match(page, /xl:grid-cols-\[minmax\(0,1fr\)_430px\]/);
   assert.match(loading, /aria-label="Cargando vídeos recomendados"/);
   assert.match(loading, /aria-label="Cargando Chispas relacionadas"/);
-  assert.match(loading, /grid grid-cols-3 gap-2\.5/);
+  assert.match(page, /flex snap-x snap-mandatory gap-2\.5 overflow-x-auto/);
+  assert.match(page, /w-\[calc\(\(100%_-_20px\)_\/_3\)\] shrink-0 snap-start/);
   assert.match(loading, /aspect-\[2\/3\]/);
   assert.match(page, /aspect-\[2\/3\]/);
   assert.match(loading, /Array\.from\(\{ length: 3 \}\)/);

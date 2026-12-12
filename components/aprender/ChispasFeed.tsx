@@ -562,7 +562,10 @@ export default function ChispasFeed({
   const actionQueueRef = useRef<Map<string, Promise<void>>>(new Map());
   const viewSessionByIdRef = useRef<Map<string, string>>(new Map());
   const viewSessionStartRef = useRef<Map<string, Promise<string | null>>>(new Map());
+  const viewSessionUnavailableRef = useRef<Set<string>>(new Set());
   const viewHeartbeatAtRef = useRef<Map<string, number>>(new Map());
+  const lastMediaPositionByIdRef = useRef<Map<string, number>>(new Map());
+  const accumulatedPlaybackSecondsByIdRef = useRef<Map<string, number>>(new Map());
   const [viewCounts, setViewCounts] = useState<Map<string, number>>(
     () => new Map(orderedItems.map((item) => [item.id, item.views])),
   );
@@ -831,7 +834,8 @@ export default function ChispasFeed({
 
 
   const startViewSession = useCallback(async (item: ChispaFeedItem) => {
-    if (item.isOwnContent || viewSessionByIdRef.current.has(item.id)) return viewSessionByIdRef.current.get(item.id) ?? null;
+    if (viewSessionUnavailableRef.current.has(item.id)) return null;
+    if (viewSessionByIdRef.current.has(item.id)) return viewSessionByIdRef.current.get(item.id) ?? null;
     const pending = viewSessionStartRef.current.get(item.id);
     if (pending) return pending;
     const request = (async () => {
@@ -844,6 +848,8 @@ export default function ChispasFeed({
         viewHeartbeatAtRef.current.set(item.id, Date.now());
         return data;
       }
+      // A null response means this account has already counted this Chispa today.
+      viewSessionUnavailableRef.current.add(item.id);
       return null;
     })();
     viewSessionStartRef.current.set(item.id, request);
@@ -855,7 +861,7 @@ export default function ChispasFeed({
   }, []);
 
   const recordViewProgress = useCallback(async (item: ChispaFeedItem, positionSeconds: number) => {
-    if (item.isOwnContent || !Number.isFinite(positionSeconds)) return;
+    if (!Number.isFinite(positionSeconds) || viewSessionUnavailableRef.current.has(item.id)) return;
     const lastHeartbeat = viewHeartbeatAtRef.current.get(item.id) ?? 0;
     if (Date.now() - lastHeartbeat < 9000) return;
     const sessionId = viewSessionByIdRef.current.get(item.id) ?? await startViewSession(item);
@@ -866,11 +872,24 @@ export default function ChispasFeed({
       p_position_seconds: Math.max(0, Math.min(86400, positionSeconds)),
     });
     if (heartbeatError) return;
-    const result = data && typeof data === "object" ? data as { view_count?: number; expired?: boolean } : {};
-    if (result.expired) {
+    const result = data && typeof data === "object" ? data as {
+      view_count?: number;
+      expired?: boolean;
+      invalid_content?: boolean;
+      counted_now?: boolean;
+      already_counted?: boolean;
+      daily_limit_reached?: boolean;
+    } : {};
+    if (
+      result.expired
+      || result.invalid_content
+      || result.counted_now
+      || result.already_counted
+      || result.daily_limit_reached
+    ) {
       viewSessionByIdRef.current.delete(item.id);
       viewHeartbeatAtRef.current.delete(item.id);
-      return;
+      viewSessionUnavailableRef.current.add(item.id);
     }
     if (typeof result.view_count === "number" && Number.isFinite(result.view_count)) {
       setViewCounts((current) => {
@@ -878,6 +897,9 @@ export default function ChispasFeed({
         next.set(item.id, result.view_count!);
         return next;
       });
+      setFeedItems((current) => current.map((entry) => entry.id === item.id
+        ? { ...entry, views: result.view_count! }
+        : entry));
     }
   }, [startViewSession]);
 
@@ -1633,7 +1655,28 @@ export default function ChispasFeed({
                         const progressBar = progressBarRefs.current.get(item.id);
                         if (progressBar) progressBar.style.transform = "scaleX(" + percent / 100 + ")";
                       }
-                      void recordViewProgress(item, video.currentTime);
+                      const previousMediaPosition = lastMediaPositionByIdRef.current.get(item.id);
+                      let accumulatedPlayback = accumulatedPlaybackSecondsByIdRef.current.get(item.id) ?? 0;
+                      if (previousMediaPosition === undefined) {
+                        accumulatedPlayback += Math.max(0, video.currentTime);
+                      } else {
+                        let playbackDelta = video.currentTime - previousMediaPosition;
+                        // The Chispas player loops. Convert a loop reset into forward watched time.
+                        if (
+                          playbackDelta < 0
+                          && Number.isFinite(video.duration)
+                          && video.duration > 0
+                          && previousMediaPosition - video.currentTime > video.duration * 0.5
+                        ) {
+                          playbackDelta += video.duration;
+                        }
+                        if (Number.isFinite(playbackDelta) && playbackDelta > 0) {
+                          accumulatedPlayback += playbackDelta;
+                        }
+                      }
+                      lastMediaPositionByIdRef.current.set(item.id, video.currentTime);
+                      accumulatedPlaybackSecondsByIdRef.current.set(item.id, accumulatedPlayback);
+                      void recordViewProgress(item, accumulatedPlayback);
                     }}
                     className="size-full cursor-pointer bg-black object-contain"
                   />

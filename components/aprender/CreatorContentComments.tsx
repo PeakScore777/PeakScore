@@ -95,7 +95,9 @@ export function AnimatedNumber({ value, className = "", stagger = true }: Animat
         }
 
         const distance = direction === 1 ? (to - from + 10) % 10 : (from - to + 10) % 10;
-        const steps = distance === 0 ? 0 : 10 + distance;
+        // Roll only the distance to the real value. A full extra revolution
+        // made counters briefly display unrelated digits (for example 1 → 7 → 1).
+        const steps = distance;
         const reel = Array.from(
           { length: steps + 1 },
           (_, step) => (from + step * direction + 20) % 10,
@@ -118,9 +120,9 @@ export function AnimatedNumber({ value, className = "", stagger = true }: Animat
               initial={{ y: 0 }}
               animate={{ y: direction === 1 ? "-" + steps + "em" : steps + "em" }}
               transition={{
-                duration: 0.62 + Math.min(distance, 5) * 0.035,
-                delay: stagger ? Math.min(0.14, ordinal * 0.026) : 0,
-                ease: [0.12, 0.82, 0.16, 1],
+                duration: 0.2 + Math.min(distance, 5) * 0.045,
+                delay: stagger ? Math.min(0.08, ordinal * 0.018) : 0,
+                ease: [0.22, 1, 0.36, 1],
               }}
               className="absolute left-0 top-0 flex flex-col"
               style={{ willChange: "transform", lineHeight: "1em" }}

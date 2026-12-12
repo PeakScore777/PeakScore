@@ -8,6 +8,7 @@ const explorer = read("../components/aprender/LearningCatalog.tsx");
 const actions = read("../components/aprender/CreatorContentActions.tsx");
 const comments = read("../components/aprender/CreatorContentComments.tsx");
 const watchPage = read("../app/explorador/[id]/page.tsx");
+const watchLoading = read("../app/explorador/[id]/loading.tsx");
 const player = read("../components/aprender/PublishedCreatorContent.tsx");
 const migration = read("../supabase/migrations/20261212185500_creator_content_saves_and_explorer_interactions.sql");
 const globalCss = read("../app/globals.css");
@@ -33,7 +34,8 @@ test("normal-video watch recommendations never request or render Chispas", () =>
   assert.match(player, /description\.trim\(\)\.length > 120/);
   assert.match(player, /descriptionExpanded \? "Mostrar menos" : "más"/);
   assert.match(player, /@\{content\.creatorHandle/);
-  const counterComponent = player.slice(player.indexOf("function AnimatedNumber"), player.indexOf("\ntype Chapter"));
+  const counterComponent = player.slice(player.indexOf("function AnimatedNumber"), player.indexOf("
+type Chapter"));
   assert.match(counterComponent, /verticalAlign: "baseline"/);
   assert.match(counterComponent, /relative top-\[2px\] tabular-nums/);
   assert.match(counterComponent, /motion\.span/);
@@ -53,7 +55,19 @@ test("normal-video watch recommendations never request or render Chispas", () =>
   assert.match(actions, /onLikesCount\?\.\(optimisticLikes\)/);
   assert.doesNotMatch(actions, /mobileIdentity\.handle|mobileIdentity\.subject/);
   assert.match(player, /function handleVideoClick\(event: React\.MouseEvent/);
+  assert.match(player, /function handleVideoPointerDown\(event: React\.PointerEvent/);
   assert.match(player, /function handleVideoPointerUp\(event: React\.PointerEvent/);
+  assert.match(player, /function finishMobileHoldToSpeed\(pointerId: number\)/);
+  assert.match(player, /holdToSpeedTimerRef\.current = setTimeout/);
+  assert.match(player, /video\.playbackRate = 2/);
+  assert.match(player, /video\.playbackRate = holdPreviousPlaybackRateRef\.current/);
+  assert.match(player, /onPointerDown=\{handleVideoPointerDown\}/);
+  assert.match(player, /onPointerCancel=\{handleVideoPointerCancel\}/);
+  assert.match(player, /lastTouchPointerUpAtRef\.current = Date\.now\(\)/);
+  assert.match(player, /Date\.now\(\) - lastTouchPointerUpAtRef\.current < 900/);
+  assert.match(watchPage, /get_creator_explorer_card_interactions[\s\S]*?p_content_ids: \[content\.id\]/);
+  assert.match(watchPage, /commentCount,/);
+  assert.match(watchLoading, /aspect-\[4\/3\] w-full overflow-hidden rounded-none bg-\[#0b0b0b\] sm:mx-0 sm:aspect-video/);
   assert.match(player, /onPointerUp=\{handleVideoPointerUp\}/);
   assert.match(player, /function handleMobileVideoTap\(clientX: number\)/);
   assert.match(player, /matchMedia\("\(max-width: 639px\)"\)/);

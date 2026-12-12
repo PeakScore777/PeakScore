@@ -1805,11 +1805,29 @@ export default function CreatorContentComments({
           background: #191818;
           color: #ffffff;
         }
+        /* Keep the button's hit area stationary. Only the emoji artwork lifts,
+           so the cursor can move just below the artwork without losing hover. */
+        :global(.ps-chispa-comment-emoji-choice) {
+          transform: none !important;
+          overflow: visible;
+        }
+        :global(.ps-chispa-comment-emoji-choice > span) {
+          display: inline-block;
+          transform: translateY(0) scale(1);
+          transform-origin: center;
+          transition: transform .3s ease;
+          pointer-events: none;
+          will-change: transform;
+        }
         :global(.ps-chispa-comment-emoji-choice:hover),
         :global(.ps-chispa-comment-emoji-choice:focus-visible) {
           z-index: 4;
           background: transparent !important;
           box-shadow: none !important;
+          transform: none !important;
+        }
+        :global(.ps-chispa-comment-emoji-choice:hover > span),
+        :global(.ps-chispa-comment-emoji-choice:focus-visible > span) {
           transform: translateY(-20px) scale(1.25);
         }
         :global(.ps-chispa-comment-emoji-popover[data-theme="light"] .ps-chispa-comment-emoji-choice:hover),
@@ -1854,12 +1872,17 @@ export default function CreatorContentComments({
         @media (prefers-reduced-motion: reduce) {
           .ps-chispa-reply-success-toast { animation: none; }
           :global(.ps-chispa-comment-emoji-choice),
+          :global(.ps-chispa-comment-emoji-choice > span),
           :global(.ps-chispa-comment-emoji-choice::before) {
             transition: none !important;
           }
           :global(.ps-chispa-comment-emoji-choice:hover),
           :global(.ps-chispa-comment-emoji-choice:focus-visible) {
             transform: none !important;
+          }
+          :global(.ps-chispa-comment-emoji-choice:hover > span),
+          :global(.ps-chispa-comment-emoji-choice:focus-visible > span) {
+            transform: translateY(-20px) scale(1.25);
           }
         }
 

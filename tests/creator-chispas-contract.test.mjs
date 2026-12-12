@@ -643,3 +643,13 @@ test("la ficha lateral de Chispas sube 6px y seguir queda encima de me gusta", (
   assert.match(rightAside, /flex-col items-center justify-end gap-5/);
   assert.match(rightAside, /!item\\.isOwnContent[\\s\\S]*?<ChispaFollowAction[\\s\\S]*?<ChispaHeartLike/);
 });
+
+
+test("los metadatos de Chispas alinean el contador y usan un ojo negro con borde blanco", () => {
+  assert.equal((feed.match(/title="Visualizaciones"/g) ?? []).length, 2);
+  assert.equal((feed.match(/className="relative -top-\\[2px\\] inline-flex items-center"/g) ?? []).length, 2);
+  assert.equal((feed.match(/M2\\.2 12s3\\.5-6\\.1 9\\.8-6\\.1/g) ?? []).length, 2);
+  assert.equal((feed.match(/stroke="#ffffff" strokeWidth="1\\.8"/g) ?? []).length, 2);
+  assert.doesNotMatch(feed, /\\{item\\.subject\\} · <AnimatedNumber/);
+  assert.doesNotMatch(feed, /> vistas</);
+});

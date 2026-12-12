@@ -5,12 +5,16 @@ import Link from "next/link";
 import Image from "next/image";
 import { supabase } from "@/lib/supabase/browser";
 import { ModularCubeLoader } from "@/components/loading-ui/modular-cube-loader";
+import ChispasChannelRail from "@/components/creator/ChispasChannelRail";
 
 export default function LearningCatalog() {
   return (
     <main className="learning-catalog-page min-h-[calc(100dvh-72px)] overflow-x-clip bg-[#f7fbf5] text-[#263329]">
       <div className="mx-auto w-full max-w-6xl px-4 pb-16 pt-4 sm:px-7 sm:pt-5 lg:px-8">
         <LearningExplorerSection />
+        <div className="mt-8">
+          <ChispasChannelRail creatorId={null} mode="explorer" />
+        </div>
       </div>
     </main>
   );

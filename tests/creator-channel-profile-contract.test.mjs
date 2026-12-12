@@ -43,6 +43,20 @@ const driveFileRoute = read("../app/api/creator/drive/[fileId]/route.ts");
 const sharedDocumentPage = read("../app/biblioteca/documento/[fileId]/page.tsx");
 const sharedDocumentViewer = read("../components/creator/CreatorSharedDriveDocument.tsx");
 
+test("el canal público muestra 👥 👍 🎬 👁️ como pictogramas de borde blanco y relleno negro, sin separadores", () => {
+  assert.match(publicChannelStats, /type PublicChannelMetricKind = "followers" \| "likes" \| "videos" \| "views"/);
+  assert.match(publicChannelStats, /fill="#050505"/);
+  assert.match(publicChannelStats, /stroke="#ffffff"/);
+  assert.match(publicChannelStats, /PublicChannelMetricIcon kind="followers"/);
+  assert.match(publicChannelStats, /PublicChannelMetricIcon kind="likes"/);
+  assert.match(publicChannelStats, /PublicChannelMetricIcon kind="videos"/);
+  assert.match(publicChannelStats, /PublicChannelMetricIcon kind="views"/);
+  assert.match(publicChannelStats, /RollingStatNumber value=\{stats\.views\}/);
+  assert.doesNotMatch(publicChannelStats, /seguidores[\s\S]*<span aria-hidden="true">·<\/span>/);
+  assert.doesNotMatch(publicChannelStats, /<span aria-hidden="true">·<\/span>/);
+  assert.doesNotMatch(publicChannelStats, /\}> seguidores|\}> likes|\}> videos|\}> vistas/);
+});
+
 test("Creator abre en formato de canal con banner, avatar, nombre y descripción editables", () => {
   assert.match(page, /CreatorChannelPage/);
   assert.match(profile, /onContextMenu=\{\(event\) => openAssetMenu\(event, "banner"\)\}/);

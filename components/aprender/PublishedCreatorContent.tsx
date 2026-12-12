@@ -985,6 +985,7 @@ export default function PublishedCreatorContent({
   const [activeChapterId, setActiveChapterId] = useState(playable[0]?.id ?? "");
   const [descriptionExpanded, setDescriptionExpanded] = useState(false);
   const [viewCount, setViewCount] = useState(content.viewCount);
+  const [likeCount, setLikeCount] = useState(content.likeCount);
   const [creatorRatingSummary, setCreatorRatingSummary] = useState({
     average: content.creatorRatingAvg,
     count: content.creatorRatingCount,
@@ -1452,6 +1453,42 @@ export default function PublishedCreatorContent({
 
             <h1 className="mt-5 text-2xl font-black tracking-tight sm:text-3xl">{content.title}</h1>
 
+            <div className="mt-2 sm:hidden">
+              <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-[13px] leading-5">
+                <Link
+                  href={"/canal/" + encodeURIComponent(content.creatorId)}
+                  className="max-w-full truncate font-extrabold text-[#111] hover:underline"
+                >
+                  @{content.creatorHandle.replace(/^@+/, "") || "usuario"}
+                </Link>
+                <span className="text-[#777]">·</span>
+                <span className="whitespace-nowrap text-[#606060]">
+                  <AnimatedNumber value={likeCount} /> Me gusta
+                </span>
+                <span className="text-[#777]">·</span>
+                <span className="whitespace-nowrap text-[#606060]">
+                  <AnimatedNumber value={viewCount} /> visualizaciones
+                </span>
+              </div>
+              {content.description.trim() && (
+                <div className="mt-2 rounded-xl bg-[#f1f1f1] px-3.5 py-3 text-[#202020]">
+                  <p className={"whitespace-pre-wrap text-[13px] leading-[1.55] " + (descriptionExpanded ? "" : "line-clamp-2")}>
+                    {content.description}
+                  </p>
+                  {content.description.trim().length > 120 && (
+                    <button
+                      type="button"
+                      onClick={() => setDescriptionExpanded((expanded) => !expanded)}
+                      aria-expanded={descriptionExpanded}
+                      className="mt-1 text-[12px] font-extrabold text-[#252525] hover:underline"
+                    >
+                      {descriptionExpanded ? "Mostrar menos" : "más"}
+                    </button>
+                  )}
+                </div>
+              )}
+            </div>
+
             <div className="mt-4 flex w-full flex-wrap items-center justify-between gap-4">
               <Link
                 href={"/canal/" + encodeURIComponent(content.creatorId)}
@@ -1494,8 +1531,6 @@ export default function PublishedCreatorContent({
                   mobileIdentity={{
                     href: "/canal/" + encodeURIComponent(content.creatorId),
                     avatarUrl: content.creatorAvatarUrl || "/avatars/default-user.webp",
-                    handle: content.creatorHandle,
-                    subject: content.subject,
                     alt: content.creator_name || "Profesor PeakScore",
                   }}
                   initialCommentCount={content.commentCount}
@@ -1504,13 +1539,14 @@ export default function PublishedCreatorContent({
                   showComments={content.content_type === "course"}
                   showSave={content.content_type === "course" && content.access_type === "free"}
                   onViewCount={setViewCount}
+                  onLikesCount={setLikeCount}
                 />
               ) : (
                 <div className="text-xs text-[#777]">Interacciones no disponibles</div>
               )}
             </div>
 
-            <section className="mt-5 rounded-xl bg-[#f1f1f1] px-4 py-3 text-sm text-[#202020]">
+            <section className="mt-5 hidden rounded-xl bg-[#f1f1f1] px-4 py-3 text-sm text-[#202020] sm:block">
               <div className="mb-1 flex flex-wrap items-center gap-x-2 text-xs font-bold">
                 <span className="inline-flex items-baseline gap-1"><AnimatedNumber value={viewCount} className="font-bold" /> vistas</span>
                 <span>{relativePublicationDate(content.publishedAt)}</span>

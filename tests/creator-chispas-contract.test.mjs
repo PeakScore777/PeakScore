@@ -212,7 +212,9 @@ test("Chispas permanece en el Explorador y nunca entra en videos normales", () =
   assert.doesNotMatch(publishedExplorerContent, /chispas/i);
   assert.match(publishedExplorerContent, /recommendations\.map\(\(item\) =>/);
   assert.match(publishedExplorerContent, /\/explorador\//);
-});\n\ntest("Chispas aparece debajo de los videos gratuitos sin mezclarse con cursos normales", () => {
+});
+
+test("Chispas aparece debajo de los videos gratuitos sin mezclarse con cursos normales", () => {
   assert.match(channelVideos, /import ChispasChannelRail/);
   assert.match(channelVideos, /<ChispasChannelRail key=\{ownerId \?\? "no-owner"\} creatorId=\{ownerId\} \/>/);
   assert.equal((channelVideos.match(/\.eq\("is_short", false\)/g) ?? []).length, 2);

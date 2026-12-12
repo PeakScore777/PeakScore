@@ -6,7 +6,7 @@ import Link from "next/link";
 import Image from "next/image";
 import { supabase } from "@/lib/supabase/browser";
 import CreatorContentActions from "@/components/aprender/CreatorContentActions";
-import { motion } from "framer-motion";
+import { motion, useReducedMotion } from "framer-motion";
 import {
   BookOpen,
   FileText,
@@ -31,21 +31,124 @@ type AnimatedNumberProps = {
 };
 
 function AnimatedNumber({ value, className = "" }: AnimatedNumberProps) {
+  const reducedMotion = useReducedMotion();
   const safeValue = Number.isFinite(value) ? Math.max(0, Math.trunc(value)) : 0;
   const formatted = safeValue.toLocaleString("es-CO");
+  const [frame, setFrame] = useState({
+    previous: formatted,
+    current: formatted,
+    revision: 0,
+  });
 
-  // Keep engagement metrics as normal inline text. Rolling digit reels were
-  // changing the glyph's baseline and clipping/jumping when likes or views
-  // increased or decreased. The value now updates without moving vertically.
+  useEffect(() => {
+    setFrame((current) => current.current === formatted
+      ? current
+      : {
+          previous: current.current,
+          current: formatted,
+          revision: current.revision + 1,
+        });
+  }, [formatted]);
+
+  if (reducedMotion) {
+    return (
+      <span
+        className={"tabular-nums " + className}
+        aria-label={formatted}
+        aria-live="polite"
+        aria-atomic="true"
+        style={{ fontVariantNumeric: "tabular-nums", verticalAlign: "baseline" }}
+      >
+        {formatted}
+      </span>
+    );
+  }
+
+  const characters = Array.from(frame.current);
+  const previousDigits = Array.from(frame.previous)
+    .filter((character) => /\d/.test(character))
+    .reverse()
+    .map(Number);
+  const previousTotal = Number(frame.previous.replace(/\D/g, "")) || 0;
+  const direction: 1 | -1 = safeValue >= previousTotal ? 1 : -1;
+  const digitCount = characters.filter((character) => /\d/.test(character)).length;
+  let digitPosition = digitCount - 1;
+
   return (
     <span
       className={"tabular-nums " + className}
-      aria-label={formatted}
+      aria-label={frame.current}
       aria-live="polite"
       aria-atomic="true"
       style={{ fontVariantNumeric: "tabular-nums", verticalAlign: "baseline" }}
     >
-      {formatted}
+      {characters.map((character, index) => {
+        if (!/\d/.test(character)) {
+          return (
+            <span aria-hidden="true" key={"separator-" + index}>
+              {character}
+            </span>
+          );
+        }
+
+        // Match digits by their place from the right, not their character
+        // index. This keeps the reels stable when a thousands separator
+        // appears/disappears (999 -> 1.000) or the number loses a digit.
+        const ordinal = digitPosition--;
+        const to = Number(character);
+        const from = previousDigits[ordinal] ?? (direction === 1 ? (to + 9) % 10 : (to + 1) % 10);
+        const distance = direction === 1
+          ? (to - from + 10) % 10
+          : (from - to + 10) % 10;
+
+        return (
+          <span
+            aria-hidden="true"
+            key={"digit-place-" + ordinal}
+            className="relative inline-block align-baseline overflow-hidden"
+            style={{
+              width: "0.62em",
+              height: "1em",
+              lineHeight: "1em",
+              verticalAlign: "baseline",
+              fontSize: "1em",
+            }}
+          >
+            {distance === 0 ? (
+              <span className="absolute inset-0 flex items-center justify-center">
+                {to}
+              </span>
+            ) : (
+              <motion.span
+                key={"reel-" + frame.revision + "-" + ordinal}
+                initial={{ y: 0 }}
+                animate={{ y: "-" + distance + "em" }}
+                transition={{
+                  duration: 0.62 + Math.min(distance, 5) * 0.035,
+                  ease: [0.12, 0.82, 0.16, 1],
+                }}
+                className="absolute left-0 top-0 flex flex-col"
+                style={{ willChange: "transform", lineHeight: "1em" }}
+              >
+                {Array.from({ length: distance + 1 }, (_, step) => (
+                  <span
+                    key={step}
+                    className="block shrink-0 text-center"
+                    style={{
+                      width: "0.62em",
+                      height: "1em",
+                      lineHeight: "1em",
+                      fontSize: "1em",
+                    }}
+                  >
+                    {(from + step * direction + 20) % 10}
+                  </span>
+                ))}
+              </motion.span>
+            )}
+          </span>
+        );
+      })}
     </span>
   );
 }

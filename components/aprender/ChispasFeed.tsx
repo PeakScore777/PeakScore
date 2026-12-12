@@ -609,9 +609,13 @@ export default function ChispasFeed({
     let metricsChannel: ReturnType<typeof supabase.channel> | null = null;
     let commentsChannel: ReturnType<typeof supabase.channel> | null = null;
     let refreshInFlight: Promise<void> | null = null;
+    let refreshAgain = false;
 
     const refreshMetrics = () => {
-      if (refreshInFlight) return refreshInFlight;
+      if (refreshInFlight) {
+        refreshAgain = true;
+        return refreshInFlight;
+      }
       const reactionRevisionAtRequest = reactionRevisionRef.current.get(activeContentId) ?? 0;
       const request = (async () => {
         const { data, error: statsError } = await supabase.rpc("get_creator_chispas_engagement", {
@@ -650,6 +654,10 @@ export default function ChispasFeed({
       refreshInFlight = request;
       void request.finally(() => {
         if (refreshInFlight === request) refreshInFlight = null;
+        if (refreshAgain && !disposed) {
+          refreshAgain = false;
+          void refreshMetrics();
+        }
       });
       return request;
     };
@@ -661,6 +669,7 @@ export default function ChispasFeed({
         .on("broadcast", { event: "engagement_updated" }, () => { void refreshMetrics(); })
         .on("broadcast", { event: "view_count_updated" }, () => { void refreshMetrics(); })
         .subscribe();
+      void refreshMetrics();
       commentsChannel = supabase
         .channel("creator-content-comments:" + activeContentId, { config: { private: true } })
         .on("broadcast", { event: "comments_updated" }, () => { void refreshMetrics(); })
@@ -878,14 +887,12 @@ export default function ChispasFeed({
       invalid_content?: boolean;
       counted_now?: boolean;
       already_counted?: boolean;
-      daily_limit_reached?: boolean;
     } : {};
     if (
       result.expired
       || result.invalid_content
       || result.counted_now
       || result.already_counted
-      || result.daily_limit_reached
     ) {
       viewSessionByIdRef.current.delete(item.id);
       viewHeartbeatAtRef.current.delete(item.id);

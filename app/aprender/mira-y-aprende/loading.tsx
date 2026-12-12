@@ -51,11 +51,10 @@ export default function MiraYAprendeLoading() {
           </div>
 
           <div className="mt-5 flex gap-2 overflow-hidden pb-2" aria-hidden="true">
-            {[80, 112, 132, 166, 190, 82].map((width, index) => (
+            {["w-20", "w-28", "w-32", "w-40", "w-48", "w-20"].map((widthClass, index) => (
               <SkeletonBlock
                 key={"subject-loading-" + index}
-                className="h-10 shrink-0 rounded-full border border-[#d7dfd6] bg-[#e7ede5]"
-                style={{ width: width + "px" }}
+                className={"h-10 " + widthClass + " shrink-0 rounded-full border border-[#d7dfd6] bg-[#e7ede5]"}
               />
             ))}
           </div>

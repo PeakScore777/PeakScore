@@ -561,7 +561,7 @@ test("el feed vertical reproduce, navega por gestos y teclado y conecta interacc
   assert.match(feed, /left: calc\(100% \+ 8px\)/);
   assert.doesNotMatch(feed, /ps-chispa-share-card-x|ps-chispa-share-card-facebook|ps-chispa-share-card-linkedin/);
   assert.doesNotMatch(feed, /<style jsx global>/);
-  assert.match(feed, /styleIsLoadedGlobally|ps-chispa-share-wheel-main-container/);
+  assert.match(globalCss, /ps-chispa-share-wheel-main-container/);
 
 });
 

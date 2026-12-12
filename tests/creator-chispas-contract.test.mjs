@@ -665,10 +665,12 @@ test("Chispas acumula tiempo real a través de los bucles y cuenta reproduccione
   assert.match(feed, /lastMediaPositionByIdRef/);
   assert.match(feed, /accumulatedPlaybackSecondsByIdRef/);
   const videoElement = feed.slice(feed.indexOf("<video"), feed.indexOf('className="size-full cursor-pointer bg-black object-contain"'));
+  const completionHandler = feed.slice(feed.indexOf("const handleVideoEnded"), feed.indexOf("const handleVideoTimeUpdate"));
   assert.ok(videoElement.includes("onEnded={(event) => {"));
-  assert.ok(videoElement.includes("completeViewSession(item, durationSeconds, finalPositionSeconds)"));
-  assert.ok(videoElement.includes("video.currentTime = 0"));
-  assert.ok(videoElement.includes("await video.play()"));
+  assert.ok(videoElement.includes("handleVideoEnded(item, index, event.currentTarget)"));
+  assert.ok(completionHandler.includes("completeViewSession(item, video.duration, video.currentTime)"));
+  assert.ok(completionHandler.includes("video.currentTime = 0"));
+  assert.ok(completionHandler.includes("await video.play()"));
   assert.ok(!videoElement.split(String.fromCharCode(10)).some((line) => line.trim() === "loop"));
   assert.ok(feed.includes('supabase.rpc("complete_creator_content_view_session"'));
   assert.match(chispasViewMigration, /c\.is_short/);
@@ -700,8 +702,10 @@ test("cada repetición válida de una Chispa crea una vista nueva y actualiza el
 
 test("una vista de Chispas solo se inserta cuando termina el video completo", () => {
   const videoElement = feed.slice(feed.indexOf("<video"), feed.indexOf('className="size-full cursor-pointer bg-black object-contain"'));
+  const completionHandler = feed.slice(feed.indexOf("const handleVideoEnded"), feed.indexOf("const handleVideoTimeUpdate"));
   assert.ok(videoElement.includes("onEnded={(event) => {"));
-  assert.ok(videoElement.includes("completeViewSession(item, durationSeconds, finalPositionSeconds)"));
+  assert.ok(videoElement.includes("handleVideoEnded(item, index, event.currentTarget)"));
+  assert.ok(completionHandler.includes("completeViewSession(item, video.duration, video.currentTime)"));
   assert.ok(!videoElement.split(String.fromCharCode(10)).some((line) => line.trim() === "loop"));
   assert.match(chispasCompletionMigration, /awaiting_completion/);
   assert.ok(chispasCompletionMigration.includes("p_position_seconds < p_duration_seconds - 0.15"));

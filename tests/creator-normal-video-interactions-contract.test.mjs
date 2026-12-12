@@ -50,6 +50,8 @@ test("normal-video watch recommendations never request or render Chispas", () =>
   assert.match(player, /function handleMobileVideoTap\(clientX: number\)/);
   assert.match(player, /matchMedia\("\(max-width: 639px\)"\)/);
   assert.match(player, /previousTap\.side === side/);
+  assert.match(player, /if \(side === 0\) togglePlayback\(\);/);
+  assert.match(player, /A single tap on either side is reserved for seeking gestures/);
   assert.match(player, /skip\(side \* 10\)/);
   assert.match(player, /pointer-events-auto mb-\[3px\] flex h-8 items-end justify-between sm:hidden/);
   assert.match(player, /pointer-events-auto hidden items-center justify-between gap-2 text-white sm:flex/);

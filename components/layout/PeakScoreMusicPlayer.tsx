@@ -31,6 +31,7 @@ type TrackOption = {
 type MusicPlayerProps = {
   theme: GlobalTheme;
   isAuthenticated: boolean;
+  isAuthLoading?: boolean;
 };
 
 const MUSIC_STORAGE_KEY = "peakscore-music-mode";
@@ -199,6 +200,7 @@ function getAutomaticTrack(pathname: string): TrackId {
 export default function PeakScoreMusicPlayer({
   theme,
   isAuthenticated,
+  isAuthLoading = false,
 }: MusicPlayerProps) {
   const pathname = usePathname() ?? "/";
   const isDark = theme === "dark";
@@ -246,7 +248,7 @@ export default function PeakScoreMusicPlayer({
   // Solo usuarios autenticados pueden cambiar la pista.
   // La landing, los niveles y los simulacros no muestran controles.
   const canChooseMusic =
-    isAuthenticated && !requiresAutomaticMusic;
+    (isAuthenticated || isAuthLoading) && !requiresAutomaticMusic;
 
   const selectedTrack = useMemo<TrackId>(() => {
     if (isLandingPath) {
@@ -540,9 +542,12 @@ export default function PeakScoreMusicPlayer({
           <div className="flex items-center gap-1">
             <button
               type="button"
-              onClick={() =>
-                setMenuOpen((current) => !current)
-              }
+              disabled={!isAuthenticated}
+              aria-disabled={!isAuthenticated}
+              onClick={() => {
+                if (!isAuthenticated) return;
+                setMenuOpen((current) => !current);
+              }}
               aria-label="Configurar música de PeakScore"
               aria-expanded={menuOpen}
               title={`Música: ${activeOption.label}`}
@@ -557,7 +562,12 @@ export default function PeakScoreMusicPlayer({
 
             <button
               type="button"
-              onClick={() => void handlePlaybackToggle()}
+              disabled={!isAuthenticated}
+              aria-disabled={!isAuthenticated}
+              onClick={() => {
+                if (!isAuthenticated) return;
+                void handlePlaybackToggle();
+              }}
               aria-label={
                 isPlaying
                   ? "Pausar música"

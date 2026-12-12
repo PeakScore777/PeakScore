@@ -1,5 +1,3 @@
-import { MoreHorizontal } from "lucide-react";
-
 function SkeletonBlock({ className = "" }: { className?: string }) {
   return (
     <div
@@ -80,8 +78,15 @@ export default function MiraYAprendeLoading() {
           </div>
 
           <div className="mt-4 space-y-4 px-3 sm:hidden">
-            {Array.from({ length: 6 }, (_, index) => (
-              <ExplorerFeedCardSkeleton key={"explorer-feed-loading-" + index} />
+            <ExplorerFeedCardSkeleton />
+            <ExplorerFeedCardSkeleton />
+            <div className="grid grid-cols-2 gap-[3px]" aria-label="Cargando Chispas">
+              {Array.from({ length: 4 }, (_, index) => (
+                <ChispaCardSkeleton key={"chispa-grid-loading-" + index} />
+              ))}
+            </div>
+            {Array.from({ length: 4 }, (_, index) => (
+              <ExplorerFeedCardSkeleton key={"explorer-feed-loading-" + (index + 2)} />
             ))}
           </div>
           <div className="mt-5 hidden grid gap-5 sm:grid sm:grid-cols-2 xl:grid-cols-3">
@@ -91,20 +96,8 @@ export default function MiraYAprendeLoading() {
           </div>
         </section>
 
-        <section
-          aria-label="Cargando Chispas"
-          className="order-1 mb-0 overflow-hidden rounded-[18px] bg-[#202020] sm:order-2 sm:mb-0 sm:mt-8 sm:overflow-visible sm:rounded-none sm:bg-transparent"
-        >
-          <div className="flex items-center justify-between gap-3 px-4 py-4 sm:px-0 sm:py-0">
-            <h2 className="text-[22px] font-extrabold text-white sm:text-base sm:text-[#263329]">Chispas</h2>
-            <MoreHorizontal className="size-6 text-white/70 sm:hidden" aria-hidden="true"/>
-          </div>
-          <div className="grid grid-cols-2 gap-[3px] sm:hidden">
-            {Array.from({ length: 4 }, (_, index) => (
-              <ChispaCardSkeleton key={"chispa-grid-loading-" + index} />
-            ))}
-          </div>
-          <div className="hidden gap-3 overflow-hidden pb-1 sm:flex">
+        <section aria-label="Cargando Chispas" className="mt-8 hidden space-y-3 sm:block">
+          <div className="flex gap-3 overflow-hidden pb-1">
             {Array.from({ length: 5 }, (_, index) => (
               <div
                 key={"chispa-rail-loading-" + index}

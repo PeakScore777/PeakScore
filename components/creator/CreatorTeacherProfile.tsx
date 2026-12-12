@@ -1018,7 +1018,7 @@ export default function CreatorTeacherProfile({
               </div>
             )}
             </div>
-            <div className="relative -top-[5px] mt-2 flex flex-wrap items-center gap-2 sm:absolute sm:left-[200px] sm:top-[-5px] sm:mt-0" aria-label="Valoración del profesor">
+            <div className="relative -top-[10px] mt-2 flex flex-wrap items-center gap-2 sm:absolute sm:left-[200px] sm:top-[-10px] sm:mt-0" aria-label="Valoración del profesor">
               <div className="flex items-center gap-[3px]" aria-hidden="true">
                 {Array.from({ length: 5 }, (_, index) => {
                   const fill = Math.max(0, Math.min(1, Number(profile.creator_rating_avg ?? 0) - index));

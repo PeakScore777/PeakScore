@@ -1579,7 +1579,7 @@ export default function PublishedCreatorContent({
                 </Link>
                 <span className="text-[#777]">·</span>
                 <span className="whitespace-nowrap text-[#606060]">
-                  <AnimatedNumber value={likeCount} /> Me gusta
+                  <AnimatedNumber value={likeCount} className="relative top-[2px]" /> Me gusta
                 </span>
                 <span className="text-[#777]">·</span>
                 <span className="whitespace-nowrap text-[#606060]">

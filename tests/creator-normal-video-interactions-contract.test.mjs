@@ -54,8 +54,8 @@ test("normal-video watch recommendations never request or render Chispas", () =>
   assert.match(player, /pointer-events-auto mb-\[3px\] flex h-8 items-end justify-between sm:hidden/);
   assert.match(player, /pointer-events-auto hidden items-center justify-between gap-2 text-white sm:flex/);
   assert.match(player, /absolute right-\[7px\] top-3 z-30 flex items-center gap-1 sm:hidden/);
-  assert.match(player, /playbackFeedback === "rewind"[\s\S]*?left-\[calc\(12%-8px\)\][\s\S]*?>-10<\/span>/);
-  assert.match(player, /playbackFeedback === "forward"[\s\S]*?right-\[calc\(12%-8px\)\][\s\S]*?>\+10<\/span>/);
+  assert.match(player, /playbackFeedback === "rewind"[\s\S]*?left-\[12%\][\s\S]*?-translate-x-2[\s\S]*?>-10<\/span>/);
+  assert.match(player, /playbackFeedback === "forward"[\s\S]*?right-\[12%\][\s\S]*?translate-x-2[\s\S]*?>\+10<\/span>/);
   assert.match(player, /placement === "top" \? "size-9 bg-\[#707070\]\/80 text-white/);
   assert.match(player, /size-9 items-center justify-center rounded-full bg-\[#707070\]\/80/);
   assert.match(player, /placement === "top" \? "size-5" : "size-\[18px\]"/);

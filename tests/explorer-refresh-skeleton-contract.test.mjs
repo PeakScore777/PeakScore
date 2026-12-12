@@ -7,6 +7,8 @@ const loading = read("../app/explorador/[id]/loading.tsx");
 const page = read("../components/aprender/PublishedCreatorContent.tsx");
 const learningCatalog = read("../components/aprender/LearningCatalog.tsx");
 const chispasRail = read("../components/creator/ChispasChannelRail.tsx");
+const explorerRoute = read("../app/aprender/mira-y-aprende/page.tsx");
+const explorerRouteLoading = read("../app/aprender/mira-y-aprende/loading.tsx");
 const omegaLauncher = read("../components/layout/GlobalOrbyClassroomLauncher.tsx");
 const globalNavbar = read("../components/layout/GlobalNavbar.tsx");
 
@@ -21,6 +23,19 @@ test("el Explorador muestra Chispas debajo de los cursos gratuitos con el mismo 
   assert.match(chispasRail, /\.eq\("visibility", "public"\)/);
   assert.match(chispasRail, /mode === "explorer" \? "\/aprender" : "\/canal\/" \+ creatorId/);
   assert.match(chispasRail, /aspect-\[9\/16\]/);
+});
+
+test("F5 mantiene la estructura del Explorador con esqueletos hasta que llegan videos y Chispas", () => {
+  assert.match(explorerRoute, /<LearningExplorerSection \/>[\\s\\S]*<ChispasChannelRail creatorId=\\{null\\} mode="explorer" \/>/);
+  assert.match(explorerRouteLoading, /aria-label="Cargando el Explorador"/);
+  assert.match(explorerRouteLoading, /aria-busy="true"/);
+  assert.match(explorerRouteLoading, /grid gap-5 sm:grid-cols-2 xl:grid-cols-3/);
+  assert.match(explorerRouteLoading, /aspect-video/);
+  assert.match(explorerRouteLoading, /aspect-\\[9\\/16\\]/);
+  assert.match(learningCatalog, /EXPLORER_INITIAL_SKELETON_COUNT = 6/);
+  assert.match(learningCatalog, /useState\\(EXPLORER_INITIAL_SKELETON_COUNT\\)/);
+  assert.match(chispasRail, /if \\(mode !== "explorer"\\) return null/);
+  assert.match(chispasRail, /aria-busy="true"/);
 });
 
 test("el botón flotante de OmegaX no se muestra en el Explorador", () => {

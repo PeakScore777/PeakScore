@@ -289,7 +289,8 @@ test("el selector rápido de emojis conserva el hover Uiverse sin recortar ni mo
   assert.match(comments, /QuickReactionButtons onSelect=\{insertReplyEmoji\}/);
   assert.match(comments, /transform: scaleX\(1\.05\)/);
   assert.match(comments, /transition: transform \.3s ease/);
-  assert.match(comments, /padding: 27px 7px 7px/);
+  assert.match(comments, /padding: 8px 7px !important/);
+  assert.match(comments, /height: 54px !important/);
   assert.match(comments, /transform: translateY\(-20px\) scale\(1\.25\)/);
   assert.match(comments, /ps-chispa-comment-emoji-choice > span/);
   assert.match(comments, /pointer-events: none/);

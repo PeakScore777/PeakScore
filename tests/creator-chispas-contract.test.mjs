@@ -364,6 +364,23 @@ test("Chispas usa controles accesibles y modernos y muestra comentarios en un pa
   assert.match(comments, /creator-comments-panel-dark/);
 });
 
+
+test("Chispas ofrece el enlace seleccionable cuando el navegador bloquea la copia", () => {
+  assert.match(feed, /manualCopyUrl/);
+  assert.match(feed, /role="dialog" aria-modal="true"/);
+  assert.match(feed, /El navegador no permitió copiarlo automáticamente/);
+  assert.match(feed, /Ctrl\+C o mantener pulsado para copiar/);
+  assert.match(feed, /setManualCopyUrl\(url\)/);
+  assert.doesNotMatch(feed, /El navegador bloqueó la copia\. Mantén pulsado el enlace/);
+});
+
+test("los contadores de likes y comentarios muestran cero cuando faltan datos", () => {
+  assert.match(feed, /const likeCount = Math\.max\(0, Number\.isFinite\(Number\(stats\.likes\)\)/);
+  assert.match(feed, /const commentCount = Math\.max\(0, Number\.isFinite\(Number\(item\.commentCount\)\)/);
+  assert.match(feed, /AnimatedNumber value=\{likeCount\}/);
+  assert.match(feed, /AnimatedNumber value=\{commentCount\}/);
+  assert.match(feed, /setCommentPanelCount\(commentCount\)/);
+});
 test("el feed vertical reproduce, navega por gestos y teclado y conecta interacciones reales", () => {
   assert.match(feed, /snap-y snap-mandatory/);
   assert.match(feed, /loadMore = useCallback/);

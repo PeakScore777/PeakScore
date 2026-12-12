@@ -1470,22 +1470,25 @@ export default function PublishedCreatorContent({
                 <span className="whitespace-nowrap text-[#606060]">
                   <AnimatedNumber value={viewCount} /> visualizaciones
                 </span>
-              </div>
-              {content.description.trim() && (
-                <div className="mt-2 rounded-xl bg-[#f1f1f1] px-3.5 py-3 text-[#202020]">
-                  <p className={"whitespace-pre-wrap text-[13px] leading-[1.55] " + (descriptionExpanded ? "" : "line-clamp-2")}>
-                    {content.description}
-                  </p>
-                  {content.description.trim().length > 120 && (
+                {content.description.trim().length > 120 && (
+                  <>
+                    <span className="text-[#777]">·</span>
                     <button
                       type="button"
                       onClick={() => setDescriptionExpanded((expanded) => !expanded)}
                       aria-expanded={descriptionExpanded}
-                      className="mt-1 text-[12px] font-extrabold text-[#252525] hover:underline"
+                      className="whitespace-nowrap font-extrabold text-[#252525] hover:underline"
                     >
                       {descriptionExpanded ? "Mostrar menos" : "más"}
                     </button>
-                  )}
+                  </>
+                )}
+              </div>
+              {content.description.trim() && (descriptionExpanded || content.description.trim().length <= 120) && (
+                <div className="mt-2 rounded-xl bg-[#f1f1f1] px-3.5 py-3 text-[#202020]">
+                  <p className="whitespace-pre-wrap text-[13px] leading-[1.55]">
+                    {content.description}
+                  </p>
                 </div>
               )}
             </div>

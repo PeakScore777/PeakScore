@@ -898,7 +898,7 @@ export default function CreatorContentComments({
                 <div className="flex min-w-0 flex-wrap items-center gap-x-[5px] gap-y-1">
                   <span className="truncate text-xs font-bold text-[#222]">{label}</span>
                   {comment.edited_at && <span className="shrink-0 text-[10px] font-medium text-[#888]">(editado)</span>}
-                  {comment.is_pinned && <span className="shrink-0 text-[10px] font-semibold text-[#d5b65d]">📌Fijado</span>}
+                  {comment.is_pinned && <span className="inline-flex shrink-0 items-center gap-1 text-[10px] font-semibold text-[#d5b65d]"><Pin className="h-3 w-3 fill-black stroke-white" strokeWidth={1.8} />Fijado</span>}
                   {theme !== "dark" && <span className="ml-1 text-[10px] text-[#858585]">{relativeTime(comment.created_at)}</span>}
                 </div>
                 {(canEdit || canManage) && (

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { Fragment, useEffect, useRef, useState } from "react";
 import { Bookmark, MessageCircle, MoreHorizontal, Play, ThumbsUp } from "lucide-react";
 import Link from "next/link";
 import Image from "next/image";
@@ -11,12 +11,10 @@ import ChispasChannelRail from "@/components/creator/ChispasChannelRail";
 export default function LearningCatalog() {
   return (
     <main className="learning-catalog-page min-h-[calc(100dvh-72px)] overflow-x-clip bg-[#f7fbf5] text-[#263329] max-sm:bg-[#0f0f0f] max-sm:text-white">
-      <div className="mx-auto flex w-full max-w-6xl flex-col px-4 pb-16 pt-4 max-sm:px-0 max-sm:pt-3 sm:px-7 sm:pt-5 lg:px-8">
-        <section className="order-2 sm:order-1">
-          <LearningExplorerSection />
-        </section>
-        <div className="order-1 mt-0 sm:order-2 sm:mt-8">
-          <ChispasChannelRail creatorId={null} mode="explorer" />
+      <div className="mx-auto w-full max-w-6xl px-4 pb-16 pt-4 max-sm:px-0 max-sm:pt-3 sm:px-7 sm:pt-5 lg:px-8">
+        <LearningExplorerSection />
+        <div className="mt-8 hidden sm:block">
+          <ChispasChannelRail creatorId={null} mode="explorer" desktopOnly />
         </div>
       </div>
     </main>
@@ -66,8 +64,17 @@ type ExplorerCardMetadataRow = {
   like_count: number | string | null;
 };
 
-const EXPLORER_PAGE_SIZE = 24;
+const EXPLORER_PAGE_SIZE = 48;
 const EXPLORER_INITIAL_SKELETON_COUNT = 6;
+
+function shuffleExplorerItems<T>(values: T[]): T[] {
+  const shuffled = [...values];
+  for (let index = shuffled.length - 1; index > 0; index -= 1) {
+    const swapIndex = Math.floor(Math.random() * (index + 1));
+    [shuffled[index], shuffled[swapIndex]] = [shuffled[swapIndex], shuffled[index]];
+  }
+  return shuffled;
+}
 
 async function resolveExplorerCards(rows: ExplorerContent[]): Promise<ExplorerCardItem[]> {
   const uploadedAssets = rows.flatMap((item) =>
@@ -562,7 +569,7 @@ export function LearningExplorerSection() {
         // Do not let storage restrictions affect the catalogue.
       }
 
-      const cards = await attachExplorerCardMetadata(await resolveExplorerCards(rows));
+      const cards = shuffleExplorerItems(await attachExplorerCardMetadata(await resolveExplorerCards(rows)));
 
       if (!cancelled && generation === requestGenerationRef.current) {
         setItems(cards);
@@ -604,7 +611,7 @@ export function LearningExplorerSection() {
       }
 
       const rows = (data ?? []) as unknown as ExplorerContent[];
-      const cards = await attachExplorerCardMetadata(await resolveExplorerCards(rows));
+      const cards = shuffleExplorerItems(await attachExplorerCardMetadata(await resolveExplorerCards(rows)));
       if (generation !== requestGenerationRef.current) return;
 
       setItems((current) => {
@@ -686,8 +693,8 @@ export function LearningExplorerSection() {
         <>
           <div className="mt-4 space-y-4 px-3 sm:hidden">
             {items.map((item, index) => (
+              <Fragment key={item.id}>
               <Link
-                key={item.id}
                 href={`/explorador/${item.id}`}
                 className="group block min-w-0 overflow-hidden rounded-[18px] bg-[#202020] text-white shadow-[0_3px_14px_rgba(0,0,0,.18)] outline-none transition-colors hover:bg-[#252525] focus-visible:ring-2 focus-visible:ring-white/60"
               >
@@ -732,6 +739,10 @@ export function LearningExplorerSection() {
                   </div>
                 </div>
               </Link>
+              {index === Math.min(1, items.length - 1) && (
+                <ChispasChannelRail creatorId={null} mode="explorer" mobileInline />
+              )}
+              </Fragment>
             ))}
           </div>
 

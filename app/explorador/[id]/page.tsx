@@ -61,15 +61,26 @@ export default async function ExplorerCreatorContentPage({
 
   if (contentAccess.is_short) redirect("/chispas?video=" + encodeURIComponent(id));
 
-  if (contentAccess.access_type === "premium") {
-    if (
+  const isContentOwner = user.id === contentAccess.owner_id;
+  let isPlatformAdmin = false;
+  if (contentAccess.access_type === "premium" && !isContentOwner) {
+    const { data: platformAdmin, error: platformAdminError } = await supabase.rpc("is_current_platform_admin");
+    isPlatformAdmin = !platformAdminError && platformAdmin === true;
+  }
+  const canPreviewPremium = isContentOwner || isPlatformAdmin;
+
+  if (
+    contentAccess.access_type === "premium"
+    && (
       !["course", "material"].includes(contentAccess.content_type)
       || contentAccess.publication_status !== "published"
       || (contentAccess.visibility !== "public" && contentAccess.visibility !== "unlisted")
-    ) {
-      notFound();
-    }
+    )
+  ) {
+    notFound();
+  }
 
+  if (contentAccess.access_type === "premium" && !canPreviewPremium) {
     const { data: premiumDetails, error: premiumDetailsError } = await supabase
       .from("creator_contents")
       .select("id,owner_id,subject,content_type,material_type,creator_name,premium_preview_path")

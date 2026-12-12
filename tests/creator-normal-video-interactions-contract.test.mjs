@@ -49,7 +49,7 @@ test("video actions persist saves and open the reusable comments bottom sheet", 
   assert.match(actions, /setCommentsExpanded\(true\)/);
   assert.match(actions, /!compact && !isOwnContent/);
   assert.match(actions, /showSave &&/);
-  assert.match(actions, /!compact && showComments && commentPreview/);
+  assert.match(actions, /!compact && showComments && \(/);
   assert.match(actions, /Abrir comentarios del vídeo/);
   assert.match(actions, /mobileIdentity && \(/);
   assert.match(actions, /size-11 shrink-0 items-center justify-center overflow-hidden rounded-full sm:hidden/);

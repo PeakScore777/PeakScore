@@ -65,6 +65,7 @@ type ExplorerCardMetadataRow = {
 };
 
 const EXPLORER_PAGE_SIZE = 48;
+const EXPLORER_RANDOM_POOL_SIZE = 120;
 const EXPLORER_INITIAL_SKELETON_COUNT = 6;
 
 function shuffleExplorerItems<T>(values: T[]): T[] {
@@ -452,6 +453,9 @@ export function LearningExplorerSection() {
   const [hasMore, setHasMore] = useState(false);
   const [loadError, setLoadError] = useState("");
   const requestGenerationRef = useRef(0);
+  const nextOffsetRef = useRef(0);
+  const overflowCardsRef = useRef<ExplorerCardItem[]>([]);
+  const totalCountRef = useRef(0);
   const scrollRestoredRef = useRef(false);
 
   useEffect(() => {
@@ -521,6 +525,9 @@ export function LearningExplorerSection() {
       setLoadingMore(false);
       setHasMore(false);
       setLoadError("");
+      nextOffsetRef.current = 0;
+      overflowCardsRef.current = [];
+      totalCountRef.current = 0;
 
       // Reuse the last real result count so F5 immediately paints one
       // skeleton per known publication instead of a single fake card.
@@ -543,7 +550,7 @@ export function LearningExplorerSection() {
         .eq("access_type", "free")
         .eq("visibility", "public")
         .order("published_at", { ascending: false })
-        .range(0, EXPLORER_PAGE_SIZE - 1);
+        .range(0, EXPLORER_RANDOM_POOL_SIZE - 1);
 
       if (activeSubject !== "Todos") query = query.eq("subject", activeSubject);
 
@@ -569,11 +576,15 @@ export function LearningExplorerSection() {
         // Do not let storage restrictions affect the catalogue.
       }
 
-      const cards = shuffleExplorerItems(await attachExplorerCardMetadata(await resolveExplorerCards(rows)));
+      const shuffledCards = shuffleExplorerItems(await attachExplorerCardMetadata(await resolveExplorerCards(rows)));
+      const cards = shuffledCards.slice(0, EXPLORER_PAGE_SIZE);
+      overflowCardsRef.current = shuffledCards.slice(EXPLORER_PAGE_SIZE);
+      nextOffsetRef.current = rows.length;
+      totalCountRef.current = count ?? rows.length;
 
       if (!cancelled && generation === requestGenerationRef.current) {
         setItems(cards);
-        setHasMore((count ?? rows.length) > rows.length);
+        setHasMore(overflowCardsRef.current.length > 0 || totalCountRef.current > nextOffsetRef.current);
         setLoading(false);
       }
     }
@@ -585,11 +596,18 @@ export function LearningExplorerSection() {
   async function loadMoreContents() {
     if (loadingMore || !hasMore) return;
     const generation = requestGenerationRef.current;
-    const start = items.length;
     setLoadingMore(true);
     setLoadError("");
 
     try {
+      if (overflowCardsRef.current.length > 0) {
+        const bufferedCards = overflowCardsRef.current.splice(0, EXPLORER_PAGE_SIZE);
+        setItems((current) => [...current, ...bufferedCards]);
+        setHasMore(overflowCardsRef.current.length > 0 || nextOffsetRef.current < totalCountRef.current);
+        return;
+      }
+
+      const start = nextOffsetRef.current;
       let query = supabase
         .from("creator_contents")
         .select("id,owner_id,title,description,subject,content_type,creator_name,course_name,material_type,published_at,creator_content_assets(asset_type,object_path,upload_status)", { count: "exact" })
@@ -618,8 +636,10 @@ export function LearningExplorerSection() {
         const existingIds = new Set(current.map((item) => item.id));
         return [...current, ...cards.filter((item) => !existingIds.has(item.id))];
       });
-      const nextEnd = start + rows.length;
-      setHasMore((count ?? nextEnd) > nextEnd);
+      nextOffsetRef.current = start + rows.length;
+      totalCountRef.current = count ?? totalCountRef.current;
+      const nextEnd = nextOffsetRef.current;
+      setHasMore(nextEnd < totalCountRef.current);
     } finally {
       if (generation === requestGenerationRef.current) setLoadingMore(false);
     }

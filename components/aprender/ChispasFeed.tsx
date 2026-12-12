@@ -1601,7 +1601,7 @@ export default function ChispasFeed({
                         <span className="relative -top-[2px] inline-flex items-center">
                           <AnimatedNumber value={viewCounts.get(item.id) ?? item.views} stagger={false} />
                         </span>
-                        <svg viewBox="0 0 24 24" className="relative -top-[2px] size-[13px] shrink-0" fill="none" aria-hidden="true">
+                        <svg viewBox="0 0 24 24" className="relative -top-[1px] size-[13px] shrink-0" fill="none" aria-hidden="true">
                           <path d="M2.2 12s3.5-6.1 9.8-6.1 9.8 6.1 9.8 6.1-3.5 6.1-9.8 6.1S2.2 12 2.2 12Z" fill="#050505" stroke="#ffffff" strokeWidth="1.8" strokeLinejoin="round" />
                           <circle cx="12" cy="12" r="3.15" fill="#050505" stroke="#ffffff" strokeWidth="1.6" />
                         </svg>
@@ -1669,7 +1669,7 @@ export default function ChispasFeed({
                         <span className="relative -top-[2px] inline-flex items-center">
                           <AnimatedNumber value={viewCounts.get(item.id) ?? item.views} stagger={false} />
                         </span>
-                        <svg viewBox="0 0 24 24" className="relative -top-[2px] size-[13px] shrink-0" fill="none" aria-hidden="true">
+                        <svg viewBox="0 0 24 24" className="relative -top-[1px] size-[13px] shrink-0" fill="none" aria-hidden="true">
                           <path d="M2.2 12s3.5-6.1 9.8-6.1 9.8 6.1 9.8 6.1-3.5 6.1-9.8 6.1S2.2 12 2.2 12Z" fill="#050505" stroke="#ffffff" strokeWidth="1.8" strokeLinejoin="round" />
                           <circle cx="12" cy="12" r="3.15" fill="#050505" stroke="#ffffff" strokeWidth="1.6" />
                         </svg>

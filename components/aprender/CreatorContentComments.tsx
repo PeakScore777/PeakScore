@@ -118,7 +118,7 @@ export function AnimatedNumber({ value, className = "", stagger = true }: Animat
           >
             <motion.span
               initial={{ y: 0 }}
-              animate={{ y: direction === 1 ? "-" + steps + "em" : steps + "em" }}
+              animate={{ y: "-" + steps + "em" }}
               transition={{
                 duration: 0.2 + Math.min(distance, 5) * 0.045,
                 delay: stagger ? Math.min(0.08, ordinal * 0.018) : 0,

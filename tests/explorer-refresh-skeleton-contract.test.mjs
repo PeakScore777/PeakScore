@@ -171,7 +171,7 @@ test("cada Chispa abierta inicia su cola con esa publicación y continúa con ot
   assert.match(chispasFeed, /const orderedItems = useMemo/);
   assert.match(chispasFeed, /initialVideoId/);
   assert.match(watchPageRoute, /function shuffleExplorerRecommendations/);
-  assert.match(watchPageRoute, /const chispasRaw = shuffleExplorerRecommendations\(chispasRows \?\? \[\]\)/);
+  assert.doesNotMatch(watchPageRoute, /chispasRows|chispasRaw|chispasRecommendations/);
 });
 
 test("las recomendaciones normales cambian al entrar a otro video del Explorador", () => {

@@ -298,12 +298,14 @@ export default function CreatorContentComments({
   creatorId,
   initialCount,
   theme = "light",
+  showSorting = false,
   onCountChange,
 }: {
   contentId: string;
   creatorId: string;
   initialCount: number;
   theme?: "light" | "dark";
+  showSorting?: boolean;
   onCountChange?: (count: number) => void;
 }) {
   const [comments, setComments] = useState<CommentRow[]>([]);
@@ -610,6 +612,11 @@ export default function CreatorContentComments({
   const rootComments = useMemo(() => comments
     .filter((comment) => !comment.parent_id)
     .sort((a, b) => {
+      const byDate = new Date(b.created_at).getTime() - new Date(a.created_at).getTime();
+      if (!showSorting) {
+        const pinDifference = Number(b.is_pinned) - Number(a.is_pinned);
+        return pinDifference || byDate;
+      }
       if (sortMode === "featured") {
         const pinDifference = Number(b.is_pinned) - Number(a.is_pinned);
         if (pinDifference !== 0) return pinDifference;
@@ -617,9 +624,9 @@ export default function CreatorContentComments({
         const bLikes = reactionStats.get(b.id)?.likes ?? 0;
         if (bLikes !== aLikes) return bLikes - aLikes;
       }
-      return new Date(b.created_at).getTime() - new Date(a.created_at).getTime();
+      return byDate;
     }),
-  [comments, reactionStats, sortMode]);
+  [comments, reactionStats, sortMode, showSorting]);
 
   async function insertComment(parentId: string | null, text: string) {
     const message = text.trim().slice(0, 500);
@@ -1209,10 +1216,10 @@ export default function CreatorContentComments({
   return (
     <section
       data-theme={theme}
-      className={"creator-comments-panel min-w-0 bg-transparent opacity-100 " + (theme === "dark" ? "creator-comments-panel-dark flex h-full min-h-0 flex-col text-white" : "mt-6 text-[#111111]")}
+      className={"creator-comments-panel min-w-0 bg-transparent opacity-100 " + (theme === "dark" ? "creator-comments-panel-dark flex h-full min-h-0 flex-col text-white " + (showSorting ? "creator-comments-panel-dark-sorting" : "") : "mt-6 text-[#111111]")}
     >
-      <div className={"mb-2 flex items-center justify-between gap-3 " + (theme === "dark" ? "flex-wrap" : "justify-end")}>
-        {theme === "dark" && (
+      <div className={"mb-2 flex items-center justify-between gap-3 " + (theme === "dark" ? showSorting ? "flex-wrap" : "hidden" : "justify-end")}>
+        {theme === "dark" && showSorting && (
           <div className="flex items-center gap-2" role="tablist" aria-label="Ordenar comentarios">
             <button
               type="button"
@@ -1421,6 +1428,9 @@ export default function CreatorContentComments({
           margin-top: 0 !important;
         }
         .creator-comments-panel-dark > .mb-2 {
+          display: none;
+        }
+        .creator-comments-panel-dark-sorting > .mb-2 {
           display: flex;
           flex: 0 0 auto;
         }

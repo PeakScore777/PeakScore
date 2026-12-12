@@ -1376,6 +1376,8 @@ export default function PublishedCreatorContent({
                   isOwnContent={content.isOwnContent}
                    initialCommentCount={content.commentCount}
                    initialSaved={content.initialSaved}
+                   showComments={content.content_type === "course"}
+                   showSave={content.content_type === "course"}
                   onViewCount={setViewCount}
                 />
               ) : (

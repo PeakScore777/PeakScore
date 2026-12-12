@@ -1401,7 +1401,7 @@ export default function ChispasFeed({
           display: none;
           stroke: var(--ps-chispa-heart-color);
           fill: var(--ps-chispa-heart-color);
-          stroke-width: 2px;
+          stroke-width: 1.25px;
         }
         @media (max-width: 639px) {
           .ps-chispa-heart-outline {
@@ -1715,7 +1715,7 @@ export default function ChispasFeed({
           }
         }
       `}</style>
-      <Link href={returnTo} aria-label="Volver" className="absolute right-4 top-4 z-30 inline-flex size-9 items-center justify-center rounded-full bg-black/55 text-white/80 backdrop-blur transition hover:bg-black/80 hover:text-white"><ArrowLeft className="size-4"/></Link>
+      <Link href={returnTo} aria-label="Volver" className="absolute right-4 top-4 z-30 inline-flex size-9 items-center justify-center rounded-full border-0 bg-[#151515] text-white/90 shadow-none ring-0 outline-none backdrop-blur-0 transition hover:bg-[#242424] hover:text-white before:hidden after:hidden"><ArrowLeft className="size-4"/></Link>
 
       <div ref={viewportRef} tabIndex={0} className="h-full snap-y snap-mandatory overflow-y-auto overscroll-contain [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
         {orderedItems.map((item, index) => {

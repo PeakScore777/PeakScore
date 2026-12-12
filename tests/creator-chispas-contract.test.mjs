@@ -468,8 +468,6 @@ test("Chispas usa controles accesibles y modernos y muestra comentarios en un pa
   assert.match(comments, /ps-chispa-comment-form flex min-w-0 flex-1 items-center gap-1\.5/);
   assert.match(comments, /width: 80px; min-width: 80px; max-width: 80px; height: 40px; min-height: 40px; max-height: 40px;/);
   assert.match(comments, /flex: 0 0 80px/);
-  assert.match(comments, /ps-chispa-comment-composer flex items-center gap-2/);
-  assert.match(comments, /ps-chispa-comment-form flex min-w-0 flex-1 items-center gap-1\.5/);
   assert.match(comments, /creator-comments-panel-dark/);
 });
 

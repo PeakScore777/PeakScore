@@ -58,6 +58,17 @@ export class OmegaXLiveLine implements OmegaXAudioStream {
 
   /** Transcript received after the sentence was fully said. */
   heardAfter = "";
+  /**
+   * Where, in heardAfter, every word of the sentence had been heard (-1 =
+   * not yet). Anything Live says after that point is extra.
+   */
+  fullAt = -1;
+  /**
+   * Live said the sentence and then echoed part of it ("…la luna. Luna."),
+   * like a song chorus. The echo is the last stretch of audio after a pause:
+   * it is cut when the turn ends.
+   */
+  echo = false;
 
   /**
    * How much of the line was actually spoken, from the audio received and,
@@ -128,6 +139,11 @@ export class OmegaXLiveLine implements OmegaXAudioStream {
   }
 
   /** The pause closest to `target` (and after `min`); else `target`. */
+  /** The last pause at or after `min` (the start of a trailing echo), or null. */
+  lastPauseAfter(min: number): number | null {
+    const candidates = this.pauses().filter((at) => at >= min);
+    return candidates.length ? candidates[candidates.length - 1] : null;
+  }
   pauseNear(target: number, min: number): number {
     const candidates = this.pauses().filter((at) => at >= min);
     if (!candidates.length) return Math.round(target / 2) * 2;
@@ -190,6 +206,19 @@ export function spokenCoverage(target: string, heard: string): number {
 const RUNAWAY_FACTOR = 2.2;
 
 /** The sentence's opening (first three meaningful words, in order) appears in `after`. */
+/**
+ * Whether words said AFTER the whole sentence repeat part of it (the echo of
+ * its last words, a key word said twice). One meaningful word is enough, as
+ * long as most of what was said again belongs to the sentence.
+ */
+export function echoesSentence(sentence: string, extra: string): boolean {
+  const keys = new Set(words(sentence).filter((word) => word.length > 2).map((word) => word.slice(0, 4)));
+  const said = words(extra).filter((word) => word.length > 2).map((word) => word.slice(0, 4));
+  if (!said.length || !keys.size) return false;
+  const repeated = said.filter((key) => keys.has(key)).length;
+  return repeated >= 1 && repeated / said.length >= 0.6;
+}
+
 function startsAgain(sentence: string, after: string): boolean {
   const opening = words(sentence).filter((word) => word.length > 2).slice(0, 3).map((word) => word.slice(0, 4));
   if (opening.length < 2) return false;
@@ -400,9 +429,19 @@ export class OmegaXLiveVoice {
     if (transcript) {
       if (line.completeAtBytes === null) {
         line.heard += transcript;
-        if (spokenCoverage(line.text, line.heard) >= 0.9) line.completeAtBytes = line.bytes;
+        if (spokenCoverage(line.text, line.heard) >= 0.9) {
+          line.completeAtBytes = line.bytes;
+          if (spokenCoverage(line.text, line.heard) >= 1) line.fullAt = 0;
+        }
       } else {
         line.heardAfter += transcript;
+        // Every word of the sentence is in: anything said from here on is extra.
+        if (line.fullAt < 0 && spokenCoverage(line.text, line.heard + " " + line.heardAfter) >= 1) {
+          line.fullAt = line.heardAfter.length;
+        } else if (line.fullAt >= 0 && !line.echo && echoesSentence(line.text, line.heardAfter.slice(line.fullAt))) {
+          line.echo = true;
+          console.info("[OmegaX Voice] GEMINI_LIVE echoed the end of the sentence; the echo is cut when the turn ends.");
+        }
         if (startsAgain(line.text, line.heardAfter)) {
           const cutAt = line.pauseBefore(line.bytes, expectedBytes(line) * 0.6);
           console.info("[OmegaX Voice] GEMINI_LIVE restarted the sentence; cut at the pause before the repeat.", { cutMs: Math.round((cutAt / (line.sampleRate * 2)) * 1000) });
@@ -432,7 +471,17 @@ export class OmegaXLiveVoice {
         return;
       }
     }
-    if (content.turnComplete || (content.interrupted && line.chunks.length)) this.finish();
+    if (content.turnComplete || (content.interrupted && line.chunks.length)) {
+      // The echo is the last stretch of audio, after a pause: drop it.
+      if (line.echo) {
+        const echoAt = line.lastPauseAfter(expectedBytes(line) * 0.6);
+        if (echoAt !== null) {
+          console.info("[OmegaX Voice] GEMINI_LIVE echo cut.", { cutMs: Math.round((echoAt / (line.sampleRate * 2)) * 1000) });
+          line.cut(echoAt);
+        }
+      }
+      this.finish();
+    }
   }
 
   private finish(stalled = false) {

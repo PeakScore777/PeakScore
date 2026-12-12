@@ -15168,7 +15168,6 @@ html:has(.creator-studio-frame)::-webkit-scrollbar-corner,
 .omx-image-failed-retry:hover { background: #c98b1c; }
 .omx-element-notice { margin-top: 4px; font-size: .75rem; color: #9a6b12; }
 /* The camera did not move (question in progress or manual scroll): offer it. */
-.omx-new-content { position: fixed; left: 50%; bottom: 128px; transform: translateX(-50%); z-index: 30; border-radius: 999px; background: #1f2937; color: #fff; font-weight: 700; font-size: .82rem; padding: 8px 16px; box-shadow: 0 6px 18px rgba(0,0,0,.18); }
 
 /* Creator subject dropdown: hide the scrollbar while preserving wheel, touch and keyboard scrolling. */
 .creator-subject-dropdown-options {

@@ -172,16 +172,17 @@ test("the question stays visible: no camera move while answering, closed stack, 
   assert.equal(layout.questionReadingMs("¿Cuál?"), 8_000, "never under 8 s");
   assert.equal(layout.questionReadingMs(Array.from({ length: 150 }, () => "palabra").join(" ")), 45_000);
   assert.equal(layout.questionReadingMs(Array.from({ length: 900 }, () => "palabra").join(" ")), 60_000);
-  assert.match(engine, /const answering = Boolean\(awaitingAnswerRef\.current\);\n\s+if \(answering \|\| Date\.now\(\) - userScrolledAtRef\.current < 12_000\) \{\n\s+setNewContentBelow\(target > board\.scrollLeft\);/);
+  // The camera always follows the teacher (no lock, no "new content" button):
+  // a question being answered is already on screen, and nothing new is written meanwhile.
+  assert.doesNotMatch(engine, /setNewContentBelow|Nuevo contenido/);
   assert.match(engine, /stack\.id === questionStack \? \{ \.\.\.stack, closed: true \} : stack/);
   assert.match(engine, /readingMs: questionReadingMs\(questionTextRef\.current \|\| action\.text\),[\s\S]{0,120}answerSeconds: ICFES_ANSWER_SECONDS,/);
   assert.match(engine, /while \(timer\.phase === "reading" && live\(\)\) await waitForBoard\(200, generation\);/);
   // The old behaviour (camera tied to the newest column; overflow moving the question) is gone.
   assert.doesNotMatch(engine, /const activePage = Math\.floor\(\(columnCount - 1\)/);
   assert.doesNotMatch(engine, /moving\.has\(element\.id\) \? \{ \.\.\.element, col: nextCol \}/);
-  // Manual scrolling is respected and offered back with a button.
-  assert.match(engine, /userScrolledAtRef\.current = Date\.now\(\);/);
-  assert.match(engine, /Nuevo contenido →/);
+  // Every note she writes brings the camera back to her, even after a manual scroll.
+  assert.match(engine, /if \(followed\) window\.requestAnimationFrame\(\(\) => followStack\(followed\)\);/);
 });
 
 // ── Repetition ────────────────────────────────────────────────────────────
@@ -289,9 +290,11 @@ test("a Saber 11 question is never split: it fits whole in one zone or across tw
 });
 
 // 4. Camera while reading and answering.
-test("the camera stays on the question while it is read and answered", () => {
-  assert.match(engine, /const answering = Boolean\(awaitingAnswerRef\.current\);/);
-  assert.match(engine, /if \(answering \|\| Date\.now\(\) - userScrolledAtRef\.current < 12_000\) \{/);
+test("the camera follows the teacher and stops on a column edge, never cutting a column", () => {
+  assert.match(engine, /let edge = Math\.max\(0, Math\.ceil\(\(right \+ margin - viewWidth\) \/ pitch\)\);/);
+  assert.match(engine, /return Math\.round\(edge \* pitch \* camera\.boardScale\);/);
+  // One long row of equal columns: no blank strip between screens.
+  assert.match(engine, /const stackLeft = \(stack: BoardStack\) => sidePadding \+ \(stack\.page \* zoneCount \+ stack\.zone\) \* columnPitch;/);
   assert.equal(layout.questionReadingMs("¿Cuál?") >= 8_000, true);
 });
 
@@ -730,11 +733,11 @@ test("B: title → drawing → theory at 1920×1080 and 1366×768; the slot neve
   assert.match(engine, /style=\{\{ aspectRatio: image\.anchors\?\.length \? "2 \/ 1" : "4 \/ 3" \}\}/, "loading has the final aspect");
 });
 
-test("balanced columns: two wide zones at 1920 and 1366, centred; a third only on very wide screens; one on phones", () => {
+test("balanced columns: three at 1920 like Studdy, two on laptops, one on phones", () => {
   const hd = layout.boardColumns(1920);
-  assert.equal(hd.zones, 2);
-  assert.ok(hd.columnWidth >= 640, "wide teaching columns at 1920");
-  assert.equal(hd.sidePadding * 2 + hd.columnWidth * 2 + hd.columnGap, 1920, "centred, no empty strip on one side");
+  assert.equal(hd.zones, 3, "three columns use the board like Studdy");
+  assert.ok(hd.columnWidth >= 480, "still a readable line at 1920");
+  assert.ok(Math.abs(hd.sidePadding * 2 + hd.columnWidth * 3 + hd.columnGap * 2 - 1920) <= 1, "centred, no empty strip on one side");
   const laptop = layout.boardColumns(1366);
   assert.equal(laptop.zones, 2);
   assert.ok(Math.abs(laptop.sidePadding * 2 + laptop.columnWidth * 2 + laptop.columnGap - 1366) <= 1);

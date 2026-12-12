@@ -85,9 +85,9 @@ test("engine: every pen mark renders; earlier marks never replay when a new one 
 
 test("horizontal infinite canvas: columns grow to the right and the camera slides one column", () => {
   assert.match(engine, /className="omx-board relative min-h-0 flex-1 overflow-x-auto overflow-y-hidden"/);
-  assert.match(engine, /width: pageCount \* pageWidth/);
+  assert.match(engine, /width: canvasWidth, transform/);
   assert.match(engine, /pendingFollowRef\.current = stack;/, "every new stack is followed, not only a new page");
-  assert.match(engine, /if \(right \+ margin > viewRight\) return Math\.max\(0, Math\.round\(right \+ margin - board\.clientWidth\)\);/);
+  assert.match(engine, /if \(left >= viewLeft && right \+ margin <= viewLeft \+ viewWidth\) return null;/, "it only moves when the stack is not fully in view");
   assert.match(engine, /board\.scrollLeft \+= event\.deltaY/, "the mouse wheel moves the canvas sideways");
 });
 
@@ -95,4 +95,34 @@ test("Studdy's cadence and hand: a visual per drawable subtopic; Caveat on the b
   assert.match(engine, /blocksWithoutImageRef\.current >= 1\) : blocksWithoutImageRef\.current >= 2;/);
   assert.match(layout, /const boardHandFont = Caveat\(/);
   assert.match(css, /\.omx-board \{ font-family: var\(--font-omx-hand\)/);
+});
+
+// ── Correction of 11 Dec (student recording 20261212-0041) ─────────────────
+
+test("the voice never echoes the end of a sentence ('…luna. ¡Luna!')", async () => {
+  const voice = await load("../components/aprender/omegax-live-voice.ts").catch(() => null);
+  const source = await read("../components/aprender/omegax-live-voice.ts");
+  assert.match(source, /export function echoesSentence\(sentence: string, extra: string\): boolean/);
+  assert.match(source, /if \(line\.echo\) \{\n\s+const echoAt = line\.lastPauseAfter\(expectedBytes\(line\) \* 0\.6\);/);
+  if (voice?.echoesSentence) {
+    assert.equal(voice.echoesSentence("Esa noche la gente miraba la luna", "luna"), true, "a key word said again");
+    assert.equal(voice.echoesSentence("Esa noche la gente miraba la luna", "miraba la luna"), true);
+    assert.equal(voice.echoesSentence("Esa noche la gente miraba la luna", ""), false);
+    assert.equal(voice.echoesSentence("Esa noche la gente miraba la luna", "y entonces llegó el tranvía"), false, "new words are not an echo");
+  }
+});
+
+test("the teacher: genius-level clarity, Colombian humor that teaches, participation, no repetition, drawings explained like an exhibition", () => {
+  const prompt = proto.OMEGAX_STREAM_SYSTEM_PROMPT;
+  assert.match(prompt, /UNA PROFE DE VERDAD, NO UN ROBOT/);
+  assert.match(prompt, /HUMOR COLOMBIANO QUE ENSEÑA/);
+  assert.match(prompt, /HAZLO PARTICIPAR/);
+  assert.match(prompt, /CERO REPETICIONES \(regla dura\)/);
+  assert.match(prompt, /TUS DIBUJOS SE EXPLICAN COMO EN UNA EXPOSICIÓN DE ARTE CIENTÍFICO/);
+});
+
+test("the camera follows every note and the board uses its width: no button, no lock, single-column drawings", () => {
+  assert.doesNotMatch(engine, /Nuevo contenido|setNewContentBelow|12_000\) \{/);
+  assert.doesNotMatch(css, /\.omx-new-content \{/);
+  assert.match(engine, /preferWide: false, closed: true/);
 });

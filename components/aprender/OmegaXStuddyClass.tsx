@@ -266,7 +266,6 @@ export default function OmegaXStuddyClass({
   /** Last time the student scrolled the board by hand (the camera respects it). */
   const userScrolledAtRef = useRef(0);
   const programmaticScrollRef = useRef(false);
-  const [newContentBelow, setNewContentBelow] = useState(false);
   const awaitingAnswerRef = useRef<string | null>(null);
   /** Phase timer of the Saber 11 question being answered (reading → announcing → answering). */
   const questionTimerRef = useRef<OmegaXQuestionTimer | null>(null);
@@ -368,13 +367,16 @@ export default function OmegaXStuddyClass({
   // left to right, one screen wide each. The class grows to the right column
   // after column, and the camera slides sideways to the newest one, leaving
   // the previous column in view (see followStack).
-  const pageWidth = viewport.width;
-  const zoneLeft = (zone: number) => sidePadding + zone * (columnWidth + columnGap);
-  const stackLeft = (stack: BoardStack) => stack.page * pageWidth + zoneLeft(stack.zone);
+  // One long row of equal columns: page N, zone Z is column N·zones + Z, so
+  // there is no blank strip between "screens" and the camera can stop on a
+  // column edge (nothing is ever cut in half at the left of the view).
+  const columnPitch = columnWidth + columnGap;
+  const stackLeft = (stack: BoardStack) => sidePadding + (stack.page * zoneCount + stack.zone) * columnPitch;
   const stackTop = (stack: BoardStack) => topPadding + stack.y;
+  const canvasWidth = sidePadding * 2 + pageCount * zoneCount * columnPitch - columnGap;
   /** Latest board geometry for the camera (a stable callback reads it). */
-  const cameraRef = useRef({ pageWidth, sidePadding, columnWidth, columnGap, chatInset, boardScale });
-  cameraRef.current = { pageWidth, sidePadding, columnWidth, columnGap, chatInset, boardScale };
+  const cameraRef = useRef({ zones: zoneCount, sidePadding, columnWidth, columnGap, chatInset, boardScale });
+  cameraRef.current = { zones: zoneCount, sidePadding, columnWidth, columnGap, chatInset, boardScale };
 
   useLayoutEffect(() => {
     const board = boardRef.current;
@@ -399,48 +401,38 @@ export default function OmegaXStuddyClass({
   }, [elements, stacks]);
 
   /**
-   * Camera, Studdy style: the board slides sideways just enough to show the
-   * newest stack whole, so the column before it stays in view (continuity),
-   * instead of jumping a whole screen. It does not move while a Saber 11
-   * question is being answered, nor within 12 s of the student scrolling by
-   * hand; then a "new content" button appears instead.
+   * Camera, like a real teacher's board filmed by a cameraman: it ALWAYS
+   * follows where she is writing (the student never has to look for it), it
+   * slides sideways only as far as needed to show the newest stack whole, and
+   * it stops on a column edge, so the column at the left of the view is never
+   * cut in half. If the student scrolled back to reread, the next thing she
+   * writes brings the camera back to her.
    */
-  /** Screen x of a board x (the chat panel shifts and scales the canvas). */
-  const screenX = (x: number) => cameraRef.current.chatInset + cameraRef.current.boardScale * x;
-  const stackSpan = (stack: BoardStack) => {
-    const camera = cameraRef.current;
-    const left = stack.page * camera.pageWidth + camera.sidePadding + stack.zone * (camera.columnWidth + camera.columnGap);
-    const width = stack.span === 2 ? camera.columnWidth * 2 + camera.columnGap : camera.columnWidth;
-    return { left: screenX(left), right: screenX(left + width) };
-  };
-  /** Where the camera must be for a stack to be fully visible (null = it already is). */
+  /** Board x → canvas scroll position (the chat panel shifts and scales the canvas). */
   const cameraTargetFor = (board: HTMLElement, stack: BoardStack): number | null => {
-    const { left, right } = stackSpan(stack);
-    const margin = Math.max(16, cameraRef.current.sidePadding);
-    const viewLeft = board.scrollLeft + cameraRef.current.chatInset;
-    const viewRight = board.scrollLeft + board.clientWidth;
-    if (right + margin > viewRight) return Math.max(0, Math.round(right + margin - board.clientWidth));
-    if (left - margin < viewLeft) return Math.max(0, Math.round(left - margin - cameraRef.current.chatInset));
-    return null;
+    const camera = cameraRef.current;
+    const pitch = camera.columnWidth + camera.columnGap;
+    const left = camera.sidePadding + (stack.page * camera.zones + stack.zone) * pitch;
+    const right = left + (stack.span === 2 ? camera.columnWidth * 2 + camera.columnGap : camera.columnWidth);
+    // What the student sees, in board units.
+    const viewWidth = (board.clientWidth - camera.chatInset) / camera.boardScale;
+    const viewLeft = board.scrollLeft / camera.boardScale;
+    const margin = Math.min(camera.sidePadding, 32);
+    if (left >= viewLeft && right + margin <= viewLeft + viewWidth) return null;
+    // The smallest column edge that shows the stack's right side, never past its left side.
+    let edge = Math.max(0, Math.ceil((right + margin - viewWidth) / pitch));
+    while (edge > 0 && edge * pitch > left - camera.sidePadding + 1) edge -= 1;
+    return Math.round(edge * pitch * camera.boardScale);
   };
   const followStack = useCallback((stack: BoardStack) => {
     const board = boardRef.current;
     if (!board) return;
     const target = cameraTargetFor(board, stack);
-    if (target === null) return;
-    // Locked while a Saber 11 question is being answered (the student reads it).
-    const answering = Boolean(awaitingAnswerRef.current);
-    if (answering || Date.now() - userScrolledAtRef.current < 12_000) {
-      setNewContentBelow(target > board.scrollLeft);
-      return;
-    }
+    if (target === null || Math.abs(target - board.scrollLeft) < 2) return;
     const reducedMotion = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
     programmaticScrollRef.current = true;
     board.scrollTo({ left: target, behavior: reducedMotion ? "auto" : "smooth" });
     window.setTimeout(() => { programmaticScrollRef.current = false; }, 900);
-    setNewContentBelow(false);
-    // The helpers read refs only; the callback stays stable.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   /** Height a note will take once written, measured before it is placed. */
@@ -881,7 +873,9 @@ export default function OmegaXStuddyClass({
         // before the picture is generated, and never moves afterwards.
         const opening = !elementsRef.current.some((item) => DRAWING_KINDS.has(item.kind));
         const anchor = opening ? stacksRef.current.find((stack) => stack.id === currentStackRef.current && !stack.closed) : undefined;
-        const stack = openStack({ height, wideHeight, preferWide: element.kind !== "diagram", closed: true, below: anchor, readingOrder: true });
+        // One column, like Studdy: a two-column slot left half-empty columns
+        // and pushed the next drawing to a new screen.
+        const stack = openStack({ height, wideHeight, preferWide: false, closed: true, below: anchor, readingOrder: true });
         stackId = stack.id;
         // Notes about the drawing continue right below it when they fit.
         currentStackRef.current = "";
@@ -889,12 +883,14 @@ export default function OmegaXStuddyClass({
       }
     }
     const placedStack = stackId;
+    const followed = stacksRef.current.find((stack) => stack.id === placedStack);
+    if (followed) window.requestAnimationFrame(() => followStack(followed));
     setElements((current) => {
       const found = current.find((item) => item.id === element.id);
       if (found) return current.map((item) => item.id === element.id ? { ...found, ...element, marks: found.marks, stack: found.stack } : item);
       return [...current, { marks: [], ...element, stack: placedStack, bornAt: Date.now() }];
     });
-  }, [measureNote, openStack]);
+  }, [measureNote, openStack, followStack]);
 
   /**
    * Paints one class illustration. The pipeline already retries a transient
@@ -2127,7 +2123,6 @@ export default function OmegaXStuddyClass({
     setStacks(stacksRef.current);
     currentStackRef.current = TITLE_STACK.id;
     belowDrawingRef.current = "";
-    setNewContentBelow(false);
     sketchIdsRef.current.clear();
     const fresh: BoardElement[] = [{ id: "title", kind: "title", stack: TITLE_STACK.id, text: title, marks: [], bornAt: Date.now() }];
     elementsRef.current = fresh;
@@ -2187,11 +2182,8 @@ export default function OmegaXStuddyClass({
         onScroll={() => {
           if (programmaticScrollRef.current) return;
           userScrolledAtRef.current = Date.now();
-          const board = boardRef.current;
-          const newest = stacksRef.current[stacksRef.current.length - 1];
-          if (board && newest && cameraTargetFor(board, newest) === null) setNewContentBelow(false);
         }}>
-        <div className="omx-pages relative" style={{ height: pageHeight, width: pageCount * pageWidth, transform: boardScale < 1 ? `translateX(${chatInset}px) scale(${boardScale})` : undefined, transformOrigin: "top left", transition: "transform 280ms ease" }}>
+        <div className="omx-pages relative" style={{ height: pageHeight, width: canvasWidth, transform: boardScale < 1 ? `translateX(${chatInset}px) scale(${boardScale})` : undefined, transformOrigin: "top left", transition: "transform 280ms ease" }}>
           {stacks.map((stack) => {
             const items = stackElements.get(stack.id);
             if (!items?.length) return null;
@@ -2215,19 +2207,6 @@ export default function OmegaXStuddyClass({
           <div ref={measureRef} aria-hidden="true" className="omx-item relative" style={{ position: "absolute", visibility: "hidden", pointerEvents: "none", left: -10_000, top: 0 }}><p className="omx-write" /></div>
         </div>
       </div>
-
-      {newContentBelow ? (
-        <button type="button" className="omx-new-content" onClick={() => {
-          const board = boardRef.current;
-          if (!board) return;
-          programmaticScrollRef.current = true;
-          const newest = stacksRef.current[stacksRef.current.length - 1];
-          const target = newest ? cameraTargetFor(board, newest) : null;
-          if (target !== null) board.scrollTo({ left: target, behavior: "smooth" });
-          window.setTimeout(() => { programmaticScrollRef.current = false; }, 900);
-          setNewContentBelow(false);
-        }}>Nuevo contenido →</button>
-      ) : null}
 
       <div className="omx-subtitle pointer-events-none" aria-live="polite">
         <div className={"omx-subtitle-lines" + (hideSubtitles ? " is-hidden" : "")}>

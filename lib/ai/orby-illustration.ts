@@ -93,24 +93,24 @@ export const ORBY_SPECIMEN_STYLE = [
  * renders, which produced movie-poster images.
  */
 export const OMEGAX_CLASS_SCENE_STYLE = [
-  "Hand-drawn educational textbook illustration in pencil and ink",
-  "clean visible slightly organic pencil and ink outlines, soft graphite shading and cross-hatching",
-  "light transparent watercolor washes in muted colors: warm greys, ochre, soft browns, muted greens, muted brick red and soft blue",
-  "people drawn with natural, well-proportioned bodies, readable gestures and simple faces, not hyperrealistic",
-  "simple, orderly, easy to read composition with a clear main subject, light uncluttered background, even soft daylight",
-  "looks like a page of a school history or science book drawn by an illustrator",
+  "Hand-drawn educational textbook illustration in pencil and ink, made by a professional children's-book and editorial illustrator",
+  "confident clean ink linework with lively, slightly organic strokes, soft graphite shading and light cross-hatching only where it adds depth",
+  "luminous transparent watercolor and gouache washes in a warm, harmonious palette (ochre, terracotta, sage green, soft teal, warm greys) with gentle gradients and subtle paper texture",
+  "appealing stylized animated-film look, not realistic: expressive characters with clear gestures, friendly simple faces and natural proportions, each figure distinct",
+  "strong clear composition with one hero subject, readable silhouettes, a few telling details that explain the scene, light airy uncluttered background with soft depth",
+  "polished, charming and memorable, like a beautifully illustrated page of a modern school book",
 ].join(", ");
 
 export const OMEGAX_CLASS_MAP_STYLE = [
-  "Hand-drawn illustrated atlas map for a school textbook",
-  "fine ink lines for coasts, rivers, borders and relief, soft muted watercolor fills for land and water, small hand-drawn mountain and settlement symbols",
-  "clear geographic relationships, simple and readable, light paper-white background",
+  "Hand-drawn illustrated atlas map for a school textbook, made by a professional map illustrator",
+  "fine confident ink lines for coasts, rivers, borders and relief, soft harmonious watercolor fills for land and water, charming small hand-drawn mountain, forest and settlement symbols",
+  "clear geographic relationships, simple and readable, light paper-white background with subtle paper texture",
 ].join(", ");
 
 export const OMEGAX_CLASS_SPECIMEN_STYLE = [
-  "Clean educational textbook illustration of the subject, like a school biology or science manual plate",
-  "precise ink outlines with flat soft watercolor colors and gentle shading, scientifically correct structures and proportions, parts clearly separated and easy to recognize",
-  "cutaway view when internal structures matter, moderate colors, subject large and centered on a plain light background",
+  "Clean educational textbook illustration of the subject, like a school biology or science manual plate painted by a professional scientific illustrator",
+  "precise confident ink outlines, soft watercolor and gouache colors with gentle gradients and soft shadows that give volume, scientifically correct structures and proportions, every part clearly separated, distinct in color and easy to recognize",
+  "appealing friendly stylized look, not photographic; cutaway view when internal structures matter, subject large and centered with generous space around it for labels, on a plain light background",
 ].join(", ");
 
 /** Every OmegaX picture is wordless: labels are drawn by the board in Spanish. */

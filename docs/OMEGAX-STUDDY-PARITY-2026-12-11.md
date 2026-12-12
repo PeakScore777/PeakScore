@@ -84,3 +84,16 @@ Se eliminaron `components/aprender/OmegaXExamBooklet.tsx`, la acción `booklet` 
 - Una clase real del Bogotazo y otra de matemáticas: que la cámara se deslice una columna a la vez, que el modelo use `strike` al descartar y la tinta de color sin abusar, y la cadencia de imágenes frente a la cuota gratuita diaria.
 - Panel de chat abierto + desplazamiento horizontal en 1366 × 768.
 - Celular (1 columna): deslizar con el dedo entre columnas.
+
+## 5. Tercera ronda (11/12, grabación del estudiante 20261212-0041, clase "célula")
+
+| Problema visto | Causa | Arreglo |
+|---|---|---|
+| La voz repetía el final ("…luna. (luna)") | Gemini Live a veces repite las últimas palabras después de terminar la frase; solo se cortaba cuando volvía a *empezar* la frase | `echoesSentence`: cuando ya se oyó toda la frase y Live dice palabras de ella otra vez, se corta el último tramo después de la pausa |
+| Salía "Nuevo contenido" y la cámara no seguía | La cámara se bloqueaba mientras había una pregunta en espera y 12 s después de mover el tablero a mano | La cámara SIEMPRE sigue a la profe; cada nota que escribe la trae de vuelta; botón eliminado |
+| La cámara cortaba la mitocondria por la mitad | Las "páginas" dejaban franjas en blanco entre pantallas y la cámara se paraba en cualquier punto | El tablero es una fila continua de columnas iguales y la cámara se detiene en el borde de una columna |
+| Mucho espacio en blanco | 2 columnas anchas a 1920 px y dibujos de 2 columnas que mandaban lo siguiente a otra pantalla | 3 columnas desde ~1650 px (como Studdy) y cada dibujo ocupa una columna |
+| Dibujos mejorables | Estilo "libro escolar" plano | Dirección de arte de ilustrador profesional: línea de tinta segura, acuarela y gouache cálidos, look animado (no realista), sujeto protagonista y espacio para las etiquetas |
+| Profe poco viva | — | Prompt: genio que lo vuelve fácil, humor colombiano que enseña (la mitocondria = la planta eléctrica del barrio), retos al estudiante, cero repeticiones, y los dibujos se explican como en una exposición |
+
+Tiempos que ya estaban y se mantienen: 10 s para responder una pregunta normal (sin reloj en pantalla) y 1:15 con reloj para una pregunta tipo Saber 11; si no responde, la profe la resuelve completa.

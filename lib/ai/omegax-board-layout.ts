@@ -177,12 +177,10 @@ export function placeInReadingOrder(stacks: readonly BoardStack[], anchor: Board
 }
 
 /**
- * Board columns for a screen width. Two teaching zones are the default on
- * desktop and tablet, wide enough to use the screen (no three narrow columns
- * with two of them nearly empty, no 400 px strip left blank at 1366 px), and
- * centred. A third zone only on very wide screens, where three columns are
- * still at least 600 px each. Text size never changes; columns are capped at
- * a readable measure.
+ * Board columns for a screen width: three on a large desktop (≥ ~1650 px,
+ * like Studdy at 1920), two on laptops and tablets, one on phones. Columns
+ * are at least 480 px (a readable line of marker handwriting) and capped at a
+ * readable measure; text size never changes.
  */
 export function boardColumns(width: number): { zones: number; columnWidth: number; columnGap: number; sidePadding: number } {
   if (width < 768) {
@@ -194,7 +192,9 @@ export function boardColumns(width: number): { zones: number; columnWidth: numbe
   const available = width - padding * 2;
   const MAX = 680;
   const third = (available - gap * 2) / 3;
-  const zones = third >= 600 ? 3 : 2;
+  // Three columns as soon as each one still holds a readable line (Studdy
+  // shows three at 1920 px). Two wide columns at 1920 left a lot of board blank.
+  const zones = third >= 480 ? 3 : 2;
   const columnWidth = Math.round(Math.min(MAX, (available - gap * (zones - 1)) / zones));
   const used = columnWidth * zones + gap * (zones - 1);
   return { zones, columnWidth, columnGap: gap, sidePadding: Math.round((width - used) / 2) };

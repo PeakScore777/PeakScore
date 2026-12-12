@@ -287,8 +287,8 @@ test("spoken Spanish: ICFES is said as a word, not spelled; one key circle per b
 test("Studdy page flow, roomy circles, varied openings, notes, no voice notice on screen", async () => {
   const engine = await readFile(new URL("../components/aprender/OmegaXStuddyClass.tsx", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n"));
   // Positioned stacks (spatial organizer) and a camera that respects reading.
-  // Studdy's infinite canvas: pages side by side, the camera slides sideways.
-  assert.match(engine, /const stackLeft = \(stack: BoardStack\) => stack\.page \* pageWidth \+ zoneLeft\(stack\.zone\);/);
+  // Studdy's infinite canvas: one long row of equal columns, the camera slides sideways.
+  assert.match(engine, /const stackLeft = \(stack: BoardStack\) => sidePadding \+ \(stack\.page \* zoneCount \+ stack\.zone\) \* columnPitch;/);
   assert.match(engine, /const stackTop = \(stack: BoardStack\) => topPadding \+ stack\.y;/);
   assert.match(engine, /board\.scrollTo\(\{ left: target, behavior: reducedMotion \? "auto" : "smooth" \}\);/);
   assert.doesNotMatch(engine, /Se agotó la voz gratuita/);
@@ -502,7 +502,8 @@ test("sketch layout: big figure, inner parts inside the outline and not piled up
 test("drawings never overlap notes: fresh column known at once, height capped to the page", async () => {
   const engine = (await readFile(new URL("../components/aprender/OmegaXStuddyClass.tsx", import.meta.url), "utf8")).replace(/\r\n?/g, "\n");
   const sketch = (await readFile(new URL("../components/aprender/OmegaXSketch.tsx", import.meta.url), "utf8")).replace(/\r\n?/g, "\n");
-  assert.match(engine, /const stack = openStack\(\{ height, wideHeight, preferWide: element\.kind !== "diagram", closed: true, below: anchor, readingOrder: true \}\);/);
+  // One column, like Studdy: a two-column slot left half-empty columns.
+  assert.match(engine, /const stack = openStack\(\{ height, wideHeight, preferWide: false, closed: true, below: anchor, readingOrder: true \}\);/);
   assert.match(engine, /maxDrawingHeight=\{drawingHeight\(stack, usableHeight\)\}/);
   assert.match(sketch, /style=\{maxHeight \? \{ maxHeight \} : undefined\}/);
 });

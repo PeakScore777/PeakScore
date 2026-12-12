@@ -33,6 +33,7 @@ export function AnimatedNumber({ value, className = "", stagger = true }: Animat
   const [frame, setFrame] = useState({ previous: formatted, current: formatted, revision: 0 });
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- This state transition drives the rolling digit animation when the incoming count changes.
     setFrame((current) => current.current === formatted
       ? current
       : { previous: current.current, current: formatted, revision: current.revision + 1 });
@@ -375,6 +376,7 @@ export default function CreatorContentComments({
         .select("id,content_id,user_id,parent_id,body,is_hidden,is_pinned,creator_hearted,created_at,updated_at,edited_at")
         .eq("content_id", contentId)
         .eq("is_hidden", false)
+        .order("is_pinned", { ascending: false })
         .order("created_at", { ascending: true })
         .limit(500),
       supabase
@@ -523,7 +525,10 @@ export default function CreatorContentComments({
   }, []);
 
   useEffect(() => {
-    void loadComments();
+    const frame = window.requestAnimationFrame(() => {
+      void loadComments();
+    });
+    return () => window.cancelAnimationFrame(frame);
   }, [loadComments]);
 
   useEffect(() => {
@@ -827,10 +832,15 @@ export default function CreatorContentComments({
       return;
     }
     setOpenMenuId(null);
-    setComments((current) => current.map((item) => ({
-      ...item,
-      is_pinned: item.id === comment.id ? pinned : pinned ? false : item.is_pinned,
-    })));
+    setComments((current) => current
+      .map((item) => ({
+        ...item,
+        is_pinned: item.id === comment.id ? pinned : pinned ? false : item.is_pinned,
+      }))
+      .sort((left, right) =>
+        Number(right.is_pinned) - Number(left.is_pinned)
+        || new Date(left.created_at).getTime() - new Date(right.created_at).getTime(),
+      ));
   }
 
   function avatarFor(id: string, name: string, size = "size-10") {
@@ -1900,8 +1910,13 @@ export default function CreatorContentComments({
 
 
         :global(.ps-chispa-reply-form) {
-          width: 100%; min-width: 0; border: 0 !important; padding: 0 !important;
-          gap: 6px !important; align-items: flex-start !important;
+          width: calc(100% + 36px) !important;
+          min-width: 0;
+          margin-left: -36px !important;
+          border: 0 !important;
+          padding: 0 !important;
+          gap: 6px !important;
+          align-items: flex-start !important;
         }
         :global(.creator-comments-panel-dark .ps-chispa-reply-form .ps-chispa-send-button) {
           width: 72px; min-width: 72px; max-width: 72px; flex: 0 0 72px;

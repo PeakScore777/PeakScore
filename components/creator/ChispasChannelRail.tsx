@@ -3,8 +3,17 @@
 import Image from "next/image";
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ChevronRight, MoreHorizontal, Play, Plus } from "lucide-react";
+import { ChevronRight, MoreHorizontal, Play } from "lucide-react";
 import { supabase } from "@/lib/supabase/browser";
+
+function shuffleItems<T>(values: T[]): T[] {
+  const shuffled = [...values];
+  for (let index = shuffled.length - 1; index > 0; index -= 1) {
+    const swapIndex = Math.floor(Math.random() * (index + 1));
+    [shuffled[index], shuffled[swapIndex]] = [shuffled[swapIndex], shuffled[index]];
+  }
+  return shuffled;
+}
 
 type ChispaCard = {
   id: string;
@@ -62,9 +71,13 @@ function ChispaThumbnailCard({
 export default function ChispasChannelRail({
   creatorId,
   mode = "channel",
+  mobileInline = false,
+  desktopOnly = false,
 }: {
   creatorId: string | null;
   mode?: "channel" | "explorer";
+  mobileInline?: boolean;
+  desktopOnly?: boolean;
 }) {
   const [items, setItems] = useState<ChispaCard[]>([]);
   const [loadedCreatorId, setLoadedCreatorId] = useState<string | null>(null);
@@ -97,11 +110,12 @@ export default function ChispasChannelRail({
           .eq("access_type", "free")
           .eq("visibility", "public")
           .order("published_at", { ascending: false })
-          .limit(mode === "explorer" ? 4 : 12);
+          .limit(mode === "explorer" ? 100 : 12);
         if (mode === "channel" && creatorId) contentQuery = contentQuery.eq("owner_id", creatorId);
         const { data, error } = await contentQuery;
         if (error) throw error;
-        const rows = data ?? [];
+        const fetchedRows = data ?? [];
+        const rows = mode === "explorer" ? shuffleItems(fetchedRows).slice(0, 4) : fetchedRows;
         if (cancelled) return;
 
         // Paint every published Chispa immediately. Thumbnails are an optional
@@ -187,10 +201,26 @@ export default function ChispasChannelRail({
   if (!scopeKey) return null;
   const returnTo = mode === "explorer" ? "/aprender/mira-y-aprende" : "/canal/" + creatorId;
 
+  if (mobileInline) {
+    if (loading || loadError || items.length === 0) return null;
+    return (
+      <div className="grid grid-cols-2 gap-[3px] sm:hidden" aria-label="Chispas">
+        {items.slice(0, 4).map((item) => (
+          <ChispaThumbnailCard
+            key={item.id}
+            item={item}
+            returnTo={returnTo}
+            mobile
+          />
+        ))}
+      </div>
+    );
+  }
+
   if (loading) {
     if (mode !== "explorer") return null;
     return (
-      <section aria-label="Chispas" aria-busy="true" className="overflow-hidden rounded-[18px] bg-[#202020] sm:space-y-3 sm:overflow-visible sm:rounded-none sm:bg-transparent">
+      <section aria-label="Chispas" aria-busy="true" className={(desktopOnly ? "hidden sm:block " : "") + "overflow-hidden rounded-[18px] bg-[#202020] sm:space-y-3 sm:overflow-visible sm:rounded-none sm:bg-transparent"}>
         <div className="flex items-center justify-between gap-3 px-4 py-6 sm:px-0 sm:py-0">
           <h2 className="text-[28px] leading-9 font-extrabold text-white sm:text-base sm:leading-normal sm:text-[#263329]">Chispas</h2>
           <MoreHorizontal className="size-6 text-white/70 sm:hidden" aria-hidden="true"/>
@@ -226,9 +256,9 @@ export default function ChispasChannelRail({
   return (
     <section
       aria-label="Chispas"
-      className={mode === "explorer"
+      className={(desktopOnly ? "hidden sm:block " : "") + (mode === "explorer"
         ? "overflow-hidden rounded-[18px] bg-[#202020] sm:space-y-3 sm:overflow-visible sm:rounded-none sm:bg-transparent"
-        : "space-y-3"}
+        : "space-y-3")}
     >
       <div className="flex items-center justify-between gap-3 px-4 py-6 sm:px-0 sm:py-0">
         <h2 className={"font-extrabold " + (mode === "explorer" ? "text-[28px] leading-9 text-white sm:text-base sm:leading-normal sm:text-[#263329]" : "text-[#eef2ee]")}>
@@ -251,38 +281,7 @@ export default function ChispasChannelRail({
         <p className="mx-3 mb-3 rounded-xl border border-white/10 bg-[#151515] px-4 py-3 text-sm text-white/70 sm:mx-0">Todavía no hay Chispas publicadas.</p>
       ) : (
         <>
-          {mode === "explorer" && (
-            <div className="grid grid-cols-2 gap-[3px] sm:hidden">
-              {Array.from({ length: 4 }, (_, index) => {
-                const item = items[index];
-                if (item) {
-                  return (
-                    <ChispaThumbnailCard
-                      key={item.id}
-                      item={item}
-                      returnTo={returnTo}
-                      mobile
-                    />
-                  );
-                }
 
-                return (
-                  <div
-                    key={"chispa-slot-" + index}
-                    aria-label="Espacio disponible para una próxima Chispa"
-                    className="relative flex aspect-[2/3] w-full flex-col items-center justify-center gap-3 overflow-hidden bg-[#171717] text-white/45"
-                  >
-                    <span className="flex size-11 items-center justify-center rounded-full border border-dashed border-white/20">
-                      <Plus className="size-5" strokeWidth={1.8} />
-                    </span>
-                    <span className="px-3 text-center text-[11px] font-semibold tracking-wide text-white/45">
-                      Próxima Chispa
-                    </span>
-                  </div>
-                );
-              })}
-            </div>
-          )}
           <div className={mode === "explorer" ? "relative hidden sm:block" : "relative"}>
             <div
               ref={viewportRef}

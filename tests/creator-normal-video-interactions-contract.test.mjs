@@ -27,6 +27,13 @@ test("normal-video watch recommendations never request or render Chispas", () =>
   assert.match(player, /initialSaved=\{content\.initialSaved\}/);
   assert.match(player, /commentPreview=\{content\.commentPreview\}/);
   assert.match(player, /showSave=\{content\.content_type === "course" && content\.access_type === "free"\}/);
+  assert.match(player, /aspect-\[16\/10\] w-full overflow-hidden bg-black sm:aspect-video/);
+  assert.match(player, /-mx-3 overflow-hidden rounded-none bg-black shadow-sm/);
+  assert.match(player, /group hidden min-w-0 items-center gap-3[\s\S]*?sm:flex/);
+  assert.match(player, /mobileIdentity=\{\{/);
+  assert.match(watchPage, /\.select\("avatar_path,account_name"\)/);
+  assert.match(watchPage, /creatorHandle,/);
+  assert.match(player, /creatorHandle: string/);
   assert.match(watchPage, /\.is\("parent_id", null\)/);
   assert.match(watchPage, /commentPreview = \{/);
 });
@@ -44,6 +51,12 @@ test("video actions persist saves and open the reusable comments bottom sheet", 
   assert.match(actions, /showSave &&/);
   assert.match(actions, /!compact && showComments && commentPreview/);
   assert.match(actions, /Abrir comentarios del vídeo/);
+  assert.match(actions, /mobileIdentity && \(/);
+  assert.match(actions, /size-11 shrink-0 items-center justify-center overflow-hidden rounded-full sm:hidden/);
+  assert.match(actions, /size-9 shrink-0 items-center justify-center sm:ml-\[25px\] sm:size-10/);
+  assert.match(actions, /hidden items-center gap-2 sm:inline-flex/);
+  assert.match(actions, /w-full min-w-0 flex-nowrap items-center gap-1\.5/);
+  assert.match(actions, /@" \+ mobileIdentity\.handle/);
 });
 
 test("dark comment sheet supports featured and newest sorting", () => {

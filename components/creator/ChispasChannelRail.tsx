@@ -28,7 +28,7 @@ function ChispaThumbnailCard({
       className={
         "group relative block shrink-0 snap-start overflow-hidden border border-white/10 bg-[#151515] outline-none " +
         (mobile
-          ? "aspect-[9/16] w-full rounded-[2px]"
+          ? "aspect-[2/3] w-full rounded-[2px]"
           : "aspect-[9/16] w-[calc((100%_-_12px)_/_2)] rounded-xl sm:w-[calc((100%_-_24px)_/_3)] lg:w-[calc((100%_-_36px)_/_4)] xl:w-[calc((100%_-_48px)_/_5)]")
       }
     >
@@ -191,15 +191,15 @@ export default function ChispasChannelRail({
     if (mode !== "explorer") return null;
     return (
       <section aria-label="Chispas" aria-busy="true" className="overflow-hidden rounded-[18px] bg-[#202020] sm:space-y-3 sm:overflow-visible sm:rounded-none sm:bg-transparent">
-        <div className="flex items-center justify-between gap-3 px-4 py-4 sm:px-0 sm:py-0">
-          <h2 className="text-[22px] font-extrabold text-white sm:text-base sm:text-[#263329]">Chispas</h2>
+        <div className="flex items-center justify-between gap-3 px-4 py-6 sm:px-0 sm:py-0">
+          <h2 className="text-[28px] leading-9 font-extrabold text-white sm:text-base sm:leading-normal sm:text-[#263329]">Chispas</h2>
           <MoreHorizontal className="size-6 text-white/70 sm:hidden" aria-hidden="true"/>
         </div>
         <div className="grid grid-cols-2 gap-[3px] sm:hidden" aria-hidden="true">
           {Array.from({ length: 4 }, (_, index) => (
             <div
               key={"chispa-loading-grid-" + index}
-              className="relative aspect-[9/16] overflow-hidden bg-[#151515]"
+              className="relative aspect-[2/3] overflow-hidden bg-[#151515]"
               style={{ animationDelay: (index * 65) + "ms" }}
             >
               <div className="absolute inset-0 animate-pulse bg-gradient-to-br from-[#303030] via-[#1a1a1a] to-[#303030]" />
@@ -230,7 +230,7 @@ export default function ChispasChannelRail({
         ? "overflow-hidden rounded-[18px] bg-[#202020] sm:space-y-3 sm:overflow-visible sm:rounded-none sm:bg-transparent"
         : "space-y-3"}
     >
-      <div className="flex items-center justify-between gap-3 px-4 py-4 sm:px-0 sm:py-0">
+      <div className="flex items-center justify-between gap-3 px-4 py-6 sm:px-0 sm:py-0">
         <h2 className={"text-[22px] font-extrabold " + (mode === "explorer" ? "text-white sm:text-base sm:text-[#263329]" : "text-[#eef2ee]")}>
           Chispas
         </h2>

@@ -2079,7 +2079,7 @@ export default function CreatorContentComments({
             align-items: center;
             padding: 4px 5px !important;
             border: 1px solid #3a3a3a !important;
-            border-radius: 999px;
+            border-radius: 22px;
             background: #222222;
           }
           .creator-comments-panel-dark-chispa-feed .ps-chispa-comment-form:focus-within {
@@ -2136,6 +2136,7 @@ export default function CreatorContentComments({
             gap: 3px;
             padding-right: 4px !important;
             padding-left: 4px !important;
+            border-radius: 20px;
           }
           .creator-comments-panel-dark-chispa-feed .ps-chispa-comment-emoji-button {
             width: 26px;

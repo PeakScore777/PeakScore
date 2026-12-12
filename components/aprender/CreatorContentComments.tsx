@@ -299,6 +299,7 @@ export default function CreatorContentComments({
   initialCount,
   theme = "light",
   showSorting = false,
+  compactChispaMobileComposer = false,
   onCountChange,
 }: {
   contentId: string;
@@ -306,6 +307,7 @@ export default function CreatorContentComments({
   initialCount: number;
   theme?: "light" | "dark";
   showSorting?: boolean;
+  compactChispaMobileComposer?: boolean;
   onCountChange?: (count: number) => void;
 }) {
   const [comments, setComments] = useState<CommentRow[]>([]);
@@ -570,11 +572,19 @@ export default function CreatorContentComments({
   useEffect(() => {
     const textarea = textareaRef.current;
     if (!textarea) return;
-    textarea.style.height = "auto";
-    const minHeight = theme === "dark" ? 44 : 46;
-    const maxHeight = theme === "dark" ? 144 : 240;
-    textarea.style.height = Math.min(Math.max(textarea.scrollHeight, minHeight), maxHeight) + "px";
-  }, [body, theme]);
+
+    const resizeTextarea = () => {
+      textarea.style.height = "auto";
+      const compactMobile = compactChispaMobileComposer && window.matchMedia("(max-width: 639px)").matches;
+      const minHeight = compactMobile ? 38 : theme === "dark" ? 44 : 46;
+      const maxHeight = theme === "dark" ? 144 : 240;
+      textarea.style.height = Math.min(Math.max(textarea.scrollHeight, minHeight), maxHeight) + "px";
+    };
+
+    resizeTextarea();
+    window.addEventListener("resize", resizeTextarea);
+    return () => window.removeEventListener("resize", resizeTextarea);
+  }, [body, theme, compactChispaMobileComposer]);
 
   useEffect(() => {
     const textarea = replyInputRef.current;
@@ -1212,7 +1222,7 @@ export default function CreatorContentComments({
   return (
     <section
       data-theme={theme}
-      className={"creator-comments-panel min-w-0 bg-transparent opacity-100 " + (theme === "dark" ? "creator-comments-panel-dark flex h-full min-h-0 flex-col text-white " + (showSorting ? "creator-comments-panel-dark-sorting" : "") : "mt-6 text-[#111111]")}
+      className={"creator-comments-panel min-w-0 bg-transparent opacity-100 " + (theme === "dark" ? "creator-comments-panel-dark flex h-full min-h-0 flex-col text-white " + (compactChispaMobileComposer ? "creator-comments-panel-dark-chispa-feed " : "") + (showSorting ? "creator-comments-panel-dark-sorting" : "") : "mt-6 text-[#111111]")}
     >
       <div className={"mb-2 flex items-center justify-between gap-3 " + (theme === "dark" ? showSorting ? "flex-wrap" : "hidden" : "justify-end")}>
         {theme === "dark" && showSorting && (
@@ -2054,6 +2064,94 @@ export default function CreatorContentComments({
         .creator-comments-panel-dark .ps-chispa-comment-input-shell textarea {
           color: #ffffff !important;
           -webkit-text-fill-color: #ffffff !important;
+        }
+
+        /* TikTok-like compact composer, enabled only in the Chispas mobile sheet. */
+        @media (max-width: 639px) {
+          .creator-comments-panel-dark-chispa-feed > .ps-chispa-comment-composer {
+            gap: 8px;
+            padding: 8px 0 4px;
+          }
+          .creator-comments-panel-dark-chispa-feed .ps-chispa-comment-form {
+            box-sizing: border-box;
+            min-height: 46px;
+            gap: 4px;
+            align-items: center;
+            padding: 4px 5px !important;
+            border: 1px solid #3a3a3a !important;
+            border-radius: 999px;
+            background: #222222;
+          }
+          .creator-comments-panel-dark-chispa-feed .ps-chispa-comment-form:focus-within {
+            border-color: #656565 !important;
+            background: #272727;
+          }
+          .creator-comments-panel-dark-chispa-feed .ps-chispa-comment-input-shell {
+            min-height: 38px;
+            flex: 1 1 0;
+            align-items: center;
+            border: 0 !important;
+            border-radius: 0;
+            background: transparent !important;
+          }
+          .creator-comments-panel-dark-chispa-feed .ps-chispa-comment-textarea {
+            box-sizing: border-box;
+            min-height: 38px !important;
+            max-height: 112px;
+            padding: 8px 36px 8px 9px;
+            border-radius: 0;
+            font-size: 13px;
+            line-height: 20px;
+          }
+          .creator-comments-panel-dark-chispa-feed .ps-chispa-comment-emoji-button {
+            right: 2px;
+            width: 28px;
+            height: 28px;
+            flex: 0 0 28px;
+          }
+          :global(.creator-comments-panel-dark-chispa-feed .ps-chispa-send-button) {
+            box-sizing: border-box;
+            width: 66px !important;
+            min-width: 66px !important;
+            max-width: 66px !important;
+            height: 34px !important;
+            min-height: 34px !important;
+            max-height: 34px !important;
+            flex: 0 0 66px !important;
+            padding: 0 4px;
+            border-radius: 10px;
+          }
+          :global(.creator-comments-panel-dark-chispa-feed .ps-chispa-send-state) {
+            padding-left: 18px;
+          }
+          :global(.creator-comments-panel-dark-chispa-feed .ps-chispa-send-icon),
+          :global(.creator-comments-panel-dark-chispa-feed .ps-chispa-send-icon svg) {
+            width: 14px;
+            height: 14px;
+          }
+        }
+
+        @media (max-width: 380px) {
+          .creator-comments-panel-dark-chispa-feed .ps-chispa-comment-form {
+            gap: 3px;
+            padding-right: 4px !important;
+            padding-left: 4px !important;
+          }
+          .creator-comments-panel-dark-chispa-feed .ps-chispa-comment-emoji-button {
+            width: 26px;
+            height: 26px;
+            flex-basis: 26px;
+          }
+          .creator-comments-panel-dark-chispa-feed .ps-chispa-comment-textarea {
+            padding-right: 32px;
+            padding-left: 7px;
+          }
+          :global(.creator-comments-panel-dark-chispa-feed .ps-chispa-send-button) {
+            width: 62px !important;
+            min-width: 62px !important;
+            max-width: 62px !important;
+            flex-basis: 62px !important;
+          }
         }
 
         @media (prefers-reduced-motion: reduce) {

@@ -121,8 +121,9 @@ export default function ExplorerCreatorContentLoading() {
         <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_430px]">
           <section className="min-w-0" aria-label="Cargando reproductor e información">
             {/* Keep the exact same responsive geometry as CreatorVideoPlayer. */}
-            <div className="-mx-3 relative aspect-[4/3] w-full overflow-hidden rounded-none bg-[#080808] sm:mx-0 sm:aspect-video sm:rounded-2xl">
-              <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_center,rgba(78,78,78,.25)_0%,rgba(30,30,30,.12)_48%,transparent_80%)]" />
+            <div className="-mx-3 overflow-hidden rounded-none bg-black shadow-sm scroll-mt-24 sm:mx-0 sm:rounded-2xl">
+              <div className="group/player relative aspect-[4/3] w-full overflow-hidden bg-[#080808] sm:aspect-video">
+                <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_center,rgba(78,78,78,.25)_0%,rgba(30,30,30,.12)_48%,transparent_80%)]" />
               <div className="absolute inset-0 flex items-center justify-center">
                 <SpiralLoader label="Cargando vídeo..." />
               </div>
@@ -139,6 +140,7 @@ export default function ExplorerCreatorContentLoading() {
                   <SkeletonBlock className="h-1 min-w-0 flex-1 rounded-full bg-white/35" />
                   <SkeletonBlock className="size-3 shrink-0 rounded-full bg-white/35" />
                   <SkeletonBlock className="size-3 shrink-0 rounded-full bg-white/35" />
+                </div>
                 </div>
               </div>
             </div>

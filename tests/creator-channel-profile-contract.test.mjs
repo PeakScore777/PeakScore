@@ -874,8 +874,8 @@ test("el propietario y el administrador de plataforma pueden previsualizar Premi
   assert.ok(videos.includes("canSeePremiumTitle={managementMode}"));
   assert.ok(publicChannelPage.includes('supabase.rpc("is_current_platform_admin")'));
   assert.ok(publicChannelPage.includes("managementMode={canManagePremiumPreview}"));
-  assert.ok(profile.includes("relative -top-[5px]"));
-  assert.ok(publicChannelPage.includes("relative -top-[5px]"));
+  assert.ok(profile.includes("relative -top-[10px]"));
+  assert.ok(publicChannelPage.includes("relative -top-[10px]"));
 });
 
 test("las dos flechas del carrusel Premium usan un fondo casi negro", () => {

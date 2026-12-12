@@ -1367,6 +1367,7 @@ export default function PublishedCreatorContent({
               </Link>
               {canInteract ? (
                 <CreatorContentActions
+                  key={content.id}
                   contentId={content.id}
                   creatorId={content.creatorId}
                   initialLikes={content.likeCount}

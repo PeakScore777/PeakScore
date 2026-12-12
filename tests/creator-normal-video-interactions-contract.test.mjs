@@ -25,6 +25,9 @@ test("normal-video watch recommendations never request or render Chispas", () =>
   assert.doesNotMatch(player, /chispas/i);
   assert.match(player, /recommendations\.map/);
   assert.match(player, /initialSaved=\{content\.initialSaved\}/);
+  assert.match(player, /commentPreview=\{content\.commentPreview\}/);
+  assert.match(watchPage, /\.is\("parent_id", null\)/);
+  assert.match(watchPage, /commentPreview = \{/);
 });
 
 test("video actions persist saves and open the reusable comments bottom sheet", () => {
@@ -38,6 +41,8 @@ test("video actions persist saves and open the reusable comments bottom sheet", 
   assert.match(actions, /setCommentsExpanded\(true\)/);
   assert.match(actions, /!compact && !isOwnContent/);
   assert.match(actions, /showSave &&/);
+  assert.match(actions, /!compact && showComments && commentPreview/);
+  assert.match(actions, /Abrir comentarios del vídeo/);
 });
 
 test("dark comment sheet supports featured and newest sorting", () => {

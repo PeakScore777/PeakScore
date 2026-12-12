@@ -283,6 +283,21 @@ test("los likes y sus contadores se actualizan sin animación de entrada retarda
   assert.doesNotMatch(comments, /creator-count-arrive tabular-nums/);
 });
 
+test("el selector rápido de emojis conserva el hover Uiverse sin recortar ni mover la zona de clic", () => {
+  assert.match(comments, /From Uiverse\.io by Mayurwaghgpr/);
+  assert.match(comments, /CHISPA_QUICK_REACTIONS/);
+  assert.match(comments, /QuickReactionButtons onSelect=\{insertReplyEmoji\}/);
+  assert.match(comments, /transform: scaleX\(1\.05\)/);
+  assert.match(comments, /transition: transform \.3s ease/);
+  assert.match(comments, /padding: 27px 7px 7px/);
+  assert.match(comments, /transform: translateY\(-20px\) scale\(1\.25\)/);
+  assert.match(comments, /ps-chispa-comment-emoji-choice > span/);
+  assert.match(comments, /pointer-events: none/);
+  assert.doesNotMatch(comments, /data-label=\{label\}|title=\{label\}|emoji-choice::before/);
+  assert.match(comments, /ps-chispa-comment-emoji-popover absolute bottom-full right-0 z-\[100\] mb-0/);
+  assert.match(comments, /ps-chispa-comment-emoji-popover absolute bottom-full right-0 z-30 mb-0/);
+});
+
 test("El botón Enviar de Chispas conserva el tamaño compacto y la animación original de Uiverse", () => {
   assert.ok(comments.includes("ps-chispa-comment-composer"));
   assert.ok(comments.includes("ps-chispa-comment-input-shell"));

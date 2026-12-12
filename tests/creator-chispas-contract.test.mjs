@@ -387,6 +387,21 @@ test("Chispas ofrece el enlace seleccionable cuando el navegador bloquea la copi
   assert.doesNotMatch(feed, /El navegador bloqueó la copia\. Mantén pulsado el enlace/);
 });
 
+test("Chispas no rerenderiza toda la lista para actualizar la barra de progreso", () => {
+  assert.match(feed, /progressBarRefs\.current\.get\(item\.id\)/);
+  assert.match(feed, /progressBar\.style\.transform = "scaleX\("/);
+  assert.doesNotMatch(feed, /setPlaybackProgress|playbackProgress/);
+  assert.match(feed, /\}, \[activeIndex, muted, paused\]\);/);
+});
+
+test("los likes rápidos leen el estado optimista más reciente y no pisan clics posteriores", () => {
+  assert.match(feed, /const previous = engagementRef\.current\.get\(item\.id\)/);
+  assert.match(feed, /engagementRef\.current = optimistic/);
+  assert.match(feed, /reactionRevisionRef\.current\.get\(item\.id\)/);
+  assert.match(feed, /Never let an older request roll back a newer click/);
+  assert.match(feed, /const reactionRevisionAtRequest = reactionRevisionRef\.current\.get\(activeContentId\)/);
+});
+
 test("el contador de likes es instantáneo y nunca oculta el cero", () => {
   assert.match(feed, /count=\{likeCount\}/);
   assert.match(feed, /count: number/);

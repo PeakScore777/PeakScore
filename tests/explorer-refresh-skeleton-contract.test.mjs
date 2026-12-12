@@ -12,7 +12,7 @@ const explorerRoute = read("../app/aprender/mira-y-aprende/page.tsx");
 const explorerRouteLoading = read("../app/aprender/mira-y-aprende/loading.tsx");
 const omegaLauncher = read("../components/layout/GlobalOrbyClassroomLauncher.tsx");
 const globalNavbar = read("../components/layout/GlobalNavbar.tsx");
-const explorerMetadataMigration = read("../supabase/migrations/20261212173500_creator_explorer_mobile_feed_card_metadata.sql");
+const explorerMetadataMigration = read("../supabase/migrations/20261212174236_creator_explorer_mobile_feed_card_metadata.sql");
 const chispasRoute = read("../app/chispas/page.tsx");
 
 test("el Explorador muestra Chispas como cuadrícula Shorts en móvil y conserva el carrusel en escritorio", () => {

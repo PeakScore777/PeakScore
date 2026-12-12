@@ -387,10 +387,21 @@ test("Chispas ofrece el enlace seleccionable cuando el navegador bloquea la copi
   assert.doesNotMatch(feed, /El navegador bloqueó la copia\. Mantén pulsado el enlace/);
 });
 
+test("el contador de likes es instantáneo y nunca oculta el cero", () => {
+  assert.match(feed, /count=\{likeCount\}/);
+  assert.match(feed, /count: number/);
+  assert.match(feed, /aria-live="polite"\}>{Math\.max\(0, Number\.isFinite\(count\)/);
+  assert.match(feed, /animation: ps-chispa-heart-filled \.18s ease-out both/);
+  assert.doesNotMatch(feed, /count=\{<AnimatedNumber value=\{likeCount\}/);
+});
+
 test("los contadores de likes y comentarios muestran cero cuando faltan datos", () => {
   assert.match(feed, /const likeCount = Math\.max\(0, Number\.isFinite\(Number\(stats\.likes\)\)/);
   assert.match(feed, /const commentCount = Math\.max\(0, Number\.isFinite\(Number\(item\.commentCount\)\)/);
-  assert.match(feed, /AnimatedNumber value=\{likeCount\}/);
+  assert.match(feed, /count=\{likeCount\}/);
+  assert.match(feed, /count: number/);
+  assert.match(feed, /aria-live="polite"\}>{Math\.max\(0, Number\.isFinite\(count\)/);
+  assert.doesNotMatch(feed, /count=\{<AnimatedNumber value=\{likeCount\}/);
   assert.match(feed, /AnimatedNumber value=\{commentCount\}/);
   assert.match(feed, /setCommentPanelCount\(commentCount\)/);
 });

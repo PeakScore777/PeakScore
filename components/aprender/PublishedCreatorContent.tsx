@@ -18,8 +18,6 @@ import {
   Pause,
   PictureInPicture2,
   Play,
-  RotateCcw,
-  RotateCw,
   Settings2,
   Video,
   Volume2,

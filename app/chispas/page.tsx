@@ -50,7 +50,7 @@ export default async function ChispasPage({
   const returnTo = requestedReturnTo.startsWith("/")
     && !requestedReturnTo.startsWith("//")
     && !requestedReturnTo.includes("\\")
-    && (requestedReturnTo.startsWith("/canal/") || requestedReturnTo === "/explorador" || requestedReturnTo.startsWith("/explorador/"))
+    && (requestedReturnTo.startsWith("/canal/") || requestedReturnTo === "/explorador" || requestedReturnTo.startsWith("/explorador/") || requestedReturnTo === "/aprender/mira-y-aprende")
     ? requestedReturnTo
     : "/explorador";
   const supabase = await createClient();

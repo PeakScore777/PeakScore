@@ -570,7 +570,7 @@ test("la oferta Premium del canal muestra conteos reales, material, precio y los
   assert.ok(premiumContentGate.includes('ps-premium-offer-card-feature-art--video'));
   assert.ok(premiumContentGate.includes('transform: translateX(7px)'));
   assert.ok(premiumContentGate.includes('ps-premium-offer-card-feature-art--offset'));
-  assert.ok(premiumContentGate.includes('transform: translateX(8px)'));
+  assert.ok(premiumContentGate.includes('transform: translateX(4px)'));
   assert.ok(premiumContentGate.includes('ps-premium-offer-card-feature-art--books'));
   assert.ok(premiumContentGate.includes('transform: translateX(5px)'));
   assert.ok(premiumContentGate.includes('transform: scale(3)'));

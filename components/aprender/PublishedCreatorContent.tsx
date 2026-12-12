@@ -16,6 +16,8 @@ import {
   Pause,
   PictureInPicture2,
   Play,
+  RotateCcw,
+  RotateCw,
   Settings2,
   Video,
   Volume2,
@@ -236,6 +238,10 @@ function CreatorVideoPlayer({
   const [isScrubbing, setIsScrubbing] = useState(false);
   const [scrubTime, setScrubTime] = useState(0);
   const [scrubRatio, setScrubRatio] = useState(0);
+  const [playbackFeedback, setPlaybackFeedback] = useState<"play" | "pause" | "rewind" | "forward" | null>(null);
+  const feedbackTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const singleTapTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const lastTapRef = useRef<{ at: number; side: -1 | 0 | 1 } | null>(null);
 
   useEffect(() => {
     const video = videoRef.current;
@@ -248,6 +254,11 @@ function CreatorVideoPlayer({
     hasStartedPlaybackRef.current = false;
     setPlaying(false);
     setIsBuffering(true);
+  }, [src]);
+
+  useEffect(() => () => {
+    if (feedbackTimerRef.current) clearTimeout(feedbackTimerRef.current);
+    if (singleTapTimerRef.current) clearTimeout(singleTapTimerRef.current);
   }, [src]);
 
   const playbackProgressCallbackRef = useRef(onPlaybackProgress);
@@ -331,12 +342,23 @@ function CreatorVideoPlayer({
   const progress = duration > 0 ? Math.max(0, Math.min(100, (currentTime / duration) * 100)) : 0;
   const previewLeft = Math.max(12, Math.min(88, scrubRatio * 100));
 
+  function showPlaybackFeedback(next: "play" | "pause" | "rewind" | "forward") {
+    setPlaybackFeedback(next);
+    if (feedbackTimerRef.current) clearTimeout(feedbackTimerRef.current);
+    feedbackTimerRef.current = setTimeout(() => {
+      setPlaybackFeedback(null);
+      feedbackTimerRef.current = null;
+    }, 720);
+  }
+
   function togglePlayback() {
     const video = videoRef.current;
     if (!video) return;
     if (video.paused) {
+      showPlaybackFeedback("play");
       void video.play().catch(() => setPlaying(false));
     } else {
+      showPlaybackFeedback("pause");
       video.pause();
     }
   }
@@ -346,6 +368,37 @@ function CreatorVideoPlayer({
     if (!video || !Number.isFinite(video.duration)) return;
     video.currentTime = Math.max(0, Math.min(video.duration, video.currentTime + seconds));
     setCurrentTime(video.currentTime);
+    showPlaybackFeedback(seconds < 0 ? "rewind" : "forward");
+  }
+
+  function handleVideoClick(event: React.MouseEvent<HTMLVideoElement>) {
+    if (!window.matchMedia("(max-width: 639px)").matches) {
+      togglePlayback();
+      return;
+    }
+
+    const bounds = event.currentTarget.getBoundingClientRect();
+    const relativeX = bounds.width > 0 ? (event.clientX - bounds.left) / bounds.width : 0.5;
+    const side: -1 | 0 | 1 = relativeX < 0.36 ? -1 : relativeX > 0.64 ? 1 : 0;
+    const now = Date.now();
+    const previousTap = lastTapRef.current;
+
+    if (previousTap && now - previousTap.at <= 320 && previousTap.side === side) {
+      if (singleTapTimerRef.current) clearTimeout(singleTapTimerRef.current);
+      singleTapTimerRef.current = null;
+      lastTapRef.current = null;
+      if (side === 0) togglePlayback();
+      else skip(side * 10);
+      return;
+    }
+
+    if (singleTapTimerRef.current) clearTimeout(singleTapTimerRef.current);
+    lastTapRef.current = { at: now, side };
+    singleTapTimerRef.current = setTimeout(() => {
+      singleTapTimerRef.current = null;
+      lastTapRef.current = null;
+      togglePlayback();
+    }, 320);
   }
 
   function changeVolume(nextVolume: number) {
@@ -391,6 +444,57 @@ function CreatorVideoPlayer({
     } catch {
       // Picture-in-picture is optional and may be unavailable in some browsers.
     }
+  }
+
+  function renderMoreMenu(placement: "top" | "bottom") {
+    return (
+      <div className="relative">
+        <button
+          type="button"
+          onClick={() => { setMenuOpen((open) => !open); setSpeedMenuOpen(false); }}
+          aria-label="Más opciones del vídeo"
+          aria-expanded={menuOpen}
+          className="flex size-8 items-center justify-center rounded-full text-white transition-colors hover:bg-white/15"
+        >
+          <MoreVertical className="size-[18px]" />
+        </button>
+        {menuOpen && (
+          <>
+            <button type="button" aria-label="Cerrar opciones" onClick={() => setMenuOpen(false)}
+              className="fixed inset-0 z-20 cursor-default" />
+            <div className={"absolute right-0 z-30 w-56 overflow-hidden rounded-xl border border-white/10 bg-[#111111]/90 p-1.5 text-white shadow-[0_14px_40px_rgba(0,0,0,.42)] backdrop-blur-2xl " + (placement === "top" ? "top-11" : "bottom-11")}>
+              {speedMenuOpen ? (
+                <>
+                  <button type="button" onClick={() => setSpeedMenuOpen(false)}
+                    className="flex w-full items-center gap-2 rounded-lg px-3 py-2.5 text-left text-xs font-semibold text-white/75 transition-colors hover:bg-white/10">
+                    <Settings2 className="size-4" /> Velocidad de reproducción
+                  </button>
+                  {[0.5, 0.75, 1, 1.25, 1.5, 1.75, 2].map((value) => (
+                    <button key={value} type="button" onClick={() => { setSpeed(value); setSpeedMenuOpen(false); setMenuOpen(false); }}
+                      className={"flex w-full items-center justify-between rounded-lg px-3 py-2 text-left text-xs transition-colors hover:bg-white/10 " + (speed === value ? "font-bold text-white" : "text-white/75")}>
+                      <span>{value === 1 ? "Normal" : value + "×"}</span>
+                      {speed === value && <span aria-hidden="true" className="text-[#7db8ff]">✓</span>}
+                    </button>
+                  ))}
+                </>
+              ) : (
+                <>
+                  <button type="button" onClick={() => setSpeedMenuOpen(true)}
+                    className="flex w-full items-center justify-between rounded-lg px-3 py-2.5 text-left text-xs font-medium text-white/90 transition-colors hover:bg-white/10">
+                    <span className="flex items-center gap-2"><Settings2 className="size-4 text-white/70" /> Velocidad</span>
+                    <span className="text-white/55">{speed === 1 ? "Normal" : speed + "×"}</span>
+                  </button>
+                  <button type="button" onClick={() => void openPictureInPicture()}
+                    className="flex w-full items-center gap-2 rounded-lg px-3 py-2.5 text-left text-xs font-medium text-white/90 transition-colors hover:bg-white/10">
+                    <PictureInPicture2 className="size-4 text-white/70" /> Pantalla en pantalla
+                  </button>
+                </>
+              )}
+            </div>
+          </>
+        )}
+      </div>
+    );
   }
 
   return (
@@ -455,7 +559,7 @@ function CreatorVideoPlayer({
           setPlaying(false);
           onEnded(event.currentTarget.currentTime, event.currentTarget.duration);
         }}
-        onClick={togglePlayback}
+        onClick={handleVideoClick}
         className="absolute inset-0 h-full w-full bg-black object-contain"
         aria-label="Reproductor de vídeo"
       />
@@ -466,7 +570,49 @@ function CreatorVideoPlayer({
         </div>
       )}
 
-      <div className="pointer-events-none absolute inset-x-0 bottom-0 z-10 bg-gradient-to-t from-black/90 via-black/45 to-transparent px-3 pb-3 pt-10 sm:px-4 sm:pb-4">
+      {playbackFeedback && (
+        <motion.div
+          key={playbackFeedback}
+          initial={{ opacity: 0, scale: 0.78 }}
+          animate={{ opacity: 1, scale: 1 }}
+          transition={{ duration: 0.16, ease: [0.22, 1, 0.36, 1] }}
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 z-20 flex items-center justify-center sm:hidden"
+        >
+          <span className="flex size-[68px] items-center justify-center gap-1 rounded-full bg-[#5b5b5b]/75 text-white shadow-lg backdrop-blur-[2px]">
+            {playbackFeedback === "pause" && <Pause className="size-9 fill-white" strokeWidth={1.5} />}
+            {playbackFeedback === "play" && <Play className="ml-1 size-9 fill-white" strokeWidth={1.5} />}
+            {playbackFeedback === "rewind" && (
+              <>
+                <RotateCcw className="size-7" strokeWidth={2.5} />
+                <span className="text-[13px] font-extrabold">10</span>
+              </>
+            )}
+            {playbackFeedback === "forward" && (
+              <>
+                <RotateCw className="size-7" strokeWidth={2.5} />
+                <span className="text-[13px] font-extrabold">10</span>
+              </>
+            )}
+          </span>
+        </motion.div>
+      )}
+
+      <div className="pointer-events-none absolute inset-x-0 bottom-0 z-10 bg-gradient-to-t from-black/90 via-black/45 to-transparent px-3 pb-2 pt-8 sm:px-4 sm:pb-4 sm:pt-10">
+        <div className="pointer-events-auto mb-[3px] flex h-6 items-center justify-between sm:hidden">
+          <span className="rounded-md bg-black/30 px-1.5 py-0.5 text-[11px] font-medium tabular-nums text-white">
+            {formatVideoDuration(currentTime)} / {formatVideoDuration(duration)}
+          </span>
+          <button
+            type="button"
+            onClick={toggleFullscreen}
+            aria-label="Pantalla completa"
+            className="flex size-8 items-center justify-center rounded-full bg-black/25 text-white"
+          >
+            <Maximize className="size-[18px]" />
+          </button>
+        </div>
+
         <div className="pointer-events-auto relative mb-1 h-6">
           {isScrubbing && duration > 0 && (
             <span
@@ -508,7 +654,8 @@ function CreatorVideoPlayer({
             </div>
           </div>
         </div>
-        <div className="pointer-events-auto flex items-center justify-between gap-2 text-white">
+
+        <div className="pointer-events-auto hidden items-center justify-between gap-2 text-white sm:flex">
           <div className="flex min-w-0 items-center gap-2 sm:gap-3">
             <button type="button" onClick={togglePlayback} aria-label={playing ? "Pausar" : "Reproducir"}
               className="flex size-8 shrink-0 items-center justify-center rounded-full text-white transition-colors hover:bg-white/15">
@@ -552,54 +699,21 @@ function CreatorVideoPlayer({
               aria-label="Volumen"
               className="hidden h-1 w-16 cursor-pointer accent-white sm:block"
             />
-            <div className="relative">
-              <button type="button" onClick={() => { setMenuOpen((open) => !open); setSpeedMenuOpen(false); }}
-                aria-label="Más opciones del vídeo" aria-expanded={menuOpen}
-                className="flex size-8 items-center justify-center rounded-full text-white transition-colors hover:bg-white/15">
-                <MoreVertical className="size-[18px]" />
-              </button>
-              {menuOpen && (
-                <>
-                  <button type="button" aria-label="Cerrar opciones" onClick={() => setMenuOpen(false)}
-                    className="fixed inset-0 z-20 cursor-default" />
-                  <div className="absolute bottom-11 right-0 z-30 w-56 overflow-hidden rounded-xl border border-white/10 bg-[#111111]/75 p-1.5 text-white shadow-[0_14px_40px_rgba(0,0,0,.42)] backdrop-blur-2xl">
-                    {speedMenuOpen ? (
-                      <>
-                        <button type="button" onClick={() => setSpeedMenuOpen(false)}
-                          className="flex w-full items-center gap-2 rounded-lg px-3 py-2.5 text-left text-xs font-semibold text-white/75 transition-colors hover:bg-white/10">
-                          <Settings2 className="size-4" /> Velocidad de reproducción
-                        </button>
-                        {[0.5, 0.75, 1, 1.25, 1.5, 1.75, 2].map((value) => (
-                          <button key={value} type="button" onClick={() => { setSpeed(value); setSpeedMenuOpen(false); setMenuOpen(false); }}
-                            className={"flex w-full items-center justify-between rounded-lg px-3 py-2 text-left text-xs transition-colors hover:bg-white/10 " + (speed === value ? "font-bold text-white" : "text-white/75")}>
-                            <span>{value === 1 ? "Normal" : value + "×"}</span>
-                            {speed === value && <span aria-hidden="true" className="text-[#7db8ff]">✓</span>}
-                          </button>
-                        ))}
-                      </>
-                    ) : (
-                      <>
-                        <button type="button" onClick={() => setSpeedMenuOpen(true)}
-                          className="flex w-full items-center justify-between rounded-lg px-3 py-2.5 text-left text-xs font-medium text-white/90 transition-colors hover:bg-white/10">
-                          <span className="flex items-center gap-2"><Settings2 className="size-4 text-white/70" /> Velocidad</span>
-                          <span className="text-white/55">{speed === 1 ? "Normal" : speed + "×"}</span>
-                        </button>
-                        <button type="button" onClick={() => void openPictureInPicture()}
-                          className="flex w-full items-center gap-2 rounded-lg px-3 py-2.5 text-left text-xs font-medium text-white/90 transition-colors hover:bg-white/10">
-                          <PictureInPicture2 className="size-4 text-white/70" /> Pantalla en pantalla
-                        </button>
-                      </>
-                    )}
-                  </div>
-                </>
-              )}
-            </div>
+            {renderMoreMenu("bottom")}
             <button type="button" onClick={toggleFullscreen} aria-label="Pantalla completa"
               className="flex size-8 items-center justify-center rounded-full text-white transition-colors hover:bg-white/15">
               <Maximize className="size-[18px]" />
             </button>
           </div>
         </div>
+      </div>
+
+      <div className="pointer-events-auto absolute right-3 top-3 z-30 flex items-center gap-1 sm:hidden">
+        <button type="button" onClick={toggleMute} aria-label={muted ? "Activar sonido" : "Silenciar"}
+          className="flex size-9 items-center justify-center rounded-full bg-black/30 text-white shadow-sm backdrop-blur-[2px]">
+          {muted || volume === 0 ? <VolumeX className="size-[19px]" /> : <Volume2 className="size-[19px]" />}
+        </button>
+        {renderMoreMenu("top")}
       </div>
     </div>
   );

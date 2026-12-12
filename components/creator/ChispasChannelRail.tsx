@@ -22,6 +22,7 @@ export default function ChispasChannelRail({
 }) {
   const [items, setItems] = useState<ChispaCard[]>([]);
   const [loadedCreatorId, setLoadedCreatorId] = useState<string | null>(null);
+  const [loadError, setLoadError] = useState("");
   const scopeKey = mode === "explorer" ? "explorer" : creatorId;
   const loading = Boolean(scopeKey && loadedCreatorId !== scopeKey);
   const viewportRef = useRef<HTMLDivElement>(null);
@@ -40,6 +41,7 @@ export default function ChispasChannelRail({
     let cancelled = false;
     void (async () => {
       try {
+        setLoadError("");
         let contentQuery = supabase
           .from("creator_contents")
           .select("id,title,subject,owner_id")
@@ -54,48 +56,62 @@ export default function ChispasChannelRail({
         const { data, error } = await contentQuery;
         if (error) throw error;
         const rows = data ?? [];
-        if (!rows.length) {
-          if (!cancelled) {
-            setItems([]);
-            setLoadedCreatorId(scopeKey);
-          }
-          return;
-        }
-        const ids = rows.map((row) => row.id);
-        let assetsQuery = supabase
-          .from("creator_content_assets")
-          .select("content_id,object_path,owner_id")
-          .eq("asset_type", "thumbnail")
-          .eq("upload_status", "uploaded")
-          .in("content_id", ids)
-          .order("created_at", { ascending: false });
-        if (mode === "channel" && creatorId) assetsQuery = assetsQuery.eq("owner_id", creatorId);
-        const { data: assets, error: assetError } = await assetsQuery;
-        if (assetError) throw assetError;
-        const pathById = new Map<string, string>();
-        for (const asset of assets ?? []) {
-          if (!pathById.has(asset.content_id)) pathById.set(asset.content_id, asset.object_path);
-        }
-        const paths = Array.from(new Set(pathById.values()));
-        const { data: signedAssets } = paths.length
-          ? await supabase.storage.from("creator-content").createSignedUrls(paths, 60 * 60)
-          : { data: [] };
-        const urlByPath = new Map<string, string>();
-        (signedAssets ?? []).forEach((asset, index) => {
-          const objectPath = asset.path || paths[index];
-          if (objectPath && asset.signedUrl) urlByPath.set(objectPath, asset.signedUrl);
-        });
         if (cancelled) return;
+
+        // Paint every published Chispa immediately. Thumbnails are an optional
+        // enhancement and must never decide whether the section itself appears.
         setItems(rows.map((row) => ({
           id: row.id,
           title: row.title,
           subject: row.subject,
-          thumbnailUrl: pathById.has(row.id) ? urlByPath.get(pathById.get(row.id)!) ?? null : null,
+          thumbnailUrl: null,
         })));
         setLoadedCreatorId(scopeKey);
+        if (!rows.length) return;
+
+        try {
+          const ids = rows.map((row) => row.id);
+          let assetsQuery = supabase
+            .from("creator_content_assets")
+            .select("content_id,object_path,owner_id")
+            .eq("asset_type", "thumbnail")
+            .eq("upload_status", "uploaded")
+            .in("content_id", ids)
+            .order("created_at", { ascending: false });
+          if (mode === "channel" && creatorId) assetsQuery = assetsQuery.eq("owner_id", creatorId);
+          const { data: assets, error: assetError } = await assetsQuery;
+          if (assetError) throw assetError;
+
+          const pathById = new Map<string, string>();
+          for (const asset of assets ?? []) {
+            if (!pathById.has(asset.content_id)) pathById.set(asset.content_id, asset.object_path);
+          }
+          const paths = Array.from(new Set(pathById.values()));
+          const { data: signedAssets, error: signedError } = paths.length
+            ? await supabase.storage.from("creator-content").createSignedUrls(paths, 60 * 60)
+            : { data: [], error: null };
+          if (signedError) throw signedError;
+
+          const urlByPath = new Map<string, string>();
+          (signedAssets ?? []).forEach((asset, index) => {
+            const objectPath = asset.path || paths[index];
+            if (objectPath && asset.signedUrl) urlByPath.set(objectPath, asset.signedUrl);
+          });
+          if (cancelled) return;
+          setItems(rows.map((row) => ({
+            id: row.id,
+            title: row.title,
+            subject: row.subject,
+            thumbnailUrl: pathById.has(row.id) ? urlByPath.get(pathById.get(row.id)!) ?? null : null,
+          })));
+        } catch (thumbnailError) {
+          // A published Chispa remains visible with its branded fallback card.
+          console.warn("[ChispasChannelRail] Thumbnail enhancement failed; keeping Chispa cards visible.", thumbnailError);
+        }
       } catch (error) {
         if (!cancelled) {
-          console.warn("[ChispasChannelRail] Could not load channel short videos.", error);
+          console.warn("[ChispasChannelRail] Could not load published Chispas.", error);
+          setLoadError("No se pudieron cargar las Chispas. Inténtalo de nuevo.");
           setItems([]);
           setLoadedCreatorId(scopeKey);
         }
@@ -122,15 +138,19 @@ export default function ChispasChannelRail({
     viewport.scrollBy({ left: direction * viewport.clientWidth, behavior: "smooth" });
   };
 
-  if (!scopeKey || loading || items.length === 0) return null;
+  if (!scopeKey || loading) return null;
   const returnTo = mode === "explorer" ? "/aprender" : "/canal/" + creatorId;
 
   return (
     <section aria-label="Chispas" className="space-y-3">
       <div className="flex items-center justify-between gap-3">
-        <h2 className="text-base font-extrabold text-[#eef2ee]">Chispas</h2>
+        <h2 className={"text-base font-extrabold " + (mode === "explorer" ? "text-[#263329]" : "text-[#eef2ee]")}>Chispas</h2>
       </div>
-      <div className="relative">
+      {loadError ? (
+        <p role="alert" className={"rounded-xl border px-4 py-3 text-sm " + (mode === "explorer" ? "border-[#dfe6df] bg-white text-[#6f7c70]" : "border-white/10 bg-[#151515] text-white/70")}>{loadError}</p>
+      ) : items.length === 0 ? (
+        <p className={"rounded-xl border px-4 py-3 text-sm " + (mode === "explorer" ? "border-[#dfe6df] bg-white text-[#6f7c70]" : "border-white/10 bg-[#151515] text-white/70")}>Todavía no hay Chispas publicadas.</p>
+      ) : <div className="relative">
         <div
           ref={viewportRef}
           role="region"
@@ -190,7 +210,7 @@ export default function ChispasChannelRail({
             <ChevronRight className="h-6 w-6" strokeWidth={2.5} />
           </button>
         )}
-      </div>
+      </div>}
     </section>
   );
 }

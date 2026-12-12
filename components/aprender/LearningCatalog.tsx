@@ -1,12 +1,13 @@
 "use client";
 
 import { Fragment, useEffect, useRef, useState } from "react";
-import { Bookmark, MessageCircle, MoreHorizontal, Play, ThumbsUp } from "lucide-react";
+import { Play } from "lucide-react";
 import Link from "next/link";
 import Image from "next/image";
 import { supabase } from "@/lib/supabase/browser";
 import { ModularCubeLoader } from "@/components/loading-ui/modular-cube-loader";
 import ChispasChannelRail from "@/components/creator/ChispasChannelRail";
+import CreatorContentActions from "@/components/aprender/CreatorContentActions";
 
 export default function LearningCatalog() {
   return (
@@ -52,6 +53,10 @@ type ExplorerCardItem = ExplorerContent & {
   creatorAvatarUrl: string;
   viewCount: number;
   likeCount: number;
+  commentCount: number;
+  viewerReaction: "like" | "dislike" | null;
+  initialSaved: boolean;
+  isOwnContent: boolean;
 };
 
 type ExplorerCardMetadataRow = {
@@ -62,6 +67,13 @@ type ExplorerCardMetadataRow = {
   avatar_url: string | null;
   view_count: number | string | null;
   like_count: number | string | null;
+};
+
+type ExplorerCardInteractionsRow = {
+  content_id: string;
+  comment_count: number | string | null;
+  viewer_reaction: "like" | "dislike" | null;
+  is_saved: boolean;
 };
 
 const EXPLORER_PAGE_SIZE = 48;
@@ -133,6 +145,10 @@ async function resolveExplorerCards(rows: ExplorerContent[]): Promise<ExplorerCa
       creatorAvatarUrl: "/avatars/default-user.webp",
       viewCount: 0,
       likeCount: 0,
+      commentCount: 0,
+      viewerReaction: null,
+      initialSaved: false,
+      isOwnContent: false,
     };
   });
 }
@@ -142,30 +158,45 @@ async function resolveExplorerCards(rows: ExplorerContent[]): Promise<ExplorerCa
 async function attachExplorerCardMetadata(cards: ExplorerCardItem[]): Promise<ExplorerCardItem[]> {
   if (cards.length === 0) return cards;
 
-  const { data, error } = await supabase.rpc("get_creator_explorer_card_metadata", {
-    p_content_ids: cards.map((item) => item.id),
-  });
-  if (error) {
-    console.warn("[LearningExplorer] Could not load public creator card metadata.", error);
-    return cards;
+  const contentIds = cards.map((item) => item.id);
+  const [metadataResult, interactionsResult, sessionResult] = await Promise.all([
+    supabase.rpc("get_creator_explorer_card_metadata", { p_content_ids: contentIds }),
+    supabase.rpc("get_creator_explorer_card_interactions", { p_content_ids: contentIds }),
+    supabase.auth.getSession(),
+  ]);
+
+  if (metadataResult.error) {
+    console.warn("[LearningExplorer] Could not load public creator card metadata.", metadataResult.error);
+  }
+  if (interactionsResult.error) {
+    console.warn("[LearningExplorer] Could not load creator card interactions.", interactionsResult.error);
   }
 
   const metadataById = new Map(
-    ((data ?? []) as ExplorerCardMetadataRow[]).map((row) => [row.content_id, row]),
+    ((metadataResult.data ?? []) as ExplorerCardMetadataRow[]).map((row) => [row.content_id, row]),
   );
+  const interactionsById = new Map(
+    ((interactionsResult.data ?? []) as ExplorerCardInteractionsRow[]).map((row) => [row.content_id, row]),
+  );
+  const viewerId = sessionResult.data.session?.user.id ?? "";
 
   return cards.map((item) => {
     const metadata = metadataById.get(item.id);
-    if (!metadata) return item;
-    const views = Number(metadata.view_count ?? 0);
-    const likes = Number(metadata.like_count ?? 0);
+    const interactions = interactionsById.get(item.id);
+    const views = Number(metadata?.view_count ?? 0);
+    const likes = Number(metadata?.like_count ?? 0);
+    const comments = Number(interactions?.comment_count ?? 0);
     return {
       ...item,
-      creatorDisplayName: metadata.creator_name?.trim() || item.creatorDisplayName,
-      creatorHandle: metadata.creator_handle?.trim() || "",
-      creatorAvatarUrl: metadata.avatar_url?.trim() || "/avatars/default-user.webp",
+      creatorDisplayName: metadata?.creator_name?.trim() || item.creatorDisplayName,
+      creatorHandle: metadata?.creator_handle?.trim() || "",
+      creatorAvatarUrl: metadata?.avatar_url?.trim() || "/avatars/default-user.webp",
       viewCount: Number.isFinite(views) ? Math.max(0, Math.trunc(views)) : 0,
       likeCount: Number.isFinite(likes) ? Math.max(0, Math.trunc(likes)) : 0,
+      commentCount: Number.isFinite(comments) ? Math.max(0, Math.trunc(comments)) : 0,
+      viewerReaction: interactions?.viewer_reaction ?? null,
+      initialSaved: Boolean(interactions?.is_saved),
+      isOwnContent: Boolean(viewerId && viewerId === item.owner_id),
     };
   });
 }
@@ -714,51 +745,60 @@ export function LearningExplorerSection() {
           <div className="mt-4 space-y-4 px-3 sm:hidden">
             {items.map((item, index) => (
               <Fragment key={item.id}>
-              <Link
-                href={`/explorador/${item.id}`}
-                className="group block min-w-0 overflow-hidden rounded-[18px] bg-[#202020] text-white shadow-[0_3px_14px_rgba(0,0,0,.18)] outline-none transition-colors hover:bg-[#252525] focus-visible:ring-2 focus-visible:ring-white/60"
-              >
-                <ExplorerCardThumbnail
-                  title={item.title}
-                  subject={item.subject}
-                  thumbnailUrl={item.thumbnailUrl}
-                  fallbackVideoUrl={item.fallbackVideoUrl}
-                  prioritize={index < 2}
-                  presentation="feed"
-                />
-                <div className="px-3.5 pb-3.5 pt-3">
-                  <h3 className="line-clamp-2 text-[16px] font-semibold leading-[1.35] tracking-[-0.01em] text-white">
-                    {item.title}
-                  </h3>
-                  <div className="mt-3 flex min-w-0 items-center gap-2.5">
-                    <Image
-                      src={item.creatorAvatarUrl}
-                      alt=""
-                      width={40}
-                      height={40}
-                      unoptimized
-                      className="size-10 shrink-0 rounded-full bg-[#343434] object-cover"
-                    />
-                    <span className="min-w-0 flex-1">
-                      <span className="block truncate text-[13px] font-medium text-white/75">
-                        {item.creatorHandle ? "@" + item.creatorHandle : item.creatorDisplayName}
-                      </span>
-                      <span className="mt-1 flex min-w-0 items-center gap-1 text-[11px] text-white/55">
-                        <Play className="size-3 shrink-0" fill="currentColor" strokeWidth={0}/>
-                        <span className="truncate">{formatExplorerViewCount(item.viewCount)}</span>
-                        <span aria-hidden="true">·</span>
-                        <span className="shrink-0">{formatExplorerRelativeDate(item.published_at)}</span>
-                      </span>
-                    </span>
-                    <span aria-hidden="true" className="ml-1 inline-flex shrink-0 items-center gap-3.5 text-white/75">
-                      <ThumbsUp className="size-[21px]" strokeWidth={2}/>
-                      <MessageCircle className="size-[21px]" strokeWidth={2}/>
-                      <Bookmark className="size-[21px]" strokeWidth={2}/>
-                      <MoreHorizontal className="size-[21px]" strokeWidth={2}/>
-                    </span>
+              <article className="group block min-w-0 overflow-hidden rounded-[18px] bg-[#202020] text-white shadow-[0_3px_14px_rgba(0,0,0,.18)] transition-colors hover:bg-[#252525]">
+                <Link
+                  href={"/explorador/" + item.id}
+                  aria-label={"Ver vídeo: " + item.title}
+                  className="block min-w-0 outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-white/60"
+                >
+                  <ExplorerCardThumbnail
+                    title={item.title}
+                    subject={item.subject}
+                    thumbnailUrl={item.thumbnailUrl}
+                    fallbackVideoUrl={item.fallbackVideoUrl}
+                    prioritize={index < 2}
+                    presentation="feed"
+                  />
+                  <div className="px-3.5 pt-3">
+                    <h3 className="line-clamp-2 text-[16px] font-semibold leading-[1.35] tracking-[-0.01em] text-white">
+                      {item.title}
+                    </h3>
                   </div>
+                </Link>
+                <div className="mt-3 flex min-w-0 items-center gap-2 px-3.5 pb-3.5">
+                  <Image
+                    src={item.creatorAvatarUrl}
+                    alt=""
+                    width={40}
+                    height={40}
+                    unoptimized
+                    className="size-10 shrink-0 rounded-full bg-[#343434] object-cover"
+                  />
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-[13px] font-medium text-white/75">
+                      {item.creatorHandle ? "@" + item.creatorHandle : item.creatorDisplayName}
+                    </span>
+                    <span className="mt-1 flex min-w-0 items-center gap-1 text-[11px] text-white/55">
+                      <Play className="size-3 shrink-0" fill="currentColor" strokeWidth={0}/>
+                      <span className="truncate">{formatExplorerViewCount(item.viewCount)}</span>
+                      <span aria-hidden="true">·</span>
+                      <span className="shrink-0">{formatExplorerRelativeDate(item.published_at)}</span>
+                    </span>
+                  </span>
+                  <CreatorContentActions
+                    contentId={item.id}
+                    creatorId={item.owner_id}
+                    initialLikes={item.likeCount}
+                    initialDislikes={0}
+                    initialReaction={item.viewerReaction}
+                    initialFollowing={false}
+                    isOwnContent={item.isOwnContent}
+                    initialCommentCount={item.commentCount}
+                    initialSaved={item.initialSaved}
+                    compact
+                  />
                 </div>
-              </Link>
+              </article>
               {index === Math.min(1, items.length - 1) && (
                 <ChispasChannelRail creatorId={null} mode="explorer" mobileInline />
               )}

@@ -91,7 +91,7 @@ test("la cabecera del canal muestra pictogramas negros con borde blanco y cuatro
   assert.match(publicChannelStats, /kind === "followers"/);
   assert.match(publicChannelStats, /kind === "likes"/);
   assert.match(publicChannelStats, /kind === "videos"/);
-  assert.match(publicChannelStats, /kind === "views"/);
+  assert.match(publicChannelStats, /kind === "videos"[\s\S]*?\) : \(\s*<>/);
   assert.match(publicChannelStats, /fill="#050505"/);
   assert.match(publicChannelStats, /stroke="#ffffff"/);
   assert.match(publicChannelStats, /PublicChannelMetricIcon kind="followers"/);
@@ -670,7 +670,7 @@ test("Creator Premium sections only render when their own content exists", () =>
   assert.match(videos, /blur-\[7px\]/);
   assert.match(videos, /PREMIUM/);
   assert.match(videos, /ps-creator-premium-chroma/);
-  assert.match(videos, /aria-label=\{item\.access_type === "premium" \?\s*canSeePremiumTitle/);
+  assert.match(videos, /aria-label=\{item\.access_type === "premium"\s*\?\s*canSeePremiumTitle/);
   assert.ok(videos.includes('href={"/explorador/" + encodeURIComponent(item.id)}'));
   assert.ok(videos.includes('aria-label={managementMode ? "Reproducir tu video Premium: " + item.title : "Ver acceso Premium de " + item.subject}'));
   assert.ok(videos.includes("<CreatorChannelThumbnail item={item} canSeePremiumTitle={managementMode} />"));

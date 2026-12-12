@@ -93,7 +93,7 @@ test("a schematic drawing already delivered does not trigger a redundant illustr
   // Found in the browser run: empty blocks looped and each added an image.
   assert.match(engine, /delivered > 0 && generation === generationRef\.current\) \{\n\s+if \(visualDelivered\) \{/);
   assert.match(engine, /if \(!providerError && delivered === 0 && generation === generationRef\.current\) providerError = "empty";/);
-  assert.match(engine, /action\.a === "image" \|\| action\.a === "plot" \|\| action\.a === "incline" \|\| action\.a === "sketch" \|\| action\.a === "diagram" \|\| action\.a === "table" \|\| action\.a === "booklet"\) visualDelivered = true;/);
+  assert.match(engine, /action\.a === "image" \|\| action\.a === "plot" \|\| action\.a === "incline" \|\| action\.a === "sketch" \|\| action\.a === "diagram" \|\| action\.a === "table"\) visualDelivered = true;/);
   assert.match(engine, /DRAWING_KINDS\.has\(element\.kind\) && element\.image\?\.status !== "failed"/);
 });
 

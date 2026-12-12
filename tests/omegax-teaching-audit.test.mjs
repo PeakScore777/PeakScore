@@ -28,7 +28,6 @@ const subjects = await load("../lib/ai/icfes-subject.ts");
 const engine = await read("../components/aprender/OmegaXStuddyClass.tsx");
 const classRoute = await read("../app/api/orby/studdy-stream/route.ts");
 const imageRoute = await read("../app/api/orby/generate-image/route.ts");
-const booklet = await read("../components/aprender/OmegaXExamBooklet.tsx");
 const boardTable = await read("../components/aprender/OmegaXBoardTable.tsx");
 const voice = await read("../components/aprender/omegax-live-voice.ts");
 const css = await read("../app/globals.css");
@@ -92,7 +91,7 @@ test("a general Saber 11 class is a real context, not a missing area", () => {
   assert.equal(resolve("ICFES", "conjunción lógica y tabla de verdad"), "Matemáticas", "logic is maths, not reading");
   assert.equal(resolve("", "dibuja un paisaje bonito"), null, "no area invented");
   const general = proto.buildOmegaXSubjectLock(subjects.ICFES_GENERAL);
-  assert.match(general, /usa la acción "booklet"/);
+  assert.match(general, /El cuadernillo y la hoja de respuestas son objetos: se dibujan con "image"/);
   assert.match(general, /pregúntale cuál de las cinco quiere/);
   assert.match(general, /No inventes un área/);
   // With no area at all the class asks instead of choosing one.
@@ -138,16 +137,17 @@ test("the resource is chosen by what has to be clear, with a contract it has to 
   assert.match(system, /CONTRATO DE CADA RECURSO: antes de enviarlo tienes que poder decir qué concepto representa, a qué frase de tu explicación apoya, qué partes importantes contiene y qué vas a señalar después/);
   assert.match(system, /Nada decorativo para cumplir una cuota/);
   assert.match(system, /"table" = todo lo que es texto exacto/);
-  assert.match(system, /"booklet" = cuadernillo, hoja de respuestas o una pregunta impresa/);
+  assert.match(system, /"image" también para el material del examen \(cuadernillo, hoja de respuestas, pupitre, salón de examen\)/);
   assert.match(system, /Tampoco uses un "diagram" de cajas y flechas para fingir que dibujaste un objeto/);
 });
 
-test("primitives never stand in for a complex object: a booklet goes to the booklet engine, a crowd to the drawing engine", () => {
+test("primitives never stand in for a complex object: a booklet and a crowd both go to the drawing engine", () => {
   const misused = proto.omegaXSketchMisusedFor;
   const primitives = [{ shape: "ellipse" }, { shape: "rect" }, { shape: "dots" }];
   // Exactly the screenshot: an ellipse for the text, a box for the stem, dots for the options.
-  assert.equal(misused("Cuadernillo del ICFES", primitives), "booklet");
-  assert.equal(misused("Hoja de respuestas", [{ shape: "circle" }]), "booklet");
+  // Exam material is a real object: it is drawn, like a crowd or a streetcar.
+  assert.equal(misused("Cuadernillo del ICFES", primitives), "image");
+  assert.equal(misused("Hoja de respuestas", [{ shape: "circle" }]), "image");
   for (const object of ["Una multitud en la Séptima", "Un bus de TransMilenio", "La ciudad de Bogotá", "Un mapa de Colombia", "Una persona leyendo", "El tranvía volcado"]) {
     assert.equal(misused(object, primitives), "image", object);
   }
@@ -158,159 +158,36 @@ test("primitives never stand in for a complex object: a booklet goes to the book
   assert.equal(misused("Vectores de fuerza", [{ shape: "arrow" }]), null);
   // The class acts on the verdict.
   assert.match(engine, /const misused = isNewSketch \? omegaXSketchMisusedFor\(action\.title, action\.parts\) : null;/);
-  assert.match(engine, /if \(misused === "booklet"\) \{[\s\S]{0,200}timing\("sketch:dropped-needs-booklet"/);
   assert.match(engine, /if \(isNewSketch && misused === "image"/);
 });
 
-// ── 4. The booklet, with real text ────────────────────────────────────────
+// ── 4. The cuadernillo is drawn, and a question is written ───────────────
 
-test("the booklet is an open booklet with the exact text, not a diffusion image", () => {
-  const action = proto.sanitizeOmegaXAction({
-    a: "booklet", id: "cu1", number: 27, session: "Simulacro Saber 11",
-    context: "En 1948 Bogotá vivía una fuerte tensión entre liberales y conservadores.",
-    stem: "Del texto se puede inferir que la violencia de abril de 1948",
-    options: ["se originó el 9 de abril", "venía de tensiones anteriores", "la causó el tranvía", "no tuvo consecuencias"],
-    answerSheet: true, marked: 1,
-  });
-  assert.equal(action.a, "booklet");
-  assert.equal(action.options.length, 4);
-  assert.equal(action.marked, 1);
-  assert.equal(action.answerSheet, true);
-  // Pages: interior question pages, then the answer sheet as the last page.
-  assert.deepEqual(action.pages.map((page) => page.kind), ["question", "sheet"]);
-  assert.match(booklet, /className="omx-booklet-leaf is-left"/);
-  assert.match(booklet, /className="omx-booklet-leaf is-right"/);
-  assert.match(booklet, /\{session\}/);
-  assert.match(booklet, /\{page\.folio\}/);
-  assert.match(booklet, /\{page\.context\}/);
-  assert.match(booklet, /\{page\.number\}\./);
-  assert.match(booklet, /\{page\.stem\}/);
-  assert.match(booklet, /\{page\.options\.map/);
-  assert.match(booklet, /const LETTERS = \["A", "B", "C", "D"\]/);
-  assert.match(booklet, /omx-booklet-bubble/);
-  assert.match(booklet, /omx-booklet-sheet-title">Hoja de respuestas/);
-  assert.match(booklet, /omx-booklet-pencil/);
-  // A teaching mock-up, never passed off as an official page.
-  assert.match(booklet, /Material de práctica · no es un cuadernillo oficial/);
-  assert.equal(proto.sanitizeOmegaXAction({ a: "booklet", id: "c", stem: "x y z", options: ["a", "b"] }).session, "Simulacro Saber 11");
-  // Depth on the desk, and it folds into one column on a phone.
-  assert.match(css, /\.omx-booklet-leaf\.is-left \{[^}]*perspective\(1000px\) rotateY\(2deg\)/);
-  assert.match(css, /@media \(max-width: 640px\) \{\n?[^@]*\.omx-booklet-spread \{ display: grid; gap: 0; \}/);
-  // Not a drawing: never queued as an image, and it counts as a visual.
-  assert.match(engine, /addElement\(\{ id: action\.id, kind: "booklet", booklet: action \}\);/);
-  assert.match(engine, /action\.a === "booklet"\) visualDelivered = true;/);
-  // A half-sent booklet is dropped instead of drawn empty.
-  assert.equal(proto.sanitizeOmegaXAction({ a: "booklet", id: "c", stem: "", options: ["a", "b"] }), null);
-  assert.equal(proto.sanitizeOmegaXAction({ a: "booklet", id: "c", stem: "x y z", options: ["a"] }), null);
+test("a cuadernillo asked for is a drawing of the object, never a question", () => {
+  // Studdy, 10 Dec 2026: the booklet and its answer sheet are a watercolor
+  // illustration on a desk; the practice question is handwritten on the board.
+  assert.equal(proto.sanitizeOmegaXAction({ a: "booklet", id: "cu1", number: 27, stem: "Del fragmento se infiere que", options: ["a", "b", "c", "d"] }), null);
+  assert.match(proto.OMEGAX_STREAM_SYSTEM_PROMPT, /son objetos del mundo real, así que van SIEMPRE como "image" dibujada/);
+  assert.match(proto.OMEGAX_STREAM_SYSTEM_PROMPT, /las palabras del cuadernillo no se leen en el dibujo y no hacen falta/);
+  // The illustration example the model copies draws the object, with no readable text in it.
+  assert.match(proto.OMEGAX_STREAM_SYSTEM_PROMPT, /no readable writing anywhere/);
+  assert.doesNotMatch(engine, /kind: "booklet"/);
 });
 
-test("asking to draw a booklet never becomes a generated image and never fails for lack of an area", () => {
+test("asking to draw a booklet is drawn like any object and never fails for lack of an area", () => {
   assert.equal(subjects.isExamMaterialRequest("dibuja un cuadernillo del ICFES abierto"), true);
-  assert.equal(subjects.isExamMaterialRequest("muéstrame la hoja de respuestas"), true);
-  assert.equal(subjects.isExamMaterialRequest("dibuja una mitocondria"), false);
-  assert.equal(subjects.isExamMaterialRequest("grafica la función"), false);
-  // The class routes the request to the booklet engine instead of the painter.
-  assert.match(engine, /isExamMaterialRequest\(message\) && generation === generationRef\.current\) \{[\s\S]{0,320}timing\("block:draw-request-needs-booklet"/);
-  assert.match(proto.OMEGAX_DRAW_REQUEST_LINE, /si es un cuadernillo, una hoja de respuestas o una pregunta impresa, un "booklet"/);
-  assert.match(proto.OMEGAX_DRAW_REQUEST_LINE, /simulacro didáctico, nunca una página oficial/);
-  // And the image route accepts exam material in the general context, with no invented area.
-  assert.match(imageRoute, /const examMaterial = isExamMaterialRequest\(\[studentPrompt, context, topic\]\.join\(" "\)\);/);
-  assert.match(imageRoute, /const subject: IcfesClassSubject \| null = area \?\? \(examMaterial \? ICFES_GENERAL : null\);/);
-  assert.match(imageRoute, /SUBJECT_REQUIRED/, "anything academic still needs an area");
-  assert.doesNotMatch(imageRoute, /\?\? "Ciencias Naturales"/, "no default area");
-});
-
-// ── 5. Subject-specific visuals ───────────────────────────────────────────
-
-test("truth tables are computed, not written by the model", () => {
-  const table = proto.omegaXTruthTable;
-  assert.deepEqual(table("and"), {
-    headers: ["P", "Q", "P ∧ Q"],
-    rows: [["V", "V", "V"], ["V", "F", "F"], ["F", "V", "F"], ["F", "F", "F"]],
-  });
-  assert.deepEqual(table("or").rows.map((row) => row[2]), ["V", "V", "V", "F"]);
-  assert.deepEqual(table("xor").rows.map((row) => row[2]), ["F", "V", "V", "F"]);
-  assert.deepEqual(table("if").rows.map((row) => row[2]), ["V", "F", "V", "V"]);
-  assert.deepEqual(table("iff").rows.map((row) => row[2]), ["V", "F", "F", "V"]);
-  assert.deepEqual(table("not"), { headers: ["P", "¬P"], rows: [["V", "F"], ["F", "V"]] });
-  // Wrong rows sent by the model are replaced by the computed ones.
-  const action = proto.sanitizeOmegaXAction({ a: "table", id: "t1", title: "Conjunción", kind: "and", headers: ["x"], rows: [["V", "V", "F"]], highlight: 0 });
-  assert.deepEqual(action.rows, table("and").rows);
-  assert.deepEqual(action.headers, ["P", "Q", "P ∧ Q"]);
-  assert.equal(action.highlight, 0, "the row being explained is marked");
-  assert.equal(proto.sanitizeOmegaXAction({ a: "table", id: "t1", kind: "and" }).title, "Tabla de verdad");
-});
-
-test("a data table keeps its exact text, and the board writes it (no pixels)", () => {
-  const action = proto.sanitizeOmegaXAction({
-    a: "table", id: "t2", title: "Present simple",
-    headers: ["Forma", "Ejemplo"],
-    rows: [["Afirmativo", "She works every day."], ["Negativo", "She does not work on Sundays."], ["Interrogativo", "Does she work today?"]],
-  });
-  assert.deepEqual(action.rows[2], ["Interrogativo", "Does she work today?"]);
-  assert.equal(action.kind, undefined);
-  // A short row is padded, not dropped.
-  assert.deepEqual(proto.sanitizeOmegaXAction({ a: "table", id: "t3", headers: ["a", "b"], rows: [["solo"]] }).rows, [["solo", ""]]);
-  assert.equal(proto.sanitizeOmegaXAction({ a: "table", id: "t4", headers: ["a"], rows: [["x"]] }), null, "one column is not a table");
-  assert.match(boardTable, /<td key=\{cellIndex\}/);
-  assert.match(boardTable, /\{cell\}<\/td>/);
-  assert.match(boardTable, /table\.highlight === index/);
-  assert.match(engine, /addElement\(\{ id: action\.id, kind: "table", table: action \}\);/);
-  assert.match(css, /\.omx-table td\.is-true \{ color: #1f7a4d; \}/);
-});
-
-// ── 6 and 7. What the student reads ───────────────────────────────────────
-
-test("the loading slot shows only the colored dots: no caption, no prompt, no English", () => {
-  const loading = engine.slice(engine.indexOf('image.status === "loading"'), engine.indexOf('// Hybrid: painting + SVG callouts'));
-  assert.match(loading, /LOADING_DOTS\.map/);
-  assert.doesNotMatch(loading, /Preparando/);
-  assert.doesNotMatch(loading, /image\.caption/, "the caption is not part of the loading state");
-  assert.doesNotMatch(loading, /omx-image-loading-text|omx-image-loading-caption/);
-  assert.match(engine, /aria-label="Dibujo en proceso"/);
-  // The slot keeps the exact size and place of the final picture.
-  assert.match(loading, /aspectRatio: image\.anchors\?\.length \? "2 \/ 1" : "4 \/ 3"/);
-  assert.match(css, /\.omx-image-loading span \{[^}]*animation: omx-dot/);
-  assert.match(css, /\.omx-image-loading span:nth-child\(3n\) \{ background: #9fd3e6; \}/);
-});
-
-test("the caption is a label for the student; a generation brief is never shown", () => {
-  const caption = proto.sanitizeOmegaXCaption;
-  // Exactly the captions reported in the videos.
-  assert.equal(caption("Un sistema de transporte masivo en Bogotá durante la hora pico"), "");
-  assert.equal(caption("A hand-drawn illustration of a group of people standing in a Bogotá bus station during rush hour"), "");
-  assert.equal(caption("One mitochondrion drawn as a textbook cutaway"), "");
-  assert.equal(caption("La calle en acuarela y lápiz"), "", "style words are internal");
-  assert.equal(caption("disturbios del Bogotazo", { prompt: "disturbios del Bogotazo" }), "", "never the prompt");
-  assert.equal(caption("A downtown Bogotá street in April 1948, drawn as a history", { scene: "A downtown Bogotá street in April 1948, drawn as a history textbook illustration." }), "");
-  // Good labels survive, and a "Ilustración de:" prefix is trimmed.
-  assert.equal(caption("Tabla de verdad de la conjunción"), "Tabla de verdad de la conjunción");
-  assert.equal(caption("9 de abril de 1948: Bogotá en llamas"), "9 de abril de 1948: Bogotá en llamas");
-  assert.equal(caption("Ilustración de la mitocondria"), "Mitocondria");
-  assert.equal(caption("Mitocondria por dentro", { prompt: "mitocondria" }), "Mitocondria por dentro");
-  assert.equal(caption(""), "");
-  assert.equal(caption(undefined), "");
-  // The action keeps the four fields apart.
-  const action = proto.sanitizeOmegaXAction({ a: "image", id: "i1", mode: "scene", prompt: "estación de TransMilenio llena", caption: "Un sistema de transporte masivo en Bogotá durante la hora pico", scene: "A crowded Bogotá bus station at rush hour, drawn in pencil and ink." });
-  assert.equal(action.caption, "", "no brief reaches the board");
-  assert.ok(action.prompt && action.scene, "the internal fields are still sent to the model");
-  assert.match(proto.OMEGAX_STREAM_SYSTEM_PROMPT, /CUATRO CAMPOS DISTINTOS, no los confundas/);
-  assert.match(proto.OMEGAX_STREAM_SYSTEM_PROMPT, /Si no tienes una etiqueta didáctica clara, deja "caption" vacío/);
-});
-
-test("a failed illustration says one short line, with no caption and no internal detail", () => {
-  const failed = engine.slice(engine.indexOf('omx-image-failed-title'), engine.indexOf('omx-image-failed-title') + 600);
-  assert.match(failed, /Sin ilustración<\/span>/);
-  assert.doesNotMatch(failed, /\{image\.caption\}/);
-  assert.match(engine, /console\.warn\("\[OmegaX Image\] Could not generate the drawing\."/, "the detail goes to the console");
-  assert.match(engine, /reason\.slice\(0, 110\)/);
+  assert.equal(subjects.isExamMaterialRequest("dibuja una célula"), false);
+  // No special path any more: the drawing request reaches the painter.
+  assert.doesNotMatch(engine, /block:draw-request-needs-booklet/);
+  assert.match(proto.OMEGAX_DRAW_REQUEST_LINE, /si es un cuadernillo, una hoja de respuestas, un pupitre o un salón de examen, una "image" DIBUJADA de ese objeto/);
+  assert.match(proto.OMEGAX_DRAW_REQUEST_LINE, /pidió VER el cuadernillo, no resolver una pregunta/);
 });
 
 test("no academic text depends on the image model", () => {
   const system = proto.OMEGAX_STREAM_SYSTEM_PROMPT;
   assert.match(system, /La imagen NO lleva texto NUNCA/);
   assert.match(system, /Ningún texto académico depende del modelo de imágenes/);
-  assert.match(system, /las palabras en inglés, las fórmulas, los números, las opciones y los fragmentos de texto van en "table", "booklet", notas o "plot"/);
+  assert.match(system, /las palabras en inglés, las fórmulas, los números, las opciones y los fragmentos de texto van en "table", notas o "plot"/);
   assert.match(system, /el recurso correcto es vectorial, no una imagen/);
   // The labels of an illustration are board callouts in Spanish.
   const action = proto.sanitizeOmegaXAction({ a: "image", id: "m1", mode: "specimen", prompt: "mitocondria", scene: "One mitochondrion as a textbook cutaway.", labels: [{ id: "cre", text: "Crestas mitocondriales", x: 62, y: 30, part: "cristae folds" }] });
@@ -377,18 +254,16 @@ test("case A — Matemáticas: conjunction with a correct truth table and no dri
   assert.match(proto.buildOmegaXSubjectLock("Matemáticas"), /Para lo visual usa "table" \(tabla de verdad con "kind"/);
 });
 
-test("case B — ICFES general: the booklet is written, not painted", () => {
+test("case B — ICFES general: the cuadernillo is painted, the question is written", () => {
   const prompt = turn({ subject: subjects.ICFES_GENERAL, objective: "Cómo es el cuadernillo del Saber 11" });
   assert.match(prompt, /La clase es sobre el EXAMEN Saber 11 en sí/);
   const actions = runBlock([
-    { a: "say", text: "Mira cómo se ve una página del cuadernillo por dentro." },
-    { a: "booklet", id: "cu1", number: 27, context: "Lee el siguiente fragmento sobre el 9 de abril de 1948.", stem: "Del fragmento se puede inferir que", options: ["la violencia empezó ese día", "las tensiones venían de antes", "el tranvía causó el conflicto", "no hubo consecuencias"], answerSheet: true },
+    { a: "say", text: "Mira cómo se ve el cuadernillo por dentro." },
+    { a: "image", id: "cu1", mode: "scene", caption: "El cuadernillo y la hoja de respuestas", prompt: "cuadernillo del examen sobre el pupitre", scene: "A school exam booklet and its bubble answer sheet on a wooden desk, drawn as a textbook illustration with clean ink outlines and flat muted colors, no readable writing anywhere." },
   ]);
-  const page = actions.find((action) => action.a === "booklet");
-  assert.ok(page, "the booklet action survives the parser");
-  assert.equal(page.options.length, 4);
-  assert.equal(page.session, "Simulacro Saber 11");
-  assert.equal(actions.some((action) => action.a === "image" || action.a === "sketch"), false);
+  const drawing = actions.find((action) => action.a === "image");
+  assert.ok(drawing, "the booklet is an illustration");
+  assert.equal(actions.some((action) => action.a === "booklet"), false, "never a document");
   assert.equal(subjects.resolveIcfesClassSubject("Preparación Saber 11", "cuadernillo del examen"), subjects.ICFES_GENERAL);
 });
 

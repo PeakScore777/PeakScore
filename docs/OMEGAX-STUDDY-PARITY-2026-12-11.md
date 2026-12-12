@@ -54,13 +54,33 @@ Archivos: `lib/ai/omegax-ink.ts` (nuevo, puro), `lib/ai/omegax-stream-protocol.t
 
 Reglas que se respetaron: la teoría sigue siendo para estudiar (frases completas, nunca palabras sueltas), los círculos siguen limitados (2 por bloque, uno por concepto), solo modelos gratuitos y ningún nombre ni recurso de Studdy.
 
+## 2 bis. Corrección del 11/12 (segunda revisión de los videos)
+
+La primera lectura de los videos se equivocó en el cuadernillo. Revisando cuadro por cuadro el video del 10/12 (segundos 118-145 y 216-246) queda claro que Studdy hace dos cosas distintas:
+
+- **El cuadernillo es un DIBUJO.** A los ~2:00 aparece una ilustración de acuarela: el cuadernillo "ICFES Saber 11" y la hoja de respuestas sobre un pupitre de madera, con un lápiz encima. El texto de adentro es decorativo y no se lee. Es una imagen generada, no un documento.
+- **La pregunta se ESCRIBE A MANO en la pizarra.** A los ~3:45 Studdy escribe, con el mismo lápiz y la misma letra con que escribe la teoría: el encabezado "Reto de Lógica Matemática", el enunciado, y debajo "Opciones:" con A, B y C en líneas propias. Al lado, un diagrama pequeño. Nunca mete la pregunta dentro de un documento.
+
+OmegaX hacía justo lo contrario: pedirle "dibuja un cuadernillo" devolvía un documento tipo formulario con una pregunta del ICFES adentro. Cambios:
+
+| | Antes | Ahora |
+|---|---|---|
+| "dibuja un cuadernillo" | Documento con texto real y una pregunta dentro | Ilustración dibujada del cuadernillo y la hoja de respuestas sobre el pupitre; sin pregunta |
+| Pregunta Saber 11 | Podía salir dentro del documento | Siempre escrita en la pizarra: encabezado, contexto, enunciado y "Opciones:" con A–D en líneas propias |
+| Motor `booklet` | Acción del protocolo + componente + CSS | Eliminado por completo; el modelo ya no puede producirlo |
+| Listas | Siempre en tarjeta menta | Texto normal, como en Studdy; el panel de color solo con la acción `box` |
+
+Se eliminaron `components/aprender/OmegaXExamBooklet.tsx`, la acción `booklet` del protocolo (tipos, saneado, `buildOmegaXBookletPages`, `omegaXBookletPart`) y sus 48 líneas de CSS. `components/simulacros/BookletView.tsx`, que es el simulacro real, no se tocó.
+
 ## 3. Verificación
-- `npm run test:orby-illustration`: 158/158 (incluye las 8 pruebas nuevas). `npm run test:orby`: 386/386.
-- Todas las suites del repo: las mismas 74 fallas que ya había antes del cambio (reuniones de comunidad y otras), ninguna nueva.
+- `npm run test:orby-illustration`: 151/151 (incluye las pruebas nuevas; se reescribieron 11 bloques que afirmaban lo contrario sobre el cuadernillo). `npm run test:orby`: 386/386.
+- Todas las suites del repo: las mismas fallas que ya había antes del cambio (reuniones de comunidad, comentarios de creador), ninguna nueva.
 - `tsc --noEmit`: sin errores nuevos (el de `ChispasFeed.tsx` ya existía). ESLint sin advertencias en los archivos tocados.
 - Render en Chrome de las marcas con Caveat: correcto (tinta, etiqueta, subrayado, tachado, panel, pregunta).
 
 ## 4. Pendiente de probar en tu navegador (con tus claves)
+- Pedirle "dibuja un cuadernillo": debe salir una ilustración dibujada del cuadernillo sobre el pupitre, sin ninguna pregunta.
+- Pedirle una pregunta tipo Saber 11: debe quedar escrita a mano en la pizarra con "Opciones:" y A–D.
 - Una clase real del Bogotazo y otra de matemáticas: que la cámara se deslice una columna a la vez, que el modelo use `strike` al descartar y la tinta de color sin abusar, y la cadencia de imágenes frente a la cuota gratuita diaria.
 - Panel de chat abierto + desplazamiento horizontal en 1366 × 768.
 - Celular (1 columna): deslizar con el dedo entre columnas.

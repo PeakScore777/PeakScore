@@ -77,8 +77,6 @@ export function reduceOmegaXSession(state: OmegaXSessionState, action: OmegaXAct
       return { ...state, visuals: remember(state.visuals, action.title, CAP.visuals) };
     case "plot":
       return { ...state, visuals: remember(state.visuals, "gráfica: " + (action.title || "funciones"), CAP.visuals) };
-    case "booklet":
-      return { ...state, visuals: remember(state.visuals, "cuadernillo, pregunta " + action.number, CAP.visuals) };
     case "ask":
       return { ...state, pending: [...state.pending, action.text.slice(0, 120)].slice(-CAP.pending) };
     case "assess": {

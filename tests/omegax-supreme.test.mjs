@@ -28,7 +28,6 @@ const metricsModule = await load("../components/aprender/omegax-voice-metrics.ts
 const live = await load("../components/aprender/omegax-live-voice.ts");
 const engine = await read("../components/aprender/OmegaXStuddyClass.tsx");
 const classRoute = await read("../app/api/orby/studdy-stream/route.ts");
-const booklet = await read("../components/aprender/OmegaXExamBooklet.tsx");
 const pcm = await read("../components/aprender/omegax-pcm-player.ts");
 
 const CONTEXT = "En 1948 Bogotá vivía una fuerte tensión entre liberales y conservadores: los enfrentamientos en el campo ya llevaban años y la prensa de cada partido acusaba a la otra de la violencia.";
@@ -151,58 +150,20 @@ test("timer states: idle → reading → announcing → answering → completed,
 
 const question = (number, extra = {}) => ({ number, stem: "Enunciado de la pregunta " + number, options: ["uno", "dos", "tres", "cuatro"], ...extra });
 
-test("a booklet has question pages and the answer sheet as its last page, with consistent numbering", () => {
-  const one = proto.buildOmegaXBookletPages([question(27)]);
-  assert.deepEqual(one.map((page) => [page.kind, page.folio]), [["question", 1], ["sheet", 2]]);
-  assert.deepEqual(one[1].rows, [27]);
-  const three = proto.buildOmegaXBookletPages([question(4), question(5), question(6, { marked: 2 })]);
-  assert.deepEqual(three.map((page) => page.kind), ["question", "question", "question", "sheet"]);
-  assert.deepEqual(three.map((page) => page.folio), [1, 2, 3, 4]);
-  assert.deepEqual(three[3].rows, [4, 5, 6], "the sheet rows match the real question numbers");
-  assert.deepEqual(three[3].marked, { 6: 2 });
-  // A long mock: the sheet continues on more pages, and the last page is still a sheet.
-  const many = proto.buildOmegaXBookletPages(Array.from({ length: 20 }, (_, index) => question(index + 1)));
-  const sheets = many.filter((page) => page.kind === "sheet");
-  assert.equal(sheets.length, 2);
-  assert.deepEqual(sheets.map((page) => page.rows.length), [15, 5]);
-  assert.equal(many[many.length - 1].kind, "sheet");
-  assert.deepEqual(many.map((page) => page.folio), Array.from({ length: 22 }, (_, index) => index + 1));
-});
-
-test("the booklet action keeps several questions and their stimuli; numbers never repeat", () => {
-  const action = proto.sanitizeOmegaXAction({
-    a: "booklet", id: "cu1",
-    questions: [
-      { number: 12, context: CONTEXT, stem: STEM, options: ["A. uno", "B. dos", "C. tres", "D. cuatro"] },
-      { number: 12, stem: "Según la tabla, ¿qué año tuvo más votos?", options: ["1946", "1948", "1950", "1953"], stimulus: { title: "Votos por año", headers: ["Año", "Votos"], rows: [["1946", "1.2 M"], ["1950", "1.0 M"]] } },
-    ],
-  });
-  assert.deepEqual(action.pages.map((page) => page.kind), ["question", "question", "sheet"]);
-  assert.deepEqual(action.pages.filter((page) => page.kind === "question").map((page) => page.number), [12, 13]);
-  assert.deepEqual(action.pages[0].options, ["uno", "dos", "tres", "cuatro"], "letters are drawn by the page, not duplicated");
-  assert.deepEqual(action.pages[1].stimulus.headers, ["Año", "Votos"]);
-  assert.deepEqual(action.pages[2].rows, [12, 13]);
-  // Pointing: a question's page, a folio, the answer sheet; never a page that is not there.
-  assert.equal(proto.omegaXBookletPart(action, "q13"), "p2");
-  assert.equal(proto.omegaXBookletPart(action, "p1"), "p1");
-  assert.equal(proto.omegaXBookletPart(action, "sheet"), "p3");
-  assert.equal(proto.omegaXBookletPart(action, "q99"), null);
-  assert.equal(proto.omegaXBookletPart(action, "p9"), null);
-});
-
-test("case 3: the booklet looks like a document and showing it starts no clock", () => {
-  assert.match(booklet, /spreads\.push\(\[pages\[index\], pages\[index \+ 1\] \?\? null\]\)/, "open spreads, two pages each");
-  assert.match(booklet, /className="omx-booklet-spine"/);
-  assert.match(booklet, /className="omx-booklet-edges is-left"/);
-  assert.match(booklet, /className="omx-booklet-edges is-right"/);
-  assert.match(booklet, /Última página/);
-  assert.match(booklet, /data-omx-part=\{"p" \+ page\.folio\}/);
-  assert.match(booklet, /aria-label=\{"Página " \+ page\.folio \+ ": hoja de respuestas"\}/);
-  // Sized by its spreads, and it never touches the question clock.
-  assert.match(engine, /const spreads = element\.booklet \? Math\.ceil\(element\.booklet\.pages\.length \/ 2\) : 0;/);
-  const bookletCase = engine.slice(engine.indexOf('case "booklet":'), engine.indexOf('case "booklet":') + 500);
-  assert.doesNotMatch(bookletCase, /setClock|createOmegaXQuestionTimer|awaitingAnswerRef/);
-  assert.match(engine, /if \(element\.booklet\) \{\n\s+const page = omegaXBookletPart\(element\.booklet, action\.part\);/);
+test("a cuadernillo is DRAWN, never rendered as a document with a question inside", () => {
+  // Measured on the Studdy recording of 10 Dec 2026: the booklet and its
+  // answer sheet appear as a watercolor illustration on a desk; the practice
+  // question is written on the board, in handwriting, like the theory.
+  assert.equal(proto.sanitizeOmegaXAction({ a: "booklet", id: "cu1", stem: "x", options: ["a", "b"] }), null, "the document engine is gone");
+  assert.ok(!proto.OMEGAX_PLANNED_VISUALS.includes("booklet"));
+  assert.match(proto.OMEGAX_STREAM_SYSTEM_PROMPT, /CUADERNILLO, HOJA DE RESPUESTAS, PUPITRE O SALÓN DE EXAMEN: son objetos del mundo real/);
+  assert.match(proto.OMEGAX_STREAM_SYSTEM_PROMPT, /Si el estudiante te pide ver un cuadernillo, DIBÚJALO y no le pongas una pregunta/);
+  // Asking to see one is a drawing request like any other, and it draws the object.
+  assert.match(proto.OMEGAX_DRAW_REQUEST_LINE, /una \"image\" DIBUJADA de ese objeto y nada más/);
+  assert.equal(proto.omegaXSketchMisusedFor("Cuadernillo del ICFES", [{ shape: "rect" }]), "image");
+  assert.equal(proto.omegaXSketchMisusedFor("Hoja de respuestas", [{ shape: "circle" }]), "image");
+  // Nothing on the board renders a booklet document any more.
+  assert.doesNotMatch(engine, /OmegaXExamBooklet|bookletPointed|omegaXBookletPart/);
 });
 
 // ── Part III: the voice, line by line ─────────────────────────────────────

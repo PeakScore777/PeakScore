@@ -16,7 +16,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, use
 import { createPortal } from "react-dom";
 import { Keyboard, LogOut, MessageSquareText, Mic, MicOff, MoreHorizontal, Pause, Play, RotateCcw, Send, Volume2, VolumeX, X } from "lucide-react";
 import { createOrbyTeachingIllustration } from "@/components/aprender/orby-illustration-client";
-import { isExamMaterialRequest, resolveIcfesClassSubject } from "@/lib/ai/icfes-subject";
+import { resolveIcfesClassSubject } from "@/lib/ai/icfes-subject";
 import { answerOmegaXSession, compactOmegaXSession, createOmegaXSessionState, gradeOmegaXSession, reduceOmegaXSession, type OmegaXSessionState } from "@/lib/ai/omegax-session-state";
 import { OrbyIllustrationError } from "@/lib/ai/orby-illustration-pipeline";
 import { isRepeatedLine, isRepeatedNote } from "@/lib/ai/omegax-line-dedupe";
@@ -26,13 +26,12 @@ import { OmegaXAnnotatedImage } from "@/components/aprender/OmegaXAnnotatedImage
 import { OmegaXLiveVoice, type OmegaXLiveLine } from "@/components/aprender/omegax-live-voice";
 import { createVoiceLineMetrics, fallbackPlaybackRate, logVoiceLine, type VoiceEndReason } from "@/components/aprender/omegax-voice-metrics";
 import { pauseOmegaXAudio, playPcmStream, resumeOmegaXAudio, unlockOmegaXAudio } from "@/components/aprender/omegax-pcm-player";
-import { classifyOmegaXQuestion, createOmegaXLineParser, omegaXBookletPart, gradeOmegaXFormalAnswer, isOmegaXDrawRequest, isQuestionToStudent, validateOmegaXFormalQuestion, type OmegaXFormalQuestion, omegaXImageModeFor, omegaXSketchMisusedFor, omegaXTopicNeedsIllustration, sanitizeOmegaXCaption, type OmegaXAction, type OmegaXClassEvent, type OmegaXColor, type OmegaXImageLabel, type OmegaXMarkColor, type OmegaXWriteStyle } from "@/lib/ai/omegax-stream-protocol";
+import { classifyOmegaXQuestion, createOmegaXLineParser, gradeOmegaXFormalAnswer, isOmegaXDrawRequest, isQuestionToStudent, validateOmegaXFormalQuestion, type OmegaXFormalQuestion, omegaXImageModeFor, omegaXSketchMisusedFor, omegaXTopicNeedsIllustration, sanitizeOmegaXCaption, type OmegaXAction, type OmegaXClassEvent, type OmegaXColor, type OmegaXImageLabel, type OmegaXMarkColor, type OmegaXWriteStyle } from "@/lib/ai/omegax-stream-protocol";
 import type { OrbyIllustrationLabel } from "@/lib/ai/orby-illustration";
 import { createImageJobRegistry, type ImageJobRegistry } from "@/lib/ai/omegax-image-jobs";
 import { omegaXLabelRanges, omegaXQuestionForBoard, parseOmegaXInk, stripOmegaXInk, type OmegaXInk } from "@/lib/ai/omegax-ink";
 import { createOmegaXQuestionTimer, formatOmegaXClock, type OmegaXClock, type OmegaXQuestionTimer } from "@/lib/ai/omegax-question-timer";
 import OmegaXBoardTable from "@/components/aprender/OmegaXBoardTable";
-import OmegaXExamBooklet from "@/components/aprender/OmegaXExamBooklet";
 import { boardColumns, canAppend, drawingHeight, lastBoardPage, placeBelow, placeInReadingOrder, placeStack, questionReadingMs, type BoardStack } from "@/lib/ai/omegax-board-layout";
 
 const subscribeNever = () => () => {};
@@ -53,11 +52,11 @@ const LOADING_DOTS = Array.from({ length: 70 }, (_, index) => {
   return { x: 50 + Math.cos(angle) * radius * 34, y: 50 + Math.sin(angle) * radius * 30, delay: (index * 37) % 1_400 };
 });
 
-const DRAWING_KINDS = new Set(["image", "sketch", "diagram", "plot", "incline", "table", "booklet"]);
+const DRAWING_KINDS = new Set(["image", "sketch", "diagram", "plot", "incline", "table"]);
 type ImageRequest = Extract<OmegaXAction, { a: "image" }>;
 type BoardElement = {
   id: string;
-  kind: "title" | "write" | "image" | "diagram" | "sketch" | "plot" | "incline" | "table" | "booklet";
+  kind: "title" | "write" | "image" | "diagram" | "sketch" | "plot" | "incline" | "table";
   /** The stack (positioned block of the board) this element lives in. */
   stack: string;
   style?: OmegaXWriteStyle;
@@ -86,9 +85,6 @@ type BoardElement = {
   diagram?: Extract<OmegaXAction, { a: "diagram" }>;
   /** Exact-text engines: the browser writes them, no image model involved. */
   table?: Extract<OmegaXAction, { a: "table" }>;
-  booklet?: Extract<OmegaXAction, { a: "booklet" }>;
-  /** Page of the booklet the teacher is pointing at ("p3"). */
-  bookletPointed?: string;
   sketch?: { title: string; parts: OmegaXSketchItem[]; pointed?: string };
   /** Short honest note under an element (e.g. why the painted version is missing). */
   notice?: string;
@@ -874,14 +870,10 @@ export default function OmegaXStuddyClass({
         // Drawings: a 4:3 picture (taller for a labelled painting), capped.
         const cap = Math.round(geometry.pageHeight * 0.72);
         const aspect = element.kind === "image" ? (element.image?.anchors?.length ? 0.56 : 0.8) : element.kind === "diagram" ? 0.62 : 0.72;
-        // Exact-text engines are sized by their content, not by a picture
-        // aspect: a table by its rows, a booklet by its spreads (two pages
-        // each, the answer sheet last), so a multi-page booklet is not
-        // squeezed into one picture's slot.
-        const spreads = element.booklet ? Math.ceil(element.booklet.pages.length / 2) : 0;
+        // A table is sized by its rows, not by a picture aspect.
         const fixedHeight = element.table ? 56 + (element.table.rows.length + 1) * 42 + (element.table.title ? 34 : 0) : 0;
-        const height = element.booklet ? 70 + spreads * Math.round(single * 0.95) : fixedHeight || Math.min(cap, Math.round(single * aspect) + 36);
-        const wideHeight = element.booklet ? 70 + spreads * Math.round(wide * 0.62) : fixedHeight || Math.min(cap, Math.round(wide * aspect) + 36);
+        const height = fixedHeight || Math.min(cap, Math.round(single * aspect) + 36);
+        const wideHeight = fixedHeight || Math.min(cap, Math.round(wide * aspect) + 36);
         // The opening drawing follows the reading order of the chosen
         // sequence: under the title (title → drawing → theory) or under the
         // first explanation (title → theory → drawing) — never in whichever
@@ -1100,7 +1092,6 @@ export default function OmegaXStuddyClass({
               : item.a === "sketch" ? "Dibujo en preparación: " + item.title
               : item.a === "diagram" ? "Diagrama en preparación: " + item.title
               : item.a === "table" ? "Tabla en preparación: " + item.title
-              : item.a === "booklet" ? "Cuadernillo en preparación: pregunta " + item.number
               : item.a === "plot" ? "Gráfica en preparación: " + (item.title || item.functions.map((fn) => fn.label).join(", "))
               : item.a === "incline" ? "Plano inclinado en preparación: " + item.title
               : "")
@@ -1178,16 +1169,9 @@ export default function OmegaXStuddyClass({
           parsedSketchIdsRef.current.add(action.id);
           // Only when an illustration can really be requested (images left,
           // area known); otherwise the sketch itself is drawn.
-          // Primitives cannot draw a booklet or a crowd: exam material goes to
-          // the booklet engine (the next block writes it, with real text) and
-          // a real object goes to the drawing engine.
+          // Primitives cannot draw a crowd or a booklet: a real object (exam
+          // material included) goes to the drawing engine instead.
           const misused = isNewSketch ? omegaXSketchMisusedFor(action.title, action.parts) : null;
-          if (misused === "booklet") {
-            convertedSketchIdsRef.current.add(action.id);
-            visualDueRef.current = true;
-            timing("sketch:dropped-needs-booklet", { id: action.id });
-            return;
-          }
           if (isNewSketch && misused === "image" && !imagesExhaustedRef.current && classSubject) {
             convertedSketchIdsRef.current.add(action.id);
             fallbackSketchesRef.current.set(action.id, action);
@@ -1226,7 +1210,7 @@ export default function OmegaXStuddyClass({
         if ((action.a === "circle" || action.a === "highlight" || action.a === "underline" || action.a === "strike" || action.a === "box") && droppedNoteIds.has(action.target)) return;
         // Any real visual counts (a schematic sketch or a diagram too): the
         // visual guarantee never asks for a redundant illustration.
-        if (action.a === "image" || action.a === "plot" || action.a === "incline" || action.a === "sketch" || action.a === "diagram" || action.a === "table" || action.a === "booklet") visualDelivered = true;
+        if (action.a === "image" || action.a === "plot" || action.a === "incline" || action.a === "sketch" || action.a === "diagram" || action.a === "table") visualDelivered = true;
         delivered += 1;
         if (action.a === "say" || action.a === "ask") prefetchVoice(action, action.text);
         if (action.a === "ask") askedInBlock = true;
@@ -1270,12 +1254,7 @@ export default function OmegaXStuddyClass({
       }
       // The student asked to SEE it and the reply drew nothing: the class
       // generates the illustration itself, right after the reply's first line.
-      if (event === "student" && message && isOmegaXDrawRequest(message) && !visualDelivered && isExamMaterialRequest(message) && generation === generationRef.current) {
-        // A booklet or an answer sheet is printed text: never a generated
-        // image. The next block writes it with the booklet engine.
-        visualDueRef.current = true;
-        timing("block:draw-request-needs-booklet", {});
-      } else if (event === "student" && message && isOmegaXDrawRequest(message) && !visualDelivered && !imagesExhaustedRef.current && generation === generationRef.current) {
+      if (event === "student" && message && isOmegaXDrawRequest(message) && !visualDelivered && !imagesExhaustedRef.current && generation === generationRef.current) {
         const request: OmegaXAction = {
           a: "image",
           id: "req" + Date.now().toString(36),
@@ -1851,13 +1830,6 @@ export default function OmegaXStuddyClass({
             addElement({ id: action.id, kind: "table", table: action });
             await waitForBoard(700 + action.rows.length * 220, generation);
             break;
-          case "booklet":
-            await speechStartedRef.current;
-            await lastWriteRef.current;
-            if (generation !== generationRef.current) break;
-            addElement({ id: action.id, kind: "booklet", booklet: action });
-            await waitForBoard(1_400 + action.options.length * 200, generation);
-            break;
           case "sketch": {
             // Drawn part by part: re-sending the same id adds parts (only the
             // new ones animate). Each part is drawn while the teacher speaks.
@@ -1930,14 +1902,10 @@ export default function OmegaXStuddyClass({
               if (element.sketch?.parts.some((part) => part.id === action.part)) return { ...element, sketch: { ...element.sketch, pointed: action.part } };
               // Hybrid image: point at a labelled part of the painting.
               if (element.image?.anchors?.some((label) => label.id === action.part)) return { ...element, image: { ...element.image, pointed: action.part } };
-              // A row of a table ("row2"), or a page of the booklet ("q27", "p3", "sheet").
+              // A row of a table ("row2").
               if (element.table && /^row\d+$/.test(action.part)) {
                 const row = Number(action.part.slice(3));
                 return row < element.table.rows.length ? { ...element, table: { ...element.table, highlight: row } } : element;
-              }
-              if (element.booklet) {
-                const page = omegaXBookletPart(element.booklet, action.part);
-                return page ? { ...element, bookletPointed: page } : element;
               }
               return element;
             });
@@ -2665,15 +2633,6 @@ function BoardItem({ element, wideWidth, maxDrawingHeight, onRetryImage }: { ele
     );
   }
 
-  if (element.kind === "booklet" && element.booklet) {
-    return (
-      <div data-omx-el={element.id} className={"omx-item omx-booklet-item relative" + (wideWidth ? " is-wide" : "")} style={wideWidth ? { width: wideWidth, maxWidth: wideWidth } : undefined}>
-        <OmegaXExamBooklet booklet={element.booklet} pointed={element.bookletPointed} />
-        {circle}
-      </div>
-    );
-  }
-
   if (element.kind === "diagram" && element.diagram) {
     return (
       <div data-omx-el={element.id} className="omx-item omx-diagram-item relative">
@@ -2697,9 +2656,10 @@ function BoardItem({ element, wideWidth, maxDrawingHeight, onRetryImage }: { ele
  * Only drawings use the full palette.
  */
 function markerColorFor(element: BoardElement, requested?: OmegaXMarkColor): OmegaXMarkColor {
-  // Studdy alternates yellow, mint and sky-blue markers; yellow turns muddy on the mint list card.
-  if (requested && !(requested === "yellow" && element.style === "list")) return requested;
-  return element.style === "list" ? "pink" : "yellow";
+  // Studdy alternates yellow, mint and sky-blue markers; yellow turns muddy on a mint panel.
+  const onPanel = element.box === "green" || element.box === "yellow";
+  if (requested && !(requested === "yellow" && onPanel)) return requested;
+  return onPanel ? "pink" : "yellow";
 }
 
 /** Circles are blue for concepts and red for mistakes and traps; nothing else. */

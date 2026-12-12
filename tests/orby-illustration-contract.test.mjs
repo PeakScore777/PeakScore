@@ -353,7 +353,7 @@ test("pace: calmer reading and ~3.25 s to copy a note before the next idea", asy
   assert.match(voice, /const pace = Math\.min\(3, Math\.max\(0\.7, rawPace\)\);/);
   // Theory keeps a calm palette; only drawings use every colour.
   const engineText = (await readFile(new URL("../components/aprender/OmegaXStuddyClass.tsx", import.meta.url), "utf8")).replace(/\r\n?/g, "\n");
-  assert.match(engineText, /return element\.style === "list" \? "pink" : "yellow";/);
+  assert.match(engineText, /return onPanel \? "pink" : "yellow";/);
   assert.match(engineText, /return requested === "red" \|\| style === "warn" \? "red" : "blue";/);
 });
 

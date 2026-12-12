@@ -68,6 +68,15 @@ jobs:
         if: always()
         run: npm run test:creator-normal-video-interactions
 
+      - name: Normal video watch and Explorer focused ESLint
+        if: always()
+        run: >-
+          npx eslint --quiet "app/explorador/[id]/page.tsx" "app/explorador/[id]/loading.tsx"
+          components/aprender/CreatorContentActions.tsx
+          components/aprender/CreatorContentComments.tsx
+          components/aprender/LearningCatalog.tsx
+          components/aprender/PublishedCreatorContent.tsx
+
       - name: Creator teacher profile focused ESLint
         if: always()
         run: npx eslint "components/creator/CreatorTeacherProfile.tsx"

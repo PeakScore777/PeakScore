@@ -5,7 +5,7 @@ import { readFileSync } from "node:fs";
 const read = (path) => readFileSync(new URL(path, import.meta.url), "utf8");
 const loading = read("../app/explorador/[id]/loading.tsx");
 const page = read("../components/aprender/PublishedCreatorContent.tsx");
-const explorerRoute = read("../app/explorador/[id]/page.tsx");
+const watchPageRoute = read("../app/explorador/[id]/page.tsx");
 const learningCatalog = read("../components/aprender/LearningCatalog.tsx");
 const chispasRail = read("../components/creator/ChispasChannelRail.tsx");
 const explorerRoute = read("../app/aprender/mira-y-aprende/page.tsx");
@@ -102,7 +102,7 @@ test("la columna derecha reserva Chispas verticales y siete recomendaciones anch
   assert.match(page, /w-\[142px\]/);
   assert.match(page, /Chispas relacionadas/);
   assert.match(page, /Más vídeos del Explorador/);
-  assert.match(explorerRoute, /get_creator_chispas_engagement/);
+  assert.match(watchPageRoute, /get_creator_chispas_engagement/);
 });
 
 test("el fallback mantiene la geometría responsive del explorador sin desplazar sus columnas", () => {

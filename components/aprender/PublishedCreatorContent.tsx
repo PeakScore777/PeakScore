@@ -372,14 +372,11 @@ function CreatorVideoPlayer({
     showPlaybackFeedback(seconds < 0 ? "rewind" : "forward");
   }
 
-  function handleVideoClick(event: React.MouseEvent<HTMLVideoElement>) {
-    if (!window.matchMedia("(max-width: 639px)").matches) {
-      togglePlayback();
-      return;
-    }
+  function handleMobileVideoTap(clientX: number) {
+    const bounds = containerRef.current?.getBoundingClientRect();
+    if (!bounds || bounds.width <= 0) return;
 
-    const bounds = event.currentTarget.getBoundingClientRect();
-    const relativeX = bounds.width > 0 ? (event.clientX - bounds.left) / bounds.width : 0.5;
+    const relativeX = Math.max(0, Math.min(1, (clientX - bounds.left) / bounds.width));
     const side: -1 | 0 | 1 = relativeX < 0.36 ? -1 : relativeX > 0.64 ? 1 : 0;
     const now = Date.now();
     const previousTap = lastTapRef.current;
@@ -400,6 +397,26 @@ function CreatorVideoPlayer({
       lastTapRef.current = null;
       togglePlayback();
     }, 320);
+  }
+
+  function handleVideoPointerUp(event: React.PointerEvent<HTMLVideoElement>) {
+    if (!window.matchMedia("(max-width: 639px)").matches) return;
+
+    // Mobile taps are handled at the pointer level so double taps work
+    // consistently on touchscreens instead of relying on synthesized clicks.
+    event.preventDefault();
+    handleMobileVideoTap(event.clientX);
+  }
+
+  function handleVideoClick(event: React.MouseEvent<HTMLVideoElement>) {
+    if (!window.matchMedia("(max-width: 639px)").matches) {
+      togglePlayback();
+      return;
+    }
+
+    // Keep keyboard activation accessible. Pointer-generated mobile clicks are
+    // intentionally ignored because handleVideoPointerUp already processed them.
+    if (event.detail === 0) togglePlayback();
   }
 
   function changeVolume(nextVolume: number) {
@@ -560,6 +577,7 @@ function CreatorVideoPlayer({
           setPlaying(false);
           onEnded(event.currentTarget.currentTime, event.currentTarget.duration);
         }}
+        onPointerUp={handleVideoPointerUp}
         onClick={handleVideoClick}
         className="absolute inset-0 h-full w-full bg-black object-contain" style={{ touchAction: "manipulation" }}
         aria-label="Reproductor de vídeo"

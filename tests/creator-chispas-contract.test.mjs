@@ -438,18 +438,23 @@ test("el corazón de cada Chispa está memoizado y conserva un callback estable 
   assert.match(feed, /const latestItem = orderedItemsRef\.current\.find/);
 });
 
-test("la reacción visual empieza en el mismo clic y no espera transiciones CSS", () => {
-  assert.match(feed, /transition: none !important;/);
-  assert.match(feed, /animation: ps-chispa-heart-filled \.09s ease-out both/);
-  assert.match(feed, /animation-delay: 0s !important;/);
-  assert.doesNotMatch(feed, /animation: ps-chispa-heart-filled 1s/);
+test("la reacción visual reproduce la animación original de Uiverse al cambiar el checkbox", () => {
+  assert.match(feed, /checked=\{checked\}/);
+  assert.match(feed, /onChange=\{onChange\}/);
+  assert.match(feed, /animation: ps-chispa-heart-filled 1s/);
+  assert.match(feed, /animation: ps-chispa-heart-celebrate \.5s/);
+  assert.match(feed, /0% \{ transform: scale\(0\); \}/);
+  assert.match(feed, /25% \{ transform: scale\(1\.2\); \}/);
+  assert.match(feed, /50% \{ transform: scale\(1\); filter: brightness\(1\.5\); \}/);
+  assert.match(feed, /100% \{ transform: scale\(1\.4\); opacity: 0; display: none; \}/);
+  assert.doesNotMatch(feed, /animation-delay: 0s !important;/);
 });
 
 test("el contador de likes es instantáneo y nunca oculta el cero", () => {
   assert.match(feed, /count=\{likeCount\}/);
   assert.match(feed, /count: number/);
   assert.match(feed, /aria-live="polite"\}>{Math\.max\(0, Number\.isFinite\(count\)/);
-  assert.match(feed, /animation: ps-chispa-heart-filled \.09s ease-out both/);
+  assert.match(feed, /animation: ps-chispa-heart-filled 1s/);
   assert.doesNotMatch(feed, /count=\{<AnimatedNumber value=\{likeCount\}/);
 });
 

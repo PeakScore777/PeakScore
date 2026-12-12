@@ -510,6 +510,15 @@ test("abrir una URL de una Chispa entra al reproductor vertical en lugar del exp
 });
 
 
+test("el carrusel del Explorador pinta Chispas publicadas antes de cargar miniaturas", () => {
+  assert.match(chispasRail, /setItems\(rows\.map\(\(row\) => \(\{/);
+  assert.match(chispasRail, /setLoadedCreatorId\(scopeKey\);[\s\S]*if \(!rows\.length\) return;/);
+  assert.match(chispasRail, /Thumbnail enhancement failed; keeping Chispa cards visible/);
+  assert.match(chispasRail, /if \(!scopeKey \|\| loading\) return null/);
+  assert.match(chispasRail, /mode === "explorer" \? "text-\[#263329\]" : "text-\[#eef2ee\]"/);
+  assert.match(chispasRail, /Todavía no hay Chispas publicadas\./);
+});
+
 test("Chispas no aparece en el canal hasta que haya videos publicados", () => {
   assert.match(channelRail, /<h2[^>]*>Chispas/);
   assert.doesNotMatch(channelRail, /Sparkles|Aprende en segundos|CreatorChispasUploader|Todavía no has publicado Chispas|isOwnChannel/);

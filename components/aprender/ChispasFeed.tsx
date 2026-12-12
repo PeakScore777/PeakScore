@@ -538,7 +538,7 @@ export default function ChispasFeed({
   const [commentAnimationKey, setCommentAnimationKey] = useState(0);
   const [followBusyId, setFollowBusyId] = useState<string | null>(null);
   const [followBurstId, setFollowBurstId] = useState<string | null>(null);
-  const followBurstTimerRef = useRef<ReturnType<typeof window.setTimeout> | null>(null);
+  const followBurstTimerRef = useRef<number | null>(null);
   const prefersReducedMotion = useReducedMotion();
   const [error, setError] = useState("");
   const [engagement, setEngagement] = useState<Map<string, ReactionState>>(

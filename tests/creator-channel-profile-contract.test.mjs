@@ -16,6 +16,8 @@ const materialLibrary = read("../components/creator/CreatorChannelMaterialLibrar
 const pdfThumbnail = read("../components/creator/CreatorPdfThumbnail.tsx");
 const page = read("../app/profesor/page.tsx");
 const explorerContentPage = read("../app/explorador/[id]/page.tsx");
+const publicChannelPage = read("../app/canal/[creatorId]/page.tsx");
+const premiumPreviewAccessMigration = read("../supabase/migrations/20261212101500_creator_premium_owner_admin_preview_access.sql");
 const premiumContentGate = read("../components/aprender/PremiumCreatorContentGate.tsx");
 const pricingPage = read("../app/precios/page.tsx");
 const creatorPremiumOfferMigration = read("../supabase/migrations/20261210172500_creator_channel_premium_offers.sql");
@@ -853,6 +855,29 @@ test("al abrir un material Premium se muestra directamente la oferta del canal y
   assert.ok(creatorDrivePremiumSummaryMigration.includes("access.access_rank = 1"));
   assert.ok(profile.includes('window.addEventListener("peakscore:creator-content-refresh", refreshCreatorSummary)'));
   assert.ok(profile.includes("window.removeEventListener(\"peakscore:creator-content-refresh\", refreshCreatorSummary)"));
+});
+
+test("el propietario y el administrador de plataforma pueden previsualizar Premium; otros usuarios siguen en la oferta bloqueada", () => {
+  assert.ok(explorerContentPage.includes("const isContentOwner = user.id === contentAccess.owner_id"));
+  assert.ok(explorerContentPage.includes('supabase.rpc("is_current_platform_admin")'));
+  assert.ok(explorerContentPage.includes("const canPreviewPremium = isContentOwner || isPlatformAdmin"));
+  assert.ok(explorerContentPage.includes('contentAccess.access_type === "premium" && !canPreviewPremium'));
+  assert.ok(explorerContentPage.includes("<PremiumCreatorContentGate"));
+  assert.ok(premiumPreviewAccessMigration.includes("private.is_platform_admin()"));
+  assert.ok(premiumPreviewAccessMigration.includes("creator_assets_read_platform_admin_premium_preview"));
+  assert.ok(premiumPreviewAccessMigration.includes("creator_chapters_read_platform_admin_premium_preview"));
+  assert.ok(premiumPreviewAccessMigration.includes("creator_content_read_platform_admin_premium_preview"));
+  assert.ok(premiumPreviewAccessMigration.includes("bucket_id = 'creator-content'"));
+  assert.ok(premiumPreviewAccessMigration.includes("c.access_type = 'premium'"));
+  assert.ok(premiumPreviewAccessMigration.includes("c.publication_status = 'published'"));
+  assert.ok(premiumPreviewAccessMigration.includes("c.visibility in ('public', 'unlisted')"));
+  assert.ok(channel.includes("<CreatorChannelVideos managementMode />"));
+  assert.ok(videos.includes('href={"/explorador/" + encodeURIComponent(item.id)}'));
+  assert.ok(videos.includes("canSeePremiumTitle={managementMode}"));
+  assert.ok(publicChannelPage.includes('supabase.rpc("is_current_platform_admin")'));
+  assert.ok(publicChannelPage.includes("managementMode={canManagePremiumPreview}"));
+  assert.ok(profile.includes("relative -top-[5px]"));
+  assert.ok(publicChannelPage.includes("relative -top-[5px]"));
 });
 
 test("las dos flechas del carrusel Premium usan un fondo casi negro", () => {

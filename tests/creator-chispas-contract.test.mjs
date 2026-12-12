@@ -440,6 +440,11 @@ test("Chispas usa controles accesibles y modernos y muestra comentarios en un pa
   assert.match(feed, /ps-chispa-action-tooltip/);
   assert.doesNotMatch(feed, /title="Like"|title="Compartir"|title=\{checked \? "Quitar de guardados"/);
   assert.match(feed, /Comentarios de la Chispa/);
+  const commentsHeaderStart = feed.indexOf('<h2 className="text-[20px] font-bold tracking-tight">Comentarios</h2>');
+  const commentsHeaderEnd = feed.indexOf("</div>", commentsHeaderStart);
+  const commentsHeader = feed.slice(commentsHeaderStart, commentsHeaderEnd);
+  assert.match(commentsHeader, /commentPanelCount\)\)\.toLocaleString\("es-CO"\)/);
+  assert.doesNotMatch(commentsHeader, /AnimatedNumber/);
   assert.match(feed, /max-w-\[760px\]/);
   assert.match(feed, /theme="dark"/);
   assert.match(feed, /onCountChange=\{setCommentPanelCount\}/);

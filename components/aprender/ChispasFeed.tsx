@@ -9,6 +9,7 @@ import {
   ArrowLeft,
   ArrowUp,
   ArrowDown,
+  Heart,
   MessageCircle,
   Pause,
   Play,
@@ -289,12 +290,20 @@ const ChispaHeartLike = memo(function ChispaHeartLike({
           aria-pressed={checked}
         />
         <div className="ps-chispa-heart-svg-container" aria-hidden="true">
-          <svg viewBox="0 0 24 24" className="ps-chispa-heart-outline" xmlns="http://www.w3.org/2000/svg">
-            <path d="M17.5,1.917a6.4,6.4,0,0,0-5.5,3.3,6.4,6.4,0,0,0-5.5-3.3A6.8,6.8,0,0,0,0,8.967c0,4.547,4.786,9.513,8.8,12.88a4.974,4.974,0,0,0,6.4,0C19.214,18.48,24,13.514,24,8.967A6.8,6.8,0,0,0,17.5,1.917Zm-3.585,18.4a2.973,2.973,0,0,1-3.83,0C4.947,16.006,2,11.87,2,8.967a4.8,4.8,0,0,1,4.5-5.05A4.8,4.8,0,0,1,11,8.967a1,1,0,0,0,2,0,4.8,4.8,0,0,1,4.5-5.05A4.8,4.8,0,0,1,22,8.967C22,11.87,19.053,16.006,13.915,20.313Z" />
-          </svg>
-          <svg viewBox="0 0 24 24" className="ps-chispa-heart-filled" xmlns="http://www.w3.org/2000/svg">
-            <path d="M17.5,1.917a6.4,6.4,0,0,0-5.5,3.3,6.4,6.4,0,0,0-5.5-3.3A6.8,6.8,0,0,0,0,8.967c0,4.547,4.786,9.513,8.8,12.88a4.974,4.974,0,0,0,6.4,0C19.214,18.48,24,13.514,24,8.967A6.8,6.8,0,0,0,17.5,1.917Z" />
-          </svg>
+          <Heart
+            className="ps-chispa-heart-outline"
+            size={24}
+            strokeWidth={2}
+            fill="none"
+            aria-hidden="true"
+          />
+          <Heart
+            className="ps-chispa-heart-filled"
+            size={24}
+            strokeWidth={2}
+            fill="currentColor"
+            aria-hidden="true"
+          />
           <svg className="ps-chispa-heart-celebrate" width="100" height="100" xmlns="http://www.w3.org/2000/svg">
             <polygon points="10,10 20,20" />
             <polygon points="10,50 20,50" />
@@ -1386,9 +1395,18 @@ export default function ChispasFeed({
         .ps-chispa-heart-filled {
           width: 24px;
           height: 24px;
-          fill: var(--ps-chispa-heart-color);
           position: absolute;
           transition: none !important;
+        }
+        .ps-chispa-heart-outline {
+          fill: none;
+          stroke: #ffffff;
+          stroke-width: 2px;
+        }
+        .ps-chispa-heart-filled {
+          fill: var(--ps-chispa-heart-color);
+          stroke: var(--ps-chispa-heart-color);
+          stroke-width: 2px;
         }
         .ps-chispa-heart-filled {
           animation: ps-chispa-heart-filled 1s;
@@ -1403,15 +1421,8 @@ export default function ChispasFeed({
           fill: var(--ps-chispa-heart-color);
           stroke-width: 2px;
         }
-        @media (max-width: 639px) {
-          .ps-chispa-heart-outline {
-            fill: none;
-            stroke: #ffffff;
-            stroke-width: 1.25px;
-          }
-          .ps-chispa-heart-checkbox:checked ~ .ps-chispa-heart-svg-container .ps-chispa-heart-outline {
-            display: none;
-          }
+        .ps-chispa-heart-checkbox:checked ~ .ps-chispa-heart-svg-container .ps-chispa-heart-outline {
+          display: none;
         }
         .ps-chispa-heart-checkbox:checked ~ .ps-chispa-heart-svg-container .ps-chispa-heart-filled,
         .ps-chispa-heart-checkbox:checked ~ .ps-chispa-heart-svg-container .ps-chispa-heart-celebrate {
@@ -1715,7 +1726,7 @@ export default function ChispasFeed({
           }
         }
       `}</style>
-      <Link href={returnTo} aria-label="Volver" className="absolute right-4 top-4 z-30 inline-flex size-9 items-center justify-center rounded-full border-0 bg-[#151515] text-white/90 shadow-none ring-0 outline-none backdrop-blur-0 transition hover:bg-[#242424] hover:text-white before:hidden after:hidden"><ArrowLeft className="size-4"/></Link>
+      <Link href={returnTo} aria-label="Volver" className="absolute right-4 top-4 z-30 inline-flex size-9 appearance-none items-center justify-center border-0 bg-transparent p-0 text-white/90 shadow-none ring-0 outline-none backdrop-blur-0 transition hover:bg-transparent hover:text-white before:hidden after:hidden before:content-none after:content-none" style={{ boxShadow: "none", background: "transparent", borderRadius: 0, WebkitTapHighlightColor: "transparent" }}><ArrowLeft className="size-5"/></Link>
 
       <div ref={viewportRef} tabIndex={0} className="h-full snap-y snap-mandatory overflow-y-auto overscroll-contain [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
         {orderedItems.map((item, index) => {

@@ -322,7 +322,7 @@ export default function PremiumCreatorContentGate({
         }
         .ps-premium-subject {
           font-family: var(--font-name-jellybean), system-ui, sans-serif;
-          font-size: 1.12em;
+          font-size: 1.2em;
           font-weight: 400;
           color: #fff0fa;
           letter-spacing: .015em;
@@ -351,8 +351,8 @@ export default function PremiumCreatorContentGate({
           --ps-offer-shadow: #000000;
           --ps-offer-pattern: #cfcfcf;
           position: relative;
-          width: 100%;
-          max-width: 28em;
+          width: min(100%, 20em);
+          max-width: 20em;
           background: var(--ps-offer-bg);
           border: .35em solid var(--ps-offer-text);
           border-radius: .6em;
@@ -459,7 +459,7 @@ export default function PremiumCreatorContentGate({
           z-index: 1;
           min-width: 0;
           line-height: 1.2;
-          font-size: clamp(.86rem, 3.1vw, 1.08rem);
+          font-size: clamp(.78rem, 3.1vw, 1rem);
         }
         .ps-premium-offer-card-tag {
           position: relative;
@@ -892,7 +892,7 @@ export default function PremiumCreatorContentGate({
             role="dialog"
             aria-modal="true"
             aria-labelledby="creator-premium-offer-title"
-            className="relative my-auto w-full max-w-[28em] overflow-visible"
+            className="relative my-auto w-full max-w-[20em] overflow-visible"
             onClick={(event) => event.stopPropagation()}
           >
             <button

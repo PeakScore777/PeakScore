@@ -5,6 +5,7 @@ import { readFileSync } from "node:fs";
 const read = (path) => readFileSync(new URL(path, import.meta.url), "utf8");
 const loading = read("../app/explorador/[id]/loading.tsx");
 const page = read("../components/aprender/PublishedCreatorContent.tsx");
+const explorerRoute = read("../app/explorador/[id]/page.tsx");
 const learningCatalog = read("../components/aprender/LearningCatalog.tsx");
 const chispasRail = read("../components/creator/ChispasChannelRail.tsx");
 const explorerRoute = read("../app/aprender/mira-y-aprende/page.tsx");
@@ -86,14 +87,21 @@ test("el título, canal, acciones y descripción tienen placeholders en su posic
   assert.match(loading, /h-3 w-\[94%\]/);
 });
 
-test("la columna derecha reserva siete recomendaciones con las mismas miniaturas reales de PeakScore", () => {
+test("la columna derecha reserva Chispas verticales y siete recomendaciones anchas", () => {
   assert.match(loading, /grid-cols-\[minmax\(0,1fr\)_430px\]/);
   assert.match(page, /xl:grid-cols-\[minmax\(0,1fr\)_430px\]/);
   assert.match(loading, /aria-label="Cargando vídeos recomendados"/);
+  assert.match(loading, /aria-label="Cargando Chispas relacionadas"/);
+  assert.match(loading, /grid grid-cols-3 gap-2\.5/);
+  assert.match(loading, /aspect-\[2\/3\]/);
+  assert.match(page, /aspect-\[2\/3\]/);
+  assert.match(loading, /Array\.from\(\{ length: 3 \}\)/);
   assert.match(loading, /Array\.from\(\{ length: 7 \}\)/);
   assert.match(loading, /w-\[142px\]/);
   assert.match(page, /w-\[142px\]/);
-  assert.match(loading, /space-y-3/);
+  assert.match(page, /Chispas relacionadas/);
+  assert.match(page, /Más vídeos del Explorador/);
+  assert.match(explorerRoute, /get_creator_chispas_engagement/);
 });
 
 test("el fallback mantiene la geometría responsive del explorador sin desplazar sus columnas", () => {

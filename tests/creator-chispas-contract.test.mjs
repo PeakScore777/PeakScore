@@ -23,6 +23,7 @@ const videoQuotaAuditMigration = read("../supabase/migrations/20261211191948_cre
 const videoAuditEvidenceMigration = read("../supabase/migrations/20261211192145_creator_video_audit_require_evidence.sql");
 const realtimeMetricsMigration = read("../supabase/migrations/20261211233000_creator_realtime_metrics_and_comment_event_split.sql");
 const chispasViewMigration = read("../supabase/migrations/20261212161041_creator_chispas_verified_views_owner_and_loop_progress.sql");
+const chispasHeartbeatMigration = read("../supabase/migrations/20261212161256_creator_chispas_fast_initial_view_heartbeat.sql");
 const explorer = read("../app/explorador/[id]/page.tsx");
 const publishedExplorerContent = read("../components/aprender/PublishedCreatorContent.tsx");
 
@@ -666,4 +667,6 @@ test("Chispas acumula tiempo real a través de los bucles y cuenta reproduccione
   assert.match(chispasViewMigration, /v_owner = v_user and not coalesce\(v_is_short, false\)/);
   assert.match(chispasViewMigration, /then 3 else 30 end/);
   assert.match(chispasViewMigration, /creator_heartbeat_content_view_session/);
+  assert.match(chispasHeartbeatMigration, /then 2 else 8 end/);
+  assert.match(feed, /Date\\.now\\(\\) - lastHeartbeat < 3500/);
 });

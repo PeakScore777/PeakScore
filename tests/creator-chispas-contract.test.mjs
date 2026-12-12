@@ -556,7 +556,7 @@ test("el feed vertical reproduce, navega por gestos y teclado y conecta interacc
   assert.match(feed, /Enlace copiado\. Pégalo en /);
   assert.match(feed, /navigator\.share\(\{ title, text, url \}\)/);
   assert.match(feed, /shareNativeItem\(item\)/);
-  assert.match(feed, /if \(window\.matchMedia\("\(pointer: coarse\)"\)\.matches\)/);\n  assert.match(feed, /window\.matchMedia\("\(pointer: coarse\)"\)/);
+  assert.match(feed, /if \(window\.matchMedia\("\(pointer: coarse\)"\)\.matches\)/);
   assert.match(feed, /left: calc\(100% \+ 14px\)/);
   assert.match(feed, /left: calc\(100% \+ 8px\)/);
   assert.doesNotMatch(feed, /ps-chispa-share-card-x|ps-chispa-share-card-facebook|ps-chispa-share-card-linkedin/);

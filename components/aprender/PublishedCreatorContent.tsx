@@ -242,6 +242,7 @@ function CreatorVideoPlayer({
   const feedbackTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const singleTapTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const lastTapRef = useRef<{ at: number; side: -1 | 0 | 1 } | null>(null);
+  const mobileFullscreenRequestedRef = useRef(false);
 
   useEffect(() => {
     const video = videoRef.current;
@@ -445,10 +446,10 @@ function CreatorVideoPlayer({
   useEffect(() => {
     const syncMobileFullscreen = () => {
       const active = document.fullscreenElement === containerRef.current;
-      const mobile = window.matchMedia("(max-width: 639px)").matches;
-      document.documentElement.classList.toggle("ps-video-mobile-fullscreen", active && mobile);
+      document.documentElement.classList.toggle("ps-video-mobile-fullscreen", active && mobileFullscreenRequestedRef.current);
 
       if (!active) {
+        mobileFullscreenRequestedRef.current = false;
         try {
           const orientation = screen.orientation as ScreenOrientation & { unlock?: () => void };
           orientation.unlock?.();
@@ -485,8 +486,11 @@ function CreatorVideoPlayer({
     }
 
     try {
+      const isMobile = window.matchMedia("(max-width: 639px)").matches;
+      mobileFullscreenRequestedRef.current = isMobile;
+      if (isMobile) document.documentElement.classList.add("ps-video-mobile-fullscreen");
       await container.requestFullscreen({ navigationUI: "hide" });
-      if (window.matchMedia("(max-width: 639px)").matches) {
+      if (isMobile) {
         try {
           const orientation = screen.orientation as ScreenOrientation & {
             lock?: (nextOrientation: "landscape") => Promise<void>;
@@ -498,6 +502,8 @@ function CreatorVideoPlayer({
         }
       }
     } catch {
+      mobileFullscreenRequestedRef.current = false;
+      document.documentElement.classList.remove("ps-video-mobile-fullscreen");
       // Fullscreen can be unavailable in embedded browsers or restricted contexts.
     }
   }

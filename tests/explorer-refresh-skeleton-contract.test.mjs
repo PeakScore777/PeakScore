@@ -12,9 +12,13 @@ const explorerRoute = read("../app/aprender/mira-y-aprende/page.tsx");
 const explorerRouteLoading = read("../app/aprender/mira-y-aprende/loading.tsx");
 const omegaLauncher = read("../components/layout/GlobalOrbyClassroomLauncher.tsx");
 const globalNavbar = read("../components/layout/GlobalNavbar.tsx");
+const explorerMetadataMigration = read("../supabase/migrations/20261212173500_creator_explorer_mobile_feed_card_metadata.sql");
+const chispasRoute = read("../app/chispas/page.tsx");
 
-test("el Explorador muestra Chispas debajo de los cursos gratuitos con el mismo carrusel de los canales", () => {
+test("el Explorador muestra Chispas como cuadrícula Shorts en móvil y conserva el carrusel en escritorio", () => {
   assert.match(learningCatalog, /<LearningExplorerSection \/>[\s\S]*<ChispasChannelRail creatorId=\{null\} mode="explorer" \/>/);
+  assert.match(learningCatalog, /order-2 sm:order-1/);
+  assert.match(learningCatalog, /order-1 mt-0 sm:order-2/);
   assert.match(learningCatalog, /import ChispasChannelRail from "@\/components\/creator\/ChispasChannelRail"/);
   assert.match(chispasRail, /mode\?: "channel" \| "explorer"/);
   assert.match(chispasRail, /mode === "explorer" \? "explorer" : creatorId/);
@@ -22,17 +26,22 @@ test("el Explorador muestra Chispas debajo de los cursos gratuitos con el mismo 
   assert.match(chispasRail, /\.eq\("publication_status", "published"\)/);
   assert.match(chispasRail, /\.eq\("access_type", "free"\)/);
   assert.match(chispasRail, /\.eq\("visibility", "public"\)/);
-  assert.match(chispasRail, /mode === "explorer" \? "\/aprender" : "\/canal\/" \+ creatorId/);
+  assert.match(chispasRail, /\/aprender\/mira-y-aprende/);
+  assert.match(chispasRail, /grid grid-cols-2 gap-\[3px\] sm:hidden/);
+  assert.match(chispasRail, /relative hidden sm:block/);
   assert.match(chispasRail, /aspect-\[9\/16\]/);
+  assert.match(chispasRail, /aria-label="Ver todas las Chispas"/);
 });
 
 test("F5 mantiene la estructura del Explorador con esqueletos hasta que llegan videos y Chispas", () => {
   assert.match(explorerRoute, /<LearningExplorerSection \/>[\s\S]*<ChispasChannelRail creatorId=\{null\} mode="explorer" \/>/);
   assert.match(explorerRouteLoading, /aria-label="Cargando el Explorador"/);
   assert.match(explorerRouteLoading, /aria-busy="true"/);
-  assert.match(explorerRouteLoading, /grid gap-5 sm:grid-cols-2 xl:grid-cols-3/);
+  assert.match(explorerRouteLoading, /grid gap-5 sm:grid sm:grid-cols-2 xl:grid-cols-3/);
   assert.match(explorerRouteLoading, /aspect-video/);
   assert.match(explorerRouteLoading, /aspect-\[9\/16\]/);
+  assert.match(explorerRouteLoading, /grid grid-cols-2 gap-\[3px\] sm:hidden/);
+  assert.match(explorerRouteLoading, /space-y-4 px-3 sm:hidden/);
   assert.match(learningCatalog, /EXPLORER_INITIAL_SKELETON_COUNT = 6/);
   assert.match(learningCatalog, /useState\(EXPLORER_INITIAL_SKELETON_COUNT\)/);
   assert.match(chispasRail, /if \(mode !== "explorer"\) return null/);
@@ -111,4 +120,30 @@ test("el fallback mantiene la geometría responsive del explorador sin desplazar
   assert.match(loading, /xl:grid-cols-\[minmax\(0,1fr\)_430px\]/);
   assert.match(loading, /aspect-video/);
   assert.match(loading, /sm:px-6/);
+});
+
+
+test("los videos normales se presentan en móvil como feed de YouTube con miniatura panorámica e identidad del creador", () => {
+  assert.match(learningCatalog, /presentation="feed"/);
+  assert.match(learningCatalog, /space-y-4 px-3 sm:hidden/);
+  assert.match(learningCatalog, /aspect-video/);
+  assert.match(learningCatalog, /creatorAvatarUrl/);
+  assert.match(learningCatalog, /creatorHandle/);
+  assert.match(learningCatalog, /formatExplorerViewCount\(item\.viewCount\)/);
+  assert.match(learningCatalog, /formatExplorerRelativeDate\(item\.published_at\)/);
+  assert.match(learningCatalog, /<ThumbsUp/);
+  assert.match(learningCatalog, /<MessageCircle/);
+  assert.match(learningCatalog, /<Bookmark/);
+  assert.match(learningCatalog, /<MoreHorizontal/);
+  assert.match(explorerMetadataMigration, /get_creator_explorer_card_metadata/);
+  assert.match(explorerMetadataMigration, /creator_content_views/);
+  assert.match(explorerMetadataMigration, /community_member_profiles/);
+  assert.match(explorerMetadataMigration, /c\.is_short/);
+  assert.match(explorerMetadataMigration, /c\.access_type = 'free'/);
+});
+
+test("abrir una Chispa desde el Explorador permite volver a Mira y aprende", () => {
+  assert.match(chispasRail, /\/aprender\/mira-y-aprende/);
+  assert.match(chispasRoute, /requestedReturnTo === "\/aprender\/mira-y-aprende"/);
+  assert.match(explorerRoute, /order-2 sm:order-1[\s\S]*order-1 mt-0 sm:order-2/);
 });

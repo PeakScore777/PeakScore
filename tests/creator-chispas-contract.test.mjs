@@ -399,7 +399,10 @@ test("el feed vertical reproduce, navega por gestos y teclado y conecta interacc
   assert.match(feed, /https:\/\/wa\.me\/\?text=/);
   assert.match(feed, /navigator\.clipboard\?\.writeText/);
   assert.match(feed, /document\.execCommand\("copy"\)/);
-  assert.match(feed, /navigator\.share/);
+  assert.match(feed, /window\.open\(target, "_blank", "noopener,noreferrer"\)/);
+  assert.match(feed, /shareFeedback/);
+  assert.match(feed, /Enlace copiado\. Pégalo en /);
+  assert.doesNotMatch(feed, /navigator\.share/);
   assert.match(feed, /left: calc\(100% \+ 14px\)/);
   assert.match(feed, /left: calc\(100% \+ 8px\)/);
   assert.doesNotMatch(feed, /ps-chispa-share-card-x|ps-chispa-share-card-facebook|ps-chispa-share-card-linkedin/);

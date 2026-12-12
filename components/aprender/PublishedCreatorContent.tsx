@@ -434,11 +434,12 @@ function CreatorVideoPlayer({
   }
 
   function handleVideoPointerDown(event: React.PointerEvent<HTMLVideoElement>) {
-    if (event.pointerType !== "touch") return;
+    if (event.pointerType !== "touch" || holdToSpeedPointerIdRef.current !== null) return;
 
     const video = event.currentTarget;
+    const pointerId = event.pointerId;
     if (holdToSpeedTimerRef.current) clearTimeout(holdToSpeedTimerRef.current);
-    holdToSpeedPointerIdRef.current = event.pointerId;
+    holdToSpeedPointerIdRef.current = pointerId;
     holdToSpeedRecognizedRef.current = false;
 
     // YouTube-style press-and-hold: after a short hold, temporarily force 2x.
@@ -446,7 +447,7 @@ function CreatorVideoPlayer({
     // playback rate that was selected in the player's speed menu.
     holdToSpeedTimerRef.current = setTimeout(() => {
       holdToSpeedTimerRef.current = null;
-      if (holdToSpeedPointerIdRef.current !== event.pointerId) return;
+      if (holdToSpeedPointerIdRef.current !== pointerId) return;
 
       holdToSpeedRecognizedRef.current = true;
       if (singleTapTimerRef.current) clearTimeout(singleTapTimerRef.current);

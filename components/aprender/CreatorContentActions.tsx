@@ -633,7 +633,7 @@ export default function CreatorContentActions({
         {error && <p role="alert" className="basis-full text-right text-[10px] text-[#a23b3b]">{error}</p>}
       </div>
 
-      {!compact && showComments && commentPreview && (
+      {!compact && showComments && (
         <button
           type="button"
           onClick={() => {
@@ -647,26 +647,30 @@ export default function CreatorContentActions({
             Comentarios
             <span className="font-medium text-white/60">{commentCount.toLocaleString("es-CO")}</span>
           </span>
-          <span className="flex min-w-0 items-start gap-3">
-            {commentPreview.avatarUrl ? (
-              <Image
-                src={commentPreview.avatarUrl}
-                alt=""
-                width={36}
-                height={36}
-                unoptimized
-                className="size-9 shrink-0 rounded-full bg-white/10 object-cover"
-              />
-            ) : (
-              <span aria-hidden="true" className="flex size-9 shrink-0 items-center justify-center rounded-full bg-white/15 text-xs font-bold text-white">
-                {commentPreview.authorName.trim().slice(0, 1).toUpperCase()}
+          {commentPreview ? (
+            <span className="flex min-w-0 items-start gap-3">
+              {commentPreview.avatarUrl ? (
+                <Image
+                  src={commentPreview.avatarUrl}
+                  alt=""
+                  width={36}
+                  height={36}
+                  unoptimized
+                  className="size-9 shrink-0 rounded-full bg-white/10 object-cover"
+                />
+              ) : (
+                <span aria-hidden="true" className="flex size-9 shrink-0 items-center justify-center rounded-full bg-white/15 text-xs font-bold text-white">
+                  {commentPreview.authorName.trim().slice(0, 1).toUpperCase()}
+                </span>
+              )}
+              <span className="min-w-0 flex-1">
+                <span className="block truncate text-xs text-white/65">{commentPreview.authorName}</span>
+                <span className="mt-1 block line-clamp-2 text-sm leading-6 text-white">{commentPreview.body}</span>
               </span>
-            )}
-            <span className="min-w-0 flex-1">
-              <span className="block truncate text-xs text-white/65">{commentPreview.authorName}</span>
-              <span className="mt-1 block line-clamp-2 text-sm leading-6 text-white">{commentPreview.body}</span>
             </span>
-          </span>
+          ) : (
+            <span className="text-sm leading-6 text-white/70">Todavía no hay comentarios. Sé el primero en comentar.</span>
+          )}
         </button>
       )}
 

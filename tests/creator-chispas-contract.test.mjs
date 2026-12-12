@@ -200,6 +200,8 @@ test("las Chispas se publican de inmediato y pasan a una auditoría humana indep
 
 test("el reproductor del Explorador muestra tres Chispas como la fila vertical de YouTube", () => {
   assert.match(explorer, /\.eq\("is_short", true\)/);
+  assert.match(explorer, /\.eq\("is_short", false\)/);
+  assert.match(explorer, /\.eq\("is_short", true\)[\s\S]*?\.limit\(12\)/);
   assert.match(explorer, /\.eq\("content_type", "course"\)/);
   assert.match(explorer, /\.eq\("publication_status", "published"\)/);
   assert.match(explorer, /\.eq\("access_type", "free"\)/);
@@ -208,6 +210,7 @@ test("el reproductor del Explorador muestra tres Chispas como la fila vertical d
   assert.match(explorer, /get_creator_chispas_engagement/);
   assert.match(explorer, /chispasRecommendations=\{chispasRecommendations\}/);
   assert.match(publishedExplorerContent, /type ChispaRecommendation/);
+  assert.doesNotMatch(publishedExplorerContent, /<h2 className="text-base font-black">Chispas<\/h2>/);
   assert.match(publishedExplorerContent, /chispasRecommendations\.map\(\(item\) =>/);
   assert.match(publishedExplorerContent, /w-\[calc\(\(100%_-_20px\)_\/_3\)\] shrink-0 snap-start/);
   assert.match(publishedExplorerContent, /aspect-\[2\/3\]/);

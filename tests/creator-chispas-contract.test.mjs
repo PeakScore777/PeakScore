@@ -407,7 +407,8 @@ test("el Me gusta de Chispas reproduce la animación Uiverse completa y conserva
   assert.match(feed, /bottom-\\[17%\\] right-2 z-30[\\s\\S]*?translate-y-\\[40px\\]/);
   assert.match(feed, /size=\\{28\\}/);
   assert.doesNotMatch(feed, /<style jsx global>/);
-  assert.match(globalCss, /\.ps-chispa-heart-outline,[\s\S]*?top: 0;[\s\S]*?margin: auto;/);\n  assert.match(globalCss, /width: 28px !important;[\s\S]*?height: 28px !important;/);
+  assert.match(globalCss, /\.ps-chispa-heart-outline,[\s\S]*?top: 0;[\s\S]*?margin: auto;/);
+  assert.match(globalCss, /width: 28px !important;[\s\S]*?height: 28px !important;/);
   assert.match(globalCss, /\.ps-chispa-sound-input[\s\S]*?width: 1px;[\s\S]*?height: 1px;/);
   assert.match(globalCss, /\.ps-chispa-save-container input[\s\S]*?appearance: none;/);
   assert.match(globalCss, /ps-chispa-heart-checkbox:checked ~ \.ps-chispa-heart-svg-container \.ps-chispa-heart-filled/);

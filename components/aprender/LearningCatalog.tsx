@@ -4,7 +4,6 @@ import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { supabase } from "@/lib/supabase/browser";
-import { ModularCubeLoader } from "@/components/loading-ui/modular-cube-loader";
 import ChispasChannelRail from "@/components/creator/ChispasChannelRail";
 
 export default function LearningCatalog() {
@@ -48,6 +47,7 @@ type ExplorerCardItem = ExplorerContent & {
 };
 
 const EXPLORER_PAGE_SIZE = 24;
+const EXPLORER_INITIAL_SKELETON_COUNT = 6;
 
 async function resolveExplorerCards(rows: ExplorerContent[]): Promise<ExplorerCardItem[]> {
   const uploadedAssets = rows.flatMap((item) =>
@@ -314,20 +314,16 @@ function ExplorerCardThumbnail({
 }
 
 function ExplorerThumbnailSkeleton() {
-  const [showLoader, setShowLoader] = useState(true);
-
-  useEffect(() => {
-    const timeoutId = window.setTimeout(() => setShowLoader(false), 1000);
-    return () => window.clearTimeout(timeoutId);
-  }, []);
-
   return (
-    <div className="grid aspect-video place-items-center overflow-hidden rounded-[24px] bg-[#111714]">
-      {showLoader ? (
-        <div className="scale-[0.42]">
-          <ModularCubeLoader />
-        </div>
-      ) : null}
+    <div
+      aria-hidden="true"
+      className="relative aspect-video overflow-hidden rounded-[24px] bg-[#e5ebe3]"
+    >
+      <div className="absolute inset-0 animate-pulse bg-gradient-to-br from-[#eef2ec] via-[#dce5d9] to-[#eef2ec]" />
+      <div className="absolute inset-x-0 bottom-0 space-y-2 bg-gradient-to-t from-[#d7dfd3]/90 to-transparent p-4 pt-8">
+        <div className="h-2.5 w-1/3 animate-pulse rounded bg-[#cbd6c8]" />
+        <div className="h-4 w-3/5 animate-pulse rounded bg-[#cbd6c8]" />
+      </div>
     </div>
   );
 }
@@ -336,7 +332,7 @@ export function LearningExplorerSection() {
   const [activeSubject, setActiveSubject] = useState<(typeof EXPLORER_SUBJECTS)[number]>("Todos");
   const [items, setItems] = useState<ExplorerCardItem[]>([]);
   const [loading, setLoading] = useState(true);
-  const [loadingCardCount, setLoadingCardCount] = useState(0);
+  const [loadingCardCount, setLoadingCardCount] = useState(EXPLORER_INITIAL_SKELETON_COUNT);
   const [loadingMore, setLoadingMore] = useState(false);
   const [hasMore, setHasMore] = useState(false);
   const [loadError, setLoadError] = useState("");
@@ -417,7 +413,7 @@ export function LearningExplorerSection() {
       try {
         const cachedCount = Number(window.localStorage.getItem(loadingCountKey));
         if (Number.isInteger(cachedCount) && cachedCount > 0) {
-          setLoadingCardCount(Math.min(cachedCount, EXPLORER_PAGE_SIZE));
+          setLoadingCardCount(Math.min(Math.max(cachedCount, EXPLORER_INITIAL_SKELETON_COUNT), EXPLORER_PAGE_SIZE));
         }
       } catch {
         // The live count below remains the source of truth.
@@ -556,15 +552,11 @@ export function LearningExplorerSection() {
       </div>
 
       {loading ? (
-        loadingCardCount > 0 ? (
-          <div className="mt-5 grid gap-5 sm:grid-cols-2 xl:grid-cols-3" aria-live="polite">
-            {Array.from({ length: loadingCardCount }, (_, index) => (
-              <ExplorerThumbnailSkeleton key={activeSubject + "-loading-" + index} />
-            ))}
-          </div>
-        ) : (
-          <div className="mt-5 min-h-[1px]" aria-live="polite" />
-        )
+        <div className="mt-5 grid gap-5 sm:grid-cols-2 xl:grid-cols-3" aria-live="polite" aria-busy="true">
+          {Array.from({ length: Math.max(1, loadingCardCount) }, (_, index) => (
+            <ExplorerThumbnailSkeleton key={activeSubject + "-loading-" + index} />
+          ))}
+        </div>
       ) : loadError ? (
         <p role="alert" className="mt-5 rounded-xl border border-[#f0d8d3] bg-white p-5 text-sm text-[#8b4138]">{loadError}</p>
       ) : items.length === 0 ? (

@@ -22,8 +22,13 @@ type PageContext = {
 
 function isExcludedPath(pathname: string): boolean {
   const path = pathname.replace(/\/+$/, "") || "/";
+  // The Explorer already has its own page layout; never overlay the floating OmegaX pill there.
   if (
-    path === "/" || path === "/orby" || path === "/aprender" || path === "/aprender/juegos"
+    path === "/aprender" || path.startsWith("/aprender/")
+    || path === "/explorador" || path.startsWith("/explorador/")
+  ) return true;
+  if (
+    path === "/" || path === "/orby" || path === "/aprender/juegos"
     || path === "/profesor" || path.startsWith("/profesor/")
     || path === "/creator" || path.startsWith("/creator/")
   ) return true;
@@ -39,7 +44,6 @@ function isExcludedPath(pathname: string): boolean {
     // Creator channels and watch pages use their own teaching/content surfaces.
     "/creator",
     "/canal",
-    "/explorador",
     "/chispas",
     // The community has its own persistent chat composer; don't cover it
     // with the global OmegaX pill on the bottom-right corner.

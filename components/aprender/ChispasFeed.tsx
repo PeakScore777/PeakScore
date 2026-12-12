@@ -538,7 +538,7 @@ export default function ChispasFeed({
   const [commentAnimationKey, setCommentAnimationKey] = useState(0);
   const [followBusyId, setFollowBusyId] = useState<string | null>(null);
   const [followBurstId, setFollowBurstId] = useState<string | null>(null);
-  const followBurstTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const followBurstTimerRef = useRef<ReturnType<typeof window.setTimeout> | null>(null);
   const prefersReducedMotion = useReducedMotion();
   const [error, setError] = useState("");
   const [engagement, setEngagement] = useState<Map<string, ReactionState>>(
@@ -547,7 +547,9 @@ export default function ChispasFeed({
   const engagementRef = useRef(engagement);
   const reactionRevisionRef = useRef<Map<string, number>>(new Map());
   const orderedItemsRef = useRef(orderedItems);
-  orderedItemsRef.current = orderedItems;
+  useEffect(() => {
+    orderedItemsRef.current = orderedItems;
+  }, [orderedItems]);
   const updateReactionRef = useRef<(item: ChispaFeedItem) => void>(() => undefined);
   const reactionHandlersRef = useRef<Map<string, () => void>>(new Map());
   const [savedIds, setSavedIds] = useState<Set<string>>(

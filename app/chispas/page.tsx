@@ -4,6 +4,15 @@ import ChispasFeed, { type ChispaFeedItem } from "@/components/aprender/ChispasF
 
 export const dynamic = "force-dynamic";
 
+function shuffleChispaRows<T>(values: T[]): T[] {
+  const shuffled = [...values];
+  for (let index = shuffled.length - 1; index > 0; index -= 1) {
+    const swapIndex = Math.floor(Math.random() * (index + 1));
+    [shuffled[index], shuffled[swapIndex]] = [shuffled[swapIndex], shuffled[index]];
+  }
+  return shuffled;
+}
+
 type ChispaRow = {
   id: string;
   owner_id: string;
@@ -76,7 +85,7 @@ export default async function ChispasPage({
   if (feedError) {
     console.error("[Chispas] Could not load public feed.", feedError);
   }
-  let rows = (latestRows ?? []) as ChispaRow[];
+  let rows = shuffleChispaRows((latestRows ?? []) as ChispaRow[]);
 
   if (requestedVideoId && !rows.some((item) => item.id === requestedVideoId)) {
     const { data: requestedRow } = await supabase
@@ -91,9 +100,10 @@ export default async function ChispasPage({
       .maybeSingle();
     if (requestedRow) rows = [requestedRow as ChispaRow, ...rows];
   } else if (requestedVideoId) {
+    const selectedItem = rows.find((item) => item.id === requestedVideoId)!;
     rows = [
-      rows.find((item) => item.id === requestedVideoId)!,
-      ...rows.filter((item) => item.id !== requestedVideoId),
+      selectedItem,
+      ...shuffleChispaRows(rows.filter((item) => item.id !== requestedVideoId)),
     ];
   }
 

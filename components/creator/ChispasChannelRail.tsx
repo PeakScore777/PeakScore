@@ -13,10 +13,17 @@ type ChispaCard = {
   thumbnailUrl: string | null;
 };
 
-export default function ChispasChannelRail({ creatorId }: { creatorId: string | null }) {
+export default function ChispasChannelRail({
+  creatorId,
+  mode = "channel",
+}: {
+  creatorId: string | null;
+  mode?: "channel" | "explorer";
+}) {
   const [items, setItems] = useState<ChispaCard[]>([]);
   const [loadedCreatorId, setLoadedCreatorId] = useState<string | null>(null);
-  const loading = Boolean(creatorId && loadedCreatorId !== creatorId);
+  const scopeKey = mode === "explorer" ? "explorer" : creatorId;
+  const loading = Boolean(scopeKey && loadedCreatorId !== scopeKey);
   const viewportRef = useRef<HTMLDivElement>(null);
   const [canGoBack, setCanGoBack] = useState(false);
   const [canGoForward, setCanGoForward] = useState(false);
@@ -29,14 +36,13 @@ export default function ChispasChannelRail({ creatorId }: { creatorId: string | 
   }, []);
 
   useEffect(() => {
-    if (!creatorId) return;
+    if (!scopeKey) return;
     let cancelled = false;
     void (async () => {
       try {
-        const { data, error } = await supabase
+        let contentQuery = supabase
           .from("creator_contents")
-          .select("id,title,subject")
-          .eq("owner_id", creatorId)
+          .select("id,title,subject,owner_id")
           .eq("is_short", true)
           .eq("content_type", "course")
           .eq("publication_status", "published")
@@ -44,24 +50,27 @@ export default function ChispasChannelRail({ creatorId }: { creatorId: string | 
           .eq("visibility", "public")
           .order("published_at", { ascending: false })
           .limit(12);
+        if (mode === "channel" && creatorId) contentQuery = contentQuery.eq("owner_id", creatorId);
+        const { data, error } = await contentQuery;
         if (error) throw error;
         const rows = data ?? [];
         if (!rows.length) {
           if (!cancelled) {
             setItems([]);
-            setLoadedCreatorId(creatorId);
+            setLoadedCreatorId(scopeKey);
           }
           return;
         }
         const ids = rows.map((row) => row.id);
-        const { data: assets, error: assetError } = await supabase
+        let assetsQuery = supabase
           .from("creator_content_assets")
-          .select("content_id,object_path")
-          .eq("owner_id", creatorId)
+          .select("content_id,object_path,owner_id")
           .eq("asset_type", "thumbnail")
           .eq("upload_status", "uploaded")
           .in("content_id", ids)
           .order("created_at", { ascending: false });
+        if (mode === "channel" && creatorId) assetsQuery = assetsQuery.eq("owner_id", creatorId);
+        const { data: assets, error: assetError } = await assetsQuery;
         if (assetError) throw assetError;
         const pathById = new Map<string, string>();
         for (const asset of assets ?? []) {
@@ -83,17 +92,17 @@ export default function ChispasChannelRail({ creatorId }: { creatorId: string | 
           subject: row.subject,
           thumbnailUrl: pathById.has(row.id) ? urlByPath.get(pathById.get(row.id)!) ?? null : null,
         })));
-        setLoadedCreatorId(creatorId);
+        setLoadedCreatorId(scopeKey);
       } catch (error) {
         if (!cancelled) {
           console.warn("[ChispasChannelRail] Could not load channel short videos.", error);
           setItems([]);
-          setLoadedCreatorId(creatorId);
+          setLoadedCreatorId(scopeKey);
         }
       }
     })();
     return () => { cancelled = true; };
-  }, [creatorId]);
+  }, [creatorId, mode, scopeKey]);
 
   useEffect(() => {
     const viewport = viewportRef.current;
@@ -113,7 +122,8 @@ export default function ChispasChannelRail({ creatorId }: { creatorId: string | 
     viewport.scrollBy({ left: direction * viewport.clientWidth, behavior: "smooth" });
   };
 
-  if (!creatorId || loading || items.length === 0) return null;
+  if (!scopeKey || loading || items.length === 0) return null;
+  const returnTo = mode === "explorer" ? "/aprender" : "/canal/" + creatorId;
 
   return (
     <section aria-label="Chispas" className="space-y-3">
@@ -131,7 +141,7 @@ export default function ChispasChannelRail({ creatorId }: { creatorId: string | 
           {items.map((item) => (
             <Link
               key={item.id}
-              href={"/chispas?video=" + encodeURIComponent(item.id) + "&returnTo=" + encodeURIComponent("/canal/" + creatorId)}
+              href={"/chispas?video=" + encodeURIComponent(item.id) + "&returnTo=" + encodeURIComponent(returnTo)}
               className="group relative aspect-[9/16] w-[calc((100%_-_12px)_/_2)] shrink-0 snap-start overflow-hidden rounded-xl border border-white/10 bg-[#151515] outline-none sm:w-[calc((100%_-_24px)_/_3)] lg:w-[calc((100%_-_36px)_/_4)] xl:w-[calc((100%_-_48px)_/_5)]"
             >
               {item.thumbnailUrl ? (

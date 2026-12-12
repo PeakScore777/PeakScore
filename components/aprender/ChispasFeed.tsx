@@ -575,19 +575,13 @@ export default function ChispasFeed({
     () => new Map(orderedItems.map((item) => [item.id, item.views])),
   );
   const progressBarRefs = useRef<Map<string, HTMLDivElement>>(new Map());
-  const progressBarRefCallbacks = useRef<Map<string, (element: HTMLDivElement | null) => void>>(new Map());
   const progressUpdateAtRef = useRef<Map<string, number>>(new Map());
-  const getProgressBarRef = useCallback((id: string) => {
-    let callback = progressBarRefCallbacks.current.get(id);
-    if (!callback) {
-      callback = (element) => {
-        if (element) progressBarRefs.current.set(id, element);
-        else progressBarRefs.current.delete(id);
-      };
-      progressBarRefCallbacks.current.set(id, callback);
+  const getProgressBarRef = useCallback((id: string) => (
+    (element: HTMLDivElement | null) => {
+      if (element) progressBarRefs.current.set(id, element);
+      else progressBarRefs.current.delete(id);
     }
-    return callback;
-  }, []);
+  ), []);
 
   useEffect(() => () => {
     if (followBurstTimerRef.current) window.clearTimeout(followBurstTimerRef.current);

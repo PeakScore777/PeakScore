@@ -3,7 +3,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ChevronRight, MoreHorizontal, Play } from "lucide-react";
+import { ChevronRight, MoreHorizontal, Play, Plus } from "lucide-react";
 import { supabase } from "@/lib/supabase/browser";
 
 type ChispaCard = {
@@ -97,7 +97,7 @@ export default function ChispasChannelRail({
           .eq("access_type", "free")
           .eq("visibility", "public")
           .order("published_at", { ascending: false })
-          .limit(12);
+          .limit(mode === "explorer" ? 4 : 12);
         if (mode === "channel" && creatorId) contentQuery = contentQuery.eq("owner_id", creatorId);
         const { data, error } = await contentQuery;
         if (error) throw error;
@@ -253,9 +253,34 @@ export default function ChispasChannelRail({
         <>
           {mode === "explorer" && (
             <div className="grid grid-cols-2 gap-[3px] sm:hidden">
-              {items.map((item) => (
-                <ChispaThumbnailCard key={item.id} item={item} returnTo={returnTo} mobile/>
-              ))}
+              {Array.from({ length: 4 }, (_, index) => {
+                const item = items[index];
+                if (item) {
+                  return (
+                    <ChispaThumbnailCard
+                      key={item.id}
+                      item={item}
+                      returnTo={returnTo}
+                      mobile
+                    />
+                  );
+                }
+
+                return (
+                  <div
+                    key={"chispa-slot-" + index}
+                    aria-label="Espacio disponible para una próxima Chispa"
+                    className="relative flex aspect-[2/3] w-full flex-col items-center justify-center gap-3 overflow-hidden bg-[#171717] text-white/45"
+                  >
+                    <span className="flex size-11 items-center justify-center rounded-full border border-dashed border-white/20">
+                      <Plus className="size-5" strokeWidth={1.8} />
+                    </span>
+                    <span className="px-3 text-center text-[11px] font-semibold tracking-wide text-white/45">
+                      Próxima Chispa
+                    </span>
+                  </div>
+                );
+              })}
             </div>
           )}
           <div className={mode === "explorer" ? "relative hidden sm:block" : "relative"}>

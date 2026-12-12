@@ -24,6 +24,8 @@ const videoAuditEvidenceMigration = read("../supabase/migrations/20261211192145_
 const realtimeMetricsMigration = read("../supabase/migrations/20261211233000_creator_realtime_metrics_and_comment_event_split.sql");
 const chispasViewMigration = read("../supabase/migrations/20261212161041_creator_chispas_verified_views_owner_and_loop_progress.sql");
 const chispasHeartbeatMigration = read("../supabase/migrations/20261212161256_creator_chispas_fast_initial_view_heartbeat.sql");
+const chispasRepeatViewsMigration = read("../supabase/migrations/20261212170027_creator_chispas_count_every_verified_loop_realtime.sql");
+const chispasViewDayMigration = read("../supabase/migrations/20261212170108_creator_chispas_restore_view_day_value_without_dedupe.sql");
 const explorer = read("../app/explorador/[id]/page.tsx");
 const publishedExplorerContent = read("../components/aprender/PublishedCreatorContent.tsx");
 
@@ -665,8 +667,26 @@ test("Chispas acumula tiempo real a través de los bucles y cuenta reproduccione
   assert.match(feed, /playbackDelta \+= video\.duration/);
   assert.match(chispasViewMigration, /c\.is_short/);
   assert.match(chispasViewMigration, /v_owner = v_user and not coalesce\(v_is_short, false\)/);
-  assert.match(chispasViewMigration, /then 3 else 30 end/);
+  assert.match(chispasRepeatViewsMigration, /then 1 else 30 end/);
   assert.match(chispasViewMigration, /creator_heartbeat_content_view_session/);
-  assert.match(chispasHeartbeatMigration, /then 2 else 8 end/);
-  assert.match(feed, /Date\.now\(\) - lastHeartbeat < 3500/);
+  assert.match(chispasRepeatViewsMigration, /then 0\.75 else 8 end/);
+  assert.match(chispasRepeatViewsMigration, /drop index if exists public\\.creator_content_views_content_viewer_day_uidx/);
+  assert.match(chispasRepeatViewsMigration, /v_recent_sessions >= 1200/);
+  assert.match(chispasViewDayMigration, /v_today := \\(v_now at time zone/);
+  assert.match(feed, /if \\(loopWrapped\\)[\\s\\S]*?viewSessionUnavailableRef\\.current\\.delete\\(item\\.id\\)[\\s\\S]*?void startViewSession\\(item\\)/);
+  assert.match(feed, /Date\.now\(\) - lastHeartbeat < 1000/);
+});
+
+
+test("cada repetición válida de una Chispa crea una vista nueva y actualiza el contador en tiempo real", () => {
+  assert.match(feed, /view_count_updated/);
+  assert.match(feed, /let refreshAgain = false/);
+  assert.match(feed, /if \\(refreshAgain && !disposed\\)/);
+  assert.match(feed, /setViewCounts\\(\\(current\\) =>/);
+  assert.match(chispasRepeatViewsMigration, /Every verified playback cycle can create its own view/);
+  assert.match(chispasRepeatViewsMigration, /drop index if exists public\\.creator_content_views_content_viewer_day_uidx/);
+  assert.match(chispasRepeatViewsMigration, /v_recent_sessions >= 1200/);
+  assert.match(chispasRepeatViewsMigration, /on conflict \\(content_id, viewer_id, view_day\\) do nothing/);
+  assert.match(chispasRepeatViewsMigration, /then 1 else 30 end/);
+  assert.match(chispasViewDayMigration, /view_day/);
 });

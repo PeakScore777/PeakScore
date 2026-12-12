@@ -968,7 +968,7 @@ export default function CreatorContentComments({
                             className={"creator-comment-reaction-button inline-flex h-8 items-center gap-1 rounded-full px-2 text-[11px] font-semibold " + (likeActive ? "text-[#111] font-extrabold" : "text-[#666]")}
                           >
                             <span className="creator-comment-reaction-icon">
-                              <ThumbsUp className={"h-4 w-4 transition-[fill,stroke] duration-75 " + (likeActive ? "fill-[#111111] stroke-[#111111]" : "fill-transparent stroke-[#666666]")} strokeWidth={1.8} />
+                              <ThumbsUp className={"h-4 w-4 transition-none " + (likeActive ? "fill-[#111111] stroke-[#111111]" : "fill-transparent stroke-[#666666]")} strokeWidth={1.8} />
                             </span>
                             <span key={"edit-comment-like-count-" + stats.likes} className="tabular-nums">{stats.likes}</span>
                           </button>
@@ -980,7 +980,7 @@ export default function CreatorContentComments({
                             className={"creator-comment-reaction-button inline-flex h-8 items-center gap-1 rounded-full px-2 text-[11px] font-semibold " + (dislikeActive ? "text-[#111] font-extrabold" : "text-[#666]")}
                           >
                             <span className="creator-comment-reaction-icon">
-                              <ThumbsDown className={"h-4 w-4 transition-[fill,stroke] duration-75 " + (dislikeActive ? "fill-[#111111] stroke-[#111111]" : "fill-transparent stroke-[#666666]")} strokeWidth={1.8} />
+                              <ThumbsDown className={"h-4 w-4 transition-none " + (dislikeActive ? "fill-[#111111] stroke-[#111111]" : "fill-transparent stroke-[#666666]")} strokeWidth={1.8} />
                             </span>
                             <span key={"edit-comment-dislike-count-" + stats.dislikes} className="tabular-nums">{stats.dislikes}</span>
                           </button>
@@ -1044,7 +1044,7 @@ export default function CreatorContentComments({
                       className="relative -top-[3px] inline-flex h-7 shrink-0 items-center gap-1 bg-transparent px-0 text-[11px] text-white/65"
                     >
                       <span className="inline-flex">
-                        <Heart className={"size-[17px] transition-colors " + (likeActive ? "fill-[#ff4f79] stroke-[#ff4f79]" : "fill-transparent stroke-white/65")} strokeWidth={1.8} />
+                        <Heart className={"size-[17px] " + (likeActive ? "fill-[#ff4f79] stroke-[#ff4f79]" : "fill-transparent stroke-white/65")} strokeWidth={1.8} />
                       </span>
                       <span className="tabular-nums">{stats.likes}</span>
                     </button>
@@ -1057,7 +1057,7 @@ export default function CreatorContentComments({
                                       className={"creator-comment-reaction-button inline-flex h-8 items-center gap-1.5 rounded-full px-2.5 text-[11px] font-semibold " + (likeActive ? "text-[#111] font-extrabold" : "text-[#666]")}>
                                       <span className="creator-comment-reaction-icon">
                                         <ThumbsUp
-                                          className={"h-4 w-4 transition-[fill,stroke] duration-75 " +
+                                          className={"h-4 w-4 transition-none " +
                                             (likeActive ? "fill-[#111111] stroke-[#111111]" : "fill-transparent stroke-[#666666]")}
                                           strokeWidth={1.8}
                                         />
@@ -1069,7 +1069,7 @@ export default function CreatorContentComments({
                                       className={"creator-comment-reaction-button inline-flex h-8 items-center gap-1.5 rounded-full px-2.5 text-[11px] font-semibold " + (dislikeActive ? "text-[#111] font-extrabold" : "text-[#666]")}>
                                       <span className="creator-comment-reaction-icon">
                                         <ThumbsDown
-                                          className={"h-4 w-4 transition-[fill,stroke] duration-75 " +
+                                          className={"h-4 w-4 transition-none " +
                                             (dislikeActive ? "fill-[#111111] stroke-[#111111]" : "fill-transparent stroke-[#666666]")}
                                           strokeWidth={1.8}
                                         />
@@ -1896,6 +1896,19 @@ export default function CreatorContentComments({
         }
         .creator-comment-options-menu .creator-comment-menu-item svg { transition: transform .18s ease; }
         .creator-comment-options-menu .creator-comment-menu-item:hover svg { transform: rotate(-5deg) scale(1.12); }
+        .creator-comments-panel-dark .creator-comment-options-menu .creator-comment-menu-item:hover,
+        .creator-comments-panel-dark .creator-comment-options-menu .creator-comment-menu-item:focus-visible {
+          transform: translateX(3px) !important;
+        }
+        .creator-comments-panel-dark .creator-comment-options-menu .creator-comment-menu-item:active {
+          transform: translateX(1px) scale(.98) !important;
+        }
+        .creator-comments-panel-dark .creator-comment-options-menu .creator-comment-menu-item svg {
+          transition: transform .18s ease;
+        }
+        .creator-comments-panel-dark .creator-comment-options-menu .creator-comment-menu-item:hover svg {
+          transform: rotate(-5deg) scale(1.12);
+        }
         .creator-comments-panel-dark .creator-comment-options-menu .creator-comment-delete-option {
           color: #ff9aa2 !important;
           -webkit-text-fill-color: #ff9aa2 !important;

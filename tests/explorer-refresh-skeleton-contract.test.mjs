@@ -100,22 +100,18 @@ test("el título, canal, acciones y descripción tienen placeholders en su posic
   assert.match(loading, /h-3 w-\[94%\]/);
 });
 
-test("la columna derecha reserva Chispas verticales y siete recomendaciones anchas", () => {
+test("la página normal solo reserva siete recomendaciones de videos, sin Chispas", () => {
   assert.match(loading, /grid-cols-\[minmax\(0,1fr\)_430px\]/);
   assert.match(page, /xl:grid-cols-\[minmax\(0,1fr\)_430px\]/);
   assert.match(loading, /aria-label="Cargando vídeos recomendados"/);
-  assert.match(loading, /aria-label="Cargando Chispas relacionadas"/);
-  assert.match(page, /flex snap-x snap-mandatory gap-2\.5 overflow-x-auto/);
-  assert.match(page, /w-\[calc\(\(100%_-_20px\)_\/_3\)\] shrink-0 snap-start/);
-  assert.match(loading, /aspect-\[2\/3\]/);
-  assert.match(page, /aspect-\[2\/3\]/);
-  assert.match(loading, /Array\.from\(\{ length: 3 \}\)/);
+  assert.match(loading, /aria-label="Cargando más vídeos del Explorador"/);
   assert.match(loading, /Array\.from\(\{ length: 7 \}\)/);
   assert.match(loading, /w-\[142px\]/);
+  assert.match(page, /recommendations\.map\(\(item\) =>/);
   assert.match(page, /w-\[142px\]/);
-  assert.match(page, /Chispas relacionadas/);
-  assert.doesNotMatch(page, /Más vídeos del Explorador|<h2 className="text-base font-black">Chispas<\/h2>/);
-  assert.match(watchPageRoute, /get_creator_chispas_engagement/);
+  assert.doesNotMatch(loading, /Chispas/i);
+  assert.doesNotMatch(page, /Chispas/i);
+  assert.doesNotMatch(watchPageRoute, /chispasRows|chispasRecommendations|get_creator_chispas_engagement/i);
 });
 
 test("el fallback mantiene la geometría responsive del explorador sin desplazar sus columnas", () => {
@@ -134,10 +130,11 @@ test("los videos normales se presentan en móvil como feed de YouTube con miniat
   assert.match(learningCatalog, /creatorHandle/);
   assert.match(learningCatalog, /formatExplorerViewCount\(item\.viewCount\)/);
   assert.match(learningCatalog, /formatExplorerRelativeDate\(item\.published_at\)/);
-  assert.match(learningCatalog, /<ThumbsUp/);
-  assert.match(learningCatalog, /<MessageCircle/);
-  assert.match(learningCatalog, /<Bookmark/);
-  assert.match(learningCatalog, /<MoreHorizontal/);
+  assert.match(learningCatalog, /<CreatorContentActions/);
+  assert.match(learningCatalog, /initialCommentCount=\{item\.commentCount\}/);
+  assert.match(learningCatalog, /initialSaved=\{item\.initialSaved\}/);
+  assert.match(learningCatalog, /compact/);
+  assert.match(learningCatalog, /get_creator_explorer_card_interactions/);
   assert.match(explorerMetadataMigration, /get_creator_explorer_card_metadata/);
   assert.match(explorerMetadataMigration, /creator_content_views/);
   assert.match(explorerMetadataMigration, /community_member_profiles/);

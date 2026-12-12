@@ -4,7 +4,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { BookOpen, FileText, GraduationCap, Maximize2, MoreVertical, Play, Video, Volume2, X } from "lucide-react";
+import { FileText, GraduationCap, Maximize2, MoreVertical, Play, Volume2, X } from "lucide-react";
 import { supabase } from "@/lib/supabase/browser";
 
 type PremiumRecommendation = {
@@ -496,25 +496,47 @@ export default function PremiumCreatorContentGate({
         }
         .ps-premium-offer-card-feature-grid {
           display: grid;
-          grid-template-columns: 1fr 1fr;
-          gap: 1em;
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+          column-gap: .9em;
+          row-gap: 1.05em;
           margin-bottom: 1.2em;
         }
         .ps-premium-offer-card-feature-item {
           display: flex;
           min-width: 0;
           align-items: center;
+          justify-content: flex-start;
           gap: .6em;
           transition: transform .2s ease;
         }
         .ps-premium-offer-card-feature-item:hover {
           transform: translateX(.2em);
         }
-        .ps-premium-offer-card-feature-icon {
-          width: 1.4em;
-          height: 1.4em;
+        .ps-premium-offer-card-feature-art {
+          width: 3em;
+          height: 3em;
           display: flex;
-          flex: 0 0 auto;
+          flex: 0 0 3em;
+          align-items: center;
+          justify-content: center;
+          overflow: hidden;
+        }
+        .ps-premium-offer-card-feature-art img {
+          display: block;
+          width: 100%;
+          height: 100%;
+          object-fit: contain;
+          filter: drop-shadow(0 2px 2px rgba(0, 0, 0, .18));
+          transition: transform .2s ease;
+        }
+        .ps-premium-offer-card-feature-item:hover .ps-premium-offer-card-feature-art img {
+          transform: translateY(-2px) scale(1.06);
+        }
+        .ps-premium-offer-card-feature-icon {
+          width: 2.05em;
+          height: 2.05em;
+          display: flex;
+          flex: 0 0 2.05em;
           align-items: center;
           justify-content: center;
           background: var(--ps-offer-secondary);
@@ -528,15 +550,16 @@ export default function PremiumCreatorContentGate({
           transform: rotate(-5deg);
         }
         .ps-premium-offer-card-feature-icon svg {
-          width: 1em;
-          height: 1em;
+          width: 1.15em;
+          height: 1.15em;
           color: var(--ps-offer-bg);
           stroke-width: 2.2;
         }
         .ps-premium-offer-card-feature-text {
           min-width: 0;
-          overflow-wrap: anywhere;
-          font-size: .85em;
+          overflow-wrap: normal;
+          word-break: normal;
+          font-size: .82em;
           font-weight: 650;
           color: var(--ps-offer-text);
           line-height: 1.35;
@@ -931,13 +954,19 @@ export default function PremiumCreatorContentGate({
 
               <div className="ps-premium-offer-card-body">
                 <p className="ps-premium-offer-card-description">
-                  Desbloquea las clases y recursos exclusivos que {creatorName} ha publicado en este canal.
+                  Desbloquea las clases y recursos exclusivos publicados en este canal.
                 </p>
 
                 <div className="ps-premium-offer-card-feature-grid">
                   <div className="ps-premium-offer-card-feature-item">
-                    <div className="ps-premium-offer-card-feature-icon">
-                      <Video aria-hidden="true" />
+                    <div className="ps-premium-offer-card-feature-art">
+                      <Image
+                        src="/images/creator/premium-video-peakscore.webp"
+                        alt=""
+                        width={48}
+                        height={48}
+                        unoptimized
+                      />
                     </div>
                     <span className="ps-premium-offer-card-feature-text">
                       Videos y clases ({formatCount(currentPremiumVideoCount)})
@@ -945,8 +974,14 @@ export default function PremiumCreatorContentGate({
                   </div>
 
                   <div className="ps-premium-offer-card-feature-item">
-                    <div className="ps-premium-offer-card-feature-icon">
-                      <FileText aria-hidden="true" />
+                    <div className="ps-premium-offer-card-feature-art">
+                      <Image
+                        src="/images/creator/premium-material-document.webp"
+                        alt=""
+                        width={48}
+                        height={48}
+                        unoptimized
+                      />
                     </div>
                     <span className="ps-premium-offer-card-feature-text">
                       Materiales ({formatCount(currentPremiumMaterialCount)})
@@ -954,8 +989,14 @@ export default function PremiumCreatorContentGate({
                   </div>
 
                   <div className="ps-premium-offer-card-feature-item">
-                    <div className="ps-premium-offer-card-feature-icon">
-                      <BookOpen aria-hidden="true" />
+                    <div className="ps-premium-offer-card-feature-art">
+                      <Image
+                        src="/images/illustrations/books-stack.webp"
+                        alt=""
+                        width={48}
+                        height={48}
+                        unoptimized
+                      />
                     </div>
                     <span className="ps-premium-offer-card-feature-text" title={currentPremiumSubjects.length ? currentPremiumSubjects.join(", ") : subject}>
                       Materias: {currentPremiumSubjects.length ? currentPremiumSubjects.join(", ") : subject}
@@ -967,7 +1008,7 @@ export default function PremiumCreatorContentGate({
                       <GraduationCap aria-hidden="true" />
                     </div>
                     <span className="ps-premium-offer-card-feature-text" title={creatorName}>
-                      Publicado por {creatorName}
+                      Canal del profesor
                     </span>
                   </div>
                 </div>

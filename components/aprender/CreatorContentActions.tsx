@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
+import { AnimatePresence, motion, useDragControls, useReducedMotion } from "framer-motion";
 import { Bookmark, BookmarkCheck, MessageCircle, ThumbsDown, ThumbsUp, UserPlus, UserRoundCheck, X } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
@@ -116,6 +116,7 @@ export default function CreatorContentActions({
   const [saveBusy, setSaveBusy] = useState(false);
   const [commentsOpen, setCommentsOpen] = useState(false);
   const [commentsExpanded, setCommentsExpanded] = useState(false);
+  const commentsDragControls = useDragControls();
   const [likeAnimationKey, setLikeAnimationKey] = useState(0);
   const [dislikeAnimationKey, setDislikeAnimationKey] = useState(0);
   const [following, setFollowing] = useState(initialFollowing);
@@ -690,24 +691,27 @@ export default function CreatorContentActions({
               animate={{ y: 0, opacity: 1 }}
               exit={{ y: "100%", opacity: 0.96 }}
               transition={{ type: "spring", stiffness: 330, damping: 34 }}
+              drag="y"
+              dragControls={commentsDragControls}
+              dragListener={false}
+              dragConstraints={{ top: 0, bottom: 0 }}
+              dragElastic={0.12}
+              dragMomentum={false}
+              onDragEnd={(_, info) => {
+                if (info.offset.y < -36) setCommentsExpanded(true);
+                if (info.offset.y > 55) {
+                  if (commentsExpanded) setCommentsExpanded(false);
+                  else setCommentsOpen(false);
+                }
+              }}
               className={"flex w-full max-w-[760px] flex-col overflow-hidden rounded-t-[22px] border border-white/10 bg-[#101010] text-white shadow-[0_-12px_60px_rgba(0,0,0,.45)] transition-[height] duration-300 ease-out sm:rounded-[22px] " + (commentsExpanded ? "h-[min(84dvh,1280px)]" : "h-[min(58dvh,780px)] sm:h-[min(84dvh,780px)]")}
             >
               <div className="flex shrink-0 flex-col border-b border-white/10 px-5 pb-3">
-                <motion.div
+                <div
                   role="button"
                   tabIndex={0}
-                  aria-label={commentsExpanded ? "Reducir comentarios" : "Ampliar comentarios"}
-                  drag="y"
-                  dragConstraints={{ top: -140, bottom: 140 }}
-                  dragElastic={0.08}
-                  onTap={() => setCommentsExpanded((current) => !current)}
-                  onDragEnd={(_, info) => {
-                    if (info.offset.y < -36) setCommentsExpanded(true);
-                    if (info.offset.y > 55) {
-                      if (commentsExpanded) setCommentsExpanded(false);
-                      else setCommentsOpen(false);
-                    }
-                  }}
+                  aria-label="Mantén pulsado y desliza para mover los comentarios"
+                  onPointerDown={(event) => commentsDragControls.start(event)}
                   onKeyDown={(event) => {
                     if (event.key === "Enter" || event.key === " ") {
                       event.preventDefault();
@@ -717,8 +721,8 @@ export default function CreatorContentActions({
                   }}
                   className="mx-auto mt-2.5 flex h-4 w-12 shrink-0 touch-none cursor-grab items-center justify-center rounded-full active:cursor-grabbing sm:hidden"
                 >
-                  <span className="h-1 w-12 rounded-full bg-white/25" />
-                </motion.div>
+                  <span className="pointer-events-none h-1 w-12 rounded-full bg-white/25" />
+                </div>
                 <div className="flex h-[64px] items-center justify-between gap-3">
                   <div className="flex min-w-0 items-baseline gap-3">
                     <h2 className="text-[20px] font-bold tracking-tight">Comentarios</h2>

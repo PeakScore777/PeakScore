@@ -618,86 +618,148 @@ export function LearningExplorerSection() {
 
   return (
     <section className="mt-1 sm:mt-2" aria-labelledby="learning-explorer-title">
-      <h2
-        id="learning-explorer-title"
-        className="flex scroll-mt-24 items-center gap-4 text-[2rem] font-black leading-none tracking-[-0.04em] text-[#263329] sm:text-[2.25rem]"
-      >
-        <Image
-          src="/images/illustrations/books-stack.webp"
-          alt=""
-          width={64}
-          height={64}
-          sizes="(min-width: 640px) 64px, 56px"
-          className="h-14 w-14 shrink-0 object-contain sm:h-16 sm:w-16"
-        />
-        <span className="-ml-2">Explorador</span>
-      </h2>
+      <div className="px-4 sm:px-0">
+        <h2
+          id="learning-explorer-title"
+          className="flex scroll-mt-24 items-center gap-4 text-[2rem] font-black leading-none tracking-[-0.04em] text-[#263329] max-sm:text-white sm:text-[2.25rem]"
+        >
+          <Image
+            src="/images/illustrations/books-stack.webp"
+            alt=""
+            width={64}
+            height={64}
+            sizes="(min-width: 640px) 64px, 56px"
+            className="h-14 w-14 shrink-0 object-contain sm:h-16 sm:w-16"
+          />
+          <span className="-ml-2">Explorador</span>
+        </h2>
 
-      <div
-        className="mt-5 flex gap-2 overflow-x-auto pb-2 [scrollbar-color:#263d68_transparent] [scrollbar-width:thin]"
-        aria-label="Filtrar publicaciones por materia"
-      >
-        {EXPLORER_SUBJECTS.map((subject) => {
-          const selected = activeSubject === subject;
-          return (
-            <button
-              key={subject}
-              type="button"
-              aria-pressed={selected}
-              onClick={() => setActiveSubject(subject)}
-              className={`shrink-0 rounded-full border px-4 py-2 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#263d68] focus-visible:ring-offset-2 focus-visible:ring-offset-[#f7fbf5] ${
-                selected
-                  ? "border-[#263d68] bg-[#263d68] text-white"
-                  : "border-[#d7dfd6] bg-white text-[#263329] hover:border-[#9aa99b] hover:bg-[#edf4eb]"
-              }`}
-            >
-              {subject}
-            </button>
-          );
-        })}
+        <div
+          className="mt-5 flex gap-2 overflow-x-auto pb-2 [scrollbar-color:#263d68_transparent] [scrollbar-width:thin] max-sm:[scrollbar-color:#666_transparent]"
+          aria-label="Filtrar publicaciones por materia"
+        >
+          {EXPLORER_SUBJECTS.map((subject) => {
+            const selected = activeSubject === subject;
+            return (
+              <button
+                key={subject}
+                type="button"
+                aria-pressed={selected}
+                onClick={() => setActiveSubject(subject)}
+                className={`shrink-0 rounded-full border px-4 py-2 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#263d68] focus-visible:ring-offset-2 focus-visible:ring-offset-[#f7fbf5] max-sm:focus-visible:ring-offset-[#0f0f0f] ${
+                  selected
+                    ? "border-[#263d68] bg-[#263d68] text-white max-sm:border-white max-sm:bg-white max-sm:text-[#111111]"
+                    : "border-[#d7dfd6] bg-white text-[#263329] hover:border-[#9aa99b] hover:bg-[#edf4eb] max-sm:border-white/15 max-sm:bg-[#242424] max-sm:text-white max-sm:hover:bg-[#303030]"
+                }`}
+              >
+                {subject}
+              </button>
+            );
+          })}
+        </div>
       </div>
 
       {loading ? (
-        <div className="mt-5 grid gap-5 sm:grid-cols-2 xl:grid-cols-3" aria-live="polite" aria-busy="true">
-          {Array.from({ length: Math.max(1, loadingCardCount) }, (_, index) => (
-            <ExplorerThumbnailSkeleton key={activeSubject + "-loading-" + index} />
-          ))}
-        </div>
+        <>
+          <div className="mt-4 space-y-4 px-3 sm:hidden" aria-live="polite" aria-busy="true">
+            {Array.from({ length: Math.max(1, loadingCardCount) }, (_, index) => (
+              <ExplorerFeedSkeleton key={activeSubject + "-feed-loading-" + index} />
+            ))}
+          </div>
+          <div className="mt-5 hidden grid gap-5 sm:grid sm:grid-cols-2 xl:grid-cols-3" aria-live="polite" aria-busy="true">
+            {Array.from({ length: Math.max(1, loadingCardCount) }, (_, index) => (
+              <ExplorerThumbnailSkeleton key={activeSubject + "-loading-" + index} />
+            ))}
+          </div>
+        </>
       ) : loadError ? (
-        <p role="alert" className="mt-5 rounded-xl border border-[#f0d8d3] bg-white p-5 text-sm text-[#8b4138]">{loadError}</p>
+        <p role="alert" className="mx-4 mt-5 rounded-xl border border-[#f0d8d3] bg-white p-5 text-sm text-[#8b4138] max-sm:border-white/10 max-sm:bg-[#202020] max-sm:text-white/80 sm:mx-0">{loadError}</p>
       ) : items.length === 0 ? (
-        <p className="mt-5 rounded-xl border border-[#e0e8df] bg-white p-5 text-sm text-[#6f7c70]">
+        <p className="mx-4 mt-5 rounded-xl border border-[#e0e8df] bg-white p-5 text-sm text-[#6f7c70] max-sm:border-white/10 max-sm:bg-[#202020] max-sm:text-white/70 sm:mx-0">
           {activeSubject === "Todos"
             ? "Todavía no hay videos gratuitos publicados."
             : "Todavía no hay videos gratuitos para esta materia."}
         </p>
       ) : (
-        <div className="mt-5 grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
-          {items.map((item, index) => (
-            <Link
-              key={item.id}
-              href={`/explorador/${item.id}`}
-              className="group block min-w-0 overflow-hidden rounded-[24px] border border-[#dfe6df] bg-[#080808] shadow-[0_3px_12px_rgba(27,55,31,.04)] transition-[border-color,box-shadow] duration-300 hover:border-[#aebfaf] hover:shadow-[0_12px_28px_rgba(27,55,31,.16)] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#39a965]/20"
-            >
-              <ExplorerCardThumbnail
-                title={item.title}
-                subject={item.subject}
-                thumbnailUrl={item.thumbnailUrl}
-                fallbackVideoUrl={item.fallbackVideoUrl}
-                prioritize={index < 3}
-              />
-            </Link>
-          ))}
-        </div>
+        <>
+          <div className="mt-4 space-y-4 px-3 sm:hidden">
+            {items.map((item, index) => (
+              <Link
+                key={item.id}
+                href={`/explorador/${item.id}`}
+                className="group block min-w-0 overflow-hidden rounded-[18px] bg-[#202020] text-white shadow-[0_3px_14px_rgba(0,0,0,.18)] outline-none transition-colors hover:bg-[#252525] focus-visible:ring-2 focus-visible:ring-white/60"
+              >
+                <ExplorerCardThumbnail
+                  title={item.title}
+                  subject={item.subject}
+                  thumbnailUrl={item.thumbnailUrl}
+                  fallbackVideoUrl={item.fallbackVideoUrl}
+                  prioritize={index < 2}
+                  presentation="feed"
+                />
+                <div className="px-3.5 pb-3.5 pt-3">
+                  <h3 className="line-clamp-2 text-[16px] font-semibold leading-[1.35] tracking-[-0.01em] text-white">
+                    {item.title}
+                  </h3>
+                  <div className="mt-3 flex min-w-0 items-center gap-2.5">
+                    <Image
+                      src={item.creatorAvatarUrl}
+                      alt=""
+                      width={40}
+                      height={40}
+                      unoptimized
+                      className="size-10 shrink-0 rounded-full bg-[#343434] object-cover"
+                    />
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate text-[13px] font-medium text-white/75">
+                        {item.creatorHandle ? "@" + item.creatorHandle : item.creatorDisplayName}
+                      </span>
+                      <span className="mt-1 flex min-w-0 items-center gap-1 text-[11px] text-white/55">
+                        <Play className="size-3 shrink-0" fill="currentColor" strokeWidth={0}/>
+                        <span className="truncate">{formatExplorerViewCount(item.viewCount)}</span>
+                        <span aria-hidden="true">·</span>
+                        <span className="shrink-0">{formatExplorerRelativeDate(item.published_at)}</span>
+                      </span>
+                    </span>
+                    <span aria-hidden="true" className="ml-1 inline-flex shrink-0 items-center gap-3.5 text-white/75">
+                      <ThumbsUp className="size-[21px]" strokeWidth={2}/>
+                      <MessageCircle className="size-[21px]" strokeWidth={2}/>
+                      <Bookmark className="size-[21px]" strokeWidth={2}/>
+                      <MoreHorizontal className="size-[21px]" strokeWidth={2}/>
+                    </span>
+                  </div>
+                </div>
+              </Link>
+            ))}
+          </div>
+
+          <div className="mt-5 hidden grid gap-5 sm:grid sm:grid-cols-2 xl:grid-cols-3">
+            {items.map((item, index) => (
+              <Link
+                key={item.id}
+                href={`/explorador/${item.id}`}
+                className="group block min-w-0 overflow-hidden rounded-[24px] border border-[#dfe6df] bg-[#080808] shadow-[0_3px_12px_rgba(27,55,31,.04)] transition-[border-color,box-shadow] duration-300 hover:border-[#aebfaf] hover:shadow-[0_12px_28px_rgba(27,55,31,.16)] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#39a965]/20"
+              >
+                <ExplorerCardThumbnail
+                  title={item.title}
+                  subject={item.subject}
+                  thumbnailUrl={item.thumbnailUrl}
+                  fallbackVideoUrl={item.fallbackVideoUrl}
+                  prioritize={index < 3}
+                />
+              </Link>
+            ))}
+          </div>
+        </>
       )}
 
       {hasMore && !loading && (
-        <div className="mt-8 flex justify-center">
+        <div className="mt-8 flex justify-center px-4 sm:px-0">
           <button
             type="button"
             onClick={() => void loadMoreContents()}
             disabled={loadingMore}
-            className="inline-flex min-h-11 items-center justify-center rounded-full border border-[#d7dfd6] bg-white px-7 text-sm font-bold text-[#263329] transition-colors hover:border-[#a7b8a8] hover:bg-[#edf4eb] disabled:cursor-wait disabled:opacity-60"
+            className="inline-flex min-h-11 items-center justify-center rounded-full border border-[#d7dfd6] bg-white px-7 text-sm font-bold text-[#263329] transition-colors hover:border-[#a7b8a8] hover:bg-[#edf4eb] disabled:cursor-wait disabled:opacity-60 max-sm:border-white/15 max-sm:bg-[#242424] max-sm:text-white max-sm:hover:bg-[#303030]"
           >
             {loadingMore ? "Cargando..." : "Cargar más"}
           </button>

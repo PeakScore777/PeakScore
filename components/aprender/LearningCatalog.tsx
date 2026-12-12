@@ -578,11 +578,11 @@ export function LearningExplorerSection() {
 
       const shuffledCards = shuffleExplorerItems(await attachExplorerCardMetadata(await resolveExplorerCards(rows)));
       const cards = shuffledCards.slice(0, EXPLORER_PAGE_SIZE);
-      overflowCardsRef.current = shuffledCards.slice(EXPLORER_PAGE_SIZE);
-      nextOffsetRef.current = rows.length;
-      totalCountRef.current = count ?? rows.length;
 
       if (!cancelled && generation === requestGenerationRef.current) {
+        overflowCardsRef.current = shuffledCards.slice(EXPLORER_PAGE_SIZE);
+        nextOffsetRef.current = rows.length;
+        totalCountRef.current = count ?? rows.length;
         setItems(cards);
         setHasMore(overflowCardsRef.current.length > 0 || totalCountRef.current > nextOffsetRef.current);
         setLoading(false);

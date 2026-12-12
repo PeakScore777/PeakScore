@@ -626,3 +626,20 @@ test("la auditoría humana es posterior a la publicación y está restringida a 
   assert.match(route, /note\.length < 10/);
   assert.match(courseWizard, /derechos o permisos necesarios sobre este contenido, incluidos el video, la música, el audio/);
 });
+
+
+test("la ficha lateral de Chispas sube 6px y seguir queda encima de me gusta", () => {
+  const leftAsideStart = feed.indexOf('<aside className="hidden h-[70%]');
+  const leftAsideEnd = feed.indexOf("</aside>", leftAsideStart);
+  const rightAsideStart = feed.indexOf('<aside className="col-start-2 row-start-1');
+  const rightAsideEnd = feed.indexOf("</aside>", rightAsideStart);
+  assert.ok(leftAsideStart >= 0 && leftAsideEnd > leftAsideStart);
+  assert.ok(rightAsideStart >= 0 && rightAsideEnd > rightAsideStart);
+
+  const leftAside = feed.slice(leftAsideStart, leftAsideEnd);
+  const rightAside = feed.slice(rightAsideStart, rightAsideEnd);
+  assert.match(leftAside, /lg:translate-y-\\[232px\\]/);
+  assert.doesNotMatch(leftAside, /<ChispaFollowAction/);
+  assert.match(rightAside, /flex-col items-center justify-end gap-5/);
+  assert.match(rightAside, /!item\\.isOwnContent[\\s\\S]*?<ChispaFollowAction[\\s\\S]*?<ChispaHeartLike/);
+});

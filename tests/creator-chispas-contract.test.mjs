@@ -396,7 +396,7 @@ test("el Me gusta de Chispas reproduce la animación Uiverse completa y conserva
   assert.match(feed, /count=\{likeCount\}/);
   assert.match(globalCss, /animation: ps-chispa-heart-filled 1s/);
   assert.match(globalCss, /animation: ps-chispa-heart-celebrate \.5s/);
-  assert.match(globalCss, /@media \(max-width: 639px\) \{[\s\S]*?\.ps-chispa-heart-outline \{[\s\S]*?fill: none;[\s\S]*?stroke: #ffffff;/);
+  assert.match(globalCss, /\.ps-chispa-heart-outline \{[\s\S]*?fill: none;[\s\S]*?stroke: #ffffff;[\s\S]*?stroke-width: 2px;/);
   assert.match(feed, /strokeWidth=\{2\}/);
   assert.match(feed, /className="ps-chispa-heart-outline"[\s\S]*?strokeWidth=\{2\}/);
   assert.match(feed, /className="ps-chispa-heart-filled"[\s\S]*?strokeWidth=\{2\}/);
@@ -407,9 +407,9 @@ test("el Me gusta de Chispas reproduce la animación Uiverse completa y conserva
   assert.match(feed, /bottom-\\[17%\\] right-2 z-30[\\s\\S]*?translate-y-\\[40px\\]/);
   assert.match(feed, /size=\\{28\\}/);
   assert.doesNotMatch(feed, /<style jsx global>/);
-  assert.match(globalCss, /\\.ps-chispa-heart-outline,[\\s\\S]*?top: 0;[\\s\\S]*?margin: auto;/);
-  assert.match(globalCss, /\\.ps-chispa-sound-input[\\s\\S]*?width: 1px;[\\s\\S]*?height: 1px;/);
-  assert.match(globalCss, /\\.ps-chispa-save-container input[\\s\\S]*?appearance: none;/);
+  assert.match(globalCss, /\.ps-chispa-heart-outline,[\s\S]*?top: 0;[\s\S]*?margin: auto;/);
+  assert.match(globalCss, /\.ps-chispa-sound-input[\s\S]*?width: 1px;[\s\S]*?height: 1px;/);
+  assert.match(globalCss, /\.ps-chispa-save-container input[\s\S]*?appearance: none;/);
   assert.match(globalCss, /ps-chispa-heart-checkbox:checked ~ \.ps-chispa-heart-svg-container \.ps-chispa-heart-filled/);
   assert.match(feed, /bg-transparent text-white transition sm:bg-black\/55 sm:backdrop-blur sm:hover:bg-black\/80/);
   assert.match(feed, /expandedDescriptionIds/);

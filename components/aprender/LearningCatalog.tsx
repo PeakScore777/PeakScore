@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { supabase } from "@/lib/supabase/browser";
+import { ModularCubeLoader } from "@/components/loading-ui/modular-cube-loader";
 import ChispasChannelRail from "@/components/creator/ChispasChannelRail";
 
 export default function LearningCatalog() {

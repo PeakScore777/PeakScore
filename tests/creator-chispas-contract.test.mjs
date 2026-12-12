@@ -396,8 +396,8 @@ test("el Me gusta de Chispas reproduce la animación Uiverse completa y conserva
   assert.match(feed, /animation: ps-chispa-heart-filled 1s/);
   assert.match(feed, /animation: ps-chispa-heart-celebrate \.5s/);
   assert.match(feed, /@media \(max-width: 639px\) \{[\s\S]*?\.ps-chispa-heart-outline \{[\s\S]*?fill: none;[\s\S]*?stroke: #ffffff;/);
-  assert.match(feed, /stroke-width: 1\.25px;/);
-  assert.match(feed, /aria-label="Volver" className="absolute right-4 top-4 z-30 inline-flex size-9 items-center justify-center rounded-full border-0 bg-\[#151515\] text-white\/90 shadow-none ring-0 outline-none backdrop-blur-0/);
+  assert.match(feed, /strokeWidth=\{2\}/);\n  assert.match(feed, /className="ps-chispa-heart-outline"[\s\S]*?strokeWidth=\{2\}/);\n  assert.match(feed, /className="ps-chispa-heart-filled"[\s\S]*?strokeWidth=\{2\}/);\n  assert.doesNotMatch(feed, /stroke-width: 1\.25px/);
+  assert.match(feed, /aria-label="Volver" className="absolute right-4 top-4 z-30 inline-flex size-9 appearance-none items-center justify-center border-0 bg-transparent p-0 text-white\/90 shadow-none ring-0 outline-none backdrop-blur-0/);\n  assert.match(feed, /style=\{\{ boxShadow: "none", background: "transparent", borderRadius: 0/);\n  assert.doesNotMatch(feed, /aria-label="Volver"[^>]*bg-\[#151515\]|aria-label="Volver"[^>]*rounded-full/);
   assert.match(feed, /ps-chispa-heart-checkbox:checked ~ \.ps-chispa-heart-svg-container \.ps-chispa-heart-outline \{\s*display: none;/);
   assert.match(feed, /ps-chispa-heart-checkbox:checked ~ \.ps-chispa-heart-svg-container \.ps-chispa-heart-filled/);
   assert.match(feed, /bg-transparent text-white transition sm:bg-black\/55 sm:backdrop-blur sm:hover:bg-black\/80/);

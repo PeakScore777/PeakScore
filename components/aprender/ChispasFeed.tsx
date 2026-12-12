@@ -1724,7 +1724,7 @@ export default function ChispasFeed({
                         const progressBar = progressBarRefs.current.get(item.id);
                         if (progressBar) progressBar.style.transform = "scaleX(0)";
 
-                        if (!video.isConnected || !active || paused) return;
+                        if (!video.isConnected || !active || paused || activeIndexRef.current !== index) return;
                         video.currentTime = 0;
                         try {
                           await video.play();

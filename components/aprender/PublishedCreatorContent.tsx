@@ -442,13 +442,63 @@ function CreatorVideoPlayer({
     }
   }
 
-  function toggleFullscreen() {
+  useEffect(() => {
+    const syncMobileFullscreen = () => {
+      const active = document.fullscreenElement === containerRef.current;
+      const mobile = window.matchMedia("(max-width: 639px)").matches;
+      document.documentElement.classList.toggle("ps-video-mobile-fullscreen", active && mobile);
+
+      if (!active) {
+        try {
+          const orientation = screen.orientation as ScreenOrientation & { unlock?: () => void };
+          orientation.unlock?.();
+        } catch {
+          // Orientation locking is optional and browser-dependent.
+        }
+      }
+    };
+
+    document.addEventListener("fullscreenchange", syncMobileFullscreen);
+    return () => {
+      document.removeEventListener("fullscreenchange", syncMobileFullscreen);
+      document.documentElement.classList.remove("ps-video-mobile-fullscreen");
+      try {
+        const orientation = screen.orientation as ScreenOrientation & { unlock?: () => void };
+        orientation.unlock?.();
+      } catch {
+        // Ignore unsupported orientation APIs during unmount.
+      }
+    };
+  }, []);
+
+  async function toggleFullscreen() {
     const container = containerRef.current;
     if (!container) return;
+
     if (document.fullscreenElement === container) {
-      void document.exitFullscreen().catch(() => undefined);
-    } else {
-      void container.requestFullscreen().catch(() => undefined);
+      try {
+        await document.exitFullscreen();
+      } catch {
+        // The browser may reject exiting fullscreen after an OS-level gesture.
+      }
+      return;
+    }
+
+    try {
+      await container.requestFullscreen({ navigationUI: "hide" });
+      if (window.matchMedia("(max-width: 639px)").matches) {
+        try {
+          const orientation = screen.orientation as ScreenOrientation & {
+            lock?: (nextOrientation: "landscape") => Promise<void>;
+          };
+          await orientation.lock?.("landscape");
+        } catch {
+          // Some mobile browsers (notably iOS Safari) do not expose orientation lock.
+          // The video still enters fullscreen and uses the whole available viewport.
+        }
+      }
+    } catch {
+      // Fullscreen can be unavailable in embedded browsers or restricted contexts.
     }
   }
 
@@ -472,7 +522,7 @@ function CreatorVideoPlayer({
           onClick={() => { setMenuOpen((open) => !open); setSpeedMenuOpen(false); }}
           aria-label="Más opciones del vídeo"
           aria-expanded={menuOpen}
-          className={"flex size-8 items-center justify-center rounded-full transition-colors hover:bg-white/15 " + (placement === "top" ? "text-[#a6a6a6]" : "text-white")}
+          className={"flex size-8 items-center justify-center rounded-full transition-colors " + (placement === "top" ? "bg-[#707070]/80 text-white shadow-[0_1px_6px_rgba(0,0,0,.28)] hover:bg-[#858585]/90" : "text-white hover:bg-white/15")}
         >
           <MoreVertical className="size-[18px]" />
         </button>
@@ -518,7 +568,8 @@ function CreatorVideoPlayer({
   return (
     <div
       ref={containerRef}
-      className="group/player relative aspect-[16/10] w-full overflow-hidden bg-black sm:aspect-video"
+      data-ps-creator-video-player="true"
+      className="group/player relative aspect-[4/3] w-full overflow-hidden bg-black sm:aspect-video"
       onContextMenu={(event) => event.preventDefault()}
     >
       <video
@@ -579,7 +630,7 @@ function CreatorVideoPlayer({
         }}
         onPointerUp={handleVideoPointerUp}
         onClick={handleVideoClick}
-        className="absolute inset-0 h-full w-full bg-black object-contain" style={{ touchAction: "manipulation" }}
+        className="absolute inset-0 h-full w-full bg-black object-cover sm:object-contain" style={{ touchAction: "manipulation" }}
         aria-label="Reproductor de vídeo"
       />
 

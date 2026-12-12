@@ -555,11 +555,6 @@ export default function ChispasFeed({
   );
   const engagementRef = useRef(engagement);
   const reactionRevisionRef = useRef<Map<string, number>>(new Map());
-  const orderedItemsRef = useRef(orderedItems);
-  useEffect(() => {
-    orderedItemsRef.current = orderedItems;
-  }, [orderedItems]);
-  const updateReactionRef = useRef<(item: ChispaFeedItem) => void>(() => undefined);
   const [savedIds, setSavedIds] = useState<Set<string>>(
     () => new Set(orderedItems.filter((item) => item.saved).map((item) => item.id)),
   );
@@ -1175,14 +1170,6 @@ export default function ChispasFeed({
     await nextQueue;
   };
 
-  useEffect(() => {
-    updateReactionRef.current = (item) => { void updateReaction(item); };
-  }, [updateReaction]);
-
-  const getReactionHandler = useCallback((itemId: string) => () => {
-    const latestItem = orderedItemsRef.current.find((entry) => entry.id === itemId);
-    if (latestItem) updateReactionRef.current(latestItem);
-  }, []);
 
   const toggleSave = async (item: ChispaFeedItem) => {
     const hadSaved = savedIds.has(item.id);
@@ -1848,7 +1835,7 @@ export default function ChispasFeed({
                   <ChispaHeartLike
                     checked={stats.reaction === "like"}
                     count={likeCount}
-                    onChange={getReactionHandler(item.id)}
+                    onChange={() => { void updateReaction(item); }}
                   />
                   <ChispaActionTooltip label="Comentarios">
                     <motion.button type="button" onClick={() => { setCommentPanelCount(commentCount); setCommentAnimationKey((key) => key + 1); setCommentsOpen(true); }} aria-label="Abrir comentarios" whileHover={{ scale: 1.08 }} whileTap={{ scale: 0.88 }} className="flex flex-col items-center gap-1 text-white">

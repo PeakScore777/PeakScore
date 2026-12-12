@@ -53,7 +53,7 @@ function AnimatedNumber({ value, className = "" }: AnimatedNumberProps) {
   if (reducedMotion) {
     return (
       <span
-        className={"tabular-nums " + className}
+        className={"relative top-[2px] tabular-nums " + className}
         aria-label={formatted}
         aria-live="polite"
         aria-atomic="true"
@@ -76,7 +76,7 @@ function AnimatedNumber({ value, className = "" }: AnimatedNumberProps) {
 
   return (
     <span
-      className={"tabular-nums " + className}
+      className={"relative top-[2px] tabular-nums " + className}
       aria-label={frame.current}
       aria-live="polite"
       aria-atomic="true"

@@ -402,11 +402,26 @@ test("los likes rápidos leen el estado optimista más reciente y no pisan clics
   assert.match(feed, /const reactionRevisionAtRequest = reactionRevisionRef\.current\.get\(activeContentId\)/);
 });
 
+test("el corazón de cada Chispa está memoizado y conserva un callback estable por video", () => {
+  assert.match(feed, /const ChispaHeartLike = memo\(function ChispaHeartLike/);
+  assert.match(feed, /reactionHandlersRef = useRef<Map<string, \(\) => void>>/);
+  assert.match(feed, /const getReactionHandler = useCallback\(\(itemId: string\)/);
+  assert.match(feed, /onChange=\{getReactionHandler\(item\.id\)\}/);
+  assert.match(feed, /const latestItem = orderedItemsRef\.current\.find/);
+});
+
+test("la reacción visual empieza en el mismo clic y no espera transiciones CSS", () => {
+  assert.match(feed, /transition: none !important;/);
+  assert.match(feed, /animation: ps-chispa-heart-filled \.09s ease-out both/);
+  assert.match(feed, /animation-delay: 0s !important;/);
+  assert.doesNotMatch(feed, /animation: ps-chispa-heart-filled 1s/);
+});
+
 test("el contador de likes es instantáneo y nunca oculta el cero", () => {
   assert.match(feed, /count=\{likeCount\}/);
   assert.match(feed, /count: number/);
   assert.match(feed, /aria-live="polite"\}>{Math\.max\(0, Number\.isFinite\(count\)/);
-  assert.match(feed, /animation: ps-chispa-heart-filled \.18s ease-out both/);
+  assert.match(feed, /animation: ps-chispa-heart-filled \.09s ease-out both/);
   assert.doesNotMatch(feed, /count=\{<AnimatedNumber value=\{likeCount\}/);
 });
 

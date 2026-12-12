@@ -259,6 +259,11 @@ function CreatorVideoPlayer({
   const lastTapRef = useRef<{ at: number; side: -1 | 0 | 1 } | null>(null);
   const mobileFullscreenRequestedRef = useRef(false);
   const orientationBeforeFullscreenRef = useRef<"portrait-primary" | "portrait-secondary" | "landscape-primary" | "landscape-secondary" | null>(null);
+  const holdToSpeedTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const holdToSpeedPointerIdRef = useRef<number | null>(null);
+  const holdToSpeedRecognizedRef = useRef(false);
+  const holdToSpeedActiveRef = useRef(false);
+  const holdPreviousPlaybackRateRef = useRef(1);
 
   useEffect(() => {
     const video = videoRef.current;
@@ -276,8 +281,15 @@ function CreatorVideoPlayer({
   useEffect(() => () => {
     if (feedbackTimerRef.current) clearTimeout(feedbackTimerRef.current);
     if (singleTapTimerRef.current) clearTimeout(singleTapTimerRef.current);
+    if (holdToSpeedTimerRef.current) clearTimeout(holdToSpeedTimerRef.current);
+    if (holdToSpeedActiveRef.current && videoRef.current) {
+      videoRef.current.playbackRate = holdPreviousPlaybackRateRef.current;
+    }
+    holdToSpeedActiveRef.current = false;
+    holdToSpeedRecognizedRef.current = false;
+    holdToSpeedPointerIdRef.current = null;
     lastTapRef.current = null;
-  }, [src]);
+  }, [src, videoRef]);
 
   const playbackProgressCallbackRef = useRef(onPlaybackProgress);
 
@@ -420,11 +432,72 @@ function CreatorVideoPlayer({
     }, 320);
   }
 
+  function handleVideoPointerDown(event: React.PointerEvent<HTMLVideoElement>) {
+    if (!window.matchMedia("(max-width: 639px)").matches || event.pointerType !== "touch") return;
+
+    const video = event.currentTarget;
+    if (holdToSpeedTimerRef.current) clearTimeout(holdToSpeedTimerRef.current);
+    holdToSpeedPointerIdRef.current = event.pointerId;
+    holdToSpeedRecognizedRef.current = false;
+
+    // YouTube-style press-and-hold: after a short hold, temporarily force 2x.
+    // No label or speed badge is shown; releasing the finger restores the
+    // playback rate that was selected in the player's speed menu.
+    holdToSpeedTimerRef.current = setTimeout(() => {
+      holdToSpeedTimerRef.current = null;
+      if (holdToSpeedPointerIdRef.current !== event.pointerId) return;
+
+      holdToSpeedRecognizedRef.current = true;
+      if (singleTapTimerRef.current) clearTimeout(singleTapTimerRef.current);
+      singleTapTimerRef.current = null;
+      lastTapRef.current = null;
+
+      if (!video.paused && !video.ended) {
+        holdPreviousPlaybackRateRef.current = video.playbackRate;
+        video.playbackRate = 2;
+        holdToSpeedActiveRef.current = true;
+      }
+    }, 220);
+  }
+
+  function finishMobileHoldToSpeed(pointerId: number) {
+    if (holdToSpeedPointerIdRef.current !== pointerId) return false;
+
+    if (holdToSpeedTimerRef.current) {
+      clearTimeout(holdToSpeedTimerRef.current);
+      holdToSpeedTimerRef.current = null;
+    }
+
+    const wasLongPress = holdToSpeedRecognizedRef.current;
+    if (holdToSpeedActiveRef.current) {
+      const video = videoRef.current;
+      if (video) video.playbackRate = holdPreviousPlaybackRateRef.current;
+    }
+
+    holdToSpeedActiveRef.current = false;
+    holdToSpeedRecognizedRef.current = false;
+    holdToSpeedPointerIdRef.current = null;
+    return wasLongPress;
+  }
+
+  function handleVideoPointerCancel(event: React.PointerEvent<HTMLVideoElement>) {
+    if (finishMobileHoldToSpeed(event.pointerId)) {
+      lastTapRef.current = null;
+      if (singleTapTimerRef.current) clearTimeout(singleTapTimerRef.current);
+      singleTapTimerRef.current = null;
+    }
+  }
+
   function handleVideoPointerUp(event: React.PointerEvent<HTMLVideoElement>) {
     if (!window.matchMedia("(max-width: 639px)").matches) return;
 
-    // Mobile taps are handled at the pointer level so double taps work
-    // consistently on touchscreens instead of relying on synthesized clicks.
+    // A recognized long press is a speed gesture, never a play/pause or seek tap.
+    if (finishMobileHoldToSpeed(event.pointerId)) {
+      event.preventDefault();
+      return;
+    }
+
+    // Normal taps continue through the double-tap seek / center play-pause logic.
     event.preventDefault();
     handleMobileVideoTap(event.clientX);
   }
@@ -676,7 +749,9 @@ function CreatorVideoPlayer({
           setPlaying(false);
           onEnded(event.currentTarget.currentTime, event.currentTarget.duration);
         }}
+        onPointerDown={handleVideoPointerDown}
         onPointerUp={handleVideoPointerUp}
+        onPointerCancel={handleVideoPointerCancel}
         onClick={handleVideoClick}
         className="absolute inset-0 h-full w-full bg-black object-cover sm:object-contain" style={{ touchAction: "manipulation" }}
         aria-label="Reproductor de vídeo"

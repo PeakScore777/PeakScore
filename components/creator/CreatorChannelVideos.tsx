@@ -847,54 +847,65 @@ function CreatorChannelThumbnail({ item, canSeePremiumTitle = false }: { item: C
     <div
       ref={containerRef}
       role="group"
-      aria-label={item.access_type === "premium" && !canSeePremiumTitle ? "Vista previa Premium de " + item.subject : item.subject + ": " + item.title}
-      className={"group/thumbnail relative aspect-video overflow-hidden rounded-[18px] bg-[#111111]" + (item.access_type === "premium" ? " ps-creator-premium-card-frame" : "")}
+      aria-label={item.access_type === "premium"
+        ? canSeePremiumTitle ? "Contenido Premium: " + item.title : "Vista previa de contenido Premium"
+        : item.subject + ": " + item.title}
+      className={
+        "group/thumbnail relative aspect-video rounded-[18px] bg-[#111111] " +
+        (item.access_type === "premium"
+          ? "overflow-visible ps-creator-premium-card-frame ps-creator-premium-uiverse-card"
+          : "overflow-hidden")
+      }
     >
-      {displayedImageUrl ? (
-        <Image
-          src={displayedImageUrl}
-          alt=""
-          fill
-          loading="lazy"
-          sizes="(min-width: 1536px) 19vw, (min-width: 1024px) 24vw, (min-width: 640px) 31vw, 100vw"
-          unoptimized
-          className={item.access_type === "premium" ? "object-cover scale-[1.08] blur-[7px] brightness-[.72]" : "object-cover"}
-          onLoad={resolveThumbnailLoad}
-          onError={() => {
-            // Allow the public fallback URL to load even after the loader deadline.
-            if (!primaryFailed) setPrimaryFailed(true);
-            else setFallbackFailed(true);
-          }}
-        />
-      ) : null}
-      {thumbnailVisible && !imageLoaded && !thumbnailTimedOut && (
-        <div className="pointer-events-none absolute inset-0 flex items-center justify-center overflow-hidden">
-          <div className="scale-[0.46]">
-            <ModularCubeLoader />
+      <div className="absolute inset-0 overflow-hidden rounded-[18px]">
+        {displayedImageUrl ? (
+          <Image
+            src={displayedImageUrl}
+            alt=""
+            fill
+            loading="lazy"
+            sizes="(min-width: 1536px) 19vw, (min-width: 1024px) 24vw, (min-width: 640px) 31vw, 100vw"
+            unoptimized
+            className={item.access_type === "premium" ? "object-cover scale-[1.08] blur-[7px] brightness-[.72]" : "object-cover"}
+            onLoad={resolveThumbnailLoad}
+            onError={() => {
+              // Allow the public fallback URL to load even after the loader deadline.
+              if (!primaryFailed) setPrimaryFailed(true);
+              else setFallbackFailed(true);
+            }}
+          />
+        ) : null}
+        {thumbnailVisible && !imageLoaded && !thumbnailTimedOut && (
+          <div className="pointer-events-none absolute inset-0 flex items-center justify-center overflow-hidden">
+            <div className="scale-[0.46]">
+              <ModularCubeLoader />
+            </div>
           </div>
-        </div>
-      )}
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/90 via-black/15 to-transparent"
-      />
-      {item.access_type === "premium" && (
-        <div className="pointer-events-none absolute inset-0 flex items-center justify-center bg-black/10">
-          <span className="ps-creator-premium-chroma ps-creator-premium-card-word relative z-10 px-3 text-center text-[clamp(23px,2.8vw,34px)] uppercase leading-none" aria-label="PREMIUM">
-            PREMIUM
-          </span>
-        </div>
-      )}
-      <div className="pointer-events-none absolute inset-x-0 bottom-0 p-2.5 pb-5 text-white sm:p-3 sm:pb-6">
-        <p className={item.access_type === "premium" ? "ps-creator-premium-card-subject" : "text-[9px] font-bold uppercase tracking-[.12em] text-white/80 sm:text-[10px]"}>
-          {item.subject}
-        </p>
-        {(item.access_type !== "premium" || canSeePremiumTitle) && (
-          <p className="mt-0.5 line-clamp-2 text-[12px] font-extrabold leading-snug text-white sm:text-[13px]">
-            {item.title}
-          </p>
         )}
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/90 via-black/15 to-transparent"
+        />
+        <div className="pointer-events-none absolute inset-x-0 bottom-0 p-2.5 pb-5 text-white sm:p-3 sm:pb-6">
+          {item.access_type !== "premium" && (
+            <p className="text-[9px] font-bold uppercase tracking-[.12em] text-white/80 sm:text-[10px]">
+              {item.subject}
+            </p>
+          )}
+          {(item.access_type !== "premium" || canSeePremiumTitle) && (
+            <p className="mt-0.5 line-clamp-2 text-[12px] font-extrabold leading-snug text-white sm:text-[13px]">
+              {item.title}
+            </p>
+          )}
+        </div>
       </div>
+      {item.access_type === "premium" && (
+        /* From Uiverse.io by mrhyddenn - https://uiverse.io/mrhyddenn/massive-earwig-94
+           MIT License, Copyright (c) mrhyddenn */
+        <span className="ps-creator-premium-ribbon" aria-hidden="true">
+          <span className="sr-only">Premium</span>
+        </span>
+      )}
     </div>
   );
 }
@@ -1769,6 +1780,57 @@ export default function CreatorChannelVideos({
           letter-spacing: .015em;
           -webkit-text-stroke: .45px rgba(255,255,255,.28);
           filter: drop-shadow(0 3px 0 rgba(18,10,24,.72)) drop-shadow(0 7px 12px rgba(0,0,0,.62));
+        }
+        /* From Uiverse.io by mrhyddenn - https://uiverse.io/mrhyddenn/massive-earwig-94
+           MIT License, Copyright (c) mrhyddenn */
+        .ps-creator-premium-uiverse-card {
+          box-shadow: 0 25px 50px rgba(0, 0, 0, .55);
+          cursor: pointer;
+          transition: all .3s;
+        }
+        .ps-creator-premium-uiverse-card:hover {
+          transform: scale(.9);
+        }
+        .ps-creator-premium-ribbon {
+          position: absolute;
+          overflow: hidden;
+          width: 150px;
+          height: 150px;
+          top: -10px;
+          left: -10px;
+          z-index: 40;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          pointer-events: none;
+        }
+        .ps-creator-premium-ribbon::before {
+          content: "Premium";
+          position: absolute;
+          width: 150%;
+          height: 40px;
+          background-image: linear-gradient(45deg, #ff6547 0%, #ffb144 51%, #ff7053 100%);
+          transform: rotate(-45deg) translateY(-20px);
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          color: #fff;
+          font-size: 12px;
+          font-weight: 600;
+          letter-spacing: .1em;
+          text-transform: uppercase;
+          box-shadow: 0 5px 10px rgba(0, 0, 0, .23);
+        }
+        .ps-creator-premium-ribbon::after {
+          content: "";
+          position: absolute;
+          width: 10px;
+          bottom: 0;
+          left: 0;
+          height: 10px;
+          z-index: 0;
+          box-shadow: 140px -140px #cc3f47;
+          background-image: linear-gradient(45deg, #ff512f 0%, #f09819 51%, #ff512f 100%);
         }
         @keyframes ps-creator-premium-border-chroma {
           0% { background-position: 0% 50%; filter: hue-rotate(0deg); }

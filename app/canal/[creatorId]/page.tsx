@@ -47,10 +47,17 @@ export default async function PublicCreatorChannelPage({
 
   if (!user) redirect("/login");
 
-  const [{ data: publicProfileData, error: profileError }, { data: publicStatsData }] = await Promise.all([
+  const [
+    { data: publicProfileData, error: profileError },
+    { data: publicStatsData },
+    { data: isPlatformAdminData, error: isPlatformAdminError },
+  ] = await Promise.all([
     supabase.rpc("get_public_creator_channel_profile", { p_creator_id: creatorId }),
     supabase.rpc("get_public_creator_channel_stats", { p_creator_id: creatorId }),
+    supabase.rpc("is_current_platform_admin"),
   ]);
+  const canManagePremiumPreview = user.id === creatorId
+    || (!isPlatformAdminError && isPlatformAdminData === true);
   const profile = publicProfileData && typeof publicProfileData === "object"
     ? publicProfileData as {
         id: string;
@@ -106,7 +113,7 @@ export default async function PublicCreatorChannelPage({
               </div>
               {accountName && <p className="mt-1 text-xs font-semibold text-white/55">@{accountName}</p>}
               <PublicCreatorChannelStats creatorId={creatorId} initialStats={initialChannelStats} />
-              <div className="mt-2 flex flex-wrap items-center gap-2" aria-label={ratingCount > 0 ? "Valoración del profesor: " + ratingAverage.toFixed(2) + " de 5" : "Profesor sin valoraciones"}>
+              <div className="relative -top-[5px] mt-2 flex flex-wrap items-center gap-2" aria-label={ratingCount > 0 ? "Valoración del profesor: " + ratingAverage.toFixed(2) + " de 5" : "Profesor sin valoraciones"}>
                 <div className="flex items-center gap-[2px]" aria-hidden="true">
                   {Array.from({ length: 5 }, (_, index) => {
                     const fill = Math.max(0, Math.min(1, ratingAverage - index));
@@ -139,7 +146,7 @@ export default async function PublicCreatorChannelPage({
         </section>
 
         <section className="mt-6">
-          <CreatorChannelVideos initialOwnerId={creatorId} />
+          <CreatorChannelVideos initialOwnerId={creatorId} managementMode={canManagePremiumPreview} />
         </section>
       </div>
     </main>

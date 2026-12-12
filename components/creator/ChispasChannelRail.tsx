@@ -138,8 +138,31 @@ export default function ChispasChannelRail({
     viewport.scrollBy({ left: direction * viewport.clientWidth, behavior: "smooth" });
   };
 
-  if (!scopeKey || loading) return null;
+  if (!scopeKey) return null;
   const returnTo = mode === "explorer" ? "/aprender" : "/canal/" + creatorId;
+
+  if (loading) {
+    if (mode !== "explorer") return null;
+    return (
+      <section aria-label="Chispas" aria-busy="true" className="space-y-3">
+        <div className="flex items-center justify-between gap-3">
+          <h2 className="text-base font-extrabold text-[#263329]">Chispas</h2>
+        </div>
+        <div className="flex gap-3 overflow-hidden pb-1" aria-hidden="true">
+          {Array.from({ length: 5 }, (_, index) => (
+            <div
+              key={"chispa-loading-" + index}
+              className="relative aspect-[9/16] w-[calc((100%_-_12px)_/_2)] shrink-0 overflow-hidden rounded-xl border border-[#dfe6df] bg-[#e5ebe3] sm:w-[calc((100%_-_24px)_/_3)] lg:w-[calc((100%_-_36px)_/_4)] xl:w-[calc((100%_-_48px)_/_5)]"
+              style={{ animationDelay: (index * 65) + "ms" }}
+            >
+              <div className="absolute inset-0 animate-pulse bg-gradient-to-br from-[#eef2ec] via-[#dce5d9] to-[#eef2ec]" />
+              <div className="absolute inset-x-0 bottom-0 h-16 animate-pulse bg-gradient-to-t from-[#cbd6c8]/80 to-transparent" />
+            </div>
+          ))}
+        </div>
+      </section>
+    );
+  }
 
   return (
     <section aria-label="Chispas" className="space-y-3">

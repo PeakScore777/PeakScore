@@ -490,7 +490,7 @@ function ChispaBookmarkCheckbox({
   const handleChange = () => {
     // The save animation is opt-in: never replay it when the component mounts
     // after a page refresh, even when the bookmark is already checked.
-    setAnimating(true);
+    setAnimating(!window.matchMedia("(prefers-reduced-motion: reduce)").matches);
     onChange();
   };
 

@@ -101,7 +101,7 @@ test("la columna derecha reserva Chispas verticales y siete recomendaciones anch
   assert.match(loading, /w-\[142px\]/);
   assert.match(page, /w-\[142px\]/);
   assert.match(page, /Chispas relacionadas/);
-  assert.match(page, /Más vídeos del Explorador/);
+  assert.doesNotMatch(page, /Más vídeos del Explorador|<h2 className="text-base font-black">Chispas<\/h2>/);
   assert.match(watchPageRoute, /get_creator_chispas_engagement/);
 });
 

@@ -1715,8 +1715,8 @@ export default function ChispasFeed({
           const saved = savedIds.has(item.id);
           const following = followingIds.has(item.ownerId);
           return (
-            <section key={item.id} data-chispa-index={index} className="relative flex h-[calc(100dvh-76px)] min-h-[500px] snap-start snap-always items-center justify-center px-3 py-3 sm:px-5">
-              <div className="relative mx-auto grid h-full max-h-[880px] w-full max-w-[1360px] grid-cols-[minmax(0,1fr)_54px] items-center gap-2 lg:grid-cols-[minmax(190px,250px)_minmax(0,1fr)_84px] lg:gap-7">
+            <section key={item.id} data-chispa-index={index} className="relative flex h-[calc(100dvh-76px)] min-h-[500px] snap-start snap-always items-center justify-center overflow-hidden px-0 py-0 sm:px-5 sm:py-3">
+              <div className="relative mx-auto grid h-full w-full max-w-none grid-cols-1 items-center gap-0 sm:max-h-[880px] sm:max-w-[1360px] sm:grid-cols-[minmax(0,1fr)_54px] sm:gap-2 lg:grid-cols-[minmax(190px,250px)_minmax(0,1fr)_84px] lg:gap-7">
                 <aside className="hidden h-[70%] min-h-0 flex-col justify-center gap-5 pr-2 lg:col-start-1 lg:flex lg:translate-x-[279px] lg:translate-y-[232px]">
                   <div className="space-y-2 pt-5">
                     <Link href={"/canal/" + encodeURIComponent(item.ownerId)} className="flex min-w-0 items-center gap-3 rounded-xl outline-none transition-opacity hover:opacity-80 focus-visible:ring-2 focus-visible:ring-white/50">
@@ -1728,21 +1728,9 @@ export default function ChispasFeed({
                   </Link>
                     <h2 className="text-base font-black leading-6 text-white">{item.title}</h2>
                     {item.description.trim() && <p className="whitespace-pre-wrap text-xs leading-5 text-white/65">{item.description}</p>}
-                    <p className="flex flex-wrap items-center gap-x-2 text-[10px] font-semibold text-white">
-                      <span>{item.subject}</span>
-                      <span className="inline-flex items-center gap-1.5 leading-none" title="Visualizaciones">
-                        <span className="relative -top-[2px] inline-flex items-center">
-                          <AnimatedNumber value={viewCounts.get(item.id) ?? item.views} stagger={false} />
-                        </span>
-                        <svg viewBox="0 0 24 24" className="relative -top-[1px] size-[13px] shrink-0" fill="none" aria-hidden="true">
-                          <path d="M2.2 12s3.5-6.1 9.8-6.1 9.8 6.1 9.8 6.1-3.5 6.1-9.8 6.1S2.2 12 2.2 12Z" fill="#050505" stroke="#ffffff" strokeWidth="1.8" strokeLinejoin="round" />
-                          <circle cx="12" cy="12" r="3.15" fill="#050505" stroke="#ffffff" strokeWidth="1.6" />
-                        </svg>
-                      </span>
-                    </p>
                   </div>
                 </aside>
-                <div className="relative col-start-1 row-start-1 h-auto max-h-[880px] w-[min(100%,495px,calc((100dvh-100px)*0.5625))] max-w-full aspect-[9/16] justify-self-center overflow-hidden rounded-2xl border border-white/10 bg-[#121212] shadow-[0_20px_80px_rgba(0,0,0,.65)] lg:col-start-2 lg:-translate-x-10">
+                <div className="absolute inset-0 z-0 col-start-1 row-start-1 h-full max-h-none w-full max-w-none aspect-auto justify-self-stretch overflow-hidden rounded-none border-0 bg-black shadow-none sm:relative sm:inset-auto sm:h-auto sm:max-h-[880px] sm:w-[min(100%,495px,calc((100dvh-100px)*0.5625))] sm:max-w-full sm:aspect-[9/16] sm:justify-self-center sm:rounded-2xl sm:border sm:border-white/10 sm:bg-[#121212] sm:shadow-[0_20px_80px_rgba(0,0,0,.65)] lg:col-start-2 lg:-translate-x-10">
                   <video
                     ref={(element) => setVideoRef(item.id, element)}
                     src={item.videoUrl}
@@ -1761,7 +1749,7 @@ export default function ChispasFeed({
                     onTimeUpdate={(event) => {
                       handleVideoTimeUpdate(item, index, event.currentTarget);
                     }}
-                    className="size-full cursor-pointer bg-black object-contain"
+                    className="size-full cursor-pointer bg-black object-cover sm:object-contain"
                   />
                   {active && paused && (
                     <button type="button" onClick={() => setPaused(false)} aria-label="Reproducir video" className="absolute inset-0 grid place-items-center bg-black/10">
@@ -1775,32 +1763,12 @@ export default function ChispasFeed({
                         <Image src={item.avatarUrl} alt="" width={36} height={36} unoptimized className="size-9 shrink-0 rounded-full border border-white/30 object-cover"/>
                         <span className="min-w-0">
                           <span className="block truncate text-xs font-black text-white">{item.creatorName}</span>
-                          <span className="block truncate text-[10px] text-white/60">{item.creatorHandle ? "@" + item.creatorHandle : item.subject}</span>
+                          <span className="block truncate text-[10px] text-white/60">{item.creatorHandle ? "@" + item.creatorHandle : "Profesor PeakScore"}</span>
                         </span>
                       </Link>
-                      {!item.isOwnContent && (
-                        <ChispaFollowAction
-                          following={following}
-                          busy={followBusyId === item.ownerId}
-                          burst={followBurstId === item.ownerId}
-                          onClick={() => void toggleFollow(item)}
-                        />
-                      )}
                     </div>
                     <h2 className="mt-3 line-clamp-2 text-sm font-black leading-5 text-white sm:text-base">{item.title}</h2>
                     <p className="mt-1 line-clamp-3 whitespace-pre-wrap text-xs leading-5 text-white/80">{item.description}</p>
-                    <p className="mt-2 flex flex-wrap items-center gap-x-2 text-[10px] font-semibold text-white">
-                      <span>{item.subject}</span>
-                      <span className="inline-flex items-center gap-1.5 leading-none" title="Visualizaciones">
-                        <span className="relative -top-[2px] inline-flex items-center">
-                          <AnimatedNumber value={viewCounts.get(item.id) ?? item.views} stagger={false} />
-                        </span>
-                        <svg viewBox="0 0 24 24" className="relative -top-[1px] size-[13px] shrink-0" fill="none" aria-hidden="true">
-                          <path d="M2.2 12s3.5-6.1 9.8-6.1 9.8 6.1 9.8 6.1-3.5 6.1-9.8 6.1S2.2 12 2.2 12Z" fill="#050505" stroke="#ffffff" strokeWidth="1.8" strokeLinejoin="round" />
-                          <circle cx="12" cy="12" r="3.15" fill="#050505" stroke="#ffffff" strokeWidth="1.6" />
-                        </svg>
-                      </span>
-                    </p>
                   </div>
                   <div className="absolute inset-x-0 bottom-0 z-20 h-[2px] bg-white/20">
                     <div
@@ -1817,7 +1785,7 @@ export default function ChispasFeed({
                   </button>
                 </div>
 
-                <aside className="col-start-2 row-start-1 flex h-[70%] max-h-[610px] shrink-0 translate-y-[90px] flex-col items-center justify-end gap-5 lg:col-start-3 lg:-translate-x-[370px]">
+                <aside className="absolute bottom-[17%] right-2 z-30 flex h-auto max-h-[68%] shrink-0 translate-y-0 flex-col items-center justify-end gap-4 sm:relative sm:bottom-auto sm:right-auto sm:col-start-2 sm:row-start-1 sm:h-[70%] sm:max-h-[610px] sm:translate-y-[90px] sm:gap-5 lg:col-start-3 lg:-translate-x-[370px]">
                   {!item.isOwnContent && (
                     <ChispaFollowAction
                       following={following}

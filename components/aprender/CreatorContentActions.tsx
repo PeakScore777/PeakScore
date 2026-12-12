@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { Bookmark, BookmarkCheck, MessageCircle, ThumbsDown, ThumbsUp, UserPlus, UserRoundCheck, X } from "lucide-react";
+import Image from "next/image";
 import CreatorContentComments from "./CreatorContentComments";
 import { supabase } from "@/lib/supabase/browser";
 
@@ -74,6 +75,7 @@ type Props = {
   isOwnContent: boolean;
   initialCommentCount?: number;
   initialSaved?: boolean;
+  commentPreview?: { authorName: string; body: string; avatarUrl: string | null } | null;
   compact?: boolean;
   showComments?: boolean;
   showSave?: boolean;
@@ -90,6 +92,7 @@ export default function CreatorContentActions({
   isOwnContent,
   initialCommentCount = 0,
   initialSaved = false,
+  commentPreview = null,
   compact = false,
   showComments = true,
   showSave = true,
@@ -592,6 +595,43 @@ export default function CreatorContentActions({
 
         {error && <p role="alert" className="basis-full text-right text-[10px] text-[#a23b3b]">{error}</p>}
       </div>
+
+      {!compact && showComments && commentPreview && (
+        <button
+          type="button"
+          onClick={() => {
+            setCommentsExpanded(false);
+            setCommentsOpen(true);
+          }}
+          className="mt-4 flex w-full flex-col gap-3 rounded-[16px] bg-[#262626] px-4 py-3.5 text-left text-white transition-colors hover:bg-[#303030]"
+          aria-label="Abrir comentarios del vídeo"
+        >
+          <span className="flex items-center gap-2 text-sm font-bold">
+            Comentarios
+            <span className="font-medium text-white/60">{commentCount.toLocaleString("es-CO")}</span>
+          </span>
+          <span className="flex min-w-0 items-start gap-3">
+            {commentPreview.avatarUrl ? (
+              <Image
+                src={commentPreview.avatarUrl}
+                alt=""
+                width={36}
+                height={36}
+                unoptimized
+                className="size-9 shrink-0 rounded-full bg-white/10 object-cover"
+              />
+            ) : (
+              <span aria-hidden="true" className="flex size-9 shrink-0 items-center justify-center rounded-full bg-white/15 text-xs font-bold text-white">
+                {commentPreview.authorName.trim().slice(0, 1).toUpperCase()}
+              </span>
+            )}
+            <span className="min-w-0 flex-1">
+              <span className="block truncate text-xs text-white/65">{commentPreview.authorName}</span>
+              <span className="mt-1 block line-clamp-2 text-sm leading-6 text-white">{commentPreview.body}</span>
+            </span>
+          </span>
+        </button>
+      )}
 
       <AnimatePresence>
         {showComments && commentsOpen && (

@@ -541,6 +541,8 @@ export default function ChispasFeed({
   const [engagement, setEngagement] = useState<Map<string, ReactionState>>(
     () => new Map(orderedItems.map((item) => [item.id, { likes: item.likes, reaction: item.reaction }])),
   );
+  const engagementRef = useRef(engagement);
+  const reactionRevisionRef = useRef<Map<string, number>>(new Map());
   const [savedIds, setSavedIds] = useState<Set<string>>(
     () => new Set(orderedItems.filter((item) => item.saved).map((item) => item.id)),
   );
@@ -557,8 +559,20 @@ export default function ChispasFeed({
   const [viewCounts, setViewCounts] = useState<Map<string, number>>(
     () => new Map(orderedItems.map((item) => [item.id, item.views])),
   );
-  const [playbackProgress, setPlaybackProgress] = useState<Map<string, number>>(new Map());
+  const progressBarRefs = useRef<Map<string, HTMLDivElement>>(new Map());
+  const progressBarRefCallbacks = useRef<Map<string, (element: HTMLDivElement | null) => void>>(new Map());
   const progressUpdateAtRef = useRef<Map<string, number>>(new Map());
+  const getProgressBarRef = useCallback((id: string) => {
+    let callback = progressBarRefCallbacks.current.get(id);
+    if (!callback) {
+      callback = (element) => {
+        if (element) progressBarRefs.current.set(id, element);
+        else progressBarRefs.current.delete(id);
+      };
+      progressBarRefCallbacks.current.set(id, callback);
+    }
+    return callback;
+  }, []);
 
   useEffect(() => () => {
     if (followBurstTimerRef.current) window.clearTimeout(followBurstTimerRef.current);
@@ -588,6 +602,7 @@ export default function ChispasFeed({
 
     const refreshMetrics = () => {
       if (refreshInFlight) return refreshInFlight;
+      const reactionRevisionAtRequest = reactionRevisionRef.current.get(activeContentId) ?? 0;
       const request = (async () => {
         const { data, error: statsError } = await supabase.rpc("get_creator_chispas_engagement", {
           p_content_ids: [activeContentId],
@@ -604,11 +619,12 @@ export default function ChispasFeed({
           ? row.viewer_reaction
           : null;
 
-        setEngagement((current) => {
-          const next = new Map(current);
+        if ((reactionRevisionRef.current.get(activeContentId) ?? 0) === reactionRevisionAtRequest) {
+          const next = new Map(engagementRef.current);
           next.set(activeContentId, { likes, reaction });
-          return next;
-        });
+          engagementRef.current = next;
+          setEngagement(next);
+        }
         setViewCounts((current) => {
           const next = new Map(current);
           next.set(activeContentId, views);
@@ -776,13 +792,12 @@ export default function ChispasFeed({
         uniqueItems.forEach((item) => newIds.add(item.id));
         return [...current, ...uniqueItems];
       });
-      setEngagement((current) => {
-        const next = new Map(current);
-        nextItems.forEach((item) => {
-          if (!next.has(item.id)) next.set(item.id, { likes: item.likes, reaction: item.reaction });
-        });
-        return next;
+      const nextEngagement = new Map(engagementRef.current);
+      nextItems.forEach((item) => {
+        if (!nextEngagement.has(item.id)) nextEngagement.set(item.id, { likes: item.likes, reaction: item.reaction });
       });
+      engagementRef.current = nextEngagement;
+      setEngagement(nextEngagement);
       setViewCounts((current) => {
         const next = new Map(current);
         nextItems.forEach((item) => next.set(item.id, item.views));
@@ -920,7 +935,7 @@ export default function ChispasFeed({
         video.pause();
       }
     });
-  }, [activeIndex, muted, paused, orderedItems]);
+  }, [activeIndex, muted, paused]);
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
@@ -950,13 +965,19 @@ export default function ChispasFeed({
   }, [commentsOpen, goTo, shareOpenId]);
 
   const updateReaction = async (item: ChispaFeedItem) => {
-    const previous = engagement.get(item.id) ?? { likes: item.likes, reaction: item.reaction };
+    // Read and update a synchronous snapshot before React schedules its render.
+    // This keeps rapid clicks deterministic even when several arrive in one frame.
+    const previous = engagementRef.current.get(item.id) ?? { likes: item.likes, reaction: item.reaction };
     const target: Reaction = previous.reaction === "like" ? null : "like";
     const nextLikes = Math.max(0, previous.likes + (target === "like" ? 1 : 0) - (previous.reaction === "like" ? 1 : 0));
-    const optimistic = new Map(engagement);
+    const optimistic = new Map(engagementRef.current);
     optimistic.set(item.id, { likes: nextLikes, reaction: target });
+    engagementRef.current = optimistic;
     setEngagement(optimistic);
     setError("");
+
+    const revision = (reactionRevisionRef.current.get(item.id) ?? 0) + 1;
+    reactionRevisionRef.current.set(item.id, revision);
 
     const queue = actionQueueRef.current.get(item.id) ?? Promise.resolve();
     const nextQueue = queue.catch(() => undefined).then(async () => {
@@ -977,11 +998,12 @@ export default function ChispasFeed({
         if (writeError) throw writeError;
       }
     }).catch((writeError) => {
-      setEngagement((current) => {
-        const next = new Map(current);
-        next.set(item.id, previous);
-        return next;
-      });
+      // Never let an older request roll back a newer click.
+      if ((reactionRevisionRef.current.get(item.id) ?? 0) !== revision) return;
+      const restored = new Map(engagementRef.current);
+      restored.set(item.id, previous);
+      engagementRef.current = restored;
+      setEngagement(restored);
       setError(writeError instanceof Error ? writeError.message : "No se pudo guardar el Me gusta.");
     }).finally(() => {
       if (actionQueueRef.current.get(item.id) === nextQueue) actionQueueRef.current.delete(item.id);
@@ -1587,13 +1609,10 @@ export default function ChispasFeed({
                       if (!active || !Number.isFinite(video.duration) || video.duration <= 0) return;
                       const percent = Math.max(0, Math.min(100, video.currentTime / video.duration * 100));
                       const now = Date.now();
-                      if (now - (progressUpdateAtRef.current.get(item.id) ?? 0) >= 250) {
+                      if (now - (progressUpdateAtRef.current.get(item.id) ?? 0) >= 80) {
                         progressUpdateAtRef.current.set(item.id, now);
-                        setPlaybackProgress((current) => {
-                          const next = new Map(current);
-                          next.set(item.id, percent);
-                          return next;
-                        });
+                        const progressBar = progressBarRefs.current.get(item.id);
+                        if (progressBar) progressBar.style.transform = "scaleX(" + percent / 100 + ")";
                       }
                       void recordViewProgress(item, video.currentTime);
                     }}
@@ -1628,7 +1647,11 @@ export default function ChispasFeed({
                     <p className="mt-2 text-[10px] font-semibold text-white/65">{item.subject} · <AnimatedNumber value={viewCounts.get(item.id) ?? item.views} stagger={false} /> vistas</p>
                   </div>
                   <div className="absolute inset-x-0 bottom-0 z-20 h-[2px] bg-white/20">
-                    <div className="h-full bg-white/90 transition-[width] duration-150" key={item.id} style={{ width: (playbackProgress.get(item.id) ?? 0) + "%" }}/>
+                    <div
+                      ref={getProgressBarRef(item.id)}
+                      className="h-full origin-left bg-white/90"
+                      style={{ transform: "scaleX(0)" }}
+                    />
                   </div>
                   <div className="absolute right-3 top-3 z-10">
                     <ChispaSoundSwitch muted={muted} onChange={() => setMuted((value) => !value)} />

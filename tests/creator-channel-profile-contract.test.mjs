@@ -69,6 +69,18 @@ test("Creator abre en formato de canal con banner, avatar, nombre y descripción
   assert.doesNotMatch(profile, /setNotice|Foto de perfil actualizada|Nombre actualizado|Descripción actualizada/);
 });
 
+test("la cabecera del canal muestra cuatro estadísticas con iconos monocromáticos y sin separadores", () => {
+  assert.match(profile, /Users aria-hidden="true"[^>]*fill="#050505" stroke="#ffffff"/);
+  assert.match(profile, /ThumbsUp aria-hidden="true"[^>]*fill="#050505" stroke="#ffffff"/);
+  assert.match(profile, /Clapperboard aria-hidden="true"[^>]*fill="#050505" stroke="#ffffff"/);
+  assert.match(profile, /Eye aria-hidden="true"[^>]*fill="#050505" stroke="#ffffff"/);
+  assert.match(profile, /CreatorStatsAnimatedNumber value=\{stats\.total_views\}/);
+  assert.doesNotMatch(profile, /<span aria-hidden="true">·<\/span>/);
+  assert.match(profile, /sm:left-\[200px\]/);
+  assert.match(profile, /relative mt-1 min-h-\[36px\] max-w-\[850px\]/);
+  assert.match(profile, /<div className="max-w-\[190px\]">/);
+});
+
 test("el menú contextual solo ofrece eliminar si la foto o el banner ya existen", () => {
   assert.match(profile, /assetMenu\.kind === "avatar" && Boolean\(profile\?\.avatar_url\)/);
   assert.match(profile, /assetMenu\.kind === "banner" && Boolean\(profile\?\.profile_banner_url\)/);

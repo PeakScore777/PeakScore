@@ -77,7 +77,7 @@ type Props = {
   initialCommentCount?: number;
   initialSaved?: boolean;
   commentPreview?: { authorName: string; body: string; avatarUrl: string | null } | null;
-  mobileIdentity?: { href: string; avatarUrl: string; handle: string; subject: string; alt: string };
+  mobileIdentity?: { href: string; avatarUrl: string; alt: string };
   compact?: boolean;
   showComments?: boolean;
   showSave?: boolean;

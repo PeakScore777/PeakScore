@@ -4,6 +4,45 @@ import { useEffect, useState } from "react";
 import { motion, useReducedMotion } from "framer-motion";
 import { supabase } from "@/lib/supabase/browser";
 
+type PublicChannelMetricKind = "followers" | "likes" | "videos" | "views";
+
+function PublicChannelMetricIcon({ kind }: { kind: PublicChannelMetricKind }) {
+  return (
+    <svg
+      aria-hidden="true"
+      viewBox="0 0 20 20"
+      className="size-[18px] shrink-0"
+      fill="#050505"
+      stroke="#ffffff"
+      strokeWidth={1.65}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      {kind === "followers" ? (
+        <>
+          <circle cx="7" cy="6" r="2.65" />
+          <circle cx="14" cy="6.5" r="2.25" />
+          <path d="M1.8 16.7c.25-3.1 2.05-5.05 5.15-5.05s4.9 1.95 5.15 5.05H1.8Z" />
+          <path d="M11.1 12.2c.75-.75 1.7-1.12 2.9-1.12 2.35 0 3.9 1.55 4.15 4.45h-5.1" />
+        </>
+      ) : kind === "likes" ? (
+        <path d="M7.2 9.1 10.7 3c.45-.8 1.65-.55 1.75.35l.18 3.35h3.25c1.25 0 2.05 1.15 1.65 2.3l-2.05 6.05c-.3.9-1.05 1.35-2.05 1.35H7.2M3 8.3h4.2v8.1H3z" />
+      ) : kind === "videos" ? (
+        <>
+          <path d="M2 6.8h16v10.3H2z" />
+          <path d="M2.5 2.8 18 5.1l-.75 3.2L1.9 6z" />
+          <path d="m5 3.2 2.4 3.2M10.2 4l2.4 3.2M15.2 4.7l2.1 2.8" />
+        </>
+      ) : (
+        <>
+          <path d="M1.4 10s3.05-5.2 8.6-5.2 8.6 5.2 8.6 5.2-3.05 5.2-8.6 5.2S1.4 10 1.4 10Z" />
+          <circle cx="10" cy="10" r="2.55" />
+        </>
+      )}
+    </svg>
+  );
+}
+
 type ChannelStats = {
   followers: number;
   likes: number;
@@ -122,14 +161,23 @@ export default function PublicCreatorChannelStats({
   }, [creatorId]);
 
   return (
-    <p className="mt-2 inline-flex flex-wrap items-center gap-x-1 text-[11px] font-semibold text-white/55">
-      <RollingStatNumber value={stats.followers} /> seguidores
-      <span aria-hidden="true">·</span>
-      <RollingStatNumber value={stats.likes} /> likes
-      <span aria-hidden="true">·</span>
-      <RollingStatNumber value={stats.videos} /> videos
-      <span aria-hidden="true">·</span>
-      <RollingStatNumber value={stats.views} /> vistas
-    </p>
+    <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-2 text-[11px] font-semibold text-white/80" aria-label="Estadísticas del canal">
+      <span className="inline-flex items-center gap-1.5" aria-label={stats.followers.toLocaleString("es-CO") + " seguidores"} title="Seguidores">
+        <PublicChannelMetricIcon kind="followers" />
+        <RollingStatNumber value={stats.followers} />
+      </span>
+      <span className="inline-flex items-center gap-1.5" aria-label={stats.likes.toLocaleString("es-CO") + " likes"} title="Me gusta">
+        <PublicChannelMetricIcon kind="likes" />
+        <RollingStatNumber value={stats.likes} />
+      </span>
+      <span className="inline-flex items-center gap-1.5" aria-label={stats.videos.toLocaleString("es-CO") + " videos"} title="Videos">
+        <PublicChannelMetricIcon kind="videos" />
+        <RollingStatNumber value={stats.videos} />
+      </span>
+      <span className="inline-flex items-center gap-1.5" aria-label={stats.views.toLocaleString("es-CO") + " vistas"} title="Vistas">
+        <PublicChannelMetricIcon kind="views" />
+        <RollingStatNumber value={stats.views} />
+      </span>
+    </div>
   );
 }

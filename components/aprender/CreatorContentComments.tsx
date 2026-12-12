@@ -895,11 +895,11 @@ export default function CreatorContentComments({
             {avatarFor(comment.user_id, name, depth > 0 ? "size-8" : "size-10")}
             <div className="min-w-0 flex-1">
               <div className="flex items-start justify-between gap-3">
-                <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+                <div className="flex min-w-0 flex-wrap items-center gap-x-[5px] gap-y-1">
                   <span className="truncate text-xs font-bold text-[#222]">{label}</span>
-                  {theme !== "dark" && <span className="text-[10px] text-[#858585]">{relativeTime(comment.created_at)}</span>}
-                  {comment.is_pinned && <span className="inline-flex items-center gap-1 rounded-full bg-[#f0f0f0] px-2 py-0.5 text-[9px] font-semibold text-[#333]"><Pin className="h-3 w-3" /> Fijado</span>}
-                  {theme !== "dark" && comment.edited_at && <span className="text-[9px] text-[#888]">editado</span>}
+                  {comment.edited_at && <span className="shrink-0 text-[10px] font-medium text-[#888]">(editado)</span>}
+                  {comment.is_pinned && <span className="shrink-0 text-[10px] font-semibold text-[#d5b65d]">Fijado</span>}
+                  {theme !== "dark" && <span className="ml-1 text-[10px] text-[#858585]">{relativeTime(comment.created_at)}</span>}
                 </div>
                 {(canEdit || canManage) && (
                   <div className="relative z-[60] shrink-0" ref={openMenuId === comment.id ? menuRef : undefined}>
@@ -1033,8 +1033,6 @@ export default function CreatorContentComments({
                           Responder
                         </button>
                       )}
-                      {comment.edited_at && <span>· editado</span>}
-                      {comment.is_pinned && <span className="text-[#e8c66a]">· Fijado</span>}
                     </div>
                     <button
                       type="button"

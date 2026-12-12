@@ -82,6 +82,7 @@ type Props = {
   showComments?: boolean;
   showSave?: boolean;
   onViewCount?: (count: number) => void;
+  onLikesCount?: (count: number) => void;
 };
 
 export default function CreatorContentActions({
@@ -100,6 +101,7 @@ export default function CreatorContentActions({
   showComments = true,
   showSave = true,
   onViewCount,
+  onLikesCount,
 }: Props) {
   const [likes, setLikes] = useState(initialLikes);
   const [dislikes, setDislikes] = useState(initialDislikes);
@@ -157,13 +159,15 @@ export default function CreatorContentActions({
     if (!row) return;
     const currentReaction = (row.viewer_reaction ?? null) as Reaction;
     reactionRef.current = currentReaction;
-    setLikes(Number(row.like_count ?? 0));
+    const nextLikes = Number(row.like_count ?? 0);
+    setLikes(nextLikes);
+    onLikesCount?.(nextLikes);
     setDislikes(Number(row.dislike_count ?? 0));
     setReaction(currentReaction);
     setFollowing(Boolean(row.is_following));
     const nextViewCount = Number(row.view_count ?? 0);
     if (Number.isFinite(nextViewCount)) onViewCount?.(nextViewCount);
-  }, [contentId, onViewCount]);
+  }, [contentId, onViewCount, onLikesCount]);
 
   useEffect(() => {
     if (compact) return;
@@ -242,7 +246,9 @@ export default function CreatorContentActions({
     // Update the interface immediately. Saving to Supabase happens in the background.
     reactionRef.current = target;
     setReaction(target);
-    setLikes((current) => Math.max(0, current + (target === "like" ? 1 : 0) - (previous === "like" ? 1 : 0)));
+    const optimisticLikes = Math.max(0, likes + (target === "like" ? 1 : 0) - (previous === "like" ? 1 : 0));
+    setLikes(optimisticLikes);
+    onLikesCount?.(optimisticLikes);
     setDislikes((current) => Math.max(0, current + (target === "dislike" ? 1 : 0) - (previous === "dislike" ? 1 : 0)));
     // Replay the reference click animation on the icon being selected or cleared.
     // If the student switches sides, animate both the new and previous reactions.
@@ -491,15 +497,6 @@ export default function CreatorContentActions({
               </AnimatePresence>
             </motion.button>
           </motion.div>
-        )}
-
-        {mobileIdentity && (
-          <div className="min-w-0 flex-1 sm:hidden">
-            <span className="block truncate text-[13px] font-extrabold leading-5 text-[#111]">
-              {mobileIdentity.handle ? "@" + mobileIdentity.handle.replace(/^@+/, "") : ""}
-            </span>
-            <span className="mt-0.5 block truncate text-[11px] leading-4 text-[#777]">{mobileIdentity.subject}</span>
-          </div>
         )}
 
         <div

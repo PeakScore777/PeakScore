@@ -863,7 +863,7 @@ export default function ChispasFeed({
   const recordViewProgress = useCallback(async (item: ChispaFeedItem, positionSeconds: number) => {
     if (!Number.isFinite(positionSeconds) || viewSessionUnavailableRef.current.has(item.id)) return;
     const lastHeartbeat = viewHeartbeatAtRef.current.get(item.id) ?? 0;
-    if (Date.now() - lastHeartbeat < 9000) return;
+    if (Date.now() - lastHeartbeat < 3500) return;
     const sessionId = viewSessionByIdRef.current.get(item.id) ?? await startViewSession(item);
     if (!sessionId) return;
     viewHeartbeatAtRef.current.set(item.id, Date.now());

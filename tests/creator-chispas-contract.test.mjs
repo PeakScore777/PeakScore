@@ -277,6 +277,13 @@ test("fijar comentarios no los marca como editados y los espectadores reciben el
   assert.match(pinMigration, /'comments_updated'/);
 });
 
+test("AnimatedNumber muestra solo los dígitos necesarios y no da vueltas extra", () => {
+  assert.match(comments, /const steps = distance;/);
+  assert.doesNotMatch(comments, /10 \+ distance/);
+  assert.match(comments, /duration: 0\.2 \+ Math\.min\(distance, 5\) \* 0\.045/);
+  assert.match(comments, /delay: stagger \? Math\.min\(0\.08, ordinal \* 0\.018\) : 0/);
+});
+
 test("los likes y sus contadores se actualizan sin animación de entrada retardada", () => {
   assert.match(comments, /updateReactionStats\(commentId, \(current\) =>/);
   assert.doesNotMatch(comments, /animatedReactions|reactionAnimationTimersRef/);

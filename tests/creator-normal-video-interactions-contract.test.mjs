@@ -36,7 +36,7 @@ test("video actions persist saves and open the reusable comments bottom sheet", 
   assert.match(actions, /setCommentsOpen\(true\)/);
   assert.match(actions, /showComments && commentsOpen/);
   assert.match(actions, /<CreatorContentComments/);
-  assert.match(actions, /h-\[min\(46dvh,680px\)\]/);
+  assert.match(actions, /h-\[min\(58dvh,780px\)\]/);
   assert.match(actions, /h-\[min\(84dvh,1280px\)\]/);
   assert.match(actions, /drag="y"/);
   assert.match(actions, /setCommentsExpanded\(true\)/);

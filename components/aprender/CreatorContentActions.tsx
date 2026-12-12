@@ -390,7 +390,7 @@ export default function CreatorContentActions({
         {!compact && !isOwnContent && (
           <motion.div
             className={mobileIdentity
-              ? "relative inline-flex size-9 shrink-0 items-center justify-center sm:ml-[25px] sm:size-10"
+              ? "relative ml-[3px] inline-flex size-11 shrink-0 translate-x-[3px] items-center justify-center sm:ml-[25px] sm:size-10 sm:translate-x-0"
               : "relative ml-[25px] inline-flex size-10 items-center justify-center"}
             onHoverStart={() => setFollowTooltipOpen(true)}
             onHoverEnd={() => setFollowTooltipOpen(false)}
@@ -405,7 +405,7 @@ export default function CreatorContentActions({
                   animate={{ opacity: 1, y: 0, scale: 1 }}
                   exit={{ opacity: 0, y: -4, scale: 0.96 }}
                   transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
-                  className="pointer-events-auto absolute left-1/2 top-[calc(100%+10px)] z-40 inline-flex -translate-x-1/2 items-center gap-2 whitespace-nowrap rounded-xl border border-[#a56be0]/35 bg-[#17121f]/95 px-3 py-2 text-[11px] font-bold text-white shadow-[0_10px_32px_rgba(0,0,0,.34),0_0_18px_rgba(146,59,208,.18)] backdrop-blur-xl"
+                  className="pointer-events-auto absolute left-1/2 top-[calc(100%+10px)] z-40 hidden -translate-x-1/2 items-center gap-2 whitespace-nowrap rounded-xl border border-[#a56be0]/35 bg-[#17121f]/95 px-3 py-2 text-[11px] font-bold text-white shadow-[0_10px_32px_rgba(0,0,0,.34),0_0_18px_rgba(146,59,208,.18)] backdrop-blur-xl sm:inline-flex"
                 >
                   <span className="absolute left-1/2 top-[-4px] size-2 -translate-x-1/2 rotate-45 rounded-[2px] border-l border-t border-[#a56be0]/35 bg-[#17121f]" />
                   <TextAnimate key={following ? "unfollow-label" : "follow-label"} animation="slideUp" by="word">
@@ -462,7 +462,7 @@ export default function CreatorContentActions({
                 backgroundColor: { duration: 1.2, ease: "linear" },
                 scale: { duration: 0.42, ease: [0.22, 1, 0.36, 1] },
               }}
-              className="relative z-10 inline-flex size-9 items-center justify-center overflow-visible rounded-full text-white shadow-[0_2px_9px_rgba(0,0,0,.18)] disabled:cursor-not-allowed disabled:opacity-100 sm:size-10"
+              className="relative z-10 inline-flex size-11 items-center justify-center overflow-visible rounded-full text-white shadow-[0_2px_9px_rgba(0,0,0,.18)] disabled:cursor-not-allowed disabled:opacity-100 sm:size-10"
             >
               <AnimatePresence mode="wait" initial={false}>
                 {following ? (

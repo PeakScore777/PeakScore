@@ -390,7 +390,7 @@ export default function CreatorContentActions({
         {!compact && !isOwnContent && (
           <motion.div
             className={mobileIdentity
-              ? "relative ml-[3px] inline-flex size-11 shrink-0 translate-x-[3px] items-center justify-center sm:ml-[25px] sm:size-10 sm:translate-x-0"
+              ? "relative ml-[3px] inline-flex size-11 shrink-0 items-center justify-center sm:ml-[25px] sm:size-10"
               : "relative ml-[25px] inline-flex size-10 items-center justify-center"}
             onHoverStart={() => setFollowTooltipOpen(true)}
             onHoverEnd={() => setFollowTooltipOpen(false)}

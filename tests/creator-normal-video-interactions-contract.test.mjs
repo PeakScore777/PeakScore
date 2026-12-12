@@ -10,6 +10,7 @@ const comments = read("../components/aprender/CreatorContentComments.tsx");
 const watchPage = read("../app/explorador/[id]/page.tsx");
 const player = read("../components/aprender/PublishedCreatorContent.tsx");
 const migration = read("../supabase/migrations/20261212185500_creator_content_saves_and_explorer_interactions.sql");
+const globalCss = read("../app/globals.css");
 
 test("mobile Explorer keeps Chispas in its rail and wires normal-video actions", () => {
   assert.match(explorer, /\.eq\("is_short", false\)/);
@@ -57,7 +58,7 @@ test("normal-video watch recommendations never request or render Chispas", () =>
   assert.match(player, /playbackFeedback === "play"/);
   assert.match(player, /touchAction: "manipulation"/);
   assert.match(player, /showSave=\{content\.content_type === "course" && content\.access_type === "free"\}/);
-  assert.match(player, /aspect-\[16\/10\] w-full overflow-hidden bg-black sm:aspect-video/);
+  assert.match(player, /aspect-\[4\/3\] w-full overflow-hidden bg-black sm:aspect-video/);\n  assert.match(player, /object-cover sm:object-contain/);\n  assert.match(player, /data-ps-creator-video-player="true"/);\n  assert.match(player, /orientation\.lock\?\.\("landscape"\)/);\n  assert.match(player, /ps-video-mobile-fullscreen/);\n  assert.match(globalCss, /html\.ps-video-mobile-fullscreen \[data-peakscore-global-navbar="true"\]/);\n  assert.match(globalCss, /\[data-ps-creator-video-player="true"\]:fullscreen/);
   assert.match(player, /-mx-3 overflow-hidden rounded-none bg-black shadow-sm/);
   assert.match(player, /group hidden min-w-0 items-center gap-3[\s\S]*?sm:flex/);
   assert.match(player, /mobileIdentity=\{\{/);
@@ -75,7 +76,7 @@ test("video actions persist saves and open the reusable comments bottom sheet", 
   assert.match(actions, /<CreatorContentComments/);
   assert.match(actions, /h-\[min\(58dvh,780px\)\]/);
   assert.match(actions, /h-\[min\(84dvh,1280px\)\]/);
-  assert.match(actions, /drag="y"/);
+  assert.match(actions, /drag="y"/);\n  assert.match(actions, /dragConstraints=\{\{ top: -140, bottom: 140 \}\}/);
   assert.match(actions, /setCommentsExpanded\(true\)/);
   assert.match(actions, /!compact && !isOwnContent/);
   assert.match(actions, /showSave &&/);
@@ -94,7 +95,7 @@ test("dark comment sheet supports featured and newest sorting", () => {
   assert.match(comments, /Destacados/);
   assert.match(comments, /Más recientes/);
   assert.match(comments, /sortMode === "featured"/);
-  assert.match(comments, /reactionStats\.get\(a\.id\)/);
+  assert.match(comments, /reactionStats\.get\(a\.id\)/);\n  assert.match(comments, /const expanded = forceExpanded \|\| expandedReplyIds\.has\(comment\.id\);/);\n  assert.doesNotMatch(comments, /const expanded = forceExpanded \|\| expandedReplyIds\.has\(comment\.id\) \|\| replyingTo === comment\.id/);\n  assert.doesNotMatch(comments, /bestReply/);\n  assert.match(comments, /children\.map\(\(child\) => renderComment\(child, depth \+ 1, true\)\)/);\n  assert.match(comments, /: null\}\s*\{!forceExpanded/);
 });
 
 test("normal-video saves are protected by authenticated RLS and bounded interaction RPC", () => {

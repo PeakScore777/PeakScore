@@ -848,7 +848,7 @@ export default function ChispasFeed({
         viewHeartbeatAtRef.current.set(item.id, Date.now());
         return data;
       }
-      // A null response means this account has already counted this Chispa today.
+      // A null response means this content is not eligible for a verified view session.
       viewSessionUnavailableRef.current.add(item.id);
       return null;
     })();
@@ -863,7 +863,7 @@ export default function ChispasFeed({
   const recordViewProgress = useCallback(async (item: ChispaFeedItem, positionSeconds: number) => {
     if (!Number.isFinite(positionSeconds) || viewSessionUnavailableRef.current.has(item.id)) return;
     const lastHeartbeat = viewHeartbeatAtRef.current.get(item.id) ?? 0;
-    if (Date.now() - lastHeartbeat < 3500) return;
+    if (Date.now() - lastHeartbeat < 1000) return;
     const sessionId = viewSessionByIdRef.current.get(item.id) ?? await startViewSession(item);
     if (!sessionId) return;
     viewHeartbeatAtRef.current.set(item.id, Date.now());
@@ -1660,16 +1660,26 @@ export default function ChispasFeed({
                       if (previousMediaPosition === undefined) {
                         accumulatedPlayback += Math.max(0, video.currentTime);
                       } else {
-                        let playbackDelta = video.currentTime - previousMediaPosition;
-                        // The Chispas player loops. Convert a loop reset into forward watched time.
-                        if (
+                        const playbackDelta = video.currentTime - previousMediaPosition;
+                        const loopWrapped =
                           playbackDelta < 0
                           && Number.isFinite(video.duration)
                           && video.duration > 0
-                          && previousMediaPosition - video.currentTime > video.duration * 0.5
-                        ) {
-                          playbackDelta += video.duration;
+                          && previousMediaPosition >= video.duration * 0.75
+                          && video.currentTime <= video.duration * 0.25;
+
+                        if (loopWrapped) {
+                          // Each natural loop is a new playback and must get a fresh session.
+                          viewSessionByIdRef.current.delete(item.id);
+                          viewSessionUnavailableRef.current.delete(item.id);
+                          viewHeartbeatAtRef.current.delete(item.id);
+                          accumulatedPlayback = Math.max(0, video.currentTime);
+                          lastMediaPositionByIdRef.current.set(item.id, video.currentTime);
+                          accumulatedPlaybackSecondsByIdRef.current.set(item.id, accumulatedPlayback);
+                          void startViewSession(item);
+                          return;
                         }
+
                         if (Number.isFinite(playbackDelta) && playbackDelta > 0) {
                           accumulatedPlayback += playbackDelta;
                         }

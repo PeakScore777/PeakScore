@@ -1675,7 +1675,7 @@ export default function ChispasFeed({
             </motion.section>
           </motion.div>
         )}
-      </AnimatePresence>  )}
+      </AnimatePresence>
     </main>
   );
 }

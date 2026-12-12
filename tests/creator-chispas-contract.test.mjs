@@ -364,7 +364,7 @@ test("El botón Enviar de Chispas conserva el tamaño compacto y la animación o
   assert.ok(comments.includes("ps-chispa-comment-input-shell"));
   assert.ok(comments.includes("ps-chispa-comment-emoji-button"));
   assert.ok(comments.includes("function ChispaSendCommentButton"));
-  assert.ok(comments.includes("insertReplyEmoji(emoji)"));
+  assert.ok(comments.includes("function insertReplyEmoji(emoji: string)"));
   assert.ok(comments.includes("overflow: visible !important;"));
   assert.ok(comments.includes("creator-comment-menu-item:hover"));
   assert.ok(comments.includes("creator-comment-options-trigger:hover"));
@@ -490,7 +490,7 @@ test("la reacción visual reproduce la animación original de Uiverse al cambiar
 test("el contador de likes es instantáneo y nunca oculta el cero", () => {
   assert.match(feed, /count=\{likeCount\}/);
   assert.match(feed, /count: number/);
-  assert.match(feed, /aria-live="polite"\}>{Math\.max\(0, Number\.isFinite\(count\)/);
+  assert.ok(feed.includes('aria-live="polite">{Math.max(0, Number.isFinite(count) ? Math.trunc(count) : 0)'));
   assert.match(feed, /animation: ps-chispa-heart-filled 1s/);
   assert.doesNotMatch(feed, /count=\{<AnimatedNumber value=\{likeCount\}/);
 });
@@ -500,7 +500,7 @@ test("los contadores de likes y comentarios muestran cero cuando faltan datos", 
   assert.match(feed, /const commentCount = Math\.max\(0, Number\.isFinite\(Number\(item\.commentCount\)\)/);
   assert.match(feed, /count=\{likeCount\}/);
   assert.match(feed, /count: number/);
-  assert.match(feed, /aria-live="polite"\}>{Math\.max\(0, Number\.isFinite\(count\)/);
+  assert.ok(feed.includes('aria-live="polite">{Math.max(0, Number.isFinite(count) ? Math.trunc(count) : 0)'));
   assert.doesNotMatch(feed, /count=\{<AnimatedNumber value=\{likeCount\}/);
   assert.match(feed, /AnimatedNumber value=\{commentCount\}/);
   assert.match(feed, /setCommentPanelCount\(commentCount\)/);

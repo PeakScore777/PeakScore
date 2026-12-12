@@ -12,6 +12,11 @@ const watchLoading = read("../app/explorador/[id]/loading.tsx");
 const player = read("../components/aprender/PublishedCreatorContent.tsx");
 const migration = read("../supabase/migrations/20261212220900_creator_content_saves_and_explorer_interactions.sql");
 const globalCss = read("../app/globals.css");
+const commentSheetStart = actions.indexOf('<motion.section\n              role="dialog"');
+const commentSheetEnd = actions.indexOf("</motion.section>", commentSheetStart);
+const commentSheet = commentSheetStart >= 0 && commentSheetEnd > commentSheetStart
+  ? actions.slice(commentSheetStart, commentSheetEnd)
+  : "";
 
 test("mobile Explorer keeps Chispas in its rail and wires normal-video actions", () => {
   assert.match(explorer, /\.eq\("is_short", false\)/);
@@ -122,7 +127,10 @@ test("video actions persist saves and open the reusable comments bottom sheet", 
   assert.match(actions, /dragControls=\{commentsDragControls\}/);
   assert.match(actions, /dragListener=\{false\}/);
   assert.match(actions, /onPointerDown=\{\(event\) => commentsDragControls\.start\(event\)\}/);
-  assert.doesNotMatch(actions, /<motion\.div[\s\S]*?drag="y"[\s\S]*?commentsDragControls/);
+  assert.ok(commentSheet.length > 0, "El panel móvil de comentarios debe existir");
+  assert.doesNotMatch(commentSheet, /<motion\.div[\s\S]*?drag="y"/);
+  assert.match(commentSheet, /dragControls=\{commentsDragControls\}/);
+  assert.match(commentSheet, /dragListener=\{false\}/);
   assert.match(actions, /drag="y"/);
   assert.match(actions, /dragConstraints=\{\{ top: -160, bottom: 760 \}\}/);
   assert.match(actions, /setCommentsExpanded\(true\)/);

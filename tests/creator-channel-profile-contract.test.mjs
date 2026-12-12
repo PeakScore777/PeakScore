@@ -69,13 +69,21 @@ test("Creator abre en formato de canal con banner, avatar, nombre y descripción
   assert.doesNotMatch(profile, /setNotice|Foto de perfil actualizada|Nombre actualizado|Descripción actualizada/);
 });
 
-test("la cabecera del canal muestra cuatro estadísticas con iconos monocromáticos y sin separadores", () => {
-  assert.match(profile, /Users aria-hidden="true"[^>]*fill="#050505" stroke="#ffffff"/);
-  assert.match(profile, /ThumbsUp aria-hidden="true"[^>]*fill="#050505" stroke="#ffffff"/);
-  assert.match(profile, /Clapperboard aria-hidden="true"[^>]*fill="#050505" stroke="#ffffff"/);
-  assert.match(profile, /Eye aria-hidden="true"[^>]*fill="#050505" stroke="#ffffff"/);
+test("la cabecera del canal muestra pictogramas negros con borde blanco y cuatro contadores sin puntos", () => {
+  assert.match(profile, /type CreatorMetricIconKind = "followers" \| "likes" \| "videos" \| "views"/);
+  assert.match(profile, /kind === "followers"/);
+  assert.match(profile, /kind === "likes"/);
+  assert.match(profile, /kind === "videos"/);
+  assert.match(profile, /kind === "views"/);
+  assert.match(profile, /fill="#050505"/);
+  assert.match(profile, /stroke="#ffffff"/);
+  assert.match(profile, /CreatorChannelMetricIcon kind="followers"/);
+  assert.match(profile, /CreatorChannelMetricIcon kind="likes"/);
+  assert.match(profile, /CreatorChannelMetricIcon kind="videos"/);
+  assert.match(profile, /CreatorChannelMetricIcon kind="views"/);
   assert.match(profile, /CreatorStatsAnimatedNumber value=\{stats\.total_views\}/);
   assert.doesNotMatch(profile, /<span aria-hidden="true">·<\/span>/);
+  assert.doesNotMatch(profile, /<Users|<ThumbsUp|<Clapperboard|<Eye/);
   assert.match(profile, /sm:left-\[200px\]/);
   assert.match(profile, /relative mt-1 min-h-\[36px\] max-w-\[850px\]/);
   assert.match(profile, /<div className="max-w-\[190px\]">/);

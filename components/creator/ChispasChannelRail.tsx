@@ -110,12 +110,12 @@ export default function ChispasChannelRail({
           .eq("access_type", "free")
           .eq("visibility", "public")
           .order("published_at", { ascending: false })
-          .limit(mode === "explorer" ? 100 : 12);
+          .limit(mode === "explorer" && mobileInline ? 100 : 12);
         if (mode === "channel" && creatorId) contentQuery = contentQuery.eq("owner_id", creatorId);
         const { data, error } = await contentQuery;
         if (error) throw error;
         const fetchedRows = data ?? [];
-        const rows = mode === "explorer" ? shuffleItems(fetchedRows).slice(0, 4) : fetchedRows;
+        const rows = mode === "explorer" && mobileInline ? shuffleItems(fetchedRows).slice(0, 4) : fetchedRows;
         if (cancelled) return;
 
         // Paint every published Chispa immediately. Thumbnails are an optional

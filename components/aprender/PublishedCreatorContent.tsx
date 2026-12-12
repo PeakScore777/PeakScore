@@ -613,7 +613,7 @@ function CreatorVideoPlayer({
           </button>
         </div>
 
-        <div className="pointer-events-auto relative mb-0 h-[3px] sm:mb-1 sm:h-6">
+        <div className="pointer-events-auto relative mb-0 h-[7px] sm:mb-1 sm:h-6">
           {isScrubbing && duration > 0 && (
             <span
               className="pointer-events-none absolute bottom-5 z-30 -translate-x-1/2 rounded-lg bg-[#080808]/95 px-2.5 py-1.5 text-[11px] font-semibold tabular-nums text-white shadow-lg"
@@ -643,7 +643,7 @@ function CreatorVideoPlayer({
               setIsScrubbing(false);
             }}
             onKeyDown={handleSeekKeyDown}
-            className="absolute inset-x-0 bottom-0 z-20 flex h-full cursor-pointer touch-none items-end outline-none sm:inset-y-0 sm:items-center"
+            className="absolute inset-x-0 top-0 z-20 flex h-full cursor-pointer touch-none items-start outline-none sm:inset-y-0 sm:items-center"
           >
             <div className="relative h-[3px] w-full overflow-visible rounded-full bg-white/45 transition-[height] duration-100 group-hover/player:h-[5px]">
               <div className="absolute inset-y-0 left-0 rounded-full bg-[#2788ff]" style={{ width: progress + "%" }} />

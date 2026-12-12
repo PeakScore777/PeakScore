@@ -41,6 +41,9 @@ test("normal-video watch recommendations never request or render Chispas", () =>
   assert.match(actions, /onLikesCount\?\.\(optimisticLikes\)/);
   assert.doesNotMatch(actions, /mobileIdentity\.handle|mobileIdentity\.subject/);
   assert.match(player, /function handleVideoClick\(event: React\.MouseEvent/);
+  assert.match(player, /function handleVideoPointerUp\(event: React\.PointerEvent/);
+  assert.match(player, /onPointerUp=\{handleVideoPointerUp\}/);
+  assert.match(player, /function handleMobileVideoTap\(clientX: number\)/);
   assert.match(player, /matchMedia\("\(max-width: 639px\)"\)/);
   assert.match(player, /previousTap\.side === side/);
   assert.match(player, /skip\(side \* 10\)/);

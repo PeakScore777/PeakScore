@@ -26,6 +26,7 @@ const chispasViewMigration = read("../supabase/migrations/20261212161041_creator
 const chispasHeartbeatMigration = read("../supabase/migrations/20261212161256_creator_chispas_fast_initial_view_heartbeat.sql");
 const chispasRepeatViewsMigration = read("../supabase/migrations/20261212170027_creator_chispas_count_every_verified_loop_realtime.sql");
 const chispasViewDayMigration = read("../supabase/migrations/20261212170108_creator_chispas_restore_view_day_value_without_dedupe.sql");
+const chispasCompletionMigration = read("../supabase/migrations/20261212170836_creator_chispas_count_view_only_after_full_playback.sql");
 const explorer = read("../app/explorador/[id]/page.tsx");
 const publishedExplorerContent = read("../components/aprender/PublishedCreatorContent.tsx");
 
@@ -664,7 +665,13 @@ test("Chispas acumula tiempo real a través de los bucles y cuenta reproduccione
   assert.doesNotMatch(viewSessionFlow, /item\.isOwnContent/);
   assert.match(feed, /lastMediaPositionByIdRef/);
   assert.match(feed, /accumulatedPlaybackSecondsByIdRef/);
-  assert.ok(feed.includes("const loopWrapped ="));
+  const videoElement = feed.slice(feed.indexOf("<video"), feed.indexOf('className="size-full cursor-pointer bg-black object-contain"'));
+  assert.ok(videoElement.includes("onEnded={(event) => {"));
+  assert.ok(videoElement.includes("completeViewSession(item, durationSeconds, finalPositionSeconds)"));
+  assert.ok(videoElement.includes("video.currentTime = 0"));
+  assert.ok(videoElement.includes("await video.play()"));
+  assert.doesNotMatch(videoElement, /\\n\\s+loop\\s*\\n/);
+  assert.ok(feed.includes('supabase.rpc("complete_creator_content_view_session"'));
   assert.match(chispasViewMigration, /c\.is_short/);
   assert.match(chispasViewMigration, /v_owner = v_user and not coalesce\(v_is_short, false\)/);
   assert.match(chispasRepeatViewsMigration, /then 1 else 30 end/);
@@ -689,4 +696,17 @@ test("cada repetición válida de una Chispa crea una vista nueva y actualiza el
   assert.ok(chispasRepeatViewsMigration.includes("on conflict (content_id, viewer_id, view_day) do nothing"));
   assert.match(chispasRepeatViewsMigration, /then 1 else 30 end/);
   assert.match(chispasViewDayMigration, /view_day/);
+});
+
+
+test("una vista de Chispas solo se inserta cuando termina el video completo", () => {
+  const videoElement = feed.slice(feed.indexOf("<video"), feed.indexOf('className="size-full cursor-pointer bg-black object-contain"'));
+  assert.ok(videoElement.includes("onEnded={(event) => {"));
+  assert.ok(videoElement.includes("completeViewSession(item, durationSeconds, finalPositionSeconds)"));
+  assert.doesNotMatch(videoElement, /\\n\\s+loop\\s*\\n/);
+  assert.match(chispasCompletionMigration, /awaiting_completion/);
+  assert.match(chispasCompletionMigration, /p_position_seconds < p_duration_seconds - 0\\.15/);
+  assert.match(chispasCompletionMigration, /video_not_fully_verified/);
+  assert.match(chispasCompletionMigration, /creator_complete_content_view_session/);
+  assert.match(chispasCompletionMigration, /create or replace function public\\.complete_creator_content_view_session/);
 });

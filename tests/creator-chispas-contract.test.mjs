@@ -514,7 +514,8 @@ test("el carrusel del Explorador pinta Chispas publicadas antes de cargar miniat
   assert.match(channelRail, /setItems\(rows\.map\(\(row\) => \(\{/);
   assert.match(channelRail, /setLoadedCreatorId\(scopeKey\);[\s\S]*if \(!rows\.length\) return;/);
   assert.match(channelRail, /Thumbnail enhancement failed; keeping Chispa cards visible/);
-  assert.match(channelRail, /if \(!scopeKey \|\| loading\) return null/);
+  assert.match(channelRail, /if \(!scopeKey\) return null/);
+  assert.match(channelRail, /if \(mode !== "explorer"\) return null/);
   assert.match(channelRail, /mode === "explorer" \? "text-\[#263329\]" : "text-\[#eef2ee\]"/);
   assert.match(channelRail, /Todavía no hay Chispas publicadas\./);
 });
@@ -522,7 +523,8 @@ test("el carrusel del Explorador pinta Chispas publicadas antes de cargar miniat
 test("Chispas no aparece en el canal hasta que haya videos publicados", () => {
   assert.match(channelRail, /<h2[^>]*>Chispas/);
   assert.doesNotMatch(channelRail, /Sparkles|Aprende en segundos|CreatorChispasUploader|Todavía no has publicado Chispas|isOwnChannel/);
-  assert.match(channelRail, /if \(!scopeKey \|\| loading\) return null/);
+  assert.match(channelRail, /if \(!scopeKey\) return null/);
+  assert.match(channelRail, /if \(mode !== "explorer"\) return null/);
 });
 
 test("Chispas conserva el canal de origen, oculta el launcher y organiza el reproductor en tres columnas", () => {

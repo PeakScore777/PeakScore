@@ -542,8 +542,8 @@ export default function PremiumCreatorContentGate({
           mix-blend-mode: screen;
         }
         .ps-premium-offer-card-feature-art--teacher img {
-          width: 150%;
-          height: 150%;
+          width: 170%;
+          height: 170%;
           max-width: none;
           object-fit: contain;
         }

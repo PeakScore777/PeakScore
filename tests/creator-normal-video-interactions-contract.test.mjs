@@ -83,8 +83,10 @@ test("normal-video watch recommendations never request or render Chispas", () =>
   const mobileDescriptionIndex = watchLoading.indexOf('className="mt-2 rounded-xl bg-[#f1f1f1] px-3.5 py-3 sm:hidden"');
   const mobileActionsIndex = watchLoading.indexOf('className="mt-4 flex w-full min-w-0 flex-nowrap items-center justify-between gap-1.5 sm:hidden"');
   const desktopActionsIndex = watchLoading.indexOf('className="mt-4 hidden min-w-0 items-center justify-between gap-4 sm:flex"');
-  const commentsCardIndex = watchLoading.indexOf('bg-[#262626] px-4 py-3.5');
+  const commentsCardIndex = watchLoading.indexOf('ps-explorer-skeleton mt-5 h-[118px] w-full rounded-[16px] sm:hidden');
   const courseContentIndex = watchLoading.indexOf('Contenido del curso');
+  assert.match(watchLoading, /ps-explorer-skeleton mt-5 h-\[118px\] w-full rounded-\[16px\] sm:hidden/);
+  assert.doesNotMatch(watchLoading, /Comentarios|bg-\[#262626\]|bg-white\/15/);
   assert.ok(mobileMetaIndex < mobileDescriptionIndex && mobileDescriptionIndex < mobileActionsIndex);
   assert.ok(mobileActionsIndex < desktopActionsIndex && desktopActionsIndex < commentsCardIndex);
   assert.ok(commentsCardIndex < courseContentIndex);

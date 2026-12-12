@@ -264,6 +264,25 @@ test("Chispas muestra comentarios TikTok con respuesta compacta y sin separadore
   assert.doesNotMatch(feed, /<header className="[^"]*border-b border-white\/10/);
 });
 
+
+test("fijar comentarios no los marca como editados y los espectadores reciben el cambio en tiempo real", () => {
+  const pinMigration = read("../supabase/migrations/20261211234424_creator_comment_edit_and_pin_realtime.sql");
+  assert.match(comments, /edited_at/);
+  assert.match(comments, /comment\.edited_at && <span>· editado<\/span>/);
+  assert.match(comments, /\.order\("is_pinned", \{ ascending: false \}\)/);
+  assert.match(comments, /comments_updated/);
+  assert.match(pinMigration, /add column if not exists edited_at timestamptz/);
+  assert.match(pinMigration, /set is_pinned = p_pinned/);
+  assert.match(pinMigration, /leave updated_at and edited_at alone/);
+  assert.match(pinMigration, /'comments_updated'/);
+});
+
+test("los likes y sus contadores se actualizan sin animación de entrada retardada", () => {
+  assert.match(comments, /updateReactionStats\(commentId, \(current\) =>/);
+  assert.doesNotMatch(comments, /animatedReactions|reactionAnimationTimersRef/);
+  assert.doesNotMatch(comments, /creator-count-arrive tabular-nums/);
+});
+
 test("El botón Enviar de Chispas conserva el tamaño compacto y la animación original de Uiverse", () => {
   assert.ok(comments.includes("ps-chispa-comment-composer"));
   assert.ok(comments.includes("ps-chispa-comment-input-shell"));
@@ -271,7 +290,10 @@ test("El botón Enviar de Chispas conserva el tamaño compacto y la animación o
   assert.ok(comments.includes("function ChispaSendCommentButton"));
   assert.ok(comments.includes("insertReplyEmoji(emoji)"));
   assert.ok(comments.includes("overflow: visible !important;"));
-  assert.ok(comments.includes("creator-comment-menu-jelly"));
+  assert.ok(comments.includes("creator-comment-menu-item:hover"));
+  assert.ok(comments.includes("creator-comment-options-trigger:hover"));
+  assert.doesNotMatch(comments, /creator-comment-menu-jelly|creator-comment-menu-jelly/);
+  assert.doesNotMatch(comments, /animatedReactions|reactionAnimationTimersRef/);
   assert.ok(comments.includes("creator-comment-delete-option"));
   assert.ok(comments.includes("From Uiverse.io by 00Kubi - https://uiverse.io/00Kubi/red-crab-76"));
   assert.ok(comments.includes("ps-chispa-send-state--default"));

@@ -50,7 +50,10 @@ test("normal-video watch recommendations never request or render Chispas", () =>
   assert.match(player, /pointer-events-auto mb-\[3px\] flex h-8 items-end justify-between sm:hidden/);
   assert.match(player, /pointer-events-auto hidden items-center justify-between gap-2 text-white sm:flex/);
   assert.match(player, /absolute right-\[7px\] top-3 z-30 flex items-center gap-1 sm:hidden/);
-  assert.match(player, /playbackFeedback === "rewind"[\s\S]*?left-\[12%\][\s\S]*?>-10<\/span>/);\n  assert.match(player, /playbackFeedback === "forward"[\s\S]*?right-\[12%\][\s\S]*?>\+10<\/span>/);\n  assert.match(player, /text-\[#a6a6a6\]/);\n  assert.match(player, /playbackFeedback === "pause"/);
+  assert.match(player, /playbackFeedback === "rewind"[\s\S]*?left-\[12%\][\s\S]*?>-10<\/span>/);
+  assert.match(player, /playbackFeedback === "forward"[\s\S]*?right-\[12%\][\s\S]*?>\+10<\/span>/);
+  assert.match(player, /text-\[#a6a6a6\]/);
+  assert.match(player, /playbackFeedback === "pause"/);
   assert.match(player, /playbackFeedback === "play"/);
   assert.match(player, /touchAction: "manipulation"/);
   assert.match(player, /showSave=\{content\.content_type === "course" && content\.access_type === "free"\}/);
@@ -80,7 +83,9 @@ test("video actions persist saves and open the reusable comments bottom sheet", 
   assert.match(actions, /Abrir comentarios del vídeo/);
   assert.match(actions, /mobileIdentity && \(/);
   assert.match(actions, /size-11 shrink-0 items-center justify-center overflow-hidden rounded-full sm:hidden/);
-  assert.match(actions, /ml-\[3px\] inline-flex size-11 shrink-0 items-center.*sm:ml-\[25px\] sm:size-10/);\n  assert.match(actions, /hidden -translate-x-1\/2 items-center gap-2[\\s\\S]*?sm:inline-flex/);\n  assert.match(actions, /inline-flex size-11 items-center justify-center overflow-visible/);
+  assert.match(actions, /ml-\[3px\] inline-flex size-11 shrink-0 items-center.*sm:ml-\[25px\] sm:size-10/);
+  assert.match(actions, /hidden -translate-x-1\/2 items-center gap-2[\\s\\S]*?sm:inline-flex/);
+  assert.match(actions, /inline-flex size-11 items-center justify-center overflow-visible/);
   assert.match(actions, /hidden items-center gap-2 sm:inline-flex/);
   assert.match(actions, /w-full min-w-0 flex-nowrap items-center gap-1\.5/);
 });

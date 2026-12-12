@@ -1377,25 +1377,18 @@ export default function PublishedCreatorContent({
                   initialReaction={content.viewerReaction}
                   initialFollowing={content.isFollowing}
                   isOwnContent={content.isOwnContent}
-
                   mobileIdentity={{
-
                     href: "/canal/" + encodeURIComponent(content.creatorId),
-
                     avatarUrl: content.creatorAvatarUrl || "/avatars/default-user.webp",
-
                     handle: content.creatorHandle,
-
                     subject: content.subject,
-
                     alt: content.creator_name || "Profesor PeakScore",
-
                   }}
-                   initialCommentCount={content.commentCount}
-                   initialSaved={content.initialSaved}
-                   commentPreview={content.commentPreview}
-                   showComments={content.content_type === "course"}
-                   showSave={content.content_type === "course" && content.access_type === "free"}
+                  initialCommentCount={content.commentCount}
+                  initialSaved={content.initialSaved}
+                  commentPreview={content.commentPreview}
+                  showComments={content.content_type === "course"}
+                  showSave={content.content_type === "course" && content.access_type === "free"}
                   onViewCount={setViewCount}
                 />
               ) : (

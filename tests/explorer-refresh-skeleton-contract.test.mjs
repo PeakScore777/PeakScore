@@ -156,7 +156,7 @@ test("F5 selecciona videos y Chispas aleatorios por usuario sin perder la pagina
   assert.match(learningCatalog, /function shuffleExplorerItems/);
   assert.match(learningCatalog, /const EXPLORER_PAGE_SIZE = 48/);
   assert.match(learningCatalog, /const EXPLORER_RANDOM_POOL_SIZE = 120/);
-  assert.match(learningCatalog, /const cards = shuffleExplorerItems\(await attachExplorerCardMetadata/);
+  assert.match(learningCatalog, /const shuffledCards = shuffleExplorerItems\(await attachExplorerCardMetadata/);
   assert.match(learningCatalog, /overflowCardsRef\.current = shuffledCards\.slice\(EXPLORER_PAGE_SIZE\)/);
   assert.match(learningCatalog, /nextOffsetRef\.current = start \+ rows\.length/);
   assert.match(chispasRail, /function shuffleItems/);
@@ -170,7 +170,7 @@ test("F5 selecciona videos y Chispas aleatorios por usuario sin perder la pagina
 
 test("cada Chispa abierta inicia su cola con esa publicación y continúa con otras al azar", () => {
   assert.match(chispasRoute, /rows = \[[\s\S]*requestedVideoId[\s\S]*shuffleChispaRows\(rows\.filter/);
-  assert.match(chispasRoute, /shuffleChispaRows\(rows\)/);
+  assert.match(chispasRoute, /shuffleChispaRows\(\(latestRows \?\? \[\]\) as ChispaRow\[\]\)/);
   assert.match(chispasFeed, /const orderedItems = useMemo/);
   assert.match(chispasFeed, /initialVideoId/);
   assert.match(watchPageRoute, /function shuffleExplorerRecommendations/);

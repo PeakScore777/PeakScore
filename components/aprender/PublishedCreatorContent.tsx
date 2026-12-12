@@ -400,7 +400,11 @@ function CreatorVideoPlayer({
     singleTapTimerRef.current = setTimeout(() => {
       singleTapTimerRef.current = null;
       lastTapRef.current = null;
-      togglePlayback();
+
+      // A single tap on either side is reserved for seeking gestures.
+      // Never let a trailing tap from a repeated +10/-10 sequence toggle
+      // playback. Only a single tap in the center controls play/pause.
+      if (side === 0) togglePlayback();
     }, 320);
   }
 

@@ -1784,6 +1784,8 @@ export default function CreatorChannelVideos({
         /* From Uiverse.io by mrhyddenn - https://uiverse.io/mrhyddenn/massive-earwig-94
            MIT License, Copyright (c) mrhyddenn */
         .ps-creator-premium-uiverse-card {
+          border-radius: 20px;
+          background: linear-gradient(170deg, rgba(58, 56, 56, .623) 0%, rgb(31, 31, 31) 100%);
           box-shadow: 0 25px 50px rgba(0, 0, 0, .55);
           cursor: pointer;
           transition: all .3s;
@@ -1851,19 +1853,6 @@ export default function CreatorChannelVideos({
           mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
           mask-composite: exclude;
           animation: ps-creator-premium-border-chroma 6s linear infinite;
-        }
-        .ps-creator-premium-card-subject {
-          position: relative;
-          top: 9px;
-          color: #fff2fb;
-          font-family: var(--font-silkscreen), monospace;
-          font-size: clamp(8px, .76vw, 11px);
-          font-weight: 700;
-          line-height: 1.45;
-          letter-spacing: .035em;
-          text-transform: uppercase;
-          -webkit-text-stroke: .42px #ed78bd;
-          text-shadow: 1px 1px 0 #642650, 2px 2px 0 rgba(0,0,0,.78);
         }
         @media (prefers-reduced-motion: reduce) {
           .ps-creator-premium-chroma,

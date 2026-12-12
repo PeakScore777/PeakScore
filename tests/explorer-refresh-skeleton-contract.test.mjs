@@ -14,32 +14,30 @@ const omegaLauncher = read("../components/layout/GlobalOrbyClassroomLauncher.tsx
 const globalNavbar = read("../components/layout/GlobalNavbar.tsx");
 const explorerMetadataMigration = read("../supabase/migrations/20261212174236_creator_explorer_mobile_feed_card_metadata.sql");
 const chispasRoute = read("../app/chispas/page.tsx");
+const chispasFeed = read("../components/aprender/ChispasFeed.tsx");
 
-test("el Explorador muestra Chispas como cuadrícula Shorts en móvil y conserva el carrusel en escritorio", () => {
-  assert.match(learningCatalog, /<LearningExplorerSection \/>[\s\S]*<ChispasChannelRail creatorId=\{null\} mode="explorer" \/>/);
-  assert.match(learningCatalog, /order-2 sm:order-1/);
-  assert.match(learningCatalog, /order-1 mt-0 sm:order-2/);
+test("el Explorador intercala Chispas reales después de dos videos normales en móvil", () => {
+  assert.match(learningCatalog, /<LearningExplorerSection \/>[\s\S]*<ChispasChannelRail creatorId=\{null\} mode="explorer" desktopOnly \/>/);
   assert.match(learningCatalog, /import ChispasChannelRail from "@\/components\/creator\/ChispasChannelRail"/);
+  assert.match(learningCatalog, /index === Math\.min\(1, items\.length - 1\)/);
+  assert.match(learningCatalog, /mobileInline/);
   assert.match(chispasRail, /mode\?: "channel" \| "explorer"/);
-  assert.match(chispasRail, /mode === "explorer" \? "explorer" : creatorId/);
+  assert.match(chispasRail, /mobileInline\?: boolean/);
+  assert.match(chispasRail, /desktopOnly\?: boolean/);
   assert.match(chispasRail, /\.eq\("is_short", true\)/);
   assert.match(chispasRail, /\.eq\("publication_status", "published"\)/);
   assert.match(chispasRail, /\.eq\("access_type", "free"\)/);
   assert.match(chispasRail, /\.eq\("visibility", "public"\)/);
-  assert.match(chispasRail, /\/aprender\/mira-y-aprende/);
+  assert.match(chispasRail, /\.limit\(mode === "explorer" \? 100 : 12\)/);
+  assert.match(chispasRail, /shuffleItems\(fetchedRows\)\.slice\(0, 4\)/);
   assert.match(chispasRail, /grid grid-cols-2 gap-\[3px\] sm:hidden/);
-  assert.ok(chispasRail.includes('.limit(mode === "explorer" ? 4 : 12)'));
-  assert.ok(chispasRail.includes('Array.from({ length: 4 }, (_, index) => {'));
-  assert.ok(chispasRail.includes('aria-label="Espacio disponible para una próxima Chispa"'));
-  assert.ok(chispasRail.includes("Próxima Chispa"));
-  assert.match(chispasRail, /relative hidden sm:block/);
   assert.match(chispasRail, /aspect-\[2\/3\] w-full rounded-none border-0/);
   assert.match(chispasRail, /aspect-\[9\/16\] w-\[calc/);
-  assert.match(chispasRail, /aria-label="Ver todas las Chispas"/);
+  assert.doesNotMatch(chispasRail, /Plus|Próxima Chispa|Espacio disponible para una próxima Chispa/);
 });
 
 test("F5 mantiene la estructura del Explorador con esqueletos hasta que llegan videos y Chispas", () => {
-  assert.match(explorerRoute, /<LearningExplorerSection \/>[\s\S]*<ChispasChannelRail creatorId=\{null\} mode="explorer" \/>/);
+  assert.match(explorerRoute, /<LearningExplorerSection \/>[\s\S]*<ChispasChannelRail creatorId=\{null\} mode="explorer" desktopOnly \/>/);
   assert.match(explorerRouteLoading, /aria-label="Cargando el Explorador"/);
   assert.match(explorerRouteLoading, /aria-busy="true"/);
   assert.match(explorerRouteLoading, /grid gap-5 sm:grid sm:grid-cols-2 xl:grid-cols-3/);
@@ -150,5 +148,33 @@ test("los videos normales se presentan en móvil como feed de YouTube con miniat
 test("abrir una Chispa desde el Explorador permite volver a Mira y aprende", () => {
   assert.match(chispasRail, /\/aprender\/mira-y-aprende/);
   assert.match(chispasRoute, /requestedReturnTo === "\/aprender\/mira-y-aprende"/);
-  assert.match(explorerRoute, /order-2 sm:order-1[\s\S]*order-1 mt-0 sm:order-2/);
+  assert.match(learningCatalog, /index === Math\.min\(1, items\.length - 1\)[\s\S]*mobileInline/);
+});
+
+
+test("F5 aleatoriza videos y Chispas de manera independiente por carga", () => {
+  assert.match(learningCatalog, /function shuffleExplorerItems/);
+  assert.match(learningCatalog, /const EXPLORER_PAGE_SIZE = 48/);
+  assert.match(learningCatalog, /const cards = shuffleExplorerItems\(await attachExplorerCardMetadata/);
+  assert.match(chispasRail, /function shuffleItems/);
+  assert.match(chispasRoute, /function shuffleChispaRows/);
+  assert.match(chispasRoute, /let rows = shuffleChispaRows/);
+  assert.match(chispasFeed, /function shuffleChispaFeedItems/);
+  assert.match(chispasFeed, /const rows = shuffleChispaFeedItems/);
+});
+
+test("cada Chispa abierta inicia su cola con esa publicación y continúa con otras al azar", () => {
+  assert.match(chispasRoute, /rows = \[[\s\S]*requestedVideoId[\s\S]*shuffleChispaRows\(rows\.filter/);
+  assert.match(chispasRoute, /shuffleChispaRows\(rows\)/);
+  assert.match(chispasFeed, /const orderedItems = useMemo/);
+  assert.match(chispasFeed, /initialVideoId/);
+  assert.match(watchPageRoute, /function shuffleExplorerRecommendations/);
+  assert.match(watchPageRoute, /const chispasRaw = shuffleExplorerRecommendations\(chispasRows \?\? \[\]\)/);
+});
+
+test("las recomendaciones normales cambian al entrar a otro video del Explorador", () => {
+  assert.match(watchPageRoute, /function shuffleExplorerRecommendations/);
+  assert.match(watchPageRoute, /shuffleExplorerRecommendations\(recommendationRows \?\? \[\]\)\.slice/);
+  assert.match(watchPageRoute, /\.limit\(48\)/);
+  assert.match(page, /recommendations\.map\(\(item\) =>/);
 });

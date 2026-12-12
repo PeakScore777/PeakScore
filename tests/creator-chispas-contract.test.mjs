@@ -658,12 +658,12 @@ test("los metadatos de Chispas alinean el contador y usan un ojo negro con borde
 
 test("Chispas acumula tiempo real a través de los bucles y cuenta reproducciones propias verificadas", () => {
   const viewSessionFlow = feed.slice(feed.indexOf("const startViewSession"), feed.indexOf("const setVideoRef"));
-  assert.doesNotMatch(viewSessionFlow, /item\\.isOwnContent/);
+  assert.doesNotMatch(viewSessionFlow, /item\.isOwnContent/);
   assert.match(feed, /lastMediaPositionByIdRef/);
   assert.match(feed, /accumulatedPlaybackSecondsByIdRef/);
-  assert.match(feed, /playbackDelta \\+= video\\.duration/);
-  assert.match(chispasViewMigration, /c\\.is_short/);
-  assert.match(chispasViewMigration, /v_owner = v_user and not coalesce\\(v_is_short, false\\)/);
+  assert.match(feed, /playbackDelta \+= video\.duration/);
+  assert.match(chispasViewMigration, /c\.is_short/);
+  assert.match(chispasViewMigration, /v_owner = v_user and not coalesce\(v_is_short, false\)/);
   assert.match(chispasViewMigration, /then 3 else 30 end/);
   assert.match(chispasViewMigration, /creator_heartbeat_content_view_session/);
 });

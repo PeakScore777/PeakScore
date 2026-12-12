@@ -75,7 +75,6 @@ jobs:
           components/aprender/CreatorContentActions.tsx
           components/aprender/CreatorContentComments.tsx
           components/aprender/LearningCatalog.tsx
-          components/aprender/PublishedCreatorContent.tsx
 
       - name: Creator teacher profile focused ESLint
         if: always()

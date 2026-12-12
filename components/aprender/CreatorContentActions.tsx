@@ -358,7 +358,7 @@ export default function CreatorContentActions({
       `}</style>
 
       <div className="flex min-w-0 flex-wrap items-center gap-3">
-        {!isOwnContent && (
+        {!compact && !isOwnContent && (
           <motion.div
             className="relative ml-[25px] inline-flex size-10 items-center justify-center"
             onHoverStart={() => setFollowTooltipOpen(true)}

@@ -4,7 +4,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { Check, FileText, Maximize2, MoreVertical, Play, Volume2, X } from "lucide-react";
+import { BookOpen, FileText, GraduationCap, Maximize2, MoreVertical, Play, UserRound, Video, Volume2, X } from "lucide-react";
 import { supabase } from "@/lib/supabase/browser";
 
 type PremiumRecommendation = {
@@ -350,6 +350,404 @@ export default function PremiumCreatorContentGate({
           letter-spacing: 0;
           text-wrap: balance;
         }
+
+        /* From Uiverse.io by seoulchik - https://uiverse.io/seoulchik/funny-seahorse-89
+           MIT License, Copyright (c) seoulchik */
+        .ps-premium-offer-card {
+          --ps-offer-primary: #ff3e00;
+          --ps-offer-primary-hover: #ff6d43;
+          --ps-offer-secondary: #4d61ff;
+          --ps-offer-secondary-hover: #5e70ff;
+          --ps-offer-accent: #00e0b0;
+          --ps-offer-text: #050505;
+          --ps-offer-bg: #ffffff;
+          --ps-offer-shadow: #000000;
+          --ps-offer-pattern: #cfcfcf;
+          position: relative;
+          width: 100%;
+          max-width: 28em;
+          background: var(--ps-offer-bg);
+          border: .35em solid var(--ps-offer-text);
+          border-radius: .6em;
+          box-shadow: .7em .7em 0 var(--ps-offer-shadow), inset 0 0 0 .15em rgba(0, 0, 0, .05);
+          transition: all .4s cubic-bezier(.23, 1, .32, 1);
+          overflow: hidden;
+          font-family: ui-sans-serif, system-ui, sans-serif;
+          transform-origin: center;
+          color: var(--ps-offer-text);
+        }
+        .ps-premium-offer-card:hover {
+          transform: translate(-.25em, -.25em) scale(1.01);
+          box-shadow: .95em .95em 0 var(--ps-offer-shadow);
+        }
+        .ps-premium-offer-card:hover .ps-premium-offer-card-pattern-grid,
+        .ps-premium-offer-card:hover .ps-premium-offer-card-overlay-dots {
+          opacity: 1;
+        }
+        .ps-premium-offer-card:active {
+          transform: translate(.1em, .1em) scale(.99);
+          box-shadow: .5em .5em 0 var(--ps-offer-shadow);
+        }
+        .ps-premium-offer-card::before {
+          content: "";
+          position: absolute;
+          top: -1em;
+          right: -1em;
+          width: 4em;
+          height: 4em;
+          background: var(--ps-offer-accent);
+          transform: rotate(45deg);
+          z-index: 1;
+        }
+        .ps-premium-offer-card::after {
+          content: "★";
+          position: absolute;
+          top: .4em;
+          right: .4em;
+          color: var(--ps-offer-text);
+          font-size: 1.2em;
+          font-weight: bold;
+          z-index: 3;
+          pointer-events: none;
+        }
+        .ps-premium-offer-card-pattern-grid {
+          position: absolute;
+          inset: 0;
+          background-image: linear-gradient(to right, rgba(0, 0, 0, .05) 1px, transparent 1px), linear-gradient(to bottom, rgba(0, 0, 0, .05) 1px, transparent 1px);
+          background-size: .5em .5em;
+          pointer-events: none;
+          opacity: .5;
+          transition: opacity .4s ease;
+          z-index: 1;
+        }
+        .ps-premium-offer-card-overlay-dots {
+          position: absolute;
+          inset: 0;
+          background-image: radial-gradient(var(--ps-offer-pattern) 1px, transparent 1px);
+          background-size: 1em 1em;
+          background-position: -.5em -.5em;
+          pointer-events: none;
+          opacity: 0;
+          transition: opacity .4s ease;
+          z-index: 1;
+        }
+        .ps-premium-offer-card-bold-pattern {
+          position: absolute;
+          top: 0;
+          right: 0;
+          width: 6em;
+          height: 6em;
+          opacity: .15;
+          pointer-events: none;
+          z-index: 1;
+        }
+        .ps-premium-offer-card-title-area {
+          position: relative;
+          padding: 1.15em 1.35em;
+          padding-right: 3.7em;
+          background: var(--ps-offer-primary);
+          color: var(--ps-offer-bg);
+          font-weight: 800;
+          font-size: 1.12em;
+          display: flex;
+          justify-content: space-between;
+          align-items: center;
+          gap: .6em;
+          border-bottom: .35em solid var(--ps-offer-text);
+          text-transform: uppercase;
+          letter-spacing: .05em;
+          z-index: 2;
+          overflow: hidden;
+        }
+        .ps-premium-offer-card-title-area::before {
+          content: "";
+          position: absolute;
+          inset: 0;
+          background: repeating-linear-gradient(45deg, rgba(0, 0, 0, .1), rgba(0, 0, 0, .1) .5em, transparent .5em, transparent 1em);
+          pointer-events: none;
+          opacity: .3;
+        }
+        .ps-premium-offer-card-title {
+          position: relative;
+          z-index: 1;
+          min-width: 0;
+          line-height: 1.2;
+          font-size: clamp(.86rem, 3.1vw, 1.08rem);
+        }
+        .ps-premium-offer-card-tag {
+          position: relative;
+          z-index: 1;
+          flex: 0 0 auto;
+          background: var(--ps-offer-bg);
+          color: var(--ps-offer-text);
+          font-size: .58em;
+          font-weight: 800;
+          padding: .4em .7em;
+          border: .15em solid var(--ps-offer-text);
+          border-radius: .3em;
+          box-shadow: .2em .2em 0 var(--ps-offer-shadow);
+          text-transform: uppercase;
+          letter-spacing: .1em;
+          transform: rotate(3deg);
+          transition: all .3s ease;
+        }
+        .ps-premium-offer-card:hover .ps-premium-offer-card-tag {
+          transform: rotate(-2deg) scale(1.08);
+          box-shadow: .25em .25em 0 var(--ps-offer-shadow);
+        }
+        .ps-premium-offer-card-body {
+          position: relative;
+          padding: 1.25em 1.35em 1.4em;
+          z-index: 2;
+        }
+        .ps-premium-offer-card-description {
+          margin-bottom: 1.2em;
+          color: var(--ps-offer-text);
+          font-size: .92em;
+          line-height: 1.42;
+          font-weight: 500;
+        }
+        .ps-premium-offer-card-feature-grid {
+          display: grid;
+          grid-template-columns: 1fr 1fr;
+          gap: .95em .8em;
+          margin-bottom: 1.2em;
+        }
+        .ps-premium-offer-card-feature-item {
+          display: flex;
+          min-width: 0;
+          align-items: center;
+          gap: .6em;
+          transition: transform .2s ease;
+        }
+        .ps-premium-offer-card-feature-item:hover {
+          transform: translateX(.2em);
+        }
+        .ps-premium-offer-card-feature-icon {
+          width: 1.8em;
+          height: 1.8em;
+          display: flex;
+          flex: 0 0 auto;
+          align-items: center;
+          justify-content: center;
+          background: var(--ps-offer-secondary);
+          border: .12em solid var(--ps-offer-text);
+          border-radius: .3em;
+          box-shadow: .2em .2em 0 rgba(0, 0, 0, .2);
+          transition: all .2s ease;
+        }
+        .ps-premium-offer-card-feature-item:hover .ps-premium-offer-card-feature-icon {
+          background: var(--ps-offer-secondary-hover);
+          transform: rotate(-5deg);
+        }
+        .ps-premium-offer-card-feature-icon svg {
+          width: 1em;
+          height: 1em;
+          color: var(--ps-offer-bg);
+          stroke-width: 2.2;
+        }
+        .ps-premium-offer-card-feature-text {
+          min-width: 0;
+          overflow-wrap: anywhere;
+          font-size: .78em;
+          font-weight: 650;
+          color: var(--ps-offer-text);
+          line-height: 1.35;
+        }
+        .ps-premium-offer-card-material-note {
+          margin: -.25em 0 1.1em;
+          color: #383838;
+          font-size: .72em;
+          line-height: 1.45;
+        }
+        .ps-premium-offer-card-actions {
+          display: flex;
+          justify-content: space-between;
+          align-items: center;
+          gap: .8em;
+          margin-top: 1.15em;
+          padding-top: 1.05em;
+          border-top: .15em dashed rgba(0, 0, 0, .15);
+          position: relative;
+        }
+        .ps-premium-offer-card-actions::before {
+          content: "✂";
+          position: absolute;
+          top: -.8em;
+          left: 50%;
+          transform: translateX(-50%) rotate(90deg);
+          background: var(--ps-offer-bg);
+          padding: 0 .5em;
+          font-size: 1em;
+          color: rgba(0, 0, 0, .4);
+        }
+        .ps-premium-offer-card-price {
+          position: relative;
+          min-width: 0;
+          font-size: clamp(1.45em, 5vw, 1.8em);
+          font-weight: 800;
+          color: var(--ps-offer-text);
+          background: var(--ps-offer-bg);
+          line-height: 1.05;
+          white-space: nowrap;
+        }
+        .ps-premium-offer-card-price::before {
+          content: "";
+          position: absolute;
+          bottom: .05em;
+          left: 0;
+          width: 100%;
+          height: .2em;
+          background: var(--ps-offer-accent);
+          z-index: -1;
+          opacity: .5;
+        }
+        .ps-premium-offer-card-price-currency {
+          font-size: .6em;
+          font-weight: 700;
+          vertical-align: top;
+          margin-right: .1em;
+        }
+        .ps-premium-offer-card-price-period {
+          display: block;
+          margin-top: .25em;
+          font-size: .4em;
+          font-weight: 600;
+          color: rgba(0, 0, 0, .6);
+        }
+        .ps-premium-offer-card-button {
+          position: relative;
+          flex: 0 0 auto;
+          background: var(--ps-offer-secondary);
+          color: var(--ps-offer-bg);
+          font-size: .82em;
+          font-weight: 800;
+          padding: .72em .9em;
+          border: .2em solid var(--ps-offer-text);
+          border-radius: .4em;
+          box-shadow: .3em .3em 0 var(--ps-offer-shadow);
+          cursor: pointer;
+          transition: all .2s ease;
+          overflow: hidden;
+          text-transform: uppercase;
+          letter-spacing: .035em;
+        }
+        .ps-premium-offer-card-button::before {
+          content: "";
+          position: absolute;
+          top: 0;
+          left: -100%;
+          width: 100%;
+          height: 100%;
+          background: linear-gradient(90deg, transparent 0%, rgba(255, 255, 255, .2) 50%, transparent 100%);
+          transition: left .6s ease;
+        }
+        .ps-premium-offer-card-button:hover:not(:disabled) {
+          background: var(--ps-offer-secondary-hover);
+          transform: translate(-.1em, -.1em);
+          box-shadow: .4em .4em 0 var(--ps-offer-shadow);
+        }
+        .ps-premium-offer-card-button:hover:not(:disabled)::before {
+          left: 100%;
+        }
+        .ps-premium-offer-card-button:active:not(:disabled) {
+          transform: translate(.1em, .1em);
+          box-shadow: .15em .15em 0 var(--ps-offer-shadow);
+        }
+        .ps-premium-offer-card-button:disabled {
+          cursor: not-allowed;
+          opacity: .45;
+        }
+        .ps-premium-offer-card-dots {
+          position: absolute;
+          bottom: 2em;
+          left: -2em;
+          width: 8em;
+          height: 4em;
+          opacity: .3;
+          transform: rotate(-10deg);
+          pointer-events: none;
+          z-index: 1;
+        }
+        .ps-premium-offer-card-accent-shape {
+          position: absolute;
+          width: 2.5em;
+          height: 2.5em;
+          background: var(--ps-offer-secondary);
+          border: .15em solid var(--ps-offer-text);
+          border-radius: .3em;
+          transform: rotate(45deg);
+          bottom: -1.2em;
+          right: 2em;
+          z-index: 0;
+          transition: transform .3s ease;
+        }
+        .ps-premium-offer-card:hover .ps-premium-offer-card-accent-shape {
+          transform: rotate(55deg) scale(1.1);
+        }
+        .ps-premium-offer-card-stamp {
+          position: absolute;
+          bottom: 1.05em;
+          left: 1.05em;
+          width: 3.4em;
+          height: 3.4em;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          border: .15em solid rgba(0, 0, 0, .3);
+          border-radius: 50%;
+          transform: rotate(-15deg);
+          opacity: .2;
+          z-index: 1;
+          pointer-events: none;
+        }
+        .ps-premium-offer-card-stamp-text {
+          font-size: .52em;
+          font-weight: 800;
+          text-transform: uppercase;
+          letter-spacing: .05em;
+        }
+        .ps-premium-offer-card-corner-slice {
+          position: absolute;
+          bottom: 0;
+          left: 0;
+          width: 1.5em;
+          height: 1.5em;
+          background: var(--ps-offer-bg);
+          border-right: .25em solid var(--ps-offer-text);
+          border-top: .25em solid var(--ps-offer-text);
+          border-radius: 0 .5em 0 0;
+          z-index: 1;
+        }
+        .ps-premium-offer-dialog-close {
+          position: absolute;
+          top: -.65rem;
+          right: -.65rem;
+          z-index: 30;
+          display: inline-flex;
+          width: 2.5rem;
+          height: 2.5rem;
+          align-items: center;
+          justify-content: center;
+          border: .2rem solid #050505;
+          border-radius: .4rem;
+          background: #ffffff;
+          color: #050505;
+          box-shadow: .25rem .25rem 0 #000000;
+          transition: transform .2s ease, background .2s ease;
+        }
+        .ps-premium-offer-dialog-close:hover {
+          transform: translate(-.1rem, -.1rem);
+          background: #ffb144;
+        }
+        @media (max-width: 380px) {
+          .ps-premium-offer-card-body { padding: 1.05em 1em 1.15em; }
+          .ps-premium-offer-card-title-area { padding: 1em; padding-right: 3.3em; }
+          .ps-premium-offer-card-feature-grid { gap: .8em .55em; }
+          .ps-premium-offer-card-feature-text { font-size: .72em; }
+          .ps-premium-offer-card-button { padding: .68em .72em; font-size: .72em; }
+        }
+
         @media (prefers-reduced-motion: reduce) {
           .ps-premium-chroma,
           .ps-premium-gummy-chroma,
@@ -499,7 +897,7 @@ export default function PremiumCreatorContentGate({
 
       {premiumInfoOpen && (
         <div
-          className={contentType === "material" ? "fixed inset-0 z-[1200] flex items-center justify-center overflow-y-auto bg-[#050505] px-3 py-4 sm:px-5" : "fixed inset-x-0 bottom-0 top-[76px] z-[1200] flex items-center justify-center overflow-y-auto bg-black/80 px-3 py-3 backdrop-blur-md sm:top-[96px] sm:px-5 sm:py-3"}
+          className={contentType === "material" ? "fixed inset-0 z-[1200] flex items-center justify-center overflow-y-auto bg-[#050505] px-5 py-8" : "fixed inset-x-0 bottom-0 top-[76px] z-[1200] flex items-center justify-center overflow-y-auto bg-black/80 px-5 py-8 backdrop-blur-md sm:top-[96px] sm:px-7"}
           role="presentation"
           onClick={closePremiumInfo}
         >
@@ -507,131 +905,150 @@ export default function PremiumCreatorContentGate({
             role="dialog"
             aria-modal="true"
             aria-labelledby="creator-premium-offer-title"
-            className="relative my-auto max-h-full w-full max-w-[740px] overflow-y-auto rounded-[24px] border-2 border-[#e8b932] bg-[radial-gradient(ellipse_at_50%_0%,#211b0d_0%,#090909_43%,#050505_100%)] p-3.5 text-white shadow-[0_0_18px_rgba(255,193,30,.38),0_0_54px_rgba(255,174,0,.16)] sm:p-5"
+            className="relative my-auto w-full max-w-[28em] overflow-visible"
             onClick={(event) => event.stopPropagation()}
           >
-            <div className="pointer-events-none absolute inset-0 rounded-[22px] border border-[#fff1b0]/35" />
             <button
               type="button"
               onClick={closePremiumInfo}
               aria-label="Cerrar información Premium"
-              className="absolute right-3 top-3 z-10 inline-flex size-9 items-center justify-center text-white transition hover:scale-110 hover:text-[#ffd84d]"
+              className="ps-premium-offer-dialog-close"
             >
-              <X className="size-5" />
+              <X className="size-5" strokeWidth={2.5} />
             </button>
 
-            <div className="relative z-[1] text-center">
-              <h2 id="creator-premium-offer-title" className="translate-y-[27px] font-black text-[clamp(19px,2.7vw,27px)] tracking-[.015em] text-white [font-family:var(--font-silkscreen),monospace]">
-                Contenido
-              </h2>
-              <PremiumGummyWordmark className="ps-premium-wordmark ps-premium-modal-wordmark mx-auto" />
-              <p className="-translate-y-[27px] text-base font-extrabold text-white sm:text-lg">de este canal</p>
-              <p className="mx-auto -mt-1 max-w-[580px] text-xs leading-5 text-[#c8c8ce] sm:text-sm">
-                Desbloquea el contenido exclusivo que {creatorName} ha publicado en este canal.
-              </p>
-            </div>
+            {/* From Uiverse.io by seoulchik - https://uiverse.io/seoulchik/funny-seahorse-89
+                MIT License, Copyright (c) seoulchik */}
+            <div className="ps-premium-offer-card">
+              <div className="ps-premium-offer-card-pattern-grid" aria-hidden="true" />
+              <div className="ps-premium-offer-card-overlay-dots" aria-hidden="true" />
 
-            <div className="relative z-[1] mt-4 grid gap-3 sm:grid-cols-2">
-              <section className="rounded-[18px] border border-[#c43cff] bg-[linear-gradient(145deg,rgba(95,20,129,.28),rgba(26,12,42,.82))] p-3 shadow-[0_0_16px_rgba(177,48,255,.18)]">
-                <div className="flex items-center gap-3">
-                  <Image
-                    src="/images/creator/video-icon.webp"
-                    alt=""
-                    width={48}
-                    height={48}
-                    unoptimized
-                    className="size-12 shrink-0 object-contain"
+              <div className="ps-premium-offer-card-bold-pattern" aria-hidden="true">
+                <svg viewBox="0 0 100 100" className="h-full w-full">
+                  <path
+                    strokeDasharray="15 10"
+                    strokeWidth="10"
+                    stroke="#000"
+                    fill="none"
+                    d="M0,0 L100,0 L100,100 L0,100 Z"
                   />
-                  <div>
-                    <h3 className="text-base font-black text-white">Contenido</h3>
-                    <p className="mt-0.5 text-xs font-semibold text-[#e8c8ff]">
-                      Videos Premium ({formatCount(currentPremiumVideoCount)})
-                    </p>
+                </svg>
+              </div>
+
+              <div className="ps-premium-offer-card-title-area">
+                <h2 id="creator-premium-offer-title" className="ps-premium-offer-card-title">
+                  Contenido del canal
+                </h2>
+                <span className="ps-premium-offer-card-tag">Premium</span>
+              </div>
+
+              <div className="ps-premium-offer-card-body">
+                <p className="ps-premium-offer-card-description">
+                  Desbloquea las clases y recursos exclusivos que {creatorName} ha publicado en este canal.
+                </p>
+
+                <div className="ps-premium-offer-card-feature-grid">
+                  <div className="ps-premium-offer-card-feature-item">
+                    <div className="ps-premium-offer-card-feature-icon">
+                      <Video aria-hidden="true" />
+                    </div>
+                    <span className="ps-premium-offer-card-feature-text">
+                      Videos y clases ({formatCount(currentPremiumVideoCount)})
+                    </span>
+                  </div>
+
+                  <div className="ps-premium-offer-card-feature-item">
+                    <div className="ps-premium-offer-card-feature-icon">
+                      <FileText aria-hidden="true" />
+                    </div>
+                    <span className="ps-premium-offer-card-feature-text">
+                      Materiales ({formatCount(currentPremiumMaterialCount)})
+                    </span>
+                  </div>
+
+                  <div className="ps-premium-offer-card-feature-item">
+                    <div className="ps-premium-offer-card-feature-icon">
+                      <BookOpen aria-hidden="true" />
+                    </div>
+                    <span className="ps-premium-offer-card-feature-text" title={currentPremiumSubjects.length ? currentPremiumSubjects.join(", ") : subject}>
+                      Materias: {currentPremiumSubjects.length ? currentPremiumSubjects.join(", ") : subject}
+                    </span>
+                  </div>
+
+                  <div className="ps-premium-offer-card-feature-item">
+                    <div className="ps-premium-offer-card-feature-icon">
+                      <GraduationCap aria-hidden="true" />
+                    </div>
+                    <span className="ps-premium-offer-card-feature-text" title={creatorName}>
+                      Publicado por {creatorName}
+                    </span>
                   </div>
                 </div>
-                <ul className="mt-3 space-y-2 text-xs leading-[1.35rem] text-[#f1eafa]">
-                  <li className="flex items-start gap-2">
-                    <Check className="mt-0.5 size-4 shrink-0 text-[#24e94e]" strokeWidth={3} />
-                    <span>{formatCount(premiumVideoCount)} videos y clases exclusivas</span>
-                  </li>
-                  <li className="flex items-start gap-2">
-                    <Check className="mt-0.5 size-4 shrink-0 text-[#24e94e]" strokeWidth={3} />
-                    <span>Materias: {currentPremiumSubjects.length ? currentPremiumSubjects.join(", ") : subject}</span>
-                  </li>
-                  <li className="flex items-start gap-2">
-                    <Check className="mt-0.5 size-4 shrink-0 text-[#24e94e]" strokeWidth={3} />
-                    <span>Clases publicadas por este profesor</span>
-                  </li>
-                </ul>
-              </section>
 
-              <section className="rounded-[18px] border border-[#397dff] bg-[linear-gradient(145deg,rgba(22,68,141,.3),rgba(9,23,48,.86))] p-3 shadow-[0_0_16px_rgba(47,114,255,.18)]">
-                <div className="flex items-center gap-3">
-                  <Image
-                    src="/images/creator/material-icon.webp"
-                    alt=""
-                    width={48}
-                    height={48}
-                    unoptimized
-                    className="size-12 shrink-0 object-contain"
-                  />
-                  <div>
-                    <h3 className="text-base font-black text-white">Material</h3>
-                    <p className="mt-0.5 text-xs font-semibold text-[#c8dcff]">
-                      Material Premium ({formatCount(currentPremiumMaterialCount)})
-                    </p>
-                  </div>
-                </div>
-                {currentPremiumMaterialBreakdown.length > 0 ? (
-                  <ul className="mt-3 space-y-2 text-xs leading-[1.35rem] text-[#edf4ff]">
-                    {currentPremiumMaterialBreakdown.slice(0, 5).map((item) => (
-                      <li key={item.type} className="flex items-start gap-2">
-                        <Check className="mt-0.5 size-4 shrink-0 text-[#24e94e]" strokeWidth={3} />
-                        <span className="min-w-0 flex-1">{premiumMaterialTypeLabel(item.type)}</span>
-                        <span className="shrink-0 font-extrabold text-[#ffe17a]">({formatCount(Number(item.count) || 0)})</span>
-                      </li>
-                    ))}
-                  </ul>
-                ) : (
-                  <p className="mt-3 text-xs leading-5 text-[#c5d6f1]">
-                    El profesor todavía no ha publicado materiales Premium en este canal.
+                {currentPremiumMaterialBreakdown.length > 0 && (
+                  <p className="ps-premium-offer-card-material-note">
+                    Incluye: {currentPremiumMaterialBreakdown.slice(0, 3).map((item) =>
+                      premiumMaterialTypeLabel(item.type) + " (" + formatCount(Number(item.count) || 0) + ")",
+                    ).join(" · ")}
                   </p>
                 )}
-              </section>
-            </div>
 
-            <div className="relative z-[1] mt-4 flex flex-col items-center justify-between gap-2 rounded-[16px] border border-[#d9aa28] bg-[linear-gradient(110deg,rgba(79,54,8,.45),rgba(10,10,10,.88),rgba(79,54,8,.45))] px-3 py-3 sm:flex-row sm:px-5">
-              <span className="text-sm font-bold text-[#f2e5c7]">Precio del canal</span>
-              {currentMonthlyPriceCop !== null ? (
-                <div className="text-center sm:text-right">
-                  <strong className="text-[clamp(24px,4vw,34px)] font-black text-[#ffd84d] drop-shadow-[0_0_12px_rgba(255,191,0,.35)]">
-                    {formatCopPrice(currentMonthlyPriceCop)}
-                  </strong>
-                  <span className="ml-2 text-sm font-semibold text-[#ddd]">/ mes</span>
+                <div className="ps-premium-offer-card-actions">
+                  <div className="ps-premium-offer-card-price">
+                    {currentMonthlyPriceCop !== null ? (
+                      <>
+                        <span className="ps-premium-offer-card-price-currency">$</span>
+                        {new Intl.NumberFormat("es-CO", { maximumFractionDigits: 0 }).format(currentMonthlyPriceCop)}
+                        <span className="ps-premium-offer-card-price-period">al mes</span>
+                      </>
+                    ) : (
+                      <>
+                        <span className="block text-[.62em] leading-tight">Sin precio</span>
+                        <span className="ps-premium-offer-card-price-period">por ahora</span>
+                      </>
+                    )}
+                  </div>
+
+                  <button
+                    type="button"
+                    disabled={currentMonthlyPriceCop === null}
+                    onClick={() => setPurchaseNotice(true)}
+                    className="ps-premium-offer-card-button"
+                  >
+                    Obtener Premium
+                  </button>
                 </div>
-              ) : (
-                <span className="text-sm font-semibold text-[#e9d7a8]">El profesor aún no configura el precio.</span>
-              )}
-            </div>
 
-            <div className="relative z-[1] mt-4 flex flex-col items-center gap-1.5">
-              <button
-                type="button"
-                disabled={monthlyPriceCop === null}
-                onClick={() => setPurchaseNotice(true)}
-                className="ps-premium-offer-cta w-full max-w-[380px] rounded-full border-2 border-[#e6b72d] bg-white px-5 py-3 text-center text-base font-black text-black shadow-[0_0_16px_rgba(255,198,36,.24)] transition hover:brightness-105 disabled:cursor-not-allowed disabled:opacity-45"
-              >
-                <span className="ps-premium-chroma">Obtener Premium</span>
-              </button>
-              {monthlyPriceCop === null ? (
-                <p className="text-center text-xs text-[#b7ab8e]">El botón se habilitará cuando el profesor configure el precio.</p>
-              ) : (
-                <p className="text-center text-xs text-[#b7ab8e]">
-                  {purchaseNotice
-                    ? "La suscripción y el pago por canal aún no están habilitados en PeakScore."
-                    : "El precio corresponde únicamente a este canal."}
+                <p className="mt-3 text-center text-[.68em] font-semibold leading-relaxed text-[#555]" aria-live="polite">
+                  {currentMonthlyPriceCop === null
+                    ? "El profesor aún no configura el precio del canal."
+                    : purchaseNotice
+                      ? "La suscripción y el pago por canal aún no están habilitados en PeakScore."
+                      : "El precio corresponde únicamente a este canal."}
                 </p>
-              )}
+              </div>
+
+              <div className="ps-premium-offer-card-dots" aria-hidden="true">
+                <svg viewBox="0 0 80 40" className="h-full w-full">
+                  <circle fill="#000" r="3" cy="10" cx="10" />
+                  <circle fill="#000" r="3" cy="10" cx="30" />
+                  <circle fill="#000" r="3" cy="10" cx="50" />
+                  <circle fill="#000" r="3" cy="10" cx="70" />
+                  <circle fill="#000" r="3" cy="20" cx="20" />
+                  <circle fill="#000" r="3" cy="20" cx="40" />
+                  <circle fill="#000" r="3" cy="20" cx="60" />
+                  <circle fill="#000" r="3" cy="30" cx="10" />
+                  <circle fill="#000" r="3" cy="30" cx="30" />
+                  <circle fill="#000" r="3" cy="30" cx="50" />
+                  <circle fill="#000" r="3" cy="30" cx="70" />
+                </svg>
+              </div>
+
+              <div className="ps-premium-offer-card-accent-shape" aria-hidden="true" />
+              <div className="ps-premium-offer-card-corner-slice" aria-hidden="true" />
+              <div className="ps-premium-offer-card-stamp" aria-hidden="true">
+                <span className="ps-premium-offer-card-stamp-text">PeakScore</span>
+              </div>
             </div>
           </section>
         </div>

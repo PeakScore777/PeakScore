@@ -265,6 +265,16 @@ test("Chispas muestra comentarios TikTok con respuesta compacta y sin separadore
 });
 
 
+test("guardar un comentario sin cambiar su texto no lo marca como editado", () => {
+  assert.match(comments, /const originalBody = comment\.body\.trim\(\)\.slice\(0, 500\)/);
+  assert.match(comments, /if \(nextBody === originalBody\)/);
+  assert.match(comments, /if \(nextBody === originalBody\) \{[\s\S]*?setEditingId\(null\);[\s\S]*?return;/);
+  assert.match(comments, /editingBody\.trim\(\)\.slice\(0, 500\) === comment\.body\.trim\(\)\.slice\(0, 500\)/);
+  const editMigration = read("../supabase/migrations/20261211235830_creator_comment_skip_unchanged_edits.sql");
+  assert.match(editMigration, /for update of comment/);
+  assert.match(editMigration, /if v_existing_body is not distinct from v_body then\s+return v_existing_body;/);
+  assert.match(editMigration, /set body = v_body,[\s\S]*edited_at = v_edited_at/);
+});
 test("fijar comentarios no los marca como editados y los espectadores reciben el cambio en tiempo real", () => {
   const pinMigration = read("../supabase/migrations/20261211234424_creator_comment_edit_and_pin_realtime.sql");
   assert.match(comments, /edited_at/);

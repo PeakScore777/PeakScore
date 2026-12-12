@@ -23,6 +23,7 @@ const videoQuotaAuditMigration = read("../supabase/migrations/20261211191948_cre
 const videoAuditEvidenceMigration = read("../supabase/migrations/20261211192145_creator_video_audit_require_evidence.sql");
 const realtimeMetricsMigration = read("../supabase/migrations/20261211233000_creator_realtime_metrics_and_comment_event_split.sql");
 const explorer = read("../app/explorador/[id]/page.tsx");
+const publishedExplorerContent = read("../components/aprender/PublishedCreatorContent.tsx");
 
 test("el modal de Chispas mantiene el límite de descripción y elimina los textos redundantes", () => {
   assert.match(uploader, /maxLength=\{250\}/);
@@ -195,6 +196,24 @@ test("las Chispas se publican de inmediato y pasan a una auditoría humana indep
   assert.match(feedPage, /initialHasMore=\{\(latestRows \?\? \[\]\)\.length === 24\}/);
   assert.match(feedPage, /initialOffset=\{\(latestRows \?\? \[\]\)\.length\}/);
 
+});
+
+test("el reproductor del Explorador muestra tres Chispas como la fila vertical de YouTube", () => {
+  assert.match(explorer, /\.eq\("is_short", true\)/);
+  assert.match(explorer, /\.eq\("content_type", "course"\)/);
+  assert.match(explorer, /\.eq\("publication_status", "published"\)/);
+  assert.match(explorer, /\.eq\("access_type", "free"\)/);
+  assert.match(explorer, /\.eq\("visibility", "public"\)/);
+  assert.match(explorer, /\.limit\(3\)/);
+  assert.match(explorer, /get_creator_chispas_engagement/);
+  assert.match(explorer, /chispasRecommendations=\{chispasRecommendations\}/);
+  assert.match(publishedExplorerContent, /type ChispaRecommendation/);
+  assert.match(publishedExplorerContent, /chispasRecommendations\.slice\(0, 3\)/);
+  assert.match(publishedExplorerContent, /grid grid-cols-3 gap-2\.5/);
+  assert.match(publishedExplorerContent, /aspect-\[2\/3\]/);
+  assert.match(publishedExplorerContent, /\/chispas\?video=/);
+  assert.match(publishedExplorerContent, /returnTo=/);
+  assert.match(publishedExplorerContent, /relativePublicationDate\(item\.publishedAt\)/);
 });
 
 test("Chispas aparece debajo de los videos gratuitos sin mezclarse con cursos normales", () => {

@@ -308,6 +308,7 @@ export default function CreatorContentComments({
 }) {
   const [comments, setComments] = useState<CommentRow[]>([]);
   const [commentCount, setCommentCount] = useState(initialCount);
+  const [sortMode, setSortMode] = useState<"featured" | "recent">("featured");
   useEffect(() => {
     onCountChange?.(commentCount);
   }, [commentCount, onCountChange]);
@@ -608,9 +609,17 @@ export default function CreatorContentComments({
 
   const rootComments = useMemo(() => comments
     .filter((comment) => !comment.parent_id)
-    .sort((a, b) => Number(b.is_pinned) - Number(a.is_pinned)
-      || new Date(b.created_at).getTime() - new Date(a.created_at).getTime()),
-  [comments]);
+    .sort((a, b) => {
+      if (sortMode === "featured") {
+        const pinDifference = Number(b.is_pinned) - Number(a.is_pinned);
+        if (pinDifference !== 0) return pinDifference;
+        const aLikes = reactionStats.get(a.id)?.likes ?? 0;
+        const bLikes = reactionStats.get(b.id)?.likes ?? 0;
+        if (bLikes !== aLikes) return bLikes - aLikes;
+      }
+      return new Date(b.created_at).getTime() - new Date(a.created_at).getTime();
+    }),
+  [comments, reactionStats, sortMode]);
 
   async function insertComment(parentId: string | null, text: string) {
     const message = text.trim().slice(0, 500);
@@ -1202,8 +1211,30 @@ export default function CreatorContentComments({
       data-theme={theme}
       className={"creator-comments-panel min-w-0 bg-transparent opacity-100 " + (theme === "dark" ? "creator-comments-panel-dark flex h-full min-h-0 flex-col text-white" : "mt-6 text-[#111111]")}
     >
-      <div className="mb-2 flex justify-end">
-        <span className="text-[11px] font-semibold tabular-nums text-[#777]">
+      <div className={"mb-2 flex items-center justify-between gap-3 " + (theme === "dark" ? "flex-wrap" : "justify-end")}>
+        {theme === "dark" && (
+          <div className="flex items-center gap-2" role="tablist" aria-label="Ordenar comentarios">
+            <button
+              type="button"
+              role="tab"
+              aria-selected={sortMode === "featured"}
+              onClick={() => setSortMode("featured")}
+              className={"rounded-full px-3.5 py-2 text-[12px] font-bold transition-colors " + (sortMode === "featured" ? "bg-white text-[#111111]" : "bg-[#292929] text-white hover:bg-[#353535]")}
+            >
+              Destacados
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={sortMode === "recent"}
+              onClick={() => setSortMode("recent")}
+              className={"rounded-full px-3.5 py-2 text-[12px] font-bold transition-colors " + (sortMode === "recent" ? "bg-white text-[#111111]" : "bg-[#292929] text-white hover:bg-[#353535]")}
+            >
+              Más recientes
+            </button>
+          </div>
+        )}
+        <span className={"text-[11px] font-semibold tabular-nums " + (theme === "dark" ? "text-white/60" : "text-[#777]")}>
           <AnimatedNumber value={commentCount} /> {commentCount === 1 ? "comentario" : "comentarios"}
         </span>
       </div>
@@ -1390,7 +1421,8 @@ export default function CreatorContentComments({
           margin-top: 0 !important;
         }
         .creator-comments-panel-dark > .mb-2 {
-          display: none;
+          display: flex;
+          flex: 0 0 auto;
         }
         .creator-comments-panel-dark > .ps-chispa-comment-composer {
           order: 3;

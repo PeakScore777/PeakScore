@@ -3,7 +3,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ChevronRight, Play } from "lucide-react";
+import { ChevronRight, MoreHorizontal, Play } from "lucide-react";
 import { supabase } from "@/lib/supabase/browser";
 
 type ChispaCard = {
@@ -12,6 +12,52 @@ type ChispaCard = {
   subject: string;
   thumbnailUrl: string | null;
 };
+
+function ChispaThumbnailCard({
+  item,
+  returnTo,
+  mobile = false,
+}: {
+  item: ChispaCard;
+  returnTo: string;
+  mobile?: boolean;
+}) {
+  return (
+    <Link
+      href={"/chispas?video=" + encodeURIComponent(item.id) + "&returnTo=" + encodeURIComponent(returnTo)}
+      className={
+        "group relative block shrink-0 snap-start overflow-hidden border border-white/10 bg-[#151515] outline-none " +
+        (mobile
+          ? "aspect-[9/16] w-full rounded-[2px]"
+          : "aspect-[9/16] w-[calc((100%_-_12px)_/_2)] rounded-xl sm:w-[calc((100%_-_24px)_/_3)] lg:w-[calc((100%_-_36px)_/_4)] xl:w-[calc((100%_-_48px)_/_5)]")
+      }
+    >
+      {item.thumbnailUrl ? (
+        <Image
+          src={item.thumbnailUrl}
+          alt={item.title}
+          fill
+          unoptimized
+          sizes={mobile
+            ? "(max-width: 640px) 50vw, 20vw"
+            : "(max-width: 640px) 50vw, (max-width: 1024px) 33vw, (max-width: 1280px) 25vw, 20vw"}
+          className="object-cover"
+        />
+      ) : (
+        <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_top,#443026,#101010_60%)]" />
+      )}
+      <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/10 to-transparent" />
+      <span className="absolute inset-0 flex items-center justify-center opacity-0 transition-opacity duration-200 group-hover:opacity-100">
+        <span className="flex size-10 items-center justify-center rounded-full bg-black/70 text-white backdrop-blur">
+          <Play className="ml-0.5 size-4 fill-white" />
+        </span>
+      </span>
+      <span className="absolute inset-x-3 bottom-3 line-clamp-3 text-xs font-bold leading-4 text-white">
+        {item.title}
+      </span>
+    </Link>
+  );
+}
 
 export default function ChispasChannelRail({
   creatorId,
@@ -139,24 +185,37 @@ export default function ChispasChannelRail({
   };
 
   if (!scopeKey) return null;
-  const returnTo = mode === "explorer" ? "/aprender" : "/canal/" + creatorId;
+  const returnTo = mode === "explorer" ? "/aprender/mira-y-aprende" : "/canal/" + creatorId;
 
   if (loading) {
     if (mode !== "explorer") return null;
     return (
-      <section aria-label="Chispas" aria-busy="true" className="space-y-3">
-        <div className="flex items-center justify-between gap-3">
-          <h2 className="text-base font-extrabold text-[#263329]">Chispas</h2>
+      <section aria-label="Chispas" aria-busy="true" className="overflow-hidden rounded-[18px] bg-[#202020] sm:space-y-3 sm:overflow-visible sm:rounded-none sm:bg-transparent">
+        <div className="flex items-center justify-between gap-3 px-4 py-4 sm:px-0 sm:py-0">
+          <h2 className="text-[22px] font-extrabold text-white sm:text-base sm:text-[#263329]">Chispas</h2>
+          <MoreHorizontal className="size-6 text-white/70 sm:hidden" aria-hidden="true"/>
         </div>
-        <div className="flex gap-3 overflow-hidden pb-1" aria-hidden="true">
+        <div className="grid grid-cols-2 gap-[3px] sm:hidden" aria-hidden="true">
+          {Array.from({ length: 4 }, (_, index) => (
+            <div
+              key={"chispa-loading-grid-" + index}
+              className="relative aspect-[9/16] overflow-hidden bg-[#151515]"
+              style={{ animationDelay: (index * 65) + "ms" }}
+            >
+              <div className="absolute inset-0 animate-pulse bg-gradient-to-br from-[#303030] via-[#1a1a1a] to-[#303030]" />
+              <div className="absolute inset-x-0 bottom-0 h-20 animate-pulse bg-gradient-to-t from-black/80 to-transparent" />
+            </div>
+          ))}
+        </div>
+        <div className="hidden gap-3 overflow-hidden pb-1 sm:flex" aria-hidden="true">
           {Array.from({ length: 5 }, (_, index) => (
             <div
               key={"chispa-loading-" + index}
-              className="relative aspect-[9/16] w-[calc((100%_-_12px)_/_2)] shrink-0 overflow-hidden rounded-xl border border-[#dfe6df] bg-[#e5ebe3] sm:w-[calc((100%_-_24px)_/_3)] lg:w-[calc((100%_-_36px)_/_4)] xl:w-[calc((100%_-_48px)_/_5)]"
+              className="relative aspect-[9/16] w-[calc((100%_-_12px)_/_2)] shrink-0 overflow-hidden rounded-xl border border-white/10 bg-[#151515] sm:w-[calc((100%_-_24px)_/_3)] lg:w-[calc((100%_-_36px)_/_4)] xl:w-[calc((100%_-_48px)_/_5)]"
               style={{ animationDelay: (index * 65) + "ms" }}
             >
-              <div className="absolute inset-0 animate-pulse bg-gradient-to-br from-[#eef2ec] via-[#dce5d9] to-[#eef2ec]" />
-              <div className="absolute inset-x-0 bottom-0 h-16 animate-pulse bg-gradient-to-t from-[#cbd6c8]/80 to-transparent" />
+              <div className="absolute inset-0 animate-pulse bg-gradient-to-br from-[#303030] via-[#1a1a1a] to-[#303030]" />
+              <div className="absolute inset-x-0 bottom-0 h-16 animate-pulse bg-gradient-to-t from-black/80 to-transparent" />
             </div>
           ))}
         </div>
@@ -165,75 +224,77 @@ export default function ChispasChannelRail({
   }
 
   return (
-    <section aria-label="Chispas" className="space-y-3">
-      <div className="flex items-center justify-between gap-3">
-        <h2 className={"text-base font-extrabold " + (mode === "explorer" ? "text-[#263329]" : "text-[#eef2ee]")}>Chispas</h2>
+    <section
+      aria-label="Chispas"
+      className={mode === "explorer"
+        ? "overflow-hidden rounded-[18px] bg-[#202020] sm:space-y-3 sm:overflow-visible sm:rounded-none sm:bg-transparent"
+        : "space-y-3"}
+    >
+      <div className="flex items-center justify-between gap-3 px-4 py-4 sm:px-0 sm:py-0">
+        <h2 className={"text-[22px] font-extrabold " + (mode === "explorer" ? "text-white sm:text-base sm:text-[#263329]" : "text-[#eef2ee]")}>
+          Chispas
+        </h2>
+        {mode === "explorer" && (
+          <Link
+            href={"/chispas?returnTo=" + encodeURIComponent(returnTo)}
+            aria-label="Ver todas las Chispas"
+            title="Ver todas las Chispas"
+            className="grid size-8 place-items-center rounded-full text-white/70 transition hover:bg-white/10 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60 sm:hidden"
+          >
+            <MoreHorizontal className="size-6"/>
+          </Link>
+        )}
       </div>
       {loadError ? (
-        <p role="alert" className={"rounded-xl border px-4 py-3 text-sm " + (mode === "explorer" ? "border-[#dfe6df] bg-white text-[#6f7c70]" : "border-white/10 bg-[#151515] text-white/70")}>{loadError}</p>
+        <p role="alert" className="mx-3 mb-3 rounded-xl border border-white/10 bg-[#151515] px-4 py-3 text-sm text-white/70 sm:mx-0">{loadError}</p>
       ) : items.length === 0 ? (
-        <p className={"rounded-xl border px-4 py-3 text-sm " + (mode === "explorer" ? "border-[#dfe6df] bg-white text-[#6f7c70]" : "border-white/10 bg-[#151515] text-white/70")}>Todavía no hay Chispas publicadas.</p>
-      ) : <div className="relative">
-        <div
-          ref={viewportRef}
-          role="region"
-          aria-label="Vídeos Chispas del canal"
-          onScroll={updateArrows}
-          className="flex snap-x snap-mandatory gap-3 overflow-x-auto scroll-smooth pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
-        >
-          {items.map((item) => (
-            <Link
-              key={item.id}
-              href={"/chispas?video=" + encodeURIComponent(item.id) + "&returnTo=" + encodeURIComponent(returnTo)}
-              className="group relative aspect-[9/16] w-[calc((100%_-_12px)_/_2)] shrink-0 snap-start overflow-hidden rounded-xl border border-white/10 bg-[#151515] outline-none sm:w-[calc((100%_-_24px)_/_3)] lg:w-[calc((100%_-_36px)_/_4)] xl:w-[calc((100%_-_48px)_/_5)]"
+        <p className="mx-3 mb-3 rounded-xl border border-white/10 bg-[#151515] px-4 py-3 text-sm text-white/70 sm:mx-0">Todavía no hay Chispas publicadas.</p>
+      ) : (
+        <>
+          {mode === "explorer" && (
+            <div className="grid grid-cols-2 gap-[3px] sm:hidden">
+              {items.map((item) => (
+                <ChispaThumbnailCard key={item.id} item={item} returnTo={returnTo} mobile/>
+              ))}
+            </div>
+          )}
+          <div className={mode === "explorer" ? "relative hidden sm:block" : "relative"}>
+            <div
+              ref={viewportRef}
+              role="region"
+              aria-label="Vídeos Chispas del canal"
+              onScroll={updateArrows}
+              className="flex snap-x snap-mandatory gap-3 overflow-x-auto scroll-smooth pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
             >
-              {item.thumbnailUrl ? (
-                <Image
-                  src={item.thumbnailUrl}
-                  alt={item.title}
-                  fill
-                  unoptimized
-                  sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, (max-width: 1280px) 25vw, 20vw"
-                  className="object-cover"
-                />
-              ) : (
-                <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_top,#443026,#101010_60%)]" />
-              )}
-              <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/10 to-transparent" />
-              <span className="absolute inset-0 flex items-center justify-center opacity-0 transition-opacity duration-200 group-hover:opacity-100">
-                <span className="flex size-10 items-center justify-center rounded-full bg-black/70 text-white backdrop-blur">
-                  <Play className="ml-0.5 size-4 fill-white" />
-                </span>
-              </span>
-              <span className="absolute inset-x-3 bottom-3 line-clamp-3 text-xs font-bold leading-4 text-white">
-                {item.title}
-              </span>
-            </Link>
-          ))}
-        </div>
-        {canGoBack && (
-          <button
-            type="button"
-            aria-label="Volver en Chispas"
-            onClick={() => move(-1)}
-            style={{ top: "calc(50% - 4px)", left: "-19px" }}
-            className="absolute z-[40] isolate flex size-12 -translate-y-1/2 items-center justify-center rounded-full border border-[#333333] bg-[#080808] text-[#eef2ee] shadow-[0_4px_18px_rgba(0,0,0,0.6)] transition hover:bg-[#080808] hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#888888]"
-          >
-            <ChevronRight className="h-6 w-6 rotate-180" strokeWidth={2.5} />
-          </button>
-        )}
-        {canGoForward && (
-          <button
-            type="button"
-            aria-label="Ver más en Chispas"
-            onClick={() => move(1)}
-            style={{ top: "calc(50% - 4px)", right: "-19px" }}
-            className="absolute z-[40] isolate flex size-12 -translate-y-1/2 items-center justify-center rounded-full border border-[#333333] bg-[#080808] text-[#eef2ee] shadow-[0_4px_18px_rgba(0,0,0,0.6)] transition hover:bg-[#080808] hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#888888]"
-          >
-            <ChevronRight className="h-6 w-6" strokeWidth={2.5} />
-          </button>
-        )}
-      </div>}
+              {items.map((item) => (
+                <ChispaThumbnailCard key={item.id} item={item} returnTo={returnTo}/>
+              ))}
+            </div>
+            {canGoBack && (
+              <button
+                type="button"
+                aria-label="Volver en Chispas"
+                onClick={() => move(-1)}
+                style={{ top: "calc(50% - 4px)", left: "-19px" }}
+                className="absolute z-[40] isolate flex size-12 -translate-y-1/2 items-center justify-center rounded-full border border-[#333333] bg-[#080808] text-[#eef2ee] shadow-[0_4px_18px_rgba(0,0,0,0.6)] transition hover:bg-[#080808] hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#888888]"
+              >
+                <ChevronRight className="h-6 w-6 rotate-180" strokeWidth={2.5} />
+              </button>
+            )}
+            {canGoForward && (
+              <button
+                type="button"
+                aria-label="Ver más en Chispas"
+                onClick={() => move(1)}
+                style={{ top: "calc(50% - 4px)", right: "-19px" }}
+                className="absolute z-[40] isolate flex size-12 -translate-y-1/2 items-center justify-center rounded-full border border-[#333333] bg-[#080808] text-[#eef2ee] shadow-[0_4px_18px_rgba(0,0,0,0.6)] transition hover:bg-[#080808] hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#888888]"
+              >
+                <ChevronRight className="h-6 w-6" strokeWidth={2.5} />
+              </button>
+            )}
+          </div>
+        </>
+      )}
     </section>
   );
 }

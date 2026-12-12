@@ -805,6 +805,7 @@ type PublishedCreatorContentProps = {
     viewerId: string;
     commentCount: number;
     initialSaved: boolean;
+    commentPreview: { authorName: string; body: string; avatarUrl: string | null } | null;
     title: string;
     description: string;
     subject: string;
@@ -1377,6 +1378,7 @@ export default function PublishedCreatorContent({
                   isOwnContent={content.isOwnContent}
                    initialCommentCount={content.commentCount}
                    initialSaved={content.initialSaved}
+                   commentPreview={content.commentPreview}
                    showComments={content.content_type === "course"}
                    showSave={content.content_type === "course"}
                   onViewCount={setViewCount}

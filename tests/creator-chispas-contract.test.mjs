@@ -672,7 +672,7 @@ test("Chispas acumula tiempo real a través de los bucles y cuenta reproduccione
   assert.match(chispasRepeatViewsMigration, /then 0\.75 else 8 end/);
   assert.ok(chispasRepeatViewsMigration.includes("drop index if exists public.creator_content_views_content_viewer_day_uidx"));
   assert.match(chispasRepeatViewsMigration, /v_recent_sessions >= 1200/);
-  assert.match(chispasViewDayMigration, /v_today := \\(v_now at time zone/);
+  assert.ok(chispasViewDayMigration.includes("v_today := (v_now at time zone"));
   assert.ok(feed.includes("viewSessionUnavailableRef.current.delete(item.id)") && feed.includes("void startViewSession(item)"));
   assert.match(feed, /Date\.now\(\) - lastHeartbeat < 1000/);
 });

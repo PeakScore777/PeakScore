@@ -113,7 +113,7 @@ export default async function PublicCreatorChannelPage({
               </div>
               {accountName && <p className="mt-1 text-xs font-semibold text-white/55">@{accountName}</p>}
               <PublicCreatorChannelStats creatorId={creatorId} initialStats={initialChannelStats} />
-              <div className="relative -top-[5px] mt-2 flex flex-wrap items-center gap-2" aria-label={ratingCount > 0 ? "Valoración del profesor: " + ratingAverage.toFixed(2) + " de 5" : "Profesor sin valoraciones"}>
+              <div className="relative -top-[10px] mt-2 flex flex-wrap items-center gap-2" aria-label={ratingCount > 0 ? "Valoración del profesor: " + ratingAverage.toFixed(2) + " de 5" : "Profesor sin valoraciones"}>
                 <div className="flex items-center gap-[2px]" aria-hidden="true">
                   {Array.from({ length: 5 }, (_, index) => {
                     const fill = Math.max(0, Math.min(1, ratingAverage - index));

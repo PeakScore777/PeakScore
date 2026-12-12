@@ -895,21 +895,17 @@ export default function CreatorContentComments({
     return descendants;
   }
 
-  function renderComment(comment: CommentRow, depth = 0, compactPreview = false, forceExpanded = false): ReactNode {
+  function renderComment(comment: CommentRow, depth = 0, forceExpanded = false): ReactNode {
     const name = names.get(comment.user_id) ?? (comment.user_id === userId ? "Tú" : "Estudiante PeakScore");
     const handle = handles.get(comment.user_id);
     const label = handle ? "@" + handle : name;
     const canEdit = comment.user_id === userId;
     const canManage = userId === creatorId;
     const children = childrenByParent.get(comment.id) ?? [];
-    const descendants = compactPreview ? [] : collectDescendants(comment.id);
-    const expanded = forceExpanded || expandedReplyIds.has(comment.id) || replyingTo === comment.id;
-    const bestReply = descendants.length > 0
-      ? [...descendants].sort((a, b) => {
-          const likesDifference = (reactionStats.get(b.id)?.likes ?? 0) - (reactionStats.get(a.id)?.likes ?? 0);
-          return likesDifference || new Date(a.created_at).getTime() - new Date(b.created_at).getTime();
-        })[0]
-      : null;
+    const descendants = collectDescendants(comment.id);
+    // "Responder" expands the thread when opened, but must not lock it open:
+    // the explicit collapse control always wins over the reply composer state.
+    const expanded = forceExpanded || expandedReplyIds.has(comment.id);
     const stats = reactionStats.get(comment.id) ?? { likes: 0, dislikes: 0, reaction: null };
     const atMaxDepth = depth >= 3;
     const likeActive = stats.reaction === "like";
@@ -1189,8 +1185,8 @@ export default function CreatorContentComments({
         {!compactPreview && descendants.length > 0 && (
           <div className="pb-1">
             {expanded
-              ? children.map((child) => renderComment(child, depth + 1, false, true))
-              : bestReply && renderComment(bestReply, depth + 1, true)}
+              ? children.map((child) => renderComment(child, depth + 1, true))
+              : null}
             {!forceExpanded && (
               <button type="button" onClick={() => toggleReplies(comment.id)}
                 aria-expanded={expanded}

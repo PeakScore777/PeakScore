@@ -335,7 +335,7 @@ function ChispaShareWheel({
           aria-expanded={open}
           whileHover={{ scale: 1.08 }}
           whileTap={{ scale: 0.88 }}
-          className="grid size-11 place-items-center rounded-full bg-black/55 text-white backdrop-blur transition hover:bg-black/80 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+          className="grid size-11 place-items-center rounded-full bg-transparent text-white transition sm:bg-black/55 sm:backdrop-blur sm:hover:bg-black/80 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
         >
           <motion.span
             animate={{ rotate: open ? 45 : 0, scale: open ? 1.08 : 1 }}
@@ -544,6 +544,7 @@ export default function ChispasFeed({
   const [manualCopyUrl, setManualCopyUrl] = useState<string | null>(null);
   const manualCopyInputRef = useRef<HTMLInputElement>(null);
   const [shareOpenId, setShareOpenId] = useState<string | null>(null);
+  const [expandedDescriptionIds, setExpandedDescriptionIds] = useState<Set<string>>(() => new Set());
   const [commentAnimationKey, setCommentAnimationKey] = useState(0);
   const [followBusyId, setFollowBusyId] = useState<string | null>(null);
   const [followBurstId, setFollowBurstId] = useState<string | null>(null);
@@ -1402,6 +1403,16 @@ export default function ChispasFeed({
           fill: var(--ps-chispa-heart-color);
           stroke-width: 2px;
         }
+        @media (max-width: 639px) {
+          .ps-chispa-heart-outline {
+            fill: none;
+            stroke: #ffffff;
+            stroke-width: 2px;
+          }
+          .ps-chispa-heart-checkbox:checked ~ .ps-chispa-heart-svg-container .ps-chispa-heart-outline {
+            display: none;
+          }
+        }
         .ps-chispa-heart-checkbox:checked ~ .ps-chispa-heart-svg-container .ps-chispa-heart-filled,
         .ps-chispa-heart-checkbox:checked ~ .ps-chispa-heart-svg-container .ps-chispa-heart-celebrate {
           display: block;
@@ -1714,6 +1725,8 @@ export default function ChispasFeed({
           const commentCount = Math.max(0, Number.isFinite(Number(item.commentCount)) ? Math.trunc(Number(item.commentCount)) : 0);
           const saved = savedIds.has(item.id);
           const following = followingIds.has(item.ownerId);
+          const descriptionExpanded = expandedDescriptionIds.has(item.id);
+          const descriptionIsLong = item.description.trim().length > 100;
           return (
             <section key={item.id} data-chispa-index={index} className="relative flex h-[calc(100dvh-76px)] min-h-[500px] snap-start snap-always items-center justify-center overflow-hidden px-0 py-0 sm:px-5 sm:py-3">
               <div className="relative mx-auto grid h-full w-full max-w-none grid-cols-1 items-center gap-0 sm:max-h-[880px] sm:max-w-[1360px] sm:grid-cols-[minmax(0,1fr)_54px] sm:gap-2 lg:grid-cols-[minmax(190px,250px)_minmax(0,1fr)_84px] lg:gap-7">
@@ -1768,7 +1781,53 @@ export default function ChispasFeed({
                       </Link>
                     </div>
                     <h2 className="mt-3 line-clamp-2 text-sm font-black leading-5 text-white sm:text-base">{item.title}</h2>
-                    <p className="mt-1 line-clamp-3 whitespace-pre-wrap text-xs leading-5 text-white/80">{item.description}</p>
+                    <div className="mt-1 max-w-full pr-12 text-xs leading-5 text-white/90">
+                      {descriptionExpanded ? (
+                        <div className="max-h-[56dvh] overflow-y-auto overscroll-contain whitespace-pre-wrap pr-1 [scrollbar-width:none]">
+                          {item.description}
+                          {descriptionIsLong && (
+                            <button
+                              type="button"
+                              onClick={(event) => {
+                                event.stopPropagation();
+                                setExpandedDescriptionIds((current) => {
+                                  const next = new Set(current);
+                                  next.delete(item.id);
+                                  return next;
+                                });
+                              }}
+                              className="ml-2 inline font-bold text-white"
+                              aria-expanded="true"
+                            >
+                              menos
+                            </button>
+                          )}
+                        </div>
+                      ) : (
+                        <div className="relative">
+                          <p className="line-clamp-2 whitespace-pre-wrap pr-14 text-xs leading-5 text-white/90">
+                            {item.description}
+                          </p>
+                          {descriptionIsLong && (
+                            <button
+                              type="button"
+                              onClick={(event) => {
+                                event.stopPropagation();
+                                setExpandedDescriptionIds((current) => {
+                                  const next = new Set(current);
+                                  next.add(item.id);
+                                  return next;
+                                });
+                              }}
+                              className="absolute bottom-0 right-0 z-10 bg-gradient-to-l from-black/85 via-black/65 to-transparent pl-4 font-bold text-white"
+                              aria-expanded="false"
+                            >
+                              Ver más
+                            </button>
+                          )}
+                        </div>
+                      )}
+                    </div>
                   </div>
                   <div className="absolute inset-x-0 bottom-0 z-20 h-[2px] bg-white/20">
                     <div
@@ -1801,7 +1860,7 @@ export default function ChispasFeed({
                   />
                   <ChispaActionTooltip label="Comentarios">
                     <motion.button type="button" onClick={() => { setCommentPanelCount(commentCount); setCommentAnimationKey((key) => key + 1); setCommentsOpen(true); }} aria-label="Abrir comentarios" whileHover={{ scale: 1.08 }} whileTap={{ scale: 0.88 }} className="flex flex-col items-center gap-1 text-white">
-                      <motion.span key={"comment-" + commentAnimationKey} initial={false} animate={{ scale: [1, 1.16, 1], rotate: [0, -7, 0] }} transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }} className="grid size-11 place-items-center rounded-full bg-black/55 backdrop-blur transition hover:bg-black/80"><MessageCircle className="size-6"/></motion.span>
+                      <motion.span key={"comment-" + commentAnimationKey} initial={false} animate={{ scale: [1, 1.16, 1], rotate: [0, -7, 0] }} transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }} className="grid size-11 place-items-center rounded-full bg-transparent text-white transition sm:bg-black/55 sm:backdrop-blur sm:hover:bg-black/80"><MessageCircle className="size-6"/></motion.span>
                       <span className="text-[10px] font-black tabular-nums"><AnimatedNumber value={commentCount} stagger={false} /></span>
                     </motion.button>
                   </ChispaActionTooltip>

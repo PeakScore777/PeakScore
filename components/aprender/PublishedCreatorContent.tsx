@@ -1338,7 +1338,7 @@ export default function PublishedCreatorContent({
 
             <h1 className="mt-5 text-2xl font-black tracking-tight sm:text-3xl">{content.title}</h1>
 
-            <div className="mt-4 flex flex-wrap items-center justify-between gap-4">
+            <div className="mt-4 flex w-full flex-wrap items-center justify-between gap-4">
               <Link
                 href={"/canal/" + encodeURIComponent(content.creatorId)}
                 aria-label={"Ver canal de " + (content.creator_name || "Profesor PeakScore")}

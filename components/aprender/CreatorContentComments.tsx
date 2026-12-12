@@ -1731,11 +1731,11 @@ export default function CreatorContentComments({
           right: auto;
           width: min(350px, 100%);
           max-width: 100%;
-          height: 62px !important;
-          min-height: 62px !important;
-          max-height: 62px !important;
+          height: 54px !important;
+          min-height: 54px !important;
+          max-height: 54px !important;
           box-sizing: border-box;
-          padding: 20px 7px 4px !important;
+          padding: 8px 7px !important;
           overflow: visible;
           isolation: isolate;
           border: 1px solid #414141 !important;
@@ -1819,10 +1819,10 @@ export default function CreatorContentComments({
         @media (max-width: 420px) {
           :global(.ps-chispa-comment-emoji-popover) {
             gap: 3px;
-            height: 62px !important;
-            min-height: 62px !important;
-            max-height: 62px !important;
-            padding: 20px 7px 4px !important;
+            height: 54px !important;
+            min-height: 54px !important;
+            max-height: 54px !important;
+            padding: 8px 7px !important;
           }
           :global(.ps-chispa-comment-emoji-choice) {
             flex-basis: 34px;

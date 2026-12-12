@@ -698,8 +698,8 @@ export default function CreatorContentActions({
                   tabIndex={0}
                   aria-label={commentsExpanded ? "Reducir comentarios" : "Ampliar comentarios"}
                   drag="y"
-                  dragConstraints={{ top: 0, bottom: 0 }}
-                  dragElastic={0.28}
+                  dragConstraints={{ top: -140, bottom: 140 }}
+                  dragElastic={0.08}
                   onTap={() => setCommentsExpanded((current) => !current)}
                   onDragEnd={(_, info) => {
                     if (info.offset.y < -36) setCommentsExpanded(true);

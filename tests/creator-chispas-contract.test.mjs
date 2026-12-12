@@ -617,7 +617,7 @@ test("Chispas llena el viewport móvil y mantiene un único botón Seguir en el 
   const leftAsideStart = feed.indexOf('<aside className="hidden h-[70%]');
   const leftAsideEnd = feed.indexOf("</aside>", leftAsideStart);
   const mobileOverlayStart = feed.indexOf('<div className="absolute inset-x-4 bottom-5 z-10 lg:hidden">');
-  const mobileOverlayEnd = feed.indexOf('                  <div className="absolute inset-x-0 bottom-0 z-20 h-[2px]"', mobileOverlayStart);
+  const mobileOverlayEnd = feed.indexOf('                  <div className="absolute inset-x-0 bottom-0 z-20 h-[2px]', mobileOverlayStart);
   const rightAsideStart = feed.indexOf('<aside className="absolute bottom-[17%] right-2');
   const rightAsideEnd = feed.indexOf("</aside>", rightAsideStart);
   assert.ok(leftAsideStart >= 0 && leftAsideEnd > leftAsideStart);

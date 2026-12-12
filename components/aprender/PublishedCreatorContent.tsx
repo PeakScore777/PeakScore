@@ -246,6 +246,7 @@ function CreatorVideoPlayer({
   const singleTapTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const lastTapRef = useRef<{ at: number; side: -1 | 0 | 1 } | null>(null);
   const mobileFullscreenRequestedRef = useRef(false);
+  const orientationBeforeFullscreenRef = useRef<"portrait-primary" | "portrait-secondary" | "landscape-primary" | "landscape-secondary" | null>(null);
 
   useEffect(() => {
     const video = videoRef.current;
@@ -453,6 +454,7 @@ function CreatorVideoPlayer({
 
       if (!active) {
         mobileFullscreenRequestedRef.current = false;
+        orientationBeforeFullscreenRef.current = null;
         try {
           const orientation = screen.orientation as ScreenOrientation & { unlock?: () => void };
           orientation.unlock?.();
@@ -480,7 +482,22 @@ function CreatorVideoPlayer({
     if (!container) return;
 
     if (document.fullscreenElement === container) {
+      // Restore the orientation that was active before the player entered
+      // landscape fullscreen, then exit and release the browser's orientation lock.
       try {
+        const previousOrientation = orientationBeforeFullscreenRef.current;
+        const orientation = screen.orientation as ScreenOrientation & {
+          lock?: (nextOrientation: "portrait-primary" | "portrait-secondary" | "landscape-primary" | "landscape-secondary") => Promise<void>;
+          unlock?: () => void;
+        };
+        if (mobileFullscreenRequestedRef.current && previousOrientation) {
+          try {
+            await orientation.lock?.(previousOrientation);
+          } catch {
+            // Unlocking on fullscreenchange below remains the fallback.
+          }
+        }
+        orientation.unlock?.();
         await document.exitFullscreen();
       } catch {
         // The browser may reject exiting fullscreen after an OS-level gesture.
@@ -491,7 +508,11 @@ function CreatorVideoPlayer({
     try {
       const isMobile = window.matchMedia("(max-width: 639px)").matches;
       mobileFullscreenRequestedRef.current = isMobile;
-      if (isMobile) document.documentElement.classList.add("ps-video-mobile-fullscreen");
+      if (isMobile) {
+        const orientation = screen.orientation as ScreenOrientation;
+        orientationBeforeFullscreenRef.current = orientation.type;
+        document.documentElement.classList.add("ps-video-mobile-fullscreen");
+      }
       await container.requestFullscreen({ navigationUI: "hide" });
       if (isMobile) {
         try {
@@ -506,6 +527,7 @@ function CreatorVideoPlayer({
       }
     } catch {
       mobileFullscreenRequestedRef.current = false;
+      orientationBeforeFullscreenRef.current = null;
       document.documentElement.classList.remove("ps-video-mobile-fullscreen");
       // Fullscreen can be unavailable in embedded browsers or restricted contexts.
     }

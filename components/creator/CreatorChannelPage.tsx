@@ -20,7 +20,7 @@ export default function CreatorChannelPage({
           initialProfile={initialProfile}
           initialStats={initialStats}
         />
-        <CreatorChannelVideos />
+        <CreatorChannelVideos managementMode />
       </div>
     </main>
   );

@@ -1798,17 +1798,7 @@ export default function ChispasFeed({
       
       
 
-      <div
-        ref={viewportRef}
-        tabIndex={0}
-        className="h-full snap-y snap-mandatory overflow-y-auto overscroll-contain [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
-        style={{
-          width: desktopCommentsOpen
-            ? "calc(100vw - min(40vw, 600px) - clamp(32px, 8vw, 120px) - 64px)"
-            : undefined,
-          transition: "width 360ms cubic-bezier(0.22, 1, 0.36, 1)",
-        }}
-      >
+      <div ref={viewportRef} tabIndex={0} className="h-full snap-y snap-mandatory overflow-y-auto overscroll-contain [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
         {orderedItems.map((item, index) => {
           const active = index === activeIndex;
           const stats = engagement.get(item.id) ?? { likes: item.likes, reaction: item.reaction };
@@ -1820,8 +1810,22 @@ export default function ChispasFeed({
           const descriptionIsLong = item.description.trim().length > 100;
           return (
             <section key={item.id} data-chispa-index={index} className="relative flex h-[calc(100svh-76px)] min-h-[500px] snap-start snap-always items-center justify-center overflow-hidden px-0 py-0 sm:px-5 sm:py-3">
-              <div className={"relative mx-auto grid h-full w-full max-w-none grid-cols-1 items-center gap-0 sm:max-h-[880px] sm:max-w-[1360px] sm:grid-cols-[minmax(0,1fr)_54px] sm:gap-2 " + (desktopCommentsOpen ? "lg:max-w-[620px] lg:grid-cols-[minmax(0,1fr)_54px] lg:gap-2" : "lg:max-w-[1360px] lg:grid-cols-[minmax(190px,250px)_minmax(0,1fr)_84px] lg:gap-7")}>
-                <aside className={"hidden h-[70%] min-h-0 flex-col justify-center gap-5 pr-2 " + (desktopCommentsOpen ? "" : "lg:col-start-1 lg:flex lg:translate-x-[279px] lg:translate-y-[232px]")}>
+              <div
+                className="relative mx-auto grid h-full w-full max-w-none grid-cols-1 items-center gap-0 sm:max-h-[880px] sm:max-w-[1360px] sm:grid-cols-[minmax(0,1fr)_54px] sm:gap-2 lg:grid-cols-[minmax(190px,250px)_minmax(0,1fr)_84px] lg:gap-7"
+                style={{
+                  transform: desktopCommentsOpen ? "translate3d(clamp(-360px, -20vw, -234px), 0, 0)" : "translate3d(0, 0, 0)",
+                  transition: "transform 420ms cubic-bezier(0.22, 1, 0.36, 1)",
+                  willChange: desktopCommentsOpen ? "transform" : "auto",
+                }}
+              >
+                <aside
+                  className="hidden h-[70%] min-h-0 flex-col justify-center gap-5 pr-2 lg:col-start-1 lg:flex lg:translate-x-[279px] lg:translate-y-[232px]"
+                  style={{
+                    opacity: desktopCommentsOpen ? 0 : 1,
+                    pointerEvents: desktopCommentsOpen ? "none" : undefined,
+                    transition: "opacity 220ms ease",
+                  }}
+                >
                   <div className="space-y-2 pt-5">
                     <Link href={"/canal/" + encodeURIComponent(item.ownerId)} className="flex min-w-0 items-center gap-3 rounded-xl outline-none transition-opacity hover:opacity-80 focus-visible:ring-2 focus-visible:ring-white/50">
                     <Image src={item.avatarUrl} alt="" width={48} height={48} unoptimized className="size-12 shrink-0 rounded-full border border-white/15 object-cover"/>
@@ -1834,7 +1838,7 @@ export default function ChispasFeed({
                     {item.description.trim() && <p className="whitespace-pre-wrap text-xs leading-5 text-white/65">{item.description}</p>}
                   </div>
                 </aside>
-                <div className={"absolute inset-0 z-0 col-start-1 row-start-1 h-full max-h-none w-full max-w-none aspect-auto justify-self-stretch overflow-hidden rounded-none border-0 bg-black shadow-none sm:relative sm:inset-auto sm:h-auto sm:max-h-[880px] sm:w-[min(100%,495px,calc((100svh-100px)*0.5625))] sm:max-w-full sm:aspect-[9/16] sm:justify-self-center sm:rounded-2xl sm:border sm:border-white/10 sm:bg-[#121212] sm:shadow-[0_20px_80px_rgba(0,0,0,.65)] " + (desktopCommentsOpen ? "lg:col-start-1 lg:translate-x-0" : "lg:col-start-2 lg:-translate-x-10")}>
+                <div className="absolute inset-0 z-0 col-start-1 row-start-1 h-full max-h-none w-full max-w-none aspect-auto justify-self-stretch overflow-hidden rounded-none border-0 bg-black shadow-none sm:relative sm:inset-auto sm:h-auto sm:max-h-[880px] sm:w-[min(100%,495px,calc((100svh-100px)*0.5625))] sm:max-w-full sm:aspect-[9/16] sm:justify-self-center sm:rounded-2xl sm:border sm:border-white/10 sm:bg-[#121212] sm:shadow-[0_20px_80px_rgba(0,0,0,.65)] lg:col-start-2 lg:-translate-x-10">
                   <video
                     ref={(element) => setVideoRef(item.id, element)}
                     src={item.videoUrl}
@@ -1943,7 +1947,7 @@ export default function ChispasFeed({
                   </button>
                 </div>
 
-                <aside className={"absolute bottom-[17%] right-2 z-30 flex h-auto max-h-[68%] shrink-0 translate-y-[90px] flex-col items-center justify-end gap-4 sm:relative sm:bottom-auto sm:right-auto sm:col-start-2 sm:row-start-1 sm:h-[70%] sm:max-h-[610px] sm:translate-y-[90px] sm:gap-5 " + (desktopCommentsOpen ? "lg:col-start-2 lg:translate-x-0 lg:translate-y-0" : "lg:col-start-3 lg:-translate-x-[370px]")}>
+                <aside className="absolute bottom-[17%] right-2 z-30 flex h-auto max-h-[68%] shrink-0 translate-y-[90px] flex-col items-center justify-end gap-4 sm:relative sm:bottom-auto sm:right-auto sm:col-start-2 sm:row-start-1 sm:h-[70%] sm:max-h-[610px] sm:translate-y-[90px] sm:gap-5 lg:col-start-3 lg:-translate-x-[370px]">
                   {!item.isOwnContent && (
                     <ChispaFollowAction
                       following={following}
@@ -2071,7 +2075,9 @@ export default function ChispasFeed({
               initial={desktopCommentsLayout ? { x: "100%", y: 0, opacity: 1 } : { y: "100%", opacity: 0.96 }}
               animate={desktopCommentsLayout ? { x: 0, y: 0, opacity: 1 } : { y: 0, opacity: 1 }}
               exit={desktopCommentsLayout ? { x: "100%", y: 0, opacity: 1 } : { y: "100%", opacity: 0.96 }}
-              transition={{ type: "spring", stiffness: 330, damping: 34 }}
+              transition={desktopCommentsLayout
+                ? { duration: 0.42, ease: [0.22, 1, 0.36, 1] }
+                : { type: "spring", stiffness: 330, damping: 34 }}
               drag={desktopCommentsLayout ? false : "y"}
               dragControls={commentsDragControls}
               dragListener={false}

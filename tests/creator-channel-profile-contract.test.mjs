@@ -83,8 +83,8 @@ test("Creator abre en formato de canal con banner, avatar, nombre y descripción
   assert.match(profile, /canvas\.toBlob\(resolve, "image\/webp", 0\.9\)/);
   assert.match(profile, /<Smile className="relative left-\[5px\] h-4 w-4"/);
   assert.match(profile, /className="inline-flex size-9 items-center justify-center border-0 bg-transparent/);
-  assert.ok(profile.includes("grid grid-cols-[80px_minmax(0,1fr)]"));
-  assert.ok(profile.includes("size-[80px] shrink-0 cursor-pointer"));
+  assert.ok(profile.includes("grid grid-cols-[88px_minmax(0,1fr)]"));
+  assert.ok(profile.includes("size-[88px] shrink-0 cursor-pointer"));
   assert.ok(profile.includes("col-span-2 min-w-0 max-w-[850px] lg:col-span-1"));
   assert.ok(profile.includes("col-span-2 mt-1 grid grid-cols-2 items-center gap-2"));
   assert.ok(channel.includes("creator-channel-page"));

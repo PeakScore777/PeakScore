@@ -414,12 +414,12 @@ export default function RegisterPage() {
             <div className="px-0 py-0 sm:px-0 sm:py-0">
               {!verificationMode ? (
                 <>
-                  <form onSubmit={handleRegister} className="space-y-3.5" noValidate>
+                  <form onSubmit={handleRegister} className="space-y-4" noValidate>
                     {/* Nombre */}
                     <div>
                       <label
                         htmlFor="register-name"
-                        className="mb-1.5 block text-[11px] font-medium text-neutral-300"
+                        className="mb-1.5 block text-[13px] font-medium text-neutral-300"
                       >
                         Nombre completo
                       </label>
@@ -443,7 +443,7 @@ export default function RegisterPage() {
                             setName(event.target.value);
                             setError("");
                           }}
-                          className="h-[44px] w-full rounded-lg border border-white/[0.12] bg-[#111111] pl-9 pr-3 text-[12px] outline-none transition focus:border-neutral-500"
+                          className="h-[52px] w-full rounded-xl border border-white/[0.12] bg-[#111111] pl-9 pr-3 text-[14px] outline-none transition focus:border-neutral-500"
                           required
                         />
                       </div>
@@ -453,7 +453,7 @@ export default function RegisterPage() {
                     <div>
                       <label
                         htmlFor="register-email"
-                        className="mb-1.5 block text-[11px] font-medium text-neutral-300"
+                        className="mb-1.5 block text-[13px] font-medium text-neutral-300"
                       >
                         Correo electrónico
                       </label>
@@ -479,7 +479,7 @@ export default function RegisterPage() {
                             setEmail(event.target.value);
                             setError("");
                           }}
-                          className="h-[44px] w-full rounded-lg border border-white/[0.12] bg-[#111111] pl-9 pr-3 text-[12px] outline-none transition focus:border-neutral-500"
+                          className="h-[52px] w-full rounded-xl border border-white/[0.12] bg-[#111111] pl-9 pr-3 text-[14px] outline-none transition focus:border-neutral-500"
                           required
                         />
                       </div>
@@ -490,7 +490,7 @@ export default function RegisterPage() {
                       <div className="mb-1.5 flex items-center justify-between gap-2">
                         <label
                           htmlFor="register-password"
-                          className="text-[11px] font-medium text-neutral-300"
+                          className="text-[13px] font-medium text-neutral-300"
                         >
                           Contraseña
                         </label>
@@ -522,7 +522,7 @@ export default function RegisterPage() {
                             setPassword(event.target.value);
                             setError("");
                           }}
-                          className="h-[44px] w-full rounded-lg border border-white/[0.12] bg-[#111111] pl-9 pr-10 text-[12px] outline-none transition focus:border-neutral-500"
+                          className="h-[52px] w-full rounded-xl border border-white/[0.12] bg-[#111111] pl-9 pr-10 text-[14px] outline-none transition focus:border-neutral-500"
                           required
                         />
 
@@ -605,7 +605,7 @@ export default function RegisterPage() {
                     <div>
                       <label
                         htmlFor="register-confirm-password"
-                        className="mb-1.5 block text-[11px] font-medium text-neutral-300"
+                        className="mb-1.5 block text-[13px] font-medium text-neutral-300"
                       >
                         Confirmar contraseña
                       </label>
@@ -628,7 +628,7 @@ export default function RegisterPage() {
                             setConfirmPassword(event.target.value);
                             setError("");
                           }}
-                          className="h-[44px] w-full rounded-lg border border-white/[0.12] bg-[#111111] pl-9 pr-10 text-[12px] outline-none transition focus:border-neutral-500"
+                          className="h-[52px] w-full rounded-xl border border-white/[0.12] bg-[#111111] pl-9 pr-10 text-[14px] outline-none transition focus:border-neutral-500"
                           required
                         />
 
@@ -799,7 +799,7 @@ export default function RegisterPage() {
                     <div>
                       <label
                         htmlFor="verification-code"
-                        className="mb-1.5 block text-[11px] font-medium text-neutral-300"
+                        className="mb-1.5 block text-[13px] font-medium text-neutral-300"
                       >
                         Código de verificación
                       </label>
@@ -879,7 +879,7 @@ export default function RegisterPage() {
                       type="button"
                       onClick={handleResendCode}
                       disabled={verificationLoading || resendCooldown > 0}
-                      className="text-[11px] font-medium text-neutral-300 hover:text-white disabled:cursor-not-allowed disabled:text-neutral-600"
+                      className="text-[13px] font-medium text-neutral-300 hover:text-white disabled:cursor-not-allowed disabled:text-neutral-600"
                     >
                       {resendCooldown > 0
                         ? `Reenviar código en ${resendCooldown}s`

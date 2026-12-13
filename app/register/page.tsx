@@ -708,8 +708,8 @@ export default function RegisterPage() {
                     aria-hidden="true"
                   />
                 </span>
-                <span className="text-[14px] font-extrabold text-white sm:text-[15px]">{title}</span>
-                <span className="mt-1 text-[11px] leading-4 text-zinc-400 sm:text-[12px]">{description}</span>
+                <span className="break-words text-[14px] font-extrabold text-white [overflow-wrap:anywhere] sm:text-[15px]">{title}</span>
+                <span className="mt-1 break-words text-[11px] leading-4 text-zinc-400 [overflow-wrap:anywhere] sm:text-[12px]">{description}</span>
               </button>
             ))}
           </div>
@@ -1366,7 +1366,7 @@ export default function RegisterPage() {
             </span>
           </div>
           <div className="relative z-10 mt-6 w-full min-w-0 sm:mt-7">
-            <h1 className="text-[27px] font-extrabold leading-[1.08] tracking-[-.045em] sm:text-[33px]">
+            <h1 className="break-words text-[27px] font-extrabold leading-[1.08] tracking-[-.045em] [overflow-wrap:anywhere] sm:text-[33px]">
               {heading}
             </h1>
             {subtitle && (

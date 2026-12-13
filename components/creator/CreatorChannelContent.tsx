@@ -9,12 +9,10 @@ import {
   ArrowUpDown,
   ChevronDown,
   FileText,
-  Library,
   LoaderCircle,
   MessageCircle,
   Pencil,
   Plus,
-  Search,
   SlidersHorizontal,
   Trash2,
   Video,
@@ -131,7 +129,6 @@ export default function CreatorChannelContent({ initialFilter = "all" }: { initi
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
   const [filter, setFilter] = useState<ChannelFilter>(initialFilter);
-  const [search, setSearch] = useState("");
   const [subject, setSubject] = useState("all");
   const [access, setAccess] = useState("all");
   const [showFilters, setShowFilters] = useState(false);
@@ -366,25 +363,15 @@ export default function CreatorChannelContent({ initialFilter = "all" }: { initi
   }), [contents]);
 
   const filtered = useMemo(() => {
-    const query = search.trim().toLocaleLowerCase("es");
     return contents
       .filter((item) => matchesFilter(item, filter))
       .filter((item) => subject === "all" || item.subject === subject)
       .filter((item) => access === "all" || item.access_type === access)
-      .filter((item) => {
-        if (!query) return true;
-        return [
-          item.title,
-          item.subject,
-          item.course_name ?? "",
-          item.material_type ?? "",
-        ].join(" ").toLocaleLowerCase("es").includes(query);
-      })
       .sort((a, b) => {
         const delta = new Date(a.published_at ?? a.created_at).getTime() - new Date(b.published_at ?? b.created_at).getTime();
         return newestFirst ? -delta : delta;
       });
-  }, [contents, filter, subject, access, search, newestFirst]);
+  }, [contents, filter, subject, access, newestFirst]);
 
   const pageCount = Math.max(1, Math.ceil(filtered.length / pageSize));
   const safePage = Math.min(page, pageCount - 1);
@@ -410,7 +397,6 @@ export default function CreatorChannelContent({ initialFilter = "all" }: { initi
   }
 
   function clearFilters() {
-    setSearch("");
     setSubject("all");
     setAccess("all");
     setFilter("all");
@@ -432,10 +418,6 @@ export default function CreatorChannelContent({ initialFilter = "all" }: { initi
                     void loadContents();
                     window.dispatchEvent(new Event("peakscore:creator-content-refresh"));
                   }} />
-                  <button type="button" onClick={() => openCreator("material")} className="inline-flex h-11 items-center gap-1 rounded-full border border-[#414743] bg-transparent px-4 text-xs font-semibold text-[#e0e5e1] transition-colors hover:bg-[#202421]">
-                    <FileText className="h-4 w-4" strokeWidth={1.8} />
-                    Subir material
-                  </button>
                   <button type="button" onClick={() => openCreator("course")} className="inline-flex h-11 items-center gap-1 rounded-full border border-[#7145a5] bg-[#542b83] px-4 text-xs font-bold text-white transition-colors hover:bg-[#66369b]">
                     <Plus className="size-5 shrink-0" strokeWidth={2.4} aria-hidden="true" />
                     Añadir curso
@@ -485,16 +467,6 @@ export default function CreatorChannelContent({ initialFilter = "all" }: { initi
               </div>
 
               <div className="flex min-w-0 flex-1 items-center justify-end gap-2 sm:flex-none">
-                <label className="relative w-full max-w-[280px]">
-                  <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#77817a]" />
-                  <input
-                    value={search}
-                    onChange={(event) => { setSearch(event.target.value); setPage(0); }}
-                    placeholder="Buscar contenido"
-                    aria-label="Buscar contenido"
-                    className="h-9 w-full rounded-full border border-[#3b413d] bg-[#171a18] pl-9 pr-4 text-xs text-white outline-none transition placeholder:text-[#727b75] focus:border-[#75877a] focus:ring-2 focus:ring-[#238447]/20"
-                  />
-                </label>
                 <button
                   type="button"
                   onClick={() => setNewestFirst((value) => !value)}
@@ -503,7 +475,7 @@ export default function CreatorChannelContent({ initialFilter = "all" }: { initi
                   title={newestFirst ? "Más recientes primero" : "Más antiguos primero"}
                 >
                   <ArrowUpDown className="h-4 w-4" />
-                  <span className="hidden sm:inline">{newestFirst ? "Fecha" : "Fecha"}</span>
+                  <span className="hidden sm:inline">Fecha</span>
                   {newestFirst ? <ArrowDown className="h-3.5 w-3.5" /> : <ArrowRight className="h-3.5 w-3.5 rotate-180" />}
                 </button>
               </div>
@@ -584,29 +556,16 @@ export default function CreatorChannelContent({ initialFilter = "all" }: { initi
                     ))}
                   </div>
                 ) : pageItems.length === 0 ? (
-                  <div className="flex min-h-[300px] flex-col items-center justify-center px-5 text-center">
-                    <div className="flex h-12 w-12 items-center justify-center rounded-xl border border-[#343a35] bg-[#191d1a] text-[#aeb8b0]">
-                      {search || filter !== "all" || subject !== "all" || access !== "all" ? <Search className="h-5 w-5" /> : <Library className="h-5 w-5" />}
-                    </div>
-                    <h2 className="mt-4 text-sm font-bold text-[#e3e8e4]">
-                      {search || filter !== "all" || subject !== "all" || access !== "all" ? "Sin resultados para esta búsqueda" : "Todavía no hay contenido"}
+                  <div className="flex min-h-[260px] flex-col items-center justify-center px-5 text-center">
+                    <h2 className="text-base font-bold text-[#e3e8e4]">
+                      {filter !== "all" || subject !== "all" || access !== "all" ? "No hay contenido con estos filtros" : "Todavía no hay vídeos publicados"}
                     </h2>
-                    <p className="mt-1 max-w-sm text-xs leading-5 text-[#8f9991]">
-                      {search || filter !== "all" || subject !== "all" || access !== "all"
-                        ? "Prueba otra búsqueda o cambia los filtros."
-                        : "Tus cursos y materiales aparecerán aquí cuando los publiques."}
-                    </p>
-                    {search || filter !== "all" || subject !== "all" || access !== "all" ? (
+                    {filter !== "all" || subject !== "all" || access !== "all" ? (
                       <button type="button" onClick={clearFilters} className="mt-3 text-xs font-semibold text-[#a8cdb1] hover:text-white">Limpiar filtros</button>
                     ) : (
-                      <div className="mt-4 flex flex-wrap justify-center gap-2">
-                        <button type="button" onClick={() => openCreator("course")} className="inline-flex h-11 items-center gap-1 rounded-full border border-[#7145a5] bg-[#542b83] px-4 text-xs font-bold text-white transition hover:bg-[#66369b]">
-                          <Plus className="size-5 shrink-0" strokeWidth={2.4} aria-hidden="true" /> Añadir curso
-                        </button>
-                        <button type="button" onClick={() => openCreator("material")} className="inline-flex h-11 items-center gap-1 rounded-full border border-[#414743] px-4 text-xs font-semibold text-white hover:bg-[#202421]">
-                          <FileText className="h-3.5 w-3.5" /> Subir material
-                        </button>
-                      </div>
+                      <button type="button" onClick={() => openCreator("course")} className="mt-4 inline-flex h-11 items-center gap-1 rounded-full border border-[#7145a5] bg-[#542b83] px-4 text-xs font-bold text-white transition hover:bg-[#66369b]">
+                        <Plus className="size-5 shrink-0" strokeWidth={2.4} aria-hidden="true" /> Añadir curso
+                      </button>
                     )}
                   </div>
                 ) : (

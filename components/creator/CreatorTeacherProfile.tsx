@@ -3,7 +3,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState, type ChangeEvent, type KeyboardEvent, type MouseEvent, type PointerEvent as ReactPointerEvent } from "react";
-import { Check, LoaderCircle, Pencil, Play, Smile, Star, X } from "lucide-react";
+import { Check, LoaderCircle, Pencil, Play, Smile, X } from "lucide-react";
 import { motion, useReducedMotion } from "framer-motion";
 import { supabase } from "@/lib/supabase/browser";
 import { withTimeout } from "@/lib/utils/with-timeout";
@@ -1017,33 +1017,6 @@ export default function CreatorTeacherProfile({
                 </button>
               </div>
             )}
-            </div>
-            <div className="relative -top-[10px] mt-2 flex flex-wrap items-center gap-2 sm:absolute sm:left-[200px] sm:top-[-10px] sm:mt-0" aria-label="Valoración del profesor">
-              <div className="flex items-center gap-[3px]" aria-hidden="true">
-                {Array.from({ length: 5 }, (_, index) => {
-                  const fill = Math.max(0, Math.min(1, Number(profile.creator_rating_avg ?? 0) - index));
-                  return (
-                    <span key={index} className="relative inline-flex size-[18px] shrink-0 sm:size-[19px]">
-                      <Star className="absolute inset-0 size-full fill-transparent text-[#f5c451]" strokeWidth={2.1} />
-                      {fill > 0 && (
-                        <span className="absolute inset-y-0 left-0 overflow-hidden" style={{ width: (fill * 100) + "%" }}>
-                          <Star className="size-[18px] fill-[#f5c451] text-[#f5c451] sm:size-[19px]" strokeWidth={2.1} />
-                        </span>
-                      )}
-                    </span>
-                  );
-                })}
-              </div>
-              {profile.creator_rating_count > 0 ? (
-                <span className="text-[11px] font-bold text-[#d1a943]">
-                  {Number(profile.creator_rating_avg).toFixed(2)}/5
-                </span>
-              ) : null}
-              <span className="text-[11px] font-semibold text-[#a5a5a5]">
-                {profile.creator_rating_count > 0
-                  ? formatCount(profile.creator_rating_count) + (profile.creator_rating_count === 1 ? " valoración" : " valoraciones")
-                  : "Aún sin valoraciones"}
-              </span>
             </div>
           </div>
 

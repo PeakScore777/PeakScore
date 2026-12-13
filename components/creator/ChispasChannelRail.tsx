@@ -26,44 +26,46 @@ function ChispaThumbnailCard({
   item,
   returnTo,
   mobile = false,
+  gridMode = false,
 }: {
   item: ChispaCard;
   returnTo: string;
   mobile?: boolean;
+  gridMode?: boolean;
 }) {
   return (
     <Link
       href={"/chispas?video=" + encodeURIComponent(item.id) + "&returnTo=" + encodeURIComponent(returnTo)}
-      className={
-        "group relative block shrink-0 snap-start overflow-hidden bg-[#151515] outline-none " +
-        (mobile
+      className={gridMode
+        ? "group flex min-w-0 flex-col overflow-hidden bg-transparent outline-none"
+        : "group relative block shrink-0 snap-start overflow-hidden bg-[#151515] outline-none " + (mobile
           ? "aspect-[2/3] w-full rounded-none border-0"
-          : "aspect-[9/16] w-[calc((100%_-_12px)_/_2)] rounded-xl border border-white/10 sm:w-[calc((100%_-_24px)_/_3)] lg:w-[calc((100%_-_36px)_/_4)] xl:w-[calc((100%_-_48px)_/_5)]")
-      }
+          : "aspect-[9/16] w-[calc((100%_-_12px)_/_2)] rounded-xl border border-white/10 sm:w-[calc((100%_-_24px)_/_3)] lg:w-[calc((100%_-_36px)_/_4)] xl:w-[calc((100%_-_48px)_/_5)]")}
     >
-      {item.thumbnailUrl ? (
-        <Image
-          src={item.thumbnailUrl}
-          alt={item.title}
-          fill
-          unoptimized
-          sizes={mobile
-            ? "(max-width: 640px) 50vw, 20vw"
-            : "(max-width: 640px) 50vw, (max-width: 1024px) 33vw, (max-width: 1280px) 25vw, 20vw"}
-          className="object-cover"
-        />
-      ) : (
-        <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_top,#443026,#101010_60%)]" />
-      )}
-      <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/10 to-transparent" />
-      <span className="absolute inset-0 flex items-center justify-center opacity-0 transition-opacity duration-200 group-hover:opacity-100">
-        <span className="flex size-10 items-center justify-center rounded-full bg-black/70 text-white backdrop-blur">
-          <Play className="ml-0.5 size-4 fill-white" />
+      <span className={"relative block w-full overflow-hidden bg-[#151515] " + (gridMode ? "aspect-[9/16] rounded-md sm:rounded-lg" : "h-full")}>
+        {item.thumbnailUrl ? (
+          <Image
+            src={item.thumbnailUrl}
+            alt={item.title}
+            fill
+            unoptimized
+            sizes={gridMode
+              ? "(max-width: 640px) 33vw, (max-width: 1280px) 25vw, 20vw"
+              : mobile ? "(max-width: 640px) 50vw, 20vw" : "(max-width: 640px) 50vw, (max-width: 1024px) 33vw, (max-width: 1280px) 25vw, 20vw"}
+            className="object-cover"
+          />
+        ) : (
+          <span className="absolute inset-0 bg-[radial-gradient(ellipse_at_top,#443026,#101010_60%)]" />
+        )}
+        <span className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/5 to-transparent" />
+        <span className="absolute inset-0 flex items-center justify-center opacity-0 transition-opacity duration-200 group-hover:opacity-100">
+          <span className="flex size-10 items-center justify-center rounded-full bg-black/70 text-white backdrop-blur">
+            <Play className="ml-0.5 size-4 fill-white" />
+          </span>
         </span>
+        {!gridMode && <span className="absolute inset-x-3 bottom-3 line-clamp-3 text-xs font-bold leading-4 text-white">{item.title}</span>}
       </span>
-      <span className="absolute inset-x-3 bottom-3 line-clamp-3 text-xs font-bold leading-4 text-white">
-        {item.title}
-      </span>
+      {gridMode && <span className="mt-2 line-clamp-2 px-0.5 text-[11px] font-semibold leading-4 text-white sm:text-xs">{item.title}</span>}
     </Link>
   );
 }
@@ -73,11 +75,13 @@ export default function ChispasChannelRail({
   mode = "channel",
   mobileInline = false,
   desktopOnly = false,
+  gridMode = false,
 }: {
   creatorId: string | null;
   mode?: "channel" | "explorer";
   mobileInline?: boolean;
   desktopOnly?: boolean;
+  gridMode?: boolean;
 }) {
   const [items, setItems] = useState<ChispaCard[]>([]);
   const [loadedCreatorId, setLoadedCreatorId] = useState<string | null>(null);
@@ -101,20 +105,42 @@ export default function ChispasChannelRail({
     void (async () => {
       try {
         setLoadError("");
-        let contentQuery = supabase
-          .from("creator_contents")
-          .select("id,title,subject,owner_id")
-          .eq("is_short", true)
-          .eq("content_type", "course")
-          .eq("publication_status", "published")
-          .eq("access_type", "free")
-          .eq("visibility", "public")
-          .order("published_at", { ascending: false })
-          .limit(mode === "explorer" && mobileInline ? 100 : 12);
-        if (mode === "channel" && creatorId) contentQuery = contentQuery.eq("owner_id", creatorId);
-        const { data, error } = await contentQuery;
-        if (error) throw error;
-        const fetchedRows = data ?? [];
+        const fetchedRows: Array<{ id: string; title: string; subject: string | null; owner_id: string }> = [];
+        if (gridMode && mode === "channel") {
+          const pageSize = 100;
+          for (let offset = 0; ; offset += pageSize) {
+            const { data, error } = await supabase
+              .from("creator_contents")
+              .select("id,title,subject,owner_id")
+              .eq("owner_id", creatorId)
+              .eq("is_short", true)
+              .eq("content_type", "course")
+              .eq("publication_status", "published")
+              .eq("access_type", "free")
+              .eq("visibility", "public")
+              .order("published_at", { ascending: false })
+              .range(offset, offset + pageSize - 1);
+            if (error) throw error;
+            const pageRows = data ?? [];
+            fetchedRows.push(...pageRows);
+            if (pageRows.length < pageSize) break;
+          }
+        } else {
+          let contentQuery = supabase
+            .from("creator_contents")
+            .select("id,title,subject,owner_id")
+            .eq("is_short", true)
+            .eq("content_type", "course")
+            .eq("publication_status", "published")
+            .eq("access_type", "free")
+            .eq("visibility", "public")
+            .order("published_at", { ascending: false })
+            .limit(mode === "explorer" && mobileInline ? 100 : 12);
+          if (mode === "channel" && creatorId) contentQuery = contentQuery.eq("owner_id", creatorId);
+          const { data, error } = await contentQuery;
+          if (error) throw error;
+          fetchedRows.push(...(data ?? []));
+        }
         const rows = mode === "explorer" && mobileInline ? shuffleItems(fetchedRows).slice(0, 4) : fetchedRows;
         if (cancelled) return;
 
@@ -123,7 +149,7 @@ export default function ChispasChannelRail({
         setItems(rows.map((row) => ({
           id: row.id,
           title: row.title,
-          subject: row.subject,
+          subject: row.subject ?? "",
           thumbnailUrl: null,
         })));
         setLoadedCreatorId(scopeKey);
@@ -131,37 +157,43 @@ export default function ChispasChannelRail({
 
         try {
           const ids = rows.map((row) => row.id);
-          let assetsQuery = supabase
-            .from("creator_content_assets")
-            .select("content_id,object_path,owner_id")
-            .eq("asset_type", "thumbnail")
-            .eq("upload_status", "uploaded")
-            .in("content_id", ids)
-            .order("created_at", { ascending: false });
-          if (mode === "channel" && creatorId) assetsQuery = assetsQuery.eq("owner_id", creatorId);
-          const { data: assets, error: assetError } = await assetsQuery;
-          if (assetError) throw assetError;
+          const assets: Array<{ content_id: string; object_path: string; owner_id: string }> = [];
+          for (let offset = 0; offset < ids.length; offset += 100) {
+            let assetsQuery = supabase
+              .from("creator_content_assets")
+              .select("content_id,object_path,owner_id")
+              .eq("asset_type", "thumbnail")
+              .eq("upload_status", "uploaded")
+              .in("content_id", ids.slice(offset, offset + 100))
+              .order("created_at", { ascending: false });
+            if (mode === "channel" && creatorId) assetsQuery = assetsQuery.eq("owner_id", creatorId);
+            const { data: assetBatch, error: assetError } = await assetsQuery;
+            if (assetError) throw assetError;
+            assets.push(...(assetBatch ?? []));
+          }
 
           const pathById = new Map<string, string>();
-          for (const asset of assets ?? []) {
+          for (const asset of assets) {
             if (!pathById.has(asset.content_id)) pathById.set(asset.content_id, asset.object_path);
           }
           const paths = Array.from(new Set(pathById.values()));
-          const { data: signedAssets, error: signedError } = paths.length
-            ? await supabase.storage.from("creator-content").createSignedUrls(paths, 60 * 60)
-            : { data: [], error: null };
-          if (signedError) throw signedError;
-
           const urlByPath = new Map<string, string>();
-          (signedAssets ?? []).forEach((asset, index) => {
-            const objectPath = asset.path || paths[index];
-            if (objectPath && asset.signedUrl) urlByPath.set(objectPath, asset.signedUrl);
-          });
+          for (let offset = 0; offset < paths.length; offset += 100) {
+            const pathBatch = paths.slice(offset, offset + 100);
+            const { data: signedAssets, error: signedError } = await supabase.storage
+              .from("creator-content")
+              .createSignedUrls(pathBatch, 60 * 60);
+            if (signedError) throw signedError;
+            (signedAssets ?? []).forEach((asset, index) => {
+              const objectPath = asset.path || pathBatch[index];
+              if (objectPath && asset.signedUrl) urlByPath.set(objectPath, asset.signedUrl);
+            });
+          }
           if (cancelled) return;
           setItems(rows.map((row) => ({
             id: row.id,
             title: row.title,
-            subject: row.subject,
+            subject: row.subject ?? "",
             thumbnailUrl: pathById.has(row.id) ? urlByPath.get(pathById.get(row.id)!) ?? null : null,
           })));
         } catch (thumbnailError) {
@@ -214,6 +246,33 @@ export default function ChispasChannelRail({
           />
         ))}
       </div>
+    );
+  }
+
+  if (gridMode) {
+    if (loading) {
+      return (
+        <section aria-label="Chispas" aria-busy="true" className="grid grid-cols-3 gap-1 sm:grid-cols-4 xl:grid-cols-5">
+          {Array.from({ length: 15 }, (_, index) => (
+            <div key={"chispa-grid-loading-" + index} className="aspect-[9/16] animate-pulse rounded-md bg-[#181818]" />
+          ))}
+        </section>
+      );
+    }
+    if (loadError) return <p role="alert" className="py-4 text-sm text-[#e7b6b1]">{loadError}</p>;
+    if (items.length === 0) {
+      return (
+        <div className="flex min-h-[260px] flex-col items-center justify-center px-5 text-center">
+          <h2 className="text-base font-bold text-[#e5e9e5]">Todavía no hay Chispas publicadas</h2>
+        </div>
+      );
+    }
+    return (
+      <section aria-label="Chispas publicadas" className="grid grid-cols-3 gap-x-1 gap-y-5 sm:grid-cols-4 sm:gap-3 xl:grid-cols-5">
+        {items.map((item) => (
+          <ChispaThumbnailCard key={item.id} item={item} returnTo={returnTo} gridMode />
+        ))}
+      </section>
     );
   }
 

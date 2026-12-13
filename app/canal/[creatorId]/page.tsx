@@ -1,14 +1,9 @@
 import { notFound, redirect } from "next/navigation";
-import { Star } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
 import CreatorChannelVideos from "@/components/creator/CreatorChannelVideos";
 import PublicCreatorChannelStats from "@/components/creator/PublicCreatorChannelStats";
 
 export const dynamic = "force-dynamic";
-
-function formatCount(value: number) {
-  return new Intl.NumberFormat("es-CO").format(Math.max(0, value));
-}
 
 function VerificationRosette() {
   return (
@@ -77,8 +72,6 @@ export default async function PublicCreatorChannelPage({
 
   const displayName = profile.full_name?.trim() || profile.display_name?.trim() || "Profesor PeakScore";
   const accountName = profile.account_name?.trim().replace(/^@+/, "");
-  const ratingAverage = Number(profile.creator_rating_avg ?? 0);
-  const ratingCount = Number(profile.creator_rating_count ?? 0);
   const isVerified = Boolean(profile.creator_is_verified);
   const bannerUrl = profile.profile_banner_url || null;
   const initialChannelStats = publicStatsData && typeof publicStatsData === "object"
@@ -113,31 +106,6 @@ export default async function PublicCreatorChannelPage({
               </div>
               {accountName && <p className="mt-1 text-xs font-semibold text-white/55">@{accountName}</p>}
               <PublicCreatorChannelStats creatorId={creatorId} initialStats={initialChannelStats} />
-              <div className="relative -top-[10px] mt-2 flex flex-wrap items-center gap-2" aria-label={ratingCount > 0 ? "Valoración del profesor: " + ratingAverage.toFixed(2) + " de 5" : "Profesor sin valoraciones"}>
-                <div className="flex items-center gap-[2px]" aria-hidden="true">
-                  {Array.from({ length: 5 }, (_, index) => {
-                    const fill = Math.max(0, Math.min(1, ratingAverage - index));
-                    return (
-                      <span key={index} className="relative inline-flex size-[18px] shrink-0">
-                        <Star className="absolute inset-0 size-full fill-transparent text-[#e5b84b]" strokeWidth={2.1}/>
-                        {fill > 0 && (
-                          <span className="absolute inset-y-0 left-0 overflow-hidden" style={{ width: (fill * 100) + "%" }}>
-                            <Star className="size-[18px] fill-[#e5b84b] text-[#e5b84b]" strokeWidth={2.1}/>
-                          </span>
-                        )}
-                      </span>
-                    );
-                  })}
-                </div>
-                <span className="text-[11px] font-bold text-[#e5c46f]">
-                  {ratingCount > 0 ? ratingAverage.toFixed(2) + "/5" : "Aún sin valoraciones"}
-                </span>
-                {ratingCount > 0 && (
-                  <span className="text-[11px] text-white/50">
-                    · {formatCount(ratingCount)} {ratingCount === 1 ? "valoración" : "valoraciones"}
-                  </span>
-                )}
-              </div>
               {profile.profile_bio?.trim() && (
                 <p className="mt-3 max-w-3xl whitespace-pre-wrap text-sm leading-6 text-white/70">{profile.profile_bio}</p>
               )}

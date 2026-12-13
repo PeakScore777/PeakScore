@@ -4,7 +4,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { ChevronRight, Eye, FileText, Upload, X } from "lucide-react";
+import { ChevronRight, Eye, FileText, X } from "lucide-react";
 import { ModularCubeLoader } from "@/components/loading-ui/modular-cube-loader";
 import { supabase } from "@/lib/supabase/browser";
 import CreatorPdfViewer from "./CreatorPdfViewer";
@@ -26,7 +26,7 @@ type ChannelItem = {
   view_count: number;
 };
 
-type ChannelMode = "content" | "material";
+type ChannelMode = "content" | "chispas" | "material";
 
 type DriveFolderAccessPolicy = "professor_only" | "paid_students" | "all_students";
 
@@ -1150,12 +1150,10 @@ export default function CreatorChannelVideos({
   initialMode = "content",
   managementMode = false,
   initialOwnerId,
-  onUploadDocument,
 }: {
   initialMode?: ChannelMode;
   managementMode?: boolean;
   initialOwnerId?: string;
-  onUploadDocument?: () => void;
 }) {
   const router = useRouter();
   const [items, setItems] = useState<ChannelItem[]>([]);
@@ -1756,7 +1754,7 @@ export default function CreatorChannelVideos({
   ), [premiumItems]);
 
   return (
-    <section className="mt-2 pb-9" aria-label="Contenido y material del canal">
+    <section className="mt-2 pb-9" aria-label="Contenido, Chispas y Material del canal">
       <style>{`
         @keyframes ps-creator-premium-chroma-shift {
           0% { background-position: 0% 50%; }
@@ -1877,37 +1875,32 @@ export default function CreatorChannelVideos({
       `}</style>
       <div className="border-b border-[#303030]">
         <div className="flex min-h-12 items-center justify-between gap-4">
-          {managementMode ? (
-            <>
-              <span className="relative -mb-px flex min-h-12 items-center border-b-2 border-white px-1 text-sm font-bold text-white">Material</span>
-              <button
-                type="button"
-                onClick={onUploadDocument}
-                className="inline-flex h-10 shrink-0 items-center justify-center gap-2 rounded-full bg-white px-4 text-xs font-extrabold text-[#111] transition hover:bg-[#e7e7e7]"
-              >
-                <Upload className="h-4 w-4" /> Subir documentos
-              </button>
-            </>
-          ) : (
-            <div className="flex items-center gap-7">
-              <button
-                type="button"
-                onClick={() => setMode("content")}
-                aria-pressed={mode === "content"}
-                className={"relative -mb-px min-h-12 border-b-2 px-1 text-sm font-bold transition " + (mode === "content" ? "border-white text-white" : "border-transparent text-[#989f99] hover:text-white")}
-              >
-                Contenido
-              </button>
-              <button
-                type="button"
-                onClick={() => setMode("material")}
-                aria-pressed={mode === "material"}
-                className={"relative -mb-px min-h-12 border-b-2 px-1 text-sm font-bold transition " + (mode === "material" ? "border-white text-white" : "border-transparent text-[#989f99] hover:text-white")}
-              >
-                Material
-              </button>
-            </div>
-          )}
+          <div className="flex max-w-full items-center gap-7 overflow-x-auto">
+            <button
+              type="button"
+              onClick={() => setMode("content")}
+              aria-pressed={mode === "content"}
+              className={"relative -mb-px min-h-12 shrink-0 border-b-2 px-1 text-sm font-bold transition " + (mode === "content" ? "border-white text-white" : "border-transparent text-[#989f99] hover:text-white")}
+            >
+              Contenido
+            </button>
+            <button
+              type="button"
+              onClick={() => setMode("chispas")}
+              aria-pressed={mode === "chispas"}
+              className={"relative -mb-px min-h-12 shrink-0 border-b-2 px-1 text-sm font-bold transition " + (mode === "chispas" ? "border-white text-white" : "border-transparent text-[#989f99] hover:text-white")}
+            >
+              Chispas
+            </button>
+            <button
+              type="button"
+              onClick={() => setMode("material")}
+              aria-pressed={mode === "material"}
+              className={"relative -mb-px min-h-12 shrink-0 border-b-2 px-1 text-sm font-bold transition " + (mode === "material" ? "border-white text-white" : "border-transparent text-[#989f99] hover:text-white")}
+            >
+              Material
+            </button>
+          </div>
         </div>
       </div>
 
@@ -2008,6 +2001,8 @@ export default function CreatorChannelVideos({
               )}
             </div>
           )
+        ) : mode === "chispas" ? (
+          <ChispasChannelRail key={ownerId ?? "no-owner"} creatorId={ownerId} gridMode />
         ) : (
           <div className="space-y-8">
             {loading ? (
@@ -2064,8 +2059,6 @@ export default function CreatorChannelVideos({
                 )}
               </>
             )}
-
-            <ChispasChannelRail key={ownerId ?? "no-owner"} creatorId={ownerId} />
 
             {premiumContentLoading ? (
               premiumContentLoadingCount !== null && premiumContentLoadingCount > 0 ? (

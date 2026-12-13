@@ -671,21 +671,27 @@ test("abrir una URL de una Chispa entra al reproductor vertical en lugar del exp
 });
 
 
-test("el carrusel del Explorador pinta Chispas publicadas antes de cargar miniaturas", () => {
+test("El canal muestra todas sus Chispas públicas en cuadrícula y el Explorador conserva el carrusel", () => {
   assert.match(channelRail, /setItems\(rows\.map\(\(row\) => \(\{/);
   assert.match(channelRail, /setLoadedCreatorId\(scopeKey\);[\s\S]*if \(!rows\.length\) return;/);
   assert.match(channelRail, /Thumbnail enhancement failed; keeping Chispa cards visible/);
   assert.match(channelRail, /if \(!scopeKey\) return null/);
-  assert.match(channelRail, /if \(mode !== "explorer"\) return null/);
+  assert.match(channelRail, /gridMode = false/);
+  assert.match(channelRail, /if \(gridMode && mode === "channel"\)/);
+  assert.match(channelRail, /\.range\(offset, offset \+ pageSize - 1\)/);
+  assert.match(channelRail, /grid-cols-3 gap-x-1 gap-y-5 sm:grid-cols-4 sm:gap-3 xl:grid-cols-5/);
+  assert.match(channelRail, /Todavía no hay Chispas publicadas/);
   assert.match(channelRail, /mode === "explorer" \? "text-\[28px\] leading-9 text-white sm:text-base sm:leading-normal sm:text-\[#263329\]" : "text-\[#eef2ee\]"/);
-  assert.match(channelRail, /Todavía no hay Chispas publicadas\./);
 });
 
-test("Chispas no aparece en el canal hasta que haya videos publicados", () => {
-  assert.match(channelRail, /<h2[^>]*>Chispas/);
-  assert.doesNotMatch(channelRail, /Sparkles|Aprende en segundos|CreatorChispasUploader|Todavía no has publicado Chispas|isOwnChannel/);
-  assert.match(channelRail, /if \(!scopeKey\) return null/);
-  assert.match(channelRail, /if \(mode !== "explorer"\) return null/);
+test("Chispas tiene una pestaña propia y deja de mezclarse con los videos", () => {
+  assert.match(channelVideos, /type ChannelMode = "content" \| "chispas" \| "material"/);
+  assert.match(channelVideos, /onClick=\{\(\) => setMode\("chispas"\)\}/);
+  assert.match(channelVideos, /<ChispasChannelRail key=\{ownerId \?\? "no-owner"\} creatorId=\{ownerId\} gridMode \/>/);
+  assert.doesNotMatch(channelVideos, /<ChispasChannelRail key=\{ownerId \?\? "no-owner"\} creatorId=\{ownerId\} \/>/);
+  assert.match(channelVideos, /onClick=\{\(\) => setMode\("content"\)\}/);
+  assert.match(channelVideos, /onClick=\{\(\) => setMode\("material"\)\}/);
+  assert.doesNotMatch(channelVideos, /Subir documentos/);
 });
 
 test("Chispas conserva el canal de origen, oculta el launcher y organiza el reproductor en tres columnas", () => {
@@ -706,11 +712,13 @@ test("Chispas conserva el canal de origen, oculta el launcher y organiza el repr
   assert.match(globalOmegaLauncher, /"\/chispas"/);
 });
 
-test("el gestor de contenido expone la subida de Chispas sin ocultarla entre filtros", () => {
+test("el gestor principal conserva Subir Chispa y Añadir curso sin mezclar la subida de material", () => {
   assert.match(channelContentManager, /import CreatorChispasUploader/);
   assert.match(channelContentManager, /<CreatorChispasUploader onCreated=/);
-  assert.match(channelContentManager, /Subir material/);
+  assert.doesNotMatch(channelContentManager, /Subir material/);
   assert.match(channelContentManager, /Añadir curso/);
+  assert.doesNotMatch(channelContentManager, /Buscar contenido|Sin resultados para esta búsqueda|Prueba otra búsqueda/);
+  assert.match(channelContentManager, /Todavía no hay vídeos publicados/);
 });
 
 

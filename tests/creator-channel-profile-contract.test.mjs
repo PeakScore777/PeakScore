@@ -147,7 +147,13 @@ test("el canal muestra contenido y portadas reales de documentos del Drive en Ma
   assert.match(profile, /get_my_creator_likes_count/);
   assert.match(profile, /supabase\.auth\.getClaims\(\)/);
   assert.match(videos, /Contenido/);
+  assert.match(videos, /Chispas/);
+  assert.match(videos, /Material/);
+  assert.match(videos, /type ChannelMode = "content" \\| "chispas" \\| "material"/);
+  assert.match(videos, /gridMode/);
   assert.doesNotMatch(videos, /Más recientes/);
+  assert.doesNotMatch(profile, /<Star|Aún sin valoraciones|Valoración del profesor/);
+  assert.doesNotMatch(publicChannelPage, /<Star|Aún sin valoraciones|Valoración del profesor/);
   assert.doesNotMatch(videos, /visualizaciones ·/);
   assert.match(videos, /role="group"/);
   assert.doesNotMatch(videos, /startVideoPreview|stopVideoPreview|isPreviewing|Adelantar vista previa/);

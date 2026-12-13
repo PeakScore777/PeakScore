@@ -2034,20 +2034,6 @@ export default function PublishedCreatorContent({
                   </div>
                 </div>
 
-                <div className="grid grid-cols-2 gap-3">
-                  <div className="rounded-xl bg-[#f3f3f3] p-3" aria-label={likeCount.toLocaleString("es-CO") + " me gusta"}>
-                    <div className="flex items-center gap-2" aria-hidden="true">
-                      <Hash className="size-4 text-[#222]" strokeWidth={2.5} />
-                      <ThumbsUp className="size-[18px] fill-black stroke-white" strokeWidth={2.1} />
-                    </div>
-                    <p className="mt-1 text-lg font-black tabular-nums">{likeCount.toLocaleString("es-CO")}</p>
-                  </div>
-                  <div className="rounded-xl bg-[#f3f3f3] p-3" aria-label={viewCount.toLocaleString("es-CO") + " visualizaciones"}>
-                    <Eye className="size-[18px] text-[#222]" strokeWidth={2.1} aria-hidden="true" />
-                    <p className="mt-1 text-lg font-black tabular-nums">{viewCount.toLocaleString("es-CO")}</p>
-                  </div>
-                </div>
-
                 <div className="flex flex-wrap gap-x-3 gap-y-1 text-xs font-semibold text-[#666]">
                   <span>{content.subject}</span>
                   {content.publishedAt && <span>Publicado {relativePublicationDate(content.publishedAt)}</span>}

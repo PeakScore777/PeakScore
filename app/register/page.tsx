@@ -1,763 +1,118 @@
 "use client";
 
+import { useState } from "react";
 import Link from "next/link";
-import { ArrowRight } from "lucide-react";
+import { LoaderCircle, Mail, ShieldCheck } from "lucide-react";
+
+import PeakyAuthHero from "@/components/login/PeakyAuthHero";
+import { supabase } from "@/lib/supabase/browser";
+
+function GoogleIcon() {
+  return (
+    <svg aria-hidden="true" viewBox="0 0 48 48" className="h-[21px] w-[21px] shrink-0">
+      <path fill="#4285F4" d="M43.6 24.5c0-1.4-.1-2.8-.4-4.1H24v7.8h11a9.4 9.4 0 0 1-4.1 6.2v5.1h6.6c3.9-3.6 6.1-8.8 6.1-15Z" />
+      <path fill="#34A853" d="M24 44c5.5 0 10.1-1.8 13.5-4.9l-6.6-5.1c-1.8 1.2-4 1.9-6.9 1.9-5.3 0-9.8-3.6-11.4-8.4H5.8v5.3A20 20 0 0 0 24 44Z" />
+      <path fill="#FBBC05" d="M12.6 27.5a12 12 0 0 1 0-7v-5.3H5.8a20 20 0 0 0 0 17.6l6.8-5.3Z" />
+      <path fill="#EA4335" d="M24 12.1c3 0 5.7 1 7.8 3.1l5.8-5.8C34.1 6.1 29.5 4 24 4A20 20 0 0 0 5.8 15.2l6.8 5.3c1.6-4.8 6.1-8.4 11.4-8.4Z" />
+    </svg>
+  );
+}
+
+function AppleIcon() {
+  return (
+    <svg aria-hidden="true" viewBox="0 0 24 24" className="h-[21px] w-[21px] shrink-0 fill-current">
+      <path d="M16.37 12.1c.02 2.2 1.93 2.93 1.95 2.94-.02.05-.3 1.04-.99 2.06-.6.88-1.23 1.76-2.22 1.78-.97.02-1.28-.57-2.39-.57-1.11 0-1.46.55-2.38.59-.95.03-1.68-.95-2.28-1.83-1.24-1.8-2.19-5.08-.92-7.3.63-1.1 1.75-1.8 2.97-1.82.93-.02 1.8.63 2.39.63.59 0 1.7-.78 2.87-.66.49.02 1.86.2 2.74 1.5-.07.04-1.64.96-1.74 2.68ZM14.48 6.06c.5-.6.84-1.44.75-2.27-.72.03-1.59.48-2.1 1.08-.46.53-.86 1.38-.75 2.19.8.06 1.6-.4 2.1-1Z" />
+    </svg>
+  );
+}
 
 export default function RegisterPage() {
+  const [legalAccepted, setLegalAccepted] = useState(false);
+  const [loading, setLoading] = useState<"google" | "apple" | null>(null);
+  const [error, setError] = useState("");
+
+  async function handleOAuth(provider: "google" | "apple") {
+    if (loading) return;
+    setError("");
+    if (!legalAccepted) {
+      setError("Acepta los Términos y Condiciones y el Aviso de Privacidad para continuar.");
+      return;
+    }
+
+    setLoading(provider);
+    try {
+      const { error: oauthError } = await supabase.auth.signInWithOAuth({
+        provider,
+        options: {
+          redirectTo: window.location.origin + "/auth/callback?next=/dashboard",
+          ...(provider === "google" ? { queryParams: { prompt: "select_account" } } : { scopes: "email name" }),
+        },
+      });
+
+      if (oauthError) {
+        setError(provider === "apple"
+          ? "No pudimos continuar con Apple. Comprueba que el proveedor esté activado en Supabase."
+          : "No pudimos continuar con Google. Inténtalo nuevamente.");
+        setLoading(null);
+      }
+    } catch {
+      setError("No fue posible conectar con el proveedor. Inténtalo nuevamente.");
+      setLoading(null);
+    }
+  }
+
   return (
-    <main className="relative min-h-screen overflow-x-hidden bg-[#050d24] text-white">
-      {/* ============================================================
-          FONDO DESKTOP
-      ============================================================ */}
-
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-0 hidden bg-cover bg-center bg-no-repeat lg:block"
-        style={{
-          backgroundImage: "url('/images/register/register_bg.webp')",
-        }}
-      />
-
-      {/* ============================================================
-          FONDO MOBILE
-      ============================================================ */}
-
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-0 bg-cover bg-center bg-no-repeat lg:hidden"
-        style={{
-          backgroundImage:
-            "url('/images/register/register_bg-mobile.webp')",
-        }}
-      />
-
-      {/* ============================================================
-          OVERLAY GENERAL
-      ============================================================ */}
-
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-0 bg-[#020817]/10"
-      />
-
-      {/* ============================================================
-          OVERLAY MOBILE
-      ============================================================ */}
-
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-0 bg-[#020817]/20 lg:hidden"
-      />
-
-      {/* ============================================================
-          DEGRADADO INFERIOR
-      ============================================================ */}
-
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-x-0 bottom-0 h-[35%] bg-gradient-to-t from-[#020617]/70 via-[#020617]/10 to-transparent"
-      />
-
-      {/* ============================================================
-          CONTENIDO
-      ============================================================ */}
-
-      <div className="relative z-10 min-h-screen">
-        <div
-          className="
-            mx-auto
-            flex
-            min-h-screen
-            w-full
-            max-w-[1500px]
-            items-center
-            px-5
-            py-8
-            sm:px-8
-            lg:px-12
-            xl:px-16
-          "
-        >
-          <div
-            className="
-              grid
-              w-full
-              items-center
-              gap-10
-              lg:grid-cols-[1.05fr_0.75fr]
-              xl:gap-20
-            "
-          >
-            {/* ======================================================
-                PRESENTACIÓN
-            ====================================================== */}
-
-            <section
-              className="
-                max-w-2xl
-                -translate-y-8
-                sm:-translate-y-12
-                lg:-translate-y-[145px]
-                lg:pt-0
-              "
-            >
-              {/* ====================================================
-                  TITULAR
-              ==================================================== */}
-
-              <h1
-                className="
-                  max-w-[680px]
-                  font-mono
-                  text-4xl
-                  font-black
-                  uppercase
-                  leading-[0.9]
-                  tracking-[-0.065em]
-                  text-white
-                  drop-shadow-[0_6px_0_rgba(15,23,42,0.95)]
-                  sm:text-5xl
-                  md:text-6xl
-                  xl:text-7xl
-                "
-              >
-                Una cuenta.
-
-                <span className="block text-cyan-300 drop-shadow-[0_0_24px_rgba(34,211,238,0.55)]">
-                  Un nuevo
-                </span>
-
-                <span className="block">comienzo.</span>
-              </h1>
-
-              {/* ====================================================
-                  DESCRIPCIÓN
-              ==================================================== */}
-
-              <p
-                className="
-                  mt-6
-                  max-w-xl
-                  font-sans
-                  text-sm
-                  font-semibold
-                  leading-6
-                  text-white
-                  drop-shadow-[0_2px_6px_rgba(0,0,0,0.95)]
-                  sm:text-base
-                  sm:leading-7
-                "
-              >
-                Elige cómo quieres formar parte de PeakScore y comienza tu
-                aventura hacia un mejor resultado en el ICFES.
-              </p>
-
-              {/* ====================================================
-                  FRASE
-              ==================================================== */}
-
-              <div
-                className="
-                  mt-7
-                  flex
-                  items-center
-                  gap-3
-                  font-mono
-                  text-[9px]
-                  font-black
-                  uppercase
-                  tracking-[0.14em]
-                  text-white
-                  drop-shadow-[0_2px_6px_rgba(0,0,0,0.95)]
-                  sm:text-xs
-                  sm:tracking-[0.16em]
-                "
-              >
-                <span className="h-px w-8 bg-cyan-300 sm:w-10" />
-
-                TU PROGRESO COMIENZA AQUÍ
-
-                <span className="h-px w-8 bg-cyan-300 sm:w-10" />
-              </div>
-            </section>
-
-            {/* ======================================================
-                SELECTOR DE CUENTA
-            ====================================================== */}
-
-            <section
-              className="
-                mx-auto
-                w-full
-                max-w-[560px]
-                pb-6
-                lg:translate-y-[5px]
-                lg:pb-0
-              "
-            >
-              <div
-                className="
-                  relative
-                  overflow-hidden
-                  rounded-[22px]
-                  border
-                  border-cyan-300/35
-                  bg-[#06122f]/90
-                  p-4
-                  shadow-[0_25px_90px_rgba(0,0,0,0.55),0_0_45px_rgba(34,211,238,0.08)]
-                  backdrop-blur-xl
-                  sm:p-6
-                "
-              >
-                {/* ==================================================
-                    PIXELES DECORATIVOS
-                ================================================== */}
-
-                <div
-                  aria-hidden="true"
-                  className="
-                    pointer-events-none
-                    absolute
-                    right-0
-                    top-0
-                    grid
-                    grid-cols-4
-                    gap-1
-                    p-4
-                    opacity-60
-                  "
-                >
-                  <span className="h-2 w-2 bg-cyan-400" />
-                  <span className="h-2 w-2 bg-blue-500" />
-                  <span className="h-2 w-2 bg-purple-500" />
-                  <span className="h-2 w-2 bg-transparent" />
-
-                  <span className="h-2 w-2 bg-blue-500" />
-                  <span className="h-2 w-2 bg-cyan-400" />
-                  <span className="h-2 w-2 bg-transparent" />
-                  <span className="h-2 w-2 bg-purple-500" />
-
-                  <span className="h-2 w-2 bg-purple-500" />
-                  <span className="h-2 w-2 bg-transparent" />
-                  <span className="h-2 w-2 bg-blue-500" />
-                  <span className="h-2 w-2 bg-cyan-400" />
-                </div>
-
-                {/* ==================================================
-                    HEADER
-                ================================================== */}
-
-                <div className="relative">
-                  <h2
-                    className="
-                      font-mono
-                      text-2xl
-                      font-black
-                      uppercase
-                      tracking-[-0.045em]
-                      text-white
-                      sm:text-3xl
-                    "
-                  >
-                    Crea tu cuenta
-                  </h2>
-
-                  <p
-                    className="
-                      mt-2
-                      max-w-md
-                      font-sans
-                      text-xs
-                      font-medium
-                      leading-5
-                      text-slate-200
-                      sm:text-sm
-                      sm:leading-6
-                    "
-                  >
-                    Selecciona tu camino para comenzar.
-                  </p>
-                </div>
-
-                {/* ==================================================
-                    TARJETA PERSONAL
-                ================================================== */}
-
-                <div className="relative mt-5 sm:mt-6">
-                  <Link
-                    href="/register/user"
-                    className="
-                      group
-                      relative
-                      block
-                      overflow-hidden
-                      rounded-[18px]
-                      border
-                      border-cyan-400/70
-                      bg-[#071b43]
-                      shadow-[0_0_25px_rgba(34,211,238,0.10)]
-                      transition-all
-                      duration-300
-                      hover:-translate-y-1
-                      hover:border-cyan-300
-                      hover:shadow-[0_15px_45px_rgba(34,211,238,0.25)]
-                    "
-                  >
-                    {/* IMAGEN */}
-
-                    <div
-                      aria-hidden="true"
-                      className="
-                        absolute
-                        inset-0
-                        bg-cover
-                        bg-center
-                        bg-no-repeat
-                        transition-transform
-                        duration-500
-                        group-hover:scale-[1.025]
-                      "
-                      style={{
-                        backgroundImage:
-                          "url('/images/register/register_personal_bg.webp')",
-                      }}
-                    />
-
-                    {/* OSCURECER LADO IZQUIERDO */}
-
-                    <div
-                      aria-hidden="true"
-                      className="
-                        absolute
-                        inset-0
-                        bg-gradient-to-r
-                        from-[#031331]/95
-                        via-[#031331]/75
-                        via-[45%]
-                        to-transparent
-                      "
-                    />
-
-                    {/* GLOW */}
-
-                    <div
-                      aria-hidden="true"
-                      className="
-                        absolute
-                        inset-0
-                        bg-gradient-to-r
-                        from-cyan-400/10
-                        via-transparent
-                        to-transparent
-                        opacity-0
-                        transition-opacity
-                        duration-300
-                        group-hover:opacity-100
-                      "
-                    />
-
-                    {/* CONTENIDO */}
-
-                    <div
-                      className="
-                        relative
-                        flex
-                        min-h-[150px]
-                        items-center
-                        px-5
-                        py-5
-                        sm:min-h-[165px]
-                        sm:px-6
-                      "
-                    >
-                      <div className="max-w-[52%] sm:max-w-[54%]">
-                        {/* BADGE */}
-
-                        <div
-                          className="
-                            inline-flex
-                            items-center
-                            rounded-md
-                            border
-                            border-cyan-300/60
-                            bg-cyan-400/10
-                            px-2.5
-                            py-1
-                            font-mono
-                            text-[8px]
-                            font-black
-                            uppercase
-                            tracking-[0.12em]
-                            text-cyan-300
-                            shadow-[0_0_12px_rgba(34,211,238,0.12)]
-                            sm:text-[9px]
-                          "
-                        >
-                          PLAYER
-                        </div>
-
-                        {/* TÍTULO */}
-
-                        <h3
-                          className="
-                            mt-3
-                            font-mono
-                            text-xl
-                            font-black
-                            uppercase
-                            leading-[0.9]
-                            tracking-[-0.04em]
-                            text-white
-                            drop-shadow-[0_3px_0_rgba(15,23,42,0.95)]
-                            sm:text-2xl
-                          "
-                        >
-                          CUENTA
-                          <span className="block">PERSONAL</span>
-                        </h3>
-
-                        {/* DESCRIPCIÓN */}
-
-                        <p
-                          className="
-                            mt-3
-                            font-sans
-                            text-[10px]
-                            font-semibold
-                            leading-[1.45]
-                            text-white
-                            drop-shadow-[0_2px_5px_rgba(0,0,0,0.95)]
-                            sm:text-xs
-                            sm:leading-5
-                          "
-                        >
-                          Juega. Practica. Supera.
-                          <br />
-                          Entrena para el ICFES y
-                          <br />
-                          construye tu progreso.
-                        </p>
-                      </div>
-
-                      {/* FLECHA */}
-
-                      <div
-                        className="
-                          absolute
-                          right-4
-                          top-1/2
-                          flex
-                          h-10
-                          w-10
-                          -translate-y-1/2
-                          items-center
-                          justify-center
-                          rounded-lg
-                          border
-                          border-cyan-300/50
-                          bg-[#06183a]/80
-                          text-cyan-300
-                          shadow-[0_0_20px_rgba(34,211,238,0.12)]
-                          transition-all
-                          duration-300
-                          group-hover:translate-x-1
-                          group-hover:border-cyan-200
-                          group-hover:bg-cyan-400/15
-                          sm:right-5
-                          sm:h-11
-                          sm:w-11
-                        "
-                      >
-                        <ArrowRight className="h-5 w-5" />
-                      </div>
-                    </div>
-                  </Link>
-                </div>
-
-                {/* ==================================================
-                    TARJETA INSTITUCIONAL
-                ================================================== */}
-
-                <div className="relative mt-4 sm:mt-5">
-                  <Link
-                    href="/register/institution"
-                    className="
-                      group
-                      relative
-                      block
-                      overflow-hidden
-                      rounded-[18px]
-                      border
-                      border-purple-400/70
-                      bg-[#120d35]
-                      shadow-[0_0_25px_rgba(168,85,247,0.10)]
-                      transition-all
-                      duration-300
-                      hover:-translate-y-1
-                      hover:border-purple-300
-                      hover:shadow-[0_15px_45px_rgba(168,85,247,0.25)]
-                    "
-                  >
-                    {/* IMAGEN */}
-
-                    <div
-                      aria-hidden="true"
-                      className="
-                        absolute
-                        inset-0
-                        bg-cover
-                        bg-center
-                        bg-no-repeat
-                        transition-transform
-                        duration-500
-                        group-hover:scale-[1.025]
-                      "
-                      style={{
-                        backgroundImage:
-                          "url('/images/register/register_institution_bg.webp')",
-                      }}
-                    />
-
-                    {/* OSCURECER LADO IZQUIERDO */}
-
-                    <div
-                      aria-hidden="true"
-                      className="
-                        absolute
-                        inset-0
-                        bg-gradient-to-r
-                        from-[#100b32]/95
-                        via-[#100b32]/75
-                        via-[45%]
-                        to-transparent
-                      "
-                    />
-
-                    {/* GLOW */}
-
-                    <div
-                      aria-hidden="true"
-                      className="
-                        absolute
-                        inset-0
-                        bg-gradient-to-r
-                        from-purple-400/10
-                        via-transparent
-                        to-transparent
-                        opacity-0
-                        transition-opacity
-                        duration-300
-                        group-hover:opacity-100
-                      "
-                    />
-
-                    {/* CONTENIDO */}
-
-                    <div
-                      className="
-                        relative
-                        flex
-                        min-h-[150px]
-                        items-center
-                        px-5
-                        py-5
-                        sm:min-h-[165px]
-                        sm:px-6
-                      "
-                    >
-                      <div className="max-w-[52%] sm:max-w-[54%]">
-                        {/* BADGE */}
-
-                        <div
-                          className="
-                            inline-flex
-                            items-center
-                            rounded-md
-                            border
-                            border-purple-300/60
-                            bg-purple-400/10
-                            px-2.5
-                            py-1
-                            font-mono
-                            text-[8px]
-                            font-black
-                            uppercase
-                            tracking-[0.12em]
-                            text-purple-200
-                            shadow-[0_0_12px_rgba(168,85,247,0.12)]
-                            sm:text-[9px]
-                          "
-                        >
-                          SCHOOL
-                        </div>
-
-                        {/* TÍTULO */}
-
-                        <h3
-                          className="
-                            mt-3
-                            font-mono
-                            text-xl
-                            font-black
-                            uppercase
-                            leading-[0.9]
-                            tracking-[-0.04em]
-                            text-white
-                            drop-shadow-[0_3px_0_rgba(15,23,42,0.95)]
-                            sm:text-2xl
-                          "
-                        >
-                          CUENTA
-                          <span className="block">INSTITUCIONAL</span>
-                        </h3>
-
-                        {/* DESCRIPCIÓN */}
-
-                        <p
-                          className="
-                            mt-3
-                            font-sans
-                            text-[10px]
-                            font-semibold
-                            leading-[1.45]
-                            text-white
-                            drop-shadow-[0_2px_5px_rgba(0,0,0,0.95)]
-                            sm:text-xs
-                            sm:leading-5
-                          "
-                        >
-                          Impulsa tu institución.
-                          <br />
-                          Organiza tu comunidad educativa
-                          <br />
-                          y potencia el aprendizaje.
-                        </p>
-                      </div>
-
-                      {/* FLECHA */}
-
-                      <div
-                        className="
-                          absolute
-                          right-4
-                          top-1/2
-                          flex
-                          h-10
-                          w-10
-                          -translate-y-1/2
-                          items-center
-                          justify-center
-                          rounded-lg
-                          border
-                          border-purple-300/50
-                          bg-[#170d3e]/80
-                          text-purple-200
-                          shadow-[0_0_20px_rgba(168,85,247,0.12)]
-                          transition-all
-                          duration-300
-                          group-hover:translate-x-1
-                          group-hover:border-purple-200
-                          group-hover:bg-purple-400/15
-                          sm:right-5
-                          sm:h-11
-                          sm:w-11
-                        "
-                      >
-                        <ArrowRight className="h-5 w-5" />
-                      </div>
-                    </div>
-                  </Link>
-                </div>
-
-                {/* ==================================================
-                    SEPARADOR
-                ================================================== */}
-
-                <div className="my-5 flex items-center gap-3 sm:my-6">
-                  <div className="h-px flex-1 bg-gradient-to-r from-transparent via-cyan-400/40 to-transparent" />
-
-                  <span
-                    className="
-                      whitespace-nowrap
-                      font-mono
-                      text-[8px]
-                      font-black
-                      uppercase
-                      tracking-[0.14em]
-                      text-slate-300
-                      sm:text-[9px]
-                    "
-                  >
-                    ¿YA TIENES UNA CUENTA?
-                  </span>
-
-                  <div className="h-px flex-1 bg-gradient-to-r from-transparent via-cyan-400/40 to-transparent" />
-                </div>
-
-                {/* ==================================================
-                    LOGIN
-                ================================================== */}
-
-                <Link
-                  href="/login"
-                  className="
-                    group
-                    flex
-                    h-11
-                    w-full
-                    items-center
-                    justify-center
-                    gap-3
-                    rounded-lg
-                    border
-                    border-cyan-400/40
-                    bg-cyan-400/10
-                    font-mono
-                    text-[10px]
-                    font-black
-                    uppercase
-                    tracking-[0.14em]
-                    text-cyan-200
-                    shadow-[0_0_18px_rgba(34,211,238,0.05)]
-                    transition-all
-                    duration-200
-                    hover:border-cyan-300
-                    hover:bg-cyan-400/15
-                    hover:text-white
-                    hover:shadow-[0_0_25px_rgba(34,211,238,0.15)]
-                    sm:h-12
-                    sm:text-xs
-                  "
-                >
-                  INICIAR SESIÓN
-
-                  <ArrowRight className="h-4 w-4 transition-transform duration-200 group-hover:translate-x-1" />
-                </Link>
-
-                {/* ==================================================
-                    FOOTER
-                ================================================== */}
-
-                <p
-                  className="
-                    mt-4
-                    text-center
-                    font-mono
-                    text-[8px]
-                    font-bold
-                    uppercase
-                    tracking-[0.1em]
-                    text-slate-500
-                    sm:mt-5
-                    sm:text-[9px]
-                  "
-                >
-                  TU AVENTURA · TU PROGRESO · TU PEAK
-                </p>
-              </div>
-            </section>
-          </div>
+    <main className="min-h-[100svh] overflow-x-hidden bg-[#0b0b0c] px-4 py-8 text-white sm:px-6 sm:py-12">
+      <div className="mx-auto flex w-full max-w-[650px] flex-col justify-center">
+        <PeakyAuthHero title="Crea tu cuenta" subtitle="Empieza a estudiar de forma más inteligente hoy." progress={100} />
+
+        <div className="mt-6 space-y-3">
+          <button type="button" onClick={() => void handleOAuth("google")} disabled={Boolean(loading)} className="flex min-h-[61px] w-full items-center justify-center gap-3 rounded-[17px] border border-white/[0.12] bg-[#1b1b1d] px-5 text-[15px] font-bold text-white shadow-[0_3px_0_rgba(255,255,255,.05)] transition hover:border-white/25 hover:bg-[#242427] active:scale-[.99] disabled:cursor-wait disabled:opacity-55">
+            {loading === "google" ? <LoaderCircle className="h-5 w-5 animate-spin" /> : <GoogleIcon />}
+            {loading === "google" ? "Conectando con Google..." : "Continuar con Google"}
+          </button>
+
+          <button type="button" onClick={() => void handleOAuth("apple")} disabled={Boolean(loading)} className="flex min-h-[61px] w-full items-center justify-center gap-3 rounded-[17px] border border-white/[0.12] bg-[#1b1b1d] px-5 text-[15px] font-bold text-white shadow-[0_3px_0_rgba(255,255,255,.05)] transition hover:border-white/25 hover:bg-[#242427] active:scale-[.99] disabled:cursor-wait disabled:opacity-55">
+            {loading === "apple" ? <LoaderCircle className="h-5 w-5 animate-spin" /> : <AppleIcon />}
+            {loading === "apple" ? "Conectando con Apple..." : "Continuar con Apple"}
+          </button>
+
+          <Link href="/register/user" className="flex min-h-[61px] w-full items-center justify-center gap-3 rounded-[17px] border border-white/[0.12] bg-[#1b1b1d] px-5 text-[15px] font-bold text-white transition hover:border-white/25 hover:bg-[#242427] active:scale-[.99]">
+            <Mail className="h-5 w-5" />
+            Continuar con el email
+          </Link>
         </div>
+
+        <label className="mt-5 flex cursor-pointer items-start justify-center gap-2.5 text-[11px] leading-5 text-zinc-400">
+          <input type="checkbox" checked={legalAccepted} onChange={(event) => { setLegalAccepted(event.target.checked); setError(""); }} className="mt-1 h-3.5 w-3.5 shrink-0 accent-[#4260ec]" />
+          <span>
+            Acepto los{" "}
+            <Link href="/terminos-y-condiciones" target="_blank" rel="noopener noreferrer" className="text-zinc-200 underline underline-offset-2 hover:text-white">Términos y Condiciones</Link>
+            {" "}y el{" "}
+            <Link href="/politica-de-privacidad" target="_blank" rel="noopener noreferrer" className="text-zinc-200 underline underline-offset-2 hover:text-white">Aviso de Privacidad</Link>.
+          </span>
+        </label>
+
+        {error && <div role="alert" aria-live="polite" className="mt-4 rounded-xl border border-red-400/20 bg-red-400/[0.08] px-4 py-3 text-[13px] leading-5 text-red-300">{error}</div>}
+
+        <p className="mt-6 text-center text-[12px] text-zinc-400">
+          ¿Ya tienes una cuenta?{" "}
+          <Link href="/login" className="font-semibold text-white underline decoration-white/30 underline-offset-4 hover:decoration-white">Iniciar sesión</Link>
+        </p>
+
+        <div className="mt-6 flex items-center gap-3 text-[11px] text-zinc-500">
+          <span className="h-px flex-1 bg-white/10" />
+          <span>CUENTA INSTITUCIONAL</span>
+          <span className="h-px flex-1 bg-white/10" />
+        </div>
+        <Link href="/register/institution" className="mt-3 text-center text-[12px] font-semibold text-zinc-300 transition hover:text-white">
+          ¿Representas un colegio o institución? Regístrala aquí.
+        </Link>
+
+        <p className="mt-7 flex items-center justify-center gap-2 text-center text-[11px] text-zinc-600">
+          <ShieldCheck size={13} />
+          Registro protegido · PeakScore
+        </p>
       </div>
     </main>
   );

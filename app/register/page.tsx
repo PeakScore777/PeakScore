@@ -337,6 +337,7 @@ export default function RegisterPage() {
   const progress = step === "summary" ? 100 : Math.round((stepIndex / (STEP_ORDER.length - 2)) * 100);
   const isParent = answers.persona === "parent";
   const isProfessor = answers.persona === "professor";
+  const isStudent = answers.persona === "student";
   const isOther = answers.persona === "other";
 
   const heading = useMemo(() => {
@@ -539,11 +540,15 @@ export default function RegisterPage() {
       ? "Aún no tengo fecha"
       : answers.examDateType === "already_taken"
         ? "Ya presenté el examen"
-        : answers.examDateType === "relative"
-          ? answers.examDate
-          : answers.examDate
-            ? new Date(answers.examDate + "T12:00:00").toLocaleDateString("es-CO", { day: "numeric", month: "long", year: "numeric" })
-            : "Por definir";
+        : answers.examDateType === "lt_month"
+          ? "En menos de un mes"
+          : answers.examDateType === "1_3_months"
+            ? "En 1 a 3 meses"
+            : answers.examDateType === "over_3_months"
+              ? "En más de 3 meses"
+              : answers.examDate
+                ? new Date(answers.examDate + "T12:00:00").toLocaleDateString("es-CO", { day: "numeric", month: "long", year: "numeric" })
+                : "Por definir";
 
   const roleChoice = (persona: Persona) => {
     const data = PERSONAS.find((item) => item.id === persona);

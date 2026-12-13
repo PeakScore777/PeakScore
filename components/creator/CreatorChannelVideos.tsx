@@ -941,7 +941,7 @@ function CreatorChannelVideoRow({
         : "Reproducir video: " + item.title}
       className="group flex w-full min-w-0 items-center gap-3 py-3.5 text-left"
     >
-      <div className="w-[49%] max-w-[188px] shrink-0 overflow-hidden rounded-xl">
+      <div className="w-[52%] max-w-[200px] shrink-0 overflow-hidden rounded-xl">
         <CreatorChannelThumbnail item={item} canSeePremiumTitle={canSeePremiumTitle} compact />
       </div>
       <div className="flex min-w-0 flex-1 flex-col justify-center">
@@ -2072,7 +2072,7 @@ export default function CreatorChannelVideos({
                   <div className="space-y-3 sm:hidden">
                     {Array.from({ length: 4 }, (_, index) => (
                       <div key={index} className="flex items-center gap-3 border-b border-[#292929] py-3.5">
-                        <div className="aspect-video w-[49%] max-w-[188px] shrink-0 animate-pulse rounded-xl bg-[#171717]" />
+                        <div className="aspect-video w-[52%] max-w-[200px] shrink-0 animate-pulse rounded-xl bg-[#171717]" />
                         <div className="min-w-0 flex-1 space-y-2">
                           <div className="h-2 w-16 animate-pulse rounded bg-[#292929]" />
                           <div className="h-3 w-full animate-pulse rounded bg-[#222222]" />
@@ -2162,7 +2162,7 @@ export default function CreatorChannelVideos({
                   <div className="space-y-3 sm:hidden">
                     {Array.from({ length: 4 }, (_, index) => (
                       <div key={index} className="flex items-center gap-3 border-b border-[#292929] py-3.5">
-                        <div className="aspect-video w-[49%] max-w-[188px] shrink-0 animate-pulse rounded-xl border border-[#66572f] bg-[#17150f]" />
+                        <div className="aspect-video w-[52%] max-w-[200px] shrink-0 animate-pulse rounded-xl border border-[#66572f] bg-[#17150f]" />
                         <div className="min-w-0 flex-1 space-y-2">
                           <div className="h-2 w-16 animate-pulse rounded bg-[#3a3320]" />
                           <div className="h-3 w-full animate-pulse rounded bg-[#29251a]" />

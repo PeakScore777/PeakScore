@@ -9,6 +9,7 @@ import {
 } from "next/font/google";
 
 import GlobalNavbar from "@/components/layout/GlobalNavbar";
+import MobileBottomNavigation from "@/components/layout/MobileBottomNavigation";
 import GlobalOrbyClassroomLauncher from "@/components/layout/GlobalOrbyClassroomLauncher";
 import FontResumeRecovery from "@/components/layout/FontResumeRecovery";
 
@@ -103,6 +104,7 @@ export default function RootLayout({
         <FontResumeRecovery />
         <GlobalNavbar />
         {children}
+        <MobileBottomNavigation />
         <GlobalOrbyClassroomLauncher />
       </body>
     </html>

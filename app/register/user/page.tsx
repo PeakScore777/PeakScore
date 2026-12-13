@@ -7,7 +7,6 @@ import { Turnstile } from "@marsidev/react-turnstile";
 import Link from "next/link";
 import {
   ArrowRight,
-  ArrowLeft,
   Check,
   Eye,
   EyeOff,
@@ -19,33 +18,7 @@ import {
 } from "lucide-react";
 
 import { supabase } from "@/lib/supabase/client";
-
-function GoogleIcon() {
-  return (
-    <svg
-      aria-hidden="true"
-      viewBox="0 0 48 48"
-      className="h-[18px] w-[18px] shrink-0"
-    >
-      <path
-        fill="#4285F4"
-        d="M43.6 24.5c0-1.4-.1-2.8-.4-4.1H24v7.8h11a9.4 9.4 0 0 1-4.1 6.2v5.1h6.6c3.9-3.6 6.1-8.8 6.1-15Z"
-      />
-      <path
-        fill="#34A853"
-        d="M24 44c5.5 0 10.1-1.8 13.5-4.9l-6.6-5.1c-1.8 1.2-4 1.9-6.9 1.9-5.3 0-9.8-3.6-11.4-8.4H5.8v5.3A20 20 0 0 0 24 44Z"
-      />
-      <path
-        fill="#FBBC05"
-        d="M12.6 27.5a12 12 0 0 1 0-7v-5.3H5.8a20 20 0 0 0 0 17.6l6.8-5.3Z"
-      />
-      <path
-        fill="#EA4335"
-        d="M24 12.1c3 0 5.7 1 7.8 3.1l5.8-5.8C34.1 6.1 29.5 4 24 4A20 20 0 0 0 5.8 15.2l6.8 5.3c1.6-4.8 6.1-8.4 11.4-8.4Z"
-      />
-    </svg>
-  );
-}
+import PeakyAuthHero from "@/components/login/PeakyAuthHero";
 
 export default function RegisterPage() {
   const router = useRouter();
@@ -59,7 +32,6 @@ export default function RegisterPage() {
   const [passwordFocused, setPasswordFocused] = useState(false);
 
   const [loading, setLoading] = useState(false);
-  const [googleLoading, setGoogleLoading] = useState(false);
   const [error, setError] = useState("");
 
   const [captchaToken, setCaptchaToken] = useState("");
@@ -137,46 +109,6 @@ export default function RegisterPage() {
   function resetCaptcha() {
     setCaptchaToken("");
     setCaptchaKey((previous) => previous + 1);
-  }
-
-  async function handleGoogleRegister() {
-    if (loading || googleLoading) return;
-
-    setError("");
-
-    if (!legalAccepted) {
-      setError(
-        "Acepta los Términos y Condiciones y el Aviso de Privacidad para continuar."
-      );
-      return;
-    }
-
-    setGoogleLoading(true);
-
-    try {
-      const { error: oauthError } = await supabase.auth.signInWithOAuth({
-        provider: "google",
-        options: {
-          redirectTo: `${window.location.origin}/auth/callback?next=/dashboard`,
-          queryParams: { prompt: "select_account" },
-        },
-      });
-
-      if (oauthError) {
-        console.error("[PeakScore] Error iniciando OAuth.", {
-          errorCode: oauthError.code ?? "UNKNOWN",
-          status: oauthError.status ?? "UNKNOWN",
-        });
-
-        setError(
-          "No pudimos continuar con Google. Comprueba la configuración e inténtalo nuevamente."
-        );
-        setGoogleLoading(false);
-      }
-    } catch {
-      setError("No fue posible conectar con Google. Inténtalo nuevamente.");
-      setGoogleLoading(false);
-    }
   }
 
   async function handleRegister(event: FormEvent<HTMLFormElement>) {
@@ -430,7 +362,7 @@ export default function RegisterPage() {
   }
 
   return (
-    <main className="register-user-page relative min-h-screen overflow-x-hidden bg-[#02040c] text-white">
+    <main className="register-user-page relative min-h-[100svh] overflow-x-hidden bg-[#0b0b0c] text-white">
       <style jsx global>{`
         .register-user-page {
           color-scheme: dark;
@@ -470,91 +402,19 @@ export default function RegisterPage() {
           outline-offset: 3px;
         }
       `}</style>
-
-      {/* Fondo exterior original: ambos Peakys permanecen intactos */}
-      <div
-        aria-hidden="true"
-        className="absolute inset-0 hidden bg-cover bg-center bg-no-repeat lg:block"
-        style={{
-          backgroundImage: "url('/images/register/register_user_bg.webp')",
-        }}
-      />
-
-      <div
-        aria-hidden="true"
-        className="absolute inset-0 bg-cover bg-center bg-no-repeat lg:hidden"
-        style={{
-          backgroundImage:
-            "url('/images/register/register_user_bg-mobile.webp')",
-        }}
-      />
-
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-0 bg-black/10"
-      />
-
-      <div className="relative z-10 flex min-h-screen w-full items-center justify-center px-4 py-5 sm:px-6 sm:py-7">
+      <div className="relative z-10 flex min-h-[100svh] w-full items-center justify-center px-4 py-8 sm:px-6 sm:py-10">
         {/* Tamaño inspirado en la tarjeta compacta de referencia */}
-        <section className="w-full max-w-[460px]">
-          <div className="overflow-hidden rounded-2xl border border-white/[0.14] bg-[#0a0a0c]/[0.97] shadow-[0_24px_80px_rgba(0,0,0,0.72)] backdrop-blur-xl">
-            <div className="px-5 py-6 sm:px-7 sm:py-7">
+        <section className="w-full max-w-[650px]">
+          <PeakyAuthHero
+            title={verificationMode ? "Confirma tu correo" : "Crea tu cuenta"}
+            subtitle={verificationMode ? "Te enviamos un código de 8 dígitos a " + verificationEmail : "Empieza a estudiar de forma más inteligente hoy."}
+            progress={100}
+            onBack={verificationMode ? handleBackToRegister : () => router.push("/register")}
+          />
+          <div className="mt-6 overflow-visible">
+            <div className="px-0 py-0 sm:px-0 sm:py-0">
               {!verificationMode ? (
                 <>
-                  {/* Título centrado, sin marca adicional dentro del panel */}
-                  <header className="mb-5 text-center">
-                    <div className="mx-auto mb-3 flex h-10 w-10 items-center justify-center rounded-full border border-white/[0.16] bg-white/[0.035]">
-                      <ShieldCheck size={19} strokeWidth={1.6} />
-                    </div>
-
-                    <h1 className="text-[27px] font-semibold leading-tight tracking-[-0.045em] text-white">
-                      Crea tu cuenta
-                    </h1>
-
-                    <p className="mx-auto mt-2 max-w-[310px] text-[11px] leading-5 text-neutral-400">
-                      Crea tu acceso y comienza a preparar tus próximos retos.
-                    </p>
-                  </header>
-
-                  {/* Google en la parte superior */}
-                  <button
-                    type="button"
-                    onClick={handleGoogleRegister}
-                    disabled={googleLoading || loading || !legalAccepted}
-                    className="group relative flex h-[45px] w-full items-center justify-center gap-2.5 overflow-hidden rounded-lg border border-white/15 bg-white px-4 text-[12px] font-semibold text-[#171717] transition hover:bg-neutral-100 disabled:cursor-not-allowed disabled:opacity-45 sm:text-[13px]"
-                  >
-                    {googleLoading ? (
-                      <LoaderCircle size={17} className="animate-spin" />
-                    ) : (
-                      <GoogleIcon />
-                    )}
-
-                    <span>
-                      {googleLoading
-                        ? "Conectando con Google..."
-                        : "Continuar con Google"}
-                    </span>
-
-                    {!googleLoading && (
-                      <ArrowRight
-                        size={14}
-                        className="text-neutral-500 transition-transform group-hover:translate-x-1"
-                      />
-                    )}
-                  </button>
-
-                  <p className="mt-2 text-center text-[10px] leading-4 text-neutral-500">
-                    Acepta los términos al final del formulario para continuar.
-                  </p>
-
-                  <div className="my-4 flex items-center gap-3">
-                    <span className="h-px flex-1 bg-white/10" />
-                    <span className="whitespace-nowrap text-[9px] uppercase tracking-[0.13em] text-neutral-500">
-                      O regístrate con correo
-                    </span>
-                    <span className="h-px flex-1 bg-white/10" />
-                  </div>
-
                   <form onSubmit={handleRegister} className="space-y-3.5" noValidate>
                     {/* Nombre */}
                     <div>
@@ -909,33 +769,6 @@ export default function RegisterPage() {
                 </>
               ) : (
                 <>
-                  {/* Verificación de correo */}
-                  <button
-                    type="button"
-                    onClick={handleBackToRegister}
-                    className="mb-5 inline-flex items-center gap-2 text-[12px] text-neutral-400 hover:text-white"
-                  >
-                    <ArrowLeft size={15} />
-                    Volver al registro
-                  </button>
-
-                  <header className="mb-5 text-center">
-                    <div className="mx-auto mb-3 flex h-10 w-10 items-center justify-center rounded-full border border-white/[0.16] bg-white/[0.035]">
-                      <Mail size={18} />
-                    </div>
-
-                    <h2 className="text-[25px] font-semibold tracking-[-0.04em]">
-                      Confirma tu correo
-                    </h2>
-
-                    <p className="mt-2 text-[11px] leading-5 text-neutral-400">
-                      Introduce el código de 8 dígitos enviado a
-                    </p>
-
-                    <p className="mt-1 break-all text-[11px] font-medium text-white">
-                      {verificationEmail}
-                    </p>
-                  </header>
 
                   <div className="rounded-lg border border-white/[0.10] bg-white/[0.025] p-3">
                     <div className="flex items-center justify-between">

@@ -1345,7 +1345,7 @@ export default function RegisterPage() {
     <main className="min-h-[100svh] overflow-x-hidden bg-[#0b0b0c] px-4 py-6 text-white sm:px-6 sm:py-10">
       <div className="mx-auto flex min-h-[calc(100svh-3rem)] w-full max-w-[626px] flex-col justify-center">
         <section
-          className="relative isolate min-h-[238px] overflow-hidden rounded-[28px] px-6 pb-7 pt-5 shadow-[0_18px_50px_rgba(0,0,0,.18)] sm:min-h-[270px] sm:rounded-[30px] sm:px-9 sm:pb-8 sm:pt-6"
+          className="relative isolate min-h-[170px] overflow-hidden rounded-[28px] px-6 pb-5 pt-4 shadow-[0_18px_50px_rgba(0,0,0,.18)] sm:min-h-[195px] sm:rounded-[30px] sm:px-9 sm:pb-6 sm:pt-5"
           style={{ backgroundColor: accent }}
         >
           <div aria-hidden="true" className="pointer-events-none absolute inset-0 opacity-[.19]" style={{ backgroundImage: "radial-gradient(rgba(255,255,255,.62) 1px, transparent 1px)", backgroundSize: "22px 22px" }} />
@@ -1365,7 +1365,7 @@ export default function RegisterPage() {
               ES&nbsp; Español
             </span>
           </div>
-          <div className="relative z-10 mt-6 w-full min-w-0 sm:mt-7">
+          <div className="relative z-10 mt-5 w-full min-w-0 sm:mt-5">
             <h1 className="break-words text-[27px] font-extrabold leading-[1.08] tracking-[-.045em] [overflow-wrap:anywhere] sm:text-[33px]">
               {heading}
             </h1>

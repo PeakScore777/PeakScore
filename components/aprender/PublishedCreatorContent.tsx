@@ -1190,6 +1190,7 @@ export default function PublishedCreatorContent({
   const playable = chapters.filter((chapter) => Boolean(chapter.signedUrl));
   const [activeChapterId, setActiveChapterId] = useState(playable[0]?.id ?? "");
   const [descriptionExpanded, setDescriptionExpanded] = useState(false);
+  const [mobileDescriptionOpen, setMobileDescriptionOpen] = useState(false);
   const [viewCount, setViewCount] = useState(content.viewCount);
   const [likeCount, setLikeCount] = useState(content.likeCount);
   const [creatorRatingSummary, setCreatorRatingSummary] = useState({
@@ -1225,6 +1226,23 @@ export default function PublishedCreatorContent({
       if (chapterAdvanceTimerRef.current) clearTimeout(chapterAdvanceTimerRef.current);
     };
   }, []);
+
+  useEffect(() => {
+    if (!mobileDescriptionOpen) return;
+    const previousBodyOverflow = document.body.style.overflow;
+    const previousRootOverflow = document.documentElement.style.overflow;
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setMobileDescriptionOpen(false);
+    };
+    document.body.style.overflow = "hidden";
+    document.documentElement.style.overflow = "hidden";
+    window.addEventListener("keydown", closeOnEscape);
+    return () => {
+      document.body.style.overflow = previousBodyOverflow;
+      document.documentElement.style.overflow = previousRootOverflow;
+      window.removeEventListener("keydown", closeOnEscape);
+    };
+  }, [mobileDescriptionOpen]);
 
   async function ensureClassRatingSession(): Promise<string | null> {
     if (
@@ -1657,9 +1675,9 @@ export default function PublishedCreatorContent({
               </div>
             )}
 
-            <h1 className="mt-5 text-2xl font-black tracking-tight sm:text-3xl">{content.title}</h1>
+            <h1 className="mt-5 min-w-0 max-w-full break-words text-2xl font-black tracking-tight sm:text-3xl [overflow-wrap:anywhere]">{content.title}</h1>
 
-            <div className="mt-2 sm:hidden">
+            <div className="mt-2 min-w-0 sm:hidden">
               <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-[13px] leading-5">
                 <Link
                   href={"/canal/" + encodeURIComponent(content.creatorId)}
@@ -1674,25 +1692,22 @@ export default function PublishedCreatorContent({
                 <span className="whitespace-nowrap text-[#606060]">
                   <AnimatedNumber value={viewCount} className="align-baseline" /> visualizaciones
                 </span>
-                {content.description.trim().length > 120 && (
-                  <>
-                    <span className="text-[#777]">·</span>
-                    <button
-                      type="button"
-                      onClick={() => setDescriptionExpanded((expanded) => !expanded)}
-                      aria-expanded={descriptionExpanded}
-                      className="whitespace-nowrap font-extrabold text-[#252525] hover:underline"
-                    >
-                      {descriptionExpanded ? "Mostrar menos" : "más"}
-                    </button>
-                  </>
-                )}
               </div>
-              {content.description.trim() && (descriptionExpanded || content.description.trim().length <= 120) && (
-                <div className="mt-2 rounded-xl bg-[#f1f1f1] px-3.5 py-3 text-[#202020]">
-                  <p className="whitespace-pre-wrap text-[13px] leading-[1.55]">
+              {content.description.trim() && (
+                <div className="mt-2 box-border w-full min-w-0 max-w-full overflow-hidden rounded-xl bg-[#f1f1f1] px-3.5 py-3 text-[#202020]">
+                  <p className={"w-full min-w-0 break-words whitespace-pre-wrap text-[13px] leading-[1.55] [overflow-wrap:anywhere] " + (content.description.trim().length > 120 ? "line-clamp-3" : "")}>
                     {content.description}
                   </p>
+                  {content.description.trim().length > 120 && (
+                    <button
+                      type="button"
+                      onClick={() => setMobileDescriptionOpen(true)}
+                      aria-haspopup="dialog"
+                      className="mt-1 inline-flex max-w-full items-center text-left text-[12px] font-extrabold text-[#252525] hover:underline"
+                    >
+                      …Ver más
+                    </button>
+                  )}
                 </div>
               )}
             </div>
@@ -1870,6 +1885,81 @@ export default function PublishedCreatorContent({
           </aside>
         </div>
       </div>
+      {mobileDescriptionOpen && (
+        <div
+          className="fixed inset-0 z-[13000] flex flex-col overflow-hidden bg-white text-[#111111] sm:hidden"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="creator-video-description-title"
+        >
+          <header className="flex min-h-[66px] shrink-0 items-center gap-3 border-b border-[#e7e7e7] px-4 pt-[env(safe-area-inset-top)]">
+            <button
+              type="button"
+              onClick={() => setMobileDescriptionOpen(false)}
+              aria-label="Volver al video"
+              className="inline-flex size-10 shrink-0 items-center justify-center rounded-full text-[#171717] transition hover:bg-black/[.06]"
+            >
+              <ChevronLeft className="size-7" strokeWidth={2.2} />
+            </button>
+            <div className="min-w-0 flex-1">
+              <p className="text-[10px] font-bold uppercase tracking-[.12em] text-[#777]">Detalles del video</p>
+              <h2 id="creator-video-description-title" className="truncate text-[15px] font-extrabold">{content.title}</h2>
+            </div>
+          </header>
+
+          <main className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 pb-[calc(28px+env(safe-area-inset-bottom))] pt-6">
+            <section>
+              <h3 className="text-[22px] font-black tracking-tight">Descripción</h3>
+              <p className="mt-4 break-words whitespace-pre-wrap text-[15px] leading-[1.65] text-[#292929] [overflow-wrap:anywhere]">
+                {content.description}
+              </p>
+            </section>
+
+            <section className="mt-8 border-t border-[#e6e6e6] pt-6" aria-label="Información del video">
+              <h3 className="text-[20px] font-black tracking-tight">Información del video</h3>
+              <div className="mt-5 space-y-4">
+                <div className="flex min-w-0 items-center gap-3">
+                  <img
+                    src={content.creatorAvatarUrl || "/avatars/default-user.webp"}
+                    alt=""
+                    width={44}
+                    height={44}
+                    loading="lazy"
+                    decoding="async"
+                    className="size-11 shrink-0 rounded-full border border-[#e2e2e2] bg-[#f2f2f2] object-cover"
+                  />
+                  <div className="min-w-0">
+                    <p className="truncate text-sm font-extrabold">{content.creator_name || "Profesor PeakScore"}</p>
+                    <Link href={"/canal/" + encodeURIComponent(content.creatorId)} onClick={() => setMobileDescriptionOpen(false)} className="text-xs font-semibold text-[#666] hover:underline">
+                      @{content.creatorHandle.replace(/^@+/, "") || "usuario"}
+                    </Link>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-2 gap-3">
+                  <div className="rounded-xl bg-[#f3f3f3] p-3">
+                    <p className="text-[10px] font-bold uppercase tracking-[.1em] text-[#777]">Me gusta</p>
+                    <p className="mt-1 text-lg font-black tabular-nums">{likeCount.toLocaleString("es-CO")}</p>
+                  </div>
+                  <div className="rounded-xl bg-[#f3f3f3] p-3">
+                    <p className="text-[10px] font-bold uppercase tracking-[.1em] text-[#777]">Visualizaciones</p>
+                    <p className="mt-1 text-lg font-black tabular-nums">{viewCount.toLocaleString("es-CO")}</p>
+                  </div>
+                </div>
+
+                <div className="flex flex-wrap gap-x-2 gap-y-1 text-xs font-semibold text-[#666]">
+                  <span>{content.subject}</span>
+                  {content.publishedAt && <span>· Publicado {relativePublicationDate(content.publishedAt)}</span>}
+                </div>
+                {content.material_topic && (
+                  <p className="text-xs leading-5 text-[#666]">Tema ICFES: {content.material_topic}</p>
+                )}
+              </div>
+            </section>
+          </main>
+        </div>
+      )}
+
       {classReviewOpen && (
         <CreatorClassReviewDialog
           onClose={closeClassReview}

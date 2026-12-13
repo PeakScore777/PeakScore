@@ -169,16 +169,16 @@ const PERSONAS: Array<{
   },
 ];
 
-const REFERRAL_OPTIONS: Array<{ label: string; value: string; image: string }> = [
+const REFERRAL_OPTIONS: Array<{ label: string; value: string; image: string; large?: boolean }> = [
   { label: "Instagram", value: "instagram", image: "/images/onbording/roles/instagram.webp" },
   { label: "TikTok", value: "tiktok", image: "/images/onbording/roles/tiktok.webp" },
   { label: "YouTube", value: "youtube", image: "/images/onbording/roles/youtube.webp" },
   { label: "Facebook", value: "facebook", image: "/images/onbording/roles/facebook.webp" },
   { label: "Amigos o familiares", value: "friends", image: "/images/onbording/roles/padre-corazon.webp" },
   { label: "Google u otro buscador", value: "search", image: "/images/onbording/roles/google-otro-buscador.webp" },
-  { label: "Profesor o colegio", value: "school", image: "/images/onbording/roles/profesor-o-colegio.webp" },
+  { label: "Profesor o colegio", value: "school", image: "/images/onbording/roles/profesor-o-colegio.webp", large: true },
   { label: "ChatGPT u otra IA", value: "ai", image: "/images/onbording/roles/chatgpt-otra-ia.webp" },
-  { label: "En otro lugar", value: "other", image: "/images/onbording/roles/otro-lugar.webp" },
+  { label: "En otro lugar", value: "other", image: "/images/onbording/roles/otro-lugar.webp", large: true },
 ];
 
 const STUDENT_NEEDS = [
@@ -528,7 +528,7 @@ export default function RegisterPage() {
       case "persona":
         return "";
       case "referral":
-        return "Queremos saber cómo llegaste a PeakScore.";
+        return "";
       case "name":
         return "Así podremos darte la bienvenida y personalizar tu plan.";
       case "examDate":
@@ -732,20 +732,20 @@ export default function RegisterPage() {
       case "referral":
         return (
           <div className="grid grid-cols-3 gap-2.5">
-            {REFERRAL_OPTIONS.map(({ label, value, image }) => (
+            {REFERRAL_OPTIONS.map(({ label, value, image, large }) => (
               <button
                 key={value}
                 type="button"
                 onClick={() => choose("referralSource", value)}
-                className="flex min-h-[124px] flex-col items-center justify-center gap-2 rounded-[15px] border border-white/[0.12] bg-[#1b1b1d] px-2 py-3 text-center transition hover:border-white/25 hover:bg-[#242427] active:scale-[.98]"
+                className="flex min-h-[124px] flex-col items-center justify-center gap-1 rounded-[15px] border border-white/[0.12] bg-[#1b1b1d] px-2 py-3 text-center transition hover:border-white/25 hover:bg-[#242427] active:scale-[.98]"
               >
                 <Image
                   src={image}
                   alt=""
-                  width={144}
-                  height={144}
-                  sizes="72px"
-                  className="h-[72px] w-[72px] shrink-0 object-contain"
+                  width={large ? 192 : 144}
+                  height={large ? 192 : 144}
+                  sizes={large ? "96px" : "72px"}
+                  className={large ? "h-24 w-24 shrink-0 object-contain" : "h-[72px] w-[72px] shrink-0 object-contain"}
                   aria-hidden="true"
                 />
                 <span className="text-[11px] font-semibold leading-4 text-white">{label}</span>

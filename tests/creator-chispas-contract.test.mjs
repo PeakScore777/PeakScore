@@ -464,8 +464,14 @@ test("Chispas usa controles accesibles y modernos y muestra comentarios en un pa
   assert.match(feed, /max-w-\[760px\]/);
   assert.match(feed, /desktopCommentsLayout/);
   assert.match(feed, /\(min-width: 1024px\)/);
-  assert.match(feed, /lg:items-stretch lg:justify-end lg:bg-transparent lg:backdrop-blur-0/);
-  assert.match(feed, /lg:w-\[min\(42vw,620px\)\] lg:max-w-\[620px\] lg:rounded-none/);
+  assert.match(feed, /lg:pointer-events-none lg:items-center lg:justify-end lg:bg-transparent lg:backdrop-blur-0/);
+  assert.match(feed, /lg:pr-\[clamp\(32px,8vw,120px\)\]/);
+  assert.match(feed, /lg:h-\[min\(880px,calc\(100svh-100px\)\)\] lg:max-h-\[880px\] lg:w-\[min\(40vw,600px\)\] lg:max-w-\[600px\]/);
+  assert.match(feed, /width: desktopCommentsOpen[\s\S]*?calc\(100vw - min\(40vw, 600px\) - clamp\(32px, 8vw, 120px\) - 64px\)/);
+  assert.match(feed, /lg:max-w-\[620px\] lg:grid-cols-\[minmax\(0,1fr\)_54px\] lg:gap-2/);
+  assert.match(feed, /desktopCommentsOpen \? "" : "lg:col-start-1 lg:flex/);
+  assert.match(feed, /desktopCommentsOpen \? "lg:col-start-1 lg:translate-x-0" : "lg:col-start-2 lg:-translate-x-10"/);
+  assert.match(feed, /desktopCommentsOpen \? "lg:col-start-2 lg:translate-x-0 lg:translate-y-0" : "lg:col-start-3 lg:-translate-x-\[370px\]"/);
   assert.match(feed, /initial=\{desktopCommentsLayout \? \{ x: "100%", y: 0, opacity: 1 \}/);
   assert.match(feed, /drag=\{desktopCommentsLayout \? false : "y"\}/);
   assert.match(feed, /theme="dark"/);

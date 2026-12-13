@@ -1789,8 +1789,8 @@ export default function PublishedCreatorContent({
               {content.description.trim() && (
                 <>
                   <p
-                    className={"whitespace-pre-wrap break-words text-sm leading-6 " + (descriptionExpanded ? "" : "line-clamp-2")}
-                    style={!descriptionExpanded ? {
+                    className={"whitespace-pre-wrap break-words text-sm leading-6 " + (descriptionExpanded || content.description.trim().length <= 150 ? "" : "line-clamp-2")}
+                    style={!descriptionExpanded && content.description.trim().length > 150 ? {
                       display: "-webkit-box",
                       WebkitBoxOrient: "vertical",
                       WebkitLineClamp: 2,
@@ -1878,7 +1878,7 @@ export default function PublishedCreatorContent({
 
           <aside className="min-w-0 space-y-6">
             {content.content_type === "course" ? (
-              <section className="hidden md:block">
+              <section className="md:hidden">
                 <div className="mb-3 flex items-center justify-between gap-2">
                   <h2 className="text-base font-black">Contenido del curso</h2>
                   <span className="text-[10px] font-semibold text-[#777]">{playable.length} capítulos</span>

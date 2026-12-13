@@ -729,6 +729,7 @@ export default function ChispasFeed({
   const [manualCopyUrl, setManualCopyUrl] = useState<string | null>(null);
   const manualCopyInputRef = useRef<HTMLInputElement>(null);
   const [shareOpenId, setShareOpenId] = useState<string | null>(null);
+  const [expandedDescriptionIds, setExpandedDescriptionIds] = useState<Set<string>>(() => new Set());
   const [commentAnimationKey, setCommentAnimationKey] = useState(0);
   const [followBusyId, setFollowBusyId] = useState<string | null>(null);
   const [followBurstId, setFollowBurstId] = useState<string | null>(null);
@@ -769,7 +770,7 @@ export default function ChispasFeed({
   }, []);
 
   useEffect(() => {
-    if (!commentsOpen && !descriptionDetailsOpen) return;
+    if (!commentsOpen && !(descriptionDetailsOpen && desktopCommentsLayout)) return;
 
     const viewport = viewportRef.current;
     const previousViewportOverflowY = viewport?.style.overflowY ?? "";
@@ -785,7 +786,7 @@ export default function ChispasFeed({
       document.body.style.overflow = previousBodyOverflow;
       document.body.style.overscrollBehavior = previousBodyOverscroll;
     };
-  }, [commentsOpen, descriptionDetailsOpen]);
+  }, [commentsOpen, descriptionDetailsOpen, desktopCommentsLayout]);
   const activeIndexRef = useRef(0);
   const actionQueueRef = useRef<Map<string, Promise<void>>>(new Map());
   const viewSessionByIdRef = useRef<Map<string, string>>(new Map());
@@ -1814,6 +1815,8 @@ export default function ChispasFeed({
           const commentCount = Math.max(0, Number.isFinite(Number(item.commentCount)) ? Math.trunc(Number(item.commentCount)) : 0);
           const saved = savedIds.has(item.id);
           const following = followingIds.has(item.ownerId);
+          const descriptionExpanded = expandedDescriptionIds.has(item.id);
+          const descriptionIsLong = item.description.trim().length > 100;
           return (
             <section key={item.id} data-chispa-index={index} className="relative flex h-[calc(100svh-76px)] min-h-[500px] snap-start snap-always items-center justify-center overflow-hidden px-0 py-0 sm:px-5 sm:py-3">
               <div
@@ -1899,19 +1902,53 @@ export default function ChispasFeed({
                     </div>
                     <h2 className="mt-3 line-clamp-2 text-sm font-black leading-5 text-white sm:text-base">{item.title}</h2>
                     {item.description.trim() && (
-                      <button
-                        type="button"
-                        onClick={(event) => {
-                          event.stopPropagation();
-                          setCommentsOpen(false);
-                          setDescriptionDetailsOpen(true);
-                        }}
-                        aria-label="Ver descripción completa y detalles de la Chispa"
-                        title="Ver descripción y detalles"
-                        className="mt-1 block w-full max-w-full truncate pr-12 text-left text-[13px] leading-[1.4] text-white/95"
-                      >
-                        {item.description}
-                      </button>
+                      <div className="mt-1 max-w-full pr-12 text-[13px] leading-[1.4] text-white/95">
+                        {descriptionExpanded ? (
+                          <div className="max-h-[56dvh] overflow-y-auto overscroll-contain whitespace-pre-wrap pr-1 [scrollbar-width:none]">
+                            {item.description}
+                            {descriptionIsLong && (
+                              <button
+                                type="button"
+                                onClick={(event) => {
+                                  event.stopPropagation();
+                                  setExpandedDescriptionIds((current) => {
+                                    const next = new Set(current);
+                                    next.delete(item.id);
+                                    return next;
+                                  });
+                                }}
+                                className="ml-2 inline font-bold text-white"
+                                aria-expanded="true"
+                              >
+                                menos
+                              </button>
+                            )}
+                          </div>
+                        ) : (
+                          <div className="relative">
+                            <p className="line-clamp-2 whitespace-pre-wrap pr-14 text-[13px] leading-[1.4] text-white/95">
+                              {item.description}
+                            </p>
+                            {descriptionIsLong && (
+                              <button
+                                type="button"
+                                onClick={(event) => {
+                                  event.stopPropagation();
+                                  setExpandedDescriptionIds((current) => {
+                                    const next = new Set(current);
+                                    next.add(item.id);
+                                    return next;
+                                  });
+                                }}
+                                className="absolute bottom-0 right-0 z-10 bg-gradient-to-l from-black/85 via-black/65 to-transparent pl-4 font-bold text-white"
+                                aria-expanded="false"
+                              >
+                                Ver más
+                              </button>
+                            )}
+                          </div>
+                        )}
+                      </div>
                     )}
                   </div>
                   <div className="absolute inset-x-0 bottom-0 z-20 h-[2px] bg-white/20">
@@ -2047,14 +2084,14 @@ export default function ChispasFeed({
       )}
 
       <AnimatePresence>
-        {descriptionDetailsOpen && activeItem && (
+        {descriptionDetailsOpen && desktopCommentsLayout && activeItem && (
           <motion.div
             key="chispa-description-details-backdrop"
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             transition={{ duration: 0.18 }}
-            className="fixed inset-0 z-[11990] flex items-end justify-center overflow-hidden overscroll-contain bg-black/60 backdrop-blur-[1px] sm:items-center sm:px-5 sm:py-6 lg:items-center lg:justify-end lg:bg-transparent lg:px-[clamp(24px,4vw,72px)] lg:py-6"
+            className="fixed inset-0 z-[11990] hidden items-center justify-end overflow-hidden overscroll-contain bg-transparent px-[clamp(24px,4vw,72px)] py-6 backdrop-blur-0 lg:flex"
             onMouseDown={(event) => {
               if (event.target === event.currentTarget) setDescriptionDetailsOpen(false);
             }}
@@ -2069,7 +2106,7 @@ export default function ChispasFeed({
               transition={desktopCommentsLayout
                 ? { duration: 0.42, ease: [0.22, 1, 0.36, 1] }
                 : { type: "spring", stiffness: 330, damping: 34 }}
-              className="flex h-[min(78dvh,780px)] w-full max-w-[760px] flex-col overflow-hidden rounded-t-[22px] border border-white/10 bg-[#202020] text-white shadow-[0_-12px_60px_rgba(0,0,0,.45)] sm:h-[min(84dvh,840px)] sm:rounded-[22px] lg:h-[min(880px,calc(100svh-64px))] lg:w-[min(34vw,460px)] lg:max-w-[460px] lg:rounded-[22px] lg:border-white/10 lg:shadow-[0_20px_80px_rgba(0,0,0,.5)]"
+              className="flex h-[min(860px,calc(100svh-64px))] w-[min(32vw,440px)] max-w-[440px] translate-y-[40px] flex-col overflow-hidden rounded-[22px] border border-white/10 bg-[#202020] text-white shadow-[0_20px_80px_rgba(0,0,0,.5)]"
             >
               <div className="flex shrink-0 items-start justify-between gap-4 border-b border-white/10 px-5 py-4">
                 <div className="min-w-0">

@@ -300,23 +300,27 @@ export default function RegisterPage() {
   const [ready, setReady] = useState(false);
 
   useEffect(() => {
-    try {
-      const saved = window.sessionStorage.getItem(STORAGE_KEY);
-      const savedStep = window.sessionStorage.getItem(STEP_KEY);
-      if (saved) {
-        const parsed = JSON.parse(saved) as Partial<SignupOnboarding>;
-        setAnswers({ ...EMPTY_ONBOARDING, ...parsed });
-      }
-      if (savedStep !== null) {
-        const parsedStep = Number(savedStep);
-        if (Number.isInteger(parsedStep) && parsedStep >= 0 && parsedStep < STEP_ORDER.length) {
-          setStepIndex(parsedStep);
+    const frame = window.requestAnimationFrame(() => {
+      try {
+        const saved = window.sessionStorage.getItem(STORAGE_KEY);
+        const savedStep = window.sessionStorage.getItem(STEP_KEY);
+        if (saved) {
+          const parsed = JSON.parse(saved) as Partial<SignupOnboarding>;
+          setAnswers({ ...EMPTY_ONBOARDING, ...parsed });
         }
+        if (savedStep !== null) {
+          const parsedStep = Number(savedStep);
+          if (Number.isInteger(parsedStep) && parsedStep >= 0 && parsedStep < STEP_ORDER.length) {
+            setStepIndex(parsedStep);
+          }
+        }
+      } catch {
+        // El flujo puede continuar aunque el navegador no permita sessionStorage.
       }
-    } catch {
-      // El flujo puede continuar aunque el navegador no permita sessionStorage.
-    }
-    setReady(true);
+      setReady(true);
+    });
+
+    return () => window.cancelAnimationFrame(frame);
   }, []);
 
   useEffect(() => {
@@ -331,7 +335,6 @@ export default function RegisterPage() {
 
   useEffect(() => {
     if (STEP_ORDER[stepIndex] !== "building") return;
-    setBuildProgress(0);
     const progressTimer = window.setInterval(() => {
       setBuildProgress((current) => Math.min(100, current + 20));
     }, 300);
@@ -439,7 +442,7 @@ export default function RegisterPage() {
       default:
         return "";
     }
-  }, [step, isParent, isProfessor, isOther]);
+  }, [step, isParent, isProfessor, isOther, answers.dailyMinutes]);
 
   const subtitle = useMemo(() => {
     switch (step) {

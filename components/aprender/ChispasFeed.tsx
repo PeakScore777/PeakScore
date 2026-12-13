@@ -706,6 +706,7 @@ export default function ChispasFeed({
   }, [feedItems, initialVideoId]);
 
   const [activeIndex, setActiveIndex] = useState(0);
+  const [readyVideoIds, setReadyVideoIds] = useState<Set<string>>(() => new Set());
   const [muted, setMuted] = useState(true);
   const [paused, setPaused] = useState(false);
   const [commentsOpen, setCommentsOpen] = useState(false);
@@ -1865,6 +1866,30 @@ export default function ChispasFeed({
                     playsInline
                     muted={muted}
                     onClick={() => active && setPaused((value) => !value)}
+                    onLoadedData={() => {
+                      setReadyVideoIds((current) => {
+                        if (current.has(item.id)) return current;
+                        const next = new Set(current);
+                        next.add(item.id);
+                        return next;
+                      });
+                    }}
+                    onCanPlay={() => {
+                      setReadyVideoIds((current) => {
+                        if (current.has(item.id)) return current;
+                        const next = new Set(current);
+                        next.add(item.id);
+                        return next;
+                      });
+                    }}
+                    onWaiting={() => {
+                      setReadyVideoIds((current) => {
+                        if (!current.has(item.id)) return current;
+                        const next = new Set(current);
+                        next.delete(item.id);
+                        return next;
+                      });
+                    }}
                     onPlay={() => {
                       if (active) void startViewSession(item);
                     }}
@@ -1876,6 +1901,26 @@ export default function ChispasFeed({
                     }}
                     className="size-full cursor-pointer bg-black object-cover sm:object-contain"
                   />
+                  {active && !readyVideoIds.has(item.id) && (
+                    <div
+                      className="pointer-events-none absolute inset-0 z-[5] flex flex-col items-center justify-center overflow-hidden bg-[radial-gradient(ellipse_at_50%_42%,#242424_0%,#111111_54%,#070707_100%)]"
+                      role="status"
+                      aria-live="polite"
+                      aria-label="Cargando video de Chispas"
+                    >
+                      <span className="absolute inset-0 animate-pulse bg-[linear-gradient(110deg,transparent_20%,rgba(255,255,255,.035)_48%,transparent_76%)]" />
+                      <span className="relative grid size-14 place-items-center rounded-full border border-white/10 bg-white/[.035]">
+                        <span className="absolute inset-1 rounded-full border-2 border-white/15 border-t-white/85 animate-spin" />
+                        <Play className="ml-0.5 size-5 fill-white/80 text-white/80" />
+                      </span>
+                      <span className="relative mt-4 text-[11px] font-semibold tracking-wide text-white/70">Cargando Chispa</span>
+                      <span className="relative mt-3 flex items-center gap-1.5" aria-hidden="true">
+                        <span className="h-1 w-8 animate-pulse rounded-full bg-white/35" />
+                        <span className="h-1 w-5 animate-pulse rounded-full bg-white/20 [animation-delay:120ms]" />
+                        <span className="h-1 w-3 animate-pulse rounded-full bg-white/15 [animation-delay:240ms]" />
+                      </span>
+                    </div>
+                  )}
                   {active && paused && (
                     <button type="button" onClick={() => setPaused(false)} aria-label="Reproducir video" className="absolute inset-0 grid place-items-center bg-black/10">
                       <span className="flex size-16 items-center justify-center rounded-full bg-black/55 text-white backdrop-blur"><Play className="ml-1 size-7 fill-white"/></span>

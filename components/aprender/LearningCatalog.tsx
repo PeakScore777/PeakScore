@@ -507,7 +507,6 @@ export function LearningExplorerSection() {
   const [activeSubject, setActiveSubject] = useState<(typeof EXPLORER_SUBJECTS)[number]>("Todos");
   const [items, setItems] = useState<ExplorerCardItem[]>([]);
   const [loading, setLoading] = useState(true);
-  const [hasLoadedExplorerOnce, setHasLoadedExplorerOnce] = useState(false);
   const [loadingCardCount, setLoadingCardCount] = useState(EXPLORER_INITIAL_SKELETON_COUNT);
   const [loadingMore, setLoadingMore] = useState(false);
   const [hasMore, setHasMore] = useState(false);
@@ -620,7 +619,6 @@ export function LearningExplorerSection() {
       if (error) {
         setLoadError("No se pudo cargar el Explorador. Inténtalo de nuevo.");
         setItems([]);
-        setHasLoadedExplorerOnce(true);
         setLoading(false);
         return;
       }
@@ -647,7 +645,6 @@ export function LearningExplorerSection() {
         totalCountRef.current = count ?? rows.length;
         setItems(cards);
         setHasMore(overflowCardsRef.current.length > 0 || nextOffsetRef.current < Math.min(totalCountRef.current, getExplorerMaxItems()));
-        setHasLoadedExplorerOnce(true);
         setLoading(false);
       }
     }
@@ -755,24 +752,6 @@ export function LearningExplorerSection() {
 
   return (
     <section className="mt-1 sm:mt-2" aria-labelledby="learning-explorer-title">
-      {loading && !hasLoadedExplorerOnce && (
-        <div
-          aria-label="Cargando primero las Chispas"
-          aria-busy="true"
-          className="mb-5 hidden grid grid-cols-5 gap-3 sm:grid"
-        >
-          {Array.from({ length: 5 }, (_, index) => (
-            <div
-              key={"explorer-chispa-first-loading-" + index}
-              className="relative aspect-[9/16] overflow-hidden rounded-xl border border-black/10 bg-[#151515]"
-              style={{ animationDelay: (index * 65) + "ms" }}
-            >
-              <div className="absolute inset-0 animate-pulse bg-gradient-to-br from-[#303030] via-[#1a1a1a] to-[#303030]" />
-              <div className="absolute inset-x-0 bottom-0 h-16 animate-pulse bg-gradient-to-t from-black/80 to-transparent" />
-            </div>
-          ))}
-        </div>
-      )}
       <div className="px-4 sm:px-0">
         <h2
           id="learning-explorer-title"
@@ -822,10 +801,22 @@ export function LearningExplorerSection() {
             ))}
           </div>
           <div className="mt-5 hidden grid gap-5 sm:grid sm:grid-cols-2 lg:grid-cols-3" aria-live="polite" aria-busy="true">
-            {Array.from({ length: Math.max(1, loadingCardCount) }, (_, index) => (
-              <ExplorerThumbnailSkeleton key={activeSubject + "-loading-" + index} />
+            {Array.from({ length: Math.min(3, Math.max(1, loadingCardCount)) }, (_, index) => (
+              <ExplorerThumbnailSkeleton key={activeSubject + "-loading-first-" + index} />
             ))}
           </div>
+
+          <div className="mt-8 hidden sm:block">
+            <ChispasChannelRail creatorId={null} mode="explorer" desktopOnly />
+          </div>
+
+          {loadingCardCount > 3 && (
+            <div className="mt-7 hidden grid gap-5 sm:grid-cols-2 lg:grid-cols-3 sm:grid" aria-live="polite" aria-busy="true">
+              {Array.from({ length: Math.min(loadingCardCount - 3, EXPLORER_PAGE_SIZE) }, (_, index) => (
+                <ExplorerThumbnailSkeleton key={activeSubject + "-loading-rest-" + index} />
+              ))}
+            </div>
+          )}
         </>
       ) : loadError ? (
         <p role="alert" className="mx-4 mt-5 rounded-xl border border-[#f0d8d3] bg-white p-5 text-sm text-[#8b4138] max-sm:border-white/10 max-sm:bg-[#202020] max-sm:text-white/80 sm:mx-0">{loadError}</p>

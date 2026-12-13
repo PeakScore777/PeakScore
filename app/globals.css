@@ -15351,13 +15351,14 @@ html.ps-video-mobile-fullscreen .global-navbar-mobile-drawer-layer {
           stroke-width: 2px;
         }
         .ps-chispa-heart-filled {
-          animation: ps-chispa-heart-filled 1s;
+          animation: none;
           display: none;
         }
         .ps-chispa-heart-celebrate {
           position: absolute;
-          animation: ps-chispa-heart-celebrate .5s;
-          animation-fill-mode: forwards;
+          animation: none;
+          animation-fill-mode: both;
+          opacity: 0;
           display: none;
           stroke: var(--ps-chispa-heart-color);
           fill: var(--ps-chispa-heart-color);
@@ -15366,9 +15367,13 @@ html.ps-video-mobile-fullscreen .global-navbar-mobile-drawer-layer {
         .ps-chispa-heart-checkbox:checked ~ .ps-chispa-heart-svg-container .ps-chispa-heart-outline {
           display: none;
         }
-        .ps-chispa-heart-checkbox:checked ~ .ps-chispa-heart-svg-container .ps-chispa-heart-filled,
+        .ps-chispa-heart-checkbox:checked ~ .ps-chispa-heart-svg-container .ps-chispa-heart-filled {
+          display: block;
+          animation: ps-chispa-heart-filled 1s cubic-bezier(.2,.8,.25,1.2);
+        }
         .ps-chispa-heart-checkbox:checked ~ .ps-chispa-heart-svg-container .ps-chispa-heart-celebrate {
           display: block;
+          animation: ps-chispa-heart-celebrate .5s ease-out both;
         }
         @keyframes ps-chispa-heart-filled {
           0% { transform: scale(0); }
@@ -15376,9 +15381,9 @@ html.ps-video-mobile-fullscreen .global-navbar-mobile-drawer-layer {
           50% { transform: scale(1); filter: brightness(1.5); }
         }
         @keyframes ps-chispa-heart-celebrate {
-          0% { transform: scale(0); }
-          50% { opacity: 1; filter: brightness(1.5); }
-          100% { transform: scale(1.4); opacity: 0; display: none; }
+          0% { transform: scale(0); opacity: 0; }
+          35% { opacity: 1; filter: brightness(1.5); }
+          100% { transform: scale(1.4); opacity: 0; }
         }
         @media (prefers-reduced-motion: reduce) {
           .ps-chispa-heart-filled,

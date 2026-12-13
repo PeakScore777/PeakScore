@@ -1,12 +1,39 @@
-export type ChispaFilter = "original" | "contrast" | "warm" | "mono" | "vivid";
+export type ChispaFilter =
+  | "original" | "clean" | "soft" | "golden" | "cool" | "portrait"
+  | "vivid" | "cinema" | "noir" | "nature" | "sunset";
 export type ChispaTextPosition = "top" | "center" | "bottom";
+export type ChispaAspectRatio = "original" | "9:16" | "16:9" | "1:1" | "3:4" | "4:3";
+export type ChispaTextStyle = "classic" | "elegant" | "neon" | "retro" | "impact";
+export type ChispaTextAlign = "left" | "center" | "right";
 
-const FILTERS: Record<ChispaFilter, string> = {
+export const CHISPA_ASPECT_RATIOS: Record<ChispaAspectRatio, number | null> = {
+  original: null,
+  "9:16": 9 / 16,
+  "16:9": 16 / 9,
+  "1:1": 1,
+  "3:4": 3 / 4,
+  "4:3": 4 / 3,
+};
+
+export const CHISPA_FILTERS: Record<ChispaFilter, string> = {
   original: "none",
-  contrast: "contrast(1.16) saturate(1.08)",
-  warm: "saturate(1.18) sepia(.16) hue-rotate(-7deg)",
-  mono: "grayscale(1) contrast(1.08)",
-  vivid: "saturate(1.32) contrast(1.08)",
+  clean: "contrast(1.05) saturate(1.04)",
+  soft: "brightness(1.05) saturate(.88)",
+  golden: "saturate(1.2) sepia(.2) hue-rotate(-8deg)",
+  cool: "saturate(1.08) hue-rotate(12deg) contrast(1.04)",
+  portrait: "brightness(1.04) saturate(1.08) contrast(.96)",
+  vivid: "saturate(1.38) contrast(1.1)",
+  cinema: "contrast(1.18) saturate(.84) brightness(.96)",
+  noir: "grayscale(1) contrast(1.16)",
+  nature: "saturate(1.22) hue-rotate(-8deg)",
+  sunset: "sepia(.22) saturate(1.34) hue-rotate(-16deg)",
+};
+
+export type ChispaTextOptions = {
+  style: ChispaTextStyle;
+  color: string;
+  align: ChispaTextAlign;
+  background: boolean;
 };
 
 type RenderOptions = {
@@ -14,8 +41,13 @@ type RenderOptions = {
   startSeconds: number;
   endSeconds: number;
   filter: ChispaFilter;
+  aspectRatio: ChispaAspectRatio;
+  zoom: number;
+  panX: number;
+  panY: number;
   overlayText: string;
   textPosition: ChispaTextPosition;
+  textOptions: ChispaTextOptions;
   onProgress?: (progress: number) => void;
 };
 
@@ -76,22 +108,30 @@ function drawOverlayText(
   position: ChispaTextPosition,
   width: number,
   height: number,
+  textOptions: ChispaTextOptions,
 ) {
   const text = value.trim().slice(0, 90);
   if (!text) return;
 
   const fontSize = 54;
   const maxWidth = width - 100;
+  const fontFamilies: Record<ChispaTextStyle, string> = {
+    classic: "system-ui, -apple-system, sans-serif",
+    elegant: "Georgia, 'Times New Roman', serif",
+    neon: "Arial, Helvetica, sans-serif",
+    retro: "'Trebuchet MS', Arial, sans-serif",
+    impact: "Impact, 'Arial Narrow', sans-serif",
+  };
   context.save();
-  context.font = "800 " + fontSize + "px system-ui, -apple-system, sans-serif";
-  context.textAlign = "center";
+  context.font = (textOptions.style === "elegant" ? "700 " : "900 ") + fontSize + "px " + fontFamilies[textOptions.style];
+  context.textAlign = textOptions.align;
   context.textBaseline = "middle";
   context.lineJoin = "round";
-  context.lineWidth = 7;
-  context.strokeStyle = "rgba(0,0,0,.62)";
-  context.fillStyle = "#ffffff";
-  context.shadowColor = "rgba(0,0,0,.55)";
-  context.shadowBlur = 10;
+  context.lineWidth = textOptions.style === "neon" ? 4 : 7;
+  context.strokeStyle = textOptions.style === "neon" ? "rgba(35,245,220,.95)" : "rgba(0,0,0,.62)";
+  context.fillStyle = textOptions.color;
+  context.shadowColor = textOptions.style === "neon" ? "rgba(35,245,220,.7)" : "rgba(0,0,0,.55)";
+  context.shadowBlur = textOptions.style === "neon" ? 18 : 10;
   context.shadowOffsetY = 3;
 
   const words = text.split(/\\s+/);
@@ -116,11 +156,23 @@ function drawOverlayText(
     : position === "center"
       ? height * 0.5
       : height * 0.78 - blockHeight / 2;
+  const x = textOptions.align === "left" ? 50 : textOptions.align === "right" ? width - 50 : width / 2;
 
   visibleLines.forEach((item, index) => {
     const y = centerY - blockHeight / 2 + lineHeight * index + lineHeight / 2;
-    context.strokeText(item, width / 2, y, maxWidth);
-    context.fillText(item, width / 2, y, maxWidth);
+    const measured = Math.min(maxWidth, context.measureText(item).width + 36);
+    if (textOptions.background) {
+      const left = textOptions.align === "left" ? x - 14 : textOptions.align === "right" ? x - measured - 14 : x - measured / 2 - 14;
+      context.save();
+      context.shadowBlur = 0;
+      context.fillStyle = "rgba(0,0,0,.62)";
+      context.beginPath();
+      context.roundRect(left, y - lineHeight * .42, measured + 28, lineHeight * .84, 14);
+      context.fill();
+      context.restore();
+    }
+    context.strokeText(item, x, y, maxWidth);
+    context.fillText(item, x, y, maxWidth);
   });
   context.restore();
 }
@@ -178,8 +230,10 @@ export async function renderEditedChispaVideo(options: RenderOptions): Promise<F
       throw new Error("No se pudieron leer las dimensiones del video.");
     }
 
-    const width = 720;
-    const height = 1280;
+    const ratio = CHISPA_ASPECT_RATIOS[options.aspectRatio] ?? (video.videoWidth / video.videoHeight);
+    const longEdge = options.aspectRatio === "1:1" ? 1080 : 1280;
+    const width = ratio >= 1 ? longEdge : Math.max(480, Math.round(longEdge * ratio));
+    const height = ratio >= 1 ? Math.max(480, Math.round(longEdge / ratio)) : longEdge;
     const canvas = document.createElement("canvas");
     canvas.width = width;
     canvas.height = height;
@@ -228,12 +282,12 @@ export async function renderEditedChispaVideo(options: RenderOptions): Promise<F
     await audioContext.resume();
     await seekVideoTo(video, startSeconds);
 
-    const scale = Math.max(width / video.videoWidth, height / video.videoHeight);
+    const scale = Math.max(width / video.videoWidth, height / video.videoHeight) * Math.max(1, options.zoom || 1);
     const drawWidth = video.videoWidth * scale;
     const drawHeight = video.videoHeight * scale;
-    const offsetX = (width - drawWidth) / 2;
-    const offsetY = (height - drawHeight) / 2;
-    const filter = FILTERS[options.filter];
+    const offsetX = (width - drawWidth) / 2 + Math.max(0, drawWidth - width) * (options.panX || 0) / 2;
+    const offsetY = (height - drawHeight) / 2 + Math.max(0, drawHeight - height) * (options.panY || 0) / 2;
+    const filter = CHISPA_FILTERS[options.filter];
 
     const drawFrame = () => {
       if (video.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA) {
@@ -243,7 +297,7 @@ export async function renderEditedChispaVideo(options: RenderOptions): Promise<F
         context.filter = filter;
         context.drawImage(video, offsetX, offsetY, drawWidth, drawHeight);
         context.filter = "none";
-        drawOverlayText(context, options.overlayText, options.textPosition, width, height);
+        drawOverlayText(context, options.overlayText, options.textPosition, width, height, options.textOptions);
         context.restore();
       }
       if (recorder?.state === "recording") {

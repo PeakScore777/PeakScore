@@ -952,10 +952,6 @@ export default function RegisterPage() {
 
       case "timeTip": {
         const circumference = 2 * Math.PI * 51;
-        const progressAngle = (-90 + timeTipProgress * 360) * (Math.PI / 180);
-        const progressX = 60 + Math.cos(progressAngle) * 51;
-        const progressY = 60 + Math.sin(progressAngle) * 51;
-        const handAngle = -135 + timeTipProgress * 270;
 
         return (
           <div
@@ -982,7 +978,7 @@ export default function RegisterPage() {
                   fill="none"
                   stroke="#29d77d"
                   strokeWidth="6"
-                  strokeLinecap="round"
+                  strokeLinecap={timeTipProgress >= 1 ? "butt" : "round"}
                   strokeDasharray={circumference}
                   strokeDashoffset={circumference * (1 - timeTipProgress)}
                   transform="rotate(-90 60 60)"
@@ -1009,13 +1005,7 @@ export default function RegisterPage() {
                     />
                   );
                 })}
-                <g transform={`rotate(${handAngle} 60 60)`}>
-                  <line x1="60" y1="66" x2="60" y2="29" stroke="#d8e6dc" strokeWidth="3" strokeLinecap="round" />
-                  <path d="M60 25 L55.5 34 L64.5 34 Z" fill="#29d77d" />
-                </g>
-                <circle cx={progressX} cy={progressY} r="8" fill="rgba(41,215,125,.17)" />
-                <circle cx={progressX} cy={progressY} r="4.2" fill="#c5ffdc" stroke="#29d77d" strokeWidth="1.8" style={{ filter: "drop-shadow(0 0 4px rgba(41,215,125,.9))" }} />
-                <circle cx="60" cy="60" r="5.5" fill="#29d77d" stroke="#d9ffe8" strokeWidth="1.5" />
+
               </svg>
               <div className="absolute inset-0 flex flex-col items-center justify-center pt-2">
                 <p
@@ -1037,9 +1027,6 @@ export default function RegisterPage() {
                       ? "Un buen espacio para practicar."
                       : "Tiempo para profundizar y practicar."}
               </p>
-              <p className="text-[10px] font-semibold uppercase tracking-[.16em] text-emerald-300/70">
-                Tiempo diario configurado
-              </p>
             </div>
             <button
               type="button"
@@ -1047,7 +1034,7 @@ export default function RegisterPage() {
               className="flex h-[52px] w-full items-center justify-center gap-2 rounded-[12px] font-bold text-white shadow-[0_8px_24px_rgba(21,157,112,.22)] transition duration-200 hover:brightness-110 active:scale-[.985]"
               style={{ backgroundColor: accent }}
             >
-              Continuar <ArrowRight size={17} />
+              Continuar
             </button>
           </div>
         );

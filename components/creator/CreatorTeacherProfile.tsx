@@ -804,13 +804,13 @@ export default function CreatorTeacherProfile({
   if (!profile) {
     return (
       <section
-        className="animate-pulse"
+        className="w-full min-w-0 max-w-full animate-pulse overflow-hidden"
         role="status"
         aria-label="Cargando perfil del profesor"
         aria-busy="true"
       >
-        <div className="aspect-[5/1] min-h-[118px] max-h-[245px] rounded-[24px] border border-[#2d2d2d] bg-[#151515] sm:aspect-[6/1]" />
-        <div className="grid grid-cols-[96px_minmax(0,1fr)] items-start gap-x-4 gap-y-4 pl-[10px] pr-5 pb-6 pt-5 sm:grid-cols-[192px_minmax(0,1fr)] sm:gap-x-7 sm:pl-[22px] sm:pr-8 sm:pb-7 sm:pt-5">
+        <div className="aspect-[5/1] w-full min-w-0 max-w-full min-h-[118px] max-h-[245px] rounded-[24px] border border-[#2d2d2d] bg-[#151515] sm:aspect-[6/1]" />
+        <div className="grid w-full min-w-0 max-w-full grid-cols-[96px_minmax(0,1fr)] items-start gap-x-4 gap-y-4 overflow-hidden pl-[10px] pr-5 pb-6 pt-5 sm:grid-cols-[192px_minmax(0,1fr)] sm:gap-x-7 sm:pl-[22px] sm:pr-8 sm:pb-7 sm:pt-5">
           <div className="size-[96px] shrink-0 rounded-full border border-[#353535] bg-[#1b1b1b] sm:size-[192px]" />
           <div className="min-w-0 space-y-3 pt-2">
             <div className="h-9 w-64 max-w-full rounded-md bg-[#1b1b1b]" />

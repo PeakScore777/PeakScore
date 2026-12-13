@@ -147,7 +147,7 @@ const PERSONAS: Array<{
     id: "student",
     title: "Un estudiante",
     description: "Me preparo para el Saber 11",
-    image: "/images/onbording/roles/estudiante-icfes.webp",
+    image: "/images/onbording/roles/estudiante-global.webp",
   },
   {
     id: "parent",

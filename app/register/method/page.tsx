@@ -39,23 +39,27 @@ export default function RegisterMethodPage() {
   const [displayName, setDisplayName] = useState("");
 
   useEffect(() => {
-    const requestedPersona = new URLSearchParams(window.location.search).get("persona");
-    if (isSignupPersona(requestedPersona)) setPersona(requestedPersona);
+    const frame = window.requestAnimationFrame(() => {
+      const requestedPersona = new URLSearchParams(window.location.search).get("persona");
+      if (isSignupPersona(requestedPersona)) setPersona(requestedPersona);
 
-    try {
-      const stored = window.sessionStorage.getItem("peakscore_signup_onboarding");
-      if (stored) {
-        const onboarding = JSON.parse(stored) as { displayName?: unknown; persona?: unknown };
-        if (typeof onboarding.displayName === "string") setDisplayName(onboarding.displayName);
-        const storedPersona =
-          typeof onboarding.persona === "string" ? onboarding.persona : null;
-        if (isSignupPersona(storedPersona)) {
-          setPersona(storedPersona);
+      try {
+        const stored = window.sessionStorage.getItem("peakscore_signup_onboarding");
+        if (stored) {
+          const onboarding = JSON.parse(stored) as { displayName?: unknown; persona?: unknown };
+          if (typeof onboarding.displayName === "string") setDisplayName(onboarding.displayName);
+          const storedPersona =
+            typeof onboarding.persona === "string" ? onboarding.persona : null;
+          if (isSignupPersona(storedPersona)) {
+            setPersona(storedPersona);
+          }
         }
+      } catch {
+        // La elección de método continúa disponible si sessionStorage no está disponible.
       }
-    } catch {
-      // La elección de método continúa disponible si sessionStorage no está disponible.
-    }
+    });
+
+    return () => window.cancelAnimationFrame(frame);
   }, []);
   const [legalAccepted, setLegalAccepted] = useState(false);
   const [loading, setLoading] = useState<"google" | "apple" | null>(null);

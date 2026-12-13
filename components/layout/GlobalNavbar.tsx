@@ -17,7 +17,6 @@ import {
   Sun,
   Trophy,
   Upload,
-  Users,
   UserRound,
   X,
 } from "lucide-react";

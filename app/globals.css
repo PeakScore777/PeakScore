@@ -15690,8 +15690,7 @@ html.ps-video-mobile-fullscreen .global-navbar-mobile-drawer-layer {
 
 /* Chispas: ensure custom controls are styled on the very first paint (including F5). */
 .ps-chispa-heart-outline,
-.ps-chispa-heart-filled,
-.ps-chispa-heart-celebrate {
+.ps-chispa-heart-filled {
   top: 0;
   right: 0;
   bottom: 0;
@@ -15702,6 +15701,17 @@ html.ps-video-mobile-fullscreen .global-navbar-mobile-drawer-layer {
 .ps-chispa-heart-filled {
   width: 28px !important;
   height: 28px !important;
+}
+/* The celebration SVG is larger than its 50px heart button.
+   Center it explicitly; auto margins cannot center an oversized absolute child. */
+.ps-chispa-heart-celebrate {
+  top: 50%;
+  left: 50%;
+  right: auto;
+  bottom: auto;
+  margin: 0;
+  translate: -50% -50%;
+  pointer-events: none;
 }
 .ps-chispa-sound-input,
 .ps-chispa-heart-checkbox,

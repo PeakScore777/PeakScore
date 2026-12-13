@@ -303,14 +303,14 @@
 
   .ps-mobile-bottom-navigation__plus {
     display: grid;
-    width: 36px;
-    height: 36px;
+    width: 25px;
+    height: 25px;
     place-items: center;
     border: 1.8px solid rgb(255 255 255 / 92%);
     border-radius: 9999px;
     background: transparent;
     color: #fff;
-    box-shadow: 0 2px 12px rgb(0 0 0 / 30%);
+    box-shadow: 0 1px 5px rgb(0 0 0 / 24%);
     transition: transform 180ms cubic-bezier(.2,.8,.2,1), border-color 180ms ease;
   }
 

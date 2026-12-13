@@ -1224,7 +1224,7 @@ export default function CreatorContentComments({
       data-theme={theme}
       className={"creator-comments-panel min-w-0 bg-transparent opacity-100 " + (theme === "dark" ? "creator-comments-panel-dark flex h-full min-h-0 flex-col text-white " + (compactChispaMobileComposer ? "creator-comments-panel-dark-chispa-feed " : "") + (showSorting ? "creator-comments-panel-dark-sorting" : "") : "mt-6 text-[#111111]")}
     >
-      <div className={"mb-4 flex items-center justify-between gap-3 " + (theme === "dark" ? showSorting ? "flex-wrap" : "hidden" : showSorting ? "w-full" : "justify-end")}>
+      <div className={(theme === "dark" ? "mb-2 " : "mb-4 ") + "flex items-center justify-between gap-3 " + (theme === "dark" ? showSorting ? "flex-wrap" : "hidden" : showSorting ? "w-full" : "justify-end")}>
         {showSorting && theme === "dark" && (
           <div className="flex items-center gap-2" role="tablist" aria-label="Ordenar comentarios">
             <button

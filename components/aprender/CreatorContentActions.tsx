@@ -314,8 +314,7 @@ export default function CreatorContentActions({
   }
 
   function openComments() {
-    const isSmallViewport = window.matchMedia("(max-width: 639px)").matches;
-    setCommentsExpanded(isSmallViewport);
+    setCommentsExpanded(false);
     setCommentsOpen(true);
   }
 
@@ -702,7 +701,7 @@ export default function CreatorContentActions({
                   else setCommentsOpen(false);
                 }
               }}
-              className={"flex w-full max-w-[760px] flex-col overflow-hidden rounded-t-[22px] border border-white/10 bg-[#101010] text-white shadow-[0_-12px_60px_rgba(0,0,0,.45)] transition-[height] duration-300 ease-out sm:rounded-[22px] " + (commentsExpanded ? "h-[min(96dvh,1280px)] sm:h-[min(84dvh,1280px)]" : "h-[min(58dvh,780px)] sm:h-[min(84dvh,780px)]")}
+              className={"flex w-full max-w-[760px] flex-col overflow-hidden rounded-t-[22px] border border-white/10 bg-[#101010] text-white shadow-[0_-12px_60px_rgba(0,0,0,.45)] transition-[height] duration-300 ease-out sm:rounded-[22px] " + (commentsExpanded ? "h-[min(86dvh,900px)] sm:h-[min(84dvh,780px)]" : "h-[min(68dvh,620px)] sm:h-[min(84dvh,780px)]")}
             >
               <div className="flex shrink-0 flex-col border-b border-white/10 px-5 pb-3">
                 <div

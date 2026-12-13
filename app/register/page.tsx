@@ -269,10 +269,10 @@ const ICFES_AREAS = [
   "Todas las áreas",
 ];
 const PARENT_GOALS = [
-  ["child_score", "Que mi hijo mejore su puntaje Saber 11"],
-  ["child_areas", "Que fortalezca las áreas que más le cuestan"],
-  ["child_confidence", "Que llegue con más confianza al ICFES"],
-  ["child_routine", "Que construya un hábito de estudio constante"],
+  ["child_score", "Mejorar su puntaje en Saber 11"],
+  ["child_areas", "Dominar las áreas que necesita reforzar"],
+  ["child_confidence", "Presentar el examen con más confianza"],
+  ["child_routine", "Desarrollar constancia y autonomía al estudiar"],
 ] as const;
 const PROFESSOR_GOALS = [
   ["class_simulations", "Crear simulacros tipo ICFES para mis grupos"],

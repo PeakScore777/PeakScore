@@ -1964,8 +1964,7 @@ export default function PublishedCreatorContent({
 
           <aside className="min-w-0 space-y-6">
             {content.content_type !== "course" && (
-
-            )}
+              <section className="rounded-xl border border-[#e5e5e5] p-4">
                 <div className="flex items-center gap-2">
                   <BookOpen className="h-5 w-5 text-[#444]" />
                   <h2 className="text-base font-black">Ficha del material</h2>

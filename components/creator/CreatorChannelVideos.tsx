@@ -2072,7 +2072,7 @@ export default function CreatorChannelVideos({
                   <div className="space-y-3 sm:hidden">
                     {Array.from({ length: 4 }, (_, index) => (
                       <div key={index} className="flex items-center gap-3 border-b border-[#292929] py-3.5">
-                        <div className="aspect-video w-[43%] max-w-[164px] shrink-0 animate-pulse rounded-xl bg-[#171717]" />
+                        <div className="aspect-video w-[46%] max-w-[176px] shrink-0 animate-pulse rounded-xl bg-[#171717]" />
                         <div className="min-w-0 flex-1 space-y-2">
                           <div className="h-2 w-16 animate-pulse rounded bg-[#292929]" />
                           <div className="h-3 w-full animate-pulse rounded bg-[#222222]" />
@@ -2162,7 +2162,7 @@ export default function CreatorChannelVideos({
                   <div className="space-y-3 sm:hidden">
                     {Array.from({ length: 4 }, (_, index) => (
                       <div key={index} className="flex items-center gap-3 border-b border-[#292929] py-3.5">
-                        <div className="aspect-video w-[43%] max-w-[164px] shrink-0 animate-pulse rounded-xl border border-[#66572f] bg-[#17150f]" />
+                        <div className="aspect-video w-[46%] max-w-[176px] shrink-0 animate-pulse rounded-xl border border-[#66572f] bg-[#17150f]" />
                         <div className="min-w-0 flex-1 space-y-2">
                           <div className="h-2 w-16 animate-pulse rounded bg-[#3a3320]" />
                           <div className="h-3 w-full animate-pulse rounded bg-[#29251a]" />

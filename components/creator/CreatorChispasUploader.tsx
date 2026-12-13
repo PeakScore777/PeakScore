@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from "r
 import Image from "next/image";
 import * as tus from "tus-js-client";
 import { ArrowLeft, Bookmark, ChevronDown, Heart, LoaderCircle, MessageCircle, Plus, Share2, Upload, Volume2, VolumeX, X } from "lucide-react";
+import CreatorChispaMobileEditor from "./CreatorChispaMobileEditor";
 import CreatorUploadProgress from "./CreatorUploadProgress";
 import { supabase } from "@/lib/supabase/browser";
 import {
@@ -165,7 +166,7 @@ type CreatorChispasUploaderProps = {
 export default function CreatorChispasUploader({ onCreated, variant = "studio", onClose, onPublished }: CreatorChispasUploaderProps) {
   const mobileFlow = variant === "mobile";
   const [open, setOpen] = useState(mobileFlow);
-  const [mobileStep, setMobileStep] = useState<"select" | "details">("select");
+  const [mobileStep, setMobileStep] = useState<"select" | "edit" | "details">("select");
   const [file, setFile] = useState<File | null>(null);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [previewMuted, setPreviewMuted] = useState(true);
@@ -550,10 +551,40 @@ export default function CreatorChispasUploader({ onCreated, variant = "studio", 
     }
   }
 
+  async function handleMobileEditApplied(editedFile: File, editedThumbnail: File | null) {
+    setPreparingFile(true);
+    setError("");
+    try {
+      let nextPreviewUrl = previewUrlRef.current;
+      if (editedFile !== file) {
+        nextPreviewUrl = URL.createObjectURL(editedFile);
+        if (previewUrlRef.current) URL.revokeObjectURL(previewUrlRef.current);
+        previewUrlRef.current = nextPreviewUrl;
+        setPreviewUrl(nextPreviewUrl);
+        setFile(editedFile);
+      }
+
+      const nextThumbnail = editedThumbnail ?? await createPoster(editedFile).catch(() => null);
+      if (posterPreviewUrlRef.current) URL.revokeObjectURL(posterPreviewUrlRef.current);
+      posterPreviewUrlRef.current = nextThumbnail ? URL.createObjectURL(nextThumbnail) : null;
+      setPosterPreviewUrl(posterPreviewUrlRef.current);
+      setPosterFile(nextThumbnail);
+      setMobileStep("details");
+    } catch (editError) {
+      setError(editError instanceof Error ? editError.message : "No se pudo preparar la Chispa editada.");
+    } finally {
+      setPreparingFile(false);
+    }
+  }
+
   function closeMobileFlow() {
-    if (busyRef.current || draftCreated) return;
+    if (busyRef.current || draftCreated || preparingFile) return;
+    setError("");
     if (mobileStep === "details") {
-      setError("");
+      setMobileStep("edit");
+      return;
+    }
+    if (mobileStep === "edit") {
       setMobileStep("select");
       return;
     }
@@ -579,7 +610,7 @@ export default function CreatorChispasUploader({ onCreated, variant = "studio", 
                 <h2 id="creator-chispa-mobile-title" className="truncate text-[18px] font-extrabold tracking-[-.03em]">Crear Chispa</h2>
                 
               </div>
-              <span className="rounded-full border border-white/15 px-3 py-1 text-[11px] font-bold tabular-nums text-white/65">{mobileStep === "select" ? "1 / 2" : "2 / 2"}</span>
+              <span className="rounded-full border border-white/15 px-3 py-1 text-[11px] font-bold tabular-nums text-white/65">{mobileStep === "select" ? "1 / 3" : mobileStep === "edit" ? "2 / 3" : "3 / 3"}</span>
             </header>
 
             <form onSubmit={(event) => void submit(event)} className="flex min-h-0 flex-1 flex-col">
@@ -661,6 +692,13 @@ export default function CreatorChispasUploader({ onCreated, variant = "studio", 
                   {preparingFile && previewUrl && <p className="mt-3 text-xs text-white/55">Preparando video y portada...</p>}
                   {error && <p role="alert" aria-live="polite" className="mt-4 max-w-[340px] text-[11px] leading-5 text-white">{error}</p>}
                 </section>
+              ) : mobileStep === "edit" ? (
+                <CreatorChispaMobileEditor
+                  file={file!}
+                  previewUrl={previewUrl!}
+                  onBack={() => setMobileStep("select")}
+                  onApply={(editedFile, editedThumbnail) => void handleMobileEditApplied(editedFile, editedThumbnail)}
+                />
               ) : (
                 <div className="creator-chispas-scroll min-h-0 flex-1 space-y-5 overflow-y-auto overscroll-contain px-4 py-5 pb-7 [scrollbar-color:#777_transparent] [scrollbar-width:thin] [&::-webkit-scrollbar]:w-1.5 [&::-webkit-scrollbar-track]:bg-transparent [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-[#666]">
                   <div className="grid gap-5 sm:grid-cols-[minmax(0,1fr)_150px]">
@@ -708,16 +746,18 @@ export default function CreatorChispasUploader({ onCreated, variant = "studio", 
                 </div>
               )}
 
-              <footer className="flex shrink-0 items-center gap-3 border-t border-white/10 bg-[#080808] px-4 pb-[max(12px,env(safe-area-inset-bottom))] pt-3">
-                {mobileStep === "select" ? (
-                  <button type="button" disabled={!file || preparingFile || busy} onClick={() => { setError(""); setMobileStep("details"); }} className="inline-flex min-h-[50px] w-full items-center justify-center rounded-full bg-white px-6 text-sm font-extrabold text-black transition active:scale-[.98] disabled:cursor-not-allowed disabled:opacity-35">Siguiente</button>
-                ) : (
-                  <>
-                    <button type="button" disabled={busy || draftCreated} onClick={() => { setError(""); setMobileStep("select"); }} className="inline-flex min-h-[50px] shrink-0 items-center justify-center rounded-full border border-white/20 px-5 text-xs font-bold text-white/80 transition hover:bg-white/[.06] disabled:opacity-35">Cambiar video</button>
-                    <button type="submit" disabled={busy||preparingFile||!file||!rightsConfirmed||title.trim().length<3||description.trim().length<3} className="inline-flex min-h-[50px] flex-1 items-center justify-center gap-2 rounded-full bg-white px-5 text-sm font-black text-black transition active:scale-[.98] disabled:cursor-not-allowed disabled:opacity-40">{busy?<LoaderCircle className="size-4 animate-spin"/>:<Upload className="size-4"/>}{busy?"Publicando...":draftCreated?"Reintentar subida":"Publicar Chispa"}</button>
-                  </>
-                )}
-              </footer>
+              {mobileStep !== "edit" && (
+                <footer className="flex shrink-0 items-center gap-3 border-t border-white/10 bg-[#080808] px-4 pb-[max(12px,env(safe-area-inset-bottom))] pt-3">
+                  {mobileStep === "select" ? (
+                    <button type="button" disabled={!file || preparingFile || busy} onClick={() => { setError(""); setMobileStep("edit"); }} className="inline-flex min-h-[50px] w-full items-center justify-center rounded-full bg-white px-6 text-sm font-extrabold text-black transition active:scale-[.98] disabled:cursor-not-allowed disabled:opacity-35">Editar video</button>
+                  ) : (
+                    <>
+                      <button type="button" disabled={busy || draftCreated} onClick={() => { setError(""); setMobileStep("select"); }} className="inline-flex min-h-[50px] shrink-0 items-center justify-center rounded-full border border-white/20 px-5 text-xs font-bold text-white/80 transition hover:bg-white/[.06] disabled:opacity-35">Cambiar video</button>
+                      <button type="submit" disabled={busy||preparingFile||!file||!rightsConfirmed||title.trim().length<3||description.trim().length<3} className="inline-flex min-h-[50px] flex-1 items-center justify-center gap-2 rounded-full bg-white px-5 text-sm font-black text-black transition active:scale-[.98] disabled:cursor-not-allowed disabled:opacity-40">{busy?<LoaderCircle className="size-4 animate-spin"/>:<Upload className="size-4"/>}{busy?"Publicando...":draftCreated?"Reintentar subida":"Publicar Chispa"}</button>
+                    </>
+                  )}
+                </footer>
+              )}
             </form>
           </section>
         </div>

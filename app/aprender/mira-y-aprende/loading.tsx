@@ -52,6 +52,25 @@ function ChispaCardSkeleton() {
   );
 }
 
+function DesktopChispaSkeletonRail() {
+  return (
+    <section aria-label="Cargando Chispas" aria-busy="true" className="mt-8 hidden space-y-3 sm:block">
+      <div className="flex gap-3 overflow-hidden pb-1" aria-hidden="true">
+        {Array.from({ length: 5 }, (_, index) => (
+          <div
+            key={"chispa-rail-loading-" + index}
+            className="relative aspect-[9/16] w-[calc((100%_-_48px)_/_5)] shrink-0 overflow-hidden rounded-xl border border-black/10 bg-[#151515]"
+            style={{ animationDelay: (index * 65) + "ms" }}
+          >
+            <div className="absolute inset-0 animate-pulse bg-gradient-to-br from-[#303030] via-[#1a1a1a] to-[#303030]" />
+            <div className="absolute inset-x-0 bottom-0 h-16 animate-pulse bg-gradient-to-t from-black/80 to-transparent" />
+          </div>
+        ))}
+      </div>
+    </section>
+  );
+}
+
 export default function MiraYAprendeLoading() {
   return (
     <main
@@ -59,8 +78,8 @@ export default function MiraYAprendeLoading() {
       aria-label="Cargando el Explorador"
       aria-busy="true"
     >
-      <div className="mx-auto flex w-full max-w-6xl flex-col px-4 pb-16 pt-4 max-sm:px-0 max-sm:pt-3 sm:px-7 sm:pt-5 lg:px-8">
-        <section className="order-2 mt-1 sm:order-1 sm:mt-2">
+      <div className="mx-auto w-full max-w-6xl px-4 pb-16 pt-4 max-sm:px-0 max-sm:pt-3 sm:px-7 sm:pt-5 lg:px-8">
+        <section className="mt-1 sm:mt-2">
           <div className="flex items-center gap-4 px-4 sm:px-0">
             <SkeletonBlock className="h-14 w-14 shrink-0 rounded-xl sm:h-16 sm:w-16" />
             <h2 className="text-[2rem] font-black leading-none tracking-[-0.04em] text-[#263329] max-sm:text-white sm:text-[2.25rem]">
@@ -89,26 +108,22 @@ export default function MiraYAprendeLoading() {
               <ExplorerFeedCardSkeleton key={"explorer-feed-loading-" + (index + 2)} />
             ))}
           </div>
-          <div className="mt-5 hidden grid gap-5 sm:grid sm:grid-cols-2 xl:grid-cols-3">
-            {Array.from({ length: 6 }, (_, index) => (
-              <ExplorerCardSkeleton key={"explorer-loading-" + index} />
-            ))}
-          </div>
         </section>
 
-        <section aria-label="Cargando Chispas" className="mt-8 hidden space-y-3 sm:block">
-          <div className="flex gap-3 overflow-hidden pb-1">
-            {Array.from({ length: 5 }, (_, index) => (
-              <div
-                key={"chispa-rail-loading-" + index}
-                className="relative aspect-[9/16] w-[calc((100%_-_12px)_/_2)] shrink-0 overflow-hidden rounded-xl border border-white/10 bg-[#151515] sm:w-[calc((100%_-_24px)_/_3)] lg:w-[calc((100%_-_36px)_/_4)] xl:w-[calc((100%_-_48px)_/_5)]"
-              >
-                <div className="absolute inset-0 animate-pulse bg-gradient-to-br from-[#303030] via-[#1a1a1a] to-[#303030]" />
-                <div className="absolute inset-x-0 bottom-0 h-16 animate-pulse bg-gradient-to-t from-black/80 to-transparent" />
-              </div>
-            ))}
-          </div>
-        </section>
+        {/* Desktop loading order must match the finished feed: three videos, Chispas, then more videos. */}
+        <div className="mt-5 hidden grid gap-5 sm:grid sm:grid-cols-2 lg:grid-cols-3" aria-label="Cargando primeros videos" aria-busy="true">
+          {Array.from({ length: 3 }, (_, index) => (
+            <ExplorerCardSkeleton key={"explorer-loading-first-" + index} />
+          ))}
+        </div>
+
+        <DesktopChispaSkeletonRail />
+
+        <div className="mt-7 hidden grid gap-5 sm:grid-cols-2 lg:grid-cols-3 sm:grid" aria-label="Cargando más videos" aria-busy="true">
+          {Array.from({ length: 3 }, (_, index) => (
+            <ExplorerCardSkeleton key={"explorer-loading-rest-" + index} />
+          ))}
+        </div>
       </div>
     </main>
   );

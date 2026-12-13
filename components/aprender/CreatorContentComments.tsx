@@ -18,7 +18,7 @@ import {
 } from "lucide-react";
 import { supabase } from "@/lib/supabase/browser";
 import { formatSocialCount } from "@/lib/format-social-count";
-import { ModularCubeLoader } from "@/components/loading-ui/modular-cube-loader";
+import { HotHoundLoader } from "@/components/loading-ui/HotHoundLoader";
 import { motion, useReducedMotion } from "framer-motion";
 
 type AnimatedNumberProps = {
@@ -2257,9 +2257,8 @@ export default function CreatorContentComments({
 
 
       {loading ? (
-        <div className="flex min-h-[230px] flex-col items-center justify-center gap-1 py-5" role="status" aria-live="polite">
-          <ModularCubeLoader />
-          <span className="text-xs font-medium text-[#666666]">Cargando comentarios</span>
+        <div className="flex min-h-[230px] items-center justify-center overflow-visible py-5" aria-live="polite">
+          <HotHoundLoader />
         </div>
       ) : rootComments.length === 0 ? null : (
         <div className={theme === "dark" ? "ps-chispa-comments-list mt-2 min-h-0 overflow-y-auto overflow-x-hidden divide-y-0" : "mt-2 divide-y divide-[#ededed]"}>

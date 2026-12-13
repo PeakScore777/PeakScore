@@ -48,6 +48,7 @@ type SignupOnboarding = {
     | "presentado_una_vez"
     | "presentado_varias_veces";
   mathConfidence: "baja" | "media" | "alta" | "no_seguro";
+  areaFocus: string;
   careerOrArea: string;
 };
 type StepId =
@@ -66,6 +67,7 @@ type StepId =
   | "grade"
   | "experience"
   | "mathConfidence"
+  | "areaFocus"
   | "career"
   | "building"
   | "summary";
@@ -88,6 +90,7 @@ const EMPTY_ONBOARDING: SignupOnboarding = {
   schoolGrade: "undecimo",
   icfesExperience: "principiante",
   mathConfidence: "no_seguro",
+  areaFocus: "",
   careerOrArea: "",
 };
 
@@ -107,6 +110,7 @@ const STEP_ORDER: StepId[] = [
   "grade",
   "experience",
   "mathConfidence",
+  "areaFocus",
   "career",
   "building",
   "summary",
@@ -128,6 +132,7 @@ const ACCENTS: Record<StepId, string> = {
   grade: "#bb7b38",
   experience: "#247fc8",
   mathConfidence: "#d72d91",
+  areaFocus: "#247fc8",
   career: "#d72d91",
   building: "#6736db",
   summary: "#159d70",
@@ -219,7 +224,14 @@ const ICFES_AREAS = [
   "Ciencias Naturales",
   "Sociales y Ciudadanas",
   "Inglés",
-  "Varias áreas",
+  "Todas las áreas",
+];
+const PROFESSOR_GOALS = [
+  "Crear simulacros tipo ICFES",
+  "Preparar rutas de estudio",
+  "Detectar vacíos por competencia",
+  "Hacer seguimiento al progreso",
+  "Todas las anteriores",
 ];
 
 function ChoiceCard({
@@ -412,9 +424,15 @@ export default function RegisterPage() {
           : isParent
             ? "¿Cómo se siente tu hijo con Matemáticas?"
             : "¿Qué tan cómodo te sientes con Matemáticas?";
+      case "areaFocus":
+        return isProfessor
+          ? "¿En qué área del ICFES trabajas principalmente?"
+          : isParent
+            ? "¿Qué área del ICFES necesita reforzar tu hijo?"
+            : "¿Qué área del ICFES quieres fortalecer primero?";
       case "career":
         return isProfessor
-          ? "¿En qué área del ICFES enseñas?"
+          ? "¿Qué quieres trabajar con tus estudiantes?"
           : isParent
             ? "¿Qué carrera le interesa estudiar a tu hijo?"
             : "¿Qué carrera te interesa estudiar?";
@@ -452,6 +470,8 @@ export default function RegisterPage() {
         return "No importa si estás comenzando: adaptaremos el punto de partida.";
       case "mathConfidence":
         return "Esto nos ayuda a ajustar la práctica de Matemáticas.";
+      case "areaFocus":
+        return "Puedes cambiar tu área de enfoque más adelante.";
       case "career":
         return isProfessor
           ? "Selecciona el área que enseñas o acompañas."
@@ -967,19 +987,35 @@ export default function RegisterPage() {
           </div>
         );
 
+      case "areaFocus":
+        return (
+          <div className="grid grid-cols-2 gap-2.5">
+            {ICFES_AREAS.map((item, index) => (
+              <ChoiceCard
+                key={item}
+                label={item}
+                accent={accent}
+                Icon={[Brain, BookOpen, GraduationCap, School, MessageCircle, Target][index]}
+                compact
+                onClick={() => choose("areaFocus", item)}
+              />
+            ))}
+          </div>
+        );
+
       case "career":
         return (
           <div className="space-y-4">
             <input
               value={customCareer}
               onChange={(event) => setCustomCareer(event.target.value)}
-              placeholder={isProfessor ? "Escribe el área que enseñas" : "Escribe la carrera que te interesa"}
+              placeholder={isProfessor ? "Escribe qué quieres trabajar con tus estudiantes" : "Escribe la carrera que te interesa"}
               className="h-[52px] w-full rounded-[13px] border border-white/20 bg-[#1b1b1d] px-4 text-[14px] text-white outline-none placeholder:text-zinc-500 focus:border-white/60"
             />
             <div>
-              <p className="mb-2 text-[11px] font-semibold text-zinc-400">O elige una opción</p>
+              <p className="mb-2 text-[11px] font-semibold text-zinc-400">{isProfessor ? "O elige lo que quieres potenciar" : "O elige una opción"}</p>
               <div className="flex flex-wrap gap-2">
-                {(isProfessor ? ICFES_AREAS : CAREERS).map((item) => (
+                {(isProfessor ? PROFESSOR_GOALS : CAREERS).map((item) => (
                   <button
                     key={item}
                     type="button"
@@ -1052,7 +1088,8 @@ export default function RegisterPage() {
                 ["Meta de puntaje", answers.targetScore + " / 500"],
                 ["Estudio diario", answers.dailyMinutes + " minutos"],
                 ["Fecha del ICFES", examDateText],
-                [isProfessor ? "Área" : "Carrera de interés", answers.careerOrArea || "Por definir"],
+                ["Área de enfoque", answers.areaFocus || "Por definir"],
+                [isProfessor ? "Prioridad docente" : "Carrera de interés", answers.careerOrArea || "Por definir"],
               ].map(([label, value]) => (
                 <div key={label} className="flex items-start justify-between gap-4 border-b border-white/[0.08] py-3 last:border-0 last:pb-0 first:pt-0">
                   <span className="text-[11px] text-zinc-400">{label}</span>

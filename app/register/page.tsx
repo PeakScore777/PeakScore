@@ -57,7 +57,9 @@ type StepId =
   | "need"
   | "examDate"
   | "dailyTime"
+  | "timeTip"
   | "targetScore"
+  | "targetPreview"
   | "concern"
   | "goal"
   | "educationLevel"
@@ -96,7 +98,9 @@ const STEP_ORDER: StepId[] = [
   "need",
   "examDate",
   "dailyTime",
+  "timeTip",
   "targetScore",
+  "targetPreview",
   "concern",
   "goal",
   "educationLevel",
@@ -115,7 +119,9 @@ const ACCENTS: Record<StepId, string> = {
   need: "#3155d9",
   examDate: "#159bc6",
   dailyTime: "#f0521c",
+  timeTip: "#d72d91",
   targetScore: "#159d70",
+  targetPreview: "#247fc8",
   concern: "#7138dc",
   goal: "#247fc8",
   educationLevel: "#169f79",
@@ -361,10 +367,14 @@ export default function RegisterPage() {
           : isParent
             ? "¿Cuánto tiempo puede estudiar tu hijo cada día?"
             : "¿Cuánto tiempo puedes estudiar cada día?";
+      case "timeTip":
+        return answers.dailyMinutes + " minutos al día pueden marcar la diferencia";
       case "targetScore":
         return isParent
           ? "¿Qué puntaje quieren alcanzar en el ICFES?"
           : "¿Qué puntaje quieres conseguir?";
+      case "targetPreview":
+        return "Tu meta para el Saber 11";
       case "concern":
         return isParent
           ? "¿Qué es lo que más te preocupa de la preparación de tu hijo?"
@@ -426,6 +436,10 @@ export default function RegisterPage() {
         return "Usaremos esta información para personalizar tu experiencia.";
       case "targetScore":
         return "Elige una meta que te motive. Podrás cambiarla después.";
+      case "timeTip":
+        return "Un plan corto y constante puede ayudarte a mantener el ritmo de preparación.";
+      case "targetPreview":
+        return "Tu puntaje objetivo nos ayudará a orientar la práctica y los simulacros. No es una predicción de tu resultado.";
       case "concern":
         return "Elige lo que más se parece a tu situación actual.";
       case "goal":
@@ -512,6 +526,13 @@ export default function RegisterPage() {
       ["otro", "Otro", "Mi situación es diferente."],
     ] as const;
   }
+
+  const learningGoalLabel = ({
+    fundamentos: "Construir bases para el ICFES",
+    reforzar_debilidades: "Reforzar las áreas que más me cuestan",
+    mejorar_puntaje: "Mejorar mi puntaje Saber 11",
+    practicar: "Practicar con simulacros tipo ICFES",
+  } as Record<string, string>)[answers.learningGoal] ?? "Prepararme para el ICFES";
 
   const examDateText =
     answers.examDateType === "no_date"
@@ -718,6 +739,30 @@ export default function RegisterPage() {
           </div>
         );
 
+      case "timeTip":
+        return (
+          <div className="space-y-5 rounded-[16px] border border-white/[0.12] bg-[#1b1b1d] p-5 text-center">
+            <div className="mx-auto grid h-[116px] w-[116px] place-items-center rounded-full border-[7px] border-white/15" style={{ boxShadow: "inset 0 0 0 5px " + accent + "55" }}>
+              <div>
+                <p className="text-[31px] font-extrabold tabular-nums text-white">{answers.dailyMinutes}</p>
+                <p className="text-[11px] font-semibold text-zinc-400">min al día</p>
+              </div>
+            </div>
+            <p className="text-[13px] font-bold text-white">
+              {answers.dailyMinutes <= 15
+                ? "Un pequeño paso cada día."
+                : answers.dailyMinutes <= 30
+                  ? "Progreso constante, sin saturarte."
+                  : answers.dailyMinutes <= 45
+                    ? "Un buen espacio para practicar."
+                    : "Tiempo para profundizar y practicar."}
+            </p>
+            <button type="button" onClick={advance} className="flex h-[49px] w-full items-center justify-center gap-2 rounded-[12px] font-bold text-white" style={{ backgroundColor: accent }}>
+              Continuar <ArrowRight size={17} />
+            </button>
+          </div>
+        );
+
       case "targetScore":
         return (
           <div className="space-y-3">
@@ -762,6 +807,31 @@ export default function RegisterPage() {
                 Elegir
               </button>
             </div>
+          </div>
+        );
+
+      case "targetPreview":
+        return (
+          <div className="space-y-4 rounded-[16px] border border-white/[0.12] bg-[#1b1b1d] p-4 sm:p-5">
+            <div className="flex items-end justify-between gap-3">
+              <div>
+                <p className="text-[11px] text-zinc-400">Tu objetivo elegido</p>
+                <p className="mt-1 text-[34px] font-extrabold leading-none text-white">{answers.targetScore}<span className="text-[15px] font-semibold text-zinc-500"> / 500</span></p>
+              </div>
+              <Target size={31} style={{ color: accent }} />
+            </div>
+            <div className="h-3 overflow-hidden rounded-full bg-white/10">
+              <div className="h-full rounded-full transition-[width] duration-500" style={{ width: (answers.targetScore / 500) * 100 + "%", backgroundColor: accent }} />
+            </div>
+            <div className="flex justify-between text-[10px] text-zinc-500">
+              <span>0</span><span>250</span><span>500</span>
+            </div>
+            <p className="text-[12px] leading-5 text-zinc-300">
+              PeakScore organizará tu práctica por áreas y te ayudará a medir tu avance con ejercicios y simulacros tipo Saber 11.
+            </p>
+            <button type="button" onClick={advance} className="flex h-[49px] w-full items-center justify-center gap-2 rounded-[12px] font-bold text-white" style={{ backgroundColor: accent }}>
+              Continuar <ArrowRight size={17} />
+            </button>
           </div>
         );
 
@@ -972,7 +1042,7 @@ export default function RegisterPage() {
           <div className="space-y-4">
             <div className="rounded-[15px] border border-white/[0.12] bg-[#1b1b1d] p-4">
               {[
-                ["Objetivo", GOALS.find(([value]) => value === answers.learningGoal)?.[1] ?? GOALS.find(([value]) => value === answers.currentNeed)?.[1] ?? "Prepararme para el ICFES"],
+                ["Objetivo", learningGoalLabel],
                 ["Grado", ({ noveno: "Noveno (9.º)", decimo: "Décimo (10.º)", undecimo: "Undécimo (11.º)", graduado: "Bachiller graduado", otro: "Otro nivel" } as Record<string, string>)[answers.schoolGrade] ?? "Por definir"],
                 ["Meta de puntaje", answers.targetScore + " / 500"],
                 ["Estudio diario", answers.dailyMinutes + " minutos"],

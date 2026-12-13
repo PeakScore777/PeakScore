@@ -596,7 +596,7 @@ export default function CreatorContentActions({
           : mobileIdentity
             ? "hidden items-center gap-2 sm:inline-flex"
             : "inline-flex items-center gap-2"}>
-          {showComments && (
+          {showComments && !mobileIdentity && (
             <button
               type="button"
               onClick={openComments}

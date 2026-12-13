@@ -1971,7 +1971,7 @@ export default function ChispasFeed({
 
                 <aside
                   className="absolute bottom-[17%] right-2 z-30 flex h-auto max-h-[68%] shrink-0 translate-y-[90px] flex-col items-center justify-end gap-4 sm:relative sm:bottom-auto sm:right-auto sm:col-start-2 sm:row-start-1 sm:h-[70%] sm:max-h-[610px] sm:translate-y-[90px] sm:gap-5 lg:col-start-3"
-                  style={desktopCommentsLayout ? { position: "relative", left: -100 } : undefined}
+                  style={desktopCommentsLayout ? { position: "relative", left: -90 } : undefined}
                 >
                   {!item.isOwnContent && (
                     <ChispaFollowAction

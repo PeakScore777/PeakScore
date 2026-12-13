@@ -868,7 +868,7 @@ export function LearningExplorerSection() {
 
       {!loading && loadError ? (
         <p role="alert" className="mx-4 mt-5 rounded-xl border border-[#f0d8d3] bg-white p-5 text-sm text-[#8b4138] max-sm:border-white/10 max-sm:bg-[#202020] max-sm:text-white/80 sm:mx-0">{loadError}</p>
-      ) : !loading && items.length === 0 ? (
+      ) : !loading && !loadError && items.length === 0 ? (
         <p className="mx-4 mt-5 rounded-xl border border-[#e0e8df] bg-white p-5 text-sm text-[#6f7c70] max-sm:border-white/10 max-sm:bg-[#202020] max-sm:text-white/70 sm:mx-0">
           {activeSubject === "Todos"
             ? "Todavía no hay videos gratuitos publicados."

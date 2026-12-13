@@ -4,6 +4,8 @@ import Image from "next/image";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   Check,
+  ChevronDown,
+  ChevronUp,
   Crop,
   Image as ImageIcon,
   LoaderCircle,
@@ -116,7 +118,8 @@ function captureVideoFrame(video: HTMLVideoElement, filter: ChispaFilter, text: 
 
 export default function CreatorChispaMobileEditor({ file, previewUrl, onBack, onApply }: Props) {
   const videoRef = useRef<HTMLVideoElement>(null);
-  const [panel, setPanel] = useState<Panel>("trim");
+  const [panel, setPanel] = useState<Panel | null>(null);
+  const [toolsExpanded, setToolsExpanded] = useState(false);
   const [duration, setDuration] = useState(0);
   const [trimStart, setTrimStart] = useState(0);
   const [trimEnd, setTrimEnd] = useState(0);
@@ -238,147 +241,164 @@ export default function CreatorChispaMobileEditor({ file, previewUrl, onBack, on
   ];
 
   return (
-    <section className="flex min-h-0 flex-1 flex-col overflow-hidden bg-[#080808] text-white">
-      <div className="flex min-h-0 flex-1 flex-col items-center justify-center overflow-y-auto px-3 py-3">
-        <div className="relative mx-auto aspect-[9/16] w-full max-w-[310px] overflow-hidden rounded-[22px] border border-white/15 bg-black shadow-[0_18px_55px_rgba(0,0,0,.45)]" style={{ maxHeight: "42dvh" }}>
-          <video
-            ref={videoRef}
-            src={previewUrl}
-            muted
-            autoPlay
-            loop
-            playsInline
-            preload="metadata"
-            onLoadedMetadata={(event) => {
-              const length = Number.isFinite(event.currentTarget.duration) ? event.currentTarget.duration : 0;
-              setDuration(length);
-              setTrimEnd(length);
-              setPlayhead(0);
-            }}
-            onTimeUpdate={syncPlayhead}
-            onClick={() => {
-              const video = videoRef.current;
-              if (!video) return;
-              if (video.paused) {
-                void video.play().then(() => setPaused(false)).catch(() => setPaused(true));
-              } else {
-                video.pause();
-                setPaused(true);
-              }
-            }}
-            className="absolute inset-0 size-full object-cover"
-            style={{ filter: currentFilter }}
-          />
-          {overlayText.trim() && (
-            <div
-              aria-hidden="true"
-              className={
-                "pointer-events-none absolute left-3 right-[58px] z-10 text-center text-[18px] font-black leading-tight text-white drop-shadow-[0_2px_5px_rgba(0,0,0,.95)] " +
-                (textPosition === "top" ? "top-[17%]" : textPosition === "center" ? "top-1/2 -translate-y-1/2" : "bottom-[22%]")
-              }
-            >
-              {overlayText}
-            </div>
-          )}
-          <button
-            type="button"
-            onClick={() => {
-              const video = videoRef.current;
-              if (!video) return;
-              if (video.paused) {
-                void video.play().then(() => setPaused(false)).catch(() => setPaused(true));
-              } else {
-                video.pause();
-                setPaused(true);
-              }
-            }}
-            aria-label={paused ? "Reproducir vista previa" : "Pausar vista previa"}
-            className="absolute left-3 top-3 z-20 grid size-9 place-items-center rounded-full bg-black/50 text-white backdrop-blur"
+    <section className="relative flex min-h-0 flex-1 flex-col overflow-hidden bg-black text-white">
+      <div className="relative min-h-0 flex-1 overflow-hidden bg-black">
+        <video
+          ref={videoRef}
+          src={previewUrl}
+          muted
+          autoPlay
+          loop
+          playsInline
+          preload="metadata"
+          onLoadedMetadata={(event) => {
+            const length = Number.isFinite(event.currentTarget.duration) ? event.currentTarget.duration : 0;
+            setDuration(length);
+            setTrimEnd(length);
+            setPlayhead(0);
+          }}
+          onTimeUpdate={syncPlayhead}
+          onClick={() => {
+            const video = videoRef.current;
+            if (!video) return;
+            if (video.paused) {
+              void video.play().then(() => setPaused(false)).catch(() => setPaused(true));
+            } else {
+              video.pause();
+              setPaused(true);
+            }
+          }}
+          className="absolute inset-0 h-full w-full bg-black object-contain"
+          style={{ filter: currentFilter }}
+        />
+
+        {overlayText.trim() && (
+          <div
+            aria-hidden="true"
+            className={
+              "pointer-events-none absolute left-6 right-[66px] z-10 text-center text-[clamp(18px,5vw,28px)] font-black leading-tight text-white drop-shadow-[0_2px_6px_rgba(0,0,0,.95)] " +
+              (textPosition === "top" ? "top-[17%]" : textPosition === "center" ? "top-1/2 -translate-y-1/2" : "bottom-[18%]")
+            }
           >
-            {paused ? <Play className="ml-0.5 size-4 fill-white" /> : <Pause className="size-4" />}
-          </button>
-          <div className="absolute inset-x-0 bottom-0 z-10 h-[2px] bg-white/25">
-            <div className="h-full bg-white" style={{ width: (duration ? Math.min(100, playhead / duration * 100) : 0) + "%" }} />
+            {overlayText}
           </div>
-          <div className="absolute inset-x-0 bottom-0 z-0 h-32 bg-gradient-to-t from-black/40 to-transparent" />
-          <div className="pointer-events-none absolute bottom-3 left-3 z-20 max-w-[72%] text-[10px] font-bold text-white drop-shadow">
-            {file.name}
-          </div>
-          <div className="absolute right-2 top-1/2 z-20 flex -translate-y-1/2 flex-col gap-2">
-            {panelButtons.map(({ id, label, Icon }) => (
+        )}
+
+        <button
+          type="button"
+          onClick={() => {
+            const video = videoRef.current;
+            if (!video) return;
+            if (video.paused) {
+              void video.play().then(() => setPaused(false)).catch(() => setPaused(true));
+            } else {
+              video.pause();
+              setPaused(true);
+            }
+          }}
+          aria-label={paused ? "Reproducir vista previa" : "Pausar vista previa"}
+          className="absolute left-3 top-3 z-20 grid size-9 place-items-center rounded-full bg-black/45 text-white/90 backdrop-blur-md transition active:scale-90"
+        >
+          {paused ? <Play className="ml-0.5 size-4 fill-white" /> : <Pause className="size-4" />}
+        </button>
+
+        <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 bottom-0 z-10 h-24 bg-gradient-to-t from-black/55 to-transparent" />
+        <div className="absolute inset-x-0 bottom-0 z-20 h-[2px] bg-white/25">
+          <div className="h-full bg-white" style={{ width: (duration ? Math.min(100, playhead / duration * 100) : 0) + "%" }} />
+        </div>
+
+        <div className="absolute right-2 top-1/2 z-30 flex -translate-y-1/2 flex-col items-end gap-2.5">
+          {panelButtons.map(({ id, label, Icon }) => (
+            <div key={id} className="flex items-center justify-end gap-2">
+              <span
+                className={
+                  "rounded-md bg-black/65 px-2.5 py-1.5 text-[12px] font-semibold text-white shadow-lg backdrop-blur-md transition-all duration-200 " +
+                  (toolsExpanded ? "translate-x-0 opacity-100" : "pointer-events-none translate-x-2 opacity-0")
+                }
+                aria-hidden={!toolsExpanded}
+              >
+                {label}
+              </span>
               <button
-                key={id}
                 type="button"
-                onClick={() => setPanel(id)}
+                onClick={() => {
+                  setPanel((current) => current === id ? null : id);
+                  setToolsExpanded(false);
+                }}
+                aria-label={label}
                 aria-pressed={panel === id}
                 className={
-                  "flex min-h-12 min-w-12 flex-col items-center justify-center gap-0.5 rounded-xl px-1.5 text-[9px] font-bold backdrop-blur transition " +
+                  "grid size-9 shrink-0 place-items-center rounded-full shadow-lg backdrop-blur-md transition-all duration-200 active:scale-90 " +
                   (panel === id ? "bg-white text-black" : "bg-black/55 text-white")
                 }
               >
-                <Icon className="size-[18px]" />
-                {label}
+                <Icon className="size-[19px]" strokeWidth={2.1} />
               </button>
-            ))}
+            </div>
+          ))}
+          <button
+            type="button"
+            onClick={() => setToolsExpanded((value) => !value)}
+            aria-label={toolsExpanded ? "Ocultar nombres de herramientas" : "Mostrar nombres de herramientas"}
+            aria-expanded={toolsExpanded}
+            className="mt-1 grid size-9 place-items-center rounded-full bg-black/60 text-white shadow-lg backdrop-blur-md transition active:scale-90"
+          >
+            {toolsExpanded ? <ChevronUp className="size-5" /> : <ChevronDown className="size-5" />}
+          </button>
+        </div>
+
+        {panel === null && (
+          <div className="pointer-events-none absolute bottom-5 left-0 right-16 z-20 text-center">
+            <span className="rounded-full bg-black/40 px-3 py-1.5 text-[10px] font-medium text-white/75 backdrop-blur-sm">
+              Desliza o toca una herramienta para editar
+            </span>
           </div>
-        </div>
-        <div className="mt-2 flex w-full max-w-[310px] items-center justify-between px-1 text-[10px] font-semibold tabular-nums text-white/50">
-          <span>{formatTime(playhead)}</span>
-          <span>{formatTime(Math.max(0, trimEnd - trimStart))} seleccionados</span>
-          <span>{formatTime(duration)}</span>
-        </div>
+        )}
       </div>
 
-      <div className="max-h-[28dvh] shrink-0 overflow-y-auto border-t border-white/10 bg-[#101010] px-4 py-3">
-        {panel === "trim" && (
-          <div className="space-y-3">
-            <div className="flex items-center justify-between">
-              <div>
-                <h3 className="text-sm font-extrabold">Recortar video</h3>
-                <p className="mt-0.5 text-[10px] text-white/50">Ajusta dónde empieza y termina tu Chispa.</p>
+      {panel !== null && (
+        <div className="max-h-[25dvh] shrink-0 overflow-y-auto border-t border-white/10 bg-[#101010] px-4 py-3">
+          <div className="mb-3 flex items-center justify-between">
+            <h3 className="text-sm font-extrabold">
+              {panel === "trim" ? "Recortar video" : panel === "text" ? "Texto en pantalla" : panel === "filters" ? "Filtros" : "Miniatura"}
+            </h3>
+            <span className="text-[10px] font-semibold tabular-nums text-white/45">
+              {formatTime(Math.max(0, trimEnd - trimStart))}
+            </span>
+          </div>
+          {panel === "trim" && (
+            <div className="space-y-3">
+              <label className="block text-[11px] font-semibold text-white/75">
+                Inicio · {formatTime(trimStart)}
+                <input type="range" min={0} max={Math.max(1, duration - 1)} step={0.1} value={Math.min(trimStart, Math.max(0, duration - 1))} onChange={(event) => setTrimStart(Math.min(Number(event.target.value), trimEnd - 1))} className="mt-2 w-full accent-white" />
+              </label>
+              <label className="block text-[11px] font-semibold text-white/75">
+                Final · {formatTime(trimEnd)}
+                <input type="range" min={Math.min(duration, trimStart + 1)} max={Math.max(1, duration)} step={0.1} value={trimEnd} onChange={(event) => setTrimEnd(Math.max(Number(event.target.value), trimStart + 1))} className="mt-2 w-full accent-white" />
+              </label>
+            </div>
+          )}
+
+          {panel === "text" && (
+            <div className="space-y-3">
+              <input
+                value={overlayText}
+                onChange={(event) => setOverlayText(event.target.value.slice(0, 90))}
+                maxLength={90}
+                placeholder="Escribe algo..."
+                className="h-11 w-full rounded-xl border border-white/12 bg-[#1a1a1a] px-3 text-sm text-white outline-none placeholder:text-white/35 focus:border-white/45"
+              />
+              <div className="flex flex-wrap gap-2">
+                {TEXT_POSITIONS.map((item) => (
+                  <button key={item.id} type="button" onClick={() => setTextPosition(item.id)} aria-pressed={textPosition === item.id} className={"rounded-full border px-4 py-2 text-[11px] font-bold transition " + (textPosition === item.id ? "border-white bg-white text-black" : "border-white/15 text-white/70")}>
+                    {item.label}
+                  </button>
+                ))}
               </div>
-              <span className="rounded-full bg-white/10 px-2.5 py-1 text-[10px] font-bold tabular-nums">{formatTime(trimEnd - trimStart)}</span>
             </div>
-            <label className="block text-[11px] font-semibold text-white/75">
-              Inicio · {formatTime(trimStart)}
-              <input type="range" min={0} max={Math.max(1, duration - 1)} step={0.1} value={Math.min(trimStart, Math.max(0, duration - 1))} onChange={(event) => setTrimStart(Math.min(Number(event.target.value), trimEnd - 1))} className="mt-2 w-full accent-white" />
-            </label>
-            <label className="block text-[11px] font-semibold text-white/75">
-              Final · {formatTime(trimEnd)}
-              <input type="range" min={Math.min(duration, trimStart + 1)} max={Math.max(1, duration)} step={0.1} value={trimEnd} onChange={(event) => setTrimEnd(Math.max(Number(event.target.value), trimStart + 1))} className="mt-2 w-full accent-white" />
-            </label>
-          </div>
-        )}
+          )}
 
-        {panel === "text" && (
-          <div className="space-y-3">
-            <div>
-              <h3 className="text-sm font-extrabold">Texto en pantalla</h3>
-              <p className="mt-0.5 text-[10px] text-white/50">El texto aparecerá sobre el video durante toda la Chispa.</p>
-            </div>
-            <input
-              value={overlayText}
-              onChange={(event) => setOverlayText(event.target.value.slice(0, 90))}
-              maxLength={90}
-              placeholder="Escribe algo..."
-              className="h-11 w-full rounded-xl border border-white/12 bg-[#1a1a1a] px-3 text-sm text-white outline-none placeholder:text-white/35 focus:border-white/45"
-            />
-            <div className="flex flex-wrap gap-2">
-              {TEXT_POSITIONS.map((item) => (
-                <button key={item.id} type="button" onClick={() => setTextPosition(item.id)} aria-pressed={textPosition === item.id} className={"rounded-full border px-4 py-2 text-[11px] font-bold transition " + (textPosition === item.id ? "border-white bg-white text-black" : "border-white/15 text-white/70")}>
-                  {item.label}
-                </button>
-              ))}
-            </div>
-          </div>
-        )}
-
-        {panel === "filters" && (
-          <div className="space-y-3">
-            <div>
-              <h3 className="text-sm font-extrabold">Filtros</h3>
-              <p className="mt-0.5 text-[10px] text-white/50">Elige un estilo y mira el resultado en tiempo real.</p>
-            </div>
+          {panel === "filters" && (
             <div className="grid grid-cols-5 gap-2">
               {FILTERS.map((item) => (
                 <button key={item.id} type="button" onClick={() => setFilter(item.id)} aria-pressed={filter === item.id} className={"flex min-h-[58px] flex-col items-center justify-center gap-1 rounded-xl border px-1 text-[9px] font-bold transition " + (filter === item.id ? "border-white bg-white text-black" : "border-white/10 bg-[#1a1a1a] text-white/70")}>
@@ -387,32 +407,28 @@ export default function CreatorChispaMobileEditor({ file, previewUrl, onBack, on
                 </button>
               ))}
             </div>
-          </div>
-        )}
+          )}
 
-        {panel === "thumbnail" && (
-          <div className="space-y-3">
-            <div>
-              <h3 className="text-sm font-extrabold">Miniatura</h3>
-              <p className="mt-0.5 text-[10px] text-white/50">Busca el momento que quieres usar como portada.</p>
+          {panel === "thumbnail" && (
+            <div className="space-y-3">
+              <label className="block text-[11px] font-semibold text-white/75">
+                Momento · {formatTime(playhead)}
+                <input type="range" min={trimStart} max={Math.max(trimStart, trimEnd - 0.05)} step={0.1} value={Math.min(playhead, trimEnd)} onChange={(event) => seekPreview(Number(event.target.value))} className="mt-2 w-full accent-white" />
+              </label>
+              <div className="flex items-center gap-3">
+                {thumbnailUrl && <Image src={thumbnailUrl} alt="Miniatura seleccionada" width={44} height={76} unoptimized className="h-[76px] w-[44px] rounded-lg border border-white/15 object-cover" />}
+                <button type="button" onClick={() => void handleThumbnail()} className="inline-flex min-h-10 flex-1 items-center justify-center gap-2 rounded-full bg-white px-4 text-xs font-extrabold text-black transition active:scale-[.98]">
+                  <Check className="size-4" /> Usar este momento
+                </button>
+              </div>
             </div>
-            <label className="block text-[11px] font-semibold text-white/75">
-              Momento · {formatTime(playhead)}
-              <input type="range" min={trimStart} max={Math.max(trimStart, trimEnd - 0.05)} step={0.1} value={Math.min(playhead, trimEnd)} onChange={(event) => seekPreview(Number(event.target.value))} className="mt-2 w-full accent-white" />
-            </label>
-            <div className="flex items-center gap-3">
-              {thumbnailUrl && <Image src={thumbnailUrl} alt="Miniatura seleccionada" width={44} height={76} unoptimized className="h-[76px] w-[44px] rounded-lg border border-white/15 object-cover" />}
-              <button type="button" onClick={() => void handleThumbnail()} className="inline-flex min-h-10 flex-1 items-center justify-center gap-2 rounded-full bg-white px-4 text-xs font-extrabold text-black transition active:scale-[.98]">
-                <Check className="size-4" /> Usar este momento
-              </button>
-            </div>
-          </div>
-        )}
-      </div>
+          )}
+        </div>
+      )}
 
       {error && <p role="alert" aria-live="polite" className="shrink-0 bg-[#171010] px-4 py-2 text-[11px] leading-5 text-white">{error}</p>}
       {busy && (
-        <div className="shrink-0 px-4 pt-2">
+        <div className="shrink-0 bg-[#080808] px-4 pt-2">
           <div className="h-1.5 overflow-hidden rounded-full bg-white/10">
             <div className="h-full rounded-full bg-white transition-[width]" style={{ width: Math.max(4, progress * 100) + "%" }} />
           </div>

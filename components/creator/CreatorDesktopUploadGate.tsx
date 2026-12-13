@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import CreatorCourseWizard from "./CreatorCourseWizard";
 
-export default function CreatorDesktopUploadGate() {
+export default function CreatorDesktopUploadGate({ initialType = "course" }: { initialType?: "course" | "material" }) {
   const [desktopAvailable, setDesktopAvailable] = useState<boolean | null>(null);
 
   useEffect(() => {
@@ -32,5 +32,5 @@ export default function CreatorDesktopUploadGate() {
     );
   }
 
-  return <CreatorCourseWizard />;
+  return <CreatorCourseWizard initialType={initialType} />;
 }

@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { LoaderCircle, Mail, ShieldCheck } from "lucide-react";
 
 import PeakyAuthHero from "@/components/login/PeakyAuthHero";
@@ -27,6 +28,7 @@ function AppleIcon() {
 }
 
 export default function RegisterPage() {
+  const router = useRouter();
   const [legalAccepted, setLegalAccepted] = useState(false);
   const [loading, setLoading] = useState<"google" | "apple" | null>(null);
   const [error, setError] = useState("");
@@ -64,7 +66,7 @@ export default function RegisterPage() {
   return (
     <main className="min-h-[100svh] overflow-x-hidden bg-[#0b0b0c] px-4 py-8 text-white sm:px-6 sm:py-12">
       <div className="mx-auto flex w-full max-w-[650px] flex-col justify-center">
-        <PeakyAuthHero title="Crea tu cuenta" subtitle="Empieza a estudiar de forma más inteligente hoy." progress={100} />
+        <PeakyAuthHero title="Crea tu cuenta" subtitle="Empieza a estudiar de forma más inteligente hoy." progress={100} onBack={() => router.push("/login")} />
 
         <div className="mt-6 space-y-3">
           <button type="button" onClick={() => void handleOAuth("google")} disabled={Boolean(loading)} className="flex min-h-[61px] w-full items-center justify-center gap-3 rounded-[17px] border border-white/[0.12] bg-[#1b1b1d] px-5 text-[15px] font-bold text-white shadow-[0_3px_0_rgba(255,255,255,.05)] transition hover:border-white/25 hover:bg-[#242427] active:scale-[.99] disabled:cursor-wait disabled:opacity-55">

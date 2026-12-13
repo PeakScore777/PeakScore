@@ -1812,7 +1812,7 @@ export default function ChispasFeed({
           return (
             <section key={item.id} data-chispa-index={index} className="relative flex h-[calc(100svh-76px)] min-h-[500px] snap-start snap-always items-center justify-center overflow-hidden px-0 py-0 sm:px-5 sm:py-3">
               <div
-                className="relative mx-auto grid h-full w-full max-w-none grid-cols-1 items-center gap-0 sm:max-h-[880px] sm:max-w-[920px] sm:grid-cols-[minmax(0,1fr)_54px] sm:gap-2 lg:grid-cols-[minmax(0,250px)_minmax(0,495px)_64px] lg:gap-5 lg:translate-x-[100px] lg:translate-y-[4px]"
+                className="relative mx-auto grid h-full w-full max-w-none grid-cols-1 items-center gap-0 sm:max-h-[880px] sm:max-w-[920px] sm:grid-cols-[minmax(0,1fr)_54px] sm:gap-2 lg:grid-cols-[minmax(0,250px)_minmax(0,495px)_64px] lg:gap-5"
                 style={{
                   transform: desktopCommentsOpen ? "translate3d(clamp(-360px, -20vw, -234px), 0, 0)" : "translate3d(0, 0, 0)",
                   transition: "transform 420ms cubic-bezier(0.22, 1, 0.36, 1)",
@@ -1820,7 +1820,7 @@ export default function ChispasFeed({
                 }}
               >
                 <aside
-                  className="hidden h-[70%] min-h-0 w-full min-w-0 max-w-[250px] flex-col justify-center gap-5 pr-2 lg:col-start-1 lg:flex lg:justify-self-end"
+                  className="hidden h-[70%] min-h-0 w-full min-w-0 max-w-[250px] flex-col justify-center gap-5 pr-2 lg:col-start-1 lg:flex lg:justify-self-end lg:translate-x-[100px] lg:translate-y-[4px]"
                   style={{
                     opacity: desktopCommentsOpen ? 0 : 1,
                     pointerEvents: desktopCommentsOpen ? "none" : undefined,

@@ -119,7 +119,15 @@ function AnimatedNumber({ value, className = "" }: AnimatedNumberProps) {
             }}
           >
             {distance === 0 ? (
-              <span className="absolute inset-0 flex items-center justify-center">
+              <span
+                className="absolute left-0 top-0 block w-full text-center"
+                style={{
+                  width: "0.62em",
+                  height: "1em",
+                  lineHeight: "1em",
+                  fontSize: "1em",
+                }}
+              >
                 {to}
               </span>
             ) : (

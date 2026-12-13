@@ -899,7 +899,7 @@ export default function CreatorTeacherProfile({
                 className="group inline-flex min-w-0 max-w-full items-center gap-2 text-left"
                 title="Haz clic para cambiar el nombre"
               >
-                <h1 id="creator-teacher-profile-title" className="relative top-1 truncate text-[28px] font-extrabold tracking-[-.04em] text-white sm:top-0 sm:text-[36px]">{displayName}</h1>
+                <h1 id="creator-teacher-profile-title" className="relative top-[7px] truncate text-[28px] font-extrabold tracking-[-.04em] text-white sm:top-0 sm:text-[36px]">{displayName}</h1>
                 <Pencil className="h-4 w-4 shrink-0 text-[#707970] opacity-0 transition group-hover:opacity-100" />
               </button>
             )}

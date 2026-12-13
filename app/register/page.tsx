@@ -737,15 +737,15 @@ export default function RegisterPage() {
                 key={value}
                 type="button"
                 onClick={() => choose("referralSource", value)}
-                className="flex min-h-[108px] flex-col items-center justify-center gap-2 rounded-[15px] border border-white/[0.12] bg-[#1b1b1d] px-2 py-3 text-center transition hover:border-white/25 hover:bg-[#242427] active:scale-[.98]"
+                className="flex min-h-[124px] flex-col items-center justify-center gap-2 rounded-[15px] border border-white/[0.12] bg-[#1b1b1d] px-2 py-3 text-center transition hover:border-white/25 hover:bg-[#242427] active:scale-[.98]"
               >
                 <Image
                   src={image}
                   alt=""
-                  width={96}
-                  height={96}
-                  sizes="48px"
-                  className="h-12 w-12 shrink-0 object-contain"
+                  width={144}
+                  height={144}
+                  sizes="72px"
+                  className="h-[72px] w-[72px] shrink-0 object-contain"
                   aria-hidden="true"
                 />
                 <span className="text-[11px] font-semibold leading-4 text-white">{label}</span>

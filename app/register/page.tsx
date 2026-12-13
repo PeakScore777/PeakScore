@@ -14,7 +14,7 @@ import {
   Clock3,
   GraduationCap,
   Heart,
-  Instagram,
+  Camera,
   MapPin,
   MessageCircle,
   School,
@@ -23,7 +23,7 @@ import {
   Target,
   Trophy,
   Users,
-  Youtube,
+  PlayCircle,
   X,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
@@ -152,9 +152,9 @@ const PERSONAS: Array<{
 ];
 
 const REFERRAL_OPTIONS: Array<{ label: string; value: string; Icon: LucideIcon }> = [
-  { label: "Instagram", value: "instagram", Icon: Instagram },
+  { label: "Instagram", value: "instagram", Icon: Camera },
   { label: "TikTok", value: "tiktok", Icon: MessageCircle },
-  { label: "YouTube", value: "youtube", Icon: Youtube },
+  { label: "YouTube", value: "youtube", Icon: PlayCircle },
   { label: "Facebook", value: "facebook", Icon: Users },
   { label: "Amigos o familiares", value: "friends", Icon: Heart },
   { label: "Google u otro buscador", value: "search", Icon: Search },

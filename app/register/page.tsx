@@ -182,24 +182,24 @@ const REFERRAL_OPTIONS: Array<{ label: string; value: string; image: string; lar
 ];
 
 const STUDENT_NEEDS = [
-  ["icfes_soon", "Tengo el ICFES/Saber 11 pronto", "Quiero llegar mejor preparado."],
-  ["improve_score", "Quiero subir mi puntaje", "Necesito una preparación más enfocada."],
-  ["weak_areas", "Necesito reforzar algunas áreas", "Quiero detectar y trabajar mis dificultades."],
-  ["start_preparing", "Quiero empezar desde cero", "Necesito una ruta clara para comenzar."],
+  ["icfes_soon", "Tengo el ICFES/Saber 11 pronto"],
+  ["improve_score", "Quiero subir mi puntaje"],
+  ["weak_areas", "Necesito reforzar algunas áreas"],
+  ["start_preparing", "Quiero empezar desde cero"],
 ] as const;
 
 const PARENT_NEEDS = [
-  ["icfes_soon", "Ayudarle a prepararse para Saber 11", "Acompañar su preparación con una ruta clara."],
-  ["improve_score", "Conocer y mejorar su puntaje", "Identificar sus avances y lo que necesita reforzar."],
-  ["weak_areas", "Reforzar las materias que más le cuestan", "Descubrir qué áreas y temas necesita fortalecer."],
-  ["study_plan", "Crear una rutina de estudio", "Organizar su tiempo y mantener la constancia."],
+  ["icfes_soon", "Ayudarle a prepararse para Saber 11"],
+  ["improve_score", "Conocer y mejorar su puntaje"],
+  ["weak_areas", "Reforzar las materias que más le cuestan"],
+  ["study_plan", "Crear una rutina de estudio"],
 ] as const;
 
 const PROFESSOR_NEEDS = [
-  ["prepare_students", "Organizar la preparación para Saber 11", "Planificar contenidos y rutas para cada grupo."],
-  ["identify_gaps", "Identificar qué necesita cada estudiante", "Detectar dificultades por área y competencia."],
-  ["practice_tests", "Crear actividades y simulacros", "Practicar con preguntas y ejercicios tipo ICFES."],
-  ["track_progress", "Medir el progreso de mis grupos", "Reconocer avances y decidir qué reforzar."],
+  ["prepare_students", "Organizar la preparación para Saber 11"],
+  ["identify_gaps", "Identificar qué necesita cada estudiante"],
+  ["practice_tests", "Crear actividades y simulacros"],
+  ["track_progress", "Medir el progreso de mis grupos"],
 ] as const;
 
 const CONCERNS = [
@@ -791,11 +791,10 @@ export default function RegisterPage() {
       case "need":
         return (
           <div className="flex flex-col gap-2.5">
-            {pickNeedOptions().map(([value, label, description]) => (
+            {pickNeedOptions().map(([value, label]) => (
               <ChoiceCard
                 key={value}
                 label={label}
-                description={description}
                 accent={accent}
                 onClick={() => choose("currentNeed", value)}
               />

@@ -1953,7 +1953,7 @@ export default function ChispasFeed({
                     onChange={() => { void updateReaction(item); }}
                   />
                   <ChispaActionTooltip label="Comentarios">
-                    <motion.button type="button" onClick={() => { setCommentPanelCount(commentCount); setCommentsExpanded(false); setCommentAnimationKey((key) => key + 1); setCommentsOpen(true); }} aria-label="Abrir comentarios" whileHover={{ scale: 1.08 }} whileTap={{ scale: 0.88 }} className="flex flex-col items-center gap-1 text-white">
+                    <motion.button type="button" onClick={() => { setDescriptionDetailsOpen(false); setCommentPanelCount(commentCount); setCommentsExpanded(false); setCommentAnimationKey((key) => key + 1); setCommentsOpen(true); }} aria-label="Abrir comentarios" whileHover={{ scale: 1.08 }} whileTap={{ scale: 0.88 }} className="flex flex-col items-center gap-1 text-white">
                       <motion.span key={"comment-" + commentAnimationKey} initial={false} animate={{ scale: [1, 1.16, 1], rotate: [0, -7, 0] }} transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }} className="grid size-11 place-items-center rounded-full bg-transparent text-white transition sm:bg-black/55 sm:backdrop-blur sm:hover:bg-black/80"><MessageCircle className="size-6"/></motion.span>
                       <span className="text-[10px] font-black tabular-nums"><AnimatedNumber value={commentCount} stagger={false} /></span>
                     </motion.button>

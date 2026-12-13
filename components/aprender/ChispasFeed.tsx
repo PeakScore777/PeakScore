@@ -8,6 +8,9 @@ import Link from "next/link";
 import {
   ArrowUp,
   ArrowDown,
+  ArrowLeft,
+  Check,
+  Link2,
   Heart,
   MessageCircle,
   Pause,
@@ -21,6 +24,7 @@ import CreatorContentComments, { AnimatedNumber } from "./CreatorContentComments
 import { supabase } from "@/lib/supabase/browser";
 
 type Reaction = "like" | "dislike" | null;
+type ChispaShareDestination = "whatsapp" | "tiktok" | "instagram" | "copy" | "telegram" | "facebook" | "x";
 
 export type ChispaFeedItem = {
   id: string;
@@ -330,7 +334,7 @@ function ChispaShareWheel({
   open: boolean;
   copied: boolean;
   onToggle: () => void;
-  onShare: (destination: "whatsapp" | "tiktok" | "instagram" | "copy") => void;
+  onShare: (destination: ChispaShareDestination) => void;
 }) {
   return (
     <div className={"ps-chispa-share-wrap " + (open ? "ps-chispa-share-open" : "")}>
@@ -433,6 +437,138 @@ function ChispaShareWheel({
         )}
       </AnimatePresence>
     </div>
+  );
+}
+
+function ChispaMobileShareOption({
+  label,
+  background,
+  onClick,
+  children,
+}: {
+  label: string;
+  background: string;
+  onClick: () => void;
+  children: ReactNode;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className="flex min-w-0 flex-col items-center gap-2 rounded-xl px-1 py-1 text-center text-white transition active:scale-[.94]"
+    >
+      <span
+        className="grid size-[54px] place-items-center rounded-full shadow-[0_3px_12px_rgba(0,0,0,.24)]"
+        style={{ background }}
+      >
+        {children}
+      </span>
+      <span className="max-w-full text-[10px] font-semibold leading-4 text-white/85">
+        {label}
+      </span>
+    </button>
+  );
+}
+
+function ChispaMobileShareSheet({
+  open,
+  copied,
+  onClose,
+  onShare,
+}: {
+  open: boolean;
+  copied: boolean;
+  onClose: () => void;
+  onShare: (destination: ChispaShareDestination) => void;
+}) {
+  return (
+    <AnimatePresence>
+      {open && (
+        <motion.div
+          key="chispa-mobile-share-backdrop"
+          className="fixed inset-0 z-[13000] flex items-end justify-center bg-black/65 backdrop-blur-[2px] sm:hidden"
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+          transition={{ duration: 0.18 }}
+          onClick={onClose}
+        >
+          <motion.section
+            role="dialog"
+            aria-modal="true"
+            aria-label="Compartir Chispa"
+            initial={{ y: "100%" }}
+            animate={{ y: 0 }}
+            exit={{ y: "100%" }}
+            transition={{ type: "spring", stiffness: 360, damping: 34 }}
+            className="w-full max-h-[78dvh] overflow-y-auto rounded-t-[26px] border-t border-white/10 bg-[#202020] pb-[max(22px,env(safe-area-inset-bottom))] text-white shadow-[0_-18px_60px_rgba(0,0,0,.5)]"
+            onClick={(event) => event.stopPropagation()}
+          >
+            <div className="px-5 pt-3">
+              <div className="mx-auto h-1 w-10 rounded-full bg-white/25" />
+              <div className="mt-4 flex items-center justify-between">
+                <h2 className="text-[16px] font-bold tracking-tight">Compartir</h2>
+                <button
+                  type="button"
+                  onClick={onClose}
+                  aria-label="Cerrar compartir"
+                  className="grid size-9 place-items-center rounded-full bg-white/[.08] text-white/75 transition active:scale-90"
+                >
+                  <X className="size-[18px]" />
+                </button>
+              </div>
+              <p className="mt-1 text-[11px] font-medium text-white/45">Enviar esta Chispa</p>
+            </div>
+
+            <div className="mt-4 border-t border-white/[.08] pt-5">
+              <div className="grid grid-cols-4 gap-x-2 gap-y-5 px-4">
+                <ChispaMobileShareOption
+                  label={copied ? "Enlace copiado" : "Copiar vínculo"}
+                  background="#353535"
+                  onClick={() => onShare("copy")}
+                >
+                  {copied ? <Check className="size-6" strokeWidth={2.4} /> : <Link2 className="size-6" strokeWidth={2} />}
+                </ChispaMobileShareOption>
+
+                <ChispaMobileShareOption label="WhatsApp" background="#25D366" onClick={() => onShare("whatsapp")}>
+                  <svg viewBox="0 0 24 24" className="size-7 fill-white" aria-hidden="true">
+                    <path d="M20.52 3.48A11.86 11.86 0 0 0 1.83 17.7L.2 23.65l6.1-1.6a11.86 11.86 0 0 0 14.22-18.57ZM12 21.4a9.37 9.37 0 0 1-4.78-1.3l-.34-.2-3.62.95.97-3.53-.22-.36A9.4 9.4 0 1 1 12 21.4Zm5.16-7.04c-.28-.14-1.66-.82-1.92-.91-.26-.1-.45-.14-.64.14-.19.28-.73.91-.9 1.1-.16.19-.33.21-.61.07-.28-.14-1.18-.43-2.25-1.37-.83-.74-1.39-1.66-1.55-1.94-.16-.28-.02-.43.12-.57.13-.12.28-.33.42-.49.14-.16.18-.28.28-.47.09-.19.05-.35-.02-.49-.07-.14-.64-1.54-.88-2.1-.23-.55-.46-.48-.64-.49h-.55c-.19 0-.49.07-.75.35-.26.28-.98.96-.98 2.35s1 2.73 1.14 2.92c.14.19 1.97 3.01 4.77 4.22.67.29 1.2.47 1.61.6.68.22 1.3.19 1.79.11.55-.08 1.66-.68 1.89-1.34.24-.66.24-1.22.17-1.34-.07-.12-.26-.19-.54-.33Z"/>
+                  </svg>
+                </ChispaMobileShareOption>
+
+                <ChispaMobileShareOption label="Instagram" background="#171717" onClick={() => onShare("instagram")}>
+                  <svg viewBox="0 0 24 24" className="size-7 fill-none stroke-white" strokeWidth="1.8" aria-hidden="true">
+                    <rect x="3" y="3" width="18" height="18" rx="5"/>
+                    <circle cx="12" cy="12" r="4"/>
+                    <circle cx="17.5" cy="6.5" r="1" fill="white" stroke="none"/>
+                  </svg>
+                </ChispaMobileShareOption>
+
+                <ChispaMobileShareOption label="TikTok" background="#090909" onClick={() => onShare("tiktok")}>
+                  <svg viewBox="0 0 24 24" className="size-7 fill-white" aria-hidden="true">
+                    <path d="M19.59 6.69a4.83 4.83 0 0 1-3.77-4.25V2h-3.56v13.67a2.9 2.9 0 1 1-2.9-2.9c.3 0 .59.05.86.13V9.27a6.5 6.5 0 1 0 5.6 6.4V8.72a8.35 8.35 0 0 0 4.88 1.57V6.75c-.38 0-.75-.02-1.11-.06Z"/>
+                  </svg>
+                </ChispaMobileShareOption>
+
+                <ChispaMobileShareOption label="Telegram" background="#229ED9" onClick={() => onShare("telegram")}>
+                  <svg viewBox="0 0 24 24" className="size-7 fill-white" aria-hidden="true">
+                    <path d="M21.7 4.3 18.4 20c-.25 1.12-.9 1.4-1.83.87l-5.05-3.72-2.44 2.35c-.27.27-.5.5-1.02.5l.36-5.14 9.35-8.45c.41-.36-.09-.56-.64-.2L5.58 13.55.6 12c-1.08-.34-1.1-1.08.23-1.6L20.3 2.85c.9-.33 1.69.22 1.4 1.45Z"/>
+                  </svg>
+                </ChispaMobileShareOption>
+
+                <ChispaMobileShareOption label="Facebook" background="#1877F2" onClick={() => onShare("facebook")}>
+                  <span className="pt-2 text-[34px] font-black leading-[42px] text-white">f</span>
+                </ChispaMobileShareOption>
+
+                <ChispaMobileShareOption label="X" background="#050505" onClick={() => onShare("x")}>
+                  <span className="text-[24px] font-medium leading-none text-white">𝕏</span>
+                </ChispaMobileShareOption>
+              </div>
+            </div>
+          </motion.section>
+        </motion.div>
+      )}
+    </AnimatePresence>
   );
 }
 
@@ -562,6 +698,7 @@ export default function ChispasFeed({
   const commentsDragControls = useDragControls();
   const [shareCopied, setShareCopied] = useState(false);
   const [shareFeedback, setShareFeedback] = useState("¡Enlace copiado!");
+  const [mobileShareItemId, setMobileShareItemId] = useState<string | null>(null);
   const [manualCopyUrl, setManualCopyUrl] = useState<string | null>(null);
   const manualCopyInputRef = useRef<HTMLInputElement>(null);
   const [shareOpenId, setShareOpenId] = useState<string | null>(null);
@@ -576,10 +713,21 @@ export default function ChispasFeed({
     () => new Map(orderedItems.map((item) => [item.id, { likes: item.likes, reaction: item.reaction }])),
   );
   const engagementRef = useRef(engagement);
+  const persistedReactionRef = useRef<Map<string, Reaction>>(
+    new Map(orderedItems.map((item) => [item.id, item.reaction])),
+  );
   const reactionRevisionRef = useRef<Map<string, number>>(new Map());
   const [savedIds, setSavedIds] = useState<Set<string>>(
     () => new Set(orderedItems.filter((item) => item.saved).map((item) => item.id)),
   );
+  const savedIdsRef = useRef<Set<string>>(
+    new Set(orderedItems.filter((item) => item.saved).map((item) => item.id)),
+  );
+  const persistedSavedIdsRef = useRef<Set<string>>(
+    new Set(orderedItems.filter((item) => item.saved).map((item) => item.id)),
+  );
+  const saveRevisionRef = useRef<Map<string, number>>(new Map());
+  const saveQueueRef = useRef<Map<string, Promise<void>>>(new Map());
   const [followingIds, setFollowingIds] = useState<Set<string>>(
     () => new Set(orderedItems.filter((item) => item.following).map((item) => item.ownerId)),
   );
@@ -674,6 +822,7 @@ export default function ChispasFeed({
           : null;
 
         if ((reactionRevisionRef.current.get(activeContentId) ?? 0) === reactionRevisionAtRequest) {
+          persistedReactionRef.current.set(activeContentId, reaction);
           const next = new Map(engagementRef.current);
           next.set(activeContentId, { likes, reaction });
           engagementRef.current = next;
@@ -853,7 +1002,10 @@ export default function ChispasFeed({
       });
       const nextEngagement = new Map(engagementRef.current);
       nextItems.forEach((item) => {
-        if (!nextEngagement.has(item.id)) nextEngagement.set(item.id, { likes: item.likes, reaction: item.reaction });
+        if (!nextEngagement.has(item.id)) {
+          nextEngagement.set(item.id, { likes: item.likes, reaction: item.reaction });
+          persistedReactionRef.current.set(item.id, item.reaction);
+        }
       });
       engagementRef.current = nextEngagement;
       setEngagement(nextEngagement);
@@ -862,11 +1014,17 @@ export default function ChispasFeed({
         nextItems.forEach((item) => next.set(item.id, item.views));
         return next;
       });
-      setSavedIds((current) => {
-        const next = new Set(current);
-        nextItems.forEach((item) => { if (item.saved) next.add(item.id); });
-        return next;
+      const nextSavedIds = new Set(savedIdsRef.current);
+      const nextPersistedSavedIds = new Set(persistedSavedIdsRef.current);
+      nextItems.forEach((item) => {
+        if (item.saved) {
+          nextSavedIds.add(item.id);
+          nextPersistedSavedIds.add(item.id);
+        }
       });
+      savedIdsRef.current = nextSavedIds;
+      persistedSavedIdsRef.current = nextPersistedSavedIds;
+      setSavedIds(nextSavedIds);
       setFollowingIds((current) => {
         const next = new Set(current);
         nextItems.forEach((item) => { if (item.following) next.add(item.ownerId); });
@@ -1106,6 +1264,7 @@ export default function ChispasFeed({
         setPaused(false);
         setCommentsOpen(false);
         setShareOpenId(null);
+        setMobileShareItemId(null);
         setError("");
       }
     }, { root, threshold: [0.45, 0.65, 0.82] });
@@ -1136,6 +1295,10 @@ export default function ChispasFeed({
         if (event.key === "Escape") setCommentsOpen(false);
         return;
       }
+      if (mobileShareItemId) {
+        if (event.key === "Escape") setMobileShareItemId(null);
+        return;
+      }
       if (event.key === "Escape" && shareOpenId) {
         setShareOpenId(null);
         return;
@@ -1155,12 +1318,14 @@ export default function ChispasFeed({
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [commentsOpen, goTo, shareOpenId]);
+  }, [commentsOpen, goTo, mobileShareItemId, shareOpenId]);
 
   const updateReaction = async (item: ChispaFeedItem) => {
-    // Read and update a synchronous snapshot before React schedules its render.
-    // This keeps rapid clicks deterministic even when several arrive in one frame.
     const previous = engagementRef.current.get(item.id) ?? { likes: item.likes, reaction: item.reaction };
+    if (!persistedReactionRef.current.has(item.id)) {
+      persistedReactionRef.current.set(item.id, previous.reaction);
+    }
+
     const target: Reaction = previous.reaction === "like" ? null : "like";
     const nextLikes = Math.max(0, previous.likes + (target === "like" ? 1 : 0) - (previous.reaction === "like" ? 1 : 0));
     const optimistic = new Map(engagementRef.current);
@@ -1169,69 +1334,130 @@ export default function ChispasFeed({
     setEngagement(optimistic);
     setError("");
 
-    const revision = (reactionRevisionRef.current.get(item.id) ?? 0) + 1;
-    reactionRevisionRef.current.set(item.id, revision);
+    reactionRevisionRef.current.set(item.id, (reactionRevisionRef.current.get(item.id) ?? 0) + 1);
 
-    const queue = actionQueueRef.current.get(item.id) ?? Promise.resolve();
-    const nextQueue = queue.catch(() => undefined).then(async () => {
+    const runningQueue = actionQueueRef.current.get(item.id);
+    if (runningQueue) {
+      await runningQueue;
+      return;
+    }
+
+    let lastAttemptRevision = reactionRevisionRef.current.get(item.id) ?? 0;
+    const nextQueue = (async () => {
       const { data: session, error: sessionError } = await supabase.auth.getSession();
       const userId = session.session?.user.id;
       if (sessionError || !userId) throw new Error("Inicia sesión para dar Me gusta.");
-      if (target === null) {
-        const { error: deleteError } = await supabase.from("creator_content_reactions")
-          .delete().eq("content_id", item.id).eq("user_id", userId);
-        if (deleteError) throw deleteError;
-      } else {
-        const { error: writeError } = await supabase.from("creator_content_reactions").upsert({
-          content_id: item.id,
-          user_id: userId,
-          reaction: target,
-          updated_at: new Date().toISOString(),
-        }, { onConflict: "content_id,user_id" });
-        if (writeError) throw writeError;
+
+      while (true) {
+        lastAttemptRevision = reactionRevisionRef.current.get(item.id) ?? 0;
+        const desiredReaction = engagementRef.current.get(item.id)?.reaction ?? null;
+        const persistedReaction = persistedReactionRef.current.get(item.id) ?? null;
+
+        if (desiredReaction !== persistedReaction) {
+          if (desiredReaction === null) {
+            const { error: deleteError } = await supabase.from("creator_content_reactions")
+              .delete().eq("content_id", item.id).eq("user_id", userId);
+            if (deleteError) {
+              if ((reactionRevisionRef.current.get(item.id) ?? 0) !== lastAttemptRevision) continue;
+              throw deleteError;
+            }
+          } else {
+            const { error: writeError } = await supabase.from("creator_content_reactions").upsert({
+              content_id: item.id,
+              user_id: userId,
+              reaction: desiredReaction,
+              updated_at: new Date().toISOString(),
+            }, { onConflict: "content_id,user_id" });
+            if (writeError) {
+              if ((reactionRevisionRef.current.get(item.id) ?? 0) !== lastAttemptRevision) continue;
+              throw writeError;
+            }
+          }
+          persistedReactionRef.current.set(item.id, desiredReaction);
+        }
+
+        if ((reactionRevisionRef.current.get(item.id) ?? 0) === lastAttemptRevision) break;
       }
-    }).catch((writeError) => {
-      // Never let an older request roll back a newer click.
-      if ((reactionRevisionRef.current.get(item.id) ?? 0) !== revision) return;
+    })().catch((writeError) => {
+      const stableReaction = persistedReactionRef.current.get(item.id) ?? null;
+      const current = engagementRef.current.get(item.id) ?? previous;
+      const restoredLikes = Math.max(
+        0,
+        current.likes + (stableReaction === "like" ? 1 : 0) - (current.reaction === "like" ? 1 : 0),
+      );
       const restored = new Map(engagementRef.current);
-      restored.set(item.id, previous);
+      restored.set(item.id, { likes: restoredLikes, reaction: stableReaction });
       engagementRef.current = restored;
       setEngagement(restored);
       setError(writeError instanceof Error ? writeError.message : "No se pudo guardar el Me gusta.");
     }).finally(() => {
       if (actionQueueRef.current.get(item.id) === nextQueue) actionQueueRef.current.delete(item.id);
     });
+
     actionQueueRef.current.set(item.id, nextQueue);
     await nextQueue;
   };
 
 
   const toggleSave = async (item: ChispaFeedItem) => {
-    const hadSaved = savedIds.has(item.id);
-    setSavedIds((current) => {
-      const next = new Set(current);
-      if (hadSaved) next.delete(item.id);
-      else next.add(item.id);
-      return next;
-    });
+    const wasSaved = savedIdsRef.current.has(item.id);
+    const nextSaved = new Set(savedIdsRef.current);
+    if (wasSaved) nextSaved.delete(item.id);
+    else nextSaved.add(item.id);
+    savedIdsRef.current = nextSaved;
+    setSavedIds(nextSaved);
     setError("");
-    try {
+
+    saveRevisionRef.current.set(item.id, (saveRevisionRef.current.get(item.id) ?? 0) + 1);
+
+    const runningQueue = saveQueueRef.current.get(item.id);
+    if (runningQueue) {
+      await runningQueue;
+      return;
+    }
+
+    let lastAttemptRevision = saveRevisionRef.current.get(item.id) ?? 0;
+    const nextQueue = (async () => {
       const { data: session, error: authError } = await supabase.auth.getSession();
       const userId = session.session?.user.id;
       if (authError || !userId) throw new Error("Inicia sesión para guardar videos.");
-      const result = hadSaved
-        ? await supabase.from("creator_short_video_saves").delete().eq("content_id", item.id).eq("user_id", userId)
-        : await supabase.from("creator_short_video_saves").insert({ content_id: item.id, user_id: userId });
-      if (result.error) throw result.error;
-    } catch (saveError) {
-      setSavedIds((current) => {
-        const next = new Set(current);
-        if (hadSaved) next.add(item.id);
-        else next.delete(item.id);
-        return next;
-      });
+
+      while (true) {
+        lastAttemptRevision = saveRevisionRef.current.get(item.id) ?? 0;
+        const shouldBeSaved = savedIdsRef.current.has(item.id);
+        const isPersisted = persistedSavedIdsRef.current.has(item.id);
+
+        if (shouldBeSaved !== isPersisted) {
+          const result = shouldBeSaved
+            ? await supabase.from("creator_short_video_saves").insert({ content_id: item.id, user_id: userId })
+            : await supabase.from("creator_short_video_saves").delete().eq("content_id", item.id).eq("user_id", userId);
+
+          if (result.error) {
+            if ((saveRevisionRef.current.get(item.id) ?? 0) !== lastAttemptRevision) continue;
+            throw result.error;
+          }
+
+          const nextPersisted = new Set(persistedSavedIdsRef.current);
+          if (shouldBeSaved) nextPersisted.add(item.id);
+          else nextPersisted.delete(item.id);
+          persistedSavedIdsRef.current = nextPersisted;
+        }
+
+        if ((saveRevisionRef.current.get(item.id) ?? 0) === lastAttemptRevision) break;
+      }
+    })().catch((saveError) => {
+      const restored = new Set(savedIdsRef.current);
+      if (persistedSavedIdsRef.current.has(item.id)) restored.add(item.id);
+      else restored.delete(item.id);
+      savedIdsRef.current = restored;
+      setSavedIds(restored);
       setError(saveError instanceof Error ? saveError.message : "No se pudo guardar el video.");
-    }
+    }).finally(() => {
+      if (saveQueueRef.current.get(item.id) === nextQueue) saveQueueRef.current.delete(item.id);
+    });
+
+    saveQueueRef.current.set(item.id, nextQueue);
+    await nextQueue;
   };
 
   const toggleFollow = async (item: ChispaFeedItem) => {
@@ -1336,25 +1562,9 @@ export default function ChispasFeed({
     }
   };
 
-  const shareNativeItem = (item: ChispaFeedItem) => {
-    const url = window.location.origin + "/chispas?video=" + encodeURIComponent(item.id) + "&returnTo=" + encodeURIComponent(returnTo);
-    const title = item.title?.trim() || "Chispa en PeakScore";
-    const text = title + " — Mira esta Chispa en PeakScore.";
-
-    if (typeof navigator.share !== "function") {
-      setShareOpenId(item.id);
-      return;
-    }
-
-    void navigator.share({ title, text, url }).catch((shareError: unknown) => {
-      if (shareError instanceof DOMException && shareError.name === "AbortError") return;
-      setShareOpenId(item.id);
-    });
-  };
-
   const shareItem = async (
     item: ChispaFeedItem,
-    destination: "whatsapp" | "tiktok" | "instagram" | "copy",
+    destination: ChispaShareDestination,
   ) => {
     const url = window.location.origin + "/chispas?video=" + encodeURIComponent(item.id) + "&returnTo=" + encodeURIComponent(returnTo);
     const shareText = item.title ? item.title + " — Mira esta Chispa en PeakScore." : "Mira esta Chispa en PeakScore.";
@@ -1365,19 +1575,42 @@ export default function ChispasFeed({
     if (destination === "copy") {
       await copyShareLink(url);
       setShareOpenId(null);
+      setMobileShareItemId(null);
       return;
     }
 
     if (destination === "whatsapp") {
       window.open("https://wa.me/?text=" + encodeURIComponent(sharePayload), "_blank", "noopener,noreferrer");
       setShareOpenId(null);
+      setMobileShareItemId(null);
+      return;
+    }
+
+    if (destination === "telegram") {
+      const telegramUrl = "https://t.me/share/url?url=" + encodeURIComponent(url) + "&text=" + encodeURIComponent(shareText);
+      window.open(telegramUrl, "_blank", "noopener,noreferrer");
+      setShareOpenId(null);
+      setMobileShareItemId(null);
+      return;
+    }
+
+    if (destination === "facebook") {
+      window.open("https://www.facebook.com/sharer/sharer.php?u=" + encodeURIComponent(url), "_blank", "noopener,noreferrer");
+      setShareOpenId(null);
+      setMobileShareItemId(null);
+      return;
+    }
+
+    if (destination === "x") {
+      window.open("https://twitter.com/intent/tweet?text=" + encodeURIComponent(shareText) + "&url=" + encodeURIComponent(url), "_blank", "noopener,noreferrer");
+      setShareOpenId(null);
+      setMobileShareItemId(null);
       return;
     }
 
     // Instagram and TikTok do not expose a supported web URL that accepts a
-    // prefilled arbitrary Chispa link. Open the chosen service synchronously
-    // from the click (before awaiting clipboard permission), then let the user
-    // paste the copied link wherever that platform allows sharing.
+    // prefilled arbitrary Chispa link. Open the chosen service from the click,
+    // then copy the link so the user can paste it in that platform.
     const isInstagram = destination === "instagram";
     const platformName = isInstagram ? "Instagram" : "TikTok";
     const target = isInstagram ? "https://www.instagram.com/" : "https://www.tiktok.com/";
@@ -1389,6 +1622,7 @@ export default function ChispasFeed({
       window.setTimeout(() => setShareCopied(false), 2600);
     }
     setShareOpenId(null);
+    setMobileShareItemId(null);
   };
 
   if (!orderedItems.length) {
@@ -1531,7 +1765,15 @@ export default function ChispasFeed({
                   <div className="absolute right-3 top-3 z-10">
                     <ChispaSoundSwitch muted={muted} onChange={() => setMuted((value) => !value)} />
                   </div>
-                  <button type="button" onClick={() => setPaused((value) => !value)} aria-label={paused ? "Reproducir" : "Pausar"} className="absolute left-3 top-3 z-10 inline-flex size-9 items-center justify-center rounded-full bg-black/45 text-white/85 backdrop-blur hover:bg-black/70">
+                  <Link
+                    href={returnTo}
+                    aria-label="Salir de Chispas y volver"
+                    title="Volver"
+                    className="absolute left-3 top-3 z-10 grid size-10 place-items-center rounded-full bg-black/55 text-white/90 shadow-lg backdrop-blur transition active:scale-90 sm:hidden"
+                  >
+                    <ArrowLeft className="size-[21px]" strokeWidth={2.4} />
+                  </Link>
+                  <button type="button" onClick={() => setPaused((value) => !value)} aria-label={paused ? "Reproducir" : "Pausar"} className="absolute left-3 top-3 z-10 hidden size-9 items-center justify-center rounded-full bg-black/45 text-white/85 backdrop-blur hover:bg-black/70 sm:inline-flex">
                     {paused ? <Play className="size-4 fill-white"/> : <Pause className="size-4"/>}
                   </button>
                 </div>
@@ -1568,8 +1810,11 @@ export default function ChispasFeed({
                     open={shareOpenId === item.id}
                     copied={shareCopied}
                     onToggle={() => {
-                      if (window.matchMedia("(pointer: coarse)").matches) {
-                        shareNativeItem(item);
+                      const mobileShare = window.matchMedia("(max-width: 639px), (pointer: coarse) and (max-width: 820px)").matches;
+                      if (mobileShare) {
+                        setShareOpenId(null);
+                        setShareCopied(false);
+                        setMobileShareItemId((current) => current === item.id ? null : item.id);
                         return;
                       }
                       setShareOpenId((current) => current === item.id ? null : item.id);
@@ -1593,6 +1838,20 @@ export default function ChispasFeed({
         <button type="button" aria-label="Video anterior" onClick={() => goTo(activeIndex - 1)} disabled={activeIndex === 0} className="pointer-events-auto grid size-10 place-items-center rounded-full bg-black/55 text-white backdrop-blur transition hover:bg-black/85 disabled:opacity-25"><ArrowUp className="size-5"/></button>
         <button type="button" aria-label="Siguiente video" onClick={() => goTo(activeIndex + 1)} disabled={activeIndex >= orderedItems.length - 1} className="pointer-events-auto grid size-10 place-items-center rounded-full bg-black/55 text-white backdrop-blur transition hover:bg-black/85 disabled:opacity-25"><ArrowDown className="size-5"/></button>
       </div>
+
+      {(() => {
+        const sharedItem = mobileShareItemId ? orderedItems.find((item) => item.id === mobileShareItemId) : null;
+        return (
+          <ChispaMobileShareSheet
+            open={Boolean(sharedItem)}
+            copied={shareCopied}
+            onClose={() => setMobileShareItemId(null)}
+            onShare={(destination) => {
+              if (sharedItem) void shareItem(sharedItem, destination);
+            }}
+          />
+        );
+      })()}
 
       {shareCopied && <div role="status" aria-live="polite" className="absolute bottom-3 left-1/2 z-40 -translate-x-1/2 rounded-full border border-white/15 bg-[#171717]/95 px-4 py-2 text-xs font-semibold text-white shadow-xl">{shareFeedback}</div>}
       {error && <div role="alert" className="absolute bottom-3 left-1/2 z-40 -translate-x-1/2 rounded-full border border-red-300/20 bg-black/85 px-4 py-2 text-xs text-red-100">{error}</div>}

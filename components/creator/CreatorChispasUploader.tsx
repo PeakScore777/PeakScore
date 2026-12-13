@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from "react";
 import Image from "next/image";
 import * as tus from "tus-js-client";
-import { ArrowLeft, Bookmark, ChevronDown, Heart, ImagePlus, LoaderCircle, MessageCircle, Plus, Share2, Upload, X } from "lucide-react";
+import { ArrowLeft, Bookmark, ChevronDown, Heart, LoaderCircle, MessageCircle, Plus, Share2, Upload, Volume2, VolumeX, X } from "lucide-react";
 import CreatorUploadProgress from "./CreatorUploadProgress";
 import { supabase } from "@/lib/supabase/browser";
 import {
@@ -168,6 +168,7 @@ export default function CreatorChispasUploader({ onCreated, variant = "studio", 
   const [mobileStep, setMobileStep] = useState<"select" | "details">("select");
   const [file, setFile] = useState<File | null>(null);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
+  const [previewMuted, setPreviewMuted] = useState(true);
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
   const [subject, setSubject] = useState<(typeof SUBJECTS)[number]>(SUBJECTS[0]);
@@ -232,6 +233,7 @@ export default function CreatorChispasUploader({ onCreated, variant = "studio", 
     if (previewUrlRef.current) URL.revokeObjectURL(previewUrlRef.current);
     previewUrlRef.current = null;
     setPreviewUrl(null);
+    setPreviewMuted(true);
     if (posterPreviewUrlRef.current) URL.revokeObjectURL(posterPreviewUrlRef.current);
     posterPreviewUrlRef.current = null;
     setPosterPreviewUrl(null);
@@ -263,6 +265,7 @@ export default function CreatorChispasUploader({ onCreated, variant = "studio", 
     setPreparingFile(true);
     setFile(null);
     setPreviewUrl(null);
+    setPreviewMuted(true);
     if (previewUrlRef.current) URL.revokeObjectURL(previewUrlRef.current);
     previewUrlRef.current = null;
     setPosterFile(null);
@@ -574,7 +577,7 @@ export default function CreatorChispasUploader({ onCreated, variant = "studio", 
               </button>
               <div className="min-w-0 flex-1">
                 <h2 id="creator-chispa-mobile-title" className="truncate text-[18px] font-extrabold tracking-[-.03em]">Crear Chispa</h2>
-                {mobileStep === "details" && <p className="mt-0.5 text-[11px] text-white/50">Añade el título y configura tu Chispa</p>}
+                
               </div>
               <span className="rounded-full border border-white/15 px-3 py-1 text-[11px] font-bold tabular-nums text-white/65">{mobileStep === "select" ? "1 / 2" : "2 / 2"}</span>
             </header>
@@ -587,12 +590,63 @@ export default function CreatorChispasUploader({ onCreated, variant = "studio", 
                 <section className="flex min-h-0 flex-1 flex-col items-center justify-center overflow-y-auto px-6 py-7 text-center">
                   {previewUrl ? (
                     <div className="w-full max-w-[270px]">
-                      <div className="relative mx-auto aspect-[9/16] max-h-[min(54dvh,500px)] overflow-hidden rounded-[22px] border border-white/15 bg-black shadow-[0_18px_55px_rgba(0,0,0,.45)]">
-                        <video src={previewUrl} controls playsInline preload="metadata" className="size-full object-contain" />
+                      <div className="relative mx-auto aspect-[9/16] max-h-[min(56dvh,540px)] w-full overflow-hidden rounded-[24px] border border-white/15 bg-black shadow-[0_18px_55px_rgba(0,0,0,.45)]">
+                        <video
+                          src={previewUrl}
+                          muted={previewMuted}
+                          autoPlay
+                          loop
+                          playsInline
+                          preload="metadata"
+                          className="absolute inset-0 size-full object-cover"
+                        />
+                        <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/90 via-black/10 to-black/10" />
+
+                        <button
+                          type="button"
+                          onClick={() => setPreviewMuted((value) => !value)}
+                          aria-label={previewMuted ? "Activar sonido de la vista previa" : "Silenciar vista previa"}
+                          className="absolute right-3 top-3 z-30 grid size-9 place-items-center rounded-full bg-black/55 text-white shadow-lg backdrop-blur transition active:scale-90"
+                        >
+                          {previewMuted ? <VolumeX className="size-[18px]" /> : <Volume2 className="size-[18px]" />}
+                        </button>
+
+                        <div aria-hidden="true" className="pointer-events-none absolute bottom-[76px] right-2 z-20 flex flex-col items-center gap-3.5 text-white drop-shadow-[0_1px_4px_rgba(0,0,0,.85)]">
+                          <div className="flex flex-col items-center gap-0.5">
+                            <Heart className="size-[25px]" />
+                            <span className="text-[10px] font-extrabold">0</span>
+                          </div>
+                          <div className="flex flex-col items-center gap-0.5">
+                            <MessageCircle className="size-[24px]" />
+                            <span className="text-[10px] font-extrabold">0</span>
+                          </div>
+                          <Bookmark className="size-[23px]" />
+                          <Share2 className="size-[23px]" />
+                        </div>
+
+                        <div className="pointer-events-none absolute bottom-5 left-3 right-[58px] z-20 text-left text-white drop-shadow-[0_1px_5px_rgba(0,0,0,.9)]">
+                          <div className="mb-2.5 flex items-center gap-2">
+                            <span className="grid size-8 shrink-0 place-items-center rounded-full border border-white/45 bg-black/35 text-[12px] font-black">T</span>
+                            <span className="min-w-0">
+                              <span className="block truncate text-[11px] font-extrabold">Tu perfil</span>
+                              <span className="block truncate text-[9px] font-medium text-white/75">@tuusuario</span>
+                            </span>
+                          </div>
+                          <p className="line-clamp-2 text-[12px] font-extrabold leading-4">{title.trim() || "Tu título aparecerá aquí"}</p>
+                          <p className="mt-1 line-clamp-2 text-[10px] leading-4 text-white/90">{description.trim() || "Tu descripción aparecerá aquí"}</p>
+                        </div>
+
+                        <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 bottom-0 z-20 h-[2px] bg-white/25">
+                          <div className="h-full w-[18%] bg-white/90" />
+                        </div>
                       </div>
-                      <p className="mt-4 truncate text-sm font-semibold text-white">{file?.name}</p>
-                      <button type="button" onClick={() => fileInputRef.current?.click()} disabled={preparingFile || busy || draftCreated} className="mt-3 inline-flex h-10 items-center justify-center gap-2 rounded-full border border-white/20 px-5 text-xs font-semibold text-white/80 transition hover:bg-white/[.07] disabled:opacity-40">
-                        <ImagePlus className="size-4" /> Cambiar video
+                      <button
+                        type="button"
+                        onClick={() => fileInputRef.current?.click()}
+                        disabled={preparingFile || busy || draftCreated}
+                        className="mt-3 inline-flex h-10 w-full items-center justify-center rounded-full border border-white/20 px-5 text-xs font-semibold text-white/85 transition hover:bg-white/[.07] disabled:opacity-40"
+                      >
+                        Cambiar video
                       </button>
                     </div>
                   ) : (
@@ -605,7 +659,7 @@ export default function CreatorChispasUploader({ onCreated, variant = "studio", 
                     </div>
                   )}
                   {preparingFile && previewUrl && <p className="mt-3 text-xs text-white/55">Preparando video y portada...</p>}
-                  {error && <p role="alert" aria-live="polite" className="mt-5 max-w-[340px] rounded-xl border border-red-300/15 bg-red-950/30 px-4 py-3 text-xs leading-5 text-red-100/90">{error}</p>}
+                  {error && <p role="alert" aria-live="polite" className="mt-4 max-w-[340px] text-[11px] leading-5 text-[#d6a3a3]">{error}</p>}
                 </section>
               ) : (
                 <div className="creator-chispas-scroll min-h-0 flex-1 space-y-5 overflow-y-auto overscroll-contain px-4 py-5 pb-7 [scrollbar-color:#777_transparent] [scrollbar-width:thin] [&::-webkit-scrollbar]:w-1.5 [&::-webkit-scrollbar-track]:bg-transparent [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-[#666]">
@@ -613,7 +667,7 @@ export default function CreatorChispasUploader({ onCreated, variant = "studio", 
                     <div className="min-w-0 space-y-4">
                       <label className="block text-xs font-semibold text-white/80">
                         Título
-                        <input autoFocus value={title} disabled={draftCreated} onChange={(event) => setTitle(event.target.value.slice(0,100))} maxLength={100} placeholder="Ponle un título a tu Short" className="mt-2 h-12 w-full rounded-xl border border-white/12 bg-[#151515] px-3.5 text-sm font-medium text-white outline-none transition placeholder:text-white/30 focus:border-white/45 focus:bg-[#191919]"/>
+                        <input autoFocus value={title} disabled={draftCreated} onChange={(event) => setTitle(event.target.value.slice(0,100))} maxLength={100} placeholder="Ponle un título a tu Chispa" className="mt-2 h-12 w-full rounded-xl border border-white/12 bg-[#151515] px-3.5 text-sm font-medium text-white outline-none transition placeholder:text-white/30 focus:border-white/45 focus:bg-[#191919]"/>
                       </label>
                       <label className="block text-xs font-semibold text-white/80">
                         <span className="flex items-center justify-between gap-3"><span>Descripción</span><span className="text-[10px] font-medium tabular-nums text-white/40">{description.length}/250</span></span>
@@ -634,11 +688,11 @@ export default function CreatorChispasUploader({ onCreated, variant = "studio", 
 
                     <aside className="flex items-start gap-3 sm:block">
                       <div className="relative h-[150px] w-[84px] shrink-0 overflow-hidden rounded-xl border border-white/15 bg-[#151515] shadow-[0_12px_28px_rgba(0,0,0,.3)]">
-                        {posterPreviewUrl ? <img src={posterPreviewUrl} alt="Portada de tu Short" className="size-full object-cover"/> : previewUrl ? <video src={previewUrl} muted playsInline preload="metadata" className="size-full object-cover"/> : null}
+                        {posterPreviewUrl ? <img src={posterPreviewUrl} alt="Miniatura de tu Chispa" className="size-full object-cover"/> : previewUrl ? <video src={previewUrl} muted playsInline preload="metadata" className="size-full object-cover"/> : null}
                       </div>
                       <div className="min-w-0 pt-1 sm:pt-0">
                         <p className="text-xs font-semibold text-white/80">Portada</p>
-                        <p className="mt-1 text-[11px] leading-5 text-white/45">Elige el fotograma que representará tu Short.</p>
+                        <p className="mt-1 text-[11px] leading-5 text-white/45">Elige la miniatura que representará tu Chispa.</p>
                         <button type="button" onClick={() => posterInputRef.current?.click()} disabled={!file || !posterPreviewUrl || busy || draftCreated} className="mt-3 inline-flex h-9 items-center justify-center rounded-lg border border-white/15 px-3 text-[11px] font-semibold text-white/80 transition hover:border-white/30 hover:bg-white/[.06] disabled:cursor-not-allowed disabled:opacity-35">Editar portada</button>
                       </div>
                     </aside>
@@ -648,8 +702,8 @@ export default function CreatorChispasUploader({ onCreated, variant = "studio", 
                     <input type="checkbox" checked={rightsConfirmed} onChange={(event) => setRightsConfirmed(event.target.checked)} disabled={busy || draftCreated} className="mt-0.5 size-4 shrink-0 accent-white"/>
                     <span>Confirmo que tengo los derechos o permisos necesarios para todo el video, incluida la música, el audio, las imágenes y los fragmentos de terceros.</span>
                   </label>
-                  <p className="text-[10px] leading-5 text-white/40">Tu Short se publicará como Chispa pública y gratuita. Puedes publicar hasta 2 Chispas al día.</p>
-                  {error && <p role="alert" aria-live="polite" className="rounded-xl border border-red-300/15 bg-red-950/30 px-3.5 py-3 text-xs leading-5 text-red-100/90">{error}</p>}
+                  <p className="text-[10px] leading-5 text-white/40">Tu Chispa se publicará como contenido público y gratuito. Puedes publicar hasta 2 Chispas al día.</p>
+                  {error && <p role="alert" aria-live="polite" className="text-[11px] leading-5 text-[#d6a3a3]">{error}</p>}
                   {busy && <CreatorUploadProgress progress={progress} stage={stage} fileName={file?.name} tone="neutral"/>}
                 </div>
               )}
@@ -660,7 +714,7 @@ export default function CreatorChispasUploader({ onCreated, variant = "studio", 
                 ) : (
                   <>
                     <button type="button" disabled={busy || draftCreated} onClick={() => { setError(""); setMobileStep("select"); }} className="inline-flex min-h-[50px] shrink-0 items-center justify-center rounded-full border border-white/20 px-5 text-xs font-bold text-white/80 transition hover:bg-white/[.06] disabled:opacity-35">Cambiar video</button>
-                    <button type="submit" disabled={busy||preparingFile||!file||!rightsConfirmed||title.trim().length<3||description.trim().length<3} className="inline-flex min-h-[50px] flex-1 items-center justify-center gap-2 rounded-full bg-white px-5 text-sm font-black text-black transition active:scale-[.98] disabled:cursor-not-allowed disabled:opacity-40">{busy?<LoaderCircle className="size-4 animate-spin"/>:<Upload className="size-4"/>}{busy?"Publicando...":draftCreated?"Reintentar subida":"Publicar Short"}</button>
+                    <button type="submit" disabled={busy||preparingFile||!file||!rightsConfirmed||title.trim().length<3||description.trim().length<3} className="inline-flex min-h-[50px] flex-1 items-center justify-center gap-2 rounded-full bg-white px-5 text-sm font-black text-black transition active:scale-[.98] disabled:cursor-not-allowed disabled:opacity-40">{busy?<LoaderCircle className="size-4 animate-spin"/>:<Upload className="size-4"/>}{busy?"Publicando...":draftCreated?"Reintentar subida":"Publicar Chispa"}</button>
                   </>
                 )}
               </footer>

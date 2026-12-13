@@ -6,6 +6,7 @@ import Link from "next/link";
 import Image from "next/image";
 import { supabase } from "@/lib/supabase/browser";
 import CreatorContentActions from "@/components/aprender/CreatorContentActions";
+import CreatorContentComments from "@/components/aprender/CreatorContentComments";
 import { motion, useReducedMotion } from "framer-motion";
 import {
   BookOpen,
@@ -1198,6 +1199,7 @@ export default function PublishedCreatorContent({
   const [mobileDescriptionOpen, setMobileDescriptionOpen] = useState(false);
   const [viewCount, setViewCount] = useState(content.viewCount);
   const [likeCount, setLikeCount] = useState(content.likeCount);
+  const [commentCount, setCommentCount] = useState(content.commentCount);
   const [creatorRatingSummary, setCreatorRatingSummary] = useState({
     average: content.creatorRatingAvg,
     count: content.creatorRatingCount,
@@ -1859,10 +1861,12 @@ export default function PublishedCreatorContent({
                     avatarUrl: content.creatorAvatarUrl || "/avatars/default-user.webp",
                     alt: content.creator_name || "Profesor PeakScore",
                   }}
-                  initialCommentCount={content.commentCount}
+                  initialCommentCount={commentCount}
                   initialSaved={content.initialSaved}
                   commentPreview={content.commentPreview}
                   showComments={content.content_type === "course"}
+                  mobileOnlyComments
+                  onCommentCountChange={setCommentCount}
                   showSave={content.content_type === "course" && content.access_type === "free"}
                   onViewCount={setViewCount}
                   onLikesCount={setLikeCount}
@@ -1871,6 +1875,19 @@ export default function PublishedCreatorContent({
                 <div className="text-xs text-[#777]">Interacciones no disponibles</div>
               )}
             </div>
+
+            {isDesktopViewport && canInteract && content.content_type === "course" && (
+              <section className="mt-8 hidden min-w-0 md:block" aria-label="Comentarios del video">
+                <CreatorContentComments
+                  contentId={content.id}
+                  creatorId={content.creatorId}
+                  initialCount={commentCount}
+                  theme="light"
+                  showSorting
+                  onCountChange={setCommentCount}
+                />
+              </section>
+            )}
 
           </section>
 

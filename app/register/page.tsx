@@ -624,6 +624,14 @@ export default function RegisterPage() {
     const exists = PERSONAS.some((item) => item.id === persona);
     if (!exists) return;
 
+    if (answers.persona !== persona) {
+      setCustomDate("");
+      setCustomMinutes("60");
+      setCustomScore("400");
+      setCustomCareer("");
+      setBuildProgress(0);
+    }
+
     setAnswers((current) => {
       if (current.persona === persona) return current;
       return {

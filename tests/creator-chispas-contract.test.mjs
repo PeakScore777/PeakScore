@@ -466,9 +466,9 @@ test("Chispas usa controles accesibles y modernos y muestra comentarios en un pa
   assert.match(feed, /transition: "transform 420ms cubic-bezier\(0\.22, 1, 0\.36, 1\)"/);
   assert.doesNotMatch(feed, /width: desktopCommentsOpen/);
   assert.match(feed, /opacity: desktopCommentsOpen \? 0 : 1/);
-  assert.match(feed, /lg:grid-cols-\[minmax\(190px,250px\)_minmax\(0,1fr\)_84px\] lg:gap-7/);
-  assert.match(feed, /lg:col-start-2 lg:-translate-x-10/);
-  assert.match(feed, /lg:col-start-3 lg:-translate-x-\[370px\]/);
+  assert.match(feed, /sm:max-w-\[920px\].*lg:grid-cols-\[minmax\(0,250px\)_minmax\(0,495px\)_64px\] lg:gap-5/);
+  assert.match(feed, /lg:col-start-2/);
+  assert.match(feed, /lg:col-start-3/);
   assert.match(feed, /duration: 0\.42, ease: \[0\.22, 1, 0\.36, 1\]/);
   assert.match(feed, /style=\{desktopCommentsLayout \? \{ translate: "0 38px" \} : undefined\}/);
   assert.match(feed, /border-b border-white\/10 px-5 pb-3 lg:border-b-0/);
@@ -869,4 +869,7 @@ test("el título y la descripción de Chispas en escritorio no invaden el reprod
   assert.match(desktopAside, /line-clamp-3 max-w-full break-words/);
   assert.match(desktopAside, /max-h-\[34vh\] max-w-full overflow-y-auto break-words whitespace-pre-wrap/);
   assert.doesNotMatch(desktopAside, /translate-x|translate-y/);
+  assert.match(feed, /sm:max-w-\[920px\]/);
+  assert.match(feed, /lg:grid-cols-\[minmax\(0,250px\)_minmax\(0,495px\)_64px\] lg:gap-5/);
+  assert.doesNotMatch(feed, /lg:-translate-x-10|lg:-translate-x-\[370px\]/);
 });

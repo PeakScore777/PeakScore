@@ -136,7 +136,7 @@ export default function ChispasChannelRail({
             .eq("access_type", "free")
             .eq("visibility", "public")
             .order("published_at", { ascending: false })
-            .limit(mode === "explorer" && mobileInline ? 100 : 12);
+            .limit(mode === "explorer" ? (mobileInline ? 100 : 5) : 12);
           if (mode === "channel" && creatorId) contentQuery = contentQuery.eq("owner_id", creatorId);
           const { data, error } = await contentQuery;
           if (error) throw error;

@@ -1913,7 +1913,6 @@ export default function ChispasFeed({
                         {item.description}
                       </button>
                     )}
-                    </div>
                   </div>
                   <div className="absolute inset-x-0 bottom-0 z-20 h-[2px] bg-white/20">
                     <div

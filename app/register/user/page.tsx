@@ -58,6 +58,18 @@ export default function RegisterPage() {
         setVerificationSeconds(600);
         setResendCooldown(0);
       }
+
+      try {
+        const stored = window.sessionStorage.getItem("peakscore_signup_onboarding");
+        if (stored) {
+          const onboarding = JSON.parse(stored) as { displayName?: unknown };
+          if (typeof onboarding.displayName === "string" && onboarding.displayName.trim()) {
+            setName((current) => current.trim() ? current : onboarding.displayName as string);
+          }
+        }
+      } catch {
+        // El nombre puede escribirse normalmente si no hay datos guardados.
+      }
     });
 
     return () => window.cancelAnimationFrame(frame);
@@ -171,14 +183,37 @@ export default function RegisterPage() {
       return;
     }
 
+    let signupOnboarding: Record<string, unknown> = {};
+    try {
+      const storedOnboarding = window.sessionStorage.getItem("peakscore_signup_onboarding");
+      const parsedOnboarding: unknown = storedOnboarding ? JSON.parse(storedOnboarding) : null;
+      if (parsedOnboarding && typeof parsedOnboarding === "object" && !Array.isArray(parsedOnboarding)) {
+        signupOnboarding = parsedOnboarding as Record<string, unknown>;
+      }
+    } catch {
+      // El registro de cuenta sigue funcionando sin metadatos opcionales.
+    }
+
     const requestedPersona = new URLSearchParams(window.location.search).get("persona");
+    const metadataPersona = signupOnboarding.persona;
     const signupPersona =
       requestedPersona === "student" ||
       requestedPersona === "parent" ||
       requestedPersona === "professor" ||
       requestedPersona === "other"
         ? requestedPersona
-        : "student";
+        : metadataPersona === "student" ||
+            metadataPersona === "parent" ||
+            metadataPersona === "professor" ||
+            metadataPersona === "other"
+          ? metadataPersona
+          : "student";
+
+    signupOnboarding = {
+      ...signupOnboarding,
+      persona: signupPersona,
+      displayName: cleanName,
+    };
 
     setLoading(true);
 
@@ -192,6 +227,7 @@ export default function RegisterPage() {
             full_name: cleanName,
             name: cleanName,
             signup_persona: signupPersona,
+            signup_onboarding: signupOnboarding,
           },
         },
       });

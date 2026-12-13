@@ -2105,7 +2105,7 @@ export default function ChispasFeed({
                 ? { duration: 0.42, ease: [0.22, 1, 0.36, 1] }
                 : { type: "spring", stiffness: 330, damping: 34 }}
               className="flex h-[min(880px,calc(100svh-100px))] w-[min(495px,calc((100svh-100px)*0.5625))] max-w-[calc(100vw-48px)] aspect-[9/16] translate-y-[38px] flex-col overflow-hidden rounded-[22px] border border-white/10 bg-[#202020] text-white shadow-[0_20px_80px_rgba(0,0,0,.5)]"
-              style={{ marginRight: 100 }}
+              style={{ marginRight: 400 }}
             >
               <div className="flex shrink-0 items-start justify-between gap-4 px-5 py-4">
                 <div className="min-w-0">

@@ -1820,7 +1820,7 @@ export default function ChispasFeed({
                 }}
               >
                 <aside
-                  className="hidden h-[70%] min-h-0 w-full min-w-0 max-w-[250px] flex-col justify-center gap-5 pr-2 lg:col-start-1 lg:flex lg:justify-self-end lg:translate-x-[100px] lg:translate-y-[4px]"
+                  className="hidden h-[70%] min-h-0 w-full min-w-0 max-w-[250px] flex-col justify-center gap-5 pr-2 lg:col-start-1 lg:flex lg:justify-self-end lg:translate-x-[50px] lg:translate-y-[100px]"
                   style={{
                     opacity: desktopCommentsOpen ? 0 : 1,
                     pointerEvents: desktopCommentsOpen ? "none" : undefined,

@@ -416,7 +416,7 @@ export default function RegisterPage() {
           ? "¿Qué puntaje quieren alcanzar en el ICFES?"
           : "¿Qué puntaje quieres conseguir?";
       case "targetPreview":
-        return "Tu meta para el Saber 11";
+        return isParent ? "Una ruta que le acerque a sus metas" : "Tu meta para el Saber 11";
       case "concern":
         return isParent
           ? "¿Qué es lo que más te preocupa de la preparación de tu hijo?"
@@ -461,7 +461,7 @@ export default function RegisterPage() {
             : "¿Qué área del ICFES quieres fortalecer primero?";
       case "career":
         return isProfessor
-          ? "¿En qué área del ICFES trabajas principalmente?"
+          ? "¿Qué enseñas?"
           : isParent
             ? "¿Qué carrera le interesa estudiar a tu hijo?"
             : "¿Qué carrera te interesa estudiar?";
@@ -487,7 +487,9 @@ export default function RegisterPage() {
       case "timeTip":
         return "Un plan corto y constante puede ayudarte a mantener el ritmo de preparación.";
       case "targetPreview":
-        return "Tu puntaje objetivo nos ayudará a orientar la práctica y los simulacros. No es una predicción de tu resultado.";
+        return isParent
+          ? "Una preparación constante puede ayudarle a fortalecer sus competencias para el Saber 11."
+          : "Tu puntaje objetivo nos ayudará a orientar la práctica y los simulacros. No es una predicción de tu resultado.";
       case "concern":
         return "Elige lo que más se parece a tu situación actual.";
       case "goal":

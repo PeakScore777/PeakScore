@@ -31,6 +31,8 @@ function isExcludedPath(pathname: string): boolean {
     path === "/" || path === "/orby" || path === "/aprender/juegos"
     || path === "/profesor" || path.startsWith("/profesor/")
     || path === "/creator" || path.startsWith("/creator/")
+    // The dedicated mobile Shorts editor uses the full-screen 9:16 preview.
+    || path === "/crear" || path.startsWith("/crear/")
   ) return true;
   return [
     "/ayuda",

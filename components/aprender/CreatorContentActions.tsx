@@ -136,12 +136,16 @@ export default function CreatorContentActions({
     if (!commentsOpen) return;
     const previousOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
+    // Hide the fixed mobile social navigation while a normal-video comment sheet is open.
+    // Chispas uses its own comments sheet and does not mount this component.
+    document.body.classList.add("ps-mobile-bottom-nav-comments-open");
     const closeOnEscape = (event: KeyboardEvent) => {
       if (event.key === "Escape") setCommentsOpen(false);
     };
     window.addEventListener("keydown", closeOnEscape);
     return () => {
       document.body.style.overflow = previousOverflow;
+      document.body.classList.remove("ps-mobile-bottom-nav-comments-open");
       window.removeEventListener("keydown", closeOnEscape);
     };
   }, [commentsOpen]);

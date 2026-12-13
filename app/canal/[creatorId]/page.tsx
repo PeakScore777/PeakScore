@@ -101,7 +101,7 @@ export default async function PublicCreatorChannelPage({
             />
             <div className="min-w-0 flex-1 pb-1">
               <div className="flex flex-wrap items-center gap-2">
-                <h1 className="max-w-full truncate text-2xl font-black tracking-tight sm:text-3xl">{displayName}</h1>
+                <h1 className="relative top-1 max-w-full truncate text-2xl font-black tracking-tight sm:text-3xl">{displayName}</h1>
                 {isVerified && <VerificationRosette />}
               </div>
               {accountName && <p className="mt-0 text-xs font-semibold text-white/55">@{accountName}</p>}

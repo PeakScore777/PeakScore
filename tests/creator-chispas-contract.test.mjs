@@ -414,6 +414,7 @@ test("el Me gusta de Chispas reproduce la animación Uiverse completa y conserva
   assert.match(globalCss, /animation: ps-chispa-heart-celebrate \.5s ease-out both/);
   assert.match(globalCss, /\.ps-chispa-heart-outline \{[\s\S]*?fill: #ffffff;[\s\S]*?stroke: none;[\s\S]*?stroke-width: 0;/);
   assert.match(globalCss, /\.ps-chispa-heart-filled \{[\s\S]*?fill: var\(--ps-chispa-heart-color\);[\s\S]*?stroke: none;[\s\S]*?stroke-width: 0;/);
+  assert.match(globalCss, /\.ps-chispa-heart-celebrate \{[\s\S]*?top: 50%;[\s\S]*?left: 50%;[\s\S]*?right: auto;[\s\S]*?bottom: auto;[\s\S]*?translate: -50% -50%;/);
   assert.match(globalCss, /\.ps-chispa-heart-filled \{\s*animation: none;\s*display: none;/);
   assert.match(globalCss, /\.ps-chispa-heart-celebrate \{[\s\S]*?animation: none;[\s\S]*?display: none;/);
   assert.match(feed, /aria-label="Salir de Chispas y volver"/);

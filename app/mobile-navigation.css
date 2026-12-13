@@ -226,8 +226,13 @@
   }
 
   body.ps-mobile-bottom-nav-overlay,
-  body.ps-mobile-short-creator-active {
+  body.ps-mobile-short-creator-active,
+  body.ps-mobile-bottom-nav-comments-open {
     padding-bottom: 0;
+  }
+
+  body.ps-mobile-bottom-nav-comments-open .ps-mobile-bottom-navigation {
+    display: none !important;
   }
 
   .ps-mobile-bottom-navigation {

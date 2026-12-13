@@ -74,17 +74,15 @@ export async function GET(request: Request) {
       } = await supabase.auth.getUser();
 
       // These values personalize the account only; they never grant app permissions.
-      if (user) {
-        const metadataUpdate: Record<string, unknown> = {};
-        if (validPersona && !user.user_metadata?.signup_persona) {
-          metadataUpdate.signup_persona = requestedPersona;
-        }
-        if (onboarding && !user.user_metadata?.signup_onboarding) {
-          metadataUpdate.signup_onboarding = onboarding;
-        }
-        if (Object.keys(metadataUpdate).length > 0) {
-          await supabase.auth.updateUser({ data: metadataUpdate });
-        }
+      // The user just completed this onboarding flow, so persist their latest choices
+      // even when the OAuth provider returns an account that already exists.
+      if (user && validPersona) {
+        await supabase.auth.updateUser({
+          data: {
+            signup_persona: requestedPersona,
+            ...(onboarding ? { signup_onboarding: onboarding } : {}),
+          },
+        });
       }
 
       return NextResponse.redirect(nextUrl);

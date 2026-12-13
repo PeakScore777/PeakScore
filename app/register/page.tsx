@@ -141,13 +141,32 @@ const PERSONAS: Array<{
   id: Persona;
   title: string;
   description: string;
-  Icon: LucideIcon;
-  color: string;
+  image: string;
 }> = [
-  { id: "student", title: "Un estudiante", description: "Me preparo para el Saber 11", Icon: BookOpen, color: "#ff8750" },
-  { id: "parent", title: "Un padre", description: "Acompaño a mi hijo en sus estudios", Icon: Heart, color: "#ff684f" },
-  { id: "professor", title: "Un profesor", description: "Enseño y preparo estudiantes", Icon: GraduationCap, color: "#34c99a" },
-  { id: "other", title: "Algo más", description: "Quiero conocer PeakScore", Icon: Sparkles, color: "#ffc14d" },
+  {
+    id: "student",
+    title: "Un estudiante",
+    description: "Me preparo para el Saber 11",
+    image: "/images/onbording/roles/estudiante-icfes.webp",
+  },
+  {
+    id: "parent",
+    title: "Un padre",
+    description: "Acompaño a mi hijo en sus estudios",
+    image: "/images/onbording/roles/padre-corazon.webp",
+  },
+  {
+    id: "professor",
+    title: "Un profesor",
+    description: "Enseño y preparo estudiantes",
+    image: "/images/onbording/roles/profesor-tablero.webp",
+  },
+  {
+    id: "other",
+    title: "Algo más",
+    description: "Quiero conocer PeakScore",
+    image: "/images/onbording/roles/otro-descubrir.webp",
+  },
 ];
 
 const REFERRAL_OPTIONS: Array<{ label: string; value: string; Icon: LucideIcon }> = [
@@ -671,15 +690,23 @@ export default function RegisterPage() {
       case "persona":
         return (
           <div className="grid grid-cols-2 gap-3">
-            {PERSONAS.map(({ id, title, description, Icon, color }) => (
+            {PERSONAS.map(({ id, title, description, image }) => (
               <button
                 key={id}
                 type="button"
                 onClick={() => roleChoice(id)}
                 className="group flex min-h-[136px] flex-col items-center justify-center rounded-[18px] border border-white/[0.12] bg-[#1b1b1d] px-3 py-4 text-center shadow-[0_3px_0_rgba(255,255,255,.035)] transition hover:-translate-y-0.5 hover:border-white/25 hover:bg-[#222225] active:translate-y-0 active:scale-[.99] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#f0521c] sm:min-h-[152px]"
               >
-                <span className="mb-3 grid h-9 w-9 place-items-center transition-transform duration-200 group-hover:scale-110" style={{ color }}>
-                  <Icon size={31} strokeWidth={2.5} />
+                <span className="mb-1 grid h-[76px] w-[76px] shrink-0 place-items-center transition-transform duration-200 group-hover:scale-105 sm:h-[84px] sm:w-[84px]">
+                  <Image
+                    src={image}
+                    alt=""
+                    width={168}
+                    height={168}
+                    sizes="(max-width: 640px) 76px, 84px"
+                    className="h-full w-full object-contain"
+                    aria-hidden="true"
+                  />
                 </span>
                 <span className="text-[14px] font-extrabold text-white sm:text-[15px]">{title}</span>
                 <span className="mt-1 text-[11px] leading-4 text-zinc-400 sm:text-[12px]">{description}</span>

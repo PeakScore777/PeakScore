@@ -928,7 +928,7 @@ export default function CreatorTeacherProfile({
 
       <button
         type="button"
-        className="group/banner relative block aspect-[5/1] min-h-[118px] max-h-[245px] w-full cursor-pointer overflow-hidden rounded-[24px] border border-[#2d2d2d] bg-[radial-gradient(ellipse_at_50%_0%,#303030_0%,#171717_48%,#090909_100%)] p-0 text-left outline-none focus-visible:ring-2 focus-visible:ring-white/80 sm:aspect-[6/1]"
+        className="creator-channel-profile-banner group/banner relative block aspect-[5/1] min-h-[118px] max-h-[245px] w-full cursor-pointer overflow-hidden rounded-[24px] border border-[#2d2d2d] bg-[radial-gradient(ellipse_at_50%_0%,#303030_0%,#171717_48%,#090909_100%)] p-0 text-left outline-none focus-visible:ring-2 focus-visible:ring-white/80 sm:aspect-[6/1]"
         onClick={(event) => openAssetMenu(event, "banner")}
         onContextMenu={(event) => openAssetMenu(event, "banner")}
         aria-label="Opciones del banner"
@@ -951,10 +951,10 @@ export default function CreatorTeacherProfile({
         </span>
       </button>
 
-      <div className="grid grid-cols-[96px_minmax(0,1fr)] items-start gap-x-4 gap-y-4 pl-[10px] pr-5 pb-6 pt-5 sm:grid-cols-[192px_minmax(0,1fr)] sm:gap-x-7 sm:pl-[22px] sm:pr-8 sm:pb-7 lg:gap-y-2">
+      <div className="creator-channel-profile-layout grid grid-cols-[96px_minmax(0,1fr)] items-start gap-x-4 gap-y-4 pl-[10px] pr-5 pb-6 pt-5 sm:grid-cols-[192px_minmax(0,1fr)] sm:gap-x-7 sm:pl-[22px] sm:pr-8 sm:pb-7 lg:gap-y-2">
         <button
           type="button"
-          className="group/avatar relative top-[10px] -mt-1 size-[96px] shrink-0 cursor-pointer overflow-hidden rounded-full border border-[#454545] bg-[#202020] p-0 shadow-[0_7px_24px_rgba(0,0,0,.35)] outline-none focus-visible:ring-2 focus-visible:ring-white/80 sm:size-[192px] lg:-mt-2 lg:row-span-3"
+          className="creator-channel-profile-avatar group/avatar relative top-[10px] -mt-1 col-start-1 row-start-1 size-[96px] shrink-0 cursor-pointer overflow-hidden rounded-full border border-[#454545] bg-[#202020] p-0 shadow-[0_7px_24px_rgba(0,0,0,.35)] outline-none focus-visible:ring-2 focus-visible:ring-white/80 sm:size-[192px] lg:-mt-2 lg:row-span-3"
           onClick={(event) => openAssetMenu(event, "avatar")}
           onContextMenu={(event) => openAssetMenu(event, "avatar")}
           aria-label="Opciones de foto de perfil"
@@ -978,7 +978,7 @@ export default function CreatorTeacherProfile({
           )}
         </button>
 
-        <div className="min-w-0 lg:col-start-2 lg:row-start-1">
+        <div className="creator-channel-profile-identity col-start-2 row-start-1 min-w-0 lg:col-start-2 lg:row-start-1">
           <div className="flex flex-wrap items-center gap-2">
             {editingName ? (
               <div ref={nameEditorRef} className="flex min-w-0 flex-1 items-center gap-2">
@@ -1050,7 +1050,7 @@ export default function CreatorTeacherProfile({
 
         </div>
 
-        <div className="relative col-span-2 min-w-0 max-w-[850px] lg:col-span-1 lg:col-start-2 lg:row-start-2">
+        <div className="creator-channel-profile-bio relative col-span-2 min-w-0 max-w-[850px] lg:col-span-1 lg:col-start-2 lg:row-start-2">
             <div className="w-full max-w-[850px]">
             {editingBio ? (
               <div ref={bioEditorRef} className="max-w-[760px]">
@@ -1157,7 +1157,7 @@ export default function CreatorTeacherProfile({
             </div>
           </div>
 
-          <div className="col-span-2 mt-1 grid grid-cols-2 items-center gap-2 lg:col-span-1 lg:col-start-2 lg:row-start-3 lg:flex lg:flex-wrap">
+          <div className="creator-channel-profile-actions col-span-2 mt-1 grid grid-cols-2 items-center gap-2 lg:col-span-1 lg:col-start-2 lg:row-start-3 lg:flex lg:flex-wrap">
             <Link href="/profesor/contenido?tipo=course" className="hidden h-10 w-full items-center justify-center whitespace-nowrap rounded-full bg-white sm:inline-flex px-2 text-[11px] font-extrabold text-black transition hover:bg-[#e8e8e8] sm:px-5 sm:text-xs lg:w-auto">
               Administrar videos
             </Link>

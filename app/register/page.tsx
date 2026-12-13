@@ -96,6 +96,12 @@ const EMPTY_ONBOARDING: SignupOnboarding = {
   careerOrArea: "",
 };
 
+function normalizeDailyMinutes(value: unknown): number {
+  const parsed = typeof value === "number" ? value : Number(value);
+  if (!Number.isFinite(parsed)) return 30;
+  return Math.min(600, Math.max(5, Math.trunc(parsed)));
+}
+
 function getStepOrder(persona: Persona | ""): StepId[] {
   const common: StepId[] = ["persona", "referral", "name", "need"];
 
@@ -327,6 +333,8 @@ export default function RegisterPage() {
   const [stepIndex, setStepIndex] = useState(0);
   const [customDate, setCustomDate] = useState("");
   const [customMinutes, setCustomMinutes] = useState("60");
+  const [animatedDailyMinutes, setAnimatedDailyMinutes] = useState(30);
+  const [timeTipProgress, setTimeTipProgress] = useState(0);
   const [customScore, setCustomScore] = useState("400");
   const [customCareer, setCustomCareer] = useState("");
   const [buildProgress, setBuildProgress] = useState(0);
@@ -375,7 +383,11 @@ export default function RegisterPage() {
         let restoredAnswers = EMPTY_ONBOARDING;
         if (saved) {
           const parsed = JSON.parse(saved) as Partial<SignupOnboarding>;
-          restoredAnswers = { ...EMPTY_ONBOARDING, ...parsed };
+          restoredAnswers = {
+            ...EMPTY_ONBOARDING,
+            ...parsed,
+            dailyMinutes: normalizeDailyMinutes(parsed.dailyMinutes),
+          };
           setAnswers(restoredAnswers);
         }
         if (savedStep !== null) {
@@ -403,6 +415,38 @@ export default function RegisterPage() {
       // Persistencia de sesión opcional: no bloquea el registro.
     }
   }, [answers, stepIndex, ready]);
+
+  useEffect(() => {
+    if (activeSteps[stepIndex] !== "timeTip") {
+      setTimeTipProgress(0);
+      return;
+    }
+
+    const targetMinutes = normalizeDailyMinutes(answers.dailyMinutes);
+    const startMinutes = Math.max(0, targetMinutes - 4);
+    const duration = 1100;
+    let startedAt = 0;
+    let frame = 0;
+
+    setAnimatedDailyMinutes(startMinutes);
+    setTimeTipProgress(0);
+
+    const animate = (timestamp: number) => {
+      if (!startedAt) startedAt = timestamp;
+      const rawProgress = Math.min(1, (timestamp - startedAt) / duration);
+      const easedProgress = 1 - Math.pow(1 - rawProgress, 3);
+
+      setTimeTipProgress(easedProgress);
+      setAnimatedDailyMinutes(
+        Math.round(startMinutes + (targetMinutes - startMinutes) * easedProgress),
+      );
+
+      if (rawProgress < 1) frame = window.requestAnimationFrame(animate);
+    };
+
+    frame = window.requestAnimationFrame(animate);
+    return () => window.cancelAnimationFrame(frame);
+  }, [stepIndex, activeSteps, answers.dailyMinutes]);
 
   useEffect(() => {
     if (activeSteps[stepIndex] !== "building") return;
@@ -558,7 +602,11 @@ export default function RegisterPage() {
   }, [step, isProfessor, isParent]);
 
   function update<K extends keyof SignupOnboarding>(key: K, value: SignupOnboarding[K]) {
-    setAnswers((current) => ({ ...current, [key]: value }));
+    const safeValue =
+      key === "dailyMinutes"
+        ? (normalizeDailyMinutes(value) as SignupOnboarding[K])
+        : value;
+    setAnswers((current) => ({ ...current, [key]: safeValue }));
   }
 
   function advance() {
@@ -566,7 +614,11 @@ export default function RegisterPage() {
   }
 
   function choose<K extends keyof SignupOnboarding>(key: K, value: SignupOnboarding[K]) {
-    setAnswers((current) => ({ ...current, [key]: value }));
+    const safeValue =
+      key === "dailyMinutes"
+        ? (normalizeDailyMinutes(value) as SignupOnboarding[K])
+        : value;
+    setAnswers((current) => ({ ...current, [key]: safeValue }));
     advance();
   }
 
@@ -871,19 +923,24 @@ export default function RegisterPage() {
             </div>
             <div className="flex items-center gap-2 rounded-[13px] border border-white/[0.12] bg-[#171719] p-2">
               <input
-                type="number"
-                min={5}
-                max={720}
+                type="text"
+                inputMode="numeric"
+                pattern="[0-9]*"
+                maxLength={3}
                 value={customMinutes}
-                onChange={(event) => setCustomMinutes(event.target.value)}
+                onChange={(event) => {
+                  const digits = event.target.value.replace(/\\D/g, "").slice(0, 3);
+                  const numericValue = Number(digits);
+                  setCustomMinutes(digits && numericValue > 600 ? "600" : digits);
+                }}
                 aria-label="Minutos personalizados"
                 className="h-[42px] min-w-0 flex-1 bg-transparent px-2 text-[13px] text-white outline-none"
               />
               <span className="text-[12px] text-zinc-500">min</span>
               <button
                 type="button"
-                disabled={!Number.isFinite(Number(customMinutes)) || Number(customMinutes) < 5 || Number(customMinutes) > 720}
-                onClick={() => choose("dailyMinutes", Number(customMinutes))}
+                disabled={!/^\\d{1,3}$/.test(customMinutes) || Number(customMinutes) < 5}
+                onClick={() => choose("dailyMinutes", normalizeDailyMinutes(Number(customMinutes)))}
                 className="h-[40px] rounded-[10px] px-4 text-[12px] font-bold text-white disabled:opacity-40"
                 style={{ backgroundColor: accent }}
               >
@@ -893,12 +950,39 @@ export default function RegisterPage() {
           </div>
         );
 
-      case "timeTip":
+      case "timeTip": {
+        const circumference = 2 * Math.PI * 51;
         return (
           <div className="space-y-5 rounded-[16px] border border-white/[0.12] bg-[#1b1b1d] p-5 text-center">
-            <div className="mx-auto grid h-[116px] w-[116px] place-items-center rounded-full border-[7px] border-white/15" style={{ boxShadow: "inset 0 0 0 5px " + accent + "55" }}>
-              <div>
-                <p className="text-[31px] font-extrabold tabular-nums text-white">{answers.dailyMinutes}</p>
+            <div className="relative mx-auto h-[144px] w-[144px]" role="img" aria-label={answers.dailyMinutes + " minutos al día"}>
+              <div className="absolute inset-[10px] rounded-full bg-[#131417] shadow-[inset_0_2px_10px_rgba(0,0,0,.7),0_4px_14px_rgba(0,0,0,.28)] ring-1 ring-white/10" />
+              <svg viewBox="0 0 120 120" className="absolute inset-0 h-full w-full" aria-hidden="true">
+                <circle cx="60" cy="60" r="51" fill="none" stroke="#393b40" strokeWidth="7" />
+                <circle
+                  cx="60"
+                  cy="60"
+                  r="51"
+                  fill="none"
+                  stroke="#29d77d"
+                  strokeWidth="5"
+                  strokeLinecap="round"
+                  strokeDasharray={circumference}
+                  strokeDashoffset={circumference * (1 - timeTipProgress)}
+                  transform="rotate(-90 60 60)"
+                  style={{ filter: "drop-shadow(0 0 5px rgba(41,215,125,.55))" }}
+                />
+                <circle cx="60" cy="60" r="42" fill="none" stroke="rgba(255,255,255,.07)" strokeWidth="1" />
+                {Array.from({ length: 12 }, (_, index) => {
+                  const angle = (index / 12) * Math.PI * 2 - Math.PI / 2;
+                  const x1 = 60 + Math.cos(angle) * 44;
+                  const y1 = 60 + Math.sin(angle) * 44;
+                  const x2 = 60 + Math.cos(angle) * 47;
+                  const y2 = 60 + Math.sin(angle) * 47;
+                  return <line key={index} x1={x1} y1={y1} x2={x2} y2={y2} stroke="#777a82" strokeWidth="1.5" strokeLinecap="round" />;
+                })}
+              </svg>
+              <div className="absolute inset-0 flex flex-col items-center justify-center">
+                <p className="text-[31px] font-extrabold tabular-nums text-white">{animatedDailyMinutes}</p>
                 <p className="text-[11px] font-semibold text-zinc-400">min al día</p>
               </div>
             </div>
@@ -916,6 +1000,7 @@ export default function RegisterPage() {
             </button>
           </div>
         );
+      }
 
       case "targetScore":
         return (

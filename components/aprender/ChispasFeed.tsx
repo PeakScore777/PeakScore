@@ -1930,7 +1930,7 @@ export default function ChispasFeed({
                     {item.description.trim() && (
                       <div className="mt-1 max-w-full pr-12 text-[13px] leading-[1.4] text-white/95">
                         {descriptionExpanded ? (
-                          <div className="max-h-[56dvh] overflow-y-auto overscroll-contain whitespace-pre-wrap pr-1 [scrollbar-width:none]">
+                          <div className="max-h-[min(64dvh,560px)] overflow-y-auto overscroll-contain whitespace-pre-wrap pr-1 [scrollbar-width:none]">
                             {item.description}
                             {descriptionIsLong && (
                               <button

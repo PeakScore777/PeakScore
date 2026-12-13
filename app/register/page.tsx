@@ -169,16 +169,16 @@ const PERSONAS: Array<{
   },
 ];
 
-const REFERRAL_OPTIONS: Array<{ label: string; value: string; image: string; large?: boolean; sixPixelLabelGap?: boolean; separatedLabel?: boolean }> = [
+const REFERRAL_OPTIONS: Array<{ label: string; value: string; image: string; large?: boolean }> = [
   { label: "Instagram", value: "instagram", image: "/images/onbording/roles/instagram.webp" },
-  { label: "TikTok", value: "tiktok", image: "/images/onbording/roles/tiktok.webp", sixPixelLabelGap: true },
+  { label: "TikTok", value: "tiktok", image: "/images/onbording/roles/tiktok.webp" },
   { label: "YouTube", value: "youtube", image: "/images/onbording/roles/youtube.webp" },
   { label: "Facebook", value: "facebook", image: "/images/onbording/roles/facebook.webp" },
   { label: "Amigos o familiares", value: "friends", image: "/images/onbording/roles/padre-corazon.webp" },
   { label: "Google u otro buscador", value: "search", image: "/images/onbording/roles/google-otro-buscador.webp" },
   { label: "Profesor o colegio", value: "school", image: "/images/onbording/roles/profesor-o-colegio.webp", large: true },
   { label: "ChatGPT u otra IA", value: "ai", image: "/images/onbording/roles/chatgpt-otra-ia.webp" },
-  { label: "En otro lugar", value: "other", image: "/images/onbording/roles/otro-lugar.webp", large: true, sixPixelLabelGap: true, separatedLabel: true },
+  { label: "En otro lugar", value: "other", image: "/images/onbording/roles/otro-lugar.webp", large: true },
 ];
 
 const STUDENT_NEEDS = [
@@ -732,23 +732,25 @@ export default function RegisterPage() {
       case "referral":
         return (
           <div className="grid grid-cols-3 gap-2.5">
-            {REFERRAL_OPTIONS.map(({ label, value, image, large, sixPixelLabelGap, separatedLabel }) => (
+            {REFERRAL_OPTIONS.map(({ label, value, image, large }) => (
               <button
                 key={value}
                 type="button"
                 onClick={() => choose("referralSource", value)}
-                className={`flex min-h-[124px] flex-col items-center justify-center ${sixPixelLabelGap ? "gap-0" : "gap-1"} rounded-[15px] border border-white/[0.12] bg-[#1b1b1d] px-2 py-3 text-center transition hover:border-white/25 hover:bg-[#242427] active:scale-[.98]`}
+                className="flex min-h-[124px] flex-col items-center justify-center rounded-[15px] border border-white/[0.12] bg-[#1b1b1d] px-2 py-3 text-center transition hover:border-white/25 hover:bg-[#242427] active:scale-[.98]"
               >
-                <Image
-                  src={image}
-                  alt=""
-                  width={large ? 192 : 144}
-                  height={large ? 192 : 144}
-                  sizes={large ? "96px" : "72px"}
-                  className={large ? "h-24 w-24 shrink-0 object-contain" : "h-[72px] w-[72px] shrink-0 object-contain"}
-                  aria-hidden="true"
-                />
-                <span className={`${separatedLabel ? "-mt-6" : sixPixelLabelGap ? "mt-[6px]" : "-mt-3"} text-[11px] font-semibold leading-4 text-white`}>{label}</span>
+                <span className="flex h-24 w-24 shrink-0 items-center justify-center">
+                  <Image
+                    src={image}
+                    alt=""
+                    width={large ? 192 : 144}
+                    height={large ? 192 : 144}
+                    sizes={large ? "96px" : "72px"}
+                    className={large ? "h-24 w-24 object-contain" : "h-[72px] w-[72px] object-contain"}
+                    aria-hidden="true"
+                  />
+                </span>
+                <span className="mt-1 text-[11px] font-semibold leading-4 text-white">{label}</span>
               </button>
             ))}
           </div>

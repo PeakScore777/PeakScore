@@ -12,7 +12,7 @@ const LEARNING_GOALS = ["fundamentos", "reforzar_debilidades", "mejorar_puntaje"
 const MATH_CONFIDENCE = ["baja", "media", "alta", "no_seguro"] as const;
 
 function isOneOf<T extends readonly string[]>(value: unknown, options: T): value is T[number] {
-  return typeof value === "string" && options.includes(value);
+  return typeof value === "string" && options.includes(value as T[number]);
 }
 
 export default async function DashboardPage() {

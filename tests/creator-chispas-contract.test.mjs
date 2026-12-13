@@ -672,7 +672,7 @@ test("El canal muestra todas sus Chispas públicas en cuadrícula y el Explorado
   assert.match(channelRail, /Thumbnail enhancement failed; keeping Chispa cards visible/);
   assert.match(channelRail, /if \(!scopeKey\) return null/);
   assert.match(channelRail, /gridMode = false/);
-  assert.match(channelRail, /if \(gridMode && mode === "channel"\)/);
+  assert.match(channelRail, /if \(gridMode && mode === "channel" && creatorId\)/);
   assert.match(channelRail, /\.range\(offset, offset \+ pageSize - 1\)/);
   assert.match(channelRail, /grid-cols-3 gap-x-1 gap-y-5 sm:grid-cols-4 sm:gap-3 xl:grid-cols-5/);
   assert.match(channelRail, /Todavía no hay Chispas publicadas/);

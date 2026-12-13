@@ -41,6 +41,7 @@ function ChispaThumbnailCard({
         : "group relative block shrink-0 snap-start overflow-hidden bg-[#151515] outline-none " + (mobile
           ? "aspect-[2/3] w-full rounded-none border-0"
           : "aspect-[9/16] w-[calc((100%_-_12px)_/_2)] rounded-xl border border-white/10 sm:w-[calc((100%_-_24px)_/_3)] lg:w-[calc((100%_-_36px)_/_4)] xl:w-[calc((100%_-_48px)_/_5)]")}
+      aria-label={gridMode ? "Ver Chispa: " + item.title : undefined}
     >
       <span className={"relative block w-full overflow-hidden bg-[#151515] " + (gridMode ? "aspect-[9/16] rounded-md sm:rounded-lg" : "h-full")}>
         {item.thumbnailUrl ? (

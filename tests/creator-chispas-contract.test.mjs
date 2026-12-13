@@ -575,7 +575,7 @@ test("los contadores de likes y comentarios muestran cero cuando faltan datos", 
   assert.match(feed, /const commentCount = Math\.max\(0, Number\.isFinite\(Number\(item\.commentCount\)\)/);
   assert.match(feed, /count=\{likeCount\}/);
   assert.match(feed, /count: number/);
-  assert.ok(feed.includes('aria-live="polite">{Math.max(0, Number.isFinite(count) ? Math.trunc(count) : 0)'));
+  assert.ok(feed.includes('aria-live="polite">{formatSocialCount(count)}'));
   assert.doesNotMatch(feed, /count=\{<AnimatedNumber value=\{likeCount\}/);
   assert.match(feed, /AnimatedNumber value=\{commentCount\}/);
   assert.match(feed, /setCommentPanelCount\(commentCount\)/);

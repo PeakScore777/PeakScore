@@ -854,10 +854,10 @@ test("la creación móvil de Chispas incorpora editor de tres etapas con recorte
   assert.match(editRenderer, /drawOverlayText/);
 });
 
-test("la vista previa de Chispas usa skeletons grises para avatar, perfil, usuario, título y descripción", () => {
+test("la vista previa de Chispas usa skeletons grises y un avatar vacío", () => {
   assert.doesNotMatch(uploader, /Tu perfil|@tuusuario|Tu título aparecerá aquí|Tu descripción aparecerá aquí/);
-  assert.match(uploader, /bg-neutral-500\/65/);
-  assert.match(uploader, /bg-neutral-300\/80/);
+  assert.match(uploader, /block size-8 shrink-0 rounded-full border border-white\/35 bg-neutral-400\/75/);
+  assert.doesNotMatch(uploader, /bg-neutral-400\/75 shadow-sm">\s*<span/);
   assert.match(uploader, /animate-pulse rounded-full bg-neutral-200\/75/);
   assert.match(uploader, /animate-pulse rounded-full bg-neutral-400\/75/);
 });
@@ -865,7 +865,7 @@ test("la vista previa de Chispas usa skeletons grises para avatar, perfil, usuar
 test("el editor móvil ocupa la pantalla y despliega nombres a la izquierda de iconos compactos", () => {
   const mobileEditor = read("../components/creator/CreatorChispaMobileEditor.tsx");
   assert.match(mobileEditor, /relative flex min-h-0 flex-1 flex-col overflow-hidden bg-black/);
-  assert.match(mobileEditor, /h-full w-full bg-black object-contain/);
+  assert.match(mobileEditor, /h-full w-full bg-black object-cover/);
   assert.match(mobileEditor, /const \[toolsExpanded, setToolsExpanded\] = useState\(false\)/);
   assert.match(mobileEditor, /aria-label=\{toolsExpanded \? "Ocultar nombres de herramientas" : "Mostrar nombres de herramientas"\}/);
   assert.match(mobileEditor, /ChevronDown/);
@@ -875,5 +875,33 @@ test("el editor móvil ocupa la pantalla y despliega nombres a la izquierda de i
   assert.match(mobileEditor, /grid size-9 shrink-0 place-items-center rounded-full/);
   assert.match(mobileEditor, /panel === null &&/);
   assert.match(mobileEditor, /Desliza o toca una herramienta para editar/);
+  assert.match(mobileEditor, /absolute bottom-\[68px\]/);
   assert.doesNotMatch(mobileEditor, /Añadir sonido|Agregar sonido|Stickers/);
+});
+
+test("el recorte de Chispas ofrece formatos, zoom, encuadre arrastrable y restauración", () => {
+  const mobileEditor = read("../components/creator/CreatorChispaMobileEditor.tsx");
+  const renderer = read("../lib/creator/render-chispa-edit.ts");
+  for (const ratio of ["9:16", "16:9", "1:1", "3:4", "4:3", "original"]) assert.ok(mobileEditor.includes(ratio));
+  assert.match(mobileEditor, /setCropPanX/);
+  assert.match(mobileEditor, /setCropPanY/);
+  assert.match(mobileEditor, /cropZoom/);
+  assert.match(mobileEditor, /Restaurar/);
+  assert.match(renderer, /CHISPA_ASPECT_RATIOS/);
+  assert.match(renderer, /options\.aspectRatio/);
+  assert.match(renderer, /options\.panX/);
+  assert.match(renderer, /options\.panY/);
+});
+
+test("el editor de texto ofrece familias, color, alineación y fondo y los efectos están agrupados", () => {
+  const mobileEditor = read("../components/creator/CreatorChispaMobileEditor.tsx");
+  const renderer = read("../lib/creator/render-chispa-edit.ts");
+  for (const style of ["Clásica", "Elegante", "Neón", "Retro", "Fuerte"]) assert.ok(mobileEditor.includes(style));
+  for (const group of ["Tendencias", "Retrato", "Paisaje"]) assert.ok(mobileEditor.includes(group));
+  assert.match(mobileEditor, /Fondo de texto/);
+  assert.match(mobileEditor, /Alinear a la izquierda/);
+  assert.match(mobileEditor, /TEXT_COLORS/);
+  assert.match(renderer, /ChispaTextStyle/);
+  assert.match(renderer, /textOptions\.style/);
+  assert.match(renderer, /textOptions\.color/);
 });

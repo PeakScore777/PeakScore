@@ -954,7 +954,7 @@ export default function CreatorTeacherProfile({
       <div className="grid grid-cols-[96px_minmax(0,1fr)] items-start gap-x-4 gap-y-4 pl-[10px] pr-5 pb-6 pt-5 sm:grid-cols-[192px_minmax(0,1fr)] sm:gap-x-7 sm:pl-[22px] sm:pr-8 sm:pb-7 lg:gap-y-2">
         <button
           type="button"
-          className="group/avatar relative top-[10px] -mt-1 size-[96px] shrink-0 cursor-pointer overflow-hidden rounded-full border border-[#454545] bg-[#202020] p-0 shadow-[0_7px_24px_rgba(0,0,0,.35)] outline-none focus-visible:ring-2 focus-visible:ring-white/80 sm:size-[192px] lg:-mt-2 lg:row-span-3"
+          className="group/avatar relative top-[24px] -mt-1 size-[96px] shrink-0 cursor-pointer overflow-hidden rounded-full border border-[#454545] bg-[#202020] p-0 shadow-[0_7px_24px_rgba(0,0,0,.35)] outline-none focus-visible:ring-2 focus-visible:ring-white/80 sm:top-[10px] sm:size-[192px] lg:-mt-2 lg:row-span-3"
           onClick={(event) => openAssetMenu(event, "avatar")}
           onContextMenu={(event) => openAssetMenu(event, "avatar")}
           aria-label="Opciones de foto de perfil"

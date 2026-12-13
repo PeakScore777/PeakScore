@@ -1222,6 +1222,7 @@ export default function PublishedCreatorContent({
   const viewHeartbeatInFlightRef = useRef(false);
   const lastViewHeartbeatAtRef = useRef(0);
   const viewCountedRef = useRef(false);
+  const playbackCycleEndedRef = useRef(false);
   const viewPlaybackOffsetRef = useRef(0);
   const chapterAdvanceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const activeChapter = playable.find((chapter) => chapter.id === activeChapterId) ?? playable[0];
@@ -1469,7 +1470,7 @@ export default function PublishedCreatorContent({
         return data;
       }
 
-      // Null means a view was already counted today or the content is not eligible.
+      // Null means the content is not eligible for public view counting.
       return null;
     })();
 
@@ -1639,6 +1640,18 @@ export default function PublishedCreatorContent({
                     videoRef={playerVideoRef}
                     onPlay={() => {
                       setShouldAutoplayChapter(false);
+
+                      // A new playback cycle starts only after the previous full
+                      // video ended. Pausing and resuming does not reset its session.
+                      if (playbackCycleEndedRef.current) {
+                        playbackCycleEndedRef.current = false;
+                        viewCountedRef.current = false;
+                        viewSessionIdRef.current = null;
+                        viewSessionAttemptedRef.current = false;
+                        lastViewHeartbeatAtRef.current = 0;
+                        viewPlaybackOffsetRef.current = 0;
+                      }
+
                       void ensurePlaybackViewSession();
                       void ensureClassRatingSession();
                     }}
@@ -1652,6 +1665,7 @@ export default function PublishedCreatorContent({
 
                       // Confirm the whole video immediately at the final media-ended event.
                       if (!nextChapter) {
+                        playbackCycleEndedRef.current = true;
                         await completePlaybackViewSession(
                           viewPlaybackOffsetRef.current + positionSeconds,
                           viewPlaybackOffsetRef.current + durationSeconds,

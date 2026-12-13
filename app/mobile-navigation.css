@@ -356,3 +356,45 @@
     transition: none !important;
   }
 }
+
+/* Creator channel mobile header: compact banner, avatar and identity on one row. */
+@media (max-width: 760px) {
+  .creator-channel-profile-banner {
+    height: 118px !important;
+    min-height: 118px !important;
+    max-height: 118px !important;
+    aspect-ratio: auto !important;
+  }
+
+  .creator-channel-profile-layout {
+    display: grid !important;
+    grid-template-columns: 96px minmax(0, 1fr) !important;
+    align-items: start !important;
+    column-gap: 16px !important;
+    row-gap: 16px !important;
+  }
+
+  .creator-channel-profile-avatar {
+    grid-column: 1 !important;
+    grid-row: 1 !important;
+  }
+
+  .creator-channel-profile-identity {
+    grid-column: 2 !important;
+    grid-row: 1 !important;
+    min-width: 0 !important;
+  }
+
+  .creator-channel-profile-bio,
+  .creator-channel-profile-actions {
+    grid-column: 1 / -1 !important;
+  }
+
+  .creator-channel-profile-bio {
+    grid-row: 2 !important;
+  }
+
+  .creator-channel-profile-actions {
+    grid-row: 3 !important;
+  }
+}

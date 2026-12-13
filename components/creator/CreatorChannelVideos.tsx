@@ -905,11 +905,6 @@ function CreatorChannelThumbnail({ item, canSeePremiumTitle = false, compact = f
             )}
           </div>
         )}
-        {item.access_type === "premium" && compact && (
-          <span className="absolute right-1.5 top-1.5 rounded-md border border-[#e7c96f]/40 bg-black/75 px-1.5 py-1 text-[8px] font-black tracking-[.12em] text-[#f0d98a]">
-            PREMIUM
-          </span>
-        )}
         {item.access_type === "premium" && !compact && (
           /* From Uiverse.io by mrhyddenn - https://uiverse.io/mrhyddenn/massive-earwig-94
              MIT License, Copyright (c) mrhyddenn */
@@ -948,7 +943,7 @@ function CreatorChannelVideoRow({
         <p className={"text-[9px] font-bold uppercase tracking-[.12em] " + (isPremium ? "text-[#e7c96f]" : "text-[#9da69f]")}>
           {secondaryLabel}
         </p>
-        <h3 className="mt-1 line-clamp-3 text-[13px] font-bold leading-[1.35] text-[#f0f2f0] group-hover:text-white">
+        <h3 className="mt-1 line-clamp-3 break-words text-[13px] font-bold leading-[1.35] text-[#f0f2f0] group-hover:text-white [overflow-wrap:anywhere]">
           {displayTitle}
         </h3>
         {isPremium && !canSeePremiumTitle && (

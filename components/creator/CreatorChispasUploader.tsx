@@ -659,7 +659,7 @@ export default function CreatorChispasUploader({ onCreated, variant = "studio", 
                     </div>
                   )}
                   {preparingFile && previewUrl && <p className="mt-3 text-xs text-white/55">Preparando video y portada...</p>}
-                  {error && <p role="alert" aria-live="polite" className="mt-4 max-w-[340px] text-[11px] leading-5 text-[#d6a3a3]">{error}</p>}
+                  {error && <p role="alert" aria-live="polite" className="mt-4 max-w-[340px] text-[11px] leading-5 text-white/75">{error}</p>}
                 </section>
               ) : (
                 <div className="creator-chispas-scroll min-h-0 flex-1 space-y-5 overflow-y-auto overscroll-contain px-4 py-5 pb-7 [scrollbar-color:#777_transparent] [scrollbar-width:thin] [&::-webkit-scrollbar]:w-1.5 [&::-webkit-scrollbar-track]:bg-transparent [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-[#666]">
@@ -703,7 +703,7 @@ export default function CreatorChispasUploader({ onCreated, variant = "studio", 
                     <span>Confirmo que tengo los derechos o permisos necesarios para todo el video, incluida la música, el audio, las imágenes y los fragmentos de terceros.</span>
                   </label>
                   <p className="text-[10px] leading-5 text-white/40">Tu Chispa se publicará como contenido público y gratuito. Puedes publicar hasta 2 Chispas al día.</p>
-                  {error && <p role="alert" aria-live="polite" className="text-[11px] leading-5 text-[#d6a3a3]">{error}</p>}
+                  {error && <p role="alert" aria-live="polite" className="text-[11px] leading-5 text-white/75">{error}</p>}
                   {busy && <CreatorUploadProgress progress={progress} stage={stage} fileName={file?.name} tone="neutral"/>}
                 </div>
               )}

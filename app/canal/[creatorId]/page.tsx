@@ -104,7 +104,7 @@ export default async function PublicCreatorChannelPage({
                 <h1 className="max-w-full truncate text-2xl font-black tracking-tight sm:text-3xl">{displayName}</h1>
                 {isVerified && <VerificationRosette />}
               </div>
-              {accountName && <p className="mt-1 text-xs font-semibold text-white/55">@{accountName}</p>}
+              {accountName && <p className="mt-0 text-xs font-semibold text-white/55">@{accountName}</p>}
               <PublicCreatorChannelStats creatorId={creatorId} initialStats={initialChannelStats} />
               {profile.profile_bio?.trim() && (
                 <p className="mt-3 max-w-3xl whitespace-pre-wrap text-sm leading-6 text-white/70">{profile.profile_bio}</p>

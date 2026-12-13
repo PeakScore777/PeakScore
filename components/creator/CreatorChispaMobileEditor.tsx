@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   Check,
@@ -400,7 +401,7 @@ export default function CreatorChispaMobileEditor({ file, previewUrl, onBack, on
               <input type="range" min={trimStart} max={Math.max(trimStart, trimEnd - 0.05)} step={0.1} value={Math.min(playhead, trimEnd)} onChange={(event) => seekPreview(Number(event.target.value))} className="mt-2 w-full accent-white" />
             </label>
             <div className="flex items-center gap-3">
-              {thumbnailUrl && <img src={thumbnailUrl} alt="Miniatura seleccionada" className="h-[76px] w-[44px] rounded-lg border border-white/15 object-cover" />}
+              {thumbnailUrl && <Image src={thumbnailUrl} alt="Miniatura seleccionada" width={44} height={76} unoptimized className="h-[76px] w-[44px] rounded-lg border border-white/15 object-cover" />}
               <button type="button" onClick={() => void handleThumbnail()} className="inline-flex min-h-10 flex-1 items-center justify-center gap-2 rounded-full bg-white px-4 text-xs font-extrabold text-black transition active:scale-[.98]">
                 <Check className="size-4" /> Usar este momento
               </button>

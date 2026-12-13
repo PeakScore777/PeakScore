@@ -54,7 +54,15 @@ function normalizeReactionStats(row: CommentReactionRpcRow): CommentReactionStat
     reaction: row.viewer_reaction ?? null,
   };
 }
-type ProfileRow = { id: string; full_name: string | null };
+type ProfileRow = { id: string; full_name: string | null; avatar_url: string | null };
+type CommunityProfileRow = {
+  user_id: string;
+  avatar_path: string | null;
+};
+type CommunityPublicProfileRow = {
+  id: string;
+  avatar_url: string | null;
+};
 type FilterMode = "all" | "unanswered" | "hidden";
 
 type Props = { item: Publication; onClose: () => void };
@@ -70,14 +78,10 @@ function formatCommentDate(value: string) {
   }).format(date);
 }
 
-function initials(value: string) {
-  const parts = value.trim().split(/\s+/).filter(Boolean).slice(0, 2);
-  return parts.map((part) => part.charAt(0).toLocaleUpperCase("es")).join("") || "PS";
-}
-
 export default function CreatorCommentsManager({ item, onClose }: Props) {
   const [comments, setComments] = useState<CommentRow[]>([]);
   const [names, setNames] = useState<Map<string, string>>(new Map());
+  const [avatarUrls, setAvatarUrls] = useState<Map<string, string>>(new Map());
   const [currentUserId, setCurrentUserId] = useState("");
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
@@ -129,10 +133,18 @@ export default function CreatorCommentsManager({ item, onClose }: Props) {
     setComments(rows);
     const userIds = Array.from(new Set(rows.map((row) => row.user_id)));
     if (userIds.length > 0) {
-      const [profileResult, reactionResult] = await Promise.all([
+      const [profileResult, communityResult, publicProfileResult, reactionResult] = await Promise.all([
         supabase
           .from("profiles")
-          .select("id,full_name")
+          .select("id,full_name,avatar_url")
+          .in("id", userIds),
+        supabase
+          .from("community_member_profiles")
+          .select("user_id,avatar_path")
+          .in("user_id", userIds),
+        supabase
+          .from("community_public_profiles")
+          .select("id,avatar_url")
           .in("id", userIds),
         rows.length
           ? supabase.rpc("get_creator_content_comment_reaction_stats", {
@@ -141,10 +153,48 @@ export default function CreatorCommentsManager({ item, onClose }: Props) {
           : Promise.resolve({ data: [] }),
       ]);
 
-      setNames(new Map(((profileResult.data ?? []) as ProfileRow[]).map((profile) => [
-        profile.id,
-        profile.full_name?.trim() || "Usuario",
-      ])));
+      const profiles = (profileResult.data ?? []) as ProfileRow[];
+      const communityProfiles = (communityResult.data ?? []) as CommunityProfileRow[];
+      const publicProfiles = (publicProfileResult.data ?? []) as CommunityPublicProfileRow[];
+
+      const profileById = new Map(profiles.map((profile) => [profile.id, profile]));
+      const communityById = new Map(communityProfiles.map((profile) => [profile.user_id, profile]));
+      const publicProfileById = new Map(publicProfiles.map((profile) => [profile.id, profile]));
+
+      const avatarPaths = Array.from(new Set(
+        communityProfiles
+          .map((profile) => profile.avatar_path)
+          .filter((avatarPath): avatarPath is string => Boolean(avatarPath)),
+      ));
+      const { data: signedAvatars } = avatarPaths.length
+        ? await supabase.storage.from("community-profile-avatars").createSignedUrls(avatarPaths, 60 * 60)
+        : { data: [] as Array<{ path?: string; signedUrl?: string | null }> };
+
+      const signedAvatarByPath = new Map<string, string>();
+      (signedAvatars ?? []).forEach((file, index) => {
+        const avatarPath = file.path || avatarPaths[index];
+        if (avatarPath && file.signedUrl) signedAvatarByPath.set(avatarPath, file.signedUrl);
+      });
+
+      const nextNames = new Map<string, string>();
+      const nextAvatars = new Map<string, string>();
+      userIds.forEach((userId) => {
+        const profile = profileById.get(userId);
+        const community = communityById.get(userId);
+        const publicProfile = publicProfileById.get(userId);
+
+        nextNames.set(userId, profile?.full_name?.trim() || "Usuario");
+        nextAvatars.set(
+          userId,
+          (community?.avatar_path ? signedAvatarByPath.get(community.avatar_path) : null)
+            || profile?.avatar_url?.trim()
+            || publicProfile?.avatar_url?.trim()
+            || "/avatars/default-user.png",
+        );
+      });
+
+      setNames(nextNames);
+      setAvatarUrls(nextAvatars);
 
       const nextStats = new Map<string, CommentReactionStats>();
       rows.forEach((comment) => {
@@ -157,6 +207,7 @@ export default function CreatorCommentsManager({ item, onClose }: Props) {
       setReactionStats(nextStats);
     } else {
       setNames(new Map());
+      setAvatarUrls(new Map());
       reactionStatsRef.current = new Map();
       setReactionStats(new Map());
     }
@@ -428,9 +479,19 @@ export default function CreatorCommentsManager({ item, onClose }: Props) {
       <div key={comment.id} className={depth === 1 ? "ml-11 sm:ml-[52px]" : ""}>
         <article className="relative py-5">
           <div className="flex items-start gap-3">
-            <div className={"flex shrink-0 items-center justify-center rounded-full border border-[#484848] bg-[#1b1b1b] font-extrabold text-[#e0e5e1] " + (depth > 0 ? "size-9 text-[11px]" : "size-10 text-xs")}>
-              {initials(author)}
-            </div>
+            <img
+              src={avatarUrls.get(comment.user_id) || "/avatars/default-user.png"}
+              alt={"Foto de perfil de " + author}
+              width={depth > 0 ? 36 : 40}
+              height={depth > 0 ? 36 : 40}
+              loading="lazy"
+              decoding="async"
+              onError={(event) => {
+                event.currentTarget.onerror = null;
+                event.currentTarget.src = "/avatars/default-user.png";
+              }}
+              className={"shrink-0 rounded-full border border-[#484848] bg-[#1b1b1b] object-cover " + (depth > 0 ? "size-9" : "size-10")}
+            />
             <div className="min-w-0 flex-1">
               <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
                 <span className="text-sm font-bold text-[#f0f2f0]">{author}</span>

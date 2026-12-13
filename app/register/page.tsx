@@ -595,6 +595,16 @@ export default function RegisterPage() {
     practicar: "Practicar con simulacros tipo ICFES",
   } as Record<string, string>)[answers.learningGoal] ?? "Prepararme para el ICFES";
 
+  const educationLevelLabel = ({
+    primary: "Primaria",
+    basic_secondary: "Secundaria básica",
+    middle: "Educación media",
+    secondary: "Básica secundaria",
+    graduate: "Bachiller graduado",
+    higher: "Educación superior",
+    other: "Otro nivel",
+  } as Record<string, string>)[answers.educationLevel] ?? "Por definir";
+
   const examDateText =
     answers.examDateType === "no_date"
       ? "Aún no tengo fecha"
@@ -1157,15 +1167,19 @@ export default function RegisterPage() {
               {[
                 ["Objetivo", answers.goalDetail || learningGoalLabel],
                 ...(isProfessor
-                  ? [["A quién enseña", answers.educationLevel || "Por definir"]]
-                  : [["Grado", ({ noveno: "Noveno (9.º)", decimo: "Décimo (10.º)", undecimo: "Undécimo (11.º)", graduado: "Bachiller graduado", otro: "Otro nivel" } as Record<string, string>)[answers.schoolGrade] ?? "Por definir"]]),
+                  ? [["A quién enseña", educationLevelLabel]]
+                  : !isOther
+                    ? [["Grado", ({ noveno: "Noveno (9.º)", decimo: "Décimo (10.º)", undecimo: "Undécimo (11.º)", graduado: "Bachiller graduado", otro: "Otro nivel" } as Record<string, string>)[answers.schoolGrade] ?? "Por definir"]]
+                    : []),
                 ...(isStudent ? [["Meta de puntaje", answers.targetScore + " / 500"]] : []),
                 ...(isProfessor
                   ? [["Tiempo sugerido", "30 minutos al día"]]
                   : [["Estudio diario", answers.dailyMinutes + " minutos"]]),
                 ...(isStudent ? [["Fecha del ICFES", examDateText]] : []),
                 ...(!isProfessor && !isOther ? [["Área de enfoque", answers.areaFocus || "Por definir"]] : []),
-                [isProfessor ? "Qué enseña" : isParent ? "Carrera de interés de tu hijo" : "Carrera de interés", answers.careerOrArea || "Por definir"],
+                ...(!isOther
+                  ? [[isProfessor ? "Qué enseña" : isParent ? "Carrera de interés de tu hijo" : "Carrera de interés", answers.careerOrArea || "Por definir"]]
+                  : []),
               ].map(([label, value]) => (
                 <div key={label} className="flex items-start justify-between gap-4 border-b border-white/[0.08] py-3 last:border-0 last:pb-0 first:pt-0">
                   <span className="text-[11px] text-zinc-400">{label}</span>

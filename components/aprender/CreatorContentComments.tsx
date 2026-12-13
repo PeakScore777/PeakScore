@@ -1224,8 +1224,8 @@ export default function CreatorContentComments({
       data-theme={theme}
       className={"creator-comments-panel min-w-0 bg-transparent opacity-100 " + (theme === "dark" ? "creator-comments-panel-dark flex h-full min-h-0 flex-col text-white " + (compactChispaMobileComposer ? "creator-comments-panel-dark-chispa-feed " : "") + (showSorting ? "creator-comments-panel-dark-sorting" : "") : "mt-6 text-[#111111]")}
     >
-      <div className={"mb-2 flex items-center justify-between gap-3 " + (theme === "dark" ? showSorting ? "flex-wrap" : "hidden" : "justify-end")}>
-        {theme === "dark" && showSorting && (
+      <div className={"mb-4 flex items-center justify-between gap-3 " + (theme === "dark" ? showSorting ? "flex-wrap" : "hidden" : showSorting ? "w-full" : "justify-end")}>
+        {showSorting && theme === "dark" && (
           <div className="flex items-center gap-2" role="tablist" aria-label="Ordenar comentarios">
             <button
               type="button"
@@ -1247,9 +1247,31 @@ export default function CreatorContentComments({
             </button>
           </div>
         )}
-        <span className={"text-[11px] font-semibold tabular-nums " + (theme === "dark" ? "text-white/60" : "text-[#777]")}>
-          {commentCount.toLocaleString("es-CO")} {commentCount === 1 ? "comentario" : "comentarios"}
-        </span>
+        {showSorting && theme === "light" && (
+          <>
+            <h2 className="text-[20px] font-extrabold tracking-tight text-[#202020]">
+              {commentCount.toLocaleString("es-CO")} {commentCount === 1 ? "comentario" : "comentarios"}
+            </h2>
+            <button
+              type="button"
+              onClick={() => setSortMode((current) => current === "featured" ? "recent" : "featured")}
+              aria-label={"Ordenar comentarios. Orden actual: " + (sortMode === "featured" ? "Destacados" : "Más recientes")}
+              className="inline-flex items-center gap-2 rounded-full px-2.5 py-2 text-[13px] font-semibold text-[#333] transition-colors hover:bg-[#f0f0f0]"
+            >
+              <span aria-hidden="true" className="inline-flex w-4 flex-col gap-[3px]">
+                <span className="h-[2px] w-4 rounded-full bg-current" />
+                <span className="h-[2px] w-3 rounded-full bg-current" />
+                <span className="h-[2px] w-2 rounded-full bg-current" />
+              </span>
+              Ordenar por
+            </button>
+          </>
+        )}
+        {!(showSorting && theme === "light") && (
+          <span className={"text-[11px] font-semibold tabular-nums " + (theme === "dark" ? "text-white/60" : "text-[#777]")}>
+            {commentCount.toLocaleString("es-CO")} {commentCount === 1 ? "comentario" : "comentarios"}
+          </span>
+        )}
       </div>
 
       {theme === "dark" ? (

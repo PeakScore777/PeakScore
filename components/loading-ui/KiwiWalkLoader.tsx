@@ -185,14 +185,19 @@ export function KiwiWalkLoader() {
         }
 
         .ps-kiwi-bod {
+          position: absolute;
+          top: 0;
+          left: 0;
+          width: 200px;
+          height: 200px;
           translate: 0px 30px;
-          z-index: 3;
+          z-index: 2;
           animation: ps-kiwi-bob 1s infinite ease-in-out;
         }
 
         .ps-kiwi-legr {
           translate: 75px 135px;
-          z-index: 2;
+          z-index: 1;
           animation: ps-kiwi-rstep 1s infinite ease-in;
           animation-delay: 0.45s;
         }

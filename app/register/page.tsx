@@ -1405,16 +1405,6 @@ export default function RegisterPage() {
           {renderQuestion()}
         </div>
 
-        {step !== "persona" && step !== "referral" && step !== "name" && !(isOther && step === "need") && (
-          <button
-            type="button"
-            onClick={goBack}
-            className="mx-auto mt-5 inline-flex items-center gap-2 text-[12px] text-zinc-500 transition hover:text-white"
-          >
-            <ChevronLeft size={15} /> Volver
-          </button>
-        )}
-
         {stepIndex === 0 && (
           <div className="mt-6 space-y-3 text-center">
             <p className="text-[12px] text-zinc-400">

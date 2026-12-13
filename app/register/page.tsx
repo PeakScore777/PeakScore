@@ -128,7 +128,7 @@ const ACCENTS: Record<StepId, string> = {
   need: "#3155d9",
   examDate: "#159bc6",
   dailyTime: "#f0521c",
-  timeTip: "#d72d91",
+  timeTip: "#159d70",
   targetScore: "#159d70",
   targetPreview: "#247fc8",
   concern: "#7138dc",
@@ -423,8 +423,8 @@ export default function RegisterPage() {
     }
 
     const targetMinutes = normalizeDailyMinutes(answers.dailyMinutes);
-    const startMinutes = Math.max(0, targetMinutes - 4);
-    const duration = 1100;
+    const startMinutes = 0;
+    const duration = 2200;
     let startedAt = 0;
     let frame = 0;
 
@@ -952,50 +952,101 @@ export default function RegisterPage() {
 
       case "timeTip": {
         const circumference = 2 * Math.PI * 51;
+        const progressAngle = (-90 + timeTipProgress * 360) * (Math.PI / 180);
+        const progressX = 60 + Math.cos(progressAngle) * 51;
+        const progressY = 60 + Math.sin(progressAngle) * 51;
+        const handAngle = -135 + timeTipProgress * 270;
+
         return (
-          <div className="space-y-5 rounded-[16px] border border-white/[0.12] bg-[#1b1b1d] p-5 text-center">
-            <div className="relative mx-auto h-[144px] w-[144px]" role="img" aria-label={answers.dailyMinutes + " minutos al día"}>
-              <div className="absolute inset-[10px] rounded-full bg-[#131417] shadow-[inset_0_2px_10px_rgba(0,0,0,.7),0_4px_14px_rgba(0,0,0,.28)] ring-1 ring-white/10" />
-              <svg viewBox="0 0 120 120" className="absolute inset-0 h-full w-full" aria-hidden="true">
-                <circle cx="60" cy="60" r="51" fill="none" stroke="#393b40" strokeWidth="7" />
+          <div
+            className="space-y-5 rounded-[18px] border border-emerald-400/20 bg-[#151a18] p-5 text-center transition-shadow duration-700"
+            style={{ boxShadow: `0 14px 45px rgba(0,0,0,.22), 0 0 ${10 + timeTipProgress * 22}px rgba(41,215,125,${0.05 + timeTipProgress * 0.12})` }}
+          >
+            <div
+              className="relative mx-auto h-[168px] w-[168px] transition-transform duration-500"
+              style={{ transform: `scale(${0.94 + timeTipProgress * 0.06})` }}
+              role="img"
+              aria-label={answers.dailyMinutes + " minutos al día"}
+            >
+              <div
+                className="absolute inset-[12px] rounded-full bg-[#101513] ring-1 ring-white/10"
+                style={{ boxShadow: `inset 0 3px 16px rgba(0,0,0,.78), 0 0 ${8 + timeTipProgress * 16}px rgba(41,215,125,.12)` }}
+              />
+              <svg viewBox="0 0 120 120" className="absolute inset-0 h-full w-full overflow-visible" aria-hidden="true">
+                <circle cx="60" cy="60" r="57" fill="none" stroke="rgba(255,255,255,.035)" strokeWidth="1" strokeDasharray="2 5" />
+                <circle cx="60" cy="60" r="51" fill="none" stroke="#353d39" strokeWidth="7" />
                 <circle
                   cx="60"
                   cy="60"
                   r="51"
                   fill="none"
                   stroke="#29d77d"
-                  strokeWidth="5"
+                  strokeWidth="6"
                   strokeLinecap="round"
                   strokeDasharray={circumference}
                   strokeDashoffset={circumference * (1 - timeTipProgress)}
                   transform="rotate(-90 60 60)"
-                  style={{ filter: "drop-shadow(0 0 5px rgba(41,215,125,.55))" }}
+                  style={{ filter: "drop-shadow(0 0 6px rgba(41,215,125,.72))" }}
                 />
-                <circle cx="60" cy="60" r="42" fill="none" stroke="rgba(255,255,255,.07)" strokeWidth="1" />
-                {Array.from({ length: 12 }, (_, index) => {
-                  const angle = (index / 12) * Math.PI * 2 - Math.PI / 2;
-                  const x1 = 60 + Math.cos(angle) * 44;
-                  const y1 = 60 + Math.sin(angle) * 44;
+                <circle cx="60" cy="60" r="43" fill="none" stroke="rgba(255,255,255,.07)" strokeWidth="1" />
+                {Array.from({ length: 24 }, (_, index) => {
+                  const angle = (index / 24) * Math.PI * 2 - Math.PI / 2;
+                  const major = index % 2 === 0;
+                  const x1 = 60 + Math.cos(angle) * (major ? 43 : 45);
+                  const y1 = 60 + Math.sin(angle) * (major ? 43 : 45);
                   const x2 = 60 + Math.cos(angle) * 47;
                   const y2 = 60 + Math.sin(angle) * 47;
-                  return <line key={index} x1={x1} y1={y1} x2={x2} y2={y2} stroke="#777a82" strokeWidth="1.5" strokeLinecap="round" />;
+                  return (
+                    <line
+                      key={index}
+                      x1={x1}
+                      y1={y1}
+                      x2={x2}
+                      y2={y2}
+                      stroke={major ? "#89958e" : "#53615a"}
+                      strokeWidth={major ? "1.8" : "1"}
+                      strokeLinecap="round"
+                    />
+                  );
                 })}
+                <g transform={`rotate(${handAngle} 60 60)`}>
+                  <line x1="60" y1="66" x2="60" y2="29" stroke="#d8e6dc" strokeWidth="3" strokeLinecap="round" />
+                  <path d="M60 25 L55.5 34 L64.5 34 Z" fill="#29d77d" />
+                </g>
+                <circle cx={progressX} cy={progressY} r="8" fill="rgba(41,215,125,.17)" />
+                <circle cx={progressX} cy={progressY} r="4.2" fill="#c5ffdc" stroke="#29d77d" strokeWidth="1.8" style={{ filter: "drop-shadow(0 0 4px rgba(41,215,125,.9))" }} />
+                <circle cx="60" cy="60" r="5.5" fill="#29d77d" stroke="#d9ffe8" strokeWidth="1.5" />
               </svg>
-              <div className="absolute inset-0 flex flex-col items-center justify-center">
-                <p className="text-[31px] font-extrabold tabular-nums text-white">{animatedDailyMinutes}</p>
+              <div className="absolute inset-0 flex flex-col items-center justify-center pt-2">
+                <p
+                  className="text-[35px] font-extrabold tabular-nums tracking-tight text-white"
+                  style={{ textShadow: "0 0 18px rgba(41,215,125,.24)" }}
+                >
+                  {animatedDailyMinutes}
+                </p>
                 <p className="text-[11px] font-semibold text-zinc-400">min al día</p>
               </div>
             </div>
-            <p className="text-[13px] font-bold text-white">
-              {answers.dailyMinutes <= 15
-                ? "Un pequeño paso cada día."
-                : answers.dailyMinutes <= 30
-                  ? "Progreso constante, sin saturarte."
-                  : answers.dailyMinutes <= 45
-                    ? "Un buen espacio para practicar."
-                    : "Tiempo para profundizar y practicar."}
-            </p>
-            <button type="button" onClick={advance} className="flex h-[49px] w-full items-center justify-center gap-2 rounded-[12px] font-bold text-white" style={{ backgroundColor: accent }}>
+            <div className="space-y-1">
+              <p className="text-[13px] font-bold text-white">
+                {answers.dailyMinutes <= 15
+                  ? "Un pequeño paso cada día."
+                  : answers.dailyMinutes <= 30
+                    ? "Progreso constante, sin saturarte."
+                    : answers.dailyMinutes <= 45
+                      ? "Un buen espacio para practicar."
+                      : "Tiempo para profundizar y practicar."}
+              </p>
+              <p className="text-[10px] font-semibold uppercase tracking-[.16em] text-emerald-300/70">
+                Tiempo diario configurado
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={advance}
+              className="flex h-[52px] w-full items-center justify-center gap-2 rounded-[12px] font-bold text-white shadow-[0_8px_24px_rgba(21,157,112,.22)] transition duration-200 hover:brightness-110 active:scale-[.985]"
+              style={{ backgroundColor: accent }}
+            >
               Continuar <ArrowRight size={17} />
             </button>
           </div>

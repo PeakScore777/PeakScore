@@ -86,20 +86,20 @@ function RollingStatNumber({ value }: { value: number }) {
   let ordinal = 0;
 
   return (
-    <span className="inline-flex items-baseline whitespace-nowrap tabular-nums" aria-label={frame.current} aria-live="polite" aria-atomic="true">
+    <span className="inline-flex flex-nowrap items-baseline whitespace-nowrap tabular-nums" aria-label={frame.current} aria-live="polite" aria-atomic="true">
       {characters.map((character, index) => {
-        if (!/\d/.test(character)) return <span aria-hidden="true" key={"separator-" + index}>{character}</span>;
+        if (!/\d/.test(character)) return <span aria-hidden="true" key={"separator-" + index} className="inline-flex flex-none">{character}</span>;
         const position = ordinal++;
         const from = previousAt.get(index) ?? (Number(character) + 9) % 10;
         const to = Number(character);
-        if (from === to) return <span aria-hidden="true" key={"static-" + index}>{character}</span>;
+        if (from === to) return <span aria-hidden="true" key={"static-" + index} className="inline-block flex-none">{character}</span>;
 
         const distance = direction === 1 ? (to - from + 10) % 10 : (from - to + 10) % 10;
         const steps = distance === 0 ? 0 : 10 + distance;
         const reel = Array.from({ length: steps + 1 }, (_, step) => (from + step * direction + 20) % 10);
         return (
           <span key={"reel-" + frame.revision + "-" + index} aria-hidden="true"
-            className="relative inline-block align-baseline overflow-hidden"
+            className="relative inline-block flex-none align-baseline overflow-hidden"
             style={{ width: "0.62em", height: "1em", lineHeight: "1em" }}>
             <motion.span
               initial={{ y: 0 }}
@@ -167,20 +167,20 @@ export default function PublicCreatorChannelStats({
   }, [creatorId]);
 
   return (
-    <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-2 text-[11px] font-semibold text-white/80" aria-label="Estadísticas del canal">
-      <span className="inline-flex items-center gap-1.5" aria-label={stats.followers.toLocaleString("es-CO") + " seguidores"} title="Seguidores">
+    <div className="mt-2 flex w-full min-w-0 flex-nowrap items-center gap-x-2 whitespace-nowrap text-[11px] font-semibold text-white/80 sm:w-auto sm:flex-wrap sm:gap-x-4 sm:gap-y-2" aria-label="Estadísticas del canal">
+      <span className="inline-flex min-w-0 shrink-0 items-center gap-1" aria-label={stats.followers.toLocaleString("es-CO") + " seguidores"} title="Seguidores">
         <PublicChannelMetricIcon kind="followers" />
         <RollingStatNumber value={stats.followers} />
       </span>
-      <span className="inline-flex items-center gap-1.5" aria-label={stats.likes.toLocaleString("es-CO") + " likes"} title="Me gusta">
+      <span className="inline-flex min-w-0 shrink-0 items-center gap-1" aria-label={stats.likes.toLocaleString("es-CO") + " likes"} title="Me gusta">
         <PublicChannelMetricIcon kind="likes" />
         <RollingStatNumber value={stats.likes} />
       </span>
-      <span className="inline-flex items-center gap-1.5" aria-label={stats.videos.toLocaleString("es-CO") + " videos"} title="Videos">
+      <span className="inline-flex min-w-0 shrink-0 items-center gap-1" aria-label={stats.videos.toLocaleString("es-CO") + " videos"} title="Videos">
         <PublicChannelMetricIcon kind="videos" />
         <RollingStatNumber value={stats.videos} />
       </span>
-      <span className="inline-flex items-center gap-1.5" aria-label={stats.views.toLocaleString("es-CO") + " vistas"} title="Vistas">
+      <span className="inline-flex min-w-0 shrink-0 items-center gap-1" aria-label={stats.views.toLocaleString("es-CO") + " vistas"} title="Vistas">
         <PublicChannelMetricIcon kind="views" />
         <RollingStatNumber value={stats.views} />
       </span>

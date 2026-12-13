@@ -621,13 +621,19 @@ export default function RegisterPage() {
                 : "Por definir";
 
   const roleChoice = (persona: Persona) => {
-    const data = PERSONAS.find((item) => item.id === persona);
-    if (!data) return;
-    setAnswers((current) => ({
-      ...current,
-      persona,
-      ...(persona === "other" ? { schoolGrade: "otro" as const } : {}),
-    }));
+    const exists = PERSONAS.some((item) => item.id === persona);
+    if (!exists) return;
+
+    setAnswers((current) => {
+      if (current.persona === persona) return current;
+      return {
+        ...EMPTY_ONBOARDING,
+        persona,
+        referralSource: current.referralSource,
+        displayName: current.displayName,
+        schoolGrade: persona === "professor" || persona === "other" ? "otro" : "undecimo",
+      };
+    });
     advance();
   };
 

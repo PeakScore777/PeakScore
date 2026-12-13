@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
+import { useEffect } from "react";
 import { Clapperboard, Plus } from "lucide-react";
 
 function VideosIcon() {
@@ -16,6 +17,11 @@ function VideosIcon() {
 export default function MobileBottomNavigation() {
   const pathname = usePathname() ?? "/";
   const router = useRouter();
+
+  useEffect(() => {
+    document.body.classList.toggle("ps-mobile-bottom-nav-overlay", pathname === "/chispas" || pathname.startsWith("/chispas/"));
+    return () => document.body.classList.remove("ps-mobile-bottom-nav-overlay");
+  }, [pathname]);
 
   if (
     pathname.startsWith("/login") ||

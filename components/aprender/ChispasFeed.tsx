@@ -3,7 +3,7 @@
 import Image from "next/image";
 import { memo, useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import type { ReactNode } from "react";
-import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
+import { AnimatePresence, motion, useDragControls, useReducedMotion } from "framer-motion";
 import Link from "next/link";
 import {
   ArrowUp,
@@ -559,7 +559,7 @@ export default function ChispasFeed({
   const [commentsOpen, setCommentsOpen] = useState(false);
   const [commentPanelCount, setCommentPanelCount] = useState(0);
   const [commentsExpanded, setCommentsExpanded] = useState(false);
-  const commentsDragStartYRef = useRef<number | null>(null);
+  const commentsDragControls = useDragControls();
   const [shareCopied, setShareCopied] = useState(false);
   const [shareFeedback, setShareFeedback] = useState("¡Enlace copiado!");
   const [manualCopyUrl, setManualCopyUrl] = useState<string | null>(null);
@@ -1643,6 +1643,19 @@ export default function ChispasFeed({
               animate={{ y: 0, opacity: 1 }}
               exit={{ y: "100%", opacity: 0.96 }}
               transition={{ type: "spring", stiffness: 330, damping: 34 }}
+              drag="y"
+              dragControls={commentsDragControls}
+              dragListener={false}
+              dragConstraints={{ top: 0, bottom: 560 }}
+              dragElastic={{ top: 0, bottom: 0.12 }}
+              dragMomentum={false}
+              onDragEnd={(_, info) => {
+                const distance = info.offset.y;
+                if (distance > 65) {
+                  if (commentsExpanded && distance < 180) setCommentsExpanded(false);
+                  else setCommentsOpen(false);
+                }
+              }}
               className={"flex w-full max-w-[760px] flex-col overflow-hidden rounded-t-[22px] border border-white/10 bg-[#101010] text-white shadow-[0_-12px_60px_rgba(0,0,0,.45)] transition-[height] duration-300 ease-out sm:rounded-[22px] " + (commentsExpanded ? "h-[min(88dvh,1280px)]" : "h-[min(68dvh,840px)] sm:h-[min(84dvh,840px)]")}
             >
               <div className="flex shrink-0 flex-col border-b border-white/10 px-5 pb-3">
@@ -1650,25 +1663,7 @@ export default function ChispasFeed({
                   role="button"
                   tabIndex={0}
                   aria-label="Mantén pulsado y desliza para mover los comentarios"
-                  onPointerDown={(event) => {
-                    commentsDragStartYRef.current = event.clientY;
-                    event.currentTarget.setPointerCapture(event.pointerId);
-                  }}
-                  onPointerUp={(event) => {
-                    const startY = commentsDragStartYRef.current;
-                    commentsDragStartYRef.current = null;
-                    if (startY === null) return;
-
-                    const offsetY = event.clientY - startY;
-                    if (offsetY < -36) setCommentsExpanded(true);
-                    if (offsetY > 55) {
-                      if (commentsExpanded) setCommentsExpanded(false);
-                      else setCommentsOpen(false);
-                    }
-                  }}
-                  onPointerCancel={() => {
-                    commentsDragStartYRef.current = null;
-                  }}
+                  onPointerDown={(event) => commentsDragControls.start(event)}
                   onKeyDown={(event) => {
                     if (event.key === "Enter" || event.key === " ") {
                       event.preventDefault();
@@ -1676,7 +1671,7 @@ export default function ChispasFeed({
                     }
                     if (event.key === "Escape") setCommentsOpen(false);
                   }}
-                  className="mx-auto mt-2.5 flex h-4 w-12 shrink-0 touch-none cursor-grab items-center justify-center rounded-full active:cursor-grabbing sm:hidden"
+                  className="mx-auto mt-1.5 flex h-7 w-20 shrink-0 touch-none cursor-grab items-center justify-center rounded-full active:cursor-grabbing sm:hidden"
                 >
                   <span className="pointer-events-none h-1 w-12 rounded-full bg-white/25" />
                 </div>

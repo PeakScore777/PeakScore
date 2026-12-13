@@ -951,7 +951,7 @@ export default function Navbar({
             {/* COMENZAR */}
 
             <Link
-              href="/register"
+              href="/register?fresh=1"
               className={`
                 group
                 relative
@@ -1509,7 +1509,7 @@ export default function Navbar({
                 </Link>
 
                 <Link
-                  href="/register"
+                  href="/register?fresh=1"
                   onClick={closeNavigation}
                   className={`
                     flex
@@ -1718,7 +1718,7 @@ function AuthGateModal({
           {/* REGISTRO */}
 
           <Link
-            href="/register"
+            href="/register?fresh=1"
             onClick={onClose}
             className={`
               flex

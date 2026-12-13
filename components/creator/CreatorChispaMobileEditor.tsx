@@ -3,6 +3,9 @@
 import Image from "next/image";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
+  AlignCenter,
+  AlignLeft,
+  AlignRight,
   Check,
   ChevronDown,
   ChevronUp,
@@ -11,13 +14,19 @@ import {
   LoaderCircle,
   Pause,
   Play,
-  SlidersHorizontal,
+  RotateCcw,
+  Sparkles,
   Type,
 } from "lucide-react";
 import {
+  CHISPA_ASPECT_RATIOS,
+  CHISPA_FILTERS,
   renderEditedChispaVideo,
+  type ChispaAspectRatio,
   type ChispaFilter,
+  type ChispaTextAlign,
   type ChispaTextPosition,
+  type ChispaTextStyle,
 } from "@/lib/creator/render-chispa-edit";
 
 type Props = {
@@ -27,14 +36,56 @@ type Props = {
   onApply: (file: File, thumbnail: File | null) => Promise<void> | void;
 };
 
-type Panel = "trim" | "text" | "filters" | "thumbnail";
+type Panel = "crop" | "text" | "effects" | "thumbnail";
 
-const FILTERS: { id: ChispaFilter; label: string; preview: string }[] = [
-  { id: "original", label: "Original", preview: "none" },
-  { id: "contrast", label: "Contraste", preview: "contrast(1.16) saturate(1.08)" },
-  { id: "warm", label: "Cálido", preview: "saturate(1.18) sepia(.16)" },
-  { id: "mono", label: "B&N", preview: "grayscale(1)" },
-  { id: "vivid", label: "Intenso", preview: "saturate(1.32) contrast(1.08)" },
+const EFFECTS: { id: ChispaFilter; label: string; group: "Tendencias" | "Retrato" | "Paisaje" }[] = [
+  { id: "original", label: "Natural", group: "Tendencias" },
+  { id: "clean", label: "Nítido", group: "Tendencias" },
+  { id: "golden", label: "Dorado", group: "Tendencias" },
+  { id: "vivid", label: "Vibrante", group: "Tendencias" },
+  { id: "cinema", label: "Cine", group: "Tendencias" },
+  { id: "portrait", label: "Retrato", group: "Retrato" },
+  { id: "soft", label: "Suave", group: "Retrato" },
+  { id: "noir", label: "Noir", group: "Retrato" },
+  { id: "cool", label: "Frío", group: "Paisaje" },
+  { id: "nature", label: "Verde", group: "Paisaje" },
+  { id: "sunset", label: "Atardecer", group: "Paisaje" },
+];
+
+const TEXT_STYLES: { id: ChispaTextStyle; label: string; sample: string }[] = [
+  { id: "classic", label: "Clásica", sample: "Aa" },
+  { id: "elegant", label: "Elegante", sample: "Aa" },
+  { id: "neon", label: "Neón", sample: "Aa" },
+  { id: "retro", label: "Retro", sample: "Aa" },
+  { id: "impact", label: "Fuerte", sample: "Aa" },
+];
+
+const TEXT_COLORS = [
+  { label: "Blanco", value: "#ffffff" },
+  { label: "Negro", value: "#111111" },
+  { label: "Amarillo", value: "#ffe45c" },
+  { label: "Turquesa", value: "#35e6cc" },
+  { label: "Coral", value: "#ff796c" },
+  { label: "Rosa", value: "#ff91c8" },
+  { label: "Azul", value: "#77baff" },
+  { label: "Verde", value: "#9be36b" },
+];
+
+const TEXT_FONTS: Record<ChispaTextStyle, string> = {
+  classic: "system-ui, sans-serif",
+  elegant: "Georgia, serif",
+  neon: "Arial, sans-serif",
+  retro: "'Trebuchet MS', sans-serif",
+  impact: "Impact, 'Arial Narrow', sans-serif",
+};
+
+const ASPECTS: { id: ChispaAspectRatio; label: string; description: string }[] = [
+  { id: "original", label: "Original", description: "Original" },
+  { id: "9:16", label: "9:16", description: "Vertical" },
+  { id: "16:9", label: "16:9", description: "Horizontal" },
+  { id: "1:1", label: "1:1", description: "Cuadrado" },
+  { id: "3:4", label: "3:4", description: "Retrato" },
+  { id: "4:3", label: "4:3", description: "Clásico" },
 ];
 
 const TEXT_POSITIONS: { id: ChispaTextPosition; label: string }[] = [
@@ -121,12 +172,23 @@ export default function CreatorChispaMobileEditor({ file, previewUrl, onBack, on
   const [panel, setPanel] = useState<Panel | null>(null);
   const [toolsExpanded, setToolsExpanded] = useState(false);
   const [duration, setDuration] = useState(0);
+  const [sourceAspectRatio, setSourceAspectRatio] = useState(9 / 16);
+  const [aspectRatio, setAspectRatio] = useState<ChispaAspectRatio>("9:16");
+  const [cropZoom, setCropZoom] = useState(1);
+  const [cropPanX, setCropPanX] = useState(0);
+  const [cropPanY, setCropPanY] = useState(0);
+  const cropDragRef = useRef<{ pointerId: number; x: number; y: number } | null>(null);
   const [trimStart, setTrimStart] = useState(0);
   const [trimEnd, setTrimEnd] = useState(0);
   const [playhead, setPlayhead] = useState(0);
   const [filter, setFilter] = useState<ChispaFilter>("original");
   const [overlayText, setOverlayText] = useState("");
   const [textPosition, setTextPosition] = useState<ChispaTextPosition>("bottom");
+  const [textStyle, setTextStyle] = useState<ChispaTextStyle>("classic");
+  const [textColor, setTextColor] = useState("#ffffff");
+  const [textAlign, setTextAlign] = useState<ChispaTextAlign>("center");
+  const [textBackground, setTextBackground] = useState(false);
+  const [effectGroup, setEffectGroup] = useState<"Tendencias" | "Retrato" | "Paisaje">("Tendencias");
   const [paused, setPaused] = useState(false);
   const [thumbnail, setThumbnail] = useState<File | null>(null);
   const [thumbnailUrl, setThumbnailUrl] = useState<string | null>(null);
@@ -137,12 +199,18 @@ export default function CreatorChispaMobileEditor({ file, previewUrl, onBack, on
   const hasEdits = trimStart > 0.15
     || (duration > 0 && trimEnd < duration - 0.2)
     || filter !== "original"
-    || Boolean(overlayText.trim());
+    || aspectRatio !== "9:16"
+    || cropZoom > 1.001
+    || Math.abs(cropPanX) > 0.01
+    || Math.abs(cropPanY) > 0.01
+    || Boolean(overlayText.trim())
+    || textStyle !== "classic"
+    || textColor !== "#ffffff"
+    || textAlign !== "center"
+    || textBackground;
 
-  const currentFilter = useMemo(
-    () => FILTERS.find((item) => item.id === filter)?.preview ?? "none",
-    [filter],
-  );
+  const currentFilter = useMemo(() => CHISPA_FILTERS[filter], [filter]);
+  const selectedAspect = CHISPA_ASPECT_RATIOS[aspectRatio] ?? sourceAspectRatio;
 
   useEffect(() => {
     return () => {
@@ -220,8 +288,13 @@ export default function CreatorChispaMobileEditor({ file, previewUrl, onBack, on
             startSeconds: trimStart,
             endSeconds: trimEnd,
             filter,
+            aspectRatio,
+            zoom: cropZoom,
+            panX: cropPanX,
+            panY: cropPanY,
             overlayText,
             textPosition,
+            textOptions: { style: textStyle, color: textColor, align: textAlign, background: textBackground },
             onProgress: setProgress,
           })
         : file;

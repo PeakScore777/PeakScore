@@ -1866,7 +1866,10 @@ export default function ChispasFeed({
                     </button>
                   )}
                   <div className="pointer-events-none absolute inset-x-0 bottom-0 h-56 bg-gradient-to-t from-black/90 via-black/35 to-transparent"/>
-                  <div className="absolute inset-x-4 bottom-5 z-10 lg:hidden">
+                  <div
+                    className="absolute inset-x-4 z-10 lg:hidden"
+                    style={{ bottom: "calc(66px + env(safe-area-inset-bottom, 0px))" }}
+                  >
                     <div className="flex items-center gap-2">
                       <Link href={"/canal/" + encodeURIComponent(item.ownerId)} className="flex min-w-0 flex-1 items-center gap-2 outline-none">
                         <Image src={item.avatarUrl} alt="" width={36} height={36} unoptimized className="size-9 shrink-0 rounded-full border border-white/30 object-cover"/>
@@ -1877,7 +1880,7 @@ export default function ChispasFeed({
                       </Link>
                     </div>
                     <h2 className="mt-3 line-clamp-2 text-sm font-black leading-5 text-white sm:text-base">{item.title}</h2>
-                    <div className="mt-1 max-w-full pr-12 text-xs leading-5 text-white/90">
+                    <div className="mt-1 max-w-full pr-12 text-[13px] leading-[1.4] text-white/95">
                       {descriptionExpanded ? (
                         <div className="max-h-[56dvh] overflow-y-auto overscroll-contain whitespace-pre-wrap pr-1 [scrollbar-width:none]">
                           {item.description}
@@ -1901,7 +1904,7 @@ export default function ChispasFeed({
                         </div>
                       ) : (
                         <div className="relative">
-                          <p className="line-clamp-2 whitespace-pre-wrap pr-14 text-xs leading-5 text-white/90">
+                          <p className="line-clamp-2 whitespace-pre-wrap pr-14 text-[13px] leading-[1.4] text-white/95">
                             {item.description}
                           </p>
                           {descriptionIsLong && (

@@ -77,9 +77,12 @@ export async function GET(request: Request) {
       // The user just completed this onboarding flow, so persist their latest choices
       // even when the OAuth provider returns an account that already exists.
       if (user && validPersona) {
+        const preferredName =
+          typeof onboarding?.displayName === "string" ? onboarding.displayName.trim() : "";
         await supabase.auth.updateUser({
           data: {
             signup_persona: requestedPersona,
+            ...(preferredName ? { full_name: preferredName, name: preferredName } : {}),
             ...(onboarding ? { signup_onboarding: onboarding } : {}),
           },
         });

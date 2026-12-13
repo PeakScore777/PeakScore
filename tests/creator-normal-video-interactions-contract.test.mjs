@@ -137,8 +137,10 @@ test("video actions persist saves and open the reusable comments bottom sheet", 
   assert.match(actions, /setCommentsOpen\(true\)/);
   assert.match(actions, /showComments && commentsOpen/);
   assert.match(actions, /<CreatorContentComments/);
-  assert.match(actions, /h-\[min\(58dvh,780px\)\]/);
-  assert.match(actions, /h-\[min\(84dvh,1280px\)\]/);
+  assert.match(actions, /h-\[min\(72dvh,680px\)\]/);
+  assert.match(actions, /h-\[min\(88dvh,900px\)\]/);
+  assert.match(actions, /fixed inset-0 z-\[12000\] flex items-end/);
+  assert.match(actions, /mx-auto mt-1\.5 flex h-7 w-20 shrink-0 touch-none cursor-grab/);
   assert.match(actions, /useDragControls/);
   assert.match(actions, /dragControls=\{commentsDragControls\}/);
   assert.match(actions, /dragListener=\{false\}/);

@@ -428,7 +428,7 @@ test("el Me gusta de Chispas reproduce la animación Uiverse completa y conserva
   assert.match(feed, /bg-transparent text-white transition sm:bg-black\/55 sm:backdrop-blur sm:hover:bg-black\/80/);
   assert.match(feed, /expandedDescriptionIds/);
   assert.match(feed, /descriptionIsLong = item\.description\.trim\(\)\.length > 100/);
-  assert.match(feed, /line-clamp-2 whitespace-pre-wrap pr-14 text-\[13px\] leading-\[1\.4\] text-white\/95/);
+  assert.ok(feed.includes('line-clamp-2 whitespace-pre-wrap pr-14 text-[13px] leading-[1.4] text-white/95'));
   assert.match(feed, /Ver más/);
   assert.match(feed, /\bmenos\b/);
   assert.match(globalCss, /\.ps-chispa-heart-filled[\s\S]*?fill: var\(--ps-chispa-heart-color\)/);
@@ -747,7 +747,7 @@ test("Chispas llena el viewport móvil y mantiene un único botón Seguir en el 
   const rightAsideEnd = feed.indexOf("</aside>", rightAsideStart);
   assert.ok(leftAsideStart >= 0 && leftAsideEnd > leftAsideStart);
   assert.ok(mobileOverlayStart >= 0 && mobileOverlayEnd > mobileOverlayStart);
-  assert.match(feed, /bottom: "calc\\(66px \\+ env\\(safe-area-inset-bottom, 0px\\)\\)"/);
+  assert.ok(feed.includes('bottom: "calc(66px + env(safe-area-inset-bottom, 0px))"'));
   assert.ok(rightAsideStart >= 0 && rightAsideEnd > rightAsideStart);
   const leftAside = feed.slice(leftAsideStart, leftAsideEnd);
   const mobileOverlay = feed.slice(mobileOverlayStart, mobileOverlayEnd);
@@ -851,8 +851,8 @@ test("la creación móvil de Chispas pasa directamente de galería a detalles", 
   assert.match(uploader, /Publicar Chispa/);
 });
 test("la barra inferior móvil ocupa menos alto y conserva el espacio seguro del dispositivo", () => {
-  assert.match(mobileNavigationCss, /padding-bottom: calc\\(58px \\+ env\\(safe-area-inset-bottom, 0px\\)\\)/);
-  assert.match(mobileNavigationCss, /min-height: calc\\(54px \\+ env\\(safe-area-inset-bottom, 0px\\)\\)/);
-  assert.match(mobileNavigationCss, /padding: 3px 10px calc\\(3px \\+ env\\(safe-area-inset-bottom, 0px\\)\\)/);
-  assert.match(mobileNavigationCss, /min-height: 42px/);
+  assert.ok(mobileNavigationCss.includes("padding-bottom: calc(58px + env(safe-area-inset-bottom, 0px))"));
+  assert.ok(mobileNavigationCss.includes("min-height: calc(54px + env(safe-area-inset-bottom, 0px))"));
+  assert.ok(mobileNavigationCss.includes("padding: 3px 10px calc(3px + env(safe-area-inset-bottom, 0px))"));
+  assert.ok(mobileNavigationCss.includes("min-height: 42px"));
 });

@@ -199,21 +199,21 @@ const CONCERNS = [
 ] as const;
 
 const PARENT_CONCERNS = [
-  ["support", "No sé cómo acompañarle en su preparación."],
-  ["routine", "Le cuesta mantener una rutina de estudio."],
   ["exam_stress", "Los simulacros o el ICFES le generan estrés."],
-  ["weak_areas", "Tiene dificultades en una o varias áreas."],
-  ["study_focus", "No sabe qué temas necesita reforzar."],
-  ["score", "Me preocupa que no alcance el puntaje que necesita."],
+  ["pace", "El ritmo de preparación va demasiado rápido o demasiado lento."],
+  ["study_time", "Dedica mucho tiempo a estudiar y no sabe qué priorizar."],
+  ["start", "No sabe por dónde empezar a prepararse."],
+  ["topics", "Siente que tiene demasiados temas por aprender."],
+  ["score", "Necesita mejorar sus resultados de Saber 11."],
 ] as const;
 
 const PROFESSOR_CONCERNS = [
-  ["different_levels", "En mi grupo hay estudiantes con niveles muy distintos."],
-  ["question_style", "Les cuesta resolver preguntas tipo ICFES."],
-  ["time", "No tengo tiempo para acompañar a cada estudiante."],
-  ["identify_gaps", "Necesito detectar vacíos por competencia."],
-  ["follow_up", "Me cuesta hacer seguimiento al progreso individual."],
-  ["resources", "Necesito más recursos para practicar y evaluar."],
+  ["exam_stress", "A mis estudiantes les estresan los simulacros."],
+  ["pace", "No todos avanzan al mismo ritmo."],
+  ["study_time", "Dedican demasiado tiempo sin identificar prioridades."],
+  ["start", "No saben por dónde empezar a reforzar."],
+  ["topics", "Tienen demasiados temas por aprender."],
+  ["score", "Necesitan mejorar sus resultados de Saber 11."],
 ] as const;
 
 const GOALS = [
@@ -837,11 +837,9 @@ export default function RegisterPage() {
           <div className="space-y-3">
             <div className="grid grid-cols-2 gap-2.5">
               {[
-                [250, "250+", "Primera gran meta", Check],
-                [300, "300+", "Buen punto de partida", Target],
-                [350, "350+", "Meta competitiva", Trophy],
-                [400, "400+", "Alto rendimiento", Trophy],
-                [450, "450+", "Mi máximo potencial", Sparkles],
+                [250, "Meta inicial", "Un primer objetivo concreto", Check],
+                [350, "Buena calificación", "Una meta más exigente", Target],
+                [400, "Puntaje alto", "Quiero apuntar más arriba", Trophy],
               ].map(([value, label, detail, Icon]) => (
                 <ChoiceCard
                   key={value as number}

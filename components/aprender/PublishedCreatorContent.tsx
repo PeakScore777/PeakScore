@@ -1675,7 +1675,7 @@ export default function PublishedCreatorContent({
               </div>
             )}
 
-            <h1 className="mt-5 min-w-0 max-w-full break-words text-2xl font-black tracking-tight sm:text-3xl [overflow-wrap:anywhere]">{content.title}</h1>
+            <h1 className="mt-5 min-w-0 max-w-full break-words text-2xl font-black tracking-tight sm:text-3xl [overflow-wrap:anywhere] sm:break-normal sm:[overflow-wrap:normal]">{content.title}</h1>
 
             <div className="mt-2 min-w-0 sm:hidden">
               <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-[13px] leading-5">
@@ -1695,18 +1695,24 @@ export default function PublishedCreatorContent({
               </div>
               {content.description.trim() && (
                 <div className="mt-2 box-border w-full min-w-0 max-w-full overflow-hidden rounded-xl bg-[#f1f1f1] px-3.5 py-3 text-[#202020]">
-                  <p className={"w-full min-w-0 break-words whitespace-pre-wrap text-[13px] leading-[1.55] [overflow-wrap:anywhere] " + (content.description.trim().length > 120 ? "line-clamp-3" : "")}>
-                    {content.description}
-                  </p>
-                  {content.description.trim().length > 120 && (
-                    <button
-                      type="button"
-                      onClick={() => setMobileDescriptionOpen(true)}
-                      aria-haspopup="dialog"
-                      className="mt-1 inline-flex max-w-full items-center text-left text-[12px] font-extrabold text-[#252525] hover:underline"
-                    >
-                      …Ver más
-                    </button>
+                  {content.description.trim().length > 120 ? (
+                    <div className="relative min-w-0">
+                      <p className="line-clamp-3 w-full min-w-0 break-words whitespace-pre-wrap pr-1 text-[13px] leading-[1.55] [overflow-wrap:anywhere]">
+                        {content.description}
+                      </p>
+                      <button
+                        type="button"
+                        onClick={() => setMobileDescriptionOpen(true)}
+                        aria-haspopup="dialog"
+                        className="absolute bottom-0 right-0 bg-[#f1f1f1] pl-1 text-[12px] font-extrabold leading-5 text-[#252525] hover:underline"
+                      >
+                        …Ver más
+                      </button>
+                    </div>
+                  ) : (
+                    <p className="w-full min-w-0 break-words whitespace-pre-wrap text-[13px] leading-[1.55] [overflow-wrap:anywhere]">
+                      {content.description}
+                    </p>
                   )}
                 </div>
               )}
@@ -1917,6 +1923,10 @@ export default function PublishedCreatorContent({
 
             <section className="mt-8 border-t border-[#e6e6e6] pt-6" aria-label="Información del video">
               <h3 className="text-[20px] font-black tracking-tight">Información del video</h3>
+              <div className="mt-4 rounded-xl bg-[#f3f3f3] p-3">
+                <p className="text-[10px] font-bold uppercase tracking-[.1em] text-[#777]">Título</p>
+                <p className="mt-1 break-words text-sm font-extrabold leading-5 text-[#222] [overflow-wrap:anywhere]">{content.title}</p>
+              </div>
               <div className="mt-5 space-y-4">
                 <div className="flex min-w-0 items-center gap-3">
                   <img

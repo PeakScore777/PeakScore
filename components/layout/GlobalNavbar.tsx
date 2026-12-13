@@ -71,6 +71,20 @@ const CHARACTER_AVATARS: Record<string, string> = {
   orby: "/avatars/photo_perfil/orbyp.png",
 };
 
+const COMMUNITY_DEFAULT_AVATAR = "/avatars/default-user.png";
+const CREATOR_DEFAULT_AVATAR = "/images/branding/peakscore-navbar-logo.png";
+
+function isGoogleHostedAvatar(src: string | null | undefined): boolean {
+  if (!src) return false;
+
+  try {
+    const hostname = new URL(src).hostname.toLowerCase();
+    return hostname === "googleusercontent.com" || hostname.endsWith(".googleusercontent.com");
+  } catch {
+    return false;
+  }
+}
+
 const LEARN_ITEMS: NavigationItem[] = [
   {
     href: "/aprender/juegos",
@@ -293,6 +307,16 @@ export default function GlobalNavbar() {
   const selectedCharacterAvatar = selectedCharacter
     ? CHARACTER_AVATARS[selectedCharacter] ?? null
     : null;
+
+  const isCreatorArea =
+    pathname === "/profesor" || pathname.startsWith("/profesor/");
+  const profileAvatarUrl =
+    profile?.avatarUrl && !isGoogleHostedAvatar(profile.avatarUrl)
+      ? profile.avatarUrl
+      : COMMUNITY_DEFAULT_AVATAR;
+  const navbarAvatarSrc = isCreatorArea
+    ? CREATOR_DEFAULT_AVATAR
+    : selectedCharacterAvatar ?? profileAvatarUrl;
 
   /* ============================================================
      APLICAR TEMA AL DOCUMENTO
@@ -910,37 +934,13 @@ export default function GlobalNavbar() {
                     : "border-slate-200 bg-slate-100 hover:border-violet-400"
                 }`}
               >
-                {selectedCharacterAvatar ? (
-                  <Image
-                    src={selectedCharacterAvatar}
-                    alt={displayName}
-                    fill
-                    sizes="40px"
-                    className="object-cover"
-                  />
-                ) : profile?.avatarUrl ? (
-                  <Image
-                    src={profile.avatarUrl}
-                    alt={displayName}
-                    fill
-                    sizes="40px"
-                    className="object-cover"
-                  />
-                ) : (
-                  <span
-                    className={`text-sm font-black ${
-                      isDark
-                        ? "text-white"
-                        : "text-slate-700"
-                    }`}
-                  >
-                    {profile ? (
-                      firstInitial
-                    ) : (
-                      <Users className="h-4 w-4" />
-                    )}
-                  </span>
-                )}
+                <Image
+                  src={navbarAvatarSrc}
+                  alt={isCreatorArea ? "PeakScore" : displayName}
+                  fill
+                  sizes="40px"
+                  className={isCreatorArea ? "object-contain p-1" : "object-cover"}
+                />
               </button>
               ) : profileLoading ? (
                 <span

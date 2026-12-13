@@ -526,7 +526,7 @@ export default function RegisterPage() {
       case "examDate":
         return "Usaremos esta fecha para organizar tu preparación.";
       case "dailyTime":
-        return "Usaremos esta información para personalizar tu experiencia.";
+        return "";
       case "targetScore":
         return "Elige una meta que te motive. Podrás cambiarla después.";
       case "timeTip":
@@ -855,16 +855,14 @@ export default function RegisterPage() {
           <div className="space-y-3">
             <div className="grid grid-cols-2 gap-2.5">
               {[
-                [15, "15 min", "Mantén el ritmo", Clock3],
-                [30, "30 min", "Progreso constante", Clock3],
-                [45, "45 min", "Toma la delantera", Target],
-                [60, "1 hora o más", "Máximo potencial", Trophy],
-              ].map(([value, label, detail, Icon]) => (
+                [15, "15 min"],
+                [30, "30 min"],
+                [45, "45 min"],
+                [60, "1 hora o más"],
+              ].map(([value, label]) => (
                 <ChoiceCard
                   key={value as number}
                   label={label as string}
-                  description={detail as string}
-                  Icon={Icon as LucideIcon}
                   accent={accent}
                   compact
                   onClick={() => choose("dailyMinutes", value as number)}

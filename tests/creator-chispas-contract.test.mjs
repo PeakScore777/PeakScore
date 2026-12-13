@@ -923,3 +923,12 @@ test("la descripción de Chispas se resume a una línea en PC y restaura su expa
   assert.match(feed, /desktopSidePanelOpen/);
   assert.match(feed, /setDescriptionDetailsOpen\(false\)/);
 });
+
+test("la ruta del editor móvil oculta OmegaX y Chispas muestra una carga de video neutra", () => {
+  assert.match(globalOmegaLauncher, /path === "\/crear" \|\| path\.startsWith\("\/crear\/"\)/);
+  assert.match(feed, /readyVideoIds/);
+  assert.match(feed, /onLoadedData=\{\(\) => \{/);
+  assert.match(feed, /Cargando Chispa/);
+  assert.match(channelRail, /#303030_0%,#171717_54%,#090909_100%/);
+  assert.doesNotMatch(channelRail, /#443026/);
+});

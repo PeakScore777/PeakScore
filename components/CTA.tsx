@@ -595,7 +595,7 @@ export default function CTA({ theme: externalTheme }: CTAProps) {
             className="mt-9"
           >
             <Link
-              href="/register"
+              href="/register?fresh=1"
               aria-label="Únete a PeakScore"
               className={`
                 group

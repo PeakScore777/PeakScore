@@ -643,9 +643,8 @@ export default function CreatorCommentsManager({ item, onClose }: Props) {
         <div className="creator-comments-scroll min-h-0 flex-1 overflow-y-auto px-5 sm:px-7">
           {loadError && <p role="alert" className="my-4 rounded-lg border border-[#70403c] bg-[#291b1a] px-4 py-3 text-xs text-[#efb7b0]">{loadError}</p>}
           {loading ? (
-            <div className="flex min-h-[390px] flex-col items-center justify-center gap-1 text-center">
+            <div className="flex min-h-[390px] items-center justify-center">
               <KiwiWalkLoader />
-              <p className="text-xs font-semibold text-[#a5a5a5]">Cargando comentarios</p>
             </div>
           ) : visibleComments.length === 0 ? (
             <div className="relative top-20 flex min-h-[390px] flex-col items-center justify-center px-4 text-center">

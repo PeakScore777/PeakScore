@@ -218,17 +218,17 @@ test("Chispas permanece en el Explorador y nunca entra en videos normales", () =
 });
 
 test("Contenido mantiene solo videos normales y Chispas se muestra en una pestaña independiente", () => {
-  assert.match(channelVideos, /type ChannelMode = "content" \\| "chispas" \\| "material"/);
-  assert.match(channelVideos, /onClick=\\{\\(\\) => setMode\\("chispas"\\)\\}/);
-  assert.match(channelVideos, /<ChispasChannelRail key=\\{ownerId \\?\\? "no-owner"\\} creatorId=\\{ownerId\\} gridMode \\/>/);
-  assert.doesNotMatch(channelVideos, /<ChispasChannelRail key=\\{ownerId \\?\\? "no-owner"\\} creatorId=\\{ownerId\\} \\/>/);
-  assert.equal((channelVideos.match(/\\.eq\\("is_short", false\\)/g) ?? []).length, 2);
-  assert.match(channelRail, /if \\(gridMode && mode === "channel" && creatorId\\)/);
-  assert.match(channelRail, /grid-cols-3 gap-x-1 gap-y-5 sm:grid-cols-4 sm:gap-3 xl:grid-cols-5/);
-  assert.match(channelRail, /\\/chispas\\?video=/);
-  assert.match(channelRail, /Todavía no hay Chispas publicadas/);
-  assert.match(channelVideos, /visibleItems\\.length > 0/);
-  assert.match(channelVideos, /visiblePremiumItems\\.length > 0/);
+  assert.ok(channelVideos.includes('type ChannelMode = "content" | "chispas" | "material";'));
+  assert.ok(channelVideos.includes('onClick={() => setMode("chispas")}'));
+  assert.ok(channelVideos.includes('<ChispasChannelRail key={ownerId ?? "no-owner"} creatorId={ownerId} gridMode />'));
+  assert.equal(channelVideos.includes('<ChispasChannelRail key={ownerId ?? "no-owner"} creatorId={ownerId} />'), false);
+  assert.equal(channelVideos.split('.eq("is_short", false)').length - 1, 2);
+  assert.ok(channelRail.includes('if (gridMode && mode === "channel" && creatorId)'));
+  assert.ok(channelRail.includes('grid-cols-3 gap-x-1 gap-y-5 sm:grid-cols-4 sm:gap-3 xl:grid-cols-5'));
+  assert.ok(channelRail.includes('/chispas?video='));
+  assert.ok(channelRail.includes('Todavía no hay Chispas publicadas'));
+  assert.ok(channelVideos.includes('visibleItems.length > 0'));
+  assert.ok(channelVideos.includes('visiblePremiumItems.length > 0'));
 });
 test("Creator Studio permite subir y filtrar publicaciones Chispas", () => {
   assert.match(studio, /CreatorChispasUploader/);

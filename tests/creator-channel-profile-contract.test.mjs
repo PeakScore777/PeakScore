@@ -149,7 +149,7 @@ test("el canal muestra contenido y portadas reales de documentos del Drive en Ma
   assert.match(videos, /Contenido/);
   assert.match(videos, /Chispas/);
   assert.match(videos, /Material/);
-  assert.match(videos, /type ChannelMode = "content" \\| "chispas" \\| "material"/);
+  assert.ok(videos.includes('type ChannelMode = "content" | "chispas" | "material";'));
   assert.match(videos, /gridMode/);
   assert.doesNotMatch(videos, /Más recientes/);
   assert.doesNotMatch(profile, /<Star|Aún sin valoraciones|Valoración del profesor/);

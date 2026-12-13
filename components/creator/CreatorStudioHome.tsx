@@ -706,7 +706,7 @@ export default function CreatorStudioHome() {
             </div>
             <div className="flex flex-wrap items-center gap-2">
               <CreatorChispasUploader onCreated={() => { void loadContents(); }} />
-              <button type="button" onClick={() => openCreator("course")} className="inline-flex h-11 items-center gap-1 rounded-full border border-[#7145a5] bg-[#542b83] px-3.5 text-xs font-bold text-white transition-colors hover:bg-[#66369b]">
+              <button type="button" onClick={() => openCreator("course")} className="hidden min-[761px]:inline-flex h-11 items-center gap-1 rounded-full border border-[#7145a5] bg-[#542b83] px-3.5 text-xs font-bold text-white transition-colors hover:bg-[#66369b]">
                 <Plus className="size-5 shrink-0" strokeWidth={2.4} aria-hidden="true" /> Añadir curso
               </button>
             </div>

@@ -510,7 +510,7 @@ export default function RegisterPage() {
       default:
         return "";
     }
-  }, [step, isProfessor]);
+  }, [step, isProfessor, isParent]);
 
   function update<K extends keyof SignupOnboarding>(key: K, value: SignupOnboarding[K]) {
     setAnswers((current) => ({ ...current, [key]: value }));

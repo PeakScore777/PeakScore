@@ -333,7 +333,7 @@ export default function CreatorTeacherProfile({
         const { data: profileRow } = await withTimeout(
           supabase
             .from("profiles")
-            .select("full_name,email,avatar_url,profile_banner_url,profile_bio,created_at,creator_premium_monthly_price_cop,creator_rating_avg,creator_rating_count,creator_rating_students_count,creator_rating_videos_count,creator_is_verified,creator_verified_at")
+            .select("full_name,email,avatar_url,profile_banner_url,creator_profile_bio,created_at,creator_premium_monthly_price_cop,creator_rating_avg,creator_rating_count,creator_rating_students_count,creator_rating_videos_count,creator_is_verified,creator_verified_at")
             .eq("id", userId)
             .maybeSingle(),
           1200,
@@ -343,6 +343,7 @@ export default function CreatorTeacherProfile({
         if (cancelled || !profileRow) return;
         setProfile({
           ...profileRow,
+          profile_bio: profileRow.creator_profile_bio ?? "",
           account_name: null,
         } as CreatorTeacherProfileData);
       } catch (loadError) {

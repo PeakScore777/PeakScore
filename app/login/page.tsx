@@ -160,7 +160,7 @@ export default function LoginPage() {
       <div className="mx-auto flex w-full max-w-[650px] flex-col justify-center">
         {screen === "methods" ? (
           <>
-            <PeakyAuthHero title="¡Ya casi, nalgas!" subtitle="Regístrate o inicia sesión para continuar." progress={100} onBack={() => router.push("/")} />
+            <PeakyAuthHero title="¡Ya casi!" subtitle="Regístrate o inicia sesión para continuar." progress={100} onBack={() => router.push("/")} />
 
             <div className="mt-6 flex flex-col gap-3">
               <div className="relative">

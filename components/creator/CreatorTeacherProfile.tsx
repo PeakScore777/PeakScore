@@ -208,20 +208,20 @@ function CreatorStatsAnimatedNumber({ value }: { value: number }) {
   let ordinal = 0;
 
   return (
-    <span className="inline-flex items-baseline whitespace-nowrap tabular-nums" aria-label={formatted} aria-live="polite" aria-atomic="true">
+    <span className="inline-flex flex-nowrap items-baseline whitespace-nowrap tabular-nums" aria-label={formatted} aria-live="polite" aria-atomic="true">
       {chars.map((character, index) => {
-        if (!/\d/.test(character)) return <span aria-hidden="true" key={"sep-" + index}>{character}</span>;
+        if (!/\d/.test(character)) return <span aria-hidden="true" key={"sep-" + index} className="inline-flex flex-none">{character}</span>;
         const position = ordinal++;
         const from = previousAt.get(index) ?? (Number(character) + 9) % 10;
         const to = Number(character);
-        if (from === to) return <span aria-hidden="true" key={"static-" + index}>{character}</span>;
+        if (from === to) return <span aria-hidden="true" key={"static-" + index} className="inline-block flex-none">{character}</span>;
 
         const distance = direction === 1 ? (to - from + 10) % 10 : (from - to + 10) % 10;
         const steps = distance === 0 ? 0 : 10 + distance;
         const reel = Array.from({ length: steps + 1 }, (_, step) => (from + step * direction + 20) % 10);
         return (
           <span key={"reel-" + revision + "-" + index} aria-hidden="true"
-            className="relative inline-block align-baseline overflow-hidden"
+            className="relative inline-block flex-none align-baseline overflow-hidden"
             style={{ width: "0.62em", height: "1em", lineHeight: "1em" }}>
             <motion.span
               initial={{ y: 0 }}
@@ -795,6 +795,9 @@ export default function CreatorTeacherProfile({
   const mobileBioCharacters = Array.from(fullBio);
   const mobileBioIsLong = mobileBioCharacters.length > 28;
   const mobileBioPreview = mobileBioCharacters.slice(0, 28).join("");
+  const desktopBioCharacters = Array.from(fullBio);
+  const desktopBioIsLong = desktopBioCharacters.length > 31;
+  const desktopBioPreview = desktopBioCharacters.slice(0, 31).join("");
   const joinedDate = profile?.created_at ? new Date(profile.created_at) : null;
   const joinedDateLabel = joinedDate && Number.isFinite(joinedDate.getTime())
     ? joinedDate.toLocaleDateString("es-CO", { day: "numeric", month: "short", year: "numeric" })
@@ -876,6 +879,57 @@ export default function CreatorTeacherProfile({
           </main>
         </div>
       )}
+      {descriptionOpen && (
+        <div
+          className="fixed inset-0 z-[12000] hidden items-center justify-center bg-black/75 px-4 py-6 backdrop-blur-[2px] sm:flex"
+          role="presentation"
+          onMouseDown={(event) => {
+            if (event.target === event.currentTarget) setDescriptionOpen(false);
+          }}
+        >
+          <section
+            role="dialog"
+            aria-modal="true"
+            aria-label={"Información del canal " + displayName}
+            className="relative flex max-h-[min(86dvh,860px)] w-full max-w-[540px] flex-col overflow-hidden rounded-[14px] border border-white/10 bg-[#242424] text-white shadow-[0_24px_80px_rgba(0,0,0,.65)]"
+            onMouseDown={(event) => event.stopPropagation()}
+          >
+            <header className="flex shrink-0 items-center justify-between gap-4 px-6 py-5">
+              <h1 className="min-w-0 truncate text-[20px] font-extrabold">{displayName}</h1>
+              <button
+                type="button"
+                onClick={() => setDescriptionOpen(false)}
+                aria-label="Cerrar información del canal"
+                className="inline-flex size-9 shrink-0 items-center justify-center rounded-full text-white transition hover:bg-white/10"
+              >
+                <X className="size-6" />
+              </button>
+            </header>
+            <main className="min-h-0 flex-1 overflow-y-auto px-6 pb-7 pt-2 [scrollbar-color:#777_transparent] [scrollbar-width:thin]">
+              <h2 className="text-[21px] font-extrabold tracking-tight">Descripción</h2>
+              <p className="mt-4 whitespace-pre-wrap break-words text-[15px] leading-[1.6] text-[#eeeeee]">
+                {fullBio || "Este canal todavía no tiene una descripción."}
+              </p>
+              <section className="mt-8 border-t border-white/10 pt-6" aria-label="Más información del canal">
+                <h2 className="text-[21px] font-extrabold tracking-tight">Más información</h2>
+                <div className="mt-5 space-y-5">
+                  {joinedDateLabel && (
+                    <div className="flex items-center gap-4 text-[15px] text-[#e5e5e5]">
+                      <CalendarDays className="size-6 shrink-0 text-white" strokeWidth={1.8} />
+                      <span>Se unió el {joinedDateLabel}</span>
+                    </div>
+                  )}
+                  <div className="flex items-center gap-4 text-[15px] text-[#e5e5e5]">
+                    <Eye className="size-6 shrink-0 text-white" strokeWidth={1.8} />
+                    <span>{formatCount(stats.total_views)} visualizaciones</span>
+                  </div>
+                </div>
+              </section>
+            </main>
+          </section>
+        </div>
+      )}
+
       <button
         type="button"
         className="group/banner relative block aspect-[5/1] min-h-[118px] max-h-[245px] w-full cursor-pointer overflow-hidden rounded-[24px] border border-[#2d2d2d] bg-[radial-gradient(ellipse_at_50%_0%,#303030_0%,#171717_48%,#090909_100%)] p-0 text-left outline-none focus-visible:ring-2 focus-visible:ring-white/80 sm:aspect-[6/1]"
@@ -979,20 +1033,20 @@ export default function CreatorTeacherProfile({
           <div className="mt-0">
             <p className="text-sm font-semibold leading-tight text-[#d9dfda]">{handle}</p>
           </div>
-          <div className="mt-1 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-[#d9dfda]" aria-label="Estadísticas del canal">
-            <span className="inline-flex items-center gap-1.5" aria-label={formatCount(stats.followers) + " seguidores"} title="Seguidores">
+          <div className="mt-1 flex w-full min-w-0 flex-nowrap items-center gap-x-2 gap-y-0 whitespace-nowrap text-[11px] text-[#d9dfda] sm:w-auto sm:flex-wrap sm:gap-x-4 sm:gap-y-1 sm:text-xs" aria-label="Estadísticas del canal">
+            <span className="inline-flex min-w-0 shrink-0 items-center gap-1" aria-label={formatCount(stats.followers) + " seguidores"} title="Seguidores">
               <CreatorChannelMetricIcon kind="followers" />
               <CreatorStatsAnimatedNumber value={stats.followers} />
             </span>
-            <span className="inline-flex items-center gap-1.5" aria-label={formatCount(stats.likes) + " likes"} title="Me gusta">
+            <span className="inline-flex min-w-0 shrink-0 items-center gap-1" aria-label={formatCount(stats.likes) + " likes"} title="Me gusta">
               <CreatorChannelMetricIcon kind="likes" />
               <CreatorStatsAnimatedNumber value={stats.likes} />
             </span>
-            <span className="inline-flex items-center gap-1.5" aria-label={formatCount(stats.published_courses) + " videos"} title="Videos">
+            <span className="inline-flex min-w-0 shrink-0 items-center gap-1" aria-label={formatCount(stats.published_courses) + " videos"} title="Videos">
               <CreatorChannelMetricIcon kind="videos" />
               <CreatorStatsAnimatedNumber value={stats.published_courses} />
             </span>
-            <span className="inline-flex items-center gap-1.5" aria-label={formatCount(stats.total_views) + " vistas"} title="Vistas">
+            <span className="inline-flex min-w-0 shrink-0 items-center gap-1" aria-label={formatCount(stats.total_views) + " vistas"} title="Vistas">
               <CreatorChannelMetricIcon kind="views" />
               <CreatorStatsAnimatedNumber value={stats.total_views} />
             </span>
@@ -1066,7 +1120,19 @@ export default function CreatorTeacherProfile({
             ) : (
               <div className="flex max-w-[850px] flex-wrap items-center gap-x-4 gap-y-1">
                 <p className="hidden text-sm leading-6 text-[#c2c8c3] sm:block">
-                  {fullBio || "Añade una descripción para contarles a tus estudiantes quién eres y qué enseñas."}
+                  {desktopBioIsLong ? (
+                    <>
+                      {desktopBioPreview}
+                      <button
+                        type="button"
+                        onClick={() => setDescriptionOpen(true)}
+                        className="ml-1 inline font-bold text-white underline underline-offset-2"
+                        aria-label="Ver descripción completa e información del canal"
+                      >
+                        ...Ver más
+                      </button>
+                    </>
+                  ) : fullBio || "Añade una descripción para contarles a tus estudiantes quién eres y qué enseñas."}
                 </p>
                 <p className="text-sm leading-6 text-[#c2c8c3] sm:hidden">
                   {mobileBioIsLong ? (
@@ -1096,10 +1162,10 @@ export default function CreatorTeacherProfile({
           </div>
 
           <div className="col-span-2 mt-1 grid grid-cols-2 items-center gap-2 lg:col-span-1 lg:col-start-2 lg:row-start-3 lg:flex lg:flex-wrap">
-            <Link href="/profesor/contenido?tipo=course" className="inline-flex h-10 w-full items-center justify-center whitespace-nowrap rounded-full bg-white px-2 text-[11px] font-extrabold text-black transition hover:bg-[#e8e8e8] sm:px-5 sm:text-xs lg:w-auto">
+            <Link href="/profesor/contenido?tipo=course" className="hidden h-10 w-full items-center justify-center whitespace-nowrap rounded-full bg-white sm:inline-flex px-2 text-[11px] font-extrabold text-black transition hover:bg-[#e8e8e8] sm:px-5 sm:text-xs lg:w-auto">
               Administrar videos
             </Link>
-            <Link href="/profesor/contenido?tipo=material" className="inline-flex h-10 w-full items-center justify-center whitespace-nowrap rounded-full border border-[#444] px-2 text-[11px] font-bold text-[#e5e9e5] transition hover:bg-white/[.07] sm:px-5 sm:text-xs lg:w-auto">
+            <Link href="/profesor/contenido?tipo=material" className="hidden h-10 w-full items-center justify-center whitespace-nowrap rounded-full border border-[#444] sm:inline-flex px-2 text-[11px] font-bold text-[#e5e9e5] transition hover:bg-white/[.07] sm:px-5 sm:text-xs lg:w-auto">
               Administrar material
             </Link>
             <button

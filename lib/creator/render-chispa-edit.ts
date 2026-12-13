@@ -37,9 +37,37 @@ function waitForMediaEvent(video: HTMLVideoElement, eventName: string, timeoutMs
   });
 }
 
-function waitForSeek(video: HTMLVideoElement) {
-  if (video.seeking) return waitForMediaEvent(video, "seeked");
-  return Promise.resolve();
+function seekVideoTo(video: HTMLVideoElement, time: number) {
+  return new Promise<void>((resolve, reject) => {
+    let settled = false;
+    const timeout = window.setTimeout(() => {
+      if (settled) return;
+      settled = true;
+      cleanup();
+      reject(new Error("No se pudo ubicar el punto de inicio del recorte."));
+    }, 15000);
+    const cleanup = () => {
+      window.clearTimeout(timeout);
+      video.removeEventListener("seeked", onSeeked);
+      video.removeEventListener("error", onError);
+    };
+    const onSeeked = () => {
+      if (settled) return;
+      settled = true;
+      cleanup();
+      resolve();
+    };
+    const onError = () => {
+      if (settled) return;
+      settled = true;
+      cleanup();
+      reject(new Error("No se pudo preparar el recorte del video."));
+    };
+    video.addEventListener("seeked", onSeeked, { once: true });
+    video.addEventListener("error", onError, { once: true });
+    video.currentTime = time;
+    if (!video.seeking && Math.abs(video.currentTime - time) < 0.05) onSeeked();
+  });
 }
 
 function drawOverlayText(
@@ -198,8 +226,7 @@ export async function renderEditedChispaVideo(options: RenderOptions): Promise<F
     });
 
     await audioContext.resume();
-    video.currentTime = startSeconds;
-    await waitForSeek(video);
+    await seekVideoTo(video, startSeconds);
 
     const scale = Math.max(width / video.videoWidth, height / video.videoHeight);
     const drawWidth = video.videoWidth * scale;

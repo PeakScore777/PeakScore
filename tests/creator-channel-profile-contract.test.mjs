@@ -904,3 +904,14 @@ test("las dos flechas del carrusel Premium usan un fondo casi negro", () => {
   assert.equal(videos.split("z-[40] isolate flex size-12").length - 1, 2);
   assert.equal(videos.split("border-[#333333]").length - 1, 2);
 });
+
+test("el perfil Creator presenta la descripción estilo YouTube y conserva las cifras animadas en una sola línea", () => {
+  assert.match(profile, /desktopBioIsLong = desktopBioCharacters\.length > 31/);
+  assert.match(profile, /desktopBioPreview/);
+  assert.match(profile, /\.\.\.Ver más/);
+  assert.match(profile, /Información del canal/);
+  assert.match(profile, /hidden h-10 w-full items-center justify-center whitespace-nowrap rounded-full bg-white[\s\S]*?sm:inline-flex/);
+  assert.match(profile, /hidden h-10 w-full items-center justify-center whitespace-nowrap rounded-full border border-\[#444\][\s\S]*?sm:inline-flex/);
+  assert.match(profile, /flex w-full min-w-0 flex-nowrap items-center gap-x-2/);
+  assert.match(profile, /relative inline-block flex-none align-baseline overflow-hidden/);
+});

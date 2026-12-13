@@ -83,6 +83,13 @@ test("Creator abre en formato de canal con banner, avatar, nombre y descripción
   assert.match(profile, /canvas\.toBlob\(resolve, "image\/webp", 0\.9\)/);
   assert.match(profile, /<Smile className="relative left-\[5px\] h-4 w-4"/);
   assert.match(profile, /className="inline-flex size-9 items-center justify-center border-0 bg-transparent/);
+  assert.ok(profile.includes("grid grid-cols-[72px_minmax(0,1fr)]"));
+  assert.ok(profile.includes("size-[72px] shrink-0 cursor-pointer"));
+  assert.ok(profile.includes("col-span-2 min-w-0 max-w-[850px] lg:col-span-1"));
+  assert.ok(profile.includes("col-span-2 mt-1 grid grid-cols-2 items-center gap-2"));
+  assert.ok(channel.includes("creator-channel-page"));
+  assert.ok(globalStyles.includes("html:has(.creator-channel-page)::-webkit-scrollbar"));
+  assert.ok(globalStyles.includes("display: none !important;"));
   assert.doesNotMatch(profile, /setNotice|Foto de perfil actualizada|Nombre actualizado|Descripción actualizada/);
 });
 
@@ -103,7 +110,7 @@ test("la cabecera del canal muestra pictogramas negros con borde blanco y cuatro
   assert.doesNotMatch(publicChannelStats, /<Users|<ThumbsUp|<Clapperboard|<Eye/);
   assert.doesNotMatch(profile, /sm:left-\[200px\]/);
   assert.match(profile, /relative mt-1 min-h-\[36px\] max-w-\[850px\]/);
-  assert.match(profile, /<div className="max-w-\[190px\]">/);
+  assert.match(profile, /<div className="w-full max-w-\[850px\]">/);
 });
 
 test("el menú contextual solo ofrece eliminar si la foto o el banner ya existen", () => {

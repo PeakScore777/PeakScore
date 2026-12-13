@@ -15714,3 +15714,18 @@ html.ps-video-mobile-fullscreen .global-navbar-mobile-drawer-layer {
   animation: none;
 }
 
+
+
+/* Creator channel: hide the outer scrollbar without disabling page scrolling. */
+html:has(.creator-channel-page),
+body:has(.creator-channel-page),
+.creator-channel-page {
+  scrollbar-width: none !important;
+}
+html:has(.creator-channel-page)::-webkit-scrollbar,
+body:has(.creator-channel-page)::-webkit-scrollbar,
+.creator-channel-page::-webkit-scrollbar {
+  display: none !important;
+  width: 0 !important;
+  height: 0 !important;
+}

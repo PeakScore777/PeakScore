@@ -799,17 +799,18 @@ export default function CreatorTeacherProfile({
         aria-busy="true"
       >
         <div className="aspect-[5/1] min-h-[118px] max-h-[245px] rounded-[24px] border border-[#2d2d2d] bg-[#151515] sm:aspect-[6/1]" />
-        <div className="flex flex-col gap-5 pl-[10px] pr-5 pb-6 pt-5 sm:flex-row sm:items-start sm:pl-[22px] sm:pr-8 sm:pb-7 sm:pt-5 sm:gap-7">
-          <div className="size-[140px] shrink-0 rounded-full border border-[#353535] bg-[#1b1b1b] sm:size-[192px]" />
-          <div className="min-w-0 flex-1 space-y-3 pt-2">
+        <div className="grid grid-cols-[72px_minmax(0,1fr)] items-start gap-x-4 gap-y-4 pl-[10px] pr-5 pb-6 pt-5 sm:grid-cols-[192px_minmax(0,1fr)] sm:gap-x-7 sm:pl-[22px] sm:pr-8 sm:pb-7 sm:pt-5">
+          <div className="size-[72px] shrink-0 rounded-full border border-[#353535] bg-[#1b1b1b] sm:size-[192px]" />
+          <div className="min-w-0 space-y-3 pt-2">
             <div className="h-9 w-64 max-w-full rounded-md bg-[#1b1b1b]" />
             <div className="h-3 w-28 rounded bg-[#1b1b1b]" />
             <div className="h-3 w-52 max-w-full rounded bg-[#1b1b1b]" />
-            <div className="h-3 w-80 max-w-full rounded bg-[#1b1b1b]" />
-            <div className="flex gap-2 pt-2">
-              <div className="h-10 w-40 rounded-full bg-[#1b1b1b]" />
-              <div className="h-10 w-40 rounded-full bg-[#1b1b1b]" />
-            </div>
+          </div>
+          <div className="col-span-2 h-3 w-80 max-w-full rounded bg-[#1b1b1b]" />
+          <div className="col-span-2 grid grid-cols-2 gap-2 lg:col-span-1 lg:col-start-2 lg:row-start-3 lg:flex">
+            <div className="h-10 w-full rounded-full bg-[#1b1b1b] lg:w-40" />
+            <div className="h-10 w-full rounded-full bg-[#1b1b1b] lg:w-40" />
+            <div className="col-span-2 mx-auto h-10 w-48 rounded-full bg-[#1b1b1b] lg:mx-0" />
           </div>
         </div>
       </section>
@@ -843,10 +844,10 @@ export default function CreatorTeacherProfile({
         </span>
       </button>
 
-      <div className="flex flex-col gap-5 pl-[10px] pr-5 pb-6 pt-5 sm:pl-[22px] sm:pr-8 sm:pb-7 lg:flex-row lg:items-start lg:gap-7">
+      <div className="grid grid-cols-[72px_minmax(0,1fr)] items-start gap-x-4 gap-y-4 pl-[10px] pr-5 pb-6 pt-5 sm:grid-cols-[192px_minmax(0,1fr)] sm:gap-x-7 sm:pl-[22px] sm:pr-8 sm:pb-7 lg:gap-y-2">
         <button
           type="button"
-          className="group/avatar relative top-[10px] -mt-1 h-[140px] w-[140px] shrink-0 cursor-pointer overflow-hidden rounded-full border border-[#454545] bg-[#202020] p-0 shadow-[0_7px_24px_rgba(0,0,0,.35)] outline-none focus-visible:ring-2 focus-visible:ring-white/80 sm:h-[192px] sm:w-[192px] lg:-mt-2"
+          className="group/avatar relative top-[10px] -mt-1 size-[72px] shrink-0 cursor-pointer overflow-hidden rounded-full border border-[#454545] bg-[#202020] p-0 shadow-[0_7px_24px_rgba(0,0,0,.35)] outline-none focus-visible:ring-2 focus-visible:ring-white/80 sm:size-[192px] lg:-mt-2 lg:row-span-3"
           onClick={(event) => openAssetMenu(event, "avatar")}
           onContextMenu={(event) => openAssetMenu(event, "avatar")}
           aria-label="Opciones de foto de perfil"
@@ -870,7 +871,7 @@ export default function CreatorTeacherProfile({
           )}
         </button>
 
-        <div className="min-w-0 flex-1">
+        <div className="min-w-0 lg:col-start-2 lg:row-start-1">
           <div className="flex flex-wrap items-center gap-2">
             {editingName ? (
               <div ref={nameEditorRef} className="flex min-w-0 flex-1 items-center gap-2">
@@ -940,8 +941,10 @@ export default function CreatorTeacherProfile({
             </span>
           </div>
 
-          <div className="relative mt-1 min-h-[36px] max-w-[850px]">
-            <div className="max-w-[190px]">
+        </div>
+
+        <div className="relative col-span-2 min-w-0 max-w-[850px] lg:col-span-1 lg:col-start-2 lg:row-start-2">
+            <div className="w-full max-w-[850px]">
             {editingBio ? (
               <div ref={bioEditorRef} className="max-w-[760px]">
                 <textarea
@@ -1020,22 +1023,21 @@ export default function CreatorTeacherProfile({
             </div>
           </div>
 
-          <div className="mt-5 flex flex-wrap items-center gap-2">
-            <Link href="/profesor/contenido?tipo=course" className="inline-flex h-10 items-center rounded-full bg-white px-5 text-xs font-extrabold text-black transition hover:bg-[#e8e8e8]">
+          <div className="col-span-2 mt-1 grid grid-cols-2 items-center gap-2 lg:col-span-1 lg:col-start-2 lg:row-start-3 lg:flex lg:flex-wrap">
+            <Link href="/profesor/contenido?tipo=course" className="inline-flex h-10 w-full items-center justify-center whitespace-nowrap rounded-full bg-white px-2 text-[11px] font-extrabold text-black transition hover:bg-[#e8e8e8] sm:px-5 sm:text-xs lg:w-auto">
               Administrar videos
             </Link>
-            <Link href="/profesor/contenido?tipo=material" className="inline-flex h-10 items-center rounded-full border border-[#444] px-5 text-xs font-bold text-[#e5e9e5] transition hover:bg-white/[.07]">
+            <Link href="/profesor/contenido?tipo=material" className="inline-flex h-10 w-full items-center justify-center whitespace-nowrap rounded-full border border-[#444] px-2 text-[11px] font-bold text-[#e5e9e5] transition hover:bg-white/[.07] sm:px-5 sm:text-xs lg:w-auto">
               Administrar material
             </Link>
             <button
               type="button"
               onClick={openPremiumAdmin}
-              className="inline-flex h-10 items-center justify-center rounded-full border border-[#d3a82e] bg-[#211a0b] px-5 text-xs font-extrabold text-[#f5d36c] transition hover:bg-[#382a0b]"
+              className="col-span-2 inline-flex h-10 w-fit min-w-[190px] items-center justify-center justify-self-center rounded-full border border-[#d3a82e] bg-[#211a0b] px-5 text-xs font-extrabold text-[#f5d36c] transition hover:bg-[#382a0b] lg:col-span-1 lg:justify-self-auto"
             >
               Administrar Premium
             </button>
           </div>
-        </div>
       </div>
 
       {premiumAdminOpen && (

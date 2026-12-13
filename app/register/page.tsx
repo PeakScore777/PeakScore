@@ -324,6 +324,26 @@ export default function RegisterPage() {
 
   useEffect(() => {
     const frame = window.requestAnimationFrame(() => {
+      const startsFresh = new URLSearchParams(window.location.search).get("fresh") === "1";
+
+      if (startsFresh) {
+        try {
+          window.sessionStorage.removeItem(STORAGE_KEY);
+          window.sessionStorage.removeItem(STEP_KEY);
+          window.sessionStorage.removeItem("peakscore_signup_complete_v2");
+        } catch {
+          // El registro nuevo también puede comenzar sin sessionStorage.
+        }
+
+        // Consumimos el parámetro para que una recarga no borre el progreso recién iniciado.
+        window.history.replaceState(window.history.state, "", window.location.pathname);
+        setAnswers(EMPTY_ONBOARDING);
+        setStepIndex(0);
+        setBuildProgress(0);
+        setReady(true);
+        return;
+      }
+
       try {
         const saved = window.sessionStorage.getItem(STORAGE_KEY);
         const savedStep = window.sessionStorage.getItem(STEP_KEY);

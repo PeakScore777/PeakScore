@@ -952,6 +952,10 @@ export default function RegisterPage() {
 
       case "timeTip": {
         const circumference = 2 * Math.PI * 51;
+        // The dial represents the first 60 minutes: 15 = 1/4, 30 = 1/2,
+        // 45 = 3/4, and 60 minutes or more fills the entire ring.
+        const selectedTimeProgress = Math.min(normalizeDailyMinutes(answers.dailyMinutes) / 60, 1);
+        const ringProgress = selectedTimeProgress * timeTipProgress;
 
         return (
           <div
@@ -978,9 +982,9 @@ export default function RegisterPage() {
                   fill="none"
                   stroke="#29d77d"
                   strokeWidth="6"
-                  strokeLinecap={timeTipProgress >= 1 ? "butt" : "round"}
+                  strokeLinecap={ringProgress >= 1 ? "butt" : "round"}
                   strokeDasharray={circumference}
-                  strokeDashoffset={circumference * (1 - timeTipProgress)}
+                  strokeDashoffset={circumference * (1 - ringProgress)}
                   transform="rotate(-90 60 60)"
                   style={{ filter: "drop-shadow(0 0 6px rgba(41,215,125,.72))" }}
                 />

@@ -10,6 +10,7 @@ import { supabase } from "@/lib/supabase/browser";
 import CreatorPdfViewer from "./CreatorPdfViewer";
 import CreatorPdfThumbnail from "./CreatorPdfThumbnail";
 import ChispasChannelRail from "./ChispasChannelRail";
+import { formatSocialCount } from "@/lib/format-social-count";
 
 type ChannelItem = {
   id: string;
@@ -1183,7 +1184,7 @@ function ChannelPublishedMaterialCard({ item, isPremium = false }: { item: Chann
           aria-label={viewCount + " vistas"}
         >
           <Eye className="h-3.5 w-3.5 shrink-0" />
-          <span className="inline-block min-w-[7px] text-center">{String(viewCount)}</span>
+          <span className="inline-block min-w-[7px] text-center">{formatSocialCount(viewCount)}</span>
         </span>
       </div>
     </article>

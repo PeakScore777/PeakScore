@@ -106,7 +106,7 @@ export default function ChispasChannelRail({
       try {
         setLoadError("");
         const fetchedRows: Array<{ id: string; title: string; subject: string | null; owner_id: string }> = [];
-        if (gridMode && mode === "channel") {
+        if (gridMode && mode === "channel" && creatorId) {
           const pageSize = 100;
           for (let offset = 0; ; offset += pageSize) {
             const { data, error } = await supabase

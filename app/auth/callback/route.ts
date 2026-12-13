@@ -60,6 +60,7 @@ export async function GET(request: Request) {
               schoolGrade: schoolGrades.includes(String(input.schoolGrade)) ? input.schoolGrade : "otro",
               icfesExperience: experiences.includes(String(input.icfesExperience)) ? input.icfesExperience : "principiante",
               mathConfidence: mathLevels.includes(String(input.mathConfidence)) ? input.mathConfidence : "no_seguro",
+              areaFocus: typeof input.areaFocus === "string" ? input.areaFocus.slice(0, 60) : "",
               careerOrArea: typeof input.careerOrArea === "string" ? input.careerOrArea.trim().slice(0, 100) : "",
             };
           }

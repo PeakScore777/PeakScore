@@ -189,17 +189,17 @@ const STUDENT_NEEDS = [
 ] as const;
 
 const PARENT_NEEDS = [
-  ["icfes_soon", "Presentará el ICFES pronto", "Quiero que llegue mejor preparado."],
-  ["improve_score", "Quiere mejorar su puntaje", "Necesita una preparación más enfocada."],
-  ["weak_areas", "Tiene dificultades en algunas áreas", "Queremos reforzar sus bases."],
-  ["study_plan", "Necesita un plan y acompañamiento", "Quiero ayudarle a mantener la constancia."],
+  ["icfes_soon", "Ayudarle a prepararse para Saber 11", "Acompañar su preparación con una ruta clara."],
+  ["improve_score", "Conocer y mejorar su puntaje", "Identificar sus avances y lo que necesita reforzar."],
+  ["weak_areas", "Reforzar las materias que más le cuestan", "Descubrir qué áreas y temas necesita fortalecer."],
+  ["study_plan", "Crear una rutina de estudio", "Organizar su tiempo y mantener la constancia."],
 ] as const;
 
 const PROFESSOR_NEEDS = [
-  ["prepare_students", "Preparar estudiantes para Saber 11", "Organizar una ruta de preparación."],
-  ["identify_gaps", "Detectar dificultades por área", "Saber qué temas necesitan refuerzo."],
-  ["practice_tests", "Crear prácticas y simulacros", "Entrenar con preguntas tipo ICFES."],
-  ["track_progress", "Hacer seguimiento al progreso", "Ver avances y necesidades del grupo."],
+  ["prepare_students", "Organizar la preparación para Saber 11", "Planificar contenidos y rutas para cada grupo."],
+  ["identify_gaps", "Identificar qué necesita cada estudiante", "Detectar dificultades por área y competencia."],
+  ["practice_tests", "Crear actividades y simulacros", "Practicar con preguntas y ejercicios tipo ICFES."],
+  ["track_progress", "Medir el progreso de mis grupos", "Reconocer avances y decidir qué reforzar."],
 ] as const;
 
 const CONCERNS = [

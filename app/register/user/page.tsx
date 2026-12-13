@@ -421,7 +421,21 @@ export default function RegisterPage() {
             title={verificationMode ? "Confirma tu correo" : name.trim() ? "¡Ya casi, " + name.trim() + "!" : "Crea tu cuenta"}
             subtitle={verificationMode ? "Te enviamos un código de 8 dígitos a " + verificationEmail : "Empieza a estudiar de forma más inteligente hoy."}
             progress={100}
-            onBack={verificationMode ? handleBackToRegister : () => router.push("/register")}
+            onBack={
+              verificationMode
+                ? handleBackToRegister
+                : () => {
+                    const requestedPersona = new URLSearchParams(window.location.search).get("persona");
+                    const persona =
+                      requestedPersona === "student" ||
+                      requestedPersona === "parent" ||
+                      requestedPersona === "professor" ||
+                      requestedPersona === "other"
+                        ? requestedPersona
+                        : "student";
+                    router.push("/register/method?persona=" + persona);
+                  }
+            }
           />
           <div className="mt-6 overflow-visible">
             <div className="px-0 py-0 sm:px-0 sm:py-0">

@@ -1681,7 +1681,16 @@ export default function PublishedCreatorContent({
                 onClick={() => setMobileDescriptionOpen(true)}
                 aria-haspopup="dialog"
                 aria-label="Ver título completo y detalles del video"
-                className="block w-full min-w-0 max-w-full overflow-hidden text-left line-clamp-3 break-all md:hidden"
+                className="block w-full min-w-0 max-w-full overflow-hidden text-left break-all md:hidden"
+                style={{
+                  display: "-webkit-box",
+                  WebkitBoxOrient: "vertical",
+                  WebkitLineClamp: 3,
+                  maxHeight: "3.45em",
+                  lineHeight: 1.15,
+                  overflow: "hidden",
+                  overflowWrap: "anywhere",
+                }}
               >
                 {content.title}
               </button>
@@ -1708,7 +1717,18 @@ export default function PublishedCreatorContent({
                 <div className="mt-2 box-border block w-full min-w-0 max-w-full overflow-hidden rounded-xl bg-[#f1f1f1] px-3.5 py-3 text-[#202020]">
                   {content.description.trim().length > 120 ? (
                     <div className="relative min-w-0">
-                      <p className="line-clamp-3 block w-full min-w-0 break-all whitespace-pre-wrap pr-1 text-[13px] leading-[1.55]">
+                      <p
+                        className="block w-full min-w-0 break-all whitespace-pre-wrap pr-1 text-[13px] leading-[1.55]"
+                        style={{
+                          display: "-webkit-box",
+                          WebkitBoxOrient: "vertical",
+                          WebkitLineClamp: 3,
+                          maxHeight: "4.65em",
+                          lineHeight: 1.55,
+                          overflow: "hidden",
+                          overflowWrap: "anywhere",
+                        }}
+                      >
                         {content.description}
                       </p>
                       <button

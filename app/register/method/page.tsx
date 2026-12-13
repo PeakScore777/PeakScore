@@ -44,7 +44,7 @@ export default function RegisterMethodPage() {
       if (isSignupPersona(requestedPersona)) setPersona(requestedPersona);
 
       try {
-        const stored = window.sessionStorage.getItem("peakscore_signup_onboarding");
+        const stored = window.sessionStorage.getItem("peakscore_signup_onboarding_v2");
         if (stored) {
           const onboarding = JSON.parse(stored) as { displayName?: unknown; persona?: unknown };
           if (typeof onboarding.displayName === "string") setDisplayName(onboarding.displayName);
@@ -79,7 +79,7 @@ export default function RegisterMethodPage() {
         provider,
         options: {
           redirectTo: (() => {
-            const onboarding = window.sessionStorage.getItem("peakscore_signup_onboarding") ?? "{}";
+            const onboarding = window.sessionStorage.getItem("peakscore_signup_onboarding_v2") ?? "{}";
             return window.location.origin + "/auth/callback?" + new URLSearchParams({
               next: "/dashboard",
               persona,

@@ -21,7 +21,7 @@ type Props = {
   file: File;
   previewUrl: string;
   onBack: () => void;
-  onApply: (file: File, thumbnail: File | null) => void;
+  onApply: (file: File, thumbnail: File | null) => Promise<void> | void;
 };
 
 type Panel = "trim" | "text" | "filters" | "thumbnail";
@@ -208,7 +208,7 @@ export default function CreatorChispaMobileEditor({ file, previewUrl, onBack, on
             onProgress: setProgress,
           })
         : file;
-      onApply(output, thumbnail);
+      await onApply(output, thumbnail);
     } catch (renderError) {
       setError(renderError instanceof Error ? renderError.message : "No se pudo aplicar la edición.");
     } finally {

@@ -343,7 +343,7 @@ export default async function ExplorerCreatorContentPage({
         .maybeSingle(),
       supabase
         .from("profiles")
-        .select("full_name")
+        .select("full_name,avatar_url")
         .eq("id", commentPreviewRowTyped.user_id)
         .maybeSingle(),
     ]);
@@ -358,7 +358,7 @@ export default async function ExplorerCreatorContentPage({
         || previewProfile?.full_name?.trim()
         || "Estudiante PeakScore",
       body: commentPreviewRowTyped.body,
-      avatarUrl: previewAvatar?.signedUrl ?? null,
+      avatarUrl: previewAvatar?.signedUrl ?? previewProfile?.avatar_url ?? null,
     };
   }
 

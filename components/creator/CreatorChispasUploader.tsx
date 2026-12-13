@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from "react";
 import Image from "next/image";
 import * as tus from "tus-js-client";
-import { ArrowLeft, Bookmark, ChevronDown, Heart, LoaderCircle, MessageCircle, Plus, Share2, Upload, Volume2, VolumeX, X } from "lucide-react";
+import { ArrowLeft, Bookmark, ChevronDown, Heart, LoaderCircle, MessageCircle, Plus, Share2, Upload, X } from "lucide-react";
 import CreatorChispaMobileEditor from "./CreatorChispaMobileEditor";
 import CreatorUploadProgress from "./CreatorUploadProgress";
 import { supabase } from "@/lib/supabase/browser";
@@ -169,7 +169,6 @@ export default function CreatorChispasUploader({ onCreated, variant = "studio", 
   const [mobileStep, setMobileStep] = useState<"select" | "edit" | "details">("select");
   const [file, setFile] = useState<File | null>(null);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
-  const [previewMuted, setPreviewMuted] = useState(true);
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
   const [subject, setSubject] = useState<(typeof SUBJECTS)[number]>(SUBJECTS[0]);
@@ -234,7 +233,6 @@ export default function CreatorChispasUploader({ onCreated, variant = "studio", 
     if (previewUrlRef.current) URL.revokeObjectURL(previewUrlRef.current);
     previewUrlRef.current = null;
     setPreviewUrl(null);
-    setPreviewMuted(true);
     if (posterPreviewUrlRef.current) URL.revokeObjectURL(posterPreviewUrlRef.current);
     posterPreviewUrlRef.current = null;
     setPosterPreviewUrl(null);
@@ -603,7 +601,7 @@ export default function CreatorChispasUploader({ onCreated, variant = "studio", 
         <div className="fixed inset-0 z-[10080] flex min-h-[100dvh] flex-col bg-[#080808] text-white">
           <section role="dialog" aria-modal="true" aria-labelledby="creator-chispa-mobile-title" className="flex min-h-0 w-full flex-1 flex-col bg-[#080808]">
             <header className="flex shrink-0 items-center gap-3 border-b border-white/10 px-4 pb-3 pt-[max(12px,env(safe-area-inset-top))]">
-              <button type="button" onClick={closeMobileFlow} disabled={busy || draftCreated} aria-label={mobileStep === "details" ? "Volver a seleccionar video" : "Cerrar creación"} className="grid size-10 shrink-0 place-items-center rounded-full text-white/90 transition hover:bg-white/10 disabled:opacity-40">
+              <button type="button" onClick={closeMobileFlow} disabled={busy || draftCreated || preparingFile} aria-label={mobileStep === "details" ? "Volver al editor" : mobileStep === "edit" ? "Volver a seleccionar video" : "Cerrar creación"} className="grid size-10 shrink-0 place-items-center rounded-full text-white/90 transition hover:bg-white/10 disabled:opacity-40">
                 <ArrowLeft className="size-6" />
               </button>
               <div className="min-w-0 flex-1">
@@ -624,7 +622,7 @@ export default function CreatorChispasUploader({ onCreated, variant = "studio", 
                       <div className="relative mx-auto aspect-[9/16] max-h-[min(56dvh,540px)] w-full overflow-hidden rounded-[24px] border border-white/15 bg-black shadow-[0_18px_55px_rgba(0,0,0,.45)]">
                         <video
                           src={previewUrl}
-                          muted={previewMuted}
+                          muted
                           autoPlay
                           loop
                           playsInline
@@ -632,15 +630,6 @@ export default function CreatorChispasUploader({ onCreated, variant = "studio", 
                           className="absolute inset-0 size-full object-cover"
                         />
                         <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/90 via-black/10 to-black/10" />
-
-                        <button
-                          type="button"
-                          onClick={() => setPreviewMuted((value) => !value)}
-                          aria-label={previewMuted ? "Activar sonido de la vista previa" : "Silenciar vista previa"}
-                          className="absolute right-3 top-3 z-30 grid size-9 place-items-center rounded-full bg-black/55 text-white shadow-lg backdrop-blur transition active:scale-90"
-                        >
-                          {previewMuted ? <VolumeX className="size-[18px]" /> : <Volume2 className="size-[18px]" />}
-                        </button>
 
                         <div aria-hidden="true" className="pointer-events-none absolute bottom-[76px] right-2 z-20 flex flex-col items-center gap-3.5 text-white drop-shadow-[0_1px_4px_rgba(0,0,0,.85)]">
                           <div className="flex flex-col items-center gap-0.5">
@@ -697,7 +686,7 @@ export default function CreatorChispasUploader({ onCreated, variant = "studio", 
                   file={file!}
                   previewUrl={previewUrl!}
                   onBack={() => setMobileStep("select")}
-                  onApply={(editedFile, editedThumbnail) => void handleMobileEditApplied(editedFile, editedThumbnail)}
+                  onApply={handleMobileEditApplied}
                 />
               ) : (
                 <div className="creator-chispas-scroll min-h-0 flex-1 space-y-5 overflow-y-auto overscroll-contain px-4 py-5 pb-7 [scrollbar-color:#777_transparent] [scrollbar-width:thin] [&::-webkit-scrollbar]:w-1.5 [&::-webkit-scrollbar-track]:bg-transparent [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-[#666]">
@@ -729,9 +718,9 @@ export default function CreatorChispasUploader({ onCreated, variant = "studio", 
                         {posterPreviewUrl ? <img src={posterPreviewUrl} alt="Miniatura de tu Chispa" className="size-full object-cover"/> : previewUrl ? <video src={previewUrl} muted playsInline preload="metadata" className="size-full object-cover"/> : null}
                       </div>
                       <div className="min-w-0 pt-1 sm:pt-0">
-                        <p className="text-xs font-semibold text-white/80">Portada</p>
+                        <p className="text-xs font-semibold text-white/80">Miniatura</p>
                         <p className="mt-1 text-[11px] leading-5 text-white/45">Elige la miniatura que representará tu Chispa.</p>
-                        <button type="button" onClick={() => posterInputRef.current?.click()} disabled={!file || !posterPreviewUrl || busy || draftCreated} className="mt-3 inline-flex h-9 items-center justify-center rounded-lg border border-white/15 px-3 text-[11px] font-semibold text-white/80 transition hover:border-white/30 hover:bg-white/[.06] disabled:cursor-not-allowed disabled:opacity-35">Editar portada</button>
+                        <button type="button" onClick={() => posterInputRef.current?.click()} disabled={!file || !posterPreviewUrl || busy || draftCreated} className="mt-3 inline-flex h-9 items-center justify-center rounded-lg border border-white/15 px-3 text-[11px] font-semibold text-white/80 transition hover:border-white/30 hover:bg-white/[.06] disabled:cursor-not-allowed disabled:opacity-35">Editar miniatura</button>
                       </div>
                     </aside>
                   </div>
@@ -749,7 +738,7 @@ export default function CreatorChispasUploader({ onCreated, variant = "studio", 
               {mobileStep !== "edit" && (
                 <footer className="flex shrink-0 items-center gap-3 border-t border-white/10 bg-[#080808] px-4 pb-[max(12px,env(safe-area-inset-bottom))] pt-3">
                   {mobileStep === "select" ? (
-                    <button type="button" disabled={!file || preparingFile || busy} onClick={() => { setError(""); setMobileStep("edit"); }} className="inline-flex min-h-[50px] w-full items-center justify-center rounded-full bg-white px-6 text-sm font-extrabold text-black transition active:scale-[.98] disabled:cursor-not-allowed disabled:opacity-35">Editar video</button>
+                    <button type="button" disabled={!file || preparingFile || busy} onClick={() => { setError(""); setMobileStep("edit"); }} className="inline-flex min-h-[50px] w-full items-center justify-center rounded-full bg-white px-6 text-sm font-extrabold text-black transition active:scale-[.98] disabled:cursor-not-allowed disabled:opacity-35">Siguiente</button>
                   ) : (
                     <>
                       <button type="button" disabled={busy || draftCreated} onClick={() => { setError(""); setMobileStep("select"); }} className="inline-flex min-h-[50px] shrink-0 items-center justify-center rounded-full border border-white/20 px-5 text-xs font-bold text-white/80 transition hover:bg-white/[.06] disabled:opacity-35">Cambiar video</button>

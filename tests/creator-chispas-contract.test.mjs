@@ -272,7 +272,7 @@ test("Chispas muestra comentarios TikTok con respuesta compacta y sin separadore
   assert.ok(comments.includes('"relative -top-[5px] mt-1 whitespace-pre-wrap break-words text-sm leading-6 text-white"'));
   assert.ok(comments.includes('className={"creator-comment-options-menu absolute right-0 top-8 z-[100]'));
   assert.ok(comments.includes("creator-comment-options-menu"));
-  assert.ok(comments.includes('className="ps-chispa-comment-composer flex items-center gap-2.5"'));
+  assert.ok(comments.includes('className="ps-chispa-comment-composer flex items-center gap-2"'));
   assert.ok(comments.includes('className="ps-chispa-reply-input-shell relative flex h-11 min-w-0 flex-1 items-center"'));
   assert.ok(comments.includes('className="ps-chispa-reply-text-input"'));
   assert.ok(!comments.includes('aria-label="Cancelar respuesta"'));
@@ -400,8 +400,8 @@ test("El botón Enviar de Chispas conserva el tamaño compacto y la animación o
   assert.ok(comments.includes("setTimeout(() => setSent(false), 1900)"));
   assert.ok(comments.includes("color: #111111 !important;"));
   assert.ok(comments.includes("-webkit-text-fill-color: #111111 !important;"));
-  assert.ok(comments.includes("width: 84px;"));
-  assert.ok(comments.includes("height: 36px;"));
+  assert.ok(comments.includes("width: 80px;"));
+  assert.ok(comments.includes("height: 40px;"));
 });
 
 test("el Me gusta de Chispas reproduce la animación Uiverse completa y conserva el estado real", () => {
@@ -419,8 +419,9 @@ test("el Me gusta de Chispas reproduce la animación Uiverse completa y conserva
   assert.match(feed, /className="ps-chispa-heart-filled"[\s\S]*?strokeWidth=\{2\}/);
   assert.doesNotMatch(feed, /stroke-width: 1\.25px/);
   assert.match(globalCss, /ps-chispa-heart-checkbox:checked ~ \.ps-chispa-heart-svg-container \.ps-chispa-heart-outline \{\s*display: none;/);
-  assert.doesNotMatch(feed, /aria-label="Volver"/);
-  assert.doesNotMatch(feed, /<ArrowLeft/);
+  assert.match(feed, /aria-label="Salir de Chispas y volver"/);
+  assert.match(feed, /href=\{returnTo\}/);
+  assert.match(feed, /<ArrowLeft className="size-\[21px\]"/);
   assert.match(feed, /bottom-\[17%\] right-2 z-30[\s\S]*?translate-y-\[40px\]/);
   assert.match(feed, /size=\{28\}/);
   assert.doesNotMatch(feed, /<style jsx global>/);
@@ -436,10 +437,10 @@ test("el Me gusta de Chispas reproduce la animación Uiverse completa y conserva
   assert.match(feed, /Ver más/);
   assert.match(feed, /\bmenos\b/);
   assert.match(globalCss, /\.ps-chispa-heart-filled[\s\S]*?fill: var\(--ps-chispa-heart-color\)/);
-  assert.match(feed, /0% \{ transform: scale\(0\); \}/);
-  assert.match(feed, /25% \{ transform: scale\(1\.2\); \}/);
-  assert.match(feed, /50% \{ transform: scale\(1\); filter: brightness\(1\.5\); \}/);
-  assert.match(feed, /100% \{ transform: scale\(1\.4\); opacity: 0; display: none; \}/);
+  assert.match(globalCss, /0% \{ transform: scale\(0\); \}/);
+  assert.match(globalCss, /25% \{ transform: scale\(1\.2\); \}/);
+  assert.match(globalCss, /50% \{ transform: scale\(1\); filter: brightness\(1\.5\); \}/);
+  assert.match(globalCss, /100% \{ transform: scale\(1\.4\); opacity: 0; display: none; \}/);
   assert.match(feed, /const target: Reaction = previous\.reaction === "like" \? null : "like";/);
   assert.match(feed, /supabase\.from\("creator_content_reactions"\)/);
 });
@@ -458,7 +459,7 @@ test("Chispas usa controles accesibles y modernos y muestra comentarios en un pa
   const commentsHeaderStart = feed.indexOf('<h2 className="text-[20px] font-bold tracking-tight">Comentarios</h2>');
   const commentsHeaderEnd = feed.indexOf("</div>", commentsHeaderStart);
   const commentsHeader = feed.slice(commentsHeaderStart, commentsHeaderEnd);
-  assert.match(commentsHeader, /commentPanelCount\)\)\.toLocaleString\("es-CO"\)/);
+  assert.match(commentsHeader, /Math\.max\(0, Number\.isFinite\(Number\(commentPanelCount\)\) \? Math\.trunc\(Number\(commentPanelCount\)\) : 0\)\.toLocaleString\("es-CO"\)/);
   assert.doesNotMatch(commentsHeader, /AnimatedNumber/);
   assert.match(feed, /max-w-\[760px\]/);
   assert.match(feed, /theme="dark"/);
@@ -516,7 +517,8 @@ test("los likes rápidos leen el estado optimista más reciente y no pisan clics
   assert.match(feed, /const previous = engagementRef\.current\.get\(item\.id\)/);
   assert.match(feed, /engagementRef\.current = optimistic/);
   assert.match(feed, /reactionRevisionRef\.current\.get\(item\.id\)/);
-  assert.match(feed, /Never let an older request roll back a newer click/);
+  assert.match(feed, /const runningQueue = actionQueueRef\.current\.get\(item\.id\)/);
+  assert.match(feed, /persistedReactionRef\.current\.set\(item\.id, desiredReaction\)/);
   assert.match(feed, /const reactionRevisionAtRequest = reactionRevisionRef\.current\.get\(activeContentId\)/);
 });
 
@@ -531,10 +533,10 @@ test("la reacción visual reproduce la animación original de Uiverse al cambiar
   assert.match(feed, /onChange=\{onChange\}/);
   assert.match(globalCss, /animation: ps-chispa-heart-filled 1s/);
   assert.match(globalCss, /animation: ps-chispa-heart-celebrate \.5s/);
-  assert.match(feed, /0% \{ transform: scale\(0\); \}/);
-  assert.match(feed, /25% \{ transform: scale\(1\.2\); \}/);
-  assert.match(feed, /50% \{ transform: scale\(1\); filter: brightness\(1\.5\); \}/);
-  assert.match(feed, /100% \{ transform: scale\(1\.4\); opacity: 0; display: none; \}/);
+  assert.match(globalCss, /0% \{ transform: scale\(0\); \}/);
+  assert.match(globalCss, /25% \{ transform: scale\(1\.2\); \}/);
+  assert.match(globalCss, /50% \{ transform: scale\(1\); filter: brightness\(1\.5\); \}/);
+  assert.match(globalCss, /100% \{ transform: scale\(1\.4\); opacity: 0; display: none; \}/);
   assert.doesNotMatch(feed, /animation-delay: 0s !important;/);
 });
 
@@ -616,7 +618,8 @@ test("el feed vertical reproduce, navega por gestos y teclado y conecta interacc
   assert.match(feed, /twitter:\/\/post\?message=/);
   assert.match(feed, /intent:\/\/send\?text=/);
   assert.match(feed, /window\.location\.assign\(webFallbackUrl\)/);
-  assert.match(feed, /if \(window\.matchMedia\("\(max-width: 639px\), \(pointer: coarse\) and \(max-width: 820px\)"\)\.matches\)/);
+  assert.match(feed, /const isMobileShare = mobileShareItemId === item\.id/);
+  assert.match(feed, /window\.matchMedia\("\(max-width: 639px\), \(pointer: coarse\) and \(max-width: 820px\)"\)\.matches/);
   assert.doesNotMatch(feed, /Enviar esta Chispa|<p className="mt-1 text-\[11px\] font-medium text-white\/45">/);
   assert.match(feed, /left: calc\(100% \+ 14px\)/);
   assert.match(feed, /left: calc\(100% \+ 8px\)/);

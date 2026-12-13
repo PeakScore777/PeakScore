@@ -517,6 +517,7 @@ export function LearningExplorerSection() {
   const totalCountRef = useRef(0);
   const scrollRestoredRef = useRef(false);
   const desktopFeedSentinelRef = useRef<HTMLDivElement>(null);
+  const loadMoreContentsRef = useRef<() => Promise<void>>(async () => {});
 
   useEffect(() => {
     const scrollKey = "peakscore:learning-explorer:scroll:v1:" + window.location.pathname + window.location.search;
@@ -718,6 +719,8 @@ export function LearningExplorerSection() {
     }
   }
 
+  loadMoreContentsRef.current = loadMoreContents;
+
   const renderDesktopExplorerCard = (item: ExplorerCardItem, index: number) => (
     <Link
       key={item.id}
@@ -742,7 +745,7 @@ export function LearningExplorerSection() {
 
     const observer = new IntersectionObserver((entries) => {
       if (entries.some((entry) => entry.isIntersecting)) {
-        void loadMoreContents();
+        void loadMoreContentsRef.current();
       }
     }, { rootMargin: "900px 0px" });
 

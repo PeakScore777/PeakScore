@@ -459,7 +459,7 @@ export default function CreatorChispaMobileEditor({ file, previewUrl, onBack, on
             <div
               className="relative border-2 border-white shadow-[0_0_0_9999px_rgba(0,0,0,.56)]"
               style={{
-                width: selectedAspect < 1 ? `min(92%, calc(78dvh * ${selectedAspect}))` : "92%",
+                width: selectedAspect < 1 ? `min(92%, ${78 * selectedAspect}dvh)` : "92%",
                 aspectRatio: String(selectedAspect),
                 maxHeight: "78dvh",
               }}

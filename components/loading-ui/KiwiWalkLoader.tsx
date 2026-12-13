@@ -144,14 +144,14 @@ export function KiwiWalkLoader() {
         aria-hidden="true"
       >
         <g transform="translate(-176.25,-207.64957)">
-          <g stroke="#000000" strokeWidth="2.5" strokeLinecap="round" strokeMiterlimit="10">
+          <g stroke="#a6a6a6" strokeWidth="2.5" strokeLinecap="round" strokeMiterlimit="10">
             <path
               d="M295.5,273.1829c0,0 -57.38915,6.69521 -76.94095,-9.01465c-13.65063,-10.50609 15.70098,-20.69467 -2.5451,-19.94465c-30.31027,2.05753 -38.51396,-26.84135 -38.51396,-26.84135c0,0 6.50084,13.30023 18.93224,19.17888c9.53286,4.50796 26.23632,-1.02541 32.09529,4.95137c3.62417,3.69704 2.8012,6.33005 0.66517,8.49452c-3.79415,3.84467 -11.7312,6.21103 -6.24682,10.43645c22.01082,16.95812 72.55412,12.73944 72.55412,12.73944z"
-              fill="#000000"
+              fill="#a6a6a6"
             />
             <path
               d="M338.92138,217.76285c0,0 -17.49626,12.55408 -45.36424,10.00353c-8.39872,-0.76867 -17.29557,-6.23066 -17.29557,-6.23066c0,0 3.06461,-2.23972 15.41857,0.72484c26.30467,6.31228 47.24124,-4.49771 47.24124,-4.49771z"
-              fill="#000000"
+              fill="#a6a6a6"
             />
             <path d="M209.14443,223.00182l1.34223,15.4356l-10.0667,-15.4356" fill="none" />
             <path d="M198.20391,230.41806l12.95386,7.34824l6.71113,-12.08004" fill="none" />
@@ -192,7 +192,7 @@ export function KiwiWalkLoader() {
 
         .ps-kiwi-legr {
           translate: 75px 135px;
-          z-index: 0;
+          z-index: 2;
           animation: ps-kiwi-rstep 1s infinite ease-in;
           animation-delay: 0.45s;
         }
@@ -206,9 +206,10 @@ export function KiwiWalkLoader() {
         .ps-kiwi-ground {
           translate: -140px 0;
           rotate: 10deg;
-          z-index: -1;
-          filter: blur(0.5px) drop-shadow(1px 3px 5px #000000);
-          opacity: 0.25;
+          z-index: 0;
+          pointer-events: none;
+          filter: blur(0.5px) drop-shadow(1px 3px 5px rgba(166,166,166,.28));
+          opacity: 0.45;
           animation: ps-kiwi-scroll 5s infinite linear;
         }
 
@@ -237,8 +238,8 @@ export function KiwiWalkLoader() {
 
         @keyframes ps-kiwi-scroll {
           0% { transform: translateY(25px) translate(50px); opacity: 0; }
-          33% { opacity: 0.25; }
-          66% { opacity: 0.25; }
+          33% { opacity: 0.45; }
+          66% { opacity: 0.45; }
           to { transform: translateY(-50px) translate(-100px); opacity: 0; }
         }
 

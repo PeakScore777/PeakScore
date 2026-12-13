@@ -17,6 +17,7 @@ import {
   Trash2,
 } from "lucide-react";
 import { supabase } from "@/lib/supabase/browser";
+import { formatSocialCount } from "@/lib/format-social-count";
 import { ModularCubeLoader } from "@/components/loading-ui/modular-cube-loader";
 import { motion, useReducedMotion } from "framer-motion";
 
@@ -29,15 +30,21 @@ type AnimatedNumberProps = {
 export function AnimatedNumber({ value, className = "", stagger = true }: AnimatedNumberProps) {
   const reducedMotion = useReducedMotion();
   const safeValue = Number.isFinite(value) ? Math.max(0, Math.trunc(value)) : 0;
-  const formatted = safeValue.toLocaleString("es-CO");
-  const [frame, setFrame] = useState({ previous: formatted, current: formatted, revision: 0 });
+  const formatted = formatSocialCount(safeValue);
+  const [frame, setFrame] = useState({ previous: formatted, current: formatted, previousValue: safeValue, currentValue: safeValue, revision: 0 });
 
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- This state transition drives the rolling digit animation when the incoming count changes.
     setFrame((current) => current.current === formatted
-      ? current
-      : { previous: current.current, current: formatted, revision: current.revision + 1 });
-  }, [formatted]);
+      ? current.currentValue === safeValue ? current : { ...current, currentValue: safeValue }
+      : {
+          previous: current.current,
+          current: formatted,
+          previousValue: current.currentValue,
+          currentValue: safeValue,
+          revision: current.revision + 1,
+        });
+  }, [formatted, safeValue]);
 
   if (reducedMotion) {
     return (
@@ -65,8 +72,7 @@ export function AnimatedNumber({ value, className = "", stagger = true }: Animat
     digitOrdinal += 1;
   }
 
-  const previousTotal = Number(frame.previous.replace(/\D/g, "")) || 0;
-  const direction: 1 | -1 = safeValue >= previousTotal ? 1 : -1;
+  const direction: 1 | -1 = safeValue >= frame.previousValue ? 1 : -1;
   let currentDigitOrdinal = 0;
 
   return (
@@ -1026,7 +1032,7 @@ export default function CreatorContentComments({
                             <span className="creator-comment-reaction-icon">
                               <ThumbsUp className={"h-4 w-4 transition-none " + (likeActive ? "fill-[#111111] stroke-[#111111]" : "fill-transparent stroke-[#666666]")} strokeWidth={1.8} />
                             </span>
-                            <span key={"edit-comment-like-count-" + stats.likes} className="tabular-nums">{stats.likes}</span>
+                            <span key={"edit-comment-like-count-" + stats.likes} className="tabular-nums">{formatSocialCount(stats.likes)}</span>
                           </button>
                           <button
                             type="button"
@@ -1038,7 +1044,7 @@ export default function CreatorContentComments({
                             <span className="creator-comment-reaction-icon">
                               <ThumbsDown className={"h-4 w-4 transition-none " + (dislikeActive ? "fill-[#111111] stroke-[#111111]" : "fill-transparent stroke-[#666666]")} strokeWidth={1.8} />
                             </span>
-                            <span key={"edit-comment-dislike-count-" + stats.dislikes} className="tabular-nums">{stats.dislikes}</span>
+                            <span key={"edit-comment-dislike-count-" + stats.dislikes} className="tabular-nums">{formatSocialCount(stats.dislikes)}</span>
                           </button>
                         </>
                       )}
@@ -1100,7 +1106,7 @@ export default function CreatorContentComments({
                       <span className="inline-flex">
                         <Heart className={"size-[17px] " + (likeActive ? "fill-[#ff4f79] stroke-[#ff4f79]" : "fill-transparent stroke-white/65")} strokeWidth={1.8} />
                       </span>
-                      <span className="tabular-nums">{stats.likes}</span>
+                      <span className="tabular-nums">{formatSocialCount(stats.likes)}</span>
                     </button>
                   </div>
                 ) : (
@@ -1116,7 +1122,7 @@ export default function CreatorContentComments({
                                           strokeWidth={1.8}
                                         />
                                       </span>
-                                      <span key={"comment-like-count-" + stats.likes} className="tabular-nums">{stats.likes}</span>
+                                      <span key={"comment-like-count-" + stats.likes} className="tabular-nums">{formatSocialCount(stats.likes)}</span>
                                     </button>
                                     <button type="button" onClick={() => toggleCommentReaction(comment.id, "dislike")}
                                       aria-label="No me gusta este comentario" aria-pressed={dislikeActive}
@@ -1128,7 +1134,7 @@ export default function CreatorContentComments({
                                           strokeWidth={1.8}
                                         />
                                       </span>
-                                      <span key={"comment-dislike-count-" + stats.dislikes} className="tabular-nums">{stats.dislikes}</span>
+                                      <span key={"comment-dislike-count-" + stats.dislikes} className="tabular-nums">{formatSocialCount(stats.dislikes)}</span>
                                     </button>
                                     {!atMaxDepth && (
                                       <button type="button" onClick={() => {
@@ -1273,7 +1279,7 @@ export default function CreatorContentComments({
         {showSorting && theme === "light" && (
           <>
             <h2 className="text-[20px] font-extrabold tracking-tight text-[#202020]">
-              {commentCount.toLocaleString("es-CO")} {commentCount === 1 ? "comentario" : "comentarios"}
+              {formatSocialCount(commentCount)} {commentCount === 1 ? "comentario" : "comentarios"}
             </h2>
             {showDesktopSortControl && (
             <button
@@ -1294,7 +1300,7 @@ export default function CreatorContentComments({
         )}
         {!(showSorting && theme === "light") && (
           <span className={"text-[11px] font-semibold tabular-nums " + (theme === "dark" ? "text-white/60" : "text-[#777]")}>
-            {commentCount.toLocaleString("es-CO")} {commentCount === 1 ? "comentario" : "comentarios"}
+            {formatSocialCount(commentCount)} {commentCount === 1 ? "comentario" : "comentarios"}
           </span>
         )}
       </div>

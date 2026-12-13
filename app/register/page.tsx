@@ -106,7 +106,7 @@ function getStepOrder(persona: Persona | ""): StepId[] {
     return [...common, "dailyTime", "timeTip", "concern", "goal", "targetPreview", "educationLevel", "grade", "areaFocus", "career", "building", "summary"];
   }
   if (persona === "other") {
-    return [...common, "dailyTime", "timeTip", "goal", "building", "summary"];
+    return [...common, "goal", "building", "summary"];
   }
   return [
     ...common, "examDate", "targetScore", "dailyTime", "timeTip", "concern", "goal",
@@ -623,7 +623,11 @@ export default function RegisterPage() {
   const roleChoice = (persona: Persona) => {
     const data = PERSONAS.find((item) => item.id === persona);
     if (!data) return;
-    setAnswers((current) => ({ ...current, persona }));
+    setAnswers((current) => ({
+      ...current,
+      persona,
+      ...(persona === "other" ? { schoolGrade: "otro" as const } : {}),
+    }));
     advance();
   };
 
@@ -1140,15 +1144,48 @@ export default function RegisterPage() {
             <div className="h-2.5 overflow-hidden rounded-full bg-white/10">
               <div className="h-full rounded-full transition-[width] duration-300" style={{ width: buildProgress + "%", backgroundColor: accent }} />
             </div>
-            <p className="text-[12px] text-zinc-400">Configurando tu preparación Saber 11...</p>
+            <p className="text-[12px] text-zinc-400">
+              {isProfessor
+                ? "Configurando tu espacio para preparar estudiantes..."
+                : isParent
+                  ? "Organizando el acompañamiento para tu hijo..."
+                  : isOther
+                    ? "Preparando tu experiencia PeakScore..."
+                    : "Configurando tu preparación Saber 11..."}
+            </p>
             <div className="rounded-[14px] border border-white/[0.10] bg-[#171719] p-4 text-left">
-              {[
-                "Adaptando PeakScore a tu grado y objetivo ICFES",
-                "Preparando una ruta de estudio por áreas",
-                "Ajustando la práctica a tu tiempo disponible",
-                "Organizando simulacros y ejercicios tipo Saber 11",
-                "Personalizando tus recomendaciones",
-              ].map((item, index) => (
+              {(isProfessor
+                ? [
+                    "Adaptando PeakScore a los grados que enseñas",
+                    "Organizando recursos y simulacros tipo ICFES",
+                    "Preparando práctica por áreas y competencias",
+                    "Configurando seguimiento para tus grupos",
+                    "Personalizando recomendaciones para tus estudiantes",
+                  ]
+                : isParent
+                  ? [
+                      "Adaptando la ruta al grado y objetivo de tu hijo",
+                      "Preparando práctica por áreas del ICFES",
+                      "Ajustando el plan a su tiempo disponible",
+                      "Organizando ejercicios y simulacros Saber 11",
+                      "Preparando recomendaciones para acompañar su progreso",
+                    ]
+                  : isOther
+                    ? [
+                        "Preparando tu espacio PeakScore",
+                        "Organizando tus intereses y objetivos",
+                        "Seleccionando recursos útiles",
+                        "Ajustando recomendaciones iniciales",
+                        "Dejando todo listo para comenzar",
+                      ]
+                    : [
+                        "Adaptando PeakScore a tu grado y objetivo ICFES",
+                        "Preparando una ruta de estudio por áreas",
+                        "Ajustando la práctica a tu tiempo disponible",
+                        "Organizando simulacros y ejercicios tipo Saber 11",
+                        "Personalizando tus recomendaciones",
+                      ]
+              ).map((item, index) => (
                 <div key={item} className="flex items-center gap-2.5 py-2 text-[12px] text-zinc-300">
                   <span className="grid h-5 w-5 shrink-0 place-items-center rounded-full" style={{ backgroundColor: buildProgress >= (index + 1) * 20 ? accent : "rgba(255,255,255,.08)" }}>
                     {buildProgress >= (index + 1) * 20 ? <Check size={13} /> : <span className="h-1.5 w-1.5 rounded-full bg-white/35" />}

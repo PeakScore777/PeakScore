@@ -149,7 +149,14 @@ test("el canal muestra contenido y portadas reales de documentos del Drive en Ma
   assert.match(read("../app/profesor/loading.tsx"), /animate-pulse/);
   assert.match(profile, /initialProfile: CreatorTeacherProfileData \| null/);
   assert.match(profile, /useState<TeacherProfile \| null>\(initialProfile\)/);
-  assert.doesNotMatch(page, /community_member_profiles|Promise\\.all/);
+  assert.match(page, /supabaseAdmin[\s\S]*?from\("community_member_profiles"\)/);
+  assert.match(page, /select\("account_name"\)/);
+  assert.match(page, /Promise\.allSettled/);
+  assert.match(page, /initialAccountName=\{result\.accountName\}/);
+  assert.match(profile, /function publicHandle\(profile: TeacherProfile \| null, registeredAccountName\?: string \| null\)/);
+  assert.doesNotMatch(profile, /emailName = profile\?\.email/);
+  assert.match(profile, /text-sm font-semibold leading-tight text-\[#d9dfda\]/);
+  assert.match(profile, /gap-x-4 gap-y-1 text-xs text-\[#d9dfda\]/);
   assert.match(profile, /get_my_creator_dashboard_stats/);
   assert.match(profile, /get_my_creator_likes_count/);
   assert.match(profile, /supabase\.auth\.getClaims\(\)/);

@@ -242,10 +242,9 @@ function CreatorStatsAnimatedNumber({ value }: { value: number }) {
   );
 }
 
-function publicHandle(profile: TeacherProfile | null) {
-  const accountName = profile?.account_name?.trim().replace(/^@+/, "");
-  const emailName = profile?.email?.split("@")[0]?.trim();
-  return "@" + (accountName || emailName || "profesor");
+function publicHandle(profile: TeacherProfile | null, registeredAccountName?: string | null) {
+  const accountName = (registeredAccountName || profile?.account_name || "").trim().replace(/^@+/, "");
+  return "@" + (accountName || "profesor");
 }
 
 function CreatorVerificationBadge() {
@@ -276,9 +275,11 @@ function CreatorVerificationBadge() {
 
 export default function CreatorTeacherProfile({
   initialProfile,
+  initialAccountName,
   initialStats,
 }: {
   initialProfile: CreatorTeacherProfileData | null;
+  initialAccountName: string | null;
   initialStats: CreatorTeacherStats;
 }) {
   const avatarInputRef = useRef<HTMLInputElement>(null);
@@ -787,7 +788,7 @@ export default function CreatorTeacherProfile({
   const displayName = profile?.full_name?.trim() || profile?.account_name?.trim().replace(/^@+/, "") || "Profesor PeakScore";
   const creatorPremiumPrice = profile?.creator_premium_monthly_price_cop ?? null;
   const premiumCatalogCount = premiumSummary.premiumVideoCount + premiumSummary.premiumMaterialCount;
-  const handle = publicHandle(profile);
+  const handle = publicHandle(profile, initialAccountName);
   const assetBusy = Boolean(uploadingAsset || deletingAsset);
 
   if (!profile) {
@@ -919,10 +920,10 @@ export default function CreatorTeacherProfile({
             </span>
           </div>
 
-          <div className="mt-1">
-            <p className="text-xs font-semibold text-[#d9dfda]">{handle}</p>
+          <div className="mt-0">
+            <p className="text-sm font-semibold leading-tight text-[#d9dfda]">{handle}</p>
           </div>
-          <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-[#d9dfda]" aria-label="Estadísticas del canal">
+          <div className="mt-1 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-[#d9dfda]" aria-label="Estadísticas del canal">
             <span className="inline-flex items-center gap-1.5" aria-label={formatCount(stats.followers) + " seguidores"} title="Seguidores">
               <CreatorChannelMetricIcon kind="followers" />
               <CreatorStatsAnimatedNumber value={stats.followers} />

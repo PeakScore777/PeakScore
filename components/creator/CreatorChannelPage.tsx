@@ -8,9 +8,11 @@ import CreatorChannelVideos from "./CreatorChannelVideos";
 
 export default function CreatorChannelPage({
   initialProfile,
+  initialAccountName,
   initialStats,
 }: {
   initialProfile: CreatorTeacherProfileData | null;
+  initialAccountName: string | null;
   initialStats: CreatorTeacherStats;
 }) {
   return (
@@ -18,6 +20,7 @@ export default function CreatorChannelPage({
       <div className="mx-auto max-w-[1440px]">
         <CreatorTeacherProfile
           initialProfile={initialProfile}
+          initialAccountName={initialAccountName}
           initialStats={initialStats}
         />
         <CreatorChannelVideos managementMode />

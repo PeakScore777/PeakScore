@@ -1675,7 +1675,18 @@ export default function PublishedCreatorContent({
               </div>
             )}
 
-            <h1 className="mt-5 block w-full min-w-0 max-w-full overflow-hidden line-clamp-3 break-all text-2xl font-black tracking-tight md:text-3xl">{content.title}</h1>
+            <h1 className="mt-5 w-full min-w-0 max-w-full text-2xl font-black tracking-tight md:text-3xl">
+              <button
+                type="button"
+                onClick={() => setMobileDescriptionOpen(true)}
+                aria-haspopup="dialog"
+                aria-label="Ver título completo y detalles del video"
+                className="block w-full min-w-0 max-w-full overflow-hidden text-left line-clamp-3 break-all md:hidden"
+              >
+                {content.title}
+              </button>
+              <span className="hidden break-words md:block">{content.title}</span>
+            </h1>
 
             <div className="mt-2 w-full min-w-0 max-w-full md:hidden">
               <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-[13px] leading-5">
@@ -1893,7 +1904,7 @@ export default function PublishedCreatorContent({
       </div>
       {mobileDescriptionOpen && (
         <div
-          className="fixed inset-0 z-[13000] flex flex-col overflow-hidden bg-white text-[#111111] sm:hidden"
+          className="fixed inset-0 z-[13000] flex flex-col overflow-hidden bg-white text-[#111111] md:hidden"
           role="dialog"
           aria-modal="true"
           aria-labelledby="creator-video-description-title"

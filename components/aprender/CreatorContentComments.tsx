@@ -299,6 +299,7 @@ export default function CreatorContentComments({
   initialCount,
   theme = "light",
   showSorting = false,
+  showDesktopSortControl = true,
   compactChispaMobileComposer = false,
   onCountChange,
 }: {
@@ -307,6 +308,7 @@ export default function CreatorContentComments({
   initialCount: number;
   theme?: "light" | "dark";
   showSorting?: boolean;
+  showDesktopSortControl?: boolean;
   compactChispaMobileComposer?: boolean;
   onCountChange?: (count: number) => void;
 }) {
@@ -1252,6 +1254,7 @@ export default function CreatorContentComments({
             <h2 className="text-[20px] font-extrabold tracking-tight text-[#202020]">
               {commentCount.toLocaleString("es-CO")} {commentCount === 1 ? "comentario" : "comentarios"}
             </h2>
+            {showDesktopSortControl && (
             <button
               type="button"
               onClick={() => setSortMode((current) => current === "featured" ? "recent" : "featured")}
@@ -1265,6 +1268,7 @@ export default function CreatorContentComments({
               </span>
               Ordenar por
             </button>
+            )}
           </>
         )}
         {!(showSorting && theme === "light") && (

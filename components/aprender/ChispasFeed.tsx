@@ -1593,31 +1593,8 @@ export default function ChispasFeed({
     const url = manualCopyUrl;
     if (!url) return;
 
-    try {
-      if (navigator.clipboard?.writeText && window.isSecureContext) {
-        await navigator.clipboard.writeText(url);
-      } else {
-        const textarea = document.createElement("textarea");
-        textarea.value = url;
-        textarea.readOnly = true;
-        textarea.style.position = "fixed";
-        textarea.style.opacity = "0";
-        textarea.style.pointerEvents = "none";
-        textarea.style.left = "-9999px";
-        document.body.appendChild(textarea);
-        textarea.focus();
-        textarea.select();
-        const copied = document.execCommand("copy");
-        textarea.remove();
-        if (!copied) throw new Error("copy command rejected");
-      }
-
-      setManualCopyUrl(null);
-      setShareFeedback("¡Enlace copiado!");
-      setShareCopied(true);
-      setError("");
-      window.setTimeout(() => setShareCopied(false), 2200);
-    } catch {
+    const copied = await copyShareLink(url);
+    if (!copied) {
       const input = manualCopyInputRef.current;
       input?.focus();
       input?.select();

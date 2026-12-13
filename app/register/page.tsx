@@ -512,7 +512,7 @@ export default function RegisterPage() {
   const subtitle = useMemo(() => {
     switch (step) {
       case "persona":
-        return "Vamos a adaptar tu experiencia a lo que necesitas.";
+        return "";
       case "referral":
         return "Queremos saber cómo llegaste a PeakScore.";
       case "name":
@@ -1365,7 +1365,7 @@ export default function RegisterPage() {
               ES&nbsp; Español
             </span>
           </div>
-          <div className="relative z-10 mt-6 max-w-[73%] sm:mt-7 sm:max-w-[68%]">
+          <div className="relative z-10 mt-6 w-full min-w-0 sm:mt-7">
             <h1 className="text-[27px] font-extrabold leading-[1.08] tracking-[-.045em] sm:text-[33px]">
               {heading}
             </h1>
@@ -1374,16 +1374,6 @@ export default function RegisterPage() {
                 {subtitle}
               </p>
             )}
-          </div>
-          <div aria-hidden="true" className="pointer-events-none absolute bottom-3 right-2 z-10 grid h-[108px] w-[108px] place-items-center rounded-full bg-[#fff9ed] sm:bottom-5 sm:right-7 sm:h-[132px] sm:w-[132px]">
-            <Image
-              src="/peaky/login/pose1_reposo.png"
-              alt=""
-              width={260}
-              height={260}
-              priority
-              className="h-[112%] w-[112%] object-contain"
-            />
           </div>
         </section>
 

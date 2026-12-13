@@ -40,6 +40,7 @@ type SignupOnboarding = {
   targetScore: number;
   concern: string;
   learningGoal: string;
+  goalDetail: string;
   educationLevel: string;
   schoolGrade: "noveno" | "decimo" | "undecimo" | "graduado" | "otro";
   icfesExperience:
@@ -86,6 +87,7 @@ const EMPTY_ONBOARDING: SignupOnboarding = {
   targetScore: 350,
   concern: "",
   learningGoal: "",
+  goalDetail: "",
   educationLevel: "",
   schoolGrade: "undecimo",
   icfesExperience: "principiante",
@@ -226,13 +228,18 @@ const ICFES_AREAS = [
   "Inglés",
   "Todas las áreas",
 ];
+const PARENT_GOALS = [
+  ["child_score", "Que mi hijo mejore su puntaje Saber 11"],
+  ["child_areas", "Que fortalezca las áreas que más le cuestan"],
+  ["child_confidence", "Que llegue con más confianza al ICFES"],
+  ["child_routine", "Que construya un hábito de estudio constante"],
+] as const;
 const PROFESSOR_GOALS = [
-  "Crear simulacros tipo ICFES",
-  "Preparar rutas de estudio",
-  "Detectar vacíos por competencia",
-  "Hacer seguimiento al progreso",
-  "Todas las anteriores",
-];
+  ["class_simulations", "Crear simulacros tipo ICFES para mis grupos"],
+  ["class_routes", "Diseñar rutas de estudio por áreas"],
+  ["class_gaps", "Identificar vacíos por competencia"],
+  ["class_progress", "Hacer seguimiento al progreso de mis estudiantes"],
+] as const;
 
 function ChoiceCard({
   label,
@@ -435,7 +442,7 @@ export default function RegisterPage() {
             : "¿Qué área del ICFES quieres fortalecer primero?";
       case "career":
         return isProfessor
-          ? "¿Qué quieres trabajar con tus estudiantes?"
+          ? "¿En qué área del ICFES trabajas principalmente?"
           : isParent
             ? "¿Qué carrera le interesa estudiar a tu hijo?"
             : "¿Qué carrera te interesa estudiar?";
@@ -477,7 +484,7 @@ export default function RegisterPage() {
         return "Puedes cambiar tu área de enfoque más adelante.";
       case "career":
         return isProfessor
-          ? "Selecciona el área que enseñas o acompañas."
+          ? "Selecciona el área de Saber 11 que enseñas o acompañas."
           : "Puedes escribir tu carrera o elegir una opción.";
       default:
         return "";
@@ -878,10 +885,15 @@ export default function RegisterPage() {
           </div>
         );
 
-      case "goal":
+      case "goal": {
+        const personaGoals: readonly (readonly [string, string])[] = isParent
+          ? PARENT_GOALS
+          : isProfessor
+            ? PROFESSOR_GOALS
+            : GOALS;
         return (
           <div className="flex flex-col gap-2.5">
-            {GOALS.map(([value, label], index) => (
+            {personaGoals.map(([value, label], index) => (
               <ChoiceCard
                 key={value}
                 label={label}
@@ -889,20 +901,21 @@ export default function RegisterPage() {
                 Icon={[Target, GraduationCap, BookOpen, Brain, Clock3][index]}
                 onClick={() => {
                   const learningGoal =
-                    value === "improve_score" || value === "university"
+                    ["improve_score", "university", "child_score", "class_progress"].includes(value)
                       ? "mejorar_puntaje"
-                      : value === "master_areas"
+                      : ["master_areas", "child_areas", "class_gaps"].includes(value)
                         ? "reforzar_debilidades"
-                        : value === "practice"
+                        : ["practice", "class_simulations"].includes(value)
                           ? "practicar"
                           : "fundamentos";
-                  setAnswers((current) => ({ ...current, learningGoal }));
+                  setAnswers((current) => ({ ...current, learningGoal, goalDetail: label }));
                   advance();
                 }}
               />
             ))}
           </div>
         );
+      }
 
       case "educationLevel":
         return (
@@ -1018,7 +1031,7 @@ export default function RegisterPage() {
             <div>
               <p className="mb-2 text-[11px] font-semibold text-zinc-400">{isProfessor ? "O elige lo que quieres potenciar" : "O elige una opción"}</p>
               <div className="flex flex-wrap gap-2">
-                {(isProfessor ? PROFESSOR_GOALS : CAREERS).map((item) => (
+                {(isProfessor ? ICFES_AREAS : CAREERS).map((item) => (
                   <button
                     key={item}
                     type="button"
@@ -1086,13 +1099,13 @@ export default function RegisterPage() {
           <div className="space-y-4">
             <div className="rounded-[15px] border border-white/[0.12] bg-[#1b1b1d] p-4">
               {[
-                ["Objetivo", learningGoalLabel],
+                ["Objetivo", answers.goalDetail || learningGoalLabel],
                 ["Grado", ({ noveno: "Noveno (9.º)", decimo: "Décimo (10.º)", undecimo: "Undécimo (11.º)", graduado: "Bachiller graduado", otro: "Otro nivel" } as Record<string, string>)[answers.schoolGrade] ?? "Por definir"],
                 ["Meta de puntaje", answers.targetScore + " / 500"],
                 ["Estudio diario", answers.dailyMinutes + " minutos"],
                 ["Fecha del ICFES", examDateText],
                 ["Área de enfoque", answers.areaFocus || "Por definir"],
-                [isProfessor ? "Prioridad docente" : "Carrera de interés", answers.careerOrArea || "Por definir"],
+                [isProfessor ? "Área que enseña" : "Carrera de interés", answers.careerOrArea || "Por definir"],
               ].map(([label, value]) => (
                 <div key={label} className="flex items-start justify-between gap-4 border-b border-white/[0.08] py-3 last:border-0 last:pb-0 first:pt-0">
                   <span className="text-[11px] text-zinc-400">{label}</span>

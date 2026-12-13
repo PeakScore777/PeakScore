@@ -57,7 +57,7 @@ function AnimatedNumber({ value, className = "" }: AnimatedNumberProps) {
   if (reducedMotion) {
     return (
       <span
-        className={"relative top-[2px] inline-flex w-max flex-none items-baseline whitespace-nowrap tabular-nums " + className}
+        className={"relative top-[2px] tabular-nums " + className}
         aria-label={formatted}
         aria-live="polite"
         aria-atomic="true"
@@ -80,7 +80,7 @@ function AnimatedNumber({ value, className = "" }: AnimatedNumberProps) {
 
   return (
     <span
-      className={"relative top-[2px] inline-flex w-max flex-none items-baseline whitespace-nowrap tabular-nums " + className}
+      className={"relative top-[2px] tabular-nums " + className}
       aria-label={frame.current}
       aria-live="polite"
       aria-atomic="true"
@@ -1809,10 +1809,10 @@ export default function PublishedCreatorContent({
                 </Link>
                 <span className="text-[#777]">·</span>
                 <span className="inline-flex w-max flex-none items-baseline whitespace-nowrap text-[#606060]">
-                  <AnimatedNumber value={likeCount} className="inline-flex shrink-0 align-baseline" />{" "}Me gusta
+                  <AnimatedNumber value={likeCount} className="inline-flex w-max shrink-0 flex-none items-baseline whitespace-nowrap align-baseline" />{" "}Me gusta
                 </span>
                 <span className="inline-flex w-max flex-none items-baseline whitespace-nowrap text-[#606060]">
-                  <AnimatedNumber value={viewCount} className="inline-flex shrink-0 align-baseline" />{" "}visualizaciones
+                  <AnimatedNumber value={viewCount} className="inline-flex w-max shrink-0 flex-none items-baseline whitespace-nowrap align-baseline" />{" "}visualizaciones
                 </span>
               </div>
               {content.description.trim() && (

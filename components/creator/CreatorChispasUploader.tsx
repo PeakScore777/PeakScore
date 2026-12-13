@@ -264,7 +264,6 @@ export default function CreatorChispasUploader({ onCreated, variant = "studio", 
     setPreparingFile(true);
     setFile(null);
     setPreviewUrl(null);
-    setPreviewMuted(true);
     if (previewUrlRef.current) URL.revokeObjectURL(previewUrlRef.current);
     previewUrlRef.current = null;
     setPosterFile(null);

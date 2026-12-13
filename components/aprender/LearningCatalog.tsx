@@ -76,6 +76,12 @@ type ExplorerCardInteractionsRow = {
 const EXPLORER_PAGE_SIZE = 48;
 const EXPLORER_RANDOM_POOL_SIZE = 120;
 const EXPLORER_MAX_ITEMS = 120;
+
+function getExplorerMaxItems() {
+  return window.matchMedia("(min-width: 640px)").matches
+    ? EXPLORER_MAX_ITEMS
+    : Number.MAX_SAFE_INTEGER;
+}
 const EXPLORER_INITIAL_SKELETON_COUNT = 6;
 
 function shuffleExplorerItems<T>(values: T[]): T[] {
@@ -636,9 +642,9 @@ export function LearningExplorerSection() {
       if (!cancelled && generation === requestGenerationRef.current) {
         overflowCardsRef.current = shuffledCards.slice(EXPLORER_PAGE_SIZE);
         nextOffsetRef.current = rows.length;
-        totalCountRef.current = Math.min(count ?? rows.length, EXPLORER_MAX_ITEMS);
+        totalCountRef.current = count ?? rows.length;
         setItems(cards);
-        setHasMore(overflowCardsRef.current.length > 0 || totalCountRef.current > nextOffsetRef.current);
+        setHasMore(overflowCardsRef.current.length > 0 || nextOffsetRef.current < Math.min(totalCountRef.current, getExplorerMaxItems()));
         setLoading(false);
       }
     }
@@ -654,19 +660,24 @@ export function LearningExplorerSection() {
     setLoadError("");
 
     try {
+      const maxItems = getExplorerMaxItems();
       if (overflowCardsRef.current.length > 0) {
-        const remainingSlots = Math.max(0, EXPLORER_MAX_ITEMS - items.length);
+        const remainingSlots = Math.max(0, maxItems - items.length);
+        if (remainingSlots === 0) {
+          setHasMore(false);
+          return;
+        }
         const bufferedCards = overflowCardsRef.current.splice(0, Math.min(EXPLORER_PAGE_SIZE, remainingSlots));
         setItems((current) => [...current, ...bufferedCards]);
         setHasMore(
           overflowCardsRef.current.length > 0
-          || nextOffsetRef.current < totalCountRef.current,
+          || nextOffsetRef.current < Math.min(totalCountRef.current, maxItems),
         );
         return;
       }
 
       const start = nextOffsetRef.current;
-      if (start >= EXPLORER_MAX_ITEMS) {
+      if (start >= maxItems) {
         setHasMore(false);
         return;
       }
@@ -679,7 +690,7 @@ export function LearningExplorerSection() {
         .eq("access_type", "free")
         .eq("visibility", "public")
         .order("published_at", { ascending: false })
-        .range(start, Math.min(start + EXPLORER_PAGE_SIZE, EXPLORER_MAX_ITEMS) - 1);
+        .range(start, Math.min(start + EXPLORER_PAGE_SIZE, maxItems) - 1);
 
       if (activeSubject !== "Todos") query = query.eq("subject", activeSubject);
 
@@ -699,9 +710,9 @@ export function LearningExplorerSection() {
         return [...current, ...cards.filter((item) => !existingIds.has(item.id))];
       });
       nextOffsetRef.current = start + rows.length;
-      totalCountRef.current = Math.min(count ?? totalCountRef.current, EXPLORER_MAX_ITEMS);
+      totalCountRef.current = count ?? totalCountRef.current;
       const nextEnd = nextOffsetRef.current;
-      setHasMore(nextEnd < Math.min(totalCountRef.current, EXPLORER_MAX_ITEMS));
+      setHasMore(nextEnd < Math.min(totalCountRef.current, maxItems));
     } finally {
       if (generation === requestGenerationRef.current) setLoadingMore(false);
     }

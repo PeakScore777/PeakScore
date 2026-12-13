@@ -1823,7 +1823,7 @@ export default function ChispasFeed({
                 }}
               >
                 <aside
-                  className="hidden h-[70%] min-h-0 w-full min-w-0 max-w-[250px] flex-col justify-center gap-5 pr-2 lg:col-start-1 lg:flex lg:justify-self-end lg:translate-x-[70px] lg:translate-y-[200px]"
+                  className="hidden h-[70%] min-h-0 w-full min-w-0 max-w-[250px] flex-col justify-center gap-5 pr-2 lg:col-start-1 lg:flex lg:justify-self-end lg:translate-x-[70px] lg:translate-y-[220px]"
                   style={{
                     opacity: desktopSidePanelOpen ? 0 : 1,
                     pointerEvents: desktopSidePanelOpen ? "none" : undefined,
@@ -1969,7 +1969,7 @@ export default function ChispasFeed({
                   </button>
                 </div>
 
-                <aside className="absolute bottom-[17%] right-2 z-30 flex h-auto max-h-[68%] shrink-0 translate-y-[90px] flex-col items-center justify-end gap-4 sm:relative sm:bottom-auto sm:right-auto sm:col-start-2 sm:row-start-1 sm:h-[70%] sm:max-h-[610px] sm:translate-y-[90px] sm:gap-5 lg:col-start-3">
+                <aside className="absolute bottom-[17%] right-2 z-30 flex h-auto max-h-[68%] shrink-0 translate-y-[90px] flex-col items-center justify-end gap-4 sm:relative sm:bottom-auto sm:right-auto sm:col-start-2 sm:row-start-1 sm:h-[70%] sm:max-h-[610px] sm:translate-y-[90px] sm:gap-5 lg:col-start-3 lg:-translate-x-[30px]">
                   {!item.isOwnContent && (
                     <ChispaFollowAction
                       following={following}

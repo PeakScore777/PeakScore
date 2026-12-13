@@ -853,3 +853,27 @@ test("la creación móvil de Chispas incorpora editor de tres etapas con recorte
   assert.match(editRenderer, /new MediaRecorder/);
   assert.match(editRenderer, /drawOverlayText/);
 });
+
+test("la vista previa de Chispas usa skeletons grises para avatar, perfil, usuario, título y descripción", () => {
+  assert.doesNotMatch(uploader, /Tu perfil|@tuusuario|Tu título aparecerá aquí|Tu descripción aparecerá aquí/);
+  assert.match(uploader, /bg-neutral-500\/65/);
+  assert.match(uploader, /bg-neutral-300\/80/);
+  assert.match(uploader, /animate-pulse rounded-full bg-neutral-200\/75/);
+  assert.match(uploader, /animate-pulse rounded-full bg-neutral-400\/75/);
+});
+
+test("el editor móvil ocupa la pantalla y despliega nombres a la izquierda de iconos compactos", () => {
+  const mobileEditor = read("../components/creator/CreatorChispaMobileEditor.tsx");
+  assert.match(mobileEditor, /relative flex min-h-0 flex-1 flex-col overflow-hidden bg-black/);
+  assert.match(mobileEditor, /h-full w-full bg-black object-contain/);
+  assert.match(mobileEditor, /const \[toolsExpanded, setToolsExpanded\] = useState\(false\)/);
+  assert.match(mobileEditor, /aria-label=\{toolsExpanded \? "Ocultar nombres de herramientas" : "Mostrar nombres de herramientas"\}/);
+  assert.match(mobileEditor, /ChevronDown/);
+  assert.match(mobileEditor, /ChevronUp/);
+  assert.match(mobileEditor, /toolsExpanded \? "translate-x-0 opacity-100"/);
+  assert.match(mobileEditor, /flex items-center justify-end gap-2/);
+  assert.match(mobileEditor, /grid size-9 shrink-0 place-items-center rounded-full/);
+  assert.match(mobileEditor, /panel === null &&/);
+  assert.match(mobileEditor, /Desliza o toca una herramienta para editar/);
+  assert.doesNotMatch(mobileEditor, /Añadir sonido|Agregar sonido|Stickers/);
+});

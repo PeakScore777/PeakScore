@@ -73,8 +73,8 @@ type StepId =
   | "building"
   | "summary";
 
-const STORAGE_KEY = "peakscore_signup_onboarding";
-const STEP_KEY = "peakscore_signup_step";
+const STORAGE_KEY = "peakscore_signup_onboarding_v2";
+const STEP_KEY = "peakscore_signup_step_v2";
 
 const EMPTY_ONBOARDING: SignupOnboarding = {
   persona: "",

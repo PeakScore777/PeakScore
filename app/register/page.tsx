@@ -306,14 +306,6 @@ function ChoiceCard({
       ].join(" ")}
       style={selected ? { boxShadow: "inset 3px 0 0 " + accent } : undefined}
     >
-      {Icon && (
-        <span
-          className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-white/[0.045]"
-          style={{ color: accent }}
-        >
-          <Icon size={21} strokeWidth={2.2} />
-        </span>
-      )}
       <span className="min-w-0 flex-1">
         <span className="block text-[13px] font-bold leading-5 text-white sm:text-[14px]">
           {label}
@@ -546,7 +538,7 @@ export default function RegisterPage() {
       case "concern":
         return "Elige lo que más se parece a tu situación actual.";
       case "goal":
-        return "Tu respuesta nos ayuda a orientar tu ruta de preparación.";
+        return "";
       case "educationLevel":
       case "grade":
         return "Así ajustamos el nivel de los ejercicios y simulacros.";

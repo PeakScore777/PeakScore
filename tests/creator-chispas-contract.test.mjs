@@ -868,8 +868,12 @@ test("el título y la descripción de Chispas en escritorio no invaden el reprod
   assert.match(desktopAside, /max-w-\[250px\]/);
   assert.match(desktopAside, /line-clamp-3 max-w-full break-words/);
   assert.match(desktopAside, /max-h-\[34vh\] max-w-full overflow-y-auto break-words whitespace-pre-wrap/);
-  assert.doesNotMatch(desktopAside, /translate-x|translate-y/);
+  assert.match(desktopAside, /lg:translate-x-\[100px\] lg:translate-y-\[4px\]/);
   assert.match(feed, /sm:max-w-\[920px\]/);
   assert.match(feed, /lg:grid-cols-\[minmax\(0,250px\)_minmax\(0,495px\)_64px\] lg:gap-5/);
+  const desktopGridStart = feed.indexOf('className="relative mx-auto grid h-full');
+  const desktopAsideClassIndex = feed.indexOf('className="hidden h-[70%]', desktopGridStart);
+  assert.ok(desktopGridStart >= 0 && desktopAsideClassIndex > desktopGridStart);
+  assert.doesNotMatch(feed.slice(desktopGridStart, desktopAsideClassIndex), /lg:translate-x-\\[100px\\]|lg:translate-y-\\[4px\\]/);
   assert.doesNotMatch(feed, /lg:-translate-x-10|lg:-translate-x-\[370px\]/);
 });

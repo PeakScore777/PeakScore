@@ -1194,6 +1194,7 @@ export default function PublishedCreatorContent({
   const [activeChapterId, setActiveChapterId] = useState(playable[0]?.id ?? "");
   const [descriptionExpanded, setDescriptionExpanded] = useState(false);
   const [titleExpanded, setTitleExpanded] = useState(false);
+  const [isDesktopViewport, setIsDesktopViewport] = useState(false);
   const [mobileDescriptionOpen, setMobileDescriptionOpen] = useState(false);
   const [viewCount, setViewCount] = useState(content.viewCount);
   const [likeCount, setLikeCount] = useState(content.likeCount);
@@ -1229,6 +1230,17 @@ export default function PublishedCreatorContent({
     return () => {
       if (chapterAdvanceTimerRef.current) clearTimeout(chapterAdvanceTimerRef.current);
     };
+  }, []);
+
+  useEffect(() => {
+    const media = window.matchMedia("(min-width: 768px)");
+    const syncViewport = () => {
+      setIsDesktopViewport(media.matches);
+      if (!media.matches) setTitleExpanded(false);
+    };
+    syncViewport();
+    media.addEventListener("change", syncViewport);
+    return () => media.removeEventListener("change", syncViewport);
   }, []);
 
   useEffect(() => {
@@ -1682,51 +1694,37 @@ export default function PublishedCreatorContent({
             <h1 className="mt-5 w-full min-w-0 max-w-full text-2xl font-black tracking-tight md:text-3xl">
               <button
                 type="button"
-                onClick={() => setMobileDescriptionOpen(true)}
-                aria-haspopup="dialog"
-                aria-label="Ver título completo y detalles del video"
-                className="block w-full min-w-0 max-w-full overflow-hidden text-left break-all md:hidden"
+                onClick={() => {
+                  if (isDesktopViewport) setTitleExpanded((expanded) => !expanded);
+                  else setMobileDescriptionOpen(true);
+                }}
+                aria-haspopup={isDesktopViewport ? undefined : "dialog"}
+                aria-expanded={isDesktopViewport ? titleExpanded : undefined}
+                aria-label={isDesktopViewport
+                  ? titleExpanded ? "Contraer título" : "Ver título completo"
+                  : "Ver título completo y detalles del video"}
+                className="block w-full min-w-0 max-w-full text-left break-all"
                 style={{
-                  display: "-webkit-box",
+                  display: titleExpanded ? "block" : "-webkit-box",
                   WebkitBoxOrient: "vertical",
-                  WebkitLineClamp: 3,
-                  maxHeight: "3.45em",
+                  WebkitLineClamp: isDesktopViewport ? 2 : 3,
+                  maxHeight: titleExpanded ? "none" : isDesktopViewport ? "2.3em" : "3.45em",
                   lineHeight: 1.15,
-                  overflow: "hidden",
+                  overflow: titleExpanded ? "visible" : "hidden",
                   overflowWrap: "anywhere",
                 }}
               >
                 {content.title}
               </button>
-              <div className="hidden min-w-0 md:block">
+              {isDesktopViewport && titleExpanded && (
                 <button
                   type="button"
-                  onClick={() => setTitleExpanded((expanded) => !expanded)}
-                  aria-expanded={titleExpanded}
-                  aria-label={titleExpanded ? "Contraer título" : "Ver título completo"}
-                  className="block w-full min-w-0 text-left"
+                  onClick={() => setTitleExpanded(false)}
+                  className="mt-1 text-xs font-extrabold text-[#555] hover:text-black"
                 >
-                  <span
-                    className="block w-full break-words text-left"
-                    style={titleExpanded ? {} : {
-                      display: "-webkit-box",
-                      WebkitBoxOrient: "vertical",
-                      WebkitLineClamp: 2,
-                      maxHeight: "2.3em",
-                      lineHeight: 1.15,
-                      overflow: "hidden",
-                      overflowWrap: "anywhere",
-                    }}
-                  >
-                    {content.title}
-                  </span>
-                  {titleExpanded && (
-                    <span className="mt-1 block text-xs font-extrabold text-[#555] hover:text-black">
-                      Ver menos
-                    </span>
-                  )}
+                  Ver menos
                 </button>
-              </div>
+              )}
             </h1>
 
             <div className="mt-2 w-full min-w-0 max-w-full md:hidden">

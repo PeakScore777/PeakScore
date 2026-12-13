@@ -775,7 +775,7 @@ test("Chispas llena el viewport móvil y mantiene un único botón Seguir en el 
   assert.match(rightAside, /absolute bottom-\[17%\] right-2/);
   assert.match(rightAside, /translate-y-\[90px\]/);
   assert.doesNotMatch(rightAside, /translate-y-\[50px\]/);
-  assert.match(rightAside, /lg:-translate-x-\[50px\]/);
+  assert.match(rightAside, /lg:relative lg:-left-\[50px\]/);
   assert.match(rightAside, /sm:relative sm:bottom-auto sm:right-auto/);
   assert.ok(rightAside.indexOf("!item.isOwnContent") >= 0 && rightAside.indexOf("!item.isOwnContent") < rightAside.indexOf("<ChispaFollowAction") && rightAside.indexOf("<ChispaFollowAction") < rightAside.indexOf("<ChispaHeartLike"));
 });

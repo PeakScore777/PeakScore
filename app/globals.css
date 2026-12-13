@@ -15341,14 +15341,15 @@ html.ps-video-mobile-fullscreen .global-navbar-mobile-drawer-layer {
           transition: none !important;
         }
         .ps-chispa-heart-outline {
-          fill: none;
-          stroke: #ffffff;
-          stroke-width: 2px;
+          /* The Uiverse path already contains its outline thickness; render it as a filled silhouette. */
+          fill: #ffffff;
+          stroke: none;
+          stroke-width: 0;
         }
         .ps-chispa-heart-filled {
           fill: var(--ps-chispa-heart-color);
-          stroke: var(--ps-chispa-heart-color);
-          stroke-width: 2px;
+          stroke: none;
+          stroke-width: 0;
         }
         .ps-chispa-heart-filled {
           animation: none;

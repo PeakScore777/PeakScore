@@ -6,7 +6,6 @@ import Link from "next/link";
 import Image from "next/image";
 import { supabase } from "@/lib/supabase/browser";
 import { ModularCubeLoader } from "@/components/loading-ui/modular-cube-loader";
-import ChispasChannelRail from "@/components/creator/ChispasChannelRail";
 import CreatorContentActions from "@/components/aprender/CreatorContentActions";
 
 export default function LearningCatalog() {
@@ -14,9 +13,6 @@ export default function LearningCatalog() {
     <main className="learning-catalog-page min-h-[calc(100dvh-72px)] overflow-x-clip bg-[#f7fbf5] text-[#263329] max-sm:bg-[#0f0f0f] max-sm:text-white">
       <div className="mx-auto w-full max-w-6xl px-4 pb-16 pt-4 max-sm:px-0 max-sm:pt-3 sm:px-7 sm:pt-5 lg:px-8">
         <LearningExplorerSection />
-        <div className="mt-8 hidden sm:block">
-          <ChispasChannelRail creatorId={null} mode="explorer" desktopOnly />
-        </div>
       </div>
     </main>
   );
@@ -78,6 +74,7 @@ type ExplorerCardInteractionsRow = {
 
 const EXPLORER_PAGE_SIZE = 48;
 const EXPLORER_RANDOM_POOL_SIZE = 120;
+const EXPLORER_MAX_ITEMS = 120;
 const EXPLORER_INITIAL_SKELETON_COUNT = 6;
 
 function shuffleExplorerItems<T>(values: T[]): T[] {
@@ -512,6 +509,7 @@ export function LearningExplorerSection() {
   const overflowCardsRef = useRef<ExplorerCardItem[]>([]);
   const totalCountRef = useRef(0);
   const scrollRestoredRef = useRef(false);
+  const desktopFeedSentinelRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     const scrollKey = "peakscore:learning-explorer:scroll:v1:" + window.location.pathname + window.location.search;
@@ -637,7 +635,7 @@ export function LearningExplorerSection() {
       if (!cancelled && generation === requestGenerationRef.current) {
         overflowCardsRef.current = shuffledCards.slice(EXPLORER_PAGE_SIZE);
         nextOffsetRef.current = rows.length;
-        totalCountRef.current = count ?? rows.length;
+        totalCountRef.current = Math.min(count ?? rows.length, EXPLORER_MAX_ITEMS);
         setItems(cards);
         setHasMore(overflowCardsRef.current.length > 0 || totalCountRef.current > nextOffsetRef.current);
         setLoading(false);
@@ -656,13 +654,21 @@ export function LearningExplorerSection() {
 
     try {
       if (overflowCardsRef.current.length > 0) {
-        const bufferedCards = overflowCardsRef.current.splice(0, EXPLORER_PAGE_SIZE);
+        const remainingSlots = Math.max(0, EXPLORER_MAX_ITEMS - items.length);
+        const bufferedCards = overflowCardsRef.current.splice(0, Math.min(EXPLORER_PAGE_SIZE, remainingSlots));
         setItems((current) => [...current, ...bufferedCards]);
-        setHasMore(overflowCardsRef.current.length > 0 || nextOffsetRef.current < totalCountRef.current);
+        setHasMore(
+          overflowCardsRef.current.length > 0
+          || nextOffsetRef.current < totalCountRef.current,
+        );
         return;
       }
 
       const start = nextOffsetRef.current;
+      if (start >= EXPLORER_MAX_ITEMS) {
+        setHasMore(false);
+        return;
+      }
       let query = supabase
         .from("creator_contents")
         .select("id,owner_id,title,description,subject,content_type,creator_name,course_name,material_type,published_at,creator_content_assets(asset_type,object_path,upload_status)", { count: "exact" })
@@ -672,7 +678,7 @@ export function LearningExplorerSection() {
         .eq("access_type", "free")
         .eq("visibility", "public")
         .order("published_at", { ascending: false })
-        .range(start, start + EXPLORER_PAGE_SIZE - 1);
+        .range(start, Math.min(start + EXPLORER_PAGE_SIZE, EXPLORER_MAX_ITEMS) - 1);
 
       if (activeSubject !== "Todos") query = query.eq("subject", activeSubject);
 
@@ -692,13 +698,45 @@ export function LearningExplorerSection() {
         return [...current, ...cards.filter((item) => !existingIds.has(item.id))];
       });
       nextOffsetRef.current = start + rows.length;
-      totalCountRef.current = count ?? totalCountRef.current;
+      totalCountRef.current = Math.min(count ?? totalCountRef.current, EXPLORER_MAX_ITEMS);
       const nextEnd = nextOffsetRef.current;
-      setHasMore(nextEnd < totalCountRef.current);
+      setHasMore(nextEnd < Math.min(totalCountRef.current, EXPLORER_MAX_ITEMS));
     } finally {
       if (generation === requestGenerationRef.current) setLoadingMore(false);
     }
   }
+
+  const renderDesktopExplorerCard = (item: ExplorerCardItem, index: number) => (
+    <Link
+      key={item.id}
+      href={"/explorador/" + item.id}
+      className="group block min-w-0 overflow-hidden rounded-[24px] border border-[#dfe6df] bg-[#080808] shadow-[0_3px_12px_rgba(27,55,31,.04)] transition-[border-color,box-shadow] duration-300 hover:border-[#aebfaf] hover:shadow-[0_12px_28px_rgba(27,55,31,.16)] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#39a965]/20"
+    >
+      <ExplorerCardThumbnail
+        key={item.id + ":" + (item.thumbnailUrl ?? "") + ":" + (item.fallbackVideoUrl ?? "")}
+        title={item.title}
+        subject={item.subject}
+        thumbnailUrl={item.thumbnailUrl}
+        fallbackVideoUrl={item.fallbackVideoUrl}
+        prioritize={index < 3}
+      />
+    </Link>
+  );
+
+  useEffect(() => {
+    const sentinel = desktopFeedSentinelRef.current;
+    if (!sentinel || !hasMore || loading || loadingMore) return;
+    if (!window.matchMedia("(min-width: 640px)").matches) return;
+
+    const observer = new IntersectionObserver((entries) => {
+      if (entries.some((entry) => entry.isIntersecting)) {
+        void loadMoreContents();
+      }
+    }, { rootMargin: "900px 0px" });
+
+    observer.observe(sentinel);
+    return () => observer.disconnect();
+  }, [activeSubject, hasMore, items.length, loading, loadingMore]);
 
   return (
     <section className="mt-1 sm:mt-2" aria-labelledby="learning-explorer-title">
@@ -750,7 +788,7 @@ export function LearningExplorerSection() {
               <ExplorerFeedSkeleton key={activeSubject + "-feed-loading-" + index} />
             ))}
           </div>
-          <div className="mt-5 hidden grid gap-5 sm:grid sm:grid-cols-2 xl:grid-cols-3" aria-live="polite" aria-busy="true">
+          <div className="mt-5 hidden grid gap-5 sm:grid sm:grid-cols-2 lg:grid-cols-3" aria-live="polite" aria-busy="true">
             {Array.from({ length: Math.max(1, loadingCardCount) }, (_, index) => (
               <ExplorerThumbnailSkeleton key={activeSubject + "-loading-" + index} />
             ))}
@@ -831,29 +869,33 @@ export function LearningExplorerSection() {
             ))}
           </div>
 
-          <div className="mt-5 hidden grid gap-5 sm:grid sm:grid-cols-2 xl:grid-cols-3">
-            {items.map((item, index) => (
-              <Link
-                key={item.id}
-                href={`/explorador/${item.id}`}
-                className="group block min-w-0 overflow-hidden rounded-[24px] border border-[#dfe6df] bg-[#080808] shadow-[0_3px_12px_rgba(27,55,31,.04)] transition-[border-color,box-shadow] duration-300 hover:border-[#aebfaf] hover:shadow-[0_12px_28px_rgba(27,55,31,.16)] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#39a965]/20"
-              >
-                <ExplorerCardThumbnail
-                  key={item.id + ":" + (item.thumbnailUrl ?? "") + ":" + (item.fallbackVideoUrl ?? "")}
-                  title={item.title}
-                  subject={item.subject}
-                  thumbnailUrl={item.thumbnailUrl}
-                  fallbackVideoUrl={item.fallbackVideoUrl}
-                  prioritize={index < 3}
-                />
-              </Link>
-            ))}
+          <div className="mt-5 hidden grid gap-5 sm:grid-cols-2 lg:grid-cols-3 sm:grid">
+            {items.slice(0, 3).map((item, index) => renderDesktopExplorerCard(item, index))}
           </div>
+
+          <div className="mt-8 hidden sm:block">
+            <ChispasChannelRail creatorId={null} mode="explorer" desktopOnly />
+          </div>
+
+          {items.length > 3 && (
+            <div className="mt-7 hidden grid gap-5 sm:grid-cols-2 lg:grid-cols-3 sm:grid">
+              {items.slice(3).map((item, index) => renderDesktopExplorerCard(item, index + 3))}
+            </div>
+          )}
+
+          {loadingMore && (
+            <div className="mt-6 hidden grid gap-5 sm:grid-cols-2 lg:grid-cols-3 sm:grid" aria-label="Cargando más videos" aria-busy="true">
+              {Array.from({ length: 6 }, (_, index) => (
+                <ExplorerThumbnailSkeleton key={"explorer-more-skeleton-" + index} />
+              ))}
+            </div>
+          )}
         </>
       )}
 
       {hasMore && !loading && (
-        <div className="mt-8 flex justify-center px-4 sm:px-0">
+        <div ref={desktopFeedSentinelRef} className="hidden h-1 w-full sm:block" aria-hidden="true" />
+        <div className="mt-8 flex justify-center px-4 sm:hidden">
           <button
             type="button"
             onClick={() => void loadMoreContents()}

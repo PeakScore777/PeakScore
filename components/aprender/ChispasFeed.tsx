@@ -821,7 +821,10 @@ export default function ChispasFeed({
           ? row.viewer_reaction
           : null;
 
-        if ((reactionRevisionRef.current.get(activeContentId) ?? 0) === reactionRevisionAtRequest) {
+        if (
+          (reactionRevisionRef.current.get(activeContentId) ?? 0) === reactionRevisionAtRequest
+          && !actionQueueRef.current.has(activeContentId)
+        ) {
           persistedReactionRef.current.set(activeContentId, reaction);
           const next = new Map(engagementRef.current);
           next.set(activeContentId, { likes, reaction });

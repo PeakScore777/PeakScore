@@ -285,6 +285,21 @@ test("Chispas muestra comentarios TikTok con respuesta compacta y sin separadore
 });
 
 
+test("Chispas keeps rapid likes/saves synchronized and uses its own mobile share and return UI", () => {
+  assert.ok(feed.includes("const persistedReactionRef = useRef<Map<string, Reaction>>("));
+  assert.ok(feed.includes("const savedIdsRef = useRef<Set<string>>("));
+  assert.ok(feed.includes("const runningQueue = actionQueueRef.current.get(item.id)"));
+  assert.ok(feed.includes("const runningQueue = saveQueueRef.current.get(item.id)"));
+  assert.ok(feed.includes("persistedReactionRef.current.set(item.id, desiredReaction)"));
+  assert.ok(feed.includes("persistedSavedIdsRef.current = nextPersisted"));
+  assert.doesNotMatch(feed, /navigator\.share/);
+  assert.ok(feed.includes("function ChispaMobileShareSheet"));
+  assert.ok(feed.includes('aria-label="Salir de Chispas y volver"'));
+  assert.ok(feed.includes("href={returnTo}"));
+  assert.ok(channelRail.includes('const returnTo = mode === "explorer" ? "/aprender/mira-y-aprende" : "/canal/" + creatorId'));
+  assert.ok(feedPage.includes('requestedReturnTo === "/aprender/mira-y-aprende"'));
+});
+
 test("guardar un comentario sin cambiar su texto no lo marca como editado", () => {
   assert.match(comments, /const originalBody = comment\.body\.trim\(\)\.slice\(0, 500\)/);
   assert.match(comments, /if \(nextBody === originalBody\)/);

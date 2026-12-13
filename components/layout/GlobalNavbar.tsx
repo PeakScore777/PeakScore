@@ -957,7 +957,7 @@ export default function GlobalNavbar() {
                 </button>
               ) : (
                 <Link
-                  href="/login"
+                  href="/register?fresh=1"
                   onClick={closeMenus}
                   className={`flex h-10 items-center justify-center rounded-xl px-5 text-sm font-extrabold transition ${
                     isDark

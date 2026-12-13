@@ -1812,7 +1812,7 @@ export default function ChispasFeed({
           return (
             <section key={item.id} data-chispa-index={index} className="relative flex h-[calc(100svh-76px)] min-h-[500px] snap-start snap-always items-center justify-center overflow-hidden px-0 py-0 sm:px-5 sm:py-3">
               <div
-                className="relative mx-auto grid h-full w-full max-w-none grid-cols-1 items-center gap-0 sm:max-h-[880px] sm:max-w-[1360px] sm:grid-cols-[minmax(0,1fr)_54px] sm:gap-2 lg:grid-cols-[minmax(190px,250px)_minmax(0,1fr)_84px] lg:gap-7"
+                className="relative mx-auto grid h-full w-full max-w-none grid-cols-1 items-center gap-0 sm:max-h-[880px] sm:max-w-[920px] sm:grid-cols-[minmax(0,1fr)_54px] sm:gap-2 lg:grid-cols-[minmax(0,250px)_minmax(0,495px)_64px] lg:gap-5"
                 style={{
                   transform: desktopCommentsOpen ? "translate3d(clamp(-360px, -20vw, -234px), 0, 0)" : "translate3d(0, 0, 0)",
                   transition: "transform 420ms cubic-bezier(0.22, 1, 0.36, 1)",
@@ -1843,7 +1843,7 @@ export default function ChispasFeed({
                     )}
                   </div>
                 </aside>
-                <div className="absolute inset-0 z-0 col-start-1 row-start-1 h-full max-h-none w-full max-w-none aspect-auto justify-self-stretch overflow-hidden rounded-none border-0 bg-black shadow-none sm:relative sm:inset-auto sm:h-auto sm:max-h-[880px] sm:w-[min(100%,495px,calc((100svh-100px)*0.5625))] sm:max-w-full sm:aspect-[9/16] sm:justify-self-center sm:rounded-2xl sm:border sm:border-white/10 sm:bg-[#121212] sm:shadow-[0_20px_80px_rgba(0,0,0,.65)] lg:col-start-2 lg:-translate-x-10">
+                <div className="absolute inset-0 z-0 col-start-1 row-start-1 h-full max-h-none w-full max-w-none aspect-auto justify-self-stretch overflow-hidden rounded-none border-0 bg-black shadow-none sm:relative sm:inset-auto sm:h-auto sm:max-h-[880px] sm:w-[min(100%,495px,calc((100svh-100px)*0.5625))] sm:max-w-full sm:aspect-[9/16] sm:justify-self-center sm:rounded-2xl sm:border sm:border-white/10 sm:bg-[#121212] sm:shadow-[0_20px_80px_rgba(0,0,0,.65)] lg:col-start-2">
                   <video
                     ref={(element) => setVideoRef(item.id, element)}
                     src={item.videoUrl}
@@ -1955,7 +1955,7 @@ export default function ChispasFeed({
                   </button>
                 </div>
 
-                <aside className="absolute bottom-[17%] right-2 z-30 flex h-auto max-h-[68%] shrink-0 translate-y-[90px] flex-col items-center justify-end gap-4 sm:relative sm:bottom-auto sm:right-auto sm:col-start-2 sm:row-start-1 sm:h-[70%] sm:max-h-[610px] sm:translate-y-[90px] sm:gap-5 lg:col-start-3 lg:-translate-x-[370px]">
+                <aside className="absolute bottom-[17%] right-2 z-30 flex h-auto max-h-[68%] shrink-0 translate-y-[90px] flex-col items-center justify-end gap-4 sm:relative sm:bottom-auto sm:right-auto sm:col-start-2 sm:row-start-1 sm:h-[70%] sm:max-h-[610px] sm:translate-y-[90px] sm:gap-5 lg:col-start-3">
                   {!item.isOwnContent && (
                     <ChispaFollowAction
                       following={following}

@@ -53,6 +53,11 @@ export default function LoginPage() {
     } catch {
       // El acceso sigue funcionando aunque el navegador bloquee localStorage.
     }
+
+    const authError = new URLSearchParams(window.location.search).get("auth_error");
+    if (authError === "oauth") {
+      setError("No pudimos completar el acceso con el proveedor. Inténtalo nuevamente.");
+    }
   }, []);
 
   function rememberMethod(method: AuthMethod) {
@@ -155,7 +160,7 @@ export default function LoginPage() {
       <div className="mx-auto flex w-full max-w-[650px] flex-col justify-center">
         {screen === "methods" ? (
           <>
-            <PeakyAuthHero title="¡Ya casi!" subtitle="Regístrate o inicia sesión para continuar." progress={100} onBack={() => router.push("/")} />
+            <PeakyAuthHero title="¡Ya casi, nalgas!" subtitle="Regístrate o inicia sesión para continuar." progress={100} onBack={() => router.push("/")} />
 
             <div className="mt-6 flex flex-col gap-3">
               <div className="relative">

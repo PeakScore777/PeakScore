@@ -1544,8 +1544,8 @@ export default function PublishedCreatorContent({
   }
 
   return (
-    <main className="min-h-[calc(100dvh-76px)] bg-white px-3 py-5 text-[#111111] sm:px-6 sm:py-7">
-      <div className="mx-auto max-w-[1600px]">
+    <main className="min-h-[calc(100dvh-76px)] w-full min-w-0 max-w-full overflow-x-clip bg-white px-3 py-5 text-[#111111] sm:px-6 sm:py-7">
+      <div className="mx-auto w-full min-w-0 max-w-[1600px]">
         <Link
           href="/aprender#learning-explorer-title"
           prefetch
@@ -1562,8 +1562,8 @@ export default function PublishedCreatorContent({
           <span>Explorador</span>
         </Link>
 
-        <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_430px]">
-          <section className="min-w-0">
+        <div className="grid w-full min-w-0 items-start gap-6 xl:grid-cols-[minmax(0,1fr)_430px]">
+          <section className="w-full min-w-0 max-w-full">
             {content.content_type === "course" ? (
               <div ref={playerContainerRef} className="-mx-3 overflow-hidden rounded-none bg-black shadow-sm scroll-mt-24 sm:mx-0 sm:rounded-2xl">
                 {activeChapter?.signedUrl ? (
@@ -1675,9 +1675,9 @@ export default function PublishedCreatorContent({
               </div>
             )}
 
-            <h1 className="mt-5 min-w-0 max-w-full break-words text-2xl font-black tracking-tight sm:text-3xl [overflow-wrap:anywhere] sm:break-normal sm:[overflow-wrap:normal]">{content.title}</h1>
+            <h1 className="mt-5 block w-full min-w-0 max-w-full overflow-hidden line-clamp-3 break-all text-2xl font-black tracking-tight md:text-3xl">{content.title}</h1>
 
-            <div className="mt-2 min-w-0 sm:hidden">
+            <div className="mt-2 w-full min-w-0 max-w-full md:hidden">
               <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-[13px] leading-5">
                 <Link
                   href={"/canal/" + encodeURIComponent(content.creatorId)}
@@ -1694,10 +1694,10 @@ export default function PublishedCreatorContent({
                 </span>
               </div>
               {content.description.trim() && (
-                <div className="mt-2 box-border w-full min-w-0 max-w-full overflow-hidden rounded-xl bg-[#f1f1f1] px-3.5 py-3 text-[#202020]">
+                <div className="mt-2 box-border block w-full min-w-0 max-w-full overflow-hidden rounded-xl bg-[#f1f1f1] px-3.5 py-3 text-[#202020]">
                   {content.description.trim().length > 120 ? (
                     <div className="relative min-w-0">
-                      <p className="line-clamp-3 w-full min-w-0 break-words whitespace-pre-wrap pr-1 text-[13px] leading-[1.55] [overflow-wrap:anywhere]">
+                      <p className="line-clamp-3 block w-full min-w-0 break-all whitespace-pre-wrap pr-1 text-[13px] leading-[1.55]">
                         {content.description}
                       </p>
                       <button
@@ -1710,7 +1710,7 @@ export default function PublishedCreatorContent({
                       </button>
                     </div>
                   ) : (
-                    <p className="w-full min-w-0 break-words whitespace-pre-wrap text-[13px] leading-[1.55] [overflow-wrap:anywhere]">
+                    <p className="block w-full min-w-0 break-all whitespace-pre-wrap text-[13px] leading-[1.55]">
                       {content.description}
                     </p>
                   )}
@@ -1775,7 +1775,7 @@ export default function PublishedCreatorContent({
               )}
             </div>
 
-            <section className="mt-5 hidden rounded-xl bg-[#f1f1f1] px-4 py-3 text-sm text-[#202020] sm:block">
+            <section className="mt-5 hidden rounded-xl bg-[#f1f1f1] px-4 py-3 text-sm text-[#202020] md:block">
               <div className="mb-1 flex flex-wrap items-center gap-x-2 text-xs font-bold">
                 <span className="inline-flex items-baseline gap-1"><AnimatedNumber value={viewCount} className="font-bold" /> vistas</span>
                 <span>{relativePublicationDate(content.publishedAt)}</span>
@@ -1916,7 +1916,7 @@ export default function PublishedCreatorContent({
           <main className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 pb-[calc(28px+env(safe-area-inset-bottom))] pt-6">
             <section>
               <h3 className="text-[22px] font-black tracking-tight">Descripción</h3>
-              <p className="mt-4 break-words whitespace-pre-wrap text-[15px] leading-[1.65] text-[#292929] [overflow-wrap:anywhere]">
+              <p className="mt-4 break-all whitespace-pre-wrap text-[15px] leading-[1.65] text-[#292929]">
                 {content.description}
               </p>
             </section>
@@ -1925,7 +1925,7 @@ export default function PublishedCreatorContent({
               <h3 className="text-[20px] font-black tracking-tight">Información del video</h3>
               <div className="mt-4 rounded-xl bg-[#f3f3f3] p-3">
                 <p className="text-[10px] font-bold uppercase tracking-[.1em] text-[#777]">Título</p>
-                <p className="mt-1 break-words text-sm font-extrabold leading-5 text-[#222] [overflow-wrap:anywhere]">{content.title}</p>
+                <p className="mt-1 break-all text-sm font-extrabold leading-5 text-[#222]">{content.title}</p>
               </div>
               <div className="mt-5 space-y-4">
                 <div className="flex min-w-0 items-center gap-3">

@@ -941,7 +941,7 @@ function CreatorChannelVideoRow({
         : "Reproducir video: " + item.title}
       className="group flex w-full min-w-0 items-center gap-3 py-3.5 text-left"
     >
-      <div className="w-[43%] max-w-[164px] shrink-0 overflow-hidden rounded-xl">
+      <div className="w-[46%] max-w-[176px] shrink-0 overflow-hidden rounded-xl">
         <CreatorChannelThumbnail item={item} canSeePremiumTitle={canSeePremiumTitle} compact />
       </div>
       <div className="flex min-w-0 flex-1 flex-col justify-center">
@@ -2102,7 +2102,7 @@ export default function CreatorChannelVideos({
                 {visibleItems.length > 0 && (
                   <section aria-label="Vídeos gratuitos">
                     <h2 className="mb-2 text-base font-extrabold text-[#eef2ee]">Gratuitos</h2>
-                    <div className="divide-y divide-[#292929] sm:hidden">
+                    <div className="sm:hidden">
                       {visibleItems.map((item) => (
                         <CreatorChannelVideoRow key={item.id} item={item} />
                       ))}
@@ -2145,7 +2145,7 @@ export default function CreatorChannelVideos({
                             setContentPage((page) => page + 1);
                           }}
                           disabled={contentPageLoading}
-                          className="flex h-10 w-full items-center justify-center rounded-full border border-[#3a3a3a] bg-[#151515] text-xs font-bold text-white transition hover:bg-[#202020] disabled:cursor-wait disabled:opacity-60"
+                          className="flex h-10 w-full items-center justify-center py-2 text-xs font-bold text-white transition hover:text-white/80 disabled:cursor-wait disabled:opacity-60"
                         >
                           {contentPageLoading ? "Cargando..." : "Ver más"}
                         </button>
@@ -2192,7 +2192,7 @@ export default function CreatorChannelVideos({
                 {visiblePremiumItems.length > 0 && (
                   <section aria-label="Vídeos Premium">
                     <h2 className="ps-creator-premium-chroma mb-2 w-fit text-xl font-black italic tracking-[.035em]">Premium</h2>
-                    <div className="divide-y divide-[#292929] sm:hidden">
+                    <div className="sm:hidden">
                       {visiblePremiumItems.map((item) => (
                         <CreatorChannelVideoRow
                           key={item.id}
@@ -2247,7 +2247,7 @@ export default function CreatorChannelVideos({
                             setPremiumContentPage((page) => page + 1);
                           }}
                           disabled={premiumContentPageLoading}
-                          className="flex h-10 w-full items-center justify-center rounded-full border border-[#7c6832] bg-[#19160d] text-xs font-bold text-[#f0d98a] transition hover:bg-[#24200f] disabled:cursor-wait disabled:opacity-60"
+                          className="flex h-10 w-full items-center justify-center py-2 text-xs font-bold text-white transition hover:text-white/80 disabled:cursor-wait disabled:opacity-60"
                         >
                           {premiumContentPageLoading ? "Cargando..." : "Ver más"}
                         </button>

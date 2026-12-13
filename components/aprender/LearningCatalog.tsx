@@ -7,6 +7,7 @@ import Image from "next/image";
 import { supabase } from "@/lib/supabase/browser";
 import { ModularCubeLoader } from "@/components/loading-ui/modular-cube-loader";
 import CreatorContentActions from "@/components/aprender/CreatorContentActions";
+import ChispasChannelRail from "@/components/creator/ChispasChannelRail";
 
 export default function LearningCatalog() {
   return (
@@ -894,8 +895,9 @@ export function LearningExplorerSection() {
       )}
 
       {hasMore && !loading && (
-        <div ref={desktopFeedSentinelRef} className="hidden h-1 w-full sm:block" aria-hidden="true" />
-        <div className="mt-8 flex justify-center px-4 sm:hidden">
+        <>
+          <div ref={desktopFeedSentinelRef} className="hidden h-1 w-full sm:block" aria-hidden="true" />
+          <div className="mt-8 flex justify-center px-4 sm:hidden">
           <button
             type="button"
             onClick={() => void loadMoreContents()}
@@ -904,7 +906,8 @@ export function LearningExplorerSection() {
           >
             {loadingMore ? "Cargando..." : "Cargar más"}
           </button>
-        </div>
+          </div>
+        </>
       )}
     </section>
   );

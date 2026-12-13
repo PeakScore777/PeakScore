@@ -345,15 +345,36 @@ export default function CreatorChispaMobileEditor({ file, previewUrl, onBack, on
   }
 
   const panelButtons = [
-    { id: "trim" as const, label: "Recortar", Icon: Crop },
+    { id: "crop" as const, label: "Recortar", Icon: Crop },
     { id: "text" as const, label: "Texto", Icon: Type },
-    { id: "filters" as const, label: "Filtros", Icon: SlidersHorizontal },
+    { id: "effects" as const, label: "Efectos", Icon: Sparkles },
     { id: "thumbnail" as const, label: "Miniatura", Icon: ImageIcon },
   ];
 
   return (
     <section className="relative flex min-h-0 flex-1 flex-col overflow-hidden bg-black text-white">
-      <div className="relative min-h-0 flex-1 overflow-hidden bg-black">
+      <div
+        className="relative min-h-0 flex-1 overflow-hidden bg-black"
+        style={{ touchAction: panel === "crop" ? "none" : "pan-y" }}
+        onPointerDown={(event) => {
+          if (panel !== "crop") return;
+          cropDragRef.current = { pointerId: event.pointerId, x: event.clientX, y: event.clientY };
+          event.currentTarget.setPointerCapture(event.pointerId);
+        }}
+        onPointerMove={(event) => {
+          const drag = cropDragRef.current;
+          if (panel !== "crop" || !drag || drag.pointerId !== event.pointerId) return;
+          const rect = event.currentTarget.getBoundingClientRect();
+          const dx = event.clientX - drag.x;
+          const dy = event.clientY - drag.y;
+          drag.x = event.clientX;
+          drag.y = event.clientY;
+          setCropPanX((value) => Math.max(-1, Math.min(1, value + dx / Math.max(1, rect.width) * 2)));
+          setCropPanY((value) => Math.max(-1, Math.min(1, value + dy / Math.max(1, rect.height) * 2)));
+        }}
+        onPointerUp={() => { cropDragRef.current = null; }}
+        onPointerCancel={() => { cropDragRef.current = null; }}
+      >
         <video
           ref={videoRef}
           src={previewUrl}
@@ -379,17 +400,33 @@ export default function CreatorChispaMobileEditor({ file, previewUrl, onBack, on
               setPaused(true);
             }
           }}
-          className="absolute inset-0 h-full w-full bg-black object-contain"
-          style={{ filter: currentFilter }}
+          className="absolute inset-0 h-full w-full bg-black object-cover"
+          style={{
+            filter: currentFilter,
+            transform: `scale(${cropZoom})`,
+            objectPosition: `calc(50% + ${cropPanX * 25}%) calc(50% + ${cropPanY * 25}%)`,
+          }}
         />
 
         {overlayText.trim() && (
           <div
             aria-hidden="true"
             className={
-              "pointer-events-none absolute left-6 right-[66px] z-10 text-center text-[clamp(18px,5vw,28px)] font-black leading-tight text-white drop-shadow-[0_2px_6px_rgba(0,0,0,.95)] " +
-              (textPosition === "top" ? "top-[17%]" : textPosition === "center" ? "top-1/2 -translate-y-1/2" : "bottom-[18%]")
+              "pointer-events-none absolute z-10 max-w-[78%] whitespace-pre-wrap break-words text-[clamp(18px,5vw,30px)] leading-tight drop-shadow-[0_2px_6px_rgba(0,0,0,.95)] " +
+              (textPosition === "top" ? "top-[17%]" : textPosition === "center" ? "top-1/2 -translate-y-1/2" : "bottom-[18%]") +
+              (textAlign === "left" ? " left-5 text-left" : textAlign === "right" ? " right-16 text-right" : " left-1/2 w-[78%] -translate-x-1/2 text-center")
             }
+            style={{
+              color: textColor,
+              fontFamily: TEXT_FONTS[textStyle],
+              fontWeight: textStyle === "elegant" ? 700 : 900,
+              fontStyle: textStyle === "elegant" ? "italic" : "normal",
+              background: textBackground ? "rgba(0,0,0,.62)" : "transparent",
+              padding: textBackground ? "8px 12px" : 0,
+              borderRadius: textBackground ? "12px" : 0,
+              textShadow: textStyle === "neon" ? "0 0 7px #35e6cc, 0 0 17px #35e6cc" : "0 2px 6px rgba(0,0,0,.95)",
+              WebkitTextStroke: textStyle === "retro" ? "0.5px rgba(0,0,0,.55)" : undefined,
+            }}
           >
             {overlayText}
           </div>
@@ -412,6 +449,28 @@ export default function CreatorChispaMobileEditor({ file, previewUrl, onBack, on
         >
           {paused ? <Play className="ml-0.5 size-4 fill-white" /> : <Pause className="size-4" />}
         </button>
+
+        {panel === "crop" && (
+          <div className="pointer-events-none absolute inset-0 z-20 flex items-center justify-center">
+            <div
+              className="relative border-2 border-white shadow-[0_0_0_9999px_rgba(0,0,0,.56)]"
+              style={{
+                width: selectedAspect < 1 ? `min(92%, calc(78dvh * ${selectedAspect}))` : "92%",
+                aspectRatio: String(selectedAspect),
+                maxHeight: "78dvh",
+              }}
+            >
+              <span className="absolute inset-y-0 left-1/3 border-l border-white/45" />
+              <span className="absolute inset-y-0 left-2/3 border-l border-white/45" />
+              <span className="absolute inset-x-0 top-1/3 border-t border-white/45" />
+              <span className="absolute inset-x-0 top-2/3 border-t border-white/45" />
+              <span className="absolute -left-1 -top-1 size-4 border-l-[3px] border-t-[3px] border-white" />
+              <span className="absolute -right-1 -top-1 size-4 border-r-[3px] border-t-[3px] border-white" />
+              <span className="absolute -bottom-1 -left-1 size-4 border-b-[3px] border-l-[3px] border-white" />
+              <span className="absolute -bottom-1 -right-1 size-4 border-b-[3px] border-r-[3px] border-white" />
+            </div>
+          </div>
+        )}
 
         <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 bottom-0 z-10 h-24 bg-gradient-to-t from-black/55 to-transparent" />
         <div className="absolute inset-x-0 bottom-0 z-20 h-[2px] bg-white/25">

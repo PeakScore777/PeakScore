@@ -297,9 +297,6 @@ export default function GlobalNavbar() {
 
   const email = profile?.email ?? "";
 
-  const firstInitial =
-    displayName.charAt(0).toUpperCase() || "E";
-
   const selectedCharacter =
     profile?.selectedCharacter ?? cachedCharacter;
 
@@ -995,33 +992,13 @@ export default function GlobalNavbar() {
                           : "bg-gradient-to-br from-cyan-100 via-blue-100 to-violet-100"
                       }`}
                     >
-                      {selectedCharacterAvatar ? (
-                        <Image
-                          src={selectedCharacterAvatar}
-                          alt={displayName}
-                          fill
-                          sizes="48px"
-                          className="object-cover"
-                        />
-                      ) : profile?.avatarUrl ? (
-                        <Image
-                          src={profile.avatarUrl}
-                          alt={displayName}
-                          fill
-                          sizes="48px"
-                          className="object-cover"
-                        />
-                      ) : (
-                        <span
-                          className={`font-black ${
-                            isDark
-                              ? "text-white"
-                              : "text-slate-800"
-                          }`}
-                        >
-                          {firstInitial}
-                        </span>
-                      )}
+                      <Image
+                        src={navbarAvatarSrc}
+                        alt={isCreatorArea ? "PeakScore" : displayName}
+                        fill
+                        sizes="48px"
+                        className={isCreatorArea ? "object-contain p-1" : "object-cover"}
+                      />
                     </div>
 
                     <div className="min-w-0">

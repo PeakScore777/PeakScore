@@ -830,3 +830,26 @@ test("una vista de Chispas solo se inserta cuando termina el video completo", ()
   assert.match(chispasCompletionMigration, /creator_complete_content_view_session/);
   assert.ok(chispasCompletionMigration.includes("create or replace function public.complete_creator_content_view_session"));
 });
+
+test("la creación móvil de Chispas incorpora editor de tres etapas con recorte, texto, filtros y miniatura", () => {
+  const mobileEditor = read("../components/creator/CreatorChispaMobileEditor.tsx");
+  const editRenderer = read("../lib/creator/render-chispa-edit.ts");
+  assert.match(uploader, /"select" \| "edit" \| "details"/);
+  assert.match(uploader, /1 \/ 3/);
+  assert.match(uploader, /2 \/ 3/);
+  assert.match(uploader, /3 \/ 3/);
+  assert.match(uploader, /<CreatorChispaMobileEditor/);
+  assert.match(uploader, /handleMobileEditApplied/);
+  assert.match(mobileEditor, /Recortar/);
+  assert.match(mobileEditor, /Texto/);
+  assert.match(mobileEditor, /Filtros/);
+  assert.match(mobileEditor, /Miniatura/);
+  assert.match(mobileEditor, /renderEditedChispaVideo/);
+  assert.match(mobileEditor, /Usar este momento/);
+  assert.doesNotMatch(mobileEditor, /Stickers|Agregar sonido|Añadir sonido|Control de volumen/);
+  assert.match(editRenderer, /createMediaElementSource/);
+  assert.match(editRenderer, /createMediaStreamDestination/);
+  assert.match(editRenderer, /canvas\.captureStream/);
+  assert.match(editRenderer, /new MediaRecorder/);
+  assert.match(editRenderer, /drawOverlayText/);
+});

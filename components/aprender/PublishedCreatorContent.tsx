@@ -57,7 +57,7 @@ function AnimatedNumber({ value, className = "" }: AnimatedNumberProps) {
   if (reducedMotion) {
     return (
       <span
-        className={"relative top-[2px] tabular-nums " + className}
+        className={"relative top-[2px] inline-flex w-max flex-none items-baseline whitespace-nowrap tabular-nums " + className}
         aria-label={formatted}
         aria-live="polite"
         aria-atomic="true"
@@ -80,7 +80,7 @@ function AnimatedNumber({ value, className = "" }: AnimatedNumberProps) {
 
   return (
     <span
-      className={"relative top-[2px] tabular-nums " + className}
+      className={"relative top-[2px] inline-flex w-max flex-none items-baseline whitespace-nowrap tabular-nums " + className}
       aria-label={frame.current}
       aria-live="polite"
       aria-atomic="true"
@@ -109,7 +109,7 @@ function AnimatedNumber({ value, className = "" }: AnimatedNumberProps) {
           <span
             aria-hidden="true"
             key={"digit-place-" + ordinal}
-            className="relative inline-block align-baseline overflow-hidden"
+            className="relative inline-block flex-none align-baseline overflow-hidden"
             style={{
               width: "0.62em",
               height: "1em",
@@ -1808,11 +1808,11 @@ export default function PublishedCreatorContent({
                   @{content.creatorHandle.replace(/^@+/, "") || "usuario"}
                 </Link>
                 <span className="text-[#777]">·</span>
-                <span className="whitespace-nowrap text-[#606060]">
-                  <AnimatedNumber value={likeCount} className="align-baseline" /> Me gusta
+                <span className="inline-flex w-max flex-none items-baseline whitespace-nowrap text-[#606060]">
+                  <AnimatedNumber value={likeCount} className="inline-flex shrink-0 align-baseline" />{" "}Me gusta
                 </span>
-                <span className="whitespace-nowrap text-[#606060]">
-                  <AnimatedNumber value={viewCount} className="align-baseline" /> visualizaciones
+                <span className="inline-flex w-max flex-none items-baseline whitespace-nowrap text-[#606060]">
+                  <AnimatedNumber value={viewCount} className="inline-flex shrink-0 align-baseline" />{" "}visualizaciones
                 </span>
               </div>
               {content.description.trim() && (

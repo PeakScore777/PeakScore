@@ -7,6 +7,7 @@ import Image from "next/image";
 import Link from "next/link";
 import CreatorContentComments from "./CreatorContentComments";
 import { supabase } from "@/lib/supabase/browser";
+import { formatSocialCount } from "@/lib/format-social-count";
 
 type Reaction = "like" | "dislike" | null;
 
@@ -552,7 +553,7 @@ export default function CreatorContentActions({
                 strokeWidth={2.1}
               />
             </motion.span>
-            <span key={"like-count-" + likes} className="creator-count-arrive tabular-nums">{likes.toLocaleString("es-CO")}</span>
+            <span key={"like-count-" + likes} className="creator-count-arrive tabular-nums">{formatSocialCount(likes)}</span>
           </button>
           {!compact && (
             <>
@@ -588,8 +589,8 @@ export default function CreatorContentActions({
                     strokeWidth={2.1}
                   />
                 </motion.span>
-                <span key={"dislike-count-" + dislikes} className="creator-count-arrive tabular-nums text-[11px] font-semibold">{dislikes.toLocaleString("es-CO")}</span>
-                <span className="sr-only">{dislikes.toLocaleString("es-CO")}</span>
+                <span key={"dislike-count-" + dislikes} className="creator-count-arrive tabular-nums text-[11px] font-semibold">{formatSocialCount(dislikes)}</span>
+                <span className="sr-only">{formatSocialCount(dislikes)}</span>
               </button>
             </>
           )}
@@ -611,7 +612,7 @@ export default function CreatorContentActions({
                 : "inline-flex h-10 items-center gap-2 rounded-full bg-[#f0f0f0] px-3 text-xs font-bold text-[#222] transition hover:bg-[#e6e6e6]"}
             >
               <MessageCircle className="size-[19px]" strokeWidth={2} />
-              <span className="tabular-nums">{commentCount.toLocaleString("es-CO")}</span>
+              <span className="tabular-nums">{formatSocialCount(commentCount)}</span>
             </button>
           )}
           {showSave && (
@@ -644,7 +645,7 @@ export default function CreatorContentActions({
         >
           <span className="flex items-center gap-2 text-sm font-bold">
             Comentarios
-            <span className="font-medium text-white/60">{commentCount.toLocaleString("es-CO")}</span>
+            <span className="font-medium text-white/60">{formatSocialCount(commentCount)}</span>
           </span>
           {commentPreview ? (
             <span className="flex min-w-0 items-start gap-3">
@@ -726,7 +727,7 @@ export default function CreatorContentActions({
                 <div className="flex h-[64px] items-center justify-between gap-3">
                   <div className="flex min-w-0 items-baseline gap-3">
                     <h2 className="text-[20px] font-bold tracking-tight">Comentarios</h2>
-                    <span className="text-sm font-medium tabular-nums text-white/65">{commentCount.toLocaleString("es-CO")}</span>
+                    <span className="text-sm font-medium tabular-nums text-white/65">{formatSocialCount(commentCount)}</span>
                   </div>
                   <button
                     type="button"

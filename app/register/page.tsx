@@ -8,7 +8,6 @@ import {
   ArrowRight,
   BookOpen,
   Brain,
-  BriefcaseBusiness,
   CalendarDays,
   Check,
   ChevronLeft,
@@ -16,8 +15,6 @@ import {
   GraduationCap,
   Heart,
   Instagram,
-  Laptop,
-  Mail,
   MapPin,
   MessageCircle,
   School,
@@ -334,7 +331,6 @@ export default function RegisterPage() {
   const progress = step === "summary" ? 100 : Math.round((stepIndex / (STEP_ORDER.length - 2)) * 100);
   const isParent = answers.persona === "parent";
   const isProfessor = answers.persona === "professor";
-  const isStudent = answers.persona === "student";
   const isOther = answers.persona === "other";
 
   const heading = useMemo(() => {
@@ -517,7 +513,6 @@ export default function RegisterPage() {
     ] as const;
   }
 
-  const nameLabel = answers.displayName.trim() || (isParent ? "Tu familia" : isProfessor ? "Profe" : "Estudiante");
   const examDateText =
     answers.examDateType === "no_date"
       ? "Aún no tengo fecha"

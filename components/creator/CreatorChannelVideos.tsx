@@ -1880,7 +1880,7 @@ export default function CreatorChannelVideos({
               type="button"
               onClick={() => setMode("content")}
               aria-pressed={mode === "content"}
-              className={"relative -mb-px min-h-12 shrink-0 border-b-2 px-1 text-sm font-bold transition focus:outline-none focus-visible:outline-none " + (mode === "content" ? "border-white text-white" : "border-transparent text-[#989f99] hover:text-white")}
+              className={"relative -mb-px min-h-12 shrink-0 border-b-2 px-1 text-sm font-bold transition " + (mode === "content" ? "border-white text-white" : "border-transparent text-[#989f99] hover:text-white")}
             >
               Contenido
             </button>
@@ -1888,7 +1888,7 @@ export default function CreatorChannelVideos({
               type="button"
               onClick={() => setMode("chispas")}
               aria-pressed={mode === "chispas"}
-              className={"relative -mb-px min-h-12 shrink-0 border-b-2 px-1 text-sm font-bold transition focus:outline-none focus-visible:outline-none " + (mode === "chispas" ? "border-white text-white" : "border-transparent text-[#989f99] hover:text-white")}
+              className={"relative -mb-px min-h-12 shrink-0 border-b-2 px-1 text-sm font-bold transition " + (mode === "chispas" ? "border-white text-white" : "border-transparent text-[#989f99] hover:text-white")}
             >
               Chispas
             </button>
@@ -1896,7 +1896,7 @@ export default function CreatorChannelVideos({
               type="button"
               onClick={() => setMode("material")}
               aria-pressed={mode === "material"}
-              className={"relative -mb-px min-h-12 shrink-0 border-b-2 px-1 text-sm font-bold transition focus:outline-none focus-visible:outline-none " + (mode === "material" ? "border-white text-white" : "border-transparent text-[#989f99] hover:text-white")}
+              className={"relative -mb-px min-h-12 shrink-0 border-b-2 px-1 text-sm font-bold transition " + (mode === "material" ? "border-white text-white" : "border-transparent text-[#989f99] hover:text-white")}
             >
               Material
             </button>

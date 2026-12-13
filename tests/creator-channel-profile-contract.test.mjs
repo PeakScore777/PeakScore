@@ -4,6 +4,7 @@ import { readFileSync } from "node:fs";
 
 const read = (path) => readFileSync(new URL(path, import.meta.url), "utf8");
 const profile = read("../components/creator/CreatorTeacherProfile.tsx");
+const mobileNavigationCss = read("../app/mobile-navigation.css");
 const publicChannelStats = read("../components/creator/PublicCreatorChannelStats.tsx");
 const channelReactionBroadcastMigration = read("../supabase/migrations/20261210220443_creator_broadcast_topics_by_component.sql");
 const commentReactionSplitMigration = read("../supabase/migrations/20261211233000_creator_realtime_metrics_and_comment_event_split.sql");
@@ -925,4 +926,17 @@ test("el avatar del canal recupera su posición móvil anterior y conserva el ta
   assert.match(profile, /group\/avatar relative top-\[10px\] -mt-1 size-\[96px\][\s\S]*?sm:size-\[192px\]/);
   assert.doesNotMatch(profile, /top-\[24px\]|sm:top-\[10px\]/);
   assert.match(profile, /size-\[96px\]/);
+});
+
+test("el encabezado móvil del canal conserva banner compacto, avatar izquierdo e identidad a la derecha", () => {
+  assert.match(profile, /creator-channel-profile-banner/);
+  assert.match(profile, /creator-channel-profile-layout grid grid-cols-\[96px_minmax\(0,1fr\)\]/);
+  assert.match(profile, /creator-channel-profile-avatar[\s\S]*?col-start-1 row-start-1/);
+  assert.match(profile, /creator-channel-profile-identity col-start-2 row-start-1/);
+  assert.match(profile, /creator-channel-profile-bio relative col-span-2/);
+  assert.match(profile, /creator-channel-profile-actions col-span-2/);
+  assert.match(mobileNavigationCss, /\.creator-channel-profile-banner[\s\S]*?height: 118px !important/);
+  assert.match(mobileNavigationCss, /\.creator-channel-profile-layout[\s\S]*?grid-template-columns: 96px minmax\(0, 1fr\) !important/);
+  assert.match(mobileNavigationCss, /\.creator-channel-profile-identity[\s\S]*?grid-column: 2 !important;\s*grid-row: 1 !important/);
+  assert.match(mobileNavigationCss, /\.creator-channel-profile-bio,[\s\S]*?\.creator-channel-profile-actions[\s\S]*?grid-column: 1 \/ -1 !important/);
 });

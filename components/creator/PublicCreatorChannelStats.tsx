@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { motion, useReducedMotion } from "framer-motion";
 import { supabase } from "@/lib/supabase/browser";
+import { formatSocialCount } from "@/lib/format-social-count";
 
 type PublicChannelMetricKind = "followers" | "likes" | "videos" | "views";
 
@@ -53,14 +54,20 @@ type ChannelStats = {
 function RollingStatNumber({ value }: { value: number }) {
   const reduceMotion = useReducedMotion();
   const safeValue = Number.isFinite(value) ? Math.max(0, Math.trunc(value)) : 0;
-  const formatted = safeValue.toLocaleString("es-CO");
-  const [frame, setFrame] = useState({ previous: formatted, current: formatted, revision: 0 });
+  const formatted = formatSocialCount(safeValue);
+  const [frame, setFrame] = useState({ previous: formatted, current: formatted, previousValue: safeValue, currentValue: safeValue, revision: 0 });
 
   useEffect(() => {
     setFrame((current) => current.current === formatted
-      ? current
-      : { previous: current.current, current: formatted, revision: current.revision + 1 });
-  }, [formatted]);
+      ? current.currentValue === safeValue ? current : { ...current, currentValue: safeValue }
+      : {
+          previous: current.current,
+          current: formatted,
+          previousValue: current.currentValue,
+          currentValue: safeValue,
+          revision: current.revision + 1,
+        });
+  }, [formatted, safeValue]);
 
   if (reduceMotion) return <span className="tabular-nums">{frame.current}</span>;
 
@@ -75,8 +82,7 @@ function RollingStatNumber({ value }: { value: number }) {
     previousIndex += 1;
   }
 
-  const previousValue = Number(frame.previous.replace(/\D/g, "")) || 0;
-  const direction: 1 | -1 = safeValue >= previousValue ? 1 : -1;
+  const direction: 1 | -1 = safeValue >= frame.previousValue ? 1 : -1;
   let ordinal = 0;
 
   return (

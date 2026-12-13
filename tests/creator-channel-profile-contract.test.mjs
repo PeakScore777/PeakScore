@@ -156,7 +156,7 @@ test("el canal muestra contenido y portadas reales de documentos del Drive en Ma
   assert.match(profile, /function publicHandle\(profile: TeacherProfile \| null, registeredAccountName\?: string \| null\)/);
   assert.doesNotMatch(profile, /emailName = profile\?\.email/);
   assert.match(profile, /text-sm font-semibold leading-tight text-\[#d9dfda\]/);
-  assert.match(profile, /gap-x-4 gap-y-1 text-xs text-\[#d9dfda\]/);
+  assert.match(profile, /sm:gap-x-4 sm:gap-y-1 sm:text-xs text-\[#d9dfda\]/);
   assert.match(profile, /get_my_creator_dashboard_stats/);
   assert.match(profile, /get_my_creator_likes_count/);
   assert.match(profile, /supabase\.auth\.getClaims\(\)/);

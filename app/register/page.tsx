@@ -537,6 +537,7 @@ export default function RegisterPage() {
     try {
       window.sessionStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
       window.sessionStorage.setItem(STEP_KEY, String(activeSteps.indexOf("summary")));
+      window.sessionStorage.setItem("peakscore_signup_complete_v2", "1");
     } catch {
       // La ruta de registro sigue disponible.
     }

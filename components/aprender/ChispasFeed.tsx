@@ -1820,23 +1820,27 @@ export default function ChispasFeed({
                 }}
               >
                 <aside
-                  className="hidden h-[70%] min-h-0 flex-col justify-center gap-5 pr-2 lg:col-start-1 lg:flex lg:translate-x-[279px] lg:translate-y-[232px]"
+                  className="hidden h-[70%] min-h-0 w-full min-w-0 max-w-[250px] flex-col justify-center gap-5 pr-2 lg:col-start-1 lg:flex lg:justify-self-end"
                   style={{
                     opacity: desktopCommentsOpen ? 0 : 1,
                     pointerEvents: desktopCommentsOpen ? "none" : undefined,
                     transition: "opacity 220ms ease",
                   }}
                 >
-                  <div className="space-y-2 pt-5">
-                    <Link href={"/canal/" + encodeURIComponent(item.ownerId)} className="flex min-w-0 items-center gap-3 rounded-xl outline-none transition-opacity hover:opacity-80 focus-visible:ring-2 focus-visible:ring-white/50">
-                    <Image src={item.avatarUrl} alt="" width={48} height={48} unoptimized className="size-12 shrink-0 rounded-full border border-white/15 object-cover"/>
-                    <span className="min-w-0">
-                      <span className="block truncate text-sm font-black text-white">{item.creatorName}</span>
-                      <span className="mt-1 block truncate text-xs text-white/55">{item.creatorHandle ? "@" + item.creatorHandle : "Profesor PeakScore"}</span>
-                    </span>
-                  </Link>
-                    <h2 className="text-base font-black leading-6 text-white">{item.title}</h2>
-                    {item.description.trim() && <p className="whitespace-pre-wrap text-xs leading-5 text-white/65">{item.description}</p>}
+                  <div className="w-full min-w-0 max-w-full space-y-3 pt-5">
+                    <Link href={"/canal/" + encodeURIComponent(item.ownerId)} className="flex w-full min-w-0 max-w-full items-center gap-3 rounded-xl outline-none transition-opacity hover:opacity-80 focus-visible:ring-2 focus-visible:ring-white/50">
+                      <Image src={item.avatarUrl} alt="" width={48} height={48} unoptimized className="size-12 shrink-0 rounded-full border border-white/15 object-cover"/>
+                      <span className="min-w-0 flex-1 overflow-hidden">
+                        <span className="block truncate text-sm font-black text-white">{item.creatorName}</span>
+                        <span className="mt-1 block truncate text-xs text-white/55">{item.creatorHandle ? "@" + item.creatorHandle : "Profesor PeakScore"}</span>
+                      </span>
+                    </Link>
+                    <h2 className="line-clamp-3 max-w-full break-words text-base font-black leading-6 text-white [overflow-wrap:anywhere]">{item.title}</h2>
+                    {item.description.trim() && (
+                      <p className="max-h-[34vh] max-w-full overflow-y-auto break-words whitespace-pre-wrap text-xs leading-5 text-white/75 [overflow-wrap:anywhere] [scrollbar-width:thin]">
+                        {item.description}
+                      </p>
+                    )}
                   </div>
                 </aside>
                 <div className="absolute inset-0 z-0 col-start-1 row-start-1 h-full max-h-none w-full max-w-none aspect-auto justify-self-stretch overflow-hidden rounded-none border-0 bg-black shadow-none sm:relative sm:inset-auto sm:h-auto sm:max-h-[880px] sm:w-[min(100%,495px,calc((100svh-100px)*0.5625))] sm:max-w-full sm:aspect-[9/16] sm:justify-self-center sm:rounded-2xl sm:border sm:border-white/10 sm:bg-[#121212] sm:shadow-[0_20px_80px_rgba(0,0,0,.65)] lg:col-start-2 lg:-translate-x-10">

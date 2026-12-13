@@ -186,7 +186,7 @@ export async function renderEditedChispaVideo(options: RenderOptions): Promise<F
     const context = canvas.getContext("2d", { alpha: false });
     if (!context) throw new Error("No se pudo iniciar el editor de video.");
 
-    canvasStream = canvas.captureStream(30);
+    canvasStream = canvas.captureStream(24);
 
     const AudioContextConstructor = window.AudioContext;
     if (!AudioContextConstructor) {
@@ -205,7 +205,7 @@ export async function renderEditedChispaVideo(options: RenderOptions): Promise<F
 
     recorder = new MediaRecorder(outputStream, {
       mimeType,
-      videoBitsPerSecond: 5_000_000,
+      videoBitsPerSecond: 3_500_000,
       audioBitsPerSecond: 128_000,
     });
     const chunks: BlobPart[] = [];

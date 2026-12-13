@@ -59,7 +59,7 @@ function DesktopChispaSkeletonRail() {
         {Array.from({ length: 5 }, (_, index) => (
           <div
             key={"chispa-rail-loading-" + index}
-            className="relative aspect-[9/16] w-[calc((100%_-_48px)_/_5)] shrink-0 overflow-hidden rounded-xl border border-black/10 bg-[#151515]"
+            className="relative aspect-[9/16] w-[calc((100%_-_12px)_/_2)] shrink-0 overflow-hidden rounded-xl border border-black/10 bg-[#151515] sm:w-[calc((100%_-_24px)_/_3)] lg:w-[calc((100%_-_36px)_/_4)] xl:w-[calc((100%_-_48px)_/_5)]"
             style={{ animationDelay: (index * 65) + "ms" }}
           >
             <div className="absolute inset-0 animate-pulse bg-gradient-to-br from-[#303030] via-[#1a1a1a] to-[#303030]" />

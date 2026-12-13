@@ -358,6 +358,7 @@ export default function CreatorChispaMobileEditor({ file, previewUrl, onBack, on
         style={{ touchAction: panel === "crop" ? "none" : "pan-y" }}
         onPointerDown={(event) => {
           if (panel !== "crop") return;
+          if (event.target instanceof HTMLElement && event.target.closest("button,input")) return;
           cropDragRef.current = { pointerId: event.pointerId, x: event.clientX, y: event.clientY };
           event.currentTarget.setPointerCapture(event.pointerId);
         }}
@@ -527,7 +528,7 @@ export default function CreatorChispaMobileEditor({ file, previewUrl, onBack, on
       </div>
 
       {panel !== null && (
-        <div className="max-h-[36dvh] shrink-0 overflow-y-auto border-t border-white/10 bg-[#111111] px-4 py-3 [scrollbar-width:none]">
+        <div className="absolute bottom-[68px] left-0 right-0 z-40 max-h-[36dvh] overflow-y-auto border-t border-white/10 bg-[#111111]/95 px-4 py-3 shadow-[0_-18px_50px_rgba(0,0,0,.4)] backdrop-blur-xl [scrollbar-width:none]">
           <div className="mb-3 flex items-center justify-between">
             <h3 className="text-sm font-extrabold">
               {panel === "crop" ? "Recorte" : panel === "text" ? "Estilo de texto" : panel === "effects" ? "Efectos" : "Miniatura"}
@@ -570,6 +571,10 @@ export default function CreatorChispaMobileEditor({ file, previewUrl, onBack, on
               <label className="block text-[11px] font-semibold text-white/75">
                 Zoom · {cropZoom.toFixed(1)}×
                 <input type="range" min={1} max={2.5} step={0.05} value={cropZoom} onChange={(event) => setCropZoom(Number(event.target.value))} className="mt-2 w-full accent-white" />
+              </label>
+              <label className="block text-[10px] font-semibold text-white/65">
+                Línea de tiempo · {formatTime(playhead)} / {formatTime(duration)}
+                <input type="range" min={trimStart} max={Math.max(trimStart, trimEnd - 0.05)} step={0.05} value={Math.min(playhead, trimEnd)} onChange={(event) => seekPreview(Number(event.target.value))} className="mt-2 w-full accent-white" />
               </label>
               <p className="text-[10px] text-white/45">Arrastra el video dentro del marco para ajustar el encuadre.</p>
 

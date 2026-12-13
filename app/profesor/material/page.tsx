@@ -1,6 +1,6 @@
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
-import CreatorCourseWizard from "@/components/creator/CreatorCourseWizard";
+import CreatorDesktopUploadGate from "@/components/creator/CreatorDesktopUploadGate";
 
 export const metadata = {
   title: "Publicar material ICFES | PeakScore",
@@ -12,5 +12,5 @@ export default async function CreateCreatorMaterialPage() {
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) redirect("/login");
 
-  return <CreatorCourseWizard initialType="material" />;
+  return <CreatorDesktopUploadGate initialType="material" />;
 }

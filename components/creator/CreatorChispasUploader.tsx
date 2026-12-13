@@ -714,7 +714,7 @@ export default function CreatorChispasUploader({ onCreated, variant = "studio", 
 
                     <aside className="flex items-start gap-3 sm:block">
                       <div className="relative h-[150px] w-[84px] shrink-0 overflow-hidden rounded-xl border border-white/15 bg-[#151515] shadow-[0_12px_28px_rgba(0,0,0,.3)]">
-                        {posterPreviewUrl ? <img src={posterPreviewUrl} alt="Miniatura de tu Chispa" className="size-full object-cover"/> : previewUrl ? <video src={previewUrl} muted playsInline preload="metadata" className="size-full object-cover"/> : null}
+                        {posterPreviewUrl ? <Image src={posterPreviewUrl} alt="Miniatura de tu Chispa" width={84} height={150} unoptimized className="size-full object-cover"/> : previewUrl ? <video src={previewUrl} muted playsInline preload="metadata" className="size-full object-cover"/> : null}
                       </div>
                       <div className="min-w-0 pt-1 sm:pt-0">
                         <p className="text-xs font-semibold text-white/80">Miniatura</p>
@@ -791,7 +791,7 @@ export default function CreatorChispasUploader({ onCreated, variant = "studio", 
                     <div className="flex w-fit flex-col items-start gap-2">
                       <div className="relative h-[135px] w-[76px] shrink-0 overflow-hidden rounded-lg border border-white/15 bg-[#151515] shadow-[inset_0_1px_8px_rgba(0,0,0,.35)]">
                         {posterPreviewUrl ? (
-                          <img src={posterPreviewUrl} alt="Portada de la Chispa" className="h-full w-full object-cover"/>
+                          <Image src={posterPreviewUrl} alt="Portada de la Chispa" width={76} height={135} unoptimized className="h-full w-full object-cover"/>
                         ) : (
                           <div className="h-full w-full bg-[#151515]"/>
                         )}

@@ -882,12 +882,17 @@ test("el título y la descripción de Chispas en escritorio no invaden el reprod
 });
 
 
-test("la descripción de Chispas se resume a una línea y abre un panel vertical con datos del video", () => {
+test("la descripción de Chispas se resume a una línea en PC y restaura su expansión anterior en móvil", () => {
   assert.match(feed, /block w-full max-w-full truncate text-left text-xs leading-5 text-white\/70/);
-  assert.match(feed, /block w-full max-w-full truncate pr-12 text-left text-\[13px\]/);
+  assert.match(feed, /line-clamp-2 whitespace-pre-wrap pr-14 text-\[13px\] leading-\[1\.4\] text-white\/95/);
+  assert.match(feed, /Ver más/);
+  assert.match(feed, /\bmenos\b/);
+  assert.match(feed, /descriptionDetailsOpen && desktopCommentsLayout && activeItem/);
+  assert.match(feed, /className="fixed inset-0 z-\[11990\] hidden items-center justify-end/);
   assert.match(feed, /key="chispa-description-details-backdrop"/);
-  assert.match(feed, /lg:w-\[min\(34vw,460px\)\] lg:max-w-\[460px\]/);
-  assert.match(feed, /h-\[min\(78dvh,780px\)\]/);
+  assert.match(feed, /w-\[min\(32vw,440px\)\] max-w-\[440px\]/);
+  assert.match(feed, /h-\[min\(860px,calc\(100svh-64px\)\)\]/);
+  assert.match(feed, /translate-y-\[40px\]/);
   assert.match(feed, /Detalles de la Chispa/);
   assert.match(feed, /Información del video y su creador/);
   assert.match(feed, /Me gusta/);

@@ -1222,6 +1222,7 @@ export default function PublishedCreatorContent({
   const viewHeartbeatInFlightRef = useRef(false);
   const lastViewHeartbeatAtRef = useRef(0);
   const viewCountedRef = useRef(false);
+  const viewPlaybackOffsetRef = useRef(0);
   const chapterAdvanceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const activeChapter = playable.find((chapter) => chapter.id === activeChapterId) ?? playable[0];
   const canInteract = content.publication_status === "published"
@@ -1521,7 +1522,7 @@ export default function PublishedCreatorContent({
     try {
       const { data, error } = await supabase.rpc("heartbeat_creator_content_view_session", {
         p_session_id: sessionId,
-        p_position_seconds: Math.max(0, Math.min(86400, positionSeconds)),
+        p_position_seconds: Math.max(0, Math.min(86400, viewPlaybackOffsetRef.current + positionSeconds)),
       });
 
       if (error) {

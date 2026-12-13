@@ -1872,6 +1872,17 @@ export default function CreatorChannelVideos({
           .ps-creator-premium-card-word,
           .ps-creator-premium-card-frame::after { animation: none !important; }
         }
+
+        /* Creator mobile tabs: suppress the blue focus/tap edge without
+           affecting the active tab's white bottom border. */
+        .creator-channel-page [aria-label="Contenido, Chispas y Material del canal"] button[aria-pressed],
+        .creator-channel-page [aria-label="Contenido, Chispas y Material del canal"] button[aria-pressed]:focus,
+        .creator-channel-page [aria-label="Contenido, Chispas y Material del canal"] button[aria-pressed]:focus-visible,
+        .creator-channel-page [aria-label="Contenido, Chispas y Material del canal"] button[aria-pressed]:active {
+          outline: none !important;
+          box-shadow: none !important;
+          -webkit-tap-highlight-color: transparent !important;
+        }
       `}</style>
       <div className="border-b border-[#303030]">
         <div className="flex min-h-12 items-center justify-between gap-4">

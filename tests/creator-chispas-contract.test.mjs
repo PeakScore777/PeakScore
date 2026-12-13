@@ -886,7 +886,7 @@ test("el recorte de Chispas ofrece formatos, zoom, encuadre arrastrable y restau
   assert.match(mobileEditor, /setCropPanX/);
   assert.match(mobileEditor, /setCropPanY/);
   assert.match(mobileEditor, /cropZoom/);
-  assert.match(mobileEditor, /Restaurar/);
+  assert.doesNotMatch(mobileEditor, /Inicio ·|Final ·|Restaurar|Aplicar recorte/);
   assert.match(renderer, /CHISPA_ASPECT_RATIOS/);
   assert.match(renderer, /options\.aspectRatio/);
   assert.match(renderer, /options\.panX/);

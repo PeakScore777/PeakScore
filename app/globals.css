@@ -15716,6 +15716,32 @@ html.ps-video-mobile-fullscreen .global-navbar-mobile-drawer-layer {
 
 
 
+/* Keep the Creator mobile layout inside the device viewport, including during the first-paint skeleton. */
+@media (max-width: 760px) {
+  html:has(.creator-channel-page),
+  body:has(.creator-channel-page) {
+    width: 100%;
+    max-width: 100%;
+    overflow-x: clip !important;
+    background: #080808 !important;
+  }
+
+  .creator-channel-page {
+    box-sizing: border-box;
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+    overflow-x: clip;
+    background: #080808;
+  }
+
+  .creator-channel-page > div {
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+  }
+}
+
 /* Creator channel: hide the outer scrollbar without disabling page scrolling. */
 html:has(.creator-channel-page),
 body:has(.creator-channel-page),

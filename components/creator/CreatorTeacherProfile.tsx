@@ -799,8 +799,8 @@ export default function CreatorTeacherProfile({
         aria-busy="true"
       >
         <div className="aspect-[5/1] min-h-[118px] max-h-[245px] rounded-[24px] border border-[#2d2d2d] bg-[#151515] sm:aspect-[6/1]" />
-        <div className="grid grid-cols-[88px_minmax(0,1fr)] items-start gap-x-4 gap-y-4 pl-[10px] pr-5 pb-6 pt-5 sm:grid-cols-[192px_minmax(0,1fr)] sm:gap-x-7 sm:pl-[22px] sm:pr-8 sm:pb-7 sm:pt-5">
-          <div className="size-[88px] shrink-0 rounded-full border border-[#353535] bg-[#1b1b1b] sm:size-[192px]" />
+        <div className="grid grid-cols-[96px_minmax(0,1fr)] items-start gap-x-4 gap-y-4 pl-[10px] pr-5 pb-6 pt-5 sm:grid-cols-[192px_minmax(0,1fr)] sm:gap-x-7 sm:pl-[22px] sm:pr-8 sm:pb-7 sm:pt-5">
+          <div className="size-[96px] shrink-0 rounded-full border border-[#353535] bg-[#1b1b1b] sm:size-[192px]" />
           <div className="min-w-0 space-y-3 pt-2">
             <div className="h-9 w-64 max-w-full rounded-md bg-[#1b1b1b]" />
             <div className="h-3 w-28 rounded bg-[#1b1b1b]" />
@@ -844,10 +844,10 @@ export default function CreatorTeacherProfile({
         </span>
       </button>
 
-      <div className="grid grid-cols-[88px_minmax(0,1fr)] items-start gap-x-4 gap-y-4 pl-[10px] pr-5 pb-6 pt-5 sm:grid-cols-[192px_minmax(0,1fr)] sm:gap-x-7 sm:pl-[22px] sm:pr-8 sm:pb-7 lg:gap-y-2">
+      <div className="grid grid-cols-[96px_minmax(0,1fr)] items-start gap-x-4 gap-y-4 pl-[10px] pr-5 pb-6 pt-5 sm:grid-cols-[192px_minmax(0,1fr)] sm:gap-x-7 sm:pl-[22px] sm:pr-8 sm:pb-7 lg:gap-y-2">
         <button
           type="button"
-          className="group/avatar relative top-[10px] -mt-1 size-[88px] shrink-0 cursor-pointer overflow-hidden rounded-full border border-[#454545] bg-[#202020] p-0 shadow-[0_7px_24px_rgba(0,0,0,.35)] outline-none focus-visible:ring-2 focus-visible:ring-white/80 sm:size-[192px] lg:-mt-2 lg:row-span-3"
+          className="group/avatar relative top-[10px] -mt-1 size-[96px] shrink-0 cursor-pointer overflow-hidden rounded-full border border-[#454545] bg-[#202020] p-0 shadow-[0_7px_24px_rgba(0,0,0,.35)] outline-none focus-visible:ring-2 focus-visible:ring-white/80 sm:size-[192px] lg:-mt-2 lg:row-span-3"
           onClick={(event) => openAssetMenu(event, "avatar")}
           onContextMenu={(event) => openAssetMenu(event, "avatar")}
           aria-label="Opciones de foto de perfil"

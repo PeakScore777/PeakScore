@@ -173,6 +173,7 @@ type CommunityProfileRow = {
 type ProfileRow = {
   id: string;
   full_name: string | null;
+  avatar_url: string | null;
 };
 
 type CommentReactionStats = {
@@ -432,7 +433,7 @@ export default function CreatorContentComments({
         .in("user_id", accountIds),
       supabase
         .from("profiles")
-        .select("id,full_name")
+        .select("id,full_name,avatar_url")
         .in("id", accountIds),
       ids.length
         ? supabase.rpc("get_creator_content_comment_reaction_stats", { p_comment_ids: ids })
@@ -477,6 +478,7 @@ export default function CreatorContentComments({
       if (handle) nextHandles.set(id, handle);
 
       const avatar = (community?.avatar_path ? signedAvatarByPath.get(community.avatar_path) : null)
+        || profile?.avatar_url?.trim()
         || "/avatars/default-user.png";
       nextAvatars.set(id, avatar);
     });

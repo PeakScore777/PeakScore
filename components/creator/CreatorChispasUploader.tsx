@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from "react";
 import Image from "next/image";
 import * as tus from "tus-js-client";
-import { Bookmark, ChevronDown, Heart, LoaderCircle, MessageCircle, Plus, Share2, Upload, X } from "lucide-react";
+import { ArrowLeft, Bookmark, ChevronDown, Heart, ImagePlus, LoaderCircle, MessageCircle, Plus, Share2, Upload, Video, X } from "lucide-react";
 import CreatorUploadProgress from "./CreatorUploadProgress";
 import { supabase } from "@/lib/supabase/browser";
 import {
@@ -155,8 +155,17 @@ async function createPoster(file: File) {
   }
 }
 
-export default function CreatorChispasUploader({ onCreated }: { onCreated?: () => void }) {
-  const [open, setOpen] = useState(false);
+type CreatorChispasUploaderProps = {
+  onCreated?: () => void;
+  variant?: "studio" | "mobile";
+  onClose?: () => void;
+  onPublished?: (contentId: string) => void;
+};
+
+export default function CreatorChispasUploader({ onCreated, variant = "studio", onClose, onPublished }: CreatorChispasUploaderProps) {
+  const mobileFlow = variant === "mobile";
+  const [open, setOpen] = useState(mobileFlow);
+  const [mobileStep, setMobileStep] = useState<"select" | "details">("select");
   const [file, setFile] = useState<File | null>(null);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [title, setTitle] = useState("");
@@ -238,6 +247,7 @@ export default function CreatorChispasUploader({ onCreated }: { onCreated?: () =
     setStage("");
     setError("");
     setDraftCreated(false);
+    setMobileStep("select");
     pendingContentIdRef.current = null;
     pendingVideoAssetRef.current = null;
     pendingThumbnailAssetRef.current = null;
@@ -520,6 +530,7 @@ export default function CreatorChispasUploader({ onCreated }: { onCreated?: () =
       completed = true;
       onCreated?.();
       setOpen(false);
+      if (mobileFlow) onPublished?.(contentId);
     } catch (submitError) {
       const message = submitError instanceof Error ? submitError.message : "No se pudo publicar la Chispa.";
       setError(message.includes("creator_daily_video_limit_reached")
@@ -536,14 +547,134 @@ export default function CreatorChispasUploader({ onCreated }: { onCreated?: () =
     }
   }
 
+  function closeMobileFlow() {
+    if (busyRef.current || draftCreated) return;
+    if (mobileStep === "details") {
+      setError("");
+      setMobileStep("select");
+      return;
+    }
+    setOpen(false);
+    onClose?.();
+  }
+
   return (
     <>
-      <button type="button" onClick={() => { resetForm(); setOpen(true); }} className="inline-flex h-11 items-center gap-1 rounded-full border border-[#2e8b4d] bg-[#176b38] px-4 text-xs font-bold text-white transition hover:border-[#46a964] hover:bg-[#208246]">
+      {!mobileFlow && <button type="button" onClick={() => { resetForm(); setOpen(true); }} className="inline-flex h-11 items-center gap-1 rounded-full border border-[#2e8b4d] bg-[#176b38] px-4 text-xs font-bold text-white transition hover:border-[#46a964] hover:bg-[#208246]">
         <Plus className="size-5 shrink-0" strokeWidth={2.4} aria-hidden="true" />
         Subir Chispa
-      </button>
+      </button>}
 
-      {open && (
+      {open && mobileFlow && (
+        <div className="fixed inset-0 z-[10080] flex min-h-[100dvh] flex-col bg-[#080808] text-white">
+          <section role="dialog" aria-modal="true" aria-labelledby="creator-chispa-mobile-title" className="flex min-h-0 w-full flex-1 flex-col bg-[#080808]">
+            <header className="flex shrink-0 items-center gap-3 border-b border-white/10 px-4 pb-3 pt-[max(12px,env(safe-area-inset-top))]">
+              <button type="button" onClick={closeMobileFlow} disabled={busy || draftCreated} aria-label={mobileStep === "details" ? "Volver a seleccionar video" : "Cerrar creación"} className="grid size-10 shrink-0 place-items-center rounded-full text-white/90 transition hover:bg-white/10 disabled:opacity-40">
+                <ArrowLeft className="size-6" />
+              </button>
+              <div className="min-w-0 flex-1">
+                <h2 id="creator-chispa-mobile-title" className="truncate text-[18px] font-extrabold tracking-[-.03em]">Crear Short</h2>
+                <p className="mt-0.5 text-[11px] text-white/50">{mobileStep === "select" ? "Selecciona un video de tu galería" : "Añade el título y configura tu Chispa"}</p>
+              </div>
+              <span className="rounded-full border border-white/15 px-3 py-1 text-[11px] font-bold tabular-nums text-white/65">{mobileStep === "select" ? "1 / 2" : "2 / 2"}</span>
+            </header>
+
+            <form onSubmit={(event) => void submit(event)} className="flex min-h-0 flex-1 flex-col">
+              <input ref={fileInputRef} type="file" accept="video/mp4,video/webm,.mp4,.webm" onChange={chooseFile} className="sr-only"/>
+              <input ref={posterInputRef} type="file" accept="image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp" onChange={choosePoster} className="sr-only"/>
+
+              {mobileStep === "select" ? (
+                <section className="flex min-h-0 flex-1 flex-col items-center justify-center overflow-y-auto px-6 py-7 text-center">
+                  {previewUrl ? (
+                    <div className="w-full max-w-[270px]">
+                      <div className="relative mx-auto aspect-[9/16] max-h-[min(54dvh,500px)] overflow-hidden rounded-[22px] border border-white/15 bg-black shadow-[0_18px_55px_rgba(0,0,0,.45)]">
+                        <video src={previewUrl} controls playsInline preload="metadata" className="size-full object-contain" />
+                      </div>
+                      <p className="mt-4 truncate text-sm font-semibold text-white">{file?.name}</p>
+                      <button type="button" onClick={() => fileInputRef.current?.click()} disabled={preparingFile || busy || draftCreated} className="mt-3 inline-flex h-10 items-center justify-center gap-2 rounded-full border border-white/20 px-5 text-xs font-semibold text-white/80 transition hover:bg-white/[.07] disabled:opacity-40">
+                        <ImagePlus className="size-4" /> Cambiar video
+                      </button>
+                    </div>
+                  ) : (
+                    <div className="flex w-full max-w-[330px] flex-col items-center">
+                      <div className="grid size-[92px] place-items-center rounded-[28px] border border-white/10 bg-[#151515] text-white/75 shadow-[0_12px_38px_rgba(0,0,0,.3)]">
+                        {preparingFile ? <LoaderCircle className="size-9 animate-spin" /> : <Video className="size-10" strokeWidth={1.5} />}
+                      </div>
+                      <h3 className="mt-6 text-[20px] font-extrabold tracking-[-.035em]">Elige un video</h3>
+                      <p className="mt-2 max-w-[270px] text-sm leading-6 text-white/55">Selecciona desde la galería de tu teléfono el video vertical que quieras compartir.</p>
+                      <button type="button" onClick={() => fileInputRef.current?.click()} disabled={preparingFile || busy} className="mt-7 inline-flex min-h-[50px] w-full items-center justify-center gap-2 rounded-full bg-white px-6 text-sm font-extrabold text-black transition active:scale-[.98] disabled:opacity-50">
+                        {preparingFile ? <LoaderCircle className="size-5 animate-spin" /> : <ImagePlus className="size-5" />}
+                        {preparingFile ? "Revisando video..." : "Seleccionar de la galería"}
+                      </button>
+                      <p className="mt-4 text-[11px] leading-5 text-white/35">Formato vertical 9:16 · Máximo 90 segundos · MP4 o WebM</p>
+                    </div>
+                  )}
+                  {preparingFile && previewUrl && <p className="mt-3 text-xs text-white/55">Preparando video y portada...</p>}
+                  {error && <p role="alert" aria-live="polite" className="mt-5 max-w-[340px] rounded-xl border border-red-300/15 bg-red-950/30 px-4 py-3 text-xs leading-5 text-red-100/90">{error}</p>}
+                </section>
+              ) : (
+                <div className="creator-chispas-scroll min-h-0 flex-1 space-y-5 overflow-y-auto overscroll-contain px-4 py-5 pb-7 [scrollbar-color:#777_transparent] [scrollbar-width:thin] [&::-webkit-scrollbar]:w-1.5 [&::-webkit-scrollbar-track]:bg-transparent [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-[#666]">
+                  <div className="grid gap-5 sm:grid-cols-[minmax(0,1fr)_150px]">
+                    <div className="min-w-0 space-y-4">
+                      <label className="block text-xs font-semibold text-white/80">
+                        Título
+                        <input autoFocus value={title} disabled={draftCreated} onChange={(event) => setTitle(event.target.value.slice(0,100))} maxLength={100} placeholder="Ponle un título a tu Short" className="mt-2 h-12 w-full rounded-xl border border-white/12 bg-[#151515] px-3.5 text-sm font-medium text-white outline-none transition placeholder:text-white/30 focus:border-white/45 focus:bg-[#191919]"/>
+                      </label>
+                      <label className="block text-xs font-semibold text-white/80">
+                        <span className="flex items-center justify-between gap-3"><span>Descripción</span><span className="text-[10px] font-medium tabular-nums text-white/40">{description.length}/250</span></span>
+                        <textarea value={description} disabled={draftCreated} onChange={(event) => { const value=event.target.value.slice(0,250); setDescription(value); event.currentTarget.style.height="auto"; event.currentTarget.style.height=Math.min(event.currentTarget.scrollHeight,180)+"px"; }} maxLength={250} rows={3} placeholder="Describe tu video..." className="mt-2 min-h-24 max-h-[180px] w-full resize-none overflow-hidden rounded-xl border border-white/12 bg-[#151515] px-3.5 py-3 text-sm font-medium leading-6 text-white outline-none transition placeholder:text-white/30 focus:border-white/45 focus:bg-[#191919]"/>
+                      </label>
+                      <div className="space-y-2">
+                        <label className="block text-xs font-semibold text-white/80">Materia</label>
+                        <div className="relative" ref={subjectDropdownRef}>
+                          <button type="button" disabled={draftCreated} aria-haspopup="listbox" aria-expanded={subjectMenuOpen} onClick={() => setSubjectMenuOpen((value)=>!value)} className="flex h-12 w-full items-center justify-between rounded-xl border border-white/12 bg-[#151515] px-3.5 text-left text-sm font-semibold text-white outline-none transition hover:border-white/35 hover:bg-[#191919] disabled:opacity-50">
+                            <span>{subject}</span><ChevronDown className={"size-4 text-white/55 transition-transform "+(subjectMenuOpen?"rotate-180":"")}/>
+                          </button>
+                          {subjectMenuOpen && <div role="listbox" aria-label="Materias disponibles" className="absolute inset-x-0 bottom-[calc(100%+6px)] z-30 max-h-40 overflow-y-auto overscroll-contain rounded-xl border border-white/15 bg-[#111111] p-1 shadow-[0_18px_50px_rgba(0,0,0,.75)]">
+                            {SUBJECTS.filter((item)=>item!==subject).map((item)=><button key={item} type="button" role="option" aria-selected={false} onClick={()=>{setSubject(item);setSubjectMenuOpen(false);}} className="flex min-h-10 w-full items-center rounded-lg px-3 text-left text-sm font-medium text-white/75 transition hover:bg-white/[.09] hover:text-white">{item}</button>)}
+                          </div>}
+                        </div>
+                      </div>
+                    </div>
+
+                    <aside className="flex items-start gap-3 sm:block">
+                      <div className="relative h-[150px] w-[84px] shrink-0 overflow-hidden rounded-xl border border-white/15 bg-[#151515] shadow-[0_12px_28px_rgba(0,0,0,.3)]">
+                        {posterPreviewUrl ? <img src={posterPreviewUrl} alt="Portada de tu Short" className="size-full object-cover"/> : previewUrl ? <video src={previewUrl} muted playsInline preload="metadata" className="size-full object-cover"/> : null}
+                      </div>
+                      <div className="min-w-0 pt-1 sm:pt-0">
+                        <p className="text-xs font-semibold text-white/80">Portada</p>
+                        <p className="mt-1 text-[11px] leading-5 text-white/45">Elige el fotograma que representará tu Short.</p>
+                        <button type="button" onClick={() => posterInputRef.current?.click()} disabled={!file || !posterPreviewUrl || busy || draftCreated} className="mt-3 inline-flex h-9 items-center justify-center rounded-lg border border-white/15 px-3 text-[11px] font-semibold text-white/80 transition hover:border-white/30 hover:bg-white/[.06] disabled:cursor-not-allowed disabled:opacity-35">Editar portada</button>
+                      </div>
+                    </aside>
+                  </div>
+
+                  <label className="flex cursor-pointer items-start gap-3 rounded-xl border border-white/10 bg-white/[.025] px-3.5 py-3.5 text-[11px] leading-5 text-white/75">
+                    <input type="checkbox" checked={rightsConfirmed} onChange={(event) => setRightsConfirmed(event.target.checked)} disabled={busy || draftCreated} className="mt-0.5 size-4 shrink-0 accent-white"/>
+                    <span>Confirmo que tengo los derechos o permisos necesarios para todo el video, incluida la música, el audio, las imágenes y los fragmentos de terceros.</span>
+                  </label>
+                  <p className="text-[10px] leading-5 text-white/40">Tu Short se publicará como Chispa pública y gratuita. Puedes publicar hasta 2 Chispas al día.</p>
+                  {error && <p role="alert" aria-live="polite" className="rounded-xl border border-red-300/15 bg-red-950/30 px-3.5 py-3 text-xs leading-5 text-red-100/90">{error}</p>}
+                  {busy && <CreatorUploadProgress progress={progress} stage={stage} fileName={file?.name} tone="neutral"/>}
+                </div>
+              )}
+
+              <footer className="flex shrink-0 items-center gap-3 border-t border-white/10 bg-[#080808] px-4 pb-[max(12px,env(safe-area-inset-bottom))] pt-3">
+                {mobileStep === "select" ? (
+                  <button type="button" disabled={!file || preparingFile || busy} onClick={() => { setError(""); setMobileStep("details"); }} className="inline-flex min-h-[50px] w-full items-center justify-center rounded-full bg-white px-6 text-sm font-extrabold text-black transition active:scale-[.98] disabled:cursor-not-allowed disabled:opacity-35">Siguiente</button>
+                ) : (
+                  <>
+                    <button type="button" disabled={busy || draftCreated} onClick={() => { setError(""); setMobileStep("select"); }} className="inline-flex min-h-[50px] shrink-0 items-center justify-center rounded-full border border-white/20 px-5 text-xs font-bold text-white/80 transition hover:bg-white/[.06] disabled:opacity-35">Cambiar video</button>
+                    <button type="submit" disabled={busy||preparingFile||!file||!rightsConfirmed||title.trim().length<3||description.trim().length<3} className="inline-flex min-h-[50px] flex-1 items-center justify-center gap-2 rounded-full bg-white px-5 text-sm font-black text-black transition active:scale-[.98] disabled:cursor-not-allowed disabled:opacity-40">{busy?<LoaderCircle className="size-4 animate-spin"/>:<Upload className="size-4"/>}{busy?"Publicando...":draftCreated?"Reintentar subida":"Publicar Short"}</button>
+                  </>
+                )}
+              </footer>
+            </form>
+          </section>
+        </div>
+      )}
+
+      {open && !mobileFlow && (
         <div className="fixed inset-0 z-[10080] flex items-center justify-center overflow-hidden bg-black/85 px-3 py-4 backdrop-blur-sm" onMouseDown={(event) => { if (event.target === event.currentTarget && !busy) setOpen(false); }}>
           <section role="dialog" aria-modal="true" aria-labelledby="creator-chispa-title" className="my-auto flex max-h-[calc(100dvh-2rem)] w-full max-w-3xl flex-col overflow-hidden rounded-2xl border border-white/15 bg-[#0b0b0b] text-white shadow-[0_28px_90px_rgba(0,0,0,.7)]">
             <header className="flex shrink-0 items-center justify-between border-b border-white/10 px-5 py-4">

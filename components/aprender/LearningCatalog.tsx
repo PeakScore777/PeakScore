@@ -794,43 +794,15 @@ export function LearningExplorerSection() {
       </div>
 
       {loading ? (
-        <>
-          <div className="mt-4 space-y-4 px-3 sm:hidden" aria-live="polite" aria-busy="true">
-            {Array.from({ length: Math.max(1, loadingCardCount) }, (_, index) => (
-              <ExplorerFeedSkeleton key={activeSubject + "-feed-loading-" + index} />
-            ))}
-          </div>
-          <div className="mt-5 hidden grid gap-5 sm:grid sm:grid-cols-2 lg:grid-cols-3" aria-live="polite" aria-busy="true">
-            {Array.from({ length: Math.min(3, Math.max(1, loadingCardCount)) }, (_, index) => (
-              <ExplorerThumbnailSkeleton key={activeSubject + "-loading-first-" + index} />
-            ))}
-          </div>
-
-          <div className="mt-8 hidden sm:block">
-            <ChispasChannelRail creatorId={null} mode="explorer" desktopOnly />
-          </div>
-
-          {loadingCardCount > 3 && (
-            <div className="mt-7 hidden grid gap-5 sm:grid-cols-2 lg:grid-cols-3 sm:grid" aria-live="polite" aria-busy="true">
-              {Array.from({ length: Math.min(loadingCardCount - 3, EXPLORER_PAGE_SIZE) }, (_, index) => (
-                <ExplorerThumbnailSkeleton key={activeSubject + "-loading-rest-" + index} />
-              ))}
-            </div>
-          )}
-        </>
-      ) : loadError ? (
-        <p role="alert" className="mx-4 mt-5 rounded-xl border border-[#f0d8d3] bg-white p-5 text-sm text-[#8b4138] max-sm:border-white/10 max-sm:bg-[#202020] max-sm:text-white/80 sm:mx-0">{loadError}</p>
-      ) : items.length === 0 ? (
-        <p className="mx-4 mt-5 rounded-xl border border-[#e0e8df] bg-white p-5 text-sm text-[#6f7c70] max-sm:border-white/10 max-sm:bg-[#202020] max-sm:text-white/70 sm:mx-0">
-          {activeSubject === "Todos"
-            ? "Todavía no hay videos gratuitos publicados."
-            : "Todavía no hay videos gratuitos para esta materia."}
-        </p>
-      ) : (
-        <>
-          <div className="mt-4 space-y-4 px-3 sm:hidden">
-            {items.map((item, index) => (
-              <Fragment key={item.id}>
+        <div className="mt-4 space-y-4 px-3 sm:hidden" aria-live="polite" aria-busy="true">
+          {Array.from({ length: Math.max(1, loadingCardCount) }, (_, index) => (
+            <ExplorerFeedSkeleton key={activeSubject + "-feed-loading-" + index} />
+          ))}
+        </div>
+      ) : !loadError && items.length > 0 ? (
+        <div className="mt-4 space-y-4 px-3 sm:hidden">
+          {items.map((item, index) => (
+            <Fragment key={item.id}>
               <article className="group block min-w-0 overflow-hidden rounded-[18px] bg-[#202020] text-white shadow-[0_3px_14px_rgba(0,0,0,.18)] transition-colors hover:bg-[#252525]">
                 <Link
                   href={"/explorador/" + item.id}
@@ -889,32 +861,58 @@ export function LearningExplorerSection() {
               {index === Math.min(1, items.length - 1) && (
                 <ChispasChannelRail creatorId={null} mode="explorer" mobileInline />
               )}
-              </Fragment>
+            </Fragment>
+          ))}
+        </div>
+      ) : null}
+
+      {!loading && loadError ? (
+        <p role="alert" className="mx-4 mt-5 rounded-xl border border-[#f0d8d3] bg-white p-5 text-sm text-[#8b4138] max-sm:border-white/10 max-sm:bg-[#202020] max-sm:text-white/80 sm:mx-0">{loadError}</p>
+      ) : !loading && items.length === 0 ? (
+        <p className="mx-4 mt-5 rounded-xl border border-[#e0e8df] bg-white p-5 text-sm text-[#6f7c70] max-sm:border-white/10 max-sm:bg-[#202020] max-sm:text-white/70 sm:mx-0">
+          {activeSubject === "Todos"
+            ? "Todavía no hay videos gratuitos publicados."
+            : "Todavía no hay videos gratuitos para esta materia."}
+        </p>
+      ) : null}
+
+      {loading ? (
+        <div className="mt-5 hidden grid gap-5 sm:grid sm:grid-cols-2 lg:grid-cols-3" aria-live="polite" aria-busy="true">
+          {Array.from({ length: Math.min(3, Math.max(1, loadingCardCount)) }, (_, index) => (
+            <ExplorerThumbnailSkeleton key={activeSubject + "-loading-first-" + index} />
+          ))}
+        </div>
+      ) : !loadError && items.length > 0 ? (
+        <div className="mt-5 hidden grid gap-5 sm:grid-cols-2 lg:grid-cols-3 sm:grid">
+          {items.slice(0, 3).map((item, index) => renderDesktopExplorerCard(item, index))}
+        </div>
+      ) : null}
+
+      {/* Keep a single Chispas rail mounted across the loading-to-content transition. */}
+      <div className="mt-8 hidden sm:block">
+        <ChispasChannelRail creatorId={null} mode="explorer" desktopOnly />
+      </div>
+
+      {loading ? (
+        loadingCardCount > 3 ? (
+          <div className="mt-7 hidden grid gap-5 sm:grid-cols-2 lg:grid-cols-3 sm:grid" aria-live="polite" aria-busy="true">
+            {Array.from({ length: Math.min(loadingCardCount - 3, EXPLORER_PAGE_SIZE) }, (_, index) => (
+              <ExplorerThumbnailSkeleton key={activeSubject + "-loading-rest-" + index} />
             ))}
           </div>
+        ) : null
+      ) : !loadError && items.length > 3 ? (
+        <div className="mt-7 hidden grid gap-5 sm:grid-cols-2 lg:grid-cols-3 sm:grid">
+          {items.slice(3).map((item, index) => renderDesktopExplorerCard(item, index + 3))}
+        </div>
+      ) : null}
 
-          <div className="mt-5 hidden grid gap-5 sm:grid-cols-2 lg:grid-cols-3 sm:grid">
-            {items.slice(0, 3).map((item, index) => renderDesktopExplorerCard(item, index))}
-          </div>
-
-          <div className="mt-8 hidden sm:block">
-            <ChispasChannelRail creatorId={null} mode="explorer" desktopOnly />
-          </div>
-
-          {items.length > 3 && (
-            <div className="mt-7 hidden grid gap-5 sm:grid-cols-2 lg:grid-cols-3 sm:grid">
-              {items.slice(3).map((item, index) => renderDesktopExplorerCard(item, index + 3))}
-            </div>
-          )}
-
-          {loadingMore && (
-            <div className="mt-6 hidden grid gap-5 sm:grid-cols-2 lg:grid-cols-3 sm:grid" aria-label="Cargando más videos" aria-busy="true">
-              {Array.from({ length: 6 }, (_, index) => (
-                <ExplorerThumbnailSkeleton key={"explorer-more-skeleton-" + index} />
-              ))}
-            </div>
-          )}
-        </>
+      {loadingMore && (
+        <div className="mt-6 hidden grid gap-5 sm:grid-cols-2 lg:grid-cols-3 sm:grid" aria-label="Cargando más videos" aria-busy="true">
+          {Array.from({ length: 6 }, (_, index) => (
+            <ExplorerThumbnailSkeleton key={"explorer-more-skeleton-" + index} />
+          ))}
+        </div>
       )}
 
       {hasMore && !loading && (

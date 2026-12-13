@@ -405,7 +405,7 @@ export default function RegisterPage() {
         {/* Tamaño inspirado en la tarjeta compacta de referencia */}
         <section className="w-full max-w-[650px]">
           <PeakyAuthHero
-            title={verificationMode ? "Confirma tu correo" : "Crea tu cuenta"}
+            title={verificationMode ? "Confirma tu correo" : name.trim() ? "¡Ya casi, " + name.trim() + "!" : "Crea tu cuenta"}
             subtitle={verificationMode ? "Te enviamos un código de 8 dígitos a " + verificationEmail : "Empieza a estudiar de forma más inteligente hoy."}
             progress={100}
             onBack={verificationMode ? handleBackToRegister : () => router.push("/register")}

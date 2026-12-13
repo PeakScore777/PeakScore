@@ -131,6 +131,7 @@ async function loadCreatorMaterialViewCounts(contentIds: string[]): Promise<Map<
 }
 
 const ITEMS_PER_CAROUSEL_PAGE = 5;
+const ITEMS_PER_VIDEO_PAGE = 20;
 const CAROUSEL_ARROW_THRESHOLD = ITEMS_PER_CAROUSEL_PAGE;
 
 function describeLoadError(error: unknown) {
@@ -722,7 +723,7 @@ async function cacheGeneratedThumbnail(item: ChannelItem, posterBlob: Blob) {
   }
 }
 
-function CreatorChannelThumbnail({ item, canSeePremiumTitle = false }: { item: ChannelItem; canSeePremiumTitle?: boolean }) {
+function CreatorChannelThumbnail({ item, canSeePremiumTitle = false, compact = false }: { item: ChannelItem; canSeePremiumTitle?: boolean; compact?: boolean }) {
   const containerRef = useRef<HTMLDivElement>(null);
   const [primaryFailed, setPrimaryFailed] = useState(!item.thumbnail_url);
   const [fallbackFailed, setFallbackFailed] = useState(false);
@@ -852,9 +853,13 @@ function CreatorChannelThumbnail({ item, canSeePremiumTitle = false }: { item: C
         : item.subject + ": " + item.title}
       className={
         "group/thumbnail relative aspect-video rounded-[18px] bg-[#111111] " +
-        (item.access_type === "premium"
-          ? "overflow-visible ps-creator-premium-card-frame ps-creator-premium-uiverse-card"
-          : "overflow-hidden")
+        (compact
+          ? item.access_type === "premium"
+            ? "w-full overflow-hidden ps-creator-premium-card-frame"
+            : "w-full overflow-hidden border border-[#292929]"
+          : item.access_type === "premium"
+            ? "overflow-visible ps-creator-premium-card-frame ps-creator-premium-uiverse-card"
+            : "overflow-hidden")
       }
     >
       <div className="absolute inset-0 overflow-hidden rounded-[18px]">
@@ -886,25 +891,71 @@ function CreatorChannelThumbnail({ item, canSeePremiumTitle = false }: { item: C
           aria-hidden="true"
           className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/90 via-black/15 to-transparent"
         />
-        <div className="pointer-events-none absolute inset-x-0 bottom-0 p-2.5 pb-5 text-white sm:p-3 sm:pb-6">
-          {item.access_type !== "premium" && (
-            <p className="text-[9px] font-bold uppercase tracking-[.12em] text-white/80 sm:text-[10px]">
-              {item.subject}
-            </p>
-          )}
-          {(item.access_type !== "premium" || canSeePremiumTitle) && (
-            <p className="mt-0.5 line-clamp-2 text-[12px] font-extrabold leading-snug text-white sm:text-[13px]">
-              {item.title}
-            </p>
-          )}
-        </div>
-        {item.access_type === "premium" && (
+        {!compact && (
+          <div className="pointer-events-none absolute inset-x-0 bottom-0 p-2.5 pb-5 text-white sm:p-3 sm:pb-6">
+            {item.access_type !== "premium" && (
+              <p className="text-[9px] font-bold uppercase tracking-[.12em] text-white/80 sm:text-[10px]">
+                {item.subject}
+              </p>
+            )}
+            {(item.access_type !== "premium" || canSeePremiumTitle) && (
+              <p className="mt-0.5 line-clamp-2 text-[12px] font-extrabold leading-snug text-white sm:text-[13px]">
+                {item.title}
+              </p>
+            )}
+          </div>
+        )}
+        {item.access_type === "premium" && compact && (
+          <span className="absolute right-1.5 top-1.5 rounded-md border border-[#e7c96f]/40 bg-black/75 px-1.5 py-1 text-[8px] font-black tracking-[.12em] text-[#f0d98a]">
+            PREMIUM
+          </span>
+        )}
+        {item.access_type === "premium" && !compact && (
           /* From Uiverse.io by mrhyddenn - https://uiverse.io/mrhyddenn/massive-earwig-94
              MIT License, Copyright (c) mrhyddenn */
           <span className="ps-creator-premium-ribbon" aria-hidden="true" />
         )}
       </div>
     </div>
+  );
+}
+
+function CreatorChannelVideoRow({
+  item,
+  canSeePremiumTitle = false,
+}: {
+  item: ChannelItem;
+  canSeePremiumTitle?: boolean;
+}) {
+  const isPremium = item.access_type === "premium";
+  const displayTitle = isPremium && !canSeePremiumTitle ? "Contenido Premium" : item.title;
+  const secondaryLabel = isPremium
+    ? canSeePremiumTitle ? "Tu video Premium" : "Acceso Premium"
+    : item.subject;
+
+  return (
+    <Link
+      href={"/explorador/" + encodeURIComponent(item.id)}
+      aria-label={isPremium && !canSeePremiumTitle
+        ? "Ver acceso Premium de " + item.subject
+        : "Reproducir video: " + item.title}
+      className="group flex w-full min-w-0 items-center gap-3 py-3.5 text-left"
+    >
+      <div className="w-[43%] max-w-[164px] shrink-0 overflow-hidden rounded-xl">
+        <CreatorChannelThumbnail item={item} canSeePremiumTitle={canSeePremiumTitle} compact />
+      </div>
+      <div className="flex min-w-0 flex-1 flex-col justify-center">
+        <p className={"text-[9px] font-bold uppercase tracking-[.12em] " + (isPremium ? "text-[#e7c96f]" : "text-[#9da69f]")}>
+          {secondaryLabel}
+        </p>
+        <h3 className="mt-1 line-clamp-3 text-[13px] font-bold leading-[1.35] text-[#f0f2f0] group-hover:text-white">
+          {displayTitle}
+        </h3>
+        {isPremium && !canSeePremiumTitle && (
+          <p className="mt-1 text-[10px] text-[#a6a6a6]">Contenido exclusivo</p>
+        )}
+      </div>
+    </Link>
   );
 }
 
@@ -932,13 +983,14 @@ async function fetchCreatorChannelVideos(
   pageCount: number;
   visibleCount: number;
 }> {
-  const offset = Math.max(0, page - 1) * ITEMS_PER_CAROUSEL_PAGE;
+  const offset = Math.max(0, page - 1) * ITEMS_PER_VIDEO_PAGE;
   let selectedRows: CreatorChannelVideoQueryRow[] = [];
+  let total = 0;
 
   if (accessType === "premium" && !includePremiumTitle) {
-    const { data, error } = await supabase
+    const { data, count, error } = await supabase
       .from("creator_contents")
-      .select("id,subject,content_type,created_at,published_at,access_type,premium_preview_path")
+      .select("id,subject,content_type,created_at,published_at,access_type,premium_preview_path", { count: "exact" })
       .eq("owner_id", ownerId)
       .eq("publication_status", "published")
       .eq("visibility", "public")
@@ -946,14 +998,15 @@ async function fetchCreatorChannelVideos(
       .eq("is_short", false)
       .eq("access_type", accessType)
       .order("published_at", { ascending: false })
-      .range(offset, offset + ITEMS_PER_CAROUSEL_PAGE);
+      .range(offset, offset + ITEMS_PER_VIDEO_PAGE - 1);
 
     if (error) throw error;
     selectedRows = (data ?? []) as unknown as CreatorChannelVideoQueryRow[];
+    total = count ?? offset + selectedRows.length;
   } else {
-    const { data, error } = await supabase
+    const { data, count, error } = await supabase
       .from("creator_contents")
-      .select("id,title,description,content_type,subject,created_at,published_at,access_type,premium_preview_path")
+      .select("id,title,description,content_type,subject,created_at,published_at,access_type,premium_preview_path", { count: "exact" })
       .eq("owner_id", ownerId)
       .eq("publication_status", "published")
       .eq("visibility", "public")
@@ -961,19 +1014,15 @@ async function fetchCreatorChannelVideos(
       .eq("is_short", false)
       .eq("access_type", accessType)
       .order("published_at", { ascending: false })
-      .range(offset, offset + ITEMS_PER_CAROUSEL_PAGE);
+      .range(offset, offset + ITEMS_PER_VIDEO_PAGE - 1);
 
     if (error) throw error;
     selectedRows = (data ?? []) as unknown as CreatorChannelVideoQueryRow[];
+    total = count ?? offset + selectedRows.length;
   }
 
-  const fetchedRows = selectedRows;
-  const hasNextPage = fetchedRows.length > ITEMS_PER_CAROUSEL_PAGE;
-  const currentRows = fetchedRows.slice(0, ITEMS_PER_CAROUSEL_PAGE);
-  const total = hasNextPage
-    ? page * ITEMS_PER_CAROUSEL_PAGE
-    : offset + currentRows.length;
-  const pageCount = hasNextPage ? page + 1 : page;
+  const currentRows = selectedRows;
+  const pageCount = Math.max(1, Math.ceil(total / ITEMS_PER_VIDEO_PAGE));
   const visibleCount = currentRows.length;
   if (currentRows.length === 0) {
     return { items: [], total, pageCount, visibleCount };
@@ -2019,15 +2068,28 @@ export default function CreatorChannelVideos({
           <div className="space-y-8">
             {loading ? (
               contentLoadingCount !== null && contentLoadingCount > 0 ? (
-                <div className="relative grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5" aria-label="Cargando vídeos gratuitos">
-                  {Array.from({ length: contentLoadingCount }, (_, index) => (
-                    <div key={index} className="relative aspect-video overflow-hidden rounded-[18px] border border-[#292929] bg-[#111111]">
-                      <div className="absolute inset-0 flex items-center justify-center overflow-hidden">
-                        <div className="scale-[0.46]"><ModularCubeLoader /></div>
+                <div aria-label="Cargando vídeos gratuitos">
+                  <div className="space-y-3 sm:hidden">
+                    {Array.from({ length: 4 }, (_, index) => (
+                      <div key={index} className="flex items-center gap-3 border-b border-[#292929] py-3.5">
+                        <div className="aspect-video w-[43%] max-w-[164px] shrink-0 animate-pulse rounded-xl bg-[#171717]" />
+                        <div className="min-w-0 flex-1 space-y-2">
+                          <div className="h-2 w-16 animate-pulse rounded bg-[#292929]" />
+                          <div className="h-3 w-full animate-pulse rounded bg-[#222222]" />
+                          <div className="h-3 w-3/4 animate-pulse rounded bg-[#222222]" />
+                        </div>
                       </div>
-                      <div className="absolute inset-x-0 bottom-0 h-12 bg-gradient-to-t from-black/50 to-transparent" />
-                    </div>
-                  ))}
+                    ))}
+                  </div>
+                  <div className="relative hidden grid-cols-2 gap-3 sm:grid sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5" aria-hidden="true">
+                    {Array.from({ length: 6 }, (_, index) => (
+                      <div key={index} className="relative aspect-video overflow-hidden rounded-[18px] border border-[#292929] bg-[#111111]">
+                        <div className="absolute inset-0 flex items-center justify-center overflow-hidden">
+                          <div className="scale-[0.46]"><ModularCubeLoader /></div>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
                 </div>
               ) : null
             ) : (
@@ -2039,34 +2101,56 @@ export default function CreatorChannelVideos({
                 )}
                 {visibleItems.length > 0 && (
                   <section aria-label="Vídeos gratuitos">
-                    <h2 className="mb-4 text-base font-extrabold text-[#eef2ee]">Gratuitos</h2>
-                    <ChannelCarousel
-                      label="Vídeos gratuitos"
-                      hasMore={contentPageCount > contentPage}
-                      loadingMore={contentPageLoading}
-                      onLoadMore={() => {
-                        setContentPageLoading(true);
-                        setContentPage((page) => page + 1);
-                      }}
-                    >
+                    <h2 className="mb-2 text-base font-extrabold text-[#eef2ee]">Gratuitos</h2>
+                    <div className="divide-y divide-[#292929] sm:hidden">
                       {visibleItems.map((item) => (
-                        <Link key={item.id} href={"/explorador/" + item.id} className="group block w-[calc((100%_-_12px)_/_2)] shrink-0 snap-start sm:w-[calc((100%_-_24px)_/_3)] lg:w-[calc((100%_-_36px)_/_4)] xl:w-[calc((100%_-_48px)_/_5)]">
-                          <CreatorChannelThumbnail item={item} />
-                        </Link>
+                        <CreatorChannelVideoRow key={item.id} item={item} />
                       ))}
-                      {contentPageLoading && Array.from({
-                        length: Math.min(ITEMS_PER_CAROUSEL_PAGE, Math.max(0, contentTotal - (contentPage - 1) * ITEMS_PER_CAROUSEL_PAGE)),
-                      }, (_, index) => (
-                        <div key={"loading-free-" + index} className="w-[calc((100%_-_12px)_/_2)] shrink-0 snap-start sm:w-[calc((100%_-_24px)_/_3)] lg:w-[calc((100%_-_36px)_/_4)] xl:w-[calc((100%_-_48px)_/_5)]">
-                          <div className="relative aspect-video overflow-hidden rounded-[18px] border border-[#292929] bg-[#111111]">
-                            <div className="absolute inset-0 flex items-center justify-center overflow-hidden">
-                              <div className="scale-[0.46]"><ModularCubeLoader /></div>
+                    </div>
+                    <div className="hidden sm:block">
+                      <ChannelCarousel
+                        label="Vídeos gratuitos"
+                        hasMore={contentPageCount > contentPage}
+                        loadingMore={contentPageLoading}
+                        onLoadMore={() => {
+                          setContentPageLoading(true);
+                          setContentPage((page) => page + 1);
+                        }}
+                      >
+                        {visibleItems.map((item) => (
+                          <Link key={item.id} href={"/explorador/" + item.id} className="group block w-[calc((100%_-_12px)_/_2)] shrink-0 snap-start sm:w-[calc((100%_-_24px)_/_3)] lg:w-[calc((100%_-_36px)_/_4)] xl:w-[calc((100%_-_48px)_/_5)]">
+                            <CreatorChannelThumbnail item={item} />
+                          </Link>
+                        ))}
+                        {contentPageLoading && Array.from({
+                          length: Math.min(ITEMS_PER_VIDEO_PAGE, Math.max(0, contentTotal - (contentPage - 1) * ITEMS_PER_VIDEO_PAGE)),
+                        }, (_, index) => (
+                          <div key={"loading-free-" + index} className="w-[calc((100%_-_12px)_/_2)] shrink-0 snap-start sm:w-[calc((100%_-_24px)_/_3)] lg:w-[calc((100%_-_36px)_/_4)] xl:w-[calc((100%_-_48px)_/_5)]">
+                            <div className="relative aspect-video overflow-hidden rounded-[18px] border border-[#292929] bg-[#111111]">
+                              <div className="absolute inset-0 flex items-center justify-center overflow-hidden">
+                                <div className="scale-[0.46]"><ModularCubeLoader /></div>
+                              </div>
+                              <div className="absolute inset-x-0 bottom-0 h-12 bg-gradient-to-t from-black/50 to-transparent" />
                             </div>
-                            <div className="absolute inset-x-0 bottom-0 h-12 bg-gradient-to-t from-black/50 to-transparent" />
                           </div>
-                        </div>
-                      ))}
-                    </ChannelCarousel>
+                        ))}
+                      </ChannelCarousel>
+                    </div>
+                    {contentPageCount > contentPage && (
+                      <div className="mt-3 sm:hidden">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setContentPageLoading(true);
+                            setContentPage((page) => page + 1);
+                          }}
+                          disabled={contentPageLoading}
+                          className="flex h-10 w-full items-center justify-center rounded-full border border-[#3a3a3a] bg-[#151515] text-xs font-bold text-white transition hover:bg-[#202020] disabled:cursor-wait disabled:opacity-60"
+                        >
+                          {contentPageLoading ? "Cargando..." : "Ver más"}
+                        </button>
+                      </div>
+                    )}
                   </section>
                 )}
               </>
@@ -2074,15 +2158,28 @@ export default function CreatorChannelVideos({
 
             {premiumContentLoading ? (
               premiumContentLoadingCount !== null && premiumContentLoadingCount > 0 ? (
-                <div className="relative grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5" aria-label="Cargando vídeos Premium">
-                  {Array.from({ length: premiumContentLoadingCount }, (_, index) => (
-                    <div key={index} className="relative aspect-video overflow-hidden rounded-[18px] border border-[#292929] bg-[#111111]">
-                      <div className="absolute inset-0 flex items-center justify-center overflow-hidden">
-                        <div className="scale-[0.46]"><ModularCubeLoader /></div>
+                <div aria-label="Cargando vídeos Premium">
+                  <div className="space-y-3 sm:hidden">
+                    {Array.from({ length: 4 }, (_, index) => (
+                      <div key={index} className="flex items-center gap-3 border-b border-[#292929] py-3.5">
+                        <div className="aspect-video w-[43%] max-w-[164px] shrink-0 animate-pulse rounded-xl border border-[#66572f] bg-[#17150f]" />
+                        <div className="min-w-0 flex-1 space-y-2">
+                          <div className="h-2 w-16 animate-pulse rounded bg-[#3a3320]" />
+                          <div className="h-3 w-full animate-pulse rounded bg-[#29251a]" />
+                          <div className="h-3 w-3/4 animate-pulse rounded bg-[#29251a]" />
+                        </div>
                       </div>
-                      <div className="absolute inset-x-0 bottom-0 h-12 bg-gradient-to-t from-black/50 to-transparent" />
-                    </div>
-                  ))}
+                    ))}
+                  </div>
+                  <div className="relative hidden grid-cols-2 gap-3 sm:grid sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5" aria-hidden="true">
+                    {Array.from({ length: 6 }, (_, index) => (
+                      <div key={index} className="relative aspect-video overflow-hidden rounded-[18px] border border-[#292929] bg-[#111111]">
+                        <div className="absolute inset-0 flex items-center justify-center overflow-hidden">
+                          <div className="scale-[0.46]"><ModularCubeLoader /></div>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
                 </div>
               ) : null
             ) : (
@@ -2094,41 +2191,68 @@ export default function CreatorChannelVideos({
                 )}
                 {visiblePremiumItems.length > 0 && (
                   <section aria-label="Vídeos Premium">
-                    <h2 className="ps-creator-premium-chroma mb-4 w-fit text-xl font-black italic tracking-[.035em]">Premium</h2>
-                    <ChannelCarousel
-                      label="Vídeos Premium"
-                      hasMore={premiumContentPageCount > premiumContentPage}
-                      loadingMore={premiumContentPageLoading}
-                      onLoadMore={() => {
-                        setPremiumContentError("");
-                        setPremiumContentPageLoading(true);
-                        setPremiumContentPage((page) => page + 1);
-                      }}
-                    >
+                    <h2 className="ps-creator-premium-chroma mb-2 w-fit text-xl font-black italic tracking-[.035em]">Premium</h2>
+                    <div className="divide-y divide-[#292929] sm:hidden">
                       {visiblePremiumItems.map((item) => (
-                        <div key={item.id} className="block w-[calc((100%_-_12px)_/_2)] shrink-0 snap-start sm:w-[calc((100%_-_24px)_/_3)] lg:w-[calc((100%_-_36px)_/_4)] xl:w-[calc((100%_-_48px)_/_5)]">
-                          <Link
-                            href={"/explorador/" + encodeURIComponent(item.id)}
-                            aria-label={managementMode ? "Reproducir tu video Premium: " + item.title : "Ver acceso Premium de " + item.subject}
-                            className="block rounded-[18px] outline-none focus-visible:ring-2 focus-visible:ring-[#e7c96f] focus-visible:ring-offset-2 focus-visible:ring-offset-[#080808]"
-                          >
-                            <CreatorChannelThumbnail item={item} canSeePremiumTitle={managementMode} />
-                          </Link>
-                        </div>
+                        <CreatorChannelVideoRow
+                          key={item.id}
+                          item={item}
+                          canSeePremiumTitle={managementMode}
+                        />
                       ))}
-                      {premiumContentPageLoading && Array.from({
-                        length: Math.min(ITEMS_PER_CAROUSEL_PAGE, Math.max(0, premiumContentTotal - (premiumContentPage - 1) * ITEMS_PER_CAROUSEL_PAGE)),
-                      }, (_, index) => (
-                        <div key={"loading-premium-" + index} className="w-[calc((100%_-_12px)_/_2)] shrink-0 snap-start sm:w-[calc((100%_-_24px)_/_3)] lg:w-[calc((100%_-_36px)_/_4)] xl:w-[calc((100%_-_48px)_/_5)]">
-                          <div className="relative aspect-video overflow-hidden rounded-[18px] border border-[#292929] bg-[#111111]">
-                            <div className="absolute inset-0 flex items-center justify-center overflow-hidden">
-                              <div className="scale-[0.46]"><ModularCubeLoader /></div>
-                            </div>
-                            <div className="absolute inset-x-0 bottom-0 h-12 bg-gradient-to-t from-black/50 to-transparent" />
+                    </div>
+                    <div className="hidden sm:block">
+                      <ChannelCarousel
+                        label="Vídeos Premium"
+                        hasMore={premiumContentPageCount > premiumContentPage}
+                        loadingMore={premiumContentPageLoading}
+                        onLoadMore={() => {
+                          setPremiumContentError("");
+                          setPremiumContentPageLoading(true);
+                          setPremiumContentPage((page) => page + 1);
+                        }}
+                      >
+                        {visiblePremiumItems.map((item) => (
+                          <div key={item.id} className="block w-[calc((100%_-_12px)_/_2)] shrink-0 snap-start sm:w-[calc((100%_-_24px)_/_3)] lg:w-[calc((100%_-_36px)_/_4)] xl:w-[calc((100%_-_48px)_/_5)]">
+                            <Link
+                              href={"/explorador/" + encodeURIComponent(item.id)}
+                              aria-label={managementMode ? "Reproducir tu video Premium: " + item.title : "Ver acceso Premium de " + item.subject}
+                              className="block rounded-[18px] outline-none focus-visible:ring-2 focus-visible:ring-[#e7c96f] focus-visible:ring-offset-2 focus-visible:ring-offset-[#080808]"
+                            >
+                              <CreatorChannelThumbnail item={item} canSeePremiumTitle={managementMode} />
+                            </Link>
                           </div>
-                        </div>
-                      ))}
-                    </ChannelCarousel>
+                        ))}
+                        {premiumContentPageLoading && Array.from({
+                          length: Math.min(ITEMS_PER_VIDEO_PAGE, Math.max(0, premiumContentTotal - (premiumContentPage - 1) * ITEMS_PER_VIDEO_PAGE)),
+                        }, (_, index) => (
+                          <div key={"loading-premium-" + index} className="w-[calc((100%_-_12px)_/_2)] shrink-0 snap-start sm:w-[calc((100%_-_24px)_/_3)] lg:w-[calc((100%_-_36px)_/_4)] xl:w-[calc((100%_-_48px)_/_5)]">
+                            <div className="relative aspect-video overflow-hidden rounded-[18px] border border-[#292929] bg-[#111111]">
+                              <div className="absolute inset-0 flex items-center justify-center overflow-hidden">
+                                <div className="scale-[0.46]"><ModularCubeLoader /></div>
+                              </div>
+                              <div className="absolute inset-x-0 bottom-0 h-12 bg-gradient-to-t from-black/50 to-transparent" />
+                            </div>
+                          </div>
+                        ))}
+                      </ChannelCarousel>
+                    </div>
+                    {premiumContentPageCount > premiumContentPage && (
+                      <div className="mt-3 sm:hidden">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setPremiumContentError("");
+                            setPremiumContentPageLoading(true);
+                            setPremiumContentPage((page) => page + 1);
+                          }}
+                          disabled={premiumContentPageLoading}
+                          className="flex h-10 w-full items-center justify-center rounded-full border border-[#7c6832] bg-[#19160d] text-xs font-bold text-[#f0d98a] transition hover:bg-[#24200f] disabled:cursor-wait disabled:opacity-60"
+                        >
+                          {premiumContentPageLoading ? "Cargando..." : "Ver más"}
+                        </button>
+                      </div>
+                    )}
                   </section>
                 )}
               </>

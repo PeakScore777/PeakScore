@@ -125,7 +125,7 @@ function ChispaFollowAction({
 
   return (
     <motion.div
-      className="relative inline-flex size-10 shrink-0 items-center justify-center"
+      className="relative inline-flex size-10 shrink-0 items-center justify-center translate-y-[50px] sm:translate-y-0"
       onHoverStart={() => setTooltipOpen(true)}
       onHoverEnd={() => setTooltipOpen(false)}
       onFocusCapture={() => setTooltipOpen(true)}
@@ -337,7 +337,7 @@ function ChispaShareWheel({
   onShare: (destination: ChispaShareDestination) => void;
 }) {
   return (
-    <div className={"ps-chispa-share-wrap " + (open ? "ps-chispa-share-open" : "")}>
+    <div className={"ps-chispa-share-wrap translate-y-[50px] sm:translate-y-0 " + (open ? "ps-chispa-share-open" : "")}>
       <ChispaActionTooltip label="Compartir">
         <motion.button
           type="button"

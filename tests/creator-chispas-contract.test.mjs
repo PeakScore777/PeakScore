@@ -865,7 +865,7 @@ test("la vista previa de Chispas usa skeletons grises y un avatar vacío", () =>
 test("el editor móvil ocupa la pantalla y despliega nombres a la izquierda de iconos compactos", () => {
   const mobileEditor = read("../components/creator/CreatorChispaMobileEditor.tsx");
   assert.match(mobileEditor, /relative flex min-h-0 flex-1 flex-col overflow-hidden bg-black/);
-  assert.match(mobileEditor, /h-full w-full bg-black object-cover/);
+  assert.match(mobileEditor, /aspectRatio: String\(selectedAspect\)/);
   assert.match(mobileEditor, /const \[toolsExpanded, setToolsExpanded\] = useState\(false\)/);
   assert.match(mobileEditor, /aria-label=\{toolsExpanded \? "Ocultar nombres de herramientas" : "Mostrar nombres de herramientas"\}/);
   assert.match(mobileEditor, /ChevronDown/);

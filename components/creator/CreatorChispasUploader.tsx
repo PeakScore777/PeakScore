@@ -645,9 +645,7 @@ export default function CreatorChispasUploader({ onCreated, variant = "studio", 
 
                         <div aria-hidden="true" className="pointer-events-none absolute bottom-5 left-3 right-[58px] z-20 text-left">
                           <div className="mb-2.5 flex items-center gap-2.5">
-                            <span className="flex size-8 shrink-0 items-center justify-center rounded-full border border-white/35 bg-neutral-500/65 shadow-sm">
-                              <span className="size-4 rounded-full bg-neutral-300/80" />
-                            </span>
+                            <span aria-hidden="true" className="block size-8 shrink-0 rounded-full border border-white/35 bg-neutral-400/75 shadow-sm" />
                             <span className="min-w-0 flex-1 space-y-1.5">
                               <span className="block h-2.5 w-[76px] max-w-full animate-pulse rounded-full bg-neutral-200/75" />
                               <span className="block h-2 w-[54px] max-w-full animate-pulse rounded-full bg-neutral-400/70" />

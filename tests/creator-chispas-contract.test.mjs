@@ -696,7 +696,7 @@ test("Chispas conserva el canal de origen, oculta el launcher y organiza el repr
   assert.match(feedPage, /requestedReturnTo === "\/explorador"/);
   assert.match(feedPage, /encodeURIComponent\(returnTo\)/);
   assert.match(feed, /href=\{returnTo\}/);
-  assert.match(feed, /lg:grid-cols-\[minmax\(190px,250px\)_minmax\(0,1fr\)_84px\]/);
+  assert.match(feed, /sm:max-w-\[920px\].*lg:grid-cols-\[minmax\(0,250px\)_minmax\(0,495px\)_64px\] lg:gap-5/);
   assert.match(feed, /ChispaFollowAction/);
   assert.match(feed, /<UserPlus/);
   assert.match(feed, /<UserRoundCheck/);

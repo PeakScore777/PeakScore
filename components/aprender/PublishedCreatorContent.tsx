@@ -1867,7 +1867,7 @@ export default function PublishedCreatorContent({
                   showComments={content.content_type === "course"}
                   mobileOnlyComments
                   onCommentCountChange={setCommentCount}
-                  showSave={content.content_type === "course" && content.access_type === "free"}
+                  showSave={false}
                   onViewCount={setViewCount}
                   onLikesCount={setLikeCount}
                 />
@@ -1884,6 +1884,7 @@ export default function PublishedCreatorContent({
                   initialCount={commentCount}
                   theme="light"
                   showSorting
+                  showDesktopSortControl={false}
                   onCountChange={setCommentCount}
                 />
               </section>

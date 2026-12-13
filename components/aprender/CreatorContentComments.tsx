@@ -170,6 +170,11 @@ type CommunityProfileRow = {
   avatar_path: string | null;
 };
 
+type CommunityPublicProfileRow = {
+  id: string;
+  avatar_url: string | null;
+};
+
 type ProfileRow = {
   id: string;
   full_name: string | null;
@@ -425,6 +430,7 @@ export default function CreatorContentComments({
     const [
       { data: communityProfiles },
       { data: profileRows },
+      { data: publicProfileRows },
       { data: reactionRows },
     ] = await Promise.all([
       supabase
@@ -434,6 +440,10 @@ export default function CreatorContentComments({
       supabase
         .from("profiles")
         .select("id,full_name,avatar_url")
+        .in("id", accountIds),
+      supabase
+        .from("community_public_profiles")
+        .select("id,avatar_url")
         .in("id", accountIds),
       ids.length
         ? supabase.rpc("get_creator_content_comment_reaction_stats", { p_comment_ids: ids })
@@ -445,6 +455,9 @@ export default function CreatorContentComments({
     );
     const profileById = new Map(
       ((profileRows ?? []) as ProfileRow[]).map((profile) => [profile.id, profile]),
+    );
+    const publicProfileById = new Map(
+      ((publicProfileRows ?? []) as CommunityPublicProfileRow[]).map((profile) => [profile.id, profile]),
     );
     const avatarPaths = Array.from(new Set(
       Array.from(communityById.values())
@@ -477,8 +490,10 @@ export default function CreatorContentComments({
       const handle = community?.account_name?.trim().replace(/^@/, "");
       if (handle) nextHandles.set(id, handle);
 
+      const publicProfile = publicProfileById.get(id);
       const avatar = (community?.avatar_path ? signedAvatarByPath.get(community.avatar_path) : null)
         || profile?.avatar_url?.trim()
+        || publicProfile?.avatar_url?.trim()
         || "/avatars/default-user.png";
       nextAvatars.set(id, avatar);
     });
@@ -892,6 +907,10 @@ export default function CreatorContentComments({
         alt={"Foto de perfil de " + name}
         loading="lazy"
         decoding="async"
+        onError={(event) => {
+          event.currentTarget.onerror = null;
+          event.currentTarget.src = "/avatars/default-user.png";
+        }}
         className={size + " shrink-0 rounded-full border border-[#e4e4e4] bg-[#f2f2f2] object-cover"}
       />
     );

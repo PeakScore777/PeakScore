@@ -921,7 +921,8 @@ test("el perfil Creator presenta la descripción estilo YouTube y conserva las c
   assert.doesNotMatch(publicChannelStats, /inline-flex flex-nowrap items-baseline/);
 });
 
-test("el avatar del canal conserva su tamaño y queda más abajo en móvil sin alterar escritorio", () => {
-  assert.match(profile, /group\/avatar relative top-\[24px\][\s\S]*?sm:top-\[10px\] sm:size-\[192px\]/);
+test("el avatar del canal recupera su posición móvil anterior y conserva el tamaño de escritorio", () => {
+  assert.match(profile, /group\/avatar relative top-\[10px\] -mt-1 size-\[96px\][\s\S]*?sm:size-\[192px\]/);
+  assert.doesNotMatch(profile, /top-\[24px\]|sm:top-\[10px\]/);
   assert.match(profile, /size-\[96px\]/);
 });

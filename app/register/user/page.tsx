@@ -13,7 +13,6 @@ import {
   LoaderCircle,
   Lock,
   Mail,
-  ShieldCheck,
   User,
 } from "lucide-react";
 

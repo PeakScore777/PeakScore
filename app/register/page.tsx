@@ -604,10 +604,10 @@ export default function RegisterPage() {
     if (isProfessor) return PROFESSOR_NEEDS;
     if (isOther) {
       return [
-        ["prepare_icfes", "Prepararme para el ICFES", "Quiero explorar las herramientas de PeakScore."],
-        ["improve_learning", "Aprender de forma más efectiva", "Quiero estudiar con recursos interactivos."],
-        ["support_someone", "Acompañar a alguien en sus estudios", "Quiero conocer cómo funciona la plataforma."],
-        ["explore", "Solo estoy explorando", "Quiero conocer PeakScore."],
+        ["prepare_icfes", "Prepararme para el ICFES", ""],
+        ["improve_learning", "Aprender de forma más efectiva", ""],
+        ["support_someone", "Acompañar a alguien en sus estudios", ""],
+        ["explore", "Solo estoy explorando", ""],
       ] as const;
     }
     return STUDENT_NEEDS;
@@ -1405,7 +1405,7 @@ export default function RegisterPage() {
           {renderQuestion()}
         </div>
 
-        {step !== "persona" && step !== "referral" && step !== "name" && (
+        {step !== "persona" && step !== "referral" && step !== "name" && !(isOther && step === "need") && (
           <button
             type="button"
             onClick={goBack}

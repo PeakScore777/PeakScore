@@ -763,7 +763,11 @@ export default function ChispasFeed({
 
   useEffect(() => {
     const mediaQuery = window.matchMedia("(min-width: 1024px)");
-    const syncDesktopCommentsLayout = () => setDesktopCommentsLayout(mediaQuery.matches);
+    const syncDesktopCommentsLayout = () => {
+      const isDesktop = mediaQuery.matches;
+      setDesktopCommentsLayout(isDesktop);
+      if (!isDesktop) setDescriptionDetailsOpen(false);
+    };
     syncDesktopCommentsLayout();
     mediaQuery.addEventListener("change", syncDesktopCommentsLayout);
     return () => mediaQuery.removeEventListener("change", syncDesktopCommentsLayout);

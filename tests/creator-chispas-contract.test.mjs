@@ -426,11 +426,14 @@ test("el Me gusta de Chispas reproduce la animación Uiverse completa y conserva
   assert.match(globalCss, /\.ps-chispa-save-container input[\s\S]*?appearance: none;/);
   assert.match(globalCss, /ps-chispa-heart-checkbox:checked ~ \.ps-chispa-heart-svg-container \.ps-chispa-heart-filled/);
   assert.match(feed, /bg-transparent text-white transition sm:bg-black\/55 sm:backdrop-blur sm:hover:bg-black\/80/);
-  assert.match(feed, /expandedDescriptionIds/);
-  assert.match(feed, /descriptionIsLong = item\.description\.trim\(\)\.length > 100/);
-  assert.ok(feed.includes('line-clamp-2 whitespace-pre-wrap pr-14 text-[13px] leading-[1.4] text-white/95'));
-  assert.match(feed, /Ver más/);
-  assert.match(feed, /\bmenos\b/);
+  assert.doesNotMatch(feed, /expandedDescriptionIds|descriptionExpanded|descriptionIsLong|Ver más|\bmenos\b/);
+  assert.match(feed, /title="Ver descripción y detalles"/);
+  assert.match(feed, /aria-label="Detalles de la Chispa"/);
+  assert.match(feed, /setDescriptionDetailsOpen\(true\)/);
+  assert.match(feed, /formatSocialCount\(activeItem\.likes\)/);
+  assert.match(feed, /formatSocialCount\(activeItem\.views\)/);
+  assert.match(feed, /formatSocialCount\(activeItem\.commentCount\)/);
+  assert.match(feed, /activeItem\.description/);
   assert.match(globalCss, /\.ps-chispa-heart-filled[\s\S]*?fill: var\(--ps-chispa-heart-color\)/);
   assert.match(globalCss, /0% \{ transform: scale\(0\); \}/);
   assert.match(globalCss, /25% \{ transform: scale\(1\.2\); \}/);
@@ -876,4 +879,22 @@ test("el título y la descripción de Chispas en escritorio no invaden el reprod
   assert.ok(desktopGridStart >= 0 && desktopAsideClassIndex > desktopGridStart);
   assert.doesNotMatch(feed.slice(desktopGridStart, desktopAsideClassIndex), /lg:translate-x-\\[100px\\]|lg:translate-y-\\[4px\\]/);
   assert.doesNotMatch(feed, /lg:-translate-x-10|lg:-translate-x-\[370px\]/);
+});
+
+
+test("la descripción de Chispas se resume a una línea y abre un panel vertical con datos del video", () => {
+  assert.match(feed, /block w-full max-w-full truncate text-left text-xs leading-5 text-white\/70/);
+  assert.match(feed, /block w-full max-w-full truncate pr-12 text-left text-\[13px\]/);
+  assert.match(feed, /key="chispa-description-details-backdrop"/);
+  assert.match(feed, /lg:w-\[min\(34vw,460px\)\] lg:max-w-\[460px\]/);
+  assert.match(feed, /h-\[min\(78dvh,780px\)\]/);
+  assert.match(feed, /Detalles de la Chispa/);
+  assert.match(feed, /Información del video y su creador/);
+  assert.match(feed, /Me gusta/);
+  assert.match(feed, /Vistas/);
+  assert.match(feed, /Comentarios/);
+  assert.match(feed, /Descripción/);
+  assert.match(feed, /activeItem\.subject/);
+  assert.match(feed, /desktopSidePanelOpen/);
+  assert.match(feed, /setDescriptionDetailsOpen\(false\)/);
 });

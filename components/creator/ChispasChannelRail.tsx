@@ -56,11 +56,13 @@ function ChispaThumbnailCard({
             className="object-cover"
           />
         ) : (
-          <span className="absolute inset-0 bg-[radial-gradient(ellipse_at_50%_35%,#303030_0%,#171717_54%,#090909_100%)]" />
-          <span className="absolute inset-0 animate-pulse bg-[linear-gradient(115deg,transparent_18%,rgba(255,255,255,.045)_48%,transparent_76%)]" />
-          <span className="absolute inset-0 flex items-center justify-center text-white/35" aria-hidden="true">
-            <Play className="size-7 fill-white/20" />
-          </span>
+          <>
+            <span className="absolute inset-0 bg-[radial-gradient(ellipse_at_50%_35%,#303030_0%,#171717_54%,#090909_100%)]" />
+            <span className="absolute inset-0 animate-pulse bg-[linear-gradient(115deg,transparent_18%,rgba(255,255,255,.045)_48%,transparent_76%)]" />
+            <span className="absolute inset-0 flex items-center justify-center text-white/35" aria-hidden="true">
+              <Play className="size-7 fill-white/20" />
+            </span>
+          </>
         )}
         <span className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/5 to-transparent" />
         <span className="absolute inset-0 flex items-center justify-center opacity-0 transition-opacity duration-200 group-hover:opacity-100">

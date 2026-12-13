@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import Image from "next/image";
 import { supabase } from "@/lib/supabase/browser";
+import { formatSocialCount } from "@/lib/format-social-count";
 import CreatorContentActions from "@/components/aprender/CreatorContentActions";
 import CreatorContentComments from "@/components/aprender/CreatorContentComments";
 import { motion, useReducedMotion } from "framer-motion";
@@ -37,22 +38,26 @@ type AnimatedNumberProps = {
 function AnimatedNumber({ value, className = "" }: AnimatedNumberProps) {
   const reducedMotion = useReducedMotion();
   const safeValue = Number.isFinite(value) ? Math.max(0, Math.trunc(value)) : 0;
-  const formatted = safeValue.toLocaleString("es-CO");
+  const formatted = formatSocialCount(safeValue);
   const [frame, setFrame] = useState({
     previous: formatted,
     current: formatted,
+    previousValue: safeValue,
+    currentValue: safeValue,
     revision: 0,
   });
 
   useEffect(() => {
     setFrame((current) => current.current === formatted
-      ? current
+      ? current.currentValue === safeValue ? current : { ...current, currentValue: safeValue }
       : {
           previous: current.current,
           current: formatted,
+          previousValue: current.currentValue,
+          currentValue: safeValue,
           revision: current.revision + 1,
         });
-  }, [formatted]);
+  }, [formatted, safeValue]);
 
   if (reducedMotion) {
     return (
@@ -73,8 +78,7 @@ function AnimatedNumber({ value, className = "" }: AnimatedNumberProps) {
     .filter((character) => /\d/.test(character))
     .reverse()
     .map(Number);
-  const previousTotal = Number(frame.previous.replace(/\D/g, "")) || 0;
-  const direction: 1 | -1 = safeValue >= previousTotal ? 1 : -1;
+  const direction: 1 | -1 = safeValue >= frame.previousValue ? 1 : -1;
   const digitCount = characters.filter((character) => /\d/.test(character)).length;
   let digitPosition = digitCount - 1;
 
@@ -2000,7 +2004,7 @@ export default function PublishedCreatorContent({
                         <span className="block line-clamp-2 text-xs font-bold leading-5 text-[#202020] group-hover:text-black">{item.title}</span>
                         <span className="mt-1 block truncate text-[10px] text-[#777]">{item.creatorName}</span>
                         <span className="mt-1 block text-[10px] text-[#777]">
-                          <AnimatedNumber value={item.viewCount} /> vistas · {item.likeCount.toLocaleString("es-CO")} me gusta
+                          <AnimatedNumber value={item.viewCount} /> vistas · {formatSocialCount(item.likeCount)} me gusta
                         </span>
                       </span>
                     </Link>

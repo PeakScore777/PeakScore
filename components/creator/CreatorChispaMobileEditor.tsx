@@ -169,13 +169,26 @@ export default function CreatorChispaMobileEditor({ file, previewUrl, onBack, on
     const video = videoRef.current;
     const safe = Math.min(Math.max(value, trimStart), trimEnd || duration);
     setPlayhead(safe);
-    if (video && video.readyState >= HTMLMediaElement.HAVE_METADATA) video.currentTime = safe;
+    if (video && video.readyState >= HTMLMediaElement.HAVE_METADATA) {
+      video.pause();
+      setPaused(true);
+      video.currentTime = safe;
+    }
   }
 
   async function handleThumbnail() {
     const video = videoRef.current;
     if (!video) return;
     try {
+      if (video.seeking) {
+        await new Promise<void>((resolve) => {
+          const timeout = window.setTimeout(resolve, 1200);
+          video.addEventListener("seeked", () => {
+            window.clearTimeout(timeout);
+            resolve();
+          }, { once: true });
+        });
+      }
       const imageFile = await captureVideoFrame(video, filter, overlayText, textPosition);
       const nextUrl = URL.createObjectURL(imageFile);
       if (thumbnailUrl) URL.revokeObjectURL(thumbnailUrl);

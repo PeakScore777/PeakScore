@@ -470,8 +470,13 @@ test("Chispas usa controles accesibles y modernos y muestra comentarios en un pa
   assert.match(feed, /dragConstraints=\{\{ top: 0, bottom: 560 \}\}/);
   assert.match(feed, /h-\[min\(88dvh,1280px\)\]/);
   assert.match(feed, /h-\[min\(68dvh,840px\)\] sm:h-\[min\(84dvh,840px\)\]/);
-  assert.match(feed, /showSorting/);
+  assert.doesNotMatch(feed, /showSorting/);
   assert.match(feed, /pb-\[max\(12px,env\(safe-area-inset-bottom\)\)\]/);
+  assert.match(feed, /pt-0 sm:px-5 sm:pt-3/);
+  assert.match(comments, /creator-comments-panel-dark > \.mb-2 \{\s*display: none;/);
+  assert.match(comments, /creator-comments-panel-dark-chispa-feed \.ps-chispa-comments-list \{\s*margin-top: 0 !important;/);
+  assert.match(feed, /<h2 className="text-\[20px\] font-bold tracking-tight">Comentarios<\/h2>/);
+  assert.doesNotMatch(feed, /showSorting|Destacados|Más recientes/);
   assert.match(feed, /commentsExpanded \? "h-\[min\(88dvh,1280px\)\]"/);
   assert.match(comments, /theme\?: "light" \| "dark"/);
   assert.match(comments, /onCountChange\?: \(count: number\) => void/);

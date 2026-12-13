@@ -2101,13 +2101,12 @@ export default function ChispasFeed({
                   </button>
                 </div>
               </div>
-              <div className="ps-chispa-comments-viewport min-h-0 flex-1 overflow-hidden px-3 pb-[max(12px,env(safe-area-inset-bottom))] pt-3 sm:px-5">
+              <div className="ps-chispa-comments-viewport min-h-0 flex-1 overflow-hidden px-3 pb-[max(12px,env(safe-area-inset-bottom))] pt-0 sm:px-5 sm:pt-3">
                 <CreatorContentComments
                   contentId={activeItem.id}
                   creatorId={activeItem.ownerId}
                   initialCount={commentPanelCount}
                   theme="dark"
-                  showSorting
                   compactChispaMobileComposer
                   onCountChange={setCommentPanelCount}
                 />

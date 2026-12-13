@@ -676,7 +676,7 @@ export default function CreatorContentActions({
       <AnimatePresence>
         {showComments && commentsOpen && (
           <motion.div
-            className={"fixed inset-0 z-[120] flex items-end justify-center bg-black/55 backdrop-blur-[1px] sm:items-center sm:px-5 sm:py-6 " + (mobileOnlyComments ? "md:hidden" : "")}
+            className={"fixed inset-0 z-[12000] flex items-end justify-center bg-black/55 backdrop-blur-[1px] sm:items-center sm:px-5 sm:py-6 " + (mobileOnlyComments ? "md:hidden" : "")}
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
@@ -705,7 +705,7 @@ export default function CreatorContentActions({
                   else setCommentsOpen(false);
                 }
               }}
-              className={"flex w-full max-w-[760px] flex-col overflow-hidden rounded-t-[22px] border border-white/10 bg-[#101010] text-white shadow-[0_-12px_60px_rgba(0,0,0,.45)] transition-[height] duration-300 ease-out sm:rounded-[22px] " + (commentsExpanded ? "h-[min(86dvh,900px)] sm:h-[min(84dvh,780px)]" : "h-[min(68dvh,620px)] sm:h-[min(84dvh,780px)]")}
+              className={"flex w-full max-w-[760px] flex-col overflow-hidden rounded-t-[22px] border border-white/10 bg-[#101010] text-white shadow-[0_-12px_60px_rgba(0,0,0,.45)] transition-[height] duration-300 ease-out sm:rounded-[22px] " + (commentsExpanded ? "h-[min(88dvh,900px)] sm:h-[min(84dvh,780px)]" : "h-[min(72dvh,680px)] sm:h-[min(84dvh,780px)]")}
             >
               <div className="flex shrink-0 flex-col border-b border-white/10 px-5 pb-3">
                 <div
@@ -720,7 +720,7 @@ export default function CreatorContentActions({
                     }
                     if (event.key === "Escape") setCommentsOpen(false);
                   }}
-                  className="mx-auto mt-2.5 flex h-4 w-12 shrink-0 touch-none cursor-grab items-center justify-center rounded-full active:cursor-grabbing sm:hidden"
+                  className="mx-auto mt-1.5 flex h-7 w-20 shrink-0 touch-none cursor-grab items-center justify-center rounded-full active:cursor-grabbing sm:hidden"
                 >
                   <span className="pointer-events-none h-1 w-12 rounded-full bg-white/25" />
                 </div>

@@ -754,7 +754,7 @@ test("la auditoría humana es posterior a la publicación y está restringida a 
 
 
 test("Chispas llena el viewport móvil y mantiene un único botón Seguir en el carril de acciones", () => {
-  const leftAsideStart = feed.indexOf('className="hidden h-[70%] min-h-0 w-full min-w-0 max-w-[250px] flex-col justify-center gap-5 pr-2 lg:col-start-1 lg:flex lg:justify-self-end lg:translate-x-[70px] lg:translate-y-[200px]"');
+  const leftAsideStart = feed.indexOf('className="hidden h-[70%] min-h-0 w-full min-w-0 max-w-[250px] flex-col justify-center gap-5 pr-2 lg:col-start-1 lg:flex lg:justify-self-end lg:translate-x-[70px] lg:translate-y-[220px]"');
   const leftAsideEnd = feed.indexOf("</aside>", leftAsideStart);
   const mobileOverlayStart = feed.indexOf('className="absolute inset-x-4 z-10 lg:hidden"');
   const mobileOverlayEnd = feed.indexOf('                  <div className="absolute inset-x-0 bottom-0 z-20 h-[2px]', mobileOverlayStart);
@@ -769,12 +769,13 @@ test("Chispas llena el viewport móvil y mantiene un único botón Seguir en el 
   const rightAside = feed.slice(rightAsideStart, rightAsideEnd);
   assert.ok(leftAside.includes("max-w-[250px]"));
   assert.ok(leftAside.includes("[overflow-wrap:anywhere]"));
-  assert.match(leftAside, /lg:translate-x-\[70px\] lg:translate-y-\[200px\]/);
+  assert.match(leftAside, /lg:translate-x-\[70px\] lg:translate-y-\[220px\]/);
   assert.doesNotMatch(leftAside, /<ChispaFollowAction/);
   assert.doesNotMatch(mobileOverlay, /<ChispaFollowAction/);
   assert.match(rightAside, /absolute bottom-\[17%\] right-2/);
   assert.match(rightAside, /translate-y-\[90px\]/);
   assert.doesNotMatch(rightAside, /translate-y-\[50px\]/);
+  assert.match(rightAside, /lg:-translate-x-\[30px\]/);
   assert.match(rightAside, /sm:relative sm:bottom-auto sm:right-auto/);
   assert.ok(rightAside.indexOf("!item.isOwnContent") >= 0 && rightAside.indexOf("!item.isOwnContent") < rightAside.indexOf("<ChispaFollowAction") && rightAside.indexOf("<ChispaFollowAction") < rightAside.indexOf("<ChispaHeartLike"));
 });
@@ -883,7 +884,7 @@ test("el título y la descripción de Chispas en escritorio no invaden el reprod
   assert.match(desktopAside, /max-w-\[250px\]/);
   assert.match(desktopAside, /line-clamp-3 max-w-full break-words/);
   assert.match(desktopAside, /block w-full max-w-full truncate text-left text-xs leading-5 text-white\/70/);
-    assert.match(desktopAside, /lg:translate-x-\[70px\] lg:translate-y-\[200px\]/);
+    assert.match(desktopAside, /lg:translate-x-\[70px\] lg:translate-y-\[220px\]/);
   assert.match(feed, /sm:max-w-\[920px\]/);
   assert.match(feed, /lg:grid-cols-\[minmax\(0,250px\)_minmax\(0,495px\)_64px\] lg:gap-5/);
   const desktopGridStart = feed.indexOf('className="relative mx-auto grid h-full');

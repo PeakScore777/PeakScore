@@ -571,15 +571,7 @@ export default function CreatorChispaMobileEditor({ file, previewUrl, onBack, on
                 })}
               </div>
 
-              <label className="block text-[11px] font-semibold text-white/75">
-                Zoom · {cropZoom.toFixed(1)}×
-                <input type="range" min={1} max={2.5} step={0.05} value={cropZoom} onChange={(event) => setCropZoom(Number(event.target.value))} className="mt-2 w-full accent-white" />
-              </label>
-              <label className="block text-[10px] font-semibold text-white/65">
-                Línea de tiempo · {formatTime(playhead)} / {formatTime(duration)}
-                <input type="range" min={trimStart} max={Math.max(trimStart, trimEnd - 0.05)} step={0.05} value={Math.min(playhead, trimEnd)} onChange={(event) => seekPreview(Number(event.target.value))} className="mt-2 w-full accent-white" />
-              </label>
-              <p className="text-[10px] text-white/45">Arrastra el video dentro del marco para ajustar el encuadre.</p>
+
 
               <div className="grid grid-cols-[1fr_1fr_auto] items-center gap-3">
                 <label className="block min-w-0 text-[10px] font-semibold text-white/70">

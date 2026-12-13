@@ -748,7 +748,7 @@ export default function RegisterPage() {
                   className={large ? "h-24 w-24 shrink-0 object-contain" : "h-[72px] w-[72px] shrink-0 object-contain"}
                   aria-hidden="true"
                 />
-                <span className="text-[11px] font-semibold leading-4 text-white">{label}</span>
+                <span className="-mt-3 text-[11px] font-semibold leading-4 text-white">{label}</span>
               </button>
             ))}
           </div>

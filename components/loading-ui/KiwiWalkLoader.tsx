@@ -242,15 +242,6 @@ export function KiwiWalkLoader() {
           to { transform: translateY(-50px) translate(-100px); opacity: 0; }
         }
 
-        @media (prefers-reduced-motion: reduce) {
-          .ps-kiwi-head,
-          .ps-kiwi-bod,
-          .ps-kiwi-legr,
-          .ps-kiwi-legl,
-          .ps-kiwi-ground {
-            animation-duration: 2.5s;
-          }
-        }
       `}</style>
     </div>
   );

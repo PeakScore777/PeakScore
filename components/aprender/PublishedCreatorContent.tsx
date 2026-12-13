@@ -1808,11 +1808,13 @@ export default function PublishedCreatorContent({
                   @{content.creatorHandle.replace(/^@+/, "") || "usuario"}
                 </Link>
                 <span className="text-[#777]">·</span>
-                <span className="inline-flex w-max flex-none items-baseline whitespace-nowrap text-[#606060]">
-                  <AnimatedNumber value={likeCount} className="inline-flex w-max shrink-0 flex-none items-baseline whitespace-nowrap align-baseline" />{" "}Me gusta
+                <span className="inline-flex w-max flex-none items-baseline gap-1.5 whitespace-nowrap text-[#606060]">
+                  <AnimatedNumber value={likeCount} className="inline-flex w-max shrink-0 flex-none items-baseline whitespace-nowrap align-baseline" />
+                  <span>Me gusta</span>
                 </span>
-                <span className="inline-flex w-max flex-none items-baseline whitespace-nowrap text-[#606060]">
-                  <AnimatedNumber value={viewCount} className="inline-flex w-max shrink-0 flex-none items-baseline whitespace-nowrap align-baseline" />{" "}visualizaciones
+                <span className="inline-flex w-max flex-none items-baseline gap-1.5 whitespace-nowrap text-[#606060]">
+                  <AnimatedNumber value={viewCount} className="inline-flex w-max shrink-0 flex-none items-baseline whitespace-nowrap align-baseline" />
+                  <span>visualizaciones</span>
                 </span>
               </div>
               {content.description.trim() && (

@@ -422,7 +422,7 @@ test("el Me gusta de Chispas reproduce la animación Uiverse completa y conserva
   assert.match(feed, /aria-label="Salir de Chispas y volver"/);
   assert.match(feed, /href=\{returnTo\}/);
   assert.match(feed, /<ArrowLeft className="size-\[21px\]"/);
-  assert.match(feed, /bottom-\[17%\] right-2 z-30[\s\S]*?translate-y-\[40px\]/);
+  assert.match(feed, /bottom-\[17%\] right-2 z-30[\s\S]*?translate-y-\[90px\]/);
   assert.match(feed, /size=\{28\}/);
   assert.doesNotMatch(feed, /<style jsx global>/);
   assert.match(globalCss, /\.ps-chispa-heart-outline,[\s\S]*?top: 0;[\s\S]*?margin: auto;/);
@@ -728,6 +728,8 @@ test("Chispas llena el viewport móvil y mantiene un único botón Seguir en el 
   assert.doesNotMatch(leftAside, /<ChispaFollowAction/);
   assert.doesNotMatch(mobileOverlay, /<ChispaFollowAction/);
   assert.match(rightAside, /absolute bottom-\[17%\] right-2/);
+  assert.match(rightAside, /translate-y-\[90px\]/);
+  assert.doesNotMatch(rightAside, /translate-y-\[50px\]/);
   assert.match(rightAside, /sm:relative sm:bottom-auto sm:right-auto/);
   assert.ok(rightAside.indexOf("!item.isOwnContent") >= 0 && rightAside.indexOf("!item.isOwnContent") < rightAside.indexOf("<ChispaFollowAction") && rightAside.indexOf("<ChispaFollowAction") < rightAside.indexOf("<ChispaHeartLike"));
 });

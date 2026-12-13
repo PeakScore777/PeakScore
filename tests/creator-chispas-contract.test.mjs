@@ -475,7 +475,7 @@ test("Chispas usa controles accesibles y modernos y muestra comentarios en un pa
   assert.match(feed, /lg:col-start-2 lg:-translate-x-10/);
   assert.match(feed, /lg:col-start-3 lg:-translate-x-\[370px\]/);
   assert.match(feed, /duration: 0\.42, ease: \[0\.22, 1, 0\.36, 1\]/);
-  assert.match(feed, /style=\{desktopCommentsLayout \? \{ translate: "0 20px" \} : undefined\}/);
+  assert.match(feed, /style=\{desktopCommentsLayout \? \{ translate: "0 30px" \} : undefined\}/);
   assert.match(feed, /border-b border-white\/10 px-5 pb-3 lg:border-b-0/);
   assert.match(feed, /sm:px-5 sm:pt-3 lg:pt-0/);
   assert.match(comments, /@media \(min-width: 1024px\)[\s\S]*?margin-top: 0 !important;/);

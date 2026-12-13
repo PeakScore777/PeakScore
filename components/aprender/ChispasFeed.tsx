@@ -2078,7 +2078,7 @@ export default function ChispasFeed({
               transition={desktopCommentsLayout
                 ? { duration: 0.42, ease: [0.22, 1, 0.36, 1] }
                 : { type: "spring", stiffness: 330, damping: 34 }}
-              style={desktopCommentsLayout ? { translate: "0 20px" } : undefined}
+              style={desktopCommentsLayout ? { translate: "0 30px" } : undefined}
               drag={desktopCommentsLayout ? false : "y"}
               dragControls={commentsDragControls}
               dragListener={false}

@@ -83,6 +83,8 @@ type Props = {
   showSave?: boolean;
   onViewCount?: (count: number) => void;
   onLikesCount?: (count: number) => void;
+  onCommentCountChange?: (count: number) => void;
+  mobileOnlyComments?: boolean;
 };
 
 export default function CreatorContentActions({
@@ -102,6 +104,8 @@ export default function CreatorContentActions({
   showSave = true,
   onViewCount,
   onLikesCount,
+  onCommentCountChange,
+  mobileOnlyComments = false,
 }: Props) {
   const [likes, setLikes] = useState(initialLikes);
   const [dislikes, setDislikes] = useState(initialDislikes);
@@ -635,7 +639,7 @@ export default function CreatorContentActions({
         <button
           type="button"
           onClick={openComments}
-          className="mt-4 flex w-full flex-col gap-3 rounded-[16px] bg-[#262626] px-4 py-3.5 text-left text-white transition-colors hover:bg-[#303030]"
+          className={"mt-4 flex w-full flex-col gap-3 rounded-[16px] bg-[#262626] px-4 py-3.5 text-left text-white transition-colors hover:bg-[#303030] " + (mobileOnlyComments ? "md:hidden" : "")}
           aria-label="Abrir comentarios del vídeo"
         >
           <span className="flex items-center gap-2 text-sm font-bold">
@@ -672,7 +676,7 @@ export default function CreatorContentActions({
       <AnimatePresence>
         {showComments && commentsOpen && (
           <motion.div
-            className="fixed inset-0 z-[120] flex items-end justify-center bg-black/55 backdrop-blur-[1px] sm:items-center sm:px-5 sm:py-6"
+            className={"fixed inset-0 z-[120] flex items-end justify-center bg-black/55 backdrop-blur-[1px] sm:items-center sm:px-5 sm:py-6 " + (mobileOnlyComments ? "md:hidden" : "")}
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
@@ -742,7 +746,10 @@ export default function CreatorContentActions({
                   initialCount={commentCount}
                   theme="dark"
                   compactChispaMobileComposer
-                  onCountChange={setCommentCount}
+                  onCountChange={(count) => {
+                    setCommentCount(count);
+                    onCommentCountChange?.(count);
+                  }}
                 />
               </div>
             </motion.section>

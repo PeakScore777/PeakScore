@@ -108,7 +108,7 @@ test("los flujos de carga de cursos y Chispas usan el progreso premium", () => {
   assert.match(courseWizard, /tone="violet"/);
 });
 
-test("los botones de Chispas, material y curso son compactos, uniformes y usan un más discreto", () => {
+test("los botones de Chispas y curso son compactos, uniformes y usan un más discreto", () => {
   assert.match(uploader, /<Plus className="size-5 shrink-0" strokeWidth=\{2\.4\}/);
   assert.match(channelContentManager, /<Plus className="size-5 shrink-0" strokeWidth=\{2\.4\}/);
   assert.match(studio, /<Plus className="size-5 shrink-0" strokeWidth=\{2\.4\}/);
@@ -116,8 +116,8 @@ test("los botones de Chispas, material y curso son compactos, uniformes y usan u
   assert.doesNotMatch(channelContentManager, /video-icon\.webp/);
   assert.doesNotMatch(studio, /video-icon\.webp/);
   assert.match(uploader, /h-11 items-center gap-1/);
-  assert.match(channelContentManager, /h-11 items-center gap-1 rounded-full border border-\[#414743\]/);
   assert.match(channelContentManager, /h-11 items-center gap-1 rounded-full border border-\[#7145a5\]/);
+  assert.doesNotMatch(channelContentManager, /Subir material/);
   assert.match(studio, /h-11 items-center gap-1/);
   assert.match(uploader, /<Upload className="size-4"\/>/);
   assert.match(uploader, /bg-\[#176b38\]/);
@@ -126,7 +126,6 @@ test("los botones de Chispas, material y curso son compactos, uniformes y usan u
   assert.match(uploader, /border border-white\/10 bg-\[#141414\] px-3\.5 py-2\.5/);
   assert.doesNotMatch(uploader, /bg-red-500\/10/);
 });
-
 test("Creator mantiene los botones de Chispas y curso con su signo más y colores de marca", () => {
   assert.match(uploader, /<Plus className="size-5 shrink-0"/);
   assert.match(channelContentManager, /<Plus className="size-5 shrink-0"/);
@@ -739,7 +738,7 @@ test("la auditoría humana es posterior a la publicación y está restringida a 
 
 
 test("Chispas llena el viewport móvil y mantiene un único botón Seguir en el carril de acciones", () => {
-  const leftAsideStart = feed.indexOf('<aside className="hidden h-[70%]');
+  const leftAsideStart = feed.indexOf('className="hidden h-[70%] min-h-0 flex-col justify-center gap-5 pr-2 lg:col-start-1 lg:flex lg:translate-x-[279px] lg:translate-y-[232px]"');
   const leftAsideEnd = feed.indexOf("</aside>", leftAsideStart);
   const mobileOverlayStart = feed.indexOf('<div className="absolute inset-x-4 bottom-5 z-10 lg:hidden">');
   const mobileOverlayEnd = feed.indexOf('                  <div className="absolute inset-x-0 bottom-0 z-20 h-[2px]', mobileOverlayStart);

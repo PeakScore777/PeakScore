@@ -101,7 +101,7 @@ test("la cabecera del canal muestra pictogramas negros con borde blanco y cuatro
   assert.match(publicChannelStats, /RollingStatNumber value=\{stats\.views\}/);
   assert.doesNotMatch(publicChannelStats, /<span aria-hidden="true">·<\/span>/);
   assert.doesNotMatch(publicChannelStats, /<Users|<ThumbsUp|<Clapperboard|<Eye/);
-  assert.match(profile, /sm:left-\[200px\]/);
+  assert.doesNotMatch(profile, /sm:left-\[200px\]/);
   assert.match(profile, /relative mt-1 min-h-\[36px\] max-w-\[850px\]/);
   assert.match(profile, /<div className="max-w-\[190px\]">/);
 });

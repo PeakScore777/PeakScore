@@ -920,3 +920,8 @@ test("el perfil Creator presenta la descripción estilo YouTube y conserva las c
   assert.match(publicChannelStats, /inline-flex h-\[1em\] flex-nowrap items-center whitespace-nowrap leading-none tabular-nums/);
   assert.doesNotMatch(publicChannelStats, /inline-flex flex-nowrap items-baseline/);
 });
+
+test("el avatar del canal conserva su tamaño y queda más abajo en móvil sin alterar escritorio", () => {
+  assert.match(profile, /group\/avatar relative top-\[24px\][\s\S]*?sm:top-\[10px\] sm:size-\[192px\]/);
+  assert.match(profile, /size-\[96px\]/);
+});

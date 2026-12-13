@@ -8,6 +8,7 @@ import { supabase } from "@/lib/supabase/browser";
 import { ModularCubeLoader } from "@/components/loading-ui/modular-cube-loader";
 import CreatorContentActions from "@/components/aprender/CreatorContentActions";
 import ChispasChannelRail from "@/components/creator/ChispasChannelRail";
+import { formatSocialCount } from "@/lib/format-social-count";
 
 export default function LearningCatalog() {
   return (
@@ -223,14 +224,6 @@ async function attachExplorerCardMetadata(cards: ExplorerCardItem[]): Promise<Ex
       isOwnContent: Boolean(viewerId && viewerId === item.owner_id),
     };
   });
-}
-
-function formatExplorerViewCount(value: number) {
-  const count = Math.max(0, Math.trunc(Number.isFinite(value) ? value : 0));
-  return new Intl.NumberFormat("es-CO", {
-    notation: count >= 1000 ? "compact" : "standard",
-    maximumFractionDigits: 1,
-  }).format(count);
 }
 
 function formatExplorerRelativeDate(value: string | null) {
@@ -839,7 +832,7 @@ export function LearningExplorerSection() {
                     </span>
                     <span className="mt-1 flex min-w-0 items-center gap-1 text-[11px] text-white/55">
                       <Play className="size-3 shrink-0" fill="currentColor" strokeWidth={0}/>
-                      <span className="truncate">{formatExplorerViewCount(item.viewCount)}</span>
+                      <span className="truncate">{formatSocialCount(item.viewCount)}</span>
                       <span aria-hidden="true">·</span>
                       <span className="shrink-0">{formatExplorerRelativeDate(item.published_at)}</span>
                     </span>

@@ -718,6 +718,7 @@ export default function ChispasFeed({
   const [muted, setMuted] = useState(true);
   const [paused, setPaused] = useState(false);
   const [commentsOpen, setCommentsOpen] = useState(false);
+  const [descriptionDetailsOpen, setDescriptionDetailsOpen] = useState(false);
   const [desktopCommentsLayout, setDesktopCommentsLayout] = useState(false);
   const [commentPanelCount, setCommentPanelCount] = useState(0);
   const [commentsExpanded, setCommentsExpanded] = useState(false);
@@ -728,7 +729,6 @@ export default function ChispasFeed({
   const [manualCopyUrl, setManualCopyUrl] = useState<string | null>(null);
   const manualCopyInputRef = useRef<HTMLInputElement>(null);
   const [shareOpenId, setShareOpenId] = useState<string | null>(null);
-  const [expandedDescriptionIds, setExpandedDescriptionIds] = useState<Set<string>>(() => new Set());
   const [commentAnimationKey, setCommentAnimationKey] = useState(0);
   const [followBusyId, setFollowBusyId] = useState<string | null>(null);
   const [followBurstId, setFollowBurstId] = useState<string | null>(null);
@@ -769,7 +769,7 @@ export default function ChispasFeed({
   }, []);
 
   useEffect(() => {
-    if (!commentsOpen) return;
+    if (!commentsOpen && !descriptionDetailsOpen) return;
 
     const viewport = viewportRef.current;
     const previousViewportOverflowY = viewport?.style.overflowY ?? "";
@@ -785,7 +785,7 @@ export default function ChispasFeed({
       document.body.style.overflow = previousBodyOverflow;
       document.body.style.overscrollBehavior = previousBodyOverscroll;
     };
-  }, [commentsOpen]);
+  }, [commentsOpen, descriptionDetailsOpen]);
   const activeIndexRef = useRef(0);
   const actionQueueRef = useRef<Map<string, Promise<void>>>(new Map());
   const viewSessionByIdRef = useRef<Map<string, string>>(new Map());
@@ -824,6 +824,8 @@ export default function ChispasFeed({
 
   const activeItem = orderedItems[activeIndex] ?? orderedItems[0];
   const desktopCommentsOpen = commentsOpen && desktopCommentsLayout;
+  const desktopDescriptionDetailsOpen = descriptionDetailsOpen && desktopCommentsLayout;
+  const desktopSidePanelOpen = desktopCommentsOpen || desktopDescriptionDetailsOpen;
   const activeContentId = activeItem?.id ?? null;
 
   useEffect(() => {
@@ -1301,6 +1303,7 @@ export default function ChispasFeed({
         setActiveIndex(index);
         setPaused(false);
         setCommentsOpen(false);
+        setDescriptionDetailsOpen(false);
         setShareOpenId(null);
         setMobileShareItemId(null);
         setError("");
@@ -1329,6 +1332,10 @@ export default function ChispasFeed({
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
+      if (descriptionDetailsOpen) {
+        if (event.key === "Escape") setDescriptionDetailsOpen(false);
+        return;
+      }
       if (commentsOpen) {
         if (event.key === "Escape") setCommentsOpen(false);
         return;
@@ -1356,7 +1363,7 @@ export default function ChispasFeed({
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [commentsOpen, goTo, mobileShareItemId, shareOpenId]);
+  }, [commentsOpen, descriptionDetailsOpen, goTo, mobileShareItemId, shareOpenId]);
 
   const updateReaction = async (item: ChispaFeedItem) => {
     const previous = engagementRef.current.get(item.id) ?? { likes: item.likes, reaction: item.reaction };
@@ -1807,23 +1814,21 @@ export default function ChispasFeed({
           const commentCount = Math.max(0, Number.isFinite(Number(item.commentCount)) ? Math.trunc(Number(item.commentCount)) : 0);
           const saved = savedIds.has(item.id);
           const following = followingIds.has(item.ownerId);
-          const descriptionExpanded = expandedDescriptionIds.has(item.id);
-          const descriptionIsLong = item.description.trim().length > 100;
           return (
             <section key={item.id} data-chispa-index={index} className="relative flex h-[calc(100svh-76px)] min-h-[500px] snap-start snap-always items-center justify-center overflow-hidden px-0 py-0 sm:px-5 sm:py-3">
               <div
                 className="relative mx-auto grid h-full w-full max-w-none grid-cols-1 items-center gap-0 sm:max-h-[880px] sm:max-w-[920px] sm:grid-cols-[minmax(0,1fr)_54px] sm:gap-2 lg:grid-cols-[minmax(0,250px)_minmax(0,495px)_64px] lg:gap-5"
                 style={{
-                  transform: desktopCommentsOpen ? "translate3d(clamp(-360px, -20vw, -234px), 0, 0)" : "translate3d(0, 0, 0)",
+                  transform: desktopSidePanelOpen ? "translate3d(clamp(-420px, -24vw, -280px), 0, 0)" : "translate3d(0, 0, 0)",
                   transition: "transform 420ms cubic-bezier(0.22, 1, 0.36, 1)",
-                  willChange: desktopCommentsOpen ? "transform" : "auto",
+                  willChange: desktopSidePanelOpen ? "transform" : "auto",
                 }}
               >
                 <aside
                   className="hidden h-[70%] min-h-0 w-full min-w-0 max-w-[250px] flex-col justify-center gap-5 pr-2 lg:col-start-1 lg:flex lg:justify-self-end lg:translate-x-[70px] lg:translate-y-[200px]"
                   style={{
-                    opacity: desktopCommentsOpen ? 0 : 1,
-                    pointerEvents: desktopCommentsOpen ? "none" : undefined,
+                    opacity: desktopSidePanelOpen ? 0 : 1,
+                    pointerEvents: desktopSidePanelOpen ? "none" : undefined,
                     transition: "opacity 220ms ease",
                   }}
                 >
@@ -1837,9 +1842,18 @@ export default function ChispasFeed({
                     </Link>
                     <h2 className="line-clamp-3 max-w-full break-words text-base font-black leading-6 text-white [overflow-wrap:anywhere]">{item.title}</h2>
                     {item.description.trim() && (
-                      <p className="max-h-[34vh] max-w-full overflow-y-auto break-words whitespace-pre-wrap text-xs leading-5 text-white/75 [overflow-wrap:anywhere] [scrollbar-width:thin]">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setCommentsOpen(false);
+                          setDescriptionDetailsOpen(true);
+                        }}
+                        aria-label="Ver descripción completa y detalles de la Chispa"
+                        title="Ver descripción y detalles"
+                        className="block w-full max-w-full truncate text-left text-xs leading-5 text-white/70 transition-colors hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/50"
+                      >
                         {item.description}
-                      </p>
+                      </button>
                     )}
                   </div>
                 </aside>
@@ -1884,52 +1898,21 @@ export default function ChispasFeed({
                       </Link>
                     </div>
                     <h2 className="mt-3 line-clamp-2 text-sm font-black leading-5 text-white sm:text-base">{item.title}</h2>
-                    <div className="mt-1 max-w-full pr-12 text-[13px] leading-[1.4] text-white/95">
-                      {descriptionExpanded ? (
-                        <div className="max-h-[56dvh] overflow-y-auto overscroll-contain whitespace-pre-wrap pr-1 [scrollbar-width:none]">
-                          {item.description}
-                          {descriptionIsLong && (
-                            <button
-                              type="button"
-                              onClick={(event) => {
-                                event.stopPropagation();
-                                setExpandedDescriptionIds((current) => {
-                                  const next = new Set(current);
-                                  next.delete(item.id);
-                                  return next;
-                                });
-                              }}
-                              className="ml-2 inline font-bold text-white"
-                              aria-expanded="true"
-                            >
-                              menos
-                            </button>
-                          )}
-                        </div>
-                      ) : (
-                        <div className="relative">
-                          <p className="line-clamp-2 whitespace-pre-wrap pr-14 text-[13px] leading-[1.4] text-white/95">
-                            {item.description}
-                          </p>
-                          {descriptionIsLong && (
-                            <button
-                              type="button"
-                              onClick={(event) => {
-                                event.stopPropagation();
-                                setExpandedDescriptionIds((current) => {
-                                  const next = new Set(current);
-                                  next.add(item.id);
-                                  return next;
-                                });
-                              }}
-                              className="absolute bottom-0 right-0 z-10 bg-gradient-to-l from-black/85 via-black/65 to-transparent pl-4 font-bold text-white"
-                              aria-expanded="false"
-                            >
-                              Ver más
-                            </button>
-                          )}
-                        </div>
-                      )}
+                    {item.description.trim() && (
+                      <button
+                        type="button"
+                        onClick={(event) => {
+                          event.stopPropagation();
+                          setCommentsOpen(false);
+                          setDescriptionDetailsOpen(true);
+                        }}
+                        aria-label="Ver descripción completa y detalles de la Chispa"
+                        title="Ver descripción y detalles"
+                        className="mt-1 block w-full max-w-full truncate pr-12 text-left text-[13px] leading-[1.4] text-white/95"
+                      >
+                        {item.description}
+                      </button>
+                    )}
                     </div>
                   </div>
                   <div className="absolute inset-x-0 bottom-0 z-20 h-[2px] bg-white/20">
@@ -2063,6 +2046,98 @@ export default function ChispasFeed({
           </section>
         </div>
       )}
+
+      <AnimatePresence>
+        {descriptionDetailsOpen && activeItem && (
+          <motion.div
+            key="chispa-description-details-backdrop"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.18 }}
+            className="fixed inset-0 z-[11990] flex items-end justify-center overflow-hidden overscroll-contain bg-black/60 backdrop-blur-[1px] sm:items-center sm:px-5 sm:py-6 lg:items-center lg:justify-end lg:bg-transparent lg:px-[clamp(24px,4vw,72px)] lg:py-6"
+            onMouseDown={(event) => {
+              if (event.target === event.currentTarget) setDescriptionDetailsOpen(false);
+            }}
+          >
+            <motion.section
+              role="dialog"
+              aria-modal="true"
+              aria-label="Detalles de la Chispa"
+              initial={desktopCommentsLayout ? { x: "100%", opacity: 1 } : { y: "100%", opacity: 0.96 }}
+              animate={desktopCommentsLayout ? { x: 0, opacity: 1 } : { y: 0, opacity: 1 }}
+              exit={desktopCommentsLayout ? { x: "100%", opacity: 1 } : { y: "100%", opacity: 0.96 }}
+              transition={desktopCommentsLayout
+                ? { duration: 0.42, ease: [0.22, 1, 0.36, 1] }
+                : { type: "spring", stiffness: 330, damping: 34 }}
+              className="flex h-[min(78dvh,780px)] w-full max-w-[760px] flex-col overflow-hidden rounded-t-[22px] border border-white/10 bg-[#202020] text-white shadow-[0_-12px_60px_rgba(0,0,0,.45)] sm:h-[min(84dvh,840px)] sm:rounded-[22px] lg:h-[min(880px,calc(100svh-64px))] lg:w-[min(34vw,460px)] lg:max-w-[460px] lg:rounded-[22px] lg:border-white/10 lg:shadow-[0_20px_80px_rgba(0,0,0,.5)]"
+            >
+              <div className="flex shrink-0 items-start justify-between gap-4 border-b border-white/10 px-5 py-4">
+                <div className="min-w-0">
+                  <h2 className="text-[19px] font-black tracking-tight">Detalles de la Chispa</h2>
+                  <p className="mt-1 text-xs text-white/50">Información del video y su creador</p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setDescriptionDetailsOpen(false)}
+                  aria-label="Cerrar detalles"
+                  className="inline-flex size-9 shrink-0 items-center justify-center rounded-full text-white/65 transition hover:bg-white/10 hover:text-white"
+                >
+                  <X className="size-5" />
+                </button>
+              </div>
+
+              <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 py-5 [scrollbar-width:thin] [scrollbar-color:#555_transparent]">
+                <Link
+                  href={"/canal/" + encodeURIComponent(activeItem.ownerId)}
+                  className="flex min-w-0 items-center gap-3 rounded-xl outline-none transition-opacity hover:opacity-80 focus-visible:ring-2 focus-visible:ring-white/50"
+                >
+                  <Image src={activeItem.avatarUrl} alt="" width={48} height={48} unoptimized className="size-12 shrink-0 rounded-full border border-white/15 object-cover" />
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-sm font-extrabold text-white">{activeItem.creatorName}</span>
+                    <span className="mt-1 block truncate text-xs text-white/55">{activeItem.creatorHandle ? "@" + activeItem.creatorHandle : "Profesor PeakScore"}</span>
+                  </span>
+                </Link>
+
+                <div className="mt-6 grid grid-cols-3 gap-3 rounded-xl bg-black/20 px-3 py-4 text-center">
+                  <div className="min-w-0">
+                    <p className="truncate text-xl font-black tabular-nums">{formatSocialCount(activeItem.likes)}</p>
+                    <p className="mt-1 text-[11px] font-medium text-white/55">Me gusta</p>
+                  </div>
+                  <div className="min-w-0">
+                    <p className="truncate text-xl font-black tabular-nums">{formatSocialCount(activeItem.views)}</p>
+                    <p className="mt-1 text-[11px] font-medium text-white/55">Vistas</p>
+                  </div>
+                  <div className="min-w-0">
+                    <p className="truncate text-xl font-black tabular-nums">{formatSocialCount(activeItem.commentCount)}</p>
+                    <p className="mt-1 text-[11px] font-medium text-white/55">Comentarios</p>
+                  </div>
+                </div>
+
+                {activeItem.subject?.trim() && (
+                  <div className="mt-5">
+                    <span className="rounded-full border border-white/10 bg-white/[.06] px-3 py-1.5 text-[11px] font-semibold text-white/75">
+                      {activeItem.subject}
+                    </span>
+                  </div>
+                )}
+
+                <div className="mt-6 border-t border-white/10 pt-5">
+                  <h3 className="text-lg font-black leading-6 break-words [overflow-wrap:anywhere]">{activeItem.title}</h3>
+                  <h4 className="mt-5 text-sm font-bold text-white">Descripción</h4>
+                  {activeItem.description.trim() ? (
+                    <p className="mt-2 whitespace-pre-wrap break-words text-[13px] leading-6 text-white/75 [overflow-wrap:anywhere]">
+                      {activeItem.description}
+                    </p>
+                  ) : (
+                    <p className="mt-2 text-[13px] text-white/45">Este video no tiene descripción.</p>
+                  )}
+                </div>
+              </div>
+            </motion.section>
+          </motion.div>
+        )}
+      </AnimatePresence>
 
       <AnimatePresence>
         {commentsOpen && activeItem && (

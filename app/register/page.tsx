@@ -96,12 +96,6 @@ const EMPTY_ONBOARDING: SignupOnboarding = {
   careerOrArea: "",
 };
 
-const ALL_STEP_IDS: StepId[] = [
-  "persona", "referral", "name", "need", "examDate", "dailyTime", "timeTip",
-  "targetScore", "targetPreview", "concern", "goal", "educationLevel", "grade",
-  "experience", "mathConfidence", "areaFocus", "career", "building", "summary",
-];
-
 function getStepOrder(persona: Persona | ""): StepId[] {
   const common: StepId[] = ["persona", "referral", "name", "need"];
 

@@ -342,6 +342,20 @@ export default function RegisterPage() {
   const activeSteps = useMemo(() => getStepOrder(answers.persona), [answers.persona]);
 
   useEffect(() => {
+    const html = document.documentElement;
+    const body = document.body;
+    const previousHtmlOverflow = html.style.overflow;
+    const previousBodyOverflow = body.style.overflow;
+    html.style.overflow = "hidden";
+    body.style.overflow = "hidden";
+
+    return () => {
+      html.style.overflow = previousHtmlOverflow;
+      body.style.overflow = previousBodyOverflow;
+    };
+  }, []);
+
+  useEffect(() => {
     const frame = window.requestAnimationFrame(() => {
       const startsFresh = new URLSearchParams(window.location.search).get("fresh") === "1";
 
@@ -1343,7 +1357,7 @@ export default function RegisterPage() {
 
   return (
     <main className="h-[calc(100svh-76px)] overflow-hidden bg-[#0b0b0c] px-4 py-0 text-white sm:px-6">
-      <div className="relative -top-[60px] mx-auto flex h-full min-h-0 w-full max-w-[626px] flex-col justify-center">
+      <div className="relative -top-[20px] mx-auto flex h-full min-h-0 w-full max-w-[626px] flex-col justify-center">
         <section
           className="relative isolate min-h-[170px] overflow-hidden rounded-[28px] px-6 pb-5 pt-4 shadow-[0_18px_50px_rgba(0,0,0,.18)] sm:min-h-[195px] sm:rounded-[30px] sm:px-9 sm:pb-6 sm:pt-5"
           style={{ backgroundColor: accent }}

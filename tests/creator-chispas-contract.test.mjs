@@ -457,7 +457,7 @@ test("Chispas usa controles accesibles y modernos y muestra comentarios en un pa
   const commentsHeaderStart = feed.indexOf('<h2 className="text-[20px] font-bold tracking-tight">Comentarios</h2>');
   const commentsHeaderEnd = feed.indexOf("</div>", commentsHeaderStart);
   const commentsHeader = feed.slice(commentsHeaderStart, commentsHeaderEnd);
-  assert.match(commentsHeader, /Math\.max\(0, Number\.isFinite\(Number\(commentPanelCount\)\) \? Math\.trunc\(Number\(commentPanelCount\)\) : 0\)\.toLocaleString\("es-CO"\)/);
+  assert.ok(commentsHeader.includes("{formatSocialCount(commentPanelCount)}"));
   assert.doesNotMatch(commentsHeader, /AnimatedNumber/);
   assert.match(feed, /max-w-\[760px\]/);
   assert.match(feed, /desktopCommentsLayout/);
@@ -465,10 +465,10 @@ test("Chispas usa controles accesibles y modernos y muestra comentarios en un pa
   assert.match(feed, /lg:pointer-events-none lg:items-center lg:justify-end lg:bg-transparent lg:backdrop-blur-0/);
   assert.match(feed, /lg:pr-\[clamp\(32px,8vw,120px\)\]/);
   assert.match(feed, /lg:h-\[min\(880px,calc\(100svh-100px\)\)\] lg:max-h-\[880px\] lg:w-\[min\(40vw,600px\)\] lg:max-w-\[600px\]/);
-  assert.match(feed, /transform: desktopCommentsOpen \? "translate3d\(clamp\(-360px, -20vw, -234px\), 0, 0\)" : "translate3d\(0, 0, 0\)"/);
+  assert.match(feed, /transform: desktopSidePanelOpen \? "translate3d\(clamp\(-420px, -24vw, -280px\), 0, 0\)" : "translate3d\(0, 0, 0\)"/);
   assert.match(feed, /transition: "transform 420ms cubic-bezier\(0\.22, 1, 0\.36, 1\)"/);
   assert.doesNotMatch(feed, /width: desktopCommentsOpen/);
-  assert.match(feed, /opacity: desktopCommentsOpen \? 0 : 1/);
+  assert.match(feed, /opacity: desktopSidePanelOpen \? 0 : 1/);
   assert.match(feed, /sm:max-w-\[920px\].*lg:grid-cols-\[minmax\(0,250px\)_minmax\(0,495px\)_64px\] lg:gap-5/);
   assert.match(feed, /lg:col-start-2/);
   assert.match(feed, /lg:col-start-3/);
@@ -565,7 +565,7 @@ test("la reacción visual reproduce la animación original de Uiverse al cambiar
 test("el contador de likes es instantáneo y nunca oculta el cero", () => {
   assert.match(feed, /count=\{likeCount\}/);
   assert.match(feed, /count: number/);
-  assert.ok(feed.includes('aria-live="polite">{Math.max(0, Number.isFinite(count) ? Math.trunc(count) : 0)'));
+  assert.ok(feed.includes('aria-live="polite">{formatSocialCount(count)}'));
   assert.match(globalCss, /animation: ps-chispa-heart-filled 1s/);
   assert.doesNotMatch(feed, /count=\{<AnimatedNumber value=\{likeCount\}/);
 });
@@ -742,7 +742,7 @@ test("la auditoría humana es posterior a la publicación y está restringida a 
 
 
 test("Chispas llena el viewport móvil y mantiene un único botón Seguir en el carril de acciones", () => {
-  const leftAsideStart = feed.indexOf('className="hidden h-[70%] min-h-0 w-full min-w-0 max-w-[250px] flex-col justify-center gap-5 pr-2 lg:col-start-1 lg:flex lg:justify-self-end"');
+  const leftAsideStart = feed.indexOf('className="hidden h-[70%] min-h-0 w-full min-w-0 max-w-[250px] flex-col justify-center gap-5 pr-2 lg:col-start-1 lg:flex lg:justify-self-end lg:translate-x-[70px] lg:translate-y-[200px]"');
   const leftAsideEnd = feed.indexOf("</aside>", leftAsideStart);
   const mobileOverlayStart = feed.indexOf('className="absolute inset-x-4 z-10 lg:hidden"');
   const mobileOverlayEnd = feed.indexOf('                  <div className="absolute inset-x-0 bottom-0 z-20 h-[2px]', mobileOverlayStart);
@@ -757,7 +757,7 @@ test("Chispas llena el viewport móvil y mantiene un único botón Seguir en el 
   const rightAside = feed.slice(rightAsideStart, rightAsideEnd);
   assert.ok(leftAside.includes("max-w-[250px]"));
   assert.ok(leftAside.includes("[overflow-wrap:anywhere]"));
-  assert.doesNotMatch(leftAside, /translate-x|translate-y/);
+  assert.match(leftAside, /lg:translate-x-\[70px\] lg:translate-y-\[200px\]/);
   assert.doesNotMatch(leftAside, /<ChispaFollowAction/);
   assert.doesNotMatch(mobileOverlay, /<ChispaFollowAction/);
   assert.match(rightAside, /absolute bottom-\[17%\] right-2/);
@@ -870,7 +870,7 @@ test("el título y la descripción de Chispas en escritorio no invaden el reprod
   const desktopAside = feed.slice(desktopAsideStart, desktopAsideEnd);
   assert.match(desktopAside, /max-w-\[250px\]/);
   assert.match(desktopAside, /line-clamp-3 max-w-full break-words/);
-  assert.match(desktopAside, /max-h-\[34vh\] max-w-full overflow-y-auto break-words whitespace-pre-wrap/);
+  assert.match(desktopAside, /block w-full max-w-full truncate text-left text-xs leading-5 text-white\/70/);
     assert.match(desktopAside, /lg:translate-x-\[70px\] lg:translate-y-\[200px\]/);
   assert.match(feed, /sm:max-w-\[920px\]/);
   assert.match(feed, /lg:grid-cols-\[minmax\(0,250px\)_minmax\(0,495px\)_64px\] lg:gap-5/);

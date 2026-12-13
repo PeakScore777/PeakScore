@@ -193,24 +193,26 @@ export default function IntroExperience() {
   const founderSrc = step === 0
     ? "/characters/intro/founder-saludo.gif"
     : "/characters/intro/founder-static.gif";
+  const stepAccent = ["#ec6028", "#3554db", "#1696d1", "#18a36d", "#ec6028", "#7848df", "#d83c9b"][Math.min(step, DIALOGUE.length + QUESTIONS.length - 1)];
 
   return (
-    <main className="fixed inset-0 z-[100] flex min-h-[100svh] items-center justify-center overflow-y-auto bg-[#050505] px-4 py-6 text-white sm:px-6">
+    <main className="fixed inset-0 z-[100] flex min-h-[100svh] items-center justify-center overflow-y-auto bg-[#080809] px-4 py-5 text-white sm:px-6">
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute inset-0 opacity-30"
+        className="pointer-events-none absolute inset-0 opacity-20"
         style={{
           backgroundImage:
             "linear-gradient(rgba(255,255,255,.035) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,.035) 1px, transparent 1px)",
           backgroundSize: "24px 24px",
-          maskImage: "linear-gradient(to bottom, transparent, black 22%, black 78%, transparent)",
+          maskImage: "linear-gradient(to bottom, transparent, black 18%, black 82%, transparent)",
         }}
       />
-      <div className="relative z-10 mx-auto flex w-full max-w-5xl flex-col gap-5">
+
+      <div className="relative z-10 mx-auto flex w-full max-w-3xl flex-col gap-4 sm:gap-5">
         <header className="flex items-center justify-between gap-3">
           <div>
-            <p className="font-[var(--font-press-start)] text-[9px] leading-5 tracking-[.12em] text-violet-300">
-              PEAKSCORE <span className="text-white/40">/ PRIMER ENCUENTRO</span>
+            <p className="font-[var(--font-press-start)] text-[8px] leading-5 tracking-[.12em] text-white/75 sm:text-[9px]">
+              PEAKSCORE <span className="text-white/35">/ PRIMER ENCUENTRO</span>
             </p>
             <p className="mt-1 text-xs text-white/45">Tu aventura comienza conociéndote.</p>
           </div>
@@ -225,89 +227,79 @@ export default function IntroExperience() {
           </button>
         </header>
 
-        <section className="overflow-hidden rounded-2xl border border-white/12 bg-[#0b0b0d]/95 shadow-[0_24px_100px_rgba(0,0,0,.5)]">
-          <div className="h-1 w-full bg-white/10">
-            <motion.div
-              className="h-full bg-violet-400"
-              animate={{ width: `${progress}%` }}
-              transition={{ duration: reduceMotion ? 0 : 0.25 }}
+        <section className="overflow-hidden rounded-[25px] border border-white/10 bg-[#111113] shadow-[0_24px_90px_rgba(0,0,0,.45)] sm:rounded-[28px]">
+          <div
+            className="relative isolate min-h-[265px] overflow-hidden px-5 pb-6 pt-5 sm:min-h-[300px] sm:px-8 sm:pb-7 sm:pt-6"
+            style={{ backgroundColor: stepAccent }}
+          >
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-0 opacity-20"
+              style={{
+                backgroundImage: "radial-gradient(rgba(255,255,255,.65) 1px, transparent 1px)",
+                backgroundSize: "22px 22px",
+              }}
             />
-          </div>
-
-          <div className="grid min-h-[330px] grid-cols-2 items-end gap-1 px-3 pt-4 sm:min-h-[400px] sm:px-8 sm:pt-7 md:gap-8">
-            <motion.div
-              key={`nova-${step}`}
-              initial={reduceMotion ? false : { opacity: 0.3, y: 10 }}
-              animate={{ opacity: activeSpeaker === "Nova" ? 1 : 0.68, y: 0 }}
-              transition={{ duration: reduceMotion ? 0 : 0.35 }}
-              className="flex min-w-0 flex-col items-center justify-end"
-            >
-              <div className="flex h-[190px] w-full items-end justify-center sm:h-[245px]">
-                <Image
-                  src="/characters/intro/nova-static-intro.gif"
-                  alt="Nova, la guía de PeakScore"
-                  width={230}
-                  height={260}
-                  unoptimized
-                  priority
-                  className="h-auto max-h-full w-auto max-w-full object-contain [image-rendering:pixelated]"
+            <div className="relative z-20 flex items-center gap-3">
+              <div className="h-[8px] flex-1 overflow-hidden rounded-full bg-white/25">
+                <motion.div
+                  className="h-full rounded-full bg-white"
+                  animate={{ width: progress + "%" }}
+                  transition={{ duration: reduceMotion ? 0 : 0.25 }}
                 />
               </div>
-              <span className={`mb-3 mt-2 rounded-md border px-2 py-1 font-[var(--font-press-start)] text-[8px] sm:text-[9px] ${activeSpeaker === "Nova" ? "border-violet-300/60 bg-violet-300/10 text-violet-200" : "border-white/10 text-white/40"}`}>
-                NOVA
+              <span className="shrink-0 rounded-full bg-white/15 px-3 py-1.5 text-[10px] font-bold text-white">
+                {step + 1} / {DIALOGUE.length + QUESTIONS.length}
               </span>
-            </motion.div>
+            </div>
 
-            <motion.div
-              key={`founder-${step}`}
-              initial={reduceMotion ? false : { opacity: 0.3, y: 10 }}
-              animate={{ opacity: activeSpeaker === "Founder" ? 1 : 0.68, y: 0 }}
-              transition={{ duration: reduceMotion ? 0 : 0.35 }}
-              className="flex min-w-0 flex-col items-center justify-end"
+            <div className="relative z-10 mt-6 max-w-[70%] sm:mt-7 sm:max-w-[66%]">
+              <p className="font-[var(--font-press-start)] text-[8px] uppercase tracking-[.08em] text-white/80 sm:text-[9px]">
+                {isStory ? activeSpeaker : "TU RECORRIDO"}
+              </p>
+              <AnimatePresence mode="wait">
+                <motion.div
+                  key={step}
+                  initial={reduceMotion ? false : { opacity: 0, y: 8 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={reduceMotion ? undefined : { opacity: 0, y: -5 }}
+                  transition={{ duration: reduceMotion ? 0 : 0.22 }}
+                >
+                  <h1 className="mt-3 text-[21px] font-extrabold leading-[1.1] tracking-[-.04em] text-white sm:text-[29px]">
+                    {question?.title ?? (step === 0 ? "Antes de empezar, déjame presentarme." : step === 1 ? "Esto apenas comienza." : "Conozcámonos un poco.")}
+                  </h1>
+                  <p className="mt-3 min-h-[70px] whitespace-pre-wrap text-[12px] leading-6 text-white/90 sm:min-h-[76px] sm:text-[14px] sm:leading-7">
+                    {currentText.slice(0, visibleCharacters)}
+                    {visibleCharacters < currentText.length && (
+                      <span aria-hidden="true" className="ml-1 inline-block h-4 w-1 animate-pulse bg-white align-middle" />
+                    )}
+                  </p>
+                </motion.div>
+              </AnimatePresence>
+            </div>
+
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute bottom-4 right-3 z-10 grid h-[112px] w-[112px] place-items-center rounded-full bg-[#fff8ec] sm:bottom-5 sm:right-7 sm:h-[154px] sm:w-[154px]"
             >
-              <div className="flex h-[190px] w-full items-end justify-center sm:h-[245px]">
-                <Image
-                  src={founderSrc}
-                  alt="Founder, creador de PeakScore"
-                  width={230}
-                  height={260}
-                  unoptimized
-                  priority
-                  className="h-auto max-h-full w-auto max-w-full object-contain [image-rendering:pixelated]"
-                />
-              </div>
-              <span className={`mb-3 mt-2 rounded-md border px-2 py-1 font-[var(--font-press-start)] text-[8px] sm:text-[9px] ${activeSpeaker === "Founder" ? "border-amber-200/60 bg-amber-200/10 text-amber-100" : "border-white/10 text-white/40"}`}>
-                FOUNDER
-              </span>
-            </motion.div>
+              <Image
+                src={activeSpeaker === "Founder" ? founderSrc : "/characters/intro/nova-static-intro.gif"}
+                alt=""
+                width={230}
+                height={260}
+                unoptimized
+                priority
+                className="h-[112%] w-[112%] object-contain"
+              />
+            </div>
+            <span className="absolute bottom-3 right-4 z-20 rounded-md border border-white/30 bg-black/20 px-2 py-1 font-[var(--font-press-start)] text-[7px] text-white sm:bottom-4 sm:right-8">
+              {activeSpeaker.toUpperCase()}
+            </span>
           </div>
 
-          <div className="border-t border-white/10 bg-[#101012] p-4 sm:p-7">
-            <AnimatePresence mode="wait">
-              <motion.div
-                key={step}
-                initial={reduceMotion ? false : { opacity: 0, y: 8 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={reduceMotion ? undefined : { opacity: 0, y: -5 }}
-                transition={{ duration: reduceMotion ? 0 : 0.22 }}
-              >
-                <p className="font-[var(--font-press-start)] text-[9px] uppercase tracking-[.08em] text-violet-200">
-                  {isStory ? activeSpeaker : "TU RECORRIDO"}
-                </p>
-                <h1 className="mt-3 text-lg font-semibold leading-snug text-white sm:text-2xl">
-                  {question?.title ?? (step === 0 ? "Antes de empezar, déjame presentarme." : step === 1 ? "Esto apenas comienza." : "Conozcámonos un poco.")}
-                </h1>
-                <p className="mt-3 min-h-[68px] whitespace-pre-wrap text-sm leading-7 text-white/75 sm:min-h-[56px] sm:text-base">
-                  {currentText.slice(0, visibleCharacters)}
-                  {visibleCharacters < currentText.length && (
-                    <span aria-hidden="true" className="ml-1 inline-block h-4 w-1 animate-pulse bg-violet-300 align-middle" />
-                  )}
-                </p>
-              </motion.div>
-            </AnimatePresence>
-
+          <div className="bg-[#111113] p-4 sm:p-6">
             {question && (
-              <div className="mt-4 grid gap-2 sm:grid-cols-2">
+              <div className="grid gap-2 sm:grid-cols-2">
                 {question.options.map((option) => {
                   const selected = selectedValue === option.value;
                   return (
@@ -316,10 +308,14 @@ export default function IntroExperience() {
                       type="button"
                       aria-pressed={selected}
                       onClick={() => choose(option.value)}
-                      className={`min-h-[76px] rounded-xl border p-3 text-left transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-300 ${selected ? "border-violet-300 bg-violet-300/10" : "border-white/10 bg-white/[0.02] hover:border-white/25 hover:bg-white/[0.04]"}`}
+                      style={{
+                        borderColor: selected ? stepAccent : "rgba(255,255,255,.11)",
+                        backgroundColor: selected ? stepAccent + "22" : "rgba(255,255,255,.025)",
+                      }}
+                      className="min-h-[74px] rounded-xl border p-3 text-left transition hover:border-white/30 hover:bg-white/[0.05] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70"
                     >
-                      <span className="block text-sm font-semibold text-white">{option.label}</span>
-                      <span className="mt-1 block text-xs leading-5 text-white/45">{option.detail}</span>
+                      <span className="block text-[13px] font-semibold text-white sm:text-sm">{option.label}</span>
+                      <span className="mt-1 block text-[11px] leading-5 text-white/50 sm:text-xs">{option.detail}</span>
                     </button>
                   );
                 })}
@@ -346,7 +342,8 @@ export default function IntroExperience() {
                 type="button"
                 onClick={next}
                 disabled={saving}
-                className="inline-flex min-h-11 items-center gap-2 rounded-lg bg-violet-300 px-5 py-3 text-sm font-semibold text-[#17121f] transition hover:bg-violet-200 disabled:cursor-wait disabled:opacity-60"
+                style={{ backgroundColor: stepAccent }}
+                className="inline-flex min-h-11 items-center gap-2 rounded-lg px-5 py-3 text-sm font-semibold text-white shadow-lg transition hover:brightness-110 disabled:cursor-wait disabled:opacity-60"
               >
                 {saving ? <LoaderCircle size={16} className="animate-spin" /> : null}
                 {saving ? "Guardando..." : step === DIALOGUE.length + QUESTIONS.length - 1 ? "Guardar y continuar" : "Continuar"}

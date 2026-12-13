@@ -22,6 +22,7 @@ import {
 } from "lucide-react";
 import CreatorContentComments, { AnimatedNumber } from "./CreatorContentComments";
 import { supabase } from "@/lib/supabase/browser";
+import { formatSocialCount } from "@/lib/format-social-count";
 
 type Reaction = "like" | "dislike" | null;
 type ChispaShareDestination = "whatsapp" | "tiktok" | "instagram" | "copy" | "telegram" | "facebook" | "x";
@@ -317,7 +318,7 @@ const ChispaHeartLike = memo(function ChispaHeartLike({
           </svg>
         </div>
       </div>
-      <span className="text-[10px] font-black tabular-nums" aria-live="polite">{Math.max(0, Number.isFinite(count) ? Math.trunc(count) : 0)}</span>
+      <span className="text-[10px] font-black tabular-nums" aria-live="polite">{formatSocialCount(count)}</span>
       </div>
     </ChispaActionTooltip>
   );
@@ -2115,7 +2116,7 @@ export default function ChispasFeed({
                   <div className="flex min-w-0 items-baseline gap-3">
                     <h2 className="text-[20px] font-bold tracking-tight">Comentarios</h2>
                     <span className="text-sm font-medium tabular-nums text-white/65">
-                      {Math.max(0, Number.isFinite(Number(commentPanelCount)) ? Math.trunc(Number(commentPanelCount)) : 0).toLocaleString("es-CO")}
+                      {formatSocialCount(commentPanelCount)}
                     </span>
                   </div>
                   <button

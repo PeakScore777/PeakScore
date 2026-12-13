@@ -14,7 +14,6 @@ import {
   LoaderCircle,
   Pause,
   Play,
-  RotateCcw,
   Sparkles,
   Type,
 } from "lucide-react";
@@ -573,33 +572,7 @@ export default function CreatorChispaMobileEditor({ file, previewUrl, onBack, on
 
 
 
-              <div className="grid grid-cols-[1fr_1fr_auto] items-center gap-3">
-                <label className="block min-w-0 text-[10px] font-semibold text-white/70">
-                  Inicio · {formatTime(trimStart)}
-                  <input type="range" min={0} max={Math.max(1, duration - 1)} step={0.1} value={Math.min(trimStart, Math.max(0, duration - 1))} onChange={(event) => setTrimStart(Math.min(Number(event.target.value), trimEnd - 1))} className="mt-2 w-full accent-white" />
-                </label>
-                <label className="block min-w-0 text-[10px] font-semibold text-white/70">
-                  Final · {formatTime(trimEnd)}
-                  <input type="range" min={Math.min(duration, trimStart + 1)} max={Math.max(1, duration)} step={0.1} value={trimEnd} onChange={(event) => setTrimEnd(Math.max(Number(event.target.value), trimStart + 1))} className="mt-2 w-full accent-white" />
-                </label>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setAspectRatio("9:16");
-                    setCropZoom(1);
-                    setCropPanX(0);
-                    setCropPanY(0);
-                    setTrimStart(0);
-                    setTrimEnd(duration);
-                  }}
-                  className="flex h-10 items-center gap-1 rounded-full border border-white/15 px-3 text-[10px] font-bold text-white/80 transition hover:bg-white/10"
-                >
-                  <RotateCcw className="size-3.5" /> Restaurar
-                </button>
-              </div>
-              <button type="button" onClick={() => setPanel(null)} className="inline-flex min-h-10 w-full items-center justify-center rounded-full bg-white text-xs font-extrabold text-black transition active:scale-[.98]">
-                Aplicar recorte
-              </button>
+
             </div>
           )}
 

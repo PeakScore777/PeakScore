@@ -1193,6 +1193,7 @@ export default function PublishedCreatorContent({
   const playable = chapters.filter((chapter) => Boolean(chapter.signedUrl));
   const [activeChapterId, setActiveChapterId] = useState(playable[0]?.id ?? "");
   const [descriptionExpanded, setDescriptionExpanded] = useState(false);
+  const [titleExpanded, setTitleExpanded] = useState(false);
   const [mobileDescriptionOpen, setMobileDescriptionOpen] = useState(false);
   const [viewCount, setViewCount] = useState(content.viewCount);
   const [likeCount, setLikeCount] = useState(content.likeCount);
@@ -1697,7 +1698,35 @@ export default function PublishedCreatorContent({
               >
                 {content.title}
               </button>
-              <span className="hidden break-words md:block">{content.title}</span>
+              <div className="hidden min-w-0 md:block">
+                <button
+                  type="button"
+                  onClick={() => setTitleExpanded((expanded) => !expanded)}
+                  aria-expanded={titleExpanded}
+                  aria-label={titleExpanded ? "Contraer título" : "Ver título completo"}
+                  className="block w-full min-w-0 text-left"
+                >
+                  <span
+                    className="block w-full break-words text-left"
+                    style={titleExpanded ? {} : {
+                      display: "-webkit-box",
+                      WebkitBoxOrient: "vertical",
+                      WebkitLineClamp: 2,
+                      maxHeight: "2.3em",
+                      lineHeight: 1.15,
+                      overflow: "hidden",
+                      overflowWrap: "anywhere",
+                    }}
+                  >
+                    {content.title}
+                  </span>
+                  {titleExpanded && (
+                    <span className="mt-1 block text-xs font-extrabold text-[#555] hover:text-black">
+                      Ver menos
+                    </span>
+                  )}
+                </button>
+              </div>
             </h1>
 
             <div className="mt-2 w-full min-w-0 max-w-full md:hidden">
@@ -1751,6 +1780,42 @@ export default function PublishedCreatorContent({
                 </div>
               )}
             </div>
+
+            <section className="mt-3 hidden rounded-xl bg-[#f1f1f1] px-4 py-3 text-sm text-[#202020] md:block">
+              <div className="mb-2 flex flex-wrap items-center gap-x-2 text-xs font-bold">
+                <span><AnimatedNumber value={viewCount} className="font-bold" /> vistas</span>
+                <span>{relativePublicationDate(content.publishedAt)}</span>
+              </div>
+              {content.description.trim() && (
+                <>
+                  <p
+                    className={"whitespace-pre-wrap break-words text-sm leading-6 " + (descriptionExpanded ? "" : "line-clamp-2")}
+                    style={!descriptionExpanded ? {
+                      display: "-webkit-box",
+                      WebkitBoxOrient: "vertical",
+                      WebkitLineClamp: 2,
+                      maxHeight: "3em",
+                      overflow: "hidden",
+                    } : undefined}
+                  >
+                    {content.description}
+                  </p>
+                  {content.description.trim().length > 150 && (
+                    <button
+                      type="button"
+                      onClick={() => setDescriptionExpanded((expanded) => !expanded)}
+                      aria-expanded={descriptionExpanded}
+                      className="mt-1 text-xs font-extrabold text-[#252525] hover:underline"
+                    >
+                      {descriptionExpanded ? "Mostrar menos" : "más"}
+                    </button>
+                  )}
+                </>
+              )}
+              {content.material_topic && (
+                <p className="mt-2 text-xs font-semibold text-[#555]">Tema ICFES: {content.material_topic}</p>
+              )}
+            </section>
 
             <div className="mt-4 flex w-full flex-wrap items-center justify-between gap-4">
               <Link
@@ -1809,35 +1874,11 @@ export default function PublishedCreatorContent({
               )}
             </div>
 
-            <section className="mt-5 hidden rounded-xl bg-[#f1f1f1] px-4 py-3 text-sm text-[#202020] md:block">
-              <div className="mb-1 flex flex-wrap items-center gap-x-2 text-xs font-bold">
-                <span className="inline-flex items-baseline gap-1"><AnimatedNumber value={viewCount} className="font-bold" /> vistas</span>
-                <span>{relativePublicationDate(content.publishedAt)}</span>
-              </div>
-              {content.description.trim() && (
-                <p className={"whitespace-pre-wrap text-sm leading-6 " + (descriptionExpanded ? "" : "line-clamp-2")}>
-                  {content.description}
-                </p>
-              )}
-              {content.description.trim().length > 150 && (
-                <button
-                  type="button"
-                  onClick={() => setDescriptionExpanded((expanded) => !expanded)}
-                  className="mt-1 text-xs font-extrabold text-[#252525] hover:underline"
-                >
-                  {descriptionExpanded ? "Mostrar menos" : "más"}
-                </button>
-              )}
-              {content.material_topic && (
-                <p className="mt-2 text-xs font-semibold text-[#555]">Tema ICFES: {content.material_topic}</p>
-              )}
-            </section>
-
           </section>
 
           <aside className="min-w-0 space-y-6">
             {content.content_type === "course" ? (
-              <section>
+              <section className="hidden md:block">
                 <div className="mb-3 flex items-center justify-between gap-2">
                   <h2 className="text-base font-black">Contenido del curso</h2>
                   <span className="text-[10px] font-semibold text-[#777]">{playable.length} capítulos</span>

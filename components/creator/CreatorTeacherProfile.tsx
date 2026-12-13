@@ -3,7 +3,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState, type ChangeEvent, type KeyboardEvent, type MouseEvent, type PointerEvent as ReactPointerEvent } from "react";
-import { Check, LoaderCircle, Pencil, Play, Smile, X } from "lucide-react";
+import { ArrowLeft, CalendarDays, Check, Eye, LoaderCircle, Pencil, Play, Smile, X } from "lucide-react";
 import { motion, useReducedMotion } from "framer-motion";
 import { supabase } from "@/lib/supabase/browser";
 import { withTimeout } from "@/lib/utils/with-timeout";
@@ -292,6 +292,7 @@ export default function CreatorTeacherProfile({
   const [stats, setStats] = useState<TeacherStats>(initialStats);
   const [editingName, setEditingName] = useState(false);
   const [editingBio, setEditingBio] = useState(false);
+  const [descriptionOpen, setDescriptionOpen] = useState(false);
   const [emojiPickerOpen, setEmojiPickerOpen] = useState(false);
   const [nameDraft, setNameDraft] = useState("");
   const [bioDraft, setBioDraft] = useState("");
@@ -789,6 +790,14 @@ export default function CreatorTeacherProfile({
   const creatorPremiumPrice = profile?.creator_premium_monthly_price_cop ?? null;
   const premiumCatalogCount = premiumSummary.premiumVideoCount + premiumSummary.premiumMaterialCount;
   const handle = publicHandle(profile, initialAccountName);
+  const fullBio = profile?.profile_bio?.trim() ?? "";
+  const mobileBioCharacters = Array.from(fullBio);
+  const mobileBioIsLong = mobileBioCharacters.length > 28;
+  const mobileBioPreview = mobileBioCharacters.slice(0, 28).join("");
+  const joinedDate = profile?.created_at ? new Date(profile.created_at) : null;
+  const joinedDateLabel = joinedDate && Number.isFinite(joinedDate.getTime())
+    ? joinedDate.toLocaleDateString("es-CO", { day: "numeric", month: "short", year: "numeric" })
+    : null;
   const assetBusy = Boolean(uploadingAsset || deletingAsset);
 
   if (!profile) {
@@ -820,6 +829,52 @@ export default function CreatorTeacherProfile({
 
   return (
     <>
+      {descriptionOpen && (
+        <div
+          className="fixed inset-0 z-[12000] flex flex-col bg-[#0b0b0b] text-white sm:hidden"
+          role="dialog"
+          aria-modal="true"
+          aria-label={"Descripción de " + displayName}
+        >
+          <header className="flex min-h-[64px] shrink-0 items-center gap-5 border-b border-white/10 px-5 pt-[env(safe-area-inset-top)]">
+            <button
+              type="button"
+              onClick={() => setDescriptionOpen(false)}
+              aria-label="Volver al canal"
+              className="inline-flex size-9 shrink-0 items-center justify-center rounded-full text-white transition hover:bg-white/10"
+            >
+              <ArrowLeft className="size-7" strokeWidth={2} />
+            </button>
+            <h1 className="min-w-0 truncate text-lg font-bold">{displayName}</h1>
+          </header>
+          <main className="min-h-0 flex-1 overflow-y-auto px-5 pb-[calc(28px+env(safe-area-inset-bottom))] pt-7">
+            <h2 className="text-[25px] font-extrabold tracking-tight">Descripción</h2>
+            <p className="mt-5 whitespace-pre-wrap break-words text-[16px] leading-[1.55] text-[#eeeeee]">
+              {fullBio || "Este canal todavía no tiene una descripción."}
+            </p>
+
+            {(joinedDateLabel || Number.isFinite(stats.total_views)) && (
+              <section className="mt-10 border-t border-white/10 pt-7" aria-label="Más información del canal">
+                <h2 className="text-[25px] font-extrabold tracking-tight">Más información</h2>
+                <div className="mt-6 space-y-6">
+                  {joinedDateLabel && (
+                    <div className="flex items-center gap-4 text-[16px] text-[#e5e5e5]">
+                      <CalendarDays className="size-7 shrink-0 text-white" strokeWidth={1.8} />
+                      <span>Se unió el {joinedDateLabel}</span>
+                    </div>
+                  )}
+                  {Number.isFinite(stats.total_views) && (
+                    <div className="flex items-center gap-4 text-[16px] text-[#e5e5e5]">
+                      <Eye className="size-7 shrink-0 text-white" strokeWidth={1.8} />
+                      <span>{formatCount(stats.total_views)} visualizaciones</span>
+                    </div>
+                  )}
+                </div>
+              </section>
+            )}
+          </main>
+        </div>
+      )}
       <button
         type="button"
         className="group/banner relative block aspect-[5/1] min-h-[118px] max-h-[245px] w-full cursor-pointer overflow-hidden rounded-[24px] border border-[#2d2d2d] bg-[radial-gradient(ellipse_at_50%_0%,#303030_0%,#171717_48%,#090909_100%)] p-0 text-left outline-none focus-visible:ring-2 focus-visible:ring-white/80 sm:aspect-[6/1]"
@@ -1009,8 +1064,23 @@ export default function CreatorTeacherProfile({
               </div>
             ) : (
               <div className="flex max-w-[850px] flex-wrap items-center gap-x-4 gap-y-1">
-                <p className="text-sm leading-6 text-[#c2c8c3]">
-                  {profile?.profile_bio?.trim() || "Añade una descripción para contarles a tus estudiantes quién eres y qué enseñas."}
+                <p className="hidden text-sm leading-6 text-[#c2c8c3] sm:block">
+                  {fullBio || "Añade una descripción para contarles a tus estudiantes quién eres y qué enseñas."}
+                </p>
+                <p className="text-sm leading-6 text-[#c2c8c3] sm:hidden">
+                  {mobileBioIsLong ? (
+                    <>
+                      {mobileBioPreview}
+                      <button
+                        type="button"
+                        onClick={() => setDescriptionOpen(true)}
+                        className="ml-1 inline font-bold text-white underline underline-offset-2"
+                        aria-label="Ver descripción completa"
+                      >
+                        ...Ver más
+                      </button>
+                    </>
+                  ) : fullBio || "Añade una descripción para contarles a tus estudiantes quién eres y qué enseñas."}
                 </p>
                 <button
                   type="button"

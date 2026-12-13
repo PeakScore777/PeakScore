@@ -1469,8 +1469,7 @@ export default function PublishedCreatorContent({
         return data;
       }
 
-      // Null is intentional for the owner, a view already counted today,
-      // or content that is not eligible for public view counting.
+      // Null means a view was already counted today or the content is not eligible.
       return null;
     })();
 
@@ -1564,8 +1563,8 @@ export default function PublishedCreatorContent({
 
   async function completePlaybackViewSession(positionSeconds: number, durationSeconds: number) {
     const video = playerVideoRef.current;
-    if (!canInteract || !video || !video.ended || viewCountedRef.current
-      || !Number.isFinite(positionSeconds) || !Number.isFinite(durationSeconds) || durationSeconds < 0.4) return;
+    if (!canInteract || !video || viewCountedRef.current
+      || !Number.isFinite(positionSeconds) || !Number.isFinite(durationSeconds) || durationSeconds <= 0) return;
 
     const sessionId = await ensurePlaybackViewSession();
     if (!sessionId || viewCountedRef.current) return;

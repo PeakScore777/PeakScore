@@ -403,7 +403,7 @@ export default function CreatorChispaMobileEditor({ file, previewUrl, onBack, on
           }}
           className="absolute left-1/2 top-1/2 max-w-[92%] bg-black object-cover"
           style={{
-            width: selectedAspect < 1 ? `min(92%, calc(78dvh * ${selectedAspect}))` : "92%",
+            width: selectedAspect < 1 ? `min(92%, ${78 * selectedAspect}dvh)` : "92%",
             aspectRatio: String(selectedAspect),
             maxHeight: "78dvh",
             filter: currentFilter,

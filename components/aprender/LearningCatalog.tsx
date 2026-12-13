@@ -1,6 +1,6 @@
 "use client";
 
-import { Fragment, useEffect, useRef, useState } from "react";
+import { Fragment, useCallback, useEffect, useRef, useState } from "react";
 import { Play } from "lucide-react";
 import Link from "next/link";
 import Image from "next/image";
@@ -517,7 +517,6 @@ export function LearningExplorerSection() {
   const totalCountRef = useRef(0);
   const scrollRestoredRef = useRef(false);
   const desktopFeedSentinelRef = useRef<HTMLDivElement>(null);
-  const loadMoreContentsRef = useRef<() => Promise<void>>(async () => {});
 
   useEffect(() => {
     const scrollKey = "peakscore:learning-explorer:scroll:v1:" + window.location.pathname + window.location.search;
@@ -654,7 +653,7 @@ export function LearningExplorerSection() {
     return () => { cancelled = true; };
   }, [activeSubject]);
 
-  async function loadMoreContents() {
+  const loadMoreContents = useCallback(async () => {
     if (loadingMore || !hasMore) return;
     const generation = requestGenerationRef.current;
     setLoadingMore(true);
@@ -717,9 +716,7 @@ export function LearningExplorerSection() {
     } finally {
       if (generation === requestGenerationRef.current) setLoadingMore(false);
     }
-  }
-
-  loadMoreContentsRef.current = loadMoreContents;
+  }, [activeSubject, hasMore, items.length, loadingMore]);
 
   const renderDesktopExplorerCard = (item: ExplorerCardItem, index: number) => (
     <Link
@@ -745,13 +742,13 @@ export function LearningExplorerSection() {
 
     const observer = new IntersectionObserver((entries) => {
       if (entries.some((entry) => entry.isIntersecting)) {
-        void loadMoreContentsRef.current();
+        void loadMoreContents();
       }
     }, { rootMargin: "900px 0px" });
 
     observer.observe(sentinel);
     return () => observer.disconnect();
-  }, [activeSubject, hasMore, items.length, loading, loadingMore]);
+  }, [activeSubject, hasMore, items.length, loadMoreContents, loading, loadingMore]);
 
   return (
     <section className="mt-1 sm:mt-2" aria-labelledby="learning-explorer-title">

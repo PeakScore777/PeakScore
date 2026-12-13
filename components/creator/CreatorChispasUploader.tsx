@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from "react";
 import Image from "next/image";
 import * as tus from "tus-js-client";
-import { ArrowLeft, Bookmark, ChevronDown, Heart, ImagePlus, LoaderCircle, MessageCircle, Plus, Share2, Upload, Video, X } from "lucide-react";
+import { ArrowLeft, Bookmark, ChevronDown, Heart, ImagePlus, LoaderCircle, MessageCircle, Plus, Share2, Upload, X } from "lucide-react";
 import CreatorUploadProgress from "./CreatorUploadProgress";
 import { supabase } from "@/lib/supabase/browser";
 import {
@@ -573,8 +573,8 @@ export default function CreatorChispasUploader({ onCreated, variant = "studio", 
                 <ArrowLeft className="size-6" />
               </button>
               <div className="min-w-0 flex-1">
-                <h2 id="creator-chispa-mobile-title" className="truncate text-[18px] font-extrabold tracking-[-.03em]">Crear Short</h2>
-                <p className="mt-0.5 text-[11px] text-white/50">{mobileStep === "select" ? "Selecciona un video de tu galería" : "Añade el título y configura tu Chispa"}</p>
+                <h2 id="creator-chispa-mobile-title" className="truncate text-[18px] font-extrabold tracking-[-.03em]">Crear Chispa</h2>
+                {mobileStep === "details" && <p className="mt-0.5 text-[11px] text-white/50">Añade el título y configura tu Chispa</p>}
               </div>
               <span className="rounded-full border border-white/15 px-3 py-1 text-[11px] font-bold tabular-nums text-white/65">{mobileStep === "select" ? "1 / 2" : "2 / 2"}</span>
             </header>
@@ -597,16 +597,11 @@ export default function CreatorChispasUploader({ onCreated, variant = "studio", 
                     </div>
                   ) : (
                     <div className="flex w-full max-w-[330px] flex-col items-center">
-                      <div className="grid size-[92px] place-items-center rounded-[28px] border border-white/10 bg-[#151515] text-white/75 shadow-[0_12px_38px_rgba(0,0,0,.3)]">
-                        {preparingFile ? <LoaderCircle className="size-9 animate-spin" /> : <Video className="size-10" strokeWidth={1.5} />}
-                      </div>
-                      <h3 className="mt-6 text-[20px] font-extrabold tracking-[-.035em]">Elige un video</h3>
-                      <p className="mt-2 max-w-[270px] text-sm leading-6 text-white/55">Selecciona desde la galería de tu teléfono el video vertical que quieras compartir.</p>
-                      <button type="button" onClick={() => fileInputRef.current?.click()} disabled={preparingFile || busy} className="mt-7 inline-flex min-h-[50px] w-full items-center justify-center gap-2 rounded-full bg-white px-6 text-sm font-extrabold text-black transition active:scale-[.98] disabled:opacity-50">
-                        {preparingFile ? <LoaderCircle className="size-5 animate-spin" /> : <ImagePlus className="size-5" />}
+                      {preparingFile && <LoaderCircle className="mb-5 size-7 animate-spin text-white/70" aria-label="Revisando video" />}
+                      <h3 className="text-[20px] font-extrabold tracking-[-.035em]">Elige un video</h3>
+                      <button type="button" onClick={() => fileInputRef.current?.click()} disabled={preparingFile || busy} className="mt-7 inline-flex min-h-[50px] w-full items-center justify-center rounded-full bg-white px-6 text-sm font-extrabold text-black transition active:scale-[.98] disabled:opacity-50">
                         {preparingFile ? "Revisando video..." : "Seleccionar de la galería"}
                       </button>
-                      <p className="mt-4 text-[11px] leading-5 text-white/35">Formato vertical 9:16 · Máximo 90 segundos · MP4 o WebM</p>
                     </div>
                   )}
                   {preparingFile && previewUrl && <p className="mt-3 text-xs text-white/55">Preparando video y portada...</p>}

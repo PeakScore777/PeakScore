@@ -527,68 +527,187 @@ export default function CreatorChispaMobileEditor({ file, previewUrl, onBack, on
       </div>
 
       {panel !== null && (
-        <div className="max-h-[25dvh] shrink-0 overflow-y-auto border-t border-white/10 bg-[#101010] px-4 py-3">
+        <div className="max-h-[36dvh] shrink-0 overflow-y-auto border-t border-white/10 bg-[#111111] px-4 py-3 [scrollbar-width:none]">
           <div className="mb-3 flex items-center justify-between">
             <h3 className="text-sm font-extrabold">
-              {panel === "trim" ? "Recortar video" : panel === "text" ? "Texto en pantalla" : panel === "filters" ? "Filtros" : "Miniatura"}
+              {panel === "crop" ? "Recorte" : panel === "text" ? "Estilo de texto" : panel === "effects" ? "Efectos" : "Miniatura"}
             </h3>
-            <span className="text-[10px] font-semibold tabular-nums text-white/45">
-              {formatTime(Math.max(0, trimEnd - trimStart))}
-            </span>
+            <button type="button" onClick={() => setPanel(null)} aria-label="Cerrar herramientas" className="grid size-8 place-items-center rounded-full bg-white/10 text-white/80 transition active:scale-90">
+              <Check className="size-4" />
+            </button>
           </div>
-          {panel === "trim" && (
-            <div className="space-y-3">
+
+          {panel === "crop" && (
+            <div className="space-y-4">
+              <div className="-mx-1 flex snap-x gap-3 overflow-x-auto px-1 pb-1 [scrollbar-width:none]">
+                {ASPECTS.map((item) => {
+                  const ratio = item.id === "original" ? sourceAspectRatio : (CHISPA_ASPECT_RATIOS[item.id] ?? sourceAspectRatio);
+                  return (
+                    <button
+                      key={item.id}
+                      type="button"
+                      onClick={() => setAspectRatio(item.id)}
+                      aria-pressed={aspectRatio === item.id}
+                      className="flex min-w-[66px] snap-start flex-col items-center gap-2 py-1"
+                    >
+                      <span className={"grid h-11 w-11 place-items-center rounded-xl border transition " + (aspectRatio === item.id ? "border-white bg-white/10" : "border-white/15 bg-black/20")}>
+                        <span
+                          className={"block border-2 " + (aspectRatio === item.id ? "border-white" : "border-white/65")}
+                          style={{
+                            aspectRatio: String(ratio),
+                            width: ratio < 1 ? "14px" : "25px",
+                            maxHeight: "27px",
+                            maxWidth: "29px",
+                          }}
+                        />
+                      </span>
+                      <span className={"text-[11px] font-bold " + (aspectRatio === item.id ? "text-white" : "text-white/55")}>{item.label}</span>
+                    </button>
+                  );
+                })}
+              </div>
+
               <label className="block text-[11px] font-semibold text-white/75">
-                Inicio · {formatTime(trimStart)}
-                <input type="range" min={0} max={Math.max(1, duration - 1)} step={0.1} value={Math.min(trimStart, Math.max(0, duration - 1))} onChange={(event) => setTrimStart(Math.min(Number(event.target.value), trimEnd - 1))} className="mt-2 w-full accent-white" />
+                Zoom · {cropZoom.toFixed(1)}×
+                <input type="range" min={1} max={2.5} step={0.05} value={cropZoom} onChange={(event) => setCropZoom(Number(event.target.value))} className="mt-2 w-full accent-white" />
               </label>
-              <label className="block text-[11px] font-semibold text-white/75">
-                Final · {formatTime(trimEnd)}
-                <input type="range" min={Math.min(duration, trimStart + 1)} max={Math.max(1, duration)} step={0.1} value={trimEnd} onChange={(event) => setTrimEnd(Math.max(Number(event.target.value), trimStart + 1))} className="mt-2 w-full accent-white" />
-              </label>
+              <p className="text-[10px] text-white/45">Arrastra el video dentro del marco para ajustar el encuadre.</p>
+
+              <div className="grid grid-cols-[1fr_1fr_auto] items-center gap-3">
+                <label className="block min-w-0 text-[10px] font-semibold text-white/70">
+                  Inicio · {formatTime(trimStart)}
+                  <input type="range" min={0} max={Math.max(1, duration - 1)} step={0.1} value={Math.min(trimStart, Math.max(0, duration - 1))} onChange={(event) => setTrimStart(Math.min(Number(event.target.value), trimEnd - 1))} className="mt-2 w-full accent-white" />
+                </label>
+                <label className="block min-w-0 text-[10px] font-semibold text-white/70">
+                  Final · {formatTime(trimEnd)}
+                  <input type="range" min={Math.min(duration, trimStart + 1)} max={Math.max(1, duration)} step={0.1} value={trimEnd} onChange={(event) => setTrimEnd(Math.max(Number(event.target.value), trimStart + 1))} className="mt-2 w-full accent-white" />
+                </label>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setAspectRatio("9:16");
+                    setCropZoom(1);
+                    setCropPanX(0);
+                    setCropPanY(0);
+                    setTrimStart(0);
+                    setTrimEnd(duration);
+                  }}
+                  className="flex h-10 items-center gap-1 rounded-full border border-white/15 px-3 text-[10px] font-bold text-white/80 transition hover:bg-white/10"
+                >
+                  <RotateCcw className="size-3.5" /> Restaurar
+                </button>
+              </div>
+              <button type="button" onClick={() => setPanel(null)} className="inline-flex min-h-10 w-full items-center justify-center rounded-full bg-white text-xs font-extrabold text-black transition active:scale-[.98]">
+                Aplicar recorte
+              </button>
             </div>
           )}
 
           {panel === "text" && (
-            <div className="space-y-3">
+            <div className="space-y-4">
               <input
                 value={overlayText}
                 onChange={(event) => setOverlayText(event.target.value.slice(0, 90))}
                 maxLength={90}
-                placeholder="Escribe algo..."
+                placeholder="Escribe tu texto..."
                 className="h-11 w-full rounded-xl border border-white/12 bg-[#1a1a1a] px-3 text-sm text-white outline-none placeholder:text-white/35 focus:border-white/45"
               />
-              <div className="flex flex-wrap gap-2">
-                {TEXT_POSITIONS.map((item) => (
-                  <button key={item.id} type="button" onClick={() => setTextPosition(item.id)} aria-pressed={textPosition === item.id} className={"rounded-full border px-4 py-2 text-[11px] font-bold transition " + (textPosition === item.id ? "border-white bg-white text-black" : "border-white/15 text-white/70")}>
-                    {item.label}
+
+              <div>
+                <p className="mb-2 text-[10px] font-bold uppercase tracking-[.12em] text-white/45">Tipografía</p>
+                <div className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1 [scrollbar-width:none]">
+                  {TEXT_STYLES.map((item) => (
+                    <button
+                      key={item.id}
+                      type="button"
+                      onClick={() => setTextStyle(item.id)}
+                      aria-pressed={textStyle === item.id}
+                      className={"flex min-w-[76px] flex-col items-center gap-1.5 rounded-xl border px-3 py-2 transition " + (textStyle === item.id ? "border-white bg-white text-black" : "border-white/10 bg-[#1b1b1b] text-white/75")}
+                    >
+                      <span className="text-[23px] font-black leading-none" style={{ fontFamily: TEXT_FONTS[item.id], fontStyle: item.id === "elegant" ? "italic" : "normal" }}>{item.sample}</span>
+                      <span className="text-[10px] font-semibold">{item.label}</span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div>
+                <p className="mb-2 text-[10px] font-bold uppercase tracking-[.12em] text-white/45">Color</p>
+                <div className="flex items-center justify-between gap-2">
+                  {TEXT_COLORS.map((item) => (
+                    <button
+                      key={item.value}
+                      type="button"
+                      onClick={() => setTextColor(item.value)}
+                      aria-label={item.label}
+                      aria-pressed={textColor === item.value}
+                      className={"grid size-8 shrink-0 place-items-center rounded-full border-2 transition " + (textColor === item.value ? "border-white scale-110" : "border-white/20")}
+                    >
+                      <span className="size-5 rounded-full border border-black/15" style={{ backgroundColor: item.value }} />
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-1 rounded-full bg-black/35 p-1">
+                  {[
+                    { id: "left" as const, Icon: AlignLeft, label: "Alinear a la izquierda" },
+                    { id: "center" as const, Icon: AlignCenter, label: "Centrar texto" },
+                    { id: "right" as const, Icon: AlignRight, label: "Alinear a la derecha" },
+                  ].map(({ id, Icon, label }) => (
+                    <button key={id} type="button" onClick={() => setTextAlign(id)} aria-label={label} aria-pressed={textAlign === id} className={"grid size-9 place-items-center rounded-full transition " + (textAlign === id ? "bg-white text-black" : "text-white/65")}>
+                      <Icon className="size-4" />
+                    </button>
+                  ))}
+                </div>
+                <div className="flex items-center gap-1 rounded-full bg-black/35 p-1">
+                  {TEXT_POSITIONS.map((item) => (
+                    <button key={item.id} type="button" onClick={() => setTextPosition(item.id)} aria-pressed={textPosition === item.id} className={"rounded-full px-3 py-2 text-[10px] font-bold transition " + (textPosition === item.id ? "bg-white text-black" : "text-white/65")}>
+                      {item.label}
+                    </button>
+                  ))}
+                </div>
+                <button type="button" onClick={() => setTextBackground((value) => !value)} aria-pressed={textBackground} className={"rounded-full border px-3 py-2 text-[10px] font-bold transition " + (textBackground ? "border-white bg-white text-black" : "border-white/20 text-white/75")}>
+                  Fondo de texto
+                </button>
+              </div>
+            </div>
+          )}
+
+          {panel === "effects" && (
+            <div className="space-y-4">
+              <div className="-mx-1 flex gap-5 overflow-x-auto border-b border-white/10 px-1 [scrollbar-width:none]">
+                {(["Tendencias", "Retrato", "Paisaje"] as const).map((group) => (
+                  <button key={group} type="button" onClick={() => setEffectGroup(group)} className={"relative shrink-0 pb-2.5 text-xs font-semibold transition " + (effectGroup === group ? "text-white" : "text-white/45")}>
+                    {group}
+                    {effectGroup === group && <span className="absolute inset-x-0 bottom-0 h-0.5 rounded-full bg-white" />}
+                  </button>
+                ))}
+              </div>
+              <div className="-mx-1 flex snap-x gap-3 overflow-x-auto px-1 pb-1 [scrollbar-width:none]">
+                {EFFECTS.filter((item) => item.group === effectGroup).map((item) => (
+                  <button key={item.id} type="button" onClick={() => setFilter(item.id)} aria-pressed={filter === item.id} className="flex min-w-[76px] snap-start flex-col items-center gap-2">
+                    <span className={"grid size-[68px] place-items-center overflow-hidden rounded-xl border transition " + (filter === item.id ? "border-white ring-2 ring-white/25" : "border-white/10")}>
+                      <span className="size-full bg-gradient-to-br from-[#e6b38b] via-[#9a6a5c] to-[#344e70]" style={{ filter: CHISPA_FILTERS[item.id] }} />
+                    </span>
+                    <span className={"text-[10px] font-semibold " + (filter === item.id ? "text-white" : "text-white/55")}>{item.label}</span>
                   </button>
                 ))}
               </div>
             </div>
           )}
 
-          {panel === "filters" && (
-            <div className="grid grid-cols-5 gap-2">
-              {FILTERS.map((item) => (
-                <button key={item.id} type="button" onClick={() => setFilter(item.id)} aria-pressed={filter === item.id} className={"flex min-h-[58px] flex-col items-center justify-center gap-1 rounded-xl border px-1 text-[9px] font-bold transition " + (filter === item.id ? "border-white bg-white text-black" : "border-white/10 bg-[#1a1a1a] text-white/70")}>
-                  <span className="size-5 rounded-md border border-black/10 bg-gradient-to-br from-[#e7a36f] via-[#b65e52] to-[#374c81]" style={{ filter: item.preview }} />
-                  {item.label}
-                </button>
-              ))}
-            </div>
-          )}
-
           {panel === "thumbnail" && (
             <div className="space-y-3">
               <label className="block text-[11px] font-semibold text-white/75">
-                Momento · {formatTime(playhead)}
+                Fotograma · {formatTime(playhead)}
                 <input type="range" min={trimStart} max={Math.max(trimStart, trimEnd - 0.05)} step={0.1} value={Math.min(playhead, trimEnd)} onChange={(event) => seekPreview(Number(event.target.value))} className="mt-2 w-full accent-white" />
               </label>
               <div className="flex items-center gap-3">
                 {thumbnailUrl && <Image src={thumbnailUrl} alt="Miniatura seleccionada" width={44} height={76} unoptimized className="h-[76px] w-[44px] rounded-lg border border-white/15 object-cover" />}
                 <button type="button" onClick={() => void handleThumbnail()} className="inline-flex min-h-10 flex-1 items-center justify-center gap-2 rounded-full bg-white px-4 text-xs font-extrabold text-black transition active:scale-[.98]">
-                  <Check className="size-4" /> Usar este momento
+                  <Check className="size-4" /> Usar este fotograma
                 </button>
               </div>
             </div>

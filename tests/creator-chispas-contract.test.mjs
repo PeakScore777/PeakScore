@@ -739,7 +739,7 @@ test("la auditoría humana es posterior a la publicación y está restringida a 
 
 
 test("Chispas llena el viewport móvil y mantiene un único botón Seguir en el carril de acciones", () => {
-  const leftAsideStart = feed.indexOf('className="hidden h-[70%] min-h-0 flex-col justify-center gap-5 pr-2 lg:col-start-1 lg:flex lg:translate-x-[279px] lg:translate-y-[232px]"');
+  const leftAsideStart = feed.indexOf('className="hidden h-[70%] min-h-0 w-full min-w-0 max-w-[250px] flex-col justify-center gap-5 pr-2 lg:col-start-1 lg:flex lg:justify-self-end"');
   const leftAsideEnd = feed.indexOf("</aside>", leftAsideStart);
   const mobileOverlayStart = feed.indexOf('className="absolute inset-x-4 z-10 lg:hidden"');
   const mobileOverlayEnd = feed.indexOf('                  <div className="absolute inset-x-0 bottom-0 z-20 h-[2px]', mobileOverlayStart);
@@ -752,7 +752,9 @@ test("Chispas llena el viewport móvil y mantiene un único botón Seguir en el 
   const leftAside = feed.slice(leftAsideStart, leftAsideEnd);
   const mobileOverlay = feed.slice(mobileOverlayStart, mobileOverlayEnd);
   const rightAside = feed.slice(rightAsideStart, rightAsideEnd);
-  assert.ok(leftAside.includes("lg:translate-y-[232px]"));
+  assert.ok(leftAside.includes("max-w-[250px]"));
+  assert.ok(leftAside.includes("[overflow-wrap:anywhere]"));
+  assert.doesNotMatch(leftAside, /translate-x|translate-y/);
   assert.doesNotMatch(leftAside, /<ChispaFollowAction/);
   assert.doesNotMatch(mobileOverlay, /<ChispaFollowAction/);
   assert.match(rightAside, /absolute bottom-\[17%\] right-2/);
@@ -855,4 +857,16 @@ test("la barra inferior móvil ocupa menos alto y conserva el espacio seguro del
   assert.ok(mobileNavigationCss.includes("min-height: calc(54px + env(safe-area-inset-bottom, 0px))"));
   assert.ok(mobileNavigationCss.includes("padding: 3px 10px calc(3px + env(safe-area-inset-bottom, 0px))"));
   assert.ok(mobileNavigationCss.includes("min-height: 42px"));
+});
+
+
+test("el título y la descripción de Chispas en escritorio no invaden el reproductor", () => {
+  const desktopAsideStart = feed.indexOf('className="hidden h-[70%] min-h-0 w-full min-w-0 max-w-[250px]');
+  const desktopAsideEnd = feed.indexOf("</aside>", desktopAsideStart);
+  assert.ok(desktopAsideStart >= 0 && desktopAsideEnd > desktopAsideStart);
+  const desktopAside = feed.slice(desktopAsideStart, desktopAsideEnd);
+  assert.match(desktopAside, /max-w-\[250px\]/);
+  assert.match(desktopAside, /line-clamp-3 max-w-full break-words/);
+  assert.match(desktopAside, /max-h-\[34vh\] max-w-full overflow-y-auto break-words whitespace-pre-wrap/);
+  assert.doesNotMatch(desktopAside, /translate-x|translate-y/);
 });

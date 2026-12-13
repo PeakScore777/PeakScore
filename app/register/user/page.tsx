@@ -113,7 +113,7 @@ export default function RegisterPage() {
   async function handleRegister(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
 
-    if (loading || googleLoading) return;
+    if (loading) return;
 
     setError("");
 
@@ -736,7 +736,7 @@ export default function RegisterPage() {
 
                     <button
                       type="submit"
-                      disabled={loading || googleLoading || !captchaToken || !legalAccepted}
+                      disabled={loading || !captchaToken || !legalAccepted}
                       className="group flex h-[45px] w-full items-center justify-center gap-2 rounded-lg bg-white px-4 text-[12px] font-semibold text-black transition hover:bg-neutral-200 disabled:cursor-not-allowed disabled:opacity-45 sm:text-[13px]"
                     >
                       {loading ? (

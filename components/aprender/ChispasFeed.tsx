@@ -481,6 +481,8 @@ function ChispaMobileShareSheet({
   onClose: () => void;
   onShare: (destination: ChispaShareDestination) => void;
 }) {
+  const dragControls = useDragControls();
+
   return (
     <AnimatePresence>
       {open && (
@@ -501,11 +503,34 @@ function ChispaMobileShareSheet({
             animate={{ y: 0 }}
             exit={{ y: "100%" }}
             transition={{ type: "spring", stiffness: 360, damping: 34 }}
+            drag="y"
+            dragControls={dragControls}
+            dragListener={false}
+            dragConstraints={{ top: 0, bottom: 560 }}
+            dragElastic={{ top: 0, bottom: 0.14 }}
+            dragMomentum={false}
+            onDragEnd={(_, info) => {
+              if (info.offset.y > 85 || info.velocity.y > 650) onClose();
+            }}
             className="w-full max-h-[78dvh] overflow-y-auto rounded-t-[26px] border-t border-white/10 bg-[#202020] pb-[max(22px,env(safe-area-inset-bottom))] text-white shadow-[0_-18px_60px_rgba(0,0,0,.5)]"
             onClick={(event) => event.stopPropagation()}
           >
             <div className="px-5 pt-3">
-              <div className="mx-auto h-1 w-10 rounded-full bg-white/25" />
+              <div
+                role="button"
+                tabIndex={0}
+                aria-label="Mantén presionado y desliza hacia abajo para cerrar"
+                onPointerDown={(event) => dragControls.start(event)}
+                onKeyDown={(event) => {
+                  if (event.key === "Enter" || event.key === " ") {
+                    event.preventDefault();
+                    onClose();
+                  }
+                }}
+                className="mx-auto mb-4 flex h-8 w-20 touch-none cursor-grab items-center justify-center rounded-full active:cursor-grabbing"
+              >
+                <span className="h-1 w-10 rounded-full bg-white/25" />
+              </div>
               <div className="mt-4 flex items-center justify-between">
                 <h2 className="text-[16px] font-bold tracking-tight">Compartir</h2>
                 <button
@@ -517,10 +542,9 @@ function ChispaMobileShareSheet({
                   <X className="size-[18px]" />
                 </button>
               </div>
-              <p className="mt-1 text-[11px] font-medium text-white/45">Enviar esta Chispa</p>
             </div>
 
-            <div className="mt-4 border-t border-white/[.08] pt-5">
+            <div className="mt-2 pt-2">
               <div className="grid grid-cols-4 gap-x-2 gap-y-5 px-4">
                 <ChispaMobileShareOption
                   label={copied ? "Enlace copiado" : "Copiar vínculo"}
@@ -1565,6 +1589,79 @@ export default function ChispasFeed({
     }
   };
 
+  const copyManualShareLink = async () => {
+    const url = manualCopyUrl;
+    if (!url) return;
+
+    try {
+      if (navigator.clipboard?.writeText && window.isSecureContext) {
+        await navigator.clipboard.writeText(url);
+      } else {
+        const textarea = document.createElement("textarea");
+        textarea.value = url;
+        textarea.readOnly = true;
+        textarea.style.position = "fixed";
+        textarea.style.opacity = "0";
+        textarea.style.pointerEvents = "none";
+        textarea.style.left = "-9999px";
+        document.body.appendChild(textarea);
+        textarea.focus();
+        textarea.select();
+        const copied = document.execCommand("copy");
+        textarea.remove();
+        if (!copied) throw new Error("copy command rejected");
+      }
+
+      setManualCopyUrl(null);
+      setShareFeedback("¡Enlace copiado!");
+      setShareCopied(true);
+      setError("");
+      window.setTimeout(() => setShareCopied(false), 2200);
+    } catch {
+      const input = manualCopyInputRef.current;
+      input?.focus();
+      input?.select();
+      setError("El navegador todavía bloquea la copia. El enlace quedó seleccionado.");
+    }
+  };
+
+  const launchMobileApp = (
+    iosUrl: string,
+    androidIntentUrl: string,
+    webFallbackUrl: string,
+  ) => {
+    if (/Android/i.test(navigator.userAgent)) {
+      window.location.href = androidIntentUrl;
+      return;
+    }
+
+    let fallbackTimer = 0;
+    const clearFallback = () => {
+      if (fallbackTimer) window.clearTimeout(fallbackTimer);
+      document.removeEventListener("visibilitychange", onVisibilityChange);
+      window.removeEventListener("pagehide", clearFallback);
+    };
+    const onVisibilityChange = () => {
+      if (document.hidden) clearFallback();
+    };
+
+    document.addEventListener("visibilitychange", onVisibilityChange);
+    window.addEventListener("pagehide", clearFallback, { once: true });
+    fallbackTimer = window.setTimeout(() => {
+      clearFallback();
+      if (!document.hidden && document.visibilityState === "visible") {
+        window.location.assign(webFallbackUrl);
+      }
+    }, 1200);
+
+    try {
+      window.location.href = iosUrl;
+    } catch {
+      clearFallback();
+      window.location.assign(webFallbackUrl);
+    }
+  };
+
   const shareItem = async (
     item: ChispaFeedItem,
     destination: ChispaShareDestination,
@@ -1572,20 +1669,95 @@ export default function ChispasFeed({
     const url = window.location.origin + "/chispas?video=" + encodeURIComponent(item.id) + "&returnTo=" + encodeURIComponent(returnTo);
     const shareText = item.title ? item.title + " — Mira esta Chispa en PeakScore." : "Mira esta Chispa en PeakScore.";
     const sharePayload = shareText + " " + url;
+    const isMobileShare = mobileShareItemId === item.id
+      || window.matchMedia("(max-width: 639px), (pointer: coarse) and (max-width: 820px)").matches;
     setShareCopied(false);
     setError("");
+
+    if (isMobileShare) {
+      setMobileShareItemId(null);
+      setShareOpenId(null);
+
+      if (destination === "copy") {
+        await copyShareLink(url);
+        return;
+      }
+
+      const encodedUrl = encodeURIComponent(url);
+      const encodedText = encodeURIComponent(shareText);
+      const encodedPayload = encodeURIComponent(sharePayload);
+
+      if (destination === "whatsapp") {
+        const webUrl = "https://wa.me/?text=" + encodedPayload;
+        const androidIntent = "intent://send?text=" + encodedPayload
+          + "#Intent;scheme=whatsapp;package=com.whatsapp;S.browser_fallback_url="
+          + encodeURIComponent(webUrl) + ";end";
+        launchMobileApp("whatsapp://send?text=" + encodedPayload, androidIntent, webUrl);
+        return;
+      }
+
+      if (destination === "telegram") {
+        const webUrl = "https://t.me/share/url?url=" + encodedUrl + "&text=" + encodedText;
+        const androidIntent = "intent://msg_url?url=" + encodedUrl + "&text=" + encodedText
+          + "#Intent;scheme=tg;package=org.telegram.messenger;S.browser_fallback_url="
+          + encodeURIComponent(webUrl) + ";end";
+        launchMobileApp("tg://msg_url?url=" + encodedUrl + "&text=" + encodedText, androidIntent, webUrl);
+        return;
+      }
+
+      if (destination === "facebook") {
+        const webUrl = "https://www.facebook.com/sharer/sharer.php?u=" + encodedUrl;
+        const iosUrl = "fb://facewebmodal/f?href=" + encodeURIComponent(webUrl);
+        const androidIntent = "intent://www.facebook.com/sharer/sharer.php?u=" + encodedUrl
+          + "#Intent;scheme=https;package=com.facebook.katana;S.browser_fallback_url="
+          + encodeURIComponent(webUrl) + ";end";
+        launchMobileApp(iosUrl, androidIntent, webUrl);
+        return;
+      }
+
+      if (destination === "x") {
+        const webUrl = "https://twitter.com/intent/tweet?text=" + encodedText + "&url=" + encodedUrl;
+        const androidIntent = "intent://twitter.com/intent/tweet?text=" + encodedText + "&url=" + encodedUrl
+          + "#Intent;scheme=https;package=com.twitter.android;S.browser_fallback_url="
+          + encodeURIComponent(webUrl) + ";end";
+        launchMobileApp("twitter://post?message=" + encodedPayload, androidIntent, webUrl);
+        return;
+      }
+
+      // Instagram and TikTok do not provide a supported public web API to
+      // prefill a share composer with an arbitrary external URL. Copy first,
+      // then open their installed app so the link can be pasted there.
+      const copiedPromise = copyShareLink(url);
+      if (destination === "instagram") {
+        const webUrl = "https://www.instagram.com/";
+        const androidIntent = "intent://instagram.com#Intent;scheme=https;package=com.instagram.android;S.browser_fallback_url="
+          + encodeURIComponent(webUrl) + ";end";
+        launchMobileApp("instagram://app", androidIntent, webUrl);
+        void copiedPromise.then((copied) => {
+          if (copied) setShareFeedback("Enlace copiado. Pégalo en Instagram.");
+        });
+        return;
+      }
+
+      const webUrl = "https://www.tiktok.com/";
+      const androidIntent = "intent://www.tiktok.com#Intent;scheme=https;package=com.zhiliaoapp.musically;S.browser_fallback_url="
+        + encodeURIComponent(webUrl) + ";end";
+      launchMobileApp("tiktok://", androidIntent, webUrl);
+      void copiedPromise.then((copied) => {
+        if (copied) setShareFeedback("Enlace copiado. Pégalo en TikTok.");
+      });
+      return;
+    }
 
     if (destination === "copy") {
       await copyShareLink(url);
       setShareOpenId(null);
-      setMobileShareItemId(null);
       return;
     }
 
     if (destination === "whatsapp") {
       window.open("https://wa.me/?text=" + encodeURIComponent(sharePayload), "_blank", "noopener,noreferrer");
       setShareOpenId(null);
-      setMobileShareItemId(null);
       return;
     }
 
@@ -1593,27 +1765,21 @@ export default function ChispasFeed({
       const telegramUrl = "https://t.me/share/url?url=" + encodeURIComponent(url) + "&text=" + encodeURIComponent(shareText);
       window.open(telegramUrl, "_blank", "noopener,noreferrer");
       setShareOpenId(null);
-      setMobileShareItemId(null);
       return;
     }
 
     if (destination === "facebook") {
       window.open("https://www.facebook.com/sharer/sharer.php?u=" + encodeURIComponent(url), "_blank", "noopener,noreferrer");
       setShareOpenId(null);
-      setMobileShareItemId(null);
       return;
     }
 
     if (destination === "x") {
       window.open("https://twitter.com/intent/tweet?text=" + encodeURIComponent(shareText) + "&url=" + encodeURIComponent(url), "_blank", "noopener,noreferrer");
       setShareOpenId(null);
-      setMobileShareItemId(null);
       return;
     }
 
-    // Instagram and TikTok do not expose a supported web URL that accepts a
-    // prefilled arbitrary Chispa link. Open the chosen service from the click,
-    // then copy the link so the user can paste it in that platform.
     const isInstagram = destination === "instagram";
     const platformName = isInstagram ? "Instagram" : "TikTok";
     const target = isInstagram ? "https://www.instagram.com/" : "https://www.tiktok.com/";
@@ -1625,7 +1791,6 @@ export default function ChispasFeed({
       window.setTimeout(() => setShareCopied(false), 2600);
     }
     setShareOpenId(null);
-    setMobileShareItemId(null);
   };
 
   if (!orderedItems.length) {
@@ -1866,7 +2031,7 @@ export default function ChispasFeed({
               <h2 id="chispa-manual-copy-title" className="text-base font-bold">Copia el enlace de la Chispa</h2>
               <button type="button" onClick={() => setManualCopyUrl(null)} aria-label="Cerrar" className="grid size-8 shrink-0 place-items-center rounded-full text-white/60 transition hover:bg-white/10 hover:text-white"><X className="size-4" /></button>
             </div>
-            <p className="mt-2 text-sm text-white/65">El navegador no permitió copiarlo automáticamente. Selecciona el enlace y cópialo manualmente.</p>
+            <p className="mt-2 text-sm text-white/65">No se pudo copiar automáticamente. Pulsa Copiar para volver a intentarlo.</p>
             <input
               ref={manualCopyInputRef}
               autoFocus
@@ -1877,9 +2042,14 @@ export default function ChispasFeed({
               aria-label="Enlace de la Chispa"
               className="mt-4 h-11 w-full select-all rounded-lg border border-white/15 bg-black/35 px-3 text-sm text-white outline-none focus:border-white/40"
             />
-            <div className="mt-3 flex items-center justify-between gap-3">
-              <span className="text-[11px] text-white/45">Ctrl+C o mantener pulsado para copiar</span>
-              <button type="button" onClick={() => { manualCopyInputRef.current?.focus(); manualCopyInputRef.current?.select(); }} className="rounded-lg bg-white px-4 py-2 text-xs font-bold text-black transition hover:bg-white/85">Seleccionar enlace</button>
+            <div className="mt-3 flex justify-end">
+              <button
+                type="button"
+                onClick={() => void copyManualShareLink()}
+                className="inline-flex min-w-24 items-center justify-center rounded-lg bg-white px-5 py-2.5 text-xs font-bold text-black transition hover:bg-white/85 active:scale-[.97]"
+              >
+                Copiar
+              </button>
             </div>
           </section>
         </div>

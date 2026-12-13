@@ -495,13 +495,14 @@ test("el navbar reserva los controles musicales durante la carga de sesión para
   assert.match(musicPlayer, /disabled=\{!isAuthenticated\}/);
 });
 
-test("Chispas ofrece el enlace seleccionable cuando el navegador bloquea la copia", () => {
+test("Chispas ofrece un botón Copiar funcional cuando el navegador bloquea la copia", () => {
   assert.match(feed, /manualCopyUrl/);
   assert.match(feed, /role="dialog" aria-modal="true"/);
-  assert.match(feed, /El navegador no permitió copiarlo automáticamente/);
-  assert.match(feed, /Ctrl\+C o mantener pulsado para copiar/);
+  assert.match(feed, /No se pudo copiar automáticamente/);
+  assert.match(feed, /copyManualShareLink/);
+  assert.match(feed, /onClick=\{\(\) => void copyManualShareLink\(\)\}/);
   assert.match(feed, /setManualCopyUrl\(url\)/);
-  assert.doesNotMatch(feed, /El navegador bloqueó la copia\. Mantén pulsado el enlace/);
+  assert.doesNotMatch(feed, /Ctrl\+C|mantener pulsado para copiar|Seleccionar enlace/);
 });
 
 test("Chispas no rerenderiza toda la lista para actualizar la barra de progreso", () => {
@@ -599,9 +600,24 @@ test("el feed vertical reproduce, navega por gestos y teclado y conecta interacc
   assert.match(feed, /window\.open\(target, "_blank", "noopener,noreferrer"\)/);
   assert.match(feed, /shareFeedback/);
   assert.match(feed, /Enlace copiado\. Pégalo en /);
-  assert.match(feed, /navigator\.share\(\{ title, text, url \}\)/);
-  assert.match(feed, /shareNativeItem\(item\)/);
-  assert.match(feed, /if \(window\.matchMedia\("\(pointer: coarse\)"\)\.matches\)/);
+  assert.match(feed, /launchMobileApp\(/);
+  assert.match(feed, /instagram\.com#Intent;scheme=https;package=com\.instagram\.android/);
+  assert.match(feed, /tiktok\.com#Intent;scheme=https;package=com\.zhiliaoapp\.musically/);
+  assert.doesNotMatch(feed, /navigator\.share|shareNativeItem/);
+  assert.match(feed, /function ChispaMobileShareSheet/);
+  assert.match(feed, /dragControls=\{dragControls\}/);
+  assert.match(feed, /onPointerDown=\{\(event\) => dragControls\.start\(event\)\}/);
+  assert.match(feed, /if \(info\.offset\.y > 85 \|\| info\.velocity\.y > 650\) onClose\(\)/);
+  assert.match(feed, /whatsapp:\/\/send\?text=/);
+  assert.match(feed, /tg:\/\/msg_url\?url=/);
+  assert.match(feed, /instagram:\/\/app/);
+  assert.match(feed, /tiktok:\/\//);
+  assert.match(feed, /fb:\/\/facewebmodal/);
+  assert.match(feed, /twitter:\/\/post\?message=/);
+  assert.match(feed, /intent:\/\/send\?text=/);
+  assert.match(feed, /window\.location\.assign\(webFallbackUrl\)/);
+  assert.match(feed, /if \(window\.matchMedia\("\(max-width: 639px\), \(pointer: coarse\) and \(max-width: 820px\)"\)\.matches\)/);
+  assert.doesNotMatch(feed, /Enviar esta Chispa|<p className="mt-1 text-\[11px\] font-medium text-white\/45">/);
   assert.match(feed, /left: calc\(100% \+ 14px\)/);
   assert.match(feed, /left: calc\(100% \+ 8px\)/);
   assert.doesNotMatch(feed, /ps-chispa-share-card-x|ps-chispa-share-card-facebook|ps-chispa-share-card-linkedin/);

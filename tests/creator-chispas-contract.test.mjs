@@ -467,7 +467,7 @@ test("Chispas usa controles accesibles y modernos y muestra comentarios en un pa
   assert.match(feed, /useDragControls/);
   assert.match(feed, /dragControls=\{commentsDragControls\}/);
   assert.match(feed, /dragListener=\{false\}/);
-  assert.match(feed, /dragConstraints=\{\{ top: -160, bottom: 760 \}\}/);
+  assert.match(feed, /dragConstraints=\{\{ top: 0, bottom: 560 \}\}/);
   assert.match(feed, /h-\[min\(88dvh,1280px\)\]/);
   assert.match(feed, /h-\[min\(68dvh,840px\)\] sm:h-\[min\(84dvh,840px\)\]/);
   assert.match(feed, /showSorting/);
@@ -621,8 +621,8 @@ test("el feed vertical reproduce, navega por gestos y teclado y conecta interacc
   assert.match(feed, /const isMobileShare = mobileShareItemId === item\.id/);
   assert.match(feed, /window\.matchMedia\("\(max-width: 639px\), \(pointer: coarse\) and \(max-width: 820px\)"\)\.matches/);
   assert.doesNotMatch(feed, /Enviar esta Chispa|<p className="mt-1 text-\[11px\] font-medium text-white\/45">/);
-  assert.match(feed, /left: calc\(100% \+ 14px\)/);
-  assert.match(feed, /left: calc\(100% \+ 8px\)/);
+  assert.match(globalCss, /left: calc\(100% \+ 14px\)/);
+  assert.match(globalCss, /left: calc\(100% \+ 8px\)/);
   assert.doesNotMatch(feed, /ps-chispa-share-card-x|ps-chispa-share-card-facebook|ps-chispa-share-card-linkedin/);
   assert.doesNotMatch(feed, /<style jsx global>/);
   assert.match(globalCss, /ps-chispa-share-wheel-main-container/);

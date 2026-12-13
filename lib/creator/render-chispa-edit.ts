@@ -274,8 +274,7 @@ export async function renderEditedChispaVideo(options: RenderOptions): Promise<F
       }, Math.max(20000, (endSeconds - startSeconds) * 3000));
     });
 
-    await stopped;
-    const outputFile = await result;
+    const [, , outputFile] = await Promise.all([video.play(), stopped, result]);
     options.onProgress?.(1);
     return outputFile;
   } finally {

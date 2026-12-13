@@ -401,10 +401,13 @@ export default function CreatorChispaMobileEditor({ file, previewUrl, onBack, on
               setPaused(true);
             }
           }}
-          className="absolute inset-0 h-full w-full bg-black object-cover"
+          className="absolute left-1/2 top-1/2 max-w-[92%] bg-black object-cover"
           style={{
+            width: selectedAspect < 1 ? `min(92%, calc(78dvh * ${selectedAspect}))` : "92%",
+            aspectRatio: String(selectedAspect),
+            maxHeight: "78dvh",
             filter: currentFilter,
-            transform: `scale(${cropZoom})`,
+            transform: `translate(-50%, -50%) scale(${cropZoom})`,
             objectPosition: `calc(50% + ${cropPanX * 25}%) calc(50% + ${cropPanY * 25}%)`,
           }}
         />

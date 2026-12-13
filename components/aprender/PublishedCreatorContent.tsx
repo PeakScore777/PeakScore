@@ -1963,57 +1963,9 @@ export default function PublishedCreatorContent({
           </section>
 
           <aside className="min-w-0 space-y-6">
-            {content.content_type === "course" ? (
-              <section className="md:hidden">
-                <div className="mb-3 flex items-center justify-between gap-2">
-                  <h2 className="text-base font-black">Contenido del curso</h2>
-                  <span className="text-[10px] font-semibold text-[#777]">{playable.length} capítulos</span>
-                </div>
-                {playable.length > 0 ? (
-                  <div className="space-y-2">
-                    {playable.map((chapter, index) => (
-                      <button
-                        key={chapter.id}
-                        type="button"
-                        onClick={() => {
-                          if (chapterAdvanceTimerRef.current) {
-                            clearTimeout(chapterAdvanceTimerRef.current);
-                            chapterAdvanceTimerRef.current = null;
-                          }
-                          if (chapter.id === activeChapterId) {
-                            void playerVideoRef.current?.play().catch(() => undefined);
-                          } else {
-                            setActiveChapterId(chapter.id);
-                            setShouldAutoplayChapter(true);
-                          }
-                          requestAnimationFrame(() => {
-                            playerContainerRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
-                          });
-                        }}
-                        aria-pressed={activeChapterId === chapter.id}
-                        className={"flex w-full items-center gap-3 rounded-xl p-2 text-left transition-colors " + (activeChapterId === chapter.id ? "bg-[#eeeeee]" : "hover:bg-[#f3f3f3]")}
-                      >
-                        <span className="relative block aspect-video w-[124px] shrink-0 overflow-hidden rounded-lg bg-[#171717]">
-                          {thumbnailUrl ? (
-                            <img src={thumbnailUrl} alt="" loading="lazy" decoding="async" className="absolute inset-0 h-full w-full object-cover" />
-                          ) : (
-                            <span className="absolute inset-0 flex items-center justify-center bg-[#171717] text-white/75"><Video className="h-5 w-5" /></span>
-                          )}
-                                                    <span className="absolute bottom-1 right-1 rounded bg-black/80 px-1.5 py-0.5 text-[9px] font-bold text-white">{String(index + 1).padStart(2, "0")}</span>
-                        </span>
-                        <span className="min-w-0 flex-1">
-                          <span className="block line-clamp-2 text-xs font-bold leading-5 text-[#202020]">{chapter.title}</span>
-                          <span className="mt-1 block text-[10px] text-[#777]">Capítulo {index + 1}</span>
-                        </span>
-                      </button>
-                    ))}
-                  </div>
-                ) : (
-                  <p className="rounded-xl bg-[#f3f3f3] p-4 text-xs leading-5 text-[#777]">Todavía no hay capítulos disponibles.</p>
-                )}
-              </section>
-            ) : (
-              <section className="rounded-xl border border-[#e5e5e5] p-4">
+            {content.content_type !== "course" && (
+
+            )}
                 <div className="flex items-center gap-2">
                   <BookOpen className="h-5 w-5 text-[#444]" />
                   <h2 className="text-base font-black">Ficha del material</h2>

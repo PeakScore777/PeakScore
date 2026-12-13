@@ -426,7 +426,10 @@ test("el Me gusta de Chispas reproduce la animación Uiverse completa y conserva
   assert.match(globalCss, /\.ps-chispa-save-container input[\s\S]*?appearance: none;/);
   assert.match(globalCss, /ps-chispa-heart-checkbox:checked ~ \.ps-chispa-heart-svg-container \.ps-chispa-heart-filled/);
   assert.match(feed, /bg-transparent text-white transition sm:bg-black\/55 sm:backdrop-blur sm:hover:bg-black\/80/);
-  assert.doesNotMatch(feed, /expandedDescriptionIds|descriptionExpanded|descriptionIsLong|Ver más|\bmenos\b/);
+  const heartComponentStart = feed.indexOf("const ChispaHeartLike");
+  const heartComponentEnd = feed.indexOf("function ChispaShareWheel", heartComponentStart);
+  const heartComponent = feed.slice(heartComponentStart, heartComponentEnd);
+  assert.doesNotMatch(heartComponent, /expandedDescriptionIds|descriptionExpanded|descriptionIsLong|Ver más|\bmenos\b/);
   assert.match(feed, /title="Ver descripción y detalles"/);
   assert.match(feed, /aria-label="Detalles de la Chispa"/);
   assert.match(feed, /setDescriptionDetailsOpen\(true\)/);

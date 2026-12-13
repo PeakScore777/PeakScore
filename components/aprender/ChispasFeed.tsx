@@ -2078,6 +2078,7 @@ export default function ChispasFeed({
               transition={desktopCommentsLayout
                 ? { duration: 0.42, ease: [0.22, 1, 0.36, 1] }
                 : { type: "spring", stiffness: 330, damping: 34 }}
+              style={desktopCommentsLayout ? { translate: "0 20px" } : undefined}
               drag={desktopCommentsLayout ? false : "y"}
               dragControls={commentsDragControls}
               dragListener={false}
@@ -2093,7 +2094,7 @@ export default function ChispasFeed({
               }}
               className={"flex w-full max-w-[760px] flex-col overflow-hidden rounded-t-[22px] border border-white/10 bg-[#101010] text-white shadow-[0_-12px_60px_rgba(0,0,0,.45)] transition-[height] duration-300 ease-out sm:rounded-[22px] lg:pointer-events-auto lg:h-[min(880px,calc(100svh-100px))] lg:max-h-[880px] lg:w-[min(40vw,600px)] lg:max-w-[600px] lg:rounded-[22px] lg:border lg:border-white/10 lg:shadow-[0_20px_80px_rgba(0,0,0,.5)] " + (commentsExpanded ? "h-[min(88dvh,1280px)]" : "h-[min(68dvh,840px)] sm:h-[min(84dvh,840px)]")}
             >
-              <div className="flex shrink-0 flex-col border-b border-white/10 px-5 pb-3">
+              <div className="flex shrink-0 flex-col border-b border-white/10 px-5 pb-3 lg:border-b-0">
                 <div
                   role="button"
                   tabIndex={0}
@@ -2127,7 +2128,7 @@ export default function ChispasFeed({
                   </button>
                 </div>
               </div>
-              <div className="ps-chispa-comments-viewport min-h-0 flex-1 overflow-hidden px-3 pb-[max(12px,env(safe-area-inset-bottom))] pt-0 sm:px-5 sm:pt-3">
+              <div className="ps-chispa-comments-viewport min-h-0 flex-1 overflow-hidden px-3 pb-[max(12px,env(safe-area-inset-bottom))] pt-0 sm:px-5 sm:pt-3 lg:pt-0">
                 <CreatorContentComments
                   contentId={activeItem.id}
                   creatorId={activeItem.ownerId}

@@ -2092,6 +2092,11 @@ export default function CreatorContentComments({
           width: 0;
           height: 0;
         }
+        @media (min-width: 1024px) {
+          :global(.creator-comments-panel-dark-chispa-feed .ps-chispa-comments-list) {
+            margin-top: 0 !important;
+          }
+        }
 
         /* TikTok-like compact composer, enabled only in the Chispas mobile sheet. */
         @media (max-width: 639px) {

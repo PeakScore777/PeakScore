@@ -47,8 +47,10 @@ export default function RegisterMethodPage() {
       if (stored) {
         const onboarding = JSON.parse(stored) as { displayName?: unknown; persona?: unknown };
         if (typeof onboarding.displayName === "string") setDisplayName(onboarding.displayName);
-        if (isSignupPersona(typeof onboarding.persona === "string" ? onboarding.persona : null)) {
-          setPersona(onboarding.persona);
+        const storedPersona =
+          typeof onboarding.persona === "string" ? onboarding.persona : null;
+        if (isSignupPersona(storedPersona)) {
+          setPersona(storedPersona);
         }
       }
     } catch {

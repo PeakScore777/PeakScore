@@ -10,6 +10,9 @@ import { motion, useReducedMotion } from "framer-motion";
 import {
   BookOpen,
   FileText,
+  Hash,
+  Eye,
+  ThumbsUp,
   LoaderCircle,
   Maximize,
   MoreVertical,
@@ -1939,8 +1942,7 @@ export default function PublishedCreatorContent({
               <ChevronLeft className="size-7" strokeWidth={2.2} />
             </button>
             <div className="min-w-0 flex-1">
-              <p className="text-[10px] font-bold uppercase tracking-[.12em] text-[#777]">Detalles del video</p>
-              <h2 id="creator-video-description-title" className="truncate text-[15px] font-extrabold">{content.title}</h2>
+              <h2 id="creator-video-description-title" className="line-clamp-2 break-words text-[15px] font-extrabold leading-5">{content.title}</h2>
             </div>
           </header>
 
@@ -1955,8 +1957,7 @@ export default function PublishedCreatorContent({
             <section className="mt-8 border-t border-[#e6e6e6] pt-6" aria-label="Información del video">
               <h3 className="text-[20px] font-black tracking-tight">Información del video</h3>
               <div className="mt-4 rounded-xl bg-[#f3f3f3] p-3">
-                <p className="text-[10px] font-bold uppercase tracking-[.1em] text-[#777]">Título</p>
-                <p className="mt-1 break-all text-sm font-extrabold leading-5 text-[#222]">{content.title}</p>
+                <p className="break-all text-sm font-extrabold leading-5 text-[#222]">{content.title}</p>
               </div>
               <div className="mt-5 space-y-4">
                 <div className="flex min-w-0 items-center gap-3">
@@ -1978,19 +1979,22 @@ export default function PublishedCreatorContent({
                 </div>
 
                 <div className="grid grid-cols-2 gap-3">
-                  <div className="rounded-xl bg-[#f3f3f3] p-3">
-                    <p className="text-[10px] font-bold uppercase tracking-[.1em] text-[#777]">Me gusta</p>
+                  <div className="rounded-xl bg-[#f3f3f3] p-3" aria-label={likeCount.toLocaleString("es-CO") + " me gusta"}>
+                    <div className="flex items-center gap-2" aria-hidden="true">
+                      <Hash className="size-4 text-[#222]" strokeWidth={2.5} />
+                      <ThumbsUp className="size-[18px] fill-black stroke-white" strokeWidth={2.1} />
+                    </div>
                     <p className="mt-1 text-lg font-black tabular-nums">{likeCount.toLocaleString("es-CO")}</p>
                   </div>
-                  <div className="rounded-xl bg-[#f3f3f3] p-3">
-                    <p className="text-[10px] font-bold uppercase tracking-[.1em] text-[#777]">Visualizaciones</p>
+                  <div className="rounded-xl bg-[#f3f3f3] p-3" aria-label={viewCount.toLocaleString("es-CO") + " visualizaciones"}>
+                    <Eye className="size-[18px] text-[#222]" strokeWidth={2.1} aria-hidden="true" />
                     <p className="mt-1 text-lg font-black tabular-nums">{viewCount.toLocaleString("es-CO")}</p>
                   </div>
                 </div>
 
-                <div className="flex flex-wrap gap-x-2 gap-y-1 text-xs font-semibold text-[#666]">
+                <div className="flex flex-wrap gap-x-3 gap-y-1 text-xs font-semibold text-[#666]">
                   <span>{content.subject}</span>
-                  {content.publishedAt && <span>· Publicado {relativePublicationDate(content.publishedAt)}</span>}
+                  {content.publishedAt && <span>Publicado {relativePublicationDate(content.publishedAt)}</span>}
                 </div>
                 {content.material_topic && (
                   <p className="text-xs leading-5 text-[#666]">Tema ICFES: {content.material_topic}</p>

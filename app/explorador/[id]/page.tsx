@@ -335,7 +335,11 @@ export default async function ExplorerCreatorContentPage({
   const commentPreviewRowTyped = commentPreviewRow as CommentPreviewRow | null;
   let commentPreview: { authorName: string; body: string; avatarUrl: string | null } | null = null;
   if (commentPreviewRowTyped) {
-    const [{ data: previewCommunityProfile }, { data: previewProfile }] = await Promise.all([
+    const [
+      { data: previewCommunityProfile },
+      { data: previewProfile },
+      { data: previewPublicProfile },
+    ] = await Promise.all([
       supabase
         .from("community_member_profiles")
         .select("display_name,avatar_path")
@@ -344,6 +348,11 @@ export default async function ExplorerCreatorContentPage({
       supabase
         .from("profiles")
         .select("full_name,avatar_url")
+        .eq("id", commentPreviewRowTyped.user_id)
+        .maybeSingle(),
+      supabase
+        .from("community_public_profiles")
+        .select("avatar_url")
         .eq("id", commentPreviewRowTyped.user_id)
         .maybeSingle(),
     ]);
@@ -358,7 +367,10 @@ export default async function ExplorerCreatorContentPage({
         || previewProfile?.full_name?.trim()
         || "Estudiante PeakScore",
       body: commentPreviewRowTyped.body,
-      avatarUrl: previewAvatar?.signedUrl ?? previewProfile?.avatar_url ?? null,
+      avatarUrl: previewAvatar?.signedUrl
+        ?? previewProfile?.avatar_url
+        ?? previewPublicProfile?.avatar_url
+        ?? "/avatars/default-user.png",
     };
   }
 

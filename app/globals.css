@@ -15762,9 +15762,9 @@ body:has(.creator-channel-page)::-webkit-scrollbar,
 }
 
 
-/* Chispas desktop action rail: shift the complete follow/like/comment/save/share column. */
+/* Chispas desktop action rail: move the complete follow/like/comment/save/share column. */
 @media (min-width: 1024px) {
   .ps-chispa-desktop-action-rail {
-    transform: translateX(-50px) !important;
+    left: -50px !important;
   }
 }

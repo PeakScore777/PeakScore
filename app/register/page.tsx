@@ -170,14 +170,14 @@ const PERSONAS: Array<{
 ];
 
 const REFERRAL_OPTIONS: Array<{ label: string; value: string; image: string; large?: boolean }> = [
-  { label: "Instagram", value: "instagram", image: "/images/onbording/roles/instagram.webp" },
-  { label: "TikTok", value: "tiktok", image: "/images/onbording/roles/tiktok.webp" },
-  { label: "YouTube", value: "youtube", image: "/images/onbording/roles/youtube.webp" },
-  { label: "Facebook", value: "facebook", image: "/images/onbording/roles/facebook.webp" },
   { label: "Amigos o familiares", value: "friends", image: "/images/onbording/roles/padre-corazon.webp" },
-  { label: "Google u otro buscador", value: "search", image: "/images/onbording/roles/google-otro-buscador.webp" },
   { label: "Profesor o colegio", value: "school", image: "/images/onbording/roles/profesor-o-colegio.webp", large: true },
+  { label: "Instagram", value: "instagram", image: "/images/onbording/roles/instagram.webp" },
+  { label: "Google u otro buscador", value: "search", image: "/images/onbording/roles/google-otro-buscador.webp" },
+  { label: "TikTok", value: "tiktok", image: "/images/onbording/roles/tiktok.webp" },
+  { label: "Facebook", value: "facebook", image: "/images/onbording/roles/facebook.webp" },
   { label: "ChatGPT u otra IA", value: "ai", image: "/images/onbording/roles/chatgpt-otra-ia.webp" },
+  { label: "YouTube", value: "youtube", image: "/images/onbording/roles/youtube.webp" },
   { label: "En otro lugar", value: "other", image: "/images/onbording/roles/otro-lugar.webp", large: true },
 ];
 

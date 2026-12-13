@@ -229,6 +229,7 @@ export async function renderEditedChispaVideo(options: RenderOptions): Promise<F
     context.fillRect(0, 0, width, height);
     drawFrame();
     recorder.start(500);
+    animationFrame = window.requestAnimationFrame(drawFrame);
     await video.play();
 
     const stopped = new Promise<void>((resolve, reject) => {
@@ -254,6 +255,7 @@ export async function renderEditedChispaVideo(options: RenderOptions): Promise<F
     window.clearTimeout(timeoutId);
     window.cancelAnimationFrame(animationFrame);
     video.pause();
+    if (recorder?.state === "recording") recorder.stop();
     video.ontimeupdate = null;
     video.removeAttribute("src");
     video.load();

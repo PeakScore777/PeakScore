@@ -5,17 +5,21 @@ export async function GET(request: Request) {
   const requestUrl = new URL(request.url);
   const code = requestUrl.searchParams.get("code");
   const requestedNext = requestUrl.searchParams.get("next") ?? "/dashboard";
-  const next =
-    requestedNext.startsWith("/") && !requestedNext.startsWith("//")
-      ? requestedNext
-      : "/dashboard";
+  const candidate = new URL(
+    requestedNext.startsWith("/") ? requestedNext : "/dashboard",
+    requestUrl.origin,
+  );
+  const nextUrl =
+    candidate.origin === requestUrl.origin
+      ? candidate
+      : new URL("/dashboard", requestUrl.origin);
 
   if (code) {
     const supabase = await createClient();
     const { error } = await supabase.auth.exchangeCodeForSession(code);
 
     if (!error) {
-      return NextResponse.redirect(new URL(next, requestUrl.origin));
+      return NextResponse.redirect(nextUrl);
     }
   }
 

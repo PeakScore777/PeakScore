@@ -263,11 +263,38 @@
   }
 
   .ps-mobile-bottom-navigation__item:active {
-    transform: scale(.91);
+    transform: scale(.92);
   }
 
   .ps-mobile-bottom-navigation__item.is-active {
     color: #fff;
+  }
+
+  .ps-mobile-bottom-navigation__icon {
+    width: 25px;
+    height: 25px;
+    overflow: visible;
+    transform-origin: 50% 55%;
+    transition: transform 180ms cubic-bezier(.2,.8,.2,1), stroke-width 180ms ease;
+  }
+
+  .ps-mobile-bottom-navigation__item.is-active .ps-mobile-bottom-navigation__icon {
+    animation: ps-mobile-nav-select 360ms cubic-bezier(.2,.85,.25,1.2) both;
+  }
+
+  .ps-mobile-bottom-navigation__video {
+    width: 26px;
+    height: 26px;
+  }
+
+  .ps-mobile-bottom-navigation__item:active .ps-mobile-bottom-navigation__icon {
+    transform: scale(.84);
+  }
+
+  .ps-mobile-bottom-navigation__item.is-active .ps-mobile-bottom-navigation__home path,
+  .ps-mobile-bottom-navigation__item.is-active .ps-mobile-bottom-navigation__video rect,
+  .ps-mobile-bottom-navigation__item.is-active .ps-mobile-bottom-navigation__video path {
+    stroke-width: 2.25;
   }
 
   .ps-mobile-bottom-navigation__create {
@@ -276,19 +303,33 @@
 
   .ps-mobile-bottom-navigation__plus {
     display: grid;
-    width: 43px;
-    height: 43px;
+    width: 36px;
+    height: 36px;
     place-items: center;
     border: 1.8px solid rgb(255 255 255 / 92%);
     border-radius: 9999px;
     background: transparent;
     color: #fff;
     box-shadow: 0 2px 12px rgb(0 0 0 / 30%);
-    transition: transform 140ms ease;
+    transition: transform 180ms cubic-bezier(.2,.8,.2,1), border-color 180ms ease;
   }
 
   .ps-mobile-bottom-navigation__create:active .ps-mobile-bottom-navigation__plus {
-    transform: scale(.9);
+    transform: scale(.86) rotate(8deg);
+  }
+
+  .ps-mobile-bottom-navigation__create .ps-mobile-bottom-navigation__plus svg {
+    transition: transform 180ms cubic-bezier(.2,.8,.2,1);
+  }
+
+  .ps-mobile-bottom-navigation__create:active .ps-mobile-bottom-navigation__plus svg {
+    transform: rotate(-8deg);
+  }
+
+  @keyframes ps-mobile-nav-select {
+    0% { transform: scale(.72); }
+    62% { transform: scale(1.13); }
+    100% { transform: scale(1); }
   }
 
   body.ps-mobile-short-creator-active header[data-peakscore-global-navbar="true"] {
@@ -299,5 +340,14 @@
 @media (min-width: 761px) {
   .ps-mobile-bottom-navigation {
     display: none !important;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ps-mobile-bottom-navigation *,
+  .ps-mobile-bottom-navigation *::before,
+  .ps-mobile-bottom-navigation *::after {
+    animation: none !important;
+    transition: none !important;
   }
 }

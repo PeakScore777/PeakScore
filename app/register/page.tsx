@@ -169,7 +169,7 @@ const PERSONAS: Array<{
   },
 ];
 
-const REFERRAL_OPTIONS: Array<{ label: string; value: string; image: string; large?: boolean; sixPixelLabelGap?: boolean }> = [
+const REFERRAL_OPTIONS: Array<{ label: string; value: string; image: string; large?: boolean; sixPixelLabelGap?: boolean; separatedLabel?: boolean }> = [
   { label: "Instagram", value: "instagram", image: "/images/onbording/roles/instagram.webp" },
   { label: "TikTok", value: "tiktok", image: "/images/onbording/roles/tiktok.webp", sixPixelLabelGap: true },
   { label: "YouTube", value: "youtube", image: "/images/onbording/roles/youtube.webp" },
@@ -178,7 +178,7 @@ const REFERRAL_OPTIONS: Array<{ label: string; value: string; image: string; lar
   { label: "Google u otro buscador", value: "search", image: "/images/onbording/roles/google-otro-buscador.webp" },
   { label: "Profesor o colegio", value: "school", image: "/images/onbording/roles/profesor-o-colegio.webp", large: true },
   { label: "ChatGPT u otra IA", value: "ai", image: "/images/onbording/roles/chatgpt-otra-ia.webp" },
-  { label: "En otro lugar", value: "other", image: "/images/onbording/roles/otro-lugar.webp", large: true, sixPixelLabelGap: true },
+  { label: "En otro lugar", value: "other", image: "/images/onbording/roles/otro-lugar.webp", large: true, sixPixelLabelGap: true, separatedLabel: true },
 ];
 
 const STUDENT_NEEDS = [
@@ -732,7 +732,7 @@ export default function RegisterPage() {
       case "referral":
         return (
           <div className="grid grid-cols-3 gap-2.5">
-            {REFERRAL_OPTIONS.map(({ label, value, image, large, sixPixelLabelGap }) => (
+            {REFERRAL_OPTIONS.map(({ label, value, image, large, sixPixelLabelGap, separatedLabel }) => (
               <button
                 key={value}
                 type="button"
@@ -748,7 +748,7 @@ export default function RegisterPage() {
                   className={large ? "h-24 w-24 shrink-0 object-contain" : "h-[72px] w-[72px] shrink-0 object-contain"}
                   aria-hidden="true"
                 />
-                <span className={`${sixPixelLabelGap ? "mt-[6px]" : "-mt-3"} text-[11px] font-semibold leading-4 text-white`}>{label}</span>
+                <span className={`${separatedLabel ? "mt-[24px]" : sixPixelLabelGap ? "mt-[6px]" : "-mt-3"} text-[11px] font-semibold leading-4 text-white`}>{label}</span>
               </button>
             ))}
           </div>

@@ -101,36 +101,61 @@ function formatTime(seconds: number) {
   return minutes + ":" + String(remaining).padStart(2, "0");
 }
 
-function captureVideoFrame(video: HTMLVideoElement, filter: ChispaFilter, text: string, position: ChispaTextPosition) {
+function captureVideoFrame(
+  video: HTMLVideoElement,
+  filter: ChispaFilter,
+  text: string,
+  position: ChispaTextPosition,
+  aspectRatio: ChispaAspectRatio,
+  zoom: number,
+  panX: number,
+  panY: number,
+  textStyle: ChispaTextStyle,
+  textColor: string,
+  textAlign: ChispaTextAlign,
+  textBackground: boolean,
+) {
   if (!video.videoWidth || !video.videoHeight || video.readyState < HTMLMediaElement.HAVE_CURRENT_DATA) {
     throw new Error("El video todavía no está listo para crear la miniatura.");
   }
+  const ratio = CHISPA_ASPECT_RATIOS[aspectRatio] ?? (video.videoWidth / video.videoHeight);
   const canvas = document.createElement("canvas");
-  canvas.width = 480;
-  canvas.height = 854;
+  const longEdge = 854;
+  canvas.width = ratio >= 1 ? longEdge : Math.max(360, Math.round(longEdge * ratio));
+  canvas.height = ratio >= 1 ? Math.max(360, Math.round(longEdge / ratio)) : longEdge;
   const context = canvas.getContext("2d", { alpha: false });
   if (!context) throw new Error("No se pudo crear la miniatura en este dispositivo.");
-  const scale = Math.max(canvas.width / video.videoWidth, canvas.height / video.videoHeight);
-  const width = video.videoWidth * scale;
-  const height = video.videoHeight * scale;
+
+  const scale = Math.max(canvas.width / video.videoWidth, canvas.height / video.videoHeight) * Math.max(1, zoom);
+  const drawWidth = video.videoWidth * scale;
+  const drawHeight = video.videoHeight * scale;
+  const offsetX = (canvas.width - drawWidth) / 2 + Math.max(0, drawWidth - canvas.width) * panX / 2;
+  const offsetY = (canvas.height - drawHeight) / 2 + Math.max(0, drawHeight - canvas.height) * panY / 2;
   context.fillStyle = "#000";
   context.fillRect(0, 0, canvas.width, canvas.height);
-  context.filter = FILTERS.find((item) => item.id === filter)?.preview ?? "none";
-  context.drawImage(video, (canvas.width - width) / 2, (canvas.height - height) / 2, width, height);
+  context.filter = CHISPA_FILTERS[filter];
+  context.drawImage(video, offsetX, offsetY, drawWidth, drawHeight);
   context.filter = "none";
 
   const trimmedText = text.trim().slice(0, 90);
   if (trimmedText) {
+    const fontFamilies: Record<ChispaTextStyle, string> = {
+      classic: "system-ui, sans-serif",
+      elegant: "Georgia, serif",
+      neon: "Arial, sans-serif",
+      retro: "'Trebuchet MS', sans-serif",
+      impact: "Impact, 'Arial Narrow', sans-serif",
+    };
     context.save();
-    context.font = "800 31px system-ui, sans-serif";
-    context.textAlign = "center";
+    context.font = (textStyle === "elegant" ? "700 " : "900 ") + "31px " + fontFamilies[textStyle];
+    context.textAlign = textAlign;
     context.textBaseline = "middle";
-    context.lineWidth = 5;
-    context.strokeStyle = "rgba(0,0,0,.65)";
-    context.fillStyle = "#fff";
-    context.shadowColor = "rgba(0,0,0,.45)";
-    context.shadowBlur = 8;
-    const maxWidth = 420;
+    context.lineWidth = textStyle === "neon" ? 3 : 5;
+    context.strokeStyle = textStyle === "neon" ? "rgba(35,245,220,.95)" : "rgba(0,0,0,.65)";
+    context.fillStyle = textColor;
+    context.shadowColor = textStyle === "neon" ? "rgba(35,245,220,.7)" : "rgba(0,0,0,.45)";
+    context.shadowBlur = textStyle === "neon" ? 12 : 8;
+    const maxWidth = canvas.width - 64;
     const words = trimmedText.split(/\\s+/);
     const lines: string[] = [];
     let line = "";
@@ -147,11 +172,24 @@ function captureVideoFrame(video: HTMLVideoElement, filter: ChispaFilter, text: 
     const visible = lines.slice(0, 3);
     const lineHeight = 37;
     const blockHeight = visible.length * lineHeight;
-    const centerY = position === "top" ? 150 + blockHeight / 2 : position === "center" ? canvas.height / 2 : 690 - blockHeight / 2;
+    const centerY = position === "top" ? canvas.height * .18 + blockHeight / 2 : position === "center" ? canvas.height / 2 : canvas.height * .78 - blockHeight / 2;
+    const x = textAlign === "left" ? 32 : textAlign === "right" ? canvas.width - 32 : canvas.width / 2;
     visible.forEach((entry, index) => {
       const y = centerY - blockHeight / 2 + index * lineHeight + lineHeight / 2;
-      context.strokeText(entry, canvas.width / 2, y, maxWidth);
-      context.fillText(entry, canvas.width / 2, y, maxWidth);
+      if (textBackground) {
+        const measured = Math.min(maxWidth, context.measureText(entry).width + 24);
+        const left = textAlign === "left" ? x - 10 : textAlign === "right" ? x - measured - 10 : x - measured / 2 - 10;
+        context.save();
+        context.shadowBlur = 0;
+        context.fillStyle = "rgba(0,0,0,.62)";
+        context.beginPath();
+        if ("roundRect" in context) context.roundRect(left, y - lineHeight * .42, measured + 20, lineHeight * .84, 10);
+        else context.rect(left, y - lineHeight * .42, measured + 20, lineHeight * .84);
+        context.fill();
+        context.restore();
+      }
+      context.strokeText(entry, x, y, maxWidth);
+      context.fillText(entry, x, y, maxWidth);
     });
     context.restore();
   }
@@ -162,8 +200,8 @@ function captureVideoFrame(video: HTMLVideoElement, filter: ChispaFilter, text: 
         reject(new Error("No se pudo guardar la miniatura."));
         return;
       }
-      resolve(new File([blob], "chispas-cover.jpg", { type: "image/jpeg" }));
-    }, "image/jpeg", 0.9);
+      resolve(new File([blob], "chispas-miniatura.jpg", { type: "image/jpeg" }));
+    }, "image/jpeg", 0.92);
   });
 }
 
@@ -261,7 +299,7 @@ export default function CreatorChispaMobileEditor({ file, previewUrl, onBack, on
           }, { once: true });
         });
       }
-      const imageFile = await captureVideoFrame(video, filter, overlayText, textPosition);
+      const imageFile = await captureVideoFrame(video, filter, overlayText, textPosition, aspectRatio, cropZoom, cropPanX, cropPanY, textStyle, textColor, textAlign, textBackground);
       const nextUrl = URL.createObjectURL(imageFile);
       if (thumbnailUrl) URL.revokeObjectURL(thumbnailUrl);
       setThumbnail(imageFile);

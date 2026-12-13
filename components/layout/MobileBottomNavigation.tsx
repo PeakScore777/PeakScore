@@ -3,13 +3,27 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect } from "react";
-import { Clapperboard, Plus } from "lucide-react";
+import { Plus } from "lucide-react";
 
-function VideosIcon() {
+function HomeIcon() {
   return (
-    <svg viewBox="0 0 24 24" aria-hidden="true" className="size-[25px]" fill="none">
-      <rect x="3.5" y="4" width="17" height="16" rx="3.2" stroke="currentColor" strokeWidth="1.9" />
-      <path d="m10 8.1 5.8 3.9-5.8 3.9V8.1Z" fill="currentColor" />
+    <svg viewBox="0 0 24 24" aria-hidden="true" className="ps-mobile-bottom-navigation__icon ps-mobile-bottom-navigation__home" fill="none">
+      <path
+        d="m3.1 10.7 8.9-7.2 8.9 7.2v8.1a1.8 1.8 0 0 1-1.8 1.8h-4.5v-6.2H9.4v6.2H4.9a1.8 1.8 0 0 1-1.8-1.8v-8.1Z"
+        stroke="currentColor"
+        strokeWidth="1.9"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+}
+
+function ChispasVideoIcon() {
+  return (
+    <svg viewBox="0 0 24 24" aria-hidden="true" className="ps-mobile-bottom-navigation__icon ps-mobile-bottom-navigation__video" fill="none">
+      <rect x="3.5" y="3.1" width="17" height="17.8" rx="3.4" stroke="currentColor" strokeWidth="1.9" />
+      <path d="m9.2 7.7 6.1 4.3-6.1 4.3V7.7Z" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" />
     </svg>
   );
 }
@@ -44,7 +58,7 @@ export default function MobileBottomNavigation() {
         aria-current={videosActive ? "page" : undefined}
         className={"ps-mobile-bottom-navigation__item" + (videosActive ? " is-active" : "")}
       >
-        <VideosIcon />
+        <HomeIcon />
       </Link>
 
       <Link
@@ -53,7 +67,7 @@ export default function MobileBottomNavigation() {
         aria-current={chispasActive ? "page" : undefined}
         className={"ps-mobile-bottom-navigation__item" + (chispasActive ? " is-active" : "")}
       >
-        <Clapperboard className="size-[25px]" strokeWidth={2} />
+        <ChispasVideoIcon />
       </Link>
 
       <button
@@ -63,7 +77,7 @@ export default function MobileBottomNavigation() {
         className="ps-mobile-bottom-navigation__item ps-mobile-bottom-navigation__create"
       >
         <span className="ps-mobile-bottom-navigation__plus">
-          <Plus className="size-[25px]" strokeWidth={2.1} />
+          <Plus className="size-[21px]" strokeWidth={2.15} />
         </span>
       </button>
     </nav>

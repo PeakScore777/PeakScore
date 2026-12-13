@@ -913,5 +913,10 @@ test("el perfil Creator presenta la descripción estilo YouTube y conserva las c
   assert.match(profile, /hidden h-10 w-full items-center justify-center whitespace-nowrap rounded-full bg-white[\s\S]*?sm:inline-flex/);
   assert.match(profile, /hidden h-10 w-full items-center justify-center whitespace-nowrap rounded-full border border-\[#444\][\s\S]*?sm:inline-flex/);
   assert.match(profile, /flex w-full min-w-0 flex-nowrap items-center gap-x-2/);
-  assert.match(profile, /relative inline-block flex-none align-baseline overflow-hidden/);
+  assert.match(profile, /relative inline-flex h-\[1em\] flex-none items-center justify-center overflow-hidden align-middle/);
+  assert.match(profile, /inline-flex h-\[1em\] flex-nowrap items-center whitespace-nowrap leading-none tabular-nums/);
+  assert.doesNotMatch(profile, /inline-flex flex-nowrap items-baseline/);
+  assert.match(publicChannelStats, /relative inline-flex h-\[1em\] flex-none items-center justify-center overflow-hidden align-middle/);
+  assert.match(publicChannelStats, /inline-flex h-\[1em\] flex-nowrap items-center whitespace-nowrap leading-none tabular-nums/);
+  assert.doesNotMatch(publicChannelStats, /inline-flex flex-nowrap items-baseline/);
 });

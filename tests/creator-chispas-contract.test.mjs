@@ -570,7 +570,7 @@ test("la reacción visual reproduce la animación original de Uiverse al cambiar
   assert.match(globalCss, /0% \{ transform: scale\(0\); \}/);
   assert.match(globalCss, /25% \{ transform: scale\(1\.2\); \}/);
   assert.match(globalCss, /50% \{ transform: scale\(1\); filter: brightness\(1\.5\); \}/);
-  assert.match(globalCss, /100% \{ transform: scale\(1\.4\); opacity: 0; display: none; \}/);
+  assert.match(globalCss, /100% \{ transform: scale\(1\.4\); opacity: 0; \}/);
   assert.doesNotMatch(feed, /animation-delay: 0s !important;/);
 });
 
@@ -902,11 +902,13 @@ test("la descripción de Chispas se resume a una línea en PC y restaura su expa
   assert.match(feed, /descriptionDetailsOpen && desktopCommentsLayout && activeItem/);
   assert.match(feed, /className="fixed inset-0 z-\[11990\] hidden items-center justify-end/);
   assert.match(feed, /key="chispa-description-details-backdrop"/);
-  assert.match(feed, /w-\[min\(32vw,440px\)\] max-w-\[440px\]/);
-  assert.match(feed, /h-\[min\(860px,calc\(100svh-64px\)\)\]/);
-  assert.match(feed, /translate-y-\[40px\]/);
+  assert.match(feed, /w-\[min\(495px,calc\(\(100svh-100px\)\*0\.5625\)\)\] max-w-\[calc\(100vw-48px\)\]/);
+  assert.match(feed, /h-\[min\(880px,calc\(100svh-100px\)\)\]/);
+  assert.match(feed, /translate-y-\[38px\]/);
   assert.match(feed, /Detalles de la Chispa/);
-  assert.match(feed, /Información del video y su creador/);
+  assert.doesNotMatch(feed, /Información del video y su creador/);
+  assert.match(feed, /flex shrink-0 items-start justify-between gap-4 px-5 py-4/);
+  assert.doesNotMatch(feed, /border-b border-white\/10 px-5 py-4/);
   assert.match(feed, /Me gusta/);
   assert.match(feed, /Vistas/);
   assert.match(feed, /Comentarios/);

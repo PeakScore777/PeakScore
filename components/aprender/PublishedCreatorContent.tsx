@@ -1562,6 +1562,52 @@ export default function PublishedCreatorContent({
     }
   }
 
+  async function completePlaybackViewSession(positionSeconds: number, durationSeconds: number) {
+    const video = playerVideoRef.current;
+    if (!canInteract || !video || !video.ended || viewCountedRef.current
+      || !Number.isFinite(positionSeconds) || !Number.isFinite(durationSeconds) || durationSeconds < 0.4) return;
+
+    const sessionId = await ensurePlaybackViewSession();
+    if (!sessionId || viewCountedRef.current) return;
+
+    try {
+      const { data, error } = await supabase.rpc("complete_creator_content_view_session", {
+        p_session_id: sessionId,
+        p_duration_seconds: Math.max(0, Math.min(86400, durationSeconds)),
+        p_position_seconds: Math.max(0, Math.min(86400, positionSeconds)),
+      });
+      if (error) {
+        console.warn("[CreatorContentViews] Could not confirm completed playback.", error);
+        return;
+      }
+
+      const result = data && typeof data === "object" ? data as {
+        counted_now?: boolean;
+        already_counted?: boolean;
+        daily_limit_reached?: boolean;
+        expired?: boolean;
+        video_not_finished?: boolean;
+        video_not_fully_verified?: boolean;
+        playback_not_verified?: boolean;
+        view_count?: number;
+      } : {};
+
+      if (result.counted_now || result.already_counted || result.daily_limit_reached) {
+        viewCountedRef.current = true;
+      }
+      if (typeof result.view_count === "number" && Number.isFinite(result.view_count)) {
+        setViewCount(result.view_count);
+      }
+      if (result.expired || result.video_not_finished || result.video_not_fully_verified || result.playback_not_verified) {
+        viewSessionIdRef.current = null;
+        viewSessionAttemptedRef.current = false;
+        lastViewHeartbeatAtRef.current = 0;
+      }
+    } catch (completionError) {
+      console.warn("[CreatorContentViews] Playback completion request failed.", completionError);
+    }
+  }
+
   return (
     <main className="min-h-[calc(100dvh-76px)] w-full min-w-0 max-w-full overflow-x-clip bg-white px-3 py-5 text-[#111111] sm:px-6 sm:py-7">
       <div className="mx-auto w-full min-w-0 max-w-[1600px]">
@@ -1612,6 +1658,7 @@ export default function PublishedCreatorContent({
                       const nextChapter = playable[currentIndex + 1];
 
                       if (nextChapter) {
+                        viewPlaybackOffsetRef.current += Math.max(0, durationSeconds);
                         chapterAdvanceTimerRef.current = setTimeout(() => {
                           chapterAdvanceTimerRef.current = null;
                           setActiveChapterId(nextChapter.id);
@@ -1619,6 +1666,11 @@ export default function PublishedCreatorContent({
                         }, 5000);
                         return;
                       }
+
+                      await completePlaybackViewSession(
+                        viewPlaybackOffsetRef.current + positionSeconds,
+                        viewPlaybackOffsetRef.current + durationSeconds,
+                      );
 
                       if (ratingAlreadySubmittedRef.current) {
                         chapterAdvanceTimerRef.current = setTimeout(() => {

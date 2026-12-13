@@ -12,6 +12,8 @@ const globalNavbar = read("../components/layout/GlobalNavbar.tsx");
 const musicPlayer = read("../components/layout/PeakScoreMusicPlayer.tsx");
 const comments = read("../components/aprender/CreatorContentComments.tsx");
 const feedPage = read("../app/chispas/page.tsx");
+const mobileBottomNavigation = read("../components/layout/MobileBottomNavigation.tsx");
+const explorerRootPage = read("../app/explorador/page.tsx");
 const publicCreatorChannelPage = read("../app/canal/[creatorId]/page.tsx");
 const channelVideos = read("../components/creator/CreatorChannelVideos.tsx");
 const channelRail = read("../components/creator/ChispasChannelRail.tsx");
@@ -901,6 +903,16 @@ test("el título y la descripción de Chispas en escritorio no invaden el reprod
   assert.doesNotMatch(feed, /lg:-translate-x-10|lg:-translate-x-\[370px\]/);
 });
 
+
+test("la descripción expandida de Chispas tiene más altura y crece desde el anclaje inferior en móvil", () => {
+  assert.match(feed, /style=\{\{ bottom: "calc\(66px \+ env\(safe-area-inset-bottom, 0px\)\)" \}\}/);
+  assert.match(feed, /max-h-\[min\(64dvh,560px\)\] overflow-y-auto overscroll-contain whitespace-pre-wrap/);
+});
+
+test("la entrada Videos del menú móvil llega al Explorador sin 404", () => {
+  assert.match(mobileBottomNavigation, /href="\/explorador"/);
+  assert.match(explorerRootPage, /redirect\("\/aprender"\)/);
+});
 
 test("la descripción de Chispas se resume a una línea en PC y restaura su expansión anterior en móvil", () => {
   assert.match(feed, /block w-full max-w-full truncate text-left text-xs leading-5 text-white\/70/);

@@ -171,6 +171,15 @@ export default function RegisterPage() {
       return;
     }
 
+    const requestedPersona = new URLSearchParams(window.location.search).get("persona");
+    const signupPersona =
+      requestedPersona === "student" ||
+      requestedPersona === "parent" ||
+      requestedPersona === "professor" ||
+      requestedPersona === "other"
+        ? requestedPersona
+        : "student";
+
     setLoading(true);
 
     try {
@@ -179,7 +188,11 @@ export default function RegisterPage() {
         password,
         options: {
           captchaToken,
-          data: { full_name: cleanName, name: cleanName },
+          data: {
+            full_name: cleanName,
+            name: cleanName,
+            signup_persona: signupPersona,
+          },
         },
       });
 

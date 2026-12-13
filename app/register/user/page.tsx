@@ -60,7 +60,7 @@ export default function RegisterPage() {
       }
 
       try {
-        const stored = window.sessionStorage.getItem("peakscore_signup_onboarding");
+        const stored = window.sessionStorage.getItem("peakscore_signup_onboarding_v2");
         if (stored) {
           const onboarding = JSON.parse(stored) as { displayName?: unknown };
           if (typeof onboarding.displayName === "string" && onboarding.displayName.trim()) {
@@ -185,7 +185,7 @@ export default function RegisterPage() {
 
     let signupOnboarding: Record<string, unknown> = {};
     try {
-      const storedOnboarding = window.sessionStorage.getItem("peakscore_signup_onboarding");
+      const storedOnboarding = window.sessionStorage.getItem("peakscore_signup_onboarding_v2");
       const parsedOnboarding: unknown = storedOnboarding ? JSON.parse(storedOnboarding) : null;
       if (parsedOnboarding && typeof parsedOnboarding === "object" && !Array.isArray(parsedOnboarding)) {
         signupOnboarding = parsedOnboarding as Record<string, unknown>;

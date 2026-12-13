@@ -9,12 +9,10 @@ function HomeIcon() {
   return (
     <svg viewBox="0 0 24 24" aria-hidden="true" className="ps-mobile-bottom-navigation__icon ps-mobile-bottom-navigation__home" fill="none">
       <path
-        d="m3.1 10.7 8.9-7.2 8.9 7.2v8.1a1.8 1.8 0 0 1-1.8 1.8h-4.5v-6.2H9.4v6.2H4.9a1.8 1.8 0 0 1-1.8-1.8v-8.1Z"
-        stroke="currentColor"
-        strokeWidth="1.9"
-        strokeLinecap="round"
-        strokeLinejoin="round"
+        d="M12 2.7 1.8 10.9a1.15 1.15 0 0 0 1.45 1.78l.65-.52v7.1a2 2 0 0 0 2 2h12.2a2 2 0 0 0 2-2v-7.1l.65.52a1.15 1.15 0 1 0 1.45-1.78L12 2.7Z"
+        fill="currentColor"
       />
+      <path d="M9.1 21.1v-6.4a2.9 2.9 0 0 1 5.8 0v6.4" fill="#080808" />
     </svg>
   );
 }
@@ -77,7 +75,7 @@ export default function MobileBottomNavigation() {
         className="ps-mobile-bottom-navigation__item ps-mobile-bottom-navigation__create"
       >
         <span className="ps-mobile-bottom-navigation__plus">
-          <Plus className="size-[21px]" strokeWidth={2.15} />
+          <Plus className="size-[16px]" strokeWidth={2.2} />
         </span>
       </button>
     </nav>

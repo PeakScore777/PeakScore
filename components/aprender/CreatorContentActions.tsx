@@ -742,7 +742,6 @@ export default function CreatorContentActions({
                   creatorId={creatorId}
                   initialCount={commentCount}
                   theme="dark"
-                  showSorting
                   compactChispaMobileComposer
                   onCountChange={setCommentCount}
                 />

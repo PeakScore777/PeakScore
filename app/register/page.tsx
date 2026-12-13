@@ -929,7 +929,7 @@ export default function RegisterPage() {
                 maxLength={3}
                 value={customMinutes}
                 onChange={(event) => {
-                  const digits = event.target.value.replace(/\\D/g, "").slice(0, 3);
+                  const digits = Array.from(event.target.value).filter((character) => character >= "0" && character <= "9").join("").slice(0, 3);
                   const numericValue = Number(digits);
                   setCustomMinutes(digits && numericValue > 600 ? "600" : digits);
                 }}
@@ -939,7 +939,7 @@ export default function RegisterPage() {
               <span className="text-[12px] text-zinc-500">min</span>
               <button
                 type="button"
-                disabled={!/^\\d{1,3}$/.test(customMinutes) || Number(customMinutes) < 5}
+                disabled={!customMinutes || Number(customMinutes) < 5 || Number(customMinutes) > 600}
                 onClick={() => choose("dailyMinutes", normalizeDailyMinutes(Number(customMinutes)))}
                 className="h-[40px] rounded-[10px] px-4 text-[12px] font-bold text-white disabled:opacity-40"
                 style={{ backgroundColor: accent }}

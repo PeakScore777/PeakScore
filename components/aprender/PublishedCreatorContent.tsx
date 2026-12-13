@@ -1648,14 +1648,23 @@ export default function PublishedCreatorContent({
                     }}
                     onEnded={async (positionSeconds, durationSeconds) => {
                       if (chapterAdvanceTimerRef.current) clearTimeout(chapterAdvanceTimerRef.current);
+                      const currentIndex = playable.findIndex((chapter) => chapter.id === activeChapter.id);
+                      const nextChapter = playable[currentIndex + 1];
+
+                      // Confirm the whole video immediately at the final media-ended event.
+                      if (!nextChapter) {
+                        await completePlaybackViewSession(
+                          viewPlaybackOffsetRef.current + positionSeconds,
+                          viewPlaybackOffsetRef.current + durationSeconds,
+                        );
+                      }
+
                       const ratingSessionId = await recordClassRatingProgress(
                         activeChapter.id,
                         positionSeconds,
                         durationSeconds,
                         true,
                       );
-                      const currentIndex = playable.findIndex((chapter) => chapter.id === activeChapter.id);
-                      const nextChapter = playable[currentIndex + 1];
 
                       if (nextChapter) {
                         viewPlaybackOffsetRef.current += Math.max(0, durationSeconds);
@@ -1666,11 +1675,6 @@ export default function PublishedCreatorContent({
                         }, 5000);
                         return;
                       }
-
-                      await completePlaybackViewSession(
-                        viewPlaybackOffsetRef.current + positionSeconds,
-                        viewPlaybackOffsetRef.current + durationSeconds,
-                      );
 
                       if (ratingAlreadySubmittedRef.current) {
                         chapterAdvanceTimerRef.current = setTimeout(() => {

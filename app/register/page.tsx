@@ -169,16 +169,16 @@ const PERSONAS: Array<{
   },
 ];
 
-const REFERRAL_OPTIONS: Array<{ label: string; value: string; Icon?: LucideIcon; image?: string }> = [
-  { label: "Instagram", value: "instagram", Icon: Camera },
-  { label: "TikTok", value: "tiktok", Icon: MessageCircle },
-  { label: "YouTube", value: "youtube", Icon: PlayCircle },
-  { label: "Facebook", value: "facebook", Icon: Users },
+const REFERRAL_OPTIONS: Array<{ label: string; value: string; image: string }> = [
+  { label: "Instagram", value: "instagram", image: "/images/onbording/roles/instagram.webp" },
+  { label: "TikTok", value: "tiktok", image: "/images/onbording/roles/tiktok.webp" },
+  { label: "YouTube", value: "youtube", image: "/images/onbording/roles/youtube.webp" },
+  { label: "Facebook", value: "facebook", image: "/images/onbording/roles/facebook.webp" },
   { label: "Amigos o familiares", value: "friends", image: "/images/onbording/roles/padre-corazon.webp" },
-  { label: "Google u otro buscador", value: "search", Icon: Search },
-  { label: "Profesor o colegio", value: "school", Icon: School },
-  { label: "ChatGPT u otra IA", value: "ai", Icon: Brain },
-  { label: "En otro lugar", value: "other", Icon: MapPin },
+  { label: "Google u otro buscador", value: "search", image: "/images/onbording/roles/google-otro-buscador.webp" },
+  { label: "Profesor o colegio", value: "school", image: "/images/onbording/roles/profesor-o-colegio.webp" },
+  { label: "ChatGPT u otra IA", value: "ai", image: "/images/onbording/roles/chatgpt-otra-ia.webp" },
+  { label: "En otro lugar", value: "other", image: "/images/onbording/roles/otro-lugar.webp" },
 ];
 
 const STUDENT_NEEDS = [
@@ -732,26 +732,22 @@ export default function RegisterPage() {
       case "referral":
         return (
           <div className="grid grid-cols-3 gap-2.5">
-            {REFERRAL_OPTIONS.map(({ label, value, Icon, image }) => (
+            {REFERRAL_OPTIONS.map(({ label, value, image }) => (
               <button
                 key={value}
                 type="button"
                 onClick={() => choose("referralSource", value)}
-                className="flex min-h-[88px] flex-col items-center justify-center gap-2 rounded-[15px] border border-white/[0.12] bg-[#1b1b1d] px-2 py-3 text-center transition hover:border-white/25 hover:bg-[#242427] active:scale-[.98]"
+                className="flex min-h-[108px] flex-col items-center justify-center gap-2 rounded-[15px] border border-white/[0.12] bg-[#1b1b1d] px-2 py-3 text-center transition hover:border-white/25 hover:bg-[#242427] active:scale-[.98]"
               >
-                {image ? (
-                  <Image
-                    src={image}
-                    alt=""
-                    width={64}
-                    height={64}
-                    sizes="32px"
-                    className="h-8 w-8 object-contain"
-                    aria-hidden="true"
-                  />
-                ) : Icon ? (
-                  <Icon size={22} className="text-white/85" aria-hidden="true" />
-                ) : null}
+                <Image
+                  src={image}
+                  alt=""
+                  width={96}
+                  height={96}
+                  sizes="48px"
+                  className="h-12 w-12 shrink-0 object-contain"
+                  aria-hidden="true"
+                />
                 <span className="text-[11px] font-semibold leading-4 text-white">{label}</span>
               </button>
             ))}

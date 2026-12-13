@@ -580,7 +580,7 @@ export default function RegisterPage() {
           ? "Una preparación constante puede ayudarle a fortalecer sus competencias para el Saber 11."
           : "Tu puntaje objetivo nos ayudará a orientar la práctica y los simulacros. No es una predicción de tu resultado.";
       case "concern":
-        return "Elige lo que más se parece a tu situación actual.";
+        return "";
       case "goal":
         return "";
       case "educationLevel":

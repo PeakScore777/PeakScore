@@ -96,27 +96,30 @@ const EMPTY_ONBOARDING: SignupOnboarding = {
   careerOrArea: "",
 };
 
-const STEP_ORDER: StepId[] = [
-  "persona",
-  "referral",
-  "name",
-  "need",
-  "examDate",
-  "dailyTime",
-  "timeTip",
-  "targetScore",
-  "targetPreview",
-  "concern",
-  "goal",
-  "educationLevel",
-  "grade",
-  "experience",
-  "mathConfidence",
-  "areaFocus",
-  "career",
-  "building",
-  "summary",
+const ALL_STEP_IDS: StepId[] = [
+  "persona", "referral", "name", "need", "examDate", "dailyTime", "timeTip",
+  "targetScore", "targetPreview", "concern", "goal", "educationLevel", "grade",
+  "experience", "mathConfidence", "areaFocus", "career", "building", "summary",
 ];
+
+function getStepOrder(persona: Persona | ""): StepId[] {
+  const common: StepId[] = ["persona", "referral", "name", "need"];
+
+  if (persona === "professor") {
+    return [...common, "timeTip", "concern", "goal", "educationLevel", "career", "building", "summary"];
+  }
+  if (persona === "parent") {
+    return [...common, "dailyTime", "timeTip", "concern", "goal", "targetPreview", "educationLevel", "grade", "areaFocus", "career", "building", "summary"];
+  }
+  if (persona === "other") {
+    return [...common, "dailyTime", "timeTip", "goal", "building", "summary"];
+  }
+  return [
+    ...common, "examDate", "targetScore", "dailyTime", "timeTip", "concern", "goal",
+    "targetPreview", "educationLevel", "grade", "experience", "mathConfidence",
+    "areaFocus", "career", "building", "summary",
+  ];
+}
 
 const ACCENTS: Record<StepId, string> = {
   persona: "#f0521c",
@@ -193,6 +196,24 @@ const CONCERNS = [
   ["weak_subjects", "Tengo vacíos en una o varias áreas."],
   ["time", "Siento que no me alcanza el tiempo."],
   ["consistency", "Me cuesta mantener un hábito de estudio."],
+] as const;
+
+const PARENT_CONCERNS = [
+  ["support", "No sé cómo acompañarle en su preparación."],
+  ["routine", "Le cuesta mantener una rutina de estudio."],
+  ["exam_stress", "Los simulacros o el ICFES le generan estrés."],
+  ["weak_areas", "Tiene dificultades en una o varias áreas."],
+  ["study_focus", "No sabe qué temas necesita reforzar."],
+  ["score", "Me preocupa que no alcance el puntaje que necesita."],
+] as const;
+
+const PROFESSOR_CONCERNS = [
+  ["different_levels", "En mi grupo hay estudiantes con niveles muy distintos."],
+  ["question_style", "Les cuesta resolver preguntas tipo ICFES."],
+  ["time", "No tengo tiempo para acompañar a cada estudiante."],
+  ["identify_gaps", "Necesito detectar vacíos por competencia."],
+  ["follow_up", "Me cuesta hacer seguimiento al progreso individual."],
+  ["resources", "Necesito más recursos para practicar y evaluar."],
 ] as const;
 
 const GOALS = [
@@ -305,19 +326,23 @@ export default function RegisterPage() {
   const [customCareer, setCustomCareer] = useState("");
   const [buildProgress, setBuildProgress] = useState(0);
   const [ready, setReady] = useState(false);
+  const activeSteps = useMemo(() => getStepOrder(answers.persona), [answers.persona]);
 
   useEffect(() => {
     const frame = window.requestAnimationFrame(() => {
       try {
         const saved = window.sessionStorage.getItem(STORAGE_KEY);
         const savedStep = window.sessionStorage.getItem(STEP_KEY);
+        let restoredAnswers = EMPTY_ONBOARDING;
         if (saved) {
           const parsed = JSON.parse(saved) as Partial<SignupOnboarding>;
-          setAnswers({ ...EMPTY_ONBOARDING, ...parsed });
+          restoredAnswers = { ...EMPTY_ONBOARDING, ...parsed };
+          setAnswers(restoredAnswers);
         }
         if (savedStep !== null) {
           const parsedStep = Number(savedStep);
-          if (Number.isInteger(parsedStep) && parsedStep >= 0 && parsedStep < STEP_ORDER.length) {
+          const restoredSteps = getStepOrder(restoredAnswers.persona);
+          if (Number.isInteger(parsedStep) && parsedStep >= 0 && parsedStep < restoredSteps.length) {
             setStepIndex(parsedStep);
           }
         }
@@ -341,22 +366,22 @@ export default function RegisterPage() {
   }, [answers, stepIndex, ready]);
 
   useEffect(() => {
-    if (STEP_ORDER[stepIndex] !== "building") return;
+    if (activeSteps[stepIndex] !== "building") return;
     const progressTimer = window.setInterval(() => {
       setBuildProgress((current) => Math.min(100, current + 20));
     }, 300);
     const finishTimer = window.setTimeout(() => {
-      setStepIndex(STEP_ORDER.indexOf("summary"));
+      setStepIndex(activeSteps.indexOf("summary"));
     }, 1900);
     return () => {
       window.clearInterval(progressTimer);
       window.clearTimeout(finishTimer);
     };
-  }, [stepIndex]);
+  }, [stepIndex, activeSteps]);
 
-  const step = STEP_ORDER[stepIndex];
+  const step = activeSteps[Math.min(stepIndex, activeSteps.length - 1)] ?? "persona";
   const accent = ACCENTS[step];
-  const progress = step === "summary" ? 100 : Math.round((stepIndex / (STEP_ORDER.length - 2)) * 100);
+  const progress = step === "summary" ? 100 : Math.min(99, Math.round((stepIndex / (activeSteps.length - 2)) * 100));
   const isParent = answers.persona === "parent";
   const isProfessor = answers.persona === "professor";
   const isStudent = answers.persona === "student";
@@ -414,7 +439,7 @@ export default function RegisterPage() {
         return isParent
           ? "¿En qué nivel educativo está tu hijo?"
           : isProfessor
-            ? "¿A qué nivel enseñas principalmente?"
+            ? "¿A quién enseñas?"
             : "¿En qué nivel estás estudiando?";
       case "grade":
         return isParent
@@ -436,7 +461,7 @@ export default function RegisterPage() {
             : "¿Qué tan cómodo te sientes con Matemáticas?";
       case "areaFocus":
         return isProfessor
-          ? "¿En qué área del ICFES trabajas principalmente?"
+          ? "¿Qué enseñas?"
           : isParent
             ? "¿Qué área del ICFES necesita reforzar tu hijo?"
             : "¿Qué área del ICFES quieres fortalecer primero?";
@@ -496,7 +521,7 @@ export default function RegisterPage() {
   }
 
   function advance() {
-    setStepIndex((current) => Math.min(current + 1, STEP_ORDER.length - 1));
+    setStepIndex((current) => Math.min(current + 1, activeSteps.length - 1));
   }
 
   function choose<K extends keyof SignupOnboarding>(key: K, value: SignupOnboarding[K]) {
@@ -515,7 +540,7 @@ export default function RegisterPage() {
     };
     try {
       window.sessionStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
-      window.sessionStorage.setItem(STEP_KEY, String(STEP_ORDER.indexOf("summary")));
+      window.sessionStorage.setItem(STEP_KEY, String(activeSteps.indexOf("summary")));
     } catch {
       // La ruta de registro sigue disponible.
     }
@@ -539,6 +564,15 @@ export default function RegisterPage() {
   }
 
   function pickEducationOptions() {
+    if (isProfessor) {
+      return [
+        ["primary", "Primaria", "Grados 1.º a 5.º."],
+        ["basic_secondary", "Secundaria básica", "Grados 6.º a 9.º."],
+        ["middle", "Educación media", "Grados 10.º y 11.º."],
+        ["higher", "Educación superior", "Técnico, tecnológico o universitario."],
+        ["other", "Otro nivel", "Trabajo con otros grupos."],
+      ] as const;
+    }
     return [
       ["secondary", "Básica secundaria", "Estoy cursando grados 6.º a 9.º."],
       ["middle", "Educación media", "Estoy cursando 10.º u 11.º."],
@@ -846,6 +880,31 @@ export default function RegisterPage() {
         );
 
       case "targetPreview":
+        if (isParent) {
+          return (
+            <div className="space-y-4 rounded-[16px] border border-white/[0.12] bg-[#1b1b1d] p-4 sm:p-5">
+              <div className="rounded-[13px] p-4" style={{ backgroundColor: accent + "18" }}>
+                <p className="text-[19px] font-extrabold leading-tight text-white">
+                  Ayúdale a conseguir las calificaciones que necesita para su futuro.
+                </p>
+                <p className="mt-2 text-[12px] leading-5 text-zinc-400">
+                  PeakScore organizará una ruta de práctica para que pueda avanzar por competencias y revisar su progreso.
+                </p>
+              </div>
+              <svg viewBox="0 0 320 104" role="img" aria-label="Ilustración del progreso de estudio" className="h-[104px] w-full">
+                <path d="M10 88 C55 84 63 70 100 72 S155 49 190 54 S245 20 310 12" fill="none" stroke={accent} strokeWidth="4" strokeLinecap="round" />
+                <path d="M10 88 C55 84 63 70 100 72 S155 49 190 54 S245 20 310 12 L310 104 L10 104 Z" fill={accent} opacity=".12" />
+                {[10, 100, 190, 310].map((x, index) => <circle key={x} cx={x} cy={[88, 72, 54, 12][index]} r="4.5" fill={accent} />)}
+              </svg>
+              <div className="flex justify-between text-[10px] text-zinc-500">
+                <span>Fundamentos</span><span>Práctica</span><span>Simulacros</span>
+              </div>
+              <button type="button" onClick={advance} className="flex h-[49px] w-full items-center justify-center gap-2 rounded-[12px] font-bold text-white" style={{ backgroundColor: accent }}>
+                Continuar <ArrowRight size={17} />
+              </button>
+            </div>
+          );
+        }
         return (
           <div className="space-y-4 rounded-[16px] border border-white/[0.12] bg-[#1b1b1d] p-4 sm:p-5">
             <div className="flex items-end justify-between gap-3">
@@ -870,10 +929,11 @@ export default function RegisterPage() {
           </div>
         );
 
-      case "concern":
+      case "concern": {
+        const concernOptions = isParent ? PARENT_CONCERNS : isProfessor ? PROFESSOR_CONCERNS : CONCERNS;
         return (
           <div className="flex flex-col gap-2.5">
-            {CONCERNS.map(([value, label], index) => (
+            {concernOptions.map(([value, label], index) => (
               <ChoiceCard
                 key={value}
                 label={label}
@@ -884,6 +944,7 @@ export default function RegisterPage() {
             ))}
           </div>
         );
+      }
 
       case "goal": {
         const personaGoals: readonly (readonly [string, string])[] = isParent
@@ -931,8 +992,9 @@ export default function RegisterPage() {
                   setAnswers((current) => ({
                     ...current,
                     educationLevel: value,
-                    schoolGrade:
-                      value === "graduate"
+                    schoolGrade: isProfessor
+                      ? "otro"
+                      : value === "graduate"
                         ? "graduado"
                         : value === "higher" || value === "other"
                           ? "otro"
@@ -1025,11 +1087,11 @@ export default function RegisterPage() {
             <input
               value={customCareer}
               onChange={(event) => setCustomCareer(event.target.value)}
-              placeholder={isProfessor ? "Escribe qué quieres trabajar con tus estudiantes" : "Escribe la carrera que te interesa"}
+              placeholder={isProfessor ? "Escribe qué asignaturas o áreas enseñas" : "Escribe la carrera que te interesa"}
               className="h-[52px] w-full rounded-[13px] border border-white/20 bg-[#1b1b1d] px-4 text-[14px] text-white outline-none placeholder:text-zinc-500 focus:border-white/60"
             />
             <div>
-              <p className="mb-2 text-[11px] font-semibold text-zinc-400">{isProfessor ? "O elige lo que quieres potenciar" : "O elige una opción"}</p>
+              <p className="mb-2 text-[11px] font-semibold text-zinc-400">{isProfessor ? "O elige las áreas que enseñas" : "O elige una opción"}</p>
               <div className="flex flex-wrap gap-2">
                 {(isProfessor ? ICFES_AREAS : CAREERS).map((item) => (
                   <button
@@ -1100,12 +1162,16 @@ export default function RegisterPage() {
             <div className="rounded-[15px] border border-white/[0.12] bg-[#1b1b1d] p-4">
               {[
                 ["Objetivo", answers.goalDetail || learningGoalLabel],
-                ["Grado", ({ noveno: "Noveno (9.º)", decimo: "Décimo (10.º)", undecimo: "Undécimo (11.º)", graduado: "Bachiller graduado", otro: "Otro nivel" } as Record<string, string>)[answers.schoolGrade] ?? "Por definir"],
-                ["Meta de puntaje", answers.targetScore + " / 500"],
-                ["Estudio diario", answers.dailyMinutes + " minutos"],
-                ["Fecha del ICFES", examDateText],
-                ["Área de enfoque", answers.areaFocus || "Por definir"],
-                [isProfessor ? "Área que enseña" : "Carrera de interés", answers.careerOrArea || "Por definir"],
+                ...(isProfessor
+                  ? [["A quién enseña", answers.educationLevel || "Por definir"]]
+                  : [["Grado", ({ noveno: "Noveno (9.º)", decimo: "Décimo (10.º)", undecimo: "Undécimo (11.º)", graduado: "Bachiller graduado", otro: "Otro nivel" } as Record<string, string>)[answers.schoolGrade] ?? "Por definir"]]),
+                ...(isStudent ? [["Meta de puntaje", answers.targetScore + " / 500"]] : []),
+                ...(isProfessor
+                  ? [["Tiempo sugerido", "30 minutos al día"]]
+                  : [["Estudio diario", answers.dailyMinutes + " minutos"]]),
+                ...(isStudent ? [["Fecha del ICFES", examDateText]] : []),
+                ...(!isProfessor && !isOther ? [["Área de enfoque", answers.areaFocus || "Por definir"]] : []),
+                [isProfessor ? "Qué enseña" : isParent ? "Carrera de interés de tu hijo" : "Carrera de interés", answers.careerOrArea || "Por definir"],
               ].map(([label, value]) => (
                 <div key={label} className="flex items-start justify-between gap-4 border-b border-white/[0.08] py-3 last:border-0 last:pb-0 first:pt-0">
                   <span className="text-[11px] text-zinc-400">{label}</span>

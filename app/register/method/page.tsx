@@ -37,13 +37,20 @@ export default function RegisterMethodPage() {
   const router = useRouter();
   const [persona, setPersona] = useState<SignupPersona>("student");
   const [displayName, setDisplayName] = useState("");
+  const [routeAuthorized, setRouteAuthorized] = useState(false);
 
   useEffect(() => {
     const frame = window.requestAnimationFrame(() => {
-      const requestedPersona = new URLSearchParams(window.location.search).get("persona");
-      if (isSignupPersona(requestedPersona)) setPersona(requestedPersona);
-
       try {
+        const completed = window.sessionStorage.getItem("peakscore_signup_complete_v2") === "1";
+        if (!completed) {
+          router.replace("/register");
+          return;
+        }
+
+        const requestedPersona = new URLSearchParams(window.location.search).get("persona");
+        if (isSignupPersona(requestedPersona)) setPersona(requestedPersona);
+
         const stored = window.sessionStorage.getItem("peakscore_signup_onboarding_v2");
         if (stored) {
           const onboarding = JSON.parse(stored) as { displayName?: unknown; persona?: unknown };
@@ -54,13 +61,15 @@ export default function RegisterMethodPage() {
             setPersona(storedPersona);
           }
         }
+        setRouteAuthorized(true);
       } catch {
-        // La elección de método continúa disponible si sessionStorage no está disponible.
+        // Si el navegador bloquea sessionStorage, no bloqueamos los métodos de acceso.
+        setRouteAuthorized(true);
       }
     });
 
     return () => window.cancelAnimationFrame(frame);
-  }, []);
+  }, [router]);
   const [legalAccepted, setLegalAccepted] = useState(false);
   const [loading, setLoading] = useState<"google" | "apple" | null>(null);
   const [error, setError] = useState("");
@@ -101,6 +110,8 @@ export default function RegisterMethodPage() {
       setLoading(null);
     }
   }
+
+  if (!routeAuthorized) return null;
 
   return (
     <main className="min-h-[100svh] overflow-x-hidden bg-[#0b0b0c] px-4 py-8 text-white sm:px-6 sm:py-12">

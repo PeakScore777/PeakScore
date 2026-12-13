@@ -629,7 +629,7 @@ export default function CreatorChispasUploader({ onCreated, variant = "studio", 
                             <span className="grid size-8 shrink-0 place-items-center rounded-full border border-white/45 bg-black/35 text-[12px] font-black">T</span>
                             <span className="min-w-0">
                               <span className="block truncate text-[11px] font-extrabold">Tu perfil</span>
-                              <span className="block truncate text-[9px] font-medium text-white/75">@tuusuario</span>
+                              <span className="block truncate text-[9px] font-medium text-white">@tuusuario</span>
                             </span>
                           </div>
                           <p className="line-clamp-2 text-[12px] font-extrabold leading-4">{title.trim() || "Tu título aparecerá aquí"}</p>
@@ -659,7 +659,7 @@ export default function CreatorChispasUploader({ onCreated, variant = "studio", 
                     </div>
                   )}
                   {preparingFile && previewUrl && <p className="mt-3 text-xs text-white/55">Preparando video y portada...</p>}
-                  {error && <p role="alert" aria-live="polite" className="mt-4 max-w-[340px] text-[11px] leading-5 text-white/75">{error}</p>}
+                  {error && <p role="alert" aria-live="polite" className="mt-4 max-w-[340px] text-[11px] leading-5 text-white">{error}</p>}
                 </section>
               ) : (
                 <div className="creator-chispas-scroll min-h-0 flex-1 space-y-5 overflow-y-auto overscroll-contain px-4 py-5 pb-7 [scrollbar-color:#777_transparent] [scrollbar-width:thin] [&::-webkit-scrollbar]:w-1.5 [&::-webkit-scrollbar-track]:bg-transparent [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-[#666]">
@@ -680,7 +680,7 @@ export default function CreatorChispasUploader({ onCreated, variant = "studio", 
                             <span>{subject}</span><ChevronDown className={"size-4 text-white/55 transition-transform "+(subjectMenuOpen?"rotate-180":"")}/>
                           </button>
                           {subjectMenuOpen && <div role="listbox" aria-label="Materias disponibles" className="absolute inset-x-0 bottom-[calc(100%+6px)] z-30 max-h-40 overflow-y-auto overscroll-contain rounded-xl border border-white/15 bg-[#111111] p-1 shadow-[0_18px_50px_rgba(0,0,0,.75)]">
-                            {SUBJECTS.filter((item)=>item!==subject).map((item)=><button key={item} type="button" role="option" aria-selected={false} onClick={()=>{setSubject(item);setSubjectMenuOpen(false);}} className="flex min-h-10 w-full items-center rounded-lg px-3 text-left text-sm font-medium text-white/75 transition hover:bg-white/[.09] hover:text-white">{item}</button>)}
+                            {SUBJECTS.filter((item)=>item!==subject).map((item)=><button key={item} type="button" role="option" aria-selected={false} onClick={()=>{setSubject(item);setSubjectMenuOpen(false);}} className="flex min-h-10 w-full items-center rounded-lg px-3 text-left text-sm font-medium text-white transition hover:bg-white/[.09] hover:text-white">{item}</button>)}
                           </div>}
                         </div>
                       </div>
@@ -698,12 +698,12 @@ export default function CreatorChispasUploader({ onCreated, variant = "studio", 
                     </aside>
                   </div>
 
-                  <label className="flex cursor-pointer items-start gap-3 rounded-xl border border-white/10 bg-white/[.025] px-3.5 py-3.5 text-[11px] leading-5 text-white/75">
+                  <label className="flex cursor-pointer items-start gap-3 rounded-xl border border-white/10 bg-white/[.025] px-3.5 py-3.5 text-[11px] leading-5 text-white">
                     <input type="checkbox" checked={rightsConfirmed} onChange={(event) => setRightsConfirmed(event.target.checked)} disabled={busy || draftCreated} className="mt-0.5 size-4 shrink-0 accent-white"/>
                     <span>Confirmo que tengo los derechos o permisos necesarios para todo el video, incluida la música, el audio, las imágenes y los fragmentos de terceros.</span>
                   </label>
                   <p className="text-[10px] leading-5 text-white/40">Tu Chispa se publicará como contenido público y gratuito. Puedes publicar hasta 2 Chispas al día.</p>
-                  {error && <p role="alert" aria-live="polite" className="text-[11px] leading-5 text-white/75">{error}</p>}
+                  {error && <p role="alert" aria-live="polite" className="text-[11px] leading-5 text-white">{error}</p>}
                   {busy && <CreatorUploadProgress progress={progress} stage={stage} fileName={file?.name} tone="neutral"/>}
                 </div>
               )}
@@ -752,7 +752,7 @@ export default function CreatorChispasUploader({ onCreated, variant = "studio", 
                           <span>{subject}</span><ChevronDown className={"size-4 text-white/55 transition-transform "+(subjectMenuOpen?"rotate-180":"")}/>
                         </button>
                         {subjectMenuOpen && <div role="listbox" aria-label="Materias disponibles" className="absolute inset-x-0 top-[calc(100%+6px)] z-30 max-h-36 overflow-y-auto overscroll-contain rounded-lg border border-white/15 bg-[#111111] p-1 shadow-[0_18px_50px_rgba(0,0,0,.75)] [scrollbar-color:#777_transparent] [scrollbar-width:thin] [&::-webkit-scrollbar]:w-1 [&::-webkit-scrollbar-track]:bg-transparent [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-[#666] [&::-webkit-scrollbar-thumb:hover]:bg-[#888]">
-                          {SUBJECTS.filter((item)=>item!==subject).map((item)=><button key={item} type="button" role="option" aria-selected={false} onClick={()=>{setSubject(item);setSubjectMenuOpen(false);}} className="flex min-h-8 w-full items-center rounded-md px-3 text-left text-[13px] font-medium text-white/75 transition hover:bg-white/[.09] hover:text-white focus-visible:bg-white/[.09] focus-visible:outline-none">{item}</button>)}
+                          {SUBJECTS.filter((item)=>item!==subject).map((item)=><button key={item} type="button" role="option" aria-selected={false} onClick={()=>{setSubject(item);setSubjectMenuOpen(false);}} className="flex min-h-8 w-full items-center rounded-md px-3 text-left text-[13px] font-medium text-white transition hover:bg-white/[.09] hover:text-white focus-visible:bg-white/[.09] focus-visible:outline-none">{item}</button>)}
                         </div>}
                       </div>
                     </div>
@@ -798,12 +798,12 @@ export default function CreatorChispasUploader({ onCreated, variant = "studio", 
                 </aside>
               </div>
 
-              <label className="flex cursor-pointer items-start gap-3 rounded-lg border border-white/10 bg-white/[.025] px-3.5 py-3 text-[11px] leading-5 text-white/75">
+              <label className="flex cursor-pointer items-start gap-3 rounded-lg border border-white/10 bg-white/[.025] px-3.5 py-3 text-[11px] leading-5 text-white">
                 <input type="checkbox" checked={rightsConfirmed} onChange={(event) => setRightsConfirmed(event.target.checked)} disabled={busy || draftCreated} className="mt-0.5 size-4 shrink-0 accent-white"/>
                 <span>Confirmo que tengo los derechos o permisos necesarios para todo el video, incluida la música, el audio, las imágenes y los fragmentos de terceros.</span>
               </label>
               <p className="text-[10px] leading-5 text-white/40">Máximo 2 Chispas al día por cuenta. La publicación es inmediata y la comprobación de derechos se realiza después.</p>
-              {error && <p role="alert" aria-live="polite" className="rounded-lg border border-white/10 bg-[#141414] px-3.5 py-2.5 text-[11px] leading-5 text-white/75">{error}</p>}
+              {error && <p role="alert" aria-live="polite" className="rounded-lg border border-white/10 bg-[#141414] px-3.5 py-2.5 text-[11px] leading-5 text-white">{error}</p>}
               {busy && <CreatorUploadProgress progress={progress} stage={stage} fileName={file?.name} tone="neutral"/>}
               <footer className="flex flex-wrap justify-end gap-2 border-t border-white/10 pt-4">
                 <button type="button" disabled={busy||draftCreated} onClick={()=>setOpen(false)} className="h-10 rounded-full border border-white/20 px-5 text-xs font-semibold text-white/70 hover:bg-white/5 disabled:opacity-40">Cancelar</button>

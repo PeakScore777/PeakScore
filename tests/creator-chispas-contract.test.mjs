@@ -842,10 +842,10 @@ test("la creación móvil de Chispas incorpora editor de tres etapas con recorte
   assert.match(uploader, /handleMobileEditApplied/);
   assert.match(mobileEditor, /Recortar/);
   assert.match(mobileEditor, /Texto/);
-  assert.match(mobileEditor, /Filtros/);
+  assert.match(mobileEditor, /Efectos/);
   assert.match(mobileEditor, /Miniatura/);
   assert.match(mobileEditor, /renderEditedChispaVideo/);
-  assert.match(mobileEditor, /Usar este momento/);
+  assert.match(mobileEditor, /Usar este fotograma/);
   assert.doesNotMatch(mobileEditor, /Stickers|Agregar sonido|Añadir sonido|Control de volumen/);
   assert.match(editRenderer, /createMediaElementSource/);
   assert.match(editRenderer, /createMediaStreamDestination/);

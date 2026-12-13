@@ -717,6 +717,7 @@ export default function ChispasFeed({
   const [muted, setMuted] = useState(true);
   const [paused, setPaused] = useState(false);
   const [commentsOpen, setCommentsOpen] = useState(false);
+  const [desktopCommentsLayout, setDesktopCommentsLayout] = useState(false);
   const [commentPanelCount, setCommentPanelCount] = useState(0);
   const [commentsExpanded, setCommentsExpanded] = useState(false);
   const commentsDragControls = useDragControls();
@@ -757,6 +758,14 @@ export default function ChispasFeed({
   );
   const viewportRef = useRef<HTMLDivElement>(null);
   const videoRefs = useRef<Map<string, HTMLVideoElement>>(new Map());
+
+  useEffect(() => {
+    const mediaQuery = window.matchMedia("(min-width: 1024px)");
+    const syncDesktopCommentsLayout = () => setDesktopCommentsLayout(mediaQuery.matches);
+    syncDesktopCommentsLayout();
+    mediaQuery.addEventListener("change", syncDesktopCommentsLayout);
+    return () => mediaQuery.removeEventListener("change", syncDesktopCommentsLayout);
+  }, []);
 
   useEffect(() => {
     if (!commentsOpen) return;
@@ -2039,7 +2048,7 @@ export default function ChispasFeed({
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             transition={{ duration: 0.16 }}
-            className="fixed inset-0 z-[12000] flex items-end justify-center overflow-hidden overscroll-contain bg-black/55 backdrop-blur-[1px] sm:items-center sm:px-5 sm:py-6"
+            className="fixed inset-0 z-[12000] flex items-end justify-center overflow-hidden overscroll-contain bg-black/55 backdrop-blur-[1px] sm:items-center sm:px-5 sm:py-6 lg:items-stretch lg:justify-end lg:bg-transparent lg:backdrop-blur-0 lg:px-0 lg:py-0"
             onMouseDown={(event) => {
               if (event.target === event.currentTarget) setCommentsOpen(false);
             }}
@@ -2048,11 +2057,11 @@ export default function ChispasFeed({
               role="dialog"
               aria-modal="true"
               aria-label="Comentarios de la Chispa"
-              initial={{ y: "100%", opacity: 0.96 }}
-              animate={{ y: 0, opacity: 1 }}
-              exit={{ y: "100%", opacity: 0.96 }}
+              initial={desktopCommentsLayout ? { x: "100%", y: 0, opacity: 1 } : { y: "100%", opacity: 0.96 }}
+              animate={desktopCommentsLayout ? { x: 0, y: 0, opacity: 1 } : { y: 0, opacity: 1 }}
+              exit={desktopCommentsLayout ? { x: "100%", y: 0, opacity: 1 } : { y: "100%", opacity: 0.96 }}
               transition={{ type: "spring", stiffness: 330, damping: 34 }}
-              drag="y"
+              drag={desktopCommentsLayout ? false : "y"}
               dragControls={commentsDragControls}
               dragListener={false}
               dragConstraints={{ top: 0, bottom: 560 }}
@@ -2065,7 +2074,7 @@ export default function ChispasFeed({
                   else setCommentsOpen(false);
                 }
               }}
-              className={"flex w-full max-w-[760px] flex-col overflow-hidden rounded-t-[22px] border border-white/10 bg-[#101010] text-white shadow-[0_-12px_60px_rgba(0,0,0,.45)] transition-[height] duration-300 ease-out sm:rounded-[22px] " + (commentsExpanded ? "h-[min(88dvh,1280px)]" : "h-[min(68dvh,840px)] sm:h-[min(84dvh,840px)]")}
+              className={"flex w-full max-w-[760px] flex-col overflow-hidden rounded-t-[22px] border border-white/10 bg-[#101010] text-white shadow-[0_-12px_60px_rgba(0,0,0,.45)] transition-[height] duration-300 ease-out sm:rounded-[22px] lg:h-full lg:max-h-none lg:w-[min(42vw,620px)] lg:max-w-[620px] lg:rounded-none lg:border-y-0 lg:border-r-0 lg:border-l lg:border-white/10 lg:shadow-[-16px_0_60px_rgba(0,0,0,.45)] " + (commentsExpanded ? "h-[min(88dvh,1280px)]" : "h-[min(68dvh,840px)] sm:h-[min(84dvh,840px)] lg:h-full")}
             >
               <div className="flex shrink-0 flex-col border-b border-white/10 px-5 pb-3">
                 <div

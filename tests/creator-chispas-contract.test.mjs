@@ -462,6 +462,12 @@ test("Chispas usa controles accesibles y modernos y muestra comentarios en un pa
   assert.match(commentsHeader, /Math\.max\(0, Number\.isFinite\(Number\(commentPanelCount\)\) \? Math\.trunc\(Number\(commentPanelCount\)\) : 0\)\.toLocaleString\("es-CO"\)/);
   assert.doesNotMatch(commentsHeader, /AnimatedNumber/);
   assert.match(feed, /max-w-\[760px\]/);
+  assert.match(feed, /desktopCommentsLayout/);
+  assert.match(feed, /\(min-width: 1024px\)/);
+  assert.match(feed, /lg:items-stretch lg:justify-end lg:bg-transparent lg:backdrop-blur-0/);
+  assert.match(feed, /lg:w-\[min\(42vw,620px\)\] lg:max-w-\[620px\] lg:rounded-none/);
+  assert.match(feed, /initial=\{desktopCommentsLayout \? \{ x: "100%", y: 0, opacity: 1 \}/);
+  assert.match(feed, /drag=\{desktopCommentsLayout \? false : "y"\}/);
   assert.match(feed, /theme="dark"/);
   assert.match(feed, /onCountChange=\{setCommentPanelCount\}/);
   assert.match(feed, /useDragControls/);

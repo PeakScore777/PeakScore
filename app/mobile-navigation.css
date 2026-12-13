@@ -214,3 +214,90 @@
     transition: none !important;
   }
 }
+
+/* Barra social inferior: Videos, Chispas y creación de Shorts. */
+.ps-mobile-bottom-navigation {
+  display: none;
+}
+
+@media (max-width: 760px) {
+  body {
+    padding-bottom: calc(68px + env(safe-area-inset-bottom, 0px));
+  }
+
+  body.ps-mobile-bottom-nav-overlay,
+  body.ps-mobile-short-creator-active {
+    padding-bottom: 0;
+  }
+
+  .ps-mobile-bottom-navigation {
+    position: fixed;
+    z-index: 1200;
+    inset: auto 0 0;
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    align-items: center;
+    min-height: calc(62px + env(safe-area-inset-bottom, 0px));
+    padding: 5px 12px calc(5px + env(safe-area-inset-bottom, 0px));
+    border-top: 1px solid rgb(255 255 255 / 10%);
+    background: rgb(8 8 8 / 96%);
+    color: #f5f5f5;
+    -webkit-backdrop-filter: blur(18px);
+    backdrop-filter: blur(18px);
+    isolation: isolate;
+  }
+
+  .ps-mobile-bottom-navigation__item {
+    display: flex;
+    min-width: 0;
+    min-height: 48px;
+    align-items: center;
+    justify-content: center;
+    border: 0;
+    border-radius: 14px;
+    background: transparent;
+    color: rgb(255 255 255 / 68%);
+    text-decoration: none;
+    -webkit-tap-highlight-color: transparent;
+    transition: color 140ms ease, transform 140ms ease, background-color 140ms ease;
+  }
+
+  .ps-mobile-bottom-navigation__item:active {
+    transform: scale(.91);
+  }
+
+  .ps-mobile-bottom-navigation__item.is-active {
+    color: #fff;
+  }
+
+  .ps-mobile-bottom-navigation__create {
+    color: #fff;
+  }
+
+  .ps-mobile-bottom-navigation__plus {
+    display: grid;
+    width: 43px;
+    height: 43px;
+    place-items: center;
+    border: 1.8px solid rgb(255 255 255 / 92%);
+    border-radius: 15px;
+    background: #f5f5f5;
+    color: #080808;
+    box-shadow: 0 2px 12px rgb(0 0 0 / 30%);
+    transition: transform 140ms ease;
+  }
+
+  .ps-mobile-bottom-navigation__create:active .ps-mobile-bottom-navigation__plus {
+    transform: scale(.9);
+  }
+
+  body.ps-mobile-short-creator-active header[data-peakscore-global-navbar="true"] {
+    display: none !important;
+  }
+}
+
+@media (min-width: 761px) {
+  .ps-mobile-bottom-navigation {
+    display: none !important;
+  }
+}

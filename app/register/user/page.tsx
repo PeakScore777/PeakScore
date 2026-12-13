@@ -31,6 +31,7 @@ export default function RegisterPage() {
   const [passwordFocused, setPasswordFocused] = useState(false);
 
   const [loading, setLoading] = useState(false);
+  const [routeAuthorized, setRouteAuthorized] = useState(false);
   const [error, setError] = useState("");
 
   const [captchaToken, setCaptchaToken] = useState("");
@@ -48,18 +49,22 @@ export default function RegisterPage() {
 
   useEffect(() => {
     const frame = window.requestAnimationFrame(() => {
-      const pendingEmail = window.sessionStorage.getItem(
-        "peakscore_pending_signup_email"
-      );
-
-      if (pendingEmail) {
-        setVerificationEmail(pendingEmail);
-        setVerificationMode(true);
-        setVerificationSeconds(600);
-        setResendCooldown(0);
-      }
-
       try {
+        const pendingEmail = window.sessionStorage.getItem("peakscore_pending_signup_email");
+        const completed = window.sessionStorage.getItem("peakscore_signup_complete_v2") === "1";
+
+        if (!completed && !pendingEmail) {
+          router.replace("/register");
+          return;
+        }
+
+        if (pendingEmail) {
+          setVerificationEmail(pendingEmail);
+          setVerificationMode(true);
+          setVerificationSeconds(600);
+          setResendCooldown(0);
+        }
+
         const stored = window.sessionStorage.getItem("peakscore_signup_onboarding_v2");
         if (stored) {
           const onboarding = JSON.parse(stored) as { displayName?: unknown };
@@ -67,13 +72,15 @@ export default function RegisterPage() {
             setName((current) => current.trim() ? current : onboarding.displayName as string);
           }
         }
+        setRouteAuthorized(true);
       } catch {
-        // El nombre puede escribirse normalmente si no hay datos guardados.
+        // El formulario sigue disponible si el navegador bloquea sessionStorage.
+        setRouteAuthorized(true);
       }
     });
 
     return () => window.cancelAnimationFrame(frame);
-  }, []);
+  }, [router]);
 
   useEffect(() => {
     if (!verificationMode) return;
@@ -408,6 +415,8 @@ export default function RegisterPage() {
     setVerificationSeconds(600);
     setResendCooldown(60);
   }
+
+  if (!routeAuthorized) return null;
 
   return (
     <main className="register-user-page relative min-h-[100svh] overflow-x-hidden bg-[#0b0b0c] text-white">

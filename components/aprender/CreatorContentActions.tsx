@@ -313,6 +313,12 @@ export default function CreatorContentActions({
       });
   }
 
+  function openComments() {
+    const isSmallViewport = window.matchMedia("(max-width: 639px)").matches;
+    setCommentsExpanded(isSmallViewport);
+    setCommentsOpen(true);
+  }
+
   async function toggleFollow() {
     if (followBusy || isOwnContent) return;
     setFollowBusy(true);
@@ -513,7 +519,6 @@ export default function CreatorContentActions({
           <button
             type="button"
             onClick={() => toggleReaction("like")}
-            disabled={isOwnContent}
             aria-label="Me gusta"
             aria-pressed={reaction === "like"}
             title="Me gusta"
@@ -552,7 +557,6 @@ export default function CreatorContentActions({
               <button
                 type="button"
                 onClick={() => toggleReaction("dislike")}
-                disabled={isOwnContent}
                 aria-label="No me gusta"
                 aria-pressed={reaction === "dislike"}
                 title="No me gusta"
@@ -596,10 +600,7 @@ export default function CreatorContentActions({
           {showComments && (
             <button
               type="button"
-              onClick={() => {
-                setCommentsExpanded(false);
-                setCommentsOpen(true);
-              }}
+              onClick={openComments}
               aria-label={"Abrir comentarios. " + commentCount + " comentarios"}
               aria-haspopup="dialog"
               className={compact
@@ -634,10 +635,7 @@ export default function CreatorContentActions({
       {!compact && showComments && (
         <button
           type="button"
-          onClick={() => {
-            setCommentsExpanded(false);
-            setCommentsOpen(true);
-          }}
+          onClick={openComments}
           className="mt-4 flex w-full flex-col gap-3 rounded-[16px] bg-[#262626] px-4 py-3.5 text-left text-white transition-colors hover:bg-[#303030]"
           aria-label="Abrir comentarios del vídeo"
         >
@@ -704,7 +702,7 @@ export default function CreatorContentActions({
                   else setCommentsOpen(false);
                 }
               }}
-              className={"flex w-full max-w-[760px] flex-col overflow-hidden rounded-t-[22px] border border-white/10 bg-[#101010] text-white shadow-[0_-12px_60px_rgba(0,0,0,.45)] transition-[height] duration-300 ease-out sm:rounded-[22px] " + (commentsExpanded ? "h-[min(84dvh,1280px)]" : "h-[min(58dvh,780px)] sm:h-[min(84dvh,780px)]")}
+              className={"flex w-full max-w-[760px] flex-col overflow-hidden rounded-t-[22px] border border-white/10 bg-[#101010] text-white shadow-[0_-12px_60px_rgba(0,0,0,.45)] transition-[height] duration-300 ease-out sm:rounded-[22px] " + (commentsExpanded ? "h-[min(96dvh,1280px)] sm:h-[min(84dvh,1280px)]" : "h-[min(58dvh,780px)] sm:h-[min(84dvh,780px)]")}
             >
               <div className="flex shrink-0 flex-col border-b border-white/10 px-5 pb-3">
                 <div
@@ -745,6 +743,7 @@ export default function CreatorContentActions({
                   initialCount={commentCount}
                   theme="dark"
                   showSorting
+                  compactChispaMobileComposer
                   onCountChange={setCommentCount}
                 />
               </div>

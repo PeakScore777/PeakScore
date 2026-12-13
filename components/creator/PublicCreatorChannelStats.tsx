@@ -161,7 +161,7 @@ export default function PublicCreatorChannelStats({
   }, [creatorId]);
 
   return (
-    <div className="mt-0.5 flex flex-wrap items-center gap-x-4 gap-y-2 text-[11px] font-semibold text-white/80" aria-label="Estadísticas del canal">
+    <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-2 text-[11px] font-semibold text-white/80" aria-label="Estadísticas del canal">
       <span className="inline-flex items-center gap-1.5" aria-label={stats.followers.toLocaleString("es-CO") + " seguidores"} title="Seguidores">
         <PublicChannelMetricIcon kind="followers" />
         <RollingStatNumber value={stats.followers} />

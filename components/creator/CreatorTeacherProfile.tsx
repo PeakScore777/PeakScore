@@ -919,10 +919,6 @@ export default function CreatorTeacherProfile({
                       <span>Se unió el {joinedDateLabel}</span>
                     </div>
                   )}
-                  <div className="flex items-center gap-4 text-[15px] text-[#e5e5e5]">
-                    <Eye className="size-6 shrink-0 text-white" strokeWidth={1.8} />
-                    <span>{formatCount(stats.total_views)} visualizaciones</span>
-                  </div>
                 </div>
               </section>
             </main>

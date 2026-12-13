@@ -3,95 +3,1083 @@
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { BookOpen, Heart, Presentation, Sparkles, X } from "lucide-react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
+import {
+  ArrowRight,
+  BookOpen,
+  Brain,
+  BriefcaseBusiness,
+  CalendarDays,
+  Check,
+  ChevronLeft,
+  Clock3,
+  GraduationCap,
+  Heart,
+  Instagram,
+  Laptop,
+  Mail,
+  MapPin,
+  MessageCircle,
+  School,
+  Search,
+  Sparkles,
+  Target,
+  Trophy,
+  Users,
+  Youtube,
+  X,
+} from "lucide-react";
+import type { LucideIcon } from "lucide-react";
 
-const PERSONAS = [
-  {
-    id: "student",
-    title: "Un estudiante",
-    description: "Prepárate para Saber 11",
-    Icon: BookOpen,
-    accent: "#ff8750",
-  },
-  {
-    id: "parent",
-    title: "Un padre",
-    description: "Acompaña su aprendizaje",
-    Icon: Heart,
-    accent: "#ff684f",
-  },
-  {
-    id: "professor",
-    title: "Un profesor",
-    description: "Comparte lo que sabes",
-    Icon: Presentation,
-    accent: "#34c99a",
-  },
-  {
-    id: "other",
-    title: "Algo más",
-    description: "Quiero conocer PeakScore",
-    Icon: Sparkles,
-    accent: "#ffc14d",
-  },
+type Persona = "student" | "parent" | "professor" | "other";
+type SignupOnboarding = {
+  persona: Persona | "";
+  referralSource: string;
+  displayName: string;
+  currentNeed: string;
+  examDate: string;
+  examDateType: string;
+  dailyMinutes: number;
+  targetScore: number;
+  concern: string;
+  learningGoal: string;
+  educationLevel: string;
+  schoolGrade: "noveno" | "decimo" | "undecimo" | "graduado" | "otro";
+  icfesExperience:
+    | "principiante"
+    | "simulacros"
+    | "presentado_una_vez"
+    | "presentado_varias_veces";
+  mathConfidence: "baja" | "media" | "alta" | "no_seguro";
+  careerOrArea: string;
+};
+type StepId =
+  | "persona"
+  | "referral"
+  | "name"
+  | "need"
+  | "examDate"
+  | "dailyTime"
+  | "targetScore"
+  | "concern"
+  | "goal"
+  | "educationLevel"
+  | "grade"
+  | "experience"
+  | "mathConfidence"
+  | "career"
+  | "building"
+  | "summary";
+
+const STORAGE_KEY = "peakscore_signup_onboarding";
+const STEP_KEY = "peakscore_signup_step";
+
+const EMPTY_ONBOARDING: SignupOnboarding = {
+  persona: "",
+  referralSource: "",
+  displayName: "",
+  currentNeed: "",
+  examDate: "",
+  examDateType: "",
+  dailyMinutes: 30,
+  targetScore: 350,
+  concern: "",
+  learningGoal: "",
+  educationLevel: "",
+  schoolGrade: "undecimo",
+  icfesExperience: "principiante",
+  mathConfidence: "no_seguro",
+  careerOrArea: "",
+};
+
+const STEP_ORDER: StepId[] = [
+  "persona",
+  "referral",
+  "name",
+  "need",
+  "examDate",
+  "dailyTime",
+  "targetScore",
+  "concern",
+  "goal",
+  "educationLevel",
+  "grade",
+  "experience",
+  "mathConfidence",
+  "career",
+  "building",
+  "summary",
+];
+
+const ACCENTS: Record<StepId, string> = {
+  persona: "#f0521c",
+  referral: "#d72d91",
+  name: "#6736db",
+  need: "#3155d9",
+  examDate: "#159bc6",
+  dailyTime: "#f0521c",
+  targetScore: "#159d70",
+  concern: "#7138dc",
+  goal: "#247fc8",
+  educationLevel: "#169f79",
+  grade: "#bb7b38",
+  experience: "#247fc8",
+  mathConfidence: "#d72d91",
+  career: "#d72d91",
+  building: "#6736db",
+  summary: "#159d70",
+};
+
+const PERSONAS: Array<{
+  id: Persona;
+  title: string;
+  description: string;
+  Icon: LucideIcon;
+  color: string;
+}> = [
+  { id: "student", title: "Un estudiante", description: "Me preparo para el Saber 11", Icon: BookOpen, color: "#ff8750" },
+  { id: "parent", title: "Un padre", description: "Acompaño a mi hijo en sus estudios", Icon: Heart, color: "#ff684f" },
+  { id: "professor", title: "Un profesor", description: "Enseño y preparo estudiantes", Icon: GraduationCap, color: "#34c99a" },
+  { id: "other", title: "Algo más", description: "Quiero conocer PeakScore", Icon: Sparkles, color: "#ffc14d" },
+];
+
+const REFERRAL_OPTIONS: Array<{ label: string; value: string; Icon: LucideIcon }> = [
+  { label: "Instagram", value: "instagram", Icon: Instagram },
+  { label: "TikTok", value: "tiktok", Icon: MessageCircle },
+  { label: "YouTube", value: "youtube", Icon: Youtube },
+  { label: "Facebook", value: "facebook", Icon: Users },
+  { label: "Amigos o familiares", value: "friends", Icon: Heart },
+  { label: "Google u otro buscador", value: "search", Icon: Search },
+  { label: "Profesor o colegio", value: "school", Icon: School },
+  { label: "ChatGPT u otra IA", value: "ai", Icon: Brain },
+  { label: "En otro lugar", value: "other", Icon: MapPin },
+];
+
+const STUDENT_NEEDS = [
+  ["icfes_soon", "Tengo el ICFES/Saber 11 pronto", "Quiero llegar mejor preparado."],
+  ["improve_score", "Quiero subir mi puntaje", "Necesito una preparación más enfocada."],
+  ["weak_areas", "Necesito reforzar algunas áreas", "Quiero detectar y trabajar mis dificultades."],
+  ["start_preparing", "Quiero empezar desde cero", "Necesito una ruta clara para comenzar."],
 ] as const;
+
+const PARENT_NEEDS = [
+  ["icfes_soon", "Presentará el ICFES pronto", "Quiero que llegue mejor preparado."],
+  ["improve_score", "Quiere mejorar su puntaje", "Necesita una preparación más enfocada."],
+  ["weak_areas", "Tiene dificultades en algunas áreas", "Queremos reforzar sus bases."],
+  ["study_plan", "Necesita un plan y acompañamiento", "Quiero ayudarle a mantener la constancia."],
+] as const;
+
+const PROFESSOR_NEEDS = [
+  ["prepare_students", "Preparar estudiantes para Saber 11", "Organizar una ruta de preparación."],
+  ["identify_gaps", "Detectar dificultades por área", "Saber qué temas necesitan refuerzo."],
+  ["practice_tests", "Crear prácticas y simulacros", "Entrenar con preguntas tipo ICFES."],
+  ["track_progress", "Hacer seguimiento al progreso", "Ver avances y necesidades del grupo."],
+] as const;
+
+const CONCERNS = [
+  ["exam_stress", "Los simulacros o exámenes me ponen nervioso."],
+  ["question_style", "Me cuesta entender las preguntas tipo ICFES."],
+  ["start", "No sé por dónde empezar a estudiar."],
+  ["weak_subjects", "Tengo vacíos en una o varias áreas."],
+  ["time", "Siento que no me alcanza el tiempo."],
+  ["consistency", "Me cuesta mantener un hábito de estudio."],
+] as const;
+
+const GOALS = [
+  ["improve_score", "Subir mi puntaje global de Saber 11"],
+  ["university", "Alcanzar el puntaje para la universidad que quiero"],
+  ["master_areas", "Dominar las áreas que más me cuestan"],
+  ["practice", "Entrenar con simulacros y preguntas tipo ICFES"],
+  ["routine", "Crear un hábito de estudio constante"],
+] as const;
+
+const CAREERS = [
+  "Medicina",
+  "Enfermería",
+  "Derecho",
+  "Informática",
+  "Ingeniería",
+  "Negocios",
+  "Economía",
+  "Contabilidad",
+  "Psicología",
+  "Biología",
+  "Química",
+  "Farmacia",
+  "Educación",
+  "Arquitectura",
+  "Aún no lo decido",
+];
+const ICFES_AREAS = [
+  "Matemáticas",
+  "Lectura Crítica",
+  "Ciencias Naturales",
+  "Sociales y Ciudadanas",
+  "Inglés",
+  "Varias áreas",
+];
+
+function ChoiceCard({
+  label,
+  description,
+  Icon,
+  accent,
+  onClick,
+  selected = false,
+  compact = false,
+}: {
+  label: string;
+  description?: string;
+  Icon?: LucideIcon;
+  accent: string;
+  onClick: () => void;
+  selected?: boolean;
+  compact?: boolean;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      aria-pressed={selected}
+      className={[
+        "group flex w-full items-center gap-3 rounded-[14px] border bg-[#1b1b1d] text-left transition",
+        "hover:border-white/25 hover:bg-[#222225] active:scale-[.99]",
+        "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70",
+        selected ? "border-white/60 bg-[#242427]" : "border-white/[0.12]",
+        compact ? "min-h-[72px] px-3 py-3" : "min-h-[58px] px-4 py-3",
+      ].join(" ")}
+      style={selected ? { boxShadow: "inset 3px 0 0 " + accent } : undefined}
+    >
+      {Icon && (
+        <span
+          className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-white/[0.045]"
+          style={{ color: accent }}
+        >
+          <Icon size={21} strokeWidth={2.2} />
+        </span>
+      )}
+      <span className="min-w-0 flex-1">
+        <span className="block text-[13px] font-bold leading-5 text-white sm:text-[14px]">
+          {label}
+        </span>
+        {description && (
+          <span className="mt-0.5 block text-[11px] leading-4 text-zinc-400 sm:text-[12px]">
+            {description}
+          </span>
+        )}
+      </span>
+      {selected && <Check size={17} className="shrink-0 text-white" />}
+    </button>
+  );
+}
 
 export default function RegisterPage() {
   const router = useRouter();
+  const [answers, setAnswers] = useState<SignupOnboarding>(EMPTY_ONBOARDING);
+  const [stepIndex, setStepIndex] = useState(0);
+  const [customDate, setCustomDate] = useState("");
+  const [customMinutes, setCustomMinutes] = useState("60");
+  const [customScore, setCustomScore] = useState("400");
+  const [customCareer, setCustomCareer] = useState("");
+  const [buildProgress, setBuildProgress] = useState(0);
+  const [ready, setReady] = useState(false);
 
-  function choosePersona(persona: (typeof PERSONAS)[number]["id"]) {
-    router.push("/register/method?persona=" + persona);
+  useEffect(() => {
+    try {
+      const saved = window.sessionStorage.getItem(STORAGE_KEY);
+      const savedStep = window.sessionStorage.getItem(STEP_KEY);
+      if (saved) {
+        const parsed = JSON.parse(saved) as Partial<SignupOnboarding>;
+        setAnswers({ ...EMPTY_ONBOARDING, ...parsed });
+      }
+      if (savedStep !== null) {
+        const parsedStep = Number(savedStep);
+        if (Number.isInteger(parsedStep) && parsedStep >= 0 && parsedStep < STEP_ORDER.length) {
+          setStepIndex(parsedStep);
+        }
+      }
+    } catch {
+      // El flujo puede continuar aunque el navegador no permita sessionStorage.
+    }
+    setReady(true);
+  }, []);
+
+  useEffect(() => {
+    if (!ready) return;
+    try {
+      window.sessionStorage.setItem(STORAGE_KEY, JSON.stringify(answers));
+      window.sessionStorage.setItem(STEP_KEY, String(stepIndex));
+    } catch {
+      // Persistencia de sesión opcional: no bloquea el registro.
+    }
+  }, [answers, stepIndex, ready]);
+
+  useEffect(() => {
+    if (STEP_ORDER[stepIndex] !== "building") return;
+    setBuildProgress(0);
+    const progressTimer = window.setInterval(() => {
+      setBuildProgress((current) => Math.min(100, current + 20));
+    }, 300);
+    const finishTimer = window.setTimeout(() => {
+      setStepIndex(STEP_ORDER.indexOf("summary"));
+    }, 1900);
+    return () => {
+      window.clearInterval(progressTimer);
+      window.clearTimeout(finishTimer);
+    };
+  }, [stepIndex]);
+
+  const step = STEP_ORDER[stepIndex];
+  const accent = ACCENTS[step];
+  const progress = step === "summary" ? 100 : Math.round((stepIndex / (STEP_ORDER.length - 2)) * 100);
+  const isParent = answers.persona === "parent";
+  const isProfessor = answers.persona === "professor";
+  const isStudent = answers.persona === "student";
+  const isOther = answers.persona === "other";
+
+  const heading = useMemo(() => {
+    switch (step) {
+      case "persona":
+        return "¿Qué te describe mejor?";
+      case "referral":
+        return "¿Dónde conociste PeakScore?";
+      case "name":
+        return "¿Cómo quieres que te llamemos?";
+      case "need":
+        return isParent
+          ? "¿Qué es lo que más necesita tu hijo ahora mismo?"
+          : isProfessor
+            ? "¿Qué quieres lograr con tus estudiantes?"
+            : isOther
+              ? "¿Qué te gustaría encontrar en PeakScore?"
+              : "¿Qué es lo que más necesitas ahora mismo?";
+      case "examDate":
+        return isParent
+          ? "¿Cuándo presentará el ICFES tu hijo?"
+          : isProfessor
+            ? "¿Cuándo es el próximo Saber 11 de tus estudiantes?"
+            : "¿Cuándo es tu examen Saber 11?";
+      case "dailyTime":
+        return isProfessor
+          ? "¿Cuánto tiempo puedes dedicar cada día a preparar tus clases?"
+          : isParent
+            ? "¿Cuánto tiempo puede estudiar tu hijo cada día?"
+            : "¿Cuánto tiempo puedes estudiar cada día?";
+      case "targetScore":
+        return isParent
+          ? "¿Qué puntaje quieren alcanzar en el ICFES?"
+          : "¿Qué puntaje quieres conseguir?";
+      case "concern":
+        return isParent
+          ? "¿Qué es lo que más te preocupa de la preparación de tu hijo?"
+          : isProfessor
+            ? "¿Qué dificultad encuentras al preparar a tus estudiantes?"
+            : "¿Qué es lo que más te preocupa de tus estudios en este momento?";
+      case "goal":
+        return isParent
+          ? "¿Qué te gustaría que lograra tu hijo con PeakScore?"
+          : isProfessor
+            ? "¿Qué te gustaría lograr con PeakScore?"
+            : "¿Qué quieres lograr con PeakScore?";
+      case "educationLevel":
+        return isParent
+          ? "¿En qué nivel educativo está tu hijo?"
+          : isProfessor
+            ? "¿A qué nivel enseñas principalmente?"
+            : "¿En qué nivel estás estudiando?";
+      case "grade":
+        return isParent
+          ? "¿En qué grado está tu hijo?"
+          : isProfessor
+            ? "¿Con qué grados trabajas?"
+            : "¿En qué grado estás?";
+      case "experience":
+        return isProfessor
+          ? "¿Qué experiencia tienes preparando estudiantes para el ICFES?"
+          : isParent
+            ? "¿Qué experiencia tiene tu hijo con el ICFES?"
+            : "¿Qué experiencia tienes con el ICFES?";
+      case "mathConfidence":
+        return isProfessor
+          ? "¿Qué tan seguro te sientes enseñando Matemáticas?"
+          : isParent
+            ? "¿Cómo se siente tu hijo con Matemáticas?"
+            : "¿Qué tan cómodo te sientes con Matemáticas?";
+      case "career":
+        return isProfessor
+          ? "¿En qué área del ICFES enseñas?"
+          : isParent
+            ? "¿Qué carrera le interesa estudiar a tu hijo?"
+            : "¿Qué carrera te interesa estudiar?";
+      default:
+        return "";
+    }
+  }, [step, isParent, isProfessor, isOther]);
+
+  const subtitle = useMemo(() => {
+    switch (step) {
+      case "persona":
+        return "Vamos a adaptar tu experiencia a lo que necesitas.";
+      case "referral":
+        return "Queremos saber cómo llegaste a PeakScore.";
+      case "name":
+        return "Así podremos darte la bienvenida y personalizar tu plan.";
+      case "examDate":
+        return "Usaremos esta fecha para organizar tu preparación.";
+      case "dailyTime":
+        return "Usaremos esta información para personalizar tu experiencia.";
+      case "targetScore":
+        return "Elige una meta que te motive. Podrás cambiarla después.";
+      case "concern":
+        return "Elige lo que más se parece a tu situación actual.";
+      case "goal":
+        return "Tu respuesta nos ayuda a orientar tu ruta de preparación.";
+      case "educationLevel":
+      case "grade":
+        return "Así ajustamos el nivel de los ejercicios y simulacros.";
+      case "experience":
+        return "No importa si estás comenzando: adaptaremos el punto de partida.";
+      case "mathConfidence":
+        return "Esto nos ayuda a ajustar la práctica de Matemáticas.";
+      case "career":
+        return isProfessor
+          ? "Selecciona el área que enseñas o acompañas."
+          : "Puedes escribir tu carrera o elegir una opción.";
+      default:
+        return "";
+    }
+  }, [step, isProfessor]);
+
+  function update<K extends keyof SignupOnboarding>(key: K, value: SignupOnboarding[K]) {
+    setAnswers((current) => ({ ...current, [key]: value }));
+  }
+
+  function advance() {
+    setStepIndex((current) => Math.min(current + 1, STEP_ORDER.length - 1));
+  }
+
+  function choose<K extends keyof SignupOnboarding>(key: K, value: SignupOnboarding[K]) {
+    setAnswers((current) => ({ ...current, [key]: value }));
+    advance();
+  }
+
+  function goBack() {
+    setStepIndex((current) => Math.max(0, current - 1));
+  }
+
+  function finishOnboarding() {
+    const payload = {
+      ...answers,
+      displayName: answers.displayName.trim(),
+    };
+    try {
+      window.sessionStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
+      window.sessionStorage.setItem(STEP_KEY, String(STEP_ORDER.indexOf("summary")));
+    } catch {
+      // La ruta de registro sigue disponible.
+    }
+    router.push(
+      "/register/method?persona=" + encodeURIComponent(payload.persona || "student"),
+    );
+  }
+
+  function pickNeedOptions() {
+    if (isParent) return PARENT_NEEDS;
+    if (isProfessor) return PROFESSOR_NEEDS;
+    if (isOther) {
+      return [
+        ["prepare_icfes", "Prepararme para el ICFES", "Quiero explorar las herramientas de PeakScore."],
+        ["improve_learning", "Aprender de forma más efectiva", "Quiero estudiar con recursos interactivos."],
+        ["support_someone", "Acompañar a alguien en sus estudios", "Quiero conocer cómo funciona la plataforma."],
+        ["explore", "Solo estoy explorando", "Quiero conocer PeakScore."],
+      ] as const;
+    }
+    return STUDENT_NEEDS;
+  }
+
+  function pickEducationOptions() {
+    return [
+      ["secondary", "Básica secundaria", "Estoy cursando grados 6.º a 9.º."],
+      ["middle", "Educación media", "Estoy cursando 10.º u 11.º."],
+      ["graduate", "Ya me gradué", "Terminé el bachillerato."],
+      ["higher", "Educación superior", "Estoy en una institución o universidad."],
+      ["other", "Otro", "Mi situación es diferente."],
+    ] as const;
+  }
+
+  function pickGradeOptions() {
+    return [
+      ["noveno", "Noveno (9.º)", "Estoy preparándome con anticipación."],
+      ["decimo", "Décimo (10.º)", "Quiero fortalecer mis bases."],
+      ["undecimo", "Undécimo (11.º)", "Estoy en el año de Saber 11."],
+      ["graduado", "Ya terminé el bachillerato", "Voy a presentar o repetir el ICFES."],
+      ["otro", "Otro", "Mi situación es diferente."],
+    ] as const;
+  }
+
+  const nameLabel = answers.displayName.trim() || (isParent ? "Tu familia" : isProfessor ? "Profe" : "Estudiante");
+  const examDateText =
+    answers.examDateType === "no_date"
+      ? "Aún no tengo fecha"
+      : answers.examDateType === "already_taken"
+        ? "Ya presenté el examen"
+        : answers.examDateType === "relative"
+          ? answers.examDate
+          : answers.examDate
+            ? new Date(answers.examDate + "T12:00:00").toLocaleDateString("es-CO", { day: "numeric", month: "long", year: "numeric" })
+            : "Por definir";
+
+  const roleChoice = (persona: Persona) => {
+    const data = PERSONAS.find((item) => item.id === persona);
+    if (!data) return;
+    setAnswers((current) => ({ ...current, persona }));
+    advance();
+  };
+
+  function renderQuestion(): ReactNode {
+    switch (step) {
+      case "persona":
+        return (
+          <div className="grid grid-cols-2 gap-3">
+            {PERSONAS.map(({ id, title, description, Icon, color }) => (
+              <button
+                key={id}
+                type="button"
+                onClick={() => roleChoice(id)}
+                className="group flex min-h-[136px] flex-col items-center justify-center rounded-[18px] border border-white/[0.12] bg-[#1b1b1d] px-3 py-4 text-center shadow-[0_3px_0_rgba(255,255,255,.035)] transition hover:-translate-y-0.5 hover:border-white/25 hover:bg-[#222225] active:translate-y-0 active:scale-[.99] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#f0521c] sm:min-h-[152px]"
+              >
+                <span className="mb-3 grid h-9 w-9 place-items-center transition-transform duration-200 group-hover:scale-110" style={{ color }}>
+                  <Icon size={31} strokeWidth={2.5} />
+                </span>
+                <span className="text-[14px] font-extrabold text-white sm:text-[15px]">{title}</span>
+                <span className="mt-1 text-[11px] leading-4 text-zinc-400 sm:text-[12px]">{description}</span>
+              </button>
+            ))}
+          </div>
+        );
+
+      case "referral":
+        return (
+          <div className="grid grid-cols-3 gap-2.5">
+            {REFERRAL_OPTIONS.map(({ label, value, Icon }) => (
+              <button
+                key={value}
+                type="button"
+                onClick={() => choose("referralSource", value)}
+                className="flex min-h-[88px] flex-col items-center justify-center gap-2 rounded-[15px] border border-white/[0.12] bg-[#1b1b1d] px-2 py-3 text-center transition hover:border-white/25 hover:bg-[#242427] active:scale-[.98]"
+              >
+                <Icon size={22} className="text-white/85" />
+                <span className="text-[11px] font-semibold leading-4 text-white">{label}</span>
+              </button>
+            ))}
+          </div>
+        );
+
+      case "name":
+        return (
+          <form
+            onSubmit={(event) => {
+              event.preventDefault();
+              advance();
+            }}
+            className="space-y-3"
+          >
+            <input
+              autoFocus
+              value={answers.displayName}
+              onChange={(event) => update("displayName", event.target.value.slice(0, 80))}
+              placeholder="Tu nombre"
+              maxLength={80}
+              autoComplete="given-name"
+              className="h-[54px] w-full rounded-[13px] border border-white/20 bg-[#1b1b1d] px-4 text-[15px] font-semibold text-white outline-none transition placeholder:text-zinc-500 focus:border-white/60 focus:ring-2 focus:ring-white/10"
+            />
+            <button
+              type="submit"
+              disabled={answers.displayName.trim().length < 2}
+              className="flex h-[50px] w-full items-center justify-center gap-2 rounded-[12px] font-bold text-white transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-40"
+              style={{ backgroundColor: accent }}
+            >
+              Soy yo <ArrowRight size={17} />
+            </button>
+            <button type="button" onClick={advance} className="w-full py-2 text-[12px] text-zinc-500 transition hover:text-white">
+              Omitir por ahora
+            </button>
+          </form>
+        );
+
+      case "need":
+        return (
+          <div className="flex flex-col gap-2.5">
+            {pickNeedOptions().map(([value, label, description]) => (
+              <ChoiceCard
+                key={value}
+                label={label}
+                description={description}
+                accent={accent}
+                onClick={() => choose("currentNeed", value)}
+              />
+            ))}
+          </div>
+        );
+
+      case "examDate":
+        return (
+          <div className="space-y-3">
+            <div className="grid grid-cols-2 gap-2.5">
+              {[
+                ["lt_month", "En menos de un mes", CalendarDays],
+                ["1_3_months", "En 1 a 3 meses", Clock3],
+                ["over_3_months", "En más de 3 meses", CalendarDays],
+                ["no_date", "Aún no tengo fecha", X],
+                ...(isStudent || isParent ? [["already_taken", "Ya presenté el ICFES", Check] as const] : []),
+              ].map(([value, label, Icon]) => (
+                <ChoiceCard
+                  key={value as string}
+                  label={label as string}
+                  Icon={Icon as LucideIcon}
+                  accent={accent}
+                  compact
+                  onClick={() => {
+                    setAnswers((current) => ({
+                      ...current,
+                      examDateType: value as string,
+                      examDate: value === "no_date" || value === "already_taken" ? "" : label as string,
+                    }));
+                    advance();
+                  }}
+                />
+              ))}
+            </div>
+            <div className="rounded-[14px] border border-white/[0.12] bg-[#171719] p-3.5">
+              <label htmlFor="exact-exam-date" className="mb-2 block text-[12px] font-semibold text-zinc-300">
+                O elige la fecha exacta
+              </label>
+              <input
+                id="exact-exam-date"
+                type="date"
+                min={new Date().toISOString().slice(0, 10)}
+                value={customDate}
+                onChange={(event) => setCustomDate(event.target.value)}
+                className="h-[46px] w-full rounded-[10px] border border-white/15 bg-[#222225] px-3 text-[13px] text-white outline-none focus:border-white/50"
+              />
+              <button
+                type="button"
+                disabled={!customDate}
+                onClick={() => {
+                  setAnswers((current) => ({ ...current, examDateType: "exact", examDate: customDate }));
+                  advance();
+                }}
+                className="mt-2 flex h-[44px] w-full items-center justify-center rounded-[10px] font-bold text-white disabled:opacity-40"
+                style={{ backgroundColor: accent }}
+              >
+                Confirmar fecha
+              </button>
+            </div>
+          </div>
+        );
+
+      case "dailyTime":
+        return (
+          <div className="space-y-3">
+            <div className="grid grid-cols-2 gap-2.5">
+              {[
+                [15, "15 min", "Mantén el ritmo", Clock3],
+                [30, "30 min", "Progreso constante", Clock3],
+                [45, "45 min", "Toma la delantera", Target],
+                [60, "1 hora o más", "Máximo potencial", Trophy],
+              ].map(([value, label, detail, Icon]) => (
+                <ChoiceCard
+                  key={value as number}
+                  label={label as string}
+                  description={detail as string}
+                  Icon={Icon as LucideIcon}
+                  accent={accent}
+                  compact
+                  onClick={() => choose("dailyMinutes", value as number)}
+                />
+              ))}
+            </div>
+            <div className="flex items-center gap-2 rounded-[13px] border border-white/[0.12] bg-[#171719] p-2">
+              <input
+                type="number"
+                min={5}
+                max={720}
+                value={customMinutes}
+                onChange={(event) => setCustomMinutes(event.target.value)}
+                aria-label="Minutos personalizados"
+                className="h-[42px] min-w-0 flex-1 bg-transparent px-2 text-[13px] text-white outline-none"
+              />
+              <span className="text-[12px] text-zinc-500">min</span>
+              <button
+                type="button"
+                disabled={!Number.isFinite(Number(customMinutes)) || Number(customMinutes) < 5 || Number(customMinutes) > 720}
+                onClick={() => choose("dailyMinutes", Number(customMinutes))}
+                className="h-[40px] rounded-[10px] px-4 text-[12px] font-bold text-white disabled:opacity-40"
+                style={{ backgroundColor: accent }}
+              >
+                Usar
+              </button>
+            </div>
+          </div>
+        );
+
+      case "targetScore":
+        return (
+          <div className="space-y-3">
+            <div className="grid grid-cols-2 gap-2.5">
+              {[
+                [250, "250+", "Primera gran meta", Check],
+                [300, "300+", "Buen punto de partida", Target],
+                [350, "350+", "Meta competitiva", Trophy],
+                [400, "400+", "Alto rendimiento", Trophy],
+                [450, "450+", "Mi máximo potencial", Sparkles],
+              ].map(([value, label, detail, Icon]) => (
+                <ChoiceCard
+                  key={value as number}
+                  label={label as string}
+                  description={detail as string}
+                  Icon={Icon as LucideIcon}
+                  accent={accent}
+                  compact
+                  onClick={() => choose("targetScore", value as number)}
+                />
+              ))}
+            </div>
+            <div className="flex items-center gap-2 rounded-[13px] border border-white/[0.12] bg-[#171719] p-2">
+              <label htmlFor="custom-score" className="px-2 text-[12px] text-zinc-400">Mi meta</label>
+              <input
+                id="custom-score"
+                type="number"
+                min={0}
+                max={500}
+                value={customScore}
+                onChange={(event) => setCustomScore(event.target.value)}
+                className="h-[42px] min-w-0 flex-1 bg-transparent px-2 text-[14px] font-bold text-white outline-none"
+              />
+              <span className="text-[11px] text-zinc-500">/ 500</span>
+              <button
+                type="button"
+                disabled={!Number.isFinite(Number(customScore)) || Number(customScore) < 0 || Number(customScore) > 500}
+                onClick={() => choose("targetScore", Number(customScore))}
+                className="h-[40px] rounded-[10px] px-4 text-[12px] font-bold text-white disabled:opacity-40"
+                style={{ backgroundColor: accent }}
+              >
+                Elegir
+              </button>
+            </div>
+          </div>
+        );
+
+      case "concern":
+        return (
+          <div className="flex flex-col gap-2.5">
+            {CONCERNS.map(([value, label], index) => (
+              <ChoiceCard
+                key={value}
+                label={label}
+                accent={accent}
+                Icon={[Brain, BookOpen, Search, GraduationCap, Clock3, Target][index]}
+                onClick={() => choose("concern", value)}
+              />
+            ))}
+          </div>
+        );
+
+      case "goal":
+        return (
+          <div className="flex flex-col gap-2.5">
+            {GOALS.map(([value, label], index) => (
+              <ChoiceCard
+                key={value}
+                label={label}
+                accent={accent}
+                Icon={[Target, GraduationCap, BookOpen, Brain, Clock3][index]}
+                onClick={() => {
+                  const learningGoal =
+                    value === "improve_score" || value === "university"
+                      ? "mejorar_puntaje"
+                      : value === "master_areas"
+                        ? "reforzar_debilidades"
+                        : value === "practice"
+                          ? "practicar"
+                          : "fundamentos";
+                  setAnswers((current) => ({ ...current, learningGoal }));
+                  advance();
+                }}
+              />
+            ))}
+          </div>
+        );
+
+      case "educationLevel":
+        return (
+          <div className="flex flex-col gap-2.5">
+            {pickEducationOptions().map(([value, label, description]) => (
+              <ChoiceCard
+                key={value}
+                label={label}
+                description={description}
+                accent={accent}
+                Icon={School}
+                onClick={() => {
+                  setAnswers((current) => ({
+                    ...current,
+                    educationLevel: value,
+                    schoolGrade:
+                      value === "graduate"
+                        ? "graduado"
+                        : value === "higher" || value === "other"
+                          ? "otro"
+                          : current.schoolGrade,
+                  }));
+                  advance();
+                }}
+              />
+            ))}
+          </div>
+        );
+
+      case "grade":
+        return (
+          <div className="flex flex-col gap-2.5">
+            {pickGradeOptions().map(([value, label, description]) => (
+              <ChoiceCard
+                key={value}
+                label={label}
+                description={description}
+                accent={accent}
+                Icon={GraduationCap}
+                onClick={() => choose("schoolGrade", value)}
+              />
+            ))}
+          </div>
+        );
+
+      case "experience":
+        return (
+          <div className="flex flex-col gap-2.5">
+            {[
+              ["principiante", "Estoy empezando", "Todavía estoy conociendo el formato del ICFES."],
+              ["simulacros", "Ya practico con simulacros", "He resuelto preguntas tipo Saber 11."],
+              ["presentado_una_vez", "Ya presenté el ICFES una vez", "Quiero mejorar mi resultado."],
+              ["presentado_varias_veces", "Lo he presentado más de una vez", "Estoy buscando superar mi puntaje."],
+            ].map(([value, label, detail]) => (
+              <ChoiceCard
+                key={value}
+                label={label}
+                description={detail}
+                accent={accent}
+                Icon={BookOpen}
+                onClick={() => choose("icfesExperience", value as SignupOnboarding["icfesExperience"])}
+              />
+            ))}
+          </div>
+        );
+
+      case "mathConfidence":
+        return (
+          <div className="flex flex-col gap-2.5">
+            {[
+              ["baja", "Me cuesta bastante", "Necesito reforzar conceptos y practicar paso a paso.", Brain],
+              ["media", "Voy bien, pero me falta práctica", "Entiendo algunos temas y quiero ganar confianza.", BookOpen],
+              ["alta", "Me siento seguro", "Quiero resolver preguntas de mayor dificultad.", Trophy],
+              ["no_seguro", "Todavía no lo sé", "Quiero descubrir mi nivel con ejercicios.", Search],
+            ].map(([value, label, detail, Icon]) => (
+              <ChoiceCard
+                key={value as string}
+                label={label as string}
+                description={detail as string}
+                accent={accent}
+                Icon={Icon as LucideIcon}
+                onClick={() => choose("mathConfidence", value as SignupOnboarding["mathConfidence"])}
+              />
+            ))}
+          </div>
+        );
+
+      case "career":
+        return (
+          <div className="space-y-4">
+            <input
+              value={customCareer}
+              onChange={(event) => setCustomCareer(event.target.value)}
+              placeholder={isProfessor ? "Escribe el área que enseñas" : "Escribe la carrera que te interesa"}
+              className="h-[52px] w-full rounded-[13px] border border-white/20 bg-[#1b1b1d] px-4 text-[14px] text-white outline-none placeholder:text-zinc-500 focus:border-white/60"
+            />
+            <div>
+              <p className="mb-2 text-[11px] font-semibold text-zinc-400">O elige una opción</p>
+              <div className="flex flex-wrap gap-2">
+                {(isProfessor ? ICFES_AREAS : CAREERS).map((item) => (
+                  <button
+                    key={item}
+                    type="button"
+                    onClick={() => update("careerOrArea", item)}
+                    aria-pressed={answers.careerOrArea === item}
+                    className={[
+                      "rounded-full border px-3 py-2 text-[11px] font-semibold transition",
+                      answers.careerOrArea === item
+                        ? "border-white/80 bg-white/15 text-white"
+                        : "border-white/[0.12] bg-[#1b1b1d] text-zinc-300 hover:border-white/35 hover:text-white",
+                    ].join(" ")}
+                  >
+                    {item}
+                  </button>
+                ))}
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => {
+                const selected = customCareer.trim() || answers.careerOrArea || (isProfessor ? "Varias áreas" : "Aún no lo decido");
+                update("careerOrArea", selected);
+                advance();
+              }}
+              className="flex h-[50px] w-full items-center justify-center gap-2 rounded-[12px] font-bold text-white transition hover:brightness-110"
+              style={{ backgroundColor: accent }}
+            >
+              Continuar <ArrowRight size={17} />
+            </button>
+            <button type="button" onClick={advance} className="w-full py-1 text-[12px] text-zinc-500 hover:text-white">
+              Omitir
+            </button>
+          </div>
+        );
+
+      case "building":
+        return (
+          <div className="space-y-5 py-3 text-center">
+            <div className="text-[42px] font-extrabold tabular-nums text-white">{buildProgress}%</div>
+            <div className="h-2.5 overflow-hidden rounded-full bg-white/10">
+              <div className="h-full rounded-full transition-[width] duration-300" style={{ width: buildProgress + "%", backgroundColor: accent }} />
+            </div>
+            <p className="text-[12px] text-zinc-400">Configurando tu preparación Saber 11...</p>
+            <div className="rounded-[14px] border border-white/[0.10] bg-[#171719] p-4 text-left">
+              {[
+                "Adaptando PeakScore a tu grado y objetivo ICFES",
+                "Preparando una ruta de estudio por áreas",
+                "Ajustando la práctica a tu tiempo disponible",
+                "Organizando simulacros y ejercicios tipo Saber 11",
+                "Personalizando tus recomendaciones",
+              ].map((item, index) => (
+                <div key={item} className="flex items-center gap-2.5 py-2 text-[12px] text-zinc-300">
+                  <span className="grid h-5 w-5 shrink-0 place-items-center rounded-full" style={{ backgroundColor: buildProgress >= (index + 1) * 20 ? accent : "rgba(255,255,255,.08)" }}>
+                    {buildProgress >= (index + 1) * 20 ? <Check size={13} /> : <span className="h-1.5 w-1.5 rounded-full bg-white/35" />}
+                  </span>
+                  {item}
+                </div>
+              ))}
+            </div>
+          </div>
+        );
+
+      case "summary":
+        return (
+          <div className="space-y-4">
+            <div className="rounded-[15px] border border-white/[0.12] bg-[#1b1b1d] p-4">
+              {[
+                ["Objetivo", GOALS.find(([value]) => value === answers.learningGoal)?.[1] ?? GOALS.find(([value]) => value === answers.currentNeed)?.[1] ?? "Prepararme para el ICFES"],
+                ["Grado", ({ noveno: "Noveno (9.º)", decimo: "Décimo (10.º)", undecimo: "Undécimo (11.º)", graduado: "Bachiller graduado", otro: "Otro nivel" } as Record<string, string>)[answers.schoolGrade] ?? "Por definir"],
+                ["Meta de puntaje", answers.targetScore + " / 500"],
+                ["Estudio diario", answers.dailyMinutes + " minutos"],
+                ["Fecha del ICFES", examDateText],
+                [isProfessor ? "Área" : "Carrera de interés", answers.careerOrArea || "Por definir"],
+              ].map(([label, value]) => (
+                <div key={label} className="flex items-start justify-between gap-4 border-b border-white/[0.08] py-3 last:border-0 last:pb-0 first:pt-0">
+                  <span className="text-[11px] text-zinc-400">{label}</span>
+                  <span className="max-w-[64%] text-right text-[12px] font-bold text-white">{value}</span>
+                </div>
+              ))}
+            </div>
+            <p className="text-center text-[11px] leading-5 text-zinc-500">
+              Este es el punto de partida de tu ruta. Podrás ajustar tus metas y preferencias desde tu perfil.
+            </p>
+            <button
+              type="button"
+              onClick={finishOnboarding}
+              className="flex h-[54px] w-full items-center justify-center gap-2 rounded-[13px] bg-[#2452d3] px-4 text-[14px] font-extrabold text-white shadow-[0_8px_24px_rgba(36,82,211,.22)] transition hover:bg-[#3264ed] active:scale-[.99]"
+            >
+              Ya estoy listo para empezar <ArrowRight size={18} />
+            </button>
+          </div>
+        );
+
+      default:
+        return null;
+    }
+  }
+
+  if (!ready) return null;
+
+  if (step === "building") {
+    return (
+      <main className="min-h-[100svh] bg-[#0b0b0c] px-4 py-8 text-white sm:px-6 sm:py-12">
+        <div className="mx-auto flex min-h-[calc(100svh-4rem)] w-full max-w-[626px] flex-col justify-center">
+          <section className="relative overflow-hidden rounded-[28px] px-6 py-7 text-white sm:px-9" style={{ backgroundColor: accent }}>
+            <div className="pointer-events-none absolute inset-0 opacity-20" style={{ backgroundImage: "radial-gradient(rgba(255,255,255,.62) 1px, transparent 1px)", backgroundSize: "22px 22px" }} />
+            <div className="relative z-10">
+              <p className="text-[27px] font-extrabold leading-tight sm:text-[34px]">Personalizando tu perfil de estudio</p>
+              <p className="mt-2 text-[13px] text-white/85">Solo tardará un momento...</p>
+            </div>
+          </section>
+          <div className="mt-6">{renderQuestion()}</div>
+        </div>
+      </main>
+    );
+  }
+
+  if (step === "summary") {
+    return (
+      <main className="min-h-[100svh] bg-[#0b0b0c] px-4 py-8 text-white sm:px-6 sm:py-10">
+        <div className="mx-auto flex min-h-[calc(100svh-4rem)] w-full max-w-[570px] flex-col justify-center">
+          <div className="mb-5 flex flex-col items-center text-center">
+            <span className="mb-3 grid h-12 w-12 place-items-center rounded-full bg-[#1bb67c] text-white">
+              <Check size={27} strokeWidth={3} />
+            </span>
+            <h1 className="text-[25px] font-extrabold tracking-[-.035em] sm:text-[30px]">
+              {answers.displayName.trim() ? answers.displayName.trim() + ", tu plan está listo" : "Tu plan está listo"}
+            </h1>
+          </div>
+          {renderQuestion()}
+        </div>
+      </main>
+    );
   }
 
   return (
-    <main className="min-h-[100svh] overflow-x-hidden bg-[#0b0b0c] px-4 py-8 text-white sm:px-6 sm:py-10">
-      <div className="mx-auto flex min-h-[calc(100svh-4rem)] w-full max-w-[626px] flex-col justify-center">
-        <section className="relative isolate min-h-[270px] overflow-hidden rounded-[28px] bg-[#f0521c] px-6 pb-7 pt-5 shadow-[0_18px_50px_rgba(240,82,28,.14)] sm:min-h-[322px] sm:rounded-[30px] sm:px-9 sm:pb-8 sm:pt-6">
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute inset-0 opacity-[.2]"
-            style={{
-              backgroundImage: "radial-gradient(rgba(255,255,255,.62) 1px, transparent 1px)",
-              backgroundSize: "22px 22px",
-            }}
-          />
-
+    <main className="min-h-[100svh] overflow-x-hidden bg-[#0b0b0c] px-4 py-6 text-white sm:px-6 sm:py-10">
+      <div className="mx-auto flex min-h-[calc(100svh-3rem)] w-full max-w-[626px] flex-col justify-center">
+        <section
+          className="relative isolate min-h-[238px] overflow-hidden rounded-[28px] px-6 pb-7 pt-5 shadow-[0_18px_50px_rgba(0,0,0,.18)] sm:min-h-[270px] sm:rounded-[30px] sm:px-9 sm:pb-8 sm:pt-6"
+          style={{ backgroundColor: accent }}
+        >
+          <div aria-hidden="true" className="pointer-events-none absolute inset-0 opacity-[.19]" style={{ backgroundImage: "radial-gradient(rgba(255,255,255,.62) 1px, transparent 1px)", backgroundSize: "22px 22px" }} />
           <div className="relative z-20 flex items-center gap-3">
             <button
               type="button"
-              onClick={() => router.push("/")}
-              aria-label="Volver al inicio"
+              onClick={stepIndex === 0 ? () => router.push("/") : goBack}
+              aria-label={stepIndex === 0 ? "Salir del registro" : "Volver"}
               className="grid h-7 w-7 shrink-0 place-items-center rounded-full text-white transition hover:bg-white/10"
             >
-              <X size={21} strokeWidth={2.2} />
+              {stepIndex === 0 ? <X size={21} /> : <ChevronLeft size={24} />}
             </button>
-
-            <div
-              role="progressbar"
-              aria-label="Progreso del registro"
-              aria-valuemin={0}
-              aria-valuemax={100}
-              aria-valuenow={7}
-              className="h-[9px] flex-1 overflow-hidden rounded-full bg-white/25"
-            >
-              <div className="h-full w-[7%] rounded-full bg-white" />
+            <div role="progressbar" aria-label="Progreso del registro" aria-valuemin={0} aria-valuemax={100} aria-valuenow={progress} className="h-[9px] flex-1 overflow-hidden rounded-full bg-white/25">
+              <div className="h-full rounded-full bg-white transition-[width] duration-300" style={{ width: progress + "%" }} />
             </div>
-
-            <span className="shrink-0 rounded-full bg-white/15 px-3 py-2 text-[11px] font-bold tracking-tight text-white">
+            <span className="shrink-0 rounded-full bg-white/15 px-3 py-2 text-[11px] font-bold text-white">
               ES&nbsp; Español
             </span>
           </div>
-
-          <div className="relative z-10 mt-6 max-w-[72%] sm:mt-7">
-            <h1 className="text-[29px] font-extrabold leading-[1.08] tracking-[-.045em] sm:text-[35px]">
-              ¿Qué te describe mejor?
+          <div className="relative z-10 mt-6 max-w-[73%] sm:mt-7 sm:max-w-[68%]">
+            <h1 className="text-[27px] font-extrabold leading-[1.08] tracking-[-.045em] sm:text-[33px]">
+              {heading}
             </h1>
+            {subtitle && (
+              <p className="mt-3 text-[12px] leading-5 text-white/90 sm:text-[14px] sm:leading-6">
+                {subtitle}
+              </p>
+            )}
           </div>
-
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute bottom-3 right-2 z-10 grid h-[116px] w-[116px] place-items-center rounded-full bg-[#fff9ed] sm:bottom-5 sm:right-7 sm:h-[138px] sm:w-[138px]"
-          >
+          <div aria-hidden="true" className="pointer-events-none absolute bottom-3 right-2 z-10 grid h-[108px] w-[108px] place-items-center rounded-full bg-[#fff9ed] sm:bottom-5 sm:right-7 sm:h-[132px] sm:w-[132px]">
             <Image
               src="/peaky/login/pose1_reposo.png"
               alt=""
@@ -103,39 +1091,28 @@ export default function RegisterPage() {
           </div>
         </section>
 
-        <div className="mt-5 grid grid-cols-2 gap-3 sm:mt-6 sm:gap-3.5">
-          {PERSONAS.map(({ id, title, description, Icon, accent }) => (
-            <button
-              key={id}
-              type="button"
-              onClick={() => choosePersona(id)}
-              className="group flex min-h-[136px] flex-col items-center justify-center rounded-[18px] border border-white/[0.12] bg-[#1b1b1d] px-3 py-4 text-center shadow-[0_3px_0_rgba(255,255,255,.035)] transition hover:-translate-y-0.5 hover:border-white/25 hover:bg-[#222225] active:translate-y-0 active:scale-[.99] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#f0521c] sm:min-h-[152px] sm:rounded-[19px]"
-            >
-              <span
-                className="mb-3 grid h-9 w-9 place-items-center transition-transform duration-200 group-hover:scale-110"
-                style={{ color: accent }}
-              >
-                <Icon size={31} strokeWidth={2.5} />
-              </span>
-              <span className="text-[14px] font-extrabold text-white sm:text-[15px]">
-                {title}
-              </span>
-              <span className="mt-1 text-[11px] leading-5 text-zinc-400 sm:text-[12px]">
-                {description}
-              </span>
-            </button>
-          ))}
+        <div className="mt-5">
+          {renderQuestion()}
         </div>
 
-        <p className="mt-6 text-center text-[12px] text-zinc-400 sm:mt-7">
-          ¿Ya tienes una cuenta?{" "}
-          <Link
-            href="/login"
-            className="font-bold text-[#ff6a35] transition hover:text-[#ff875c]"
+        {step !== "persona" && step !== "referral" && step !== "name" && (
+          <button
+            type="button"
+            onClick={goBack}
+            className="mx-auto mt-5 inline-flex items-center gap-2 text-[12px] text-zinc-500 transition hover:text-white"
           >
-            Inicia sesión
-          </Link>
-        </p>
+            <ChevronLeft size={15} /> Volver
+          </button>
+        )}
+
+        {stepIndex === 0 && (
+          <p className="mt-6 text-center text-[12px] text-zinc-400">
+            ¿Ya tienes una cuenta?{" "}
+            <Link href="/login" className="font-bold text-[#ff6a35] transition hover:text-[#ff875c]">
+              Inicia sesión
+            </Link>
+          </p>
+        )}
       </div>
     </main>
   );

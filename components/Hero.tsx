@@ -330,7 +330,7 @@ export default function Hero({ theme }: HeroProps) {
               {/* PRIMARY */}
 
               <Link
-                href="/register"
+                href="/register?fresh=1"
                 className={`
                   group
                   inline-flex

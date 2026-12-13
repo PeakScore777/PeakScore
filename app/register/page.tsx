@@ -1216,12 +1216,20 @@ export default function RegisterPage() {
         )}
 
         {stepIndex === 0 && (
-          <p className="mt-6 text-center text-[12px] text-zinc-400">
-            ¿Ya tienes una cuenta?{" "}
-            <Link href="/login" className="font-bold text-[#ff6a35] transition hover:text-[#ff875c]">
-              Inicia sesión
-            </Link>
-          </p>
+          <div className="mt-6 space-y-3 text-center">
+            <p className="text-[12px] text-zinc-400">
+              ¿Ya tienes una cuenta?{" "}
+              <Link href="/login" className="font-bold text-[#ff6a35] transition hover:text-[#ff875c]">
+                Inicia sesión
+              </Link>
+            </p>
+            <p className="text-[11px] text-zinc-500">
+              ¿Representas un colegio o institución?{" "}
+              <Link href="/register/institution" className="font-semibold text-zinc-300 underline decoration-white/25 underline-offset-4 hover:text-white">
+                Regístrala aquí
+              </Link>
+            </p>
+          </div>
         )}
       </div>
     </main>

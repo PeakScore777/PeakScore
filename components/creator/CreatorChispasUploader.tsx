@@ -643,16 +643,20 @@ export default function CreatorChispasUploader({ onCreated, variant = "studio", 
                           <Share2 className="size-[23px]" />
                         </div>
 
-                        <div className="pointer-events-none absolute bottom-5 left-3 right-[58px] z-20 text-left text-white drop-shadow-[0_1px_5px_rgba(0,0,0,.9)]">
-                          <div className="mb-2.5 flex items-center gap-2">
-                            <span className="grid size-8 shrink-0 place-items-center rounded-full border border-white/45 bg-black/35 text-[12px] font-black">T</span>
-                            <span className="min-w-0">
-                              <span className="block truncate text-[11px] font-extrabold">Tu perfil</span>
-                              <span className="block truncate text-[9px] font-medium text-white/75">@tuusuario</span>
+                        <div aria-hidden="true" className="pointer-events-none absolute bottom-5 left-3 right-[58px] z-20 text-left">
+                          <div className="mb-2.5 flex items-center gap-2.5">
+                            <span className="flex size-8 shrink-0 items-center justify-center rounded-full border border-white/35 bg-neutral-500/65 shadow-sm">
+                              <span className="size-4 rounded-full bg-neutral-300/80" />
+                            </span>
+                            <span className="min-w-0 flex-1 space-y-1.5">
+                              <span className="block h-2.5 w-[76px] max-w-full animate-pulse rounded-full bg-neutral-200/75" />
+                              <span className="block h-2 w-[54px] max-w-full animate-pulse rounded-full bg-neutral-400/70" />
                             </span>
                           </div>
-                          <p className="line-clamp-2 text-[12px] font-extrabold leading-4">{title.trim() || "Tu título aparecerá aquí"}</p>
-                          <p className="mt-1 line-clamp-2 text-[10px] leading-4 text-white/90">{description.trim() || "Tu descripción aparecerá aquí"}</p>
+                          <div className="space-y-1.5">
+                            <span className="block h-2.5 w-[72%] animate-pulse rounded-full bg-neutral-200/80" />
+                            <span className="block h-2 w-[88%] animate-pulse rounded-full bg-neutral-400/75" />
+                          </div>
                         </div>
 
                         <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 bottom-0 z-20 h-[2px] bg-white/25">

@@ -842,3 +842,85 @@
 .detailStage[data-rarity="rare"] { background: radial-gradient(circle at 50% 60%, #22397a, #17244a 70%); }
 .detailStage[data-rarity="epic"] { background: radial-gradient(circle at 50% 60%, #3d2f7a, #241d4c 70%); }
 .detailStage[data-rarity="legendary"] { background: radial-gradient(circle at 50% 60%, #57412a, #2f261d 70%); }
+
+
+/* Tienda: fondo sólido sincronizado con el tema global de PeakScore */
+.shop {
+  min-height: 100dvh;
+  background: var(--app-background);
+  color: var(--app-text);
+  --navy: var(--app-background);
+  --navy-card: var(--app-surface);
+  --navy-line: var(--app-border);
+  --ink-soft: var(--app-text-muted);
+  --cyan: #087e9d;
+  --cyan-deep: #e0f5f8;
+}
+
+:global(:root[data-theme="dark"]) .shop {
+  --cyan: #38d3f5;
+  --cyan-deep: #123e57;
+}
+
+.shop .shopSearch {
+  color: var(--app-text);
+  background: var(--app-surface);
+  border-color: var(--app-border);
+}
+
+.shop .shopSearch::placeholder {
+  color: var(--app-text-muted);
+}
+
+.shop .pill select {
+  color: var(--app-text);
+  background: var(--app-surface);
+  border-color: var(--app-border);
+}
+
+.shop .pill select:hover {
+  color: var(--app-text);
+  border-color: var(--app-text-muted);
+}
+
+.shop .pill svg {
+  color: var(--app-text-muted);
+}
+
+.shop .coinPill,
+.shop .pillLink {
+  color: var(--app-text);
+  background: var(--app-surface);
+  border-color: var(--app-border);
+}
+
+.shop .coinPill {
+  color: var(--cyan);
+}
+
+.shop .pillLink:hover {
+  border-color: var(--app-text-muted);
+}
+
+.shop .tileName {
+  color: var(--app-text);
+}
+
+.shop .tileSub,
+.shop .detailList dt {
+  color: var(--app-text-muted);
+}
+
+.shop .detailList dd {
+  color: var(--app-text);
+}
+
+.shop .shelf {
+  color: var(--app-text);
+  background: var(--app-surface);
+  border-color: var(--app-border);
+}
+
+.shop article hr {
+  border-color: var(--app-border);
+}

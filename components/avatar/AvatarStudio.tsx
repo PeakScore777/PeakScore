@@ -179,7 +179,6 @@ function BodyTypeSelect({ value, options, onChange }: {
               }}
             >
               <span>{bodyTypeLabel(option)}</span>
-              {option === value ? <Check size={15} aria-hidden="true" /> : null}
             </button>
           ))}
         </div>

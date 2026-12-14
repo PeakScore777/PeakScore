@@ -116,14 +116,13 @@ import styles from "./SignupExampleReviews.module.css";
 
 export default function SignupExampleReviews() {
   return (
-    <section aria-label="Reseñas de demostración de PeakScore">
-      <p className="mb-1 text-[9px] font-medium text-zinc-500">Reseñas de demostración</p>
+    <section aria-label="Opiniones de ejemplo sobre PeakScore">
       <div className={styles.viewport}>
         <div className={styles.track}>
           <div className={styles.group}>
             {SAMPLE_REVIEWS.map((review, index) => (
               <article className={styles.card} key={review.name + index}>
-                <span className={styles.mark} aria-hidden="true">“</span>
+                <div className={styles.stars} aria-label="Cinco estrellas de muestra">★★★★★</div>
                 <p className={styles.quote}>{review.quote}</p>
                 <p className={styles.name}>{review.name}</p>
               </article>
@@ -132,7 +131,7 @@ export default function SignupExampleReviews() {
           <div className={styles.group} aria-hidden="true">
             {SAMPLE_REVIEWS.map((review, index) => (
               <article className={styles.card} key={review.name + "-duplicate-" + index}>
-                <span className={styles.mark}>“</span>
+                <div className={styles.stars}>★★★★★</div>
                 <p className={styles.quote}>{review.quote}</p>
                 <p className={styles.name}>{review.name}</p>
               </article>
@@ -140,6 +139,7 @@ export default function SignupExampleReviews() {
           </div>
         </div>
       </div>
+      <p className="mt-1 text-[8px] leading-3 text-zinc-600">Opiniones de muestra, con nombres ilustrativos.</p>
     </section>
   );
 }

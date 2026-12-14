@@ -1,5 +1,4 @@
 "use client";
-import Image from "next/image";
 import { ChevronLeft } from "lucide-react";
 
 type PeakyAuthHeroProps = {
@@ -7,6 +6,7 @@ type PeakyAuthHeroProps = {
   subtitle: string;
   progress?: number;
   onBack?: () => void;
+  showMascot?: boolean;
 };
 
 export default function PeakyAuthHero({
@@ -14,6 +14,7 @@ export default function PeakyAuthHero({
   subtitle,
   progress = 100,
   onBack,
+  showMascot = true,
 }: PeakyAuthHeroProps) {
   const safeProgress = Math.max(0, Math.min(100, progress));
 
@@ -33,9 +34,11 @@ export default function PeakyAuthHero({
         <h1 className="text-[29px] font-extrabold leading-[1.08] tracking-[-.045em] sm:text-[35px]">{title}</h1>
         <p className="mt-3 max-w-[370px] text-[14px] leading-[1.5] text-white/90 sm:text-[16px]">{subtitle}</p>
       </div>
+      {showMascot && (
       <div aria-hidden="true" className="pointer-events-none absolute bottom-4 right-3 z-10 grid h-[116px] w-[116px] place-items-center rounded-full bg-[#fff9ed] sm:bottom-5 sm:right-7 sm:h-[138px] sm:w-[138px]">
         <Image src="/peaky/login/pose1_reposo.png" alt="" width={260} height={260} priority className="h-[112%] w-[112%] object-contain" />
       </div>
+      )}
     </section>
   );
 }

@@ -624,8 +624,7 @@ export default function RangoPage() {
         <div className="relative z-20 w-full max-w-[720px] translate-y-[100px] px-4 pb-6 pt-5 sm:px-7 sm:pb-8 sm:pt-8 lg:max-w-[62%] lg:px-9 lg:py-9">
           <div className="flex flex-col items-start gap-1">
             <h1
-              className="max-w-xl text-4xl leading-none tracking-[0.015em] text-white sm:text-5xl md:text-6xl"
-              style={{ fontFamily: "var(--font-name-medieval)" }}
+              className="rank-premium-metal max-w-xl text-4xl leading-none tracking-[0.015em] sm:text-5xl md:text-6xl"
             >
               {rank.name}
             </h1>
@@ -671,8 +670,7 @@ export default function RangoPage() {
               {nextRank ? (
                 <>
                   <span
-                    className="text-sm uppercase tracking-[0.12em] text-white/55 sm:text-base"
-                    style={{ fontFamily: "var(--font-name-medieval)" }}
+                    className="rank-premium-metal text-sm uppercase tracking-[0.12em] sm:text-base"
                   >
                     NEXT
                   </span>
@@ -758,8 +756,7 @@ export default function RangoPage() {
 
                 {isCurrent && (
                   <span
-                    className={`absolute left-3 top-3 z-20 text-[10px] uppercase tracking-[0.08em] ${theme === "dark" ? "text-emerald-200/85" : "text-emerald-800"}`}
-                    style={{ fontFamily: "var(--font-name-medieval)" }}
+                    className="rank-premium-metal absolute left-3 top-3 z-20 text-[10px] uppercase tracking-[0.08em]"
                   >
                     Actual
                   </span>
@@ -1170,6 +1167,41 @@ export default function RangoPage() {
             animation: none !important;
             transition-duration: 0.01ms !important;
           }
+        }
+
+        /* Premium blackletter with a polished, colored mirror finish. */
+        .rank-premium-metal {
+          font-family: var(--font-name-medieval), serif;
+          font-weight: 400;
+          letter-spacing: .035em;
+          color: #f7d9de;
+          background-image: linear-gradient(
+            180deg,
+            #fff8f7 0%,
+            #ffdce0 10%,
+            #ff8d9a 22%,
+            #d83b55 36%,
+            #76182b 49%,
+            #f5a2ab 61%,
+            #fff4f0 72%,
+            #c62946 84%,
+            #ffdae0 100%
+          );
+          background-size: 100% 220%;
+          background-position: 50% 0%;
+          background-clip: text;
+          -webkit-background-clip: text;
+          -webkit-text-fill-color: transparent;
+          -webkit-text-stroke: .35px rgba(82, 10, 26, .72);
+          filter: drop-shadow(0 2px 1px rgba(0, 0, 0, .52));
+          animation: rank-premium-mirror 5s ease-in-out infinite;
+        }
+        @keyframes rank-premium-mirror {
+          0%, 100% { background-position: 50% 0%; }
+          50% { background-position: 50% 100%; }
+        }
+        @media (prefers-reduced-motion: reduce) {
+          .rank-premium-metal { animation: none; }
         }
       `}</style>
     </main>

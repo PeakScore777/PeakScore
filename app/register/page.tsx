@@ -1476,44 +1476,36 @@ export default function RegisterPage() {
 
         const summaryItems = isParent
           ? [
-              { label: "Objetivo", value: answers.goalDetail || selectedNeed, detail: "Meta que elegiste para tu hijo", Icon: Target },
-              { label: "Concentración", value: answers.areaFocus || "Todas las áreas", detail: educationDetail, Icon: BookOpen },
-              { label: "Estudio diario", value: studyTime, detail: "Tiempo que podrá dedicar cada día", Icon: Clock3 },
+              { label: "Objetivo", value: answers.goalDetail || selectedNeed, detail: "Meta que elegiste para tu hijo" },
+              { label: "Concentración", value: answers.areaFocus || "Todas las áreas", detail: educationDetail },
+              { label: "Estudio diario", value: studyTime, detail: "Tiempo que podrá dedicar cada día" },
             ]
           : isProfessor
             ? [
-                { label: "Objetivo docente", value: answers.goalDetail || selectedNeed, detail: "Prioridad para tus grupos", Icon: Target },
-                { label: "Nivel educativo", value: educationLevelLabel, detail: "Etapa de los estudiantes", Icon: GraduationCap },
-                { label: "Áreas que enseñas", value: answers.careerOrArea || "Varias áreas", detail: "Enfoque de tus clases", Icon: BookOpen },
+                { label: "Objetivo docente", value: answers.goalDetail || selectedNeed, detail: "Prioridad para tus grupos" },
+                { label: "Nivel educativo", value: educationLevelLabel, detail: "Etapa de los estudiantes" },
+                { label: "Áreas que enseñas", value: answers.careerOrArea || "Varias áreas", detail: "Enfoque de tus clases" },
               ]
             : isStudent
               ? [
-                  { label: "Objetivo", value: answers.goalDetail || learningGoalLabel, detail: "Tu prioridad de preparación", Icon: Target },
-                  { label: "Concentración", value: answers.areaFocus || "Todas las áreas", detail: answers.careerOrArea ? "Interés: " + answers.careerOrArea : "Área elegida para comenzar", Icon: BookOpen },
-                  { label: "Estudio diario", value: studyTime, detail: "Tiempo que planeas dedicar", Icon: Clock3 },
+                  { label: "Objetivo", value: answers.goalDetail || learningGoalLabel, detail: "Tu prioridad de preparación" },
+                  { label: "Concentración", value: answers.areaFocus || "Todas las áreas", detail: answers.careerOrArea ? "Interés: " + answers.careerOrArea : "Área elegida para comenzar" },
+                  { label: "Estudio diario", value: studyTime, detail: "Tiempo que planeas dedicar" },
                 ]
               : [
-                  { label: "Lo que buscas", value: selectedNeed, detail: "Tu interés inicial en PeakScore", Icon: Search },
-                  { label: "Objetivo", value: answers.goalDetail || learningGoalLabel, detail: "Lo que quieres explorar", Icon: Target },
-                  { label: "Perfil", value: "Exploración de PeakScore", detail: "Puedes descubrir las herramientas a tu ritmo", Icon: BookOpen },
+                  { label: "Lo que buscas", value: selectedNeed, detail: "Tu interés inicial en PeakScore" },
+                  { label: "Objetivo", value: answers.goalDetail || learningGoalLabel, detail: "Lo que quieres explorar" },
+                  { label: "Perfil", value: "Exploración de PeakScore", detail: "Puedes descubrir las herramientas a tu ritmo" },
                 ];
 
         return (
-          <div className="space-y-5">
+          <div className="space-y-4">
             <div className="overflow-hidden rounded-[18px] border border-white/[0.12] bg-[#1b1b1d] px-4 py-1 sm:px-5">
-              {summaryItems.map(({ label, value, detail, Icon }) => (
-                <div key={label} className="flex items-center gap-3 border-b border-white/[0.09] py-4 last:border-0">
-                  <span
-                    className="grid h-10 w-10 shrink-0 place-items-center rounded-full"
-                    style={{ backgroundColor: accent + "20", color: accent }}
-                  >
-                    <Icon size={20} strokeWidth={2.4} />
-                  </span>
-                  <div className="min-w-0 flex-1">
-                    <p className="text-[11px] font-medium text-zinc-400">{label}</p>
-                    <p className="break-words text-[14px] font-extrabold leading-snug text-white sm:text-[15px]">{value}</p>
-                    {detail && <p className="mt-0.5 break-words text-[11px] leading-4 text-zinc-400">{detail}</p>}
-                  </div>
+              {summaryItems.map(({ label, value, detail }) => (
+                <div key={label} className="border-b border-white/[0.09] py-3 last:border-0">
+                  <p className="text-[11px] font-medium text-zinc-400">{label}</p>
+                  <p className="break-words text-[14px] font-extrabold leading-snug text-white sm:text-[15px]">{value}</p>
+                  {detail && <p className="mt-0.5 break-words text-[11px] leading-4 text-zinc-400">{detail}</p>}
                 </div>
               ))}
             </div>
@@ -1521,7 +1513,7 @@ export default function RegisterPage() {
             <button
               type="button"
               onClick={finishOnboarding}
-              className="flex h-[56px] w-full items-center justify-center rounded-[13px] bg-[#d72d91] px-4 text-[14px] font-extrabold text-white shadow-[0_8px_24px_rgba(215,45,145,.22)] transition hover:brightness-110 active:scale-[.99]"
+              className="flex h-[54px] w-full items-center justify-center rounded-[13px] bg-[#d72d91] px-4 text-[14px] font-extrabold text-white shadow-[0_8px_24px_rgba(215,45,145,.22)] transition hover:brightness-110 active:scale-[.99]"
             >
               Ya estoy listo para empezar
             </button>
@@ -1555,9 +1547,9 @@ export default function RegisterPage() {
 
   if (step === "summary") {
     return (
-      <main className="min-h-[100svh] bg-[#0b0b0c] px-4 py-8 text-white sm:px-6 sm:py-10">
-        <div className="mx-auto flex min-h-[calc(100svh-4rem)] w-full max-w-[780px] flex-col justify-center">
-          <div className="mb-5 flex flex-col items-center text-center">
+      <main className="min-h-[100svh] bg-[#0b0b0c] px-4 py-5 text-white sm:px-6 sm:py-6">
+        <div className="mx-auto flex min-h-[calc(100svh-2.5rem)] w-full max-w-[780px] flex-col justify-center">
+          <div className="mb-3 flex flex-col items-center text-center">
             <span className="mb-3 grid h-12 w-12 place-items-center rounded-full bg-[#1bb67c] text-white">
               <Check size={27} strokeWidth={3} />
             </span>

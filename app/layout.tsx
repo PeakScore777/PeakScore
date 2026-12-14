@@ -10,7 +10,6 @@ import {
 
 import GlobalNavbar from "@/components/layout/GlobalNavbar";
 import MobileBottomNavigation from "@/components/layout/MobileBottomNavigation";
-import GlobalOrbyClassroomLauncher from "@/components/layout/GlobalOrbyClassroomLauncher";
 import FontResumeRecovery from "@/components/layout/FontResumeRecovery";
 
 import "./globals.css";
@@ -105,7 +104,6 @@ export default function RootLayout({
         <GlobalNavbar />
         {children}
         <MobileBottomNavigation />
-        <GlobalOrbyClassroomLauncher />
       </body>
     </html>
   );

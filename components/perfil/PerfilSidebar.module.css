@@ -122,7 +122,7 @@ Adapted for the PeakScore profile sidebar toggle. */
   line-height: 1.9;
   overflow-wrap: anywhere;
   text-shadow: none;
-  transform: translateY(-8px);
+  transform: translateY(-13px);
 }
 
 .founderQuoteBubble::after {

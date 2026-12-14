@@ -1,10 +1,10 @@
 "use client";
 
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Turnstile } from "@marsidev/react-turnstile";
-import { ArrowRight, Eye, EyeOff, KeyRound, LoaderCircle, Mail, ShieldCheck } from "lucide-react";
+import { Turnstile, type TurnstileInstance } from "@marsidev/react-turnstile";
+import { ArrowRight, Eye, EyeOff, KeyRound, LoaderCircle, Mail } from "lucide-react";
 
 import PeakyAuthHero from "@/components/login/PeakyAuthHero";
 import { supabase } from "@/lib/supabase/browser";
@@ -43,6 +43,7 @@ export default function LoginPage() {
   const [error, setError] = useState("");
   const [captchaToken, setCaptchaToken] = useState("");
   const [captchaKey, setCaptchaKey] = useState(0);
+  const loginCaptchaRef = useRef<TurnstileInstance | null>(null);
 
   const normalizedEmail = email.trim().toLowerCase();
 
@@ -79,21 +80,38 @@ export default function LoginPage() {
     if (loading || googleLoading || appleLoading) return;
     setError("");
 
-    if (normalizedEmail.length > 254 || !/^([^\s@]+)@([^\s@]+)\.([^\s@]{2,})$/.test(normalizedEmail) || !password) {
+    if (
+      normalizedEmail.length > 254 ||
+      !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(normalizedEmail) ||
+      normalizedEmail.includes("..") ||
+      !password
+    ) {
       setError("Escribe un correo electrónico válido y tu contraseña.");
-      return;
-    }
-    if (!captchaToken) {
-      setError("Completa la verificación de seguridad antes de continuar.");
       return;
     }
 
     setLoading(true);
     try {
+      let signInCaptchaToken = captchaToken;
+
+      if (!signInCaptchaToken) {
+        const captchaWidget = loginCaptchaRef.current;
+        if (!captchaWidget) {
+          throw new Error("TURNSTILE_NOT_READY");
+        }
+
+        captchaWidget.execute();
+        signInCaptchaToken = await captchaWidget.getResponsePromise();
+      }
+
+      if (!signInCaptchaToken) {
+        throw new Error("TURNSTILE_EMPTY_TOKEN");
+      }
+
       const { data, error: signInError } = await supabase.auth.signInWithPassword({
         email: normalizedEmail,
         password,
-        options: { captchaToken },
+        options: { captchaToken: signInCaptchaToken },
       });
 
       if (signInError) {
@@ -113,9 +131,13 @@ export default function LoginPage() {
       rememberMethod("email");
       router.replace("/dashboard");
       router.refresh();
-    } catch {
+    } catch (error) {
       resetCaptcha();
-      setError("Ocurrió un error inesperado. Inténtalo nuevamente.");
+      setError(
+        error instanceof Error && error.message.startsWith("TURNSTILE_")
+          ? "No se pudo completar la verificación de seguridad. Inténtalo nuevamente."
+          : "Ocurrió un error inesperado. Inténtalo nuevamente."
+      );
     } finally {
       setLoading(false);
     }
@@ -156,11 +178,34 @@ export default function LoginPage() {
   const busy = loading || googleLoading || appleLoading;
 
   return (
-    <main className="min-h-[100svh] overflow-x-hidden bg-[#0b0b0c] px-4 py-8 text-white sm:px-6 sm:py-12">
+    <main className="peakscore-login-page min-h-[100svh] overflow-x-hidden bg-[#0b0b0c] px-4 py-8 text-white sm:px-6 sm:py-12">
+      <style jsx global>{`
+        .peakscore-login-page {
+          color-scheme: dark;
+        }
+
+        .peakscore-login-page input:not(:-webkit-autofill) {
+          color: #f5f5f5;
+          caret-color: #ffffff;
+        }
+
+        .peakscore-login-page input:-webkit-autofill,
+        .peakscore-login-page input:-webkit-autofill:hover,
+        .peakscore-login-page input:-webkit-autofill:focus,
+        .peakscore-login-page input:-webkit-autofill:active,
+        .peakscore-login-page input:autofill {
+          -webkit-text-fill-color: #f5f5f5 !important;
+          caret-color: #ffffff !important;
+          -webkit-box-shadow: 0 0 0 1000px #1b1b1d inset !important;
+          box-shadow: 0 0 0 1000px #1b1b1d inset !important;
+          background-color: #1b1b1d !important;
+          transition: background-color 99999s ease-out 0s;
+        }
+      `}</style>
       <div className="mx-auto flex w-full max-w-[650px] flex-col justify-center">
         {screen === "methods" ? (
           <>
-            <PeakyAuthHero title="¡Ya casi!" subtitle="Regístrate o inicia sesión para continuar." progress={100} onBack={() => router.push("/")} />
+            <PeakyAuthHero title="¡Ya casi!" subtitle="Regístrate o inicia sesión para continuar." progress={100} onBack={() => router.push("/")} showMascot={false} />
 
             <div className="mt-6 flex flex-col gap-3">
               <div className="relative">
@@ -203,13 +248,13 @@ export default function LoginPage() {
           </>
         ) : (
           <>
-            <PeakyAuthHero title="Qué bueno verte de nuevo" subtitle="Inicia sesión en tu cuenta." progress={100} onBack={() => { setError(""); setScreen("methods"); }} />
+            <PeakyAuthHero title="Qué bueno verte de nuevo" subtitle="Inicia sesión en tu cuenta." progress={100} onBack={() => { setError(""); setScreen("methods"); }} showMascot={false} />
             <form onSubmit={handleEmailLogin} className="mt-6 space-y-4">
               <div>
                 <label htmlFor="email" className="mb-2 block text-[13px] font-semibold text-white">Correo electrónico</label>
                 <div className="flex h-[55px] items-center rounded-[16px] border border-white/[0.13] bg-[#1b1b1d] px-4 transition focus-within:border-[#4260ec] focus-within:ring-2 focus-within:ring-[#4260ec]/20">
                   <Mail size={18} className="shrink-0 text-zinc-500" />
-                  <input id="email" name="email" type="email" autoComplete="username" inputMode="email" autoCapitalize="none" spellCheck={false} required maxLength={254} value={email} onChange={(event) => setEmail(event.target.value)} placeholder="correo@ejemplo.com" className="h-full min-w-0 flex-1 px-3 text-[14px] font-medium" />
+                  <input id="email" name="email" type="email" autoComplete="username" inputMode="email" autoCapitalize="none" spellCheck={false} required maxLength={254} value={email} onChange={(event) => setEmail(event.target.value)} placeholder="correo@ejemplo.com" className="h-full min-w-0 flex-1 bg-transparent px-3 text-[14px] font-medium text-white placeholder:text-zinc-500 outline-none" />
                 </div>
               </div>
               <div>
@@ -219,22 +264,28 @@ export default function LoginPage() {
                 </div>
                 <div className="flex h-[55px] items-center rounded-[16px] border border-white/[0.13] bg-[#1b1b1d] px-4 transition focus-within:border-[#4260ec] focus-within:ring-2 focus-within:ring-[#4260ec]/20">
                   <KeyRound size={18} className="shrink-0 text-zinc-500" />
-                  <input id="password" name="password" type={showPassword ? "text" : "password"} autoComplete="current-password" required value={password} onChange={(event) => setPassword(event.target.value)} placeholder="Tu contraseña" className="h-full min-w-0 flex-1 px-3 text-[14px] font-medium" />
+                  <input id="password" name="password" type={showPassword ? "text" : "password"} autoComplete="current-password" required value={password} onChange={(event) => setPassword(event.target.value)} placeholder="Tu contraseña" className="h-full min-w-0 flex-1 bg-transparent px-3 text-[14px] font-medium text-white placeholder:text-zinc-500 outline-none" />
                   <button type="button" onClick={() => setShowPassword((current) => !current)} aria-label={showPassword ? "Ocultar contraseña" : "Mostrar contraseña"} aria-pressed={showPassword} className="grid h-9 w-9 shrink-0 place-items-center text-zinc-500 transition hover:text-white">
                     {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
                   </button>
                 </div>
               </div>
-              <div className="rounded-[16px] border border-white/[0.10] bg-[#151517] p-3 sm:p-4">
-                <div className="mb-3 flex items-center gap-2">
-                  <ShieldCheck size={16} className="text-zinc-300" />
-                  <span className="text-[12px] font-semibold text-zinc-300">Verificación de seguridad</span>
-                  <span className="ml-auto text-[10px] text-zinc-500">Cloudflare</span>
-                </div>
-                <div className="flex min-h-[58px] items-center justify-center overflow-hidden">
-                  <Turnstile key={captchaKey} siteKey={process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY!} onSuccess={(token) => { setCaptchaToken(token); setError(""); }} onExpire={() => { setCaptchaToken(""); setError("La verificación expiró. Complétala nuevamente."); }} onError={() => { setCaptchaToken(""); setError("No se pudo cargar Cloudflare. Inténtalo nuevamente."); }} options={{ language: "es", size: "flexible", appearance: "always" }} />
-                </div>
-              </div>
+              <Turnstile
+                ref={loginCaptchaRef}
+                key={captchaKey}
+                siteKey={process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY!}
+                onSuccess={(token) => {
+                  setCaptchaToken(token);
+                  setError("");
+                }}
+                onExpire={() => setCaptchaToken("")}
+                onError={() => setCaptchaToken("")}
+                options={{
+                  language: "es",
+                  size: "invisible",
+                  execution: "execute",
+                }}
+              />
               {error && <div role="alert" aria-live="polite" className="rounded-xl border border-red-400/20 bg-red-400/[0.08] px-4 py-3 text-[13px] leading-5 text-red-300">{error}</div>}
               <button type="submit" disabled={busy} className="flex min-h-[55px] w-full items-center justify-center gap-2 rounded-[16px] bg-[#3454df] px-5 py-3 text-[15px] font-bold text-white shadow-[0_8px_24px_rgba(42,75,211,.24)] transition hover:bg-[#4260ec] active:scale-[.99] disabled:cursor-wait disabled:opacity-60">
                 {loading ? <LoaderCircle size={18} className="animate-spin" /> : null}

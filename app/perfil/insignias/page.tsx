@@ -14,9 +14,6 @@ type BadgeItem = {
   id: string;
   name: string;
   image: string;
-  activityImage: string;
-  color: string;
-  category: string;
   description: string;
   requirement: string;
   target: number;
@@ -27,9 +24,7 @@ type BadgeItem = {
 const ASSETS = {
   lock: "/images/ranks/ui/rank-lock.webp",
   reward: "/dashboard/premio-pixel.webp",
-  streak: "/dashboard/racha-pixel.webp",
   practice: "/peaky/homepage/practica.png",
-  simulations: "/peaky/homepage/statslibro.png",
 } as const;
 
 /*
@@ -47,9 +42,6 @@ const BADGES: BadgeItem[] = [
     id: "aprendizaje-1",
     name: "Aprendizaje I",
     image: "/badges/aprendizaje-1.png",
-    activityImage: ASSETS.simulations,
-    color: "#62D9FF",
-    category: "COLECCIÓN ACADÉMICA",
     description:
       "Toda gran aventura comienza con una decisión. Esta insignia representa tus primeros pasos en PeakScore: enfrentarte a las preguntas, comprobar lo que sabes y convertir la práctica en el comienzo de algo más grande.",
     requirement: "Completa 5 simulacros simples.",
@@ -61,9 +53,6 @@ const BADGES: BadgeItem[] = [
     id: "aprendizaje-2",
     name: "Aprendizaje II",
     image: "/badges/aprendizaje-2.png",
-    activityImage: ASSETS.simulations,
-    color: "#C09AFF",
-    category: "COLECCIÓN ACADÉMICA",
     description:
       "El conocimiento se construye intento a intento. Cada simulacro te permite reconocer tus fortalezas, detectar qué debes mejorar y prepararte para desafíos académicos cada vez mayores.",
     requirement: "Completa 15 simulacros simples.",
@@ -75,9 +64,6 @@ const BADGES: BadgeItem[] = [
     id: "aprendizaje-3",
     name: "Aprendizaje III",
     image: "/badges/aprendizaje-3.png",
-    activityImage: ASSETS.simulations,
-    color: "#70EDBE",
-    category: "COLECCIÓN ACADÉMICA",
     description:
       "Has alcanzado una meta que exige perseverancia. Esta insignia reconoce el camino recorrido a través de la práctica y el compromiso con tu preparación.",
     requirement: "Completa 30 simulacros simples.",
@@ -89,9 +75,6 @@ const BADGES: BadgeItem[] = [
     id: "constante-1",
     name: "Constante I",
     image: "/badges/constante-1.png",
-    activityImage: ASSETS.simulations,
-    color: "#FF9B51",
-    category: "MAESTRÍA EN SIMULACROS",
     description:
       "Los simulacros completos ponen a prueba tu preparación de principio a fin. Esta insignia representa la disciplina de asumir un desafío completo y terminarlo correctamente.",
     requirement: "Completa 3 simulacros completos.",
@@ -103,9 +86,6 @@ const BADGES: BadgeItem[] = [
     id: "racha-1",
     name: "Racha I",
     image: "/badges/racha-1.png",
-    activityImage: ASSETS.streak,
-    color: "#B3F36B",
-    category: "DISCIPLINA Y CONSTANCIA",
     description:
       "La constancia comienza cuando vuelves a estudiar incluso después de un día difícil. Construye una rutina y demuestra que puedes mantener tu compromiso con el aprendizaje.",
     requirement: "Mantén una racha de 6 días consecutivos.",
@@ -117,9 +97,6 @@ const BADGES: BadgeItem[] = [
     id: "racha-2",
     name: "Racha II",
     image: "/badges/racha-2.png",
-    activityImage: ASSETS.streak,
-    color: "#54CFFF",
-    category: "DISCIPLINA Y CONSTANCIA",
     description:
       "Veinte días de constancia son veinte oportunidades de elegir tu crecimiento. Mantén tu hábito, continúa avanzando y convierte el estudio en una parte de tu progreso.",
     requirement: "Mantén una racha de 20 días consecutivos.",
@@ -131,9 +108,6 @@ const BADGES: BadgeItem[] = [
     id: "racha-3",
     name: "Racha III",
     image: "/badges/racha-3.png",
-    activityImage: ASSETS.streak,
-    color: "#E3A0FF",
-    category: "DISCIPLINA Y CONSTANCIA",
     description:
       "Cincuenta días representan un compromiso extraordinario. Esta insignia simboliza la paciencia, la continuidad y las decisiones diarias que te acercan a tus objetivos.",
     requirement: "Mantén una racha de 50 días consecutivos.",

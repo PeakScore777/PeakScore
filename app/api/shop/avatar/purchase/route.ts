@@ -4,7 +4,8 @@ import { isSameOriginMutation, readBodyWithinLimit } from "@/lib/security/reques
 import { isNotMigrated, readAvatarOwnership } from "@/lib/avatar/avatar-ownership";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import type { LpcCatalog } from "@/lib/avatar/lpc-catalog";
-import { colorOptions, generatedCharacter, generatedIndexOf, pieceRarity } from "@/lib/avatar/avatar-shop";
+import { allColorsPrice, colorOptions, generatedCharacter, generatedIndexOf, pieceRarity, type AvatarShop } from "@/lib/avatar/avatar-shop";
+import shopJson from "@/public/avatar-assets/lpc/shop.json";
 import catalogJson from "@/public/avatar-assets/lpc/catalog.json";
 import marketData from "@/lib/avatar/market-data.json";
 
@@ -15,6 +16,7 @@ const NO_STORE = { "Cache-Control": "private, no-store", "X-Content-Type-Options
 const OFFER_ID = /^(char|piece):[a-z0-9_-]{1,80}(~[a-z0-9_]{1,40})?$/;
 const catalog = catalogJson as unknown as LpcCatalog;
 const prices = marketData.piecePrices as Record<string, number>;
+const featured = (shopJson as unknown as AvatarShop).characters;
 
 type OfferRow = { id: string; kind: "character" | "piece"; name: string; price_coins: number; rarity: string; items: string[]; sort_order: number };
 
@@ -29,6 +31,16 @@ function derivedOffer(offerId: string): OfferRow | null {
     const character = generatedCharacter(catalog, marketData, index);
     if (!character) return null;
     return { id: offerId, kind: "character", name: character.name.slice(0, 120), price_coins: character.price, rarity: character.rarity, items: character.items, sort_order: 100000 + index };
+  }
+  const hero = featured.find((c) => c.id === offerId);
+  if (hero) {
+    return { id: offerId, kind: "character", name: hero.name, price_coins: hero.price, rarity: hero.rarity, items: hero.items, sort_order: featured.indexOf(hero) };
+  }
+  const whole = /^piece:([a-z0-9_-]{1,80})$/.exec(offerId);
+  if (whole) {
+    const unit = prices[whole[1]];
+    if (unit === undefined) return null;
+    return { id: offerId, kind: "piece", name: catalog.items[whole[1]].n, price_coins: allColorsPrice(catalog, whole[1], unit), rarity: pieceRarity(unit), items: [whole[1]], sort_order: 1000 };
   }
   const color = /^piece:([a-z0-9_-]{1,80})~([a-z0-9_]{1,40})$/.exec(offerId);
   if (color) {
@@ -65,7 +77,8 @@ export async function POST(request: Request) {
   if (!OFFER_ID.test(offerId)) return fail("Ese artículo no existe en el Mercado.", 400);
 
   const derived = derivedOffer(offerId);
-  if (offerId.includes("~") || offerId.startsWith("char:gen-")) {
+  // Toda oferta se registra (o actualiza) con el precio que calcula el código antes de cobrar.
+  {
     if (!derived) return fail("Ese artículo no existe en el Mercado.", 404);
     const { error: upsertError } = await supabaseAdmin.from("avatar_shop_offers").upsert({ ...derived, unlock_method: "coins", is_active: true }, { onConflict: "id" });
     if (upsertError) {

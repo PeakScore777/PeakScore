@@ -1,0 +1,467 @@
+"use client";
+
+import Image from "next/image";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useEffect, useState } from "react";
+import { Check, Lock, RotateCcw, Search, Shirt, X } from "lucide-react";
+import AvatarCanvas from "@/components/avatar/AvatarCanvas";
+import ItemThumbnail from "@/components/avatar/ItemThumbnail";
+import styles from "@/components/avatar/avatar-studio.module.css";
+import { ANIMATION_LABELS, type AvatarAnimation, type AvatarConfig, type AvatarDirection, type BodyType, type LpcCatalog } from "@/lib/avatar/lpc-catalog";
+import { loadCatalog } from "@/lib/avatar/lpc-renderer";
+import {
+  RARITY_LABELS,
+  formatCoins,
+  loadShop,
+  pieceOfferId,
+  pieceRarity,
+  type AvatarShop,
+  type OwnershipResponse,
+  type ShopCharacter,
+  type ShopRarity,
+} from "@/lib/avatar/avatar-shop";
+
+const DRAFT_KEY = "peakscore.avatar.draft.v1";
+const TABS = [
+  { id: "personajes", label: "Personajes" },
+  { id: "cabello", label: "Cabello" },
+  { id: "ropa", label: "Ropa" },
+  { id: "accesorios", label: "Accesorios" },
+  { id: "equipo", label: "Equipo" },
+  { id: "cuerpo", label: "Cuerpo" },
+] as const;
+type TabId = (typeof TABS)[number]["id"];
+
+function RarityTag({ rarity }: { rarity: ShopRarity }) {
+  return (
+    <span className={styles.rarity} data-rarity={rarity}>
+      <span aria-hidden="true" />
+      {RARITY_LABELS[rarity]}
+    </span>
+  );
+}
+
+function CoinAmount({ value, struck }: { value: number; struck?: boolean }) {
+  return (
+    <span className={`inline-flex items-center gap-1.5 ${struck ? "text-[var(--sage)] line-through decoration-2" : ""}`}>
+      {!struck && <Image src="/images/currency/peakcoin.webp" alt="" width={18} height={18} unoptimized style={{ imageRendering: "pixelated" }} />}
+      {formatCoins(value)}
+    </span>
+  );
+}
+
+export default function AvatarShopPage() {
+  const router = useRouter();
+  const [catalog, setCatalog] = useState<LpcCatalog | null>(null);
+  const [shop, setShop] = useState<AvatarShop | null>(null);
+  const [ownership, setOwnership] = useState<OwnershipResponse>({ coins: 0, ownedOffers: [], ownedItems: [], shopReady: false });
+  const [signedIn, setSignedIn] = useState(true);
+  const [loadError, setLoadError] = useState("");
+  const [tab, setTab] = useState<TabId>("personajes");
+  const [groupId, setGroupId] = useState<string | null>(null);
+  const [query, setQuery] = useState("");
+  const [openCharacter, setOpenCharacter] = useState<ShopCharacter | null>(null);
+  const [confirming, setConfirming] = useState<string | null>(null);
+  const [buying, setBuying] = useState<string | null>(null);
+  const [message, setMessage] = useState<{ tone: "ok" | "error"; text: string } | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      try {
+        const [loadedCatalog, loadedShop] = await Promise.all([loadCatalog(), loadShop()]);
+        if (cancelled) return;
+        setCatalog(loadedCatalog);
+        setShop(loadedShop);
+      } catch {
+        if (!cancelled) setLoadError("No se pudo abrir la tienda. Revisa tu conexión y recarga la página.");
+        return;
+      }
+      try {
+        const res = await fetch("/api/profile/avatar", { cache: "no-store" });
+        if (res.status === 401) { if (!cancelled) setSignedIn(false); return; }
+        if (!res.ok) return;
+        const body = (await res.json()) as Partial<OwnershipResponse>;
+        if (!cancelled) {
+          setOwnership({
+            coins: Number(body.coins ?? 0),
+            ownedOffers: body.ownedOffers ?? [],
+            ownedItems: body.ownedItems ?? [],
+            shopReady: Boolean(body.shopReady),
+          });
+        }
+      } catch {
+        /* sin conexión: la tienda se muestra pero no se puede comprar */
+      }
+    })();
+    return () => { cancelled = true; };
+  }, []);
+
+  useEffect(() => {
+    if (!message) return;
+    const id = window.setTimeout(() => setMessage(null), 4500);
+    return () => window.clearTimeout(id);
+  }, [message]);
+
+  const ownedOffers = new Set(ownership.ownedOffers);
+  const ownedItems = new Set([...(shop?.free ?? []), ...ownership.ownedItems]);
+
+  const category = catalog?.categories.find((c) => c.id === tab);
+  const activeGroup = category?.groups.find((g) => g.id === groupId) ?? category?.groups[0];
+
+  const term = query.trim().toLocaleLowerCase("es");
+  const pieceSource = !catalog || !shop || tab === "personajes"
+    ? []
+    : term
+      ? catalog.categories.flatMap((c) => c.groups.flatMap((g) => g.items))
+      : activeGroup?.items ?? [];
+  const pieces = pieceSource.filter((id) => shop?.piecePrices[id] !== undefined && (!term || catalog?.items[id].n.toLocaleLowerCase("es").includes(term)));
+
+  const purchase = async (offerId: string, label: string) => {
+    setBuying(offerId);
+    setConfirming(null);
+    try {
+      const res = await fetch("/api/shop/avatar/purchase", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ offerId }),
+      });
+      const body = (await res.json().catch(() => ({}))) as Partial<OwnershipResponse> & { error?: string; alreadyOwned?: boolean };
+      if (!res.ok) {
+        setMessage({ tone: "error", text: body.error ?? "No se pudo completar la compra." });
+        return;
+      }
+      setOwnership({
+        coins: Number(body.coins ?? ownership.coins),
+        ownedOffers: body.ownedOffers ?? ownership.ownedOffers,
+        ownedItems: body.ownedItems ?? ownership.ownedItems,
+        shopReady: true,
+      });
+      setMessage({ tone: "ok", text: body.alreadyOwned ? `${label} ya era tuyo.` : `${label} ya es tuyo. Sus piezas están desbloqueadas en tu Avatar.` });
+    } catch {
+      setMessage({ tone: "error", text: "Sin conexión. No se descontaron PeakCoins." });
+    } finally {
+      setBuying(null);
+    }
+  };
+
+  const tryOn = (character: ShopCharacter) => {
+    try {
+      window.localStorage.setItem(DRAFT_KEY, JSON.stringify(character.preview));
+    } catch {
+      /* sin almacenamiento: se abre el editor normal */
+    }
+    router.push("/perfil/avatar");
+  };
+
+  if (loadError) {
+    return (
+      <main className={`${styles.studio} mx-auto max-w-xl px-6 py-24 text-center`}>
+        <p className={`${styles.display} text-lg`}>La tienda no abrió</p>
+        <p className="mt-3 text-[var(--sage)]">{loadError}</p>
+      </main>
+    );
+  }
+
+  if (!catalog || !shop) {
+    return (
+      <main className={`${styles.studio} grid min-h-[70vh] place-items-center`} aria-busy="true">
+        <p className={`${styles.display} text-sm text-[var(--sage)]`}>Abriendo la tienda…</p>
+      </main>
+    );
+  }
+
+  const canBuy = signedIn && ownership.shopReady;
+
+  return (
+    <main className={`${styles.studio} px-4 pb-12 pt-6 sm:px-6 lg:px-8`}>
+      <header className="mx-auto flex max-w-[1320px] flex-wrap items-end justify-between gap-4">
+        <div>
+          <h1 className={`${styles.display} text-2xl sm:text-3xl`}>Tienda</h1>
+          <p className="mt-1 max-w-[62ch] text-[15px] text-[var(--sage)]">
+            Personajes completos y piezas sueltas. Todo lo que compras queda desbloqueado en tu Avatar para combinarlo como quieras.
+          </p>
+        </div>
+        <div className="flex flex-wrap items-center gap-4">
+          <span className={styles.coins} aria-label={`${formatCoins(ownership.coins)} PeakCoins`}>
+            <Image src="/images/currency/peakcoin.webp" alt="" width={20} height={20} unoptimized />
+            {formatCoins(ownership.coins)}
+          </span>
+          <Link href="/perfil/avatar" className={styles.button}>
+            <Shirt size={16} aria-hidden="true" /> Mi avatar
+          </Link>
+        </div>
+      </header>
+
+      <div aria-live="polite" className="mx-auto mt-3 min-h-6 max-w-[1320px] text-sm">
+        {!signedIn && <p className="text-[var(--sage)]">Inicia sesión para comprar con tus PeakCoins.</p>}
+        {signedIn && !ownership.shopReady && <p className="text-[var(--sage)]">Las compras se activan en cuanto la tienda quede conectada a tu cuenta. Ya puedes explorar y probarte los personajes.</p>}
+        {message && <p className={message.tone === "ok" ? "text-[#7fd1a1]" : "text-[#ffb4a9]"}>{message.text}</p>}
+      </div>
+
+      <nav aria-label="Secciones de la tienda" className="mx-auto mt-2 flex max-w-[1320px] flex-wrap items-end justify-between gap-4">
+        <div role="tablist" className={`${styles.scroll} -mx-1 flex gap-1 overflow-x-auto px-1 pt-1`}>
+          {TABS.map((t) => (
+            <button
+              key={t.id}
+              role="tab"
+              type="button"
+              aria-selected={!query && tab === t.id}
+              className={styles.tab}
+              onClick={() => { setTab(t.id); setGroupId(null); setQuery(""); }}
+            >
+              {t.label}
+            </button>
+          ))}
+        </div>
+        {tab !== "personajes" && (
+          <label className="relative flex min-w-[220px] flex-1 items-center sm:max-w-[280px]">
+            <span className="sr-only">Buscar piezas</span>
+            <Search size={16} className="pointer-events-none absolute left-3 text-[var(--sage)]" aria-hidden="true" />
+            <input
+              type="search"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder="Buscar: alas, katana, corona…"
+              className="h-10 w-full bg-[var(--pine-deep)] pl-9 pr-3 text-[15px] text-[var(--parchment)] shadow-[inset_0_0_0_2px_#2a4d41] placeholder:text-[#7f8f78] focus:shadow-[inset_0_0_0_2px_#f6c453] focus:outline-none"
+            />
+          </label>
+        )}
+      </nav>
+
+      <section className={`${styles.frame} mx-auto mt-[3px] max-w-[1320px] p-4 sm:p-6`}>
+        {tab === "personajes" ? (
+          <ul className="grid grid-cols-[repeat(auto-fill,minmax(232px,1fr))] gap-6">
+            {shop.characters.map((character) => {
+              const owned = ownedOffers.has(character.id);
+              const ownedCount = character.items.filter((id) => ownedItems.has(id)).length;
+              return (
+                <li key={character.id}>
+                  <article className={styles.card} data-owned={owned}>
+                    <button
+                      type="button"
+                      className={styles.cardStage}
+                      onClick={() => setOpenCharacter(character)}
+                      aria-label={`Ver ${character.name}`}
+                    >
+                      <span className={styles.floor} aria-hidden="true" />
+                      <span className="relative z-[1]">
+                        <AvatarCanvas catalog={catalog} config={character.preview} animation="idle" direction={2} scale={2} label={character.name} />
+                      </span>
+                    </button>
+                    <div className="flex flex-1 flex-col gap-2 p-4">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <RarityTag rarity={character.rarity} />
+                        {character.season && <span className={styles.season}>{character.season}</span>}
+                      </div>
+                      <h2 className={`${styles.display} text-[15px] leading-snug`}>{character.name}</h2>
+                      <p className="text-sm leading-snug text-[var(--sage)]">{character.tagline}</p>
+                      <p className="text-xs text-[var(--sage)]">
+                        {character.items.length} piezas{ownedCount > 0 && !owned ? `, ya tienes ${ownedCount}` : ""}
+                      </p>
+                      <div className="mt-auto flex items-center justify-between gap-3 pt-2">
+                        {owned ? (
+                          <span className={styles.owned}><Check size={12} aria-hidden="true" /> Tuyo</span>
+                        ) : (
+                          <span className={`${styles.display} flex flex-col text-[13px] text-[var(--lantern)]`}>
+                            <CoinAmount value={character.price} />
+                            <span className="text-[10px]"><CoinAmount value={character.fullPrice} struck /></span>
+                          </span>
+                        )}
+                        <button type="button" className={styles.button} onClick={() => setOpenCharacter(character)}>
+                          {owned ? "Ver piezas" : "Ver y comprar"}
+                        </button>
+                      </div>
+                    </div>
+                  </article>
+                </li>
+              );
+            })}
+          </ul>
+        ) : (
+          <>
+            {!query && category && (
+              <div className={`${styles.scroll} -mx-1 mb-5 flex gap-2 overflow-x-auto px-1 pb-1`} role="group" aria-label={`Secciones de ${category.label}`}>
+                {category.groups.map((group) => (
+                  <button key={group.id} type="button" className={styles.chip} aria-pressed={group.id === activeGroup?.id} onClick={() => setGroupId(group.id)}>
+                    {group.label}
+                  </button>
+                ))}
+              </div>
+            )}
+            {pieces.length === 0 ? (
+              <p className="py-10 text-center text-[var(--sage)]">
+                {query ? "Ninguna pieza se llama así. Prueba otra palabra." : "Todo lo de esta sección ya viene gratis con tu personaje."}
+              </p>
+            ) : (
+              <ul className="grid grid-cols-[repeat(auto-fill,minmax(128px,1fr))] gap-3">
+                {pieces.map((id) => {
+                  const item = catalog.items[id];
+                  const price = shop.piecePrices[id];
+                  const owned = ownedItems.has(id);
+                  const offerId = pieceOfferId(id);
+                  const bodyType: BodyType = item.b.includes("male") ? "male" : item.b[0];
+                  const context: AvatarConfig = { ...shop.starter, bodyType };
+                  return (
+                    <li key={id}>
+                      <div className={`${styles.slot} h-full`} data-equipped={owned}>
+                        <span className={styles.slotArt}>
+                          <ItemThumbnail catalog={catalog} config={context} itemId={id} />
+                        </span>
+                        <span className={styles.slotName}>{item.n}</span>
+                        <RarityTag rarity={pieceRarity(price)} />
+                        {owned ? (
+                          <span className={styles.owned}><Check size={12} aria-hidden="true" /> Tuya</span>
+                        ) : (
+                          <button
+                            type="button"
+                            className={`${styles.button} ${confirming === offerId ? styles.primary : ""} mt-1 min-h-9 w-full px-2 text-[11px]`}
+                            disabled={!canBuy || buying !== null || ownership.coins < price}
+                            title={ownership.coins < price ? `Te faltan ${formatCoins(price - ownership.coins)} PeakCoins` : undefined}
+                            onClick={() => (confirming === offerId ? void purchase(offerId, item.n) : setConfirming(offerId))}
+                          >
+                            {buying === offerId ? "Comprando…" : confirming === offerId ? "Confirmar" : <CoinAmount value={price} />}
+                          </button>
+                        )}
+                      </div>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </>
+        )}
+      </section>
+
+      {openCharacter && (
+        <CharacterDialog
+          catalog={catalog}
+          character={openCharacter}
+          owned={ownedOffers.has(openCharacter.id)}
+          ownedItems={ownedItems}
+          coins={ownership.coins}
+          canBuy={canBuy}
+          buying={buying === openCharacter.id}
+          onBuy={() => void purchase(openCharacter.id, openCharacter.name)}
+          onTryOn={() => tryOn(openCharacter)}
+          onClose={() => setOpenCharacter(null)}
+        />
+      )}
+    </main>
+  );
+}
+
+type CharacterDialogProps = {
+  catalog: LpcCatalog;
+  character: ShopCharacter;
+  owned: boolean;
+  ownedItems: Set<string>;
+  coins: number;
+  canBuy: boolean;
+  buying: boolean;
+  onBuy: () => void;
+  onTryOn: () => void;
+  onClose: () => void;
+};
+
+function CharacterDialog({ catalog, character, owned, ownedItems, coins, canBuy, buying, onBuy, onTryOn, onClose }: CharacterDialogProps) {
+  const [animation, setAnimation] = useState<AvatarAnimation>("walk");
+  const [direction, setDirection] = useState<AvatarDirection>(2);
+  const [confirming, setConfirming] = useState(false);
+  const missing = coins < character.price ? character.price - coins : 0;
+
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => { if (event.key === "Escape") onClose(); };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [onClose]);
+
+  return (
+    <div className="fixed inset-0 z-[80] grid place-items-center bg-[#050b09cc] p-4" role="dialog" aria-modal="true" aria-labelledby="shop-character-title" onClick={onClose}>
+      <div className={`${styles.frame} ${styles.scroll} grid max-h-[90vh] w-full max-w-4xl gap-6 overflow-y-auto p-5 sm:p-6 md:grid-cols-[320px_1fr]`} onClick={(e) => e.stopPropagation()}>
+        <div>
+          <div className={`${styles.stage} flex h-[300px] items-end justify-center`}>
+            <span className={styles.stars} aria-hidden="true" />
+            <span className={styles.floor} aria-hidden="true" />
+            <span className={styles.lanternGlow} aria-hidden="true" />
+            <div className="relative z-[1] mb-[4%]">
+              <AvatarCanvas catalog={catalog} config={character.preview} animation={animation} direction={direction} scale={3} label={character.name} />
+            </div>
+          </div>
+          <div className="mt-5 flex flex-wrap gap-2">
+            {(["idle", "walk", "run"] as AvatarAnimation[]).map((anim) => (
+              <button key={anim} type="button" aria-pressed={animation === anim} className={`${styles.button} ${animation === anim ? styles.toggleOn : ""} px-3 text-[11px]`} onClick={() => setAnimation(anim)}>
+                {ANIMATION_LABELS[anim]}
+              </button>
+            ))}
+            <button type="button" className={`${styles.button} px-3`} aria-label="Girar" onClick={() => setDirection((d) => (((d + 1) % 4) as AvatarDirection))}>
+              <RotateCcw size={15} aria-hidden="true" />
+            </button>
+          </div>
+        </div>
+
+        <div className="flex min-w-0 flex-col">
+          <div className="flex items-start justify-between gap-4">
+            <div>
+              <div className="flex flex-wrap items-center gap-2">
+                <RarityTag rarity={character.rarity} />
+                {character.season && <span className={styles.season}>{character.season}</span>}
+              </div>
+              <h2 id="shop-character-title" className={`${styles.display} mt-2 text-xl`}>{character.name}</h2>
+              <p className="mt-1 text-[15px] text-[var(--sage)]">{character.tagline}</p>
+            </div>
+            <button type="button" className={styles.button} aria-label="Cerrar" onClick={onClose} autoFocus>
+              <X size={16} aria-hidden="true" />
+            </button>
+          </div>
+
+          <h3 className={`${styles.display} mb-3 mt-6 text-xs text-[var(--sage)]`}>Incluye</h3>
+          <ul className="grid grid-cols-[repeat(auto-fill,minmax(96px,1fr))] gap-3">
+            {character.items.map((id) => (
+              <li key={id}>
+                <div className={`${styles.slot} h-full`} data-equipped={ownedItems.has(id)}>
+                  <span className={styles.slotArt}>
+                    <ItemThumbnail catalog={catalog} config={character.preview} itemId={id} variant={Object.values(character.preview.pieces).find((p) => p.id === id)?.variant} colors={Object.values(character.preview.pieces).find((p) => p.id === id)?.colors} size={56} />
+                  </span>
+                  <span className={styles.slotName}>{catalog.items[id]?.n ?? id}</span>
+                  {ownedItems.has(id) && <span className={styles.owned}><Check size={11} aria-hidden="true" /> Tuya</span>}
+                </div>
+              </li>
+            ))}
+          </ul>
+
+          <div className="mt-auto flex flex-wrap items-center justify-between gap-4 pt-6">
+            {owned ? (
+              <span className={styles.owned}><Check size={12} aria-hidden="true" /> Ya es tuyo</span>
+            ) : (
+              <div className={`${styles.display} text-[var(--lantern)]`}>
+                <CoinAmount value={character.price} />
+                <p className="mt-1 text-[11px] text-[var(--sage)]">
+                  Sueltas valen <CoinAmount value={character.fullPrice} struck />
+                </p>
+              </div>
+            )}
+            <div className="flex flex-wrap gap-3">
+              <button type="button" className={styles.button} onClick={onTryOn}>
+                <Shirt size={16} aria-hidden="true" /> {owned ? "Ponérmelo" : "Probármelo"}
+              </button>
+              {!owned && (
+                <button
+                  type="button"
+                  className={`${styles.button} ${styles.primary}`}
+                  disabled={!canBuy || buying || missing > 0}
+                  onClick={() => (confirming ? onBuy() : setConfirming(true))}
+                >
+                  {missing > 0 ? (
+                    <><Lock size={14} aria-hidden="true" /> Te faltan {formatCoins(missing)}</>
+                  ) : buying ? "Comprando…" : confirming ? `Confirmar compra` : "Comprar personaje"}
+                </button>
+              )}
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}

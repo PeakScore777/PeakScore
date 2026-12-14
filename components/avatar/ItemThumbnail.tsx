@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { AvatarConfig, LpcCatalog } from "@/lib/avatar/lpc-catalog";
 import { renderThumbnail } from "@/lib/avatar/lpc-renderer";
+import { useDevicePixelRatio } from "@/lib/avatar/use-device-pixel-ratio";
 
 type ItemThumbnailProps = {
   catalog: LpcCatalog;
@@ -17,6 +18,8 @@ type ItemThumbnailProps = {
 export default function ItemThumbnail({ catalog, config, itemId, size = 64, variant, colors }: ItemThumbnailProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [visible, setVisible] = useState(false);
+  const dpr = useDevicePixelRatio();
+  const backing = Math.round(size * dpr);
   const [empty, setEmpty] = useState(false);
   // Solo lo que cambia el aspecto de la miniatura: piel, ojos, complexión y la cabeza.
   const contextKey = `${config.bodyType}|${config.skin}|${config.eyes}|${config.pieces.head?.id ?? ""}`;
@@ -45,13 +48,13 @@ export default function ItemThumbnail({ catalog, config, itemId, size = 64, vari
     return () => { cancelled = true; };
     // config se resume en contextKey para no redibujar con cada cambio de otra pieza.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [visible, catalog, itemId, variant, colorsKey, contextKey]);
+  }, [visible, catalog, itemId, variant, colorsKey, contextKey, backing]);
 
   return (
     <canvas
       ref={canvasRef}
-      width={size}
-      height={size}
+      width={backing}
+      height={backing}
       aria-hidden="true"
       className={empty ? "opacity-30" : undefined}
       style={{ imageRendering: "pixelated", width: size, height: size }}

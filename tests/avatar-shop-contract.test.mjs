@@ -1,0 +1,69 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+
+const read = (path) => readFile(new URL(`../${path}`, import.meta.url), "utf8");
+const json = async (path) => JSON.parse(await read(path));
+
+const [catalog, shop, seed, shopSql, retireSql, avatarRoute, purchaseRoute] = await Promise.all([
+  json("public/avatar-assets/lpc/catalog.json"),
+  json("public/avatar-assets/lpc/shop.json"),
+  read("supabase/migrations/20261214140100_avatar_shop_seed.sql"),
+  read("supabase/migrations/20261214140000_avatar_shop.sql"),
+  read("supabase/migrations/20261214130000_retire_companion_characters.sql"),
+  read("app/api/profile/avatar/route.ts"),
+  read("app/api/shop/avatar/purchase/route.ts"),
+]);
+
+test("every shop piece and character item exists in the LPC catalog", () => {
+  for (const id of shop.free) assert.ok(catalog.items[id], `free item ${id}`);
+  for (const id of Object.keys(shop.piecePrices)) assert.ok(catalog.items[id], `piece ${id}`);
+  for (const character of shop.characters) {
+    assert.ok(character.items.length > 0, character.id);
+    for (const id of character.items) assert.ok(catalog.items[id], `${character.id}: ${id}`);
+    assert.ok(character.price < character.fullPrice, `${character.id} is cheaper than its pieces`);
+  }
+});
+
+test("the free kit is small: one hair per body type and basic clothes", () => {
+  const freeHair = shop.free.filter((id) => catalog.items[id].t === "hair");
+  assert.deepEqual(freeHair.sort(), ["hair_long_messy", "hair_unkempt"]);
+  assert.ok(!shop.free.some((id) => ["alas", "cascos", "armaduras", "espadas", "escudos"].includes(catalog.items[id].g)));
+  for (const piece of Object.values(shop.starter.pieces)) assert.ok(shop.free.includes(piece.id), piece.id);
+});
+
+test("database prices match the shop the students see", () => {
+  for (const character of shop.characters) {
+    assert.match(seed, new RegExp(`\\('${character.id}', 'character', '[^']+', ${character.price},`));
+  }
+  for (const [id, price] of Object.entries(shop.piecePrices).slice(0, 50)) {
+    assert.match(seed, new RegExp(`\\('piece:${id}', 'piece', '[^']*', ${price},`));
+  }
+});
+
+test("purchases happen in the database with a locked balance and an audit trail", () => {
+  assert.match(shopSql, /create or replace function public\.purchase_avatar_offer\(p_offer_id text\)/);
+  assert.match(shopSql, /security definer/);
+  assert.match(shopSql, /from public\.profiles\s+where id = v_user_id\s+for update/);
+  assert.match(shopSql, /set_config\('peakscore\.internal_operation', 'purchase_avatar_offer', true\)/);
+  assert.match(shopSql, /insert into private\.peakcoin_avatar_ledger/);
+  assert.match(shopSql, /'avatar_offer_purchased'/);
+  // Nadie puede escribir desbloqueos desde el navegador.
+  assert.doesNotMatch(shopSql, /grant (insert|update|delete)[^;]*user_avatar_unlocks to authenticated/);
+  assert.match(shopSql, /grant execute on function private\.grant_avatar_offer\(uuid, text, text\) to service_role/);
+});
+
+test("the API only saves pieces the student owns and never trusts client prices", () => {
+  assert.match(avatarRoute, /lockedPieces\(config, usableItems\(shop, ownership\.ownedItems\)\)/);
+  assert.match(avatarRoute, /status|403/);
+  assert.match(purchaseRoute, /supabase\.rpc\("purchase_avatar_offer", \{ p_offer_id: offerId \}\)/);
+  assert.doesNotMatch(purchaseRoute, /price/i);
+});
+
+test("companion bonuses are gone from simulation rewards", () => {
+  const rewards = retireSql.slice(retireSql.indexOf("create or replace function public.grant_simulation_rewards"), retireSql.indexOf("$function$;"));
+  assert.ok(rewards.length > 200);
+  assert.doesNotMatch(rewards, /xp_bonus_percent|coin_bonus_percent|selected_character|public\.characters/);
+  assert.match(retireSql, /'purchase_avatar_offer'/);
+  assert.match(retireSql, /alter table public\.profiles drop column if exists selected_character/);
+});

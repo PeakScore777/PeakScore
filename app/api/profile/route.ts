@@ -52,8 +52,7 @@ export async function GET() {
         xp,
         season_xp,
         coins,
-        level,
-        selected_character
+        level
       `)
       .eq("id", user.id)
       .single();
@@ -118,90 +117,7 @@ export async function GET() {
       );
 
     // ============================================================
-    // 5. PERSONAJES DESBLOQUEADOS
-    // ============================================================
-
-    const {
-      data: userCharacters,
-      error: userCharactersError,
-    } = await supabase
-      .from("user_characters")
-      .select(`
-        character_id,
-        unlocked_at
-      `)
-      .eq("user_id", user.id);
-
-    if (userCharactersError) {
-      console.error(
-        "User characters query error:",
-        userCharactersError,
-      );
-
-      return NextResponse.json(
-        {
-          error:
-            "No se pudieron obtener los personajes",
-        },
-        { status: 500 },
-      );
-    }
-
-    const characterIds =
-      userCharacters?.map(
-        (character) =>
-          character.character_id,
-      ) ?? [];
-
-    // ============================================================
-    // 6. DATOS DE LOS PERSONAJES
-    // ============================================================
-
-    let characters: Array<{
-      id: string;
-      name: string;
-      description: string;
-      price_coins: number;
-      xp_bonus_percent: number;
-      coin_bonus_percent: number;
-      is_active: boolean;
-    }> = [];
-
-    const {
-      data: characterRows,
-      error: charactersError,
-    } = await supabase
-      .from("characters")
-      .select(`
-        id,
-        name,
-        description,
-        price_coins,
-        xp_bonus_percent,
-        coin_bonus_percent,
-        is_active
-      `)
-      .eq("is_active", true);
-
-    if (charactersError) {
-      console.error(
-        "Characters query error:",
-        charactersError,
-      );
-
-      return NextResponse.json(
-        {
-          error:
-            "No se pudieron obtener los personajes",
-        },
-        { status: 500 },
-      );
-    }
-
-    characters = characterRows ?? [];
-
-    // ============================================================
-    // 7. INSIGNIAS DESBLOQUEADAS
+    // 5. INSIGNIAS DESBLOQUEADAS
     // ============================================================
 
     const {
@@ -236,7 +152,7 @@ export async function GET() {
       ) ?? [];
 
     // ============================================================
-    // 8. DATOS DE LAS INSIGNIAS
+    // 6. DATOS DE LAS INSIGNIAS
     // ============================================================
 
     let badges: Array<{
@@ -283,7 +199,7 @@ export async function GET() {
     }
 
     // ============================================================
-    // 9. RESPUESTA
+    // 7. RESPUESTA
     // ============================================================
 
     const normalizedEmail = (user.email ?? "").trim().toLowerCase();
@@ -333,9 +249,6 @@ export async function GET() {
 
         level:
           profile.level,
-
-        selectedCharacter:
-          profile.selected_character,
       },
 
       // ========================================================
@@ -368,15 +281,6 @@ export async function GET() {
         xpToNextRank,
           isNewAccount,
       },
-
-      // ========================================================
-      // PERSONAJES
-      // ========================================================
-
-      characters,
-
-      unlockedCharacterIds:
-        characterIds,
 
       // ========================================================
       // INSIGNIAS

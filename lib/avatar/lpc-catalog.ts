@@ -11,7 +11,7 @@
 export const LPC_BASE_URL = "/avatar-assets/lpc";
 export const LPC_FRAME = 64;
 
-export type BodyType = "male" | "female" | "muscular" | "teen";
+export type BodyType = "male" | "female" | "muscular" | "teen" | "child" | "pregnant";
 export type AvatarAnimation = "idle" | "walk" | "run";
 /** 0 = espalda, 1 = izquierda, 2 = frente, 3 = derecha (filas LPC). */
 export type AvatarDirection = 0 | 1 | 2 | 3;
@@ -21,6 +21,8 @@ export const BODY_TYPE_LABELS: Record<BodyType, string> = {
   female: "Femenina",
   muscular: "Atlética",
   teen: "Juvenil",
+  child: "Infantil",
+  pregnant: "Gestante",
 };
 
 export const ANIMATION_LABELS: Record<AvatarAnimation, string> = {
@@ -106,21 +108,22 @@ export type AvatarConfig = {
   pieces: Record<string, EquippedPiece>;
 };
 
+/** Kit inicial gratuito (ropa gastada). Debe coincidir con STARTER_AVATAR de la tienda. */
 export const DEFAULT_AVATAR: AvatarConfig = {
   v: 1,
   bodyType: "male",
   skin: "body.ulpc.light",
-  eyes: "eye.ulpc.blue",
+  eyes: "eye.ulpc.brown",
   animation: "idle",
   pieces: {
     shadow: { id: "shadow" },
     body: { id: "body" },
     head: { id: "heads_human_male" },
     expression: { id: "face_neutral" },
-    hair: { id: "hair_bedhead", colors: { color_1: "hair.ulpc.chestnut" } },
-    clothes: { id: "torso_clothes_longsleeve2", colors: { color_1: "cloth.ulpc.forest" } },
-    legs: { id: "legs_pants", colors: { color_1: "cloth.ulpc.charcoal" } },
-    shoes: { id: "feet_boots_basic", colors: { color_1: "cloth.ulpc.leather" } },
+    hair: { id: "hair_unkempt", colors: { color_1: "hair.ulpc.dark_brown" } },
+    clothes: { id: "torso_clothes_shortsleeve", colors: { color_1: "cloth.ulpc.walnut" } },
+    legs: { id: "legs_shorts", colors: { color_1: "cloth.ulpc.leather" } },
+    belt: { id: "belt_loose", variant: "brown" },
   },
 };
 
@@ -190,8 +193,10 @@ export function sanitizeAvatarConfig(catalog: LpcCatalog, input: unknown): Avata
   const animation = (["idle", "walk", "run"] as const).includes(raw.animation as AvatarAnimation)
     ? (raw.animation as AvatarAnimation)
     : "idle";
-  const skin = typeof raw.skin === "string" && raw.skin.startsWith("body.") && catalog.palettes[raw.skin] ? raw.skin : DEFAULT_AVATAR.skin;
-  const eyes = typeof raw.eyes === "string" && raw.eyes.startsWith("eye.") && catalog.palettes[raw.eyes] ? raw.eyes : DEFAULT_AVATAR.eyes;
+  const skinOptions = catalog.paletteSets[catalog.items.body?.ch?.[0]?.o ?? -1] ?? [];
+  const eyeOptions = catalog.paletteSets[catalog.items.heads_human_male?.ch?.find((c) => c.g === "eyes")?.o ?? -1] ?? [];
+  const skin = typeof raw.skin === "string" && skinOptions.includes(raw.skin) ? raw.skin : DEFAULT_AVATAR.skin;
+  const eyes = typeof raw.eyes === "string" && eyeOptions.includes(raw.eyes) ? raw.eyes : DEFAULT_AVATAR.eyes;
 
   const pieces: Record<string, EquippedPiece> = {};
   const rawPieces = raw.pieces && typeof raw.pieces === "object" ? raw.pieces : {};
@@ -221,8 +226,14 @@ export function sanitizeAvatarConfig(catalog: LpcCatalog, input: unknown): Avata
     pieces[slot] = clean;
   }
 
+  // Cuerpo y cabeza siempre presentes y compatibles con la complexión (p. ej. la infantil).
   for (const slot of REQUIRED_SLOTS) {
-    if (!pieces[slot]) pieces[slot] = { ...DEFAULT_AVATAR.pieces[slot] };
+    if (pieces[slot]) continue;
+    const preferred = DEFAULT_AVATAR.pieces[slot];
+    const fallback = catalog.items[preferred.id]?.b.includes(bodyType)
+      ? preferred.id
+      : Object.keys(catalog.items).find((id) => catalog.items[id].t === slot && catalog.items[id].b.includes(bodyType) && !catalog.items[id].rq);
+    if (fallback) pieces[slot] = { id: fallback };
   }
 
   return { v: 1, bodyType, skin, eyes, animation, pieces };

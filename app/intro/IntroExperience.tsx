@@ -76,8 +76,8 @@ const DIALOGUE = [
     text: "Aquí no tienes que llegar sabiéndolo todo. La idea es descubrir qué dominas, fortalecer lo que te cuesta y ayudarte a avanzar a tu ritmo. Tu punto de partida no define hasta dónde puedes llegar.",
   },
   {
-    speaker: "Nova",
-    text: "¡Y yo soy Nova! Voy a acompañarte mientras descubres tu ruta. Primero te haré unas preguntas cortas sobre tu experiencia y tus objetivos. No hay respuestas buenas o malas: responde con sinceridad y empezamos desde ahí.",
+    speaker: "Founder",
+    text: "Te voy a acompañar mientras descubres tu ruta. Primero te haré unas preguntas cortas sobre tu experiencia y tus objetivos. No hay respuestas buenas o malas: responde con sinceridad y empezamos desde ahí.",
   },
 ];
 
@@ -101,7 +101,7 @@ export default function IntroExperience() {
   const question = step >= DIALOGUE.length ? QUESTIONS[step - DIALOGUE.length] : null;
   const story = isStory ? DIALOGUE[step] : null;
   const currentText = story?.text ?? question?.description ?? "";
-  const activeSpeaker = story?.speaker ?? "Nova";
+  const activeSpeaker = story?.speaker ?? "Founder";
 
   useEffect(() => {
     const initialFrame = window.requestAnimationFrame(() => {
@@ -157,7 +157,7 @@ export default function IntroExperience() {
         return;
       }
 
-      router.replace("/perfil/personaje");
+      router.replace("/perfil/avatar");
       router.refresh();
     } catch {
       setError("No pudimos conectar con PeakScore. Revisa tu conexión e inténtalo de nuevo.");
@@ -283,7 +283,7 @@ export default function IntroExperience() {
               className="pointer-events-none absolute bottom-4 right-3 z-10 grid h-[112px] w-[112px] place-items-center rounded-full bg-[#fff8ec] sm:bottom-5 sm:right-7 sm:h-[154px] sm:w-[154px]"
             >
               <Image
-                src={activeSpeaker === "Founder" ? founderSrc : "/characters/intro/nova-static-intro.gif"}
+                src={founderSrc}
                 alt=""
                 width={230}
                 height={260}

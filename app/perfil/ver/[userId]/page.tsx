@@ -5,23 +5,7 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useEffect, useState, type CSSProperties } from "react";
 import { ArrowLeft, Gamepad2, ShieldCheck, Sparkles, Trophy, UserRound } from "lucide-react";
-import { CHARACTER_LORE, type PeakScoreCharacterId } from "@/lib/characters/lore";
-
-const CHARACTER_IMAGES: Record<PeakScoreCharacterId, string> = {
-  nova: "/characters/peaky-nova/nova-pixel.webp",
-  nox: "/characters/peaky-nox/nox-pixel.webp",
-  zyra: "/characters/zyra/zyra-pixel.webp",
-  orby: "/characters/orby/orby-pixel.webp",
-};
-
-function resolveCharacterId(value: string | null): PeakScoreCharacterId | null {
-  const normalized = (value ?? "").toLowerCase();
-  if (normalized.includes("nova")) return "nova";
-  if (normalized.includes("nox")) return "nox";
-  if (normalized.includes("zyra")) return "zyra";
-  if (normalized.includes("orby")) return "orby";
-  return null;
-}
+import AvatarPreview from "@/components/avatar/AvatarPreview";
 
 type EquippedCosmetic = { slot: string; id: string; name: string; assetPath: string | null; metadata: Record<string, unknown> };
 type PublicProfile = {
@@ -33,7 +17,7 @@ type PublicProfile = {
   pronouns: string;
   level: number;
   xp: number;
-  selectedCharacter: string | null;
+  avatar: unknown;
   equippedCosmetics: EquippedCosmetic[];
   roleBadges?: { roleKey: string; label: string; badgeColor: string }[];
 };
@@ -88,8 +72,6 @@ export default function PublicPeakStyleProfilePage() {
   }
 
   const initials = profile.displayName.trim().slice(0, 1).toUpperCase() || "P";
-  const selectedCharacterId = resolveCharacterId(profile.selectedCharacter);
-  const selectedCharacter = selectedCharacterId ? CHARACTER_LORE[selectedCharacterId] : null;
   const equipped = Object.fromEntries(profile.equippedCosmetics.map((item) => [item.slot, item])) as Record<string, EquippedCosmetic | undefined>;
   const frame = equipped.avatar_frame;
   const bannerCosmetic = equipped.profile_banner;
@@ -159,35 +141,31 @@ export default function PublicPeakStyleProfilePage() {
                 </div>
                 <div className="peak-public-stat">
                   <div className="peak-public-stat-icon"><Gamepad2 size={17}/></div>
-                  <span>PERSONAJE</span>
-                  <strong className="peak-public-character">{profile.selectedCharacter || "—"}</strong>
-                  <small>{profile.selectedCharacter ? "Compañero elegido" : "Aún sin elegir"}</small>
+                  <span>AVATAR</span>
+                  <strong className="peak-public-character">{profile.avatar ? "Listo" : "—"}</strong>
+                  <small>{profile.avatar ? "Personaje armado" : "Aún sin armar"}</small>
                 </div>
               </div>
             </section>
 
             <section className="peak-public-character-panel">
-              <div className="peak-public-section-heading"><span>PERSONAJE EQUIPADO</span><i>YOUR COMPANION</i></div>
-              {selectedCharacter && selectedCharacterId ? (
-                <div className={"peak-public-character-showcase character-" + selectedCharacterId}>
-                  <div className="peak-public-character-art">
-                    <Image src={CHARACTER_IMAGES[selectedCharacterId]} alt={selectedCharacter.name} width={176} height={176} unoptimized/>
-                  </div>
-                  <div className="peak-public-character-copy">
-                    <span>PEAKSCORE / COMPANION</span>
-                    <h2>{selectedCharacter.name}</h2>
-                    <strong>{selectedCharacter.title}</strong>
-                    <p>{selectedCharacter.epithet}</p>
-                    <small>{selectedCharacter.biome}</small>
-                  </div>
+              <div className="peak-public-section-heading"><span>AVATAR</span><i>PIXEL WORLD</i></div>
+              <div className="peak-public-character-showcase">
+                <div className="peak-public-character-art">
+                  <AvatarPreview
+                    config={profile.avatar}
+                    scale={2}
+                    label={`Avatar de ${profile.displayName}`}
+                    fallback={
+                      <div className="peak-public-no-character">
+                        <div><UserRound size={20}/></div>
+                        <strong>Aún no ha armado su avatar</strong>
+                        <p>Cuando lo guarde en su perfil, aparecerá aquí.</p>
+                      </div>
+                    }
+                  />
                 </div>
-              ) : (
-                <div className="peak-public-no-character">
-                  <div><UserRound size={20}/></div>
-                  <strong>Aún no ha elegido un personaje</strong>
-                  <p>Su aventura en PeakScore está esperando compañero.</p>
-                </div>
-              )}
+              </div>
             </section>
           </div>
 

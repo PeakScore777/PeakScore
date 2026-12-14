@@ -9,6 +9,7 @@ import {
   type LpcCatalog,
 } from "@/lib/avatar/lpc-catalog";
 import { buildDrawCalls, drawFrame, prepareLayers, type PreparedLayer } from "@/lib/avatar/lpc-renderer";
+import { useDevicePixelRatio } from "@/lib/avatar/use-device-pixel-ratio";
 
 type AvatarCanvasProps = {
   catalog: LpcCatalog;
@@ -31,7 +32,12 @@ export default function AvatarCanvas({ catalog, config, animation, direction, sc
   const layersRef = useRef<PreparedLayer[]>([]);
   const stepRef = useRef(0);
   const [ready, setReady] = useState(false);
-  const size = 96 * scale;
+  // Cada píxel del sprite ocupa un número entero de píxeles reales de la pantalla,
+  // también con escalas de Windows (125 %, 150 %) o pantallas retina.
+  const dpr = useDevicePixelRatio();
+  const deviceScale = Math.max(1, Math.round(scale * dpr));
+  const backing = 96 * deviceScale;
+  const cssSize = backing / dpr;
 
   useEffect(() => {
     let cancelled = false;
@@ -54,7 +60,7 @@ export default function AvatarCanvas({ catalog, config, animation, direction, sc
 
     const paint = () => {
       ctx.clearRect(0, 0, canvas.width, canvas.height);
-      drawFrame(ctx, layersRef.current, animation, direction, stepRef.current, 16 * scale, 20 * scale, scale);
+      drawFrame(ctx, layersRef.current, animation, direction, stepRef.current, 16 * deviceScale, 20 * deviceScale, deviceScale);
     };
 
     const tick = (time: number) => {
@@ -69,17 +75,17 @@ export default function AvatarCanvas({ catalog, config, animation, direction, sc
     paint();
     if (!paused && !reduceMotion) raf = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(raf);
-  }, [ready, animation, direction, scale, paused, config]);
+  }, [ready, animation, direction, deviceScale, paused, config]);
 
   return (
     <canvas
       ref={canvasRef}
-      width={size}
-      height={size}
+      width={backing}
+      height={backing}
       role="img"
       aria-label={label ?? "Vista previa del avatar"}
       className={className}
-      style={{ imageRendering: "pixelated", width: size, maxWidth: "100%", height: "auto", aspectRatio: "1 / 1" }}
+      style={{ imageRendering: "pixelated", width: cssSize, maxWidth: "100%", height: "auto", aspectRatio: "1 / 1" }}
     />
   );
 }

@@ -1,9 +1,12 @@
 import { NextResponse } from "next/server";
+import { sanitizeAvatarConfig, type LpcCatalog } from "@/lib/avatar/lpc-catalog";
+import catalogJson from "@/public/avatar-assets/lpc/catalog.json";
 import { createClient } from "@/lib/supabase/server";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
+const avatarCatalog = catalogJson as unknown as LpcCatalog;
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
 function fail(message: string, status: number) {
@@ -24,11 +27,15 @@ export async function GET(
   const { userId } = await context.params;
   if (!UUID_PATTERN.test(userId)) return fail("El perfil solicitado no es válido.", 400);
 
-  const [profileResult, badgesResult] = await Promise.all([
+  const [profileResult, badgesResult, avatarResult] = await Promise.all([
     supabase.rpc("get_peakstyle_public_profile", { p_user_id: userId }),
     supabase.from("community_public_role_badges")
       .select("role_key,label,badge_color")
       .eq("user_id", userId),
+    supabase.from("user_avatars")
+      .select("config")
+      .eq("user_id", userId)
+      .maybeSingle(),
   ]);
 
   if (profileResult.error) {
@@ -50,7 +57,8 @@ export async function GET(
       pronouns: profile.profile_pronouns ?? "",
       level: profile.level,
       xp: profile.xp,
-      selectedCharacter: profile.selected_character,
+      // Configuración del avatar pixel-art; null si aún no lo ha guardado.
+      avatar: avatarResult.error ? null : sanitizeAvatarConfig(avatarCatalog, avatarResult.data?.config ?? null),
       equippedCosmetics: profile.equipped_cosmetics ?? [],
       roleBadges: badgesResult.error ? [] : (badgesResult.data ?? []).map((badge) => ({
         roleKey: badge.role_key,

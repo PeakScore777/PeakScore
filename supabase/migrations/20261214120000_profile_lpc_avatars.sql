@@ -39,11 +39,13 @@ revoke all on table public.user_avatars from authenticated;
 grant select, insert, update on table public.user_avatars to authenticated;
 grant all on table public.user_avatars to service_role;
 
-drop policy if exists user_avatars_select_own on public.user_avatars;
-create policy user_avatars_select_own
+-- El avatar es una apariencia pública dentro de PeakScore (perfil público,
+-- comunidad): cualquier usuario con sesión puede verlo; solo el dueño lo edita.
+drop policy if exists user_avatars_select_authenticated on public.user_avatars;
+create policy user_avatars_select_authenticated
   on public.user_avatars
   for select to authenticated
-  using ((select auth.uid()) = user_id);
+  using (true);
 
 drop policy if exists user_avatars_insert_own on public.user_avatars;
 create policy user_avatars_insert_own

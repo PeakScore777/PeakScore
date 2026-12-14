@@ -43,7 +43,9 @@ test("root layout has no remote auth or profile lookup in the first-render path"
 test("navbar defers the profile summary until after the first render", () => {
   assert.match(navbar, /supabase\.auth\.getSession\(\)/);
   assert.match(navbar, /\.from\(["']profiles["']\)/);
-  assert.match(navbar, /\.select\(["']id,full_name,email,avatar_url,streak,coins,selected_character["']\)/);
+  assert.match(navbar, /\.select\(["']id,full_name,email,avatar_url,streak,coins["']\)/);
+  // Los compañeros (Nova, Nox, Zyra, Orby) se retiraron: el perfil ya no consulta selected_character.
+  assert.doesNotMatch(navbar, /selected_character/);
   assert.match(navbar, /\.eq\(["']id["'], user\.id\)/);
   assert.match(navbar, /\.maybeSingle\(\)/);
   assert.doesNotMatch(navbar, /Promise\.all\(\[/);
@@ -129,7 +131,7 @@ test("mobile app navigation uses PeakScore routes and keeps mobile community spa
   const mobileStyles = await readFile(new URL("../app/mobile-navigation.css", import.meta.url), "utf8").then((text) => text.replace(/\r\n?/g, "\n"));
   assert.match(layout, /import ["']\.\/mobile-navigation\.css["']/);
   assert.doesNotMatch(navbar, /peakscore-mobile-bottom-nav/);
-  for (const href of ["/aprender", "/aprender\/juegos", "/comunidad", "/perfil/rango", "/perfil/personaje", "/precios"]) {
+  for (const href of ["/aprender", "/aprender\/juegos", "/comunidad", "/perfil/rango", "/perfil/avatar", "/precios"]) {
     assert.ok(navbar.includes(`href="${href}"`), `Missing mobile drawer destination: ${href}`);
   }
   const drawerStart = navbar.indexOf("NAVEGACIÓN MÓVIL: panel lateral");

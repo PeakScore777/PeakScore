@@ -10,14 +10,14 @@ import { BookOpen, ChevronLeft, ChevronRight } from "lucide-react";
 
 const ITEMS = [
   {
-    label: "Personajes",
-    href: "/perfil/personaje",
-    image: "/images/profile/sidebar/personajes.png",
-  },
-  {
     label: "Avatar",
     href: "/perfil/avatar",
     image: "/images/profile/sidebar/avatar.png",
+  },
+  {
+    label: "Tienda",
+    href: "/perfil/tienda",
+    image: "/images/profile/sidebar/tienda.png",
   },
   {
     label: "Tu rango",

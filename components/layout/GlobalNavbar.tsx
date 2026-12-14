@@ -43,7 +43,6 @@ type ProfileData = {
   avatarUrl: string | null;
   streak: number;
   coins: number;
-  selectedCharacter: string | null;
   // Debe proceder de una comprobación confiable del servidor.
   isAdmin?: boolean;
 };
@@ -57,18 +56,10 @@ type NavigationItem = {
 };
 
 const THEME_STORAGE_KEY = "peakscore-theme";
-const CHARACTER_STORAGE_KEY = "peakscore-selected-character";
 
 function discardNavbarDiagnostic(_message: string, _details?: unknown) {
   // Backend diagnostics stay out of the browser console and visible UI.
 }
-
-const CHARACTER_AVATARS: Record<string, string> = {
-  "peaky-nova": "/avatars/photo_perfil/peaky-nova.png",
-  "peaky-nox": "/avatars/photo_perfil/peaky-nox.png",
-  zyra: "/avatars/photo_perfil/zyrap.png",
-  orby: "/avatars/photo_perfil/orbyp.png",
-};
 
 const COMMUNITY_DEFAULT_AVATAR = "/avatars/default-user.png";
 const CREATOR_DEFAULT_AVATAR = "/images/branding/peakscore-navbar-logo.png";
@@ -208,50 +199,6 @@ function publishThemeChange(nextTheme: GlobalTheme) {
 }
 
 /* ============================================================
-   PERSONAJE SELECCIONADO
-   ============================================================ */
-
-function subscribeCharacter(callback: () => void) {
-  const handleStorage = (event: StorageEvent) => {
-    if (event.key === CHARACTER_STORAGE_KEY) {
-      callback();
-    }
-  };
-
-  window.addEventListener("storage", handleStorage);
-  window.addEventListener(
-    "peakscore-selected-character-change",
-    callback,
-  );
-
-  return () => {
-    window.removeEventListener("storage", handleStorage);
-    window.removeEventListener(
-      "peakscore-selected-character-change",
-      callback,
-    );
-  };
-}
-
-function getCharacterSnapshot(): string | null {
-  try {
-    const character = window.localStorage.getItem(
-      CHARACTER_STORAGE_KEY,
-    );
-
-    return character && CHARACTER_AVATARS[character]
-      ? character
-      : null;
-  } catch {
-    return null;
-  }
-}
-
-function getServerCharacterSnapshot(): string | null {
-  return null;
-}
-
-/* ============================================================
    UTILIDADES DE NAVEGACIÓN
    ============================================================ */
 
@@ -273,12 +220,6 @@ export default function GlobalNavbar() {
     getServerThemeSnapshot,
   );
 
-  const cachedCharacter = useSyncExternalStore(
-    subscribeCharacter,
-    getCharacterSnapshot,
-    getServerCharacterSnapshot,
-  );
-
   const [profile, setProfile] = useState<ProfileData | null>(null);
   const [isAuthenticated, setIsAuthenticated] = useState(false);
   const [profileLoading, setProfileLoading] = useState(true);
@@ -297,13 +238,6 @@ export default function GlobalNavbar() {
 
   const email = profile?.email ?? "";
 
-  const selectedCharacter =
-    profile?.selectedCharacter ?? cachedCharacter;
-
-  const selectedCharacterAvatar = selectedCharacter
-    ? CHARACTER_AVATARS[selectedCharacter] ?? null
-    : null;
-
   const isCreatorArea =
     pathname === "/profesor" || pathname.startsWith("/profesor/");
   const profileAvatarUrl =
@@ -312,7 +246,7 @@ export default function GlobalNavbar() {
       : COMMUNITY_DEFAULT_AVATAR;
   const navbarAvatarSrc = isCreatorArea
     ? CREATOR_DEFAULT_AVATAR
-    : selectedCharacterAvatar ?? profileAvatarUrl;
+    : profileAvatarUrl;
 
   /* ============================================================
      APLICAR TEMA AL DOCUMENTO
@@ -353,7 +287,7 @@ export default function GlobalNavbar() {
         const user = session.user;
         const { data: profileRow, error: profileError } = await supabase
           .from("profiles")
-          .select("id,full_name,email,avatar_url,streak,coins,selected_character")
+          .select("id,full_name,email,avatar_url,streak,coins")
           .eq("id", user.id)
           .maybeSingle();
         if (!active) return;
@@ -367,7 +301,6 @@ export default function GlobalNavbar() {
           avatarUrl: profileRow?.avatar_url ?? (typeof user.user_metadata?.avatar_url === "string" ? user.user_metadata.avatar_url : null),
           streak: Number(profileRow?.streak ?? 0),
           coins: Number(profileRow?.coins ?? 0),
-          selectedCharacter: profileRow?.selected_character ?? null,
           isAdmin: normalizedEmail === "aragonyostynsena07@gmail.com",
         });
         setIsAuthenticated(true);
@@ -409,7 +342,7 @@ export default function GlobalNavbar() {
         const user = session.user;
         const { data: profileRow, error: profileError } = await supabase
           .from("profiles")
-          .select("id,full_name,email,avatar_url,streak,coins,selected_character")
+          .select("id,full_name,email,avatar_url,streak,coins")
           .eq("id", user.id)
           .maybeSingle();
         if (!mounted) return;
@@ -423,7 +356,6 @@ export default function GlobalNavbar() {
           avatarUrl: profileRow?.avatar_url ?? (typeof user.user_metadata?.avatar_url === "string" ? user.user_metadata.avatar_url : null),
           streak: Number(profileRow?.streak ?? 0),
           coins: Number(profileRow?.coins ?? 0),
-          selectedCharacter: profileRow?.selected_character ?? null,
           isAdmin: normalizedEmail === "aragonyostynsena07@gmail.com",
         });
         setIsAuthenticated(true);
@@ -1311,7 +1243,7 @@ export default function GlobalNavbar() {
                   <span>Rango</span>
                 </MobileNavLink>
                 <MobileNavLink
-                  href="/perfil/personaje"
+                  href="/perfil/avatar"
                   dark={isDark}
                   active={isActivePath(pathname, "/perfil") && !isActivePath(pathname, "/perfil/rango")}
                   onClick={closeMenus}

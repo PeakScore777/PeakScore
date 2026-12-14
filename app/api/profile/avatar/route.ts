@@ -2,16 +2,20 @@ import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { isSameOriginMutation, readBodyWithinLimit } from "@/lib/security/request-guards";
 import { sanitizeAvatarConfig, type LpcCatalog } from "@/lib/avatar/lpc-catalog";
+import { lockedPieces, usableItems, type AvatarShop } from "@/lib/avatar/avatar-shop";
+import { isNotMigrated, readAvatarOwnership } from "@/lib/avatar/avatar-ownership";
 import catalogJson from "@/public/avatar-assets/lpc/catalog.json";
+import shopJson from "@/public/avatar-assets/lpc/shop.json";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 const catalog = catalogJson as unknown as LpcCatalog;
+const shop = shopJson as unknown as AvatarShop;
 const NO_STORE = { "Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff" };
 
-function fail(message: string, status: number) {
-  return NextResponse.json({ error: message }, { status, headers: NO_STORE });
+function fail(message: string, status: number, extra?: Record<string, unknown>) {
+  return NextResponse.json({ error: message, ...extra }, { status, headers: NO_STORE });
 }
 
 export async function GET() {
@@ -19,23 +23,29 @@ export async function GET() {
   const { data: { user }, error: authError } = await supabase.auth.getUser();
   if (authError || !user) return fail("Inicia sesión para ver tu avatar.", 401);
 
-  const { data, error } = await supabase
-    .from("user_avatars")
-    .select("config,updated_at")
-    .eq("user_id", user.id)
-    .maybeSingle();
+  const [avatarResult, ownership] = await Promise.all([
+    supabase.from("user_avatars").select("config,updated_at").eq("user_id", user.id).maybeSingle(),
+    readAvatarOwnership(supabase, user.id),
+  ]);
 
-  if (error) {
-    // 42P01: la migración aún no se ha aplicado. El editor sigue funcionando sin guardar.
-    if (error.code === "42P01" || error.code === "PGRST205") {
-      return NextResponse.json({ config: null, storage: "unavailable" }, { headers: NO_STORE });
+  let storage: "ready" | "unavailable" = "ready";
+  if (avatarResult.error) {
+    if (!isNotMigrated(avatarResult.error.code)) {
+      console.error("[Avatar] Read failed.", { code: avatarResult.error.code });
+      return fail("No se pudo cargar tu avatar.", 503);
     }
-    console.error("[Avatar] Read failed.", { code: error.code });
-    return fail("No se pudo cargar tu avatar.", 503);
+    storage = "unavailable";
   }
 
-  const config = data ? sanitizeAvatarConfig(catalog, data.config) : null;
-  return NextResponse.json({ config, updatedAt: data?.updated_at ?? null, storage: "ready" }, { headers: NO_STORE });
+  const usable = usableItems(shop, ownership.ownedItems);
+  let config = avatarResult.data ? sanitizeAvatarConfig(catalog, avatarResult.data.config) : null;
+  // Si una pieza dejó de estar disponible, se vuelve al kit inicial.
+  if (config && lockedPieces(config, usable).length > 0) config = null;
+
+  return NextResponse.json(
+    { config, updatedAt: avatarResult.data?.updated_at ?? null, storage, ...ownership },
+    { headers: NO_STORE },
+  );
 }
 
 export async function PUT(request: Request) {
@@ -58,12 +68,20 @@ export async function PUT(request: Request) {
   const config = sanitizeAvatarConfig(catalog, (payload as { config?: unknown })?.config);
   if (!config) return fail("La configuración del avatar no es válida.", 400);
 
+  // Solo se guardan piezas gratuitas o compradas: la comprobación ocurre aquí, en el servidor.
+  const ownership = await readAvatarOwnership(supabase, user.id);
+  const locked = lockedPieces(config, usableItems(shop, ownership.ownedItems));
+  if (locked.length > 0) {
+    const names = locked.map((id) => catalog.items[id]?.n ?? id);
+    return fail(`Aún no tienes ${names.join(", ")}. Cómpralas en la tienda para guardarlas.`, 403, { locked });
+  }
+
   const { error } = await supabase
     .from("user_avatars")
     .upsert({ user_id: user.id, config }, { onConflict: "user_id" });
 
   if (error) {
-    if (error.code === "42P01" || error.code === "PGRST205") {
+    if (isNotMigrated(error.code)) {
       return fail("El guardado de avatares todavía no está activo en la base de datos.", 503);
     }
     console.error("[Avatar] Save failed.", { code: error.code });

@@ -22,15 +22,15 @@ export default async function IntroPage() {
     console.error("Intro status lookup failed:", error.message);
     // Do not expose an unhandled database error page.
     // The onboarding migration must be applied before enabling this route.
-    redirect("/perfil/personaje");
+    redirect("/perfil/avatar");
   }
 
   if (!profile) {
-    redirect("/perfil/personaje");
+    redirect("/perfil/avatar");
   }
 
   if (profile.intro_completed_at) {
-    redirect("/perfil/personaje");
+    redirect("/perfil/avatar");
   }
 
   return <IntroExperience />;

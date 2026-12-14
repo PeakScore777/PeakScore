@@ -25,7 +25,7 @@ const PALETTES = path.join(LPC, "palette_definitions");
 const SHEETS = path.join(LPC, "spritesheets");
 
 /** Complexiones disponibles en el editor (orden = orden en la interfaz). */
-const BODY_TYPES = ["male", "female", "muscular", "teen"];
+const BODY_TYPES = ["male", "female", "muscular", "teen", "child", "pregnant"];
 /** Animaciones que se usan en el editor. Bit por animación. */
 const ANIMS = ["idle", "walk", "run"];
 
@@ -39,7 +39,7 @@ const CATEGORIES = [
     label: "Cuerpo",
     groups: [
       { id: "piel", label: "Piel", match: (d) => d.dir === "body" && d.type === "body" || d.dir.startsWith("body/special") },
-      { id: "cabezas", label: "Cabezas", match: (d) => d.dir.startsWith("head/heads") },
+      { id: "cabezas", label: "Razas y cabezas", match: (d) => d.dir.startsWith("head/heads") },
       { id: "expresion", label: "Expresiones", match: (d) => d.dir.startsWith("head/faces") },
       { id: "ojos", label: "Ojos y cejas", match: (d) => d.dir.startsWith("head/eyes") || d.dir.startsWith("head/eyebrows") },
       { id: "nariz", label: "Nariz", match: (d) => d.dir.startsWith("head/nose") },
@@ -205,12 +205,37 @@ const EXACT_NAMES = {
   "Heater Shield Paint": "Pintura de escudo heráldico", "Heater Shield Trim": "Ribete de escudo heráldico",
   "Revised Heater Shield Base": "Escudo heráldico II", "Revised Heater Shield Paint": "Pintura de escudo heráldico II",
   "Revised Heater Shield Trim": "Ribete de escudo heráldico II",
+  "Jack O Lantern": "Calabaza", Rat: "Rata", Plain: "Liso", Single: "Mechón", Unkempt: "Desaliñado", Swoop: "Barrido",
+  "Side Swoop": "Barrido de lado", "Side Parted w/Bangs": "Raya al lado con flequillo", "Side Parted w/Bangs 2": "Raya al lado con flequillo 2",
+  Bangslong: "Flequillo largo", Bangslong2: "Flequillo largo 2", "Relm w/Ponytail": "Relm con coleta", Shoulderl: "Al hombro izquierdo",
+  Shoulderr: "Al hombro derecho", "High Bun": "Moño alto", Tears: "Lágrimas", Pixie: "Pixie", Sunglasses: "Gafas de sol",
+  Shades: "Gafas oscuras", Bowtie: "Corbatín", "Bowtie 2": "Corbatín 2", Necktie: "Corbata", Cravat: "Pañuelo de cuello",
+  Jabot: "Chorrera", "Formal Tophat": "Sombrero de copa", Tricorne: "Tricornio", Cavalier: "Sombrero de mosquetero",
+  "Cavalier feather": "Sombrero de mosquetero con pluma", Greathelm: "Gran yelmo", Barbarian: "Casco bárbaro",
+  "Barbarian Viking": "Casco vikingo", "Barbarian nasal": "Casco bárbaro nasal", "Horned helmet": "Casco con cuernos",
+  "Xeon helmet": "Casco Xeon", Mail: "Capucha de malla", Flattop: "Yelmo plano", Morion: "Morrión", Armet: "Armete",
+  Bascinet: "Bacinete", Barbuta: "Barbuta", "Christmas hat": "Gorro navideño", "Santa trim": "Gorro de Papá Noel",
+  "Elf trim": "Gorro de elfo", "Wizard hat Base": "Sombrero de mago", "Celestial Wizard hat": "Sombrero de mago celeste",
+  "Celestial Wizard moon hat": "Sombrero de mago lunar", "Large hat": "Sombrero de ala ancha", "Formal Bowler hat": "Bombín",
+  Crown: "Corona", Tiara: "Tiara",
   "Eye Color": "Color de ojos", Handle: "Mango", "Inner Ear": "Interior de oreja", "Helmet Strands": "Crines del casco",
   "Hair Band": "Banda", "Legion Pattern": "Patrón de legión", "Kettle Inner": "Interior del casco", Clip: "Broche",
   "Leather Armor Belt": "Cinturón de armadura",
 };
 
 const WORDS = {
+  topknot: "moño", visor: "visera", helm: "yelmo", greathelm: "gran yelmo", barbarian: "bárbaro", viking: "vikingo",
+  wizard: "de mago", celestial: "celeste", christmas: "navideño", bowler: "bombín", tophat: "de copa", captain: "de capitán",
+  lieutenant: "de teniente", admiral: "de almirante", commodore: "de comodoro", stitching: "cosido", thatching: "de paja",
+  cockade: "con escarapela", large: "grande", second: "segundo", base: "base", buckle: "hebilla", centurion: "de centurión",
+  pigface: "hocico", raised: "levantada", grated: "enrejada", slit: "de rendija", narrow: "angosta", round: "redondo",
+  pointed: "puntiagudo", horned: "con cuernos", kettle: "de hierro", bowtie: "corbatín", necktie: "corbata", chain: "cadena",
+  beaded: "de cuentas", nerd: "de pasta", halfmoon: "de media luna", secretary: "de lectura", pregnancy: "de maternidad",
+  shirts: "camisa", skirts: "falda", tears: "lágrimas", ears: "orejas", cat: "gato", wolf: "lobo", skin: "color piel",
+  side: "laterales", human: "humano", boarman: "jabalí", rat: "rata", mouse: "ratón", goblin: "duende", orc: "orco",
+  pig: "cerdo", rabbit: "conejo", sheep: "oveja", troll: "trol", minotaur: "minotauro", frock: "levita", sugarloaf: "pan de azúcar",
+  norman: "normando", bicorne: "bicornio", tricorne: "tricornio", athwart: "transversal", foreaft: "longitudinal",
+  cavalier: "de mosquetero", parted: "con raya", plain: "sencilla", sunglasses: "gafas de sol", hat: "sombrero",
   tshirt: "camiseta", tanktop: "camiseta sin mangas", shortsleeves: "mangas cortas", cardigan: "cárdigan", original: "clásica",
   longsleeve: "manga larga", longsleeves: "mangas largas", shortsleeve: "manga corta", sleeveless: "sin mangas",
   shirt: "camisa", tunic: "túnica", robe: "túnica", blouse: "blusa", corset: "corsé", jacket: "chaqueta", coat: "abrigo",
@@ -230,6 +255,13 @@ const WORDS = {
   formal: "formal", laced: "con cordones", polo: "polo", buttoned: "abotonado", vneck: "cuello en V", scoop: "escote redondo",
   cuffed: "con puños", skintone: "color piel", tie: "lazo", rune: "runa", knot: "nudo", alt: "alterno", child: "infantil",
   female: "femenino", male: "masculino",
+};
+
+/** Nombres por id cuando el nombre original se repite entre piezas distintas. */
+const ID_NAMES = {
+  arms_armour: "Armadura de brazos", legs_armour: "Armadura de piernas", feet_armour: "Botas de armadura",
+  torso_armour_plate: "Peto de placas", torso_armour_leather: "Peto de cuero", torso_armour_legion: "Peto de legión",
+  shoulders_legion: "Hombreras de legión", hat_helmet_legion: "Casco de legión", hat_accessory_plumage_legion: "Penacho de legión",
 };
 
 /** Términos de heráldica para los blasones del escudo heráldico. */
@@ -260,14 +292,30 @@ function titleCase(text) {
   return text.charAt(0).toUpperCase() + text.slice(1);
 }
 
+const EXACT_LOWER = new Map(Object.entries(EXACT_NAMES).map(([k, v]) => [k.toLowerCase(), v]));
+/** Sustantivos que en español van primero ("sombrero de mago", no "de mago sombrero"). */
+const NOUNS = new Set([
+  "sombrero", "yelmo", "gran yelmo", "visera", "gorra", "gafas", "gafas de sol", "collar", "amuleto", "dije", "gema", "aretes",
+  "arete", "cuernos", "penacho", "cresta", "casco", "capucha", "monóculo", "parche", "máscara", "corona", "bufanda", "cinturón",
+  "camisa", "camiseta", "falda", "pantalón", "orejas", "abrigo", "levita", "chaleco", "túnica", "blusa", "kimono", "botas",
+  "zapatos", "guantes", "bicornio", "tricornio", "ribete", "montura", "cadena", "moño", "lazo", "trenza", "mechón",
+]);
+
 function translateName(name) {
-  if (EXACT_NAMES[name]) return EXACT_NAMES[name];
+  const exact = EXACT_NAMES[name] ?? EXACT_LOWER.get(name.toLowerCase());
+  if (exact) return exact;
   const words = name.replace(/[_/]/g, " ").split(/\s+/).filter(Boolean);
   const translated = words.map((w) => WORDS[w.toLowerCase()] ?? COLOR_WORDS[w.toLowerCase()]?.toLowerCase() ?? w);
   // Si casi nada se tradujo, se conserva el nombre original (suele ser nombre propio).
   const changed = translated.filter((w, i) => w !== words[i] && !/^\d+$/.test(words[i])).length;
   if (changed === 0) return titleCase(name.replace(/_/g, " "));
-  return titleCase(translated.join(" "));
+  // El primer sustantivo pasa al inicio: "celeste de mago sombrero" -> "sombrero celeste de mago".
+  const nounIndex = translated.findIndex((w) => NOUNS.has(w.toLowerCase()));
+  if (nounIndex > 0) {
+    const [noun] = translated.splice(nounIndex, 1);
+    translated.unshift(noun);
+  }
+  return titleCase(translated.join(" ").replace(/\s+/g, " "));
 }
 
 function translateColor(raw, itemName = "") {
@@ -421,7 +469,8 @@ for (const file of walk(DEFS)) {
       };
     }).filter((ch) => ch.s && ch.o.length > 0);
   }
-  const variants = Array.isArray(def.variants) ? def.variants : null;
+  // Algunas definiciones repiten variantes (p. ej. "white" dos veces).
+  const variants = Array.isArray(def.variants) ? [...new Set(def.variants)] : null;
   if (!channels && !variants) continue;
 
   const declaredAnims = def.animations ?? ["spellcast", "thrust", "walk", "slash", "shoot", "hurt", "watering"];
@@ -472,7 +521,7 @@ for (const file of walk(DEFS)) {
   const heraldryMatch = /^shield_heater_(revised_)?pattern_(.+)$/.exec(base);
   const displayName = heraldryMatch && HERALDRY[heraldryMatch[2]]
     ? `${HERALDRY[heraldryMatch[2]]}${heraldryMatch[1] ? " II" : ""}`
-    : translateName(def.name);
+    : ID_NAMES[base] ?? translateName(def.name);
   const required = def.required_tags ?? (heraldic ? ["heater"] : undefined);
   items[id] = {
     n: displayName,

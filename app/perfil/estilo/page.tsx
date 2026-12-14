@@ -4,23 +4,6 @@ import Image from "next/image";
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ArrowLeft, Camera, ImagePlus, Save, ShieldCheck, UserRound, Copy, ExternalLink, Check, Sparkles, Trophy, Gamepad2, ShoppingBag, Frame, Palette, WandSparkles, Layers3, X, Ban, LockKeyhole } from "lucide-react";
-import { CHARACTER_LORE, type PeakScoreCharacterId } from "@/lib/characters/lore";
-
-const CHARACTER_IMAGES: Record<PeakScoreCharacterId, string> = {
-  nova: "/characters/peaky-nova/nova-pixel.webp",
-  nox: "/characters/peaky-nox/nox-pixel.webp",
-  zyra: "/characters/zyra/zyra-pixel.webp",
-  orby: "/characters/orby/orby-pixel.webp",
-};
-
-function resolveCharacterId(value: string | null): PeakScoreCharacterId | null {
-  const normalized = (value ?? "").toLowerCase();
-  if (normalized.includes("nova")) return "nova";
-  if (normalized.includes("nox")) return "nox";
-  if (normalized.includes("zyra")) return "zyra";
-  if (normalized.includes("orby")) return "orby";
-  return null;
-}
 
 type ProfileData = {
   id: string;
@@ -31,7 +14,6 @@ type ProfileData = {
   pronouns: string;
   level: number;
   xp: number;
-  selectedCharacter: string | null;
   roleBadges?: { roleKey: string; label: string; badgeColor: string }[];
   coins?: number;
 };
@@ -72,13 +54,10 @@ export default function PeakStyleProfileEditor() {
     { label: "Foto de perfil", done: Boolean(profile?.avatarUrl) },
     { label: "Banner", done: Boolean(profile?.bannerUrl) },
     { label: "Descripción", done: bio.trim().length >= 8 },
-    { label: "Personaje", done: Boolean(profile?.selectedCharacter) },
   ];
   const profileCompletion = Math.round((profileSteps.filter((step) => step.done).length / profileSteps.length) * 100);
   const equippedFrame = catalog.find((item) => item.id === equipped.avatar_frame);
   const equippedBanner = catalog.find((item) => item.id === equipped.profile_banner);
-  const previewCharacterId = resolveCharacterId(profile?.selectedCharacter ?? null);
-  const previewCharacter = previewCharacterId ? CHARACTER_LORE[previewCharacterId] : null;
 
   const loadProfile = useCallback(async () => {
     try {
@@ -228,7 +207,7 @@ export default function PeakStyleProfileEditor() {
     <main className="peak-profile-editor">
       <div className="peak-profile-editor-shell">
         <header className="peak-profile-editor-header">
-          <div className="peak-profile-header-actions"><Link href="/perfil/personajes" className="peak-profile-back"><ArrowLeft size={16}/> Volver al perfil</Link>{profile?.id && <Link href={"/perfil/ver/" + profile.id} className="peak-profile-view-link">Ver perfil público</Link>}</div>
+          <div className="peak-profile-header-actions"><Link href="/perfil/avatar" className="peak-profile-back"><ArrowLeft size={16}/> Volver al perfil</Link>{profile?.id && <Link href={"/perfil/ver/" + profile.id} className="peak-profile-view-link">Ver perfil público</Link>}</div>
           <div className="peak-profile-wordmark"><span>PEAK</span><b>SCORE</b><i> / IDENTITY</i></div>
         </header>
 
@@ -283,14 +262,8 @@ export default function PeakStyleProfileEditor() {
                 <div className="peak-profile-card-stats">
                   <div><span>EXPERIENCIA</span><strong>{Number(profile?.xp ?? 0).toLocaleString("es-CO")} XP</strong></div>
                   <div><span>NIVEL</span><strong>{profile?.level ?? 1}</strong></div>
-                  <div><span>PERSONAJE</span><strong>{previewCharacter?.name ?? "Por elegir"}</strong></div>
+                  <div><span>PEAKCOINS</span><strong>{Number(profile?.coins ?? 0).toLocaleString("es-CO")}</strong></div>
                 </div>
-                {previewCharacter && previewCharacterId && (
-                  <div className="peak-profile-companion-preview">
-                    <Image src={CHARACTER_IMAGES[previewCharacterId]} alt={previewCharacter.name} width={58} height={58} unoptimized/>
-                    <div><span>COMPAÑERO EQUIPADO</span><strong>{previewCharacter.name}</strong><small>{previewCharacter.title}</small></div>
-                  </div>
-                )}
                 <div className="peak-profile-profile-id"><span>PLAYER ID</span><strong>{profile?.id ? profile.id.slice(0, 8).toUpperCase() : "—"}</strong><span>VERIFICADO POR PEAKSCORE</span></div>
               </div>
             </article>
@@ -302,7 +275,7 @@ export default function PeakStyleProfileEditor() {
               <div className="peak-profile-section-label"><span>TU IDENTIDAD</span><i>PROFILE TOOLS</i></div>
               <div className="peak-profile-quick-row"><div className="peak-profile-quick-icon"><Sparkles size={16}/></div><div><strong>Vista pública</strong><p>Revisa cómo aparece tu perfil a los demás.</p></div><Link href={profile?.id ? "/perfil/ver/" + profile.id : "/perfil/personajes"} aria-label="Abrir vista pública"><ExternalLink size={15}/></Link></div>
               <div className="peak-profile-quick-row"><div className="peak-profile-quick-icon"><Trophy size={16}/></div><div><strong>Tu progreso</strong><p>Nivel {profile?.level ?? 1} · {Number(profile?.xp ?? 0).toLocaleString("es-CO")} XP acumulada.</p></div></div>
-              <div className="peak-profile-quick-row"><div className="peak-profile-quick-icon"><Gamepad2 size={16}/></div><div><strong>Personaje</strong><p>{profile?.selectedCharacter || "Todavía no has elegido uno."}</p></div><Link href="/perfil/personajes" aria-label="Cambiar personaje"><ExternalLink size={15}/></Link></div>
+              <div className="peak-profile-quick-row"><div className="peak-profile-quick-icon"><Gamepad2 size={16}/></div><div><strong>Avatar</strong><p>Arma y viste tu personaje pixel.</p></div><Link href="/perfil/avatar" aria-label="Editar avatar"><ExternalLink size={15}/></Link></div>
               <button type="button" className="peak-profile-copy-link" disabled={!profile?.id} onClick={() => {
                 if (!publicProfileUrl) return;
                 if (!navigator.clipboard?.writeText) {
@@ -322,7 +295,7 @@ export default function PeakStyleProfileEditor() {
                 {profileSteps.map((step) => <div key={step.label} className={step.done ? "is-done" : ""}><span>{step.done ? <Check size={11}/> : <i/>}</span>{step.label}</div>)}
               </div>
             </section>
-            <section className="peak-profile-design-note"><span>PEAKSCORE IDENTITY SYSTEM</span><strong>Una identidad que evoluciona contigo.</strong><p>Tu nivel y tu personaje muestran tu recorrido. Tu descripción cuenta el resto.</p></section>
+            <section className="peak-profile-design-note"><span>PEAKSCORE IDENTITY SYSTEM</span><strong>Una identidad que evoluciona contigo.</strong><p>Tu nivel y tu avatar muestran tu recorrido. Tu descripción cuenta el resto.</p></section>
           </div>
 
           <section className="peak-profile-form-panel">

@@ -7,7 +7,7 @@
 .track {
   display: flex;
   width: max-content;
-  animation: signupReviewsMarquee 48s linear infinite;
+  animation: signupReviewsMarquee 470s linear infinite;
   will-change: transform;
 }
 

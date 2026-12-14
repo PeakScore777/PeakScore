@@ -1442,8 +1442,35 @@
 
 /* Editor v2: escenario propio de PeakScore, pestañas sin raya, panel de colores con el diseño nuevo */
 .editorStage { background: radial-gradient(circle at 50% 15%, #b9a8ff 0%, #6c55e0 42%, #2b1f74 100%); }
-.editorTabs .scroll { scrollbar-width: none; }
-.editorTabs .scroll::-webkit-scrollbar { display: none; }
+/* Pestañas del catálogo: scrollbar fino con carril transparente. */
+.editorTabs .scroll {
+  scrollbar-width: thin;
+  scrollbar-color: #9ca3af transparent;
+  scrollbar-gutter: auto;
+}
+.editorTabs .scroll::-webkit-scrollbar {
+  width: 5px;
+  height: 5px;
+  background: transparent;
+}
+.editorTabs .scroll::-webkit-scrollbar-track,
+.editorTabs .scroll::-webkit-scrollbar-corner {
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  box-shadow: none;
+}
+.editorTabs .scroll::-webkit-scrollbar-thumb {
+  min-width: 28px;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  background: #9ca3af;
+  background-clip: padding-box;
+}
+.editorTabs .scroll::-webkit-scrollbar-thumb:hover {
+  background: #7c8797;
+  background-clip: padding-box;
+}
 .editorTab { border-bottom: 0; border-radius: 10px; margin: 6px 2px; padding: 10px 16px; }
 .editorTab[aria-selected="true"] { background: color-mix(in srgb, var(--ink-soft) 20%, transparent); }
 .suggest { margin-top: 28px; padding: 18px; border-radius: 14px; background: var(--navy-card); border: 1px solid var(--navy-line); }
@@ -1473,3 +1500,180 @@
 .swatch { position: relative; }
 .swatch[data-locked] { opacity: 0.55; }
 .swatchLock { position: absolute; right: 2px; bottom: 2px; padding: 1px; border-radius: 4px; background: #000b; color: #fff; }
+
+
+/* Selector moderno de tipo de cuerpo: evita el menú nativo azul del navegador. */
+.bodyTypeSelect {
+  position: relative;
+  z-index: 12;
+  display: inline-flex;
+  flex: none;
+}
+
+.bodyTypeTrigger {
+  display: inline-flex;
+  min-width: 132px;
+  height: 50px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18px;
+  padding: 0 17px;
+  border: 1px solid var(--app-border);
+  border-radius: 999px;
+  background: var(--app-surface);
+  color: var(--app-text);
+  font-size: 16px;
+  font-weight: 650;
+  line-height: 1;
+  cursor: pointer;
+  transition: border-color 150ms ease, background-color 150ms ease, box-shadow 150ms ease;
+}
+
+.bodyTypeTrigger:hover {
+  border-color: var(--app-text-muted);
+}
+
+.bodyTypeTrigger:focus-visible {
+  outline: none;
+  border-color: var(--app-text-muted);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--app-text) 9%, transparent);
+}
+
+.bodyTypeTrigger svg {
+  color: var(--app-text-muted);
+  transition: transform 160ms ease;
+}
+
+.bodyTypeTrigger[aria-expanded="true"] svg {
+  transform: rotate(180deg);
+}
+
+.bodyTypeMenu {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  z-index: 30;
+  min-width: 100%;
+  max-height: min(260px, calc(100dvh - 32px));
+  overflow-x: hidden;
+  overflow-y: auto;
+  padding: 5px;
+  border: 1px solid var(--app-border);
+  border-radius: 13px;
+  background: var(--app-surface);
+  color: var(--app-text);
+  box-shadow: 0 14px 36px rgb(0 0 0 / 16%), 0 2px 8px rgb(0 0 0 / 7%);
+  scrollbar-width: thin;
+  scrollbar-color: #9ca3af transparent;
+  animation: bodyTypeMenuIn 140ms cubic-bezier(.2,.75,.25,1) both;
+}
+
+.bodyTypeMenu::-webkit-scrollbar {
+  width: 5px;
+  background: transparent;
+}
+
+.bodyTypeMenu::-webkit-scrollbar-track,
+.bodyTypeMenu::-webkit-scrollbar-corner {
+  border: 0;
+  background: transparent;
+}
+
+.bodyTypeMenu::-webkit-scrollbar-thumb {
+  border: 1px solid transparent;
+  border-radius: 999px;
+  background: #9ca3af;
+  background-clip: padding-box;
+}
+
+.bodyTypeOption,
+.bodyTypeOptionSelected {
+  display: flex;
+  width: 100%;
+  min-height: 40px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 11px;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--app-text);
+  font: inherit;
+  font-size: 14px;
+  line-height: 1.3;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 120ms ease;
+}
+
+.bodyTypeOption:hover,
+.bodyTypeOption:focus-visible {
+  outline: none;
+  background: color-mix(in srgb, var(--app-text) 7%, var(--app-surface));
+}
+
+.bodyTypeOptionSelected {
+  background: color-mix(in srgb, #087e9d 13%, var(--app-surface));
+  color: var(--app-text);
+  font-weight: 700;
+}
+
+.bodyTypeOptionSelected:hover,
+.bodyTypeOptionSelected:focus-visible {
+  outline: none;
+  background: color-mix(in srgb, #087e9d 19%, var(--app-surface));
+}
+
+.bodyTypeOptionSelected svg {
+  color: #087e9d;
+}
+
+:global(:root[data-theme="dark"]) .bodyTypeOptionSelected {
+  background: color-mix(in srgb, #38d3f5 16%, var(--app-surface));
+}
+
+:global(:root[data-theme="dark"]) .bodyTypeOptionSelected svg {
+  color: #38d3f5;
+}
+
+@keyframes bodyTypeMenuIn {
+  from { opacity: 0; transform: translateY(-3px) scale(.985); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+/* La atribución sigue disponible, sin el texto largo bajo el avatar. */
+.creditIconButton {
+  display: inline-grid;
+  width: 34px;
+  height: 34px;
+  place-items: center;
+  border: 1px solid var(--app-border);
+  border-radius: 999px;
+  background: var(--app-surface);
+  color: var(--app-text-muted);
+  transition: color 140ms ease, border-color 140ms ease, background-color 140ms ease;
+}
+
+.creditIconButton:hover {
+  border-color: var(--app-text-muted);
+  background: color-mix(in srgb, var(--app-text) 5%, var(--app-surface));
+  color: var(--app-text);
+}
+
+.creditIconButton:focus-visible {
+  outline: 2px solid var(--app-text-muted);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bodyTypeTrigger,
+  .bodyTypeTrigger svg,
+  .bodyTypeMenu,
+  .bodyTypeOption,
+  .bodyTypeOptionSelected,
+  .creditIconButton {
+    animation: none !important;
+    transition: none !important;
+  }
+}

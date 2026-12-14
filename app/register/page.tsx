@@ -42,7 +42,7 @@ type SignupOnboarding = {
   learningGoal: string;
   goalDetail: string;
   educationLevel: string;
-  schoolGrade: "noveno" | "decimo" | "undecimo" | "graduado" | "otro";
+  schoolGrade: "sexto" | "septimo" | "octavo" | "noveno" | "decimo" | "undecimo" | "graduado" | "otro";
   icfesExperience:
     | "principiante"
     | "simulacros"
@@ -74,7 +74,8 @@ type StepId =
   | "summary";
 
 const STORAGE_KEY = "peakscore_signup_onboarding_v2";
-const STEP_KEY = "peakscore_signup_step_v2";
+const STEP_KEY = "peakscore_signup_step_v3";
+const LEGACY_STEP_KEY = "peakscore_signup_step_v2";
 
 const EMPTY_ONBOARDING: SignupOnboarding = {
   persona: "",
@@ -102,9 +103,29 @@ function normalizeDailyMinutes(value: unknown): number {
   return Math.min(600, Math.max(5, Math.trunc(parsed)));
 }
 
-function getStepOrder(persona: Persona | ""): StepId[] {
+function getStepOrder(persona: Persona | "", educationLevel = ""): StepId[] {
   const common: StepId[] = ["persona", "referral", "name", "need"];
+  const gradeStep: StepId[] =
+    educationLevel === "secondary" || educationLevel === "middle" ? ["grade"] : [];
 
+  if (persona === "professor") {
+    return [...common, "timeTip", "concern", "goal", "educationLevel", "career", "building", "summary"];
+  }
+  if (persona === "parent") {
+    return [...common, "dailyTime", "timeTip", "concern", "goal", "educationLevel", ...gradeStep, "areaFocus", "career", "building", "summary"];
+  }
+  if (persona === "other") {
+    return [...common, "goal", "building", "summary"];
+  }
+  return [
+    ...common, "examDate", "targetScore", "dailyTime", "timeTip", "concern", "goal",
+    "targetPreview", "educationLevel", ...gradeStep, "experience", "mathConfidence",
+    "areaFocus", "career", "building", "summary",
+  ];
+}
+
+function getLegacyStepOrder(persona: Persona | ""): StepId[] {
+  const common: StepId[] = ["persona", "referral", "name", "need"];
   if (persona === "professor") {
     return [...common, "timeTip", "concern", "goal", "educationLevel", "career", "building", "summary"];
   }
@@ -339,7 +360,7 @@ export default function RegisterPage() {
   const [customCareer, setCustomCareer] = useState("");
   const [buildProgress, setBuildProgress] = useState(0);
   const [ready, setReady] = useState(false);
-  const activeSteps = useMemo(() => getStepOrder(answers.persona), [answers.persona]);
+  const activeSteps = useMemo(() => getStepOrder(answers.persona, answers.educationLevel), [answers.persona, answers.educationLevel]);
 
   useEffect(() => {
     const html = document.documentElement;
@@ -363,6 +384,7 @@ export default function RegisterPage() {
         try {
           window.sessionStorage.removeItem(STORAGE_KEY);
           window.sessionStorage.removeItem(STEP_KEY);
+          window.sessionStorage.removeItem(LEGACY_STEP_KEY);
           window.sessionStorage.removeItem("peakscore_signup_complete_v2");
         } catch {
           // El registro nuevo también puede comenzar sin sessionStorage.
@@ -380,6 +402,7 @@ export default function RegisterPage() {
       try {
         const saved = window.sessionStorage.getItem(STORAGE_KEY);
         const savedStep = window.sessionStorage.getItem(STEP_KEY);
+        const legacySavedStep = window.sessionStorage.getItem(LEGACY_STEP_KEY);
         let restoredAnswers = EMPTY_ONBOARDING;
         if (saved) {
           const parsed = JSON.parse(saved) as Partial<SignupOnboarding>;
@@ -390,15 +413,23 @@ export default function RegisterPage() {
           };
           setAnswers(restoredAnswers);
         }
-        if (savedStep !== null) {
-          const parsedStep = Number(savedStep);
-          const restoredSteps = getStepOrder(restoredAnswers.persona);
-          const removedPreviewIndex = restoredAnswers.persona === "parent" ? 8 : -1;
-          // Existing parent sessions may still have an index from before their preview was removed.
-          const migratedStep =
-            removedPreviewIndex >= 0 && parsedStep > removedPreviewIndex
-              ? parsedStep - 1
-              : parsedStep;
+        const stepToRestore = savedStep ?? legacySavedStep;
+        if (stepToRestore !== null) {
+          const parsedStep = Number(stepToRestore);
+          const restoredSteps = getStepOrder(restoredAnswers.persona, restoredAnswers.educationLevel);
+          let migratedStep = parsedStep;
+
+          if (savedStep === null && legacySavedStep !== null) {
+            const previousStep = getLegacyStepOrder(restoredAnswers.persona)[parsedStep];
+            if (previousStep === "grade" && !restoredSteps.includes("grade")) {
+              const educationIndex = restoredSteps.indexOf("educationLevel");
+              migratedStep = educationIndex >= 0 ? educationIndex + 1 : 0;
+            } else if (previousStep) {
+              const mappedIndex = restoredSteps.indexOf(previousStep);
+              migratedStep = mappedIndex >= 0 ? mappedIndex : parsedStep;
+            }
+          }
+
           if (Number.isInteger(migratedStep) && migratedStep >= 0 && migratedStep < restoredSteps.length) {
             setStepIndex(migratedStep);
           }
@@ -666,7 +697,7 @@ export default function RegisterPage() {
       return [
         ["secondary", "Secundaria básica (6.º a 9.º)", ""],
         ["middle", "Educación media (10.º y 11.º)", ""],
-        ["graduate", "Bachillerato completado", ""],
+        ["graduate", "Repitente", ""],
         ["higher", "Educación superior", ""],
         ["other", "Otra etapa educativa", ""],
       ] as const;
@@ -681,22 +712,31 @@ export default function RegisterPage() {
       ] as const;
     }
     return [
-      ["secondary", "Básica secundaria", "Estoy cursando grados 6.º a 9.º."],
-      ["middle", "Educación media", "Estoy cursando 10.º u 11.º."],
-      ["graduate", "Ya me gradué", "Terminé el bachillerato."],
-      ["higher", "Educación superior", "Estoy en una institución o universidad."],
-      ["other", "Otro", "Mi situación es diferente."],
+      ["secondary", "Secundaria básica (6.º a 9.º)", "Estoy cursando secundaria básica."],
+      ["middle", "Educación media (10.º y 11.º)", "Estoy cursando educación media."],
+      ["graduate", "Repitente", "Ya terminé el colegio y volveré a presentar Saber 11."],
+      ["higher", "Educación superior", "Actualmente estudio una carrera o programa superior."],
+      ["other", "Otra etapa educativa", "Mi situación es diferente."],
     ] as const;
   }
 
-  function pickGradeOptions() {
-    return [
-      ["noveno", "Noveno (9.º)", "Estoy preparándome con anticipación."],
-      ["decimo", "Décimo (10.º)", "Quiero fortalecer mis bases."],
-      ["undecimo", "Undécimo (11.º)", "Estoy en el año de Saber 11."],
-      ["graduado", "Ya terminé el bachillerato", "Voy a presentar o repetir el ICFES."],
-      ["otro", "Otro", "Mi situación es diferente."],
-    ] as const;
+  function pickGradeOptions(): readonly (readonly [string, string, string])[] {
+    const description = isParent ? "Está cursando este grado." : "Estoy cursando este grado.";
+    if (answers.educationLevel === "secondary") {
+      return [
+        ["sexto", "Sexto (6.º)", description],
+        ["septimo", "Séptimo (7.º)", description],
+        ["octavo", "Octavo (8.º)", description],
+        ["noveno", "Noveno (9.º)", description],
+      ];
+    }
+    if (answers.educationLevel === "middle") {
+      return [
+        ["decimo", "Décimo (10.º)", description],
+        ["undecimo", "Undécimo (11.º)", description],
+      ];
+    }
+    return [];
   }
 
   const learningGoalLabel = ({
@@ -710,10 +750,10 @@ export default function RegisterPage() {
     primary: "Primaria",
     basic_secondary: "Secundaria básica",
     middle: "Educación media",
-    secondary: "Básica secundaria",
-    graduate: "Bachiller graduado",
+    secondary: "Secundaria básica",
+    graduate: "Repitente",
     higher: "Educación superior",
-    other: "Otro nivel",
+    other: "Otra etapa educativa",
   } as Record<string, string>)[answers.educationLevel] ?? "Por definir";
 
   const examDateText =
@@ -1198,16 +1238,18 @@ export default function RegisterPage() {
                 accent={accent}
                 Icon={School}
                 onClick={() => {
+                  const initialGrade: SignupOnboarding["schoolGrade"] =
+                    value === "secondary"
+                      ? "sexto"
+                      : value === "middle"
+                        ? "decimo"
+                        : value === "graduate"
+                          ? "graduado"
+                          : "otro";
                   setAnswers((current) => ({
                     ...current,
                     educationLevel: value,
-                    schoolGrade: isProfessor
-                      ? "otro"
-                      : value === "graduate"
-                        ? "graduado"
-                        : value === "higher" || value === "other"
-                          ? "otro"
-                          : current.schoolGrade,
+                    schoolGrade: isProfessor ? "otro" : initialGrade,
                   }));
                   advance();
                 }}
@@ -1407,7 +1449,22 @@ export default function RegisterPage() {
                 ...(isProfessor
                   ? [["A quién enseña", educationLevelLabel]]
                   : !isOther
-                    ? [["Grado", ({ noveno: "Noveno (9.º)", decimo: "Décimo (10.º)", undecimo: "Undécimo (11.º)", graduado: "Bachiller graduado", otro: "Otro nivel" } as Record<string, string>)[answers.schoolGrade] ?? "Por definir"]]
+                    ? [
+                        ["Nivel educativo", educationLevelLabel],
+                        ...(answers.educationLevel === "secondary" || answers.educationLevel === "middle"
+                          ? [[
+                              "Grado",
+                              ({
+                                sexto: "Sexto (6.º)",
+                                septimo: "Séptimo (7.º)",
+                                octavo: "Octavo (8.º)",
+                                noveno: "Noveno (9.º)",
+                                decimo: "Décimo (10.º)",
+                                undecimo: "Undécimo (11.º)",
+                              } as Record<string, string>)[answers.schoolGrade] ?? "Por definir",
+                            ]]
+                          : []),
+                      ]
                     : []),
                 ...(isStudent ? [["Meta de puntaje", answers.targetScore + " / 500"]] : []),
                 ...(isProfessor

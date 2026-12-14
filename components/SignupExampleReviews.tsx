@@ -139,7 +139,6 @@ export default function SignupExampleReviews() {
           </div>
         </div>
       </div>
-      <p className="mt-1 text-[8px] leading-3 text-zinc-600">Opiniones de muestra, con nombres ilustrativos.</p>
     </section>
   );
 }

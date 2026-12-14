@@ -30,6 +30,7 @@ export default function RegisterPage() {
   const [routeAuthorized, setRouteAuthorized] = useState(false);
   const [error, setError] = useState("");
   const [submitAttempted, setSubmitAttempted] = useState(false);
+  const [emailPolicyMessage, setEmailPolicyMessage] = useState("");
 
   const [captchaToken, setCaptchaToken] = useState("");
   const [captchaKey, setCaptchaKey] = useState(0);
@@ -118,7 +119,8 @@ export default function RegisterPage() {
   const nameInvalid = submitAttempted && (cleanNameForValidation.length < 2 || cleanNameForValidation.length > 120);
   const emailInvalid =
     submitAttempted &&
-    (normalizedEmailForValidation.length > 254 ||
+    (Boolean(emailPolicyMessage) ||
+      normalizedEmailForValidation.length > 254 ||
       !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(normalizedEmailForValidation) ||
       normalizedEmailForValidation.includes(".."));
   const passwordInvalid =
@@ -274,6 +276,45 @@ export default function RegisterPage() {
     setLoading(true);
 
     try {
+      // Consult the server-side blocklist before running CAPTCHA or creating the Auth user.
+      // The database trigger independently enforces the same rule for direct API/OAuth signups.
+      const { data: emailPolicy, error: emailPolicyCheckError } = await supabase.rpc(
+        "check_signup_email_policy",
+        { p_email: normalizedEmail }
+      );
+
+      if (emailPolicyCheckError) {
+        console.error("[PeakScore] No se pudo comprobar la política de dominios del registro.", {
+          code: emailPolicyCheckError.code ?? "UNKNOWN",
+          status: emailPolicyCheckError.status ?? "UNKNOWN",
+        });
+        const message = "No pudimos comprobar la seguridad de este correo. Inténtalo nuevamente.";
+        setEmailPolicyMessage(message);
+        setError(message);
+        return;
+      }
+
+      if (emailPolicy === "provider") {
+        const message = "Por ahora no aceptamos direcciones de Proton Mail. Usa un correo personal de Gmail, Outlook, iCloud u otro proveedor permitido.";
+        setEmailPolicyMessage(message);
+        setError(message);
+        return;
+      }
+
+      if (emailPolicy === "disposable") {
+        const message = "No se permiten correos temporales o desechables. Usa una dirección de correo permanente para crear tu cuenta.";
+        setEmailPolicyMessage(message);
+        setError(message);
+        return;
+      }
+
+      if (emailPolicy !== "allowed") {
+        const message = "No pudimos validar el dominio de este correo. Comprueba la dirección e inténtalo nuevamente.";
+        setEmailPolicyMessage(message);
+        setError(message);
+        return;
+      }
+
       let signupCaptchaToken = captchaToken;
 
       if (!signupCaptchaToken) {
@@ -321,12 +362,29 @@ export default function RegisterPage() {
       });
 
       if (registerError) {
+        const authErrorMessage = (registerError.message ?? "").toLowerCase();
         console.error("[PeakScore] Registro rechazado por Auth.", {
           errorName: registerError.name ?? "AuthApiError",
           errorCode: registerError.code ?? "UNKNOWN",
           status: registerError.status ?? "UNKNOWN",
           message: registerError.message ?? "Auth no devolvió un mensaje de error.",
         });
+
+        if (authErrorMessage.includes("peakscore_temp_email_blocked")) {
+          const message = "No se permiten correos temporales o desechables. Usa una dirección de correo permanente para crear tu cuenta.";
+          setEmailPolicyMessage(message);
+          setError(message);
+          resetCaptcha();
+          return;
+        }
+
+        if (authErrorMessage.includes("peakscore_email_provider_blocked")) {
+          const message = "Por ahora no aceptamos direcciones de Proton Mail. Usa un correo personal de Gmail, Outlook, iCloud u otro proveedor permitido.";
+          setEmailPolicyMessage(message);
+          setError(message);
+          resetCaptcha();
+          return;
+        }
 
         if (data.user && !data.session) {
           window.sessionStorage.setItem(
@@ -646,6 +704,7 @@ export default function RegisterPage() {
                           value={email}
                           onChange={(event) => {
                             setEmail(event.target.value);
+                            setEmailPolicyMessage("");
                             setError("");
                           }}
                           className={`h-[52px] w-full rounded-xl border bg-[#111111] px-3 text-[14px] outline-none transition ${emailInvalid ? "border-red-500 focus:border-red-500" : "border-white/[0.12] focus:border-neutral-500"}`}

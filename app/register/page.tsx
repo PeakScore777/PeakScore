@@ -1268,7 +1268,7 @@ export default function RegisterPage() {
                 description={description}
                 accent={accent}
                 Icon={GraduationCap}
-                onClick={() => choose("schoolGrade", value)}
+                onClick={() => choose("schoolGrade", value as SignupOnboarding["schoolGrade"])}
               />
             ))}
           </div>

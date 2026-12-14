@@ -1,0 +1,86 @@
+.signupReviewsViewport {
+  width: 100%;
+  overflow: hidden;
+  mask-image: linear-gradient(to right, transparent, #000 3%, #000 97%, transparent);
+}
+
+.signupReviewsTrack {
+  display: flex;
+  width: max-content;
+  animation: signupReviewsMarquee 190s linear infinite;
+  will-change: transform;
+}
+
+.signupReviewsViewport:hover .signupReviewsTrack,
+.signupReviewsViewport:focus-within .signupReviewsTrack {
+  animation-play-state: paused;
+}
+
+.signupReviewsGroup {
+  display: flex;
+  flex: 0 0 auto;
+  gap: 12px;
+  padding-right: 12px;
+}
+
+.signupReviewCard {
+  display: flex;
+  flex: 0 0 246px;
+  min-height: 154px;
+  flex-direction: column;
+  align-items: flex-start;
+  border: 1px solid rgba(255,255,255,.10);
+  border-radius: 16px;
+  background: #1b1b1d;
+  padding: 14px 15px 13px;
+}
+
+.signupReviewMark {
+  color: #d72d91;
+  font-size: 28px;
+  font-weight: 900;
+  line-height: .8;
+}
+
+.signupReviewQuote {
+  display: -webkit-box;
+  min-height: 60px;
+  overflow: hidden;
+  color: #f4f4f5;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.45;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+}
+
+.signupReviewName {
+  margin-top: auto;
+  padding-top: 12px;
+  color: #a1a1aa;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+@keyframes signupReviewsMarquee {
+  from { transform: translateX(0); }
+  to { transform: translateX(-50%); }
+}
+
+@media (max-width: 640px) {
+  .signupReviewCard {
+    flex-basis: 222px;
+    min-height: 148px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .signupReviewsViewport {
+    overflow-x: auto;
+    mask-image: none;
+  }
+
+  .signupReviewsTrack {
+    animation: none;
+  }
+}

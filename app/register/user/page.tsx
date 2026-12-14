@@ -777,7 +777,7 @@ export default function RegisterPage() {
                           Verificando y creando cuenta...
                         </>
                       ) : (
-Crear cuenta
+                        <>Crear cuenta</>
                       )}
                     </button>
                   </form>

@@ -11,10 +11,8 @@ import {
   ClipboardCheck,
   LogOut,
   Menu,
-  Moon,
   NotebookPen,
   ShieldCheck,
-  Sun,
   Trophy,
   Upload,
   UserRound,
@@ -31,6 +29,7 @@ import {
 } from "react";
 
 import PeakScoreMusicPlayer from "./PeakScoreMusicPlayer";
+import styles from "./GlobalNavbar.module.css";
 import type { GlobalTheme } from "./navbar-types";
 import { supabase } from "@/lib/supabase/browser";
 
@@ -840,28 +839,53 @@ export default function GlobalNavbar() {
             data-peakscore-global-navbar-actions="true"
             className="global-navbar-actions ml-auto flex shrink-0 items-center gap-0.5 sm:gap-1"
           >
-            {/* TEMA */}
-            <button
-              type="button"
-              onClick={handleThemeToggle}
-              aria-label={
-                isDark
-                  ? "Cambiar a tema claro"
-                  : "Cambiar a tema oscuro"
-              }
-              title={isDark ? "Tema claro" : "Tema oscuro"}
-              className={`flex h-10 w-10 items-center justify-center rounded-xl transition ${
-                isDark
-                  ? "text-violet-200 hover:bg-white/[0.06] hover:text-white"
-                  : "text-slate-600 hover:bg-slate-100 hover:text-slate-950"
-              }`}
+            {/* TEMA GLOBAL — Uiverse pixel coin switch */}
+            <label
+              className={styles.pixelToggleLabel}
+              htmlFor="peakscore-theme-pixel-toggle"
+              title={isDark ? "Cambiar a tema claro" : "Cambiar a tema oscuro"}
             >
-              {isDark ? (
-                <Moon className="h-5 w-5" />
-              ) : (
-                <Sun className="h-5 w-5" />
-              )}
-            </button>
+              <input
+                id="peakscore-theme-pixel-toggle"
+                className={styles.pixelCheckbox}
+                type="checkbox"
+                role="switch"
+                checked={!isDark}
+                onChange={handleThemeToggle}
+                aria-label={isDark ? "Cambiar a tema claro" : "Cambiar a tema oscuro"}
+              />
+
+              <span className={styles.pixelToggleTrack} aria-hidden="true">
+                <span className={`${styles.indicatorWrapper} ${styles.indicatorOnWrap}`}>
+                  <svg viewBox="0 0 8 8" className={styles.pixelIndicator} fill="currentColor">
+                    <path d="M1,4h2v2H1zm1,1h2v2H2zm1,1h2v2H3zm1,-2h2v3H4zm1,-2h2v3H5zm1,-2h2v3H6z" />
+                  </svg>
+                </span>
+
+                <span className={`${styles.indicatorWrapper} ${styles.indicatorOffWrap}`}>
+                  <svg viewBox="0 0 8 8" className={styles.pixelIndicator} fill="currentColor">
+                    <path d="M3,3h2v2H3zM2,2h2v2H2zM1,1h2v2H1zM4,2h2v2H4zM5,1h2v2H5zM2,4h2v2H2zM1,5h2v2H1zM4,4h2v2H4zM5,5h2v2H5z" />
+                  </svg>
+                </span>
+
+                <span className={styles.pixelCoinThumb}>
+                  <span className={`${styles.faceSvg} ${styles.faceSad}`}>
+                    <svg viewBox="0 0 16 16" fill="currentColor">
+                      <path d="M3,2h3v1H3zm7,1h3v-1h-3z" />
+                      <path d="M4,4h2v3H4zm6,0h2v3h-2z" />
+                      <path d="M3,11h2v2H3zm8,0h2v2h-2zm-6,-2h6v2H5z" />
+                    </svg>
+                  </span>
+                  <span className={`${styles.faceSvg} ${styles.faceHappy}`}>
+                    <svg viewBox="0 0 16 16" fill="currentColor">
+                      <path d="M3,2h3v1H3zm7,0h3v1h-3z" />
+                      <path d="M4,4h2v3H4zm6,0h2v3h-2z" />
+                      <path d="M3,9h2v2H3zm8,0h2v2h-2zm-6,2h6v2H5z" />
+                    </svg>
+                  </span>
+                </span>
+              </span>
+            </label>
 
             {/* REPRODUCTOR GLOBAL */}
             <PeakScoreMusicPlayer

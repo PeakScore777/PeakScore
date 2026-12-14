@@ -34,7 +34,7 @@ let creditsPromise: Promise<LpcCredits> | null = null;
 
 export function loadCatalog() {
   if (!catalogPromise) {
-    catalogPromise = fetch(`${LPC_BASE_URL}/catalog.json`, { cache: "force-cache" }).then((res) => {
+    catalogPromise = fetch(`${LPC_BASE_URL}/catalog.json?v=2026121402`, { cache: "force-cache" }).then((res) => {
       if (!res.ok) throw new Error("No se pudo cargar el catálogo de avatares.");
       return res.json() as Promise<LpcCatalog>;
     });

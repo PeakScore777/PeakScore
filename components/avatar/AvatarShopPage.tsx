@@ -132,11 +132,11 @@ export default function AvatarShopPage() {
       : activeGroup?.items ?? [];
   const pieces = pieceSource.filter((id) => shop?.piecePrices[id] !== undefined && (!term || catalog?.items[id].n.toLocaleLowerCase("es").includes(term)));
 
-  const characterFamilies = [...new Set((shop?.characters ?? []).map((c) => c.family))].sort((a, b) => a.localeCompare(b, "es"));
-  const characterRaces = [...new Set((shop?.characters ?? []).map((c) => c.race))].sort((a, b) => a.localeCompare(b, "es"));
+  const characterFamilies = [...new Set((shop?.characters ?? []).map((c) => c.family).filter(Boolean))].sort((a, b) => a.localeCompare(b, "es"));
+  const characterRaces = [...new Set((shop?.characters ?? []).map((c) => c.race).filter(Boolean))].sort((a, b) => a.localeCompare(b, "es"));
   const characters = (shop?.characters ?? [])
     .filter((c) => (family === "all" || c.family === family) && (race === "all" || c.race === race))
-    .filter((c) => !term || `${c.name} ${c.family} ${c.race} ${c.tagline}`.toLocaleLowerCase("es").includes(term))
+    .filter((c) => !term || `${c.name} ${c.family ?? ""} ${c.race ?? ""} ${c.tagline}`.toLocaleLowerCase("es").includes(term))
     .sort((a, b) => {
       if (sort === "cheap") return a.price - b.price;
       if (sort === "expensive") return b.price - a.price;
@@ -315,7 +315,7 @@ export default function AvatarShopPage() {
                       <div className="flex flex-wrap items-center gap-2">
                         <RarityTag rarity={character.rarity} />
                         {character.season && <span className={styles.season}>{character.season}</span>}
-                        <span className="text-xs text-[var(--sage)]">{character.race === "Humanos" ? character.family : `${character.family}, ${character.race.toLocaleLowerCase("es")}`}</span>
+                        <span className="text-xs text-[var(--sage)]">{!character.race || character.race === "Humanos" ? character.family : `${character.family}, ${character.race.toLocaleLowerCase("es")}`}</span>
                       </div>
                       <h2 className={`${styles.display} text-[15px] leading-snug`}>{character.name}</h2>
                       <p className="text-sm leading-snug text-[var(--sage)]">{character.tagline}</p>

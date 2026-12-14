@@ -59,11 +59,14 @@ export function lockedPieces(config: AvatarConfig, usable: Set<string>) {
   return Object.values(config.pieces).filter((piece) => !usable.has(piece.id)).map((piece) => piece.id);
 }
 
+/** Súbelo cada vez que se regenere shop.json para que el navegador no use una copia vieja. */
+const SHOP_VERSION = "2026121402";
+
 let shopPromise: Promise<AvatarShop> | null = null;
 
 export function loadShop() {
   if (!shopPromise) {
-    shopPromise = fetch(`${LPC_BASE_URL}/shop.json`, { cache: "force-cache" }).then((res) => {
+    shopPromise = fetch(`${LPC_BASE_URL}/shop.json?v=${SHOP_VERSION}`, { cache: "force-cache" }).then((res) => {
       if (!res.ok) throw new Error("No se pudo cargar la tienda.");
       return res.json() as Promise<AvatarShop>;
     });

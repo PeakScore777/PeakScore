@@ -716,19 +716,14 @@ export default function RegisterPage() {
                       </div>
 
                       {emailPolicyMessage && (
-                        <div
+                        <p
                           id="register-email-feedback"
                           role="alert"
                           aria-live="polite"
-                          className="mt-2 border-l border-white/25 py-0.5 pl-3"
+                          className="mt-2 text-[10px] font-semibold tracking-[0.04em] text-neutral-400"
                         >
-                          <p className="text-[10px] font-semibold tracking-[0.04em] text-neutral-300">
-                            Correo no admitido
-                          </p>
-                          <p className="mt-0.5 text-[11px] leading-[1.55] text-neutral-500">
-                            {emailPolicyMessage}
-                          </p>
-                        </div>
+                          Correo no admitido
+                        </p>
                       )}
                     </div>
 

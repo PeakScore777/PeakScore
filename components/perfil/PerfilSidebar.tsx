@@ -6,7 +6,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { createFounderMessageDeck, FOUNDER_MESSAGES, founderMessageDuration } from "@/lib/constants/founder-messages";
-import { BookOpen, ChevronLeft, ChevronRight } from "lucide-react";
+import { ChevronLeft, ChevronRight } from "lucide-react";
 
 const ITEMS = [
   {
@@ -23,11 +23,6 @@ const ITEMS = [
     label: "Insignias",
     href: "/perfil/insignias",
     image: "/images/profile/sidebar/insignias.png",
-  },
-  {
-    label: "Mi cuaderno",
-    href: "/perfil/cuaderno",
-    image: undefined,
   },
 ];
 
@@ -48,12 +43,12 @@ function SidebarItemsSkeleton() {
       aria-hidden="true"
       className="flex flex-col gap-3 px-3"
     >
-      {[0, 1, 2, 3, 4].map((item) => (
+      {[0, 1, 2].map((item) => (
         <div
           key={item}
-          className="flex min-h-[82px] items-center gap-4 rounded-xl border border-[#49305f]/40 px-3"
+          className="flex min-h-[82px] items-center gap-4 px-3"
         >
-          <div className="size-[64px] shrink-0 animate-pulse rounded-xl border border-[#523367]/40 bg-[#21132f]" />
+          <div className="size-[58px] shrink-0 animate-pulse rounded-lg bg-[var(--app-surface-secondary)]" />
 
           <div className="h-3.5 w-20 max-w-full animate-pulse rounded bg-[#d8c9e9]/10" />
         </div>
@@ -88,8 +83,7 @@ function FounderSkeleton() {
           </div>
         </div>
 
-        <div className="mt-2 h-2 w-20 animate-pulse rounded bg-[#c3a0eb]/10" />
-      </div>
+              </div>
     </div>
   );
 }
@@ -142,8 +136,7 @@ export default function PerfilSidebar({
         className={`
           fixed bottom-0 left-0 top-[66px] z-40 hidden
           flex-col overflow-hidden
-          border-r border-[#49305f]
-          bg-[#12091f] text-[#f2eaff]
+          border-r
           transition-[transform,opacity] duration-300 ease-in-out
           lg:flex lg:w-[270px] xl:w-[290px]
           ${
@@ -152,6 +145,7 @@ export default function PerfilSidebar({
               : "pointer-events-none -translate-x-full opacity-0"
           }
         `}
+        style={{ backgroundColor: "var(--background)", color: "var(--foreground)", borderColor: "var(--app-border)" }}
       >
         {/* Botón para ocultar */}
         <div className="flex h-[60px] shrink-0 items-center justify-end px-3">
@@ -162,13 +156,10 @@ export default function PerfilSidebar({
             title="Ocultar sidebar"
             className="
               group flex size-10 shrink-0 items-center justify-center
-              rounded-xl border border-[#8051b6]/60
-              bg-[#24113c] text-[#d8b8ff]
-              transition-colors duration-200
-              hover:border-[#c4a2ff] hover:bg-[#442064]
-              hover:text-white
-              focus-visible:outline-none focus-visible:ring-2
-              focus-visible:ring-[#c4a2ff]
+              rounded-xl border
+              bg-[var(--app-surface-secondary)] text-[var(--app-text)]
+              transition-colors duration-200 hover:bg-[var(--app-border)]
+              focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--app-text-muted)]
             "
           >
             <ChevronLeft
@@ -197,24 +188,14 @@ export default function PerfilSidebar({
                   aria-current={active ? "page" : undefined}
                   className={`
                     group relative flex min-h-[clamp(64px,9vh,82px)] shrink-0
-                    items-center gap-4 rounded-xl border px-3
-                    transition-colors duration-200
-                    ${
-                      active
-                        ? "border-[#a47be0]/60 bg-[#542a7d]/35 text-white shadow-[inset_3px_0_0_#bd95ff]"
-                        : "border-transparent text-[#d8c9e9] hover:border-[#704693]/50 hover:bg-[#29163d] hover:text-white"
-                    }
+                    items-center gap-4 rounded-xl px-3 text-[var(--app-text)]
+                    transition-colors duration-200 hover:bg-[var(--app-surface-secondary)]
+                    ${active ? "bg-[var(--app-surface-secondary)]" : ""}
                   `}
                 >
                   <span
                     className={`
                       flex size-[64px] shrink-0 items-center justify-center
-                      rounded-xl border transition-colors
-                      ${
-                        active
-                          ? "border-[#9a6bc9]/60 bg-[#341a4e]"
-                          : "border-[#523367]/35 bg-[#21132f] group-hover:border-[#8253a8]/50 group-hover:bg-[#301943]"
-                      }
                     `}
                   >
                     {item.image ? (
@@ -235,12 +216,6 @@ export default function PerfilSidebar({
                     {item.label}
                   </span>
 
-                  {active && (
-                    <span
-                      aria-hidden="true"
-                      className="size-1.5 shrink-0 rounded-full bg-[#c09aff]"
-                    />
-                  )}
                 </Link>
               );
             })}
@@ -282,9 +257,6 @@ export default function PerfilSidebar({
                   />
                 </div>
 
-                <p className="mt-1 text-[10px] font-bold tracking-[0.2em] text-[#c3a0eb]">
-                  PEAKSCORE
-                </p>
               </div>
             </div>
           )
@@ -301,13 +273,10 @@ export default function PerfilSidebar({
           className="
             fixed left-3 top-[82px] z-50 hidden size-10
             items-center justify-center rounded-xl
-            border border-[#8051b6]/70 bg-[#1a0c2a]
-            text-[#d8b8ff] shadow-lg
-            transition-colors duration-200
-            hover:border-[#c4a2ff] hover:bg-[#442064]
-            hover:text-white
-            focus-visible:outline-none focus-visible:ring-2
-            focus-visible:ring-[#c4a2ff]
+            border border-[var(--app-border)] bg-[var(--app-surface-secondary)]
+            text-[var(--app-text)] shadow-lg transition-colors duration-200
+            hover:bg-[var(--app-border)]
+            focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--app-text-muted)]
             lg:flex
           "
         >
@@ -321,22 +290,22 @@ export default function PerfilSidebar({
         aria-busy={loading}
         className="
           fixed inset-x-0 bottom-0 z-50 border-t
-          border-[#49305f] bg-[#12091f]
           px-2 pt-2 pb-[max(8px,env(safe-area-inset-bottom))]
-          text-[#f2eaff] lg:hidden
+          text-[var(--app-text)] lg:hidden
         "
+        style={{ backgroundColor: "var(--background)", color: "var(--foreground)", borderColor: "var(--app-border)" }}
       >
         {loading ? (
           <div
             aria-hidden="true"
             className="mx-auto flex max-w-lg items-stretch justify-around gap-2"
           >
-            {[0, 1, 2, 3, 4].map((item) => (
+            {[0, 1, 2].map((item) => (
               <div
                 key={item}
                 className="flex min-w-0 flex-1 flex-col items-center gap-1.5 rounded-xl px-1 py-2"
               >
-                <div className="size-[44px] animate-pulse rounded-xl border border-[#523367]/40 bg-[#21132f]" />
+                <div className="size-[44px] animate-pulse rounded-lg bg-[var(--app-surface-secondary)]" />
                 <div className="h-2.5 w-14 max-w-full animate-pulse rounded bg-[#d8c9e9]/10" />
               </div>
             ))}
@@ -355,13 +324,9 @@ export default function PerfilSidebar({
                   className={`
                     relative flex min-w-0 flex-1 flex-col
                     items-center justify-center gap-1.5
-                    rounded-xl border px-1 py-2
-                    transition-colors duration-200
-                    ${
-                      active
-                        ? "border-[#9360c7]/45 bg-[#542a7d]/35 text-white"
-                        : "border-transparent text-[#d2c1e5] hover:bg-[#28143c]"
-                    }
+                    rounded-xl px-1 py-2 text-[var(--app-text)]
+                    transition-colors duration-200 hover:bg-[var(--app-surface-secondary)]
+                    ${active ? "bg-[var(--app-surface-secondary)]" : ""}
                   `}
                 >
                   {item.image ? (
@@ -381,12 +346,6 @@ export default function PerfilSidebar({
                     {item.label}
                   </span>
 
-                  {active && (
-                    <span
-                      aria-hidden="true"
-                      className="absolute bottom-0 h-0.5 w-7 rounded-full bg-[#c09aff]"
-                    />
-                  )}
                 </Link>
               );
             })}

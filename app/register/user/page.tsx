@@ -708,7 +708,7 @@ export default function RegisterPage() {
                           }}
                           aria-invalid={emailInvalid}
                           aria-describedby={emailPolicyMessage ? "register-email-feedback" : undefined}
-                          className={`h-[52px] w-full rounded-xl border bg-[#111111] px-3 text-[14px] outline-none transition ${emailInvalid ? "border-white/35 focus:border-white/50" : "border-white/[0.12] focus:border-neutral-500"}`}
+                          className={`h-[52px] w-full rounded-xl border bg-[#111111] px-3 text-[14px] outline-none transition ${emailPolicyMessage === "blocked" ? "border-red-500 focus:border-red-500" : emailInvalid ? "border-white/35 focus:border-white/50" : "border-white/[0.12] focus:border-neutral-500"}`}
                           required
                         />
                       </div>

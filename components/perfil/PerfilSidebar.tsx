@@ -329,18 +329,14 @@ export default function PerfilSidebar({
                     ${active ? "bg-[var(--app-surface-secondary)]" : ""}
                   `}
                 >
-                  {item.image ? (
-                    <Image
-                      src={item.image}
-                      alt=""
-                      aria-hidden="true"
-                      width={44}
-                      height={44}
-                      className="size-[44px] object-contain"
-                    />
-                  ) : (
-                    <BookOpen size={27} aria-hidden="true" className="text-[#c09aff]" />
-                  )}
+                  <Image
+                    src={item.image}
+                    alt=""
+                    aria-hidden="true"
+                    width={44}
+                    height={44}
+                    className="size-[44px] object-contain"
+                  />
 
                   <span className="max-w-full truncate text-[11px] font-semibold">
                     {item.label}

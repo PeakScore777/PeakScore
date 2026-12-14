@@ -394,7 +394,7 @@ export default function AvatarStudio() {
   gridItems = gridItems.filter(ownsAny);
   const suggestionSource = tabCategory ? (tabGroup ? [tabGroup] : tabCategory.groups) : catalog.categories.filter((c) => c.id !== "cuerpo").flatMap((c) => c.groups);
   const suggestions = shop
-    ? suggestionSource.flatMap((g) => g.items).filter((id) => !ownsAny(id) && shop.piecePrices[id] !== undefined && catalog.items[id].b.includes(config.bodyType) && !catalog.items[id].nd).slice(0, 18)
+    ? suggestionSource.flatMap((g) => g.items).filter((id) => !ownsAny(id) && !(shop.hidden ?? []).includes(id) && shop.piecePrices[id] !== undefined && catalog.items[id].b.includes(config.bodyType) && !catalog.items[id].nd).slice(0, 18)
     : [];
   const seeAllHref = tabCategory ? `/mercado?categoria=${tabCategory.id}${tabGroup ? `&seccion=${tabGroup.id}` : ""}` : "/mercado";
   const ownedCharacters: ShopCharacter[] = shop

@@ -1,0 +1,127 @@
+{
+ "pieces": {
+  "facial_eyepatch_left": "facial_eyepatch_ambi",
+  "hat_visor_slit_narrow": "hat_visor_slit",
+  "head_nose_large": "head_nose_elderly",
+  "heads_lizard_male": "heads_lizard_female",
+  "heads_rat_child": "heads_mouse_child",
+  "heads_wolf_male": "heads_wolf_female",
+  "shield_heater_revised_paint": "shield_heater_paint",
+  "shield_heater_revised_pattern_barry": "shield_heater_pattern_barry",
+  "shield_heater_revised_pattern_bend": "shield_heater_pattern_bend",
+  "shield_heater_revised_pattern_bend_sinister": "shield_heater_pattern_bend_sinister",
+  "shield_heater_revised_pattern_bendy": "shield_heater_pattern_bendy",
+  "shield_heater_revised_pattern_bendy_sinister": "shield_heater_pattern_bendy_sinister",
+  "shield_heater_revised_pattern_bordure": "shield_heater_pattern_bordure",
+  "shield_heater_revised_pattern_chevron": "shield_heater_pattern_chevron",
+  "shield_heater_revised_pattern_chevron_inverted": "shield_heater_pattern_chevron_inverted",
+  "shield_heater_revised_pattern_cross": "shield_heater_pattern_cross",
+  "shield_heater_revised_pattern_fess": "shield_heater_pattern_fess",
+  "shield_heater_revised_pattern_lozengy": "shield_heater_pattern_lozengy",
+  "shield_heater_revised_pattern_pale": "shield_heater_pattern_pale",
+  "shield_heater_revised_pattern_pall": "shield_heater_pattern_pall",
+  "shield_heater_revised_pattern_paly": "shield_heater_pattern_paly",
+  "shield_heater_revised_pattern_per_bend": "shield_heater_pattern_per_bend",
+  "shield_heater_revised_pattern_per_bend_sinister": "shield_heater_pattern_per_bend_sinister",
+  "shield_heater_revised_pattern_per_chevron": "shield_heater_pattern_per_chevron",
+  "shield_heater_revised_pattern_per_chevron_inverted": "shield_heater_pattern_per_chevron_inverted",
+  "shield_heater_revised_pattern_per_fess": "shield_heater_pattern_per_fess",
+  "shield_heater_revised_pattern_per_pale": "shield_heater_pattern_per_pale",
+  "shield_heater_revised_pattern_per_saltire": "shield_heater_pattern_per_saltire",
+  "shield_heater_revised_pattern_quarterly": "shield_heater_pattern_quarterly",
+  "shield_heater_revised_pattern_saltire": "shield_heater_pattern_saltire",
+  "shield_heater_trim": "shield_heater_revised_trim",
+  "shield_heater_wood": "shield_heater_revised_wood",
+  "wings_dragonfly_transparent": "wings_dragonfly",
+  "wings_pixie_transparent": "wings_pixie"
+ },
+ "variants": {
+  "dress_kimono": [
+   "walnut"
+  ],
+  "dress_kimono_longsleeve": [
+   "walnut"
+  ],
+  "dress_kimono_longsleeve_trim": [
+   "walnut"
+  ],
+  "dress_kimono_oversize": [
+   "walnut"
+  ],
+  "dress_kimono_oversize_trim": [
+   "walnut"
+  ],
+  "dress_kimono_split": [
+   "walnut"
+  ],
+  "dress_kimono_split_trim": [
+   "walnut"
+  ],
+  "dress_kimono_trim": [
+   "walnut"
+  ],
+  "facial_earring_left": [
+   "walnut"
+  ],
+  "facial_earring_right": [
+   "walnut"
+  ],
+  "facial_glasses": [
+   "walnut"
+  ],
+  "facial_glasses_halfmoon": [
+   "walnut"
+  ],
+  "facial_glasses_nerd": [
+   "red",
+   "steel",
+   "silver",
+   "gold"
+  ],
+  "facial_glasses_round": [
+   "walnut"
+  ],
+  "facial_glasses_secretary": [
+   "red",
+   "steel",
+   "silver",
+   "gold"
+  ],
+  "facial_glasses_shades": [
+   "red",
+   "walnut",
+   "white",
+   "silver"
+  ],
+  "facial_glasses_sunglasses": [
+   "walnut"
+  ],
+  "facial_mask_plain": [
+   "walnut"
+  ],
+  "hat_formal_crown": [
+   "walnut"
+  ],
+  "hat_formal_tiara": [
+   "walnut"
+  ],
+  "hat_magic_celestial_moon_trim": [
+   "walnut"
+  ],
+  "hat_magic_celestial_trim": [
+   "walnut"
+  ],
+  "neck_necklace": [
+   "iron",
+   "ceramic",
+   "brass",
+   "copper",
+   "bronze",
+   "silver",
+   "gold"
+  ],
+  "weapon_polearm_spear": [
+   "steel"
+  ]
+ }
+}

@@ -276,6 +276,8 @@ const WORDS = {
 
 /** Nombres por id cuando el nombre original se repite entre piezas distintas. */
 const ID_NAMES = {
+  body_skeleton: "Cuerpo de esqueleto", heads_skeleton: "Cráneo de esqueleto", body_zombie: "Cuerpo de zombi", heads_zombie: "Cabeza de zombi",
+  hairext_topknot_long: "Extensión de moño largo", hairext_topknot_short: "Extensión de moño corto",
   // Complementos: el nombre dice qué son y sobre qué van.
   torso_jacket_pockets: "Bolsillos para chaqueta", torso_jacket_frock_buttons: "Botones para levita", torso_jacket_frock_collar: "Cuello para levita",
   torso_jacket_frock_lace: "Encaje para levita", torso_jacket_frock_lapel: "Solapas para levita",
@@ -324,7 +326,21 @@ const HERALDRY = {
 };
 
 /** Colores y materiales para nombrar variantes y paletas. */
+const DUPLICATES = (() => {
+  try {
+    return JSON.parse(fs.readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), "duplicates.json"), "utf8"));
+  } catch {
+    return { pieces: {}, variants: {} };
+  }
+})();
+
 const COLOR_WORDS = {
+  tawny: "leonado", honey: "miel", aegean: "egeo", amethyst: "amatista", apple: "manzana", apricot: "albaricoque", azure: "azur",
+  cerise: "cereza", cerulean: "cerúleo", chocolate: "chocolate", coral: "coral", cornflower: "aciano", denim: "mezclilla", dove: "paloma",
+  fern: "helecho", garnet: "granate", heather: "brezo", ice: "hielo", lemon: "limón", linen: "lino", mauve: "malva", midnight: "medianoche",
+  mustard: "mostaza", neptune: "neptuno", ochre: "ocre", olivine: "olivino", periwinkle: "pervinca", powder: "talco", royal: "real",
+  salmon: "salmón", sepia: "sepia", shadow: "sombra", smoke: "humo", soot: "hollín", spring: "primavera", swamp: "pantano",
+  tumeric: "cúrcuma", umber: "sombra tostada", ruby: "rubí", hazel: "avellana", beige: "beige",
   black: "Negro", white: "Blanco", gray: "Gris", grey: "Gris", red: "Rojo", orange: "Naranja", yellow: "Amarillo", gold: "Dorado",
   green: "Verde", blue: "Azul", navy: "Azul marino", purple: "Morado", violet: "Violeta", pink: "Rosado", rose: "Rosa", brown: "Café",
   tan: "Canela", teal: "Verde azulado", sky: "Celeste", lavender: "Lavanda", maroon: "Granate", forest: "Bosque", charcoal: "Carbón",
@@ -520,7 +536,9 @@ for (const file of walk(DEFS)) {
     }).filter((ch) => ch.s && ch.o.length > 0);
   }
   // Algunas definiciones repiten variantes (p. ej. "white" dos veces).
-  const variants = Array.isArray(def.variants) ? [...new Set(def.variants)] : null;
+  // Variantes que se ven idénticas a otra (scripts/avatar/find-duplicates.py) no se ofrecen dos veces.
+  const repeatedVariants = new Set(DUPLICATES.variants?.[base] ?? []);
+  const variants = Array.isArray(def.variants) ? [...new Set(def.variants)].filter((v) => !repeatedVariants.has(v)) : null;
   if (!channels && !variants) continue;
 
   const declaredAnims = def.animations ?? ["spellcast", "thrust", "walk", "slash", "shoot", "hurt", "watering"];

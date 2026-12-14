@@ -42,6 +42,8 @@ export type AvatarShop = {
   /** Razas y complexiones (categoría Linajes del Mercado). */
   lineages: ShopCharacter[];
   generatedCount: number;
+  /** Piezas repetidas visualmente: no se listan solas. */
+  hidden?: string[];
 };
 
 export const RARITY_LABELS = market.RARITY_LABELS as Record<ShopRarity, string>;
@@ -113,7 +115,7 @@ export function loadMarketIndex() {
 }
 
 /** Súbelo cada vez que se regenere shop.json para que el navegador no use una copia vieja. */
-const SHOP_VERSION = "2026121406";
+const SHOP_VERSION = "2026121407";
 
 let shopPromise: Promise<AvatarShop> | null = null;
 

@@ -111,6 +111,19 @@ const races = [];
 const index = { count: GENERATED_COUNT, families, races, rarities: RARITIES, n: [], f: [], r: [], y: [], p: [] };
 const slot = (list, value) => { let i = list.indexOf(value); if (i < 0) { i = list.length; list.push(value); } return i; };
 let missing = 0;
+// Primera pasada: nombres repetidos reciben "II", "III"… para que ningún nombre se repita.
+{
+  const seen = new Map();
+  const numerals = ["II", "III", "IV", "V", "VI"];
+  data.renames = {};
+  for (let i = 0; i < GENERATED_COUNT; i++) {
+    const character = generatedCharacter(catalog, { ...data, renames: {} }, i);
+    if (!character) continue;
+    const count = seen.get(character.name) ?? 0;
+    if (count > 0) data.renames[i] = numerals[count - 1];
+    seen.set(character.name, count + 1);
+  }
+}
 for (let i = 0; i < GENERATED_COUNT; i++) {
   const character = generatedCharacter(catalog, data, i);
   if (!character) { missing++; index.n.push(""); index.f.push(0); index.r.push(0); index.y.push(0); index.p.push(-1); continue; }
@@ -130,6 +143,8 @@ fs.writeFileSync(path.join(ROOT, "public/avatar-assets/lpc/shop.json"), JSON.str
   characters: featured,
   lineages: lineages(catalog, data, { pieces: starter.pieces }),
   generatedCount: GENERATED_COUNT,
+  // Piezas que se ven igual a otra: no se listan solas en el Mercado (scripts/avatar/duplicates.json).
+  hidden: Object.keys(JSON.parse(fs.readFileSync(path.join(ROOT, "scripts/avatar/duplicates.json"), "utf8")).pieces).filter((id) => piecePrices[id] !== undefined),
 }));
 fs.writeFileSync(path.join(ROOT, "lib/avatar/market-data.json"), `${JSON.stringify(data)}\n`);
 fs.rmSync(path.join(ROOT, "lib/avatar/free-items.json"), { force: true });
@@ -171,7 +186,8 @@ where unlock_method = 'coins'
 `;
 fs.writeFileSync(path.join(ROOT, "supabase/migrations/20261214140100_avatar_shop_seed.sql"), sql);
 
-const colorListings = Object.keys(piecePrices).reduce((sum, id) => sum + Math.max(1, colorOptions(catalog, id).length), 0);
+const hiddenSet = new Set(Object.keys(JSON.parse(fs.readFileSync(path.join(ROOT, "scripts/avatar/duplicates.json"), "utf8")).pieces));
+const colorListings = Object.keys(piecePrices).filter((id) => !hiddenSet.has(id)).reduce((sum, id) => sum + Math.max(1, colorOptions(catalog, id).length), 0);
 const counts = {};
 for (const y of index.y) counts[RARITIES[y]] = (counts[RARITIES[y]] ?? 0) + 1;
 console.log(`Gratis: ${FREE_ITEMS.length} piezas`);

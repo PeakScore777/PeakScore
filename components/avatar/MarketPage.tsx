@@ -541,7 +541,9 @@ export default function MarketPage() {
   if (category !== "personajes" && category !== "linajes") {
     const groups = activeGroup ? [activeGroup] : catalogCategory?.groups ?? [];
     const rounds: string[][] = [];
+    const hidden = new Set(shop.hidden ?? []);
     for (const id of new Set(groups.flatMap((g) => g.items))) {
+      if (hidden.has(id)) continue;
       const unit = shop.piecePrices[id];
       if (unit === undefined || !inPrice(unit) || (rarity !== "all" && pieceRarity(unit) !== rarity)) continue;
       const name = catalog.items[id].n.toLocaleLowerCase("es");
@@ -825,8 +827,9 @@ function PieceDetail({ catalog, shop, baseAvatar, ownedItems, coins, canBuy, sig
   const [trying, setTrying] = useState(true);
   const { config: worn, sampleBase } = wearPiece(catalog, baseAvatar, itemId, option?.key ?? null);
   const group = catalog.categories.flatMap((c) => c.groups.map((g) => ({ ...g, category: c }))).find((g) => g.items.includes(itemId));
-  const recommended = (group?.items ?? []).filter((id) => id !== itemId && shop.piecePrices[id] !== undefined).slice(0, 18);
-  const others = Object.keys(shop.piecePrices).filter((id) => catalog.items[id].g !== item.g && !catalog.items[id].nd);
+  const hiddenIds = new Set(shop.hidden ?? []);
+  const recommended = (group?.items ?? []).filter((id) => id !== itemId && shop.piecePrices[id] !== undefined && !hiddenIds.has(id)).slice(0, 18);
+  const others = Object.keys(shop.piecePrices).filter((id) => catalog.items[id].g !== item.g && !catalog.items[id].nd && !hiddenIds.has(id));
   const seed = [...itemId].reduce((n, ch) => n + ch.charCodeAt(0), 0) + (colorKey?.length ?? 0);
   const moreLikeThis = [...new Set(Array.from({ length: 18 }, (_, i) => others[(seed * 31 + i * 97) % others.length]))];
   const name = option ? `${item.n} ${option.label.toLocaleLowerCase("es")}` : item.n;

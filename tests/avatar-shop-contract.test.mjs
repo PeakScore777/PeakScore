@@ -119,3 +119,19 @@ test("add-ons (sleeves, trims, feathers) cost less than the piece they go on", (
   for (const id of addOns) assert.ok(shop.piecePrices[id] <= 60 || catalog.items[id].g === "alas", `${id} cuesta ${shop.piecePrices[id]}`);
   assert.equal(catalog.items.shield_two_engrailed_trim.g, "blasones");
 });
+
+test("nothing repeats in the market: names, colors and look-alike pieces", () => {
+  assert.equal(new Set(marketIndex.n).size, marketIndex.n.length, "nombres de personajes repetidos");
+  const hidden = new Set(shop.hidden ?? []);
+  const seen = new Set();
+  for (const id of Object.keys(shop.piecePrices)) {
+    if (hidden.has(id)) continue;
+    const options = colorOptions(catalog, id);
+    const labels = options.length ? options.map((o) => `${catalog.items[id].n} ${o.label}`.toLowerCase()) : [catalog.items[id].n.toLowerCase()];
+    for (const label of labels) {
+      assert.ok(!seen.has(label), `repetido: ${label}`);
+      seen.add(label);
+    }
+  }
+  assert.ok(hidden.has("shield_heater_revised_wood") || hidden.has("shield_heater_wood"), "el escudo heráldico II se oculta");
+});

@@ -725,26 +725,6 @@ export default function RangoPage() {
       {/* ================================================================== */}
 
       <section className="rank-hero relative isolate min-h-[480px] overflow-hidden rounded-2xl border border-violet-300/25 bg-[#090719] shadow-[0_15px_55px_rgba(0,0,0,.3)] sm:min-h-[510px] sm:rounded-3xl lg:min-h-[500px]">
-        {/* Fondo de escritorio */}
-        <div
-          aria-hidden="true"
-          className="absolute inset-0 -z-20 hidden bg-cover bg-center sm:block"
-          style={{
-            backgroundImage:
-              'url("/images/profile/rank/tu-rango-fundador-bg.png")',
-          }}
-        />
-
-        {/* Fondo móvil */}
-        <div
-          aria-hidden="true"
-          className="absolute inset-0 -z-20 bg-cover bg-center sm:hidden"
-          style={{
-            backgroundImage:
-              'url("/images/profile/rank/tu-rango-fundador-mobile-bg.png")',
-          }}
-        />
-
         <div
           aria-hidden="true"
           className="absolute inset-0 -z-10 bg-gradient-to-b from-[#080719]/50 via-[#080719]/30 to-[#080719]/60 sm:bg-gradient-to-r sm:from-[#080719]/95 sm:via-[#080719]/80 sm:to-[#080719]/10"

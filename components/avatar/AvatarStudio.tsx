@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { Check, ChevronDown, ChevronRight, Lock, Plus, RotateCcw, RotateCw, Search, Trash2, Undo2, X, ZoomIn, ZoomOut, ScrollText } from "lucide-react";
+import { Check, ChevronDown, ChevronRight, Lock, Plus, RotateCcw, RotateCw, Search, Trash2, Undo2, X, ZoomIn, ZoomOut } from "lucide-react";
 import AvatarCanvas from "@/components/avatar/AvatarCanvas";
 import ItemThumbnail from "@/components/avatar/ItemThumbnail";
 import styles from "@/components/avatar/avatar-studio.module.css";
@@ -22,9 +22,8 @@ import {
   type CatalogItem,
   type EquippedPiece,
   type LpcCatalog,
-  type LpcCredits,
 } from "@/lib/avatar/lpc-catalog";
-import { loadCatalog, loadCredits } from "@/lib/avatar/lpc-renderer";
+import { loadCatalog } from "@/lib/avatar/lpc-renderer";
 import { colorKeyOf, equippedColorKey } from "@/lib/avatar/market.mjs";
 import { bodyTypeUsable, formatCoins, generatedCharacter, generatedIndexOf, loadShop, lockedPieces, pieceOfferId, usableItems, type AvatarShop, type ShopCharacter } from "@/lib/avatar/avatar-shop";
 
@@ -210,10 +209,8 @@ export default function AvatarStudio() {
   const [selectedSlot, setSelectedSlot] = useState<string | null>("body");
   const [saveState, setSaveState] = useState<SaveState>({ kind: "idle" });
   const [notice, setNotice] = useState("");
-  const [creditsOpen, setCreditsOpen] = useState(false);
   // El borrador local solo se escribe después de leer el que ya existía.
   const [hydrated, setHydrated] = useState(false);
-  const [credits, setCredits] = useState<LpcCredits | null>(null);
   // Barra de pestañas estilo editor: "recientes", "avatares" o una categoría del catálogo.
   const [tab, setTab] = useState<string>("recientes");
   const [avatarSub, setAvatarSub] = useState<"comprados" | "creaciones">("creaciones");
@@ -333,10 +330,6 @@ export default function AvatarStudio() {
     const id = window.setTimeout(() => setSaveState({ kind: "idle" }), 2600);
     return () => window.clearTimeout(id);
   }, [saveState]);
-
-  useEffect(() => {
-    if (creditsOpen && !credits) loadCredits().then(setCredits).catch(() => setNotice("No se pudieron cargar los créditos."));
-  }, [creditsOpen, credits]);
 
   const category = catalog?.categories.find((c) => c.id === categoryId) ?? catalog?.categories[0];
   const activeGroup = category?.groups.find((g) => g.id === groupId) ?? category?.groups[0];
@@ -494,10 +487,6 @@ export default function AvatarStudio() {
   const selectedItem = selectedPiece ? catalog.items[selectedPiece.id] : undefined;
   const skinSet = catalog.paletteSets[catalog.items.body.ch?.[0]?.o ?? 0] ?? [];
   const eyeSet = catalog.paletteSets[catalog.items.heads_human_male?.ch?.find((c) => c.g === "eyes")?.o ?? 0] ?? [];
-  const equippedList = Object.entries(config.pieces)
-    .filter(([slot]) => slot !== "shadow")
-    .map(([slot, piece]) => ({ slot, piece, item: catalog.items[piece.id] }))
-    .filter((entry) => entry.item);
 
   const ownsAny = (id: string) => usable.has(id) || [...usable].some((key) => key.startsWith(`${id}~`));
   const tabCategory = catalog.categories.find((c) => c.id === tab);
@@ -638,14 +627,6 @@ export default function AvatarStudio() {
             </button>
           )}
 
-          <button
-            type="button"
-            className={styles.creditIconButton}
-            aria-label="Créditos de arte"
-            onClick={() => setCreditsOpen(true)}
-          >
-            <ScrollText size={16} aria-hidden="true" />
-          </button>
         </section>
 
         {/* ---------------------------------------------------- Inventario */}
@@ -870,14 +851,6 @@ export default function AvatarStudio() {
         </div>
       )}
 
-      {creditsOpen && (
-        <CreditsDialog
-          catalog={catalog}
-          credits={credits}
-          pieceIds={equippedList.map((e) => e.piece.id).concat(config.pieces.shadow ? ["shadow"] : [])}
-          onClose={() => setCreditsOpen(false)}
-        />
-      )}
     </main>
   );
 }
@@ -1056,54 +1029,3 @@ function PieceEditor({ catalog, config, slot, item, piece, skinSet, eyeSet, onCh
 }
 
 // ---------------------------------------------------------------------------
-// Créditos de las piezas equipadas (obligatorio por las licencias CC-BY / OGA-BY / GPL)
-// ---------------------------------------------------------------------------
-function CreditsDialog({ catalog, credits, pieceIds, onClose }: { catalog: LpcCatalog; credits: LpcCredits | null; pieceIds: string[]; onClose: () => void }) {
-  useEffect(() => {
-    const onKey = (event: KeyboardEvent) => { if (event.key === "Escape") onClose(); };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [onClose]);
-
-  return (
-    <div className="fixed inset-0 z-[80] grid place-items-center bg-[#050b09cc] p-4" role="dialog" aria-modal="true" aria-labelledby="avatar-credits-title" onClick={onClose}>
-      <div className={`${styles.frame} ${styles.scroll} max-h-[82vh] w-full max-w-2xl overflow-y-auto p-6`} onClick={(e) => e.stopPropagation()}>
-        <div className="flex items-start justify-between gap-4">
-          <h2 id="avatar-credits-title" className={`${styles.display} text-lg`}>Créditos de arte</h2>
-          <button type="button" className={styles.button} aria-label="Cerrar créditos" onClick={onClose} autoFocus>
-            <X size={16} aria-hidden="true" />
-          </button>
-        </div>
-        <p className="mt-2 text-sm text-[var(--sage)]">
-          Las piezas vienen del proyecto Universal LPC Spritesheet Character Generator. Cada una conserva la autoría y la licencia de sus artistas.
-        </p>
-        {!credits ? (
-          <p className="mt-6 text-sm text-[var(--sage)]">Cargando créditos…</p>
-        ) : (
-          <ul className="mt-6 space-y-5">
-            {[...new Set(pieceIds)].map((id) => (
-              <li key={id}>
-                <p className={`${styles.display} text-sm`}>{catalog.items[id]?.n ?? id}</p>
-                {(credits[id] ?? []).map((entry, index) => (
-                  <div key={index} className="mt-1 text-sm leading-relaxed text-[var(--sage)]">
-                    <p><span className="text-[var(--parchment)]">Autoría:</span> {entry.a.join(", ")}</p>
-                    <p><span className="text-[var(--parchment)]">Licencias:</span> {entry.l.join(", ")}</p>
-                    {entry.u[0] && (
-                      <p className="break-all">
-                        <a className="underline underline-offset-4 hover:text-[var(--parchment)]" href={entry.u[0]} target="_blank" rel="noopener noreferrer">{entry.u[0]}</a>
-                      </p>
-                    )}
-                  </div>
-                ))}
-              </li>
-            ))}
-          </ul>
-        )}
-        <p className="mt-6 text-sm text-[var(--sage)]">
-          Lista completa de artistas y licencias:{" "}
-          <a className="underline underline-offset-4 hover:text-[var(--parchment)]" href="/avatar-assets/lpc/CREDITS.csv" target="_blank" rel="noopener noreferrer">CREDITS.csv</a>
-        </p>
-      </div>
-    </div>
-  );
-}

@@ -245,6 +245,7 @@ export default function InsigniasPage() {
 
           </div>
         </header>
+      </div>
 
       {selectedBadge && (
         <BadgeDetails

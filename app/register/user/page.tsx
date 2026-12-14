@@ -322,8 +322,10 @@ export default function RegisterPage() {
 
       if (registerError) {
         console.error("[PeakScore] Registro rechazado por Auth.", {
+          errorName: registerError.name ?? "AuthApiError",
           errorCode: registerError.code ?? "UNKNOWN",
           status: registerError.status ?? "UNKNOWN",
+          message: registerError.message ?? "Auth no devolvió un mensaje de error.",
         });
 
         if (data.user && !data.session) {

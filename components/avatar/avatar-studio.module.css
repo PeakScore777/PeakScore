@@ -1439,3 +1439,34 @@
 .smallButton:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
 .editorDialog { width: min(460px, 100%); padding: 22px; border-radius: 14px; background: var(--navy-card); color: var(--app-text); box-shadow: 0 20px 60px #0006; }
 .editorPanel { margin-top: 24px; }
+
+/* Editor v2: escenario propio de PeakScore, pestañas sin raya, panel de colores con el diseño nuevo */
+.editorStage { background: radial-gradient(circle at 50% 15%, #b9a8ff 0%, #6c55e0 42%, #2b1f74 100%); }
+.editorTabs .scroll { scrollbar-width: none; }
+.editorTabs .scroll::-webkit-scrollbar { display: none; }
+.editorTab { border-bottom: 0; border-radius: 10px; margin: 6px 2px; padding: 10px 16px; }
+.editorTab[aria-selected="true"] { background: color-mix(in srgb, var(--ink-soft) 20%, transparent); }
+.suggest { margin-top: 28px; padding: 18px; border-radius: 14px; background: var(--navy-card); border: 1px solid var(--navy-line); }
+.suggest .edTile { text-decoration: none; }
+
+.editorPanel { --sage: var(--ink-soft); --parchment: var(--app-text); }
+.editorPanel .frame {
+  margin-top: 0; border: 1px solid var(--navy-line); border-radius: 14px; background: var(--navy-card);
+  box-shadow: none; color: var(--app-text);
+}
+.editorPanel .frame::before, .editorPanel .frame::after { display: none; }
+.editorPanel .display { font-family: inherit; font-weight: 700; letter-spacing: 0; color: var(--app-text); }
+.editorPanel h3.display { font-size: 14px; text-transform: none; color: var(--ink-soft); }
+.editorPanel .slotArt { border-radius: 10px; background: color-mix(in srgb, var(--ink-soft) 22%, var(--navy-card)); box-shadow: none; }
+.editorPanel .slot {
+  border-radius: 10px; background: var(--navy-card); box-shadow: inset 0 0 0 1px var(--navy-line); color: var(--app-text);
+}
+.editorPanel .slot[data-equipped="true"] { box-shadow: inset 0 0 0 2px #2f6bff; }
+.editorPanel .slotName { font-family: inherit; color: var(--app-text); }
+.editorPanel .swatch { border-radius: 8px; }
+.editorPanel .button {
+  height: 40px; border-radius: 8px; font-family: inherit; font-weight: 700; text-transform: none; letter-spacing: 0;
+  background: color-mix(in srgb, var(--ink-soft) 20%, var(--navy-card)); color: var(--app-text); box-shadow: none;
+}
+.editorPanel .button.primary { background: #2f6bff; color: #fff; }
+.editorPanel .button.danger { background: color-mix(in srgb, #d6453d 14%, var(--navy-card)); color: #d6453d; }

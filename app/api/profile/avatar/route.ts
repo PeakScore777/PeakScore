@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { isSameOriginMutation, readBodyWithinLimit } from "@/lib/security/request-guards";
-import { sanitizeAvatarConfig, type LpcCatalog } from "@/lib/avatar/lpc-catalog";
+import { isDressed, sanitizeAvatarConfig, type LpcCatalog } from "@/lib/avatar/lpc-catalog";
 import { lockedPieces, usableItems, type AvatarShop } from "@/lib/avatar/avatar-shop";
 import { isNotMigrated, readAvatarOwnership } from "@/lib/avatar/avatar-ownership";
 import catalogJson from "@/public/avatar-assets/lpc/catalog.json";
@@ -67,6 +67,7 @@ export async function PUT(request: Request) {
 
   const config = sanitizeAvatarConfig(catalog, (payload as { config?: unknown })?.config);
   if (!config) return fail("La configuración del avatar no es válida.", 400);
+  if (!isDressed(config)) return fail("Tu avatar necesita ropa en el torso y en las piernas.", 400);
 
   // Solo se guardan piezas gratuitas o compradas: la comprobación ocurre aquí, en el servidor.
   const ownership = await readAvatarOwnership(supabase, user.id);

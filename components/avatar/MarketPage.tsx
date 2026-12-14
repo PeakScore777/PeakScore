@@ -42,7 +42,7 @@ import {
   type ShopRarity,
 } from "@/lib/avatar/avatar-shop";
 
-const DRAFT_KEY = "peakscore.avatar.draft.v1";
+const TRYON_KEY = "peakscore.avatar.tryon.v1";
 const PAGE_SIZE = 30;
 const CATEGORIES = [
   { id: "personajes", label: "Personajes" },
@@ -369,6 +369,15 @@ export default function MarketPage() {
         setShop(loadedShop);
         setIndex(loadedIndex);
         setSelection(selectionFromUrl());
+        {
+          const params = new URLSearchParams(window.location.search);
+          const wanted = params.get("categoria");
+          if (wanted && CATEGORIES.some((c) => c.id === wanted)) {
+            setCategory(wanted as CategoryId);
+            const section = params.get("seccion");
+            if (section && loadedCatalog.categories.find((c) => c.id === wanted)?.groups.some((g) => g.id === section)) setGroupId(section);
+          }
+        }
         try {
           const res = await fetch("/api/profile/avatar", { cache: "no-store" });
           if (res.status === 401) { if (!cancelled) setSignedIn(false); return; }
@@ -457,7 +466,7 @@ export default function MarketPage() {
 
   const useInEditor = (config: AvatarConfig) => {
     try {
-      window.localStorage.setItem(DRAFT_KEY, JSON.stringify(config));
+      window.sessionStorage.setItem(TRYON_KEY, JSON.stringify(config));
     } catch {
       /* sin almacenamiento: se abre el editor normal */
     }

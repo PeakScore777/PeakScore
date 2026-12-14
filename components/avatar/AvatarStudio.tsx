@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { Check, ChevronDown, ChevronRight, Lock, Plus, RotateCcw, RotateCw, Search, Shuffle, Trash2, Undo2, X, ZoomIn, ZoomOut, ScrollText } from "lucide-react";
+import { Check, ChevronDown, ChevronRight, Lock, Plus, RotateCcw, RotateCw, Search, Trash2, Undo2, X, ZoomIn, ZoomOut, ScrollText } from "lucide-react";
 import AvatarCanvas from "@/components/avatar/AvatarCanvas";
 import ItemThumbnail from "@/components/avatar/ItemThumbnail";
 import styles from "@/components/avatar/avatar-studio.module.css";
@@ -11,7 +11,7 @@ import {
   ANIMATION_LABELS,
   BODY_TYPE_LABELS,
   DEFAULT_AVATAR,
-  REQUIRED_SLOTS,
+  canRemoveSlot,
   missingRequirements,
   requirementLabel,
   sanitizeAvatarConfig,
@@ -28,6 +28,8 @@ import { loadCatalog, loadCredits } from "@/lib/avatar/lpc-renderer";
 import { formatCoins, generatedCharacter, generatedIndexOf, loadShop, lockedPieces, pieceOfferId, usableItems, type AvatarShop, type ShopCharacter } from "@/lib/avatar/avatar-shop";
 
 const DRAFT_KEY = "peakscore.avatar.draft.v1";
+/** Lo que el Mercado manda a probar ("Abrir en el editor"); se usa una sola vez. */
+const TRYON_KEY = "peakscore.avatar.tryon.v1";
 const RECENT_KEY = "peakscore.avatar.recent.v1";
 const OUTFITS_KEY = "peakscore.avatar.outfits.v1";
 
@@ -79,9 +81,6 @@ function sameConfig(a: AvatarConfig | null, b: AvatarConfig | null) {
   return JSON.stringify(a) === JSON.stringify(b);
 }
 
-function pick<T>(list: T[]): T {
-  return list[Math.floor(Math.random() * list.length)];
-}
 
 /** Conserva los colores de la pieza anterior de la ranura cuando son compatibles. */
 function carryColors(catalog: LpcCatalog, item: CatalogItem, previous?: EquippedPiece) {
@@ -122,7 +121,6 @@ export default function AvatarStudio() {
   const [tab, setTab] = useState<string>("recientes");
   const [avatarSub, setAvatarSub] = useState<"comprados" | "creaciones">("creaciones");
   const [menuOpen, setMenuOpen] = useState(false);
-  const [onlyMine, setOnlyMine] = useState(false);
   const [recents, setRecents] = useState<string[]>([]);
   const [outfits, setOutfits] = useState<Outfit[]>([]);
   const [ownedOffers, setOwnedOffers] = useState<string[]>([]);
@@ -140,12 +138,14 @@ export default function AvatarStudio() {
 
         let initial: AvatarConfig | null = null;
         let remote: AvatarConfig | null = null;
+        let ownedNow: string[] = [];
         try {
           const res = await fetch("/api/profile/avatar", { cache: "no-store" });
           if (res.ok) {
             const body = (await res.json()) as { config: unknown; storage?: string; ownedItems?: string[]; coins?: number; shopReady?: boolean };
             if (body.storage === "unavailable") setStorageReady(false);
             setOwnedItems(body.ownedItems ?? []);
+            ownedNow = body.ownedItems ?? [];
             setOwnedOffers((body as { ownedOffers?: string[] }).ownedOffers ?? []);
             setCoins(Number(body.coins ?? 0));
             setShopReady(Boolean(body.shopReady));
@@ -156,8 +156,22 @@ export default function AvatarStudio() {
         } catch {
           setStorageReady(false);
         }
+        // Prueba que llega del Mercado (se usa una vez); si no, el borrador solo
+        // si todo lo que lleva ya es del estudiante; si no, lo guardado o el kit inicial.
+        let tryOn: unknown = null;
+        try {
+          const raw = window.sessionStorage.getItem(TRYON_KEY);
+          window.sessionStorage.removeItem(TRYON_KEY);
+          tryOn = raw ? JSON.parse(raw) : null;
+        } catch {
+          tryOn = null;
+        }
+        const usableNow = usableItems(loadedShop, ownedNow);
+        const fromMarket = sanitizeAvatarConfig(loaded, tryOn);
         const draft = sanitizeAvatarConfig(loaded, readDraft());
-        initial = draft ?? remote ?? sanitizeAvatarConfig(loaded, DEFAULT_AVATAR);
+        const cleanDraft = draft && lockedPieces(draft, usableNow, loaded).length === 0 ? draft : null;
+        const starter = sanitizeAvatarConfig(loaded, loadedShop.starter) ?? sanitizeAvatarConfig(loaded, DEFAULT_AVATAR);
+        initial = fromMarket ?? cleanDraft ?? remote ?? starter;
         if (cancelled || !initial) return;
         setConfig(initial);
         setRecents(readList<string>(RECENT_KEY).filter((id) => typeof id === "string" && loaded.items[id]));
@@ -269,14 +283,17 @@ export default function AvatarStudio() {
   }, [catalog, config]);
 
   const removeSlot = useCallback((slot: string) => {
-    if ((REQUIRED_SLOTS as readonly string[]).includes(slot)) return;
+    if (!canRemoveSlot(config, slot)) {
+      setNotice("Tu avatar siempre lleva ropa: cambia esta pieza por otra en vez de quitarla.");
+      return;
+    }
     setConfig((current) => {
       const pieces = { ...current.pieces };
       delete pieces[slot];
       return { ...current, pieces };
     });
     setSelectedSlot(null);
-  }, []);
+  }, [config]);
 
   const updatePiece = useCallback((slot: string, patch: Partial<EquippedPiece>) => {
     setConfig((current) => {
@@ -298,51 +315,6 @@ export default function AvatarStudio() {
     if (!next) return;
     setConfig(next);
     if (removed.length) setNotice(`Sin versión para esta complexión: ${removed.join(", ")}. Se quitaron del personaje.`);
-  };
-
-  const randomize = () => {
-    if (!catalog) return;
-    const byGroup = (groupKey: string) =>
-      Object.entries(catalog.items)
-        .filter(([id, item]) => item.g === groupKey && item.b.includes(config.bodyType) && !item.rq && usable.has(id))
-        .map(([id]) => id);
-    const randomPiece = (id: string): EquippedPiece => {
-      const item = catalog.items[id];
-      const piece: EquippedPiece = { id };
-      if (item.v) piece.variant = pick(item.v).id;
-      const colors: Record<string, string> = {};
-      for (const channel of item.ch ?? []) if (!channel.g) colors[channel.k] = pick(catalog.paletteSets[channel.o]);
-      if (Object.keys(colors).length) piece.colors = colors;
-      return piece;
-    };
-    const pieces: Record<string, EquippedPiece> = {
-      shadow: { id: "shadow" },
-      body: { id: "body" },
-      head: config.pieces.head ?? DEFAULT_AVATAR.pieces.head,
-      expression: { id: "face_neutral" },
-    };
-    for (const slot of ["hair", "clothes", "legs", "belt"]) {
-      if (config.pieces[slot] && usable.has(config.pieces[slot].id)) pieces[slot] = config.pieces[slot];
-    }
-    const add = (groupKey: string, chance = 1) => {
-      const options = byGroup(groupKey);
-      if (!options.length || Math.random() > chance) return;
-      const piece = randomPiece(pick(options));
-      pieces[catalog.items[piece.id].t] = piece;
-    };
-    add(pick(["corto", "largo", "recogido", "afro"]));
-    add(pick(["camisas", "camisas", "abrigos", "vestidos"]));
-    add(pick(["pantalones", "pantalones", "faldas"]));
-    add("calzado");
-    add("cintura", 0.4);
-    add(pick(["sombreros", "cascos", "tocados"]), 0.45);
-    add("alas", 0.3);
-    add("capas", 0.25);
-    add(pick(["escudos", "espadas", "magia"]), 0.35);
-    const skinOptions = catalog.paletteSets[catalog.items.body.ch?.[0]?.o ?? 0] ?? [config.skin];
-    // Tonos de piel naturales (los primeros de la paleta); los de fantasía se eligen a mano.
-    const next = sanitizeAvatarConfig(catalog, { ...config, skin: pick(skinOptions.slice(0, 7)), pieces });
-    if (next) setConfig(next);
   };
 
   const save = async () => {
@@ -407,7 +379,13 @@ export default function AvatarStudio() {
   if (query.trim()) gridItems = visibleItems;
   else if (tab === "recientes") gridItems = recents.filter((id) => catalog.items[id]?.b.includes(config.bodyType));
   else if (tabCategory) gridItems = (tabGroup ? [tabGroup] : tabCategory.groups).flatMap((g) => g.items).filter((id) => catalog.items[id].b.includes(config.bodyType));
-  if (onlyMine) gridItems = gridItems.filter(ownsAny);
+  // El inventario solo muestra lo que es del estudiante; lo demás aparece en Sugerencias.
+  gridItems = gridItems.filter(ownsAny);
+  const suggestionSource = tabCategory ? (tabGroup ? [tabGroup] : tabCategory.groups) : catalog.categories.filter((c) => c.id !== "cuerpo").flatMap((c) => c.groups);
+  const suggestions = shop
+    ? suggestionSource.flatMap((g) => g.items).filter((id) => !ownsAny(id) && shop.piecePrices[id] !== undefined && catalog.items[id].b.includes(config.bodyType) && !catalog.items[id].nd).slice(0, 18)
+    : [];
+  const seeAllHref = tabCategory ? `/mercado?categoria=${tabCategory.id}${tabGroup ? `&seccion=${tabGroup.id}` : ""}` : "/mercado";
   const ownedCharacters: ShopCharacter[] = shop
     ? ownedOffers.flatMap((offerId) => {
       const index = generatedIndexOf(offerId);
@@ -500,16 +478,13 @@ export default function AvatarStudio() {
             <span>Tipo de cuerpo</span>
             <span className={styles.pill}>
               <select value={config.bodyType} onChange={(e) => changeBodyType(e.target.value as BodyType)}>
-                {catalog.bodyTypes.map((bt) => <option key={bt} value={bt}>{BODY_TYPE_LABELS[bt]}</option>)}
+                {catalog.bodyTypes.filter((bt) => bt === "male" || bt === "female" || bt === config.bodyType).map((bt) => <option key={bt} value={bt}>{bt === "male" ? "Hombre" : bt === "female" ? "Mujer" : BODY_TYPE_LABELS[bt]}</option>)}
               </select>
               <ChevronDown size={16} aria-hidden="true" />
             </span>
           </label>
 
-          <div className="mt-5 grid grid-cols-2 gap-3">
-            <button type="button" className={styles.secondaryButton} style={{ minHeight: 46, fontSize: 15 }} onClick={randomize}>
-              <Shuffle size={16} aria-hidden="true" /> Al azar
-            </button>
+          <div className="mt-5 grid gap-3">
             <button type="button" className={styles.buyButton} style={{ minHeight: 46, fontSize: 15 }} onClick={save}
               disabled={saveState.kind === "saving" || trying.length > 0 || (!dirty && saveState.kind !== "error")}>
               {saveState.kind === "saving" ? "Guardando…" : saveState.kind === "saved" ? "Guardado" : "Guardar avatar"}
@@ -569,11 +544,6 @@ export default function AvatarStudio() {
                 <Plus size={15} aria-hidden="true" /> Crear un nuevo personaje
               </button>
             )}
-            {tab !== "avatares" && (
-              <label className="flex items-center gap-2 text-sm">
-                <input type="checkbox" checked={onlyMine} onChange={(e) => setOnlyMine(e.target.checked)} /> Solo lo mío
-              </label>
-            )}
             <label className="relative flex w-full items-center sm:w-[240px]">
               <span className="sr-only">Buscar piezas</span>
               <Search size={16} className="pointer-events-none absolute left-3 text-[var(--ink-soft)]" aria-hidden="true" />
@@ -616,9 +586,8 @@ export default function AvatarStudio() {
             )
           ) : gridItems.length === 0 ? (
             <p className="py-14 text-center text-[var(--ink-soft)]">
-              {tab === "recientes" && !query ? "Aquí aparecen las piezas que te vayas poniendo. Empieza por Cabello, Ropa o Accesorios."
-                : onlyMine ? "No tienes piezas de esta sección todavía. Quita «Solo lo mío» para probarte las del Mercado."
-                  : `Nada para la complexión ${BODY_TYPE_LABELS[config.bodyType].toLowerCase()} aquí. Prueba otra sección o búsqueda.`}
+              {tab === "recientes" && !query ? "Aquí aparecen las piezas que te vayas poniendo."
+                : query ? "No tienes ninguna pieza con ese nombre." : "Todavía no tienes nada en esta sección. Mira las sugerencias de abajo."}
             </p>
           ) : (
             <ul className={`${styles.scroll} mt-4 grid max-h-[min(70vh,760px)] grid-cols-[repeat(auto-fill,minmax(132px,1fr))] gap-x-4 gap-y-6 overflow-y-auto pr-1`}>
@@ -633,7 +602,7 @@ export default function AvatarStudio() {
                   <li key={id}>
                     <button type="button" className={styles.edTile} data-equipped={equipped} data-locked={missing.length > 0} aria-pressed={equipped}
                       title={missing.length ? `Se pone sobre ${missing.map(requirementLabel).join(" y ")}` : item.n}
-                      onClick={() => (equipped ? (REQUIRED_SLOTS as readonly string[]).includes(item.t) ? setSelectedSlot(item.t) : removeSlot(item.t) : equip(id))}>
+                      onClick={() => (equipped ? canRemoveSlot(config, item.t) ? removeSlot(item.t) : setSelectedSlot(item.t) : equip(id))}>
                       <span className={styles.edArt}>
                         <ItemThumbnail catalog={catalog} config={config} itemId={id} variant={piece?.variant} colors={piece?.colors} size={96} />
                         {equipped && <span className={styles.edCheck} aria-hidden="true"><Check size={14} strokeWidth={3} /></span>}
@@ -648,6 +617,29 @@ export default function AvatarStudio() {
                 );
               })}
             </ul>
+          )}
+
+          {tab !== "avatares" && suggestions.length > 0 && (
+            <section className={styles.suggest} aria-labelledby="avatar-suggestions">
+              <div className="flex items-center justify-between gap-3">
+                <h2 id="avatar-suggestions" className="text-xl font-bold">Sugerencias para ti</h2>
+                <Link href={seeAllHref} className={styles.smallButton}>Ver todo</Link>
+              </div>
+              <ul className={`${styles.scroll} mt-4 grid auto-cols-[150px] grid-flow-col gap-4 overflow-x-auto pb-2`}>
+                {suggestions.map((id) => (
+                  <li key={id}>
+                    <Link href={`/mercado?pieza=${encodeURIComponent(id)}`} className={styles.edTile}>
+                      <span className={styles.edArt}><ItemThumbnail catalog={catalog} config={config} itemId={id} size={96} /></span>
+                      <span className={styles.edName}>{catalog.items[id].n}</span>
+                      <span className="inline-flex items-center gap-1.5 text-[15px] font-semibold">
+                        <Image src="/images/currency/peakcoin.webp" alt="" width={16} height={16} unoptimized style={{ imageRendering: "pixelated" }} />
+                        {formatCoins(shop?.piecePrices[id] ?? 0)}
+                      </span>
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </section>
           )}
 
           {selectedItem && selectedPiece && selectedSlot && tab !== "avatares" && (
@@ -665,6 +657,7 @@ export default function AvatarStudio() {
                 onSkin={(skin) => setConfig((c) => ({ ...c, skin }))}
                 onEyes={(eyes) => setConfig((c) => ({ ...c, eyes }))}
                 onRemove={() => removeSlot(selectedSlot)}
+                removable={canRemoveSlot(config, selectedSlot)}
                 owned={usable.has(selectedPiece.id)}
                 price={shop?.piecePrices[selectedPiece.id]}
                 coins={coins}
@@ -722,6 +715,7 @@ type PieceEditorProps = {
   onSkin: (paletteId: string) => void;
   onEyes: (paletteId: string) => void;
   onRemove: () => void;
+  removable: boolean;
   owned: boolean;
   price?: number;
   coins: number;
@@ -758,10 +752,10 @@ function PaletteGrid({ catalog, options, value, onPick, label }: { catalog: LpcC
   );
 }
 
-function PieceEditor({ catalog, config, slot, item, piece, skinSet, eyeSet, onChange, onSkin, onEyes, onRemove, owned, price, coins, shopReady, buying, onBuy, inCharacters }: PieceEditorProps) {
+function PieceEditor({ catalog, config, slot, item, piece, skinSet, eyeSet, onChange, onSkin, onEyes, onRemove, removable, owned, price, coins, shopReady, buying, onBuy, inCharacters }: PieceEditorProps) {
   // El editor se monta con key={pieza}: al cambiar de pieza se reinicia la confirmación.
   const [confirming, setConfirming] = useState(false);
-  const required = (REQUIRED_SLOTS as readonly string[]).includes(slot);
+
   const ownChannels = (item.ch ?? []).filter((ch) => !ch.g);
   const usesSkin = (item.ch ?? []).some((ch) => ch.g === "skin");
   const usesEyes = (item.ch ?? []).some((ch) => ch.g === "eyes");
@@ -791,7 +785,7 @@ function PieceEditor({ catalog, config, slot, item, piece, skinSet, eyeSet, onCh
             {buying ? "Comprando…" : confirming ? `Confirmar: ${formatCoins(price)}` : `Comprar por ${formatCoins(price)}`}
           </button>
         )}
-        {!required && (
+        {removable && (
           <button type="button" className={`${styles.button} ${styles.danger}`} onClick={onRemove}>
             <X size={16} aria-hidden="true" /> Quitar pieza
           </button>

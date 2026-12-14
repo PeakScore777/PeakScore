@@ -132,6 +132,28 @@ export const DEFAULT_AVATAR: AvatarConfig = {
 /** Ranuras que siempre deben existir para que el personaje no quede incompleto. */
 export const REQUIRED_SLOTS = ["body", "head"] as const;
 
+/** Ranuras que visten el torso y las piernas: el avatar siempre lleva ropa. */
+export const TORSO_SLOTS = ["clothes", "armour", "dress", "jacket", "chainmail"] as const;
+export const LEG_SLOTS = ["legs", "dress"] as const;
+
+/** Cuerpos que no son de piel (esqueleto, zombi): no necesitan ropa para no verse desnudos. */
+const BARE_BODIES = new Set(["body_skeleton", "body_zombie"]);
+
+/** ¿Lleva algo en el torso y en las piernas? */
+export function isDressed(config: AvatarConfig) {
+  if (BARE_BODIES.has(config.pieces.body?.id ?? "")) return true;
+  const has = (slots: readonly string[]) => slots.some((slot) => Boolean(config.pieces[slot]));
+  return has(TORSO_SLOTS) && has(LEG_SLOTS);
+}
+
+/** Se puede quitar esta ranura sin dejar al avatar desnudo ni sin cuerpo/cabeza. */
+export function canRemoveSlot(config: AvatarConfig, slot: string) {
+  if ((REQUIRED_SLOTS as readonly string[]).includes(slot)) return false;
+  const pieces = { ...config.pieces };
+  delete pieces[slot];
+  return isDressed({ ...config, pieces });
+}
+
 export function layerPath(layer: CatalogLayer, bodyType: BodyType): string | null {
   if (typeof layer.p === "string") return layer.p;
   return layer.p[bodyType] ?? null;

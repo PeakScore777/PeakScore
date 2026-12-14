@@ -1636,8 +1636,7 @@
   .bodyTypeTrigger svg,
   .bodyTypeMenu,
   .bodyTypeOption,
-  .bodyTypeOptionSelected,
-  .creditIconButton {
+  .bodyTypeOptionSelected {
     animation: none !important;
     transition: none !important;
   }

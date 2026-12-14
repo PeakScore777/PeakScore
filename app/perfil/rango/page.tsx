@@ -623,7 +623,10 @@ export default function RangoPage() {
         {/* INFORMACIÓN DEL RANGO */}
         <div className="relative z-20 w-full max-w-[720px] translate-y-[100px] px-4 pb-6 pt-5 sm:px-7 sm:pb-8 sm:pt-8 lg:max-w-[62%] lg:px-9 lg:py-9">
           <div className="flex flex-col items-start gap-1">
-            <h1 className="max-w-xl font-sans text-3xl font-black leading-none tracking-[-0.045em] text-white sm:text-4xl md:text-5xl">
+            <h1
+              className="max-w-xl text-4xl leading-none tracking-[0.015em] text-white sm:text-5xl md:text-6xl"
+              style={{ fontFamily: "var(--font-name-medieval)" }}
+            >
               {rank.name}
             </h1>
           </div>
@@ -667,7 +670,10 @@ export default function RangoPage() {
 
               {nextRank ? (
                 <>
-                  <span className="font-sans text-[10px] font-black uppercase tracking-[0.24em] text-white/45 sm:text-xs">
+                  <span
+                    className="text-sm uppercase tracking-[0.12em] text-white/55 sm:text-base"
+                    style={{ fontFamily: "var(--font-name-medieval)" }}
+                  >
                     NEXT
                   </span>
                   <div className="flex h-[100px] w-[100px] shrink-0 items-center justify-center sm:h-[120px] sm:w-[120px]">
@@ -751,7 +757,10 @@ export default function RangoPage() {
                 <span aria-hidden="true" className="rank-card-sheen" />
 
                 {isCurrent && (
-                  <span className={`absolute left-3 top-3 z-20 text-[8px] font-bold uppercase tracking-wider ${theme === "dark" ? "text-emerald-200/80" : "text-emerald-800"}`}>
+                  <span
+                    className={`absolute left-3 top-3 z-20 text-[10px] uppercase tracking-[0.08em] ${theme === "dark" ? "text-emerald-200/85" : "text-emerald-800"}`}
+                    style={{ fontFamily: "var(--font-name-medieval)" }}
+                  >
                     Actual
                   </span>
                 )}

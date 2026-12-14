@@ -5,7 +5,7 @@ import {
   Archivo, Audiowide, Barlow_Condensed, Black_Ops_One, Bodoni_Moda, DM_Sans,
   Cherry_Bomb_One, Chicle, Creepster, Dancing_Script, DM_Serif_Display,
   IBM_Plex_Mono, MuseoModerno, New_Rocker, Orbitron, Permanent_Marker, Pixelify_Sans,
-  Cinzel, Oxanium, Playpen_Sans, Racing_Sans_One, Righteous, Russo_One, Space_Grotesk, Teko, UnifrakturMaguntia, Zilla_Slab,
+  Alfa_Slab_One, Cinzel, Oxanium, Playpen_Sans, Racing_Sans_One, Righteous, Russo_One, Space_Grotesk, Teko, UnifrakturMaguntia, Zilla_Slab,
 } from "next/font/google";
 
 import GlobalNavbar from "@/components/layout/GlobalNavbar";
@@ -39,6 +39,7 @@ const nameFont_sakura = Cherry_Bomb_One({ weight: "400", subsets: ["latin"], dis
 const nameFont_jellybean = Chicle({ weight: "400", subsets: ["latin"], display: "swap", variable: "--font-name-jellybean", preload: false });
 const nameFont_modern = MuseoModerno({ weight: "400", subsets: ["latin"], display: "swap", variable: "--font-name-modern", preload: false });
 const nameFont_medieval = UnifrakturMaguntia({ weight: "400", subsets: ["latin"], display: "swap", variable: "--font-name-medieval", preload: false });
+const nameFont_premium = Alfa_Slab_One({ weight: "400", subsets: ["latin"], display: "swap", variable: "--font-name-premium", preload: false });
 const nameFont_pixel = Pixelify_Sans({ weight: "400", subsets: ["latin"], display: "swap", variable: "--font-name-pixel", preload: false });
 const nameFont_vampyre = Creepster({ weight: "400", subsets: ["latin"], display: "swap", variable: "--font-name-vampyre", preload: false });
 const nameFont_monkey = Playpen_Sans({ weight: "400", subsets: ["latin"], display: "swap", variable: "--font-name-monkey", preload: false });
@@ -99,7 +100,7 @@ export default function RootLayout({
           <meta name="peakscore-livekit-url" content={process.env.LIVEKIT_URL} />
         )}
       </head>
-      <body className={`${pixelFont.variable} ${silkscreenFont.variable} ${handwritingFont.variable} ${boardHandFont.variable} ${nameFont_classic.variable} ${nameFont_tempo.variable} ${nameFont_sakura.variable} ${nameFont_jellybean.variable} ${nameFont_modern.variable} ${nameFont_medieval.variable} ${nameFont_pixel.variable} ${nameFont_vampyre.variable} ${nameFont_monkey.variable} ${nameFont_mainframe.variable} ${nameFont_headbang.variable} ${nameFont_display.variable} ${nameFont_editorial.variable} ${nameFont_elegant.variable} ${nameFont_geometric.variable} ${nameFont_retro.variable} ${nameFont_handwritten.variable} ${nameFont_signature.variable} ${nameFont_techno.variable} ${nameFont_rounded.variable} ${nameFont_stencil.variable} ${nameFont_discordDisplay.variable} ${nameFont_creatorSans.variable} ${nameFont_streamMono.variable} ${nameFont_streetBlock.variable} ${nameFont_actionCondensed.variable} ${nameFont_cyberRacer.variable} ${nameFont_epicRpg.variable}`}>
+      <body className={`${pixelFont.variable} ${silkscreenFont.variable} ${handwritingFont.variable} ${boardHandFont.variable} ${nameFont_classic.variable} ${nameFont_tempo.variable} ${nameFont_sakura.variable} ${nameFont_jellybean.variable} ${nameFont_modern.variable} ${nameFont_medieval.variable} ${nameFont_premium.variable} ${nameFont_pixel.variable} ${nameFont_vampyre.variable} ${nameFont_monkey.variable} ${nameFont_mainframe.variable} ${nameFont_headbang.variable} ${nameFont_display.variable} ${nameFont_editorial.variable} ${nameFont_elegant.variable} ${nameFont_geometric.variable} ${nameFont_retro.variable} ${nameFont_handwritten.variable} ${nameFont_signature.variable} ${nameFont_techno.variable} ${nameFont_rounded.variable} ${nameFont_stencil.variable} ${nameFont_discordDisplay.variable} ${nameFont_creatorSans.variable} ${nameFont_streamMono.variable} ${nameFont_streetBlock.variable} ${nameFont_actionCondensed.variable} ${nameFont_cyberRacer.variable} ${nameFont_epicRpg.variable}`}>
         <FontResumeRecovery />
         <GlobalNavbar />
         {children}

@@ -2,7 +2,7 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Check, ChevronLeft, ChevronRight, Lock, Sparkles, Star } from "lucide-react";
 import AvatarCanvas from "@/components/avatar/AvatarCanvas";
 import ItemThumbnail from "@/components/avatar/ItemThumbnail";
@@ -38,14 +38,15 @@ type Status = {
 const LEVELS = battlePass.levels as Level[];
 const MISSIONS = battlePass.missions as Mission[];
 const SEASON = battlePass.season;
-const HERO_BACKGROUNDS = [
-  "/images/battle-pass/el-dorado-lagoon.webp",
-  "/images/battle-pass/el-dorado-temple.webp",
-  "/images/battle-pass/el-dorado-expedition.webp",
-  "/images/battle-pass/el-dorado-sunset.webp",
-  "/images/battle-pass/el-dorado-storm.webp",
-] as const;
 const PER_PAGE = 10;
+/** Un fondo por página: al pasar de página la escena cambia (como en el video de gamecode). */
+const SCENES = [
+  { src: "/images/battle-pass/el-dorado-selva.webp", name: "La selva" },
+  { src: "/images/battle-pass/el-dorado-rio.webp", name: "El río dorado" },
+  { src: "/images/battle-pass/el-dorado-ruinas.webp", name: "Las ruinas" },
+  { src: "/images/battle-pass/el-dorado-laguna.webp", name: "La laguna sagrada" },
+  { src: "/images/battle-pass/el-dorado-camara.webp", name: "La cámara del oro" },
+];
 const LAST = LEVELS[LEVELS.length - 1];
 const STAR_SOURCES = [
   { label: "Simulacro corto (5 a 10 preguntas)", xp: "25 a 40 XP" },
@@ -103,6 +104,10 @@ export default function BattlePassPage() {
   const [status, setStatus] = useState<Status>({ signedIn: true, ready: false, stars: 0, premium: false, claims: [] });
   const [view, setView] = useState<"rewards" | "stars" | "missions">("rewards");
   const [page, setPage] = useState(0);
+  const [veil, setVeil] = useState(false);
+  const [tilesOut, setTilesOut] = useState(false);
+  const [anim, setAnim] = useState(0);
+  const timers = useRef<number[]>([]);
   const [selected, setSelected] = useState<{ level: number; track: Track }>({ level: 1, track: "free" });
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<{ tone: "ok" | "error"; text: string } | null>(null);
@@ -141,16 +146,27 @@ export default function BattlePassPage() {
     return () => { cancelled = true; window.clearInterval(id); };
   }, []);
 
+  useEffect(() => () => timers.current.forEach((t) => window.clearTimeout(t)), []);
+
   useEffect(() => {
     if (!message) return;
     const id = window.setTimeout(() => setMessage(null), 4500);
     return () => window.clearTimeout(id);
   }, [message]);
 
+  /** Oscurece la escena, cambia el fondo y los premios entran desde abajo. */
+  const goToPage = (next: number) => {
+    if (next === page || next < 0 || next >= Math.ceil(LEVELS.length / PER_PAGE)) return;
+    timers.current.forEach((t) => window.clearTimeout(t));
+    timers.current = [];
+    setVeil(true);
+    setTilesOut(true);
+    timers.current.push(window.setTimeout(() => { setPage(next); setTilesOut(false); setAnim((a) => a + 1); }, 260));
+    timers.current.push(window.setTimeout(() => setVeil(false), 430));
+  };
+
   const claimed = (lv: number, track: Track) => status.claims.some((c) => c.level === lv && c.track === track);
   const reached = (l: Level) => status.stars >= l.stars;
-  const current = LEVELS.filter(reached).length;
-  const nextLevel = LEVELS.find((l) => !reached(l));
   const level = LEVELS[selected.level - 1];
   const reward = level[selected.track];
   const left = timeLeft(now, SEASON.endsAt);
@@ -197,13 +213,15 @@ export default function BattlePassPage() {
   else if (previousPending) action = `Reclama antes el nivel ${selected.level - 1}`;
   else action = busy ? "Reclamando…" : "Reclamar";
   const canClaim = status.signedIn && status.ready && !isClaimed && !locked && !needsPremium && !previousPending && !busy;
-  const starsToNext = nextLevel ? nextLevel.stars - status.stars : 0;
 
   return (
     <main className={styles.page}>
       <section className={styles.hero} aria-label="Pase Estelar">
-        <Image src={HERO_BACKGROUNDS[page % HERO_BACKGROUNDS.length]} alt="" fill priority sizes="100vw" className={styles.heroBg} />
+        {SCENES.map((scene, i) => (
+          <Image key={scene.src} src={scene.src} alt="" fill priority={i === 0} sizes="100vw" className={styles.heroBg} style={{ opacity: i === page % SCENES.length ? 1 : 0 }} />
+        ))}
         <div className={styles.heroShade} aria-hidden="true" />
+        <div className={styles.veil} data-on={veil} aria-hidden="true" />
 
         <nav className={styles.tabs} role="tablist" aria-label="Secciones del pase">
           <button type="button" role="tab" aria-selected={view === "rewards"} className={styles.tab} onClick={() => setView("rewards")}>Premios</button>
@@ -242,14 +260,8 @@ export default function BattlePassPage() {
 
         <aside className={styles.heroRight}>
           <div className={styles.starPanel}>
-            <span className={styles.starBig}><Star size={26} fill="currentColor" aria-hidden="true" /> {formatCoins(status.stars)}</span>
-            <span className={styles.starHint}>
-              {nextLevel ? <>Necesitas <b>{starsToNext}</b> para el nivel {nextLevel.level}</> : "Pase completado"}
-            </span>
-            <div className={styles.progress} role="progressbar" aria-valuemin={0} aria-valuemax={LEVELS.length} aria-valuenow={current} aria-label="Niveles alcanzados">
-              <span style={{ width: `${(current / LEVELS.length) * 100}%` }} />
-            </div>
-            <span className={styles.starHint}>Nivel {current} de {LEVELS.length}</span>
+            <Star size={22} fill="currentColor" aria-hidden="true" />
+            <span>{formatCoins(status.stars)}</span>
           </div>
 
           {!status.premium && (
@@ -276,9 +288,9 @@ export default function BattlePassPage() {
               <span>Gratis</span>
               <span data-track="premium">Premium</span>
             </div>
-            <ol className={styles.track}>
-              {shown.map((l) => (
-                <li key={l.level} className={styles.column} data-reached={reached(l)}>
+            <ol className={styles.track} data-out={tilesOut} key={anim}>
+              {shown.map((l, i) => (
+                <li key={l.level} className={styles.column} data-reached={reached(l)} style={{ "--i": i } as React.CSSProperties}>
                   {(["free", "premium"] as Track[]).map((track, i) => {
                     const r = l[track];
                     const done = claimed(l.level, track);
@@ -301,13 +313,13 @@ export default function BattlePassPage() {
             </ol>
           </div>
           <nav className="mt-5 flex items-center justify-center gap-4" aria-label="Páginas del pase">
-            <button type="button" className={styles.pager} disabled={page === 0} onClick={() => setPage((p) => p - 1)}><ChevronLeft size={16} aria-hidden="true" /> Anterior</button>
+            <button type="button" className={styles.pager} disabled={page === 0} onClick={() => goToPage(page - 1)}><ChevronLeft size={16} aria-hidden="true" /> Anterior</button>
             <span className="flex gap-1.5">
               {Array.from({ length: pages }, (_, i) => (
-                <button key={i} type="button" className={styles.dot} data-active={i === page} aria-label={`Niveles ${i * PER_PAGE + 1} a ${Math.min(LEVELS.length, (i + 1) * PER_PAGE)}`} onClick={() => setPage(i)} />
+                <button key={i} type="button" className={styles.dot} data-active={i === page} aria-label={`Niveles ${i * PER_PAGE + 1} a ${Math.min(LEVELS.length, (i + 1) * PER_PAGE)}`} onClick={() => goToPage(i)} />
               ))}
             </span>
-            <button type="button" className={styles.pager} disabled={page === pages - 1} onClick={() => setPage((p) => p + 1)}>Siguiente <ChevronRight size={16} aria-hidden="true" /></button>
+            <button type="button" className={styles.pager} disabled={page === pages - 1} onClick={() => goToPage(page + 1)}>Siguiente <ChevronRight size={16} aria-hidden="true" /></button>
           </nav>
         </section>
       )}

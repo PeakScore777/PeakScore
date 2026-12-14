@@ -37,10 +37,11 @@ const catalog = JSON.parse(fs.readFileSync(path.join(ROOT, "public/avatar-assets
 const { items } = catalog;
 const errors = [];
 
-const FEATURED_FAMILY = { caballero: "Guerreros", vikingo: "Guerreros", legionario: "Guerreros", samurai: "Guerreros", orco: "Guerreros", minotauro: "Guerreros",
+const FEATURED_FAMILY = { "cacique-dorado": "El Dorado", "guerrero-jaguar": "El Dorado", "chamana-laguna": "El Dorado", "guardiana-niebla": "El Dorado", "serpiente-templo": "El Dorado", "explorador-ruinas": "El Dorado",
+  caballero: "Guerreros", vikingo: "Guerreros", legionario: "Guerreros", samurai: "Guerreros", orco: "Guerreros", minotauro: "Guerreros",
   pirata: "Aventureros", arquera: "Aventureros", minero: "Oficios", archimago: "Magia", hechicera: "Magia", hada: "Fantasía", draconido: "Fantasía", visitante: "Fantasía",
   zombi: "Temporada", esqueleto: "Temporada", vampiro: "Temporada", licantropo: "Temporada", calabaza: "Temporada", "papa-noel": "Temporada" };
-const FEATURED_RACE = { orco: "Orcos", zombi: "No muertos", esqueleto: "No muertos", vampiro: "No muertos", licantropo: "Licántropos", minotauro: "Minotauros",
+const FEATURED_RACE = { "serpiente-templo": "Reptilianos", orco: "Orcos", zombi: "No muertos", esqueleto: "No muertos", vampiro: "No muertos", licantropo: "Licántropos", minotauro: "Minotauros",
   draconido: "Dracónidos", visitante: "Alienígenas", calabaza: "Monstruos", hada: "Humanos" };
 
 for (const id of FREE_ITEMS) if (!items[id]) errors.push(`Pieza gratuita inexistente: ${id}`);

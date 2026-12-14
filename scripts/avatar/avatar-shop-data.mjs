@@ -59,6 +59,81 @@ export const GROUP_PRICES = {
 /** Personajes armados. `v` elige la primera variante que contiene esa palabra. */
 export const CHARACTERS = [
   {
+    id: "cacique-dorado",
+    name: "Cacique de El Dorado",
+    tagline: "Cubierto de oro para entrar a la laguna sagrada.",
+    bodyType: "male",
+    skin: "body.ulpc.bronze",
+    pieces: [
+      ["heads_human_male"], ["hair_long", { color_1: "hair.ulpc.black" }], ["hat_formal_crown", null, null, "crown_gold"],
+      ["torso_clothes_sleeveless2", { color_1: "cloth.ulpc.yellow" }], ["neck_necklace_chain", null, "gold"],
+      ["facial_earrings_moon", null, "gold"], ["arms_bracers", { color_1: "cloth.ulpc.yellow" }],
+      ["legs_skirts_legion", { color_1: "cloth.ulpc.yellow" }], ["feet_sandals"], ["wings_feathered", null, "blonde"], ["shield_round", null, "gold"],
+      ["weapon_polearm_spear", null, "gold"],
+    ],
+  },
+  {
+    id: "guerrero-jaguar",
+    name: "Guerrero jaguar",
+    tagline: "Caza entre la niebla con lanza y escudo de oro.",
+    bodyType: "male",
+    skin: "body.ulpc.brown",
+    pieces: [
+      ["heads_human_male"], ["hair_plain", { color_1: "hair.ulpc.black" }], ["head_ears_cat", null, "blonde"], ["tail_cat", null, "blonde"],
+      ["torso_armour_leather"], ["arms_bracers", { color_1: "cloth.ulpc.leather" }], ["legs_shorts", { color_1: "cloth.ulpc.walnut" }],
+      ["feet_sandals"], ["neck_necklace_beaded_large"], ["shield_round", null, "gold"], ["weapon_polearm_longspear", null, "gold"],
+    ],
+  },
+  {
+    id: "chamana-laguna",
+    name: "Chamana de la laguna",
+    tagline: "Habla con los espíritus del agua y de la selva.",
+    bodyType: "female",
+    skin: "body.ulpc.amber",
+    pieces: [
+      ["heads_human_female"], ["hair_long", { color_1: "hair.ulpc.black" }], ["hat_headband_thick"],
+      ["torso_clothes_robe", null, null, "forest green"], ["neck_necklace_beaded_large"], ["facial_earrings_emerald", null, "green"],
+      ["feet_sandals"], ["weapon_magic_gnarled"],
+    ],
+  },
+  {
+    id: "guardiana-niebla",
+    name: "Guardiana de la niebla",
+    tagline: "Vigila las ruinas desde lo alto de los árboles.",
+    bodyType: "female",
+    skin: "body.ulpc.olive",
+    pieces: [
+      ["heads_human_female"], ["hair_high_ponytail", { color_1: "hair.ulpc.black" }], ["hat_headband_tied"],
+      ["torso_clothes_sleeveless", null, "forest"], ["legs_skirts_slit", { color_1: "cloth.ulpc.leather" }],
+      ["arms_bracers", { color_1: "cloth.ulpc.leather" }], ["neck_necklace_simple", null, "gold"], ["feet_sandals"],
+      ["weapon_ranged_bow_recurve", null, "gold"],
+    ],
+  },
+  {
+    id: "serpiente-templo",
+    name: "Serpiente del templo",
+    tagline: "Guardián escamado del oro escondido en el monte.",
+    bodyType: "male",
+    skin: "body.ulpc.green",
+    pieces: [
+      ["heads_lizard_male"], ["tail_lizard"], ["wings_feathered", null, "carrot"],
+      ["torso_clothes_sleeveless2", { color_1: "cloth.ulpc.teal" }], ["legs_skirts_legion", { color_1: "cloth.ulpc.teal" }],
+      ["neck_necklace_chain", null, "gold"], ["feet_sandals"], ["weapon_polearm_dragonspear", null, "gold"],
+    ],
+  },
+  {
+    id: "explorador-ruinas",
+    name: "Explorador de ruinas",
+    tagline: "Abre trocha con su machete buscando la ciudad perdida.",
+    bodyType: "male",
+    skin: "body.ulpc.light",
+    pieces: [
+      ["heads_human_male"], ["hair_plain", { color_1: "hair.ulpc.dark_brown" }], ["hat_headband_kerchief"],
+      ["torso_clothes_vest", null, "tan"], ["legs_pantaloons", { color_1: "cloth.ulpc.walnut" }],
+      ["feet_boots_basic"], ["neck_necklace_beaded_small"], ["weapon_sword_scimitar"],
+    ],
+  },
+  {
     id: "caballero",
     name: "Caballero de la torre",
     tagline: "Armadura de placas, yelmo cerrado y escudo cometa.",

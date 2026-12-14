@@ -84,10 +84,10 @@ const FREE = [
 // Camino premium: lo bueno de verdad (casi todo accesorios; una sola skin).
 const PREMIUM = [
   "wings_pixie@celeste", 100, "weapon_magic_gnarled@dorado", "hat_magic_large", "tail_wolf_fluffy@blanco", 100, "weapon_sword_glowsword@azul", "shoulders_mantal@morado", "hat_magic_celestial@azul", 150,
-  "char:linaje-elfo", "torso_armour_leather@negro", "weapon_ranged_bow_recurve", 150, "wings_dragonfly@verde", "hat_helmet_greathelm@dorado", "weapon_magic_s@morado", 200, "cape_solid@morado", "tail_cat@negro",
-  "wings_monarch@naranja", 200, "char:cuerpo-muscular", "weapon_sword_katana", "hat_helmet_horned@hierro", 250, "torso_chainmail@plata", "weapon_polearm_dragonspear@rojo", "shield_crusader", 250,
-  "char:linaje-lobo", "wings_feathered@blanco", "head_horns_curled@negro", 300, "weapon_blunt_waraxe", "hat_helmet_xeon@dorado", "torso_armour_plate@dorado", 300, "wings_lizard@verde", "char:linaje-dragon",
-  "weapon_polearm_trident@dorado", 350, "wings_lunar@celeste", "tail_lizard@rojo", "weapon_magic_loop@dorado", 400, "char:archimago", "wings_bat@negro", 500, "char:linaje-alien",
+  "char:explorador-ruinas", "torso_armour_leather@negro", "weapon_ranged_bow_recurve", 150, "wings_dragonfly@verde", "hat_helmet_greathelm@dorado", "weapon_magic_s@morado", 200, "cape_solid@morado", "tail_cat@negro",
+  "wings_monarch@naranja", 200, "char:guardiana-niebla", "weapon_sword_katana", "hat_helmet_horned@hierro", 250, "torso_chainmail@plata", "weapon_polearm_dragonspear@rojo", "shield_crusader", 250,
+  "char:guerrero-jaguar", "wings_feathered@blanco", "head_horns_curled@negro", 300, "weapon_blunt_waraxe", "hat_helmet_xeon@dorado", "torso_armour_plate@dorado", 300, "wings_lizard@verde", "char:chamana-laguna",
+  "weapon_polearm_trident@dorado", 350, "wings_lunar@celeste", "tail_lizard@rojo", "weapon_magic_loop@dorado", 400, "char:serpiente-templo", "wings_bat@negro", 500, "char:cacique-dorado",
 ];
 
 if (FREE.length !== LEVELS || PREMIUM.length !== LEVELS) errors.push(`Cada camino necesita ${LEVELS} recompensas (gratis ${FREE.length}, premium ${PREMIUM.length}).`);

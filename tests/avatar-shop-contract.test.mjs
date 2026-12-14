@@ -193,8 +193,10 @@ test("battle pass is a long season, not a weekend sprint", async () => {
   // El techo diario y el orden de reclamo viven en la base, no en el navegador.
   assert.match(sql, /daily_star_cap \* \(1 \+ days_elapsed\)/);
   assert.match(sql, /Previous level not claimed/);
-  // Pocas skins de personaje regaladas: el resto son accesorios.
-  const skins = pass.levels.flatMap((l) => [l.free, l.premium])
-    .filter((r) => r.offerId?.startsWith("char:") && !r.offerId.includes("linaje-") && !r.offerId.includes("cuerpo-"));
-  assert.ok(skins.length <= 2, `${skins.length} skins`);
+  // La fila gratis no regala personajes completos; la premium trae solo los 6 de El Dorado.
+  const isSkin = (r) => r.offerId?.startsWith("char:") && !r.offerId.includes("linaje-") && !r.offerId.includes("cuerpo-");
+  assert.equal(pass.levels.filter((l) => isSkin(l.free)).length, 0);
+  const premiumSkins = pass.levels.filter((l) => isSkin(l.premium)).map((l) => l.premium.offerId);
+  assert.deepEqual(premiumSkins.sort(), ["char:cacique-dorado", "char:chamana-laguna", "char:explorador-ruinas", "char:guardiana-niebla", "char:guerrero-jaguar", "char:serpiente-templo"]);
+  assert.equal(pass.levels.at(-1).premium.offerId, "char:cacique-dorado");
 });

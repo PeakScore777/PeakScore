@@ -24,7 +24,7 @@ export default function PerfilLayout({
   }, []);
 
   return (
-    <div className="profile-biome-background min-h-screen text-[var(--app-text)] transition-colors duration-200">
+    <div className="min-h-screen bg-[var(--app-background)] text-[var(--app-text)] transition-colors duration-200">
       <PerfilSidebar
         open={sidebarOpen}
         onToggle={() => setSidebarOpen((current) => !current)}

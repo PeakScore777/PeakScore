@@ -61,7 +61,6 @@ type StepId =
   | "dailyTime"
   | "timeTip"
   | "targetScore"
-  | "targetPreview"
   | "concern"
   | "goal"
   | "educationLevel"
@@ -109,14 +108,14 @@ function getStepOrder(persona: Persona | ""): StepId[] {
     return [...common, "timeTip", "concern", "goal", "educationLevel", "career", "building", "summary"];
   }
   if (persona === "parent") {
-    return [...common, "dailyTime", "timeTip", "concern", "goal", "targetPreview", "educationLevel", "grade", "areaFocus", "career", "building", "summary"];
+    return [...common, "dailyTime", "timeTip", "concern", "goal", "educationLevel", "grade", "areaFocus", "career", "building", "summary"];
   }
   if (persona === "other") {
     return [...common, "goal", "building", "summary"];
   }
   return [
     ...common, "examDate", "targetScore", "dailyTime", "timeTip", "concern", "goal",
-    "targetPreview", "educationLevel", "grade", "experience", "mathConfidence",
+    "educationLevel", "grade", "experience", "mathConfidence",
     "areaFocus", "career", "building", "summary",
   ];
 }
@@ -130,7 +129,6 @@ const ACCENTS: Record<StepId, string> = {
   dailyTime: "#f0521c",
   timeTip: "#159d70",
   targetScore: "#159d70",
-  targetPreview: "#247fc8",
   concern: "#7138dc",
   goal: "#247fc8",
   educationLevel: "#169f79",
@@ -393,8 +391,16 @@ export default function RegisterPage() {
         if (savedStep !== null) {
           const parsedStep = Number(savedStep);
           const restoredSteps = getStepOrder(restoredAnswers.persona);
-          if (Number.isInteger(parsedStep) && parsedStep >= 0 && parsedStep < restoredSteps.length) {
-            setStepIndex(parsedStep);
+          const removedPreviewIndex =
+            restoredAnswers.persona === "parent" ? 8 :
+            restoredAnswers.persona === "student" ? 10 : -1;
+          // Existing sessions may still have an index from before targetPreview was removed.
+          const migratedStep =
+            removedPreviewIndex >= 0 && parsedStep > removedPreviewIndex
+              ? parsedStep - 1
+              : parsedStep;
+          if (Number.isInteger(migratedStep) && migratedStep >= 0 && migratedStep < restoredSteps.length) {
+            setStepIndex(migratedStep);
           }
         }
       } catch {
@@ -504,8 +510,6 @@ export default function RegisterPage() {
         return isParent
           ? "¿Qué puntaje quieren alcanzar en el ICFES?"
           : "¿Qué puntaje quieres conseguir?";
-      case "targetPreview":
-        return isParent ? "Una ruta que le acerque a sus metas" : "Tu meta para el Saber 11";
       case "concern":
         return isParent
           ? "¿Qué es lo que más te preocupa de la preparación de tu hijo?"
@@ -575,10 +579,6 @@ export default function RegisterPage() {
         return "Elige una meta que te motive. Podrás cambiarla después.";
       case "timeTip":
         return "Un plan corto y constante puede ayudarte a mantener el ritmo de preparación.";
-      case "targetPreview":
-        return isParent
-          ? ""
-          : "Tu puntaje objetivo nos ayudará a orientar la práctica y los simulacros. No es una predicción de tu resultado.";
       case "concern":
         return "";
       case "goal":
@@ -1086,53 +1086,6 @@ export default function RegisterPage() {
                 Elegir
               </button>
             </div>
-          </div>
-        );
-
-      case "targetPreview":
-        if (isParent) {
-          return (
-            <div className="space-y-4 rounded-[16px] border border-white/[0.12] bg-[#1b1b1d] p-4 sm:p-5">
-              <div className="rounded-[13px] p-4" style={{ backgroundColor: accent + "18" }}>
-                <p className="text-[19px] font-extrabold leading-tight text-white">
-                  Ayúdale a conseguir las calificaciones que necesita para su futuro.
-                </p>
-              </div>
-              <svg viewBox="0 0 320 104" role="img" aria-label="Ilustración del progreso de estudio" className="h-[104px] w-full">
-                <path d="M10 88 C55 84 63 70 100 72 S155 49 190 54 S245 20 310 12" fill="none" stroke={accent} strokeWidth="4" strokeLinecap="round" />
-                <path d="M10 88 C55 84 63 70 100 72 S155 49 190 54 S245 20 310 12 L310 104 L10 104 Z" fill={accent} opacity=".12" />
-                {[10, 100, 190, 310].map((x, index) => <circle key={x} cx={x} cy={[88, 72, 54, 12][index]} r="4.5" fill={accent} />)}
-              </svg>
-              <div className="flex justify-between text-[10px] text-zinc-500">
-                <span>Fundamentos</span><span>Práctica</span><span>Simulacros</span>
-              </div>
-              <button type="button" onClick={advance} className="flex h-[49px] w-full items-center justify-center gap-2 rounded-[12px] font-bold text-white" style={{ backgroundColor: accent }}>
-                Continuar <ArrowRight size={17} />
-              </button>
-            </div>
-          );
-        }
-        return (
-          <div className="space-y-4 rounded-[16px] border border-white/[0.12] bg-[#1b1b1d] p-4 sm:p-5">
-            <div className="flex items-end justify-between gap-3">
-              <div>
-                <p className="text-[11px] text-zinc-400">Tu objetivo elegido</p>
-                <p className="mt-1 text-[34px] font-extrabold leading-none text-white">{answers.targetScore}<span className="text-[15px] font-semibold text-zinc-500"> / 500</span></p>
-              </div>
-              <Target size={31} style={{ color: accent }} />
-            </div>
-            <div className="h-3 overflow-hidden rounded-full bg-white/10">
-              <div className="h-full rounded-full transition-[width] duration-500" style={{ width: (answers.targetScore / 500) * 100 + "%", backgroundColor: accent }} />
-            </div>
-            <div className="flex justify-between text-[10px] text-zinc-500">
-              <span>0</span><span>250</span><span>500</span>
-            </div>
-            <p className="text-[12px] leading-5 text-zinc-300">
-              PeakScore organizará tu práctica por áreas y te ayudará a medir tu avance con ejercicios y simulacros tipo Saber 11.
-            </p>
-            <button type="button" onClick={advance} className="flex h-[49px] w-full items-center justify-center gap-2 rounded-[12px] font-bold text-white" style={{ backgroundColor: accent }}>
-              Continuar <ArrowRight size={17} />
-            </button>
           </div>
         );
 

@@ -1,0 +1,766 @@
+"use client";
+
+import Image from "next/image";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useEffect, useState, type ReactNode } from "react";
+import { ArrowLeft, Check, ChevronDown, ChevronLeft, ChevronRight, Lock, RotateCcw, Search, Shirt, X } from "lucide-react";
+import AvatarCanvas from "@/components/avatar/AvatarCanvas";
+import ItemThumbnail from "@/components/avatar/ItemThumbnail";
+import styles from "@/components/avatar/avatar-studio.module.css";
+import {
+  ANIMATION_LABELS,
+  addonLabel,
+  sanitizeAvatarConfig,
+  type AvatarAnimation,
+  type AvatarConfig,
+  type AvatarDirection,
+  type BodyType,
+  type EquippedPiece,
+  type LpcCatalog,
+} from "@/lib/avatar/lpc-catalog";
+import { loadCatalog } from "@/lib/avatar/lpc-renderer";
+import {
+  RARITIES,
+  RARITY_LABELS,
+  allColorsPrice,
+  colorOfferId,
+  colorOptions,
+  formatCoins,
+  generatedCharacter,
+  generatedIndexOf,
+  loadMarketIndex,
+  loadShop,
+  pieceOfferId,
+  pieceRarity,
+  type AvatarShop,
+  type ColorOption,
+  type MarketIndex,
+  type OwnershipResponse,
+  type ShopCharacter,
+  type ShopRarity,
+} from "@/lib/avatar/avatar-shop";
+
+const DRAFT_KEY = "peakscore.avatar.draft.v1";
+const PAGE_SIZE = 30;
+const CATEGORIES = [
+  { id: "personajes", label: "Personajes" },
+  { id: "cabello", label: "Cabello" },
+  { id: "ropa", label: "Ropa" },
+  { id: "accesorios", label: "Accesorios" },
+  { id: "equipo", label: "Equipo" },
+  { id: "cuerpo", label: "Cuerpo" },
+] as const;
+type CategoryId = (typeof CATEGORIES)[number]["id"];
+const SORTS = [
+  { id: "relevance", label: "Ordenar por relevancia" },
+  { id: "cheap", label: "Precio: menor a mayor" },
+  { id: "expensive", label: "Precio: mayor a menor" },
+  { id: "name", label: "Ordenar por nombre" },
+] as const;
+type SortId = (typeof SORTS)[number]["id"];
+const PRICES = [
+  { id: "all", label: "Cualquier precio", min: 0, max: Infinity },
+  { id: "low", label: "Hasta 50", min: 0, max: 50 },
+  { id: "mid", label: "50 a 200", min: 50, max: 200 },
+  { id: "high", label: "200 a 700", min: 200, max: 700 },
+  { id: "top", label: "Más de 700", min: 700, max: Infinity },
+] as const;
+type PriceId = (typeof PRICES)[number]["id"];
+
+type Selection =
+  | { kind: "piece"; id: string; color: string | null }
+  | { kind: "character"; id: string }
+  | null;
+
+// ------------------------------------------------------------------ Utilidades
+
+const colorCache = new Map<string, ColorOption[]>();
+function colorsOf(catalog: LpcCatalog, itemId: string) {
+  let options = colorCache.get(itemId);
+  if (!options) {
+    options = colorOptions(catalog, itemId);
+    colorCache.set(itemId, options);
+  }
+  return options;
+}
+
+const characterCache = new Map<number, ShopCharacter | null>();
+function characterAt(catalog: LpcCatalog, shop: AvatarShop, index: number) {
+  if (!characterCache.has(index)) characterCache.set(index, generatedCharacter(catalog, shop, index));
+  return characterCache.get(index) ?? null;
+}
+
+function findCharacter(catalog: LpcCatalog, shop: AvatarShop, id: string) {
+  const index = generatedIndexOf(id);
+  return index !== null ? characterAt(catalog, shop, index) : shop.characters.find((c) => c.id === id) ?? null;
+}
+
+/** "capa~red" → { id: "capa", key: "red" } */
+const splitListing = (listing: string) => {
+  const [id, key] = listing.split("~");
+  return { id, key: key ?? null };
+};
+
+/** Cómo se ve la pieza en ese color. */
+function pieceLook(catalog: LpcCatalog, itemId: string, key: string | null): Omit<EquippedPiece, "id"> {
+  const item = catalog.items[itemId];
+  const option = key ? colorsOf(catalog, itemId).find((o) => o.key === key) : undefined;
+  if (option?.variant) return { variant: option.variant };
+  if (option?.palette && option.channel) return { colors: { [option.channel]: option.palette }, ...(item.v ? { variant: item.v[0].id } : {}) };
+  return item.v ? { variant: item.v[0].id } : {};
+}
+
+function ownsListing(owned: Set<string>, itemId: string, key: string | null) {
+  return owned.has(itemId) || (key !== null && owned.has(`${itemId}~${key}`));
+}
+
+function selectionFromUrl(): Selection {
+  const params = new URLSearchParams(window.location.search);
+  const piece = params.get("pieza");
+  const character = params.get("personaje");
+  if (piece) return { kind: "piece", id: piece, color: params.get("color") };
+  if (character) return { kind: "character", id: character };
+  return null;
+}
+
+/** Pone una pieza sobre el avatar del estudiante (con una base de muestra si es un complemento). */
+function wearPiece(catalog: LpcCatalog, base: AvatarConfig, itemId: string, key: string | null) {
+  const item = catalog.items[itemId];
+  const bodyType: BodyType = item.b.includes(base.bodyType) ? base.bodyType : item.b.includes("male") ? "male" : item.b[0];
+  const config: AvatarConfig = { ...base, bodyType, animation: "idle", pieces: { ...base.pieces } };
+  let sampleBase = false;
+  if (item.nd && !config.pieces[item.nd]) {
+    const shared = (id: string) => { let n = 0; while (n < id.length && id[n] === itemId[n]) n++; return n; };
+    const baseId = Object.keys(catalog.items)
+      .filter((id) => {
+        const candidate = catalog.items[id];
+        return candidate.t === item.nd && candidate.b.includes(bodyType) && !candidate.nd && (!item.rq || item.rq.every((tag) => candidate.tg?.includes(tag)));
+      })
+      .sort((x, y) => shared(y) - shared(x))[0];
+    if (baseId) {
+      const baseItem = catalog.items[baseId];
+      config.pieces[item.nd] = { id: baseId, ...(baseItem.v ? { variant: baseItem.v[0].id } : {}) };
+      sampleBase = true;
+    }
+  }
+  config.pieces[item.t] = { id: itemId, ...pieceLook(catalog, itemId, key) };
+  return { config, sampleBase };
+}
+
+function CoinAmount({ value, struck }: { value: number; struck?: boolean }) {
+  return (
+    <span className={`inline-flex items-center gap-1.5 ${struck ? "line-through opacity-60" : ""}`}>
+      {!struck && <Image src="/images/currency/peakcoin.webp" alt="" width={18} height={18} unoptimized style={{ imageRendering: "pixelated" }} />}
+      {formatCoins(value)}
+    </span>
+  );
+}
+
+function FilterSelect<T extends string>({ label, value, options, onChange }: { label: string; value: T; options: readonly { id: T; label: string }[]; onChange: (value: T) => void }) {
+  return (
+    <label className={styles.pill}>
+      <span className="sr-only">{label}</span>
+      <select value={value} onChange={(e) => onChange(e.target.value as T)}>
+        {options.map((o) => <option key={o.id} value={o.id}>{o.label}</option>)}
+      </select>
+      <ChevronDown size={16} aria-hidden="true" />
+    </label>
+  );
+}
+
+/** Paginación numerada: ‹ 1 … 4 5 6 … 1.668 › */
+function Pagination({ page, pages, onChange }: { page: number; pages: number; onChange: (page: number) => void }) {
+  const [jump, setJump] = useState("");
+  if (pages <= 1) return null;
+  const numbers: (number | "gap")[] = [];
+  const add = (n: number) => { if (n >= 1 && n <= pages && !numbers.includes(n)) numbers.push(n); };
+  add(1);
+  if (page - 2 > 2) numbers.push("gap");
+  for (let n = page - 2; n <= page + 2; n++) add(n);
+  if (page + 2 < pages - 1) numbers.push("gap");
+  add(pages);
+  return (
+    <nav className="mt-10 flex flex-wrap items-center justify-center gap-2" aria-label="Páginas">
+      <button type="button" className={styles.pageButton} disabled={page === 1} onClick={() => onChange(page - 1)} aria-label="Página anterior">
+        <ChevronLeft size={18} aria-hidden="true" />
+      </button>
+      {numbers.map((n, i) => n === "gap" ? (
+        <span key={`gap-${i}`} className="px-1 text-[var(--ink-soft)]" aria-hidden="true">…</span>
+      ) : (
+        <button key={n} type="button" className={styles.pageButton} aria-current={n === page ? "page" : undefined} onClick={() => onChange(n)}>
+          {formatCoins(n)}
+        </button>
+      ))}
+      <button type="button" className={styles.pageButton} disabled={page === pages} onClick={() => onChange(page + 1)} aria-label="Página siguiente">
+        <ChevronRight size={18} aria-hidden="true" />
+      </button>
+      <form
+        className="ml-2 flex items-center gap-2 text-sm text-[var(--ink-soft)]"
+        onSubmit={(e) => {
+          e.preventDefault();
+          const n = Number(jump);
+          if (Number.isInteger(n) && n >= 1 && n <= pages) onChange(n);
+          setJump("");
+        }}
+      >
+        <label htmlFor="market-page-jump">Ir a</label>
+        <input id="market-page-jump" inputMode="numeric" value={jump} onChange={(e) => setJump(e.target.value.replace(/\D/g, ""))} className={styles.pageJump} placeholder={String(page)} />
+      </form>
+    </nav>
+  );
+}
+
+// ------------------------------------------------------------------ Página
+
+export default function MarketPage() {
+  const router = useRouter();
+  const [catalog, setCatalog] = useState<LpcCatalog | null>(null);
+  const [shop, setShop] = useState<AvatarShop | null>(null);
+  const [index, setIndex] = useState<MarketIndex | null>(null);
+  const [myAvatar, setMyAvatar] = useState<AvatarConfig | null>(null);
+  const [ownership, setOwnership] = useState<OwnershipResponse>({ coins: 0, ownedOffers: [], ownedItems: [], shopReady: false });
+  const [signedIn, setSignedIn] = useState(true);
+  const [loadError, setLoadError] = useState("");
+  const [category, setCategory] = useState<CategoryId>("personajes");
+  const [groupId, setGroupId] = useState<string | null>(null);
+  const [query, setQuery] = useState("");
+  const [family, setFamily] = useState("all");
+  const [race, setRace] = useState("all");
+  const [rarity, setRarity] = useState<ShopRarity | "all">("all");
+  const [price, setPrice] = useState<PriceId>("all");
+  const [sort, setSort] = useState<SortId>("relevance");
+  const [page, setPage] = useState(1);
+  const [selection, setSelection] = useState<Selection>(null);
+  const [buying, setBuying] = useState<string | null>(null);
+  const [message, setMessage] = useState<{ tone: "ok" | "error"; text: string } | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      try {
+        const [loadedCatalog, loadedShop, loadedIndex] = await Promise.all([loadCatalog(), loadShop(), loadMarketIndex()]);
+        if (cancelled) return;
+        setCatalog(loadedCatalog);
+        setShop(loadedShop);
+        setIndex(loadedIndex);
+        setSelection(selectionFromUrl());
+        try {
+          const res = await fetch("/api/profile/avatar", { cache: "no-store" });
+          if (res.status === 401) { if (!cancelled) setSignedIn(false); return; }
+          if (!res.ok) return;
+          const body = (await res.json()) as Partial<OwnershipResponse> & { config?: unknown };
+          if (cancelled) return;
+          setOwnership({ coins: Number(body.coins ?? 0), ownedOffers: body.ownedOffers ?? [], ownedItems: body.ownedItems ?? [], shopReady: Boolean(body.shopReady) });
+          if (body.config) setMyAvatar(sanitizeAvatarConfig(loadedCatalog, body.config));
+        } catch {
+          /* sin conexión: se puede mirar pero no comprar */
+        }
+      } catch {
+        if (!cancelled) setLoadError("No se pudo abrir el Mercado. Revisa tu conexión y recarga la página.");
+      }
+    })();
+    const onPop = () => setSelection(selectionFromUrl());
+    window.addEventListener("popstate", onPop);
+    return () => { cancelled = true; window.removeEventListener("popstate", onPop); };
+  }, []);
+
+  useEffect(() => {
+    if (!message) return;
+    const id = window.setTimeout(() => setMessage(null), 4500);
+    return () => window.clearTimeout(id);
+  }, [message]);
+
+  const open = (next: Selection) => {
+    let url = window.location.pathname;
+    if (next?.kind === "piece") url += `?pieza=${encodeURIComponent(next.id)}${next.color ? `&color=${encodeURIComponent(next.color)}` : ""}`;
+    if (next?.kind === "character") url += `?personaje=${encodeURIComponent(next.id)}`;
+    window.history.pushState(null, "", url);
+    setSelection(next);
+    window.scrollTo({ top: 0 });
+  };
+
+  const goToPage = (n: number) => {
+    setPage(n);
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  };
+
+  const purchase = async (offerId: string, label: string) => {
+    setBuying(offerId);
+    try {
+      const res = await fetch("/api/shop/avatar/purchase", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ offerId }) });
+      const body = (await res.json().catch(() => ({}))) as Partial<OwnershipResponse> & { error?: string; alreadyOwned?: boolean };
+      if (!res.ok) {
+        setMessage({ tone: "error", text: body.error ?? "No se pudo completar la compra." });
+        return;
+      }
+      setOwnership({
+        coins: Number(body.coins ?? ownership.coins),
+        ownedOffers: body.ownedOffers ?? ownership.ownedOffers,
+        ownedItems: body.ownedItems ?? ownership.ownedItems,
+        shopReady: true,
+      });
+      setMessage({ tone: "ok", text: body.alreadyOwned ? `${label} ya era tuyo.` : `${label} ya es tuyo. Lo encuentras en tu Avatar.` });
+    } catch {
+      setMessage({ tone: "error", text: "Sin conexión. No se descontaron PeakCoins." });
+    } finally {
+      setBuying(null);
+    }
+  };
+
+  const useInEditor = (config: AvatarConfig) => {
+    try {
+      window.localStorage.setItem(DRAFT_KEY, JSON.stringify(config));
+    } catch {
+      /* sin almacenamiento: se abre el editor normal */
+    }
+    router.push("/perfil/avatar");
+  };
+
+  if (loadError) {
+    return (
+      <main className={`${styles.studio} ${styles.shop} ${styles.marketBg} px-6 py-24 text-center`}>
+        <p className={`${styles.display} text-lg`}>El Mercado no abrió</p>
+        <p className="mt-3 text-[var(--ink-soft)]">{loadError}</p>
+      </main>
+    );
+  }
+
+  if (!catalog || !shop || !index) {
+    return (
+      <main className={`${styles.studio} ${styles.shop} ${styles.marketBg} grid place-items-center`} aria-busy="true">
+        <p className={`${styles.display} text-sm text-[var(--ink-soft)]`}>Abriendo el Mercado…</p>
+      </main>
+    );
+  }
+
+  const ownedOffers = new Set(ownership.ownedOffers);
+  const ownedItems = new Set([...shop.free, ...ownership.ownedItems]);
+  const canBuy = signedIn && ownership.shopReady;
+  const baseAvatar = myAvatar ?? shop.starter;
+  const term = query.trim().toLocaleLowerCase("es");
+  const priceRange = PRICES.find((p) => p.id === price) ?? PRICES[0];
+  const rarityIndex = rarity === "all" ? -1 : RARITIES.indexOf(rarity);
+  const inPrice = (value: number) => value >= priceRange.min && value < priceRange.max;
+
+  // ------------------------------------------------ Personajes (destacados + generados)
+  let characterKeys: number[] = [];
+  if (category === "personajes") {
+    const familyIndex = family === "all" ? -1 : index.families.indexOf(family);
+    const raceIndex = race === "all" ? -1 : index.races.indexOf(race);
+    const featuredKeys = shop.characters
+      .map((c, i) => ({ c, key: -(i + 1) }))
+      .filter(({ c }) => (family === "all" || c.family === family) && (race === "all" || c.race === race) && (rarity === "all" || c.rarity === rarity) && inPrice(c.price))
+      .filter(({ c }) => !term || c.name.toLocaleLowerCase("es").includes(term))
+      .map(({ key }) => key);
+    const generated: number[] = [];
+    for (let i = 0; i < index.count; i++) {
+      if (index.p[i] < 0) continue;
+      if (familyIndex >= 0 && index.f[i] !== familyIndex) continue;
+      if (raceIndex >= 0 && index.r[i] !== raceIndex) continue;
+      if (rarityIndex >= 0 && index.y[i] !== rarityIndex) continue;
+      if (!inPrice(index.p[i])) continue;
+      if (term && !index.n[i].toLocaleLowerCase("es").includes(term)) continue;
+      generated.push(i);
+    }
+    characterKeys = [...featuredKeys, ...generated];
+    const priceOf = (key: number) => (key < 0 ? shop.characters[-key - 1].price : index.p[key]);
+    const nameOf = (key: number) => (key < 0 ? shop.characters[-key - 1].name : index.n[key]);
+    if (sort === "cheap") characterKeys.sort((a, b) => priceOf(a) - priceOf(b));
+    if (sort === "expensive") characterKeys.sort((a, b) => priceOf(b) - priceOf(a));
+    if (sort === "name") characterKeys.sort((a, b) => nameOf(a).localeCompare(nameOf(b), "es"));
+  }
+
+  // ------------------------------------------------ Piezas, un artículo por color
+  const catalogCategory = catalog.categories.find((c) => c.id === category);
+  const activeGroup = catalogCategory?.groups.find((g) => g.id === groupId);
+  let listings: string[] = [];
+  if (category !== "personajes") {
+    const groups = activeGroup ? [activeGroup] : catalogCategory?.groups ?? [];
+    const rounds: string[][] = [];
+    for (const id of new Set(groups.flatMap((g) => g.items))) {
+      const unit = shop.piecePrices[id];
+      if (unit === undefined || !inPrice(unit) || (rarity !== "all" && pieceRarity(unit) !== rarity)) continue;
+      const name = catalog.items[id].n.toLocaleLowerCase("es");
+      const options = colorsOf(catalog, id);
+      if (options.length === 0) {
+        if (!term || name.includes(term)) listings.push(id);
+        continue;
+      }
+      options.forEach((option, round) => {
+        if (term && !name.includes(term) && !option.label.toLocaleLowerCase("es").includes(term)) return;
+        (rounds[round] ??= []).push(`${id}~${option.key}`);
+      });
+    }
+    // Relevancia: primero un color de cada pieza, luego el segundo… para que no salgan 30 iguales seguidos.
+    listings = [...listings, ...rounds.flat()];
+    const unitOf = (listing: string) => shop.piecePrices[splitListing(listing).id];
+    if (sort === "cheap") listings = listings.sort((a, b) => unitOf(a) - unitOf(b));
+    if (sort === "expensive") listings = listings.sort((a, b) => unitOf(b) - unitOf(a));
+    if (sort === "name") listings = listings.sort((a, b) => catalog.items[splitListing(a).id].n.localeCompare(catalog.items[splitListing(b).id].n, "es"));
+  }
+
+  const total = category === "personajes" ? characterKeys.length : listings.length;
+  const pages = Math.max(1, Math.ceil(total / PAGE_SIZE));
+  const currentPage = Math.min(page, pages);
+  const from = (currentPage - 1) * PAGE_SIZE;
+  const resetPage = () => setPage(1);
+
+  // ------------------------------------------------ Ficha abierta
+  const selectedCharacter = selection?.kind === "character" ? findCharacter(catalog, shop, selection.id) : null;
+  const selectedPiece = selection?.kind === "piece" && catalog.items[selection.id] && shop.piecePrices[selection.id] !== undefined ? selection : null;
+  const shared = { catalog, shop, index, baseAvatar, ownedItems, ownedOffers, coins: ownership.coins, canBuy, signedIn, buying, onBuy: purchase, onUse: useInEditor, onOpen: open };
+
+  return (
+    <main className={`${styles.studio} ${styles.shop} ${styles.marketBg} px-4 pb-16 pt-6 sm:px-6 lg:px-10`}>
+      <div className="mx-auto max-w-[1440px]">
+        <div aria-live="polite" className="fixed bottom-6 left-1/2 z-[90] -translate-x-1/2">
+          {message && <p className={styles.toast} data-tone={message.tone}>{message.text}</p>}
+        </div>
+
+        {selectedPiece ? (
+          <PieceDetail key={`${selectedPiece.id}~${selectedPiece.color}`} {...shared} itemId={selectedPiece.id} colorKey={selectedPiece.color ?? colorsOf(catalog, selectedPiece.id)[0]?.key ?? null} />
+        ) : selectedCharacter ? (
+          <CharacterDetail key={selectedCharacter.id} {...shared} character={selectedCharacter} />
+        ) : (
+          <>
+            <header className="flex flex-wrap items-center gap-3">
+              <h1 className={`${styles.display} mr-auto text-3xl sm:text-4xl`}>Mercado</h1>
+              <label className="relative flex min-w-[220px] flex-1 items-center sm:max-w-[400px]">
+                <span className="sr-only">Buscar en el Mercado</span>
+                <Search size={17} className="pointer-events-none absolute left-3.5 text-[var(--ink-soft)]" aria-hidden="true" />
+                <input type="search" value={query} className={styles.shopSearch} placeholder="Buscar"
+                  onChange={(e) => { setQuery(e.target.value); resetPage(); }} />
+              </label>
+              <FilterSelect label="Categoría" value={category} options={CATEGORIES}
+                onChange={(v) => { setCategory(v); setGroupId(null); resetPage(); }} />
+              <span className={styles.coinPill} aria-label={`${formatCoins(ownership.coins)} PeakCoins`}>
+                <Image src="/images/currency/peakcoin.webp" alt="" width={20} height={20} unoptimized style={{ imageRendering: "pixelated" }} />
+                {formatCoins(ownership.coins)}
+              </span>
+              <Link href="/perfil/avatar" className={styles.pillLink}><Shirt size={16} aria-hidden="true" /> Mi avatar</Link>
+            </header>
+
+            <div className={`${styles.scroll} mt-5 flex items-center gap-3 overflow-x-auto pb-1`}>
+              {category !== "personajes" && (activeGroup ? (
+                <button type="button" className={styles.chipActive} onClick={() => { setGroupId(null); resetPage(); }} aria-label={`Quitar filtro ${activeGroup.label}`}>
+                  {activeGroup.label} <X size={15} aria-hidden="true" />
+                </button>
+              ) : (
+                <FilterSelect label="Sección" value="" options={[{ id: "", label: `Todo en ${catalogCategory?.label ?? ""}` }, ...(catalogCategory?.groups ?? []).map((g) => ({ id: g.id, label: g.label }))]}
+                  onChange={(v) => { setGroupId(v || null); resetPage(); }} />
+              ))}
+              {category === "personajes" && (
+                <>
+                  <FilterSelect label="Estilo" value={family} options={[{ id: "all", label: "Todos los estilos" }, ...[...index.families].sort((a, b) => a.localeCompare(b, "es")).map((f) => ({ id: f, label: f }))]} onChange={(v) => { setFamily(v); resetPage(); }} />
+                  <FilterSelect label="Raza" value={race} options={[{ id: "all", label: "Todas las razas" }, ...[...index.races].sort((a, b) => a.localeCompare(b, "es")).map((r) => ({ id: r, label: r }))]} onChange={(v) => { setRace(v); resetPage(); }} />
+                </>
+              )}
+              <FilterSelect label="Precio" value={price} options={PRICES} onChange={(v) => { setPrice(v); resetPage(); }} />
+              <FilterSelect<ShopRarity | "all"> label="Rareza" value={rarity} options={[{ id: "all", label: "Cualquier rareza" }, ...RARITIES.map((r) => ({ id: r, label: RARITY_LABELS[r] }))]} onChange={(v) => { setRarity(v); resetPage(); }} />
+              <FilterSelect label="Ordenar" value={sort} options={SORTS} onChange={(v) => { setSort(v); resetPage(); }} />
+            </div>
+
+            <p className="mt-4 text-sm text-[var(--ink-soft)]">
+              {!signedIn ? "Inicia sesión para comprar con tus PeakCoins. " : ""}
+              {formatCoins(total)} {category === "personajes" ? "personajes" : "artículos"}
+              {pages > 1 ? `, página ${formatCoins(currentPage)} de ${formatCoins(pages)}` : ""}
+            </p>
+
+            {total === 0 ? (
+              <p className="py-16 text-center text-[var(--ink-soft)]">Nada coincide con esos filtros. Quita alguno o busca otra palabra.</p>
+            ) : (
+              <ul className="mt-4 grid grid-cols-[repeat(auto-fill,minmax(168px,1fr))] gap-x-5 gap-y-7">
+                {category === "personajes"
+                  ? characterKeys.slice(from, from + PAGE_SIZE).map((key) => {
+                    const character = key < 0 ? shop.characters[-key - 1] : characterAt(catalog, shop, key);
+                    if (!character) return null;
+                    return (
+                      <li key={character.id}>
+                        <CharacterTile catalog={catalog} character={character} owned={ownedOffers.has(character.id)} onOpen={() => open({ kind: "character", id: character.id })} />
+                      </li>
+                    );
+                  })
+                  : listings.slice(from, from + PAGE_SIZE).map((listing) => {
+                    const { id, key } = splitListing(listing);
+                    return (
+                      <li key={listing}>
+                        <PieceTile catalog={catalog} shop={shop} itemId={id} colorKey={key} owned={ownsListing(ownedItems, id, key)} onOpen={() => open({ kind: "piece", id, color: key })} />
+                      </li>
+                    );
+                  })}
+              </ul>
+            )}
+            <Pagination page={currentPage} pages={pages} onChange={goToPage} />
+          </>
+        )}
+      </div>
+    </main>
+  );
+}
+
+// ------------------------------------------------------------------ Mosaicos
+
+function CharacterTile({ catalog, character, owned, onOpen, compact }: { catalog: LpcCatalog; character: ShopCharacter; owned: boolean; onOpen: () => void; compact?: boolean }) {
+  const [hover, setHover] = useState(false);
+  return (
+    <button type="button" className={styles.tile} onClick={onOpen} onPointerEnter={() => setHover(true)} onPointerLeave={() => setHover(false)}>
+      <span className={styles.tileArt} data-rarity={character.rarity}>
+        {character.featured && !compact && <span className={styles.ribbon}>Destacado</span>}
+        <AvatarCanvas catalog={catalog} config={character.preview} animation={hover ? "walk" : "idle"} paused={!hover} direction={2} scale={compact ? 2 : 3} label={character.name} />
+      </span>
+      <span className={styles.tileName}>{character.name}</span>
+      <span className={styles.tileSub}>
+        <span className={styles.rarityText} data-rarity={character.rarity}>{RARITY_LABELS[character.rarity]}</span>
+        {` ${character.family}`}
+      </span>
+      <span className={styles.tilePrice}>{owned ? <><Check size={15} aria-hidden="true" /> Tuyo</> : <CoinAmount value={character.price} />}</span>
+    </button>
+  );
+}
+
+function PieceTile({ catalog, shop, itemId, colorKey, owned, onOpen }: { catalog: LpcCatalog; shop: AvatarShop; itemId: string; colorKey: string | null; owned: boolean; onOpen: () => void }) {
+  const item = catalog.items[itemId];
+  const price = shop.piecePrices[itemId];
+  const rarity = pieceRarity(price);
+  const bodyType: BodyType = item.b.includes("male") ? "male" : item.b[0];
+  const look = pieceLook(catalog, itemId, colorKey);
+  const colorLabel = colorKey ? colorsOf(catalog, itemId).find((o) => o.key === colorKey)?.label : undefined;
+  return (
+    <button type="button" className={styles.tile} onClick={onOpen}>
+      <span className={styles.tileArt} data-rarity={rarity}>
+        <ItemThumbnail catalog={catalog} config={{ ...shop.starter, bodyType }} itemId={itemId} variant={look.variant} colors={look.colors} size={112} />
+      </span>
+      <span className={styles.tileName}>{colorLabel ? `${item.n} ${colorLabel.toLocaleLowerCase("es")}` : item.n}</span>
+      <span className={styles.tileSub}>
+        <span className={styles.rarityText} data-rarity={rarity}>{RARITY_LABELS[rarity]}</span>
+        {item.nd ? " Complemento" : ""}
+      </span>
+      <span className={styles.tilePrice}>{owned ? <><Check size={15} aria-hidden="true" /> Tuya</> : <CoinAmount value={price} />}</span>
+    </button>
+  );
+}
+
+// ------------------------------------------------------------------ Fichas
+
+type DetailShared = {
+  catalog: LpcCatalog;
+  shop: AvatarShop;
+  index: MarketIndex;
+  baseAvatar: AvatarConfig;
+  ownedItems: Set<string>;
+  ownedOffers: Set<string>;
+  coins: number;
+  canBuy: boolean;
+  signedIn: boolean;
+  buying: string | null;
+  onBuy: (offerId: string, label: string) => Promise<void>;
+  onUse: (config: AvatarConfig) => void;
+  onOpen: (selection: Selection) => void;
+};
+
+function Stage({ catalog, config, label, rarity, children }: { catalog: LpcCatalog; config: AvatarConfig; label: string; rarity: ShopRarity; children?: ReactNode }) {
+  const [animation, setAnimation] = useState<AvatarAnimation>("idle");
+  const [direction, setDirection] = useState<AvatarDirection>(2);
+  return (
+    <div className={styles.detailStage} data-rarity={rarity}>
+      <div className="relative z-[1] mb-[6%]">
+        <AvatarCanvas catalog={catalog} config={config} animation={animation} direction={direction} scale={4} label={label} />
+      </div>
+      <div className="absolute bottom-4 left-4 z-[2] flex flex-wrap gap-2">
+        {(["idle", "walk", "run"] as AvatarAnimation[]).map((anim) => (
+          <button key={anim} type="button" className={styles.stageButton} aria-pressed={animation === anim} onClick={() => setAnimation(anim)}>
+            {ANIMATION_LABELS[anim]}
+          </button>
+        ))}
+        <button type="button" className={styles.stageButton} aria-label="Girar" onClick={() => setDirection((d) => (((d + 1) % 4) as AvatarDirection))}>
+          <RotateCcw size={15} aria-hidden="true" />
+        </button>
+      </div>
+      <div className="absolute bottom-4 right-4 z-[2] flex gap-2">{children}</div>
+    </div>
+  );
+}
+
+function BuyButton({ label, price, coins, canBuy, signedIn, busy, onBuy, primary = true }: { label: string; price: number; coins: number; canBuy: boolean; signedIn: boolean; busy: boolean; onBuy: () => void; primary?: boolean }) {
+  const [confirming, setConfirming] = useState(false);
+  const missing = Math.max(0, price - coins);
+  return (
+    <button type="button" className={primary ? styles.buyButton : styles.secondaryButton} disabled={!canBuy || busy || missing > 0}
+      onClick={() => (confirming ? onBuy() : setConfirming(true))}>
+      {!signedIn ? "Inicia sesión para comprar" : missing > 0 ? <><Lock size={16} aria-hidden="true" /> Te faltan {formatCoins(missing)}</> : busy ? "Comprando…" : confirming ? "Confirmar compra" : label}
+    </button>
+  );
+}
+
+function PieceDetail({ catalog, shop, baseAvatar, ownedItems, coins, canBuy, signedIn, buying, onBuy, onUse, onOpen, itemId, colorKey }: DetailShared & { itemId: string; colorKey: string | null }) {
+  const item = catalog.items[itemId];
+  const unit = shop.piecePrices[itemId];
+  const options = colorsOf(catalog, itemId);
+  const option = options.find((o) => o.key === colorKey);
+  const fullPrice = allColorsPrice(catalog, itemId, unit);
+  const rarity = pieceRarity(unit);
+  const ownsAll = ownedItems.has(itemId);
+  const ownsThis = ownsListing(ownedItems, itemId, option ? option.key : null);
+  const [trying, setTrying] = useState(true);
+  const { config: worn, sampleBase } = wearPiece(catalog, baseAvatar, itemId, option?.key ?? null);
+  const group = catalog.categories.flatMap((c) => c.groups.map((g) => ({ ...g, category: c }))).find((g) => g.items.includes(itemId));
+  const recommended = (group?.items ?? []).filter((id) => id !== itemId && shop.piecePrices[id] !== undefined).slice(0, 18);
+  const others = Object.keys(shop.piecePrices).filter((id) => catalog.items[id].g !== item.g && !catalog.items[id].nd);
+  const seed = [...itemId].reduce((n, ch) => n + ch.charCodeAt(0), 0) + (colorKey?.length ?? 0);
+  const moreLikeThis = [...new Set(Array.from({ length: 18 }, (_, i) => others[(seed * 31 + i * 97) % others.length]))];
+  const name = option ? `${item.n} ${option.label.toLocaleLowerCase("es")}` : item.n;
+  const bodyType: BodyType = item.b.includes("male") ? "male" : item.b[0];
+  const thisOffer = option ? colorOfferId(itemId, option.key) : pieceOfferId(itemId);
+
+  return (
+    <article>
+      <BackLink onOpen={onOpen} />
+      <div className="mt-4 grid gap-8 lg:grid-cols-[minmax(0,560px)_1fr]">
+        <Stage catalog={catalog} config={trying ? worn : baseAvatar} label={name} rarity={rarity}>
+          <button type="button" className={styles.stageButton} data-strong="true" onClick={() => setTrying((t) => !t)}>
+            {trying ? "Quitar" : "Probar"}
+          </button>
+        </Stage>
+        <div className="min-w-0">
+          <h1 className={styles.detailTitle}>{name}</h1>
+          <p className="mt-2 text-[var(--ink-soft)]">De PeakScore</p>
+          <hr className="my-5 border-[var(--navy-line)]" />
+          <dl className={styles.detailList}>
+            <dt>Precio</dt>
+            <dd className={`${styles.display} text-2xl text-[var(--cyan)]`}>{ownsThis ? <span className="text-[#7fd1a1]">Ya es tuya</span> : <CoinAmount value={option ? unit : fullPrice} />}</dd>
+            <dd className="col-span-full flex flex-col gap-3 sm:col-start-2">
+              {!ownsThis && (
+                <BuyButton key={thisOffer} label={option ? `Comprar en ${option.label.toLocaleLowerCase("es")}` : "Comprar"} price={option ? unit : fullPrice} coins={coins} canBuy={canBuy} signedIn={signedIn} busy={buying === thisOffer} onBuy={() => void onBuy(thisOffer, name)} />
+              )}
+              {option && !ownsAll && signedIn && (
+                <BuyButton key={`all-${itemId}`} primary={false} label={`Todos los colores (${options.length}) por ${formatCoins(fullPrice)}`} price={fullPrice} coins={coins} canBuy={canBuy} signedIn={signedIn} busy={buying === pieceOfferId(itemId)} onBuy={() => void onBuy(pieceOfferId(itemId), `${item.n} en todos los colores`)} />
+              )}
+              <button type="button" className={styles.secondaryButton} onClick={() => onUse(worn)}>
+                <Shirt size={17} aria-hidden="true" /> {ownsThis ? "Ponérmela en el avatar" : "Abrir en el editor"}
+              </button>
+            </dd>
+            <dt>Categoría</dt><dd>{group?.category.label ?? "—"}</dd>
+            <dt>Colocación</dt><dd>{group ? `${group.category.label} | ${group.label}` : "—"}</dd>
+            <dt>Rareza</dt><dd><span className={styles.rarityText} data-rarity={rarity}>{RARITY_LABELS[rarity]}</span></dd>
+            {item.nd && <><dt>Complemento</dt><dd>{addonLabel(item)}.{sampleBase ? " Para que la veas, te pusimos una base de muestra." : ""}</dd></>}
+          </dl>
+        </div>
+      </div>
+
+      {options.length > 1 && (
+        <section className={styles.shelf}>
+          <h2 className={`${styles.display} text-xl`}>{formatCoins(options.length)} colores</h2>
+          <ul className={`${styles.scroll} mt-4 grid max-h-[260px] grid-cols-[repeat(auto-fill,minmax(76px,1fr))] gap-3 overflow-y-auto pr-1`}>
+            {options.map((o) => {
+              const look = pieceLook(catalog, itemId, o.key);
+              return (
+                <li key={o.key}>
+                  <button type="button" className={styles.swatch2} aria-pressed={o.key === option?.key} title={o.label} onClick={() => onOpen({ kind: "piece", id: itemId, color: o.key })}>
+                    <ItemThumbnail catalog={catalog} config={{ ...shop.starter, bodyType }} itemId={itemId} variant={look.variant} colors={look.colors} size={56} />
+                    <span>{o.label}</span>
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+      )}
+
+      <Shelf title="Recomendaciones">
+        {recommended.map((id) => {
+          const key = colorsOf(catalog, id)[0]?.key ?? null;
+          return <PieceTile key={id} catalog={catalog} shop={shop} itemId={id} colorKey={key} owned={ownsListing(ownedItems, id, key)} onOpen={() => onOpen({ kind: "piece", id, color: key })} />;
+        })}
+      </Shelf>
+      <Shelf title="También te puede gustar">
+        {moreLikeThis.map((id) => {
+          const options2 = colorsOf(catalog, id);
+          const key = options2.length ? options2[(seed + id.length) % options2.length].key : null;
+          return <PieceTile key={id} catalog={catalog} shop={shop} itemId={id} colorKey={key} owned={ownsListing(ownedItems, id, key)} onOpen={() => onOpen({ kind: "piece", id, color: key })} />;
+        })}
+      </Shelf>
+    </article>
+  );
+}
+
+function CharacterDetail({ catalog, shop, index, baseAvatar, ownedItems, ownedOffers, coins, canBuy, signedIn, buying, onBuy, onUse, onOpen, character }: DetailShared & { character: ShopCharacter }) {
+  const [trying, setTrying] = useState(true);
+  const owned = ownedOffers.has(character.id);
+  const start = (generatedIndexOf(character.id) ?? 0) + 1;
+  const similar: ShopCharacter[] = [];
+  const sameRace: ShopCharacter[] = [];
+  for (let step = 0; step < 4000 && (similar.length < 18 || sameRace.length < 18); step++) {
+    const i = (start + step * 7) % index.count;
+    if (index.p[i] < 0) continue;
+    const fam = index.families[index.f[i]];
+    const rc = index.races[index.r[i]];
+    if (similar.length < 18 && fam === character.family) { const c = characterAt(catalog, shop, i); if (c && c.id !== character.id) similar.push(c); }
+    else if (sameRace.length < 18 && rc === character.race && fam !== character.family) { const c = characterAt(catalog, shop, i); if (c && c.id !== character.id) sameRace.push(c); }
+  }
+
+  return (
+    <article>
+      <BackLink onOpen={onOpen} />
+      <div className="mt-4 grid gap-8 lg:grid-cols-[minmax(0,560px)_1fr]">
+        <Stage catalog={catalog} config={trying ? character.preview : baseAvatar} label={character.name} rarity={character.rarity}>
+          <button type="button" className={styles.stageButton} data-strong="true" onClick={() => setTrying((t) => !t)}>
+            {trying ? "Quitar" : "Probar"}
+          </button>
+        </Stage>
+        <div className="min-w-0">
+          <h1 className={styles.detailTitle}>{character.name}</h1>
+          <p className="mt-2 text-[var(--ink-soft)]">{character.tagline}</p>
+          <hr className="my-5 border-[var(--navy-line)]" />
+          <dl className={styles.detailList}>
+            <dt>Precio</dt>
+            <dd className={`${styles.display} text-2xl text-[var(--cyan)]`}>{owned ? <span className="text-[#7fd1a1]">Ya es tuyo</span> : <CoinAmount value={character.price} />}</dd>
+            <dd className="col-span-full flex flex-col gap-3 sm:col-start-2">
+              {!owned && <BuyButton label="Comprar" price={character.price} coins={coins} canBuy={canBuy} signedIn={signedIn} busy={buying === character.id} onBuy={() => void onBuy(character.id, character.name)} />}
+              <button type="button" className={styles.secondaryButton} onClick={() => onUse(character.preview)}>
+                <Shirt size={17} aria-hidden="true" /> {owned ? "Ponérmelo en el avatar" : "Abrir en el editor"}
+              </button>
+            </dd>
+            <dt>Piezas sueltas</dt><dd><CoinAmount value={character.fullPrice} struck /> <span className="text-[var(--ink-soft)]">(ahorras {formatCoins(character.fullPrice - character.price)})</span></dd>
+            <dt>Estilo</dt><dd>{character.family}</dd>
+            <dt>Raza</dt><dd>{character.race}</dd>
+            <dt>Rareza</dt><dd><span className={styles.rarityText} data-rarity={character.rarity}>{RARITY_LABELS[character.rarity]}</span></dd>
+          </dl>
+        </div>
+      </div>
+
+      <Shelf title={`Incluye ${character.items.length} piezas`}>
+        {character.items.map((id) => {
+          const piece = Object.values(character.preview.pieces).find((p) => p.id === id);
+          const key = piece ? (colorsOf(catalog, id).find((o) => (o.variant && o.variant === piece.variant) || (o.palette && o.channel && piece.colors?.[o.channel] === o.palette))?.key ?? null) : null;
+          return <PieceTile key={id} catalog={catalog} shop={shop} itemId={id} colorKey={key} owned={ownsListing(ownedItems, id, key)} onOpen={() => onOpen({ kind: "piece", id, color: key })} />;
+        })}
+      </Shelf>
+      <Shelf title="Recomendaciones">
+        {similar.map((c) => <CharacterTile key={c.id} compact catalog={catalog} character={c} owned={ownedOffers.has(c.id)} onOpen={() => onOpen({ kind: "character", id: c.id })} />)}
+      </Shelf>
+      {sameRace.length > 0 && (
+        <Shelf title={`Más ${character.race.toLocaleLowerCase("es")}`}>
+          {sameRace.map((c) => <CharacterTile key={c.id} compact catalog={catalog} character={c} owned={ownedOffers.has(c.id)} onOpen={() => onOpen({ kind: "character", id: c.id })} />)}
+        </Shelf>
+      )}
+    </article>
+  );
+}
+
+function BackLink({ onOpen }: { onOpen: (selection: Selection) => void }) {
+  return (
+    <button type="button" className="inline-flex items-center gap-2 text-sm text-[var(--ink-soft)] hover:text-white" onClick={() => onOpen(null)}>
+      <ArrowLeft size={16} aria-hidden="true" /> Volver al Mercado
+    </button>
+  );
+}
+
+function Shelf({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <section className={styles.shelf}>
+      <h2 className={`${styles.display} text-xl`}>{title}</h2>
+      <div className={`${styles.scroll} mt-4 grid auto-cols-[156px] grid-flow-col gap-4 overflow-x-auto pb-2`}>{children}</div>
+    </section>
+  );
+}

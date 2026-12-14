@@ -731,6 +731,19 @@ export default function GlobalNavbar() {
                 Retos
               </Link>
 
+              {/* MERCADO */}
+              <Link
+                href="/mercado"
+                onClick={closeMenus}
+                className={`${baseNavClass} ${
+                  isActivePath(pathname, "/mercado")
+                    ? activeNavClass
+                    : normalNavClass
+                }`}
+              >
+                Mercado
+              </Link>
+
               {/* COMUNIDAD */}
               <div
                 className="relative after:absolute after:left-0 after:right-0 after:top-full after:h-2 after:content-['']"
@@ -1217,6 +1230,18 @@ export default function GlobalNavbar() {
                   onClick={closeMenus}
                 >
                   <span>Comunidad</span>
+                </MobileNavLink>
+              </section>
+
+              <section className="global-navbar-mobile-drawer-section" aria-label="Mercado">
+                <p>MERCADO</p>
+                <MobileNavLink
+                  href="/mercado"
+                  dark={isDark}
+                  active={isActivePath(pathname, "/mercado")}
+                  onClick={closeMenus}
+                >
+                  <span>Mercado</span>
                 </MobileNavLink>
               </section>
 

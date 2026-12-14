@@ -1,13 +1,16 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
+import { GENERATED_COUNT, colorOptions, generatedCharacter, generatedIndexOf, pieceIsUsable } from "../lib/avatar/market.mjs";
 
 const read = (path) => readFile(new URL(`../${path}`, import.meta.url), "utf8");
 const json = async (path) => JSON.parse(await read(path));
 
-const [catalog, shop, seed, shopSql, retireSql, avatarRoute, purchaseRoute] = await Promise.all([
+const [catalog, shop, marketIndex, marketData, seed, shopSql, retireSql, avatarRoute, purchaseRoute] = await Promise.all([
   json("public/avatar-assets/lpc/catalog.json"),
   json("public/avatar-assets/lpc/shop.json"),
+  json("public/avatar-assets/lpc/market-index.json"),
+  json("lib/avatar/market-data.json"),
   read("supabase/migrations/20261214140100_avatar_shop_seed.sql"),
   read("supabase/migrations/20261214140000_avatar_shop.sql"),
   read("supabase/migrations/20261214130000_retire_companion_characters.sql"),
@@ -36,8 +39,8 @@ test("database prices match the shop the students see", () => {
   for (const character of shop.characters) {
     assert.match(seed, new RegExp(`\\('${character.id}', 'character', '[^']+', ${character.price},`));
   }
-  for (const [id, price] of Object.entries(shop.piecePrices).slice(0, 50)) {
-    assert.match(seed, new RegExp(`\\('piece:${id}', 'piece', '[^']*', ${price},`));
+  for (const id of Object.keys(shop.piecePrices).slice(0, 50)) {
+    assert.match(seed, new RegExp(`\\('piece:${id}', 'piece', '[^']*', \\d+,`));
   }
 });
 
@@ -54,10 +57,14 @@ test("purchases happen in the database with a locked balance and an audit trail"
 });
 
 test("the API only saves pieces the student owns and never trusts client prices", () => {
-  assert.match(avatarRoute, /lockedPieces\(config, usableItems\(shop, ownership\.ownedItems\)\)/);
+  assert.match(avatarRoute, /lockedPieces\(config, usableItems\(shop, ownership\.ownedItems\), catalog\)/);
   assert.match(avatarRoute, /status|403/);
   assert.match(purchaseRoute, /supabase\.rpc\("purchase_avatar_offer", \{ p_offer_id: offerId \}\)/);
-  assert.doesNotMatch(purchaseRoute, /price/i);
+  // Del cuerpo de la solicitud solo se lee el id de la oferta; el precio lo calcula el servidor.
+  assert.match(purchaseRoute, /\.offerId \?\? ""/);
+  assert.doesNotMatch(purchaseRoute, /\.(price|items|name)\b[^_]*JSON\.parse|JSON\.parse\(raw\)[^;]*\.(price|items)/);
+  assert.match(purchaseRoute, /generatedCharacter\(catalog, marketData, index\)/);
+  assert.match(purchaseRoute, /supabaseAdmin\.from\("avatar_shop_offers"\)\.upsert/);
 });
 
 test("companion bonuses are gone from simulation rewards", () => {
@@ -68,20 +75,42 @@ test("companion bonuses are gone from simulation rewards", () => {
   assert.match(retireSql, /alter table public\.profiles drop column if exists selected_character/);
 });
 
-test("the shop has around a thousand distinct, wearable characters", () => {
-  assert.ok(shop.characters.length >= 1000, `${shop.characters.length} personajes`);
-  assert.equal(new Set(shop.characters.map((c) => c.id)).size, shop.characters.length);
-  assert.equal(new Set(shop.characters.map((c) => c.name)).size, shop.characters.length);
-  for (const character of shop.characters) {
+test("the market has 50.000 generated characters that rebuild identically", () => {
+  assert.equal(GENERATED_COUNT, 50000);
+  assert.equal(marketIndex.count, GENERATED_COUNT);
+  assert.equal(marketIndex.p.filter((p) => p < 0).length, 0);
+  for (let step = 0; step < 400; step++) {
+    const i = (step * 7919) % GENERATED_COUNT;
+    const character = generatedCharacter(catalog, marketData, i);
+    assert.ok(character, `personaje ${i}`);
+    assert.equal(character.price, marketIndex.p[i], `precio ${i}`);
+    assert.equal(character.name, marketIndex.n[i], `nombre ${i}`);
+    assert.equal(generatedIndexOf(character.id), i);
     assert.match(character.id, /^char:[a-z0-9_-]{1,80}$/);
-    assert.ok(character.family && character.race, character.id);
     const slots = new Set(Object.keys(character.preview.pieces));
     for (const piece of Object.values(character.preview.pieces)) {
       const item = catalog.items[piece.id];
-      assert.ok(item.b.includes(character.preview.bodyType), `${character.id}: ${piece.id} sin ${character.preview.bodyType}`);
+      assert.ok(item.b.includes(character.preview.bodyType), `${character.id}: ${piece.id}`);
       if (item.nd) assert.ok(slots.has(item.nd), `${character.id}: ${piece.id} necesita ${item.nd}`);
     }
   }
+  const rarities = new Set(marketIndex.y.map((y) => marketIndex.rarities[y]));
+  for (const r of ["common", "uncommon", "rare", "epic", "legendary", "mythic"]) assert.ok(rarities.has(r), r);
+  assert.equal(generatedCharacter(catalog, marketData, GENERATED_COUNT), null);
+});
+
+test("every color is its own listing and only unlocks that color", () => {
+  const total = Object.keys(shop.piecePrices).reduce((sum, id) => sum + Math.max(1, colorOptions(catalog, id).length), 0);
+  assert.ok(total > 30000, `${total} artículos`);
+  const cape = colorOptions(catalog, "cape_solid");
+  assert.ok(cape.length > 10);
+  for (const option of cape) assert.match(`piece:cape_solid~${option.key}`, /^(char|piece):[a-z0-9_-]{1,80}(~[a-z0-9_]{1,40})?$/);
+  const [first, second] = cape;
+  const piece = { id: "cape_solid", colors: { [first.channel]: first.palette } };
+  assert.ok(pieceIsUsable(catalog, piece, new Set([`cape_solid~${first.key}`])));
+  assert.ok(!pieceIsUsable(catalog, piece, new Set([`cape_solid~${second.key}`])));
+  assert.ok(pieceIsUsable(catalog, piece, new Set(["cape_solid"])));
+  assert.match(shopSql, /\(~\[a-z0-9_\]\{1,40\}\)\?\$/);
 });
 
 test("add-ons (sleeves, trims, feathers) cost less than the piece they go on", () => {

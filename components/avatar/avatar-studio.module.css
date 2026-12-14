@@ -924,3 +924,68 @@
 .shop article hr {
   border-color: var(--app-border);
 }
+
+/* ------------------------------------------------------ Mercado */
+.marketBg {
+  min-height: calc(100vh - 64px);
+}
+
+.pageButton {
+  display: inline-grid;
+  min-width: 42px;
+  height: 42px;
+  place-items: center;
+  padding: 0 12px;
+  border-radius: 10px;
+  border: 1px solid var(--navy-line);
+  background: var(--navy-card);
+  font-weight: 700;
+  color: var(--app-text, #c9cfe3);
+}
+
+.pageButton:hover:not(:disabled) { border-color: var(--ink-soft); }
+.pageButton[aria-current="page"] { background: #e8ecf8; border-color: #e8ecf8; color: #0d1326; }
+.pageButton:disabled { opacity: 0.4; cursor: not-allowed; }
+.pageButton:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
+
+.pageJump {
+  width: 72px;
+  height: 42px;
+  padding: 0 10px;
+  border-radius: 10px;
+  border: 1px solid var(--navy-line);
+  background: var(--navy-card);
+  color: var(--app-text, #e8ecf8);
+  text-align: center;
+}
+
+.pageJump:focus { outline: none; border-color: var(--cyan); }
+
+.swatch2 {
+  display: flex;
+  width: 100%;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 6px 4px;
+  border-radius: 10px;
+  border: 1px solid transparent;
+  background: var(--navy);
+  font-size: 11px;
+  line-height: 1.2;
+  color: var(--ink-soft);
+  text-align: center;
+}
+
+.swatch2:hover { border-color: var(--ink-soft); color: var(--app-text, #fff); }
+.swatch2[aria-pressed="true"] { border-color: var(--cyan); color: var(--app-text, #fff); }
+.swatch2:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
+.swatch2 span { display: -webkit-box; overflow: hidden; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+
+/* Seis rarezas */
+.rarityText[data-rarity="uncommon"] { color: #7bd88f; }
+.rarityText[data-rarity="common"] { color: #a7b0c8; }
+.rarityText[data-rarity="mythic"] { color: #ff5a6e; }
+.tileArt[data-rarity="uncommon"], .detailStage[data-rarity="uncommon"] { background: radial-gradient(circle at 50% 60%, #1e4a3e, #142d29 70%); }
+.tileArt[data-rarity="mythic"], .detailStage[data-rarity="mythic"] { background: radial-gradient(circle at 50% 60%, #5a2335, #331722 70%); }
+.tileSub .rarityText { font-weight: 600; }

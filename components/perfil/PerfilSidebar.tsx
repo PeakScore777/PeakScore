@@ -15,11 +15,6 @@ const ITEMS = [
     image: "/images/profile/sidebar/avatar.png",
   },
   {
-    label: "Tienda",
-    href: "/perfil/tienda",
-    image: "/images/profile/sidebar/tienda.png",
-  },
-  {
     label: "Tu rango",
     href: "/perfil/rango",
     image: "/images/profile/sidebar/rangos.png",

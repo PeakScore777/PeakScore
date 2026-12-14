@@ -9,11 +9,11 @@
 --   (unlock_method = 'achievement'); solo la puede llamar el servidor.
 
 create table if not exists public.avatar_shop_offers (
-  id text primary key check (id ~ '^(char|piece):[a-z0-9_-]{1,80}$'),
+  id text primary key check (id ~ '^(char|piece):[a-z0-9_-]{1,80}(~[a-z0-9_]{1,40})?$'),
   kind text not null check (kind in ('character', 'piece')),
   name text not null check (char_length(name) between 1 and 120),
   price_coins integer not null check (price_coins >= 0),
-  rarity text not null check (rarity in ('common', 'rare', 'epic', 'legendary')),
+  rarity text not null check (rarity in ('common', 'uncommon', 'rare', 'epic', 'legendary', 'mythic')),
   unlock_method text not null default 'coins' check (unlock_method in ('coins', 'achievement')),
   -- Regla de desbloqueo futura, p. ej. {"simulations_completed": 5}.
   unlock_rule jsonb,
@@ -24,7 +24,7 @@ create table if not exists public.avatar_shop_offers (
 );
 
 comment on table public.avatar_shop_offers is
-  'Catálogo de la tienda de avatares: personajes armados (char:*) y piezas sueltas (piece:*). items = ids del catálogo LPC.';
+  'Catálogo del Mercado de avatares: personajes armados (char:*), piezas en todos sus colores (piece:<id>) y en un color (piece:<id>~<color>, items = <id>~<color>). Los personajes generados (char:gen-N) y los colores sueltos los registra el servidor con service_role al comprarlos, con el precio calculado en lib/avatar/market.mjs.';
 
 create index if not exists avatar_shop_offers_kind_active_idx
   on public.avatar_shop_offers (kind, is_active, sort_order);

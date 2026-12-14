@@ -5,9 +5,11 @@
  * Los precios aquí son solo para mostrar: el cobro real usa los precios de la
  * tabla avatar_shop_offers dentro de la función purchase_avatar_offer.
  */
-import { LPC_BASE_URL, type AvatarConfig } from "./lpc-catalog";
+import { LPC_BASE_URL, type AvatarConfig, type LpcCatalog } from "./lpc-catalog";
+import * as market from "./market.mjs";
 
-export type ShopRarity = "common" | "rare" | "epic" | "legendary";
+export type ShopRarity = "common" | "uncommon" | "rare" | "epic" | "legendary" | "mythic";
+export const RARITIES: ShopRarity[] = ["common", "uncommon", "rare", "epic", "legendary", "mythic"];
 
 export type ShopCharacter = {
   id: string;
@@ -33,34 +35,78 @@ export type AvatarShop = {
   free: string[];
   starter: AvatarConfig;
   piecePrices: Record<string, number>;
+  /** Solo los destacados; los generados se arman con market.generatedCharacter. */
   characters: ShopCharacter[];
+  generatedCount: number;
 };
 
-export const RARITY_LABELS: Record<ShopRarity, string> = {
-  common: "Común",
-  rare: "Rara",
-  epic: "Épica",
-  legendary: "Legendaria",
-};
+export const RARITY_LABELS = market.RARITY_LABELS as Record<ShopRarity, string>;
 
 export const pieceOfferId = (itemId: string) => `piece:${itemId}`;
 
+export const colorOfferId = (itemId: string, key: string) => `piece:${itemId}~${key}`;
+
 export function pieceRarity(price: number): ShopRarity {
-  return price < 100 ? "common" : price < 200 ? "rare" : price < 300 ? "epic" : "legendary";
+  return market.pieceRarity(price) as ShopRarity;
 }
+
+export type ColorOption = { key: string; label: string; variant?: string; palette?: string; channel?: string };
+
+/** Colores que se venden por separado de una pieza. */
+export function colorOptions(catalog: LpcCatalog, itemId: string): ColorOption[] {
+  return market.colorOptions(catalog, itemId) as ColorOption[];
+}
+
+/** Precio de la pieza en todos sus colores. */
+export function allColorsPrice(catalog: LpcCatalog, itemId: string, unitPrice: number): number {
+  return market.allColorsPrice(catalog, itemId, unitPrice) as number;
+}
+
+/** Personaje generado número `index` (o null). */
+export function generatedCharacter(catalog: LpcCatalog, shop: Pick<AvatarShop, "free" | "piecePrices">, index: number): ShopCharacter | null {
+  return market.generatedCharacter(catalog, shop, index) as ShopCharacter | null;
+}
+
+export const generatedIndexOf = (offerId: string) => market.generatedIndexOf(offerId) as number | null;
 
 /** Piezas que el estudiante puede usar: las gratuitas más las desbloqueadas. */
 export function usableItems(shop: Pick<AvatarShop, "free">, ownedItems: Iterable<string>) {
   return new Set<string>([...shop.free, ...ownedItems]);
 }
 
-/** Piezas de una configuración que todavía no son del estudiante. */
-export function lockedPieces(config: AvatarConfig, usable: Set<string>) {
-  return Object.values(config.pieces).filter((piece) => !usable.has(piece.id)).map((piece) => piece.id);
+/** Piezas (o colores) de una configuración que todavía no son del estudiante. */
+export function lockedPieces(config: AvatarConfig, usable: Set<string>, catalog: LpcCatalog) {
+  return Object.values(config.pieces).filter((piece) => !market.pieceIsUsable(catalog, piece, usable)).map((piece) => piece.id);
+}
+
+/** Índice compacto de los personajes generados (public/avatar-assets/lpc/market-index.json). */
+export type MarketIndex = {
+  count: number;
+  families: string[];
+  races: string[];
+  rarities: ShopRarity[];
+  n: string[];
+  f: number[];
+  r: number[];
+  y: number[];
+  p: number[];
+};
+
+let indexPromise: Promise<MarketIndex> | null = null;
+
+export function loadMarketIndex() {
+  if (!indexPromise) {
+    indexPromise = fetch(`${LPC_BASE_URL}/market-index.json?v=${SHOP_VERSION}`, { cache: "force-cache" }).then((res) => {
+      if (!res.ok) throw new Error("No se pudo cargar el mercado.");
+      return res.json() as Promise<MarketIndex>;
+    });
+    indexPromise.catch(() => { indexPromise = null; });
+  }
+  return indexPromise;
 }
 
 /** Súbelo cada vez que se regenere shop.json para que el navegador no use una copia vieja. */
-const SHOP_VERSION = "2026121402";
+const SHOP_VERSION = "2026121403";
 
 let shopPromise: Promise<AvatarShop> | null = null;
 

@@ -1,11 +1,6 @@
-import type { Metadata } from "next";
-import AvatarShopPage from "@/components/avatar/AvatarShopPage";
+import { redirect } from "next/navigation";
 
-export const metadata: Metadata = {
-  title: "Tienda | PeakScore",
-  description: "Personajes completos y piezas pixel-art para tu avatar.",
-};
-
+/** La tienda ahora es el Mercado, en la barra de navegación principal. */
 export default function TiendaPage() {
-  return <AvatarShopPage />;
+  redirect("/mercado");
 }

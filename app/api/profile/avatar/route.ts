@@ -5,13 +5,13 @@ import { sanitizeAvatarConfig, type LpcCatalog } from "@/lib/avatar/lpc-catalog"
 import { lockedPieces, usableItems, type AvatarShop } from "@/lib/avatar/avatar-shop";
 import { isNotMigrated, readAvatarOwnership } from "@/lib/avatar/avatar-ownership";
 import catalogJson from "@/public/avatar-assets/lpc/catalog.json";
-import freeItems from "@/lib/avatar/free-items.json";
+import marketData from "@/lib/avatar/market-data.json";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 const catalog = catalogJson as unknown as LpcCatalog;
-const shop: Pick<AvatarShop, "free"> = freeItems;
+const shop: Pick<AvatarShop, "free"> = marketData;
 const NO_STORE = { "Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff" };
 
 function fail(message: string, status: number, extra?: Record<string, unknown>) {
@@ -40,7 +40,7 @@ export async function GET() {
   const usable = usableItems(shop, ownership.ownedItems);
   let config = avatarResult.data ? sanitizeAvatarConfig(catalog, avatarResult.data.config) : null;
   // Si una pieza dejó de estar disponible, se vuelve al kit inicial.
-  if (config && lockedPieces(config, usable).length > 0) config = null;
+  if (config && lockedPieces(config, usable, catalog).length > 0) config = null;
 
   return NextResponse.json(
     { config, updatedAt: avatarResult.data?.updated_at ?? null, storage, ...ownership },
@@ -70,10 +70,10 @@ export async function PUT(request: Request) {
 
   // Solo se guardan piezas gratuitas o compradas: la comprobación ocurre aquí, en el servidor.
   const ownership = await readAvatarOwnership(supabase, user.id);
-  const locked = lockedPieces(config, usableItems(shop, ownership.ownedItems));
+  const locked = lockedPieces(config, usableItems(shop, ownership.ownedItems), catalog);
   if (locked.length > 0) {
     const names = locked.map((id) => catalog.items[id]?.n ?? id);
-    return fail(`Aún no tienes ${names.join(", ")}. Cómpralas en la tienda para guardarlas.`, 403, { locked });
+    return fail(`Aún no tienes ${names.join(", ")}. Cómpralas en el Mercado para guardarlas.`, 403, { locked });
   }
 
   const { error } = await supabase

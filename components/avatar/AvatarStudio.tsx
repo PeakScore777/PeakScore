@@ -179,7 +179,7 @@ export default function AvatarStudio() {
   const equippedIds = useMemo(() => new Set(Object.values(config.pieces).map((p) => p.id)), [config.pieces]);
   const usable = useMemo(() => (shop ? usableItems(shop, ownedItems) : new Set<string>()), [shop, ownedItems]);
   // Piezas que se están probando pero aún no son del estudiante.
-  const trying = useMemo(() => (shop ? lockedPieces(config, usable) : []), [shop, config, usable]);
+  const trying = useMemo(() => (shop && catalog ? lockedPieces(config, usable, catalog) : []), [shop, catalog, config, usable]);
 
   /** Compra una pieza suelta desde el editor. */
   const buyPiece = async (itemId: string) => {
@@ -368,8 +368,8 @@ export default function AvatarStudio() {
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-4">
-          <Link href="/perfil/tienda" className={styles.button}>
-            <ShoppingBag size={16} aria-hidden="true" /> Tienda
+          <Link href="/mercado" className={styles.button}>
+            <ShoppingBag size={16} aria-hidden="true" /> Mercado
           </Link>
           <span className={`${styles.coins}`} aria-label={`${formatCoins(coins)} PeakCoins`}>
             <Image src="/images/currency/peakcoin.webp" alt="" width={20} height={20} unoptimized />
@@ -570,7 +570,7 @@ export default function AvatarStudio() {
                   const item = catalog.items[id];
                   const equipped = equippedIds.has(id);
                   const locked = missingRequirements(catalog, config, id).length > 0;
-                  const owned = usable.has(id);
+                  const owned = usable.has(id) || [...usable].some((key) => key.startsWith(`${id}~`));
                   const price = shop?.piecePrices[id];
                   const piece = equipped ? config.pieces[item.t] : undefined;
                   return (
@@ -738,7 +738,7 @@ function PieceEditor({ catalog, config, slot, item, piece, skinSet, eyeSet, onCh
       {!owned && (
         <p className="mt-4 text-sm text-[var(--sage)]">
           {!shopReady
-            ? "La tienda se activará pronto. Mientras tanto puedes probarte esta pieza."
+            ? "El Mercado se activará pronto. Mientras tanto puedes probarte esta pieza."
             : price !== undefined && coins < price
               ? `Te faltan ${formatCoins(price - coins)} PeakCoins. Los ganas completando simulacros.`
               : "Te la estás probando. Cómprala para poder guardarla en tu avatar."}

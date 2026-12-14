@@ -1509,7 +1509,7 @@ export default function RegisterPage() {
                 </div>
               ))}
             </div>
-            <div className="relative -top-[48px]"><SignupExampleReviews /></div>
+            <div className="relative -top-[45px]"><SignupExampleReviews /></div>
             <button
               type="button"
               onClick={finishOnboarding}

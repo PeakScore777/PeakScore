@@ -1168,7 +1168,7 @@
   height: 42px;
   flex: none;
   align-items: center;
-  overflow: hidden;
+  overflow: visible;
   border: 1px solid var(--navy-line);
   border-radius: 999px;
   background: var(--navy-card);
@@ -1282,6 +1282,77 @@
   pointer-events: auto;
   transform: scale(1);
 }
+/* Tema claro: texto, iconos y acción de cierre con contraste negro. */
+:global(:root:not([data-theme="dark"])) .shop .marketSearchInput,
+:global(:root:not([data-theme="dark"])) .shop .marketSearchInput::placeholder,
+:global(:root:not([data-theme="dark"])) .shop .marketSearchIcon,
+:global(:root:not([data-theme="dark"])) .shop .marketSearchClose,
+:global(:root:not([data-theme="dark"])) .shop .marketSearchClose:hover,
+:global(:root:not([data-theme="dark"])) .shop .marketSearchTrigger {
+  color: #111827;
+}
+
+:global(:root:not([data-theme="dark"])) .shop .marketSearchClose:hover,
+:global(:root:not([data-theme="dark"])) .shop .marketSearchTrigger:hover {
+  background: rgb(17 24 39 / 8%);
+}
+
+/* Tooltip propio, oscuro y limpio; evita el tooltip nativo del navegador. */
+.marketSearchClose {
+  position: relative;
+}
+
+.marketSearchClose::after {
+  content: attr(data-tooltip);
+  position: absolute;
+  top: calc(100% + 9px);
+  right: 0;
+  z-index: 1210;
+  padding: 7px 10px;
+  border: 1px solid rgb(255 255 255 / 12%);
+  border-radius: 8px;
+  background: #111827;
+  color: #fff;
+  box-shadow: 0 8px 24px rgb(0 0 0 / 24%);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.2;
+  letter-spacing: .01em;
+  white-space: nowrap;
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transform: translateY(-3px);
+  transition: opacity 140ms ease, transform 140ms ease, visibility 140ms ease;
+}
+
+.marketSearchClose::before {
+  content: "";
+  position: absolute;
+  top: calc(100% + 4px);
+  right: 11px;
+  z-index: 1211;
+  border: 5px solid transparent;
+  border-bottom-color: #111827;
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition: opacity 140ms ease, visibility 140ms ease;
+}
+
+.marketSearchClose:hover::after,
+.marketSearchClose:hover::before,
+.marketSearchClose:focus-visible::after,
+.marketSearchClose:focus-visible::before {
+  opacity: 1;
+  visibility: visible;
+}
+
+.marketSearchClose:hover::after,
+.marketSearchClose:focus-visible::after {
+  transform: translateY(0);
+}
+
 
 @keyframes marketFilterMenuIn {
   from { opacity: 0; transform: translateY(-4px) scale(.985); }

@@ -1500,7 +1500,7 @@ export default function RegisterPage() {
 
         return (
           <div className="space-y-3">
-            <div className="overflow-hidden rounded-[16px] border border-white/[0.12] bg-[#1b1b1d] px-3 py-0 sm:px-4">
+            <div className="relative -top-[60px] overflow-hidden rounded-[16px] border border-white/[0.12] bg-[#1b1b1d] px-3 py-0 sm:px-4">
               {summaryItems.map(({ label, value, detail }) => (
                 <div key={label} className="border-b border-white/[0.09] py-2.5 last:border-0">
                   <p className="text-[10px] font-medium text-zinc-400">{label}</p>
@@ -1509,14 +1509,24 @@ export default function RegisterPage() {
                 </div>
               ))}
             </div>
-            <SignupExampleReviews />
+            <div className="relative -top-[40px]"><SignupExampleReviews /></div>
             <button
               type="button"
               onClick={finishOnboarding}
-              className="flex h-[48px] w-full items-center justify-center rounded-[12px] bg-[#d72d91] px-4 text-[13px] font-extrabold text-white shadow-[0_8px_24px_rgba(215,45,145,.22)] transition hover:brightness-110 active:scale-[.99]"
+              className="relative -top-[10px] flex h-[48px] w-full items-center justify-center rounded-[12px] bg-[#d72d91] px-4 text-[13px] font-extrabold text-white shadow-[0_8px_24px_rgba(215,45,145,.22)] transition hover:brightness-110 active:scale-[.99]"
             >
               Ya estoy listo para empezar
             </button>
+            <p className="relative -top-[10px] px-2 text-center text-[10px] leading-4 text-zinc-500">
+              Al continuar, aceptas nuestros{" "}
+              <a href="https://www.studley.ai/terms" target="_blank" rel="noopener noreferrer" className="underline decoration-white/30 underline-offset-2 transition hover:text-zinc-300">
+                Términos de servicio
+              </a>{" "}
+              y{" "}
+              <a href="https://www.studley.ai/privacy" target="_blank" rel="noopener noreferrer" className="underline decoration-white/30 underline-offset-2 transition hover:text-zinc-300">
+                Política de privacidad
+              </a>
+            </p>
           </div>
         );
       }
@@ -1549,7 +1559,7 @@ export default function RegisterPage() {
     return (
       <main className="min-h-[100svh] bg-[#0b0b0c] px-4 py-3 text-white sm:px-6 sm:py-4">
         <div className="mx-auto flex min-h-[calc(100svh-1.5rem)] w-full max-w-[640px] flex-col justify-center">
-          <div className="mb-2 flex flex-col items-center text-center">
+          <div className="relative -top-[60px] mb-2 flex flex-col items-center text-center">
             <span className="mb-2 grid h-10 w-10 place-items-center rounded-full bg-[#1bb67c] text-white">
               <Check size={22} strokeWidth={3} />
             </span>

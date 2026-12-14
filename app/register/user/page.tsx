@@ -1008,7 +1008,7 @@ export default function RegisterPage() {
                           Verificando...
                         </>
                       ) : (
-Verificar correo
+                        <>Verificar correo</>
                       )}
                     </button>
                   </form>

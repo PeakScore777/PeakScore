@@ -200,6 +200,7 @@ export default function RegisterPage() {
     if (loading) return;
 
     setError("");
+    setEmailPolicyMessage("");
     setSubmitAttempted(true);
 
     const cleanName = name.trim().replace(/\s+/g, " ");
@@ -288,30 +289,30 @@ export default function RegisterPage() {
           code: emailPolicyCheckError.code ?? "UNKNOWN",
           status: emailPolicyCheckError.status ?? "UNKNOWN",
         });
-        const message = "No pudimos comprobar la seguridad de este correo. Inténtalo nuevamente.";
+        const message = "No pudimos comprobar este correo en este momento. Inténtalo nuevamente.";
         setEmailPolicyMessage(message);
-        setError(message);
+        setError("");
         return;
       }
 
       if (emailPolicy === "provider") {
-        const message = "Por ahora no aceptamos direcciones de Proton Mail. Usa un correo personal de Gmail, Outlook, iCloud u otro proveedor permitido.";
+        const message = "Proton Mail no está admitido por ahora. Utiliza Gmail, Outlook, iCloud u otro proveedor de correo personal.";
         setEmailPolicyMessage(message);
-        setError(message);
+        setError("");
         return;
       }
 
       if (emailPolicy === "disposable") {
-        const message = "No se permiten correos temporales o desechables. Usa una dirección de correo permanente para crear tu cuenta.";
+        const message = "No se admiten correos temporales. Utiliza una dirección personal y permanente para crear tu cuenta.";
         setEmailPolicyMessage(message);
-        setError(message);
+        setError("");
         return;
       }
 
       if (emailPolicy !== "allowed") {
-        const message = "No pudimos validar el dominio de este correo. Comprueba la dirección e inténtalo nuevamente.";
+        const message = "No pudimos validar el dominio. Revisa la dirección e inténtalo nuevamente.";
         setEmailPolicyMessage(message);
-        setError(message);
+        setError("");
         return;
       }
 
@@ -371,17 +372,17 @@ export default function RegisterPage() {
         });
 
         if (authErrorMessage.includes("peakscore_temp_email_blocked")) {
-          const message = "No se permiten correos temporales o desechables. Usa una dirección de correo permanente para crear tu cuenta.";
+          const message = "No se admiten correos temporales. Utiliza una dirección personal y permanente para crear tu cuenta.";
           setEmailPolicyMessage(message);
-          setError(message);
+          setError("");
           resetCaptcha();
           return;
         }
 
         if (authErrorMessage.includes("peakscore_email_provider_blocked")) {
-          const message = "Por ahora no aceptamos direcciones de Proton Mail. Usa un correo personal de Gmail, Outlook, iCloud u otro proveedor permitido.";
+          const message = "Proton Mail no está admitido por ahora. Utiliza Gmail, Outlook, iCloud u otro proveedor de correo personal.";
           setEmailPolicyMessage(message);
-          setError(message);
+          setError("");
           resetCaptcha();
           return;
         }
@@ -707,10 +708,28 @@ export default function RegisterPage() {
                             setEmailPolicyMessage("");
                             setError("");
                           }}
-                          className={`h-[52px] w-full rounded-xl border bg-[#111111] px-3 text-[14px] outline-none transition ${emailInvalid ? "border-red-500 focus:border-red-500" : "border-white/[0.12] focus:border-neutral-500"}`}
+                          aria-invalid={emailInvalid}
+                          aria-describedby={emailPolicyMessage ? "register-email-feedback" : undefined}
+                          className={`h-[52px] w-full rounded-xl border bg-[#111111] px-3 text-[14px] outline-none transition ${emailInvalid ? "border-white/35 focus:border-white/50" : "border-white/[0.12] focus:border-neutral-500"}`}
                           required
                         />
                       </div>
+
+                      {emailPolicyMessage && (
+                        <div
+                          id="register-email-feedback"
+                          role="alert"
+                          aria-live="polite"
+                          className="mt-2 border-l border-white/25 py-0.5 pl-3"
+                        >
+                          <p className="text-[10px] font-semibold tracking-[0.04em] text-neutral-300">
+                            Correo no admitido
+                          </p>
+                          <p className="mt-0.5 text-[11px] leading-[1.55] text-neutral-500">
+                            {emailPolicyMessage}
+                          </p>
+                        </div>
+                      )}
                     </div>
 
                     {/* Contraseña */}
@@ -917,7 +936,7 @@ export default function RegisterPage() {
                       <div
                         role="alert"
                         aria-live="polite"
-                        className="rounded-lg border border-red-400/20 bg-red-400/[0.07] px-3 py-2.5 text-[11px] leading-5 text-red-200"
+                        className="border-l border-white/25 py-0.5 pl-3 text-[11px] leading-5 text-neutral-400"
                       >
                         {error}
                       </div>
@@ -1048,7 +1067,7 @@ export default function RegisterPage() {
                     {verificationError && (
                       <div
                         role="alert"
-                        className="rounded-lg border border-red-400/20 bg-red-400/[0.07] px-3 py-2.5 text-[11px] leading-5 text-red-200"
+                        className="border-l border-white/25 py-0.5 pl-3 text-[11px] leading-5 text-neutral-400"
                       >
                         {verificationError}
                       </div>

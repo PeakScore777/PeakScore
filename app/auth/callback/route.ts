@@ -33,7 +33,7 @@ export async function GET(request: Request) {
           const parsed: unknown = JSON.parse(rawOnboarding);
           if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
             const input = parsed as Record<string, unknown>;
-            const schoolGrades = ["noveno", "decimo", "undecimo", "graduado", "otro"];
+            const schoolGrades = ["sexto", "septimo", "octavo", "noveno", "decimo", "undecimo", "graduado", "otro"];
             const experiences = [
               "principiante",
               "simulacros",
@@ -52,7 +52,7 @@ export async function GET(request: Request) {
               currentNeed: typeof input.currentNeed === "string" ? input.currentNeed.slice(0, 60) : "",
               examDate: typeof input.examDate === "string" ? input.examDate.slice(0, 40) : "",
               examDateType: typeof input.examDateType === "string" ? input.examDateType.slice(0, 30) : "",
-              dailyMinutes: Number.isInteger(minutes) && minutes >= 5 && minutes <= 720 ? minutes : 30,
+              dailyMinutes: Number.isInteger(minutes) && minutes >= 5 && minutes <= 600 ? minutes : 30,
               targetScore: Number.isInteger(score) && score >= 0 && score <= 500 ? score : 350,
               concern: typeof input.concern === "string" ? input.concern.slice(0, 60) : "",
               learningGoal: learningGoals.includes(String(input.learningGoal)) ? input.learningGoal : "fundamentos",

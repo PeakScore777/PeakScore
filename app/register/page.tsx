@@ -577,7 +577,7 @@ export default function RegisterPage() {
         return "Un plan corto y constante puede ayudarte a mantener el ritmo de preparación.";
       case "targetPreview":
         return isParent
-          ? "Una preparación constante puede ayudarle a fortalecer sus competencias para el Saber 11."
+          ? ""
           : "Tu puntaje objetivo nos ayudará a orientar la práctica y los simulacros. No es una predicción de tu resultado.";
       case "concern":
         return "";
@@ -1096,9 +1096,6 @@ export default function RegisterPage() {
               <div className="rounded-[13px] p-4" style={{ backgroundColor: accent + "18" }}>
                 <p className="text-[19px] font-extrabold leading-tight text-white">
                   Ayúdale a conseguir las calificaciones que necesita para su futuro.
-                </p>
-                <p className="mt-2 text-[12px] leading-5 text-zinc-400">
-                  PeakScore organizará una ruta de práctica para que pueda avanzar por competencias y revisar su progreso.
                 </p>
               </div>
               <svg viewBox="0 0 320 104" role="img" aria-label="Ilustración del progreso de estudio" className="h-[104px] w-full">

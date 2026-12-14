@@ -15,6 +15,11 @@ const ITEMS = [
     image: "/images/profile/sidebar/personajes.png",
   },
   {
+    label: "Avatar",
+    href: "/perfil/avatar",
+    image: "/images/profile/sidebar/avatar.png",
+  },
+  {
     label: "Tu rango",
     href: "/perfil/rango",
     image: "/images/profile/sidebar/rangos.png",
@@ -48,7 +53,7 @@ function SidebarItemsSkeleton() {
       aria-hidden="true"
       className="flex flex-col gap-3 px-3"
     >
-      {[0, 1, 2, 3].map((item) => (
+      {[0, 1, 2, 3, 4].map((item) => (
         <div
           key={item}
           className="flex min-h-[82px] items-center gap-4 rounded-xl border border-[#49305f]/40 px-3"
@@ -331,7 +336,7 @@ export default function PerfilSidebar({
             aria-hidden="true"
             className="mx-auto flex max-w-lg items-stretch justify-around gap-2"
           >
-            {[0, 1, 2, 3].map((item) => (
+            {[0, 1, 2, 3, 4].map((item) => (
               <div
                 key={item}
                 className="flex min-w-0 flex-1 flex-col items-center gap-1.5 rounded-xl px-1 py-2"

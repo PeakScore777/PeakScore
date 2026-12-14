@@ -1,0 +1,229 @@
+/**
+ * Tipos y reglas del catálogo de avatares (recursos del Universal LPC
+ * Spritesheet Character Generator). El catálogo se genera con
+ * `node scripts/avatar/build-lpc-catalog.mjs` y vive en
+ * `public/avatar-assets/lpc/catalog.json`.
+ *
+ * Este módulo no depende del navegador: lo usan tanto el editor como la API
+ * que valida las configuraciones guardadas.
+ */
+
+export const LPC_BASE_URL = "/avatar-assets/lpc";
+export const LPC_FRAME = 64;
+
+export type BodyType = "male" | "female" | "muscular" | "teen";
+export type AvatarAnimation = "idle" | "walk" | "run";
+/** 0 = espalda, 1 = izquierda, 2 = frente, 3 = derecha (filas LPC). */
+export type AvatarDirection = 0 | 1 | 2 | 3;
+
+export const BODY_TYPE_LABELS: Record<BodyType, string> = {
+  male: "Masculina",
+  female: "Femenina",
+  muscular: "Atlética",
+  teen: "Juvenil",
+};
+
+export const ANIMATION_LABELS: Record<AvatarAnimation, string> = {
+  idle: "Reposo",
+  walk: "Caminar",
+  run: "Correr",
+};
+
+/** Ciclos de fotogramas y duración por fotograma (ms), según el generador LPC. */
+export const ANIMATION_TIMING: Record<AvatarAnimation, { cycle: number[]; ms: number }> = {
+  idle: { cycle: [0, 0, 1], ms: 420 },
+  walk: { cycle: [1, 2, 3, 4, 5, 6, 7, 8], ms: 105 },
+  run: { cycle: [0, 1, 2, 3, 4, 5, 6, 7], ms: 85 },
+};
+
+const ANIM_BITS: Record<AvatarAnimation, number> = { idle: 1, walk: 2, run: 4 };
+
+export type CatalogLayer = {
+  /** Profundidad: las capas se dibujan de menor a mayor. */
+  z: number;
+  /** Ruta base por complexión (o una sola ruta si es igual para todas). */
+  p: string | Partial<Record<BodyType, string>>;
+  /** Animaciones disponibles por complexión (bits: 1 reposo, 2 caminar, 4 correr). */
+  a: number | Partial<Record<BodyType, number>>;
+  /** Hoja de caminar sobredimensionada (fotogramas de 128 px). */
+  o?: 1;
+};
+
+export type CatalogChannel = {
+  k: string;
+  l: string;
+  m: string;
+  /** Canal global: sigue el tono de piel o el color de ojos. */
+  g?: "skin" | "eyes";
+  /** Colores pintados en el PNG. */
+  s: string[];
+  /** Índice en `paletteSets`. */
+  o: number;
+};
+
+export type CatalogItem = {
+  n: string;
+  t: string;
+  c: string;
+  g: string;
+  b: BodyType[];
+  l: CatalogLayer[];
+  v?: { id: string; n: string }[];
+  ch?: CatalogChannel[];
+  tg?: string[];
+  rq?: string[];
+  rp?: Record<string, Record<string, string>>;
+  on?: string;
+};
+
+export type LpcCatalog = {
+  v: number;
+  frame: number;
+  bodyTypes: BodyType[];
+  palettes: Record<string, { n: string; c: string[] }>;
+  paletteSets: string[][];
+  categories: { id: string; label: string; groups: { id: string; label: string; items: string[] }[] }[];
+  items: Record<string, CatalogItem>;
+};
+
+export type CreditEntry = { f: string; a: string[]; l: string[]; u: string[]; n?: string };
+export type LpcCredits = Record<string, CreditEntry[]>;
+
+/** Pieza equipada. `colors` asigna una paleta a cada canal propio. */
+export type EquippedPiece = {
+  id: string;
+  variant?: string;
+  colors?: Record<string, string>;
+};
+
+export type AvatarConfig = {
+  v: 1;
+  bodyType: BodyType;
+  skin: string;
+  eyes: string;
+  animation: AvatarAnimation;
+  /** Una pieza por ranura (type_name del catálogo). */
+  pieces: Record<string, EquippedPiece>;
+};
+
+export const DEFAULT_AVATAR: AvatarConfig = {
+  v: 1,
+  bodyType: "male",
+  skin: "body.ulpc.light",
+  eyes: "eye.ulpc.blue",
+  animation: "idle",
+  pieces: {
+    shadow: { id: "shadow" },
+    body: { id: "body" },
+    head: { id: "heads_human_male" },
+    expression: { id: "face_neutral" },
+    hair: { id: "hair_bedhead", colors: { color_1: "hair.ulpc.chestnut" } },
+    clothes: { id: "torso_clothes_longsleeve2", colors: { color_1: "cloth.ulpc.forest" } },
+    legs: { id: "legs_pants", colors: { color_1: "cloth.ulpc.charcoal" } },
+    shoes: { id: "feet_boots_basic", colors: { color_1: "cloth.ulpc.leather" } },
+  },
+};
+
+/** Ranuras que siempre deben existir para que el personaje no quede incompleto. */
+export const REQUIRED_SLOTS = ["body", "head"] as const;
+
+export function layerPath(layer: CatalogLayer, bodyType: BodyType): string | null {
+  if (typeof layer.p === "string") return layer.p;
+  return layer.p[bodyType] ?? null;
+}
+
+export function layerMask(layer: CatalogLayer, bodyType: BodyType): number {
+  if (typeof layer.a === "number") return layer.a;
+  return layer.a[bodyType] ?? 0;
+}
+
+export function supportsAnimation(mask: number, animation: AvatarAnimation) {
+  return (mask & ANIM_BITS[animation]) !== 0;
+}
+
+/** Etiquetas que aportan las piezas equipadas (p. ej. "human" para expresiones). */
+export function equippedTags(catalog: LpcCatalog, config: AvatarConfig) {
+  const tags = new Set<string>();
+  for (const piece of Object.values(config.pieces)) {
+    for (const tag of catalog.items[piece.id]?.tg ?? []) tags.add(tag);
+  }
+  return tags;
+}
+
+export function missingRequirements(catalog: LpcCatalog, config: AvatarConfig, itemId: string) {
+  const item = catalog.items[itemId];
+  if (!item?.rq) return [];
+  const tags = equippedTags(catalog, config);
+  return item.rq.filter((tag) => !tags.has(tag));
+}
+
+/** Nombre original de las piezas a las que otras hacen referencia (p. ej. la cabeza). */
+export function placeholderValues(catalog: LpcCatalog, config: AvatarConfig) {
+  const values: Record<string, string> = {};
+  for (const piece of Object.values(config.pieces)) {
+    const item = catalog.items[piece.id];
+    if (item?.on) values[item.t] = item.on;
+  }
+  return values;
+}
+
+/** Sustituye `${head}` y similares; devuelve null si la combinación no existe. */
+export function resolvePlaceholders(item: CatalogItem, path: string, values: Record<string, string>) {
+  if (!path.includes("${")) return path;
+  let resolved = path;
+  for (const [typeName, table] of Object.entries(item.rp ?? {})) {
+    const token = "${" + typeName + "}";
+    if (!resolved.includes(token)) continue;
+    const replacement = table[values[typeName] ?? ""];
+    if (!replacement) return null;
+    resolved = resolved.split(token).join(replacement);
+  }
+  return resolved.includes("${") ? null : resolved;
+}
+
+/** Comprueba y normaliza una configuración (también se usa en el servidor). */
+export function sanitizeAvatarConfig(catalog: LpcCatalog, input: unknown): AvatarConfig | null {
+  if (!input || typeof input !== "object") return null;
+  const raw = input as Partial<AvatarConfig>;
+  const bodyType = catalog.bodyTypes.includes(raw.bodyType as BodyType) ? (raw.bodyType as BodyType) : null;
+  if (!bodyType) return null;
+  const animation = (["idle", "walk", "run"] as const).includes(raw.animation as AvatarAnimation)
+    ? (raw.animation as AvatarAnimation)
+    : "idle";
+  const skin = typeof raw.skin === "string" && raw.skin.startsWith("body.") && catalog.palettes[raw.skin] ? raw.skin : DEFAULT_AVATAR.skin;
+  const eyes = typeof raw.eyes === "string" && raw.eyes.startsWith("eye.") && catalog.palettes[raw.eyes] ? raw.eyes : DEFAULT_AVATAR.eyes;
+
+  const pieces: Record<string, EquippedPiece> = {};
+  const rawPieces = raw.pieces && typeof raw.pieces === "object" ? raw.pieces : {};
+  const entries = Object.entries(rawPieces);
+  if (entries.length > 40) return null;
+
+  for (const [slot, value] of entries) {
+    if (!value || typeof value !== "object") continue;
+    const piece = value as EquippedPiece;
+    const item = typeof piece.id === "string" ? catalog.items[piece.id] : undefined;
+    if (!item || item.t !== slot || !item.b.includes(bodyType)) continue;
+
+    const clean: EquippedPiece = { id: piece.id };
+    if (item.v) {
+      const variant = item.v.find((v) => v.id === piece.variant)?.id ?? item.v[0].id;
+      clean.variant = variant;
+    }
+    if (item.ch && piece.colors && typeof piece.colors === "object") {
+      const colors: Record<string, string> = {};
+      for (const channel of item.ch) {
+        if (channel.g) continue;
+        const chosen = (piece.colors as Record<string, unknown>)[channel.k];
+        if (typeof chosen === "string" && catalog.paletteSets[channel.o]?.includes(chosen)) colors[channel.k] = chosen;
+      }
+      if (Object.keys(colors).length > 0) clean.colors = colors;
+    }
+    pieces[slot] = clean;
+  }
+
+  for (const slot of REQUIRED_SLOTS) {
+    if (!pieces[slot]) pieces[slot] = { ...DEFAULT_AVATAR.pieces[slot] };
+  }
+
+  return { v: 1, bodyType, skin, eyes, animation, pieces };
+}

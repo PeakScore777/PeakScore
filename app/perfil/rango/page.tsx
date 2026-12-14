@@ -1171,28 +1171,33 @@ export default function RangoPage() {
 
         /* Premium blackletter with a polished, colored mirror finish. */
         .rank-premium-metal {
-          font-family: var(--font-name-medieval), serif;
+          font-family: var(--font-name-premium), Georgia, serif;
           font-weight: 400;
-          letter-spacing: .035em;
-          color: #f7d9de;
+          letter-spacing: .005em;
+          color: #e23d51;
           background-image: linear-gradient(
             180deg,
-            #fff8f7 0%,
-            #ffdce0 10%,
-            #ff8d9a 22%,
-            #d83b55 36%,
-            #76182b 49%,
-            #f5a2ab 61%,
-            #fff4f0 72%,
-            #c62946 84%,
-            #ffdae0 100%
+            #fff1eb 0%,
+            #ffc4c1 12%,
+            #ed7980 25%,
+            #c92e42 42%,
+            #7f1027 54%,
+            #b91e36 65%,
+            #f58d91 78%,
+            #ffded7 88%,
+            #a71932 100%
           );
           background-size: 100% 220%;
           background-position: 50% 0%;
           background-clip: text;
           -webkit-background-clip: text;
           -webkit-text-fill-color: transparent;
-          -webkit-text-stroke: .35px rgba(82, 10, 26, .72);
+          -webkit-text-stroke: 1px #4b0a18;
+          paint-order: stroke fill;
+          text-shadow:
+            0 1px 0 rgba(255, 242, 232, .72),
+            0 2px 0 rgba(119, 12, 32, .92),
+            0 4px 2px rgba(0, 0, 0, .5);
           filter: drop-shadow(0 2px 1px rgba(0, 0, 0, .52));
           animation: rank-premium-mirror 5s ease-in-out infinite;
         }

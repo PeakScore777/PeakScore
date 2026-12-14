@@ -2,7 +2,6 @@
 
 import Image from "next/image";
 import InsigniasSkeleton from "./InsigniasSkeleton";
-import { LockKeyhole, Target } from "lucide-react";
 import { createPortal } from "react-dom";
 import {
   useCallback,
@@ -23,98 +22,8 @@ type BadgeItem = {
 };
 
 const ASSETS = {
-  reward: "/dashboard/premio-pixel.webp",
+  lock: "/images/ranks/ui/rank-lock.webp",
 } as const;
-
-/*
- * Diseño inicial. Los valores de progreso se conectarán a la API segura.
- * No se concede ninguna insignia desde el navegador.
- * Los requisitos acordados son:
- * - Aprendizaje I: 5 simulacros simples.
- * - Aprendizaje II: 15 simulacros simples.
- * - Aprendizaje III: 30 simulacros simples.
- * - Constante I: 3 simulacros completos.
- * - Racha I, II y III: 6, 20 y 50 días consecutivos.
- */
-const BADGES: BadgeItem[] = [
-  {
-    id: "aprendizaje-1",
-    name: "Aprendizaje I",
-    image: "/badges/aprendizaje-1.png",
-    description:
-      "Toda gran aventura comienza con una decisión. Esta insignia representa tus primeros pasos en PeakScore: enfrentarte a las preguntas, comprobar lo que sabes y convertir la práctica en el comienzo de algo más grande.",
-    requirement: "Completa 5 simulacros simples.",
-    target: 5,
-    progress: 0,
-    unlocked: false,
-  },
-  {
-    id: "aprendizaje-2",
-    name: "Aprendizaje II",
-    image: "/badges/aprendizaje-2.png",
-    description:
-      "El conocimiento se construye intento a intento. Cada simulacro te permite reconocer tus fortalezas, detectar qué debes mejorar y prepararte para desafíos académicos cada vez mayores.",
-    requirement: "Completa 15 simulacros simples.",
-    target: 15,
-    progress: 0,
-    unlocked: false,
-  },
-  {
-    id: "aprendizaje-3",
-    name: "Aprendizaje III",
-    image: "/badges/aprendizaje-3.png",
-    description:
-      "Has alcanzado una meta que exige perseverancia. Esta insignia reconoce el camino recorrido a través de la práctica y el compromiso con tu preparación.",
-    requirement: "Completa 30 simulacros simples.",
-    target: 30,
-    progress: 0,
-    unlocked: false,
-  },
-  {
-    id: "constante-1",
-    name: "Constante I",
-    image: "/badges/constante-1.png",
-    description:
-      "Los simulacros completos ponen a prueba tu preparación de principio a fin. Esta insignia representa la disciplina de asumir un desafío completo y terminarlo correctamente.",
-    requirement: "Completa 3 simulacros completos.",
-    target: 3,
-    progress: 0,
-    unlocked: false,
-  },
-  {
-    id: "racha-1",
-    name: "Racha I",
-    image: "/badges/racha-1.png",
-    description:
-      "La constancia comienza cuando vuelves a estudiar incluso después de un día difícil. Construye una rutina y demuestra que puedes mantener tu compromiso con el aprendizaje.",
-    requirement: "Mantén una racha de 6 días consecutivos.",
-    target: 6,
-    progress: 0,
-    unlocked: false,
-  },
-  {
-    id: "racha-2",
-    name: "Racha II",
-    image: "/badges/racha-2.png",
-    description:
-      "Veinte días de constancia son veinte oportunidades de elegir tu crecimiento. Mantén tu hábito, continúa avanzando y convierte el estudio en una parte de tu progreso.",
-    requirement: "Mantén una racha de 20 días consecutivos.",
-    target: 20,
-    progress: 0,
-    unlocked: false,
-  },
-  {
-    id: "racha-3",
-    name: "Racha III",
-    image: "/badges/racha-3.png",
-    description:
-      "Cincuenta días representan un compromiso extraordinario. Esta insignia simboliza la paciencia, la continuidad y las decisiones diarias que te acercan a tus objetivos.",
-    requirement: "Mantén una racha de 50 días consecutivos.",
-    target: 50,
-    progress: 0,
-    unlocked: false,
-  },
-];
 
 function getProgress(badge: BadgeItem) {
   if (badge.target <= 0) return 0;
@@ -122,86 +31,6 @@ function getProgress(badge: BadgeItem) {
   return Math.min(
     100,
     Math.max(0, (badge.progress / badge.target) * 100),
-  );
-}
-
-function BadgeCard({
-  badge,
-  index,
-  onClick,
-}: {
-  badge: BadgeItem;
-  index: number;
-  onClick: () => void;
-}) {
-  const progress = getProgress(badge);
-
-  const badgeStyle: CSSProperties = {
-    animationDelay: `${Math.min(index * 55, 350)}ms`,
-  };
-
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      aria-label={`Ver detalles de ${badge.name}`}
-      className={`badge-card insignias-badge-card group relative flex min-w-0 flex-col items-center overflow-hidden rounded-xl border p-3 text-center transition duration-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--app-text-muted)] sm:p-4`}
-      style={badgeStyle}
-    >
-      <span aria-hidden="true" className="badge-card-shine" />
-
-      <div className="relative flex h-[145px] w-full items-center justify-center sm:h-[160px]">
-
-        <Image
-          src={badge.image}
-          alt={`Insignia ${badge.name}`}
-          width={180}
-          height={180}
-          sizes="(max-width: 639px) 125px, 150px"
-          className={`badge-image relative z-10 h-[120px] w-[120px] object-contain transition duration-300 group-hover:scale-[1.045] sm:h-[145px] sm:w-[145px] ${
-            badge.unlocked ? "badge-image-earned" : "badge-image-locked"
-          }`}
-        />
-
-        {!badge.unlocked && (
-          <span className="rank-lock-corner absolute bottom-0 right-0 z-20 flex h-9 w-9 items-center justify-center rounded-lg border border-[var(--insignias-panel-border)] bg-[var(--insignias-page-background)] shadow-xl sm:bottom-1 sm:right-1 sm:h-10 sm:w-10">
-            <LockKeyhole size={19} strokeWidth={2.1} className="text-[var(--insignias-muted)]" aria-hidden="true" />
-          </span>
-        )}
-      </div>
-
-      <div className="relative z-10 mt-2 flex min-h-[40px] w-full flex-col items-center">
-        <h3 className="text-sm font-extrabold leading-5 sm:text-base">
-          {badge.name}
-        </h3>
-      </div>
-
-      <div className="relative z-10 mt-3 w-full">
-        <div className="h-2 overflow-hidden rounded-full bg-[var(--insignias-progress-track)]">
-          <div
-            className="badge-progress-fill h-full rounded-full transition-[width] duration-700"
-            style={{
-              width: `${progress}%`,
-              backgroundColor: "var(--insignias-progress-fill)",
-            }}
-          />
-        </div>
-
-        <p
-          className="pixel-font mt-3 text-[8px]"
-          style={{ color: "var(--insignias-progress-fill)" }}
-        >
-          {badge.progress}/{badge.target}
-        </p>
-      </div>
-
-      <span className="relative z-10 mt-4 inline-flex items-center gap-2 text-[10px] font-bold text-slate-400 transition group-hover:text-white">
-        Ver detalles
-        <span aria-hidden="true" className="badge-chevron">
-          ›
-        </span>
-      </span>
-    </button>
   );
 }
 
@@ -275,14 +104,18 @@ function BadgeDetails({
             </div>
 
             {!badge.unlocked && (
-              <div className="rank-lock-corner absolute bottom-5 right-5 z-30 flex h-12 w-12 items-center justify-center rounded-xl border border-[var(--insignias-panel-border)] bg-[var(--insignias-page-background)] shadow-xl sm:bottom-7 sm:right-7">
-                <LockKeyhole size={27} strokeWidth={1.9} className="text-[var(--insignias-muted)]" aria-hidden="true" />
-              </div>
+              <Image
+                src={ASSETS.lock}
+                alt="Insignia bloqueada"
+                width={58}
+                height={58}
+                className="absolute bottom-4 right-4 z-30 h-12 w-12 object-contain sm:bottom-6 sm:right-6 sm:h-14 sm:w-14"
+              />
             )}
 
           </div>
 
-          <div className="max-h-[85vh] overflow-y-auto p-5 sm:p-8 lg:p-9">
+          <div className="badge-detail-scroll max-h-[85vh] overflow-y-auto p-5 sm:p-8 lg:p-9">
             <h2
               id="badge-detail-title"
               className="mt-5 text-2xl font-black leading-tight sm:text-3xl lg:text-4xl"
@@ -294,24 +127,13 @@ function BadgeDetails({
               {badge.description}
             </p>
 
-            <div
-              className="badge-objective-panel relative mt-7 overflow-hidden rounded-xl border bg-[var(--insignias-panel)]"
-            >
-              <div className="p-4 sm:p-5">
-                <p
-                  className="pixel-font text-[8px] uppercase tracking-[0.17em] text-[var(--insignias-muted)] sm:text-[9px]"
-                >
-                  TU OBJETIVO
-                </p>
-
-                <div className="mt-4 flex items-center gap-4">
-                  <Target size={42} strokeWidth={1.7} className="h-14 w-14 shrink-0 text-[var(--insignias-muted)] sm:h-16 sm:w-16" aria-hidden="true" />
-
-                  <p className="text-sm font-bold leading-6 text-white sm:text-base">
-                    {badge.requirement}
-                  </p>
-                </div>
-              </div>
+            <div className="mt-7">
+              <p className="pixel-font text-[8px] uppercase tracking-[0.17em] text-[var(--insignias-muted)] sm:text-[9px]">
+                TU OBJETIVO
+              </p>
+              <p className="mt-4 text-sm font-bold leading-6 text-[var(--insignias-text)] sm:text-base">
+                {badge.requirement}
+              </p>
             </div>
 
             <div className="mt-4 rounded-xl border border-white/10 bg-white/[0.025] p-4 sm:p-5">
@@ -340,29 +162,17 @@ function BadgeDetails({
 
             </div>
 
-            <div className="mt-4 flex items-center gap-4 rounded-xl border border-[var(--insignias-panel-border)] bg-[var(--insignias-panel)] p-4 sm:p-5">
-              <Image
-                src={ASSETS.reward}
-                alt="Recompensa de PeakScore"
-                width={62}
-                height={62}
-                className="h-14 w-14 shrink-0 object-contain"
-              />
-
-              <div>
-                <p className="pixel-font text-[8px] uppercase tracking-[0.13em] text-[var(--insignias-muted)] sm:text-[9px]">
-                  RECOMPENSA
-                </p>
-
-                <p className="mt-2 text-sm font-bold text-white">
-                  Insignia para tu colección
-                </p>
-
-                <p className="mt-1 text-xs leading-5 text-slate-400">
-                  Se incorporará a tu colección cuando el servidor confirme
-                  que cumples todos los requisitos.
-                </p>
-              </div>
+            <div className="mt-6">
+              <p className="pixel-font text-[8px] uppercase tracking-[0.13em] text-[var(--insignias-muted)] sm:text-[9px]">
+                RECOMPENSA
+              </p>
+              <p className="mt-2 text-sm font-bold text-[var(--insignias-text)]">
+                Insignia para tu colección
+              </p>
+              <p className="mt-1 text-xs leading-5 text-[var(--insignias-muted)]">
+                Se incorporará a tu colección cuando el servidor confirme
+                que cumples todos los requisitos.
+              </p>
             </div>
 
             <button
@@ -402,9 +212,6 @@ export default function InsigniasPage() {
     setSelectedBadge(null);
   }, []);
 
-  const unlockedBadges = BADGES.filter((badge) => badge.unlocked);
-  const lockedBadges = BADGES.filter((badge) => !badge.unlocked);
-
   if (showDevSkeleton) {
     return <InsigniasSkeleton />;
   }
@@ -438,79 +245,6 @@ export default function InsigniasPage() {
 
           </div>
         </header>
-
-        {/* OBTENIDAS */}
-        <section className="insignias-panel rounded-xl border border-[var(--insignias-panel-border)] p-4 sm:p-5">
-          <div className="mb-5 flex items-center justify-between gap-3">
-            <h2
-              className="text-[9px] leading-6 text-[var(--insignias-muted)] sm:text-[10px]"
-              style={{ fontFamily: "var(--font-press-start), monospace" }}
-            >
-              OBTENIDAS
-            </h2>
-
-            <span className="text-[10px] text-slate-400 sm:text-xs">
-              {unlockedBadges.length} insignias
-            </span>
-          </div>
-
-          {unlockedBadges.length > 0 ? (
-            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 2xl:grid-cols-6">
-              {unlockedBadges.map((badge, index) => (
-                <BadgeCard
-                  key={badge.id}
-                  badge={badge}
-                  index={index}
-                  onClick={() => setSelectedBadge(badge)}
-                />
-              ))}
-            </div>
-          ) : (
-            <div className="flex min-h-40 flex-col items-center justify-center py-8 text-center">
-              <Image
-                src={ASSETS.reward}
-                alt=""
-                aria-hidden="true"
-                width={62}
-                height={62}
-                className="h-14 w-14 object-contain opacity-80"
-              />
-
-              <p className="mt-4 text-sm font-extrabold text-slate-200">
-                Tu primera insignia te espera
-              </p>
-
-            </div>
-          )}
-        </section>
-
-        {/* POR CONSEGUIR */}
-        <section className="space-y-5">
-          <div className="mb-5 flex items-center justify-between gap-3">
-            <h2
-              className="text-[9px] leading-6 text-[var(--insignias-muted)] sm:text-[10px]"
-              style={{ fontFamily: "var(--font-press-start), monospace" }}
-            >
-              POR CONSEGUIR
-            </h2>
-          </div>
-
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 2xl:grid-cols-6">
-            {lockedBadges.map((badge, index) => (
-              <BadgeCard
-                key={badge.id}
-                badge={badge}
-                index={index}
-                onClick={() => setSelectedBadge(badge)}
-              />
-            ))}
-          </div>
-        </section>
-
-        <p className="px-2 pb-2 text-center text-[9px] leading-5 text-slate-500">
-          Los logros se concederán después de verificar su cumplimiento.
-        </p>
-      </div>
 
       {selectedBadge && (
         <BadgeDetails

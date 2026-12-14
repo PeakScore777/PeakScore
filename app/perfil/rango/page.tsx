@@ -670,7 +670,7 @@ export default function RangoPage() {
                   <span className="font-sans text-[10px] font-black uppercase tracking-[0.24em] text-white/45 sm:text-xs">
                     NEXT
                   </span>
-                  <div className="flex h-[76px] w-[76px] shrink-0 items-center justify-center sm:h-[88px] sm:w-[88px]">
+                  <div className="flex h-[100px] w-[100px] shrink-0 items-center justify-center sm:h-[120px] sm:w-[120px]">
                     <Image
                       src={RANK_IMAGES[nextRank.id]}
                       alt={`Siguiente rango: ${nextRank.name}`}
@@ -732,22 +732,26 @@ export default function RangoPage() {
                 type="button"
                 onClick={() => setSelectedRankId(item.id)}
                 aria-label={`Ver detalles del rango ${item.name}${unlocked ? "" : ", bloqueado"}`}
-                className={`rank-catalog-card rank-card-${item.id} group relative flex min-h-[190px] w-full flex-col items-center justify-center overflow-hidden rounded-xl border p-3 text-center transition duration-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-300 sm:min-h-[215px] sm:p-4 ${
+                className={`rank-catalog-card rank-card-${item.id} group relative flex min-h-[190px] w-full flex-col items-center justify-center overflow-hidden rounded-xl border p-3 text-center transition duration-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--app-text-muted)] sm:min-h-[215px] sm:p-4 ${
                   isCurrent
                     ? `rank-card-current border-emerald-300/45 ${
                         theme === "dark"
-                          ? "bg-emerald-400/[.07] shadow-[0_0_18px_rgba(16,185,129,.10)]"
-                          : "bg-emerald-950/[.06] shadow-[0_0_18px_rgba(16,185,129,.08)]"
+                          ? "bg-emerald-400/[.07] text-white shadow-[0_0_18px_rgba(16,185,129,.10)]"
+                          : "bg-emerald-50 text-neutral-900 shadow-[0_0_18px_rgba(16,185,129,.08)]"
                       }`
                     : isPeak
-                      ? "rank-card-peak border-violet-400/30 bg-[#0b0820]"
-                      : "border-white/10 bg-[#0b0918] hover:border-violet-300/50 hover:bg-violet-950/25"
+                      ? theme === "dark"
+                        ? "rank-card-peak border-neutral-700 bg-[#0b0820] text-white hover:border-neutral-500 hover:bg-[#15121f]"
+                        : "rank-card-peak border-neutral-200 bg-white text-neutral-900 hover:border-neutral-400 hover:bg-neutral-100"
+                      : theme === "dark"
+                        ? "border-white/10 bg-[#0b0918] text-white hover:border-neutral-500 hover:bg-[#17151f]"
+                        : "border-neutral-200 bg-white text-neutral-900 hover:border-neutral-400 hover:bg-neutral-100"
                 }`}
               >
                 <span aria-hidden="true" className="rank-card-sheen" />
 
                 {isCurrent && (
-                  <span className="absolute left-3 top-3 z-20 text-[8px] font-bold uppercase tracking-wider text-emerald-200/80">
+                  <span className={`absolute left-3 top-3 z-20 text-[8px] font-bold uppercase tracking-wider ${theme === "dark" ? "text-emerald-200/80" : "text-emerald-800"}`}>
                     Actual
                   </span>
                 )}
@@ -783,23 +787,23 @@ export default function RangoPage() {
                 {/* SOLO NOMBRE, SIN NÚMEROS ORDINALES */}
                 <h3
                   className={`mt-3 text-xs font-bold sm:text-sm ${
-                    isCurrent ? "text-emerald-100" : "text-white"
+                    isCurrent ? (theme === "dark" ? "text-emerald-100" : "text-emerald-900") : "text-inherit"
                   }`}
                 >
                   {item.name}
                 </h3>
 
-                <p className="mt-2 text-[10px] leading-4 text-white/55 sm:text-xs sm:leading-5">
+                <p className={`mt-2 text-[10px] leading-4 sm:text-xs sm:leading-5 ${theme === "dark" ? "text-white/55" : "text-neutral-600"}`}>
                   {getRequirement(item)}
                 </p>
 
                 {isPeak && (
-                  <span className="mt-2 text-[9px] font-bold uppercase tracking-widest text-violet-300">
+                  <span className={`mt-2 text-[9px] font-bold uppercase tracking-widest ${theme === "dark" ? "text-neutral-300" : "text-neutral-600"}`}>
                     {unlocked ? "Cima alcanzada" : "Próximamente"}
                   </span>
                 )}
 
-                <span className="rank-details-cta mt-3 inline-flex text-[9px] font-bold text-white/65 sm:text-[10px]">
+                <span className={`rank-details-cta mt-3 inline-flex text-[9px] font-bold sm:text-[10px] ${theme === "dark" ? "text-white/65" : "text-neutral-600"}`}>
                   Ver detalles
                 </span>
               </button>
@@ -841,8 +845,8 @@ export default function RangoPage() {
           background: linear-gradient(
             115deg,
             transparent 38%,
-            rgba(196, 181, 253, 0.1) 48%,
-            rgba(255, 255, 255, 0.035) 52%,
+            rgba(128, 128, 128, 0.08) 48%,
+            rgba(255, 255, 255, 0.025) 52%,
             transparent 62%
           );
           transform: translateX(-70%) rotate(8deg);
@@ -899,7 +903,7 @@ export default function RangoPage() {
         }
 
         .rank-catalog-card:hover .rank-details-cta {
-          color: #f3f4f6;
+          color: inherit;
           transform: translateX(2px);
         }
 
@@ -973,10 +977,8 @@ export default function RangoPage() {
         }
 
         .rank-card-peak:hover {
-          border-color: rgba(103, 232, 249, 0.6);
-          box-shadow:
-            0 0 20px rgba(139, 92, 246, 0.15),
-            inset 0 0 25px rgba(139, 92, 246, 0.07);
+          border-color: currentColor;
+          box-shadow: 0 12px 28px rgba(0, 0, 0, 0.16);
         }
 
         .rank-card-peak:hover .rank-card-image {

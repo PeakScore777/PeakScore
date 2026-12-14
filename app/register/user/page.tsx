@@ -619,7 +619,7 @@ export default function RegisterPage() {
       `}</style>
       <div className="relative z-10 flex min-h-[100svh] w-full items-center justify-center px-4 py-8 sm:px-6 sm:py-10">
         {/* Tamaño inspirado en la tarjeta compacta de referencia */}
-        <section className="w-full max-w-[560px]">
+        <section className="relative -top-[5px] w-full max-w-[560px]">
           <PeakyAuthHero
             title={verificationMode ? "Confirma tu correo" : "Crea tu cuenta"}
             subtitle={verificationMode ? "Te enviamos un código de 8 dígitos a " + verificationEmail : "Empieza a estudiar de forma más inteligente hoy."}

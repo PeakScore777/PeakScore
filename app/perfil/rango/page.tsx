@@ -76,7 +76,7 @@ const RANK_DETAILS: Record<
     color: "violet",
   },
   aprendiz: {
-    subtitle: "Todo gran camino comienza aquí",
+    subtitle: "",
     description:
       "Aprendiz es el primer rango de las cuentas nuevas. Este es el comienzo de tu propia historia en PeakScore: un lugar para familiarizarte con los desafíos, desarrollar hábitos de estudio y descubrir hasta dónde puedes llegar. Cada actividad es una oportunidad para construir las bases de tu progreso.",
     objective:
@@ -167,16 +167,17 @@ function getRequirement(rank: RankDefinition) {
 /* CARGA                                                                       */
 /* -------------------------------------------------------------------------- */
 
-function RankSkeleton() {
+function RankSkeleton({ theme }: { theme: "light" | "dark" }) {
+  const dark = theme === "dark";
   return (
-    <main className="min-h-screen space-y-6 bg-[#080612] p-4 sm:p-6 lg:p-8">
-      <div className="h-[650px] animate-pulse rounded-2xl bg-white/5 sm:h-[510px]" />
+    <main className={`min-h-screen space-y-6 p-4 sm:p-6 lg:p-8 ${dark ? "bg-black" : "bg-white"}`}>
+      <div className={`h-[650px] animate-pulse rounded-2xl sm:h-[510px] ${dark ? "bg-white/5" : "bg-black/5"}`} />
 
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-5">
         {PEAKSCORE_RANKS.map((rank) => (
           <div
             key={rank.id}
-            className="h-44 animate-pulse rounded-xl border border-white/10 bg-[#100d20]"
+            className={`h-44 animate-pulse rounded-xl border ${dark ? "border-white/10 bg-[#111]" : "border-black/10 bg-[#f5f5f5]"}`}
           />
         ))}
       </div>
@@ -317,10 +318,6 @@ function RankDetails({
 
           {/* INFORMACIÓN Y REQUISITOS */}
           <div className="relative z-10 py-4 sm:py-5">
-            <p className="text-[9px] font-bold uppercase tracking-[0.25em] text-violet-300 sm:text-[10px]">
-              PEAKSCORE · SISTEMA DE RANGOS
-            </p>
-
             <h2
               id="rank-detail-title"
               className={`mt-4 text-3xl font-black sm:text-4xl md:text-5xl ${
@@ -332,9 +329,11 @@ function RankDetails({
               {rank.name}
             </h2>
 
-            <p className="mt-2 text-sm font-semibold text-violet-200 sm:text-base">
-              {details.subtitle}
-            </p>
+            {details.subtitle && (
+              <p className="mt-2 text-sm font-semibold text-violet-200 sm:text-base">
+                {details.subtitle}
+              </p>
+            )}
 
             <div className="mt-5 h-px w-full bg-gradient-to-r from-violet-400/80 via-fuchsia-400/25 to-transparent" />
 
@@ -342,19 +341,11 @@ function RankDetails({
               {details.description}
             </p>
 
-            <div className="mt-6 rounded-xl border border-white/10 bg-white/[0.045] p-4 sm:p-5">
-              <p className="text-[9px] font-bold uppercase tracking-[0.18em] text-violet-300 sm:text-[10px]">
-                Requisito de temporada
-              </p>
-
-              <p className="mt-3 text-xl font-black sm:text-2xl">
+            <div className="mt-6">
+              <p className="text-xl font-black sm:text-2xl">
                 {getRequirement(rank)}
               </p>
 
-              <p className="mt-2 text-xs leading-6 text-white/50">
-                La EXP de temporada determina tu rango competitivo.
-                Tu EXP histórica se conserva por separado.
-              </p>
             </div>
 
             <div className="mt-4 rounded-xl border border-violet-300/15 bg-violet-400/[0.06] p-4 sm:p-5">
@@ -374,22 +365,6 @@ function RankDetails({
             </div>
 
             <div className="mt-5 flex flex-wrap items-center gap-3">
-              <span
-                className={`rounded-full border px-3 py-2 text-[9px] font-bold uppercase tracking-wider sm:text-[10px] ${
-                  current
-                    ? "border-fuchsia-300/40 bg-fuchsia-400/10 text-fuchsia-200"
-                    : unlocked
-                      ? "border-emerald-300/30 bg-emerald-400/10 text-emerald-200"
-                      : "border-white/10 bg-white/5 text-white/50"
-                }`}
-              >
-                {current
-                  ? "Tu rango actual"
-                  : unlocked
-                    ? "Desbloqueado"
-                    : "Bloqueado"}
-              </span>
-
               <button
                 type="button"
                 onClick={onClose}
@@ -620,11 +595,11 @@ export default function RangoPage() {
     setSelectedRankId(null);
   }, []);
 
-  if (loading) return <RankSkeleton />;
+  if (loading) return <RankSkeleton theme={theme} />;
 
   if (error || !data?.rank || !data.profile) {
     return (
-      <main className="min-h-[60vh] bg-[#080612] p-6 text-white">
+      <main className={`min-h-[60vh] p-6 ${theme === "dark" ? "bg-black text-white" : "bg-white text-black"}`}>
         <h1 className="pixel-font text-xl">TU RANGO</h1>
 
         <p className="mt-4 text-sm text-white/60">
@@ -688,37 +663,10 @@ export default function RangoPage() {
     <main
       className={`rank-page relative isolate min-h-screen space-y-6 p-3 transition-colors duration-300 sm:space-y-7 sm:p-5 lg:space-y-8 lg:p-7 ${
         theme === "dark"
-          ? "bg-[#080612] text-white"
-          : "bg-[#f4f1fa] text-slate-950"
+          ? "bg-black text-white"
+          : "bg-white text-black"
       }`}
     >
-      {/* Fondo global sincronizado con el tema del navbar */}
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-0 -z-10 overflow-hidden"
-      >
-      <Image
-        src="/perfil/biome-profile-dark.webp"
-        alt=""
-        fill
-        priority
-        sizes="100vw"
-        className={`object-cover object-top transition-opacity duration-300 ${
-          theme === "dark" ? "opacity-100" : "opacity-0"
-        }`}
-      />
-
-      <Image
-        src="/perfil/biome-profile-light.webp"
-        alt=""
-        fill
-        priority
-        sizes="100vw"
-        className={`object-cover object-top transition-opacity duration-300 ${
-          theme === "light" ? "opacity-100" : "opacity-0"
-        }`}
-      />
-    </div>
 
       {/* ================================================================== */}
       {/* BIOMA SUPERIOR: EL FUNDADOR DEBE TOCAR EL SUELO DE LA PLATAFORMA    */}
@@ -736,21 +684,12 @@ export default function RangoPage() {
             {season?.name || "Temporada actual"}
           </p>
 
-          <p className="mt-5 text-xs font-semibold uppercase tracking-[.16em] text-white/90 sm:text-sm">
-            Tu rango actual
-          </p>
-
           <h1 className="pixel-font mt-3 max-w-xl text-xl leading-[1.8] text-white drop-shadow-[0_3px_0_#5423a8] sm:text-2xl md:text-3xl">
             {rank.name}
           </h1>
 
-          <p className="mt-4 max-w-lg text-sm leading-6 text-white/90 sm:text-base sm:leading-7">
-            {currentRank?.identity ||
-              "Tu esfuerzo construye tu historia. Sigue avanzando en PeakScore."}
-          </p>
-
           {/* EXP Y BARRA DE PROGRESO */}
-          <div className="mt-6 max-w-[540px] rounded-2xl border border-white/15 bg-[#080719]/90 p-4 shadow-xl backdrop-blur-md sm:mt-7 sm:p-5">
+          <div className="mt-6 max-w-[540px] p-4 sm:mt-7 sm:p-5">
             <div className="flex items-center justify-between gap-3">
               <span className="text-xs font-bold uppercase tracking-wide text-white/75 sm:text-sm">
                 EXP de temporada
@@ -775,15 +714,8 @@ export default function RangoPage() {
               />
             </div>
 
-            <div className="mt-2 flex justify-between gap-3 text-xs text-white/75">
-              <span>Progreso del rango</span>
-              <span className="font-bold tabular-nums">
-                {Math.round(progress)}%
-              </span>
-            </div>
-
             {/* TARJETA DE RECOMPENSA */}
-            <div className="rank-reward-card mt-5 flex items-start gap-3 rounded-xl border border-violet-300/20 bg-violet-400/[.07] p-3 sm:gap-4 sm:p-4">
+            <div className="rank-reward-card mt-5 flex items-start gap-3 sm:gap-4">
               <Image
                 src={REWARD_IMAGE}
                 alt="Recompensa de PeakScore"
@@ -823,7 +755,7 @@ export default function RangoPage() {
         </div>
 
         {/* FUNDADOR: CENTRADO SOBRE LA PLATAFORMA EN ESCRITORIO */}
-          <div className="rank-founder-desktop pointer-events-none absolute bottom-0 left-[27%] z-10 hidden h-full w-[58%] items-end justify-center xl:flex">
+          <div className="rank-founder-desktop pointer-events-none absolute bottom-0 left-[27%] z-10 hidden h-full w-[58%] translate-x-[300px] items-end justify-center xl:flex">
             <Image
               src={FOUNDER_GIF}
               alt="Fundador de PeakScore sentado en su trono"
@@ -851,10 +783,6 @@ export default function RangoPage() {
             TODOS LOS RANGOS
           </h2>
 
-          <p className="mt-2 max-w-2xl text-xs leading-5 text-white/60 sm:text-sm">
-            Cada rango tiene su propia historia. Selecciona una insignia
-            para descubrir su significado y sus requisitos.
-          </p>
         </div>
 
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-5">

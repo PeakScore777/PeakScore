@@ -2,8 +2,8 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { useEffect, useState, type ReactNode } from "react";
+import { createPortal } from "react-dom";
+import { useDeferredValue, useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { ArrowLeft, Check, ChevronDown, ChevronLeft, ChevronRight, Lock, RotateCcw, Search, Shirt, X } from "lucide-react";
 import AvatarCanvas from "@/components/avatar/AvatarCanvas";
 import ItemThumbnail from "@/components/avatar/ItemThumbnail";
@@ -41,7 +41,6 @@ import {
   type ShopRarity,
 } from "@/lib/avatar/avatar-shop";
 
-const DRAFT_KEY = "peakscore.avatar.draft.v1";
 const PAGE_SIZE = 30;
 const CATEGORIES = [
   { id: "personajes", label: "Personajes" },
@@ -158,14 +157,133 @@ function CoinAmount({ value, struck }: { value: number; struck?: boolean }) {
 }
 
 function FilterSelect<T extends string>({ label, value, options, onChange }: { label: string; value: T; options: readonly { id: T; label: string }[]; onChange: (value: T) => void }) {
+  const [open, setOpen] = useState(false);
+  const [position, setPosition] = useState<{ top: number; left: number; width: number } | null>(null);
+  const controlId = useId();
+  const rootRef = useRef<HTMLDivElement | null>(null);
+  const triggerRef = useRef<HTMLButtonElement | null>(null);
+  const menuRef = useRef<HTMLDivElement | null>(null);
+  const selectedOptionRef = useRef<HTMLButtonElement | null>(null);
+  const selectedLabel = options.find((option) => option.id === value)?.label ?? label;
+
+  useEffect(() => {
+    if (!open) return;
+    selectedOptionRef.current?.focus();
+
+    function closeOutside(event: PointerEvent) {
+      if (!(event.target instanceof Node)) return;
+      if (rootRef.current?.contains(event.target) || menuRef.current?.contains(event.target)) return;
+      setOpen(false);
+    }
+    function closeOnEscape(event: KeyboardEvent) {
+      if (event.key !== "Escape") return;
+      setOpen(false);
+      triggerRef.current?.focus();
+    }
+    function closeOnViewportChange() {
+      setOpen(false);
+    }
+
+    document.addEventListener("pointerdown", closeOutside);
+    document.addEventListener("keydown", closeOnEscape);
+    window.addEventListener("scroll", closeOnViewportChange);
+    window.addEventListener("resize", closeOnViewportChange);
+    return () => {
+      document.removeEventListener("pointerdown", closeOutside);
+      document.removeEventListener("keydown", closeOnEscape);
+      window.removeEventListener("scroll", closeOnViewportChange);
+      window.removeEventListener("resize", closeOnViewportChange);
+    };
+  }, [open]);
+
+  function toggleMenu() {
+    if (open) {
+      setOpen(false);
+      return;
+    }
+    const rect = triggerRef.current?.getBoundingClientRect();
+    if (!rect) return;
+
+    const width = Math.min(Math.max(rect.width, 216), window.innerWidth - 24);
+    const maxHeight = Math.max(160, Math.min(340, window.innerHeight - 32));
+    const estimatedHeight = Math.min(options.length * 42 + 12, maxHeight);
+    const opensUp = rect.bottom + estimatedHeight + 8 > window.innerHeight - 12;
+    const top = opensUp
+      ? Math.max(12, rect.top - estimatedHeight - 8)
+      : Math.min(rect.bottom + 8, window.innerHeight - estimatedHeight - 12);
+    const left = Math.min(Math.max(12, rect.left), window.innerWidth - width - 12);
+
+    setPosition({ top, left, width });
+    setOpen(true);
+  }
+
+  const menu = open && position ? createPortal(
+    <div
+      ref={menuRef}
+      id={controlId}
+      className={styles.filterMenu}
+      role="listbox"
+      aria-label={label}
+      style={{ top: position.top, left: position.left, width: position.width }}
+    >
+      {options.map((option) => (
+        <button
+          key={option.id}
+          ref={option.id === value ? selectedOptionRef : undefined}
+          type="button"
+          role="option"
+          aria-selected={option.id === value}
+          className={option.id === value ? styles.filterOptionSelected : styles.filterOption}
+          onClick={() => {
+            onChange(option.id);
+            setOpen(false);
+            triggerRef.current?.focus();
+          }}
+          onKeyDown={(event) => {
+            if (!["ArrowDown", "ArrowUp", "Home", "End"].includes(event.key)) return;
+            const buttons = Array.from(menuRef.current?.querySelectorAll<HTMLButtonElement>('[role="option"]') ?? []);
+            const currentIndex = buttons.indexOf(event.currentTarget);
+            if (!buttons.length || currentIndex < 0) return;
+            event.preventDefault();
+            const nextIndex = event.key === "Home"
+              ? 0
+              : event.key === "End"
+                ? buttons.length - 1
+                : event.key === "ArrowDown"
+                  ? (currentIndex + 1) % buttons.length
+                  : (currentIndex - 1 + buttons.length) % buttons.length;
+            buttons[nextIndex]?.focus();
+          }}
+        >
+          <span>{option.label}</span>
+          <span className={styles.filterOptionMark}>
+            {option.id === value ? <Check size={15} aria-hidden="true" /> : null}
+          </span>
+        </button>
+      ))}
+    </div>,
+    document.body
+  ) : null;
+
   return (
-    <label className={styles.pill}>
-      <span className="sr-only">{label}</span>
-      <select value={value} onChange={(e) => onChange(e.target.value as T)}>
-        {options.map((o) => <option key={o.id} value={o.id}>{o.label}</option>)}
-      </select>
-      <ChevronDown size={16} aria-hidden="true" />
-    </label>
+    <>
+      <div ref={rootRef} className={styles.filterSelect}>
+        <button
+          ref={triggerRef}
+          type="button"
+          className={styles.filterTrigger}
+          aria-label={label}
+          aria-haspopup="listbox"
+          aria-expanded={open}
+          aria-controls={controlId}
+          onClick={toggleMenu}
+        >
+          <span>{selectedLabel}</span>
+          <ChevronDown size={16} aria-hidden="true" />
+        </button>
+      </div>
+      {menu}
+    </>
   );
 }
 
@@ -225,6 +343,10 @@ export default function MarketPage() {
   const [category, setCategory] = useState<CategoryId>("personajes");
   const [groupId, setGroupId] = useState<string | null>(null);
   const [query, setQuery] = useState("");
+  const deferredQuery = useDeferredValue(query);
+  const [searchOpen, setSearchOpen] = useState(false);
+  const searchControlRef = useRef<HTMLDivElement | null>(null);
+  const searchInputRef = useRef<HTMLInputElement | null>(null);
   const [family, setFamily] = useState("all");
   const [race, setRace] = useState("all");
   const [rarity, setRarity] = useState<ShopRarity | "all">("all");
@@ -271,6 +393,29 @@ export default function MarketPage() {
     return () => window.clearTimeout(id);
   }, [message]);
 
+  useEffect(() => {
+    if (!searchOpen) return;
+    function closeSearchOutside(event: PointerEvent) {
+      if (event.target instanceof Node && !searchControlRef.current?.contains(event.target)) {
+        setSearchOpen(false);
+      }
+    }
+    function closeSearchOnEscape(event: KeyboardEvent) {
+      if (event.key === "Escape") setSearchOpen(false);
+    }
+    document.addEventListener("pointerdown", closeSearchOutside);
+    document.addEventListener("keydown", closeSearchOnEscape);
+    return () => {
+      document.removeEventListener("pointerdown", closeSearchOutside);
+      document.removeEventListener("keydown", closeSearchOnEscape);
+    };
+  }, [searchOpen]);
+
+  useEffect(() => {
+    if (!searchOpen) return;
+    searchInputRef.current?.focus();
+  }, [searchOpen]);
+
   const open = (next: Selection) => {
     let url = window.location.pathname;
     if (next?.kind === "piece") url += `?pieza=${encodeURIComponent(next.id)}${next.color ? `&color=${encodeURIComponent(next.color)}` : ""}`;
@@ -308,15 +453,6 @@ export default function MarketPage() {
     }
   };
 
-  const useInEditor = (config: AvatarConfig) => {
-    try {
-      window.localStorage.setItem(DRAFT_KEY, JSON.stringify(config));
-    } catch {
-      /* sin almacenamiento: se abre el editor normal */
-    }
-    router.push("/perfil/avatar");
-  };
-
   if (loadError) {
     return (
       <main className={`${styles.studio} ${styles.shop} min-h-[calc(100vh-64px)] px-6 py-24 text-center`}>
@@ -338,7 +474,7 @@ export default function MarketPage() {
   const ownedItems = new Set([...shop.free, ...ownership.ownedItems]);
   const canBuy = signedIn && ownership.shopReady;
   const baseAvatar = myAvatar ?? shop.starter;
-  const term = query.trim().toLocaleLowerCase("es");
+  const term = deferredQuery.trim().toLocaleLowerCase("es");
   const priceRange = PRICES.find((p) => p.id === price) ?? PRICES[0];
   const rarityIndex = rarity === "all" ? -1 : RARITIES.indexOf(rarity);
   const inPrice = (value: number) => value >= priceRange.min && value < priceRange.max;
@@ -409,7 +545,7 @@ export default function MarketPage() {
   // ------------------------------------------------ Ficha abierta
   const selectedCharacter = selection?.kind === "character" ? findCharacter(catalog, shop, selection.id) : null;
   const selectedPiece = selection?.kind === "piece" && catalog.items[selection.id] && shop.piecePrices[selection.id] !== undefined ? selection : null;
-  const shared = { catalog, shop, index, baseAvatar, ownedItems, ownedOffers, coins: ownership.coins, canBuy, signedIn, buying, onBuy: purchase, onUse: useInEditor, onOpen: open };
+  const shared = { catalog, shop, index, baseAvatar, ownedItems, ownedOffers, coins: ownership.coins, canBuy, signedIn, buying, onBuy: purchase, onOpen: open };
 
   return (
     <main className={`${styles.studio} ${styles.shop} min-h-[calc(100vh-64px)] px-4 pb-16 pt-6 sm:px-6 lg:px-10`}>
@@ -426,12 +562,44 @@ export default function MarketPage() {
           <>
             <header className="flex flex-wrap items-center gap-3">
               <h1 className={`${styles.display} mr-auto text-3xl sm:text-4xl`}>Mercado</h1>
-              <label className="relative flex min-w-[220px] flex-1 items-center sm:max-w-[400px]">
-                <span className="sr-only">Buscar en el Mercado</span>
-                <Search size={17} className="pointer-events-none absolute left-3.5 text-[var(--ink-soft)]" aria-hidden="true" />
-                <input type="search" value={query} className={styles.shopSearch} placeholder="Buscar"
-                  onChange={(e) => { setQuery(e.target.value); resetPage(); }} />
-              </label>
+              <div
+                ref={searchControlRef}
+                className={`${styles.marketSearchControl} ${searchOpen ? styles.marketSearchControlOpen : ""} ${query.trim() ? styles.marketSearchHasQuery : ""}`}
+                data-state={searchOpen ? "open" : "closed"}
+              >
+                <button
+                  type="button"
+                  onClick={() => setSearchOpen(true)}
+                  className={styles.marketSearchTrigger}
+                  aria-label={query.trim() ? "Reabrir búsqueda activa" : "Abrir búsqueda"}
+                  aria-expanded={searchOpen}
+                  title={query.trim() ? "Reabrir búsqueda" : "Buscar en el Mercado"}
+                  tabIndex={searchOpen ? -1 : 0}
+                >
+                  <Search size={19} aria-hidden="true" />
+                </button>
+                <Search size={18} className={styles.marketSearchIcon} aria-hidden="true" />
+                <input
+                  ref={searchInputRef}
+                  type="search"
+                  tabIndex={searchOpen ? 0 : -1}
+                  value={query}
+                  onChange={(event) => { setQuery(event.target.value); resetPage(); }}
+                  placeholder="Buscar en el Mercado"
+                  aria-label="Buscar artículos y personajes"
+                  className={styles.marketSearchInput}
+                />
+                <button
+                  type="button"
+                  className={styles.marketSearchClose}
+                  onClick={() => setSearchOpen(false)}
+                  aria-label="Guardar y cerrar búsqueda"
+                  title="Cerrar búsqueda"
+                  tabIndex={searchOpen ? 0 : -1}
+                >
+                  <X size={16} aria-hidden="true" />
+                </button>
+              </div>
               <FilterSelect label="Categoría" value={category} options={CATEGORIES}
                 onChange={(v) => { setCategory(v); setGroupId(null); resetPage(); }} />
               <span className={styles.coinPill} aria-label={`${formatCoins(ownership.coins)} PeakCoins`}>
@@ -555,7 +723,6 @@ type DetailShared = {
   signedIn: boolean;
   buying: string | null;
   onBuy: (offerId: string, label: string) => Promise<void>;
-  onUse: (config: AvatarConfig) => void;
   onOpen: (selection: Selection) => void;
 };
 
@@ -593,7 +760,7 @@ function BuyButton({ label, price, coins, canBuy, signedIn, busy, onBuy, primary
   );
 }
 
-function PieceDetail({ catalog, shop, baseAvatar, ownedItems, coins, canBuy, signedIn, buying, onBuy, onUse, onOpen, itemId, colorKey }: DetailShared & { itemId: string; colorKey: string | null }) {
+function PieceDetail({ catalog, shop, baseAvatar, ownedItems, coins, canBuy, signedIn, buying, onBuy, onOpen, itemId, colorKey }: DetailShared & { itemId: string; colorKey: string | null }) {
   const item = catalog.items[itemId];
   const unit = shop.piecePrices[itemId];
   const options = colorsOf(catalog, itemId);
@@ -636,9 +803,6 @@ function PieceDetail({ catalog, shop, baseAvatar, ownedItems, coins, canBuy, sig
               {option && !ownsAll && signedIn && (
                 <BuyButton key={`all-${itemId}`} primary={false} label={`Todos los colores (${options.length}) por ${formatCoins(fullPrice)}`} price={fullPrice} coins={coins} canBuy={canBuy} signedIn={signedIn} busy={buying === pieceOfferId(itemId)} onBuy={() => void onBuy(pieceOfferId(itemId), `${item.n} en todos los colores`)} />
               )}
-              <button type="button" className={styles.secondaryButton} onClick={() => onUse(worn)}>
-                <Shirt size={17} aria-hidden="true" /> {ownsThis ? "Ponérmela en el avatar" : "Abrir en el editor"}
-              </button>
             </dd>
             <dt>Categoría</dt><dd>{group?.category.label ?? "—"}</dd>
             <dt>Colocación</dt><dd>{group ? `${group.category.label} | ${group.label}` : "—"}</dd>
@@ -684,7 +848,7 @@ function PieceDetail({ catalog, shop, baseAvatar, ownedItems, coins, canBuy, sig
   );
 }
 
-function CharacterDetail({ catalog, shop, index, baseAvatar, ownedItems, ownedOffers, coins, canBuy, signedIn, buying, onBuy, onUse, onOpen, character }: DetailShared & { character: ShopCharacter }) {
+function CharacterDetail({ catalog, shop, index, baseAvatar, ownedItems, ownedOffers, coins, canBuy, signedIn, buying, onBuy, onOpen, character }: DetailShared & { character: ShopCharacter }) {
   const [trying, setTrying] = useState(true);
   const owned = ownedOffers.has(character.id);
   const start = (generatedIndexOf(character.id) ?? 0) + 1;
@@ -717,9 +881,6 @@ function CharacterDetail({ catalog, shop, index, baseAvatar, ownedItems, ownedOf
             <dd className={`${styles.display} text-2xl text-[var(--cyan)]`}>{owned ? <span className="text-[#7fd1a1]">Ya es tuyo</span> : <CoinAmount value={character.price} />}</dd>
             <dd className="col-span-full flex flex-col gap-3 sm:col-start-2">
               {!owned && <BuyButton label="Comprar" price={character.price} coins={coins} canBuy={canBuy} signedIn={signedIn} busy={buying === character.id} onBuy={() => void onBuy(character.id, character.name)} />}
-              <button type="button" className={styles.secondaryButton} onClick={() => onUse(character.preview)}>
-                <Shirt size={17} aria-hidden="true" /> {owned ? "Ponérmelo en el avatar" : "Abrir en el editor"}
-              </button>
             </dd>
             <dt>Piezas sueltas</dt><dd><CoinAmount value={character.fullPrice} struck /> <span className="text-[var(--ink-soft)]">(ahorras {formatCoins(character.fullPrice - character.price)})</span></dd>
             <dt>Estilo</dt><dd>{character.family}</dd>

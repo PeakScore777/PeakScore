@@ -191,16 +191,12 @@ function RankSkeleton({ theme }: { theme: "light" | "dark" }) {
 type RankDetailsProps = {
   rank: RankDefinition;
   unlocked: boolean;
-  current: boolean;
-  seasonXp: number;
   onClose: () => void;
 };
 
 function RankDetails({
   rank,
   unlocked,
-  current,
-  seasonXp,
   onClose,
 }: RankDetailsProps) {
   const details = RANK_DETAILS[rank.id];
@@ -848,8 +844,6 @@ export default function RangoPage() {
           key={selectedRank.id}
           rank={selectedRank}
           unlocked={isRankUnlocked(selectedRank)}
-          current={selectedRank.id === currentRankId}
-          seasonXp={seasonXp}
           onClose={closeDetails}
         />
       )}

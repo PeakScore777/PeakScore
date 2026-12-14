@@ -73,9 +73,30 @@ as $$
 $$;
 revoke all on function private.has_active_premium(uuid) from public, anon, authenticated;
 
--- Estrellas ganadas en la temporada: la XP de los eventos dentro de sus fechas,
--- con un techo de daily_star_cap por cada día transcurrido. Ese techo es lo que
--- impide terminar el pase en pocos días por mucho que se estudie.
+-- Avance de las misiones semanales de una semana de la temporada.
+create or replace function private.battle_pass_week(p_user_id uuid, p_season_id text, p_week integer)
+returns table(sims integer, icfes integer, chests integer, days integer)
+language sql
+stable
+security definer
+set search_path to ''
+as $$
+  select
+    count(*) filter (where e.event_type = 'simulation')::integer,
+    count(*) filter (where e.event_type = 'simulation' and e.metadata ->> 'simulation_type' = 'icfes_simulation')::integer,
+    count(*) filter (where e.event_type = 'game_chest')::integer,
+    count(distinct (e.created_at at time zone 'America/Bogota')::date)::integer
+  from public.battle_pass_seasons s
+  join public.gamification_events e
+    on e.user_id = p_user_id
+   and e.created_at >= s.starts_at + make_interval(days => 7 * p_week)
+   and e.created_at < least(s.ends_at, s.starts_at + make_interval(days => 7 * (p_week + 1)))
+  where s.id = p_season_id;
+$$;
+revoke all on function private.battle_pass_week(uuid, text, integer) from public, anon, authenticated;
+
+-- Estrellas: XP de la temporada / star_xp, más las misiones semanales cumplidas,
+-- con un techo de daily_star_cap por día transcurrido (no se puede terminar en días).
 create or replace function private.battle_pass_stars(p_user_id uuid, p_season_id text)
 returns integer
 language sql
@@ -84,29 +105,36 @@ security definer
 set search_path to ''
 as $$
   with season as (
-    select starts_at, ends_at, star_xp, daily_star_cap
+    select starts_at, ends_at, star_xp, daily_star_cap,
+           greatest(0, floor(extract(epoch from (least(now(), ends_at) - starts_at)) / 86400)::integer) as days_elapsed
     from public.battle_pass_seasons where id = p_season_id
   ),
-  earned as (
-    select coalesce(floor(sum(e.xp_awarded)::numeric / s.star_xp), 0)::integer as stars
+  xp as (
+    select coalesce(floor(sum(e.xp_awarded)::numeric / max(s.star_xp)), 0)::integer as stars
     from season s
     left join public.gamification_events e
-      on e.user_id = p_user_id
-     and e.created_at >= s.starts_at
-     and e.created_at < s.ends_at
-     and e.xp_awarded > 0
-    group by s.star_xp
+      on e.user_id = p_user_id and e.created_at >= s.starts_at and e.created_at < s.ends_at and e.xp_awarded > 0
+  ),
+  bonus as (
+    select coalesce(sum(
+      (case when w.sims >= 3 then 3 else 0 end) +
+      (case when w.icfes >= 1 then 4 else 0 end) +
+      (case when w.chests >= 5 then 2 else 0 end) +
+      (case when w.days >= 4 then 3 else 0 end)
+    ), 0)::integer as stars
+    from season s
+    cross join lateral generate_series(0, s.days_elapsed / 7) as wk
+    cross join lateral private.battle_pass_week(p_user_id, p_season_id, wk) as w
   )
-  select least(
-    coalesce((select stars from earned), 0),
-    (select daily_star_cap * (1 + greatest(0, floor(extract(epoch from (least(now(), ends_at) - starts_at)) / 86400)::integer)) from season)
-  );
+  select least((select stars from xp) + (select stars from bonus),
+               (select daily_star_cap * (1 + days_elapsed) from season));
 $$;
 revoke all on function private.battle_pass_stars(uuid, text) from public, anon, authenticated;
 
--- Estado del pase para el estudiante actual.
+-- Estado del pase para el estudiante actual (con las misiones de esta semana).
+drop function if exists public.get_my_battle_pass(text);
 create or replace function public.get_my_battle_pass(p_season_id text)
-returns table(stars integer, premium boolean, claims jsonb)
+returns table(stars integer, premium boolean, claims jsonb, week integer, missions jsonb)
 language plpgsql
 stable
 security definer
@@ -114,10 +142,13 @@ set search_path to ''
 as $$
 declare
   v_user uuid := auth.uid();
+  v_week integer;
 begin
   if v_user is null then
     raise exception 'Authentication required' using errcode = '28000';
   end if;
+  select greatest(0, floor(extract(epoch from (least(now(), ends_at) - starts_at)) / 86400)::integer / 7)
+    into v_week from public.battle_pass_seasons where id = p_season_id;
   return query
     select
       private.battle_pass_stars(v_user, p_season_id),
@@ -126,7 +157,9 @@ begin
         select jsonb_agg(jsonb_build_object('level', c.level, 'track', c.track))
         from public.battle_pass_claims c
         where c.user_id = v_user and c.season_id = p_season_id
-      ), '[]'::jsonb);
+      ), '[]'::jsonb),
+      coalesce(v_week, 0),
+      coalesce((select to_jsonb(w) from private.battle_pass_week(v_user, p_season_id, coalesce(v_week, 0)) w), '{}'::jsonb);
 end;
 $$;
 revoke all on function public.get_my_battle_pass(text) from public, anon;
@@ -226,114 +259,180 @@ on conflict (id) do update set name = excluded.name, subtitle = excluded.subtitl
 -- Ofertas del Mercado que entrega el pase (mismo id que en el Mercado: si ya la tienes, sale como obtenida).
 insert into public.avatar_shop_offers (id, kind, name, price_coins, rarity, unlock_method, items, sort_order)
 values
-  ('piece:wings_pixie~black', 'piece', 'Alas de hada negro', 420, 'mythic', 'coins', array['wings_pixie~black']::text[], 5000),
+  ('piece:wings_pixie~sky', 'piece', 'Alas de hada celeste', 420, 'mythic', 'coins', array['wings_pixie~sky']::text[], 5000),
   ('piece:neck_necklace~steel', 'piece', 'Collar acero', 25, 'common', 'coins', array['neck_necklace~steel']::text[], 5001),
-  ('piece:weapon_magic_gnarled~red', 'piece', 'Báculo nudoso rojo', 250, 'legendary', 'coins', array['weapon_magic_gnarled~red']::text[], 5002),
-  ('piece:facial_earring_left~black', 'piece', 'Arete sencillo izquierdo negro', 25, 'common', 'coins', array['facial_earring_left~black']::text[], 5003),
+  ('piece:weapon_magic_gnarled~gold', 'piece', 'Báculo nudoso dorado', 250, 'legendary', 'coins', array['weapon_magic_gnarled~gold']::text[], 5002),
+  ('piece:facial_earring_left~gold', 'piece', 'Arete sencillo izquierdo dorado', 25, 'common', 'coins', array['facial_earring_left~gold']::text[], 5003),
   ('piece:hat_magic_large', 'piece', 'Sombrero de ala ancha', 225, 'legendary', 'coins', array['hat_magic_large']::text[], 5004),
-  ('piece:eyebrows_thick~hair_ulpc_gold', 'piece', 'Cejas gruesas dorado', 20, 'common', 'coins', array['eyebrows_thick~hair_ulpc_gold']::text[], 5005),
-  ('piece:tail_wolf_fluffy~redhead', 'piece', 'Cola de lobo esponjosa pelirrojo', 270, 'legendary', 'coins', array['tail_wolf_fluffy~redhead']::text[], 5006),
-  ('piece:hat_headband_hairtie~cloth_ulpc_red', 'piece', 'Lazo rojo', 30, 'common', 'coins', array['hat_headband_hairtie~cloth_ulpc_red']::text[], 5007),
+  ('piece:eyebrows_thick~hair_ulpc_black', 'piece', 'Cejas gruesas negro', 20, 'common', 'coins', array['eyebrows_thick~hair_ulpc_black']::text[], 5005),
+  ('piece:tail_wolf_fluffy~white', 'piece', 'Cola de lobo esponjosa blanco', 270, 'legendary', 'coins', array['tail_wolf_fluffy~white']::text[], 5006),
+  ('piece:hat_headband_hairtie~cloth_ulpc_purple', 'piece', 'Lazo morado', 30, 'common', 'coins', array['hat_headband_hairtie~cloth_ulpc_purple']::text[], 5007),
   ('piece:weapon_sword_glowsword~blue', 'piece', 'Espada luminosa azul', 245, 'legendary', 'coins', array['weapon_sword_glowsword~blue']::text[], 5008),
-  ('piece:beards_handlebar~hair_ulpc_gold', 'piece', 'Bigote manillar dorado', 30, 'common', 'coins', array['beards_handlebar~hair_ulpc_gold']::text[], 5009),
-  ('piece:shoulders_mantal~cloth_ulpc_red', 'piece', 'Manto rojo', 345, 'mythic', 'coins', array['shoulders_mantal~cloth_ulpc_red']::text[], 5010),
-  ('piece:face_happy2', 'piece', 'Muy feliz', 20, 'common', 'coins', array['face_happy2']::text[], 5011),
-  ('char:linaje-elfo', 'character', 'Linaje élfico', 350, 'rare', 'coins', array['heads_human_male_gaunt','head_ears_elven','head_ears_medium','head_ears_hang','head_ears_down']::text[], 5012),
-  ('piece:torso_armour_leather~cloth_ulpc_red', 'piece', 'Peto de cuero rojo', 310, 'mythic', 'coins', array['torso_armour_leather~cloth_ulpc_red']::text[], 5013),
-  ('piece:arms_hands_ring_stud~cloth_ulpc_red', 'piece', 'Anillo rojo', 20, 'common', 'coins', array['arms_hands_ring_stud~cloth_ulpc_red']::text[], 5014),
-  ('piece:belt_mage~black', 'piece', 'Cinturón de mago negro', 35, 'common', 'coins', array['belt_mage~black']::text[], 5015),
-  ('piece:weapon_magic_s~red', 'piece', 'Báculo serpiente rojo', 375, 'mythic', 'coins', array['weapon_magic_s~red']::text[], 5016),
-  ('piece:facial_glasses_halfmoon~black', 'piece', 'Gafas de media luna negro', 40, 'uncommon', 'coins', array['facial_glasses_halfmoon~black']::text[], 5017),
-  ('piece:wings_monarch~black', 'piece', 'Alas monarca negro', 480, 'mythic', 'coins', array['wings_monarch~black']::text[], 5018),
-  ('piece:hat_helmet_greathelm~metal_ulpc_silver', 'piece', 'Gran yelmo plata', 265, 'legendary', 'coins', array['hat_helmet_greathelm~metal_ulpc_silver']::text[], 5019),
-  ('piece:head_nose_button', 'piece', 'Nariz de botón', 15, 'common', 'coins', array['head_nose_button']::text[], 5020),
-  ('char:cuerpo-muscular', 'character', 'Complexión atlética', 400, 'rare', 'coins', array['bodytype-muscular']::text[], 5021),
+  ('piece:face_happy2', 'piece', 'Muy feliz', 20, 'common', 'coins', array['face_happy2']::text[], 5009),
+  ('piece:shoulders_mantal~cloth_ulpc_purple', 'piece', 'Manto morado', 345, 'mythic', 'coins', array['shoulders_mantal~cloth_ulpc_purple']::text[], 5010),
+  ('piece:hat_magic_celestial~blue', 'piece', 'Sombrero de mago celeste azul', 185, 'epic', 'coins', array['hat_magic_celestial~blue']::text[], 5011),
+  ('piece:beards_handlebar~hair_ulpc_chestnut', 'piece', 'Bigote manillar castaño', 30, 'common', 'coins', array['beards_handlebar~hair_ulpc_chestnut']::text[], 5012),
+  ('piece:arms_hands_ring_stud~metal_ulpc_gold', 'piece', 'Anillo dorado', 20, 'common', 'coins', array['arms_hands_ring_stud~metal_ulpc_gold']::text[], 5013),
+  ('char:linaje-elfo', 'character', 'Linaje élfico', 350, 'rare', 'coins', array['heads_human_male_gaunt','head_ears_elven','head_ears_medium','head_ears_hang','head_ears_down']::text[], 5014),
+  ('piece:torso_armour_leather~cloth_ulpc_black', 'piece', 'Peto de cuero negro', 310, 'mythic', 'coins', array['torso_armour_leather~cloth_ulpc_black']::text[], 5015),
+  ('piece:belt_mage~gold', 'piece', 'Cinturón de mago dorado', 35, 'common', 'coins', array['belt_mage~gold']::text[], 5016),
+  ('piece:weapon_ranged_bow_recurve~red', 'piece', 'Arco recurvo rojo', 245, 'legendary', 'coins', array['weapon_ranged_bow_recurve~red']::text[], 5017),
+  ('piece:head_nose_button', 'piece', 'Nariz de botón', 15, 'common', 'coins', array['head_nose_button']::text[], 5018),
+  ('piece:wings_dragonfly~bright_green', 'piece', 'Alas de libélula brillante y verde', 405, 'mythic', 'coins', array['wings_dragonfly~bright_green']::text[], 5019),
+  ('piece:facial_glasses_halfmoon~gold', 'piece', 'Gafas de media luna dorado', 40, 'uncommon', 'coins', array['facial_glasses_halfmoon~gold']::text[], 5020),
+  ('piece:hat_helmet_greathelm~metal_ulpc_gold', 'piece', 'Gran yelmo dorado', 265, 'legendary', 'coins', array['hat_helmet_greathelm~metal_ulpc_gold']::text[], 5021),
   ('piece:facial_earrings_stud~silver', 'piece', 'Aretes de botón plata', 25, 'common', 'coins', array['facial_earrings_stud~silver']::text[], 5022),
-  ('piece:belt_formal', 'piece', 'Cinturón formal', 35, 'common', 'coins', array['belt_formal']::text[], 5023),
-  ('piece:weapon_polearm_dragonspear~red', 'piece', 'Lanza de dragón rojo', 320, 'mythic', 'coins', array['weapon_polearm_dragonspear~red']::text[], 5024),
-  ('piece:torso_chainmail~metal_ulpc_silver', 'piece', 'Cota de malla plata', 345, 'mythic', 'coins', array['torso_chainmail~metal_ulpc_silver']::text[], 5025),
-  ('piece:wrists_cuffs_lace~cloth_ulpc_red', 'piece', 'Puños de encaje rojo', 40, 'uncommon', 'coins', array['wrists_cuffs_lace~cloth_ulpc_red']::text[], 5026),
-  ('piece:wings_feathered~redhead', 'piece', 'Alas de plumas pelirrojo', 475, 'mythic', 'coins', array['wings_feathered~redhead']::text[], 5027),
-  ('piece:face_blush', 'piece', 'Sonrojo', 40, 'uncommon', 'coins', array['face_blush']::text[], 5028),
-  ('char:linaje-lobo', 'character', 'Linaje licántropo', 520, 'epic', 'coins', array['heads_wolf_male','heads_wolf_female','heads_wolf_child','heads_wolf_child','tail_wolf','tail_wolf_fluffy']::text[], 5029),
-  ('piece:belt_obi~black', 'piece', 'Obi negro', 40, 'uncommon', 'coins', array['belt_obi~black']::text[], 5030),
-  ('piece:head_horns_curled~body_ulpc_black', 'piece', 'Cuernos enroscados negro', 240, 'legendary', 'coins', array['head_horns_curled~body_ulpc_black']::text[], 5031),
-  ('piece:beards_french~hair_ulpc_gold', 'piece', 'Bigote francés dorado', 40, 'uncommon', 'coins', array['beards_french~hair_ulpc_gold']::text[], 5032),
-  ('piece:torso_armour_plate~metal_ulpc_silver', 'piece', 'Peto de placas plata', 305, 'mythic', 'coins', array['torso_armour_plate~metal_ulpc_silver']::text[], 5033),
-  ('piece:head_ears_elven', 'piece', 'Orejas élficas', 40, 'uncommon', 'coins', array['head_ears_elven']::text[], 5034),
-  ('piece:wings_lunar~black', 'piece', 'Alas lunares negro', 515, 'mythic', 'coins', array['wings_lunar~black']::text[], 5035),
-  ('piece:torso_aprons_suspenders~black', 'piece', 'Tirantes negro', 40, 'uncommon', 'coins', array['torso_aprons_suspenders~black']::text[], 5036),
-  ('piece:weapon_blunt_waraxe', 'piece', 'Hacha de guerra', 315, 'mythic', 'coins', array['weapon_blunt_waraxe']::text[], 5037),
-  ('piece:face_shock', 'piece', 'Sorpresa', 40, 'uncommon', 'coins', array['face_shock']::text[], 5038),
-  ('piece:weapon_polearm_trident~red', 'piece', 'Tridente rojo', 340, 'mythic', 'coins', array['weapon_polearm_trident~red']::text[], 5039),
-  ('piece:belt_waistband~black', 'piece', 'Pretina negro', 35, 'common', 'coins', array['belt_waistband~black']::text[], 5040),
-  ('char:archimago', 'character', 'Archimaga celeste', 450, 'uncommon', 'coins', array['hair_long','torso_clothes_robe','belt_robe','hat_magic_celestial','feet_slippers','weapon_magic_gnarled']::text[], 5041),
-  ('piece:wings_bat~redhead', 'piece', 'Alas de murciélago pelirrojo', 505, 'mythic', 'coins', array['wings_bat~redhead']::text[], 5042),
-  ('char:linaje-oveja', 'character', 'Linaje lanudo', 200, 'common', 'coins', array['heads_sheep','heads_sheep_child']::text[], 5043),
-  ('char:linaje-alien', 'character', 'Linaje estelar', 900, 'mythic', 'coins', array['heads_alien']::text[], 5044)
+  ('piece:weapon_magic_s~red', 'piece', 'Báculo serpiente rojo', 375, 'mythic', 'coins', array['weapon_magic_s~red']::text[], 5023),
+  ('piece:belt_formal', 'piece', 'Cinturón formal', 35, 'common', 'coins', array['belt_formal']::text[], 5024),
+  ('piece:cape_solid~cloth_ulpc_purple', 'piece', 'Capa lisa morado', 190, 'epic', 'coins', array['cape_solid~cloth_ulpc_purple']::text[], 5025),
+  ('piece:face_blush', 'piece', 'Sonrojo', 40, 'uncommon', 'coins', array['face_blush']::text[], 5026),
+  ('piece:tail_cat~black', 'piece', 'Cola de gato negro', 220, 'legendary', 'coins', array['tail_cat~black']::text[], 5027),
+  ('piece:wings_monarch~orange', 'piece', 'Alas monarca naranja', 480, 'mythic', 'coins', array['wings_monarch~orange']::text[], 5028),
+  ('piece:wrists_cuffs_lace~cloth_ulpc_white', 'piece', 'Puños de encaje blanco', 40, 'uncommon', 'coins', array['wrists_cuffs_lace~cloth_ulpc_white']::text[], 5029),
+  ('piece:belt_obi~red', 'piece', 'Obi rojo', 40, 'uncommon', 'coins', array['belt_obi~red']::text[], 5030),
+  ('char:cuerpo-muscular', 'character', 'Complexión atlética', 400, 'rare', 'coins', array['bodytype-muscular']::text[], 5031),
+  ('piece:weapon_sword_katana', 'piece', 'Katana', 230, 'legendary', 'coins', array['weapon_sword_katana']::text[], 5032),
+  ('piece:beards_french~hair_ulpc_black', 'piece', 'Bigote francés negro', 40, 'uncommon', 'coins', array['beards_french~hair_ulpc_black']::text[], 5033),
+  ('piece:hat_helmet_horned~metal_ulpc_iron', 'piece', 'Casco con cuernos hierro', 245, 'legendary', 'coins', array['hat_helmet_horned~metal_ulpc_iron']::text[], 5034),
+  ('piece:face_shock', 'piece', 'Sorpresa', 40, 'uncommon', 'coins', array['face_shock']::text[], 5035),
+  ('piece:torso_chainmail~metal_ulpc_silver', 'piece', 'Cota de malla plata', 345, 'mythic', 'coins', array['torso_chainmail~metal_ulpc_silver']::text[], 5036),
+  ('piece:torso_aprons_suspenders~blue', 'piece', 'Tirantes azul', 40, 'uncommon', 'coins', array['torso_aprons_suspenders~blue']::text[], 5037),
+  ('piece:weapon_polearm_dragonspear~red', 'piece', 'Lanza de dragón rojo', 320, 'mythic', 'coins', array['weapon_polearm_dragonspear~red']::text[], 5038),
+  ('piece:head_ears_elven', 'piece', 'Orejas élficas', 40, 'uncommon', 'coins', array['head_ears_elven']::text[], 5039),
+  ('piece:shield_crusader', 'piece', 'Escudo cruzado', 215, 'legendary', 'coins', array['shield_crusader']::text[], 5040),
+  ('piece:belt_waistband~green', 'piece', 'Pretina verde', 35, 'common', 'coins', array['belt_waistband~green']::text[], 5041),
+  ('char:linaje-lobo', 'character', 'Linaje licántropo', 520, 'epic', 'coins', array['heads_wolf_male','heads_wolf_female','heads_wolf_child','heads_wolf_child','tail_wolf','tail_wolf_fluffy']::text[], 5042),
+  ('piece:face_happy', 'piece', 'Feliz', 40, 'uncommon', 'coins', array['face_happy']::text[], 5043),
+  ('piece:wings_feathered~white', 'piece', 'Alas de plumas blanco', 475, 'mythic', 'coins', array['wings_feathered~white']::text[], 5044),
+  ('piece:neck_necklace~pirate', 'piece', 'Collar pirata', 25, 'common', 'coins', array['neck_necklace~pirate']::text[], 5045),
+  ('piece:head_horns_curled~body_ulpc_black', 'piece', 'Cuernos enroscados negro', 240, 'legendary', 'coins', array['head_horns_curled~body_ulpc_black']::text[], 5046),
+  ('piece:eyebrows_thin~hair_ulpc_chestnut', 'piece', 'Cejas finas castaño', 20, 'common', 'coins', array['eyebrows_thin~hair_ulpc_chestnut']::text[], 5047),
+  ('piece:weapon_blunt_waraxe', 'piece', 'Hacha de guerra', 315, 'mythic', 'coins', array['weapon_blunt_waraxe']::text[], 5048),
+  ('piece:face_look_r', 'piece', 'Mirada a la derecha', 40, 'uncommon', 'coins', array['face_look_r']::text[], 5049),
+  ('piece:hat_helmet_xeon~metal_ulpc_gold', 'piece', 'Casco Xeon dorado', 230, 'legendary', 'coins', array['hat_helmet_xeon~metal_ulpc_gold']::text[], 5050),
+  ('piece:facial_earring_right~silver', 'piece', 'Arete sencillo derecho plata', 25, 'common', 'coins', array['facial_earring_right~silver']::text[], 5051),
+  ('piece:torso_armour_plate~metal_ulpc_gold', 'piece', 'Peto de placas dorado', 305, 'mythic', 'coins', array['torso_armour_plate~metal_ulpc_gold']::text[], 5052),
+  ('piece:beards_lampshade~hair_ulpc_white', 'piece', 'Bigote lámpara blanco', 30, 'common', 'coins', array['beards_lampshade~hair_ulpc_white']::text[], 5053),
+  ('piece:wings_lizard', 'piece', 'Alas de reptil', 335, 'mythic', 'coins', array['wings_lizard']::text[], 5054),
+  ('piece:head_nose_straight', 'piece', 'Nariz recta', 35, 'common', 'coins', array['head_nose_straight']::text[], 5055),
+  ('char:linaje-dragon', 'character', 'Linaje dracónido', 720, 'legendary', 'coins', array['heads_lizard_male','heads_lizard_female','heads_lizard_child','heads_lizard_child','tail_lizard','tail_lizard_alt']::text[], 5056),
+  ('piece:weapon_polearm_trident~gold', 'piece', 'Tridente dorado', 340, 'mythic', 'coins', array['weapon_polearm_trident~gold']::text[], 5057),
+  ('piece:face_sad2', 'piece', 'Muy triste', 25, 'common', 'coins', array['face_sad2']::text[], 5058),
+  ('piece:belt_mage~silver', 'piece', 'Cinturón de mago plata', 35, 'common', 'coins', array['belt_mage~silver']::text[], 5059),
+  ('piece:wings_lunar~sky', 'piece', 'Alas lunares celeste', 515, 'mythic', 'coins', array['wings_lunar~sky']::text[], 5060),
+  ('piece:head_wrinkles', 'piece', 'Arrugas', 40, 'uncommon', 'coins', array['head_wrinkles']::text[], 5061),
+  ('piece:tail_lizard', 'piece', 'Cola de reptil', 220, 'legendary', 'coins', array['tail_lizard']::text[], 5062),
+  ('piece:hat_headband_hairtie~cloth_ulpc_teal', 'piece', 'Lazo verde azulado', 30, 'common', 'coins', array['hat_headband_hairtie~cloth_ulpc_teal']::text[], 5063),
+  ('piece:weapon_magic_loop~gold', 'piece', 'Báculo de anillo dorado', 270, 'legendary', 'coins', array['weapon_magic_loop~gold']::text[], 5064),
+  ('piece:facial_earrings_stud~gold', 'piece', 'Aretes de botón dorado', 25, 'common', 'coins', array['facial_earrings_stud~gold']::text[], 5065),
+  ('char:archimago', 'character', 'Archimaga celeste', 450, 'uncommon', 'coins', array['hair_long','torso_clothes_robe','belt_robe','hat_magic_celestial','feet_slippers','weapon_magic_gnarled']::text[], 5066),
+  ('piece:face_eyeroll', 'piece', 'Ojos en blanco', 40, 'uncommon', 'coins', array['face_eyeroll']::text[], 5067),
+  ('piece:wings_bat~black', 'piece', 'Alas de murciélago negro', 505, 'mythic', 'coins', array['wings_bat~black']::text[], 5068),
+  ('char:linaje-oveja', 'character', 'Linaje lanudo', 200, 'common', 'coins', array['heads_sheep','heads_sheep_child']::text[], 5069),
+  ('char:linaje-alien', 'character', 'Linaje estelar', 900, 'mythic', 'coins', array['heads_alien']::text[], 5070)
 on conflict (id) do nothing;
 
 insert into public.battle_pass_rewards (season_id, level, track, stars_required, reward_kind, coins, offer_id)
 values
-  ('estelar-1', 1, 'free', 1, 'coins', 10, null),
-  ('estelar-1', 1, 'premium', 1, 'offer', null, 'piece:wings_pixie~black'),
-  ('estelar-1', 2, 'free', 2, 'offer', null, 'piece:neck_necklace~steel'),
-  ('estelar-1', 2, 'premium', 2, 'coins', 100, null),
-  ('estelar-1', 3, 'free', 3, 'coins', 15, null),
-  ('estelar-1', 3, 'premium', 3, 'offer', null, 'piece:weapon_magic_gnarled~red'),
-  ('estelar-1', 4, 'free', 5, 'offer', null, 'piece:facial_earring_left~black'),
-  ('estelar-1', 4, 'premium', 5, 'offer', null, 'piece:hat_magic_large'),
-  ('estelar-1', 5, 'free', 7, 'offer', null, 'piece:eyebrows_thick~hair_ulpc_gold'),
-  ('estelar-1', 5, 'premium', 7, 'offer', null, 'piece:tail_wolf_fluffy~redhead'),
-  ('estelar-1', 6, 'free', 9, 'coins', 20, null),
-  ('estelar-1', 6, 'premium', 9, 'coins', 150, null),
-  ('estelar-1', 7, 'free', 12, 'offer', null, 'piece:hat_headband_hairtie~cloth_ulpc_red'),
-  ('estelar-1', 7, 'premium', 12, 'offer', null, 'piece:weapon_sword_glowsword~blue'),
-  ('estelar-1', 8, 'free', 15, 'offer', null, 'piece:beards_handlebar~hair_ulpc_gold'),
-  ('estelar-1', 8, 'premium', 15, 'offer', null, 'piece:shoulders_mantal~cloth_ulpc_red'),
-  ('estelar-1', 9, 'free', 18, 'offer', null, 'piece:face_happy2'),
-  ('estelar-1', 9, 'premium', 18, 'offer', null, 'char:linaje-elfo'),
-  ('estelar-1', 10, 'free', 22, 'coins', 25, null),
-  ('estelar-1', 10, 'premium', 22, 'offer', null, 'piece:torso_armour_leather~cloth_ulpc_red'),
-  ('estelar-1', 11, 'free', 26, 'offer', null, 'piece:arms_hands_ring_stud~cloth_ulpc_red'),
-  ('estelar-1', 11, 'premium', 26, 'coins', 200, null),
-  ('estelar-1', 12, 'free', 30, 'offer', null, 'piece:belt_mage~black'),
-  ('estelar-1', 12, 'premium', 30, 'offer', null, 'piece:weapon_magic_s~red'),
-  ('estelar-1', 13, 'free', 35, 'offer', null, 'piece:facial_glasses_halfmoon~black'),
-  ('estelar-1', 13, 'premium', 35, 'offer', null, 'piece:wings_monarch~black'),
-  ('estelar-1', 14, 'free', 40, 'coins', 30, null),
-  ('estelar-1', 14, 'premium', 40, 'offer', null, 'piece:hat_helmet_greathelm~metal_ulpc_silver'),
-  ('estelar-1', 15, 'free', 45, 'offer', null, 'piece:head_nose_button'),
-  ('estelar-1', 15, 'premium', 45, 'offer', null, 'char:cuerpo-muscular'),
-  ('estelar-1', 16, 'free', 51, 'offer', null, 'piece:facial_earrings_stud~silver'),
-  ('estelar-1', 16, 'premium', 51, 'coins', 250, null),
-  ('estelar-1', 17, 'free', 57, 'offer', null, 'piece:belt_formal'),
-  ('estelar-1', 17, 'premium', 57, 'offer', null, 'piece:weapon_polearm_dragonspear~red'),
-  ('estelar-1', 18, 'free', 63, 'coins', 35, null),
-  ('estelar-1', 18, 'premium', 63, 'offer', null, 'piece:torso_chainmail~metal_ulpc_silver'),
-  ('estelar-1', 19, 'free', 70, 'offer', null, 'piece:wrists_cuffs_lace~cloth_ulpc_red'),
-  ('estelar-1', 19, 'premium', 70, 'offer', null, 'piece:wings_feathered~redhead'),
-  ('estelar-1', 20, 'free', 77, 'offer', null, 'piece:face_blush'),
-  ('estelar-1', 20, 'premium', 77, 'offer', null, 'char:linaje-lobo'),
-  ('estelar-1', 21, 'free', 84, 'offer', null, 'piece:belt_obi~black'),
-  ('estelar-1', 21, 'premium', 84, 'coins', 300, null),
-  ('estelar-1', 22, 'free', 92, 'coins', 40, null),
-  ('estelar-1', 22, 'premium', 92, 'offer', null, 'piece:head_horns_curled~body_ulpc_black'),
-  ('estelar-1', 23, 'free', 100, 'offer', null, 'piece:beards_french~hair_ulpc_gold'),
-  ('estelar-1', 23, 'premium', 100, 'offer', null, 'piece:torso_armour_plate~metal_ulpc_silver'),
-  ('estelar-1', 24, 'free', 108, 'offer', null, 'piece:head_ears_elven'),
-  ('estelar-1', 24, 'premium', 108, 'offer', null, 'piece:wings_lunar~black'),
-  ('estelar-1', 25, 'free', 117, 'offer', null, 'piece:torso_aprons_suspenders~black'),
-  ('estelar-1', 25, 'premium', 117, 'offer', null, 'piece:weapon_blunt_waraxe'),
-  ('estelar-1', 26, 'free', 126, 'coins', 45, null),
-  ('estelar-1', 26, 'premium', 126, 'coins', 400, null),
-  ('estelar-1', 27, 'free', 135, 'offer', null, 'piece:face_shock'),
-  ('estelar-1', 27, 'premium', 135, 'offer', null, 'piece:weapon_polearm_trident~red'),
-  ('estelar-1', 28, 'free', 145, 'offer', null, 'piece:belt_waistband~black'),
-  ('estelar-1', 28, 'premium', 145, 'offer', null, 'char:archimago'),
-  ('estelar-1', 29, 'free', 155, 'coins', 50, null),
-  ('estelar-1', 29, 'premium', 155, 'offer', null, 'piece:wings_bat~redhead'),
-  ('estelar-1', 30, 'free', 165, 'offer', null, 'char:linaje-oveja'),
-  ('estelar-1', 30, 'premium', 165, 'offer', null, 'char:linaje-alien')
+  ('estelar-1', 1, 'free', 2, 'coins', 10, null),
+  ('estelar-1', 1, 'premium', 2, 'offer', null, 'piece:wings_pixie~sky'),
+  ('estelar-1', 2, 'free', 4, 'offer', null, 'piece:neck_necklace~steel'),
+  ('estelar-1', 2, 'premium', 4, 'coins', 100, null),
+  ('estelar-1', 3, 'free', 6, 'coins', 10, null),
+  ('estelar-1', 3, 'premium', 6, 'offer', null, 'piece:weapon_magic_gnarled~gold'),
+  ('estelar-1', 4, 'free', 8, 'offer', null, 'piece:facial_earring_left~gold'),
+  ('estelar-1', 4, 'premium', 8, 'offer', null, 'piece:hat_magic_large'),
+  ('estelar-1', 5, 'free', 10, 'offer', null, 'piece:eyebrows_thick~hair_ulpc_black'),
+  ('estelar-1', 5, 'premium', 10, 'offer', null, 'piece:tail_wolf_fluffy~white'),
+  ('estelar-1', 6, 'free', 12, 'coins', 15, null),
+  ('estelar-1', 6, 'premium', 12, 'coins', 100, null),
+  ('estelar-1', 7, 'free', 14, 'offer', null, 'piece:hat_headband_hairtie~cloth_ulpc_purple'),
+  ('estelar-1', 7, 'premium', 14, 'offer', null, 'piece:weapon_sword_glowsword~blue'),
+  ('estelar-1', 8, 'free', 16, 'offer', null, 'piece:face_happy2'),
+  ('estelar-1', 8, 'premium', 16, 'offer', null, 'piece:shoulders_mantal~cloth_ulpc_purple'),
+  ('estelar-1', 9, 'free', 19, 'coins', 15, null),
+  ('estelar-1', 9, 'premium', 19, 'offer', null, 'piece:hat_magic_celestial~blue'),
+  ('estelar-1', 10, 'free', 22, 'offer', null, 'piece:beards_handlebar~hair_ulpc_chestnut'),
+  ('estelar-1', 10, 'premium', 22, 'coins', 150, null),
+  ('estelar-1', 11, 'free', 25, 'offer', null, 'piece:arms_hands_ring_stud~metal_ulpc_gold'),
+  ('estelar-1', 11, 'premium', 25, 'offer', null, 'char:linaje-elfo'),
+  ('estelar-1', 12, 'free', 28, 'coins', 20, null),
+  ('estelar-1', 12, 'premium', 28, 'offer', null, 'piece:torso_armour_leather~cloth_ulpc_black'),
+  ('estelar-1', 13, 'free', 31, 'offer', null, 'piece:belt_mage~gold'),
+  ('estelar-1', 13, 'premium', 31, 'offer', null, 'piece:weapon_ranged_bow_recurve~red'),
+  ('estelar-1', 14, 'free', 34, 'offer', null, 'piece:head_nose_button'),
+  ('estelar-1', 14, 'premium', 34, 'coins', 150, null),
+  ('estelar-1', 15, 'free', 37, 'coins', 20, null),
+  ('estelar-1', 15, 'premium', 37, 'offer', null, 'piece:wings_dragonfly~bright_green'),
+  ('estelar-1', 16, 'free', 40, 'offer', null, 'piece:facial_glasses_halfmoon~gold'),
+  ('estelar-1', 16, 'premium', 40, 'offer', null, 'piece:hat_helmet_greathelm~metal_ulpc_gold'),
+  ('estelar-1', 17, 'free', 44, 'offer', null, 'piece:facial_earrings_stud~silver'),
+  ('estelar-1', 17, 'premium', 44, 'offer', null, 'piece:weapon_magic_s~red'),
+  ('estelar-1', 18, 'free', 48, 'coins', 25, null),
+  ('estelar-1', 18, 'premium', 48, 'coins', 200, null),
+  ('estelar-1', 19, 'free', 52, 'offer', null, 'piece:belt_formal'),
+  ('estelar-1', 19, 'premium', 52, 'offer', null, 'piece:cape_solid~cloth_ulpc_purple'),
+  ('estelar-1', 20, 'free', 56, 'offer', null, 'piece:face_blush'),
+  ('estelar-1', 20, 'premium', 56, 'offer', null, 'piece:tail_cat~black'),
+  ('estelar-1', 21, 'free', 60, 'coins', 25, null),
+  ('estelar-1', 21, 'premium', 60, 'offer', null, 'piece:wings_monarch~orange'),
+  ('estelar-1', 22, 'free', 64, 'offer', null, 'piece:wrists_cuffs_lace~cloth_ulpc_white'),
+  ('estelar-1', 22, 'premium', 64, 'coins', 200, null),
+  ('estelar-1', 23, 'free', 68, 'offer', null, 'piece:belt_obi~red'),
+  ('estelar-1', 23, 'premium', 68, 'offer', null, 'char:cuerpo-muscular'),
+  ('estelar-1', 24, 'free', 72, 'coins', 30, null),
+  ('estelar-1', 24, 'premium', 72, 'offer', null, 'piece:weapon_sword_katana'),
+  ('estelar-1', 25, 'free', 77, 'offer', null, 'piece:beards_french~hair_ulpc_black'),
+  ('estelar-1', 25, 'premium', 77, 'offer', null, 'piece:hat_helmet_horned~metal_ulpc_iron'),
+  ('estelar-1', 26, 'free', 82, 'offer', null, 'piece:face_shock'),
+  ('estelar-1', 26, 'premium', 82, 'coins', 250, null),
+  ('estelar-1', 27, 'free', 87, 'coins', 30, null),
+  ('estelar-1', 27, 'premium', 87, 'offer', null, 'piece:torso_chainmail~metal_ulpc_silver'),
+  ('estelar-1', 28, 'free', 92, 'offer', null, 'piece:torso_aprons_suspenders~blue'),
+  ('estelar-1', 28, 'premium', 92, 'offer', null, 'piece:weapon_polearm_dragonspear~red'),
+  ('estelar-1', 29, 'free', 97, 'offer', null, 'piece:head_ears_elven'),
+  ('estelar-1', 29, 'premium', 97, 'offer', null, 'piece:shield_crusader'),
+  ('estelar-1', 30, 'free', 102, 'coins', 35, null),
+  ('estelar-1', 30, 'premium', 102, 'coins', 250, null),
+  ('estelar-1', 31, 'free', 107, 'offer', null, 'piece:belt_waistband~green'),
+  ('estelar-1', 31, 'premium', 107, 'offer', null, 'char:linaje-lobo'),
+  ('estelar-1', 32, 'free', 112, 'offer', null, 'piece:face_happy'),
+  ('estelar-1', 32, 'premium', 112, 'offer', null, 'piece:wings_feathered~white'),
+  ('estelar-1', 33, 'free', 118, 'offer', null, 'piece:neck_necklace~pirate'),
+  ('estelar-1', 33, 'premium', 118, 'offer', null, 'piece:head_horns_curled~body_ulpc_black'),
+  ('estelar-1', 34, 'free', 124, 'coins', 35, null),
+  ('estelar-1', 34, 'premium', 124, 'coins', 300, null),
+  ('estelar-1', 35, 'free', 130, 'offer', null, 'piece:eyebrows_thin~hair_ulpc_chestnut'),
+  ('estelar-1', 35, 'premium', 130, 'offer', null, 'piece:weapon_blunt_waraxe'),
+  ('estelar-1', 36, 'free', 136, 'offer', null, 'piece:face_look_r'),
+  ('estelar-1', 36, 'premium', 136, 'offer', null, 'piece:hat_helmet_xeon~metal_ulpc_gold'),
+  ('estelar-1', 37, 'free', 142, 'offer', null, 'piece:facial_earring_right~silver'),
+  ('estelar-1', 37, 'premium', 142, 'offer', null, 'piece:torso_armour_plate~metal_ulpc_gold'),
+  ('estelar-1', 38, 'free', 148, 'coins', 40, null),
+  ('estelar-1', 38, 'premium', 148, 'coins', 300, null),
+  ('estelar-1', 39, 'free', 154, 'offer', null, 'piece:beards_lampshade~hair_ulpc_white'),
+  ('estelar-1', 39, 'premium', 154, 'offer', null, 'piece:wings_lizard'),
+  ('estelar-1', 40, 'free', 160, 'offer', null, 'piece:head_nose_straight'),
+  ('estelar-1', 40, 'premium', 160, 'offer', null, 'char:linaje-dragon'),
+  ('estelar-1', 41, 'free', 167, 'coins', 45, null),
+  ('estelar-1', 41, 'premium', 167, 'offer', null, 'piece:weapon_polearm_trident~gold'),
+  ('estelar-1', 42, 'free', 174, 'offer', null, 'piece:face_sad2'),
+  ('estelar-1', 42, 'premium', 174, 'coins', 350, null),
+  ('estelar-1', 43, 'free', 181, 'offer', null, 'piece:belt_mage~silver'),
+  ('estelar-1', 43, 'premium', 181, 'offer', null, 'piece:wings_lunar~sky'),
+  ('estelar-1', 44, 'free', 188, 'offer', null, 'piece:head_wrinkles'),
+  ('estelar-1', 44, 'premium', 188, 'offer', null, 'piece:tail_lizard'),
+  ('estelar-1', 45, 'free', 195, 'offer', null, 'piece:hat_headband_hairtie~cloth_ulpc_teal'),
+  ('estelar-1', 45, 'premium', 195, 'offer', null, 'piece:weapon_magic_loop~gold'),
+  ('estelar-1', 46, 'free', 202, 'coins', 50, null),
+  ('estelar-1', 46, 'premium', 202, 'coins', 400, null),
+  ('estelar-1', 47, 'free', 209, 'offer', null, 'piece:facial_earrings_stud~gold'),
+  ('estelar-1', 47, 'premium', 209, 'offer', null, 'char:archimago'),
+  ('estelar-1', 48, 'free', 216, 'offer', null, 'piece:face_eyeroll'),
+  ('estelar-1', 48, 'premium', 216, 'offer', null, 'piece:wings_bat~black'),
+  ('estelar-1', 49, 'free', 224, 'coins', 50, null),
+  ('estelar-1', 49, 'premium', 224, 'coins', 500, null),
+  ('estelar-1', 50, 'free', 232, 'offer', null, 'char:linaje-oveja'),
+  ('estelar-1', 50, 'premium', 232, 'offer', null, 'char:linaje-alien')
 on conflict (season_id, level, track) do update set
   stars_required = excluded.stars_required, reward_kind = excluded.reward_kind, coins = excluded.coins, offer_id = excluded.offer_id;

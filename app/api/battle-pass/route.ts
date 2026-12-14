@@ -29,6 +29,8 @@ export async function GET() {
     stars: Number(row?.stars ?? 0),
     premium: Boolean(row?.premium),
     claims: Array.isArray(row?.claims) ? row.claims : [],
+    week: Number(row?.week ?? 0),
+    missions: row?.missions ?? {},
     coins: Number(profile?.coins ?? 0),
   }, { headers: NO_STORE });
 }

@@ -37,9 +37,9 @@ const SEASON = {
   // Así el pase no se termina en una semana: 165 estrellas piden 42 días como mínimo.
   dailyStarCap: 4,
 };
-const LEVELS = 30;
-/** Estrellas para pasar del nivel n-1 al n: cada 3 niveles cuesta una estrella más. */
-const stepStars = (level) => 1 + Math.floor((level - 1) / 3);
+const LEVELS = 50;
+/** Estrellas por nivel: 2 al principio y una más cada 8 niveles (232 en total ≈ 58 días al ritmo máximo). */
+const stepStars = (level) => 2 + Math.floor((level - 1) / 8);
 
 const PREFERRED_COLORS = ["dorado", "oro", "morado", "violeta", "azul", "plata", "rojo", "esmeralda", "verde", "negro"];
 const errors = [];
@@ -52,11 +52,13 @@ function reward(spec) {
     if (!character) { errors.push(`No existe ${spec}`); return null; }
     return { kind: "offer", offerId: spec, name: character.name, rarity: character.rarity, value: character.price, preview: character.preview, offer: { kind: "character", name: character.name, price: character.price, rarity: character.rarity, items: character.items } };
   }
+  let wanted = null;
+  if (spec.includes("@")) [spec, wanted] = spec.split("@");
   const item = catalog.items[spec];
   const unit = shop.piecePrices[spec];
   if (!item || unit === undefined) { errors.push(`No existe la pieza ${spec}`); return null; }
   const options = colorOptions(catalog, spec);
-  const option = options.find((o) => PREFERRED_COLORS.some((word) => o.label.toLowerCase().includes(word))) ?? options[0];
+  const option = (wanted && options.find((o) => o.label.toLowerCase().includes(wanted))) || (options.find((o) => PREFERRED_COLORS.some((word) => o.label.toLowerCase().includes(word))) ?? options[0]);
   const offerId = option ? `piece:${spec}~${option.key}` : `piece:${spec}`;
   const name = option ? `${item.n} ${option.label.toLowerCase()}` : item.n;
   const look = option?.variant ? { variant: option.variant } : option?.palette ? { colors: { [option.channel]: option.palette } } : item.v ? { variant: item.v[0].id } : {};
@@ -73,18 +75,22 @@ function reward(spec) {
 
 // Camino gratuito: PeakCoins y piezas pequeñas y baratas.
 const FREE = [
-  10, "neck_necklace", 15, "facial_earring_left", "eyebrows_thick", 20, "hat_headband_hairtie", "beards_handlebar", "face_happy2", 25,
-  "arms_hands_ring_stud", "belt_mage", "facial_glasses_halfmoon", 30, "head_nose_button", "facial_earrings_stud", "belt_formal", 35, "wrists_cuffs_lace", "face_blush",
-  "belt_obi", 40, "beards_french", "head_ears_elven", "torso_aprons_suspenders", 45, "face_shock", "belt_waistband", 50, "char:linaje-oveja",
+  10, "neck_necklace@acero", 10, "facial_earring_left@dorado", "eyebrows_thick@negro", 15, "hat_headband_hairtie@morado", "face_happy2", 15, "beards_handlebar@castaño",
+  "arms_hands_ring_stud@dorado", 20, "belt_mage@dorado", "head_nose_button", 20, "facial_glasses_halfmoon@dorado", "facial_earrings_stud@plata", 25, "belt_formal", "face_blush",
+  25, "wrists_cuffs_lace@blanco", "belt_obi@rojo", 30, "beards_french@negro", "face_shock", 30, "torso_aprons_suspenders@azul", "head_ears_elven", 35, "belt_waistband@verde",
+  "face_happy", "neck_necklace@pirata", 35, "eyebrows_thin@castaño", "face_look_r", "facial_earring_right@plata", 40, "beards_lampshade@blanco", "head_nose_straight", 45,
+  "face_sad2", "belt_mage@plata", "head_wrinkles", "hat_headband_hairtie@verde", 50, "facial_earrings_stud@dorado", "face_eyeroll", 50, "char:linaje-oveja",
 ];
-// Camino premium: lo bueno de verdad.
+// Camino premium: lo bueno de verdad (casi todo accesorios; una sola skin).
 const PREMIUM = [
-  "wings_pixie", 100, "weapon_magic_gnarled", "hat_magic_large", "tail_wolf_fluffy", 150, "weapon_sword_glowsword", "shoulders_mantal", "char:linaje-elfo", "torso_armour_leather",
-  200, "weapon_magic_s", "wings_monarch", "hat_helmet_greathelm", "char:cuerpo-muscular", 250, "weapon_polearm_dragonspear", "torso_chainmail", "wings_feathered", "char:linaje-lobo",
-  300, "head_horns_curled", "torso_armour_plate", "wings_lunar", "weapon_blunt_waraxe", 400, "weapon_polearm_trident", "char:archimago", "wings_bat", "char:linaje-alien",
+  "wings_pixie@celeste", 100, "weapon_magic_gnarled@dorado", "hat_magic_large", "tail_wolf_fluffy@blanco", 100, "weapon_sword_glowsword@azul", "shoulders_mantal@morado", "hat_magic_celestial@azul", 150,
+  "char:linaje-elfo", "torso_armour_leather@negro", "weapon_ranged_bow_recurve", 150, "wings_dragonfly@verde", "hat_helmet_greathelm@dorado", "weapon_magic_s@morado", 200, "cape_solid@morado", "tail_cat@negro",
+  "wings_monarch@naranja", 200, "char:cuerpo-muscular", "weapon_sword_katana", "hat_helmet_horned@hierro", 250, "torso_chainmail@plata", "weapon_polearm_dragonspear@rojo", "shield_crusader", 250,
+  "char:linaje-lobo", "wings_feathered@blanco", "head_horns_curled@negro", 300, "weapon_blunt_waraxe", "hat_helmet_xeon@dorado", "torso_armour_plate@dorado", 300, "wings_lizard@verde", "char:linaje-dragon",
+  "weapon_polearm_trident@dorado", 350, "wings_lunar@celeste", "tail_lizard@rojo", "weapon_magic_loop@dorado", 400, "char:archimago", "wings_bat@negro", 500, "char:linaje-alien",
 ];
 
-if (FREE.length !== LEVELS || PREMIUM.length !== LEVELS) errors.push("Cada camino necesita 30 recompensas.");
+if (FREE.length !== LEVELS || PREMIUM.length !== LEVELS) errors.push(`Cada camino necesita ${LEVELS} recompensas (gratis ${FREE.length}, premium ${PREMIUM.length}).`);
 
 let total = 0;
 const levels = [];
@@ -97,8 +103,17 @@ if (errors.length) {
   process.exit(1);
 }
 
+// Misiones semanales: se reinician cada 7 días desde el inicio de la temporada.
+const MISSIONS = [
+  { id: "sims", title: "Haz 3 simulacros", goal: 3, stars: 3 },
+  { id: "icfes", title: "Termina un simulacro ICFES completo", goal: 1, stars: 4 },
+  { id: "chests", title: "Abre 5 cofres en los juegos", goal: 5, stars: 2 },
+  { id: "days", title: "Practica 4 días distintos", goal: 4, stars: 3 },
+];
+
 const forClient = {
   season: SEASON,
+  missions: MISSIONS,
   levels: levels.map((l) => ({
     level: l.level,
     stars: l.stars,
@@ -200,9 +215,30 @@ as $$
 $$;
 revoke all on function private.has_active_premium(uuid) from public, anon, authenticated;
 
--- Estrellas ganadas en la temporada: la XP de los eventos dentro de sus fechas,
--- con un techo de daily_star_cap por cada día transcurrido. Ese techo es lo que
--- impide terminar el pase en pocos días por mucho que se estudie.
+-- Avance de las misiones semanales de una semana de la temporada.
+create or replace function private.battle_pass_week(p_user_id uuid, p_season_id text, p_week integer)
+returns table(sims integer, icfes integer, chests integer, days integer)
+language sql
+stable
+security definer
+set search_path to ''
+as $$
+  select
+    count(*) filter (where e.event_type = 'simulation')::integer,
+    count(*) filter (where e.event_type = 'simulation' and e.metadata ->> 'simulation_type' = 'icfes_simulation')::integer,
+    count(*) filter (where e.event_type = 'game_chest')::integer,
+    count(distinct (e.created_at at time zone 'America/Bogota')::date)::integer
+  from public.battle_pass_seasons s
+  join public.gamification_events e
+    on e.user_id = p_user_id
+   and e.created_at >= s.starts_at + make_interval(days => 7 * p_week)
+   and e.created_at < least(s.ends_at, s.starts_at + make_interval(days => 7 * (p_week + 1)))
+  where s.id = p_season_id;
+$$;
+revoke all on function private.battle_pass_week(uuid, text, integer) from public, anon, authenticated;
+
+-- Estrellas: XP de la temporada / star_xp, más las misiones semanales cumplidas,
+-- con un techo de daily_star_cap por día transcurrido (no se puede terminar en días).
 create or replace function private.battle_pass_stars(p_user_id uuid, p_season_id text)
 returns integer
 language sql
@@ -211,29 +247,36 @@ security definer
 set search_path to ''
 as $$
   with season as (
-    select starts_at, ends_at, star_xp, daily_star_cap
+    select starts_at, ends_at, star_xp, daily_star_cap,
+           greatest(0, floor(extract(epoch from (least(now(), ends_at) - starts_at)) / 86400)::integer) as days_elapsed
     from public.battle_pass_seasons where id = p_season_id
   ),
-  earned as (
-    select coalesce(floor(sum(e.xp_awarded)::numeric / s.star_xp), 0)::integer as stars
+  xp as (
+    select coalesce(floor(sum(e.xp_awarded)::numeric / max(s.star_xp)), 0)::integer as stars
     from season s
     left join public.gamification_events e
-      on e.user_id = p_user_id
-     and e.created_at >= s.starts_at
-     and e.created_at < s.ends_at
-     and e.xp_awarded > 0
-    group by s.star_xp
+      on e.user_id = p_user_id and e.created_at >= s.starts_at and e.created_at < s.ends_at and e.xp_awarded > 0
+  ),
+  bonus as (
+    select coalesce(sum(
+      (case when w.sims >= ${MISSIONS[0].goal} then ${MISSIONS[0].stars} else 0 end) +
+      (case when w.icfes >= ${MISSIONS[1].goal} then ${MISSIONS[1].stars} else 0 end) +
+      (case when w.chests >= ${MISSIONS[2].goal} then ${MISSIONS[2].stars} else 0 end) +
+      (case when w.days >= ${MISSIONS[3].goal} then ${MISSIONS[3].stars} else 0 end)
+    ), 0)::integer as stars
+    from season s
+    cross join lateral generate_series(0, s.days_elapsed / 7) as wk
+    cross join lateral private.battle_pass_week(p_user_id, p_season_id, wk) as w
   )
-  select least(
-    coalesce((select stars from earned), 0),
-    (select daily_star_cap * (1 + greatest(0, floor(extract(epoch from (least(now(), ends_at) - starts_at)) / 86400)::integer)) from season)
-  );
+  select least((select stars from xp) + (select stars from bonus),
+               (select daily_star_cap * (1 + days_elapsed) from season));
 $$;
 revoke all on function private.battle_pass_stars(uuid, text) from public, anon, authenticated;
 
--- Estado del pase para el estudiante actual.
+-- Estado del pase para el estudiante actual (con las misiones de esta semana).
+drop function if exists public.get_my_battle_pass(text);
 create or replace function public.get_my_battle_pass(p_season_id text)
-returns table(stars integer, premium boolean, claims jsonb)
+returns table(stars integer, premium boolean, claims jsonb, week integer, missions jsonb)
 language plpgsql
 stable
 security definer
@@ -241,10 +284,13 @@ set search_path to ''
 as $$
 declare
   v_user uuid := auth.uid();
+  v_week integer;
 begin
   if v_user is null then
     raise exception 'Authentication required' using errcode = '28000';
   end if;
+  select greatest(0, floor(extract(epoch from (least(now(), ends_at) - starts_at)) / 86400)::integer / 7)
+    into v_week from public.battle_pass_seasons where id = p_season_id;
   return query
     select
       private.battle_pass_stars(v_user, p_season_id),
@@ -253,7 +299,9 @@ begin
         select jsonb_agg(jsonb_build_object('level', c.level, 'track', c.track))
         from public.battle_pass_claims c
         where c.user_id = v_user and c.season_id = p_season_id
-      ), '[]'::jsonb);
+      ), '[]'::jsonb),
+      coalesce(v_week, 0),
+      coalesce((select to_jsonb(w) from private.battle_pass_week(v_user, p_season_id, coalesce(v_week, 0)) w), '{}'::jsonb);
 end;
 $$;
 revoke all on function public.get_my_battle_pass(text) from public, anon;

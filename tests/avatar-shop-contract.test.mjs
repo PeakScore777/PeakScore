@@ -76,7 +76,7 @@ test("companion bonuses are gone from simulation rewards", () => {
 });
 
 test("the market has 50.000 generated characters that rebuild identically", () => {
-  assert.equal(GENERATED_COUNT, 100000);
+  assert.equal(GENERATED_COUNT, 150000);
   assert.equal(marketIndex.count, GENERATED_COUNT);
   assert.equal(marketIndex.p.filter((p) => p < 0).length, 0);
   for (let step = 0; step < 400; step++) {
@@ -140,7 +140,7 @@ test("battle pass: cheap free track, strong premium track, no Christmas, server-
   const pass = await json("lib/avatar/battle-pass.json");
   const sql = await readFile(new URL("../supabase/migrations/20261214160000_battle_pass.sql", import.meta.url), "utf8");
   const route = await readFile(new URL("../app/api/battle-pass/claim/route.ts", import.meta.url), "utf8");
-  assert.equal(pass.levels.length, 30);
+  assert.equal(pass.levels.length, 50);
   let last = 0;
   for (const level of pass.levels) {
     assert.ok(level.stars > last, "las estrellas suben");
@@ -191,7 +191,7 @@ test("battle pass is a long season, not a weekend sprint", async () => {
   assert.ok(minDays >= 40, `${minDays} días mínimos`);
   assert.ok(minDays <= (new Date(pass.season.endsAt) - new Date(pass.season.startsAt)) / 86_400_000);
   // El techo diario y el orden de reclamo viven en la base, no en el navegador.
-  assert.match(sql, /daily_star_cap \* \(1 \+ greatest/);
+  assert.match(sql, /daily_star_cap \* \(1 \+ days_elapsed\)/);
   assert.match(sql, /Previous level not claimed/);
   // Pocas skins de personaje regaladas: el resto son accesorios.
   const skins = pass.levels.flatMap((l) => [l.free, l.premium])

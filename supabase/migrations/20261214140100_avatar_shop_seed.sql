@@ -1,6 +1,6 @@
 -- Generado por scripts/avatar/build-avatar-shop.mjs. No editar a mano.
 -- Ofertas fijas del Mercado: 20 personajes destacados y 627 piezas en todos sus colores.
--- Los 100000 personajes generados y cada color suelto los registra el servidor al comprarlos.
+-- Los 150000 personajes generados y cada color suelto los registra el servidor al comprarlos.
 
 insert into public.avatar_shop_offers (id, kind, name, price_coins, rarity, unlock_method, items, sort_order)
 values

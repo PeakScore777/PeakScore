@@ -115,14 +115,11 @@ import styles from "./SignupExampleReviews.module.css";
 
 export default function SignupExampleReviews() {
   return (
-    <section className="space-y-3" aria-label="Opiniones de ejemplo">
-      <div className="flex flex-col gap-1 sm:flex-row sm:items-end sm:justify-between">
-        <h2 className="text-[15px] font-extrabold text-white">Lo que inspira a seguir aprendiendo</h2>
-        <span className="text-[10px] font-semibold uppercase tracking-[.12em] text-zinc-500">Opiniones de ejemplo · nombres ficticios</span>
+    <section className="space-y-2" aria-label="Comentarios de muestra">
+      <div className="flex items-center justify-between gap-2">
+        <h2 className="text-[13px] font-extrabold text-white">Opiniones</h2>
+        <span className="text-[9px] font-medium text-zinc-500">Contenido de muestra</span>
       </div>
-      <p className="text-[11px] leading-4 text-zinc-500">
-        Comentarios ilustrativos creados para mostrar este carrusel; no son reseñas de usuarios reales.
-      </p>
       <div className={styles.viewport}>
         <div className={styles.track}>
           <div className={styles.group}>

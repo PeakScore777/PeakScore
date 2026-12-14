@@ -198,18 +198,14 @@ export default function PerfilSidebar({
                       flex size-[64px] shrink-0 items-center justify-center
                     `}
                   >
-                    {item.image ? (
-                      <Image
-                        src={item.image}
-                        alt=""
-                        aria-hidden="true"
-                        width={60}
-                        height={60}
-                        className="size-[58px] object-contain transition-transform duration-200 group-hover:scale-105"
-                      />
-                    ) : (
-                      <BookOpen size={30} aria-hidden="true" className="text-[#c09aff] transition-transform duration-200 group-hover:scale-105" />
-                    )}
+                    <Image
+                      src={item.image}
+                      alt=""
+                      aria-hidden="true"
+                      width={60}
+                      height={60}
+                      className="size-[58px] object-contain transition-transform duration-200 group-hover:scale-105"
+                    />
                   </span>
 
                   <span className="min-w-0 flex-1 text-[15px] font-semibold">

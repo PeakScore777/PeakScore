@@ -2,6 +2,7 @@
 
 import Image from "next/image";
 import InsigniasSkeleton from "./InsigniasSkeleton";
+import { LockKeyhole, Target } from "lucide-react";
 import { createPortal } from "react-dom";
 import {
   useCallback,
@@ -22,9 +23,7 @@ type BadgeItem = {
 };
 
 const ASSETS = {
-  lock: "/images/ranks/ui/rank-lock.webp",
   reward: "/dashboard/premio-pixel.webp",
-  practice: "/peaky/homepage/practica.png",
 } as const;
 
 /*
@@ -165,14 +164,8 @@ function BadgeCard({
         />
 
         {!badge.unlocked && (
-          <span className="rank-lock-corner absolute bottom-0 right-0 z-20 flex h-9 w-9 items-center justify-center rounded-lg border border-white/15 bg-[#080612]/95 shadow-xl sm:bottom-1 sm:right-1 sm:h-10 sm:w-10">
-            <Image
-              src={ASSETS.lock}
-              alt="Insignia bloqueada"
-              width={36}
-              height={36}
-              className="h-8 w-8 object-contain sm:h-9 sm:w-9"
-            />
+          <span className="rank-lock-corner absolute bottom-0 right-0 z-20 flex h-9 w-9 items-center justify-center rounded-lg border border-[var(--insignias-panel-border)] bg-[var(--insignias-page-background)] shadow-xl sm:bottom-1 sm:right-1 sm:h-10 sm:w-10">
+            <LockKeyhole size={19} strokeWidth={2.1} className="text-[var(--insignias-muted)]" aria-hidden="true" />
           </span>
         )}
       </div>
@@ -282,14 +275,8 @@ function BadgeDetails({
             </div>
 
             {!badge.unlocked && (
-              <div className="rank-lock-corner absolute bottom-5 right-5 z-30 flex h-12 w-12 items-center justify-center rounded-xl border border-white/15 bg-black/75 shadow-xl sm:bottom-7 sm:right-7">
-                <Image
-                  src={ASSETS.lock}
-                  alt="Insignia bloqueada"
-                  width={42}
-                  height={42}
-                  className="h-10 w-10 object-contain"
-                />
+              <div className="rank-lock-corner absolute bottom-5 right-5 z-30 flex h-12 w-12 items-center justify-center rounded-xl border border-[var(--insignias-panel-border)] bg-[var(--insignias-page-background)] shadow-xl sm:bottom-7 sm:right-7">
+                <LockKeyhole size={27} strokeWidth={1.9} className="text-[var(--insignias-muted)]" aria-hidden="true" />
               </div>
             )}
 
@@ -318,14 +305,7 @@ function BadgeDetails({
                 </p>
 
                 <div className="mt-4 flex items-center gap-4">
-                  <Image
-                    src={ASSETS.practice}
-                    alt=""
-                    aria-hidden="true"
-                    width={66}
-                    height={66}
-                    className="h-14 w-14 shrink-0 object-contain sm:h-16 sm:w-16"
-                  />
+                  <Target size={42} strokeWidth={1.7} className="h-14 w-14 shrink-0 text-[var(--insignias-muted)] sm:h-16 sm:w-16" aria-hidden="true" />
 
                   <p className="text-sm font-bold leading-6 text-white sm:text-base">
                     {badge.requirement}
@@ -541,38 +521,6 @@ export default function InsigniasPage() {
       )}
 
       <style jsx>{`
-        .badge-header-overlay {
-          position: absolute;
-          inset: 0;
-          z-index: 1;
-          pointer-events: none;
-          background: linear-gradient(
-            90deg,
-            rgba(3, 35, 82, 0.04) 0%,
-            rgba(4, 43, 96, 0.12) 20%,
-            rgba(3, 35, 82, 0.25) 39%,
-            rgba(4, 43, 96, 0.14) 61%,
-            rgba(3, 43, 82, 0.03) 81%
-          );
-        }
-
-        .badge-header-focus {
-          position: absolute;
-          top: -15%;
-          bottom: -15%;
-          left: 17%;
-          right: 29%;
-          z-index: 1;
-          pointer-events: none;
-          background: radial-gradient(
-            ellipse at center,
-            rgba(5, 71, 143, 0.18) 0%,
-            rgba(4, 55, 115, 0.10) 52%,
-            transparent 78%
-          );
-          filter: blur(8px);
-        }
-
         .badge-header-copy {
           text-wrap: pretty;
         }
@@ -709,52 +657,6 @@ export default function InsigniasPage() {
           100% {
             opacity: 1;
             transform: scale(1) translateY(0);
-          }
-        }
-
-        @media (max-width: 639px) {
-          .badge-header {
-            min-height: 285px;
-            align-items: flex-end;
-          }
-
-          .badge-header-image {
-            object-position: center;
-          }
-
-          .badge-header-overlay {
-            background: linear-gradient(
-              180deg,
-              rgba(3, 10, 22, 0.02) 0%,
-              rgba(3, 10, 22, 0.04) 25%,
-              rgba(3, 10, 22, 0.65) 64%,
-              rgba(3, 10, 22, 0.88) 100%
-            );
-          }
-
-          .badge-header-focus {
-            inset: 35% 0 0;
-            background: linear-gradient(
-              180deg,
-              transparent,
-              rgba(3, 10, 22, 0.5)
-            );
-            filter: none;
-          }
-
-          .badge-header-copy {
-            width: 100%;
-            max-width: none;
-            margin-left: 0;
-            padding: 75px 16px 17px;
-          }
-
-          .badge-header-copy h1 {
-            margin-top: 8px;
-          }
-
-          .badge-header-copy p {
-            max-width: 430px;
           }
         }
 

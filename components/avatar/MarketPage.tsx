@@ -319,7 +319,7 @@ export default function MarketPage() {
 
   if (loadError) {
     return (
-      <main className={`${styles.studio} ${styles.shop} ${styles.marketBg} px-6 py-24 text-center`}>
+      <main className={`${styles.studio} ${styles.shop} min-h-[calc(100vh-64px)] px-6 py-24 text-center`}>
         <p className={`${styles.display} text-lg`}>El Mercado no abrió</p>
         <p className="mt-3 text-[var(--ink-soft)]">{loadError}</p>
       </main>
@@ -328,7 +328,7 @@ export default function MarketPage() {
 
   if (!catalog || !shop || !index) {
     return (
-      <main className={`${styles.studio} ${styles.shop} ${styles.marketBg} grid place-items-center`} aria-busy="true">
+      <main className={`${styles.studio} ${styles.shop} min-h-[calc(100vh-64px)] grid place-items-center`} aria-busy="true">
         <p className={`${styles.display} text-sm text-[var(--ink-soft)]`}>Abriendo el Mercado…</p>
       </main>
     );
@@ -412,7 +412,7 @@ export default function MarketPage() {
   const shared = { catalog, shop, index, baseAvatar, ownedItems, ownedOffers, coins: ownership.coins, canBuy, signedIn, buying, onBuy: purchase, onUse: useInEditor, onOpen: open };
 
   return (
-    <main className={`${styles.studio} ${styles.shop} ${styles.marketBg} px-4 pb-16 pt-6 sm:px-6 lg:px-10`}>
+    <main className={`${styles.studio} ${styles.shop} min-h-[calc(100vh-64px)] px-4 pb-16 pt-6 sm:px-6 lg:px-10`}>
       <div className="mx-auto max-w-[1440px]">
         <div aria-live="polite" className="fixed bottom-6 left-1/2 z-[90] -translate-x-1/2">
           {message && <p className={styles.toast} data-tone={message.tone}>{message.text}</p>}

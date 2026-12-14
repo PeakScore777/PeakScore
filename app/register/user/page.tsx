@@ -1,12 +1,11 @@
 
 "use client";
 
-import { FormEvent, useEffect, useState } from "react";
+import { FormEvent, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Turnstile } from "@marsidev/react-turnstile";
+import { Turnstile, type TurnstileInstance } from "@marsidev/react-turnstile";
 import Link from "next/link";
 import {
-  ArrowRight,
   Check,
   Eye,
   EyeOff,
@@ -36,8 +35,9 @@ export default function RegisterPage() {
 
   const [captchaToken, setCaptchaToken] = useState("");
   const [captchaKey, setCaptchaKey] = useState(0);
+  const registerCaptchaRef = useRef<TurnstileInstance | null>(null);
 
-  const [legalAccepted, setLegalAccepted] = useState(false);
+
 
   const [verificationMode, setVerificationMode] = useState(false);
   const [verificationEmail, setVerificationEmail] = useState("");
@@ -178,18 +178,6 @@ export default function RegisterPage() {
       return;
     }
 
-    if (!legalAccepted) {
-      setError(
-        "Acepta los Términos y Condiciones y el Aviso de Privacidad para continuar."
-      );
-      return;
-    }
-
-    if (!captchaToken) {
-      setError("Completa la verificación de Cloudflare para continuar.");
-      return;
-    }
-
     let signupOnboarding: Record<string, unknown> = {};
     try {
       const storedOnboarding = window.sessionStorage.getItem("peakscore_signup_onboarding_v2");
@@ -225,11 +213,27 @@ export default function RegisterPage() {
     setLoading(true);
 
     try {
+      let signupCaptchaToken = captchaToken;
+
+      if (!signupCaptchaToken) {
+        const captchaWidget = registerCaptchaRef.current;
+        if (!captchaWidget) {
+          throw new Error("TURNSTILE_NOT_READY");
+        }
+
+        captchaWidget.execute();
+        signupCaptchaToken = await captchaWidget.getResponsePromise();
+      }
+
+      if (!signupCaptchaToken) {
+        throw new Error("TURNSTILE_EMPTY_TOKEN");
+      }
+
       const { data, error: registerError } = await supabase.auth.signUp({
         email: normalizedEmail,
         password,
         options: {
-          captchaToken,
+          captchaToken: signupCaptchaToken,
           data: {
             full_name: cleanName,
             name: cleanName,
@@ -295,10 +299,12 @@ export default function RegisterPage() {
       setVerificationMode(true);
       setPassword("");
       setConfirmPassword("");
-    } catch {
+    } catch (error) {
       resetCaptcha();
       setError(
-        "Ocurrió un error al crear la cuenta. Comprueba tu conexión e inténtalo nuevamente."
+        error instanceof Error && error.message.startsWith("TURNSTILE_")
+          ? "No se pudo completar la verificación de seguridad. Inténtalo nuevamente."
+          : "Ocurrió un error al crear la cuenta. Comprueba tu conexión e inténtalo nuevamente."
       );
     } finally {
       setLoading(false);
@@ -461,11 +467,12 @@ export default function RegisterPage() {
       `}</style>
       <div className="relative z-10 flex min-h-[100svh] w-full items-center justify-center px-4 py-8 sm:px-6 sm:py-10">
         {/* Tamaño inspirado en la tarjeta compacta de referencia */}
-        <section className="w-full max-w-[650px]">
+        <section className="w-full max-w-[560px]">
           <PeakyAuthHero
             title={verificationMode ? "Confirma tu correo" : name.trim() ? "¡Ya casi, " + name.trim() + "!" : "Crea tu cuenta"}
             subtitle={verificationMode ? "Te enviamos un código de 8 dígitos a " + verificationEmail : "Empieza a estudiar de forma más inteligente hoy."}
             progress={100}
+            showMascot={verificationMode}
             onBack={
               verificationMode
                 ? handleBackToRegister
@@ -731,33 +738,23 @@ export default function RegisterPage() {
                       )}
                     </div>
 
-                    {/* Cloudflare, debajo de los campos */}
-                    <div className="flex min-h-[72px] items-center justify-center overflow-hidden rounded-lg border border-white/[0.10] bg-[#101010] px-2 py-2">
-                      <Turnstile
-                        key={`register-captcha-${captchaKey}`}
-                        siteKey={process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY!}
-                        onSuccess={(token) => {
-                          setCaptchaToken(token);
-                          setError("");
-                        }}
-                        onExpire={() => {
-                          setCaptchaToken("");
-                          setError(
-                            "La verificación expiró. Completa Cloudflare nuevamente."
-                          );
-                        }}
-                        onError={() => {
-                          setCaptchaToken("");
-                          setError(
-                            "No se pudo cargar Cloudflare. Inténtalo nuevamente."
-                          );
-                        }}
-                        options={{
-                          language: "es",
-                          size: "flexible",
-                        }}
-                      />
-                    </div>
+                    {/* Turnstile se ejecuta al enviar el formulario; no ocupa espacio visual. */}
+                    <Turnstile
+                      ref={registerCaptchaRef}
+                      key={`register-captcha-${captchaKey}`}
+                      siteKey={process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY!}
+                      onSuccess={(token) => {
+                        setCaptchaToken(token);
+                        setError("");
+                      }}
+                      onExpire={() => setCaptchaToken("")}
+                      onError={() => setCaptchaToken("")}
+                      options={{
+                        language: "es",
+                        size: "invisible",
+                        execution: "execute",
+                      }}
+                    />
 
                     {error && (
                       <div
@@ -769,61 +766,18 @@ export default function RegisterPage() {
                       </div>
                     )}
 
-                    {/* Términos al final, como en la referencia */}
-                    <div className="border-t border-white/[0.08] pt-3">
-                      <label className="flex cursor-pointer items-start gap-2.5">
-                        <input
-                          type="checkbox"
-                          checked={legalAccepted}
-                          onChange={(event) => {
-                            setLegalAccepted(event.target.checked);
-                            setError("");
-                          }}
-                          className="mt-0.5 h-3.5 w-3.5 shrink-0 cursor-pointer rounded border-neutral-700"
-                        />
-
-                        <span className="text-[10px] leading-[1.6] text-neutral-400">
-                          Al crear tu cuenta aceptas los{" "}
-                          <Link
-                            href="/terminos-y-condiciones"
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="font-medium text-neutral-200 underline decoration-neutral-600 underline-offset-2 hover:text-white hover:decoration-white"
-                          >
-                            Términos y Condiciones
-                          </Link>{" "}
-                          y confirmas que has leído el{" "}
-                          <Link
-                            href="/politica-de-privacidad"
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="font-medium text-neutral-200 underline decoration-neutral-600 underline-offset-2 hover:text-white hover:decoration-white"
-                          >
-                            Aviso de Privacidad
-                          </Link>
-                          .
-                        </span>
-                      </label>
-                    </div>
-
                     <button
                       type="submit"
-                      disabled={loading || !captchaToken || !legalAccepted}
-                      className="group flex h-[45px] w-full items-center justify-center gap-2 rounded-lg bg-white px-4 text-[12px] font-semibold text-black transition hover:bg-neutral-200 disabled:cursor-not-allowed disabled:opacity-45 sm:text-[13px]"
+                      disabled={loading}
+                      className="flex h-[45px] w-full items-center justify-center rounded-lg bg-white px-4 text-[12px] font-semibold text-black transition hover:bg-neutral-200 disabled:cursor-not-allowed disabled:opacity-45 sm:text-[13px]"
                     >
                       {loading ? (
                         <>
                           <LoaderCircle size={16} className="animate-spin" />
-                          Creando cuenta...
+                          Verificando y creando cuenta...
                         </>
                       ) : (
-                        <>
-                          Crear cuenta
-                          <ArrowRight
-                            size={15}
-                            className="transition-transform group-hover:translate-x-1"
-                          />
-                        </>
+Crear cuenta
                       )}
                     </button>
                   </form>

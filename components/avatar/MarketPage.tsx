@@ -604,8 +604,8 @@ export default function MarketPage() {
                   type="button"
                   className={styles.marketSearchClose}
                   onClick={() => setSearchOpen(false)}
-                  aria-label="Guardar y cerrar búsqueda"
-                  title="Cerrar búsqueda"
+                  aria-label="Cerrar búsqueda"
+                  data-tooltip="Cerrar búsqueda"
                   tabIndex={searchOpen ? 0 : -1}
                 >
                   <X size={16} aria-hidden="true" />

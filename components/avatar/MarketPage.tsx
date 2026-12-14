@@ -332,7 +332,6 @@ function Pagination({ page, pages, onChange }: { page: number; pages: number; on
 // ------------------------------------------------------------------ Página
 
 export default function MarketPage() {
-  const router = useRouter();
   const [catalog, setCatalog] = useState<LpcCatalog | null>(null);
   const [shop, setShop] = useState<AvatarShop | null>(null);
   const [index, setIndex] = useState<MarketIndex | null>(null);

@@ -1,0 +1,100 @@
+/* From Uiverse.io by vinodjangid07 - https://uiverse.io/vinodjangid07/soft-octopus-29
+MIT License, Copyright (c) vinodjangid07 (Vinod Jangid)
+Adapted for the PeakScore profile sidebar toggle. */
+
+.sidebarSwitch {
+  display: flex;
+  width: 56px;
+  height: 56px;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: 1px solid color-mix(in srgb, currentColor 28%, transparent);
+  border-radius: 18px;
+  background: transparent;
+  color: var(--app-text);
+  cursor: pointer;
+  transition: background-color 180ms ease, border-color 180ms ease;
+}
+
+.sidebarSwitch:hover {
+  background: color-mix(in srgb, currentColor 7%, transparent);
+  border-color: color-mix(in srgb, currentColor 48%, transparent);
+}
+
+.sidebarSwitch:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 3px;
+}
+
+.sidebarSwitchIcon {
+  position: relative;
+  display: flex;
+  width: 40px;
+  height: 40px;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  transition-duration: .5s;
+}
+
+.sidebarSwitchBar {
+  width: 100%;
+  height: 4px;
+  flex: none;
+  border-radius: 4px;
+  background-color: currentColor;
+}
+
+.sidebarSwitchBarMiddle {
+  transition-duration: .8s;
+}
+
+.sidebarSwitchBarOuter {
+  width: 70%;
+}
+
+.sidebarSwitch[aria-pressed="true"] .sidebarSwitchBar {
+  position: absolute;
+  transition-duration: .5s;
+}
+
+.sidebarSwitch[aria-pressed="true"] .sidebarSwitchBarMiddle {
+  transform: scaleX(0);
+  transition-duration: .5s;
+}
+
+.sidebarSwitch[aria-pressed="true"] .sidebarSwitchBarOuter:first-child {
+  width: 100%;
+  transform: rotate(45deg);
+  transition-duration: .5s;
+}
+
+.sidebarSwitch[aria-pressed="true"] .sidebarSwitchBarOuter:last-child {
+  width: 100%;
+  transform: rotate(-45deg);
+  transition-duration: .5s;
+}
+
+.sidebarSwitch[aria-pressed="true"] .sidebarSwitchIcon {
+  transform: rotate(180deg);
+  transition-duration: .5s;
+}
+
+:global(:root[data-theme="dark"]) .sidebarSwitch {
+  color: #fff;
+}
+
+:global(:root:not([data-theme="dark"])) .sidebarSwitch {
+  color: #000;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sidebarSwitch,
+  .sidebarSwitchIcon,
+  .sidebarSwitchBar {
+    transition: none !important;
+  }
+}

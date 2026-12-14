@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { Lock, RotateCcw, RotateCw, Search, ShoppingBag, Shuffle, Undo2, X, ZoomIn, ZoomOut, ScrollText } from "lucide-react";
+import { Check, ChevronDown, ChevronRight, Lock, Plus, RotateCcw, RotateCw, Search, Shuffle, Trash2, Undo2, X, ZoomIn, ZoomOut, ScrollText } from "lucide-react";
 import AvatarCanvas from "@/components/avatar/AvatarCanvas";
 import ItemThumbnail from "@/components/avatar/ItemThumbnail";
 import styles from "@/components/avatar/avatar-studio.module.css";
@@ -25,9 +25,31 @@ import {
   type LpcCredits,
 } from "@/lib/avatar/lpc-catalog";
 import { loadCatalog, loadCredits } from "@/lib/avatar/lpc-renderer";
-import { formatCoins, loadShop, lockedPieces, pieceOfferId, usableItems, type AvatarShop } from "@/lib/avatar/avatar-shop";
+import { formatCoins, generatedCharacter, generatedIndexOf, loadShop, lockedPieces, pieceOfferId, usableItems, type AvatarShop, type ShopCharacter } from "@/lib/avatar/avatar-shop";
 
 const DRAFT_KEY = "peakscore.avatar.draft.v1";
+const RECENT_KEY = "peakscore.avatar.recent.v1";
+const OUTFITS_KEY = "peakscore.avatar.outfits.v1";
+
+type Outfit = { id: string; name: string; config: AvatarConfig };
+
+function readList<T>(key: string): T[] {
+  try {
+    const raw = window.localStorage.getItem(key);
+    const parsed = raw ? JSON.parse(raw) : [];
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
+
+function writeList(key: string, list: unknown[]) {
+  try {
+    window.localStorage.setItem(key, JSON.stringify(list));
+  } catch {
+    /* sin almacenamiento */
+  }
+}
 const DIRECTION_LABELS = ["De espaldas", "Mirando a la izquierda", "De frente", "Mirando a la derecha"];
 
 type SaveState =
@@ -86,7 +108,7 @@ export default function AvatarStudio() {
   const [animation, setAnimation] = useState<AvatarAnimation>("idle");
   const [direction, setDirection] = useState<AvatarDirection>(2);
   const [zoom, setZoom] = useState(3);
-  const [categoryId, setCategoryId] = useState("cuerpo");
+  const [categoryId] = useState("cuerpo");
   const [groupId, setGroupId] = useState<string | null>(null);
   const [query, setQuery] = useState("");
   const [selectedSlot, setSelectedSlot] = useState<string | null>("body");
@@ -96,6 +118,15 @@ export default function AvatarStudio() {
   // El borrador local solo se escribe después de leer el que ya existía.
   const [hydrated, setHydrated] = useState(false);
   const [credits, setCredits] = useState<LpcCredits | null>(null);
+  // Barra de pestañas estilo editor: "recientes", "avatares" o una categoría del catálogo.
+  const [tab, setTab] = useState<string>("recientes");
+  const [avatarSub, setAvatarSub] = useState<"comprados" | "creaciones">("creaciones");
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [onlyMine, setOnlyMine] = useState(false);
+  const [recents, setRecents] = useState<string[]>([]);
+  const [outfits, setOutfits] = useState<Outfit[]>([]);
+  const [ownedOffers, setOwnedOffers] = useState<string[]>([]);
+  const [naming, setNaming] = useState<string | null>(null);
 
   // Catálogo + avatar guardado (o borrador local si la base de datos aún no está lista).
   useEffect(() => {
@@ -115,6 +146,7 @@ export default function AvatarStudio() {
             const body = (await res.json()) as { config: unknown; storage?: string; ownedItems?: string[]; coins?: number; shopReady?: boolean };
             if (body.storage === "unavailable") setStorageReady(false);
             setOwnedItems(body.ownedItems ?? []);
+            setOwnedOffers((body as { ownedOffers?: string[] }).ownedOffers ?? []);
             setCoins(Number(body.coins ?? 0));
             setShopReady(Boolean(body.shopReady));
             remote = body.config ? sanitizeAvatarConfig(loaded, body.config) : null;
@@ -128,6 +160,11 @@ export default function AvatarStudio() {
         initial = draft ?? remote ?? sanitizeAvatarConfig(loaded, DEFAULT_AVATAR);
         if (cancelled || !initial) return;
         setConfig(initial);
+        setRecents(readList<string>(RECENT_KEY).filter((id) => typeof id === "string" && loaded.items[id]));
+        setOutfits(readList<Outfit>(OUTFITS_KEY).flatMap((o) => {
+          const cfg = o && typeof o.name === "string" ? sanitizeAvatarConfig(loaded, o.config) : null;
+          return cfg ? [{ id: String(o.id), name: o.name.slice(0, 40), config: cfg }] : [];
+        }));
         setHydrated(true);
         setSavedConfig(remote);
         // En pantallas angostas la tarima usa un zoom menor para no desbordar.
@@ -224,6 +261,11 @@ export default function AvatarStudio() {
       return { ...current, pieces: { ...current.pieces, [item.t]: piece } };
     });
     setSelectedSlot(item.t);
+    setRecents((list) => {
+      const next = [itemId, ...list.filter((id) => id !== itemId)].slice(0, 36);
+      writeList(RECENT_KEY, next);
+      return next;
+    });
   }, [catalog, config]);
 
   const removeSlot = useCallback((slot: string) => {
@@ -358,278 +400,300 @@ export default function AvatarStudio() {
     .map(([slot, piece]) => ({ slot, piece, item: catalog.items[piece.id] }))
     .filter((entry) => entry.item);
 
+  const ownsAny = (id: string) => usable.has(id) || [...usable].some((key) => key.startsWith(`${id}~`));
+  const tabCategory = catalog.categories.find((c) => c.id === tab);
+  const tabGroup = tabCategory?.groups.find((g) => g.id === groupId);
+  let gridItems: string[] = [];
+  if (query.trim()) gridItems = visibleItems;
+  else if (tab === "recientes") gridItems = recents.filter((id) => catalog.items[id]?.b.includes(config.bodyType));
+  else if (tabCategory) gridItems = (tabGroup ? [tabGroup] : tabCategory.groups).flatMap((g) => g.items).filter((id) => catalog.items[id].b.includes(config.bodyType));
+  if (onlyMine) gridItems = gridItems.filter(ownsAny);
+  const ownedCharacters: ShopCharacter[] = shop
+    ? ownedOffers.flatMap((offerId) => {
+      const index = generatedIndexOf(offerId);
+      const character = index !== null ? generatedCharacter(catalog, shop, index) : shop.characters.find((c) => c.id === offerId);
+      return character ? [character] : [];
+    })
+    : [];
+  const breadcrumb = query.trim()
+    ? ["Búsqueda", `«${query.trim()}»`]
+    : tab === "recientes" ? ["Recientes", "Añadido recientemente"]
+      : tab === "avatares" ? ["Avatares", avatarSub === "comprados" ? "Comprados" : "Creaciones"]
+        : [tabCategory?.label ?? "", tabGroup?.label ?? "Todo"];
+
+  const applyLook = (look: AvatarConfig) => {
+    const next = sanitizeAvatarConfig(catalog, look);
+    if (!next) return;
+    setConfig(next);
+    setAnimation(next.animation);
+  };
+  const saveOutfit = (name: string) => {
+    const outfit: Outfit = { id: `${Date.now()}`, name: name.trim().slice(0, 40) || "Mi personaje", config: { ...config, animation } };
+    const next = [outfit, ...outfits].slice(0, 60);
+    setOutfits(next);
+    writeList(OUTFITS_KEY, next);
+    setNaming(null);
+    setNotice(`Guardaste «${outfit.name}» en tus creaciones.`);
+  };
+  const deleteOutfit = (id: string) => {
+    const next = outfits.filter((o) => o.id !== id);
+    setOutfits(next);
+    writeList(OUTFITS_KEY, next);
+  };
+  const tabs = [
+    { id: "recientes", label: "Recientes" },
+    { id: "avatares", label: "Avatares" },
+    ...catalog.categories.map((c) => ({ id: c.id, label: c.label })),
+  ];
+
   return (
-    <main className={`${styles.studio} px-4 pb-10 pt-6 sm:px-6 lg:px-8`}>
-      <header className="mx-auto flex max-w-[1320px] flex-wrap items-end justify-between gap-4">
-        <div>
-          <h1 className={`${styles.display} text-2xl sm:text-3xl`}>Avatar</h1>
-          <p className="mt-1 max-w-[60ch] text-[15px] text-[var(--sage)]">
-            Arma tu personaje pieza por pieza. Todo lo que equipes se mueve con él.
-          </p>
-        </div>
-        <div className="flex flex-wrap items-center gap-4">
-          <Link href="/mercado" className={styles.button}>
-            <ShoppingBag size={16} aria-hidden="true" /> Mercado
-          </Link>
-          <span className={`${styles.coins}`} aria-label={`${formatCoins(coins)} PeakCoins`}>
-            <Image src="/images/currency/peakcoin.webp" alt="" width={20} height={20} unoptimized />
+    <main className={`${styles.studio} ${styles.shop} ${styles.editor} px-4 pb-12 pt-6 sm:px-6 lg:px-10`}>
+      <header className="mx-auto flex max-w-[1380px] flex-wrap items-center justify-between gap-4">
+        <h1 className={styles.editorTitle}>Editor de avatares</h1>
+        <div className="flex flex-wrap items-center gap-3">
+          <span className="text-[15px] text-[var(--ink-soft)]">Explora el Mercado para encontrar más ropa.</span>
+          <Link href="/mercado" className={styles.getMore}>Obtener más</Link>
+          <span className={styles.coinPill} aria-label={`${formatCoins(coins)} PeakCoins`}>
+            <Image src="/images/currency/peakcoin.webp" alt="" width={20} height={20} unoptimized style={{ imageRendering: "pixelated" }} />
             {formatCoins(coins)}
           </span>
-          <button type="button" className={styles.button} onClick={randomize}>
-            <Shuffle size={16} aria-hidden="true" /> Combinación al azar
-          </button>
-          {savedConfig && dirty && (
-            <button type="button" className={styles.button} onClick={restoreSaved}>
-              <Undo2 size={16} aria-hidden="true" /> Volver al guardado
-            </button>
-          )}
-          <button
-            type="button"
-            className={`${styles.button} ${styles.primary}`}
-            onClick={save}
-            disabled={saveState.kind === "saving" || trying.length > 0 || (!dirty && saveState.kind !== "error")}
-          >
-            {saveState.kind === "saving" ? "Guardando…" : saveState.kind === "saved" ? "Avatar guardado" : "Guardar avatar"}
-          </button>
         </div>
       </header>
 
-      <div aria-live="polite" className="mx-auto mt-3 min-h-6 max-w-[1320px] text-sm">
-        {saveState.kind === "error" && <p className="text-[#ffb4a9]">{saveState.message}</p>}
-        {!storageReady && saveState.kind !== "error" && (
-          <p className="text-[var(--sage)]">El guardado en tu cuenta aún no está activo. Tus cambios se conservan en este navegador.</p>
-        )}
-        {notice && <p className="text-[var(--lantern)]">{notice}</p>}
+      <div aria-live="polite" className="mx-auto mt-2 min-h-6 max-w-[1380px] text-sm">
+        {saveState.kind === "error" && <p className="text-[#d6453d]">{saveState.message}</p>}
+        {!storageReady && saveState.kind !== "error" && <p className="text-[var(--ink-soft)]">El guardado en tu cuenta aún no está activo. Tus cambios se conservan en este navegador.</p>}
+        {notice && <p className="font-semibold">{notice}</p>}
         {trying.length > 0 && (
-          <p className="text-[var(--parchment)]">
+          <p>
             Te estás probando {trying.length === 1 ? "una pieza que aún no tienes" : `${trying.length} piezas que aún no tienes`}. Cómprala{trying.length === 1 ? "" : "s"} para poder guardar.
           </p>
         )}
       </div>
 
-      <div className="mx-auto mt-2 grid max-w-[1320px] gap-8 lg:grid-cols-[minmax(340px,430px)_1fr]">
-        {/* ------------------------------------------------------------ Tarima */}
+      <div className="mx-auto mt-2 grid max-w-[1380px] gap-8 lg:grid-cols-[minmax(300px,380px)_1fr]">
+        {/* ---------------------------------------------------- Vista previa */}
         <section aria-label="Vista previa" className="min-w-0 lg:sticky lg:top-[84px] lg:self-start">
-          <div className={`${styles.stage} flex h-[340px] items-end justify-center sm:h-[420px]`}>
-            <span className={styles.stars} aria-hidden="true" />
-            <span className={styles.floor} aria-hidden="true" />
-            <span className={styles.lanternGlow} aria-hidden="true" />
-            <div className="relative z-[1] mb-[6%] max-w-full">
-              <AvatarCanvas
-                catalog={catalog}
-                config={config}
-                animation={animation}
-                direction={direction}
-                scale={zoom}
-                label={`Tu avatar, ${ANIMATION_LABELS[animation].toLowerCase()}, ${DIRECTION_LABELS[direction].toLowerCase()}`}
-              />
+          <div className={styles.editorStage}>
+            <div className="relative z-[1] mb-[10%]">
+              <AvatarCanvas catalog={catalog} config={config} animation={animation} direction={direction} scale={zoom}
+                label={`Tu avatar, ${ANIMATION_LABELS[animation].toLowerCase()}, ${DIRECTION_LABELS[direction].toLowerCase()}`} />
             </div>
-          </div>
-
-          <div className="mt-6 flex flex-wrap items-center justify-between gap-4">
-            <div className="flex gap-3" role="group" aria-label="Animación">
+            <div className="absolute left-3 top-3 z-[2] flex gap-1.5">
+              <button type="button" className={styles.stageButton} aria-label="Girar a la izquierda" onClick={() => setDirection((d) => (((d + 1) % 4) as AvatarDirection))}><RotateCcw size={15} aria-hidden="true" /></button>
+              <button type="button" className={styles.stageButton} aria-label="Girar a la derecha" onClick={() => setDirection((d) => (((d + 3) % 4) as AvatarDirection))}><RotateCw size={15} aria-hidden="true" /></button>
+            </div>
+            <div className="absolute right-3 top-3 z-[2] flex gap-1.5">
+              <button type="button" className={styles.stageButton} aria-label="Alejar" disabled={zoom <= 2} onClick={() => setZoom((z) => z - 1)}><ZoomOut size={15} aria-hidden="true" /></button>
+              <button type="button" className={styles.stageButton} aria-label="Acercar" disabled={zoom >= 5} onClick={() => setZoom((z) => z + 1)}><ZoomIn size={15} aria-hidden="true" /></button>
+            </div>
+            <div className="absolute bottom-3 left-3 right-3 z-[2] flex justify-center gap-1.5" role="group" aria-label="Animación">
               {(["idle", "walk", "run"] as AvatarAnimation[]).map((anim) => (
-                <button
-                  key={anim}
-                  type="button"
-                  aria-pressed={animation === anim}
-                  className={`${styles.button} ${animation === anim ? styles.toggleOn : ""}`}
-                  onClick={() => setAnimation(anim)}
-                >
+                <button key={anim} type="button" aria-pressed={animation === anim} className={styles.stageButton} onClick={() => setAnimation(anim)}>
                   {ANIMATION_LABELS[anim]}
                 </button>
               ))}
             </div>
-            <div className="flex gap-3">
-              <button type="button" className={styles.button} aria-label="Girar a la izquierda" onClick={() => setDirection((d) => (((d + 1) % 4) as AvatarDirection))}>
-                <RotateCcw size={16} aria-hidden="true" />
-              </button>
-              <button type="button" className={styles.button} aria-label="Girar a la derecha" onClick={() => setDirection((d) => (((d + 3) % 4) as AvatarDirection))}>
-                <RotateCw size={16} aria-hidden="true" />
-              </button>
-              <button type="button" className={styles.button} aria-label="Alejar" disabled={zoom <= 2} onClick={() => setZoom((z) => z - 1)}>
-                <ZoomOut size={16} aria-hidden="true" />
-              </button>
-              <button type="button" className={styles.button} aria-label="Acercar" disabled={zoom >= 5} onClick={() => setZoom((z) => z + 1)}>
-                <ZoomIn size={16} aria-hidden="true" />
-              </button>
-            </div>
           </div>
 
-          <fieldset className="mt-6">
-            <legend className={`${styles.display} mb-3 text-xs text-[var(--sage)]`}>Complexión</legend>
-            <div className="grid grid-cols-3 gap-3">
-              {catalog.bodyTypes.map((bt) => (
-                <button
-                  key={bt}
-                  type="button"
-                  aria-pressed={config.bodyType === bt}
-                  className={`${styles.button} ${config.bodyType === bt ? styles.toggleOn : ""} px-2 text-[11px]`}
-                  onClick={() => changeBodyType(bt)}
-                >
-                  {BODY_TYPE_LABELS[bt]}
-                </button>
-              ))}
-            </div>
-          </fieldset>
+          <label className="mt-5 flex items-center justify-between gap-3 text-[15px]">
+            <span>Tipo de cuerpo</span>
+            <span className={styles.pill}>
+              <select value={config.bodyType} onChange={(e) => changeBodyType(e.target.value as BodyType)}>
+                {catalog.bodyTypes.map((bt) => <option key={bt} value={bt}>{BODY_TYPE_LABELS[bt]}</option>)}
+              </select>
+              <ChevronDown size={16} aria-hidden="true" />
+            </span>
+          </label>
 
-          <div className="mt-7">
-            <h2 className={`${styles.display} mb-3 text-xs text-[var(--sage)]`}>Puesto ahora</h2>
-            <ul className="flex flex-wrap gap-2">
-              {equippedList.map(({ slot, item }) => (
-                <li key={slot}>
-                  <button
-                    type="button"
-                    className={styles.chip}
-                    aria-pressed={selectedSlot === slot}
-                    onClick={() => {
-                      setSelectedSlot(slot);
-                      setCategoryId(item.c);
-                      setGroupId(item.g);
-                      setQuery("");
-                    }}
-                  >
-                    {item.n}
-                  </button>
-                </li>
-              ))}
-            </ul>
+          <div className="mt-5 grid grid-cols-2 gap-3">
+            <button type="button" className={styles.secondaryButton} style={{ minHeight: 46, fontSize: 15 }} onClick={randomize}>
+              <Shuffle size={16} aria-hidden="true" /> Al azar
+            </button>
+            <button type="button" className={styles.buyButton} style={{ minHeight: 46, fontSize: 15 }} onClick={save}
+              disabled={saveState.kind === "saving" || trying.length > 0 || (!dirty && saveState.kind !== "error")}>
+              {saveState.kind === "saving" ? "Guardando…" : saveState.kind === "saved" ? "Guardado" : "Guardar avatar"}
+            </button>
           </div>
+          {savedConfig && dirty && (
+            <button type="button" className="mt-3 inline-flex items-center gap-2 text-sm text-[var(--ink-soft)] hover:underline" onClick={restoreSaved}>
+              <Undo2 size={15} aria-hidden="true" /> Volver al guardado
+            </button>
+          )}
 
-          <button type="button" className="mt-6 inline-flex items-center gap-2 text-sm text-[var(--sage)] underline-offset-4 hover:text-[var(--parchment)] hover:underline" onClick={() => setCreditsOpen(true)}>
+          <button type="button" className="mt-4 flex items-center gap-2 text-sm text-[var(--ink-soft)] underline-offset-4 hover:underline" onClick={() => setCreditsOpen(true)}>
             <ScrollText size={15} aria-hidden="true" /> Créditos de arte de tu personaje
           </button>
         </section>
 
-        {/* ---------------------------------------------------------- Catálogo */}
+        {/* ---------------------------------------------------- Inventario */}
         <section aria-label="Catálogo de piezas" className="min-w-0">
-          <div className="flex flex-wrap items-end justify-between gap-4">
-            <div role="tablist" aria-label="Categorías" className={`${styles.scroll} -mx-1 flex gap-1 overflow-x-auto px-1 pt-1`}>
-              {catalog.categories.map((cat) => (
-                <button
-                  key={cat.id}
-                  role="tab"
-                  type="button"
-                  aria-selected={!query && cat.id === category.id}
-                  className={styles.tab}
+          <div className={styles.editorTabs}>
+            <div role="tablist" aria-label="Categorías" className={`${styles.scroll} flex overflow-x-auto`}>
+              {tabs.map((t) => (
+                <button key={t.id} role="tab" type="button" aria-selected={!query && tab === t.id} aria-expanded={tab === t.id && menuOpen} className={styles.editorTab}
                   onClick={() => {
-                    setCategoryId(cat.id);
-                    setGroupId(null);
                     setQuery("");
-                  }}
-                >
-                  {cat.label}
+                    if (tab === t.id) { setMenuOpen((o) => !o); return; }
+                    setTab(t.id);
+                    setGroupId(null);
+                    setMenuOpen(t.id !== "recientes");
+                  }}>
+                  {t.label} {t.id !== "recientes" && <ChevronDown size={16} aria-hidden="true" />}
                 </button>
               ))}
             </div>
-            <label className="relative flex min-w-[220px] flex-1 items-center sm:max-w-[280px]">
+            {menuOpen && !query && (tab === "avatares" || tabCategory) && (
+              <div className={styles.editorMenu}>
+                {tab === "avatares"
+                  ? (["comprados", "creaciones"] as const).map((sub) => (
+                    <button key={sub} type="button" className={styles.editorMenuItem} aria-pressed={avatarSub === sub} onClick={() => { setAvatarSub(sub); setMenuOpen(false); }}>
+                      {sub === "comprados" ? "Comprados" : "Creaciones"}
+                    </button>
+                  ))
+                  : [{ id: null as string | null, label: "Todo" }, ...(tabCategory?.groups ?? []).map((g) => ({ id: g.id as string | null, label: g.label }))].map((g) => (
+                    <button key={g.id ?? "all"} type="button" className={styles.editorMenuItem} aria-pressed={groupId === g.id} onClick={() => { setGroupId(g.id); setMenuOpen(false); }}>
+                      {g.label}
+                    </button>
+                  ))}
+              </div>
+            )}
+          </div>
+
+          <div className="mt-4 flex flex-wrap items-center gap-3">
+            <p className="mr-auto flex items-center gap-1.5 text-[15px] text-[var(--ink-soft)]">
+              {breadcrumb[0]} <ChevronRight size={15} aria-hidden="true" /> <span className="text-[var(--app-text)]">{breadcrumb[1]}</span>
+            </p>
+            {tab === "avatares" && avatarSub === "creaciones" && !query && (
+              <button type="button" className={styles.smallButton} onClick={() => setNaming("")}>
+                <Plus size={15} aria-hidden="true" /> Crear un nuevo personaje
+              </button>
+            )}
+            {tab !== "avatares" && (
+              <label className="flex items-center gap-2 text-sm">
+                <input type="checkbox" checked={onlyMine} onChange={(e) => setOnlyMine(e.target.checked)} /> Solo lo mío
+              </label>
+            )}
+            <label className="relative flex w-full items-center sm:w-[240px]">
               <span className="sr-only">Buscar piezas</span>
-              <Search size={16} className="pointer-events-none absolute left-3 text-[var(--sage)]" aria-hidden="true" />
-              <input
-                type="search"
-                value={query}
-                onChange={(e) => setQuery(e.target.value)}
-                placeholder="Buscar: alas, capa, katana…"
-                className="h-10 w-full bg-[var(--pine-deep)] pl-9 pr-3 text-[15px] text-[var(--parchment)] shadow-[inset_0_0_0_2px_#2a4d41] placeholder:text-[#7f8f78] focus:shadow-[inset_0_0_0_2px_#f6c453] focus:outline-none"
-              />
+              <Search size={16} className="pointer-events-none absolute left-3 text-[var(--ink-soft)]" aria-hidden="true" />
+              <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Buscar" className={styles.shopSearch} style={{ height: 40 }} />
             </label>
           </div>
 
-          <div className={`${styles.frame} mt-[3px] p-4 sm:p-5`}>
-            {!query && (
-              <div className={`${styles.scroll} -mx-1 mb-5 flex gap-2 overflow-x-auto px-1 pb-1`} role="group" aria-label={`Secciones de ${category.label}`}>
-                {category.groups.map((group) => (
-                  <button
-                    key={group.id}
-                    type="button"
-                    className={styles.chip}
-                    aria-pressed={group.id === activeGroup?.id}
-                    onClick={() => setGroupId(group.id)}
-                  >
-                    {group.label}
-                  </button>
-                ))}
-              </div>
-            )}
-
-            {query && (
-              <p className="mb-4 text-sm text-[var(--sage)]">
-                {visibleItems.length} {visibleItems.length === 1 ? "pieza" : "piezas"} para «{query.trim()}»
-              </p>
-            )}
-
-            {visibleItems.length === 0 ? (
-              <p className="py-10 text-center text-[var(--sage)]">
-                {query
-                  ? `Ninguna pieza se llama así para la complexión ${BODY_TYPE_LABELS[config.bodyType].toLowerCase()}. Prueba otra palabra.`
-                  : "Esta sección no tiene piezas para la complexión elegida. Cambia de complexión para verlas."}
-              </p>
-            ) : (
-              <ul className={`${styles.scroll} grid max-h-[min(62vh,640px)] grid-cols-[repeat(auto-fill,minmax(92px,1fr))] gap-3 overflow-y-auto pr-1`}>
-                {visibleItems.map((id) => {
-                  const item = catalog.items[id];
-                  const equipped = equippedIds.has(id);
-                  const locked = missingRequirements(catalog, config, id).length > 0;
-                  const owned = usable.has(id) || [...usable].some((key) => key.startsWith(`${id}~`));
-                  const price = shop?.piecePrices[id];
-                  const piece = equipped ? config.pieces[item.t] : undefined;
-                  return (
-                    <li key={id}>
-                      <button
-                        type="button"
-                        className={`${styles.slot} w-full`}
-                        data-equipped={equipped}
-                        data-locked={locked}
-                        data-owned={owned}
-                        aria-pressed={equipped}
-                        title={locked ? `Se pone sobre ${missingRequirements(catalog, config, id).map(requirementLabel).join(" y ")}` : owned ? item.n : `${item.n}: ${formatCoins(price ?? 0)} PeakCoins (puedes probártela)`}
-                        onClick={() => (equipped ? setSelectedSlot(item.t) : equip(id))}
-                      >
-                        <span className={styles.slotArt}>
-                          <ItemThumbnail catalog={catalog} config={config} itemId={id} variant={piece?.variant} colors={piece?.colors} />
-                        </span>
-                        <span className={styles.slotName}>{item.n}</span>
-                        {item.nd && <span className={styles.addon}>Complemento</span>}
-                        {!owned && price !== undefined && (
-                          <span className={styles.price}>
-                            <Lock size={11} aria-hidden="true" />
-                            {formatCoins(price)}
-                          </span>
-                        )}
-                      </button>
+          {tab === "avatares" && !query ? (
+            avatarSub === "creaciones" ? (
+              outfits.length === 0 ? (
+                <p className="py-14 text-center text-[var(--ink-soft)]">Aún no tienes creaciones. Arma un look y toca «Crear un nuevo personaje» para guardarlo.</p>
+              ) : (
+                <ul className="mt-4 grid grid-cols-[repeat(auto-fill,minmax(140px,1fr))] gap-x-4 gap-y-6">
+                  {outfits.map((outfit) => (
+                    <li key={outfit.id}>
+                      <div className={styles.edTileWrap}>
+                        <button type="button" className={styles.edTile} onClick={() => applyLook(outfit.config)} aria-label={`Ponerme ${outfit.name}`}>
+                          <span className={styles.edArt}><AvatarCanvas catalog={catalog} config={outfit.config} animation="idle" direction={2} scale={2} paused label={outfit.name} /></span>
+                          <span className={styles.edName}>{outfit.name}</span>
+                        </button>
+                        <button type="button" className={styles.edCorner} aria-label={`Borrar ${outfit.name}`} onClick={() => deleteOutfit(outfit.id)}><Trash2 size={14} aria-hidden="true" /></button>
+                      </div>
                     </li>
-                  );
-                })}
+                  ))}
+                </ul>
+              )
+            ) : ownedCharacters.length === 0 ? (
+              <p className="py-14 text-center text-[var(--ink-soft)]">Todavía no has comprado personajes. <Link href="/mercado" className="font-semibold underline">Búscalos en el Mercado</Link>.</p>
+            ) : (
+              <ul className="mt-4 grid grid-cols-[repeat(auto-fill,minmax(140px,1fr))] gap-x-4 gap-y-6">
+                {ownedCharacters.map((c) => (
+                  <li key={c.id}>
+                    <button type="button" className={styles.edTile} onClick={() => applyLook(c.preview)}>
+                      <span className={styles.edArt}><AvatarCanvas catalog={catalog} config={c.preview} animation="idle" direction={2} scale={2} paused label={c.name} /></span>
+                      <span className={styles.edName}>{c.name}</span>
+                    </button>
+                  </li>
+                ))}
               </ul>
-            )}
-          </div>
+            )
+          ) : gridItems.length === 0 ? (
+            <p className="py-14 text-center text-[var(--ink-soft)]">
+              {tab === "recientes" && !query ? "Aquí aparecen las piezas que te vayas poniendo. Empieza por Cabello, Ropa o Accesorios."
+                : onlyMine ? "No tienes piezas de esta sección todavía. Quita «Solo lo mío» para probarte las del Mercado."
+                  : `Nada para la complexión ${BODY_TYPE_LABELS[config.bodyType].toLowerCase()} aquí. Prueba otra sección o búsqueda.`}
+            </p>
+          ) : (
+            <ul className={`${styles.scroll} mt-4 grid max-h-[min(70vh,760px)] grid-cols-[repeat(auto-fill,minmax(132px,1fr))] gap-x-4 gap-y-6 overflow-y-auto pr-1`}>
+              {gridItems.map((id) => {
+                const item = catalog.items[id];
+                const equipped = equippedIds.has(id);
+                const missing = missingRequirements(catalog, config, id);
+                const owned = ownsAny(id);
+                const price = shop?.piecePrices[id];
+                const piece = equipped ? config.pieces[item.t] : undefined;
+                return (
+                  <li key={id}>
+                    <button type="button" className={styles.edTile} data-equipped={equipped} data-locked={missing.length > 0} aria-pressed={equipped}
+                      title={missing.length ? `Se pone sobre ${missing.map(requirementLabel).join(" y ")}` : item.n}
+                      onClick={() => (equipped ? (REQUIRED_SLOTS as readonly string[]).includes(item.t) ? setSelectedSlot(item.t) : removeSlot(item.t) : equip(id))}>
+                      <span className={styles.edArt}>
+                        <ItemThumbnail catalog={catalog} config={config} itemId={id} variant={piece?.variant} colors={piece?.colors} size={96} />
+                        {equipped && <span className={styles.edCheck} aria-hidden="true"><Check size={14} strokeWidth={3} /></span>}
+                        {!owned && price !== undefined && <span className={styles.edPrice}><Lock size={11} aria-hidden="true" /> {formatCoins(price)}</span>}
+                      </span>
+                      <span className={styles.edName}>{item.n}</span>
+                    </button>
+                    {equipped && (item.v || item.ch?.some((c) => !c.g) || item.t === "body" || item.t === "head") && (
+                      <button type="button" className="mt-1 text-xs font-semibold text-[var(--cyan)] hover:underline" onClick={() => setSelectedSlot(item.t)}>Colores</button>
+                    )}
+                  </li>
+                );
+              })}
+            </ul>
+          )}
 
-          {/* --------------------------------------------------- Pieza elegida */}
-          {selectedItem && selectedPiece && selectedSlot && (
-            <PieceEditor
-              key={selectedPiece.id}
-              catalog={catalog}
-              config={config}
-              slot={selectedSlot}
-              item={selectedItem}
-              piece={selectedPiece}
-              skinSet={skinSet}
-              eyeSet={eyeSet}
-              onChange={(patch) => updatePiece(selectedSlot, patch)}
-              onSkin={(skin) => setConfig((c) => ({ ...c, skin }))}
-              onEyes={(eyes) => setConfig((c) => ({ ...c, eyes }))}
-              onRemove={() => removeSlot(selectedSlot)}
-              owned={usable.has(selectedPiece.id)}
-              price={shop?.piecePrices[selectedPiece.id]}
-              coins={coins}
-              shopReady={shopReady}
-              buying={buying === selectedPiece.id}
-              onBuy={() => void buyPiece(selectedPiece.id)}
-              inCharacters={shop?.characters.filter((c) => c.items.includes(selectedPiece.id)).map((c) => c.name) ?? []}
-            />
+          {selectedItem && selectedPiece && selectedSlot && tab !== "avatares" && (
+            <div className={styles.editorPanel}>
+              <PieceEditor
+                key={selectedPiece.id}
+                catalog={catalog}
+                config={config}
+                slot={selectedSlot}
+                item={selectedItem}
+                piece={selectedPiece}
+                skinSet={skinSet}
+                eyeSet={eyeSet}
+                onChange={(patch) => updatePiece(selectedSlot, patch)}
+                onSkin={(skin) => setConfig((c) => ({ ...c, skin }))}
+                onEyes={(eyes) => setConfig((c) => ({ ...c, eyes }))}
+                onRemove={() => removeSlot(selectedSlot)}
+                owned={usable.has(selectedPiece.id)}
+                price={shop?.piecePrices[selectedPiece.id]}
+                coins={coins}
+                shopReady={shopReady}
+                buying={buying === selectedPiece.id}
+                onBuy={() => void buyPiece(selectedPiece.id)}
+                inCharacters={shop?.characters.filter((c) => c.items.includes(selectedPiece.id)).map((c) => c.name) ?? []}
+              />
+            </div>
           )}
         </section>
       </div>
+
+      {naming !== null && (
+        <div className="fixed inset-0 z-[90] grid place-items-center bg-[#0008] p-4" role="dialog" aria-modal="true" aria-labelledby="new-outfit-title" onClick={() => setNaming(null)}>
+          <form className={styles.editorDialog} onClick={(e) => e.stopPropagation()} onSubmit={(e) => { e.preventDefault(); if (naming.trim()) saveOutfit(naming); }}>
+            <div className="flex items-start justify-between gap-4">
+              <h2 id="new-outfit-title" className="text-lg font-bold">Crear un nuevo personaje</h2>
+              <button type="button" aria-label="Cerrar" onClick={() => setNaming(null)}><X size={18} aria-hidden="true" /></button>
+            </div>
+            <p className="mt-1 text-[15px] text-[var(--ink-soft)]">El personaje se creará según el aspecto actual de tu avatar.</p>
+            <input autoFocus maxLength={40} value={naming} onChange={(e) => setNaming(e.target.value)} placeholder="Nombra tu personaje" className={`${styles.shopSearch} mt-4`} style={{ paddingLeft: 14 }} />
+            <div className="mt-5 flex justify-end gap-3">
+              <button type="button" className={styles.smallButton} onClick={() => setNaming(null)}>Cancelar</button>
+              <button type="submit" className={styles.smallButton} data-primary="true" disabled={!naming.trim()}>Crear</button>
+            </div>
+          </form>
+        </div>
+      )}
 
       {creditsOpen && (
         <CreditsDialog

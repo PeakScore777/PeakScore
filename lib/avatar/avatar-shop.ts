@@ -106,7 +106,7 @@ export function loadMarketIndex() {
 }
 
 /** Súbelo cada vez que se regenere shop.json para que el navegador no use una copia vieja. */
-const SHOP_VERSION = "2026121403";
+const SHOP_VERSION = "2026121404";
 
 let shopPromise: Promise<AvatarShop> | null = null;
 

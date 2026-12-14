@@ -772,6 +772,22 @@ function BuyButton({ label, price, coins, canBuy, signedIn, busy, onBuy, primary
   );
 }
 
+/** Oferta secundaria discreta: la pieza en todos sus colores. */
+function AllColorsOffer({ count, price, coins, canBuy, busy, onBuy }: { count: number; price: number; coins: number; canBuy: boolean; busy: boolean; onBuy: () => void }) {
+  const [confirming, setConfirming] = useState(false);
+  const affordable = coins >= price;
+  return (
+    <span className="inline-flex flex-wrap items-center gap-x-3 gap-y-1">
+      <span>{formatCoins(count)} colores por <CoinAmount value={price} /></span>
+      {canBuy && affordable && (
+        <button type="button" className="font-semibold text-[var(--cyan)] underline-offset-4 hover:underline disabled:opacity-50" disabled={busy} onClick={() => (confirming ? onBuy() : setConfirming(true))}>
+          {busy ? "Comprando…" : confirming ? "Confirmar" : "Comprar todos"}
+        </button>
+      )}
+    </span>
+  );
+}
+
 function PieceDetail({ catalog, shop, baseAvatar, ownedItems, coins, canBuy, signedIn, buying, onBuy, onUse, onOpen, itemId, colorKey }: DetailShared & { itemId: string; colorKey: string | null }) {
   const item = catalog.items[itemId];
   const unit = shop.piecePrices[itemId];
@@ -812,9 +828,6 @@ function PieceDetail({ catalog, shop, baseAvatar, ownedItems, coins, canBuy, sig
               {!ownsThis && (
                 <BuyButton key={thisOffer} label={option ? `Comprar en ${option.label.toLocaleLowerCase("es")}` : "Comprar"} price={option ? unit : fullPrice} coins={coins} canBuy={canBuy} signedIn={signedIn} busy={buying === thisOffer} onBuy={() => void onBuy(thisOffer, name)} />
               )}
-              {option && !ownsAll && signedIn && (
-                <BuyButton key={`all-${itemId}`} primary={false} label={`Todos los colores (${options.length}) por ${formatCoins(fullPrice)}`} price={fullPrice} coins={coins} canBuy={canBuy} signedIn={signedIn} busy={buying === pieceOfferId(itemId)} onBuy={() => void onBuy(pieceOfferId(itemId), `${item.n} en todos los colores`)} />
-              )}
               {ownsThis && (
                 <button type="button" className={styles.secondaryButton} onClick={() => onUse(worn)}>
                   <Shirt size={17} aria-hidden="true" /> Ponérmela en el avatar
@@ -823,6 +836,14 @@ function PieceDetail({ catalog, shop, baseAvatar, ownedItems, coins, canBuy, sig
             </dd>
             <dt>Categoría</dt><dd>{group?.category.label ?? "—"}</dd>
             <dt>Colocación</dt><dd>{group ? `${group.category.label} | ${group.label}` : "—"}</dd>
+            {option && !ownsAll && options.length > 1 && (
+              <>
+                <dt>Todos los colores</dt>
+                <dd>
+                  <AllColorsOffer count={options.length} price={fullPrice} coins={coins} canBuy={canBuy} busy={buying === pieceOfferId(itemId)} onBuy={() => void onBuy(pieceOfferId(itemId), `${item.n} en todos los colores`)} />
+                </dd>
+              </>
+            )}
             <dt>Rareza</dt><dd><span className={styles.rarityText} data-rarity={rarity}>{RARITY_LABELS[rarity]}</span></dd>
             {item.nd && <><dt>Complemento</dt><dd>{addonLabel(item)}.{sampleBase ? " Para que la veas, te pusimos una base de muestra." : ""}</dd></>}
           </dl>

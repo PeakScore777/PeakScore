@@ -76,7 +76,7 @@ test("companion bonuses are gone from simulation rewards", () => {
 });
 
 test("the market has 50.000 generated characters that rebuild identically", () => {
-  assert.equal(GENERATED_COUNT, 50000);
+  assert.equal(GENERATED_COUNT, 100000);
   assert.equal(marketIndex.count, GENERATED_COUNT);
   assert.equal(marketIndex.p.filter((p) => p < 0).length, 0);
   for (let step = 0; step < 400; step++) {

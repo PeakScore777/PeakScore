@@ -10,9 +10,6 @@ import {
   Eye,
   EyeOff,
   LoaderCircle,
-  Lock,
-  Mail,
-  User,
 } from "lucide-react";
 
 import { supabase } from "@/lib/supabase/client";
@@ -32,6 +29,7 @@ export default function RegisterPage() {
   const [loading, setLoading] = useState(false);
   const [routeAuthorized, setRouteAuthorized] = useState(false);
   const [error, setError] = useState("");
+  const [submitAttempted, setSubmitAttempted] = useState(false);
 
   const [captchaToken, setCaptchaToken] = useState("");
   const [captchaKey, setCaptchaKey] = useState(0);
@@ -115,6 +113,24 @@ export default function RegisterPage() {
   const hasNumber = /\d/.test(password);
   const hasSymbol = /[^A-Za-z0-9]/.test(password);
 
+  const cleanNameForValidation = name.trim().replace(/\s+/g, " ");
+  const normalizedEmailForValidation = email.trim().toLowerCase();
+  const nameInvalid = submitAttempted && (cleanNameForValidation.length < 2 || cleanNameForValidation.length > 120);
+  const emailInvalid =
+    submitAttempted &&
+    (normalizedEmailForValidation.length > 254 ||
+      !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(normalizedEmailForValidation) ||
+      normalizedEmailForValidation.includes(".."));
+  const passwordInvalid =
+    submitAttempted &&
+    !(password.length >= 15 &&
+      /[A-Z]/.test(password) &&
+      /[a-z]/.test(password) &&
+      /\d/.test(password) &&
+      /[^A-Za-z0-9]/.test(password));
+  const confirmPasswordInvalid =
+    submitAttempted && (!confirmPassword || confirmPassword !== password);
+
   const passwordStrength = [
     hasMinLength,
     hasUppercase,
@@ -182,17 +198,16 @@ export default function RegisterPage() {
     if (loading) return;
 
     setError("");
+    setSubmitAttempted(true);
 
     const cleanName = name.trim().replace(/\s+/g, " ");
     const normalizedEmail = email.trim().toLowerCase();
 
     if (!cleanName || !normalizedEmail || !password || !confirmPassword) {
-      setError("Completa todos los campos para continuar.");
       return;
     }
 
     if (cleanName.length < 2 || cleanName.length > 120) {
-      setError("Introduce un nombre válido.");
       return;
     }
 
@@ -201,7 +216,6 @@ export default function RegisterPage() {
       !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(normalizedEmail) ||
       normalizedEmail.includes("..")
     ) {
-      setError("Introduce un correo electrónico válido.");
       return;
     }
 
@@ -428,20 +442,32 @@ export default function RegisterPage() {
       return;
     }
 
-    if (!captchaToken) {
-      setVerificationError(
-        "Completa Cloudflare antes de reenviar el código."
-      );
-      return;
-    }
-
     setVerificationLoading(true);
 
     try {
+      if (!process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY) {
+        setVerificationError("La verificación de seguridad no está configurada. Contacta al equipo de PeakScore.");
+        return;
+      }
+      if (!captchaReady) {
+        setVerificationError("La verificación se está cargando. Inténtalo nuevamente en unos segundos.");
+        return;
+      }
+      if (captchaClientError) {
+        setVerificationError("Cloudflare no pudo cargar la comprobación. Inténtalo nuevamente.");
+        return;
+      }
+
+      const resendCaptchaToken = captchaToken || await requestRegisterCaptchaToken();
+      if (!resendCaptchaToken) {
+        setVerificationError("Cloudflare no devolvió un token de seguridad. Inténtalo nuevamente.");
+        return;
+      }
+
       const { error: resendError } = await supabase.auth.resend({
         type: "signup",
         email: verificationEmail,
-        options: { captchaToken },
+        options: { captchaToken: resendCaptchaToken },
       });
 
       if (resendError) {
@@ -463,10 +489,13 @@ export default function RegisterPage() {
       setVerificationSeconds(600);
       setResendCooldown(60);
       resetCaptcha();
-    } catch {
+    } catch (resendRequestError) {
+      console.warn("[PeakScore] Turnstile or resend request failed.", resendRequestError);
       resetCaptcha();
       setVerificationError(
-        "Ocurrió un error al reenviar el código. Inténtalo nuevamente."
+        resendRequestError instanceof Error && resendRequestError.message.startsWith("TURNSTILE_")
+          ? "Completa la comprobación de seguridad para reenviar el código."
+          : "Ocurrió un error al reenviar el código. Inténtalo nuevamente."
       );
     } finally {
       setVerificationLoading(false);
@@ -478,8 +507,7 @@ export default function RegisterPage() {
 
     setVerificationMode(false);
     setVerificationCode("");
-    setCaptchaToken("");
-    setCaptchaKey((previous) => previous + 1);
+    resetCaptcha();
     setVerificationError("");
     setVerificationSeconds(600);
     setResendCooldown(60);
@@ -532,7 +560,7 @@ export default function RegisterPage() {
         {/* Tamaño inspirado en la tarjeta compacta de referencia */}
         <section className="w-full max-w-[560px]">
           <PeakyAuthHero
-            title={verificationMode ? "Confirma tu correo" : name.trim() ? "¡Ya casi, " + name.trim() + "!" : "Crea tu cuenta"}
+            title={verificationMode ? "Confirma tu correo" : "Crea tu cuenta"}
             subtitle={verificationMode ? "Te enviamos un código de 8 dígitos a " + verificationEmail : "Empieza a estudiar de forma más inteligente hoy."}
             progress={100}
             showMascot={verificationMode}
@@ -567,10 +595,7 @@ export default function RegisterPage() {
                       </label>
 
                       <div className="relative">
-                        <User
-                          aria-hidden="true"
-                          className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-neutral-500"
-                        />
+
 
                         <input
                           id="register-name"
@@ -585,7 +610,7 @@ export default function RegisterPage() {
                             setName(event.target.value.slice(0, 120));
                             setError("");
                           }}
-                          className="h-[52px] w-full rounded-xl border border-white/[0.12] bg-[#111111] pl-9 pr-3 text-[14px] outline-none transition focus:border-neutral-500"
+                          className={`h-[52px] w-full rounded-xl border bg-[#111111] px-3 text-[14px] outline-none transition ${nameInvalid ? "border-red-500 focus:border-red-500" : "border-white/[0.12] focus:border-neutral-500"}`}
                           required
                         />
                       </div>
@@ -604,10 +629,7 @@ export default function RegisterPage() {
                       </label>
 
                       <div className="relative">
-                        <Mail
-                          aria-hidden="true"
-                          className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-neutral-500"
-                        />
+
 
                         <input
                           id="register-email"
@@ -624,7 +646,7 @@ export default function RegisterPage() {
                             setEmail(event.target.value);
                             setError("");
                           }}
-                          className="h-[52px] w-full rounded-xl border border-white/[0.12] bg-[#111111] pl-9 pr-3 text-[14px] outline-none transition focus:border-neutral-500"
+                          className={`h-[52px] w-full rounded-xl border bg-[#111111] px-3 text-[14px] outline-none transition ${emailInvalid ? "border-red-500 focus:border-red-500" : "border-white/[0.12] focus:border-neutral-500"}`}
                           required
                         />
                       </div>
@@ -646,10 +668,7 @@ export default function RegisterPage() {
                       </div>
 
                       <div className="relative">
-                        <Lock
-                          aria-hidden="true"
-                          className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-neutral-500"
-                        />
+
 
                         <input
                           id="register-password"
@@ -667,7 +686,7 @@ export default function RegisterPage() {
                             setPassword(event.target.value);
                             setError("");
                           }}
-                          className="h-[52px] w-full rounded-xl border border-white/[0.12] bg-[#111111] pl-9 pr-10 text-[14px] outline-none transition focus:border-neutral-500"
+                          className={`h-[52px] w-full rounded-xl border bg-[#111111] pl-3 pr-10 text-[14px] outline-none transition ${passwordInvalid ? "border-red-500 focus:border-red-500" : "border-white/[0.12] focus:border-neutral-500"}`}
                           required
                         />
 
@@ -773,7 +792,7 @@ export default function RegisterPage() {
                             setConfirmPassword(event.target.value);
                             setError("");
                           }}
-                          className="h-[52px] w-full rounded-xl border border-white/[0.12] bg-[#111111] pl-9 pr-10 text-[14px] outline-none transition focus:border-neutral-500"
+                          className={`h-[52px] w-full rounded-xl border bg-[#111111] pl-3 pr-10 text-[14px] outline-none transition ${confirmPasswordInvalid ? "border-red-500 focus:border-red-500" : "border-white/[0.12] focus:border-neutral-500"}`}
                           required
                         />
 
@@ -851,14 +870,7 @@ export default function RegisterPage() {
                       disabled={loading}
                       className="flex h-[45px] w-full items-center justify-center rounded-lg bg-white px-4 text-[12px] font-semibold text-black transition hover:bg-neutral-200 disabled:cursor-not-allowed disabled:opacity-45 sm:text-[13px]"
                     >
-                      {loading ? (
-                        <>
-                          <LoaderCircle size={16} className="animate-spin" />
-                          Verificando y creando cuenta...
-                        </>
-                      ) : (
-                        <>Crear cuenta</>
-                      )}
+                      {loading ? "Verificando y creando cuenta..." : "Crear cuenta"}
                     </button>
                     <p className="px-2 text-center text-[10px] leading-4 text-neutral-500">
                       Al continuar, aceptas nuestros{" "}
@@ -941,22 +953,39 @@ export default function RegisterPage() {
                       />
                     </div>
 
-                    <div className="flex min-h-[72px] items-center justify-center overflow-hidden rounded-lg border border-white/[0.10] bg-[#101010] px-2 py-2">
-                      <Turnstile
-                        key={`verification-captcha-${captchaKey}`}
-                        siteKey={process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY!}
-                        onSuccess={(token) => {
-                          setCaptchaToken(token);
-                          setVerificationError("");
-                        }}
-                        onExpire={() => setCaptchaToken("")}
-                        onError={() => setCaptchaToken("")}
-                        options={{
-                          language: "es",
-                          size: "flexible",
-                        }}
-                      />
-                    </div>
+                    {process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY && (
+                      <div className="mt-2 flex min-h-0 justify-center" aria-label="Verificación de seguridad">
+                        <Turnstile
+                          ref={registerCaptchaRef}
+                          key={`verification-captcha-${captchaKey}`}
+                          siteKey={process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY}
+                          onWidgetLoad={() => setCaptchaReady(true)}
+                          onSuccess={(token) => {
+                            setCaptchaToken(token);
+                            setCaptchaClientError("");
+                            setVerificationError("");
+                            registerCaptchaWaiterRef.current?.resolve(token);
+                          }}
+                          onExpire={() => {
+                            setCaptchaToken("");
+                            registerCaptchaWaiterRef.current?.reject(new Error("TURNSTILE_EXPIRED"));
+                          }}
+                          onError={(errorCode) => {
+                            console.warn("[PeakScore] Turnstile email verification widget error.", errorCode);
+                            setCaptchaToken("");
+                            setCaptchaClientError(String(errorCode));
+                            registerCaptchaWaiterRef.current?.reject(new Error("TURNSTILE_WIDGET_ERROR"));
+                          }}
+                          options={{
+                            language: "es",
+                            size: "compact",
+                            theme: "dark",
+                            execution: "execute",
+                            appearance: "interaction-only",
+                          }}
+                        />
+                      </div>
+                    )}
 
                     {verificationError && (
                       <div
@@ -982,10 +1011,7 @@ export default function RegisterPage() {
                           Verificando...
                         </>
                       ) : (
-                        <>
-                          Verificar correo
-                          <Check size={15} />
-                        </>
+Verificar correo
                       )}
                     </button>
                   </form>

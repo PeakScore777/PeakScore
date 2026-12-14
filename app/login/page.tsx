@@ -4,7 +4,7 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Turnstile, type TurnstileInstance } from "@marsidev/react-turnstile";
-import { ArrowRight, Eye, EyeOff, KeyRound, LoaderCircle, Mail } from "lucide-react";
+import { Eye, EyeOff, KeyRound, LoaderCircle, Mail } from "lucide-react";
 
 import PeakyAuthHero from "@/components/login/PeakyAuthHero";
 import { supabase } from "@/lib/supabase/browser";
@@ -43,7 +43,13 @@ export default function LoginPage() {
   const [error, setError] = useState("");
   const [captchaToken, setCaptchaToken] = useState("");
   const [captchaKey, setCaptchaKey] = useState(0);
+  const [captchaReady, setCaptchaReady] = useState(false);
+  const [captchaClientError, setCaptchaClientError] = useState("");
   const loginCaptchaRef = useRef<TurnstileInstance | null>(null);
+  const loginCaptchaWaiterRef = useRef<{
+    resolve: (token: string) => void;
+    reject: (error: Error) => void;
+  } | null>(null);
 
   const normalizedEmail = email.trim().toLowerCase();
 
@@ -71,8 +77,48 @@ export default function LoginPage() {
   }
 
   function resetCaptcha() {
+    loginCaptchaWaiterRef.current?.reject(new Error("TURNSTILE_RESET"));
+    loginCaptchaWaiterRef.current = null;
     setCaptchaToken("");
+    setCaptchaClientError("");
+    setCaptchaReady(false);
     setCaptchaKey((current) => current + 1);
+  }
+
+  function requestLoginCaptchaToken(): Promise<string> {
+    const widget = loginCaptchaRef.current;
+    if (!widget) return Promise.reject(new Error("TURNSTILE_NOT_READY"));
+
+    return new Promise((resolve, reject) => {
+      let settled = false;
+      const timeout = window.setTimeout(() => {
+        if (settled) return;
+        settled = true;
+        loginCaptchaWaiterRef.current = null;
+        reject(new Error("TURNSTILE_TIMEOUT"));
+      }, 45_000);
+
+      const finish = (callback: () => void) => {
+        if (settled) return;
+        settled = true;
+        window.clearTimeout(timeout);
+        loginCaptchaWaiterRef.current = null;
+        callback();
+      };
+
+      loginCaptchaWaiterRef.current = {
+        resolve: (token) => finish(() => resolve(token)),
+        reject: (error) => finish(() => reject(error)),
+      };
+
+      try {
+        widget.execute();
+      } catch (error) {
+        loginCaptchaWaiterRef.current?.reject(
+          error instanceof Error ? error : new Error("TURNSTILE_EXECUTE_FAILED"),
+        );
+      }
+    });
   }
 
   async function handleEmailLogin(event: FormEvent<HTMLFormElement>) {
@@ -95,17 +141,33 @@ export default function LoginPage() {
       let signInCaptchaToken = captchaToken;
 
       if (!signInCaptchaToken) {
-        const captchaWidget = loginCaptchaRef.current;
-        if (!captchaWidget) {
-          throw new Error("TURNSTILE_NOT_READY");
+        if (!process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY) {
+          setError("La verificación de seguridad no está configurada. Contacta al equipo de PeakScore.");
+          return;
+        }
+        if (!captchaReady) {
+          setError("La verificación de seguridad todavía se está cargando. Inténtalo nuevamente en unos segundos.");
+          return;
+        }
+        if (captchaClientError) {
+          setError("Cloudflare no pudo cargar la verificación. Comprueba que localhost o el dominio de PeakScore estén autorizados en Turnstile.");
+          return;
         }
 
-        captchaWidget.execute();
-        signInCaptchaToken = await captchaWidget.getResponsePromise();
+        try {
+          signInCaptchaToken = await requestLoginCaptchaToken();
+        } catch (captchaError) {
+          console.warn("[PeakScore] Turnstile login verification failed.", captchaError);
+          resetCaptcha();
+          setError("No se pudo completar la verificación de seguridad. Comprueba que este dominio esté autorizado en Cloudflare Turnstile e inténtalo nuevamente.");
+          return;
+        }
       }
 
       if (!signInCaptchaToken) {
-        throw new Error("TURNSTILE_EMPTY_TOKEN");
+        resetCaptcha();
+        setError("Cloudflare no devolvió un token de seguridad. Inténtalo nuevamente.");
+        return;
       }
 
       const { data, error: signInError } = await supabase.auth.signInWithPassword({
@@ -117,7 +179,7 @@ export default function LoginPage() {
       if (signInError) {
         resetCaptcha();
         setError(signInError.message.toLowerCase().includes("captcha")
-          ? "La verificación expiró. Complétala de nuevo."
+          ? "La verificación expiró o no fue válida. Complétala de nuevo."
           : "El correo o la contraseña no son correctos.");
         return;
       }
@@ -132,12 +194,9 @@ export default function LoginPage() {
       router.replace("/dashboard");
       router.refresh();
     } catch (error) {
+      console.error("[PeakScore] Email login request failed.", error);
       resetCaptcha();
-      setError(
-        error instanceof Error && error.message.startsWith("TURNSTILE_")
-          ? "No se pudo completar la verificación de seguridad. Inténtalo nuevamente."
-          : "Ocurrió un error inesperado. Inténtalo nuevamente."
-      );
+      setError("No pudimos conectar con el servicio de acceso. Comprueba tu conexión e inténtalo nuevamente.");
     } finally {
       setLoading(false);
     }
@@ -237,7 +296,7 @@ export default function LoginPage() {
 
             <p className="mt-7 text-center text-[12px] text-zinc-400">
               ¿Todavía no tienes una cuenta?{" "}
-              <Link href="/register?fresh=1" className="font-semibold text-white underline decoration-white/30 underline-offset-4 hover:decoration-white">Regístrate</Link>
+              <Link href="/register/user?persona=student&direct=1" className="font-semibold text-white underline decoration-white/30 underline-offset-4 hover:decoration-white">Regístrate</Link>
             </p>
             <p className="mt-7 text-center text-[11px] leading-5 text-zinc-500">
               Al continuar, aceptas nuestros{" "}
@@ -270,27 +329,40 @@ export default function LoginPage() {
                   </button>
                 </div>
               </div>
-              <Turnstile
-                ref={loginCaptchaRef}
-                key={captchaKey}
-                siteKey={process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY!}
-                onSuccess={(token) => {
-                  setCaptchaToken(token);
-                  setError("");
-                }}
-                onExpire={() => setCaptchaToken("")}
-                onError={() => setCaptchaToken("")}
-                options={{
-                  language: "es",
-                  size: "invisible",
-                  execution: "execute",
-                }}
-              />
+              {process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY && (
+                <Turnstile
+                  ref={loginCaptchaRef}
+                  key={captchaKey}
+                  siteKey={process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY}
+                  onWidgetLoad={() => setCaptchaReady(true)}
+                  onSuccess={(token) => {
+                    setCaptchaToken(token);
+                    setCaptchaClientError("");
+                    setError("");
+                    loginCaptchaWaiterRef.current?.resolve(token);
+                  }}
+                  onExpire={() => {
+                    setCaptchaToken("");
+                    loginCaptchaWaiterRef.current?.reject(new Error("TURNSTILE_EXPIRED"));
+                  }}
+                  onError={(errorCode) => {
+                    console.warn("[PeakScore] Turnstile login widget error.", errorCode);
+                    setCaptchaToken("");
+                    setCaptchaClientError(String(errorCode));
+                    loginCaptchaWaiterRef.current?.reject(new Error("TURNSTILE_WIDGET_ERROR"));
+                  }}
+                  options={{
+                    language: "es",
+                    size: "invisible",
+                    execution: "execute",
+                    appearance: "interaction-only",
+                  }}
+                />
+              )}
               {error && <div role="alert" aria-live="polite" className="rounded-xl border border-red-400/20 bg-red-400/[0.08] px-4 py-3 text-[13px] leading-5 text-red-300">{error}</div>}
               <button type="submit" disabled={busy} className="flex min-h-[55px] w-full items-center justify-center gap-2 rounded-[16px] bg-[#3454df] px-5 py-3 text-[15px] font-bold text-white shadow-[0_8px_24px_rgba(42,75,211,.24)] transition hover:bg-[#4260ec] active:scale-[.99] disabled:cursor-wait disabled:opacity-60">
                 {loading ? <LoaderCircle size={18} className="animate-spin" /> : null}
                 {loading ? "Iniciando sesión..." : "Iniciar sesión"}
-                {!loading && <ArrowRight size={18} />}
               </button>
             </form>
             <p className="mt-5 text-center text-[12px] text-zinc-400">

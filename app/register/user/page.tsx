@@ -136,7 +136,7 @@ export default function RegisterPage() {
 
     setError("");
 
-    const cleanName = name.trim();
+    const cleanName = name.trim().replace(/\s+/g, " ");
     const normalizedEmail = email.trim().toLowerCase();
 
     if (!cleanName || !normalizedEmail || !password || !confirmPassword) {
@@ -519,13 +519,16 @@ export default function RegisterPage() {
                           placeholder="Tu nombre completo"
                           value={name}
                           onChange={(event) => {
-                            setName(event.target.value);
+                            setName(event.target.value.slice(0, 120));
                             setError("");
                           }}
                           className="h-[52px] w-full rounded-xl border border-white/[0.12] bg-[#111111] pl-9 pr-3 text-[14px] outline-none transition focus:border-neutral-500"
                           required
                         />
                       </div>
+                      <p className="mt-1 flex justify-end text-[10px] tabular-nums text-neutral-500">
+                        {name.length}/120
+                      </p>
                     </div>
 
                     {/* Correo */}

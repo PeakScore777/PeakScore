@@ -29,10 +29,6 @@ type BadgeStyle = CSSProperties & {
 };
 
 const ASSETS = {
-  header: "/images/profile/insignias-header-peaky-nova.png",
-  headerMobile: "/images/profile/insignias-header-mobile.png",
-  lightBackground: "/images/profile/insignias-fondo-claro.png",
-  darkBackground: "/images/profile/insignias-fondo-oscuro.png",
   lock: "/images/ranks/ui/rank-lock.webp",
   reward: "/dashboard/premio-pixel.webp",
   streak: "/dashboard/racha-pixel.webp",
@@ -588,69 +584,37 @@ export default function InsigniasPage() {
       <div className="mx-auto max-w-[1500px] space-y-6">
         {/* ENCABEZADO PROPIO DE INSIGNIAS */}
         <header
-          className="badge-header relative isolate flex min-h-[230px] items-center overflow-hidden rounded-2xl border border-sky-300/30 sm:min-h-[250px] lg:min-h-[275px]"
+          className="badge-header relative isolate flex min-h-[170px] items-center overflow-hidden rounded-2xl border px-5 sm:min-h-[190px] sm:px-7 lg:min-h-[210px]"
           style={{
-            background:
-            "linear-gradient(135deg, #0874D1 0%, #0753A5 48%, #092B61 100%)",
+            backgroundColor: "var(--app-surface)",
+            borderColor: "var(--app-border)",
+            color: "var(--app-text)",
           }}
         >
-          {/* Imagen original para escritorio */}
-          <Image
-            src={ASSETS.header}
-            alt="Mundo de Peaky Nova y medalla de PeakScore"
-            fill
-            priority
-            sizes="(max-width: 639px) 1px, (max-width: 768px) 100vw, 1500px"
-            className="badge-header-image hidden scale-y-[1.4] object-cover object-center sm:block xl:scale-y-[1.2] 2xl:scale-y-100"
-          />
-
-          {/* Composición independiente para móvil */}
-          <Image
-            src={ASSETS.headerMobile}
-            alt=""
-            aria-hidden="true"
-            fill
-            priority
-            sizes="(max-width: 639px) calc(100vw - 24px), (max-width: 1023px) calc(100vw - 40px), (max-width: 1564px) calc(100vw - 64px), 1500px"
-            className="badge-header-image block scale-y-[1.4] object-cover object-center sm:hidden"
-          />
-
-          <span aria-hidden="true" className="badge-header-overlay" />
-          <span aria-hidden="true" className="badge-header-focus" />
-
-          <div className="badge-header-copy relative z-10 ml-[19%] w-[48%] max-w-[650px] py-7 sm:py-9 lg:py-10">
+          <div className="badge-header-copy relative z-10 ml-0 w-full max-w-[650px] py-7 sm:py-9 lg:py-10">
             <p
-              className="text-[8px] font-bold uppercase tracking-[0.13em] text-cyan-100 sm:text-[10px] lg:text-xs"
-              style={{
-                fontFamily: "var(--font-press-start), monospace",
-                textShadow: "0 2px 5px #001020, 0 0 15px #001020",
-              }}
+              className="text-[8px] font-bold uppercase tracking-[0.13em] text-[var(--app-text-muted)] sm:text-[10px] lg:text-xs"
+              style={{ fontFamily: "var(--font-press-start), monospace" }}
             >
               PEAKSCORE · COLECCIÓN DE LOGROS
             </p>
 
             <h1
-              className="mt-4 text-xs leading-[1.9] text-[#FFE38A] sm:text-lg sm:leading-[1.8] lg:text-2xl"
-              style={{
-                fontFamily: "var(--font-press-start), monospace",
-                textShadow:
-                  "2px 3px 0 #452300, 0 0 18px #F3B83270, 0 3px 10px #000",
-              }}
+              className="mt-4 text-xs leading-[1.9] text-[var(--app-text)] sm:text-lg sm:leading-[1.8] lg:text-2xl"
+              style={{ fontFamily: "var(--font-press-start), monospace" }}
             >
               INSIGNIAS
             </h1>
 
             <p
-              className="mt-4 max-w-[510px] text-[10px] font-semibold leading-5 text-white sm:text-xs sm:leading-6 lg:text-sm"
-              style={{ textShadow: "0 2px 5px #000, 0 0 12px #000" }}
+              className="mt-4 max-w-[510px] text-[10px] font-semibold leading-5 text-[var(--app-text)] sm:text-xs sm:leading-6 lg:text-sm"
             >
               Cada desafío cuenta. Supera tus metas, demuestra lo que sabes
               y construye tu propia historia en PeakScore.
             </p>
 
             <p
-              className="mt-3 text-[9px] font-semibold leading-5 text-cyan-50 sm:text-[10px]"
-              style={{ textShadow: "0 2px 5px #000" }}
+              className="mt-3 text-[9px] font-semibold leading-5 text-[var(--app-text-muted)] sm:text-[10px]"
             >
               Cada logro te acerca a tu mejor versión.
             </p>

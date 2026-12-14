@@ -38,6 +38,13 @@ type Status = {
 const LEVELS = battlePass.levels as Level[];
 const MISSIONS = battlePass.missions as Mission[];
 const SEASON = battlePass.season;
+const HERO_BACKGROUNDS = [
+  "/images/battle-pass/el-dorado-lagoon.webp",
+  "/images/battle-pass/el-dorado-temple.webp",
+  "/images/battle-pass/el-dorado-expedition.webp",
+  "/images/battle-pass/el-dorado-sunset.webp",
+  "/images/battle-pass/el-dorado-storm.webp",
+] as const;
 const PER_PAGE = 10;
 const LAST = LEVELS[LEVELS.length - 1];
 const STAR_SOURCES = [
@@ -195,7 +202,7 @@ export default function BattlePassPage() {
   return (
     <main className={styles.page}>
       <section className={styles.hero} aria-label="Pase Estelar">
-        <Image src="/images/ranks/ranks-library-bg.webp" alt="" fill priority sizes="100vw" className={styles.heroBg} />
+        <Image src={HERO_BACKGROUNDS[page % HERO_BACKGROUNDS.length]} alt="" fill priority sizes="100vw" className={styles.heroBg} />
         <div className={styles.heroShade} aria-hidden="true" />
 
         <nav className={styles.tabs} role="tablist" aria-label="Secciones del pase">

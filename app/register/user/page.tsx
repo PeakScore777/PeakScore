@@ -36,6 +36,12 @@ export default function RegisterPage() {
   const [captchaToken, setCaptchaToken] = useState("");
   const [captchaKey, setCaptchaKey] = useState(0);
   const registerCaptchaRef = useRef<TurnstileInstance | null>(null);
+  const [captchaReady, setCaptchaReady] = useState(false);
+  const [captchaClientError, setCaptchaClientError] = useState("");
+  const registerCaptchaWaiterRef = useRef<{
+    resolve: (token: string) => void;
+    reject: (error: Error) => void;
+  } | null>(null);
 
 
 
@@ -52,8 +58,9 @@ export default function RegisterPage() {
       try {
         const pendingEmail = window.sessionStorage.getItem("peakscore_pending_signup_email");
         const completed = window.sessionStorage.getItem("peakscore_signup_complete_v2") === "1";
+        const directRegistration = new URLSearchParams(window.location.search).get("direct") === "1";
 
-        if (!completed && !pendingEmail) {
+        if (!completed && !pendingEmail && !directRegistration) {
           router.replace("/register");
           return;
         }
@@ -125,8 +132,48 @@ export default function RegisterPage() {
   ];
 
   function resetCaptcha() {
+    registerCaptchaWaiterRef.current?.reject(new Error("TURNSTILE_RESET"));
+    registerCaptchaWaiterRef.current = null;
     setCaptchaToken("");
+    setCaptchaReady(false);
+    setCaptchaClientError("");
     setCaptchaKey((previous) => previous + 1);
+  }
+
+  function requestRegisterCaptchaToken(): Promise<string> {
+    const widget = registerCaptchaRef.current;
+    if (!widget) return Promise.reject(new Error("TURNSTILE_NOT_READY"));
+
+    return new Promise((resolve, reject) => {
+      let settled = false;
+      const timeout = window.setTimeout(() => {
+        if (settled) return;
+        settled = true;
+        registerCaptchaWaiterRef.current = null;
+        reject(new Error("TURNSTILE_TIMEOUT"));
+      }, 45_000);
+
+      const finish = (callback: () => void) => {
+        if (settled) return;
+        settled = true;
+        window.clearTimeout(timeout);
+        registerCaptchaWaiterRef.current = null;
+        callback();
+      };
+
+      registerCaptchaWaiterRef.current = {
+        resolve: (token) => finish(() => resolve(token)),
+        reject: (error) => finish(() => reject(error)),
+      };
+
+      try {
+        widget.execute();
+      } catch (error) {
+        registerCaptchaWaiterRef.current?.reject(
+          error instanceof Error ? error : new Error("TURNSTILE_EXECUTE_FAILED"),
+        );
+      }
+    });
   }
 
   async function handleRegister(event: FormEvent<HTMLFormElement>) {
@@ -216,17 +263,33 @@ export default function RegisterPage() {
       let signupCaptchaToken = captchaToken;
 
       if (!signupCaptchaToken) {
-        const captchaWidget = registerCaptchaRef.current;
-        if (!captchaWidget) {
-          throw new Error("TURNSTILE_NOT_READY");
+        if (!process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY) {
+          setError("La verificación de seguridad no está configurada. Contacta al equipo de PeakScore.");
+          return;
+        }
+        if (!captchaReady) {
+          setError("La verificación de seguridad todavía se está cargando. Inténtalo nuevamente en unos segundos.");
+          return;
+        }
+        if (captchaClientError) {
+          setError("Cloudflare no pudo cargar la verificación. Comprueba que localhost o el dominio de PeakScore estén autorizados en Turnstile.");
+          return;
         }
 
-        captchaWidget.execute();
-        signupCaptchaToken = await captchaWidget.getResponsePromise();
+        try {
+          signupCaptchaToken = await requestRegisterCaptchaToken();
+        } catch (captchaError) {
+          console.warn("[PeakScore] Turnstile signup verification failed.", captchaError);
+          resetCaptcha();
+          setError("No se pudo completar la verificación de seguridad. Comprueba que este dominio esté autorizado en Cloudflare Turnstile e inténtalo nuevamente.");
+          return;
+        }
       }
 
       if (!signupCaptchaToken) {
-        throw new Error("TURNSTILE_EMPTY_TOKEN");
+        resetCaptcha();
+        setError("Cloudflare no devolvió un token de seguridad. Inténtalo nuevamente.");
+        return;
       }
 
       const { data, error: registerError } = await supabase.auth.signUp({
@@ -742,22 +805,36 @@ export default function RegisterPage() {
                     </div>
 
                     {/* Turnstile se ejecuta al enviar el formulario; no ocupa espacio visual. */}
-                    <Turnstile
-                      ref={registerCaptchaRef}
-                      key={`register-captcha-${captchaKey}`}
-                      siteKey={process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY!}
-                      onSuccess={(token) => {
-                        setCaptchaToken(token);
-                        setError("");
-                      }}
-                      onExpire={() => setCaptchaToken("")}
-                      onError={() => setCaptchaToken("")}
-                      options={{
-                        language: "es",
-                        size: "invisible",
-                        execution: "execute",
-                      }}
-                    />
+                    {process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY && (
+                      <Turnstile
+                        ref={registerCaptchaRef}
+                        key={`register-captcha-${captchaKey}`}
+                        siteKey={process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY}
+                        onWidgetLoad={() => setCaptchaReady(true)}
+                        onSuccess={(token) => {
+                          setCaptchaToken(token);
+                          setCaptchaClientError("");
+                          setError("");
+                          registerCaptchaWaiterRef.current?.resolve(token);
+                        }}
+                        onExpire={() => {
+                          setCaptchaToken("");
+                          registerCaptchaWaiterRef.current?.reject(new Error("TURNSTILE_EXPIRED"));
+                        }}
+                        onError={(errorCode) => {
+                          console.warn("[PeakScore] Turnstile signup widget error.", errorCode);
+                          setCaptchaToken("");
+                          setCaptchaClientError(String(errorCode));
+                          registerCaptchaWaiterRef.current?.reject(new Error("TURNSTILE_WIDGET_ERROR"));
+                        }}
+                        options={{
+                          language: "es",
+                          size: "invisible",
+                          execution: "execute",
+                          appearance: "interaction-only",
+                        }}
+                      />
+                    )}
 
                     {error && (
                       <div
@@ -783,6 +860,16 @@ export default function RegisterPage() {
                         <>Crear cuenta</>
                       )}
                     </button>
+                    <p className="px-2 text-center text-[10px] leading-4 text-neutral-500">
+                      Al continuar, aceptas nuestros{" "}
+                      <Link href="/terminos-y-condiciones" className="underline underline-offset-2 hover:text-white">
+                        Términos de servicio
+                      </Link>
+                      {" "}y{" "}
+                      <Link href="/politica-de-privacidad" className="underline underline-offset-2 hover:text-white">
+                        Política de privacidad
+                      </Link>.
+                    </p>
                   </form>
 
                   <p className="mt-4 text-center text-[11px] text-neutral-400">

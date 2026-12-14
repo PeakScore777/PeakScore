@@ -775,10 +775,7 @@ export default function RegisterPage() {
                       </label>
 
                       <div className="relative">
-                        <Lock
-                          aria-hidden="true"
-                          className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-neutral-500"
-                        />
+
 
                         <input
                           id="register-confirm-password"

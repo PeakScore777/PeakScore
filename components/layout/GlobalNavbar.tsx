@@ -731,6 +731,19 @@ export default function GlobalNavbar() {
                 Retos
               </Link>
 
+              {/* PASE ESTELAR */}
+              <Link
+                href="/pase"
+                onClick={closeMenus}
+                className={`${baseNavClass} ${
+                  isActivePath(pathname, "/pase")
+                    ? activeNavClass
+                    : normalNavClass
+                }`}
+              >
+                Pase
+              </Link>
+
               {/* MERCADO */}
               <Link
                 href="/mercado"
@@ -1235,6 +1248,14 @@ export default function GlobalNavbar() {
 
               <section className="global-navbar-mobile-drawer-section" aria-label="Mercado">
                 <p>MERCADO</p>
+                <MobileNavLink
+                  href="/pase"
+                  dark={isDark}
+                  active={isActivePath(pathname, "/pase")}
+                  onClick={closeMenus}
+                >
+                  <span>Pase Estelar</span>
+                </MobileNavLink>
                 <MobileNavLink
                   href="/mercado"
                   dark={isDark}

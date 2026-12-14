@@ -2,6 +2,7 @@
 "use client";
 
 import Image from "next/image";
+import SageWizard from "@/components/avatar/SageWizard";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
@@ -28,8 +29,6 @@ const ITEMS = [
 
 
 
-const FOUNDER_IMAGE =
-  "/images/profile/rank/founder/the_character_animation.gif";
 
 interface PerfilSidebarProps {
   open: boolean;
@@ -243,15 +242,9 @@ export default function PerfilSidebar({
                 </div>
 
                 <div className="flex h-[clamp(145px,21vh,210px)] w-full items-end justify-center">
-                  <Image
-                    src={FOUNDER_IMAGE}
-                    alt="Founder de PeakScore"
-                    width={230}
-                    height={270}
-                    unoptimized
-                    loading="eager"
-                    className="h-[clamp(145px,21vh,210px)] w-[225px] -translate-x-3 object-contain object-bottom"
-                  />
+                  <div className="mb-[-6px]">
+                    <SageWizard scale={3} />
+                  </div>
                 </div>
 
               </div>

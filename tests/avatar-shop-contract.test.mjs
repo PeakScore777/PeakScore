@@ -135,3 +135,30 @@ test("nothing repeats in the market: names, colors and look-alike pieces", () =>
   }
   assert.ok(hidden.has("shield_heater_revised_wood") || hidden.has("shield_heater_wood"), "el escudo heráldico II se oculta");
 });
+
+test("battle pass: cheap free track, strong premium track, no Christmas, server-validated claims", async () => {
+  const pass = await json("lib/avatar/battle-pass.json");
+  const sql = await readFile(new URL("../supabase/migrations/20261214160000_battle_pass.sql", import.meta.url), "utf8");
+  const route = await readFile(new URL("../app/api/battle-pass/claim/route.ts", import.meta.url), "utf8");
+  assert.equal(pass.levels.length, 30);
+  let last = 0;
+  for (const level of pass.levels) {
+    assert.ok(level.stars > last, "las estrellas suben");
+    last = level.stars;
+    for (const track of ["free", "premium"]) {
+      const reward = level[track];
+      assert.doesNotMatch(JSON.stringify(reward), /papa-noel|holiday|santa/i);
+      if (reward.kind === "offer") assert.match(reward.offerId, /^(char|piece):[a-z0-9_-]{1,80}(~[a-z0-9_]{1,40})?$/);
+    }
+    const free = level.free;
+    assert.ok(free.kind === "coins" ? free.amount <= 50 : free.value <= 200, `gratis barato nivel ${level.level}`);
+  }
+  const premiumValue = pass.levels.reduce((sum, l) => sum + (l.premium.kind === "coins" ? l.premium.amount : l.premium.value), 0);
+  const freeValue = pass.levels.reduce((sum, l) => sum + (l.free.kind === "coins" ? l.free.amount : l.free.value), 0);
+  assert.ok(premiumValue > freeValue * 8, "el premium vale mucho más");
+  assert.match(sql, /private\.has_active_premium\(v_user\)/);
+  assert.match(sql, /battle_pass_stars\(v_user, p_season_id\) < v_reward\.stars_required/);
+  assert.match(sql, /for update/);
+  assert.match(route, /claim_battle_pass_reward/);
+  assert.doesNotMatch(route, /payload\.(stars|coins|premium|offer)/);
+});

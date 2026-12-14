@@ -19,44 +19,44 @@
 .group {
   display: flex;
   flex: 0 0 auto;
-  gap: 12px;
-  padding-right: 12px;
+  gap: 8px;
+  padding-right: 8px;
 }
 
 .card {
   display: flex;
-  flex: 0 0 246px;
-  min-height: 138px;
+  flex: 0 0 205px;
+  min-height: 112px;
   flex-direction: column;
   align-items: flex-start;
   border: 1px solid rgba(255,255,255,.10);
-  border-radius: 16px;
+  border-radius: 14px;
   background: #1b1b1d;
-  padding: 14px 15px 13px;
+  padding: 10px 12px 10px;
 }
 
 .mark {
   color: #d72d91;
-  font-size: 28px;
+  font-size: 22px;
   font-weight: 900;
   line-height: .8;
 }
 
 .quote {
   display: -webkit-box;
-  min-height: 52px;
+  min-height: 44px;
   overflow: hidden;
   color: #f4f4f5;
-  font-size: 12px;
+  font-size: 10px;
   font-weight: 600;
-  line-height: 1.45;
+  line-height: 1.4;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 3;
 }
 
 .name {
   margin-top: auto;
-  padding-top: 12px;
+  padding-top: 8px;
   color: #a1a1aa;
   font-size: 11px;
   font-weight: 700;
@@ -69,8 +69,8 @@
 
 @media (max-width: 640px) {
   .card {
-    flex-basis: 222px;
-    min-height: 132px;
+    flex-basis: 190px;
+    min-height: 106px;
   }
 }
 

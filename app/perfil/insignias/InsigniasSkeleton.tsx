@@ -51,11 +51,11 @@ export default function InsigniasSkeleton() {
         <header className="badge-header relative isolate flex min-h-[170px] animate-pulse items-center overflow-hidden rounded-2xl border border-[var(--insignias-panel-border)] bg-[var(--insignias-panel)] motion-reduce:animate-none sm:min-h-[190px] lg:min-h-[210px]">
 
           <div className="badge-header-copy relative z-10 ml-0 w-full max-w-[650px] space-y-4 px-5 py-7 sm:px-7 sm:py-9 lg:py-10">
-            <SkeletonLine className="h-3 w-3/4 bg-white/20" />
-            <SkeletonLine className="h-7 w-3/5 bg-white/20 sm:h-9" />
-            <SkeletonLine className="h-3 w-full max-w-[430px] bg-white/20" />
-            <SkeletonLine className="h-3 w-4/5 max-w-[360px] bg-white/20" />
-            <SkeletonLine className="mt-2 h-2 w-2/5 bg-white/20" />
+            <SkeletonLine className="h-3 w-3/4 bg-slate-400/20" />
+            <SkeletonLine className="h-7 w-3/5 bg-slate-400/20 sm:h-9" />
+            <SkeletonLine className="h-3 w-full max-w-[430px] bg-slate-400/20" />
+            <SkeletonLine className="h-3 w-4/5 max-w-[360px] bg-slate-400/20" />
+            <SkeletonLine className="mt-2 h-2 w-2/5 bg-slate-400/20" />
           </div>
         </header>
 

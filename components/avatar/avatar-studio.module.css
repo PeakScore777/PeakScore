@@ -1139,7 +1139,7 @@
 }
 
 .filterOptionSelected {
-  background: color-mix(in srgb, var(--cyan) 13%, var(--app-surface));
+  background: color-mix(in srgb, #6b7280 17%, var(--app-surface));
   color: var(--app-text);
   font-weight: 700;
 }
@@ -1147,17 +1147,10 @@
 .filterOptionSelected:hover,
 .filterOptionSelected:focus-visible {
   outline: none;
-  background: color-mix(in srgb, var(--cyan) 19%, var(--app-surface));
+  background: color-mix(in srgb, #6b7280 23%, var(--app-surface));
 }
 
-.filterOptionMark {
-  display: grid;
-  width: 17px;
-  height: 17px;
-  flex: none;
-  place-items: center;
-  color: var(--cyan);
-}
+.filterOptionMark { display: none; }
 
 /* ------------------------------------------ Búsqueda expansible como Comunidad */
 .marketSearchControl {
@@ -1614,7 +1607,7 @@
 }
 
 .bodyTypeOptionSelected {
-  background: color-mix(in srgb, #087e9d 13%, var(--app-surface));
+  background: color-mix(in srgb, #6b7280 17%, var(--app-surface));
   color: var(--app-text);
   font-weight: 700;
 }
@@ -1622,19 +1615,15 @@
 .bodyTypeOptionSelected:hover,
 .bodyTypeOptionSelected:focus-visible {
   outline: none;
-  background: color-mix(in srgb, #087e9d 19%, var(--app-surface));
+  background: color-mix(in srgb, #6b7280 23%, var(--app-surface));
 }
 
 .bodyTypeOptionSelected svg {
-  color: #087e9d;
+  color: inherit;
 }
 
 :global(:root[data-theme="dark"]) .bodyTypeOptionSelected {
-  background: color-mix(in srgb, #38d3f5 16%, var(--app-surface));
-}
-
-:global(:root[data-theme="dark"]) .bodyTypeOptionSelected svg {
-  color: #38d3f5;
+  background: color-mix(in srgb, #9ca3af 22%, var(--app-surface));
 }
 
 @keyframes bodyTypeMenuIn {

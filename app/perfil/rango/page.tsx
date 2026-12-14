@@ -628,9 +628,6 @@ export default function RangoPage() {
         {/* INFORMACIÓN DEL RANGO */}
         <div className="relative z-20 w-full max-w-[720px] translate-y-[100px] px-4 pb-6 pt-5 sm:px-7 sm:pb-8 sm:pt-8 lg:max-w-[62%] lg:px-9 lg:py-9">
           <div className="flex flex-col items-start gap-1">
-            <p className="text-[10px] font-extrabold uppercase tracking-[0.22em] text-white/60 sm:text-xs">
-              {season?.name || "Temporada actual"}
-            </p>
             <h1 className="max-w-xl font-sans text-3xl font-black leading-none tracking-[-0.045em] text-white sm:text-4xl md:text-5xl">
               {rank.name}
             </h1>
@@ -708,7 +705,7 @@ export default function RangoPage() {
               priority
               sizes="(min-width: 640px) 58vw"
               draggable={false}
-              className="rank-founder-image relative bottom-[60px] translate-y-[100px] h-[330px] w-auto max-w-full object-contain object-bottom lg:bottom-[68px] lg:h-[370px]"
+              className="rank-founder-image relative bottom-[60px] h-[330px] w-auto max-w-full object-contain object-bottom lg:bottom-[68px] lg:h-[370px]"
             />
           </div>
       </section>

@@ -662,7 +662,7 @@ export default function RangoPage() {
               />
             </div>
 
-            <div className="mt-5 flex items-center gap-4 sm:mt-6 sm:gap-6" aria-label={`Progresión de rango: ${rank.name} hacia ${nextRank?.name ?? "rango máximo"}`}>
+            <div className="mt-[120px] flex items-center gap-4 sm:mt-[124px] sm:gap-6" aria-label={`Progresión de rango: ${rank.name} hacia ${nextRank?.name ?? "rango máximo"}`}>
               <div className="flex h-[76px] w-[76px] shrink-0 items-center justify-center sm:h-[88px] sm:w-[88px]">
                 <Image
                   src={RANK_IMAGES[currentRankId]}

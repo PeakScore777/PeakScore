@@ -2,6 +2,7 @@
 
 import Image from "next/image";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { createPortal } from "react-dom";
 import { useDeferredValue, useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { ArrowLeft, Check, ChevronDown, ChevronLeft, ChevronRight, Lock, RotateCcw, Search, Shirt, X } from "lucide-react";
@@ -41,6 +42,7 @@ import {
   type ShopRarity,
 } from "@/lib/avatar/avatar-shop";
 
+const DRAFT_KEY = "peakscore.avatar.draft.v1";
 const PAGE_SIZE = 30;
 const CATEGORIES = [
   { id: "personajes", label: "Personajes" },
@@ -332,6 +334,7 @@ function Pagination({ page, pages, onChange }: { page: number; pages: number; on
 // ------------------------------------------------------------------ Página
 
 export default function MarketPage() {
+  const router = useRouter();
   const [catalog, setCatalog] = useState<LpcCatalog | null>(null);
   const [shop, setShop] = useState<AvatarShop | null>(null);
   const [index, setIndex] = useState<MarketIndex | null>(null);
@@ -452,6 +455,15 @@ export default function MarketPage() {
     }
   };
 
+  const useInEditor = (config: AvatarConfig) => {
+    try {
+      window.localStorage.setItem(DRAFT_KEY, JSON.stringify(config));
+    } catch {
+      /* sin almacenamiento: se abre el editor normal */
+    }
+    router.push("/perfil/avatar");
+  };
+
   if (loadError) {
     return (
       <main className={`${styles.studio} ${styles.shop} min-h-[calc(100vh-64px)] px-6 py-24 text-center`}>
@@ -544,7 +556,7 @@ export default function MarketPage() {
   // ------------------------------------------------ Ficha abierta
   const selectedCharacter = selection?.kind === "character" ? findCharacter(catalog, shop, selection.id) : null;
   const selectedPiece = selection?.kind === "piece" && catalog.items[selection.id] && shop.piecePrices[selection.id] !== undefined ? selection : null;
-  const shared = { catalog, shop, index, baseAvatar, ownedItems, ownedOffers, coins: ownership.coins, canBuy, signedIn, buying, onBuy: purchase, onOpen: open };
+  const shared = { catalog, shop, index, baseAvatar, ownedItems, ownedOffers, coins: ownership.coins, canBuy, signedIn, buying, onBuy: purchase, onUse: useInEditor, onOpen: open };
 
   return (
     <main className={`${styles.studio} ${styles.shop} min-h-[calc(100vh-64px)] px-4 pb-16 pt-6 sm:px-6 lg:px-10`}>
@@ -722,6 +734,7 @@ type DetailShared = {
   signedIn: boolean;
   buying: string | null;
   onBuy: (offerId: string, label: string) => Promise<void>;
+  onUse: (config: AvatarConfig) => void;
   onOpen: (selection: Selection) => void;
 };
 
@@ -759,7 +772,7 @@ function BuyButton({ label, price, coins, canBuy, signedIn, busy, onBuy, primary
   );
 }
 
-function PieceDetail({ catalog, shop, baseAvatar, ownedItems, coins, canBuy, signedIn, buying, onBuy, onOpen, itemId, colorKey }: DetailShared & { itemId: string; colorKey: string | null }) {
+function PieceDetail({ catalog, shop, baseAvatar, ownedItems, coins, canBuy, signedIn, buying, onBuy, onUse, onOpen, itemId, colorKey }: DetailShared & { itemId: string; colorKey: string | null }) {
   const item = catalog.items[itemId];
   const unit = shop.piecePrices[itemId];
   const options = colorsOf(catalog, itemId);
@@ -801,6 +814,11 @@ function PieceDetail({ catalog, shop, baseAvatar, ownedItems, coins, canBuy, sig
               )}
               {option && !ownsAll && signedIn && (
                 <BuyButton key={`all-${itemId}`} primary={false} label={`Todos los colores (${options.length}) por ${formatCoins(fullPrice)}`} price={fullPrice} coins={coins} canBuy={canBuy} signedIn={signedIn} busy={buying === pieceOfferId(itemId)} onBuy={() => void onBuy(pieceOfferId(itemId), `${item.n} en todos los colores`)} />
+              )}
+              {ownsThis && (
+                <button type="button" className={styles.secondaryButton} onClick={() => onUse(worn)}>
+                  <Shirt size={17} aria-hidden="true" /> Ponérmela en el avatar
+                </button>
               )}
             </dd>
             <dt>Categoría</dt><dd>{group?.category.label ?? "—"}</dd>
@@ -847,7 +865,7 @@ function PieceDetail({ catalog, shop, baseAvatar, ownedItems, coins, canBuy, sig
   );
 }
 
-function CharacterDetail({ catalog, shop, index, baseAvatar, ownedItems, ownedOffers, coins, canBuy, signedIn, buying, onBuy, onOpen, character }: DetailShared & { character: ShopCharacter }) {
+function CharacterDetail({ catalog, shop, index, baseAvatar, ownedItems, ownedOffers, coins, canBuy, signedIn, buying, onBuy, onUse, onOpen, character }: DetailShared & { character: ShopCharacter }) {
   const [trying, setTrying] = useState(true);
   const owned = ownedOffers.has(character.id);
   const start = (generatedIndexOf(character.id) ?? 0) + 1;
@@ -880,6 +898,11 @@ function CharacterDetail({ catalog, shop, index, baseAvatar, ownedItems, ownedOf
             <dd className={`${styles.display} text-2xl text-[var(--cyan)]`}>{owned ? <span className="text-[#7fd1a1]">Ya es tuyo</span> : <CoinAmount value={character.price} />}</dd>
             <dd className="col-span-full flex flex-col gap-3 sm:col-start-2">
               {!owned && <BuyButton label="Comprar" price={character.price} coins={coins} canBuy={canBuy} signedIn={signedIn} busy={buying === character.id} onBuy={() => void onBuy(character.id, character.name)} />}
+              {owned && (
+                <button type="button" className={styles.secondaryButton} onClick={() => onUse(character.preview)}>
+                  <Shirt size={17} aria-hidden="true" /> Ponérmelo en el avatar
+                </button>
+              )}
             </dd>
             <dt>Piezas sueltas</dt><dd><CoinAmount value={character.fullPrice} struck /> <span className="text-[var(--ink-soft)]">(ahorras {formatCoins(character.fullPrice - character.price)})</span></dd>
             <dt>Estilo</dt><dd>{character.family}</dd>

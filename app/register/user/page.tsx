@@ -931,7 +931,7 @@ export default function RegisterPage() {
                       <div
                         role="alert"
                         aria-live="polite"
-                        className="border-l border-white/25 py-0.5 pl-3 text-[11px] leading-5 text-neutral-400"
+                        className="text-[11px] leading-5 text-neutral-400"
                       >
                         {error}
                       </div>
@@ -1062,7 +1062,7 @@ export default function RegisterPage() {
                     {verificationError && (
                       <div
                         role="alert"
-                        className="border-l border-white/25 py-0.5 pl-3 text-[11px] leading-5 text-neutral-400"
+                        className="text-[11px] leading-5 text-neutral-400"
                       >
                         {verificationError}
                       </div>

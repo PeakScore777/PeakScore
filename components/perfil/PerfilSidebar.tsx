@@ -6,7 +6,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { createFounderMessageDeck, FOUNDER_MESSAGES, founderMessageDuration } from "@/lib/constants/founder-messages";
-import { ChevronLeft, ChevronRight } from "lucide-react";
+import styles from "./PerfilSidebar.module.css";
 
 const ITEMS = [
   {
@@ -88,6 +88,25 @@ function FounderSkeleton() {
   );
 }
 
+function SidebarToggleButton({ open, onToggle }: { open: boolean; onToggle: () => void }) {
+  return (
+    <button
+      type="button"
+      onClick={onToggle}
+      aria-label={open ? "Ocultar sidebar" : "Abrir sidebar"}
+      aria-pressed={open}
+      title={open ? "Ocultar sidebar" : "Abrir sidebar"}
+      className={styles.sidebarSwitch}
+    >
+      <span className={styles.sidebarSwitchIcon} aria-hidden="true">
+        <span className={`${styles.sidebarSwitchBar} ${styles.sidebarSwitchBarOuter}`} />
+        <span className={`${styles.sidebarSwitchBar} ${styles.sidebarSwitchBarMiddle}`} />
+        <span className={`${styles.sidebarSwitchBar} ${styles.sidebarSwitchBarOuter}`} />
+      </span>
+    </button>
+  );
+}
+
 export default function PerfilSidebar({
   open,
   onToggle,
@@ -149,25 +168,7 @@ export default function PerfilSidebar({
       >
         {/* Botón para ocultar */}
         <div className="flex h-[60px] shrink-0 items-center justify-end px-3">
-          <button
-            type="button"
-            onClick={onToggle}
-            aria-label="Ocultar sidebar"
-            title="Ocultar sidebar"
-            className="
-              group flex size-10 shrink-0 items-center justify-center
-              rounded-xl border
-              bg-[var(--app-surface-secondary)] text-[var(--app-text)]
-              transition-colors duration-200 hover:bg-[var(--app-border)]
-              focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--app-text-muted)]
-            "
-          >
-            <ChevronLeft
-              size={22}
-              strokeWidth={2.2}
-              className="transition-transform duration-200 group-hover:-translate-x-0.5"
-            />
-          </button>
+          <SidebarToggleButton open={open} onToggle={onToggle} />
         </div>
 
         {/* Durante la carga se conservan las dimensiones del menú */}
@@ -261,23 +262,9 @@ export default function PerfilSidebar({
 
       {/* Botón para volver a abrir el sidebar */}
       {!open && (
-        <button
-          type="button"
-          onClick={onToggle}
-          aria-label="Abrir sidebar"
-          title="Abrir sidebar"
-          className="
-            fixed left-3 top-[82px] z-50 hidden size-10
-            items-center justify-center rounded-xl
-            border border-[var(--app-border)] bg-[var(--app-surface-secondary)]
-            text-[var(--app-text)] shadow-lg transition-colors duration-200
-            hover:bg-[var(--app-border)]
-            focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--app-text-muted)]
-            lg:flex
-          "
-        >
-          <ChevronRight size={22} strokeWidth={2.2} />
-        </button>
+        <div className="fixed left-3 top-[82px] z-50 hidden lg:block">
+          <SidebarToggleButton open={open} onToggle={onToggle} />
+        </div>
       )}
 
       {/* Navegación móvil: tres apartados, sin Founder */}

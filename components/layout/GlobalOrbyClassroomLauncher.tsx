@@ -23,6 +23,7 @@ type PageContext = {
 function isExcludedPath(pathname: string): boolean {
   const path = pathname.replace(/\/+$/, "") || "/";
   // The Explorer already has its own page layout; never overlay the floating OmegaX pill there.
+  if (path === "/perfil/tienda" || path.startsWith("/perfil/tienda/")) return true;
   if (
     path === "/aprender" || path.startsWith("/aprender/")
     || path === "/explorador" || path.startsWith("/explorador/")

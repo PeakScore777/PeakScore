@@ -24,10 +24,6 @@ type BadgeItem = {
   unlocked: boolean;
 };
 
-type BadgeStyle = CSSProperties & {
-  "--badge-color"?: string;
-};
-
 const ASSETS = {
   lock: "/images/ranks/ui/rank-lock.webp",
   reward: "/dashboard/premio-pixel.webp",
@@ -167,9 +163,7 @@ function BadgeCard({
 }) {
   const progress = getProgress(badge);
 
-  const badgeStyle: BadgeStyle = {
-    "--badge-color": badge.color,
-    borderColor: badge.unlocked ? `${badge.color}65` : undefined,
+  const badgeStyle: CSSProperties = {
     animationDelay: `${Math.min(index * 55, 350)}ms`,
   };
 
@@ -178,18 +172,12 @@ function BadgeCard({
       type="button"
       onClick={onClick}
       aria-label={`Ver detalles de ${badge.name}`}
-      className={`badge-card insignias-badge-card badge-card-${badge.id} group relative flex min-w-0 flex-col items-center overflow-hidden rounded-xl border p-3 text-center transition duration-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300 sm:p-4 ${
-        badge.unlocked
-          ? "border-white/15 bg-[#0A1A2B]"
-          : "border-white/[0.09] bg-[#080F1B]"
-      }`}
+      className={`badge-card insignias-badge-card group relative flex min-w-0 flex-col items-center overflow-hidden rounded-xl border p-3 text-center transition duration-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--app-text-muted)] sm:p-4`}
       style={badgeStyle}
     >
-      <span aria-hidden="true" className="badge-card-corners" />
       <span aria-hidden="true" className="badge-card-shine" />
 
       <div className="relative flex h-[145px] w-full items-center justify-center sm:h-[160px]">
-        <span aria-hidden="true" className="badge-card-backplate" />
 
         <Image
           src={badge.image}
@@ -215,33 +203,26 @@ function BadgeCard({
         )}
       </div>
 
-      <div className="relative z-10 mt-2 flex min-h-[73px] w-full flex-col items-center">
-        <h3 className="text-sm font-extrabold leading-5 text-white sm:text-base">
+      <div className="relative z-10 mt-2 flex min-h-[40px] w-full flex-col items-center">
+        <h3 className="text-sm font-extrabold leading-5 sm:text-base">
           {badge.name}
         </h3>
-
-        <p
-          className="mt-2 text-[9px] font-bold uppercase tracking-[0.09em]"
-          style={{ color: badge.unlocked ? badge.color : "#8795A8" }}
-        >
-          {badge.unlocked ? "Insignia obtenida" : "Por conseguir"}
-        </p>
       </div>
 
       <div className="relative z-10 mt-3 w-full">
-        <div className="h-2 overflow-hidden rounded-full bg-[#223047]">
+        <div className="h-2 overflow-hidden rounded-full bg-[var(--insignias-progress-track)]">
           <div
             className="badge-progress-fill h-full rounded-full transition-[width] duration-700"
             style={{
               width: `${progress}%`,
-              backgroundColor: badge.color,
+              backgroundColor: "var(--insignias-progress-fill)",
             }}
           />
         </div>
 
         <p
           className="pixel-font mt-3 text-[8px]"
-          style={{ color: badge.color }}
+          style={{ color: "var(--insignias-progress-fill)" }}
         >
           {badge.progress}/{badge.target}
         </p>
@@ -282,10 +263,9 @@ function BadgeDetails({
     };
   }, [onClose]);
 
-  const badgeStyle: BadgeStyle = {
-    "--badge-color": badge.color,
-    borderColor: `${badge.color}55`,
-    boxShadow: `0 0 60px ${badge.color}12, 0 24px 90px #000A`,
+  const badgeStyle: CSSProperties = {
+    borderColor: "var(--insignias-panel-border)",
+    boxShadow: "0 24px 90px rgba(0, 0, 0, 0.45)",
   };
 
   return createPortal(
@@ -300,39 +280,21 @@ function BadgeDetails({
         role="dialog"
         aria-modal="true"
         aria-labelledby="badge-detail-title"
-        className={`badge-detail-panel badge-detail-${badge.id} relative my-auto w-full max-w-5xl overflow-hidden rounded-2xl border text-white sm:rounded-3xl ${
-          badge.id.startsWith("racha")
-            ? "bg-[#080D18]"
-            : "bg-[#081321]"
-        }`}
+        className="badge-detail-panel relative my-auto w-full max-w-5xl overflow-hidden rounded-2xl border sm:rounded-3xl"
         style={badgeStyle}
       >
-        <span aria-hidden="true" className="badge-detail-topline" />
-
         <button
           type="button"
           onClick={onClose}
           aria-label="Cerrar detalles"
-          className="absolute right-3 top-3 z-40 flex h-10 w-10 items-center justify-center rounded-xl border border-white/15 bg-black/60 text-2xl text-white transition hover:rotate-90 hover:border-white/35 hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300"
+          className="absolute right-3 top-3 z-40 flex h-10 w-10 items-center justify-center rounded-xl border border-[var(--insignias-panel-border)] bg-[var(--insignias-page-background)] text-2xl transition hover:rotate-90 hover:opacity-75 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--app-text-muted)]"
         >
           ×
         </button>
 
         <div className="relative z-10 grid items-stretch gap-0 md:grid-cols-[0.92fr_1.08fr]">
-          <div className="badge-detail-art relative flex min-h-[315px] flex-col items-center justify-center overflow-hidden border-b p-5 sm:min-h-[420px] sm:p-8 md:min-h-[580px] md:border-b-0 md:border-r">
-            <span aria-hidden="true" className="badge-art-grid" />
-            <span aria-hidden="true" className="badge-art-lines" />
-            <span aria-hidden="true" className="badge-art-frame" />
-            <span aria-hidden="true" className="badge-art-scan" />
-
-            <p
-              className="relative z-10 text-center text-[8px] uppercase tracking-[0.17em] sm:text-[9px]"
-              style={{ color: badge.color }}
-            >
-              PEAKSCORE · ARCHIVO DE LOGRO
-            </p>
-
-            <div className="relative z-10 mt-8 flex w-full items-center justify-center">
+          <div className="badge-detail-art relative flex min-h-[315px] items-center justify-center overflow-hidden border-b p-5 sm:min-h-[420px] sm:p-8 md:min-h-[580px] md:border-b-0 md:border-r">
+            <div className="relative z-10 flex w-full items-center justify-center">
               <Image
                 src={badge.image}
                 alt={`Insignia ${badge.name}`}
@@ -357,45 +319,9 @@ function BadgeDetails({
               </div>
             )}
 
-            <div
-              className="relative z-10 mt-8 flex items-center gap-3 border-y px-5 py-3"
-              style={{
-                borderColor: `${badge.color}45`,
-                backgroundColor: "#050A14AA",
-              }}
-            >
-              <Image
-                src={badge.activityImage}
-                alt=""
-                aria-hidden="true"
-                width={46}
-                height={46}
-                className="h-10 w-10 shrink-0 object-contain"
-              />
-
-              <div>
-                <p
-                  className="pixel-font text-[8px] uppercase leading-4 tracking-wide"
-                  style={{ color: badge.color }}
-                >
-                  {badge.category}
-                </p>
-
-                <p className="mt-1 text-[10px] text-slate-400">
-                  Colección de PeakScore
-                </p>
-              </div>
-            </div>
           </div>
 
           <div className="max-h-[85vh] overflow-y-auto p-5 sm:p-8 lg:p-9">
-            <p
-              className="text-[8px] uppercase tracking-[0.18em] sm:text-[9px]"
-              style={{ color: badge.color }}
-            >
-              PEAKSCORE / INSIGNIAS
-            </p>
-
             <h2
               id="badge-detail-title"
               className="mt-5 text-2xl font-black leading-tight sm:text-3xl lg:text-4xl"
@@ -403,39 +329,16 @@ function BadgeDetails({
               {badge.name}
             </h2>
 
-            <p
-              className="mt-3 text-xs font-semibold uppercase tracking-wider"
-              style={{ color: badge.color }}
-            >
-              {badge.category}
-            </p>
-
-            <div
-              aria-hidden="true"
-              className="badge-detail-divider mt-5 h-[2px] w-full"
-              style={{
-                background: `linear-gradient(90deg, ${badge.color}, ${badge.color}35, transparent)`,
-              }}
-            />
-
             <p className="mt-6 text-sm leading-7 text-slate-300 sm:text-base sm:leading-8">
               {badge.description}
             </p>
 
             <div
-              className="badge-objective-panel relative mt-7 overflow-hidden rounded-xl border bg-black/20"
-              style={{ borderColor: `${badge.color}35` }}
+              className="badge-objective-panel relative mt-7 overflow-hidden rounded-xl border bg-[var(--insignias-panel)]"
             >
-              <span
-                aria-hidden="true"
-                className="absolute inset-y-0 left-0 w-1"
-                style={{ backgroundColor: badge.color }}
-              />
-
               <div className="p-4 sm:p-5">
                 <p
-                  className="pixel-font text-[8px] uppercase tracking-[0.17em] sm:text-[9px]"
-                  style={{ color: badge.color }}
+                  className="pixel-font text-[8px] uppercase tracking-[0.17em] text-[var(--insignias-muted)] sm:text-[9px]"
                 >
                   TU OBJETIVO
                 </p>
@@ -465,29 +368,25 @@ function BadgeDetails({
 
                 <p
                   className="pixel-font text-[8px]"
-                  style={{ color: badge.color }}
+                  style={{ color: "var(--insignias-progress-fill)" }}
                 >
                   {badge.progress}/{badge.target}
                 </p>
               </div>
 
-              <div className="mt-3 h-2.5 overflow-hidden rounded-full bg-[#223047]">
+              <div className="mt-3 h-2.5 overflow-hidden rounded-full bg-[var(--insignias-progress-track)]">
                 <div
                   className="badge-progress-fill h-full rounded-full transition-[width] duration-700"
                   style={{
                     width: `${progress}%`,
-                    backgroundColor: badge.color,
+                    backgroundColor: "var(--insignias-progress-fill)",
                   }}
                 />
               </div>
 
-              <p className="mt-3 text-[10px] leading-5 text-slate-500">
-                El progreso real se mostrará cuando se conecte la verificación
-                segura del servidor.
-              </p>
             </div>
 
-            <div className="mt-4 flex items-center gap-4 rounded-xl border border-amber-300/20 bg-amber-300/[0.035] p-4 sm:p-5">
+            <div className="mt-4 flex items-center gap-4 rounded-xl border border-[var(--insignias-panel-border)] bg-[var(--insignias-panel)] p-4 sm:p-5">
               <Image
                 src={ASSETS.reward}
                 alt="Recompensa de PeakScore"
@@ -497,7 +396,7 @@ function BadgeDetails({
               />
 
               <div>
-                <p className="pixel-font text-[8px] uppercase tracking-[0.13em] text-amber-200 sm:text-[9px]">
+                <p className="pixel-font text-[8px] uppercase tracking-[0.13em] text-[var(--insignias-muted)] sm:text-[9px]">
                   RECOMPENSA
                 </p>
 
@@ -512,39 +411,16 @@ function BadgeDetails({
               </div>
             </div>
 
-            <div className="mt-5 flex items-start gap-3 rounded-xl border border-white/[0.08] bg-white/[0.025] p-4">
-              <Image
-                src={badge.unlocked ? badge.image : ASSETS.lock}
-                alt=""
-                aria-hidden="true"
-                width={38}
-                height={38}
-                className="h-9 w-9 shrink-0 object-contain"
-              />
-
-              <div>
-                <p className="text-sm font-extrabold text-white">
-                  {badge.unlocked ? "Logro conseguido" : "Desafío pendiente"}
-                </p>
-
-                <p className="mt-1 text-xs leading-5 text-slate-400">
-                  Los intentos abandonados o no válidos no deben contar para
-                  desbloquear este logro.
-                </p>
-              </div>
-            </div>
-
             <button
               type="button"
               onClick={onClose}
-              className="mt-6 w-full rounded-xl border border-white/15 bg-white/[0.035] px-5 py-3.5 text-sm font-extrabold text-white transition hover:border-white/30 hover:bg-white/[0.075] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300"
+              className="mt-6 w-full rounded-xl border border-[var(--insignias-panel-border)] bg-[var(--insignias-panel)] px-5 py-3.5 text-sm font-extrabold text-[var(--insignias-text)] transition hover:opacity-75 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--app-text-muted)]"
             >
               Volver a las insignias
             </button>
           </div>
         </div>
 
-        <span aria-hidden="true" className="badge-detail-bottomline" />
       </section>
     </div>,
     document.body,
@@ -580,7 +456,7 @@ export default function InsigniasPage() {
   }
 
   return (
-    <main className="insignias-page min-h-screen overflow-x-clip px-3 py-5 text-white transition-colors duration-300 sm:px-5 sm:py-6 lg:px-7 lg:py-8">
+    <main className="insignias-page min-h-screen overflow-x-clip px-3 py-5 text-[var(--insignias-text)] transition-colors duration-300 sm:px-5 sm:py-6 lg:px-7 lg:py-8">
       <div className="mx-auto max-w-[1500px] space-y-6">
         {/* ENCABEZADO PROPIO DE INSIGNIAS */}
         <header
@@ -610,10 +486,10 @@ export default function InsigniasPage() {
         </header>
 
         {/* OBTENIDAS */}
-        <section className="insignias-panel rounded-xl border border-emerald-300/15 bg-[#081321]/95 p-4 sm:p-5">
+        <section className="insignias-panel rounded-xl border border-[var(--insignias-panel-border)] p-4 sm:p-5">
           <div className="mb-5 flex items-center justify-between gap-3">
             <h2
-              className="text-[9px] leading-6 text-emerald-300 sm:text-[10px]"
+              className="text-[9px] leading-6 text-[var(--insignias-muted)] sm:text-[10px]"
               style={{ fontFamily: "var(--font-press-start), monospace" }}
             >
               OBTENIDAS
@@ -655,15 +531,14 @@ export default function InsigniasPage() {
         </section>
 
         {/* POR CONSEGUIR */}
-        <section className="insignias-panel rounded-xl border border-white/10 bg-[#08111E]/95 p-4 sm:p-5">
+        <section className="space-y-5">
           <div className="mb-5 flex items-center justify-between gap-3">
             <h2
-              className="text-[9px] leading-6 text-sky-300 sm:text-[10px]"
+              className="text-[9px] leading-6 text-[var(--insignias-muted)] sm:text-[10px]"
               style={{ fontFamily: "var(--font-press-start), monospace" }}
             >
               POR CONSEGUIR
             </h2>
-
           </div>
 
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 2xl:grid-cols-6">
@@ -734,30 +609,7 @@ export default function InsigniasPage() {
 
         .badge-card:hover {
           transform: translateY(-3px);
-          box-shadow:
-            0 14px 35px rgba(0, 0, 0, 0.23),
-            0 0 22px color-mix(in srgb, var(--badge-color) 8%, transparent);
-        }
-
-        .badge-card-corners {
-          position: absolute;
-          inset: 7px;
-          pointer-events: none;
-          opacity: 0.28;
-          background:
-            linear-gradient(var(--badge-color), var(--badge-color)) top left / 17px 1px no-repeat,
-            linear-gradient(var(--badge-color), var(--badge-color)) top left / 1px 17px no-repeat,
-            linear-gradient(var(--badge-color), var(--badge-color)) top right / 17px 1px no-repeat,
-            linear-gradient(var(--badge-color), var(--badge-color)) top right / 1px 17px no-repeat,
-            linear-gradient(var(--badge-color), var(--badge-color)) bottom left / 17px 1px no-repeat,
-            linear-gradient(var(--badge-color), var(--badge-color)) bottom left / 1px 17px no-repeat,
-            linear-gradient(var(--badge-color), var(--badge-color)) bottom right / 17px 1px no-repeat,
-            linear-gradient(var(--badge-color), var(--badge-color)) bottom right / 1px 17px no-repeat;
-          transition: opacity 250ms ease;
-        }
-
-        .badge-card:hover .badge-card-corners {
-          opacity: 0.85;
+          box-shadow: 0 14px 35px rgba(0, 0, 0, 0.18);
         }
 
         .badge-card-shine {
@@ -775,36 +627,8 @@ export default function InsigniasPage() {
           transition: opacity 250ms ease;
         }
 
-        .badge-card-backplate {
-          position: absolute;
-          inset: 12%;
-          pointer-events: none;
-          clip-path: polygon(
-            50% 0%,
-            88% 14%,
-            100% 50%,
-            88% 86%,
-            50% 100%,
-            12% 86%,
-            0% 50%,
-            12% 14%
-          );
-          border: 1px solid color-mix(in srgb, var(--badge-color) 30%, transparent);
-          background: linear-gradient(
-            145deg,
-            color-mix(in srgb, var(--badge-color) 12%, transparent),
-            transparent 74%
-          );
-        }
-
         .badge-image {
           filter: drop-shadow(0 9px 12px rgba(0, 0, 0, 0.32));
-        }
-
-        .badge-image-earned {
-          filter: drop-shadow(
-            0 0 10px color-mix(in srgb, var(--badge-color) 32%, transparent)
-          );
         }
 
         .badge-image-locked {
@@ -826,11 +650,6 @@ export default function InsigniasPage() {
           transform: translateX(3px);
         }
 
-        .badge-progress-fill {
-          box-shadow: 0 0 12px
-            color-mix(in srgb, var(--badge-color) 28%, transparent);
-        }
-
         .rank-lock-corner {
           animation: rank-lock-settle 450ms ease-out both;
         }
@@ -843,190 +662,14 @@ export default function InsigniasPage() {
           animation: badge-panel-enter 320ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
         }
 
-        .badge-detail-topline,
-        .badge-detail-bottomline {
-          position: absolute;
-          left: 0;
-          right: 0;
-          height: 2px;
-          pointer-events: none;
-          background: linear-gradient(
-            90deg,
-            transparent,
-            var(--badge-color),
-            transparent
-          );
-          opacity: 0.9;
-        }
-
-        .badge-detail-topline {
-          top: 0;
-        }
-
-        .badge-detail-bottomline {
-          bottom: 0;
-        }
-
         .badge-detail-art {
           isolation: isolate;
-          background: linear-gradient(
-            145deg,
-            #080e1a,
-            #0b1827 50%,
-            #050a14
-          );
-        }
-
-        .badge-art-grid {
-          position: absolute;
-          inset: 0;
-          z-index: -3;
-          opacity: 0.19;
-          background-image:
-            linear-gradient(rgba(255, 255, 255, 0.055) 1px, transparent 1px),
-            linear-gradient(90deg, rgba(255, 255, 255, 0.055) 1px, transparent 1px);
-          background-size: 22px 22px;
-          mask-image: linear-gradient(180deg, black, transparent 95%);
-        }
-
-        .badge-art-lines {
-          position: absolute;
-          inset: -30%;
-          z-index: -2;
-          pointer-events: none;
-          opacity: 0.5;
-          background: repeating-linear-gradient(
-            135deg,
-            transparent 0 42px,
-            color-mix(in srgb, var(--badge-color) 10%, transparent) 43px 44px,
-            transparent 45px 86px
-          );
-          animation: badge-lines-drift 24s linear infinite;
-        }
-
-        .badge-art-frame {
-          position: absolute;
-          inset: 17px;
-          pointer-events: none;
-          border: 1px solid
-            color-mix(in srgb, var(--badge-color) 20%, transparent);
-          clip-path: polygon(
-            0 0,
-            26% 0,
-            26% 2px,
-            74% 2px,
-            74% 0,
-            100% 0,
-            100% 26%,
-            calc(100% - 2px) 26%,
-            calc(100% - 2px) 74%,
-            100% 74%,
-            100% 100%,
-            74% 100%,
-            74% calc(100% - 2px),
-            26% calc(100% - 2px),
-            26% 100%,
-            0 100%,
-            0 74%,
-            2px 74%,
-            2px 26%,
-            0 26%
-          );
-        }
-
-        .badge-art-scan {
-          position: absolute;
-          inset: 0;
-          z-index: -1;
-          pointer-events: none;
-          opacity: 0.3;
-          background: linear-gradient(
-            180deg,
-            transparent 0%,
-            color-mix(in srgb, var(--badge-color) 13%, transparent) 50%,
-            transparent 100%
-          );
-          background-size: 100% 34%;
-          background-repeat: no-repeat;
-          animation: badge-scan 7s linear infinite;
+          background: var(--insignias-panel);
         }
 
         .badge-detail-emblem {
           filter: drop-shadow(0 16px 18px rgba(0, 0, 0, 0.4));
           animation: badge-emblem-enter 750ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
-        }
-
-        .badge-objective-panel {
-          box-shadow: inset 0 0 25px
-            color-mix(in srgb, var(--badge-color) 4%, transparent);
-        }
-
-        .badge-detail-divider {
-          background-size: 200% 100%;
-          animation: badge-divider-flow 6s linear infinite;
-        }
-
-        .badge-detail-aprendizaje-1 .badge-art-lines {
-          background: repeating-linear-gradient(
-            135deg,
-            transparent 0 46px,
-            rgba(98, 217, 255, 0.16) 47px 48px,
-            transparent 49px 92px
-          );
-          opacity: 0.7;
-        }
-
-        .badge-detail-aprendizaje-2 .badge-art-lines {
-          background: repeating-linear-gradient(
-            45deg,
-            transparent 0 32px,
-            rgba(192, 154, 255, 0.15) 33px 34px,
-            transparent 35px 70px
-          );
-        }
-
-        .badge-detail-aprendizaje-3 .badge-art-lines {
-          background: repeating-linear-gradient(
-            -45deg,
-            transparent 0 38px,
-            rgba(112, 237, 190, 0.16) 39px 40px,
-            transparent 41px 78px
-          );
-        }
-
-        .badge-detail-constante-1 .badge-art-lines {
-          background: repeating-linear-gradient(
-            120deg,
-            transparent 0 26px,
-            rgba(255, 155, 81, 0.16) 27px 28px,
-            transparent 29px 56px
-          );
-          opacity: 0.72;
-        }
-
-        .badge-detail-racha-1 .badge-art-lines,
-        .badge-detail-racha-2 .badge-art-lines,
-        .badge-detail-racha-3 .badge-art-lines {
-          background: repeating-linear-gradient(
-            90deg,
-            transparent 0 34px,
-            color-mix(in srgb, var(--badge-color) 16%, transparent) 35px 36px,
-            transparent 37px 72px
-          );
-        }
-
-        .badge-detail-racha-2 .badge-art-frame {
-          inset: 25px;
-          border-width: 2px;
-          transform: skewY(-2deg);
-        }
-
-        .badge-detail-racha-3 .badge-art-frame {
-          inset: 30px 14px;
-          border-width: 2px;
-          transform: skewY(2deg);
-          box-shadow: inset 0 0 20px
-            color-mix(in srgb, var(--badge-color) 10%, transparent);
         }
 
         @keyframes badge-card-enter {
@@ -1095,33 +738,6 @@ export default function InsigniasPage() {
           }
         }
 
-        @keyframes badge-lines-drift {
-          from {
-            transform: translate3d(-3%, -2%, 0);
-          }
-          to {
-            transform: translate3d(3%, 2%, 0);
-          }
-        }
-
-        @keyframes badge-scan {
-          0% {
-            background-position: 0 -35%;
-          }
-          100% {
-            background-position: 0 135%;
-          }
-        }
-
-        @keyframes badge-divider-flow {
-          from {
-            background-position: 100% 0;
-          }
-          to {
-            background-position: -100% 0;
-          }
-        }
-
         @media (max-width: 639px) {
           .badge-header {
             min-height: 285px;
@@ -1171,13 +787,10 @@ export default function InsigniasPage() {
         @media (prefers-reduced-motion: reduce) {
           .badge-card,
           .badge-card-shine,
-          .badge-art-lines,
-          .badge-art-scan,
           .rank-lock-corner,
           .badge-modal-backdrop,
           .badge-detail-panel,
-          .badge-detail-emblem,
-          .badge-detail-divider {
+          .badge-detail-emblem {
             animation: none !important;
             transition-duration: 0.01ms !important;
           }

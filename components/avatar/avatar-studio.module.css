@@ -1470,3 +1470,6 @@
 }
 .editorPanel .button.primary { background: #2f6bff; color: #fff; }
 .editorPanel .button.danger { background: color-mix(in srgb, #d6453d 14%, var(--navy-card)); color: #d6453d; }
+.swatch { position: relative; }
+.swatch[data-locked] { opacity: 0.55; }
+.swatchLock { position: absolute; right: 2px; bottom: 2px; padding: 1px; border-radius: 4px; background: #000b; color: #fff; }

@@ -25,6 +25,7 @@ import {
   type LpcCredits,
 } from "@/lib/avatar/lpc-catalog";
 import { loadCatalog, loadCredits } from "@/lib/avatar/lpc-renderer";
+import { colorKeyOf, equippedColorKey } from "@/lib/avatar/market.mjs";
 import { formatCoins, generatedCharacter, generatedIndexOf, loadShop, lockedPieces, pieceOfferId, usableItems, type AvatarShop, type ShopCharacter } from "@/lib/avatar/avatar-shop";
 
 const DRAFT_KEY = "peakscore.avatar.draft.v1";
@@ -125,6 +126,7 @@ export default function AvatarStudio() {
   const [outfits, setOutfits] = useState<Outfit[]>([]);
   const [ownedOffers, setOwnedOffers] = useState<string[]>([]);
   const [naming, setNaming] = useState<string | null>(null);
+  const [outfitsRemote, setOutfitsRemote] = useState(false);
 
   // Catálogo + avatar guardado (o borrador local si la base de datos aún no está lista).
   useEffect(() => {
@@ -180,6 +182,13 @@ export default function AvatarStudio() {
           return cfg ? [{ id: String(o.id), name: o.name.slice(0, 40), config: cfg }] : [];
         }));
         setHydrated(true);
+        // Creaciones guardadas en la cuenta (si la base aún no las tiene, quedan las del navegador).
+        fetch("/api/profile/avatar/outfits", { cache: "no-store" })
+          .then((r) => (r.ok ? r.json() : null))
+          .then((body: { outfits?: Outfit[] } | null) => {
+            if (!cancelled && body?.outfits) { setOutfits(body.outfits); setOutfitsRemote(true); }
+          })
+          .catch(() => undefined);
         setSavedConfig(remote);
         // En pantallas angostas la tarima usa un zoom menor para no desbordar.
         if (window.innerWidth < 480) setZoom(2);
@@ -233,13 +242,13 @@ export default function AvatarStudio() {
   const trying = useMemo(() => (shop && catalog ? lockedPieces(config, usable, catalog) : []), [shop, catalog, config, usable]);
 
   /** Compra una pieza suelta desde el editor. */
-  const buyPiece = async (itemId: string) => {
+  const buyPiece = async (itemId: string, colorKey: string | null) => {
     setBuying(itemId);
     try {
       const res = await fetch("/api/shop/avatar/purchase", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ offerId: pieceOfferId(itemId) }),
+        body: JSON.stringify({ offerId: colorKey ? `piece:${itemId}~${colorKey}` : pieceOfferId(itemId) }),
       });
       const body = (await res.json().catch(() => ({}))) as { error?: string; coins?: number; ownedItems?: string[] };
       if (!res.ok) {
@@ -405,18 +414,36 @@ export default function AvatarStudio() {
     setConfig(next);
     setAnimation(next.animation);
   };
-  const saveOutfit = (name: string) => {
-    const outfit: Outfit = { id: `${Date.now()}`, name: name.trim().slice(0, 40) || "Mi personaje", config: { ...config, animation } };
-    const next = [outfit, ...outfits].slice(0, 60);
+  const saveOutfit = async (name: string) => {
+    const look = { ...config, animation };
+    const cleanName = name.trim().slice(0, 40) || "Mi personaje";
+    setNaming(null);
+    if (outfitsRemote) {
+      try {
+        const res = await fetch("/api/profile/avatar/outfits", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name: cleanName, config: look }) });
+        const body = (await res.json().catch(() => ({}))) as { outfit?: Outfit; error?: string };
+        if (!res.ok || !body.outfit) { setNotice(body.error ?? "No se pudo guardar tu creación."); return; }
+        setOutfits((list) => [body.outfit!, ...list]);
+        setNotice(`Guardaste «${cleanName}» en tus creaciones.`);
+      } catch {
+        setNotice("Sin conexión. No se guardó la creación.");
+      }
+      return;
+    }
+    const next = [{ id: `${Date.now()}`, name: cleanName, config: look }, ...outfits].slice(0, 60);
     setOutfits(next);
     writeList(OUTFITS_KEY, next);
-    setNaming(null);
-    setNotice(`Guardaste «${outfit.name}» en tus creaciones.`);
+    setNotice(`Guardaste «${cleanName}» en este navegador.`);
   };
-  const deleteOutfit = (id: string) => {
+  const deleteOutfit = async (id: string) => {
     const next = outfits.filter((o) => o.id !== id);
     setOutfits(next);
-    writeList(OUTFITS_KEY, next);
+    if (outfitsRemote) {
+      const res = await fetch(`/api/profile/avatar/outfits?id=${encodeURIComponent(id)}`, { method: "DELETE" }).catch(() => null);
+      if (!res?.ok) setNotice("No se pudo borrar la creación.");
+    } else {
+      writeList(OUTFITS_KEY, next);
+    }
   };
   const tabs = [
     { id: "recientes", label: "Recientes" },
@@ -564,7 +591,7 @@ export default function AvatarStudio() {
                           <span className={styles.edArt}><AvatarCanvas catalog={catalog} config={outfit.config} animation="idle" direction={2} scale={2} paused label={outfit.name} /></span>
                           <span className={styles.edName}>{outfit.name}</span>
                         </button>
-                        <button type="button" className={styles.edCorner} aria-label={`Borrar ${outfit.name}`} onClick={() => deleteOutfit(outfit.id)}><Trash2 size={14} aria-hidden="true" /></button>
+                        <button type="button" className={styles.edCorner} aria-label={`Borrar ${outfit.name}`} onClick={() => void deleteOutfit(outfit.id)}><Trash2 size={14} aria-hidden="true" /></button>
                       </div>
                     </li>
                   ))}
@@ -658,12 +685,13 @@ export default function AvatarStudio() {
                 onEyes={(eyes) => setConfig((c) => ({ ...c, eyes }))}
                 onRemove={() => removeSlot(selectedSlot)}
                 removable={canRemoveSlot(config, selectedSlot)}
-                owned={usable.has(selectedPiece.id)}
+                colorLocked={(key) => !usable.has(selectedPiece.id) && !usable.has(`${selectedPiece.id}~${key}`)}
+                owned={usable.has(selectedPiece.id) || usable.has(`${selectedPiece.id}~${equippedColorKey(catalog, selectedPiece) ?? ""}`)}
                 price={shop?.piecePrices[selectedPiece.id]}
                 coins={coins}
                 shopReady={shopReady}
                 buying={buying === selectedPiece.id}
-                onBuy={() => void buyPiece(selectedPiece.id)}
+                onBuy={() => void buyPiece(selectedPiece.id, (equippedColorKey(catalog, selectedPiece) as string | null))}
                 inCharacters={shop?.characters.filter((c) => c.items.includes(selectedPiece.id)).map((c) => c.name) ?? []}
               />
             </div>
@@ -673,7 +701,7 @@ export default function AvatarStudio() {
 
       {naming !== null && (
         <div className="fixed inset-0 z-[90] grid place-items-center bg-[#0008] p-4" role="dialog" aria-modal="true" aria-labelledby="new-outfit-title" onClick={() => setNaming(null)}>
-          <form className={styles.editorDialog} onClick={(e) => e.stopPropagation()} onSubmit={(e) => { e.preventDefault(); if (naming.trim()) saveOutfit(naming); }}>
+          <form className={styles.editorDialog} onClick={(e) => e.stopPropagation()} onSubmit={(e) => { e.preventDefault(); if (naming.trim()) void saveOutfit(naming); }}>
             <div className="flex items-start justify-between gap-4">
               <h2 id="new-outfit-title" className="text-lg font-bold">Crear un nuevo personaje</h2>
               <button type="button" aria-label="Cerrar" onClick={() => setNaming(null)}><X size={18} aria-hidden="true" /></button>
@@ -716,6 +744,8 @@ type PieceEditorProps = {
   onEyes: (paletteId: string) => void;
   onRemove: () => void;
   removable: boolean;
+  /** Color (variante o paleta) que todavía no es del estudiante. */
+  colorLocked: (key: string) => boolean;
   owned: boolean;
   price?: number;
   coins: number;
@@ -725,7 +755,7 @@ type PieceEditorProps = {
   inCharacters: string[];
 };
 
-function PaletteGrid({ catalog, options, value, onPick, label }: { catalog: LpcCatalog; options: string[]; value?: string; onPick: (id: string) => void; label: string }) {
+function PaletteGrid({ catalog, options, value, onPick, label, isLocked }: { catalog: LpcCatalog; options: string[]; value?: string; onPick: (id: string) => void; label: string; isLocked?: (paletteId: string) => boolean }) {
   return (
     <div role="group" aria-label={label} className={`${styles.scroll} flex max-h-[148px] flex-wrap gap-[10px] overflow-y-auto p-1`}>
       {options.map((id) => {
@@ -740,11 +770,13 @@ function PaletteGrid({ catalog, options, value, onPick, label }: { catalog: LpcC
             type="button"
             className={styles.swatch}
             aria-pressed={value === id}
-            aria-label={palette.n}
-            title={palette.n}
+            aria-label={isLocked?.(id) ? `${palette.n} (no comprado)` : palette.n}
+            title={isLocked?.(id) ? `${palette.n}: cómpralo en el Mercado` : palette.n}
+            data-locked={isLocked?.(id) || undefined}
             onClick={() => onPick(id)}
           >
             {bands.map((color, i) => <span key={i} style={{ background: color }} />)}
+            {isLocked?.(id) && <Lock className={styles.swatchLock} size={11} aria-hidden="true" />}
           </button>
         );
       })}
@@ -752,13 +784,15 @@ function PaletteGrid({ catalog, options, value, onPick, label }: { catalog: LpcC
   );
 }
 
-function PieceEditor({ catalog, config, slot, item, piece, skinSet, eyeSet, onChange, onSkin, onEyes, onRemove, removable, owned, price, coins, shopReady, buying, onBuy, inCharacters }: PieceEditorProps) {
+function PieceEditor({ catalog, config, slot, item, piece, skinSet, eyeSet, onChange, onSkin, onEyes, onRemove, removable, colorLocked, owned, price, coins, shopReady, buying, onBuy, inCharacters }: PieceEditorProps) {
   // El editor se monta con key={pieza}: al cambiar de pieza se reinicia la confirmación.
   const [confirming, setConfirming] = useState(false);
 
   const ownChannels = (item.ch ?? []).filter((ch) => !ch.g);
   const usesSkin = (item.ch ?? []).some((ch) => ch.g === "skin");
   const usesEyes = (item.ch ?? []).some((ch) => ch.g === "eyes");
+  const currentKey = equippedColorKey(catalog, piece) as string | null;
+  const lockedNow = !owned && currentKey !== null;
   const groupLabel = catalog.categories.flatMap((c) => c.groups).find((g) => g.id === item.g)?.label;
 
   return (
@@ -817,8 +851,9 @@ function PieceEditor({ catalog, config, slot, item, piece, skinSet, eyeSet, onCh
                 aria-pressed={piece.variant === variant.id}
                 onClick={() => onChange({ variant: variant.id })}
               >
-                <span className={styles.slotArt}>
+                <span className={`${styles.slotArt} relative`}>
                   <ItemThumbnail catalog={catalog} config={config} itemId={piece.id} variant={variant.id} size={56} />
+                  {colorLocked(colorKeyOf(variant.id)) && <Lock className={styles.swatchLock} size={12} aria-label="No comprado" />}
                 </span>
                 <span className={styles.slotName}>{variant.n}</span>
               </button>
@@ -827,7 +862,14 @@ function PieceEditor({ catalog, config, slot, item, piece, skinSet, eyeSet, onCh
         </div>
       )}
 
-      {ownChannels.map((channel) => (
+      {lockedNow && (
+        <p className="mt-4 flex flex-wrap items-center gap-3 text-sm">
+          <span>Este color todavía no es tuyo. Puedes probarlo, pero para guardarlo tienes que comprarlo.</span>
+          <Link href={`/mercado?pieza=${encodeURIComponent(piece.id)}${currentKey ? `&color=${encodeURIComponent(currentKey)}` : ""}`} className={styles.smallButton}>Ver en el Mercado</Link>
+        </p>
+      )}
+
+      {ownChannels.map((channel, channelIndex) => (
         <div key={channel.k} className="mt-6">
           <h3 className={`${styles.display} mb-3 text-xs text-[var(--sage)]`}>{channel.l}</h3>
           <PaletteGrid
@@ -836,6 +878,7 @@ function PieceEditor({ catalog, config, slot, item, piece, skinSet, eyeSet, onCh
             options={catalog.paletteSets[channel.o] ?? []}
             value={piece.colors?.[channel.k]}
             onPick={(id) => onChange({ colors: { ...(piece.colors ?? {}), [channel.k]: id } })}
+            isLocked={channelIndex === 0 && !(item.v && item.v.length > 1) ? (paletteId) => colorLocked(colorKeyOf(paletteId)) : undefined}
           />
         </div>
       ))}

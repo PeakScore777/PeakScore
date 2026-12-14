@@ -8,7 +8,7 @@ import { Check, Lock, RotateCcw, Search, Shirt, X } from "lucide-react";
 import AvatarCanvas from "@/components/avatar/AvatarCanvas";
 import ItemThumbnail from "@/components/avatar/ItemThumbnail";
 import styles from "@/components/avatar/avatar-studio.module.css";
-import { ANIMATION_LABELS, type AvatarAnimation, type AvatarConfig, type AvatarDirection, type BodyType, type LpcCatalog } from "@/lib/avatar/lpc-catalog";
+import { ANIMATION_LABELS, addonLabel, type AvatarAnimation, type AvatarConfig, type AvatarDirection, type BodyType, type LpcCatalog } from "@/lib/avatar/lpc-catalog";
 import { loadCatalog } from "@/lib/avatar/lpc-renderer";
 import {
   RARITY_LABELS,
@@ -32,6 +32,15 @@ const TABS = [
   { id: "cuerpo", label: "Cuerpo" },
 ] as const;
 type TabId = (typeof TABS)[number]["id"];
+const PAGE_SIZE = 48;
+const SORTS = [
+  { id: "featured", label: "Destacados primero" },
+  { id: "cheap", label: "Más baratos" },
+  { id: "expensive", label: "Más caros" },
+  { id: "name", label: "Por nombre" },
+] as const;
+type SortId = (typeof SORTS)[number]["id"];
+const RARITY_ORDER: Record<ShopRarity, number> = { common: 0, rare: 1, epic: 2, legendary: 3 };
 
 function RarityTag({ rarity }: { rarity: ShopRarity }) {
   return (
@@ -61,6 +70,11 @@ export default function AvatarShopPage() {
   const [tab, setTab] = useState<TabId>("personajes");
   const [groupId, setGroupId] = useState<string | null>(null);
   const [query, setQuery] = useState("");
+  const [family, setFamily] = useState("all");
+  const [race, setRace] = useState("all");
+  const [sort, setSort] = useState<SortId>("featured");
+  const [visible, setVisible] = useState(PAGE_SIZE);
+  const [hovered, setHovered] = useState<string | null>(null);
   const [openCharacter, setOpenCharacter] = useState<ShopCharacter | null>(null);
   const [confirming, setConfirming] = useState<string | null>(null);
   const [buying, setBuying] = useState<string | null>(null);
@@ -117,6 +131,19 @@ export default function AvatarShopPage() {
       ? catalog.categories.flatMap((c) => c.groups.flatMap((g) => g.items))
       : activeGroup?.items ?? [];
   const pieces = pieceSource.filter((id) => shop?.piecePrices[id] !== undefined && (!term || catalog?.items[id].n.toLocaleLowerCase("es").includes(term)));
+
+  const characterFamilies = [...new Set((shop?.characters ?? []).map((c) => c.family))].sort((a, b) => a.localeCompare(b, "es"));
+  const characterRaces = [...new Set((shop?.characters ?? []).map((c) => c.race))].sort((a, b) => a.localeCompare(b, "es"));
+  const characters = (shop?.characters ?? [])
+    .filter((c) => (family === "all" || c.family === family) && (race === "all" || c.race === race))
+    .filter((c) => !term || `${c.name} ${c.family} ${c.race} ${c.tagline}`.toLocaleLowerCase("es").includes(term))
+    .sort((a, b) => {
+      if (sort === "cheap") return a.price - b.price;
+      if (sort === "expensive") return b.price - a.price;
+      if (sort === "name") return a.name.localeCompare(b.name, "es");
+      return Number(Boolean(b.featured)) - Number(Boolean(a.featured)) || RARITY_ORDER[b.rarity] - RARITY_ORDER[a.rarity] || 0;
+    });
+  const resetPaging = () => setVisible(PAGE_SIZE);
 
   const purchase = async (offerId: string, label: string) => {
     setBuying(offerId);
@@ -207,23 +234,23 @@ export default function AvatarShopPage() {
               key={t.id}
               role="tab"
               type="button"
-              aria-selected={!query && tab === t.id}
+              aria-selected={tab === t.id}
               className={styles.tab}
-              onClick={() => { setTab(t.id); setGroupId(null); setQuery(""); }}
+              onClick={() => { setTab(t.id); setGroupId(null); setQuery(""); resetPaging(); }}
             >
               {t.label}
             </button>
           ))}
         </div>
-        {tab !== "personajes" && (
+        {(
           <label className="relative flex min-w-[220px] flex-1 items-center sm:max-w-[280px]">
-            <span className="sr-only">Buscar piezas</span>
+            <span className="sr-only">{tab === "personajes" ? "Buscar personajes" : "Buscar piezas"}</span>
             <Search size={16} className="pointer-events-none absolute left-3 text-[var(--sage)]" aria-hidden="true" />
             <input
               type="search"
               value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              placeholder="Buscar: alas, katana, corona…"
+              onChange={(e) => { setQuery(e.target.value); resetPaging(); }}
+              placeholder={tab === "personajes" ? "Buscar: pirata, orco, carmesí…" : "Buscar: alas, katana, corona…"}
               className="h-10 w-full bg-[var(--pine-deep)] pl-9 pr-3 text-[15px] text-[var(--parchment)] shadow-[inset_0_0_0_2px_#2a4d41] placeholder:text-[#7f8f78] focus:shadow-[inset_0_0_0_2px_#f6c453] focus:outline-none"
             />
           </label>
@@ -232,13 +259,47 @@ export default function AvatarShopPage() {
 
       <section className={`${styles.frame} mx-auto mt-[3px] max-w-[1320px] p-4 sm:p-6`}>
         {tab === "personajes" ? (
+          <>
+          <div className="mb-5 flex flex-wrap items-center gap-3">
+            <label className="flex items-center gap-2 text-sm text-[var(--sage)]">
+              Estilo
+              <select className={styles.filterSelect} value={family} onChange={(e) => { setFamily(e.target.value); resetPaging(); }}>
+                <option value="all">Todos</option>
+                {characterFamilies.map((f) => <option key={f} value={f}>{f}</option>)}
+              </select>
+            </label>
+            <label className="flex items-center gap-2 text-sm text-[var(--sage)]">
+              Raza
+              <select className={styles.filterSelect} value={race} onChange={(e) => { setRace(e.target.value); resetPaging(); }}>
+                <option value="all">Todas</option>
+                {characterRaces.map((r) => <option key={r} value={r}>{r}</option>)}
+              </select>
+            </label>
+            <label className="flex items-center gap-2 text-sm text-[var(--sage)]">
+              Orden
+              <select className={styles.filterSelect} value={sort} onChange={(e) => { setSort(e.target.value as SortId); resetPaging(); }}>
+                {SORTS.map((o) => <option key={o.id} value={o.id}>{o.label}</option>)}
+              </select>
+            </label>
+            <p className="ml-auto text-sm text-[var(--sage)]" aria-live="polite">
+              {characters.length === shop.characters.length ? `${formatCoins(characters.length)} personajes` : `${formatCoins(characters.length)} de ${formatCoins(shop.characters.length)} personajes`}
+            </p>
+          </div>
+          {characters.length === 0 && (
+            <p className="py-10 text-center text-[var(--sage)]">Ningún personaje coincide. Quita un filtro o prueba otra palabra.</p>
+          )}
           <ul className="grid grid-cols-[repeat(auto-fill,minmax(232px,1fr))] gap-6">
-            {shop.characters.map((character) => {
+            {characters.slice(0, visible).map((character) => {
               const owned = ownedOffers.has(character.id);
               const ownedCount = character.items.filter((id) => ownedItems.has(id)).length;
               return (
                 <li key={character.id}>
-                  <article className={styles.card} data-owned={owned}>
+                  <article
+                    className={styles.card}
+                    data-owned={owned}
+                    onPointerEnter={() => setHovered(character.id)}
+                    onPointerLeave={() => setHovered((h) => (h === character.id ? null : h))}
+                  >
                     <button
                       type="button"
                       className={styles.cardStage}
@@ -247,13 +308,14 @@ export default function AvatarShopPage() {
                     >
                       <span className={styles.floor} aria-hidden="true" />
                       <span className="relative z-[1]">
-                        <AvatarCanvas catalog={catalog} config={character.preview} animation="idle" direction={2} scale={2} label={character.name} />
+                        <AvatarCanvas catalog={catalog} config={character.preview} animation={hovered === character.id ? "walk" : "idle"} paused={hovered !== character.id} direction={2} scale={2} label={character.name} />
                       </span>
                     </button>
                     <div className="flex flex-1 flex-col gap-2 p-4">
                       <div className="flex flex-wrap items-center gap-2">
                         <RarityTag rarity={character.rarity} />
                         {character.season && <span className={styles.season}>{character.season}</span>}
+                        <span className="text-xs text-[var(--sage)]">{character.race === "Humanos" ? character.family : `${character.family}, ${character.race.toLocaleLowerCase("es")}`}</span>
                       </div>
                       <h2 className={`${styles.display} text-[15px] leading-snug`}>{character.name}</h2>
                       <p className="text-sm leading-snug text-[var(--sage)]">{character.tagline}</p>
@@ -279,6 +341,14 @@ export default function AvatarShopPage() {
               );
             })}
           </ul>
+          {visible < characters.length && (
+            <div className="mt-8 flex justify-center">
+              <button type="button" className={styles.button} onClick={() => setVisible((v) => v + PAGE_SIZE)}>
+                Ver {Math.min(PAGE_SIZE, characters.length - visible)} más
+              </button>
+            </div>
+          )}
+          </>
         ) : (
           <>
             {!query && category && (
@@ -310,6 +380,7 @@ export default function AvatarShopPage() {
                           <ItemThumbnail catalog={catalog} config={context} itemId={id} />
                         </span>
                         <span className={styles.slotName}>{item.n}</span>
+                        {item.nd && <span className={styles.addon}>{addonLabel(item)}</span>}
                         <RarityTag rarity={pieceRarity(price)} />
                         {owned ? (
                           <span className={styles.owned}><Check size={12} aria-hidden="true" /> Tuya</span>
@@ -425,6 +496,7 @@ function CharacterDialog({ catalog, character, owned, ownedItems, coins, canBuy,
                     <ItemThumbnail catalog={catalog} config={character.preview} itemId={id} variant={Object.values(character.preview.pieces).find((p) => p.id === id)?.variant} colors={Object.values(character.preview.pieces).find((p) => p.id === id)?.colors} size={56} />
                   </span>
                   <span className={styles.slotName}>{catalog.items[id]?.n ?? id}</span>
+                  {catalog.items[id]?.nd && <span className={styles.addon}>Complemento</span>}
                   {ownedItems.has(id) && <span className={styles.owned}><Check size={11} aria-hidden="true" /> Tuya</span>}
                 </div>
               </li>

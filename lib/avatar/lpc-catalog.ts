@@ -76,6 +76,8 @@ export type CatalogItem = {
   rq?: string[];
   rp?: Record<string, Record<string, string>>;
   on?: string;
+  /** Complemento: ranura que debe estar ocupada (p. ej. un ribete necesita "shield"). */
+  nd?: string;
 };
 
 export type LpcCatalog = {
@@ -153,11 +155,48 @@ export function equippedTags(catalog: LpcCatalog, config: AvatarConfig) {
   return tags;
 }
 
+/**
+ * Lo que le falta a una pieza para poder ponerse: etiquetas (p. ej. "human") o,
+ * en los complementos, la pieza base ("slot:shield").
+ */
 export function missingRequirements(catalog: LpcCatalog, config: AvatarConfig, itemId: string) {
   const item = catalog.items[itemId];
-  if (!item?.rq) return [];
-  const tags = equippedTags(catalog, config);
-  return item.rq.filter((tag) => !tags.has(tag));
+  if (!item) return [];
+  const missing: string[] = [];
+  if (item.nd && !config.pieces[item.nd]) missing.push(`slot:${item.nd}`);
+  if (item.rq) {
+    const tags = equippedTags(catalog, config);
+    for (const tag of item.rq) if (!tags.has(tag)) missing.push(tag);
+  }
+  return missing;
+}
+
+/** Nombre de la pieza base que necesita un complemento. */
+export const BASE_SLOT_LABELS: Record<string, string> = {
+  wings: "unas alas", shoes: "un calzado", hair: "un peinado", ears: "unas orejas", expression: "una expresión",
+  facial_left: "el monóculo izquierdo", facial_right: "el monóculo derecho", bandana: "una bandana", hairtie: "un lazo",
+  headcover: "una diadema", hat: "un sombrero o casco", legs: "un pantalón o falda", sash: "un fajín", belt: "un cinturón",
+  backpack: "una mochila", cape: "una capa", dress: "un vestido", dress_sleeves: "unas mangas de kimono",
+  jacket: "un abrigo", clothes: "una camisa", shield: "un escudo", weapon: "un báculo",
+};
+
+const TAG_LABELS: Record<string, string> = {
+  human: "una cabeza humana",
+  heater: "un escudo heráldico",
+  monocle_left: "el monóculo izquierdo",
+  monocle_right: "el monóculo derecho",
+  santa_hat: "el gorro navideño",
+  basket: "un canasto",
+};
+
+/** "Va sobre un escudo": para piezas que se colocan encima de otra (ribetes, mangas, bolsillos…). */
+export function addonLabel(item: CatalogItem) {
+  return item.nd ? `Va sobre ${BASE_SLOT_LABELS[item.nd] ?? "otra pieza"}` : null;
+}
+
+export function requirementLabel(requirement: string) {
+  if (requirement.startsWith("slot:")) return BASE_SLOT_LABELS[requirement.slice(5)] ?? "otra pieza";
+  return TAG_LABELS[requirement] ?? requirement;
 }
 
 /** Nombre original de las piezas a las que otras hacen referencia (p. ej. la cabeza). */

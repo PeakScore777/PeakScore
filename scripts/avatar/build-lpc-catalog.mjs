@@ -94,7 +94,7 @@ const CATEGORIES = [
     id: "equipo",
     label: "Equipo",
     groups: [
-      { id: "blasones", label: "Blasones", match: (d) => d.dir.startsWith("weapons/shields") && (d.type === "shield_pattern" || d.type === "shield_paint") },
+      { id: "blasones", label: "Ribetes y blasones", match: (d) => d.dir.startsWith("weapons/shields") && ["shield_pattern", "shield_paint", "shield_trim"].includes(d.type) },
       { id: "escudos", label: "Escudos", match: (d) => d.dir.startsWith("weapons/shields") },
       { id: "espadas", label: "Espadas", match: (d) => d.dir.startsWith("weapons/sword") },
       { id: "contundentes", label: "Mazas y hachas", match: (d) => d.dir.startsWith("weapons/blunt") },
@@ -105,6 +105,23 @@ const CATEGORIES = [
     ],
   },
 ];
+
+/**
+ * Complementos: piezas que van encima de otra (ribetes, cuellos, mangas,
+ * viseras, plumas...). type_name del complemento -> ranura que necesita.
+ */
+const ADDON_NEEDS = {
+  wings_dots: "wings", wings_edge: "wings", shoes_toe: "shoes",
+  hairextl: "hair", hairextr: "hair", ponytail: "hair", updo: "hair",
+  ears_inner: "ears", expression_crying: "expression",
+  facial_left_trim: "facial_left", facial_right_trim: "facial_right",
+  bandana_overlay: "bandana", hairtie_rune: "hairtie", headcover_rune: "headcover",
+  hat_trim: "hat", hat_accessory: "hat", hat_overlay: "hat", hat_buckle: "hat", accessory: "hat", visor: "hat",
+  apron: "legs", sash_tie: "sash", buckles: "belt", cargo: "backpack", backpack_straps: "backpack",
+  cape_trim: "cape", dress_sleeves: "dress", dress_sleeves_trim: "dress_sleeves", dress_trim: "dress",
+  jacket_trim: "jacket", jacket_collar: "jacket", jacket_pockets: "jacket", sleeves: "clothes",
+  shield_trim: "shield", shield_pattern: "shield", shield_paint: "shield", weapon_magic_crystal: "weapon",
+};
 
 /** Carpetas que no se publican en el catálogo de estudiantes. */
 const EXCLUDED_DIRS = ["body/wounds"];
@@ -259,6 +276,39 @@ const WORDS = {
 
 /** Nombres por id cuando el nombre original se repite entre piezas distintas. */
 const ID_NAMES = {
+  // Complementos: el nombre dice qué son y sobre qué van.
+  torso_jacket_pockets: "Bolsillos para chaqueta", torso_jacket_frock_buttons: "Botones para levita", torso_jacket_frock_collar: "Cuello para levita",
+  torso_jacket_frock_lace: "Encaje para levita", torso_jacket_frock_lapel: "Solapas para levita",
+  dress_kimono_longsleeve: "Mangas largas de kimono", dress_kimono_oversize: "Mangas amplias de kimono",
+  dress_kimono_longsleeve_trim: "Ribete de mangas largas de kimono", dress_kimono_oversize_trim: "Ribete de mangas amplias de kimono",
+  dress_kimono_trim: "Ribete de kimono", dress_kimono_split_trim: "Ribete de kimono abierto",
+  torso_clothes_longsleeves: "Mangas largas para camisa", torso_clothes_longsleeves2: "Mangas largas para camisa II",
+  torso_clothes_longsleeves_cuffed: "Mangas con puños para camisa", torso_clothes_shortsleeves: "Mangas cortas para camisa",
+  torso_clothes_shortsleeves2: "Mangas cortas para camisa II",
+  hat_cap_cavalier_feather: "Pluma para sombrero de mosquetero", hat_cap_leather_feather: "Pluma para gorra de cuero", hat_cap_bonnie_feather: "Pluma para boina",
+  hat_cap_bonnie_trim: "Ribete para boina", hat_holiday_elf: "Adorno de gorro de elfo", hat_holiday_santa: "Adorno de gorro de Papá Noel",
+  hat_tricorne_thatch: "Paja para tricornio", hat_tricorne_stitched: "Costuras para tricornio",
+  hat_tricorne_captain_skull: "Calavera para tricornio", hat_tricorne_captain_trim: "Ribete de tricornio de capitán", hat_tricorne_lieutenant_trim: "Ribete de tricornio de teniente",
+  hat_bicorne_athwart_admiral_cockade: "Escarapela para bicornio", hat_bicorne_athwart_admiral_trim: "Ribete de bicornio de almirante",
+  hat_bicorne_athwart_basic_skull: "Calavera para bicornio", hat_bicorne_athwart_captain_skull: "Calavera para bicornio de capitán",
+  hat_bicorne_athwart_commodore_trim: "Ribete de bicornio de comodoro", hat_bicorne_foreaft_commodore_trim: "Ribete de bicornio longitudinal",
+  hat_magic_celestial_trim: "Adorno de sombrero celeste", hat_magic_celestial_moon_trim: "Adorno lunar de sombrero celeste",
+  hat_magic_wizard_belt: "Cinta para sombrero de mago", hat_magic_wizard_buckle: "Hebilla para sombrero de mago",
+  hat_accessory_wings: "Alas para casco", hat_accessory_horns_short: "Cuernos cortos para casco", hat_accessory_horns_upward: "Cuernos hacia arriba para casco",
+  hat_accessory_horns_downward: "Cuernos hacia abajo para casco", hat_accessory_crest: "Cresta para casco", hat_accessory_plumage: "Penacho para casco",
+  hat_visor_round: "Visera redonda", hat_visor_round_raised: "Visera redonda levantada",
+  hat_headband_hairtie_rune: "Runa para lazo", hat_headband_thick_rune: "Runa para diadema",
+  head_ears_avyon_skin: "Piel de orejas de pluma", head_ears_lykon_skin: "Piel de orejas de lobo", head_ears_zabos_skin: "Piel de orejas de gato",
+  facial_monocle_left_frame: "Montura de monóculo izquierdo", facial_monocle_right_frame: "Montura de monóculo derecho",
+  hairext_braidl: "Trenza izquierda", hairext_braidr: "Trenza derecha", hairext_xlong_braidl: "Trenza izquierda muy larga", hairext_xlong_braidr: "Trenza derecha muy larga",
+  hairext_long_straightl: "Mechón izquierdo largo liso", hairext_long_straightr: "Mechón derecho largo liso",
+  hairext_long_wavyl: "Mechón izquierdo largo ondulado", hairext_long_wavyr: "Mechón derecho largo ondulado",
+  hairext_xlong_bangl: "Mechón izquierdo muy largo", hairext_xlong_bangr: "Mechón derecho muy largo",
+  hairext_xlong_curlyl: "Mechón izquierdo rizado", hairext_xlong_curlyr: "Mechón derecho rizado",
+  hairext_xlong_wavyl: "Mechón izquierdo muy largo ondulado", hairext_xlong_wavyr: "Mechón derecho muy largo ondulado",
+  wings_monarch_dots: "Puntos para alas de mariposa", wings_monarch_edge: "Borde para alas de mariposa",
+  backpack_straps: "Correas de mochila", belt_obi_knot_left: "Nudo de obi izquierdo", belt_obi_knot_right: "Nudo de obi derecho",
+  weapon_magic_crystal: "Cristal para báculo", buckles: "Hebillas para cinturón",
   arms_armour: "Armadura de brazos", legs_armour: "Armadura de piernas", feet_armour: "Botas de armadura",
   torso_armour_plate: "Peto de placas", torso_armour_leather: "Peto de cuero", torso_armour_legion: "Peto de legión",
   shoulders_legion: "Hombreras de legión", hat_helmet_legion: "Casco de legión", hat_accessory_plumage_legion: "Penacho de legión",
@@ -534,6 +584,7 @@ for (const file of walk(DEFS)) {
     ...(channels ? { ch: channels } : {}),
     ...(def.tags ? { tg: def.tags } : {}),
     ...(required ? { rq: required } : {}),
+    ...(ADDON_NEEDS[def.type_name] ? { nd: ADDON_NEEDS[def.type_name] } : {}),
     ...(def.replace_in_path ? { rp: def.replace_in_path } : {}),
     ...(def.priority ? { pr: def.priority } : {}),
   };

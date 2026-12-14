@@ -13,6 +13,7 @@ import {
   DEFAULT_AVATAR,
   REQUIRED_SLOTS,
   missingRequirements,
+  requirementLabel,
   sanitizeAvatarConfig,
   type AvatarAnimation,
   type AvatarConfig,
@@ -28,12 +29,6 @@ import { formatCoins, loadShop, lockedPieces, pieceOfferId, usableItems, type Av
 
 const DRAFT_KEY = "peakscore.avatar.draft.v1";
 const DIRECTION_LABELS = ["De espaldas", "Mirando a la izquierda", "De frente", "Mirando a la derecha"];
-const TAG_LABELS: Record<string, string> = {
-  human: "una cabeza humana",
-  monocle_left: "el monóculo izquierdo",
-  monocle_right: "el monóculo derecho",
-  heater: "un escudo heráldico",
-};
 
 type SaveState =
   | { kind: "idle" }
@@ -216,7 +211,7 @@ export default function AvatarStudio() {
     const item = catalog.items[itemId];
     const missing = missingRequirements(catalog, config, itemId);
     if (missing.length > 0) {
-      setNotice(`Esta pieza necesita ${missing.map((t) => TAG_LABELS[t] ?? t).join(" y ")}.`);
+      setNotice(`Esta pieza se pone sobre ${missing.map(requirementLabel).join(" y ")}.`);
       return;
     }
     setConfig((current) => {
@@ -587,13 +582,14 @@ export default function AvatarStudio() {
                         data-locked={locked}
                         data-owned={owned}
                         aria-pressed={equipped}
-                        title={locked ? `Necesita ${item.rq?.map((t) => TAG_LABELS[t] ?? t).join(" y ")}` : owned ? item.n : `${item.n}: ${formatCoins(price ?? 0)} PeakCoins (puedes probártela)`}
+                        title={locked ? `Se pone sobre ${missingRequirements(catalog, config, id).map(requirementLabel).join(" y ")}` : owned ? item.n : `${item.n}: ${formatCoins(price ?? 0)} PeakCoins (puedes probártela)`}
                         onClick={() => (equipped ? setSelectedSlot(item.t) : equip(id))}
                       >
                         <span className={styles.slotArt}>
                           <ItemThumbnail catalog={catalog} config={config} itemId={id} variant={piece?.variant} colors={piece?.colors} />
                         </span>
                         <span className={styles.slotName}>{item.n}</span>
+                        {item.nd && <span className={styles.addon}>Complemento</span>}
                         {!owned && price !== undefined && (
                           <span className={styles.price}>
                             <Lock size={11} aria-hidden="true" />

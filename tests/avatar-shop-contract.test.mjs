@@ -67,3 +67,26 @@ test("companion bonuses are gone from simulation rewards", () => {
   assert.match(retireSql, /'purchase_avatar_offer'/);
   assert.match(retireSql, /alter table public\.profiles drop column if exists selected_character/);
 });
+
+test("the shop has around a thousand distinct, wearable characters", () => {
+  assert.ok(shop.characters.length >= 1000, `${shop.characters.length} personajes`);
+  assert.equal(new Set(shop.characters.map((c) => c.id)).size, shop.characters.length);
+  assert.equal(new Set(shop.characters.map((c) => c.name)).size, shop.characters.length);
+  for (const character of shop.characters) {
+    assert.match(character.id, /^char:[a-z0-9_-]{1,80}$/);
+    assert.ok(character.family && character.race, character.id);
+    const slots = new Set(Object.keys(character.preview.pieces));
+    for (const piece of Object.values(character.preview.pieces)) {
+      const item = catalog.items[piece.id];
+      assert.ok(item.b.includes(character.preview.bodyType), `${character.id}: ${piece.id} sin ${character.preview.bodyType}`);
+      if (item.nd) assert.ok(slots.has(item.nd), `${character.id}: ${piece.id} necesita ${item.nd}`);
+    }
+  }
+});
+
+test("add-ons (sleeves, trims, feathers) cost less than the piece they go on", () => {
+  const addOns = Object.keys(shop.piecePrices).filter((id) => catalog.items[id].nd);
+  assert.ok(addOns.length > 100);
+  for (const id of addOns) assert.ok(shop.piecePrices[id] <= 60 || catalog.items[id].g === "alas", `${id} cuesta ${shop.piecePrices[id]}`);
+  assert.equal(catalog.items.shield_two_engrailed_trim.g, "blasones");
+});

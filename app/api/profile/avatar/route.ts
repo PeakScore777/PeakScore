@@ -5,13 +5,13 @@ import { sanitizeAvatarConfig, type LpcCatalog } from "@/lib/avatar/lpc-catalog"
 import { lockedPieces, usableItems, type AvatarShop } from "@/lib/avatar/avatar-shop";
 import { isNotMigrated, readAvatarOwnership } from "@/lib/avatar/avatar-ownership";
 import catalogJson from "@/public/avatar-assets/lpc/catalog.json";
-import shopJson from "@/public/avatar-assets/lpc/shop.json";
+import freeItems from "@/lib/avatar/free-items.json";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 const catalog = catalogJson as unknown as LpcCatalog;
-const shop = shopJson as unknown as AvatarShop;
+const shop: Pick<AvatarShop, "free"> = freeItems;
 const NO_STORE = { "Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff" };
 
 function fail(message: string, status: number, extra?: Record<string, unknown>) {

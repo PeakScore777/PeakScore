@@ -14,6 +14,12 @@ export type ShopCharacter = {
   name: string;
   tagline: string;
   season?: string;
+  /** Hecho a mano: aparece primero en la tienda. */
+  featured?: boolean;
+  /** Oficio o estilo: Guerreros, Magia, Aventureros… */
+  family: string;
+  /** Raza: Humanos, Orcos, No muertos… */
+  race: string;
   price: number;
   fullPrice: number;
   rarity: ShopRarity;
@@ -44,7 +50,7 @@ export function pieceRarity(price: number): ShopRarity {
 }
 
 /** Piezas que el estudiante puede usar: las gratuitas más las desbloqueadas. */
-export function usableItems(shop: AvatarShop, ownedItems: Iterable<string>) {
+export function usableItems(shop: Pick<AvatarShop, "free">, ownedItems: Iterable<string>) {
   return new Set<string>([...shop.free, ...ownedItems]);
 }
 

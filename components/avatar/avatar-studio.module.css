@@ -423,3 +423,30 @@
   outline: 3px solid var(--lantern);
   outline-offset: -3px;
 }
+
+/* Piezas que van encima de otra: ribetes, mangas, bolsillos, plumas… */
+.addon {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 6px;
+  font-size: 11px;
+  line-height: 1.4;
+  color: var(--parchment);
+  box-shadow: inset 0 0 0 1px #5f7f57;
+  background: #1d3a30;
+}
+
+.filterSelect {
+  height: 40px;
+  padding: 0 10px;
+  font-size: 14px;
+  color: var(--parchment);
+  background: var(--pine-deep);
+  box-shadow: inset 0 0 0 2px #2a4d41;
+  border-radius: 0;
+}
+
+.filterSelect:focus-visible {
+  outline: none;
+  box-shadow: inset 0 0 0 2px #f6c453;
+}

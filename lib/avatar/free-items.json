@@ -1,0 +1,20 @@
+{
+  "free": [
+    "body",
+    "shadow",
+    "heads_human_male",
+    "heads_human_female",
+    "heads_human_male_small",
+    "heads_human_female_small",
+    "heads_human_child",
+    "face_neutral",
+    "hair_unkempt",
+    "hair_long_messy",
+    "torso_clothes_shortsleeve",
+    "legs_shorts",
+    "belt_loose",
+    "torso_clothes_child_shirt",
+    "legs_childpants",
+    "legs_pregnantpants"
+  ]
+}

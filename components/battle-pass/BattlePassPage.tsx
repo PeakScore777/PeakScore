@@ -82,7 +82,7 @@ function Coin({ size }: { size: number }) {
 function TileArt({ catalog, reward, base }: { catalog: LpcCatalog | null; reward: Reward; base: AvatarConfig | null }) {
   if (reward.kind === "coins") {
     return (
-      <span className="flex flex-col items-center gap-1">
+      <span className={styles.tileArt}>
         <Coin size={44} />
         <span className={styles.coinCount}>x{formatCoins(reward.amount ?? 0)}</span>
       </span>
@@ -92,10 +92,24 @@ function TileArt({ catalog, reward, base }: { catalog: LpcCatalog | null; reward
   if (reward.piece && catalog.items[reward.piece.id]) {
     const item = catalog.items[reward.piece.id];
     const bodyType = item.b.includes(base.bodyType) ? base.bodyType : item.b.includes("male") ? "male" : item.b[0];
-    return <ItemThumbnail catalog={catalog} config={{ ...base, bodyType }} itemId={reward.piece.id} variant={reward.piece.variant} colors={reward.piece.colors} size={84} />;
+    return (
+      <>
+        <span className={styles.tileArt}>
+          <ItemThumbnail catalog={catalog} config={{ ...base, bodyType }} itemId={reward.piece.id} variant={reward.piece.variant} colors={reward.piece.colors} size={72} />
+        </span>
+        {/* Así se ve puesto: el mismo personaje con la pieza encima. */}
+        <span className={styles.tileWorn}>
+          <AvatarCanvas catalog={catalog} config={stageConfig(catalog, reward, base)} animation="idle" direction={2} scale={1} paused label={`${reward.name}, puesto`} />
+        </span>
+      </>
+    );
   }
   const config = reward.preview ? sanitizeAvatarConfig(catalog, reward.preview) : null;
-  return config ? <AvatarCanvas catalog={catalog} config={config} animation="idle" direction={2} scale={2} paused label={reward.name} /> : null;
+  return config ? (
+    <span className={styles.tileArt}>
+      <AvatarCanvas catalog={catalog} config={config} animation="idle" direction={2} scale={2} paused label={reward.name} />
+    </span>
+  ) : null;
 }
 
 export default function BattlePassPage() {

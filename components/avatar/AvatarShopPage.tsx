@@ -433,14 +433,12 @@ type DetailShared = {
   onOpen: (selection: Selection) => void;
 };
 
-function Stage({ catalog, config, label, children }: { catalog: LpcCatalog; config: AvatarConfig; label: string; children?: ReactNode }) {
+function Stage({ catalog, config, label, rarity, children }: { catalog: LpcCatalog; config: AvatarConfig; label: string; rarity: ShopRarity; children?: ReactNode }) {
   const [animation, setAnimation] = useState<AvatarAnimation>("idle");
   const [direction, setDirection] = useState<AvatarDirection>(2);
   return (
-    <div className={styles.detailStage}>
-      <span className={styles.stars} aria-hidden="true" />
-      <span className={styles.floor} aria-hidden="true" />
-      <div className="relative z-[1] mb-[8%]">
+    <div className={styles.detailStage} data-rarity={rarity}>
+      <div className="relative z-[1] mb-[6%]">
         <AvatarCanvas catalog={catalog} config={config} animation={animation} direction={direction} scale={4} label={label} />
       </div>
       <div className="absolute bottom-4 left-4 z-[2] flex flex-wrap gap-2">
@@ -495,7 +493,7 @@ function PieceDetail({ catalog, shop, itemId, baseAvatar, owned, ownedItems, coi
     <article>
       <BackLink onOpen={onOpen} />
       <div className="mt-4 grid gap-8 lg:grid-cols-[minmax(0,560px)_1fr]">
-        <Stage catalog={catalog} config={trying ? worn : baseAvatar} label={item.n}>
+        <Stage catalog={catalog} config={trying ? worn : baseAvatar} label={item.n} rarity={pieceRarity(price)}>
           <button type="button" className={styles.stageButton} data-strong="true" onClick={() => setTrying((t) => !t)}>
             {trying ? "Quitar" : "Probar"}
           </button>
@@ -534,7 +532,7 @@ function CharacterDetail({ catalog, shop, character, baseAvatar, owned, ownedOff
     <article>
       <BackLink onOpen={onOpen} />
       <div className="mt-4 grid gap-8 lg:grid-cols-[minmax(0,560px)_1fr]">
-        <Stage catalog={catalog} config={trying ? character.preview : baseAvatar} label={character.name}>
+        <Stage catalog={catalog} config={trying ? character.preview : baseAvatar} label={character.name} rarity={character.rarity}>
           <button type="button" className={styles.stageButton} data-strong="true" onClick={() => setTrying((t) => !t)}>
             {trying ? "Quitar" : "Probar"}
           </button>

@@ -829,3 +829,16 @@
   .detailList { grid-template-columns: 1fr; gap: 6px; }
   .detailList dd { margin-bottom: 10px; }
 }
+
+/* Barras de desplazamiento grises en la tienda */
+.shop .scroll { scrollbar-color: #5b6478 transparent; }
+.shop .scroll::-webkit-scrollbar { height: 8px; width: 8px; }
+.shop .scroll::-webkit-scrollbar-thumb { background: #5b6478; border-radius: 999px; }
+.shop .scroll::-webkit-scrollbar-thumb:hover { background: #7a8399; }
+.shop .scroll::-webkit-scrollbar-track { background: transparent; }
+
+/* La ficha usa el mismo fondo que el mosaico del catálogo */
+.detailStage { align-items: center; background: radial-gradient(circle at 50% 60%, #1f2b4d, #151d36 70%); }
+.detailStage[data-rarity="rare"] { background: radial-gradient(circle at 50% 60%, #22397a, #17244a 70%); }
+.detailStage[data-rarity="epic"] { background: radial-gradient(circle at 50% 60%, #3d2f7a, #241d4c 70%); }
+.detailStage[data-rarity="legendary"] { background: radial-gradient(circle at 50% 60%, #57412a, #2f261d 70%); }

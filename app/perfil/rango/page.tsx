@@ -62,7 +62,6 @@ const RANK_DETAILS: Record<
   {
     subtitle: string;
     description: string;
-    objective: string;
     color: string;
   }
 > = {
@@ -70,80 +69,60 @@ const RANK_DETAILS: Record<
     subtitle: "Un nuevo comienzo",
     description:
       "Una nueva temporada abre otra oportunidad para demostrar tu progreso. Renacer representa el regreso de quienes ya han recorrido PeakScore y están preparados para volver a competir. Tu EXP histórica permanece conservada, pero el ascenso competitivo vuelve a comenzar.",
-    objective:
-      "Retoma el ritmo, completa actividades y vuelve a construir tu ascenso desde el inicio de la temporada.",
     color: "violet",
   },
   aprendiz: {
     subtitle: "",
     description:
       "Aprendiz es el primer rango de las cuentas nuevas. Este es el comienzo de tu propia historia en PeakScore: un lugar para familiarizarte con los desafíos, desarrollar hábitos de estudio y descubrir hasta dónde puedes llegar. Cada actividad es una oportunidad para construir las bases de tu progreso.",
-    objective:
-      "Consigue 300 EXP de temporada para alcanzar Explorador.",
     color: "cyan",
   },
   explorador: {
     subtitle: "Descubre tu potencial",
     description:
       "Has comenzado a explorar tus capacidades. Explorador representa la curiosidad, la práctica y la voluntad de enfrentarte a nuevos desafíos. Cada actividad completada amplía tus habilidades y te permite descubrir nuevas formas de superar tus propios límites.",
-    objective:
-      "Alcanza 650 EXP de temporada para avanzar a Competidor.",
     color: "emerald",
   },
   competidor: {
     subtitle: "Convierte el esfuerzo en resultados",
     description:
       "Competidor marca una nueva etapa de constancia. Ya conoces el camino y empiezas a poner a prueba tus conocimientos con objetivos más exigentes. La disciplina y el aprendizaje continuo se convierten en tus aliados para continuar escalando.",
-    objective:
-      "Alcanza 1.100 EXP de temporada para avanzar a Avanzado.",
     color: "blue",
   },
   avanzado: {
     subtitle: "Supera tu propio nivel",
     description:
       "Avanzado simboliza una evolución sostenida. Has construido una base que te permite afrontar retos más complejos, identificar oportunidades de mejora y transformar la práctica en resultados cada vez más sólidos.",
-    objective:
-      "Alcanza 1.600 EXP de temporada para llegar a Élite.",
     color: "amber",
   },
   elite: {
     subtitle: "Destaca por tu constancia",
     description:
       "Élite representa un rendimiento destacado dentro de la temporada. La capacidad de aprender de cada resultado, mantener el compromiso y afrontar nuevos desafíos será fundamental para continuar tu camino hacia los rangos superiores.",
-    objective:
-      "Alcanza 2.150 EXP de temporada para llegar a Maestro.",
     color: "orange",
   },
   maestro: {
     subtitle: "El dominio se construye",
     description:
       "Maestro representa un progreso notable y un dominio cada vez mayor de tus conocimientos. Has avanzado más allá de las primeras etapas y ahora cada reto te permite perfeccionar tus habilidades y prepararte para exigencias superiores.",
-    objective:
-      "Alcanza 2.700 EXP de temporada para llegar a Gran Maestro.",
     color: "purple",
   },
   "gran-maestro": {
     subtitle: "Entre los grandes",
     description:
       "Gran Maestro representa una trayectoria sobresaliente. Tu dedicación te ha llevado lejos y demuestra que puedes mantener el esfuerzo a lo largo de la temporada. Estás cerca de los rangos más prestigiosos de PeakScore: continúa avanzando y prepara tu siguiente gran salto.",
-    objective:
-      "Alcanza 3.300 EXP de temporada para convertirte en Leyenda.",
     color: "fuchsia",
   },
   leyenda: {
     subtitle: "Deja huella en la temporada",
     description:
       "Leyenda simboliza una trayectoria extraordinaria. Has recorrido casi toda la progresión competitiva y estás a un paso de la cima. Cada actividad, cada reto y cada mejora forman parte de la historia que has construido durante la temporada.",
-    objective:
-      "Alcanza 4.000 EXP de temporada para llegar a Peak.",
     color: "orange",
   },
   peak: {
     subtitle: "La cima de PeakScore",
     description:
       "Peak es el máximo rango del sistema competitivo. Representa la culminación de tu ascenso durante la temporada: un símbolo de constancia, dedicación y superación personal. No se trata solamente de llegar a la cima, sino de reconocer todo lo que fuiste capaz de construir para alcanzarla. Tu historia no termina al llegar: la cima representa el camino que lograste recorrer.",
-    objective:
-      "Has llegado al objetivo máximo de la progresión competitiva. Conserva tu historial y sigue demostrando tu potencial en cada temporada.",
     color: "galaxy",
   },
 };

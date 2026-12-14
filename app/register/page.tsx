@@ -589,7 +589,7 @@ export default function RegisterPage() {
         return "";
       case "educationLevel":
       case "grade":
-        return "Así ajustamos el nivel de los ejercicios y simulacros.";
+        return "";
       case "experience":
         return "No importa si estás comenzando: adaptaremos el punto de partida.";
       case "mathConfidence":
@@ -662,6 +662,15 @@ export default function RegisterPage() {
   }
 
   function pickEducationOptions() {
+    if (isParent) {
+      return [
+        ["secondary", "Secundaria básica (6.º a 9.º)", ""],
+        ["middle", "Educación media (10.º y 11.º)", ""],
+        ["graduate", "Bachillerato completado", ""],
+        ["higher", "Educación superior", ""],
+        ["other", "Otra etapa educativa", ""],
+      ] as const;
+    }
     if (isProfessor) {
       return [
         ["primary", "Primaria", "Grados 1.º a 5.º."],

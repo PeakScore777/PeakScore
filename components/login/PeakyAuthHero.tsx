@@ -1,4 +1,5 @@
 "use client";
+import Image from "next/image";
 import { ChevronLeft } from "lucide-react";
 
 type PeakyAuthHeroProps = {
@@ -7,6 +8,7 @@ type PeakyAuthHeroProps = {
   progress?: number;
   onBack?: () => void;
   showMascot?: boolean;
+  contentOffsetX?: number;
 };
 
 export default function PeakyAuthHero({
@@ -15,6 +17,7 @@ export default function PeakyAuthHero({
   progress = 100,
   onBack,
   showMascot = true,
+  contentOffsetX = 0,
 }: PeakyAuthHeroProps) {
   const safeProgress = Math.max(0, Math.min(100, progress));
 
@@ -30,7 +33,7 @@ export default function PeakyAuthHero({
         </div>
         <span className="shrink-0 rounded-full bg-white/15 px-3 py-2 text-[11px] font-bold tracking-tight text-white">ES&nbsp; Español</span>
       </div>
-      <div className="relative z-10 mt-6 max-w-[72%] sm:mt-7">
+      <div className="relative z-10 mt-6 max-w-[72%] sm:mt-7" style={{ transform: `translateX(${contentOffsetX}px)` }}>
         <h1 className="text-[29px] font-extrabold leading-[1.08] tracking-[-.045em] sm:text-[35px]">{title}</h1>
         <p className="mt-3 max-w-[370px] text-[14px] leading-[1.5] text-white/90 sm:text-[16px]">{subtitle}</p>
       </div>

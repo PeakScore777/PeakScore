@@ -151,11 +151,15 @@ test("battle pass: cheap free track, strong premium track, no Christmas, server-
       if (reward.kind === "offer") assert.match(reward.offerId, /^(char|piece):[a-z0-9_-]{1,80}(~[a-z0-9_]{1,40})?$/);
     }
     const free = level.free;
-    assert.ok(free.kind === "coins" ? free.amount <= 50 : free.value <= 200, `gratis barato nivel ${level.level}`);
+    assert.ok(free.kind === "coins" ? free.amount <= 50 : free.value <= 360, `gratis barato nivel ${level.level}`);
   }
   const premiumValue = pass.levels.reduce((sum, l) => sum + (l.premium.kind === "coins" ? l.premium.amount : l.premium.value), 0);
   const freeValue = pass.levels.reduce((sum, l) => sum + (l.free.kind === "coins" ? l.free.amount : l.free.value), 0);
-  assert.ok(premiumValue > freeValue * 8, "el premium vale mucho más");
+  assert.ok(premiumValue > freeValue * 5, "el premium vale mucho más");
+  // Lo mítico es solo del Mercado y el premio final es legendario.
+  for (const level of pass.levels) for (const track of ["free", "premium"]) assert.notEqual(level[track].rarity, "mythic", `nivel ${level.level} ${track}`);
+  assert.equal(pass.levels.at(-1).premium.rarity, "legendary");
+  assert.ok(pass.levels.filter((l) => ["epic", "legendary"].includes(l.premium.rarity)).length >= 40, "el premium es casi todo épico o legendario");
   assert.match(sql, /private\.has_active_premium\(v_user\)/);
   assert.match(sql, /battle_pass_stars\(v_user, p_season_id\) < v_reward\.stars_required/);
   assert.match(sql, /for update/);

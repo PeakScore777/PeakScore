@@ -75,11 +75,11 @@ function reward(spec) {
 
 // Camino gratuito: PeakCoins y piezas pequeñas y baratas.
 const FREE = [
-  10, "neck_necklace@acero", 10, "facial_earring_left@dorado", "eyebrows_thick@negro", 15, "hat_headband_hairtie@morado", "face_happy2", 15, "beards_handlebar@castaño",
-  "arms_hands_ring_stud@dorado", 20, "belt_mage@dorado", "head_nose_button", 20, "facial_glasses_halfmoon@dorado", "facial_earrings_stud@plata", 25, "belt_formal", "face_blush",
-  25, "wrists_cuffs_lace@blanco", "belt_obi@rojo", 30, "beards_french@negro", "face_shock", 30, "torso_aprons_suspenders@azul", "head_ears_elven", 35, "belt_waistband@verde",
-  "face_happy", "neck_necklace@pirata", 35, "eyebrows_thin@castaño", "face_look_r", "facial_earring_right@plata", 40, "beards_lampshade@blanco", "head_nose_straight", 45,
-  "face_sad2", "belt_mage@plata", "head_wrinkles", "hat_headband_hairtie@verde", 50, "facial_earrings_stud@dorado", "face_eyeroll", 50, "char:linaje-oveja",
+  10, "face_happy2", "eyebrows_thick@negro", 15, "head_nose_button", "facial_earring_left@dorado", 15, "face_blush", "hat_headband_hairtie@morado", 20,
+  "beards_handlebar@castaño", "arms_hands_ring_stud@dorado", 20, "belt_mage@dorado", "facial_glasses_halfmoon@dorado", 25, "facial_earrings_stud@plata", "belt_formal", 25, "wrists_cuffs_lace@blanco",
+  "belt_obi@rojo", 30, "beards_french@negro", "face_shock", 30, "torso_aprons_suspenders@azul", "head_ears_elven", 35, "belt_waistband@verde", "neck_necklace@pirata",
+  35, "hat_bandana", "arms_gloves", 40, "feet_boots_basic", "neck_amulet_star", 40, "head_ears_long", "hair_braid", 45,
+  "quiver", "facial_glasses_round", 45, "tool_pickaxe", "hair_natural", 50, "cape_tattered", "hat_helmet_nasal", 50, "char:linaje-elfo",
 ];
 // Camino premium: lo bueno de verdad (casi todo accesorios; una sola skin).
 const PREMIUM = [
@@ -87,7 +87,7 @@ const PREMIUM = [
   "char:explorador-ruinas", "torso_armour_leather@negro", "weapon_ranged_bow_recurve", 150, "wings_dragonfly@verde", "hat_helmet_greathelm@dorado", "weapon_magic_s@morado", 200, "cape_solid@morado", "tail_cat@negro",
   "wings_monarch@naranja", 200, "char:guardiana-niebla", "weapon_sword_katana", "hat_helmet_horned@hierro", 250, "torso_chainmail@plata", "weapon_polearm_dragonspear@rojo", "shield_crusader", 250,
   "char:guerrero-jaguar", "wings_feathered@blanco", "head_horns_curled@negro", 300, "weapon_blunt_waraxe", "hat_helmet_xeon@dorado", "torso_armour_plate@dorado", 300, "wings_lizard@verde", "char:chamana-laguna",
-  "weapon_polearm_trident@dorado", 350, "wings_lunar@celeste", "tail_lizard@rojo", "weapon_magic_loop@dorado", 400, "char:serpiente-templo", "wings_bat@negro", 500, "char:cacique-dorado",
+  "weapon_polearm_trident@dorado", 350, "wings_feathered@dorado", "tail_lizard@rojo", "weapon_magic_loop@dorado", 400, "char:serpiente-templo", "wings_pixie@dorado", 500, "char:cacique-dorado",
 ];
 
 if (FREE.length !== LEVELS || PREMIUM.length !== LEVELS) errors.push(`Cada camino necesita ${LEVELS} recompensas (gratis ${FREE.length}, premium ${PREMIUM.length}).`);
@@ -98,6 +98,16 @@ for (let level = 1; level <= LEVELS; level++) {
   total += stepStars(level);
   levels.push({ level, stars: total, free: reward(FREE[level - 1]), premium: reward(PREMIUM[level - 1]) });
 }
+// Lo mítico se queda en el Mercado: el pase llega hasta legendario y ahí termina.
+for (const l of levels) {
+  for (const track of ["free", "premium"]) {
+    const r = l[track];
+    if (r?.rarity === "mythic") errors.push(`Nivel ${l.level} ${track}: ${r.name} es mítica y eso solo va en el Mercado.`);
+  }
+}
+const last = levels.at(-1)?.premium;
+if (last && last.rarity !== "legendary") errors.push(`El premio final debe ser legendario, no ${last.rarity} (${last.name}).`);
+
 if (errors.length) {
   console.error(errors.join("\n"));
   process.exit(1);

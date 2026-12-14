@@ -68,8 +68,10 @@ export const CHARACTERS = [
       ["heads_human_male"], ["hair_long", { color_1: "hair.ulpc.black" }], ["hat_formal_crown", null, null, "crown_gold"],
       ["torso_clothes_sleeveless2", { color_1: "cloth.ulpc.yellow" }], ["neck_necklace_chain", null, "gold"],
       ["facial_earrings_moon", null, "gold"], ["arms_bracers", { color_1: "cloth.ulpc.yellow" }],
-      ["legs_skirts_legion", { color_1: "cloth.ulpc.yellow" }], ["feet_sandals"], ["wings_feathered", null, "blonde"], ["shield_round", null, "gold"],
-      ["weapon_polearm_spear", null, "gold"],
+      ["legs_skirts_legion", { color_1: "cloth.ulpc.yellow" }], ["feet_sandals"], ["wings_feathered", null, "blonde"],
+      ["shoulders_pauldrons", { color_1: "metal.ulpc.gold" }], ["cape_solid", { color_1: "cloth.ulpc.orange" }],
+      ["arms_armour", { color_1: "metal.ulpc.gold" }], ["neck_amulet_star"],
+      ["shield_round", null, "gold"], ["weapon_polearm_spear", null, "gold"],
     ],
   },
   {
@@ -81,7 +83,8 @@ export const CHARACTERS = [
     pieces: [
       ["heads_human_male"], ["hair_plain", { color_1: "hair.ulpc.black" }], ["head_ears_cat", null, "blonde"], ["tail_cat", null, "blonde"],
       ["torso_armour_leather"], ["arms_bracers", { color_1: "cloth.ulpc.leather" }], ["legs_shorts", { color_1: "cloth.ulpc.walnut" }],
-      ["feet_sandals"], ["neck_necklace_beaded_large"], ["shield_round", null, "gold"], ["weapon_polearm_longspear", null, "gold"],
+      ["feet_sandals"], ["neck_necklace_beaded_large"], ["shoulders_pauldrons", { color_1: "metal.ulpc.bronze" }],
+      ["cape_solid", { color_1: "cloth.ulpc.orange" }], ["shield_round", null, "gold"], ["weapon_polearm_longspear", null, "gold"],
     ],
   },
   {
@@ -93,7 +96,8 @@ export const CHARACTERS = [
     pieces: [
       ["heads_human_female"], ["hair_long", { color_1: "hair.ulpc.black" }], ["hat_headband_thick"],
       ["torso_clothes_robe", null, null, "forest green"], ["neck_necklace_beaded_large"], ["facial_earrings_emerald", null, "green"],
-      ["feet_sandals"], ["weapon_magic_gnarled"],
+      ["feet_sandals"], ["wings_feathered", null, "chestnut"], ["cape_solid", { color_1: "cloth.ulpc.forest" }],
+      ["arms_bracers", { color_1: "cloth.ulpc.forest" }], ["weapon_magic_loop"],
     ],
   },
   {
@@ -104,9 +108,9 @@ export const CHARACTERS = [
     skin: "body.ulpc.olive",
     pieces: [
       ["heads_human_female"], ["hair_high_ponytail", { color_1: "hair.ulpc.black" }], ["hat_headband_tied"],
-      ["torso_clothes_sleeveless", null, "forest"], ["legs_skirts_slit", { color_1: "cloth.ulpc.leather" }],
+      ["torso_clothes_sleeveless", null, "forest"], ["torso_armour_leather"], ["legs_skirts_slit", { color_1: "cloth.ulpc.leather" }],
       ["arms_bracers", { color_1: "cloth.ulpc.leather" }], ["neck_necklace_simple", null, "gold"], ["feet_sandals"],
-      ["weapon_ranged_bow_recurve", null, "gold"],
+      ["cape_solid", { color_1: "cloth.ulpc.forest" }], ["weapon_ranged_bow_recurve", null, "gold"],
     ],
   },
   {
@@ -118,7 +122,8 @@ export const CHARACTERS = [
     pieces: [
       ["heads_lizard_male"], ["tail_lizard"], ["wings_feathered", null, "carrot"],
       ["torso_clothes_sleeveless2", { color_1: "cloth.ulpc.teal" }], ["legs_skirts_legion", { color_1: "cloth.ulpc.teal" }],
-      ["neck_necklace_chain", null, "gold"], ["feet_sandals"], ["weapon_polearm_dragonspear", null, "gold"],
+      ["neck_necklace_chain", null, "gold"], ["feet_sandals"], ["shoulders_pauldrons", { color_1: "metal.ulpc.gold" }],
+      ["arms_bracers", { color_1: "cloth.ulpc.teal" }], ["weapon_polearm_dragonspear", null, "gold"],
     ],
   },
   {
@@ -129,8 +134,8 @@ export const CHARACTERS = [
     skin: "body.ulpc.light",
     pieces: [
       ["heads_human_male"], ["hair_plain", { color_1: "hair.ulpc.dark_brown" }], ["hat_headband_kerchief"],
-      ["torso_clothes_vest", null, "tan"], ["legs_pantaloons", { color_1: "cloth.ulpc.walnut" }],
-      ["feet_boots_basic"], ["neck_necklace_beaded_small"], ["weapon_sword_scimitar"],
+      ["torso_clothes_vest", null, "tan"], ["torso_armour_leather"], ["legs_pantaloons", { color_1: "cloth.ulpc.walnut" }],
+      ["feet_boots_basic"], ["neck_necklace_beaded_small"], ["arms_bracers", { color_1: "cloth.ulpc.leather" }], ["weapon_sword_scimitar"],
     ],
   },
   {

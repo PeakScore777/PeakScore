@@ -592,13 +592,6 @@ export default function InsigniasPage() {
           }}
         >
           <div className="badge-header-copy relative z-10 ml-0 w-full max-w-[650px] py-7 sm:py-9 lg:py-10">
-            <p
-              className="text-[8px] font-bold uppercase tracking-[0.13em] text-[var(--app-text-muted)] sm:text-[10px] lg:text-xs"
-              style={{ fontFamily: "var(--font-press-start), monospace" }}
-            >
-              PEAKSCORE · COLECCIÓN DE LOGROS
-            </p>
-
             <h1
               className="mt-4 text-xs leading-[1.9] text-[var(--app-text)] sm:text-lg sm:leading-[1.8] lg:text-2xl"
               style={{ fontFamily: "var(--font-press-start), monospace" }}
@@ -613,40 +606,8 @@ export default function InsigniasPage() {
               y construye tu propia historia en PeakScore.
             </p>
 
-            <p
-              className="mt-3 text-[9px] font-semibold leading-5 text-[var(--app-text-muted)] sm:text-[10px]"
-            >
-              Cada logro te acerca a tu mejor versión.
-            </p>
           </div>
         </header>
-
-        {/* RESUMEN DE COLECCIÓN */}
-        <section className="flex justify-end">
-          <div className="insignias-panel flex min-w-[210px] items-center gap-3 rounded-xl border border-amber-300/20 bg-[#101724] p-3">
-            <Image
-              src={ASSETS.reward}
-              alt=""
-              aria-hidden="true"
-              width={40}
-              height={40}
-              className="h-10 w-10 shrink-0 object-contain"
-            />
-
-            <div>
-              <p className="text-[9px] font-bold uppercase tracking-wider text-slate-400">
-                Mi colección
-              </p>
-
-              <p
-                className="mt-2 text-[10px] text-amber-200 sm:text-xs"
-                style={{ fontFamily: "var(--font-press-start), monospace" }}
-              >
-                {unlockedBadges.length}/{BADGES.length}
-              </p>
-            </div>
-          </div>
-        </section>
 
         {/* OBTENIDAS */}
         <section className="insignias-panel rounded-xl border border-emerald-300/15 bg-[#081321]/95 p-4 sm:p-5">
@@ -689,9 +650,6 @@ export default function InsigniasPage() {
                 Tu primera insignia te espera
               </p>
 
-              <p className="mt-2 max-w-sm text-xs leading-6 text-slate-500">
-                Completa tus desafíos y empieza a construir tu colección.
-              </p>
             </div>
           )}
         </section>
@@ -706,9 +664,6 @@ export default function InsigniasPage() {
               POR CONSEGUIR
             </h2>
 
-            <span className="text-[10px] text-slate-400 sm:text-xs">
-              {lockedBadges.length} insignias
-            </span>
           </div>
 
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 2xl:grid-cols-6">

@@ -248,7 +248,9 @@ export default function BattlePassPage() {
           {!status.premium && (
             <div className={styles.premiumCard}>
               <div className={styles.premiumArt} aria-hidden="true">
-                <TileArt catalog={catalog} reward={LAST.premium} base={base} />
+                <div className={styles.premiumCharacter}>
+                  <TileArt catalog={catalog} reward={LAST.premium} base={base} />
+                </div>
               </div>
               <p className={styles.premiumTitle}>Ruta premium</p>
               <p className={styles.premiumText}>
@@ -313,11 +315,6 @@ export default function BattlePassPage() {
                 <span className={styles.missionReward}>{s.xp}</span>
               </li>
             ))}
-          </ul>
-          <ul className="mt-6 grid max-w-3xl gap-2 text-[15px] text-[var(--bp-soft)]">
-            <li>Como máximo cuentan <b className="text-[var(--bp-gold)]">{SEASON.dailyStarCap} estrellas por día</b> de temporada, así que nadie lo termina en una semana.</li>
-            <li>Los niveles se reclaman en orden y cada 8 niveles piden una estrella más.</li>
-            <li>El pase completo pide {formatCoins(LAST.stars)} estrellas: unos dos meses jugando casi todos los días, igual que la temporada.</li>
           </ul>
         </section>
       )}

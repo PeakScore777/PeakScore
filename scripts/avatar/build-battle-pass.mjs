@@ -31,11 +31,15 @@ const SEASON = {
   subtitle: "El Despertar del Saber",
   startsAt: "2026-12-14T05:00:00Z",
   endsAt: "2027-02-15T05:00:00Z",
-  starXp: 25,
+  // Cada 50 XP de la temporada es una estrella...
+  starXp: 50,
+  // ...y como mucho se ganan 4 estrellas por día, aunque estudies todo el día.
+  // Así el pase no se termina en una semana: 165 estrellas piden 42 días como mínimo.
+  dailyStarCap: 4,
 };
 const LEVELS = 30;
-/** Estrellas para pasar del nivel n-1 al n: sube poco a poco. */
-const stepStars = (level) => 1 + Math.floor(level / 5);
+/** Estrellas para pasar del nivel n-1 al n: cada 3 niveles cuesta una estrella más. */
+const stepStars = (level) => 1 + Math.floor((level - 1) / 3);
 
 const PREFERRED_COLORS = ["dorado", "oro", "morado", "violeta", "azul", "plata", "rojo", "esmeralda", "verde", "negro"];
 const errors = [];
@@ -75,9 +79,9 @@ const FREE = [
 ];
 // Camino premium: lo bueno de verdad.
 const PREMIUM = [
-  "wings_pixie", 100, "weapon_magic_gnarled", "hat_magic_large", "char:archimago", 150, "weapon_sword_glowsword", "tail_wolf_fluffy", "char:linaje-elfo", "shoulders_mantal",
-  200, "weapon_magic_s", "char:hechicera", "wings_monarch", "char:cuerpo-muscular", 250, "weapon_polearm_dragonspear", "char:samurai", "char:linaje-lobo", "wings_feathered",
-  300, "torso_armour_plate", "char:draconido", "char:linaje-vampiro", "wings_lunar", 400, "char:caballero", "char:linaje-dragon", "wings_bat", "char:linaje-alien",
+  "wings_pixie", 100, "weapon_magic_gnarled", "hat_magic_large", "tail_wolf_fluffy", 150, "weapon_sword_glowsword", "shoulders_mantal", "char:linaje-elfo", "torso_armour_leather",
+  200, "weapon_magic_s", "wings_monarch", "hat_helmet_greathelm", "char:cuerpo-muscular", 250, "weapon_polearm_dragonspear", "torso_chainmail", "wings_feathered", "char:linaje-lobo",
+  300, "head_horns_curled", "torso_armour_plate", "wings_lunar", "weapon_blunt_waraxe", 400, "weapon_polearm_trident", "char:archimago", "wings_bat", "char:linaje-alien",
 ];
 
 if (FREE.length !== LEVELS || PREMIUM.length !== LEVELS) errors.push("Cada camino necesita 30 recompensas.");
@@ -135,6 +139,7 @@ create table if not exists public.battle_pass_seasons (
   starts_at timestamptz not null,
   ends_at timestamptz not null check (ends_at > starts_at),
   star_xp integer not null check (star_xp > 0),
+  daily_star_cap integer not null default 4 check (daily_star_cap > 0),
   created_at timestamptz not null default now()
 );
 
@@ -195,7 +200,9 @@ as $$
 $$;
 revoke all on function private.has_active_premium(uuid) from public, anon, authenticated;
 
--- Estrellas ganadas en la temporada (XP de eventos dentro de sus fechas).
+-- Estrellas ganadas en la temporada: la XP de los eventos dentro de sus fechas,
+-- con un techo de daily_star_cap por cada día transcurrido. Ese techo es lo que
+-- impide terminar el pase en pocos días por mucho que se estudie.
 create or replace function private.battle_pass_stars(p_user_id uuid, p_season_id text)
 returns integer
 language sql
@@ -203,14 +210,24 @@ stable
 security definer
 set search_path to ''
 as $$
-  select coalesce(floor(sum(e.xp_awarded)::numeric / max(s.star_xp)), 0)::integer
-  from public.battle_pass_seasons s
-  left join public.gamification_events e
-    on e.user_id = p_user_id
-   and e.created_at >= s.starts_at
-   and e.created_at < s.ends_at
-   and e.xp_awarded > 0
-  where s.id = p_season_id;
+  with season as (
+    select starts_at, ends_at, star_xp, daily_star_cap
+    from public.battle_pass_seasons where id = p_season_id
+  ),
+  earned as (
+    select coalesce(floor(sum(e.xp_awarded)::numeric / s.star_xp), 0)::integer as stars
+    from season s
+    left join public.gamification_events e
+      on e.user_id = p_user_id
+     and e.created_at >= s.starts_at
+     and e.created_at < s.ends_at
+     and e.xp_awarded > 0
+    group by s.star_xp
+  )
+  select least(
+    coalesce((select stars from earned), 0),
+    (select daily_star_cap * (1 + greatest(0, floor(extract(epoch from (least(now(), ends_at) - starts_at)) / 86400)::integer)) from season)
+  );
 $$;
 revoke all on function private.battle_pass_stars(uuid, text) from public, anon, authenticated;
 
@@ -283,6 +300,14 @@ begin
     raise exception 'Not enough stars' using errcode = 'P0001';
   end if;
 
+  -- Las recompensas se reclaman en orden dentro de cada camino.
+  if p_level > 1 and not exists (
+    select 1 from public.battle_pass_claims
+    where user_id = v_user and season_id = p_season_id and track = p_track and level = p_level - 1
+  ) then
+    raise exception 'Previous level not claimed' using errcode = 'P0004';
+  end if;
+
   -- Bloquea al estudiante para que dos clics no cobren dos veces.
   select coins into v_balance from public.profiles where id = v_user for update;
   if not found then
@@ -321,9 +346,9 @@ revoke all on function public.claim_battle_pass_reward(text, integer, text) from
 grant execute on function public.claim_battle_pass_reward(text, integer, text) to authenticated;
 
 -- ---------------------------------------------------------------- Datos de la temporada
-insert into public.battle_pass_seasons (id, name, subtitle, starts_at, ends_at, star_xp)
-values (${q(SEASON.id)}, ${q(SEASON.name)}, ${q(SEASON.subtitle)}, ${q(SEASON.startsAt)}, ${q(SEASON.endsAt)}, ${SEASON.starXp})
-on conflict (id) do update set name = excluded.name, subtitle = excluded.subtitle, starts_at = excluded.starts_at, ends_at = excluded.ends_at, star_xp = excluded.star_xp;
+insert into public.battle_pass_seasons (id, name, subtitle, starts_at, ends_at, star_xp, daily_star_cap)
+values (${q(SEASON.id)}, ${q(SEASON.name)}, ${q(SEASON.subtitle)}, ${q(SEASON.startsAt)}, ${q(SEASON.endsAt)}, ${SEASON.starXp}, ${SEASON.dailyStarCap})
+on conflict (id) do update set name = excluded.name, subtitle = excluded.subtitle, starts_at = excluded.starts_at, ends_at = excluded.ends_at, star_xp = excluded.star_xp, daily_star_cap = excluded.daily_star_cap;
 
 -- Ofertas del Mercado que entrega el pase (mismo id que en el Mercado: si ya la tienes, sale como obtenida).
 insert into public.avatar_shop_offers (id, kind, name, price_coins, rarity, unlock_method, items, sort_order)
@@ -338,4 +363,7 @@ on conflict (season_id, level, track) do update set
   stars_required = excluded.stars_required, reward_kind = excluded.reward_kind, coins = excluded.coins, offer_id = excluded.offer_id;
 `;
 fs.writeFileSync(path.join(ROOT, "supabase/migrations/20261214160000_battle_pass.sql"), sql);
-console.log(`Pase: ${LEVELS} niveles, ${levels.at(-1).stars} estrellas en total (${levels.at(-1).stars * SEASON.starXp} XP), ${offers.size} ofertas`);
+const minDays = Math.ceil(levels.at(-1).stars / SEASON.dailyStarCap);
+console.log(`Pase: ${LEVELS} niveles, ${levels.at(-1).stars} estrellas (${levels.at(-1).stars * SEASON.starXp} XP), ${offers.size} ofertas`);
+console.log(`Ritmo: máximo ${SEASON.dailyStarCap} estrellas al día -> ${minDays} días como mínimo para terminarlo.`);
+console.log(`Personajes regalados: ${[...offers].filter(([, o]) => o.kind === "character").length}`);

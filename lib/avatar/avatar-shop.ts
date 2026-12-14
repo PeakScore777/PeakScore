@@ -73,6 +73,14 @@ export function generatedCharacter(catalog: LpcCatalog, shop: Pick<AvatarShop, "
   return market.generatedCharacter(catalog, shop, index) as ShopCharacter | null;
 }
 
+export type BundleDiscount = { price: number; listPrice: number; ownedCount: number; ownedAll: boolean };
+
+/** Rebaja de un personaje por las piezas que el estudiante ya tiene. */
+export function bundleDiscount(character: ShopCharacter, shop: Pick<AvatarShop, "piecePrices">, usable: Set<string>): BundleDiscount {
+  const itemPrices = character.items.map((id) => shop.piecePrices[id.split("~")[0]] ?? 0);
+  return market.bundleDiscount(character.items, itemPrices, usable) as BundleDiscount;
+}
+
 export const bodyTypeItem = (bodyType: string) => market.bodyTypeItem(bodyType) as string;
 export const bodyTypeUsable = (bodyType: string, usable: Set<string>) => market.bodyTypeUsable(bodyType, usable) as boolean;
 

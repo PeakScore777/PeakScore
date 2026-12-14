@@ -162,3 +162,39 @@ test("battle pass: cheap free track, strong premium track, no Christmas, server-
   assert.match(route, /claim_battle_pass_reward/);
   assert.doesNotMatch(route, /payload\.(stars|coins|premium|offer)/);
 });
+
+test("bundle discount: owned pieces are not charged twice", async () => {
+  const { bundleDiscount } = await import("../lib/avatar/market.mjs");
+  const items = ["a", "b", "c"];
+  const prices = [100, 100, 100];
+  assert.deepEqual(bundleDiscount(items, prices, new Set()), { price: 180, listPrice: 180, ownedCount: 0, ownedAll: false });
+  // Tener un solo color de la pieza ya cuenta como tenerla.
+  assert.equal(bundleDiscount(items, prices, new Set(["a~gold"])).price, 120);
+  assert.equal(bundleDiscount(items, prices, new Set(["a", "b"])).price, 60);
+  assert.equal(bundleDiscount(items, prices, new Set(["a", "b", "c"])).ownedAll, true);
+  // Nunca cuesta más que el precio de lista.
+  for (const owned of [[], ["a"], ["b~red"], ["a", "c"]]) {
+    const deal = bundleDiscount(items, prices, new Set(owned));
+    assert.ok(deal.price <= deal.listPrice);
+  }
+  // La base de datos cobra lo mismo: misma fórmula en el SQL.
+  const sql = await readFile(new URL("../supabase/migrations/20261214170000_bundle_discount.sql", import.meta.url), "utf8");
+  assert.match(sql, /greatest\(50, round\(v_owed \* 0\.6 \/ 10\.0\) \* 10\)/);
+  assert.match(sql, /o like item \|\| '~%'/);
+});
+
+test("battle pass is a long season, not a weekend sprint", async () => {
+  const pass = await json("lib/avatar/battle-pass.json");
+  const sql = await readFile(new URL("../supabase/migrations/20261214160000_battle_pass.sql", import.meta.url), "utf8");
+  const total = pass.levels.at(-1).stars;
+  const minDays = Math.ceil(total / pass.season.dailyStarCap);
+  assert.ok(minDays >= 40, `${minDays} días mínimos`);
+  assert.ok(minDays <= (new Date(pass.season.endsAt) - new Date(pass.season.startsAt)) / 86_400_000);
+  // El techo diario y el orden de reclamo viven en la base, no en el navegador.
+  assert.match(sql, /daily_star_cap \* \(1 \+ greatest/);
+  assert.match(sql, /Previous level not claimed/);
+  // Pocas skins de personaje regaladas: el resto son accesorios.
+  const skins = pass.levels.flatMap((l) => [l.free, l.premium])
+    .filter((r) => r.offerId?.startsWith("char:") && !r.offerId.includes("linaje-") && !r.offerId.includes("cuerpo-"));
+  assert.ok(skins.length <= 2, `${skins.length} skins`);
+});

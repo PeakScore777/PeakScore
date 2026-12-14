@@ -18,7 +18,10 @@ const catalog = catalogJson as unknown as LpcCatalog;
 const prices = marketData.piecePrices as Record<string, number>;
 const featured = [...(shopJson as unknown as AvatarShop).characters, ...(shopJson as unknown as AvatarShop).lineages];
 
-type OfferRow = { id: string; kind: "character" | "piece"; name: string; price_coins: number; rarity: string; items: string[]; sort_order: number };
+type OfferRow = { id: string; kind: "character" | "piece"; name: string; price_coins: number; rarity: string; items: string[]; sort_order: number; item_prices?: number[] };
+
+/** Precio suelto de cada pieza: la base lo usa para no cobrar dos veces lo que ya es suyo. */
+const itemPricesOf = (items: string[]) => items.map((id) => prices[id.split("~")[0]] ?? 0);
 
 /**
  * Personajes generados y colores sueltos no están sembrados en la base: el
@@ -30,11 +33,11 @@ function derivedOffer(offerId: string): OfferRow | null {
   if (index !== null) {
     const character = generatedCharacter(catalog, marketData, index);
     if (!character) return null;
-    return { id: offerId, kind: "character", name: character.name.slice(0, 120), price_coins: character.price, rarity: character.rarity, items: character.items, sort_order: 100000 + index };
+    return { id: offerId, kind: "character", name: character.name.slice(0, 120), price_coins: character.price, rarity: character.rarity, items: character.items, item_prices: itemPricesOf(character.items), sort_order: 100000 + index };
   }
   const hero = featured.find((c) => c.id === offerId);
   if (hero) {
-    return { id: offerId, kind: "character", name: hero.name, price_coins: hero.price, rarity: hero.rarity, items: hero.items, sort_order: featured.indexOf(hero) };
+    return { id: offerId, kind: "character", name: hero.name, price_coins: hero.price, rarity: hero.rarity, items: hero.items, item_prices: itemPricesOf(hero.items), sort_order: featured.indexOf(hero) };
   }
   const whole = /^piece:([a-z0-9_-]{1,80})$/.exec(offerId);
   if (whole) {
@@ -94,6 +97,7 @@ export async function POST(request: Request) {
     if (isNotMigrated(error.code)) return fail("El Mercado todavía no está activo en la base de datos.", 503);
     if (error.code === "P0001") return fail("No te alcanzan los PeakCoins para esta compra.", 409);
     if (error.code === "P0002") return fail("Este artículo ya no está a la venta.", 404);
+    if (error.code === "P0005") return fail("Ya tienes todas sus piezas: no hay nada que comprar.", 409);
     if (error.code === "42501") return fail("Este artículo se desbloquea con logros, no con PeakCoins.", 403);
     console.error("[AvatarShop] Purchase failed.", { code: error.code });
     return fail("No se pudo completar la compra. No se descontaron PeakCoins.", 503);
@@ -106,6 +110,7 @@ export async function POST(request: Request) {
     {
       success: Boolean(row?.success),
       alreadyOwned: Boolean(row?.already_owned),
+      pricePaid: Number(row?.price_paid ?? 0),
       offerId,
       ...ownership,
       coins: Number(row?.new_balance ?? ownership.coins),

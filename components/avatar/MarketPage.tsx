@@ -25,6 +25,7 @@ import {
   RARITIES,
   RARITY_LABELS,
   allColorsPrice,
+  bundleDiscount,
   colorOfferId,
   colorOptions,
   formatCoins,
@@ -35,6 +36,7 @@ import {
   pieceOfferId,
   pieceRarity,
   type AvatarShop,
+  type BundleDiscount,
   type ColorOption,
   type MarketIndex,
   type OwnershipResponse,
@@ -671,7 +673,7 @@ export default function MarketPage() {
                 {category === "linajes"
                   ? lineageList.slice(from, from + PAGE_SIZE).map((c) => (
                     <li key={c.id}>
-                      <CharacterTile catalog={catalog} character={c} owned={ownedOffers.has(c.id)} onOpen={() => open({ kind: "character", id: c.id })} />
+                      <CharacterTile catalog={catalog} character={c} owned={ownedOffers.has(c.id)} deal={bundleDiscount(c, shop, ownedItems)} onOpen={() => open({ kind: "character", id: c.id })} />
                     </li>
                   ))
                   : category === "personajes"
@@ -680,7 +682,7 @@ export default function MarketPage() {
                     if (!character) return null;
                     return (
                       <li key={character.id}>
-                        <CharacterTile catalog={catalog} character={character} owned={ownedOffers.has(character.id)} onOpen={() => open({ kind: "character", id: character.id })} />
+                        <CharacterTile catalog={catalog} character={character} owned={ownedOffers.has(character.id)} deal={bundleDiscount(character, shop, ownedItems)} onOpen={() => open({ kind: "character", id: character.id })} />
                       </li>
                     );
                   })
@@ -704,8 +706,9 @@ export default function MarketPage() {
 
 // ------------------------------------------------------------------ Mosaicos
 
-function CharacterTile({ catalog, character, owned, onOpen, compact }: { catalog: LpcCatalog; character: ShopCharacter; owned: boolean; onOpen: () => void; compact?: boolean }) {
+function CharacterTile({ catalog, character, owned, onOpen, compact, deal }: { catalog: LpcCatalog; character: ShopCharacter; owned: boolean; onOpen: () => void; compact?: boolean; deal?: BundleDiscount }) {
   const [hover, setHover] = useState(false);
+  const rebajado = Boolean(deal && !owned && deal.price < deal.listPrice);
   return (
     <button type="button" className={styles.tile} onClick={onOpen} onPointerEnter={() => setHover(true)} onPointerLeave={() => setHover(false)}>
       <span className={styles.tileArt} data-rarity={character.rarity}>
@@ -717,7 +720,12 @@ function CharacterTile({ catalog, character, owned, onOpen, compact }: { catalog
         <span className={styles.rarityText} data-rarity={character.rarity}>{RARITY_LABELS[character.rarity]}</span>
         {` ${character.family}`}
       </span>
-      <span className={styles.tilePrice}>{owned ? <><Check size={15} aria-hidden="true" /> Tuyo</> : <CoinAmount value={character.price} />}</span>
+      <span className={styles.tilePrice}>
+        {owned ? <><Check size={15} aria-hidden="true" /> Tuyo</>
+          : deal?.ownedAll ? <span className="text-[#7fd1a1]">Ya tienes sus piezas</span>
+            : rebajado ? <><CoinAmount value={deal!.listPrice} struck /> <CoinAmount value={deal!.price} /></>
+              : <CoinAmount value={character.price} />}
+      </span>
     </button>
   );
 }
@@ -914,6 +922,8 @@ function PieceDetail({ catalog, shop, baseAvatar, ownedItems, coins, canBuy, sig
 function CharacterDetail({ catalog, shop, index, baseAvatar, ownedItems, ownedOffers, coins, canBuy, signedIn, buying, onBuy, onUse, onOpen, character }: DetailShared & { character: ShopCharacter }) {
   const [trying, setTrying] = useState(true);
   const owned = ownedOffers.has(character.id);
+  const deal = bundleDiscount(character, shop, ownedItems);
+  const rebajado = !owned && deal.price < deal.listPrice && !deal.ownedAll;
   const start = (generatedIndexOf(character.id) ?? 0) + 1;
   const similar: ShopCharacter[] = [];
   const sameRace: ShopCharacter[] = [];
@@ -941,17 +951,27 @@ function CharacterDetail({ catalog, shop, index, baseAvatar, ownedItems, ownedOf
           <hr className="my-5 border-[var(--navy-line)]" />
           <dl className={styles.detailList}>
             <dt>Precio</dt>
-            <dd className={`${styles.display} text-2xl text-[var(--cyan)]`}>{owned ? <span className="text-[#7fd1a1]">Ya es tuyo</span> : <CoinAmount value={character.price} />}</dd>
+            <dd className={`${styles.display} text-2xl text-[var(--cyan)]`}>
+              {owned ? <span className="text-[#7fd1a1]">Ya es tuyo</span>
+                : deal.ownedAll ? <span className="text-[#7fd1a1]">Ya tienes todas sus piezas</span>
+                  : rebajado ? <span className="inline-flex flex-wrap items-center gap-3"><CoinAmount value={deal.listPrice} struck /> <CoinAmount value={deal.price} /></span>
+                    : <CoinAmount value={character.price} />}
+            </dd>
+            {rebajado && (
+              <dd className="col-span-full text-[15px] text-[#7fd1a1] sm:col-start-2">
+                Rebaja: ya tienes {deal.ownedCount} de sus {character.items.length} piezas, así que no te las cobramos otra vez.
+              </dd>
+            )}
             <dd className="col-span-full flex flex-col gap-3 sm:col-start-2">
-              {!owned && <BuyButton label="Comprar" price={character.price} coins={coins} canBuy={canBuy} signedIn={signedIn} busy={buying === character.id} onBuy={() => void onBuy(character.id, character.name)} />}
+              {!owned && !deal.ownedAll && <BuyButton label="Comprar" price={deal.price} coins={coins} canBuy={canBuy} signedIn={signedIn} busy={buying === character.id} onBuy={() => void onBuy(character.id, character.name)} />}
               {owned && (
                 <button type="button" className={styles.secondaryButton} onClick={() => onUse(character.preview)}>
                   <Shirt size={17} aria-hidden="true" /> Ponérmelo en el avatar
                 </button>
               )}
             </dd>
-            {!character.lineage && character.fullPrice > character.price && (
-              <><dt>Piezas sueltas</dt><dd><CoinAmount value={character.fullPrice} struck /> <span className="text-[var(--ink-soft)]">(ahorras {formatCoins(character.fullPrice - character.price)})</span></dd></>
+            {!character.lineage && character.fullPrice > deal.price && (
+              <><dt>Piezas sueltas</dt><dd><CoinAmount value={character.fullPrice} struck /> <span className="text-[var(--ink-soft)]">(ahorras {formatCoins(character.fullPrice - deal.price)})</span></dd></>
             )}
             {character.lineage ? (
               <><dt>Qué desbloquea</dt><dd>{character.id.startsWith("char:cuerpo-") ? "Una complexión nueva en tu editor, con toda tu ropa compatible." : "Las cabezas y rasgos de esta raza para combinarlos con lo que quieras."}</dd></>
@@ -975,17 +995,17 @@ function CharacterDetail({ catalog, shop, index, baseAvatar, ownedItems, ownedOf
       )}
       {character.lineage && (
         <Shelf title="Otros linajes">
-          {(shop.lineages ?? []).filter((c) => c.id !== character.id).map((c) => <CharacterTile key={c.id} compact catalog={catalog} character={c} owned={ownedOffers.has(c.id)} onOpen={() => onOpen({ kind: "character", id: c.id })} />)}
+          {(shop.lineages ?? []).filter((c) => c.id !== character.id).map((c) => <CharacterTile key={c.id} compact catalog={catalog} character={c} owned={ownedOffers.has(c.id)} deal={bundleDiscount(c, shop, ownedItems)} onOpen={() => onOpen({ kind: "character", id: c.id })} />)}
         </Shelf>
       )}
       {similar.length > 0 && (
       <Shelf title="Recomendaciones">
-        {similar.map((c) => <CharacterTile key={c.id} compact catalog={catalog} character={c} owned={ownedOffers.has(c.id)} onOpen={() => onOpen({ kind: "character", id: c.id })} />)}
+        {similar.map((c) => <CharacterTile key={c.id} compact catalog={catalog} character={c} owned={ownedOffers.has(c.id)} deal={bundleDiscount(c, shop, ownedItems)} onOpen={() => onOpen({ kind: "character", id: c.id })} />)}
       </Shelf>
       )}
       {sameRace.length > 0 && (
         <Shelf title={`Más ${character.race.toLocaleLowerCase("es")}`}>
-          {sameRace.map((c) => <CharacterTile key={c.id} compact catalog={catalog} character={c} owned={ownedOffers.has(c.id)} onOpen={() => onOpen({ kind: "character", id: c.id })} />)}
+          {sameRace.map((c) => <CharacterTile key={c.id} compact catalog={catalog} character={c} owned={ownedOffers.has(c.id)} deal={bundleDiscount(c, shop, ownedItems)} onOpen={() => onOpen({ kind: "character", id: c.id })} />)}
         </Shelf>
       )}
     </article>

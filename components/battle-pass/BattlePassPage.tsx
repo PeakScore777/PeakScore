@@ -3,7 +3,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { Check, ChevronLeft, ChevronRight, Clock, Crown, Lock, Sparkles, Star } from "lucide-react";
+import { Check, ChevronLeft, ChevronRight, Clock, Lock, Sparkles, Star } from "lucide-react";
 import AvatarCanvas from "@/components/avatar/AvatarCanvas";
 import ItemThumbnail from "@/components/avatar/ItemThumbnail";
 import styles from "@/components/battle-pass/battle-pass.module.css";
@@ -30,10 +30,10 @@ const LEVELS = battlePass.levels as Level[];
 const SEASON = battlePass.season;
 const PER_PAGE = 8;
 const STAR_SOURCES = [
-  { label: "Simulacro corto (5 a 10 preguntas)", xp: "25 a 40 XP", stars: "1 estrella" },
-  { label: "Simulacro largo (25 a 50 preguntas)", xp: "70 a 100 XP", stars: "2 a 4 estrellas" },
-  { label: "Simulacro ICFES completo", xp: "250 XP", stars: "10 estrellas" },
-  { label: "Cofres de los juegos", xp: "según el cofre", stars: "1 estrella por cada 25 XP" },
+  { label: "Simulacro corto (5 a 10 preguntas)", xp: "25 a 40 XP", stars: "casi 1 estrella" },
+  { label: "Simulacro largo (25 a 50 preguntas)", xp: "70 a 100 XP", stars: "1 a 2 estrellas" },
+  { label: "Simulacro ICFES completo", xp: "250 XP", stars: "5 estrellas" },
+  { label: "Cofres de los juegos", xp: "según el cofre", stars: "1 estrella por cada 50 XP" },
 ];
 
 function timeLeft(now: number) {
@@ -157,6 +157,7 @@ export default function BattlePassPage() {
   };
 
   const isClaimed = claimed(selected.level, selected.track);
+  const previousPending = selected.level > 1 && !claimed(selected.level - 1, selected.track);
   const locked = !reached(level);
   const needsPremium = selected.track === "premium" && !status.premium;
   let action: string;
@@ -165,8 +166,9 @@ export default function BattlePassPage() {
   else if (isClaimed) action = "Obtenido";
   else if (locked) action = `Te faltan ${level.stars - status.stars} estrellas`;
   else if (needsPremium) action = "Requiere Premium";
+  else if (previousPending) action = `Reclama antes el nivel ${selected.level - 1}`;
   else action = busy ? "Reclamando…" : "Reclamar recompensa";
-  const canClaim = status.signedIn && status.ready && !isClaimed && !locked && !needsPremium && !busy;
+  const canClaim = status.signedIn && status.ready && !isClaimed && !locked && !needsPremium && !previousPending && !busy;
 
   return (
     <main className={styles.page}>
@@ -176,7 +178,7 @@ export default function BattlePassPage() {
           <h1 className={styles.title}>{SEASON.name}</h1>
           <span className={styles.subtitle}>{SEASON.subtitle}</span>
           <div className="ml-auto flex gap-2" role="tablist" aria-label="Secciones del pase">
-            <button type="button" role="tab" aria-selected={view === "rewards"} className={styles.tab} onClick={() => setView("rewards")}>Recompensas</button>
+            <button type="button" role="tab" aria-selected={view === "rewards"} className={styles.tab} onClick={() => setView("rewards")}>Premios</button>
             <button type="button" role="tab" aria-selected={view === "stars"} className={styles.tab} onClick={() => setView("stars")}>Cómo ganar estrellas</button>
           </div>
         </div>
@@ -195,14 +197,19 @@ export default function BattlePassPage() {
         <section className={styles.starsPanel} aria-labelledby="stars-title">
           <h2 id="stars-title" className={styles.sectionTitle}>Cada {SEASON.starXp} XP es una estrella</h2>
           <p className="mt-2 max-w-2xl text-[15px] text-[var(--bp-soft)]">
-            Gana XP practicando durante la temporada y los niveles se abren solos. Las recompensas gratis son para todos; las del camino premium se reclaman con una suscripción activa.
+            Gana XP practicando durante la temporada y los niveles se abren solos. Los premios gratis son para todos; los del camino premium se reclaman con una suscripción activa.
           </p>
+          <ul className="mt-4 grid max-w-2xl gap-2 text-[15px] text-[var(--bp-soft)]">
+            <li>Como máximo ganas <b className="text-[var(--bp-gold)]">{SEASON.dailyStarCap} estrellas al día</b>, por mucho que estudies: el pase es una carrera larga, no de un fin de semana.</li>
+            <li>Cada nivel cuesta más estrellas que el anterior y se reclaman <b className="text-[var(--bp-gold)]">en orden</b>, uno por uno.</li>
+            <li>El pase completo pide {formatCoins(LEVELS.at(-1)?.stars ?? 0)} estrellas: al menos {Math.ceil((LEVELS.at(-1)?.stars ?? 0) / SEASON.dailyStarCap)} días de práctica.</li>
+          </ul>
           <ul className="mt-6 grid gap-3 sm:grid-cols-2">
             {STAR_SOURCES.map((s) => (
               <li key={s.label} className={styles.mission}>
                 <span className="font-bold">{s.label}</span>
                 <span className="text-sm text-[var(--bp-soft)]">{s.xp}</span>
-                <span className={styles.missionStars}><Star size={14} aria-hidden="true" /> {s.stars}</span>
+                <span className={styles.missionStars}><Star size={14} fill="currentColor" aria-hidden="true" /> {s.stars}</span>
               </li>
             ))}
           </ul>
@@ -222,15 +229,13 @@ export default function BattlePassPage() {
             <div className={styles.heroInfo}>
               <div className="flex items-center gap-2">
                 <span className={styles.rarity} data-rarity={reward.rarity}>{RARITY_LABELS[reward.rarity as ShopRarity] ?? reward.rarity}</span>
-                <span className={styles.trackLabel} data-track={selected.track}>{selected.track === "premium" ? <><Crown size={12} aria-hidden="true" /> Premium</> : "Gratis"}</span>
+                <span className={styles.trackLabel} data-track={selected.track}>{selected.track === "premium" ? "Premium" : "Gratis"}</span>
                 <span className={styles.levelLabel}>Nivel {level.level}</span>
               </div>
               <h2 className={styles.rewardName}>{reward.name}</h2>
-              <p className={styles.rewardText}>
-                {reward.kind === "coins"
-                  ? `Consigue ${formatCoins(reward.amount ?? 0)} PeakCoins para gastar en el Mercado.`
-                  : `Se desbloquea en tu Avatar${reward.value ? ` (en el Mercado vale ${formatCoins(reward.value)})` : ""}. Si ya lo tienes, queda como obtenido.`}
-              </p>
+              {reward.kind === "coins" && (
+                <p className={styles.rewardText}>Consigue {formatCoins(reward.amount ?? 0)} PeakCoins para gastar en el Mercado.</p>
+              )}
               <button type="button" className={styles.claim} data-state={isClaimed ? "done" : canClaim ? "ready" : "locked"} disabled={!canClaim} onClick={() => void claim()}>
                 {isClaimed ? <Check size={18} aria-hidden="true" /> : !canClaim ? <Lock size={16} aria-hidden="true" /> : <Sparkles size={16} aria-hidden="true" />} {action}
               </button>
@@ -241,7 +246,7 @@ export default function BattlePassPage() {
             </div>
 
             <div className={styles.heroSide}>
-              <span className={styles.starBox} aria-label={`${status.stars} estrellas`}><Star size={18} aria-hidden="true" /> {formatCoins(status.stars)}</span>
+              <span className={styles.starBox} aria-label={`${status.stars} estrellas`}><Star size={18} fill="currentColor" aria-hidden="true" /> {formatCoins(status.stars)}</span>
               <span className={styles.starHint}>estrellas</span>
               {!status.premium && (
                 <>
@@ -256,7 +261,7 @@ export default function BattlePassPage() {
           <section className={styles.trackWrap} aria-label="Niveles del pase">
             <div className={styles.trackRow}>
               <span className={styles.rowLabel}>Gratis</span>
-              <span className={styles.rowLabel} data-track="premium"><Crown size={13} aria-hidden="true" /> Premium</span>
+              <span className={styles.rowLabel} data-track="premium">Premium</span>
             </div>
             <ol className={styles.track}>
               {shown.map((l) => (
@@ -275,7 +280,7 @@ export default function BattlePassPage() {
                       </button>
                     );
                   })}
-                  <span className={styles.cost}><Star size={12} aria-hidden="true" /> {l.stars}</span>
+                  <span className={styles.cost}><Star size={12} fill="currentColor" aria-hidden="true" /> {l.stars}</span>
                   <span className={styles.levelNum}>{l.level}</span>
                 </li>
               ))}

@@ -15608,3 +15608,39 @@ body:has(.creator-channel-page)::-webkit-scrollbar,
 }
 
 
+
+
+/* Global page scrollbar: slim neutral thumb with a transparent track. */
+html,
+body {
+  scrollbar-width: thin;
+  scrollbar-color: #858585 transparent;
+}
+html::-webkit-scrollbar,
+body::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+  background: transparent;
+}
+html::-webkit-scrollbar-track,
+html::-webkit-scrollbar-corner,
+body::-webkit-scrollbar-track,
+body::-webkit-scrollbar-corner {
+  border: 0;
+  border-radius: 999px;
+  background: transparent !important;
+  box-shadow: none !important;
+}
+html::-webkit-scrollbar-thumb,
+body::-webkit-scrollbar-thumb {
+  min-height: 34px;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  background: #858585;
+  background-clip: padding-box;
+}
+html::-webkit-scrollbar-thumb:hover,
+body::-webkit-scrollbar-thumb:hover {
+  background: #b0b0b0;
+  background-clip: padding-box;
+}

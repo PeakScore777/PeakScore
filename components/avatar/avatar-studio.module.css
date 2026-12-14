@@ -989,3 +989,271 @@
 .tileArt[data-rarity="uncommon"], .detailStage[data-rarity="uncommon"] { background: radial-gradient(circle at 50% 60%, #1e4a3e, #142d29 70%); }
 .tileArt[data-rarity="mythic"], .detailStage[data-rarity="mythic"] { background: radial-gradient(circle at 50% 60%, #5a2335, #331722 70%); }
 .tileSub .rarityText { font-weight: 600; }
+
+
+/* --------------------------------------------------- Mercado: filtros desplegables */
+.filterSelect {
+  position: relative;
+  display: inline-flex;
+  flex: none;
+  min-width: 0;
+}
+
+.filterTrigger {
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  min-width: 188px;
+  max-width: 270px;
+  height: 42px;
+  padding: 0 14px 0 16px;
+  border: 1px solid var(--navy-line);
+  border-radius: 999px;
+  background: var(--navy-card);
+  color: var(--ink, #e8ecf8);
+  font-size: 14px;
+  font-weight: 650;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: border-color 150ms ease, background-color 150ms ease, color 150ms ease;
+}
+
+.filterTrigger > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.filterTrigger svg {
+  flex: none;
+  color: var(--ink-soft);
+  transition: transform 180ms ease, color 150ms ease;
+}
+
+.filterTrigger[aria-expanded="true"] svg {
+  transform: rotate(180deg);
+}
+
+.filterTrigger:hover {
+  border-color: color-mix(in srgb, var(--ink-soft) 52%, var(--navy-line));
+  color: var(--ink, #e8ecf8);
+}
+
+.filterTrigger:focus-visible {
+  outline: none;
+  border-color: color-mix(in srgb, var(--ink-soft) 68%, var(--navy-line));
+  box-shadow: 0 0 0 3px rgb(139 151 166 / 17%);
+}
+
+.filterMenu {
+  position: fixed;
+  z-index: 1200;
+  max-height: min(340px, calc(100vh - 32px));
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 6px;
+  border: 1px solid var(--navy-line);
+  border-radius: 15px;
+  background: var(--navy-card);
+  color: var(--ink, #e8ecf8);
+  box-shadow: 0 18px 48px rgb(0 0 0 / 20%), 0 2px 8px rgb(0 0 0 / 8%);
+  scrollbar-width: thin;
+  scrollbar-color: var(--ink-soft) transparent;
+  animation: marketFilterMenuIn 150ms cubic-bezier(.2,.75,.25,1) both;
+}
+
+.filterOption,
+.filterOptionSelected {
+  display: flex;
+  width: 100%;
+  min-height: 38px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 10px 8px 12px;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--ink, #e8ecf8);
+  font: inherit;
+  font-size: 14px;
+  line-height: 1.3;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 120ms ease, color 120ms ease;
+}
+
+.filterOption:hover,
+.filterOption:focus-visible {
+  outline: none;
+  background: color-mix(in srgb, var(--ink-soft) 12%, transparent);
+}
+
+.filterOptionSelected {
+  background: color-mix(in srgb, var(--cyan) 13%, var(--navy-card));
+  color: var(--ink, #e8ecf8);
+  font-weight: 700;
+}
+
+.filterOptionSelected:hover,
+.filterOptionSelected:focus-visible {
+  outline: none;
+  background: color-mix(in srgb, var(--cyan) 19%, var(--navy-card));
+}
+
+.filterOptionMark {
+  display: grid;
+  width: 17px;
+  height: 17px;
+  flex: none;
+  place-items: center;
+  color: var(--cyan);
+}
+
+/* ------------------------------------------ Búsqueda expansible como Comunidad */
+.marketSearchControl {
+  position: relative;
+  display: flex;
+  width: 42px;
+  min-width: 42px;
+  height: 42px;
+  flex: none;
+  align-items: center;
+  overflow: hidden;
+  border: 1px solid var(--navy-line);
+  border-radius: 999px;
+  background: var(--navy-card);
+  color: var(--ink-soft);
+  transition:
+    width 240ms cubic-bezier(.2,.8,.2,1),
+    border-color 180ms ease,
+    background-color 180ms ease,
+    box-shadow 180ms ease;
+}
+
+.marketSearchControlOpen {
+  width: min(340px, calc(100vw - 32px));
+  border-color: color-mix(in srgb, var(--ink-soft) 50%, var(--navy-line));
+  box-shadow: 0 8px 24px rgb(0 0 0 / 11%);
+}
+
+.marketSearchHasQuery:not(.marketSearchControlOpen) {
+  border-color: color-mix(in srgb, var(--cyan) 34%, var(--navy-line));
+}
+
+.marketSearchTrigger {
+  display: grid;
+  width: 40px;
+  height: 40px;
+  flex: 0 0 40px;
+  place-items: center;
+  border-radius: 999px;
+  color: inherit;
+  transition: opacity 130ms ease, transform 160ms ease;
+}
+
+.marketSearchTrigger:hover,
+.marketSearchClose:hover {
+  color: var(--ink, #e8ecf8);
+  background: color-mix(in srgb, var(--ink-soft) 12%, transparent);
+}
+
+.marketSearchControlOpen .marketSearchTrigger {
+  width: 0;
+  flex-basis: 0;
+  opacity: 0;
+  pointer-events: none;
+  transform: scale(.85);
+}
+
+.marketSearchIcon {
+  position: absolute;
+  top: 50%;
+  left: 14px;
+  flex: none;
+  color: var(--ink-soft);
+  opacity: 0;
+  pointer-events: none;
+  transform: translateY(-50%);
+  transition: opacity 130ms ease;
+}
+
+.marketSearchControlOpen .marketSearchIcon {
+  opacity: 1;
+}
+
+.marketSearchInput {
+  width: 0;
+  min-width: 0;
+  height: 40px;
+  flex: 1;
+  padding: 0 !important;
+  border: 0 !important;
+  outline: none !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  color: var(--ink, #e8ecf8);
+  font-size: 14px;
+  opacity: 0;
+  transition: opacity 150ms ease;
+}
+
+.marketSearchControlOpen .marketSearchInput {
+  width: auto;
+  padding: 0 8px 0 38px !important;
+  opacity: 1;
+}
+
+.marketSearchInput::placeholder {
+  color: var(--ink-soft);
+  opacity: .8;
+}
+
+.marketSearchInput::-webkit-search-cancel-button {
+  display: none;
+}
+
+.marketSearchClose {
+  display: grid;
+  width: 34px;
+  height: 34px;
+  flex: 0 0 34px;
+  place-items: center;
+  margin-right: 3px;
+  border-radius: 999px;
+  color: var(--ink-soft);
+  opacity: 0;
+  pointer-events: none;
+  transform: scale(.9);
+  transition: opacity 130ms ease, transform 150ms ease, color 150ms ease, background-color 150ms ease;
+}
+
+.marketSearchControlOpen .marketSearchClose {
+  opacity: 1;
+  pointer-events: auto;
+  transform: scale(1);
+}
+
+@keyframes marketFilterMenuIn {
+  from { opacity: 0; transform: translateY(-4px) scale(.985); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .filterTrigger,
+  .filterTrigger svg,
+  .filterMenu,
+  .filterOption,
+  .filterOptionSelected,
+  .marketSearchControl,
+  .marketSearchTrigger,
+  .marketSearchIcon,
+  .marketSearchInput,
+  .marketSearchClose {
+    animation: none !important;
+    transition: none !important;
+  }
+}

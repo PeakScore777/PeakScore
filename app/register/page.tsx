@@ -2,6 +2,7 @@
 
 import Image from "next/image";
 import Link from "next/link";
+import TypewriterLoader from "@/components/TypewriterLoader";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import {
@@ -628,9 +629,7 @@ export default function RegisterPage() {
       case "areaFocus":
         return "Puedes cambiar tu área de enfoque más adelante.";
       case "career":
-        return isProfessor
-          ? "Selecciona el área de Saber 11 que enseñas o acompañas."
-          : "Puedes escribir tu carrera o elegir una opción.";
+        return "";
       default:
         return "";
     }
@@ -1335,12 +1334,16 @@ export default function RegisterPage() {
       case "career":
         return (
           <div className="space-y-4">
-            <input
-              value={customCareer}
-              onChange={(event) => setCustomCareer(event.target.value)}
-              placeholder={isProfessor ? "Escribe qué asignaturas o áreas enseñas" : "Escribe la carrera que te interesa"}
-              className="h-[52px] w-full rounded-[13px] border border-white/20 bg-[#1b1b1d] px-4 text-[14px] text-white outline-none placeholder:text-zinc-500 focus:border-white/60"
-            />
+            <div className="flex h-[64px] items-center gap-2 rounded-[13px] border border-white/20 bg-[#1b1b1d] px-3 transition-colors focus-within:border-white/60 sm:px-4">
+              <input
+                value={customCareer}
+                onChange={(event) => setCustomCareer(event.target.value)}
+                placeholder={isProfessor ? "Escribe qué asignaturas o áreas enseñas" : "Escribe la carrera que te interesa"}
+                aria-label={isProfessor ? "Asignaturas o áreas que enseñas" : "Carrera que te interesa"}
+                className="h-full min-w-0 flex-1 bg-transparent text-[14px] text-white outline-none placeholder:text-zinc-500"
+              />
+              <TypewriterLoader />
+            </div>
             <div>
               <p className="mb-2 text-[11px] font-semibold text-zinc-400">{isProfessor ? "O elige las áreas que enseñas" : "O elige una opción"}</p>
               <div className="flex flex-wrap gap-2">
@@ -1372,7 +1375,7 @@ export default function RegisterPage() {
               className="flex h-[50px] w-full items-center justify-center gap-2 rounded-[12px] font-bold text-white transition hover:brightness-110"
               style={{ backgroundColor: accent }}
             >
-              Continuar <ArrowRight size={17} />
+              Continuar
             </button>
             <button type="button" onClick={advance} className="w-full py-1 text-[12px] text-zinc-500 hover:text-white">
               Omitir

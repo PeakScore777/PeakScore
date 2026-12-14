@@ -64,7 +64,7 @@ function FounderSkeleton() {
     >
       <div className="mx-auto flex w-full max-w-[266px] min-h-0 flex-col items-center">
         {/* Globo provisional */}
-        <div className="peakscore-game-dialogue min-h-[76px] w-full p-4">
+        <div className={`${styles.founderQuoteBubble} min-h-[76px] w-full p-4`}>
           <div className="h-3 w-4/5 animate-pulse rounded bg-[#d8b8ff]/10" />
         </div>
 
@@ -225,7 +225,7 @@ export default function PerfilSidebar({
           ) : (
             <div className="mt-auto flex w-full shrink-0 flex-col items-center px-3 pb-5 pt-6">
               <div className="mx-auto flex w-full max-w-[258px] flex-col items-center">
-                <div className="peakscore-game-dialogue mb-1 w-full px-3 py-2">
+                <div className={`${styles.founderQuoteBubble} mb-1 w-full px-3 py-2`}>
                   <p
                     key={quote}
                     className={

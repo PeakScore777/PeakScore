@@ -1631,30 +1631,6 @@
   to { opacity: 1; transform: translateY(0) scale(1); }
 }
 
-/* La atribución sigue disponible, sin el texto largo bajo el avatar. */
-.creditIconButton {
-  display: inline-grid;
-  width: 34px;
-  height: 34px;
-  place-items: center;
-  border: 1px solid var(--app-border);
-  border-radius: 999px;
-  background: var(--app-surface);
-  color: var(--app-text-muted);
-  transition: color 140ms ease, border-color 140ms ease, background-color 140ms ease;
-}
-
-.creditIconButton:hover {
-  border-color: var(--app-text-muted);
-  background: color-mix(in srgb, var(--app-text) 5%, var(--app-surface));
-  color: var(--app-text);
-}
-
-.creditIconButton:focus-visible {
-  outline: 2px solid var(--app-text-muted);
-  outline-offset: 2px;
-}
-
 @media (prefers-reduced-motion: reduce) {
   .bodyTypeTrigger,
   .bodyTypeTrigger svg,

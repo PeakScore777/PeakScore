@@ -87,28 +87,7 @@ body {
   font-family: var(--font-press-start), monospace;
 }
 
-/* Fondos reutilizables en las secciones del perfil */
-.profile-biome-background {
-  background-image:
-    linear-gradient(
-      var(--profile-overlay),
-      var(--profile-overlay)
-    ),
-    url("/perfil/biome-profile-light.webp");
-  background-position: center;
-  background-size: cover;
-  background-repeat: no-repeat;
-}
-
-:root[data-theme="dark"] .profile-biome-background {
-  background-image:
-    linear-gradient(
-      var(--profile-overlay),
-      var(--profile-overlay)
-    ),
-    url("/perfil/biome-profile-dark.webp");
-}
-
+/* Las secciones del perfil usan fondos de tema, sin biomas ilustrados. */
 /* Superficies generales */
 .theme-surface {
   background-color: var(--app-surface);
@@ -136,36 +115,11 @@ body {
   min-height: 100vh;
   color: var(--insignias-text);
   background-color: var(--insignias-page-background);
-
-  background-image:
-    linear-gradient(
-      180deg,
-      var(--insignias-overlay-top) 0%,
-      var(--insignias-overlay-bottom) 100%
-    ),
-    url("/images/profile/insignias-fondo-claro.png");
-
-  background-position: center top;
-  background-repeat: no-repeat;
-  background-size: cover;
-  background-attachment: fixed;
-
+  background-image: none;
+  background-attachment: scroll;
   transition:
     background-color 250ms ease,
     color 250ms ease;
-}
-
-:root[data-theme="dark"] .insignias-page {
-  background-color: var(--insignias-page-background);
-
-  background-image:
-    linear-gradient(
-      180deg,
-      var(--insignias-overlay-top) 0%,
-      rgba(3, 7, 21, 0.42) 45%,
-      var(--insignias-overlay-bottom) 100%
-    ),
-    url("/images/profile/insignias-fondo-oscuro.png");
 }
 
 /* ==========================================================
@@ -364,9 +318,9 @@ body {
     ) !important;
 }
 
-/* Mantener el encabezado visual independiente del tema global */
+/* Encabezado de insignias sobre superficie neutra y adaptable al tema. */
 .insignias-page .badge-header {
-  color: #ffffff;
+  color: var(--app-text);
 }
 
 /* Ajustes para móviles */

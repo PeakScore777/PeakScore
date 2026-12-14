@@ -41,11 +41,11 @@ const SEASON = battlePass.season;
 const PER_PAGE = 10;
 /** Un fondo por página: al pasar de página la escena cambia (como en el video de gamecode). */
 const SCENES = [
-  { src: "/images/battle-pass/el-dorado-selva.webp", name: "La selva" },
-  { src: "/images/battle-pass/el-dorado-rio.webp", name: "El río dorado" },
-  { src: "/images/battle-pass/el-dorado-ruinas.webp", name: "Las ruinas" },
-  { src: "/images/battle-pass/el-dorado-laguna.webp", name: "La laguna sagrada" },
-  { src: "/images/battle-pass/el-dorado-camara.webp", name: "La cámara del oro" },
+  "/images/battle-pass/el-dorado-lagoon.webp",
+  "/images/battle-pass/el-dorado-temple.webp",
+  "/images/battle-pass/el-dorado-expedition.webp",
+  "/images/battle-pass/el-dorado-sunset.webp",
+  "/images/battle-pass/el-dorado-storm.webp",
 ];
 const LAST = LEVELS[LEVELS.length - 1];
 const STAR_SOURCES = [
@@ -107,6 +107,7 @@ export default function BattlePassPage() {
   const [veil, setVeil] = useState(false);
   const [tilesOut, setTilesOut] = useState(false);
   const [anim, setAnim] = useState(0);
+  const [loaded, setLoaded] = useState(() => new Set([0, 1]));
   const timers = useRef<number[]>([]);
   const [selected, setSelected] = useState<{ level: number; track: Track }>({ level: 1, track: "free" });
   const [busy, setBusy] = useState(false);
@@ -131,7 +132,9 @@ export default function BattlePassPage() {
           setStatus(body);
           const next = LEVELS.find((l) => !body.claims.some((c) => c.level === l.level && c.track === "free")) ?? LEVELS[0];
           setSelected({ level: next.level, track: "free" });
-          setPage(Math.floor((next.level - 1) / PER_PAGE));
+          const startPage = Math.floor((next.level - 1) / PER_PAGE);
+          setPage(startPage);
+          setLoaded((s) => new Set([...s, startPage, startPage + 1, startPage - 1].filter((i) => i >= 0 && i < SCENES.length)));
         }
         if (avatarRes.ok) {
           const body = (await avatarRes.json()) as { config?: unknown };
@@ -161,6 +164,7 @@ export default function BattlePassPage() {
     timers.current = [];
     setVeil(true);
     setTilesOut(true);
+    setLoaded((s) => new Set([...s, next, next + 1, next - 1].filter((i) => i >= 0 && i < SCENES.length)));
     timers.current.push(window.setTimeout(() => { setPage(next); setTilesOut(false); setAnim((a) => a + 1); }, 260));
     timers.current.push(window.setTimeout(() => setVeil(false), 430));
   };
@@ -217,9 +221,9 @@ export default function BattlePassPage() {
   return (
     <main className={styles.page}>
       <section className={styles.hero} aria-label="Pase Estelar">
-        {SCENES.map((scene, i) => (
-          <Image key={scene.src} src={scene.src} alt="" fill priority={i === 0} sizes="100vw" className={styles.heroBg} style={{ opacity: i === page % SCENES.length ? 1 : 0 }} />
-        ))}
+        {SCENES.map((src, i) => (loaded.has(i) ? (
+          <Image key={src} src={src} alt="" fill priority={i === 0} sizes="100vw" className={styles.heroBg} style={{ opacity: i === page ? 1 : 0 }} />
+        ) : null))}
         <div className={styles.heroShade} aria-hidden="true" />
         <div className={styles.veil} data-on={veil} aria-hidden="true" />
 

@@ -16,14 +16,14 @@
 .hero {
   position: relative;
   display: grid;
-  min-height: 560px;
+  min-height: 640px;
   grid-template-columns: minmax(300px, 1fr) auto minmax(260px, 320px);
   align-items: end;
   gap: 24px;
   overflow: hidden;
   padding: 72px clamp(16px, 3.5vw, 56px) 32px;
 }
-.heroBg { object-fit: cover; image-rendering: pixelated; }
+.heroBg { object-fit: cover; object-position: center 38%; }
 /* El velo oscurece la escena mientras se cambia de página, igual que en gamecode. */
 .veil { position: absolute; inset: 0; background: #070a18; opacity: 0; pointer-events: none; transition: opacity 420ms ease; }
 .veil[data-on="true"] { opacity: 0.88; transition-duration: 280ms; }

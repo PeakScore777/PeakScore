@@ -626,7 +626,7 @@ export default function RangoPage() {
         />
 
         {/* INFORMACIÓN DEL RANGO */}
-        <div className="relative z-20 w-full max-w-[720px] px-4 pb-6 pt-5 sm:px-7 sm:pb-8 sm:pt-8 lg:max-w-[62%] lg:px-9 lg:py-9">
+        <div className="relative z-20 w-full max-w-[720px] translate-y-[100px] px-4 pb-6 pt-5 sm:px-7 sm:pb-8 sm:pt-8 lg:max-w-[62%] lg:px-9 lg:py-9">
           <div className="flex flex-col items-start gap-1">
             <p className="text-[10px] font-extrabold uppercase tracking-[0.22em] text-white/60 sm:text-xs">
               {season?.name || "Temporada actual"}
@@ -662,7 +662,7 @@ export default function RangoPage() {
               />
             </div>
 
-            <div className="mt-[120px] flex items-center gap-4 sm:mt-[124px] sm:gap-6" aria-label={`Progresión de rango: ${rank.name} hacia ${nextRank?.name ?? "rango máximo"}`}>
+            <div className="mt-5 flex items-center gap-4 sm:mt-6 sm:gap-6" aria-label={`Progresión de rango: ${rank.name} hacia ${nextRank?.name ?? "rango máximo"}`}>
               <div className="flex h-[76px] w-[76px] shrink-0 items-center justify-center sm:h-[88px] sm:w-[88px]">
                 <Image
                   src={RANK_IMAGES[currentRankId]}

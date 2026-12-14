@@ -367,7 +367,7 @@ export default function LoginPage() {
             </form>
             <p className="mt-5 text-center text-[12px] text-zinc-400">
               ¿No tienes una cuenta?{" "}
-              <Link href="/register?fresh=1" className="font-semibold text-white underline decoration-white/30 underline-offset-4 hover:decoration-white">Crear cuenta</Link>
+              <Link href="/register/user?persona=student&direct=1" className="font-semibold text-white underline decoration-white/30 underline-offset-4 hover:decoration-white">Crear cuenta</Link>
             </p>
             <p className="mt-7 text-center text-[11px] text-zinc-500">
               Al continuar, aceptas nuestros{" "}

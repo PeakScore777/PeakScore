@@ -296,8 +296,7 @@ export default function RegisterPage() {
       }
 
       if (emailPolicy === "provider") {
-        const message = "Proton Mail no está admitido por ahora. Utiliza Gmail, Outlook, iCloud u otro proveedor de correo personal.";
-        setEmailPolicyMessage(message);
+        setEmailPolicyMessage("blocked");
         setError("");
         return;
       }
@@ -380,8 +379,7 @@ export default function RegisterPage() {
         }
 
         if (authErrorMessage.includes("peakscore_email_provider_blocked")) {
-          const message = "Proton Mail no está admitido por ahora. Utiliza Gmail, Outlook, iCloud u otro proveedor de correo personal.";
-          setEmailPolicyMessage(message);
+          setEmailPolicyMessage("blocked");
           setError("");
           resetCaptcha();
           return;

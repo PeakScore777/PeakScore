@@ -620,10 +620,6 @@ export default function RangoPage() {
   const seasonXp = Math.max(0, Number(profile.seasonXp ?? 0));
   const currentRankId = rank.id as RankId;
 
-  const currentRank = PEAKSCORE_RANKS.find(
-    (item) => item.id === currentRankId,
-  );
-
   const nextRank = getNextRank(currentRankId);
   const progress = Math.min(
     100,
@@ -969,15 +965,6 @@ export default function RangoPage() {
         .rank-catalog-card:hover .rank-details-cta {
           color: #e9d5ff;
           transform: translateX(2px);
-        }
-
-        .rank-reward-card {
-          transition: border-color 250ms ease, background 250ms ease;
-        }
-
-        .rank-reward-card:hover {
-          border-color: rgba(196, 181, 253, 0.4);
-          background: rgba(139, 92, 246, 0.12);
         }
 
         .rank-reward-image {

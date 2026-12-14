@@ -1,0 +1,212 @@
+/* From Uiverse.io by santhosh_2608 - https://uiverse.io/santhosh_2608/foolish-elephant-3
+MIT License, Copyright (c) santhosh_2608 (Santhosh Reddy)
+Adapted as the global PeakScore light/dark theme control. */
+
+.pixelToggleLabel {
+  display: inline-block;
+  flex: none;
+  cursor: pointer;
+  user-select: none;
+  font-size: 10px;
+  line-height: 1;
+  vertical-align: middle;
+}
+
+.pixelCheckbox {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  white-space: nowrap;
+  clip: rect(0, 0, 0, 0);
+  clip-path: inset(50%);
+}
+
+.pixelToggleTrack {
+  position: relative;
+  display: block;
+  width: 6em;
+  height: 3.2em;
+  border: 4px solid #16171d;
+  border-radius: 3em;
+  background: #0e0f12;
+  box-shadow:
+    inset 0 4px 8px rgba(0, 0, 0, 0.65),
+    0 6px 16px rgba(0, 0, 0, 0.28);
+  transition: background 0.4s ease, border-color 0.4s ease;
+}
+
+.pixelCheckbox:focus-visible + .pixelToggleTrack {
+  outline: 2px solid currentColor;
+  outline-offset: 3px;
+}
+
+.indicatorWrapper {
+  position: absolute;
+  top: 50%;
+  display: flex;
+  width: .85em;
+  height: .85em;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+  transition: all .5s cubic-bezier(.34, 1.56, .64, 1);
+}
+
+.pixelIndicator {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.indicatorOnWrap {
+  left: .9em;
+  color: #00ffaa;
+  opacity: .12;
+  transform: translateY(-50%) scale(.8);
+}
+
+.indicatorOffWrap {
+  right: .9em;
+  color: #ff007f;
+  opacity: .7;
+  transform: translateY(-50%) scale(1.1);
+  filter: drop-shadow(0 0 3px rgba(255, 0, 127, .4));
+}
+
+.pixelCoinThumb {
+  position: absolute;
+  top: .12em;
+  left: .12em;
+  display: flex;
+  width: 2.45em;
+  height: 2.45em;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  border: 3.5px solid #16171d;
+  border-radius: 50%;
+  background: #ff007f;
+  box-shadow:
+    inset 0 3px 0 rgba(255, 255, 255, .28),
+    inset 0 -3px 0 rgba(0, 0, 0, .28),
+    0 4px 8px rgba(0, 0, 0, .45),
+    0 0 15px rgba(255, 0, 127, .35);
+  transform: translate3d(0, 0, 0) rotate(0deg);
+  transition:
+    transform .5s cubic-bezier(.34, 1.56, .64, 1),
+    background .4s ease,
+    box-shadow .4s ease;
+}
+
+.pixelCoinThumb::after {
+  position: absolute;
+  top: 0;
+  left: -130%;
+  width: 60%;
+  height: 100%;
+  background: linear-gradient(
+    90deg,
+    rgba(255,255,255,0) 0%,
+    rgba(255,255,255,.32) 50%,
+    rgba(255,255,255,0) 100%
+  );
+  content: "";
+  transform: skewX(-25deg);
+  transition: left .5s cubic-bezier(.34, 1.56, .64, 1);
+}
+
+.faceSvg {
+  position: absolute;
+  z-index: 2;
+  width: 1.35em;
+  height: 1.35em;
+  color: #16171d;
+  pointer-events: none;
+  transition: all .5s cubic-bezier(.34, 1.56, .64, 1);
+}
+
+.faceSvg svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.faceSad {
+  opacity: 1;
+  transform: rotate(0deg) scale(1);
+}
+
+.faceHappy {
+  opacity: 0;
+  transform: rotate(180deg) scale(.7);
+}
+
+.pixelCheckbox:checked + .pixelToggleTrack {
+  border-color: #131715;
+  background: #0b120f;
+}
+
+.pixelCheckbox:checked + .pixelToggleTrack .indicatorOnWrap {
+  opacity: .85;
+  transform: translateY(-50%) scale(1.15) rotate(5deg);
+  filter: drop-shadow(0 0 4px rgba(0, 255, 170, .5));
+}
+
+.pixelCheckbox:checked + .pixelToggleTrack .indicatorOffWrap {
+  opacity: .1;
+  transform: translateY(-50%) scale(.8) rotate(-5deg);
+  filter: none;
+}
+
+.pixelCheckbox:checked + .pixelToggleTrack .pixelCoinThumb {
+  background: #00ffaa;
+  box-shadow:
+    inset 0 3px 0 rgba(255, 255, 255, .32),
+    inset 0 -3px 0 rgba(0, 0, 0, .22),
+    0 4px 8px rgba(0, 0, 0, .45),
+    0 0 18px rgba(0, 255, 170, .5);
+  transform: translate3d(2.83em, 0, 0) rotate(360deg);
+}
+
+.pixelCheckbox:checked + .pixelToggleTrack .pixelCoinThumb::after {
+  left: 130%;
+}
+
+.pixelCheckbox:checked + .pixelToggleTrack .faceSad {
+  opacity: 0;
+  transform: rotate(-180deg) scale(.7);
+}
+
+.pixelCheckbox:checked + .pixelToggleTrack .faceHappy {
+  opacity: 1;
+  transform: rotate(0deg) scale(1);
+}
+
+.pixelToggleLabel:hover .pixelCoinThumb {
+  transform: translate3d(0, 0, 0) rotate(0deg) scale(1.06);
+}
+
+.pixelCheckbox:checked + .pixelToggleTrack:hover .pixelCoinThumb {
+  transform: translate3d(2.83em, 0, 0) rotate(360deg) scale(1.06);
+}
+
+.pixelToggleLabel:active .pixelCoinThumb {
+  transform: translate3d(0, 0, 0) rotate(0deg) scale(.92);
+}
+
+.pixelCheckbox:checked + .pixelToggleTrack:active .pixelCoinThumb {
+  transform: translate3d(2.83em, 0, 0) rotate(360deg) scale(.92);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pixelToggleTrack,
+  .indicatorWrapper,
+  .pixelCoinThumb,
+  .pixelCoinThumb::after,
+  .faceSvg {
+    transition: none !important;
+  }
+}

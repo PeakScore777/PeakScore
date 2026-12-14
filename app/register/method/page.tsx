@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { LoaderCircle, Mail, ShieldCheck } from "lucide-react";
+import { LoaderCircle, Mail } from "lucide-react";
 
 import PeakyAuthHero from "@/components/login/PeakyAuthHero";
 import { supabase } from "@/lib/supabase/browser";
@@ -70,18 +70,12 @@ export default function RegisterMethodPage() {
 
     return () => window.cancelAnimationFrame(frame);
   }, [router]);
-  const [legalAccepted, setLegalAccepted] = useState(false);
   const [loading, setLoading] = useState<"google" | "apple" | null>(null);
   const [error, setError] = useState("");
 
   async function handleOAuth(provider: "google" | "apple") {
     if (loading) return;
     setError("");
-    if (!legalAccepted) {
-      setError("Acepta los Términos y Condiciones y el Aviso de Privacidad para continuar.");
-      return;
-    }
-
     setLoading(provider);
     try {
       const { error: oauthError } = await supabase.auth.signInWithOAuth({
@@ -116,7 +110,7 @@ export default function RegisterMethodPage() {
   return (
     <main className="min-h-[100svh] overflow-x-hidden bg-[#0b0b0c] px-4 py-8 text-white sm:px-6 sm:py-12">
       <div className="mx-auto flex w-full max-w-[650px] flex-col justify-center">
-        <PeakyAuthHero title={displayName.trim() ? "¡Ya casi, " + displayName.trim() + "!" : "Tu plan está listo"} subtitle="Tu preparación para el ICFES ya está personalizada. Ahora crea tu cuenta para comenzar." progress={100} onBack={() => router.push("/register")} />
+        <PeakyAuthHero title={displayName.trim() ? "¡Ya casi, " + displayName.trim() + "!" : "Tu plan está listo"} subtitle="Tu preparación para el ICFES ya está personalizada. Ahora crea tu cuenta para comenzar." progress={100} onBack={() => router.push("/register")} showMascot={false} />
 
         <div className="mt-6 space-y-3">
           <button type="button" onClick={() => void handleOAuth("google")} disabled={Boolean(loading)} className="flex min-h-[61px] w-full items-center justify-center gap-3 rounded-[17px] border border-white/[0.12] bg-[#1b1b1d] px-5 text-[15px] font-bold text-white shadow-[0_3px_0_rgba(255,255,255,.05)] transition hover:border-white/25 hover:bg-[#242427] active:scale-[.99] disabled:cursor-wait disabled:opacity-55">
@@ -135,16 +129,6 @@ export default function RegisterMethodPage() {
           </Link>
         </div>
 
-        <label className="mt-5 flex cursor-pointer items-start justify-center gap-2.5 text-[11px] leading-5 text-zinc-400">
-          <input type="checkbox" checked={legalAccepted} onChange={(event) => { setLegalAccepted(event.target.checked); setError(""); }} className="mt-1 h-3.5 w-3.5 shrink-0 accent-[#4260ec]" />
-          <span>
-            Acepto los{" "}
-            <Link href="/terminos-y-condiciones" target="_blank" rel="noopener noreferrer" className="text-zinc-200 underline underline-offset-2 hover:text-white">Términos y Condiciones</Link>
-            {" "}y el{" "}
-            <Link href="/politica-de-privacidad" target="_blank" rel="noopener noreferrer" className="text-zinc-200 underline underline-offset-2 hover:text-white">Aviso de Privacidad</Link>.
-          </span>
-        </label>
-
         {error && <div role="alert" aria-live="polite" className="mt-4 rounded-xl border border-red-400/20 bg-red-400/[0.08] px-4 py-3 text-[13px] leading-5 text-red-300">{error}</div>}
 
         <p className="mt-6 text-center text-[12px] text-zinc-400">
@@ -152,19 +136,6 @@ export default function RegisterMethodPage() {
           <Link href="/login" className="font-semibold text-white underline decoration-white/30 underline-offset-4 hover:decoration-white">Iniciar sesión</Link>
         </p>
 
-        <div className="mt-6 flex items-center gap-3 text-[11px] text-zinc-500">
-          <span className="h-px flex-1 bg-white/10" />
-          <span>CUENTA INSTITUCIONAL</span>
-          <span className="h-px flex-1 bg-white/10" />
-        </div>
-        <Link href="/register/institution" className="mt-3 text-center text-[12px] font-semibold text-zinc-300 transition hover:text-white">
-          ¿Representas un colegio o institución? Regístrala aquí.
-        </Link>
-
-        <p className="mt-7 flex items-center justify-center gap-2 text-center text-[11px] text-zinc-600">
-          <ShieldCheck size={13} />
-          Registro protegido · PeakScore
-        </p>
       </div>
     </main>
   );

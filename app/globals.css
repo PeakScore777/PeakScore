@@ -19,17 +19,15 @@
 
   --profile-overlay: rgba(245, 247, 255, 0.72);
 
-  /* Fondo general de Insignias: tema claro */
-  --insignias-page-background: #eaf3ff;
-  --insignias-overlay-top: rgba(236, 246, 255, 0.12);
-  --insignias-overlay-bottom: rgba(236, 246, 255, 0.30);
-
-  /* Las tarjetas mantienen su identidad oscura en ambos temas */
-  --insignias-panel: rgba(7, 16, 30, 0.94);
-  --insignias-panel-hover: rgba(11, 24, 42, 0.98);
-  --insignias-panel-border: rgba(139, 190, 240, 0.20);
-  --insignias-text: #f1f5ff;
-  --insignias-muted: #a6b5cb;
+  /* Insignias: superficies blancas y acentos neutros en tema claro. */
+  --insignias-page-background: #ffffff;
+  --insignias-panel: #ffffff;
+  --insignias-panel-hover: #f5f5f5;
+  --insignias-panel-border: rgba(0, 0, 0, 0.14);
+  --insignias-text: #171717;
+  --insignias-muted: #626262;
+  --insignias-progress-track: #e5e5e5;
+  --insignias-progress-fill: #707070;
 }
 
 :root[data-theme="dark"] {
@@ -47,17 +45,15 @@
 
   --profile-overlay: rgba(5, 3, 14, 0.72);
 
-  /* Fondo general de Insignias: tema oscuro */
-  --insignias-page-background: #050816;
-  --insignias-overlay-top: rgba(3, 7, 21, 0.25);
-  --insignias-overlay-bottom: rgba(3, 7, 21, 0.60);
-
-  /* Las tarjetas siguen oscuras */
-  --insignias-panel: rgba(5, 12, 25, 0.95);
-  --insignias-panel-hover: rgba(10, 22, 39, 0.98);
-  --insignias-panel-border: rgba(150, 190, 255, 0.14);
-  --insignias-text: #f1f5ff;
-  --insignias-muted: #a6b5cb;
+  /* Insignias: superficies negras y acentos neutros en tema oscuro. */
+  --insignias-page-background: #000000;
+  --insignias-panel: #080808;
+  --insignias-panel-hover: #111111;
+  --insignias-panel-border: rgba(255, 255, 255, 0.14);
+  --insignias-text: #f5f5f5;
+  --insignias-muted: #a3a3a3;
+  --insignias-progress-track: #292929;
+  --insignias-progress-fill: #b5b5b5;
 }
 
 @theme inline {
@@ -106,232 +102,82 @@ body {
 
 /* ==========================================================
    PEAKSCORE · INSIGNIAS
-   Solo cambia el fondo exterior según el navbar global.
+   Blanco en tema claro, negro en tema oscuro; sin acentos azules.
    ========================================================== */
-
 .insignias-page {
   position: relative;
   isolation: isolate;
   min-height: 100vh;
   color: var(--insignias-text);
-  background-color: var(--insignias-page-background);
+  background: var(--insignias-page-background);
   background-image: none;
-  background-attachment: scroll;
-  transition:
-    background-color 250ms ease,
-    color 250ms ease;
+  transition: background-color 250ms ease, color 250ms ease;
 }
-
-/* ==========================================================
-   PANELES DE INSIGNIAS
-   OBTENIDAS, POR CONSEGUIR Y RESUMEN.
-   Permanecen oscuros en los dos temas.
-   ========================================================== */
-
-.insignias-page .insignias-panel {
+.insignias-page .insignias-panel,
+.insignias-page .insignias-badge-card {
   color: var(--insignias-text) !important;
   background: var(--insignias-panel) !important;
   border-color: var(--insignias-panel-border) !important;
-
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
-
-  box-shadow: 0 8px 30px rgba(0, 0, 0, 0.16);
-
-  transition:
-    background-color 250ms ease,
-    border-color 250ms ease,
-    box-shadow 250ms ease;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.08);
+  transition: background-color 250ms ease, border-color 250ms ease, transform 250ms ease, box-shadow 250ms ease;
 }
-
-/* ==========================================================
-   TARJETAS INDIVIDUALES
-   No se vuelven blancas al seleccionar el tema claro.
-   ========================================================== */
-
-.insignias-page .insignias-badge-card {
-  color: #f1f5ff !important;
+.insignias-page .insignias-badge-card:hover {
+  color: var(--insignias-text) !important;
+  background: var(--insignias-panel-hover) !important;
+  border-color: var(--insignias-panel-border) !important;
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.12);
+}
+.insignias-page .insignias-badge-card h3,
+.insignias-page .insignias-badge-card .text-slate-200,
+.insignias-page .insignias-badge-card .text-slate-300 {
+  color: var(--insignias-text) !important;
+}
+.insignias-page .insignias-badge-card .text-slate-400,
+.insignias-page .insignias-badge-card .text-slate-500 {
+  color: var(--insignias-muted) !important;
+}
+.insignias-page .badge-progress-fill {
+  box-shadow: none !important;
+}
+.insignias-page .badge-objective-panel,
+.badge-detail-panel .badge-objective-panel {
+  color: var(--insignias-text) !important;
   background: var(--insignias-panel) !important;
   border-color: var(--insignias-panel-border) !important;
-
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
-
-  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.14);
-
-  transition:
-    background-color 250ms ease,
-    border-color 250ms ease,
-    box-shadow 250ms ease,
-    transform 250ms ease;
+  box-shadow: none !important;
 }
-
-.insignias-page .insignias-badge-card:hover {
-  color: #ffffff !important;
-  background: var(--insignias-panel-hover) !important;
-  border-color: color-mix(
-    in srgb,
-    var(--badge-color) 45%,
-    var(--insignias-panel-border)
-  ) !important;
-
-  box-shadow:
-    0 12px 30px rgba(0, 0, 0, 0.25),
-    0 0 18px color-mix(
-      in srgb,
-      var(--badge-color) 9%,
-      transparent
-    );
-}
-
-/* Los títulos nunca cambian a texto oscuro */
-.insignias-page .insignias-badge-card h3 {
-  color: #f8fbff !important;
-}
-
-.insignias-page .insignias-badge-card .text-slate-200 {
-  color: #e4ecfa !important;
-}
-
-.insignias-page .insignias-badge-card .text-slate-300 {
-  color: #c2cee0 !important;
-}
-
-.insignias-page .insignias-badge-card .text-slate-400 {
-  color: #a6b5cb !important;
-}
-
-.insignias-page .insignias-badge-card .text-slate-500 {
-  color: #91a1b9 !important;
-}
-
-/* Los números de progreso mantienen el color de cada insignia */
-.insignias-page .badge-progress-fill {
-  box-shadow:
-    0 0 12px color-mix(
-      in srgb,
-      var(--badge-color) 28%,
-      transparent
-    );
-}
-
-/* La superficie de la tarjeta objetivo también es oscura */
-.insignias-page .badge-objective-panel {
-  color: #f1f5ff;
-  background: rgba(5, 12, 25, 0.88) !important;
-}
-
-/* ==========================================================
-   VENTANA DE DETALLES
-   createPortal la coloca dentro de document.body.
-   Mantenemos el modal oscuro, sin importar el tema exterior.
-   ========================================================== */
-
 .badge-detail-panel {
-  color: #f1f5ff !important;
-  background: #081321 !important;
-  border-color: color-mix(
-    in srgb,
-    var(--badge-color) 45%,
-    rgba(150, 190, 255, 0.12)
-  ) !important;
-
-  box-shadow:
-    0 0 60px color-mix(
-      in srgb,
-      var(--badge-color) 9%,
-      transparent
-    ),
-    0 24px 90px rgba(0, 0, 0, 0.65);
-
-  transition:
-    background-color 250ms ease,
-    border-color 250ms ease,
-    color 250ms ease;
+  color: var(--insignias-text) !important;
+  background: var(--insignias-panel) !important;
+  border-color: var(--insignias-panel-border) !important;
+  box-shadow: 0 24px 90px rgba(0, 0, 0, 0.22) !important;
+  transition: background-color 250ms ease, border-color 250ms ease, color 250ms ease;
 }
-
-/* Fondo de la ilustración dentro del modal */
 .badge-detail-panel .badge-detail-art {
-  background:
-    linear-gradient(
-      145deg,
-      #080e1a,
-      #0b1827 50%,
-      #050a14
-    ) !important;
+  color: var(--insignias-text);
+  background: var(--insignias-panel) !important;
+  border-color: var(--insignias-panel-border) !important;
 }
-
-/* Garantiza la lectura de títulos y descripciones */
-.badge-detail-panel .text-white {
-  color: #f8fbff !important;
-}
-
-.badge-detail-panel .text-slate-200 {
-  color: #e4ecfa !important;
-}
-
+.badge-detail-panel .text-white,
+.badge-detail-panel .text-slate-200,
 .badge-detail-panel .text-slate-300 {
-  color: #c2cee0 !important;
+  color: var(--insignias-text) !important;
 }
-
-.badge-detail-panel .text-slate-400 {
-  color: #a6b5cb !important;
-}
-
+.badge-detail-panel .text-slate-400,
 .badge-detail-panel .text-slate-500 {
-  color: #91a1b9 !important;
+  color: var(--insignias-muted) !important;
 }
-
-/* Objetivo y recompensa: superficies oscuras con buen contraste */
-.badge-detail-panel .badge-objective-panel {
-  color: #f1f5ff !important;
-  background: rgba(5, 12, 25, 0.94) !important;
+.badge-detail-panel .bg-white\\/\\[0\\.025\\] {
+  background: color-mix(in srgb, var(--insignias-text) 4%, var(--insignias-panel)) !important;
 }
-
-.badge-detail-panel .bg-white\/\[0\.025\] {
-  background: rgba(255, 255, 255, 0.035) !important;
-}
-
-.badge-detail-panel .bg-black\/60 {
-  color: #f1f5ff;
-  background: rgba(0, 0, 0, 0.72) !important;
-}
-
-/* El botón de cerrar mantiene un contraste alto */
 .badge-detail-panel button {
-  color: #f1f5ff;
+  color: var(--insignias-text);
 }
-
-/* El tema de la página no modifica el fondo del modal */
-:root:not([data-theme="dark"]) .badge-detail-panel {
-  color: #f1f5ff !important;
-  background: #081321 !important;
-}
-
-:root:not([data-theme="dark"]) .badge-detail-panel .badge-detail-art {
-  background:
-    linear-gradient(
-      145deg,
-      #080e1a,
-      #0b1827 50%,
-      #050a14
-    ) !important;
-}
-
-/* Encabezado de insignias sobre superficie neutra y adaptable al tema. */
 .insignias-page .badge-header {
-  color: var(--app-text);
+  color: var(--insignias-text);
+  background: var(--insignias-panel) !important;
+  border-color: var(--insignias-panel-border) !important;
 }
-
-/* Ajustes para móviles */
-@media (max-width: 640px) {
-  .insignias-page {
-    background-attachment: scroll;
-    background-position: center top;
-  }
-}
-
-/* Accesibilidad: reducir animaciones si el usuario lo solicita */
 @media (prefers-reduced-motion: reduce) {
   .insignias-page,
   .insignias-page .insignias-panel,
@@ -340,7 +186,6 @@ body {
     transition: none;
   }
 }
-
 
 /* Animación de apertura de cofres de ¿Qué es esa vaina? */
 @keyframes chest-open-sequence {

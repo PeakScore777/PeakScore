@@ -16,7 +16,10 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import {
+  BASE_BODY_TYPES,
   GENERATED_COUNT,
+  bodyTypeItem,
+  lineages,
   RARITIES,
   allColorsPrice,
   bundlePrice,
@@ -73,6 +76,7 @@ const featured = CHARACTERS.map((character, index) => {
   for (const error of built.errors) errors.push(`Personaje ${character.id}: ${error}`);
   const own = Object.values(built.pieces).map((p) => p.id).filter((id) => !FREE_ITEMS.includes(id));
   const { full, price } = bundlePrice(own, piecePrices);
+  if (!BASE_BODY_TYPES.includes(character.bodyType)) own.push(bodyTypeItem(character.bodyType));
   return {
     id: `char:${character.id}`,
     name: character.name,
@@ -124,6 +128,7 @@ fs.writeFileSync(path.join(ROOT, "public/avatar-assets/lpc/shop.json"), JSON.str
   starter: { v: 1, animation: "idle", ...STARTER_AVATAR, pieces: starter.pieces },
   piecePrices,
   characters: featured,
+  lineages: lineages(catalog, data, { pieces: starter.pieces }),
   generatedCount: GENERATED_COUNT,
 }));
 fs.writeFileSync(path.join(ROOT, "lib/avatar/market-data.json"), `${JSON.stringify(data)}\n`);

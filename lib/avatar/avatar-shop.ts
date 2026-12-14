@@ -16,6 +16,8 @@ export type ShopCharacter = {
   name: string;
   tagline: string;
   season?: string;
+  /** Raza o complexión (categoría Linajes). */
+  lineage?: boolean;
   /** Hecho a mano: aparece primero en la tienda. */
   featured?: boolean;
   /** Oficio o estilo: Guerreros, Magia, Aventureros… */
@@ -37,6 +39,8 @@ export type AvatarShop = {
   piecePrices: Record<string, number>;
   /** Solo los destacados; los generados se arman con market.generatedCharacter. */
   characters: ShopCharacter[];
+  /** Razas y complexiones (categoría Linajes del Mercado). */
+  lineages: ShopCharacter[];
   generatedCount: number;
 };
 
@@ -66,6 +70,9 @@ export function allColorsPrice(catalog: LpcCatalog, itemId: string, unitPrice: n
 export function generatedCharacter(catalog: LpcCatalog, shop: Pick<AvatarShop, "free" | "piecePrices">, index: number): ShopCharacter | null {
   return market.generatedCharacter(catalog, shop, index) as ShopCharacter | null;
 }
+
+export const bodyTypeItem = (bodyType: string) => market.bodyTypeItem(bodyType) as string;
+export const bodyTypeUsable = (bodyType: string, usable: Set<string>) => market.bodyTypeUsable(bodyType, usable) as boolean;
 
 export const generatedIndexOf = (offerId: string) => market.generatedIndexOf(offerId) as number | null;
 
@@ -106,7 +113,7 @@ export function loadMarketIndex() {
 }
 
 /** Súbelo cada vez que se regenere shop.json para que el navegador no use una copia vieja. */
-const SHOP_VERSION = "2026121405";
+const SHOP_VERSION = "2026121406";
 
 let shopPromise: Promise<AvatarShop> | null = null;
 

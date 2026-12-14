@@ -46,6 +46,7 @@ const TRYON_KEY = "peakscore.avatar.tryon.v1";
 const PAGE_SIZE = 30;
 const CATEGORIES = [
   { id: "personajes", label: "Personajes" },
+  { id: "linajes", label: "Linajes" },
   { id: "cabello", label: "Cabello" },
   { id: "ropa", label: "Ropa" },
   { id: "accesorios", label: "Accesorios" },
@@ -94,7 +95,7 @@ function characterAt(catalog: LpcCatalog, shop: AvatarShop, index: number) {
 
 function findCharacter(catalog: LpcCatalog, shop: AvatarShop, id: string) {
   const index = generatedIndexOf(id);
-  return index !== null ? characterAt(catalog, shop, index) : shop.characters.find((c) => c.id === id) ?? null;
+  return index !== null ? characterAt(catalog, shop, index) : [...shop.characters, ...(shop.lineages ?? [])].find((c) => c.id === id) ?? null;
 }
 
 /** "capa~red" → { id: "capa", key: "red" } */
@@ -527,11 +528,17 @@ export default function MarketPage() {
     if (sort === "name") characterKeys.sort((a, b) => nameOf(a).localeCompare(nameOf(b), "es"));
   }
 
+  // ------------------------------------------------ Linajes (razas y complexiones)
+  const lineageList = category !== "linajes" ? [] : (shop.lineages ?? [])
+    .filter((c) => (race === "all" || c.race === race) && (rarity === "all" || c.rarity === rarity) && inPrice(c.price))
+    .filter((c) => !term || `${c.name} ${c.race} ${c.tagline}`.toLocaleLowerCase("es").includes(term))
+    .sort((a, b) => (sort === "expensive" ? b.price - a.price : sort === "name" ? a.name.localeCompare(b.name, "es") : a.price - b.price));
+
   // ------------------------------------------------ Piezas, un artículo por color
   const catalogCategory = catalog.categories.find((c) => c.id === category);
   const activeGroup = catalogCategory?.groups.find((g) => g.id === groupId);
   let listings: string[] = [];
-  if (category !== "personajes") {
+  if (category !== "personajes" && category !== "linajes") {
     const groups = activeGroup ? [activeGroup] : catalogCategory?.groups ?? [];
     const rounds: string[][] = [];
     for (const id of new Set(groups.flatMap((g) => g.items))) {
@@ -556,7 +563,7 @@ export default function MarketPage() {
     if (sort === "name") listings = listings.sort((a, b) => catalog.items[splitListing(a).id].n.localeCompare(catalog.items[splitListing(b).id].n, "es"));
   }
 
-  const total = category === "personajes" ? characterKeys.length : listings.length;
+  const total = category === "personajes" ? characterKeys.length : category === "linajes" ? lineageList.length : listings.length;
   const pages = Math.max(1, Math.ceil(total / PAGE_SIZE));
   const currentPage = Math.min(page, pages);
   const from = (currentPage - 1) * PAGE_SIZE;
@@ -621,7 +628,7 @@ export default function MarketPage() {
                 </button>
               </div>
               <FilterSelect label="Categoría" value={category} options={CATEGORIES}
-                onChange={(v) => { setCategory(v); setGroupId(null); resetPage(); }} />
+                onChange={(v) => { setCategory(v); setGroupId(null); setRace("all"); resetPage(); }} />
               <span className={styles.coinPill} aria-label={`${formatCoins(ownership.coins)} PeakCoins`}>
                 <Image src="/images/currency/peakcoin.webp" alt="" width={20} height={20} unoptimized style={{ imageRendering: "pixelated" }} />
                 {formatCoins(ownership.coins)}
@@ -630,7 +637,7 @@ export default function MarketPage() {
             </header>
 
             <div className={`${styles.scroll} mt-5 flex items-center gap-3 overflow-x-auto pb-1`}>
-              {category !== "personajes" && (activeGroup ? (
+              {category !== "personajes" && category !== "linajes" && (activeGroup ? (
                 <button type="button" className={styles.chipActive} onClick={() => { setGroupId(null); resetPage(); }} aria-label={`Quitar filtro ${activeGroup.label}`}>
                   {activeGroup.label} <X size={15} aria-hidden="true" />
                 </button>
@@ -638,6 +645,9 @@ export default function MarketPage() {
                 <FilterSelect label="Sección" value="" options={[{ id: "", label: `Todo en ${catalogCategory?.label ?? ""}` }, ...(catalogCategory?.groups ?? []).map((g) => ({ id: g.id, label: g.label }))]}
                   onChange={(v) => { setGroupId(v || null); resetPage(); }} />
               ))}
+              {category === "linajes" && (
+                <FilterSelect label="Tipo" value={race} options={[{ id: "all", label: "Razas y complexiones" }, ...[...new Set((shop.lineages ?? []).map((l) => l.race))].map((r) => ({ id: r, label: r }))]} onChange={(v) => { setRace(v); resetPage(); }} />
+              )}
               {category === "personajes" && (
                 <>
                   <FilterSelect label="Estilo" value={family} options={[{ id: "all", label: "Todos los estilos" }, ...[...index.families].sort((a, b) => a.localeCompare(b, "es")).map((f) => ({ id: f, label: f }))]} onChange={(v) => { setFamily(v); resetPage(); }} />
@@ -651,7 +661,7 @@ export default function MarketPage() {
 
             <p className="mt-4 text-sm text-[var(--ink-soft)]">
               {!signedIn ? "Inicia sesión para comprar con tus PeakCoins. " : ""}
-              {formatCoins(total)} {category === "personajes" ? "personajes" : "artículos"}
+              {formatCoins(total)} {category === "personajes" ? "personajes" : category === "linajes" ? "linajes" : "artículos"}
               {pages > 1 ? `, página ${formatCoins(currentPage)} de ${formatCoins(pages)}` : ""}
             </p>
 
@@ -659,7 +669,13 @@ export default function MarketPage() {
               <p className="py-16 text-center text-[var(--ink-soft)]">Nada coincide con esos filtros. Quita alguno o busca otra palabra.</p>
             ) : (
               <ul className="mt-4 grid grid-cols-[repeat(auto-fill,minmax(168px,1fr))] gap-x-5 gap-y-7">
-                {category === "personajes"
+                {category === "linajes"
+                  ? lineageList.slice(from, from + PAGE_SIZE).map((c) => (
+                    <li key={c.id}>
+                      <CharacterTile catalog={catalog} character={c} owned={ownedOffers.has(c.id)} onOpen={() => open({ kind: "character", id: c.id })} />
+                    </li>
+                  ))
+                  : category === "personajes"
                   ? characterKeys.slice(from, from + PAGE_SIZE).map((key) => {
                     const character = key < 0 ? shop.characters[-key - 1] : characterAt(catalog, shop, key);
                     if (!character) return null;
@@ -934,24 +950,39 @@ function CharacterDetail({ catalog, shop, index, baseAvatar, ownedItems, ownedOf
                 </button>
               )}
             </dd>
-            <dt>Piezas sueltas</dt><dd><CoinAmount value={character.fullPrice} struck /> <span className="text-[var(--ink-soft)]">(ahorras {formatCoins(character.fullPrice - character.price)})</span></dd>
-            <dt>Estilo</dt><dd>{character.family}</dd>
-            <dt>Raza</dt><dd>{character.race}</dd>
+            {!character.lineage && character.fullPrice > character.price && (
+              <><dt>Piezas sueltas</dt><dd><CoinAmount value={character.fullPrice} struck /> <span className="text-[var(--ink-soft)]">(ahorras {formatCoins(character.fullPrice - character.price)})</span></dd></>
+            )}
+            {character.lineage ? (
+              <><dt>Qué desbloquea</dt><dd>{character.id.startsWith("char:cuerpo-") ? "Una complexión nueva en tu editor, con toda tu ropa compatible." : "Las cabezas y rasgos de esta raza para combinarlos con lo que quieras."}</dd></>
+            ) : (
+              <><dt>Estilo</dt><dd>{character.family}</dd></>
+            )}
+            <dt>{character.lineage ? "Tipo" : "Raza"}</dt><dd>{character.race}</dd>
             <dt>Rareza</dt><dd><span className={styles.rarityText} data-rarity={character.rarity}>{RARITY_LABELS[character.rarity]}</span></dd>
           </dl>
         </div>
       </div>
 
-      <Shelf title={`Incluye ${character.items.length} piezas`}>
-        {character.items.map((id) => {
+      {character.items.some((id) => catalog.items[id]) && (
+      <Shelf title={`Incluye ${character.items.filter((id) => catalog.items[id]).length} piezas`}>
+        {character.items.filter((id) => catalog.items[id]).map((id) => {
           const piece = Object.values(character.preview.pieces).find((p) => p.id === id);
           const key = piece ? (colorsOf(catalog, id).find((o) => (o.variant && o.variant === piece.variant) || (o.palette && o.channel && piece.colors?.[o.channel] === o.palette))?.key ?? null) : null;
           return <PieceTile key={id} catalog={catalog} shop={shop} itemId={id} colorKey={key} owned={ownsListing(ownedItems, id, key)} onOpen={() => onOpen({ kind: "piece", id, color: key })} />;
         })}
       </Shelf>
+      )}
+      {character.lineage && (
+        <Shelf title="Otros linajes">
+          {(shop.lineages ?? []).filter((c) => c.id !== character.id).map((c) => <CharacterTile key={c.id} compact catalog={catalog} character={c} owned={ownedOffers.has(c.id)} onOpen={() => onOpen({ kind: "character", id: c.id })} />)}
+        </Shelf>
+      )}
+      {similar.length > 0 && (
       <Shelf title="Recomendaciones">
         {similar.map((c) => <CharacterTile key={c.id} compact catalog={catalog} character={c} owned={ownedOffers.has(c.id)} onOpen={() => onOpen({ kind: "character", id: c.id })} />)}
       </Shelf>
+      )}
       {sameRace.length > 0 && (
         <Shelf title={`Más ${character.race.toLocaleLowerCase("es")}`}>
           {sameRace.map((c) => <CharacterTile key={c.id} compact catalog={catalog} character={c} owned={ownedOffers.has(c.id)} onOpen={() => onOpen({ kind: "character", id: c.id })} />)}

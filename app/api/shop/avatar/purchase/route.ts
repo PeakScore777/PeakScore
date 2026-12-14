@@ -16,7 +16,7 @@ const NO_STORE = { "Cache-Control": "private, no-store", "X-Content-Type-Options
 const OFFER_ID = /^(char|piece):[a-z0-9_-]{1,80}(~[a-z0-9_]{1,40})?$/;
 const catalog = catalogJson as unknown as LpcCatalog;
 const prices = marketData.piecePrices as Record<string, number>;
-const featured = (shopJson as unknown as AvatarShop).characters;
+const featured = [...(shopJson as unknown as AvatarShop).characters, ...(shopJson as unknown as AvatarShop).lineages];
 
 type OfferRow = { id: string; kind: "character" | "piece"; name: string; price_coins: number; rarity: string; items: string[]; sort_order: number };
 

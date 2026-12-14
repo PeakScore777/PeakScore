@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { isSameOriginMutation, readBodyWithinLimit } from "@/lib/security/request-guards";
 import { isDressed, sanitizeAvatarConfig, type LpcCatalog } from "@/lib/avatar/lpc-catalog";
-import { lockedPieces, usableItems, type AvatarShop } from "@/lib/avatar/avatar-shop";
+import { bodyTypeUsable, lockedPieces, usableItems, type AvatarShop } from "@/lib/avatar/avatar-shop";
 import { isNotMigrated, readAvatarOwnership } from "@/lib/avatar/avatar-ownership";
 import catalogJson from "@/public/avatar-assets/lpc/catalog.json";
 import marketData from "@/lib/avatar/market-data.json";
@@ -40,7 +40,7 @@ export async function GET() {
   const usable = usableItems(shop, ownership.ownedItems);
   let config = avatarResult.data ? sanitizeAvatarConfig(catalog, avatarResult.data.config) : null;
   // Si una pieza dejó de estar disponible, se vuelve al kit inicial.
-  if (config && lockedPieces(config, usable, catalog).length > 0) config = null;
+  if (config && (lockedPieces(config, usable, catalog).length > 0 || !bodyTypeUsable(config.bodyType, usable))) config = null;
 
   return NextResponse.json(
     { config, updatedAt: avatarResult.data?.updated_at ?? null, storage, ...ownership },
@@ -72,6 +72,9 @@ export async function PUT(request: Request) {
   // Solo se guardan piezas gratuitas o compradas: la comprobación ocurre aquí, en el servidor.
   const ownership = await readAvatarOwnership(supabase, user.id);
   const locked = lockedPieces(config, usableItems(shop, ownership.ownedItems), catalog);
+  if (!bodyTypeUsable(config.bodyType, usableItems(shop, ownership.ownedItems))) {
+    return fail("Esa complexión se desbloquea en el Mercado, en Linajes.", 403, { locked: [`bodytype-${config.bodyType}`] });
+  }
   if (locked.length > 0) {
     const names = locked.map((id) => catalog.items[id]?.n ?? id);
     return fail(`Aún no tienes ${names.join(", ")}. Cómpralas en el Mercado para guardarlas.`, 403, { locked });

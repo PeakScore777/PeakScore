@@ -26,9 +26,11 @@ import {
 } from "@/lib/avatar/lpc-catalog";
 import { loadCatalog, loadCredits } from "@/lib/avatar/lpc-renderer";
 import { colorKeyOf, equippedColorKey } from "@/lib/avatar/market.mjs";
-import { formatCoins, generatedCharacter, generatedIndexOf, loadShop, lockedPieces, pieceOfferId, usableItems, type AvatarShop, type ShopCharacter } from "@/lib/avatar/avatar-shop";
+import { bodyTypeUsable, formatCoins, generatedCharacter, generatedIndexOf, loadShop, lockedPieces, pieceOfferId, usableItems, type AvatarShop, type ShopCharacter } from "@/lib/avatar/avatar-shop";
 
 const DRAFT_KEY = "peakscore.avatar.draft.v1";
+/** Nombres propios de las pestañas del editor. */
+const TAB_NAMES: Record<string, string> = { cuerpo: "Apariencia", cabello: "Peinados", ropa: "Vestuario", accesorios: "Adornos", equipo: "Arsenal" };
 /** Lo que el Mercado manda a probar ("Abrir en el editor"); se usa una sola vez. */
 const TRYON_KEY = "peakscore.avatar.tryon.v1";
 const RECENT_KEY = "peakscore.avatar.recent.v1";
@@ -398,15 +400,15 @@ export default function AvatarStudio() {
   const ownedCharacters: ShopCharacter[] = shop
     ? ownedOffers.flatMap((offerId) => {
       const index = generatedIndexOf(offerId);
-      const character = index !== null ? generatedCharacter(catalog, shop, index) : shop.characters.find((c) => c.id === offerId);
-      return character ? [character] : [];
+      const character = index !== null ? generatedCharacter(catalog, shop, index) : [...shop.characters, ...(shop.lineages ?? [])].find((c) => c.id === offerId);
+      return character && !character.id.startsWith("char:cuerpo-") ? [character] : [];
     })
     : [];
   const breadcrumb = query.trim()
     ? ["Búsqueda", `«${query.trim()}»`]
-    : tab === "recientes" ? ["Recientes", "Añadido recientemente"]
-      : tab === "avatares" ? ["Avatares", avatarSub === "comprados" ? "Comprados" : "Creaciones"]
-        : [tabCategory?.label ?? "", tabGroup?.label ?? "Todo"];
+    : tab === "recientes" ? ["Lo último", "Usado hace poco"]
+      : tab === "avatares" ? ["Mis looks", avatarSub === "comprados" ? "Adquiridos" : "Mis diseños"]
+        : [TAB_NAMES[tabCategory?.id ?? ""] ?? tabCategory?.label ?? "", tabGroup?.label ?? "Todo"];
 
   const applyLook = (look: AvatarConfig) => {
     const next = sanitizeAvatarConfig(catalog, look);
@@ -446,9 +448,9 @@ export default function AvatarStudio() {
     }
   };
   const tabs = [
-    { id: "recientes", label: "Recientes" },
-    { id: "avatares", label: "Avatares" },
-    ...catalog.categories.map((c) => ({ id: c.id, label: c.label })),
+    { id: "recientes", label: "Lo último" },
+    { id: "avatares", label: "Mis looks" },
+    ...catalog.categories.map((c) => ({ id: c.id, label: TAB_NAMES[c.id] ?? c.label })),
   ];
 
   return (
@@ -456,8 +458,6 @@ export default function AvatarStudio() {
       <header className="mx-auto flex max-w-[1380px] flex-wrap items-center justify-between gap-4">
         <h1 className={styles.editorTitle}>Editor de avatares</h1>
         <div className="flex flex-wrap items-center gap-3">
-          <span className="text-[15px] text-[var(--ink-soft)]">Explora el Mercado para encontrar más ropa.</span>
-          <Link href="/mercado" className={styles.getMore}>Obtener más</Link>
           <span className={styles.coinPill} aria-label={`${formatCoins(coins)} PeakCoins`}>
             <Image src="/images/currency/peakcoin.webp" alt="" width={20} height={20} unoptimized style={{ imageRendering: "pixelated" }} />
             {formatCoins(coins)}
@@ -505,7 +505,7 @@ export default function AvatarStudio() {
             <span>Tipo de cuerpo</span>
             <span className={styles.pill}>
               <select value={config.bodyType} onChange={(e) => changeBodyType(e.target.value as BodyType)}>
-                {catalog.bodyTypes.filter((bt) => bt === "male" || bt === "female" || bt === config.bodyType).map((bt) => <option key={bt} value={bt}>{bt === "male" ? "Hombre" : bt === "female" ? "Mujer" : BODY_TYPE_LABELS[bt]}</option>)}
+                {catalog.bodyTypes.filter((bt) => bodyTypeUsable(bt, usable) || bt === config.bodyType).map((bt) => <option key={bt} value={bt}>{bt === "male" ? "Hombre" : bt === "female" ? "Mujer" : BODY_TYPE_LABELS[bt]}</option>)}
               </select>
               <ChevronDown size={16} aria-hidden="true" />
             </span>
@@ -550,7 +550,7 @@ export default function AvatarStudio() {
                 {tab === "avatares"
                   ? (["comprados", "creaciones"] as const).map((sub) => (
                     <button key={sub} type="button" className={styles.editorMenuItem} aria-pressed={avatarSub === sub} onClick={() => { setAvatarSub(sub); setMenuOpen(false); }}>
-                      {sub === "comprados" ? "Comprados" : "Creaciones"}
+                      {sub === "comprados" ? "Adquiridos" : "Mis diseños"}
                     </button>
                   ))
                   : [{ id: null as string | null, label: "Todo" }, ...(tabCategory?.groups ?? []).map((g) => ({ id: g.id as string | null, label: g.label }))].map((g) => (
@@ -568,7 +568,7 @@ export default function AvatarStudio() {
             </p>
             {tab === "avatares" && avatarSub === "creaciones" && !query && (
               <button type="button" className={styles.smallButton} onClick={() => setNaming("")}>
-                <Plus size={15} aria-hidden="true" /> Crear un nuevo personaje
+                <Plus size={15} aria-hidden="true" /> Guardar este look
               </button>
             )}
             <label className="relative flex w-full items-center sm:w-[240px]">
@@ -581,7 +581,7 @@ export default function AvatarStudio() {
           {tab === "avatares" && !query ? (
             avatarSub === "creaciones" ? (
               outfits.length === 0 ? (
-                <p className="py-14 text-center text-[var(--ink-soft)]">Aún no tienes creaciones. Arma un look y toca «Crear un nuevo personaje» para guardarlo.</p>
+                <p className="py-14 text-center text-[var(--ink-soft)]">Aún no tienes diseños. Arma un look y toca «Guardar este look».</p>
               ) : (
                 <ul className="mt-4 grid grid-cols-[repeat(auto-fill,minmax(140px,1fr))] gap-x-4 gap-y-6">
                   {outfits.map((outfit) => (
@@ -703,14 +703,14 @@ export default function AvatarStudio() {
         <div className="fixed inset-0 z-[90] grid place-items-center bg-[#0008] p-4" role="dialog" aria-modal="true" aria-labelledby="new-outfit-title" onClick={() => setNaming(null)}>
           <form className={styles.editorDialog} onClick={(e) => e.stopPropagation()} onSubmit={(e) => { e.preventDefault(); if (naming.trim()) void saveOutfit(naming); }}>
             <div className="flex items-start justify-between gap-4">
-              <h2 id="new-outfit-title" className="text-lg font-bold">Crear un nuevo personaje</h2>
+              <h2 id="new-outfit-title" className="text-lg font-bold">Guardar este look</h2>
               <button type="button" aria-label="Cerrar" onClick={() => setNaming(null)}><X size={18} aria-hidden="true" /></button>
             </div>
-            <p className="mt-1 text-[15px] text-[var(--ink-soft)]">El personaje se creará según el aspecto actual de tu avatar.</p>
-            <input autoFocus maxLength={40} value={naming} onChange={(e) => setNaming(e.target.value)} placeholder="Nombra tu personaje" className={`${styles.shopSearch} mt-4`} style={{ paddingLeft: 14 }} />
+            <p className="mt-1 text-[15px] text-[var(--ink-soft)]">Se guarda tal como se ve ahora tu avatar.</p>
+            <input autoFocus maxLength={40} value={naming} onChange={(e) => setNaming(e.target.value)} placeholder="Ponle un nombre" className={`${styles.shopSearch} mt-4`} style={{ paddingLeft: 14 }} />
             <div className="mt-5 flex justify-end gap-3">
               <button type="button" className={styles.smallButton} onClick={() => setNaming(null)}>Cancelar</button>
-              <button type="submit" className={styles.smallButton} data-primary="true" disabled={!naming.trim()}>Crear</button>
+              <button type="submit" className={styles.smallButton} data-primary="true" disabled={!naming.trim()}>Guardar</button>
             </div>
           </form>
         </div>

@@ -110,7 +110,7 @@ export default function RegisterMethodPage() {
   return (
     <main className="min-h-[100svh] overflow-x-hidden bg-[#0b0b0c] px-4 py-8 text-white sm:px-6 sm:py-12">
       <div className="mx-auto flex w-full max-w-[650px] flex-col justify-center">
-        <PeakyAuthHero title={displayName.trim() ? "¡Ya casi, " + displayName.trim() + "!" : "Tu plan está listo"} subtitle="Tu preparación para el ICFES ya está personalizada. Ahora crea tu cuenta para comenzar." progress={100} onBack={() => router.push("/register")} showMascot={false} contentOffsetX={300} />
+        <PeakyAuthHero title={displayName.trim() ? "¡Ya casi, " + displayName.trim() + "!" : "Tu plan está listo"} subtitle="Tu preparación para el ICFES ya está personalizada. Ahora crea tu cuenta para comenzar." progress={100} onBack={() => router.push("/register")} showMascot={false} contentOffsetX={150} />
 
         <div className="mt-6 space-y-3">
           <button type="button" onClick={() => void handleOAuth("google")} disabled={Boolean(loading)} className="flex min-h-[61px] w-full items-center justify-center gap-3 rounded-[17px] border border-white/[0.12] bg-[#1b1b1d] px-5 text-[15px] font-bold text-white shadow-[0_3px_0_rgba(255,255,255,.05)] transition hover:border-white/25 hover:bg-[#242427] active:scale-[.99] disabled:cursor-wait disabled:opacity-55">

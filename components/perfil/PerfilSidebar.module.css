@@ -97,3 +97,48 @@ Adapted for the PeakScore profile sidebar toggle. */
     transition: none !important;
   }
 }
+
+
+/* Globo de diálogo del mago: contorno fino y cola integrada.
+   Se desplaza 3px hacia arriba sin mover al personaje. */
+.founderQuoteBubble {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  width: 100%;
+  min-height: 76px;
+  align-items: center;
+  justify-content: center;
+  padding: 12px 14px;
+  border: 1px solid color-mix(in srgb, var(--foreground) 72%, transparent);
+  border-radius: 15px 15px 15px 4px;
+  background: var(--background);
+  color: var(--foreground);
+  box-shadow: none;
+  text-align: center;
+  font-family: var(--font-press-start), "Press Start 2P", monospace;
+  font-size: clamp(8px, 0.56vw, 10px);
+  font-weight: 400;
+  line-height: 1.9;
+  overflow-wrap: anywhere;
+  text-shadow: none;
+  transform: translateY(-3px);
+}
+
+.founderQuoteBubble::after {
+  content: "";
+  position: absolute;
+  bottom: -7px;
+  left: 22px;
+  width: 12px;
+  height: 12px;
+  border-right: 1px solid color-mix(in srgb, var(--foreground) 72%, transparent);
+  border-bottom: 1px solid color-mix(in srgb, var(--foreground) 72%, transparent);
+  background: var(--background);
+  transform: rotate(45deg);
+}
+
+.founderQuoteBubble p {
+  width: 100%;
+  margin: 0;
+}

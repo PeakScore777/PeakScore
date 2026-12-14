@@ -4,9 +4,9 @@ MIT License, Copyright (c) Nawsome, uxRakhal (Debayan mukherjee)
 
 .container {
   display: flex;
-  width: 90px;
-  height: 52px;
-  flex: 0 0 90px;
+  width: 128px;
+  height: 72px;
+  flex: 0 0 128px;
   align-items: center;
   justify-content: center;
   overflow: visible;
@@ -25,7 +25,7 @@ MIT License, Copyright (c) Nawsome, uxRakhal (Debayan mukherjee)
   display: block;
   width: 120px;
   height: 66px;
-  transform: scale(0.7);
+  transform: scale(0.85);
   transform-origin: center;
   animation: bounce05 var(--duration) linear infinite;
 }
@@ -146,9 +146,9 @@ MIT License, Copyright (c) Nawsome, uxRakhal (Debayan mukherjee)
 }
 
 @keyframes bounce05 {
-  85%, 92%, 100% { transform: scale(0.7) translateY(0); }
-  89% { transform: scale(0.7) translateY(-4px); }
-  95% { transform: scale(0.7) translateY(2px); }
+  85%, 92%, 100% { transform: scale(0.85) translateY(0); }
+  89% { transform: scale(0.85) translateY(-4px); }
+  95% { transform: scale(0.85) translateY(2px); }
 }
 
 @keyframes slide05 {
@@ -244,20 +244,21 @@ MIT License, Copyright (c) Nawsome, uxRakhal (Debayan mukherjee)
 
 @media (max-width: 380px) {
   .container {
-    width: 76px;
-    flex-basis: 76px;
+    width: 108px;
+    height: 68px;
+    flex-basis: 108px;
   }
 
   .typewriter {
-    transform: scale(0.62);
+    transform: scale(0.72);
     animation-name: bounceSmall;
   }
 }
 
 @keyframes bounceSmall {
-  85%, 92%, 100% { transform: scale(0.62) translateY(0); }
-  89% { transform: scale(0.62) translateY(-4px); }
-  95% { transform: scale(0.62) translateY(2px); }
+  85%, 92%, 100% { transform: scale(0.72) translateY(0); }
+  89% { transform: scale(0.72) translateY(-4px); }
+  95% { transform: scale(0.72) translateY(2px); }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -266,6 +267,10 @@ MIT License, Copyright (c) Nawsome, uxRakhal (Debayan mukherjee)
   .paper,
   .keyboard::after {
     animation: none;
+  }
+
+  .typewriter {
+    transform: scale(0.85);
   }
 
   .paper {

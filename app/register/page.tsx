@@ -1453,7 +1453,18 @@ export default function RegisterPage() {
           decimo: "Décimo (10.º)",
           undecimo: "Undécimo (11.º)",
         };
-        const needOptions = isParent ? PARENT_NEEDS : isProfessor ? PROFESSOR_NEEDS : STUDENT_NEEDS;
+        const needOptions = isParent
+          ? PARENT_NEEDS
+          : isProfessor
+            ? PROFESSOR_NEEDS
+            : isOther
+              ? ([
+                  ["prepare_icfes", "Prepararme para el ICFES"],
+                  ["improve_learning", "Aprender de forma más efectiva"],
+                  ["support_someone", "Acompañar a alguien en sus estudios"],
+                  ["explore", "Solo estoy explorando"],
+                ] as const)
+              : STUDENT_NEEDS;
         const selectedNeed = needOptions.find(([value]) => value === answers.currentNeed)?.[1] ?? "Preparación personalizada";
         const selectedGrade = gradeLabels[answers.schoolGrade];
         const educationDetail = [
@@ -1490,7 +1501,7 @@ export default function RegisterPage() {
         return (
           <div className="space-y-5">
             <div className="overflow-hidden rounded-[18px] border border-white/[0.12] bg-[#1b1b1d] px-4 py-1 sm:px-5">
-              {summaryItems.map(({ label, value, detail, Icon }, index) => (
+              {summaryItems.map(({ label, value, detail, Icon }) => (
                 <div key={label} className="flex items-center gap-3 border-b border-white/[0.09] py-4 last:border-0">
                   <span
                     className="grid h-10 w-10 shrink-0 place-items-center rounded-full"

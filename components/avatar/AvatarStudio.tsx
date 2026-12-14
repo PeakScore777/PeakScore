@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { Check, ChevronDown, ChevronRight, Lock, Plus, RotateCcw, RotateCw, Search, Trash2, Undo2, X, ZoomIn, ZoomOut, ScrollText } from "lucide-react";
@@ -96,6 +96,98 @@ function carryColors(catalog: LpcCatalog, item: CatalogItem, previous?: Equipped
   return Object.keys(colors).length ? colors : undefined;
 }
 
+function bodyTypeLabel(bodyType: BodyType) {
+  return bodyType === "male" ? "Hombre" : bodyType === "female" ? "Mujer" : BODY_TYPE_LABELS[bodyType];
+}
+
+function BodyTypeSelect({ value, options, onChange }: {
+  value: BodyType;
+  options: readonly BodyType[];
+  onChange: (bodyType: BodyType) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const rootRef = useRef<HTMLDivElement | null>(null);
+  const triggerRef = useRef<HTMLButtonElement | null>(null);
+  const selectedOptionRef = useRef<HTMLButtonElement | null>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    selectedOptionRef.current?.focus();
+
+    function closeOutside(event: PointerEvent) {
+      if (!(event.target instanceof Node) || rootRef.current?.contains(event.target)) return;
+      setOpen(false);
+    }
+    function closeOnEscape(event: KeyboardEvent) {
+      if (event.key !== "Escape") return;
+      setOpen(false);
+      triggerRef.current?.focus();
+    }
+
+    document.addEventListener("pointerdown", closeOutside);
+    document.addEventListener("keydown", closeOnEscape);
+    return () => {
+      document.removeEventListener("pointerdown", closeOutside);
+      document.removeEventListener("keydown", closeOnEscape);
+    };
+  }, [open]);
+
+  return (
+    <div ref={rootRef} className={styles.bodyTypeSelect}>
+      <button
+        ref={triggerRef}
+        type="button"
+        className={styles.bodyTypeTrigger}
+        aria-label={`Tipo de cuerpo: ${bodyTypeLabel(value)}`}
+        aria-haspopup="listbox"
+        aria-expanded={open}
+        aria-controls="avatar-body-type-options"
+        onClick={() => setOpen((current) => !current)}
+      >
+        <span>{bodyTypeLabel(value)}</span>
+        <ChevronDown size={17} aria-hidden="true" />
+      </button>
+      {open && (
+        <div id="avatar-body-type-options" className={styles.bodyTypeMenu} role="listbox" aria-label="Tipo de cuerpo">
+          {options.map((option) => (
+            <button
+              key={option}
+              ref={option === value ? selectedOptionRef : undefined}
+              type="button"
+              role="option"
+              aria-selected={option === value}
+              className={option === value ? styles.bodyTypeOptionSelected : styles.bodyTypeOption}
+              onClick={() => {
+                onChange(option);
+                setOpen(false);
+                triggerRef.current?.focus();
+              }}
+              onKeyDown={(event) => {
+                if (!["ArrowDown", "ArrowUp", "Home", "End"].includes(event.key)) return;
+                const buttons = Array.from(rootRef.current?.querySelectorAll<HTMLButtonElement>('[role="option"]') ?? []);
+                const currentIndex = buttons.indexOf(event.currentTarget);
+                if (!buttons.length || currentIndex < 0) return;
+                event.preventDefault();
+                const nextIndex = event.key === "Home"
+                  ? 0
+                  : event.key === "End"
+                    ? buttons.length - 1
+                    : event.key === "ArrowDown"
+                      ? (currentIndex + 1) % buttons.length
+                      : (currentIndex - 1 + buttons.length) % buttons.length;
+                buttons[nextIndex]?.focus();
+              }}
+            >
+              <span>{bodyTypeLabel(option)}</span>
+              {option === value ? <Check size={15} aria-hidden="true" /> : null}
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
 export default function AvatarStudio() {
   const [catalog, setCatalog] = useState<LpcCatalog | null>(null);
   const [loadError, setLoadError] = useState("");
@@ -113,6 +205,9 @@ export default function AvatarStudio() {
   const [categoryId] = useState("cuerpo");
   const [groupId, setGroupId] = useState<string | null>(null);
   const [query, setQuery] = useState("");
+  const [searchOpen, setSearchOpen] = useState(false);
+  const searchControlRef = useRef<HTMLDivElement | null>(null);
+  const searchInputRef = useRef<HTMLInputElement | null>(null);
   const [selectedSlot, setSelectedSlot] = useState<string | null>("body");
   const [saveState, setSaveState] = useState<SaveState>({ kind: "idle" });
   const [notice, setNotice] = useState("");
@@ -129,6 +224,28 @@ export default function AvatarStudio() {
   const [ownedOffers, setOwnedOffers] = useState<string[]>([]);
   const [naming, setNaming] = useState<string | null>(null);
   const [outfitsRemote, setOutfitsRemote] = useState(false);
+
+  useEffect(() => {
+    if (!searchOpen) return;
+    function closeSearchOutside(event: PointerEvent) {
+      if (event.target instanceof Node && !searchControlRef.current?.contains(event.target)) {
+        setSearchOpen(false);
+      }
+    }
+    function closeSearchOnEscape(event: KeyboardEvent) {
+      if (event.key === "Escape") setSearchOpen(false);
+    }
+    document.addEventListener("pointerdown", closeSearchOutside);
+    document.addEventListener("keydown", closeSearchOnEscape);
+    return () => {
+      document.removeEventListener("pointerdown", closeSearchOutside);
+      document.removeEventListener("keydown", closeSearchOnEscape);
+    };
+  }, [searchOpen]);
+
+  useEffect(() => {
+    if (searchOpen) searchInputRef.current?.focus();
+  }, [searchOpen]);
 
   // Catálogo + avatar guardado (o borrador local si la base de datos aún no está lista).
   useEffect(() => {
@@ -503,12 +620,11 @@ export default function AvatarStudio() {
 
           <label className="mt-5 flex items-center justify-between gap-3 text-[15px]">
             <span>Tipo de cuerpo</span>
-            <span className={styles.pill}>
-              <select value={config.bodyType} onChange={(e) => changeBodyType(e.target.value as BodyType)}>
-                {catalog.bodyTypes.filter((bt) => bodyTypeUsable(bt, usable) || bt === config.bodyType).map((bt) => <option key={bt} value={bt}>{bt === "male" ? "Hombre" : bt === "female" ? "Mujer" : BODY_TYPE_LABELS[bt]}</option>)}
-              </select>
-              <ChevronDown size={16} aria-hidden="true" />
-            </span>
+            <BodyTypeSelect
+              value={config.bodyType}
+              options={catalog.bodyTypes.filter((bt) => bodyTypeUsable(bt, usable) || bt === config.bodyType)}
+              onChange={changeBodyType}
+            />
           </label>
 
           <div className="mt-5 grid gap-3">
@@ -523,8 +639,13 @@ export default function AvatarStudio() {
             </button>
           )}
 
-          <button type="button" className="mt-4 flex items-center gap-2 text-sm text-[var(--ink-soft)] underline-offset-4 hover:underline" onClick={() => setCreditsOpen(true)}>
-            <ScrollText size={15} aria-hidden="true" /> Créditos de arte de tu personaje
+          <button
+            type="button"
+            className={styles.creditIconButton}
+            aria-label="Créditos de arte"
+            onClick={() => setCreditsOpen(true)}
+          >
+            <ScrollText size={16} aria-hidden="true" />
           </button>
         </section>
 
@@ -536,6 +657,7 @@ export default function AvatarStudio() {
                 <button key={t.id} role="tab" type="button" aria-selected={!query && tab === t.id} aria-expanded={tab === t.id && menuOpen} className={styles.editorTab}
                   onClick={() => {
                     setQuery("");
+                    setSearchOpen(false);
                     if (tab === t.id) { setMenuOpen((o) => !o); return; }
                     setTab(t.id);
                     setGroupId(null);
@@ -571,11 +693,44 @@ export default function AvatarStudio() {
                 <Plus size={15} aria-hidden="true" /> Guardar este look
               </button>
             )}
-            <label className="relative flex w-full items-center sm:w-[240px]">
-              <span className="sr-only">Buscar piezas</span>
-              <Search size={16} className="pointer-events-none absolute left-3 text-[var(--ink-soft)]" aria-hidden="true" />
-              <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Buscar" className={styles.shopSearch} style={{ height: 40 }} />
-            </label>
+            <div
+              ref={searchControlRef}
+              className={`${styles.marketSearchControl} ${searchOpen ? styles.marketSearchControlOpen : ""} ${query.trim() ? styles.marketSearchHasQuery : ""}`}
+              data-state={searchOpen ? "open" : "closed"}
+            >
+              <button
+                type="button"
+                onClick={() => setSearchOpen(true)}
+                className={styles.marketSearchTrigger}
+                aria-label={query.trim() ? "Reabrir búsqueda activa" : "Abrir búsqueda"}
+                aria-expanded={searchOpen}
+                title={query.trim() ? "Reabrir búsqueda" : "Buscar piezas"}
+                tabIndex={searchOpen ? -1 : 0}
+              >
+                <Search size={19} aria-hidden="true" />
+              </button>
+              <Search size={18} className={styles.marketSearchIcon} aria-hidden="true" />
+              <input
+                ref={searchInputRef}
+                type="search"
+                tabIndex={searchOpen ? 0 : -1}
+                value={query}
+                onChange={(event) => setQuery(event.target.value)}
+                placeholder="Buscar"
+                aria-label="Buscar piezas"
+                className={styles.marketSearchInput}
+              />
+              <button
+                type="button"
+                className={styles.marketSearchClose}
+                onClick={() => setSearchOpen(false)}
+                aria-label="Cerrar búsqueda"
+                data-tooltip="Cerrar búsqueda"
+                tabIndex={searchOpen ? 0 : -1}
+              >
+                <X size={16} aria-hidden="true" />
+              </button>
+            </div>
           </div>
 
           {tab === "avatares" && !query ? (

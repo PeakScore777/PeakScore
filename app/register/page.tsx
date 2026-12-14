@@ -1499,13 +1499,13 @@ export default function RegisterPage() {
                 ];
 
         return (
-          <div className="space-y-4">
-            <div className="overflow-hidden rounded-[18px] border border-white/[0.12] bg-[#1b1b1d] px-4 py-1 sm:px-5">
+          <div className="space-y-3">
+            <div className="overflow-hidden rounded-[16px] border border-white/[0.12] bg-[#1b1b1d] px-3 py-0 sm:px-4">
               {summaryItems.map(({ label, value, detail }) => (
-                <div key={label} className="border-b border-white/[0.09] py-3 last:border-0">
-                  <p className="text-[11px] font-medium text-zinc-400">{label}</p>
-                  <p className="break-words text-[14px] font-extrabold leading-snug text-white sm:text-[15px]">{value}</p>
-                  {detail && <p className="mt-0.5 break-words text-[11px] leading-4 text-zinc-400">{detail}</p>}
+                <div key={label} className="border-b border-white/[0.09] py-2.5 last:border-0">
+                  <p className="text-[10px] font-medium text-zinc-400">{label}</p>
+                  <p className="break-words text-[13px] font-extrabold leading-snug text-white sm:text-[14px]">{value}</p>
+                  {detail && <p className="mt-0.5 break-words text-[10px] leading-[1.35] text-zinc-400">{detail}</p>}
                 </div>
               ))}
             </div>
@@ -1513,7 +1513,7 @@ export default function RegisterPage() {
             <button
               type="button"
               onClick={finishOnboarding}
-              className="flex h-[54px] w-full items-center justify-center rounded-[13px] bg-[#d72d91] px-4 text-[14px] font-extrabold text-white shadow-[0_8px_24px_rgba(215,45,145,.22)] transition hover:brightness-110 active:scale-[.99]"
+              className="flex h-[48px] w-full items-center justify-center rounded-[12px] bg-[#d72d91] px-4 text-[13px] font-extrabold text-white shadow-[0_8px_24px_rgba(215,45,145,.22)] transition hover:brightness-110 active:scale-[.99]"
             >
               Ya estoy listo para empezar
             </button>
@@ -1547,13 +1547,13 @@ export default function RegisterPage() {
 
   if (step === "summary") {
     return (
-      <main className="min-h-[100svh] bg-[#0b0b0c] px-4 py-5 text-white sm:px-6 sm:py-6">
-        <div className="mx-auto flex min-h-[calc(100svh-2.5rem)] w-full max-w-[780px] flex-col justify-center">
-          <div className="mb-3 flex flex-col items-center text-center">
-            <span className="mb-3 grid h-12 w-12 place-items-center rounded-full bg-[#1bb67c] text-white">
-              <Check size={27} strokeWidth={3} />
+      <main className="min-h-[100svh] bg-[#0b0b0c] px-4 py-3 text-white sm:px-6 sm:py-4">
+        <div className="mx-auto flex min-h-[calc(100svh-1.5rem)] w-full max-w-[640px] flex-col justify-center">
+          <div className="mb-2 flex flex-col items-center text-center">
+            <span className="mb-2 grid h-10 w-10 place-items-center rounded-full bg-[#1bb67c] text-white">
+              <Check size={22} strokeWidth={3} />
             </span>
-            <h1 className="text-[25px] font-extrabold tracking-[-.035em] sm:text-[30px]">
+            <h1 className="text-[23px] font-extrabold tracking-[-.035em] sm:text-[26px]">
               {answers.displayName.trim() ? answers.displayName.trim() + ", tu plan está listo" : "Tu plan está listo"}
             </h1>
           </div>

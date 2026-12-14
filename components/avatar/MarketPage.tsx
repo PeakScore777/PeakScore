@@ -259,9 +259,6 @@ function FilterSelect<T extends string>({ label, value, options, onChange }: { l
           }}
         >
           <span>{option.label}</span>
-          <span className={styles.filterOptionMark}>
-            {option.id === value ? <Check size={15} aria-hidden="true" /> : null}
-          </span>
         </button>
       ))}
     </div>,

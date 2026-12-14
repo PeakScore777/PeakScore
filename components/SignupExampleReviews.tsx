@@ -111,6 +111,8 @@ const SAMPLE_REVIEWS = [
   { name: "Ayla G.", quote: "Quiero llegar mejor preparado a cada simulacro." }
 ] as const;
 
+import styles from "./SignupExampleReviews.module.css";
+
 export default function SignupExampleReviews() {
   return (
     <section className="space-y-3" aria-label="Opiniones de ejemplo">
@@ -121,23 +123,23 @@ export default function SignupExampleReviews() {
       <p className="text-[11px] leading-4 text-zinc-500">
         Comentarios ilustrativos creados para mostrar este carrusel; no son reseñas de usuarios reales.
       </p>
-      <div className="signupReviewsViewport">
-        <div className="signupReviewsTrack">
-          <div className="signupReviewsGroup">
+      <div className={styles.viewport}>
+        <div className={styles.track}>
+          <div className={styles.group}>
             {SAMPLE_REVIEWS.map((review, index) => (
-              <article className="signupReviewCard" key={review.name + index}>
-                <span className="signupReviewMark" aria-hidden="true">“</span>
-                <p className="signupReviewQuote">{review.quote}</p>
-                <p className="signupReviewName">{review.name}</p>
+              <article className={styles.card} key={review.name + index}>
+                <span className={styles.mark} aria-hidden="true">“</span>
+                <p className={styles.quote}>{review.quote}</p>
+                <p className={styles.name}>{review.name}</p>
               </article>
             ))}
           </div>
-          <div className="signupReviewsGroup" aria-hidden="true">
+          <div className={styles.group} aria-hidden="true">
             {SAMPLE_REVIEWS.map((review, index) => (
-              <article className="signupReviewCard" key={review.name + "-duplicate-" + index}>
-                <span className="signupReviewMark">“</span>
-                <p className="signupReviewQuote">{review.quote}</p>
-                <p className="signupReviewName">{review.name}</p>
+              <article className={styles.card} key={review.name + "-duplicate-" + index}>
+                <span className={styles.mark}>“</span>
+                <p className={styles.quote}>{review.quote}</p>
+                <p className={styles.name}>{review.name}</p>
               </article>
             ))}
           </div>

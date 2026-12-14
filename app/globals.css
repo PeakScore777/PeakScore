@@ -167,9 +167,6 @@ body {
 .badge-detail-panel .text-slate-500 {
   color: var(--insignias-muted) !important;
 }
-.badge-detail-panel .bg-white\\/\\[0\\.025\\] {
-  background: color-mix(in srgb, var(--insignias-text) 4%, var(--insignias-panel)) !important;
-}
 .badge-detail-panel button {
   color: var(--insignias-text);
 }

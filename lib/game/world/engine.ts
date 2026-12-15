@@ -52,6 +52,10 @@ export type Actor = {
   elite?: boolean;
   respawnAt?: number;
   stuck?: number;
+  detour?: number;
+  detourUntil?: number;
+  duelStart?: number;
+  duelRest?: number;
   // Peleas en el mundo (los guardias y cazadores pelean contra las criaturas).
   fighter?: boolean;
   attackAnim?: GameAnim;
@@ -361,6 +365,17 @@ export class World {
     return isSolid(this.map, x - 6, y - 3) || isSolid(this.map, x + 6, y - 3) || isSolid(this.map, x - 6, y + 2) || isSolid(this.map, x + 6, y + 2);
   }
 
+  /** Saca a alguien de adentro de un obstáculo, al punto libre más cercano. */
+  private unstick(a: Actor) {
+    for (let r = 8; r <= 96; r += 8) {
+      for (let k = 0; k < 12; k++) {
+        const x = a.x + Math.cos((k / 12) * Math.PI * 2) * r;
+        const y = a.y + Math.sin((k / 12) * Math.PI * 2) * r;
+        if (!this.blockedAt(x, y)) { a.x = x; a.y = y; return; }
+      }
+    }
+  }
+
   /** Mueve con deslizamiento: si choca en un eje, intenta el otro. */
   private moveActor(a: Actor, dx: number, dy: number) {
     let moved = false;
@@ -498,10 +513,14 @@ export class World {
     if (!a.fighter || a.hidden) return false;
     if (!a.duel) {
       if (a.action) return true;
+      if (a.duelRest && this.time < a.duelRest) return false;
       for (const e of this.actors.values()) {
         if (e.kind !== "enemy" || (e.state !== "wander" && e.state !== "return") || !e.sprites || e.duel) continue;
         if (Math.hypot(e.x - a.x, e.y - a.y) < 190 && Math.hypot(e.x - this.player.x, e.y - this.player.y) > 56) {
           a.duel = e.id;
+          a.duelStart = this.time;
+          a.stuck = 0;
+          e.stuck = 0;
           e.state = "duel";
           e.duel = a.id;
           e.duelHp = 3;
@@ -521,6 +540,12 @@ export class World {
       e.state = "chase"; e.duel = null; a.duel = null; return false;
     }
     const d = Math.hypot(e.x - a.x, e.y - a.y);
+    // Atascados o pelea eterna: se separan y cada uno sigue con lo suyo.
+    if ((a.stuck ?? 0) > 1200 || (e.stuck ?? 0) > 1200 || this.time - (a.duelStart ?? this.time) > 30_000) {
+      a.duel = null; a.action = null; a.duelRest = this.time + 6000; a.stuck = 0;
+      e.duel = null; e.action = null; e.state = "return"; e.stuck = 0;
+      return false;
+    }
     a.dir = dirTo(a, e);
     e.dir = dirTo(e, a);
     if (d > 34) {
@@ -548,7 +573,10 @@ export class World {
               this.defeat(e.id, Date.now() + 90_000);
               e.duel = null;
               a.duel = null;
-              a.bubble = { text: ["¡Una menos!", "Vuelve a la niebla.", "¡Fácil!"][Math.floor(Math.random() * 3)], until: this.time + 1800 };
+              a.bubble = { text: ["¡Una menos!", "Vuelve a la niebla.", "¡Fácil!", "¡Eso es saber!"][Math.floor(Math.random() * 4)], until: this.time + 1800 };
+              a.duelRest = this.time + 2500;
+              a.dir = 2;
+              a.action = { anim: "emote", t: this.time };
             } };
           }
         },
@@ -575,6 +603,7 @@ export class World {
   private updateNpc(a: Actor, dt: number, night: boolean) {
     const p = this.player;
     const dist = Math.hypot(a.x - p.x, a.y - p.y);
+    if (night && a.duel) { a.duel = null; a.action = null; }
     if (!night && this.updateDuel(a, dt)) return;
 
     // De noche, cada quien a lo suyo.
@@ -633,16 +662,44 @@ export class World {
     const dy = t.y - a.y;
     const d = Math.hypot(dx, dy);
     if (d < 3) { a.moving = false; return true; }
+    // Si quedó metido dentro de un árbol o una roca, sale al hueco libre más cercano.
+    if (this.blockedAt(a.x, a.y)) this.unstick(a);
     const s = Math.min(d, speed * (dt / 1000));
-    const moved = this.moveActor(a, (dx / d) * s, (dy / d) * s);
+    let ang = Math.atan2(dy, dx);
+    // Rodea obstáculos: prueba el rumbo directo y luego desvíos a los lados,
+    // recordando para qué lado iba esquivando para no temblar.
+    if (a.detourUntil && this.time < a.detourUntil) ang += a.detour ?? 0;
+    let moved = this.moveActor(a, Math.cos(ang) * s, Math.sin(ang) * s);
+    if (!moved) {
+      const pref = a.detour && a.detour < 0 ? -1 : 1;
+      for (const off of [0.8, -0.8, 1.6, -1.6, 2.3, -2.3]) {
+        const o = off * pref;
+        if (this.moveActor(a, Math.cos(Math.atan2(dy, dx) + o) * s, Math.sin(Math.atan2(dy, dx) + o) * s)) {
+          moved = true;
+          a.detour = o;
+          a.detourUntil = this.time + 450;
+          ang = Math.atan2(dy, dx) + o;
+          break;
+        }
+      }
+    }
     a.moving = moved;
     a.stuck = moved ? 0 : (a.stuck ?? 0) + dt;
-    a.dir = Math.abs(dx) > Math.abs(dy) ? (dx < 0 ? 1 : 3) : dy < 0 ? 0 : 2;
+    const fx = Math.cos(ang);
+    const fy = Math.sin(ang);
+    a.dir = Math.abs(fx) > Math.abs(fy) ? (fx < 0 ? 1 : 3) : fy < 0 ? 0 : 2;
     return false;
   }
 
   private updateEnemy(a: Actor, dt: number, playerSafe: boolean) {
-    if (a.state === "duel" as Actor["state"]) return;
+    if (a.state === "duel") {
+      // Si su rival ya no pelea (se fue a dormir, se escondió), vuelve a lo suyo.
+      const partner = a.duel ? this.actors.get(a.duel) : null;
+      if (partner && partner.duel === a.id && !partner.hidden) return;
+      a.duel = null;
+      a.action = null;
+      a.state = "return";
+    }
     const p = this.player;
     const dist = Math.hypot(a.x - p.x, a.y - p.y);
     const spawn = a.spawn!;

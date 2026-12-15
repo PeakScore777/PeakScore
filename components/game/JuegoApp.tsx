@@ -38,8 +38,8 @@ const NPC_X = 600;
 const AUTO_MS = 2600;
 const RESPAWN_MS = 150_000;
 const CHIA_COOLDOWN = 90_000;
-const HERO_ANIMS: GameAnim[] = ["combat_idle", "idle", "walk", "run", "hurt", "jump", "spellcast", "slash", "thrust", "shoot", "halfslash"];
-const FOE_ANIMS: GameAnim[] = ["combat_idle", "idle", "walk", "run", "hurt", "slash", "thrust", "spellcast"];
+const HERO_ANIMS: GameAnim[] = ["combat_idle", "idle", "walk", "run", "hurt", "jump", "spellcast", "slash", "thrust", "shoot", "halfslash", "emote"];
+const FOE_ANIMS: GameAnim[] = ["combat_idle", "idle", "walk", "run", "hurt", "slash", "thrust", "spellcast", "emote"];
 const NPC_ANIMS: GameAnim[] = ["idle", "walk"];
 
 type ZoneIndex = { id: string; nombre: string; temas: Record<string, string>; conceptos: { id: string; tema: string }[]; aplicar: { id: string; conceptos: string[] }[] };
@@ -402,7 +402,7 @@ export default function JuegoApp() {
           if (res.ok) {
             const body = (await res.json()) as { config?: unknown };
             loggedRef.current = true;
-            void fetch("/api/juego/admin", { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).then((b: { admin?: boolean } | null) => { if (!cancelled && b?.admin === true) setAdmin(true); }).catch(() => undefined);
+            void fetch("/api/juego/admin", { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).then((b: { admin?: boolean } | null) => { if (!cancelled && b?.admin === true) { setAdmin(true); grantAdmin(); } }).catch(() => undefined);
             const mine = body.config ? sanitizeAvatarConfig(catalog, body.config) : null;
             if (mine) hero = mine;
           }
@@ -1807,6 +1807,25 @@ export default function JuegoApp() {
     await exitScene();
   }
 
+  /** Al administrador se le llena todo apenas entra: nivel máximo, oro, mochila y puertas. */
+  function grantAdmin() {
+    const s = saveRef.current;
+    if (!s) { window.setTimeout(grantAdmin, 800); return; }
+    s.level = MAX_LEVEL;
+    s.xp = 0;
+    s.hp = heroStats(MAX_LEVEL).maxHp;
+    s.oro = 99_999;
+    s.pocion = MAX_STACK.pocion;
+    s.pluma = MAX_STACK.pluma;
+    s.amuletos = Object.keys(AMULETS);
+    s.flags.portal = true;
+    s.flags["inf-cerbero"] = true;
+    persist();
+    refreshStats();
+    refreshObjective();
+    toast("Modo admin: nivel máximo, oro infinito y todas las puertas abiertas", "quest");
+  }
+
   /** Atajos del administrador (partida local; las PeakCoins no se tocan). */
   function adminAction(accion: "nivel" | "oro" | "objetos" | "jefes" | "portal") {
     const s = saveRef.current;
@@ -1818,6 +1837,7 @@ export default function JuegoApp() {
       toast(`Nivel ${MAX_LEVEL}`, "xp");
     } else if (accion === "oro") {
       s.oro = 99_999;
+      void refreshCoins(true);
       toast("Oro infinito", "oro");
     } else if (accion === "objetos") {
       s.pocion = MAX_STACK.pocion;

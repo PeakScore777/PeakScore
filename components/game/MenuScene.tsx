@@ -88,13 +88,15 @@ export function MenuScene({ sprites }: { sprites: (id: string) => Promise<ActorS
       if (standing.length <= 1) {
         winnerTime += dt;
         const champ = standing[0];
-        if (champ && (champ.anim !== "jump" || champ.animT > animMs("jump") + 120)) {
-          champ.anim = "jump";
+        // Celebra de frente, como en el juego: manos a la cintura y brazos arriba.
+        const celebrate: GameAnim = champ && loaded.get(champ.id)?.layers.emote?.length ? "emote" : "jump";
+        if (champ && (champ.anim !== celebrate || champ.animT > animMs(celebrate) + 260)) {
+          champ.anim = celebrate;
           champ.animT = 0;
           champ.dir = 2;
           for (let k = 0; k < 10; k++) pops.push({ x: champ.x + (Math.random() - 0.5) * 50, y: ground - 70 - Math.random() * 30, t: Math.random() * 300, text: "✦", color: ["#ffd23a", "#ff6ad5", "#7ad7ff", "#7dff8a"][k % 4] });
         }
-        if (winnerTime > 3800) newRound();
+        if (winnerTime > 5200) newRound();
       }
       fighters.forEach((f, i) => {
         f.animT += dt;

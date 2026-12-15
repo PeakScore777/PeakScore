@@ -9,25 +9,24 @@ type Boss = {
   element: string;
   duration: number;
   accent: string;
-  background: string;
-  image: string;
+  image: string | null;
 };
 
 const BOSSES: Boss[] = [
-  { id: "zeus", name: "ZEUS", title: "EL SEÑOR DEL TRUENO", description: "Domina la tormenta y demuestra que puedes mantenerte firme ante el poder del rayo.", element: "TRUENO", duration: 25, accent: "#e1bd62", background: "from-[#51411d] via-[#2a2118] to-[#10121d]", image: "/images/battle/bosses/zeus.webp" },
-  { id: "susanoo", name: "SUSANOO", title: "EL GUARDIÁN DE LA TORMENTA", description: "El viento y las olas obedecen su voluntad. Supera su desafío sin perder el equilibrio.", element: "VIENTO", duration: 25, accent: "#67c7d0", background: "from-[#17424b] via-[#172b35] to-[#10121d]", image: "/images/battle/bosses/susanoo.webp" },
-  { id: "anubis", name: "ANUBIS", title: "EL JUEZ DEL INFRAMUNDO", description: "Ante el guardián de las almas, cada decisión cuenta y ningún error pasa desapercibido.", element: "ARENA", duration: 25, accent: "#d6a35b", background: "from-[#4a351d] via-[#2c211d] to-[#10121d]", image: "/images/battle/bosses/anubis.webp" },
-  { id: "medusa", name: "MEDUSA", title: "LA MIRADA PETRIFICANTE", description: "Mantén la concentración frente a su mirada y encuentra la salida antes de quedar inmóvil.", element: "VENENO", duration: 25, accent: "#78c18d", background: "from-[#1d4938] via-[#182a28] to-[#10121d]", image: "/images/battle/bosses/medusa.webp" },
-  { id: "dracula", name: "DRÁCULA", title: "EL SEÑOR DE LA NOCHE", description: "La oscuridad es su territorio. Resuelve cada prueba antes de que caigas bajo su dominio.", element: "SANGRE", duration: 25, accent: "#c65d72", background: "from-[#4a202e] via-[#281720] to-[#10121d]", image: "/images/battle/bosses/dracula.webp" },
-  { id: "licantro", name: "LICÁNTRO", title: "AULLIDO DEL ETERNO", description: "Bajo la luna llena despierta una bestia ancestral. Sus garras y su ferocidad pondrán a prueba tu precisión hasta el último instante.", element: "LUNA", duration: 25, accent: "#dc4754", background: "from-[#17233f] via-[#211221] to-[#10121d]", image: "/images/battle/bosses/licantro.webp" },
-  { id: "necrofago", name: "NECRÓFAGO", title: "EL DEVORADOR DE ALMAS", description: "Una presencia nacida de las sombras pondrá a prueba tu resistencia y tu capacidad de reacción.", element: "OSCURIDAD", duration: 25, accent: "#a17ac8", background: "from-[#39284c] via-[#211a30] to-[#10121d]", image: "/images/battle/bosses/necrofago.webp" },
-  { id: "leviatan", name: "LEVIATÁN", title: "EL ABISMO VIVIENTE", description: "En las profundidades aguarda una fuerza colosal. Conserva la calma y supera cada oleada.", element: "OCÉANO", duration: 25, accent: "#59b5d0", background: "from-[#164254] via-[#142b3b] to-[#10121d]", image: "/images/battle/bosses/leviatan.webp" },
-  { id: "terrakor", name: "TERRAKOR", title: "EL TITÁN DE LA TIERRA", description: "La tierra se estremece a su paso. Demuestra que tu estrategia puede resistir su fuerza.", element: "TIERRA", duration: 25, accent: "#9cbd6b", background: "from-[#344525] via-[#22291d] to-[#10121d]", image: "/images/battle/bosses/terrakor.webp" },
-  { id: "atlas", name: "ATLAS", title: "EL GOLEM COLOSAL", description: "Una mole de piedra y poder ancestral pondrá a prueba tu constancia hasta el último golpe.", element: "ROCA", duration: 25, accent: "#d09a68", background: "from-[#503522] via-[#2c211b] to-[#10121d]", image: "/images/battle/bosses/atlas.webp" },
-  { id: "loki", name: "LOKI", title: "EL ARQUITECTO DEL ENGAÑO", description: "Nada es lo que parece. Lee con atención y descubre la respuesta detrás de cada ilusión.", element: "CAOS", duration: 25, accent: "#9b83d6", background: "from-[#38264e] via-[#211a32] to-[#10121d]", image: "/images/battle/bosses/loki.webp" },
-  { id: "xen-arion", name: "XEN ARION", title: "EL VISITANTE ESTELAR", description: "Una inteligencia llegada de otro mundo altera las reglas. Adáptate y supera su tecnología.", element: "CÓSMICO", duration: 25, accent: "#69c8d8", background: "from-[#17414e] via-[#182637] to-[#10121d]", image: "/images/battle/bosses/xen%20arion.webp" },
-  { id: "minotauro", name: "MINOTAURO", title: "EL SEÑOR DEL LABERINTO", description: "Encuentra el camino correcto entre trampas y callejones antes de que te alcance.", element: "FUEGO", duration: 25, accent: "#d38b55", background: "from-[#542e20] via-[#2b1d1b] to-[#10121d]", image: "/images/battle/bosses/minotauro.webp" },
-  { id: "ciclope", name: "CÍCLOPE", title: "EL OJO DE LA MONTAÑA", description: "Su fuerza es inmensa, pero tu mejor arma será observar con cuidado y acertar cada respuesta.", element: "METAL", duration: 25, accent: "#c08368", background: "from-[#493029] via-[#292020] to-[#10121d]", image: "/images/battle/bosses/ciclope.webp" },
+  { id: "zeus", name: "ZEUS", title: "EL SEÑOR DEL TRUENO", description: "Domina la tormenta y demuestra que puedes mantenerte firme ante el poder del rayo.", element: "TRUENO", duration: 25, accent: "#e1bd62", image: "/images/battle/bosses/zeus.webp" },
+  { id: "susanoo", name: "SUSANOO", title: "EL GUARDIÁN DE LA TORMENTA", description: "El viento y las olas obedecen su voluntad. Supera su desafío sin perder el equilibrio.", element: "VIENTO", duration: 25, accent: "#67c7d0", image: "/images/battle/bosses/susanoo.webp" },
+  { id: "anubis", name: "ANUBIS", title: "EL JUEZ DEL INFRAMUNDO", description: "Ante el guardián de las almas, cada decisión cuenta y ningún error pasa desapercibido.", element: "ARENA", duration: 25, accent: "#d6a35b", image: "/images/battle/bosses/anubis.webp" },
+  { id: "medusa", name: "MEDUSA", title: "LA MIRADA PETRIFICANTE", description: "Mantén la concentración frente a su mirada y encuentra la salida antes de quedar inmóvil.", element: "VENENO", duration: 25, accent: "#78c18d", image: "/images/battle/bosses/medusa.webp" },
+  { id: "dracula", name: "DRÁCULA", title: "EL SEÑOR DE LA NOCHE", description: "La oscuridad es su territorio. Resuelve cada prueba antes de que caigas bajo su dominio.", element: "SANGRE", duration: 25, accent: "#c65d72", image: "/images/battle/bosses/dracula.webp" },
+  { id: "licantro", name: "LICÁNTRO", title: "AULLIDO DEL ETERNO", description: "Bajo la luna llena despierta una bestia ancestral. Sus garras y su ferocidad pondrán a prueba tu precisión hasta el último instante.", element: "LUNA", duration: 25, accent: "#dc4754", image: "/images/battle/bosses/licantro.webp" },
+  { id: "necrofago", name: "NECRÓFAGO", title: "EL DEVORADOR DE ALMAS", description: "Una presencia nacida de las sombras pondrá a prueba tu resistencia y tu capacidad de reacción.", element: "OSCURIDAD", duration: 25, accent: "#a17ac8", image: "/images/battle/bosses/necrofago.webp" },
+  { id: "leviatan", name: "LEVIATÁN", title: "EL ABISMO VIVIENTE", description: "En las profundidades aguarda una fuerza colosal. Conserva la calma y supera cada oleada.", element: "OCÉANO", duration: 25, accent: "#59b5d0", image: "/images/battle/bosses/leviatan.webp" },
+  { id: "terrakor", name: "TERRAKOR", title: "EL TITÁN DE LA TIERRA", description: "La tierra se estremece a su paso. Demuestra que tu estrategia puede resistir su fuerza.", element: "TIERRA", duration: 25, accent: "#9cbd6b", image: "/images/battle/bosses/terrakor.webp" },
+  { id: "atlas", name: "ATLAS", title: "EL GOLEM COLOSAL", description: "Una mole de piedra y poder ancestral pondrá a prueba tu constancia hasta el último golpe.", element: "ROCA", duration: 25, accent: "#d09a68", image: "/images/battle/bosses/atlas.webp" },
+  { id: "loki", name: "LOKI", title: "EL ARQUITECTO DEL ENGAÑO", description: "Nada es lo que parece. Lee con atención y descubre la respuesta detrás de cada ilusión.", element: "CAOS", duration: 25, accent: "#9b83d6", image: null },
+  { id: "xen-arion", name: "XEN ARION", title: "EL VISITANTE ESTELAR", description: "Una inteligencia llegada de otro mundo altera las reglas. Adáptate y supera su tecnología.", element: "CÓSMICO", duration: 25, accent: "#69c8d8", image: "/images/battle/bosses/xenarion.webp" },
+  { id: "minotauro", name: "MINOTAURO", title: "EL SEÑOR DEL LABERINTO", description: "Encuentra el camino correcto entre trampas y callejones antes de que te alcance.", element: "FUEGO", duration: 25, accent: "#d38b55", image: "/images/battle/bosses/minotauro.webp" },
+  { id: "ciclope", name: "CÍCLOPE", title: "EL OJO DE LA MONTAÑA", description: "Su fuerza es inmensa, pero tu mejor arma será observar con cuidado y acertar cada respuesta.", element: "METAL", duration: 25, accent: "#c08368", image: "/images/battle/bosses/ciclope.webp" },
 ];
 
 export default function BattleArena() {
@@ -67,17 +66,19 @@ export default function BattleArena() {
               <div className="pointer-events-none absolute bottom-3 left-3 z-30 h-3 w-3 border-b-2 border-l-2" style={{ borderColor: boss.accent }} />
               <div className="pointer-events-none absolute bottom-3 right-3 z-30 h-3 w-3 border-b-2 border-r-2" style={{ borderColor: boss.accent }} />
 
-              <div className={`relative flex h-[410px] flex-col overflow-hidden bg-gradient-to-b ${boss.background}`}>
-                <div className="absolute inset-0 opacity-20" style={{ backgroundImage: "linear-gradient(rgba(255,255,255,.08) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,.08) 1px, transparent 1px)", backgroundSize: "24px 24px" }} />
+              <div className="relative flex h-[410px] flex-col overflow-hidden">
                 <div className="relative z-20 px-5 pt-6 text-center">
                   <p className="text-[8px] tracking-[0.2em]" style={{ color: boss.accent, fontFamily: "var(--font-press-start)" }}>BOSS {String(index + 1).padStart(2, "0")}</p>
                   <h3 className="mt-3 text-[25px] font-black leading-none tracking-wide text-[#edc17c]" style={{ fontFamily: "var(--font-name-epic-rpg)", textShadow: "0 2px 8px rgba(0,0,0,.7)" }}>{boss.name}</h3>
                   <p className="mt-2 min-h-[28px] text-[9px] font-bold leading-4 text-[#f3d7a8]" style={{ fontFamily: "var(--font-name-epic-rpg)" }}>{boss.title}</p>
                 </div>
-                <div className="absolute inset-x-0 bottom-10 top-[104px] z-0 opacity-95 transition duration-500 group-hover:scale-[1.035]">
-                  <Image src={boss.image} alt={`${boss.name} — ${boss.title}`} fill sizes="(max-width: 640px) 100vw, (max-width: 1280px) 50vw, 33vw" className="object-contain px-4 pb-4" priority={index < 3} />
+                <div className="relative z-0 mx-auto mt-1 h-[278px] w-full max-w-[220px] transition duration-500 group-hover:scale-[1.035]">
+                  {boss.image ? (
+                    <Image src={boss.image} alt={`${boss.name} — ${boss.title}`} fill sizes="(max-width: 640px) 220px, 220px" className="object-contain" priority={index < 3} />
+                  ) : (
+                    <span className="sr-only">Ilustración de {boss.name} pendiente de cargar.</span>
+                  )}
                 </div>
-                <div className="pointer-events-none absolute inset-x-0 bottom-0 z-10 h-24 bg-gradient-to-t from-[#0a0b12] to-transparent" />
                 <div className="absolute bottom-4 left-5 right-5 z-20 flex items-end justify-between gap-3">
                   <span className="text-[8px] tracking-[0.2em]" style={{ color: boss.accent, fontFamily: "var(--font-press-start)" }}>{boss.element}</span>
                   <span className="flex items-center gap-1.5 text-[10px] text-slate-300"><Clock3 size={12} />{boss.duration} min<span className="ml-1 border border-[#c77b37]/40 bg-[#c77b37]/10 px-1.5 py-0.5 text-[8px] font-bold uppercase tracking-wide text-[#e7a15e]">Difícil</span></span>

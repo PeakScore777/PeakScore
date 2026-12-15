@@ -36,12 +36,6 @@ export default function BattleArena() {
           <div className="mx-auto mb-5 flex h-14 w-14 items-center justify-center rounded-full border border-[#b8793d]/30 bg-[#b8793d]/10 text-[#f2a04d] shadow-[0_0_35px_rgba(210,111,48,0.15)]">
             <Swords size={23} strokeWidth={1.8} />
           </div>
-          <p
-            className="text-[9px] font-bold tracking-[0.28em] text-[#d59a5c]"
-            style={{ fontFamily: "var(--font-press-start)" }}
-          >
-            PEAKSCORE / PRÁCTICA
-          </p>
           <h1
             className="mt-4 text-3xl font-black tracking-tight text-slate-900 dark:text-white sm:text-4xl lg:text-[42px]"
             style={{ fontFamily: "var(--font-name-epic-rpg)" }}
@@ -52,22 +46,8 @@ export default function BattleArena() {
           <p className="mx-auto mt-5 max-w-xl text-sm leading-6 text-slate-600 dark:text-slate-300 sm:text-[15px]">
             Elige un guardián y prepárate para su simulacro. Cada victoria desbloqueará recompensas y te acercará a dominar el examen.
           </p>
-          <p className="mt-2 text-xs leading-5 text-slate-500 dark:text-slate-400">
-            Los desafíos se están preparando. Pronto podrás entrar a cada boss y enfrentarte a su prueba.
-          </p>
         </header>
 
-        <div className="mb-7">
-          <p
-            className="text-[8px] tracking-[0.22em] text-[#d59a5c]"
-            style={{ fontFamily: "var(--font-press-start)" }}
-          >
-            LOS GUARDIANES
-          </p>
-          <h2 className="mt-2 text-lg font-bold text-slate-900 dark:text-white sm:text-xl">
-            Selecciona tu próximo desafío
-          </h2>
-        </div>
 
         <section
           aria-label="Ilustraciones de los jefes de la arena"

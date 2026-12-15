@@ -79,7 +79,7 @@ export default function BattleArena() {
               fill
               priority
               sizes="(max-width: 1023px) 96vw, 64vw"
-              className="object-contain drop-shadow-[0_0_34px_rgba(120,145,255,0.22)]"
+              className="object-cover object-[center_50%] drop-shadow-[0_0_34px_rgba(120,145,255,0.22)]"
             />
           </div>
           <div className="pointer-events-none absolute bottom-0 left-1/2 h-10 w-3/4 -translate-x-1/2 rounded-[50%] bg-black/60 blur-2xl" />

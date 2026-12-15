@@ -1,5 +1,5 @@
 import Image from "next/image";
-import { Swords } from "lucide-react";
+import { Coins, Swords, Zap } from "lucide-react";
 
 type BossDifficulty = "DIFÍCIL" | "EXPERTO";
 
@@ -69,6 +69,22 @@ export default function BattleArena() {
                   className="object-contain transition-[transform,filter] duration-700 ease-out group-hover:scale-[1.035] group-hover:brightness-[0.62] group-focus-visible:scale-[1.035] group-focus-visible:brightness-[0.62] motion-reduce:transform-none motion-reduce:transition-none"
                   priority={index < 3}
                 />
+
+                <div className="pointer-events-none absolute inset-x-2 bottom-[10%] z-10 flex flex-col items-center gap-1 text-center drop-shadow-[0_2px_5px_rgba(0,0,0,0.95)]">
+                  <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-[10px] font-extrabold text-white sm:text-[11px]">
+                    <span className="inline-flex items-center gap-1"><Zap size={13} className="text-[#f5c34e]" fill="currentColor" />600 XP</span>
+                    <span className="inline-flex items-center gap-1"><Coins size={13} className="text-[#f3c65e]" />50 PeakCoins</span>
+                  </div>
+                  <p className="text-[10px] font-extrabold text-[#f4c75e] sm:text-[11px]">
+                    PREMIUM: 1500 XP · 150 PeakCoins
+                  </p>
+                  <p
+                    className="text-[9px] font-bold tracking-[0.2em] text-[#f0bd83] sm:text-[10px]"
+                    style={{ fontFamily: "var(--font-name-epic-rpg), Georgia, serif" }}
+                  >
+                    {boss.difficulty}
+                  </p>
+                </div>
 
                 <div className="pointer-events-none absolute inset-x-6 top-1/2 z-10 -translate-y-1/2 text-center opacity-0 transition-all duration-300 ease-out group-hover:opacity-100 group-focus-visible:opacity-100">
                   <p className="mx-auto max-w-[34ch] translate-y-2 text-sm font-medium leading-6 text-white opacity-0 drop-shadow-[0_2px_8px_rgba(0,0,0,1)] transition-all duration-300 group-hover:translate-y-0 group-hover:opacity-100 group-focus-visible:translate-y-0 group-focus-visible:opacity-100 sm:text-base">

@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { createPortal } from "react-dom";
 import { useDeferredValue, useEffect, useId, useRef, useState, type ReactNode } from "react";
-import { ArrowLeft, Check, ChevronDown, ChevronLeft, ChevronRight, Lock, RotateCcw, Search, Shirt, X } from "lucide-react";
+import { ArrowLeft, Check, ChevronDown, ChevronLeft, ChevronRight, RotateCcw, Search, Shirt, X } from "lucide-react";
 import AvatarCanvas from "@/components/avatar/AvatarCanvas";
 import ItemThumbnail from "@/components/avatar/ItemThumbnail";
 import styles from "@/components/avatar/avatar-studio.module.css";
@@ -358,6 +358,7 @@ export default function MarketPage() {
   const [selection, setSelection] = useState<Selection>(null);
   const [buying, setBuying] = useState<string | null>(null);
   const [message, setMessage] = useState<{ tone: "ok" | "error"; text: string } | null>(null);
+  const [insufficientBalance, setInsufficientBalance] = useState<{ available: number; required: number } | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -403,6 +404,20 @@ export default function MarketPage() {
     const id = window.setTimeout(() => setMessage(null), 4500);
     return () => window.clearTimeout(id);
   }, [message]);
+
+  useEffect(() => {
+    if (!insufficientBalance) return;
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setInsufficientBalance(null);
+    };
+    window.addEventListener("keydown", closeOnEscape);
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      window.removeEventListener("keydown", closeOnEscape);
+    };
+  }, [insufficientBalance]);
 
   useEffect(() => {
     if (!searchOpen) return;
@@ -462,6 +477,10 @@ export default function MarketPage() {
     } finally {
       setBuying(null);
     }
+  };
+
+  const showInsufficientBalance = (required: number) => {
+    setInsufficientBalance({ available: ownership.coins, required });
   };
 
   const useInEditor = (config: AvatarConfig) => {
@@ -573,7 +592,7 @@ export default function MarketPage() {
   // ------------------------------------------------ Ficha abierta
   const selectedCharacter = selection?.kind === "character" ? findCharacter(catalog, shop, selection.id) : null;
   const selectedPiece = selection?.kind === "piece" && catalog.items[selection.id] && shop.piecePrices[selection.id] !== undefined ? selection : null;
-  const shared = { catalog, shop, index, baseAvatar, ownedItems, ownedOffers, coins: ownership.coins, canBuy, signedIn, buying, onBuy: purchase, onUse: useInEditor, onOpen: open };
+  const shared = { catalog, shop, index, baseAvatar, ownedItems, ownedOffers, coins: ownership.coins, canBuy, signedIn, buying, onBuy: purchase, onInsufficient: showInsufficientBalance, onUse: useInEditor, onOpen: open };
 
   return (
     <main className={`${styles.studio} ${styles.shop} min-h-[calc(100vh-64px)] px-4 pb-16 pt-6 sm:px-6 lg:px-10`}>
@@ -581,6 +600,59 @@ export default function MarketPage() {
         <div aria-live="polite" className="fixed bottom-6 left-1/2 z-[90] -translate-x-1/2">
           {message && <p className={styles.toast} data-tone={message.tone}>{message.text}</p>}
         </div>
+
+        {insufficientBalance && (
+          <div
+            className={styles.insufficientOverlay}
+            onMouseDown={(event) => {
+              if (event.target === event.currentTarget) setInsufficientBalance(null);
+            }}
+          >
+            <section
+              className={styles.insufficientDialog}
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="market-insufficient-title"
+              aria-describedby="market-insufficient-description"
+            >
+              <header className={styles.insufficientHeader}>
+                <h2 id="market-insufficient-title" className={styles.insufficientTitle}>Sin saldo suficiente</h2>
+                <button
+                  type="button"
+                  className={styles.insufficientClose}
+                  onClick={() => setInsufficientBalance(null)}
+                  aria-label="Cerrar aviso"
+                >
+                  <X size={19} aria-hidden="true" />
+                </button>
+              </header>
+              <div className={styles.insufficientBalance}>
+                <Image
+                  src="/images/currency/peakcoin.webp"
+                  alt=""
+                  aria-hidden="true"
+                  width={25}
+                  height={25}
+                  unoptimized
+                  style={{ imageRendering: "pixelated" }}
+                />
+                <strong className={styles.insufficientAvailable}>{formatCoins(insufficientBalance.available)}</strong>
+                <span className={styles.insufficientSeparator}>de</span>
+                <strong className={styles.insufficientRequired}>{formatCoins(insufficientBalance.required)}</strong>
+              </div>
+              <p id="market-insufficient-description" className={styles.insufficientCopy}>
+                No tienes suficientes PeakCoins para adquirir este artículo. Completa misiones y simulacros para conseguir más PeakCoins.
+              </p>
+              <button
+                type="button"
+                className={styles.insufficientButton}
+                onClick={() => setInsufficientBalance(null)}
+              >
+                Entendido
+              </button>
+            </section>
+          </div>
+        )}
 
         {selectedPiece ? (
           <PieceDetail key={`${selectedPiece.id}~${selectedPiece.color}`} {...shared} itemId={selectedPiece.id} colorKey={selectedPiece.color ?? colorsOf(catalog, selectedPiece.id)[0]?.key ?? null} />
@@ -765,6 +837,7 @@ type DetailShared = {
   signedIn: boolean;
   buying: string | null;
   onBuy: (offerId: string, label: string) => Promise<void>;
+  onInsufficient: (required: number) => void;
   onUse: (config: AvatarConfig) => void;
   onOpen: (selection: Selection) => void;
 };
@@ -792,26 +865,46 @@ function Stage({ catalog, config, label, rarity, children }: { catalog: LpcCatal
   );
 }
 
-function BuyButton({ label, price, coins, canBuy, signedIn, busy, onBuy, primary = true }: { label: string; price: number; coins: number; canBuy: boolean; signedIn: boolean; busy: boolean; onBuy: () => void; primary?: boolean }) {
+function BuyButton({ label, price, coins, canBuy, signedIn, busy, onBuy, onInsufficient, primary = true }: { label: string; price: number; coins: number; canBuy: boolean; signedIn: boolean; busy: boolean; onBuy: () => void; onInsufficient: () => void; primary?: boolean }) {
   const [confirming, setConfirming] = useState(false);
   const missing = Math.max(0, price - coins);
+
+  const handleClick = () => {
+    if (missing > 0) {
+      onInsufficient();
+      return;
+    }
+    if (confirming) onBuy();
+    else setConfirming(true);
+  };
+
   return (
-    <button type="button" className={primary ? styles.buyButton : styles.secondaryButton} disabled={!canBuy || busy || missing > 0}
-      onClick={() => (confirming ? onBuy() : setConfirming(true))}>
-      {!signedIn ? "Inicia sesión para comprar" : missing > 0 ? <><Lock size={16} aria-hidden="true" /> Te faltan {formatCoins(missing)}</> : busy ? "Comprando…" : confirming ? "Confirmar compra" : label}
+    <button type="button" className={primary ? styles.buyButton : styles.secondaryButton} disabled={!canBuy || busy}
+      onClick={handleClick}>
+      {!signedIn ? "Inicia sesión para comprar" : busy ? "Comprando…" : confirming ? "Confirmar compra" : label}
     </button>
   );
 }
 
 /** Oferta secundaria discreta: la pieza en todos sus colores. */
-function AllColorsOffer({ count, price, coins, canBuy, busy, onBuy }: { count: number; price: number; coins: number; canBuy: boolean; busy: boolean; onBuy: () => void }) {
+function AllColorsOffer({ count, price, coins, canBuy, busy, onBuy, onInsufficient }: { count: number; price: number; coins: number; canBuy: boolean; busy: boolean; onBuy: () => void; onInsufficient: () => void }) {
   const [confirming, setConfirming] = useState(false);
   const affordable = coins >= price;
+
+  const handleClick = () => {
+    if (!affordable) {
+      onInsufficient();
+      return;
+    }
+    if (confirming) onBuy();
+    else setConfirming(true);
+  };
+
   return (
     <span className="inline-flex flex-wrap items-center gap-x-3 gap-y-1">
       <span>{formatCoins(count)} colores por <CoinAmount value={price} /></span>
-      {canBuy && affordable && (
-        <button type="button" className="font-semibold text-[var(--cyan)] underline-offset-4 hover:underline disabled:opacity-50" disabled={busy} onClick={() => (confirming ? onBuy() : setConfirming(true))}>
+      {canBuy && (
+        <button type="button" className="font-semibold text-[var(--cyan)] underline-offset-4 hover:underline disabled:opacity-50" disabled={busy} onClick={handleClick}>
           {busy ? "Comprando…" : confirming ? "Confirmar" : "Comprar todos"}
         </button>
       )}
@@ -858,7 +951,7 @@ function PieceDetail({ catalog, shop, baseAvatar, ownedItems, coins, canBuy, sig
             <dd className={`${styles.display} text-2xl text-[var(--cyan)]`}>{ownsThis ? <span className="text-[#7fd1a1]">Ya es tuya</span> : <CoinAmount value={option ? unit : fullPrice} />}</dd>
             <dd className="col-span-full flex flex-col gap-3 sm:col-start-2">
               {!ownsThis && (
-                <BuyButton key={thisOffer} label={option ? `Comprar en ${option.label.toLocaleLowerCase("es")}` : "Comprar"} price={option ? unit : fullPrice} coins={coins} canBuy={canBuy} signedIn={signedIn} busy={buying === thisOffer} onBuy={() => void onBuy(thisOffer, name)} />
+                <BuyButton key={thisOffer} label={option ? `Comprar en ${option.label.toLocaleLowerCase("es")}` : "Comprar"} price={option ? unit : fullPrice} coins={coins} canBuy={canBuy} signedIn={signedIn} busy={buying === thisOffer} onBuy={() => void onBuy(thisOffer, name)} onInsufficient={() => onInsufficient(option ? unit : fullPrice)} />
               )}
               {ownsThis && (
                 <button type="button" className={styles.secondaryButton} onClick={() => onUse(worn)}>
@@ -872,7 +965,7 @@ function PieceDetail({ catalog, shop, baseAvatar, ownedItems, coins, canBuy, sig
               <>
                 <dt>Todos los colores</dt>
                 <dd>
-                  <AllColorsOffer count={options.length} price={fullPrice} coins={coins} canBuy={canBuy} busy={buying === pieceOfferId(itemId)} onBuy={() => void onBuy(pieceOfferId(itemId), `${item.n} en todos los colores`)} />
+                  <AllColorsOffer count={options.length} price={fullPrice} coins={coins} canBuy={canBuy} busy={buying === pieceOfferId(itemId)} onBuy={() => void onBuy(pieceOfferId(itemId), `${item.n} en todos los colores`)} onInsufficient={() => onInsufficient(fullPrice)} />
                 </dd>
               </>
             )}
@@ -962,7 +1055,7 @@ function CharacterDetail({ catalog, shop, index, baseAvatar, ownedItems, ownedOf
               </dd>
             )}
             <dd className="col-span-full flex flex-col gap-3 sm:col-start-2">
-              {!owned && !deal.ownedAll && <BuyButton label="Comprar" price={deal.price} coins={coins} canBuy={canBuy} signedIn={signedIn} busy={buying === character.id} onBuy={() => void onBuy(character.id, character.name)} />}
+              {!owned && !deal.ownedAll && <BuyButton label="Comprar" price={deal.price} coins={coins} canBuy={canBuy} signedIn={signedIn} busy={buying === character.id} onBuy={() => void onBuy(character.id, character.name)} onInsufficient={() => onInsufficient(deal.price)} />}
               {owned && (
                 <button type="button" className={styles.secondaryButton} onClick={() => onUse(character.preview)}>
                   <Shirt size={17} aria-hidden="true" /> Ponérmelo en el avatar

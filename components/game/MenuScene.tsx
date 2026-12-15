@@ -21,7 +21,7 @@ const ROSTER: { id: string; attack: GameAnim; hp: number }[] = [
 ];
 
 type Fighter = {
-  id: string; attack: GameAnim; x: number; dir: 1 | 3; hp: number; max: number;
+  id: string; attack: GameAnim; x: number; dir: 1 | 2 | 3; hp: number; max: number;
   anim: GameAnim; animT: number; cooldown: number; knock: number; flash: number;
   state: "pelea" | "cae" | "fuera"; alpha: number; hitDone: boolean; target: number;
 };
@@ -55,7 +55,7 @@ export function MenuScene({ sprites }: { sprites: (id: string) => Promise<ActorS
     const newRound = () => {
       const order = [...ROSTER].sort(() => Math.random() - 0.5);
       fighters = order.map((r, i) => ({
-        id: r.id, attack: r.attack, x: 40 + i * 80, dir: i % 2 ? 1 : 3, hp: r.hp, max: r.hp,
+        id: r.id, attack: r.attack, x: i < 3 ? 36 + i * 46 : W - 36 - (i - 3) * 46, dir: i < 3 ? 3 : 1, hp: r.hp, max: r.hp,
         anim: "combat_idle", animT: 0, cooldown: 400 + Math.random() * 800, knock: 0, flash: 0,
         state: "pelea", alpha: 1, hitDone: false, target: -1,
       }));
@@ -87,7 +87,13 @@ export function MenuScene({ sprites }: { sprites: (id: string) => Promise<ActorS
       const standing = fighters.filter((f) => f.state === "pelea");
       if (standing.length <= 1) {
         winnerTime += dt;
-        if (standing[0] && standing[0].anim !== "jump" && winnerTime < 1600) { standing[0].anim = "jump"; standing[0].animT = 0; }
+        const champ = standing[0];
+        if (champ && (champ.anim !== "jump" || champ.animT > animMs("jump") + 120)) {
+          champ.anim = "jump";
+          champ.animT = 0;
+          champ.dir = 2;
+          for (let k = 0; k < 10; k++) pops.push({ x: champ.x + (Math.random() - 0.5) * 50, y: ground - 70 - Math.random() * 30, t: Math.random() * 300, text: "✦", color: ["#ffd23a", "#ff6ad5", "#7ad7ff", "#7dff8a"][k % 4] });
+        }
         if (winnerTime > 3800) newRound();
       }
       fighters.forEach((f, i) => {
@@ -100,7 +106,6 @@ export function MenuScene({ sprites }: { sprites: (id: string) => Promise<ActorS
           return;
         }
         if (f.state !== "pelea" || standing.length <= 1) {
-          if (f.anim === "jump" && f.animT > animMs("jump")) { f.anim = "combat_idle"; f.animT = 0; }
           return;
         }
         const foeIndex = nearestFoe(i);
@@ -146,6 +151,13 @@ export function MenuScene({ sprites }: { sprites: (id: string) => Promise<ActorS
           if (j === i || o.state !== "pelea") return;
           if (Math.abs(o.x - f.x) < 22) f.x += (f.x < o.x ? -1 : 1) * dt * 0.04;
         });
+        // Los dos últimos pelean a un lado, no detrás del menú.
+        if (standing.length <= 2) {
+          const mean = standing.reduce((a, o) => a + o.x, 0) / standing.length;
+          const side = mean < W / 2 ? W * 0.17 : W * 0.83;
+          const mine = side + (f.x < foe.x ? -20 : 20);
+          if (Math.abs(mine - f.x) > 4) f.x += Math.sign(mine - f.x) * dt * 0.05;
+        }
         f.x = Math.max(24, Math.min(W - 24, f.x));
       });
       pops = pops.filter((p) => (p.t += dt) < 900);
@@ -192,11 +204,24 @@ export function MenuScene({ sprites }: { sprites: (id: string) => Promise<ActorS
         const s = loaded.get(f.id);
         if (!s || f.state === "fuera") continue;
         let anim = f.anim;
+        if (f.state === "cae" && !s.layers.hurt?.length) {
+          // Sin animación de caída: se desploma de lado, pegado al piso.
+          const k = Math.min(1, f.animT / 380);
+          const side = f.dir === 3 ? -1 : 1;
+          g.save();
+          g.globalAlpha = Math.max(0, f.alpha);
+          g.translate(Math.round(f.x), ground + 4);
+          g.rotate(side * k * Math.PI / 2);
+          drawActor(g, s, s.layers.combat_idle ? "combat_idle" : "idle", 0, f.dir, -32, -62, 1);
+          g.restore();
+          g.globalAlpha = 1;
+          continue;
+        }
         if (!s.layers[anim]) anim = s.layers.combat_idle ? "combat_idle" : "idle";
         const spec = ANIM[anim];
         const step = spec.loop ? Math.floor(f.animT / spec.ms) : Math.min(spec.frames.length - 1, Math.floor(f.animT / spec.ms));
         const x = Math.round(f.x + f.knock - 32);
-        const lift = anim === "jump" ? Math.sin(Math.min(1, f.animT / animMs("jump")) * Math.PI) * 18 : 0;
+        const lift = anim === "jump" && f.state !== "cae" ? Math.sin(Math.min(1, f.animT / animMs("jump")) * Math.PI) * 18 : 0;
         g.globalAlpha = Math.max(0, f.alpha) * 0.3;
         g.fillStyle = "#000";
         g.fillRect(Math.round(f.x - 12), ground + 1, 24, 3);
@@ -229,11 +254,11 @@ export function MenuScene({ sprites }: { sprites: (id: string) => Promise<ActorS
       g.globalAlpha = 1;
       const winner = standing.length === 1 ? standing[0] : null;
       if (winner && winnerTime > 300) {
-        g.font = "bold 16px monospace";
+        g.font = "bold 18px monospace";
         g.fillStyle = "#120a10";
-        g.fillText("¡K.O.!", W / 2 + 2, 42);
+        g.fillText("¡VICTORIA!", winner.x + 2, ground - 92);
         g.fillStyle = "#ffd23a";
-        g.fillText("¡K.O.!", W / 2, 40);
+        g.fillText("¡VICTORIA!", winner.x, ground - 94);
       }
       raf = requestAnimationFrame(frame);
     };

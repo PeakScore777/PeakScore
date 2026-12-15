@@ -499,8 +499,8 @@ export class World {
     if (!a.duel) {
       if (a.action) return true;
       for (const e of this.actors.values()) {
-        if (e.kind !== "enemy" || e.state !== "wander" || !e.sprites) continue;
-        if (Math.hypot(e.x - a.x, e.y - a.y) < 130 && Math.hypot(e.x - this.player.x, e.y - this.player.y) > 120) {
+        if (e.kind !== "enemy" || (e.state !== "wander" && e.state !== "return") || !e.sprites || e.duel) continue;
+        if (Math.hypot(e.x - a.x, e.y - a.y) < 190 && Math.hypot(e.x - this.player.x, e.y - this.player.y) > 56) {
           a.duel = e.id;
           e.state = "duel";
           e.duel = a.id;
@@ -517,7 +517,7 @@ export class World {
     const e = this.actors.get(a.duel);
     if (!e || e.state !== "duel") { a.duel = null; a.action = null; return false; }
     // Si el jugador se mete, la criatura lo prefiere a él.
-    if (Math.hypot(e.x - this.player.x, e.y - this.player.y) < 70 && !this.paused) {
+    if (Math.hypot(e.x - this.player.x, e.y - this.player.y) < 40 && !this.paused) {
       e.state = "chase"; e.duel = null; a.duel = null; return false;
     }
     const d = Math.hypot(e.x - a.x, e.y - a.y);

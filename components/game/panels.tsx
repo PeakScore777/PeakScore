@@ -596,18 +596,21 @@ function Plank({ children, onClick, tone, autoFocus }: { children: React.ReactNo
   return <button type="button" className={styles.plank} data-tone={tone} onClick={onClick} autoFocus={autoFocus}>{children}</button>;
 }
 
-export function PauseMenu({ sonido, calma, summary, sprites, onResume, onMap, onSound, onCalm, onUnstuck, onReset }: {
+export function PauseMenu({ sonido, calma, summary, sprites, onResume, onMap, onSound, onCalm, onUnstuck, onReset, onAdmin, infernal }: {
   sonido: boolean; calma: boolean; summary: PauseSummary; sprites: (id: string) => Promise<ActorSprites | null>;
   onResume: () => void; onMap: () => void; onSound: () => void; onCalm: () => void; onUnstuck: () => void; onReset: () => void;
+  /** Solo llega si el servidor confirmó que es administrador. */
+  onAdmin?: (accion: "nivel" | "oro" | "objetos" | "jefes" | "portal") => void;
+  infernal?: boolean;
 }) {
-  const [view, setView] = useState<"main" | "opciones" | "aventura" | "borrar">("main");
+  const [view, setView] = useState<"main" | "opciones" | "aventura" | "borrar" | "admin">("main");
   useKeys((key) => { if (key === "Escape") { if (view === "main") onResume(); else setView("main"); } });
   const precision = summary.aciertos + summary.fallos ? Math.round((summary.aciertos / (summary.aciertos + summary.fallos)) * 100) : 0;
   return (
     <div className={styles.menuWrap} role="dialog" aria-label="Pausa">
       <MenuScene sprites={sprites} />
       <div className={styles.menuCol}>
-        <div className={styles.menuSign}>{view === "main" ? "Pausa" : view === "opciones" ? "Opciones" : view === "aventura" ? "Tu aventura" : "¿Borrar?"}</div>
+        <div className={styles.menuSign}>{view === "main" ? "Pausa" : view === "opciones" ? "Opciones" : view === "aventura" ? "Tu aventura" : view === "admin" ? "Admin" : "¿Borrar?"}</div>
         {view === "main" && (
           <>
             <Plank onClick={onResume} autoFocus tone="green">Continuar</Plank>
@@ -615,7 +618,18 @@ export function PauseMenu({ sonido, calma, summary, sprites, onResume, onMap, on
             <Plank onClick={() => setView("aventura")}>Mi aventura</Plank>
             <Plank onClick={() => setView("opciones")}>Opciones</Plank>
             <Plank onClick={onUnstuck}>Ir a la fogata</Plank>
+            {onAdmin && <Plank onClick={() => setView("admin")}>Modo admin</Plank>}
             <Plank onClick={() => setView("borrar")} tone="red">Borrar partida</Plank>
+          </>
+        )}
+        {view === "admin" && onAdmin && (
+          <>
+            <Plank onClick={() => onAdmin("nivel")} tone="green">Nivel máximo</Plank>
+            <Plank onClick={() => onAdmin("oro")}>Oro infinito</Plank>
+            <Plank onClick={() => onAdmin("objetos")}>Pociones, plumas y amuletos</Plank>
+            <Plank onClick={() => onAdmin("jefes")}>Abrir todas las puertas</Plank>
+            <Plank onClick={() => onAdmin("portal")}>{infernal ? "Volver a El Dorado" : "Ir al Inframundo"}</Plank>
+            <Plank onClick={() => setView("main")}>Atrás</Plank>
           </>
         )}
         {view === "opciones" && (

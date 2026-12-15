@@ -8,7 +8,7 @@ import {
   AMULETS, DESTELLO_STREAK, HERO, MASTERED_BOX, TIMER_MS,
   boxOf, clampHp, createQueue, critWindow, heroDamage, masteredCount, newProgress, nextCard, requeue, review, rng, sanitizeProgress, shuffle,
 } from "@/lib/game/logic.mjs";
-import { MAX_STACK, QUESTS, addXp, enemyStats, heroStats, newSave, planBatch, sanitizeSave, winRewards, xpForAnswer, xpToNext } from "@/lib/game/progression.mjs";
+import { MAX_LEVEL, MAX_STACK, QUESTS, addXp, enemyStats, heroStats, newSave, planBatch, sanitizeSave, winRewards, xpForAnswer, xpToNext } from "@/lib/game/progression.mjs";
 import { prepareActor, attackAnimFor, type ActorSprites, type AttackAnim, type GameAnim } from "@/lib/game/sprites";
 import { SPRITE_SCALE, Stage } from "@/lib/game/stage";
 import { CAST, DIALOGUE, ENEMIES, SCENES, type EnemyId } from "@/lib/game/story";
@@ -17,7 +17,7 @@ import { bakeGround, bakeMinimap, buildArt } from "@/lib/game/world/art";
 import { World, type Actor, type Interactable } from "@/lib/game/world/engine";
 import { interior, type InteriorId } from "@/lib/game/world/interiors";
 import { TILE, buildWorld, type Poi, type WorldMap, type Zone } from "@/lib/game/world/map";
-import { NPCS, SHOP, SIDE_QUESTS, type NpcId } from "@/lib/game/world/npcs";
+import { NPCS, SHOP, SIDE_QUESTS, peleaNpc, type NpcId } from "@/lib/game/world/npcs";
 import { INF_START, PORTAL_LEVEL, PORTAL_PRICE, buildInframundo, infernalize, infernoBattle } from "@/lib/game/world/inferno";
 import styles from "@/components/game/juego.module.css";
 import { WorldMap as LiveMap } from "@/components/game/WorldMap";
@@ -163,6 +163,7 @@ export default function JuegoApp() {
   const runRef = useRef<HudState | null>(null);
   const descartadasRef = useRef<string[]>([]);
   const loggedRef = useRef(false);
+  const [admin, setAdmin] = useState(false);
   const coinsRef = useRef<number | null>(null);
   const chiaRef = useRef(0);
   const toastId = useRef(0);
@@ -297,7 +298,7 @@ export default function JuegoApp() {
     if (!pending) {
       const catalog = catalogRef.current;
       const config = configFor(id);
-      const anims = id === "heroe" ? HERO_ANIMS : id in ENEMIES || (id in NPCS && NPCS[id as NpcId].luchador) ? FOE_ANIMS : NPC_ANIMS;
+      const anims = id === "heroe" ? HERO_ANIMS : id in ENEMIES || (id in NPCS && peleaNpc(id)) ? FOE_ANIMS : NPC_ANIMS;
       pending = catalog && config ? prepareActor(catalog, config, anims).catch(() => null) : Promise.resolve(null);
       spritesRef.current.set(id, pending);
     }
@@ -401,6 +402,7 @@ export default function JuegoApp() {
           if (res.ok) {
             const body = (await res.json()) as { config?: unknown };
             loggedRef.current = true;
+            void fetch("/api/juego/admin", { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).then((b: { admin?: boolean } | null) => { if (!cancelled && b?.admin === true) setAdmin(true); }).catch(() => undefined);
             const mine = body.config ? sanitizeAvatarConfig(catalog, body.config) : null;
             if (mine) hero = mine;
           }
@@ -446,8 +448,8 @@ export default function JuegoApp() {
           const def = NPCS[n.id as NpcId];
           if (!def) continue;
           const home = n.home ? map.pois.find((p) => p.id === n.home) : null;
-          world.addNpc(n.id, n.x, n.y, { nombre: def.nombre, color: def.color, wander: n.wander, night: n.night, door: home ? { x: home.x, y: home.y - 4 } : undefined, ambient: def.ambiente, fighter: def.luchador });
-          if (def.luchador) { const actor = world.actors.get(n.id); if (actor) actor.attackAnim = attackOf(n.id); }
+          world.addNpc(n.id, n.x, n.y, { nombre: def.nombre, color: def.color, wander: n.wander, night: n.night, door: home ? { x: home.x, y: home.y - 4 } : undefined, ambient: def.ambiente, fighter: peleaNpc(n.id) });
+          if (peleaNpc(n.id)) { const actor = world.actors.get(n.id); if (actor) actor.attackAnim = attackOf(n.id); }
           void spritesFor(n.id).then((s) => world.setSprites(n.id, s));
         }
         // Criaturas.
@@ -1805,6 +1807,38 @@ export default function JuegoApp() {
     await exitScene();
   }
 
+  /** Atajos del administrador (partida local; las PeakCoins no se tocan). */
+  function adminAction(accion: "nivel" | "oro" | "objetos" | "jefes" | "portal") {
+    const s = saveRef.current;
+    if (!s || !admin) return;
+    if (accion === "nivel") {
+      s.level = MAX_LEVEL;
+      s.xp = 0;
+      s.hp = heroStats(MAX_LEVEL).maxHp;
+      toast(`Nivel ${MAX_LEVEL}`, "xp");
+    } else if (accion === "oro") {
+      s.oro = 99_999;
+      toast("Oro infinito", "oro");
+    } else if (accion === "objetos") {
+      s.pocion = MAX_STACK.pocion;
+      s.pluma = MAX_STACK.pluma;
+      s.amuletos = Object.keys(AMULETS);
+      toast("Mochila llena", "info");
+    } else if (accion === "jefes") {
+      s.flags.portal = true;
+      s.flags["inf-cerbero"] = true;
+      toast("Todas las puertas abiertas", "quest");
+    } else {
+      s.flags.portal = true;
+      openMenu(false);
+      void runFlow((flow) => travel(flow, !worldRef.current?.infernal));
+      return;
+    }
+    persist();
+    refreshStats();
+    refreshObjective();
+  }
+
   async function campfire(flow: number, poi: Poi) {
     const s = saveRef.current!;
     const w = worldRef.current!;
@@ -2131,6 +2165,8 @@ export default function JuegoApp() {
             onCalm={toggleCalm}
             onUnstuck={unstuck}
             onReset={resetWorld}
+            onAdmin={admin ? adminAction : undefined}
+            infernal={Boolean(worldRef.current?.infernal)}
           />
         )}
         {mapOpen && worldRef.current && miniRef.current && <LiveMap world={worldRef.current} mini={miniRef.current} onClose={() => openMap(false)} />}

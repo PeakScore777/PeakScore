@@ -11,7 +11,7 @@ test("subir de nivel acumula y no se pasa del tope", () => {
   assert.equal(r.level, 3);
   assert.equal(r.xp, 5);
   assert.equal(r.gained, 2);
-  assert.equal(addXp({ level: 20, xp: 0 }, 1e9).level, 20);
+  assert.equal(addXp({ level: 40, xp: 0 }, 1e9).level, 40);
 });
 
 test("enemigos y héroe escalan con el nivel", () => {
@@ -31,7 +31,7 @@ test("planBatch: nuevos van como reconocer, nada repetido", () => {
 test("la partida guardada se limpia si viene alterada", () => {
   const start = { x: 100, y: 100 };
   const s = sanitizeSave({ v: 1, level: 999, hp: -5, oro: "mucho", amuletos: ["colmillo", "falso"], flags: { "x y": true, ok: true }, x: 1e9 }, start, { w: 3200, h: 2400 });
-  assert.equal(s.level, 20);
+  assert.equal(s.level, 40);
   assert.equal(s.hp, 1);
   assert.equal(s.oro, 0);
   assert.deepEqual(s.amuletos, ["colmillo"]);

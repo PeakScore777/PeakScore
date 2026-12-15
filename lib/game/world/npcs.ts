@@ -292,7 +292,14 @@ const NUEVOS: Record<"ramiro" | "posadera" | "tadeo" | "kale" | "gaspar" | "sepu
     nombre: "Doña Pacha",
     titulo: "Posadera del puerto",
     color: "#ff9a5a",
-    shopId: "char:papa-noel",
+    config: arma({
+      body: { id: "body" }, head: { id: "heads_human_female_elderly" },
+      hair: { id: "hair_bangs_bun", colors: { color_1: "hair.ulpc.gray" } },
+      hat: { id: "hat_headband_kerchief", colors: { color_1: "cloth.ulpc.red" } },
+      clothes: { id: "torso_clothes_blouse", colors: { color_1: "cloth.ulpc.white" } },
+      apron: { id: "torso_aprons_apron", colors: { color_1: "cloth.ulpc.orange" } },
+      legs: { id: "legs_skirts_plain", colors: { color_1: "cloth.ulpc.maroon" } },
+    }, "body.ulpc.bronze", "female"),
     ambiente: ["¡Sancocho caliente!", "En mi posada se duerme como piedra."],
     saludo: ["¡Mijo, pase y descanse! ¿Le preparo cama?"],
     temas: [
@@ -376,10 +383,12 @@ const NUEVOS: Record<"ramiro" | "posadera" | "tadeo" | "kale" | "gaspar" | "sepu
 };
 
 
-const arma = (pieces: Record<string, unknown>, skin = "body.ulpc.light") => ({
-  v: 1, bodyType: "male", skin, eyes: "eye.ulpc.brown", animation: "idle",
+function arma(pieces: Record<string, unknown>, skin = "body.ulpc.light", bodyType = "male") {
+  return {
+  v: 1, bodyType, skin, eyes: "eye.ulpc.brown", animation: "idle",
   pieces: { shadow: { id: "shadow" }, ...pieces },
-});
+  };
+}
 
 /** Guerreros del mundo: patrullan y se dan con las criaturas de la niebla. */
 const GUERREROS: Record<"sargento" | "nayra" | "brakko", NpcDef> = {
@@ -416,7 +425,7 @@ const GUERREROS: Record<"sargento" | "nayra" | "brakko", NpcDef> = {
       armour: { id: "torso_armour_leather" }, legs: { id: "legs_pants", colors: { color_1: "cloth.ulpc.forest" } },
       cape: { id: "cape_solid", colors: { color_1: "cloth.ulpc.forest" } },
       hat: { id: "hat_hood_cloth", colors: { color_1: "cloth.ulpc.forest" } }, weapon: { id: "weapon_polearm_spear" },
-    }, "body.ulpc.bronze"),
+    }, "body.ulpc.bronze", "female"),
     ambiente: ["Shh… huelo calaveras.", "Las presas y los depredadores se equilibran solos.", "¿Has visto huellas de lobo-alfa?"],
     saludo: ["Hola, aprendiz. Si oyes gruñidos, quédate detrás de mí."],
     temas: [
@@ -518,7 +527,7 @@ const INFRA: Record<"caronte" | "mefisto" | "alma" | "valkiria", NpcDef> = {
       armour: { id: "torso_armour_plate" }, arms: { id: "arms_armour" }, legs: { id: "legs_armour" }, shoes: { id: "feet_armour" },
       wings: { id: "wings_feathered" }, hat: { id: "hat_helmet_horned" },
       weapon: { id: "weapon_polearm_longspear" },
-    }),
+    }, "body.ulpc.light", "female"),
     ambiente: ["¡Por el Valhalla del Saber!", "Llevo 300 demonios. Voy por el 301.", "Un demonio cae con la lanza; el Olvido, con la memoria."],
     saludo: ["¡Aprendiz! Bien. Aquí abajo necesitamos espadas… y cerebros."],
     temas: [
@@ -529,6 +538,12 @@ const INFRA: Record<"caronte" | "mefisto" | "alma" | "valkiria", NpcDef> = {
     ],
   },
 };
+
+/** Quienes no pelean: niños, ancianos y almas. Todos los demás defienden su zona. */
+const PACIFICOS = new Set<string>(["nino", "sabio", "alma", "mefisto", "caronte", "posadera", "luz", "sepulturero"]);
+export function peleaNpc(id: string) {
+  return !PACIFICOS.has(id);
+}
 
 export const NPCS: Record<NpcId, NpcDef> = { ...BASE, bruja: BRUJA, ...NUEVOS, ...GUERREROS, ...INFRA };
 

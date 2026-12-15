@@ -431,9 +431,20 @@ export function buildWorld(seed = 7719): WorldMap {
     reserve(tx, ty - 1.5, 3.4);
     pois.push({ id, kind: "casa", x: tx * TILE, y: ty * TILE + 10, r: 26, label, ref: id });
   }
-  add("barco", HARBOR.x - 5.5, HARBOR.y - 4.5, 0);
-  add("barco", HARBOR.x + 4.5, HARBOR.y - 3.8, 1);
-  add("barco", HARBOR.x + 12, HARBOR.y - 5.6, 0);
+  // Barcos: siempre en agua abierta, nunca encima de un muelle.
+  const water = (x: number, y: number) => x > 0 && y > 0 && x < w && y < h && (at(x, y) === T.WATER || at(x, y) === T.DEEP);
+  const usedBoat: [number, number][] = [];
+  for (const [bx, by, v] of [[HARBOR.x - 5.5, HARBOR.y - 4.5, 0], [HARBOR.x + 4.5, HARBOR.y - 4, 1], [HARBOR.x + 11, HARBOR.y - 5.6, 0]] as const) {
+    let best: [number, number] | null = null;
+    let bd = Infinity;
+    for (let y = Math.floor(by) - 6; y <= by + 6; y++) for (let x = Math.floor(bx) - 6; x <= bx + 6; x++) {
+      if (!(water(x - 2, y) && water(x - 1, y) && water(x, y) && water(x + 1, y) && water(x + 2, y) && water(x, y - 1) && water(x - 1, y - 1) && water(x + 1, y - 1))) continue;
+      if (usedBoat.some(([ux, uy]) => Math.abs(ux - x) < 5 && Math.abs(uy - y) < 3)) continue;
+      const d = Math.hypot(x - bx, y - by);
+      if (d < bd) { bd = d; best = [x, y]; }
+    }
+    if (best) { usedBoat.push(best); add("barco", best[0] + 0.5, best[1] + 0.8, v); }
+  }
   for (const dx of [-4, 0, 4]) add("farol", HARBOR.x + dx, HARBOR.y - 1.2);
   add("fogata", HARBOR.x, HARBOR.y + 2, 5, "fogata-puerto", "fogata-puerto");
   pois.push({ id: "fogata-puerto", kind: "fogata", x: HARBOR.x * TILE, y: (HARBOR.y + 2) * TILE + 12, r: 44, label: "Fogata del puerto", ref: "puerto" });

@@ -2,6 +2,7 @@
 
 import Image from "next/image";
 import { useEffect, useRef, useState } from "react";
+import type { KeyboardEvent } from "react";
 import { ChevronLeft, ChevronRight, Swords, X } from "lucide-react";
 
 type BossDifficulty = "DIFÍCIL" | "EXPERTO";
@@ -72,7 +73,7 @@ export default function BattleArena() {
     setPhase("selection");
   };
 
-  const handleRosterKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
+  const handleRosterKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
     if (event.key === "ArrowLeft") {
       event.preventDefault();
       moveSelection(-1);
@@ -178,7 +179,7 @@ export default function BattleArena() {
                   aria-label={"Seleccionar " + boss.name}
                   aria-pressed={isActive}
                   onClick={() => selectBoss(boss)}
-                  className={"group relative mb-1 shrink-0 snap-center overflow-hidden border bg-[#0b0d14] transition-[height,width,opacity,filter,transform,box-shadow,border-color] duration-250 ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-300 " +
+                  className={"group relative mb-1 shrink-0 snap-center overflow-hidden border bg-[#0b0d14] transition-[height,width,opacity,filter,transform,box-shadow,border-color] duration-300 ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-300 " +
                     (isActive
                       ? "h-[158px] w-[108px] -translate-y-2 scale-[1.04] border-red-400 opacity-100 shadow-[0_0_0_2px_rgba(239,68,68,.75),0_0_30px_rgba(239,30,50,.48)] sm:h-[216px] sm:w-[148px] lg:h-[230px] lg:w-[158px]"
                       : "h-[132px] w-[88px] border-white/20 opacity-55 grayscale hover:scale-[1.03] hover:border-red-300/60 hover:opacity-100 hover:grayscale-0 sm:h-[180px] sm:w-[122px] lg:h-[196px] lg:w-[134px]")}

@@ -147,19 +147,13 @@ export default function BattleArena() {
       </section>
 
       <section aria-label="Selector de guardianes" className="relative z-20 mx-auto w-full max-w-[1600px] shrink-0">
-        <div className="mb-2 flex items-center justify-center gap-3 text-[9px] font-bold tracking-[0.24em] text-white/45 sm:text-[10px]">
-          <span className="h-px w-8 bg-red-500/40" />
-          {String(activeIndex + 1).padStart(2, "0")} / {String(BOSSES.length).padStart(2, "0")}
-          <span className="h-px w-8 bg-red-500/40" />
-        </div>
-
         <div className="relative flex items-center">
           <button
             type="button"
             aria-label="Guardián anterior"
             title="Anterior (←)"
             onClick={() => moveSelection(-1)}
-            className="group z-30 flex h-16 w-10 shrink-0 items-center justify-center border-y border-l border-red-500/50 bg-gradient-to-r from-[#400912] to-[#19070d]/90 text-red-300 shadow-[0_0_18px_rgba(220,20,40,0.14)] transition duration-200 hover:w-12 hover:border-red-300 hover:bg-[#5c0d19] hover:text-white hover:shadow-[0_0_24px_rgba(255,30,55,0.38)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-300 sm:h-20 sm:w-14"
+            className="group z-30 flex h-16 w-8 shrink-0 items-center justify-center bg-transparent text-red-500 drop-shadow-[0_0_10px_rgba(255,20,45,0.55)] transition duration-200 hover:scale-110 hover:text-red-300 hover:drop-shadow-[0_0_16px_rgba(255,30,55,0.95)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-300 sm:h-20 sm:w-10"
           >
             <ChevronLeft size={34} strokeWidth={2.8} className="transition-transform group-hover:-translate-x-0.5" />
           </button>
@@ -179,10 +173,10 @@ export default function BattleArena() {
                   aria-label={"Seleccionar " + boss.name}
                   aria-pressed={isActive}
                   onClick={() => selectBoss(boss)}
-                  className={"group relative mb-1 shrink-0 snap-center overflow-hidden border bg-[#0b0d14] transition-[height,width,opacity,filter,transform,box-shadow,border-color] duration-300 ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-300 " +
+                  className={"group relative mb-1 shrink-0 snap-center overflow-hidden border-0 bg-transparent transition-[height,width,opacity,filter,transform] duration-300 ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-300 " +
                     (isActive
-                      ? "h-[158px] w-[108px] -translate-y-2 scale-[1.04] border-red-400 opacity-100 shadow-[0_0_0_2px_rgba(239,68,68,.75),0_0_30px_rgba(239,30,50,.48)] sm:h-[216px] sm:w-[148px] lg:h-[230px] lg:w-[158px]"
-                      : "h-[132px] w-[88px] border-white/20 opacity-55 grayscale hover:scale-[1.03] hover:border-red-300/60 hover:opacity-100 hover:grayscale-0 sm:h-[180px] sm:w-[122px] lg:h-[196px] lg:w-[134px]")}
+                      ? "h-[158px] w-[108px] -translate-y-2 scale-[1.04] opacity-100 drop-shadow-[0_0_13px_rgba(255,35,55,0.9)] sm:h-[216px] sm:w-[148px] lg:h-[230px] lg:w-[158px]"
+                      : "h-[132px] w-[88px] opacity-55 grayscale hover:scale-[1.03] hover:opacity-100 hover:grayscale-0 sm:h-[180px] sm:w-[122px] lg:h-[196px] lg:w-[134px]")}
                   aria-current={isActive ? "true" : undefined}
                 >
                   <Image
@@ -194,10 +188,7 @@ export default function BattleArena() {
                   />
                   {!isActive && <span className="pointer-events-none absolute inset-0 bg-black/20 transition-colors group-hover:bg-transparent" />}
                   {isActive && (
-                    <>
-                      <span aria-hidden="true" className="pointer-events-none absolute inset-0 border-2 border-red-400/90" />
-                      <span aria-hidden="true" className="pointer-events-none absolute inset-x-0 bottom-0 h-1 bg-red-500 shadow-[0_0_14px_rgba(255,30,55,0.9)]" />
-                    </>
+                    <span aria-hidden="true" className="pointer-events-none absolute inset-x-0 bottom-0 h-1 bg-red-500 shadow-[0_0_14px_rgba(255,30,55,0.9)]" />
                   )}
                   <span className={"absolute inset-x-0 bottom-0 truncate bg-black/75 px-1 py-1 text-[7px] font-black tracking-[0.08em] text-white sm:text-[9px] " + (isActive ? "opacity-100" : "opacity-0 group-hover:opacity-100")}>
                     {boss.name}
@@ -212,7 +203,7 @@ export default function BattleArena() {
             aria-label="Siguiente guardián"
             title="Siguiente (→)"
             onClick={() => moveSelection(1)}
-            className="group z-30 flex h-16 w-10 shrink-0 items-center justify-center border-y border-r border-red-500/50 bg-gradient-to-l from-[#400912] to-[#19070d]/90 text-red-300 shadow-[0_0_18px_rgba(220,20,40,0.14)] transition duration-200 hover:w-12 hover:border-red-300 hover:bg-[#5c0d19] hover:text-white hover:shadow-[0_0_24px_rgba(255,30,55,0.38)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-300 sm:h-20 sm:w-14"
+            className="group z-30 flex h-16 w-8 shrink-0 items-center justify-center bg-transparent text-red-500 drop-shadow-[0_0_10px_rgba(255,20,45,0.55)] transition duration-200 hover:scale-110 hover:text-red-300 hover:drop-shadow-[0_0_16px_rgba(255,30,55,0.95)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-300 sm:h-20 sm:w-10"
           >
             <ChevronRight size={34} strokeWidth={2.8} className="transition-transform group-hover:translate-x-0.5" />
           </button>

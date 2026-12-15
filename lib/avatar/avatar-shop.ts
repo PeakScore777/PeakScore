@@ -142,6 +142,8 @@ export type OwnershipResponse = {
   coins: number;
   ownedOffers: string[];
   ownedItems: string[];
+  /** Solo el fundador inmutable puede comprar sin límite de PeakCoins. */
+  infiniteCoins: boolean;
   /** false si la base de datos de la tienda aún no está aplicada. */
   shopReady: boolean;
 };

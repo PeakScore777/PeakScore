@@ -31,7 +31,7 @@ const BOSSES: Boss[] = [
 export default function BattleArena() {
   return (
     <main className="relative isolate min-h-screen overflow-hidden bg-white px-4 pb-20 pt-10 text-slate-900 transition-colors duration-300 dark:bg-black dark:text-white sm:px-6 lg:px-8">
-      <div className="relative mx-auto max-w-[1120px]">
+      <div className="relative mx-auto max-w-[1240px]">
         <header className="mx-auto mb-12 max-w-2xl text-center">
           <div className="mx-auto mb-5 flex h-14 w-14 items-center justify-center rounded-full border border-[#b8793d]/30 bg-[#b8793d]/10 text-[#f2a04d] shadow-[0_0_35px_rgba(210,111,48,0.15)]">
             <Swords size={23} strokeWidth={1.8} />
@@ -71,14 +71,14 @@ export default function BattleArena() {
 
         <section
           aria-label="Ilustraciones de los jefes de la arena"
-          className="grid grid-cols-1 items-start justify-items-center gap-x-7 gap-y-9 sm:grid-cols-2 xl:grid-cols-3"
+          className="grid grid-cols-1 items-start justify-items-center gap-x-6 gap-y-9 sm:grid-cols-2 xl:grid-cols-3"
         >
           {BOSSES.map((boss, index) => (
             <article
               key={boss.id}
               aria-label={`${boss.name}: ${boss.title}. Dificultad ${boss.difficulty.toLowerCase()}.`}
               tabIndex={0}
-              className="group relative w-full max-w-[380px] overflow-hidden bg-transparent transition-transform duration-500 ease-out hover:-translate-y-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#e3ad70] motion-reduce:transform-none motion-reduce:transition-none"
+              className="group relative w-full max-w-[420px] overflow-hidden bg-transparent transition-transform duration-500 ease-out hover:-translate-y-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#e3ad70] motion-reduce:transform-none motion-reduce:transition-none"
             >
               <div className="relative aspect-[4/5] w-full overflow-hidden bg-transparent">
                 <Image
@@ -91,7 +91,7 @@ export default function BattleArena() {
                 />
 
                 <div className="pointer-events-none absolute inset-x-0 bottom-0 z-10 px-3 pb-4 pt-24 text-center sm:px-4 sm:pb-5">
-                  <div aria-hidden="true" className="absolute inset-x-[8%] bottom-0 -z-10 h-[115%] bg-gradient-to-t from-black/90 via-black/55 to-transparent" />
+                  <div aria-hidden="true" className="absolute inset-x-[5%] bottom-0 -z-10 h-[115%] bg-gradient-to-t from-black/90 via-black/55 to-transparent" />
                   <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-[10px] font-semibold text-white drop-shadow-[0_2px_8px_rgba(0,0,0,1)] sm:text-[11px]">
                     <span className="inline-flex items-center gap-1"><Zap size={12} className="text-[#f5c34e]" />600 XP</span>
                     <span className="inline-flex items-center gap-1"><Coins size={12} className="text-[#f3c65e]" />50 PeakCoins</span>

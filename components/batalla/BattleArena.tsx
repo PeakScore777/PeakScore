@@ -88,7 +88,7 @@ export default function BattleArena() {
               key={boss.id}
               aria-label={`${boss.name}: ${boss.title}. Dificultad ${boss.difficulty.toLowerCase()}.`}
               tabIndex={0}
-              className="group relative w-full max-w-[380px] overflow-hidden rounded-[3px] border border-[#b8793d]/30 bg-transparent shadow-[0_18px_45px_rgba(0,0,0,0.22)] transition-all duration-500 ease-out hover:-translate-y-2 hover:border-[#e3ad70]/75 hover:shadow-[0_22px_55px_rgba(190,113,55,0.22)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#e3ad70] motion-reduce:transform-none motion-reduce:transition-none"
+              className="group relative w-full max-w-[380px] overflow-hidden bg-transparent transition-transform duration-500 ease-out hover:-translate-y-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#e3ad70] motion-reduce:transform-none motion-reduce:transition-none"
             >
               <div className="relative aspect-[4/5] w-full overflow-hidden bg-transparent">
                 <Image
@@ -114,54 +114,33 @@ export default function BattleArena() {
                   </span>
                 </div>
 
-                <div className="pointer-events-none absolute inset-x-4 top-1/2 z-10 -translate-y-1/2 text-center opacity-0 transition-all duration-500 group-hover:opacity-100 group-focus-visible:opacity-100">
-                  <p className="mx-auto max-w-[30ch] text-xs leading-5 text-white drop-shadow-[0_2px_8px_rgba(0,0,0,1)] sm:text-sm">
-                    {boss.description}
-                  </p>
-                  <span
-                    className="mt-4 inline-flex translate-y-3 border border-[#e8b77e]/80 bg-[#100e10]/85 px-5 py-3 text-[10px] font-black tracking-[0.2em] text-[#ffe0b5] opacity-0 shadow-[0_0_28px_rgba(224,151,83,0.35)] backdrop-blur-sm transition-all duration-500 group-hover:translate-y-0 group-hover:opacity-100 group-focus-visible:translate-y-0 group-focus-visible:opacity-100"
-                    style={{ fontFamily: "var(--font-press-start)" }}
-                  >
-                    LUCHAR
-                  </span>
-                </div>
-
-                <div className="pointer-events-none absolute inset-x-0 bottom-0 z-10 h-1 bg-gradient-to-r from-transparent via-[#d59a5c] to-transparent opacity-0 transition-opacity duration-500 group-hover:opacity-100 group-focus-visible:opacity-100" />
-              </div>
-
-              <div className="relative z-20 border-t border-[#b8793d]/25 bg-[#0b1018]/95 px-4 pb-4 pt-3 shadow-[0_-12px_30px_rgba(0,0,0,0.18)]">
-                <div className="flex items-center justify-between gap-3">
-                  <div className="min-w-0">
+                <div className="pointer-events-none absolute inset-x-0 bottom-0 z-10 bg-gradient-to-t from-[#070910]/95 via-[#070910]/85 to-transparent px-4 pb-4 pt-24 text-center">
+                  <div className="transition-all duration-500 group-hover:-translate-y-1 group-focus-visible:-translate-y-1">
                     <h3
-                      className="truncate text-[12px] font-black tracking-[0.12em] text-[#f3bd69] sm:text-sm"
+                      className="text-[12px] font-black tracking-[0.12em] text-[#f3bd69] drop-shadow-[0_2px_8px_rgba(0,0,0,1)] sm:text-sm"
                       style={{ fontFamily: "var(--font-press-start)" }}
                     >
                       {boss.name}
                     </h3>
-                    <p className="mt-1 truncate text-[10px] font-semibold tracking-[0.08em] text-slate-300">
+                    <p className="mt-1 text-[9px] font-semibold tracking-[0.08em] text-slate-100 drop-shadow-[0_2px_8px_rgba(0,0,0,1)] sm:text-[10px]">
                       {boss.title}
                     </p>
+                    <div className="mt-2 flex items-center justify-center gap-3 text-[10px] font-semibold text-white drop-shadow-[0_2px_8px_rgba(0,0,0,1)]">
+                      <span className="inline-flex items-center gap-1"><Zap size={12} className="text-[#f5c34e]" />600 XP</span>
+                      <span className="inline-flex items-center gap-1"><Gem size={12} className="text-[#63b7ff]" />50</span>
+                      <span className="text-[#f0c65c]">PREMIUM: 1500 XP · 150</span>
+                    </div>
                   </div>
-                  <span className="shrink-0 border border-[#d59a5c]/40 px-2 py-1 text-[8px] font-bold tracking-wider text-[#e6b77f]">
-                    30 min
-                  </span>
-                </div>
-
-                <div className="mt-3 flex items-center justify-between rounded-sm bg-[#111b29]/90 px-3 py-2 text-[11px]">
-                  <span className="text-slate-300">Recompensa</span>
-                  <span className="inline-flex items-center gap-3 font-semibold text-[#d8e5f7]">
-                    <span className="inline-flex items-center gap-1"><Zap size={13} className="text-[#f5c34e]" />600 XP</span>
-                    <span className="inline-flex items-center gap-1"><Gem size={13} className="text-[#63b7ff]" />50</span>
-                  </span>
-                </div>
-
-                <div className="mt-2 flex items-center justify-between rounded-sm border border-[#b8793d]/15 bg-[#17131a]/90 px-3 py-2 text-[11px]">
-                  <span className="text-[9px] font-bold tracking-[0.16em] text-[#d99a79]" style={{ fontFamily: "var(--font-press-start)" }}>
-                    PREMIUM
-                  </span>
-                  <span className="inline-flex items-center gap-3 font-semibold text-[#f0c65c]">
-                    <span className="inline-flex items-center gap-1"><Zap size={13} />1500 XP</span>
-                    <span className="inline-flex items-center gap-1"><Gem size={13} />150</span>
+                  <div className="mx-auto grid max-h-0 max-w-[32ch] translate-y-3 grid-rows-[0fr] overflow-hidden opacity-0 transition-all duration-500 group-hover:mt-3 group-hover:max-h-40 group-hover:translate-y-0 group-hover:grid-rows-[1fr] group-hover:opacity-100 group-focus-visible:mt-3 group-focus-visible:max-h-40 group-focus-visible:translate-y-0 group-focus-visible:grid-rows-[1fr] group-focus-visible:opacity-100">
+                    <p className="overflow-hidden text-[11px] leading-5 text-white drop-shadow-[0_2px_8px_rgba(0,0,0,1)] sm:text-xs">
+                      {boss.description}
+                    </p>
+                  </div>
+                  <span
+                    className="mt-3 inline-flex translate-y-2 border border-[#e8b77e]/80 bg-[#100e10]/70 px-4 py-2 text-[9px] font-black tracking-[0.2em] text-[#ffe0b5] opacity-0 shadow-[0_0_22px_rgba(224,151,83,0.3)] transition-all duration-500 group-hover:translate-y-0 group-hover:opacity-100 group-focus-visible:translate-y-0 group-focus-visible:opacity-100"
+                    style={{ fontFamily: "var(--font-press-start)" }}
+                  >
+                    LUCHAR
                   </span>
                 </div>
               </div>

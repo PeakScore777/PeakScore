@@ -163,6 +163,24 @@ export default function BattleArena() {
   }, [selectedBossId]);
 
   useEffect(() => {
+    // Mantiene en caché el sprite actual y prepara los vecinos inmediatos.
+    // Así, al cambiar de guardián, la imagen suele estar lista sin descargar
+    // los 13 sprites de combate desde el primer render.
+    const neighborIndexes = [
+      activeIndex,
+      (activeIndex - 1 + BOSSES.length) % BOSSES.length,
+      (activeIndex + 1) % BOSSES.length,
+    ];
+
+    neighborIndexes.forEach((index) => {
+      const preload = new window.Image();
+      preload.decoding = "async";
+      preload.src = BOSSES[index].fightImage;
+      void preload.decode().catch(() => undefined);
+    });
+  }, [activeIndex]);
+
+  useEffect(() => {
     return () => {
       const currentAudio = selectionAudioRef.current;
       currentAudio?.pause();
@@ -278,7 +296,8 @@ export default function BattleArena() {
               src={selectedBoss.fightImage}
               alt={selectedBoss.name}
               fill
-              priority
+              loading="eager"
+              decoding="async"
               sizes="(max-width: 639px) 60vw, (max-width: 1023px) 54vw, 48vw"
               className="object-contain drop-shadow-[0_18px_28px_rgba(0,0,0,.55)]"
             />
@@ -327,10 +346,10 @@ export default function BattleArena() {
                   aria-label={"Seleccionar " + boss.name}
                   aria-pressed={isActive}
                   onClick={() => selectBoss(boss)}
-                  className={"group relative mb-1 shrink-0 snap-center overflow-hidden border bg-[#10131d] transition-[height,width,opacity,filter,transform,border-color] duration-300 ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300 " +
+                  className={"group relative mb-1 shrink-0 snap-center overflow-hidden bg-transparent transition-[height,width,opacity,filter,transform] duration-300 ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300 " +
                     (isActive
-                      ? "h-[158px] w-[108px] -translate-y-1 border-amber-300 opacity-100 shadow-[0_0_15px_rgba(250,190,72,.55)] sm:h-[216px] sm:w-[148px] lg:h-[230px] lg:w-[158px]"
-                      : "h-[132px] w-[88px] border-white/10 opacity-55 grayscale hover:scale-[1.04] hover:border-white/40 hover:opacity-100 hover:grayscale-0 sm:h-[180px] sm:w-[122px] lg:h-[196px] lg:w-[134px]")}
+                      ? "h-[158px] w-[108px] -translate-y-1 opacity-100 sm:h-[216px] sm:w-[148px] lg:h-[230px] lg:w-[158px]"
+                      : "h-[132px] w-[88px] opacity-55 grayscale hover:scale-[1.04] hover:opacity-100 hover:grayscale-0 sm:h-[180px] sm:w-[122px] lg:h-[196px] lg:w-[134px]")}
                 >
                   <Image
                     src={boss.image}

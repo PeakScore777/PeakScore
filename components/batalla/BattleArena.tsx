@@ -24,7 +24,7 @@ const BOSSES: Boss[] = [
   { id: "medusa", name: "MEDUSA", title: "LA MIRADA PETRIFICANTE", image: "/images/battle/bosses/medusa.webp", difficulty: "EXPERTO", description: "No te quedes paralizado ante sus enigmas. Observa con cuidado, interpreta la información y encuentra la solución." },
   { id: "anubis", name: "ANUBIS", title: "EL JUEZ DEL INFRAMUNDO", image: "/images/battle/bosses/anubis.webp", difficulty: "EXPERTO", description: "Cada respuesta será pesada en su balanza. Demuestra un razonamiento sólido y supera su juicio final." },
   { id: "leviatan", name: "LEVIATÁN", title: "EL ABISMO VIVIENTE", image: "/images/battle/bosses/leviatan.webp", difficulty: "EXPERTO", description: "Desciende a un océano de preguntas exigentes y conserva la calma para encontrar la respuesta correcta." },
-  { id: "atlas", name: "ATLAS", title: "EL GOLEM COLOSAL", image: "/images/battle/bosses/atlas.webp", difficulty: "EXPERTO", description: "Carga con el peso del desafío más exigente. Combina conocimientos y resuelve cada prueba con rigor." },
+  { id: "atlas", name: "ATLAS", title: "EL GOLEM COLOSAL", image: "/images/battle/bosses/atlas.webp", difficulty: "EXPERTO", description: "Este golem colosal sostiene el peso del mundo. Enfrenta sus pruebas más exigentes combinando conocimientos, estrategia y precisión." },
   { id: "xen-arion", name: "XENARION", title: "EL VISITANTE ESTELAR", image: "/images/battle/bosses/xenarion.webp", difficulty: "EXPERTO", description: "Un desafío fuera de este mundo: conecta conceptos, piensa de forma crítica y demuestra hasta dónde llega tu conocimiento." },
 ];
 
@@ -90,29 +90,19 @@ export default function BattleArena() {
                   priority={index < 3}
                 />
 
-                <div className="pointer-events-none absolute inset-x-0 bottom-0 z-10 px-3 pb-4 pt-28 text-center sm:px-4 sm:pb-5">
-                  <div className="transition-all duration-500 group-hover:-translate-y-1 group-focus-visible:-translate-y-1">
-                    <h3
-                      className="text-lg font-black tracking-[0.08em] text-[#f5c77d] drop-shadow-[0_2px_10px_rgba(0,0,0,1)] sm:text-xl"
-                      style={{ fontFamily: "var(--font-name-epic-rpg), Georgia, serif" }}
-                    >
-                      {boss.name}
-                    </h3>
-                    <p className="mt-0.5 text-[10px] font-semibold tracking-[0.14em] text-white drop-shadow-[0_2px_8px_rgba(0,0,0,1)] sm:text-xs">
-                      {boss.title}
-                    </p>
-                    <div className="mt-2 flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-[10px] font-semibold text-white drop-shadow-[0_2px_8px_rgba(0,0,0,1)] sm:text-[11px]">
-                      <span className="inline-flex items-center gap-1"><Zap size={12} className="text-[#f5c34e]" />600 XP</span>
-                      <span className="inline-flex items-center gap-1"><Coins size={12} className="text-[#f3c65e]" />50 PeakCoins</span>
-                      <span className="text-[#f0c65c]">PREMIUM: 1500 XP · 150 PeakCoins</span>
-                    </div>
-                    <p
-                      className="mt-1 text-[9px] font-bold tracking-[0.2em] text-[#f0bd83] drop-shadow-[0_2px_8px_rgba(0,0,0,1)]"
-                      style={{ fontFamily: "var(--font-name-epic-rpg), Georgia, serif" }}
-                    >
-                      {boss.difficulty}
-                    </p>
+                <div className="pointer-events-none absolute inset-x-0 bottom-0 z-10 px-3 pb-4 pt-24 text-center sm:px-4 sm:pb-5">
+                  <div aria-hidden="true" className="absolute inset-x-0 bottom-0 -z-10 h-[115%] bg-gradient-to-t from-black/90 via-black/55 to-transparent" />
+                  <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-[10px] font-semibold text-white drop-shadow-[0_2px_8px_rgba(0,0,0,1)] sm:text-[11px]">
+                    <span className="inline-flex items-center gap-1"><Zap size={12} className="text-[#f5c34e]" />600 XP</span>
+                    <span className="inline-flex items-center gap-1"><Coins size={12} className="text-[#f3c65e]" />50 PeakCoins</span>
+                    <span className="text-[#f0c65c]">PREMIUM: 1500 XP · 150 PeakCoins</span>
                   </div>
+                  <p
+                    className="mt-1 text-[10px] font-bold tracking-[0.2em] text-[#f0bd83] drop-shadow-[0_2px_8px_rgba(0,0,0,1)]"
+                    style={{ fontFamily: "var(--font-name-epic-rpg), Georgia, serif" }}
+                  >
+                    {boss.difficulty}
+                  </p>
                   <div className="mx-auto grid max-h-0 max-w-[32ch] translate-y-3 grid-rows-[0fr] overflow-hidden opacity-0 transition-all duration-500 group-hover:mt-3 group-hover:max-h-40 group-hover:translate-y-0 group-hover:grid-rows-[1fr] group-hover:opacity-100 group-focus-visible:mt-3 group-focus-visible:max-h-40 group-focus-visible:translate-y-0 group-focus-visible:grid-rows-[1fr] group-focus-visible:opacity-100">
                     <p className="overflow-hidden text-[11px] leading-5 text-white drop-shadow-[0_2px_8px_rgba(0,0,0,1)] sm:text-xs">
                       {boss.description}

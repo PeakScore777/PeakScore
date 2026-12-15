@@ -75,9 +75,6 @@ export default function BattleArena() {
           ))}
         </section>
 
-        <p className="mt-9 text-center text-[11px] leading-5 text-slate-500 dark:text-slate-500">
-          Cada guardián tendrá su propio simulacro, sus recompensas y una voz de desafío. La conexión de esos elementos se activará en la siguiente etapa.
-        </p>
       </div>
     </main>
   );

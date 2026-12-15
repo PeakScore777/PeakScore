@@ -471,6 +471,20 @@ export default function MarketPage() {
         ownedItems: body.ownedItems ?? ownership.ownedItems,
         shopReady: true,
       });
+
+      // Confirma únicamente una compra nueva completada por el servidor.
+      if (!body.alreadyOwned) {
+        try {
+          const audio = new Audio("/sounds/transaction-success.mp3");
+          audio.volume = 0.65;
+          void audio.play().catch(() => {
+            // Si el navegador bloquea el audio, la compra sigue confirmada.
+          });
+        } catch {
+          // La falta de soporte de audio no afecta el resultado de la compra.
+        }
+      }
+
       setMessage({ tone: "ok", text: body.alreadyOwned ? `${label} ya era tuyo.` : `${label} ya es tuyo. Lo encuentras en tu Avatar.` });
     } catch {
       setMessage({ tone: "error", text: "Sin conexión. No se descontaron PeakCoins." });

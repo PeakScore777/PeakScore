@@ -24,7 +24,7 @@ import {
   type LpcCatalog,
 } from "@/lib/avatar/lpc-catalog";
 import { loadCatalog } from "@/lib/avatar/lpc-renderer";
-import { colorKeyOf, equippedColorKey } from "@/lib/avatar/market.mjs";
+import { colorKeyOf, equippedColorKey, pieceIsUsable } from "@/lib/avatar/market.mjs";
 import { bodyTypeUsable, formatCoins, generatedCharacter, generatedIndexOf, loadShop, lockedPieces, pieceOfferId, usableItems, type AvatarShop, type ShopCharacter } from "@/lib/avatar/avatar-shop";
 
 const DRAFT_KEY = "peakscore.avatar.draft.v1";
@@ -821,7 +821,7 @@ export default function AvatarStudio() {
                 onRemove={() => removeSlot(selectedSlot)}
                 removable={canRemoveSlot(config, selectedSlot)}
                 colorLocked={(key) => !usable.has(selectedPiece.id) && !usable.has(`${selectedPiece.id}~${key}`)}
-                owned={usable.has(selectedPiece.id) || usable.has(`${selectedPiece.id}~${equippedColorKey(catalog, selectedPiece) ?? ""}`)}
+                owned={pieceIsUsable(catalog, selectedPiece, usable)}
                 price={shop?.piecePrices[selectedPiece.id]}
                 coins={coins}
                 shopReady={shopReady}

@@ -1,6 +1,7 @@
+import Image from "next/image";
 import { Clock3, Gem, LockKeyhole, Swords, Zap } from "lucide-react";
 
-type BossId = "cifrix" | "glitchor" | "archivista" | "fenrax" | "vitreon" | "ferruk";
+type BossId = "cifrix" | "glitchor" | "archivista" | "fenrax" | "vitreon" | "ferruk" | "licantro";
 
 type Boss = {
   id: BossId;
@@ -11,6 +12,7 @@ type Boss = {
   duration: number;
   accent: string;
   background: string;
+  image?: string;
 };
 
 const BOSSES: Boss[] = [
@@ -20,6 +22,7 @@ const BOSSES: Boss[] = [
   { id: "fenrax", name: "FENRAX", title: "EL LOBO DE LAS SOMBRAS", description: "Sigue las pistas en la oscuridad y no pierdas el rastro.", element: "ÓPALO", duration: 25, accent: "#65cbd7", background: "from-[#16434c] via-[#152a33] to-[#10121d]" },
   { id: "vitreon", name: "VITREON", title: "EL ELEMENTAL DE CRISTAL", description: "Cada fragmento guarda una pregunta. Encuentra la respuesta.", element: "AMATISTA", duration: 25, accent: "#c09af0", background: "from-[#452d65] via-[#261a39] to-[#10121d]" },
   { id: "ferruk", name: "FERRUK", title: "EL GOLEM DE HIERRO", description: "Una defensa impenetrable pondrá a prueba tu resistencia.", element: "HIERRO", duration: 25, accent: "#d79b5f", background: "from-[#4d3020] via-[#2b1e19] to-[#10121d]" },
+  { id: "licantro", name: "LICÁNTRO", title: "AULLIDO DEL ETERNO", description: "Bajo la luna llena despierta una bestia ancestral. Sus garras y su ferocidad pondrán a prueba tu precisión hasta el último instante.", element: "LUNA", duration: 25, accent: "#dc4754", background: "from-[#17233f] via-[#211221] to-[#10121d]", image: "/images/battle/bosses/licantro.webp" },
 ];
 
 function BossArt({ id, accent }: { id: BossId; accent: string }) {
@@ -151,6 +154,11 @@ export default function BattleArena() {
               <div className="pointer-events-none absolute bottom-3 left-3 z-30 h-3 w-3 border-b-2 border-l-2" style={{ borderColor: boss.accent }} />
               <div className="pointer-events-none absolute bottom-3 right-3 z-30 h-3 w-3 border-b-2 border-r-2" style={{ borderColor: boss.accent }} />
 
+              {boss.image ? (
+                <div className="relative aspect-[2/3] w-full overflow-hidden bg-[#0d1019]">
+                  <Image src={boss.image} alt={`${boss.name} — ${boss.title}`} fill sizes="(max-width: 640px) 100vw, (max-width: 1280px) 50vw, 33vw" className="object-contain" priority={index < 3} />
+                </div>
+              ) : (
               <div className={`relative flex h-[410px] flex-col overflow-hidden bg-gradient-to-b ${boss.background}`}>
                 <div className="absolute inset-0 opacity-20" style={{ backgroundImage: "linear-gradient(rgba(255,255,255,.08) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,.08) 1px, transparent 1px)", backgroundSize: "24px 24px" }} />
                 <div className="relative z-10 px-5 pt-6 text-center">
@@ -165,6 +173,7 @@ export default function BattleArena() {
                   <span className="flex items-center gap-1.5 text-[10px] text-slate-300"><Clock3 size={12} />{boss.duration} min<span className="ml-1 border border-[#c77b37]/40 bg-[#c77b37]/10 px-1.5 py-0.5 text-[8px] font-bold uppercase tracking-wide text-[#e7a15e]">Difícil</span></span>
                 </div>
               </div>
+              )}
 
               <div className="relative z-10 space-y-3 bg-gradient-to-b from-[#11131d] to-[#0d0f17] p-4">
                 <p className="min-h-[40px] text-xs leading-5 text-slate-300">{boss.description}</p>

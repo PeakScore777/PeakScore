@@ -113,7 +113,7 @@ export default function BattleArena() {
         </button>
 
         <div className="boss-roster-scroll flex items-end gap-2 overflow-x-auto px-9 pb-2 pt-4 sm:gap-3 sm:px-14 lg:gap-4">
-          {[...BOSSES.slice(activeIndex), ...BOSSES.slice(0, activeIndex)].map((boss, displayIndex) => {
+          {[...BOSSES.slice(activeIndex), ...BOSSES.slice(0, activeIndex)].map((boss) => {
             const index = BOSSES.findIndex((item) => item.id === boss.id);
             const isActive = index === activeIndex;
             return (

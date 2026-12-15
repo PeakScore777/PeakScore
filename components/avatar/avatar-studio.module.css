@@ -1661,10 +1661,13 @@
   padding: 24px 26px 28px;
   color: #e8ecf8;
   background: #151d38;
-  border: 1px solid #34405e;
+  border: 1px solid #ef515b;
   border-radius: 18px;
-  box-shadow: 0 24px 70px rgba(0, 0, 0, 0.55);
-  animation: insufficientDialogIn 160ms ease-out both;
+  box-shadow:
+    0 0 0 1px rgba(239, 81, 91, 0.2),
+    0 0 22px rgba(239, 81, 91, 0.16),
+    0 24px 70px rgba(0, 0, 0, 0.55);
+  animation: insufficientDialogShake 420ms cubic-bezier(.36,.07,.19,.97) both;
 }
 
 .insufficientHeader {
@@ -1762,9 +1765,15 @@
   outline-offset: 3px;
 }
 
-@keyframes insufficientDialogIn {
-  from { opacity: 0; transform: translateY(7px) scale(0.985); }
-  to { opacity: 1; transform: translateY(0) scale(1); }
+@keyframes insufficientDialogShake {
+  0% { opacity: 0; transform: translateX(0) scale(0.985); }
+  12% { opacity: 1; transform: translateX(-7px) scale(1); }
+  24% { transform: translateX(6px); }
+  36% { transform: translateX(-5px); }
+  48% { transform: translateX(4px); }
+  60% { transform: translateX(-2px); }
+  72% { transform: translateX(1px); }
+  100% { opacity: 1; transform: translateX(0); }
 }
 
 @media (prefers-reduced-motion: reduce) {

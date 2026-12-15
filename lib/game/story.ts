@@ -12,7 +12,7 @@ import type { AttackAnim } from "@/lib/game/sprites";
 export type Line = { quien: SpeakerId; texto: string };
 export type SpeakerId = "sabio" | "tomas" | "chamana" | "jaguar" | "heroe" | EnemyId;
 
-export type EnemyId = "olvidadizo" | "calavera" | "lobo" | "lobo-alfa" | "jaguar" | "rey-huesos" | "orco" | "minotauro" | "licantropo" | "vampiro" | "zombi" | "esqueleto" | "caudillo" | "diablillo" | "segador" | "lich" | "dracoide" | "demonio" | "troll" | "cerbero" | "reina-lich" | "zarkhul";
+export type EnemyId = "olvidadizo" | "calavera" | "lobo" | "lobo-alfa" | "jaguar" | "rey-huesos" | "orco" | "minotauro" | "licantropo" | "vampiro" | "zombi" | "esqueleto" | "caudillo" | "diablillo" | "segador" | "lich" | "dracoide" | "demonio" | "troll" | "cerbero" | "reina-lich" | "zarkhul" | "gargola" | "hechicero" | "nigromante" | "forjador";
 
 export type EnemyDef = {
   nombre: string;
@@ -225,6 +225,50 @@ export const ENEMIES: Record<EnemyId, EnemyDef> = {
     hp: 300, atk: 34, niebla: "#ff0040", ataque: "slash", escala: 1.6,
     frase: "Yo me comí la Ciudad del Saber. Tú eres un bocado más.",
   },
+  gargola: {
+    nombre: "Gárgola de obsidiana",
+    config: base({
+      body: { id: "body" }, head: { id: "heads_alien" }, horns: { id: "head_horns_backwards" },
+      wings: { id: "wings_lizard_bat" }, tail: { id: "tail_lizard" },
+      legs: { id: "legs_armour" }, weapon: { id: "weapon_blunt_flail" },
+    }, { skin: "body.ulpc.zombie", eyes: "eye.ulpc.orange" }),
+    hp: 210, atk: 26, niebla: "#ffb03a", ataque: "slash", escala: 1.15,
+    frase: "Mil años de piedra. Mil años esperando a alguien que fallara.",
+  },
+  hechicero: {
+    nombre: "Hechicero del Abismo",
+    config: base({
+      body: { id: "body" }, head: { id: "heads_human_male_gaunt" },
+      clothes: { id: "torso_clothes_robe", colors: { color_1: "cloth.ulpc.navy" } },
+      cape: { id: "cape_tattered", colors: { color_1: "cloth.ulpc.purple" } },
+      mask: { id: "facial_mask_plain" }, hat: { id: "hat_hood_cloth", colors: { color_1: "cloth.ulpc.purple" } },
+      weapon: { id: "weapon_magic_diamond" },
+    }, { skin: "body.ulpc.lavender", eyes: "eye.ulpc.purple" }),
+    hp: 160, atk: 29, niebla: "#a35cff", ataque: "spellcast",
+    frase: "Las respuestas cambian de lugar cuando no las miras… ¿o era al revés?",
+  },
+  nigromante: {
+    nombre: "Malakar el Nigromante",
+    config: base({
+      body: { id: "body_skeleton" }, head: { id: "heads_skeleton" },
+      clothes: { id: "torso_clothes_robe", colors: { color_1: "cloth.ulpc.black" } },
+      cape: { id: "cape_tattered", colors: { color_1: "cloth.ulpc.green" } },
+      wings: { id: "wings_bat" }, hat: { id: "hat_formal_crown" },
+      weapon: { id: "weapon_polearm_scythe" },
+    }, { eyes: "eye.ulpc.green" }),
+    hp: 270, atk: 32, niebla: "#3aff7a", ataque: "slash", escala: 1.4,
+    frase: "Cada alma de esta cripta olvidó algo. Tú serás la siguiente.",
+  },
+  forjador: {
+    nombre: "Vorgrim, Señor de la Forja",
+    config: base({
+      body: { id: "body" }, head: { id: "heads_troll" }, horns: { id: "head_horns_curled" },
+      armour: { id: "torso_armour_plate" }, arms: { id: "arms_armour" }, legs: { id: "legs_armour" }, shoes: { id: "feet_armour" },
+      hat: { id: "hat_helmet_horned" }, weapon: { id: "weapon_blunt_waraxe" },
+    }, { skin: "body.ulpc.black", eyes: "eye.ulpc.orange" }),
+    hp: 320, atk: 30, niebla: "#ff6a00", ataque: "slash", escala: 1.55,
+    frase: "Forjo armas con lo que la gente olvida. Hoy forjo una con tu cabeza.",
+  },
   caudillo: { nombre: "Caudillo Orco", config: null, shopId: "char:orco", hp: 160, atk: 19, niebla: "#ff4a1a", escala: 1.3, frase: "¡Quemamos la biblioteca de la ciudad! ¿Qué vas a hacer, niño?" },
   jaguar: {
     nombre: "Guerrero jaguar",
@@ -274,6 +318,10 @@ export const NAMES: Record<SpeakerId, string> = {
   cerbero: ENEMIES["cerbero"].nombre,
   "reina-lich": ENEMIES["reina-lich"].nombre,
   zarkhul: ENEMIES["zarkhul"].nombre,
+  gargola: ENEMIES.gargola.nombre,
+  hechicero: ENEMIES.hechicero.nombre,
+  nigromante: ENEMIES.nigromante.nombre,
+  forjador: ENEMIES.forjador.nombre,
 };
 
 const l = (quien: SpeakerId, texto: string): Line => ({ quien, texto });

@@ -60,7 +60,7 @@ export type Poi = {
   ref: string;
 };
 
-export type EnemySpecies = "olvidadizo" | "calavera" | "lobo" | "lobo-alfa" | "orco" | "minotauro" | "licantropo" | "vampiro" | "zombi" | "esqueleto" | "diablillo" | "segador" | "lich" | "dracoide" | "demonio" | "troll";
+export type EnemySpecies = "olvidadizo" | "calavera" | "lobo" | "lobo-alfa" | "orco" | "minotauro" | "licantropo" | "vampiro" | "zombi" | "esqueleto" | "diablillo" | "segador" | "lich" | "dracoide" | "demonio" | "troll" | "gargola" | "hechicero";
 export type SpawnZone = { id: string; species: EnemySpecies[]; levels: [number, number]; x: number; y: number; r: number; count: number; elite?: boolean };
 export type NpcSpawn = { id: string; x: number; y: number; wander: number; home?: string; night?: "casa" | "fogata" | "quieto" };
 export type Zone = { id: string; nombre: string; x: number; y: number; r: number; nivel: string };

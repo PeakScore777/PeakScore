@@ -24,6 +24,8 @@ const CRYSTAL = { x: 30, y: 64 };
 const FORT = { x: 62, y: 22 };
 const MARKET = { x: 50, y: 46 };
 const THRONE = { x: 84, y: 54 };
+const CRYPT = { x: 15, y: 12 };
+const FORGE = { x: 86, y: 72 };
 
 const LAVA: Pt[][] = [
   [[0, 30], [14, 28], [26, 32], [40, 30], [54, 34], [66, 38], [78, 36], [96, 40]],
@@ -37,6 +39,8 @@ const PATHS: Pt[][] = [
   [[MARKET.x, MARKET.y], [56, 36], [FORT.x, FORT.y + 4]],
   [[MARKET.x, MARKET.y], [64, 50], [76, 54], [THRONE.x - 4, THRONE.y]],
   [[CRYSTAL.x, CRYSTAL.y], [44, 66], [60, 64], [76, 58]],
+  [[BONES.x, BONES.y + 3], [24, 14], [CRYPT.x, CRYPT.y + 4]],
+  [[76, 58], [80, 66], [FORGE.x, FORGE.y + 4]],
 ];
 
 export const INF_ZONES: Zone[] = [
@@ -46,6 +50,8 @@ export const INF_ZONES: Zone[] = [
   { id: "inf-cristal", nombre: "Grietas de Cristal Negro", x: t2p(CRYSTAL.x), y: t2p(CRYSTAL.y), r: 11 * TILE, nivel: "Nivel 20–23" },
   { id: "inf-mercado", nombre: "Mercado de Almas", x: t2p(MARKET.x), y: t2p(MARKET.y), r: 6 * TILE, nivel: "Segura" },
   { id: "inf-fortaleza", nombre: "Fortaleza del Abismo", x: t2p(FORT.x), y: t2p(FORT.y), r: 12 * TILE, nivel: "Nivel 22–25" },
+  { id: "inf-cripta", nombre: "Cripta del Nigromante", x: t2p(CRYPT.x), y: t2p(CRYPT.y), r: 7 * TILE, nivel: "Nivel 23+" },
+  { id: "inf-forja", nombre: "Forja Infernal", x: t2p(FORGE.x), y: t2p(FORGE.y), r: 8 * TILE, nivel: "Nivel 25+" },
   { id: "inf-trono", nombre: "Trono del Rey Zarkhul", x: t2p(THRONE.x), y: t2p(THRONE.y), r: 12 * TILE, nivel: "Nivel 24+" },
 ];
 export const INF_SAFE = ["inf-puerta", "inf-mercado"];
@@ -124,6 +130,8 @@ export function buildInframundo(seed = 6661): WorldMap {
   };
   plaza(GATE.x, GATE.y, 4);
   plaza(MARKET.x, MARKET.y, 4);
+  plaza(CRYPT.x, CRYPT.y + 3, 3.2);
+  plaza(FORGE.x, FORGE.y + 3, 3.6);
 
   const objects: WorldObject[] = [];
   const pois: Poi[] = [];
@@ -165,6 +173,18 @@ export function buildInframundo(seed = 6661): WorldMap {
   pois.push({ id: "inf-trono", kind: "templo", x: THRONE.x * TILE, y: THRONE.y * TILE + 16, r: 60, label: "Trono del Rey Zarkhul", ref: "inf-trono" });
   for (const dx of [-5, -2.5, 2.5, 5]) add("estatua", THRONE.x + dx, THRONE.y + 4.5, Math.abs(dx) > 3 ? 1 : 0);
   reserve(THRONE.x, THRONE.y, 8);
+
+  // Cuevas: la Cripta del Nigromante y la Forja Infernal.
+  add("cueva", CRYPT.x, CRYPT.y, 0, "inf-cripta", "inf-cripta");
+  pois.push({ id: "inf-cripta", kind: "cueva", x: CRYPT.x * TILE, y: CRYPT.y * TILE + 14, r: 46, label: "Cripta del Nigromante", ref: "inf-cripta" });
+  for (const dx of [-3, 3]) { add("antorcha", CRYPT.x + dx, CRYPT.y + 1.5); add("tumba", CRYPT.x + dx * 1.6, CRYPT.y + 3.5, 1); }
+  reserve(CRYPT.x, CRYPT.y, 5);
+  add("cueva", FORGE.x, FORGE.y, 0, "inf-forja", "inf-forja");
+  pois.push({ id: "inf-forja", kind: "cueva", x: FORGE.x * TILE, y: FORGE.y * TILE + 14, r: 46, label: "Forja Infernal", ref: "inf-forja" });
+  for (const dx of [-3.5, 3.5]) add("fogata", FORGE.x + dx, FORGE.y + 2);
+  add("cristal", FORGE.x - 5, FORGE.y + 4, 2);
+  add("cristal", FORGE.x + 5, FORGE.y + 4, 1);
+  reserve(FORGE.x, FORGE.y, 6);
 
   // Osario: huesos, tumbas y pilares rotos.
   const rb = seeded(seed + 21);
@@ -236,6 +256,9 @@ export function buildInframundo(seed = 6661): WorldMap {
     { id: "inf-fortaleza", species: ["demonio", "troll", "dracoide"], levels: [22, 25], x: t2p(FORT.x), y: t2p(FORT.y + 9), r: 7 * TILE, count: 6 },
     { id: "inf-trono", species: ["demonio", "lich"], levels: [24, 27], x: t2p(THRONE.x - 6), y: t2p(THRONE.y + 9), r: 6 * TILE, count: 5, elite: true },
     { id: "inf-este", species: ["dracoide", "demonio"], levels: [21, 24], x: t2p(84), y: t2p(26), r: 6 * TILE, count: 4 },
+    { id: "inf-cripta", species: ["gargola", "hechicero", "segador"], levels: [22, 25], x: t2p(CRYPT.x + 4), y: t2p(CRYPT.y + 9), r: 5 * TILE, count: 5 },
+    { id: "inf-forja", species: ["gargola", "troll", "demonio"], levels: [24, 27], x: t2p(FORGE.x - 6), y: t2p(FORGE.y + 2), r: 6 * TILE, count: 5 },
+    { id: "inf-norte", species: ["hechicero", "diablillo"], levels: [20, 23], x: t2p(52), y: t2p(10), r: 6 * TILE, count: 4 },
     { id: "inf-lago", species: ["diablillo", "dracoide"], levels: [20, 22], x: t2p(64), y: t2p(60), r: 5 * TILE, count: 4 },
   ];
   const npcs: NpcSpawn[] = [
@@ -243,6 +266,10 @@ export function buildInframundo(seed = 6661): WorldMap {
     { id: "mefisto", x: t2p(MARKET.x - 1), y: t2p(MARKET.y + 1.6), wander: 26, night: "quieto" },
     { id: "alma", x: t2p(BONES.x - 4), y: t2p(BONES.y + 8), wander: 50, night: "quieto" },
     { id: "valkiria", x: t2p(58), y: t2p(32), wander: 120, night: "quieto" },
+    { id: "aldric", x: t2p(30), y: t2p(46), wander: 140, night: "quieto" },
+    { id: "kira", x: t2p(28), y: t2p(60), wander: 140, night: "quieto" },
+    { id: "thorgar", x: t2p(78), y: t2p(62), wander: 140, night: "quieto" },
+    { id: "vulkan", x: t2p(FORGE.x + 2), y: t2p(FORGE.y + 5), wander: 24, night: "quieto" },
   ];
 
   return {
@@ -329,4 +356,12 @@ export function infernoBattle(): HTMLCanvasElement {
   }
   battleCache = canvas;
   return canvas;
+}
+
+/** Cuevas del Inframundo: los interiores de siempre, pasados por el fuego. */
+const caveCache = new Map<string, HTMLCanvasElement>();
+export function infernoCave(base: HTMLCanvasElement, key: string): HTMLCanvasElement {
+  let c = caveCache.get(key);
+  if (!c) { c = infernalize(base); caveCache.set(key, c); }
+  return c;
 }

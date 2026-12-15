@@ -18,7 +18,7 @@ import { World, type Actor, type Interactable } from "@/lib/game/world/engine";
 import { interior, type InteriorId } from "@/lib/game/world/interiors";
 import { TILE, buildWorld, type Poi, type WorldMap, type Zone } from "@/lib/game/world/map";
 import { NPCS, SHOP, SIDE_QUESTS, peleaNpc, type NpcId } from "@/lib/game/world/npcs";
-import { INF_START, PORTAL_LEVEL, PORTAL_PRICE, buildInframundo, infernalize, infernoBattle } from "@/lib/game/world/inferno";
+import { INF_START, PORTAL_LEVEL, PORTAL_PRICE, buildInframundo, infernalize, infernoBattle, infernoCave } from "@/lib/game/world/inferno";
 import styles from "@/components/game/juego.module.css";
 import { WorldMap as LiveMap } from "@/components/game/WorldMap";
 import {
@@ -1658,7 +1658,7 @@ export default function JuegoApp() {
     const poi = t.poi;
     switch (poi.kind) {
       case "casa": await house(flow, poi.ref); break;
-      case "cueva": await dungeon(flow, "cueva"); break;
+      case "cueva": if (poi.ref === "inf-cripta" || poi.ref === "inf-forja") await abyssCave(flow, poi.ref); else await dungeon(flow, "cueva"); break;
       case "templo": if (poi.ref === "inf-trono") await abyss(flow, "trono"); else await dungeon(flow, "templo"); break;
       case "fortaleza": if (poi.ref === "inf-fortaleza") await abyss(flow, "fortaleza"); else await dungeon(flow, "fortaleza"); break;
       case "torre":
@@ -1857,6 +1857,56 @@ export default function JuegoApp() {
     persist();
     refreshStats();
     refreshObjective();
+  }
+
+  /** Cuevas del Inframundo: la Cripta (Malakar) y la Forja (Vorgrim). Se pueden repetir. */
+  async function abyssCave(flow: number, which: "inf-cripta" | "inf-forja") {
+    const s = saveRef.current!;
+    const cripta = which === "inf-cripta";
+    const pick = await choose(flow, "heroe", cripta
+      ? "La Cripta del Nigromante. Huele a tierra húmeda y algo susurra mi nombre adentro."
+      : "La Forja Infernal. El calor quema las cejas y se oye un martillo gigante.", [
+      { id: "si", label: cripta ? "Bajar a la cripta (nivel 23)" : "Entrar a la forja (nivel 25)", tone: "quest" },
+      { id: "no", label: "Todavía no", tone: "exit" },
+    ]);
+    if (pick !== "si") return;
+    const lv = (n: number) => Math.max(n, s.level);
+    const bg = (fondo: boolean) => infernoCave(interior(fondo ? "cueva-fondo" : "cueva"), fondo ? "fondo" : "cueva");
+    const rooms: { foe: Foe; fondo: boolean; lines?: string[]; mid?: string[] }[] = cripta
+      ? [
+          { foe: makeFoe("segador", lv(22), "normal"), fondo: false },
+          { foe: makeFoe("hechicero", lv(23), "elite"), fondo: false },
+          { foe: makeFoe("lich", lv(23), "elite"), fondo: true },
+          { foe: makeFoe("nigromante", lv(24), "jefe"), fondo: true, lines: [ENEMIES.nigromante.frase, "Levántense, mis olvidados… ¡que pregunten ellos por mí!"], mid: ["¿Todavía recuerdas? ¡Entonces olvida ESTO!"] },
+        ]
+      : [
+          { foe: makeFoe("gargola", lv(24), "normal"), fondo: false },
+          { foe: makeFoe("troll", lv(25), "elite"), fondo: false },
+          { foe: makeFoe("demonio", lv(25), "elite"), fondo: true },
+          { foe: makeFoe("forjador", lv(26), "jefe"), fondo: true, lines: [ENEMIES.forjador.frase, "¡Mi martillo pesa lo que pesan tus errores!"], mid: ["¡GRRR! ¡El metal se agrieta… pero yo no!"] },
+        ];
+    await enterScene(flow, bg(rooms[0].fondo), 0.08);
+    for (let i = 0; i < rooms.length; i++) {
+      if (i > 0) {
+        await changeRoom(flow, bg(rooms[i].fondo), 0.08);
+        s.hp = Math.min(heroStats(s.level).maxHp, s.hp + 30);
+        toast("Respiras azufre · +30 vida", "info");
+        refreshStats();
+      }
+      const won = await fight(flow, rooms[i].foe, { lines: rooms[i].lines, mid: rooms[i].mid, aplicar: rooms[i].foe.kind === "jefe" ? 4 : 2 });
+      if (!won) { await knockedOut(flow); await exitScene(); return; }
+    }
+    const first = !s.flags[which];
+    s.flags[which] = true;
+    if (cripta) await sayAll(flow, "heroe", ["Malakar se deshace en polvo verde. Las almas de la cripta suspiran… y recuerdan.", first ? "Entre sus huesos hay un amuleto que brilla." : "La cripta vuelve a quedar en silencio."]);
+    else await sayAll(flow, "heroe", ["Vorgrim cae sobre su yunque y la forja se apaga de golpe.", "Vulkan el Herrero podrá volver a trabajar."]);
+    await gainXp(flow, first ? 3000 : 1200);
+    addOro(first ? 900 : 300);
+    s.pocion = Math.min(MAX_STACK.pocion, s.pocion + (first ? 3 : 1));
+    if (first) s.pluma = Math.min(MAX_STACK.pluma, s.pluma + 2);
+    toast(first ? "+900 oro · +3 pociones · +2 plumas" : "+300 oro · +1 poción", "oro");
+    refreshObjective();
+    await exitScene();
   }
 
   async function campfire(flow: number, poi: Poi) {

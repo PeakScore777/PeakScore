@@ -5,7 +5,7 @@
  */
 import { SAGE } from "@/components/avatar/SageWizard";
 
-export type NpcId = "sabio" | "cacique" | "rosa" | "yuma" | "chia" | "iraca" | "tomas" | "efrain" | "guardiana" | "luz" | "bruja" | "ramiro" | "posadera" | "tadeo" | "kale" | "gaspar" | "sepulturero" | "sargento" | "nayra" | "brakko" | "caronte" | "mefisto" | "alma" | "valkiria";
+export type NpcId = "sabio" | "cacique" | "rosa" | "yuma" | "chia" | "iraca" | "tomas" | "efrain" | "guardiana" | "luz" | "bruja" | "ramiro" | "posadera" | "tadeo" | "kale" | "gaspar" | "sepulturero" | "sargento" | "nayra" | "brakko" | "caronte" | "mefisto" | "alma" | "valkiria" | "aldric" | "kira" | "thorgar" | "vulkan";
 
 export type Topic = { id: string; pregunta: string; lineas: string[] };
 
@@ -24,7 +24,7 @@ export type NpcDef = {
   luchador?: boolean;
 };
 
-const BASE: Record<Exclude<NpcId, "bruja" | "ramiro" | "posadera" | "tadeo" | "kale" | "gaspar" | "sepulturero" | "sargento" | "nayra" | "brakko" | "caronte" | "mefisto" | "alma" | "valkiria">, NpcDef> = {
+const BASE: Record<Exclude<NpcId, "bruja" | "ramiro" | "posadera" | "tadeo" | "kale" | "gaspar" | "sepulturero" | "sargento" | "nayra" | "brakko" | "caronte" | "mefisto" | "alma" | "valkiria" | "aldric" | "kira" | "thorgar" | "vulkan">, NpcDef> = {
   sabio: {
     nombre: "El Sabio",
     titulo: "Guardián de la Ciudad del Saber",
@@ -457,7 +457,7 @@ const GUERREROS: Record<"sargento" | "nayra" | "brakko", NpcDef> = {
 };
 
 /** Habitantes del Inframundo. */
-const INFRA: Record<"caronte" | "mefisto" | "alma" | "valkiria", NpcDef> = {
+const INFRA: Record<"caronte" | "mefisto" | "alma" | "valkiria" | "aldric" | "kira" | "thorgar" | "vulkan", NpcDef> = {
   caronte: {
     nombre: "Caronte",
     titulo: "Barquero de las almas",
@@ -517,6 +517,84 @@ const INFRA: Record<"caronte" | "mefisto" | "alma" | "valkiria", NpcDef> = {
       ] },
     ],
   },
+  aldric: {
+    nombre: "Sir Aldric",
+    titulo: "Paladín caído (y levantado)",
+    color: "#e8e2c8",
+    luchador: true,
+    config: arma({
+      body: { id: "body" }, head: { id: "heads_human_male" },
+      armour: { id: "torso_armour_plate" }, arms: { id: "arms_armour" }, legs: { id: "legs_armour" }, shoes: { id: "feet_armour" },
+      hat: { id: "hat_helmet_greathelm" }, shield: { id: "shield_crusader" }, weapon: { id: "weapon_blunt_mace" },
+    }),
+    ambiente: ["¡Escudo arriba!", "Caí aquí por no repasar historia. No volverá a pasar.", "Cada demonio que tumbo es una fecha que recuerdo."],
+    saludo: ["Aprendiz. Bienvenido al frente. Aquí abajo, la ignorancia tiene cuernos."],
+    temas: [
+      { id: "historia", pregunta: "¿Qué historia no repasaste?", lineas: [
+        "La **Independencia**: el 20 de julio de 1810 fue el grito en Santafé; la batalla de **Boyacá**, el 7 de agosto de 1819, selló la libertad.",
+        "Confundí las fechas en un examen y la niebla me arrastró. No te pase a ti.",
+      ] },
+    ],
+  },
+  kira: {
+    nombre: "Kira Sombra",
+    titulo: "Cazadora de hechiceros",
+    color: "#c88aff",
+    luchador: true,
+    config: arma({
+      body: { id: "body" }, head: { id: "heads_human_female" },
+      armour: { id: "torso_armour_leather" }, legs: { id: "legs_pants", colors: { color_1: "cloth.ulpc.black" } },
+      cape: { id: "cape_solid", colors: { color_1: "cloth.ulpc.purple" } },
+      hat: { id: "hat_hood_cloth", colors: { color_1: "cloth.ulpc.black" } }, weapon: { id: "weapon_polearm_spear" },
+    }, "body.ulpc.olive", "female"),
+    ambiente: ["Los hechiceros mienten con la verdad a medias.", "Silencio… huelo un diablillo.", "Una trampa lógica se desarma leyendo dos veces."],
+    saludo: ["Shh. No hagas ruido. ¿Sabes cuál es el truco de los hechiceros?"],
+    temas: [
+      { id: "falacias", pregunta: "¿Cuál es el truco?", lineas: [
+        "Las **falacias**: argumentos que parecen buenos pero están rotos. Atacar a la persona en vez de su idea es un **ad hominem**.",
+        "Y decir «todos lo hacen, entonces está bien» es apelar a la mayoría. Que muchos lo crean no lo hace verdad.",
+      ] },
+    ],
+  },
+  thorgar: {
+    nombre: "Thorgar Puño de Lava",
+    titulo: "Bárbaro del norte",
+    color: "#ff9a5a",
+    luchador: true,
+    config: arma({
+      body: { id: "body" }, head: { id: "heads_human_male_plump" },
+      armour: { id: "torso_armour_leather" }, legs: { id: "legs_armour" }, shoes: { id: "feet_armour" },
+      hat: { id: "hat_helmet_barbarian_viking" }, cape: { id: "cape_tattered", colors: { color_1: "cloth.ulpc.brown" } },
+      weapon: { id: "weapon_blunt_waraxe" },
+    }, "body.ulpc.amber"),
+    ambiente: ["¡JA! ¡Otro troll para mi colección!", "Thorgar suda… ¡es la evaporación, dice Kira!", "¡A la carga!"],
+    saludo: ["¡JA JA! ¡Un pequeñín! ¡Ven, que aquí sobran monstruos!"],
+    temas: [
+      { id: "calor", pregunta: "¿Cómo aguantas el calor de la lava?", lineas: [
+        "¡Sudando! El sudor se **evapora** y al evaporarse se lleva calor de la piel. ¡Eso es **homeostasis**!",
+        "Y tomo mucha agua: si pierdo agua y no la repongo, me deshidrato. Hasta un bárbaro sabe eso.",
+      ] },
+    ],
+  },
+  vulkan: {
+    nombre: "Vulkan el Herrero",
+    titulo: "Herrero de la Forja",
+    color: "#ffb03a",
+    config: arma({
+      body: { id: "body" }, head: { id: "heads_minotaur" },
+      apron: { id: "torso_aprons_apron", colors: { color_1: "cloth.ulpc.leather" } },
+      legs: { id: "legs_pants", colors: { color_1: "cloth.ulpc.charcoal" } },
+      weapon: { id: "weapon_blunt_mace" },
+    }, "body.ulpc.fur_brown"),
+    ambiente: ["¡Clang! ¡Clang!", "El hierro se dilata con el calor, chico.", "Vorgrim me robó la forja. Alguien tiene que sacarlo."],
+    saludo: ["Muuuh. Un aprendiz. ¿Vienes a ver metal o a sacar a Vorgrim de MI forja?"],
+    temas: [
+      { id: "dilatacion", pregunta: "¿Por qué el metal cambia con el calor?", lineas: [
+        "Con calor, las partículas se mueven más y se separan: el metal se **dilata**. Por eso los rieles del tren tienen espacios.",
+        "Al enfriarlo en agua se **contrae** de golpe y queda duro: eso es el **temple**.",
+      ] },
+    ],
+  },
   valkiria: {
     nombre: "Brunhilda la Valquiria",
     titulo: "Cazadora de demonios",
@@ -540,7 +618,7 @@ const INFRA: Record<"caronte" | "mefisto" | "alma" | "valkiria", NpcDef> = {
 };
 
 /** Quienes no pelean: niños, ancianos y almas. Todos los demás defienden su zona. */
-const PACIFICOS = new Set<string>(["nino", "sabio", "alma", "mefisto", "caronte", "posadera", "luz", "sepulturero"]);
+const PACIFICOS = new Set<string>(["nino", "sabio", "alma", "mefisto", "caronte", "posadera", "luz", "sepulturero", "vulkan"]);
 export function peleaNpc(id: string) {
   return !PACIFICOS.has(id);
 }
@@ -553,6 +631,8 @@ export const SIDE_QUESTS: { id: string; npc: NpcId; especies: string[]; meta: nu
   { id: "sepulturero", npc: "sepulturero", especies: ["zombi", "vampiro"], meta: 4, titulo: "Descanso eterno", pide: "Zombis y condes se levantan cada noche. Libera a 4 y te lo agradeceré… eternamente.", gracias: "Por fin silencio. Tome, joven.", oro: 140, xp: 300 },
   { id: "alma", npc: "alma", especies: ["segador", "lich"], meta: 5, titulo: "Recuerdos robados", pide: "Los segadores y los liches me quitaron mis recuerdos. Derrota a 5 y quizá vuelvan…", gracias: "¡Recuerdo! ¡La fotosíntesis! ¡Todo! Toma, te lo ganaste.", oro: 420, xp: 1400 },
   { id: "valkiria", npc: "valkiria", especies: ["demonio", "dracoide"], meta: 4, titulo: "Cacería en el Abismo", pide: "Demonios y dracoides se esconden cerca de la fortaleza. Tumba a 4 conmigo.", gracias: "¡Ja! Peleas como una valquiria. Esto es tuyo.", oro: 520, xp: 1800 },
+  { id: "kira", npc: "kira", especies: ["hechicero", "diablillo"], meta: 5, titulo: "Cazar mentirosos", pide: "Hechiceros y diablillos siembran trampas lógicas. Derrota a 5 y te enseño mi truco.", gracias: "Bien hecho. Ya lees como cazadora. Toma.", oro: 480, xp: 1600 },
+  { id: "thorgar", npc: "thorgar", especies: ["troll", "gargola"], meta: 4, titulo: "¡Colección de monstruos!", pide: "¡Thorgar quiere 4 cabezas de troll o gárgola! Bueno… derrótalos y ya.", gracias: "¡JA JA! ¡Eres un bárbaro de verdad!", oro: 560, xp: 1900 },
   { id: "gaspar", npc: "gaspar", especies: ["orco"], meta: 5, titulo: "La venganza del caballero", pide: "Esos orcos me humillaron. Libera a 5 y te daré lo poco que salvé.", gracias: "¡Honor restaurado! Llévate esto, valiente.", oro: 180, xp: 380 },
   { id: "posadera", npc: "posadera", especies: ["lobo", "licantropo"], meta: 4, titulo: "Lobos en el camino", pide: "Los lobos espantan a mis clientes. Si liberas a 4, te doy comida y plata.", gracias: "¡Gracias, mijo! Vuelva cuando quiera.", oro: 90, xp: 200 },
   { id: "ramiro", npc: "ramiro", especies: ["olvidadizo", "calavera"], meta: 6, titulo: "Ruta segura", pide: "Necesito la ruta despejada para mis pasajeros. ¿Liberas a 6 olvidadizos o calaveras?", gracias: "¡Ruta libre! Toma, de lo que cobro a los pasajeros.", oro: 100, xp: 220 },

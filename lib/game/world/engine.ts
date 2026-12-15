@@ -847,6 +847,19 @@ export class World {
       this.rain = 0;
       if (!this.reduced && chance(9)) this.spawnParticle("brasa", rx(), ry() + 40, ["#ff9a3a", "#ffd27a", "#ff4a1a"][Math.floor(Math.random() * 3)]);
       if (!this.reduced && chance(1.5)) this.spawnParticle("humo", rx(), ry(), "#2a1418");
+      // Géiseres: a veces la lava escupe un chorro de brasas.
+      if (!this.reduced && chance(1.2)) {
+        const gx = rx();
+        const gy = ry();
+        const g = this.map.ground[Math.floor(gy / TILE) * this.map.w + Math.floor(gx / TILE)];
+        if (g === T.WATER || g === T.DEEP) {
+          for (let i = 0; i < 14; i++) {
+            this.spawnParticle("brasa", gx + (Math.random() - 0.5) * 8, gy, i % 3 ? "#ffb03a" : "#fff2b0");
+            const p = this.particles[this.particles.length - 1];
+            if (p && p.kind === "brasa") { p.vy = -50 - Math.random() * 60; p.vx = (Math.random() - 0.5) * 30; p.max = 900 + Math.random() * 500; }
+          }
+        }
+      }
     } else if (!this.reduced) {
       if (!night && this.rain < 0.3 && (zone === "pradera" || zone === "aldea" || zone === "laguna") && chance(0.5)) this.spawnParticle("mariposa", rx(), ry(), ["#ffe27a", "#ff9ad5", "#9ad7ff", "#ffffff"][Math.floor(Math.random() * 4)]);
       if (night && chance(2.2)) this.spawnParticle("luciernaga", rx(), ry(), "#d8ff7a");
@@ -992,6 +1005,7 @@ export class World {
     v.setTransform(1, 0, 0, 1, 0, 0);
     this.drawLighting(left, top);
     v.translate(-left, -top);
+    this.drawPortals(v, left, top);
     this.drawParticles(v, true);
     v.setTransform(1, 0, 0, 1, 0, 0);
 
@@ -1204,6 +1218,63 @@ export class World {
     }
     if (best) return best.label;
     return zoneAt(this.map, x, y)?.nombre ?? null;
+  }
+
+  /** El portal: un remolino vivo de luz dentro del arco de piedra. */
+  private drawPortals(v: CanvasRenderingContext2D, left: number, top: number) {
+    const t = this.time / 1000;
+    for (const o of this.map.objects) {
+      if (o.kind !== "portal") continue;
+      if (o.x < left - 80 || o.x > left + this.vw + 80 || o.y < top - 120 || o.y > top + this.vh + 80) continue;
+      const cx = o.x;
+      const cy = o.y - 36;
+      const [c1, c2, c3] = this.infernal ? ["#ff3a1a", "#ffb03a", "#3a0008"] : ["#8a4dff", "#7ad7ff", "#0a0628"];
+      v.save();
+      // Núcleo oscuro con borde que respira.
+      v.beginPath();
+      v.ellipse(cx, cy, 21, 26, 0, 0, Math.PI * 2);
+      v.clip();
+      const core = v.createRadialGradient(cx, cy, 2, cx, cy, 28);
+      core.addColorStop(0, "#ffffff");
+      core.addColorStop(0.12, c2);
+      core.addColorStop(0.45, c1);
+      core.addColorStop(1, c3);
+      v.globalAlpha = 0.85 + Math.sin(t * 2) * 0.1;
+      v.fillStyle = core;
+      v.fillRect(cx - 24, cy - 30, 48, 60);
+      // Brazos del remolino.
+      v.globalCompositeOperation = "lighter";
+      for (let arm = 0; arm < 3; arm++) {
+        for (let k = 0; k < 26; k++) {
+          const r = k * 1.0;
+          const a = t * 2.4 + arm * ((Math.PI * 2) / 3) + k * 0.32;
+          v.globalAlpha = (1 - k / 26) * 0.9;
+          v.fillStyle = k % 3 ? c2 : "#ffffff";
+          v.fillRect(Math.round(cx + Math.cos(a) * r * 0.85), Math.round(cy + Math.sin(a) * r * 1.05), k < 8 ? 2 : 1, k < 8 ? 2 : 1);
+        }
+      }
+      v.restore();
+      // Runas que giran alrededor del arco.
+      v.save();
+      v.globalCompositeOperation = "lighter";
+      for (let i = 0; i < 12; i++) {
+        const a = (i / 12) * Math.PI * 2 + t * 0.6;
+        const pulse = 0.5 + 0.5 * Math.sin(t * 3 + i);
+        v.globalAlpha = 0.4 + pulse * 0.6;
+        v.fillStyle = i % 2 ? c2 : c1;
+        v.fillRect(Math.round(cx + Math.cos(a) * 27), Math.round(cy + Math.sin(a) * 32), 2, 2);
+      }
+      // Halo en el piso.
+      const halo = v.createRadialGradient(cx, o.y, 0, cx, o.y, 40);
+      halo.addColorStop(0, c1);
+      halo.addColorStop(1, "rgba(0,0,0,0)");
+      v.globalAlpha = 0.35 + Math.sin(t * 2) * 0.1;
+      v.fillStyle = halo;
+      v.fillRect(cx - 40, o.y - 14, 80, 28);
+      v.restore();
+      // Chispas que el remolino escupe.
+      if (!this.reduced && Math.random() < 0.35) this.spawnParticle("brillo", cx + (Math.random() - 0.5) * 40, cy + (Math.random() - 0.5) * 50, Math.random() < 0.5 ? c2 : "#ffffff");
+    }
   }
 
   private drawWater(v: CanvasRenderingContext2D, left: number, top: number) {

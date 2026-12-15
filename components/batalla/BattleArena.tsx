@@ -90,8 +90,11 @@ export default function BattleArena() {
                   priority={index < 3}
                 />
 
-                <div className="pointer-events-none absolute inset-x-0 bottom-0 z-10 px-3 pb-4 pt-24 text-center sm:px-4 sm:pb-5">
-                  <div aria-hidden="true" className="absolute inset-x-[5%] bottom-0 -z-10 h-[115%] bg-gradient-to-t from-black/90 via-black/55 to-transparent" />
+                <div className="pointer-events-none absolute inset-x-0 bottom-0 z-10 px-3 pb-4 pt-20 text-center sm:px-4 sm:pb-5">
+                  <div
+                    aria-hidden="true"
+                    className="absolute inset-x-[11%] bottom-0 -z-10 h-[78%] rounded-t-[48%] bg-gradient-to-t from-black/90 via-black/48 to-transparent"
+                  />
                   <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-[10px] font-semibold text-white drop-shadow-[0_2px_8px_rgba(0,0,0,1)] sm:text-[11px]">
                     <span className="inline-flex items-center gap-1"><Zap size={12} className="text-[#f5c34e]" />600 XP</span>
                     <span className="inline-flex items-center gap-1"><Coins size={12} className="text-[#f3c65e]" />50 PeakCoins</span>
@@ -103,13 +106,13 @@ export default function BattleArena() {
                   >
                     {boss.difficulty}
                   </p>
-                  <div className="mx-auto grid max-h-0 max-w-[32ch] translate-y-3 grid-rows-[0fr] overflow-hidden opacity-0 transition-all duration-500 group-hover:mt-3 group-hover:max-h-40 group-hover:translate-y-0 group-hover:grid-rows-[1fr] group-hover:opacity-100 group-focus-visible:mt-3 group-focus-visible:max-h-40 group-focus-visible:translate-y-0 group-focus-visible:grid-rows-[1fr] group-focus-visible:opacity-100">
-                    <p className="overflow-hidden text-[11px] leading-5 text-white drop-shadow-[0_2px_8px_rgba(0,0,0,1)] sm:text-xs">
+                  <div className="mx-auto mt-0 max-h-0 max-w-[40ch] translate-y-2 overflow-hidden whitespace-normal break-words px-2 opacity-0 transition-[max-height,opacity,transform,margin] duration-500 ease-out group-hover:mt-2 group-hover:max-h-32 group-hover:translate-y-0 group-hover:opacity-100 group-focus-visible:mt-2 group-focus-visible:max-h-32 group-focus-visible:translate-y-0 group-focus-visible:opacity-100">
+                    <p className="pb-1 text-[11px] leading-[1.55] text-white drop-shadow-[0_2px_8px_rgba(0,0,0,1)] sm:text-xs">
                       {boss.description}
                     </p>
                   </div>
                   <span
-                    className="mt-3 inline-flex translate-y-2 border border-[#e8b77e]/75 bg-transparent px-4 py-2 text-[9px] font-black tracking-[0.2em] text-[#ffe0b5] opacity-0 shadow-[0_0_18px_rgba(224,151,83,0.2)] transition-all duration-500 group-hover:translate-y-0 group-hover:opacity-100 group-focus-visible:translate-y-0 group-focus-visible:opacity-100"
+                    className="mt-2 inline-flex translate-y-2 border border-[#e8b77e]/75 bg-transparent px-4 py-2 text-[9px] font-black tracking-[0.2em] text-[#ffe0b5] opacity-0 shadow-[0_0_18px_rgba(224,151,83,0.2)] transition-all duration-500 group-hover:translate-y-0 group-hover:opacity-100 group-focus-visible:translate-y-0 group-focus-visible:opacity-100"
                     style={{ fontFamily: "var(--font-name-epic-rpg), Georgia, serif" }}
                   >
                     LUCHAR

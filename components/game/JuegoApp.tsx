@@ -17,7 +17,7 @@ import { bakeGround, bakeMinimap, buildArt } from "@/lib/game/world/art";
 import { World, type Actor, type Interactable } from "@/lib/game/world/engine";
 import { interior, type InteriorId } from "@/lib/game/world/interiors";
 import { TILE, buildWorld, type Poi, type WorldMap, type Zone } from "@/lib/game/world/map";
-import { NPCS, SHOP, type NpcId } from "@/lib/game/world/npcs";
+import { NPCS, SHOP, SIDE_QUESTS, type NpcId } from "@/lib/game/world/npcs";
 import styles from "@/components/game/juego.module.css";
 import { WorldMap as LiveMap } from "@/components/game/WorldMap";
 import {
@@ -108,7 +108,13 @@ function battleScene(zone: string | null): string | HTMLCanvasElement {
     case "bosque": return SCENES.elite;
     case "templo": return SCENES.guardian;
     case "cueva": return interior("cueva");
-    case "laguna": return SCENES.laguna;
+    case "cementerio": return interior("cueva-fondo");
+    case "desierto": return SCENES.guardian;
+    case "paramo": return SCENES.elite;
+    case "campamento": return SCENES.combate;
+    case "laguna":
+    case "puerto":
+    case "torre": return SCENES.laguna;
     default: return SCENES.camino;
   }
 }
@@ -319,6 +325,9 @@ export default function JuegoApp() {
       case "calaveras": return { titulo: "Calaveras en las ruinas", detalle: `Libera 2 calaveras · ${s.counter}/2`, target: at(spawn("ruinas")), npc: null };
       case "cueva": return { titulo: "La Cueva de los Huesos", detalle: "Cruza el río y el bosque. Nivel recomendado: 3.", target: at(poi("cueva")), npc: null };
       case "templo": return { titulo: "El Templo del Jaguar", detalle: s.level < 4 ? `Llega a nivel 4 (vas en ${s.level}).` : "Al norte del bosque. El guardián te espera.", target: at(poi("templo")), npc: null };
+      case "puerto": return { titulo: "Viaja al Puerto del Río", detalle: "Río abajo, al sureste. Busca al Capitán Ramiro.", target: at(actor("ramiro")), npc: "ramiro" };
+      case "paramo": return { titulo: "Sube al Páramo de Sumapaz", detalle: "Al noroeste, pasando las ruinas. Fray Tadeo te espera.", target: at(actor("tadeo")), npc: "tadeo" };
+      case "fortaleza": return { titulo: "La Fortaleza del Caudillo", detalle: s.level < 6 ? `Llega a nivel 6 (vas en ${s.level}) y entra al Campamento Orco.` : "Al noreste del templo. Derrota al Caudillo Orco.", target: at(poi("fortaleza")), npc: null };
       default: {
         const index = indexRef.current;
         const gold = index ? masteredCount(progressRef.current, index.conceptos.map((c) => c.id)) : 0;
@@ -338,6 +347,13 @@ export default function JuegoApp() {
     if (q.npc) w.setMarker(q.npc, "!");
     if (s.level >= 2 && s.side.yuma === undefined && s.quest >= 2) w.setMarker("yuma", "!");
     if (s.side.yuma !== undefined && s.side.yuma >= 5 && s.side.yuma < 99) w.setMarker("yuma", "!");
+    for (const q of SIDE_QUESTS) {
+      const st = s.side[q.id];
+      if ((st === undefined && s.level >= 2) || (st !== undefined && st > q.meta && st < 99)) {
+        const a = w.actors.get(q.npc);
+        if (a && !a.marker) a.marker = st === undefined ? "?" : "!";
+      }
+    }
     if (Date.now() > chiaRef.current && s.quest >= 1) {
       const chia = w.actors.get("chia");
       if (chia && !chia.marker) chia.marker = "?";
@@ -1140,6 +1156,13 @@ export default function JuegoApp() {
         toast(`${stage === "olvidadizos" ? "Olvidadizos" : "Calaveras"}: ${Math.min(s.counter, need)}/${need}`, "quest");
         if (s.counter >= need) await advanceQuest(flow);
       }
+      for (const q of SIDE_QUESTS) {
+        const st = s.side[q.id];
+        if (st === undefined || st > q.meta || !q.especies.includes(species)) continue;
+        s.side[q.id] = st + 1;
+        toast(`${q.titulo}: ${Math.min(st, q.meta)}/${q.meta}`, "quest");
+        if (st + 1 > q.meta) toast(`Vuelve con ${NPCS[q.npc].nombre} por tu recompensa`, "quest");
+      }
       if ((species === "lobo" || species === "lobo-alfa") && s.side.yuma !== undefined && s.side.yuma >= 1 && s.side.yuma < 5) {
         s.side.yuma += 1;
         toast(`Lobos para Yuma: ${s.side.yuma - 1}/4`, "quest");
@@ -1167,10 +1190,53 @@ export default function JuegoApp() {
 
   // ------------------------------------------------------------ Mazmorras
 
-  async function dungeon(flow: number, which: "cueva" | "templo") {
+  async function dungeon(flow: number, which: "cueva" | "templo" | "fortaleza") {
     const s = saveRef.current!;
     if (which === "templo" && s.level < 4) {
       await say(flow, "heroe", "La puerta de piedra no se mueve. Algo me dice que todavía no estoy listo. (Nivel 4)");
+      return;
+    }
+    if (which === "fortaleza") {
+      if (s.level < 6) {
+        await say(flow, "heroe", "Los tambores de guerra retumban adentro. Con este nivel no salgo vivo. (Nivel 6)");
+        return;
+      }
+      const pickF = await choose(flow, "heroe", "La puerta de la fortaleza está entreabierta. Huele a humo y a libros quemados. ¿Entro?", [
+        { id: "si", label: "Entrar (nivel recomendado 7)", tone: "quest" },
+        { id: "no", label: "Todavía no", tone: "exit" },
+      ]);
+      if (pickF !== "si") return;
+      const roomsF: { bg: InteriorId; foe: Foe; lines?: string[]; mid?: string[] }[] = [
+        { bg: "cueva", foe: makeFoe("orco", Math.max(6, s.level), "normal") },
+        { bg: "cueva", foe: makeFoe("licantropo", Math.max(6, s.level), "elite") },
+        { bg: "templo", foe: makeFoe("orco", Math.max(7, s.level + 1), "elite") },
+        { bg: "templo-fondo", foe: makeFoe("caudillo", Math.max(8, s.level + 1), "jefe"), lines: [ENEMIES.caudillo.frase, "Los libros pesan. Las preguntas cansan. ¡Únete a la niebla!"], mid: ["¡¿Todavía respondes?! ¡Entonces respóndeme ESTO!"] },
+      ];
+      await enterScene(flow, interior(roomsF[0].bg), 0.08);
+      for (let i = 0; i < roomsF.length; i++) {
+        if (i > 0) {
+          await changeRoom(flow, interior(roomsF[i].bg), 0.08);
+          s.hp = Math.min(heroStats(s.level).maxHp, s.hp + 20);
+          toast("Respiras hondo · +20 vida", "info");
+          refreshStats();
+        }
+        const won = await fight(flow, roomsF[i].foe, { lines: roomsF[i].lines, mid: roomsF[i].mid });
+        if (!won) { await knockedOut(flow); await exitScene(); return; }
+      }
+      await sayAll(flow, "heroe", ["El Caudillo cae y la niebla del campamento se deshace en humo.", "Entre las cenizas hay páginas sin quemar… ¡la biblioteca de la ciudad se puede salvar!"]);
+      await gainXp(flow, 600);
+      addOro(220);
+      s.pocion = Math.min(MAX_STACK.pocion, s.pocion + 2);
+      toast("+220 oro · +2 pociones", "oro");
+      if (!s.flags["fortaleza-limpia"]) {
+        s.flags["fortaleza-limpia"] = true;
+        if (QUESTS[s.quest] === "fortaleza") await advanceQuest(flow);
+        await sayAll(flow, "sabio", [
+          "Lo lograste. Liberaste la selva, el páramo y el río. Eres el mejor aprendiz que ha pisado El Dorado.",
+          "Pero el saber no se gana una vez: se cuida. Sigue repasando en las fogatas hasta que todas las esquirlas brillen doradas.",
+        ]);
+      }
+      await exitScene();
       return;
     }
     const first = which === "cueva" ? !s.flags["cueva-limpia"] : !s.flags["templo-limpio"];
@@ -1272,7 +1338,7 @@ export default function JuegoApp() {
 
   async function house(flow: number, ref: string) {
     const w = worldRef.current!;
-    const owners: Record<string, NpcId | null> = { "casa-sabio": null, "casa-cacique": "cacique", tienda: "rosa", "casa-yuma": "yuma", "choza-iraca": "iraca" };
+    const owners: Record<string, NpcId | null> = { "casa-sabio": null, "casa-cacique": "cacique", tienda: "rosa", "casa-yuma": "yuma", "choza-iraca": "iraca", "casa-capitan": "ramiro", posada: "posadera" };
     const owner = owners[ref] ?? null;
     const bg: InteriorId = ref === "tienda" ? "tienda" : ref === "choza-iraca" ? "choza" : "casa";
     await enterScene(flow, interior(bg), 0.04);
@@ -1285,6 +1351,28 @@ export default function JuegoApp() {
       return;
     }
     const outside = owner ? w.actors.get(owner) : null;
+    if (ref === "posada") {
+      await placeNpc(flow, "posadera");
+      const sv = saveRef.current!;
+      const pick = await choose(flow, "posadera", "¡Bienvenido a la Posada del Río! Cama, sancocho y cobija por 10 de oro.", [
+        { id: "dormir", label: "Dormir (10 oro): vida al tope y amanece", tone: "quest" },
+        { id: "hablar", label: "Hablar con Doña Pacha", tone: "topic" },
+        { id: "no", label: "Solo miraba", tone: "exit" },
+      ]);
+      if (pick === "dormir") {
+        if (sv.oro < 10) await say(flow, "posadera", "Ay, mijo, no le alcanza. Vuelva con 10 de oro.");
+        else {
+          addOro(-10);
+          sv.hp = heroStats(sv.level).maxHp;
+          sv.respawn = { x: w.player.x, y: w.player.y };
+          w.clock = 7 * 60;
+          sfx("curar");
+          toast("Dormiste como piedra · vida al tope", "info");
+        }
+      } else if (pick === "hablar") await talk(flow, "posadera", true);
+      await exitScene();
+      return;
+    }
     const home = ref === "tienda" || (outside?.hidden ?? false);
     if (!owner || !home) {
       await say(flow, "heroe", `No hay nadie. ${owner ? `${NPCS[owner].nombre} debe andar afuera.` : ""} Huele a café de olla.`);
@@ -1314,6 +1402,12 @@ export default function JuegoApp() {
       if (id === "yuma") {
         if (s.side.yuma === undefined && s.level >= 2) choices.push({ id: "yuma-acepta", label: "¿Necesitas ayuda con los lobos?", tone: "quest" });
         if (s.side.yuma !== undefined && s.side.yuma >= 5 && s.side.yuma < 99) choices.push({ id: "yuma-cobra", label: "Ya cacé los 4 lobos", tone: "quest" });
+      }
+      const side = SIDE_QUESTS.find((q) => q.npc === id);
+      if (side) {
+        const st = s.side[side.id];
+        if (st === undefined && s.level >= 2) choices.push({ id: "side-acepta", label: `¿Te ayudo? (${side.titulo})`, tone: "quest" });
+        if (st !== undefined && st > side.meta && st < 99) choices.push({ id: "side-cobra", label: `Ya cumplí: ${side.titulo}`, tone: "quest" });
       }
       if (id === "bruja") choices.push({ id: "english-quiz", label: "Quiz me in English! (+oro)", tone: "special" });
       if (id === "chia") choices.push({ id: "adivinanza", label: Date.now() > chiaRef.current ? "¡Dale, pregúntame!" : "¿Otra adivinanza?", tone: "special" });
@@ -1358,6 +1452,25 @@ export default function JuegoApp() {
         s.pocion = Math.min(MAX_STACK.pocion, s.pocion + 1);
         await gainXp(flow, 180);
         toast("+80 oro · +1 poción", "oro");
+        refreshObjective();
+        greeting = "Gracias de verdad.";
+        continue;
+      }
+      if (pick === "side-acepta" && side) {
+        s.side[side.id] = 1;
+        await say(flow, id, side.pide);
+        toast(`Misión secundaria: ${side.titulo} (0/${side.meta})`, "quest");
+        refreshObjective();
+        greeting = "Cuento contigo.";
+        continue;
+      }
+      if (pick === "side-cobra" && side) {
+        s.side[side.id] = 99;
+        await say(flow, id, side.gracias);
+        addOro(side.oro);
+        s.pocion = Math.min(MAX_STACK.pocion, s.pocion + 1);
+        toast(`+${side.oro} oro · +1 poción`, "oro");
+        await gainXp(flow, side.xp);
         refreshObjective();
         greeting = "Gracias de verdad.";
         continue;
@@ -1435,6 +1548,28 @@ export default function JuegoApp() {
       await advanceQuest(flow);
       return true;
     }
+    if (id === "ramiro" && stage === "puerto") {
+      await sayAll(flow, "ramiro", [
+        "¡Así que tú eres el que liberó al Guerrero Jaguar! Todo el río habla de ti.",
+        "Malas noticias, aprendiz: la niebla subió al **páramo**, de donde sale el agua de toda la región. Si el páramo olvida, el río se seca.",
+        "Fray Tadeo vive allá arriba, al noroeste, pasando las Ruinas del Sol. Toma esta poción para el frío.",
+      ]);
+      s.pocion = Math.min(MAX_STACK.pocion, s.pocion + 1);
+      toast("+1 poción", "oro");
+      await advanceQuest(flow);
+      return true;
+    }
+    if (id === "tadeo" && stage === "paramo") {
+      await sayAll(flow, "tadeo", [
+        "Llegaste. Siéntate: el páramo enseña a quien respira despacio.",
+        "La niebla no viene sola. Un **Caudillo Orco** quemó la biblioteca de la ciudad y ahora alimenta la niebla desde su fortaleza, al noreste.",
+        "Antes de ir, repasa conmigo. Lo que repasas aquí arriba no se te olvida abajo.",
+      ]);
+      await reviewCards(flow, 6, "Meditación en el páramo");
+      await say(flow, "tadeo", "Cuando seas nivel 6, entra a la fortaleza. Lleva pociones… y no le creas nada al Caudillo.");
+      await advanceQuest(flow);
+      return true;
+    }
     return false;
   }
 
@@ -1506,6 +1641,14 @@ export default function JuegoApp() {
       case "casa": await house(flow, poi.ref); break;
       case "cueva": await dungeon(flow, "cueva"); break;
       case "templo": await dungeon(flow, "templo"); break;
+      case "fortaleza": await dungeon(flow, "fortaleza"); break;
+      case "torre":
+        await sayAll(flow, "heroe", ["La Torre del Astrónomo. Desde arriba se ve todo El Dorado… y las estrellas parecen esquirlas doradas."]);
+        if ((await choose(flow, "heroe", "Hay un cuaderno de estudio sobre el telescopio. ¿Repaso un rato?", [{ id: "si", label: "Repasar esquirlas (+XP)", tone: "quest" }, { id: "no", label: "Ahora no", tone: "exit" }])) === "si") {
+          const n = await reviewCards(flow, 8, "Bajo las estrellas");
+          if (!n) await say(flow, "heroe", "Todavía no tengo esquirlas para repasar.");
+        }
+        break;
       case "fogata": await campfire(flow, poi); break;
       case "cofre": await chest(flow, poi); break;
       case "letrero": await say(flow, "heroe", `El letrero dice: «${poi.ref}»`); break;
@@ -1838,6 +1981,7 @@ export default function JuegoApp() {
             sonido={settings.sonido}
             calma={settings.calma}
             summary={pauseSummary()}
+            sprites={(id) => spritesFor(id)}
             onResume={() => openMenu(false)}
             onMap={() => { openMenu(false); openMap(true); }}
             onSound={toggleSound}

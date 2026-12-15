@@ -76,7 +76,7 @@ const AGGRO = 150;
 const GIVE_UP = 300;
 const TOUCH = 24;
 const MINUTES_PER_SECOND = 1;
-const SAFE_ZONES = new Set(["aldea", "laguna"]);
+const SAFE_ZONES = new Set(["aldea", "laguna", "puerto"]);
 
 export class World {
   private g: CanvasRenderingContext2D;
@@ -597,7 +597,7 @@ export class World {
       if (poi.kind === "cofre" && this.opened.has(poi.id)) continue;
       const d = Math.hypot(poi.x - p.x, poi.y - p.y);
       if (d < poi.r && d < bestD) {
-        const label = poi.kind === "casa" ? `Entrar: ${poi.label}` : poi.kind === "fogata" ? `Descansar: ${poi.label}` : poi.kind === "letrero" ? "Leer letrero" : poi.kind === "cofre" ? "Abrir cofre" : poi.kind === "cueva" || poi.kind === "templo" ? `Entrar: ${poi.label}` : poi.label;
+        const label = poi.kind === "casa" ? `Entrar: ${poi.label}` : poi.kind === "fogata" ? `Descansar: ${poi.label}` : poi.kind === "letrero" ? "Leer letrero" : poi.kind === "cofre" ? "Abrir cofre" : poi.kind === "cueva" || poi.kind === "templo" || poi.kind === "fortaleza" || poi.kind === "torre" ? `Entrar: ${poi.label}` : poi.label;
         best = { type: "poi", poi, label };
         bestD = d;
       }
@@ -969,6 +969,8 @@ export class World {
         else if (p.kind === "fogata") pin(x, y, "#ff9a3a", "♨");
         else if (p.kind === "cofre" && !this.opened.has(p.id)) pin(x, y, "#c88a4a", "▣");
         else if (p.kind === "portal") pin(x, y, "#7ad7ff", "◎");
+        else if (p.kind === "fortaleza") pin(x, y, "#ff6a3a", "⚔");
+        else if (p.kind === "torre") pin(x, y, "#8aa4f0", "★");
       }
       g.font = `${Math.max(11, Math.min(15, scale * 40))}px ${this.font}`;
       for (const z of this.map.zones) {
@@ -1201,6 +1203,9 @@ export class World {
         lights.push({ x: o.x - 30, y: o.y - 24, r: 34 });
         lights.push({ x: o.x + 30, y: o.y - 24, r: 34 });
       } else if (o.kind === "portal") lights.push({ x: o.x, y: o.y - 36, r: 50 });
+      else if (o.kind === "farol") lights.push({ x: o.x, y: o.y - 38, r: 56 * flick(o.x + 3) });
+      else if (o.kind === "torre") lights.push({ x: o.x, y: o.y - 70, r: 60 });
+      else if (o.kind === "cristal") lights.push({ x: o.x, y: o.y - 12, r: 30 });
     }
     lights.push({ x: this.player.x, y: this.player.y - 18, r: 64 });
     for (const p of this.particles) if (p.kind === "luciernaga") lights.push({ x: p.x, y: p.y, r: 9 });

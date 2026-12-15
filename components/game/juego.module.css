@@ -763,3 +763,63 @@
 .pause:has(.mapCard) { padding: 8px; }
 .mapCard { width: min(1600px, 100%); padding: 18px; gap: 8px; }
 .mapCanvas[data-live] { height: calc(100dvh - var(--juego-top, 64px) - 190px); min-height: 320px; }
+
+/* ================================================================ v5 */
+:global(html):has(.page), :global(body):has(.page) { overflow: hidden; scrollbar-width: none; }
+:global(html):has(.page)::-webkit-scrollbar, :global(body):has(.page)::-webkit-scrollbar { display: none; }
+
+/* Flashcard: franja roja del tema y cuerpo verde del concepto. */
+.cardFace[data-side="front"] { padding: 0; gap: 0; align-content: stretch; grid-template-rows: auto 1fr; overflow: hidden; background: #1f7a3a; }
+.cardFace[data-side="front"] .cardCorner { border-color: #e8d080; z-index: 1; }
+.cardTemaBand {
+  display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; padding: 10px 14px;
+  background: repeating-linear-gradient(135deg, #c0283e 0 10px, #b0203a 10px 20px); color: #fff0f2;
+  font-family: var(--j-pixel); font-size: 13px; text-shadow: 0 2px 0 #5a0a18; box-shadow: inset 0 -4px 0 #6a0a1a;
+}
+.cardTermBand {
+  display: grid; align-content: center; justify-items: center; gap: 10px; width: 100%; padding: 18px;
+  background: radial-gradient(circle at 50% 30%, #3aa85a, #1f7a3a 70%), #1f7a3a;
+  box-shadow: inset 0 0 0 3px #145a28;
+}
+.cardTermBand .cardTerm { color: #f4ffe8; text-shadow: 0 3px 0 #0a3a18, 3px 0 0 #0a3a18, -3px 0 0 #0a3a18, 0 -3px 0 #0a3a18; }
+.cardTermBand .cardHint { color: #d8f6c8; }
+
+/* ---------------------------------------------------------------- Menú de pausa con escena */
+.menuWrap { position: absolute; z-index: 9; inset: 0; display: grid; place-items: center; overflow: hidden; animation: fadeIn 200ms ease both; }
+.menuScene { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; image-rendering: pixelated; }
+.menuCol { position: relative; z-index: 1; display: grid; justify-items: center; gap: 12px; width: min(380px, calc(100% - 32px)); }
+.plank, .menuSign {
+  position: relative; width: 100%; padding: 12px 18px 14px;
+  background:
+    linear-gradient(180deg, transparent 0 46%, #0000001a 46% 54%, transparent 54%),
+    repeating-linear-gradient(90deg, #00000010 0 3px, transparent 3px 14px),
+    linear-gradient(180deg, #e0a868, #c48a4e 55%, #a8703a);
+  color: #4a2a10; text-align: center; font-family: var(--j-pixel); font-size: 18px; text-transform: uppercase; letter-spacing: 0.04em;
+  text-shadow: 0 2px 0 #f6d29a;
+  box-shadow:
+    0 -3px 0 0 #3a2008, 0 3px 0 0 #3a2008, -3px 0 0 0 #3a2008, 3px 0 0 0 #3a2008,
+    inset 0 3px 0 #f2c890, inset 0 -5px 0 #7a4a20, 0 8px 0 0 #0006;
+  transition: transform 80ms ease, filter 120ms ease;
+}
+.plank::before, .plank::after { content: ""; position: absolute; top: 50%; width: 6px; height: 6px; background: #5a3412; box-shadow: inset 1px 1px 0 #c8a070; transform: translateY(-50%); }
+.plank::before { left: 10px; }
+.plank::after { right: 10px; }
+.plank:hover, .plank:focus-visible { filter: brightness(1.1); transform: translateY(-2px) rotate(-0.6deg); outline: none; }
+.plank:focus-visible { box-shadow: 0 -3px 0 0 #fff, 0 3px 0 0 #fff, -3px 0 0 0 #fff, 3px 0 0 0 #fff, inset 0 3px 0 #f2c890, inset 0 -5px 0 #7a4a20, 0 8px 0 0 #0006; }
+.plank:active { transform: translateY(3px); }
+.plank[data-tone="green"] { color: #1a3a10; }
+.plank[data-tone="red"] { color: #7a1010; }
+.menuSign { width: 112%; margin-bottom: 8px; font-size: clamp(30px, 4vw, 46px); padding: 14px 18px 18px; color: #fff4d8; text-shadow: 0 3px 0 #5a3412, 3px 0 0 #5a3412, -3px 0 0 #5a3412, 0 -3px 0 #5a3412; }
+.menuSign::after { content: ""; position: absolute; left: 50%; top: 100%; width: 10px; height: 16px; background: #6a4018; box-shadow: 0 0 0 3px #3a2008; transform: translateX(-50%); z-index: -1; }
+.board {
+  width: 100%; padding: 14px 16px;
+  background: linear-gradient(180deg, #f4e2b4, #e0c58c); color: #3a2410;
+  box-shadow: 0 -3px 0 0 #3a2008, 0 3px 0 0 #3a2008, -3px 0 0 0 #3a2008, 3px 0 0 0 #3a2008, inset 0 0 0 3px #b8904e, 0 8px 0 0 #0006;
+}
+.boardList { display: grid; gap: 6px; }
+.boardList div { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 5px 8px; background: #00000010; }
+.boardList dt { display: inline-flex; align-items: center; gap: 6px; font-family: var(--j-pixel); font-size: 11px; }
+.boardList dd { font-family: var(--j-pixel); font-size: 13px; color: #1f7a3a; }
+.boardHero { display: flex; align-items: center; gap: 14px; margin-bottom: 10px; font-family: var(--j-pixel); font-size: 12px; }
+.boardHero b { font-size: 22px; color: #b0203a; }
+.boardText { font-size: 14px; font-weight: 700; line-height: 1.5; }

@@ -10,8 +10,8 @@
 import { fbm, hash2, seeded } from "./pixel";
 
 export const TILE = 32;
-export const MAP_W = 100;
-export const MAP_H = 76;
+export const MAP_W = 136;
+export const MAP_H = 104;
 /** Celdas de colisión de medio tile (16 px): más finas que los tiles. */
 export const CELL = 16;
 
@@ -28,13 +28,16 @@ export const T = {
   FIELD: 9,
   BRIDGE_H: 10,
   BRIDGE_V: 11,
+  PARAMO: 12,
+  DESERT: 13,
 } as const;
 export type Terrain = (typeof T)[keyof typeof T];
 
 export type ObjectKind =
   | "arbol" | "palma" | "arbusto" | "roca" | "pilar" | "estatua" | "casa" | "templo" | "cueva"
   | "fogata" | "antorcha" | "cofre" | "pozo" | "puesto" | "carpa" | "cerca" | "letrero"
-  | "cultivo" | "junco" | "tronco" | "huesos" | "hongos" | "portal";
+  | "cultivo" | "junco" | "tronco" | "huesos" | "hongos" | "portal"
+  | "cactus" | "frailejon" | "tumba" | "barco" | "torre" | "empalizada" | "cristal" | "farol" | "carpa-orco";
 
 export type WorldObject = {
   id: string;
@@ -49,7 +52,7 @@ export type WorldObject = {
 
 export type Poi = {
   id: string;
-  kind: "casa" | "cueva" | "templo" | "fogata" | "cofre" | "letrero" | "pozo" | "portal";
+  kind: "casa" | "cueva" | "templo" | "fogata" | "cofre" | "letrero" | "pozo" | "portal" | "fortaleza" | "torre";
   x: number;
   y: number;
   r: number;
@@ -57,7 +60,7 @@ export type Poi = {
   ref: string;
 };
 
-export type EnemySpecies = "olvidadizo" | "calavera" | "lobo" | "lobo-alfa";
+export type EnemySpecies = "olvidadizo" | "calavera" | "lobo" | "lobo-alfa" | "orco" | "minotauro" | "licantropo" | "vampiro" | "zombi" | "esqueleto";
 export type SpawnZone = { id: string; species: EnemySpecies[]; levels: [number, number]; x: number; y: number; r: number; count: number; elite?: boolean };
 export type NpcSpawn = { id: string; x: number; y: number; wander: number; home?: string; night?: "casa" | "fogata" | "quieto" };
 export type Zone = { id: string; nombre: string; x: number; y: number; r: number; nivel: string };
@@ -85,12 +88,18 @@ const t2p = (tx: number) => tx * TILE + TILE / 2;
 // --------------------------------------------------------------- Lugares
 
 const LAKE = { x: 40, y: 20, rx: 14, ry: 9 };
-const RIVER: Pt[] = [[52, 21], [59, 24], [65, 30], [69, 37], [71, 45], [74, 53], [80, 60], [88, 64], [101, 66]];
+const RIVER: Pt[] = [[52, 21], [59, 24], [65, 30], [69, 37], [71, 45], [74, 53], [80, 60], [88, 64], [101, 66], [112, 69], [124, 70], [137, 72]];
 const VILLAGE = { x: 44, y: 58 };
 const RUINS = { x: 16, y: 48 };
 const TEMPLE = { x: 85, y: 13 };
 const CAVE = { x: 89, y: 35 };
 const FOREST_X = 76;
+const PARAMO = { x: 16, y: 14, rx: 14, ry: 11 };
+const DESERT = { x0: 4, x1: 46, y0: 79, y1: 101 };
+const CEMETERY = { x: 64, y: 90 };
+const HARBOR = { x: 114, y: 75 };
+const CAMP = { x: 118, y: 18 };
+const TOWER = { x: 124, y: 46 };
 
 const PATHS: Pt[][] = [
   // Aldea → laguna (pradera).
@@ -103,6 +112,18 @@ const PATHS: Pt[][] = [
   [[84, 41], [86, 32], [86, 24], [85, 17]],
   // Vuelta por la orilla sur de la laguna.
   [[40, 31], [33, 31], [28, 33]],
+  // Aldea → desierto de la Tatacoa.
+  [[40, 62], [37, 72], [31, 82], [25, 88]],
+  // Aldea → cementerio → puerto.
+  [[48, 62], [55, 74], [62, 86], [78, 86], [94, 80], [106, 76], [114, 75]],
+  // Ruinas → páramo.
+  [[16, 44], [13, 34], [15, 25], [18, 19]],
+  // Templo → campamento orco.
+  [[88, 13], [100, 13], [110, 15], [117, 19]],
+  // Cueva → torre del astrónomo.
+  [[89, 37], [100, 40], [112, 43], [123, 47]],
+  // Torre → puerto (puente).
+  [[123, 49], [121, 60], [117, 74]],
 ];
 
 const ZONES: Zone[] = [
@@ -114,6 +135,12 @@ const ZONES: Zone[] = [
   { id: "bosque", nombre: "Bosque de la Niebla", x: t2p(86), y: t2p(48), r: 14 * TILE, nivel: "Nivel 3–5" },
   { id: "cueva", nombre: "Cueva de los Huesos", x: t2p(CAVE.x), y: t2p(CAVE.y), r: 6 * TILE, nivel: "Nivel 3–4" },
   { id: "templo", nombre: "Templo del Jaguar", x: t2p(TEMPLE.x), y: t2p(TEMPLE.y + 3), r: 10 * TILE, nivel: "Nivel 5–6" },
+  { id: "paramo", nombre: "Páramo de Sumapaz", x: t2p(PARAMO.x), y: t2p(PARAMO.y), r: 13 * TILE, nivel: "Nivel 4–6" },
+  { id: "desierto", nombre: "Desierto de la Tatacoa", x: t2p(25), y: t2p(90), r: 16 * TILE, nivel: "Nivel 3–5" },
+  { id: "cementerio", nombre: "Cementerio Olvidado", x: t2p(CEMETERY.x), y: t2p(CEMETERY.y), r: 9 * TILE, nivel: "Nivel 5–7" },
+  { id: "puerto", nombre: "Puerto del Río", x: t2p(HARBOR.x), y: t2p(HARBOR.y), r: 10 * TILE, nivel: "Segura" },
+  { id: "campamento", nombre: "Campamento Orco", x: t2p(CAMP.x), y: t2p(CAMP.y), r: 12 * TILE, nivel: "Nivel 6–8" },
+  { id: "torre", nombre: "Torre del Astrónomo", x: t2p(TOWER.x), y: t2p(TOWER.y), r: 7 * TILE, nivel: "Nivel 4–6" },
 ];
 
 // --------------------------------------------------------------- Geometría
@@ -159,8 +186,22 @@ export function buildWorld(seed = 7719): WorldMap {
       // Selva oscura al este del río y en el borde del mapa.
       const forestEdge = FOREST_X + (fbm(x / 6, y / 6, seed + 3) - 0.5) * 8;
       const border = Math.min(x, y, w - 1 - x, h - 1 - y);
-      if (x > forestEdge || border < 3 + fbm(x / 5, y / 5, seed + 9) * 3) v = T.FOREST;
-      if (v === T.FOREST && x > forestEdge && fbm(x / 5, y / 5, seed + 21) > 0.62) v = T.SWAMP;
+      const inForest = x > forestEdge && x < 103 + (fbm(x / 5, y / 7, seed + 4) - 0.5) * 8 && y > 24 + (fbm(x / 6, y / 6, seed + 6) - 0.5) * 6 && y < 64;
+      if (inForest || border < 3 + fbm(x / 5, y / 5, seed + 9) * 3) v = T.FOREST;
+      if (v === T.FOREST && inForest && fbm(x / 5, y / 5, seed + 21) > 0.62) v = T.SWAMP;
+
+      // Páramo (pasto dorado de alta montaña) con su laguna glaciar.
+      const pd = Math.hypot((x - PARAMO.x) / PARAMO.rx, (y - PARAMO.y) / PARAMO.ry) - (fbm(x / 4, y / 4, seed + 31) - 0.5) * 0.4;
+      if (pd < 1 && border >= 3) v = T.PARAMO;
+      // Desierto de la Tatacoa.
+      const dEdge = (fbm(x / 5, y / 5, seed + 33) - 0.5) * 6;
+      if (x > DESERT.x0 + dEdge && x < DESERT.x1 + dEdge && y > DESERT.y0 + dEdge && border >= 3) v = T.DESERT;
+      // Claro del campamento orco.
+      if (Math.hypot(x - CAMP.x, (y - CAMP.y) * 1.2) < 9 + (fbm(x / 4, y / 4, seed + 35) - 0.5) * 3) v = T.PATH;
+
+      // Laguna glaciar del páramo.
+      if (Math.hypot(x - (PARAMO.x - 3), (y - (PARAMO.y - 3)) * 1.2) < 3.2) v = T.WATER;
+      if (Math.hypot(x - (PARAMO.x - 3), (y - (PARAMO.y - 3)) * 1.2) < 1.8) v = T.DEEP;
 
       // Laguna.
       const lx = (x - LAKE.x) / LAKE.rx;
@@ -218,6 +259,11 @@ export function buildWorld(seed = 7719): WorldMap {
   plaza(RUINS.x, RUINS.y, 7, 0.18);
   plaza(TEMPLE.x, TEMPLE.y + 5, 4.5, 0.05);
   plaza(CAVE.x, CAVE.y + 2.5, 2.4, 0.3);
+  plaza(CEMETERY.x, CEMETERY.y, 6, 0.35);
+  plaza(HARBOR.x, HARBOR.y + 1, 4.5, 0);
+  plaza(TOWER.x, TOWER.y + 2, 2.6, 0.1);
+  // Muelles de madera en el río.
+  for (const dx of [-3, 2]) for (let y = HARBOR.y - 6; y <= HARBOR.y - 2; y++) set(HARBOR.x + dx, y, T.BRIDGE_V);
 
   // Cultivos al suroeste de la aldea.
   for (let y = 63; y <= 69; y++) for (let x = 29; x <= 37; x++) set(x, y, T.FIELD);
@@ -331,14 +377,126 @@ export function buildWorld(seed = 7719): WorldMap {
   pois.push({ id: "portal", kind: "portal", x: 8 * TILE, y: 66 * TILE + 8, r: 36, label: "Portal de piedra", ref: "mundo-2" });
   reserve(8, 66, 3);
 
+  // ------------------------------------------------- Lugares nuevos
+
+  // Páramo: frailejones y rocas; el monje medita junto a la laguna.
+  for (let i = 0; i < 90; i++) {
+    const a = random() * Math.PI * 2;
+    const r = Math.sqrt(random());
+    const tx = PARAMO.x + Math.cos(a) * r * PARAMO.rx;
+    const ty = PARAMO.y + Math.sin(a) * r * PARAMO.ry;
+    const g = at(Math.floor(tx), Math.floor(ty));
+    if (g !== T.PARAMO || pathDist[Math.floor(ty) * w + Math.floor(tx)] < 1.5) continue;
+    add(random() < 0.75 ? "frailejon" : "roca", tx, ty, Math.floor(random() * 3));
+  }
+  add("fogata", PARAMO.x + 5, PARAMO.y + 3, 3, "fogata-paramo", "fogata-paramo");
+  pois.push({ id: "fogata-paramo", kind: "fogata", x: (PARAMO.x + 5) * TILE, y: (PARAMO.y + 3) * TILE + 12, r: 44, label: "Fogata del monje", ref: "paramo" });
+  reserve(PARAMO.x + 5, PARAMO.y + 3, 2.5);
+
+  // Desierto: cactus, rocas rojas y huesos de animales.
+  for (let i = 0; i < 160; i++) {
+    const tx = DESERT.x0 + 2 + random() * (DESERT.x1 - DESERT.x0 - 4);
+    const ty = DESERT.y0 + 2 + random() * (DESERT.y1 - DESERT.y0 - 3);
+    const g = at(Math.floor(tx), Math.floor(ty));
+    if (g !== T.DESERT || pathDist[Math.floor(ty) * w + Math.floor(tx)] < 1.6) continue;
+    const roll = random();
+    add(roll < 0.55 ? "cactus" : roll < 0.85 ? "roca" : "huesos", tx, ty, roll < 0.85 && roll >= 0.55 ? 3 : Math.floor(random() * 3));
+  }
+  add("carpa", 22, 85, 1);
+  add("fogata", 25, 87.6, 4, "fogata-desierto", "fogata-desierto");
+  pois.push({ id: "fogata-desierto", kind: "fogata", x: 25 * TILE, y: 87.6 * TILE + 12, r: 44, label: "Fogata del viajero", ref: "desierto" });
+  reserve(24, 86, 4);
+
+  // Cementerio: tumbas en filas, faroles y una reja.
+  for (let row = 0; row < 3; row++) for (let col = 0; col < 6; col++) {
+    const tx = CEMETERY.x - 6 + col * 2.4 + (row % 2) * 0.6;
+    const ty = CEMETERY.y - 3 + row * 2.8;
+    if (Math.hypot(tx - CEMETERY.x, ty - CEMETERY.y) < 1.5) continue;
+    add("tumba", tx, ty, (row + col) % 3);
+  }
+  add("farol", CEMETERY.x - 7.5, CEMETERY.y - 5);
+  add("farol", CEMETERY.x + 7.5, CEMETERY.y - 5);
+  add("farol", CEMETERY.x - 7.5, CEMETERY.y + 5);
+  add("farol", CEMETERY.x + 7.5, CEMETERY.y + 5);
+  add("estatua", CEMETERY.x, CEMETERY.y - 4.6, 1);
+  reserve(CEMETERY.x, CEMETERY.y, 8);
+
+  // Puerto: casas, faroles, barcos en el río.
+  const harborHouses: [string, number, number, number, string][] = [
+    ["casa-capitan", HARBOR.x - 6, HARBOR.y + 5, 0, "Casa del Capitán"],
+    ["posada", HARBOR.x + 6, HARBOR.y + 5, 1, "Posada del Río"],
+  ];
+  for (const [id, tx, ty, v, label] of harborHouses) {
+    add("casa", tx, ty, v, id, id);
+    reserve(tx, ty - 1.5, 3.4);
+    pois.push({ id, kind: "casa", x: tx * TILE, y: ty * TILE + 10, r: 26, label, ref: id });
+  }
+  add("barco", HARBOR.x - 5.5, HARBOR.y - 4.5, 0);
+  add("barco", HARBOR.x + 4.5, HARBOR.y - 3.8, 1);
+  add("barco", HARBOR.x + 12, HARBOR.y - 5.6, 0);
+  for (const dx of [-4, 0, 4]) add("farol", HARBOR.x + dx, HARBOR.y - 1.2);
+  add("fogata", HARBOR.x, HARBOR.y + 2, 5, "fogata-puerto", "fogata-puerto");
+  pois.push({ id: "fogata-puerto", kind: "fogata", x: HARBOR.x * TILE, y: (HARBOR.y + 2) * TILE + 12, r: 44, label: "Fogata del puerto", ref: "puerto" });
+  add("puesto", HARBOR.x + 3, HARBOR.y + 2.2, 0);
+  reserve(HARBOR.x, HARBOR.y + 2, 9);
+
+  // Campamento orco: empalizada, carpas, fogata y la puerta de la fortaleza.
+  for (let i = 0; i < 34; i++) {
+    const a = (i / 34) * Math.PI * 2;
+    if (Math.abs(a - Math.PI * 0.62) < 0.32) continue; // entrada al suroeste
+    add("empalizada", CAMP.x + Math.cos(a) * 8, CAMP.y + Math.sin(a) * 6.6, i % 2);
+  }
+  for (const [dx, dy] of [[-4, -2], [3, -3], [-3, 3], [4, 2]]) add("carpa-orco", CAMP.x + dx, CAMP.y + dy, 0);
+  add("fogata", CAMP.x, CAMP.y, 6);
+  add("antorcha", CAMP.x - 2, CAMP.y - 5.4);
+  add("antorcha", CAMP.x + 2, CAMP.y - 5.4);
+  add("cueva", CAMP.x, CAMP.y - 4.4, 1, "fortaleza", "fortaleza");
+  pois.push({ id: "fortaleza", kind: "fortaleza", x: CAMP.x * TILE, y: (CAMP.y - 4.4) * TILE + 10, r: 34, label: "Fortaleza del Caudillo", ref: "fortaleza" });
+  reserve(CAMP.x, CAMP.y, 9);
+
+  // Torre del astrónomo con cristales alrededor.
+  add("torre", TOWER.x, TOWER.y + 1, 0, "torre", "torre");
+  pois.push({ id: "torre", kind: "torre", x: TOWER.x * TILE, y: (TOWER.y + 1) * TILE + 10, r: 30, label: "Torre del Astrónomo", ref: "torre" });
+  for (let i = 0; i < 8; i++) {
+    const a = (i / 8) * Math.PI * 2;
+    add("cristal", TOWER.x + Math.cos(a) * 4.4, TOWER.y + 2 + Math.sin(a) * 3.4, i % 3);
+  }
+  reserve(TOWER.x, TOWER.y, 5);
+
+  // Más cofres por el mundo nuevo.
+  const chests2: [string, number, number][] = [
+    ["cofre-paramo", PARAMO.x - 8, PARAMO.y + 4],
+    ["cofre-desierto", 12, 96],
+    ["cofre-cementerio", CEMETERY.x + 5, CEMETERY.y + 4.5],
+    ["cofre-puerto", HARBOR.x + 9, HARBOR.y + 8],
+    ["cofre-campamento", CAMP.x + 5, CAMP.y + 4],
+    ["cofre-torre", TOWER.x + 3, TOWER.y - 2],
+  ];
+  for (const [id, tx, ty] of chests2) {
+    add("cofre", tx, ty, 0, id, id);
+    pois.push({ id, kind: "cofre", x: tx * TILE, y: ty * TILE + 8, r: 28, label: "Abrir cofre", ref: id });
+    reserve(tx, ty, 1.5);
+  }
+  const signs2: [number, number, string][] = [
+    [38, 69, "↓ Desierto de la Tatacoa · → Cementerio Olvidado"],
+    [15, 30, "↑ Páramo de Sumapaz · Hace frío"],
+    [102, 13.6, "→ Campamento Orco · ¡Peligro!"],
+    [110, 43.4, "→ Torre del Astrónomo"],
+    [96, 79.6, "→ Puerto del Río"],
+  ];
+  signs2.forEach(([tx, ty, text], i) => {
+    add("letrero", tx, ty, 0, text, `letrero-n${i}`);
+    pois.push({ id: `letrero-n${i}`, kind: "letrero", x: tx * TILE, y: ty * TILE + 8, r: 30, label: "Leer", ref: text });
+  });
+
   // Juncos y troncos por el agua; huesos y hongos en el bosque.
-  for (let i = 0; i < 140; i++) {
+  for (let i = 0; i < 280; i++) {
     const tx = 2 + random() * (w - 4);
     const ty = 2 + random() * (h - 4);
     const g = at(Math.floor(tx), Math.floor(ty));
     if (g === T.SAND && pathDist[Math.floor(ty) * w + Math.floor(tx)] > 1.5) add("junco", tx, ty, Math.floor(random() * 2));
   }
-  for (let i = 0; i < 70; i++) {
+  for (let i = 0; i < 110; i++) {
     const tx = FOREST_X + random() * (w - FOREST_X - 4);
     const ty = 26 + random() * 40;
     const g = at(Math.floor(tx), Math.floor(ty));
@@ -355,7 +513,7 @@ export function buildWorld(seed = 7719): WorldMap {
       const iy = Math.floor(ty);
       if (ix < 0 || iy < 0 || ix >= w || iy >= h) continue;
       const g = at(ix, iy);
-      if (g === T.WATER || g === T.DEEP || g === T.PATH || g === T.STONE || g === T.FIELD || g === T.BRIDGE_H || g === T.BRIDGE_V) continue;
+      if (g === T.WATER || g === T.DEEP || g === T.PATH || g === T.STONE || g === T.FIELD || g === T.BRIDGE_H || g === T.BRIDGE_V || g === T.DESERT || g === T.PARAMO) continue;
       const pd = pathDist[iy * w + ix];
       if (pd < 2.2) continue;
       if (blocked(tx, ty, 1.2)) continue;
@@ -420,6 +578,14 @@ export function buildWorld(seed = 7719): WorldMap {
     { id: "bosque-sur", species: ["lobo"], levels: [4, 5], x: t2p(90), y: t2p(60), r: 5 * TILE, count: 3 },
     { id: "cueva-afuera", species: ["calavera"], levels: [3, 4], x: t2p(CAVE.x - 3), y: t2p(CAVE.y + 6), r: 3 * TILE, count: 2 },
     { id: "templo", species: ["lobo-alfa", "lobo"], levels: [5, 6], x: t2p(TEMPLE.x), y: t2p(TEMPLE.y + 10), r: 5 * TILE, count: 4, elite: true },
+    { id: "paramo", species: ["licantropo", "lobo"], levels: [4, 6], x: t2p(PARAMO.x + 2), y: t2p(PARAMO.y + 2), r: 8 * TILE, count: 6 },
+    { id: "desierto", species: ["minotauro", "esqueleto"], levels: [3, 5], x: t2p(24), y: t2p(91), r: 10 * TILE, count: 8 },
+    { id: "desierto-oeste", species: ["esqueleto", "calavera"], levels: [3, 4], x: t2p(10), y: t2p(84), r: 4 * TILE, count: 3 },
+    { id: "cementerio", species: ["zombi", "vampiro", "esqueleto"], levels: [5, 7], x: t2p(CEMETERY.x), y: t2p(CEMETERY.y + 1), r: 7 * TILE, count: 7, elite: true },
+    { id: "campamento", species: ["orco", "licantropo"], levels: [6, 8], x: t2p(CAMP.x - 1), y: t2p(CAMP.y + 4), r: 6 * TILE, count: 7 },
+    { id: "campamento-afuera", species: ["orco"], levels: [5, 7], x: t2p(CAMP.x - 10), y: t2p(CAMP.y + 10), r: 5 * TILE, count: 4 },
+    { id: "torre", species: ["vampiro", "olvidadizo"], levels: [4, 6], x: t2p(TOWER.x - 4), y: t2p(TOWER.y + 6), r: 5 * TILE, count: 4 },
+    { id: "sur", species: ["zombi", "olvidadizo"], levels: [3, 4], x: t2p(52), y: t2p(80), r: 6 * TILE, count: 5 },
     { id: "pradera-norte", species: ["olvidadizo", "calavera"], levels: [2, 3], x: t2p(48), y: t2p(36), r: 5 * TILE, count: 4 },
     { id: "laguna-oeste", species: ["olvidadizo"], levels: [1, 2], x: t2p(20), y: t2p(28), r: 4 * TILE, count: 3 },
     { id: "campos", species: ["olvidadizo", "lobo"], levels: [2, 3], x: t2p(30), y: t2p(73), r: 4 * TILE, count: 3 },
@@ -437,7 +603,13 @@ export function buildWorld(seed = 7719): WorldMap {
     { id: "efrain", x: t2p(CAVE.x - 4), y: t2p(CAVE.y + 4), wander: 40, night: "quieto" },
     { id: "guardiana", x: t2p(75), y: t2p(45.4), wander: 24, night: "quieto" },
     { id: "bruja", x: t2p(24), y: t2p(36), wander: 40, night: "quieto" },
-    { id: "luz", x: t2p(RUINS.x - 1), y: t2p(RUINS.y + 1.6), wander: 50, night: "quieto" },
+    { id: "luz", x: t2p(TOWER.x), y: t2p(TOWER.y + 3.4), wander: 50, night: "quieto" },
+    { id: "ramiro", x: t2p(HARBOR.x - 2), y: t2p(HARBOR.y + 0.5), wander: 60, home: "casa-capitan", night: "casa" },
+    { id: "posadera", x: t2p(HARBOR.x + 5), y: t2p(HARBOR.y + 7), wander: 40, home: "posada", night: "casa" },
+    { id: "tadeo", x: t2p(PARAMO.x + 3), y: t2p(PARAMO.y + 5), wander: 40, night: "quieto" },
+    { id: "kale", x: t2p(26), y: t2p(88.5), wander: 30, night: "quieto" },
+    { id: "gaspar", x: t2p(CAMP.x - 12), y: t2p(CAMP.y + 9), wander: 30, night: "quieto" },
+    { id: "sepulturero", x: t2p(CEMETERY.x + 3), y: t2p(CEMETERY.y - 6.5), wander: 30, night: "quieto" },
   ];
 
   return {
@@ -467,6 +639,14 @@ export const FOOTPRINT: Partial<Record<ObjectKind, [number, number]>> = {
   antorcha: [6, 6],
   tronco: [28, 8],
   portal: [56, 16],
+  cactus: [12, 8],
+  frailejon: [10, 6],
+  tumba: [18, 8],
+  torre: [60, 30],
+  empalizada: [22, 10],
+  cristal: [12, 8],
+  farol: [6, 6],
+  "carpa-orco": [56, 16],
 };
 
 export function terrainAt(map: WorldMap, x: number, y: number): Terrain {

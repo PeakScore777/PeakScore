@@ -5,7 +5,7 @@
  */
 import { SAGE } from "@/components/avatar/SageWizard";
 
-export type NpcId = "sabio" | "cacique" | "rosa" | "yuma" | "chia" | "iraca" | "tomas" | "efrain" | "guardiana" | "luz" | "bruja";
+export type NpcId = "sabio" | "cacique" | "rosa" | "yuma" | "chia" | "iraca" | "tomas" | "efrain" | "guardiana" | "luz" | "bruja" | "ramiro" | "posadera" | "tadeo" | "kale" | "gaspar" | "sepulturero";
 
 export type Topic = { id: string; pregunta: string; lineas: string[] };
 
@@ -22,7 +22,7 @@ export type NpcDef = {
   temas: Topic[];
 };
 
-const BASE: Record<Exclude<NpcId, "bruja">, NpcDef> = {
+const BASE: Record<Exclude<NpcId, "bruja" | "ramiro" | "posadera" | "tadeo" | "kale" | "gaspar" | "sepulturero">, NpcDef> = {
   sabio: {
     nombre: "El Sabio",
     titulo: "Guardián de la Ciudad del Saber",
@@ -266,7 +266,121 @@ const BRUJA: NpcDef = {
   ],
 };
 
-export const NPCS: Record<NpcId, NpcDef> = { ...BASE, bruja: BRUJA };
+const NUEVOS: Record<"ramiro" | "posadera" | "tadeo" | "kale" | "gaspar" | "sepulturero", NpcDef> = {
+  ramiro: {
+    nombre: "Capitán Ramiro",
+    titulo: "Lanchero del Río Funza",
+    color: "#4aa8ff",
+    shopId: "char:vikingo",
+    ambiente: ["¡El río sube con la luna!", "Un barco flota por el empuje del agua, muchacho.", "¿Ves los orcos al norte? Mal asunto."],
+    saludo: ["¡Ahoy, aprendiz! Bienvenido al Puerto del Río."],
+    temas: [
+      { id: "flotar", pregunta: "¿Por qué flota un barco tan pesado?", lineas: [
+        "Por el **empuje**: el agua empuja hacia arriba con una fuerza igual al peso del agua que el barco desplaza. Eso es el principio de **Arquímedes**.",
+        "Un barco es hueco: ocupa mucho volumen y desplaza mucha agua. Una piedra del mismo peso es pequeñita y se hunde.",
+        "Por eso flota lo que tiene menos **densidad** promedio que el agua.",
+      ] },
+      { id: "densidad", pregunta: "¿Qué es la densidad?", lineas: [
+        "Cuánta masa cabe en un volumen: **densidad = masa / volumen**.",
+        "El aceite es menos denso que el agua: por eso queda encima. El hierro es más denso: se hunde… a menos que lo hagas barco.",
+      ] },
+    ],
+  },
+  posadera: {
+    nombre: "Doña Pacha",
+    titulo: "Posadera del puerto",
+    color: "#ff9a5a",
+    shopId: "char:papa-noel",
+    ambiente: ["¡Sancocho caliente!", "En mi posada se duerme como piedra."],
+    saludo: ["¡Mijo, pase y descanse! ¿Le preparo cama?"],
+    temas: [
+      { id: "porcentajes", pregunta: "¿Cómo saca las cuentas de la posada?", lineas: [
+        "Con **porcentajes**, mijo. Si la noche vale 40 y hago 25 % de descuento, quito la cuarta parte: 10. Queda en 30.",
+        "Y si subo 10 % los precios, multiplico por 1,1. Truco de la casa: 10 % es correrle la coma un puesto.",
+      ] },
+    ],
+  },
+  tadeo: {
+    nombre: "Fray Tadeo",
+    titulo: "Monje del páramo",
+    color: "#cbc068",
+    shopId: "char:samurai",
+    ambiente: ["El páramo es una fábrica de agua.", "Respira despacio. Aquí arriba hay menos aire."],
+    saludo: ["Bienvenido a Sumapaz, el páramo más grande del mundo."],
+    temas: [
+      { id: "paramo", pregunta: "¿Por qué es importante el páramo?", lineas: [
+        "Los páramos son como **esponjas**: los frailejones y el musgo atrapan el agua de la niebla y la sueltan poco a poco a los ríos.",
+        "De aquí sale buena parte del agua que toman las ciudades. Si se daña el páramo, se seca la llave.",
+      ] },
+      { id: "estadistica", pregunta: "¿Media, mediana o moda?", lineas: [
+        "**Media** es el promedio: sumas y divides. **Mediana** es el dato del medio cuando los ordenas. **Moda** es el que más se repite.",
+        "En 2, 3, 3, 8 y 9: la media es 5, la mediana 3 y la moda 3. Fíjate cómo el 9 jala la media hacia arriba.",
+      ] },
+    ],
+  },
+  kale: {
+    nombre: "Kalé",
+    titulo: "Espantapájaros viajero",
+    color: "#ffb43d",
+    shopId: "char:calabaza",
+    ambiente: ["¡Qué calor hace en la Tatacoa!", "Aquí antes había un mar, ¿sabías?"],
+    saludo: ["¡Buenas! No te asustes, solo soy un espantapájaros que aprendió a hablar."],
+    temas: [
+      { id: "tatacoa", pregunta: "¿Cómo se formó este desierto?", lineas: [
+        "La Tatacoa no es un desierto de verdad: es un **bosque seco tropical** que se erosionó. Llueve poco y el agua y el viento tallaron estas cárcavas.",
+        "Aquí encuentran **fósiles** de animales de hace millones de años: tortugas gigantes, cocodrilos… pistas de que antes había mucha agua.",
+      ] },
+      { id: "estados", pregunta: "¿Por qué se evapora el agua tan rápido aquí?", lineas: [
+        "El calor le da energía a las moléculas del agua y se escapan como vapor: eso es **evaporación**, pasar de **líquido a gas**.",
+        "Al revés, cuando el vapor se enfría se vuelve gotitas: **condensación**. Así se forman las nubes.",
+      ] },
+    ],
+  },
+  gaspar: {
+    nombre: "Sir Gaspar",
+    titulo: "Caballero escapado",
+    color: "#c8d0dc",
+    shopId: "char:caballero",
+    ambiente: ["Los orcos me quitaron la espada…", "Escapé de esa fortaleza por un pelo."],
+    saludo: ["¡Un aliado! Pensé que nadie vendría por aquí."],
+    temas: [
+      { id: "derechos", pregunta: "¿Qué son los derechos fundamentales?", lineas: [
+        "Son los más básicos: la **vida**, la **igualdad**, la **libertad de expresión**, la **educación** de los niños… Están en la Constitución de 1991.",
+        "Si alguien te los vulnera, la **tutela** obliga a un juez a decidir rápido. ¡Hasta los caballeros la usamos!",
+      ] },
+      { id: "separacion", pregunta: "¿Por qué hay tres ramas del poder?", lineas: [
+        "Para que nadie tenga todo el poder: el **Congreso** hace leyes, el **presidente** las ejecuta y los **jueces** resuelven conflictos.",
+        "Se vigilan entre ellas: eso se llama **pesos y contrapesos**.",
+      ] },
+    ],
+  },
+  sepulturero: {
+    nombre: "Don Ezequiel",
+    titulo: "Sepulturero",
+    color: "#9a8ac8",
+    shopId: "char:esqueleto",
+    ambiente: ["Shhh… que los muertos estudian.", "De noche salen los que nunca repasaron."],
+    saludo: ["Buenas noches… o días. Aquí abajo nunca se sabe."],
+    temas: [
+      { id: "lectura", pregunta: "¿Cómo leo mejor un texto difícil?", lineas: [
+        "Primero el **título** y la primera línea de cada párrafo: así sabes de qué va. Luego lees completo.",
+        "Pregúntate: ¿qué **opina** el autor y con qué **argumentos**? Las preguntas del Icfes casi siempre buscan eso.",
+        "Y no confundas lo que dice el texto con lo que tú sabes del tema. Responde con el texto.",
+      ] },
+    ],
+  },
+};
+
+export const NPCS: Record<NpcId, NpcDef> = { ...BASE, bruja: BRUJA, ...NUEVOS };
+
+/** Misiones secundarias: libera criaturas para alguien y cobra. */
+export const SIDE_QUESTS: { id: string; npc: NpcId; especies: string[]; meta: number; titulo: string; pide: string; gracias: string; oro: number; xp: number }[] = [
+  { id: "kale", npc: "kale", especies: ["minotauro", "esqueleto"], meta: 5, titulo: "Paz en la Tatacoa", pide: "Los minotauros y esqueletos no me dejan espantar ni un pájaro. ¿Liberas a 5?", gracias: "¡Ahora sí puedo trabajar! Toma, mi pago de espantapájaros.", oro: 120, xp: 260 },
+  { id: "sepulturero", npc: "sepulturero", especies: ["zombi", "vampiro"], meta: 4, titulo: "Descanso eterno", pide: "Zombis y condes se levantan cada noche. Libera a 4 y te lo agradeceré… eternamente.", gracias: "Por fin silencio. Tome, joven.", oro: 140, xp: 300 },
+  { id: "gaspar", npc: "gaspar", especies: ["orco"], meta: 5, titulo: "La venganza del caballero", pide: "Esos orcos me humillaron. Libera a 5 y te daré lo poco que salvé.", gracias: "¡Honor restaurado! Llévate esto, valiente.", oro: 180, xp: 380 },
+  { id: "posadera", npc: "posadera", especies: ["lobo", "licantropo"], meta: 4, titulo: "Lobos en el camino", pide: "Los lobos espantan a mis clientes. Si liberas a 4, te doy comida y plata.", gracias: "¡Gracias, mijo! Vuelva cuando quiera.", oro: 90, xp: 200 },
+  { id: "ramiro", npc: "ramiro", especies: ["olvidadizo", "calavera"], meta: 6, titulo: "Ruta segura", pide: "Necesito la ruta despejada para mis pasajeros. ¿Liberas a 6 olvidadizos o calaveras?", gracias: "¡Ruta libre! Toma, de lo que cobro a los pasajeros.", oro: 100, xp: 220 },
+];
 
 export const SHOP = {
   pocion: { nombre: "Poción de vida", precio: 15, texto: "Cura 35 de vida. Se usa en combate o caminando." },

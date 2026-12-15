@@ -12,7 +12,7 @@ import type { AttackAnim } from "@/lib/game/sprites";
 export type Line = { quien: SpeakerId; texto: string };
 export type SpeakerId = "sabio" | "tomas" | "chamana" | "jaguar" | "heroe" | EnemyId;
 
-export type EnemyId = "olvidadizo" | "calavera" | "lobo" | "lobo-alfa" | "jaguar" | "rey-huesos";
+export type EnemyId = "olvidadizo" | "calavera" | "lobo" | "lobo-alfa" | "jaguar" | "rey-huesos" | "orco" | "minotauro" | "licantropo" | "vampiro" | "zombi" | "esqueleto" | "caudillo";
 
 export type EnemyDef = {
   nombre: string;
@@ -114,6 +114,13 @@ export const ENEMIES: Record<EnemyId, EnemyDef> = {
     escala: 1.25,
     frase: "Esta cueva guarda todo lo que la aldea olvidó. Y no lo voy a devolver.",
   },
+  orco: { nombre: "Orco de la bruma", config: null, shopId: "char:orco", hp: 110, atk: 17, niebla: "#ff8a3a", frase: "¡Los orcos no necesitan libros!" },
+  minotauro: { nombre: "Minotauro de la Tatacoa", config: null, shopId: "char:minotauro", hp: 120, atk: 16, niebla: "#ff5a3a", escala: 1.05, frase: "Este desierto es un laberinto. Y tú ya te perdiste." },
+  licantropo: { nombre: "Licántropo del páramo", config: null, shopId: "char:licantropo", hp: 104, atk: 16, niebla: "#9ad7ff", frase: "La luna me hizo olvidar quién era. ¿Y a ti?" },
+  vampiro: { nombre: "Conde del olvido", config: null, shopId: "char:vampiro", hp: 108, atk: 17, niebla: "#c0306a", frase: "Me alimento de lo que no repasas, querido." },
+  zombi: { nombre: "Zombi del pantano", config: null, shopId: "char:zombi", hp: 96, atk: 14, niebla: "#7ad06a", frase: "Ceeerebros… digo… respuestaaas…" },
+  esqueleto: { nombre: "Esqueleto guardián", config: null, shopId: "char:esqueleto", hp: 100, atk: 15, niebla: "#e8e0d0", frase: "Tengo todo el tiempo del mundo. Tú no." },
+  caudillo: { nombre: "Caudillo Orco", config: null, shopId: "char:orco", hp: 160, atk: 19, niebla: "#ff4a1a", escala: 1.3, frase: "¡Quemamos la biblioteca de la ciudad! ¿Qué vas a hacer, niño?" },
   jaguar: {
     nombre: "Guerrero jaguar",
     config: null,
@@ -146,6 +153,13 @@ export const NAMES: Record<SpeakerId, string> = {
   "lobo-alfa": ENEMIES["lobo-alfa"].nombre,
   jaguar: ENEMIES.jaguar.nombre,
   "rey-huesos": ENEMIES["rey-huesos"].nombre,
+  orco: ENEMIES.orco.nombre,
+  minotauro: ENEMIES.minotauro.nombre,
+  licantropo: ENEMIES.licantropo.nombre,
+  vampiro: ENEMIES.vampiro.nombre,
+  zombi: ENEMIES.zombi.nombre,
+  esqueleto: ENEMIES.esqueleto.nombre,
+  caudillo: ENEMIES.caudillo.nombre,
 };
 
 const l = (quien: SpeakerId, texto: string): Line => ({ quien, texto });

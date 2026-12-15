@@ -21,6 +21,8 @@ const P = {
   stone: ["#6e6151", "#857563", "#9b8a73", "#b29f82", "#c6b392"],
   field: ["#5a3b22", "#6a4628", "#7a522f", "#8a5f37"],
   plank: ["#5a3720", "#6e4529", "#835433", "#97633c"],
+  paramo: ["#6b6a2e", "#848236", "#9c9840", "#b5ad52", "#cbc068"],
+  desert: ["#8a4a2a", "#a85a32", "#c06c3a", "#d48650", "#e6a26a"],
 };
 
 const RGB = Object.fromEntries(Object.entries(P).map(([k, v]) => [k, v.map(hex)])) as Record<keyof typeof P, [number, number, number][]>;
@@ -182,6 +184,23 @@ export function bakeGround(map: WorldMap): { canvas: HTMLCanvasElement; foam: Fl
           put(i, dither(RGB.stone, v, x, y));
           break;
         }
+        case T.PARAMO: {
+          let v = n * 0.85 + (h - 0.5) * 0.22;
+          if (hash2(x >> 1, y >> 1, seed + 81) < 0.04) v += 0.4;
+          if (hash2(x >> 1, (y - 2) >> 1, seed + 81) < 0.04) v -= 0.35;
+          if (hash2(x >> 2, y >> 2, seed + 82) < 0.012) { put(i, [120, 118, 112]); break; }
+          put(i, dither(RGB.paramo, v, x, y));
+          break;
+        }
+        case T.DESERT: {
+          // Tierra roja agrietada de la Tatacoa, con vetas.
+          const vein = Math.sin(y / 5 + fbm(x / 30, y / 30, seed + 84, 2) * 9);
+          let v = 0.35 + n * 0.5 + vein * 0.12 + (h - 0.5) * 0.15;
+          const crack = noise2(x / 7, y / 7, seed + 85);
+          if (Math.abs(crack - 0.5) < 0.018) v = 0.02;
+          put(i, dither(RGB.desert, v, x, y));
+          break;
+        }
         case T.FIELD: {
           const furrow = y % 8;
           const v = furrow < 2 ? 0.1 : furrow < 4 ? 0.85 : 0.5 + (h - 0.5) * 0.3;
@@ -261,7 +280,7 @@ export function bakeMinimap(map: WorldMap) {
   const colors: Record<number, string> = {
     [T.GRASS]: "#4b963a", [T.MEADOW]: "#5ea845", [T.FOREST]: "#21472a", [T.PATH]: "#b88b57", [T.SAND]: "#d8b97c",
     [T.WATER]: "#2a86b3", [T.DEEP]: "#1b5a88", [T.STONE]: "#b29f82", [T.SWAMP]: "#2c4a35", [T.FIELD]: "#7a522f",
-    [T.BRIDGE_H]: "#835433", [T.BRIDGE_V]: "#835433",
+    [T.BRIDGE_H]: "#835433", [T.BRIDGE_V]: "#835433", [T.PARAMO]: "#9c9840", [T.DESERT]: "#c06c3a",
   };
   for (let y = 0; y < map.h; y++) for (let x = 0; x < map.w; x++) px(c.g, x, y, colors[map.ground[y * map.w + x]] ?? "#000");
   for (const o of map.objects) {
@@ -364,7 +383,7 @@ function bush(v: number, seed: number): Sprite {
 
 function rock(v: number, seed: number): Sprite {
   const c = makeCanvas(30, 22);
-  const pal = ["#3c3a3c", "#545055", "#6c686c", "#878287", "#a39ea2"];
+  const pal = v === 3 ? ["#5a2a1a", "#7a3a22", "#9a4c2c", "#b86238", "#d47e4a"] : ["#3c3a3c", "#545055", "#6c686c", "#878287", "#a39ea2"];
   blob(c.g, 15, 12, 12 - v, 8, pal, seed, 0.22);
   if (v !== 1) blob(c.g, 21, 15, 6, 5, pal, seed + 3, 0.2);
   // Musgo arriba.
@@ -783,6 +802,169 @@ function portal(): Sprite {
   return { canvas: c.canvas, ax: 36, ay: 82 };
 }
 
+function cactus(v: number, seed: number): Sprite {
+  const c = makeCanvas(30, 46);
+  const pal = ["#1f4a1c", "#2c6a26", "#3c8a30", "#58a844", "#7cc45a"];
+  const col = (x0: number, y0: number, w: number, h: number) => {
+    for (let y = y0; y < y0 + h; y++) for (let x = x0; x < x0 + w; x++) {
+      const t = (x - x0) / w;
+      const rib = (x - x0) % 3 === 0;
+      px(c.g, x, y, rib ? pal[1] : dither(pal, 0.95 - t * 0.8, x, y));
+    }
+    for (let x = x0 + 1; x < x0 + w - 1; x++) px(c.g, x, y0 - 1, pal[3]);
+  };
+  col(11, 6, 8, 38);
+  if (v !== 2) { col(3, 16 + v * 2, 6, 12); col(3, 26, 9, 4); }
+  if (v !== 1) { col(21, 12, 6, 12); col(17, 22, 10, 4); }
+  for (let i = 0; i < 10; i++) px(c.g, 11 + hash2(i, seed, 2) * 8, 8 + hash2(seed, i, 3) * 34, "#e8e0b0");
+  if (v === 0) { px(c.g, 13, 3, "#ff6aa8", 4, 3); px(c.g, 14, 2, "#ffd0e8", 2, 1); }
+  outline(c, "#0c1a0a");
+  return { canvas: c.canvas, ax: 15, ay: 44 };
+}
+
+/** Frailejón: el arbusto peludo del páramo colombiano. */
+function frailejon(v: number, seed: number): Sprite {
+  const c = makeCanvas(26, 44);
+  const tall = 18 + v * 6;
+  // Tronco cubierto de hojas secas.
+  for (let y = 44 - tall; y < 42; y++) for (let x = 10; x < 16; x++) px(c.g, x, y, dither(["#4a3a22", "#6a5232", "#86683e", "#9c7c4c"], 0.9 - (x - 10) / 7 + (hash2(x, y, seed) - 0.5) * 0.3, x, y));
+  // Roseta de hojas plateadas.
+  const cy = 44 - tall;
+  for (let k = 0; k < 14; k++) {
+    const a = (k / 14) * Math.PI * 2;
+    for (let r = 0; r < 9; r++) {
+      const x = 13 + Math.cos(a) * r;
+      const y = cy + Math.sin(a) * r * 0.55;
+      px(c.g, x, y, r > 6 ? "#d8e0c8" : r > 3 ? "#a8b890" : "#7a8a62");
+    }
+  }
+  if (v === 2) { px(c.g, 12, cy - 6, "#f2d24a", 3, 3); px(c.g, 12, cy - 4, "#6a5232", 1, 3); }
+  outline(c, "#1a1a10");
+  return { canvas: c.canvas, ax: 13, ay: 42 };
+}
+
+function tomb(v: number): Sprite {
+  const c = makeCanvas(22, 28);
+  const stone = ["#3a3a44", "#52525e", "#6c6c7a", "#868696", "#a0a0b0"];
+  if (v === 2) {
+    px(c.g, 9, 2, "#6c6c7a", 4, 22); px(c.g, 4, 8, "#6c6c7a", 14, 4);
+    px(c.g, 10, 2, "#a0a0b0", 1, 22);
+  } else {
+    for (let y = 4; y < 26; y++) for (let x = 3; x < 19; x++) {
+      const top = y < 10 ? Math.hypot(x + 0.5 - 11, y - 10) < 8 : true;
+      if (!top) continue;
+      px(c.g, x, y, dither(stone, 0.85 - (x - 3) / 18 + (hash2(x, y, v) - 0.5) * 0.2, x, y));
+    }
+    px(c.g, 7, 13, "#2a2a32", 8, 1); px(c.g, 7, 16, "#2a2a32", 8, 1);
+    if (v === 1) for (let x = 3; x < 19; x += 2) px(c.g, x, 22 + (x % 3), "#4d7a34", 1, 3);
+  }
+  px(c.g, 1, 25, "#3a2a1a", 20, 2);
+  outline(c, "#121218");
+  return { canvas: c.canvas, ax: 11, ay: 26 };
+}
+
+function boat(v: number): Sprite {
+  const c = makeCanvas(56, 40);
+  const hull = v ? ["#4a2a16", "#6a3c20", "#8a5030", "#a8663e"] : ["#5a2a2a", "#7a3a34", "#9a4a40", "#b8604e"];
+  for (let y = 24; y < 36; y++) {
+    const inset = Math.max(0, (y - 24) * 1.2);
+    for (let x = 4 + inset; x < 52 - inset; x++) px(c.g, x, y, dither(hull, 0.9 - (y - 24) / 14, x, y));
+  }
+  px(c.g, 4, 24, "#d8c8a0", 48, 2);
+  px(c.g, 27, 4, "#3a2410", 2, 20);
+  for (let y = 6; y < 22; y++) { const w = (y - 6) * 1.1; px(c.g, 29, y, y % 4 ? "#f1e8d2" : "#d8ccb0", w, 1); }
+  for (let x = 6; x < 50; x += 3) px(c.g, x, 37, "#bfe6ff", 2, 1);
+  outline(c, "#160c06");
+  return { canvas: c.canvas, ax: 28, ay: 36 };
+}
+
+function tower(): Sprite {
+  const W = 72;
+  const H = 150;
+  const c = makeCanvas(W, H);
+  const stone = ["#3e3a4a", "#55506a", "#6e688a", "#8882a4", "#a29cbe"];
+  for (let y = 40; y < H - 2; y++) {
+    const half = 20 + (y > H - 30 ? (y - (H - 30)) * 0.4 : 0);
+    for (let x = Math.floor(W / 2 - half); x < W / 2 + half; x++) {
+      const row = (y / 8) | 0;
+      const joint = y % 8 === 0 || ((x + (row % 2) * 6) % 12 === 0);
+      const t = (x - (W / 2 - half)) / (half * 2);
+      px(c.g, x, y, joint ? "#2a2636" : dither(stone, 0.9 - t * 0.8, x, y));
+    }
+  }
+  // Ventanas iluminadas.
+  for (const wy of [62, 96]) { px(c.g, W / 2 - 4, wy, "#1a1630", 8, 12); px(c.g, W / 2 - 3, wy + 1, "#ffd86a", 6, 10); px(c.g, W / 2, wy + 1, "#1a1630", 1, 10); }
+  // Puerta.
+  for (let y = H - 22; y < H - 2; y++) for (let x = W / 2 - 7; x < W / 2 + 7; x++) if (y > H - 16 || Math.hypot(x + 0.5 - W / 2, y - (H - 16)) < 7) px(c.g, x, y, "#140e08");
+  // Cúpula del observatorio y telescopio.
+  for (let y = 10; y < 42; y++) {
+    const half = Math.sqrt(Math.max(0, 26 * 26 - (42 - y) * (42 - y) * 0.95));
+    for (let x = Math.floor(W / 2 - half); x < W / 2 + half; x++) {
+      const t = (x - (W / 2 - half)) / Math.max(1, half * 2);
+      px(c.g, x, y, dither(["#1a2a5a", "#24408a", "#3a5ab8", "#5a7ad8", "#8aa4f0"], 0.95 - t * 0.8 + (y < 16 ? 0.2 : 0), x, y));
+    }
+  }
+  for (let i = 0; i < 9; i++) px(c.g, 16 + hash2(i, 2, 7) * 40, 18 + hash2(2, i, 7) * 20, "#fff4b0");
+  for (let k = 0; k < 16; k++) px(c.g, W / 2 + 6 + k, 22 - k * 0.6, "#c8a040", 2, 3);
+  px(c.g, W / 2 - 24, 40, "#c8a040", 48, 3);
+  outline(c, "#100e18");
+  return { canvas: c.canvas, ax: W / 2, ay: H - 2 };
+}
+
+function palisade(v: number): Sprite {
+  const c = makeCanvas(26, 40);
+  for (let k = 0; k < 4; k++) {
+    const x0 = 1 + k * 6;
+    const top = 6 + ((k + v) % 2) * 3;
+    for (let y = top; y < 38; y++) for (let x = x0; x < x0 + 5; x++) px(c.g, x, y, dither(["#3a2412", "#5a3a1e", "#7a5028", "#946434"], 0.9 - (x - x0) / 6, x, y));
+    px(c.g, x0 + 1, top - 3, "#7a5028", 3, 3); px(c.g, x0 + 2, top - 5, "#946434", 1, 2);
+  }
+  px(c.g, 0, 18, "#2a1a0c", 26, 3); px(c.g, 0, 30, "#2a1a0c", 26, 3);
+  outline(c, "#120a04");
+  return { canvas: c.canvas, ax: 13, ay: 38 };
+}
+
+function crystal(v: number): Sprite {
+  const c = makeCanvas(24, 30);
+  const pal = v === 0 ? ["#2a1050", "#5a2ab8", "#9a6cff", "#e0d0ff"] : v === 1 ? ["#0a3040", "#1a7aa8", "#4ac8f0", "#d0f6ff"] : ["#3a0a20", "#a01a50", "#ff4a8a", "#ffd0e0"];
+  const spike = (x0: number, h: number, w: number) => {
+    for (let y = 0; y < h; y++) {
+      const half = Math.max(0.5, w * (y / h));
+      for (let x = Math.floor(x0 - half); x <= Math.ceil(x0 + half); x++) px(c.g, x, 28 - h + y, x < x0 ? pal[2] : x > x0 ? pal[1] : pal[3]);
+    }
+  };
+  spike(12, 24, 4); spike(6, 14, 3); spike(18, 16, 3);
+  outline(c, pal[0]);
+  return { canvas: c.canvas, ax: 12, ay: 28 };
+}
+
+function lamp(): Sprite {
+  const c = makeCanvas(14, 44);
+  px(c.g, 6, 10, "#2a2a32", 2, 32); px(c.g, 4, 40, "#2a2a32", 6, 3);
+  px(c.g, 3, 2, "#2a2a32", 8, 2); px(c.g, 3, 10, "#2a2a32", 8, 2);
+  px(c.g, 4, 4, "#ffe08a", 6, 6); px(c.g, 5, 5, "#fff6c8", 2, 3);
+  outline(c, "#101014");
+  return { canvas: c.canvas, ax: 7, ay: 43 };
+}
+
+function orcTent(): Sprite {
+  const c = makeCanvas(68, 54);
+  for (let y = 6; y < 50; y++) {
+    const t = (y - 6) / 44;
+    const half = 3 + t * 31;
+    for (let x = Math.floor(34 - half); x <= Math.ceil(34 + half); x++) {
+      const side = (x - 34) / half;
+      const open = Math.abs(side) < 0.25 * t && y > 26;
+      const stripe = ((x + y) >> 3) % 2;
+      px(c.g, x, y, open ? "#140806" : dither(stripe ? ["#4a1a14", "#6a2a1e", "#8a3a28"] : ["#5a3a1a", "#7a5226", "#9a6a34"], 0.9 - (side + 1) * 0.4, x, y));
+    }
+  }
+  // Cráneo y huesos en la punta.
+  px(c.g, 32, 0, "#e8e0d0", 5, 5); px(c.g, 33, 2, "#140806", 1, 1); px(c.g, 35, 2, "#140806", 1, 1);
+  outline(c, "#140806");
+  return { canvas: c.canvas, ax: 34, ay: 50 };
+}
+
 export type ArtSet = {
   get: (kind: ObjectKind, v: number, frame?: number, state?: string) => Sprite | null;
   glow: (kind: ObjectKind, v: number) => Sprite | null;
@@ -810,7 +992,7 @@ export function buildArt(): ArtSet {
         case "arbol": return memo(`arbol:${v}:${frame % VARIANTS}`, () => tree(v, 100 + v * 7 + (frame % VARIANTS) * 31));
         case "palma": return memo(k(v % 2), () => palm(v % 2, 200 + v));
         case "arbusto": return memo(k(v % 3), () => bush(v % 3, 300 + v));
-        case "roca": return memo(k(v % 3), () => rock(v % 3, 400 + v));
+        case "roca": return memo(k(v % 4), () => rock(v % 4, 400 + v));
         case "pilar": return memo(k(v % 3), () => pillar(v % 3, 500 + v));
         case "estatua": return memo(k(v % 2), () => statue(v % 2));
         case "casa": {
@@ -839,6 +1021,15 @@ export function buildArt(): ArtSet {
         case "huesos": return memo(k(v % 2), () => bones(v % 2));
         case "hongos": return memo(k(v % 2), () => mushrooms(v % 2));
         case "portal": return memo(k(0), portal);
+        case "cactus": return memo(k(v % 3), () => cactus(v % 3, 900 + v));
+        case "frailejon": return memo(k(v % 3), () => frailejon(v % 3, 950 + v));
+        case "tumba": return memo(k(v % 3), () => tomb(v % 3));
+        case "barco": return memo(k(v % 2), () => boat(v % 2));
+        case "torre": return memo(k(0), tower);
+        case "empalizada": return memo(k(v % 2), () => palisade(v % 2));
+        case "cristal": return memo(k(v % 3), () => crystal(v % 3));
+        case "farol": return memo(k(0), lamp);
+        case "carpa-orco": return memo(k(0), orcTent);
         default: return null;
       }
     },

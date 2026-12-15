@@ -93,6 +93,17 @@ const ART = {
     ],
     colors: { X: "#4a2a04", Y: "#ffd34a", W: "#fff4b0", O: "#d48a12" },
   },
+  goldbar: {
+    rows: [
+      "...XXXXX...",
+      "..XWYYYOX..",
+      ".XXXXXXXXX.",
+      "XWYYYXWYYOX",
+      "XYYYOXYYYOX",
+      "XXXXXXXXXXX",
+    ],
+    colors: { X: "#4a2a04", Y: "#ffd34a", W: "#fff4b0", O: "#d48a12" },
+  },
   peakcoin: {
     rows: [
       "..XXXXX..",

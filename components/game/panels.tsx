@@ -1,7 +1,8 @@
 "use client";
 
 import { Fragment, useEffect, useRef, useState, type ReactNode } from "react";
-import { Hearts, LevelEmblem, PixelIcon, type IconName } from "@/components/game/icons";
+import { LevelEmblem, PixelIcon, type IconName } from "@/components/game/icons";
+import { MenuScene } from "@/components/game/MenuScene";
 import styles from "@/components/game/juego.module.css";
 import { drawActor, type ActorSprites } from "@/lib/game/sprites";
 import { AMULETS, DESTELLO_STREAK } from "@/lib/game/logic.mjs";
@@ -177,7 +178,8 @@ export function FlashcardPanel({ titulo, modo, cards, temas, box, masteredBox, o
     if (modo === "repaso" && key === "2") next(true);
   });
 
-  const level = box(card.id);
+  void box;
+  void masteredBox;
   return (
     <div className={styles.flash}>
       <div className={styles.flashHead}>
@@ -190,11 +192,10 @@ export function FlashcardPanel({ titulo, modo, cards, temas, box, masteredBox, o
         <span className={styles.cardFace} data-side="front">
           <span className={styles.cardCorner} data-c="tl" /><span className={styles.cardCorner} data-c="tr" />
           <span className={styles.cardCorner} data-c="bl" /><span className={styles.cardCorner} data-c="br" />
-          <span className={styles.cardTema}><PixelIcon name="book" size={12} /> {temas[card.tema] ?? card.tema}</span>
-          <span className={styles.cardTerm}><span className={styles.cardInitial}>{card.frente.slice(0, 1)}</span>{card.frente.slice(1)}</span>
-          <span className={styles.cardHint}>{modo === "repaso" ? "¿Qué recuerdas de esto? Piénsalo y voltea." : "Toca para voltear"}</span>
-          <span className={styles.gems} aria-label={`Nivel de la esquirla: ${level} de 5`}>
-            {[1, 2, 3, 4, 5].map((n) => <span key={n} data-on={n <= level} data-gold={level >= masteredBox} />)}
+          <span className={styles.cardTemaBand}><PixelIcon name="book" size={14} /> {temas[card.tema] ?? card.tema}</span>
+          <span className={styles.cardTermBand}>
+            <span className={styles.cardTerm}>{card.frente}</span>
+            <span className={styles.cardHint}>{modo === "repaso" ? "¿Qué recuerdas de esto? Piénsalo y voltea." : "Toca para voltear"}</span>
           </span>
         </span>
         <span className={styles.cardFace} data-side="back">
@@ -358,7 +359,7 @@ export function ChestPanel({ titulo, offer, onPick }: { titulo: string; offer: L
     const n = Number(key);
     if (n >= 1 && n <= offer.length) choose(offer[n - 1].id);
   });
-  const Icon: Record<Loot["icon"], IconName> = { amuleto: "amulet", pocion: "potion", pluma: "feather", oro: "coin" };
+  const Icon: Record<Loot["icon"], IconName> = { amuleto: "amulet", pocion: "potion", pluma: "feather", oro: "goldbar" };
   return (
     <div className={styles.chest}>
       <h2 className={styles.panelTitle}>{titulo}</h2>
@@ -397,7 +398,7 @@ export function ShopPanel({ oro, items, onBuy, onClose }: {
     <div className={styles.shop}>
       <div className={styles.shopHead}>
         <h2 className={styles.panelTitle}>Tienda de Doña Rosa</h2>
-        <span className={styles.gold}><PixelIcon name="coin" size={18} /> {oro} oro</span>
+        <span className={styles.gold}><PixelIcon name="goldbar" size={16} /> {oro} oro</span>
       </div>
       <div className={styles.chestGrid}>
         {items.map((item, i) => {
@@ -459,7 +460,6 @@ export function BattleHud({ hud, onPotion, canDrink, portrait, level }: { hud: H
           <span className={styles.hudPortrait}><Portrait load={() => portrait("heroe")} label="Tú" flip /><span className={styles.hudLv}>{level}</span></span>
           <div className={styles.whudBars}>
           <span className={styles.hudName}>Tú</span>
-          <Hearts hp={hud.hp} max={hud.max} size={20} />
           <div className={styles.pbar} data-tone="hp" role="meter" aria-valuemin={0} aria-valuemax={hud.max} aria-valuenow={hud.hp} aria-label="Tu vida">
             <PixelIcon name="heart" size={20} className={styles.pbarCap} />
             <span className={styles.pbarTrack}><span style={{ width: `${(hud.hp / hud.max) * 100}%` }} /></span>
@@ -519,7 +519,6 @@ export function WorldHud({ stats, quest, clock, night, zone, onPotion, onMap, on
         <div className={styles.hpCard}>
           <span className={styles.hudPortrait}><Portrait load={() => portrait("heroe")} label="Tú" flip /><span className={styles.hudLv}>{stats.level}</span></span>
           <div className={styles.whudBars}>
-            <Hearts hp={stats.hp} max={stats.max} size={18} />
             <div className={styles.pbar} data-tone="hp" role="meter" aria-valuemin={0} aria-valuemax={stats.max} aria-valuenow={stats.hp} aria-label="Vida">
               <PixelIcon name="heart" size={18} className={styles.pbarCap} />
               <span className={styles.pbarTrack}><span style={{ width: `${(stats.hp / stats.max) * 100}%` }} /></span>
@@ -537,7 +536,7 @@ export function WorldHud({ stats, quest, clock, night, zone, onPotion, onMap, on
             <PixelIcon name="potion" size={22} /><b>{stats.pocion}</b><kbd>Q</kbd>
           </button>
           <span className={styles.slot} title="Plumas de búho"><PixelIcon name="feather" size={20} /><b>{stats.pluma}</b></span>
-          <span className={styles.slot} title="Oro del juego"><PixelIcon name="coin" size={20} /><b>{stats.oro}</b></span>
+          <span className={styles.slot} title="Oro del juego (para la tienda)"><PixelIcon name="goldbar" size={16} /><b>{stats.oro}</b></span>
           {stats.monedas !== null && <span className={styles.slot} data-tone="coin" title="PeakCoins (tu saldo real)"><PixelIcon name="peakcoin" size={20} /><b>{stats.monedas}</b></span>}
           {stats.amuletos.map((id) => (
             <span key={id} className={styles.slot} title={`${AMULETS[id as keyof typeof AMULETS]?.nombre}: ${AMULETS[id as keyof typeof AMULETS]?.texto}`}><PixelIcon name="amulet" size={20} /></span>
@@ -566,7 +565,7 @@ export function WorldHud({ stats, quest, clock, night, zone, onPotion, onMap, on
   );
 }
 
-const TOAST_ICON: Partial<Record<Toast["tone"], IconName>> = { xp: "star", oro: "coin", coin: "peakcoin", quest: "crown", level: "star", warn: "skull" };
+const TOAST_ICON: Partial<Record<Toast["tone"], IconName>> = { xp: "star", oro: "goldbar", coin: "peakcoin", quest: "crown", level: "star", warn: "skull" };
 
 export function Toasts({ toasts }: { toasts: Toast[] }) {
   return (
@@ -593,63 +592,74 @@ export function ZoneBanner({ zone }: { zone: { nombre: string; nivel: string; ke
 
 export type PauseSummary = { level: number; aciertos: number; fallos: number; victorias: number; doradas: number; total: number; monedas: number; oro: number };
 
-export function PauseMenu({ sonido, calma, summary, onResume, onMap, onSound, onCalm, onUnstuck, onReset }: {
-  sonido: boolean; calma: boolean; summary: PauseSummary; onResume: () => void; onMap: () => void; onSound: () => void; onCalm: () => void; onUnstuck: () => void; onReset: () => void;
+function Plank({ children, onClick, tone, autoFocus }: { children: React.ReactNode; onClick: () => void; tone?: "red" | "green"; autoFocus?: boolean }) {
+  return <button type="button" className={styles.plank} data-tone={tone} onClick={onClick} autoFocus={autoFocus}>{children}</button>;
+}
+
+export function PauseMenu({ sonido, calma, summary, sprites, onResume, onMap, onSound, onCalm, onUnstuck, onReset }: {
+  sonido: boolean; calma: boolean; summary: PauseSummary; sprites: (id: string) => Promise<ActorSprites | null>;
+  onResume: () => void; onMap: () => void; onSound: () => void; onCalm: () => void; onUnstuck: () => void; onReset: () => void;
 }) {
-  const [confirm, setConfirm] = useState(false);
-  const [tab, setTab] = useState<"menu" | "controles">("menu");
-  useKeys((key) => { if (key === "Escape") onResume(); });
+  const [view, setView] = useState<"main" | "opciones" | "aventura" | "borrar">("main");
+  useKeys((key) => { if (key === "Escape") { if (view === "main") onResume(); else setView("main"); } });
   const precision = summary.aciertos + summary.fallos ? Math.round((summary.aciertos / (summary.aciertos + summary.fallos)) * 100) : 0;
   return (
-    <div className={styles.pause} role="dialog" aria-label="Pausa">
-      <div className={styles.pauseCard}>
-        <h2 className={styles.pauseTitle}>Pausa</h2>
-        <div className={styles.pauseGrid}>
-          <div className={styles.pauseCol}>
-            <button type="button" className={styles.pbtn} data-color="green" data-size="l" onClick={onResume} autoFocus>▶ Continuar</button>
-            <button type="button" className={styles.pbtn} data-color="blue" data-size="l" onClick={onMap}><PixelIcon name="map" size={16} /> Mapa</button>
-            <button type="button" className={styles.pbtn} data-color="gold" data-size="l" onClick={onSound} aria-pressed={sonido}>{sonido ? "🔊 Sonido: sí" : "🔇 Sonido: no"}</button>
-            <button type="button" className={styles.pbtn} data-color="purple" data-size="l" onClick={onCalm} aria-pressed={calma}>{calma ? "Modo calma: sin tiempo" : "Con tiempo y críticos"}</button>
-            <button type="button" className={styles.pbtn} data-color="gray" data-size="l" onClick={() => setTab(tab === "menu" ? "controles" : "menu")}>{tab === "menu" ? "Controles" : "Resumen"}</button>
-            <button type="button" className={styles.pbtn} data-color="gray" data-size="l" onClick={onUnstuck}>Volver a la última fogata</button>
-            {!confirm ? (
-              <button type="button" className={styles.pbtn} data-color="red" data-size="l" onClick={() => setConfirm(true)}>Borrar partida del mundo</button>
-            ) : (
-              <button type="button" className={styles.pbtn} data-color="red" data-size="l" onClick={onReset}>¿Seguro? Sí, borrar (tus esquirlas se quedan)</button>
-            )}
-          </div>
-          <div className={styles.pausePanel}>
-            {tab === "menu" ? (
-              <>
-                <div className={styles.pauseHero}>
-                  <LevelEmblem level={summary.level} size={80} />
-                  <div>
-                    <p className={styles.pauseKicker}>Tu aventura</p>
-                    <p className={styles.pauseBig}>{summary.doradas}<small> / {summary.total} esquirlas doradas</small></p>
-                  </div>
-                </div>
-                <dl className={styles.pauseStats}>
-                  <div><dt><PixelIcon name="star" size={14} /> Aciertos</dt><dd>{summary.aciertos}</dd></div>
-                  <div><dt><PixelIcon name="gem" size={14} /> Precisión</dt><dd>{precision} %</dd></div>
-                  <div><dt><PixelIcon name="skull" size={14} /> Criaturas liberadas</dt><dd>{summary.victorias}</dd></div>
-                  <div><dt><PixelIcon name="coin" size={14} /> Oro</dt><dd>{summary.oro}</dd></div>
-                  <div><dt><PixelIcon name="peakcoin" size={14} /> PeakCoins ganadas</dt><dd>{summary.monedas}</dd></div>
-                </dl>
-              </>
-            ) : (
-              <dl className={styles.controls}>
+    <div className={styles.menuWrap} role="dialog" aria-label="Pausa">
+      <MenuScene sprites={sprites} />
+      <div className={styles.menuCol}>
+        <div className={styles.menuSign}>{view === "main" ? "Pausa" : view === "opciones" ? "Opciones" : view === "aventura" ? "Tu aventura" : "¿Borrar?"}</div>
+        {view === "main" && (
+          <>
+            <Plank onClick={onResume} autoFocus tone="green">Continuar</Plank>
+            <Plank onClick={onMap}>Mapa</Plank>
+            <Plank onClick={() => setView("aventura")}>Mi aventura</Plank>
+            <Plank onClick={() => setView("opciones")}>Opciones</Plank>
+            <Plank onClick={onUnstuck}>Ir a la fogata</Plank>
+            <Plank onClick={() => setView("borrar")} tone="red">Borrar partida</Plank>
+          </>
+        )}
+        {view === "opciones" && (
+          <>
+            <Plank onClick={onSound}>Sonido: {sonido ? "Sí" : "No"}</Plank>
+            <Plank onClick={onCalm}>{calma ? "Modo calma" : "Con tiempo"}</Plank>
+            <div className={styles.board}>
+              <dl className={styles.boardList}>
                 <div><dt>WASD / flechas</dt><dd>Moverse</dd></div>
                 <div><dt>Shift</dt><dd>Correr</dd></div>
-                <div><dt>E / Espacio</dt><dd>Hablar, entrar, abrir</dd></div>
-                <div><dt>Q</dt><dd>Beber poción</dd></div>
+                <div><dt>E / Espacio</dt><dd>Hablar, entrar</dd></div>
+                <div><dt>Q</dt><dd>Poción</dd></div>
                 <div><dt>M</dt><dd>Mapa</dd></div>
-                <div><dt>1 – 4</dt><dd>Responder</dd></div>
-                <div><dt>H</dt><dd>Pluma de búho</dd></div>
-                <div><dt>Esc</dt><dd>Pausa</dd></div>
+                <div><dt>1–4 · H</dt><dd>Responder · Pluma</dd></div>
               </dl>
-            )}
-          </div>
-        </div>
+            </div>
+            <Plank onClick={() => setView("main")}>Atrás</Plank>
+          </>
+        )}
+        {view === "aventura" && (
+          <>
+            <div className={styles.board}>
+              <div className={styles.boardHero}>
+                <LevelEmblem level={summary.level} size={64} />
+                <p><b>{summary.doradas}</b> de {summary.total} esquirlas doradas</p>
+              </div>
+              <dl className={styles.boardList}>
+                <div><dt><PixelIcon name="star" size={12} /> Aciertos</dt><dd>{summary.aciertos}</dd></div>
+                <div><dt><PixelIcon name="gem" size={12} /> Precisión</dt><dd>{precision} %</dd></div>
+                <div><dt><PixelIcon name="skull" size={12} /> Criaturas liberadas</dt><dd>{summary.victorias}</dd></div>
+                <div><dt><PixelIcon name="goldbar" size={10} /> Oro</dt><dd>{summary.oro}</dd></div>
+                <div><dt><PixelIcon name="peakcoin" size={12} /> PeakCoins ganadas</dt><dd>{summary.monedas}</dd></div>
+              </dl>
+            </div>
+            <Plank onClick={() => setView("main")}>Atrás</Plank>
+          </>
+        )}
+        {view === "borrar" && (
+          <>
+            <div className={styles.board}><p className={styles.boardText}>Se borra tu partida del mundo (nivel, misiones, oro). Tus esquirlas y PeakCoins se quedan.</p></div>
+            <Plank onClick={onReset} tone="red">Sí, borrar</Plank>
+            <Plank onClick={() => setView("main")}>No, volver</Plank>
+          </>
+        )}
       </div>
     </div>
   );

@@ -5,7 +5,6 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { Check, ChevronLeft, ChevronRight, Lock, Sparkles, Star } from "lucide-react";
 import AvatarCanvas from "@/components/avatar/AvatarCanvas";
-import ItemThumbnail from "@/components/avatar/ItemThumbnail";
 import styles from "@/components/battle-pass/battle-pass.module.css";
 import { sanitizeAvatarConfig, type AvatarConfig, type EquippedPiece, type LpcCatalog } from "@/lib/avatar/lpc-catalog";
 import { loadCatalog } from "@/lib/avatar/lpc-renderer";
@@ -92,16 +91,11 @@ function TileArt({ catalog, reward, base }: { catalog: LpcCatalog | null; reward
   if (reward.piece && catalog.items[reward.piece.id]) {
     const item = catalog.items[reward.piece.id];
     const bodyType = item.b.includes(base.bodyType) ? base.bodyType : item.b.includes("male") ? "male" : item.b[0];
+    // Se ve puesto, como en gamecode: el personaje con la pieza encima llena el recuadro.
     return (
-      <>
-        <span className={styles.tileArt}>
-          <ItemThumbnail catalog={catalog} config={{ ...base, bodyType }} itemId={reward.piece.id} variant={reward.piece.variant} colors={reward.piece.colors} size={72} />
-        </span>
-        {/* Así se ve puesto: el mismo personaje con la pieza encima. */}
-        <span className={styles.tileWorn}>
-          <AvatarCanvas catalog={catalog} config={stageConfig(catalog, reward, base)} animation="idle" direction={2} scale={1} paused label={`${reward.name}, puesto`} />
-        </span>
-      </>
+      <span className={styles.tileWorn}>
+        <AvatarCanvas catalog={catalog} config={stageConfig(catalog, { ...reward, piece: { ...reward.piece, id: reward.piece.id } }, { ...base, bodyType })} animation="idle" direction={2} scale={1} paused label={`${reward.name}, puesto`} />
+      </span>
     );
   }
   const config = reward.preview ? sanitizeAvatarConfig(catalog, reward.preview) : null;

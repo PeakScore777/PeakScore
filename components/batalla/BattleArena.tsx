@@ -163,22 +163,40 @@ export default function BattleArena() {
   }, [selectedBossId]);
 
   useEffect(() => {
-    // Mantiene en caché el sprite actual y prepara los vecinos inmediatos.
-    // Así, al cambiar de guardián, la imagen suele estar lista sin descargar
-    // los 13 sprites de combate desde el primer render.
-    const neighborIndexes = [
-      activeIndex,
-      (activeIndex - 1 + BOSSES.length) % BOSSES.length,
-      (activeIndex + 1) % BOSSES.length,
-    ];
+    let cancelled = false;
 
-    neighborIndexes.forEach((index) => {
-      const preload = new window.Image();
-      preload.decoding = "async";
-      preload.src = BOSSES[index].fightImage;
-      void preload.decode().catch(() => undefined);
-    });
-  }, [activeIndex]);
+    // Registra la caché persistente: los sprites permanecen disponibles
+    // entre visitas y recargas, incluso después de cerrar la pestaña.
+    if ("serviceWorker" in navigator) {
+      void navigator.serviceWorker.register("/battle-assets-sw.js", { scope: "/" })
+        .catch((error: unknown) => {
+          console.warn("No se pudo registrar la caché de imágenes de combate.", error);
+        });
+    }
+
+    // Decodifica todos los sprites en segundo plano con concurrencia limitada.
+    // Esto evita ráfagas de 13 descargas simultáneas y prepara cualquier selección.
+    const queue = BOSSES.map((boss) => boss.fightImage);
+    const worker = async () => {
+      while (queue.length && !cancelled) {
+        const src = queue.shift();
+        if (!src) continue;
+        const preload = new window.Image();
+        preload.decoding = "async";
+        preload.src = src;
+        try {
+          await preload.decode();
+        } catch {
+          // Si falla una descarga, el navegador/Service Worker podrá reintentarlo.
+        }
+      }
+    };
+
+    void Promise.all([worker(), worker(), worker()]);
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   useEffect(() => {
     return () => {

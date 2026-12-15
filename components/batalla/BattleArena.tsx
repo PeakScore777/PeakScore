@@ -30,17 +30,7 @@ const BOSSES: Boss[] = [
 
 export default function BattleArena() {
   return (
-    <main className="relative isolate min-h-screen overflow-hidden bg-[#0d1019] px-4 pb-20 pt-10 text-white sm:px-6 lg:px-8">
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-0 -z-20 bg-cover bg-center opacity-35"
-        style={{ backgroundImage: "url('/images/backgrounds/simulacros-fondo.webp')" }}
-      />
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-0 -z-10 bg-gradient-to-b from-[#0b0e17]/90 via-[#0b0e17]/85 to-[#080b12]"
-      />
-
+    <main className="relative isolate min-h-screen overflow-hidden bg-white px-4 pb-20 pt-10 text-slate-900 transition-colors duration-300 dark:bg-black dark:text-white sm:px-6 lg:px-8">
       <div className="relative mx-auto max-w-[1120px]">
         <header className="mx-auto mb-12 max-w-2xl text-center">
           <div className="mx-auto mb-5 flex h-14 w-14 items-center justify-center rounded-full border border-[#b8793d]/30 bg-[#b8793d]/10 text-[#f2a04d] shadow-[0_0_35px_rgba(210,111,48,0.15)]">
@@ -53,16 +43,16 @@ export default function BattleArena() {
             PEAKSCORE / PRÁCTICA
           </p>
           <h1
-            className="mt-4 text-3xl font-black tracking-tight text-white sm:text-4xl lg:text-[42px]"
+            className="mt-4 text-3xl font-black tracking-tight text-slate-900 dark:text-white sm:text-4xl lg:text-[42px]"
             style={{ fontFamily: "var(--font-name-epic-rpg)" }}
           >
             Arena de Desafíos
           </h1>
           <div className="mx-auto mt-3 h-[2px] w-10 bg-gradient-to-r from-transparent via-[#d58b4e] to-transparent" />
-          <p className="mx-auto mt-5 max-w-xl text-sm leading-6 text-slate-300 sm:text-[15px]">
+          <p className="mx-auto mt-5 max-w-xl text-sm leading-6 text-slate-600 dark:text-slate-300 sm:text-[15px]">
             Elige un guardián y prepárate para su simulacro. Cada victoria desbloqueará recompensas y te acercará a dominar el examen.
           </p>
-          <p className="mt-2 text-xs leading-5 text-slate-400">
+          <p className="mt-2 text-xs leading-5 text-slate-500 dark:text-slate-400">
             Los desafíos se están preparando. Pronto podrás entrar a cada boss y enfrentarte a su prueba.
           </p>
         </header>
@@ -74,7 +64,7 @@ export default function BattleArena() {
           >
             LOS GUARDIANES
           </p>
-          <h2 className="mt-2 text-lg font-bold text-white sm:text-xl">
+          <h2 className="mt-2 text-lg font-bold text-slate-900 dark:text-white sm:text-xl">
             Selecciona tu próximo desafío
           </h2>
         </div>
@@ -146,7 +136,7 @@ export default function BattleArena() {
           ))}
         </section>
 
-        <p className="mt-9 text-center text-[11px] leading-5 text-slate-500">
+        <p className="mt-9 text-center text-[11px] leading-5 text-slate-500 dark:text-slate-500">
           Cada guardián tendrá su propio simulacro, sus recompensas y una voz de desafío. La conexión de esos elementos se activará en la siguiente etapa.
         </p>
       </div>

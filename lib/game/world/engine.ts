@@ -941,9 +941,9 @@ export class World {
         const y = SY(a.y);
         if (a.kind === "enemy") {
           g.fillStyle = "#120a10";
-          g.fillRect(Math.round(x) - 4, Math.round(y) - 4, 8, 8);
-          g.fillStyle = a.elite ? "#ff5c8a" : a.niebla ?? "#b06cff";
           g.fillRect(Math.round(x) - 3, Math.round(y) - 3, 6, 6);
+          g.fillStyle = a.elite ? "#ff5c8a" : a.niebla ?? "#b06cff";
+          g.fillRect(Math.round(x) - 2, Math.round(y) - 2, 4, 4);
         } else {
           g.fillStyle = "#120a10";
           g.beginPath(); g.arc(x, y, 5, 0, Math.PI * 2); g.fill();
@@ -953,29 +953,29 @@ export class World {
       }
       const pin = (x: number, y: number, fill: string, glyph: string) => {
         g.fillStyle = "#120a10";
-        g.beginPath(); g.arc(x, y, 11, 0, Math.PI * 2); g.fill();
-        g.fillStyle = fill;
         g.beginPath(); g.arc(x, y, 9, 0, Math.PI * 2); g.fill();
+        g.fillStyle = fill;
+        g.beginPath(); g.arc(x, y, 7, 0, Math.PI * 2); g.fill();
         g.fillStyle = "#120a10";
-        g.font = `11px ${this.font}`;
+        g.font = `9px ${this.font}`;
         g.fillText(glyph, x, y + 1);
       };
       for (const p of this.map.pois) {
         const x = SX(p.x);
         const y = SY(p.y - 20);
-        if (p.kind === "casa") pin(x, y, "#e8c55a", "⌂");
+        if (p.kind === "casa") { if (scale > 0.3) pin(x, y, "#e8c55a", "⌂"); }
         else if (p.kind === "templo") pin(x, y, "#f2c14e", "▲");
         else if (p.kind === "cueva") pin(x, y, "#a89c90", "☠");
         else if (p.kind === "fogata") pin(x, y, "#ff9a3a", "♨");
         else if (p.kind === "cofre" && !this.opened.has(p.id)) pin(x, y, "#c88a4a", "▣");
         else if (p.kind === "portal") pin(x, y, "#7ad7ff", "◎");
       }
-      g.font = `${Math.max(12, Math.min(18, scale * 50))}px ${this.font}`;
+      g.font = `${Math.max(11, Math.min(15, scale * 40))}px ${this.font}`;
       for (const z of this.map.zones) {
         if (z.id === "rio") continue;
         const x = SX(z.x);
-        const y = SY(z.y) + (z.id === "aldea" ? 46 * scale * 4 : 0);
-        g.lineWidth = 5;
+        const y = SY(z.y) + (z.id === "aldea" ? 120 * scale : z.id === "pradera" ? -60 * scale : 0);
+        g.lineWidth = 4;
         g.strokeStyle = "#120a10";
         g.strokeText(z.nombre, x, y);
         g.fillStyle = "#fff3cf";

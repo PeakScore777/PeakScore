@@ -412,14 +412,19 @@ export function buildWorld(seed = 7719): WorldMap {
   // ------------------------------------------------------------- Vida
 
   const spawns: SpawnZone[] = [
-    { id: "pradera", species: ["olvidadizo"], levels: [1, 2], x: t2p(42), y: t2p(43), r: 7 * TILE, count: 5 },
+    { id: "pradera", species: ["olvidadizo"], levels: [1, 2], x: t2p(42), y: t2p(43), r: 7 * TILE, count: 6 },
     { id: "pradera-oeste", species: ["olvidadizo"], levels: [1, 2], x: t2p(30), y: t2p(44), r: 5 * TILE, count: 3 },
     { id: "ruinas", species: ["calavera", "olvidadizo"], levels: [2, 3], x: t2p(RUINS.x + 1), y: t2p(RUINS.y - 6), r: 6 * TILE, count: 4 },
     { id: "ruinas-sur", species: ["calavera"], levels: [2, 3], x: t2p(18), y: t2p(60), r: 4 * TILE, count: 2 },
-    { id: "bosque", species: ["lobo", "olvidadizo"], levels: [3, 4], x: t2p(86), y: t2p(50), r: 7 * TILE, count: 5 },
+    { id: "bosque", species: ["lobo", "olvidadizo"], levels: [3, 4], x: t2p(86), y: t2p(50), r: 7 * TILE, count: 7 },
     { id: "bosque-sur", species: ["lobo"], levels: [4, 5], x: t2p(90), y: t2p(60), r: 5 * TILE, count: 3 },
     { id: "cueva-afuera", species: ["calavera"], levels: [3, 4], x: t2p(CAVE.x - 3), y: t2p(CAVE.y + 6), r: 3 * TILE, count: 2 },
-    { id: "templo", species: ["lobo-alfa", "lobo"], levels: [5, 6], x: t2p(TEMPLE.x), y: t2p(TEMPLE.y + 10), r: 5 * TILE, count: 3, elite: true },
+    { id: "templo", species: ["lobo-alfa", "lobo"], levels: [5, 6], x: t2p(TEMPLE.x), y: t2p(TEMPLE.y + 10), r: 5 * TILE, count: 4, elite: true },
+    { id: "pradera-norte", species: ["olvidadizo", "calavera"], levels: [2, 3], x: t2p(48), y: t2p(36), r: 5 * TILE, count: 4 },
+    { id: "laguna-oeste", species: ["olvidadizo"], levels: [1, 2], x: t2p(20), y: t2p(28), r: 4 * TILE, count: 3 },
+    { id: "campos", species: ["olvidadizo", "lobo"], levels: [2, 3], x: t2p(30), y: t2p(73), r: 4 * TILE, count: 3 },
+    { id: "rio-este", species: ["lobo", "calavera"], levels: [3, 5], x: t2p(80), y: t2p(68), r: 5 * TILE, count: 4 },
+    { id: "templo-oeste", species: ["lobo", "calavera"], levels: [4, 6], x: t2p(72), y: t2p(16), r: 5 * TILE, count: 4 },
   ];
 
   const npcs: NpcSpawn[] = [
@@ -431,6 +436,7 @@ export function buildWorld(seed = 7719): WorldMap {
     { id: "tomas", x: t2p(RUINS.x + 3.6), y: t2p(RUINS.y + 4.4), wander: 40, night: "fogata" },
     { id: "efrain", x: t2p(CAVE.x - 4), y: t2p(CAVE.y + 4), wander: 40, night: "quieto" },
     { id: "guardiana", x: t2p(75), y: t2p(45.4), wander: 24, night: "quieto" },
+    { id: "bruja", x: t2p(24), y: t2p(36), wander: 40, night: "quieto" },
     { id: "luz", x: t2p(RUINS.x - 1), y: t2p(RUINS.y + 1.6), wander: 50, night: "quieto" },
   ];
 

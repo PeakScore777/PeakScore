@@ -26,7 +26,7 @@ export function WorldMap({ world, mini, onClose }: { world: World; mini: HTMLCan
   const limits = () => {
     const c = canvasRef.current;
     if (!c) return { min: 0.1, max: 2 };
-    return { min: Math.min(c.width / mapW, c.height / mapH) * 0.95, max: 2.2 };
+    return { min: Math.max(c.width / mapW, c.height / mapH), max: 2.2 };
   };
 
   const setScale = (next: number, anchor?: { x: number; y: number }) => {
@@ -51,9 +51,9 @@ export function WorldMap({ world, mini, onClose }: { world: World; mini: HTMLCan
     const c = canvasRef.current;
     if (!c) return;
     const fit = () => {
-      const box = c.getBoundingClientRect();
-      c.width = Math.max(320, Math.round(box.width));
-      c.height = Math.max(240, Math.round(box.height));
+      // Tamaño de diseño (sin la animación de entrada, que escala el panel).
+      c.width = Math.max(320, Math.round(c.clientWidth));
+      c.height = Math.max(240, Math.round(c.clientHeight));
       const { min } = limits();
       if (!view.current.scale) { view.current.follow = false; view.current.cx = mapW / 2; view.current.cy = mapH / 2; setScale(min); }
       else setScale(view.current.scale);

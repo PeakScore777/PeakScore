@@ -5,7 +5,7 @@
  */
 import { SAGE } from "@/components/avatar/SageWizard";
 
-export type NpcId = "sabio" | "cacique" | "rosa" | "yuma" | "chia" | "iraca" | "tomas" | "efrain" | "guardiana" | "luz";
+export type NpcId = "sabio" | "cacique" | "rosa" | "yuma" | "chia" | "iraca" | "tomas" | "efrain" | "guardiana" | "luz" | "bruja";
 
 export type Topic = { id: string; pregunta: string; lineas: string[] };
 
@@ -22,7 +22,7 @@ export type NpcDef = {
   temas: Topic[];
 };
 
-export const NPCS: Record<NpcId, NpcDef> = {
+const BASE: Record<Exclude<NpcId, "bruja">, NpcDef> = {
   sabio: {
     nombre: "El Sabio",
     titulo: "Guardián de la Ciudad del Saber",
@@ -89,7 +89,7 @@ export const NPCS: Record<NpcId, NpcDef> = {
     nombre: "Doña Rosa",
     titulo: "Curandera y comerciante",
     color: "#ff7aa8",
-    shopId: "char:hechicera",
+    shopId: "char:pirata",
     ambiente: ["¡Pociones frescas, mijo!", "Plumas de búho, para cuando dudes."],
     saludo: ["¡Ay, qué bueno verte entero! ¿Vas a llevar algo?"],
     temas: [
@@ -236,6 +236,37 @@ export const NPCS: Record<NpcId, NpcDef> = {
     ],
   },
 };
+
+// La bruja solo habla inglés (y un poquito de español cuando te ve perdido).
+const BRUJA: NpcDef = {
+  nombre: "Lady Moira",
+  titulo: "The English Witch",
+  color: "#c06cff",
+  shopId: "char:hechicera",
+  ambiente: ["Double, double, toil and trouble…", "Do you speak English, little one?", "My potions need the right words!"],
+  saludo: ["Well, well… a visitor! I only speak English here. Are you brave enough?"],
+  temas: [
+    {
+      id: "who",
+      pregunta: "Who are you?",
+      lineas: [
+        "I am **Lady Moira**, the English Witch. I came from very far away… on my broom, of course.",
+        "(Es la bruja del inglés: vino de muy lejos en su escoba.)",
+      ],
+    },
+    {
+      id: "tips",
+      pregunta: "Any tips for the English test?",
+      lineas: [
+        "Listen carefully, my dear. First: **read the whole sentence** before you choose a word.",
+        "Second: look at the time words. **Yesterday** means past, **now** means continuous, **every day** means simple present.",
+        "(Lee toda la frase y fíjate en las palabras de tiempo: te dicen qué tiempo verbal va.)",
+      ],
+    },
+  ],
+};
+
+export const NPCS: Record<NpcId, NpcDef> = { ...BASE, bruja: BRUJA };
 
 export const SHOP = {
   pocion: { nombre: "Poción de vida", precio: 15, texto: "Cura 35 de vida. Se usa en combate o caminando." },

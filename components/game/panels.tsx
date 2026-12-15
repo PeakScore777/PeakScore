@@ -59,7 +59,7 @@ export function Portrait({ load, label, flip = false }: { load: () => Promise<Ac
       ctx.clearRect(0, 0, canvas.width, canvas.height);
       ctx.imageSmoothingEnabled = false;
       // Cuadro de 64 px a escala 5: se ve la cabeza y los hombros.
-      drawActor(ctx, sprites, "idle", 0, 2, -80, -34, 5);
+      drawActor(ctx, sprites, "idle", 0, 2, -48, -14, 4);
     }).catch(() => undefined);
     return () => { alive = false; };
   }, []);
@@ -202,7 +202,6 @@ export function FlashcardPanel({ titulo, modo, cards, temas, box, masteredBox, o
           <span className={styles.cardCorner} data-c="bl" /><span className={styles.cardCorner} data-c="br" />
           <span className={styles.cardSmall}><PixelIcon name="quill" size={14} /> {card.frente}</span>
           <span className={styles.cardBack}>{card.reverso}</span>
-          <span className={styles.cardSeal} aria-hidden="true">Saber</span>
         </span>
       </button>
       <div className={styles.flashActions}>
@@ -258,6 +257,7 @@ export function QuestionPanel({ view, paused, timerMs, temas, speaker, portrait,
   const canContinue = espera === "continue";
   const locked = !canPick;
   const tipo = TIPO[card.tipo];
+  void temas;
   const canHint = canPick && view.plumas > 0 && descartadas.length === 0;
   const [taunt] = useState(() => Math.floor(Math.random() * 4));
 
@@ -281,8 +281,6 @@ export function QuestionPanel({ view, paused, timerMs, temas, speaker, portrait,
       <div className={styles.dlgBox} data-tipo={card.tipo}>
         <span className={styles.dlgName}><span>{speaker.nombre}</span><small>{view.enemigo}</small></span>
         <div className={styles.questionHead}>
-          <span className={styles.tipo} data-tone={tipo.tone}>{tipo.label}</span>
-          <span className={styles.chip}>{temas[card.tema] ?? card.tema}</span>
           {view.combo >= 2 && <span className={styles.combo}><PixelIcon name="bolt" size={12} /> Combo ×{view.combo}</span>}
           {!calma && (
             <span className={styles.fuse} data-paused={paused || locked} style={{ ["--t" as string]: `${timerMs}ms`, ["--c" as string]: `${critMs}ms` }} aria-hidden="true">
@@ -503,7 +501,8 @@ export function BattleHud({ hud, onPotion, canDrink, portrait, level }: { hud: H
 
 // ---------------------------------------------------------------- HUD del mundo
 
-export function WorldHud({ stats, quest, clock, night, zone, onPotion, onMap, onPause, minimapRef }: {
+export function WorldHud({ stats, quest, clock, night, zone, onPotion, onMap, onPause, minimapRef, portrait }: {
+  portrait: (id: string) => Promise<ActorSprites | null>;
   stats: WorldStats;
   quest: { titulo: string; detalle: string } | null;
   clock: string;
@@ -518,7 +517,7 @@ export function WorldHud({ stats, quest, clock, night, zone, onPotion, onMap, on
     <>
       <div className={styles.whud}>
         <div className={styles.hpCard}>
-          <LevelEmblem level={stats.level} size={58} />
+          <span className={styles.hudPortrait}><Portrait load={() => portrait("heroe")} label="Tú" flip /><span className={styles.hudLv}>{stats.level}</span></span>
           <div className={styles.whudBars}>
             <Hearts hp={stats.hp} max={stats.max} size={18} />
             <div className={styles.pbar} data-tone="hp" role="meter" aria-valuemin={0} aria-valuemax={stats.max} aria-valuenow={stats.hp} aria-label="Vida">

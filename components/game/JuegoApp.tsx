@@ -444,6 +444,7 @@ export default function JuegoApp() {
         };
 
         world.start();
+        void refreshCoins(false);
         // Solo en desarrollo: para las pruebas automáticas.
         if (process.env.NODE_ENV !== "production") (window as unknown as { __juego?: unknown }).__juego = { world, save: saveRef, map };
         refreshStats();
@@ -646,6 +647,24 @@ export default function JuegoApp() {
     refreshStats();
   }
 
+  /** Lee el saldo real; si subió desde la última vez, lo celebra. */
+  async function refreshCoins(celebrate: boolean) {
+    if (!loggedRef.current) return;
+    try {
+      const res = await fetch("/api/juego/saldo", { cache: "no-store" });
+      const data = (await res.json()) as { saldo: number | null };
+      if (data.saldo === null) return;
+      const before = coinsRef.current;
+      coinsRef.current = data.saldo;
+      if (celebrate && before !== null && data.saldo > before) {
+        const gained = data.saldo - before;
+        if (saveRef.current) saveRef.current.totals.monedas += gained;
+        toast(`+${gained} PeakCoins`, "coin");
+      }
+      refreshStats();
+    } catch { /* sin red: se intenta después */ }
+  }
+
   function noteCoins(monedas: number, saldo?: number) {
     if (monedas > 0) {
       const s = saveRef.current!;
@@ -730,8 +749,10 @@ export default function JuegoApp() {
 
   // ------------------------------------------------------------ Cartas
 
-  async function loadDeck(flow: number, size: number, aplicar: number): Promise<Deck> {
-    const index = indexRef.current!;
+  async function loadDeck(flow: number, size: number, aplicar: number, tema?: string): Promise<Deck> {
+    const full = indexRef.current!;
+    // Con tema, solo cartas de esa materia (la bruja pregunta inglés).
+    const index = tema ? { ...full, conceptos: full.conceptos.filter((c) => c.tema === tema), aplicar: [] } : full;
     const plan = planBatch(index, progressRef.current, Date.now(), rng((Date.now() ^ (Math.random() * 1e9)) >>> 0), { size, nuevos: 4, aplicar });
     for (let attempt = 0; ; attempt++) {
       try {
@@ -1071,6 +1092,7 @@ export default function JuegoApp() {
     stage.text("heroe", `+${reward.oro} oro`, "#ffd54a", 24, 1);
     addOro(reward.oro);
     toast(`+${reward.xp + xpEarned} XP · +${reward.oro} oro`, "xp");
+    void refreshCoins(true);
     await stage.wait(700);
     guard(flow);
     await gainXp(flow, reward.xp + xpEarned);
@@ -1293,11 +1315,12 @@ export default function JuegoApp() {
         if (s.side.yuma === undefined && s.level >= 2) choices.push({ id: "yuma-acepta", label: "¿Necesitas ayuda con los lobos?", tone: "quest" });
         if (s.side.yuma !== undefined && s.side.yuma >= 5 && s.side.yuma < 99) choices.push({ id: "yuma-cobra", label: "Ya cacé los 4 lobos", tone: "quest" });
       }
+      if (id === "bruja") choices.push({ id: "english-quiz", label: "Quiz me in English! (+oro)", tone: "special" });
       if (id === "chia") choices.push({ id: "adivinanza", label: Date.now() > chiaRef.current ? "¡Dale, pregúntame!" : "¿Otra adivinanza?", tone: "special" });
       if (id === "efrain" && QUESTS[s.quest] === "cueva") choices.push({ id: "efrain-cueva", label: "¿Qué hay en la cueva?", tone: "quest" });
       if (id === "guardiana") choices.push({ id: "guardiana-pasar", label: "¿Puedo pasar al bosque?", tone: "quest" });
       for (const t of NPCS[id].temas) choices.push({ id: `t:${t.id}`, label: seen.has(t.id) ? `${t.pregunta} (otra vez)` : t.pregunta, tone: "topic" });
-      choices.push({ id: "adios", label: "Adiós", tone: "exit" });
+      choices.push({ id: "adios", label: id === "bruja" ? "Goodbye!" : "Adiós", tone: "exit" });
 
       const pick = await choose(flow, id, greeting, choices);
       if (pick === "adios") return;
@@ -1312,7 +1335,7 @@ export default function JuegoApp() {
           }
           seen.add(topic.id);
         }
-        greeting = "¿Algo más?";
+        greeting = id === "bruja" ? "Anything else, dear?" : "¿Algo más?";
         continue;
       }
       if (pick === "comprar") {
@@ -1337,6 +1360,11 @@ export default function JuegoApp() {
         toast("+80 oro · +1 poción", "oro");
         refreshObjective();
         greeting = "Gracias de verdad.";
+        continue;
+      }
+      if (pick === "english-quiz") {
+        await chiaQuiz(flow, "bruja");
+        greeting = "Again? I have many more spells… I mean, questions!";
         continue;
       }
       if (pick === "adivinanza") {
@@ -1410,14 +1438,15 @@ export default function JuegoApp() {
     return false;
   }
 
-  async function chiaQuiz(flow: number) {
+  async function chiaQuiz(flow: number, who: NpcId = "chia") {
     const s = saveRef.current!;
-    await say(flow, "chia", "¡A ver si te la sabes!");
-    const deck = await loadDeck(flow, 1, 0);
+    const witch = who === "bruja";
+    await say(flow, who, witch ? "Let's see… answer my question, little one!" : "¡A ver si te la sabes!");
+    const deck = await loadDeck(flow, 1, 0, witch ? "ingles" : undefined);
     const card = deck.draw();
     if (!card) return;
     descartadasRef.current = [];
-    const view: QuestionUi = { k: "pregunta", quien: "chia", card, opciones: shuffle(card.opciones, Math.random), chosen: null, result: null, netError: false, startedAt: Date.now(), critMs: 0, calma: true, enemigo: "Adivinanza", combo: 0, plumas: 0, descartadas: [] };
+    const view: QuestionUi = { k: "pregunta", quien: who, card, opciones: shuffle(card.opciones, Math.random), chosen: null, result: null, netError: false, startedAt: Date.now(), critMs: 0, calma: true, enemigo: witch ? "English quiz" : "Adivinanza", combo: 0, plumas: 0, descartadas: [] };
     const picked = await ask<{ option: string | null; at: number }>({ ...view, espera: "pick" }, flow, "pick");
     const chosenView: QuestionUi = { ...view, chosen: picked.option, espera: undefined };
     setUi(chosenView);
@@ -1427,16 +1456,16 @@ export default function JuegoApp() {
     writeJson(STORAGE_KEY, progressRef.current);
     sfx(result.correcta ? "acierto" : "fallo");
     await ask({ ...chosenView, result, espera: "continue" }, flow, "continue");
-    chiaRef.current = Date.now() + CHIA_COOLDOWN;
+    if (!witch) chiaRef.current = Date.now() + CHIA_COOLDOWN;
     if (result.correcta) {
       s.totals.aciertos += 1;
-      await say(flow, "chia", "¡Uy, sí te la sabías! Toma, de mi alcancía.");
-      addOro(10);
-      toast("+10 oro", "oro");
+      await say(flow, who, witch ? `Excellent! **${result.respuesta}** is correct. Take this gold, clever one!` : "¡Uy, sí te la sabías! Toma, de mi alcancía.");
+      addOro(witch ? 12 : 10);
+      toast(`+${witch ? 12 : 10} oro`, "oro");
       await gainXp(flow, 20);
     } else {
       s.totals.fallos += 1;
-      await say(flow, "chia", "¡Jajá, te gané! Pero ya te la sabes para la próxima.");
+      await say(flow, who, witch ? `Oh no, no, no! The answer was **${result.respuesta}**. (${result.explicacion})` : "¡Jajá, te gané! Pero ya te la sabes para la próxima.");
     }
     refreshObjective();
   }
@@ -1724,6 +1753,7 @@ export default function JuegoApp() {
             onMap={() => openMap(true)}
             onPause={() => openMenu(true)}
             minimapRef={minimapRef}
+            portrait={(id) => spritesFor(id)}
           />
         )}
         {modo === "mundo" && <ZoneBanner zone={banner} />}

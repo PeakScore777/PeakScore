@@ -12,7 +12,11 @@ alter table public.avatar_shop_offers
 comment on column public.avatar_shop_offers.item_prices is
   'Precio suelto de cada pieza de items (mismo orden). Lo escribe el servidor desde lib/avatar/market.mjs y sirve para la rebaja por piezas repetidas.';
 
-create or replace function public.purchase_avatar_offer(p_offer_id text)
+-- La función gana una columna de salida (price_paid), así que hay que soltarla
+-- antes: Postgres no deja cambiar el tipo de retorno con create or replace.
+drop function if exists public.purchase_avatar_offer(text);
+
+create function public.purchase_avatar_offer(p_offer_id text)
 returns table(success boolean, new_balance integer, purchased_offer_id text, already_owned boolean, price_paid integer)
 language plpgsql
 security definer

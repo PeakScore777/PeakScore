@@ -29,7 +29,6 @@ type Boss = {
 
 type ArenaTheme = {
   background: string;
-  glow: string;
 };
 
 const BOSSES: Boss[] = [
@@ -49,58 +48,19 @@ const BOSSES: Boss[] = [
 ];
 
 const ARENA_THEMES: Record<string, ArenaTheme> = {
-  minotauro: {
-    background: "radial-gradient(ellipse at 70% 36%, rgba(255,151,52,.34), transparent 35%), radial-gradient(ellipse at 82% 82%, rgba(111,36,13,.52), transparent 42%), linear-gradient(135deg, #26130d 0%, #68401f 48%, #170d0b 100%)",
-    glow: "#f08a32",
-  },
-  ciclope: {
-    background: "radial-gradient(ellipse at 73% 25%, rgba(214,91,66,.38), transparent 34%), radial-gradient(ellipse at 85% 80%, rgba(44,100,124,.46), transparent 45%), linear-gradient(135deg, #172536 0%, #52616c 52%, #101923 100%)",
-    glow: "#e36f50",
-  },
-  necrofago: {
-    background: "radial-gradient(ellipse at 74% 26%, rgba(89,255,116,.36), transparent 34%), radial-gradient(ellipse at 82% 80%, rgba(18,111,65,.55), transparent 45%), linear-gradient(135deg, #071811 0%, #174a32 52%, #050d0b 100%)",
-    glow: "#52ed79",
-  },
-  licantro: {
-    background: "radial-gradient(ellipse at 76% 22%, rgba(236,42,67,.43), transparent 32%), radial-gradient(ellipse at 78% 78%, rgba(39,66,105,.48), transparent 48%), linear-gradient(135deg, #11121e 0%, #42202e 54%, #090b13 100%)",
-    glow: "#e83b56",
-  },
-  dracula: {
-    background: "radial-gradient(ellipse at 76% 26%, rgba(245,33,62,.42), transparent 34%), radial-gradient(ellipse at 85% 80%, rgba(99,12,35,.55), transparent 46%), linear-gradient(135deg, #170914 0%, #4b1428 52%, #09070d 100%)",
-    glow: "#fa3654",
-  },
-  terrakor: {
-    background: "radial-gradient(ellipse at 76% 25%, rgba(255,180,49,.38), transparent 34%), radial-gradient(ellipse at 82% 82%, rgba(165,67,22,.52), transparent 44%), linear-gradient(135deg, #20160e 0%, #594020 50%, #0d0a08 100%)",
-    glow: "#ffad36",
-  },
-  zeus: {
-    background: "radial-gradient(ellipse at 76% 23%, rgba(70,172,255,.48), transparent 34%), radial-gradient(ellipse at 80% 80%, rgba(33,76,177,.52), transparent 46%), linear-gradient(135deg, #0b1732 0%, #174b88 52%, #080d20 100%)",
-    glow: "#55b8ff",
-  },
-  susanoo: {
-    background: "radial-gradient(ellipse at 72% 22%, rgba(68,211,255,.42), transparent 33%), radial-gradient(ellipse at 82% 80%, rgba(41,65,175,.55), transparent 45%), linear-gradient(135deg, #0b1028 0%, #183b78 50%, #070c1c 100%)",
-    glow: "#54d5ff",
-  },
-  medusa: {
-    background: "radial-gradient(ellipse at 76% 25%, rgba(104,238,111,.36), transparent 33%), radial-gradient(ellipse at 82% 82%, rgba(27,103,73,.54), transparent 46%), linear-gradient(135deg, #101c16 0%, #24533b 50%, #080e0b 100%)",
-    glow: "#91e46a",
-  },
-  anubis: {
-    background: "radial-gradient(ellipse at 76% 24%, rgba(190,107,255,.4), transparent 33%), radial-gradient(ellipse at 82% 82%, rgba(113,53,179,.48), transparent 45%), linear-gradient(135deg, #170e2a 0%, #442269 52%, #090713 100%)",
-    glow: "#bd83ff",
-  },
-  leviatan: {
-    background: "radial-gradient(ellipse at 76% 22%, rgba(55,201,255,.42), transparent 34%), radial-gradient(ellipse at 82% 84%, rgba(16,74,154,.58), transparent 48%), linear-gradient(135deg, #071b2b 0%, #124c7a 52%, #050c19 100%)",
-    glow: "#43c9ff",
-  },
-  atlas: {
-    background: "radial-gradient(ellipse at 75% 24%, rgba(255,213,101,.4), transparent 34%), radial-gradient(ellipse at 85% 82%, rgba(125,91,34,.55), transparent 46%), linear-gradient(135deg, #1d1b20 0%, #59472c 52%, #0a0b12 100%)",
-    glow: "#f3ce68",
-  },
-  "xen-arion": {
-    background: "radial-gradient(ellipse at 75% 24%, rgba(129,255,63,.4), transparent 34%), radial-gradient(ellipse at 82% 82%, rgba(128,44,208,.52), transparent 46%), linear-gradient(135deg, #160d2c 0%, #4b267b 52%, #080b19 100%)",
-    glow: "#8cff47",
-  },
+  minotauro: { background: "#713A1B" },
+  ciclope: { background: "#536575" },
+  necrofago: { background: "#14532D" },
+  licantro: { background: "#9E142B" },
+  dracula: { background: "#4A1020" },
+  terrakor: { background: "#8A4B16" },
+  zeus: { background: "#164B9A" },
+  susanoo: { background: "#116C83" },
+  medusa: { background: "#285F3B" },
+  anubis: { background: "#54247B" },
+  leviatan: { background: "#075985" },
+  atlas: { background: "#79612E" },
+  "xen-arion": { background: "#46207A" },
 };
 
 const AVATAR_DRAFT_KEY = "peakscore.avatar.draft.v1";
@@ -292,30 +252,16 @@ export default function BattleArena() {
         {/* Zona izquierda: siempre oscura para que destaque el personaje equipado. */}
         <div
           aria-hidden="true"
-          className="absolute inset-y-0 left-0 w-[58%]"
-          style={{
-            backgroundImage: "linear-gradient(110deg, rgba(4,7,15,.99), rgba(12,17,30,.98)), repeating-linear-gradient(105deg, transparent 0 20px, rgba(255,255,255,.025) 20px 22px)",
-          }}
+          className="absolute inset-y-0 left-0 w-1/2"
+          style={{ backgroundColor: "#080B14" }}
         />
         {/* Zona derecha: el ambiente cambia con el guardián seleccionado. */}
         <div
           key={selectedBoss.id + "-arena"}
           aria-hidden="true"
-          className="absolute inset-y-0 right-0 w-[64%] overflow-hidden transition-all duration-700"
-          style={{
-            clipPath: "polygon(15% 0, 100% 0, 100% 100%, 0 100%)",
-            backgroundImage: arenaTheme.background,
-          }}
-        >
-          <div
-            className="absolute -right-[7%] top-[5%] h-[66%] w-[66%] rounded-full opacity-20 blur-[75px]"
-            style={{ backgroundColor: arenaTheme.glow }}
-          />
-          <div className="absolute inset-0 opacity-[0.12]" style={{ backgroundImage: "repeating-linear-gradient(118deg, transparent 0 26px, rgba(255,255,255,.18) 27px, transparent 28px 52px)" }} />
-          <div className="absolute inset-x-0 bottom-0 h-[28%] bg-gradient-to-t from-black/65 to-transparent" />
-        </div>
-        {/* División diagonal entre la zona del jugador y la del boss. */}
-        <div aria-hidden="true" className="pointer-events-none absolute inset-y-0 left-1/2 z-[2] w-px -skew-x-[13deg] bg-white/25 shadow-[0_0_22px_rgba(255,255,255,.25)]" />
+          className="absolute inset-y-0 right-0 w-1/2 overflow-hidden transition-colors duration-500"
+          style={{ backgroundColor: arenaTheme.background }}
+        />
 
         {/* Personaje equipado del usuario: mira hacia la derecha, al enemigo. */}
         <div className="absolute inset-y-0 left-0 z-10 flex w-[49%] items-end justify-center pb-2 sm:pb-4">
@@ -327,7 +273,7 @@ export default function BattleArena() {
 
         {/* Guardián seleccionado: sprite de combate mirando a la izquierda. */}
         <div className="absolute inset-y-0 right-0 z-10 flex w-[53%] items-end justify-center pb-2 sm:pb-4">
-          <div key={selectedBoss.id} className="relative h-[96%] w-full max-w-[700px] animate-[fighterArrive_.55s_cubic-bezier(.16,1,.3,1)_both]">
+          <div key={selectedBoss.id} className="relative h-[82%] w-full max-w-[600px] animate-[fighterArrive_.55s_cubic-bezier(.16,1,.3,1)_both]">
             <Image
               src={selectedBoss.fightImage}
               alt={selectedBoss.name}
@@ -383,14 +329,14 @@ export default function BattleArena() {
                   onClick={() => selectBoss(boss)}
                   className={"group relative mb-1 shrink-0 snap-center overflow-hidden border bg-[#10131d] transition-[height,width,opacity,filter,transform,border-color] duration-300 ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300 " +
                     (isActive
-                      ? "h-[82px] w-[62px] -translate-y-1 border-amber-300 opacity-100 shadow-[0_0_15px_rgba(250,190,72,.55)] sm:h-[100px] sm:w-[76px]"
-                      : "h-[70px] w-[52px] border-white/10 opacity-55 grayscale hover:scale-[1.04] hover:border-white/40 hover:opacity-100 hover:grayscale-0 sm:h-[86px] sm:w-[66px]")}
+                      ? "h-[158px] w-[108px] -translate-y-1 border-amber-300 opacity-100 shadow-[0_0_15px_rgba(250,190,72,.55)] sm:h-[216px] sm:w-[148px] lg:h-[230px] lg:w-[158px]"
+                      : "h-[132px] w-[88px] border-white/10 opacity-55 grayscale hover:scale-[1.04] hover:border-white/40 hover:opacity-100 hover:grayscale-0 sm:h-[180px] sm:w-[122px] lg:h-[196px] lg:w-[134px]")}
                 >
                   <Image
                     src={boss.image}
                     alt=""
                     fill
-                    sizes="76px"
+                    sizes="(max-width: 639px) 108px, (max-width: 1023px) 148px, 158px"
                     className="object-cover transition-transform duration-300 group-hover:scale-105"
                   />
                   {isActive && <span aria-hidden="true" className="pointer-events-none absolute inset-x-0 bottom-0 h-[3px] bg-amber-300 shadow-[0_0_12px_rgba(255,205,90,.9)]" />}

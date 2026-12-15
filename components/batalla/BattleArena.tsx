@@ -137,18 +137,18 @@ export default function BattleArena() {
   }, [getAudioContext, playImpact, soundEnabled, startEpicMusic]);
 
   const toggleSound = useCallback(() => {
-    setSoundEnabled((enabled) => {
-      const next = !enabled;
-      if (!next) {
-        stopEpicMusic();
-        if ("speechSynthesis" in window) window.speechSynthesis.cancel();
-      } else if (selectedBoss) {
-        startEpicMusic();
-        playImpact();
-      }
-      return next;
-    });
-  }, [playImpact, selectedBoss, startEpicMusic, stopEpicMusic]);
+    const next = !soundEnabled;
+    setSoundEnabled(next);
+    if (!next) {
+      stopEpicMusic();
+      if ("speechSynthesis" in window) window.speechSynthesis.cancel();
+    } else if (selectedBoss) {
+      const context = getAudioContext();
+      void context.resume();
+      startEpicMusic();
+      playImpact();
+    }
+  }, [getAudioContext, playImpact, selectedBoss, soundEnabled, startEpicMusic, stopEpicMusic]);
 
   useEffect(() => {
     if (!selectedBoss || presentationPhase !== "reveal") return;

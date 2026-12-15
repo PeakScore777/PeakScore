@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { isSameOriginMutation, readBodyWithinLimit } from "@/lib/security/request-guards";
 import { isNotMigrated, readAvatarOwnership } from "@/lib/avatar/avatar-ownership";
-import { supabaseAdmin } from "@/lib/supabase/admin";
+import { hasServiceRole, supabaseAdmin } from "@/lib/supabase/admin";
 import type { LpcCatalog } from "@/lib/avatar/lpc-catalog";
 import { allColorsPrice, colorOptions, generatedCharacter, generatedIndexOf, pieceRarity, type AvatarShop } from "@/lib/avatar/avatar-shop";
 import shopJson from "@/public/avatar-assets/lpc/shop.json";
@@ -78,6 +78,11 @@ export async function POST(request: Request) {
     return fail("La solicitud no tiene un formato válido.", 400);
   }
   if (!OFFER_ID.test(offerId)) return fail("Ese artículo no existe en el Mercado.", 400);
+
+  if (!hasServiceRole) {
+    console.error("[AvatarShop] Falta SUPABASE_SERVICE_ROLE_KEY en el entorno del servidor.");
+    return fail("Al servidor le falta la llave de servicio de Supabase (SUPABASE_SERVICE_ROLE_KEY). No se descontaron PeakCoins.", 503);
+  }
 
   const derived = derivedOffer(offerId);
   // Toda oferta se registra (o actualiza) con el precio que calcula el código antes de cobrar.

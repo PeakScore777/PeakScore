@@ -86,8 +86,15 @@ export async function POST(request: Request) {
     const { error: upsertError } = await supabaseAdmin.from("avatar_shop_offers").upsert({ ...derived, unlock_method: "coins", is_active: true }, { onConflict: "id" });
     if (upsertError) {
       if (isNotMigrated(upsertError.code)) return fail("El Mercado todavía no está activo en la base de datos.", 503);
-      console.error("[AvatarShop] Offer registration failed.", { code: upsertError.code });
-      return fail("No se pudo completar la compra. No se descontaron PeakCoins.", 503);
+      console.error("[AvatarShop] Offer registration failed.", {
+        code: upsertError.code,
+        message: upsertError.message,
+        details: upsertError.details,
+        hint: upsertError.hint,
+        offerId,
+        price: derived.price_coins,
+      });
+      return fail("No se pudo preparar este artículo para la compra. No se descontaron PeakCoins.", 503);
     }
   }
 
@@ -99,12 +106,47 @@ export async function POST(request: Request) {
     if (error.code === "P0002") return fail("Este artículo ya no está a la venta.", 404);
     if (error.code === "P0005") return fail("Ya tienes todas sus piezas: no hay nada que comprar.", 409);
     if (error.code === "42501") return fail("Este artículo se desbloquea con logros, no con PeakCoins.", 403);
-    console.error("[AvatarShop] Purchase failed.", { code: error.code });
+    console.error("[AvatarShop] Purchase failed.", {
+      code: error.code,
+      message: error.message,
+      details: error.details,
+      hint: error.hint,
+      offerId,
+    });
     return fail("No se pudo completar la compra. No se descontaron PeakCoins.", 503);
   }
 
   const row = Array.isArray(data) ? data[0] : data;
-  const ownership = await readAvatarOwnership(supabase, user.id);
+  if (!row || (!row.success && !row.already_owned)) {
+    console.error("[AvatarShop] Purchase RPC returned no confirmed purchase.", { offerId, data });
+    return fail("La base de datos no confirmó la compra. No se descontaron PeakCoins.", 503);
+  }
+
+  // El cobro ya se confirmó. Un fallo posterior al recargar la propiedad no
+  // debe convertir una compra realizada en un error ni invitar a pagar otra vez.
+  let ownership: Awaited<ReturnType<typeof readAvatarOwnership>>;
+  try {
+    ownership = await readAvatarOwnership(supabase, user.id);
+  } catch (ownershipError) {
+    console.error("[AvatarShop] Purchase succeeded but ownership refresh failed.", {
+      offerId,
+      message: ownershipError instanceof Error ? ownershipError.message : String(ownershipError),
+    });
+    ownership = {
+      shopReady: true,
+      ownedItems: [],
+      ownedOffers: [],
+      coins: Number(row.new_balance ?? 0),
+    };
+  }
+
+  ownership = {
+    ...ownership,
+    shopReady: true,
+    ownedOffers: [...new Set([...ownership.ownedOffers, offerId])],
+    ownedItems: [...new Set([...ownership.ownedItems, ...derived.items])],
+    coins: Number(row.new_balance ?? ownership.coins),
+  };
 
   return NextResponse.json(
     {

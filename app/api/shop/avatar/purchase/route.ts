@@ -145,6 +145,7 @@ export async function POST(request: Request) {
       ownedItems: [],
       ownedOffers: [],
       coins: Number(row.new_balance ?? 0),
+      infiniteCoins: false,
     };
   }
 

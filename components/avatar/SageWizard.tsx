@@ -9,7 +9,7 @@ import { loadCatalog } from "@/lib/avatar/lpc-renderer";
  * El sabio del perfil: un mago anciano de barba blanca, túnica morada con capa,
  * sombrero de mago con hebilla dorada, amuleto de estrella y bastón nudoso.
  */
-const SAGE: unknown = {
+export const SAGE: unknown = {
   v: 1,
   bodyType: "female",
   skin: "body.ulpc.light",

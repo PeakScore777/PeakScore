@@ -26,6 +26,7 @@ function isExcludedPath(pathname: string): boolean {
   if (path === "/perfil/tienda" || path.startsWith("/perfil/tienda/")) return true;
   if (path === "/mercado" || path.startsWith("/mercado/")) return true;
   if (path === "/pase" || path.startsWith("/pase/")) return true;
+  if (path === "/juego" || path.startsWith("/juego/")) return true;
   if (path === "/perfil/avatar" || path.startsWith("/perfil/avatar/")) return true;
   if (
     path === "/aprender" || path.startsWith("/aprender/")

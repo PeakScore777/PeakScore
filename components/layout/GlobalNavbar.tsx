@@ -743,6 +743,19 @@ export default function GlobalNavbar() {
                 Pase
               </Link>
 
+              {/* JUEGO */}
+              <Link
+                href="/juego"
+                onClick={closeMenus}
+                className={`${baseNavClass} ${
+                  isActivePath(pathname, "/juego")
+                    ? activeNavClass
+                    : normalNavClass
+                }`}
+              >
+                Juego
+              </Link>
+
               {/* MERCADO */}
               <Link
                 href="/mercado"
@@ -1279,6 +1292,14 @@ export default function GlobalNavbar() {
                   onClick={closeMenus}
                 >
                   <span>Pase Estelar</span>
+                </MobileNavLink>
+                <MobileNavLink
+                  href="/juego"
+                  dark={isDark}
+                  active={isActivePath(pathname, "/juego")}
+                  onClick={closeMenus}
+                >
+                  <span>Juego: El Dorado</span>
                 </MobileNavLink>
                 <MobileNavLink
                   href="/mercado"

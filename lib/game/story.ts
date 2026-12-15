@@ -1,0 +1,202 @@
+/**
+ * Guion y reparto de "El Dorado: Los Saberes Perdidos" — Zona 1, La Selva.
+ *
+ * Los datos de la prueba de Ciencias Naturales que dice Tomás salen de la
+ * infografía oficial del Icfes (Saber 11): 3 competencias y 4 componentes; el
+ * componente biológico cubre homeostasis, herencia y reproducción, relaciones
+ * ecológicas, evolución y conservación de la energía.
+ */
+import { SAGE } from "@/components/avatar/SageWizard";
+import type { AttackAnim } from "@/lib/game/sprites";
+
+export type Line = { quien: SpeakerId; texto: string };
+export type SpeakerId = "sabio" | "tomas" | "chamana" | "jaguar" | "heroe" | EnemyId;
+
+export type EnemyId = "olvidadizo" | "calavera" | "lobo" | "lobo-alfa" | "jaguar";
+
+export type EnemyDef = {
+  nombre: string;
+  /** Config del avatar (se valida contra el catálogo al cargar). */
+  config: unknown;
+  /** Si es un personaje del Mercado, se toma su vista previa de shop.json. */
+  shopId?: string;
+  hp: number;
+  atk: number;
+  /** Color de la niebla que lo envuelve. */
+  niebla: string;
+  ataque?: AttackAnim;
+  escala?: number;
+  frase: string;
+};
+
+const base = (pieces: Record<string, unknown>, extra: Record<string, unknown> = {}) => ({
+  v: 1,
+  bodyType: "male",
+  skin: "body.ulpc.light",
+  eyes: "eye.ulpc.red",
+  animation: "idle",
+  ...extra,
+  pieces: { shadow: { id: "shadow" }, ...pieces },
+});
+
+export const ENEMIES: Record<EnemyId, EnemyDef> = {
+  olvidadizo: {
+    nombre: "Olvidadizo",
+    config: base({
+      body: { id: "body_zombie", variant: "zombie" },
+      head: { id: "heads_zombie" },
+      clothes: { id: "torso_clothes_shortsleeve", colors: { color_1: "cloth.ulpc.slate" } },
+      legs: { id: "legs_pants", colors: { color_1: "cloth.ulpc.charcoal" } },
+      cape: { id: "cape_tattered", colors: { color_1: "cloth.ulpc.gray" } },
+    }),
+    hp: 84,
+    atk: 12,
+    niebla: "#8b6cff",
+    ataque: "slash",
+    frase: "¿Qué… estaba… buscando?",
+  },
+  calavera: {
+    nombre: "Calavera de niebla",
+    config: base({
+      body: { id: "body_skeleton" },
+      head: { id: "heads_skeleton" },
+      cape: { id: "cape_tattered", colors: { color_1: "cloth.ulpc.black" } },
+      hood: { id: "hat_hood_cloth", colors: { color_1: "cloth.ulpc.black" } },
+      weapon: { id: "weapon_polearm_scythe" },
+    }),
+    hp: 90,
+    atk: 14,
+    niebla: "#5fd4ff",
+    frase: "Todo lo que aprendiste… se va a borrar.",
+  },
+  lobo: {
+    nombre: "Lobo del olvido",
+    config: base({
+      body: { id: "body" },
+      head: { id: "heads_wolf_male" },
+      armour: { id: "torso_armour_leather" },
+      legs: { id: "legs_pants", colors: { color_1: "cloth.ulpc.brown" } },
+    }, { skin: "body.ulpc.fur_grey" }),
+    hp: 96,
+    atk: 15,
+    niebla: "#b06cff",
+    ataque: "slash",
+    frase: "Huelo dudas. Muchas dudas.",
+  },
+  "lobo-alfa": {
+    nombre: "Alfa de la bruma",
+    config: base({
+      body: { id: "body" },
+      head: { id: "heads_wolf_male" },
+      armour: { id: "torso_armour_leather" },
+      legs: { id: "legs_pants", colors: { color_1: "cloth.ulpc.black" } },
+      cape: { id: "cape_tattered", colors: { color_1: "cloth.ulpc.maroon" } },
+    }, { bodyType: "muscular", skin: "body.ulpc.fur_black" }),
+    hp: 150,
+    atk: 18,
+    niebla: "#ff5c8a",
+    ataque: "slash",
+    escala: 1.15,
+    frase: "La manada entera olvidó su nombre. Tú serás el siguiente.",
+  },
+  jaguar: {
+    nombre: "Guerrero jaguar",
+    config: null,
+    shopId: "char:guerrero-jaguar",
+    hp: 230,
+    atk: 17,
+    niebla: "#ffb43d",
+    escala: 1.1,
+    frase: "Nadie… cruza… al Saber de la Vida.",
+  },
+};
+
+export const ENEMY_POOL = { normal: ["olvidadizo", "calavera", "lobo"] as EnemyId[], elite: "lobo-alfa" as EnemyId, guardian: "jaguar" as EnemyId };
+
+/** Personajes que hablan (los del Mercado salen de shop.json). */
+export const CAST: Record<"sabio" | "tomas" | "chamana", { nombre: string; config: unknown; shopId?: string }> = {
+  sabio: { nombre: "El Sabio", config: SAGE },
+  tomas: { nombre: "Tomás, el explorador", config: null, shopId: "char:explorador-ruinas" },
+  chamana: { nombre: "Iraca, la chamana", config: null, shopId: "char:chamana-laguna" },
+};
+
+export const NAMES: Record<SpeakerId, string> = {
+  sabio: CAST.sabio.nombre,
+  tomas: CAST.tomas.nombre,
+  chamana: CAST.chamana.nombre,
+  heroe: "Tú",
+  olvidadizo: ENEMIES.olvidadizo.nombre,
+  calavera: ENEMIES.calavera.nombre,
+  lobo: ENEMIES.lobo.nombre,
+  "lobo-alfa": ENEMIES["lobo-alfa"].nombre,
+  jaguar: ENEMIES.jaguar.nombre,
+};
+
+const l = (quien: SpeakerId, texto: string): Line => ({ quien, texto });
+
+export const DIALOGUE = {
+  prologo: [
+    l("sabio", "Por fin llegas. Soy el Sabio, el último que todavía recuerda cómo era la Ciudad del Saber."),
+    l("sabio", "Aquí se guardaba todo lo que la gente sabía. Hasta que llegó el Olvido: una niebla que se come el conocimiento."),
+    l("sabio", "Lo que quedó son esquirlas, pedacitos de saber regados por la selva. Las criaturas de la niebla las cuidan."),
+    l("sabio", "No se vencen con fuerza. Se vencen recordando: cada idea que aciertes es un golpe contra la niebla."),
+  ],
+  prologoLeccion: [
+    l("sabio", "Antes de entrar, toma estas tres esquirlas. Léelas con calma: las vas a necesitar en tu primera pelea."),
+  ],
+  prologoReglas: [
+    l("sabio", "Responde rápido y golpearás más fuerte. Si fallas, te diré por qué, y esa idea volverá a buscarte."),
+    l("sabio", "Acierta tres seguidas y se carga tu Destello: el próximo acierto será un golpe enorme."),
+    l("sabio", "La selva guarda el Saber de la Vida. Al fondo te espera su guardián. Ve con cuidado."),
+  ],
+  prologoCorto: [
+    l("sabio", "Volviste. La niebla también. Las ideas que más te costaron siguen ahí afuera esperándote."),
+  ],
+  tomas: [
+    l("tomas", "¡Eh, por aquí! Llevo tres días perdido en esta niebla. Soy Tomás, explorador."),
+    l("tomas", "Mi brújula no sirve, pero mi cuaderno sí. Anoté lo que dice el Icfes de la prueba de Ciencias Naturales."),
+    l("tomas", "Mide tres cosas: que uses lo que sabes, que expliques por qué pasan los fenómenos y que sepas indagar."),
+    l("tomas", "La parte de biología pregunta por herencia, homeostasis, relaciones entre seres vivos, evolución y energía. Justo lo de esta selva."),
+    l("tomas", "Y un consejo de viejo: en esas preguntas casi nunca basta con un nombre. Te piden explicar qué pasaría si algo cambia."),
+    l("tomas", "Toma, encontré esta poción. Yo no la voy a necesitar… espero."),
+  ],
+  chamana: [
+    l("chamana", "Siéntate junto al agua, viajero. La laguna cura a quien viene a aprender."),
+    l("chamana", "Un secreto: lo que repasas justo antes de olvidarlo se queda contigo mucho más tiempo."),
+    l("chamana", "Repasa conmigo. Cada idea que recuerdes te devolverá fuerzas."),
+  ],
+  chamanaDespues: [
+    l("chamana", "Bien. El guardián no está lejos, y la niebla lo tiene atrapado. No lo odies: él también olvidó quién era."),
+  ],
+  fuente: [
+    l("heroe", "Una fuente de agua clara entre la niebla. Aquí puedo descansar y repasar."),
+  ],
+  jaguarAntes: [
+    l("jaguar", "Nadie… cruza… al Saber de la Vida."),
+    l("jaguar", "La niebla me dijo que el conocimiento pesa. Que es mejor olvidar."),
+    l("jaguar", "Demuéstrame que entiendes. No que repites."),
+  ],
+  jaguarMitad: [
+    l("jaguar", "¡Basta de nombres! Veamos si sabes usarlos."),
+  ],
+  jaguarDespues: [
+    l("jaguar", "La niebla… se va. Puedo ver otra vez."),
+    l("jaguar", "Gracias, aprendiz. Llevaba tanto tiempo olvidando quién era…"),
+    l("jaguar", "Río abajo hay otra parte de la ciudad. Allá el Olvido es más fuerte. Cuando estés listo, te espero."),
+  ],
+  epilogo: [
+    l("sabio", "Recuperaste el Saber de la Vida. Las esquirlas que más te costaron volverán en tus próximas partidas: así se vuelven tuyas."),
+  ],
+  derrota: [
+    l("sabio", "La niebla te alcanzó, pero lo que aprendiste no se lo lleva. Descansa y vuelve: las esquirlas siguen aquí."),
+  ],
+} satisfies Record<string, Line[]>;
+
+/** Fondos de la zona (escenas de El Dorado). */
+export const SCENES = {
+  camino: "/images/battle-pass/el-dorado-expedition.webp",
+  combate: "/images/battle-pass/el-dorado-temple.webp",
+  elite: "/images/battle-pass/el-dorado-storm.webp",
+  laguna: "/images/battle-pass/el-dorado-lagoon.webp",
+  guardian: "/images/battle-pass/el-dorado-sunset.webp",
+} as const;

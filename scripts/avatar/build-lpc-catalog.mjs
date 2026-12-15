@@ -28,6 +28,19 @@ const SHEETS = path.join(LPC, "spritesheets");
 const BODY_TYPES = ["male", "female", "muscular", "teen", "child", "pregnant"];
 /** Animaciones que se usan en el editor. Bit por animación. */
 const ANIMS = ["idle", "walk", "run"];
+/**
+ * Animaciones de combate para el juego. Van en bits aparte (desde el 4.º), así
+ * que los del editor siguen valiendo lo mismo y el editor nunca las ve.
+ */
+const GAME_ANIMS = ["slash", "thrust", "spellcast", "shoot", "hurt", "jump", "backslash", "halfslash", "combat_idle", "emote"];
+/** Capas de ataque de armas: hojas aparte con fotogramas de 128 o 192 px. */
+const ATTACK_LAYERS = {
+  slash_128: ["slash", 128],
+  backslash_128: ["backslash", 128],
+  halfslash_128: ["halfslash", 128],
+  slash_oversize: ["slash", 192],
+  thrust_oversize: ["thrust", 192],
+};
 
 // ---------------------------------------------------------------------------
 // Categorías estilo catálogo. Cada grupo se asigna por carpeta de origen y,
@@ -572,13 +585,35 @@ for (const file of walk(DEFS)) {
         const found = candidates.some((candidate) => exists(sampleVariant ? `${candidate}${anim}/${sampleVariant}.png` : `${candidate}${anim}.png`));
         if (found) mask |= 1 << bit;
       });
+      // La capa entra solo si sirve en el editor; las de combate van de pasajeras.
       if (mask === 0) continue;
+      GAME_ANIMS.forEach((anim, index) => {
+        const found = candidates.some((candidate) => exists(sampleVariant ? `${candidate}${anim}/${sampleVariant}.png` : `${candidate}${anim}.png`));
+        if (found) mask |= 1 << (ANIMS.length + index);
+      });
       paths[bt] = p;
       masks[bt] = mask;
       bodyTypes.add(bt);
     }
     if (Object.keys(paths).length === 0) continue;
     layers.push({ z: layer.zPos ?? 100, p: paths, a: masks, ...(layer.custom_animation === "walk_128" ? { o: 1 } : {}) });
+  }
+
+  // Capas de ataque de las armas (solo el juego las usa).
+  const attackLayers = [];
+  for (const key of allLayerKeys) {
+    const layer = def[key];
+    const attack = ATTACK_LAYERS[layer.custom_animation];
+    if (!attack) continue;
+    const paths = {};
+    for (const bt of BODY_TYPES) {
+      const p = layer[bt];
+      if (typeof p !== "string") continue;
+      if (!exists(sampleVariant ? `${p}${sampleVariant}.png` : `${p}.png`)) continue;
+      paths[bt] = p;
+    }
+    if (Object.keys(paths).length === 0) continue;
+    attackLayers.push({ z: layer.zPos ?? 100, p: paths, an: attack[0], f: attack[1] });
   }
   if (layers.length === 0) { skipped.noAnimation++; continue; }
   if (bodyTypes.size === 0) { skipped.noBodyType++; continue; }
@@ -605,6 +640,7 @@ for (const file of walk(DEFS)) {
     ...(ADDON_NEEDS[def.type_name] ? { nd: ADDON_NEEDS[def.type_name] } : {}),
     ...(def.replace_in_path ? { rp: def.replace_in_path } : {}),
     ...(def.priority ? { pr: def.priority } : {}),
+    ...(attackLayers.length ? { x: attackLayers } : {}),
   };
   if (!groupItems.has(group.id)) groupItems.set(group.id, []);
   groupItems.get(group.id).push(id);
@@ -657,6 +693,10 @@ for (const item of Object.values(items)) {
     if (Object.keys(layer.p).length === item.b.length && new Set(paths).size === 1) layer.p = paths[0];
     if (Object.keys(layer.a).length === item.b.length && new Set(masks).size === 1) layer.a = masks[0];
   }
+  for (const layer of item.x ?? []) {
+    const paths = Object.values(layer.p);
+    if (Object.keys(layer.p).length === item.b.length && new Set(paths).size === 1) layer.p = paths[0];
+  }
 }
 
 const catalog = {
@@ -665,6 +705,7 @@ const catalog = {
   frame: 64,
   bodyTypes: BODY_TYPES,
   anims: ANIMS,
+  gameAnims: GAME_ANIMS,
   palettes: paletteTable,
   paletteSets,
   categories,

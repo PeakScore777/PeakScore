@@ -1,0 +1,38 @@
+import { NextResponse } from "next/server";
+import { isSameOriginMutation, readBodyWithinLimit } from "@/lib/security/request-guards";
+import { CARD_ID, checkAnswer, isZone } from "@/lib/game/server/bank";
+
+export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
+
+const NO_STORE = { "Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff" };
+
+function fail(message: string, status: number) {
+  return NextResponse.json({ error: message }, { status, headers: NO_STORE });
+}
+
+/** Revisa una respuesta en el servidor y devuelve la explicación. */
+export async function POST(request: Request) {
+  if (!isSameOriginMutation(request)) return fail("La solicitud no es válida.", 403);
+  const raw = await readBodyWithinLimit(request, 1_024);
+  if (raw === null) return fail("La solicitud es demasiado grande.", 413);
+
+  let body: { zona?: unknown; id?: unknown; opcion?: unknown };
+  try {
+    body = JSON.parse(raw) as typeof body;
+  } catch {
+    return fail("La solicitud no tiene un formato válido.", 400);
+  }
+  if (!isZone(body.zona)) return fail("Esa zona no existe.", 404);
+  if (typeof body.id !== "string" || !CARD_ID.test(body.id)) return fail("Esa carta no existe.", 404);
+  if (typeof body.opcion !== "string" || body.opcion.length > 200) return fail("Esa opción no es válida.", 400);
+
+  const result = checkAnswer(body.zona, body.id, body.opcion);
+  if (!result) return fail("Esa carta no existe.", 404);
+  if (!result.valid) return fail("Esa opción no es de esta carta.", 400);
+
+  return NextResponse.json(
+    { correcta: result.correct, respuesta: result.answer, explicacion: result.explanation, conceptos: result.conceptos },
+    { headers: NO_STORE },
+  );
+}

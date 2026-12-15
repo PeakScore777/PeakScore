@@ -34,7 +34,7 @@ let creditsPromise: Promise<LpcCredits> | null = null;
 
 export function loadCatalog() {
   if (!catalogPromise) {
-    catalogPromise = fetch(`${LPC_BASE_URL}/catalog.json?v=2026121402`, { cache: "force-cache" }).then((res) => {
+    catalogPromise = fetch(`${LPC_BASE_URL}/catalog.json?v=2026121501`, { cache: "force-cache" }).then((res) => {
       if (!res.ok) throw new Error("No se pudo cargar el catálogo de avatares.");
       return res.json() as Promise<LpcCatalog>;
     });
@@ -57,7 +57,7 @@ export function loadCredits() {
 // ---------------------------------------------------------------------------
 // Imágenes y recoloreado
 // ---------------------------------------------------------------------------
-type Sheet = HTMLImageElement | HTMLCanvasElement;
+export type Sheet = HTMLImageElement | HTMLCanvasElement;
 
 const imageCache = new Map<string, Promise<HTMLImageElement | null>>();
 const recolorCache = new Map<string, Promise<Sheet | null>>();
@@ -87,7 +87,7 @@ function hexToRgb(hex: string) {
 }
 
 /** Devuelve la hoja con los colores sustituidos (o la original si no hay cambios). */
-function loadSheet(relativePath: string, mapping: [string, string][]) {
+export function loadSheet(relativePath: string, mapping: [string, string][]) {
   const effective = mapping.filter(([from, to]) => from.toLowerCase() !== to.toLowerCase());
   if (effective.length === 0) return loadImage(relativePath);
   const key = `${relativePath}|${effective.map(([a, b]) => a + b).join("")}`;
@@ -138,7 +138,7 @@ export type DrawCall = {
   mapping: [string, string][];
 };
 
-function colorMapping(catalog: LpcCatalog, item: CatalogItem, piece: EquippedPiece, config: AvatarConfig) {
+export function colorMapping(catalog: LpcCatalog, item: CatalogItem, piece: EquippedPiece, config: AvatarConfig) {
   const mapping: [string, string][] = [];
   for (const channel of item.ch ?? []) {
     const paletteId = channel.g === "skin" ? config.skin : channel.g === "eyes" ? config.eyes : piece.colors?.[channel.k];

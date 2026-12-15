@@ -78,6 +78,8 @@ export type CatalogItem = {
   on?: string;
   /** Complemento: ranura que debe estar ocupada (p. ej. un ribete necesita "shield"). */
   nd?: string;
+  /** Capas de ataque de armas (fotogramas de 128 o 192 px). Solo las usa el juego. */
+  x?: { z: number; p: string | Partial<Record<BodyType, string>>; an: string; f: number }[];
 };
 
 export type LpcCatalog = {

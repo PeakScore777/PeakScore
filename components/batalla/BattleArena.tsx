@@ -91,6 +91,14 @@ export default function BattleArena() {
                 />
 
                 <div className="pointer-events-none absolute inset-x-0 bottom-0 z-10 px-3 pb-4 pt-20 text-center sm:px-4 sm:pb-5">
+                  <div
+                    aria-hidden="true"
+                    className="absolute inset-x-0 bottom-0 z-0 h-[28%]"
+                    style={{
+                      background:
+                        "linear-gradient(to top, rgba(0,0,0,0.78) 0%, rgba(0,0,0,0.48) 48%, rgba(0,0,0,0) 100%)",
+                    }}
+                  />
                   <div className="relative z-10 flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-[10px] font-semibold text-white drop-shadow-[0_2px_8px_rgba(0,0,0,1)] sm:text-[11px]">
                     <span className="inline-flex items-center gap-1"><Zap size={12} className="text-[#f5c34e]" />600 XP</span>
                     <span className="inline-flex items-center gap-1"><Coins size={12} className="text-[#f3c65e]" />50 PeakCoins</span>

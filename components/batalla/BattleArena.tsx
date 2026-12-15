@@ -1,7 +1,7 @@
 "use client";
 
 import Image from "next/image";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { ChevronLeft, ChevronRight, Swords, X } from "lucide-react";
 
 type BossDifficulty = "DIFÍCIL" | "EXPERTO";
@@ -35,16 +35,6 @@ export default function BattleArena() {
   const [activeIndex, setActiveIndex] = useState(3);
   const [phase, setPhase] = useState<PresentationPhase>("selection");
   const selectedBoss = BOSSES[activeIndex];
-  const selectedThumbRef = useRef<HTMLButtonElement | null>(null);
-
-  useEffect(() => {
-    selectedThumbRef.current?.scrollIntoView({
-      behavior: "smooth",
-      block: "nearest",
-      inline: "center",
-    });
-  }, [activeIndex]);
-
   useEffect(() => {
     if (phase !== "reveal") return;
     const timer = window.setTimeout(() => setPhase("versus"), 1900);
@@ -123,12 +113,12 @@ export default function BattleArena() {
         </button>
 
         <div className="boss-roster-scroll flex items-end gap-2 overflow-x-auto px-9 pb-2 pt-4 sm:gap-3 sm:px-14 lg:gap-4">
-          {BOSSES.map((boss, index) => {
+          {[...BOSSES.slice(activeIndex), ...BOSSES.slice(0, activeIndex)].map((boss, displayIndex) => {
+            const index = BOSSES.findIndex((item) => item.id === boss.id);
             const isActive = index === activeIndex;
             return (
               <button
                 key={boss.id}
-                ref={isActive ? selectedThumbRef : null}
                 type="button"
                 aria-label={"Seleccionar " + boss.name}
                 aria-pressed={isActive}

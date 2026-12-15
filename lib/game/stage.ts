@@ -1,5 +1,7 @@
 /**
- * Escenario del juego: un canvas de 960×540 donde viven los personajes.
+ * Escenario del juego: un canvas que llena la pantalla. Los personajes viven
+ * en un mundo de 960 de ancho, centrado; el fondo cubre todo el canvas y el
+ * suelo sube o baja para que los paneles del juego no tapen a nadie.
  *
  * Todo lo que se anima devuelve una promesa que se resuelve cuando termina,
  * así la escena se escribe como una secuencia: correr, atacar, esperar el
@@ -9,10 +11,14 @@
 import type { AvatarDirection } from "@/lib/avatar/lpc-catalog";
 import { ANIM, IMPACT_FRAME, drawActor, type ActorSprites, type GameAnim } from "@/lib/game/sprites";
 
+/** Ancho del mundo donde se mueven los personajes. */
 export const STAGE_W = 960;
+/** Alto mínimo del canvas: con él se escala todo. */
 export const STAGE_H = 540;
-/** Línea del suelo: donde pisan los personajes. */
+/** Línea del suelo cuando no hay panel abajo. */
 export const FLOOR_Y = 478;
+/** Lo más alto que puede subir el suelo (el HUD va arriba). */
+const MIN_FLOOR = 300;
 export const SPRITE_SCALE = 3;
 
 type Waiter = () => void;
@@ -68,6 +74,12 @@ export class Stage {
   private running = false;
   private font = "monospace";
   private fogClock = 0;
+  /** Tamaño real del canvas y desplazamiento del mundo dentro de él. */
+  private W = STAGE_W;
+  private H = STAGE_H;
+  private ox = 0;
+  private floor = FLOOR_Y;
+  private floorTarget = FLOOR_Y;
   readonly reduced: boolean;
 
   constructor(private canvas: HTMLCanvasElement, options: { reducedMotion: boolean }) {
@@ -103,6 +115,39 @@ export class Stage {
     this.actors.clear();
     for (const effect of this.effects) if (effect.kind === "orb" || effect.kind === "arrow") effect.done();
     this.effects = [];
+  }
+
+  // -------------------------------------------------------------- Tamaño
+
+  /**
+   * Ajusta el canvas al tamaño en pantalla. El alto nunca baja de 540 ni el
+   * ancho de 960, así el mundo siempre cabe y se ve igual de grande.
+   */
+  resize(cssW: number, cssH: number) {
+    if (cssW <= 0 || cssH <= 0) return;
+    const aspect = cssW / cssH;
+    // En pantallas verticales se recortan los bordes del mundo (allí no hay nadie)
+    // para que los personajes se vean más grandes.
+    const viewW = aspect < 1 ? 800 : STAGE_W;
+    const H = aspect >= viewW / STAGE_H ? STAGE_H : Math.round(viewW / aspect);
+    const W = Math.round(H * aspect);
+    if (W === this.W && H === this.H) return;
+    const shift = H - this.H;
+    this.W = W;
+    this.H = H;
+    this.canvas.width = W;
+    this.canvas.height = H;
+    this.ox = Math.round((W - STAGE_W) / 2);
+    this.floor += shift;
+    this.floorTarget += shift;
+  }
+
+  /** Píxeles de pantalla que tapa el panel de abajo; el suelo queda encima. */
+  setBottomReserve(cssPx: number, cssH: number, instant = false) {
+    const k = cssH > 0 ? this.H / cssH : 1;
+    const raw = this.H - Math.max(0, cssPx) * k - 10;
+    this.floorTarget = Math.round(Math.max(MIN_FLOOR, Math.min(this.H - 40, raw)));
+    if (instant || this.reduced) this.floor = this.floorTarget;
   }
 
   // -------------------------------------------------------------- Escena
@@ -162,9 +207,9 @@ export class Stage {
   /** Centro horizontal y alto del pecho de un actor, para apuntar golpes. */
   center(id: string) {
     const a = this.actors.get(id);
-    if (!a) return { x: STAGE_W / 2, y: FLOOR_Y - 90 };
+    if (!a) return { x: STAGE_W / 2, y: this.floor - 90 };
     const size = 64 * a.scale;
-    return { x: a.x + size / 2, y: FLOOR_Y - size * 0.55 - a.lift };
+    return { x: a.x + size / 2, y: this.floor - size * 0.55 - a.lift };
   }
 
   setRest(id: string, rest: GameAnim) {
@@ -366,6 +411,12 @@ export class Stage {
     const frozen = this.hitStop > 0;
     if (frozen) this.hitStop -= dt;
 
+    // El suelo se desliza hacia su sitio cuando cambia el panel de abajo.
+    if (this.floor !== this.floorTarget) {
+      const d = this.floorTarget - this.floor;
+      this.floor = Math.abs(d) < 1 ? this.floorTarget : this.floor + d * Math.min(1, dt / 90);
+    }
+
     for (const tw of [...this.tweens]) {
       tw.t += dt;
       const t = Math.min(1, tw.t / tw.ms);
@@ -409,7 +460,7 @@ export class Stage {
       for (const a of this.actors.values()) {
         if (!a.niebla || a.alpha < 0.5) continue;
         const c = this.center(a.id);
-        this.particle(c.x + (Math.random() - 0.5) * 70, FLOOR_Y - Math.random() * 30, a.niebla, { vy: -0.03 - Math.random() * 0.04, life: 1200 + Math.random() * 800, size: 5 + Math.random() * 7, gravity: 0 });
+        this.particle(c.x + (Math.random() - 0.5) * 70, this.floor - Math.random() * 30, a.niebla, { vy: -0.03 - Math.random() * 0.04, life: 1200 + Math.random() * 800, size: 5 + Math.random() * 7, gravity: 0 });
       }
     }
 
@@ -448,27 +499,27 @@ export class Stage {
     if (this.bg) {
       const iw = this.bg.naturalWidth;
       const ih = this.bg.naturalHeight;
-      const s = Math.max(STAGE_W / iw, STAGE_H / ih);
+      const s = Math.max(this.W / iw, this.H / ih);
       const w = iw * s;
       const h = ih * s;
       ctx.imageSmoothingEnabled = true;
-      ctx.drawImage(this.bg, (STAGE_W - w) / 2, (STAGE_H - h) * 0.62, w, h);
+      ctx.drawImage(this.bg, (this.W - w) / 2, (this.H - h) * 0.62, w, h);
     } else {
-      const g = ctx.createLinearGradient(0, 0, 0, STAGE_H);
+      const g = ctx.createLinearGradient(0, 0, 0, this.H);
       g.addColorStop(0, "#1b2a3a");
       g.addColorStop(1, "#0b1420");
       ctx.fillStyle = g;
-      ctx.fillRect(0, 0, STAGE_W, STAGE_H);
+      ctx.fillRect(0, 0, this.W, this.H);
     }
     if (this.bgDim > 0) {
       ctx.fillStyle = `rgba(8, 10, 24, ${this.bgDim})`;
-      ctx.fillRect(0, 0, STAGE_W, STAGE_H);
+      ctx.fillRect(0, 0, this.W, this.H);
     }
-    const v = ctx.createRadialGradient(STAGE_W / 2, STAGE_H * 0.55, STAGE_H * 0.35, STAGE_W / 2, STAGE_H * 0.55, STAGE_W * 0.7);
+    const v = ctx.createRadialGradient(this.W / 2, this.H * 0.55, this.H * 0.35, this.W / 2, this.H * 0.55, this.W * 0.7);
     v.addColorStop(0, "rgba(0,0,0,0)");
     v.addColorStop(1, "rgba(0,0,0,0.55)");
     ctx.fillStyle = v;
-    ctx.fillRect(0, 0, STAGE_W, STAGE_H);
+    ctx.fillRect(0, 0, this.W, this.H);
   }
 
   private drawActorTo(a: Actor) {
@@ -478,7 +529,7 @@ export class Stage {
     const size = unit + pad * 2;
     const x = Math.round(a.x + a.knock);
     const bob = a.anim === "combat_idle" || a.anim === "idle" ? Math.sin(a.bob / 420) * 1.5 : 0;
-    const y = Math.round(FLOOR_Y - unit * 0.94 - a.lift + bob);
+    const y = Math.round(this.floor - unit * 0.94 - a.lift + bob);
     const step = a.manualStep ?? a.step;
 
     const plain = !a.niebla && a.hitFlash <= 0 && a.alpha >= 1;
@@ -530,6 +581,7 @@ export class Stage {
       ctx.translate((Math.random() - 0.5) * m * 2, (Math.random() - 0.5) * m * 2);
     }
     this.drawBackground();
+    ctx.translate(this.ox, 0);
 
     // Niebla al ras del suelo, detrás de los personajes.
     for (const e of this.effects) if (e.kind === "particle" && e.gravity === 0) this.drawParticle(e);
@@ -548,7 +600,7 @@ export class Stage {
     if (this.flashTime > 0) {
       ctx.fillStyle = this.flashColor;
       ctx.globalAlpha = (this.flashTime / this.flashMax) * 0.45;
-      ctx.fillRect(0, 0, STAGE_W, STAGE_H);
+      ctx.fillRect(0, 0, this.W, this.H);
       ctx.globalAlpha = 1;
     }
   }

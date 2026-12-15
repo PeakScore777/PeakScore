@@ -39,11 +39,12 @@ export function Portrait({ load, label }: { load: () => Promise<ActorSprites | n
       const ctx = canvas?.getContext("2d");
       if (!alive || !sprites || !canvas || !ctx) return;
       ctx.clearRect(0, 0, canvas.width, canvas.height);
-      drawActor(ctx, sprites, "idle", 0, 2, -8, -4, 2);
+      // Busto: cabeza y torso del sprite, grande y de frente.
+      drawActor(ctx, sprites, "idle", 0, 2, -60, -26, 5);
     }).catch(() => undefined);
     return () => { alive = false; };
   }, []);
-  return <canvas ref={ref} width={112} height={112} className={styles.portrait} role="img" aria-label={label} />;
+  return <canvas ref={ref} width={200} height={200} className={styles.portrait} role="img" aria-label={label} />;
 }
 
 // ---------------------------------------------------------------- Título
@@ -96,15 +97,16 @@ export function DialoguePanel({ line, index, total, portrait, onNext }: { line: 
     if (key === "Enter" || key === " ") { event.preventDefault(); advance(); }
   });
 
+  const side = line.quien === "heroe" ? "right" : "left";
   return (
-    <button type="button" className={styles.dialogue} onClick={advance} data-dialogue={line.quien}>
+    <div className={styles.dialogueWrap} data-side={side}>
       <Portrait key={line.quien} load={() => portrait(line.quien)} label={NAMES[line.quien]} />
-      <span className={styles.dialogueBody}>
-        <span className={styles.speaker}>{NAMES[line.quien]}</span>
+      <button type="button" className={styles.dialogue} onClick={advance} data-dialogue={line.quien}>
+        <span className={styles.nameplate}>{NAMES[line.quien]}</span>
         <span className={styles.dialogueText}>{line.texto.slice(0, shown)}<span className={styles.ghost}>{line.texto.slice(shown)}</span></span>
-        <span className={styles.dialogueHint}>{typing ? "Clic para ver todo" : index + 1 < total ? "Clic o Enter para seguir" : "Clic o Enter"}</span>
-      </span>
-    </button>
+        <span className={styles.dialogueHint} aria-hidden="true">{typing ? "" : index + 1 < total ? "▼" : "■"}</span>
+      </button>
+    </div>
   );
 }
 

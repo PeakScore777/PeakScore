@@ -89,6 +89,21 @@ function shuffled<T>(items: T[]) {
 
 export default function JuegoApp() {
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const wrapRef = useRef<HTMLDivElement>(null);
+  const panelRef = useRef<HTMLElement>(null);
+  const dockRef = useRef<"bottom" | "center">("center");
+
+  /** El canvas toma el tamaño de la pantalla y el suelo queda encima del panel. */
+  const syncLayout = useCallback((instant = false) => {
+    const stage = stageRef.current;
+    const wrap = wrapRef.current;
+    if (!stage || !wrap) return;
+    const box = wrap.getBoundingClientRect();
+    stage.resize(box.width, box.height);
+    const panel = panelRef.current;
+    const reserve = dockRef.current === "bottom" && panel ? box.bottom - panel.getBoundingClientRect().top : 0;
+    stage.setBottomReserve(reserve, box.height, instant);
+  }, []);
   const stageRef = useRef<Stage | null>(null);
   const catalogRef = useRef<LpcCatalog | null>(null);
   const shopRef = useRef<{ characters: { id: string; preview: unknown }[]; starter: unknown } | null>(null);
@@ -194,6 +209,7 @@ export default function JuegoApp() {
         const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
         const stage = new Stage(canvasRef.current, { reducedMotion: reduced });
         stageRef.current = stage;
+        syncLayout(true);
         stage.start();
         await stage.setBackground(SCENES.camino, 0.25);
         const [heroSprites, sage] = await Promise.all([spritesFor("heroe"), spritesFor("sabio")]);
@@ -210,8 +226,12 @@ export default function JuegoApp() {
 
     const onVisibility = () => setPaused(document.hidden);
     document.addEventListener("visibilitychange", onVisibility);
+    const observer = new ResizeObserver(() => syncLayout());
+    if (wrapRef.current) observer.observe(wrapRef.current);
+    if (panelRef.current) observer.observe(panelRef.current);
     return () => {
       cancelled = true;
+      observer.disconnect();
       document.removeEventListener("visibilitychange", onVisibility);
       cancelFlow();
       stageRef.current?.destroy();
@@ -809,20 +829,24 @@ export default function JuegoApp() {
   const total = index?.conceptos.length ?? 0;
   const mastered = index ? masteredCount(progressRef.current, index.conceptos.map((c) => c.id)) : 0;
 
+  const dock: "bottom" | "center" = ui.k === "titulo" || ui.k === "resumen" || ui.k === "cargando" || ui.k === "error" ? "center" : "bottom";
+  useEffect(() => {
+    dockRef.current = dock;
+    syncLayout();
+  }, [dock, ui, syncLayout]);
+
   return (
     <main className={styles.page}>
-      <div className={styles.frame}>
-        <div className={styles.stageWrap}>
-          <canvas ref={canvasRef} className={styles.canvas} aria-label="Escenario del juego" role="img" />
-          <div className={styles.fade} data-on={fade} aria-hidden="true" />
-          {hud && <Hud hud={hud} onPotion={drinkPotion} canDrink={canDrink} />}
-          <div className={styles.toggles}>
-            <button type="button" className={styles.toggle} aria-pressed={settings.sonido} onClick={toggleSound}>{settings.sonido ? "Sonido: sí" : "Sonido: no"}</button>
-            <button type="button" className={styles.toggle} aria-pressed={settings.calma} onClick={toggleCalm} title="Sin tiempo y sin golpes críticos">{settings.calma ? "Modo calma" : "Con tiempo"}</button>
-          </div>
+      <div className={styles.frame} ref={wrapRef}>
+        <canvas ref={canvasRef} className={styles.canvas} aria-label="Escenario del juego" role="img" />
+        <div className={styles.fade} data-on={fade} aria-hidden="true" />
+        {hud && <Hud hud={hud} onPotion={drinkPotion} canDrink={canDrink} />}
+        <div className={styles.toggles}>
+          <button type="button" className={styles.toggle} aria-pressed={settings.sonido} onClick={toggleSound}>{settings.sonido ? "Sonido: sí" : "Sonido: no"}</button>
+          <button type="button" className={styles.toggle} aria-pressed={settings.calma} onClick={toggleCalm} title="Sin tiempo y sin golpes críticos">{settings.calma ? "Modo calma" : "Con tiempo"}</button>
         </div>
 
-        <section className={styles.panel} aria-live="polite">
+        <section ref={panelRef} className={styles.panel} data-dock={dock} data-kind={ui.k} aria-live="polite">
           {ui.k === "cargando" && <p className={styles.loading}>{ui.texto}</p>}
           {ui.k === "error" && (
             <div className={styles.errorBox}>
@@ -860,7 +884,6 @@ export default function JuegoApp() {
           {ui.k === "resumen" && <SummaryPanel victoria={ui.victoria} stats={ui.stats} dominados={ui.dominados} total={ui.total} onAgain={() => void play()} onTitle={() => void backToTitle()} />}
         </section>
       </div>
-      <p className={styles.footnote}>Tu progreso de repaso se guarda en este navegador.</p>
     </main>
   );
 }

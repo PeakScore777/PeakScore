@@ -90,13 +90,7 @@ export default function BattleArena() {
                   priority={index < 3}
                 />
 
-                <div
-                  aria-hidden="true"
-                  className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#090b12]/25 via-transparent to-transparent opacity-60 transition-opacity duration-500 group-hover:opacity-90 group-focus-visible:opacity-90"
-                />
-
                 <div className="pointer-events-none absolute inset-x-0 bottom-0 z-10 px-3 pb-4 pt-28 text-center sm:px-4 sm:pb-5">
-                  <div className="absolute inset-0 -z-10 bg-gradient-to-t from-[#070910]/80 via-[#070910]/35 to-transparent" />
                   <div className="transition-all duration-500 group-hover:-translate-y-1 group-focus-visible:-translate-y-1">
                     <h3
                       className="text-lg font-black tracking-[0.08em] text-[#f5c77d] drop-shadow-[0_2px_10px_rgba(0,0,0,1)] sm:text-xl"

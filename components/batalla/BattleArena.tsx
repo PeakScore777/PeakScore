@@ -13,23 +13,24 @@ type Boss = {
   image: string;
   difficulty: BossDifficulty;
   description: string;
+  announcerAudio: string;
 };
 type PresentationPhase = "selection" | "reveal" | "versus";
 
 const BOSSES: Boss[] = [
-  { id: "minotauro", name: "MINOTAURO", title: "EL SEÑOR DEL LABERINTO", image: "/images/battle/bosses/minotauro.webp", difficulty: "DIFÍCIL", description: "Adéntrate en un laberinto sin salida y demuestra que puedes encontrar la respuesta incluso cuando todos los caminos parecen iguales." },
-  { id: "ciclope", name: "CÍCLOPE", title: "EL OJO DE LA MONTAÑA", image: "/images/battle/bosses/ciclope.webp", difficulty: "DIFÍCIL", description: "Su único ojo no deja escapar ningún detalle. Analiza cada pista y supera sus desafíos de precisión y razonamiento." },
-  { id: "necrofago", name: "NECRÓFAGO", title: "EL DEVORADOR DE ALMAS", image: "/images/battle/bosses/necrofago.webp", difficulty: "DIFÍCIL", description: "Enfrenta preguntas que pondrán a prueba tu memoria y tu capacidad para conectar ideas bajo presión." },
-  { id: "licantro", name: "LICÁNTROPO", title: "AULLIDO DEL ETERNO", image: "/images/battle/bosses/licantro.webp", difficulty: "DIFÍCIL", description: "La noche es su territorio. Mantén la concentración, identifica patrones y resuelve cada reto antes de que te alcance." },
-  { id: "dracula", name: "DRÁCULA", title: "EL SEÑOR DE LA NOCHE", image: "/images/battle/bosses/dracula.webp", difficulty: "DIFÍCIL", description: "Su elegancia es una trampa: solo una mente estratégica podrá atravesar sus preguntas y resistir la oscuridad." },
-  { id: "terrakor", name: "TERRAKOR", title: "EL TITÁN DE LA TIERRA", image: "/images/battle/bosses/terrakor.webp", difficulty: "DIFÍCIL", description: "Una fortaleza de roca pondrá a prueba tus fundamentos. Construye tu respuesta paso a paso y no cedas terreno." },
-  { id: "zeus", name: "ZEUS", title: "EL SEÑOR DEL TRUENO", image: "/images/battle/bosses/zeus.webp", difficulty: "EXPERTO", description: "El poder del Olimpo exige dominio absoluto. Resuelve problemas complejos y demuestra precisión en cada decisión." },
-  { id: "susanoo", name: "SUSANOO", title: "EL GUARDIÁN DE LA TORMENTA", image: "/images/battle/bosses/susanoo.webp", difficulty: "EXPERTO", description: "Atraviesa una tormenta de desafíos avanzados donde cada decisión cuenta y no hay espacio para la duda." },
-  { id: "medusa", name: "MEDUSA", title: "LA MIRADA PETRIFICANTE", image: "/images/battle/bosses/medusa.webp", difficulty: "EXPERTO", description: "No te quedes paralizado ante sus enigmas. Observa con cuidado, interpreta la información y encuentra la solución." },
-  { id: "anubis", name: "ANUBIS", title: "EL JUEZ DEL INFRAMUNDO", image: "/images/battle/bosses/anubis.webp", difficulty: "EXPERTO", description: "Cada respuesta será pesada en su balanza. Demuestra un razonamiento sólido y supera su juicio final." },
-  { id: "leviatan", name: "LEVIATÁN", title: "EL ABISMO VIVIENTE", image: "/images/battle/bosses/leviatan.webp", difficulty: "EXPERTO", description: "Desciende a un océano de preguntas exigentes y conserva la calma para encontrar la respuesta correcta." },
-  { id: "atlas", name: "ATLAS", title: "EL GOLEM COLOSAL", image: "/images/battle/bosses/atlas.webp", difficulty: "EXPERTO", description: "Este golem colosal sostiene el peso del mundo. Enfrenta sus pruebas más exigentes combinando conocimientos, estrategia y precisión." },
-  { id: "xen-arion", name: "XENARION", title: "EL VISITANTE ESTELAR", image: "/images/battle/bosses/xenarion.webp", difficulty: "EXPERTO", description: "Un desafío fuera de este mundo: conecta conceptos, piensa de forma crítica y demuestra hasta dónde llega tu conocimiento." },
+  { id: "minotauro", name: "MINOTAURO", title: "EL SEÑOR DEL LABERINTO", image: "/images/battle/bosses/minotauro.webp", difficulty: "DIFÍCIL", description: "Adéntrate en un laberinto sin salida y demuestra que puedes encontrar la respuesta incluso cuando todos los caminos parecen iguales.", announcerAudio: "/audio/battle/announcer/minotauro.mp3" },
+  { id: "ciclope", name: "CÍCLOPE", title: "EL OJO DE LA MONTAÑA", image: "/images/battle/bosses/ciclope.webp", difficulty: "DIFÍCIL", description: "Su único ojo no deja escapar ningún detalle. Analiza cada pista y supera sus desafíos de precisión y razonamiento.", announcerAudio: "/audio/battle/announcer/ciclope.mp3" },
+  { id: "necrofago", name: "NECRÓFAGO", title: "EL DEVORADOR DE ALMAS", image: "/images/battle/bosses/necrofago.webp", difficulty: "DIFÍCIL", description: "Enfrenta preguntas que pondrán a prueba tu memoria y tu capacidad para conectar ideas bajo presión.", announcerAudio: "/audio/battle/announcer/necrofago.mp3" },
+  { id: "licantro", name: "LICÁNTROPO", title: "AULLIDO DEL ETERNO", image: "/images/battle/bosses/licantro.webp", difficulty: "DIFÍCIL", description: "La noche es su territorio. Mantén la concentración, identifica patrones y resuelve cada reto antes de que te alcance.", announcerAudio: "/audio/battle/announcer/licantro.mp3" },
+  { id: "dracula", name: "DRÁCULA", title: "EL SEÑOR DE LA NOCHE", image: "/images/battle/bosses/dracula.webp", difficulty: "DIFÍCIL", description: "Su elegancia es una trampa: solo una mente estratégica podrá atravesar sus preguntas y resistir la oscuridad.", announcerAudio: "/audio/battle/announcer/dracula.mp3" },
+  { id: "terrakor", name: "TERRAKOR", title: "EL TITÁN DE LA TIERRA", image: "/images/battle/bosses/terrakor.webp", difficulty: "DIFÍCIL", description: "Una fortaleza de roca pondrá a prueba tus fundamentos. Construye tu respuesta paso a paso y no cedas terreno.", announcerAudio: "/audio/battle/announcer/terrakor.mp3" },
+  { id: "zeus", name: "ZEUS", title: "EL SEÑOR DEL TRUENO", image: "/images/battle/bosses/zeus.webp", difficulty: "EXPERTO", description: "El poder del Olimpo exige dominio absoluto. Resuelve problemas complejos y demuestra precisión en cada decisión.", announcerAudio: "/audio/battle/announcer/zeus.mp3" },
+  { id: "susanoo", name: "SUSANOO", title: "EL GUARDIÁN DE LA TORMENTA", image: "/images/battle/bosses/susanoo.webp", difficulty: "EXPERTO", description: "Atraviesa una tormenta de desafíos avanzados donde cada decisión cuenta y no hay espacio para la duda.", announcerAudio: "/audio/battle/announcer/susanoo.mp3" },
+  { id: "medusa", name: "MEDUSA", title: "LA MIRADA PETRIFICANTE", image: "/images/battle/bosses/medusa.webp", difficulty: "EXPERTO", description: "No te quedes paralizado ante sus enigmas. Observa con cuidado, interpreta la información y encuentra la solución.", announcerAudio: "/audio/battle/announcer/medusa.mp3" },
+  { id: "anubis", name: "ANUBIS", title: "EL JUEZ DEL INFRAMUNDO", image: "/images/battle/bosses/anubis.webp", difficulty: "EXPERTO", description: "Cada respuesta será pesada en su balanza. Demuestra un razonamiento sólido y supera su juicio final.", announcerAudio: "/audio/battle/announcer/anubis.mp3" },
+  { id: "leviatan", name: "LEVIATÁN", title: "EL ABISMO VIVIENTE", image: "/images/battle/bosses/leviatan.webp", difficulty: "EXPERTO", description: "Desciende a un océano de preguntas exigentes y conserva la calma para encontrar la respuesta correcta.", announcerAudio: "/audio/battle/announcer/leviatan.mp3" },
+  { id: "atlas", name: "ATLAS", title: "EL GOLEM COLOSAL", image: "/images/battle/bosses/atlas.webp", difficulty: "EXPERTO", description: "Este golem colosal sostiene el peso del mundo. Enfrenta sus pruebas más exigentes combinando conocimientos, estrategia y precisión.", announcerAudio: "/audio/battle/announcer/atlas.mp3" },
+  { id: "xen-arion", name: "XENARION", title: "EL VISITANTE ESTELAR", image: "/images/battle/bosses/xenarion.webp", difficulty: "EXPERTO", description: "Un desafío fuera de este mundo: conecta conceptos, piensa de forma crítica y demuestra hasta dónde llega tu conocimiento.", announcerAudio: "/audio/battle/announcer/xenarion.mp3" },
 ];
 
 export default function BattleArena() {
@@ -37,6 +38,7 @@ export default function BattleArena() {
   const [phase, setPhase] = useState<PresentationPhase>("selection");
   const rosterRef = useRef<HTMLDivElement | null>(null);
   const selectedThumbRef = useRef<HTMLButtonElement | null>(null);
+  const announcerAudioRef = useRef<HTMLAudioElement | null>(null);
   const selectedBoss = BOSSES.find((boss) => boss.id === selectedBossId) ?? BOSSES[0];
   const activeIndex = BOSSES.findIndex((boss) => boss.id === selectedBoss.id);
 
@@ -62,15 +64,40 @@ export default function BattleArena() {
     return () => window.clearTimeout(timer);
   }, [phase]);
 
+  const stopAnnouncer = () => {
+    const currentAudio = announcerAudioRef.current;
+    if (!currentAudio) return;
+    currentAudio.pause();
+    currentAudio.currentTime = 0;
+    announcerAudioRef.current = null;
+  };
+
+  const playBossAnnouncer = (boss: Boss) => {
+    stopAnnouncer();
+
+    const audio = new Audio(boss.announcerAudio);
+    audio.preload = "auto";
+    audio.volume = 1;
+    announcerAudioRef.current = audio;
+
+    void audio.play().catch((error: unknown) => {
+      console.warn("No se pudo reproducir el anuncio de " + boss.name, error);
+    });
+
+    audio.addEventListener("ended", () => {
+      if (announcerAudioRef.current === audio) announcerAudioRef.current = null;
+    }, { once: true });
+  };
+
   const selectBoss = (boss: Boss) => {
     setSelectedBossId(boss.id);
     setPhase("selection");
+    playBossAnnouncer(boss);
   };
 
   const moveSelection = (direction: number) => {
     const nextIndex = (activeIndex + direction + BOSSES.length) % BOSSES.length;
-    setSelectedBossId(BOSSES[nextIndex].id);
-    setPhase("selection");
+    selectBoss(BOSSES[nextIndex]);
   };
 
   const handleRosterKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
@@ -82,14 +109,17 @@ export default function BattleArena() {
       moveSelection(1);
     } else if (event.key === "Home") {
       event.preventDefault();
-      setSelectedBossId(BOSSES[0].id);
+      selectBoss(BOSSES[0]);
     } else if (event.key === "End") {
       event.preventDefault();
-      setSelectedBossId(BOSSES[BOSSES.length - 1].id);
+      selectBoss(BOSSES[BOSSES.length - 1]);
     }
   };
 
-  const returnToSelection = () => setPhase("selection");
+  const returnToSelection = () => {
+    stopAnnouncer();
+    setPhase("selection");
+  };
 
   return (
     <main className="relative isolate flex min-h-[100svh] flex-col overflow-hidden bg-[#080a12] px-3 pb-5 pt-5 text-white sm:px-6 sm:pt-7 lg:px-10">

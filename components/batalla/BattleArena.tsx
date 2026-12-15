@@ -1,5 +1,5 @@
 import Image from "next/image";
-import { Coins, Swords, Zap } from "lucide-react";
+import { Swords } from "lucide-react";
 
 type BossDifficulty = "DIFÍCIL" | "EXPERTO";
 
@@ -77,21 +77,7 @@ export default function BattleArena() {
                 </div>
 
               </div>
-              <div className="w-full border-x border-b border-zinc-400/40 bg-zinc-200 px-2.5 py-3 text-center text-zinc-900 shadow-[0_5px_14px_rgba(0,0,0,0.12)] dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-100">
-                <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1 text-[11px] font-extrabold sm:text-xs">
-                  <span className="inline-flex items-center gap-1.5"><Zap size={14} className="text-[#d69b20]" fill="currentColor" />600 XP</span>
-                  <span className="inline-flex items-center gap-1.5"><Coins size={14} className="text-[#c99528]" />50 PeakCoins</span>
-                </div>
-                <p className="mt-1.5 text-[10px] font-extrabold text-[#9a6a08] dark:text-[#f4c75e] sm:text-[11px]">
-                  PREMIUM: 1500 XP · 150 PeakCoins
-                </p>
-                <p
-                  className="mt-1 text-[9px] font-bold tracking-[0.2em] text-[#805a37] dark:text-[#f0bd83] sm:text-[10px]"
-                  style={{ fontFamily: "var(--font-name-epic-rpg), Georgia, serif" }}
-                >
-                  {boss.difficulty}
-                </p>
-              </div>
+
             </article>
           ))}
         </section>

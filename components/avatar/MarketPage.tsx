@@ -339,7 +339,7 @@ export default function MarketPage() {
   const [shop, setShop] = useState<AvatarShop | null>(null);
   const [index, setIndex] = useState<MarketIndex | null>(null);
   const [myAvatar, setMyAvatar] = useState<AvatarConfig | null>(null);
-  const [ownership, setOwnership] = useState<OwnershipResponse>({ coins: 0, ownedOffers: [], ownedItems: [], shopReady: false });
+  const [ownership, setOwnership] = useState<OwnershipResponse>({ coins: 0, ownedOffers: [], ownedItems: [], infiniteCoins: false, shopReady: false });
   const [signedIn, setSignedIn] = useState(true);
   const [loadError, setLoadError] = useState("");
   const [category, setCategory] = useState<CategoryId>("personajes");
@@ -385,7 +385,7 @@ export default function MarketPage() {
           if (!res.ok) return;
           const body = (await res.json()) as Partial<OwnershipResponse> & { config?: unknown };
           if (cancelled) return;
-          setOwnership({ coins: Number(body.coins ?? 0), ownedOffers: body.ownedOffers ?? [], ownedItems: body.ownedItems ?? [], shopReady: Boolean(body.shopReady) });
+          setOwnership({ coins: Number(body.coins ?? 0), ownedOffers: body.ownedOffers ?? [], ownedItems: body.ownedItems ?? [], infiniteCoins: body.infiniteCoins === true, shopReady: Boolean(body.shopReady) });
           if (body.config) setMyAvatar(sanitizeAvatarConfig(loadedCatalog, body.config));
         } catch {
           /* sin conexión: se puede mirar pero no comprar */
@@ -469,6 +469,7 @@ export default function MarketPage() {
         coins: Number(body.coins ?? ownership.coins),
         ownedOffers: body.ownedOffers ?? ownership.ownedOffers,
         ownedItems: body.ownedItems ?? ownership.ownedItems,
+        infiniteCoins: body.infiniteCoins ?? ownership.infiniteCoins,
         shopReady: true,
       });
 
@@ -617,7 +618,7 @@ export default function MarketPage() {
   // ------------------------------------------------ Ficha abierta
   const selectedCharacter = selection?.kind === "character" ? findCharacter(catalog, shop, selection.id) : null;
   const selectedPiece = selection?.kind === "piece" && catalog.items[selection.id] && shop.piecePrices[selection.id] !== undefined ? selection : null;
-  const shared = { catalog, shop, index, baseAvatar, ownedItems, ownedOffers, coins: ownership.coins, canBuy, signedIn, buying, onBuy: purchase, onInsufficient: showInsufficientBalance, onUse: useInEditor, onOpen: open };
+  const shared = { catalog, shop, index, baseAvatar, ownedItems, ownedOffers, coins: ownership.coins, infiniteCoins: ownership.infiniteCoins, canBuy, signedIn, buying, onBuy: purchase, onInsufficient: showInsufficientBalance, onUse: useInEditor, onOpen: open };
 
   return (
     <main className={`${styles.studio} ${styles.shop} min-h-[calc(100vh-64px)] px-4 pb-16 pt-6 sm:px-6 lg:px-10`}>
@@ -727,9 +728,9 @@ export default function MarketPage() {
               </div>
               <FilterSelect label="Tipo" value={category} options={CATEGORIES}
                 onChange={(v) => { setCategory(v); setGroupId(null); setRace("all"); resetPage(); }} />
-              <span className={styles.coinPill} aria-label={`${formatCoins(ownership.coins)} PeakCoins`}>
+              <span className={styles.coinPill} aria-label={ownership.infiniteCoins ? "PeakCoins ilimitados" : `${formatCoins(ownership.coins)} PeakCoins`}>
                 <Image src="/images/currency/peakcoin.webp" alt="" width={20} height={20} unoptimized style={{ imageRendering: "pixelated" }} />
-                {formatCoins(ownership.coins)}
+                {ownership.infiniteCoins ? "∞" : formatCoins(ownership.coins)}
               </span>
             </header>
 
@@ -858,6 +859,7 @@ type DetailShared = {
   ownedItems: Set<string>;
   ownedOffers: Set<string>;
   coins: number;
+  infiniteCoins: boolean;
   canBuy: boolean;
   signedIn: boolean;
   buying: string | null;
@@ -890,9 +892,9 @@ function Stage({ catalog, config, label, rarity, children }: { catalog: LpcCatal
   );
 }
 
-function BuyButton({ label, price, coins, canBuy, signedIn, busy, onBuy, onInsufficient, primary = true }: { label: string; price: number; coins: number; canBuy: boolean; signedIn: boolean; busy: boolean; onBuy: () => void; onInsufficient: () => void; primary?: boolean }) {
+function BuyButton({ label, price, coins, infiniteCoins, canBuy, signedIn, busy, onBuy, onInsufficient, primary = true }: { label: string; price: number; coins: number; infiniteCoins: boolean; canBuy: boolean; signedIn: boolean; busy: boolean; onBuy: () => void; onInsufficient: () => void; primary?: boolean }) {
   const [confirming, setConfirming] = useState(false);
-  const missing = Math.max(0, price - coins);
+  const missing = infiniteCoins ? 0 : Math.max(0, price - coins);
 
   const handleClick = () => {
     if (missing > 0) {
@@ -912,9 +914,9 @@ function BuyButton({ label, price, coins, canBuy, signedIn, busy, onBuy, onInsuf
 }
 
 /** Oferta secundaria discreta: la pieza en todos sus colores. */
-function AllColorsOffer({ count, price, coins, canBuy, busy, onBuy, onInsufficient }: { count: number; price: number; coins: number; canBuy: boolean; busy: boolean; onBuy: () => void; onInsufficient: () => void }) {
+function AllColorsOffer({ count, price, coins, infiniteCoins, canBuy, busy, onBuy, onInsufficient }: { count: number; price: number; coins: number; infiniteCoins: boolean; canBuy: boolean; busy: boolean; onBuy: () => void; onInsufficient: () => void }) {
   const [confirming, setConfirming] = useState(false);
-  const affordable = coins >= price;
+  const affordable = infiniteCoins || coins >= price;
 
   const handleClick = () => {
     if (!affordable) {
@@ -937,7 +939,7 @@ function AllColorsOffer({ count, price, coins, canBuy, busy, onBuy, onInsufficie
   );
 }
 
-function PieceDetail({ catalog, shop, baseAvatar, ownedItems, coins, canBuy, signedIn, buying, onBuy, onInsufficient, onUse, onOpen, itemId, colorKey }: DetailShared & { itemId: string; colorKey: string | null }) {
+function PieceDetail({ catalog, shop, baseAvatar, ownedItems, coins, infiniteCoins, canBuy, signedIn, buying, onBuy, onInsufficient, onUse, onOpen, itemId, colorKey }: DetailShared & { itemId: string; colorKey: string | null }) {
   const item = catalog.items[itemId];
   const unit = shop.piecePrices[itemId];
   const options = colorsOf(catalog, itemId);
@@ -973,10 +975,10 @@ function PieceDetail({ catalog, shop, baseAvatar, ownedItems, coins, canBuy, sig
           <hr className="my-5 border-[var(--navy-line)]" />
           <dl className={styles.detailList}>
             <dt>Precio</dt>
-            <dd className={`${styles.display} text-2xl text-[var(--cyan)]`}>{ownsThis ? <span className="text-[#7fd1a1]">Ya es tuya</span> : <CoinAmount value={option ? unit : fullPrice} />}</dd>
+            <dd className={`${styles.display} text-2xl text-[var(--cyan)]`}>{ownsThis ? <span className={styles.ownedText}>Ya es tuya</span> : <CoinAmount value={option ? unit : fullPrice} />}</dd>
             <dd className="col-span-full flex flex-col gap-3 sm:col-start-2">
               {!ownsThis && (
-                <BuyButton key={thisOffer} label={option ? `Comprar en ${option.label.toLocaleLowerCase("es")}` : "Comprar"} price={option ? unit : fullPrice} coins={coins} canBuy={canBuy} signedIn={signedIn} busy={buying === thisOffer} onBuy={() => void onBuy(thisOffer, name)} onInsufficient={() => onInsufficient(option ? unit : fullPrice)} />
+                <BuyButton key={thisOffer} label={option ? `Comprar en ${option.label.toLocaleLowerCase("es")}` : "Comprar"} price={option ? unit : fullPrice} coins={coins} infiniteCoins={infiniteCoins} canBuy={canBuy} signedIn={signedIn} busy={buying === thisOffer} onBuy={() => void onBuy(thisOffer, name)} onInsufficient={() => onInsufficient(option ? unit : fullPrice)} />
               )}
               {ownsThis && (
                 <button type="button" className={styles.secondaryButton} onClick={() => onUse(worn)}>
@@ -990,7 +992,7 @@ function PieceDetail({ catalog, shop, baseAvatar, ownedItems, coins, canBuy, sig
               <>
                 <dt>Todos los colores</dt>
                 <dd>
-                  <AllColorsOffer count={options.length} price={fullPrice} coins={coins} canBuy={canBuy} busy={buying === pieceOfferId(itemId)} onBuy={() => void onBuy(pieceOfferId(itemId), `${item.n} en todos los colores`)} onInsufficient={() => onInsufficient(fullPrice)} />
+                  <AllColorsOffer count={options.length} price={fullPrice} coins={coins} infiniteCoins={infiniteCoins} canBuy={canBuy} busy={buying === pieceOfferId(itemId)} onBuy={() => void onBuy(pieceOfferId(itemId), `${item.n} en todos los colores`)} onInsufficient={() => onInsufficient(fullPrice)} />
                 </dd>
               </>
             )}
@@ -1036,7 +1038,7 @@ function PieceDetail({ catalog, shop, baseAvatar, ownedItems, coins, canBuy, sig
   );
 }
 
-function CharacterDetail({ catalog, shop, index, baseAvatar, ownedItems, ownedOffers, coins, canBuy, signedIn, buying, onBuy, onInsufficient, onUse, onOpen, character }: DetailShared & { character: ShopCharacter }) {
+function CharacterDetail({ catalog, shop, index, baseAvatar, ownedItems, ownedOffers, coins, infiniteCoins, canBuy, signedIn, buying, onBuy, onInsufficient, onUse, onOpen, character }: DetailShared & { character: ShopCharacter }) {
   const [trying, setTrying] = useState(true);
   const owned = ownedOffers.has(character.id);
   const deal = bundleDiscount(character, shop, ownedItems);
@@ -1069,8 +1071,8 @@ function CharacterDetail({ catalog, shop, index, baseAvatar, ownedItems, ownedOf
           <dl className={styles.detailList}>
             <dt>Precio</dt>
             <dd className={`${styles.display} text-2xl text-[var(--cyan)]`}>
-              {owned ? <span className="text-[#7fd1a1]">Ya es tuyo</span>
-                : deal.ownedAll ? <span className="text-[#7fd1a1]">Ya tienes todas sus piezas</span>
+              {owned ? <span className={styles.ownedText}>Ya es tuyo</span>
+                : deal.ownedAll ? <span className={styles.ownedText}>Ya tienes todas sus piezas</span>
                   : rebajado ? <span className="inline-flex flex-wrap items-center gap-3"><CoinAmount value={deal.listPrice} struck /> <CoinAmount value={deal.price} /></span>
                     : <CoinAmount value={character.price} />}
             </dd>
@@ -1080,7 +1082,7 @@ function CharacterDetail({ catalog, shop, index, baseAvatar, ownedItems, ownedOf
               </dd>
             )}
             <dd className="col-span-full flex flex-col gap-3 sm:col-start-2">
-              {!owned && !deal.ownedAll && <BuyButton label="Comprar" price={deal.price} coins={coins} canBuy={canBuy} signedIn={signedIn} busy={buying === character.id} onBuy={() => void onBuy(character.id, character.name)} onInsufficient={() => onInsufficient(deal.price)} />}
+              {!owned && !deal.ownedAll && <BuyButton label="Comprar" price={deal.price} coins={coins} infiniteCoins={infiniteCoins} canBuy={canBuy} signedIn={signedIn} busy={buying === character.id} onBuy={() => void onBuy(character.id, character.name)} onInsufficient={() => onInsufficient(deal.price)} />}
               {owned && (
                 <button type="button" className={styles.secondaryButton} onClick={() => onUse(character.preview)}>
                   <Shirt size={17} aria-hidden="true" /> Ponérmelo en el avatar

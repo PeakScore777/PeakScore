@@ -46,7 +46,7 @@ type ProfileData = {
   isAdmin?: boolean;
 };
 
-type DropdownName = "learn" | "community" | null;
+type DropdownName = "learn" | "practice" | "community" | null;
 
 type NavigationItem = {
   href: string;
@@ -84,6 +84,19 @@ const LEARN_ITEMS: NavigationItem[] = [
     href: "/aprender/mira-y-aprende",
     label: "Mira y aprende",
     description: "Descubre cursos y videos por materia.",
+  },
+];
+
+const PRACTICE_ITEMS: NavigationItem[] = [
+  {
+    href: "/simulacros",
+    label: "Simulacros",
+    description: "Practica con pruebas tipo ICFES y mide tu progreso.",
+  },
+  {
+    href: "/batalla",
+    label: "Batalla",
+    description: "Enfréntate a jefes y supera desafíos especiales.",
   },
 ];
 
@@ -229,7 +242,6 @@ export default function GlobalNavbar() {
   const [profileOpen, setProfileOpen] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [bugOpen, setBugOpen] = useState(false);
-  const [checkingAuth, setCheckingAuth] = useState(false);
 
   const isDark = theme === "dark";
   const displayName =
@@ -506,46 +518,6 @@ export default function GlobalNavbar() {
   }
 
   /* ============================================================
-     NAVEGACIÓN A SIMULACROS
-     ============================================================ */
-
-  async function handleSimulations() {
-    closeMenus();
-
-    if (!navigator.onLine || checkingAuth) return;
-
-    setCheckingAuth(true);
-
-    try {
-      const {
-        data: { session },
-        error,
-      } = await supabase.auth.getSession();
-
-      if (error) {
-        discardNavbarDiagnostic(
-          "[GlobalNavbar] Error verificando sesión:",
-          error,
-        );
-
-        router.push("/login");
-        return;
-      }
-
-      router.push(session?.user ? "/simulacros" : "/login");
-    } catch (error) {
-      discardNavbarDiagnostic(
-        "[GlobalNavbar] Error al abrir simulacros:",
-        error,
-      );
-
-      router.push("/login");
-    } finally {
-      setCheckingAuth(false);
-    }
-  }
-
-  /* ============================================================
      CERRAR SESIÓN
      ============================================================ */
 
@@ -669,38 +641,41 @@ export default function GlobalNavbar() {
                     dark={isDark}
                     items={LEARN_ITEMS}
                     onClose={() => setOpenDropdown(null)}
-                  >
-                    <button
-                      type="button"
-                      onClick={() => void handleSimulations()}
-                      disabled={checkingAuth}
-                      className={`block w-full rounded-xl px-4 py-3 text-left transition ${
-                        isDark
-                          ? "hover:bg-white/[0.06]"
-                          : "hover:bg-slate-50"
-                      }`}
-                    >
-                      <span
-                        className={`block text-[13px] font-black ${
-                          isDark
-                            ? "text-white"
-                            : "text-slate-900"
-                        }`}
-                      >
-                        Simulacros
-                      </span>
+                  />
+                )}
+              </div>
 
-                      <span
-                        className={`mt-1 block text-[11px] leading-5 ${
-                          isDark
-                            ? "text-white/45"
-                            : "text-slate-500"
-                        }`}
-                      >
-                        Practica con preguntas tipo ICFES.
-                      </span>
-                    </button>
-                  </DropdownPanel>
+              {/* PRÁCTICA */}
+              <div
+                className="relative after:absolute after:left-0 after:right-0 after:top-full after:h-2 after:content-['']"
+                onMouseEnter={() => setOpenDropdown("practice")}
+                onMouseLeave={() => setOpenDropdown(null)}
+                onFocus={() => setOpenDropdown("practice")}
+              >
+                <button
+                  type="button"
+                  onClick={() => toggleDropdown("practice")}
+                  aria-expanded={openDropdown === "practice"}
+                  className={`${baseNavClass} ${
+                    isActivePath(pathname, "/simulacros") || isActivePath(pathname, "/batalla")
+                      ? activeNavClass
+                      : normalNavClass
+                  }`}
+                >
+                  Práctica
+                  <ChevronDown
+                    className={`h-3.5 w-3.5 opacity-55 transition-transform ${
+                      openDropdown === "practice" ? "rotate-180" : ""
+                    }`}
+                  />
+                </button>
+
+                {openDropdown === "practice" && (
+                  <DropdownPanel
+                    dark={isDark}
+                    items={PRACTICE_ITEMS}
+                    onClose={() => setOpenDropdown(null)}
+                  />
                 )}
               </div>
 
@@ -1261,14 +1236,22 @@ export default function GlobalNavbar() {
 
               <section className="global-navbar-mobile-drawer-section" aria-label="Práctica">
                 <p>PRÁCTICA</p>
-                <button
-                  type="button"
-                  onClick={() => void handleSimulations()}
-                  disabled={checkingAuth}
-                  className="global-navbar-mobile-drawer-action"
+                <MobileNavLink
+                  href="/simulacros"
+                  dark={isDark}
+                  active={isActivePath(pathname, "/simulacros")}
+                  onClick={closeMenus}
                 >
-                  <span>Práctica</span>
-                </button>
+                  <span>Simulacros</span>
+                </MobileNavLink>
+                <MobileNavLink
+                  href="/batalla"
+                  dark={isDark}
+                  active={isActivePath(pathname, "/batalla")}
+                  onClick={closeMenus}
+                >
+                  <span>Batalla</span>
+                </MobileNavLink>
               </section>
 
               <section className="global-navbar-mobile-drawer-section" aria-label="Comunidad">

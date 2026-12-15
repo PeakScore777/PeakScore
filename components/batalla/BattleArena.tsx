@@ -93,15 +93,19 @@ export default function BattleArena() {
                 <div className="pointer-events-none absolute inset-x-0 bottom-0 z-10 px-3 pb-4 pt-20 text-center sm:px-4 sm:pb-5">
                   <div
                     aria-hidden="true"
-                    className="absolute inset-x-[5%] bottom-0 -z-10 h-[88%] bg-gradient-to-t from-black/92 via-black/55 to-transparent"
+                    className="pointer-events-none absolute inset-x-0 bottom-0 z-0 h-[58%]"
+                    style={{
+                      background:
+                        "radial-gradient(ellipse 72% 100% at 50% 100%, rgba(0,0,0,0.92) 0%, rgba(0,0,0,0.68) 45%, rgba(0,0,0,0.25) 72%, transparent 100%)",
+                    }}
                   />
-                  <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-[10px] font-semibold text-white drop-shadow-[0_2px_8px_rgba(0,0,0,1)] sm:text-[11px]">
+                  <div className="relative z-10 flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-[10px] font-semibold text-white drop-shadow-[0_2px_8px_rgba(0,0,0,1)] sm:text-[11px]">
                     <span className="inline-flex items-center gap-1"><Zap size={12} className="text-[#f5c34e]" />600 XP</span>
                     <span className="inline-flex items-center gap-1"><Coins size={12} className="text-[#f3c65e]" />50 PeakCoins</span>
                     <span className="text-[#f0c65c]">PREMIUM: 1500 XP · 150 PeakCoins</span>
                   </div>
                   <p
-                    className="mt-1 text-[10px] font-bold tracking-[0.2em] text-[#f0bd83] drop-shadow-[0_2px_8px_rgba(0,0,0,1)]"
+                    className="relative z-10 mt-1 text-[10px] font-bold tracking-[0.2em] text-[#f0bd83] drop-shadow-[0_2px_8px_rgba(0,0,0,1)]"
                     style={{ fontFamily: "var(--font-name-epic-rpg), Georgia, serif" }}
                   >
                     {boss.difficulty}

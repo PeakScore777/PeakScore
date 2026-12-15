@@ -481,6 +481,17 @@ export default function MarketPage() {
 
   const showInsufficientBalance = (required: number) => {
     setInsufficientBalance({ available: ownership.coins, required });
+
+    // El efecto solo se reproduce al intentar una compra sin saldo suficiente.
+    try {
+      const audio = new Audio("/sounds/insufficient-balance.wav");
+      audio.volume = 0.7;
+      void audio.play().catch(() => {
+        // Si el navegador bloquea el audio, el modal sigue funcionando.
+      });
+    } catch {
+      // La falta de soporte de audio no debe impedir abrir el aviso.
+    }
   };
 
   const useInEditor = (config: AvatarConfig) => {

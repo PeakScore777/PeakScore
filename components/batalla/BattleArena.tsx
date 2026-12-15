@@ -70,6 +70,12 @@ export default function BattleArena() {
                   priority={index < 3}
                 />
 
+                <div className="pointer-events-none absolute inset-x-6 top-1/2 z-10 -translate-y-1/2 text-center opacity-0 transition-all duration-300 ease-out group-hover:opacity-100 group-focus-visible:opacity-100">
+                  <p className="mx-auto max-w-[34ch] translate-y-2 text-sm font-medium leading-6 text-white opacity-0 drop-shadow-[0_2px_8px_rgba(0,0,0,1)] transition-all duration-300 group-hover:translate-y-0 group-hover:opacity-100 group-focus-visible:translate-y-0 group-focus-visible:opacity-100 sm:text-base">
+                    {boss.description}
+                  </p>
+                </div>
+
               </div>
             </article>
           ))}

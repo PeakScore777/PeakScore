@@ -1273,16 +1273,93 @@ export class World {
       const s = Math.min(W / this.map.w, H / this.map.h);
       const ox = (W - this.map.w * s) / 2;
       const oy = (H - this.map.h * s) / 2;
+      const X = (x: number) => ox + tile(x) * s;
+      const Y = (y: number) => oy + tile(y) * s;
       g.drawImage(mini, ox, oy, this.map.w * s, this.map.h * s);
-      const dot = (x: number, y: number, color: string, r: number) => {
-        g.fillStyle = color;
+      // Tono de pergamino y cuadrícula.
+      g.fillStyle = "rgba(120, 90, 40, 0.16)";
+      g.fillRect(ox, oy, this.map.w * s, this.map.h * s);
+      g.strokeStyle = "rgba(40, 24, 8, 0.18)";
+      g.lineWidth = 1;
+      for (let gx = 0; gx <= this.map.w; gx += 10) { g.beginPath(); g.moveTo(ox + gx * s, oy); g.lineTo(ox + gx * s, oy + this.map.h * s); g.stroke(); }
+      for (let gy = 0; gy <= this.map.h; gy += 10) { g.beginPath(); g.moveTo(ox, oy + gy * s); g.lineTo(ox + this.map.w * s, oy + gy * s); g.stroke(); }
+
+      const pin = (x: number, y: number, fill: string, shape: "casa" | "cueva" | "templo" | "fogata" | "cofre" | "portal") => {
+        const px = X(x);
+        const py = Y(y);
+        g.lineWidth = 2;
+        g.strokeStyle = "#1a0d06";
+        g.fillStyle = fill;
         g.beginPath();
-        g.arc(ox + tile(x) * s, oy + tile(y) * s, r, 0, Math.PI * 2);
+        if (shape === "casa") { g.moveTo(px - 8, py); g.lineTo(px, py - 9); g.lineTo(px + 8, py); g.lineTo(px + 6, py); g.lineTo(px + 6, py + 7); g.lineTo(px - 6, py + 7); g.lineTo(px - 6, py); g.closePath(); }
+        else if (shape === "templo") { g.moveTo(px - 12, py + 8); g.lineTo(px - 7, py - 2); g.lineTo(px - 3, py - 2); g.lineTo(px - 3, py - 9); g.lineTo(px + 3, py - 9); g.lineTo(px + 3, py - 2); g.lineTo(px + 7, py - 2); g.lineTo(px + 12, py + 8); g.closePath(); }
+        else if (shape === "cueva") { g.arc(px, py + 2, 9, Math.PI, 0); g.lineTo(px + 9, py + 6); g.lineTo(px - 9, py + 6); g.closePath(); }
+        else if (shape === "fogata") { g.moveTo(px, py - 8); g.quadraticCurveTo(px + 7, py, px, py + 6); g.quadraticCurveTo(px - 7, py, px, py - 8); }
+        else if (shape === "cofre") g.rect(px - 6, py - 4, 12, 9);
+        else g.arc(px, py, 7, 0, Math.PI * 2);
         g.fill();
+        g.stroke();
+        if (shape === "cueva") { g.fillStyle = "#0a0806"; g.beginPath(); g.arc(px, py + 4, 4, Math.PI, 0); g.fill(); }
       };
-      for (const m of marks) dot(m.x, m.y, m.color, 5);
-      dot(this.player.x, this.player.y, "#ffffff", 6);
-      dot(this.player.x, this.player.y, "#ff4a5a", 4);
+      for (const p of this.map.pois) {
+        if (p.kind === "casa") pin(p.x, p.y - 30, "#e8c55a", "casa");
+        else if (p.kind === "templo") pin(p.x, p.y - 50, "#f2c14e", "templo");
+        else if (p.kind === "cueva") pin(p.x, p.y - 20, "#8d847a", "cueva");
+        else if (p.kind === "fogata") pin(p.x, p.y, "#ff9a3a", "fogata");
+        else if (p.kind === "cofre" && !this.opened.has(p.id)) pin(p.x, p.y, "#b8803e", "cofre");
+        else if (p.kind === "portal") pin(p.x, p.y - 20, "#7ad7ff", "portal");
+      }
+      for (const a of this.actors.values()) {
+        if (a.kind !== "enemy" || a.state === "dead") continue;
+        g.fillStyle = a.elite ? "#ff5c8a" : "#b06cff";
+        g.fillRect(Math.round(X(a.x)) - 2, Math.round(Y(a.y)) - 2, 4, 4);
+      }
+      // Nombres de las zonas.
+      g.textAlign = "center";
+      g.textBaseline = "middle";
+      g.font = `${Math.round(s * 1.7)}px ${this.font}`;
+      for (const z of this.map.zones) {
+        if (z.id === "rio") continue;
+        const zx = X(z.x);
+        const zy = Y(z.y) + (z.id === "aldea" ? s * 5 : z.id === "templo" ? s * 4 : 0);
+        g.lineWidth = 4;
+        g.strokeStyle = "#1a0d06";
+        g.strokeText(z.nombre, zx, zy);
+        g.fillStyle = "#fff3cf";
+        g.fillText(z.nombre, zx, zy);
+      }
+      for (const m of marks) {
+        const bob = Math.sin(this.time / 220) * 3;
+        g.fillStyle = m.color;
+        g.strokeStyle = "#1a0d06";
+        g.lineWidth = 2;
+        g.beginPath();
+        g.moveTo(X(m.x), Y(m.y) - 4 + bob);
+        g.lineTo(X(m.x) - 8, Y(m.y) - 18 + bob);
+        g.lineTo(X(m.x) + 8, Y(m.y) - 18 + bob);
+        g.closePath();
+        g.fill();
+        g.stroke();
+      }
+      // Tú: punto con halo.
+      const px = X(this.player.x);
+      const py = Y(this.player.y);
+      g.fillStyle = "rgba(255,74,90,0.25)";
+      g.beginPath(); g.arc(px, py, 12 + Math.sin(this.time / 200) * 3, 0, Math.PI * 2); g.fill();
+      g.fillStyle = "#ffffff"; g.beginPath(); g.arc(px, py, 7, 0, Math.PI * 2); g.fill();
+      g.fillStyle = "#ff4a5a"; g.beginPath(); g.arc(px, py, 5, 0, Math.PI * 2); g.fill();
+      // Rosa de los vientos.
+      const cx = ox + this.map.w * s - 46;
+      const cy = oy + 46;
+      g.fillStyle = "rgba(26,13,6,0.55)";
+      g.beginPath(); g.arc(cx, cy, 30, 0, Math.PI * 2); g.fill();
+      g.fillStyle = "#f2c14e";
+      g.beginPath(); g.moveTo(cx, cy - 26); g.lineTo(cx + 7, cy); g.lineTo(cx, cy + 26); g.lineTo(cx - 7, cy); g.closePath(); g.fill();
+      g.fillStyle = "#ef3a55";
+      g.beginPath(); g.moveTo(cx, cy - 26); g.lineTo(cx + 7, cy); g.lineTo(cx - 7, cy); g.closePath(); g.fill();
+      g.font = `12px ${this.font}`;
+      g.fillStyle = "#fff3cf";
+      g.fillText("N", cx, cy - 36 + 2);
       return;
     }
     const s = 3;

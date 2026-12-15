@@ -959,8 +959,8 @@ export default function JuegoApp() {
       const critMs = critWindow(runRef.current!.amuletos);
       descartadasRef.current = [];
       const view: QuestionUi = {
-        k: "pregunta", card, opciones: shuffle(card.opciones, Math.random), chosen: null, result: null, netError: false,
-        startedAt: Date.now(), critMs, calma, enemigo: `Nv ${foe.nivel} · ${foe.nombre}`, combo, plumas: s.pluma, descartadas: [],
+        k: "pregunta", quien: foe.id, card, opciones: shuffle(card.opciones, Math.random), chosen: null, result: null, netError: false,
+        startedAt: Date.now(), critMs, calma, enemigo: `Nivel ${foe.nivel} · te pregunta`, combo, plumas: s.pluma, descartadas: [],
       };
       if (!calma) startTimer(flow, TIMER_MS);
       const picked = await ask<{ option: string | null; at: number }>({ ...view, espera: "pick" }, flow, "pick");
@@ -1392,7 +1392,7 @@ export default function JuegoApp() {
     const card = deck.draw();
     if (!card) return;
     descartadasRef.current = [];
-    const view: QuestionUi = { k: "pregunta", card, opciones: shuffle(card.opciones, Math.random), chosen: null, result: null, netError: false, startedAt: Date.now(), critMs: 0, calma: true, enemigo: "Adivinanza de Chía", combo: 0, plumas: 0, descartadas: [] };
+    const view: QuestionUi = { k: "pregunta", quien: "chia", card, opciones: shuffle(card.opciones, Math.random), chosen: null, result: null, netError: false, startedAt: Date.now(), critMs: 0, calma: true, enemigo: "Adivinanza", combo: 0, plumas: 0, descartadas: [] };
     const picked = await ask<{ option: string | null; at: number }>({ ...view, espera: "pick" }, flow, "pick");
     const chosenView: QuestionUi = { ...view, chosen: picked.option, espera: undefined };
     setUi(chosenView);
@@ -1648,6 +1648,22 @@ export default function JuegoApp() {
 
   // ------------------------------------------------------------ Render
 
+  function pauseSummary() {
+    const sv = saveRef.current;
+    const idx = indexRef.current;
+    const ids = idx?.conceptos.map((c) => c.id) ?? [];
+    return {
+      level: sv?.level ?? 1,
+      aciertos: sv?.totals.aciertos ?? 0,
+      fallos: sv?.totals.fallos ?? 0,
+      victorias: sv?.totals.victorias ?? 0,
+      monedas: sv?.totals.monedas ?? 0,
+      oro: sv?.oro ?? 0,
+      doradas: masteredCount(progressRef.current, ids),
+      total: ids.length,
+    };
+  }
+
   const index = indexRef.current;
   const s = stats;
   const bookRows = (() => {
@@ -1681,6 +1697,7 @@ export default function JuegoApp() {
             zone={clock.zone}
             onPotion={drinkWorld}
             onMap={() => openMap(true)}
+            onPause={() => openMenu(true)}
             minimapRef={minimapRef}
           />
         )}
@@ -1736,6 +1753,8 @@ export default function JuegoApp() {
               paused={paused}
               timerMs={TIMER_MS}
               temas={index?.temas ?? {}}
+              speaker={speakerOf(ui.quien)}
+              portrait={(id) => spritesFor(id)}
               onPick={(option) => answer("pick", { option, at: Date.now() })}
               onRetry={() => answer("retry", true)}
               onContinue={() => answer("continue", true)}
@@ -1760,7 +1779,9 @@ export default function JuegoApp() {
           <PauseMenu
             sonido={settings.sonido}
             calma={settings.calma}
+            summary={pauseSummary()}
             onResume={() => openMenu(false)}
+            onMap={() => { openMenu(false); openMap(true); }}
             onSound={toggleSound}
             onCalm={toggleCalm}
             onUnstuck={unstuck}
@@ -1775,7 +1796,8 @@ export default function JuegoApp() {
               { color: "#ff4a5a", label: "Tú" },
               { color: "#ffd54a", label: "Misión" },
               { color: "#ff9a3a", label: "Fogatas" },
-              { color: "#e8c55a", label: "Casas, cueva y templo" },
+              { color: "#e8c55a", label: "Lugares" },
+              { color: "#b06cff", label: "Criaturas" },
             ]}
           />
         )}

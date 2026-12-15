@@ -337,7 +337,7 @@ export default function BattleArena() {
       </section>
 
       {/* Selector compacto: conserva la elección de cualquiera de los 13 guardianes. */}
-      <section aria-label="Selector de guardianes" className="relative z-20 mx-auto mt-2 w-full max-w-[1900px] shrink-0 -translate-y-5">
+      <section aria-label="Selector de guardianes" className="relative z-20 mx-auto mt-2 w-full max-w-[1900px] shrink-0 -translate-y-10">
         <div className="relative flex items-center">
           <button
             type="button"

@@ -1,7 +1,7 @@
 "use client";
 
 import Image from "next/image";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ChevronLeft, ChevronRight, Swords, X } from "lucide-react";
 
 type BossDifficulty = "DIFÍCIL" | "EXPERTO";
@@ -32,17 +32,60 @@ const BOSSES: Boss[] = [
 ];
 
 export default function BattleArena() {
-  const [activeIndex, setActiveIndex] = useState(3);
+  const [selectedBossId, setSelectedBossId] = useState("licantro");
   const [phase, setPhase] = useState<PresentationPhase>("selection");
-  const selectedBoss = BOSSES[activeIndex];
+  const rosterRef = useRef<HTMLDivElement | null>(null);
+  const selectedThumbRef = useRef<HTMLButtonElement | null>(null);
+  const selectedBoss = BOSSES.find((boss) => boss.id === selectedBossId) ?? BOSSES[0];
+  const activeIndex = BOSSES.findIndex((boss) => boss.id === selectedBoss.id);
+
+  useEffect(() => {
+    const roster = rosterRef.current;
+    const selectedThumb = selectedThumbRef.current;
+    if (!roster || !selectedThumb) return;
+
+    const rosterBounds = roster.getBoundingClientRect();
+    const thumbBounds = selectedThumb.getBoundingClientRect();
+    const targetScrollLeft =
+      roster.scrollLeft +
+      thumbBounds.left -
+      rosterBounds.left -
+      (roster.clientWidth - thumbBounds.width) / 2;
+
+    roster.scrollTo({ left: targetScrollLeft, behavior: "smooth" });
+  }, [selectedBossId]);
+
   useEffect(() => {
     if (phase !== "reveal") return;
     const timer = window.setTimeout(() => setPhase("versus"), 1900);
     return () => window.clearTimeout(timer);
   }, [phase]);
 
+  const selectBoss = (boss: Boss) => {
+    setSelectedBossId(boss.id);
+    setPhase("selection");
+  };
+
   const moveSelection = (direction: number) => {
-    setActiveIndex((current) => (current + direction + BOSSES.length) % BOSSES.length);
+    const nextIndex = (activeIndex + direction + BOSSES.length) % BOSSES.length;
+    setSelectedBossId(BOSSES[nextIndex].id);
+    setPhase("selection");
+  };
+
+  const handleRosterKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
+    if (event.key === "ArrowLeft") {
+      event.preventDefault();
+      moveSelection(-1);
+    } else if (event.key === "ArrowRight") {
+      event.preventDefault();
+      moveSelection(1);
+    } else if (event.key === "Home") {
+      event.preventDefault();
+      setSelectedBossId(BOSSES[0].id);
+    } else if (event.key === "End") {
+      event.preventDefault();
+      setSelectedBossId(BOSSES[BOSSES.length - 1].id);
+    }
   };
 
   const returnToSelection = () => setPhase("selection");
@@ -69,7 +112,7 @@ export default function BattleArena() {
               fill
               priority
               sizes="(max-width: 1023px) 96vw, 64vw"
-              className="object-cover object-[center_50%] drop-shadow-[0_0_34px_rgba(120,145,255,0.22)]"
+              className="object-contain drop-shadow-[0_0_34px_rgba(120,145,255,0.22)]"
             />
           </div>
           <div className="pointer-events-none absolute bottom-0 left-1/2 h-10 w-3/4 -translate-x-1/2 rounded-[50%] bg-black/60 blur-2xl" />
@@ -102,54 +145,77 @@ export default function BattleArena() {
         </div>
       </section>
 
-      <section aria-label="Elige uno de los trece guardianes" className="relative z-20 mx-auto w-full max-w-[1600px] shrink-0">
-        <button
-          type="button"
-          aria-label="Guardián anterior"
-          onClick={() => moveSelection(-1)}
-          className="absolute bottom-10 left-0 top-10 z-30 flex w-9 -translate-x-0 items-center justify-center text-red-500 drop-shadow-[0_0_12px_rgba(255,0,30,0.8)] transition hover:scale-110 hover:text-red-300 sm:w-12"
-        >
-          <ChevronLeft size={38} strokeWidth={3} />
-        </button>
-
-        <div className="boss-roster-scroll flex items-end gap-2 overflow-x-auto px-9 pb-2 pt-4 sm:gap-3 sm:px-14 lg:gap-4">
-          {[...BOSSES.slice(activeIndex), ...BOSSES.slice(0, activeIndex)].map((boss) => {
-            const index = BOSSES.findIndex((item) => item.id === boss.id);
-            const isActive = index === activeIndex;
-            return (
-              <button
-                key={boss.id}
-                type="button"
-                aria-label={"Seleccionar " + boss.name}
-                aria-pressed={isActive}
-                onClick={() => setActiveIndex(index)}
-                className={"group relative mb-1 shrink-0 overflow-hidden border transition-all duration-300 snap-center " +
-                  (isActive
-                    ? "h-[154px] w-[104px] -translate-y-2 scale-[1.04] border-red-400 shadow-[0_0_0_2px_rgba(239,68,68,.75),0_0_28px_rgba(239,30,50,.45)] sm:h-[214px] sm:w-[146px] lg:h-[228px] lg:w-[156px]"
-                    : "h-[132px] w-[88px] border-white/25 opacity-65 grayscale hover:opacity-95 hover:grayscale-0 sm:h-[180px] sm:w-[122px] lg:h-[196px] lg:w-[134px]")}
-              >
-                <Image
-                  src={boss.image}
-                  alt=""
-                  fill
-                  sizes="(max-width: 639px) 104px, 156px"
-                  className={"object-cover transition-all duration-300 " + (isActive ? "scale-[1.02]" : "group-hover:scale-105")}
-                />
-                {!isActive && <span className="pointer-events-none absolute inset-0 bg-black/20 transition-colors group-hover:bg-transparent" />}
-                {isActive && <span aria-hidden="true" className="pointer-events-none absolute inset-0 border-2 border-red-400/80" />}
-              </button>
-            );
-          })}
+      <section aria-label="Selector de guardianes" className="relative z-20 mx-auto w-full max-w-[1600px] shrink-0">
+        <div className="mb-2 flex items-center justify-center gap-3 text-[9px] font-bold tracking-[0.24em] text-white/45 sm:text-[10px]">
+          <span className="h-px w-8 bg-red-500/40" />
+          {String(activeIndex + 1).padStart(2, "0")} / {String(BOSSES.length).padStart(2, "0")}
+          <span className="h-px w-8 bg-red-500/40" />
         </div>
 
-        <button
-          type="button"
-          aria-label="Siguiente guardián"
-          onClick={() => moveSelection(1)}
-          className="absolute bottom-10 right-0 top-10 z-30 flex w-9 items-center justify-center text-red-500 drop-shadow-[0_0_12px_rgba(255,0,30,0.8)] transition hover:scale-110 hover:text-red-300 sm:w-12"
-        >
-          <ChevronRight size={38} strokeWidth={3} />
-        </button>
+        <div className="relative flex items-center">
+          <button
+            type="button"
+            aria-label="Guardián anterior"
+            title="Anterior (←)"
+            onClick={() => moveSelection(-1)}
+            className="group z-30 flex h-16 w-10 shrink-0 items-center justify-center border-y border-l border-red-500/50 bg-gradient-to-r from-[#400912] to-[#19070d]/90 text-red-300 shadow-[0_0_18px_rgba(220,20,40,0.14)] transition duration-200 hover:w-12 hover:border-red-300 hover:bg-[#5c0d19] hover:text-white hover:shadow-[0_0_24px_rgba(255,30,55,0.38)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-300 sm:h-20 sm:w-14"
+          >
+            <ChevronLeft size={34} strokeWidth={2.8} className="transition-transform group-hover:-translate-x-0.5" />
+          </button>
+
+          <div
+            ref={rosterRef}
+            className="boss-roster-scroll flex min-w-0 flex-1 items-end gap-2 overflow-x-auto px-2 pb-3 pt-4 sm:gap-3 sm:px-4 lg:gap-4"
+            onKeyDown={handleRosterKeyDown}
+          >
+            {BOSSES.map((boss, index) => {
+              const isActive = boss.id === selectedBoss.id;
+              return (
+                <button
+                  key={boss.id}
+                  ref={isActive ? selectedThumbRef : null}
+                  type="button"
+                  aria-label={"Seleccionar " + boss.name}
+                  aria-pressed={isActive}
+                  onClick={() => selectBoss(boss)}
+                  className={"group relative mb-1 shrink-0 snap-center overflow-hidden border bg-[#0b0d14] transition-[height,width,opacity,filter,transform,box-shadow,border-color] duration-250 ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-300 " +
+                    (isActive
+                      ? "h-[158px] w-[108px] -translate-y-2 scale-[1.04] border-red-400 opacity-100 shadow-[0_0_0_2px_rgba(239,68,68,.75),0_0_30px_rgba(239,30,50,.48)] sm:h-[216px] sm:w-[148px] lg:h-[230px] lg:w-[158px]"
+                      : "h-[132px] w-[88px] border-white/20 opacity-55 grayscale hover:scale-[1.03] hover:border-red-300/60 hover:opacity-100 hover:grayscale-0 sm:h-[180px] sm:w-[122px] lg:h-[196px] lg:w-[134px]")}
+                  aria-current={isActive ? "true" : undefined}
+                >
+                  <Image
+                    src={boss.image}
+                    alt=""
+                    fill
+                    sizes="(max-width: 639px) 108px, 158px"
+                    className={"object-cover transition-transform duration-300 " + (isActive ? "scale-[1.02]" : "group-hover:scale-105")}
+                  />
+                  {!isActive && <span className="pointer-events-none absolute inset-0 bg-black/20 transition-colors group-hover:bg-transparent" />}
+                  {isActive && (
+                    <>
+                      <span aria-hidden="true" className="pointer-events-none absolute inset-0 border-2 border-red-400/90" />
+                      <span aria-hidden="true" className="pointer-events-none absolute inset-x-0 bottom-0 h-1 bg-red-500 shadow-[0_0_14px_rgba(255,30,55,0.9)]" />
+                    </>
+                  )}
+                  <span className={"absolute inset-x-0 bottom-0 truncate bg-black/75 px-1 py-1 text-[7px] font-black tracking-[0.08em] text-white sm:text-[9px] " + (isActive ? "opacity-100" : "opacity-0 group-hover:opacity-100")}>
+                    {boss.name}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+
+          <button
+            type="button"
+            aria-label="Siguiente guardián"
+            title="Siguiente (→)"
+            onClick={() => moveSelection(1)}
+            className="group z-30 flex h-16 w-10 shrink-0 items-center justify-center border-y border-r border-red-500/50 bg-gradient-to-l from-[#400912] to-[#19070d]/90 text-red-300 shadow-[0_0_18px_rgba(220,20,40,0.14)] transition duration-200 hover:w-12 hover:border-red-300 hover:bg-[#5c0d19] hover:text-white hover:shadow-[0_0_24px_rgba(255,30,55,0.38)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-300 sm:h-20 sm:w-14"
+          >
+            <ChevronRight size={34} strokeWidth={2.8} className="transition-transform group-hover:translate-x-0.5" />
+          </button>
+        </div>
       </section>
 
       {phase !== "selection" && (

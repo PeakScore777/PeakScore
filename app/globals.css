@@ -15644,3 +15644,37 @@ body::-webkit-scrollbar-thumb:hover {
   background: #b0b0b0;
   background-clip: padding-box;
 }
+
+
+/* Battle arena: scrollbar azul minimalista, sin carril ni fondo visible. */
+html:has(.battle-arena-page),
+body:has(.battle-arena-page) {
+  scrollbar-width: thin;
+  scrollbar-color: #2497ff transparent;
+}
+html:has(.battle-arena-page)::-webkit-scrollbar,
+body:has(.battle-arena-page)::-webkit-scrollbar {
+  width: 5px;
+  height: 5px;
+  background: transparent;
+}
+html:has(.battle-arena-page)::-webkit-scrollbar-track,
+body:has(.battle-arena-page)::-webkit-scrollbar-track,
+html:has(.battle-arena-page)::-webkit-scrollbar-corner,
+body:has(.battle-arena-page)::-webkit-scrollbar-corner {
+  background: transparent !important;
+  border: 0 !important;
+  box-shadow: none !important;
+}
+html:has(.battle-arena-page)::-webkit-scrollbar-thumb,
+body:has(.battle-arena-page)::-webkit-scrollbar-thumb {
+  border: 1px solid transparent;
+  border-radius: 999px;
+  background: #2497ff;
+  background-clip: padding-box;
+}
+html:has(.battle-arena-page)::-webkit-scrollbar-thumb:hover,
+body:has(.battle-arena-page)::-webkit-scrollbar-thumb:hover {
+  background: #58b0ff;
+  background-clip: padding-box;
+}

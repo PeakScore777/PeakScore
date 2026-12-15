@@ -1,27 +1,30 @@
 import Image from "next/image";
 import { Swords } from "lucide-react";
 
+type BossDifficulty = "DIFÍCIL" | "EXPERTO";
+
 type Boss = {
   id: string;
   name: string;
   title: string;
   image: string;
+  difficulty: BossDifficulty;
 };
 
 const BOSSES: Boss[] = [
-  { id: "zeus", name: "ZEUS", title: "EL SEÑOR DEL TRUENO", image: "/images/battle/bosses/zeus.webp" },
-  { id: "susanoo", name: "SUSANOO", title: "EL GUARDIÁN DE LA TORMENTA", image: "/images/battle/bosses/susanoo.webp" },
-  { id: "anubis", name: "ANUBIS", title: "EL JUEZ DEL INFRAMUNDO", image: "/images/battle/bosses/anubis.webp" },
-  { id: "medusa", name: "MEDUSA", title: "LA MIRADA PETRIFICANTE", image: "/images/battle/bosses/medusa.webp" },
-  { id: "dracula", name: "DRÁCULA", title: "EL SEÑOR DE LA NOCHE", image: "/images/battle/bosses/dracula.webp" },
-  { id: "licantro", name: "LICÁNTRO", title: "AULLIDO DEL ETERNO", image: "/images/battle/bosses/licantro.webp" },
-  { id: "necrofago", name: "NECRÓFAGO", title: "EL DEVORADOR DE ALMAS", image: "/images/battle/bosses/necrofago.webp" },
-  { id: "leviatan", name: "LEVIATÁN", title: "EL ABISMO VIVIENTE", image: "/images/battle/bosses/leviatan.webp" },
-  { id: "terrakor", name: "TERRAKOR", title: "EL TITÁN DE LA TIERRA", image: "/images/battle/bosses/terrakor.webp" },
-  { id: "atlas", name: "ATLAS", title: "EL GOLEM COLOSAL", image: "/images/battle/bosses/atlas.webp" },
-  { id: "xen-arion", name: "XEN ARION", title: "EL VISITANTE ESTELAR", image: "/images/battle/bosses/xenarion.webp" },
-  { id: "minotauro", name: "MINOTAURO", title: "EL SEÑOR DEL LABERINTO", image: "/images/battle/bosses/minotauro.webp" },
-  { id: "ciclope", name: "CÍCLOPE", title: "EL OJO DE LA MONTAÑA", image: "/images/battle/bosses/ciclope.webp" },
+  { id: "minotauro", name: "MINOTAURO", title: "EL SEÑOR DEL LABERINTO", image: "/images/battle/bosses/minotauro.webp", difficulty: "DIFÍCIL" },
+  { id: "ciclope", name: "CÍCLOPE", title: "EL OJO DE LA MONTAÑA", image: "/images/battle/bosses/ciclope.webp", difficulty: "DIFÍCIL" },
+  { id: "necrofago", name: "NECRÓFAGO", title: "EL DEVORADOR DE ALMAS", image: "/images/battle/bosses/necrofago.webp", difficulty: "DIFÍCIL" },
+  { id: "licantro", name: "LICÁNTROPO", title: "AULLIDO DEL ETERNO", image: "/images/battle/bosses/licantro.webp", difficulty: "DIFÍCIL" },
+  { id: "dracula", name: "DRÁCULA", title: "EL SEÑOR DE LA NOCHE", image: "/images/battle/bosses/dracula.webp", difficulty: "DIFÍCIL" },
+  { id: "terrakor", name: "TERRAKOR", title: "EL TITÁN DE LA TIERRA", image: "/images/battle/bosses/terrakor.webp", difficulty: "DIFÍCIL" },
+  { id: "zeus", name: "ZEUS", title: "EL SEÑOR DEL TRUENO", image: "/images/battle/bosses/zeus.webp", difficulty: "EXPERTO" },
+  { id: "susanoo", name: "SUSANOO", title: "EL GUARDIÁN DE LA TORMENTA", image: "/images/battle/bosses/susanoo.webp", difficulty: "EXPERTO" },
+  { id: "medusa", name: "MEDUSA", title: "LA MIRADA PETRIFICANTE", image: "/images/battle/bosses/medusa.webp", difficulty: "EXPERTO" },
+  { id: "anubis", name: "ANUBIS", title: "EL JUEZ DEL INFRAMUNDO", image: "/images/battle/bosses/anubis.webp", difficulty: "EXPERTO" },
+  { id: "leviatan", name: "LEVIATÁN", title: "EL ABISMO VIVIENTE", image: "/images/battle/bosses/leviatan.webp", difficulty: "EXPERTO" },
+  { id: "atlas", name: "ATLAS", title: "EL GOLEM COLOSAL", image: "/images/battle/bosses/atlas.webp", difficulty: "EXPERTO" },
+  { id: "xen-arion", name: "XENARION", title: "EL VISITANTE ESTELAR", image: "/images/battle/bosses/xenarion.webp", difficulty: "EXPERTO" },
 ];
 
 export default function BattleArena() {
@@ -82,17 +85,42 @@ export default function BattleArena() {
           {BOSSES.map((boss, index) => (
             <article
               key={boss.id}
-              aria-label={`${boss.name}: ${boss.title}`}
-              className="group relative w-full max-w-[380px] overflow-hidden bg-[#0a0c13] aspect-[4/7] transition-transform duration-300 hover:-translate-y-1"
+              aria-label={`${boss.name}: ${boss.title}. Dificultad ${boss.difficulty.toLowerCase()}.`}
+              className="group relative aspect-[4/7] w-full max-w-[380px] overflow-hidden rounded-[2px] border border-[#b8793d]/25 bg-[#0a0c13] shadow-[0_18px_45px_rgba(0,0,0,0.35)] transition-all duration-500 ease-out hover:-translate-y-2 hover:border-[#e3ad70]/75 hover:shadow-[0_22px_55px_rgba(190,113,55,0.22)] motion-reduce:transform-none motion-reduce:transition-none"
             >
               <Image
                 src={boss.image}
                 alt={`${boss.name} — ${boss.title}`}
                 fill
                 sizes="(max-width: 639px) 88vw, (max-width: 1279px) 44vw, 350px"
-                className="object-contain drop-shadow-[0_18px_34px_rgba(0,0,0,0.55)] transition-transform duration-500 group-hover:scale-[1.025]"
+                className="object-contain drop-shadow-[0_18px_34px_rgba(0,0,0,0.55)] transition-transform duration-700 ease-out group-hover:scale-[1.045] group-hover:brightness-[0.58] motion-reduce:transform-none motion-reduce:transition-none"
                 priority={index < 3}
               />
+
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#090b12]/80 via-transparent to-[#090b12]/15 opacity-70 transition-opacity duration-500 group-hover:opacity-100"
+              />
+
+              <div className="absolute left-3 top-3 z-10 border border-[#d59a5c]/55 bg-[#090b12]/85 px-2.5 py-1.5 shadow-[0_0_18px_rgba(213,154,92,0.12)] backdrop-blur-sm">
+                <span
+                  className="text-[8px] font-bold tracking-[0.18em] text-[#f0bd83]"
+                  style={{ fontFamily: "var(--font-press-start)" }}
+                >
+                  {boss.difficulty}
+                </span>
+              </div>
+
+              <div className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center">
+                <span
+                  className="translate-y-3 scale-90 border border-[#e8b77e]/80 bg-[#100e10]/80 px-5 py-3 text-[11px] font-black tracking-[0.24em] text-[#ffe0b5] opacity-0 shadow-[0_0_28px_rgba(224,151,83,0.35)] backdrop-blur-sm transition-all duration-500 ease-out group-hover:translate-y-0 group-hover:scale-100 group-hover:opacity-100"
+                  style={{ fontFamily: "var(--font-press-start)" }}
+                >
+                  LUCHAR
+                </span>
+              </div>
+
+              <div className="pointer-events-none absolute inset-x-0 bottom-0 z-10 h-1 bg-gradient-to-r from-transparent via-[#d59a5c] to-transparent opacity-0 transition-opacity duration-500 group-hover:opacity-100" />
             </article>
           ))}
         </section>

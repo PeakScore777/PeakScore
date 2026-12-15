@@ -109,6 +109,8 @@ export class World {
   private wipeState: { t: number; ms: number; closing: boolean; done: () => void } | null = null;
   private opened = new Set<string>();
   private objective: { x: number; y: number; label: string } | null = null;
+  /** Destino que marcó el jugador en el mapa. */
+  waypoint: { x: number; y: number } | null = null;
   private nearest: Interactable | null = null;
   private flashUntil = 0;
   private graceUntil = 0;
@@ -581,6 +583,7 @@ export class World {
   }
 
   private updateInteract() {
+    if (this.waypoint && Math.hypot(this.waypoint.x - this.player.x, this.waypoint.y - this.player.y) < 40) this.waypoint = null;
     const p = this.player;
     let best: Interactable | null = null;
     let bestD = Infinity;
@@ -803,6 +806,7 @@ export class World {
     }
     items.sort((a, b) => a.y - b.y);
     for (const it of items) it.draw();
+    if (this.waypoint) this.drawBeacon(v, this.waypoint.x, this.waypoint.y, 1);
 
     this.drawParticles(v, false);
     this.drawCloudShadows(v, left, top);
@@ -821,6 +825,204 @@ export class World {
     g.drawImage(this.view.canvas, 0, 0, this.vw, this.vh, Math.round(offX), Math.round(offY), this.vw * Z, this.vh * Z);
 
     this.drawOverlay(left, top);
+  }
+
+  setWaypoint(p: { x: number; y: number } | null) {
+    this.waypoint = p;
+  }
+
+  /** Haz de luz con bandera en el destino marcado. */
+  private drawBeacon(v: CanvasRenderingContext2D, x: number, y: number, k: number) {
+    const t = this.time / 1000;
+    const h = 120 * k;
+    const grad = v.createLinearGradient(0, y - h, 0, y);
+    grad.addColorStop(0, "rgba(122,215,255,0)");
+    grad.addColorStop(1, "rgba(122,215,255,0.45)");
+    v.fillStyle = grad;
+    v.fillRect(Math.round(x - 5 * k), Math.round(y - h), Math.round(10 * k), Math.round(h));
+    v.strokeStyle = "rgba(122,215,255,0.8)";
+    v.lineWidth = Math.max(1, k);
+    v.beginPath();
+    v.ellipse(x, y, (10 + Math.sin(t * 3) * 3) * k, (4 + Math.sin(t * 3) * 1.2) * k, 0, 0, Math.PI * 2);
+    v.stroke();
+    v.fillStyle = "#3a2410";
+    v.fillRect(Math.round(x), Math.round(y - 22 * k), Math.max(1, Math.round(1.5 * k)), Math.round(22 * k));
+    v.fillStyle = "#7ad7ff";
+    const wave = Math.sin(t * 6) * 1.5 * k;
+    v.beginPath();
+    v.moveTo(x + 1.5 * k, y - 22 * k);
+    v.lineTo(x + 13 * k, y - 18 * k + wave);
+    v.lineTo(x + 1.5 * k, y - 13 * k);
+    v.closePath();
+    v.fill();
+  }
+
+  /**
+   * Mapa interactivo: dibuja el mundo vivo con cualquier zoom, centrado en
+   * (cx, cy). De lejos se ve el mapa en miniatura con lugares y nombres; de
+   * cerca, el mismo arte del juego con las criaturas caminando.
+   */
+  renderMap(c: HTMLCanvasElement, cx: number, cy: number, scale: number, mini: HTMLCanvasElement) {
+    const g = c.getContext("2d");
+    if (!g) return;
+    const W = c.width;
+    const H = c.height;
+    const left = cx - W / 2 / scale;
+    const top = cy - H / 2 / scale;
+    const vw = W / scale;
+    const vh = H / scale;
+    g.setTransform(1, 0, 0, 1, 0, 0);
+    g.imageSmoothingEnabled = false;
+    g.fillStyle = "#06120a";
+    g.fillRect(0, 0, W, H);
+    g.setTransform(scale, 0, 0, scale, -left * scale, -top * scale);
+    const close = scale >= 0.45;
+    if (scale >= 0.16) {
+      const sx = Math.max(0, left);
+      const sy = Math.max(0, top);
+      const sw = Math.min(this.ground.width - sx, vw + 2);
+      const sh = Math.min(this.ground.height - sy, vh + 2);
+      if (sw > 0 && sh > 0) g.drawImage(this.ground, sx, sy, sw, sh, sx, sy, sw, sh);
+    } else {
+      g.drawImage(mini, 0, 0, this.map.w * TILE, this.map.h * TILE);
+    }
+    const inView = (x: number, y: number, pad: number) => x > left - pad && x < left + vw + pad && y > top - pad && y < top + vh + pad * 2;
+    const frame = Math.floor(this.time / 140);
+    type Item = { y: number; draw: () => void };
+    const items: Item[] = [];
+    if (close) {
+      for (const o of this.map.objects) {
+        if (!inView(o.x, o.y, 140)) continue;
+        const variety = Math.floor(hash2(o.x, o.y, 5) * 3);
+        const sprite = this.art.get(o.kind, o.v, o.kind === "arbol" ? variety : frame, o.kind === "cofre" && this.opened.has(o.ref ?? o.id) ? "abierto" : undefined);
+        if (sprite) items.push({ y: o.y, draw: () => drawSprite(g, sprite, o.x, o.y) });
+      }
+    } else if (scale >= 0.16) {
+      // Copas de árboles como manchas, para que el bosque se lea.
+      for (const o of this.map.objects) {
+        if ((o.kind !== "arbol" && o.kind !== "palma") || !inView(o.x, o.y, 40)) continue;
+        g.fillStyle = o.v === 3 ? "#2a3048" : o.v === 1 || o.v === 2 ? "#163a20" : "#235a26";
+        g.beginPath();
+        g.arc(o.x, o.y - 30, 22, 0, Math.PI * 2);
+        g.fill();
+      }
+    }
+    const actors = [this.player, ...this.actors.values()];
+    for (const a of actors) {
+      if (a.hidden || a.state === "dead" || !inView(a.x, a.y, 60)) continue;
+      if (close && a.sprites) {
+        items.push({ y: a.y, draw: () => {
+          const anim = a.moving ? "walk" : "idle";
+          if (a.kind === "enemy") {
+            g.globalAlpha = 0.45;
+            g.fillStyle = a.niebla ?? "#b06cff";
+            g.beginPath();
+            g.ellipse(a.x, a.y, 15, 5, 0, 0, Math.PI * 2);
+            g.fill();
+            g.globalAlpha = 1;
+          }
+          drawActor(g, a.sprites!, anim, a.step % ANIM[anim].frames.length, a.dir, Math.round(a.x - 32), Math.round(a.y - 60), 1);
+        } });
+      }
+    }
+    items.sort((p, q) => p.y - q.y);
+    for (const it of items) it.draw();
+
+    // A pantalla (sin escala): íconos, nombres, jugador y destino.
+    g.setTransform(1, 0, 0, 1, 0, 0);
+    const SX = (x: number) => (x - left) * scale;
+    const SY = (y: number) => (y - top) * scale;
+    g.textAlign = "center";
+    g.textBaseline = "middle";
+    if (!close) {
+      for (const a of this.actors.values()) {
+        if (a.hidden || a.state === "dead" || !inView(a.x, a.y, 20)) continue;
+        const x = SX(a.x);
+        const y = SY(a.y);
+        if (a.kind === "enemy") {
+          g.fillStyle = "#120a10";
+          g.fillRect(Math.round(x) - 4, Math.round(y) - 4, 8, 8);
+          g.fillStyle = a.elite ? "#ff5c8a" : a.niebla ?? "#b06cff";
+          g.fillRect(Math.round(x) - 3, Math.round(y) - 3, 6, 6);
+        } else {
+          g.fillStyle = "#120a10";
+          g.beginPath(); g.arc(x, y, 5, 0, Math.PI * 2); g.fill();
+          g.fillStyle = a.marker ? "#ffd54a" : "#f1e8d2";
+          g.beginPath(); g.arc(x, y, 3.5, 0, Math.PI * 2); g.fill();
+        }
+      }
+      const pin = (x: number, y: number, fill: string, glyph: string) => {
+        g.fillStyle = "#120a10";
+        g.beginPath(); g.arc(x, y, 11, 0, Math.PI * 2); g.fill();
+        g.fillStyle = fill;
+        g.beginPath(); g.arc(x, y, 9, 0, Math.PI * 2); g.fill();
+        g.fillStyle = "#120a10";
+        g.font = `11px ${this.font}`;
+        g.fillText(glyph, x, y + 1);
+      };
+      for (const p of this.map.pois) {
+        const x = SX(p.x);
+        const y = SY(p.y - 20);
+        if (p.kind === "casa") pin(x, y, "#e8c55a", "⌂");
+        else if (p.kind === "templo") pin(x, y, "#f2c14e", "▲");
+        else if (p.kind === "cueva") pin(x, y, "#a89c90", "☠");
+        else if (p.kind === "fogata") pin(x, y, "#ff9a3a", "♨");
+        else if (p.kind === "cofre" && !this.opened.has(p.id)) pin(x, y, "#c88a4a", "▣");
+        else if (p.kind === "portal") pin(x, y, "#7ad7ff", "◎");
+      }
+      g.font = `${Math.max(12, Math.min(18, scale * 50))}px ${this.font}`;
+      for (const z of this.map.zones) {
+        if (z.id === "rio") continue;
+        const x = SX(z.x);
+        const y = SY(z.y) + (z.id === "aldea" ? 46 * scale * 4 : 0);
+        g.lineWidth = 5;
+        g.strokeStyle = "#120a10";
+        g.strokeText(z.nombre, x, y);
+        g.fillStyle = "#fff3cf";
+        g.fillText(z.nombre, x, y);
+      }
+    }
+    if (this.objective && !this.waypoint) {
+      const x = SX(this.objective.x);
+      const y = SY(this.objective.y) - 18 + Math.sin(this.time / 220) * 3;
+      g.fillStyle = "#ffd54a"; g.strokeStyle = "#120a10"; g.lineWidth = 2;
+      g.beginPath(); g.moveTo(x, y + 12); g.lineTo(x - 9, y - 4); g.lineTo(x + 9, y - 4); g.closePath(); g.fill(); g.stroke();
+    }
+    if (this.waypoint) {
+      g.save();
+      g.setTransform(scale, 0, 0, scale, -left * scale, -top * scale);
+      this.drawBeacon(g, this.waypoint.x, this.waypoint.y, Math.max(1, 1.6 / scale));
+      g.restore();
+    }
+    // Tú: flecha dorada que mira hacia donde caminas, con un anillo que late.
+    const px = SX(this.player.x);
+    const py = SY(this.player.y) - (close ? 76 * scale : 0);
+    const ang = [-Math.PI / 2, Math.PI, Math.PI / 2, 0][this.player.dir];
+    const pulse = 14 + Math.sin(this.time / 180) * 4;
+    g.strokeStyle = "rgba(255,213,74,0.7)";
+    g.lineWidth = 2;
+    g.beginPath(); g.arc(px, py, pulse, 0, Math.PI * 2); g.stroke();
+    g.save();
+    g.translate(px, py);
+    g.rotate(ang);
+    g.fillStyle = "#120a10";
+    g.beginPath(); g.moveTo(14, 0); g.lineTo(-9, -11); g.lineTo(-4, 0); g.lineTo(-9, 11); g.closePath(); g.fill();
+    g.fillStyle = "#ffd54a";
+    g.beginPath(); g.moveTo(10, 0); g.lineTo(-6, -7); g.lineTo(-2, 0); g.lineTo(-6, 7); g.closePath(); g.fill();
+    g.fillStyle = "#fff4b0";
+    g.beginPath(); g.moveTo(10, 0); g.lineTo(-6, -7); g.lineTo(-2, 0); g.closePath(); g.fill();
+    g.restore();
+  }
+
+  /** Nombre del lugar o la zona bajo un punto del mapa. */
+  placeAt(x: number, y: number): string | null {
+    let best: { d: number; label: string } | null = null;
+    for (const p of this.map.pois) {
+      const d = Math.hypot(p.x - x, p.y - y);
+      if (d < 70 && (!best || d < best.d)) best = { d, label: p.kind === "letrero" ? "Letrero" : p.kind === "cofre" ? (this.opened.has(p.id) ? "Cofre abierto" : "Cofre sin abrir") : p.label };
+    }
+    if (best) return best.label;
+    return zoneAt(this.map, x, y)?.nombre ?? null;
   }
 
   private drawWater(v: CanvasRenderingContext2D, left: number, top: number) {
@@ -1096,16 +1298,17 @@ export class World {
       this.drawPrompt(sx(wx), sy(wy), t.label);
     }
 
-    // Objetivo de la misión: marcador o flecha en el borde.
-    if (this.objective && !this.paused) {
-      const ox = sx(this.objective.x);
-      const oy = sy(this.objective.y - 40);
+    // Objetivo (el destino marcado gana sobre la misión): marcador o flecha en el borde.
+    const goal = this.waypoint ? { ...this.waypoint, label: "Destino" } : this.objective;
+    if (goal && !this.paused) {
+      const ox = sx(goal.x);
+      const oy = sy(goal.y - 40);
       const W = this.canvas.width;
       const H = this.canvas.height;
       const margin = 46;
       if (ox > margin && oy > margin && ox < W - margin && oy < H - margin) {
         const bob = Math.sin(this.time / 240) * 4;
-        g.fillStyle = "#ffd54a";
+        g.fillStyle = this.waypoint ? "#7ad7ff" : "#ffd54a";
         g.beginPath();
         g.moveTo(ox, oy + 10 + bob);
         g.lineTo(ox - 9, oy - 6 + bob);
@@ -1136,7 +1339,7 @@ export class World {
         g.fill();
         g.stroke();
         g.restore();
-        const dist = Math.round(Math.hypot(this.objective.x - this.player.x, this.objective.y - this.player.y) / TILE);
+        const dist = Math.round(Math.hypot(goal.x - this.player.x, goal.y - this.player.y) / TILE);
         g.font = `${Math.max(11, Z * 5)}px ${this.font}`;
         g.fillStyle = "#ffe9a8";
         g.strokeStyle = "#1a1000";

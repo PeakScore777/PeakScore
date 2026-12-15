@@ -19,9 +19,10 @@ import { interior, type InteriorId } from "@/lib/game/world/interiors";
 import { TILE, buildWorld, type Poi, type WorldMap, type Zone } from "@/lib/game/world/map";
 import { NPCS, SHOP, type NpcId } from "@/lib/game/world/npcs";
 import styles from "@/components/game/juego.module.css";
+import { WorldMap as LiveMap } from "@/components/game/WorldMap";
 import {
-  BattleHud, ChestPanel, DialoguePanel, FlashcardPanel, LevelUpPanel, LootPanel, MapOverlay, PauseMenu, QuestionPanel, ShardBook, ShopPanel,
-  Toasts, TouchControls, WorldHud, ZoneBanner, useKeys,
+  BattleHud, ChestPanel, DialoguePanel, FlashcardPanel, LevelUpPanel, LootPanel, PauseMenu, QuestionPanel, ShardBook, ShopPanel,
+  Toasts, TouchControls, VersusIntro, WorldHud, ZoneBanner, useKeys,
   type Choice, type Loot, type QuestionView, type Speaker,
 } from "@/components/game/panels";
 import type { AnswerResult, FlashCard, HudState, QuestionCard, Toast, WorldStats } from "@/components/game/types";
@@ -54,7 +55,8 @@ type Ui =
   | { k: "tienda" }
   | { k: "botin"; titulo: string; nombre: string; rareza: string; texto: string }
   | { k: "nivel"; level: number; maxHp: number }
-  | { k: "libro" };
+  | { k: "libro" }
+  | { k: "versus"; id: string; nombre: string; nivel: number; frase: string; color: string; jefe: boolean };
 
 type WaitKind = "dialogo" | "eleccion" | "flashcards" | "pick" | "continue" | "retry" | "cofre" | "tienda" | "ok";
 type QuestionUi = Extract<Ui, { k: "pregunta" }>;
@@ -63,6 +65,10 @@ type Foe = { id: EnemyId; nombre: string; nivel: number; hp: number; atk: number
 type Deck = { draw: () => QuestionCard | null; retry: (card: QuestionCard) => void; applies: QuestionCard[] };
 
 class Cancelled extends Error {}
+
+const HERO_TAUNTS = ["¡Toma! Era", "¿Eso es todo, niebla? Claro que era", "¡Ja! Me la sé:", "Fácil. La respuesta es", "¡Aprende de mí! Era"];
+const FOE_TAUNTS = ["¡Jajá! Fallaste.", "La niebla gana esta.", "Te lo voy a explicar despacito…", "¿No te acuerdas? Qué lástima.", "¡Ni cerca!"];
+const pickLine = (lines: string[]) => lines[Math.floor(Math.random() * lines.length)];
 
 const TIPS = [
   "Que la próxima pregunta difícil te encuentre descansado.",
@@ -501,6 +507,7 @@ export default function JuegoApp() {
       const q = s ? questInfo(s) : null;
       if (q?.target) w.setObjective({ ...q.target, label: q.titulo });
       const marks = q?.target ? [{ x: q.target.x, y: q.target.y, color: "#ffd54a" }] : [];
+      if (w.waypoint) marks.push({ x: w.waypoint.x, y: w.waypoint.y, color: "#7ad7ff" });
       if (minimapRef.current && modoRef.current === "mundo") w.drawMinimap(minimapRef.current, mini, false, marks);
       if (fullMapRef.current && overlayRef.current.map) {
         const extra = map.pois.filter((p) => p.kind === "fogata").map((p) => ({ x: p.x, y: p.y, color: "#ff9a3a" }));
@@ -557,7 +564,10 @@ export default function JuegoApp() {
   function openMap(open: boolean) {
     overlayRef.current.map = open;
     setMapOpen(open);
-    worldRef.current?.setPaused(open || busyRef.current);
+    // Con el mapa abierto el mundo sigue vivo (las criaturas caminan), pero nadie te persigue.
+    const w = worldRef.current;
+    w?.setPaused(busyRef.current || overlayRef.current.menu);
+    w?.grace(open ? 1e9 : 3000);
   }
 
   // ------------------------------------------------------------ Flujos
@@ -939,8 +949,10 @@ export default function JuegoApp() {
       await stage.appear("enemigo");
       guard(flow);
     }
+    sfx("critico");
+    await askAuto({ k: "versus", id: foe.id, nombre: foe.nombre, nivel: foe.nivel, frase: foe.frase, color: foe.niebla, jefe: foe.kind === "jefe" }, flow, "ok", foe.kind === "jefe" ? 3800 : 2900, true);
+    sfx("click");
     if (opts.lines?.length) await sayAll(flow, foe.id, opts.lines);
-    else await say(flow, foe.id, foe.frase);
 
     let enemyHp = foe.hp;
     let blockUsed = false;
@@ -995,14 +1007,22 @@ export default function JuegoApp() {
           stats: { ...r.stats, aciertos: r.stats.aciertos + 1, criticos: r.stats.criticos + (crit ? 1 : 0), conceptos: [...new Set([...r.stats.conceptos, ...result.conceptos])] },
         });
         if (charged) sfx("destello");
+        // Se ve la respuesta marcada un instante; luego la pregunta se quita y se ve el golpe.
         setUi({ ...chosenView, result, combo });
         sfx("acierto");
+        await wait(650);
+        guard(flow);
+        setUi({ k: "none" });
         stage.text("heroe", `+${gained} XP`, "#9ad7ff", 20, 1);
         await heroStrike(flow, dmg, crit, destello);
         push({ enemigo: { ...runRef.current!.enemigo!, hp: enemyHp } });
         if (enemyHp > 0) await stage.wait(250);
         guard(flow);
-        if (enemyHp > 0) await askAuto({ ...chosenView, result, combo, auto: AUTO_MS, espera: "continue" }, flow, "continue", AUTO_MS, true);
+        // Tu personaje se burla y explica por qué era esa.
+        if (enemyHp > 0) {
+          const line = `${pickLine(HERO_TAUNTS)} **${result.respuesta}**. ${result.explicacion}`;
+          await askAuto({ k: "dialogo", text: line, speaker: speakerOf("heroe"), n: Math.random() }, flow, "dialogo", Math.max(AUTO_MS + 1500, line.length * 45), true);
+        }
       } else {
         combo = 0;
         s.totals.fallos += 1;
@@ -1012,6 +1032,10 @@ export default function JuegoApp() {
         deck.retry(card);
         push({ racha: 0, carga: 0, stats: { ...r.stats, fallos: r.stats.fallos + 1, repasar: [...r.stats.repasar.filter((x) => x.id !== card.id), { id: card.id, pregunta: card.pregunta, respuesta: result.respuesta }] } });
         setUi({ ...chosenView, result, combo });
+        sfx("fallo");
+        await wait(800);
+        guard(flow);
+        setUi({ k: "none" });
         await enemyStrike(flow, foe, dmg, blocked);
         const hp = clampHp(runRef.current!.hp - dmg, maxHp);
         push({ hp });
@@ -1022,7 +1046,8 @@ export default function JuegoApp() {
           if (xpEarned) await gainXp(null, Math.round(xpEarned / 2));
           return false;
         }
-        await ask({ ...chosenView, result, combo, espera: "continue" }, flow, "continue");
+        // El enemigo te corrige: la respuesta buena y por qué.
+        await say(flow, foe.id, `${result.tiempoAgotado ? "¡Muy lento!" : pickLine(FOE_TAUNTS)} Era **${result.respuesta}**. ${result.explicacion}`);
       }
     }
 
@@ -1687,7 +1712,7 @@ export default function JuegoApp() {
         <canvas ref={stageCanvasRef} className={styles.canvas} data-on={modo === "escena"} aria-label="Escena" role="img" />
         <div className={styles.fade} data-on={fade} aria-hidden="true" />
 
-        {modo === "escena" && hud && <BattleHud hud={hud} onPotion={drinkBattle} canDrink={canDrink} />}
+        {modo === "escena" && hud && <BattleHud hud={hud} onPotion={drinkBattle} canDrink={canDrink} portrait={(id) => spritesFor(id)} level={stats?.level ?? 1} />}
         {modo === "mundo" && s && ui.k !== "cargando" && (
           <WorldHud
             stats={s}
@@ -1772,6 +1797,9 @@ export default function JuegoApp() {
           )}
           {ui.k === "botin" && <LootPanel titulo={ui.titulo} nombre={ui.nombre} rareza={ui.rareza} texto={ui.texto} onOk={() => answer("ok", true)} />}
           {ui.k === "nivel" && <LevelUpPanel level={ui.level} maxHp={ui.maxHp} onOk={() => answer("ok", true)} />}
+          {ui.k === "versus" && (
+            <VersusIntro key={ui.id + ui.nivel} id={ui.id} nombre={ui.nombre} nivel={ui.nivel} frase={ui.frase} color={ui.color} jefe={ui.jefe} portrait={(id) => spritesFor(id)} onDone={() => answer("ok", true)} />
+          )}
           {ui.k === "libro" && <ShardBook temas={index?.temas ?? {}} rows={bookRows} onClose={() => answer("ok", true)} />}
         </section>
 
@@ -1788,19 +1816,7 @@ export default function JuegoApp() {
             onReset={resetWorld}
           />
         )}
-        {mapOpen && (
-          <MapOverlay
-            canvasRef={fullMapRef}
-            onClose={() => openMap(false)}
-            legend={[
-              { color: "#ff4a5a", label: "Tú" },
-              { color: "#ffd54a", label: "Misión" },
-              { color: "#ff9a3a", label: "Fogatas" },
-              { color: "#e8c55a", label: "Lugares" },
-              { color: "#b06cff", label: "Criaturas" },
-            ]}
-          />
-        )}
+        {mapOpen && worldRef.current && miniRef.current && <LiveMap world={worldRef.current} mini={miniRef.current} onClose={() => openMap(false)} />}
       </div>
     </main>
   );

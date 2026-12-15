@@ -214,6 +214,47 @@ const ART = {
     ],
     colors: { X: "#3a2410", P: "#f1dca8", G: "#5aa845", B: "#3a9cc6", R: "#ef3a55" },
   },
+  book: {
+    rows: [
+      "XXXXX.XXXXX",
+      "XWWWXXXWWWX",
+      "XWLLWXWLLWX",
+      "XWWWWXWWWWX",
+      "XWLLWXWLLWX",
+      "XWWWWXWWWWX",
+      "XRRRRXRRRRX",
+      "XXXXXXXXXXX",
+    ],
+    colors: { X: OUT, W: "#fff4d8", L: "#b8a070", R: "#9a2a3a" },
+  },
+  quill: {
+    rows: [
+      "........XX",
+      ".......XWX",
+      "......XWLX",
+      ".....XWLX.",
+      "....XWLX..",
+      "...XWLX...",
+      "..XKKX....",
+      ".XKX......",
+      "XKX.......",
+    ],
+    colors: { X: OUT, W: "#ffffff", L: "#9ad7ff", K: "#3a2410" },
+  },
+  flag: {
+    rows: [
+      "XXXXXXX.",
+      "XRRRRRRX",
+      "XRWRRRX.",
+      "XRRRRRRX",
+      "XXXXXXX.",
+      "X.......",
+      "X.......",
+      "X.......",
+      "XX......",
+    ],
+    colors: { X: OUT, R: "#ffd34a", W: "#fff4b0" },
+  },
   pause: {
     rows: [
       "XXX.XXX",
@@ -277,3 +318,74 @@ export function Hearts({ hp, max, size = 18 }: { hp: number; max: number; size?:
     </span>
   );
 }
+
+/**
+ * Insignia de nivel: escudo hexagonal con bisel dorado, alas, gema y cinta.
+ * Vector con bordes nítidos (crispEdges) para que case con el pixel art.
+ */
+export function LevelEmblem({ level, size = 64, label = "NIVEL" }: { level: number; size?: number; label?: string }) {
+  const id = `lv${size}`;
+  const wing = (flip: boolean) => {
+    const pts: [number, number][] = [[30, 24], [6, 14], [2, 20], [12, 24], [0, 28], [4, 34], [14, 34], [4, 40], [10, 46], [20, 42], [16, 50], [24, 52], [30, 46]];
+    return pts.map(([x, y]) => `${flip ? 100 - x : x},${y}`).join(" ");
+  };
+  return (
+    <span style={{ position: "relative", display: "inline-grid", placeItems: "center", width: size * 1.35, height: size * 1.25, flex: "none" }} aria-label={`Nivel ${level}`} role="img">
+      <svg viewBox="0 0 100 92" width="100%" height="100%" shapeRendering="crispEdges" aria-hidden="true" style={{ position: "absolute", inset: 0, overflow: "visible" }}>
+        <defs>
+          <linearGradient id={`${id}g`} x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stopColor="#fff3b0" />
+            <stop offset="0.35" stopColor="#f2c14e" />
+            <stop offset="0.7" stopColor="#c8861a" />
+            <stop offset="1" stopColor="#7a4a08" />
+          </linearGradient>
+          <linearGradient id={`${id}n`} x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stopColor="#3a2a78" />
+            <stop offset="1" stopColor="#120c2e" />
+          </linearGradient>
+          <linearGradient id={`${id}w`} x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0" stopColor="#ffffff" />
+            <stop offset="0.5" stopColor="#c9d4e6" />
+            <stop offset="1" stopColor="#6a7896" />
+          </linearGradient>
+          <linearGradient id={`${id}r`} x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stopColor="#ff4a5e" />
+            <stop offset="1" stopColor="#9a1428" />
+          </linearGradient>
+          <pattern id={`${id}p`} width="4" height="4" patternUnits="userSpaceOnUse">
+            <rect width="4" height="4" fill="transparent" />
+            <rect width="1" height="1" fill="#ffffff10" />
+          </pattern>
+        </defs>
+        {/* Alas */}
+        <polygon points={wing(false)} fill={`url(#${id}w)`} stroke="#120a10" strokeWidth="2.5" strokeLinejoin="miter" />
+        <polygon points={wing(true)} fill={`url(#${id}w)`} stroke="#120a10" strokeWidth="2.5" strokeLinejoin="miter" />
+        {/* Escudo: contorno, bisel dorado, interior azul noche */}
+        <polygon points="50,4 82,20 82,60 50,82 18,60 18,20" fill="#120a10" />
+        <polygon points="50,8 78,22 78,58 50,77 22,58 22,22" fill={`url(#${id}g)`} />
+        <polygon points="50,15 71,26 71,54 50,69 29,54 29,26" fill="#120a10" />
+        <polygon points="50,17 69,27 69,53 50,67 31,53 31,27" fill={`url(#${id}n)`} />
+        <polygon points="50,17 69,27 69,53 50,67 31,53 31,27" fill={`url(#${id}p)`} />
+        <polyline points="31,27 50,17 69,27" fill="none" stroke="#7a6ae0" strokeWidth="1.5" />
+        {/* Gema */}
+        <polygon points="50,0 58,8 50,16 42,8" fill="#120a10" />
+        <polygon points="50,2.5 55.5,8 50,13.5 44.5,8" fill={`url(#${id}r)`} />
+        <rect x="47" y="5" width="3" height="3" fill="#ffd0d8" />
+        {/* Cinta */}
+        <polygon points="14,70 30,66 30,82 14,84 20,77" fill="#120a10" />
+        <polygon points="86,70 70,66 70,82 86,84 80,77" fill="#120a10" />
+        <polygon points="24,68 76,68 76,84 24,84" fill="#120a10" />
+        <polygon points="26,70 74,70 74,82 26,82" fill={`url(#${id}r)`} />
+        <rect x="26" y="70" width="48" height="2" fill="#ff8a9a" />
+      </svg>
+      <span style={{
+        position: "relative", marginTop: `-${size * 0.18}px`,
+        fontFamily: "var(--font-silkscreen), monospace", fontSize: size * (level >= 10 ? 0.42 : 0.52), lineHeight: 1,
+        background: "linear-gradient(180deg,#fffbe0 0%,#ffe27a 45%,#e8a020 55%,#fff0a0 100%)", WebkitBackgroundClip: "text", backgroundClip: "text", color: "transparent",
+        filter: "drop-shadow(0 2px 0 #120a10) drop-shadow(0 -1px 0 #120a10)",
+      }}>{level}</span>
+      <span style={{ position: "absolute", bottom: size * 0.095, left: 0, right: 0, textAlign: "center", fontFamily: "var(--font-silkscreen), monospace", fontSize: Math.max(7, size * 0.13), color: "#fff4f6", letterSpacing: "0.06em", textShadow: "0 1px 0 #120a10" }}>{label}</span>
+    </span>
+  );
+}
+

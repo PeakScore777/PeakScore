@@ -1,7 +1,7 @@
 "use client";
 
 import { Fragment, useEffect, useRef, useState, type ReactNode } from "react";
-import { Hearts, PixelIcon, type IconName } from "@/components/game/icons";
+import { Hearts, LevelEmblem, PixelIcon, type IconName } from "@/components/game/icons";
 import styles from "@/components/game/juego.module.css";
 import { drawActor, type ActorSprites } from "@/lib/game/sprites";
 import { AMULETS, DESTELLO_STREAK } from "@/lib/game/logic.mjs";
@@ -181,7 +181,7 @@ export function FlashcardPanel({ titulo, modo, cards, temas, box, masteredBox, o
   return (
     <div className={styles.flash}>
       <div className={styles.flashHead}>
-        <span className={styles.flashTitle}><PixelIcon name={modo === "leccion" ? "star" : "potionGreen"} size={18} /> {titulo}</span>
+        <span className={styles.flashTitle}><PixelIcon name={modo === "leccion" ? "book" : "quill"} size={20} /> {titulo}</span>
         <span className={styles.flashDots} aria-label={`Tarjeta ${index + 1} de ${cards.length}`}>
           {cards.map((c, i) => <span key={c.id} data-state={i < index ? "done" : i === index ? "now" : "todo"} />)}
         </span>
@@ -190,8 +190,8 @@ export function FlashcardPanel({ titulo, modo, cards, temas, box, masteredBox, o
         <span className={styles.cardFace} data-side="front">
           <span className={styles.cardCorner} data-c="tl" /><span className={styles.cardCorner} data-c="tr" />
           <span className={styles.cardCorner} data-c="bl" /><span className={styles.cardCorner} data-c="br" />
-          <span className={styles.cardTema}>{temas[card.tema] ?? card.tema}</span>
-          <span className={styles.cardTerm}>{card.frente}</span>
+          <span className={styles.cardTema}><PixelIcon name="book" size={12} /> {temas[card.tema] ?? card.tema}</span>
+          <span className={styles.cardTerm}><span className={styles.cardInitial}>{card.frente.slice(0, 1)}</span>{card.frente.slice(1)}</span>
           <span className={styles.cardHint}>{modo === "repaso" ? "¿Qué recuerdas de esto? Piénsalo y voltea." : "Toca para voltear"}</span>
           <span className={styles.gems} aria-label={`Nivel de la esquirla: ${level} de 5`}>
             {[1, 2, 3, 4, 5].map((n) => <span key={n} data-on={n <= level} data-gold={level >= masteredBox} />)}
@@ -200,8 +200,9 @@ export function FlashcardPanel({ titulo, modo, cards, temas, box, masteredBox, o
         <span className={styles.cardFace} data-side="back">
           <span className={styles.cardCorner} data-c="tl" /><span className={styles.cardCorner} data-c="tr" />
           <span className={styles.cardCorner} data-c="bl" /><span className={styles.cardCorner} data-c="br" />
-          <span className={styles.cardSmall}>{card.frente}</span>
+          <span className={styles.cardSmall}><PixelIcon name="quill" size={14} /> {card.frente}</span>
           <span className={styles.cardBack}>{card.reverso}</span>
+          <span className={styles.cardSeal} aria-hidden="true">Saber</span>
         </span>
       </button>
       <div className={styles.flashActions}>
@@ -323,7 +324,7 @@ export function QuestionPanel({ view, paused, timerMs, temas, speaker, portrait,
             <button type="button" className={styles.pbtn} data-color="gold" onClick={onRetry} disabled={espera !== "retry"}>Reintentar</button>
           </div>
         )}
-        {result && (
+        {result && espera === "continue" && (
           <div className={styles.result} data-tone={result.correcta ? "ok" : "bad"}>
             <div>
               <p className={styles.verdict}>
@@ -452,16 +453,20 @@ export function LevelUpPanel({ level, maxHp, onOk }: { level: number; maxHp: num
 
 // ---------------------------------------------------------------- HUD de combate
 
-export function BattleHud({ hud, onPotion, canDrink }: { hud: HudState; onPotion: () => void; canDrink: boolean }) {
+export function BattleHud({ hud, onPotion, canDrink, portrait, level }: { hud: HudState; onPotion: () => void; canDrink: boolean; portrait: (id: string) => Promise<ActorSprites | null>; level: number }) {
   return (
     <div className={styles.hud}>
       <div className={styles.hudSide}>
-        <div className={styles.hpCard}>
+        <div className={styles.hpCard} data-battle>
+          <span className={styles.hudPortrait}><Portrait load={() => portrait("heroe")} label="Tú" flip /><span className={styles.hudLv}>{level}</span></span>
+          <div className={styles.whudBars}>
+          <span className={styles.hudName}>Tú</span>
           <Hearts hp={hud.hp} max={hud.max} size={20} />
           <div className={styles.pbar} data-tone="hp" role="meter" aria-valuemin={0} aria-valuemax={hud.max} aria-valuenow={hud.hp} aria-label="Tu vida">
             <PixelIcon name="heart" size={20} className={styles.pbarCap} />
             <span className={styles.pbarTrack}><span style={{ width: `${(hud.hp / hud.max) * 100}%` }} /></span>
             <b>{hud.hp}</b>
+          </div>
           </div>
         </div>
         <div className={styles.hudRow}>
@@ -480,11 +485,14 @@ export function BattleHud({ hud, onPotion, canDrink }: { hud: HudState; onPotion
       {hud.enemigo && (
         <div className={styles.hudSide} data-side="enemy">
           <div className={styles.enemyCard} style={{ ["--fog" as string]: hud.enemigo.niebla }}>
-            <span className={styles.enemyTitle}><span className={styles.enemyLv}>Nv {hud.enemigo.nivel}</span>{hud.enemigo.nombre}</span>
+            <span className={styles.hudPortrait} data-enemy><Portrait key={hud.enemigo.id} load={() => portrait(hud.enemigo!.id)} label={hud.enemigo.nombre} /><span className={styles.hudLv}>{hud.enemigo.nivel}</span></span>
+            <div className={styles.whudBars}>
+            <span className={styles.enemyTitle}>{hud.enemigo.nombre}</span>
             <div className={styles.pbar} data-tone="enemy" role="meter" aria-valuemin={0} aria-valuemax={hud.enemigo.max} aria-valuenow={hud.enemigo.hp} aria-label={`Vida de ${hud.enemigo.nombre}`}>
               <PixelIcon name="skull" size={20} className={styles.pbarCap} />
               <span className={styles.pbarTrack}><span style={{ width: `${(hud.enemigo.hp / hud.enemigo.max) * 100}%` }} /></span>
               <b>{hud.enemigo.hp}</b>
+            </div>
             </div>
           </div>
         </div>
@@ -510,10 +518,7 @@ export function WorldHud({ stats, quest, clock, night, zone, onPotion, onMap, on
     <>
       <div className={styles.whud}>
         <div className={styles.hpCard}>
-          <div className={styles.badge} aria-label={`Nivel ${stats.level}`}>
-            <span className={styles.badgeLabel}>NV</span>
-            <span className={styles.badgeNum}>{stats.level}</span>
-          </div>
+          <LevelEmblem level={stats.level} size={58} />
           <div className={styles.whudBars}>
             <Hearts hp={stats.hp} max={stats.max} size={18} />
             <div className={styles.pbar} data-tone="hp" role="meter" aria-valuemin={0} aria-valuemax={stats.max} aria-valuenow={stats.hp} aria-label="Vida">
@@ -618,7 +623,7 @@ export function PauseMenu({ sonido, calma, summary, onResume, onMap, onSound, on
             {tab === "menu" ? (
               <>
                 <div className={styles.pauseHero}>
-                  <div className={styles.badge} data-big><span className={styles.badgeLabel}>NV</span><span className={styles.badgeNum}>{summary.level}</span></div>
+                  <LevelEmblem level={summary.level} size={80} />
                   <div>
                     <p className={styles.pauseKicker}>Tu aventura</p>
                     <p className={styles.pauseBig}>{summary.doradas}<small> / {summary.total} esquirlas doradas</small></p>
@@ -731,5 +736,55 @@ export function ShardBook({ temas, rows, onClose }: { temas: Record<string, stri
         <button type="button" className={styles.pbtn} data-color="gold" onClick={onClose}>Cerrar</button>
       </div>
     </div>
+  );
+}
+
+// ---------------------------------------------------------------- Presentación del enemigo
+
+/** Cuerpo completo del personaje, grande (para la presentación del enemigo). */
+function FullBody({ load, dir = 1 }: { load: () => Promise<ActorSprites | null>; dir?: 0 | 1 | 2 | 3 }) {
+  const ref = useRef<HTMLCanvasElement>(null);
+  const loader = useRef(load);
+  useEffect(() => {
+    let alive = true;
+    loader.current().then((sprites) => {
+      const canvas = ref.current;
+      const ctx = canvas?.getContext("2d");
+      if (!alive || !sprites || !canvas || !ctx) return;
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      ctx.imageSmoothingEnabled = false;
+      drawActor(ctx, sprites, "idle", 0, dir, 64, 40, 8);
+    }).catch(() => undefined);
+    return () => { alive = false; };
+  }, [dir]);
+  return <canvas ref={ref} width={640} height={560} className={styles.vsSprite} aria-hidden="true" />;
+}
+
+export function VersusIntro({ id, nombre, nivel, frase, color, jefe, portrait, onDone }: {
+  id: string; nombre: string; nivel: number; frase: string; color: string; jefe: boolean;
+  portrait: (id: string) => Promise<ActorSprites | null>; onDone: () => void;
+}) {
+  useKeys((key) => { if (key === "Enter" || key === " " || key === "e" || key === "Escape") onDone(); });
+  const words = nombre.split(" ");
+  const head = words.length > 1 ? words.slice(0, -1).join(" ") : nombre;
+  const tail = words.length > 1 ? words[words.length - 1] : "";
+  return (
+    <button type="button" className={styles.vs} onClick={onDone} style={{ ["--fog" as string]: color }} aria-label={`${nombre}, nivel ${nivel}. Toca para pelear.`}>
+      <span className={styles.vsBg} aria-hidden="true" />
+      <span className={styles.vsStripes} aria-hidden="true" />
+      <span className={styles.vsLeft}>
+        <span className={styles.vsKicker}>{jefe ? "★ Jefe ★" : "Criatura del Olvido"}</span>
+        <span className={styles.vsPlate}>
+          <span className={styles.vsChrome}>{head}</span>
+          {tail && <span className={styles.vsChrome}>{tail}</span>}
+          <span className={styles.vsFire}>Nivel {nivel}</span>
+        </span>
+        <span className={styles.vsQuote}>«{frase}»</span>
+      </span>
+      <span className={styles.vsRight}>
+        <FullBody load={() => portrait(id)} />
+      </span>
+      <span className={styles.vsFight} aria-hidden="true">¡A pelear!</span>
+    </button>
   );
 }

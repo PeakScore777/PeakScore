@@ -579,3 +579,163 @@
 .hud .hpCard { flex-direction: column; align-items: stretch; gap: 6px; }
 .hud .pbar { height: 22px; }
 .hud .pbarTrack { height: 16px; }
+
+/* ================================================================ v3: estilo pixel premium */
+/* Borde pixel con esquinas escalonadas (sin redondeos): el truco de los juegos 16-bit. */
+.pbtn, .hpCard, .enemyCard, .slot, .mini, .pauseCard, .mapCard, .pausePanel, .pauseStats div {
+  border-radius: 0;
+}
+.pbtn {
+  border: 0;
+  box-shadow:
+    0 -3px 0 0 #120a10, 0 3px 0 0 #120a10, -3px 0 0 0 #120a10, 3px 0 0 0 #120a10,
+    inset 0 3px 0 var(--hi), inset 0 -5px 0 var(--lo), 0 7px 0 0 #0009;
+  margin: 3px;
+}
+.pbtn:not(:disabled):active { transform: translateY(3px); box-shadow: 0 -3px 0 0 #120a10, 0 3px 0 0 #120a10, -3px 0 0 0 #120a10, 3px 0 0 0 #120a10, inset 0 3px 0 var(--lo); }
+.pbtn[data-size="s"] { box-shadow: 0 -2px 0 0 #120a10, 0 2px 0 0 #120a10, -2px 0 0 0 #120a10, 2px 0 0 0 #120a10, inset 0 2px 0 var(--hi), inset 0 -3px 0 var(--lo), 0 5px 0 0 #0009; }
+.pbtn[data-size="l"] { width: calc(100% - 6px); }
+.hpCard, .enemyCard, .mini, .slot {
+  border: 0;
+  box-shadow: 0 -3px 0 0 #120a10, 0 3px 0 0 #120a10, -3px 0 0 0 #120a10, 3px 0 0 0 #120a10, inset 0 0 0 2px #e9d9a63a, inset 0 3px 0 #ffffff12, 0 7px 0 0 #0008;
+  margin: 3px;
+}
+.slot { box-shadow: 0 -2px 0 0 #120a10, 0 2px 0 0 #120a10, -2px 0 0 0 #120a10, 2px 0 0 0 #120a10, inset 0 2px 0 #ffffff18, 0 4px 0 0 #0008; }
+.hpCard { padding: 8px 12px 8px 6px; gap: 6px; }
+.whud .hpCard { align-items: center; }
+
+/* Retratos en las tarjetas de vida (combate). */
+.hpCard[data-battle] { flex-direction: row !important; align-items: center !important; }
+.hudPortrait {
+  position: relative; flex: none; width: 64px; height: 64px; overflow: hidden;
+  background: radial-gradient(circle at 50% 35%, #3a5a8a, #141228 75%);
+  box-shadow: 0 0 0 2px #120a10, 0 0 0 4px #e9c766, 0 0 0 6px #120a10;
+  margin: 6px;
+}
+.hudPortrait[data-enemy] { background: radial-gradient(circle at 50% 35%, color-mix(in srgb, var(--fog) 60%, #000), #141228 75%); box-shadow: 0 0 0 2px #120a10, 0 0 0 4px var(--fog), 0 0 0 6px #120a10; order: 2; }
+.hudPortrait canvas { position: absolute; left: 50%; bottom: -6px; width: 72px; height: 72px; transform: translateX(-50%); image-rendering: pixelated; animation: none; }
+.hudPortrait canvas[data-flip="true"] { transform: translateX(-50%) scaleX(-1); }
+.hudLv {
+  position: absolute; right: 0; bottom: 0; z-index: 1; min-width: 20px; padding: 1px 3px;
+  background: linear-gradient(180deg, #ffe27a, #c88a12); color: #1b1200; text-align: center;
+  font-family: var(--j-pixel); font-size: 11px; box-shadow: 0 0 0 2px #120a10;
+}
+.hudPortrait[data-enemy] .hudLv { right: auto; left: 0; background: var(--fog); color: #0c0a10; }
+.hudName { font-family: var(--j-pixel); font-size: 12px; color: #ffe9a0; text-shadow: 1px 1px 0 #000; }
+.enemyCard { display: flex; align-items: center; gap: 6px; }
+.enemyCard .whudBars { flex: 1; }
+.enemyTitle { justify-content: flex-start; color: #fff; text-shadow: 1px 1px 0 #000; }
+.hud .hudSide { width: min(44%, 400px); }
+
+/* Barras: marco pixel de 2 px con brillo arriba y marcas cada 10 %. */
+.pbarTrack { border: 0; border-radius: 0; box-shadow: 0 0 0 2px #120a10, inset 0 2px 0 #0007; background-image: repeating-linear-gradient(90deg, transparent 0 calc(10% - 1px), #0006 calc(10% - 1px) 10%); }
+.pbarTrack > span { box-shadow: inset 0 2px 0 #ffffff66, inset 0 -2px 0 #0004; }
+
+/* ---------------------------------------------------------------- Presentación tipo arcade */
+.panel[data-kind="versus"] { inset: 0; left: 0; top: 0; z-index: 8; width: 100%; max-height: none; padding: 0; border: 0; background: none; box-shadow: none; overflow: hidden; transform: none; }
+.vs { position: absolute; inset: 0; display: grid; grid-template-columns: 1fr 1fr; align-items: center; width: 100%; height: 100%; overflow: hidden; text-align: left; cursor: pointer; }
+.vsBg { position: absolute; inset: 0; background: linear-gradient(100deg, #07060c 0 46%, color-mix(in srgb, var(--fog) 38%, #07060c) 46% 100%); animation: fadeIn 200ms ease both; }
+.vsStripes { position: absolute; inset: 0; background: repeating-linear-gradient(100deg, transparent 0 22px, #ffffff07 22px 24px); mix-blend-mode: screen; }
+.vsStripes::after { content: ""; position: absolute; inset: 0; background: linear-gradient(0deg, #000a, transparent 40%), radial-gradient(circle at 72% 55%, color-mix(in srgb, var(--fog) 50%, transparent), transparent 55%); }
+.vsLeft { position: relative; z-index: 2; display: grid; gap: 14px; justify-items: start; padding: 0 0 0 7%; animation: vsIn 520ms cubic-bezier(.2,1.2,.3,1) both; }
+.vsKicker { padding: 5px 12px; background: var(--fog); color: #0c0a10; font-family: var(--j-pixel); font-size: 14px; box-shadow: 4px 4px 0 #000; transform: skewX(-10deg); }
+.vsPlate {
+  display: grid; gap: 2px; padding: 18px 26px 20px;
+  background: linear-gradient(180deg, #2a2e3c, #11131c);
+  box-shadow: 0 -4px 0 0 #000, 0 4px 0 0 #000, -4px 0 0 0 #000, 4px 0 0 0 #000, inset 0 0 0 3px #8a94a8, inset 0 0 0 6px #1a1d28, 8px 10px 0 0 #000a;
+}
+.vsChrome {
+  font-family: var(--j-pixel); font-size: clamp(40px, 6.4vw, 92px); line-height: 0.95; text-transform: uppercase;
+  background: linear-gradient(180deg, #ffffff 0%, #dfe6f0 40%, #7c8698 48%, #3e4656 52%, #c8d2e2 62%, #f4f8ff 100%);
+  -webkit-background-clip: text; background-clip: text; color: transparent;
+  filter: drop-shadow(0 3px 0 #0b0c12) drop-shadow(3px 0 0 #0b0c12) drop-shadow(-3px 0 0 #0b0c12) drop-shadow(0 -3px 0 #0b0c12);
+}
+.vsFire {
+  font-family: var(--j-pixel); font-size: clamp(30px, 4.6vw, 64px); line-height: 1; text-transform: uppercase;
+  background: linear-gradient(180deg, #fff6a0 0%, #ffd23a 35%, #ff8a1a 60%, #e0361a 100%);
+  -webkit-background-clip: text; background-clip: text; color: transparent;
+  filter: drop-shadow(0 3px 0 #2a0800) drop-shadow(3px 0 0 #2a0800) drop-shadow(-3px 0 0 #2a0800);
+}
+.vsQuote { max-width: 32ch; font-size: 18px; font-style: italic; font-weight: 700; color: #f1e8d2; text-shadow: 2px 2px 0 #000; }
+.vsRight { position: relative; z-index: 1; display: grid; place-items: end center; height: 100%; animation: vsInRight 560ms cubic-bezier(.2,1.2,.3,1) 80ms both; }
+.vsSprite { width: min(46vw, 640px); height: auto; max-height: 92%; image-rendering: pixelated; filter: drop-shadow(10px 0 0 #0008) drop-shadow(0 0 24px color-mix(in srgb, var(--fog) 70%, transparent)); }
+.vsFight {
+  position: absolute; left: 50%; bottom: 9%; z-index: 3; transform: translateX(-50%) rotate(-4deg);
+  padding: 8px 26px; background: #ffd23a; color: #1b0a00; font-family: var(--j-pixel); font-size: clamp(24px, 3vw, 40px);
+  box-shadow: 0 -4px 0 #000, 0 4px 0 #000, -4px 0 0 #000, 4px 0 0 #000, 8px 8px 0 #000a;
+  animation: stamp 420ms cubic-bezier(.2,1.6,.4,1) 1.1s both;
+}
+@keyframes vsIn { from { transform: translateX(-60%); opacity: 0; } }
+@keyframes vsInRight { from { transform: translateX(60%); opacity: 0; } }
+@keyframes stamp { from { transform: translateX(-50%) rotate(-4deg) scale(3); opacity: 0; } }
+
+/* ---------------------------------------------------------------- Pausa más pixel */
+.pause { background: repeating-linear-gradient(0deg, #00000055 0 2px, transparent 2px 4px), radial-gradient(circle, #0b0a16dd, #000000f2); backdrop-filter: none; }
+.pauseCard, .mapCard {
+  border: 0;
+  background:
+    repeating-linear-gradient(45deg, #ffffff05 0 2px, transparent 2px 8px),
+    linear-gradient(180deg, #24203a, #121022);
+  box-shadow:
+    0 -4px 0 0 #120a10, 0 4px 0 0 #120a10, -4px 0 0 0 #120a10, 4px 0 0 0 #120a10,
+    inset 0 0 0 4px #e9c766, inset 0 0 0 8px #120a10, inset 0 0 0 10px #6b5422,
+    0 14px 0 0 #0009;
+  padding: 28px;
+}
+.pauseTitle, .pxTitle {
+  position: relative; margin: -8px auto 20px; width: fit-content; padding: 10px 40px 12px;
+  background: linear-gradient(180deg, #ef3a55, #9a1a30); color: #fff4d8;
+  font-family: var(--j-pixel); font-size: clamp(26px, 4vw, 40px); text-transform: uppercase; text-shadow: 0 3px 0 #4a0810;
+  box-shadow: 0 -4px 0 0 #120a10, 0 4px 0 0 #120a10, -4px 0 0 0 #120a10, 4px 0 0 0 #120a10, inset 0 3px 0 #ff9aac, inset 0 -4px 0 #6a0a1a;
+}
+.pauseTitle::before, .pauseTitle::after { content: ""; position: absolute; top: 12px; width: 22px; height: 100%; background: #7a1222; box-shadow: 0 0 0 4px #120a10; z-index: -1; }
+.pauseTitle::before { left: -22px; clip-path: polygon(0 0, 100% 0, 100% 100%, 0 100%, 40% 50%); }
+.pauseTitle::after { right: -22px; clip-path: polygon(0 0, 100% 0, 60% 50%, 100% 100%, 0 100%); }
+.pxTitle { margin: 0; display: inline-flex; align-items: center; gap: 10px; font-size: clamp(16px, 2.4vw, 22px); padding: 8px 18px; }
+.pausePanel { background: #0c0a18; box-shadow: 0 -3px 0 0 #120a10, 0 3px 0 0 #120a10, -3px 0 0 0 #120a10, 3px 0 0 0 #120a10, inset 0 0 0 2px #e9c76640; }
+.pauseStats div { background: #1a1730; box-shadow: inset 0 -2px 0 #0006; }
+.pauseStats dt, .pauseStats dd, .pauseBig small { font-family: var(--j-pixel); font-size: 12px; }
+.pauseStats dd { font-size: 16px; color: #ffe9a0; }
+.pauseKicker { font-size: 12px; }
+.pauseHero { gap: 18px; }
+
+/* ---------------------------------------------------------------- Mapa interactivo */
+.mapCard { width: min(1280px, 100%); }
+.mapHead { flex-wrap: wrap; }
+.mapTools { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+.zoomBar { position: relative; width: 110px; height: 12px; background: #120a10; box-shadow: 0 0 0 2px #120a10, inset 0 0 0 2px #3a3448; }
+.zoomBar span { position: absolute; inset: 2px auto 2px 2px; max-width: calc(100% - 4px); background: linear-gradient(180deg, #ffe27a, #c88a12); }
+.mapParchment { position: relative; padding: 8px; border: 0; border-radius: 0; background: #3a2410; box-shadow: 0 0 0 3px #120a10, inset 0 0 0 3px #b8803e; }
+.mapCanvas[data-live] { width: 100%; height: min(66dvh, 700px); max-height: none; cursor: crosshair; touch-action: none; object-fit: fill; }
+.mapHover { position: absolute; left: 18px; top: 18px; padding: 5px 10px; background: #120a10e6; color: #ffe9a0; font-family: var(--j-pixel); font-size: 12px; box-shadow: 0 0 0 2px #e9c766; pointer-events: none; }
+.mapFoot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
+.mapHelp { font-family: var(--j-pixel); font-size: 10px; color: var(--j-soft); }
+.legend { font-family: var(--j-pixel); font-size: 11px; }
+
+/* ---------------------------------------------------------------- Flashcards académicas */
+.flashTitle { padding: 6px 14px; background: #3a2410; color: #f1dca8; box-shadow: 0 -2px 0 #120a10, 0 2px 0 #120a10, -2px 0 0 #120a10, 2px 0 0 #120a10, inset 0 2px 0 #6a4a20; }
+.cardFace {
+  border: 0; border-radius: 0;
+  box-shadow:
+    0 -4px 0 0 #3a2410, 0 4px 0 0 #3a2410, -4px 0 0 0 #3a2410, 4px 0 0 0 #3a2410,
+    inset 0 0 0 3px #b8904e, inset 0 0 0 5px #f1dca8, inset 0 0 0 6px #8a5a22,
+    inset 0 0 40px #8a5a2240, 0 10px 0 0 #1a0d06;
+  background:
+    repeating-linear-gradient(180deg, transparent 0 27px, #8a5a2226 27px 28px),
+    radial-gradient(circle at 25% 15%, #fffbe8 0%, transparent 55%),
+    linear-gradient(180deg, #f4e2b4, #e0c58c);
+}
+.cardFace[data-side="back"] {
+  background:
+    linear-gradient(90deg, transparent 0 46px, #c0404066 46px 48px, transparent 48px),
+    repeating-linear-gradient(180deg, transparent 0 27px, #4a6a9a33 27px 28px),
+    linear-gradient(180deg, #fbf2d8, #ecdcb0);
+}
+.cardInitial { display: inline-block; margin-right: 2px; padding: 0 6px; background: #8a1a2a; color: #ffe9a0; text-shadow: 0 2px 0 #3a0610; box-shadow: 0 0 0 3px #e8b84a, 0 0 0 5px #3a2410; }
+.cardTerm { letter-spacing: 0.02em; }
+.cardSeal {
+  position: absolute; right: 22px; bottom: 18px; display: grid; width: 56px; height: 56px; place-items: center;
+  border-radius: 50%; background: radial-gradient(circle at 40% 35%, #e04a5a, #8a1222 70%); color: #ffd6dc;
+  font-family: var(--j-pixel); font-size: 10px; transform: rotate(-12deg); box-shadow: 0 0 0 3px #6a0a18, 0 4px 0 #0004;
+}
+.cardTema { display: inline-flex; align-items: center; gap: 6px; }

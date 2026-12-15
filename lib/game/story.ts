@@ -12,7 +12,7 @@ import type { AttackAnim } from "@/lib/game/sprites";
 export type Line = { quien: SpeakerId; texto: string };
 export type SpeakerId = "sabio" | "tomas" | "chamana" | "jaguar" | "heroe" | EnemyId;
 
-export type EnemyId = "olvidadizo" | "calavera" | "lobo" | "lobo-alfa" | "jaguar" | "rey-huesos" | "orco" | "minotauro" | "licantropo" | "vampiro" | "zombi" | "esqueleto" | "caudillo";
+export type EnemyId = "olvidadizo" | "calavera" | "lobo" | "lobo-alfa" | "jaguar" | "rey-huesos" | "orco" | "minotauro" | "licantropo" | "vampiro" | "zombi" | "esqueleto" | "caudillo" | "diablillo" | "segador" | "lich" | "dracoide" | "demonio" | "troll" | "cerbero" | "reina-lich" | "zarkhul";
 
 export type EnemyDef = {
   nombre: string;
@@ -120,6 +120,111 @@ export const ENEMIES: Record<EnemyId, EnemyDef> = {
   vampiro: { nombre: "Conde del olvido", config: null, shopId: "char:vampiro", hp: 108, atk: 17, niebla: "#c0306a", frase: "Me alimento de lo que no repasas, querido." },
   zombi: { nombre: "Zombi del pantano", config: null, shopId: "char:zombi", hp: 96, atk: 14, niebla: "#7ad06a", frase: "Ceeerebros… digo… respuestaaas…" },
   esqueleto: { nombre: "Esqueleto guardián", config: null, shopId: "char:esqueleto", hp: 100, atk: 15, niebla: "#e8e0d0", frase: "Tengo todo el tiempo del mundo. Tú no." },
+
+  // ---------------------------------------------------------- Inframundo
+  diablillo: {
+    nombre: "Diablillo tramposo",
+    config: base({
+      body: { id: "body" }, head: { id: "heads_goblin" }, horns: { id: "head_horns_curled" },
+      wings: { id: "wings_bat" }, tail: { id: "tail_lizard" },
+      legs: { id: "legs_pants", colors: { color_1: "cloth.ulpc.black" } },
+      weapon: { id: "weapon_polearm_trident" },
+    }, { skin: "body.ulpc.lavender", eyes: "eye.ulpc.yellow" }),
+    hp: 150, atk: 22, niebla: "#ff3a6a", ataque: "thrust",
+    frase: "Je je… ¿Seguro que esa era la respuesta? Piénsalo otra vez… o no.",
+  },
+  segador: {
+    nombre: "Segador de almas",
+    config: base({
+      body: { id: "body_skeleton" }, head: { id: "heads_skeleton" },
+      clothes: { id: "torso_clothes_robe", colors: { color_1: "cloth.ulpc.black" } },
+      cape: { id: "cape_tattered", colors: { color_1: "cloth.ulpc.black" } },
+      hat: { id: "hat_hood_cloth", colors: { color_1: "cloth.ulpc.black" } },
+      weapon: { id: "weapon_polearm_scythe" },
+    }, { eyes: "eye.ulpc.red" }),
+    hp: 165, atk: 24, niebla: "#9a5cff", ataque: "slash",
+    frase: "Cada pregunta que fallaste… la tengo anotada.",
+  },
+  lich: {
+    nombre: "Lich del Osario",
+    config: base({
+      body: { id: "body_skeleton" }, head: { id: "heads_skeleton" },
+      clothes: { id: "torso_clothes_robe", colors: { color_1: "cloth.ulpc.purple" } },
+      cape: { id: "cape_solid", colors: { color_1: "cloth.ulpc.purple" } },
+      hat: { id: "hat_formal_crown" },
+      weapon: { id: "weapon_magic_crystal" },
+    }, { eyes: "eye.ulpc.blue" }),
+    hp: 150, atk: 27, niebla: "#5affd4", ataque: "spellcast",
+    frase: "Estudié mil años. Morí estudiando. Ahora te toca a ti.",
+  },
+  dracoide: {
+    nombre: "Dracoide de lava",
+    config: base({
+      body: { id: "body" }, head: { id: "heads_lizard_male" },
+      wings: { id: "wings_lizard_bat" }, tail: { id: "tail_lizard" },
+      armour: { id: "torso_armour_plate" }, legs: { id: "legs_armour" },
+      weapon: { id: "weapon_polearm_halberd" },
+    }, { skin: "body.ulpc.bright_green", eyes: "eye.ulpc.orange" }),
+    hp: 190, atk: 25, niebla: "#ff7a1a", ataque: "thrust", escala: 1.1,
+    frase: "Sssss… la lava no perdona y yo tampoco.",
+  },
+  demonio: {
+    nombre: "Demonio del Abismo",
+    config: base({
+      body: { id: "body" }, head: { id: "heads_wartotaur" }, horns: { id: "head_horns_curled" },
+      wings: { id: "wings_bat" }, tail: { id: "tail_lizard" },
+      armour: { id: "torso_armour_plate" }, legs: { id: "legs_armour" }, shoes: { id: "feet_armour" },
+      weapon: { id: "weapon_blunt_waraxe" },
+    }, { skin: "body.ulpc.black", eyes: "eye.ulpc.red" }),
+    hp: 230, atk: 28, niebla: "#ff1a1a", ataque: "slash", escala: 1.2,
+    frase: "¿Un aprendiz? Aquí abajo hasta los sabios lloran.",
+  },
+  troll: {
+    nombre: "Troll de ceniza",
+    config: base({
+      body: { id: "body" }, head: { id: "heads_troll" },
+      armour: { id: "torso_armour_leather" }, legs: { id: "legs_pants", colors: { color_1: "cloth.ulpc.charcoal" } },
+      weapon: { id: "weapon_blunt_mace" },
+    }, { skin: "body.ulpc.zombie", eyes: "eye.ulpc.red" }),
+    hp: 260, atk: 21, niebla: "#c8a06a", ataque: "slash", escala: 1.25,
+    frase: "TROLL NO PIENSA. TROLL APLASTA. ¿TÚ PIENSAS? QUÉ ASCO.",
+  },
+  cerbero: {
+    nombre: "Cerbero, guardián de la Fortaleza",
+    config: base({
+      body: { id: "body" }, head: { id: "heads_wolf_male" }, horns: { id: "head_horns_backwards" },
+      wings: { id: "wings_lizard_bat" }, tail: { id: "tail_wolf" },
+      armour: { id: "torso_armour_plate" }, arms: { id: "arms_armour" }, legs: { id: "legs_armour" }, shoes: { id: "feet_armour" },
+      weapon: { id: "weapon_polearm_dragonspear" },
+    }, { skin: "body.ulpc.fur_black", eyes: "eye.ulpc.red" }),
+    hp: 260, atk: 30, niebla: "#ff3a00", ataque: "thrust", escala: 1.45,
+    frase: "Tres cabezas, tres preguntas, cero piedad.",
+  },
+  "reina-lich": {
+    nombre: "Reina Lich Morvanna",
+    config: base({
+      body: { id: "body_skeleton" }, head: { id: "heads_skeleton" },
+      clothes: { id: "torso_clothes_robe", colors: { color_1: "cloth.ulpc.red" } },
+      cape: { id: "cape_solid", colors: { color_1: "cloth.ulpc.black" } },
+      wings: { id: "wings_lunar" },
+      hat: { id: "hat_formal_crown" },
+      weapon: { id: "weapon_magic_gnarled" },
+    }, { bodyType: "female", eyes: "eye.ulpc.purple" }),
+    hp: 250, atk: 31, niebla: "#c35aff", ataque: "spellcast", escala: 1.35,
+    frase: "Te haré la pregunta que nadie ha respondido en mil años.",
+  },
+  zarkhul: {
+    nombre: "Zarkhul, Rey del Abismo",
+    config: base({
+      body: { id: "body" }, head: { id: "heads_minotaur" }, horns: { id: "head_horns_curled" },
+      wings: { id: "wings_bat" }, tail: { id: "tail_lizard" },
+      armour: { id: "torso_armour_plate" }, arms: { id: "arms_armour" }, legs: { id: "legs_armour" }, shoes: { id: "feet_armour" },
+      hat: { id: "hat_formal_crown" }, cape: { id: "cape_tattered", colors: { color_1: "cloth.ulpc.red" } },
+      weapon: { id: "weapon_blunt_waraxe" },
+    }, { skin: "body.ulpc.black", eyes: "eye.ulpc.yellow" }),
+    hp: 300, atk: 34, niebla: "#ff0040", ataque: "slash", escala: 1.6,
+    frase: "Yo me comí la Ciudad del Saber. Tú eres un bocado más.",
+  },
   caudillo: { nombre: "Caudillo Orco", config: null, shopId: "char:orco", hp: 160, atk: 19, niebla: "#ff4a1a", escala: 1.3, frase: "¡Quemamos la biblioteca de la ciudad! ¿Qué vas a hacer, niño?" },
   jaguar: {
     nombre: "Guerrero jaguar",
@@ -160,6 +265,15 @@ export const NAMES: Record<SpeakerId, string> = {
   zombi: ENEMIES.zombi.nombre,
   esqueleto: ENEMIES.esqueleto.nombre,
   caudillo: ENEMIES.caudillo.nombre,
+  diablillo: ENEMIES["diablillo"].nombre,
+  segador: ENEMIES["segador"].nombre,
+  lich: ENEMIES["lich"].nombre,
+  dracoide: ENEMIES["dracoide"].nombre,
+  demonio: ENEMIES["demonio"].nombre,
+  troll: ENEMIES["troll"].nombre,
+  cerbero: ENEMIES["cerbero"].nombre,
+  "reina-lich": ENEMIES["reina-lich"].nombre,
+  zarkhul: ENEMIES["zarkhul"].nombre,
 };
 
 const l = (quien: SpeakerId, texto: string): Line => ({ quien, texto });

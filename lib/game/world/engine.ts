@@ -11,7 +11,7 @@
  * mariposas, luciérnagas, hojas, humo y niebla donde andan las criaturas.
  */
 import type { AvatarDirection } from "@/lib/avatar/lpc-catalog";
-import { ANIM, drawActor, type ActorSprites } from "@/lib/game/sprites";
+import { ANIM, drawActor, type ActorSprites, type GameAnim } from "@/lib/game/sprites";
 import { drawSprite, type ArtSet } from "./art";
 import { T, TILE, isSolid, terrainAt, zoneAt, type EnemySpecies, type Poi, type SpawnZone, type WorldMap, type Zone } from "./map";
 import { hash2, makeCanvas } from "./pixel";
@@ -47,11 +47,20 @@ export type Actor = {
   species?: EnemySpecies;
   level?: number;
   spawn?: SpawnZone;
-  state?: "wander" | "chase" | "return" | "dead";
+  state?: "wander" | "chase" | "return" | "dead" | "duel";
   niebla?: string;
   elite?: boolean;
   respawnAt?: number;
   stuck?: number;
+  // Peleas en el mundo (los guardias y cazadores pelean contra las criaturas).
+  fighter?: boolean;
+  attackAnim?: GameAnim;
+  action?: { anim: GameAnim; t: number; hit?: () => void; hitDone?: boolean; end?: () => void } | null;
+  duel?: string | null;
+  duelHp?: number;
+  duelCooldown?: number;
+  flashMs?: number;
+  knockX?: number;
 };
 
 export type Interactable =
@@ -65,7 +74,7 @@ export type WorldEvents = {
   respawnEnemy: (enemy: Actor) => void;
 };
 
-type Particle = { kind: "mariposa" | "luciernaga" | "hoja" | "niebla" | "humo" | "lluvia" | "salpica" | "chispa" | "brillo" | "pajaro"; x: number; y: number; vx: number; vy: number; life: number; max: number; color: string; size: number; seed: number };
+type Particle = { kind: "mariposa" | "luciernaga" | "hoja" | "niebla" | "humo" | "lluvia" | "salpica" | "chispa" | "brillo" | "pajaro" | "texto" | "brasa"; x: number; y: number; vx: number; vy: number; life: number; max: number; color: string; size: number; seed: number; text?: string };
 
 const PLAYER_SPEED = 118;
 const RUN_SPEED = 182;
@@ -76,7 +85,7 @@ const AGGRO = 150;
 const GIVE_UP = 300;
 const TOUCH = 24;
 const MINUTES_PER_SECOND = 1;
-const SAFE_ZONES = new Set(["aldea", "laguna", "puerto"]);
+const SAFE_ZONES = new Set(["aldea", "laguna", "puerto", "inf-puerta", "inf-mercado"]);
 
 export class World {
   private g: CanvasRenderingContext2D;
@@ -132,6 +141,8 @@ export class World {
     private ground: HTMLCanvasElement,
     private foam: Float32Array,
     private reduced: boolean,
+    /** El Inframundo: lava en vez de agua, brasas en el aire y luz roja. */
+    readonly infernal = false,
   ) {
     const g = canvas.getContext("2d");
     if (!g) throw new Error("Este navegador no puede dibujar el mundo.");
@@ -245,8 +256,9 @@ export class World {
     this.snapCamera();
   }
 
-  addNpc(id: string, x: number, y: number, opts: { nombre: string; color: string; wander: number; night?: Actor["night"]; door?: { x: number; y: number }; ambient: string[] }) {
+  addNpc(id: string, x: number, y: number, opts: { nombre: string; color: string; wander: number; night?: Actor["night"]; door?: { x: number; y: number }; ambient: string[]; fighter?: boolean }) {
     const a = this.makeActor(id, "npc", x, y);
+    a.fighter = Boolean(opts.fighter);
     Object.assign(a, { nombre: opts.nombre, color: opts.color, home: { x, y }, wander: opts.wander, night: opts.night ?? "quieto", door: opts.door, ambient: opts.ambient, idleUntil: 0, bubbleCooldown: 3000 + Math.random() * 8000, marker: null });
     this.actors.set(id, a);
     return a;
@@ -276,6 +288,8 @@ export class World {
     if (!a) return;
     a.state = "dead";
     a.respawnAt = respawnAt;
+    a.action = null;
+    a.duel = null;
     for (let i = 0; i < 18; i++) this.spawnParticle("niebla", a.x + (Math.random() - 0.5) * 30, a.y - 20 - Math.random() * 20, a.niebla ?? "#b06cff");
   }
 
@@ -356,6 +370,7 @@ export class World {
   }
 
   isNight() {
+    if (this.infernal) return false;
     const h = this.clock / 60;
     return h < 5.5 || h >= 19.5;
   }
@@ -478,9 +493,89 @@ export class World {
     }
   }
 
+  /** Un peleador del mundo contra una criatura: se acercan y se dan hasta que una cae. */
+  private updateDuel(a: Actor, dt: number): boolean {
+    if (!a.fighter || a.hidden) return false;
+    if (!a.duel) {
+      if (a.action) return true;
+      for (const e of this.actors.values()) {
+        if (e.kind !== "enemy" || e.state !== "wander" || !e.sprites) continue;
+        if (Math.hypot(e.x - a.x, e.y - a.y) < 130 && Math.hypot(e.x - this.player.x, e.y - this.player.y) > 120) {
+          a.duel = e.id;
+          e.state = "duel";
+          e.duel = a.id;
+          e.duelHp = 3;
+          a.duelCooldown = 400;
+          e.duelCooldown = 1200;
+          e.target = null;
+          a.bubble = { text: ["¡Atrás, criatura!", "¡Yo me encargo!", "¡Por la aldea!", "¡Ven acá!"][Math.floor(Math.random() * 4)], until: this.time + 1800 };
+          break;
+        }
+      }
+      return Boolean(a.duel);
+    }
+    const e = this.actors.get(a.duel);
+    if (!e || e.state !== "duel") { a.duel = null; a.action = null; return false; }
+    // Si el jugador se mete, la criatura lo prefiere a él.
+    if (Math.hypot(e.x - this.player.x, e.y - this.player.y) < 70 && !this.paused) {
+      e.state = "chase"; e.duel = null; a.duel = null; return false;
+    }
+    const d = Math.hypot(e.x - a.x, e.y - a.y);
+    a.dir = dirTo(a, e);
+    e.dir = dirTo(e, a);
+    if (d > 34) {
+      if (!a.action) this.walkTo(a, { x: e.x + (a.x < e.x ? -30 : 30), y: e.y }, NPC_SPEED * 2.2, dt);
+      if (!e.action) this.walkTo(e, { x: a.x + (e.x < a.x ? -30 : 30), y: a.y }, ENEMY_WANDER * 1.5, dt);
+      return true;
+    }
+    a.moving = false;
+    e.moving = false;
+    a.duelCooldown = (a.duelCooldown ?? 0) - dt;
+    e.duelCooldown = (e.duelCooldown ?? 0) - dt;
+    const burst = (x: number, y: number, color: string) => { for (let i = 0; i < 6; i++) this.spawnParticle("chispa", x + (Math.random() - 0.5) * 16, y + (Math.random() - 0.5) * 12, color); };
+    if (!a.action && !e.action && a.duelCooldown <= 0) {
+      a.duelCooldown = 1100 + Math.random() * 500;
+      a.action = {
+        anim: a.attackAnim ?? "slash", t: this.time,
+        hit: () => {
+          e.flashMs = 140;
+          e.knockX = (e.x > a.x ? 1 : -1) * 6;
+          e.duelHp = (e.duelHp ?? 3) - 1;
+          burst(e.x, e.y - 26, "#fff4b0");
+          this.spawnText(e.x, e.y - 58, `-${10 + Math.floor(Math.random() * 12)}`, "#ffffff");
+          if ((e.duelHp ?? 0) <= 0) {
+            e.action = { anim: "hurt", t: this.time, end: () => {
+              this.defeat(e.id, Date.now() + 90_000);
+              e.duel = null;
+              a.duel = null;
+              a.bubble = { text: ["¡Una menos!", "Vuelve a la niebla.", "¡Fácil!"][Math.floor(Math.random() * 3)], until: this.time + 1800 };
+            } };
+          }
+        },
+      };
+    } else if (!a.action && !e.action && e.duelCooldown <= 0 && (e.duelHp ?? 0) > 0) {
+      e.duelCooldown = 1300 + Math.random() * 600;
+      e.action = {
+        anim: "slash", t: this.time,
+        hit: () => {
+          a.flashMs = 140;
+          a.knockX = (a.x > e.x ? 1 : -1) * 6;
+          burst(a.x, a.y - 26, "#ff6b6b");
+          this.spawnText(a.x, a.y - 58, `-${6 + Math.floor(Math.random() * 8)}`, "#ff8a8a");
+        },
+      };
+    }
+    return true;
+  }
+
+  private spawnText(x: number, y: number, text: string, color: string) {
+    this.particles.push({ kind: "texto", x, y, vx: 0, vy: -18, life: 0, max: 900, color, size: 1, seed: 0, text });
+  }
+
   private updateNpc(a: Actor, dt: number, night: boolean) {
     const p = this.player;
     const dist = Math.hypot(a.x - p.x, a.y - p.y);
+    if (!night && this.updateDuel(a, dt)) return;
 
     // De noche, cada quien a lo suyo.
     if (night && a.night === "casa" && a.door) {
@@ -547,6 +642,7 @@ export class World {
   }
 
   private updateEnemy(a: Actor, dt: number, playerSafe: boolean) {
+    if (a.state === "duel" as Actor["state"]) return;
     const p = this.player;
     const dist = Math.hypot(a.x - p.x, a.y - p.y);
     const spawn = a.spawn!;
@@ -613,6 +709,14 @@ export class World {
   }
 
   private animate(a: Actor, dt: number) {
+    if (a.flashMs) a.flashMs = Math.max(0, a.flashMs - dt);
+    if (a.knockX) a.knockX *= 0.82;
+    if (a.action) {
+      const total = ANIM[a.action.anim].frames.length * ANIM[a.action.anim].ms;
+      const el = this.time - a.action.t;
+      if (!a.action.hitDone && el > total * 0.55) { a.action.hitDone = true; a.action.hit?.(); }
+      if (el > total + 120) { const end = a.action.end; a.action = null; end?.(); }
+    }
     a.stepTime += dt;
     const ms = a.moving ? (a.running ? 70 : 100) : 420;
     while (a.stepTime >= ms) {
@@ -665,6 +769,7 @@ export class World {
       case "salpica": Object.assign(base, { vx: 0, vy: 0, max: 260, size: 1 }); break;
       case "chispa": Object.assign(base, { vx: (r() - 0.5) * 16, vy: -8 - r() * 10, max: 360, size: 1 }); break;
       case "brillo": Object.assign(base, { vx: 0, vy: 0, max: 900 + r() * 600, size: 1 }); break;
+      case "brasa": Object.assign(base, { vx: (r() - 0.5) * 10, vy: -14 - r() * 18, max: 2200 + r() * 1800, size: 1 }); break;
       case "pajaro": Object.assign(base, { vx: 46 + r() * 20, vy: -6 + r() * 4, max: 26_000, size: 1 }); break;
     }
     this.particles.push(base);
@@ -681,7 +786,11 @@ export class World {
     const chance = (perSecond: number) => Math.random() < perSecond * s;
     const rx = () => left + Math.random() * this.vw;
     const ry = () => top + Math.random() * this.vh;
-    if (!this.reduced) {
+    if (this.infernal) {
+      this.rain = 0;
+      if (!this.reduced && chance(9)) this.spawnParticle("brasa", rx(), ry() + 40, ["#ff9a3a", "#ffd27a", "#ff4a1a"][Math.floor(Math.random() * 3)]);
+      if (!this.reduced && chance(1.5)) this.spawnParticle("humo", rx(), ry(), "#2a1418");
+    } else if (!this.reduced) {
       if (!night && this.rain < 0.3 && (zone === "pradera" || zone === "aldea" || zone === "laguna") && chance(0.5)) this.spawnParticle("mariposa", rx(), ry(), ["#ffe27a", "#ff9ad5", "#9ad7ff", "#ffffff"][Math.floor(Math.random() * 4)]);
       if (night && chance(2.2)) this.spawnParticle("luciernaga", rx(), ry(), "#d8ff7a");
       if ((zone === "bosque" || zone === "cueva") && chance(1.2)) this.spawnParticle("hoja", rx() - 40, top - 4, ["#5aa845", "#a6bd4a", "#c9a24a"][Math.floor(Math.random() * 3)]);
@@ -775,9 +884,14 @@ export class World {
 
     const drawChar = (a: Actor) => {
       if (!a.sprites || a.hidden || a.state === "dead") return;
-      const anim = a.moving ? "walk" : "idle";
+      let anim: GameAnim = a.moving ? "walk" : "idle";
+      let step = a.step;
+      if (a.action && a.sprites.layers[a.action.anim]) {
+        anim = a.action.anim;
+        step = Math.min(ANIM[anim].frames.length - 1, Math.floor((this.time - a.action.t) / ANIM[anim].ms));
+      } else if (a.duel && a.sprites.layers.combat_idle) anim = "combat_idle";
       const spec = ANIM[anim];
-      const step = a.step % spec.frames.length;
+      if (spec.loop) step = step % spec.frames.length;
       const sh = this.art.shadow(26);
       v.drawImage(sh, Math.round(a.x - sh.width / 2), Math.round(a.y - sh.height / 2));
       if (a.kind === "enemy") {
@@ -790,7 +904,15 @@ export class World {
         v.fill();
         v.globalAlpha = 1;
       }
-      drawActor(v, a.sprites, anim, step, a.dir, Math.round(a.x - 32), Math.round(a.y - 60), 1);
+      const kx = Math.round(a.knockX ?? 0);
+      drawActor(v, a.sprites, anim, step, anim === "hurt" ? 2 : a.dir, Math.round(a.x - 32) + kx, Math.round(a.y - 60), 1);
+      if ((a.flashMs ?? 0) > 0) {
+        v.globalAlpha = Math.min(1, (a.flashMs ?? 0) / 120);
+        v.globalCompositeOperation = "lighter";
+        drawActor(v, a.sprites, anim, step, anim === "hurt" ? 2 : a.dir, Math.round(a.x - 32) + kx, Math.round(a.y - 60), 1);
+        v.globalCompositeOperation = "source-over";
+        v.globalAlpha = 1;
+      }
       if (a.kind === "enemy" && a.state === "chase") {
         v.globalAlpha = 0.18 + Math.sin(this.time / 90) * 0.08;
         v.globalCompositeOperation = "lighter";
@@ -1046,13 +1168,13 @@ export class World {
           const sy = Math.floor(hash2(ty, tx, k + 9) * TILE);
           const a = 0.25 + 0.25 * Math.sin(t * 2 + tx + k);
           v.globalAlpha = a;
-          v.fillStyle = "#9fdcf2";
+          v.fillStyle = this.infernal ? "#ffd27a" : "#9fdcf2";
           v.fillRect(x0 + Math.floor(sx), y0 + sy, 4, 1);
         }
         const foam = this.foam[ty * this.map.w + tx];
         if (foam > 0) {
           v.globalAlpha = 0.12 + 0.1 * Math.sin(t * 1.6 + tx * 0.7 + ty);
-          v.fillStyle = "#e8fbff";
+          v.fillStyle = this.infernal ? "#ff7a2a" : "#e8fbff";
           v.fillRect(x0, y0, TILE, TILE);
         }
       }
@@ -1081,7 +1203,7 @@ export class World {
   private drawParticles(v: CanvasRenderingContext2D, glowing: boolean) {
     for (const p of this.particles) {
       const k = p.life / p.max;
-      const isGlow = p.kind === "luciernaga" || p.kind === "chispa" || p.kind === "brillo";
+      const isGlow = p.kind === "luciernaga" || p.kind === "chispa" || p.kind === "brillo" || p.kind === "texto" || p.kind === "brasa";
       if (isGlow !== glowing) continue;
       switch (p.kind) {
         case "mariposa": {
@@ -1133,6 +1255,22 @@ export class World {
           v.fillRect(Math.round(p.x), Math.round(p.y) - 1, 1, 1);
           v.globalAlpha = 1;
           break;
+        case "texto":
+          v.globalAlpha = 1 - k * k;
+          v.font = "bold 8px monospace";
+          v.textAlign = "center";
+          v.fillStyle = "#120a10";
+          v.fillText(p.text ?? "", Math.round(p.x) + 1, Math.round(p.y) + 1);
+          v.fillStyle = p.color;
+          v.fillText(p.text ?? "", Math.round(p.x), Math.round(p.y));
+          v.globalAlpha = 1;
+          break;
+        case "brasa":
+          v.globalAlpha = (1 - k) * 0.9;
+          v.fillStyle = p.color;
+          v.fillRect(Math.round(p.x), Math.round(p.y), 1, 1);
+          v.globalAlpha = 1;
+          break;
         case "chispa":
           v.globalAlpha = 1 - k;
           v.fillStyle = p.color;
@@ -1175,6 +1313,7 @@ export class World {
     else if (h < 21) dark = 0.3 + 0.32 * ((h - 19.5) / 1.5);
     else dark = 0.62;
     dark = Math.min(0.75, dark + this.rain * 0.18);
+    if (this.infernal) { dark = 0.42; tint = "#ff2a10"; tintA = 0.1 + Math.sin(this.time / 900) * 0.03; }
     const v = this.view.g;
 
     if (tintA > 0.01) {
@@ -1197,6 +1336,7 @@ export class World {
     const flick = (seed: number) => 1 + Math.sin(this.time / 90 + seed) * 0.05 + Math.sin(this.time / 37 + seed * 3) * 0.03;
     for (const o of this.map.objects) {
       if (o.x < left - 160 || o.x > left + this.vw + 160 || o.y < top - 160 || o.y > top + this.vh + 160) continue;
+      if (this.infernal && (o.kind === "cristal" || o.kind === "farol" || o.kind === "antorcha" || o.kind === "portal")) lights.push({ x: o.x, y: o.y - 12, r: 70 * flick(o.y) });
       if (o.kind === "fogata") lights.push({ x: o.x, y: o.y - 10, r: 96 * flick(o.x) });
       else if (o.kind === "antorcha") lights.push({ x: o.x, y: o.y - 30, r: 60 * flick(o.y) });
       else if (o.kind === "casa" && dark > 0.25) {
@@ -1208,6 +1348,15 @@ export class World {
       else if (o.kind === "cristal") lights.push({ x: o.x, y: o.y - 12, r: 30 });
     }
     lights.push({ x: this.player.x, y: this.player.y - 18, r: 64 });
+    if (this.infernal) {
+      // La lava alumbra.
+      for (let ty = Math.max(0, Math.floor(top / TILE) - 1); ty <= Math.min(this.map.h - 1, Math.ceil((top + this.vh) / TILE) + 1); ty += 1) {
+        for (let tx = Math.max(0, Math.floor(left / TILE) - 1); tx <= Math.min(this.map.w - 1, Math.ceil((left + this.vw) / TILE) + 1); tx += 1) {
+          const g = this.map.ground[ty * this.map.w + tx];
+          if ((g === T.WATER || g === T.DEEP) && (tx + ty) % 2 === 0) lights.push({ x: tx * TILE + 16, y: ty * TILE + 16, r: 40 * flick(tx * 7 + ty) });
+        }
+      }
+    }
     for (const p of this.particles) if (p.kind === "luciernaga") lights.push({ x: p.x, y: p.y, r: 9 });
 
     for (const l of lights) {

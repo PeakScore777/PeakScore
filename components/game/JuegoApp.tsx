@@ -18,6 +18,7 @@ import { World, type Actor, type Interactable } from "@/lib/game/world/engine";
 import { interior, type InteriorId } from "@/lib/game/world/interiors";
 import { TILE, buildWorld, type Poi, type WorldMap, type Zone } from "@/lib/game/world/map";
 import { NPCS, SHOP, SIDE_QUESTS, type NpcId } from "@/lib/game/world/npcs";
+import { INF_START, PORTAL_LEVEL, PORTAL_PRICE, buildInframundo, infernalize, infernoBattle } from "@/lib/game/world/inferno";
 import styles from "@/components/game/juego.module.css";
 import { WorldMap as LiveMap } from "@/components/game/WorldMap";
 import {
@@ -145,6 +146,8 @@ export default function JuegoApp() {
   const stageRef = useRef<Stage | null>(null);
   const mapRef = useRef<WorldMap | null>(null);
   const miniRef = useRef<HTMLCanvasElement | null>(null);
+  /** Cambia al cruzar el portal: el mundo se vuelve a armar desde cero. */
+  const [mundoKey, setMundoKey] = useState(0);
   const catalogRef = useRef<LpcCatalog | null>(null);
   const shopRef = useRef<{ characters: { id: string; preview: unknown }[]; starter: unknown } | null>(null);
   const indexRef = useRef<ZoneIndex | null>(null);
@@ -294,7 +297,7 @@ export default function JuegoApp() {
     if (!pending) {
       const catalog = catalogRef.current;
       const config = configFor(id);
-      const anims = id === "heroe" ? HERO_ANIMS : id in ENEMIES ? FOE_ANIMS : NPC_ANIMS;
+      const anims = id === "heroe" ? HERO_ANIMS : id in ENEMIES || (id in NPCS && NPCS[id as NpcId].luchador) ? FOE_ANIMS : NPC_ANIMS;
       pending = catalog && config ? prepareActor(catalog, config, anims).catch(() => null) : Promise.resolve(null);
       spritesRef.current.set(id, pending);
     }
@@ -317,6 +320,11 @@ export default function JuegoApp() {
     const spawn = (id: string) => map.spawns.find((z) => z.id === id) ?? null;
     const actor = (id: NpcId) => worldRef.current?.actors.get(id) ?? null;
     const at = (o: { x: number; y: number } | null) => (o ? { x: o.x, y: o.y } : null);
+    if (s.flags.inframundo) {
+      if (!s.flags["inf-cerbero"]) return { titulo: "La Fortaleza del Abismo", detalle: "Al norte del Mercado de Almas. Cerbero guarda el paso al trono.", target: at(poi("inf-fortaleza")), npc: null };
+      if (!s.flags["inf-zarkhul"]) return { titulo: "El Trono de Zarkhul", detalle: "Al este. Derrota al Rey del Abismo.", target: at(poi("inf-trono")), npc: null };
+      return { titulo: "Señor del Inframundo", detalle: "Venciste a Zarkhul. Caza demonios y repasa en las hogueras.", target: null, npc: null };
+    }
     switch (QUESTS[s.quest]) {
       case "hablar-sabio": return { titulo: "Habla con el Sabio", detalle: "Está junto a la fogata de la aldea.", target: at(actor("sabio")), npc: "sabio" };
       case "olvidadizos": return { titulo: "Libera a los Olvidadizos", detalle: `En la Pradera del Colibrí · ${s.counter}/3`, target: at(spawn("pradera")), npc: null };
@@ -403,10 +411,15 @@ export default function JuegoApp() {
         setUi({ k: "cargando", texto: "Pintando la selva…" });
         await raf();
         await raf();
-        const map = buildWorld();
-        const { canvas: ground, foam } = bakeGround(map);
+        const rawSave = readJson<{ flags?: Record<string, unknown> }>(SAVE_KEY);
+        const infernal = rawSave?.flags?.inframundo === true;
+        if (infernal) setUi({ k: "cargando", texto: "Abriendo el Inframundo…" });
+        const map = infernal ? buildInframundo() : buildWorld();
+        const baked = bakeGround(map);
+        const ground = infernal ? infernalize(baked.canvas) : baked.canvas;
+        const foam = baked.foam;
         const art = buildArt();
-        miniRef.current = bakeMinimap(map);
+        miniRef.current = infernal ? infernalize(bakeMinimap(map)) : bakeMinimap(map);
         mapRef.current = map;
         if (cancelled) return;
 
@@ -417,7 +430,7 @@ export default function JuegoApp() {
         const stageCanvas = stageCanvasRef.current;
         if (!worldCanvas || !stageCanvas) return;
         const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-        const world = new World(worldCanvas, map, art, ground, foam, reduced);
+        const world = new World(worldCanvas, map, art, ground, foam, reduced, infernal);
         worldRef.current = world;
         world.clock = save.clock;
         world.placePlayer(save.x, save.y);
@@ -433,7 +446,8 @@ export default function JuegoApp() {
           const def = NPCS[n.id as NpcId];
           if (!def) continue;
           const home = n.home ? map.pois.find((p) => p.id === n.home) : null;
-          world.addNpc(n.id, n.x, n.y, { nombre: def.nombre, color: def.color, wander: n.wander, night: n.night, door: home ? { x: home.x, y: home.y - 4 } : undefined, ambient: def.ambiente });
+          world.addNpc(n.id, n.x, n.y, { nombre: def.nombre, color: def.color, wander: n.wander, night: n.night, door: home ? { x: home.x, y: home.y - 4 } : undefined, ambient: def.ambiente, fighter: def.luchador });
+          if (def.luchador) { const actor = world.actors.get(n.id); if (actor) actor.attackAnim = attackOf(n.id); }
           void spritesFor(n.id).then((s) => world.setSprites(n.id, s));
         }
         // Criaturas.
@@ -504,7 +518,7 @@ export default function JuegoApp() {
     };
     // Las funciones del juego solo usan refs.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [cancelFlow, syncLayout, persist, refreshStats, refreshObjective, toast]);
+  }, [cancelFlow, syncLayout, persist, refreshStats, refreshObjective, toast, mundoKey]);
 
   // Reloj, zona y minimapa: se leen del motor varias veces por segundo.
   useEffect(() => {
@@ -963,7 +977,10 @@ export default function JuegoApp() {
     const s = saveRef.current!;
     const { maxHp, power } = heroStats(s.level);
     const size = Math.max(6, Math.min(18, Math.ceil(foe.hp / (12 * power)) + 4));
-    const deck = await loadDeck(flow, size, opts.aplicar ?? (foe.kind === "normal" ? 0 : foe.kind === "elite" ? 1 : 3));
+    // En el Inframundo, la mitad de las peleas son acertijos con trampa.
+    const infernal = Boolean(worldRef.current?.infernal);
+    const tema = infernal && Math.random() < 0.55 ? "acertijos" : undefined;
+    const deck = await loadDeck(flow, size, opts.aplicar ?? (infernal ? 2 : foe.kind === "normal" ? 0 : foe.kind === "elite" ? 1 : 3), tema);
 
     runRef.current = {
       hp: s.hp, max: maxHp, pociones: s.pocion, amuletos: [...s.amuletos], racha: 0, mejorRacha: 0, carga: 0, destello: false,
@@ -1143,7 +1160,7 @@ export default function JuegoApp() {
     const foe = makeFoe(species, enemy.level ?? 1, enemy.elite ? "elite" : "normal");
     w.flash();
     sfx("critico");
-    await enterScene(flow, battleScene(w.currentZone()), 0.1);
+    await enterScene(flow, w.infernal ? infernoBattle() : battleScene(w.currentZone()), 0.1);
     const won = await fight(flow, foe);
     if (won) {
       const until = Date.now() + RESPAWN_MS;
@@ -1640,8 +1657,8 @@ export default function JuegoApp() {
     switch (poi.kind) {
       case "casa": await house(flow, poi.ref); break;
       case "cueva": await dungeon(flow, "cueva"); break;
-      case "templo": await dungeon(flow, "templo"); break;
-      case "fortaleza": await dungeon(flow, "fortaleza"); break;
+      case "templo": if (poi.ref === "inf-trono") await abyss(flow, "trono"); else await dungeon(flow, "templo"); break;
+      case "fortaleza": if (poi.ref === "inf-fortaleza") await abyss(flow, "fortaleza"); else await dungeon(flow, "fortaleza"); break;
       case "torre":
         await sayAll(flow, "heroe", ["La Torre del Astrónomo. Desde arriba se ve todo El Dorado… y las estrellas parecen esquirlas doradas."]);
         if ((await choose(flow, "heroe", "Hay un cuaderno de estudio sobre el telescopio. ¿Repaso un rato?", [{ id: "si", label: "Repasar esquirlas (+XP)", tone: "quest" }, { id: "no", label: "Ahora no", tone: "exit" }])) === "si") {
@@ -1653,13 +1670,139 @@ export default function JuegoApp() {
       case "cofre": await chest(flow, poi); break;
       case "letrero": await say(flow, "heroe", `El letrero dice: «${poi.ref}»`); break;
       case "pozo": await wishingWell(flow); break;
-      case "portal":
-        await sayAll(flow, "heroe", [
-          "Un portal de piedra con runas que brillan apenas. Está dormido.",
-          "Se lee: «Mundo 2 · Sierra Nevada · Saberes de la Materia». Todavía no despierta.",
-        ]);
-        break;
+      case "portal": await portal(flow, poi); break;
     }
+  }
+
+  /** El portal de las ruinas: lleva al Inframundo (nivel 20 o pagando oro) y de vuelta. */
+  async function portal(flow: number, poi: Poi) {
+    const s = saveRef.current!;
+    if (poi.ref === "mundo-1") {
+      const pick = await choose(flow, "heroe", "El portal ruge. Del otro lado se ve la luz verde de la selva. ¿Vuelvo a El Dorado?", [
+        { id: "si", label: "Volver a El Dorado", tone: "quest" },
+        { id: "no", label: "Quedarme en el Inframundo", tone: "exit" },
+      ]);
+      if (pick !== "si") return;
+      await travel(flow, false);
+      return;
+    }
+    const open = s.flags.portal || s.level >= PORTAL_LEVEL;
+    if (!open) {
+      await sayAll(flow, "heroe", [
+        "Un portal de piedra. Las runas dicen: «Inframundo · Aquí abajo las preguntas muerden».",
+        `Está dormido. Despierta solo ante alguien de nivel ${PORTAL_LEVEL}… o con una ofrenda de ${PORTAL_PRICE} de oro.`,
+      ]);
+      const pay = await choose(flow, "heroe", `Tienes ${s.oro} de oro y vas en nivel ${s.level}.`, [
+        { id: "pagar", label: `Ofrendar ${PORTAL_PRICE} de oro`, tone: s.oro >= PORTAL_PRICE ? "special" : "exit" },
+        { id: "no", label: "Volver luego", tone: "exit" },
+      ]);
+      if (pay !== "pagar") return;
+      if (s.oro < PORTAL_PRICE) {
+        await say(flow, "heroe", `No me alcanza: me faltan ${PORTAL_PRICE - s.oro} de oro.`);
+        return;
+      }
+      s.oro -= PORTAL_PRICE;
+      s.flags.portal = true;
+      sfx("critico");
+      toast(`−${PORTAL_PRICE} oro · el portal despertó`, "oro");
+      refreshStats();
+    } else if (!s.flags.portal) {
+      s.flags.portal = true;
+      toast("El portal reconoce tu nivel", "quest");
+    }
+    const go = await choose(flow, "heroe", "Las runas arden en rojo. Del otro lado se oye lava… y risas. ¿Cruzo?", [
+      { id: "si", label: "Cruzar al Inframundo", tone: "quest" },
+      { id: "no", label: "Todavía no", tone: "exit" },
+    ]);
+    if (go !== "si") return;
+    await travel(flow, true);
+  }
+
+  async function travel(flow: number, down: boolean) {
+    const s = saveRef.current!;
+    const w = worldRef.current!;
+    guard(flow);
+    sfx("critico");
+    w.flash();
+    if (down) {
+      const m = { ...INF_START };
+      s.x = m.x; s.y = m.y;
+      s.respawn = { ...m };
+      s.flags.inframundo = true;
+    } else {
+      // Al lado del portal de las ruinas.
+      const back = { x: 8 * TILE, y: 66 * TILE + 46 };
+      s.x = back.x; s.y = back.y;
+      s.respawn = { ...back };
+      delete s.flags.inframundo;
+    }
+    // El jugador viejo se mueve al destino para que el guardado no lo devuelva.
+    w.placePlayer(s.x, s.y);
+    persist();
+    setFade(true);
+    await wait(500);
+    setMundoKey((k) => k + 1);
+  }
+
+  /** Mazmorras del Inframundo: la Fortaleza (Cerbero) y el Trono (Morvanna y Zarkhul). */
+  async function abyss(flow: number, which: "fortaleza" | "trono") {
+    const s = saveRef.current!;
+    if (which === "trono" && !s.flags["inf-cerbero"]) {
+      await sayAll(flow, "heroe", ["Un puente de huesos cruza la lava hacia el trono… pero está levantado.", "Dicen que la llave la tiene Cerbero, en la Fortaleza del Abismo."]);
+      return;
+    }
+    const pick = await choose(flow, "heroe", which === "fortaleza"
+      ? "La Fortaleza del Abismo. Tres salas y un guardián de tres cabezas. ¿Entro?"
+      : "El salón del trono. Huele a azufre y a libros quemados hace mil años. ¿Entro?", [
+      { id: "si", label: which === "fortaleza" ? "Entrar (nivel recomendado 22)" : "Entrar (nivel recomendado 25)", tone: "quest" },
+      { id: "no", label: "Todavía no", tone: "exit" },
+    ]);
+    if (pick !== "si") return;
+    const lv = (n: number) => Math.max(n, s.level);
+    const rooms: { foe: Foe; lines?: string[]; mid?: string[] }[] = which === "fortaleza"
+      ? [
+          { foe: makeFoe("demonio", lv(21), "normal") },
+          { foe: makeFoe("dracoide", lv(22), "elite") },
+          { foe: makeFoe("troll", lv(22), "elite") },
+          { foe: makeFoe("cerbero", lv(23), "jefe"), lines: [ENEMIES.cerbero.frase, "Primera cabeza: lógica. Segunda: números. Tercera… la que más odias."], mid: ["¡GRRR! ¡Dos cabezas caídas! La tercera no perdona."] },
+        ]
+      : [
+          { foe: makeFoe("lich", lv(24), "elite") },
+          { foe: makeFoe("reina-lich", lv(25), "jefe"), lines: [ENEMIES["reina-lich"].frase, "Morí preguntando. Tú morirás respondiendo."], mid: ["¿Aún respondes? Interesante… ¡más difícil entonces!"] },
+          { foe: makeFoe("zarkhul", lv(26), "jefe"), lines: [ENEMIES.zarkhul.frase, "Cada cosa que la gente olvida, yo la como. Y tú… sabes demasiado."], mid: ["¡IMPOSIBLE! ¡Nadie recuerda tanto! ¡TE BORRARÉ!"] },
+        ];
+    await enterScene(flow, infernoBattle(), 0.1);
+    for (let i = 0; i < rooms.length; i++) {
+      if (i > 0) {
+        await changeRoom(flow, infernoBattle(), 0.1);
+        s.hp = Math.min(heroStats(s.level).maxHp, s.hp + 30);
+        toast("Respiras azufre · +30 vida", "info");
+        refreshStats();
+      }
+      const won = await fight(flow, rooms[i].foe, { lines: rooms[i].lines, mid: rooms[i].mid, aplicar: rooms[i].foe.kind === "jefe" ? 4 : 2 });
+      if (!won) { await knockedOut(flow); await exitScene(); return; }
+    }
+    if (which === "fortaleza") {
+      await sayAll(flow, "heroe", ["Cerbero se derrumba y una llave de hueso rueda hasta mis pies.", "El puente hacia el Trono de Zarkhul ya puede bajar."]);
+      await gainXp(flow, 2500);
+      addOro(700);
+      s.pocion = Math.min(MAX_STACK.pocion, s.pocion + 3);
+      toast("+700 oro · +3 pociones", "oro");
+      s.flags["inf-cerbero"] = true;
+    } else {
+      await sayAll(flow, "heroe", ["Zarkhul cae de rodillas. La corona rueda por el piso de obsidiana.", "Arriba, en la selva, la niebla del Olvido se hace más delgada. Lo siento en el pecho."]);
+      await gainXp(flow, 5000);
+      addOro(1500);
+      s.pocion = Math.min(MAX_STACK.pocion, s.pocion + 5);
+      s.pluma = Math.min(MAX_STACK.pluma, s.pluma + 3);
+      toast("+1500 oro · +5 pociones · +3 plumas", "oro");
+      if (!s.flags["inf-zarkhul"]) {
+        s.flags["inf-zarkhul"] = true;
+        await sayAll(flow, "caronte", ["Así que el aprendiz se volvió leyenda.", "Zarkhul volverá: el Olvido siempre vuelve. Pero ahora sabes cómo vencerlo: repasando."]);
+      }
+    }
+    refreshObjective();
+    await exitScene();
   }
 
   async function campfire(flow: number, poi: Poi) {

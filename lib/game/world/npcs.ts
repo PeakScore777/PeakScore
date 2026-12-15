@@ -5,7 +5,7 @@
  */
 import { SAGE } from "@/components/avatar/SageWizard";
 
-export type NpcId = "sabio" | "cacique" | "rosa" | "yuma" | "chia" | "iraca" | "tomas" | "efrain" | "guardiana" | "luz" | "bruja" | "ramiro" | "posadera" | "tadeo" | "kale" | "gaspar" | "sepulturero";
+export type NpcId = "sabio" | "cacique" | "rosa" | "yuma" | "chia" | "iraca" | "tomas" | "efrain" | "guardiana" | "luz" | "bruja" | "ramiro" | "posadera" | "tadeo" | "kale" | "gaspar" | "sepulturero" | "sargento" | "nayra" | "brakko" | "caronte" | "mefisto" | "alma" | "valkiria";
 
 export type Topic = { id: string; pregunta: string; lineas: string[] };
 
@@ -20,9 +20,11 @@ export type NpcDef = {
   ambiente: string[];
   saludo: string[];
   temas: Topic[];
+  /** Pelea contra las criaturas que se le acercan. */
+  luchador?: boolean;
 };
 
-const BASE: Record<Exclude<NpcId, "bruja" | "ramiro" | "posadera" | "tadeo" | "kale" | "gaspar" | "sepulturero">, NpcDef> = {
+const BASE: Record<Exclude<NpcId, "bruja" | "ramiro" | "posadera" | "tadeo" | "kale" | "gaspar" | "sepulturero" | "sargento" | "nayra" | "brakko" | "caronte" | "mefisto" | "alma" | "valkiria">, NpcDef> = {
   sabio: {
     nombre: "El Sabio",
     titulo: "Guardián de la Ciudad del Saber",
@@ -301,6 +303,7 @@ const NUEVOS: Record<"ramiro" | "posadera" | "tadeo" | "kale" | "gaspar" | "sepu
     ],
   },
   tadeo: {
+    luchador: true,
     nombre: "Fray Tadeo",
     titulo: "Monje del páramo",
     color: "#cbc068",
@@ -337,6 +340,7 @@ const NUEVOS: Record<"ramiro" | "posadera" | "tadeo" | "kale" | "gaspar" | "sepu
     ],
   },
   gaspar: {
+    luchador: true,
     nombre: "Sir Gaspar",
     titulo: "Caballero escapado",
     color: "#c8d0dc",
@@ -371,12 +375,169 @@ const NUEVOS: Record<"ramiro" | "posadera" | "tadeo" | "kale" | "gaspar" | "sepu
   },
 };
 
-export const NPCS: Record<NpcId, NpcDef> = { ...BASE, bruja: BRUJA, ...NUEVOS };
+
+const arma = (pieces: Record<string, unknown>, skin = "body.ulpc.light") => ({
+  v: 1, bodyType: "male", skin, eyes: "eye.ulpc.brown", animation: "idle",
+  pieces: { shadow: { id: "shadow" }, ...pieces },
+});
+
+/** Guerreros del mundo: patrullan y se dan con las criaturas de la niebla. */
+const GUERREROS: Record<"sargento" | "nayra" | "brakko", NpcDef> = {
+  sargento: {
+    nombre: "Sargento Abril",
+    titulo: "Guardia de los caminos",
+    color: "#c9d3e0",
+    luchador: true,
+    config: arma({
+      body: { id: "body" }, head: { id: "heads_human_male" },
+      armour: { id: "torso_armour_plate" }, arms: { id: "arms_armour" }, legs: { id: "legs_armour" }, shoes: { id: "feet_armour" },
+      hat: { id: "hat_helmet_greathelm" }, weapon: { id: "weapon_polearm_halberd" },
+    }),
+    ambiente: ["¡Fila, criaturas!", "Vigilo el camino norte. Tú estudia, yo peleo.", "Velocidad es distancia sobre tiempo. Lo sé porque persigo lobos."],
+    saludo: ["¡Alto ahí! Ah, eres tú, aprendiz. Sigue, el camino está limpio… casi."],
+    temas: [
+      { id: "velocidad", pregunta: "¿Cómo sabe si alcanza a un lobo?", lineas: [
+        "Con **velocidad = distancia / tiempo**. Si corro 100 metros en 20 segundos, voy a 5 m/s.",
+        "Si el lobo va a 8 m/s, no lo alcanzo corriendo: lo espero en la curva. Física aplicada, muchacho.",
+      ] },
+      { id: "vectores", pregunta: "¿Qué es un vector?", lineas: [
+        "Una flecha con **tamaño y dirección**. No basta con decir \"5 m/s\": hay que decir hacia dónde.",
+        "La rapidez es solo el número; la **velocidad** es el vector.",
+      ] },
+    ],
+  },
+  nayra: {
+    nombre: "Nayra la Cazadora",
+    titulo: "Rastreadora de la pradera",
+    color: "#8fe36a",
+    luchador: true,
+    config: arma({
+      body: { id: "body" }, head: { id: "heads_human_female" },
+      armour: { id: "torso_armour_leather" }, legs: { id: "legs_pants", colors: { color_1: "cloth.ulpc.forest" } },
+      cape: { id: "cape_solid", colors: { color_1: "cloth.ulpc.forest" } },
+      hat: { id: "hat_hood_cloth", colors: { color_1: "cloth.ulpc.forest" } }, weapon: { id: "weapon_polearm_spear" },
+    }, "body.ulpc.bronze"),
+    ambiente: ["Shh… huelo calaveras.", "Las presas y los depredadores se equilibran solos.", "¿Has visto huellas de lobo-alfa?"],
+    saludo: ["Hola, aprendiz. Si oyes gruñidos, quédate detrás de mí."],
+    temas: [
+      { id: "cadena", pregunta: "¿Por qué no cazas todos los lobos?", lineas: [
+        "Porque si quito al **depredador**, los venados se multiplican, se comen la hierba y luego mueren de hambre.",
+        "Eso es una **cadena trófica**: productores, consumidores primarios, secundarios… todo conectado.",
+      ] },
+    ],
+  },
+  brakko: {
+    nombre: "Brakko el Medio-Orco",
+    titulo: "Desertor del campamento",
+    color: "#7fd06a",
+    luchador: true,
+    config: arma({
+      body: { id: "body" }, head: { id: "heads_orc_male" },
+      armour: { id: "torso_armour_leather" }, legs: { id: "legs_armour" }, shoes: { id: "feet_armour" },
+      hat: { id: "hat_helmet_barbarian" }, weapon: { id: "weapon_blunt_waraxe" },
+    }, "body.ulpc.green"),
+    ambiente: ["¡BRAKKO APLASTA OLVIDO!", "Brakko dejó el campamento. Orcos queman libros. Brakko ahora LEE.", "Brakko aprendió fracciones. ¡Mitad de hacha, mitad de corazón!"],
+    saludo: ["¡Humano pequeño! Brakko protege. Brakko también estudia."],
+    temas: [
+      { id: "fracciones", pregunta: "¿Qué aprendió Brakko?", lineas: [
+        "¡Fracciones! Si Brakko tiene 3/4 de pan y come 1/4, queda 2/4… ¡que es 1/2! Brakko simplifica.",
+        "Para sumar fracciones, el número de abajo tiene que ser igual. Brakko busca el **mínimo común múltiplo**.",
+      ] },
+    ],
+  },
+};
+
+/** Habitantes del Inframundo. */
+const INFRA: Record<"caronte" | "mefisto" | "alma" | "valkiria", NpcDef> = {
+  caronte: {
+    nombre: "Caronte",
+    titulo: "Barquero de las almas",
+    color: "#9ab8c8",
+    config: arma({
+      body: { id: "body_skeleton" }, head: { id: "heads_skeleton" },
+      clothes: { id: "torso_clothes_robe", colors: { color_1: "cloth.ulpc.charcoal" } },
+      hat: { id: "hat_hood_cloth", colors: { color_1: "cloth.ulpc.charcoal" } },
+      weapon: { id: "weapon_polearm_cane" },
+    }),
+    ambiente: ["Todos cruzan. Pocos regresan sabiendo más.", "La lava fluye como fluye el tiempo: hacia abajo.", "Una moneda por alma… o una respuesta correcta."],
+    saludo: ["Bienvenido al Inframundo, aprendiz. Aquí las preguntas muerden."],
+    temas: [
+      { id: "trampas", pregunta: "¿Qué tienen de raro las preguntas de aquí?", lineas: [
+        "Aquí abajo las preguntas son **maquiavélicas**: la respuesta que parece obvia casi nunca es la correcta.",
+        "Lee cada palabra. Un «no», un «siempre» o un «todos» cambia toda la pregunta. Los diablillos viven de los que leen rápido.",
+      ] },
+      { id: "zarkhul", pregunta: "¿Quién es Zarkhul?", lineas: [
+        "El Rey del Abismo. Se alimenta de lo que la gente olvida. Por eso el Olvido sube a la selva: él tiene hambre.",
+        "Su trono está al este. Antes, la Fortaleza del Abismo: Cerbero guarda la llave del puente.",
+      ] },
+    ],
+  },
+  mefisto: {
+    nombre: "Mefisto el Apostador",
+    titulo: "Mercader de almas",
+    color: "#ff5a7a",
+    config: arma({
+      body: { id: "body" }, head: { id: "heads_vampire" }, horns: { id: "head_horns_backwards" },
+      clothes: { id: "torso_clothes_robe", colors: { color_1: "cloth.ulpc.maroon" } },
+      cape: { id: "cape_solid", colors: { color_1: "cloth.ulpc.black" } },
+      hat: { id: "hat_formal_crown" },
+    }, "body.ulpc.light"),
+    ambiente: ["¿Una apuesta, cariño? Doble o nada.", "Todo tiene precio. Hasta una respuesta.", "Los que dudan pierden. Los que no dudan… también, a veces."],
+    saludo: ["Ahh, carne fresca con cerebro. ¿Apostamos tu oro a que no sabes?"],
+    temas: [
+      { id: "probabilidad", pregunta: "¿Cómo ganas siempre?", lineas: [
+        "**Probabilidad**, querido. Si hay 4 opciones y adivinas, aciertas 1 de cada 4: 25 %.",
+        "Por eso yo pago el doble y no el cuádruple. A la larga, la casa siempre gana. Matemática pura.",
+      ] },
+    ],
+  },
+  alma: {
+    nombre: "Alma en pena",
+    titulo: "Estudiante que nunca repasó",
+    color: "#b8f0ff",
+    config: arma({
+      body: { id: "body_zombie", variant: "zombie" }, head: { id: "heads_zombie" },
+      clothes: { id: "torso_clothes_robe", colors: { color_1: "cloth.ulpc.white" } },
+    }),
+    ambiente: ["Si hubiera repasado…", "Me sabía todo la noche antes. Al otro día… nada.", "Los segadores me quitan lo poco que recuerdo."],
+    saludo: ["Uuuh… ¿tú también olvidaste algo? No me dejes así…"],
+    temas: [
+      { id: "repaso", pregunta: "¿Qué te pasó?", lineas: [
+        "Estudié todo en una sola noche. Al mes no recordaba nada. La **curva del olvido** me trajo aquí.",
+        "Si repasas poco a poco, en días separados, la memoria se queda. Eso hacen tus flashcards. Úsalas.",
+      ] },
+    ],
+  },
+  valkiria: {
+    nombre: "Brunhilda la Valquiria",
+    titulo: "Cazadora de demonios",
+    color: "#ffd86a",
+    luchador: true,
+    config: arma({
+      body: { id: "body" }, head: { id: "heads_human_female" },
+      armour: { id: "torso_armour_plate" }, arms: { id: "arms_armour" }, legs: { id: "legs_armour" }, shoes: { id: "feet_armour" },
+      wings: { id: "wings_feathered" }, hat: { id: "hat_helmet_horned" },
+      weapon: { id: "weapon_polearm_longspear" },
+    }),
+    ambiente: ["¡Por el Valhalla del Saber!", "Llevo 300 demonios. Voy por el 301.", "Un demonio cae con la lanza; el Olvido, con la memoria."],
+    saludo: ["¡Aprendiz! Bien. Aquí abajo necesitamos espadas… y cerebros."],
+    temas: [
+      { id: "fuerza", pregunta: "¿Cómo derribas a un demonio tan grande?", lineas: [
+        "Con **palanca y momento**: fuerza por distancia. Una lanza larga multiplica mi empuje.",
+        "Y con la **segunda ley de Newton**: F = m·a. Si él es pesado, cuesta acelerarlo… pero también frenarlo. Que se caiga solo.",
+      ] },
+    ],
+  },
+};
+
+export const NPCS: Record<NpcId, NpcDef> = { ...BASE, bruja: BRUJA, ...NUEVOS, ...GUERREROS, ...INFRA };
 
 /** Misiones secundarias: libera criaturas para alguien y cobra. */
 export const SIDE_QUESTS: { id: string; npc: NpcId; especies: string[]; meta: number; titulo: string; pide: string; gracias: string; oro: number; xp: number }[] = [
   { id: "kale", npc: "kale", especies: ["minotauro", "esqueleto"], meta: 5, titulo: "Paz en la Tatacoa", pide: "Los minotauros y esqueletos no me dejan espantar ni un pájaro. ¿Liberas a 5?", gracias: "¡Ahora sí puedo trabajar! Toma, mi pago de espantapájaros.", oro: 120, xp: 260 },
   { id: "sepulturero", npc: "sepulturero", especies: ["zombi", "vampiro"], meta: 4, titulo: "Descanso eterno", pide: "Zombis y condes se levantan cada noche. Libera a 4 y te lo agradeceré… eternamente.", gracias: "Por fin silencio. Tome, joven.", oro: 140, xp: 300 },
+  { id: "alma", npc: "alma", especies: ["segador", "lich"], meta: 5, titulo: "Recuerdos robados", pide: "Los segadores y los liches me quitaron mis recuerdos. Derrota a 5 y quizá vuelvan…", gracias: "¡Recuerdo! ¡La fotosíntesis! ¡Todo! Toma, te lo ganaste.", oro: 420, xp: 1400 },
+  { id: "valkiria", npc: "valkiria", especies: ["demonio", "dracoide"], meta: 4, titulo: "Cacería en el Abismo", pide: "Demonios y dracoides se esconden cerca de la fortaleza. Tumba a 4 conmigo.", gracias: "¡Ja! Peleas como una valquiria. Esto es tuyo.", oro: 520, xp: 1800 },
   { id: "gaspar", npc: "gaspar", especies: ["orco"], meta: 5, titulo: "La venganza del caballero", pide: "Esos orcos me humillaron. Libera a 5 y te daré lo poco que salvé.", gracias: "¡Honor restaurado! Llévate esto, valiente.", oro: 180, xp: 380 },
   { id: "posadera", npc: "posadera", especies: ["lobo", "licantropo"], meta: 4, titulo: "Lobos en el camino", pide: "Los lobos espantan a mis clientes. Si liberas a 4, te doy comida y plata.", gracias: "¡Gracias, mijo! Vuelva cuando quiera.", oro: 90, xp: 200 },
   { id: "ramiro", npc: "ramiro", especies: ["olvidadizo", "calavera"], meta: 6, titulo: "Ruta segura", pide: "Necesito la ruta despejada para mis pasajeros. ¿Liberas a 6 olvidadizos o calaveras?", gracias: "¡Ruta libre! Toma, de lo que cobro a los pasajeros.", oro: 100, xp: 220 },

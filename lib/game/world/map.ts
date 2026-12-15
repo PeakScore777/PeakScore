@@ -60,7 +60,7 @@ export type Poi = {
   ref: string;
 };
 
-export type EnemySpecies = "olvidadizo" | "calavera" | "lobo" | "lobo-alfa" | "orco" | "minotauro" | "licantropo" | "vampiro" | "zombi" | "esqueleto";
+export type EnemySpecies = "olvidadizo" | "calavera" | "lobo" | "lobo-alfa" | "orco" | "minotauro" | "licantropo" | "vampiro" | "zombi" | "esqueleto" | "diablillo" | "segador" | "lich" | "dracoide" | "demonio" | "troll";
 export type SpawnZone = { id: string; species: EnemySpecies[]; levels: [number, number]; x: number; y: number; r: number; count: number; elite?: boolean };
 export type NpcSpawn = { id: string; x: number; y: number; wander: number; home?: string; night?: "casa" | "fogata" | "quieto" };
 export type Zone = { id: string; nombre: string; x: number; y: number; r: number; nivel: string };
@@ -610,6 +610,9 @@ export function buildWorld(seed = 7719): WorldMap {
     { id: "kale", x: t2p(26), y: t2p(88.5), wander: 30, night: "quieto" },
     { id: "gaspar", x: t2p(CAMP.x - 12), y: t2p(CAMP.y + 9), wander: 30, night: "quieto" },
     { id: "sepulturero", x: t2p(CEMETERY.x + 3), y: t2p(CEMETERY.y - 6.5), wander: 30, night: "quieto" },
+    { id: "sargento", x: t2p(48), y: t2p(41), wander: 110, night: "quieto" },
+    { id: "nayra", x: t2p(34), y: t2p(70), wander: 110, night: "fogata" },
+    { id: "brakko", x: t2p(76), y: t2p(64), wander: 110, night: "quieto" },
   ];
 
   return {

@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { createPortal } from "react-dom";
 import { useDeferredValue, useEffect, useId, useRef, useState, type ReactNode } from "react";
-import { ArrowLeft, Check, ChevronDown, ChevronLeft, ChevronRight, RotateCcw, Search, Shirt, X } from "lucide-react";
+import { ArrowLeft, Check, ChevronDown, ChevronLeft, ChevronRight, Lock, RotateCcw, Search, Shirt, X } from "lucide-react";
 import AvatarCanvas from "@/components/avatar/AvatarCanvas";
 import ItemThumbnail from "@/components/avatar/ItemThumbnail";
 import styles from "@/components/avatar/avatar-studio.module.css";
@@ -634,7 +634,6 @@ export default function MarketPage() {
                 <Image src="/images/currency/peakcoin.webp" alt="" width={20} height={20} unoptimized style={{ imageRendering: "pixelated" }} />
                 {formatCoins(ownership.coins)}
               </span>
-              <Link href="/perfil/avatar" className={styles.pillLink}><Shirt size={16} aria-hidden="true" /> Mi avatar</Link>
             </header>
 
             <div className={`${styles.scroll} mt-5 flex items-center gap-3 overflow-x-auto pb-1`}>
@@ -796,14 +795,10 @@ function Stage({ catalog, config, label, rarity, children }: { catalog: LpcCatal
 function BuyButton({ label, price, coins, canBuy, signedIn, busy, onBuy, primary = true }: { label: string; price: number; coins: number; canBuy: boolean; signedIn: boolean; busy: boolean; onBuy: () => void; primary?: boolean }) {
   const [confirming, setConfirming] = useState(false);
   const missing = Math.max(0, price - coins);
-
-  // No mostramos una barra de bloqueo cuando el saldo no alcanza.
-  if (missing > 0) return null;
-
   return (
-    <button type="button" className={primary ? styles.buyButton : styles.secondaryButton} disabled={!canBuy || busy}
+    <button type="button" className={primary ? styles.buyButton : styles.secondaryButton} disabled={!canBuy || busy || missing > 0}
       onClick={() => (confirming ? onBuy() : setConfirming(true))}>
-      {!signedIn ? "Inicia sesión para comprar" : busy ? "Comprando…" : confirming ? "Confirmar compra" : label}
+      {!signedIn ? "Inicia sesión para comprar" : missing > 0 ? <><Lock size={16} aria-hidden="true" /> Te faltan {formatCoins(missing)}</> : busy ? "Comprando…" : confirming ? "Confirmar compra" : label}
     </button>
   );
 }

@@ -91,14 +91,6 @@ export default function BattleArena() {
                 />
 
                 <div className="pointer-events-none absolute inset-x-0 bottom-0 z-10 px-3 pb-4 pt-20 text-center sm:px-4 sm:pb-5">
-                  <div
-                    aria-hidden="true"
-                    className="pointer-events-none absolute inset-x-0 bottom-0 z-0 h-[58%]"
-                    style={{
-                      background:
-                        "radial-gradient(ellipse 72% 100% at 50% 100%, rgba(0,0,0,0.92) 0%, rgba(0,0,0,0.68) 45%, rgba(0,0,0,0.25) 72%, transparent 100%)",
-                    }}
-                  />
                   <div className="relative z-10 flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-[10px] font-semibold text-white drop-shadow-[0_2px_8px_rgba(0,0,0,1)] sm:text-[11px]">
                     <span className="inline-flex items-center gap-1"><Zap size={12} className="text-[#f5c34e]" />600 XP</span>
                     <span className="inline-flex items-center gap-1"><Coins size={12} className="text-[#f3c65e]" />50 PeakCoins</span>
@@ -110,17 +102,6 @@ export default function BattleArena() {
                   >
                     {boss.difficulty}
                   </p>
-                </div>
-                <div className="pointer-events-none absolute inset-x-5 top-[52%] z-20 -translate-y-1/2 text-center opacity-0 transition-opacity duration-500 group-hover:opacity-100 group-focus-visible:opacity-100">
-                  <p className="mx-auto max-w-[34ch] text-sm leading-6 text-white drop-shadow-[0_2px_10px_rgba(0,0,0,1)] sm:text-base">
-                    {boss.description}
-                  </p>
-                  <span
-                    className="mt-4 inline-flex border border-[#e8b77e]/75 bg-black/25 px-5 py-2.5 text-[10px] font-black tracking-[0.2em] text-[#ffe0b5] shadow-[0_0_18px_rgba(224,151,83,0.2)]"
-                    style={{ fontFamily: "var(--font-name-epic-rpg), Georgia, serif" }}
-                  >
-                    LUCHAR
-                  </span>
                 </div>
               </div>
             </article>

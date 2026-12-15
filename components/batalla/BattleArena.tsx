@@ -14,18 +14,19 @@ type Boss = {
   difficulty: BossDifficulty;
   description: string;
   announcerAudio: string;
+  characterSfx?: string;
 };
 type PresentationPhase = "selection" | "reveal" | "versus";
 
 const BOSSES: Boss[] = [
-  { id: "minotauro", name: "MINOTAURO", title: "EL SEÑOR DEL LABERINTO", image: "/images/battle/bosses/minotauro.webp", difficulty: "DIFÍCIL", description: "Adéntrate en un laberinto sin salida y demuestra que puedes encontrar la respuesta incluso cuando todos los caminos parecen iguales.", announcerAudio: "/audio/battle/announcer/minotauro.mp3" },
-  { id: "ciclope", name: "CÍCLOPE", title: "EL OJO DE LA MONTAÑA", image: "/images/battle/bosses/ciclope.webp", difficulty: "DIFÍCIL", description: "Su único ojo no deja escapar ningún detalle. Analiza cada pista y supera sus desafíos de precisión y razonamiento.", announcerAudio: "/audio/battle/announcer/ciclope.mp3" },
-  { id: "necrofago", name: "NECRÓFAGO", title: "EL DEVORADOR DE ALMAS", image: "/images/battle/bosses/necrofago.webp", difficulty: "DIFÍCIL", description: "Enfrenta preguntas que pondrán a prueba tu memoria y tu capacidad para conectar ideas bajo presión.", announcerAudio: "/audio/battle/announcer/necrofago.mp3" },
-  { id: "licantro", name: "LICÁNTROPO", title: "AULLIDO DEL ETERNO", image: "/images/battle/bosses/licantro.webp", difficulty: "DIFÍCIL", description: "La noche es su territorio. Mantén la concentración, identifica patrones y resuelve cada reto antes de que te alcance.", announcerAudio: "/audio/battle/announcer/licantro.mp3" },
-  { id: "dracula", name: "DRÁCULA", title: "EL SEÑOR DE LA NOCHE", image: "/images/battle/bosses/dracula.webp", difficulty: "DIFÍCIL", description: "Su elegancia es una trampa: solo una mente estratégica podrá atravesar sus preguntas y resistir la oscuridad.", announcerAudio: "/audio/battle/announcer/dracula.mp3" },
-  { id: "terrakor", name: "TERRAKOR", title: "EL TITÁN DE LA TIERRA", image: "/images/battle/bosses/terrakor.webp", difficulty: "DIFÍCIL", description: "Una fortaleza de roca pondrá a prueba tus fundamentos. Construye tu respuesta paso a paso y no cedas terreno.", announcerAudio: "/audio/battle/announcer/terrakor.mp3" },
+  { id: "minotauro", name: "MINOTAURO", title: "EL SEÑOR DEL LABERINTO", image: "/images/battle/bosses/minotauro.webp", difficulty: "DIFÍCIL", description: "Adéntrate en un laberinto sin salida y demuestra que puedes encontrar la respuesta incluso cuando todos los caminos parecen iguales.", announcerAudio: "/audio/battle/announcer/minotauro.mp3", characterSfx: "/audio/battle/character-sfx/minotauro-sound.wav" },
+  { id: "ciclope", name: "CÍCLOPE", title: "EL OJO DE LA MONTAÑA", image: "/images/battle/bosses/ciclope.webp", difficulty: "DIFÍCIL", description: "Su único ojo no deja escapar ningún detalle. Analiza cada pista y supera sus desafíos de precisión y razonamiento.", announcerAudio: "/audio/battle/announcer/ciclope.mp3", characterSfx: "/audio/battle/character-sfx/ciclope-sound.wav" },
+  { id: "necrofago", name: "NECRÓFAGO", title: "EL DEVORADOR DE ALMAS", image: "/images/battle/bosses/necrofago.webp", difficulty: "DIFÍCIL", description: "Enfrenta preguntas que pondrán a prueba tu memoria y tu capacidad para conectar ideas bajo presión.", announcerAudio: "/audio/battle/announcer/necrofago.mp3", characterSfx: "/audio/battle/character-sfx/necrofago-sound.mp3" },
+  { id: "licantro", name: "LICÁNTROPO", title: "AULLIDO DEL ETERNO", image: "/images/battle/bosses/licantro.webp", difficulty: "DIFÍCIL", description: "La noche es su territorio. Mantén la concentración, identifica patrones y resuelve cada reto antes de que te alcance.", announcerAudio: "/audio/battle/announcer/licantro.mp3", characterSfx: "/audio/battle/character-sfx/licantro-sound.wav" },
+  { id: "dracula", name: "DRÁCULA", title: "EL SEÑOR DE LA NOCHE", image: "/images/battle/bosses/dracula.webp", difficulty: "DIFÍCIL", description: "Su elegancia es una trampa: solo una mente estratégica podrá atravesar sus preguntas y resistir la oscuridad.", announcerAudio: "/audio/battle/announcer/dracula.mp3", characterSfx: "/audio/battle/character-sfx/dracula-sound.mp3" },
+  { id: "terrakor", name: "TERRAKOR", title: "EL TITÁN DE LA TIERRA", image: "/images/battle/bosses/terrakor.webp", difficulty: "DIFÍCIL", description: "Una fortaleza de roca pondrá a prueba tus fundamentos. Construye tu respuesta paso a paso y no cedas terreno.", announcerAudio: "/audio/battle/announcer/terrakor.mp3", characterSfx: "/audio/battle/character-sfx/terrakor-sound.mp3" },
   { id: "zeus", name: "ZEUS", title: "EL SEÑOR DEL TRUENO", image: "/images/battle/bosses/zeus.webp", difficulty: "EXPERTO", description: "El poder del Olimpo exige dominio absoluto. Resuelve problemas complejos y demuestra precisión en cada decisión.", announcerAudio: "/audio/battle/announcer/zeus.mp3" },
-  { id: "susanoo", name: "SUSANOO", title: "EL GUARDIÁN DE LA TORMENTA", image: "/images/battle/bosses/susanoo.webp", difficulty: "EXPERTO", description: "Atraviesa una tormenta de desafíos avanzados donde cada decisión cuenta y no hay espacio para la duda.", announcerAudio: "/audio/battle/announcer/susanoo.mp3" },
+  { id: "susanoo", name: "SUSANOO", title: "EL GUARDIÁN DE LA TORMENTA", image: "/images/battle/bosses/susanoo.webp", difficulty: "EXPERTO", description: "Atraviesa una tormenta de desafíos avanzados donde cada decisión cuenta y no hay espacio para la duda.", announcerAudio: "/audio/battle/announcer/susanoo.mp3", characterSfx: "/audio/battle/character-sfx/susanoo-sound.mp3" },
   { id: "medusa", name: "MEDUSA", title: "LA MIRADA PETRIFICANTE", image: "/images/battle/bosses/medusa.webp", difficulty: "EXPERTO", description: "No te quedes paralizado ante sus enigmas. Observa con cuidado, interpreta la información y encuentra la solución.", announcerAudio: "/audio/battle/announcer/medusa.mp3" },
   { id: "anubis", name: "ANUBIS", title: "EL JUEZ DEL INFRAMUNDO", image: "/images/battle/bosses/anubis.webp", difficulty: "EXPERTO", description: "Cada respuesta será pesada en su balanza. Demuestra un razonamiento sólido y supera su juicio final.", announcerAudio: "/audio/battle/announcer/anubis.mp3" },
   { id: "leviatan", name: "LEVIATÁN", title: "EL ABISMO VIVIENTE", image: "/images/battle/bosses/leviatan.webp", difficulty: "EXPERTO", description: "Desciende a un océano de preguntas exigentes y conserva la calma para encontrar la respuesta correcta.", announcerAudio: "/audio/battle/announcer/leviatan.mp3" },
@@ -38,7 +39,7 @@ export default function BattleArena() {
   const [phase, setPhase] = useState<PresentationPhase>("selection");
   const rosterRef = useRef<HTMLDivElement | null>(null);
   const selectedThumbRef = useRef<HTMLButtonElement | null>(null);
-  const announcerAudioRef = useRef<HTMLAudioElement | null>(null);
+  const selectionAudioRef = useRef<HTMLAudioElement | null>(null);
   const selectedBoss = BOSSES.find((boss) => boss.id === selectedBossId) ?? BOSSES[0];
   const activeIndex = BOSSES.findIndex((boss) => boss.id === selectedBoss.id);
 
@@ -64,35 +65,59 @@ export default function BattleArena() {
     return () => window.clearTimeout(timer);
   }, [phase]);
 
-  const stopAnnouncer = () => {
-    const currentAudio = announcerAudioRef.current;
+  const stopSelectionAudio = () => {
+    const currentAudio = selectionAudioRef.current;
     if (!currentAudio) return;
     currentAudio.pause();
     currentAudio.currentTime = 0;
-    announcerAudioRef.current = null;
+    selectionAudioRef.current = null;
   };
 
-  const playBossAnnouncer = (boss: Boss) => {
-    stopAnnouncer();
+  const playBossAudioSequence = (boss: Boss) => {
+    // Every new selection cancels both the previous announcer and its character effect.
+    stopSelectionAudio();
 
-    const audio = new Audio(boss.announcerAudio);
-    audio.preload = "auto";
-    audio.volume = 1;
-    announcerAudioRef.current = audio;
+    const announcer = new Audio(boss.announcerAudio);
+    announcer.preload = "auto";
+    announcer.volume = 1;
+    selectionAudioRef.current = announcer;
 
-    void audio.play().catch((error: unknown) => {
+    announcer.addEventListener("ended", () => {
+      if (selectionAudioRef.current !== announcer) return;
+
+      if (!boss.characterSfx) {
+        selectionAudioRef.current = null;
+        return;
+      }
+
+      // The character-specific sound starts only after the announcer has fully finished.
+      const effect = new Audio(boss.characterSfx);
+      effect.preload = "auto";
+      effect.volume = 0.9;
+      selectionAudioRef.current = effect;
+
+      effect.addEventListener("ended", () => {
+        if (selectionAudioRef.current === effect) {
+          selectionAudioRef.current = null;
+        }
+      }, { once: true });
+
+      void effect.play().catch((error: unknown) => {
+        if (selectionAudioRef.current === effect) selectionAudioRef.current = null;
+        console.warn("No se pudo reproducir el efecto de " + boss.name, error);
+      });
+    }, { once: true });
+
+    void announcer.play().catch((error: unknown) => {
+      if (selectionAudioRef.current === announcer) selectionAudioRef.current = null;
       console.warn("No se pudo reproducir el anuncio de " + boss.name, error);
     });
-
-    audio.addEventListener("ended", () => {
-      if (announcerAudioRef.current === audio) announcerAudioRef.current = null;
-    }, { once: true });
   };
 
   const selectBoss = (boss: Boss) => {
     setSelectedBossId(boss.id);
     setPhase("selection");
-    playBossAnnouncer(boss);
+    playBossAudioSequence(boss);
   };
 
   const moveSelection = (direction: number) => {
@@ -117,7 +142,7 @@ export default function BattleArena() {
   };
 
   const returnToSelection = () => {
-    stopAnnouncer();
+    stopSelectionAudio();
     setPhase("selection");
   };
 

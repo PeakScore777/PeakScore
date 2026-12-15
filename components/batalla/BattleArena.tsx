@@ -280,7 +280,7 @@ export default function BattleArena() {
   };
 
   return (
-    <main className="relative isolate flex min-h-[100svh] flex-col overflow-hidden bg-[#070910] px-2 pb-3 pt-3 text-white sm:px-4 sm:pb-4 sm:pt-4 lg:px-6">
+    <main className="battle-arena-page relative isolate flex min-h-0 flex-col overflow-hidden bg-[#070910] px-2 pb-1 pt-3 text-white sm:px-4 sm:pb-1 sm:pt-4 lg:px-6">
       <section
         aria-label={"Personaje equipado contra " + selectedBoss.name}
         className="relative mx-auto min-h-[430px] w-full max-w-[1900px] flex-1 overflow-hidden border border-white/10 bg-[#070910] shadow-[0_20px_80px_rgba(0,0,0,.5)] sm:min-h-[500px] lg:min-h-[560px]"
@@ -337,7 +337,7 @@ export default function BattleArena() {
       </section>
 
       {/* Selector compacto: conserva la elección de cualquiera de los 13 guardianes. */}
-      <section aria-label="Selector de guardianes" className="relative z-20 mx-auto mt-2 w-full max-w-[1900px] shrink-0 -translate-y-[70px]">
+      <section aria-label="Selector de guardianes" className="relative z-20 mx-auto -mt-[62px] w-full max-w-[1900px] shrink-0">
         <div className="relative flex items-center">
           <button
             type="button"

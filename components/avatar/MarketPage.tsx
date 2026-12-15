@@ -912,7 +912,7 @@ function AllColorsOffer({ count, price, coins, canBuy, busy, onBuy, onInsufficie
   );
 }
 
-function PieceDetail({ catalog, shop, baseAvatar, ownedItems, coins, canBuy, signedIn, buying, onBuy, onUse, onOpen, itemId, colorKey }: DetailShared & { itemId: string; colorKey: string | null }) {
+function PieceDetail({ catalog, shop, baseAvatar, ownedItems, coins, canBuy, signedIn, buying, onBuy, onInsufficient, onUse, onOpen, itemId, colorKey }: DetailShared & { itemId: string; colorKey: string | null }) {
   const item = catalog.items[itemId];
   const unit = shop.piecePrices[itemId];
   const options = colorsOf(catalog, itemId);
@@ -1011,7 +1011,7 @@ function PieceDetail({ catalog, shop, baseAvatar, ownedItems, coins, canBuy, sig
   );
 }
 
-function CharacterDetail({ catalog, shop, index, baseAvatar, ownedItems, ownedOffers, coins, canBuy, signedIn, buying, onBuy, onUse, onOpen, character }: DetailShared & { character: ShopCharacter }) {
+function CharacterDetail({ catalog, shop, index, baseAvatar, ownedItems, ownedOffers, coins, canBuy, signedIn, buying, onBuy, onInsufficient, onUse, onOpen, character }: DetailShared & { character: ShopCharacter }) {
   const [trying, setTrying] = useState(true);
   const owned = ownedOffers.has(character.id);
   const deal = bundleDiscount(character, shop, ownedItems);

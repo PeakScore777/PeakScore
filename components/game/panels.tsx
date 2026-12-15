@@ -1,15 +1,14 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
-import { Compass, Crown, Droplets, FlaskConical, Gift, Heart, Leaf, Skull, Sparkles, Swords, Zap } from "lucide-react";
+import { Fragment, useEffect, useRef, useState, type ReactNode } from "react";
+import { Coins, Crown, Feather, FlaskConical, Heart, Map as MapIcon, Skull, Sparkles, Star, Zap } from "lucide-react";
 import styles from "@/components/game/juego.module.css";
 import { drawActor, type ActorSprites } from "@/lib/game/sprites";
 import { AMULETS, DESTELLO_STREAK } from "@/lib/game/logic.mjs";
-import { NAMES, type Line, type SpeakerId } from "@/lib/game/story";
-import type { AnswerResult, FlashCard, GameMap, HudState, MapNode, QuestionCard, RunStats } from "@/components/game/types";
+import type { AnswerResult, FlashCard, HudState, QuestionCard, Toast, WorldStats } from "@/components/game/types";
 
 /** Atajos de teclado mientras el panel está en pantalla. */
-function useKeys(handler: (key: string, event: KeyboardEvent) => void) {
+export function useKeys(handler: (key: string, event: KeyboardEvent) => void) {
   const ref = useRef(handler);
   useEffect(() => { ref.current = handler; });
   useEffect(() => {
@@ -26,94 +25,130 @@ function useKeys(handler: (key: string, event: KeyboardEvent) => void) {
 
 const prefersReducedMotion = () => typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
+/** Texto con **resaltados**: muestra solo los primeros `shown` caracteres visibles. */
+function Rich({ text, shown }: { text: string; shown: number }) {
+  const parts = text.split(/(\*\*[^*]+\*\*)/g).filter(Boolean);
+  let left = shown;
+  const out: ReactNode[] = [];
+  parts.forEach((part, i) => {
+    const bold = part.startsWith("**");
+    const clean = bold ? part.slice(2, -2) : part;
+    const visible = clean.slice(0, Math.max(0, left));
+    const hidden = clean.slice(Math.max(0, left));
+    left -= clean.length;
+    const body = <>{visible}<span className={styles.ghost}>{hidden}</span></>;
+    out.push(bold ? <b key={i} className={styles.richBold}>{body}</b> : <Fragment key={i}>{body}</Fragment>);
+  });
+  return <>{out}</>;
+}
+
+const plainLength = (text: string) => text.replace(/\*\*/g, "").length;
+
 // ---------------------------------------------------------------- Retrato
 
-export function Portrait({ load, label }: { load: () => Promise<ActorSprites | null>; label: string }) {
+/** Busto del personaje (cabeza y hombros del sprite, grande y nítido). */
+export function Portrait({ load, label, flip = false }: { load: () => Promise<ActorSprites | null>; label: string; flip?: boolean }) {
   const ref = useRef<HTMLCanvasElement>(null);
   const loader = useRef(load);
   useEffect(() => {
     let alive = true;
-    // Se dibuja una vez al montar; quien cambia de hablante cambia la key.
     loader.current().then((sprites) => {
       const canvas = ref.current;
       const ctx = canvas?.getContext("2d");
       if (!alive || !sprites || !canvas || !ctx) return;
       ctx.clearRect(0, 0, canvas.width, canvas.height);
-      // Busto: cabeza y torso del sprite, grande y de frente.
-      drawActor(ctx, sprites, "idle", 0, 2, -60, -26, 5);
+      ctx.imageSmoothingEnabled = false;
+      // Cuadro de 64 px a escala 5: se ve la cabeza y los hombros.
+      drawActor(ctx, sprites, "idle", 0, 2, -80, -34, 5);
     }).catch(() => undefined);
     return () => { alive = false; };
   }, []);
-  return <canvas ref={ref} width={200} height={200} className={styles.portrait} role="img" aria-label={label} />;
-}
-
-// ---------------------------------------------------------------- Título
-
-export function TitlePanel({ onPlay, mastered, total, runs, wins }: { onPlay: () => void; mastered: number; total: number; runs: number; wins: number }) {
-  useKeys((key) => { if (key === "Enter") onPlay(); });
-  return (
-    <div className={styles.title}>
-      <div>
-        <p className={styles.kicker}>Zona 1: La Selva</p>
-        <h1 className={styles.titleText}>El Dorado</h1>
-        <p className={styles.subtitle}>Los Saberes Perdidos</p>
-        <p className={styles.blurb}>
-          La niebla del Olvido se tragó la ciudad. Vence a sus criaturas recordando biología: cada acierto es un golpe, cada error una idea que volverá a buscarte.
-        </p>
-      </div>
-      <div className={styles.titleSide}>
-        <div className={styles.shards} aria-label={`${mastered} de ${total} esquirlas doradas`}>
-          <span className={styles.shardsLabel}>Esquirlas doradas</span>
-          <span className={styles.shardsValue}>{mastered}<small> / {total}</small></span>
-          <span className={styles.shardsBar}><span style={{ width: `${total ? (mastered / total) * 100 : 0}%` }} /></span>
-          {runs > 0 && <span className={styles.shardsMeta}>{runs} {runs === 1 ? "partida" : "partidas"}, {wins} {wins === 1 ? "guardián liberado" : "guardianes liberados"}</span>}
-        </div>
-        <button type="button" className={styles.primary} onClick={onPlay} autoFocus>
-          {runs > 0 ? "Volver a la selva" : "Entrar a la selva"}
-        </button>
-      </div>
-    </div>
-  );
+  return <canvas ref={ref} width={160} height={160} className={styles.portraitCanvas} data-flip={flip} role="img" aria-label={label} />;
 }
 
 // ---------------------------------------------------------------- Diálogo
 
-export function DialoguePanel({ line, index, total, portrait, onNext }: { line: Line; index: number; total: number; portrait: (id: SpeakerId) => Promise<ActorSprites | null>; onNext: () => void }) {
+export type Speaker = { id: string; nombre: string; titulo: string; color: string };
+export type Choice = { id: string; label: string; tone?: "quest" | "shop" | "exit" | "topic" | "special" };
+
+export function DialoguePanel({ text, speaker, portrait, choices, onNext, onChoose }: {
+  text: string;
+  speaker: Speaker;
+  portrait: (id: string) => Promise<ActorSprites | null>;
+  choices?: Choice[];
+  onNext: () => void;
+  onChoose: (id: string) => void;
+}) {
   // Cada línea monta un panel nuevo (key en el padre), así el texto arranca de cero.
-  const full = line.texto.length;
+  const full = plainLength(text);
   const [shown, setShown] = useState(() => (prefersReducedMotion() ? full : 0));
+  const [focus, setFocus] = useState(0);
   const typing = shown < full;
 
   useEffect(() => {
-    const id = window.setInterval(() => setShown((n) => (n >= full ? n : Math.min(full, n + 2))), 28);
+    const id = window.setInterval(() => setShown((n) => (n >= full ? n : Math.min(full, n + 2))), 22);
     return () => window.clearInterval(id);
   }, [full]);
 
   const advance = () => {
-    if (typing) setShown(full);
-    else onNext();
+    if (typing) { setShown(full); return; }
+    if (!choices?.length) onNext();
   };
   useKeys((key, event) => {
-    if (key === "Enter" || key === " ") { event.preventDefault(); advance(); }
+    if (choices?.length && !typing) {
+      const n = Number(key);
+      if (n >= 1 && n <= choices.length) { onChoose(choices[n - 1].id); return; }
+      if (key === "ArrowDown" || key === "s") { event.preventDefault(); setFocus((f) => (f + 1) % choices.length); return; }
+      if (key === "ArrowUp" || key === "w") { event.preventDefault(); setFocus((f) => (f - 1 + choices.length) % choices.length); return; }
+      if (key === "Enter" || key === " " || key === "e") { event.preventDefault(); onChoose(choices[Math.min(focus, choices.length - 1)].id); return; }
+      if (key === "Escape") { const exit = choices.find((c) => c.tone === "exit"); if (exit) onChoose(exit.id); }
+      return;
+    }
+    if (key === "Enter" || key === " " || key === "e") { event.preventDefault(); advance(); }
   });
 
-  const side = line.quien === "heroe" ? "right" : "left";
+  const hero = speaker.id === "heroe";
   return (
-    <div className={styles.dialogueWrap} data-side={side}>
-      <Portrait key={line.quien} load={() => portrait(line.quien)} label={NAMES[line.quien]} />
-      <button type="button" className={styles.dialogue} onClick={advance} data-dialogue={line.quien}>
-        <span className={styles.nameplate}>{NAMES[line.quien]}</span>
-        <span className={styles.dialogueText}>{line.texto.slice(0, shown)}<span className={styles.ghost}>{line.texto.slice(shown)}</span></span>
-        <span className={styles.dialogueHint} aria-hidden="true">{typing ? "" : index + 1 < total ? "▼" : "■"}</span>
+    <div className={styles.dlg} data-side={hero ? "right" : "left"} style={{ ["--accent" as string]: speaker.color }}>
+      <div className={styles.dlgPortrait} aria-hidden="true">
+        <Portrait key={speaker.id} load={() => portrait(speaker.id)} label={speaker.nombre} flip={hero} />
+      </div>
+      <button type="button" className={styles.dlgBox} onClick={advance} data-dialogue={speaker.id}>
+        <span className={styles.dlgName}>
+          <span>{speaker.nombre}</span>
+          {speaker.titulo && <small>{speaker.titulo}</small>}
+        </span>
+        <span className={styles.dlgText}><Rich text={text} shown={shown} /></span>
+        {!choices?.length && <span className={styles.dlgNext} aria-hidden="true">{typing ? "" : "▼"}</span>}
       </button>
+      {choices && choices.length > 0 && !typing && (
+        <ol className={styles.choices} role="menu">
+          {choices.map((c, i) => (
+            <li key={c.id}>
+              <button
+                type="button"
+                role="menuitem"
+                className={styles.choice}
+                data-tone={c.tone ?? "topic"}
+                data-focus={i === focus}
+                onMouseEnter={() => setFocus(i)}
+                onClick={() => onChoose(c.id)}
+              >
+                <kbd>{i + 1}</kbd>
+                <span>{c.label}</span>
+              </button>
+            </li>
+          ))}
+        </ol>
+      )}
     </div>
   );
 }
 
 // ---------------------------------------------------------------- Flashcards
 
-export function FlashcardPanel({ modo, cards, temas, box, masteredBox, onDone }: {
-  modo: "leccion" | "repaso"; cards: FlashCard[]; temas: Record<string, string>; box: (id: string) => number; masteredBox: number; onDone: (results: { id: string; sabia: boolean }[]) => void;
+export function FlashcardPanel({ titulo, modo, cards, temas, box, masteredBox, onDone }: {
+  titulo: string; modo: "leccion" | "repaso"; cards: FlashCard[]; temas: Record<string, string>; box: (id: string) => number; masteredBox: number; onDone: (results: { id: string; sabia: boolean }[]) => void;
 }) {
   const [index, setIndex] = useState(0);
   const [flipped, setFlipped] = useState(false);
@@ -147,7 +182,7 @@ export function FlashcardPanel({ modo, cards, temas, box, masteredBox, onDone }:
     <div className={styles.flash}>
       <div className={styles.flashHead}>
         <span className={styles.chip}>{temas[card.tema] ?? card.tema}</span>
-        <span className={styles.flashCount}>{modo === "leccion" ? "Lección del Sabio" : "Repaso en la laguna"}: {index + 1} de {cards.length}</span>
+        <span className={styles.flashCount}>{titulo}: {index + 1} de {cards.length}</span>
         <span className={styles.gems} aria-label={`Nivel de la esquirla: ${level} de 5`}>
           {[1, 2, 3, 4, 5].map((n) => <span key={n} data-on={n <= level} data-gold={level >= masteredBox} />)}
         </span>
@@ -172,106 +207,66 @@ export function FlashcardPanel({ modo, cards, temas, box, masteredBox, onDone }:
           </>
         )}
       </div>
-      {modo === "repaso" && <p className={styles.note}>Cada tarjeta repasada te devuelve 6 de vida. Sé honesto: lo que no sabías volverá pronto.</p>}
-    </div>
-  );
-}
-
-// ---------------------------------------------------------------- Mapa
-
-const NODE_INFO: Record<MapNode["type"], { label: string; text: string; Icon: typeof Swords }> = {
-  combate: { label: "Combate", text: "Una criatura de la niebla. Gánale recordando.", Icon: Swords },
-  elite: { label: "Élite", text: "Una criatura más fuerte. Si ganas, abres un cofre.", Icon: Skull },
-  cofre: { label: "Cofre", text: "Un amuleto o una poción.", Icon: Gift },
-  explorador: { label: "Explorador", text: "Alguien perdido en la selva. Tiene algo que contarte.", Icon: Compass },
-  fuente: { label: "Fuente", text: "Descansa, recupera vida y repasa tarjetas.", Icon: Droplets },
-  chamana: { label: "Chamana", text: "Cura más y te ayuda a repasar lo que te cuesta.", Icon: Leaf },
-  guardian: { label: "Guardián", text: "El guardián de la selva. Pregunta para aplicar lo que sabes.", Icon: Crown },
-};
-
-export function MapPanel({ map, row, path, onChoose }: { map: GameMap; row: number; path: string[]; onChoose: (node: MapNode) => void }) {
-  const options = row + 1 < map.rows.length ? map.rows[row + 1] : [];
-  const [focus, setFocus] = useState<MapNode | null>(options[0] ?? null);
-  const [chosen, setChosen] = useState<string | null>(null);
-  const choose = (node: MapNode) => {
-    if (chosen) return;
-    setChosen(node.id);
-    setFocus(node);
-    onChoose(node);
-  };
-  useKeys((key) => {
-    const n = Number(key);
-    if (n >= 1 && n <= options.length) choose(options[n - 1]);
-  });
-  const info = focus ? NODE_INFO[focus.type] : null;
-  return (
-    <div className={styles.map}>
-      <div className={styles.mapTrack} role="list" aria-label="Camino de la selva">
-        {map.rows.map((nodes, r) => (
-          <div key={r} className={styles.mapCol} role="listitem">
-            {nodes.map((node) => {
-              const { Icon, label } = NODE_INFO[node.type];
-              const available = r === row + 1 && !chosen;
-              const done = path.includes(node.id) || node.id === chosen;
-              const state = done ? "done" : available ? "open" : r <= row + (chosen ? 1 : 0) ? "skipped" : "locked";
-              const number = available ? options.indexOf(node) + 1 : null;
-              return (
-                <button
-                  key={node.id}
-                  type="button"
-                  className={styles.node}
-                  data-state={state}
-                  data-type={node.type}
-                  disabled={!available}
-                  onClick={() => choose(node)}
-                  onMouseEnter={() => available && setFocus(node)}
-                  onFocus={() => available && setFocus(node)}
-                  aria-label={`${label}${available ? `, opción ${number}` : done ? ", hecho" : ""}`}
-                >
-                  <Icon size={22} aria-hidden="true" />
-                  <span className={styles.nodeLabel}>{label}</span>
-                  {number && <kbd className={styles.nodeKey}>{number}</kbd>}
-                </button>
-              );
-            })}
-          </div>
-        ))}
-      </div>
-      <p className={styles.mapInfo}>{info ? <><b>{info.label}:</b> {info.text}</> : "Elige tu camino."}</p>
+      {modo === "repaso" && <p className={styles.note}>Cada tarjeta repasada da experiencia. Sé honesto: lo que no sabías volverá pronto.</p>}
     </div>
   );
 }
 
 // ---------------------------------------------------------------- Pregunta
 
-type QuestionView = { card: QuestionCard; opciones: string[]; chosen: string | null; result: AnswerResult | null; netError: boolean; startedAt: number; critMs: number; calma: boolean; enemigo: string; aplicar: boolean; auto?: number; espera?: string };
+export type QuestionView = {
+  card: QuestionCard;
+  opciones: string[];
+  chosen: string | null;
+  result: AnswerResult | null;
+  netError: boolean;
+  startedAt: number;
+  critMs: number;
+  calma: boolean;
+  enemigo: string;
+  combo: number;
+  plumas: number;
+  descartadas: string[];
+  auto?: number;
+  espera?: string;
+};
 
-export function QuestionPanel({ view, paused, timerMs, temas, onPick, onRetry, onContinue }: {
-  view: QuestionView; paused: boolean; timerMs: number; temas: Record<string, string>; onPick: (option: string) => void; onRetry: () => void; onContinue: () => void;
+const TIPO: Record<QuestionCard["tipo"], { label: string; tone: string; hint: string }> = {
+  reconocer: { label: "Reconoce", tone: "jade", hint: "Elige la respuesta correcta." },
+  definir: { label: "Define", tone: "sky", hint: "Te doy la definición: ¿qué concepto es?" },
+  aplicar: { label: "Aplica", tone: "gold", hint: "Usa lo que sabes en un caso nuevo. Vale más." },
+};
+
+export function QuestionPanel({ view, paused, timerMs, temas, onPick, onRetry, onContinue, onHint }: {
+  view: QuestionView; paused: boolean; timerMs: number; temas: Record<string, string>;
+  onPick: (option: string) => void; onRetry: () => void; onContinue: () => void; onHint: () => void;
 }) {
-  const { card, opciones, chosen, result, netError, calma, critMs, espera } = view;
-  // Lo que se puede hacer lo decide la partida (espera); los clics de más se ignoran solos.
+  const { card, opciones, chosen, result, netError, calma, critMs, espera, descartadas } = view;
   const canPick = espera === "pick";
   const canContinue = espera === "continue";
   const locked = !canPick;
+  const tipo = TIPO[card.tipo];
+  const canHint = canPick && view.plumas > 0 && descartadas.length === 0;
 
-  const pick = (option: string) => { if (canPick) onPick(option); };
+  const pick = (option: string) => { if (canPick && !descartadas.includes(option)) onPick(option); };
   const go = () => { if (canContinue) onContinue(); };
 
   useKeys((key, event) => {
     if (netError && espera === "retry" && (key === "Enter" || key === " ")) { event.preventDefault(); onRetry(); return; }
     if (result && (key === "Enter" || key === " ")) { event.preventDefault(); go(); return; }
+    if ((key === "h" || key === "H") && canHint) { onHint(); return; }
     const n = Number(key);
     if (canPick && n >= 1 && n <= opciones.length) pick(opciones[n - 1]);
   });
 
   const verdict = !result ? null : result.correcta ? "¡Correcto!" : result.tiempoAgotado ? "Se acabó el tiempo" : "No era esa";
   return (
-    <div className={styles.question} data-aplicar={view.aplicar}>
+    <div className={styles.question} data-tipo={card.tipo}>
       <div className={styles.questionHead}>
+        <span className={styles.tipo} data-tone={tipo.tone}>{tipo.label}</span>
         <span className={styles.chip}>{temas[card.tema] ?? card.tema}</span>
-        {view.aplicar && <span className={styles.chip} data-tone="gold">Aplicar</span>}
-        <span className={styles.vs}>contra {view.enemigo}</span>
+        {view.combo >= 2 && <span className={styles.combo}>Combo ×{view.combo}</span>}
+        <span className={styles.vs}>{view.enemigo}</span>
       </div>
       {!calma && (
         <div className={styles.timer} data-paused={paused || locked} style={{ ["--t" as string]: `${timerMs}ms`, ["--c" as string]: `${critMs}ms` }} aria-hidden="true">
@@ -279,6 +274,7 @@ export function QuestionPanel({ view, paused, timerMs, temas, onPick, onRetry, o
           <span className={styles.timerCrit} />
         </div>
       )}
+      {card.tipo === "definir" && <p className={styles.promptLead}>{tipo.hint}</p>}
       <p className={styles.prompt}>{card.pregunta}</p>
       <div className={styles.options}>
         {opciones.map((option, i) => {
@@ -288,14 +284,23 @@ export function QuestionPanel({ view, paused, timerMs, temas, onPick, onRetry, o
             else if (option === chosen) state = "wrong";
             else state = "dim";
           } else if (option === chosen) state = "pending";
+          else if (descartadas.includes(option)) state = "gone";
           return (
-            <button key={option} type="button" className={styles.option} data-state={state} disabled={locked} onClick={() => pick(option)}>
+            <button key={option} type="button" className={styles.option} data-state={state} disabled={locked || state === "gone"} onClick={() => pick(option)}>
               <kbd>{i + 1}</kbd>
               <span>{option}</span>
             </button>
           );
         })}
       </div>
+      {!result && !netError && view.plumas > 0 && (
+        <div className={styles.qTools}>
+          <button type="button" className={styles.hintBtn} onClick={onHint} disabled={!canHint}>
+            <Feather size={14} aria-hidden="true" /> Pluma de búho ({view.plumas}) <kbd>H</kbd>
+          </button>
+          <span>Descarta dos opciones incorrectas.</span>
+        </div>
+      )}
       {netError && (
         <div className={styles.result} data-tone="error">
           <p>No hay conexión con el servidor. Tu respuesta sigue guardada aquí.</p>
@@ -305,9 +310,13 @@ export function QuestionPanel({ view, paused, timerMs, temas, onPick, onRetry, o
       {result && (
         <div className={styles.result} data-tone={result.correcta ? "ok" : "bad"}>
           <div>
-            <p className={styles.verdict}>{verdict}</p>
+            <p className={styles.verdict}>
+              {verdict}
+              {result.monedas > 0 && <span className={styles.coinTag}><Coins size={13} aria-hidden="true" /> +{result.monedas}</span>}
+            </p>
             {!result.correcta && <p className={styles.answer}>Era: <b>{result.respuesta}</b></p>}
             <p className={styles.explain}>{result.explicacion}</p>
+            {!result.correcta && <p className={styles.again}>Esta idea volverá a buscarte pronto.</p>}
           </div>
           <button type="button" className={styles.continue} onClick={go} disabled={!canContinue} data-auto={Boolean(view.auto) && canContinue} style={view.auto ? { ["--auto" as string]: `${view.auto}ms` } : undefined}>
             {result.correcta ? "Siguiente" : "Entendido"}
@@ -320,31 +329,33 @@ export function QuestionPanel({ view, paused, timerMs, temas, onPick, onRetry, o
 
 // ---------------------------------------------------------------- Cofre
 
-export function ChestPanel({ offer, onPick }: { offer: string[]; onPick: (id: string) => void }) {
+export type Loot = { id: string; nombre: string; texto: string; icon: "amuleto" | "pocion" | "pluma" | "oro" };
+
+export function ChestPanel({ titulo, offer, onPick }: { titulo: string; offer: Loot[]; onPick: (id: string) => void }) {
   const picked = useRef(false);
   const choose = (id: string) => {
     if (picked.current) return;
     picked.current = true;
     onPick(id);
   };
-  const items = [...offer, "pocion"];
   useKeys((key) => {
     const n = Number(key);
-    if (n >= 1 && n <= items.length) choose(items[n - 1]);
+    if (n >= 1 && n <= offer.length) choose(offer[n - 1].id);
   });
+  const Icon = { amuleto: Sparkles, pocion: FlaskConical, pluma: Feather, oro: Coins };
   return (
     <div className={styles.chest}>
-      <h2 className={styles.panelTitle}>Un cofre entre las raíces</h2>
-      <p className={styles.note}>Escoge una sola cosa. Los amuletos duran toda la partida.</p>
+      <h2 className={styles.panelTitle}>{titulo}</h2>
+      <p className={styles.note}>Escoge una sola cosa. Los amuletos son para siempre.</p>
       <div className={styles.chestGrid}>
-        {items.map((id, i) => {
-          const amulet = AMULETS[id as keyof typeof AMULETS];
+        {offer.map((item, i) => {
+          const I = Icon[item.icon];
           return (
-            <button key={id} type="button" className={styles.loot} onClick={() => choose(id)}>
+            <button key={item.id} type="button" className={styles.loot} data-icon={item.icon} onClick={() => choose(item.id)}>
               <kbd>{i + 1}</kbd>
-              {amulet ? <Sparkles size={22} aria-hidden="true" /> : <FlaskConical size={22} aria-hidden="true" />}
-              <span className={styles.lootName}>{amulet ? amulet.nombre : "Poción"}</span>
-              <span className={styles.lootText}>{amulet ? amulet.texto : "Cura 35 de vida cuando la bebas."}</span>
+              <I size={22} aria-hidden="true" />
+              <span className={styles.lootName}>{item.nombre}</span>
+              <span className={styles.lootText}>{item.texto}</span>
             </button>
           );
         })}
@@ -353,44 +364,78 @@ export function ChestPanel({ offer, onPick }: { offer: string[]; onPick: (id: st
   );
 }
 
-// ---------------------------------------------------------------- Resumen
+// ---------------------------------------------------------------- Tienda
 
-export function SummaryPanel({ victoria, stats, dominados, total, onAgain, onTitle }: { victoria: boolean; stats: RunStats; dominados: number; total: number; onAgain: () => void; onTitle: () => void }) {
-  const answered = stats.aciertos + stats.fallos;
-  const accuracy = answered ? Math.round((stats.aciertos / answered) * 100) : 0;
-  useKeys((key) => { if (key === "Enter") onAgain(); });
+export function ShopPanel({ oro, items, onBuy, onClose }: {
+  oro: number;
+  items: { id: string; nombre: string; precio: number; texto: string; tienes: number; max: number }[];
+  onBuy: (id: string) => void;
+  onClose: () => void;
+}) {
+  useKeys((key) => {
+    if (key === "Escape") onClose();
+    const n = Number(key);
+    if (n >= 1 && n <= items.length) onBuy(items[n - 1].id);
+  });
   return (
-    <div className={styles.summary}>
-      <h2 className={styles.panelTitle}>{victoria ? "Saber de la Vida recuperado" : "La niebla te alcanzó"}</h2>
-      <dl className={styles.stats}>
-        <div><dt>Aciertos</dt><dd>{stats.aciertos}</dd></div>
-        <div><dt>Precisión</dt><dd>{accuracy} %</dd></div>
-        <div><dt>Críticos</dt><dd>{stats.criticos}</dd></div>
-        <div><dt>Ideas acertadas</dt><dd>{stats.conceptos.length}</dd></div>
-        <div><dt>Esquirlas doradas</dt><dd>{dominados} / {total}</dd></div>
-      </dl>
-      <p className={styles.note}>Una esquirla se vuelve dorada cuando aciertas esa idea en días distintos: así se queda en la memoria de verdad. Vuelve mañana y las que te tocan estarán esperándote.</p>
-      {stats.repasar.length > 0 && (
-        <div className={styles.review}>
-          <h3>Para repasar</h3>
-          <ul>
-            {stats.repasar.slice(0, 8).map((item) => (
-              <li key={item.id}><span>{item.pregunta}</span> <b>{item.respuesta}</b></li>
-            ))}
-          </ul>
-        </div>
-      )}
+    <div className={styles.shop}>
+      <div className={styles.shopHead}>
+        <h2 className={styles.panelTitle}>Tienda de Doña Rosa</h2>
+        <span className={styles.gold}><Coins size={16} aria-hidden="true" /> {oro} oro</span>
+      </div>
+      <div className={styles.chestGrid}>
+        {items.map((item, i) => {
+          const full = item.tienes >= item.max;
+          return (
+            <button key={item.id} type="button" className={styles.loot} onClick={() => onBuy(item.id)} disabled={oro < item.precio || full}>
+              <kbd>{i + 1}</kbd>
+              {item.id === "pocion" ? <FlaskConical size={22} aria-hidden="true" /> : <Feather size={22} aria-hidden="true" />}
+              <span className={styles.lootName}>{item.nombre}</span>
+              <span className={styles.lootText}>{item.texto}</span>
+              <span className={styles.price}>{full ? `Llevas el máximo (${item.max})` : `${item.precio} oro · tienes ${item.tienes}`}</span>
+            </button>
+          );
+        })}
+      </div>
       <div className={styles.flashActions}>
-        <button type="button" className={styles.secondary} onClick={onTitle}>Volver al inicio</button>
-        <button type="button" className={styles.primary} onClick={onAgain}>Jugar otra vez</button>
+        <button type="button" className={styles.secondary} onClick={onClose}>Salir de la tienda <kbd>Esc</kbd></button>
       </div>
     </div>
   );
 }
 
-// ---------------------------------------------------------------- HUD
+// ---------------------------------------------------------------- Botín y nivel
 
-export function Hud({ hud, onPotion, canDrink }: { hud: HudState; onPotion: () => void; canDrink: boolean }) {
+export function LootPanel({ titulo, nombre, rareza, texto, onOk }: { titulo: string; nombre: string; rareza: string; texto: string; onOk: () => void }) {
+  useKeys((key) => { if (key === "Enter" || key === " " || key === "e") onOk(); });
+  return (
+    <div className={styles.lootReveal} data-rarity={rareza}>
+      <div className={styles.lootRays} aria-hidden="true" />
+      <Crown size={42} className={styles.lootIcon} aria-hidden="true" />
+      <p className={styles.lootKicker}>{titulo}</p>
+      <h2 className={styles.lootTitle}>{nombre}</h2>
+      <p className={styles.note}>{texto}</p>
+      <button type="button" className={styles.primary} onClick={onOk} autoFocus>Genial</button>
+    </div>
+  );
+}
+
+export function LevelUpPanel({ level, maxHp, onOk }: { level: number; maxHp: number; onOk: () => void }) {
+  useKeys((key) => { if (key === "Enter" || key === " " || key === "e") onOk(); });
+  return (
+    <div className={styles.levelUp}>
+      <Star size={40} className={styles.levelStar} aria-hidden="true" />
+      <p className={styles.lootKicker}>Subiste de nivel</p>
+      <h2 className={styles.levelNum}>Nivel {level}</h2>
+      <p className={styles.note}>Vida máxima {maxHp} · golpes más fuertes · vida al tope.</p>
+      <button type="button" className={styles.primary} onClick={onOk} autoFocus>Seguir</button>
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------- HUD de combate
+
+export function BattleHud({ hud, onPotion, canDrink }: { hud: HudState; onPotion: () => void; canDrink: boolean }) {
   return (
     <div className={styles.hud}>
       <div className={styles.hudSide}>
@@ -400,7 +445,7 @@ export function Hud({ hud, onPotion, canDrink }: { hud: HudState; onPotion: () =
           <span className={styles.barNum}>{hud.hp}</span>
         </div>
         <div className={styles.hudRow}>
-          <button type="button" className={styles.potion} onClick={onPotion} disabled={!canDrink} title="Beber poción (+35)">
+          <button type="button" className={styles.potion} onClick={onPotion} disabled={!canDrink} title="Beber poción (+35) · Q">
             <FlaskConical size={14} aria-hidden="true" /> {hud.pociones}
           </button>
           <span className={styles.streak} aria-label={hud.destello ? "Destello cargado" : `Carga del Destello: ${hud.carga} de ${DESTELLO_STREAK}`} data-ready={hud.destello}>
@@ -421,10 +466,199 @@ export function Hud({ hud, onPotion, canDrink }: { hud: HudState; onPotion: () =
             <span className={styles.barTrack}><span style={{ width: `${(hud.enemigo.hp / hud.enemigo.max) * 100}%` }} /></span>
             <Skull size={14} aria-hidden="true" />
           </div>
-          <span className={styles.enemyName}>{hud.enemigo.nombre}</span>
+          <span className={styles.enemyName}><b>Nv {hud.enemigo.nivel}</b> {hud.enemigo.nombre}</span>
         </div>
       )}
     </div>
   );
 }
 
+// ---------------------------------------------------------------- HUD del mundo
+
+export function WorldHud({ stats, quest, clock, night, zone, onPotion, onMap, minimapRef }: {
+  stats: WorldStats;
+  quest: { titulo: string; detalle: string } | null;
+  clock: string;
+  night: boolean;
+  zone: string;
+  onPotion: () => void;
+  onMap: () => void;
+  minimapRef: React.RefObject<HTMLCanvasElement | null>;
+}) {
+  return (
+    <>
+      <div className={styles.whud}>
+        <div className={styles.whudTop}>
+          <span className={styles.lvl} aria-label={`Nivel ${stats.level}`}>{stats.level}</span>
+          <div className={styles.whudBars}>
+            <div className={styles.wbar} data-tone="hp" role="meter" aria-valuemin={0} aria-valuemax={stats.max} aria-valuenow={stats.hp} aria-label="Vida">
+              <span style={{ width: `${(stats.hp / stats.max) * 100}%` }} />
+              <b>{stats.hp}/{stats.max}</b>
+            </div>
+            <div className={styles.wbar} data-tone="xp" role="meter" aria-valuemin={0} aria-valuemax={stats.xpNext} aria-valuenow={stats.xp} aria-label="Experiencia">
+              <span style={{ width: `${(stats.xp / stats.xpNext) * 100}%` }} />
+              <b>{stats.xp}/{stats.xpNext} XP</b>
+            </div>
+          </div>
+        </div>
+        <div className={styles.whudItems}>
+          <button type="button" className={styles.witem} onClick={onPotion} disabled={stats.pocion === 0 || stats.hp >= stats.max} title="Beber poción (Q)">
+            <FlaskConical size={14} aria-hidden="true" /> {stats.pocion} <kbd>Q</kbd>
+          </button>
+          <span className={styles.witem} title="Plumas de búho"><Feather size={14} aria-hidden="true" /> {stats.pluma}</span>
+          <span className={styles.witem} data-tone="gold" title="Oro del juego"><Coins size={14} aria-hidden="true" /> {stats.oro}</span>
+          {stats.monedas !== null && <span className={styles.witem} data-tone="coin" title="PeakCoins (tu saldo real)">PC {stats.monedas}</span>}
+          {stats.amuletos.map((id) => (
+            <span key={id} className={styles.witem} data-tone="jade" title={`${AMULETS[id as keyof typeof AMULETS]?.nombre}: ${AMULETS[id as keyof typeof AMULETS]?.texto}`}><Sparkles size={13} aria-hidden="true" /></span>
+          ))}
+        </div>
+        {quest && (
+          <div className={styles.quest}>
+            <span className={styles.questKicker}>Misión</span>
+            <span className={styles.questTitle}>{quest.titulo}</span>
+            {quest.detalle && <span className={styles.questDetail}>{quest.detalle}</span>}
+          </div>
+        )}
+      </div>
+      <div className={styles.mini}>
+        <canvas ref={minimapRef} width={180} height={132} className={styles.miniCanvas} aria-label="Minimapa" role="img" />
+        <div className={styles.miniInfo}>
+          <span>{zone || "Selva"}</span>
+          <span data-night={night}>{night ? "☾" : "☀"} {clock}</span>
+        </div>
+        <button type="button" className={styles.miniBtn} onClick={onMap} title="Mapa (M)"><MapIcon size={14} aria-hidden="true" /> <kbd>M</kbd></button>
+      </div>
+    </>
+  );
+}
+
+export function Toasts({ toasts }: { toasts: Toast[] }) {
+  return (
+    <div className={styles.toasts} aria-live="polite">
+      {toasts.map((t) => (
+        <span key={t.id} className={styles.toast} data-tone={t.tone}>{t.text}</span>
+      ))}
+    </div>
+  );
+}
+
+export function ZoneBanner({ zone }: { zone: { nombre: string; nivel: string; key: number } | null }) {
+  if (!zone) return null;
+  return (
+    <div key={zone.key} className={styles.zoneBanner} aria-live="polite">
+      <span className={styles.zoneLine} aria-hidden="true" />
+      <span className={styles.zoneName}>{zone.nombre}</span>
+      {zone.nivel && <span className={styles.zoneLevel}>{zone.nivel}</span>}
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------- Menú y mapa
+
+export function PauseMenu({ sonido, calma, onResume, onSound, onCalm, onUnstuck, onReset }: {
+  sonido: boolean; calma: boolean; onResume: () => void; onSound: () => void; onCalm: () => void; onUnstuck: () => void; onReset: () => void;
+}) {
+  const [confirm, setConfirm] = useState(false);
+  useKeys((key) => { if (key === "Escape") onResume(); });
+  return (
+    <div className={styles.menu} role="dialog" aria-label="Pausa">
+      <h2 className={styles.menuTitle}>Pausa</h2>
+      <button type="button" className={styles.primary} onClick={onResume} autoFocus>Seguir jugando</button>
+      <button type="button" className={styles.secondary} onClick={onSound} aria-pressed={sonido}>Sonido: {sonido ? "sí" : "no"}</button>
+      <button type="button" className={styles.secondary} onClick={onCalm} aria-pressed={calma}>{calma ? "Modo calma: sin tiempo" : "Con tiempo y críticos"}</button>
+      <button type="button" className={styles.secondary} onClick={onUnstuck}>Volver a la última fogata</button>
+      {!confirm ? (
+        <button type="button" className={styles.danger} onClick={() => setConfirm(true)}>Borrar partida del mundo</button>
+      ) : (
+        <button type="button" className={styles.danger} onClick={onReset}>Sí, borrar (tus esquirlas se quedan)</button>
+      )}
+      <dl className={styles.controls}>
+        <div><dt>WASD / flechas</dt><dd>Moverse</dd></div>
+        <div><dt>Shift</dt><dd>Correr</dd></div>
+        <div><dt>E / Espacio</dt><dd>Hablar, entrar, abrir</dd></div>
+        <div><dt>Q</dt><dd>Poción</dd></div>
+        <div><dt>M</dt><dd>Mapa</dd></div>
+        <div><dt>1–4 · H</dt><dd>Responder · Pluma</dd></div>
+      </dl>
+    </div>
+  );
+}
+
+export function MapOverlay({ canvasRef, onClose, legend }: { canvasRef: React.RefObject<HTMLCanvasElement | null>; onClose: () => void; legend: { color: string; label: string }[] }) {
+  useKeys((key) => { if (key === "Escape" || key === "m" || key === "M") onClose(); });
+  return (
+    <div className={styles.mapOverlay} role="dialog" aria-label="Mapa de la selva">
+      <div className={styles.mapHead}>
+        <h2 className={styles.menuTitle}>Mapa de El Dorado</h2>
+        <button type="button" className={styles.secondary} onClick={onClose}>Cerrar <kbd>M</kbd></button>
+      </div>
+      <canvas ref={canvasRef} width={900} height={684} className={styles.mapCanvas} />
+      <ul className={styles.legend}>
+        {legend.map((l) => <li key={l.label}><span style={{ background: l.color }} />{l.label}</li>)}
+      </ul>
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------- Táctil
+
+export function TouchControls({ onStick, onAction, onPotion, onMenu }: { onStick: (x: number, y: number, active: boolean) => void; onAction: () => void; onPotion: () => void; onMenu: () => void }) {
+  const base = useRef<{ x: number; y: number; id: number } | null>(null);
+  const [knob, setKnob] = useState<{ x: number; y: number } | null>(null);
+  const R = 46;
+  return (
+    <div className={styles.touch}>
+      <div
+        className={styles.stickZone}
+        onPointerDown={(e) => {
+          (e.target as HTMLElement).setPointerCapture(e.pointerId);
+          base.current = { x: e.clientX, y: e.clientY, id: e.pointerId };
+          setKnob({ x: 0, y: 0 });
+        }}
+        onPointerMove={(e) => {
+          const b = base.current;
+          if (!b || b.id !== e.pointerId) return;
+          let dx = e.clientX - b.x;
+          let dy = e.clientY - b.y;
+          const d = Math.hypot(dx, dy);
+          if (d > R) { dx = (dx / d) * R; dy = (dy / d) * R; }
+          setKnob({ x: dx, y: dy });
+          onStick(dx / R, dy / R, true);
+        }}
+        onPointerUp={() => { base.current = null; setKnob(null); onStick(0, 0, false); }}
+        onPointerCancel={() => { base.current = null; setKnob(null); onStick(0, 0, false); }}
+      >
+        <span className={styles.stick} data-on={Boolean(knob)}>
+          <span className={styles.knob} style={knob ? { transform: `translate(${knob.x}px, ${knob.y}px)` } : undefined} />
+        </span>
+      </div>
+      <div className={styles.touchBtns}>
+        <button type="button" className={styles.touchBtn} onClick={onMenu} aria-label="Menú">☰</button>
+        <button type="button" className={styles.touchBtn} onClick={onPotion} aria-label="Poción"><FlaskConical size={18} aria-hidden="true" /></button>
+        <button type="button" className={styles.touchAct} onClick={onAction} aria-label="Acción">E</button>
+      </div>
+    </div>
+  );
+}
+
+export function ShardBook({ temas, rows, onClose }: { temas: Record<string, string>; rows: { tema: string; vistas: number; doradas: number; total: number }[]; onClose: () => void }) {
+  useKeys((key) => { if (key === "Escape" || key === "Enter") onClose(); });
+  return (
+    <div className={styles.book}>
+      <h2 className={styles.panelTitle}>Libro de esquirlas del Sabio</h2>
+      <p className={styles.note}>Así va tu memoria por tema. Una esquirla dorada es una idea que acertaste en días distintos.</p>
+      <ul className={styles.bookRows}>
+        {rows.map((r) => (
+          <li key={r.tema}>
+            <span>{temas[r.tema] ?? r.tema}</span>
+            <span className={styles.bookBar}><span data-k="seen" style={{ width: `${(r.vistas / r.total) * 100}%` }} /><span data-k="gold" style={{ width: `${(r.doradas / r.total) * 100}%` }} /></span>
+            <b>{r.doradas}/{r.total}</b>
+          </li>
+        ))}
+      </ul>
+      <div className={styles.flashActions}>
+        <button type="button" className={styles.primary} onClick={onClose}>Cerrar</button>
+      </div>
+    </div>
+  );
+}

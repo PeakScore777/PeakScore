@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { isSameOriginMutation, readBodyWithinLimit } from "@/lib/security/request-guards";
 import { CARD_ID, checkAnswer, isZone } from "@/lib/game/server/bank";
+import { currentUserId, rewardHit } from "@/lib/game/server/rewards";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -31,8 +32,11 @@ export async function POST(request: Request) {
   if (!result) return fail("Esa carta no existe.", 404);
   if (!result.valid) return fail("Esa opción no es de esta carta.", 400);
 
+  // Solo un acierto revisado aquí paga PeakCoins (una vez por carta y día, con tope).
+  const recompensa = result.correct ? await rewardHit(await currentUserId(), body.id, result.tipo) : null;
+
   return NextResponse.json(
-    { correcta: result.correct, respuesta: result.answer, explicacion: result.explanation, conceptos: result.conceptos },
+    { correcta: result.correct, respuesta: result.answer, explicacion: result.explanation, conceptos: result.conceptos, tipo: result.tipo, recompensa },
     { headers: NO_STORE },
   );
 }

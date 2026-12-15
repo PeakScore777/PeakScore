@@ -1,0 +1,488 @@
+/**
+ * El mapa del mundo abierto, generado con código a partir de una semilla:
+ * terreno (pasto, selva, caminos, laguna, río, ruinas), objetos (árboles,
+ * casas, templo, cueva) y dónde aparecen enemigos y personajes.
+ *
+ * Los lugares importantes están puestos a mano (para que la historia tenga
+ * sentido); lo que los rodea (bordes del agua, árboles, flores, rocas) sale
+ * del ruido, así el mundo se siente natural y no una cuadrícula.
+ */
+import { fbm, hash2, seeded } from "./pixel";
+
+export const TILE = 32;
+export const MAP_W = 100;
+export const MAP_H = 76;
+/** Celdas de colisión de medio tile (16 px): más finas que los tiles. */
+export const CELL = 16;
+
+export const T = {
+  GRASS: 0,
+  MEADOW: 1,
+  FOREST: 2,
+  PATH: 3,
+  SAND: 4,
+  WATER: 5,
+  DEEP: 6,
+  STONE: 7,
+  SWAMP: 8,
+  FIELD: 9,
+  BRIDGE_H: 10,
+  BRIDGE_V: 11,
+} as const;
+export type Terrain = (typeof T)[keyof typeof T];
+
+export type ObjectKind =
+  | "arbol" | "palma" | "arbusto" | "roca" | "pilar" | "estatua" | "casa" | "templo" | "cueva"
+  | "fogata" | "antorcha" | "cofre" | "pozo" | "puesto" | "carpa" | "cerca" | "letrero"
+  | "cultivo" | "junco" | "tronco" | "huesos" | "hongos" | "portal";
+
+export type WorldObject = {
+  id: string;
+  kind: ObjectKind;
+  /** Centro de la base, en píxeles del mundo. */
+  x: number;
+  y: number;
+  v: number;
+  /** Para casas, cofres, letreros: a qué lleva. */
+  ref?: string;
+};
+
+export type Poi = {
+  id: string;
+  kind: "casa" | "cueva" | "templo" | "fogata" | "cofre" | "letrero" | "pozo" | "portal";
+  x: number;
+  y: number;
+  r: number;
+  label: string;
+  ref: string;
+};
+
+export type EnemySpecies = "olvidadizo" | "calavera" | "lobo" | "lobo-alfa";
+export type SpawnZone = { id: string; species: EnemySpecies[]; levels: [number, number]; x: number; y: number; r: number; count: number; elite?: boolean };
+export type NpcSpawn = { id: string; x: number; y: number; wander: number; home?: string; night?: "casa" | "fogata" | "quieto" };
+export type Zone = { id: string; nombre: string; x: number; y: number; r: number; nivel: string };
+
+export type WorldMap = {
+  w: number;
+  h: number;
+  ground: Uint8Array;
+  solid: Uint8Array;
+  cw: number;
+  ch: number;
+  objects: WorldObject[];
+  pois: Poi[];
+  spawns: SpawnZone[];
+  npcs: NpcSpawn[];
+  zones: Zone[];
+  start: { x: number; y: number };
+  seed: number;
+};
+
+type Pt = [number, number];
+
+const t2p = (tx: number) => tx * TILE + TILE / 2;
+
+// --------------------------------------------------------------- Lugares
+
+const LAKE = { x: 40, y: 20, rx: 14, ry: 9 };
+const RIVER: Pt[] = [[52, 21], [59, 24], [65, 30], [69, 37], [71, 45], [74, 53], [80, 60], [88, 64], [101, 66]];
+const VILLAGE = { x: 44, y: 58 };
+const RUINS = { x: 16, y: 48 };
+const TEMPLE = { x: 85, y: 13 };
+const CAVE = { x: 89, y: 35 };
+const FOREST_X = 76;
+
+const PATHS: Pt[][] = [
+  // Aldea → laguna (pradera).
+  [[44, 56], [43, 48], [41, 39], [40, 31]],
+  // Aldea → ruinas.
+  [[40, 59], [32, 57], [24, 52], [18, 49]],
+  // Aldea → puente → bosque → cueva.
+  [[48, 59], [57, 55], [64, 50], [70, 47], [75, 46], [81, 43], [86, 39], [89, 37]],
+  // Bosque → templo.
+  [[84, 41], [86, 32], [86, 24], [85, 17]],
+  // Vuelta por la orilla sur de la laguna.
+  [[40, 31], [33, 31], [28, 33]],
+];
+
+const ZONES: Zone[] = [
+  { id: "aldea", nombre: "Aldea Guatavita", x: t2p(VILLAGE.x), y: t2p(VILLAGE.y), r: 10 * TILE, nivel: "Segura" },
+  { id: "pradera", nombre: "Pradera del Colibrí", x: t2p(43), y: t2p(42), r: 10 * TILE, nivel: "Nivel 1–2" },
+  { id: "laguna", nombre: "Laguna de Iraca", x: t2p(LAKE.x), y: t2p(LAKE.y), r: 16 * TILE, nivel: "Segura" },
+  { id: "ruinas", nombre: "Ruinas del Sol", x: t2p(RUINS.x), y: t2p(RUINS.y), r: 11 * TILE, nivel: "Nivel 2–3" },
+  { id: "rio", nombre: "Río Funza", x: t2p(71), y: t2p(46), r: 5 * TILE, nivel: "" },
+  { id: "bosque", nombre: "Bosque de la Niebla", x: t2p(86), y: t2p(48), r: 14 * TILE, nivel: "Nivel 3–5" },
+  { id: "cueva", nombre: "Cueva de los Huesos", x: t2p(CAVE.x), y: t2p(CAVE.y), r: 6 * TILE, nivel: "Nivel 3–4" },
+  { id: "templo", nombre: "Templo del Jaguar", x: t2p(TEMPLE.x), y: t2p(TEMPLE.y + 3), r: 10 * TILE, nivel: "Nivel 5–6" },
+];
+
+// --------------------------------------------------------------- Geometría
+
+function distToSegment(px: number, py: number, a: Pt, b: Pt) {
+  const dx = b[0] - a[0];
+  const dy = b[1] - a[1];
+  const len = dx * dx + dy * dy;
+  const t = len === 0 ? 0 : Math.max(0, Math.min(1, ((px - a[0]) * dx + (py - a[1]) * dy) / len));
+  const x = a[0] + dx * t;
+  const y = a[1] + dy * t;
+  return { d: Math.hypot(px - x, py - y), dx, dy };
+}
+
+function distToPolyline(px: number, py: number, line: Pt[]) {
+  let best = { d: Infinity, dx: 1, dy: 0 };
+  for (let i = 0; i < line.length - 1; i++) {
+    const r = distToSegment(px, py, line[i], line[i + 1]);
+    if (r.d < best.d) best = r;
+  }
+  return best;
+}
+
+// --------------------------------------------------------------- Generación
+
+export function buildWorld(seed = 7719): WorldMap {
+  const w = MAP_W;
+  const h = MAP_H;
+  const ground = new Uint8Array(w * h);
+  const at = (x: number, y: number) => ground[y * w + x];
+  const set = (x: number, y: number, v: Terrain) => { ground[y * w + x] = v; };
+  const random = seeded(seed);
+
+  // Distancia de cada tile al camino más cercano (para árboles y bordes).
+  const pathDist = new Float32Array(w * h);
+
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      let v: Terrain = T.GRASS;
+      const n = fbm(x / 9, y / 9, seed);
+      if (n > 0.6) v = T.MEADOW;
+
+      // Selva oscura al este del río y en el borde del mapa.
+      const forestEdge = FOREST_X + (fbm(x / 6, y / 6, seed + 3) - 0.5) * 8;
+      const border = Math.min(x, y, w - 1 - x, h - 1 - y);
+      if (x > forestEdge || border < 3 + fbm(x / 5, y / 5, seed + 9) * 3) v = T.FOREST;
+      if (v === T.FOREST && x > forestEdge && fbm(x / 5, y / 5, seed + 21) > 0.62) v = T.SWAMP;
+
+      // Laguna.
+      const lx = (x - LAKE.x) / LAKE.rx;
+      const ly = (y - LAKE.y) / LAKE.ry;
+      const ld = Math.sqrt(lx * lx + ly * ly) - (fbm(x / 4, y / 4, seed + 5) - 0.5) * 0.35;
+      if (ld < 1.2 && v !== T.FOREST) v = T.SAND;
+      if (ld < 1) v = T.WATER;
+      if (ld < 0.62) v = T.DEEP;
+      // Islita en la laguna.
+      if (Math.hypot(x - (LAKE.x - 4), (y - (LAKE.y - 2)) * 1.3) < 2.2) v = ld < 0.62 ? T.SAND : v;
+      if (Math.hypot(x - (LAKE.x - 4), (y - (LAKE.y - 2)) * 1.3) < 1.6) v = T.GRASS;
+
+      // Río.
+      const river = distToPolyline(x, y, RIVER).d;
+      const width = 1.25 + fbm(x / 5, y / 5, seed + 7) * 0.9;
+      if (river < width + 1 && v !== T.WATER && v !== T.DEEP) v = T.SAND;
+      if (river < width) v = T.WATER;
+
+      set(x, y, v);
+
+      let best = Infinity;
+      for (const line of PATHS) best = Math.min(best, distToPolyline(x, y, line).d);
+      pathDist[y * w + x] = best;
+    }
+  }
+
+  // Caminos (sobre el agua, puente).
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      let best = { d: Infinity, dx: 1, dy: 0 };
+      for (const line of PATHS) {
+        const r = distToPolyline(x, y, line);
+        if (r.d < best.d) best = r;
+      }
+      const width = 0.85 + fbm(x / 4, y / 4, seed + 11) * 0.6;
+      if (best.d < width) {
+        const cur = at(x, y);
+        if (cur === T.WATER || cur === T.DEEP) set(x, y, Math.abs(best.dx) >= Math.abs(best.dy) ? T.BRIDGE_H : T.BRIDGE_V);
+        else set(x, y, T.PATH);
+      }
+    }
+  }
+
+  // Plazas de piedra: aldea, ruinas, templo.
+  const plaza = (cx: number, cy: number, r: number, holes: number) => {
+    for (let y = Math.floor(cy - r - 1); y <= cy + r + 1; y++) {
+      for (let x = Math.floor(cx - r - 1); x <= cx + r + 1; x++) {
+        if (x < 0 || y < 0 || x >= w || y >= h) continue;
+        const d = Math.hypot(x - cx, y - cy) - (fbm(x / 3, y / 3, seed + 13) - 0.5) * 2;
+        if (d < r && hash2(x, y, seed + 41) > holes) set(x, y, T.STONE);
+      }
+    }
+  };
+  plaza(VILLAGE.x, VILLAGE.y, 4.6, 0);
+  plaza(RUINS.x, RUINS.y, 7, 0.18);
+  plaza(TEMPLE.x, TEMPLE.y + 5, 4.5, 0.05);
+  plaza(CAVE.x, CAVE.y + 2.5, 2.4, 0.3);
+
+  // Cultivos al suroeste de la aldea.
+  for (let y = 63; y <= 69; y++) for (let x = 29; x <= 37; x++) set(x, y, T.FIELD);
+
+  // ------------------------------------------------------------- Objetos
+
+  const objects: WorldObject[] = [];
+  const pois: Poi[] = [];
+  const keepOut: { x: number; y: number; r: number }[] = [];
+  let nextId = 0;
+  const add = (kind: ObjectKind, tx: number, ty: number, v = 0, ref?: string, id?: string) => {
+    const o: WorldObject = { id: id ?? `${kind}-${nextId++}`, kind, x: tx * TILE, y: ty * TILE, v, ref };
+    objects.push(o);
+    return o;
+  };
+  const reserve = (tx: number, ty: number, r: number) => keepOut.push({ x: tx, y: ty, r });
+
+  // Aldea.
+  const houses: [string, number, number, number, string][] = [
+    ["casa-sabio", 37, 53, 0, "Casa del Sabio"],
+    ["casa-cacique", 51, 52, 1, "Casa del Cacique"],
+    ["tienda", 37, 64, 2, "Tienda de Doña Rosa"],
+    ["casa-yuma", 52, 64, 0, "Casa de Yuma"],
+    ["choza-iraca", 30, 32, 3, "Choza de Iraca"],
+  ];
+  for (const [id, tx, ty, v, label] of houses) {
+    add("casa", tx, ty, v, id, id);
+    reserve(tx, ty - 1.5, 3.4);
+    pois.push({ id, kind: "casa", x: tx * TILE, y: ty * TILE + 10, r: 26, label, ref: id });
+  }
+  add("fogata", VILLAGE.x, VILLAGE.y + 0.4, 0, "fogata-aldea", "fogata-aldea");
+  pois.push({ id: "fogata-aldea", kind: "fogata", x: VILLAGE.x * TILE, y: VILLAGE.y * TILE + 12, r: 44, label: "Fogata del Saber", ref: "aldea" });
+  add("pozo", 48, 61.4, 0, "pozo", "pozo");
+  pois.push({ id: "pozo", kind: "pozo", x: 48 * TILE, y: 61.4 * TILE + 8, r: 34, label: "Pozo", ref: "pozo" });
+  add("puesto", 41.5, 61.2, 0);
+  add("antorcha", VILLAGE.x - 3.6, VILLAGE.y - 2.6);
+  add("antorcha", VILLAGE.x + 3.6, VILLAGE.y - 2.6);
+  add("antorcha", VILLAGE.x - 3.6, VILLAGE.y + 3.2);
+  add("antorcha", VILLAGE.x + 3.6, VILLAGE.y + 3.2);
+  reserve(VILLAGE.x, VILLAGE.y, 6.5);
+  // Cultivos y cercas.
+  for (let y = 64; y <= 69; y += 1.5) for (let x = 29.5; x <= 37; x += 1.2) add("cultivo", x, y, Math.floor(hash2(x * 10, y * 10, seed) * 3));
+  for (let x = 28.5; x <= 37.5; x += 1) { add("cerca", x, 62.6); add("cerca", x, 70.6); }
+  reserve(33, 66, 6);
+
+  // Letreros en los cruces.
+  const signs: [number, number, string][] = [
+    [46, 50, "↑ Laguna de Iraca · ← Ruinas · → Bosque"],
+    [64, 51.6, "→ Bosque de la Niebla · Cuidado: niebla"],
+    [84, 40.4, "↑ Templo del Jaguar · → Cueva de los Huesos"],
+    [26, 54.6, "← Ruinas del Sol"],
+  ];
+  signs.forEach(([tx, ty, text], i) => {
+    add("letrero", tx, ty, 0, text, `letrero-${i}`);
+    pois.push({ id: `letrero-${i}`, kind: "letrero", x: tx * TILE, y: ty * TILE + 8, r: 30, label: "Leer", ref: text });
+  });
+
+  // Ruinas: pilares, estatuas, la carpa de Tomás.
+  const ruinsRand = seeded(seed + 101);
+  for (let i = 0; i < 12; i++) {
+    const a = (i / 12) * Math.PI * 2 + ruinsRand() * 0.3;
+    const r = 5 + ruinsRand() * 2.2;
+    add("pilar", RUINS.x + Math.cos(a) * r, RUINS.y + Math.sin(a) * r * 0.8, Math.floor(ruinsRand() * 3));
+  }
+  add("estatua", RUINS.x, RUINS.y - 1.4, 0);
+  add("estatua", RUINS.x - 4, RUINS.y + 3.2, 1);
+  add("carpa", RUINS.x + 4.5, RUINS.y + 2.5, 0);
+  add("fogata", RUINS.x + 2.6, RUINS.y + 3.6, 1, "fogata-ruinas", "fogata-ruinas");
+  pois.push({ id: "fogata-ruinas", kind: "fogata", x: (RUINS.x + 2.6) * TILE, y: (RUINS.y + 3.6) * TILE + 12, r: 44, label: "Fogata de Tomás", ref: "ruinas" });
+  reserve(RUINS.x, RUINS.y, 8);
+
+  // Templo.
+  add("templo", TEMPLE.x, TEMPLE.y + 2, 0, "templo", "templo");
+  pois.push({ id: "templo", kind: "templo", x: TEMPLE.x * TILE, y: (TEMPLE.y + 2) * TILE + 10, r: 34, label: "Templo del Jaguar", ref: "templo" });
+  add("antorcha", TEMPLE.x - 2.4, TEMPLE.y + 3);
+  add("antorcha", TEMPLE.x + 2.4, TEMPLE.y + 3);
+  add("estatua", TEMPLE.x - 4.5, TEMPLE.y + 6, 1);
+  add("estatua", TEMPLE.x + 4.5, TEMPLE.y + 6, 1);
+  reserve(TEMPLE.x, TEMPLE.y, 8);
+
+  // Cueva.
+  add("cueva", CAVE.x, CAVE.y + 1, 0, "cueva", "cueva");
+  pois.push({ id: "cueva", kind: "cueva", x: CAVE.x * TILE, y: (CAVE.y + 1) * TILE + 10, r: 34, label: "Cueva de los Huesos", ref: "cueva" });
+  add("antorcha", CAVE.x - 2.2, CAVE.y + 1.6);
+  add("huesos", CAVE.x + 1.6, CAVE.y + 2.6, 0);
+  add("huesos", CAVE.x - 2.6, CAVE.y + 3.4, 1);
+  reserve(CAVE.x, CAVE.y, 4.5);
+
+  // Fogata del bosque (punto de descanso antes de la cueva).
+  add("fogata", 80, 47.5, 2, "fogata-bosque", "fogata-bosque");
+  pois.push({ id: "fogata-bosque", kind: "fogata", x: 80 * TILE, y: 47.5 * TILE + 12, r: 44, label: "Fogata del cazador", ref: "bosque" });
+  reserve(80, 47, 2.5);
+
+  // Cofres escondidos (una vez cada uno).
+  const chests: [string, number, number][] = [
+    ["cofre-isla", LAKE.x - 4, LAKE.y - 2.2],
+    ["cofre-ruinas", RUINS.x - 5.5, RUINS.y - 4],
+    ["cofre-bosque", 93, 54],
+    ["cofre-pradera", 33, 43],
+    ["cofre-templo", TEMPLE.x + 6.5, TEMPLE.y + 1],
+    ["cofre-rio", 78, 64],
+  ];
+  for (const [id, tx, ty] of chests) {
+    add("cofre", tx, ty, 0, id, id);
+    pois.push({ id, kind: "cofre", x: tx * TILE, y: ty * TILE + 8, r: 28, label: "Abrir cofre", ref: id });
+    reserve(tx, ty, 1.5);
+  }
+
+  // Portal al Mundo 2 (todavía cerrado).
+  add("portal", 8, 66, 0, "mundo-2", "portal");
+  pois.push({ id: "portal", kind: "portal", x: 8 * TILE, y: 66 * TILE + 8, r: 36, label: "Portal de piedra", ref: "mundo-2" });
+  reserve(8, 66, 3);
+
+  // Juncos y troncos por el agua; huesos y hongos en el bosque.
+  for (let i = 0; i < 140; i++) {
+    const tx = 2 + random() * (w - 4);
+    const ty = 2 + random() * (h - 4);
+    const g = at(Math.floor(tx), Math.floor(ty));
+    if (g === T.SAND && pathDist[Math.floor(ty) * w + Math.floor(tx)] > 1.5) add("junco", tx, ty, Math.floor(random() * 2));
+  }
+  for (let i = 0; i < 70; i++) {
+    const tx = FOREST_X + random() * (w - FOREST_X - 4);
+    const ty = 26 + random() * 40;
+    const g = at(Math.floor(tx), Math.floor(ty));
+    if ((g === T.FOREST || g === T.SWAMP) && pathDist[Math.floor(ty) * w + Math.floor(tx)] > 1.5) add(random() < 0.6 ? "hongos" : "tronco", tx, ty, Math.floor(random() * 2));
+  }
+
+  // Árboles, palmas, arbustos y rocas, según la zona.
+  const blocked = (tx: number, ty: number, r: number) => keepOut.some((k) => Math.hypot(k.x - tx, k.y - ty) < k.r + r);
+  for (let gy = 1; gy < h - 1; gy += 1.6) {
+    for (let gx = 1; gx < w - 1; gx += 1.6) {
+      const tx = gx + (hash2(gx * 7, gy * 7, seed) - 0.5) * 1.4;
+      const ty = gy + (hash2(gx * 11, gy * 13, seed) - 0.5) * 1.4;
+      const ix = Math.floor(tx);
+      const iy = Math.floor(ty);
+      if (ix < 0 || iy < 0 || ix >= w || iy >= h) continue;
+      const g = at(ix, iy);
+      if (g === T.WATER || g === T.DEEP || g === T.PATH || g === T.STONE || g === T.FIELD || g === T.BRIDGE_H || g === T.BRIDGE_V) continue;
+      const pd = pathDist[iy * w + ix];
+      if (pd < 2.2) continue;
+      if (blocked(tx, ty, 1.2)) continue;
+      const border = Math.min(tx, ty, w - 1 - tx, h - 1 - ty);
+      const roll = hash2(gx * 31, gy * 17, seed + 2);
+      let density: number;
+      if (border < 4) density = 0.97;
+      else if (g === T.FOREST || g === T.SWAMP) density = 0.62;
+      else if (g === T.SAND) density = 0.2;
+      else density = 0.05 + Math.max(0, fbm(tx / 7, ty / 7, seed + 31) - 0.55) * 1.3;
+      if (roll > density) {
+        // Algo bajo de vez en cuando.
+        if (roll < density + 0.05 && border >= 4) add(hash2(gx, gy, seed + 5) < 0.6 ? "arbusto" : "roca", tx, ty, Math.floor(hash2(gx, gy, 9) * 3));
+        continue;
+      }
+      const near = (k: Terrain) => {
+        for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) {
+          const xx = ix + dx; const yy = iy + dy;
+          if (xx >= 0 && yy >= 0 && xx < w && yy < h && at(xx, yy) === k) return true;
+        }
+        return false;
+      };
+      const variant = g === T.SWAMP ? 3 : g === T.FOREST ? (hash2(gx, gy, 3) < 0.5 ? 1 : 2) : hash2(gx, gy, 3) < 0.3 ? 4 : 0;
+      add(g === T.SAND || (near(T.WATER) && hash2(gx, gy, 77) < 0.6) ? "palma" : "arbol", tx, ty, variant);
+    }
+  }
+
+  // ------------------------------------------------------------- Colisión
+
+  const cw = (w * TILE) / CELL;
+  const ch = (h * TILE) / CELL;
+  const solid = new Uint8Array(cw * ch);
+  for (let cy = 0; cy < ch; cy++) {
+    for (let cx = 0; cx < cw; cx++) {
+      const g = at(Math.floor((cx * CELL) / TILE), Math.floor((cy * CELL) / TILE));
+      if (g === T.WATER || g === T.DEEP) solid[cy * cw + cx] = 1;
+    }
+  }
+  const blockRect = (x0: number, y0: number, x1: number, y1: number) => {
+    for (let cy = Math.max(0, Math.floor(y0 / CELL)); cy <= Math.min(ch - 1, Math.floor((y1 - 1) / CELL)); cy++) {
+      for (let cx = Math.max(0, Math.floor(x0 / CELL)); cx <= Math.min(cw - 1, Math.floor((x1 - 1) / CELL)); cx++) {
+        solid[cy * cw + cx] = 1;
+      }
+    }
+  };
+  for (const o of objects) {
+    const f = FOOTPRINT[o.kind];
+    if (f) blockRect(o.x - f[0] / 2, o.y - f[1], o.x + f[0] / 2, o.y);
+  }
+  // El borde del mapa siempre es pared.
+  for (let cx = 0; cx < cw; cx++) { solid[cx] = 1; solid[(ch - 1) * cw + cx] = 1; }
+  for (let cy = 0; cy < ch; cy++) { solid[cy * cw] = 1; solid[cy * cw + cw - 1] = 1; }
+
+  // ------------------------------------------------------------- Vida
+
+  const spawns: SpawnZone[] = [
+    { id: "pradera", species: ["olvidadizo"], levels: [1, 2], x: t2p(42), y: t2p(43), r: 7 * TILE, count: 5 },
+    { id: "pradera-oeste", species: ["olvidadizo"], levels: [1, 2], x: t2p(30), y: t2p(44), r: 5 * TILE, count: 3 },
+    { id: "ruinas", species: ["calavera", "olvidadizo"], levels: [2, 3], x: t2p(RUINS.x + 1), y: t2p(RUINS.y - 6), r: 6 * TILE, count: 4 },
+    { id: "ruinas-sur", species: ["calavera"], levels: [2, 3], x: t2p(18), y: t2p(60), r: 4 * TILE, count: 2 },
+    { id: "bosque", species: ["lobo", "olvidadizo"], levels: [3, 4], x: t2p(86), y: t2p(50), r: 7 * TILE, count: 5 },
+    { id: "bosque-sur", species: ["lobo"], levels: [4, 5], x: t2p(90), y: t2p(60), r: 5 * TILE, count: 3 },
+    { id: "cueva-afuera", species: ["calavera"], levels: [3, 4], x: t2p(CAVE.x - 3), y: t2p(CAVE.y + 6), r: 3 * TILE, count: 2 },
+    { id: "templo", species: ["lobo-alfa", "lobo"], levels: [5, 6], x: t2p(TEMPLE.x), y: t2p(TEMPLE.y + 10), r: 5 * TILE, count: 3, elite: true },
+  ];
+
+  const npcs: NpcSpawn[] = [
+    { id: "sabio", x: t2p(VILLAGE.x - 1.5), y: t2p(VILLAGE.y - 1.5), wander: 40, home: "casa-sabio", night: "fogata" },
+    { id: "cacique", x: t2p(51), y: t2p(54.2), wander: 60, home: "casa-cacique", night: "casa" },
+    { id: "yuma", x: t2p(56), y: t2p(60), wander: 90, home: "casa-yuma", night: "casa" },
+    { id: "nino", x: t2p(46), y: t2p(62), wander: 120, home: "casa-cacique", night: "casa" },
+    { id: "iraca", x: t2p(31), y: t2p(34), wander: 50, home: "choza-iraca", night: "casa" },
+    { id: "tomas", x: t2p(RUINS.x + 3.6), y: t2p(RUINS.y + 4.4), wander: 40, night: "fogata" },
+    { id: "efrain", x: t2p(CAVE.x - 4), y: t2p(CAVE.y + 4), wander: 40, night: "quieto" },
+    { id: "guardiana", x: t2p(75), y: t2p(45.4), wander: 24, night: "quieto" },
+    { id: "luz", x: t2p(RUINS.x - 1), y: t2p(RUINS.y + 1.6), wander: 50, night: "quieto" },
+  ];
+
+  return {
+    w, h, ground, solid, cw, ch, objects, pois, spawns, npcs, zones: ZONES, seed,
+    start: { x: t2p(VILLAGE.x), y: t2p(VILLAGE.y + 2.4) },
+  };
+}
+
+/** Base sólida de cada objeto (ancho, alto) en píxeles, anclada abajo al centro. */
+export const FOOTPRINT: Partial<Record<ObjectKind, [number, number]>> = {
+  arbol: [16, 10],
+  palma: [12, 8],
+  arbusto: [20, 8],
+  roca: [22, 10],
+  pilar: [16, 10],
+  estatua: [30, 14],
+  casa: [96, 44],
+  templo: [200, 120],
+  cueva: [104, 40],
+  fogata: [22, 10],
+  pozo: [32, 18],
+  puesto: [64, 16],
+  carpa: [56, 16],
+  cerca: [32, 6],
+  letrero: [8, 6],
+  cofre: [20, 10],
+  antorcha: [6, 6],
+  tronco: [28, 8],
+  portal: [56, 16],
+};
+
+export function terrainAt(map: WorldMap, x: number, y: number): Terrain {
+  const tx = Math.floor(x / TILE);
+  const ty = Math.floor(y / TILE);
+  if (tx < 0 || ty < 0 || tx >= map.w || ty >= map.h) return T.FOREST;
+  return map.ground[ty * map.w + tx] as Terrain;
+}
+
+export function isSolid(map: WorldMap, x: number, y: number) {
+  const cx = Math.floor(x / CELL);
+  const cy = Math.floor(y / CELL);
+  if (cx < 0 || cy < 0 || cx >= map.cw || cy >= map.ch) return true;
+  return map.solid[cy * map.cw + cx] === 1;
+}
+
+export function zoneAt(map: WorldMap, x: number, y: number): Zone | null {
+  let best: Zone | null = null;
+  let bestD = Infinity;
+  for (const z of map.zones) {
+    const d = Math.hypot(z.x - x, z.y - y) / z.r;
+    if (d < 1 && d < bestD) { best = z; bestD = d; }
+  }
+  return best;
+}

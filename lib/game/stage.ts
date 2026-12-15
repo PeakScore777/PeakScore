@@ -61,7 +61,7 @@ export class Stage {
   private ctx: CanvasRenderingContext2D;
   private actors = new Map<string, Actor>();
   private effects: Effect[] = [];
-  private bg: HTMLImageElement | null = null;
+  private bg: { img: CanvasImageSource; w: number; h: number; pixel: boolean } | null = null;
   private bgDim = 0.18;
   private shakeMag = 0;
   private shakeTime = 0;
@@ -108,6 +108,12 @@ export class Stage {
     this.raf = requestAnimationFrame(loop);
   }
 
+  /** Deja de dibujar (cuando se ve el mundo abierto); start() la reanuda. */
+  stop() {
+    this.running = false;
+    cancelAnimationFrame(this.raf);
+  }
+
   destroy() {
     this.running = false;
     cancelAnimationFrame(this.raf);
@@ -152,14 +158,19 @@ export class Stage {
 
   // -------------------------------------------------------------- Escena
 
-  async setBackground(src: string | null, dim = 0.18) {
+  /** Fondo: una imagen (ruta) o un lienzo pintado con código (pixel art, sin suavizar). */
+  async setBackground(src: string | HTMLCanvasElement | null, dim = 0.18) {
     this.bgDim = dim;
     if (!src) { this.bg = null; return; }
+    if (typeof src !== "string") {
+      this.bg = { img: src, w: src.width, h: src.height, pixel: true };
+      return;
+    }
     const img = new Image();
     img.decoding = "async";
     img.src = src;
     try { await img.decode(); } catch { /* si falla, se dibuja el degradado */ }
-    this.bg = img.complete && img.naturalWidth > 0 ? img : null;
+    this.bg = img.complete && img.naturalWidth > 0 ? { img, w: img.naturalWidth, h: img.naturalHeight, pixel: false } : null;
   }
 
   setActor(id: string, sprites: ActorSprites, opts: { x: number; dir: AvatarDirection; scale?: number; niebla?: string | null; rest?: GameAnim; alpha?: number }) {
@@ -497,13 +508,13 @@ export class Stage {
   private drawBackground() {
     const { ctx } = this;
     if (this.bg) {
-      const iw = this.bg.naturalWidth;
-      const ih = this.bg.naturalHeight;
+      const iw = this.bg.w;
+      const ih = this.bg.h;
       const s = Math.max(this.W / iw, this.H / ih);
       const w = iw * s;
       const h = ih * s;
-      ctx.imageSmoothingEnabled = true;
-      ctx.drawImage(this.bg, (this.W - w) / 2, (this.H - h) * 0.62, w, h);
+      ctx.imageSmoothingEnabled = !this.bg.pixel;
+      ctx.drawImage(this.bg.img, (this.W - w) / 2, (this.H - h) * 0.62, w, h);
     } else {
       const g = ctx.createLinearGradient(0, 0, 0, this.H);
       g.addColorStop(0, "#1b2a3a");

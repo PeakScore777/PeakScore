@@ -1,0 +1,1315 @@
+/**
+ * Motor del mundo abierto (vista desde arriba).
+ *
+ * Dibuja el mundo a su resolución de pixel art en un lienzo pequeño y lo
+ * escala con un factor entero al canvas de la página: así cada píxel se ve
+ * igual de nítido. Encima van, a resolución de pantalla, los nombres, las
+ * burbujas de diálogo y los avisos.
+ *
+ * El mundo está vivo: hay reloj de día y noche (la gente se va a dormir, se
+ * prenden las ventanas y las fogatas), lluvia de vez en cuando, nubes,
+ * mariposas, luciérnagas, hojas, humo y niebla donde andan las criaturas.
+ */
+import type { AvatarDirection } from "@/lib/avatar/lpc-catalog";
+import { ANIM, drawActor, type ActorSprites } from "@/lib/game/sprites";
+import { drawSprite, type ArtSet } from "./art";
+import { T, TILE, isSolid, terrainAt, zoneAt, type EnemySpecies, type Poi, type SpawnZone, type WorldMap, type Zone } from "./map";
+import { hash2, makeCanvas } from "./pixel";
+
+export type Dir = AvatarDirection;
+
+export type Actor = {
+  id: string;
+  kind: "player" | "npc" | "enemy";
+  x: number;
+  y: number;
+  dir: Dir;
+  moving: boolean;
+  running: boolean;
+  step: number;
+  stepTime: number;
+  sprites: ActorSprites | null;
+  // Personajes.
+  nombre?: string;
+  color?: string;
+  home?: { x: number; y: number };
+  wander?: number;
+  target?: { x: number; y: number } | null;
+  idleUntil?: number;
+  hidden?: boolean;
+  night?: "casa" | "fogata" | "quieto";
+  door?: { x: number; y: number };
+  bubble?: { text: string; until: number } | null;
+  bubbleCooldown?: number;
+  marker?: "!" | "?" | null;
+  ambient?: string[];
+  // Criaturas.
+  species?: EnemySpecies;
+  level?: number;
+  spawn?: SpawnZone;
+  state?: "wander" | "chase" | "return" | "dead";
+  niebla?: string;
+  elite?: boolean;
+  respawnAt?: number;
+  stuck?: number;
+};
+
+export type Interactable =
+  | { type: "npc"; actor: Actor; label: string }
+  | { type: "poi"; poi: Poi; label: string };
+
+export type WorldEvents = {
+  interact: (target: Interactable) => void;
+  encounter: (enemy: Actor) => void;
+  zone: (zone: Zone | null) => void;
+  respawnEnemy: (enemy: Actor) => void;
+};
+
+type Particle = { kind: "mariposa" | "luciernaga" | "hoja" | "niebla" | "humo" | "lluvia" | "salpica" | "chispa" | "brillo" | "pajaro"; x: number; y: number; vx: number; vy: number; life: number; max: number; color: string; size: number; seed: number };
+
+const PLAYER_SPEED = 118;
+const RUN_SPEED = 182;
+const NPC_SPEED = 46;
+const ENEMY_WANDER = 34;
+const ENEMY_CHASE = 84;
+const AGGRO = 150;
+const GIVE_UP = 300;
+const TOUCH = 24;
+const MINUTES_PER_SECOND = 1;
+const SAFE_ZONES = new Set(["aldea", "laguna"]);
+
+export class World {
+  private g: CanvasRenderingContext2D;
+  private view = makeCanvas(320, 180);
+  private light = makeCanvas(320, 180);
+  private Z = 2;
+  private vw = 320;
+  private vh = 180;
+  private camX = 0;
+  private camY = 0;
+  private focus: { x: number; y: number } | null = null;
+  private letterbox = 0;
+  private letterboxTarget = 0;
+
+  readonly player: Actor;
+  readonly actors = new Map<string, Actor>();
+  private particles: Particle[] = [];
+
+  private keys = new Set<string>();
+  private joy = { x: 0, y: 0, active: false };
+  private interactQueued = false;
+  private paused = true;
+  private running = false;
+  private raf = 0;
+  private last = 0;
+  private time = 0;
+  private zoneId: string | null = null;
+  private zoneCheck = 0;
+  private stepSound = 0;
+  private wipeState: { t: number; ms: number; closing: boolean; done: () => void } | null = null;
+  private opened = new Set<string>();
+  private objective: { x: number; y: number; label: string } | null = null;
+  private nearest: Interactable | null = null;
+  private flashUntil = 0;
+  private graceUntil = 0;
+
+  /** Minutos del día (0..1439). */
+  clock = 8 * 60;
+  rain = 0;
+  private rainTarget = 0;
+  private weatherTimer = 0;
+  private font = "monospace";
+
+  events: Partial<WorldEvents> = {};
+  onFootstep: (() => void) | null = null;
+
+  constructor(
+    private canvas: HTMLCanvasElement,
+    readonly map: WorldMap,
+    private art: ArtSet,
+    private ground: HTMLCanvasElement,
+    private foam: Float32Array,
+    private reduced: boolean,
+  ) {
+    const g = canvas.getContext("2d");
+    if (!g) throw new Error("Este navegador no puede dibujar el mundo.");
+    this.g = g;
+    this.player = this.makeActor("heroe", "player", map.start.x, map.start.y);
+    const family = getComputedStyle(document.documentElement).getPropertyValue("--font-silkscreen").trim();
+    if (family) this.font = `${family}, monospace`;
+    this.seedParticles();
+  }
+
+  private makeActor(id: string, kind: Actor["kind"], x: number, y: number): Actor {
+    return { id, kind, x, y, dir: 2, moving: false, running: false, step: 0, stepTime: 0, sprites: null };
+  }
+
+  // ------------------------------------------------------------ Tamaño
+
+  resize(cssW: number, cssH: number) {
+    if (cssW <= 0 || cssH <= 0) return;
+    const W = Math.round(cssW);
+    const H = Math.round(cssH);
+    // Factor entero: entre más alta la pantalla, más grande el píxel.
+    this.Z = Math.max(2, Math.min(4, Math.round(H / 380)));
+    if (W < 560) this.Z = 2;
+    this.canvas.width = W;
+    this.canvas.height = H;
+    this.vw = Math.ceil(W / this.Z) + 2;
+    this.vh = Math.ceil(H / this.Z) + 2;
+    for (const c of [this.view, this.light]) {
+      c.canvas.width = this.vw;
+      c.canvas.height = this.vh;
+      c.g.imageSmoothingEnabled = false;
+    }
+    this.g.imageSmoothingEnabled = false;
+    this.snapCamera();
+  }
+
+  // ------------------------------------------------------------ Ciclo
+
+  start() {
+    if (this.running) return;
+    this.running = true;
+    this.last = performance.now();
+    const loop = (now: number) => {
+      if (!this.running) return;
+      const dt = Math.min(50, Math.max(0, now - this.last));
+      this.last = now;
+      this.update(dt);
+      this.draw();
+      this.raf = requestAnimationFrame(loop);
+    };
+    this.raf = requestAnimationFrame(loop);
+  }
+
+  stop() {
+    this.running = false;
+    cancelAnimationFrame(this.raf);
+  }
+
+  destroy() {
+    this.stop();
+    this.keys.clear();
+  }
+
+  setPaused(paused: boolean) {
+    this.paused = paused;
+    this.interactQueued = false;
+    if (paused) {
+      this.keys.clear();
+      this.joy = { x: 0, y: 0, active: false };
+      this.player.moving = false;
+    }
+  }
+
+  isPaused() {
+    return this.paused;
+  }
+
+  // ------------------------------------------------------------ Entrada
+
+  keyDown(key: string) {
+    const k = key.toLowerCase();
+    if (k === "e" || k === " " || k === "enter") {
+      this.interactQueued = true;
+      return;
+    }
+    this.keys.add(k);
+  }
+
+  keyUp(key: string) {
+    this.keys.delete(key.toLowerCase());
+  }
+
+  setJoystick(x: number, y: number, active: boolean) {
+    this.joy = { x, y, active };
+  }
+
+  pressInteract() {
+    this.interactQueued = true;
+  }
+
+  // ------------------------------------------------------------ Elenco
+
+  setPlayerSprites(sprites: ActorSprites | null) {
+    this.player.sprites = sprites;
+  }
+
+  placePlayer(x: number, y: number, dir: Dir = 2) {
+    this.player.x = x;
+    this.player.y = y;
+    this.player.dir = dir;
+    this.snapCamera();
+  }
+
+  addNpc(id: string, x: number, y: number, opts: { nombre: string; color: string; wander: number; night?: Actor["night"]; door?: { x: number; y: number }; ambient: string[] }) {
+    const a = this.makeActor(id, "npc", x, y);
+    Object.assign(a, { nombre: opts.nombre, color: opts.color, home: { x, y }, wander: opts.wander, night: opts.night ?? "quieto", door: opts.door, ambient: opts.ambient, idleUntil: 0, bubbleCooldown: 3000 + Math.random() * 8000, marker: null });
+    this.actors.set(id, a);
+    return a;
+  }
+
+  addEnemy(id: string, spawn: SpawnZone, species: EnemySpecies, level: number, niebla: string) {
+    const p = this.randomPointIn(spawn);
+    const a = this.makeActor(id, "enemy", p.x, p.y);
+    Object.assign(a, { species, level, spawn, state: "wander", niebla, elite: Boolean(spawn.elite) && species === "lobo-alfa", idleUntil: 0, home: { x: spawn.x, y: spawn.y }, stuck: 0 });
+    this.actors.set(id, a);
+    return a;
+  }
+
+  setSprites(id: string, sprites: ActorSprites | null) {
+    const a = this.actors.get(id);
+    if (a) a.sprites = sprites;
+  }
+
+  setMarker(id: string, marker: Actor["marker"]) {
+    const a = this.actors.get(id);
+    if (a) a.marker = marker;
+  }
+
+  /** La criatura cae: desaparece y vuelve después de un rato. */
+  defeat(id: string, respawnAt: number) {
+    const a = this.actors.get(id);
+    if (!a) return;
+    a.state = "dead";
+    a.respawnAt = respawnAt;
+    for (let i = 0; i < 18; i++) this.spawnParticle("niebla", a.x + (Math.random() - 0.5) * 30, a.y - 20 - Math.random() * 20, a.niebla ?? "#b06cff");
+  }
+
+  /** Después de perder, la criatura vuelve a su zona (para no pelear de nuevo al instante). */
+  sendHome(id: string) {
+    const a = this.actors.get(id);
+    if (!a || !a.spawn) return;
+    const p = this.randomPointIn(a.spawn);
+    a.x = p.x;
+    a.y = p.y;
+    a.state = "wander";
+    a.idleUntil = this.time + 4000;
+  }
+
+  setOpened(ids: string[]) {
+    this.opened = new Set(ids);
+  }
+
+  setObjective(o: { x: number; y: number; label: string } | null) {
+    this.objective = o;
+  }
+
+  /** Cámara de diálogo: se centra entre el jugador y quien habla, con barras de cine. */
+  cinematic(on: boolean, target?: { x: number; y: number }) {
+    this.letterboxTarget = on ? 1 : 0;
+    this.focus = on && target ? { x: (this.player.x + target.x) / 2, y: (this.player.y + target.y) / 2 - 10 } : null;
+  }
+
+  faceEachOther(a: Actor, b: Actor) {
+    a.dir = dirTo(a, b);
+    b.dir = dirTo(b, a);
+    a.moving = false;
+    b.moving = false;
+  }
+
+  /** Unos segundos en que las criaturas no te persiguen (al volver de un combate). */
+  grace(ms: number) {
+    this.graceUntil = this.time + ms;
+    for (const a of this.actors.values()) if (a.kind === "enemy" && a.state === "chase") a.state = "return";
+  }
+
+  flash() {
+    this.flashUntil = this.time + 260;
+  }
+
+  /** Cierra la pantalla con un barrido de rombos (para entrar a combate o a una casa). */
+  wipe(closing: boolean, ms = 520): Promise<void> {
+    if (this.reduced) ms = 1;
+    return new Promise((resolve) => {
+      this.wipeState = { t: 0, ms, closing, done: resolve };
+    });
+  }
+
+  // ------------------------------------------------------------ Lógica
+
+  private randomPointIn(z: SpawnZone) {
+    for (let i = 0; i < 40; i++) {
+      const a = Math.random() * Math.PI * 2;
+      const r = Math.sqrt(Math.random()) * z.r;
+      const x = z.x + Math.cos(a) * r;
+      const y = z.y + Math.sin(a) * r;
+      if (!this.blockedAt(x, y)) return { x, y };
+    }
+    return { x: z.x, y: z.y };
+  }
+
+  private blockedAt(x: number, y: number) {
+    // Caja de los pies: 12×6.
+    return isSolid(this.map, x - 6, y - 3) || isSolid(this.map, x + 6, y - 3) || isSolid(this.map, x - 6, y + 2) || isSolid(this.map, x + 6, y + 2);
+  }
+
+  /** Mueve con deslizamiento: si choca en un eje, intenta el otro. */
+  private moveActor(a: Actor, dx: number, dy: number) {
+    let moved = false;
+    if (dx !== 0 && !this.blockedAt(a.x + dx, a.y)) { a.x += dx; moved = true; }
+    if (dy !== 0 && !this.blockedAt(a.x, a.y + dy)) { a.y += dy; moved = true; }
+    return moved;
+  }
+
+  isNight() {
+    const h = this.clock / 60;
+    return h < 5.5 || h >= 19.5;
+  }
+
+  private update(dt: number) {
+    this.time += dt;
+    this.letterbox += (this.letterboxTarget - this.letterbox) * Math.min(1, dt / 120);
+
+    if (this.wipeState) {
+      this.wipeState.t += dt;
+      if (this.wipeState.t >= this.wipeState.ms) {
+        const done = this.wipeState.done;
+        if (!this.wipeState.closing) this.wipeState = null;
+        else this.wipeState.t = this.wipeState.ms;
+        done();
+      }
+    }
+
+    if (!this.paused) {
+      this.clock = (this.clock + (dt / 1000) * MINUTES_PER_SECOND) % 1440;
+      this.updateWeather(dt);
+      this.updatePlayer(dt);
+      this.updateActors(dt);
+      this.updateInteract();
+    } else {
+      this.player.moving = false;
+    }
+    this.animate(this.player, dt);
+    for (const a of this.actors.values()) this.animate(a, dt);
+    this.updateParticles(dt);
+    this.updateCamera(dt);
+
+    this.zoneCheck -= dt;
+    if (this.zoneCheck <= 0) {
+      this.zoneCheck = 400;
+      const z = zoneAt(this.map, this.player.x, this.player.y);
+      const id = z?.id ?? null;
+      if (id !== this.zoneId) {
+        this.zoneId = id;
+        this.events.zone?.(z);
+      }
+    }
+  }
+
+  currentZone() {
+    return this.zoneId;
+  }
+
+  private updateWeather(dt: number) {
+    this.weatherTimer -= dt;
+    if (this.weatherTimer <= 0) {
+      this.weatherTimer = 70_000 + Math.random() * 80_000;
+      this.rainTarget = Math.random() < 0.28 ? 0.55 + Math.random() * 0.45 : 0;
+    }
+    this.rain += (this.rainTarget - this.rain) * Math.min(1, dt / 4000);
+  }
+
+  private updatePlayer(dt: number) {
+    const p = this.player;
+    let ix = 0;
+    let iy = 0;
+    if (this.keys.has("a") || this.keys.has("arrowleft")) ix -= 1;
+    if (this.keys.has("d") || this.keys.has("arrowright")) ix += 1;
+    if (this.keys.has("w") || this.keys.has("arrowup")) iy -= 1;
+    if (this.keys.has("s") || this.keys.has("arrowdown")) iy += 1;
+    let run = this.keys.has("shift");
+    if (this.joy.active) {
+      ix = this.joy.x;
+      iy = this.joy.y;
+      run = Math.hypot(ix, iy) > 0.85;
+    }
+    const len = Math.hypot(ix, iy);
+    if (len < 0.15) {
+      p.moving = false;
+      return;
+    }
+    ix /= Math.max(1, len);
+    iy /= Math.max(1, len);
+    // Más lento en el pantano y en el agua poco profunda de la orilla.
+    const terrain = terrainAt(this.map, p.x, p.y);
+    const slow = terrain === T.SWAMP ? 0.72 : terrain === T.SAND ? 0.92 : 1;
+    const speed = (run ? RUN_SPEED : PLAYER_SPEED) * slow * (dt / 1000);
+    p.moving = this.moveActor(p, ix * speed, iy * speed);
+    p.running = run;
+    p.dir = Math.abs(ix) > Math.abs(iy) ? (ix < 0 ? 1 : 3) : iy < 0 ? 0 : 2;
+
+    if (p.moving) {
+      this.stepSound -= dt;
+      if (this.stepSound <= 0) {
+        this.stepSound = run ? 260 : 360;
+        this.onFootstep?.();
+        if (terrain === T.PATH || terrain === T.SAND) this.spawnParticle("chispa", p.x + (Math.random() - 0.5) * 8, p.y, terrain === T.SAND ? "#e5c98d" : "#b88b57");
+        if (this.rain > 0.3) this.spawnParticle("salpica", p.x, p.y, "#bfe6ff");
+      }
+    }
+  }
+
+  private updateActors(dt: number) {
+    const now = Date.now();
+    const night = this.isNight();
+    const p = this.player;
+    const safe = this.zoneId !== null && SAFE_ZONES.has(this.zoneId);
+
+    for (const a of this.actors.values()) {
+      if (a.kind === "npc") this.updateNpc(a, dt, night);
+      else if (a.kind === "enemy") {
+        if (a.state === "dead") {
+          if (a.respawnAt !== undefined && now >= a.respawnAt && Math.hypot(a.x - p.x, a.y - p.y) > 260) {
+            const pt = this.randomPointIn(a.spawn!);
+            a.x = pt.x;
+            a.y = pt.y;
+            a.state = "wander";
+            a.respawnAt = undefined;
+            this.events.respawnEnemy?.(a);
+          }
+          continue;
+        }
+        this.updateEnemy(a, dt, safe);
+      }
+    }
+  }
+
+  private updateNpc(a: Actor, dt: number, night: boolean) {
+    const p = this.player;
+    const dist = Math.hypot(a.x - p.x, a.y - p.y);
+
+    // De noche, cada quien a lo suyo.
+    if (night && a.night === "casa" && a.door) {
+      if (a.hidden) return;
+      if (Math.hypot(a.x - a.door.x, a.y - a.door.y) < 10) {
+        a.hidden = true;
+        a.moving = false;
+        return;
+      }
+      this.walkTo(a, a.door, NPC_SPEED * 1.2, dt);
+      return;
+    }
+    if (!night && a.hidden) {
+      a.hidden = false;
+      if (a.door) { a.x = a.door.x; a.y = a.door.y + 6; }
+    }
+
+    // Burbujas cuando el jugador pasa cerca.
+    a.bubbleCooldown = (a.bubbleCooldown ?? 0) - dt;
+    if (dist < 130 && a.bubbleCooldown <= 0 && a.ambient?.length && !a.marker) {
+      a.bubble = { text: a.ambient[Math.floor(Math.random() * a.ambient.length)], until: this.time + 3800 };
+      a.bubbleCooldown = 14_000 + Math.random() * 10_000;
+    }
+    if (a.bubble && this.time > a.bubble.until) a.bubble = null;
+
+    // Si el jugador está al lado, se queda quieto y lo mira.
+    if (dist < 54) {
+      a.moving = false;
+      a.dir = dirTo(a, p);
+      return;
+    }
+
+    if (!a.target || this.time < (a.idleUntil ?? 0)) {
+      if (this.time >= (a.idleUntil ?? 0)) {
+        const home = a.home!;
+        const ang = Math.random() * Math.PI * 2;
+        const r = Math.random() * (a.wander ?? 40);
+        a.target = { x: home.x + Math.cos(ang) * r, y: home.y + Math.sin(ang) * r };
+      } else {
+        a.moving = false;
+        return;
+      }
+    }
+    const arrived = this.walkTo(a, a.target, NPC_SPEED, dt);
+    if (arrived || (a.stuck ?? 0) > 600) {
+      a.target = null;
+      a.stuck = 0;
+      a.idleUntil = this.time + 1500 + Math.random() * 4000;
+      a.moving = false;
+    }
+  }
+
+  private walkTo(a: Actor, t: { x: number; y: number }, speed: number, dt: number) {
+    const dx = t.x - a.x;
+    const dy = t.y - a.y;
+    const d = Math.hypot(dx, dy);
+    if (d < 3) { a.moving = false; return true; }
+    const s = Math.min(d, speed * (dt / 1000));
+    const moved = this.moveActor(a, (dx / d) * s, (dy / d) * s);
+    a.moving = moved;
+    a.stuck = moved ? 0 : (a.stuck ?? 0) + dt;
+    a.dir = Math.abs(dx) > Math.abs(dy) ? (dx < 0 ? 1 : 3) : dy < 0 ? 0 : 2;
+    return false;
+  }
+
+  private updateEnemy(a: Actor, dt: number, playerSafe: boolean) {
+    const p = this.player;
+    const dist = Math.hypot(a.x - p.x, a.y - p.y);
+    const spawn = a.spawn!;
+    const fromHome = Math.hypot(a.x - spawn.x, a.y - spawn.y);
+    const night = this.isNight();
+
+    const grace = this.time < this.graceUntil;
+    if (a.state !== "chase" && dist < AGGRO * (night ? 1.25 : 1) && !playerSafe && !grace) a.state = "chase";
+    if (a.state === "chase" && (dist > GIVE_UP || fromHome > spawn.r * 1.8 || playerSafe)) a.state = "return";
+
+    if (a.state === "chase") {
+      const speed = ENEMY_CHASE * (a.elite ? 1.15 : 1) * (night ? 1.1 : 1);
+      this.walkTo(a, p, speed, dt);
+      if (Math.random() < dt / 260) this.spawnParticle("niebla", a.x + (Math.random() - 0.5) * 16, a.y - 6, a.niebla ?? "#b06cff");
+      if (dist < TOUCH && !this.paused) {
+        this.events.encounter?.(a);
+      }
+      return;
+    }
+    if (a.state === "return") {
+      if (this.walkTo(a, spawn, ENEMY_WANDER * 1.6, dt) || fromHome < spawn.r * 0.6) a.state = "wander";
+      return;
+    }
+    // Deambular.
+    if (!a.target || this.time < (a.idleUntil ?? 0)) {
+      if (this.time >= (a.idleUntil ?? 0)) a.target = this.randomPointIn(spawn);
+      else { a.moving = false; return; }
+    }
+    if (this.walkTo(a, a.target!, ENEMY_WANDER, dt) || (a.stuck ?? 0) > 500) {
+      a.target = null;
+      a.stuck = 0;
+      a.idleUntil = this.time + 900 + Math.random() * 2600;
+    }
+  }
+
+  private updateInteract() {
+    const p = this.player;
+    let best: Interactable | null = null;
+    let bestD = Infinity;
+    for (const a of this.actors.values()) {
+      if (a.kind !== "npc" || a.hidden) continue;
+      const d = Math.hypot(a.x - p.x, a.y - p.y);
+      if (d < 44 && d < bestD) { best = { type: "npc", actor: a, label: `Hablar con ${a.nombre}` }; bestD = d; }
+    }
+    // Si hay alguien con quien hablar, gana sobre los lugares.
+    for (const poi of best ? [] : this.map.pois) {
+      if (poi.kind === "cofre" && this.opened.has(poi.id)) continue;
+      const d = Math.hypot(poi.x - p.x, poi.y - p.y);
+      if (d < poi.r && d < bestD) {
+        const label = poi.kind === "casa" ? `Entrar: ${poi.label}` : poi.kind === "fogata" ? `Descansar: ${poi.label}` : poi.kind === "letrero" ? "Leer letrero" : poi.kind === "cofre" ? "Abrir cofre" : poi.kind === "cueva" || poi.kind === "templo" ? `Entrar: ${poi.label}` : poi.label;
+        best = { type: "poi", poi, label };
+        bestD = d;
+      }
+    }
+    this.nearest = best;
+    if (this.interactQueued) {
+      this.interactQueued = false;
+      if (best) {
+        if (best.type === "npc") this.faceEachOther(p, best.actor);
+        this.events.interact?.(best);
+      }
+    }
+  }
+
+  private animate(a: Actor, dt: number) {
+    a.stepTime += dt;
+    const ms = a.moving ? (a.running ? 70 : 100) : 420;
+    while (a.stepTime >= ms) {
+      a.stepTime -= ms;
+      a.step += 1;
+    }
+  }
+
+  private updateCamera(dt: number) {
+    const target = this.focus ?? { x: this.player.x, y: this.player.y - 16 };
+    const k = Math.min(1, dt / (this.focus ? 180 : 110));
+    this.camX += (target.x - this.camX) * k;
+    this.camY += (target.y - this.camY) * k;
+    this.clampCamera();
+  }
+
+  private snapCamera() {
+    this.camX = this.player.x;
+    this.camY = this.player.y - 16;
+    this.clampCamera();
+  }
+
+  private clampCamera() {
+    const W = this.map.w * TILE;
+    const H = this.map.h * TILE;
+    const hw = this.vw / 2;
+    const hh = this.vh / 2;
+    this.camX = Math.max(hw, Math.min(W - hw, this.camX));
+    this.camY = Math.max(hh, Math.min(H - hh, this.camY));
+  }
+
+  // ------------------------------------------------------------ Partículas
+
+  private seedParticles() {
+    this.particles = [];
+  }
+
+  private spawnParticle(kind: Particle["kind"], x: number, y: number, color: string) {
+    if (this.reduced && kind !== "niebla") return;
+    if (this.particles.length > 420) return;
+    const r = Math.random;
+    const base: Particle = { kind, x, y, vx: 0, vy: 0, life: 0, max: 1000, color, size: 1, seed: r() * 1000 };
+    switch (kind) {
+      case "mariposa": Object.assign(base, { vx: (r() - 0.5) * 30, vy: (r() - 0.5) * 20, max: 7000 + r() * 5000, size: 2 }); break;
+      case "luciernaga": Object.assign(base, { vx: (r() - 0.5) * 10, vy: (r() - 0.5) * 10, max: 5000 + r() * 4000, size: 1 }); break;
+      case "hoja": Object.assign(base, { vx: 10 + r() * 14, vy: 14 + r() * 10, max: 5000, size: 2 }); break;
+      case "niebla": Object.assign(base, { vx: (r() - 0.5) * 8, vy: -4 - r() * 6, max: 1800 + r() * 1400, size: 3 + r() * 4 }); break;
+      case "humo": Object.assign(base, { vx: 4 + r() * 4, vy: -12 - r() * 6, max: 2600 + r() * 1000, size: 2 + r() * 2 }); break;
+      case "lluvia": Object.assign(base, { vx: -40, vy: 260 + r() * 80, max: 900, size: 1 }); break;
+      case "salpica": Object.assign(base, { vx: 0, vy: 0, max: 260, size: 1 }); break;
+      case "chispa": Object.assign(base, { vx: (r() - 0.5) * 16, vy: -8 - r() * 10, max: 360, size: 1 }); break;
+      case "brillo": Object.assign(base, { vx: 0, vy: 0, max: 900 + r() * 600, size: 1 }); break;
+      case "pajaro": Object.assign(base, { vx: 46 + r() * 20, vy: -6 + r() * 4, max: 26_000, size: 1 }); break;
+    }
+    this.particles.push(base);
+  }
+
+  private updateParticles(dt: number) {
+    const s = dt / 1000;
+    const left = this.camX - this.vw / 2;
+    const top = this.camY - this.vh / 2;
+    const night = this.isNight();
+    const zone = this.zoneId;
+
+    // Ambiente según la hora y la zona.
+    const chance = (perSecond: number) => Math.random() < perSecond * s;
+    const rx = () => left + Math.random() * this.vw;
+    const ry = () => top + Math.random() * this.vh;
+    if (!this.reduced) {
+      if (!night && this.rain < 0.3 && (zone === "pradera" || zone === "aldea" || zone === "laguna") && chance(0.5)) this.spawnParticle("mariposa", rx(), ry(), ["#ffe27a", "#ff9ad5", "#9ad7ff", "#ffffff"][Math.floor(Math.random() * 4)]);
+      if (night && chance(2.2)) this.spawnParticle("luciernaga", rx(), ry(), "#d8ff7a");
+      if ((zone === "bosque" || zone === "cueva") && chance(1.2)) this.spawnParticle("hoja", rx() - 40, top - 4, ["#5aa845", "#a6bd4a", "#c9a24a"][Math.floor(Math.random() * 3)]);
+      if ((zone === "bosque" || zone === "templo") && chance(3)) this.spawnParticle("niebla", rx(), ry(), zone === "templo" ? "#ffb43d" : "#9b7cff");
+      if (!night && chance(0.04)) {
+        const y0 = ry();
+        for (let i = 0; i < 5; i++) this.spawnParticle("pajaro", left - 20 - i * 8, y0 + (i % 2) * 6, "#1a1a1a");
+      }
+      if (this.rain > 0.05) {
+        const n = Math.floor(this.rain * 90 * s * 6);
+        for (let i = 0; i < n; i++) this.spawnParticle("lluvia", rx() + 30, top - 10, "#a9d4ff");
+      }
+      // Brillos en el agua.
+      if (chance(6)) {
+        const x = rx();
+        const y = ry();
+        const t = terrainAt(this.map, x, y);
+        if (t === T.WATER || t === T.DEEP) this.spawnParticle("brillo", x, y, "#e6f8ff");
+      }
+      // Humo de las fogatas y chispas.
+      for (const o of this.map.objects) {
+        if (o.kind !== "fogata") continue;
+        if (Math.abs(o.x - this.camX) > this.vw || Math.abs(o.y - this.camY) > this.vh) continue;
+        if (chance(2.2)) this.spawnParticle("humo", o.x + (Math.random() - 0.5) * 6, o.y - 22, "#6b6b6b");
+        if (chance(3)) this.spawnParticle("chispa", o.x + (Math.random() - 0.5) * 8, o.y - 14, "#ffc040");
+      }
+    }
+
+    for (let i = this.particles.length - 1; i >= 0; i--) {
+      const p = this.particles[i];
+      p.life += dt;
+      if (p.kind === "mariposa") {
+        p.vx += Math.sin((this.time + p.seed * 100) / 300) * 2;
+        p.vy = Math.sin((this.time + p.seed * 50) / 180) * 22;
+      } else if (p.kind === "luciernaga") {
+        p.vx = Math.sin((this.time + p.seed * 70) / 900) * 10;
+        p.vy = Math.cos((this.time + p.seed * 40) / 1100) * 8;
+      } else if (p.kind === "hoja") {
+        p.vx = 10 + Math.sin((this.time + p.seed * 30) / 400) * 18;
+      }
+      p.x += p.vx * s;
+      p.y += p.vy * s;
+      if (p.kind === "lluvia" && p.life > 500 + p.seed % 300) {
+        this.spawnParticle("salpica", p.x, p.y, "#cfeaff");
+        p.life = p.max;
+      }
+      if (p.life >= p.max) this.particles.splice(i, 1);
+    }
+  }
+
+  // ------------------------------------------------------------ Dibujo
+
+  private draw() {
+    const v = this.view.g;
+    const left = Math.round(this.camX - this.vw / 2);
+    const top = Math.round(this.camY - this.vh / 2);
+    v.setTransform(1, 0, 0, 1, 0, 0);
+    v.fillStyle = "#0b1a0c";
+    v.fillRect(0, 0, this.vw, this.vh);
+    v.drawImage(this.ground, left, top, this.vw, this.vh, 0, 0, this.vw, this.vh);
+    v.translate(-left, -top);
+
+    this.drawWater(v, left, top);
+
+    // Todo lo que tiene altura se ordena por su base (y).
+    type Item = { y: number; draw: () => void };
+    const items: Item[] = [];
+    const frame = Math.floor(this.time / 140);
+    const p = this.player;
+    for (const o of this.map.objects) {
+      if (o.x < left - 140 || o.x > left + this.vw + 140 || o.y < top - 20 || o.y > top + this.vh + 220) continue;
+      const variety = Math.floor(hash2(o.x, o.y, 5) * 3);
+      const sprite = this.art.get(o.kind, o.v, o.kind === "arbol" ? variety : frame, o.kind === "cofre" && this.opened.has(o.ref ?? o.id) ? "abierto" : undefined);
+      if (!sprite) continue;
+      const tall = o.kind === "arbol" || o.kind === "palma" || o.kind === "casa" || o.kind === "templo";
+      // Si el jugador queda detrás, la copa o el techo se vuelven transparentes.
+      const behind = tall && p.y < o.y - 4 && p.y > o.y - sprite.canvas.height + 20 && Math.abs(p.x - o.x) < sprite.canvas.width / 2 - 6;
+      const sway = o.kind === "arbol" || o.kind === "palma" || o.kind === "junco" || o.kind === "cultivo";
+      items.push({
+        y: o.y,
+        draw: () => {
+          if (o.kind !== "junco" && o.kind !== "hongos" && o.kind !== "cultivo") {
+            const sh = this.art.shadow(Math.min(sprite.canvas.width * 0.8, 120));
+            v.drawImage(sh, Math.round(o.x - sh.width / 2), Math.round(o.y - sh.height / 2 - 1));
+          }
+          const wob = sway && !this.reduced ? Math.round(Math.sin(this.time / 900 + o.x * 0.05) * (this.rain > 0.4 ? 1.5 : 0.6)) : 0;
+          drawSprite(v, sprite, o.x + wob, o.y, behind ? 0.45 : 1);
+        },
+      });
+    }
+
+    const drawChar = (a: Actor) => {
+      if (!a.sprites || a.hidden || a.state === "dead") return;
+      const anim = a.moving ? "walk" : "idle";
+      const spec = ANIM[anim];
+      const step = a.step % spec.frames.length;
+      const sh = this.art.shadow(26);
+      v.drawImage(sh, Math.round(a.x - sh.width / 2), Math.round(a.y - sh.height / 2));
+      if (a.kind === "enemy") {
+        // Aura de niebla.
+        const pulse = 0.35 + Math.sin(this.time / 260 + a.x) * 0.12;
+        v.globalAlpha = pulse;
+        v.fillStyle = a.niebla ?? "#b06cff";
+        v.beginPath();
+        v.ellipse(a.x, a.y, a.elite ? 20 : 15, a.elite ? 7 : 5, 0, 0, Math.PI * 2);
+        v.fill();
+        v.globalAlpha = 1;
+      }
+      drawActor(v, a.sprites, anim, step, a.dir, Math.round(a.x - 32), Math.round(a.y - 60), 1);
+      if (a.kind === "enemy" && a.state === "chase") {
+        v.globalAlpha = 0.18 + Math.sin(this.time / 90) * 0.08;
+        v.globalCompositeOperation = "lighter";
+        drawActor(v, a.sprites, anim, step, a.dir, Math.round(a.x - 32), Math.round(a.y - 60), 1);
+        v.globalCompositeOperation = "source-over";
+        v.globalAlpha = 1;
+      }
+    };
+    items.push({ y: p.y, draw: () => drawChar(p) });
+    for (const a of this.actors.values()) {
+      if (a.x < left - 40 || a.x > left + this.vw + 40 || a.y < top - 10 || a.y > top + this.vh + 70) continue;
+      items.push({ y: a.y, draw: () => drawChar(a) });
+    }
+    items.sort((a, b) => a.y - b.y);
+    for (const it of items) it.draw();
+
+    this.drawParticles(v, false);
+    this.drawCloudShadows(v, left, top);
+    v.setTransform(1, 0, 0, 1, 0, 0);
+    this.drawLighting(left, top);
+    v.translate(-left, -top);
+    this.drawParticles(v, true);
+    v.setTransform(1, 0, 0, 1, 0, 0);
+
+    // Escala entera a la pantalla.
+    const g = this.g;
+    g.imageSmoothingEnabled = false;
+    const Z = this.Z;
+    const offX = -((this.camX - this.vw / 2) - left) * Z;
+    const offY = -((this.camY - this.vh / 2) - top) * Z;
+    g.drawImage(this.view.canvas, 0, 0, this.vw, this.vh, Math.round(offX), Math.round(offY), this.vw * Z, this.vh * Z);
+
+    this.drawOverlay(left, top);
+  }
+
+  private drawWater(v: CanvasRenderingContext2D, left: number, top: number) {
+    // Espuma que respira en la orilla y ondas que se mueven.
+    const tx0 = Math.max(0, Math.floor(left / TILE));
+    const ty0 = Math.max(0, Math.floor(top / TILE));
+    const tx1 = Math.min(this.map.w - 1, Math.ceil((left + this.vw) / TILE));
+    const ty1 = Math.min(this.map.h - 1, Math.ceil((top + this.vh) / TILE));
+    const t = this.time / 1000;
+    for (let ty = ty0; ty <= ty1; ty++) {
+      for (let tx = tx0; tx <= tx1; tx++) {
+        const g = this.map.ground[ty * this.map.w + tx];
+        if (g !== T.WATER && g !== T.DEEP) continue;
+        const x0 = tx * TILE;
+        const y0 = ty * TILE;
+        // Ondas: líneas cortas claras que se desplazan.
+        for (let k = 0; k < 3; k++) {
+          const sx = (hash2(tx, ty, k) * TILE + t * (6 + k * 3)) % TILE;
+          const sy = Math.floor(hash2(ty, tx, k + 9) * TILE);
+          const a = 0.25 + 0.25 * Math.sin(t * 2 + tx + k);
+          v.globalAlpha = a;
+          v.fillStyle = "#9fdcf2";
+          v.fillRect(x0 + Math.floor(sx), y0 + sy, 4, 1);
+        }
+        const foam = this.foam[ty * this.map.w + tx];
+        if (foam > 0) {
+          v.globalAlpha = 0.12 + 0.1 * Math.sin(t * 1.6 + tx * 0.7 + ty);
+          v.fillStyle = "#e8fbff";
+          v.fillRect(x0, y0, TILE, TILE);
+        }
+      }
+    }
+    v.globalAlpha = 1;
+  }
+
+  private drawCloudShadows(v: CanvasRenderingContext2D, left: number, top: number) {
+    if (this.isNight() || this.reduced) return;
+    const t = this.time / 1000;
+    v.globalAlpha = 0.08 + this.rain * 0.05;
+    v.fillStyle = "#06120a";
+    for (let i = 0; i < 4; i++) {
+      const cx = ((hash2(i, 1, 3) * 3000 + t * 9) % (this.map.w * TILE + 600)) - 300;
+      const cy = hash2(i, 2, 3) * this.map.h * TILE;
+      if (Math.abs(cx - (left + this.vw / 2)) > this.vw || Math.abs(cy - (top + this.vh / 2)) > this.vh) continue;
+      for (let k = 0; k < 5; k++) {
+        v.beginPath();
+        v.ellipse(cx + k * 34 - 60, cy + Math.sin(k * 1.7) * 14, 60 - Math.abs(k - 2) * 10, 26, 0, 0, Math.PI * 2);
+        v.fill();
+      }
+    }
+    v.globalAlpha = 1;
+  }
+
+  private drawParticles(v: CanvasRenderingContext2D, glowing: boolean) {
+    for (const p of this.particles) {
+      const k = p.life / p.max;
+      const isGlow = p.kind === "luciernaga" || p.kind === "chispa" || p.kind === "brillo";
+      if (isGlow !== glowing) continue;
+      switch (p.kind) {
+        case "mariposa": {
+          const flap = Math.sin(this.time / 60 + p.seed) > 0;
+          v.fillStyle = p.color;
+          v.fillRect(Math.round(p.x) - (flap ? 2 : 1), Math.round(p.y), flap ? 2 : 1, 2);
+          v.fillRect(Math.round(p.x) + 1, Math.round(p.y), flap ? 2 : 1, 2);
+          v.fillStyle = "#2a2a2a";
+          v.fillRect(Math.round(p.x), Math.round(p.y), 1, 2);
+          break;
+        }
+        case "luciernaga": {
+          const a = 0.5 + 0.5 * Math.sin(this.time / 300 + p.seed);
+          v.globalAlpha = a * Math.min(1, (1 - k) * 3);
+          v.fillStyle = "#f2ff9a";
+          v.fillRect(Math.round(p.x), Math.round(p.y), 1, 1);
+          v.globalAlpha = a * 0.3;
+          v.fillRect(Math.round(p.x) - 1, Math.round(p.y) - 1, 3, 3);
+          v.globalAlpha = 1;
+          break;
+        }
+        case "hoja":
+          v.fillStyle = p.color;
+          v.fillRect(Math.round(p.x), Math.round(p.y), 2, 1);
+          break;
+        case "niebla":
+          v.globalAlpha = Math.sin(k * Math.PI) * 0.35;
+          v.fillStyle = p.color;
+          v.fillRect(Math.round(p.x - p.size), Math.round(p.y - p.size / 2), Math.round(p.size * 2 + k * 6), Math.round(p.size));
+          v.globalAlpha = 1;
+          break;
+        case "humo":
+          v.globalAlpha = (1 - k) * 0.4;
+          v.fillStyle = p.color;
+          v.fillRect(Math.round(p.x), Math.round(p.y), Math.round(p.size + k * 4), Math.round(p.size + k * 4));
+          v.globalAlpha = 1;
+          break;
+        case "lluvia":
+          v.globalAlpha = 0.55;
+          v.fillStyle = p.color;
+          v.fillRect(Math.round(p.x), Math.round(p.y), 1, 4);
+          v.globalAlpha = 1;
+          break;
+        case "salpica":
+          v.globalAlpha = 1 - k;
+          v.fillStyle = p.color;
+          v.fillRect(Math.round(p.x) - 1, Math.round(p.y), 1, 1);
+          v.fillRect(Math.round(p.x) + 1, Math.round(p.y), 1, 1);
+          v.fillRect(Math.round(p.x), Math.round(p.y) - 1, 1, 1);
+          v.globalAlpha = 1;
+          break;
+        case "chispa":
+          v.globalAlpha = 1 - k;
+          v.fillStyle = p.color;
+          v.fillRect(Math.round(p.x), Math.round(p.y), 1, 1);
+          v.globalAlpha = 1;
+          break;
+        case "brillo":
+          v.globalAlpha = Math.sin(k * Math.PI) * 0.9;
+          v.fillStyle = p.color;
+          v.fillRect(Math.round(p.x) - 1, Math.round(p.y), 3, 1);
+          v.fillRect(Math.round(p.x), Math.round(p.y) - 1, 1, 3);
+          v.globalAlpha = 1;
+          break;
+        case "pajaro": {
+          const up = Math.sin(this.time / 110 + p.seed) > 0;
+          v.fillStyle = "#1a1a1a";
+          v.fillRect(Math.round(p.x) - 2, Math.round(p.y) - (up ? 1 : 0), 2, 1);
+          v.fillRect(Math.round(p.x) + 1, Math.round(p.y) - (up ? 1 : 0), 2, 1);
+          v.fillRect(Math.round(p.x), Math.round(p.y), 1, 1);
+          // Sombra del pájaro en el suelo.
+          v.globalAlpha = 0.18;
+          v.fillRect(Math.round(p.x) + 20, Math.round(p.y) + 46, 4, 1);
+          v.globalAlpha = 1;
+          break;
+        }
+      }
+    }
+  }
+
+  /** Luz del día: tinte de amanecer y atardecer, noche oscura con luces cálidas. */
+  private drawLighting(left: number, top: number) {
+    const h = this.clock / 60;
+    let dark = 0;
+    let tint = "#000000";
+    let tintA = 0;
+    if (h < 5) dark = 0.62;
+    else if (h < 7) { dark = 0.62 * (1 - (h - 5) / 2); tint = "#ff9a4a"; tintA = 0.12 * (1 - Math.abs(h - 6.2)); }
+    else if (h < 17.5) dark = 0;
+    else if (h < 19.5) { dark = 0.3 * ((h - 17.5) / 2); tint = "#ff6a3a"; tintA = 0.16 * (1 - Math.abs(h - 18.3) / 1.2); }
+    else if (h < 21) dark = 0.3 + 0.32 * ((h - 19.5) / 1.5);
+    else dark = 0.62;
+    dark = Math.min(0.75, dark + this.rain * 0.18);
+    const v = this.view.g;
+
+    if (tintA > 0.01) {
+      v.globalAlpha = Math.max(0, tintA);
+      v.fillStyle = tint;
+      v.fillRect(0, 0, this.vw, this.vh);
+      v.globalAlpha = 1;
+    }
+    if (this.zoneId === "bosque" || this.zoneId === "cueva") dark = Math.max(dark, 0.18);
+    if (dark < 0.02) return;
+
+    const L = this.light.g;
+    L.globalCompositeOperation = "source-over";
+    L.clearRect(0, 0, this.vw, this.vh);
+    L.fillStyle = `rgba(10, 14, 40, ${dark})`;
+    L.fillRect(0, 0, this.vw, this.vh);
+    L.globalCompositeOperation = "destination-out";
+
+    const lights: { x: number; y: number; r: number }[] = [];
+    const flick = (seed: number) => 1 + Math.sin(this.time / 90 + seed) * 0.05 + Math.sin(this.time / 37 + seed * 3) * 0.03;
+    for (const o of this.map.objects) {
+      if (o.x < left - 160 || o.x > left + this.vw + 160 || o.y < top - 160 || o.y > top + this.vh + 160) continue;
+      if (o.kind === "fogata") lights.push({ x: o.x, y: o.y - 10, r: 96 * flick(o.x) });
+      else if (o.kind === "antorcha") lights.push({ x: o.x, y: o.y - 30, r: 60 * flick(o.y) });
+      else if (o.kind === "casa" && dark > 0.25) {
+        lights.push({ x: o.x - 30, y: o.y - 24, r: 34 });
+        lights.push({ x: o.x + 30, y: o.y - 24, r: 34 });
+      } else if (o.kind === "portal") lights.push({ x: o.x, y: o.y - 36, r: 50 });
+    }
+    lights.push({ x: this.player.x, y: this.player.y - 18, r: 64 });
+    for (const p of this.particles) if (p.kind === "luciernaga") lights.push({ x: p.x, y: p.y, r: 9 });
+
+    for (const l of lights) {
+      const x = l.x - left;
+      const y = l.y - top;
+      const grad = L.createRadialGradient(x, y, 0, x, y, l.r);
+      grad.addColorStop(0, "rgba(0,0,0,1)");
+      grad.addColorStop(0.55, "rgba(0,0,0,0.6)");
+      grad.addColorStop(1, "rgba(0,0,0,0)");
+      L.fillStyle = grad;
+      L.fillRect(x - l.r, y - l.r, l.r * 2, l.r * 2);
+    }
+    L.globalCompositeOperation = "source-over";
+    v.drawImage(this.light.canvas, 0, 0);
+
+    // Brillo cálido del fuego y las ventanas.
+    v.globalCompositeOperation = "lighter";
+    for (const o of this.map.objects) {
+      if (o.x < left - 120 || o.x > left + this.vw + 120 || o.y < top - 120 || o.y > top + this.vh + 120) continue;
+      if (o.kind === "fogata" || o.kind === "antorcha") {
+        const r = (o.kind === "fogata" ? 54 : 30) * flick(o.x + 1);
+        const x = o.x - left;
+        const y = o.y - top - (o.kind === "fogata" ? 10 : 30);
+        const grad = v.createRadialGradient(x, y, 0, x, y, r);
+        grad.addColorStop(0, `rgba(255,150,60,${0.32 * dark + 0.05})`);
+        grad.addColorStop(1, "rgba(255,120,40,0)");
+        v.fillStyle = grad;
+        v.fillRect(x - r, y - r, r * 2, r * 2);
+      } else if (o.kind === "casa" && dark > 0.25) {
+        const glow = this.art.glow("casa", o.v);
+        if (glow) {
+          v.globalAlpha = Math.min(1, dark * 1.4);
+          drawSprite(v, glow, o.x - left, o.y - top);
+          v.globalAlpha = 1;
+        }
+      }
+    }
+    v.globalCompositeOperation = "source-over";
+  }
+
+  /** Lo que va a resolución de pantalla: nombres, burbujas, avisos, barras de cine. */
+  private drawOverlay(left: number, top: number) {
+    const g = this.g;
+    const Z = this.Z;
+    const camL = this.camX - this.vw / 2;
+    const camT = this.camY - this.vh / 2;
+    const sx = (x: number) => (x - camL) * Z;
+    const sy = (y: number) => (y - camT) * Z;
+    void left; void top;
+    g.textAlign = "center";
+    g.textBaseline = "middle";
+
+    // Nivel y nombre de las criaturas cercanas.
+    for (const a of this.actors.values()) {
+      if (a.hidden || a.state === "dead" || !a.sprites) continue;
+      const x = sx(a.x);
+      const y = sy(a.y - 62);
+      if (x < -50 || y < -50 || x > this.canvas.width + 50 || y > this.canvas.height + 50) continue;
+      if (a.kind === "enemy") {
+        const near = Math.hypot(a.x - this.player.x, a.y - this.player.y) < 220;
+        if (!near && a.state !== "chase") continue;
+        const label = `Nv ${a.level}`;
+        g.font = `${Math.max(11, Z * 5)}px ${this.font}`;
+        const w = g.measureText(label).width + 12;
+        g.fillStyle = "rgba(8,10,18,0.82)";
+        g.fillRect(x - w / 2, y - 9, w, 18);
+        g.fillStyle = a.elite ? "#ff5c8a" : a.state === "chase" ? "#ff9a7a" : "#e6dcff";
+        g.fillText(label, x, y + 1);
+        if (a.state === "chase") {
+          g.font = `bold ${Z * 9}px ${this.font}`;
+          g.fillStyle = "#ff4a5a";
+          g.fillText("!", x, y - 22 + Math.sin(this.time / 90) * 2);
+        }
+      } else if (a.kind === "npc") {
+        if (a.marker) {
+          const by = y - 14 + Math.sin(this.time / 220) * 4;
+          g.font = `bold ${Z * 10}px ${this.font}`;
+          g.lineWidth = 4;
+          g.strokeStyle = "#120a00";
+          g.strokeText(a.marker, x, by);
+          g.fillStyle = a.marker === "!" ? "#ffd54a" : "#7ad7ff";
+          g.fillText(a.marker, x, by);
+        }
+        if (a.bubble) this.drawBubble(x, y - (a.marker ? 34 : 10), a.bubble.text, a.color ?? "#ffffff");
+      }
+    }
+
+    // Aviso de interacción.
+    if (this.nearest && !this.paused) {
+      const t = this.nearest;
+      const wx = t.type === "npc" ? t.actor.x : t.poi.x;
+      const wy = t.type === "npc" ? t.actor.y - 70 : t.poi.y - 40;
+      this.drawPrompt(sx(wx), sy(wy), t.label);
+    }
+
+    // Objetivo de la misión: marcador o flecha en el borde.
+    if (this.objective && !this.paused) {
+      const ox = sx(this.objective.x);
+      const oy = sy(this.objective.y - 40);
+      const W = this.canvas.width;
+      const H = this.canvas.height;
+      const margin = 46;
+      if (ox > margin && oy > margin && ox < W - margin && oy < H - margin) {
+        const bob = Math.sin(this.time / 240) * 4;
+        g.fillStyle = "#ffd54a";
+        g.beginPath();
+        g.moveTo(ox, oy + 10 + bob);
+        g.lineTo(ox - 9, oy - 6 + bob);
+        g.lineTo(ox + 9, oy - 6 + bob);
+        g.closePath();
+        g.fill();
+        g.strokeStyle = "#3a2600";
+        g.lineWidth = 2;
+        g.stroke();
+      } else {
+        const cx = W / 2;
+        const cy = H / 2;
+        const ang = Math.atan2(oy - cy, ox - cx);
+        const ex = Math.max(margin, Math.min(W - margin, cx + Math.cos(ang) * W));
+        const ey = Math.max(margin + 70, Math.min(H - margin, cy + Math.sin(ang) * H));
+        g.save();
+        g.translate(ex, ey);
+        g.rotate(ang);
+        g.fillStyle = "#ffd54a";
+        g.strokeStyle = "#3a2600";
+        g.lineWidth = 2;
+        g.beginPath();
+        g.moveTo(16, 0);
+        g.lineTo(-8, -11);
+        g.lineTo(-3, 0);
+        g.lineTo(-8, 11);
+        g.closePath();
+        g.fill();
+        g.stroke();
+        g.restore();
+        const dist = Math.round(Math.hypot(this.objective.x - this.player.x, this.objective.y - this.player.y) / TILE);
+        g.font = `${Math.max(11, Z * 5)}px ${this.font}`;
+        g.fillStyle = "#ffe9a8";
+        g.strokeStyle = "#1a1000";
+        g.lineWidth = 3;
+        const lx = ex - Math.cos(ang) * 30;
+        const ly = ey - Math.sin(ang) * 30;
+        g.strokeText(`${dist} m`, lx, ly);
+        g.fillText(`${dist} m`, lx, ly);
+      }
+    }
+
+    // Lluvia ligera en pantalla (oscurece y da textura).
+    if (this.flashUntil > this.time) {
+      g.globalAlpha = (this.flashUntil - this.time) / 260 * 0.6;
+      g.fillStyle = "#ffffff";
+      g.fillRect(0, 0, this.canvas.width, this.canvas.height);
+      g.globalAlpha = 1;
+    }
+
+    // Viñeta.
+    const W = this.canvas.width;
+    const H = this.canvas.height;
+    const vig = g.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.45, W / 2, H / 2, Math.max(W, H) * 0.75);
+    vig.addColorStop(0, "rgba(0,0,0,0)");
+    vig.addColorStop(1, "rgba(0,0,0,0.38)");
+    g.fillStyle = vig;
+    g.fillRect(0, 0, W, H);
+
+    // Barras de cine.
+    if (this.letterbox > 0.01) {
+      const bar = Math.round(H * 0.09 * this.letterbox);
+      g.fillStyle = "#000";
+      g.fillRect(0, 0, W, bar);
+      g.fillRect(0, H - bar, W, bar);
+    }
+
+    // Barrido de transición.
+    if (this.wipeState) {
+      const k = Math.min(1, this.wipeState.t / this.wipeState.ms);
+      const amount = this.wipeState.closing ? k : 1 - k;
+      const cell = 36;
+      g.fillStyle = "#05060a";
+      for (let y = 0; y < H + cell; y += cell) {
+        for (let x = 0; x < W + cell; x += cell) {
+          const d = (Math.abs(x - W / 2) / W + Math.abs(y - H / 2) / H) * 0.9;
+          const s = Math.max(0, Math.min(1, amount * 2.2 - d)) * cell * 0.75;
+          if (s <= 0) continue;
+          g.beginPath();
+          g.moveTo(x, y - s);
+          g.lineTo(x + s, y);
+          g.lineTo(x, y + s);
+          g.lineTo(x - s, y);
+          g.closePath();
+          g.fill();
+        }
+      }
+    }
+  }
+
+  private drawBubble(x: number, y: number, text: string, color: string) {
+    const g = this.g;
+    g.font = `14px ${this.font}`;
+    const max = 220;
+    const words = text.split(" ");
+    const lines: string[] = [];
+    let line = "";
+    for (const w of words) {
+      const next = line ? `${line} ${w}` : w;
+      if (g.measureText(next).width > max && line) { lines.push(line); line = w; }
+      else line = next;
+    }
+    if (line) lines.push(line);
+    const width = Math.min(max, Math.max(...lines.map((l) => g.measureText(l).width))) + 20;
+    const height = lines.length * 18 + 12;
+    const bx = x - width / 2;
+    const by = y - height - 10;
+    g.fillStyle = "rgba(14,12,20,0.92)";
+    g.strokeStyle = color;
+    g.lineWidth = 2;
+    g.beginPath();
+    g.roundRect(bx, by, width, height, 6);
+    g.fill();
+    g.stroke();
+    g.beginPath();
+    g.moveTo(x - 6, by + height);
+    g.lineTo(x, by + height + 8);
+    g.lineTo(x + 6, by + height);
+    g.closePath();
+    g.fillStyle = "rgba(14,12,20,0.92)";
+    g.fill();
+    g.fillStyle = "#f4ecd8";
+    g.textAlign = "left";
+    lines.forEach((l, i) => g.fillText(l, bx + 10, by + 15 + i * 18));
+    g.textAlign = "center";
+  }
+
+  private drawPrompt(x: number, y: number, label: string) {
+    const g = this.g;
+    g.font = `13px ${this.font}`;
+    const text = label;
+    const w = g.measureText(text).width;
+    const keyW = 22;
+    const total = w + keyW + 22;
+    const bx = x - total / 2;
+    const by = y - 14 + Math.sin(this.time / 300) * 2;
+    g.fillStyle = "rgba(10,10,16,0.9)";
+    g.strokeStyle = "#e9d9a6";
+    g.lineWidth = 2;
+    g.beginPath();
+    g.roundRect(bx, by, total, 28, 4);
+    g.fill();
+    g.stroke();
+    g.fillStyle = "#f2c14e";
+    g.fillRect(bx + 6, by + 5, keyW, 18);
+    g.fillStyle = "#1b1200";
+    g.fillText("E", bx + 6 + keyW / 2, by + 15);
+    g.fillStyle = "#f4ecd8";
+    g.textAlign = "left";
+    g.fillText(text, bx + keyW + 14, by + 15);
+    g.textAlign = "center";
+  }
+
+  // ------------------------------------------------------------ Minimapa
+
+  drawMinimap(c: HTMLCanvasElement, mini: HTMLCanvasElement, full: boolean, marks: { x: number; y: number; color: string }[]) {
+    const g = c.getContext("2d");
+    if (!g) return;
+    g.imageSmoothingEnabled = false;
+    const W = c.width;
+    const H = c.height;
+    g.clearRect(0, 0, W, H);
+    const tile = (x: number) => x / TILE;
+    if (full) {
+      const s = Math.min(W / this.map.w, H / this.map.h);
+      const ox = (W - this.map.w * s) / 2;
+      const oy = (H - this.map.h * s) / 2;
+      g.drawImage(mini, ox, oy, this.map.w * s, this.map.h * s);
+      const dot = (x: number, y: number, color: string, r: number) => {
+        g.fillStyle = color;
+        g.beginPath();
+        g.arc(ox + tile(x) * s, oy + tile(y) * s, r, 0, Math.PI * 2);
+        g.fill();
+      };
+      for (const m of marks) dot(m.x, m.y, m.color, 5);
+      dot(this.player.x, this.player.y, "#ffffff", 6);
+      dot(this.player.x, this.player.y, "#ff4a5a", 4);
+      return;
+    }
+    const s = 3;
+    const span = { w: W / s, h: H / s };
+    const cx = tile(this.player.x) - span.w / 2;
+    const cy = tile(this.player.y) - span.h / 2;
+    g.drawImage(mini, cx, cy, span.w, span.h, 0, 0, W, H);
+    const dot = (x: number, y: number, color: string, r: number) => {
+      const px = (tile(x) - cx) * s;
+      const py = (tile(y) - cy) * s;
+      if (px < 0 || py < 0 || px > W || py > H) return;
+      g.fillStyle = color;
+      g.fillRect(Math.round(px - r), Math.round(py - r), r * 2, r * 2);
+    };
+    for (const a of this.actors.values()) {
+      if (a.hidden || a.state === "dead") continue;
+      if (a.kind === "enemy") dot(a.x, a.y, a.elite ? "#ff5c8a" : "#b06cff", 2);
+      else dot(a.x, a.y, a.marker ? "#ffd54a" : "#e9e2cf", 2);
+    }
+    for (const m of marks) dot(m.x, m.y, m.color, 3);
+    dot(this.player.x, this.player.y, "#ffffff", 3);
+    dot(this.player.x, this.player.y, "#ff4a5a", 2);
+  }
+}
+
+export function dirTo(a: { x: number; y: number }, b: { x: number; y: number }): Dir {
+  const dx = b.x - a.x;
+  const dy = b.y - a.y;
+  return Math.abs(dx) > Math.abs(dy) ? (dx < 0 ? 1 : 3) : dy < 0 ? 0 : 2;
+}

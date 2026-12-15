@@ -28,7 +28,7 @@ export async function POST(request: Request) {
   const raw = await readBodyWithinLimit(request, 8_192);
   if (raw === null) return fail("La solicitud es demasiado grande.", 413);
 
-  let body: { zona?: unknown; reconocer?: unknown; recordar?: unknown; aplicar?: unknown };
+  let body: { zona?: unknown; reconocer?: unknown; recordar?: unknown; aplicar?: unknown; definir?: unknown };
   try {
     body = JSON.parse(raw) as typeof body;
   } catch {
@@ -38,7 +38,8 @@ export async function POST(request: Request) {
   const reconocer = idList(body.reconocer);
   const recordar = idList(body.recordar);
   const aplicar = idList(body.aplicar);
-  if (!reconocer || !recordar || !aplicar) return fail("La lista de cartas no es válida.", 400);
+  const definir = idList(body.definir);
+  if (!reconocer || !recordar || !aplicar || !definir) return fail("La lista de cartas no es válida.", 400);
 
-  return NextResponse.json(buildCards(body.zona, reconocer, recordar, aplicar), { headers: NO_STORE });
+  return NextResponse.json(buildCards(body.zona, reconocer, recordar, aplicar, definir), { headers: NO_STORE });
 }

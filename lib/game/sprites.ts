@@ -182,6 +182,8 @@ async function layersFor(catalog: LpcCatalog, config: AvatarConfig, anim: GameAn
       if (isOversizeWalk(layer)) {
         const file = `${base}${variant}.png`;
         const sheetAnim: GameAnim = anim === "idle" || anim === "walk" || anim === "run" ? anim : "walk";
+        // Tirado en el suelo, una pieza de pie quedaría flotando: mejor no dibujarla.
+        if (anim === "hurt") return;
         jobs.push(loadSheet(file, mapping).then((sheet) => (sheet ? { sheet, z: layer.z, order, size: LPC_FRAME * 2, sheetAnim, own: sheetAnim === anim } : null)));
         return;
       }
@@ -189,6 +191,8 @@ async function layersFor(catalog: LpcCatalog, config: AvatarConfig, anim: GameAn
       // La animación pedida si la tiene; si no, quieta en la pose de caminar o de reposo.
       const sheetAnim: GameAnim | null = hasBit(mask, anim) ? anim : hasBit(mask, "walk") ? "walk" : hasBit(mask, "idle") ? "idle" : null;
       if (!sheetAnim) return;
+      // Ojos, sombreros o accesorios sin pose de caída flotarían en el aire.
+      if (anim === "hurt" && sheetAnim !== anim) return;
       const file = item.v ? `${base}${sheetAnim}/${variant}.png` : `${base}${sheetAnim}.png`;
       jobs.push(loadSheet(file, mapping).then((sheet) => (sheet ? { sheet, z: layer.z, order, size: LPC_FRAME, sheetAnim, own: sheetAnim === anim } : null)));
     });

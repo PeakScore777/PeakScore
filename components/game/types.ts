@@ -1,4 +1,5 @@
-export type QuestionCard = { id: string; tipo: "reconocer" | "aplicar"; tema: string; pregunta: string; opciones: string[] };
+export type QuestionTipo = "reconocer" | "definir" | "aplicar";
+export type QuestionCard = { id: string; tipo: QuestionTipo; tema: string; pregunta: string; opciones: string[] };
 export type FlashCard = { id: string; tema: string; frente: string; reverso: string };
 
 export type AnswerResult = {
@@ -7,18 +8,15 @@ export type AnswerResult = {
   explicacion: string;
   conceptos: string[];
   tiempoAgotado: boolean;
+  /** PeakCoins que dio el servidor por este acierto (null: sin sesión o sin pago). */
+  monedas: number;
 };
-
-export type MapNode = { id: string; row: number; type: "combate" | "elite" | "cofre" | "explorador" | "fuente" | "chamana" | "guardian"; enemy: string | null };
-export type GameMap = { rows: MapNode[][] };
 
 export type RunStats = {
   aciertos: number;
   fallos: number;
   criticos: number;
-  /** Conceptos acertados al menos una vez en esta partida. */
   conceptos: string[];
-  /** Lo que se falló, con la respuesta correcta, para repasar al final. */
   repasar: { id: string; pregunta: string; respuesta: string }[];
 };
 
@@ -32,6 +30,22 @@ export type HudState = {
   /** Aciertos seguidos desde el último Destello (llega a 3 y se carga). */
   carga: number;
   destello: boolean;
-  enemigo: { id: string; nombre: string; hp: number; max: number; niebla: string } | null;
+  enemigo: { id: string; nombre: string; nivel: number; hp: number; max: number; niebla: string } | null;
   stats: RunStats;
 };
+
+/** Lo que muestra el HUD del mundo abierto. */
+export type WorldStats = {
+  level: number;
+  xp: number;
+  xpNext: number;
+  hp: number;
+  max: number;
+  oro: number;
+  pocion: number;
+  pluma: number;
+  monedas: number | null;
+  amuletos: string[];
+};
+
+export type Toast = { id: number; text: string; tone: "xp" | "oro" | "coin" | "quest" | "info" | "level" | "warn" };

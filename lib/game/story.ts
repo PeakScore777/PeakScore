@@ -12,7 +12,7 @@ import type { AttackAnim } from "@/lib/game/sprites";
 export type Line = { quien: SpeakerId; texto: string };
 export type SpeakerId = "sabio" | "tomas" | "chamana" | "jaguar" | "heroe" | EnemyId;
 
-export type EnemyId = "olvidadizo" | "calavera" | "lobo" | "lobo-alfa" | "jaguar";
+export type EnemyId = "olvidadizo" | "calavera" | "lobo" | "lobo-alfa" | "jaguar" | "rey-huesos";
 
 export type EnemyDef = {
   nombre: string;
@@ -99,6 +99,21 @@ export const ENEMIES: Record<EnemyId, EnemyDef> = {
     escala: 1.15,
     frase: "La manada entera olvidó su nombre. Tú serás el siguiente.",
   },
+  "rey-huesos": {
+    nombre: "Rey de los Huesos",
+    config: base({
+      body: { id: "body_skeleton" },
+      head: { id: "heads_skeleton" },
+      cape: { id: "cape_solid", colors: { color_1: "cloth.ulpc.maroon" } },
+      hat: { id: "hat_formal_crown" },
+      weapon: { id: "weapon_polearm_scythe" },
+    }),
+    hp: 120,
+    atk: 15,
+    niebla: "#5fd4ff",
+    escala: 1.25,
+    frase: "Esta cueva guarda todo lo que la aldea olvidó. Y no lo voy a devolver.",
+  },
   jaguar: {
     nombre: "Guerrero jaguar",
     config: null,
@@ -130,6 +145,7 @@ export const NAMES: Record<SpeakerId, string> = {
   lobo: ENEMIES.lobo.nombre,
   "lobo-alfa": ENEMIES["lobo-alfa"].nombre,
   jaguar: ENEMIES.jaguar.nombre,
+  "rey-huesos": ENEMIES["rey-huesos"].nombre,
 };
 
 const l = (quien: SpeakerId, texto: string): Line => ({ quien, texto });

@@ -6,69 +6,83 @@ import { sanitizeAvatarConfig } from "@/lib/avatar/lpc-catalog";
 import { loadCatalog } from "@/lib/avatar/lpc-renderer";
 import {
   AMULETS, DESTELLO_STREAK, HERO, MASTERED_BOX, TIMER_MS,
-  boxOf, buildMap, chestOffer, clampHp, createQueue, critWindow, enemyDamage, heroDamage,
-  masteredCount, newProgress, nextCard, planRun, requeue, review, rng, sanitizeProgress,
+  boxOf, clampHp, createQueue, critWindow, heroDamage, masteredCount, newProgress, nextCard, requeue, review, rng, sanitizeProgress, shuffle,
 } from "@/lib/game/logic.mjs";
-import { attackAnimFor, prepareActor, type ActorSprites, type AttackAnim, type GameAnim } from "@/lib/game/sprites";
+import { MAX_STACK, QUESTS, addXp, enemyStats, heroStats, newSave, planBatch, sanitizeSave, winRewards, xpForAnswer, xpToNext } from "@/lib/game/progression.mjs";
+import { prepareActor, attackAnimFor, type ActorSprites, type AttackAnim, type GameAnim } from "@/lib/game/sprites";
 import { SPRITE_SCALE, Stage } from "@/lib/game/stage";
-import { CAST, DIALOGUE, ENEMIES, ENEMY_POOL, SCENES, type EnemyId, type Line, type SpeakerId } from "@/lib/game/story";
+import { CAST, DIALOGUE, ENEMIES, SCENES, type EnemyId } from "@/lib/game/story";
 import { setSoundEnabled, sfx } from "@/lib/game/sfx";
+import { bakeGround, bakeMinimap, buildArt } from "@/lib/game/world/art";
+import { World, type Actor, type Interactable } from "@/lib/game/world/engine";
+import { interior, type InteriorId } from "@/lib/game/world/interiors";
+import { TILE, buildWorld, type Poi, type WorldMap, type Zone } from "@/lib/game/world/map";
+import { NPCS, SHOP, type NpcId } from "@/lib/game/world/npcs";
 import styles from "@/components/game/juego.module.css";
-import { ChestPanel, DialoguePanel, FlashcardPanel, Hud, MapPanel, QuestionPanel, SummaryPanel, TitlePanel } from "@/components/game/panels";
-import type { AnswerResult, FlashCard, GameMap, HudState, MapNode, QuestionCard, RunStats } from "@/components/game/types";
+import {
+  BattleHud, ChestPanel, DialoguePanel, FlashcardPanel, LevelUpPanel, LootPanel, MapOverlay, PauseMenu, QuestionPanel, ShardBook, ShopPanel,
+  Toasts, TouchControls, WorldHud, ZoneBanner, useKeys,
+  type Choice, type Loot, type QuestionView, type Speaker,
+} from "@/components/game/panels";
+import type { AnswerResult, FlashCard, HudState, QuestionCard, Toast, WorldStats } from "@/components/game/types";
 
 const ZONE = "selva";
 const STORAGE_KEY = "peakscore.juego.v1";
 const SETTINGS_KEY = "peakscore.juego.ajustes";
+const SAVE_KEY = "peakscore.juego.mundo.v1";
 const HERO_X = 150;
 const ENEMY_X = 610;
 const NPC_X = 600;
-/** Tras un acierto, la partida sigue sola en este tiempo (o antes, con un clic). */
 const AUTO_MS = 2600;
+const RESPAWN_MS = 150_000;
+const CHIA_COOLDOWN = 90_000;
 const HERO_ANIMS: GameAnim[] = ["combat_idle", "idle", "walk", "run", "hurt", "jump", "spellcast", "slash", "thrust", "shoot", "halfslash"];
-const ACTOR_ANIMS: GameAnim[] = ["combat_idle", "idle", "walk", "run", "hurt", "slash", "thrust", "spellcast"];
+const FOE_ANIMS: GameAnim[] = ["combat_idle", "idle", "walk", "run", "hurt", "slash", "thrust", "spellcast"];
+const NPC_ANIMS: GameAnim[] = ["idle", "walk"];
 
 type ZoneIndex = { id: string; nombre: string; temas: Record<string, string>; conceptos: { id: string; tema: string }[]; aplicar: { id: string; conceptos: string[] }[] };
+type Save = ReturnType<typeof newSave>;
 
 type Ui =
+  | { k: "none" }
   | { k: "cargando"; texto: string }
   | { k: "error"; texto: string }
-  | { k: "titulo" }
-  | { k: "dialogo"; line: Line; index: number; total: number }
-  | { k: "flashcards"; modo: "leccion" | "repaso"; cards: FlashCard[]; index: number; flipped: boolean; curado: number }
-  | { k: "mapa"; map: GameMap; row: number; path: string[] }
-  | { k: "pregunta"; card: QuestionCard; opciones: string[]; chosen: string | null; result: AnswerResult | null; netError: boolean; startedAt: number; critMs: number; calma: boolean; enemigo: string; aplicar: boolean; auto?: number; espera?: WaitKind }
-  | { k: "cofre"; offer: string[] }
-  | { k: "resumen"; victoria: boolean; stats: RunStats; dominados: number; total: number };
+  | { k: "dialogo"; text: string; speaker: Speaker; choices?: Choice[]; n: number }
+  | { k: "flashcards"; titulo: string; modo: "leccion" | "repaso"; cards: FlashCard[] }
+  | ({ k: "pregunta" } & QuestionView)
+  | { k: "cofre"; titulo: string; offer: Loot[] }
+  | { k: "tienda" }
+  | { k: "botin"; titulo: string; nombre: string; rareza: string; texto: string }
+  | { k: "nivel"; level: number; maxHp: number }
+  | { k: "libro" };
+
+type WaitKind = "dialogo" | "eleccion" | "flashcards" | "pick" | "continue" | "retry" | "cofre" | "tienda" | "ok";
+type QuestionUi = Extract<Ui, { k: "pregunta" }>;
+
+type Foe = { id: EnemyId; nombre: string; nivel: number; hp: number; atk: number; niebla: string; escala: number; kind: "normal" | "elite" | "jefe"; frase: string };
+type Deck = { draw: () => QuestionCard | null; retry: (card: QuestionCard) => void; applies: QuestionCard[] };
 
 class Cancelled extends Error {}
 
-/**
- * Qué está esperando la partida. Un clic solo cuenta si coincide: así un clic
- * tardío o doble nunca contesta la pantalla siguiente por error.
- */
-type WaitKind = "dialogo" | "flashcards" | "mapa" | "pick" | "continue" | "retry" | "cofre";
+const TIPS = [
+  "Que la próxima pregunta difícil te encuentre descansado.",
+  "Deseo… que en la prueba lea toda la pregunta antes de responder.",
+  "Deseo… acordarme de que la mitocondria saca energía de la glucosa.",
+  "Deseo… que los genes recesivos solo se noten de a dos.",
+  "Deseo… no confundir fotosíntesis con respiración nunca más.",
+];
 
-function readProgress() {
+function readJson<T>(key: string): T | null {
   try {
-    const raw = window.localStorage.getItem(STORAGE_KEY);
-    return sanitizeProgress(raw ? JSON.parse(raw) : null);
+    const raw = window.localStorage.getItem(key);
+    return raw ? (JSON.parse(raw) as T) : null;
   } catch {
-    return newProgress();
+    return null;
   }
 }
 
-function saveProgress(progress: ReturnType<typeof newProgress>) {
-  try { window.localStorage.setItem(STORAGE_KEY, JSON.stringify(progress)); } catch { /* sin almacenamiento: se juega igual */ }
-}
-
-function readSettings() {
-  try {
-    const raw = JSON.parse(window.localStorage.getItem(SETTINGS_KEY) ?? "{}") as { sonido?: unknown; calma?: unknown };
-    return { sonido: raw.sonido === true, calma: raw.calma === true };
-  } catch {
-    return { sonido: false, calma: false };
-  }
+function writeJson(key: string, value: unknown) {
+  try { window.localStorage.setItem(key, JSON.stringify(value)); } catch { /* sin almacenamiento: se juega igual */ }
 }
 
 async function postJson<T>(url: string, body: unknown): Promise<T> {
@@ -78,53 +92,103 @@ async function postJson<T>(url: string, body: unknown): Promise<T> {
   return data;
 }
 
-function shuffled<T>(items: T[]) {
-  const copy = [...items];
-  for (let i = copy.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
-    [copy[i], copy[j]] = [copy[j], copy[i]];
+const wait = (ms: number) => new Promise((r) => window.setTimeout(r, ms));
+const clockText = (m: number) => `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(Math.floor(m % 60)).padStart(2, "0")}`;
+
+/** Fondo de la escena de combate según dónde te atacaron. */
+function battleScene(zone: string | null): string | HTMLCanvasElement {
+  switch (zone) {
+    case "ruinas": return SCENES.combate;
+    case "bosque": return SCENES.elite;
+    case "templo": return SCENES.guardian;
+    case "cueva": return interior("cueva");
+    case "laguna": return SCENES.laguna;
+    default: return SCENES.camino;
   }
-  return copy;
+}
+
+function speakerOf(id: string): Speaker {
+  if (id === "heroe") return { id, nombre: "Tú", titulo: "Aprendiz de El Dorado", color: "#f2c14e" };
+  if (id in NPCS) {
+    const n = NPCS[id as NpcId];
+    return { id, nombre: n.nombre, titulo: n.titulo, color: n.color };
+  }
+  if (id in ENEMIES) {
+    const e = ENEMIES[id as EnemyId];
+    return { id, nombre: e.nombre, titulo: "Criatura del Olvido", color: e.niebla };
+  }
+  return { id, nombre: id, titulo: "", color: "#e9d9a6" };
 }
 
 export default function JuegoApp() {
-  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const worldCanvasRef = useRef<HTMLCanvasElement>(null);
+  const stageCanvasRef = useRef<HTMLCanvasElement>(null);
   const wrapRef = useRef<HTMLDivElement>(null);
   const panelRef = useRef<HTMLElement>(null);
+  const minimapRef = useRef<HTMLCanvasElement>(null);
+  const fullMapRef = useRef<HTMLCanvasElement>(null);
   const dockRef = useRef<"bottom" | "center">("center");
 
-  /** El canvas toma el tamaño de la pantalla y el suelo queda encima del panel. */
-  const syncLayout = useCallback((instant = false) => {
-    const stage = stageRef.current;
-    const wrap = wrapRef.current;
-    if (!stage || !wrap) return;
-    const box = wrap.getBoundingClientRect();
-    stage.resize(box.width, box.height);
-    const panel = panelRef.current;
-    const reserve = dockRef.current === "bottom" && panel ? box.bottom - panel.getBoundingClientRect().top : 0;
-    stage.setBottomReserve(reserve, box.height, instant);
-  }, []);
+  const worldRef = useRef<World | null>(null);
   const stageRef = useRef<Stage | null>(null);
+  const mapRef = useRef<WorldMap | null>(null);
+  const miniRef = useRef<HTMLCanvasElement | null>(null);
   const catalogRef = useRef<LpcCatalog | null>(null);
   const shopRef = useRef<{ characters: { id: string; preview: unknown }[]; starter: unknown } | null>(null);
   const indexRef = useRef<ZoneIndex | null>(null);
   const heroConfigRef = useRef<AvatarConfig | null>(null);
   const spritesRef = useRef(new Map<string, Promise<ActorSprites | null>>());
   const progressRef = useRef(newProgress());
+  const saveRef = useRef<Save | null>(null);
   const waiterRef = useRef<{ kind: WaitKind; resolve: (value: unknown) => void; reject: (reason: unknown) => void } | null>(null);
   const flowRef = useRef(0);
+  const busyRef = useRef(false);
+  const modoRef = useRef<"mundo" | "escena">("mundo");
   const timerRef = useRef<{ handle: number; deadline: number; remaining: number | null } | null>(null);
-
-  const [ui, setUi] = useState<Ui>({ k: "cargando", texto: "Preparando la selva…" });
-  const [hud, setHud] = useState<HudState | null>(null);
-  const [settings, setSettings] = useState({ sonido: false, calma: false });
-  const [fade, setFade] = useState(false);
-  const [paused, setPaused] = useState(false);
   const runRef = useRef<HudState | null>(null);
+  const descartadasRef = useRef<string[]>([]);
+  const loggedRef = useRef(false);
+  const coinsRef = useRef<number | null>(null);
+  const chiaRef = useRef(0);
+  const toastId = useRef(0);
+  const overlayRef = useRef({ menu: false, map: false });
+  const warnedCoinsRef = useRef(false);
 
-  // ------------------------------------------------------------ Esperar al jugador
+  const [ui, setUi] = useState<Ui>({ k: "cargando", texto: "Despertando la selva…" });
+  const [modo, setModo] = useState<"mundo" | "escena">("mundo");
+  const [hud, setHud] = useState<HudState | null>(null);
+  const [stats, setStats] = useState<WorldStats | null>(null);
+  const [quest, setQuest] = useState<{ titulo: string; detalle: string } | null>(null);
+  const [clock, setClock] = useState({ text: "08:00", night: false, zone: "" });
+  const [banner, setBanner] = useState<{ nombre: string; nivel: string; key: number } | null>(null);
+  const [toasts, setToasts] = useState<Toast[]>([]);
+  const [menu, setMenu] = useState(false);
+  const [mapOpen, setMapOpen] = useState(false);
+  const [settings, setSettings] = useState({ sonido: false, calma: false });
+  const [fade, setFade] = useState(true);
+  const [paused, setPaused] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const settingsRef = useRef(settings);
+  useEffect(() => { settingsRef.current = settings; }, [settings]);
 
-  /** Muestra una pantalla y espera a que el jugador la resuelva. */
+  // ------------------------------------------------------------ Diseño
+
+  const syncLayout = useCallback((instant = false) => {
+    const wrap = wrapRef.current;
+    if (!wrap) return;
+    const box = wrap.getBoundingClientRect();
+    worldRef.current?.resize(box.width, box.height);
+    const stage = stageRef.current;
+    if (stage) {
+      stage.resize(box.width, box.height);
+      const panel = panelRef.current;
+      const reserve = dockRef.current === "bottom" && panel && panel.offsetHeight > 0 ? box.bottom - panel.getBoundingClientRect().top : 0;
+      stage.setBottomReserve(reserve, box.height, instant);
+    }
+  }, []);
+
+  // ------------------------------------------------------------ Esperas
+
   const ask = useCallback(<T,>(next: Ui, flow: number, kind: WaitKind): Promise<T> => {
     if (flow !== flowRef.current) return Promise.reject(new Cancelled());
     setUi(next);
@@ -133,12 +197,10 @@ export default function JuegoApp() {
     });
   }, []);
 
-  /** Como ask, pero avanza solo tras `ms` si el jugador no hace clic antes. */
   const askAuto = useCallback(<T,>(next: Ui, flow: number, kind: WaitKind, ms: number, value: T): Promise<T> => {
     const pending = ask<T>(next, flow, kind);
     const mine = waiterRef.current;
     window.setTimeout(() => {
-      // Solo si sigue siendo la misma pantalla: nunca salta la siguiente.
       if (waiterRef.current === mine && mine) {
         waiterRef.current = null;
         mine.resolve(value);
@@ -162,28 +224,138 @@ export default function JuegoApp() {
     if (timerRef.current) { window.clearTimeout(timerRef.current.handle); timerRef.current = null; }
   }, []);
 
-  const guard = useCallback((flow: number) => {
+  const guard = (flow: number) => {
     if (flow !== flowRef.current) throw new Cancelled();
+  };
+
+  // ------------------------------------------------------------ Avisos y estado
+
+  const toast = useCallback((text: string, tone: Toast["tone"] = "info") => {
+    const id = ++toastId.current;
+    setToasts((t) => [...t.slice(-4), { id, text, tone }]);
+    window.setTimeout(() => setToasts((t) => t.filter((x) => x.id !== id)), 3200);
   }, []);
 
-  const pushHud = useCallback((patch: Partial<HudState>) => {
-    if (!runRef.current) return;
-    runRef.current = { ...runRef.current, ...patch };
-    setHud(runRef.current);
+  const refreshStats = useCallback(() => {
+    const s = saveRef.current;
+    if (!s) return;
+    const { maxHp } = heroStats(s.level);
+    setStats({ level: s.level, xp: s.xp, xpNext: xpToNext(s.level), hp: s.hp, max: maxHp, oro: s.oro, pocion: s.pocion, pluma: s.pluma, monedas: coinsRef.current, amuletos: [...s.amuletos] });
+  }, []);
+
+  const persist = useCallback(() => {
+    const s = saveRef.current;
+    const w = worldRef.current;
+    if (!s) return;
+    if (w && modoRef.current === "mundo" && !busyRef.current) {
+      s.x = Math.round(w.player.x);
+      s.y = Math.round(w.player.y);
+    }
+    if (w) s.clock = Math.round(w.clock);
+    writeJson(SAVE_KEY, s);
+  }, []);
+
+  // ------------------------------------------------------------ Personajes
+
+  function configFor(id: string): AvatarConfig | null {
+    const catalog = catalogRef.current;
+    if (!catalog) return null;
+    if (id === "heroe") return heroConfigRef.current;
+    const fromShop = (shopId?: string) => (shopId ? shopRef.current?.characters.find((c) => c.id === shopId)?.preview ?? null : null);
+    if (id in NPCS) {
+      const n = NPCS[id as NpcId];
+      return sanitizeAvatarConfig(catalog, n.config ?? fromShop(n.shopId));
+    }
+    if (id in ENEMIES) {
+      const e = ENEMIES[id as EnemyId];
+      return sanitizeAvatarConfig(catalog, e.config ?? fromShop(e.shopId));
+    }
+    if (id in CAST) {
+      const m = CAST[id as keyof typeof CAST];
+      return sanitizeAvatarConfig(catalog, m.config ?? fromShop(m.shopId));
+    }
+    return null;
+  }
+
+  function spritesFor(id: string): Promise<ActorSprites | null> {
+    let pending = spritesRef.current.get(id);
+    if (!pending) {
+      const catalog = catalogRef.current;
+      const config = configFor(id);
+      const anims = id === "heroe" ? HERO_ANIMS : id in ENEMIES ? FOE_ANIMS : NPC_ANIMS;
+      pending = catalog && config ? prepareActor(catalog, config, anims).catch(() => null) : Promise.resolve(null);
+      spritesRef.current.set(id, pending);
+    }
+    return pending;
+  }
+
+  function attackOf(id: string): AttackAnim {
+    const catalog = catalogRef.current;
+    const config = configFor(id);
+    const forced = id in ENEMIES ? ENEMIES[id as EnemyId].ataque : undefined;
+    if (forced) return forced;
+    return catalog && config ? attackAnimFor(catalog, config) : "spellcast";
+  }
+
+  // ------------------------------------------------------------ Misiones
+
+  function questInfo(s: Save): { titulo: string; detalle: string; target: { x: number; y: number } | null; npc: NpcId | null } {
+    const map = mapRef.current!;
+    const poi = (id: string) => map.pois.find((p) => p.id === id) ?? null;
+    const spawn = (id: string) => map.spawns.find((z) => z.id === id) ?? null;
+    const actor = (id: NpcId) => worldRef.current?.actors.get(id) ?? null;
+    const at = (o: { x: number; y: number } | null) => (o ? { x: o.x, y: o.y } : null);
+    switch (QUESTS[s.quest]) {
+      case "hablar-sabio": return { titulo: "Habla con el Sabio", detalle: "Está junto a la fogata de la aldea.", target: at(actor("sabio")), npc: "sabio" };
+      case "olvidadizos": return { titulo: "Libera a los Olvidadizos", detalle: `En la Pradera del Colibrí · ${s.counter}/3`, target: at(spawn("pradera")), npc: null };
+      case "visitar-iraca": return { titulo: "Visita a Iraca", detalle: "Vive en la orilla sur de la laguna.", target: at(actor("iraca")), npc: "iraca" };
+      case "buscar-tomas": return { titulo: "Busca a Tomás", detalle: "Acampa en las Ruinas del Sol, al oeste.", target: at(actor("tomas")), npc: "tomas" };
+      case "calaveras": return { titulo: "Calaveras en las ruinas", detalle: `Libera 2 calaveras · ${s.counter}/2`, target: at(spawn("ruinas")), npc: null };
+      case "cueva": return { titulo: "La Cueva de los Huesos", detalle: "Cruza el río y el bosque. Nivel recomendado: 3.", target: at(poi("cueva")), npc: null };
+      case "templo": return { titulo: "El Templo del Jaguar", detalle: s.level < 4 ? `Llega a nivel 4 (vas en ${s.level}).` : "Al norte del bosque. El guardián te espera.", target: at(poi("templo")), npc: null };
+      default: {
+        const index = indexRef.current;
+        const gold = index ? masteredCount(progressRef.current, index.conceptos.map((c) => c.id)) : 0;
+        return { titulo: "Domina la selva", detalle: `Esquirlas doradas: ${gold}/${index?.conceptos.length ?? 50}`, target: null, npc: null };
+      }
+    }
+  }
+
+  const refreshObjective = useCallback(() => {
+    const s = saveRef.current;
+    const w = worldRef.current;
+    if (!s || !w || !mapRef.current) return;
+    const q = questInfo(s);
+    setQuest({ titulo: q.titulo, detalle: q.detalle });
+    w.setObjective(q.target ? { ...q.target, label: q.titulo } : null);
+    for (const a of w.actors.values()) if (a.kind === "npc") a.marker = null;
+    if (q.npc) w.setMarker(q.npc, "!");
+    if (s.level >= 2 && s.side.yuma === undefined && s.quest >= 2) w.setMarker("yuma", "!");
+    if (s.side.yuma !== undefined && s.side.yuma >= 5 && s.side.yuma < 99) w.setMarker("yuma", "!");
+    if (Date.now() > chiaRef.current && s.quest >= 1) {
+      const chia = w.actors.get("chia");
+      if (chia && !chia.marker) chia.marker = "?";
+    }
+    // questInfo solo usa refs.
+     
   }, []);
 
   // ------------------------------------------------------------ Carga
 
   useEffect(() => {
     let cancelled = false;
-    progressRef.current = readProgress();
+    progressRef.current = sanitizeProgress(readJson(STORAGE_KEY));
+
+    const raf = () => new Promise((r) => requestAnimationFrame(() => r(null)));
 
     (async () => {
       try {
         await Promise.resolve();
-        const stored = readSettings();
-        setSettings(stored);
-        setSoundEnabled(stored.sonido);
+        const stored = readJson<{ sonido?: unknown; calma?: unknown }>(SETTINGS_KEY) ?? {};
+        const initial = { sonido: stored.sonido === true, calma: stored.calma === true };
+        setSettings(initial);
+        setSoundEnabled(initial.sonido);
+
         const [catalog, shop, index] = await Promise.all([
           loadCatalog(),
           fetch("/avatar-assets/lpc/shop.json", { cache: "force-cache" }).then((r) => (r.ok ? r.json() : Promise.reject(new Error("tienda")))),
@@ -198,6 +370,7 @@ export default function JuegoApp() {
           const res = await fetch("/api/profile/avatar", { cache: "no-store" });
           if (res.ok) {
             const body = (await res.json()) as { config?: unknown };
+            loggedRef.current = true;
             const mine = body.config ? sanitizeAvatarConfig(catalog, body.config) : null;
             if (mine) hero = mine;
           }
@@ -205,21 +378,82 @@ export default function JuegoApp() {
         if (cancelled || !hero) return;
         heroConfigRef.current = hero;
 
-        if (!canvasRef.current) return;
+        setUi({ k: "cargando", texto: "Pintando la selva…" });
+        await raf();
+        await raf();
+        const map = buildWorld();
+        const { canvas: ground, foam } = bakeGround(map);
+        const art = buildArt();
+        miniRef.current = bakeMinimap(map);
+        mapRef.current = map;
+        if (cancelled) return;
+
+        const save = sanitizeSave(readJson(SAVE_KEY), map.start, { w: map.w * TILE, h: map.h * TILE });
+        saveRef.current = save;
+
+        const worldCanvas = worldCanvasRef.current;
+        const stageCanvas = stageCanvasRef.current;
+        if (!worldCanvas || !stageCanvas) return;
         const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-        const stage = new Stage(canvasRef.current, { reducedMotion: reduced });
+        const world = new World(worldCanvas, map, art, ground, foam, reduced);
+        worldRef.current = world;
+        world.clock = save.clock;
+        world.placePlayer(save.x, save.y);
+        world.setOpened(save.chests);
+        world.onFootstep = () => sfx("paso");
+
+        const stage = new Stage(stageCanvas, { reducedMotion: reduced });
         stageRef.current = stage;
         syncLayout(true);
-        stage.start();
-        await stage.setBackground(SCENES.camino, 0.25);
-        const [heroSprites, sage] = await Promise.all([spritesFor("heroe"), spritesFor("sabio")]);
+
+        // Gente de la selva.
+        for (const n of map.npcs) {
+          const def = NPCS[n.id as NpcId];
+          if (!def) continue;
+          const home = n.home ? map.pois.find((p) => p.id === n.home) : null;
+          world.addNpc(n.id, n.x, n.y, { nombre: def.nombre, color: def.color, wander: n.wander, night: n.night, door: home ? { x: home.x, y: home.y - 4 } : undefined, ambient: def.ambiente });
+          void spritesFor(n.id).then((s) => world.setSprites(n.id, s));
+        }
+        // Criaturas.
+        const now = Date.now();
+        for (const z of map.spawns) {
+          for (let i = 0; i < z.count; i++) {
+            const id = `${z.id}-${i}`;
+            const species = z.species[(i * 7 + z.id.length) % z.species.length];
+            const level = z.levels[0] + ((i * 5 + 3) % (z.levels[1] - z.levels[0] + 1));
+            world.addEnemy(id, z, species, level, ENEMIES[species].niebla);
+            const dead = save.defeated[id];
+            if (dead && dead > now) world.defeat(id, dead);
+            void spritesFor(species).then((s) => world.setSprites(id, s));
+          }
+        }
+        const heroSprites = await spritesFor("heroe");
         if (cancelled) return;
-        if (heroSprites) stage.setActor("heroe", heroSprites, { x: HERO_X, dir: 3, rest: "idle" });
-        if (sage) stage.setActor("npc", sage, { x: NPC_X, dir: 1, rest: "idle" });
-        setUi({ k: "titulo" });
-        // Calienta el resto del reparto en segundo plano.
-        (["tomas", "chamana", ...ENEMY_POOL.normal, ENEMY_POOL.elite, ENEMY_POOL.guardian] as string[]).forEach((id) => { void spritesFor(id); });
-      } catch {
+        world.setPlayerSprites(heroSprites);
+
+        world.events = {
+          interact: (t) => runFlow((flow) => interact(flow, t)),
+          encounter: (enemy) => runFlow((flow) => battleWild(flow, enemy)),
+          zone: (z) => onZone(z),
+        };
+
+        world.start();
+        // Solo en desarrollo: para las pruebas automáticas.
+        if (process.env.NODE_ENV !== "production") (window as unknown as { __juego?: unknown }).__juego = { world, save: saveRef, map };
+        refreshStats();
+        refreshObjective();
+        setUi({ k: "none" });
+        setFade(false);
+
+        // Primera vez: el título cae sobre el mundo y el Sabio se acerca.
+        if (save.quest === 0 && !save.flags.intro) {
+          void runFlow((flow) => intro(flow));
+        } else {
+          world.setPaused(false);
+          toast(`Bienvenido de vuelta · ${clockText(save.clock)}`, "info");
+        }
+      } catch (error) {
+        console.error(error);
         if (!cancelled) setUi({ k: "error", texto: "No se pudo cargar el juego. Revisa tu conexión y recarga la página." });
       }
     })();
@@ -229,86 +463,239 @@ export default function JuegoApp() {
     const observer = new ResizeObserver(() => syncLayout());
     if (wrapRef.current) observer.observe(wrapRef.current);
     if (panelRef.current) observer.observe(panelRef.current);
+    const saver = window.setInterval(() => persist(), 6000);
+    const onUnload = () => persist();
+    window.addEventListener("pagehide", onUnload);
     return () => {
       cancelled = true;
+      persist();
       observer.disconnect();
+      window.clearInterval(saver);
+      window.removeEventListener("pagehide", onUnload);
       document.removeEventListener("visibilitychange", onVisibility);
       cancelFlow();
+      worldRef.current?.destroy();
+      worldRef.current = null;
       stageRef.current?.destroy();
       stageRef.current = null;
     };
-    // spritesFor solo usa refs.
+    // Las funciones del juego solo usan refs.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [cancelFlow]);
+  }, [cancelFlow, syncLayout, persist, refreshStats, refreshObjective, toast]);
 
-  /** Config de cualquier personaje del juego. */
-  function configFor(id: string): AvatarConfig | null {
-    const catalog = catalogRef.current;
-    if (!catalog) return null;
-    if (id === "heroe") return heroConfigRef.current;
-    const fromShop = (shopId?: string) => (shopId ? shopRef.current?.characters.find((c) => c.id === shopId)?.preview ?? null : null);
-    if (id in CAST) {
-      const member = CAST[id as keyof typeof CAST];
-      return sanitizeAvatarConfig(catalog, member.config ?? fromShop(member.shopId));
+  // Reloj, zona y minimapa: se leen del motor varias veces por segundo.
+  useEffect(() => {
+    const id = window.setInterval(() => {
+      const w = worldRef.current;
+      const mini = miniRef.current;
+      if (!w || !mini) return;
+      const map = mapRef.current!;
+      const zone = map.zones.find((z) => z.id === w.currentZone());
+      setClock((c) => {
+        const text = clockText(w.clock);
+        const night = w.isNight();
+        const name = zone?.nombre ?? "";
+        return c.text === text && c.night === night && c.zone === name ? c : { text, night, zone: name };
+      });
+      const s = saveRef.current;
+      const q = s ? questInfo(s) : null;
+      if (q?.target) w.setObjective({ ...q.target, label: q.titulo });
+      const marks = q?.target ? [{ x: q.target.x, y: q.target.y, color: "#ffd54a" }] : [];
+      if (minimapRef.current && modoRef.current === "mundo") w.drawMinimap(minimapRef.current, mini, false, marks);
+      if (fullMapRef.current && overlayRef.current.map) {
+        const extra = map.pois.filter((p) => p.kind === "fogata").map((p) => ({ x: p.x, y: p.y, color: "#ff9a3a" }));
+        w.drawMinimap(fullMapRef.current, mini, true, [...marks, ...extra]);
+      }
+    }, 160);
+    return () => window.clearInterval(id);
+    // questInfo solo usa refs.
+     
+  }, []);
+
+  // El panel de abajo empuja el suelo de la escena.
+  const dock: "bottom" | "center" = ui.k === "dialogo" || ui.k === "pregunta" || ui.k === "flashcards" || ui.k === "cofre" || ui.k === "tienda" ? "bottom" : "center";
+  useEffect(() => {
+    dockRef.current = dock;
+    syncLayout();
+  }, [dock, ui, syncLayout]);
+
+  // ------------------------------------------------------------ Teclado del mundo
+
+  useEffect(() => {
+    const down = (e: KeyboardEvent) => {
+      const w = worldRef.current;
+      if (!w || e.altKey || e.ctrlKey || e.metaKey) return;
+      const target = e.target as HTMLElement | null;
+      if (target && (target.tagName === "INPUT" || target.tagName === "TEXTAREA")) return;
+      if (busyRef.current || modoRef.current !== "mundo" || overlayRef.current.menu || overlayRef.current.map) return;
+      const k = e.key.toLowerCase();
+      if (k === "escape") { openMenu(true); return; }
+      if (k === "m") { openMap(true); return; }
+      if (k === "q") { drinkWorld(); return; }
+      if (["arrowup", "arrowdown", "arrowleft", "arrowright", " "].includes(k)) e.preventDefault();
+      if (!e.repeat) w.keyDown(e.key);
+    };
+    const up = (e: KeyboardEvent) => worldRef.current?.keyUp(e.key);
+    const blur = () => { for (const k of ["w", "a", "s", "d", "arrowup", "arrowdown", "arrowleft", "arrowright", "shift"]) worldRef.current?.keyUp(k); };
+    window.addEventListener("keydown", down);
+    window.addEventListener("keyup", up);
+    window.addEventListener("blur", blur);
+    return () => {
+      window.removeEventListener("keydown", down);
+      window.removeEventListener("keyup", up);
+      window.removeEventListener("blur", blur);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  function openMenu(open: boolean) {
+    overlayRef.current.menu = open;
+    setMenu(open);
+    worldRef.current?.setPaused(open || busyRef.current);
+  }
+
+  function openMap(open: boolean) {
+    overlayRef.current.map = open;
+    setMapOpen(open);
+    worldRef.current?.setPaused(open || busyRef.current);
+  }
+
+  // ------------------------------------------------------------ Flujos
+
+  /** Corre una secuencia (diálogo, combate, casa). El mundo se pausa mientras tanto. */
+  async function runFlow(fn: (flow: number) => Promise<void>) {
+    if (busyRef.current) return;
+    busyRef.current = true;
+    setBusy(true);
+    const w = worldRef.current;
+    w?.setPaused(true);
+    const flow = flowRef.current;
+    try {
+      await fn(flow);
+    } catch (error) {
+      if (!(error instanceof Cancelled)) {
+        console.error(error);
+        toast("Algo falló. Volviste al mundo.", "warn");
+        if (modoRef.current === "escena") await exitScene().catch(() => undefined);
+      }
+    } finally {
+      if (flow === flowRef.current) {
+        busyRef.current = false;
+        setBusy(false);
+        setUi({ k: "none" });
+        w?.cinematic(false);
+        w?.setPaused(overlayRef.current.menu || overlayRef.current.map);
+        refreshStats();
+        refreshObjective();
+        persist();
+      }
     }
-    const enemy = ENEMIES[id as EnemyId];
-    if (enemy) return sanitizeAvatarConfig(catalog, enemy.config ?? fromShop(enemy.shopId));
-    return null;
   }
 
-  function spritesFor(id: string): Promise<ActorSprites | null> {
-    let pending = spritesRef.current.get(id);
-    if (!pending) {
-      const catalog = catalogRef.current;
-      const config = configFor(id);
-      pending = catalog && config
-        ? prepareActor(catalog, config, id === "heroe" ? HERO_ANIMS : ACTOR_ANIMS).catch(() => null)
-        : Promise.resolve(null);
-      spritesRef.current.set(id, pending);
+  /** Muestra una línea de diálogo y espera. */
+  async function say(flow: number, who: string, text: string) {
+    await ask({ k: "dialogo", text, speaker: speakerOf(who), n: Math.random() }, flow, "dialogo");
+    sfx("click");
+  }
+
+  async function sayAll(flow: number, who: string, lines: string[]) {
+    for (const l of lines) await say(flow, who, l);
+  }
+
+  async function choose(flow: number, who: string, text: string, choices: Choice[]): Promise<string> {
+    const pick = await ask<string>({ k: "dialogo", text, speaker: speakerOf(who), choices, n: Math.random() }, flow, "eleccion");
+    sfx("click");
+    return pick;
+  }
+
+  async function okPanel(flow: number, next: Ui) {
+    await ask(next, flow, "ok");
+    sfx("click");
+  }
+
+  // ------------------------------------------------------------ Experiencia y botín
+
+  async function gainXp(flow: number | null, amount: number) {
+    const s = saveRef.current!;
+    const r = addXp(s, amount);
+    s.level = r.level;
+    s.xp = r.xp;
+    if (r.gained > 0) {
+      const { maxHp } = heroStats(s.level);
+      s.hp = maxHp;
+      sfx("victoria");
+      toast(`¡Nivel ${s.level}!`, "level");
+      if (flow !== null) await okPanel(flow, { k: "nivel", level: s.level, maxHp });
     }
-    return pending;
+    refreshStats();
   }
 
-  function attackOf(id: string): AttackAnim {
-    const catalog = catalogRef.current;
-    const config = configFor(id);
-    const forced = id in ENEMIES ? ENEMIES[id as EnemyId].ataque : undefined;
-    if (forced) return forced;
-    return catalog && config ? attackAnimFor(catalog, config) : "spellcast";
+  function addOro(n: number) {
+    const s = saveRef.current!;
+    s.oro = Math.max(0, s.oro + n);
+    refreshStats();
   }
 
-  // ------------------------------------------------------------ Ajustes
+  function noteCoins(monedas: number, saldo?: number) {
+    if (monedas > 0) {
+      const s = saveRef.current!;
+      s.totals.monedas += monedas;
+      if (saldo !== undefined) coinsRef.current = saldo;
+      toast(`+${monedas} PeakCoins`, "coin");
+      refreshStats();
+    } else if (!loggedRef.current && !warnedCoinsRef.current) {
+      warnedCoinsRef.current = true;
+      toast("Inicia sesión para ganar PeakCoins por tus aciertos", "info");
+    }
+  }
 
-  const toggleSound = () => {
-    setSettings((s) => {
-      const next = { ...s, sonido: !s.sonido };
-      setSoundEnabled(next.sonido);
-      if (next.sonido) sfx("click");
-      try { window.localStorage.setItem(SETTINGS_KEY, JSON.stringify(next)); } catch { /* nada */ }
-      return next;
-    });
-  };
-  const toggleCalm = () => {
-    setSettings((s) => {
-      const next = { ...s, calma: !s.calma };
-      try { window.localStorage.setItem(SETTINGS_KEY, JSON.stringify(next)); } catch { /* nada */ }
-      return next;
-    });
-  };
-  const settingsRef = useRef(settings);
-  useEffect(() => { settingsRef.current = settings; }, [settings]);
+  // ------------------------------------------------------------ Escenas (vista de lado)
 
-  // ------------------------------------------------------------ Escenas
-
-  async function transition(flow: number, scene: string, dim = 0.18) {
-    setFade(true);
-    await new Promise((r) => window.setTimeout(r, 260));
+  async function enterScene(flow: number, bg: string | HTMLCanvasElement, dim = 0.12) {
+    const w = worldRef.current!;
+    const stage = stageRef.current!;
+    await w.wipe(true, 520);
     guard(flow);
-    const stage = stageRef.current;
-    stage?.clearActors();
-    await stage?.setBackground(scene, dim);
+    setFade(true);
+    w.stop();
+    modoRef.current = "escena";
+    setModo("escena");
+    stage.clearActors();
+    await stage.setBackground(bg, dim);
+    syncLayout(true);
+    stage.start();
+    await wait(80);
     guard(flow);
     setFade(false);
+  }
+
+  async function changeRoom(flow: number, bg: string | HTMLCanvasElement, dim = 0.12) {
+    const stage = stageRef.current!;
+    setFade(true);
+    await wait(280);
+    guard(flow);
+    stage.clearActors();
+    await stage.setBackground(bg, dim);
+    guard(flow);
+    setFade(false);
+  }
+
+  async function exitScene() {
+    const w = worldRef.current!;
+    const stage = stageRef.current!;
+    setFade(true);
+    await wait(260);
+    stage.stop();
+    stage.clearActors();
+    setHud(null);
+    runRef.current = null;
+    modoRef.current = "mundo";
+    setModo("mundo");
+    syncLayout(true);
+    w.start();
+    w.grace(4000);
+    setFade(false);
+    await w.wipe(false, 520);
   }
 
   async function placeHero(flow: number, walkIn: boolean, rest: GameAnim = "combat_idle") {
@@ -318,13 +705,7 @@ export default function JuegoApp() {
     if (!stage || !sprites) return;
     stage.setActor("heroe", sprites, { x: walkIn ? -200 : HERO_X, dir: 3, rest });
     if (walkIn) await stage.moveTo("heroe", HERO_X, 900, "walk");
-  }
-
-  async function talk(flow: number, lines: Line[]) {
-    for (let i = 0; i < lines.length; i++) {
-      await ask({ k: "dialogo", line: lines[i], index: i, total: lines.length }, flow, "dialogo");
-      sfx("click");
-    }
+    guard(flow);
   }
 
   async function placeNpc(flow: number, id: string) {
@@ -334,40 +715,51 @@ export default function JuegoApp() {
     if (!stage || !sprites) return;
     stage.setActor("npc", sprites, { x: NPC_X, dir: 1, rest: "idle" });
     await stage.appear("npc");
+    guard(flow);
   }
 
   // ------------------------------------------------------------ Cartas
 
-  async function loadCards(flow: number, plan: { combate: string[]; recordar: string[]; aplicar: string[]; intro: string[] }) {
-    for (;;) {
+  async function loadDeck(flow: number, size: number, aplicar: number): Promise<Deck> {
+    const index = indexRef.current!;
+    const plan = planBatch(index, progressRef.current, Date.now(), rng((Date.now() ^ (Math.random() * 1e9)) >>> 0), { size, nuevos: 4, aplicar });
+    for (let attempt = 0; ; attempt++) {
       try {
-        const data = await postJson<{ questions: QuestionCard[]; applies: QuestionCard[]; flashcards: FlashCard[] }>("/api/juego/cartas", {
-          zona: ZONE,
-          reconocer: plan.combate,
-          recordar: [...new Set([...plan.recordar, ...plan.intro])],
-          aplicar: plan.aplicar,
-        });
+        const data = await postJson<{ questions: QuestionCard[]; applies: QuestionCard[] }>("/api/juego/cartas", { zona: ZONE, reconocer: plan.reconocer, definir: plan.definir, aplicar: plan.aplicar });
         guard(flow);
-        return data;
+        const byId = new Map(data.questions.map((q) => [q.id, q]));
+        const queue = createQueue(shuffle(data.questions.map((q) => q.id), Math.random));
+        return {
+          draw: () => (queue.all.length ? byId.get(nextCard(queue)) ?? null : null),
+          retry: (card) => { if (card.tipo !== "aplicar") requeue(queue, card.id); },
+          applies: [...data.applies],
+        };
       } catch (error) {
         if (error instanceof Cancelled) throw error;
         guard(flow);
-        setUi({ k: "error", texto: "Se perdió la conexión con la selva. Reintentando…" });
-        await new Promise((r) => window.setTimeout(r, 2500));
-        guard(flow);
+        if (attempt >= 3) throw error;
+        toast("Sin conexión. Reintentando…", "warn");
+        await wait(2000);
       }
     }
   }
 
-  /** Revisa la respuesta en el servidor; si no hay red, espera a que el jugador reintente. */
-  async function check(flow: number, card: QuestionCard, option: string | null, view: Extract<Ui, { k: "pregunta" }>): Promise<AnswerResult> {
-    // Sin respuesta (se acabó el tiempo): se pide la correcta mandando una opción cualquiera.
+  async function loadFlashcards(ids: string[]): Promise<FlashCard[]> {
+    if (!ids.length) return [];
+    const data = await postJson<{ flashcards: FlashCard[] }>("/api/juego/cartas", { zona: ZONE, recordar: ids });
+    return data.flashcards;
+  }
+
+  async function check(flow: number, card: QuestionCard, option: string | null, view: QuestionUi): Promise<AnswerResult> {
     const sent = option ?? card.opciones[0];
     for (;;) {
       try {
-        const data = await postJson<{ correcta: boolean; respuesta: string; explicacion: string; conceptos: string[] }>("/api/juego/responder", { zona: ZONE, id: card.id, opcion: sent });
+        const data = await postJson<{ correcta: boolean; respuesta: string; explicacion: string; conceptos: string[]; recompensa: { monedas: number; saldo: number } | null }>("/api/juego/responder", { zona: ZONE, id: card.id, opcion: sent });
         guard(flow);
-        return { correcta: option !== null && data.correcta, respuesta: data.respuesta, explicacion: data.explicacion, conceptos: data.conceptos, tiempoAgotado: option === null };
+        const correcta = option !== null && data.correcta;
+        const monedas = correcta ? data.recompensa?.monedas ?? 0 : 0;
+        if (correcta) noteCoins(monedas, data.recompensa?.saldo);
+        return { correcta, respuesta: data.respuesta, explicacion: data.explicacion, conceptos: data.conceptos, tiempoAgotado: option === null, monedas };
       } catch (error) {
         if (error instanceof Cancelled) throw error;
         guard(flow);
@@ -376,8 +768,6 @@ export default function JuegoApp() {
       }
     }
   }
-
-  // ------------------------------------------------------------ Pregunta con tiempo
 
   function startTimer(flow: number, ms: number) {
     stopTimer();
@@ -395,7 +785,6 @@ export default function JuegoApp() {
     timerRef.current = null;
   }
 
-  // Al ocultar la pestaña, el tiempo se detiene.
   useEffect(() => {
     const t = timerRef.current;
     if (!t) return;
@@ -415,15 +804,31 @@ export default function JuegoApp() {
     }
   }, [paused, answer]);
 
+  /** Pluma de búho: el servidor dice dos opciones que no son. */
+  async function applyHint() {
+    const s = saveRef.current;
+    if (!s || s.pluma <= 0 || ui.k !== "pregunta" || ui.espera !== "pick" || descartadasRef.current.length) return;
+    const current = ui;
+    try {
+      const data = await postJson<{ descartar: string[] }>("/api/juego/pista", { zona: ZONE, id: current.card.id, opciones: current.opciones });
+      s.pluma -= 1;
+      descartadasRef.current = data.descartar;
+      sfx("voltear");
+      setUi((u) => (u.k === "pregunta" && u.card.id === current.card.id ? { ...u, descartadas: data.descartar, plumas: s.pluma } : u));
+      refreshStats();
+    } catch {
+      toast("La pluma no respondió. Intenta otra vez.", "warn");
+    }
+  }
+
   // ------------------------------------------------------------ Combate
 
-  async function heroStrike(flow: number, enemyId: string, dmg: number, crit: boolean, destello: boolean) {
+  async function heroStrike(flow: number, dmg: number, crit: boolean, destello: boolean) {
     const stage = stageRef.current;
     if (!stage) return;
     const anim = attackOf("heroe");
     const melee = anim === "slash" || anim === "thrust" || anim === "halfslash" || anim === "backslash";
     const color = destello ? "#ffd54a" : crit ? "#ffe27a" : "#8fe3ff";
-
     if (destello) {
       sfx("destello");
       stage.ring("heroe", "#ffd54a", 70);
@@ -463,10 +868,10 @@ export default function JuegoApp() {
     }
   }
 
-  async function enemyStrike(flow: number, enemyId: EnemyId, dmg: number, blocked: boolean) {
+  async function enemyStrike(flow: number, foe: Foe, dmg: number, blocked: boolean) {
     const stage = stageRef.current;
     if (!stage) return;
-    const anim = attackOf(enemyId);
+    const anim = attackOf(foe.id);
     stage.setDirection("enemigo", 1);
     await stage.moveTo("enemigo", HERO_X + 132, 280, "run");
     guard(flow);
@@ -479,7 +884,7 @@ export default function JuegoApp() {
       sfx("click");
     } else {
       stage.hit("heroe", 16);
-      stage.swoosh("heroe", ENEMIES[enemyId].niebla, anim === "thrust");
+      stage.swoosh("heroe", foe.niebla, anim === "thrust");
       stage.burst("heroe", "#ff6b6b", 14);
       stage.flash("#ff2d55", 160);
       stage.shake(8, 240);
@@ -495,370 +900,827 @@ export default function JuegoApp() {
     stage.setDirection("enemigo", 1);
   }
 
-  async function knockOut(flow: number, id: string) {
-    const stage = stageRef.current;
-    if (!stage) return;
-    await stage.fall(id);
-    guard(flow);
+  function makeFoe(id: EnemyId, nivel: number, kind: Foe["kind"]): Foe {
+    const def = ENEMIES[id];
+    const st = enemyStats(def, nivel);
+    const boost = kind === "jefe" ? 1.35 : kind === "elite" ? 1.15 : 1;
+    return { id, nombre: def.nombre, nivel, hp: Math.round(st.hp * boost), atk: Math.round(st.atk * (kind === "jefe" ? 1.1 : 1)), niebla: def.niebla, escala: def.escala ?? 1, kind, frase: def.frase };
   }
 
   /**
-   * Un combate completo. Devuelve true si el héroe gana.
+   * Un combate. Devuelve true si el héroe gana. El héroe entra con la vida y
+   * las pociones que trae del mundo, y sale con lo que le quede.
    */
-  async function fight(flow: number, enemyId: EnemyId, deck: Deck, kind: "normal" | "elite" | "guardian"): Promise<boolean> {
-    const stage = stageRef.current;
-    const run = runRef.current;
-    if (!stage || !run) return false;
-    const def = ENEMIES[enemyId];
-    const scene = kind === "guardian" ? SCENES.guardian : kind === "elite" ? SCENES.elite : SCENES.combate;
-    await transition(flow, scene, 0.12);
+  async function fight(flow: number, foe: Foe, opts: { lines?: string[]; mid?: string[]; aplicar?: number } = {}): Promise<boolean> {
+    const stage = stageRef.current!;
+    const s = saveRef.current!;
+    const { maxHp, power } = heroStats(s.level);
+    const size = Math.max(6, Math.min(18, Math.ceil(foe.hp / (12 * power)) + 4));
+    const deck = await loadDeck(flow, size, opts.aplicar ?? (foe.kind === "normal" ? 0 : foe.kind === "elite" ? 1 : 3));
+
+    runRef.current = {
+      hp: s.hp, max: maxHp, pociones: s.pocion, amuletos: [...s.amuletos], racha: 0, mejorRacha: 0, carga: 0, destello: false,
+      enemigo: { id: foe.id, nombre: foe.nombre, nivel: foe.nivel, hp: foe.hp, max: foe.hp, niebla: foe.niebla },
+      stats: { aciertos: 0, fallos: 0, criticos: 0, conceptos: [], repasar: [] },
+    };
+    setHud(runRef.current);
+    const push = (patch: Partial<HudState>) => {
+      runRef.current = { ...runRef.current!, ...patch };
+      setHud(runRef.current);
+      s.hp = runRef.current.hp;
+      s.pocion = runRef.current.pociones;
+    };
+
     await placeHero(flow, true);
-    const sprites = await spritesFor(enemyId);
+    const sprites = await spritesFor(foe.id);
     guard(flow);
     if (sprites) {
-      stage.setActor("enemigo", sprites, { x: ENEMY_X, dir: 1, niebla: def.niebla, scale: SPRITE_SCALE * (def.escala ?? 1) });
+      stage.setActor("enemigo", sprites, { x: ENEMY_X, dir: 1, niebla: foe.niebla, scale: SPRITE_SCALE * foe.escala });
       await stage.appear("enemigo");
       guard(flow);
     }
+    if (opts.lines?.length) await sayAll(flow, foe.id, opts.lines);
+    else await say(flow, foe.id, foe.frase);
 
-    let enemyHp = def.hp;
+    let enemyHp = foe.hp;
     let blockUsed = false;
-    let applyPhase = false;
-    pushHud({ enemigo: { id: enemyId, nombre: def.nombre, hp: enemyHp, max: def.hp, niebla: def.niebla } });
-
-    if (kind === "guardian") await talk(flow, DIALOGUE.jaguarAntes);
-    else await talk(flow, [{ quien: enemyId, texto: def.frase }]);
+    let midDone = false;
+    let combo = 0;
+    let xpEarned = 0;
 
     while (enemyHp > 0 && runRef.current!.hp > 0) {
-      // El guardián, a media vida, cambia a preguntas de aplicar.
-      if (kind === "guardian" && !applyPhase && enemyHp <= def.hp / 2 && deck.applies.length > 0) {
-        applyPhase = true;
-        await talk(flow, DIALOGUE.jaguarMitad);
+      if (foe.kind === "jefe" && !midDone && enemyHp <= foe.hp / 2 && deck.applies.length > 0) {
+        midDone = true;
+        if (opts.mid?.length) await sayAll(flow, foe.id, opts.mid);
       }
-      const card = applyPhase && deck.applies.length > 0 ? deck.applies.shift()! : deck.draw();
-      if (!card) throw new Error("La partida se quedó sin cartas.");
+      const card = midDone && deck.applies.length > 0 ? deck.applies.shift()! : deck.draw() ?? deck.applies.shift() ?? null;
+      if (!card) throw new Error("El combate se quedó sin cartas.");
       const calma = settingsRef.current.calma;
       const critMs = critWindow(runRef.current!.amuletos);
-      const view: Extract<Ui, { k: "pregunta" }> = {
-        k: "pregunta", card, opciones: shuffled(card.opciones), chosen: null, result: null, netError: false,
-        startedAt: Date.now(), critMs, calma, enemigo: def.nombre, aplicar: card.tipo === "aplicar",
+      descartadasRef.current = [];
+      const view: QuestionUi = {
+        k: "pregunta", card, opciones: shuffle(card.opciones, Math.random), chosen: null, result: null, netError: false,
+        startedAt: Date.now(), critMs, calma, enemigo: `Nv ${foe.nivel} · ${foe.nombre}`, combo, plumas: s.pluma, descartadas: [],
       };
       if (!calma) startTimer(flow, TIMER_MS);
       const picked = await ask<{ option: string | null; at: number }>({ ...view, espera: "pick" }, flow, "pick");
       stopTimer();
       const elapsed = picked.at - view.startedAt;
-      const chosenView = { ...view, chosen: picked.option, espera: undefined };
+      const chosenView: QuestionUi = { ...view, chosen: picked.option, descartadas: descartadasRef.current, plumas: s.pluma, espera: undefined };
       setUi(chosenView);
       const result = await check(flow, card, picked.option, chosenView);
 
-      // Progreso de repaso (se guarda al instante).
       const now = Date.now();
       for (const id of result.conceptos) progressRef.current = review(progressRef.current, id, result.correcta, now);
-      saveProgress(progressRef.current);
+      writeJson(STORAGE_KEY, progressRef.current);
 
       const r = runRef.current!;
       if (result.correcta) {
+        combo += 1;
+        s.totals.aciertos += 1;
         const crit = !calma && elapsed <= critMs;
         const destello = r.destello;
-        const streak = r.racha + 1;
-        const dmg = heroDamage({ crit, destello, streak: r.racha, applies: card.tipo === "aplicar", amulets: r.amuletos });
+        const base = heroDamage({ crit, destello, streak: r.racha, applies: card.tipo === "aplicar", amulets: r.amuletos });
+        const dmg = Math.round(base * power * (card.tipo === "definir" ? 1.15 : 1));
         enemyHp = Math.max(0, enemyHp - dmg);
-        // El Destello se carga con 3 aciertos seguidos y se gasta en el siguiente acierto.
+        const gained = xpForAnswer(card.tipo) + (crit ? 4 : 0);
+        xpEarned += gained;
         const carga = destello ? 0 : r.carga + 1;
         const charged = !destello && carga >= DESTELLO_STREAK;
-        pushHud({
-          racha: streak,
-          mejorRacha: Math.max(r.mejorRacha, streak),
+        push({
+          racha: r.racha + 1,
+          mejorRacha: Math.max(r.mejorRacha, r.racha + 1),
           carga: charged ? 0 : carga,
           destello: charged ? true : destello ? false : r.destello,
           stats: { ...r.stats, aciertos: r.stats.aciertos + 1, criticos: r.stats.criticos + (crit ? 1 : 0), conceptos: [...new Set([...r.stats.conceptos, ...result.conceptos])] },
         });
         if (charged) sfx("destello");
-        setUi({ ...chosenView, result });
+        setUi({ ...chosenView, result, combo });
         sfx("acierto");
-        await heroStrike(flow, enemyId, dmg, crit, destello);
-        pushHud({ enemigo: { ...runRef.current!.enemigo!, hp: enemyHp } });
+        stage.text("heroe", `+${gained} XP`, "#9ad7ff", 20, 1);
+        await heroStrike(flow, dmg, crit, destello);
+        push({ enemigo: { ...runRef.current!.enemigo!, hp: enemyHp } });
         if (enemyHp > 0) await stage.wait(250);
         guard(flow);
-        // Si acertó, la explicación se lee si quiere: sigue con un clic o sola.
-        if (enemyHp > 0) await askAuto({ ...chosenView, result, auto: AUTO_MS, espera: "continue" }, flow, "continue", AUTO_MS, true);
+        if (enemyHp > 0) await askAuto({ ...chosenView, result, combo, auto: AUTO_MS, espera: "continue" }, flow, "continue", AUTO_MS, true);
       } else {
+        combo = 0;
+        s.totals.fallos += 1;
         const blocked = r.amuletos.includes("corteza") && !blockUsed;
         if (blocked) blockUsed = true;
-        const dmg = enemyDamage(def, { blocked });
+        const dmg = blocked ? 0 : foe.atk;
         deck.retry(card);
-        pushHud({ racha: 0, carga: 0, stats: { ...r.stats, fallos: r.stats.fallos + 1, repasar: [...r.stats.repasar.filter((x) => x.id !== card.id), { id: card.id, pregunta: card.pregunta, respuesta: result.respuesta }] } });
-        setUi({ ...chosenView, result });
-        await enemyStrike(flow, enemyId, dmg, blocked);
-        const hp = clampHp(runRef.current!.hp - dmg);
-        pushHud({ hp });
+        push({ racha: 0, carga: 0, stats: { ...r.stats, fallos: r.stats.fallos + 1, repasar: [...r.stats.repasar.filter((x) => x.id !== card.id), { id: card.id, pregunta: card.pregunta, respuesta: result.respuesta }] } });
+        setUi({ ...chosenView, result, combo });
+        await enemyStrike(flow, foe, dmg, blocked);
+        const hp = clampHp(runRef.current!.hp - dmg, maxHp);
+        push({ hp });
         guard(flow);
         if (hp <= 0) {
-          await knockOut(flow, "heroe");
+          await stage.fall("heroe");
+          guard(flow);
+          if (xpEarned) await gainXp(null, Math.round(xpEarned / 2));
           return false;
         }
-        await ask({ ...chosenView, result, espera: "continue" }, flow, "continue");
+        await ask({ ...chosenView, result, combo, espera: "continue" }, flow, "continue");
       }
     }
 
-    if (runRef.current!.hp <= 0) return false;
-    // Victoria del combate.
-    await knockOut(flow, "enemigo");
-    await stage.dissolve("enemigo", def.niebla);
+    // Victoria.
+    setUi({ k: "none" });
+    await stage.fall("enemigo");
+    await stage.dissolve("enemigo", foe.niebla);
     guard(flow);
-    pushHud({ enemigo: null });
-    const r = runRef.current!;
-    if (r.amuletos.includes("semilla")) {
-      pushHud({ hp: clampHp(r.hp + 12) });
+    push({ enemigo: null });
+    if (runRef.current!.amuletos.includes("semilla")) {
+      push({ hp: clampHp(runRef.current!.hp + 12, maxHp) });
       stage.text("heroe", "+12", "#9bd77f", 30);
       sfx("curar");
     }
     await stage.jump("heroe", 46, 420);
     sfx("victoria");
     guard(flow);
+    s.totals.victorias += 1;
+    const reward = winRewards(foe.nivel, foe.kind, Math.random);
+    stage.text("heroe", `+${reward.xp + xpEarned} XP`, "#9ad7ff", 30);
+    stage.text("heroe", `+${reward.oro} oro`, "#ffd54a", 24, 1);
+    addOro(reward.oro);
+    toast(`+${reward.xp + xpEarned} XP · +${reward.oro} oro`, "xp");
+    await stage.wait(700);
+    guard(flow);
+    await gainXp(flow, reward.xp + xpEarned);
     return true;
   }
 
-  // ------------------------------------------------------------ Descanso
+  /** Perdiste: despiertas en la última fogata, con algo menos de oro. */
+  async function knockedOut(flow: number) {
+    const s = saveRef.current!;
+    const w = worldRef.current!;
+    sfx("derrota");
+    await wait(500);
+    guard(flow);
+    await sayAll(flow, "sabio", [
+      "La niebla te alcanzó, pero lo que aprendiste no se lo lleva.",
+      "Te traje a la fogata. Las ideas que fallaste volverán a buscarte: así es como se quedan.",
+    ]);
+    const lost = Math.floor(s.oro * 0.1);
+    s.oro -= lost;
+    s.hp = heroStats(s.level).maxHp;
+    s.x = s.respawn.x;
+    s.y = s.respawn.y;
+    w.placePlayer(s.respawn.x, s.respawn.y);
+    if (lost > 0) toast(`Perdiste ${lost} de oro`, "warn");
+    refreshStats();
+  }
 
-  async function rest(flow: number, cards: FlashCard[], who: "chamana" | "fuente") {
-    const stage = stageRef.current;
-    await transition(flow, SCENES.laguna, 0.12);
+  async function battleWild(flow: number, enemy: Actor) {
+    const w = worldRef.current!;
+    const s = saveRef.current!;
+    const species = enemy.species!;
+    const foe = makeFoe(species, enemy.level ?? 1, enemy.elite ? "elite" : "normal");
+    w.flash();
+    sfx("critico");
+    await enterScene(flow, battleScene(w.currentZone()), 0.1);
+    const won = await fight(flow, foe);
+    if (won) {
+      const until = Date.now() + RESPAWN_MS;
+      s.defeated[enemy.id] = until;
+      w.defeat(enemy.id, until);
+      const stage = QUESTS[s.quest];
+      if ((stage === "olvidadizos" && species === "olvidadizo") || (stage === "calaveras" && species === "calavera")) {
+        s.counter += 1;
+        const need = stage === "olvidadizos" ? 3 : 2;
+        toast(`${stage === "olvidadizos" ? "Olvidadizos" : "Calaveras"}: ${Math.min(s.counter, need)}/${need}`, "quest");
+        if (s.counter >= need) await advanceQuest(flow);
+      }
+      if ((species === "lobo" || species === "lobo-alfa") && s.side.yuma !== undefined && s.side.yuma >= 1 && s.side.yuma < 5) {
+        s.side.yuma += 1;
+        toast(`Lobos para Yuma: ${s.side.yuma - 1}/4`, "quest");
+        if (s.side.yuma >= 5) toast("Vuelve con Yuma por tu recompensa", "quest");
+      }
+      await exitScene();
+    } else {
+      await knockedOut(flow);
+      w.sendHome(enemy.id);
+      await exitScene();
+    }
+  }
+
+  async function advanceQuest(flow: number | null) {
+    const s = saveRef.current!;
+    s.quest = Math.min(QUESTS.length - 1, s.quest + 1);
+    s.counter = 0;
+    sfx("victoria");
+    toast("Misión cumplida", "quest");
+    const q = questInfo(s);
+    toast(`Nueva misión: ${q.titulo}`, "quest");
+    refreshObjective();
+    if (flow !== null) await gainXp(flow, 60);
+  }
+
+  // ------------------------------------------------------------ Mazmorras
+
+  async function dungeon(flow: number, which: "cueva" | "templo") {
+    const s = saveRef.current!;
+    if (which === "templo" && s.level < 4) {
+      await say(flow, "heroe", "La puerta de piedra no se mueve. Algo me dice que todavía no estoy listo. (Nivel 4)");
+      return;
+    }
+    const first = which === "cueva" ? !s.flags["cueva-limpia"] : !s.flags["templo-limpio"];
+    const pick = await choose(flow, "heroe", which === "cueva"
+      ? "La cueva huele a huesos viejos. Adentro hay tres salas. ¿Entro?"
+      : "El aire del templo vibra. El guardián está adentro. ¿Entro?", [
+      { id: "si", label: which === "cueva" ? "Entrar (nivel recomendado 3)" : "Entrar (nivel recomendado 5)", tone: "quest" },
+      { id: "no", label: "Todavía no", tone: "exit" },
+    ]);
+    if (pick !== "si") return;
+
+    const rooms: { bg: InteriorId; foe: Foe; lines?: string[]; mid?: string[] }[] = which === "cueva"
+      ? [
+          { bg: "cueva", foe: makeFoe("calavera", Math.max(3, s.level), "normal") },
+          { bg: "cueva", foe: makeFoe("olvidadizo", Math.max(3, s.level) + 1, "elite") },
+          { bg: "cueva-fondo", foe: makeFoe("rey-huesos", Math.max(4, s.level + 1), "jefe"), lines: [ENEMIES["rey-huesos"].frase, "Todo lo que la aldea dejó de repasar vino a parar aquí. Es mío."], mid: ["¡Imposible! ¿Todavía te acuerdas? Entonces úsalo, si puedes."] },
+        ]
+      : [
+          { bg: "templo", foe: makeFoe("lobo-alfa", Math.max(5, s.level), "elite") },
+          { bg: "templo-fondo", foe: makeFoe("jaguar", Math.max(6, s.level + 1), "jefe"), lines: DIALOGUE.jaguarAntes.map((l) => l.texto), mid: DIALOGUE.jaguarMitad.map((l) => l.texto) },
+        ];
+
+    await enterScene(flow, interior(rooms[0].bg), 0.08);
+    for (let i = 0; i < rooms.length; i++) {
+      const room = rooms[i];
+      if (i > 0) {
+        await changeRoom(flow, interior(room.bg), 0.08);
+        const r = saveRef.current!;
+        const heal = 15;
+        r.hp = Math.min(heroStats(r.level).maxHp, r.hp + heal);
+        toast(`Respiras hondo · +${heal} vida`, "info");
+        refreshStats();
+      }
+      const won = await fight(flow, room.foe, { lines: room.lines, mid: room.mid });
+      if (!won) {
+        await knockedOut(flow);
+        await exitScene();
+        return;
+      }
+    }
+
+    // Jefe vencido.
+    if (which === "templo") {
+      const stage = stageRef.current!;
+      const jaguar = await spritesFor("jaguar");
+      guard(flow);
+      if (jaguar) {
+        stage.setActor("npc", jaguar, { x: NPC_X, dir: 1, rest: "idle" });
+        await stage.appear("npc");
+      }
+      await sayAll(flow, "jaguar", DIALOGUE.jaguarDespues.map((l) => l.texto));
+    } else {
+      await say(flow, "heroe", "La niebla de la cueva se disipa. Entre los huesos brilla algo…");
+    }
+    await claimBoss(flow, which);
+    if (first) {
+      s.flags[which === "cueva" ? "cueva-limpia" : "templo-limpio"] = true;
+      if ((which === "cueva" && QUESTS[s.quest] === "cueva") || (which === "templo" && QUESTS[s.quest] === "templo")) await advanceQuest(flow);
+      if (which === "templo") {
+        await sayAll(flow, "sabio", [
+          "Recuperaste el Saber de la Vida. La selva respira otra vez.",
+          "Pero la niebla no se acaba en un día: las esquirlas que más te costaron volverán. Repásalas en las fogatas y se volverán doradas.",
+          "Río abajo, el portal de piedra despierta poco a poco. Allá esperan otros saberes.",
+        ]);
+      }
+    }
+    await exitScene();
+  }
+
+  /** El servidor decide el botín del jefe (y si ya lo tenías). */
+  async function claimBoss(flow: number, jefe: "cueva" | "templo") {
+    type Boss = { estado: string; nombre?: string; monedas?: number; saldo?: number; faltan?: number };
+    let res: Boss = { estado: "no-disponible" };
+    try {
+      res = await postJson<Boss>("/api/juego/jefe", { jefe });
+    } catch { /* sin red */ }
+    guard(flow);
+    const nombre = jefe === "cueva" ? "Amuleto de hueso" : "Corona de El Dorado";
+    if (res.estado === "otorgado") {
+      if (res.saldo !== undefined) coinsRef.current = res.saldo;
+      noteCoins(res.monedas ?? 0, res.saldo);
+      await okPanel(flow, { k: "botin", titulo: "Botín de jefe", nombre: res.nombre ?? nombre, rareza: jefe === "templo" ? "legendary" : "epic", texto: "Ya está en tu colección del Mercado, listo para equiparlo en tu avatar. +50 PeakCoins." });
+    } else if (res.estado === "faltan") {
+      await say(flow, "sabio", `El botín de este jefe se gana demostrando lo que sabes: te faltan ${res.faltan} aciertos de hoy (en combates) para reclamarlo. Vuelve a vencerlo cuando los tengas.`);
+    } else if (res.estado === "ya-tenia") {
+      toast(`Ya tienes: ${nombre}`, "info");
+    } else if (res.estado === "sin-sesion") {
+      await say(flow, "sabio", `Este jefe da un accesorio para tu avatar (${nombre}). Inicia sesión y vuelve a vencerlo para guardarlo en tu cuenta.`);
+    } else {
+      toast("El botín del jefe todavía no está activo. Tu progreso sí se guardó.", "info");
+    }
+    const s = saveRef.current!;
+    await gainXp(flow, jefe === "templo" ? 400 : 220);
+    addOro(jefe === "templo" ? 120 : 60);
+    s.pocion = Math.min(MAX_STACK.pocion, s.pocion + 1);
+  }
+
+  // ------------------------------------------------------------ Casas
+
+  async function house(flow: number, ref: string) {
+    const w = worldRef.current!;
+    const owners: Record<string, NpcId | null> = { "casa-sabio": null, "casa-cacique": "cacique", tienda: "rosa", "casa-yuma": "yuma", "choza-iraca": "iraca" };
+    const owner = owners[ref] ?? null;
+    const bg: InteriorId = ref === "tienda" ? "tienda" : ref === "choza-iraca" ? "choza" : "casa";
+    await enterScene(flow, interior(bg), 0.04);
     await placeHero(flow, true, "idle");
-    if (who === "chamana") {
-      await placeNpc(flow, "chamana");
-      await talk(flow, DIALOGUE.chamana);
-    } else {
-      await talk(flow, DIALOGUE.fuente);
+
+    if (ref === "casa-sabio") {
+      await say(flow, "heroe", "La casa del Sabio. Libros por todas partes… y uno abierto con mi nombre.");
+      await okPanel(flow, { k: "libro" });
+      await exitScene();
+      return;
     }
-    const heal = who === "chamana" ? 30 : 20;
-    const r = runRef.current!;
-    pushHud({ hp: clampHp(r.hp + heal) });
-    stage?.text("heroe", `+${heal}`, "#9bd77f", 34);
-    sfx("curar");
-    if (cards.length > 0) {
-      const results = await ask<{ id: string; sabia: boolean }[]>({ k: "flashcards", modo: "repaso", cards, index: 0, flipped: false, curado: 0 }, flow, "flashcards");
-      const now = Date.now();
-      let healed = 0;
-      for (const { id, sabia } of results) {
-        // Si dijo que no lo sabía, vuelve pronto; si lo sabía, sube solo si ya le tocaba.
-        const card = progressRef.current.cards[id];
-        if (!sabia) progressRef.current = review(progressRef.current, id, false, now);
-        else if (!card || card.due <= now) progressRef.current = review(progressRef.current, id, true, now);
-        healed += 6;
-      }
-      saveProgress(progressRef.current);
-      pushHud({ hp: clampHp(runRef.current!.hp + healed) });
-      if (healed > 0) { stage?.text("heroe", `+${healed}`, "#9bd77f", 30); sfx("curar"); }
+    const outside = owner ? w.actors.get(owner) : null;
+    const home = ref === "tienda" || (outside?.hidden ?? false);
+    if (!owner || !home) {
+      await say(flow, "heroe", `No hay nadie. ${owner ? `${NPCS[owner].nombre} debe andar afuera.` : ""} Huele a café de olla.`);
+      await exitScene();
+      return;
     }
-    if (who === "chamana") await talk(flow, DIALOGUE.chamanaDespues);
+    await placeNpc(flow, owner);
+    await talk(flow, owner, true);
+    await exitScene();
   }
 
-  // ------------------------------------------------------------ Partida
+  // ------------------------------------------------------------ Conversaciones
 
-  type Deck = { draw: () => QuestionCard | null; retry: (card: QuestionCard) => void; applies: QuestionCard[] };
+  async function talk(flow: number, id: NpcId, inside = false) {
+    const s = saveRef.current!;
+    const w = worldRef.current!;
+    const actor = w.actors.get(id);
+    if (actor && !inside) w.cinematic(true, actor);
 
-  async function play() {
-    cancelFlow();
-    const flow = flowRef.current;
-    const index = indexRef.current;
-    if (!index) return;
-    sfx("click");
-    try {
-      const random = rng((Date.now() ^ (Math.random() * 1e9)) >>> 0);
-      const progress = progressRef.current;
-      const firstTime = Object.keys(progress.cards).length === 0;
-      const plan = planRun(index, progress, Date.now(), random);
-      setUi({ k: "cargando", texto: "Buscando esquirlas…" });
-      const cards = await loadCards(flow, plan);
-      const questions = new Map(cards.questions.map((q) => [q.id, q]));
-      const flash = new Map(cards.flashcards.map((f) => [f.id, f]));
-      const queue = createQueue(plan.combate.filter((id) => questions.has(id)));
-      const deck: Deck = {
-        draw: () => (queue.all.length ? questions.get(nextCard(queue)) ?? null : null),
-        retry: (card) => { if (card.tipo === "reconocer") requeue(queue, card.id); },
-        applies: [...cards.applies],
-      };
-      const map = buildMap(ENEMY_POOL, random) as GameMap;
+    if (await questTalk(flow, id)) return;
 
-      runRef.current = {
-        hp: HERO.maxHp, max: HERO.maxHp, pociones: 1, amuletos: [], racha: 0, mejorRacha: 0, carga: 0, destello: false, enemigo: null,
-        stats: { aciertos: 0, fallos: 0, criticos: 0, conceptos: [], repasar: [] },
-      };
-      setHud(runRef.current);
-
-      // Prólogo.
-      const stage = stageRef.current;
-      await transition(flow, SCENES.camino, 0.2);
-      await placeHero(flow, true, "idle");
-      await placeNpc(flow, "sabio");
-      if (firstTime) {
-        await talk(flow, DIALOGUE.prologo);
-        await talk(flow, DIALOGUE.prologoLeccion);
-        const lesson = plan.intro.map((id) => flash.get(id)).filter((f): f is FlashCard => Boolean(f));
-        if (lesson.length) await ask({ k: "flashcards", modo: "leccion", cards: lesson, index: 0, flipped: false, curado: 0 }, flow, "flashcards");
-        await talk(flow, DIALOGUE.prologoReglas);
-      } else {
-        await talk(flow, DIALOGUE.prologoCorto);
+    let greeting = NPCS[id].saludo[Math.floor(Math.random() * NPCS[id].saludo.length)];
+    const seen = new Set<string>();
+    for (;;) {
+      const choices: Choice[] = [];
+      if (id === "rosa") choices.push({ id: "comprar", label: "Quiero comprar", tone: "shop" });
+      if (id === "yuma") {
+        if (s.side.yuma === undefined && s.level >= 2) choices.push({ id: "yuma-acepta", label: "¿Necesitas ayuda con los lobos?", tone: "quest" });
+        if (s.side.yuma !== undefined && s.side.yuma >= 5 && s.side.yuma < 99) choices.push({ id: "yuma-cobra", label: "Ya cacé los 4 lobos", tone: "quest" });
       }
-      stage?.setDirection("npc", 1);
+      if (id === "chia") choices.push({ id: "adivinanza", label: Date.now() > chiaRef.current ? "¡Dale, pregúntame!" : "¿Otra adivinanza?", tone: "special" });
+      if (id === "efrain" && QUESTS[s.quest] === "cueva") choices.push({ id: "efrain-cueva", label: "¿Qué hay en la cueva?", tone: "quest" });
+      if (id === "guardiana") choices.push({ id: "guardiana-pasar", label: "¿Puedo pasar al bosque?", tone: "quest" });
+      for (const t of NPCS[id].temas) choices.push({ id: `t:${t.id}`, label: seen.has(t.id) ? `${t.pregunta} (otra vez)` : t.pregunta, tone: "topic" });
+      choices.push({ id: "adios", label: "Adiós", tone: "exit" });
 
-      const restCards = plan.recordar.map((id) => flash.get(id)).filter((f): f is FlashCard => Boolean(f));
-      let restIndex = 0;
-      const nextRestCards = (n: number) => { const slice = restCards.slice(restIndex, restIndex + n); restIndex += n; return slice.length ? slice : restCards.slice(0, n); };
-
-      let row = -1;
-      const path: string[] = [];
-      for (;;) {
-        // Mapa: el jugador elige a dónde ir.
-        await transition(flow, SCENES.camino, 0.35);
-        await placeHero(flow, false, "idle");
-        const node = await ask<MapNode>({ k: "mapa", map, row, path: [...path] }, flow, "mapa");
-        sfx("paso");
-        stageRef.current?.setDirection("heroe", 3);
-        await stageRef.current?.moveTo("heroe", 1000, 700, "run");
-        guard(flow);
-        row = node.row;
-        path.push(node.id);
-
-        if (node.type === "combate" || node.type === "elite" || node.type === "guardian") {
-          const kind = node.type === "combate" ? "normal" : node.type;
-          const won = await fight(flow, node.enemy as EnemyId, deck, kind);
-          if (!won) {
-            await finish(flow, false);
-            return;
+      const pick = await choose(flow, id, greeting, choices);
+      if (pick === "adios") return;
+      if (pick.startsWith("t:")) {
+        const topic = NPCS[id].temas.find((t) => `t:${t.id}` === pick);
+        if (topic) {
+          await sayAll(flow, id, topic.lineas);
+          if (!seen.has(topic.id) && !s.flags[`tema-${id}-${topic.id}`]) {
+            s.flags[`tema-${id}-${topic.id}`] = true;
+            await gainXp(flow, 15);
+            toast("+15 XP por aprender algo nuevo", "xp");
           }
-          if (node.type === "elite") {
-            // Botín del élite: amuleto o poción.
-            await chest(flow);
-          }
-          if (node.type === "guardian") {
-            await transition(flow, SCENES.guardian, 0.12);
-            await placeHero(flow, false, "idle");
-            const jaguar = await spritesFor("jaguar");
-            guard(flow);
-            if (jaguar && stageRef.current) {
-              stageRef.current.setActor("npc", jaguar, { x: NPC_X, dir: 1, rest: "idle" });
-              await stageRef.current.appear("npc");
-            }
-            await talk(flow, DIALOGUE.jaguarDespues);
-            await finish(flow, true);
-            return;
-          }
-        } else if (node.type === "cofre") {
-          await chest(flow);
-        } else if (node.type === "explorador") {
-          await transition(flow, SCENES.camino, 0.15);
-          await placeHero(flow, true, "idle");
-          await placeNpc(flow, "tomas");
-          await talk(flow, DIALOGUE.tomas);
-          const r = runRef.current!;
-          pushHud({ pociones: Math.min(HERO.maxPotions, r.pociones + 1) });
-          stageRef.current?.text("heroe", "+1 poción", "#ff9ad5", 26);
-          sfx("curar");
-        } else if (node.type === "fuente") {
-          await rest(flow, nextRestCards(4), "fuente");
-        } else if (node.type === "chamana") {
-          await rest(flow, nextRestCards(6), "chamana");
+          seen.add(topic.id);
         }
+        greeting = "¿Algo más?";
+        continue;
       }
-    } catch (error) {
-      if (error instanceof Cancelled) return;
-      setUi({ k: "error", texto: "Algo falló en la partida. Vuelve al inicio para seguir jugando." });
+      if (pick === "comprar") {
+        await ask({ k: "tienda" }, flow, "tienda");
+        greeting = "¡Que te sirva, mijo!";
+        continue;
+      }
+      if (pick === "yuma-acepta") {
+        s.side.yuma = 1;
+        await sayAll(flow, "yuma", ["La manada se volvió loca con la niebla. Si liberas a 4 lobos del bosque, te pago bien.", "Ojo: de noche son más rápidos."]);
+        toast("Misión secundaria: 4 lobos para Yuma", "quest");
+        refreshObjective();
+        greeting = "Suerte allá.";
+        continue;
+      }
+      if (pick === "yuma-cobra") {
+        s.side.yuma = 99;
+        await say(flow, "yuma", "¡Lo lograste! Toma: oro, una poción y algo de mi experiencia.");
+        addOro(80);
+        s.pocion = Math.min(MAX_STACK.pocion, s.pocion + 1);
+        await gainXp(flow, 180);
+        toast("+80 oro · +1 poción", "oro");
+        refreshObjective();
+        greeting = "Gracias de verdad.";
+        continue;
+      }
+      if (pick === "adivinanza") {
+        if (Date.now() < chiaRef.current) {
+          await say(flow, "chia", "¡Ya me ganaste! Dame un ratico para pensar otra más difícil.");
+        } else {
+          await chiaQuiz(flow);
+        }
+        greeting = "¡Juguemos otra vez luego!";
+        continue;
+      }
+      if (pick === "efrain-cueva") {
+        await sayAll(flow, "efrain", ["Tres salas. En la última vive el Rey de los Huesos: dicen que guarda todo lo que la aldea olvidó.", "Llévate pociones y no entres con poca vida. La fogata del cazador está antes del puente, del lado del bosque."]);
+        greeting = "Cuídate, muchacho.";
+        continue;
+      }
+      if (pick === "guardiana-pasar") {
+        await say(flow, "guardiana", s.level >= 3 ? "Tienes la fuerza. Pasa, pero no te alejes de la luz si cae la noche." : `Todavía no (nivel ${s.level}). Entrena en la pradera y en las ruinas: allá adentro las criaturas son de nivel 3 o más.`);
+        greeting = "¿Algo más?";
+        continue;
+      }
     }
   }
 
-  async function chest(flow: number) {
-    const r = runRef.current!;
-    const offer = chestOffer(r.amuletos, Math.random);
+  /** Conversaciones de la misión principal. Devuelve true si se encargó. */
+  async function questTalk(flow: number, id: NpcId): Promise<boolean> {
+    const s = saveRef.current!;
+    const stage = QUESTS[s.quest];
+    if (id === "sabio" && stage === "hablar-sabio") {
+      await sayAll(flow, "sabio", DIALOGUE.prologo.map((l) => l.texto));
+      await say(flow, "sabio", "Antes de salir, toma estas tres esquirlas. Léelas con calma: las vas a necesitar.");
+      const index = indexRef.current!;
+      const fresh = index.conceptos.filter((c) => !progressRef.current.cards[c.id]).slice(0, 3).map((c) => c.id);
+      const cards = await loadFlashcards(fresh).catch(() => []);
+      guard(flow);
+      if (cards.length) {
+        await ask({ k: "flashcards", titulo: "Lección del Sabio", modo: "leccion", cards }, flow, "flashcards");
+        // Lo que se aprendió queda listo para salir primero en la próxima pelea.
+        for (const c of cards) progressRef.current.cards[c.id] ??= { box: 0, due: 0, right: 0, wrong: 0 };
+        writeJson(STORAGE_KEY, progressRef.current);
+      }
+      await sayAll(flow, "sabio", [
+        "Las criaturas de la niebla te persiguen si te ven. Cuando te toquen, pelearás respondiendo: cada acierto es un golpe.",
+        "Responde rápido y el golpe es crítico. Tres aciertos seguidos cargan tu **Destello**.",
+        "En la Pradera del Colibrí, al norte, andan unos **Olvidadizos**. Libera a tres y vuelve más fuerte.",
+      ]);
+      await advanceQuest(flow);
+      return true;
+    }
+    if (id === "iraca" && stage === "visitar-iraca") {
+      await sayAll(flow, "iraca", DIALOGUE.chamana.map((l) => l.texto));
+      await reviewCards(flow, 5, "Repaso en la laguna");
+      await say(flow, "iraca", "Toma dos plumas de búho. Cuando dudes, te ayudarán a descartar. Ahora busca a Tomás en las Ruinas del Sol.");
+      s.pluma = Math.min(MAX_STACK.pluma, s.pluma + 2);
+      toast("+2 plumas de búho", "oro");
+      await advanceQuest(flow);
+      return true;
+    }
+    if (id === "tomas" && stage === "buscar-tomas") {
+      await sayAll(flow, "tomas", [
+        "¡Eh, por aquí! Llevo días perdido en esta niebla. Soy Tomás, explorador.",
+        ...NPCS.tomas.temas[0].lineas,
+        "Y un consejo de viejo: casi nunca basta con un nombre. Te piden explicar qué pasaría si algo cambia.",
+        "Toma esta poción. A cambio… ¿me ayudas con las calaveras? No me dejan trabajar.",
+      ]);
+      s.pocion = Math.min(MAX_STACK.pocion, s.pocion + 1);
+      toast("+1 poción", "oro");
+      await advanceQuest(flow);
+      return true;
+    }
+    return false;
+  }
+
+  async function chiaQuiz(flow: number) {
+    const s = saveRef.current!;
+    await say(flow, "chia", "¡A ver si te la sabes!");
+    const deck = await loadDeck(flow, 1, 0);
+    const card = deck.draw();
+    if (!card) return;
+    descartadasRef.current = [];
+    const view: QuestionUi = { k: "pregunta", card, opciones: shuffle(card.opciones, Math.random), chosen: null, result: null, netError: false, startedAt: Date.now(), critMs: 0, calma: true, enemigo: "Adivinanza de Chía", combo: 0, plumas: 0, descartadas: [] };
+    const picked = await ask<{ option: string | null; at: number }>({ ...view, espera: "pick" }, flow, "pick");
+    const chosenView: QuestionUi = { ...view, chosen: picked.option, espera: undefined };
+    setUi(chosenView);
+    const result = await check(flow, card, picked.option, chosenView);
+    const now = Date.now();
+    for (const id of result.conceptos) progressRef.current = review(progressRef.current, id, result.correcta, now);
+    writeJson(STORAGE_KEY, progressRef.current);
+    sfx(result.correcta ? "acierto" : "fallo");
+    await ask({ ...chosenView, result, espera: "continue" }, flow, "continue");
+    chiaRef.current = Date.now() + CHIA_COOLDOWN;
+    if (result.correcta) {
+      s.totals.aciertos += 1;
+      await say(flow, "chia", "¡Uy, sí te la sabías! Toma, de mi alcancía.");
+      addOro(10);
+      toast("+10 oro", "oro");
+      await gainXp(flow, 20);
+    } else {
+      s.totals.fallos += 1;
+      await say(flow, "chia", "¡Jajá, te gané! Pero ya te la sabes para la próxima.");
+    }
+    refreshObjective();
+  }
+
+  /** Repaso con flashcards: lo vencido primero, si no, lo más débil. Da experiencia. */
+  async function reviewCards(flow: number, n: number, titulo: string) {
+    const index = indexRef.current!;
+    const now = Date.now();
+    const seen = index.conceptos.map((c) => c.id).filter((id) => progressRef.current.cards[id]);
+    if (!seen.length) return 0;
+    const due = seen.filter((id) => progressRef.current.cards[id].due <= now).sort((a, b) => boxOf(progressRef.current, a) - boxOf(progressRef.current, b));
+    const weak = [...seen].sort((a, b) => boxOf(progressRef.current, a) - boxOf(progressRef.current, b));
+    const ids = [...new Set([...due, ...weak])].slice(0, n);
+    const cards = await loadFlashcards(ids).catch(() => []);
+    guard(flow);
+    if (!cards.length) return 0;
+    const results = await ask<{ id: string; sabia: boolean }[]>({ k: "flashcards", titulo, modo: "repaso", cards }, flow, "flashcards");
+    for (const { id, sabia } of results) {
+      const card = progressRef.current.cards[id];
+      if (!sabia) progressRef.current = review(progressRef.current, id, false, now);
+      else if (!card || card.due <= now) progressRef.current = review(progressRef.current, id, true, now);
+    }
+    writeJson(STORAGE_KEY, progressRef.current);
+    await gainXp(flow, results.length * 6);
+    toast(`+${results.length * 6} XP por repasar`, "xp");
+    return results.length;
+  }
+
+  // ------------------------------------------------------------ Puntos del mapa
+
+  async function interact(flow: number, t: Interactable) {
+    if (t.type === "npc") {
+      await talk(flow, t.actor.id as NpcId);
+      return;
+    }
+    const poi = t.poi;
+    switch (poi.kind) {
+      case "casa": await house(flow, poi.ref); break;
+      case "cueva": await dungeon(flow, "cueva"); break;
+      case "templo": await dungeon(flow, "templo"); break;
+      case "fogata": await campfire(flow, poi); break;
+      case "cofre": await chest(flow, poi); break;
+      case "letrero": await say(flow, "heroe", `El letrero dice: «${poi.ref}»`); break;
+      case "pozo": await wishingWell(flow); break;
+      case "portal":
+        await sayAll(flow, "heroe", [
+          "Un portal de piedra con runas que brillan apenas. Está dormido.",
+          "Se lee: «Mundo 2 · Sierra Nevada · Saberes de la Materia». Todavía no despierta.",
+        ]);
+        break;
+    }
+  }
+
+  async function campfire(flow: number, poi: Poi) {
+    const s = saveRef.current!;
+    const w = worldRef.current!;
+    s.respawn = { x: poi.x, y: poi.y + 18 };
+    s.hp = heroStats(s.level).maxHp;
     sfx("curar");
-    const pick = await ask<string>({ k: "cofre", offer }, flow, "cofre");
-    if (pick === "pocion") pushHud({ pociones: Math.min(HERO.maxPotions, runRef.current!.pociones + 1) });
-    else if (AMULETS[pick as keyof typeof AMULETS]) pushHud({ amuletos: [...runRef.current!.amuletos, pick] });
+    toast("Vida al tope · aquí despertarás si caes", "info");
+    refreshStats();
+    const night = w.isNight();
+    const options: Choice[] = [
+      { id: "repasar", label: "Repasar esquirlas junto al fuego (+XP)", tone: "quest" },
+      ...(night ? [{ id: "dormir", label: "Dormir hasta el amanecer", tone: "special" as const }] : []),
+      { id: "seguir", label: "Seguir explorando", tone: "exit" },
+    ];
+    const pick = await choose(flow, "heroe", `${poi.label}. El fuego cruje y el cansancio se va.`, options);
+    if (pick === "repasar") {
+      const n = await reviewCards(flow, 6, "Repaso junto al fuego");
+      if (!n) await say(flow, "heroe", "Todavía no tengo esquirlas para repasar. Primero tengo que pelear contra la niebla.");
+    } else if (pick === "dormir") {
+      w.clock = 6 * 60;
+      toast("Amaneció", "info");
+    }
+  }
+
+  async function chest(flow: number, poi: Poi) {
+    const s = saveRef.current!;
+    const w = worldRef.current!;
+    if (s.chests.includes(poi.id)) return;
+    sfx("curar");
+    const missing = Object.keys(AMULETS).filter((a) => !s.amuletos.includes(a));
+    const pool: Loot[] = shuffle(missing, Math.random).slice(0, 2).map((a) => ({ id: a, nombre: AMULETS[a as keyof typeof AMULETS].nombre, texto: AMULETS[a as keyof typeof AMULETS].texto, icon: "amuleto" as const }));
+    pool.push({ id: "pociones", nombre: "Dos pociones", texto: "Cada una cura 35 de vida.", icon: "pocion" });
+    if (pool.length < 3) pool.push({ id: "plumas", nombre: "Dos plumas de búho", texto: "Cada una descarta dos opciones incorrectas.", icon: "pluma" });
+    if (pool.length < 3) pool.push({ id: "oro", nombre: "Bolsa de oro", texto: "60 de oro para la tienda.", icon: "oro" });
+    const pick = await ask<string>({ k: "cofre", titulo: "Un cofre escondido", offer: pool }, flow, "cofre");
+    if (pick === "pociones") s.pocion = Math.min(MAX_STACK.pocion, s.pocion + 2);
+    else if (pick === "plumas") s.pluma = Math.min(MAX_STACK.pluma, s.pluma + 2);
+    else if (pick === "oro") addOro(60);
+    else if (pick in AMULETS) s.amuletos = [...s.amuletos, pick];
+    s.chests = [...s.chests, poi.id];
+    w.setOpened(s.chests);
+    await gainXp(flow, 25);
     sfx("click");
   }
 
-  async function finish(flow: number, victoria: boolean) {
-    const index = indexRef.current!;
-    const p = progressRef.current;
-    progressRef.current = { ...p, runs: p.runs + 1, wins: p.wins + (victoria ? 1 : 0), bestStreak: Math.max(p.bestStreak, runRef.current?.mejorRacha ?? 0) };
-    saveProgress(progressRef.current);
-    if (victoria) {
-      await talk(flow, DIALOGUE.epilogo);
-      sfx("victoria");
-    } else {
-      sfx("derrota");
-      await new Promise((r) => window.setTimeout(r, 600));
-      guard(flow);
-      await talk(flow, DIALOGUE.derrota);
+  async function wishingWell(flow: number) {
+    const s = saveRef.current!;
+    if (s.oro < 1) {
+      await say(flow, "heroe", "Un pozo de los deseos. No tengo ni una moneda de oro para tirar.");
+      return;
     }
-    const ids = index.conceptos.map((c) => c.id);
-    setUi({ k: "resumen", victoria, stats: runRef.current!.stats, dominados: masteredCount(progressRef.current, ids), total: ids.length });
+    const pick = await choose(flow, "heroe", "Un pozo de los deseos. ¿Tiro una moneda de oro?", [
+      { id: "si", label: "Tirar 1 de oro", tone: "special" },
+      { id: "no", label: "Mejor no", tone: "exit" },
+    ]);
+    if (pick !== "si") return;
+    addOro(-1);
+    sfx("click");
+    await say(flow, "heroe", TIPS[Math.floor(Math.random() * TIPS.length)]);
+    if (Math.random() < 0.15) {
+      s.pluma = Math.min(MAX_STACK.pluma, s.pluma + 1);
+      toast("¡El pozo te devolvió una pluma de búho!", "oro");
+    }
   }
 
-  async function backToTitle() {
-    cancelFlow();
-    const flow = flowRef.current;
-    runRef.current = null;
-    setHud(null);
-    try {
-      await transition(flow, SCENES.camino, 0.25);
-      await placeHero(flow, false, "idle");
-      const sage = await spritesFor("sabio");
-      guard(flow);
-      if (sage) stageRef.current?.setActor("npc", sage, { x: NPC_X, dir: 1, rest: "idle" });
-      setUi({ k: "titulo" });
-    } catch { /* cancelado */ }
+  async function intro(flow: number) {
+    const s = saveRef.current!;
+    const w = worldRef.current!;
+    setBanner({ nombre: "El Dorado", nivel: "Los Saberes Perdidos", key: Date.now() });
+    await wait(3200);
+    guard(flow);
+    const sabio = w.actors.get("sabio");
+    if (sabio) w.cinematic(true, sabio);
+    await say(flow, "heroe", "¿Dónde estoy? Esta niebla… y esa fogata. Alguien me está llamando.");
+    s.flags.intro = true;
+    toast("WASD o flechas para moverte · E para hablar", "info");
   }
+
+  // ------------------------------------------------------------ Zonas
+
+  const lastBanner = useRef<string | null>(null);
+  function onZone(z: Zone | null) {
+    if (!z || z.id === "rio" || z.id === lastBanner.current) return;
+    lastBanner.current = z.id;
+    setBanner({ nombre: z.nombre, nivel: z.nivel, key: Date.now() });
+  }
+  useEffect(() => {
+    if (!banner) return;
+    const id = window.setTimeout(() => setBanner(null), 3600);
+    return () => window.clearTimeout(id);
+  }, [banner]);
 
   // ------------------------------------------------------------ Pociones
 
-  const canDrink = Boolean(hud && hud.pociones > 0 && hud.hp < hud.max && ((ui.k === "pregunta" && ui.chosen === null) || ui.k === "mapa"));
-  const drinkPotion = () => {
+  function drinkWorld() {
+    const s = saveRef.current;
+    if (!s || s.pocion <= 0) return;
+    const max = heroStats(s.level).maxHp;
+    if (s.hp >= max) { toast("Tienes la vida al tope", "info"); return; }
+    s.pocion -= 1;
+    s.hp = clampHp(s.hp + HERO.potionHeal, max);
+    sfx("curar");
+    toast(`+${HERO.potionHeal} vida`, "info");
+    refreshStats();
+  }
+
+  const canDrink = Boolean(hud && hud.pociones > 0 && hud.hp < hud.max && ui.k === "pregunta" && ui.chosen === null && ui.espera === "pick");
+  const drinkBattle = () => {
     const r = runRef.current;
-    if (!r || r.pociones <= 0 || r.hp >= r.max || !canDrink) return;
-    pushHud({ pociones: r.pociones - 1, hp: clampHp(r.hp + HERO.potionHeal) });
+    const s = saveRef.current;
+    if (!r || !s || !canDrink) return;
+    const hp = clampHp(r.hp + HERO.potionHeal, r.max);
+    runRef.current = { ...r, pociones: r.pociones - 1, hp };
+    setHud(runRef.current);
+    s.pocion = r.pociones - 1;
+    s.hp = hp;
     stageRef.current?.text("heroe", `+${HERO.potionHeal}`, "#9bd77f", 34);
     stageRef.current?.ring("heroe", "#9bd77f", 70);
     sfx("curar");
+  };
+  useKeys((key) => {
+    if ((key === "q" || key === "Q") && modoRef.current === "escena") drinkBattle();
+  });
+
+  // ------------------------------------------------------------ Ajustes
+
+  const toggleSound = () => {
+    setSettings((s) => {
+      const next = { ...s, sonido: !s.sonido };
+      setSoundEnabled(next.sonido);
+      if (next.sonido) sfx("click");
+      writeJson(SETTINGS_KEY, next);
+      return next;
+    });
+  };
+  const toggleCalm = () => {
+    setSettings((s) => {
+      const next = { ...s, calma: !s.calma };
+      writeJson(SETTINGS_KEY, next);
+      return next;
+    });
+  };
+
+  const unstuck = () => {
+    const s = saveRef.current;
+    const w = worldRef.current;
+    if (!s || !w) return;
+    w.placePlayer(s.respawn.x, s.respawn.y);
+    openMenu(false);
+  };
+
+  const resetWorld = () => {
+    const map = mapRef.current;
+    const w = worldRef.current;
+    if (!map || !w) return;
+    const fresh = newSave(map.start);
+    saveRef.current = fresh;
+    writeJson(SAVE_KEY, fresh);
+    w.placePlayer(fresh.x, fresh.y);
+    w.setOpened([]);
+    w.clock = fresh.clock;
+    openMenu(false);
+    refreshStats();
+    refreshObjective();
+    void runFlow((flow) => intro(flow));
+  };
+
+  const buy = (id: string) => {
+    const s = saveRef.current;
+    if (!s) return;
+    const item = SHOP[id as keyof typeof SHOP];
+    if (!item || s.oro < item.precio) return;
+    const key = id as "pocion" | "pluma";
+    if (s[key] >= MAX_STACK[key]) return;
+    s.oro -= item.precio;
+    s[key] += 1;
+    sfx("click");
+    toast(`Compraste: ${item.nombre}`, "oro");
+    refreshStats();
   };
 
   // ------------------------------------------------------------ Render
 
   const index = indexRef.current;
-  const total = index?.conceptos.length ?? 0;
-  const mastered = index ? masteredCount(progressRef.current, index.conceptos.map((c) => c.id)) : 0;
-
-  const dock: "bottom" | "center" = ui.k === "titulo" || ui.k === "resumen" || ui.k === "cargando" || ui.k === "error" ? "center" : "bottom";
-  useEffect(() => {
-    dockRef.current = dock;
-    syncLayout();
-  }, [dock, ui, syncLayout]);
+  const s = stats;
+  const bookRows = (() => {
+    if (ui.k !== "libro" || !index) return [];
+    const by = new Map<string, { vistas: number; doradas: number; total: number }>();
+    for (const c of index.conceptos) {
+      const row = by.get(c.tema) ?? { vistas: 0, doradas: 0, total: 0 };
+      row.total += 1;
+      const box = boxOf(progressRef.current, c.id);
+      if (progressRef.current.cards[c.id]) row.vistas += 1;
+      if (box >= MASTERED_BOX) row.doradas += 1;
+      by.set(c.tema, row);
+    }
+    return [...by.entries()].map(([tema, r]) => ({ tema, ...r }));
+  })();
 
   return (
     <main className={styles.page}>
       <div className={styles.frame} ref={wrapRef}>
-        <canvas ref={canvasRef} className={styles.canvas} aria-label="Escenario del juego" role="img" />
+        <canvas ref={worldCanvasRef} className={styles.canvas} data-on={modo === "mundo"} aria-label="Mundo abierto de El Dorado" role="img" />
+        <canvas ref={stageCanvasRef} className={styles.canvas} data-on={modo === "escena"} aria-label="Escena" role="img" />
         <div className={styles.fade} data-on={fade} aria-hidden="true" />
-        {hud && <Hud hud={hud} onPotion={drinkPotion} canDrink={canDrink} />}
-        <div className={styles.toggles}>
-          <button type="button" className={styles.toggle} aria-pressed={settings.sonido} onClick={toggleSound}>{settings.sonido ? "Sonido: sí" : "Sonido: no"}</button>
-          <button type="button" className={styles.toggle} aria-pressed={settings.calma} onClick={toggleCalm} title="Sin tiempo y sin golpes críticos">{settings.calma ? "Modo calma" : "Con tiempo"}</button>
-        </div>
+
+        {modo === "escena" && hud && <BattleHud hud={hud} onPotion={drinkBattle} canDrink={canDrink} />}
+        {modo === "mundo" && s && ui.k !== "cargando" && (
+          <WorldHud
+            stats={s}
+            quest={quest}
+            clock={clock.text}
+            night={clock.night}
+            zone={clock.zone}
+            onPotion={drinkWorld}
+            onMap={() => openMap(true)}
+            minimapRef={minimapRef}
+          />
+        )}
+        {modo === "mundo" && <ZoneBanner zone={banner} />}
+        <Toasts toasts={toasts} />
+        {modo === "mundo" && !busy && ui.k === "none" && !menu && !mapOpen && (
+          <>
+            <TouchControls
+              onStick={(x, y, on) => worldRef.current?.setJoystick(x, y, on)}
+              onAction={() => worldRef.current?.pressInteract()}
+              onPotion={drinkWorld}
+              onMenu={() => openMenu(true)}
+            />
+            <p className={styles.keysHint}>WASD moverse · Shift correr · E hablar · Q poción · M mapa · Esc menú</p>
+          </>
+        )}
 
         <section ref={panelRef} className={styles.panel} data-dock={dock} data-kind={ui.k} aria-live="polite">
           {ui.k === "cargando" && <p className={styles.loading}>{ui.texto}</p>}
           {ui.k === "error" && (
             <div className={styles.errorBox}>
               <p>{ui.texto}</p>
-              <button type="button" className={styles.primary} onClick={() => void backToTitle()}>Volver al inicio</button>
+              <button type="button" className={styles.primary} onClick={() => window.location.reload()}>Recargar</button>
             </div>
           )}
-          {ui.k === "titulo" && <TitlePanel onPlay={() => void play()} mastered={mastered} total={total} runs={progressRef.current.runs} wins={progressRef.current.wins} />}
-          {ui.k === "dialogo" && <DialoguePanel key={`${ui.index}-${ui.line.quien}-${ui.line.texto}`} line={ui.line} index={ui.index} total={ui.total} portrait={(id: SpeakerId) => spritesFor(id === "heroe" ? "heroe" : id)} onNext={() => answer("dialogo", true)} />}
+          {ui.k === "dialogo" && (
+            <DialoguePanel
+              key={ui.n}
+              text={ui.text}
+              speaker={ui.speaker}
+              choices={ui.choices}
+              portrait={(id) => spritesFor(id)}
+              onNext={() => answer("dialogo", true)}
+              onChoose={(id) => answer("eleccion", id)}
+            />
+          )}
           {ui.k === "flashcards" && (
             <FlashcardPanel
-              key={`${ui.modo}-${ui.cards.map((c) => c.id).join()}`}
+              key={ui.cards.map((c) => c.id).join()}
+              titulo={ui.titulo}
               modo={ui.modo}
               cards={ui.cards}
               temas={index?.temas ?? {}}
@@ -867,7 +1729,6 @@ export default function JuegoApp() {
               onDone={(results) => answer("flashcards", results)}
             />
           )}
-          {ui.k === "mapa" && <MapPanel map={ui.map} row={ui.row} path={ui.path} onChoose={(node) => answer("mapa", node)} />}
           {ui.k === "pregunta" && (
             <QuestionPanel
               key={`${ui.card.id}-${ui.startedAt}`}
@@ -878,11 +1739,46 @@ export default function JuegoApp() {
               onPick={(option) => answer("pick", { option, at: Date.now() })}
               onRetry={() => answer("retry", true)}
               onContinue={() => answer("continue", true)}
+              onHint={() => void applyHint()}
             />
           )}
-          {ui.k === "cofre" && <ChestPanel offer={ui.offer} onPick={(id) => answer("cofre", id)} />}
-          {ui.k === "resumen" && <SummaryPanel victoria={ui.victoria} stats={ui.stats} dominados={ui.dominados} total={ui.total} onAgain={() => void play()} onTitle={() => void backToTitle()} />}
+          {ui.k === "cofre" && <ChestPanel titulo={ui.titulo} offer={ui.offer} onPick={(id) => answer("cofre", id)} />}
+          {ui.k === "tienda" && s && (
+            <ShopPanel
+              oro={s.oro}
+              items={(Object.keys(SHOP) as (keyof typeof SHOP)[]).map((id) => ({ id, nombre: SHOP[id].nombre, precio: SHOP[id].precio, texto: SHOP[id].texto, tienes: s[id], max: MAX_STACK[id] }))}
+              onBuy={buy}
+              onClose={() => answer("tienda", true)}
+            />
+          )}
+          {ui.k === "botin" && <LootPanel titulo={ui.titulo} nombre={ui.nombre} rareza={ui.rareza} texto={ui.texto} onOk={() => answer("ok", true)} />}
+          {ui.k === "nivel" && <LevelUpPanel level={ui.level} maxHp={ui.maxHp} onOk={() => answer("ok", true)} />}
+          {ui.k === "libro" && <ShardBook temas={index?.temas ?? {}} rows={bookRows} onClose={() => answer("ok", true)} />}
         </section>
+
+        {menu && (
+          <PauseMenu
+            sonido={settings.sonido}
+            calma={settings.calma}
+            onResume={() => openMenu(false)}
+            onSound={toggleSound}
+            onCalm={toggleCalm}
+            onUnstuck={unstuck}
+            onReset={resetWorld}
+          />
+        )}
+        {mapOpen && (
+          <MapOverlay
+            canvasRef={fullMapRef}
+            onClose={() => openMap(false)}
+            legend={[
+              { color: "#ff4a5a", label: "Tú" },
+              { color: "#ffd54a", label: "Misión" },
+              { color: "#ff9a3a", label: "Fogatas" },
+              { color: "#e8c55a", label: "Casas, cueva y templo" },
+            ]}
+          />
+        )}
       </div>
     </main>
   );

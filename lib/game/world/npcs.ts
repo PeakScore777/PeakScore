@@ -1,0 +1,243 @@
+/**
+ * La gente del mundo abierto: quiénes son, cómo se ven, qué dicen al pasar y
+ * de qué se puede hablar con cada uno. Lo que enseñan es biología del nivel
+ * de Saber 11, escrita corto y con ejemplos.
+ */
+import { SAGE } from "@/components/avatar/SageWizard";
+
+export type NpcId = "sabio" | "cacique" | "rosa" | "yuma" | "chia" | "iraca" | "tomas" | "efrain" | "guardiana" | "luz";
+
+export type Topic = { id: string; pregunta: string; lineas: string[] };
+
+export type NpcDef = {
+  nombre: string;
+  titulo: string;
+  /** Color de su placa de nombre y su marco. */
+  color: string;
+  config?: unknown;
+  shopId?: string;
+  /** Lo que dice al pasar cerca (burbuja). */
+  ambiente: string[];
+  saludo: string[];
+  temas: Topic[];
+};
+
+export const NPCS: Record<NpcId, NpcDef> = {
+  sabio: {
+    nombre: "El Sabio",
+    titulo: "Guardián de la Ciudad del Saber",
+    color: "#8a6cff",
+    config: SAGE,
+    ambiente: ["La niebla avanza cuando nadie repasa…", "¿Ya pasaste por la fogata hoy?", "Cada esquirla cuenta."],
+    saludo: ["Aquí estás. ¿En qué te ayudo?"],
+    temas: [
+      {
+        id: "olvido",
+        pregunta: "¿Qué es el Olvido?",
+        lineas: [
+          "Una niebla que se alimenta de lo que la gente deja de usar. Lo que no repasas, se lo come.",
+          "Por eso sus criaturas no caen a golpes: caen cuando recuerdas. Cada acierto les quita niebla.",
+        ],
+      },
+      {
+        id: "fuerza",
+        pregunta: "¿Cómo me hago más fuerte?",
+        lineas: [
+          "Ganando experiencia. Cada acierto y cada criatura liberada te la dan; al subir de nivel aguantas más y golpeas más duro.",
+          "Las fogatas te curan y te dejan repasar. Y si respondes rápido, el golpe es crítico.",
+          "Las preguntas de **aplicar** valen más. Son las que más se parecen a la prueba de verdad.",
+        ],
+      },
+      {
+        id: "esquirlas",
+        pregunta: "¿Cómo se vuelve dorada una esquirla?",
+        lineas: [
+          "Acertándola en días distintos. Acertar cinco veces la misma tarde no es recordar: es repetir.",
+          "Cuando una idea vuelve justo cuando la ibas a olvidar y la aciertas, se queda. Eso es **repaso espaciado**.",
+        ],
+      },
+    ],
+  },
+  cacique: {
+    nombre: "Cacique Guatavita",
+    titulo: "Jefe de la aldea",
+    color: "#f2c14e",
+    shopId: "char:cacique-dorado",
+    ambiente: ["Mis abuelos ofrecían oro a la laguna.", "La aldea te debe mucho, aprendiz."],
+    saludo: ["Bienvenido a Guatavita. Pocos se atreven a cruzar la niebla."],
+    temas: [
+      {
+        id: "dorado",
+        pregunta: "¿Por qué le dicen El Dorado?",
+        lineas: [
+          "Por una ceremonia muisca: el nuevo cacique se cubría de polvo de oro y entraba en balsa a la laguna de Guatavita a ofrecer tesoros.",
+          "Los europeos oyeron la historia y se imaginaron una ciudad entera de oro. Nunca existió… pero el saber de este pueblo sí.",
+        ],
+      },
+      {
+        id: "homeostasis",
+        pregunta: "¿Qué es la homeostasis?",
+        lineas: [
+          "Es cómo el cuerpo mantiene estable su interior aunque afuera todo cambie.",
+          "Si hace calor, **sudas**: el agua se evapora y te enfría. Si hace frío, **tiritas**: los músculos se mueven y producen calor.",
+          "Con el azúcar igual: después de comer, el páncreas suelta **insulina** y la glucosa baja. En ayunas suelta **glucagón** y la glucosa sube.",
+        ],
+      },
+    ],
+  },
+  rosa: {
+    nombre: "Doña Rosa",
+    titulo: "Curandera y comerciante",
+    color: "#ff7aa8",
+    shopId: "char:hechicera",
+    ambiente: ["¡Pociones frescas, mijo!", "Plumas de búho, para cuando dudes."],
+    saludo: ["¡Ay, qué bueno verte entero! ¿Vas a llevar algo?"],
+    temas: [
+      {
+        id: "celula",
+        pregunta: "¿De qué está hecha una célula?",
+        lineas: [
+          "Toda célula tiene **membrana**, citoplasma y material genético. Las bacterias son **procariotas**: su ADN anda suelto, sin núcleo.",
+          "Las tuyas son **eucariotas**: guardan el ADN en un núcleo y tienen organelos.",
+          "La **mitocondria** saca energía de la glucosa, el **cloroplasto** (solo en plantas y algas) hace fotosíntesis y los **ribosomas** arman proteínas.",
+        ],
+      },
+    ],
+  },
+  yuma: {
+    nombre: "Yuma",
+    titulo: "Cazadora de la aldea",
+    color: "#7fd06a",
+    shopId: "char:arquera",
+    ambiente: ["Los lobos andan raros desde que llegó la niebla.", "Shh… se oyen pasos en el bosque."],
+    saludo: ["Hola. Si vas para el bosque, ojo con la manada."],
+    temas: [
+      {
+        id: "cadenas",
+        pregunta: "¿Cómo pasa la energía en la selva?",
+        lineas: [
+          "Empieza en los **productores**: las plantas atrapan la luz del sol. Los herbívoros se las comen y los carnívoros a los herbívoros.",
+          "En cada paso se pierde casi todo como calor: más o menos solo un **10 %** de la energía llega al siguiente nivel.",
+          "Por eso hay muchas plantas, menos venados y poquísimos jaguares. Y los **descomponedores** devuelven los nutrientes al suelo.",
+        ],
+      },
+    ],
+  },
+  chia: {
+    nombre: "Chía",
+    titulo: "Niña curiosa de la aldea",
+    color: "#7ad7ff",
+    shopId: "char:hada",
+    ambiente: ["¡Te tengo una adivinanza!", "¿Me ayudas con la tarea?", "Mi mamá dice que el que repasa no olvida."],
+    saludo: ["¡Hola! ¿Jugamos a las preguntas? Si aciertas te doy algo."],
+    temas: [],
+  },
+  iraca: {
+    nombre: "Iraca",
+    titulo: "Chamana de la laguna",
+    color: "#55d6be",
+    shopId: "char:chamana-laguna",
+    ambiente: ["El agua recuerda lo que la gente olvida.", "Siéntate a repasar, viajero."],
+    saludo: ["La laguna te estaba esperando."],
+    temas: [
+      {
+        id: "estudiar",
+        pregunta: "¿Cómo se estudia para no olvidar?",
+        lineas: [
+          "Tres secretos. Uno: **pregúntate** en vez de releer. Sacar la idea de tu cabeza la fortalece más que volver a verla.",
+          "Dos: **repasa espaciado**. Un poco hoy, otro poco en unos días, cuando ya casi se te olvidaba.",
+          "Tres: **duerme**. Mientras duermes, el cerebro guarda lo que aprendiste en el día.",
+        ],
+      },
+    ],
+  },
+  tomas: {
+    nombre: "Tomás",
+    titulo: "Explorador de ruinas",
+    color: "#e0a05a",
+    shopId: "char:explorador-ruinas",
+    ambiente: ["Mi brújula no sirve, pero mi cuaderno sí.", "Estas ruinas tienen más de mil años… o eso creo."],
+    saludo: ["¡Eh, por aquí! ¿Vienes a ver mis apuntes?"],
+    temas: [
+      {
+        id: "prueba",
+        pregunta: "¿Qué mide la prueba de Ciencias Naturales?",
+        lineas: [
+          "Anoté lo que dice el Icfes. Mide tres cosas: que **uses** lo que sabes, que **expliques** por qué pasan los fenómenos y que sepas **indagar**.",
+          "La parte de biología pregunta por **herencia**, **homeostasis**, **relaciones entre seres vivos**, **evolución** y **energía**. Justo lo de esta selva.",
+        ],
+      },
+      {
+        id: "consejos",
+        pregunta: "Dame un consejo para la prueba.",
+        lineas: [
+          "Lee la pregunta completa antes de mirar las opciones. Muchas trampas están en una sola palabra: «siempre», «nunca», «excepto».",
+          "Si hay una gráfica o una tabla, la respuesta casi siempre sale de ahí, no de tu memoria.",
+          "Y descarta: si dos opciones dicen lo mismo con otras palabras, ninguna de las dos suele ser la buena.",
+        ],
+      },
+    ],
+  },
+  efrain: {
+    nombre: "Don Efraín",
+    titulo: "Minero de las grutas",
+    color: "#c0a080",
+    shopId: "char:minero",
+    ambiente: ["De esa cueva no sale nadie igual.", "Se oyen huesos chocando allá adentro…"],
+    saludo: ["Muchacho, ¿tú también vienes por la cueva?"],
+    temas: [
+      {
+        id: "herencia",
+        pregunta: "¿Por qué me parezco a mis papás?",
+        lineas: [
+          "Por los **genes**: pedacitos de ADN con instrucciones. De cada gen recibes una copia de tu mamá y otra de tu papá; cada versión es un **alelo**.",
+          "Si un alelo es **dominante** (A), basta una copia para que se note. El **recesivo** (a) solo se ve si tienes dos: aa.",
+          "Dos papás Aa pueden tener un hijo aa. En promedio, de cada 4 hijos, 3 muestran el rasgo dominante y 1 el recesivo.",
+        ],
+      },
+    ],
+  },
+  guardiana: {
+    nombre: "Guardiana",
+    titulo: "Centinela de la niebla",
+    color: "#b06cff",
+    shopId: "char:guardiana-niebla",
+    ambiente: ["Más allá del río, la niebla muerde.", "Vuelve cuando seas más fuerte."],
+    saludo: ["Alto. El Bosque de la Niebla no es para cualquiera."],
+    temas: [
+      {
+        id: "evolucion",
+        pregunta: "¿Cómo cambian las especies?",
+        lineas: [
+          "Por **selección natural**. Dentro de una población nadie es idéntico: hay **variación**, y mucha se hereda.",
+          "Los que tienen rasgos que sirven en su ambiente sobreviven y tienen más crías, y esos rasgos se vuelven comunes.",
+          "Ojo: no es que un animal cambie porque lo necesite. La población cambia porque unos dejan más descendientes que otros.",
+        ],
+      },
+    ],
+  },
+  luz: {
+    nombre: "Luz",
+    titulo: "Astrónoma de las ruinas",
+    color: "#ffd76a",
+    shopId: "char:archimago",
+    ambiente: ["De noche se ven todas las estrellas desde aquí.", "Todo empieza con la luz del sol."],
+    saludo: ["Buenas. Estaba midiendo la sombra de los pilares."],
+    temas: [
+      {
+        id: "energia",
+        pregunta: "¿De dónde sacan energía los seres vivos?",
+        lineas: [
+          "Las plantas hacen **fotosíntesis**: con luz, agua y CO₂ fabrican glucosa y sueltan oxígeno.",
+          "Luego casi todos hacemos **respiración celular** en las mitocondrias: quemamos esa glucosa con oxígeno y sacamos **ATP**, la energía que usa la célula.",
+          "Una es casi la reversa de la otra. Por eso el oxígeno que respiras lo soltó alguna planta o alga.",
+        ],
+      },
+    ],
+  },
+};
+
+export const SHOP = {
+  pocion: { nombre: "Poción de vida", precio: 15, texto: "Cura 35 de vida. Se usa en combate o caminando." },
+  pluma: { nombre: "Pluma de búho", precio: 25, texto: "En una pregunta, descarta dos opciones incorrectas." },
+} as const;

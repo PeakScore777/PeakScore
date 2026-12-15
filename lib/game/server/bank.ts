@@ -44,11 +44,24 @@ function shuffle<T>(items: T[]): T[] {
   return copy;
 }
 
-export type QuestionCard = { id: string; tipo: "reconocer" | "aplicar"; tema: string; pregunta: string; opciones: string[] };
+export type QuestionTipo = "reconocer" | "definir" | "aplicar";
+export type QuestionCard = { id: string; tipo: QuestionTipo; tema: string; pregunta: string; opciones: string[] };
+
+/** Las cartas "definir" muestran la definición y piden el concepto: id def-<concepto>. */
+const DEF_PREFIX = "def-";
 export type FlashCard = { id: string; tema: string; frente: string; reverso: string };
 
+function definirCard(zone: ZoneId, c: Concept): QuestionCard {
+  const z = ZONES[zone];
+  // Distractores: otros conceptos, primero del mismo tema (más difícil de adivinar).
+  const same = shuffle(z.conceptos.filter((o) => o.id !== c.id && o.tema === c.tema && o.frente !== c.frente));
+  const rest = shuffle(z.conceptos.filter((o) => o.id !== c.id && o.tema !== c.tema && o.frente !== c.frente));
+  const others = [...new Set([...same, ...rest].map((o) => o.frente))].slice(0, 3);
+  return { id: `${DEF_PREFIX}${c.id}`, tipo: "definir", tema: c.tema, pregunta: c.reverso, opciones: shuffle([c.frente, ...others]) };
+}
+
 /** Cartas de combate (sin la respuesta) y flashcards de repaso. */
-export function buildCards(zone: ZoneId, reconocer: string[], recordar: string[], aplicar: string[]) {
+export function buildCards(zone: ZoneId, reconocer: string[], recordar: string[], aplicar: string[], definir: string[] = []) {
   const z = ZONES[zone];
   const byId = new Map(z.conceptos.map((c) => [c.id, c]));
   const applyById = new Map(z.aplicar.map((a) => [a.id, a]));
@@ -57,6 +70,10 @@ export function buildCards(zone: ZoneId, reconocer: string[], recordar: string[]
   for (const id of reconocer) {
     const c = byId.get(id);
     if (c) questions.push({ id: c.id, tipo: "reconocer", tema: c.tema, pregunta: c.pregunta, opciones: shuffle([c.correcta, ...c.distractores]) });
+  }
+  for (const id of definir) {
+    const c = byId.get(id);
+    if (c) questions.push(definirCard(zone, c));
   }
   const applies: QuestionCard[] = [];
   for (const id of aplicar) {
@@ -71,13 +88,38 @@ export function buildCards(zone: ZoneId, reconocer: string[], recordar: string[]
   return { questions, applies, flashcards };
 }
 
+type Checked = { valid: false } | { valid: true; correct: boolean; answer: string; explanation: string; conceptos: string[]; tipo: QuestionTipo };
+
 /** Revisa una respuesta. null si la carta no existe. */
-export function checkAnswer(zone: ZoneId, id: string, option: string) {
+export function checkAnswer(zone: ZoneId, id: string, option: string): Checked | null {
   const z = ZONES[zone];
-  const card = z.conceptos.find((c) => c.id === id) ?? z.aplicar.find((a) => a.id === id);
+  if (id.startsWith(DEF_PREFIX)) {
+    const c = z.conceptos.find((x) => x.id === id.slice(DEF_PREFIX.length));
+    if (!c) return null;
+    // Las opciones de "definir" son nombres de conceptos de la zona.
+    if (!z.conceptos.some((x) => x.frente === option)) return { valid: false };
+    return { valid: true, correct: option === c.frente, answer: c.frente, explanation: `${c.frente}: ${c.reverso}`, conceptos: [c.id], tipo: "definir" };
+  }
+  const apply = z.aplicar.find((a) => a.id === id);
+  const card = z.conceptos.find((c) => c.id === id) ?? apply;
   if (!card) return null;
   const options = [card.correcta, ...card.distractores];
-  if (!options.includes(option)) return { valid: false as const };
+  if (!options.includes(option)) return { valid: false };
   const conceptos = "conceptos" in card ? card.conceptos : [card.id];
-  return { valid: true as const, correct: option === card.correcta, answer: card.correcta, explanation: card.explicacion, conceptos };
+  return { valid: true, correct: option === card.correcta, answer: card.correcta, explanation: card.explicacion, conceptos, tipo: apply ? "aplicar" : "reconocer" };
+}
+
+/**
+ * Pluma del búho: de las opciones que ve el jugador, dos que NO son la
+ * respuesta. null si la carta no existe o las opciones no son de ella.
+ */
+export function hintFor(zone: ZoneId, id: string, shown: string[]): string[] | null {
+  const results = shown.map((o) => checkAnswer(zone, id, o));
+  if (results.some((r) => !r || !r.valid)) return null;
+  const wrong = shown.filter((_, i) => {
+    const r = results[i];
+    return r && r.valid && !r.correct;
+  });
+  if (wrong.length < 2) return null;
+  return shuffle(wrong).slice(0, 2);
 }

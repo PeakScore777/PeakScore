@@ -236,7 +236,7 @@ export default function InsigniasPage() {
     setHoveredBoss({
       boss,
       x,
-      y: placement === "top" ? rect.top - 6 : rect.bottom + 6,
+      y: placement === "top" ? rect.top - 13 : rect.bottom + 13,
       placement,
     });
   };
@@ -431,7 +431,7 @@ export default function InsigniasPage() {
           color: #e5e7eb;
           box-shadow: 0 10px 30px rgba(0, 0, 0, 0.58);
           font-family: var(--font-press-start), monospace;
-          font-size: clamp(5px, 0.5vw, 6px);
+          font-size: clamp(9px, 0.85vw, 11px);
           font-weight: 700;
           line-height: 1.7;
           letter-spacing: 0.015em;

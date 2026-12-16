@@ -50,3 +50,4 @@ grant execute on function public.search_community_mention_members(uuid, text, in
 
 comment on function public.search_community_mention_members(uuid, text, integer) is
   'Legacy-compatible @mention projection sourced exclusively from community_member_profiles; game level and avatar fields are never read.';
+;

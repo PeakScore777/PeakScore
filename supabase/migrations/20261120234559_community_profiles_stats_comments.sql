@@ -1,6 +1,3 @@
--- PeakScore Community: public-safe author metadata, aggregate stats and nested comments.
--- Profiles remain private. Community clients only receive these explicitly selected fields.
-
 create or replace view public.community_public_profiles
 with (security_invoker = false)
 as
@@ -110,4 +107,4 @@ begin
     alter publication supabase_realtime add table public.community_message_comments;
   end if;
 end
-$$;
+$$;;

@@ -223,3 +223,4 @@ comment on function private.keruv_extract_split_word_prefix(text) is
   'Returns only explicitly recognized incomplete wordplay prefixes; KÉRUV stores these short fragments, not full blocked messages, for 35-second evasion checks.';
 
 commit;
+;

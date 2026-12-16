@@ -4,10 +4,8 @@
 
 alter table public.community_member_profiles
   add column if not exists banner_path text;
-
 alter table public.community_member_profiles
   drop constraint if exists community_member_profiles_banner_path_check;
-
 alter table public.community_member_profiles
   add constraint community_member_profiles_banner_path_check
   check (
@@ -17,7 +15,6 @@ alter table public.community_member_profiles
       and split_part(banner_path, '/', 1) = user_id::text
     )
   );
-
 insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
 values (
   'community-profile-banners',
@@ -30,6 +27,5 @@ on conflict (id) do update set
   public = excluded.public,
   file_size_limit = excluded.file_size_limit,
   allowed_mime_types = excluded.allowed_mime_types;
-
 comment on column public.community_member_profiles.banner_path is
   'Optional sanitized community profile banner, stored beneath the owning user UUID. Only the authenticated server route writes this field.';

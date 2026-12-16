@@ -281,3 +281,4 @@ $$;
 
 revoke all on function public.orby_search_knowledge_hybrid_multi_v3(text, jsonb, text, integer, text) from public, anon, authenticated;
 grant execute on function public.orby_search_knowledge_hybrid_multi_v3(text, jsonb, text, integer, text) to service_role;
+;

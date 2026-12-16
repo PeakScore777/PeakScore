@@ -4,13 +4,11 @@
 -- Moderators do not inherit administrator or founder capabilities.
 
 create schema if not exists private;
-
 create table if not exists private.community_founder_config (
   singleton boolean primary key default true check (singleton = true),
   founder_user_id uuid not null references public.profiles(id) on delete restrict,
   initialized_at timestamptz not null default clock_timestamp()
 );
-
 create table if not exists private.community_lifecycle (
   singleton boolean primary key default true check (singleton = true),
   is_enabled boolean not null default true,
@@ -18,11 +16,9 @@ create table if not exists private.community_lifecycle (
   updated_by uuid references public.profiles(id) on delete set null,
   updated_at timestamptz not null default clock_timestamp()
 );
-
 insert into private.community_lifecycle (singleton, is_enabled)
 values (true, true)
 on conflict (singleton) do nothing;
-
 create table if not exists private.community_member_restrictions (
   id uuid primary key default gen_random_uuid(),
   user_id uuid not null references public.profiles(id) on delete cascade,
@@ -38,15 +34,12 @@ create table if not exists private.community_member_restrictions (
       or (restriction_type = 'timeout' and expires_at is not null)
     )
 );
-
 create unique index if not exists community_member_restrictions_one_active
   on private.community_member_restrictions (user_id)
   where revoked_at is null;
-
 create index if not exists community_member_restrictions_active_lookup
   on private.community_member_restrictions (user_id, expires_at)
   where revoked_at is null;
-
 create table if not exists private.community_security_audit (
   id bigint generated always as identity primary key,
   actor_user_id uuid references public.profiles(id) on delete set null,
@@ -55,20 +48,16 @@ create table if not exists private.community_security_audit (
   details jsonb not null default '{}'::jsonb,
   created_at timestamptz not null default clock_timestamp()
 );
-
 create index if not exists community_security_audit_created_idx
   on private.community_security_audit (created_at desc);
-
 alter table private.community_founder_config enable row level security;
 alter table private.community_lifecycle enable row level security;
 alter table private.community_member_restrictions enable row level security;
 alter table private.community_security_audit enable row level security;
-
 revoke all on private.community_founder_config from public, anon, authenticated, service_role;
 revoke all on private.community_lifecycle from public, anon, authenticated, service_role;
 revoke all on private.community_member_restrictions from public, anon, authenticated, service_role;
 revoke all on private.community_security_audit from public, anon, authenticated, service_role;
-
 -- Founder identity is bootstrapped once through a server-only service-role call.
 -- The application route additionally requires COMMUNITY_FOUNDER_USER_ID to match
 -- the signed-in user. ON CONFLICT DO NOTHING prevents identity replacement.
@@ -128,10 +117,8 @@ begin
   return true;
 end;
 $function$;
-
 revoke all on function public.bootstrap_community_founder(uuid) from public, anon, authenticated;
 grant execute on function public.bootstrap_community_founder(uuid) to service_role;
-
 create or replace function private.is_community_founder(p_user_id uuid)
 returns boolean
 language sql
@@ -146,7 +133,6 @@ as $function$
       and founder.founder_user_id = p_user_id
   );
 $function$;
-
 create or replace function private.is_community_enabled()
 returns boolean
 language sql
@@ -160,7 +146,6 @@ as $function$
     where lifecycle.singleton = true
   ), false);
 $function$;
-
 create or replace function private.is_community_user_restricted(p_user_id uuid)
 returns boolean
 language sql
@@ -179,11 +164,9 @@ as $function$
       )
   );
 $function$;
-
 revoke all on function private.is_community_founder(uuid) from public, anon, authenticated, service_role;
 revoke all on function private.is_community_enabled() from public, anon, authenticated, service_role;
 revoke all on function private.is_community_user_restricted(uuid) from public, anon, authenticated, service_role;
-
 -- This RPC is callable by authenticated clients, but every action is checked
 -- against the immutable founder identity stored in the private singleton.
 create or replace function public.manage_community_member_role(
@@ -246,10 +229,8 @@ begin
   return true;
 end;
 $function$;
-
 revoke all on function public.manage_community_member_role(uuid, text, text) from public, anon, authenticated;
 grant execute on function public.manage_community_member_role(uuid, text, text) to authenticated;
-
 -- Administrators are allowed to kick or timeout ordinary members only.
 -- They cannot act on the founder, admins, moderators or teachers.
 create or replace function public.moderate_community_member(
@@ -350,10 +331,8 @@ begin
   return v_restriction_id;
 end;
 $function$;
-
 revoke all on function public.moderate_community_member(uuid, text, text, integer) from public, anon, authenticated;
 grant execute on function public.moderate_community_member(uuid, text, text, integer) to authenticated;
-
 -- A community deletion is a reversible soft-disable. Physical deletion of
 -- channels, messages and evidence is intentionally not exposed as an RPC.
 create or replace function public.set_community_lifecycle(p_action text)
@@ -387,10 +366,8 @@ begin
   return true;
 end;
 $function$;
-
 revoke all on function public.set_community_lifecycle(text) from public, anon, authenticated;
 grant execute on function public.set_community_lifecycle(text) to authenticated;
-
 -- RLS needs a safe current-user founder predicate. Do not expose the
 -- parameterized helper to clients, otherwise callers could probe arbitrary IDs.
 create or replace function private.is_current_user_community_founder()
@@ -402,10 +379,8 @@ set search_path = ''
 as $function$
   select private.is_community_founder(auth.uid());
 $function$;
-
 revoke all on function private.is_current_user_community_founder() from public, anon, authenticated, service_role;
 grant execute on function private.is_current_user_community_founder() to authenticated;
-
 -- The founder is not required to carry the administrator role to read the
 -- private teacher channel. Explicit founder policies preserve that separation.
 drop policy if exists community_channels_read_founder on public.community_channels;
@@ -416,7 +391,6 @@ create policy community_channels_read_founder
     private.is_current_user_community_founder()
     and is_archived = false
   );
-
 drop policy if exists community_messages_read_founder on public.community_messages;
 create policy community_messages_read_founder
   on public.community_messages
@@ -428,7 +402,6 @@ create policy community_messages_read_founder
       where channel.id = channel_id and channel.is_archived = false
     )
   );
-
 drop policy if exists community_messages_insert_founder on public.community_messages;
 create policy community_messages_insert_founder
   on public.community_messages
@@ -447,7 +420,6 @@ create policy community_messages_insert_founder
       or private.can_reply_to_community_message(reply_to_message_id, channel_id)
     )
   );
-
 create or replace function private.can_reply_to_community_message(
   p_parent_message_id uuid,
   p_channel_id uuid
@@ -478,7 +450,6 @@ as $function$
       )
   );
 $function$;
-
 drop policy if exists community_reactions_read_founder on public.community_reactions;
 create policy community_reactions_read_founder
   on public.community_reactions
@@ -493,7 +464,6 @@ create policy community_reactions_read_founder
         and channel.is_archived = false
     )
   );
-
 drop policy if exists community_reactions_insert_founder on public.community_reactions;
 create policy community_reactions_insert_founder
   on public.community_reactions
@@ -510,7 +480,6 @@ create policy community_reactions_insert_founder
         and channel.is_read_only = false
     )
   );
-
 drop policy if exists community_comments_read_founder on public.community_message_comments;
 create policy community_comments_read_founder
   on public.community_message_comments
@@ -525,7 +494,6 @@ create policy community_comments_read_founder
         and channel.is_archived = false
     )
   );
-
 drop policy if exists community_comments_insert_founder on public.community_message_comments;
 create policy community_comments_insert_founder
   on public.community_message_comments
@@ -552,7 +520,6 @@ create policy community_comments_insert_founder
       )
     )
   );
-
 -- Restrictive policies are ANDed with existing permissive RLS policies.
 -- They apply to every route and direct Supabase request, not just the UI.
 drop policy if exists community_lifecycle_guard_channels on public.community_channels;
@@ -567,7 +534,6 @@ create policy community_lifecycle_guard_channels
     private.is_community_enabled()
     and not private.is_community_user_restricted((select auth.uid()))
   );
-
 drop policy if exists community_lifecycle_guard_messages on public.community_messages;
 create policy community_lifecycle_guard_messages
   on public.community_messages as restrictive
@@ -580,7 +546,6 @@ create policy community_lifecycle_guard_messages
     private.is_community_enabled()
     and not private.is_community_user_restricted((select auth.uid()))
   );
-
 drop policy if exists community_lifecycle_guard_reactions on public.community_reactions;
 create policy community_lifecycle_guard_reactions
   on public.community_reactions as restrictive
@@ -593,7 +558,6 @@ create policy community_lifecycle_guard_reactions
     private.is_community_enabled()
     and not private.is_community_user_restricted((select auth.uid()))
   );
-
 drop policy if exists community_lifecycle_guard_comments on public.community_message_comments;
 create policy community_lifecycle_guard_comments
   on public.community_message_comments as restrictive
@@ -606,7 +570,6 @@ create policy community_lifecycle_guard_comments
     private.is_community_enabled()
     and not private.is_community_user_restricted((select auth.uid()))
   );
-
 drop policy if exists community_lifecycle_guard_live_sessions on public.community_live_sessions;
 create policy community_lifecycle_guard_live_sessions
   on public.community_live_sessions as restrictive
@@ -619,15 +582,12 @@ create policy community_lifecycle_guard_live_sessions
     private.is_community_enabled()
     and not private.is_community_user_restricted((select auth.uid()))
   );
-
 -- The helpers are used only from RLS policies and SECURITY DEFINER functions.
 -- Grant schema usage for policy expression resolution; function execution is
 -- explicitly restricted to the authenticated role.
 grant usage on schema private to authenticated;
 grant execute on function private.is_community_enabled() to authenticated;
 grant execute on function private.is_community_user_restricted(uuid) to authenticated;
-
-
 -- SECURITY DEFINER message-edit RPCs bypass table RLS by design, so mirror
 -- the global community lifecycle and timeout checks inside the function.
 create or replace function public.edit_community_message(
@@ -688,7 +648,6 @@ begin
   return v_edited_at;
 end;
 $function$;
-
 revoke all on function public.edit_community_message(uuid, text)
   from public, anon, authenticated;
 grant execute on function public.edit_community_message(uuid, text)

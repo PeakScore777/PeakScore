@@ -58,3 +58,4 @@ comment on function public.get_keruv_security_status() is
   'Founder-only KÉRUV status. Each guard flag checks the active trigger or function definition, not merely the existence of a helper.';
 
 commit;
+;

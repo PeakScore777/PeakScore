@@ -43,3 +43,4 @@ create policy community_chat_typing_broadcast_send
   );
 
 commit;
+;

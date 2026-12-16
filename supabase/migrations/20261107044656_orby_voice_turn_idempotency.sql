@@ -92,3 +92,4 @@ $$;
 
 revoke all on function public.orby_save_voice_turn(uuid, uuid, uuid, text, text) from public, anon, authenticated;
 grant execute on function public.orby_save_voice_turn(uuid, uuid, uuid, text, text) to service_role;
+;

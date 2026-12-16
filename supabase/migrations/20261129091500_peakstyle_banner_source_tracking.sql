@@ -3,7 +3,6 @@
 -- storage paths on every click.
 alter table public.community_member_profiles
   add column if not exists banner_poster_id uuid;
-
 do $migration$
 begin
   if not exists (
@@ -20,7 +19,6 @@ begin
   end if;
 end;
 $migration$;
-
 create or replace function public.clear_stale_banner_poster_source()
 returns trigger
 language plpgsql
@@ -36,14 +34,11 @@ begin
   return new;
 end;
 $function$;
-
 drop trigger if exists community_member_profiles_clear_banner_poster_source
   on public.community_member_profiles;
-
 create trigger community_member_profiles_clear_banner_poster_source
 before update of banner_path on public.community_member_profiles
 for each row execute function public.clear_stale_banner_poster_source();
-
 -- Backfill source IDs for already-applied collection banners by matching the
 -- exact copied object size and ETag. No Storage files are modified.
 update public.community_member_profiles as profile

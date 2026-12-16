@@ -105,3 +105,4 @@ comment on function private.keruv_guard_community_message() is
   'KÉRUV blocks adult links and explicit porn requests for every role, publishes a visible chat notice and suppresses the attempted row; other protections continue unchanged.';
 
 commit;
+;

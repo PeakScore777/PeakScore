@@ -35,3 +35,4 @@ create policy "admins manage archivo oculto os wallpapers"
     select 1 from public.profiles p
     where p.id = (select auth.uid()) and p.role = 'admin'
   ));
+;

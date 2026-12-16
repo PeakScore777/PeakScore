@@ -1,7 +1,3 @@
--- The attachment limiter was still using the old three-column conflict target
--- after community_rate_limits was compacted to PRIMARY KEY (user_id, action_key).
--- Keep the eight-upload hourly limit, reset the counter on a new hour, and
--- expose the RPC only to authenticated server callers.
 create or replace function public.consume_community_attachment_rate_limit()
 returns boolean
 language plpgsql
@@ -41,3 +37,4 @@ $function$;
 
 revoke all on function public.consume_community_attachment_rate_limit() from public, anon;
 grant execute on function public.consume_community_attachment_rate_limit() to authenticated, service_role;
+;

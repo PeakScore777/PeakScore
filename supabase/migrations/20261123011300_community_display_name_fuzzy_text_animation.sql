@@ -25,3 +25,4 @@ alter table public.community_member_profiles
   check (display_name_animation in ('decrypt', 'signal-break', 'fuzzy-text'));
 
 commit;
+;

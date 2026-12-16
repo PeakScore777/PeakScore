@@ -7,3 +7,4 @@ comment on column public.community_bot_messages.metadata is
   'Structured first-party guardian card payload. Visibility follows bot_key-specific row-level security: Founder-private for KÉRUV and channel-scoped for RAFAEL.';
 
 commit;
+;

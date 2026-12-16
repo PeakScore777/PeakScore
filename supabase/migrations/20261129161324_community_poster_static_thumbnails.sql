@@ -1,5 +1,3 @@
--- Store a small static JPEG preview next to each poster video.
--- The thumbnail is generated once by the browser on upload or on-demand for legacy items.
 alter table public.community_poster_collection
   add column if not exists thumbnail_path text;
 
@@ -23,3 +21,4 @@ $migration$;
 
 comment on column public.community_poster_collection.thumbnail_path is
   'Cached static JPEG preview used in the poster collection so grid scrolling never decodes the source video.';
+;

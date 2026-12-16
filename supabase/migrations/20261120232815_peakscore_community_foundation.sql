@@ -1,7 +1,3 @@
--- PeakScore Community foundation
--- Global community channels, messages and reactions.
--- All public-facing access is authenticated and constrained by RLS.
-
 create table if not exists public.community_channels (
   id uuid primary key default gen_random_uuid(),
   slug text not null unique,
@@ -135,13 +131,10 @@ values
   ('eventos', 'eventos', 'Encuentros, actividades y eventos de la comunidad.', 'AULAS Y EVENTOS', 10)
 on conflict (slug) do nothing;
 
--- PostgreSQL Changes powers the first version of live chat.
--- At larger scale, migrate message fan-out to private Realtime Broadcast channels.
 do $$
 begin
   if not exists (
-    select 1
-    from pg_publication_tables
+    select 1 from pg_publication_tables
     where pubname = 'supabase_realtime'
       and schemaname = 'public'
       and tablename = 'community_messages'
@@ -150,8 +143,7 @@ begin
   end if;
 
   if not exists (
-    select 1
-    from pg_publication_tables
+    select 1 from pg_publication_tables
     where pubname = 'supabase_realtime'
       and schemaname = 'public'
       and tablename = 'community_reactions'
@@ -159,4 +151,4 @@ begin
     alter publication supabase_realtime add table public.community_reactions;
   end if;
 end
-$$;
+$$;;

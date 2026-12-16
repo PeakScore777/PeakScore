@@ -14,4 +14,4 @@ delete from public.community_profile_cosmetics
 where id = 'plate-founder-tech'
   and category = 'nameplate';
 
-commit;
+commit;;

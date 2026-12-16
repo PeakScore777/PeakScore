@@ -75,3 +75,4 @@ comment on function public.resolve_miguel_security_incident(uuid, text) is
   'Founder-only incident resolution. Closes MIGUEL incident and writes a private security audit event with the resolution note in the same transaction.';
 
 commit;
+;

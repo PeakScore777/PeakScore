@@ -43,3 +43,4 @@ $function$;
 
 revoke all on function public.orby_promote_next_manual_knowledge_job() from public, anon, authenticated;
 grant execute on function public.orby_promote_next_manual_knowledge_job() to service_role;
+;

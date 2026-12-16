@@ -81,3 +81,4 @@ $$;
 
 revoke all on function public.prune_creator_content_thumbnails(uuid, uuid) from public, anon;
 grant execute on function public.prune_creator_content_thumbnails(uuid, uuid) to authenticated;
+;

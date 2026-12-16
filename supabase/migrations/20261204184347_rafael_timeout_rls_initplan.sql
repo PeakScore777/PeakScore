@@ -34,3 +34,4 @@ comment on policy community_bot_messages_read_own_rafael_timeout
   'Only the targeted member can read their Rafael automatic-timeout notice in a currently visible channel; auth.uid is evaluated once per statement.';
 
 commit;
+;

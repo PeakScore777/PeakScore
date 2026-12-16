@@ -264,3 +264,4 @@ comment on table private.community_guardian_review_queue is
   'Private human-review queue opened by RAFAEL after three conduct warnings in a rolling 30-day window. No automatic sanctions.';
 
 commit;
+;

@@ -13,4 +13,4 @@ create policy "Admins manage lesson questions" on public.lesson_questions for al
 using(exists(select 1 from public.profiles p where p.id=auth.uid() and p.role='admin'))
 with check(exists(select 1 from public.profiles p where p.id=auth.uid() and p.role='admin'));
 drop policy if exists "Authenticated users read published lesson questions" on public.lesson_questions;
-create policy "Authenticated users read published lesson questions" on public.lesson_questions for select to authenticated using(is_published=true);
+create policy "Authenticated users read published lesson questions" on public.lesson_questions for select to authenticated using(is_published=true);;

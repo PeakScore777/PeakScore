@@ -2,7 +2,6 @@
 -- Icons remain static raster images. Media uploads are validated by the server route.
 
 begin;
-
 alter table public.community_spaces
   drop constraint if exists community_spaces_banner_path_format,
   add constraint community_spaces_banner_path_format
@@ -10,7 +9,6 @@ alter table public.community_spaces
       banner_path is null
       or banner_path ~ ('^spaces/' || id::text || '/[0-9a-f-]{36}[.](png|jpg|webp|gif|mp4|wav)$')
     );
-
 insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
 values (
   'community-profile-avatars',
@@ -23,7 +21,6 @@ on conflict (id) do update
 set public = true,
     file_size_limit = 20971520,
     allowed_mime_types = array['image/png','image/jpeg','image/webp','image/gif','video/mp4','audio/wav'];
-
 create or replace function public.update_community_space_asset(
   p_space_id uuid,
   p_asset_type text,
@@ -96,8 +93,6 @@ begin
   return true;
 end;
 $function$;
-
 revoke all on function public.update_community_space_asset(uuid,text,text) from public, anon, authenticated;
 grant execute on function public.update_community_space_asset(uuid,text,text) to authenticated;
-
 commit;

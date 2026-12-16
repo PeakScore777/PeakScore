@@ -1,3 +1,4 @@
+
 create or replace function public.answer_archivo_oculto_question_atomic(
   p_user_id uuid,
   p_session_id uuid,
@@ -46,6 +47,7 @@ begin
     raise exception 'QUESTION_NOT_IN_SESSION';
   end if;
 
+  -- Legacy in-memory questions keep their existing compatibility path.
   if p_question_id like 'ao-%' then
     raise exception 'QUESTION_LEGACY';
   end if;
@@ -61,6 +63,8 @@ begin
     raise exception 'QUESTION_NOT_AVAILABLE';
   end if;
 
+  -- The answer key copied into the session is authoritative. Verify it has
+  -- not drifted from the published row before scoring.
   if (v_session.answer_key ->> p_question_id)::integer <> v_correct_option then
     raise exception 'SESSION_ANSWER_KEY_MISMATCH';
   end if;
@@ -68,10 +72,18 @@ begin
   v_is_correct := v_correct_option = p_selected_option;
 
   insert into public.game_round_answers (
-    session_id, user_id, question_id, selected_option, is_correct
+    session_id,
+    user_id,
+    question_id,
+    selected_option,
+    is_correct
   )
   values (
-    p_session_id, p_user_id, p_question_id, p_selected_option, v_is_correct
+    p_session_id,
+    p_user_id,
+    p_question_id,
+    p_selected_option,
+    v_is_correct
   )
   on conflict (session_id, question_id) do nothing
   returning is_correct, selected_option
@@ -114,3 +126,4 @@ grant execute on function public.answer_archivo_oculto_question_atomic(uuid, uui
 
 create index if not exists game_round_answers_user_id_idx
   on public.game_round_answers (user_id);
+;

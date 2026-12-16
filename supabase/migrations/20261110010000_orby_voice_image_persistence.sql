@@ -7,7 +7,6 @@ alter table public.orby_messages
   add column if not exists teaching_board jsonb,
   add column if not exists generated_image_path text,
   add column if not exists voice_turn_id uuid;
-
 create table if not exists public.orby_voice_turn_receipts (
   conversation_id uuid not null,
   user_id uuid not null references auth.users(id) on delete cascade,
@@ -19,10 +18,8 @@ create table if not exists public.orby_voice_turn_receipts (
     references public.orby_conversations (id, user_id)
     on delete cascade
 );
-
 create unique index if not exists orby_voice_turn_receipts_turn_unique
   on public.orby_voice_turn_receipts (conversation_id, user_id, turn_id);
-
 do $$
 begin
   if not exists (
@@ -38,19 +35,15 @@ begin
   end if;
 end;
 $$;
-
 alter table public.orby_voice_turn_receipts enable row level security;
 revoke all on public.orby_voice_turn_receipts from public, anon, authenticated;
 grant all on public.orby_voice_turn_receipts to service_role;
-
 create unique index if not exists orby_messages_voice_turn_id_unique
   on public.orby_messages (conversation_id, user_id, voice_turn_id)
   where role = 'assistant' and voice_turn_id is not null;
-
 -- The selected subject and the turn pair must commit or roll back together.
 -- Drop the previous six-argument overload so PostgREST never sees ambiguous defaults.
 drop function if exists public.orby_save_voice_turn_with_board(uuid, uuid, uuid, text, text, jsonb);
-
 create or replace function public.orby_save_voice_turn_with_board(
   p_user_id uuid,
   p_conversation_id uuid,
@@ -198,10 +191,8 @@ begin
   return jsonb_build_object('ok', true, 'already_saved', false);
 end;
 $$;
-
 revoke all on function public.orby_save_voice_turn_with_board(uuid, uuid, uuid, text, text, jsonb, text) from public, anon, authenticated;
 grant execute on function public.orby_save_voice_turn_with_board(uuid, uuid, uuid, text, text, jsonb, text) to service_role;
-
 create or replace function public.orby_attach_voice_turn_image(
   p_user_id uuid,
   p_conversation_id uuid,
@@ -265,8 +256,5 @@ begin
   return jsonb_build_object('ok', true, 'already_attached', false);
 end;
 $$;
-
 revoke all on function public.orby_attach_voice_turn_image(uuid, uuid, uuid, text) from public, anon, authenticated;
 grant execute on function public.orby_attach_voice_turn_image(uuid, uuid, uuid, text) to service_role;
-
-

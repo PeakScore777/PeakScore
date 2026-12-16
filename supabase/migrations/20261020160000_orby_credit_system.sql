@@ -9,7 +9,6 @@ create table if not exists public.orby_credit_accounts (
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );
-
 create table if not exists public.orby_credit_ledger (
   id bigint generated always as identity primary key,
   user_id uuid not null references auth.users(id) on delete cascade,
@@ -20,12 +19,10 @@ create table if not exists public.orby_credit_ledger (
   created_at timestamptz not null default now(),
   unique (user_id, request_id, reason)
 );
-
 alter table public.orby_credit_accounts enable row level security;
 alter table public.orby_credit_ledger enable row level security;
 revoke all on public.orby_credit_accounts from anon, authenticated;
 revoke all on public.orby_credit_ledger from anon, authenticated;
-
 create or replace function public.orby_reserve_credits(
   p_user_id uuid, p_request_id uuid, p_cost integer, p_has_image boolean
 ) returns jsonb
@@ -99,7 +96,6 @@ begin
   return jsonb_build_object('ok', true, 'balance', v_account.balance, 'cost', p_cost);
 end;
 $$;
-
 create or replace function public.orby_refund_credits(p_user_id uuid, p_request_id uuid)
 returns jsonb language plpgsql security definer set search_path = ''
 as $$
@@ -140,8 +136,6 @@ begin
   return jsonb_build_object('ok', true, 'balance', v_account.balance);
 end;
 $$;
-
-
 create or replace function public.orby_get_credits(p_user_id uuid)
 returns jsonb
 language plpgsql security definer set search_path = ''
@@ -206,16 +200,12 @@ begin
   );
 end;
 $$;
-
 revoke all on function public.orby_get_credits(uuid) from public, anon, authenticated;
 grant execute on function public.orby_get_credits(uuid) to service_role;
-
 revoke all on function public.orby_reserve_credits(uuid, uuid, integer, boolean) from public, anon, authenticated;
 revoke all on function public.orby_refund_credits(uuid, uuid) from public, anon, authenticated;
 grant execute on function public.orby_reserve_credits(uuid, uuid, integer, boolean) to service_role;
 grant execute on function public.orby_refund_credits(uuid, uuid) to service_role;
-
-
 create table if not exists public.orby_credit_admin_audit (
   id bigint generated always as identity primary key,
   target_user_id uuid not null references auth.users(id) on delete cascade,
@@ -225,11 +215,8 @@ create table if not exists public.orby_credit_admin_audit (
   reason text not null check (char_length(reason) between 10 and 500),
   created_at timestamptz not null default now()
 );
-
 alter table public.orby_credit_admin_audit enable row level security;
 revoke all on public.orby_credit_admin_audit from anon, authenticated;
-
-
 create or replace function public.orby_set_promo_status(
   p_target_user_id uuid,
   p_admin_user_id uuid,
@@ -273,6 +260,5 @@ begin
   return jsonb_build_object('ok', true, 'oldStatus', v_old_status, 'newStatus', p_new_status);
 end;
 $$;
-
 revoke all on function public.orby_set_promo_status(uuid, uuid, text, text) from public, anon, authenticated;
 grant execute on function public.orby_set_promo_status(uuid, uuid, text, text) to service_role;

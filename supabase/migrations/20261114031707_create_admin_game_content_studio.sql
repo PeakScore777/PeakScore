@@ -81,4 +81,4 @@ create policy "game questions admin role all"
   with check (
     exists (select 1 from public.profiles p
       where p.id = (select auth.uid()) and p.role = 'admin')
-  );
+  );;

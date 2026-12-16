@@ -12,3 +12,4 @@ alter table public.community_member_profiles
     'shuffle-flip',
     'shuffle'
   ));
+;

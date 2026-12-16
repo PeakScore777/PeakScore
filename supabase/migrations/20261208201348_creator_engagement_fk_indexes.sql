@@ -9,3 +9,4 @@ create index if not exists creator_content_views_viewer_idx
 
 create index if not exists creator_creator_follows_follower_idx
   on public.creator_creator_follows (follower_id);
+;

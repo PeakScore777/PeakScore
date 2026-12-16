@@ -27,3 +27,4 @@ where id = 'community-attachments';
 
 comment on table public.community_message_polls is
   'Founder-authored polls rendered in the same channel timeline as their parent community message.';
+;

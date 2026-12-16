@@ -25,3 +25,4 @@ $$;
 
 comment on function public.publish_due_creator_contents() is
   'Called by Supabase pg_cron every minute. Publishes only due, validated, free Creator content with public or unlisted visibility.';
+;

@@ -13,10 +13,8 @@ create table if not exists public.orby_knowledge_documents (
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );
-
 create index if not exists orby_knowledge_documents_status_subject_idx
   on public.orby_knowledge_documents (status, subject, created_at desc);
-
 create table if not exists public.orby_knowledge_chunks (
   id uuid primary key default gen_random_uuid(),
   document_id uuid not null references public.orby_knowledge_documents(id) on delete cascade,
@@ -32,17 +30,14 @@ create table if not exists public.orby_knowledge_chunks (
   created_at timestamptz not null default now(),
   unique (document_id, chunk_index)
 );
-
 create index if not exists orby_knowledge_chunks_search_idx
   on public.orby_knowledge_chunks using gin (search_vector);
 create index if not exists orby_knowledge_chunks_document_page_idx
   on public.orby_knowledge_chunks (document_id, page_number, chunk_index);
-
 alter table public.orby_knowledge_documents enable row level security;
 alter table public.orby_knowledge_chunks enable row level security;
 revoke all on public.orby_knowledge_documents, public.orby_knowledge_chunks from public, anon, authenticated;
 grant select, insert, update, delete on public.orby_knowledge_documents, public.orby_knowledge_chunks to service_role;
-
 create or replace function public.orby_search_published_knowledge(
   p_query text,
   p_subject text default null,
@@ -82,10 +77,8 @@ as $$
   order by pg_catalog.ts_rank(c.search_vector, q.value) desc
   limit greatest(1, least(coalesce(p_limit,5),8));
 $$;
-
 revoke all on function public.orby_search_published_knowledge(text,text,integer) from public, anon, authenticated;
 grant execute on function public.orby_search_published_knowledge(text,text,integer) to service_role;
-
 create table if not exists public.orby_student_learning_signals (
   id uuid primary key default gen_random_uuid(),
   user_id uuid not null references auth.users(id) on delete cascade,
@@ -99,16 +92,13 @@ create table if not exists public.orby_student_learning_signals (
   confidence numeric(3,2) not null default 0.70 check (confidence >= 0 and confidence <= 1),
   created_at timestamptz not null default now()
 );
-
 create index if not exists orby_student_learning_signals_user_recent_idx
   on public.orby_student_learning_signals (user_id, created_at desc);
 create index if not exists orby_student_learning_signals_user_subject_idx
   on public.orby_student_learning_signals (user_id, subject, learning_state, created_at desc);
-
 alter table public.orby_student_learning_signals enable row level security;
 revoke all on public.orby_student_learning_signals from public, anon, authenticated;
 grant select, insert, update, delete on public.orby_student_learning_signals to service_role;
-
 create table if not exists public.orby_admin_chat_messages (
   id uuid primary key default gen_random_uuid(),
   admin_user_id uuid not null references auth.users(id) on delete cascade,
@@ -117,14 +107,11 @@ create table if not exists public.orby_admin_chat_messages (
   sources jsonb not null default '[]'::jsonb,
   created_at timestamptz not null default now()
 );
-
 create index if not exists orby_admin_chat_messages_owner_recent_idx
   on public.orby_admin_chat_messages (admin_user_id, created_at desc);
-
 alter table public.orby_admin_chat_messages enable row level security;
 revoke all on public.orby_admin_chat_messages from public, anon, authenticated;
 grant select, insert, update, delete on public.orby_admin_chat_messages to service_role;
-
 insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
 values ('orby-knowledge', 'orby-knowledge', false, 20971520, array['application/pdf'])
 on conflict (id) do update

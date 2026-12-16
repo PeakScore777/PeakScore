@@ -114,3 +114,4 @@ drop policy if exists "Users delete their own Orby image objects" on storage.obj
 create policy "Users delete their own Orby image objects"
   on storage.objects for delete to authenticated
   using (bucket_id = 'orby-images' and (storage.foldername(name))[1] = (select auth.uid())::text);
+;

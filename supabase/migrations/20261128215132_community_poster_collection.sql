@@ -1,6 +1,3 @@
--- Shared animated profile-banner collection.
--- Authenticated community members can browse and apply posters.
--- Only platform profiles with role='admin' can publish or remove catalogue assets.
 
 begin;
 
@@ -17,9 +14,9 @@ create table if not exists public.community_poster_collection (
     check (char_length(btrim(title)) between 2 and 36),
   constraint community_poster_collection_content_type_check
     check (
-      (content_type = 'video/mp4' and file_path ~ '^[0-9a-f-]{36}[.](mp4)$')
+      (content_type = 'video/mp4' and file_path ~ '^[0-9a-f-]{36}[.]mp4$')
       or
-      (content_type = 'video/webm' and file_path ~ '^[0-9a-f-]{36}[.](webm)$')
+      (content_type = 'video/webm' and file_path ~ '^[0-9a-f-]{36}[.]webm$')
     ),
   constraint community_poster_collection_size_check
     check (file_size_bytes between 1 and 20971520)
@@ -122,6 +119,9 @@ create policy community_poster_collection_admin_delete
     )
   );
 
+-- Selected videos are copied to each member's own banner object. The profile
+-- banner path remains owner-scoped, while videos are allowed only via the
+-- server-side catalogue apply route.
 update storage.buckets
 set file_size_limit = 20971520,
     allowed_mime_types = array['image/png', 'image/jpeg', 'image/webp', 'image/gif', 'video/mp4', 'video/webm']
@@ -144,3 +144,4 @@ comment on table public.community_poster_collection is
   'Shared animated profile-banner catalogue. Authenticated members can browse; platform admins can publish and remove items.';
 
 commit;
+;

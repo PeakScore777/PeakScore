@@ -47,3 +47,4 @@ alter table public.community_member_profiles
     'prism',
     'chromaflow'
   ));
+;

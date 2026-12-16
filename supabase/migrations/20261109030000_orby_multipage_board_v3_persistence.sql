@@ -141,10 +141,8 @@ begin
   return jsonb_build_object('ok', true);
 end;
 $$;
-
 revoke all on function public.orby_save_turn_with_board(uuid, uuid, text, text, text, text, text, jsonb) from public, anon, authenticated;
 grant execute on function public.orby_save_turn_with_board(uuid, uuid, text, text, text, text, text, jsonb) to service_role;
-
 create or replace function public.orby_save_voice_turn_with_board(
   p_user_id uuid,
   p_conversation_id uuid,
@@ -290,6 +288,5 @@ begin
   return jsonb_build_object('ok', true, 'already_saved', false);
 end;
 $$;
-
 revoke all on function public.orby_save_voice_turn_with_board(uuid, uuid, uuid, text, text, jsonb) from public, anon, authenticated;
 grant execute on function public.orby_save_voice_turn_with_board(uuid, uuid, uuid, text, text, jsonb) to service_role;

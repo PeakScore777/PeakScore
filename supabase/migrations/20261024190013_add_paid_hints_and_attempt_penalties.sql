@@ -56,4 +56,4 @@ begin
 end;
 $function$;
 revoke all on function public.use_que_es_esa_vaina_hint(uuid, uuid, text) from public, anon, authenticated;
-grant execute on function public.use_que_es_esa_vaina_hint(uuid, uuid, text) to service_role;
+grant execute on function public.use_que_es_esa_vaina_hint(uuid, uuid, text) to service_role;;

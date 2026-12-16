@@ -48,3 +48,4 @@ create policy lesson_atom_media_admin_delete
         and p.role = 'admin'
     )
   );
+;

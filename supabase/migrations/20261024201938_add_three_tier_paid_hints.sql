@@ -132,3 +132,4 @@ $function$;
 
 revoke all on function public.use_que_es_esa_vaina_hint(uuid, uuid, text, integer) from public, anon, authenticated;
 grant execute on function public.use_que_es_esa_vaina_hint(uuid, uuid, text, integer) to service_role;
+;

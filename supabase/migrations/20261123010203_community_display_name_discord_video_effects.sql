@@ -12,3 +12,4 @@ alter table public.community_member_profiles
 
 comment on column public.community_member_profiles.display_name_effect is
   'Discord-video-aligned animated display-name effects: plain, gradient, neon, toon, pop, gummy and prism.';
+;

@@ -203,3 +203,4 @@ create index if not exists idx_user_characters_character_id_fk
 -- 5) Remove one redundant, standalone unique index; the primary key already
 -- provides the same uniqueness guarantee for (conversation_id,user_id,turn_id).
 drop index if exists public.orby_voice_turn_receipts_turn_unique;
+;

@@ -227,3 +227,4 @@ grant execute on function public.prune_creator_content_thumbnails(uuid, uuid) to
 
 comment on table public.creator_content_comments is
   'Authenticated student comments and teacher replies for Creator Studio content. Hidden comments remain visible to the content owner for moderation.';
+;

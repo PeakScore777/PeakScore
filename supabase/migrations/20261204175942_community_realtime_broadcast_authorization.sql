@@ -1,6 +1,6 @@
 -- Re-authorize Community typing broadcasts against the same permissions as channel reads/writes.
 -- Realtime caches channel authorization for an open connection; this closes the
--- unauthenticated-by-membership subscription gap for every new subscription.
+-- unauthorized-by-membership subscription gap for every new subscription.
 -- Existing sockets must still be refreshed/closed when a member is restricted.
 
 begin;
@@ -56,4 +56,4 @@ comment on policy community_chat_typing_broadcast_read on realtime.messages is
 comment on policy community_chat_typing_broadcast_send on realtime.messages is
   'Only authenticated members with current view_channels and send_messages permissions may send Community typing broadcasts.';
 
-commit;
+commit;;

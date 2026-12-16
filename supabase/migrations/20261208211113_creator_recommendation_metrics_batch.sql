@@ -58,3 +58,4 @@ revoke all on function public.get_creator_content_public_metrics(uuid[])
   from public, anon;
 grant execute on function public.get_creator_content_public_metrics(uuid[])
   to authenticated;
+;

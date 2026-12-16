@@ -1789,3 +1789,4 @@ comment on function public.resolve_miguel_security_incident(uuid, text) is
   'Founder-only incident resolution with a required note and incident-type-aware private audit.';
 
 commit;
+;

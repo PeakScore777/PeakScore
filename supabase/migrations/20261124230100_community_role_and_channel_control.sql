@@ -514,3 +514,4 @@ revoke all on public.community_public_role_badges from public, anon;
 grant select on public.community_public_role_badges to authenticated;
 
 commit;
+;

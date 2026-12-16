@@ -170,3 +170,4 @@ as $$
   order by f.fused_rank desc, c.page_number asc
   limit greatest(1, least(coalesce(p_limit, 8), 16));
 $$;
+;

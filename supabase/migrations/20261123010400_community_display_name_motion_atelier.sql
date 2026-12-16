@@ -23,3 +23,4 @@ alter table public.community_member_profiles
 
 comment on column public.community_member_profiles.display_name_animation is
   'PeakScore Motion Atelier one-shot display-name entrance preset, tuned for short and long names.';
+;

@@ -230,3 +230,4 @@ revoke all on function public.resolve_rafael_review_case(uuid, text) from public
 grant execute on function public.resolve_rafael_review_case(uuid, text) to authenticated;
 
 commit;
+;

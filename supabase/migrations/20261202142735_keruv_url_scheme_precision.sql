@@ -25,4 +25,4 @@ begin
 end;
 $function$;
 revoke all on function private.keruv_text_has_external_link(text) from public, anon, authenticated, service_role;
-commit;
+commit;;

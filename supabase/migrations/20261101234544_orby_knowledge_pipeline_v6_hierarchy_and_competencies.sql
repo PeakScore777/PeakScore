@@ -1,6 +1,3 @@
--- Pipeline v6 fixes subject-boundary detection, preserves syllabus hierarchy,
--- and reads explicit competency tables with their question counts.
--- Reprocess only active jobs; preserve source PDFs, text and existing embeddings.
 with active_jobs as (
   select id, document_id
   from public.orby_knowledge_jobs
@@ -68,4 +65,4 @@ where exists (
   where j.document_id = d.id
     and j.pipeline_version = 6
     and j.status = 'queued'
-);
+);;

@@ -24,3 +24,4 @@ drop policy if exists "game questions published read" on public.game_questions;
 create policy "game questions published read" on public.game_questions for select to authenticated
 using (status = 'published');
 grant select, insert, update, delete on public.game_questions to authenticated;
+;

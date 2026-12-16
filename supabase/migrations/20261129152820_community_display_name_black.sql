@@ -1,6 +1,3 @@
--- Add pure black to the supported solid display-name palette.
--- Keep the constraint aligned with the editor and profile API allow-list.
-
 alter table public.community_member_profiles
   drop constraint if exists community_member_profiles_display_name_color_check;
 
@@ -14,4 +11,4 @@ alter table public.community_member_profiles
       'plum', 'crimson', 'peach', 'periwinkle', 'orchid', 'silver', 'white',
       'black', 'gray', 'brown', 'cream', 'custom-gradient'
     ]::text[])
-  );
+  );;

@@ -19,4 +19,4 @@ set options=jsonb_set(
   false
 ),
 explanation='La imagen permite observar la estación, las personas y el reloj que parece señalar las 9:17 p. m. Sin embargo, como es una recreación visual del caso y no una fotografía histórica original, funciona como una pista narrativa para el ejercicio, no como prueba auténtica de la hora del acontecimiento. Incluso dentro del caso, la hora visible no demuestra por sí sola cuándo se tomó la imagen ni que el reloj estuviera bien ajustado. Por eso debe contrastarse con las demás fuentes.'
-where id='ed91caea-2bbd-4129-b6b1-8faaad953ebc';
+where id='ed91caea-2bbd-4129-b6b1-8faaad953ebc';;

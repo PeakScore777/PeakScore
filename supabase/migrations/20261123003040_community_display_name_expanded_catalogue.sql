@@ -36,3 +36,4 @@ comment on column public.community_member_profiles.display_name_style is
   'PeakScore display-name font catalogue. Fonts are self-hosted through next/font and may extend beyond the Discord-inspired baseline.';
 comment on column public.community_member_profiles.display_name_effect is
   'PeakScore display-name finish catalogue: solid, gradient, neon, toon, pop, gummy, prism, metallic, outline, shadow, aurora, fire, ice, glitch, holographic.';
+;

@@ -638,3 +638,4 @@ create policy community_founder_guard_live_sessions
   );
 
 commit;
+;

@@ -41,4 +41,4 @@ $migration$;
 comment on function public.moderate_community_meeting_message(uuid,uuid,uuid,text) is
   'Server-only meeting moderation. Accepts service_role from auth.jwt() and retains the legacy claim fallback.';
 
-commit;
+commit;;

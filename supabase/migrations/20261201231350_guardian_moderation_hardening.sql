@@ -527,3 +527,4 @@ comment on function private.rafael_classify_community_message(text) is
 comment on function private.rafael_guard_community_message() is
   'RAFAEL warns after direct personal attacks and sends explicit threats for immediate human review; never applies bans, kicks or timeouts.';
 commit;
+;

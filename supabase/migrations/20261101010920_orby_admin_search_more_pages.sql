@@ -97,3 +97,4 @@ revoke all on function public.orby_search_admin_knowledge(text, text, integer)
   from public, anon, authenticated;
 grant execute on function public.orby_search_admin_knowledge(text, text, integer)
   to service_role;
+;

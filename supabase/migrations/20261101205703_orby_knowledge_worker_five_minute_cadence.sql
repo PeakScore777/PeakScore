@@ -17,4 +17,4 @@ begin
     active := true
   );
 end
-$$;
+$$;;

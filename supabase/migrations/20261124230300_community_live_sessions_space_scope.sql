@@ -134,3 +134,4 @@ create policy community_live_sessions_delete_owner_scheduled
   );
 
 commit;
+;

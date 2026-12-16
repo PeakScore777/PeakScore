@@ -23,4 +23,4 @@ end;
 $migration$;
 
 comment on column public.community_messages.title is
-  'Optional 1-120 character heading for publication-style posts in the #memes channel. NULL for ordinary chat messages and replies.';
+  'Optional 1-120 character heading for publication-style posts in the #memes channel. NULL for ordinary chat messages and replies.';;

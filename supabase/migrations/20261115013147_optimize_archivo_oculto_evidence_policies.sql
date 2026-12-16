@@ -61,3 +61,4 @@ create policy "admins delete archivo oculto evidence"
 
 create index if not exists game_evidence_assets_created_by_idx
   on public.game_evidence_assets(created_by);
+;

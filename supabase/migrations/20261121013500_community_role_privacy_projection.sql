@@ -12,33 +12,27 @@ create table if not exists public.community_public_role_badges (
   constraint community_public_role_badges_color
     check (badge_color ~ '^#[0-9A-Fa-f]{6}$')
 );
-
 alter table public.community_public_role_badges enable row level security;
-
 revoke all on public.community_public_role_badges from public, anon, authenticated, service_role;
 grant select on public.community_public_role_badges to authenticated, service_role;
-
 drop policy if exists community_public_role_badges_read_authenticated
   on public.community_public_role_badges;
 create policy community_public_role_badges_read_authenticated
   on public.community_public_role_badges
   for select to authenticated
   using (true);
-
 -- A role assignment is private metadata. A user may only inspect their own
 -- assignments; public profile badges are served by the projection table above.
 revoke all on public.community_member_roles from public, anon, authenticated, service_role;
 grant select on public.community_member_roles to authenticated, service_role;
 revoke all on public.community_role_catalog from service_role;
 grant select on public.community_role_catalog to service_role;
-
 drop policy if exists community_member_roles_read_authenticated
   on public.community_member_roles;
 create policy community_member_roles_read_authenticated
   on public.community_member_roles
   for select to authenticated
   using (user_id = (select auth.uid()));
-
 create or replace function public.sync_community_public_role_badge_from_member()
 returns trigger
 language plpgsql
@@ -90,17 +84,14 @@ begin
   return new;
 end;
 $function$;
-
 revoke all on function public.sync_community_public_role_badge_from_member()
   from public, anon, authenticated;
-
 drop trigger if exists sync_community_public_role_badge_from_member_trigger
   on public.community_member_roles;
 create trigger sync_community_public_role_badge_from_member_trigger
   after insert or update or delete on public.community_member_roles
   for each row
   execute function public.sync_community_public_role_badge_from_member();
-
 create or replace function public.refresh_community_public_role_badges_from_catalog()
 returns trigger
 language plpgsql
@@ -139,17 +130,14 @@ begin
   return new;
 end;
 $function$;
-
 revoke all on function public.refresh_community_public_role_badges_from_catalog()
   from public, anon, authenticated;
-
 drop trigger if exists refresh_community_public_role_badges_from_catalog_trigger
   on public.community_role_catalog;
 create trigger refresh_community_public_role_badges_from_catalog_trigger
   after insert or update or delete on public.community_role_catalog
   for each row
   execute function public.refresh_community_public_role_badges_from_catalog();
-
 -- Reconcile existing rows and remove any badge that is no longer public.
 insert into public.community_public_role_badges (
   user_id, role_key, label, badge_color, updated_at
@@ -163,7 +151,6 @@ on conflict (user_id, role_key) do update
 set label = excluded.label,
     badge_color = excluded.badge_color,
     updated_at = excluded.updated_at;
-
 delete from public.community_public_role_badges badge
 where not exists (
   select 1
@@ -173,7 +160,6 @@ where not exists (
     and mr.role_key = badge.role_key
     and rc.display_as_badge = true
 );
-
 comment on table public.community_member_roles is
   'Private community role assignments. Authenticated users may read only their own assignments.';
 comment on table public.community_public_role_badges is

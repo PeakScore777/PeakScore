@@ -102,3 +102,4 @@ revoke all on function public.update_community_space_asset(uuid,text,text) from 
 grant execute on function public.update_community_space_asset(uuid,text,text) to authenticated;
 
 commit;
+;

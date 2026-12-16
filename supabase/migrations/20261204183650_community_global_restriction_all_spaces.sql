@@ -42,4 +42,4 @@ $function$;
 comment on function private.can_access_community_space(uuid) is
   'Checks global community restrictions before any space access, then applies membership/visibility and per-space kick rules.';
 
-commit;
+commit;;

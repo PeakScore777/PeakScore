@@ -5,7 +5,6 @@
 
 drop policy if exists community_live_sessions_update_owner_scheduled
   on public.community_live_sessions;
-
 create policy community_live_sessions_update_owner_scheduled
   on public.community_live_sessions
   for update to authenticated
@@ -33,11 +32,9 @@ create policy community_live_sessions_update_owner_scheduled
         and mr.role_key = 'profesor'
     )
   );
-
 -- Both functions qualify their application objects explicitly, so no writable
 -- schema needs to be present in the SECURITY DEFINER execution search path.
 alter function public.ensure_current_user_season()
   set search_path to '';
-
 alter function public.sync_community_public_profile()
   set search_path to '';

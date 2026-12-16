@@ -422,3 +422,4 @@ comment on function public.moderate_community_meeting_message(uuid,uuid,uuid,tex
   'Meeting chat pre-publication gate. Mirrors normal community KÉRUV/RAFAEL content, link, privacy, repetition, contextual and strike policies.';
 
 commit;
+;

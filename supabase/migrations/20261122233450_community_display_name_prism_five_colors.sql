@@ -1,4 +1,3 @@
--- Store five independently selectable color stops for the Discord-style Prism name effect.
 alter table public.community_member_profiles
   add column if not exists display_name_prism_colors text[] not null
     default ARRAY['#FFBD62','#FFF27D','#71E7C0','#79BAFF','#D19AFF']::text[];
@@ -14,4 +13,4 @@ alter table public.community_member_profiles
   );
 
 comment on column public.community_member_profiles.display_name_prism_colors is
-  'Five independently selected color stops used by the display-name Prism effect.';
+  'Five independently selected color stops used by the display-name Prism effect.';;

@@ -107,3 +107,4 @@ revoke all on function public.create_community_message_poll(uuid, text, jsonb, i
   from public, anon, authenticated;
 grant execute on function public.create_community_message_poll(uuid, text, jsonb, integer, boolean)
   to authenticated;
+;

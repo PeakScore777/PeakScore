@@ -6,17 +6,14 @@ alter table public.profiles
   add column if not exists profile_bio text not null default '',
   add column if not exists profile_pronouns text not null default '',
   add column if not exists profile_banner_url text;
-
 -- Profile identity and asset URLs are writable only through the bounded
 -- SECURITY DEFINER / service-role RPCs below. The browser receives no UPDATE grant.
 revoke update on table public.profiles from anon, authenticated;
-
 alter table public.profiles
   drop constraint if exists profiles_peakstyle_bio_length,
   drop constraint if exists profiles_peakstyle_pronouns_length,
   add constraint profiles_peakstyle_bio_length check (char_length(profile_bio) <= 160),
   add constraint profiles_peakstyle_pronouns_length check (char_length(profile_pronouns) <= 32);
-
 -- Store uploaded user artwork in a public-read bucket; writes happen only
 -- through the authenticated server route after server-side image decoding.
 insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
@@ -31,7 +28,6 @@ on conflict (id) do update
 set public = true,
     file_size_limit = 8388608,
     allowed_mime_types = array['image/png','image/jpeg','image/webp']::text[];
-
 -- Public read is needed for community avatars/banners, but no browser role
 -- may write profile-assets directly. These restrictive policies are ANDed
 -- with any broader Storage policies; the service_role server client bypasses RLS.
@@ -40,20 +36,17 @@ create policy peakstyle_profile_assets_block_client_insert
   on storage.objects as restrictive
   for insert to anon, authenticated
   with check (bucket_id <> 'profile-assets');
-
 drop policy if exists peakstyle_profile_assets_block_client_update on storage.objects;
 create policy peakstyle_profile_assets_block_client_update
   on storage.objects as restrictive
   for update to anon, authenticated
   using (bucket_id <> 'profile-assets')
   with check (bucket_id <> 'profile-assets');
-
 drop policy if exists peakstyle_profile_assets_block_client_delete on storage.objects;
 create policy peakstyle_profile_assets_block_client_delete
   on storage.objects as restrictive
   for delete to anon, authenticated
   using (bucket_id <> 'profile-assets');
-
 create table if not exists private.peakstyle_asset_rate_limits (
   user_id uuid not null references public.profiles(id) on delete cascade,
   asset_type text not null check (asset_type in ('avatar','banner')),
@@ -61,10 +54,8 @@ create table if not exists private.peakstyle_asset_rate_limits (
   request_count integer not null default 0 check (request_count >= 0),
   primary key (user_id, asset_type)
 );
-
 alter table private.peakstyle_asset_rate_limits enable row level security;
 revoke all on private.peakstyle_asset_rate_limits from public, anon, authenticated, service_role;
-
 create or replace function public.consume_peakstyle_asset_rate_limit(p_asset_type text)
 returns boolean
 language plpgsql
@@ -100,10 +91,8 @@ begin
   return v_count <= 10;
 end;
 $function$;
-
 revoke all on function public.consume_peakstyle_asset_rate_limit(text) from public, anon, authenticated;
 grant execute on function public.consume_peakstyle_asset_rate_limit(text) to authenticated;
-
 create or replace function public.update_my_peakstyle_asset(
   p_user_id uuid,
   p_asset_type text,
@@ -147,10 +136,8 @@ begin
   return found;
 end;
 $function$;
-
 revoke all on function public.update_my_peakstyle_asset(uuid, text, text) from public, anon, authenticated, service_role;
 grant execute on function public.update_my_peakstyle_asset(uuid, text, text) to service_role;
-
 create table if not exists public.community_profile_cosmetics (
   id text primary key,
   name text not null,
@@ -168,10 +155,8 @@ create table if not exists public.community_profile_cosmetics (
   constraint community_profile_cosmetics_id_format
     check (id ~ '^[a-z][a-z0-9_-]{1,63}$')
 );
-
 create index if not exists community_profile_cosmetics_catalog_idx
   on public.community_profile_cosmetics (category, is_active, price_coins);
-
 create table if not exists public.user_profile_cosmetics (
   user_id uuid not null references public.profiles(id) on delete cascade,
   cosmetic_id text not null references public.community_profile_cosmetics(id) on delete restrict,
@@ -179,10 +164,8 @@ create table if not exists public.user_profile_cosmetics (
   price_paid integer not null check (price_paid >= 0),
   primary key (user_id, cosmetic_id)
 );
-
 create index if not exists user_profile_cosmetics_inventory_idx
   on public.user_profile_cosmetics (user_id, purchased_at desc);
-
 create table if not exists public.user_profile_cosmetic_equipment (
   user_id uuid not null references public.profiles(id) on delete cascade,
   slot text not null check (slot in ('avatar_frame','profile_banner','profile_effect','nameplate','profile_theme')),
@@ -194,7 +177,6 @@ create table if not exists public.user_profile_cosmetic_equipment (
     references public.user_profile_cosmetics(user_id, cosmetic_id)
     on delete cascade
 );
-
 create table if not exists private.peakcoin_cosmetic_ledger (
   id bigint generated always as identity primary key,
   user_id uuid not null references public.profiles(id) on delete restrict,
@@ -204,38 +186,31 @@ create table if not exists private.peakcoin_cosmetic_ledger (
   created_at timestamptz not null default clock_timestamp(),
   unique (user_id, cosmetic_id)
 );
-
 alter table public.community_profile_cosmetics enable row level security;
 alter table public.user_profile_cosmetics enable row level security;
 alter table public.user_profile_cosmetic_equipment enable row level security;
 alter table private.peakcoin_cosmetic_ledger enable row level security;
-
 revoke all on public.community_profile_cosmetics from public, anon, authenticated, service_role;
 revoke all on public.user_profile_cosmetics from public, anon, authenticated, service_role;
 revoke all on public.user_profile_cosmetic_equipment from public, anon, authenticated, service_role;
 revoke all on private.peakcoin_cosmetic_ledger from public, anon, authenticated, service_role;
-
 grant select on public.community_profile_cosmetics to authenticated;
 grant select on public.user_profile_cosmetics to authenticated;
 grant select on public.user_profile_cosmetic_equipment to authenticated;
-
 drop policy if exists community_profile_cosmetics_catalog_read on public.community_profile_cosmetics;
 create policy community_profile_cosmetics_catalog_read
   on public.community_profile_cosmetics for select to authenticated
   using (is_active = true);
-
 drop policy if exists user_profile_cosmetics_own_read on public.user_profile_cosmetics;
 create policy user_profile_cosmetics_own_read
   on public.user_profile_cosmetics for select to authenticated
   using (user_id = (select auth.uid()));
-
 -- Equipped cosmetic references are public presentation metadata. Ownership and
 -- purchase prices remain private to the owning account.
 drop policy if exists user_profile_cosmetic_equipment_public_read on public.user_profile_cosmetic_equipment;
 create policy user_profile_cosmetic_equipment_public_read
   on public.user_profile_cosmetic_equipment for select to authenticated
   using (true);
-
 insert into public.community_profile_cosmetics
   (id, name, description, category, asset_path, preview_path, price_coins, rarity, metadata)
 values
@@ -258,7 +233,6 @@ on conflict (id) do update set
   metadata = excluded.metadata,
   is_active = true,
   updated_at = now();
-
 create or replace function public.purchase_profile_cosmetic(p_cosmetic_id text)
 returns table (success boolean, new_balance integer, owned_cosmetic_id text)
 language plpgsql
@@ -331,10 +305,8 @@ begin
   return query select true, v_balance, v_cosmetic.id;
 end;
 $function$;
-
 revoke all on function public.purchase_profile_cosmetic(text) from public, anon, authenticated;
 grant execute on function public.purchase_profile_cosmetic(text) to authenticated;
-
 create or replace function public.equip_profile_cosmetic(p_cosmetic_id text, p_slot text)
 returns boolean
 language plpgsql
@@ -381,10 +353,8 @@ begin
   return true;
 end;
 $function$;
-
 revoke all on function public.equip_profile_cosmetic(text, text) from public, anon, authenticated;
 grant execute on function public.equip_profile_cosmetic(text, text) to authenticated;
-
 create or replace function public.unequip_profile_cosmetic(p_slot text)
 returns boolean
 language plpgsql
@@ -406,10 +376,8 @@ begin
   return true;
 end;
 $function$;
-
 revoke all on function public.unequip_profile_cosmetic(text) from public, anon, authenticated;
 grant execute on function public.unequip_profile_cosmetic(text) to authenticated;
-
 create or replace function public.update_my_peakstyle_profile(
   p_display_name text,
   p_bio text default '',
@@ -451,10 +419,8 @@ begin
     where p.id = v_user_id;
 end;
 $function$;
-
 revoke all on function public.update_my_peakstyle_profile(text, text, text) from public, anon, authenticated;
 grant execute on function public.update_my_peakstyle_profile(text, text, text) to authenticated;
-
 create or replace function public.get_peakstyle_public_profile(p_user_id uuid)
 returns table (
   id uuid,
@@ -519,10 +485,8 @@ begin
     where profile.id = p_user_id;
 end;
 $function$;
-
 revoke all on function public.get_peakstyle_public_profile(uuid) from public, anon, authenticated;
 grant execute on function public.get_peakstyle_public_profile(uuid) to authenticated;
-
 create or replace function public.get_peakstyle_member_cosmetics(p_user_ids uuid[])
 returns table (
   user_id uuid,
@@ -564,10 +528,8 @@ begin
       and equipment.slot in ('avatar_frame','nameplate');
 end;
 $function$;
-
 revoke all on function public.get_peakstyle_member_cosmetics(uuid[]) from public, anon, authenticated;
 grant execute on function public.get_peakstyle_member_cosmetics(uuid[]) to authenticated;
-
 comment on table public.user_profile_cosmetics is
   'Permanent PeakStyle cosmetic ownership purchased only with profiles.coins (PeakCoins).';
 comment on table private.peakcoin_cosmetic_ledger is

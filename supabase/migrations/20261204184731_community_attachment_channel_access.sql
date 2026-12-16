@@ -30,4 +30,4 @@ create policy community_attachments_read_visible_messages
 comment on policy community_attachments_read_visible_messages on storage.objects is
   'Only active members with view_channels and private-channel visibility may download a community attachment referenced by a visible, non-archived message.';
 
-commit;
+commit;;

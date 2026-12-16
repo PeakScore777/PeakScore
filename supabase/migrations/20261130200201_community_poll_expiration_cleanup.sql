@@ -33,14 +33,18 @@ $function$;
 revoke all on function private.expire_community_message_polls()
   from public, anon, authenticated;
 
+-- Run frequently so the expired message disappears shortly after expires_at.
+-- Reusing the job name updates the schedule if it already exists.
 select cron.schedule(
   'community-poll-expiration',
   '10 seconds',
   $$select private.expire_community_message_polls();$$
 );
 
+-- Keep cron history bounded; completed runs older than 14 days are not needed.
 select cron.schedule(
   'community-poll-expiration-history-cleanup',
   '0 4 * * *',
   $$delete from cron.job_run_details where end_time < now() - interval '14 days';$$
 );
+;

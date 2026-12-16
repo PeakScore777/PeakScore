@@ -76,3 +76,4 @@ end;
 $function$;
 revoke all on function public.claim_que_es_esa_vaina_chest(uuid, integer) from public, anon;
 grant execute on function public.claim_que_es_esa_vaina_chest(uuid, integer) to authenticated;
+;

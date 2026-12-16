@@ -304,3 +304,4 @@ revoke all on function public.set_creator_content_comment_pinned(uuid, boolean)
   from public, anon;
 grant execute on function public.set_creator_content_comment_pinned(uuid, boolean)
   to authenticated;
+;

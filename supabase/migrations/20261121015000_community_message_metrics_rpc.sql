@@ -63,11 +63,9 @@ begin
   order by visible.id;
 end;
 $function$;
-
 revoke all on function public.get_community_message_metrics(uuid[])
   from public, anon, authenticated;
 grant execute on function public.get_community_message_metrics(uuid[])
   to authenticated;
-
 comment on function public.get_community_message_metrics(uuid[]) is
   'Returns RLS-filtered engagement counters and the caller''s like state for at most 60 visible community messages; never returns other users'' reaction identifiers.';

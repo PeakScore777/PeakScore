@@ -136,3 +136,4 @@ set enabled = true,
     ai_cycle_date = (now() at time zone 'America/Bogota')::date,
     updated_at = now()
 where id = 1;
+;

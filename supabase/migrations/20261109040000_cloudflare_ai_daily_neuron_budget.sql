@@ -7,11 +7,9 @@ create table if not exists public.orby_provider_daily_neuron_usage (
   updated_at timestamptz not null default now(),
   primary key (usage_date, provider)
 );
-
 alter table public.orby_provider_daily_neuron_usage enable row level security;
 revoke all on public.orby_provider_daily_neuron_usage from anon, authenticated;
 grant all on public.orby_provider_daily_neuron_usage to service_role;
-
 create or replace function public.orby_reserve_cloudflare_neuron_budget(
   p_neurons integer,
   p_daily_limit integer default 8000
@@ -61,6 +59,5 @@ begin
   );
 end;
 $$;
-
 revoke all on function public.orby_reserve_cloudflare_neuron_budget(integer, integer) from public, anon, authenticated;
 grant execute on function public.orby_reserve_cloudflare_neuron_budget(integer, integer) to service_role;

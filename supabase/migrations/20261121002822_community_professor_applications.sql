@@ -151,3 +151,4 @@ comment on table public.community_professor_applications is
   'Private applications for the verified Profesor PeakScore creator role. Application and review data are server-only.';
 comment on function public.review_community_professor_application(uuid,uuid,text,text) is
   'Atomically reviews a pending creator application and assigns the profesor community role only after admin approval.';
+;

@@ -510,3 +510,4 @@ grant execute on function public.resolve_miguel_security_incident(uuid, text)
   to authenticated;
 
 commit;
+;

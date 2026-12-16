@@ -132,4 +132,4 @@ create trigger community_space_role_access_event
   after insert or update or delete on public.community_space_member_roles
   for each row execute function private.publish_community_space_role_access_event();
 
-commit;
+commit;;

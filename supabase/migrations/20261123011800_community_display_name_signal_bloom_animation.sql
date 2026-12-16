@@ -19,3 +19,4 @@ alter table public.community_member_profiles
 update public.community_member_profiles
 set display_name_animation = 'signal-bloom'
 where display_name_animation = 'inkline';
+;

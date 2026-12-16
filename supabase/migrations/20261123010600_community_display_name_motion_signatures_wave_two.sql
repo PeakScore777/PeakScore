@@ -12,3 +12,4 @@ alter table public.community_member_profiles
 
 comment on column public.community_member_profiles.display_name_animation is
   'PeakScore Motion Signatures: cinematic, fantasy, luxury, particle, glass, echo and ember entrances.';
+;

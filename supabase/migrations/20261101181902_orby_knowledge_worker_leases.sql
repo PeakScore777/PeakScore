@@ -194,3 +194,4 @@ create trigger orby_knowledge_chunks_invalidate_pipeline
 after insert or update of content, page_number, chunk_index or delete
 on public.orby_knowledge_chunks
 for each row execute function public.orby_invalidate_knowledge_pipeline_on_chunk_change();
+;

@@ -48,3 +48,4 @@ $function$;
 
 revoke all on function public.update_community_space_asset(uuid,text,text) from public,anon,authenticated;
 grant execute on function public.update_community_space_asset(uuid,text,text) to authenticated;
+;

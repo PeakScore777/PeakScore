@@ -45,3 +45,4 @@ revoke all on function public.search_community_member_profiles(uuid, text, integ
   from public, anon;
 grant execute on function public.search_community_member_profiles(uuid, text, integer)
   to authenticated;
+;

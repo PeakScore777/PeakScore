@@ -143,3 +143,4 @@ $$;
 
 revoke all on function public.get_creator_content_engagement(uuid) from public, anon;
 grant execute on function public.get_creator_content_engagement(uuid) to authenticated;
+;

@@ -147,3 +147,4 @@ comment on function private.miguel_track_community_join() is
   'MIGUEL serializes join-burst counting with a transaction advisory lock, detects 8 new accounts in 2 minutes, and opens a 15-minute temporary containment incident without banning accounts.';
 
 commit;
+;

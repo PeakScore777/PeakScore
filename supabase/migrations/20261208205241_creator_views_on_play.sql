@@ -13,3 +13,4 @@ with check (
       and c.visibility in ('public', 'unlisted')
   )
 );
+;

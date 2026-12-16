@@ -83,3 +83,4 @@ end;
 $$;
 
 revoke all on function private.enforce_community_rate_limit() from public, anon, authenticated;
+;

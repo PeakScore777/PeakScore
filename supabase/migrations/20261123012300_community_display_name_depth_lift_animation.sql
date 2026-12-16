@@ -17,3 +17,4 @@ alter table public.community_member_profiles
     'mistfall',
     'depth-lift'
   ));
+;

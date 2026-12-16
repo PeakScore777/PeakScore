@@ -306,3 +306,4 @@ revoke all on function public.update_community_global_appearance(text) from publ
 grant execute on function public.update_community_global_appearance(text) to authenticated;
 
 commit;
+;

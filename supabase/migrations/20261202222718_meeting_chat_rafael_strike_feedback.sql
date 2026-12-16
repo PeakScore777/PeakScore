@@ -74,3 +74,4 @@ grant execute on function public.moderate_community_meeting_message(uuid,uuid,uu
   to service_role;
 
 commit;
+;

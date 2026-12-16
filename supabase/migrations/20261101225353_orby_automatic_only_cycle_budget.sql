@@ -19,7 +19,6 @@ begin
   end if;
 
   if p_count_toward_auto_budget then
-    -- Serialize only automatic claims against the ten-cycle daily ceiling.
     select ai_cycles_used into v_cycles
     from public.orby_knowledge_automation_settings
     where id = 1
@@ -89,8 +88,6 @@ begin
         updated_at = now()
     where id = v_job.document_id;
   else
-    -- Manual runs are unlimited by the automatic budget and are not recorded
-    -- as automatic review cycles on the document.
     update public.orby_knowledge_documents
     set ingestion_status = case
           when ingestion_status in ('queued','attention_required') then 'processing'
@@ -107,8 +104,6 @@ $function$;
 revoke all on function public.orby_claim_knowledge_job(uuid, integer, boolean) from public, anon, authenticated;
 grant execute on function public.orby_claim_knowledge_job(uuid, integer, boolean) to service_role;
 
--- The currently recorded cycles were administrator-triggered while Autopilot
--- was paused; remove those legacy manual runs from today's automatic-only UI.
 update public.orby_knowledge_automation_settings
 set ai_cycles_used = 0,
     ai_cycle_date = (now() at time zone 'America/Bogota')::date,
@@ -127,4 +122,4 @@ where auto_review_date = (now() at time zone 'America/Bogota')::date
     select 1
     from public.orby_knowledge_automation_settings
     where id = 1 and enabled = false
-  );
+  );;

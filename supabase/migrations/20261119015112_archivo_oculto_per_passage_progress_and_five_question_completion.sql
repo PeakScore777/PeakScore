@@ -1,3 +1,4 @@
+
 create table if not exists public.game_reading_passage_progress (
   user_id uuid not null references auth.users(id) on delete cascade,
   passage_id uuid not null references public.game_reading_passages(id) on delete cascade,
@@ -63,6 +64,7 @@ create trigger game_round_sessions_sync_archivo_progress
   when (old.completed_at is distinct from new.completed_at and new.completed_at is not null)
   execute function public.sync_archivo_oculto_passage_progress();
 
+-- Backfill completed books from sessions that were already closed.
 insert into public.game_reading_passage_progress (
   user_id,
   passage_id,
@@ -189,3 +191,9 @@ $function$;
 revoke all on function public.sync_archivo_oculto_passage_progress() from public, anon, authenticated;
 revoke all on function public.complete_archivo_oculto_session(uuid) from public, anon;
 grant execute on function public.complete_archivo_oculto_session(uuid) to authenticated;
+
+-- Historical session-array indexes are no longer needed: progress is now one
+-- indexed lookup on (user_id, passage_id).
+drop index if exists public.game_round_sessions_question_ids_gin_idx;
+drop index if exists public.game_round_sessions_completed_lookup_idx;
+;

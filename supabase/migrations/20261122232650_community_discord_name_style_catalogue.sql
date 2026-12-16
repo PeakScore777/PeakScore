@@ -1,4 +1,3 @@
--- Align persisted display-name styles with Discord's documented customization catalogue.
 alter table public.community_member_profiles
   drop constraint if exists community_member_profiles_display_name_style_check,
   drop constraint if exists community_member_profiles_display_name_effect_check;
@@ -35,6 +34,6 @@ alter table public.community_member_profiles
     check (display_name_effect in ('plain','gradient','neon','toon','pop','gummy','prism'));
 
 comment on column public.community_member_profiles.display_name_style is
-  'Discord-inspired display-name font preset identifier. Font rendering uses PeakScore local and system-safe font stacks.';
+  'Discord-inspired display-name font preset identifier; font files/appearance are implemented by PeakScore.';
 comment on column public.community_member_profiles.display_name_effect is
-  'Display-name effect preset: solid, gradient, neon, toon, pop, gummy or prism.';
+  'Display-name effect preset: solid, gradient, neon, toon, pop, gummy or prism.';;

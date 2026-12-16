@@ -27,3 +27,4 @@ where not exists (
   select 1 from public.game_case_records r
   where r.passage_id=p.id and r.record_type=e.record_type and r.title=e.title
 );
+;

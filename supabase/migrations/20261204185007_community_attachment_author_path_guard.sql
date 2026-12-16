@@ -48,4 +48,4 @@ comment on policy community_attachments_read_visible_messages on storage.objects
 comment on policy community_message_attachment_path_owner_guard on public.community_messages is
   'Restrictive guard: a new message may reference only an attachment path under the authenticated author UUID with a server-generated UUID filename and sanitized raster extension.';
 
-commit;
+commit;;

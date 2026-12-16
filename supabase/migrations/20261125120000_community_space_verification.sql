@@ -172,3 +172,4 @@ revoke all on function public.review_community_space_verification(uuid,text,text
 grant execute on function public.review_community_space_verification(uuid,text,text) to authenticated;
 
 commit;
+;

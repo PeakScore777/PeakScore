@@ -1,5 +1,3 @@
--- El Archivo Oculto: habilita sesiones y progreso propios del libro interactivo.
--- Se preservan las claves vigentes de los juegos ya existentes.
 alter table public.game_progress
   drop constraint if exists game_progress_game_key_check;
 
@@ -17,8 +15,6 @@ alter table public.game_round_sessions
 create index if not exists game_round_sessions_user_game_created_idx
   on public.game_round_sessions(user_id, game_key, created_at desc);
 
--- Una sola recompensa especial de apertura por cuenta para el Expediente 001.
--- Las respuestas y el mínimo de aciertos se comprueban en Postgres.
 create or replace function public.claim_archivo_oculto_reward(p_session_id uuid)
 returns jsonb
 language plpgsql
@@ -160,4 +156,4 @@ end;
 $function$;
 
 revoke all on function public.claim_archivo_oculto_reward(uuid) from public, anon;
-grant execute on function public.claim_archivo_oculto_reward(uuid) to authenticated;
+grant execute on function public.claim_archivo_oculto_reward(uuid) to authenticated;;

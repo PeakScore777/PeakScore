@@ -7,9 +7,7 @@ create table if not exists private.community_founder_control (
   founder_user_id uuid not null references public.profiles(id) on delete restrict,
   created_at timestamptz not null default now()
 );
-
 revoke all on table private.community_founder_control from public, anon, authenticated;
-
 do $block$
 declare
   v_admin_count integer;
@@ -42,7 +40,6 @@ begin
   on conflict (singleton) do nothing;
 end;
 $block$;
-
 create table if not exists private.community_security_audit (
   id bigint generated always as identity primary key,
   actor_user_id uuid not null references public.profiles(id) on delete restrict,
@@ -58,15 +55,12 @@ create table if not exists private.community_security_audit (
   details jsonb not null default '{}'::jsonb,
   created_at timestamptz not null default now()
 );
-
 create index if not exists community_security_audit_created_idx
   on private.community_security_audit (created_at desc);
 create index if not exists community_security_audit_target_idx
   on private.community_security_audit (target_user_id, created_at desc);
-
 alter table private.community_security_audit enable row level security;
 revoke all on table private.community_security_audit from public, anon, authenticated;
-
 create table if not exists private.community_member_restrictions (
   user_id uuid primary key references public.profiles(id) on delete cascade,
   restriction_type text not null check (restriction_type in ('kick', 'timeout')),
@@ -86,10 +80,8 @@ create table if not exists private.community_member_restrictions (
     or (revoked_at is not null and revoked_by is not null)
   )
 );
-
 alter table private.community_member_restrictions enable row level security;
 revoke all on table private.community_member_restrictions from public, anon, authenticated;
-
 create or replace function private.is_community_founder()
 returns boolean
 language sql
@@ -104,7 +96,6 @@ as $function$
       and founder.founder_user_id = auth.uid()
   );
 $function$;
-
 create or replace function private.is_community_admin()
 returns boolean
 language sql
@@ -122,7 +113,6 @@ as $function$
     )
   );
 $function$;
-
 create or replace function private.is_community_kicked()
 returns boolean
 language sql
@@ -141,7 +131,6 @@ as $function$
         and (restriction.expires_at is null or restriction.expires_at > now())
     );
 $function$;
-
 create or replace function private.is_community_timed_out()
 returns boolean
 language sql
@@ -160,7 +149,6 @@ as $function$
         and restriction.expires_at > now()
     );
 $function$;
-
 revoke all on function private.is_community_founder() from public, anon, authenticated;
 revoke all on function private.is_community_admin() from public, anon, authenticated;
 revoke all on function private.is_community_kicked() from public, anon, authenticated;
@@ -169,7 +157,6 @@ grant execute on function private.is_community_founder() to authenticated;
 grant execute on function private.is_community_admin() to authenticated;
 grant execute on function private.is_community_kicked() to authenticated;
 grant execute on function private.is_community_timed_out() to authenticated;
-
 -- Founder is a protected display role. It is assigned only by this migration;
 -- normal role RPCs explicitly refuse to grant or revoke it.
 insert into public.community_role_catalog (role_key, label, description, badge_color, display_as_badge)
@@ -179,16 +166,13 @@ set label = excluded.label,
     description = excluded.description,
     badge_color = excluded.badge_color,
     display_as_badge = true;
-
 create unique index if not exists community_member_roles_user_role_unique
   on public.community_member_roles (user_id, role_key);
-
 insert into public.community_member_roles (user_id, role_key, assigned_by)
 select founder_user_id, 'fundador', founder_user_id
 from private.community_founder_control
 where singleton = true
 on conflict (user_id, role_key) do nothing;
-
 -- Role assignment/revocation is founder-only. The founder role itself is immutable
 -- through the public API and can never be delegated.
 create or replace function public.assign_community_role(
@@ -229,7 +213,6 @@ begin
   return true;
 end;
 $function$;
-
 create or replace function public.revoke_community_role(
   p_user_id uuid,
   p_role_key text
@@ -257,7 +240,6 @@ begin
   return true;
 end;
 $function$;
-
 -- Admins can only kick or apply a temporary timeout. They cannot ban permanently
 -- through the UI, assign roles, alter permissions, or remove another administrator.
 -- A kick blocks community access until the founder explicitly restores the account.
@@ -348,7 +330,6 @@ begin
   return v_expires_at;
 end;
 $function$;
-
 create or replace function public.restore_community_member(
   p_target_user_id uuid,
   p_reason text default ''
@@ -382,7 +363,6 @@ begin
   return true;
 end;
 $function$;
-
 revoke all on function public.assign_community_role(uuid, text) from public, anon, authenticated;
 revoke all on function public.revoke_community_role(uuid, text) from public, anon, authenticated;
 revoke all on function public.moderate_community_member(uuid, text, integer, text) from public, anon, authenticated;
@@ -391,7 +371,6 @@ grant execute on function public.assign_community_role(uuid, text) to authentica
 grant execute on function public.revoke_community_role(uuid, text) to authenticated;
 grant execute on function public.moderate_community_member(uuid, text, integer, text) to authenticated;
 grant execute on function public.restore_community_member(uuid, text) to authenticated;
-
 -- Remove community access for kicked accounts and write access for timed-out accounts.
 drop policy if exists community_channels_read_active on public.community_channels;
 create policy community_channels_read_active
@@ -409,7 +388,6 @@ create policy community_channels_read_active
       )
     )
   );
-
 drop policy if exists community_messages_read_active_channel on public.community_messages;
 create policy community_messages_read_active_channel
   on public.community_messages
@@ -430,7 +408,6 @@ create policy community_messages_read_active_channel
         )
     )
   );
-
 drop policy if exists community_messages_insert_as_self on public.community_messages;
 create policy community_messages_insert_as_self
   on public.community_messages
@@ -454,7 +431,6 @@ create policy community_messages_insert_as_self
         )
     )
   );
-
 drop policy if exists community_messages_delete_own on public.community_messages;
 create policy community_messages_delete_own
   on public.community_messages
@@ -476,7 +452,6 @@ create policy community_messages_delete_own
         )
     )
   );
-
 drop policy if exists community_comments_read_active on public.community_message_comments;
 create policy community_comments_read_active
   on public.community_message_comments
@@ -499,7 +474,6 @@ create policy community_comments_read_active
         )
     )
   );
-
 drop policy if exists community_comments_insert_as_self on public.community_message_comments;
 create policy community_comments_insert_as_self
   on public.community_message_comments
@@ -534,7 +508,6 @@ create policy community_comments_insert_as_self
         )
     )
   );
-
 drop policy if exists community_comments_delete_own on public.community_message_comments;
 create policy community_comments_delete_own
   on public.community_message_comments
@@ -558,7 +531,6 @@ create policy community_comments_delete_own
         )
     )
   );
-
 drop policy if exists community_reactions_read on public.community_reactions;
 create policy community_reactions_read
   on public.community_reactions
@@ -580,7 +552,6 @@ create policy community_reactions_read
         )
     )
   );
-
 drop policy if exists community_reactions_insert_as_self on public.community_reactions;
 create policy community_reactions_insert_as_self
   on public.community_reactions
@@ -604,7 +575,6 @@ create policy community_reactions_insert_as_self
         )
     )
   );
-
 drop policy if exists community_reactions_delete_own on public.community_reactions;
 create policy community_reactions_delete_own
   on public.community_reactions
@@ -627,7 +597,6 @@ create policy community_reactions_delete_own
         )
     )
   );
-
 -- Kicked accounts must not continue accessing public live community sessions.
 drop policy if exists community_live_sessions_read on public.community_live_sessions;
 create policy community_live_sessions_read
@@ -638,7 +607,6 @@ create policy community_live_sessions_read
     and visibility = 'community'
     and status = any (array['scheduled', 'live'])
   );
-
 drop policy if exists community_live_sessions_insert_professor on public.community_live_sessions;
 create policy community_live_sessions_insert_professor
   on public.community_live_sessions
@@ -658,7 +626,6 @@ create policy community_live_sessions_insert_professor
         and member_role.role_key = 'profesor'
     )
   );
-
 drop policy if exists community_live_sessions_delete_owner_scheduled on public.community_live_sessions;
 create policy community_live_sessions_delete_owner_scheduled
   on public.community_live_sessions
@@ -673,7 +640,6 @@ create policy community_live_sessions_delete_owner_scheduled
         and member_role.role_key = 'profesor'
     )
   );
-
 drop policy if exists community_live_sessions_update_owner_scheduled on public.community_live_sessions;
 create policy community_live_sessions_update_owner_scheduled
   on public.community_live_sessions
@@ -696,7 +662,6 @@ create policy community_live_sessions_update_owner_scheduled
     and ended_at is null
     and visibility = 'community'
   );
-
 comment on table private.community_founder_control is
   'Single immutable community owner. Role assignment and moderation authority is derived from this record, never from client input.';
 comment on table private.community_member_restrictions is

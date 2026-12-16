@@ -70,3 +70,4 @@ alter table public.community_member_profiles
       'chromaflow'
     ]::text[])
   );
+;

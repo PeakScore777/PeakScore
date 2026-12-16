@@ -7,7 +7,6 @@
 revoke update on table public.community_messages from authenticated;
 revoke update (body, edited_at) on table public.community_messages from authenticated;
 drop policy if exists community_messages_update_own_body on public.community_messages;
-
 create or replace function public.edit_community_message(
   p_message_id uuid,
   p_body text
@@ -61,12 +60,10 @@ begin
   return v_edited_at;
 end;
 $function$;
-
 revoke all on function public.edit_community_message(uuid, text)
   from public, anon, authenticated;
 grant execute on function public.edit_community_message(uuid, text)
   to authenticated;
-
 -- Mention suggestions are a local-completion data source. Return only a small
 -- projection and only for people who can view the selected, active channel.
 create or replace function public.search_community_mention_members(
@@ -112,18 +109,14 @@ as $function$
     profile.full_name asc
   limit greatest(1, least(coalesce(p_limit, 8), 8));
 $function$;
-
 revoke all on function public.search_community_mention_members(uuid, text, integer)
   from public, anon, authenticated;
 grant execute on function public.search_community_mention_members(uuid, text, integer)
   to authenticated;
-
 comment on function public.edit_community_message(uuid, text) is
   'Edits only a message body owned by auth.uid() in an active writable channel. Column grants prohibit changing identity, channel, reply or attachment fields.';
 comment on function public.search_community_mention_members(uuid, text, integer) is
   'Returns up to eight public profile projections matching a local @mention query, scoped to users who can view the requested active channel.';
-
-
 -- Resolve the canonical display name of mention tokens before styling them in
 -- the chat. A caller cannot make an arbitrary text label look like a verified
 -- mention, and private-channel targets must themselves be allowed to view it.
@@ -161,11 +154,9 @@ as $function$
   order by profile.full_name asc
   limit 80;
 $function$;
-
 revoke all on function public.resolve_community_mention_members(uuid, uuid[])
   from public, anon, authenticated;
 grant execute on function public.resolve_community_mention_members(uuid, uuid[])
   to authenticated;
-
 comment on function public.resolve_community_mention_members(uuid, uuid[]) is
   'Returns canonical names only for real channel-visible mention targets; caps lookup to 80 IDs and honors private-channel target role visibility.';

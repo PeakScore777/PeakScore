@@ -15,3 +15,4 @@ where role_catalog.display_as_badge = true;
 
 revoke all on public.community_public_role_badges from public, anon;
 grant select on public.community_public_role_badges to authenticated;
+;

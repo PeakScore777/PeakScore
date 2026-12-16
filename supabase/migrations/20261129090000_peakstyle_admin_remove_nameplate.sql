@@ -65,45 +65,37 @@ begin
   );
 end;
 $function$;
-
 revoke all on function public.admin_remove_community_nameplate(text, uuid)
   from public, anon, authenticated, service_role;
 grant execute on function public.admin_remove_community_nameplate(text, uuid)
   to service_role;
- then
+then
     raise exception 'Invalid nameplate id' using errcode = '22023';
-  end if;
-
-  select cosmetic.metadata
+end if;
+select cosmetic.metadata
     into v_metadata
   from public.community_profile_cosmetics as cosmetic
   where cosmetic.id = p_cosmetic_id
     and cosmetic.category = 'nameplate'
   for update;
-
-  if not found then
+if not found then
     return jsonb_build_object('removed', false, 'storagePath', null);
-  end if;
-
-  v_storage_path := v_metadata ->> 'storagePath';
-
-  -- SECURITY DEFINER is required: browser and service-role table writes are
+end if;
+v_storage_path := v_metadata ->> 'storagePath';
+-- SECURITY DEFINER is required: browser and service-role table writes are
   -- intentionally revoked by the PeakStyle migration.
   delete from public.user_profile_cosmetic_equipment
   where cosmetic_id = p_cosmetic_id
     and slot = 'nameplate';
-
-  delete from public.user_profile_cosmetics
+delete from public.user_profile_cosmetics
   where cosmetic_id = p_cosmetic_id;
-
-  -- Preserve the catalogue row so purchase-ledger foreign keys remain valid.
+-- Preserve the catalogue row so purchase-ledger foreign keys remain valid.
   update public.community_profile_cosmetics
   set is_active = false,
       updated_at = now()
   where id = p_cosmetic_id
     and category = 'nameplate';
-
-  return jsonb_build_object(
+return jsonb_build_object(
     'removed', true,
     'storagePath', v_storage_path
   );
@@ -113,4 +105,4 @@ $function$;
 revoke all on function public.admin_remove_community_nameplate(text, uuid)
   from public, anon, authenticated, service_role;
 grant execute on function public.admin_remove_community_nameplate(text, uuid)
-  to service_role;
+  to service_role;;

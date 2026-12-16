@@ -98,3 +98,4 @@ revoke all on function private.ensure_community_voice_channel_settings()
   from public, anon, authenticated, service_role;
 
 commit;
+;

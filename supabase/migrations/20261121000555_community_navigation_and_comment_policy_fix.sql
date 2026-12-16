@@ -1,4 +1,3 @@
--- Keep rankings outside Community and correct nested comment parent scoping.
 update public.community_channels
 set slug = 'logros',
     name = 'logros',
@@ -41,4 +40,4 @@ create policy community_comments_insert_as_self
           and parent.parent_comment_id is null
       )
     )
-  );
+  );;

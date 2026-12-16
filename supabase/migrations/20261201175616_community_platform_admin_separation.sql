@@ -223,3 +223,4 @@ revoke all on function public.moderate_community_member(uuid, text, text, intege
 grant execute on function public.moderate_community_member(uuid, text, text, integer) to authenticated;
 
 commit;
+;

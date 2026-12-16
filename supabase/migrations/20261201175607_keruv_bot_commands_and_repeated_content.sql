@@ -187,3 +187,4 @@ revoke all on function public.get_keruv_security_status() from public, anon;
 grant execute on function public.get_keruv_security_status() to authenticated;
 
 commit;
+;

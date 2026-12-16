@@ -66,3 +66,4 @@ $function$;
 
 drop policy if exists "Platform owner can upload question images"
   on storage.objects;
+;

@@ -11,3 +11,4 @@ alter table public.community_member_profiles
   ));
 
 commit;
+;

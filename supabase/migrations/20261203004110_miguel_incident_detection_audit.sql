@@ -70,3 +70,4 @@ comment on function private.audit_miguel_incident_detection() is
   'Writes a Founder-attributed, append-only audit record whenever MIGUEL opens a new security incident. Only IDs, timestamps and non-message detection metadata are recorded.';
 
 commit;
+;

@@ -327,3 +327,4 @@ comment on function private.keruv_guard_phone_number() is
   'Blocks Colombian, international and unprefixed 10-15 digit phone numbers in message body or attachment alt text, plus shorter numbers explicitly identified as contact details.';
 
 commit;
+;

@@ -1,3 +1,4 @@
+
 alter table public.game_reading_passages
   alter column case_code drop default,
   alter column case_code drop not null;
@@ -29,3 +30,4 @@ create trigger game_reading_passages_assign_archivo_case_code
   execute function public.assign_archivo_oculto_case_code();
 
 revoke all on function public.assign_archivo_oculto_case_code() from public, anon, authenticated;
+;

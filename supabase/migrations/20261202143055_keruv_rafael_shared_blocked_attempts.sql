@@ -641,3 +641,4 @@ comment on function private.keruv_record_blocked_attempt(uuid,uuid,uuid,text,tex
   'Shared KÉRUV/RAFAEL moderation ledger for pre-publication blocks. Repeated blocked attempts count toward the existing 3-strike timeout policy; message IDs are unique attempts and are not required to exist in community_messages.';
 
 commit;
+;

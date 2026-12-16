@@ -59,4 +59,4 @@ end;
 $function$;
 
 revoke all on function public.handle_new_community_member_profile()
-  from public, anon, authenticated;
+  from public, anon, authenticated;;

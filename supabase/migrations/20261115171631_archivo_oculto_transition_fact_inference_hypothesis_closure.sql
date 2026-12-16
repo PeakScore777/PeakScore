@@ -1,5 +1,5 @@
--- Add the transition before the signed statement, label the source-analysis
--- framework, and close the reading with an evidence-based open question.
+-- Add a short transition before the signed statement, then make the source-analysis
+-- section explicit and close the case with an evidence-based open question.
 update public.game_reading_passages p
 set content_blocks = jsonb_insert(
   jsonb_insert(
@@ -20,10 +20,7 @@ set content_blocks = jsonb_insert(
       false
     ),
     '{3}',
-    jsonb_build_object(
-      'type','paragraph',
-      'text',$transition$Para comprobar si la versión del encargado coincide con los registros, los investigadores recuperaron una declaración escrita y firmada por él al día siguiente. Este documento permite examinar con más detalle qué afirmó, cuándo lo declaró y cómo se relaciona su versión con la anotación de las 9:40 p. m. que aparece en el libro de equipajes.$transition$::text
-    ),
+    jsonb_build_object('type','paragraph','text',$transition$Para comprobar si la versión del encargado coincide con los registros, los investigadores recuperaron una declaración escrita y firmada por él al día siguiente. Este documento permite examinar con más detalle qué afirmó, cuándo lo declaró y cómo se relaciona su versión con la anotación de las 9:40 p. m. que aparece en el libro de equipajes.$transition$::text),
     false
   ),
   '{6}',
@@ -44,4 +41,4 @@ where e.title = 'Declaración del encargado'
     from public.game_reading_passages p
     where p.game_key = 'archivo-oculto'
       and p.title = 'El caso de las 9:17'
-  );
+  );;

@@ -262,3 +262,4 @@ comment on column public.creator_contents.visibility is
   'PeakScore visibility: private (owner only), unlisted (direct authenticated link), or public (Explorer).';
 comment on column public.creator_contents.scheduled_at is
   'Scheduled publish time in UTC. The Creator scheduler publishes due free content on the next 15-minute cron tick.';
+;

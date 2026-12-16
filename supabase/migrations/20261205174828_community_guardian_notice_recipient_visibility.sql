@@ -1,8 +1,5 @@
 begin;
 
--- Founder can inspect every bot record. Other members receive only their own
--- Rafael conduct warnings and KÉRUV protection notices. Preserve MIGUEL's
--- existing target/admin/moderator security-alert visibility unchanged.
 drop policy if exists community_bot_messages_read_guardian_scoped
   on public.community_bot_messages;
 
@@ -12,7 +9,6 @@ create policy community_bot_messages_read_guardian_scoped
   to authenticated
   using (
     private.is_platform_admin()
-
     or (
       bot_key = 'rafael'
       and left(coalesce(command_key, ''), 8) = 'warning_'
@@ -31,7 +27,6 @@ create policy community_bot_messages_read_guardian_scoped
           )
       )
     )
-
     or (
       bot_key = 'keruv'
       and left(coalesce(command_key, ''), 11) = 'protection_'
@@ -50,7 +45,6 @@ create policy community_bot_messages_read_guardian_scoped
           )
       )
     )
-
     or (
       bot_key = 'miguel'
       and command_key = any(array[
@@ -88,4 +82,4 @@ comment on policy community_bot_messages_read_guardian_scoped
   on public.community_bot_messages is
   'Founder can read all bot messages. Members can read only their own RAFAEL warning_* and KÉRUV protection_* notices. MIGUEL security alerts retain their existing target/admin/moderator visibility.';
 
-commit;
+commit;;

@@ -1,4 +1,3 @@
--- Server-only settings and per-role permissions for voice/stage channels.
 create table if not exists public.community_voice_channel_settings (
   channel_id uuid primary key references public.community_channels(id) on delete cascade,
   max_participants smallint not null default 25
@@ -45,4 +44,4 @@ insert into public.community_voice_channel_settings (channel_id)
 select id
 from public.community_channels
 where channel_type in ('voice','stage')
-on conflict (channel_id) do nothing;
+on conflict (channel_id) do nothing;;

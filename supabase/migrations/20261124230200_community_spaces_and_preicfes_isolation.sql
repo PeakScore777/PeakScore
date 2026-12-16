@@ -1231,3 +1231,4 @@ grant execute on function public.resolve_community_mention_members(uuid,uuid[])
   to authenticated;
 
 commit;
+;

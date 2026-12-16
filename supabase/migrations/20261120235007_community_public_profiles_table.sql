@@ -1,7 +1,3 @@
--- Replace the SECURITY DEFINER community view and stats RPC with a
--- read-only public projection table. Community clients can see only display
--- fields; private profiles data stays behind the existing profiles RLS.
-
 drop function if exists public.community_get_stats();
 drop view if exists public.community_public_profiles;
 
@@ -18,23 +14,16 @@ alter table public.community_public_profiles enable row level security;
 revoke all on public.community_public_profiles from anon, authenticated;
 grant select on public.community_public_profiles to authenticated;
 
-drop policy if exists community_public_profiles_read_authenticated
-  on public.community_public_profiles;
+drop policy if exists community_public_profiles_read_authenticated on public.community_public_profiles;
 create policy community_public_profiles_read_authenticated
-  on public.community_public_profiles
-  for select to authenticated
-  using (true);
+  on public.community_public_profiles for select to authenticated using (true);
 
 create or replace function public.sync_community_public_profile()
-returns trigger
-language plpgsql
-security definer
+returns trigger language plpgsql security definer
 set search_path = public, pg_temp
 as $$
 begin
-  insert into public.community_public_profiles (
-    id, full_name, avatar_url, level, xp, updated_at
-  )
+  insert into public.community_public_profiles (id, full_name, avatar_url, level, xp, updated_at)
   values (
     new.id,
     coalesce(nullif(btrim(new.full_name), ''), 'Estudiante'),
@@ -49,7 +38,6 @@ begin
     level = excluded.level,
     xp = excluded.xp,
     updated_at = now();
-
   return new;
 end;
 $$;
@@ -60,12 +48,9 @@ drop trigger if exists sync_community_public_profile_trigger on public.profiles;
 create trigger sync_community_public_profile_trigger
   after insert or update of full_name, avatar_url, level, xp
   on public.profiles
-  for each row
-  execute function public.sync_community_public_profile();
+  for each row execute function public.sync_community_public_profile();
 
-insert into public.community_public_profiles (
-  id, full_name, avatar_url, level, xp, updated_at
-)
+insert into public.community_public_profiles (id, full_name, avatar_url, level, xp, updated_at)
 select
   p.id,
   coalesce(nullif(btrim(p.full_name), ''), 'Estudiante'),
@@ -79,4 +64,4 @@ on conflict (id) do update set
   avatar_url = excluded.avatar_url,
   level = excluded.level,
   xp = excluded.xp,
-  updated_at = now();
+  updated_at = now();;

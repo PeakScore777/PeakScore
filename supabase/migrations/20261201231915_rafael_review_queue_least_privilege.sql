@@ -15,3 +15,4 @@ comment on table private.community_guardian_warning_events is
   'Private minimal Rafael warning ledger. No API role has direct table privileges; maintained by the internal guardian trigger.';
 
 commit;
+;

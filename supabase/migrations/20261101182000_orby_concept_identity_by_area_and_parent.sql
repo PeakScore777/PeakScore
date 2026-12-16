@@ -159,6 +159,5 @@ begin
   return saved_concepts;
 end;
 $$;
-
 revoke all on function public.orby_save_knowledge_profile(uuid,jsonb,text) from public, anon, authenticated;
 grant execute on function public.orby_save_knowledge_profile(uuid,jsonb,text) to service_role;

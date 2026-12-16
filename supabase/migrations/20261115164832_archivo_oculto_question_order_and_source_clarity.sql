@@ -14,8 +14,10 @@ set display_order = case
   else q.display_order
 end
 where q.passage_id in (
-  select p.id from public.game_reading_passages p
-  where p.game_key = 'archivo-oculto' and p.title = 'El caso de las 9:17'
+  select p.id
+  from public.game_reading_passages p
+  where p.game_key = 'archivo-oculto'
+    and p.title = 'El caso de las 9:17'
 )
 and q.display_order is null;
 
@@ -47,13 +49,15 @@ update public.game_reading_passages p
 set content_blocks = jsonb_set(
   p.content_blocks,
   '{2,text}',
-  to_jsonb(replace(
-    p.content_blocks->2->>'text',
-    'No obstante, un empleado de mantenimiento aseguró haber visto movimiento de maletas poco después de las 9:40 de la noche.',
-    'Los investigadores consultaron también el libro de equipajes, un documento distinto del registro de pasajeros desaparecido. Allí aparece una anotación de traslado a las 9:40 p. m. Además, un empleado de mantenimiento aseguró haber visto movimiento de maletas poco después de las 9:30 de la noche.'
-  )),
+  to_jsonb(
+    replace(
+      p.content_blocks->2->>'text',
+      'No obstante, un empleado de mantenimiento aseguró haber visto movimiento de maletas poco después de las 9:40 de la noche.',
+      'Los investigadores consultaron también el libro de equipajes, un documento distinto del registro de pasajeros desaparecido. Allí aparece una anotación de traslado a las 9:40 p. m. Además, un empleado de mantenimiento aseguró haber visto movimiento de maletas poco después de las 9:30 de la noche.'
+    )
+  ),
   false
 )
 where p.game_key = 'archivo-oculto'
   and p.title = 'El caso de las 9:17'
-  and p.content_blocks->2->>'text' like '%poco después de las 9:40 de la noche%';
+  and p.content_blocks->2->>'text' like '%poco después de las 9:40 de la noche%';;

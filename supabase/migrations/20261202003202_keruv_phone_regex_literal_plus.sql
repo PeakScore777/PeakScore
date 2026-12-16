@@ -1,6 +1,6 @@
 begin;
 
--- PostgreSQL ARE treats an escaped plus as a quantifier, not a literal plus sign.
+-- PostgreSQL ARE treats \+ as a quantifier, not a literal plus sign.
 -- Use [+] so country-code patterns require an actual leading plus or 00.
 create or replace function private.keruv_guard_phone_number()
 returns trigger
@@ -44,3 +44,4 @@ comment on function private.keruv_guard_phone_number() is
   'KÉRUV blocks Colombian mobile and fixed-line numbers and explicitly country-prefixed international phone numbers in community message bodies and image alt text, including edits. Literal plus prefixes use PostgreSQL character class syntax to avoid false positives.';
 
 commit;
+;

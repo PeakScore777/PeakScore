@@ -70,4 +70,4 @@ end;
 $$;
 
 revoke all on function public.orby_take_rate_limit(uuid, text, integer, integer) from public, anon, authenticated;
-grant execute on function public.orby_take_rate_limit(uuid, text, integer, integer) to service_role;
+grant execute on function public.orby_take_rate_limit(uuid, text, integer, integer) to service_role;;

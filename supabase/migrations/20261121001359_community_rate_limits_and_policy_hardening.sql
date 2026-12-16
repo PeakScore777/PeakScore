@@ -191,3 +191,4 @@ create policy community_messages_delete_own
         )
     )
   );
+;

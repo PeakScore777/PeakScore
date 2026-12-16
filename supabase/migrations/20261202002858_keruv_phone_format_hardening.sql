@@ -45,3 +45,4 @@ comment on function private.keruv_guard_phone_number() is
   'KÉRUV blocks Colombian mobile and fixed-line numbers and explicitly country-prefixed international phone numbers in community message bodies and image alt text, including edits.';
 
 commit;
+;

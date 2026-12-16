@@ -1,9 +1,3 @@
--- Founder-only KÉRUV command to clear the currently selected community text channel.
--- Member and bot message dependent rows follow their existing FK cascade/set-null rules.
--- Attachments are returned to the server route for removal from private Storage.
-
-begin;
-
 create or replace function public.keruv_clean_community_channel_chat(p_channel_id uuid)
 returns jsonb
 language plpgsql
@@ -121,6 +115,4 @@ grant execute on function public.keruv_clean_community_channel_chat(uuid)
   to authenticated;
 
 comment on function public.keruv_clean_community_channel_chat(uuid) is
-  'Atomically clears all member and KÉRUV messages from one community channel. Founder-only, audited, and leaves the channel and memberships intact.';
-
-commit;
+  'Atomically clears all member and KÉRUV messages from one community channel. Founder-only, audited, and leaves the channel and memberships intact.';;

@@ -302,3 +302,4 @@ grant execute on function public.edit_creator_content_comment(uuid, text)
   to authenticated;
 grant execute on function public.set_creator_content_comment_pinned(uuid, boolean)
   to authenticated;
+;

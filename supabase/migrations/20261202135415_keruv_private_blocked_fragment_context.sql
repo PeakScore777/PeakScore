@@ -210,3 +210,4 @@ comment on table private.community_keruv_blocked_message_context is
   'Short-lived private KÉRUV context of blocked text fragments. The guard purges entries older than two minutes whenever another vulgarity block occurs.';
 
 commit;
+;

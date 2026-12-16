@@ -118,3 +118,4 @@ grant execute on function private.keruv_text_has_recent_multilingual_vulgarity(u
   to service_role;
 
 commit;
+;

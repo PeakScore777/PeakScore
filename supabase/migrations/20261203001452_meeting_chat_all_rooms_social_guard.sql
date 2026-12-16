@@ -133,3 +133,4 @@ revoke all on function private.rafael_classify_community_meeting_message(text,bo
   from public, anon, authenticated, service_role;
 
 commit;
+;

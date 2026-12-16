@@ -58,15 +58,12 @@ from ranked_names
 where member.user_id = ranked_names.user_id
   and (member.account_name is null or btrim(member.account_name) = '');
 
--- Existing handles are case-insensitively unique.
 create unique index if not exists community_member_profiles_account_name_lower_uidx
   on public.community_member_profiles (lower(account_name));
 
 comment on column public.community_member_profiles.account_name is
   'Stable public @handle derived from the name used at account registration; separate from editable display_name.';
 
--- Auth trigger: create the registered-name handle for new users, without making
--- Auth signup depend on a client-side profile write.
 create or replace function public.handle_new_community_member_account_name()
 returns trigger
 language plpgsql
@@ -110,7 +107,6 @@ begin
   v_account_name := v_base_handle;
   v_display_name := left(v_candidate, 32);
 
-  -- Serialize handle allocation for identical registered names.
   perform pg_advisory_xact_lock(hashtext(lower(v_base_handle)));
 
   if exists (
@@ -151,3 +147,4 @@ drop trigger if exists sync_community_member_account_name on auth.users;
 create trigger sync_community_member_account_name
   after insert or update of raw_user_meta_data on auth.users
   for each row execute function public.handle_new_community_member_account_name();
+;

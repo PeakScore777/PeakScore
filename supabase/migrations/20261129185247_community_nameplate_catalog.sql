@@ -29,3 +29,4 @@ comment on table public.community_profile_cosmetics is
   'PeakStyle profile cosmetics, including static and animated nameplates uploaded through the protected admin API.';
 
 commit;
+;

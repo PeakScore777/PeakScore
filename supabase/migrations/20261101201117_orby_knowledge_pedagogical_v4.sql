@@ -336,3 +336,4 @@ $function$;
 
 revoke all on function public.orby_complete_knowledge_job(uuid, uuid) from public, anon, authenticated;
 grant execute on function public.orby_complete_knowledge_job(uuid, uuid) to service_role;
+;

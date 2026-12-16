@@ -105,4 +105,4 @@ execute function private.keruv_guard_community_message();
 comment on function private.keruv_guard_community_message() is
   'KÉRUV deterministic chat guard: blocks external URLs for regular members and immediate repeated messages.';
 
-commit;
+commit;;

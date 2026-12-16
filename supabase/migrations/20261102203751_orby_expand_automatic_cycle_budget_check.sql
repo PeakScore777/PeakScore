@@ -12,3 +12,4 @@ alter table public.orby_knowledge_automation_settings
 comment on constraint orby_knowledge_automation_ai_cycles_check
   on public.orby_knowledge_automation_settings
   is 'Automatic worker cycles are limited to 100 per rolling seven-hour window.';
+;

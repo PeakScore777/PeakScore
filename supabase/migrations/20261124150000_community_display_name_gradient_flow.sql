@@ -22,3 +22,4 @@ alter table public.community_member_profiles
     'depth-lift',
     'gradient-flow'
   ));
+;

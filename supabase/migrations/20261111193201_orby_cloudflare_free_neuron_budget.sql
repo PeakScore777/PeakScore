@@ -1,12 +1,8 @@
--- Daily Cloudflare Workers AI neuron budget for PeakScore Orby.
--- Service-role-only atomic reservation; fail closed when budget state is unavailable.
-
 create table if not exists public.orby_cloudflare_neuron_budget (
   budget_date date primary key,
   neurons_reserved integer not null default 0 check (neurons_reserved >= 0),
   updated_at timestamptz not null default now()
 );
-
 alter table public.orby_cloudflare_neuron_budget enable row level security;
 revoke all on table public.orby_cloudflare_neuron_budget from public, anon, authenticated;
 grant select, insert, update on table public.orby_cloudflare_neuron_budget to service_role;
@@ -45,6 +41,5 @@ begin
   return jsonb_build_object('allowed', true, 'reserved', v_reserved, 'daily_limit', p_daily_limit);
 end;
 $$;
-
 revoke all on function public.orby_reserve_cloudflare_neuron_budget(integer, integer) from public, anon, authenticated;
-grant execute on function public.orby_reserve_cloudflare_neuron_budget(integer, integer) to service_role;
+grant execute on function public.orby_reserve_cloudflare_neuron_budget(integer, integer) to service_role;;

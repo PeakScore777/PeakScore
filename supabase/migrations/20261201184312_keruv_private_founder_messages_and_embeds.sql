@@ -41,3 +41,4 @@ create policy community_bot_messages_read_platform_admin
   using (private.is_platform_admin());
 
 commit;
+;

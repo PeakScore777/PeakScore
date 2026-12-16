@@ -1,5 +1,3 @@
--- Allow user-owned profile banners to use the same strictly sanitized GIF
--- container supported by the upload API. No external GIF catalogue is exposed.
 begin;
 
 alter table public.community_member_profiles
@@ -20,4 +18,4 @@ set allowed_mime_types = array['image/png', 'image/jpeg', 'image/webp', 'image/g
     file_size_limit = 8388608
 where id = 'community-profile-banners';
 
-commit;
+commit;;

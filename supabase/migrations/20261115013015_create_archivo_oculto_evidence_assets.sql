@@ -63,3 +63,4 @@ create policy "published archivo oculto evidence readable"
         and p.status = 'published'
     )
   );
+;

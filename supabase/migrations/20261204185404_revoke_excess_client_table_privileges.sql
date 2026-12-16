@@ -14,3 +14,4 @@ alter default privileges for role postgres in schema public
   from anon, authenticated;
 
 commit;
+;

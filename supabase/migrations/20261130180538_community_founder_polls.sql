@@ -305,3 +305,4 @@ revoke all on function public.vote_community_message_poll(uuid, integer[])
   from public, anon, authenticated;
 grant execute on function public.vote_community_message_poll(uuid, integer[])
   to authenticated;
+;

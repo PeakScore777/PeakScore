@@ -82,3 +82,4 @@ grant execute on function public.consume_community_meeting_message_rate_limit(uu
   to service_role;
 
 commit;
+;

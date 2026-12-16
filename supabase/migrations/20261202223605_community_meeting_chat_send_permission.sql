@@ -36,3 +36,4 @@ comment on function public.can_send_community_meeting_message(uuid) is
   'Server-verified send permission for meeting chat. Requires authenticated membership, active voice/stage channel, non-read-only channel, view/send permissions and private-channel access.';
 
 commit;
+;

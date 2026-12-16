@@ -2,12 +2,7 @@ update public.game_reading_passages
 set reading_type='Expediente narrativo',
     source_label='Caso ficticio · Evidencias recreadas para práctica de Lectura Crítica · PeakScore',
     content_blocks=jsonb_set(
-      jsonb_set(
-        content_blocks,
-        '{1,alt}',
-        to_jsonb('Recreación visual de la fotografía de una estación ferroviaria ficticia. El reloj parece marcar las 9:17 p. m.'::text),
-        false
-      ),
+      content_blocks,
       '{1,caption}',
       to_jsonb('Recreación visual de una fotografía del caso ficticio. El reloj parece marcar las 9:17 p. m.; la fecha y la hora de la toma deben verificarse dentro del expediente.'::text),
       false
@@ -26,4 +21,4 @@ update public.game_questions
 set clue='En la fotografía recreada de la estación, el reloj parece marcar las 9:17 p. m. Teniendo en cuenta las limitaciones de las fotografías como fuentes de información, ¿cuál interpretación resulta más adecuada?',
     explanation='La imagen permite observar la estación, las personas y el reloj que parece señalar las 9:17 p. m. Sin embargo, como es una recreación visual del caso y no una fotografía histórica original, funciona como una pista narrativa para el ejercicio, no como prueba auténtica de la hora del acontecimiento. Incluso dentro del caso, la hora visible no demuestra por sí sola cuándo se tomó la imagen ni que el reloj estuviera bien ajustado. Por eso debe contrastarse con las demás fuentes.',
     hint='Distingue entre lo que la imagen representa y lo que realmente puede demostrar. ¿Una hora dibujada en un reloj basta para fijar el momento de un acontecimiento?'
-where id='ed91caea-2bbd-4129-b6b1-8faaad953ebc';
+where id='ed91caea-2bbd-4129-b6b1-8faaad953ebc';;

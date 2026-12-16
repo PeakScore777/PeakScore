@@ -51,3 +51,4 @@ $function$;
 
 revoke all on function public.orby_release_knowledge_job(uuid, uuid, text, integer, integer, integer) from public, anon, authenticated;
 grant execute on function public.orby_release_knowledge_job(uuid, uuid, text, integer, integer, integer) to service_role;
+;

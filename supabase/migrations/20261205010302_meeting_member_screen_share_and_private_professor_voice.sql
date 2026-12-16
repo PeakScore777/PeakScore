@@ -107,3 +107,4 @@ where channel.id = settings.channel_id
   and channel.is_archived = false;
 
 commit;
+;

@@ -1,6 +1,3 @@
--- PeakScore Community profile identity layers and expiring custom status.
--- Additive only. These are community identity cosmetics, not PeakStyle academic inventory.
-
 alter table public.community_member_profiles
   add column if not exists avatar_decoration_id text not null default 'none',
   add column if not exists profile_frame_id text not null default 'none',
@@ -47,4 +44,4 @@ alter table public.community_member_profiles
 
 update storage.buckets
 set allowed_mime_types = array['image/png', 'image/jpeg', 'image/webp', 'image/gif']
-where id = 'community-profile-avatars';
+where id = 'community-profile-avatars';;

@@ -59,3 +59,4 @@ set role = excluded.role,
     alibi = excluded.alibi,
     display_order = excluded.display_order,
     updated_at = now();
+;

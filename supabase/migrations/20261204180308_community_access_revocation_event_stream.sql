@@ -221,4 +221,4 @@ comment on table public.community_access_status_events is
 comment on table public.community_space_access_events is
   'Private per-member notification stream for PreICFES access changes; only the affected account can read its events.';
 
-commit;
+commit;;

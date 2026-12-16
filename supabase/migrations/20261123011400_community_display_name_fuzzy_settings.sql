@@ -24,3 +24,4 @@ alter table public.community_member_profiles
 
 comment on column public.community_member_profiles.display_name_fuzzy_settings
   is 'Owner-controlled React Bits FuzzyText display-name rendering settings.';
+;

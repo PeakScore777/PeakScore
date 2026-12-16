@@ -107,3 +107,4 @@ create policy "Admins delete lesson questions"
         and p.role = 'admin'
     )
   );
+;

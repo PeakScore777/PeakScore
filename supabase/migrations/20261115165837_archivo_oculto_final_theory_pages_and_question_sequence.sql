@@ -1,4 +1,3 @@
--- Keep the question order aligned with the evidence the student sees on each spread.
 update public.game_questions q
 set display_order = case
   when q.clue like 'En la fotografía de la estación ferroviaria%' then 1
@@ -21,8 +20,6 @@ where e.title='Declaración del encargado'
     where p.game_key='archivo-oculto' and p.title='El caso de las 9:17'
   );
 
--- Expand the source-evaluation theory and add a separate method paragraph.
--- The last paragraph applies those criteria to the three pieces of evidence.
 update public.game_reading_passages p
 set content_blocks =
   jsonb_set(
@@ -40,4 +37,4 @@ where p.game_key='archivo-oculto'
   and p.title='El caso de las 9:17'
   and jsonb_array_length(p.content_blocks)=6
   and p.content_blocks->4->>'text' like 'El caso demuestra que reconstruir%'
-  and p.content_blocks->5->>'text' like 'Para evaluar el expediente conviene distinguir%';
+  and p.content_blocks->5->>'text' like 'Para evaluar el expediente conviene distinguir%';;

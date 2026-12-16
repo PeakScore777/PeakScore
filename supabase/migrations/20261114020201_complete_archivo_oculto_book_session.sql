@@ -97,3 +97,4 @@ $function$;
 
 revoke all on function public.complete_archivo_oculto_session(uuid) from public, anon;
 grant execute on function public.complete_archivo_oculto_session(uuid) to authenticated;
+;

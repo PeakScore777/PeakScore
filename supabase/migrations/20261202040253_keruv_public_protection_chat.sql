@@ -40,3 +40,4 @@ comment on policy community_bot_messages_read_guardian_scoped
   'Members with channel access can read Rafael warnings and public KÉRUV protection notices; private moderation records remain restricted.';
 
 commit;
+;

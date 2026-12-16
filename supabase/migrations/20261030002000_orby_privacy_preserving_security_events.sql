@@ -40,6 +40,7 @@ begin
     return jsonb_build_object('ok', false, 'code', 'invalid_input');
   end if;
 
+  -- Allow only small, non-content metadata; never store prompts, messages, or image bytes.
   v_metadata := case
     when jsonb_typeof(coalesce(p_metadata, '{}'::jsonb)) = 'object'
       and pg_column_size(p_metadata) <= 2048
@@ -55,4 +56,4 @@ end;
 $$;
 
 revoke all on function public.orby_record_security_event(uuid, text, jsonb) from public, anon, authenticated;
-grant execute on function public.orby_record_security_event(uuid, text, jsonb) to service_role;
+grant execute on function public.orby_record_security_event(uuid, text, jsonb) to service_role;;

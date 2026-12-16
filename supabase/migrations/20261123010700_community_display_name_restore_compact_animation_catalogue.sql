@@ -31,3 +31,4 @@ alter table public.community_member_profiles
 
 comment on column public.community_member_profiles.display_name_animation is
   'PeakScore original 12-option display-name entrance animation catalogue.';
+;

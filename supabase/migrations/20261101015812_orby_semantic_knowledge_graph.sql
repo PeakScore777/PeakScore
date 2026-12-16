@@ -354,3 +354,4 @@ $$;
 
 revoke all on function public.orby_get_related_knowledge(uuid[],text,integer) from public, anon, authenticated;
 grant execute on function public.orby_get_related_knowledge(uuid[],text,integer) to service_role;
+;

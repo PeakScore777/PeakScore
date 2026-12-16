@@ -56,4 +56,4 @@ comment on column public.community_member_profiles.plate_style is
 comment on column public.community_member_profiles.accent_color is
   'Whitelisted community identity studio accent color.';
 comment on column public.community_member_profiles.avatar_frame is
-  'Whitelisted native avatar frame preset in the community identity studio.';
+  'Whitelisted native avatar frame preset in the community identity studio.';;

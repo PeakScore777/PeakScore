@@ -74,3 +74,4 @@ revoke all on function public.get_community_unread_counts(uuid[]) from public, a
 grant execute on function public.get_community_unread_counts(uuid[]) to authenticated;
 
 commit;
+;

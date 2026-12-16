@@ -12,3 +12,4 @@ revoke all on table public.community_public_profiles
 
 comment on table public.community_public_profiles is
   'Retired legacy projection of PeakScore game profiles. Community UI uses community_member_profiles; authenticated clients cannot read this table.';
+;

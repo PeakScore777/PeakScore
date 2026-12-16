@@ -121,3 +121,4 @@ $function$;
 
 revoke all on function public.claim_cuenca_chapter_one_reward(uuid, text[]) from public, anon, authenticated;
 grant execute on function public.claim_cuenca_chapter_one_reward(uuid, text[]) to service_role;
+;

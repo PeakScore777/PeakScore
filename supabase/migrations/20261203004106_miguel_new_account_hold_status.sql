@@ -60,3 +60,4 @@ grant execute on function public.get_my_miguel_raid_hold()
   to authenticated;
 
 commit;
+;

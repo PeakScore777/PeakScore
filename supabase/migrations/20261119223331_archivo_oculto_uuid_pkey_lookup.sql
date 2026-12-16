@@ -1,3 +1,4 @@
+
 create or replace function public.answer_archivo_oculto_question_atomic(
   p_user_id uuid,
   p_session_id uuid,
@@ -39,7 +40,9 @@ begin
      and game_key = 'archivo-oculto'
    for update;
 
-  if not found or v_session.expires_at <= now() or v_session.completed_at is not null then
+  if not found
+     or v_session.expires_at <= now()
+     or v_session.completed_at is not null then
     raise exception 'SESSION_INVALID_OR_EXPIRED';
   end if;
 
@@ -72,7 +75,8 @@ begin
     p_session_id, p_user_id, p_question_id, p_selected_option, v_is_correct
   )
   on conflict (session_id, question_id) do nothing
-  returning is_correct, selected_option into v_saved_is_correct, v_saved_option;
+  returning is_correct, selected_option
+       into v_saved_is_correct, v_saved_option;
 
   if not found then
     select answer.is_correct, answer.selected_option
@@ -81,7 +85,10 @@ begin
      where answer.session_id = p_session_id
        and answer.user_id = p_user_id
        and answer.question_id = p_question_id;
-    if not found then raise exception 'ANSWER_SAVE_FAILED'; end if;
+
+    if not found then
+      raise exception 'ANSWER_SAVE_FAILED';
+    end if;
     v_already_answered := true;
   end if;
 
@@ -100,3 +107,4 @@ begin
   );
 end;
 $function$;
+;

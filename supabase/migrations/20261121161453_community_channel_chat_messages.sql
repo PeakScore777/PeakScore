@@ -292,3 +292,4 @@ comment on column public.community_messages.reply_to_message_id is
   'Optional reply reference to another message in the same text channel. Replies remain first-class messages in the channel timeline.';
 comment on column public.community_messages.attachment_path is
   'Private community-attachments object path, uploaded only through the server-side image sanitizer.';
+;

@@ -149,3 +149,4 @@ comment on function private.keruv_guard_community_message() is
   'KÉRUV blocks external/suspicious links, >5 distinct direct mentions for regular members, and normalized same-channel duplicate posts within 12 seconds.';
 
 commit;
+;

@@ -8,3 +8,4 @@ create policy community_rate_limits_deny_client
   for all to public
   using (false)
   with check (false);
+;

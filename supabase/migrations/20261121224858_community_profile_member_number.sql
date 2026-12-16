@@ -14,4 +14,4 @@ alter table public.community_member_profiles
   check (member_number > 0);
 
 comment on column public.community_member_profiles.member_number is
-  'Stable unique public identifier used by community member profiles. Not an authentication identifier.';
+  'Stable unique public identifier used by community member profiles. Not an authentication identifier.';;

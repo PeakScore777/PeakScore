@@ -19,13 +19,6 @@ create policy "students read active archivo oculto wall frames"
   using (is_active = true);
 
 drop policy if exists "admins manage archivo oculto wall frames" on public.archivo_oculto_wall_frames;
-create policy "admins manage archivo oculto wall frames"
-  on public.archivo_oculto_wall_frames for all to authenticated
-  using (exists (
-    select 1 from public.profiles p
-    where p.id = (select auth.uid()) and p.role = 'admin'
-  ))
-  with check (exists (
-    select 1 from public.profiles p
-    where p.id = (select auth.uid()) and p.role = 'admin'
-  ));
+create policy "admins manage archivo oculto wall frames" on public.archivo_oculto_wall_frames for all to authenticated
+  using (exists (select 1 from public.profiles p where p.id = (select auth.uid()) and p.role = 'admin'))
+  with check (exists (select 1 from public.profiles p where p.id = (select auth.uid()) and p.role = 'admin'));;

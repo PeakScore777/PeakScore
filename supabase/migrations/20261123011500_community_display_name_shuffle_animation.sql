@@ -55,3 +55,4 @@ where display_name_animation = 'fuzzy-text';
 update public.community_member_profiles
 set display_name_fuzzy_settings = jsonb_set(display_name_fuzzy_settings, '{intro}', 'false'::jsonb, true)
 where display_name_animation = 'fuzzy-text';
+;

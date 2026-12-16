@@ -2,7 +2,6 @@
 -- The teacher room is private at the database layer, not merely hidden in the UI.
 
 begin;
-
 create or replace function private.can_write_community_channel(p_channel_id uuid)
 returns boolean
 language sql
@@ -60,16 +59,13 @@ as $function$
         )
     );
 $function$;
-
 revoke all on function private.can_write_community_channel(uuid)
   from public, anon, authenticated, service_role;
 grant usage on schema private to authenticated;
 grant execute on function private.can_write_community_channel(uuid)
   to authenticated;
-
 comment on function private.can_write_community_channel(uuid) is
   'Allows ordinary channel posting unless read-only; global announcements/news, memes and events are writable only by Founder, administrators and moderators.';
-
 -- The target channel rule is enforced by RLS for both normal text messages
 -- and attachment-backed messages. Existing restrictive space/attachment
 -- ownership policies remain in force.
@@ -109,7 +105,6 @@ create policy community_messages_insert_as_self
       )
     )
   );
-
 -- Edits follow exactly the same channel-level authorization as new messages.
 create or replace function public.edit_community_message(
   p_message_id uuid,
@@ -161,12 +156,10 @@ begin
   return v_edited_at;
 end;
 $function$;
-
 revoke all on function public.edit_community_message(uuid,text)
   from public, anon, authenticated;
 grant execute on function public.edit_community_message(uuid,text)
   to authenticated;
-
 -- The upload endpoint performs this server-side permission check before
 -- storing an image; disallowed users cannot leave orphaned uploads behind.
 create or replace function public.can_attach_community_files(p_channel_id uuid)
@@ -190,12 +183,10 @@ as $function$
         )
     );
 $function$;
-
 revoke all on function public.can_attach_community_files(uuid)
   from public, anon, authenticated;
 grant execute on function public.can_attach_community_files(uuid)
   to authenticated;
-
 -- Keep the legacy comment endpoint aligned with channel send permissions.
 drop policy if exists community_comments_insert_as_self on public.community_message_comments;
 create policy community_comments_insert_as_self
@@ -226,7 +217,6 @@ create policy community_comments_insert_as_self
       )
     )
   );
-
 -- This update is intentionally scoped to the global community. The existing
 -- RLS policy exposes the room only to Founder, administrators, moderators and
 -- professors; regular members are excluded from both channel and message reads.
@@ -237,5 +227,4 @@ where space.id = channel.space_id
   and space.space_type = 'global'
   and channel.slug = 'sala-de-profesores'
   and channel.is_archived = false;
-
 commit;

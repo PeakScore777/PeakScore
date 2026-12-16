@@ -133,3 +133,4 @@ $function$;
 
 revoke all on function public.claim_cuenca_chapter_one_reward(text[]) from public, anon;
 grant execute on function public.claim_cuenca_chapter_one_reward(text[]) to authenticated;
+;

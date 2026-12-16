@@ -2,7 +2,6 @@
 -- Reads private moderation and security audit rows without exposing either table to clients.
 
 begin;
-
 create or replace function public.get_community_founder_moderation_snapshot(p_limit integer default 80)
 returns jsonb
 language plpgsql
@@ -76,13 +75,10 @@ begin
   );
 end;
 $function$;
-
 revoke all on function public.get_community_founder_moderation_snapshot(integer)
   from public, anon;
 grant execute on function public.get_community_founder_moderation_snapshot(integer)
   to authenticated;
-
 comment on function public.get_community_founder_moderation_snapshot(integer) is
   'Founder-only snapshot of recent community restrictions and security audit events. Never exposes the private source tables directly.';
-
 commit;

@@ -1,6 +1,3 @@
--- Pipeline v5 reconciles multimodal concepts with every source syllabus row
--- and requires explicit evidence/provenance for competencies and pedagogy.
--- Restart only active jobs; keep PDFs, text chunks and existing embeddings.
 with active_jobs as (
   select id, document_id
   from public.orby_knowledge_jobs
@@ -67,4 +64,4 @@ where exists (
   where j.document_id = d.id
     and j.pipeline_version = 5
     and j.status = 'queued'
-);
+);;

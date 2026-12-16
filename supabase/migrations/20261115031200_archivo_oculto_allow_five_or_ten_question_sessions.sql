@@ -3,4 +3,4 @@ alter table public.game_round_sessions
 
 alter table public.game_round_sessions
   add constraint game_round_sessions_question_ids_check
-  check (cardinality(question_ids) in (5, 10));
+  check (cardinality(question_ids) in (5, 10));;

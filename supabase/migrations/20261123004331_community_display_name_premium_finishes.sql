@@ -20,3 +20,4 @@ alter table public.community_member_profiles
 
 comment on column public.community_member_profiles.display_name_effect is
   'Curated PeakScore display-name finishes: solid, two-colour gradient, restrained neon, toon, pop, gummy, five-colour prism, satin metal, pearl and ink.';
+;

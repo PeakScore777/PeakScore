@@ -65,3 +65,4 @@ comment on function private.publish_community_global_role_access_event() is
   'Emits a self-only Realtime access event after global Community role assignment changes; client refresh only, not server-side socket revocation.';
 
 commit;
+;

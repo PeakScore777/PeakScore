@@ -120,3 +120,4 @@ as $function$
 $function$;
 
 commit;
+;

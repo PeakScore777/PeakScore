@@ -258,3 +258,4 @@ comment on function public.consume_keruv_gemini_budget() is
   'KÉRUV pre-publication Gemini Free Tier budget: maximum 3 requests/minute and 60/day, service-role only, no paid fallback.';
 
 commit;
+;

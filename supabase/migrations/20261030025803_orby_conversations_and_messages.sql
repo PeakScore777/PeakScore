@@ -93,3 +93,4 @@ drop policy if exists "Users delete their own Orby messages" on public.orby_mess
 create policy "Users delete their own Orby messages"
   on public.orby_messages for delete to authenticated
   using ((select auth.uid()) = user_id);
+;

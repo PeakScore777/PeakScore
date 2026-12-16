@@ -166,3 +166,4 @@ begin
     'frozenScore', v_state.frozen_score, 'scoreRequired', v_score_required, 'score', v_score);
 end;
 $function$;
+;

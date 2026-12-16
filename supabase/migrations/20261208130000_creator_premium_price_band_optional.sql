@@ -2,7 +2,6 @@
 -- Keep the nullable column so previously stored proposals remain compatible.
 alter table public.creator_contents
   drop constraint if exists creator_contents_price_band;
-
 alter table public.creator_contents
   add constraint creator_contents_price_band
   check (

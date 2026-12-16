@@ -68,3 +68,4 @@ comment on policy community_bot_messages_read_own_rafael_timeout
   'Lets only the sanctioned member read their own RAFAEL automatic timeout notice; moderation logs stay private.';
 
 commit;
+;

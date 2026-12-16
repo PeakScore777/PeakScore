@@ -45,6 +45,8 @@ before insert on public.community_bot_messages
 for each row
 execute function private.stamp_rafael_warning_recipient();
 
+-- Repair older Rafael warnings where the mentioned member is encoded in the
+-- message body but target_user_id was not included in metadata.
 update public.community_bot_messages bot
 set metadata = coalesce(bot.metadata, '{}'::jsonb)
   || jsonb_build_object('target_user_id', (matched.target_id)::uuid::text)
@@ -59,4 +61,4 @@ from (
 where bot.id = matched.id
   and matched.target_id is not null;
 
-commit;
+commit;;

@@ -8,13 +8,11 @@ alter table public.orby_knowledge_profiles
   add column if not exists exercise_blueprints jsonb not null default '[]'::jsonb,
   add column if not exists common_misconceptions jsonb not null default '[]'::jsonb,
   add column if not exists coverage_audit jsonb not null default '{}'::jsonb;
-
 alter table public.orby_knowledge_documents
   add column if not exists primary_topic_count integer not null default 0,
   add column if not exists subtopic_count integer not null default 0,
   add column if not exists coverage_score numeric(5,2) not null default 0
     check (coverage_score >= 0 and coverage_score <= 100);
-
 create or replace function public.orby_normalize_concept_key(p_value text)
 returns text
 language sql
@@ -31,10 +29,8 @@ as $$
     120
   );
 $$;
-
 revoke all on function public.orby_normalize_concept_key(text) from public, anon, authenticated;
 grant execute on function public.orby_normalize_concept_key(text) to service_role;
-
 create table if not exists public.orby_knowledge_concept_details (
   document_id uuid not null references public.orby_knowledge_documents(id) on delete cascade,
   concept_key text not null,
@@ -52,12 +48,10 @@ create table if not exists public.orby_knowledge_concept_details (
   updated_at timestamptz not null default now(),
   primary key (document_id, concept_key)
 );
-
 create index if not exists orby_knowledge_concept_details_key_idx
   on public.orby_knowledge_concept_details (concept_key, document_id);
 create index if not exists orby_knowledge_concept_details_prerequisite_idx
   on public.orby_knowledge_concept_details using gin (prerequisite_concepts);
-
 create table if not exists public.orby_knowledge_concept_relations (
   document_id uuid not null references public.orby_knowledge_documents(id) on delete cascade,
   source_concept_key text not null,
@@ -71,19 +65,16 @@ create table if not exists public.orby_knowledge_concept_relations (
   primary key (document_id, source_concept_key, target_concept_key, relation_type),
   check (source_concept_key <> target_concept_key)
 );
-
 create index if not exists orby_knowledge_relations_source_idx
   on public.orby_knowledge_concept_relations (source_concept_key, relation_type);
 create index if not exists orby_knowledge_relations_target_idx
   on public.orby_knowledge_concept_relations (target_concept_key, relation_type);
-
 alter table public.orby_knowledge_concept_details enable row level security;
 alter table public.orby_knowledge_concept_relations enable row level security;
 revoke all on public.orby_knowledge_concept_details, public.orby_knowledge_concept_relations
   from public, anon, authenticated;
 grant select, insert, update, delete on public.orby_knowledge_concept_details,
   public.orby_knowledge_concept_relations to service_role;
-
 create or replace function public.orby_save_knowledge_profile_v3(
   p_document_id uuid,
   p_profile jsonb,
@@ -266,10 +257,8 @@ begin
   return saved_concepts;
 end;
 $$;
-
 revoke all on function public.orby_save_knowledge_profile_v3(uuid,jsonb,text) from public, anon, authenticated;
 grant execute on function public.orby_save_knowledge_profile_v3(uuid,jsonb,text) to service_role;
-
 create or replace function public.orby_get_student_learning_mastery(p_user_id uuid)
 returns jsonb
 language sql
@@ -341,10 +330,8 @@ as $$
   ),'[]'::jsonb)
   from scored;
 $$;
-
 revoke all on function public.orby_get_student_learning_mastery(uuid) from public, anon, authenticated;
 grant execute on function public.orby_get_student_learning_mastery(uuid) to service_role;
-
 create or replace function public.orby_get_related_knowledge_v3(
   p_document_ids uuid[],
   p_visibility text default 'published',
@@ -404,10 +391,8 @@ as $$
   order by overlap_count desc,created_at desc
   limit greatest(1,least(coalesce(p_limit,6),10));
 $$;
-
 revoke all on function public.orby_get_related_knowledge_v3(uuid[],text,integer) from public, anon, authenticated;
 grant execute on function public.orby_get_related_knowledge_v3(uuid[],text,integer) to service_role;
-
 -- Subject is a real retrieval constraint, not merely a hint.
 -- Preserve the hybrid RPC return contract while diversifying results by document.
 create or replace function public.orby_search_knowledge_hybrid(
@@ -498,6 +483,5 @@ as $$
   order by fused_rank desc,page_number asc
   limit greatest(1,least(coalesce(p_limit,8),16));
 $$;
-
 revoke all on function public.orby_search_knowledge_hybrid(text,extensions.vector,text,integer,text) from public,anon,authenticated;
 grant execute on function public.orby_search_knowledge_hybrid(text,extensions.vector,text,integer,text) to service_role;

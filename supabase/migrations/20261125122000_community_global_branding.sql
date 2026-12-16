@@ -107,3 +107,4 @@ revoke all on function public.update_community_global_branding(text,text,text,te
 grant execute on function public.update_community_global_branding(text,text,text,text) to authenticated;
 
 commit;
+;

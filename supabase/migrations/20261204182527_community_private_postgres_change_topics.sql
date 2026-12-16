@@ -103,4 +103,4 @@ comment on policy community_unread_private_topic_read on realtime.messages is
 comment on policy community_meeting_chat_private_topic_read on realtime.messages is
   'Private meeting chat subscription: only members authorized to view the active meeting channel may join.';
 
-commit;
+commit;;

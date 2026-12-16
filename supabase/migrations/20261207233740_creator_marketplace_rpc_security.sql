@@ -1,3 +1,4 @@
+
 grant usage on schema private to authenticated;
 
 create or replace function private.reserve_creator_content_upload(p_asset_id uuid)
@@ -243,6 +244,7 @@ $$;
 revoke all on function private.reserve_creator_content_upload(uuid) from public, anon, authenticated;
 revoke all on function private.complete_creator_content_upload(uuid) from public, anon, authenticated;
 revoke all on function private.submit_creator_content(uuid) from public, anon, authenticated;
+
 grant execute on function private.reserve_creator_content_upload(uuid) to authenticated;
 grant execute on function private.complete_creator_content_upload(uuid) to authenticated;
 grant execute on function private.submit_creator_content(uuid) to authenticated;
@@ -252,25 +254,33 @@ returns jsonb
 language sql
 security invoker
 set search_path = ''
-as $$ select private.reserve_creator_content_upload(p_asset_id); $$;
+as $$
+  select private.reserve_creator_content_upload(p_asset_id);
+$$;
 
 create or replace function public.complete_creator_content_upload(p_asset_id uuid)
 returns jsonb
 language sql
 security invoker
 set search_path = ''
-as $$ select private.complete_creator_content_upload(p_asset_id); $$;
+as $$
+  select private.complete_creator_content_upload(p_asset_id);
+$$;
 
 create or replace function public.submit_creator_content(p_content_id uuid)
 returns jsonb
 language sql
 security invoker
 set search_path = ''
-as $$ select private.submit_creator_content(p_content_id); $$;
+as $$
+  select private.submit_creator_content(p_content_id);
+$$;
 
 revoke all on function public.reserve_creator_content_upload(uuid) from public, anon;
 revoke all on function public.complete_creator_content_upload(uuid) from public, anon;
 revoke all on function public.submit_creator_content(uuid) from public, anon;
+
 grant execute on function public.reserve_creator_content_upload(uuid) to authenticated;
 grant execute on function public.complete_creator_content_upload(uuid) to authenticated;
 grant execute on function public.submit_creator_content(uuid) to authenticated;
+;

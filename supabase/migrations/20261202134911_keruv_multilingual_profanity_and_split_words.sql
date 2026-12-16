@@ -268,3 +268,4 @@ comment on function private.keruv_text_has_recent_multilingual_vulgarity(uuid,uu
   'KÉRUV combines the current post with the same author recent messages in the same channel to detect split-word profanity and innuendo.';
 
 commit;
+;

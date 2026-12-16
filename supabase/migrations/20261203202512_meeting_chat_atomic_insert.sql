@@ -84,3 +84,4 @@ grant execute on function public.create_community_meeting_message(uuid,uuid,uuid
   to service_role;
 
 commit;
+;

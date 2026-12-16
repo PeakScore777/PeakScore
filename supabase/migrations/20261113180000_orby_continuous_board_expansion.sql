@@ -142,14 +142,11 @@ begin
   return jsonb_build_object('ok', true);
 end;
 $$;
-
 revoke all on function public.orby_save_turn_with_board(uuid, uuid, text, text, text, text, text, jsonb) from public, anon, authenticated;
 grant execute on function public.orby_save_turn_with_board(uuid, uuid, text, text, text, text, text, jsonb) to service_role;
-
 -- The selected subject and the turn pair must commit or roll back together.
 -- Drop the previous six-argument overload so PostgREST never sees ambiguous defaults.
 drop function if exists public.orby_save_voice_turn_with_board(uuid, uuid, uuid, text, text, jsonb);
-
 create or replace function public.orby_save_voice_turn_with_board(
   p_user_id uuid,
   p_conversation_id uuid,
@@ -297,6 +294,5 @@ begin
   return jsonb_build_object('ok', true, 'already_saved', false);
 end;
 $$;
-
 revoke all on function public.orby_save_voice_turn_with_board(uuid, uuid, uuid, text, text, jsonb, text) from public, anon, authenticated;
 grant execute on function public.orby_save_voice_turn_with_board(uuid, uuid, uuid, text, text, jsonb, text) to service_role;

@@ -41,3 +41,4 @@ revoke all on function public.resolve_community_mention_members(uuid, uuid[])
   from public, anon, authenticated;
 grant execute on function public.resolve_community_mention_members(uuid, uuid[])
   to authenticated;
+;

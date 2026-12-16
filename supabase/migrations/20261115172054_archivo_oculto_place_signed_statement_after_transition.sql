@@ -6,4 +6,4 @@ where e.title = 'Declaración del encargado'
     from public.game_reading_passages p
     where p.game_key = 'archivo-oculto'
       and p.title = 'El caso de las 9:17'
-  );
+  );;

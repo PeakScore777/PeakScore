@@ -1,8 +1,6 @@
+
 begin;
 
--- Prevent self-recursive RLS when a member sends a reply in community_messages.
--- The helper is SECURITY DEFINER and validates parent + channel without
--- re-entering the caller's row policy.
 drop policy if exists community_messages_insert_as_self
   on public.community_messages;
 
@@ -44,3 +42,4 @@ comment on policy community_messages_insert_as_self
   'Allows authenticated members to create messages only as themselves, in channels/spaces they can access and write to; validates quoted parent messages through a SECURITY DEFINER helper to avoid recursive RLS.';
 
 commit;
+;

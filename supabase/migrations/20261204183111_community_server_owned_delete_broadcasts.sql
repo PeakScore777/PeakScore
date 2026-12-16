@@ -96,4 +96,4 @@ comment on function private.broadcast_community_message_deleted() is
 comment on function private.broadcast_community_meeting_message_deleted() is
   'Sends meeting chat deletion events only to the private topic for the deleted message session.';
 
-commit;
+commit;;

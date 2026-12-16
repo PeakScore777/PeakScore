@@ -9,4 +9,4 @@ create index if not exists community_meeting_sessions_screen_share_owner_idx
 comment on column public.community_meeting_sessions.screen_share_user_id is
   'Server-owned reservation for the single active screen share in this meeting session.';
 comment on column public.community_meeting_sessions.screen_share_claimed_at is
-  'Timestamp used to safely reclaim abandoned screen-share reservations after checking LiveKit.';
+  'Timestamp used to safely reclaim abandoned screen-share reservations after checking LiveKit.';;

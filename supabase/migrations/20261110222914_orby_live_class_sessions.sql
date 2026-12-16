@@ -6,4 +6,4 @@ alter table public.orby_conversations
 
 create index if not exists orby_live_classes_user_updated_idx
   on public.orby_conversations (user_id, updated_at desc)
-  where session_type = 'live';
+  where session_type = 'live';;

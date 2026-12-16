@@ -1,8 +1,3 @@
--- Pipeline v7: one concept per academic area + normalized label.
--- A concept appearing under multiple headings retains merged evidence and the
--- most descriptive parent heading. Same-name concepts across different areas
--- remain distinct. Existing source documents and vectors are preserved.
-
 create or replace function public.orby_save_knowledge_profile(
   p_document_id uuid,
   p_profile jsonb,
@@ -70,8 +65,6 @@ begin
   delete from public.orby_knowledge_document_concepts
   where document_id=p_document_id;
 
-  -- Mathematical suffixes such as |X| are treated as notational aliases.
-  -- Parent headings are metadata, not part of the concept's unique identity.
   with raw_concepts as (
     select
       md5(concat_ws(
@@ -192,8 +185,6 @@ $function$;
 revoke all on function public.orby_save_knowledge_profile(uuid,jsonb,text) from public, anon, authenticated;
 grant execute on function public.orby_save_knowledge_profile(uuid,jsonb,text) to service_role;
 
--- Re-run only in-progress documents with the corrected identity/dedup rules.
--- PDFs, page text, and already valid embeddings remain untouched.
 with active_jobs as (
   select id, document_id
   from public.orby_knowledge_jobs
@@ -259,4 +250,4 @@ where exists (
   where j.document_id = d.id
     and j.pipeline_version = 7
     and j.status = 'queued'
-);
+);;

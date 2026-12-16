@@ -67,3 +67,4 @@ create trigger community_messages_guard_everyone_mention
 
 comment on function private.guard_community_everyone_mention_permission() is
   'Rejects @everyone in community messages unless auth.uid() is the configured founder or an administrator.';
+;

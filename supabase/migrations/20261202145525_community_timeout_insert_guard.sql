@@ -38,3 +38,4 @@ comment on function private.enforce_community_timeout() is
   'Rejects direct message, comment and reaction inserts while the authenticated member has an active community timeout, independent of browser state.';
 
 commit;
+;

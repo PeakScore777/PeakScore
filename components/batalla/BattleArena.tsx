@@ -112,10 +112,9 @@ function EquippedPlayerSprite({ onReady }: { onReady: () => void }) {
         const config = validDraft ?? remoteConfig ?? starter;
 
         if (!cancelled && config) setEquipped({ catalog, config });
-        else if (!cancelled) onReady();
       } catch (error) {
         console.error("No se pudo cargar el personaje equipado para la batalla.", error);
-        if (!cancelled) onReady();
+        // Keep the page loader visible: the avatar has not been rendered yet.
       }
     }
 

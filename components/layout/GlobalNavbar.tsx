@@ -46,7 +46,7 @@ type ProfileData = {
   isAdmin?: boolean;
 };
 
-type DropdownName = "learn" | "practice" | "community" | null;
+type DropdownName = "learn" | "explore" | "practice" | "community" | null;
 
 type NavigationItem = {
   href: string;
@@ -76,14 +76,32 @@ function isGoogleHostedAvatar(src: string | null | undefined): boolean {
 
 const LEARN_ITEMS: NavigationItem[] = [
   {
+    href: "/aprender/el-dorado",
+    label: "El Dorado",
+    description: "Juega la aventura de Los Saberes Perdidos.",
+  },
+  {
     href: "/aprender/juegos",
-    label: "Juegos",
+    label: "Minijuegos",
     description: "Aprende jugando y resuelve desafíos.",
   },
   {
     href: "/aprender/mira-y-aprende",
     label: "Mira y aprende",
     description: "Descubre cursos y videos por materia.",
+  },
+];
+
+const EXPLORE_ITEMS: NavigationItem[] = [
+  {
+    href: "/pase",
+    label: "Pase de batalla",
+    description: "Gana estrellas y desbloquea recompensas.",
+  },
+  {
+    href: "/mercado",
+    label: "Mercado",
+    description: "Explora artículos y personaliza tu avatar.",
   },
 ];
 
@@ -645,6 +663,42 @@ export default function GlobalNavbar() {
                 )}
               </div>
 
+              {/* ============================================================
+                  EXPLORA
+              ============================================================ */}
+              <div
+                className="relative after:absolute after:left-0 after:right-0 after:top-full after:h-2 after:content-['']"
+                onMouseEnter={() => setOpenDropdown("explore")}
+                onMouseLeave={() => setOpenDropdown(null)}
+                onFocus={() => setOpenDropdown("explore")}
+              >
+                <button
+                  type="button"
+                  onClick={() => toggleDropdown("explore")}
+                  aria-expanded={openDropdown === "explore"}
+                  className={`${baseNavClass} ${
+                    isActivePath(pathname, "/pase") || isActivePath(pathname, "/mercado")
+                      ? activeNavClass
+                      : normalNavClass
+                  }`}
+                >
+                  Explora
+                  <ChevronDown
+                    className={`h-3.5 w-3.5 opacity-55 transition-transform ${
+                      openDropdown === "explore" ? "rotate-180" : ""
+                    }`}
+                  />
+                </button>
+
+                {openDropdown === "explore" && (
+                  <DropdownPanel
+                    dark={isDark}
+                    items={EXPLORE_ITEMS}
+                    onClose={() => setOpenDropdown(null)}
+                  />
+                )}
+              </div>
+
               {/* PRÁCTICA */}
               <div
                 className="relative after:absolute after:left-0 after:right-0 after:top-full after:h-2 after:content-['']"
@@ -703,45 +757,6 @@ export default function GlobalNavbar() {
                 }`}
               >
                 Retos
-              </Link>
-
-              {/* PASE ESTELAR */}
-              <Link
-                href="/pase"
-                onClick={closeMenus}
-                className={`${baseNavClass} ${
-                  isActivePath(pathname, "/pase")
-                    ? activeNavClass
-                    : normalNavClass
-                }`}
-              >
-                Pase
-              </Link>
-
-              {/* JUEGO */}
-              <Link
-                href="/juego"
-                onClick={closeMenus}
-                className={`${baseNavClass} ${
-                  isActivePath(pathname, "/juego")
-                    ? activeNavClass
-                    : normalNavClass
-                }`}
-              >
-                Juego
-              </Link>
-
-              {/* MERCADO */}
-              <Link
-                href="/mercado"
-                onClick={closeMenus}
-                className={`${baseNavClass} ${
-                  isActivePath(pathname, "/mercado")
-                    ? activeNavClass
-                    : normalNavClass
-                }`}
-              >
-                Mercado
               </Link>
 
               {/* COMUNIDAD */}
@@ -1217,12 +1232,20 @@ export default function GlobalNavbar() {
                   <span>Aprender</span>
                 </MobileNavLink>
                 <MobileNavLink
+                  href="/aprender/el-dorado"
+                  dark={isDark}
+                  active={isActivePath(pathname, "/aprender/el-dorado")}
+                  onClick={closeMenus}
+                >
+                  <span>El Dorado</span>
+                </MobileNavLink>
+                <MobileNavLink
                   href="/aprender/juegos"
                   dark={isDark}
                   active={isActivePath(pathname, "/aprender/juegos")}
                   onClick={closeMenus}
                 >
-                  <span>Juegos</span>
+                  <span>Minijuegos</span>
                 </MobileNavLink>
                 <MobileNavLink
                   href="/aprender/mira-y-aprende"
@@ -1266,23 +1289,15 @@ export default function GlobalNavbar() {
                 </MobileNavLink>
               </section>
 
-              <section className="global-navbar-mobile-drawer-section" aria-label="Mercado">
-                <p>MERCADO</p>
+              <section className="global-navbar-mobile-drawer-section" aria-label="Explora">
+                <p>EXPLORA</p>
                 <MobileNavLink
                   href="/pase"
                   dark={isDark}
                   active={isActivePath(pathname, "/pase")}
                   onClick={closeMenus}
                 >
-                  <span>Pase Estelar</span>
-                </MobileNavLink>
-                <MobileNavLink
-                  href="/juego"
-                  dark={isDark}
-                  active={isActivePath(pathname, "/juego")}
-                  onClick={closeMenus}
-                >
-                  <span>Juego: El Dorado</span>
+                  <span>Pase de batalla</span>
                 </MobileNavLink>
                 <MobileNavLink
                   href="/mercado"

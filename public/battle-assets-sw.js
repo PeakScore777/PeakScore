@@ -113,6 +113,10 @@ self.addEventListener("fetch", (event) => {
   const request = event.request;
   if (request.method !== "GET") return;
 
+  // The page performs these warm-up fetches and commits them to Cache Storage
+  // itself, so the worker must not duplicate the cache write.
+  if (request.headers.get("x-peakscore-battle-warmup") === "1") return;
+
   const url = new URL(request.url);
   if (url.origin !== self.location.origin || !BATTLE_ASSET_SET.has(url.pathname)) return;
 

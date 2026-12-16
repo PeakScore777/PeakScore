@@ -60,7 +60,7 @@ const BATTLE_ASSETS = [
 const BATTLE_ASSET_SET = new Set(BATTLE_ASSETS);
 
 async function createRangeResponse(cachedResponse, rangeHeader) {
-  const match = /^bytes=(\\d*)-(\\d*)$/.exec(rangeHeader);
+  const match = /^bytes=(\d*)-(\d*)$/.exec(rangeHeader);
   if (!match || (!match[1] && !match[2])) {
     return new Response(null, { status: 416 });
   }

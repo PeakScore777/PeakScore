@@ -331,6 +331,124 @@ function Pagination({ page, pages, onChange }: { page: number; pages: number; on
   );
 }
 
+// From Uiverse.io by vinodjangid07 - https://uiverse.io/vinodjangid07/polite-rat-20
+// MIT License, Copyright (c) vinodjangid07 (Vinod Jangid)
+function MarketCookingLoader() {
+  return (
+    <main
+      className={`${styles.studio} ${styles.shop} min-h-[calc(100vh-64px)] grid place-items-center px-6`}
+      role="status"
+      aria-live="polite"
+      aria-label="Preparando el Mercado"
+      aria-busy="true"
+    >
+      <div className="ps-market-cooking-loader">
+        <div className="ps-market-pan-wrapper" aria-hidden="true">
+          <div className="ps-market-pan">
+            <div className="ps-market-food" />
+            <div className="ps-market-pan-base" />
+            <div className="ps-market-pan-handle" />
+          </div>
+          <div className="ps-market-pan-shadow" />
+        </div>
+        <p className={styles.display}>cooking...</p>
+      </div>
+      <style jsx>{`
+        .ps-market-cooking-loader {
+          display: flex;
+          flex-direction: column;
+          align-items: center;
+          justify-content: center;
+          gap: 12px;
+          width: 100%;
+          min-height: 260px;
+        }
+        .ps-market-pan-wrapper {
+          width: 200px;
+          height: fit-content;
+          position: relative;
+          display: flex;
+          align-items: flex-start;
+          justify-content: flex-end;
+          flex-direction: column;
+          gap: 20px;
+        }
+        .ps-market-pan {
+          display: flex;
+          align-items: flex-start;
+          justify-content: flex-start;
+          width: 100%;
+          height: fit-content;
+          animation: psMarketCooking 1.7s infinite;
+        }
+        @keyframes psMarketCooking {
+          0% { transform: rotate(0deg); transform-origin: top right; }
+          10% { transform: rotate(-4deg); transform-origin: top right; }
+          50% { transform: rotate(20deg); }
+          100% { transform: rotate(0deg); }
+        }
+        .ps-market-food {
+          position: absolute;
+          width: 40%;
+          height: 6px;
+          background: linear-gradient(to bottom, rgb(82, 33, 33), rgb(200, 106, 106));
+          left: 10px;
+          border-radius: 50%;
+          animation: psMarketFlip 1.7s infinite;
+          z-index: 2;
+        }
+        @keyframes psMarketFlip {
+          0% { transform: translateY(0) rotate(0deg); }
+          50% { transform: translateY(-100px) rotate(180deg); }
+          100% { transform: translateY(0) rotate(360deg); }
+        }
+        .ps-market-pan-base {
+          z-index: 3;
+          width: 50%;
+          height: 22px;
+          border-bottom-left-radius: 40px;
+          border-bottom-right-radius: 40px;
+          background: linear-gradient(to top, rgb(3, 156, 156), rgb(10, 191, 191));
+        }
+        .ps-market-pan-handle {
+          width: 40%;
+          background: linear-gradient(to bottom, rgb(18, 18, 18), rgb(74, 74, 74));
+          height: 10px;
+          border-radius: 10px;
+        }
+        .ps-market-pan-shadow {
+          width: 70px;
+          height: 8px;
+          background-color: rgba(0, 0, 0, 0.21);
+          margin-left: 15px;
+          border-radius: 10px;
+          animation: psMarketShadow 1.7s infinite;
+          filter: blur(5px);
+        }
+        @keyframes psMarketShadow {
+          0%, 100% { transform: scaleX(0.7); }
+          50% { transform: scaleX(1); }
+        }
+        .ps-market-cooking-loader p {
+          margin: 0;
+          color: var(--ink-soft);
+          font-size: 14px;
+          font-weight: 700;
+          letter-spacing: .16em;
+          text-transform: lowercase;
+        }
+        @media (prefers-reduced-motion: reduce) {
+          .ps-market-pan,
+          .ps-market-food,
+          .ps-market-pan-shadow {
+            animation: none;
+          }
+        }
+      `}</style>
+    </main>
+  );
+}
+
 // ------------------------------------------------------------------ Página
 
 export default function MarketPage() {
@@ -341,6 +459,7 @@ export default function MarketPage() {
   const [myAvatar, setMyAvatar] = useState<AvatarConfig | null>(null);
   const [ownership, setOwnership] = useState<OwnershipResponse>({ coins: 0, ownedOffers: [], ownedItems: [], infiniteCoins: false, shopReady: false });
   const [signedIn, setSignedIn] = useState(true);
+  const [isInitialLoading, setIsInitialLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
   const [category, setCategory] = useState<CategoryId>("personajes");
   const [groupId, setGroupId] = useState<string | null>(null);
@@ -392,6 +511,10 @@ export default function MarketPage() {
         }
       } catch {
         if (!cancelled) setLoadError("No se pudo abrir el Mercado. Revisa tu conexión y recarga la página.");
+      } finally {
+        // The loader remains visible until catalog, shop, market index and the
+        // account ownership request have all settled.
+        if (!cancelled) setIsInitialLoading(false);
       }
     })();
     const onPop = () => setSelection(selectionFromUrl());
@@ -527,12 +650,8 @@ export default function MarketPage() {
     );
   }
 
-  if (!catalog || !shop || !index) {
-    return (
-      <main className={`${styles.studio} ${styles.shop} min-h-[calc(100vh-64px)] grid place-items-center`} aria-busy="true">
-        <p className={`${styles.display} text-sm text-[var(--ink-soft)]`}>Abriendo el Mercado…</p>
-      </main>
-    );
+  if (isInitialLoading || !catalog || !shop || !index) {
+    return <MarketCookingLoader />;
   }
 
   const ownedOffers = new Set(ownership.ownedOffers);

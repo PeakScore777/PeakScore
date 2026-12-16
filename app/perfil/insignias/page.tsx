@@ -31,7 +31,7 @@ const BOSS_INSIGNIAS = [
   { id: "minotauro", name: "MINOTAURO", difficulty: "DIFÍCIL", image: "/images/battle/bosses/minotauroinsignia.webp" },
   { id: "ciclope", name: "CÍCLOPE", difficulty: "DIFÍCIL", image: "/images/battle/bosses/ciclopeinsignia.webp" },
   { id: "necrofago", name: "NECRÓFAGO", difficulty: "DIFÍCIL", image: "/images/battle/bosses/necrofagoinsignia.webp" },
-  { id: "licantro", name: "LICÁNTROPO", difficulty: "DIFÍCIL", image: "/images/battle/bosses/licantroinsignia.webp" },
+  { id: "licantro", name: "LICANTRO", difficulty: "DIFÍCIL", image: "/images/battle/bosses/licantroinsignia.webp" },
   { id: "dracula", name: "DRÁCULA", difficulty: "DIFÍCIL", image: "/images/battle/bosses/draculainsignia.webp" },
   { id: "terrakor", name: "TERRAKOR", difficulty: "DIFÍCIL", image: "/images/battle/bosses/terrakoninsignia.webp" },
   { id: "zeus", name: "ZEUS", difficulty: "EXPERTO", image: "/images/battle/bosses/zeusinsignia.webp" },

@@ -377,7 +377,7 @@ export default function InsigniasPage() {
         createPortal(
           <div
             role="tooltip"
-            className={`boss-insignia-tooltip boss-insignia-tooltip-${hoveredBoss.placement}`}
+            className={`boss-insignia-tooltip boss-insignia-tooltip-${hoveredBoss.placement} ${hoveredBoss.boss.difficulty === "DIFÍCIL" ? "boss-insignia-tooltip-hard" : "boss-insignia-tooltip-expert"}`}
             style={
               {
                 left: hoveredBoss.x,
@@ -406,11 +406,10 @@ export default function InsigniasPage() {
           width: max-content;
           max-width: min(340px, calc(100vw - 24px));
           padding: 10px 14px;
-          border: 1px solid rgba(183, 105, 255, 0.72);
+          border: 1px solid transparent;
           border-radius: 8px;
           background: rgba(3, 3, 7, 0.98);
-          color: #c084fc;
-          box-shadow: 0 10px 30px rgba(0, 0, 0, 0.58), 0 0 18px rgba(168, 85, 247, 0.18);
+          box-shadow: 0 10px 30px rgba(0, 0, 0, 0.58);
           font-family: var(--font-press-start), monospace;
           font-size: clamp(7px, 0.72vw, 10px);
           font-weight: 700;
@@ -427,6 +426,18 @@ export default function InsigniasPage() {
 
         .boss-insignia-tooltip-bottom {
           transform: translate(-50%, 0);
+        }
+
+        .boss-insignia-tooltip-hard {
+          border-color: rgba(239, 68, 68, 0.82);
+          color: #f87171;
+          box-shadow: 0 10px 30px rgba(0, 0, 0, 0.58), 0 0 18px rgba(239, 68, 68, 0.2);
+        }
+
+        .boss-insignia-tooltip-expert {
+          border-color: rgba(59, 130, 246, 0.86);
+          color: #60a5fa;
+          box-shadow: 0 10px 30px rgba(0, 0, 0, 0.58), 0 0 18px rgba(59, 130, 246, 0.22);
         }
 
         @keyframes boss-tooltip-enter {

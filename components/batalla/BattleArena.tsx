@@ -159,12 +159,16 @@ function BattlePageLoader() {
       </div>
       <style jsx>{`
         .ps-battle-loader-stage {
-          position: fixed;
+          position: absolute;
           inset: 0;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          width: 100%;
+          height: 100%;
           overflow: hidden;
-          pointer-events: all;
-          z-index: 9999;
-          background: #070910;
+          pointer-events: none;
+          background: #070b13;
         }
         .ps-battle-loader {
           --ps-loader-color: #f4f4f4;
@@ -558,9 +562,16 @@ export default function BattleArena() {
     }
   };
 
+  if (isBattlePreparing) {
+    return (
+      <main className="relative flex h-[calc(100dvh-72px)] min-h-[calc(100dvh-72px)] w-full items-center justify-center overflow-hidden bg-[#070b13] p-0 text-white">
+        <BattlePageLoader />
+      </main>
+    );
+  }
+
   return (
     <main className="battle-arena-page relative isolate flex min-h-0 flex-col overflow-hidden bg-[#070910] px-2 pb-1 pt-3 text-white sm:px-4 sm:pb-1 sm:pt-4 lg:px-6">
-      {isBattlePreparing && <BattlePageLoader />}
       <section
         aria-label={"Personaje equipado contra " + selectedBoss.name}
         className="relative mx-auto min-h-[430px] w-full max-w-[1900px] flex-1 overflow-hidden border border-white/10 bg-[#070910] shadow-[0_20px_80px_rgba(0,0,0,.5)] sm:min-h-[500px] lg:min-h-[560px]"

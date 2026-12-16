@@ -281,22 +281,19 @@ export default function InsigniasPage() {
             >
               BOSSES
             </h2>
-            <span className="text-[10px] font-bold tracking-wider text-[var(--insignias-muted)]">
-              {BOSS_INSIGNIAS.length} INSIGNIAS
-            </span>
           </div>
 
           <div
             className="boss-insignias-scroll flex items-center gap-3 overflow-x-auto pb-3 sm:gap-4"
             aria-label="Insignias de los bosses en el orden de Batalla de Práctica"
           >
-            {BOSS_INSIGNIAS.map((boss, index) => (
+            {BOSS_INSIGNIAS.map((boss) => (
               <div
                 key={boss.id}
                 className="boss-insignia-item flex w-[86px] shrink-0 flex-col items-center gap-2 sm:w-[92px] lg:w-[88px]"
                 title={boss.name}
               >
-                <div className="boss-insignia-art relative flex h-[76px] w-[76px] items-center justify-center sm:h-[84px] sm:w-[84px]">
+                <div className="boss-insignia-art relative flex h-[76px] w-[76px] items-center justify-center border-0 bg-transparent shadow-none sm:h-[84px] sm:w-[84px]">
                   <Image
                     src={boss.image}
                     alt={`Insignia de ${boss.name}`}
@@ -309,9 +306,6 @@ export default function InsigniasPage() {
                 </div>
                 <span className="w-full text-center text-[8px] font-extrabold leading-3 tracking-wide text-[var(--insignias-text)] sm:text-[9px]">
                   {boss.name}
-                </span>
-                <span className="text-[8px] font-semibold tabular-nums text-[var(--insignias-muted)]">
-                  {String(index + 1).padStart(2, "0")}
                 </span>
               </div>
             ))}
@@ -353,6 +347,10 @@ export default function InsigniasPage() {
         }
 
         .boss-insignia-art {
+          background: transparent !important;
+          border: 0 !important;
+          box-shadow: none !important;
+          border-radius: 0 !important;
           transition: transform 220ms ease, filter 220ms ease;
           filter: drop-shadow(0 8px 12px rgba(0, 0, 0, 0.28));
         }

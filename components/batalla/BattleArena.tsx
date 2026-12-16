@@ -404,7 +404,13 @@ export default function BattleArena() {
               if (!response.ok || response.type !== "basic") {
                 throw new Error("No se pudo descargar " + src);
               }
-              await cache.put(src, response.clone());
+              // Cache quota/storage failures must not block media decoding;
+              // the browser can still serve the already-fetched HTTP resource.
+              try {
+                await cache.put(src, response.clone());
+              } catch {
+                // Continue to the image/audio readiness checks below.
+              }
               lastError = null;
               break;
             } catch (error) {
@@ -534,8 +540,14 @@ export default function BattleArena() {
           }
 
           if ("caches" in window) {
-            const cache = await caches.open(cacheName);
-            await ensureAssetCache(cache);
+            try {
+              const cache = await caches.open(cacheName);
+              await ensureAssetCache(cache);
+            } catch (cacheError) {
+              // Cache Storage can be unavailable in restricted browser modes.
+              // The real media decode/playability checks below remain mandatory.
+              console.warn("La caché persistente no está disponible; preparando recursos desde el navegador.", cacheError);
+            }
           }
 
           // Cache presence is not readiness: decode every image and make each
@@ -606,6 +618,9 @@ export default function BattleArena() {
         effect.load();
         audioPoolRef.current.set(boss.characterSfx!, effect);
       }
+      effect.addEventListener("ended", () => {
+        if (selectionAudioRef.current === effect) selectionAudioRef.current = null;
+      }, { once: true });
     }
 
     const announcer =

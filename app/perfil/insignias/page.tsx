@@ -34,13 +34,13 @@ const BOSS_INSIGNIAS = [
   { id: "licantro", name: "LICANTRO", difficulty: "DIFÍCIL", accent: "#ff4545", image: "/images/battle/bosses/licantroinsignia.webp" },
   { id: "dracula", name: "DRÁCULA", difficulty: "DIFÍCIL", accent: "#ff4545", image: "/images/battle/bosses/draculainsignia.webp" },
   { id: "terrakor", name: "TERRAKOR", difficulty: "DIFÍCIL", accent: "#ff4545", image: "/images/battle/bosses/terrakoninsignia.webp" },
-  { id: "zeus", name: "ZEUS", difficulty: "EXPERTO", accent: "#ff4545", image: "/images/battle/bosses/zeusinsignia.webp" },
-  { id: "susanoo", name: "SUSANOO", difficulty: "EXPERTO", accent: "#ff4545", image: "/images/battle/bosses/susanooinsignia.webp" },
-  { id: "medusa", name: "MEDUSA", difficulty: "EXPERTO", accent: "#ff4545", image: "/images/battle/bosses/medusainsignia.webp" },
-  { id: "anubis", name: "ANUBIS", difficulty: "EXPERTO", accent: "#ff4545", image: "/images/battle/bosses/anubisinsignia.webp" },
-  { id: "leviatan", name: "LEVIATÁN", difficulty: "EXPERTO", accent: "#ff4545", image: "/images/battle/bosses/leviataninsignia.webp" },
-  { id: "atlas", name: "ATLAS", difficulty: "EXPERTO", accent: "#ff4545", image: "/images/battle/bosses/atlasinsignia.webp" },
-  { id: "xenarion", name: "XENARION", difficulty: "EXPERTO", accent: "#ff4545", image: "/images/battle/bosses/xenarioninsignia.webp" },
+  { id: "zeus", name: "ZEUS", difficulty: "EXPERTO", accent: "#398cff", image: "/images/battle/bosses/zeusinsignia.webp" },
+  { id: "susanoo", name: "SUSANOO", difficulty: "EXPERTO", accent: "#398cff", image: "/images/battle/bosses/susanooinsignia.webp" },
+  { id: "medusa", name: "MEDUSA", difficulty: "EXPERTO", accent: "#398cff", image: "/images/battle/bosses/medusainsignia.webp" },
+  { id: "anubis", name: "ANUBIS", difficulty: "EXPERTO", accent: "#398cff", image: "/images/battle/bosses/anubisinsignia.webp" },
+  { id: "leviatan", name: "LEVIATÁN", difficulty: "EXPERTO", accent: "#398cff", image: "/images/battle/bosses/leviataninsignia.webp" },
+  { id: "atlas", name: "ATLAS", difficulty: "EXPERTO", accent: "#398cff", image: "/images/battle/bosses/atlasinsignia.webp" },
+  { id: "xenarion", name: "XENARION", difficulty: "EXPERTO", accent: "#398cff", image: "/images/battle/bosses/xenarioninsignia.webp" },
 ] as const;
 
 function getProgress(badge: BadgeItem) {
@@ -402,7 +402,7 @@ export default function InsigniasPage() {
                 left: hoveredBoss.x,
                 top: hoveredBoss.y,
                 color: hoveredBoss.boss.accent,
-                borderColor: "rgba(255, 69, 69, 0.42)",
+                borderColor: hoveredBoss.boss.accent === "#398cff" ? "rgba(57, 140, 255, 0.48)" : "rgba(255, 69, 69, 0.42)",
                 boxShadow: "0 7px 18px rgba(0, 0, 0, 0.38)",
               } as CSSProperties
             }
@@ -432,7 +432,7 @@ export default function InsigniasPage() {
           width: max-content;
           max-width: min(270px, calc(100vw - 24px));
           padding: 6px 9px;
-          border: 1px solid rgba(255, 69, 69, 0.42);
+          border: 1px solid currentColor;
           border-radius: 6px;
           background: #101010;
           color: #ff4545;

@@ -193,10 +193,19 @@ export default function BattleArena() {
         return;
       }
 
+      // On F5, only warm resources that are genuinely absent from Cache Storage.
+      // This avoids rereading every cached audio/image file on each refresh.
+      const battleCache = await caches.open("peakscore-battle-assets-v3");
+      const cachedRequests = await battleCache.keys();
+      const cachedPaths = new Set(
+        cachedRequests.map((request) => new URL(request.url).pathname),
+      );
+      const pendingAssets = warmupAssets.filter((src) => !cachedPaths.has(src));
+
       let cursor = 0;
       const worker = async () => {
-        while (!cancelled && cursor < warmupAssets.length) {
-          const src = warmupAssets[cursor++];
+        while (!cancelled && cursor < pendingAssets.length) {
+          const src = pendingAssets[cursor++];
           if (!src) continue;
 
           try {

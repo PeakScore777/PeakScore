@@ -429,10 +429,9 @@ export default function InsigniasPage() {
           border-radius: 8px;
           background: rgba(3, 3, 7, 0.98);
           color: #e5e7eb;
-          font-size: clamp(6px, 0.62vw, 8px);
           box-shadow: 0 10px 30px rgba(0, 0, 0, 0.58);
           font-family: var(--font-press-start), monospace;
-          font-size: clamp(7px, 0.72vw, 10px);
+          font-size: clamp(6px, 0.62vw, 8px);
           font-weight: 700;
           line-height: 1.7;
           letter-spacing: 0.015em;

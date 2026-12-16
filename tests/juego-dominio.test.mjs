@@ -1,0 +1,120 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { newMastery, recordEvidence, stateOf, isMastered, needsReinforcement, sanitizeMastery, profile } from "../lib/game/mastery.mjs";
+import { coverage } from "../lib/game/curriculum/cobertura.mjs";
+import { SABER11, allTopics } from "../lib/game/curriculum/saber11.mjs";
+import { topicOf, competenciaOf } from "../lib/game/curriculum/mapa.mjs";
+import { CONCEPTOS, APLICAR as BASE } from "../lib/game/server/zona-selva.mjs";
+import { RETOS } from "../lib/game/server/retos-saber11.mjs";
+const APLICAR = [...BASE, ...RETOS];
+
+const H = 3_600_000;
+const D = 24 * H;
+const ev = (d, id, modo, contexto, correcta, now) => recordEvidence(d, id, { modo, contexto, correcta, now });
+
+test("un concepto nuevo queda descubierto y luego reconocido", () => {
+  let d = newMastery(0);
+  assert.equal(stateOf(d.conceptos.celula), 0);
+  d = ev(d, "celula", "reconocer", "combate", false, 1);
+  assert.equal(stateOf(d.conceptos.celula), 1);
+  d = ev(d, "celula", "reconocer", "combate", true, 2 * H);
+  assert.equal(stateOf(d.conceptos.celula), 2);
+});
+
+test("una respuesta fallada pide refuerzo y no se libera repitiendo lo mismo enseguida", () => {
+  let d = ev(newMastery(0), "osmosis", "reconocer", "combate", false, 0);
+  assert.deepEqual(needsReinforcement(d), ["osmosis"]);
+  d = ev(d, "osmosis", "reconocer", "combate", true, 60_000);
+  assert.deepEqual(needsReinforcement(d), ["osmosis"], "misma modalidad un minuto después no cuenta");
+  d = ev(d, "osmosis", "aplicar", "elite", true, 2 * 60_000);
+  assert.deepEqual(needsReinforcement(d), [], "acertar en otra modalidad sí demuestra que superó el error");
+});
+
+test("acertar muchas veces seguidas el mismo día no da dominio", () => {
+  let d = newMastery(0);
+  for (let i = 0; i < 20; i++) {
+    d = ev(d, "mitosis", "reconocer", "combate", true, i * 1000);
+    d = ev(d, "mitosis", "definir", "combate", true, i * 1000 + 500);
+    d = ev(d, "mitosis", "aplicar", "elite", true, i * 1000 + 700);
+  }
+  assert.ok(stateOf(d.conceptos.mitosis) < 5);
+  assert.equal(isMastered(d, "mitosis"), false);
+});
+
+test("el dominio exige modalidades, contextos y una comprobación diferida", () => {
+  let d = newMastery(0);
+  d = ev(d, "gen", "reconocer", "combate", true, 0);
+  d = ev(d, "gen", "definir", "combate", true, H);
+  d = ev(d, "gen", "definir", "repaso", true, 1 * D);
+  assert.equal(stateOf(d.conceptos.gen), 3, "recuerda en dos sesiones: recordado");
+  d = ev(d, "gen", "aplicar", "elite", true, 1 * D + H);
+  assert.equal(stateOf(d.conceptos.gen), 4, "aplica: comprendido, pero falta retención diferida");
+  d = ev(d, "gen", "definir", "jefe", true, 5 * D);
+  assert.equal(stateOf(d.conceptos.gen), 5, "acierta días después: dominado");
+  d = ev(d, "gen", "aplicar", "jefe", false, 5 * D + H);
+  assert.equal(stateOf(d.conceptos.gen), 4, "un error reciente le quita la esquirla hasta demostrarlo otra vez");
+});
+
+test("las evidencias de aplicación y de contexto se registran por separado", () => {
+  let d = ev(newMastery(0), "fotosintesis", "aplicar", "jefe", true, 0);
+  d = ev(d, "fotosintesis", "reconocer", "npc", true, H);
+  const log = d.conceptos.fotosintesis.log;
+  assert.deepEqual(log.map((e) => [e.m, e.c]), [["aplicar", "jefe"], ["reconocer", "npc"]]);
+});
+
+test("se conserva el progreso Leitner de partidas viejas sin regalar dominio", () => {
+  const legacy = { cards: { celula: { box: 4, right: 6, wrong: 1 }, atp: { box: 1, right: 0, wrong: 2 } } };
+  const d = sanitizeMastery(null, legacy, 10 * D);
+  assert.equal(stateOf(d.conceptos.celula), 3);
+  assert.equal(d.conceptos.celula.retenido, true);
+  assert.equal(isMastered(d, "celula"), false);
+  assert.equal(d.conceptos.atp.refuerzo, true);
+});
+
+test("el navegador no puede colar evidencias inválidas", () => {
+  const raw = { v: 1, inicio: 0, conceptos: { celula: { log: [{ t: 1, m: "trampa", c: "combate", ok: true }, { t: 2, m: "aplicar", c: "jefe", ok: "si" }] }, "<script>": { log: [] } } };
+  const d = sanitizeMastery(raw, undefined, 0);
+  assert.equal(d.conceptos.celula.log.length, 1);
+  assert.equal(d.conceptos.celula.log[0].ok, false);
+  assert.equal(d.conceptos["<script>"], undefined);
+});
+
+test("el perfil necesita evidencias suficientes antes de juzgar una competencia", () => {
+  let d = newMastery(0);
+  for (let i = 0; i < 4; i++) d = ev(d, "celula", "reconocer", "combate", false, i * D);
+  const tag = (id, modo) => { const c = CONCEPTOS.find((x) => x.id === id); const topic = topicOf(id, c?.tema ?? ""); return topic ? { topic, competencia: competenciaOf(topic, modo, id) } : null; };
+  assert.equal(profile(d, tag).debilidades.length, 0);
+  for (let i = 0; i < 4; i++) d = ev(d, "membrana", "reconocer", "combate", false, i * D + H);
+  const p = profile(d, tag);
+  assert.equal(p.debilidades[0].id, "ciencias.uso");
+});
+
+test("todo concepto del banco está clasificado en Saber 11 y los temas existen", () => {
+  const ids = new Set(allTopics().map((t) => t.id));
+  for (const c of CONCEPTOS) {
+    const topic = topicOf(c.id, c.tema);
+    assert.ok(topic && ids.has(topic), `${c.id} → ${topic}`);
+  }
+});
+
+test("la cobertura cubre las cinco pruebas y declara lo que falta", () => {
+  const r = coverage(CONCEPTOS, APLICAR);
+  assert.equal(r.pruebas.length, 5);
+  assert.deepEqual(r.pruebas.map((p) => p.id), SABER11.map((p) => p.id));
+  for (const p of r.pruebas) assert.ok(p.temasCubiertos > 0, `${p.nombre} sin contenido`);
+  const pesos = SABER11.map((p) => p.competencias.reduce((a, c) => a + c.peso, 0));
+  assert.deepEqual(pesos, [100, 100, 100, 100, 100]);
+});
+
+test("cada reto tiene opciones únicas, conceptos reales y la explicación de cada distractor", () => {
+  const ids = new Set(CONCEPTOS.map((c) => c.id));
+  const all = new Set([...CONCEPTOS.map((c) => c.id), ...APLICAR.map((a) => a.id)]);
+  assert.equal(all.size, CONCEPTOS.length + APLICAR.length, "ids repetidos");
+  const comps = new Set(SABER11.flatMap((p) => p.competencias.map((c) => c.id)));
+  for (const r of RETOS) {
+    assert.ok(r.conceptos.every((c) => ids.has(c)), r.id);
+    assert.equal(new Set([r.correcta, ...r.distractores]).size, 4, r.id);
+    assert.equal(r.porque.length, r.distractores.length, r.id);
+    assert.ok(comps.has(r.competencia), r.id);
+  }
+});

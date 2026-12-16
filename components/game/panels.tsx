@@ -590,7 +590,16 @@ export function ZoneBanner({ zone }: { zone: { nombre: string; nivel: string; ke
 
 // ---------------------------------------------------------------- Menú y mapa
 
-export type PauseSummary = { level: number; aciertos: number; fallos: number; victorias: number; doradas: number; total: number; monedas: number; oro: number };
+export type AcademicProfile = {
+  estados: { nombre: string; n: number }[];
+  pruebas: { id: string; nombre: string; conceptos: number; vistos: number; dominados: number; temas: string; competencias: { id: string; nombre: string; total: number; acierto: number | null }[] }[];
+  fortalezas: string[];
+  debilidades: string[];
+  retenidos: number;
+  aplicados: number;
+  refuerzo: number;
+};
+export type PauseSummary = { level: number; aciertos: number; fallos: number; victorias: number; doradas: number; total: number; monedas: number; oro: number; perfil: AcademicProfile | null };
 
 function Plank({ children, onClick, tone, autoFocus }: { children: React.ReactNode; onClick: () => void; tone?: "red" | "green"; autoFocus?: boolean }) {
   return <button type="button" className={styles.plank} data-tone={tone} onClick={onClick} autoFocus={autoFocus}>{children}</button>;
@@ -603,14 +612,14 @@ export function PauseMenu({ sonido, calma, summary, sprites, onResume, onMap, on
   onAdmin?: (accion: "nivel" | "oro" | "objetos" | "jefes" | "portal") => void;
   infernal?: boolean;
 }) {
-  const [view, setView] = useState<"main" | "opciones" | "aventura" | "borrar" | "admin">("main");
+  const [view, setView] = useState<"main" | "opciones" | "aventura" | "borrar" | "admin" | "perfil">("main");
   useKeys((key) => { if (key === "Escape") { if (view === "main") onResume(); else setView("main"); } });
   const precision = summary.aciertos + summary.fallos ? Math.round((summary.aciertos / (summary.aciertos + summary.fallos)) * 100) : 0;
   return (
     <div className={styles.menuWrap} role="dialog" aria-label="Pausa">
       <MenuScene sprites={sprites} />
       <div className={styles.menuCol}>
-        <div className={styles.menuSign}>{view === "main" ? "Pausa" : view === "opciones" ? "Opciones" : view === "aventura" ? "Tu aventura" : view === "admin" ? "Admin" : "¿Borrar?"}</div>
+        <div className={styles.menuSign}>{view === "main" ? "Pausa" : view === "opciones" ? "Opciones" : view === "aventura" ? "Tu aventura" : view === "admin" ? "Admin" : view === "perfil" ? "Tu saber" : "¿Borrar?"}</div>
         {view === "main" && (
           <>
             <Plank onClick={onResume} autoFocus tone="green">Continuar</Plank>
@@ -664,9 +673,11 @@ export function PauseMenu({ sonido, calma, summary, sprites, onResume, onMap, on
                 <div><dt><PixelIcon name="peakcoin" size={12} /> PeakCoins ganadas</dt><dd>{summary.monedas}</dd></div>
               </dl>
             </div>
+            <Plank onClick={() => setView("perfil")} tone="green">Mi saber (perfil académico)</Plank>
             <Plank onClick={() => setView("main")}>Atrás</Plank>
           </>
         )}
+        {view === "perfil" && summary.perfil && <AcademicBoard perfil={summary.perfil} onBack={() => setView("aventura")} />}
         {view === "borrar" && (
           <>
             <div className={styles.board}><p className={styles.boardText}>Se borra tu partida del mundo (nivel, misiones, oro). Tus esquirlas y PeakCoins se quedan.</p></div>
@@ -745,7 +756,7 @@ export function ShardBook({ temas, rows, onClose }: { temas: Record<string, stri
   return (
     <div className={styles.book}>
       <h2 className={styles.panelTitle}>Libro de esquirlas del Sabio</h2>
-      <p className={styles.note}>Así va tu memoria por tema. Una esquirla dorada es una idea que acertaste en días distintos.</p>
+      <p className={styles.note}>Así va tu memoria por tema. Una esquirla dorada es una idea dominada: la reconociste, la recordaste sin opciones, la aplicaste en una situación nueva y la recordabas días después.</p>
       <ul className={styles.bookRows}>
         {rows.map((r) => (
           <li key={r.tema}>
@@ -759,6 +770,56 @@ export function ShardBook({ temas, rows, onClose }: { temas: Record<string, stri
         <button type="button" className={styles.pbtn} data-color="gold" onClick={onClose}>Cerrar</button>
       </div>
     </div>
+  );
+}
+
+// ---------------------------------------------------------------- Perfil académico
+
+function AcademicBoard({ perfil, onBack }: { perfil: AcademicProfile; onBack: () => void }) {
+  const [open, setOpen] = useState<string | null>(null);
+  return (
+    <>
+      <div className={`${styles.board} ${styles.saberBoard}`}>
+        <ol className={styles.saberStates} aria-label="Estados de tus conceptos">
+          {perfil.estados.map((e) => <li key={e.nombre}><b>{e.n}</b><span>{e.nombre}</span></li>)}
+        </ol>
+        <ul className={styles.saberTests}>
+          {perfil.pruebas.map((p) => (
+            <li key={p.id}>
+              <button type="button" className={styles.saberTest} aria-expanded={open === p.id} onClick={() => setOpen(open === p.id ? null : p.id)}>
+                <span>{p.nombre}</span>
+                <span className={styles.bookBar}><span data-k="seen" style={{ width: `${p.conceptos ? (p.vistos / p.conceptos) * 100 : 0}%` }} /><span data-k="gold" style={{ width: `${p.conceptos ? (p.dominados / p.conceptos) * 100 : 0}%` }} /></span>
+                <b>{p.dominados}/{p.conceptos}</b>
+              </button>
+              {open === p.id && (
+                <div className={styles.saberDetail}>
+                  {p.competencias.map((c) => (
+                    <p key={c.id}>
+                      <span>{c.nombre}</span>
+                      <b>{c.acierto === null ? (c.total ? "pocas pruebas" : "sin practicar") : `${Math.round(c.acierto * 100)} %`}</b>
+                    </p>
+                  ))}
+                  <small>Temas con contenido en el juego: {p.temas}</small>
+                </div>
+              )}
+            </li>
+          ))}
+        </ul>
+        {(perfil.fortalezas.length > 0 || perfil.debilidades.length > 0) ? (
+          <div className={styles.saberFocus}>
+            {perfil.fortalezas.length > 0 && <div><h3>Tus fuertes</h3><ul>{perfil.fortalezas.map((f) => <li key={f}>{f}</li>)}</ul></div>}
+            {perfil.debilidades.length > 0 && <div><h3>A entrenar</h3><ul>{perfil.debilidades.map((f) => <li key={f}>{f}</li>)}</ul></div>}
+          </div>
+        ) : (
+          <p className={styles.boardText}>Responde más preguntas en combates y misiones: con al menos 6 por competencia te digo tus fuertes y lo que toca entrenar.</p>
+        )}
+        <p className={styles.saberNote}>
+          {perfil.aplicados} ideas aplicadas · {perfil.retenidos} recordadas días después · {perfil.refuerzo} en refuerzo.
+          Es lo que has demostrado jugando, no un puntaje del Icfes.
+        </p>
+      </div>
+      <Plank onClick={onBack}>Atrás</Plank>
+    </>
   );
 }
 

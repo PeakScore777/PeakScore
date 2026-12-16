@@ -1,13 +1,18 @@
 "use client";
 
+import type { AcademicProfile } from "@/components/game/panels";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { AvatarConfig, LpcCatalog } from "@/lib/avatar/lpc-catalog";
 import { sanitizeAvatarConfig } from "@/lib/avatar/lpc-catalog";
 import { loadCatalog } from "@/lib/avatar/lpc-renderer";
 import {
   AMULETS, DESTELLO_STREAK, HERO, MASTERED_BOX, TIMER_MS,
-  boxOf, clampHp, createQueue, critWindow, heroDamage, masteredCount, newProgress, nextCard, requeue, review, rng, sanitizeProgress, shuffle,
+  boxOf, clampHp, createQueue, critWindow, heroDamage, newProgress, nextCard, requeue, review, rng, sanitizeProgress, shuffle,
 } from "@/lib/game/logic.mjs";
+import { ESTADOS, isMastered, needsReinforcement, newMastery, profile, recordEvidence, sanitizeMastery, stateOf } from "@/lib/game/mastery.mjs";
+import { SABER11 } from "@/lib/game/curriculum/saber11.mjs";
+import { competenciaOf, topicOf } from "@/lib/game/curriculum/mapa.mjs";
+import { coverage } from "@/lib/game/curriculum/cobertura.mjs";
 import { MAX_LEVEL, MAX_STACK, QUESTS, addXp, enemyStats, heroStats, newSave, planBatch, sanitizeSave, winRewards, xpForAnswer, xpToNext } from "@/lib/game/progression.mjs";
 import { prepareActor, attackAnimFor, type ActorSprites, type AttackAnim, type GameAnim } from "@/lib/game/sprites";
 import { SPRITE_SCALE, Stage } from "@/lib/game/stage";
@@ -30,6 +35,7 @@ import type { AnswerResult, FlashCard, HudState, QuestionCard, Toast, WorldStats
 
 const ZONE = "selva";
 const STORAGE_KEY = "peakscore.juego.v1";
+const MASTERY_KEY = "peakscore.juego.dominio.v1";
 const SETTINGS_KEY = "peakscore.juego.ajustes";
 const SAVE_KEY = "peakscore.juego.mundo.v1";
 const HERO_X = 150;
@@ -42,7 +48,7 @@ const HERO_ANIMS: GameAnim[] = ["combat_idle", "idle", "walk", "run", "hurt", "j
 const FOE_ANIMS: GameAnim[] = ["combat_idle", "idle", "walk", "run", "hurt", "slash", "thrust", "spellcast", "emote"];
 const NPC_ANIMS: GameAnim[] = ["idle", "walk"];
 
-type ZoneIndex = { id: string; nombre: string; temas: Record<string, string>; conceptos: { id: string; tema: string }[]; aplicar: { id: string; conceptos: string[] }[] };
+type ZoneIndex = { id: string; nombre: string; temas: Record<string, string>; conceptos: { id: string; tema: string }[]; aplicar: { id: string; conceptos: string[]; competencia?: string }[] };
 type Save = ReturnType<typeof newSave>;
 
 type Ui =
@@ -154,6 +160,8 @@ export default function JuegoApp() {
   const heroConfigRef = useRef<AvatarConfig | null>(null);
   const spritesRef = useRef(new Map<string, Promise<ActorSprites | null>>());
   const progressRef = useRef(newProgress());
+  /** Dominio académico por evidencias (lib/game/mastery.mjs). */
+  const masteryRef = useRef(newMastery());
   const saveRef = useRef<Save | null>(null);
   const waiterRef = useRef<{ kind: WaitKind; resolve: (value: unknown) => void; reject: (reason: unknown) => void } | null>(null);
   const flowRef = useRef(0);
@@ -339,7 +347,7 @@ export default function JuegoApp() {
       case "fortaleza": return { titulo: "La Fortaleza del Caudillo", detalle: s.level < 6 ? `Llega a nivel 6 (vas en ${s.level}) y entra al Campamento Orco.` : "Al noreste del templo. Derrota al Caudillo Orco.", target: at(poi("fortaleza")), npc: null };
       default: {
         const index = indexRef.current;
-        const gold = index ? masteredCount(progressRef.current, index.conceptos.map((c) => c.id)) : 0;
+        const gold = index ? index.conceptos.filter((c) => isMastered(masteryRef.current, c.id)).length : 0;
         return { titulo: "Domina la selva", detalle: `Esquirlas doradas: ${gold}/${index?.conceptos.length ?? 50}`, target: null, npc: null };
       }
     }
@@ -376,6 +384,9 @@ export default function JuegoApp() {
   useEffect(() => {
     let cancelled = false;
     progressRef.current = sanitizeProgress(readJson(STORAGE_KEY));
+    // Si no había registro de dominio, se arma desde las cajas Leitner sin perder nada.
+    masteryRef.current = sanitizeMastery(readJson(MASTERY_KEY), progressRef.current, Date.now());
+    writeJson(MASTERY_KEY, masteryRef.current);
 
     const raf = () => new Promise((r) => requestAnimationFrame(() => r(null)));
 
@@ -402,6 +413,7 @@ export default function JuegoApp() {
           if (res.ok) {
             const body = (await res.json()) as { config?: unknown };
             loggedRef.current = true;
+            void syncMastery();
             void fetch("/api/juego/admin", { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).then((b: { admin?: boolean } | null) => { if (!cancelled && b?.admin === true) { setAdmin(true); grantAdmin(); } }).catch(() => undefined);
             const mine = body.config ? sanitizeAvatarConfig(catalog, body.config) : null;
             if (mine) hero = mine;
@@ -785,7 +797,7 @@ export default function JuegoApp() {
     const full = indexRef.current!;
     // Con tema, solo cartas de esa materia (la bruja pregunta inglés).
     const index = tema ? { ...full, conceptos: full.conceptos.filter((c) => c.tema === tema), aplicar: [] } : full;
-    const plan = planBatch(index, progressRef.current, Date.now(), rng((Date.now() ^ (Math.random() * 1e9)) >>> 0), { size, nuevos: 4, aplicar });
+    const plan = planBatch(index, progressRef.current, Date.now(), rng((Date.now() ^ (Math.random() * 1e9)) >>> 0), { size, nuevos: 4, aplicar, refuerzo: needsReinforcement(masteryRef.current) });
     for (let attempt = 0; ; attempt++) {
       try {
         const data = await postJson<{ questions: QuestionCard[]; applies: QuestionCard[] }>("/api/juego/cartas", { zona: ZONE, reconocer: plan.reconocer, definir: plan.definir, aplicar: plan.aplicar });
@@ -813,16 +825,56 @@ export default function JuegoApp() {
     return data.flashcards;
   }
 
-  async function check(flow: number, card: QuestionCard, option: string | null, view: QuestionUi): Promise<AnswerResult> {
+  /**
+   * La cuenta es la fuente de verdad del dominio: si el servidor tiene
+   * evidencias, el dominio se reconstruye con ellas (en cualquier dispositivo).
+   * Si aún no hay (migración sin aplicar o sin datos), sigue la caché local.
+   */
+  async function syncMastery() {
+    try {
+      const res = await fetch("/api/juego/dominio", { cache: "no-store" });
+      if (!res.ok) return;
+      const body = (await res.json()) as { estado: string; conceptos: Record<string, unknown[]> | null };
+      if (body.estado !== "ok" || !body.conceptos || Object.keys(body.conceptos).length === 0) return;
+      const local = masteryRef.current;
+      const server = sanitizeMastery({ v: 1, inicio: local.inicio, conceptos: Object.fromEntries(Object.entries(body.conceptos).map(([id, log]) => [id, { log, retenido: false }])) }, undefined, Date.now());
+      // Retención y autoevaluaciones se recalculan desde el registro del servidor; se conserva lo local
+      // de conceptos que el servidor aún no conoce (migrados de cajas viejas).
+      for (const [id, r] of Object.entries(server.conceptos)) {
+        const ok = r.log.filter((e) => e.ok);
+        r.retenido = ok.some((e, i) => ok.slice(i + 1).some((f) => f.t - e.t >= 3 * 86_400_000));
+        r.wrong = r.log.filter((e) => !e.ok).length;
+        const last = r.log[r.log.length - 1];
+        r.refuerzo = Boolean(last && !last.ok);
+      }
+      masteryRef.current = { ...local, conceptos: { ...local.conceptos, ...server.conceptos } };
+      writeJson(MASTERY_KEY, masteryRef.current);
+    } catch {
+      // Sin red: se queda la caché local.
+    }
+  }
+
+  /** Guarda la evidencia de aprendizaje de una respuesta revisada por el servidor. */
+  function noteEvidence(card: QuestionCard, result: AnswerResult, contexto: "combate" | "elite" | "jefe" | "npc" | "diagnostico") {
+    if (result.tiempoAgotado) return; // sin respuesta no hay evidencia de nada
+    const now = Date.now();
+    const modo = result.modo ?? (card.tipo === "aplicar" ? "aplicar" : card.tipo);
+    for (const id of result.conceptos) {
+      masteryRef.current = recordEvidence(masteryRef.current, id, { modo, contexto, correcta: result.correcta, now, competencia: result.competencia });
+    }
+    writeJson(MASTERY_KEY, masteryRef.current);
+  }
+
+  async function check(flow: number, card: QuestionCard, option: string | null, view: QuestionUi, contexto: "combate" | "elite" | "jefe" | "npc" | "diagnostico" = "combate"): Promise<AnswerResult> {
     const sent = option ?? card.opciones[0];
     for (;;) {
       try {
-        const data = await postJson<{ correcta: boolean; respuesta: string; explicacion: string; conceptos: string[]; recompensa: { monedas: number; saldo: number } | null }>("/api/juego/responder", { zona: ZONE, id: card.id, opcion: sent });
+        const data = await postJson<{ correcta: boolean; respuesta: string; explicacion: string; conceptos: string[]; recompensa: { monedas: number; saldo: number } | null; modo?: AnswerResult["modo"]; competencia?: string | null; porque?: string | null }>("/api/juego/responder", { zona: ZONE, id: card.id, opcion: sent, ...(option === null ? {} : { contexto }) });
         guard(flow);
         const correcta = option !== null && data.correcta;
         const monedas = correcta ? data.recompensa?.monedas ?? 0 : 0;
         if (correcta) noteCoins(monedas, data.recompensa?.saldo);
-        return { correcta, respuesta: data.respuesta, explicacion: data.explicacion, conceptos: data.conceptos, tiempoAgotado: option === null, monedas };
+        return { correcta, respuesta: data.respuesta, explicacion: data.explicacion, conceptos: data.conceptos, tiempoAgotado: option === null, monedas, modo: data.modo, competencia: data.competencia ?? null, porque: option === null ? null : data.porque ?? null };
       } catch (error) {
         if (error instanceof Cancelled) throw error;
         guard(flow);
@@ -1036,11 +1088,13 @@ export default function JuegoApp() {
       const elapsed = picked.at - view.startedAt;
       const chosenView: QuestionUi = { ...view, chosen: picked.option, descartadas: descartadasRef.current, plumas: s.pluma, espera: undefined };
       setUi(chosenView);
-      const result = await check(flow, card, picked.option, chosenView);
+      const ctx = foe.kind === "jefe" ? "jefe" : foe.kind === "elite" ? "elite" : "combate";
+      const result = await check(flow, card, picked.option, chosenView, ctx);
 
       const now = Date.now();
       for (const id of result.conceptos) progressRef.current = review(progressRef.current, id, result.correcta, now);
       writeJson(STORAGE_KEY, progressRef.current);
+      noteEvidence(card, result, ctx);
 
       const r = runRef.current!;
       if (result.correcta) {
@@ -1104,6 +1158,8 @@ export default function JuegoApp() {
         }
         // El enemigo te corrige: la respuesta buena y por qué.
         await say(flow, foe.id, `${result.tiempoAgotado ? "¡Muy lento!" : pickLine(FOE_TAUNTS)} Era **${result.respuesta}**. ${result.explicacion}`);
+        // Por qué la opción elegida no servía: el error conceptual detrás de ese distractor.
+        if (result.porque) await say(flow, "heroe", `Yo dije «${chosenView.chosen}»… ${result.porque} Lo voy a repasar.`);
       }
     }
 
@@ -1521,6 +1577,87 @@ export default function JuegoApp() {
     }
   }
 
+  /**
+   * Prueba del Sabio: diagnóstico inicial de las cinco pruebas. Tres preguntas
+   * por prueba (dos de concepto y una situación). Es una primera aproximación,
+   * no un examen: el Sabio lo dice así y arma la ruta con lo que encontró.
+   */
+  async function sageTrial(flow: number) {
+    const idx = indexRef.current!;
+    const s = saveRef.current!;
+    await sayAll(flow, "sabio", [
+      "Antes de entrenarte quiero ver de dónde partes. No es un examen: nadie pierde aquí.",
+      "Te haré tres preguntas de cada una de las cinco pruebas: lectura, números, sociedad, naturaleza e inglés. Si no sabes, elige lo que creas; también eso me enseña.",
+    ]);
+    const random = rng((Date.now() ^ (Math.random() * 1e9)) >>> 0);
+    const resultados: Record<string, number> = {};
+    const fallos: string[] = [];
+    for (const prueba of SABER11) {
+      const pool = idx.conceptos.filter((c) => topicOf(c.id, c.tema)?.startsWith(`${prueba.id}.`) && !c.id.startsWith("acert-"));
+      const retos = idx.aplicar.filter((a) => a.competencia?.startsWith(`${prueba.id}.`));
+      const reconocer = shuffle(pool, random).slice(0, 2).map((c) => c.id);
+      const aplicar = shuffle(retos, random).slice(0, 1).map((a) => a.id);
+      const data = await postJson<{ questions: QuestionCard[]; applies: QuestionCard[] }>("/api/juego/cartas", { zona: ZONE, reconocer, definir: [], aplicar });
+      guard(flow);
+      const cards = [...data.questions, ...data.applies];
+      if (!cards.length) continue;
+      await say(flow, "sabio", `**${prueba.nombre}**.`);
+      let ok = 0;
+      for (const card of cards) {
+        descartadasRef.current = [];
+        const view: QuestionUi = { k: "pregunta", quien: "sabio", card, opciones: shuffle(card.opciones, Math.random), chosen: null, result: null, netError: false, startedAt: Date.now(), critMs: 0, calma: true, enemigo: `Prueba del Sabio · ${prueba.nombre}`, combo: 0, plumas: 0, descartadas: [] };
+        const picked = await ask<{ option: string | null; at: number }>({ ...view, espera: "pick" }, flow, "pick");
+        const chosenView: QuestionUi = { ...view, chosen: picked.option, espera: undefined };
+        setUi(chosenView);
+        const result = await check(flow, card, picked.option, chosenView, "diagnostico");
+        noteEvidence(card, result, "diagnostico");
+        if (result.correcta) ok += 1;
+        else fallos.push(card.pregunta);
+        await ask({ ...chosenView, result, espera: "continue" }, flow, "continue");
+      }
+      resultados[prueba.id] = ok / cards.length;
+    }
+    masteryRef.current = { ...masteryRef.current, diagnostico: resultados };
+    writeJson(MASTERY_KEY, masteryRef.current);
+    s.flags.diagnostico = true;
+    const sorted = SABER11.filter((p) => p.id in resultados).sort((a, b) => resultados[b.id] - resultados[a.id]);
+    const best = sorted[0];
+    const worst = sorted[sorted.length - 1];
+    await sayAll(flow, "sabio", [
+      `Con tan pocas preguntas no puedo jurarlo, pero esto vi: te sientes más firme en **${best?.nombre ?? "—"}** y donde más te costó fue **${worst?.nombre ?? "—"}**.`,
+      "Lo que fallaste no se pierde: aparecerá otra vez en tus combates, preguntado de otra manera, hasta que lo domines.",
+      "Cuando quieras saber qué entrenar, pregúntame. Y en el menú, en «Mi aventura», verás tu saber prueba por prueba.",
+    ]);
+    await gainXp(flow, 120);
+    refreshObjective();
+  }
+
+  /** Ruta personalizada: qué entrenar ahora y con quién, según evidencias y diagnóstico. */
+  async function sagePath(flow: number) {
+    const perfil = academicProfile();
+    const diag = masteryRef.current.diagnostico;
+    const refuerzo = needsReinforcement(masteryRef.current).length;
+    const quien: Record<string, string> = {
+      lectura: "Kira Sombra en el Inframundo y los acertijos de los diablillos",
+      matematicas: "Brakko el Medio-Orco y Mefisto el Apostador",
+      sociales: "el Sargento Abril y Sir Aldric",
+      ciencias: "Iraca en la laguna, Nayra la Cazadora y las criaturas de la pradera",
+      ingles: "Lady Moira, la bruja que solo habla inglés",
+    };
+    let foco: string | null = null;
+    if (perfil?.debilidades.length) foco = perfil.debilidades[0];
+    const pruebaDebil = diag ? Object.entries(diag).sort((a, b) => a[1] - b[1])[0]?.[0] : null;
+    const lines: string[] = [];
+    if (foco) lines.push(`Lo que más se te resiste ahora: **${foco}**. Ahí está tu siguiente paso.`);
+    else if (pruebaDebil) lines.push(`Según tu prueba, empieza por **${SABER11.find((p) => p.id === pruebaDebil)?.nombre}**.`);
+    else lines.push("Aún no te conozco lo suficiente. Haz mi prueba o pelea un poco más y te digo.");
+    const target = foco ? SABER11.find((p) => foco!.startsWith(p.nombre))?.id : pruebaDebil;
+    if (target && quien[target]) lines.push(`Busca a ${quien[target]}: te pondrán problemas de eso.`);
+    if (refuerzo) lines.push(`Tienes ${refuerzo} ideas en refuerzo. Volverán en tus combates con otra forma de pregunta: demuéstrame que ya las entiendes.`);
+    lines.push("Recuerda: una esquirla dorada no se gana acertando rápido. Se gana entendiendo, aplicando y recordando días después.");
+    await sayAll(flow, "sabio", lines);
+  }
+
   /** Conversaciones de la misión principal. Devuelve true si se encargó. */
   async function questTalk(flow: number, id: NpcId): Promise<boolean> {
     const s = saveRef.current!;
@@ -1545,6 +1682,16 @@ export default function JuegoApp() {
       ]);
       await advanceQuest(flow);
       return true;
+    }
+    if (id === "sabio" && stage !== "hablar-sabio") {
+      const pick = await choose(flow, "sabio", "¿En qué te ayudo, aprendiz?", [
+        { id: "prueba", label: masteryRef.current.diagnostico ? "Repetir la Prueba del Sabio" : "La Prueba del Sabio (¿qué tanto sé?)", tone: "quest" },
+        { id: "camino", label: "¿Qué debo entrenar ahora?", tone: "special" },
+        { id: "charla", label: "Solo charlar", tone: "exit" },
+      ]);
+      if (pick === "prueba") { await sageTrial(flow); return true; }
+      if (pick === "camino") { await sagePath(flow); return true; }
+      return false;
     }
     if (id === "iraca" && stage === "visitar-iraca") {
       await sayAll(flow, "iraca", DIALOGUE.chamana.map((l) => l.texto));
@@ -1604,10 +1751,11 @@ export default function JuegoApp() {
     const picked = await ask<{ option: string | null; at: number }>({ ...view, espera: "pick" }, flow, "pick");
     const chosenView: QuestionUi = { ...view, chosen: picked.option, espera: undefined };
     setUi(chosenView);
-    const result = await check(flow, card, picked.option, chosenView);
+    const result = await check(flow, card, picked.option, chosenView, "npc");
     const now = Date.now();
     for (const id of result.conceptos) progressRef.current = review(progressRef.current, id, result.correcta, now);
     writeJson(STORAGE_KEY, progressRef.current);
+    noteEvidence(card, result, "npc");
     sfx(result.correcta ? "acierto" : "fallo");
     await ask({ ...chosenView, result, espera: "continue" }, flow, "continue");
     if (!witch) chiaRef.current = Date.now() + CHIA_COOLDOWN;
@@ -1641,8 +1789,11 @@ export default function JuegoApp() {
       const card = progressRef.current.cards[id];
       if (!sabia) progressRef.current = review(progressRef.current, id, false, now);
       else if (!card || card.due <= now) progressRef.current = review(progressRef.current, id, true, now);
+      // Autoevaluación: cuenta como práctica, nunca como prueba de dominio.
+      masteryRef.current = recordEvidence(masteryRef.current, id, { modo: "autoeval", contexto: "repaso", correcta: sabia, now });
     }
     writeJson(STORAGE_KEY, progressRef.current);
+    writeJson(MASTERY_KEY, masteryRef.current);
     await gainXp(flow, results.length * 6);
     toast(`+${results.length * 6} XP por repasar`, "xp");
     return results.length;
@@ -2103,8 +2254,49 @@ export default function JuegoApp() {
       victorias: sv?.totals.victorias ?? 0,
       monedas: sv?.totals.monedas ?? 0,
       oro: sv?.oro ?? 0,
-      doradas: masteredCount(progressRef.current, ids),
+      doradas: ids.filter((id) => isMastered(masteryRef.current, id)).length,
       total: ids.length,
+      perfil: academicProfile(),
+    };
+  }
+
+  /** Perfil académico del estudiante a partir de sus evidencias. No es un puntaje Icfes. */
+  function academicProfile(): AcademicProfile | null {
+    const idx = indexRef.current;
+    if (!idx) return null;
+    const temaDe = new Map(idx.conceptos.map((c) => [c.id, c.tema]));
+    const tagOf = (id: string, modo: string) => {
+      const topic = topicOf(id, temaDe.get(id) ?? "");
+      return topic ? { topic, competencia: competenciaOf(topic, modo === "relacionar" || modo === "error" ? "aplicar" : modo, id) } : null;
+    };
+    const p = profile(masteryRef.current, tagOf);
+    const byComp = new Map(p.competencias.map((c) => [c.id, c]));
+    const nombreComp = new Map(SABER11.flatMap((x) => x.competencias.map((c) => [c.id, `${x.nombre}: ${c.nombre}`] as const)));
+    const cov = coverage(idx.conceptos, idx.aplicar);
+    return {
+      estados: p.estados.slice(1).map((n, i) => ({ nombre: ESTADOS[i + 1], n })),
+      pruebas: SABER11.map((x) => {
+        const total = idx.conceptos.filter((c) => topicOf(c.id, c.tema)?.startsWith(`${x.id}.`));
+        const states = total.map((c) => stateOf(masteryRef.current.conceptos[c.id]));
+        const cv = cov.pruebas.find((q) => q.id === x.id);
+        return {
+          id: x.id,
+          nombre: x.nombre,
+          conceptos: total.length,
+          vistos: states.filter((n) => n > 0).length,
+          dominados: states.filter((n) => n === 5).length,
+          temas: cv ? `${cv.temasCubiertos}/${cv.temasTotales}` : "0",
+          competencias: x.competencias.map((c) => {
+            const d = byComp.get(c.id);
+            return { id: c.id, nombre: c.nombre, total: d?.total ?? 0, acierto: d && d.total >= 3 ? d.acierto : null };
+          }),
+        };
+      }),
+      fortalezas: p.fortalezas.map((c) => nombreComp.get(c.id) ?? c.id),
+      debilidades: p.debilidades.map((c) => nombreComp.get(c.id) ?? c.id),
+      retenidos: p.retenidos,
+      aplicados: p.aplicados,
+      refuerzo: p.refuerzo,
     };
   }
 
@@ -2116,9 +2308,8 @@ export default function JuegoApp() {
     for (const c of index.conceptos) {
       const row = by.get(c.tema) ?? { vistas: 0, doradas: 0, total: 0 };
       row.total += 1;
-      const box = boxOf(progressRef.current, c.id);
       if (progressRef.current.cards[c.id]) row.vistas += 1;
-      if (box >= MASTERED_BOX) row.doradas += 1;
+      if (isMastered(masteryRef.current, c.id)) row.doradas += 1;
       by.set(c.tema, row);
     }
     return [...by.entries()].map(([tema, r]) => ({ tema, ...r }));

@@ -1,6 +1,8 @@
 import "server-only";
 
 import { APLICAR, CONCEPTOS, TEMAS } from "./zona-selva.mjs";
+import { RETOS } from "./retos-saber11.mjs";
+import { competenciaOf, topicOf } from "../curriculum/mapa.mjs";
 
 /**
  * Banco de cartas del juego. Las respuestas viven solo aquí, en el servidor:
@@ -11,10 +13,10 @@ import { APLICAR, CONCEPTOS, TEMAS } from "./zona-selva.mjs";
 export type ZoneId = "selva";
 
 type Concept = (typeof CONCEPTOS)[number];
-type Apply = (typeof APLICAR)[number];
+type Apply = (typeof APLICAR)[number] & { modo?: "aplicar" | "relacionar" | "error"; competencia?: string; porque?: string[] };
 
 const ZONES: Record<ZoneId, { nombre: string; temas: Record<string, string>; conceptos: Concept[]; aplicar: Apply[] }> = {
-  selva: { nombre: "La Selva", temas: TEMAS, conceptos: CONCEPTOS, aplicar: APLICAR },
+  selva: { nombre: "La Selva", temas: TEMAS, conceptos: CONCEPTOS, aplicar: [...APLICAR, ...RETOS] },
 };
 
 export const CARD_ID = /^[a-z0-9-]{2,40}$/;
@@ -31,7 +33,7 @@ export function zoneIndex(zone: ZoneId) {
     nombre: z.nombre,
     temas: z.temas,
     conceptos: z.conceptos.map((c) => ({ id: c.id, tema: c.tema })),
-    aplicar: z.aplicar.map((a) => ({ id: a.id, conceptos: a.conceptos })),
+    aplicar: z.aplicar.map((a) => ({ id: a.id, conceptos: a.conceptos, ...(a.competencia ? { competencia: a.competencia } : {}) })),
   };
 }
 
@@ -88,7 +90,19 @@ export function buildCards(zone: ZoneId, reconocer: string[], recordar: string[]
   return { questions, applies, flashcards };
 }
 
-type Checked = { valid: false } | { valid: true; correct: boolean; answer: string; explanation: string; conceptos: string[]; tipo: QuestionTipo };
+/** Modalidad de aprendizaje que evidencia la respuesta (ver lib/game/mastery.mjs). */
+export type Modo = "reconocer" | "definir" | "aplicar" | "relacionar" | "error";
+type Checked =
+  | { valid: false }
+  | { valid: true; correct: boolean; answer: string; explanation: string; conceptos: string[]; tipo: QuestionTipo; modo: Modo; competencia: string | null; porque: string | null };
+
+/** Competencia oficial que evidencia una respuesta, calculada aquí y no en el navegador. */
+function competenciaDe(conceptId: string, modo: Modo, explicit?: string) {
+  if (explicit) return explicit;
+  const c = CONCEPTOS.find((x) => x.id === conceptId);
+  const topic = topicOf(conceptId, c?.tema ?? "");
+  return topic ? competenciaOf(topic, modo === "relacionar" || modo === "error" ? "aplicar" : modo, conceptId) : null;
+}
 
 /** Revisa una respuesta. null si la carta no existe. */
 export function checkAnswer(zone: ZoneId, id: string, option: string): Checked | null {
@@ -98,7 +112,7 @@ export function checkAnswer(zone: ZoneId, id: string, option: string): Checked |
     if (!c) return null;
     // Las opciones de "definir" son nombres de conceptos de la zona.
     if (!z.conceptos.some((x) => x.frente === option)) return { valid: false };
-    return { valid: true, correct: option === c.frente, answer: c.frente, explanation: `${c.frente}: ${c.reverso}`, conceptos: [c.id], tipo: "definir" };
+    return { valid: true, correct: option === c.frente, answer: c.frente, explanation: `${c.frente}: ${c.reverso}`, conceptos: [c.id], tipo: "definir", modo: "definir", competencia: competenciaDe(c.id, "definir"), porque: null };
   }
   const apply = z.aplicar.find((a) => a.id === id);
   const card = z.conceptos.find((c) => c.id === id) ?? apply;
@@ -106,7 +120,11 @@ export function checkAnswer(zone: ZoneId, id: string, option: string): Checked |
   const options = [card.correcta, ...card.distractores];
   if (!options.includes(option)) return { valid: false };
   const conceptos = "conceptos" in card ? card.conceptos : [card.id];
-  return { valid: true, correct: option === card.correcta, answer: card.correcta, explanation: card.explicacion, conceptos, tipo: apply ? "aplicar" : "reconocer" };
+  const modo: Modo = apply ? apply.modo ?? "aplicar" : "reconocer";
+  // Si eligió un distractor que tiene explicación, se le dice qué error representa.
+  const wrongIndex = card.distractores.indexOf(option);
+  const porque = apply && wrongIndex >= 0 ? apply.porque?.[wrongIndex] ?? null : null;
+  return { valid: true, correct: option === card.correcta, answer: card.correcta, explanation: card.explicacion, conceptos, tipo: apply ? "aplicar" : "reconocer", modo, competencia: competenciaDe(conceptos[0], modo, apply?.competencia), porque };
 }
 
 /**

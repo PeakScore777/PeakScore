@@ -10,6 +10,11 @@ export type AnswerResult = {
   tiempoAgotado: boolean;
   /** PeakCoins que dio el servidor por este acierto (null: sin sesión o sin pago). */
   monedas: number;
+  /** Modalidad y competencia que evidencia la respuesta, según el servidor. */
+  modo?: "reconocer" | "definir" | "aplicar" | "relacionar" | "error";
+  competencia?: string | null;
+  /** Si eligió un distractor conocido: el error conceptual que representa. */
+  porque?: string | null;
 };
 
 export type RunStats = {

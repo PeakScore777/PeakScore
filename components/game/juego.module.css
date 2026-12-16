@@ -823,3 +823,23 @@
 .boardHero { display: flex; align-items: center; gap: 14px; margin-bottom: 10px; font-family: var(--j-pixel); font-size: 12px; }
 .boardHero b { font-size: 22px; color: #b0203a; }
 .boardText { font-size: 14px; font-weight: 700; line-height: 1.5; }
+
+/* ---------------------------------------------------------------- Perfil académico */
+.saberBoard { max-height: min(62vh, 560px); overflow-y: auto; display: grid; gap: 10px; }
+.saberStates { display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; margin: 0; padding: 0; list-style: none; }
+.saberStates li { display: grid; justify-items: center; padding: 6px 2px; background: #2a1a0e; border: 2px solid #5a3a1e; color: #f3e2c0; }
+.saberStates b { font-size: 18px; color: #ffd86a; }
+.saberStates span { font-size: 10px; text-align: center; }
+.saberTests { margin: 0; padding: 0; list-style: none; display: grid; gap: 6px; }
+.saberTest { width: 100%; display: grid; grid-template-columns: 9.5em 1fr 3.5em; align-items: center; gap: 8px; padding: 6px 8px; background: #3a2412; border: 2px solid #6a4422; color: #f3e2c0; font: inherit; font-size: 13px; text-align: left; cursor: pointer; }
+.saberTest:focus-visible { outline: 3px solid #ffd86a; outline-offset: 1px; }
+.saberTest b { text-align: right; color: #ffd86a; }
+.saberDetail { padding: 6px 10px 8px; background: #24160b; border: 2px solid #4a2e16; border-top: 0; color: #e8d5b0; font-size: 12px; }
+.saberDetail p { display: flex; justify-content: space-between; gap: 10px; margin: 3px 0; }
+.saberDetail b { white-space: nowrap; color: #ffd86a; }
+.saberDetail small { display: block; margin-top: 4px; color: #b89a72; }
+.saberFocus { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.saberFocus h3 { margin: 0 0 4px; font-size: 12px; color: #ffd86a; }
+.saberFocus ul { margin: 0; padding-left: 16px; color: #f3e2c0; font-size: 12px; }
+.saberNote { margin: 0; color: #4a2e16; font-size: 12px; }
+@media (max-width: 560px) { .saberTest { grid-template-columns: 1fr 3.5em; } .saberTest .bookBar { grid-column: 1 / -1; } .saberFocus { grid-template-columns: 1fr; } }

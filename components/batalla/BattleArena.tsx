@@ -387,9 +387,6 @@ export default function BattleArena() {
                       className="object-cover transition-transform duration-300 group-hover:scale-105"
                     />
                     {isActive && <span aria-hidden="true" className="pointer-events-none absolute inset-x-0 bottom-0 h-[3px] bg-amber-300 shadow-[0_0_12px_rgba(255,205,90,.9)]" />}
-                    <span className="absolute inset-x-0 bottom-0 truncate bg-black/75 px-0.5 py-0.5 text-[6px] font-black tracking-tight text-white sm:text-[7px]">
-                      {boss.name}
-                    </span>
                   </button>
                 </div>
               );

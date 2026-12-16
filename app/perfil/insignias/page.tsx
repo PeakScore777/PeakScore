@@ -404,8 +404,12 @@ export default function InsigniasPage() {
               } as CSSProperties
             }
           >
-            Derrotaste a {hoveredBoss.boss.name.charAt(0) + hoveredBoss.boss.name.slice(1).toLowerCase()}
-            {" · "}Dificultad: {hoveredBoss.boss.difficulty === "DIFÍCIL" ? "Difícil" : "Experto"}
+            <span className="block">
+              Derrotaste a {hoveredBoss.boss.name.charAt(0) + hoveredBoss.boss.name.slice(1).toLowerCase()} ·
+            </span>
+            <span className="block">
+              Dificultad: {hoveredBoss.boss.difficulty === "DIFÍCIL" ? "Difícil" : "Experto"}
+            </span>
           </div>,
           document.body,
         )}
@@ -422,19 +426,18 @@ export default function InsigniasPage() {
         .boss-insignia-tooltip {
           position: fixed;
           z-index: 2000;
-          width: max-content;
-          max-width: min(340px, calc(100vw - 24px));
-          padding: 10px 14px;
-          border: 1px solid rgba(255, 255, 255, 0.22);
-          border-radius: 8px;
-          background: rgba(3, 3, 7, 0.98);
-          color: #e5e7eb;
-          box-shadow: 0 10px 30px rgba(0, 0, 0, 0.58);
+          width: min(324px, calc(100vw - 24px));
+          padding: 8px 12px;
+          border: 1px solid rgba(255, 255, 255, 0.14);
+          border-radius: 7px;
+          background: #111111;
+          color: #b66cff;
+          box-shadow: 0 9px 24px rgba(0, 0, 0, 0.42);
           font-family: var(--font-press-start), monospace;
-          font-size: clamp(9px, 0.85vw, 11px);
+          font-size: clamp(11px, 1.05vw, 14px);
           font-weight: 700;
-          line-height: 1.7;
-          letter-spacing: 0.015em;
+          line-height: 1.45;
+          letter-spacing: 0;
           text-align: center;
           pointer-events: none;
           animation: boss-tooltip-enter 150ms ease-out both;
@@ -448,12 +451,9 @@ export default function InsigniasPage() {
           transform: translate(-50%, 0);
         }
 
-        .boss-insignia-tooltip-hard {
-          color: #f87171;
-        }
-
+        .boss-insignia-tooltip-hard,
         .boss-insignia-tooltip-expert {
-          color: #60a5fa;
+          color: #b66cff;
         }
 
         @keyframes boss-tooltip-enter {

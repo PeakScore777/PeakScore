@@ -140,8 +140,205 @@ function EquippedPlayerSprite() {
   );
 }
 
+/* From Uiverse.io by anand_4957 - https://uiverse.io/anand_4957/moody-ladybug-99
+ * MIT License, Copyright (c) anand_4957 (Anand Kotadiya)
+ */
+function BattleFighterLoader({ bossName }: { bossName: string }) {
+  return (
+    <div className="ps-battle-loader-stage" role="status" aria-label={"Cargando " + bossName}>
+      <span className="sr-only">Cargando {bossName}</span>
+      <div className="ps-battle-loader" aria-hidden="true">
+        <span><span /><span /><span /><span /></span>
+        <div className="ps-battle-loader-base">
+          <span />
+          <div className="ps-battle-loader-face" />
+        </div>
+      </div>
+      <div className="ps-battle-longfazers" aria-hidden="true">
+        <span /><span /><span /><span />
+      </div>
+      <style jsx>{`
+        .ps-battle-loader-stage {
+          position: absolute;
+          inset: 0;
+          overflow: hidden;
+          pointer-events: none;
+          z-index: 20;
+        }
+        .ps-battle-loader {
+          --ps-loader-color: #f4f4f4;
+          position: absolute;
+          top: 50%;
+          margin-left: -50px;
+          left: 50%;
+          animation: psBattleSpeeder 0.4s linear infinite;
+        }
+        .ps-battle-loader > span {
+          height: 5px;
+          width: 35px;
+          background: var(--ps-loader-color);
+          position: absolute;
+          top: -19px;
+          left: 60px;
+          border-radius: 2px 10px 1px 0;
+        }
+        .ps-battle-loader-base > span {
+          position: absolute;
+          width: 0;
+          height: 0;
+          border-top: 6px solid transparent;
+          border-right: 100px solid var(--ps-loader-color);
+          border-bottom: 6px solid transparent;
+        }
+        .ps-battle-loader-base > span:before {
+          content: "";
+          height: 22px;
+          width: 22px;
+          border-radius: 50%;
+          background: var(--ps-loader-color);
+          position: absolute;
+          right: -110px;
+          top: -16px;
+        }
+        .ps-battle-loader-base > span:after {
+          content: "";
+          position: absolute;
+          width: 0;
+          height: 0;
+          border-top: 0 solid transparent;
+          border-right: 55px solid var(--ps-loader-color);
+          border-bottom: 16px solid transparent;
+          top: -16px;
+          right: -98px;
+        }
+        .ps-battle-loader-face {
+          position: absolute;
+          height: 12px;
+          width: 20px;
+          background: var(--ps-loader-color);
+          border-radius: 20px 20px 0 0;
+          transform: rotate(-40deg);
+          right: -125px;
+          top: -15px;
+        }
+        .ps-battle-loader-face:after {
+          content: "";
+          height: 12px;
+          width: 12px;
+          background: var(--ps-loader-color);
+          right: 4px;
+          top: 7px;
+          position: absolute;
+          transform: rotate(40deg);
+          transform-origin: 50% 50%;
+          border-radius: 0 0 0 2px;
+        }
+        .ps-battle-loader > span > span:nth-child(1),
+        .ps-battle-loader > span > span:nth-child(2),
+        .ps-battle-loader > span > span:nth-child(3),
+        .ps-battle-loader > span > span:nth-child(4) {
+          width: 30px;
+          height: 1px;
+          background: var(--ps-loader-color);
+          position: absolute;
+          animation: psBattleFazer1 0.2s linear infinite;
+        }
+        .ps-battle-loader > span > span:nth-child(2) {
+          top: 3px;
+          animation: psBattleFazer2 0.4s linear infinite;
+        }
+        .ps-battle-loader > span > span:nth-child(3) {
+          top: 1px;
+          animation: psBattleFazer3 0.4s linear infinite;
+          animation-delay: -1s;
+        }
+        .ps-battle-loader > span > span:nth-child(4) {
+          top: 4px;
+          animation: psBattleFazer4 1s linear infinite;
+          animation-delay: -1s;
+        }
+        @keyframes psBattleFazer1 {
+          0% { left: 0; }
+          100% { left: -80px; opacity: 0; }
+        }
+        @keyframes psBattleFazer2 {
+          0% { left: 0; }
+          100% { left: -100px; opacity: 0; }
+        }
+        @keyframes psBattleFazer3 {
+          0% { left: 0; }
+          100% { left: -50px; opacity: 0; }
+        }
+        @keyframes psBattleFazer4 {
+          0% { left: 0; }
+          100% { left: -150px; opacity: 0; }
+        }
+        @keyframes psBattleSpeeder {
+          0% { transform: translate(2px, 1px) rotate(0deg); }
+          10% { transform: translate(-1px, -3px) rotate(-1deg); }
+          20% { transform: translate(-2px, 0) rotate(1deg); }
+          30% { transform: translate(1px, 2px) rotate(0deg); }
+          40% { transform: translate(1px, -1px) rotate(1deg); }
+          50% { transform: translate(-1px, 3px) rotate(-1deg); }
+          60% { transform: translate(-1px, 1px) rotate(0deg); }
+          70% { transform: translate(3px, 1px) rotate(-1deg); }
+          80% { transform: translate(-2px, -1px) rotate(1deg); }
+          90% { transform: translate(2px, 1px) rotate(0deg); }
+          100% { transform: translate(1px, -2px) rotate(-1deg); }
+        }
+        .ps-battle-longfazers {
+          position: absolute;
+          inset: 0;
+        }
+        .ps-battle-longfazers span {
+          position: absolute;
+          height: 2px;
+          width: 20%;
+          background: #f4f4f4;
+        }
+        .ps-battle-longfazers span:nth-child(1) {
+          top: 20%;
+          animation: psBattleLf 0.6s linear infinite;
+          animation-delay: -5s;
+        }
+        .ps-battle-longfazers span:nth-child(2) {
+          top: 40%;
+          animation: psBattleLf2 0.8s linear infinite;
+          animation-delay: -1s;
+        }
+        .ps-battle-longfazers span:nth-child(3) {
+          top: 60%;
+          animation: psBattleLf3 0.6s linear infinite;
+        }
+        .ps-battle-longfazers span:nth-child(4) {
+          top: 80%;
+          animation: psBattleLf4 0.5s linear infinite;
+          animation-delay: -3s;
+        }
+        @keyframes psBattleLf {
+          0% { left: 200%; }
+          100% { left: -200%; opacity: 0; }
+        }
+        @keyframes psBattleLf2 {
+          0% { left: 200%; }
+          100% { left: -200%; opacity: 0; }
+        }
+        @keyframes psBattleLf3 {
+          0% { left: 200%; }
+          100% { left: -100%; opacity: 0; }
+        }
+        @keyframes psBattleLf4 {
+          0% { left: 200%; }
+          100% { left: -100%; opacity: 0; }
+        }
+      `}</style>
+    </div>
+  );
+}
+
 export default function BattleArena() {
   const [selectedBossId, setSelectedBossId] = useState("licantro");
+  const [isFighterImageLoading, setIsFighterImageLoading] = useState(true);
   const rosterRef = useRef<HTMLDivElement | null>(null);
   const selectedThumbRef = useRef<HTMLButtonElement | null>(null);
   const selectionAudioRef = useRef<HTMLAudioElement | null>(null);
@@ -289,33 +486,35 @@ export default function BattleArena() {
     // Every new selection cancels both the previous announcer and its character effect.
     stopSelectionAudio();
 
-    const announcer = new Audio();
+    // Prepare the effect at the same time as the announcer. In particular, this
+    // lets Leviatan's roar download while the spoken "LEVIATÁN" line is playing.
+    const effect = boss.characterSfx ? new Audio(boss.characterSfx) : null;
+    if (effect) {
+      effect.preload = "auto";
+      effect.volume = 0.9;
+      effect.load();
+      effect.addEventListener("ended", () => {
+        if (selectionAudioRef.current === effect) selectionAudioRef.current = null;
+      }, { once: true });
+    }
+
+    const announcer = new Audio(boss.announcerAudio);
     announcer.preload = "auto";
     announcer.volume = 1;
-    announcer.src = boss.announcerAudio;
     announcer.load();
     selectionAudioRef.current = announcer;
 
     announcer.addEventListener("ended", () => {
       if (selectionAudioRef.current !== announcer) return;
 
-      if (!boss.characterSfx) {
+      if (!effect) {
         selectionAudioRef.current = null;
         return;
       }
 
-      // The character-specific sound starts only after the announcer has fully finished.
-      const effect = new Audio();
-      effect.preload = "auto";
-      effect.volume = 0.9;
-      effect.src = boss.characterSfx;
-      effect.load();
+      // Start immediately at the announcer's ended event; the SFX is already loading.
       selectionAudioRef.current = effect;
-
-      effect.addEventListener("ended", () => {
-        if (selectionAudioRef.current === effect) selectionAudioRef.current = null;
-      }, { once: true });
-
+      effect.currentTime = 0;
       void effect.play().catch((error: unknown) => {
         if (selectionAudioRef.current === effect) selectionAudioRef.current = null;
         console.warn("No se pudo reproducir el efecto de " + boss.name, error);
@@ -329,7 +528,10 @@ export default function BattleArena() {
   };
 
   const selectBoss = (boss: Boss) => {
-    setSelectedBossId(boss.id);
+    if (boss.id !== selectedBossId) {
+      setIsFighterImageLoading(true);
+      setSelectedBossId(boss.id);
+    }
     playBossAudioSequence(boss);
   };
 
@@ -385,6 +587,7 @@ export default function BattleArena() {
         {/* Guardián seleccionado: sprite de combate mirando a la izquierda. */}
         <div className="absolute inset-y-0 right-0 z-10 flex w-[53%] items-end justify-center pb-2 sm:pb-4">
           <div key={selectedBoss.id} className="relative h-[82%] w-full max-w-[600px] animate-[fighterArrive_.55s_cubic-bezier(.16,1,.3,1)_both]">
+            {isFighterImageLoading && <BattleFighterLoader bossName={selectedBoss.name} />}
             <Image
               src={selectedBoss.fightImage}
               alt={selectedBoss.name}
@@ -392,6 +595,8 @@ export default function BattleArena() {
               preload
               fetchPriority="high"
               decoding="async"
+              onLoad={() => setIsFighterImageLoading(false)}
+              onError={() => setIsFighterImageLoading(false)}
               sizes="(max-width: 639px) 60vw, (max-width: 1023px) 54vw, 48vw"
               unoptimized
               className="object-contain drop-shadow-[0_18px_28px_rgba(0,0,0,.55)]"

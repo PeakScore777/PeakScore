@@ -4,7 +4,7 @@
 "use client";
 
 import Image from "next/image";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { KeyboardEvent } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import AvatarCanvas from "@/components/avatar/AvatarCanvas";
@@ -35,8 +35,8 @@ type ArenaTheme = {
 };
 
 const BOSSES: Boss[] = [
-  { id: "minotauro", name: "MINOTAURO", title: "EL SEÑOR DEL LABERINTO", image: "/images/battle/bosses/minotauro.webp", fightImage: "/images/battle/bosses/minotauro-fight.webp", difficulty: "DIFÍCIL", description: "Adéntrate en un laberinto sin salida y demuestra que puedes encontrar la respuesta incluso cuando todos los caminos parecen iguales.", announcerAudio: "/audio/battle/announcer/minotauro.mp3", characterSfx: "/audio/battle/character-sfx/minotauro-sound.wav" },
-  { id: "ciclope", name: "CÍCLOPE", title: "EL OJO DE LA MONTAÑA", image: "/images/battle/bosses/ciclope.webp", fightImage: "/images/battle/bosses/ciclope-fight.webp", difficulty: "DIFÍCIL", description: "Su único ojo no deja escapar ningún detalle. Analiza cada pista y supera sus desafíos de precisión y razonamiento.", announcerAudio: "/audio/battle/announcer/ciclope.mp3", characterSfx: "/audio/battle/character-sfx/ciclope-sound.wav" },
+  { id: "minotauro", name: "MINOTAURO", title: "EL SEÑOR DEL LABERINTO", image: "/images/battle/bosses/minotauro.webp", fightImage: "/images/battle/bosses/minotauro-fight.webp", difficulty: "DIFÍCIL", description: "Adéntrate en un laberinto sin salida y demuestra que puedes encontrar la respuesta incluso cuando todos los caminos parecen iguales.", announcerAudio: "/audio/battle/announcer/minotauro.mp3", characterSfx: "/audio/battle/character-sfx/ciclope-sound.wav" },
+  { id: "ciclope", name: "CÍCLOPE", title: "EL OJO DE LA MONTAÑA", image: "/images/battle/bosses/ciclope.webp", fightImage: "/images/battle/bosses/ciclope-fight.webp", difficulty: "DIFÍCIL", description: "Su único ojo no deja escapar ningún detalle. Analiza cada pista y supera sus desafíos de precisión y razonamiento.", announcerAudio: "/audio/battle/announcer/ciclope.mp3", characterSfx: "/audio/battle/character-sfx/minotauro-sound.wav" },
   { id: "necrofago", name: "NECRÓFAGO", title: "EL DEVORADOR DE ALMAS", image: "/images/battle/bosses/necrofago.webp", fightImage: "/images/battle/bosses/necrofago-fight.webp", difficulty: "DIFÍCIL", description: "Enfrenta preguntas que pondrán a prueba tu memoria y tu capacidad para conectar ideas bajo presión.", announcerAudio: "/audio/battle/announcer/necrofago.mp3", characterSfx: "/audio/battle/character-sfx/necrofago-sound.mp3" },
   { id: "licantro", name: "LICÁNTROPO", title: "AULLIDO DEL ETERNO", image: "/images/battle/bosses/licantro.webp", fightImage: "/images/battle/bosses/licantro-fight.webp", difficulty: "DIFÍCIL", description: "La noche es su territorio. Mantén la concentración, identifica patrones y resuelve cada reto antes de que te alcance.", announcerAudio: "/audio/battle/announcer/licantro.mp3", characterSfx: "/audio/battle/character-sfx/licantro-sound.wav" },
   { id: "dracula", name: "DRÁCULA", title: "EL SEÑOR DE LA NOCHE", image: "/images/battle/bosses/dracula.webp", fightImage: "/images/battle/bosses/dracula-fight.webp", difficulty: "DIFÍCIL", description: "Su elegancia es una trampa: solo una mente estratégica podrá atravesar sus preguntas y resistir la oscuridad.", announcerAudio: "/audio/battle/announcer/dracula.mp3", characterSfx: "/audio/battle/character-sfx/dracula-sound.mp3" },
@@ -74,7 +74,7 @@ type EquippedAvatar = {
 };
 
 /** Recupera exactamente el aspecto equipado en el editor: borrador válido, avatar guardado o kit inicial. */
-function EquippedPlayerSprite() {
+function EquippedPlayerSprite({ onReady }: { onReady: () => void }) {
   const [equipped, setEquipped] = useState<EquippedAvatar | null>(null);
 
   useEffect(() => {
@@ -112,8 +112,10 @@ function EquippedPlayerSprite() {
         const config = validDraft ?? remoteConfig ?? starter;
 
         if (!cancelled && config) setEquipped({ catalog, config });
+        else if (!cancelled) onReady();
       } catch (error) {
         console.error("No se pudo cargar el personaje equipado para la batalla.", error);
+        if (!cancelled) onReady();
       }
     }
 
@@ -121,7 +123,7 @@ function EquippedPlayerSprite() {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [onReady]);
 
   if (!equipped) {
     return <div aria-label="Cargando personaje equipado" className="h-[min(66vw,420px)] w-[min(66vw,420px)] animate-pulse rounded-full bg-white/[0.04]" />;
@@ -136,6 +138,7 @@ function EquippedPlayerSprite() {
       scale={5}
       className="max-w-full drop-shadow-[0_16px_24px_rgba(0,0,0,.7)]"
       label="Tu personaje equipado, mirando hacia el guardián"
+      onReady={onReady}
     />
   );
 }
@@ -344,6 +347,9 @@ function BattlePageLoader() {
 export default function BattleArena() {
   const [selectedBossId, setSelectedBossId] = useState("licantro");
   const [isBattlePreparing, setIsBattlePreparing] = useState(true);
+  const [areBattleAssetsReady, setAreBattleAssetsReady] = useState(false);
+  const [isEquippedAvatarReady, setIsEquippedAvatarReady] = useState(false);
+  const markEquippedAvatarReady = useCallback(() => setIsEquippedAvatarReady(true), []);
   const rosterRef = useRef<HTMLDivElement | null>(null);
   const selectedThumbRef = useRef<HTMLButtonElement | null>(null);
   const selectionAudioRef = useRef<HTMLAudioElement | null>(null);
@@ -351,6 +357,10 @@ export default function BattleArena() {
   const selectedBoss = BOSSES.find((boss) => boss.id === selectedBossId) ?? BOSSES[0];
   const activeIndex = BOSSES.findIndex((boss) => boss.id === selectedBoss.id);
   const arenaTheme = ARENA_THEMES[selectedBoss.id] ?? ARENA_THEMES.minotauro;
+
+  useEffect(() => {
+    if (areBattleAssetsReady && isEquippedAvatarReady) setIsBattlePreparing(false);
+  }, [areBattleAssetsReady, isEquippedAvatarReady]);
 
   useEffect(() => {
     const roster = rosterRef.current;
@@ -558,7 +568,7 @@ export default function BattleArena() {
           ]);
 
           if (!cancelled) {
-            setIsBattlePreparing(false);
+            setAreBattleAssetsReady(true);
           }
           return;
         } catch (error) {
@@ -683,16 +693,13 @@ export default function BattleArena() {
     }
   };
 
-  if (isBattlePreparing) {
-    return (
-      <main className="relative flex h-[calc(100dvh-72px)] min-h-[calc(100dvh-72px)] w-full items-center justify-center overflow-hidden bg-[#070b13] p-0 text-white">
-        <BattlePageLoader />
-      </main>
-    );
-  }
-
   return (
-    <main className="battle-arena-page relative isolate flex min-h-0 flex-col overflow-hidden bg-[#070910] px-2 pb-1 pt-3 text-white sm:px-4 sm:pb-1 sm:pt-4 lg:px-6">
+    <div className="relative flex h-[calc(100dvh-72px)] min-h-[calc(100dvh-72px)] w-full overflow-hidden bg-[#070b13]">
+    <main
+      aria-hidden={isBattlePreparing}
+      style={{ visibility: isBattlePreparing ? "hidden" : "visible" }}
+      className="battle-arena-page relative isolate flex h-full w-full min-h-0 flex-col overflow-hidden bg-[#070910] px-2 pb-1 pt-3 text-white sm:px-4 sm:pb-1 sm:pt-4 lg:px-6"
+    >
       <section
         aria-label={"Personaje equipado contra " + selectedBoss.name}
         className="relative mx-auto min-h-[430px] w-full max-w-[1900px] flex-1 overflow-hidden border border-white/10 bg-[#070910] shadow-[0_20px_80px_rgba(0,0,0,.5)] sm:min-h-[500px] lg:min-h-[560px]"
@@ -715,7 +722,7 @@ export default function BattleArena() {
         <div className="absolute inset-y-0 left-0 z-10 flex w-[49%] items-end justify-center pb-2 sm:pb-4">
           <div className="relative flex h-[88%] w-full max-w-[590px] items-center justify-center">
             <div aria-hidden="true" className="absolute bottom-[2%] h-7 w-[62%] rounded-[50%] bg-black/75 blur-xl" />
-            <EquippedPlayerSprite />
+            <EquippedPlayerSprite onReady={markEquippedAvatarReady} />
           </div>
         </div>
 
@@ -790,7 +797,7 @@ export default function BattleArena() {
                       src={boss.image}
                       alt=""
                       fill
-                      loading={isActive ? "eager" : "lazy"}
+                      loading="eager"
                       decoding="async"
                       unoptimized
                       sizes="(max-width: 639px) 108px, (max-width: 1023px) 148px, 158px"
@@ -850,5 +857,11 @@ export default function BattleArena() {
         }
       `}</style>
     </main>
+    {isBattlePreparing && (
+      <div className="absolute inset-0 z-[100] flex items-center justify-center overflow-hidden bg-[#070b13]">
+        <BattlePageLoader />
+      </div>
+    )}
+    </div>
   );
 }

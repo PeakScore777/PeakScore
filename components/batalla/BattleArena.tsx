@@ -347,6 +347,7 @@ export default function BattleArena() {
   const rosterRef = useRef<HTMLDivElement | null>(null);
   const selectedThumbRef = useRef<HTMLButtonElement | null>(null);
   const selectionAudioRef = useRef<HTMLAudioElement | null>(null);
+  const audioPoolRef = useRef<Map<string, HTMLAudioElement>>(new Map());
   const selectedBoss = BOSSES.find((boss) => boss.id === selectedBossId) ?? BOSSES[0];
   const activeIndex = BOSSES.findIndex((boss) => boss.id === selectedBoss.id);
   const arenaTheme = ARENA_THEMES[selectedBoss.id] ?? ARENA_THEMES.minotauro;
@@ -365,113 +366,207 @@ export default function BattleArena() {
       (roster.clientWidth - thumbBounds.width) / 2;
 
     roster.scrollTo({ left: targetScrollLeft, behavior: "smooth" });
-  }, [selectedBossId]);
+  }, [selectedBossId, isBattlePreparing]);
 
   useEffect(() => {
     let cancelled = false;
-    let deadlineTimer = 0;
     const cacheName = "peakscore-battle-assets-v3";
-
-    // Prepare every portrait, fight sprite, spoken intro and character SFX.
-    const battleAssets = Array.from(new Set(
-      BOSSES.flatMap((boss) => [
-        boss.image,
-        boss.fightImage,
-        boss.announcerAudio,
-        boss.characterSfx,
-      ]).filter((src): src is string => Boolean(src)),
+    const battleImages = Array.from(new Set(BOSSES.flatMap((boss) => [boss.image, boss.fightImage])));
+    const battleAudio = Array.from(new Set(
+      BOSSES.flatMap((boss) => [boss.announcerAudio, boss.characterSfx])
+        .filter((src): src is string => Boolean(src)),
     ));
+    const battleAssets = [...battleImages, ...battleAudio];
 
-    const hideLoader = () => {
-      if (!cancelled) setIsBattlePreparing(false);
-    };
+    const wait = (milliseconds: number) =>
+      new Promise<void>((resolve) => window.setTimeout(resolve, milliseconds));
 
-    // The loader is deliberately bounded: it disappears as soon as all assets
-    // are cached, and never stays on screen longer than 3.5 seconds.
-    deadlineTimer = window.setTimeout(hideLoader, 3500);
+    const ensureAssetCache = async (cache: Cache) => {
+      const existing = await cache.keys();
+      const cachedPaths = new Set(existing.map((request) => new URL(request.url).pathname));
+      const pending = battleAssets.filter((src) => !cachedPaths.has(src));
+      let cursor = 0;
 
-    // Registering the worker never blocks the preparation UI.
-    if ("serviceWorker" in navigator) {
-      void navigator.serviceWorker.register("/battle-assets-sw.js", {
-        scope: "/",
-        updateViaCache: "none",
-      }).catch((error: unknown) => {
-        console.warn("No se pudo registrar la caché de batalla.", error);
-      });
-    }
+      const worker = async () => {
+        while (!cancelled && cursor < pending.length) {
+          const src = pending[cursor++];
+          if (!src) continue;
 
-    const prepareBattleAssets = async () => {
-      try {
-        if (!("caches" in window)) {
-          hideLoader();
-          return;
-        }
-
-        const cache = await caches.open(cacheName);
-        const cachedRequests = await cache.keys();
-        const cachedPaths = new Set(
-          cachedRequests.map((request) => new URL(request.url).pathname),
-        );
-        const pendingAssets = battleAssets.filter((src) => !cachedPaths.has(src));
-
-        if (pendingAssets.length === 0) {
-          window.clearTimeout(deadlineTimer);
-          hideLoader();
-          return;
-        }
-
-        let cursor = 0;
-        let failed = false;
-
-        const worker = async () => {
-          while (!cancelled && cursor < pendingAssets.length) {
-            const src = pendingAssets[cursor++];
-            if (!src) continue;
-
+          let lastError: unknown = null;
+          for (let attempt = 0; attempt < 3 && !cancelled; attempt += 1) {
             try {
-              // The explicit header tells the service worker to let this
-              // request pass through; this component stores the full response.
+              // Bypass the worker's cache handler; write one complete response ourselves.
               const response = await fetch(src, {
                 credentials: "same-origin",
+                cache: "force-cache",
                 headers: { "x-peakscore-battle-warmup": "1" },
               });
-
               if (!response.ok || response.type !== "basic") {
-                failed = true;
-                continue;
+                throw new Error("No se pudo descargar " + src);
               }
-
               await cache.put(src, response.clone());
-            } catch {
-              if (!cancelled) failed = true;
+              lastError = null;
+              break;
+            } catch (error) {
+              lastError = error;
+              if (attempt < 2) await wait(350 * (attempt + 1));
             }
           }
-        };
-
-        // Bounded concurrency warms the complete asset set without creating
-        // a burst of dozens of network requests or buffering files in memory.
-        const workerCount = Math.min(6, pendingAssets.length);
-        await Promise.all(Array.from({ length: workerCount }, () => worker()));
-
-        if (!cancelled) {
-          if (failed) {
-            console.warn("Algunos recursos de batalla no pudieron precargarse; se cargarán al solicitarlos.");
-          }
-          window.clearTimeout(deadlineTimer);
-          hideLoader();
+          if (lastError) throw lastError;
         }
-      } catch (error) {
-        console.warn("No se pudo completar la preparación de recursos de batalla.", error);
-        window.clearTimeout(deadlineTimer);
-        hideLoader();
+      };
+
+      await Promise.all(
+        Array.from({ length: Math.min(6, pending.length) }, () => worker()),
+      );
+    };
+
+    const decodeImage = async (src: string) => {
+      for (let attempt = 0; attempt < 3 && !cancelled; attempt += 1) {
+        const image = new window.Image();
+        image.decoding = "async";
+        image.src = src;
+        try {
+          // decode() resolves only when the actual image is downloaded and decoded,
+          // not merely when the URL has been placed in Cache Storage.
+          await image.decode();
+          return;
+        } catch (error) {
+          if (attempt === 2) throw error;
+          await wait(250 * (attempt + 1));
+        }
       }
     };
 
-    void prepareBattleAssets();
+    const prepareAudio = async (src: string) => {
+      const existing = audioPoolRef.current.get(src);
+      if (existing && existing.readyState >= HTMLMediaElement.HAVE_ENOUGH_DATA) return;
+
+      for (let attempt = 0; attempt < 3 && !cancelled; attempt += 1) {
+        const audio = new Audio();
+        audio.preload = "auto";
+        audio.src = src;
+
+        try {
+          await new Promise<void>((resolve, reject) => {
+            let settled = false;
+            const cleanup = () => {
+              audio.removeEventListener("canplaythrough", onReady);
+              audio.removeEventListener("loadeddata", onProgress);
+              audio.removeEventListener("progress", onProgress);
+              audio.removeEventListener("error", onError);
+            };
+            const finish = (error?: Error) => {
+              if (settled) return;
+              settled = true;
+              cleanup();
+              if (error) reject(error);
+              else resolve();
+            };
+            const onReady = () => finish();
+            const onProgress = () => {
+              try {
+                const last = audio.buffered.length - 1;
+                if (
+                  audio.readyState >= HTMLMediaElement.HAVE_ENOUGH_DATA ||
+                  (audio.duration > 0 && last >= 0 && audio.buffered.end(last) >= audio.duration - 0.08)
+                ) {
+                  finish();
+                }
+              } catch {
+                // Media metadata may not be available until the next progress event.
+              }
+            };
+            const onError = () => finish(new Error("No se pudo preparar el audio " + src));
+
+            audio.addEventListener("canplaythrough", onReady);
+            audio.addEventListener("loadeddata", onProgress);
+            audio.addEventListener("progress", onProgress);
+            audio.addEventListener("error", onError);
+            audio.load();
+            onProgress();
+          });
+
+          if (cancelled) {
+            audio.pause();
+            return;
+          }
+          audioPoolRef.current.set(src, audio);
+          return;
+        } catch (error) {
+          audio.pause();
+          if (attempt === 2) throw error;
+          await wait(300 * (attempt + 1));
+        }
+      }
+    };
+
+    const runWithConcurrency = async (
+      items: string[],
+      concurrency: number,
+      task: (src: string) => Promise<void>,
+    ) => {
+      let cursor = 0;
+      const worker = async () => {
+        while (!cancelled && cursor < items.length) {
+          const src = items[cursor++];
+          if (src) await task(src);
+        }
+      };
+      await Promise.all(
+        Array.from({ length: Math.min(concurrency, items.length) }, () => worker()),
+      );
+    };
+
+    const prepareEverything = async () => {
+      while (!cancelled) {
+        try {
+          if ("serviceWorker" in navigator) {
+            try {
+              await navigator.serviceWorker.register("/battle-assets-sw.js", {
+                scope: "/",
+                updateViaCache: "none",
+              });
+              await navigator.serviceWorker.ready;
+            } catch {
+              // Direct same-origin requests still prepare the assets if SW is unavailable.
+            }
+          }
+
+          if ("caches" in window) {
+            const cache = await caches.open(cacheName);
+            await ensureAssetCache(cache);
+          }
+
+          // Cache presence is not readiness: decode every image and make each
+          // announcement/effect fully playable before the page is revealed.
+          await Promise.all([
+            runWithConcurrency(battleImages, 6, decodeImage),
+            runWithConcurrency(battleAudio, 4, prepareAudio),
+          ]);
+
+          if (!cancelled) {
+            setIsBattlePreparing(false);
+          }
+          return;
+        } catch (error) {
+          if (cancelled) return;
+          console.warn("La batalla sigue preparando recursos; se volverá a intentar.", error);
+          // Keep the loading page visible. A transient network interruption must
+          // never reveal an arena with missing images or audio.
+          await wait(1000);
+        }
+      }
+    };
+
+    void prepareEverything();
 
     return () => {
       cancelled = true;
-      window.clearTimeout(deadlineTimer);
+      for (const audio of audioPoolRef.current.values()) {
+        audio.pause();
+      }
+      audioPoolRef.current.clear();
     };
   }, []);
 
@@ -480,6 +575,10 @@ export default function BattleArena() {
       const currentAudio = selectionAudioRef.current;
       currentAudio?.pause();
       selectionAudioRef.current = null;
+      for (const audio of audioPoolRef.current.values()) {
+        audio.pause();
+      }
+      audioPoolRef.current.clear();
     };
   }, []);
 
@@ -492,25 +591,33 @@ export default function BattleArena() {
   };
 
   const playBossAudioSequence = (boss: Boss) => {
-    // Every new selection cancels both the previous announcer and its character effect.
+    // Stop the previous boss before reusing the already-prepared media elements.
     stopSelectionAudio();
 
-    // Prepare the effect at the same time as the announcer. In particular, this
-    // lets Leviatan's roar download while the spoken "LEVIATÁN" line is playing.
-    const effect = boss.characterSfx ? new Audio(boss.characterSfx) : null;
+    const effect = boss.characterSfx
+      ? audioPoolRef.current.get(boss.characterSfx) ?? new Audio(boss.characterSfx)
+      : null;
     if (effect) {
-      effect.preload = "auto";
+      effect.pause();
+      effect.currentTime = 0;
       effect.volume = 0.9;
-      effect.load();
-      effect.addEventListener("ended", () => {
-        if (selectionAudioRef.current === effect) selectionAudioRef.current = null;
-      }, { once: true });
+      effect.preload = "auto";
+      if (!audioPoolRef.current.has(boss.characterSfx!)) {
+        effect.load();
+        audioPoolRef.current.set(boss.characterSfx!, effect);
+      }
     }
 
-    const announcer = new Audio(boss.announcerAudio);
-    announcer.preload = "auto";
+    const announcer =
+      audioPoolRef.current.get(boss.announcerAudio) ?? new Audio(boss.announcerAudio);
+    announcer.pause();
+    announcer.currentTime = 0;
     announcer.volume = 1;
-    announcer.load();
+    announcer.preload = "auto";
+    if (!audioPoolRef.current.has(boss.announcerAudio)) {
+      announcer.load();
+      audioPoolRef.current.set(boss.announcerAudio, announcer);
+    }
     selectionAudioRef.current = announcer;
 
     announcer.addEventListener("ended", () => {
@@ -521,7 +628,7 @@ export default function BattleArena() {
         return;
       }
 
-      // Start immediately at the announcer's ended event; the SFX is already loading.
+      // Leviatan's roar (and every boss effect) is already decoded and waiting.
       selectionAudioRef.current = effect;
       effect.currentTime = 0;
       void effect.play().catch((error: unknown) => {
@@ -535,7 +642,6 @@ export default function BattleArena() {
       console.warn("No se pudo reproducir el anuncio de " + boss.name, error);
     });
   };
-
   const selectBoss = (boss: Boss) => {
     setSelectedBossId(boss.id);
     playBossAudioSequence(boss);

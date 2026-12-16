@@ -21,13 +21,14 @@ type AvatarCanvasProps = {
   paused?: boolean;
   className?: string;
   label?: string;
+  onReady?: () => void;
 };
 
 /**
  * Personaje animado. Al cambiar de pieza se conserva el último fotograma
  * hasta que las hojas nuevas están listas, así no hay parpadeos.
  */
-export default function AvatarCanvas({ catalog, config, animation, direction, scale, paused = false, className, label }: AvatarCanvasProps) {
+export default function AvatarCanvas({ catalog, config, animation, direction, scale, paused = false, className, label, onReady }: AvatarCanvasProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const layersRef = useRef<PreparedLayer[]>([]);
   const stepRef = useRef(0);
@@ -73,9 +74,10 @@ export default function AvatarCanvas({ catalog, config, animation, direction, sc
     };
 
     paint();
+    onReady?.();
     if (!paused && !reduceMotion) raf = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(raf);
-  }, [ready, animation, direction, deviceScale, paused, config]);
+  }, [ready, animation, direction, deviceScale, paused, config, onReady]);
 
   return (
     <canvas

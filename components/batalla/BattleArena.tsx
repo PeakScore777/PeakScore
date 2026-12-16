@@ -361,6 +361,10 @@ export default function BattleArena() {
   const selectedThumbRef = useRef<HTMLButtonElement | null>(null);
   const selectionAudioRef = useRef<HTMLAudioElement | null>(null);
   const audioPoolRef = useRef<Map<string, HTMLAudioElement>>(new Map());
+  const audioObjectUrlsRef = useRef<Map<string, string>>(new Map());
+  // Keep decoded image elements alive so the browser doesn't discard their
+  // decoded bitmaps between the loading screen and the first visible frame.
+  const preparedImagesRef = useRef<Map<string, HTMLImageElement>>(new Map());
   const selectedBoss = BOSSES.find((boss) => boss.id === selectedBossId) ?? BOSSES[0];
   const activeIndex = BOSSES.findIndex((boss) => boss.id === selectedBoss.id);
   const arenaTheme = ARENA_THEMES[selectedBoss.id] ?? ARENA_THEMES.minotauro;
@@ -447,14 +451,17 @@ export default function BattleArena() {
     };
 
     const decodeImage = async (src: string) => {
+      const retained = preparedImagesRef.current.get(src);
+      if (retained?.complete && retained.naturalWidth > 0) return;
+
       for (let attempt = 0; attempt < 3 && !cancelled; attempt += 1) {
         const image = new window.Image();
         image.decoding = "async";
         image.src = src;
         try {
-          // decode() resolves only when the actual image is downloaded and decoded,
-          // not merely when the URL has been placed in Cache Storage.
+          // Keep the decoded element alive through the first visible render.
           await image.decode();
+          if (!cancelled) preparedImagesRef.current.set(src, image);
           return;
         } catch (error) {
           if (attempt === 2) throw error;
@@ -468,18 +475,32 @@ export default function BattleArena() {
       if (existing && existing.readyState >= HTMLMediaElement.HAVE_ENOUGH_DATA) return;
 
       for (let attempt = 0; attempt < 3 && !cancelled; attempt += 1) {
-        const audio = new Audio();
-        audio.preload = "auto";
-        audio.src = src;
+        let objectUrl: string | null = null;
+        let audio: HTMLAudioElement | null = null;
 
         try {
+          // Read the complete file before declaring it ready. canplaythrough alone
+          // is only a browser estimate and can fire while more bytes are pending.
+          const response = await fetch(src, {
+            credentials: "same-origin",
+            cache: "force-cache",
+          });
+          if (!response.ok) throw new Error("No se pudo descargar el audio " + src);
+          const audioBlob = await response.blob();
+          if (!audioBlob.size) throw new Error("El audio está vacío: " + src);
+
+          objectUrl = URL.createObjectURL(audioBlob);
+          audio = new Audio();
+          audio.preload = "auto";
+          audio.src = objectUrl;
+
           await new Promise<void>((resolve, reject) => {
             let settled = false;
             const cleanup = () => {
-              audio.removeEventListener("canplaythrough", onReady);
-              audio.removeEventListener("loadeddata", onProgress);
-              audio.removeEventListener("progress", onProgress);
-              audio.removeEventListener("error", onError);
+              audio?.removeEventListener("canplaythrough", onReady);
+              audio?.removeEventListener("loadeddata", onProgress);
+              audio?.removeEventListener("progress", onProgress);
+              audio?.removeEventListener("error", onError);
             };
             const finish = (error?: Error) => {
               if (settled) return;
@@ -488,44 +509,41 @@ export default function BattleArena() {
               if (error) reject(error);
               else resolve();
             };
-            const onReady = () => finish();
-            const onProgress = () => {
-              try {
-                const last = audio.buffered.length - 1;
-                if (
-                  audio.readyState >= HTMLMediaElement.HAVE_ENOUGH_DATA ||
-                  (audio.duration > 0 && last >= 0 && audio.buffered.end(last) >= audio.duration - 0.08)
-                ) {
-                  finish();
-                }
-              } catch {
-                // Media metadata may not be available until the next progress event.
-              }
+            const onReady = () => {
+              if (audio && audio.readyState >= HTMLMediaElement.HAVE_ENOUGH_DATA) finish();
             };
-            const onError = () => finish(new Error("No se pudo preparar el audio " + src));
+            const onProgress = () => {
+              if (audio && audio.readyState >= HTMLMediaElement.HAVE_ENOUGH_DATA) finish();
+            };
+            const onError = () => finish(new Error("No se pudo decodificar el audio " + src));
 
-            audio.addEventListener("canplaythrough", onReady);
-            audio.addEventListener("loadeddata", onProgress);
-            audio.addEventListener("progress", onProgress);
-            audio.addEventListener("error", onError);
-            audio.load();
+            audio?.addEventListener("canplaythrough", onReady);
+            audio?.addEventListener("loadeddata", onProgress);
+            audio?.addEventListener("progress", onProgress);
+            audio?.addEventListener("error", onError);
+            audio?.load();
             onProgress();
           });
 
-          if (cancelled) {
-            audio.pause();
+          if (cancelled || !audio || !objectUrl) {
+            audio?.pause();
+            if (objectUrl) URL.revokeObjectURL(objectUrl);
             return;
           }
+
+          // Keep both the ready media element and its in-memory file. Playback
+          // uses this exact element, so selecting a boss never starts a new fetch.
           audioPoolRef.current.set(src, audio);
+          audioObjectUrlsRef.current.set(src, objectUrl);
           return;
         } catch (error) {
-          audio.pause();
+          audio?.pause();
+          if (objectUrl) URL.revokeObjectURL(objectUrl);
           if (attempt === 2) throw error;
           await wait(300 * (attempt + 1));
         }
       }
     };
-
     const runWithConcurrency = async (
       items: string[],
       concurrency: number,
@@ -596,8 +614,15 @@ export default function BattleArena() {
       cancelled = true;
       for (const audio of audioPoolRef.current.values()) {
         audio.pause();
+        audio.removeAttribute("src");
+        audio.load();
       }
       audioPoolRef.current.clear();
+      for (const objectUrl of audioObjectUrlsRef.current.values()) {
+        URL.revokeObjectURL(objectUrl);
+      }
+      audioObjectUrlsRef.current.clear();
+      preparedImagesRef.current.clear();
     };
   }, []);
 
@@ -747,7 +772,10 @@ export default function BattleArena() {
               decoding="async"
               sizes="(max-width: 639px) 60vw, (max-width: 1023px) 54vw, 48vw"
               unoptimized
-              onLoad={() => markRenderedBattleImageReady(selectedBoss.fightImage)}
+              onLoad={(event) => {
+                const image = event.currentTarget;
+                void image.decode().then(() => markRenderedBattleImageReady(selectedBoss.fightImage));
+              }}
               className="object-contain drop-shadow-[0_18px_28px_rgba(0,0,0,.55)]"
             />
           </div>
@@ -810,7 +838,10 @@ export default function BattleArena() {
                       loading="eager"
                       decoding="async"
                       unoptimized
-                      onLoad={() => markRenderedBattleImageReady(boss.image)}
+                      onLoad={(event) => {
+                        const image = event.currentTarget;
+                        void image.decode().then(() => markRenderedBattleImageReady(boss.image));
+                      }}
                       sizes="(max-width: 639px) 108px, (max-width: 1023px) 148px, 158px"
                       className="object-cover transition-transform duration-300 group-hover:scale-105"
                     />

@@ -348,8 +348,16 @@ export default function BattleArena() {
   const [selectedBossId, setSelectedBossId] = useState("licantro");
   const [isBattlePreparing, setIsBattlePreparing] = useState(true);
   const [areBattleAssetsReady, setAreBattleAssetsReady] = useState(false);
+  const [areRenderedBattleImagesReady, setAreRenderedBattleImagesReady] = useState(false);
   const [isEquippedAvatarReady, setIsEquippedAvatarReady] = useState(false);
+  const renderedBattleImagesRef = useRef<Set<string>>(new Set());
   const markEquippedAvatarReady = useCallback(() => setIsEquippedAvatarReady(true), []);
+  const markRenderedBattleImageReady = useCallback((src: string) => {
+    renderedBattleImagesRef.current.add(src);
+    if (renderedBattleImagesRef.current.size >= BOSSES.length + 1) {
+      setAreRenderedBattleImagesReady(true);
+    }
+  }, []);
   const rosterRef = useRef<HTMLDivElement | null>(null);
   const selectedThumbRef = useRef<HTMLButtonElement | null>(null);
   const selectionAudioRef = useRef<HTMLAudioElement | null>(null);
@@ -359,8 +367,10 @@ export default function BattleArena() {
   const arenaTheme = ARENA_THEMES[selectedBoss.id] ?? ARENA_THEMES.minotauro;
 
   useEffect(() => {
-    if (areBattleAssetsReady && isEquippedAvatarReady) setIsBattlePreparing(false);
-  }, [areBattleAssetsReady, isEquippedAvatarReady]);
+    if (areBattleAssetsReady && areRenderedBattleImagesReady && isEquippedAvatarReady) {
+      setIsBattlePreparing(false);
+    }
+  }, [areBattleAssetsReady, areRenderedBattleImagesReady, isEquippedAvatarReady]);
 
   useEffect(() => {
     const roster = rosterRef.current;
@@ -738,6 +748,7 @@ export default function BattleArena() {
               decoding="async"
               sizes="(max-width: 639px) 60vw, (max-width: 1023px) 54vw, 48vw"
               unoptimized
+              onLoad={() => markRenderedBattleImageReady(selectedBoss.fightImage)}
               className="object-contain drop-shadow-[0_18px_28px_rgba(0,0,0,.55)]"
             />
           </div>
@@ -800,6 +811,7 @@ export default function BattleArena() {
                       loading="eager"
                       decoding="async"
                       unoptimized
+                      onLoad={() => markRenderedBattleImageReady(boss.image)}
                       sizes="(max-width: 639px) 108px, (max-width: 1023px) 148px, 158px"
                       className="object-cover transition-transform duration-300 group-hover:scale-105"
                     />

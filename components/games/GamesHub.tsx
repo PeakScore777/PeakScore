@@ -149,7 +149,7 @@ export default function GamesHub() {
         <div className="games-wisp-route games-flyer games-flyer-18"><span className="games-wisp-sprite" /></div>
       </div>
       <div className="relative z-10 mx-auto w-full games-catalog-layout px-4 pb-0 pt-4 sm:px-5 sm:pt-5 lg:px-6">
-        <section aria-label="Juegos disponibles">
+        <section aria-label="Minijuegos disponibles">
           <div className="grid grid-cols-1 items-stretch gap-4 sm:grid-cols-2 xl:grid-cols-3 xl:gap-4">
             {games.map((game, index) => {
               const available = Boolean(game.href);

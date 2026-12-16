@@ -1254,7 +1254,7 @@ function BackLink({ onOpen }: { onOpen: (selection: Selection) => void }) {
   return (
     <button
       type="button"
-      className={`${styles.display} inline-flex items-center text-sm tracking-[0.12em] text-[var(--ink-soft)] transition-colors hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400 focus-visible:ring-offset-4 focus-visible:ring-offset-[#080b13]`}
+      className={`${styles.display} inline-flex items-center text-lg sm:text-xl tracking-[0.12em] text-[var(--ink-soft)] transition-colors hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400 focus-visible:ring-offset-4 focus-visible:ring-offset-[#080b13]`}
       onClick={() => onOpen(null)}
       aria-label="Volver al Mercado"
     >

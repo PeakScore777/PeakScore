@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { createPortal } from "react-dom";
 import { useDeferredValue, useEffect, useId, useRef, useState, type ReactNode } from "react";
-import { ArrowLeft, Check, ChevronDown, ChevronLeft, ChevronRight, RotateCcw, Search, Shirt, X } from "lucide-react";
+import { Check, ChevronDown, ChevronLeft, ChevronRight, RotateCcw, Search, Shirt, X } from "lucide-react";
 import AvatarCanvas from "@/components/avatar/AvatarCanvas";
 import ItemThumbnail from "@/components/avatar/ItemThumbnail";
 import styles from "@/components/avatar/avatar-studio.module.css";
@@ -1252,8 +1252,13 @@ function CharacterDetail({ catalog, shop, index, baseAvatar, ownedItems, ownedOf
 
 function BackLink({ onOpen }: { onOpen: (selection: Selection) => void }) {
   return (
-    <button type="button" className="inline-flex items-center gap-2 text-sm text-[var(--ink-soft)] hover:text-white" onClick={() => onOpen(null)}>
-      <ArrowLeft size={16} aria-hidden="true" /> Volver al Mercado
+    <button
+      type="button"
+      className={`${styles.display} inline-flex items-center text-sm tracking-[0.12em] text-[var(--ink-soft)] transition-colors hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400 focus-visible:ring-offset-4 focus-visible:ring-offset-[#080b13]`}
+      onClick={() => onOpen(null)}
+      aria-label="Volver al Mercado"
+    >
+      MERCADO
     </button>
   );
 }

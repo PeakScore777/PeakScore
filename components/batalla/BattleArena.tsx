@@ -168,15 +168,19 @@ export default function BattleArena() {
     // Registra la caché persistente: los sprites permanecen disponibles
     // entre visitas y recargas, incluso después de cerrar la pestaña.
     if ("serviceWorker" in navigator) {
-      void navigator.serviceWorker.register("/battle-assets-sw.js", { scope: "/" })
-        .catch((error: unknown) => {
-          console.warn("No se pudo registrar la caché de imágenes de combate.", error);
-        });
+      void navigator.serviceWorker.register("/battle-assets-sw.js", {
+        scope: "/",
+        updateViaCache: "none",
+      }).catch((error: unknown) => {
+        console.warn("No se pudo registrar la caché de imágenes de combate.", error);
+      });
     }
 
     // Decodifica todos los sprites en segundo plano con concurrencia limitada.
     // Esto evita ráfagas de 13 descargas simultáneas y prepara cualquier selección.
-    const queue = BOSSES.map((boss) => boss.fightImage);
+    const queue = Array.from(new Set(
+      BOSSES.flatMap((boss) => [boss.image, boss.fightImage]),
+    ));
     const worker = async () => {
       while (queue.length && !cancelled) {
         const src = queue.shift();
@@ -317,6 +321,7 @@ export default function BattleArena() {
               loading="eager"
               decoding="async"
               sizes="(max-width: 639px) 60vw, (max-width: 1023px) 54vw, 48vw"
+              unoptimized
               className="object-contain drop-shadow-[0_18px_28px_rgba(0,0,0,.55)]"
             />
           </div>
@@ -357,30 +362,36 @@ export default function BattleArena() {
             {BOSSES.map((boss) => {
               const isActive = boss.id === selectedBoss.id;
               return (
-                <button
+                <div
                   key={boss.id}
-                  ref={isActive ? selectedThumbRef : null}
-                  type="button"
-                  aria-label={"Seleccionar " + boss.name}
-                  aria-pressed={isActive}
-                  onClick={() => selectBoss(boss)}
-                  className={"group relative mb-1 shrink-0 snap-center overflow-hidden bg-transparent transition-[height,width,opacity,filter,transform] duration-300 ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300 " +
-                    (isActive
-                      ? "h-[158px] w-[108px] -translate-y-1 opacity-100 sm:h-[216px] sm:w-[148px] lg:h-[230px] lg:w-[158px]"
-                      : "h-[132px] w-[88px] opacity-55 grayscale hover:scale-[1.04] hover:opacity-100 hover:grayscale-0 sm:h-[180px] sm:w-[122px] lg:h-[196px] lg:w-[134px]")}
+                  className="relative mb-1 h-[158px] w-[108px] shrink-0 snap-center sm:h-[216px] sm:w-[148px] lg:h-[230px] lg:w-[158px]"
                 >
-                  <Image
-                    src={boss.image}
-                    alt=""
-                    fill
-                    sizes="(max-width: 639px) 108px, (max-width: 1023px) 148px, 158px"
-                    className="object-cover transition-transform duration-300 group-hover:scale-105"
-                  />
-                  {isActive && <span aria-hidden="true" className="pointer-events-none absolute inset-x-0 bottom-0 h-[3px] bg-amber-300 shadow-[0_0_12px_rgba(255,205,90,.9)]" />}
-                  <span className="absolute inset-x-0 bottom-0 truncate bg-black/75 px-0.5 py-0.5 text-[6px] font-black tracking-tight text-white sm:text-[7px]">
-                    {boss.name}
-                  </span>
-                </button>
+                  <button
+                    ref={isActive ? selectedThumbRef : null}
+                    type="button"
+                    aria-label={"Seleccionar " + boss.name}
+                    aria-pressed={isActive}
+                    onClick={() => selectBoss(boss)}
+                    className={"group absolute bottom-0 left-1/2 -translate-x-1/2 overflow-hidden bg-transparent transition-[height,width,opacity,filter,transform] duration-300 ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300 " +
+                      (isActive
+                        ? "h-full w-full opacity-100"
+                        : "h-[84%] w-[84%] opacity-55 grayscale hover:scale-[1.04] hover:opacity-100 hover:grayscale-0")}
+                  >
+                    <Image
+                      src={boss.image}
+                      alt=""
+                      fill
+                      loading="eager"
+                      unoptimized
+                      sizes="(max-width: 639px) 108px, (max-width: 1023px) 148px, 158px"
+                      className="object-cover transition-transform duration-300 group-hover:scale-105"
+                    />
+                    {isActive && <span aria-hidden="true" className="pointer-events-none absolute inset-x-0 bottom-0 h-[3px] bg-amber-300 shadow-[0_0_12px_rgba(255,205,90,.9)]" />}
+                    <span className="absolute inset-x-0 bottom-0 truncate bg-black/75 px-0.5 py-0.5 text-[6px] font-black tracking-tight text-white sm:text-[7px]">
+                      {boss.name}
+                    </span>
+                  </button>
+                </div>
               );
             })}
           </div>

@@ -57,6 +57,23 @@ function BadgeDetails({
       document.body.style.overflow = previousOverflow;
       window.removeEventListener("keydown", handleKeyDown);
     };
+
+const BOSS_INSIGNIAS = [
+  { id: "minotauro", name: "MINOTAURO", image: "/images/battle/bosses/minotauroinsignia.webp" },
+  { id: "ciclope", name: "CÍCLOPE", image: "/images/battle/bosses/ciclopeinsignia.webp" },
+  { id: "necrofago", name: "NECRÓFAGO", image: "/images/battle/bosses/necrofagoinsignia.webp" },
+  { id: "licantro", name: "LICÁNTROPO", image: "/images/battle/bosses/licantroinsignia.webp" },
+  { id: "dracula", name: "DRÁCULA", image: "/images/battle/bosses/draculainsignia.webp" },
+  { id: "terrakor", name: "TERRAKOR", image: "/images/battle/bosses/terrakoninsignia.webp" },
+  { id: "zeus", name: "ZEUS", image: "/images/battle/bosses/zeusinsignia.webp" },
+  { id: "susanoo", name: "SUSANOO", image: "/images/battle/bosses/susanooinsignia.webp" },
+  { id: "medusa", name: "MEDUSA", image: "/images/battle/bosses/medusainsignia.webp" },
+  { id: "anubis", name: "ANUBIS", image: "/images/battle/bosses/anubisinsignia.webp" },
+  { id: "leviatan", name: "LEVIATÁN", image: "/images/battle/bosses/leviataninsignia.webp" },
+  { id: "atlas", name: "ATLAS", image: "/images/battle/bosses/atlasinsignia.webp" },
+  { id: "xenarion", name: "XENARION", image: "/images/battle/bosses/xenarioninsignia.webp" },
+] as const;
+
   }, [onClose]);
 
   const badgeStyle: CSSProperties = {
@@ -245,6 +262,59 @@ export default function InsigniasPage() {
 
           </div>
         </header>
+
+        <section
+          aria-labelledby="boss-insignias-title"
+          className="boss-insignias-section overflow-hidden rounded-2xl border px-4 py-5 sm:px-6 sm:py-6"
+          style={{
+            backgroundColor: "var(--app-surface)",
+            borderColor: "var(--app-border)",
+          }}
+        >
+          <div className="mb-5 flex items-center justify-between gap-3">
+            <h2
+              id="boss-insignias-title"
+              className="text-[11px] leading-relaxed text-[var(--app-text)] sm:text-sm"
+              style={{ fontFamily: "var(--font-press-start), monospace" }}
+            >
+              BOSSES
+            </h2>
+            <span className="text-[10px] font-bold tracking-wider text-[var(--insignias-muted)]">
+              {BOSS_INSIGNIAS.length} INSIGNIAS
+            </span>
+          </div>
+
+          <div
+            className="boss-insignias-scroll flex items-center gap-3 overflow-x-auto pb-3 sm:gap-4"
+            aria-label="Insignias de los bosses en el orden de Batalla de Práctica"
+          >
+            {BOSS_INSIGNIAS.map((boss, index) => (
+              <div
+                key={boss.id}
+                className="boss-insignia-item flex w-[86px] shrink-0 flex-col items-center gap-2 sm:w-[92px] lg:w-[88px]"
+                title={boss.name}
+              >
+                <div className="boss-insignia-art relative flex h-[76px] w-[76px] items-center justify-center sm:h-[84px] sm:w-[84px]">
+                  <Image
+                    src={boss.image}
+                    alt={`Insignia de ${boss.name}`}
+                    width={120}
+                    height={120}
+                    sizes="(max-width: 639px) 76px, 84px"
+                    className="h-full w-full object-contain"
+                    loading="lazy"
+                  />
+                </div>
+                <span className="w-full text-center text-[8px] font-extrabold leading-3 tracking-wide text-[var(--insignias-text)] sm:text-[9px]">
+                  {boss.name}
+                </span>
+                <span className="text-[8px] font-semibold tabular-nums text-[var(--insignias-muted)]">
+                  {String(index + 1).padStart(2, "0")}
+                </span>
+              </div>
+            ))}
+          </div>
+        </section>
       </div>
 
       {selectedBadge && (
@@ -256,6 +326,56 @@ export default function InsigniasPage() {
       )}
 
       <style jsx>{`
+        .boss-insignias-scroll {
+          scrollbar-width: thin;
+          scrollbar-color: rgba(148, 163, 184, 0.35) transparent;
+          overscroll-behavior-x: contain;
+          -webkit-overflow-scrolling: touch;
+        }
+
+        .boss-insignias-scroll::-webkit-scrollbar {
+          height: 5px;
+        }
+
+        .boss-insignias-scroll::-webkit-scrollbar-track {
+          background: transparent;
+        }
+
+        .boss-insignias-scroll::-webkit-scrollbar-thumb {
+          border-radius: 999px;
+          background: rgba(148, 163, 184, 0.35);
+        }
+
+        .boss-insignia-item {
+          animation: badge-card-enter 420ms ease-out both;
+        }
+
+        .boss-insignia-art {
+          transition: transform 220ms ease, filter 220ms ease;
+          filter: drop-shadow(0 8px 12px rgba(0, 0, 0, 0.28));
+        }
+
+        .boss-insignia-item:hover .boss-insignia-art {
+          transform: translateY(-4px) scale(1.06);
+          filter: drop-shadow(0 12px 16px rgba(0, 0, 0, 0.42));
+        }
+
+        @media (min-width: 1280px) {
+          .boss-insignias-scroll {
+            justify-content: space-between;
+            gap: 8px;
+            overflow-x: visible;
+          }
+        }
+
+        @media (prefers-reduced-motion: reduce) {
+          .boss-insignia-item,
+          .boss-insignia-art {
+            animation: none !important;
+            transition: none !important;
+          }
+        }
+
         .badge-header-copy {
           text-wrap: pretty;
         }

@@ -386,7 +386,6 @@ export default function BattleArena() {
                       sizes="(max-width: 639px) 108px, (max-width: 1023px) 148px, 158px"
                       className="object-cover transition-transform duration-300 group-hover:scale-105"
                     />
-                    {isActive && <span aria-hidden="true" className="pointer-events-none absolute inset-x-0 bottom-0 h-[3px] bg-amber-300 shadow-[0_0_12px_rgba(255,205,90,.9)]" />}
                   </button>
                 </div>
               );

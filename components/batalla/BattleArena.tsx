@@ -171,14 +171,15 @@ export default function BattleArena() {
     const abortController = new AbortController();
 
     const initialBoss = BOSSES.find((boss) => boss.id === "licantro") ?? BOSSES[0];
-    const audioAssets = BOSSES.flatMap((boss) => [boss.announcerAudio, boss.characterSfx])
+    const announcerAssets = BOSSES.map((boss) => boss.announcerAudio);
+    const effectAssets = BOSSES.map((boss) => boss.characterSfx)
       .filter((src): src is string => Boolean(src));
     const combatImages = BOSSES.map((boss) => boss.fightImage);
     const warmupAssets = Array.from(new Set([
       initialBoss.announcerAudio,
+      ...announcerAssets,
       initialBoss.characterSfx,
-      ...BOSSES.map((boss) => boss.announcerAudio),
-      ...audioAssets,
+      ...effectAssets,
       ...combatImages,
     ].filter((src): src is string => Boolean(src))));
 
@@ -235,6 +236,11 @@ export default function BattleArena() {
           updateViaCache: "none",
         });
         await navigator.serviceWorker.ready;
+        if (!navigator.serviceWorker.controller) {
+          await new Promise<void>((resolve) => {
+            navigator.serviceWorker.addEventListener("controllerchange", () => resolve(), { once: true });
+          });
+        }
 
         // Allow the first frame to paint before warming non-visible media.
         warmupTimer = window.setTimeout(() => {

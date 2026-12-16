@@ -59,6 +59,36 @@ const BATTLE_ASSETS = [
 
 const BATTLE_ASSET_SET = new Set(BATTLE_ASSETS);
 
+async function createRangeResponse(cachedResponse, rangeHeader) {
+  const match = /^bytes=(\\d*)-(\\d*)$/.exec(rangeHeader);
+  if (!match || (!match[1] && !match[2])) {
+    return new Response(null, { status: 416 });
+  }
+
+  const bytes = await cachedResponse.arrayBuffer();
+  const total = bytes.byteLength;
+  const start = match[1] ? Number(match[1]) : Math.max(0, total - Number(match[2]));
+  const end = match[2] ? Math.min(total - 1, Number(match[2])) : total - 1;
+
+  if (!Number.isSafeInteger(start) || !Number.isSafeInteger(end) || start < 0 || start > end || start >= total) {
+    return new Response(null, {
+      status: 416,
+      headers: { "Content-Range": `bytes */${total}` },
+    });
+  }
+
+  const headers = new Headers(cachedResponse.headers);
+  headers.set("Accept-Ranges", "bytes");
+  headers.set("Content-Range", `bytes ${start}-${end}/${total}`);
+  headers.set("Content-Length", String(end - start + 1));
+
+  return new Response(bytes.slice(start, end + 1), {
+    status: 206,
+    statusText: "Partial Content",
+    headers,
+  });
+}
+
 self.addEventListener("install", (event) => {
   // Never block activation while large media files download.
   event.waitUntil((async () => {
@@ -89,11 +119,23 @@ self.addEventListener("fetch", (event) => {
   event.respondWith((async () => {
     const cache = await caches.open(CACHE_NAME);
     const cached = await cache.match(url.pathname);
-    if (cached) return cached;
+    if (cached) {
+      const rangeHeader = request.headers.get("range");
+      // Media elements may request byte ranges; return a valid 206 response
+      // from the complete cached file instead of sending an invalid full 200.
+      if (rangeHeader && url.pathname.startsWith("/audio/")) {
+        return createRangeResponse(cached, rangeHeader);
+      }
+      return cached;
+    }
 
     const response = await fetch(request);
-    if (response.ok && response.type === "basic") {
-      // Cache in the background without delaying the first uncached response.
+    // Only complete responses are safe to persist. Never store a partial 206 body.
+    if (
+      response.ok &&
+      response.type === "basic" &&
+      !request.headers.has("range")
+    ) {
       event.waitUntil(cache.put(url.pathname, response.clone()).catch(() => undefined));
     }
     return response;

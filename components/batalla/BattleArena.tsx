@@ -143,10 +143,10 @@ function EquippedPlayerSprite() {
 /* From Uiverse.io by anand_4957 - https://uiverse.io/anand_4957/moody-ladybug-99
  * MIT License, Copyright (c) anand_4957 (Anand Kotadiya)
  */
-function BattleFighterLoader({ bossName }: { bossName: string }) {
+function BattlePageLoader() {
   return (
-    <div className="ps-battle-loader-stage" role="status" aria-label={"Cargando " + bossName}>
-      <span className="sr-only">Cargando {bossName}</span>
+    <div className="ps-battle-loader-stage" role="status" aria-label="Preparando la batalla">
+      <span className="sr-only">Preparando imágenes y sonidos de la batalla</span>
       <div className="ps-battle-loader" aria-hidden="true">
         <span><span /><span /><span /><span /></span>
         <div className="ps-battle-loader-base">
@@ -159,11 +159,12 @@ function BattleFighterLoader({ bossName }: { bossName: string }) {
       </div>
       <style jsx>{`
         .ps-battle-loader-stage {
-          position: absolute;
+          position: fixed;
           inset: 0;
           overflow: hidden;
-          pointer-events: none;
-          z-index: 20;
+          pointer-events: all;
+          z-index: 9999;
+          background: #070910;
         }
         .ps-battle-loader {
           --ps-loader-color: #f4f4f4;
@@ -338,7 +339,7 @@ function BattleFighterLoader({ bossName }: { bossName: string }) {
 
 export default function BattleArena() {
   const [selectedBossId, setSelectedBossId] = useState("licantro");
-  const [isFighterImageLoading, setIsFighterImageLoading] = useState(true);
+  const [isBattlePreparing, setIsBattlePreparing] = useState(true);
   const rosterRef = useRef<HTMLDivElement | null>(null);
   const selectedThumbRef = useRef<HTMLButtonElement | null>(null);
   const selectionAudioRef = useRef<HTMLAudioElement | null>(null);
@@ -364,105 +365,109 @@ export default function BattleArena() {
 
   useEffect(() => {
     let cancelled = false;
-    let warmupTimer = 0;
-    const abortController = new AbortController();
+    let deadlineTimer = 0;
+    const cacheName = "peakscore-battle-assets-v3";
 
-    const initialBoss = BOSSES.find((boss) => boss.id === "licantro") ?? BOSSES[0];
-    const announcerAssets = BOSSES.map((boss) => boss.announcerAudio);
-    const effectAssets = BOSSES.map((boss) => boss.characterSfx)
-      .filter((src): src is string => Boolean(src));
-    const combatImages = BOSSES.map((boss) => boss.fightImage);
-    const warmupAssets = Array.from(new Set([
-      initialBoss.announcerAudio,
-      ...announcerAssets,
-      initialBoss.characterSfx,
-      ...effectAssets,
-      ...combatImages,
-    ].filter((src): src is string => Boolean(src))));
+    // Prepare every portrait, fight sprite, spoken intro and character SFX.
+    const battleAssets = Array.from(new Set(
+      BOSSES.flatMap((boss) => [
+        boss.image,
+        boss.fightImage,
+        boss.announcerAudio,
+        boss.characterSfx,
+      ]).filter((src): src is string => Boolean(src)),
+    ));
 
-    const warmAssetsInBackground = async () => {
-      const connection = (navigator as Navigator & {
-        connection?: { saveData?: boolean; effectiveType?: string };
-      }).connection;
-
-      // Respect data-saving and very slow mobile connections.
-      if (connection?.saveData || connection?.effectiveType === "slow-2g" || connection?.effectiveType === "2g") {
-        return;
-      }
-
-      // On F5, only warm resources that are genuinely absent from Cache Storage.
-      // This avoids rereading every cached audio/image file on each refresh.
-      const battleCache = await caches.open("peakscore-battle-assets-v3");
-      const cachedRequests = await battleCache.keys();
-      const cachedPaths = new Set(
-        cachedRequests.map((request) => new URL(request.url).pathname),
-      );
-      const pendingAssets = warmupAssets.filter((src) => !cachedPaths.has(src));
-
-      let cursor = 0;
-      const worker = async () => {
-        while (!cancelled && cursor < pendingAssets.length) {
-          const src = pendingAssets[cursor++];
-          if (!src) continue;
-
-          try {
-            const response = await fetch(src, {
-              signal: abortController.signal,
-              credentials: "same-origin",
-            });
-            if (!response.ok || !response.body) continue;
-
-            // Drain incrementally instead of buffering large files in memory.
-            const reader = response.body.getReader();
-            try {
-              while (!cancelled) {
-                const { done } = await reader.read();
-                if (done) break;
-              }
-            } finally {
-              reader.releaseLock();
-            }
-          } catch {
-            if (abortController.signal.aborted) return;
-            // A failed background warm-up never affects the visible arena.
-          }
-        }
-      };
-
-      // Two background requests avoid saturating the connection or main thread.
-      await Promise.all([worker(), worker()]);
+    const hideLoader = () => {
+      if (!cancelled) setIsBattlePreparing(false);
     };
 
-    const registerAndWarm = async () => {
-      if (!("serviceWorker" in navigator)) return;
+    // The loader is deliberately bounded: it disappears as soon as all assets
+    // are cached, and never stays on screen longer than 3.5 seconds.
+    deadlineTimer = window.setTimeout(hideLoader, 3500);
 
+    // Registering the worker never blocks the preparation UI.
+    if ("serviceWorker" in navigator) {
+      void navigator.serviceWorker.register("/battle-assets-sw.js", {
+        scope: "/",
+        updateViaCache: "none",
+      }).catch((error: unknown) => {
+        console.warn("No se pudo registrar la caché de batalla.", error);
+      });
+    }
+
+    const prepareBattleAssets = async () => {
       try {
-        await navigator.serviceWorker.register("/battle-assets-sw.js", {
-          scope: "/",
-          updateViaCache: "none",
-        });
-        await navigator.serviceWorker.ready;
-        if (!navigator.serviceWorker.controller) {
-          await new Promise<void>((resolve) => {
-            navigator.serviceWorker.addEventListener("controllerchange", () => resolve(), { once: true });
-          });
+        if (!("caches" in window)) {
+          hideLoader();
+          return;
         }
 
-        // Allow the first frame to paint before warming non-visible media.
-        warmupTimer = window.setTimeout(() => {
-          if (!cancelled) void warmAssetsInBackground();
-        }, 900);
+        const cache = await caches.open(cacheName);
+        const cachedRequests = await cache.keys();
+        const cachedPaths = new Set(
+          cachedRequests.map((request) => new URL(request.url).pathname),
+        );
+        const pendingAssets = battleAssets.filter((src) => !cachedPaths.has(src));
+
+        if (pendingAssets.length === 0) {
+          window.clearTimeout(deadlineTimer);
+          hideLoader();
+          return;
+        }
+
+        let cursor = 0;
+        let failed = false;
+
+        const worker = async () => {
+          while (!cancelled && cursor < pendingAssets.length) {
+            const src = pendingAssets[cursor++];
+            if (!src) continue;
+
+            try {
+              // The explicit header tells the service worker to let this
+              // request pass through; this component stores the full response.
+              const response = await fetch(src, {
+                credentials: "same-origin",
+                headers: { "x-peakscore-battle-warmup": "1" },
+              });
+
+              if (!response.ok || response.type !== "basic") {
+                failed = true;
+                continue;
+              }
+
+              await cache.put(src, response.clone());
+            } catch {
+              if (!cancelled) failed = true;
+            }
+          }
+        };
+
+        // Bounded concurrency warms the complete asset set without creating
+        // a burst of dozens of network requests or buffering files in memory.
+        const workerCount = Math.min(6, pendingAssets.length);
+        await Promise.all(Array.from({ length: workerCount }, () => worker()));
+
+        if (!cancelled) {
+          if (failed) {
+            console.warn("Algunos recursos de batalla no pudieron precargarse; se cargarán al solicitarlos.");
+          }
+          window.clearTimeout(deadlineTimer);
+          hideLoader();
+        }
       } catch (error) {
-        console.warn("No se pudo activar la caché de recursos de batalla.", error);
+        console.warn("No se pudo completar la preparación de recursos de batalla.", error);
+        window.clearTimeout(deadlineTimer);
+        hideLoader();
       }
     };
 
-    void registerAndWarm();
+    void prepareBattleAssets();
 
     return () => {
       cancelled = true;
-      window.clearTimeout(warmupTimer);
-      abortController.abort();
+      window.clearTimeout(deadlineTimer);
     };
   }, []);
 
@@ -528,10 +533,7 @@ export default function BattleArena() {
   };
 
   const selectBoss = (boss: Boss) => {
-    if (boss.id !== selectedBossId) {
-      setIsFighterImageLoading(true);
-      setSelectedBossId(boss.id);
-    }
+    setSelectedBossId(boss.id);
     playBossAudioSequence(boss);
   };
 
@@ -558,6 +560,7 @@ export default function BattleArena() {
 
   return (
     <main className="battle-arena-page relative isolate flex min-h-0 flex-col overflow-hidden bg-[#070910] px-2 pb-1 pt-3 text-white sm:px-4 sm:pb-1 sm:pt-4 lg:px-6">
+      {isBattlePreparing && <BattlePageLoader />}
       <section
         aria-label={"Personaje equipado contra " + selectedBoss.name}
         className="relative mx-auto min-h-[430px] w-full max-w-[1900px] flex-1 overflow-hidden border border-white/10 bg-[#070910] shadow-[0_20px_80px_rgba(0,0,0,.5)] sm:min-h-[500px] lg:min-h-[560px]"
@@ -587,7 +590,6 @@ export default function BattleArena() {
         {/* Guardián seleccionado: sprite de combate mirando a la izquierda. */}
         <div className="absolute inset-y-0 right-0 z-10 flex w-[53%] items-end justify-center pb-2 sm:pb-4">
           <div key={selectedBoss.id} className="relative h-[82%] w-full max-w-[600px] animate-[fighterArrive_.55s_cubic-bezier(.16,1,.3,1)_both]">
-            {isFighterImageLoading && <BattleFighterLoader bossName={selectedBoss.name} />}
             <Image
               src={selectedBoss.fightImage}
               alt={selectedBoss.name}
@@ -595,8 +597,6 @@ export default function BattleArena() {
               preload
               fetchPriority="high"
               decoding="async"
-              onLoad={() => setIsFighterImageLoading(false)}
-              onError={() => setIsFighterImageLoading(false)}
               sizes="(max-width: 639px) 60vw, (max-width: 1023px) 54vw, 48vw"
               unoptimized
               className="object-contain drop-shadow-[0_18px_28px_rgba(0,0,0,.55)]"

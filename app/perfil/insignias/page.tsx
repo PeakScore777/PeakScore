@@ -360,14 +360,6 @@ export default function InsigniasPage() {
           filter: drop-shadow(0 12px 16px rgba(0, 0, 0, 0.42));
         }
 
-        @media (min-width: 1280px) {
-          .boss-insignias-scroll {
-            justify-content: space-between;
-            gap: 8px;
-            overflow-x: visible;
-          }
-        }
-
         @media (prefers-reduced-motion: reduce) {
           .boss-insignia-item,
           .boss-insignia-art {

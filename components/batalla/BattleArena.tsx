@@ -167,41 +167,90 @@ export default function BattleArena() {
 
   useEffect(() => {
     let cancelled = false;
+    let warmupTimer = 0;
+    const abortController = new AbortController();
 
-    // Registra la caché persistente: los sprites permanecen disponibles
-    // entre visitas y recargas, incluso después de cerrar la pestaña.
-    if ("serviceWorker" in navigator) {
-      void navigator.serviceWorker.register("/battle-assets-sw.js", {
-        scope: "/",
-        updateViaCache: "none",
-      }).catch((error: unknown) => {
-        console.warn("No se pudo registrar la caché de imágenes de combate.", error);
-      });
-    }
+    const initialBoss = BOSSES.find((boss) => boss.id === "licantro") ?? BOSSES[0];
+    const audioAssets = BOSSES.flatMap((boss) => [boss.announcerAudio, boss.characterSfx])
+      .filter((src): src is string => Boolean(src));
+    const combatImages = BOSSES.map((boss) => boss.fightImage);
+    const warmupAssets = Array.from(new Set([
+      initialBoss.announcerAudio,
+      initialBoss.characterSfx,
+      ...BOSSES.map((boss) => boss.announcerAudio),
+      ...audioAssets,
+      ...combatImages,
+    ].filter((src): src is string => Boolean(src))));
 
-    // Decodifica todos los sprites en segundo plano con concurrencia limitada.
-    // Esto evita ráfagas de 13 descargas simultáneas y prepara cualquier selección.
-    const queue = Array.from(new Set(
-      BOSSES.flatMap((boss) => [boss.image, boss.fightImage]),
-    ));
-    const worker = async () => {
-      while (queue.length && !cancelled) {
-        const src = queue.shift();
-        if (!src) continue;
-        const preload = new window.Image();
-        preload.decoding = "async";
-        preload.src = src;
-        try {
-          await preload.decode();
-        } catch {
-          // Si falla una descarga, el navegador/Service Worker podrá reintentarlo.
+    const warmAssetsInBackground = async () => {
+      const connection = (navigator as Navigator & {
+        connection?: { saveData?: boolean; effectiveType?: string };
+      }).connection;
+
+      // Respect data-saving and very slow mobile connections.
+      if (connection?.saveData || connection?.effectiveType === "slow-2g" || connection?.effectiveType === "2g") {
+        return;
+      }
+
+      let cursor = 0;
+      const worker = async () => {
+        while (!cancelled && cursor < warmupAssets.length) {
+          const src = warmupAssets[cursor++];
+          if (!src) continue;
+
+          try {
+            const response = await fetch(src, {
+              signal: abortController.signal,
+              credentials: "same-origin",
+            });
+            if (!response.ok || !response.body) continue;
+
+            // Drain incrementally instead of buffering large files in memory.
+            const reader = response.body.getReader();
+            try {
+              while (!cancelled) {
+                const { done } = await reader.read();
+                if (done) break;
+              }
+            } finally {
+              reader.releaseLock();
+            }
+          } catch {
+            if (abortController.signal.aborted) return;
+            // A failed background warm-up never affects the visible arena.
+          }
         }
+      };
+
+      // Two background requests avoid saturating the connection or main thread.
+      await Promise.all([worker(), worker()]);
+    };
+
+    const registerAndWarm = async () => {
+      if (!("serviceWorker" in navigator)) return;
+
+      try {
+        await navigator.serviceWorker.register("/battle-assets-sw.js", {
+          scope: "/",
+          updateViaCache: "none",
+        });
+        await navigator.serviceWorker.ready;
+
+        // Allow the first frame to paint before warming non-visible media.
+        warmupTimer = window.setTimeout(() => {
+          if (!cancelled) void warmAssetsInBackground();
+        }, 900);
+      } catch (error) {
+        console.warn("No se pudo activar la caché de recursos de batalla.", error);
       }
     };
 
-    void Promise.all([worker(), worker(), worker()]);
+    void registerAndWarm();
+
     return () => {
       cancelled = true;
+      window.clearTimeout(warmupTimer);
+      abortController.abort();
     };
   }, []);
 
@@ -225,9 +274,11 @@ export default function BattleArena() {
     // Every new selection cancels both the previous announcer and its character effect.
     stopSelectionAudio();
 
-    const announcer = new Audio(boss.announcerAudio);
+    const announcer = new Audio();
     announcer.preload = "auto";
     announcer.volume = 1;
+    announcer.src = boss.announcerAudio;
+    announcer.load();
     selectionAudioRef.current = announcer;
 
     announcer.addEventListener("ended", () => {
@@ -239,9 +290,11 @@ export default function BattleArena() {
       }
 
       // The character-specific sound starts only after the announcer has fully finished.
-      const effect = new Audio(boss.characterSfx);
+      const effect = new Audio();
       effect.preload = "auto";
       effect.volume = 0.9;
+      effect.src = boss.characterSfx;
+      effect.load();
       selectionAudioRef.current = effect;
 
       effect.addEventListener("ended", () => {
@@ -321,7 +374,8 @@ export default function BattleArena() {
               src={selectedBoss.fightImage}
               alt={selectedBoss.name}
               fill
-              loading="eager"
+              preload
+              fetchPriority="high"
               decoding="async"
               sizes="(max-width: 639px) 60vw, (max-width: 1023px) 54vw, 48vw"
               unoptimized
@@ -384,7 +438,8 @@ export default function BattleArena() {
                       src={boss.image}
                       alt=""
                       fill
-                      loading="eager"
+                      loading={isActive ? "eager" : "lazy"}
+                      decoding="async"
                       unoptimized
                       sizes="(max-width: 639px) 108px, (max-width: 1023px) 148px, 158px"
                       className="object-cover transition-transform duration-300 group-hover:scale-105"
@@ -438,8 +493,8 @@ export default function BattleArena() {
         .boss-roster-scroll { scrollbar-width: none; scroll-snap-type: x mandatory; }
         .boss-roster-scroll::-webkit-scrollbar { display: none; }
         @keyframes fighterArrive {
-          0% { opacity: 0; transform: translateX(26px) scale(.96); filter: blur(5px); }
-          100% { opacity: 1; transform: translateX(0) scale(1); filter: blur(0); }
+          0% { opacity: 0; transform: translate3d(26px, 0, 0) scale(.96); }
+          100% { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
         }
       `}</style>
     </main>

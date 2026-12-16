@@ -1,11 +1,5 @@
-import type { Metadata } from "next";
-import JuegoApp from "@/components/game/JuegoApp";
+import { redirect } from "next/navigation";
 
-export const metadata: Metadata = {
-  title: "El Dorado: Los Saberes Perdidos | PeakScore",
-  description: "Un juego de pixel art para aprender biología del ICFES: vence a las criaturas del Olvido recordando conceptos.",
-};
-
-export default function JuegoPage() {
-  return <JuegoApp />;
+export default function LegacyJuegoPage() {
+  redirect("/aprender/el-dorado");
 }

@@ -1,3 +1,6 @@
+/* From Uiverse.io by KSAplay - https://uiverse.io/KSAplay/proud-bullfrog-29
+ * MIT License, Copyright (c) KSAplay (Kenny)
+ */
 "use client";
 
 import Image from "next/image";
@@ -334,7 +337,7 @@ export default function BattleArena() {
             type="button"
             disabled
             aria-label="Empezar combate (todavía no disponible)"
-            className="min-w-[132px] cursor-default border-[3px] border-[#ffe08a] bg-gradient-to-b from-[#ffce43] via-[#e99a18] to-[#a94d0b] px-3 py-3 font-black tracking-[0.08em] text-[#24120a] shadow-[0_0_0_3px_rgba(20,12,8,.9),0_0_28px_rgba(255,174,42,.5),inset_0_2px_0_rgba(255,255,255,.45)] [font-family:var(--font-press-start)] text-[9px] sm:min-w-[190px] sm:px-5 sm:py-4 sm:text-xs"
+            className="ps-uiverse-start min-w-[132px] sm:min-w-[190px]"
           >
             EMPEZAR
           </button>
@@ -405,6 +408,33 @@ export default function BattleArena() {
       </section>
 
       <style jsx>{`
+        .ps-uiverse-start {
+          background-color: #0050ec;
+          color: #fff;
+          font-size: 16px;
+          font-weight: 700;
+          padding: 15px 20px;
+          border-radius: 2em;
+          cursor: pointer;
+          transition: 0.1s ease;
+          border: 0;
+          box-shadow: 1px 5px 0 0 #0e285d;
+        }
+        .ps-uiverse-start:hover {
+          transform: translateY(-4px);
+          box-shadow: 1px 9px 0 0 #0e285d;
+        }
+        .ps-uiverse-start:active {
+          transform: translateY(4px);
+          box-shadow: 0 0 0 0 #0e285d;
+        }
+        .ps-uiverse-start:disabled {
+          opacity: 1;
+        }
+        .ps-uiverse-start:focus-visible {
+          outline: 2px solid #fff;
+          outline-offset: 4px;
+        }
         .boss-roster-scroll { scrollbar-width: none; scroll-snap-type: x mandatory; }
         .boss-roster-scroll::-webkit-scrollbar { display: none; }
         @keyframes fighterArrive {

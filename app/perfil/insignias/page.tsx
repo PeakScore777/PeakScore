@@ -1,11 +1,13 @@
 "use client";
 
 import Image from "next/image";
+import { ChevronLeft, ChevronRight } from "lucide-react";
 import InsigniasSkeleton from "./InsigniasSkeleton";
 import { createPortal } from "react-dom";
 import {
   useCallback,
   useEffect,
+  useRef,
   useState,
   type CSSProperties,
 } from "react";
@@ -211,6 +213,14 @@ function BadgeDetails({
 }
 
 export default function InsigniasPage() {
+  const bossInsigniasRef = useRef<HTMLDivElement | null>(null);
+
+  const scrollBossInsignias = (direction: -1 | 1) => {
+    const rail = bossInsigniasRef.current;
+    if (!rail) return;
+    rail.scrollBy({ left: direction * Math.max(260, rail.clientWidth * 0.78), behavior: "smooth" });
+  };
+
   const [showDevSkeleton, setShowDevSkeleton] = useState(
     () => process.env.NODE_ENV === "development",
   );
@@ -283,14 +293,25 @@ export default function InsigniasPage() {
             </h2>
           </div>
 
-          <div
-            className="boss-insignias-scroll flex items-center gap-3 overflow-x-auto pb-3 sm:gap-4"
-            aria-label="Insignias de los bosses en el orden de Batalla de Práctica"
-          >
+          <div className="relative flex min-w-0 items-center gap-1">
+            <button
+              type="button"
+              aria-label="Insignias anteriores"
+              title="Anterior"
+              onClick={() => scrollBossInsignias(-1)}
+              className="group z-10 flex h-16 w-7 shrink-0 items-center justify-center bg-transparent text-red-400 transition duration-200 hover:scale-110 hover:text-red-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-300 sm:h-20 sm:w-9"
+            >
+              <ChevronLeft size={30} strokeWidth={2.8} className="transition-transform group-hover:-translate-x-0.5" />
+            </button>
+            <div
+              ref={bossInsigniasRef}
+              className="boss-insignias-scroll flex min-w-0 flex-1 items-center gap-3 overflow-x-auto px-1 py-2 sm:gap-4"
+              aria-label="Insignias de los bosses en el orden de Batalla de Práctica"
+            >
             {BOSS_INSIGNIAS.map((boss) => (
               <div
                 key={boss.id}
-                className="boss-insignia-item flex w-[86px] shrink-0 flex-col items-center gap-2 sm:w-[92px] lg:w-[88px]"
+                className="boss-insignia-item flex w-[86px] shrink-0 flex-col items-center gap-2 bg-transparent sm:w-[92px] lg:w-[88px]"
                 title={boss.name}
               >
                 <div className="boss-insignia-art relative flex h-[76px] w-[76px] items-center justify-center border-0 bg-transparent shadow-none sm:h-[84px] sm:w-[84px]">
@@ -309,6 +330,16 @@ export default function InsigniasPage() {
                 </span>
               </div>
             ))}
+            </div>
+            <button
+              type="button"
+              aria-label="Siguientes insignias"
+              title="Siguiente"
+              onClick={() => scrollBossInsignias(1)}
+              className="group z-10 flex h-16 w-7 shrink-0 items-center justify-center bg-transparent text-red-400 transition duration-200 hover:scale-110 hover:text-red-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-300 sm:h-20 sm:w-9"
+            >
+              <ChevronRight size={30} strokeWidth={2.8} className="transition-transform group-hover:translate-x-0.5" />
+            </button>
           </div>
         </section>
       </div>
@@ -323,23 +354,15 @@ export default function InsigniasPage() {
 
       <style jsx>{`
         .boss-insignias-scroll {
-          scrollbar-width: thin;
-          scrollbar-color: rgba(148, 163, 184, 0.35) transparent;
+          scrollbar-width: none;
+          -ms-overflow-style: none;
           overscroll-behavior-x: contain;
+          scroll-snap-type: x proximity;
           -webkit-overflow-scrolling: touch;
         }
 
         .boss-insignias-scroll::-webkit-scrollbar {
-          height: 5px;
-        }
-
-        .boss-insignias-scroll::-webkit-scrollbar-track {
-          background: transparent;
-        }
-
-        .boss-insignias-scroll::-webkit-scrollbar-thumb {
-          border-radius: 999px;
-          background: rgba(148, 163, 184, 0.35);
+          display: none;
         }
 
         .boss-insignia-item {

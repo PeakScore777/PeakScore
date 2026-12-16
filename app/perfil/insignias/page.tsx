@@ -322,7 +322,7 @@ export default function InsigniasPage() {
 
         <section
           aria-labelledby="boss-insignias-title"
-          className="boss-insignias-section overflow-hidden px-0 py-2 sm:px-1 sm:py-3"
+          className="boss-insignias-section !border-0 !bg-transparent !shadow-none overflow-hidden px-0 py-2 sm:px-1 sm:py-3"
         >
           <div className="mb-5 flex items-center justify-between gap-3">
             <h2
@@ -346,13 +346,13 @@ export default function InsigniasPage() {
             </button>
             <div
               ref={bossInsigniasRef}
-              className="boss-insignias-scroll flex min-w-0 flex-1 items-center gap-3 overflow-x-auto px-1 py-2 sm:gap-4"
+              className="boss-insignias-scroll !border-0 !bg-transparent !shadow-none flex min-w-0 flex-1 items-center gap-3 overflow-x-auto px-1 py-2 sm:gap-4"
               aria-label="Insignias de los bosses en el orden de Batalla de Práctica"
             >
             {BOSS_INSIGNIAS.map((boss) => (
               <div
                 key={boss.id}
-                className="boss-insignia-item flex w-[86px] shrink-0 flex-col items-center gap-2 bg-transparent sm:w-[92px] lg:w-[88px]"
+                className="boss-insignia-item flex w-[86px] shrink-0 items-center justify-center bg-transparent sm:w-[92px] lg:w-[88px]"
               >
                 <div
                   className="boss-insignia-art relative flex h-[76px] w-[76px] items-center justify-center border-0 bg-transparent shadow-none outline-none focus-visible:ring-2 focus-visible:ring-fuchsia-400 sm:h-[84px] sm:w-[84px]"
@@ -373,9 +373,6 @@ export default function InsigniasPage() {
                     loading="lazy"
                   />
                 </div>
-                <span className="w-full text-center text-[8px] font-extrabold leading-3 tracking-wide text-[var(--insignias-text)] sm:text-[9px]">
-                  {boss.name}
-                </span>
               </div>
             ))}
             </div>
@@ -464,6 +461,26 @@ export default function InsigniasPage() {
             opacity: 1;
             translate: 0 0;
           }
+        }
+
+        .boss-insignias-section,
+        .boss-insignias-section > div,
+        .boss-insignias-scroll,
+        .boss-insignia-item {
+          background: transparent !important;
+          background-color: transparent !important;
+          background-image: none !important;
+          border: 0 !important;
+          box-shadow: none !important;
+          backdrop-filter: none !important;
+        }
+
+        .boss-insignias-section::before,
+        .boss-insignias-section::after,
+        .boss-insignias-scroll::before,
+        .boss-insignias-scroll::after {
+          content: none !important;
+          display: none !important;
         }
 
         .boss-insignias-scroll {

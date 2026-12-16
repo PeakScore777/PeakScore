@@ -3,7 +3,7 @@ import { createClient } from "@/lib/supabase/server";
 import GamesHub from "@/components/games/GamesHub";
 
 export const metadata = {
-  title: "Juegos | PeakScore",
+  title: "Minijuegos | PeakScore",
   description: "Minijuegos educativos para reforzar conceptos y aprender jugando.",
 };
 

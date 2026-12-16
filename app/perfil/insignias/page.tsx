@@ -277,11 +277,7 @@ export default function InsigniasPage() {
 
         <section
           aria-labelledby="boss-insignias-title"
-          className="boss-insignias-section overflow-hidden rounded-2xl border px-4 py-5 sm:px-6 sm:py-6"
-          style={{
-            backgroundColor: "var(--app-surface)",
-            borderColor: "var(--app-border)",
-          }}
+          className="boss-insignias-section overflow-hidden px-0 py-2 sm:px-1 sm:py-3"
         >
           <div className="mb-5 flex items-center justify-between gap-3">
             <h2

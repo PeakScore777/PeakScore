@@ -244,7 +244,26 @@ export default function InsigniasPage() {
   const scrollBossInsignias = (direction: -1 | 1) => {
     const rail = bossInsigniasRef.current;
     if (!rail) return;
-    rail.scrollBy({ left: direction * Math.max(260, rail.clientWidth * 0.78), behavior: "smooth" });
+
+    const maxScroll = rail.scrollWidth - rail.clientWidth;
+    const currentScroll = rail.scrollLeft;
+    const atStart = currentScroll <= 4;
+    const atEnd = currentScroll >= maxScroll - 4;
+
+    if (direction < 0 && atStart) {
+      rail.scrollTo({ left: maxScroll, behavior: "smooth" });
+      return;
+    }
+
+    if (direction > 0 && atEnd) {
+      rail.scrollTo({ left: 0, behavior: "smooth" });
+      return;
+    }
+
+    rail.scrollBy({
+      left: direction * Math.max(260, rail.clientWidth * 0.78),
+      behavior: "smooth",
+    });
   };
 
   const [showDevSkeleton, setShowDevSkeleton] = useState(
@@ -406,9 +425,11 @@ export default function InsigniasPage() {
           width: max-content;
           max-width: min(340px, calc(100vw - 24px));
           padding: 10px 14px;
-          border: 1px solid transparent;
+          border: 1px solid rgba(255, 255, 255, 0.22);
           border-radius: 8px;
           background: rgba(3, 3, 7, 0.98);
+          color: #e5e7eb;
+          font-size: clamp(6px, 0.62vw, 8px);
           box-shadow: 0 10px 30px rgba(0, 0, 0, 0.58);
           font-family: var(--font-press-start), monospace;
           font-size: clamp(7px, 0.72vw, 10px);
@@ -429,15 +450,11 @@ export default function InsigniasPage() {
         }
 
         .boss-insignia-tooltip-hard {
-          border-color: rgba(239, 68, 68, 0.82);
           color: #f87171;
-          box-shadow: 0 10px 30px rgba(0, 0, 0, 0.58), 0 0 18px rgba(239, 68, 68, 0.2);
         }
 
         .boss-insignia-tooltip-expert {
-          border-color: rgba(59, 130, 246, 0.86);
           color: #60a5fa;
-          box-shadow: 0 10px 30px rgba(0, 0, 0, 0.58), 0 0 18px rgba(59, 130, 246, 0.22);
         }
 
         @keyframes boss-tooltip-enter {

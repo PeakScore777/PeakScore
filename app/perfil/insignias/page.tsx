@@ -293,33 +293,6 @@ export default function InsigniasPage() {
   return (
     <main className="insignias-page min-h-screen overflow-x-clip px-3 py-5 text-[var(--insignias-text)] transition-colors duration-300 sm:px-5 sm:py-6 lg:px-7 lg:py-8">
       <div className="mx-auto max-w-[1500px] space-y-6">
-        {/* ENCABEZADO PROPIO DE INSIGNIAS */}
-        <header
-          className="badge-header relative isolate flex min-h-[170px] items-center overflow-hidden rounded-2xl border px-5 sm:min-h-[190px] sm:px-7 lg:min-h-[210px]"
-          style={{
-            backgroundColor: "var(--app-surface)",
-            borderColor: "var(--app-border)",
-            color: "var(--app-text)",
-          }}
-        >
-          <div className="badge-header-copy relative z-10 ml-0 w-full max-w-[650px] py-7 sm:py-9 lg:py-10">
-            <h1
-              className="mt-4 text-xs leading-[1.9] text-[var(--app-text)] sm:text-lg sm:leading-[1.8] lg:text-2xl"
-              style={{ fontFamily: "var(--font-press-start), monospace" }}
-            >
-              INSIGNIAS
-            </h1>
-
-            <p
-              className="mt-4 max-w-[510px] text-[10px] font-semibold leading-5 text-[var(--app-text)] sm:text-xs sm:leading-6 lg:text-sm"
-            >
-              Cada desafío cuenta. Supera tus metas, demuestra lo que sabes
-              y construye tu propia historia en PeakScore.
-            </p>
-
-          </div>
-        </header>
-
         <section
           aria-labelledby="boss-insignias-title"
           className="boss-insignias-section !border-0 !bg-transparent !shadow-none overflow-hidden px-0 py-2 sm:px-1 sm:py-3"

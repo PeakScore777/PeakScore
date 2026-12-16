@@ -504,13 +504,19 @@ export default function InsigniasPage() {
           border: 0 !important;
           box-shadow: none !important;
           border-radius: 0 !important;
-          transition: transform 220ms ease, filter 220ms ease;
-          filter: drop-shadow(0 8px 12px rgba(0, 0, 0, 0.28));
+          filter: none !important;
+          transition: transform 220ms ease;
         }
 
         .boss-insignia-item:hover .boss-insignia-art {
           transform: translateY(-4px) scale(1.06);
-          filter: drop-shadow(0 12px 16px rgba(0, 0, 0, 0.42));
+          filter: none !important;
+          box-shadow: none !important;
+        }
+
+        .boss-insignia-art img {
+          filter: none !important;
+          box-shadow: none !important;
         }
 
         @media (prefers-reduced-motion: reduce) {

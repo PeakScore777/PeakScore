@@ -28,19 +28,19 @@ const ASSETS = {
 } as const;
 
 const BOSS_INSIGNIAS = [
-  { id: "minotauro", name: "MINOTAURO", image: "/images/battle/bosses/minotauroinsignia.webp" },
-  { id: "ciclope", name: "CÍCLOPE", image: "/images/battle/bosses/ciclopeinsignia.webp" },
-  { id: "necrofago", name: "NECRÓFAGO", image: "/images/battle/bosses/necrofagoinsignia.webp" },
-  { id: "licantro", name: "LICÁNTROPO", image: "/images/battle/bosses/licantroinsignia.webp" },
-  { id: "dracula", name: "DRÁCULA", image: "/images/battle/bosses/draculainsignia.webp" },
-  { id: "terrakor", name: "TERRAKOR", image: "/images/battle/bosses/terrakoninsignia.webp" },
-  { id: "zeus", name: "ZEUS", image: "/images/battle/bosses/zeusinsignia.webp" },
-  { id: "susanoo", name: "SUSANOO", image: "/images/battle/bosses/susanooinsignia.webp" },
-  { id: "medusa", name: "MEDUSA", image: "/images/battle/bosses/medusainsignia.webp" },
-  { id: "anubis", name: "ANUBIS", image: "/images/battle/bosses/anubisinsignia.webp" },
-  { id: "leviatan", name: "LEVIATÁN", image: "/images/battle/bosses/leviataninsignia.webp" },
-  { id: "atlas", name: "ATLAS", image: "/images/battle/bosses/atlasinsignia.webp" },
-  { id: "xenarion", name: "XENARION", image: "/images/battle/bosses/xenarioninsignia.webp" },
+  { id: "minotauro", name: "MINOTAURO", difficulty: "DIFÍCIL", image: "/images/battle/bosses/minotauroinsignia.webp" },
+  { id: "ciclope", name: "CÍCLOPE", difficulty: "DIFÍCIL", image: "/images/battle/bosses/ciclopeinsignia.webp" },
+  { id: "necrofago", name: "NECRÓFAGO", difficulty: "DIFÍCIL", image: "/images/battle/bosses/necrofagoinsignia.webp" },
+  { id: "licantro", name: "LICÁNTROPO", difficulty: "DIFÍCIL", image: "/images/battle/bosses/licantroinsignia.webp" },
+  { id: "dracula", name: "DRÁCULA", difficulty: "DIFÍCIL", image: "/images/battle/bosses/draculainsignia.webp" },
+  { id: "terrakor", name: "TERRAKOR", difficulty: "DIFÍCIL", image: "/images/battle/bosses/terrakoninsignia.webp" },
+  { id: "zeus", name: "ZEUS", difficulty: "EXPERTO", image: "/images/battle/bosses/zeusinsignia.webp" },
+  { id: "susanoo", name: "SUSANOO", difficulty: "EXPERTO", image: "/images/battle/bosses/susanooinsignia.webp" },
+  { id: "medusa", name: "MEDUSA", difficulty: "EXPERTO", image: "/images/battle/bosses/medusainsignia.webp" },
+  { id: "anubis", name: "ANUBIS", difficulty: "EXPERTO", image: "/images/battle/bosses/anubisinsignia.webp" },
+  { id: "leviatan", name: "LEVIATÁN", difficulty: "EXPERTO", image: "/images/battle/bosses/leviataninsignia.webp" },
+  { id: "atlas", name: "ATLAS", difficulty: "EXPERTO", image: "/images/battle/bosses/atlasinsignia.webp" },
+  { id: "xenarion", name: "XENARION", difficulty: "EXPERTO", image: "/images/battle/bosses/xenarioninsignia.webp" },
 ] as const;
 
 function getProgress(badge: BadgeItem) {
@@ -214,6 +214,32 @@ function BadgeDetails({
 
 export default function InsigniasPage() {
   const bossInsigniasRef = useRef<HTMLDivElement | null>(null);
+  const [hoveredBoss, setHoveredBoss] = useState<{
+    boss: (typeof BOSS_INSIGNIAS)[number];
+    x: number;
+    y: number;
+    placement: "top" | "bottom";
+  } | null>(null);
+
+  const showBossTooltip = (
+    boss: (typeof BOSS_INSIGNIAS)[number],
+    element: HTMLElement,
+  ) => {
+    const rect = element.getBoundingClientRect();
+    const halfWidth = Math.min(170, window.innerWidth * 0.45);
+    const x = Math.min(
+      window.innerWidth - halfWidth - 8,
+      Math.max(halfWidth + 8, rect.left + rect.width / 2),
+    );
+    const placement = rect.top < 105 ? "bottom" : "top";
+
+    setHoveredBoss({
+      boss,
+      x,
+      y: placement === "top" ? rect.top - 8 : rect.bottom + 8,
+      placement,
+    });
+  };
 
   const scrollBossInsignias = (direction: -1 | 1) => {
     const rail = bossInsigniasRef.current;
@@ -308,9 +334,16 @@ export default function InsigniasPage() {
               <div
                 key={boss.id}
                 className="boss-insignia-item flex w-[86px] shrink-0 flex-col items-center gap-2 bg-transparent sm:w-[92px] lg:w-[88px]"
-                title={boss.name}
               >
-                <div className="boss-insignia-art relative flex h-[76px] w-[76px] items-center justify-center border-0 bg-transparent shadow-none sm:h-[84px] sm:w-[84px]">
+                <div
+                  className="boss-insignia-art relative flex h-[76px] w-[76px] items-center justify-center border-0 bg-transparent shadow-none outline-none focus-visible:ring-2 focus-visible:ring-fuchsia-400 sm:h-[84px] sm:w-[84px]"
+                  tabIndex={0}
+                  aria-label={`Insignia de ${boss.name}`}
+                  onMouseEnter={(event) => showBossTooltip(boss, event.currentTarget)}
+                  onMouseLeave={() => setHoveredBoss(null)}
+                  onFocus={(event) => showBossTooltip(boss, event.currentTarget)}
+                  onBlur={() => setHoveredBoss(null)}
+                >
                   <Image
                     src={boss.image}
                     alt={`Insignia de ${boss.name}`}
@@ -340,6 +373,24 @@ export default function InsigniasPage() {
         </section>
       </div>
 
+      {hoveredBoss &&
+        createPortal(
+          <div
+            role="tooltip"
+            className={`boss-insignia-tooltip boss-insignia-tooltip-${hoveredBoss.placement}`}
+            style={
+              {
+                left: hoveredBoss.x,
+                top: hoveredBoss.y,
+              } as CSSProperties
+            }
+          >
+            Derrotaste a {hoveredBoss.boss.name.charAt(0) + hoveredBoss.boss.name.slice(1).toLowerCase()}
+            {" · "}Dificultad: {hoveredBoss.boss.difficulty === "DIFÍCIL" ? "Difícil" : "Experto"}
+          </div>,
+          document.body,
+        )}
+
       {selectedBadge && (
         <BadgeDetails
           key={selectedBadge.id}
@@ -349,6 +400,46 @@ export default function InsigniasPage() {
       )}
 
       <style jsx>{`
+        .boss-insignia-tooltip {
+          position: fixed;
+          z-index: 2000;
+          width: max-content;
+          max-width: min(340px, calc(100vw - 24px));
+          padding: 10px 14px;
+          border: 1px solid rgba(183, 105, 255, 0.72);
+          border-radius: 8px;
+          background: rgba(3, 3, 7, 0.98);
+          color: #c084fc;
+          box-shadow: 0 10px 30px rgba(0, 0, 0, 0.58), 0 0 18px rgba(168, 85, 247, 0.18);
+          font-family: var(--font-press-start), monospace;
+          font-size: clamp(7px, 0.72vw, 10px);
+          font-weight: 700;
+          line-height: 1.7;
+          letter-spacing: 0.015em;
+          text-align: center;
+          pointer-events: none;
+          animation: boss-tooltip-enter 150ms ease-out both;
+        }
+
+        .boss-insignia-tooltip-top {
+          transform: translate(-50%, -100%);
+        }
+
+        .boss-insignia-tooltip-bottom {
+          transform: translate(-50%, 0);
+        }
+
+        @keyframes boss-tooltip-enter {
+          from {
+            opacity: 0;
+            translate: 0 5px;
+          }
+          to {
+            opacity: 1;
+            translate: 0 0;
+          }
+        }
+
         .boss-insignias-scroll {
           scrollbar-width: none;
           -ms-overflow-style: none;

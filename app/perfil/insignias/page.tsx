@@ -25,6 +25,22 @@ const ASSETS = {
   lock: "/images/ranks/ui/rank-lock.webp",
 } as const;
 
+const BOSS_INSIGNIAS = [
+  { id: "minotauro", name: "MINOTAURO", image: "/images/battle/bosses/minotauroinsignia.webp" },
+  { id: "ciclope", name: "CÍCLOPE", image: "/images/battle/bosses/ciclopeinsignia.webp" },
+  { id: "necrofago", name: "NECRÓFAGO", image: "/images/battle/bosses/necrofagoinsignia.webp" },
+  { id: "licantro", name: "LICÁNTROPO", image: "/images/battle/bosses/licantroinsignia.webp" },
+  { id: "dracula", name: "DRÁCULA", image: "/images/battle/bosses/draculainsignia.webp" },
+  { id: "terrakor", name: "TERRAKOR", image: "/images/battle/bosses/terrakoninsignia.webp" },
+  { id: "zeus", name: "ZEUS", image: "/images/battle/bosses/zeusinsignia.webp" },
+  { id: "susanoo", name: "SUSANOO", image: "/images/battle/bosses/susanooinsignia.webp" },
+  { id: "medusa", name: "MEDUSA", image: "/images/battle/bosses/medusainsignia.webp" },
+  { id: "anubis", name: "ANUBIS", image: "/images/battle/bosses/anubisinsignia.webp" },
+  { id: "leviatan", name: "LEVIATÁN", image: "/images/battle/bosses/leviataninsignia.webp" },
+  { id: "atlas", name: "ATLAS", image: "/images/battle/bosses/atlasinsignia.webp" },
+  { id: "xenarion", name: "XENARION", image: "/images/battle/bosses/xenarioninsignia.webp" },
+] as const;
+
 function getProgress(badge: BadgeItem) {
   if (badge.target <= 0) return 0;
 
@@ -58,21 +74,7 @@ function BadgeDetails({
       window.removeEventListener("keydown", handleKeyDown);
     };
 
-const BOSS_INSIGNIAS = [
-  { id: "minotauro", name: "MINOTAURO", image: "/images/battle/bosses/minotauroinsignia.webp" },
-  { id: "ciclope", name: "CÍCLOPE", image: "/images/battle/bosses/ciclopeinsignia.webp" },
-  { id: "necrofago", name: "NECRÓFAGO", image: "/images/battle/bosses/necrofagoinsignia.webp" },
-  { id: "licantro", name: "LICÁNTROPO", image: "/images/battle/bosses/licantroinsignia.webp" },
-  { id: "dracula", name: "DRÁCULA", image: "/images/battle/bosses/draculainsignia.webp" },
-  { id: "terrakor", name: "TERRAKOR", image: "/images/battle/bosses/terrakoninsignia.webp" },
-  { id: "zeus", name: "ZEUS", image: "/images/battle/bosses/zeusinsignia.webp" },
-  { id: "susanoo", name: "SUSANOO", image: "/images/battle/bosses/susanooinsignia.webp" },
-  { id: "medusa", name: "MEDUSA", image: "/images/battle/bosses/medusainsignia.webp" },
-  { id: "anubis", name: "ANUBIS", image: "/images/battle/bosses/anubisinsignia.webp" },
-  { id: "leviatan", name: "LEVIATÁN", image: "/images/battle/bosses/leviataninsignia.webp" },
-  { id: "atlas", name: "ATLAS", image: "/images/battle/bosses/atlasinsignia.webp" },
-  { id: "xenarion", name: "XENARION", image: "/images/battle/bosses/xenarioninsignia.webp" },
-] as const;
+
 
   }, [onClose]);
 

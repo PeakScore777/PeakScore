@@ -1,0 +1,56 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { chooseThreat, fleePoint } from "../lib/game/ai/tacticas.mjs";
+import { sensesOf } from "../lib/game/ai/percepcion.mjs";
+
+test("un guardia prioriza una criatura que ya está atacando sobre otra cercana que patrulla", () => {
+  const guard = { id: "sargento", x: 0, y: 0 };
+  const target = chooseThreat(guard, [
+    { id: "lobo-quieto", x: 24, y: 0, state: "wander", level: 1 },
+    { id: "orco-atacando", x: 92, y: 0, state: "chase", level: 4 },
+  ], { radius: 220 });
+  assert.equal(target.id, "orco-atacando");
+});
+
+test("un guardia prioriza el enemigo que un civil le señaló", () => {
+  const guard = { id: "nayra", x: 0, y: 0 };
+  const target = chooseThreat(guard, [
+    { id: "minotauro", x: 32, y: 0, state: "wander" },
+    { id: "lobo", x: 180, y: 0, state: "search" },
+  ], { radius: 240, preferredId: "lobo" });
+  assert.equal(target.id, "lobo");
+});
+
+test("no selecciona objetivos muertos, ya emparejados o fuera de alcance", () => {
+  const target = chooseThreat({ id: "guard", x: 0, y: 0 }, [
+    { id: "dead", x: 1, y: 0, state: "dead" },
+    { id: "duel", x: 2, y: 0, state: "duel", duel: "other" },
+    { id: "far", x: 500, y: 0, state: "chase" },
+    { id: "seen", x: 80, y: 0, state: "wander" },
+  ], { radius: 220 });
+  assert.equal(target.id, "seen");
+});
+
+test("la percepción de guardias tiene más alcance que la percepción normal", () => {
+  assert.ok(sensesOf("guardia").vista > sensesOf("normal").vista);
+  assert.ok(sensesOf("guardia").oido > sensesOf("normal").oido);
+});
+
+test("un civil huye alejándose de la criatura", () => {
+  const goal = fleePoint({ x: 100, y: 100 }, [{ x: 130, y: 100 }], 150);
+  assert.ok(goal);
+  assert.ok(Math.hypot(goal.x - 130, goal.y - 100) > 150);
+});
+
+test("un civil busca una ruta alternativa si el punto de escape directo está bloqueado", () => {
+  const origin = { x: 0, y: 0 };
+  const threat = { x: 50, y: 0 };
+  const direct = fleePoint(origin, [threat], 100, (x, y) => x < -70 && Math.abs(y) < 25);
+  assert.ok(direct);
+  assert.equal(Math.abs(direct.y) > 25, true);
+  assert.ok(Math.hypot(direct.x - threat.x, direct.y - threat.y) > Math.hypot(origin.x - threat.x, origin.y - threat.y));
+});
+
+test("sin amenazas no inventa una dirección de huida", () => {
+  assert.equal(fleePoint({ x: 1, y: 2 }, [], 100), null);
+});

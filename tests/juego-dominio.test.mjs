@@ -1,4 +1,5 @@
 import { test } from "node:test";
+import { readFileSync } from "node:fs";
 import assert from "node:assert/strict";
 import { newMastery, recordEvidence, stateOf, isMastered, needsReinforcement, sanitizeMastery, profile } from "../lib/game/mastery.mjs";
 import { coverage } from "../lib/game/curriculum/cobertura.mjs";
@@ -9,6 +10,7 @@ import { RETOS } from "../lib/game/server/retos-saber11.mjs";
 import { SABER11_CONCEPTOS, SABER11_RETOS, SABER11_TEMAS } from "../lib/game/server/saber11-extension.mjs";
 import { SABER11_AMPLIACION_CONCEPTOS, SABER11_AMPLIACION_RETOS } from "../lib/game/server/saber11-ampliacion.mjs";
 import { planRun, newProgress } from "../lib/game/logic.mjs";
+import { planBatch } from "../lib/game/progression.mjs";
 const APLICAR = [...BASE, ...RETOS];
 const CONCEPTOS_TOTAL = [...CONCEPTOS, ...SABER11_CONCEPTOS, ...SABER11_AMPLIACION_CONCEPTOS];
 const RETOS_TOTAL = [...APLICAR, ...SABER11_RETOS, ...SABER11_AMPLIACION_RETOS];
@@ -157,6 +159,25 @@ test("la ampliación nueva tiene tarjetas explicativas y retos contextualizados 
     assert.equal(r.porque.length, 3, r.id);
     assert.ok(r.conceptos.every((id) => CONCEPTOS_TOTAL.some((c) => c.id === id)), r.id);
   }
+});
+
+test("el plan de combate real prioriza tarjetas Saber 11 y no arranca con definiciones", () => {
+  const plan = planBatch({
+    conceptos: [
+      { id: "fundamento", prioridad: 1 },
+      { id: "saber-11", prioridad: 2 },
+    ],
+    aplicar: [],
+  }, newProgress(), 0, () => 0.5, { size: 2, nuevos: 2, aplicar: 0 });
+  assert.deepEqual(plan.nuevos, ["saber-11", "fundamento"]);
+  assert.equal(plan.definir.length, 0);
+});
+
+test("el banco activo de El Dorado no importa los bancos elementales antiguos", () => {
+  const source = readFileSync(new URL("../lib/game/server/bank.ts", import.meta.url), "utf8");
+  assert.match(source, /const CONCEPTOS_ACTIVOS = \[\.\.\.SABER11_CONCEPTOS, \.\.\.SABER11_AMPLIACION_CONCEPTOS\]/);
+  assert.match(source, /const RETOS_ACTIVOS = \[\.\.\.SABER11_RETOS, \.\.\.SABER11_AMPLIACION_RETOS\]/);
+  assert.doesNotMatch(source, /zona-selva\.mjs|retos-saber11\.mjs/);
 });
 
 test("la etiqueta heredada de acertijos no clasifica contenido arbitrario como lógica", () => {

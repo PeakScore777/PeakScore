@@ -144,6 +144,8 @@ export class World {
   /** Destino que marcó el jugador en el mapa. */
   waypoint: { x: number; y: number } | null = null;
   private nearest: Interactable | null = null;
+  /** Notifica una línea ambiental para que la interfaz pueda reproducir su voz. */
+  onAmbientLine: ((npcId: string, text: string, index: number) => void) | null = null;
   private flashUntil = 0;
   private graceUntil = 0;
 
@@ -808,7 +810,10 @@ export class World {
     // Burbujas cuando el jugador pasa cerca.
     a.bubbleCooldown = (a.bubbleCooldown ?? 0) - dt;
     if (dist < 130 && a.bubbleCooldown <= 0 && a.ambient?.length && !a.marker) {
-      a.bubble = { text: a.ambient[Math.floor(Math.random() * a.ambient.length)], until: this.time + 3800 };
+      const ambientIndex = Math.floor(Math.random() * a.ambient.length);
+      const ambientText = a.ambient[ambientIndex];
+      a.bubble = { text: ambientText, until: this.time + 3800 };
+      this.onAmbientLine?.(a.id, ambientText, ambientIndex);
       a.bubbleCooldown = 14_000 + Math.random() * 10_000;
     }
     if (a.bubble && this.time > a.bubble.until) a.bubble = null;

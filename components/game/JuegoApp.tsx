@@ -1849,7 +1849,18 @@ export default function JuegoApp() {
       await sayAll(flow, "sabio", DIALOGUE.prologo.map((l) => l.texto));
       await say(flow, "sabio", "Antes de salir, toma estas tres esquirlas. Léelas con calma: las vas a necesitar.");
       const index = indexRef.current!;
-      const fresh = index.conceptos.filter((c) => !progressRef.current.cards[c.id]).slice(0, 3).map((c) => c.id);
+      // La primera lección muestra materias distintas, no tres tarjetas del mismo bloque.
+      const candidates = shuffle(
+        index.conceptos.filter((c) => !progressRef.current.cards[c.id]),
+        rng((Date.now() ^ (Math.random() * 1e9)) >>> 0),
+      );
+      const bySubject = new Map<string, string>();
+      for (const concept of candidates) {
+        const subject = topicOf(concept.id, concept.tema)?.split(".")[0] ?? concept.tema;
+        if (!bySubject.has(subject)) bySubject.set(subject, concept.id);
+      }
+      const diversified = [...bySubject.values()];
+      const fresh = [...diversified, ...candidates.map((c) => c.id).filter((id) => !diversified.includes(id))].slice(0, 3);
       const cards = await loadFlashcards(fresh).catch(() => []);
       guard(flow);
       if (cards.length) {

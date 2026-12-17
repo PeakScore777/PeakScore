@@ -336,5 +336,5 @@ begin
 end;
 $function$;
 
-revoke all on function public.finish_simulation_atomic(uuid, uuid, jsonb) from public, anon;
+revoke all on function public.finish_simulation_atomic(uuid, uuid, jsonb) from public, anon, service_role;
 grant execute on function public.finish_simulation_atomic(uuid, uuid, jsonb) to authenticated;

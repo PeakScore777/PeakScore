@@ -69,20 +69,17 @@ Todas responden `Cache-Control: private, no-store`. Los errores de base no expon
 
 ## 5. Funciones SECURITY DEFINER ejecutables por `authenticated` (65)
 
-Método: lectura en producción, solo lectura, el 17-12-2026.
-* Todas tienen `search_path` fijo y ninguna es ejecutable por `anon`.
-* Para cada una se revisó si usa `auth.uid()`, un helper de autorización (`private.is_platform_admin`, permisos de comunidad o fundador) y escrituras atómicas (FOR UPDATE, ON CONFLICT o advisory lock).
-* Las marcadas como *revisión manual* tienen ese resultado automático correcto, pero no se leyó su cuerpo completo en esta pasada. **No se revocó ninguna**: todas las usa la app con la sesión del estudiante, y revocarlas rompería módulos ajenos.
+Revisión individual del SQL completo de las 65 (solo lectura, 17-12-2026) en `docs/el-dorado-funciones-definer.md`. Resultado: 59 seguras y justificadas, 5 requieren corrección, 1 riesgo confirmado, 0 requieren reducción de permisos. Ninguna es ejecutable por `anon`. No se revocó ninguna.
 
-| Clasificación | Funciones |
-|---|---|
-| **Segura y justificada** (cuerpo revisado) | `consume_api_rate_limit`, `update_user_streak`, `ensure_current_user_season`, `get_subject_performance_for_attempts`, `get_peakstyle_member_cosmetics`, `purchase_avatar_offer`, `purchase_character`, `claim_archivo_oculto_reward`, `claim_que_es_esa_vaina_chest`, `get_rafael_review_queue`, `update_my_creator_profile` y `update_my_peakstyle_profile` (solo nombre, bio y pronombres; no tocan monedas ni rol) |
-| **Requiere corrección (otro módulo, no se tocó)** | `purchase_profile_cosmetic`: actualiza `profiles.coins` **sin** `peakscore.internal_operation`. El trigger `prevent_profile_privilege_changes` lo bloquea y la compra siempre falla. No es explotable: falla cerrado. Se corrige poniendo `set_config('peakscore.internal_operation','purchase_profile_cosmetic',true)` y añadiendo ese valor a la lista del trigger. Pide autorización porque toca un trigger de seguridad compartido. |
-| **Segura con permisos mejorables** | `get_keruv_security_status`, `get_miguel_security_status` y `can_attach_community_files()` sin argumentos: no usan `auth.uid()` directo pero sí helpers de administrador. Se podrían limitar a un rol de staff. `get_peakstyle_public_profile` y `get_creator_drive_file_view_counts` devuelven datos de otros usuarios a propósito (perfil público y conteos). Conviene confirmar que no devuelven campos privados. |
-| **Revisión manual** (uid + autorización detectados) | El resto (≈48): funciones de comunidad (`manage_*`, `moderate_*`, `restore_*`, `resolve_*`, `review_*`, `set_*`, `update_community_*`, `join_*`, `request_*`, `create_*_poll`, `vote_*`, `edit_*`, `keruv_clean_*`, `get_my_*`), simulacros (`finish_simulation_atomic`, `save_simulation_progress_atomic`, `delete_user_simulation`), creadores (`record_*`, `get_creator_explorer_*`, `get_my_creator_dashboard_stats`), cosméticos (`equip/unequip_profile_cosmetic`, `equip_character`, `get_my_avatar_unlocked_items`), archivo (`complete_archivo_oculto_session`) y límites (`consume_*_rate_limit`) |
-| **Vulnerable** | Ninguna encontrada |
-
-Las funciones del juego (`juego_*`) no aparecen en esta lista porque solo las ejecuta `service_role` (probado).
+* **Riesgo confirmado: `finish_simulation_atomic`.** Lo verifiqué leyendo el cuerpo. Llamada repetidamente con `p_attempt_id = null`, crea un intento nuevo y lo cierra en la misma llamada, y `grant_simulation_rewards` solo deduplica por intento. Resultado: XP (y monedas en `icfes_simulation`) sin límite. Afecta también al ranking por XP.
+  * La corrección está preparada como propuesta en `supabase/propuestas/20261217090000_simulation_rewards_antifarm.sql`, fuera de `migrations/` a propósito. Cambia el módulo de simulacros: hay que revisarla y autorizarla.
+  * **NO VERIFICADO** con pruebas.
+* **Requieren corrección:**
+  * `purchase_profile_cosmetic`: corregida en `20261217070000` (sección 10).
+  * `moderate_community_member` y `moderate_community_space_member`: un moderador puede rebajar un baneo o una expulsión a un timeout corto.
+  * `save_simulation_progress_atomic`: no acepta las respuestas E–G y toma los candados en orden inverso a `finish`, con riesgo de deadlock.
+  * `update_my_creator_profile`: nombre de hasta 60 caracteres sin el filtro de PeakStyle.
+  * Estas cuatro son de otros módulos: quedan documentadas con su propuesta y sin tocar.
 
 ## 6. Advisors (17-12-2026, solo lectura)
 
@@ -130,3 +127,92 @@ Orden: `20261215060000_juego_recompensas` → `20261216040000_juego_dominio` →
 ## 9. Multijugador futuro
 
 Las reglas ya están en el servidor: combates con dueño y ventana de tiempo, premios únicos y candado por usuario. Un modo multijugador debe reutilizar estas funciones y **no** abrir escrituras directas a las tablas ni aceptar resultados calculados por un cliente.
+
+
+## 10. Cierre del 17-12-2026
+
+### Aciertos de combate autoritativos
+
+**Defecto reproducido en `fe35af19e`.** `juego_combate_acierto` sumaba un acierto con cualquier carta del banco, aunque no fuera del combate. Con el tiempo agotado, el juego mandaba `opciones[0]`, y si era la correcta, sumaba.
+
+**Ahora:**
+* **Preguntas asignadas.** `combate iniciar` asigna las preguntas. Parte del plan de repaso del jugador, y el servidor completa como mínimo 4 y mezcla cartas elegidas por él. Las guarda en `private.juego_combate_preguntas` con sus 4 opciones y la respuesta.
+* **Revisión atómica.** `juego_combate_responder` revisa y suma en la misma transacción, con el candado del usuario. Solo cuentan preguntas de ese combate, del dueño, con el combate abierto y sin vencer.
+* **Solo la primera respuesta decide.** Fallar o agotar el tiempo y después mandar la correcta ya no suma.
+* **Tiempo agotado.** El juego manda `opcion: null`. Con sesión, la pregunta queda respondida en el combate y como intento fallido del día. No hay acierto, ni PeakCoins, ni evidencia.
+* **Contexto obligatorio.** Una respuesta elegida sin `contexto` se rechaza (400).
+* **Jefe e intento.** El jefe lo decide la especie. El tipo debe ser válido para la especie, y el nivel se acota a nivel del jugador + 2.
+* **Combate vencido.** Si el combate vence o se cierra (409), el juego sigue sin botín en vez de reintentar para siempre.
+
+### Pluma
+
+Las opciones de `definir` son deterministas por carta y por día de Bogotá; se acepta el conjunto de hoy y el de ayer. El servidor puede demostrar que las 4 opciones son las que entregó. Reconocer y aplicar ya usaban el conjunto fijo del banco.
+
+### Recompensas y evidencias
+
+* Se guardan antes de responder. La respuesta indica `registro: ok | ninguno | error`, ya no en `after()`.
+* La evidencia lleva un `intento` (uuid por pregunta mostrada): reenviar la misma petición no duplica.
+
+### Cosméticos
+
+Migración aditiva `20261217070000`:
+* El trigger reconoce **un** valor más: `purchase_profile_cosmetic`. Lo demás queda idéntico a producción.
+* La función pone la marca solo durante el UPDATE y la limpia después.
+* Se probó con la réplica fiel del trigger:
+  * El fallo existía antes de la migración.
+  * Compra correcta, con ledger y auditoría.
+  * Saldo insuficiente, cosmético inexistente o retirado, y sin sesión: se rechazan sin cobrar.
+  * Doble compra y 30 compras concurrentes: se cobra una sola vez.
+  * La marca no sirve para nada más.
+
+### Ranking (/comunidad/ranking)
+
+Migración `20261217080000`:
+* `private.xp_eventos`, alimentada por un trigger AFTER sobre `profiles.xp`. Sirve para el ranking semanal y mensual desde que se aplique la migración.
+* `user_badge_showcase` y `set_my_badge_showcase`: vitrina de insignias, solo con insignias desbloqueadas.
+* `get_community_ranking` y `get_my_community_rank`: requieren sesión y acceso a la comunidad.
+  * No exponen el correo.
+  * Muestran el top 150; más allá, solo la ventana de ±25 puestos alrededor del propio puesto.
+  * El top 150 **no** es una frontera de privacidad: los ids, nombres y niveles ya son legibles por otras vías dentro de la comunidad.
+* `user_avatars` se agrega a Realtime.
+
+**Riesgo abierto:** mientras no se corrija `finish_simulation_atomic`, el XP —y por tanto el ranking— se puede inflar.
+
+### Avatares
+
+* Cuerpo, ropa y arma usan siempre la misma hoja al caminar, correr y en reposo.
+  * Si una pieza no tiene "correr", todo el personaje camina, al ritmo de correr.
+  * Si no tiene "reposo" (todas las armas grandes), queda de pie.
+* La guardia de combate sin hoja cae al reposo normal.
+* Contrapartida: esos avatares no "respiran" en reposo.
+
+### Pruebas (17-12-2026)
+
+| Comando | Entorno | Pasan | Fallan | Omitidas |
+|---|---|---|---|---|
+| `npm run test:juego` | Node | 50 | 0 | 0 |
+| `npm run test:juego-seguridad` | Postgres 16 real (local) | 31 | 0 | 0 |
+| `npm run test:juego-http` | `next dev` + Postgres 16 real (PostgREST y GoTrue emulados en `tests/helpers/juego-gateway.mjs`) | 12 | 0 | 0 |
+| Recorridos Playwright w11–w17 | `next dev` | sin errores de página | — | — |
+| `tsc --noEmit` | — | sin errores nuevos (1 preexistente en `app/register`, que no se toca) | — | — |
+| `next build` | local | **bloqueado**: Google Fonts no es accesible desde este entorno (`Failed to fetch Zilla Slab`) | — | — |
+
+### Diferencias de entorno y lo que falta verificar
+
+* El Postgres de prueba no es Supabase. PostgREST, GoTrue y Realtime están emulados o ausentes; los roles, la RLS, los grants y las funciones son reales.
+* **Staging: NO VERIFICADO.** Crear una rama o proyecto de Supabase puede generar costos y no está autorizado.
+* Antes de producción hay que:
+  1. Crear una rama de staging (autorización).
+  2. Aplicar `20261215060000` → `20261216040000` → `20261217050000` → `20261217060000` → `20261217070000` → `20261217080000`.
+  3. Correr las tres suites con `JUEGO_TEST_DATABASE_URL` apuntando a la base de staging, solo si es desechable.
+  4. Probar en el navegador con una cuenta de prueba: combate, cofre, forja, compra de cosmético y ranking.
+  5. Ejecutar los advisors.
+* **Reversión** (de la más nueva a la más vieja):
+  * Ranking:
+    * `drop trigger profiles_xp_eventos on public.profiles`
+    * `drop function public.get_community_ranking, public.get_my_community_rank, public.set_my_badge_showcase, private.ranking_*, private.registrar_xp_evento`
+    * `drop table public.user_badge_showcase, private.xp_eventos`
+    * `alter publication supabase_realtime drop table public.user_avatars`
+  * Cosméticos: volver a crear las dos funciones con la definición anterior. Está copiada en `tests/cosmeticos-compra.test.mjs` (constante `ORIGINAL`) y en la sección `prevent_profile_privilege_changes` de `tests/helpers/juego-db.mjs`.
+  * Juego: ver la sección 7.
+  * **NO VERIFICADO** en staging.

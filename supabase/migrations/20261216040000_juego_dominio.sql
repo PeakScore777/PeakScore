@@ -28,6 +28,9 @@ create table if not exists public.juego_evidencias (
 
 create index if not exists juego_evidencias_user_concept_idx on public.juego_evidencias (user_id, concept_id, created_at desc);
 create index if not exists juego_evidencias_user_time_idx on public.juego_evidencias (user_id, created_at desc);
+-- Para bases locales que ya tenían la tabla de un borrador anterior.
+alter table public.juego_evidencias add column if not exists con_pista boolean not null default false;
+alter table public.juego_evidencias add column if not exists intento uuid;
 create unique index if not exists juego_evidencias_intento_idx on public.juego_evidencias (user_id, intento, concept_id) where intento is not null;
 
 alter table public.juego_evidencias enable row level security;
@@ -64,6 +67,7 @@ grant all on table public.juego_diagnosticos to service_role;
 -- mismo candado por usuario que las recompensas y las pistas, así que dos
 -- solicitudes simultáneas no pueden pasar el tope: o entra el lote completo o
 -- no entra nada. Lee de juego_intentos si se usó la pista en esa carta.
+drop function if exists public.juego_registrar_evidencias(uuid, text, text[], text, text, text, boolean);
 create or replace function public.juego_registrar_evidencias(
   p_user uuid, p_card text, p_conceptos text[], p_modo text, p_contexto text, p_competencia text, p_correcta boolean, p_intento uuid
 )

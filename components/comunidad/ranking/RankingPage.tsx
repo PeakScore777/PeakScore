@@ -23,7 +23,8 @@ const fmt = new Intl.NumberFormat("es-CO");
 
 function BadgeIcon({ b }: { b: Insignia }) {
   const icon = b.icono ?? "";
-  const isImage = icon.startsWith("/") || icon.startsWith("https://");
+  // Solo rutas propias o https (nada de "//otro-sitio" ni otros esquemas).
+  const isImage = (icon.startsWith("/") && !icon.startsWith("//")) || icon.startsWith("https://");
   return (
     <span className={styles.badge} title={b.descripcion ? `${b.nombre} · ${b.descripcion}` : b.nombre}>
       {isImage ? (
@@ -167,7 +168,8 @@ export default function RankingPage() {
       .on("postgres_changes", { event: "*", schema: "public", table: "user_avatars" }, (payload) => {
         const row = (payload.new ?? {}) as { user_id?: string; config?: unknown };
         if (!row.user_id) return;
-        setAvatares((a) => ({ ...a, [row.user_id as string]: row.config ?? null }));
+        // Solo jugadores que ya están en la tabla (no crece sin límite).
+        setAvatares((a) => (row.user_id && row.user_id in a ? { ...a, [row.user_id]: row.config ?? null } : a));
         setYo((y) => (y && y.id === row.user_id ? { ...y, avatar: row.config ?? null } : y));
       })
       .subscribe();

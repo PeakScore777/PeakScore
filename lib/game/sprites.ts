@@ -165,6 +165,7 @@ function locomotionPlan(catalog: LpcCatalog, config: AvatarConfig, anim: GameAni
   const bt = config.bodyType;
   let all = true;
   let allWalk = true;
+  let allIdle = true;
   for (const piece of Object.values(config.pieces)) {
     const item = catalog.items[piece.id];
     if (!item || !item.b.includes(bt)) continue;
@@ -176,9 +177,13 @@ function locomotionPlan(catalog: LpcCatalog, config: AvatarConfig, anim: GameAni
       if (mask === 0) continue;
       if (!hasBit(mask, anim)) all = false;
       if (!hasBit(mask, "walk")) allWalk = false;
+      if (!hasBit(mask, "idle")) allIdle = false;
     }
   }
-  if (all || !allWalk) return null;
+  if (all) return null;
+  // Guardia de combate sin hoja propia en alguna prenda: el reposo normal (respira).
+  if (anim === "combat_idle" && allIdle) return { sheet: "idle", still: false };
+  if (!allWalk) return null;
   return anim === "walk" || anim === "run" ? { sheet: "walk", still: false } : { sheet: "walk", still: true };
 }
 
@@ -201,10 +206,11 @@ async function layersFor(catalog: LpcCatalog, config: AvatarConfig, anim: GameAn
         const base = resolvePlaceholders(item, rawPath, values);
         if (!base) return;
         const oversize = isOversizeWalk(layer);
-        if (!oversize && !hasBit(layerMask(layer, bt), "walk")) return;
-        const file = oversize ? `${base}${variant}.png` : item.v ? `${base}walk/${variant}.png` : `${base}walk.png`;
+        if (oversize && plan.sheet !== "walk") return;
+        if (!oversize && !hasBit(layerMask(layer, bt), plan.sheet)) return;
+        const file = oversize ? `${base}${variant}.png` : item.v ? `${base}${plan.sheet}/${variant}.png` : `${base}${plan.sheet}.png`;
         const size = oversize ? LPC_FRAME * 2 : LPC_FRAME;
-        jobs.push(loadSheet(file, mapping).then((sheet) => (sheet ? { sheet, z: layer.z, order: pieceIndex * 32 + layerIndex, size, sheetAnim: "walk" as GameAnim, own: !plan.still } : null)));
+        jobs.push(loadSheet(file, mapping).then((sheet) => (sheet ? { sheet, z: layer.z, order: pieceIndex * 32 + layerIndex, size, sheetAnim: plan.sheet, own: !plan.still } : null)));
       });
     });
     const list = (await Promise.all(jobs)).filter((layer): layer is Layer => layer !== null);

@@ -184,6 +184,11 @@ end;
 $$;
 
 -- --------------------------------------------------------------- Combates
+-- Firmas de borradores anteriores de esta migración (nunca aplicada en un
+-- entorno compartido): si alguna base local las tiene, se quitan.
+drop function if exists public.juego_combate_iniciar(uuid, text, text, integer, integer, text);
+drop function if exists public.juego_combate_acierto(uuid, uuid, text);
+
 -- Crea el combate con las preguntas que el servidor le asignó (p_preguntas:
 -- arreglo de {id, opciones[4], correcta}). Después nadie puede añadir más.
 create or replace function public.juego_combate_iniciar(p_user uuid, p_especie text, p_tipo text, p_nivel integer, p_requeridos integer, p_jefe text, p_preguntas jsonb)
@@ -251,9 +256,11 @@ $$;
 -- Respuesta explícita del estudiante dentro de un combate. En una sola
 -- transacción y con el candado del usuario: comprueba que el combate es suyo,
 -- está abierto y no venció; que la pregunta fue asignada a ESE combate; que la
--- opción es una de las cuatro asignadas; la revisa contra la respuesta guardada
--- y, si acierta por primera vez, suma un acierto. p_opcion null (tiempo
--- agotado) nunca suma.
+-- opción es una de las cuatro asignadas; y la revisa contra la respuesta
+-- guardada. SOLO LA PRIMERA respuesta a cada pregunta del combate decide: si
+-- falló (o se le agotó el tiempo) y después vuelve a mandar la correcta, ya
+-- no suma. Así adivinar opción por opción no sirve. p_opcion null (tiempo
+-- agotado) nunca suma y deja la pregunta respondida.
 create or replace function public.juego_combate_responder(p_user uuid, p_combate uuid, p_card text, p_opcion text)
 returns jsonb
 language plpgsql
@@ -280,22 +287,25 @@ begin
   if not found then
     return jsonb_build_object('estado', 'rechazado', 'motivo', 'pregunta');
   end if;
+  if p_opcion is not null and not (p_opcion = any(v_q.opciones)) then
+    return jsonb_build_object('estado', 'rechazado', 'motivo', 'opcion');
+  end if;
+  if v_q.respondida then
+    return jsonb_build_object('estado', 'repetido', 'aciertos', v_c.aciertos);
+  end if;
   if p_opcion is null then
     update private.juego_combate_preguntas set respondida = true where combate_id = p_combate and card_id = p_card;
     return jsonb_build_object('estado', 'agotado', 'aciertos', v_c.aciertos);
   end if;
-  if not (p_opcion = any(v_q.opciones)) then
-    return jsonb_build_object('estado', 'rechazado', 'motivo', 'opcion');
-  end if;
   v_ok := p_opcion = v_q.correcta;
-  if v_ok and not v_q.acertada then
+  if v_ok then
     update private.juego_combate_preguntas set respondida = true, acertada = true where combate_id = p_combate and card_id = p_card;
     update private.juego_combates set aciertos = aciertos + 1, cartas = array_append(cartas, p_card) where id = p_combate
     returning * into v_c;
     return jsonb_build_object('estado', 'acierto', 'aciertos', v_c.aciertos);
   end if;
   update private.juego_combate_preguntas set respondida = true where combate_id = p_combate and card_id = p_card;
-  return jsonb_build_object('estado', case when v_ok then 'repetido' else 'fallo' end, 'aciertos', v_c.aciertos);
+  return jsonb_build_object('estado', 'fallo', 'aciertos', v_c.aciertos);
 end;
 $$;
 

@@ -427,11 +427,14 @@ test("combate: 100 repeticiones y 100 en paralelo del mismo acierto cuentan una 
   assert.equal(rs.filter((r) => r.estado === "acierto").length, 1);
   const row = (await (await root()).query("select aciertos from private.juego_combates where id=$1", [c])).rows[0];
   assert.equal(row.aciertos, 2);
-  // Una respuesta equivocada no suma; una correcta posterior en la misma pregunta suma una sola vez.
+  // Solo la PRIMERA respuesta a cada pregunta decide: fallar (o agotar el
+  // tiempo) y luego mandar la correcta no suma. Adivinar opción por opción no sirve.
   const c3 = await iniciar(conns[0], u, "lobo", "normal", 3, 1, null, "gen", "atp");
   assert.equal((await responder(conns[0], u, c3, "gen", "x")).estado, "fallo");
-  assert.equal((await responder(conns[0], u, c3, "gen", "ok")).estado, "acierto");
   assert.equal((await responder(conns[0], u, c3, "gen", "ok")).estado, "repetido");
+  assert.equal((await responder(conns[0], u, c3, "atp", null)).estado, "agotado");
+  assert.equal((await responder(conns[0], u, c3, "atp", "ok")).estado, "repetido");
+  assert.equal((await (await root()).query("select aciertos from private.juego_combates where id=$1", [c3])).rows[0].aciertos, 0);
 });
 
 test("combate: ajeno, cerrado o vencido no recibe aciertos ni paga a otro usuario", async () => {

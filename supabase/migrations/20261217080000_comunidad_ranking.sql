@@ -52,7 +52,7 @@ create trigger profiles_xp_eventos
 -- ------------------------------------------------------------ Insignias vitrina
 create table if not exists public.user_badge_showcase (
   user_id uuid not null references public.profiles(id) on delete cascade,
-  badge_key text not null check (badge_key ~ '^badge:[a-z0-9-]{2,60}$'),
+  badge_key text not null check (badge_key ~ '^badge:[a-z0-9_-]{2,60}$'),
   position smallint not null check (position between 1 and 12),
   primary key (user_id, position),
   unique (user_id, badge_key)
@@ -86,7 +86,7 @@ begin
     raise exception 'Invalid showcase' using errcode = '22023';
   end if;
   foreach v_key in array p_badges loop
-    if v_key is null or v_key !~ '^badge:[a-z0-9-]{2,60}$'
+    if v_key is null or v_key !~ '^badge:[a-z0-9_-]{2,60}$'
        or not exists (select 1 from public.user_badges ub where ub.user_id = v_user and ub.badge_id = substring(v_key from 7)) then
       raise exception 'Badge not unlocked' using errcode = '42501';
     end if;

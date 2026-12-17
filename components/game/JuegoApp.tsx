@@ -103,10 +103,16 @@ function writeJson(key: string, value: unknown) {
   try { window.localStorage.setItem(key, JSON.stringify(value)); } catch { /* sin almacenamiento: se juega igual */ }
 }
 
+class HttpError extends Error {
+  constructor(message: string, readonly status: number) {
+    super(message);
+  }
+}
+
 async function postJson<T>(url: string, body: unknown): Promise<T> {
   const res = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body), cache: "no-store" });
   const data = (await res.json().catch(() => null)) as (T & { error?: string }) | null;
-  if (!res.ok || !data) throw new Error(data?.error ?? "Sin conexión.");
+  if (!res.ok || !data) throw new HttpError(data?.error ?? "Sin conexión.", res.status);
   return data;
 }
 
@@ -963,7 +969,7 @@ export default function JuegoApp() {
     writeJson(MASTERY_KEY, masteryRef.current);
   }
 
-  async function check(flow: number, card: QuestionCard, option: string | null, view: QuestionUi, contexto: "combate" | "elite" | "jefe" | "npc" | "diagnostico" = "combate", combate?: string | null): Promise<AnswerResult> {
+  async function check(flow: number, card: QuestionCard, option: string | null, view: QuestionUi, contexto: "combate" | "elite" | "jefe" | "npc" | "diagnostico" = "combate", combate?: string | null, onCombatLost?: () => void): Promise<AnswerResult> {
     // Una respuesta = un intento: si se reintenta por la red, el servidor no la duplica.
     const intento = crypto.randomUUID();
     for (;;) {
@@ -978,6 +984,14 @@ export default function JuegoApp() {
       } catch (error) {
         if (error instanceof Cancelled) throw error;
         guard(flow);
+        // El servidor ya no acepta este combate (venció o se cerró): se sigue
+        // jugando sin botín en la nube, en vez de reintentar para siempre.
+        if (error instanceof HttpError && error.status === 409 && combate) {
+          combate = null;
+          if (onCombatLost) onCombatLost();
+          toast("Este combate ya no dará botín (venció). Sigue practicando.", "info");
+          continue;
+        }
         await ask({ ...view, netError: true, espera: "retry" }, flow, "retry");
         setUi({ ...view, netError: false, espera: undefined });
       }
@@ -1145,7 +1159,7 @@ export default function JuegoApp() {
     const tema = infernal && Math.random() < 0.55 ? "acertijos" : undefined;
     // En la nube, el combate se registra en el servidor con sus preguntas: solo así cuenta el premio.
     const deck = await loadDeck(flow, size, opts.aplicar ?? (infernal ? 2 : foe.kind === "normal" ? 0 : foe.kind === "elite" ? 1 : 3), tema, { especie: foe.id, tipo: foe.kind, nivel: foe.nivel });
-    const combateId = deck.combateId ?? null;
+    let combateId = deck.combateId ?? null;
 
     runRef.current = {
       hp: s.hp, max: maxHp, pociones: s.pocion, amuletos: [...s.amuletos], racha: 0, mejorRacha: 0, carga: 0, destello: false,
@@ -1200,7 +1214,7 @@ export default function JuegoApp() {
       const chosenView: QuestionUi = { ...view, chosen: picked.option, descartadas: descartadasRef.current, plumas: s.pluma, espera: undefined };
       setUi(chosenView);
       const ctx = foe.kind === "jefe" ? "jefe" : foe.kind === "elite" ? "elite" : "combate";
-      const result = await check(flow, card, picked.option, chosenView, ctx, combateId);
+      const result = await check(flow, card, picked.option, chosenView, ctx, combateId, () => { combateId = null; });
 
       const now = Date.now();
       for (const id of result.conceptos) progressRef.current = review(progressRef.current, id, result.correcta, now);

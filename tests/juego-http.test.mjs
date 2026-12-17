@@ -145,10 +145,23 @@ test("combate HTTP: tiempo agotado no suma, ni paga, ni deja evidencia", async (
   assert.equal(r.status, 200);
   assert.equal(r.data.agotado, true);
   assert.equal(r.data.correcta, false);
-  // Caso 2: el juego viejo mandaba la primera opción. Sin contexto (agotado) ni elección real: tampoco suma.
+  // Caso 2: después del tiempo agotado (ya conoce la respuesta), mandar la correcta no suma ni paga.
+  const correcta = (await asignada(s.data.id)).find((a) => a.card_id === card.id).correcta;
+  const despues = await post("/api/juego/responder", { zona: "selva", id: card.id, opcion: correcta, combate: s.data.id, contexto: "combate" }, u);
+  assert.equal(despues.status, 200);
+  assert.equal(despues.data.combate.estado, "repetido");
+  assert.equal(despues.data.recompensa?.monedas ?? 0, 0, "lo revelado por tiempo agotado no paga después");
   assert.equal((await combate(s.data.id)).aciertos, 0);
   assert.equal(await coins(u.id), antes);
-  assert.equal(await evidencias(u.id), 0);
+  // Una respuesta elegida sin contexto no revela nada.
+  const sinCtx = await post("/api/juego/responder", { zona: "selva", id: card.id, opcion: correcta }, u);
+  assert.equal(sinCtx.status, 400);
+  // Fallar y luego acertar la misma pregunta del combate tampoco suma.
+  const otra = (await asignada(s.data.id)).find((a) => a.card_id !== card.id);
+  const mala = otra.opciones.find((o) => o !== otra.correcta);
+  assert.equal((await post("/api/juego/responder", { zona: "selva", id: otra.card_id, opcion: mala, combate: s.data.id, contexto: "combate" }, u)).data.combate.estado, "fallo");
+  assert.equal((await post("/api/juego/responder", { zona: "selva", id: otra.card_id, opcion: otra.correcta, combate: s.data.id, contexto: "combate" }, u)).data.combate.estado, "repetido");
+  assert.equal((await combate(s.data.id)).aciertos, 0);
 });
 
 test("combate HTTP: solo preguntas asignadas suman; ajenas, cambiadas o inventadas se rechazan", async () => {
@@ -157,10 +170,12 @@ test("combate HTTP: solo preguntas asignadas suman; ajenas, cambiadas o inventad
   const asig = await asignada(s.data.id);
   assert.ok(asig.length >= 5, "el servidor asignó las preguntas (plan + cartas propias)");
   const ids = asig.map((a) => a.card_id);
-  // Caso 3/4: una pregunta válida del banco que no fue asignada.
+  // Caso 3/4: una pregunta válida del banco que no fue asignada, con una
+  // opción legítima de esa carta: llega hasta la base, que la rechaza.
   const otra = ["ribosoma", "cloroplasto", "pared", "atp", "gen", "adn"].find((x) => !ids.includes(x));
-  const r3 = await post("/api/juego/responder", { zona: "selva", id: otra, opcion: "x", combate: s.data.id, contexto: "combate" }, u);
-  assert.ok([400, 409].includes(r3.status), `no asignada → rechazo (${r3.status})`);
+  const otraCarta = (await post("/api/juego/cartas", { zona: "selva", reconocer: [otra] }, u)).data.questions[0];
+  const r3s = await Promise.all(otraCarta.opciones.map((o) => post("/api/juego/responder", { zona: "selva", id: otra, opcion: o, combate: s.data.id, contexto: "combate" }, u)));
+  assert.ok(r3s.every((r) => r.status === 409), `no asignada → 409 (${r3s.map((r) => r.status)})`);
   // Caso 5: inventada.
   const r5 = await post("/api/juego/responder", { zona: "selva", id: "pregunta-falsa", opcion: "x", combate: s.data.id, contexto: "combate" }, u);
   assert.ok([400, 404].includes(r5.status));

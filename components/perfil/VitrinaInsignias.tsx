@@ -89,7 +89,7 @@ export default function VitrinaInsignias() {
               >
                 {pos >= 0 && <span className="absolute left-1.5 top-1.5 rounded-full bg-[#4fd1d9] px-1.5 text-[10px] font-bold text-[#10343a]">{pos + 1}</span>}
                 <span className="grid h-12 w-12 place-items-center overflow-hidden rounded-full border-[3px] border-[#191431] bg-[radial-gradient(circle_at_35%_30%,#4b3a8c,#1d1640)] text-lg text-white">
-                  {icon.startsWith("/") || icon.startsWith("https://") ? (
+                  {(icon.startsWith("/") && !icon.startsWith("//")) || icon.startsWith("https://") ? (
                     // eslint-disable-next-line @next/next/no-img-element
                     <img src={icon} alt="" width={36} height={36} />
                   ) : (

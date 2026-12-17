@@ -32,15 +32,29 @@ export async function POST(request: Request) {
   if (body.intento !== undefined && (typeof body.intento !== "string" || !UUID.test(body.intento))) return fail("Intento inválido.", 400);
   const cardId = body.id;
 
-  // Tiempo agotado: solo la explicación.
+  // Tiempo agotado: solo la explicación. Con sesión, antes de mostrarla se
+  // deja constancia: la pregunta del combate queda respondida (ya no suma) y
+  // la carta queda como intento fallido del día (ya no paga PeakCoins).
   if (body.opcion === null) {
     const r = revealCard(body.zona, cardId);
     if (!r) return fail("Esa carta no existe.", 404);
+    if (userId) {
+      if (typeof body.combate === "string") {
+        const c = await combatAnswer(userId, body.combate, cardId, null);
+        if (!c.ok && !c.notMigrated) return fail("No se pudo registrar la respuesta. Intenta otra vez.", 503);
+      }
+      const marked = await rewardAnswer(userId, cardId, r.tipo, false);
+      if (marked === "error") return fail("No se pudo registrar la respuesta. Intenta otra vez.", 503);
+    }
     return NextResponse.json(
       { correcta: false, agotado: true, respuesta: r.answer, explicacion: r.explanation, conceptos: r.conceptos, tipo: r.tipo, recompensa: null, modo: r.modo, competencia: r.competencia, porque: null, registro: "ninguno" },
       { headers: NO_STORE },
     );
   }
+
+  // Una respuesta elegida siempre trae su contexto (el juego lo manda siempre):
+  // sin él no se revela la respuesta, para que no sirva de "chuleta" gratis.
+  if (!isContexto(body.contexto)) return fail("Falta el contexto de la respuesta.", 400);
 
   const result = checkAnswer(body.zona, cardId, body.opcion);
   if (!result) return fail("Esa carta no existe.", 404);

@@ -152,6 +152,11 @@ export function buildCombatCards(zone: ZoneId, plan: { reconocer: string[]; defi
     if (reconocer.length >= 18) reconocer[Math.floor(random() * reconocer.length)] = pick;
     else reconocer.push(pick);
   }
+  // Mínimo 4 preguntas por combate (un jefe pide 2 aciertos): si el plan trae
+  // pocas (p. ej. acertijos sin cartas), el servidor completa con las suyas.
+  while (reconocer.length + definir.length + aplicar.length < 4 && pool.length) {
+    reconocer.push(pool.splice(Math.floor(random() * pool.length), 1)[0]);
+  }
   const built = buildCards(zone, [...new Set(reconocer)], [], aplicar, definir);
   const withAnswer = (q: QuestionCard) => {
     const right = q.opciones.find((o) => checkAnswer(zone, q.id, o)?.valid && (checkAnswer(zone, q.id, o) as { correct: boolean }).correct);

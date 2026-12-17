@@ -5,6 +5,7 @@
  */
 import { SAGE } from "@/components/avatar/SageWizard";
 import { NPC_SABER11_TOPICS } from "./npc-saber11";
+import { NPC_SABER11_PROFUNDOS } from "./npc-saber11-profundo";
 
 export type NpcId = "sabio" | "cacique" | "rosa" | "yuma" | "chia" | "iraca" | "tomas" | "efrain" | "guardiana" | "luz" | "bruja" | "ramiro" | "posadera" | "tadeo" | "kale" | "gaspar" | "sepulturero" | "sargento" | "nayra" | "brakko" | "caronte" | "mefisto" | "alma" | "valkiria" | "aldric" | "kira" | "thorgar" | "vulkan";
 
@@ -698,6 +699,19 @@ export const NPCS: Record<NpcId, NpcDef> = { ...BASE, bruja: BRUJA, ...NUEVOS, .
 // Los tres personajes de la aldea conservan exactamente sus temas, líneas y
 // voces originales. El resto recibe módulos de enseñanza Saber 11 ampliados.
 for (const [rawId, nuevosTemas] of Object.entries(NPC_SABER11_TOPICS)) {
+  const id = rawId as NpcId;
+  if (id === "sabio" || id === "yuma" || id === "cacique") continue;
+  const npc = NPCS[id];
+  if (!npc || !nuevosTemas?.length) continue;
+  const existentes = new Set(npc.temas.map((tema) => tema.id));
+  NPCS[id] = {
+    ...npc,
+    temas: [...npc.temas, ...nuevosTemas.filter((tema) => !existentes.has(tema.id))],
+  };
+}
+
+// Segunda capa: profundiza la enseñanza de los NPC sin tocar el trío narrativo protegido.
+for (const [rawId, nuevosTemas] of Object.entries(NPC_SABER11_PROFUNDOS)) {
   const id = rawId as NpcId;
   if (id === "sabio" || id === "yuma" || id === "cacique") continue;
   const npc = NPCS[id];

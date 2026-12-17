@@ -228,7 +228,7 @@ export const NPC_SABER11_TOPICS: Record<string, NpcTopic[]> = {
     ]},
     { id: "social-conflicto-paz", pregunta: "¿Cómo se estudia un conflicto armado desde varias perspectivas?", lineas: [
       "Reconoce actores, intereses, causas estructurales, decisiones, impactos territoriales y población afectada. Distingue hechos, interpretaciones y justificaciones de los actores.",
-      "Los procesos de paz, la justicia transicional y la reparación buscan responder a dimensiones distintas: verdad, responsabilidad, derechos de las víctimas, garantías de no repetición y reconciliación."
+      "Los procesos de paz, la justicia transicional y la reparación buscan responder a dimensiones distintas: verdad, responsabilidad, derechos de las víctimas, garantías de no repetición y reconciliación.",
       "El **Derecho Internacional Humanitario (DIH)** regula la conducción de las hostilidades y protege a quienes no participan o dejaron de participar en ellas; limita los medios y métodos de guerra. No es lo mismo que los derechos humanos, que siguen aplicándose durante los conflictos, ni que la justicia transicional."
     ]}
   ],

@@ -54,7 +54,7 @@ Para conservar las partidas, las cajas Leitner viejas se migran solas. Una caja 
 
 Al entrar con sesión, el juego pide `/api/juego/dominio` y reconstruye el dominio con las evidencias del servidor; la cuenta es la fuente de verdad. Sin migración o sin red, sigue la caché local (`peakscore.juego.dominio.v1`).
 
-## 3. Cobertura actual del banco
+## 3. Cobertura de la línea base (antes de la ampliación Saber 11)
 
 Calculada con `coverage()` (cada concepto da 2 preguntas: reconocer y definir; cada reto da 1).
 
@@ -114,7 +114,23 @@ Temas sin contenido todavía: Vida personal, Lectura de textos
 
 **Lectura honesta:** Ciencias (sobre todo el componente biológico) está bien cubierta. Las demás pruebas tienen cobertura inicial: cada competencia tiene al menos una actividad real, pero varias tienen muy pocas preguntas. Matemáticas-Argumentación, Sociales-Pensamiento sistémico e Inglés partes 5 a 7 son las más delgadas.
 
-## 4. Pendiente (no está hecho)
+> **Nota de vigencia:** las tablas de esta sección describen la línea base de la primera iteración. La ampliación de la sección siguiente ya está integrada en el banco activo; no se deben leer esos conteos como el inventario actualizado.
+
+## 4. Ampliación Saber 11 (17 de diciembre de 2026)
+
+La segunda iteración usa como guía los archivos entregados para esta tarea: **2. TEMARIO.pdf** y los checklists de **Matemáticas, Física, Química y Biología**. Se priorizaron los temas que aparecían en esas fuentes y que tenían poca profundidad en el banco anterior.
+
+- Se añadieron **58 conceptos con flashcard, pregunta de reconocimiento, distractores y explicación**.
+- Se añadieron **25 retos de aplicación** con cuatro opciones y una justificación específica para cada distractor.
+- El banco activo queda con **211 conceptos** y **66 preguntas de aplicación**: 58 conceptos nuevos más 153 conceptos anteriores activos; 14 retos base, 27 retos de la primera iteración y 25 nuevos.
+- Las nuevas tarjetas cubren estadística y dispersión, muestreo, combinatoria, probabilidad condicional, funciones lineales y cuadráticas, interés compuesto, semejanza y volumen; MRUV, proyectiles, cantidad de movimiento, energía, fluidos, ondas, refracción y circuitos; isótopos, configuración electrónica, enlaces, molaridad, dilución, reactivo limitante, equilibrio, cinética y química orgánica; genética molecular, meiosis, biomoléculas, fotosíntesis, ciclos, homeostasis, selección natural y ósmosis; argumentación y textos discontinuos; Estado, participación, Frente Nacional, Guerra Fría, economía, inflación, urbanización y cartografía; además de lectura y gramática contextual de inglés.
+- Las tarjetas nuevas llevan prioridad curricular alta: el plan de partida las presenta antes que los fundamentos antiguos. Se mantienen los IDs históricos de los conceptos retirados para no borrar ni reasignar progreso.
+- Se retiraron del banco activo diez acertijos de calentamiento que no aportaban preparación directa para Saber 11.
+- Los distractores de las tarjetas de definición ahora se eligen por tema curricular, luego componente y finalmente prueba. Ya no se mezclan acertijos de razonamiento con respuestas de materias distintas por compartir la antigua etiqueta 'acertijos'.
+
+La ampliación se clasifica en 'lib/game/curriculum/mapa.mjs'; su banco está en 'lib/game/server/saber11-extension.mjs'. Las pruebas de dominio ahora incluyen validaciones de cobertura, opciones únicas, explicación de distractores, vínculos curriculares y prioridad de las tarjetas Saber 11.
+
+## 5. Pendiente (no está hecho)
 
 - **Aplicar la migración** `20261216040000_juego_dominio.sql` en producción. Hasta entonces el dominio vive en la caché local de cada navegador.
 - **Contenido**: hacen falta muchas más preguntas en Lectura (textos discontinuos, literarios), Matemáticas (geometría de sólidos, transformaciones, funciones no lineales, conjuntos), Sociales (historia universal, siglo XX colombiano, geografía humana y cartografía, economía), Química y Física (ondas, electricidad, termodinámica) e Inglés (partes 1, 5, 6 y 7; niveles A2 y B1).

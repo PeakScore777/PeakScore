@@ -361,19 +361,6 @@ test("un simulacro paga una sola vez aunque el usuario abra y termine otro inten
 
 test("un intento demasiado rápido no entrega recompensas aunque tenga una respuesta", async () => {
   const uid = await createUser();
-  const fixture = await createSimulation(uid, { total: 1, startedSecondsAgo: 1 });
-  const result = await finish(uid, fixture);
-  assert.equal(result.rewards.xpAwarded, 0);
-  assert.equal(result.rewards.coinsAwarded, 0);
-  assert.equal(result.rewards.reason, "attempt_too_fast");
-
-  const s = await root();
-  const profile = (await s.query("select xp, coins from public.profiles where id=$1", [uid])).rows[0];
-  assert.deepEqual(profile, { xp: 0, coins: 0 });
-});
-
-test("un intento demasiado rápido no entrega recompensas aunque tenga una respuesta", async () => {
-  const uid = await createUser();
   const fixture = await createSimulation(uid, { type: "icfes_simulation", total: 1, startedSecondsAgo: 1 });
   const result = await finish(uid, fixture);
   assert.equal(result.rewards.xpAwarded, 0);

@@ -172,11 +172,11 @@ Icfes, *Guía de orientación del Examen Saber 11.º 2026-2*, febrero de 2026: c
 
 Se añadió una cuarta capa curricular, construida con los seis paquetes entregados en esta iteración: temario general, teoría Formarte, Historia de Colombia, teoría Instruimos, material de apoyo y checklist.
 
-- **35 conceptos nuevos** con definición, pregunta contextualizada, cuatro opciones posibles y explicación. Cada concepto alimenta reconocimiento, definición y flashcard.
+- **36 conceptos nuevos** con definición, pregunta contextualizada, cuatro opciones posibles y explicación. Cada concepto alimenta reconocimiento, definición y flashcard.
 - **18 retos de aplicación** con competencia explícita, contexto, cuatro opciones y explicación individual de los tres distractores. Se trabajan interpretación estadística, conteo, funciones, movimiento, circuitos, soluciones químicas, selección natural, ciudadanía, lectura crítica e inglés en contexto.
 - La capa usa **prioridad 4**, superior a las capas anteriores, para que el plan de estudio y el selector de combate la presenten primero cuando corresponda.
 - Se agregaron **50 temas conversacionales**: dos nuevos temas por cada uno de los 25 NPC restantes. Las explicaciones incluyen vocabulario disciplinar, relaciones causa-efecto, análisis de evidencia y errores frecuentes.
 - **El Sabio, Yuma y Cacique Guatavita permanecen excluidos** del nuevo módulo. Se conservan sus temas, líneas, voces y comportamiento de diálogo.
 - Los enemigos no tienen un banco independiente: el servidor asigna sus preguntas desde el banco académico compartido. Por eso esta capa también alimenta sus combates sin duplicar respuestas en el cliente.
 
-La clasificación de los 35 conceptos se incorpora al mapa curricular de las cinco pruebas; las competencias y partes de Inglés se asignan a cada reto. Las pruebas automatizadas verifican la relación con temas vigentes, prioridad, unicidad de opciones, explicaciones de distractores y exclusión de los tres personajes protegidos.
+La clasificación de los 36 conceptos se incorpora al mapa curricular de las cinco pruebas; las competencias y partes de Inglés se asignan a cada reto. Las pruebas automatizadas verifican la relación con temas vigentes, prioridad, unicidad de opciones, explicaciones de distractores y exclusión de los tres personajes protegidos.

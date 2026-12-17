@@ -220,8 +220,8 @@ test("el plan de combate real prioriza tarjetas Saber 11 y no arranca con defini
 
 test("el banco activo de El Dorado no importa los bancos elementales antiguos", () => {
   const source = readFileSync(new URL("../lib/game/server/bank.ts", import.meta.url), "utf8");
-  assert.match(source, /const CONCEPTOS_ACTIVOS = \[\.\.\.SABER11_CONCEPTOS, \.\.\.SABER11_AMPLIACION_CONCEPTOS, \.\.\.SABER11_PROFUNDIDAD_CONCEPTOS\]/);
-  assert.match(source, /const RETOS_ACTIVOS = \[\.\.\.SABER11_RETOS, \.\.\.SABER11_AMPLIACION_RETOS, \.\.\.SABER11_PROFUNDIDAD_RETOS\]/);
+  assert.match(source, /const CONCEPTOS_ACTIVOS = \\[\\.\\.\\.SABER11_CONCEPTOS, \\.\\.\\.SABER11_AMPLIACION_CONCEPTOS, \\.\\.\\.SABER11_PROFUNDIDAD_CONCEPTOS, \\.\\.\\.SABER11_EXTREMO_CONCEPTOS\\]/);
+  assert.match(source, /const RETOS_ACTIVOS = \\[\\.\\.\\.SABER11_RETOS, \\.\\.\\.SABER11_AMPLIACION_RETOS, \\.\\.\\.SABER11_PROFUNDIDAD_RETOS, \\.\\.\\.SABER11_EXTREMO_RETOS\\]/);
   assert.doesNotMatch(source, /zona-selva\.mjs|retos-saber11\.mjs/);
 });
 
@@ -295,7 +295,7 @@ test("El Dorado presenta primero contenido avanzado y retos Saber 11", () => {
 
 
 test("la capa de dominio alto añade 35 conceptos y 18 retos ICFES bien formados", () => {
-  assert.equal(SABER11_EXTREMO_CONCEPTOS.length, 35);
+  assert.equal(SABER11_EXTREMO_CONCEPTOS.length, 36);
   assert.equal(SABER11_EXTREMO_RETOS.length, 18);
   const topicIds = new Set(allTopics().map((t) => t.id));
   const conceptIds = new Set(CONCEPTOS_TOTAL.map((c) => c.id));

@@ -10,12 +10,13 @@ import { RETOS } from "../lib/game/server/retos-saber11.mjs";
 import { SABER11_CONCEPTOS, SABER11_RETOS, SABER11_TEMAS } from "../lib/game/server/saber11-extension.mjs";
 import { SABER11_AMPLIACION_CONCEPTOS, SABER11_AMPLIACION_RETOS } from "../lib/game/server/saber11-ampliacion.mjs";
 import { SABER11_PROFUNDIDAD_CONCEPTOS, SABER11_PROFUNDIDAD_RETOS } from "../lib/game/server/saber11-profundidad.mjs";
+import { SABER11_EXTREMO_CONCEPTOS, SABER11_EXTREMO_RETOS } from "../lib/game/server/saber11-extremo.mjs";
 import { planRun, newProgress } from "../lib/game/logic.mjs";
 import { planBatch } from "../lib/game/progression.mjs";
 const APLICAR = [...BASE, ...RETOS];
-const CONCEPTOS_TOTAL = [...CONCEPTOS, ...SABER11_CONCEPTOS, ...SABER11_AMPLIACION_CONCEPTOS, ...SABER11_PROFUNDIDAD_CONCEPTOS];
-const RETOS_TOTAL = [...APLICAR, ...SABER11_RETOS, ...SABER11_AMPLIACION_RETOS, ...SABER11_PROFUNDIDAD_RETOS];
-const RETOS_CON_RAZON = [...RETOS, ...SABER11_RETOS, ...SABER11_AMPLIACION_RETOS, ...SABER11_PROFUNDIDAD_RETOS];
+const CONCEPTOS_TOTAL = [...CONCEPTOS, ...SABER11_CONCEPTOS, ...SABER11_AMPLIACION_CONCEPTOS, ...SABER11_PROFUNDIDAD_CONCEPTOS, ...SABER11_EXTREMO_CONCEPTOS];
+const RETOS_TOTAL = [...APLICAR, ...SABER11_RETOS, ...SABER11_AMPLIACION_RETOS, ...SABER11_PROFUNDIDAD_RETOS, ...SABER11_EXTREMO_RETOS];
+const RETOS_CON_RAZON = [...RETOS, ...SABER11_RETOS, ...SABER11_AMPLIACION_RETOS, ...SABER11_PROFUNDIDAD_RETOS, ...SABER11_EXTREMO_RETOS];
 
 const H = 3_600_000;
 const D = 24 * H;
@@ -290,4 +291,38 @@ test("El Dorado presenta primero contenido avanzado y retos Saber 11", () => {
   const run = planRun(index, newProgress(), 0, () => 0.5);
   assert.deepEqual(new Set(run.intro.slice(0, 2)), new Set(["s11-a", "s11-b"]));
   assert.equal(run.aplicar[0], "reto-s11");
+});
+
+
+test("la capa de dominio alto añade 35 conceptos y 18 retos ICFES bien formados", () => {
+  assert.equal(SABER11_EXTREMO_CONCEPTOS.length, 35);
+  assert.equal(SABER11_EXTREMO_RETOS.length, 18);
+  const topicIds = new Set(allTopics().map((t) => t.id));
+  const conceptIds = new Set(CONCEPTOS_TOTAL.map((c) => c.id));
+  for (const c of SABER11_EXTREMO_CONCEPTOS) {
+    assert.equal(c.prioridad, 4, c.id);
+    assert.ok(c.reverso.length > 100, c.id);
+    assert.ok(c.pregunta.length > 65, c.id);
+    assert.equal(c.distractores.length, 3, c.id);
+    assert.equal(new Set([c.correcta, ...c.distractores]).size, 4, c.id);
+    const topic = topicOf(c.id, c.tema);
+    assert.ok(topic && topicIds.has(topic), c.id + " → " + topic);
+  }
+  for (const r of SABER11_EXTREMO_RETOS) {
+    assert.equal(r.prioridad, 4, r.id);
+    assert.equal(new Set([r.correcta, ...r.distractores]).size, 4, r.id);
+    assert.equal(r.distractores.length, 3, r.id);
+    assert.equal(r.porque.length, 3, r.id);
+    assert.ok(r.conceptos.every((id) => conceptIds.has(id)), r.id);
+  }
+});
+
+test("la capa profunda de NPC cubre los 25 personajes restantes sin alterar el trío protegido", () => {
+  const npcSource = readFileSync(new URL("../lib/game/world/npcs.ts", import.meta.url), "utf8");
+  const deepSource = readFileSync(new URL("../lib/game/world/npc-saber11-profundo.ts", import.meta.url), "utf8");
+  assert.match(npcSource, /NPC_SABER11_PROFUNDOS/);
+  assert.doesNotMatch(deepSource, /^\s*(sabio|yuma|cacique):/m);
+  const ids = ["rosa","chia","iraca","tomas","efrain","guardiana","luz","bruja","ramiro","posadera","tadeo","kale","gaspar","sepulturero","sargento","nayra","brakko","caronte","mefisto","alma","valkiria","aldric","kira","thorgar","vulkan"];
+  for (const id of ids) assert.match(deepSource, new RegExp("^  " + id + ": \\[", "m"), id);
+  assert.match(npcSource, /id === "sabio" \|\| id === "yuma" \|\| id === "cacique"\) continue/);
 });

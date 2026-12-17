@@ -176,7 +176,7 @@ Migración `20261217080000`:
   * El top 150 **no** es una frontera de privacidad: los ids, nombres y niveles ya son legibles por otras vías dentro de la comunidad.
 * `user_avatars` se agrega a Realtime.
 
-**Riesgo abierto:** mientras no se corrija `finish_simulation_atomic`, el XP —y por tanto el ranking— se puede inflar.
+**Corrección incorporada en `feat/founder-intro`:** `supabase/migrations/20261217100000_simulation_rewards_antifarm.sql` reemplaza `finish_simulation_atomic` con controles de elegibilidad, una recompensa por simulacro/usuario y tope diario. **Producción sigue sin modificar** hasta que se autorice y aplique esa migración.
 
 ### Avatares
 
@@ -216,3 +216,29 @@ Migración `20261217080000`:
   * Cosméticos: volver a crear las dos funciones con la definición anterior. Está copiada en `tests/cosmeticos-compra.test.mjs` (constante `ORIGINAL`) y en la sección `prevent_profile_privilege_changes` de `tests/helpers/juego-db.mjs`.
   * Juego: ver la sección 7.
   * **NO VERIFICADO** en staging.
+
+## 11. Anti-farming de recompensas de simulacros
+
+**Defecto confirmado en producción por lectura, 17-12-2026:** `finish_simulation_atomic(p_simulation_id, NULL, answers)` podía crear y cerrar un intento nuevo en la misma llamada. Como `grant_simulation_rewards` deduplica por ID de intento, repetir la llamada podía volver a otorgar XP y, en simulacros ICFES, PeakCoins.
+
+Migración correctiva: `20261217100000_simulation_rewards_antifarm.sql`.
+
+Reglas:
+* El intento debe haberse abierto antes del cierre. La compatibilidad que crea y cierra un intento en una sola llamada conserva el resultado, pero no entrega recompensa.
+* Debe existir al menos una respuesta.
+* El intento debe durar como mínimo 5 segundos por pregunta, con un máximo exigido de 10 minutos.
+* Cada usuario cobra una sola vez por simulacro, aunque abra nuevos intentos.
+* Máximo 30 simulacros recompensados por usuario y día de Bogotá.
+* El límite diario usa un advisory lock por usuario; evita que cierres simultáneos de simulacros distintos superen el tope.
+* Founder, Admin y estudiantes tienen exactamente las mismas reglas. No se añade ninguna excepción por rol.
+* `finish_simulation_atomic` sigue siendo ejecutable solo por `authenticated`; `anon` y `service_role` no pueden invocarla directamente. `grant_simulation_rewards` permanece no ejecutable directamente por usuarios.
+
+Validación:
+* GitHub Actions, job **El Dorado security tests (real Postgres)**: 50/50 pruebas unitarias, 36/36 pruebas de seguridad y 12/12 pruebas HTTP; cero fallos en esas tres suites.
+* La suite nueva `tests/simulation-rewards-antifarm.test.mjs` comprueba permiso de ejecución, intento sin respuestas incluso con perfil admin, recompensa legítima, segundo intento sin pago, cierre demasiado rápido y 31 simulacros concurrentes con exactamente 30 recompensas.
+* En el proyecto Supabase temporal se validó con la definición exacta de producción de `grant_simulation_rewards` y el trigger `prevent_profile_privilege_changes` (hashes de definición iguales). Se verificó que el cierre sin respuestas no paga, el primer cierre válido paga una vez, un intento posterior del mismo simulacro no vuelve a pagar y 31 simulacros del día terminan con 30 eventos de recompensa y uno bloqueado.
+* El esquema de staging era parcial y solo incluía los objetos necesarios para estas pruebas; no equivale a una copia íntegra de producción.
+
+**Estado de despliegue:** la migración está en `feat/founder-intro`; NO se aplicó en producción ni se hizo merge a `main`.
+
+**Reversa:** `supabase/rollback/20261217100000_simulation_rewards_antifarm.rollback.sql` restaura la definición original de producción y elimina el helper privado. Usar solo si se autoriza una reversión.

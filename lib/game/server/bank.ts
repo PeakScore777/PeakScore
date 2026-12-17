@@ -128,19 +128,43 @@ export function checkAnswer(zone: ZoneId, id: string, option: string): Checked |
 }
 
 /**
+ * ¿Son estas las cuatro opciones legítimas de la carta? Exactamente cuatro,
+ * sin repetir, con la respuesta correcta dentro y, salvo en "definir" (cuyas
+ * opciones son nombres de conceptos de la zona), igual al conjunto del banco.
+ */
+export function validOptions(zone: ZoneId, id: string, shown: unknown): shown is string[] {
+  if (!Array.isArray(shown) || shown.length !== 4) return false;
+  if (!shown.every((o) => typeof o === "string" && o.length > 0 && o.length <= 200)) return false;
+  if (new Set(shown).size !== 4) return false;
+  const z = ZONES[zone];
+  if (id.startsWith(DEF_PREFIX)) {
+    const c = z.conceptos.find((x) => x.id === id.slice(DEF_PREFIX.length));
+    if (!c || !shown.includes(c.frente)) return false;
+    const fronts = new Set(z.conceptos.map((x) => x.frente));
+    return shown.every((o) => fronts.has(o));
+  }
+  const card = z.conceptos.find((c) => c.id === id) ?? z.aplicar.find((a) => a.id === id);
+  if (!card) return false;
+  const legit = new Set([card.correcta, ...card.distractores]);
+  return legit.size === 4 && shown.every((o) => legit.has(o));
+}
+
+/**
  * Pluma del búho: de las opciones que ve el jugador, dos que NO son la
  * respuesta. null si la carta no existe o las opciones no son de ella.
+ * Siempre las mismas dos para la misma carta y las mismas opciones; además el
+ * servidor guarda la primera pista del día y devuelve esa (ver la ruta), así
+ * que mandar otras listas no revela la tercera incorrecta.
  */
 export function hintFor(zone: ZoneId, id: string, shown: string[]): string[] | null {
+  if (!validOptions(zone, id, shown)) return null;
   const results = shown.map((o) => checkAnswer(zone, id, o));
   if (results.some((r) => !r || !r.valid)) return null;
   const wrong = shown.filter((_, i) => {
     const r = results[i];
     return r && r.valid && !r.correct;
   });
-  if (wrong.length < 2) return null;
-  // Siempre las mismas dos para esa carta: pedir la pista varias veces no
-  // revela la tercera opción incorrecta (y con ella la respuesta).
+  if (wrong.length !== 3) return null;
   const rank = (o: string) => {
     let h = 2166136261;
     for (const ch of `${id}:${o}`) h = Math.imul(h ^ ch.charCodeAt(0), 16777619) >>> 0;

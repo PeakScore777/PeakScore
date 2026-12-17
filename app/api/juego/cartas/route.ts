@@ -1,5 +1,7 @@
 import { NextResponse } from "next/server";
 import { isSameOriginMutation, readBodyWithinLimit } from "@/lib/security/request-guards";
+import { consumeLimit } from "@/lib/game/server/seguridad";
+import { currentUserId } from "@/lib/game/server/rewards";
 import { buildCards, CARD_ID, isZone } from "@/lib/game/server/bank";
 
 export const runtime = "nodejs";
@@ -27,6 +29,9 @@ export async function POST(request: Request) {
   if (!isSameOriginMutation(request)) return fail("La solicitud no es válida.", 403);
   const raw = await readBodyWithinLimit(request, 8_192);
   if (raw === null) return fail("La solicitud es demasiado grande.", 413);
+  const limit = await consumeLimit(request, "cartas", await currentUserId());
+  if (limit === "limite") return fail("Vas muy rápido. Espera unos segundos.", 429);
+  if (limit === "no-disponible") return fail("El servidor no está disponible en este momento.", 503);
 
   let body: { zona?: unknown; reconocer?: unknown; recordar?: unknown; aplicar?: unknown; definir?: unknown };
   try {

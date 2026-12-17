@@ -183,6 +183,14 @@ export default function JuegoApp() {
   const descartadasRef = useRef<string[]>([]);
   const loggedRef = useRef(false);
   const [admin, setAdmin] = useState(false);
+  /**
+   * Partida en la nube: cuando está activa, el oro, los materiales, el equipo
+   * y el bestiario los decide el servidor. Sin sesión o sin la migración, el
+   * juego sigue en modo local (sin valor económico real).
+   */
+  const cloudRef = useRef(false);
+  /** Hay una pluma en camino: no se responde hasta que el servidor la registre. */
+  const hintPendingRef = useRef(false);
   const coinsRef = useRef<number | null>(null);
   const chiaRef = useRef(0);
   const toastId = useRef(0);
@@ -428,6 +436,7 @@ export default function JuegoApp() {
             const body = (await res.json()) as { config?: unknown };
             loggedRef.current = true;
             void syncMastery();
+            void startCloud();
             void fetch("/api/juego/admin", { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).then((b: { admin?: boolean } | null) => { if (!cancelled && b?.admin === true) { setAdmin(true); grantAdmin(); } }).catch(() => undefined);
             const mine = body.config ? sanitizeAvatarConfig(catalog, body.config) : null;
             if (mine) hero = mine;
@@ -839,6 +848,69 @@ export default function JuegoApp() {
     return data.flashcards;
   }
 
+  type CloudPartida = { oro: number; xp: number; nivel: number; inv: Record<string, number>; forjados: string[]; gear: { arma?: string; armadura?: string; accesorio?: string }; jefes: string[]; bestiario: Record<string, number> };
+
+  /** Copia a la partida local lo que decide el servidor. */
+  function applyCloud(p: CloudPartida | undefined) {
+    const s = saveRef.current;
+    if (!s || !p) return;
+    s.oro = p.oro;
+    s.inv = p.inv;
+    s.forjados = p.forjados;
+    s.gear = { arma: p.gear.arma ?? null, armadura: p.gear.armadura ?? null, accesorio: p.gear.accesorio ?? null };
+    s.bestiario = p.bestiario;
+    persist();
+    refreshStats();
+  }
+
+  /** Activa la partida en la nube si hay sesión y la migración está aplicada. */
+  async function startCloud() {
+    const s = saveRef.current;
+    if (!s) { window.setTimeout(() => void startCloud(), 800); return; }
+    // Experiencia total local (no confiable): el servidor solo reconoce una parte acotada, una vez.
+    let xpLocal = s.xp;
+    for (let l = 1; l < s.level; l++) xpLocal += 100 + 90 * l;
+    try {
+      const res = await fetch("/api/juego/partida", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ oroLocal: s.oro, xpLocal }) });
+      if (!res.ok) return;
+      const body = (await res.json()) as { partida?: CloudPartida };
+      if (!body.partida) return;
+      cloudRef.current = true;
+      applyCloud(body.partida);
+    } catch {
+      // Sin red: sigue en local.
+    }
+  }
+
+  /** Pide al servidor un movimiento de oro por motivo. En local, aplica el delta. */
+  async function gold(motivo: string, localDelta: number): Promise<"ok" | "no"> {
+    if (!cloudRef.current) {
+      if (localDelta < 0 && (saveRef.current?.oro ?? 0) + localDelta < 0) return "no";
+      addOro(localDelta);
+      return "ok";
+    }
+    try {
+      const res = await fetch("/api/juego/oro", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ motivo }) });
+      const body = (await res.json().catch(() => ({}))) as { estado?: string; partida?: CloudPartida; error?: string };
+      if (body.partida) applyCloud(body.partida);
+      if (!res.ok) { if (body.error) toast(body.error, "info"); return "no"; }
+      return body.estado === "ok" ? "ok" : "no";
+    } catch {
+      toast("Sin conexión: no se pudo guardar ese oro.", "info");
+      return "no";
+    }
+  }
+
+  async function cloudPost<T>(url: string, payload: unknown): Promise<{ ok: boolean; data: T & { error?: string } }> {
+    try {
+      const res = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) });
+      const data = (await res.json().catch(() => ({}))) as T & { error?: string };
+      return { ok: res.ok, data };
+    } catch {
+      return { ok: false, data: { error: "Sin conexión." } as T & { error?: string } };
+    }
+  }
+
   /**
    * La cuenta es la fuente de verdad del dominio: si el servidor tiene
    * evidencias, el dominio se reconstruye con ellas (en cualquier dispositivo).
@@ -879,11 +951,11 @@ export default function JuegoApp() {
     writeJson(MASTERY_KEY, masteryRef.current);
   }
 
-  async function check(flow: number, card: QuestionCard, option: string | null, view: QuestionUi, contexto: "combate" | "elite" | "jefe" | "npc" | "diagnostico" = "combate"): Promise<AnswerResult> {
+  async function check(flow: number, card: QuestionCard, option: string | null, view: QuestionUi, contexto: "combate" | "elite" | "jefe" | "npc" | "diagnostico" = "combate", combate?: string | null): Promise<AnswerResult> {
     const sent = option ?? card.opciones[0];
     for (;;) {
       try {
-        const data = await postJson<{ correcta: boolean; respuesta: string; explicacion: string; conceptos: string[]; recompensa: { monedas: number; saldo: number } | null; modo?: AnswerResult["modo"]; competencia?: string | null; porque?: string | null }>("/api/juego/responder", { zona: ZONE, id: card.id, opcion: sent, ...(option === null ? {} : { contexto }) });
+        const data = await postJson<{ correcta: boolean; respuesta: string; explicacion: string; conceptos: string[]; recompensa: { monedas: number; saldo: number } | null; modo?: AnswerResult["modo"]; competencia?: string | null; porque?: string | null }>("/api/juego/responder", { zona: ZONE, id: card.id, opcion: sent, ...(option === null ? {} : { contexto }), ...(combate ? { combate } : {}) });
         guard(flow);
         const correcta = option !== null && data.correcta;
         const monedas = correcta ? data.recompensa?.monedas ?? 0 : 0;
@@ -933,11 +1005,15 @@ export default function JuegoApp() {
     }
   }, [paused, answer]);
 
-  /** Pluma de búho: el servidor dice dos opciones que no son. */
+  /**
+   * Pluma de búho: el servidor dice dos opciones que no son. Mientras la
+   * pluma está en camino no se puede responder: primero queda registrada.
+   */
   async function applyHint() {
     const s = saveRef.current;
-    if (!s || s.pluma <= 0 || ui.k !== "pregunta" || ui.espera !== "pick" || descartadasRef.current.length) return;
+    if (!s || s.pluma <= 0 || ui.k !== "pregunta" || ui.espera !== "pick" || descartadasRef.current.length || hintPendingRef.current) return;
     const current = ui;
+    hintPendingRef.current = true;
     try {
       const data = await postJson<{ descartar: string[] }>("/api/juego/pista", { zona: ZONE, id: current.card.id, opciones: current.opciones });
       s.pluma -= 1;
@@ -947,6 +1023,8 @@ export default function JuegoApp() {
       refreshStats();
     } catch {
       toast("La pluma no respondió. Intenta otra vez.", "warn");
+    } finally {
+      hintPendingRef.current = false;
     }
   }
 
@@ -1040,13 +1118,19 @@ export default function JuegoApp() {
    * Un combate. Devuelve true si el héroe gana. El héroe entra con la vida y
    * las pociones que trae del mundo, y sale con lo que le quede.
    */
-  async function fight(flow: number, foe: Foe, opts: { lines?: string[]; mid?: string[]; aplicar?: number } = {}): Promise<boolean> {
+  async function fight(flow: number, foe: Foe, opts: { lines?: string[]; mid?: string[]; aplicar?: number; jefe?: string } = {}): Promise<boolean> {
     const stage = stageRef.current!;
     const s = saveRef.current!;
     const { maxHp, power: basePower } = heroStats(s.level);
     // El equipo forjado cambia el combate: más daño, más defensa, otra ventana de crítico.
     const gear = gearStats(s.gear);
     const power = basePower * (1 + gear.ataque);
+    // En la nube, el combate se registra en el servidor: solo así cuenta el premio.
+    let combateId: string | null = null;
+    if (cloudRef.current) {
+      const r = await cloudPost<{ id?: string }>("/api/juego/combate", { accion: "iniciar", especie: foe.id, tipo: foe.kind, nivel: foe.nivel, jefe: foe.kind === "jefe" ? opts.jefe ?? null : null });
+      combateId = r.ok && r.data.id ? r.data.id : null;
+    }
     const size = Math.max(6, Math.min(18, Math.ceil(foe.hp / (12 * power)) + 4));
     // En el Inframundo, la mitad de las peleas son acertijos con trampa.
     const infernal = Boolean(worldRef.current?.infernal);
@@ -1106,7 +1190,7 @@ export default function JuegoApp() {
       const chosenView: QuestionUi = { ...view, chosen: picked.option, descartadas: descartadasRef.current, plumas: s.pluma, espera: undefined };
       setUi(chosenView);
       const ctx = foe.kind === "jefe" ? "jefe" : foe.kind === "elite" ? "elite" : "combate";
-      const result = await check(flow, card, picked.option, chosenView, ctx);
+      const result = await check(flow, card, picked.option, chosenView, ctx, combateId);
 
       const now = Date.now();
       for (const id of result.conceptos) progressRef.current = review(progressRef.current, id, result.correcta, now);
@@ -1195,17 +1279,31 @@ export default function JuegoApp() {
     sfx("victoria");
     guard(flow);
     s.totals.victorias += 1;
-    const reward = winRewards(foe.nivel, foe.kind, Math.random);
-    // Botín: materiales de la especie, para la forja. Y el bestiario lleva la cuenta.
-    const drops = rollDrops(foe.id, foe.kind, Math.random);
-    s.inv = addMaterials(s.inv, drops);
-    s.bestiario[foe.id] = (s.bestiario[foe.id] ?? 0) + 1;
+    let reward = winRewards(foe.nivel, foe.kind, Math.random);
+    let drops: Record<string, number> = {};
+    if (cloudRef.current) {
+      // El servidor calcula y guarda el premio; aquí solo se muestra.
+      const r = combateId ? await cloudPost<{ estado?: string; premio?: { xp: number; oro: number; materiales: Record<string, number>; bono: number }; partida?: CloudPartida }>("/api/juego/combate", { accion: "cerrar", id: combateId }) : null;
+      if (r?.ok && r.data.estado === "ganado" && r.data.premio) {
+        drops = r.data.premio.materiales;
+        reward = { xp: reward.xp, oro: r.data.premio.oro + r.data.premio.bono };
+        applyCloud(r.data.partida);
+      } else {
+        reward = { xp: reward.xp, oro: 0 };
+        toast("Este combate no dejó botín en la nube.", "info");
+      }
+    } else {
+      // Botín: materiales de la especie, para la forja. Y el bestiario lleva la cuenta.
+      drops = rollDrops(foe.id, foe.kind, Math.random);
+      s.inv = addMaterials(s.inv, drops);
+      s.bestiario[foe.id] = (s.bestiario[foe.id] ?? 0) + 1;
+    }
     const dropText = Object.entries(drops).map(([m, n]) => `${n} ${MATERIALES[m].nombre.toLowerCase()}`).join(", ");
     if (dropText) toast(`Botín: ${dropText}`, "oro");
     if (gear.curaVictoria > 0) s.hp = Math.min(maxHp, s.hp + gear.curaVictoria);
     stage.text("heroe", `+${reward.xp + xpEarned} XP`, "#9ad7ff", 30);
     stage.text("heroe", `+${reward.oro} oro`, "#ffd54a", 24, 1);
-    addOro(reward.oro);
+    if (!cloudRef.current) addOro(reward.oro);
     toast(`+${reward.xp + xpEarned} XP · +${reward.oro} oro`, "xp");
     void refreshCoins(true);
     await stage.wait(700);
@@ -1226,6 +1324,7 @@ export default function JuegoApp() {
       "Te traje a la fogata. Las ideas que fallaste volverán a buscarte: así es como se quedan.",
     ]);
     const lost = Math.floor(s.oro * 0.1);
+    if (cloudRef.current) void gold("derrota", 0);
     s.oro -= lost;
     s.hp = heroStats(s.level).maxHp;
     s.x = s.respawn.x;
@@ -1328,12 +1427,12 @@ export default function JuegoApp() {
           toast("Respiras hondo · +20 vida", "info");
           refreshStats();
         }
-        const won = await fight(flow, roomsF[i].foe, { lines: roomsF[i].lines, mid: roomsF[i].mid });
+        const won = await fight(flow, roomsF[i].foe, { lines: roomsF[i].lines, mid: roomsF[i].mid, jefe: "jefe-fortaleza" });
         if (!won) { await knockedOut(flow); await exitScene(); return; }
       }
       await sayAll(flow, "heroe", ["El Caudillo cae y la niebla del campamento se deshace en humo.", "Entre las cenizas hay páginas sin quemar… ¡la biblioteca de la ciudad se puede salvar!"]);
       await gainXp(flow, 600);
-      addOro(220);
+      if (!cloudRef.current) addOro(220);
       s.pocion = Math.min(MAX_STACK.pocion, s.pocion + 2);
       toast("+220 oro · +2 pociones", "oro");
       if (!s.flags["fortaleza-limpia"]) {
@@ -1378,7 +1477,7 @@ export default function JuegoApp() {
         toast(`Respiras hondo · +${heal} vida`, "info");
         refreshStats();
       }
-      const won = await fight(flow, room.foe, { lines: room.lines, mid: room.mid });
+      const won = await fight(flow, room.foe, { lines: room.lines, mid: room.mid, jefe: `jefe-${which}` });
       if (!won) {
         await knockedOut(flow);
         await exitScene();
@@ -1439,7 +1538,7 @@ export default function JuegoApp() {
     }
     const s = saveRef.current!;
     await gainXp(flow, jefe === "templo" ? 400 : 220);
-    addOro(jefe === "templo" ? 120 : 60);
+    if (!cloudRef.current) addOro(jefe === "templo" ? 120 : 60);
     s.pocion = Math.min(MAX_STACK.pocion, s.pocion + 1);
   }
 
@@ -1469,9 +1568,8 @@ export default function JuegoApp() {
         { id: "no", label: "Solo miraba", tone: "exit" },
       ]);
       if (pick === "dormir") {
-        if (sv.oro < 10) await say(flow, "posadera", "Ay, mijo, no le alcanza. Vuelva con 10 de oro.");
+        if (sv.oro < 10 || (await gold("gasto:posada", -10)) !== "ok") await say(flow, "posadera", "Ay, mijo, no le alcanza. Vuelva con 10 de oro.");
         else {
-          addOro(-10);
           sv.hp = heroStats(sv.level).maxHp;
           sv.respawn = { x: w.player.x, y: w.player.y };
           w.clock = 7 * 60;
@@ -1573,11 +1671,14 @@ export default function JuegoApp() {
         continue;
       }
       if (pick === "yuma-cobra") {
+        if ((await gold("mision:yuma", 80)) !== "ok") {
+          await say(flow, "yuma", "Mmm… todavía no veo a esos lobos liberados. Vuelve cuando los hayas vencido.");
+          continue;
+        }
         s.side.yuma = 99;
         s.flags["yuma-pagado"] = true;
         s.mem = remember(s.mem, "yuma", "mision", Date.now());
         await say(flow, "yuma", "¡Lo lograste! Toma: oro, una poción y algo de mi experiencia.");
-        addOro(80);
         s.pocion = Math.min(MAX_STACK.pocion, s.pocion + 1);
         await gainXp(flow, 180);
         toast("+80 oro · +1 poción", "oro");
@@ -1594,10 +1695,13 @@ export default function JuegoApp() {
         continue;
       }
       if (pick === "side-cobra" && side) {
+        if ((await gold(`mision:${side.id}`, side.oro)) !== "ok") {
+          await say(flow, id, "Todavía no veo esas criaturas liberadas. Vuelve cuando las hayas vencido.");
+          continue;
+        }
         s.side[side.id] = 99;
         s.mem = remember(s.mem, id, "mision", Date.now());
         await say(flow, id, side.gracias);
-        addOro(side.oro);
         s.pocion = Math.min(MAX_STACK.pocion, s.pocion + 1);
         toast(`+${side.oro} oro · +1 poción`, "oro");
         await gainXp(flow, side.xp);
@@ -1817,8 +1921,10 @@ export default function JuegoApp() {
     if (result.correcta) {
       s.totals.aciertos += 1;
       await say(flow, who, witch ? `Excellent! **${result.respuesta}** is correct. Take this gold, clever one!` : "¡Uy, sí te la sabías! Toma, de mi alcancía.");
-      addOro(witch ? 12 : 10);
-      toast(`+${witch ? 12 : 10} oro`, "oro");
+      if (!cloudRef.current) {
+        addOro(witch ? 12 : 10);
+        toast(`+${witch ? 12 : 10} oro`, "oro");
+      }
       await gainXp(flow, 20);
     } else {
       s.totals.fallos += 1;
@@ -1909,7 +2015,9 @@ export default function JuegoApp() {
         await say(flow, "heroe", `No me alcanza: me faltan ${PORTAL_PRICE - s.oro} de oro.`);
         return;
       }
-      s.oro -= PORTAL_PRICE;
+      if (cloudRef.current) {
+        if ((await gold("gasto:portal", -PORTAL_PRICE)) !== "ok") return;
+      } else s.oro -= PORTAL_PRICE;
       s.flags.portal = true;
       sfx("critico");
       toast(`−${PORTAL_PRICE} oro · el portal despertó`, "oro");
@@ -1987,13 +2095,13 @@ export default function JuegoApp() {
         toast("Respiras azufre · +30 vida", "info");
         refreshStats();
       }
-      const won = await fight(flow, rooms[i].foe, { lines: rooms[i].lines, mid: rooms[i].mid, aplicar: rooms[i].foe.kind === "jefe" ? 4 : 2 });
+      const won = await fight(flow, rooms[i].foe, { lines: rooms[i].lines, mid: rooms[i].mid, aplicar: rooms[i].foe.kind === "jefe" ? 4 : 2, jefe: which === "fortaleza" ? "inf-cerbero" : "inf-zarkhul" });
       if (!won) { await knockedOut(flow); await exitScene(); return; }
     }
     if (which === "fortaleza") {
       await sayAll(flow, "heroe", ["Cerbero se derrumba y una llave de hueso rueda hasta mis pies.", "El puente hacia el Trono de Zarkhul ya puede bajar."]);
       await gainXp(flow, 2500);
-      addOro(700);
+      if (!cloudRef.current) addOro(700);
       s.pocion = Math.min(MAX_STACK.pocion, s.pocion + 3);
       toast("+700 oro · +3 pociones", "oro");
       s.flags["inf-cerbero"] = true;
@@ -2001,7 +2109,7 @@ export default function JuegoApp() {
     } else {
       await sayAll(flow, "heroe", ["Zarkhul cae de rodillas. La corona rueda por el piso de obsidiana.", "Arriba, en la selva, la niebla del Olvido se hace más delgada. Lo siento en el pecho."]);
       await gainXp(flow, 5000);
-      addOro(1500);
+      if (!cloudRef.current) addOro(1500);
       s.pocion = Math.min(MAX_STACK.pocion, s.pocion + 5);
       s.pluma = Math.min(MAX_STACK.pluma, s.pluma + 3);
       toast("+1500 oro · +5 pociones · +3 plumas", "oro");
@@ -2090,10 +2198,20 @@ export default function JuegoApp() {
         await say(flow, herrero, `${e.nombre}: ${e.desc} Te falta: ${check.faltan.join(", ")}.`);
         continue;
       }
-      const done = craft(r, s);
-      if (!done.ok) continue;
-      Object.assign(s, { inv: done.s.inv, oro: done.s.oro, forjados: done.s.forjados });
-      s.gear = { ...s.gear, [e.ranura]: e.id };
+      if (cloudRef.current) {
+        // La forja de verdad ocurre en el servidor, en una sola transacción.
+        const res = await cloudPost<{ estado?: string; faltan?: string[]; partida?: CloudPartida }>("/api/juego/forja", { receta: r.id });
+        if (res.data.partida) applyCloud(res.data.partida);
+        if (!res.ok || res.data.estado !== "forjado") {
+          await say(flow, herrero, res.data.estado === "faltan" ? `Según mis libros te falta: ${(res.data.faltan ?? []).join(", ")}.` : res.data.error ?? "El fuego no prendió. Intenta otra vez.");
+          continue;
+        }
+      } else {
+        const done = craft(r, s);
+        if (!done.ok) continue;
+        Object.assign(s, { inv: done.s.inv, oro: done.s.oro, forjados: done.s.forjados });
+        s.gear = { ...s.gear, [e.ranura]: e.id };
+      }
       s.mem = remember(s.mem, herrero, "forjo", Date.now());
       sfx("critico");
       toast(`Forjaste: ${e.nombre} (equipado)`, "quest");
@@ -2115,7 +2233,12 @@ export default function JuegoApp() {
     ]);
     if (pick === "volver") return "¿Algo más?";
     const e = EQUIPO[pick];
-    s.gear = { ...s.gear, [e.ranura]: s.gear[e.ranura] === pick ? null : pick };
+    const next = s.gear[e.ranura] === pick ? null : pick;
+    if (cloudRef.current) {
+      const res = await cloudPost<{ partida?: CloudPartida }>("/api/juego/equipo", { ranura: e.ranura, item: next });
+      if (res.data.partida) applyCloud(res.data.partida);
+      if (!res.ok) return res.data.error ?? "No se pudo cambiar el equipo.";
+    } else s.gear = { ...s.gear, [e.ranura]: next };
     persist();
     return s.gear[e.ranura] ? `${e.nombre} puesto.` : `Te quitaste ${e.nombre}.`;
   }
@@ -2160,7 +2283,7 @@ export default function JuegoApp() {
         toast("Respiras azufre · +30 vida", "info");
         refreshStats();
       }
-      const won = await fight(flow, rooms[i].foe, { lines: rooms[i].lines, mid: rooms[i].mid, aplicar: rooms[i].foe.kind === "jefe" ? 4 : 2 });
+      const won = await fight(flow, rooms[i].foe, { lines: rooms[i].lines, mid: rooms[i].mid, aplicar: rooms[i].foe.kind === "jefe" ? 4 : 2, jefe: which });
       if (!won) { await knockedOut(flow); await exitScene(); return; }
     }
     const first = !s.flags[which];
@@ -2169,7 +2292,7 @@ export default function JuegoApp() {
     if (cripta) await sayAll(flow, "heroe", ["Malakar se deshace en polvo verde. Las almas de la cripta suspiran… y recuerdan.", first ? "Entre sus huesos hay un amuleto que brilla." : "La cripta vuelve a quedar en silencio."]);
     else await sayAll(flow, "heroe", ["Vorgrim cae sobre su yunque y la forja se apaga de golpe.", "Vulkan el Herrero podrá volver a trabajar."]);
     await gainXp(flow, first ? 3000 : 1200);
-    addOro(first ? 900 : 300);
+    if (!cloudRef.current) addOro(first ? 900 : 300);
     s.pocion = Math.min(MAX_STACK.pocion, s.pocion + (first ? 3 : 1));
     if (first) s.pluma = Math.min(MAX_STACK.pluma, s.pluma + 2);
     toast(first ? "+900 oro · +3 pociones · +2 plumas" : "+300 oro · +1 poción", "oro");
@@ -2214,7 +2337,7 @@ export default function JuegoApp() {
     const pick = await ask<string>({ k: "cofre", titulo: "Un cofre escondido", offer: pool }, flow, "cofre");
     if (pick === "pociones") s.pocion = Math.min(MAX_STACK.pocion, s.pocion + 2);
     else if (pick === "plumas") s.pluma = Math.min(MAX_STACK.pluma, s.pluma + 2);
-    else if (pick === "oro") addOro(60);
+    else if (pick === "oro") await gold(`cofre:${poi.id}`, 60);
     else if (pick in AMULETS) s.amuletos = [...s.amuletos, pick];
     s.chests = [...s.chests, poi.id];
     w.setOpened(s.chests);
@@ -2233,7 +2356,7 @@ export default function JuegoApp() {
       { id: "no", label: "Mejor no", tone: "exit" },
     ]);
     if (pick !== "si") return;
-    addOro(-1);
+    if ((await gold("gasto:pozo", -1)) !== "ok") return;
     sfx("click");
     await say(flow, "heroe", TIPS[Math.floor(Math.random() * TIPS.length)]);
     if (Math.random() < 0.15) {
@@ -2362,6 +2485,18 @@ export default function JuegoApp() {
     if (!item || s.oro < item.precio) return;
     const key = id as "pocion" | "pluma";
     if (s[key] >= MAX_STACK[key]) return;
+    if (cloudRef.current) {
+      void gold(`gasto:tienda-${key}`, -item.precio).then((r) => {
+        const sv = saveRef.current;
+        if (r !== "ok" || !sv) return;
+        sv[key] = Math.min(MAX_STACK[key], sv[key] + 1);
+        sfx("click");
+        toast(`Compraste: ${item.nombre}`, "oro");
+        persist();
+        refreshStats();
+      });
+      return;
+    }
     s.oro -= item.precio;
     s[key] += 1;
     sfx("click");
@@ -2522,7 +2657,7 @@ export default function JuegoApp() {
               temas={index?.temas ?? {}}
               speaker={speakerOf(ui.quien)}
               portrait={(id) => spritesFor(id)}
-              onPick={(option) => answer("pick", { option, at: Date.now() })}
+              onPick={(option) => { if (!hintPendingRef.current) answer("pick", { option, at: Date.now() }); }}
               onRetry={() => answer("retry", true)}
               onContinue={() => answer("continue", true)}
               onHint={() => void applyHint()}

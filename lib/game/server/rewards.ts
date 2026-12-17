@@ -56,11 +56,20 @@ export async function rewardAnswer(userId: string | null, cardId: string, tipo: 
   return row ? { monedas: Number(row.monedas ?? 0), saldo: Number(row.saldo ?? 0) } : null;
 }
 
-/** Marca que se usó la pista en esa carta: ese día ya no paga. */
-export async function markHint(userId: string | null, cardId: string) {
-  if (!userId || !hasServiceRole) return;
-  const { error } = await supabaseAdmin.rpc("juego_marcar_pista", { p_user: userId, p_card: cardId });
-  if (error && !isNotMigrated(error.code)) console.error("[Juego] Hint mark failed.", { code: error.code });
+/**
+ * Registra la pista antes de entregarla. Devuelve las dos opciones guardadas
+ * (la primera pista del día en esa carta), null si la migración aún no está
+ * aplicada, o "error" si la base falló: en ese caso la pista no se entrega.
+ */
+export async function markHint(userId: string, cardId: string, descartar: string[]): Promise<string[] | null | "error"> {
+  if (!hasServiceRole) return null;
+  const { data, error } = await supabaseAdmin.rpc("juego_marcar_pista", { p_user: userId, p_card: cardId, p_descartar: descartar });
+  if (error) {
+    if (isNotMigrated(error.code)) return null;
+    console.error("[Juego] Hint mark failed.", { code: error.code });
+    return "error";
+  }
+  return Array.isArray(data) && data.length === 2 && data.every((x) => typeof x === "string") ? (data as string[]) : "error";
 }
 
 /** La oferta del botín tiene que existir en el Mercado antes de entregarla. */

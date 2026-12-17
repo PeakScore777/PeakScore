@@ -18,6 +18,8 @@ create table if not exists public.juego_evidencias (
   contexto text not null check (contexto in ('combate', 'elite', 'jefe', 'npc', 'repaso', 'diagnostico', 'simulador', 'exploracion')),
   competencia text check (competencia is null or competencia ~ '^[a-z]+\.[a-z0-9-]+$'),
   correcta boolean not null,
+  -- Si se respondió con la pluma, cuenta como práctica, no como prueba de dominio.
+  con_pista boolean not null default false,
   created_at timestamptz not null default now()
 );
 
@@ -53,3 +55,60 @@ create policy "juego_diagnosticos_select_own" on public.juego_diagnosticos
 revoke insert, update, delete on table public.juego_diagnosticos from public, anon, authenticated;
 grant select on table public.juego_diagnosticos to authenticated;
 grant all on table public.juego_diagnosticos to service_role;
+
+-- Registro atómico de evidencias con tope diario (día de Bogotá). Toma el
+-- mismo candado por usuario que las recompensas y las pistas, así que dos
+-- solicitudes simultáneas no pueden pasar el tope: o entra el lote completo o
+-- no entra nada. Lee de juego_intentos si se usó la pista en esa carta.
+create or replace function public.juego_registrar_evidencias(
+  p_user uuid, p_card text, p_conceptos text[], p_modo text, p_contexto text, p_competencia text, p_correcta boolean
+)
+returns integer
+language plpgsql
+security definer
+set search_path to ''
+as $$
+declare
+  v_tope constant integer := 1500;
+  v_dia date := (pg_catalog.now() at time zone 'America/Bogota')::date;
+  v_desde timestamptz := (v_dia::timestamp at time zone 'America/Bogota');
+  v_hoy integer;
+  v_n integer;
+  v_pista boolean;
+  v_c text;
+begin
+  v_n := coalesce(cardinality(p_conceptos), 0);
+  if p_user is null or p_card !~ '^[a-z0-9-]{2,40}$' or v_n < 1 or v_n > 5 or p_correcta is null
+     or p_modo not in ('reconocer', 'definir', 'aplicar', 'relacionar', 'error')
+     or p_contexto not in ('combate', 'elite', 'jefe', 'npc', 'repaso', 'diagnostico', 'simulador', 'exploracion')
+     or (p_competencia is not null and p_competencia !~ '^[a-z]+\.[a-z0-9-]+$') then
+    raise exception 'Invalid evidence' using errcode = '22023';
+  end if;
+  foreach v_c in array p_conceptos loop
+    if v_c is null or v_c !~ '^[a-z0-9-]{2,40}$' then
+      raise exception 'Invalid concept' using errcode = '22023';
+    end if;
+  end loop;
+  if (select count(distinct x) from unnest(p_conceptos) x) <> v_n then
+    raise exception 'Duplicated concept' using errcode = '22023';
+  end if;
+
+  perform pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended(p_user::text || ':juego', 0));
+
+  select count(*) into v_hoy from public.juego_evidencias e where e.user_id = p_user and e.created_at >= v_desde;
+  if v_hoy + v_n > v_tope then
+    return 0;
+  end if;
+
+  select coalesce(i.pista, false) into v_pista from private.juego_intentos i
+  where i.user_id = p_user and i.dia = v_dia and i.card_id = p_card;
+
+  insert into public.juego_evidencias (user_id, concept_id, card_id, modo, contexto, competencia, correcta, con_pista)
+  select p_user, c, p_card, p_modo, p_contexto, p_competencia, p_correcta, coalesce(v_pista, false)
+  from unnest(p_conceptos) c;
+  return v_n;
+end;
+$$;
+
+revoke all on function public.juego_registrar_evidencias(uuid, text, text[], text, text, text, boolean) from public, anon, authenticated;
+grant execute on function public.juego_registrar_evidencias(uuid, text, text[], text, text, text, boolean) to service_role;

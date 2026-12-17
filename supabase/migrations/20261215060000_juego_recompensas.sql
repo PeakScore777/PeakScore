@@ -42,6 +42,8 @@ create table if not exists private.juego_intentos (
   card_id text not null check (card_id ~ '^[a-z0-9-]{2,40}$'),
   correcta boolean,
   pista boolean not null default false,
+  -- Las dos opciones que descartó la pista, para devolver siempre las mismas.
+  descartar text[] check (descartar is null or cardinality(descartar) = 2),
   created_at timestamptz not null default now(),
   primary key (user_id, dia, card_id)
 );
@@ -63,7 +65,7 @@ declare
   v_saldo integer;
   v_primero boolean;
 begin
-  if p_tipo not in ('reconocer', 'definir', 'aplicar') or p_card !~ '^[a-z0-9-]{2,40}$' or p_correcta is null then
+  if p_user is null or p_tipo not in ('reconocer', 'definir', 'aplicar') or p_card !~ '^[a-z0-9-]{2,40}$' or p_correcta is null then
     raise exception 'Invalid card' using errcode = '22023';
   end if;
 
@@ -106,22 +108,37 @@ begin
 end;
 $$;
 
--- La pluma (pista) deja marcada la carta: ese día ya no paga.
-create or replace function public.juego_marcar_pista(p_user uuid, p_card text)
-returns void
+-- La pluma (pista) deja marcada la carta: ese día ya no paga. Usa el mismo
+-- candado por usuario que juego_registrar_respuesta, así que una pista y una
+-- respuesta de la misma persona nunca se cruzan. Es idempotente: la primera
+-- pista del día en una carta queda guardada y las siguientes devuelven las
+-- mismas dos opciones, aunque el navegador mande otra lista.
+create or replace function public.juego_marcar_pista(p_user uuid, p_card text, p_descartar text[])
+returns text[]
 language plpgsql
 security definer
 set search_path to ''
 as $$
 declare
   v_dia date := (pg_catalog.now() at time zone 'America/Bogota')::date;
+  v_guardado text[];
 begin
-  if p_card !~ '^[a-z0-9-]{2,40}$' then
-    raise exception 'Invalid card' using errcode = '22023';
+  if p_user is null or p_card !~ '^[a-z0-9-]{2,40}$' or p_descartar is null or cardinality(p_descartar) <> 2
+     or p_descartar[1] is null or p_descartar[2] is null or p_descartar[1] = p_descartar[2]
+     or char_length(p_descartar[1]) > 200 or char_length(p_descartar[2]) > 200 then
+    raise exception 'Invalid hint' using errcode = '22023';
   end if;
-  insert into private.juego_intentos (user_id, dia, card_id, correcta, pista)
-  values (p_user, v_dia, p_card, null, true)
-  on conflict (user_id, dia, card_id) do update set pista = true;
+
+  perform pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended(p_user::text || ':juego', 0));
+
+  insert into private.juego_intentos (user_id, dia, card_id, correcta, pista, descartar)
+  values (p_user, v_dia, p_card, null, true, p_descartar)
+  on conflict (user_id, dia, card_id) do update
+    set pista = true,
+        descartar = coalesce(private.juego_intentos.descartar, excluded.descartar)
+  returning descartar into v_guardado;
+
+  return v_guardado;
 end;
 $$;
 
@@ -176,8 +193,8 @@ end;
 $$;
 
 revoke all on function public.juego_registrar_respuesta(uuid, text, text, boolean) from public, anon, authenticated;
-revoke all on function public.juego_marcar_pista(uuid, text) from public, anon, authenticated;
+revoke all on function public.juego_marcar_pista(uuid, text, text[]) from public, anon, authenticated;
 revoke all on function public.juego_reclamar_jefe(uuid, text) from public, anon, authenticated;
 grant execute on function public.juego_registrar_respuesta(uuid, text, text, boolean) to service_role;
-grant execute on function public.juego_marcar_pista(uuid, text) to service_role;
+grant execute on function public.juego_marcar_pista(uuid, text, text[]) to service_role;
 grant execute on function public.juego_reclamar_jefe(uuid, text) to service_role;

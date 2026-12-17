@@ -17,7 +17,8 @@ export async function GET() {
   const conceptos: Record<string, { t: number; m: string; c: string; ok: boolean; k?: string }[]> = {};
   // Vienen de la más reciente a la más vieja; se guardan en orden cronológico.
   for (const r of [...rows].reverse()) {
-    (conceptos[r.concept_id] ??= []).push({ t: Date.parse(r.created_at), m: r.modo, c: r.contexto, ok: r.correcta, ...(r.competencia ? { k: r.competencia } : {}) });
+    // Lo respondido con pista cuenta como práctica (autoeval), nunca como prueba de dominio.
+    (conceptos[r.concept_id] ??= []).push({ t: Date.parse(r.created_at), m: r.con_pista ? "autoeval" : r.modo, c: r.contexto, ok: r.correcta, ...(r.competencia && !r.con_pista ? { k: r.competencia } : {}) });
   }
   return NextResponse.json({ estado: "ok", conceptos }, { headers: NO_STORE });
 }

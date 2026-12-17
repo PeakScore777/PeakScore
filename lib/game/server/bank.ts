@@ -1,8 +1,7 @@
 import "server-only";
 
-import { APLICAR, CONCEPTOS, TEMAS } from "./zona-selva.mjs";
-import { RETOS } from "./retos-saber11.mjs";
 import { SABER11_CONCEPTOS, SABER11_RETOS, SABER11_TEMAS } from "./saber11-extension.mjs";
+import { SABER11_AMPLIACION_CONCEPTOS, SABER11_AMPLIACION_RETOS } from "./saber11-ampliacion.mjs";
 import { competenciaOf, topicOf } from "../curriculum/mapa.mjs";
 
 /**
@@ -13,23 +12,15 @@ import { competenciaOf, topicOf } from "../curriculum/mapa.mjs";
 
 export type ZoneId = "selva";
 
-type Concept = (typeof CONCEPTOS)[number] & { prioridad?: number };
-type Apply = (typeof APLICAR)[number] & { modo?: "aplicar" | "relacionar" | "error"; competencia?: string; porque?: string[]; prioridad?: number };
+type Concept = (typeof SABER11_CONCEPTOS)[number] | (typeof SABER11_AMPLIACION_CONCEPTOS)[number];
+type Apply = (typeof SABER11_RETOS)[number] | (typeof SABER11_AMPLIACION_RETOS)[number];
 
-// Estos acertijos servían como calentamiento, pero no representan el nivel ni
-// las competencias del examen. Se conservan sus IDs en el código histórico;
-// simplemente dejan de formar parte del banco activo para no romper progreso.
-const RETIRAR_ACERTIJOS = new Set([
-  "acert-caracol", "acert-velas", "acert-bate", "acert-maquinas",
-  "acert-nenufar", "acert-cumple", "acert-hermanos", "acert-reloj",
-  "acert-mentiroso", "acert-pesas",
-]);
-const CONCEPTOS_ACTIVOS = [
-  ...SABER11_CONCEPTOS,
-  ...CONCEPTOS.filter((c) => !RETIRAR_ACERTIJOS.has(c.id)),
-];
-const RETOS_ACTIVOS = [...APLICAR, ...RETOS, ...SABER11_RETOS];
-const TEMAS_ACTIVOS = { ...TEMAS, ...SABER11_TEMAS };
+// El contenido activo del mundo abierto es exclusivamente de nivel Saber 11.
+// Los bancos de calentamiento antiguos se conservan como archivos históricos,
+// pero no se mezclan en combates, flashcards ni diagnóstico.
+const CONCEPTOS_ACTIVOS = [...SABER11_CONCEPTOS, ...SABER11_AMPLIACION_CONCEPTOS];
+const RETOS_ACTIVOS = [...SABER11_RETOS, ...SABER11_AMPLIACION_RETOS];
+const TEMAS_ACTIVOS = { ...SABER11_TEMAS };
 
 const ZONES: Record<ZoneId, { nombre: string; temas: Record<string, string>; conceptos: Concept[]; aplicar: Apply[] }> = {
   selva: { nombre: "La Selva", temas: TEMAS_ACTIVOS, conceptos: CONCEPTOS_ACTIVOS, aplicar: RETOS_ACTIVOS },

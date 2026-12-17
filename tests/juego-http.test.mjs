@@ -42,12 +42,14 @@ async function waitFor(fn, ms) {
 before(async () => {
   if (!URL_BASE) throw new Error("Falta JUEGO_TEST_DATABASE_URL: las pruebas HTTP del juego necesitan un Postgres desechable. No se saltan en silencio.");
   admin = new pg.Client({ connectionString: URL_BASE });
+  admin.on("error", () => {});
   await admin.connect();
   dbName = `juego_http_${randomUUID().replace(/-/g, "").slice(0, 12)}`;
   await admin.query(`create database ${dbName}`);
   const u = new URL(URL_BASE);
   u.pathname = `/${dbName}`;
   db = new pg.Client({ connectionString: u.toString() });
+  db.on("error", () => {});
   await db.connect();
   await db.query(STUBS);
   for (const f of MIGRACIONES) await db.query(readFileSync(MIG + f, "utf8"));

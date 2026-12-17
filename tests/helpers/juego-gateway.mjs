@@ -54,6 +54,8 @@ export function sessionCookie(gatewayUrl, sub) {
 
 export async function startGateway(dbUrl) {
   const pool = new pg.Pool({ connectionString: dbUrl, max: 20 });
+  // Al borrar la base de prueba, Postgres corta las conexiones libres: no es un fallo.
+  pool.on("error", () => {});
   const state = { caida: false, llamadas: [] };
   const procs = new Map();
 
@@ -171,6 +173,7 @@ export async function startGateway(dbUrl) {
     url: `http://127.0.0.1:${port}`,
     state,
     async close() {
+      server.closeAllConnections();
       await new Promise((r) => server.close(r));
       await pool.end();
     },

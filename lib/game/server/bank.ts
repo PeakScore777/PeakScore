@@ -139,5 +139,12 @@ export function hintFor(zone: ZoneId, id: string, shown: string[]): string[] | n
     return r && r.valid && !r.correct;
   });
   if (wrong.length < 2) return null;
-  return shuffle(wrong).slice(0, 2);
+  // Siempre las mismas dos para esa carta: pedir la pista varias veces no
+  // revela la tercera opción incorrecta (y con ella la respuesta).
+  const rank = (o: string) => {
+    let h = 2166136261;
+    for (const ch of `${id}:${o}`) h = Math.imul(h ^ ch.charCodeAt(0), 16777619) >>> 0;
+    return h;
+  };
+  return [...wrong].sort((a, b) => rank(a) - rank(b)).slice(0, 2);
 }

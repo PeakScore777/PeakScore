@@ -91,7 +91,6 @@ const RUN_SPEED = 182;
 const NPC_SPEED = 46;
 const ENEMY_WANDER = 34;
 const ENEMY_CHASE = 84;
-const AGGRO = 150;
 const GIVE_UP = 300;
 const TOUCH = 24;
 const MINUTES_PER_SECOND = 1;

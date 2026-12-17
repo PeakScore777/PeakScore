@@ -41,16 +41,26 @@ export async function currentUserId(): Promise<string | null> {
 
 export type HitReward = { monedas: number; saldo: number } | null;
 
-/** Registra un acierto ya revisado y devuelve las PeakCoins que ganó (o null). */
-export async function rewardHit(userId: string | null, cardId: string, tipo: QuestionTipo): Promise<HitReward> {
+/**
+ * Registra una respuesta ya revisada (correcta o no) y devuelve las PeakCoins
+ * que ganó. Solo el primer intento del día en cada carta puede pagar.
+ */
+export async function rewardAnswer(userId: string | null, cardId: string, tipo: QuestionTipo, correcta: boolean): Promise<HitReward> {
   if (!userId || !hasServiceRole) return null;
-  const { data, error } = await supabaseAdmin.rpc("juego_registrar_acierto", { p_user: userId, p_card: cardId, p_tipo: tipo });
+  const { data, error } = await supabaseAdmin.rpc("juego_registrar_respuesta", { p_user: userId, p_card: cardId, p_tipo: tipo, p_correcta: correcta });
   if (error) {
     if (!isNotMigrated(error.code)) console.error("[Juego] Hit reward failed.", { code: error.code });
     return null;
   }
   const row = (Array.isArray(data) ? data[0] : data) as { monedas?: number; saldo?: number } | null;
   return row ? { monedas: Number(row.monedas ?? 0), saldo: Number(row.saldo ?? 0) } : null;
+}
+
+/** Marca que se usó la pista en esa carta: ese día ya no paga. */
+export async function markHint(userId: string | null, cardId: string) {
+  if (!userId || !hasServiceRole) return;
+  const { error } = await supabaseAdmin.rpc("juego_marcar_pista", { p_user: userId, p_card: cardId });
+  if (error && !isNotMigrated(error.code)) console.error("[Juego] Hint mark failed.", { code: error.code });
 }
 
 /** La oferta del botín tiene que existir en el Mercado antes de entregarla. */

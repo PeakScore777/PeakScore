@@ -1,7 +1,7 @@
 import { NextResponse, after } from "next/server";
 import { isSameOriginMutation, readBodyWithinLimit } from "@/lib/security/request-guards";
 import { CARD_ID, checkAnswer, isZone } from "@/lib/game/server/bank";
-import { currentUserId, rewardHit } from "@/lib/game/server/rewards";
+import { currentUserId, rewardAnswer } from "@/lib/game/server/rewards";
 import { isContexto, saveEvidence } from "@/lib/game/server/evidencias";
 
 export const runtime = "nodejs";
@@ -44,12 +44,13 @@ export async function POST(request: Request) {
     });
   }
 
-  // Solo un acierto revisado aquí paga PeakCoins (una vez por carta y día, con tope).
-  // Se paga después de responder: el estudiante ve el resultado al instante.
-  if (result.correct) {
+  // Toda respuesta revisada se registra; solo el primer intento correcto del día
+  // en esa carta paga PeakCoins (con tope diario). Se paga después de responder.
+  {
     const cardId = body.id;
     const tipo = result.tipo;
-    after(async () => { await rewardHit(await currentUserId(), cardId, tipo); });
+    const correcta = result.correct;
+    after(async () => { await rewardAnswer(await currentUserId(), cardId, tipo, correcta); });
   }
   const recompensa = null;
 

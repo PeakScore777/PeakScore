@@ -1,5 +1,6 @@
-import { NextResponse } from "next/server";
+import { NextResponse, after } from "next/server";
 import { isSameOriginMutation, readBodyWithinLimit } from "@/lib/security/request-guards";
+import { currentUserId, markHint } from "@/lib/game/server/rewards";
 import { CARD_ID, hintFor, isZone } from "@/lib/game/server/bank";
 
 export const runtime = "nodejs";
@@ -31,5 +32,7 @@ export async function POST(request: Request) {
   }
   const descartar = hintFor(body.zona, body.id, opciones as string[]);
   if (!descartar) return fail("Esa carta no existe.", 404);
+  const cardId = body.id;
+  after(async () => { await markHint(await currentUserId(), cardId); });
   return NextResponse.json({ descartar }, { headers: NO_STORE });
 }

@@ -74,3 +74,24 @@ Pruebas: `tests/juego-rpg.test.mjs` (20 casos: forja, equipo, guardado viejo, me
 3. Rutinas horarias para Vulkan, Gaspar, Doña Pacha y los guardias.
 4. Jefes con fases que cambien de comportamiento al perder vida.
 5. Presencia multijugador con Supabase Realtime en la aldea.
+
+## Blindaje (revisión de seguridad del 16 de diciembre)
+
+Huecos encontrados en el juego y cerrados:
+- **Pista que revelaba la respuesta**: la pluma elegía al azar dos opciones incorrectas, así que pedirla varias veces mostraba las tres incorrectas. Ahora siempre descarta las mismas dos para cada carta (verificado: seis pistas seguidas dan solo dos opciones distintas).
+- **Farmeo de PeakCoins**: `/api/juego/responder` devuelve la respuesta correcta al fallar, y antes se pagaba el primer acierto. Bastaba con fallar a propósito y luego acertar. Ahora solo paga el **primer intento del día** en cada carta, nunca si se usó la pluma en ella, con tope de 60 PeakCoins por día y 800 cartas por día.
+- **Evidencias sin límite**: un bot podía llenar `juego_evidencias`. Ahora hay un tope de 1.500 por día.
+
+Comprobado en Postgres en memoria (`tests/juego-sql.test.mjs`, necesita PGlite):
+- Las funciones de recompensa solo las ejecuta `service_role`.
+- `authenticated` no puede insertar evidencias ni leer `private.*`.
+- Cada estudiante solo ve sus propias evidencias.
+- El jefe paga una sola vez.
+
+Revisión de RLS del proyecto:
+- `profiles` solo tiene política de lectura de la propia fila y un trigger que impide cambiar privilegios. Nadie puede subirse monedas ni rol desde el navegador.
+- Las 48 tablas con "RLS sin políticas" son de servidor y deniegan todo: es lo esperado.
+- Las 65 funciones `SECURITY DEFINER` ejecutables por usuarios son de otros módulos (comunidad, creadores, simulacros). Las revisadas validan `auth.uid()` y sus parámetros. No se tocaron, por la regla de no modificar políticas ajenas.
+- Pendiente en el panel de Supabase (no es código): activar la **protección contra contraseñas filtradas** en Auth.
+
+Lo que sigue siendo local y no da valor real: la partida del mundo (nivel, oro del juego, materiales, equipo). Editarla no da PeakCoins ni accesorios, porque esos se validan en el servidor.

@@ -32,7 +32,24 @@ revoke all on table private.juego_aciertos, private.juego_jefes from public, ano
 grant all on table private.juego_aciertos, private.juego_jefes to service_role;
 
 -- Tope diario y pago por acierto.
-create or replace function public.juego_registrar_acierto(p_user uuid, p_card text, p_tipo text)
+-- Cada carta se puede responder muchas veces, pero solo el PRIMER intento del
+-- día cuenta para PeakCoins. Así no sirve responder mal para ver la respuesta
+-- y luego responder bien, ni probar las cuatro opciones. Si se usó la pluma
+-- (pista) en esa carta, tampoco paga.
+create table if not exists private.juego_intentos (
+  user_id uuid not null references public.profiles(id) on delete cascade,
+  dia date not null,
+  card_id text not null check (card_id ~ '^[a-z0-9-]{2,40}$'),
+  correcta boolean,
+  pista boolean not null default false,
+  created_at timestamptz not null default now(),
+  primary key (user_id, dia, card_id)
+);
+alter table private.juego_intentos enable row level security;
+revoke all on table private.juego_intentos from public, anon, authenticated;
+grant all on table private.juego_intentos to service_role;
+
+create or replace function public.juego_registrar_respuesta(p_user uuid, p_card text, p_tipo text, p_correcta boolean)
 returns table(monedas integer, saldo integer)
 language plpgsql
 security definer
@@ -41,28 +58,41 @@ as $$
 declare
   v_dia date := (pg_catalog.now() at time zone 'America/Bogota')::date;
   v_hoy integer;
-  v_pago integer;
+  v_intentos integer;
+  v_pago integer := 0;
   v_saldo integer;
+  v_primero boolean;
 begin
-  if p_tipo not in ('reconocer', 'definir', 'aplicar') or p_card !~ '^[a-z0-9-]{2,40}$' then
+  if p_tipo not in ('reconocer', 'definir', 'aplicar') or p_card !~ '^[a-z0-9-]{2,40}$' or p_correcta is null then
     raise exception 'Invalid card' using errcode = '22023';
   end if;
 
-  -- Un acierto a la vez por usuario: el tope diario no se puede saltar en paralelo.
+  -- Una respuesta a la vez por usuario: los topes no se saltan en paralelo.
   perform pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended(p_user::text || ':juego', 0));
 
-  select coalesce(sum(a.monedas), 0) into v_hoy
-  from private.juego_aciertos a
-  where a.user_id = p_user and a.dia = v_dia;
+  -- Tope anti-bot: más de 800 cartas distintas en un día no paga nada.
+  select count(*) into v_intentos from private.juego_intentos i where i.user_id = p_user and i.dia = v_dia;
 
-  v_pago := least(case when p_tipo = 'aplicar' then 5 else 2 end, greatest(0, 60 - v_hoy));
-
-  insert into private.juego_aciertos (user_id, dia, card_id, tipo, monedas)
-  values (p_user, v_dia, p_card, p_tipo, v_pago)
+  insert into private.juego_intentos (user_id, dia, card_id, correcta)
+  values (p_user, v_dia, p_card, p_correcta)
   on conflict (user_id, dia, card_id) do nothing;
+  v_primero := found;
 
-  if not found then
-    v_pago := 0;
+  if not v_primero then
+    -- Ya había intento (o solo se pidió pista): se registra el resultado si faltaba, sin pagar.
+    update private.juego_intentos i set correcta = p_correcta
+    where i.user_id = p_user and i.dia = v_dia and i.card_id = p_card and i.correcta is null;
+  end if;
+
+  if v_primero and p_correcta and v_intentos < 800 then
+    select coalesce(sum(a.monedas), 0) into v_hoy
+    from private.juego_aciertos a
+    where a.user_id = p_user and a.dia = v_dia;
+    v_pago := least(case when p_tipo = 'aplicar' then 5 else 2 end, greatest(0, 60 - v_hoy));
+    insert into private.juego_aciertos (user_id, dia, card_id, tipo, monedas)
+    values (p_user, v_dia, p_card, p_tipo, v_pago)
+    on conflict (user_id, dia, card_id) do nothing;
+    if not found then v_pago := 0; end if;
   end if;
 
   if v_pago > 0 then
@@ -76,7 +106,25 @@ begin
 end;
 $$;
 
--- Botín de jefe: accesorio + 50 PeakCoins, una vez en la vida, con aciertos de ese día.
+-- La pluma (pista) deja marcada la carta: ese día ya no paga.
+create or replace function public.juego_marcar_pista(p_user uuid, p_card text)
+returns void
+language plpgsql
+security definer
+set search_path to ''
+as $$
+declare
+  v_dia date := (pg_catalog.now() at time zone 'America/Bogota')::date;
+begin
+  if p_card !~ '^[a-z0-9-]{2,40}$' then
+    raise exception 'Invalid card' using errcode = '22023';
+  end if;
+  insert into private.juego_intentos (user_id, dia, card_id, correcta, pista)
+  values (p_user, v_dia, p_card, null, true)
+  on conflict (user_id, dia, card_id) do update set pista = true;
+end;
+$$;
+
 create or replace function public.juego_reclamar_jefe(p_user uuid, p_jefe text)
 returns table(otorgado boolean, offer_id text, monedas integer, saldo integer, faltan integer)
 language plpgsql
@@ -127,7 +175,9 @@ begin
 end;
 $$;
 
-revoke all on function public.juego_registrar_acierto(uuid, text, text) from public, anon, authenticated;
+revoke all on function public.juego_registrar_respuesta(uuid, text, text, boolean) from public, anon, authenticated;
+revoke all on function public.juego_marcar_pista(uuid, text) from public, anon, authenticated;
 revoke all on function public.juego_reclamar_jefe(uuid, text) from public, anon, authenticated;
-grant execute on function public.juego_registrar_acierto(uuid, text, text) to service_role;
+grant execute on function public.juego_registrar_respuesta(uuid, text, text, boolean) to service_role;
+grant execute on function public.juego_marcar_pista(uuid, text) to service_role;
 grant execute on function public.juego_reclamar_jefe(uuid, text) to service_role;

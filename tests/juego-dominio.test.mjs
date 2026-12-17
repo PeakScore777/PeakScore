@@ -7,11 +7,12 @@ import { topicOf, competenciaOf } from "../lib/game/curriculum/mapa.mjs";
 import { CONCEPTOS, APLICAR as BASE } from "../lib/game/server/zona-selva.mjs";
 import { RETOS } from "../lib/game/server/retos-saber11.mjs";
 import { SABER11_CONCEPTOS, SABER11_RETOS, SABER11_TEMAS } from "../lib/game/server/saber11-extension.mjs";
+import { SABER11_AMPLIACION_CONCEPTOS, SABER11_AMPLIACION_RETOS } from "../lib/game/server/saber11-ampliacion.mjs";
 import { planRun, newProgress } from "../lib/game/logic.mjs";
 const APLICAR = [...BASE, ...RETOS];
-const CONCEPTOS_TOTAL = [...CONCEPTOS, ...SABER11_CONCEPTOS];
-const RETOS_TOTAL = [...APLICAR, ...SABER11_RETOS];
-const RETOS_CON_RAZON = [...RETOS, ...SABER11_RETOS];
+const CONCEPTOS_TOTAL = [...CONCEPTOS, ...SABER11_CONCEPTOS, ...SABER11_AMPLIACION_CONCEPTOS];
+const RETOS_TOTAL = [...APLICAR, ...SABER11_RETOS, ...SABER11_AMPLIACION_RETOS];
+const RETOS_CON_RAZON = [...RETOS, ...SABER11_RETOS, ...SABER11_AMPLIACION_RETOS];
 
 const H = 3_600_000;
 const D = 24 * H;
@@ -136,6 +137,25 @@ test("la ampliación contiene preguntas y flashcards de nivel Saber 11", () => {
     assert.equal(new Set([c.correcta, ...c.distractores]).size, 4, c.id);
     assert.ok(c.reverso.length > 80, c.id);
     assert.ok(c.explicacion.length > 20, c.id);
+  }
+});
+
+test("la ampliación nueva tiene tarjetas explicativas y retos contextualizados de Saber 11", () => {
+  assert.ok(SABER11_AMPLIACION_CONCEPTOS.length >= 35);
+  assert.ok(SABER11_AMPLIACION_RETOS.length >= 15);
+  for (const c of SABER11_AMPLIACION_CONCEPTOS) {
+    assert.equal(c.prioridad, 2, c.id);
+    assert.ok(c.reverso.length > 100, c.id);
+    assert.ok(c.pregunta.length > 65, c.id);
+    assert.equal(c.distractores.length, 3, c.id);
+    assert.equal(new Set([c.correcta, ...c.distractores]).size, 4, c.id);
+    const topic = topicOf(c.id, c.tema);
+    assert.ok(topic && allTopics().some((t) => t.id === topic), c.id + " → " + topic);
+  }
+  for (const r of SABER11_AMPLIACION_RETOS) {
+    assert.equal(new Set([r.correcta, ...r.distractores]).size, 4, r.id);
+    assert.equal(r.porque.length, 3, r.id);
+    assert.ok(r.conceptos.every((id) => CONCEPTOS_TOTAL.some((c) => c.id === id)), r.id);
   }
 });
 

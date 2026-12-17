@@ -2,7 +2,7 @@ import "server-only";
 
 import { SABER11_CONCEPTOS, SABER11_RETOS, SABER11_TEMAS } from "./saber11-extension.mjs";
 import { SABER11_AMPLIACION_CONCEPTOS, SABER11_AMPLIACION_RETOS } from "./saber11-ampliacion.mjs";
-import { SABER11_PROFUNDIDAD_CONCEPTOS, SABER11_PROFUNDIDAD_RETOS } from "./saber11-profundidad.mjs";
+import { SABER11_PROFUNDIDAD_CONCEPTOS, SABER11_PROFUNDIDAD_RETOS, SABER11_PROFUNDIDAD_TEMAS } from "./saber11-profundidad.mjs";
 import { competenciaOf, topicOf } from "../curriculum/mapa.mjs";
 
 /**
@@ -21,7 +21,7 @@ type Apply = (typeof SABER11_RETOS)[number] | (typeof SABER11_AMPLIACION_RETOS)[
 // pero no se mezclan en combates, flashcards ni diagnóstico.
 const CONCEPTOS_ACTIVOS = [...SABER11_CONCEPTOS, ...SABER11_AMPLIACION_CONCEPTOS, ...SABER11_PROFUNDIDAD_CONCEPTOS];
 const RETOS_ACTIVOS = [...SABER11_RETOS, ...SABER11_AMPLIACION_RETOS, ...SABER11_PROFUNDIDAD_RETOS];
-const TEMAS_ACTIVOS = { ...SABER11_TEMAS };
+const TEMAS_ACTIVOS = { ...SABER11_TEMAS, ...SABER11_PROFUNDIDAD_TEMAS };
 
 const ZONES: Record<ZoneId, { nombre: string; temas: Record<string, string>; conceptos: Concept[]; aplicar: Apply[] }> = {
   selva: { nombre: "La Selva", temas: TEMAS_ACTIVOS, conceptos: CONCEPTOS_ACTIVOS, aplicar: RETOS_ACTIVOS },

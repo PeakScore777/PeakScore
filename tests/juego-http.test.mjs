@@ -110,12 +110,12 @@ const aging = (comb, s = 10) => db.query(`update private.juego_combates set crea
 
 async function startCombat(user, extra = {}) {
   await post("/api/juego/partida", { oroLocal: 0, xpLocal: 0 }, user);
-  const r = await post("/api/juego/combate", { accion: "iniciar", especie: "lobo", tipo: "normal", nivel: 3, zona: "selva", reconocer: ["celula", "membrana", "nucleo", "procariota"], definir: ["mitocondria"], aplicar: [], ...extra }, user);
+  const r = await post("/api/juego/combate", { accion: "iniciar", especie: "lobo", tipo: "normal", nivel: 3, zona: "selva", reconocer: ["s11x-bio-organelos", "s11x-bio-nicho", "s11-bio-transcripcion", "s11x-bio-respiracion"], definir: ["s11x-bio-homeostasis"], aplicar: [], ...extra }, user);
   return r;
 }
 
 test("sin sesión: el juego responde, pero no hay partida, combate ni recompensa", async () => {
-  const cartas = await post("/api/juego/cartas", { zona: "selva", reconocer: ["celula"] }, null);
+  const cartas = await post("/api/juego/cartas", { zona: "selva", reconocer: ["s11x-bio-organelos"] }, null);
   assert.equal(cartas.status, 200);
   const card = cartas.data.questions[0];
   const rs = await Promise.all(card.opciones.map((o) => post("/api/juego/responder", { zona: "selva", id: card.id, opcion: o, contexto: "combate" }, null)));
@@ -174,7 +174,7 @@ test("combate HTTP: solo preguntas asignadas suman; ajenas, cambiadas o inventad
   const ids = asig.map((a) => a.card_id);
   // Caso 3/4: una pregunta válida del banco que no fue asignada, con una
   // opción legítima de esa carta: llega hasta la base, que la rechaza.
-  const otra = ["ribosoma", "cloroplasto", "pared", "atp", "gen", "adn"].find((x) => !ids.includes(x));
+  const otra = ["s11x-mate-notacion", "s11x-qui-nomenclatura", "s11x-fis-termodinamica", "s11x-bio-inmunidad", "s11x-lc-literario", "s11x-sc-colonia"].find((x) => !ids.includes(x));
   const otraCarta = (await post("/api/juego/cartas", { zona: "selva", reconocer: [otra] }, u)).data.questions[0];
   const r3s = await Promise.all(otraCarta.opciones.map((o) => post("/api/juego/responder", { zona: "selva", id: otra, opcion: o, combate: s.data.id, contexto: "combate" }, u)));
   assert.ok(r3s.every((r) => r.status === 409), `no asignada → 409 (${r3s.map((r) => r.status)})`);
@@ -182,7 +182,7 @@ test("combate HTTP: solo preguntas asignadas suman; ajenas, cambiadas o inventad
   const r5 = await post("/api/juego/responder", { zona: "selva", id: "pregunta-falsa", opcion: "x", combate: s.data.id, contexto: "combate" }, u);
   assert.ok([400, 404].includes(r5.status));
   // Caso 6: pregunta de otro combate.
-  const s2 = await startCombat(u, { reconocer: ["ribosoma", "cloroplasto"] });
+  const s2 = await startCombat(u, { reconocer: ["s11x-mate-notacion", "s11x-qui-nomenclatura"] });
   const ajena = (await asignada(s2.data.id)).find((a) => !ids.includes(a.card_id));
   const r6 = await post("/api/juego/responder", { zona: "selva", id: ajena.card_id, opcion: ajena.correcta, combate: s.data.id, contexto: "combate" }, u);
   assert.equal(r6.status, 409);
@@ -246,7 +246,7 @@ test("combate HTTP: otra cuenta no suma ni cobra; cerrado no recibe; sin acierto
 test("combate HTTP: especie, tipo y nivel los acota el servidor (caso 13)", async () => {
   const u = await newUser();
   await post("/api/juego/partida", {}, u);
-  const base = { accion: "iniciar", zona: "selva", reconocer: ["celula", "membrana"] };
+  const base = { accion: "iniciar", zona: "selva", reconocer: ["s11x-bio-organelos", "s11x-bio-nicho"] };
   assert.equal((await post("/api/juego/combate", { ...base, especie: "lobo", tipo: "jefe", nivel: 3 }, u)).status, 400, "un lobo no es jefe");
   assert.equal((await post("/api/juego/combate", { ...base, especie: "calavera", tipo: "elite", nivel: 3 }, u)).status, 400, "élite solo con especies de élite");
   assert.equal((await post("/api/juego/combate", { ...base, especie: "dragon-inventado", tipo: "normal", nivel: 3 }, u)).status, 400);
@@ -260,7 +260,7 @@ test("combate HTTP: especie, tipo y nivel los acota el servidor (caso 13)", asyn
 
 test("pluma HTTP: opciones asignadas en reconocer, definir y aplicar; idempotente; sin pago después", async () => {
   const u = await newUser();
-  const cartas = await post("/api/juego/cartas", { zona: "selva", reconocer: ["celula"], definir: ["mitocondria"], aplicar: ["ap-oscuridad"] }, u);
+  const cartas = await post("/api/juego/cartas", { zona: "selva", reconocer: ["s11x-bio-organelos"], definir: ["s11x-bio-homeostasis"], aplicar: ["s11x-r-bio-inmunidad"] }, u);
   assert.equal(cartas.status, 200);
   const all = [...cartas.data.questions, ...cartas.data.applies];
   assert.deepEqual(all.map((c) => c.tipo).sort(), ["aplicar", "definir", "reconocer"]);
@@ -270,7 +270,7 @@ test("pluma HTTP: opciones asignadas en reconocer, definir y aplicar; idempotent
     const p2 = await post("/api/juego/pista", { zona: "selva", id: card.id, opciones: [...card.opciones].reverse() }, u);
     assert.deepEqual(p2.data.descartar, p1.data.descartar, `${card.tipo}: misma pista`);
     // Cambiar una opción por otra existente (otro concepto) se rechaza.
-    const otraCarta = await post("/api/juego/cartas", { zona: "selva", reconocer: [], definir: ["ribosoma"], aplicar: [] }, u);
+    const otraCarta = await post("/api/juego/cartas", { zona: "selva", reconocer: [], definir: ["s11x-mate-logaritmo"], aplicar: [] }, u);
     const ajena = otraCarta.data.questions[0].opciones.find((o) => !card.opciones.includes(o));
     const cambiada = [...card.opciones.slice(0, 3), ajena];
     assert.equal((await post("/api/juego/pista", { zona: "selva", id: card.id, opciones: cambiada }, u)).status, 400, `${card.tipo}: opción cambiada`);
@@ -287,8 +287,8 @@ test("pluma HTTP: opciones asignadas en reconocer, definir y aplicar; idempotent
 test("evidencias HTTP: el mismo intento reenviado no duplica; sin sesión no guarda", async () => {
   const u = await newUser();
   const intento = randomUUID();
-  const body = { zona: "selva", id: "membrana", opcion: "Membrana celular", contexto: "repaso", intento };
-  const cartas = await post("/api/juego/cartas", { zona: "selva", reconocer: ["membrana"] }, u);
+  const body = { zona: "selva", id: "s11x-bio-nicho", opcion: "Hábitat, nicho y competencia", contexto: "repaso", intento };
+  const cartas = await post("/api/juego/cartas", { zona: "selva", reconocer: ["s11x-bio-nicho"] }, u);
   body.opcion = cartas.data.questions[0].opciones[0];
   await post("/api/juego/responder", body, u);
   const n1 = await evidencias(u.id);
@@ -334,10 +334,10 @@ test("base caída: las rutas fallan cerrado y no cambian nada", async () => {
   const antes = await coins(u.id);
   gw.state.caida = true;
   try {
-    const r = await post("/api/juego/responder", { zona: "selva", id: "celula", opcion: "x", contexto: "combate" }, u);
+    const r = await post("/api/juego/responder", { zona: "selva", id: "s11x-bio-organelos", opcion: "x", contexto: "combate" }, u);
     assert.equal(r.status, 503);
     assert.equal((await post("/api/juego/oro", { motivo: "cofre:cofre-rio" }, u)).status, 503);
-    assert.equal((await post("/api/juego/pista", { zona: "selva", id: "celula", opciones: ["a", "b", "c", "d"] }, u)).status, 503);
+    assert.equal((await post("/api/juego/pista", { zona: "selva", id: "s11x-bio-organelos", opciones: ["a", "b", "c", "d"] }, u)).status, 503);
   } finally {
     gw.state.caida = false;
   }

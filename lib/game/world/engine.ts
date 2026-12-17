@@ -647,7 +647,9 @@ export class World {
   private updateDuel(a: Actor, dt: number): boolean {
     if (!a.fighter || a.hidden) return false;
     if (!a.duel) {
-      if (a.action || (a.duelRest ?? 0) > this.time || this.time < (a.nextNpcSense ?? 0)) return false;
+      // No interrumpir el frame de ataque/impacto o la animación de recuperación.
+      if (a.action) return true;
+      if ((a.duelRest ?? 0) > this.time || this.time < (a.nextNpcSense ?? 0)) return false;
       a.nextNpcSense = this.time + 150 + Math.random() * 100;
       const preferredId = (a.alertUntil ?? 0) > this.time ? a.alertEnemy : null;
       const senses = sensesOf("guardia");

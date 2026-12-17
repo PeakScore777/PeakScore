@@ -127,7 +127,7 @@ test("cada reto tiene opciones únicas, conceptos reales y la explicación de ca
 
 
 test("la ampliación contiene preguntas y flashcards de nivel Saber 11", () => {
-  assert.ok(SABER11_CONCEPTOS.length >= 50);
+  assert.ok(SABER11_CONCEPTOS.length >= 59);
   assert.ok(SABER11_RETOS.length >= 20);
   for (const c of SABER11_CONCEPTOS) {
     assert.equal(c.prioridad, 2, c.id);

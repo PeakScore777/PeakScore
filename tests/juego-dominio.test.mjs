@@ -139,6 +139,11 @@ test("la ampliación contiene preguntas y flashcards de nivel Saber 11", () => {
   }
 });
 
+test("la etiqueta heredada de acertijos no clasifica contenido arbitrario como lógica", () => {
+  assert.equal(topicOf("acert-contrarreciproco", "acertijos"), "lectura.razonamiento.logica");
+  assert.equal(topicOf("maquinas-y-plumas", "acertijos"), null);
+});
+
 test("las tarjetas nuevas se clasifican en temas curriculares existentes", () => {
   const ids = new Set(allTopics().map((t) => t.id));
   for (const c of SABER11_CONCEPTOS) {

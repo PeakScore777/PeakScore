@@ -20,13 +20,16 @@ export function isContexto(value: unknown): value is Contexto {
  */
 export async function saveEvidence(
   userId: string | null,
-  e: { cardId: string; conceptos: string[]; modo: Modo; contexto: Contexto; competencia: string | null; correcta: boolean },
-) {
-  if (!userId || !hasServiceRole || e.conceptos.length === 0) return;
+  e: { cardId: string; conceptos: string[]; modo: Modo; contexto: Contexto; competencia: string | null; correcta: boolean; intento: string | null },
+): Promise<"ok" | "omitido" | "error"> {
+  if (!userId || !hasServiceRole || e.conceptos.length === 0) return "omitido";
   const { error } = await supabaseAdmin.rpc("juego_registrar_evidencias", {
-    p_user: userId, p_card: e.cardId, p_conceptos: e.conceptos.slice(0, 5), p_modo: e.modo, p_contexto: e.contexto, p_competencia: e.competencia, p_correcta: e.correcta,
+    p_user: userId, p_card: e.cardId, p_conceptos: e.conceptos.slice(0, 5), p_modo: e.modo, p_contexto: e.contexto, p_competencia: e.competencia, p_correcta: e.correcta, p_intento: e.intento,
   });
-  if (error && !isNotMigrated(error.code)) console.error("[Juego] Evidence insert failed.", { code: error.code });
+  if (!error) return "ok";
+  if (isNotMigrated(error.code)) return "omitido";
+  console.error("[Juego] Evidence insert failed.", { code: error.code });
+  return "error";
 }
 
 /**

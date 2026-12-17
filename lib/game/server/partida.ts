@@ -24,7 +24,13 @@ export async function rpc<T>(fn: string, args: Record<string, unknown>): Promise
   return { ok: true, data: data as T };
 }
 
-/** Suma un acierto revisado al combate abierto (si es de este usuario). */
-export async function combatHit(userId: string, combate: string, cardId: string) {
-  await rpc<number>("juego_combate_acierto", { p_user: userId, p_combate: combate, p_card: cardId });
+export type CombatAnswer = { estado: "acierto" | "fallo" | "repetido" | "agotado" | "rechazado"; aciertos?: number; motivo?: string };
+
+/**
+ * Respuesta dentro de un combate: la base revisa (contra la respuesta que
+ * guardó al asignar la pregunta) y suma el acierto en la misma transacción.
+ * option null = tiempo agotado: nunca suma.
+ */
+export async function combatAnswer(userId: string, combate: string, cardId: string, option: string | null) {
+  return rpc<CombatAnswer>("juego_combate_responder", { p_user: userId, p_combate: combate, p_card: cardId, p_opcion: option });
 }

@@ -74,7 +74,7 @@ type WaitKind = "dialogo" | "eleccion" | "flashcards" | "pick" | "continue" | "r
 type QuestionUi = Extract<Ui, { k: "pregunta" }>;
 
 type Foe = { id: EnemyId; nombre: string; nivel: number; hp: number; atk: number; niebla: string; escala: number; kind: "normal" | "elite" | "jefe"; frase: string };
-type Deck = { draw: () => QuestionCard | null; retry: (card: QuestionCard) => void; applies: QuestionCard[] };
+type Deck = { draw: () => QuestionCard | null; retry: (card: QuestionCard) => void; applies: QuestionCard[]; combateId?: string | null };
 
 class Cancelled extends Error {}
 
@@ -816,18 +816,30 @@ export default function JuegoApp() {
 
   // ------------------------------------------------------------ Cartas
 
-  async function loadDeck(flow: number, size: number, aplicar: number, tema?: string): Promise<Deck> {
+  async function loadDeck(flow: number, size: number, aplicar: number, tema?: string, combat?: { especie: string; tipo: Foe["kind"]; nivel: number }): Promise<Deck> {
     const full = indexRef.current!;
     // Con tema, solo cartas de esa materia (la bruja pregunta inglés).
     const index = tema ? { ...full, conceptos: full.conceptos.filter((c) => c.tema === tema), aplicar: [] } : full;
     const plan = planBatch(index, progressRef.current, Date.now(), rng((Date.now() ^ (Math.random() * 1e9)) >>> 0), { size, nuevos: 4, aplicar, refuerzo: needsReinforcement(masteryRef.current) });
     for (let attempt = 0; ; attempt++) {
       try {
-        const data = await postJson<{ questions: QuestionCard[]; applies: QuestionCard[] }>("/api/juego/cartas", { zona: ZONE, reconocer: plan.reconocer, definir: plan.definir, aplicar: plan.aplicar });
+        let data: { questions: QuestionCard[]; applies: QuestionCard[]; id?: string } | null = null;
+        let combateId: string | null = null;
+        if (combat && cloudRef.current) {
+          // En la nube, el servidor crea el combate y le asigna las preguntas.
+          const r = await cloudPost<{ id?: string; questions?: QuestionCard[]; applies?: QuestionCard[] }>("/api/juego/combate", { accion: "iniciar", ...combat, zona: ZONE, reconocer: plan.reconocer, definir: plan.definir, aplicar: plan.aplicar });
+          guard(flow);
+          if (r.ok && r.data.id && r.data.questions) {
+            data = { questions: r.data.questions, applies: r.data.applies ?? [] };
+            combateId = r.data.id;
+          } else if (r.data.error) toast(`${r.data.error} Este combate no dará botín.`, "info");
+        }
+        data ??= await postJson<{ questions: QuestionCard[]; applies: QuestionCard[] }>("/api/juego/cartas", { zona: ZONE, reconocer: plan.reconocer, definir: plan.definir, aplicar: plan.aplicar });
         guard(flow);
         const byId = new Map(data.questions.map((q) => [q.id, q]));
         const queue = createQueue(shuffle(data.questions.map((q) => q.id), Math.random));
         return {
+          combateId,
           draw: () => (queue.all.length ? byId.get(nextCard(queue)) ?? null : null),
           retry: (card) => { if (card.tipo !== "aplicar") requeue(queue, card.id); },
           applies: [...data.applies],
@@ -952,10 +964,12 @@ export default function JuegoApp() {
   }
 
   async function check(flow: number, card: QuestionCard, option: string | null, view: QuestionUi, contexto: "combate" | "elite" | "jefe" | "npc" | "diagnostico" = "combate", combate?: string | null): Promise<AnswerResult> {
-    const sent = option ?? card.opciones[0];
+    // Una respuesta = un intento: si se reintenta por la red, el servidor no la duplica.
+    const intento = crypto.randomUUID();
     for (;;) {
       try {
-        const data = await postJson<{ correcta: boolean; respuesta: string; explicacion: string; conceptos: string[]; recompensa: { monedas: number; saldo: number } | null; modo?: AnswerResult["modo"]; competencia?: string | null; porque?: string | null }>("/api/juego/responder", { zona: ZONE, id: card.id, opcion: sent, ...(option === null ? {} : { contexto }), ...(combate ? { combate } : {}) });
+        // Tiempo agotado: opcion null. El servidor solo devuelve la explicación.
+        const data = await postJson<{ correcta: boolean; respuesta: string; explicacion: string; conceptos: string[]; recompensa: { monedas: number; saldo: number } | null; modo?: AnswerResult["modo"]; competencia?: string | null; porque?: string | null }>("/api/juego/responder", { zona: ZONE, id: card.id, opcion: option, intento, ...(option === null ? {} : { contexto }), ...(combate ? { combate } : {}) });
         guard(flow);
         const correcta = option !== null && data.correcta;
         const monedas = correcta ? data.recompensa?.monedas ?? 0 : 0;
@@ -1125,17 +1139,13 @@ export default function JuegoApp() {
     // El equipo forjado cambia el combate: más daño, más defensa, otra ventana de crítico.
     const gear = gearStats(s.gear);
     const power = basePower * (1 + gear.ataque);
-    // En la nube, el combate se registra en el servidor: solo así cuenta el premio.
-    let combateId: string | null = null;
-    if (cloudRef.current) {
-      const r = await cloudPost<{ id?: string }>("/api/juego/combate", { accion: "iniciar", especie: foe.id, tipo: foe.kind, nivel: foe.nivel, jefe: foe.kind === "jefe" ? opts.jefe ?? null : null });
-      combateId = r.ok && r.data.id ? r.data.id : null;
-    }
     const size = Math.max(6, Math.min(18, Math.ceil(foe.hp / (12 * power)) + 4));
     // En el Inframundo, la mitad de las peleas son acertijos con trampa.
     const infernal = Boolean(worldRef.current?.infernal);
     const tema = infernal && Math.random() < 0.55 ? "acertijos" : undefined;
-    const deck = await loadDeck(flow, size, opts.aplicar ?? (infernal ? 2 : foe.kind === "normal" ? 0 : foe.kind === "elite" ? 1 : 3), tema);
+    // En la nube, el combate se registra en el servidor con sus preguntas: solo así cuenta el premio.
+    const deck = await loadDeck(flow, size, opts.aplicar ?? (infernal ? 2 : foe.kind === "normal" ? 0 : foe.kind === "elite" ? 1 : 3), tema, { especie: foe.id, tipo: foe.kind, nivel: foe.nivel });
+    const combateId = deck.combateId ?? null;
 
     runRef.current = {
       hp: s.hp, max: maxHp, pociones: s.pocion, amuletos: [...s.amuletos], racha: 0, mejorRacha: 0, carga: 0, destello: false,

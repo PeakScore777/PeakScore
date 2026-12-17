@@ -45,12 +45,13 @@ export type HitReward = { monedas: number; saldo: number } | null;
  * Registra una respuesta ya revisada (correcta o no) y devuelve las PeakCoins
  * que ganó. Solo el primer intento del día en cada carta puede pagar.
  */
-export async function rewardAnswer(userId: string | null, cardId: string, tipo: QuestionTipo, correcta: boolean): Promise<HitReward> {
+export async function rewardAnswer(userId: string | null, cardId: string, tipo: QuestionTipo, correcta: boolean): Promise<HitReward | "error"> {
   if (!userId || !hasServiceRole) return null;
   const { data, error } = await supabaseAdmin.rpc("juego_registrar_respuesta", { p_user: userId, p_card: cardId, p_tipo: tipo, p_correcta: correcta });
   if (error) {
-    if (!isNotMigrated(error.code)) console.error("[Juego] Hit reward failed.", { code: error.code });
-    return null;
+    if (isNotMigrated(error.code)) return null;
+    console.error("[Juego] Hit reward failed.", { code: error.code });
+    return "error";
   }
   const row = (Array.isArray(data) ? data[0] : data) as { monedas?: number; saldo?: number } | null;
   return row ? { monedas: Number(row.monedas ?? 0), saldo: Number(row.saldo ?? 0) } : null;

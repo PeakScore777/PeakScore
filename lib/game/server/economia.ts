@@ -22,9 +22,35 @@ export function requiredHits(tipo: "normal" | "elite" | "jefe") {
   return tipo === "jefe" ? 2 : 1;
 }
 
-/** Nivel de una criatura que el servidor acepta según el nivel del jugador. */
-export function clampFoeLevel(nivel: number, nivelJugador: number) {
-  return Math.max(1, Math.min(Math.floor(nivel), nivelJugador + 4, 60));
+/**
+ * Jefes del juego: la especie decide el jefe (el navegador no lo elige). La
+ * Reina Lich es jefe de fase del Trono y no tiene bono propio.
+ */
+export const JEFE_DE_ESPECIE: Record<string, string | null> = {
+  "rey-huesos": "jefe-cueva",
+  jaguar: "jefe-templo",
+  caudillo: "jefe-fortaleza",
+  cerbero: "inf-cerbero",
+  "reina-lich": null,
+  zarkhul: "inf-zarkhul",
+  nigromante: "inf-cripta",
+  forjador: "inf-forja",
+};
+
+/** Especies que el juego presenta como élite (mazmorras y spawns de élite). */
+export const ELITES = new Set(["licantropo", "orco", "olvidadizo", "lobo-alfa", "dracoide", "troll", "lich", "hechicero", "demonio"]);
+
+/**
+ * ¿Puede esta especie aparecer con este tipo? Un jefe solo con su especie de
+ * jefe; una élite solo con especies de élite; una criatura normal nunca es
+ * jefe. Así el navegador no puede convertir un lobo en jefe para cobrar más.
+ */
+export function tipoPermitido(especie: string, tipo: "normal" | "elite" | "jefe") {
+  if (!ESPECIES.has(especie)) return false;
+  const esJefe = Object.prototype.hasOwnProperty.call(JEFE_DE_ESPECIE, especie);
+  if (tipo === "jefe") return esJefe;
+  if (esJefe) return false;
+  return tipo === "elite" ? ELITES.has(especie) : true;
 }
 
 /** Bono único por derrotar un jefe por primera vez (se cobra una sola vez). */

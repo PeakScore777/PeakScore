@@ -101,6 +101,22 @@ create table if not exists private.juego_combates (
   closed_at timestamptz
 );
 create index if not exists juego_combates_user_idx on private.juego_combates (user_id, created_at desc);
+
+-- Preguntas que el servidor asignó a cada combate, con sus cuatro opciones y la
+-- respuesta (que nunca sale de la base hacia el navegador). Solo una pregunta
+-- de esta tabla puede sumar un acierto a ese combate, y solo una vez.
+create table if not exists private.juego_combate_preguntas (
+  combate_id uuid not null references private.juego_combates(id) on delete cascade,
+  card_id text not null check (card_id ~ '^[a-z0-9-]{2,40}$'),
+  opciones text[] not null check (cardinality(opciones) = 4),
+  correcta text not null check (correcta = any(opciones)),
+  respondida boolean not null default false,
+  acertada boolean not null default false,
+  primary key (combate_id, card_id)
+);
+alter table private.juego_combate_preguntas enable row level security;
+revoke all on table private.juego_combate_preguntas from public, anon, authenticated;
+grant all on table private.juego_combate_preguntas to service_role;
 create index if not exists juego_combates_abiertos_idx on private.juego_combates (user_id) where estado = 'abierto';
 alter table private.juego_combates enable row level security;
 revoke all on table private.juego_combates from public, anon, authenticated;
@@ -168,7 +184,9 @@ end;
 $$;
 
 -- --------------------------------------------------------------- Combates
-create or replace function public.juego_combate_iniciar(p_user uuid, p_especie text, p_tipo text, p_nivel integer, p_requeridos integer, p_jefe text)
+-- Crea el combate con las preguntas que el servidor le asignó (p_preguntas:
+-- arreglo de {id, opciones[4], correcta}). Después nadie puede añadir más.
+create or replace function public.juego_combate_iniciar(p_user uuid, p_especie text, p_tipo text, p_nivel integer, p_requeridos integer, p_jefe text, p_preguntas jsonb)
 returns uuid
 language plpgsql
 security definer
@@ -179,12 +197,27 @@ declare
   v_abiertos integer;
   v_hoy integer;
   v_nivel_jugador integer;
+  v_q jsonb;
+  v_ops text[];
 begin
   if p_user is null or p_especie !~ '^[a-z0-9-]{2,40}$' or p_tipo not in ('normal', 'elite', 'jefe')
      or p_nivel not between 1 and 60 or p_requeridos not between 1 and 12
-     or (p_jefe is not null and p_jefe !~ '^[a-z0-9-]{2,40}$') then
+     or (p_jefe is not null and p_jefe !~ '^[a-z0-9-]{2,40}$')
+     or p_preguntas is null or jsonb_typeof(p_preguntas) <> 'array'
+     or jsonb_array_length(p_preguntas) not between p_requeridos and 30 then
     raise exception 'Invalid combat' using errcode = '22023';
   end if;
+  for v_q in select * from jsonb_array_elements(p_preguntas) loop
+    if jsonb_typeof(v_q) <> 'object' or jsonb_typeof(v_q -> 'opciones') <> 'array' or jsonb_array_length(v_q -> 'opciones') <> 4
+       or coalesce(v_q ->> 'id', '') !~ '^[a-z0-9-]{2,40}$' or jsonb_typeof(v_q -> 'correcta') <> 'string' then
+      raise exception 'Invalid combat' using errcode = '22023';
+    end if;
+    select array_agg(x) into v_ops from jsonb_array_elements_text(v_q -> 'opciones') x;
+    if (select count(distinct x) from unnest(v_ops) x where length(x) between 1 and 200) <> 4 or not ((v_q ->> 'correcta') = any(v_ops)) then
+      raise exception 'Invalid combat' using errcode = '22023';
+    end if;
+  end loop;
+
   perform pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended(p_user::text || ':juego', 0));
   select private.juego_nivel(p.xp) into v_nivel_jugador from private.juego_partidas p where p.user_id = p_user;
   if not found then
@@ -203,35 +236,66 @@ begin
   if v_hoy >= 600 then
     raise exception 'Daily combat limit' using errcode = 'P0001';
   end if;
-  -- El nivel de la criatura no puede pasar del nivel del jugador en el servidor + 4.
+  -- El nivel de la criatura no puede pasar del nivel del jugador en el servidor + 2.
   insert into private.juego_combates (user_id, especie, tipo, nivel, requeridos, jefe)
-  values (p_user, p_especie, p_tipo, least(p_nivel, v_nivel_jugador + 4), p_requeridos, p_jefe)
+  values (p_user, p_especie, p_tipo, least(p_nivel, v_nivel_jugador + 2), p_requeridos, p_jefe)
   returning id into v_id;
+  insert into private.juego_combate_preguntas (combate_id, card_id, opciones, correcta)
+  select v_id, q ->> 'id', array(select jsonb_array_elements_text(q -> 'opciones')), q ->> 'correcta'
+  from jsonb_array_elements(p_preguntas) q
+  on conflict (combate_id, card_id) do nothing;
   return v_id;
 end;
 $$;
 
--- Un acierto revisado por el servidor suma al combate, una vez por carta.
-create or replace function public.juego_combate_acierto(p_user uuid, p_combate uuid, p_card text)
-returns integer
+-- Respuesta explícita del estudiante dentro de un combate. En una sola
+-- transacción y con el candado del usuario: comprueba que el combate es suyo,
+-- está abierto y no venció; que la pregunta fue asignada a ESE combate; que la
+-- opción es una de las cuatro asignadas; la revisa contra la respuesta guardada
+-- y, si acierta por primera vez, suma un acierto. p_opcion null (tiempo
+-- agotado) nunca suma.
+create or replace function public.juego_combate_responder(p_user uuid, p_combate uuid, p_card text, p_opcion text)
+returns jsonb
 language plpgsql
 security definer
 set search_path to ''
 as $$
 declare
-  v_aciertos integer;
+  v_c private.juego_combates;
+  v_q private.juego_combate_preguntas;
+  v_ok boolean;
 begin
-  if p_user is null or p_combate is null or p_card !~ '^[a-z0-9-]{2,40}$' then
-    raise exception 'Invalid hit' using errcode = '22023';
+  if p_user is null or p_combate is null or coalesce(p_card, '') !~ '^[a-z0-9-]{2,40}$' or length(p_opcion) > 200 then
+    raise exception 'Invalid answer' using errcode = '22023';
   end if;
   perform pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended(p_user::text || ':juego', 0));
-  update private.juego_combates
-     set aciertos = aciertos + 1, cartas = array_append(cartas, p_card)
-   where id = p_combate and user_id = p_user and estado = 'abierto'
-     and created_at > now() - interval '30 minutes'
-     and not (p_card = any(cartas))
-  returning aciertos into v_aciertos;
-  return coalesce(v_aciertos, 0);
+  select * into v_c from private.juego_combates where id = p_combate and user_id = p_user for update;
+  if not found then
+    return jsonb_build_object('estado', 'rechazado', 'motivo', 'combate');
+  end if;
+  if v_c.estado <> 'abierto' or v_c.created_at < now() - interval '30 minutes' then
+    return jsonb_build_object('estado', 'rechazado', 'motivo', 'cerrado');
+  end if;
+  select * into v_q from private.juego_combate_preguntas where combate_id = p_combate and card_id = p_card for update;
+  if not found then
+    return jsonb_build_object('estado', 'rechazado', 'motivo', 'pregunta');
+  end if;
+  if p_opcion is null then
+    update private.juego_combate_preguntas set respondida = true where combate_id = p_combate and card_id = p_card;
+    return jsonb_build_object('estado', 'agotado', 'aciertos', v_c.aciertos);
+  end if;
+  if not (p_opcion = any(v_q.opciones)) then
+    return jsonb_build_object('estado', 'rechazado', 'motivo', 'opcion');
+  end if;
+  v_ok := p_opcion = v_q.correcta;
+  if v_ok and not v_q.acertada then
+    update private.juego_combate_preguntas set respondida = true, acertada = true where combate_id = p_combate and card_id = p_card;
+    update private.juego_combates set aciertos = aciertos + 1, cartas = array_append(cartas, p_card) where id = p_combate
+    returning * into v_c;
+    return jsonb_build_object('estado', 'acierto', 'aciertos', v_c.aciertos);
+  end if;
+  update private.juego_combate_preguntas set respondida = true where combate_id = p_combate and card_id = p_card;
+  return jsonb_build_object('estado', case when v_ok then 'repetido' else 'fallo' end, 'aciertos', v_c.aciertos);
 end;
 $$;
 
@@ -452,8 +516,8 @@ begin
   foreach f in array array[
     'public.juego_consumir_limite(text, text)',
     'public.juego_partida_obtener(uuid, integer, integer)',
-    'public.juego_combate_iniciar(uuid, text, text, integer, integer, text)',
-    'public.juego_combate_acierto(uuid, uuid, text)',
+    'public.juego_combate_iniciar(uuid, text, text, integer, integer, text, jsonb)',
+    'public.juego_combate_responder(uuid, uuid, text, text)',
     'public.juego_combate_leer(uuid, uuid)',
     'public.juego_combate_cerrar(uuid, uuid, integer, integer, jsonb, integer)',
     'public.juego_forjar(uuid, text, text, jsonb, integer, integer, text)',

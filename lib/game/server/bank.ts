@@ -53,13 +53,52 @@ export type QuestionCard = { id: string; tipo: QuestionTipo; tema: string; pregu
 const DEF_PREFIX = "def-";
 export type FlashCard = { id: string; tema: string; frente: string; reverso: string };
 
-function definirCard(zone: ZoneId, c: Concept): QuestionCard {
+/** Día de Bogotá (UTC-5, sin horario de verano) en formato AAAA-MM-DD. */
+export function bogotaDay(now = Date.now(), offsetDays = 0) {
+  return new Date(now - 5 * 3_600_000 + offsetDays * 86_400_000).toISOString().slice(0, 10);
+}
+
+/** Barajado con semilla (FNV-1a + mulberry32): mismo resultado para la misma semilla. */
+function seededShuffle<T>(items: T[], seed: string): T[] {
+  let h = 2166136261;
+  for (const ch of seed) h = Math.imul(h ^ ch.charCodeAt(0), 16777619) >>> 0;
+  const next = () => {
+    h = (h + 0x6d2b79f5) >>> 0;
+    let t = h;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+  const copy = [...items];
+  for (let i = copy.length - 1; i > 0; i--) {
+    const j = Math.floor(next() * (i + 1));
+    [copy[i], copy[j]] = [copy[j], copy[i]];
+  }
+  return copy;
+}
+
+/**
+ * Las cuatro opciones de una carta "definir" para un día. Son deterministas
+ * (semilla: carta + día de Bogotá), así el servidor puede demostrar después
+ * que unas opciones son exactamente las que entregó, sin guardarlas. Cambian
+ * cada día para que no se memorice la posición de los distractores.
+ */
+function definirSet(zone: ZoneId, c: Concept, day: string): string[] {
   const z = ZONES[zone];
   // Distractores: otros conceptos, primero del mismo tema (más difícil de adivinar).
-  const same = shuffle(z.conceptos.filter((o) => o.id !== c.id && o.tema === c.tema && o.frente !== c.frente));
-  const rest = shuffle(z.conceptos.filter((o) => o.id !== c.id && o.tema !== c.tema && o.frente !== c.frente));
+  const same = seededShuffle(z.conceptos.filter((o) => o.id !== c.id && o.tema === c.tema && o.frente !== c.frente), `${c.id}:${day}:a`);
+  const rest = seededShuffle(z.conceptos.filter((o) => o.id !== c.id && o.tema !== c.tema && o.frente !== c.frente), `${c.id}:${day}:b`);
   const others = [...new Set([...same, ...rest].map((o) => o.frente))].slice(0, 3);
-  return { id: `${DEF_PREFIX}${c.id}`, tipo: "definir", tema: c.tema, pregunta: c.reverso, opciones: shuffle([c.frente, ...others]) };
+  return [c.frente, ...others];
+}
+
+/** Conjuntos válidos de "definir": el de hoy y el de ayer (una carta pedida a las 11:59 p. m.). */
+function definirSets(zone: ZoneId, c: Concept, now = Date.now()) {
+  return [definirSet(zone, c, bogotaDay(now)), definirSet(zone, c, bogotaDay(now, -1))];
+}
+
+function definirCard(zone: ZoneId, c: Concept): QuestionCard {
+  return { id: `${DEF_PREFIX}${c.id}`, tipo: "definir", tema: c.tema, pregunta: c.reverso, opciones: shuffle(definirSet(zone, c, bogotaDay())) };
 }
 
 /** Cartas de combate (sin la respuesta) y flashcards de repaso. */
@@ -90,6 +129,38 @@ export function buildCards(zone: ZoneId, reconocer: string[], recordar: string[]
   return { questions, applies, flashcards };
 }
 
+/**
+ * Cartas asignadas a un combate, con su respuesta (solo para guardarla en la
+ * base, nunca para el navegador). Las pide el plan de repaso del jugador, pero
+ * el servidor valida cada id, quita repetidas, pone topes y mezcla cartas que
+ * elige él mismo al azar, para que un plan amañado no sirva para "farmear".
+ */
+export function buildCombatCards(zone: ZoneId, plan: { reconocer: string[]; definir: string[]; aplicar: string[] }, random = Math.random) {
+  const z = ZONES[zone];
+  const conceptIds = new Set(z.conceptos.map((c) => c.id));
+  const applyIds = new Set(z.aplicar.map((a) => a.id));
+  const uniq = (ids: string[], ok: Set<string>, max: number) => [...new Set(ids.filter((id) => ok.has(id)))].slice(0, max);
+  const reconocer = uniq(plan.reconocer, conceptIds, 18);
+  const definir = uniq(plan.definir, conceptIds, 8);
+  const aplicar = uniq(plan.aplicar, applyIds, 4);
+  // Un tercio de las cartas de reconocer las escoge el servidor.
+  const extra = Math.max(1, Math.floor(reconocer.length / 3));
+  const pool = z.conceptos.map((c) => c.id).filter((id) => !reconocer.includes(id));
+  for (let i = 0; i < extra && pool.length; i++) {
+    const k = Math.floor(random() * pool.length);
+    const pick = pool.splice(k, 1)[0];
+    if (reconocer.length >= 18) reconocer[Math.floor(random() * reconocer.length)] = pick;
+    else reconocer.push(pick);
+  }
+  const built = buildCards(zone, [...new Set(reconocer)], [], aplicar, definir);
+  const withAnswer = (q: QuestionCard) => {
+    const right = q.opciones.find((o) => checkAnswer(zone, q.id, o)?.valid && (checkAnswer(zone, q.id, o) as { correct: boolean }).correct);
+    return right ? { id: q.id, opciones: q.opciones, correcta: right } : null;
+  };
+  const asignadas = [...built.questions, ...built.applies].map(withAnswer).filter((x): x is { id: string; opciones: string[]; correcta: string } => x !== null);
+  return { questions: built.questions, applies: built.applies, asignadas };
+}
+
 /** Modalidad de aprendizaje que evidencia la respuesta (ver lib/game/mastery.mjs). */
 export type Modo = "reconocer" | "definir" | "aplicar" | "relacionar" | "error";
 type Checked =
@@ -110,8 +181,8 @@ export function checkAnswer(zone: ZoneId, id: string, option: string): Checked |
   if (id.startsWith(DEF_PREFIX)) {
     const c = z.conceptos.find((x) => x.id === id.slice(DEF_PREFIX.length));
     if (!c) return null;
-    // Las opciones de "definir" son nombres de conceptos de la zona.
-    if (!z.conceptos.some((x) => x.frente === option)) return { valid: false };
+    // Solo valen las opciones que el servidor entregó para esta carta (hoy o ayer).
+    if (!definirSets(zone, c).some((set) => set.includes(option))) return { valid: false };
     return { valid: true, correct: option === c.frente, answer: c.frente, explanation: `${c.frente}: ${c.reverso}`, conceptos: [c.id], tipo: "definir", modo: "definir", competencia: competenciaDe(c.id, "definir"), porque: null };
   }
   const apply = z.aplicar.find((a) => a.id === id);
@@ -127,10 +198,21 @@ export function checkAnswer(zone: ZoneId, id: string, option: string): Checked |
   return { valid: true, correct: option === card.correcta, answer: card.correcta, explanation: card.explicacion, conceptos, tipo: apply ? "aplicar" : "reconocer", modo, competencia: competenciaDe(conceptos[0], modo, apply?.competencia), porque };
 }
 
+/** Respuesta y explicación de una carta (para cuando se agota el tiempo). */
+export function revealCard(zone: ZoneId, id: string) {
+  const z = ZONES[zone];
+  const answer = id.startsWith(DEF_PREFIX)
+    ? z.conceptos.find((x) => x.id === id.slice(DEF_PREFIX.length))?.frente
+    : (z.conceptos.find((c) => c.id === id) ?? z.aplicar.find((a) => a.id === id))?.correcta;
+  if (!answer) return null;
+  const r = checkAnswer(zone, id, answer);
+  return r && r.valid ? r : null;
+}
+
 /**
- * ¿Son estas las cuatro opciones legítimas de la carta? Exactamente cuatro,
- * sin repetir, con la respuesta correcta dentro y, salvo en "definir" (cuyas
- * opciones son nombres de conceptos de la zona), igual al conjunto del banco.
+ * ¿Son estas las cuatro opciones que el servidor entregó para la carta?
+ * Exactamente cuatro, sin repetir e iguales al conjunto asignado: el del banco
+ * en "reconocer" y "aplicar", y el conjunto determinista del día en "definir".
  */
 export function validOptions(zone: ZoneId, id: string, shown: unknown): shown is string[] {
   if (!Array.isArray(shown) || shown.length !== 4) return false;
@@ -139,9 +221,8 @@ export function validOptions(zone: ZoneId, id: string, shown: unknown): shown is
   const z = ZONES[zone];
   if (id.startsWith(DEF_PREFIX)) {
     const c = z.conceptos.find((x) => x.id === id.slice(DEF_PREFIX.length));
-    if (!c || !shown.includes(c.frente)) return false;
-    const fronts = new Set(z.conceptos.map((x) => x.frente));
-    return shown.every((o) => fronts.has(o));
+    if (!c) return false;
+    return definirSets(zone, c).some((set) => set.length === 4 && shown.every((o) => set.includes(o)));
   }
   const card = z.conceptos.find((c) => c.id === id) ?? z.aplicar.find((a) => a.id === id);
   if (!card) return false;

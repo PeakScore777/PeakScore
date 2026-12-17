@@ -20,11 +20,15 @@ create table if not exists public.juego_evidencias (
   correcta boolean not null,
   -- Si se respondió con la pluma, cuenta como práctica, no como prueba de dominio.
   con_pista boolean not null default false,
+  -- Identificador de la respuesta (lo genera el juego por pregunta mostrada):
+  -- si la misma petición llega dos veces, no se duplica la evidencia.
+  intento uuid,
   created_at timestamptz not null default now()
 );
 
 create index if not exists juego_evidencias_user_concept_idx on public.juego_evidencias (user_id, concept_id, created_at desc);
 create index if not exists juego_evidencias_user_time_idx on public.juego_evidencias (user_id, created_at desc);
+create unique index if not exists juego_evidencias_intento_idx on public.juego_evidencias (user_id, intento, concept_id) where intento is not null;
 
 alter table public.juego_evidencias enable row level security;
 
@@ -61,7 +65,7 @@ grant all on table public.juego_diagnosticos to service_role;
 -- solicitudes simultáneas no pueden pasar el tope: o entra el lote completo o
 -- no entra nada. Lee de juego_intentos si se usó la pista en esa carta.
 create or replace function public.juego_registrar_evidencias(
-  p_user uuid, p_card text, p_conceptos text[], p_modo text, p_contexto text, p_competencia text, p_correcta boolean
+  p_user uuid, p_card text, p_conceptos text[], p_modo text, p_contexto text, p_competencia text, p_correcta boolean, p_intento uuid
 )
 returns integer
 language plpgsql
@@ -95,6 +99,11 @@ begin
 
   perform pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended(p_user::text || ':juego', 0));
 
+  -- Reintento de la misma respuesta: ya quedó registrada.
+  if p_intento is not null and exists (select 1 from public.juego_evidencias e where e.user_id = p_user and e.intento = p_intento) then
+    return 0;
+  end if;
+
   select count(*) into v_hoy from public.juego_evidencias e where e.user_id = p_user and e.created_at >= v_desde;
   if v_hoy + v_n > v_tope then
     return 0;
@@ -103,12 +112,12 @@ begin
   select coalesce(i.pista, false) into v_pista from private.juego_intentos i
   where i.user_id = p_user and i.dia = v_dia and i.card_id = p_card;
 
-  insert into public.juego_evidencias (user_id, concept_id, card_id, modo, contexto, competencia, correcta, con_pista)
-  select p_user, c, p_card, p_modo, p_contexto, p_competencia, p_correcta, coalesce(v_pista, false)
+  insert into public.juego_evidencias (user_id, concept_id, card_id, modo, contexto, competencia, correcta, con_pista, intento)
+  select p_user, c, p_card, p_modo, p_contexto, p_competencia, p_correcta, coalesce(v_pista, false), p_intento
   from unnest(p_conceptos) c;
   return v_n;
 end;
 $$;
 
-revoke all on function public.juego_registrar_evidencias(uuid, text, text[], text, text, text, boolean) from public, anon, authenticated;
-grant execute on function public.juego_registrar_evidencias(uuid, text, text[], text, text, text, boolean) to service_role;
+revoke all on function public.juego_registrar_evidencias(uuid, text, text[], text, text, text, boolean, uuid) from public, anon, authenticated;
+grant execute on function public.juego_registrar_evidencias(uuid, text, text[], text, text, text, boolean, uuid) to service_role;

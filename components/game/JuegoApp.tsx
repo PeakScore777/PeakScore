@@ -167,6 +167,7 @@ export default function JuegoApp() {
 
   const worldRef = useRef<World | null>(null);
   const npcVoiceRef = useRef<HTMLAudioElement | null>(null);
+  const npcVoiceCacheRef = useRef(new Map<string, HTMLAudioElement>());
   const stageRef = useRef<Stage | null>(null);
   const mapRef = useRef<WorldMap | null>(null);
   const miniRef = useRef<HTMLCanvasElement | null>(null);
@@ -223,6 +224,32 @@ export default function JuegoApp() {
   useEffect(() => () => {
     npcVoiceRef.current?.pause();
     npcVoiceRef.current = null;
+  }, []);
+  useEffect(() => {
+    // Precarga las voces de todos los NPC para que el diálogo no espere a descargar el MP3.
+    const paths = new Set<string>();
+    for (const [id, npc] of Object.entries(NPCS)) {
+      const candidates = [
+        ...(npc.vozAmbiente ?? []),
+        npc.vozSaludo,
+        npc.vozContinuacion,
+        ...Object.values(npc.vozLineas ?? {}),
+        ...npc.temas.flatMap((topic) => topic.voz ?? []),
+        ...linesFor(id).map((line) => line.voz),
+      ];
+      for (const path of candidates) if (path) paths.add(path);
+    }
+    for (const path of paths) {
+      const audio = new Audio(encodeURI(path));
+      audio.preload = "auto";
+      audio.volume = 0.9;
+      npcVoiceCacheRef.current.set(path, audio);
+      audio.load();
+    }
+    return () => {
+      for (const audio of npcVoiceCacheRef.current.values()) audio.pause();
+      npcVoiceCacheRef.current.clear();
+    };
   }, []);
 
   // ------------------------------------------------------------ Diseño
@@ -697,16 +724,24 @@ export default function JuegoApp() {
   function playNpcVoice(path: string | null | undefined) {
     stopNpcVoice();
     if (!path || typeof window === "undefined") return;
-    const audio = new Audio(encodeURI(path));
-    audio.preload = "auto";
+    // Reutiliza el elemento ya precargado: no crea una descarga nueva por diálogo.
+    let audio = npcVoiceCacheRef.current.get(path);
+    if (!audio) {
+      audio = new Audio(encodeURI(path));
+      audio.preload = "auto";
+      audio.volume = 0.9;
+      npcVoiceCacheRef.current.set(path, audio);
+      audio.load();
+    }
+    audio.currentTime = 0;
     audio.volume = 0.9;
     npcVoiceRef.current = audio;
-    audio.addEventListener("ended", () => {
+    audio.onended = () => {
       if (npcVoiceRef.current === audio) npcVoiceRef.current = null;
-    }, { once: true });
-    audio.addEventListener("error", () => {
+    };
+    audio.onerror = () => {
       if (npcVoiceRef.current === audio) npcVoiceRef.current = null;
-    }, { once: true });
+    };
     void audio.play().catch(() => {
       if (npcVoiceRef.current === audio) npcVoiceRef.current = null;
     });

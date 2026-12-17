@@ -2,6 +2,7 @@ import "server-only";
 
 import { APLICAR, CONCEPTOS, TEMAS } from "./zona-selva.mjs";
 import { RETOS } from "./retos-saber11.mjs";
+import { SABER11_CONCEPTOS, SABER11_RETOS, SABER11_TEMAS } from "./saber11-extension.mjs";
 import { competenciaOf, topicOf } from "../curriculum/mapa.mjs";
 
 /**
@@ -12,11 +13,26 @@ import { competenciaOf, topicOf } from "../curriculum/mapa.mjs";
 
 export type ZoneId = "selva";
 
-type Concept = (typeof CONCEPTOS)[number];
-type Apply = (typeof APLICAR)[number] & { modo?: "aplicar" | "relacionar" | "error"; competencia?: string; porque?: string[] };
+type Concept = (typeof CONCEPTOS)[number] & { prioridad?: number };
+type Apply = (typeof APLICAR)[number] & { modo?: "aplicar" | "relacionar" | "error"; competencia?: string; porque?: string[]; prioridad?: number };
+
+// Estos acertijos servían como calentamiento, pero no representan el nivel ni
+// las competencias del examen. Se conservan sus IDs en el código histórico;
+// simplemente dejan de formar parte del banco activo para no romper progreso.
+const RETIRAR_ACERTIJOS = new Set([
+  "acert-caracol", "acert-velas", "acert-bate", "acert-maquinas",
+  "acert-nenufar", "acert-cumple", "acert-hermanos", "acert-reloj",
+  "acert-mentiroso", "acert-pesas",
+]);
+const CONCEPTOS_ACTIVOS = [
+  ...SABER11_CONCEPTOS,
+  ...CONCEPTOS.filter((c) => !RETIRAR_ACERTIJOS.has(c.id)),
+];
+const RETOS_ACTIVOS = [...APLICAR, ...RETOS, ...SABER11_RETOS];
+const TEMAS_ACTIVOS = { ...TEMAS, ...SABER11_TEMAS };
 
 const ZONES: Record<ZoneId, { nombre: string; temas: Record<string, string>; conceptos: Concept[]; aplicar: Apply[] }> = {
-  selva: { nombre: "La Selva", temas: TEMAS, conceptos: CONCEPTOS, aplicar: [...APLICAR, ...RETOS] },
+  selva: { nombre: "La Selva", temas: TEMAS_ACTIVOS, conceptos: CONCEPTOS_ACTIVOS, aplicar: RETOS_ACTIVOS },
 };
 
 export const CARD_ID = /^[a-z0-9-]{2,40}$/;
@@ -32,8 +48,9 @@ export function zoneIndex(zone: ZoneId) {
     id: zone,
     nombre: z.nombre,
     temas: z.temas,
-    conceptos: z.conceptos.map((c) => ({ id: c.id, tema: c.tema })),
-    aplicar: z.aplicar.map((a) => ({ id: a.id, conceptos: a.conceptos, ...(a.competencia ? { competencia: a.competencia } : {}) })),
+    // Prioridad 2 = material contextual y avanzado de Saber 11; prioridad 1 = fundamentos.
+    conceptos: z.conceptos.map((c) => ({ id: c.id, tema: c.tema, prioridad: c.prioridad ?? 1 })),
+    aplicar: z.aplicar.map((a) => ({ id: a.id, conceptos: a.conceptos, prioridad: a.prioridad ?? 1, ...(a.competencia ? { competencia: a.competencia } : {}) })),
   };
 }
 
@@ -85,10 +102,39 @@ function seededShuffle<T>(items: T[], seed: string): T[] {
  */
 function definirSet(zone: ZoneId, c: Concept, day: string): string[] {
   const z = ZONES[zone];
-  // Distractores: otros conceptos, primero del mismo tema (más difícil de adivinar).
-  const same = seededShuffle(z.conceptos.filter((o) => o.id !== c.id && o.tema === c.tema && o.frente !== c.frente), `${c.id}:${day}:a`);
-  const rest = seededShuffle(z.conceptos.filter((o) => o.id !== c.id && o.tema !== c.tema && o.frente !== c.frente), `${c.id}:${day}:b`);
-  const others = [...new Set([...same, ...rest].map((o) => o.frente))].slice(0, 3);
+  const topic = topicOf(c.id, c.tema);
+  const component = topic?.split(".").slice(0, 2).join(".");
+  const subject = topic?.split(".")[0];
+  const candidates = z.conceptos.filter((o) => o.id !== c.id && o.frente !== c.frente);
+  const byTopic = candidates.filter((o) => topic && topicOf(o.id, o.tema) === topic);
+  const byComponent = candidates.filter((o) => {
+    const other = topicOf(o.id, o.tema);
+    return component && other?.split(".").slice(0, 2).join(".") === component;
+  });
+  const bySubject = candidates.filter((o) => topic && topicOf(o.id, o.tema)?.split(".")[0] === subject);
+  // Primero conceptos cercanos; si faltan, misma competencia y luego misma prueba.
+  // Así no se mezclan acertijos de otra materia por compartir una etiqueta antigua.
+  const pools = [
+    seededShuffle(byTopic, `${c.id}:${day}:topic`),
+    seededShuffle(byComponent, `${c.id}:${day}:component`),
+    seededShuffle(bySubject, `${c.id}:${day}:subject`),
+  ];
+  const others: string[] = [];
+  for (const pool of pools) {
+    for (const candidate of pool) {
+      if (!others.includes(candidate.frente)) others.push(candidate.frente);
+      if (others.length === 3) break;
+    }
+    if (others.length === 3) break;
+  }
+  // Respaldo para futuras materias con un banco pequeño.
+  if (others.length < 3) {
+    const fallback = seededShuffle(candidates, `${c.id}:${day}:fallback`);
+    for (const candidate of fallback) {
+      if (!others.includes(candidate.frente)) others.push(candidate.frente);
+      if (others.length === 3) break;
+    }
+  }
   return [c.frente, ...others];
 }
 
@@ -145,7 +191,9 @@ export function buildCombatCards(zone: ZoneId, plan: { reconocer: string[]; defi
   const aplicar = uniq(plan.aplicar, applyIds, 4);
   // Un tercio de las cartas de reconocer las escoge el servidor.
   const extra = Math.max(1, Math.floor(reconocer.length / 3));
-  const pool = z.conceptos.map((c) => c.id).filter((id) => !reconocer.includes(id));
+  const highPriorityPool = z.conceptos.filter((c) => (c.prioridad ?? 1) > 1 && !reconocer.includes(c.id)).map((c) => c.id);
+  const foundationPool = z.conceptos.filter((c) => (c.prioridad ?? 1) <= 1 && !reconocer.includes(c.id)).map((c) => c.id);
+  const pool = [...seededShuffle(highPriorityPool, "server-priority"), ...seededShuffle(foundationPool, "server-foundation")];
   for (let i = 0; i < extra && pool.length; i++) {
     const k = Math.floor(random() * pool.length);
     const pick = pool.splice(k, 1)[0];
@@ -175,7 +223,7 @@ type Checked =
 /** Competencia oficial que evidencia una respuesta, calculada aquí y no en el navegador. */
 function competenciaDe(conceptId: string, modo: Modo, explicit?: string) {
   if (explicit) return explicit;
-  const c = CONCEPTOS.find((x) => x.id === conceptId);
+  const c = ZONES.selva.conceptos.find((x) => x.id === conceptId);
   const topic = topicOf(conceptId, c?.tema ?? "");
   return topic ? competenciaOf(topic, modo === "relacionar" || modo === "error" ? "aplicar" : modo, conceptId) : null;
 }

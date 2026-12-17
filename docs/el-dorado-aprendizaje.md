@@ -130,7 +130,28 @@ La segunda iteración usa como guía los archivos entregados para esta tarea: **
 
 La ampliación se clasifica en 'lib/game/curriculum/mapa.mjs'; su banco está en 'lib/game/server/saber11-extension.mjs'. Las pruebas de dominio ahora incluyen validaciones de cobertura, opciones únicas, explicación de distractores, vínculos curriculares y prioridad de las tarjetas Saber 11.
 
-## 5. Pendiente (no está hecho)
+## 5. Profundización multifuente Saber 11 (17 de diciembre de 2026)
+
+Se incorporó una tercera capa de contenido al banco activo de El Dorado usando los seis paquetes adjuntos de esta iteración: temario general, teoría Formarte, Historia de Colombia, teoría Instruimos, material de apoyo previo y checklist de temario. Se priorizó contenido alineado con las cinco pruebas de Saber 11; los temas universitarios que aparecen en algunos materiales no se presentan como exigencia del examen.
+
+- Se añadieron **46 conceptos nuevos** con definición rigurosa, pregunta contextualizada, tres distractores plausibles y explicación; cada concepto alimenta reconocimiento, definición y flashcards.
+- Se añadieron **18 retos originales de aplicación** con modalidad, competencia, contexto, dificultad y explicación individual de cada distractor.
+- El banco activo pasa de 212 a **258 conceptos**, y de 66 a **84 retos de aplicación**. La prioridad 3 presenta esta profundización antes de las capas anteriores sin eliminar el material ya existente.
+- Matemáticas profundiza dispersión, sesgo muestral, interés compuesto, escalas, semejanza y causalidad; Física, análisis dimensional, lectura de gráficas, impulso, fluidos, ondas, refracción y circuitos; Química, isótopos, configuración electrónica, electronegatividad, separación, molaridad, reactivo limitante, equilibrio, cinética y grupos funcionales.
+- Biología amplía transcripción y traducción, entrecruzamiento, biomoléculas, transporte vegetal, fisiología integrada, resistencia bacteriana, ciclos biogeoquímicos y especies invasoras.
+- Sociales incorpora pueblos muiscas, reformas borbónicas y Comuneros, centralismo/federalismo, Frente Nacional, DIH, participación, economía, cartografía e industrialización. Lectura Crítica amplía conectores, caricatura, evaluación de fuentes e instructivos; Inglés profundiza voz pasiva, condicionales, inferencia y colocaciones léxicas.
+- Se incorporaron **54 temas conversacionales** nuevos en los otros **25 NPC**. Los temas enseñan términos y relaciones conceptuales; no son frases decorativas ni preguntas de primaria.
+- **El Sabio, Yuma y Cacique Guatavita quedan intactos**: no se alteraron sus temas, textos, líneas narrativas ni rutas de audio. La ampliación excluye explícitamente esos tres IDs.
+
+### Cómo llegan las preguntas a los enemigos
+
+Los enemigos no tienen un banco educativo paralelo por especie: los combates consumen el banco académico central del servidor (lib/game/server/bank.ts). Por eso los 46 conceptos y 18 retos nuevos ya entran en el mismo selector de reconocimiento, definición y aplicación; las respuestas correctas continúan exclusivamente en el servidor. No se cambiaron jefes ni contenido de Batalla de práctica.
+
+### Verificación añadida
+
+tests/juego-dominio.test.mjs ahora valida el mínimo de conceptos y retos de la profundización, prioridad, longitud y unicidad de opciones, relación de cada concepto con el mapa curricular, referencias válidas de los retos y la exclusión de Sabio, Yuma y Cacique de la ampliación de NPC.
+
+## 6. Pendiente (no está hecho)
 
 - **Aplicar la migración** `20261216040000_juego_dominio.sql` en producción. Hasta entonces el dominio vive en la caché local de cada navegador.
 - **Contenido**: hacen falta muchas más preguntas en Lectura (textos discontinuos, literarios), Matemáticas (geometría de sólidos, transformaciones, funciones no lineales, conjuntos), Sociales (historia universal, siglo XX colombiano, geografía humana y cartografía, economía), Química y Física (ondas, electricidad, termodinámica) e Inglés (partes 1, 5, 6 y 7; niveles A2 y B1).

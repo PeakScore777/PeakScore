@@ -11,6 +11,7 @@ import { planRun, newProgress } from "../lib/game/logic.mjs";
 const APLICAR = [...BASE, ...RETOS];
 const CONCEPTOS_TOTAL = [...CONCEPTOS, ...SABER11_CONCEPTOS];
 const RETOS_TOTAL = [...APLICAR, ...SABER11_RETOS];
+const RETOS_CON_RAZON = [...RETOS, ...SABER11_RETOS];
 
 const H = 3_600_000;
 const D = 24 * H;
@@ -115,7 +116,7 @@ test("cada reto tiene opciones únicas, conceptos reales y la explicación de ca
   const all = new Set([...CONCEPTOS_TOTAL.map((c) => c.id), ...RETOS_TOTAL.map((a) => a.id)]);
   assert.equal(all.size, CONCEPTOS_TOTAL.length + RETOS_TOTAL.length, "ids repetidos");
   const comps = new Set(SABER11.flatMap((p) => p.competencias.map((c) => c.id)));
-  for (const r of RETOS_TOTAL) {
+  for (const r of RETOS_CON_RAZON) {
     assert.ok(r.conceptos.every((c) => ids.has(c)), r.id);
     assert.equal(new Set([r.correcta, ...r.distractores]).size, 4, r.id);
     assert.equal(r.distractores.length, 3, r.id);

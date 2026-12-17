@@ -9,12 +9,13 @@ import { CONCEPTOS, APLICAR as BASE } from "../lib/game/server/zona-selva.mjs";
 import { RETOS } from "../lib/game/server/retos-saber11.mjs";
 import { SABER11_CONCEPTOS, SABER11_RETOS, SABER11_TEMAS } from "../lib/game/server/saber11-extension.mjs";
 import { SABER11_AMPLIACION_CONCEPTOS, SABER11_AMPLIACION_RETOS } from "../lib/game/server/saber11-ampliacion.mjs";
+import { SABER11_PROFUNDIDAD_CONCEPTOS, SABER11_PROFUNDIDAD_RETOS } from "../lib/game/server/saber11-profundidad.mjs";
 import { planRun, newProgress } from "../lib/game/logic.mjs";
 import { planBatch } from "../lib/game/progression.mjs";
 const APLICAR = [...BASE, ...RETOS];
-const CONCEPTOS_TOTAL = [...CONCEPTOS, ...SABER11_CONCEPTOS, ...SABER11_AMPLIACION_CONCEPTOS];
-const RETOS_TOTAL = [...APLICAR, ...SABER11_RETOS, ...SABER11_AMPLIACION_RETOS];
-const RETOS_CON_RAZON = [...RETOS, ...SABER11_RETOS, ...SABER11_AMPLIACION_RETOS];
+const CONCEPTOS_TOTAL = [...CONCEPTOS, ...SABER11_CONCEPTOS, ...SABER11_AMPLIACION_CONCEPTOS, ...SABER11_PROFUNDIDAD_CONCEPTOS];
+const RETOS_TOTAL = [...APLICAR, ...SABER11_RETOS, ...SABER11_AMPLIACION_RETOS, ...SABER11_PROFUNDIDAD_RETOS];
+const RETOS_CON_RAZON = [...RETOS, ...SABER11_RETOS, ...SABER11_AMPLIACION_RETOS, ...SABER11_PROFUNDIDAD_RETOS];
 
 const H = 3_600_000;
 const D = 24 * H;
@@ -218,9 +219,46 @@ test("el plan de combate real prioriza tarjetas Saber 11 y no arranca con defini
 
 test("el banco activo de El Dorado no importa los bancos elementales antiguos", () => {
   const source = readFileSync(new URL("../lib/game/server/bank.ts", import.meta.url), "utf8");
-  assert.match(source, /const CONCEPTOS_ACTIVOS = \[\.\.\.SABER11_CONCEPTOS, \.\.\.SABER11_AMPLIACION_CONCEPTOS\]/);
-  assert.match(source, /const RETOS_ACTIVOS = \[\.\.\.SABER11_RETOS, \.\.\.SABER11_AMPLIACION_RETOS\]/);
+  assert.match(source, /const CONCEPTOS_ACTIVOS = \[\.\.\.SABER11_CONCEPTOS, \.\.\.SABER11_AMPLIACION_CONCEPTOS, \.\.\.SABER11_PROFUNDIDAD_CONCEPTOS\]/);
+  assert.match(source, /const RETOS_ACTIVOS = \[\.\.\.SABER11_RETOS, \.\.\.SABER11_AMPLIACION_RETOS, \.\.\.SABER11_PROFUNDIDAD_RETOS\]/);
   assert.doesNotMatch(source, /zona-selva\.mjs|retos-saber11\.mjs/);
+});
+
+
+test("la profundización de El Dorado añade contenido avanzado y bien formado en las cinco pruebas", () => {
+  assert.ok(SABER11_PROFUNDIDAD_CONCEPTOS.length >= 45);
+  assert.ok(SABER11_PROFUNDIDAD_RETOS.length >= 16);
+  const topicIds = new Set(allTopics().map((t) => t.id));
+  const conceptIds = new Set(CONCEPTOS_TOTAL.map((c) => c.id));
+  for (const c of SABER11_PROFUNDIDAD_CONCEPTOS) {
+    assert.equal(c.prioridad, 3, c.id);
+    assert.ok(c.reverso.length > 100, c.id);
+    assert.ok(c.pregunta.length > 65, c.id);
+    assert.equal(c.distractores.length, 3, c.id);
+    assert.equal(new Set([c.correcta, ...c.distractores]).size, 4, c.id);
+    const topic = topicOf(c.id, c.tema);
+    assert.ok(topic && topicIds.has(topic), c.id + " → " + topic);
+  }
+  for (const r of SABER11_PROFUNDIDAD_RETOS) {
+    assert.equal(r.prioridad, 3, r.id);
+    assert.equal(new Set([r.correcta, ...r.distractores]).size, 4, r.id);
+    assert.equal(r.distractores.length, 3, r.id);
+    assert.equal(r.porque.length, 3, r.id);
+    assert.ok(r.conceptos.every((id) => conceptIds.has(id)), r.id);
+  }
+});
+
+test("los temas ampliados no sustituyen contenidos ni voces de Sabio, Yuma y Cacique", () => {
+  const npcSource = readFileSync(new URL("../lib/game/world/npcs.ts", import.meta.url), "utf8");
+  const topicSource = readFileSync(new URL("../lib/game/world/npc-saber11.ts", import.meta.url), "utf8");
+  assert.match(npcSource, /id === "sabio" \|\| id === "yuma" \|\| id === "cacique"\) continue/);
+  assert.doesNotMatch(topicSource, /^\s*(sabio|yuma|cacique):/m);
+  assert.match(npcSource, /Qué es la homeostasis 3-Cacique Guatavita\.mp3/);
+  assert.match(npcSource, /Como pasa la energia 3-Yuma\.mp3/);
+  assert.match(npcSource, /Por eso sus criaturas no caen-El sabio\.mp3/);
+  assert.match(topicSource, /conduct research/);
+  assert.match(topicSource, /Derecho Internacional Humanitario/);
+  assert.match(topicSource, /reactivo limitante|reactivos/);
 });
 
 test("la etiqueta heredada de acertijos no clasifica contenido arbitrario como lógica", () => {

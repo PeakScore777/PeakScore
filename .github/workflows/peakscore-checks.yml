@@ -302,7 +302,7 @@ jobs:
   juego-seguridad:
     name: El Dorado security tests (real Postgres)
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 25
     services:
       postgres:
         # Postgres desechable solo para las pruebas: nunca la base de producción.
@@ -337,6 +337,12 @@ jobs:
       # Falla si JUEGO_TEST_DATABASE_URL falta: las pruebas no se saltan en silencio.
       - name: El Dorado abuse tests against Postgres (anon/authenticated/service_role, RLS, concurrency)
         run: npm run test:juego-seguridad
+        env:
+          JUEGO_TEST_DATABASE_URL: postgresql://postgres:juego_ci_only@127.0.0.1:5432/postgres
+
+      # Rutas reales de Next.js (/api/juego/*) con sesión y sin ella, contra el mismo Postgres.
+      - name: El Dorado HTTP integration tests (real Next.js routes)
+        run: npm run test:juego-http
         env:
           JUEGO_TEST_DATABASE_URL: postgresql://postgres:juego_ci_only@127.0.0.1:5432/postgres
 

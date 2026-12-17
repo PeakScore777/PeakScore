@@ -142,9 +142,16 @@ test("la ampliación contiene preguntas y flashcards de nivel Saber 11", () => {
   }
 });
 
+test("la oferta activa cubre los 68 temas del mapa curricular ICFES", () => {
+  const active = [...SABER11_CONCEPTOS, ...SABER11_AMPLIACION_CONCEPTOS];
+  const covered = new Set(active.map((c) => topicOf(c.id, c.tema)).filter(Boolean));
+  const missing = allTopics().filter((topic) => !covered.has(topic.id)).map((topic) => topic.id);
+  assert.deepEqual(missing, []);
+});
+
 test("la ampliación nueva tiene tarjetas explicativas y retos contextualizados de Saber 11", () => {
-  assert.ok(SABER11_AMPLIACION_CONCEPTOS.length >= 35);
-  assert.ok(SABER11_AMPLIACION_RETOS.length >= 15);
+  assert.ok(SABER11_AMPLIACION_CONCEPTOS.length >= 60);
+  assert.ok(SABER11_AMPLIACION_RETOS.length >= 16);
   for (const c of SABER11_AMPLIACION_CONCEPTOS) {
     assert.equal(c.prioridad, 2, c.id);
     assert.ok(c.reverso.length > 100, c.id);

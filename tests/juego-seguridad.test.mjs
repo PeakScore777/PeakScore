@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { randomUUID } from "node:crypto";
 import pg from "pg";
+import { MIG, MIGRACIONES, STUBS } from "./helpers/juego-db.mjs";
 
 /**
  * Pruebas de abuso de El Dorado contra un Postgres REAL (no simulado).
@@ -21,13 +22,7 @@ import pg from "pg";
  * trigger de profiles que bloquea cambios de monedas sin operación interna.
  */
 const URL_BASE = process.env.JUEGO_TEST_DATABASE_URL;
-const MIG = new URL("../supabase/migrations/", import.meta.url).pathname;
-const MIGRACIONES = [
-  "20261215060000_juego_recompensas.sql",
-  "20261216040000_juego_dominio.sql",
-  "20261217050000_juego_partida_autoritativa.sql",
-  "20261217060000_private_tables_rls.sql",
-];
+
 
 const U1 = "00000000-0000-4000-8000-000000000001";
 const U2 = "00000000-0000-4000-8000-000000000002";
@@ -52,60 +47,7 @@ async function asUser(uid) {
   return c;
 }
 
-const STUBS = `
-do $$ begin
-  if not exists (select 1 from pg_roles where rolname = 'anon') then create role anon nologin; end if;
-  if not exists (select 1 from pg_roles where rolname = 'authenticated') then create role authenticated nologin; end if;
-  if not exists (select 1 from pg_roles where rolname = 'service_role') then create role service_role nologin bypassrls; end if;
-end $$;
-grant anon, authenticated, service_role to current_user;
-grant usage on schema public to anon, authenticated, service_role;
--- Privilegios por defecto de Supabase en public (los mismos que trae la plataforma).
-alter default privileges in schema public grant all on tables to anon, authenticated, service_role;
-alter default privileges in schema public grant all on functions to anon, authenticated, service_role;
-alter default privileges in schema public grant all on sequences to anon, authenticated, service_role;
 
-create schema auth;
-grant usage on schema auth to anon, authenticated, service_role;
-create function auth.uid() returns uuid language sql stable as
-  $f$ select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $f$;
-grant execute on function auth.uid() to anon, authenticated, service_role;
-
-create schema private;
-grant usage on schema private to anon, authenticated; -- igual que en producción
-
-create table public.profiles (id uuid primary key, coins integer not null default 0, xp integer not null default 0, role text not null default 'student');
-alter table public.profiles enable row level security;
-create policy profiles_select_own on public.profiles for select to authenticated using (id = auth.uid());
-
--- Réplica del trigger de producción: el dueño no puede cambiar monedas/rol
--- salvo dentro de una operación interna autorizada.
-create function public.prevent_profile_privilege_changes() returns trigger language plpgsql as $f$
-begin
-  if auth.uid() is not null and auth.uid() = old.id
-     and (new.coins is distinct from old.coins or new.role is distinct from old.role or new.xp is distinct from old.xp)
-     and coalesce(current_setting('peakscore.internal_operation', true), '') not in
-       ('update_user_streak','grant_gamification_reward','purchase_character','equip_character','purchase_avatar_offer') then
-    raise exception 'privilege change blocked' using errcode = '42501';
-  end if;
-  return new;
-end $f$;
-create trigger prevent_profile_privilege_changes before update on public.profiles
-  for each row execute function public.prevent_profile_privilege_changes();
-
-create function private.grant_avatar_offer(u uuid, o text, m text) returns void language sql as $f$ select $f$;
-
--- Tablas privadas existentes que la migración de RLS endurece (estructura mínima).
-create table private.creator_storage_budget (id int primary key);
-create table private.creator_drive_file_views (id int primary key);
-create table private.creator_video_daily_quota (id int primary key);
-create table private.blocked_signup_email_domains (domain text primary key);
-create table private.backup_20261214_characters (id int);
-create table private.backup_20261214_user_characters (id int);
-create table private.backup_20261214_selected_character (id int);
-
-insert into public.profiles(id) values ('${U1}'), ('${U2}');
-`;
 
 before(async () => {
   if (!URL_BASE) {
@@ -149,6 +91,13 @@ async function root() {
   return connect();
 }
 
+/** Preguntas asignadas de prueba: id → opciones (la correcta es siempre "ok"). */
+const PREG = (...ids) => JSON.stringify(ids.map((id) => ({ id, opciones: ["ok", "x", "y", "z"], correcta: "ok" })));
+const iniciar = async (c, uid, especie, tipo, nivel, req, jefe, ...cards) =>
+  (await c.query("select public.juego_combate_iniciar($1,$2,$3,$4,$5,$6,$7::jsonb) as id", [uid, especie, tipo, nivel, req, jefe, PREG(...(cards.length ? cards : ["celula", "membrana"]))])).rows[0].id;
+const responder = async (c, uid, comb, card, opcion) =>
+  (await c.query("select public.juego_combate_responder($1,$2,$3,$4) as r", [uid, comb, card, opcion])).rows[0].r;
+
 test("identidad: anon y authenticated no pueden ejecutar ninguna función del juego", async () => {
   const c = await svc();
   const { rows } = await c.query(`
@@ -178,8 +127,8 @@ test("identidad: anon y authenticated no pueden ejecutar ninguna función del ju
 
 test("RLS: un estudiante no lee ni escribe tablas privadas ni datos ajenos", async () => {
   const s = await svc();
-  await s.query("select public.juego_registrar_evidencias($1,'celula',array['celula'],'reconocer','combate',null,true)", [U1]);
-  await s.query("select public.juego_registrar_evidencias($1,'gen',array['gen'],'reconocer','combate',null,true)", [U2]);
+  await s.query("select public.juego_registrar_evidencias($1,'celula',array['celula'],'reconocer','combate',null,true,null)", [U1]);
+  await s.query("select public.juego_registrar_evidencias($1,'gen',array['gen'],'reconocer','combate',null,true,null)", [U2]);
   const u = await asUser(U1);
   const seen = (await u.query("select user_id from public.juego_evidencias")).rows;
   assert.ok(seen.length >= 1 && seen.every((r) => r.user_id === U1), "solo ve sus evidencias");
@@ -256,7 +205,7 @@ test("evidencias: tope atómico de 1500 por día, lote completo o nada, concepto
   const conns = await Promise.all(Array.from({ length: 8 }, () => svc()));
   const U4 = randomUUID();
   await conns[0].query("insert into public.profiles(id) values ($1)", [U4]);
-  const ev = (c, i, conceptos) => c.query("select public.juego_registrar_evidencias($1,$2,$3,'reconocer','combate',null,true) as n", [U4, `card${i}`, conceptos]);
+  const ev = (c, i, conceptos) => c.query("select public.juego_registrar_evidencias($1,$2,$3,'reconocer','combate',null,true,null) as n", [U4, `card${i}`, conceptos]);
   // 1495 de una, para llegar cerca del tope rápido.
   await conns[0].query(`insert into public.juego_evidencias(user_id, concept_id, card_id, modo, contexto, correcta)
     select $1, 'pre-' || g, 'pre', 'reconocer', 'combate', true from generate_series(1, 1495) g`, [U4]);
@@ -271,13 +220,13 @@ test("evidencias: tope atómico de 1500 por día, lote completo o nada, concepto
   await assert.rejects(ev(conns[1], 99, ["MAL CONCEPTO"]), /./, "concepto inválido");
   await assert.rejects(ev(conns[1], 99, ["a1", "b1", "c1", "d1", "e1", "f1"]), /./, "lote de más de 5");
   await assert.rejects(ev(conns[1], 99, []), /./, "lote vacío");
-  await assert.rejects(conns[1].query("select public.juego_registrar_evidencias($1,'c','{a1}','inventado','combate',null,true)", [U4]), /./, "modo inválido");
+  await assert.rejects(conns[1].query("select public.juego_registrar_evidencias($1,'c','{a1}','inventado','combate',null,true,null)", [U4]), /./, "modo inválido");
 });
 
 test("evidencia con pista se marca y el modo autoeval nunca prueba dominio", async () => {
   const s = await svc();
   await s.query("select public.juego_marcar_pista($1,'pistada',array['a','b'])", [U1]);
-  await s.query("select public.juego_registrar_evidencias($1,'pistada',array['pistada'],'aplicar','combate','ciencias.interpretar',true)", [U1]);
+  await s.query("select public.juego_registrar_evidencias($1,'pistada',array['pistada'],'aplicar','combate','ciencias.interpretar',true,null)", [U1]);
   const r = (await s.query("select con_pista from public.juego_evidencias where user_id=$1 and card_id='pistada'", [U1])).rows[0];
   assert.equal(r.con_pista, true);
 });
@@ -319,20 +268,20 @@ test("combates: sin aciertos no hay premio, demasiado rápido se pierde, se cier
   await partidaCon(s, U7);
   const mat = JSON.stringify({ "colmillo": 2 });
   // Sin partida no se puede iniciar.
-  await assert.rejects(s.query("select public.juego_combate_iniciar($1,'lobo','normal',3,1,null)", [randomUUID()]), /./);
+  await assert.rejects(iniciar(s, randomUUID(), "lobo", "normal", 3, 1, null), /./);
   // Cerrar sin aciertos.
-  const c1 = (await s.query("select public.juego_combate_iniciar($1,'lobo','normal',3,1,null) as id", [U7])).rows[0].id;
+  const c1 = await iniciar(s, U7, "lobo", "normal", 3, 1, null);
   const r1 = (await s.query("select public.juego_combate_cerrar($1,$2,50,20,$3,0) as r", [U7, c1, mat])).rows[0].r;
   assert.equal(r1.estado, "sin-premio", "sin aciertos no gana");
   // Acierto y cierre inmediato: demasiado rápido.
-  const c2 = (await s.query("select public.juego_combate_iniciar($1,'lobo','normal',3,1,null) as id", [U7])).rows[0].id;
-  await s.query("select public.juego_combate_acierto($1,$2,'celula')", [U7, c2]);
+  const c2 = await iniciar(s, U7, "lobo", "normal", 3, 1, null);
+  await responder(s, U7, c2, "celula", "ok");
   const r2 = (await s.query("select public.juego_combate_cerrar($1,$2,50,20,$3,0) as r", [U7, c2, mat])).rows[0].r;
   assert.equal(r2.estado, "sin-premio", "cierre instantáneo no paga");
   // Combate válido (lo envejecemos 5 s), cerrado 10 veces en paralelo: un solo premio.
-  const c3 = (await s.query("select public.juego_combate_iniciar($1,'lobo','normal',3,1,null) as id", [U7])).rows[0].id;
-  await s.query("select public.juego_combate_acierto($1,$2,'celula')", [U7, c3]);
-  await s.query("select public.juego_combate_acierto($1,$2,'celula')", [U7, c3]); // misma carta: no suma doble
+  const c3 = await iniciar(s, U7, "lobo", "normal", 3, 1, null);
+  await responder(s, U7, c3, "celula", "ok");
+  await responder(s, U7, c3, "celula", "ok"); // misma carta: no suma doble
   await (await root()).query("update private.juego_combates set created_at = created_at - interval '5 seconds' where id = $1", [c3]);
   const rs = await Promise.all(Array.from({ length: 10 }, (_, i) => conns[i % 6].query("select public.juego_combate_cerrar($1,$2,50,20,$3,0) as r", [U7, c3, mat])));
   assert.equal(rs.filter((r) => r.rows[0].r.estado === "ganado").length, 1, "un combate paga una vez");
@@ -343,9 +292,9 @@ test("combates: sin aciertos no hay premio, demasiado rápido se pierde, se cier
   // Otro usuario no puede sumar aciertos ni cerrar un combate ajeno.
   const U8 = randomUUID();
   await partidaCon(s, U8);
-  const c4 = (await s.query("select public.juego_combate_iniciar($1,'lobo','normal',3,1,null) as id", [U7])).rows[0].id;
-  const hit = (await s.query("select public.juego_combate_acierto($1,$2,'celula') as n", [U8, c4])).rows[0].n;
-  assert.ok(!hit, "acierto en combate ajeno no cuenta");
+  const c4 = await iniciar(s, U7, "lobo", "normal", 3, 1, null);
+  const hit = await responder(s, U8, c4, "celula", "ok");
+  assert.equal(hit.estado, "rechazado", "acierto en combate ajeno no cuenta");
   await (await root()).query("update private.juego_combates set created_at = created_at - interval '5 seconds' where id = $1", [c4]);
   const ajeno = (await s.query("select public.juego_combate_cerrar($1,$2,50,20,$3,0) as r", [U8, c4, mat])).rows[0].r;
   assert.notEqual(ajeno.estado, "ganado", "no se cobra un combate ajeno");
@@ -354,9 +303,9 @@ test("combates: sin aciertos no hay premio, demasiado rápido se pierde, se cier
   await assert.rejects(s.query("select public.juego_combate_cerrar($1,$2,10,999999,$3,0)", [U7, c4, mat]), /./, "oro fuera de rango");
   await assert.rejects(s.query("select public.juego_combate_cerrar($1,$2,10,10,$3,0)", [U7, c4, JSON.stringify({ colmillo: 500 })]), /./, "materiales fuera de rango");
   // Nivel de la criatura acotado al del jugador.
-  const c5 = (await s.query("select public.juego_combate_iniciar($1,'lobo','normal',60,1,null) as id", [U7])).rows[0].id;
+  const c5 = await iniciar(s, U7, "lobo", "normal", 60, 1, null);
   const nivel = (await (await root()).query("select nivel from private.juego_combates where id=$1", [c5])).rows[0].nivel;
-  assert.ok(nivel <= 5, `nivel acotado (es ${nivel})`);
+  assert.ok(nivel <= 3, `nivel acotado al del jugador + 2 (es ${nivel})`);
 });
 
 test("jefes: el bono se paga solo la primera vez", async () => {
@@ -364,9 +313,9 @@ test("jefes: el bono se paga solo la primera vez", async () => {
   const U9 = randomUUID();
   await partidaCon(s, U9);
   const win = async () => {
-    const c = (await s.query("select public.juego_combate_iniciar($1,'caudillo','jefe',8,2,'jefe-fortaleza') as id", [U9])).rows[0].id;
-    await s.query("select public.juego_combate_acierto($1,$2,'a1')", [U9, c]);
-    await s.query("select public.juego_combate_acierto($1,$2,'b1')", [U9, c]);
+    const c = await iniciar(s, U9, "caudillo", "jefe", 8, 2, "jefe-fortaleza", "a1", "b1");
+    await responder(s, U9, c, "a1", "ok");
+    await responder(s, U9, c, "b1", "ok");
     await (await root()).query("update private.juego_combates set created_at = created_at - interval '10 seconds' where id = $1", [c]);
     return (await s.query("select public.juego_combate_cerrar($1,$2,100,50,'{}'::jsonb,220) as r", [U9, c])).rows[0].r;
   };
@@ -433,4 +382,120 @@ test("rate limit distribuido: cuenta por clave y bloquea al pasar el cupo", asyn
   assert.equal(rs.filter((r) => r.rows[0].ok).length, 15, "pista: 15 por minuto");
   await assert.rejects(conns[0].query("select public.juego_consumir_limite('evil key','pista')"), /./, "clave inválida");
   await assert.rejects(conns[0].query("select public.juego_consumir_limite($1,'inventado')", [key]), /./, "bucket inválido");
+});
+
+// ---------------------------------------------------------------------------
+// Aciertos de combate autoritativos: solo preguntas asignadas y respuestas
+// explícitas. Numeración = casos 4.3 de la misión de cierre.
+
+test("combate: sin elección explícita (tiempo agotado) nunca suma", async () => {
+  const s = await svc();
+  const u = randomUUID();
+  await partidaCon(s, u);
+  const c = await iniciar(s, u, "lobo", "normal", 3, 1, null, "celula", "membrana");
+  const r = await responder(s, u, c, "celula", null); // caso 1 y 2
+  assert.equal(r.estado, "agotado");
+  const row = (await (await root()).query("select aciertos from private.juego_combates where id=$1", [c])).rows[0];
+  assert.equal(row.aciertos, 0);
+  await (await root()).query("update private.juego_combates set created_at = created_at - interval '5 seconds' where id = $1", [c]);
+  const cierre = (await s.query("select public.juego_combate_cerrar($1,$2,50,20,'{}'::jsonb,0) as r", [u, c])).rows[0].r;
+  assert.equal(cierre.estado, "sin-premio", "caso 11: sin aciertos no hay premio");
+});
+
+test("combate: preguntas no asignadas, cambiadas, inventadas o de otro combate se rechazan", async () => {
+  const s = await svc();
+  const u = randomUUID();
+  await partidaCon(s, u);
+  const c1 = await iniciar(s, u, "lobo", "normal", 3, 1, null, "celula", "membrana");
+  const c2 = await iniciar(s, u, "lobo", "normal", 3, 1, null, "atp", "gen");
+  assert.equal((await responder(s, u, c1, "atp", "ok")).estado, "rechazado", "caso 3/6: pregunta de otro combate");
+  assert.equal((await responder(s, u, c1, "nucleo", "ok")).estado, "rechazado", "caso 4: pregunta existente no asignada");
+  assert.equal((await responder(s, u, c1, "inventada-xyz", "ok")).estado, "rechazado", "caso 5: inventada");
+  assert.equal((await responder(s, u, c1, "celula", "opcion-falsa")).estado, "rechazado", "opción no asignada");
+  await assert.rejects(responder(s, u, c1, "<script>", "ok"), /./, "id con formato inválido");
+  const n = (await (await root()).query("select sum(aciertos)::int n from private.juego_combates where id in ($1,$2)", [c1, c2])).rows[0].n;
+  assert.equal(n, 0);
+});
+
+test("combate: 100 repeticiones y 100 en paralelo del mismo acierto cuentan una vez", async () => {
+  const conns = await Promise.all(Array.from({ length: 8 }, () => svc()));
+  const u = randomUUID();
+  await partidaCon(conns[0], u);
+  const c = await iniciar(conns[0], u, "lobo", "normal", 3, 1, null, "celula", "membrana");
+  for (let i = 0; i < 100; i++) await responder(conns[0], u, c, "celula", "ok"); // caso 7
+  const rs = await Promise.all(Array.from({ length: 100 }, (_, i) => responder(conns[i % 8], u, c, "membrana", "ok"))); // caso 8
+  assert.equal(rs.filter((r) => r.estado === "acierto").length, 1);
+  const row = (await (await root()).query("select aciertos from private.juego_combates where id=$1", [c])).rows[0];
+  assert.equal(row.aciertos, 2);
+  // Una respuesta equivocada no suma; una correcta posterior en la misma pregunta suma una sola vez.
+  const c3 = await iniciar(conns[0], u, "lobo", "normal", 3, 1, null, "gen", "atp");
+  assert.equal((await responder(conns[0], u, c3, "gen", "x")).estado, "fallo");
+  assert.equal((await responder(conns[0], u, c3, "gen", "ok")).estado, "acierto");
+  assert.equal((await responder(conns[0], u, c3, "gen", "ok")).estado, "repetido");
+});
+
+test("combate: ajeno, cerrado o vencido no recibe aciertos ni paga a otro usuario", async () => {
+  const s = await svc();
+  const a = randomUUID();
+  const b = randomUUID();
+  await partidaCon(s, a);
+  await partidaCon(s, b);
+  const c = await iniciar(s, a, "lobo", "normal", 3, 1, null, "celula", "membrana");
+  assert.equal((await responder(s, b, c, "celula", "ok")).estado, "rechazado", "caso 9: combate ajeno");
+  await responder(s, a, c, "celula", "ok");
+  await (await root()).query("update private.juego_combates set created_at = created_at - interval '5 seconds' where id = $1", [c]);
+  const ajeno = (await s.query("select public.juego_combate_cerrar($1,$2,50,20,'{}'::jsonb,0) as r", [b, c])).rows[0].r;
+  assert.notEqual(ajeno.estado, "ganado", "caso 14: cobrar el combate de otro");
+  const ok = (await s.query("select public.juego_combate_cerrar($1,$2,50,20,'{}'::jsonb,0) as r", [a, c])).rows[0].r;
+  assert.equal(ok.estado, "ganado");
+  assert.equal((await responder(s, a, c, "membrana", "ok")).estado, "rechazado", "caso 10: combate cerrado");
+  const viejo = await iniciar(s, a, "lobo", "normal", 3, 1, null, "gen", "atp");
+  await (await root()).query("update private.juego_combates set created_at = created_at - interval '31 minutes' where id = $1", [viejo]);
+  assert.equal((await responder(s, a, viejo, "gen", "ok")).estado, "rechazado", "combate vencido");
+});
+
+test("combate: cierre demasiado rápido y 100 cobros en paralelo", async () => {
+  const conns = await Promise.all(Array.from({ length: 10 }, () => svc()));
+  const u = randomUUID();
+  await partidaCon(conns[0], u);
+  const rapido = await iniciar(conns[0], u, "lobo", "normal", 3, 1, null, "celula");
+  await responder(conns[0], u, rapido, "celula", "ok");
+  const r = (await conns[0].query("select public.juego_combate_cerrar($1,$2,50,20,'{}'::jsonb,0) as r", [u, rapido])).rows[0].r;
+  assert.equal(r.estado, "sin-premio", "caso 12");
+  const c = await iniciar(conns[0], u, "lobo", "normal", 3, 1, null, "celula");
+  await responder(conns[0], u, c, "celula", "ok");
+  await (await root()).query("update private.juego_combates set created_at = created_at - interval '5 seconds' where id = $1", [c]);
+  const rs = await Promise.all(Array.from({ length: 100 }, (_, i) => conns[i % 10].query("select public.juego_combate_cerrar($1,$2,50,20,'{}'::jsonb,0) as r", [u, c])));
+  assert.equal(rs.filter((x) => x.rows[0].r.estado === "ganado").length, 1);
+  const p = (await conns[0].query("select public.juego_partida_obtener($1,0,0) as p", [u])).rows[0].p;
+  assert.equal(p.oro, 20);
+});
+
+test("combate: el conjunto asignado no se puede ampliar ni crear con preguntas malformadas", async () => {
+  const s = await svc();
+  const u = randomUUID();
+  await partidaCon(s, u);
+  const mal = (arr) => s.query("select public.juego_combate_iniciar($1,'lobo','normal',3,1,null,$2::jsonb)", [u, JSON.stringify(arr)]);
+  await assert.rejects(mal([]), /./, "sin preguntas");
+  await assert.rejects(mal([{ id: "celula", opciones: ["ok", "ok", "y", "z"], correcta: "ok" }]), /./, "opciones repetidas");
+  await assert.rejects(mal([{ id: "celula", opciones: ["a", "x", "y", "z"], correcta: "ok" }]), /./, "correcta fuera de las opciones");
+  await assert.rejects(mal([{ id: "celula", opciones: ["ok", "x", "y"], correcta: "ok" }]), /./, "tres opciones");
+  await assert.rejects(mal(Array.from({ length: 31 }, (_, i) => ({ id: `c${i}x`, opciones: ["ok", "x", "y", "z"], correcta: "ok" }))), /./, "más de 30");
+  // No hay función para añadir preguntas a un combate, y la tabla es privada.
+  const fns = (await s.query("select proname from pg_proc where proname like 'juego_combate%'")).rows.map((r) => r.proname).sort();
+  assert.deepEqual(fns, ["juego_combate_cerrar", "juego_combate_iniciar", "juego_combate_leer", "juego_combate_responder"]);
+  const auth = await asUser(u);
+  await assert.rejects(auth.query("insert into private.juego_combate_preguntas values ($1,'x1','{ok,x,y,z}','ok')", [randomUUID()]), /permission denied/);
+});
+
+test("evidencias: la misma respuesta reenviada no se duplica", async () => {
+  const s = await svc();
+  const u = randomUUID();
+  await s.query("insert into public.profiles(id) values ($1)", [u]);
+  const intento = randomUUID();
+  const ev = () => s.query("select public.juego_registrar_evidencias($1,'celula',array['celula','membrana'],'reconocer','combate',null,true,$2) as n", [u, intento]);
+  const rs = await Promise.all(Array.from({ length: 20 }, ev));
+  assert.equal(rs.filter((r) => r.rows[0].n === 2).length, 1);
+  const n = (await s.query("select count(*)::int n from public.juego_evidencias where user_id=$1", [u])).rows[0].n;
+  assert.equal(n, 2);
 });

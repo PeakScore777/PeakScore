@@ -13,6 +13,7 @@
 import type { AvatarDirection } from "@/lib/avatar/lpc-catalog";
 import { ANIM, drawActor, type ActorSprites, type GameAnim } from "@/lib/game/sprites";
 import { canHear, canSee, decide, sensesOf } from "@/lib/game/ai/percepcion.mjs";
+import { chooseThreat, fleePoint } from "@/lib/game/ai/tacticas.mjs";
 import { drawSprite, type ArtSet } from "./art";
 import { T, TILE, isSolid, terrainAt, zoneAt, type EnemySpecies, type Poi, type SpawnZone, type WorldMap, type Zone } from "./map";
 import { hash2, makeCanvas } from "./pixel";
@@ -69,6 +70,13 @@ export type Actor = {
   duel?: string | null;
   duelHp?: number;
   duelCooldown?: number;
+  /** Alertas locales: los civiles avisan a guardias cercanos y conservan la última amenaza. */
+  nextNpcSense?: number;
+  alertEnemy?: string | null;
+  alertUntil?: number;
+  alertCooldown?: number;
+  fleeTarget?: { x: number; y: number } | null;
+  fleeUntil?: number;
   flashMs?: number;
   knockX?: number;
 };
@@ -519,45 +527,172 @@ export class World {
     }
   }
 
-  /** Un peleador del mundo contra una criatura: se acercan y se dan hasta que una cae. */
+  /** Línea de visión u oído para una persona o criatura. */
+  private canPerceive(observer: Actor, target: Actor, senses: ReturnType<typeof sensesOf>, range: number) {
+    const distance = Math.hypot(target.x - observer.x, target.y - observer.y);
+    if (distance > range) return false;
+    return distance <= 28 ||
+      canSee(observer, target, senses, (x, y) => this.blockedAt(x, y)) ||
+      canHear(distance, senses, target);
+  }
+
+  /** Abre un duelo único entre un guardia y una criatura, sin depender de sus sprites. */
+  private beginDuel(defender: Actor, enemy: Actor) {
+    if (
+      defender.kind !== "npc" || !defender.fighter || defender.hidden ||
+      defender.duel || defender.action || enemy.kind !== "enemy" ||
+      enemy.state === "dead" || enemy.state === "duel" || enemy.duel
+    ) return false;
+
+    defender.duel = enemy.id;
+    defender.duelStart = this.time;
+    defender.stuck = 0;
+    defender.duelHp = 4;
+    enemy.stuck = 0;
+    enemy.state = "duel";
+    enemy.duel = defender.id;
+    enemy.duelHp = 3 + (enemy.elite ? 1 : 0) + ((enemy.level ?? 1) >= 12 ? 1 : 0);
+    defender.duelCooldown = 350;
+    enemy.duelCooldown = 900;
+    enemy.target = null;
+    defender.fleeTarget = null;
+    defender.fleeUntil = undefined;
+    defender.running = false;
+    defender.dir = dirTo(defender, enemy);
+    enemy.dir = dirTo(enemy, defender);
+    defender.bubble = {
+      text: ["¡Atrás, criatura!", "¡Yo me encargo!", "¡Por la aldea!", "¡Ven acá!"][Math.floor(Math.random() * 4)],
+      until: this.time + 1800,
+    };
+    enemy.bubble = { text: "!", until: this.time + 900 };
+    return true;
+  }
+
+  /** Una persona en peligro avisa a los luchadores cercanos. */
+  private alertNearbyFighters(civilian: Actor, enemy: Actor) {
+    if (this.time < (civilian.alertCooldown ?? 0)) return;
+    civilian.alertCooldown = this.time + 3200;
+    for (const ally of this.actors.values()) {
+      if (ally.kind !== "npc" || !ally.fighter || ally.hidden || ally.duel) continue;
+      if (Math.hypot(ally.x - civilian.x, ally.y - civilian.y) > 300) continue;
+      ally.alertEnemy = enemy.id;
+      ally.alertUntil = this.time + 7000;
+      if (!ally.bubble || this.time >= ally.bubble.until) {
+        ally.bubble = { text: ["¡Voy!", "¡Aguanta!", "¡Guardia, en camino!"][Math.floor(Math.random() * 3)], until: this.time + 1300 };
+      }
+    }
+  }
+
+  /** Los civiles no se quedan quietos ante una criatura: huyen, buscan salida y piden ayuda. */
+  private updateCivilian(a: Actor, dt: number): boolean {
+    if (a.hidden) return false;
+
+    if (this.time >= (a.nextNpcSense ?? 0)) {
+      a.nextNpcSense = this.time + 210 + Math.random() * 110;
+      const enemies = [...this.actors.values()].filter((e) => e.kind === "enemy" && e.state !== "dead");
+      const senses = sensesOf("civil");
+      const threat = chooseThreat(a, enemies, {
+        radius: 195,
+        includeEngaged: true,
+        canPerceive: (e, distance) =>
+          this.canPerceive(a, e, senses, 195) ||
+          ((e.state === "chase" || e.state === "search") && distance < 125),
+      });
+
+      if (threat) {
+        const visible = enemies.filter((e) =>
+          Math.hypot(e.x - a.x, e.y - a.y) < 230 &&
+          (this.canPerceive(a, e, senses, 230) || (e.state === "duel" && Math.hypot(e.x - a.x, e.y - a.y) < 140))
+        );
+        const goal = fleePoint(a, visible.length ? visible : [threat], 155, (x, y) => this.blockedAt(x, y));
+        if (goal) {
+          a.fleeTarget = goal;
+          a.fleeUntil = this.time + 2400;
+          a.target = null;
+          a.idleUntil = 0;
+          a.running = true;
+          a.bubble = {
+            text: ["¡Auxilio!", "¡Una criatura!", "¡Aléjate!", "¡Guardias!"][Math.floor(Math.random() * 4)],
+            until: this.time + 1900,
+          };
+        }
+        this.alertNearbyFighters(a, threat);
+      } else if (a.fleeTarget && this.time >= (a.fleeUntil ?? 0)) {
+        a.fleeTarget = null;
+        a.fleeUntil = undefined;
+        a.running = false;
+        a.target = a.home ? { ...a.home } : null;
+        a.idleUntil = this.time;
+      }
+    }
+
+    if (a.fleeTarget && this.time < (a.fleeUntil ?? 0)) {
+      a.running = true;
+      const arrived = this.walkTo(a, a.fleeTarget, NPC_SPEED * 2.15, dt);
+      if (arrived) {
+        a.fleeTarget = null;
+        a.fleeUntil = this.time + 650;
+        a.running = false;
+      } else if ((a.stuck ?? 0) > 700) {
+        this.unstick(a);
+        a.fleeTarget = null;
+        a.stuck = 0;
+      }
+      return true;
+    }
+    return false;
+  }
+
+  /** Un peleador del mundo contra una criatura: buscan amenazas y se defienden mutuamente. */
   private updateDuel(a: Actor, dt: number): boolean {
     if (!a.fighter || a.hidden) return false;
     if (!a.duel) {
-      if (a.action) return true;
-      if (a.duelRest && this.time < a.duelRest) return false;
-      for (const e of this.actors.values()) {
-        if (e.kind !== "enemy" || (e.state !== "wander" && e.state !== "return") || !e.sprites || e.duel) continue;
-        if (Math.hypot(e.x - a.x, e.y - a.y) < 190 && Math.hypot(e.x - this.player.x, e.y - this.player.y) > 56) {
-          a.duel = e.id;
-          a.duelStart = this.time;
-          a.stuck = 0;
-          e.stuck = 0;
-          e.state = "duel";
-          e.duel = a.id;
-          e.duelHp = 3;
-          a.duelCooldown = 400;
-          e.duelCooldown = 1200;
-          e.target = null;
-          a.bubble = { text: ["¡Atrás, criatura!", "¡Yo me encargo!", "¡Por la aldea!", "¡Ven acá!"][Math.floor(Math.random() * 4)], until: this.time + 1800 };
-          break;
+      if (a.action || (a.duelRest ?? 0) > this.time || this.time < (a.nextNpcSense ?? 0)) return false;
+      a.nextNpcSense = this.time + 150 + Math.random() * 100;
+      const preferredId = (a.alertUntil ?? 0) > this.time ? a.alertEnemy : null;
+      const senses = sensesOf("guardia");
+      const candidates = [...this.actors.values()].filter((e) =>
+        e.kind === "enemy" && e.state !== "dead" && e.state !== "duel" && !e.duel
+      );
+      const target = chooseThreat(a, candidates, {
+        radius: 265,
+        preferredId,
+        canPerceive: (e, distance) =>
+          this.canPerceive(a, e, senses, 265) ||
+          (e.id === preferredId && distance <= 255),
+      });
+      if (target) {
+        this.beginDuel(a, target);
+        if (a.alertEnemy === target.id) {
+          a.alertEnemy = null;
+          a.alertUntil = 0;
         }
       }
       return Boolean(a.duel);
     }
+
     const e = this.actors.get(a.duel);
-    if (!e || e.state !== "duel") { a.duel = null; a.action = null; return false; }
-    // Si el jugador se mete, la criatura lo prefiere a él.
-    if (Math.hypot(e.x - this.player.x, e.y - this.player.y) < 40 && !this.paused) {
-      e.lastDuel = a.id;
-      e.state = "chase"; e.duel = null; a.duel = null; return false;
-    }
-    const d = Math.hypot(e.x - a.x, e.y - a.y);
-    // Atascados o pelea eterna: se separan y cada uno sigue con lo suyo.
-    if ((a.stuck ?? 0) > 1200 || (e.stuck ?? 0) > 1200 || this.time - (a.duelStart ?? this.time) > 30_000) {
-      a.duel = null; a.action = null; a.duelRest = this.time + 6000; a.stuck = 0;
-      e.duel = null; e.action = null; e.state = "return"; e.stuck = 0;
+    if (!e || e.kind !== "enemy" || e.state !== "duel" || e.duel !== a.id) {
+      a.duel = null;
+      a.action = null;
       return false;
     }
+
+    const d = Math.hypot(e.x - a.x, e.y - a.y);
+    // Si alguien queda atascado o la pelea se eterniza, ambos se separan.
+    if ((a.stuck ?? 0) > 1500 || (e.stuck ?? 0) > 1500 || this.time - (a.duelStart ?? this.time) > 32_000) {
+      a.duel = null;
+      a.action = null;
+      a.duelRest = this.time + 5000;
+      a.stuck = 0;
+      e.duel = null;
+      e.action = null;
+      e.state = "return";
+      e.sense = { estado: "regreso", ultima: null, desde: this.time };
+      e.stuck = 0;
+      return false;
+    }
+
     a.dir = dirTo(a, e);
     e.dir = dirTo(e, a);
     if (d > 34) {
@@ -565,15 +700,22 @@ export class World {
       if (!e.action) this.walkTo(e, { x: a.x + (e.x < a.x ? -30 : 30), y: a.y }, ENEMY_WANDER * 1.5, dt);
       return true;
     }
+
     a.moving = false;
     e.moving = false;
+    a.running = false;
+    e.running = false;
     a.duelCooldown = (a.duelCooldown ?? 0) - dt;
     e.duelCooldown = (e.duelCooldown ?? 0) - dt;
-    const burst = (x: number, y: number, color: string) => { for (let i = 0; i < 6; i++) this.spawnParticle("chispa", x + (Math.random() - 0.5) * 16, y + (Math.random() - 0.5) * 12, color); };
+    const burst = (x: number, y: number, color: string) => {
+      for (let i = 0; i < 6; i++) this.spawnParticle("chispa", x + (Math.random() - 0.5) * 16, y + (Math.random() - 0.5) * 12, color);
+    };
+
     if (!a.action && !e.action && a.duelCooldown <= 0) {
-      a.duelCooldown = 1100 + Math.random() * 500;
+      a.duelCooldown = 1050 + Math.random() * 450;
       a.action = {
-        anim: a.attackAnim ?? "slash", t: this.time,
+        anim: a.attackAnim ?? "slash",
+        t: this.time,
         hit: () => {
           e.flashMs = 140;
           e.knockX = (e.x > a.x ? 1 : -1) * 6;
@@ -594,14 +736,37 @@ export class World {
         },
       };
     } else if (!a.action && !e.action && e.duelCooldown <= 0 && (e.duelHp ?? 0) > 0) {
-      e.duelCooldown = 1300 + Math.random() * 600;
+      e.duelCooldown = 1250 + Math.random() * 550;
       e.action = {
-        anim: "slash", t: this.time,
+        anim: "slash",
+        t: this.time,
         hit: () => {
           a.flashMs = 140;
           a.knockX = (a.x > e.x ? 1 : -1) * 6;
+          a.duelHp = (a.duelHp ?? 4) - 1;
           burst(a.x, a.y - 26, "#ff6b6b");
           this.spawnText(a.x, a.y - 58, `-${6 + Math.floor(Math.random() * 8)}`, "#ff8a8a");
+          if ((a.duelHp ?? 0) <= 0) {
+            a.duel = null;
+            a.stuck = 0;
+            a.fleeTarget = null;
+            a.fleeUntil = undefined;
+            a.running = false;
+            a.duelRest = this.time + 10_000;
+            a.idleUntil = a.duelRest;
+            a.target = a.home ? { ...a.home } : null;
+            e.duel = null;
+            e.state = "return";
+            e.sense = { estado: "regreso", ultima: null, desde: this.time };
+            a.action = {
+              anim: "hurt",
+              t: this.time,
+              end: () => {
+                a.bubble = { text: "¡Necesito refuerzos!", until: this.time + 2400 };
+                a.moving = false;
+              },
+            };
+          }
         },
       };
     }
@@ -615,8 +780,12 @@ export class World {
   private updateNpc(a: Actor, dt: number, night: boolean) {
     const p = this.player;
     const dist = Math.hypot(a.x - p.x, a.y - p.y);
-    if (night && a.duel) { a.duel = null; a.action = null; }
-    if (!night && this.updateDuel(a, dt)) return;
+    // Los combatientes siguen protegiendo incluso de noche; los demás buscan refugio.
+    if (a.fighter) {
+      if (this.updateDuel(a, dt)) return;
+    } else if (this.updateCivilian(a, dt)) {
+      return;
+    }
 
     // De noche, cada quien a lo suyo.
     if (night && a.night === "casa" && a.door) {
@@ -645,6 +814,7 @@ export class World {
     // Si el jugador está al lado, se queda quieto y lo mira.
     if (dist < 54) {
       a.moving = false;
+      a.running = false;
       a.dir = dirTo(a, p);
       return;
     }
@@ -705,13 +875,29 @@ export class World {
 
   private updateEnemy(a: Actor, dt: number, playerSafe: boolean) {
     if (a.state === "duel") {
-      // Si su rival ya no pelea (se fue a dormir, se escondió), vuelve a lo suyo.
+      // El duelo continúa aunque la criatura haya perdido de vista al jugador.
       const partner = a.duel ? this.actors.get(a.duel) : null;
-      if (partner && partner.duel === a.id && !partner.hidden) return;
+      if (partner && partner.kind === "npc" && partner.duel === a.id && !partner.hidden) return;
       a.duel = null;
       a.action = null;
       a.state = "return";
     }
+
+    // Las criaturas también reconocen a los guardianes y pueden iniciar el
+    // enfrentamiento; no esperan a que el NPC dé el primer golpe.
+    if (!a.duel && this.time >= (a.nextNpcSense ?? 0)) {
+      a.nextNpcSense = this.time + 210 + Math.random() * 90;
+      const senses = sensesOf(a.species);
+      const defenders = [...this.actors.values()].filter((n) =>
+        n.kind === "npc" && n.fighter && !n.hidden && !n.duel
+      );
+      const defender = chooseThreat(a, defenders, {
+        radius: Math.min(220, senses.vista),
+        canPerceive: (n) => this.canPerceive(a, n, senses, Math.min(220, senses.vista)),
+      });
+      if (defender && this.beginDuel(defender, a)) return;
+    }
+
     const p = this.player;
     const dist = Math.hypot(a.x - p.x, a.y - p.y);
     const spawn = a.spawn!;

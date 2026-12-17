@@ -3,6 +3,7 @@
 import Image from "next/image";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import InsigniasSkeleton from "./InsigniasSkeleton";
+import VitrinaInsignias from "@/components/perfil/VitrinaInsignias";
 import { createPortal } from "react-dom";
 import {
   useCallback,
@@ -360,6 +361,8 @@ export default function InsigniasPage() {
             </button>
           </div>
         </section>
+
+        <VitrinaInsignias />
       </div>
 
       {hoveredBoss &&

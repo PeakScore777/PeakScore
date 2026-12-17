@@ -2,6 +2,7 @@ import "server-only";
 
 import { SABER11_CONCEPTOS, SABER11_RETOS, SABER11_TEMAS } from "./saber11-extension.mjs";
 import { SABER11_AMPLIACION_CONCEPTOS, SABER11_AMPLIACION_RETOS } from "./saber11-ampliacion.mjs";
+import { SABER11_PROFUNDIDAD_CONCEPTOS, SABER11_PROFUNDIDAD_RETOS } from "./saber11-profundidad.mjs";
 import { competenciaOf, topicOf } from "../curriculum/mapa.mjs";
 
 /**
@@ -12,14 +13,14 @@ import { competenciaOf, topicOf } from "../curriculum/mapa.mjs";
 
 export type ZoneId = "selva";
 
-type Concept = (typeof SABER11_CONCEPTOS)[number] | (typeof SABER11_AMPLIACION_CONCEPTOS)[number];
-type Apply = (typeof SABER11_RETOS)[number] | (typeof SABER11_AMPLIACION_RETOS)[number];
+type Concept = (typeof SABER11_CONCEPTOS)[number] | (typeof SABER11_AMPLIACION_CONCEPTOS)[number] | (typeof SABER11_PROFUNDIDAD_CONCEPTOS)[number];
+type Apply = (typeof SABER11_RETOS)[number] | (typeof SABER11_AMPLIACION_RETOS)[number] | (typeof SABER11_PROFUNDIDAD_RETOS)[number];
 
 // El contenido activo del mundo abierto es exclusivamente de nivel Saber 11.
 // Los bancos de calentamiento antiguos se conservan como archivos históricos,
 // pero no se mezclan en combates, flashcards ni diagnóstico.
-const CONCEPTOS_ACTIVOS = [...SABER11_CONCEPTOS, ...SABER11_AMPLIACION_CONCEPTOS];
-const RETOS_ACTIVOS = [...SABER11_RETOS, ...SABER11_AMPLIACION_RETOS];
+const CONCEPTOS_ACTIVOS = [...SABER11_CONCEPTOS, ...SABER11_AMPLIACION_CONCEPTOS, ...SABER11_PROFUNDIDAD_CONCEPTOS];
+const RETOS_ACTIVOS = [...SABER11_RETOS, ...SABER11_AMPLIACION_RETOS, ...SABER11_PROFUNDIDAD_RETOS];
 const TEMAS_ACTIVOS = { ...SABER11_TEMAS };
 
 const ZONES: Record<ZoneId, { nombre: string; temas: Record<string, string>; conceptos: Concept[]; aplicar: Apply[] }> = {

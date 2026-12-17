@@ -12,6 +12,7 @@
  */
 import type { AvatarDirection } from "@/lib/avatar/lpc-catalog";
 import { ANIM, drawActor, type ActorSprites, type GameAnim } from "@/lib/game/sprites";
+import { canHear, canSee, decide, sensesOf } from "@/lib/game/ai/percepcion.mjs";
 import { drawSprite, type ArtSet } from "./art";
 import { T, TILE, isSolid, terrainAt, zoneAt, type EnemySpecies, type Poi, type SpawnZone, type WorldMap, type Zone } from "./map";
 import { hash2, makeCanvas } from "./pixel";
@@ -47,7 +48,12 @@ export type Actor = {
   species?: EnemySpecies;
   level?: number;
   spawn?: SpawnZone;
-  state?: "wander" | "chase" | "return" | "dead" | "duel";
+  state?: "wander" | "chase" | "return" | "dead" | "duel" | "search";
+  /** Lo que la criatura sabe del jugador (percepción). */
+  sense?: { estado: string; ultima: { x: number; y: number } | null; desde: number };
+  nextSense?: number;
+  /** Último NPC con el que peleaba antes de que el jugador se metiera. */
+  lastDuel?: string | null;
   niebla?: string;
   elite?: boolean;
   respawnAt?: number;
@@ -116,6 +122,12 @@ export class World {
   private raf = 0;
   private last = 0;
   private time = 0;
+
+  /** Globo de diálogo sobre un actor, con el reloj del mundo. */
+  say(id: string, text: string, ms = 2600) {
+    const a = this.actors.get(id);
+    if (a) a.bubble = { text, until: this.time + ms };
+  }
   private zoneId: string | null = null;
   private zoneCheck = 0;
   private stepSound = 0;
@@ -332,7 +344,7 @@ export class World {
   /** Unos segundos en que las criaturas no te persiguen (al volver de un combate). */
   grace(ms: number) {
     this.graceUntil = this.time + ms;
-    for (const a of this.actors.values()) if (a.kind === "enemy" && a.state === "chase") a.state = "return";
+    for (const a of this.actors.values()) if (a.kind === "enemy" && (a.state === "chase" || a.state === "search")) { a.state = "return"; a.sense = { estado: "regreso", ultima: null, desde: this.time }; }
   }
 
   flash() {
@@ -537,6 +549,7 @@ export class World {
     if (!e || e.state !== "duel") { a.duel = null; a.action = null; return false; }
     // Si el jugador se mete, la criatura lo prefiere a él.
     if (Math.hypot(e.x - this.player.x, e.y - this.player.y) < 40 && !this.paused) {
+      e.lastDuel = a.id;
       e.state = "chase"; e.duel = null; a.duel = null; return false;
     }
     const d = Math.hypot(e.x - a.x, e.y - a.y);
@@ -707,8 +720,33 @@ export class World {
     const night = this.isNight();
 
     const grace = this.time < this.graceUntil;
-    if (a.state !== "chase" && dist < AGGRO * (night ? 1.25 : 1) && !playerSafe && !grace) a.state = "chase";
-    if (a.state === "chase" && (dist > GIVE_UP || fromHome > spawn.r * 1.8 || playerSafe)) a.state = "return";
+    // Percepción: ve en un cono, los obstáculos tapan, oye pasos. Lejos del
+    // jugador piensa menos seguido para no gastar CPU.
+    const sn = sensesOf(a.species);
+    if (this.time >= (a.nextSense ?? 0)) {
+      a.nextSense = this.time + (dist < 320 ? 110 : 500) + Math.random() * 40;
+      const blocked = (x: number, y: number) => this.blockedAt(x, y);
+      const seguro = playerSafe || grace || this.paused;
+      const ve = !seguro && canSee(a, p, sn, blocked, night ? sn.noche ?? 1.15 : 1);
+      const oye = !seguro && canHear(dist, sn, p);
+      const prev = a.sense ?? { estado: "patrulla", ultima: null, desde: this.time };
+      const next = decide(prev, { ve, oye, target: p, now: this.time, lejosDeCasa: fromHome > spawn.r * 1.8 || dist > GIVE_UP * 1.5, seguro, paciencia: sn.paciencia ?? 3000 });
+      if (next.estado === "persecucion" && prev.estado !== "persecucion") {
+        a.bubble = { text: "!", until: this.time + 900 };
+        // Las especies de manada avisan a las cercanas.
+        if (sn.manada) {
+          for (const o of this.actors.values()) {
+            if (o === a || o.kind !== "enemy" || o.species !== a.species || o.state === "dead" || o.state === "duel") continue;
+            if (Math.hypot(o.x - a.x, o.y - a.y) > 170 || o.sense?.estado === "persecucion") continue;
+            o.sense = { estado: "sospecha", ultima: { x: p.x, y: p.y }, desde: this.time };
+            o.bubble = { text: "?", until: this.time + 900 };
+          }
+        }
+      } else if (next.estado === "sospecha" && prev.estado !== "sospecha") a.bubble = { text: "?", until: this.time + 900 };
+      a.sense = next;
+      a.state = next.estado === "persecucion" ? "chase" : next.estado === "sospecha" || next.estado === "busqueda" ? "search" : next.estado === "regreso" ? "return" : a.state === "return" ? "return" : "wander";
+      if (next.estado === "regreso") a.sense = { estado: "regreso", ultima: null, desde: this.time };
+    }
 
     if (a.state === "chase") {
       const speed = ENEMY_CHASE * (a.elite ? 1.15 : 1) * (night ? 1.1 : 1);
@@ -719,8 +757,20 @@ export class World {
       }
       return;
     }
+    if (a.state === "search") {
+      // Va a la última posición conocida y mira alrededor; no sabe dónde estás.
+      const goal = a.sense?.ultima;
+      if (goal && !this.walkTo(a, goal, ENEMY_WANDER * 1.5, dt) && (a.stuck ?? 0) < 700) return;
+      a.moving = false;
+      if (Math.random() < dt / 600) a.dir = Math.floor(Math.random() * 4) as Actor["dir"];
+      if (dist < TOUCH && !this.paused && !grace && !playerSafe) this.events.encounter?.(a);
+      return;
+    }
     if (a.state === "return") {
-      if (this.walkTo(a, spawn, ENEMY_WANDER * 1.6, dt) || fromHome < spawn.r * 0.6) a.state = "wander";
+      if (this.walkTo(a, spawn, ENEMY_WANDER * 1.6, dt) || fromHome < spawn.r * 0.6) {
+        a.state = "wander";
+        a.sense = { estado: "patrulla", ultima: null, desde: this.time };
+      }
       return;
     }
     // Deambular.
@@ -1545,7 +1595,7 @@ export class World {
       if (x < -50 || y < -50 || x > this.canvas.width + 50 || y > this.canvas.height + 50) continue;
       if (a.kind === "enemy") {
         const near = Math.hypot(a.x - this.player.x, a.y - this.player.y) < 220;
-        if (!near && a.state !== "chase") continue;
+        if (!near && a.state !== "chase" && a.state !== "search") continue;
         const label = `Nv ${a.level}`;
         g.font = `${Math.max(11, Z * 5)}px ${this.font}`;
         const w = g.measureText(label).width + 12;
@@ -1553,10 +1603,11 @@ export class World {
         g.fillRect(x - w / 2, y - 9, w, 18);
         g.fillStyle = a.elite ? "#ff5c8a" : a.state === "chase" ? "#ff9a7a" : "#e6dcff";
         g.fillText(label, x, y + 1);
-        if (a.state === "chase") {
+        if (a.state === "chase" || a.state === "search") {
+          // "!" te vio; "?" oyó algo o te perdió de vista y está buscando.
           g.font = `bold ${Z * 9}px ${this.font}`;
-          g.fillStyle = "#ff4a5a";
-          g.fillText("!", x, y - 22 + Math.sin(this.time / 90) * 2);
+          g.fillStyle = a.state === "chase" ? "#ff4a5a" : "#ffd54a";
+          g.fillText(a.state === "chase" ? "!" : "?", x, y - 22 + Math.sin(this.time / 90) * 2);
         }
       } else if (a.kind === "npc") {
         if (a.marker) {

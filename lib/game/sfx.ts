@@ -6,6 +6,14 @@ type Sound = "acierto" | "fallo" | "golpe" | "critico" | "destello" | "click" | 
 
 let audio: AudioContext | null = null;
 let enabled = false;
+/** Volumen de los canales del mezclador que usan estos sonidos. */
+const mix = { efectos: 0.9, interfaz: 0.7 };
+let channel: keyof typeof mix = "efectos";
+
+export function setSfxMix(next: { efectos: number; interfaz: number }) {
+  mix.efectos = next.efectos;
+  mix.interfaz = next.interfaz;
+}
 
 export function setSoundEnabled(on: boolean) {
   enabled = on;
@@ -32,7 +40,7 @@ function tone(freq: number, at: number, dur: number, type: OscillatorType, gain:
   osc.frequency.setValueAtTime(freq, at);
   if (slideTo) osc.frequency.exponentialRampToValueAtTime(slideTo, at + dur);
   amp.gain.setValueAtTime(0.0001, at);
-  amp.gain.exponentialRampToValueAtTime(gain, at + 0.012);
+  amp.gain.exponentialRampToValueAtTime(Math.max(0.0001, gain * mix[channel]), at + 0.012);
   amp.gain.exponentialRampToValueAtTime(0.0001, at + dur);
   osc.connect(amp).connect(audio.destination);
   osc.start(at);
@@ -48,13 +56,15 @@ function noise(at: number, dur: number, gain: number) {
   const src = audio.createBufferSource();
   const amp = audio.createGain();
   src.buffer = buffer;
-  amp.gain.value = gain;
+  amp.gain.value = gain * mix[channel];
   src.connect(amp).connect(audio.destination);
   src.start(at);
 }
 
 export function sfx(sound: Sound) {
   if (!enabled || !audio) return;
+  channel = sound === "click" || sound === "voltear" ? "interfaz" : "efectos";
+  if (mix[channel] <= 0) return;
   try {
     const t = audio.currentTime;
     switch (sound) {

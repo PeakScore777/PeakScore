@@ -599,18 +599,20 @@ export type AcademicProfile = {
   aplicados: number;
   refuerzo: number;
 };
-export type PauseSummary = { level: number; aciertos: number; fallos: number; victorias: number; doradas: number; total: number; monedas: number; oro: number; perfil: AcademicProfile | null };
+export type PauseSummary = { level: number; aciertos: number; fallos: number; victorias: number; doradas: number; total: number; monedas: number; oro: number; perfil: AcademicProfile | null; equipo: string[]; materiales: { nombre: string; n: number }[]; especies: number };
 
 function Plank({ children, onClick, tone, autoFocus }: { children: React.ReactNode; onClick: () => void; tone?: "red" | "green"; autoFocus?: boolean }) {
   return <button type="button" className={styles.plank} data-tone={tone} onClick={onClick} autoFocus={autoFocus}>{children}</button>;
 }
 
-export function PauseMenu({ sonido, calma, summary, sprites, onResume, onMap, onSound, onCalm, onUnstuck, onReset, onAdmin, infernal }: {
+export function PauseMenu({ sonido, calma, summary, sprites, onResume, onMap, onSound, onCalm, onUnstuck, onReset, onAdmin, infernal, mezcla, onMix }: {
   sonido: boolean; calma: boolean; summary: PauseSummary; sprites: (id: string) => Promise<ActorSprites | null>;
   onResume: () => void; onMap: () => void; onSound: () => void; onCalm: () => void; onUnstuck: () => void; onReset: () => void;
   /** Solo llega si el servidor confirmó que es administrador. */
   onAdmin?: (accion: "nivel" | "oro" | "objetos" | "jefes" | "portal") => void;
   infernal?: boolean;
+  mezcla: { musica: number; efectos: number; ambiente: number; voces: number; interfaz: number };
+  onMix: (canal: "musica" | "efectos" | "ambiente" | "voces" | "interfaz", value: number) => void;
 }) {
   const [view, setView] = useState<"main" | "opciones" | "aventura" | "borrar" | "admin" | "perfil">("main");
   useKeys((key) => { if (key === "Escape") { if (view === "main") onResume(); else setView("main"); } });
@@ -645,6 +647,16 @@ export function PauseMenu({ sonido, calma, summary, sprites, onResume, onMap, on
           <>
             <Plank onClick={onSound}>Sonido: {sonido ? "Sí" : "No"}</Plank>
             <Plank onClick={onCalm}>{calma ? "Modo calma" : "Con tiempo"}</Plank>
+            <div className={`${styles.board} ${styles.mixer}`}>
+              {([["musica", "Música"], ["efectos", "Efectos"], ["ambiente", "Ambiente"], ["voces", "Voces"], ["interfaz", "Interfaz"]] as const).map(([k, label]) => (
+                <label key={k} className={styles.mixRow}>
+                  <span>{label}</span>
+                  <input type="range" min={0} max={1} step={0.05} value={mezcla[k]} onChange={(e) => onMix(k, Number(e.target.value))} aria-label={`Volumen de ${label.toLowerCase()}`} />
+                  <b>{Math.round(mezcla[k] * 100)}</b>
+                </label>
+              ))}
+              <p className={styles.saberNote}>La música, los ambientes y las voces de El Dorado aún no están subidos: los controles quedan listos para cuando lleguen.</p>
+            </div>
             <div className={styles.board}>
               <dl className={styles.boardList}>
                 <div><dt>WASD / flechas</dt><dd>Moverse</dd></div>
@@ -671,7 +683,10 @@ export function PauseMenu({ sonido, calma, summary, sprites, onResume, onMap, on
                 <div><dt><PixelIcon name="skull" size={12} /> Criaturas liberadas</dt><dd>{summary.victorias}</dd></div>
                 <div><dt><PixelIcon name="goldbar" size={10} /> Oro</dt><dd>{summary.oro}</dd></div>
                 <div><dt><PixelIcon name="peakcoin" size={12} /> PeakCoins ganadas</dt><dd>{summary.monedas}</dd></div>
+                <div><dt><PixelIcon name="book" size={12} /> Bestiario</dt><dd>{summary.especies} especies</dd></div>
               </dl>
+              <p className={styles.boardText}><b>Equipo:</b> {summary.equipo.length ? summary.equipo.join(" · ") : "nada forjado aún (habla con Gaspar)"}</p>
+              <p className={styles.boardText}><b>Materiales:</b> {summary.materiales.length ? summary.materiales.map((m) => `${m.nombre} ×${m.n}`).join(" · ") : "ninguno"}</p>
             </div>
             <Plank onClick={() => setView("perfil")} tone="green">Mi saber (perfil académico)</Plank>
             <Plank onClick={() => setView("main")}>Atrás</Plank>

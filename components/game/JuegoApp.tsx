@@ -11,13 +11,18 @@ import {
 } from "@/lib/game/logic.mjs";
 import { ESTADOS, isMastered, needsReinforcement, newMastery, profile, recordEvidence, sanitizeMastery, stateOf } from "@/lib/game/mastery.mjs";
 import { SABER11 } from "@/lib/game/curriculum/saber11.mjs";
+import { EQUIPO, MATERIALES, RECETAS, addMaterials, craft, craftCheck, gearStats, mitigate, rollDrops } from "@/lib/game/rpg/items.mjs";
+import { pickLine as pickMemoryLine, remember, visit, worldEvent } from "@/lib/game/npc/memoria.mjs";
+import { linesFor } from "@/lib/game/npc/dialogos.mjs";
+import { defaultMix, sanitizeMix, type Mezcla } from "@/lib/game/audio/mezclador.mjs";
+import { playMusic, setMusicEnabled, setMusicVolume } from "@/lib/game/audio/music";
 import { competenciaOf, topicOf } from "@/lib/game/curriculum/mapa.mjs";
 import { coverage } from "@/lib/game/curriculum/cobertura.mjs";
 import { MAX_LEVEL, MAX_STACK, QUESTS, addXp, enemyStats, heroStats, newSave, planBatch, sanitizeSave, winRewards, xpForAnswer, xpToNext } from "@/lib/game/progression.mjs";
 import { prepareActor, attackAnimFor, type ActorSprites, type AttackAnim, type GameAnim } from "@/lib/game/sprites";
 import { SPRITE_SCALE, Stage } from "@/lib/game/stage";
 import { CAST, DIALOGUE, ENEMIES, SCENES, type EnemyId } from "@/lib/game/story";
-import { setSoundEnabled, sfx } from "@/lib/game/sfx";
+import { setSfxMix, setSoundEnabled, sfx } from "@/lib/game/sfx";
 import { bakeGround, bakeMinimap, buildArt } from "@/lib/game/world/art";
 import { World, type Actor, type Interactable } from "@/lib/game/world/engine";
 import { interior, type InteriorId } from "@/lib/game/world/interiors";
@@ -126,6 +131,12 @@ function battleScene(zone: string | null): string | HTMLCanvasElement {
   }
 }
 
+const INFRAMUNDO_NPCS = new Set(["caronte", "mefisto", "alma", "valkiria", "aldric", "kira", "thorgar", "vulkan"]);
+/** Región donde vive un NPC (para saber qué rumores le llegan). */
+function regionOf(id: string) {
+  return INFRAMUNDO_NPCS.has(id) ? "inframundo" : "selva";
+}
+
 function speakerOf(id: string): Speaker {
   if (id === "heroe") return { id, nombre: "Tú", titulo: "Aprendiz de El Dorado", color: "#f2c14e" };
   if (id in NPCS) {
@@ -188,7 +199,7 @@ export default function JuegoApp() {
   const [toasts, setToasts] = useState<Toast[]>([]);
   const [menu, setMenu] = useState(false);
   const [mapOpen, setMapOpen] = useState(false);
-  const [settings, setSettings] = useState({ sonido: false, calma: false });
+  const [settings, setSettings] = useState<{ sonido: boolean; calma: boolean; mezcla: Mezcla }>({ sonido: false, calma: false, mezcla: defaultMix() });
   const [fade, setFade] = useState(true);
   const [paused, setPaused] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -393,10 +404,13 @@ export default function JuegoApp() {
     (async () => {
       try {
         await Promise.resolve();
-        const stored = readJson<{ sonido?: unknown; calma?: unknown }>(SETTINGS_KEY) ?? {};
-        const initial = { sonido: stored.sonido === true, calma: stored.calma === true };
+        const stored = readJson<{ sonido?: unknown; calma?: unknown; mezcla?: unknown }>(SETTINGS_KEY) ?? {};
+        const initial = { sonido: stored.sonido === true, calma: stored.calma === true, mezcla: sanitizeMix(stored.mezcla) };
         setSettings(initial);
         setSoundEnabled(initial.sonido);
+        setSfxMix(initial.mezcla);
+        setMusicVolume(initial.mezcla.musica);
+        setMusicEnabled(initial.sonido);
 
         const [catalog, shop, index] = await Promise.all([
           loadCatalog(),
@@ -1029,7 +1043,10 @@ export default function JuegoApp() {
   async function fight(flow: number, foe: Foe, opts: { lines?: string[]; mid?: string[]; aplicar?: number } = {}): Promise<boolean> {
     const stage = stageRef.current!;
     const s = saveRef.current!;
-    const { maxHp, power } = heroStats(s.level);
+    const { maxHp, power: basePower } = heroStats(s.level);
+    // El equipo forjado cambia el combate: más daño, más defensa, otra ventana de crítico.
+    const gear = gearStats(s.gear);
+    const power = basePower * (1 + gear.ataque);
     const size = Math.max(6, Math.min(18, Math.ceil(foe.hp / (12 * power)) + 4));
     // En el Inframundo, la mitad de las peleas son acertijos con trampa.
     const infernal = Boolean(worldRef.current?.infernal);
@@ -1076,7 +1093,7 @@ export default function JuegoApp() {
       const card = midDone && deck.applies.length > 0 ? deck.applies.shift()! : deck.draw() ?? deck.applies.shift() ?? null;
       if (!card) throw new Error("El combate se quedó sin cartas.");
       const calma = settingsRef.current.calma;
-      const critMs = critWindow(runRef.current!.amuletos);
+      const critMs = Math.max(600, critWindow(runRef.current!.amuletos) + gear.critMs);
       descartadasRef.current = [];
       const view: QuestionUi = {
         k: "pregunta", quien: foe.id, card, opciones: shuffle(card.opciones, Math.random), chosen: null, result: null, netError: false,
@@ -1138,7 +1155,7 @@ export default function JuegoApp() {
         s.totals.fallos += 1;
         const blocked = r.amuletos.includes("corteza") && !blockUsed;
         if (blocked) blockUsed = true;
-        const dmg = blocked ? 0 : foe.atk;
+        const dmg = blocked ? 0 : mitigate(foe.atk, gear.defensa);
         deck.retry(card);
         push({ racha: 0, carga: 0, stats: { ...r.stats, fallos: r.stats.fallos + 1, repasar: [...r.stats.repasar.filter((x) => x.id !== card.id), { id: card.id, pregunta: card.pregunta, respuesta: result.respuesta }] } });
         setUi({ ...chosenView, result, combo });
@@ -1179,6 +1196,13 @@ export default function JuegoApp() {
     guard(flow);
     s.totals.victorias += 1;
     const reward = winRewards(foe.nivel, foe.kind, Math.random);
+    // Botín: materiales de la especie, para la forja. Y el bestiario lleva la cuenta.
+    const drops = rollDrops(foe.id, foe.kind, Math.random);
+    s.inv = addMaterials(s.inv, drops);
+    s.bestiario[foe.id] = (s.bestiario[foe.id] ?? 0) + 1;
+    const dropText = Object.entries(drops).map(([m, n]) => `${n} ${MATERIALES[m].nombre.toLowerCase()}`).join(", ");
+    if (dropText) toast(`Botín: ${dropText}`, "oro");
+    if (gear.curaVictoria > 0) s.hp = Math.min(maxHp, s.hp + gear.curaVictoria);
     stage.text("heroe", `+${reward.xp + xpEarned} XP`, "#9ad7ff", 30);
     stage.text("heroe", `+${reward.oro} oro`, "#ffd54a", 24, 1);
     addOro(reward.oro);
@@ -1219,11 +1243,20 @@ export default function JuegoApp() {
     w.flash();
     sfx("critico");
     await enterScene(flow, w.infernal ? infernoBattle() : battleScene(w.currentZone()), 0.1);
+    playMusic(foe.kind === "jefe" ? "jefe" : "combate");
     const won = await fight(flow, foe);
+    playMusic(won ? "victoria" : "derrota");
     if (won) {
       const until = Date.now() + RESPAWN_MS;
       s.defeated[enemy.id] = until;
       w.defeat(enemy.id, until);
+      // Quien peleaba con esa criatura, o la vio caer de cerca, lo recuerda.
+      const witnesses = [...w.actors.values()].filter((n) => n.kind === "npc" && !n.hidden && (n.id === enemy.lastDuel || Math.hypot(n.x - enemy.x, n.y - enemy.y) < 170));
+      for (const n of witnesses) {
+        s.mem = remember(s.mem, n.id, "ayudo", Date.now());
+        w.say(n.id, n.id === enemy.lastDuel ? "¡Gracias por la mano!" : "¡Bien peleado!");
+      }
+      enemy.lastDuel = null;
       const stage = QUESTS[s.quest];
       if ((stage === "olvidadizos" && species === "olvidadizo") || (stage === "calaveras" && species === "calavera")) {
         s.counter += 1;
@@ -1353,7 +1386,8 @@ export default function JuegoApp() {
       }
     }
 
-    // Jefe vencido.
+    // Jefe vencido: la noticia corre por la región.
+    worldNews(`jefe-${which}`);
     if (which === "templo") {
       const stage = stageRef.current!;
       const jaguar = await spritesFor("jaguar");
@@ -1469,7 +1503,12 @@ export default function JuegoApp() {
 
     if (await questTalk(flow, id)) return;
 
-    let greeting = NPCS[id].saludo[Math.floor(Math.random() * NPCS[id].saludo.length)];
+    // El saludo depende de lo que el NPC recuerda y de lo que oyó del mundo.
+    const now = Date.now();
+    const remembered = pickMemoryLine(linesFor(id), s.mem, id, { region: regionOf(id), noche: w.isNight(), now, flags: s.flags });
+    let greeting = remembered?.texto ?? NPCS[id].saludo[Math.floor(Math.random() * NPCS[id].saludo.length)];
+    if (remembered?.id === "sabio.jefe-jaguar") s.flags["sabio-hablo-templo"] = true;
+    s.mem = visit(s.mem, id, now);
     const seen = new Set<string>();
     for (;;) {
       const choices: Choice[] = [];
@@ -1485,6 +1524,10 @@ export default function JuegoApp() {
         if (st !== undefined && st > side.meta && st < 99) choices.push({ id: "side-cobra", label: `Ya cumplí: ${side.titulo}`, tone: "quest" });
       }
       if (id === "bruja") choices.push({ id: "english-quiz", label: "Quiz me in English! (+oro)", tone: "special" });
+      if (id === "gaspar" || id === "vulkan") {
+        choices.push({ id: "forja", label: "Forjar equipo", tone: "shop" });
+        if (s.forjados.length) choices.push({ id: "equipo", label: "Cambiar mi equipo", tone: "shop" });
+      }
       if (id === "chia") choices.push({ id: "adivinanza", label: Date.now() > chiaRef.current ? "¡Dale, pregúntame!" : "¿Otra adivinanza?", tone: "special" });
       if (id === "efrain" && QUESTS[s.quest] === "cueva") choices.push({ id: "efrain-cueva", label: "¿Qué hay en la cueva?", tone: "quest" });
       if (id === "guardiana") choices.push({ id: "guardiana-pasar", label: "¿Puedo pasar al bosque?", tone: "quest" });
@@ -1499,12 +1542,21 @@ export default function JuegoApp() {
           await sayAll(flow, id, topic.lineas);
           if (!seen.has(topic.id) && !s.flags[`tema-${id}-${topic.id}`]) {
             s.flags[`tema-${id}-${topic.id}`] = true;
+            s.mem = remember(s.mem, id, "aprendio", Date.now());
             await gainXp(flow, 15);
             toast("+15 XP por aprender algo nuevo", "xp");
           }
           seen.add(topic.id);
         }
         greeting = id === "bruja" ? "Anything else, dear?" : "¿Algo más?";
+        continue;
+      }
+      if (pick === "forja") {
+        greeting = await forge(flow, id as "gaspar" | "vulkan");
+        continue;
+      }
+      if (pick === "equipo") {
+        greeting = await changeGear(flow, id);
         continue;
       }
       if (pick === "comprar") {
@@ -1522,6 +1574,8 @@ export default function JuegoApp() {
       }
       if (pick === "yuma-cobra") {
         s.side.yuma = 99;
+        s.flags["yuma-pagado"] = true;
+        s.mem = remember(s.mem, "yuma", "mision", Date.now());
         await say(flow, "yuma", "¡Lo lograste! Toma: oro, una poción y algo de mi experiencia.");
         addOro(80);
         s.pocion = Math.min(MAX_STACK.pocion, s.pocion + 1);
@@ -1541,6 +1595,7 @@ export default function JuegoApp() {
       }
       if (pick === "side-cobra" && side) {
         s.side[side.id] = 99;
+        s.mem = remember(s.mem, id, "mision", Date.now());
         await say(flow, id, side.gracias);
         addOro(side.oro);
         s.pocion = Math.min(MAX_STACK.pocion, s.pocion + 1);
@@ -1942,6 +1997,7 @@ export default function JuegoApp() {
       s.pocion = Math.min(MAX_STACK.pocion, s.pocion + 3);
       toast("+700 oro · +3 pociones", "oro");
       s.flags["inf-cerbero"] = true;
+      worldNews("inf-cerbero");
     } else {
       await sayAll(flow, "heroe", ["Zarkhul cae de rodillas. La corona rueda por el piso de obsidiana.", "Arriba, en la selva, la niebla del Olvido se hace más delgada. Lo siento en el pecho."]);
       await gainXp(flow, 5000);
@@ -1951,6 +2007,7 @@ export default function JuegoApp() {
       toast("+1500 oro · +5 pociones · +3 plumas", "oro");
       if (!s.flags["inf-zarkhul"]) {
         s.flags["inf-zarkhul"] = true;
+        worldNews("inf-zarkhul");
         await sayAll(flow, "caronte", ["Así que el aprendiz se volvió leyenda.", "Zarkhul volverá: el Olvido siempre vuelve. Pero ahora sabes cómo vencerlo: repasando."]);
       }
     }
@@ -2010,6 +2067,65 @@ export default function JuegoApp() {
     refreshObjective();
   }
 
+  /** La forja: fabricar consume materiales y oro de verdad, y el equipo cambia el combate. */
+  async function forge(flow: number, herrero: "gaspar" | "vulkan"): Promise<string> {
+    const s = saveRef.current!;
+    for (;;) {
+      const recetas = RECETAS.filter((r) => r.herrero === herrero && !s.forjados.includes(r.resultado));
+      if (!recetas.length) return "Ya te forjé todo lo que sé hacer. ¡Cuídalo!";
+      const inv = Object.entries(s.inv).map(([m, n]) => `${n} ${MATERIALES[m].nombre.toLowerCase()}`).join(", ") || "nada todavía";
+      const pick = await choose(flow, herrero, `Tienes: ${inv}. ¿Qué forjamos?`, [
+        ...recetas.map((r) => {
+          const e = EQUIPO[r.resultado];
+          const mats = Object.entries(r.materiales).map(([m, n]) => `${n} ${MATERIALES[m].nombre.toLowerCase()}`).join(", ");
+          return { id: r.id, label: `${e.nombre} · ${mats} · ${r.oro} oro`, tone: (craftCheck(r, s).ok ? "special" : "topic") as Choice["tone"] };
+        }),
+        { id: "volver", label: "Volver", tone: "exit" as const },
+      ]);
+      if (pick === "volver") return "¿Algo más?";
+      const r = recetas.find((x) => x.id === pick)!;
+      const e = EQUIPO[r.resultado];
+      const check = craftCheck(r, s);
+      if (!check.ok) {
+        await say(flow, herrero, `${e.nombre}: ${e.desc} Te falta: ${check.faltan.join(", ")}.`);
+        continue;
+      }
+      const done = craft(r, s);
+      if (!done.ok) continue;
+      Object.assign(s, { inv: done.s.inv, oro: done.s.oro, forjados: done.s.forjados });
+      s.gear = { ...s.gear, [e.ranura]: e.id };
+      s.mem = remember(s.mem, herrero, "forjo", Date.now());
+      sfx("critico");
+      toast(`Forjaste: ${e.nombre} (equipado)`, "quest");
+      await say(flow, herrero, herrero === "vulkan" ? `¡Clang! ${e.nombre}. ${e.desc} Ya lo llevas puesto.` : `Listo: ${e.nombre}. ${e.desc} Te lo dejé puesto.`);
+      persist();
+      refreshStats();
+    }
+  }
+
+  async function changeGear(flow: number, who: NpcId): Promise<string> {
+    const s = saveRef.current!;
+    const pick = await choose(flow, who, "¿Qué te pones?", [
+      ...s.forjados.map((id) => {
+        const e = EQUIPO[id];
+        const puesto = s.gear[e.ranura] === id;
+        return { id, label: `${puesto ? "Quitar" : "Poner"}: ${e.nombre} (${e.ranura})`, tone: (puesto ? "special" : "topic") as Choice["tone"] };
+      }),
+      { id: "volver", label: "Volver", tone: "exit" as const },
+    ]);
+    if (pick === "volver") return "¿Algo más?";
+    const e = EQUIPO[pick];
+    s.gear = { ...s.gear, [e.ranura]: s.gear[e.ranura] === pick ? null : pick };
+    persist();
+    return s.gear[e.ranura] ? `${e.nombre} puesto.` : `Te quitaste ${e.nombre}.`;
+  }
+
+  /** Noticia del mundo: los testigos la saben ya; los demás, como rumor. */
+  function worldNews(id: string, testigos: string[] = []) {
+    const s = saveRef.current!;
+    s.mem = worldEvent(s.mem, id, worldRef.current?.infernal ? "inframundo" : "selva", testigos, Date.now());
+  }
+
   /** Cuevas del Inframundo: la Cripta (Malakar) y la Forja (Vorgrim). Se pueden repetir. */
   async function abyssCave(flow: number, which: "inf-cripta" | "inf-forja") {
     const s = saveRef.current!;
@@ -2049,6 +2165,7 @@ export default function JuegoApp() {
     }
     const first = !s.flags[which];
     s.flags[which] = true;
+    worldNews(which, which === "inf-forja" ? ["vulkan"] : []);
     if (cripta) await sayAll(flow, "heroe", ["Malakar se deshace en polvo verde. Las almas de la cripta suspiran… y recuerdan.", first ? "Entre sus huesos hay un amuleto que brilla." : "La cripta vuelve a quedar en silencio."]);
     else await sayAll(flow, "heroe", ["Vorgrim cae sobre su yunque y la forja se apaga de golpe.", "Vulkan el Herrero podrá volver a trabajar."]);
     await gainXp(flow, first ? 3000 : 1200);
@@ -2190,7 +2307,18 @@ export default function JuegoApp() {
     setSettings((s) => {
       const next = { ...s, sonido: !s.sonido };
       setSoundEnabled(next.sonido);
+      setMusicEnabled(next.sonido);
+      if (next.sonido) playMusic(worldRef.current?.infernal ? "inframundo" : "exploracion");
       if (next.sonido) sfx("click");
+      writeJson(SETTINGS_KEY, next);
+      return next;
+    });
+  };
+  const setMix = (canal: keyof Mezcla, value: number) => {
+    setSettings((s) => {
+      const next = { ...s, mezcla: sanitizeMix({ ...s.mezcla, [canal]: value }) };
+      setSfxMix(next.mezcla);
+      setMusicVolume(next.mezcla.musica);
       writeJson(SETTINGS_KEY, next);
       return next;
     });
@@ -2257,6 +2385,9 @@ export default function JuegoApp() {
       doradas: ids.filter((id) => isMastered(masteryRef.current, id)).length,
       total: ids.length,
       perfil: academicProfile(),
+      equipo: sv ? [sv.gear.arma, sv.gear.armadura, sv.gear.accesorio].filter((x): x is string => Boolean(x)).map((id) => EQUIPO[id].nombre) : [],
+      materiales: sv ? Object.entries(sv.inv).map(([m, n]) => ({ nombre: MATERIALES[m].nombre, n })) : [],
+      especies: sv ? Object.keys(sv.bestiario).length : 0,
     };
   }
 
@@ -2423,6 +2554,8 @@ export default function JuegoApp() {
             onResume={() => openMenu(false)}
             onMap={() => { openMenu(false); openMap(true); }}
             onSound={toggleSound}
+            mezcla={settings.mezcla}
+            onMix={setMix}
             onCalm={toggleCalm}
             onUnstuck={unstuck}
             onReset={resetWorld}

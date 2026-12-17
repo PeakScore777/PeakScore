@@ -843,3 +843,10 @@
 .saberFocus ul { margin: 0; padding-left: 16px; color: #f3e2c0; font-size: 12px; }
 .saberNote { margin: 0; color: #4a2e16; font-size: 12px; }
 @media (max-width: 560px) { .saberTest { grid-template-columns: 1fr 3.5em; } .saberTest .bookBar { grid-column: 1 / -1; } .saberFocus { grid-template-columns: 1fr; } }
+
+/* ---------------------------------------------------------------- Mezclador */
+.mixer { display: grid; gap: 6px; }
+.mixRow { display: grid; grid-template-columns: 6em 1fr 2.5em; align-items: center; gap: 8px; color: #3a2412; font-size: 13px; }
+.mixRow input { width: 100%; accent-color: #b5522a; }
+.mixRow input:focus-visible { outline: 3px solid #ffd86a; }
+.mixRow b { text-align: right; }

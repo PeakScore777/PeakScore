@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { chooseThreat, fleePoint } from "../lib/game/ai/tacticas.mjs";
 import { sensesOf } from "../lib/game/ai/percepcion.mjs";
 
@@ -53,4 +54,25 @@ test("un civil busca una ruta alternativa si el punto de escape directo está bl
 
 test("sin amenazas no inventa una dirección de huida", () => {
   assert.equal(fleePoint({ x: 1, y: 2 }, [], 100), null);
+});
+
+
+test("el motor integra duelos recíprocos, civiles que huyen y alertas de guardia", () => {
+  const engine = readFileSync(new URL("../lib/game/world/engine.ts", import.meta.url), "utf8");
+  assert.match(engine, /private updateCivilian\(/);
+  assert.match(engine, /private alertNearbyFighters\(/);
+  assert.match(engine, /private beginDuel\(/);
+  assert.match(engine, /this\.beginDuel\(defender, a\)/, "las criaturas pueden iniciar un duelo");
+  assert.match(engine, /includeEngaged: true/, "los civiles reaccionan a peleas cercanas");
+  assert.doesNotMatch(engine, /!night && this\.updateDuel/, "los guardias no se desactivan por la noche");
+  assert.doesNotMatch(engine, /!e\.sprites/, "la percepción no depende de que el sprite ya esté cargado");
+});
+
+test("los combatientes reales del mundo están declarados como luchadores", () => {
+  const npcs = readFileSync(new URL("../lib/game/world/npcs.ts", import.meta.url), "utf8");
+  for (const id of ["tadeo", "gaspar", "sargento", "nayra", "brakko", "aldric", "kira", "thorgar", "valkiria"]) {
+    const at = npcs.indexOf(id + ": {");
+    assert.ok(at >= 0, "NPC " + id + " existe");
+    assert.ok(npcs.slice(at, at + 160).includes("luchador: true"), id + " debe seguir siendo combatiente");
+  }
 });

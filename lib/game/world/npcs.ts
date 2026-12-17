@@ -177,7 +177,6 @@ const BASE: Record<Exclude<NpcId, "bruja" | "ramiro" | "posadera" | "tadeo" | "k
     saludo: ["Hola. Si vas para el bosque, ojo con la manada."],
     vozSaludo: "/audio/el-dorado/dialogos/yuma/Hola si vas para el bosque-Yuma-cazadora.mp3",
     vozContinuacion: "/audio/el-dorado/dialogos/yuma/Algo más-Yuma Cazadora.mp3",
-    vozAmbiente: [null, "/audio/el-dorado/dialogos/yuma/Shh... se oyen pasos-Yuma.mp3"],
     temas: [
       {
         id: "cadenas",

@@ -7,7 +7,7 @@ import { SAGE } from "@/components/avatar/SageWizard";
 
 export type NpcId = "sabio" | "cacique" | "rosa" | "yuma" | "chia" | "iraca" | "tomas" | "efrain" | "guardiana" | "luz" | "bruja" | "ramiro" | "posadera" | "tadeo" | "kale" | "gaspar" | "sepulturero" | "sargento" | "nayra" | "brakko" | "caronte" | "mefisto" | "alma" | "valkiria" | "aldric" | "kira" | "thorgar" | "vulkan";
 
-export type Topic = { id: string; pregunta: string; lineas: string[] };
+export type Topic = { id: string; pregunta: string; lineas: string[]; /** Audio por línea, en el mismo orden que lineas. */ voz?: (string | null)[] };
 
 export type NpcDef = {
   nombre: string;
@@ -20,6 +20,13 @@ export type NpcDef = {
   ambiente: string[];
   saludo: string[];
   temas: Topic[];
+  /** Voz del saludo y de las respuestas de continuación. */
+  vozSaludo?: string;
+  vozContinuacion?: string;
+  /** Fragmentos de voz para el comienzo de la Prueba del Sabio. */
+  vozPrueba?: string[];
+  /** Audios ambientales alineados por índice con ambiente. */
+  vozAmbiente?: (string | null)[];
   /** Pelea contra las criaturas que se le acercan. */
   luchador?: boolean;
 };
@@ -32,6 +39,11 @@ const BASE: Record<Exclude<NpcId, "bruja" | "ramiro" | "posadera" | "tadeo" | "k
     config: SAGE,
     ambiente: ["La niebla avanza cuando nadie repasa…", "¿Ya pasaste por la fogata hoy?", "Cada esquirla cuenta."],
     saludo: ["Aquí estás. ¿En qué te ayudo?"],
+    vozSaludo: "/audio/el-dorado/dialogos/sabio/En que te ayudo-El sabio.mp3",
+    vozPrueba: [
+      "/audio/el-dorado/dialogos/sabio/Repetir la prueba del sabio 1.mp3",
+      "/audio/el-dorado/dialogos/sabio/Repetir la prueba del sabio 2.mp3",
+    ],
     temas: [
       {
         id: "olvido",
@@ -67,6 +79,8 @@ const BASE: Record<Exclude<NpcId, "bruja" | "ramiro" | "posadera" | "tadeo" | "k
     shopId: "char:cacique-dorado",
     ambiente: ["Mis abuelos ofrecían oro a la laguna.", "La aldea te debe mucho, aprendiz."],
     saludo: ["Bienvenido a Guatavita. Pocos se atreven a cruzar la niebla."],
+    vozSaludo: "/audio/el-dorado/dialogos/cacique/Welcome-Cacique Guatavita.mp3",
+    vozContinuacion: "/audio/el-dorado/dialogos/cacique/Algo más-Cacique Guatavita.mp3",
     temas: [
       {
         id: "dorado",
@@ -74,6 +88,10 @@ const BASE: Record<Exclude<NpcId, "bruja" | "ramiro" | "posadera" | "tadeo" | "k
         lineas: [
           "Por una ceremonia muisca: el nuevo cacique se cubría de polvo de oro y entraba en balsa a la laguna de Guatavita a ofrecer tesoros.",
           "Los europeos oyeron la historia y se imaginaron una ciudad entera de oro. Nunca existió… pero el saber de este pueblo sí.",
+        ],
+        voz: [
+          "/audio/el-dorado/dialogos/cacique/Por qué le dicen El Dorado1-Cacique Guatavita.mp3",
+          "/audio/el-dorado/dialogos/cacique/Por qué le dicen El Dorado2-Cacique Guatavita.mp3",
         ],
       },
       {
@@ -83,6 +101,11 @@ const BASE: Record<Exclude<NpcId, "bruja" | "ramiro" | "posadera" | "tadeo" | "k
           "Es cómo el cuerpo mantiene estable su interior aunque afuera todo cambie.",
           "Si hace calor, **sudas**: el agua se evapora y te enfría. Si hace frío, **tiritas**: los músculos se mueven y producen calor.",
           "Con el azúcar igual: después de comer, el páncreas suelta **insulina** y la glucosa baja. En ayunas suelta **glucagón** y la glucosa sube.",
+        ],
+        voz: [
+          "/audio/el-dorado/dialogos/cacique/Qué es la homeostasis 1-Cacique Guatavita.mp3",
+          "/audio/el-dorado/dialogos/cacique/Qué es la homeostasis 2-Cacique Guatavita.mp3",
+          "/audio/el-dorado/dialogos/cacique/Qué es la homeostasis 3-Cacique Guatavita.mp3",
         ],
       },
     ],
@@ -113,6 +136,9 @@ const BASE: Record<Exclude<NpcId, "bruja" | "ramiro" | "posadera" | "tadeo" | "k
     shopId: "char:arquera",
     ambiente: ["Los lobos andan raros desde que llegó la niebla.", "Shh… se oyen pasos en el bosque."],
     saludo: ["Hola. Si vas para el bosque, ojo con la manada."],
+    vozSaludo: "/audio/el-dorado/dialogos/yuma/Hola si vas para el bosque-Yuma-cazadora.mp3",
+    vozContinuacion: "/audio/el-dorado/dialogos/yuma/Algo más-Yuma Cazadora.mp3",
+    vozAmbiente: [null, "/audio/el-dorado/dialogos/yuma/Shh... se oyen pasos-Yuma.mp3"],
     temas: [
       {
         id: "cadenas",
@@ -121,6 +147,11 @@ const BASE: Record<Exclude<NpcId, "bruja" | "ramiro" | "posadera" | "tadeo" | "k
           "Empieza en los **productores**: las plantas atrapan la luz del sol. Los herbívoros se las comen y los carnívoros a los herbívoros.",
           "En cada paso se pierde casi todo como calor: más o menos solo un **10 %** de la energía llega al siguiente nivel.",
           "Por eso hay muchas plantas, menos venados y poquísimos jaguares. Y los **descomponedores** devuelven los nutrientes al suelo.",
+        ],
+        voz: [
+          "/audio/el-dorado/dialogos/yuma/Como pasa la energia 1-Yuma.mp3",
+          "/audio/el-dorado/dialogos/yuma/Como pasa la energia 2-Yuma.mp3",
+          "/audio/el-dorado/dialogos/yuma/Como pasa la energia 3-Yuma.mp3",
         ],
       },
     ],

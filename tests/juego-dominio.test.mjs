@@ -258,7 +258,7 @@ test("los temas ampliados no sustituyen contenidos ni voces de Sabio, Yuma y Cac
   assert.match(npcSource, /Por eso sus criaturas no caen-El sabio\.mp3/);
   assert.match(topicSource, /conduct research/);
   assert.match(topicSource, /Derecho Internacional Humanitario/);
-  assert.match(topicSource, /reactivo limitante|reactivos/);
+  assert.match(topicSource, /energía de activación/);
 });
 
 test("la etiqueta heredada de acertijos no clasifica contenido arbitrario como lógica", () => {

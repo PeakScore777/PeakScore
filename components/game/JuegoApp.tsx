@@ -166,6 +166,7 @@ export default function JuegoApp() {
   const dockRef = useRef<"bottom" | "center">("center");
 
   const worldRef = useRef<World | null>(null);
+  const npcVoiceRef = useRef<HTMLAudioElement | null>(null);
   const stageRef = useRef<Stage | null>(null);
   const mapRef = useRef<WorldMap | null>(null);
   const miniRef = useRef<HTMLCanvasElement | null>(null);
@@ -219,6 +220,10 @@ export default function JuegoApp() {
   const [busy, setBusy] = useState(false);
   const settingsRef = useRef(settings);
   useEffect(() => { settingsRef.current = settings; }, [settings]);
+  useEffect(() => () => {
+    npcVoiceRef.current?.pause();
+    npcVoiceRef.current = null;
+  }, []);
 
   // ------------------------------------------------------------ Diseño
 
@@ -475,6 +480,10 @@ export default function JuegoApp() {
         const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
         const world = new World(worldCanvas, map, art, ground, foam, reduced, infernal);
         worldRef.current = world;
+        world.onAmbientLine = (npcId, _text, index) => {
+          const voice = NPCS[npcId as NpcId]?.vozAmbiente?.[index];
+          if (voice) playNpcVoice(voice);
+        };
         world.clock = save.clock;
         world.placePlayer(save.x, save.y);
         world.setOpened(save.chests);
@@ -663,6 +672,7 @@ export default function JuegoApp() {
         if (modoRef.current === "escena") await exitScene().catch(() => undefined);
       }
     } finally {
+      stopNpcVoice();
       if (flow === flowRef.current) {
         busyRef.current = false;
         setBusy(false);
@@ -676,9 +686,53 @@ export default function JuegoApp() {
     }
   }
 
-  /** Muestra una línea de diálogo y espera. */
-  async function say(flow: number, who: string, text: string) {
-    await ask({ k: "dialogo", text, speaker: speakerOf(who), n: Math.random() }, flow, "dialogo");
+  function stopNpcVoice() {
+    const current = npcVoiceRef.current;
+    if (!current) return;
+    current.pause();
+    current.currentTime = 0;
+    npcVoiceRef.current = null;
+  }
+
+  function playNpcVoice(path: string | null | undefined) {
+    stopNpcVoice();
+    if (!path || typeof window === "undefined") return;
+    const audio = new Audio(encodeURI(path));
+    audio.preload = "auto";
+    audio.volume = 0.9;
+    npcVoiceRef.current = audio;
+    audio.addEventListener("ended", () => {
+      if (npcVoiceRef.current === audio) npcVoiceRef.current = null;
+    }, { once: true });
+    audio.addEventListener("error", () => {
+      if (npcVoiceRef.current === audio) npcVoiceRef.current = null;
+    }, { once: true });
+    void audio.play().catch(() => {
+      if (npcVoiceRef.current === audio) npcVoiceRef.current = null;
+    });
+  }
+
+  function voiceForNpcLine(who: string, text: string): string | null {
+    if (!(who in NPCS)) return null;
+    const npc = NPCS[who as NpcId];
+    if (npc.saludo.includes(text) && npc.vozSaludo) return npc.vozSaludo;
+    if ((text === "¿Algo más?" || text === "Anything else, dear?") && npc.vozContinuacion) return npc.vozContinuacion;
+    if (who === "sabio" && text === "¿En qué te ayudo, aprendiz?") return npc.vozSaludo ?? null;
+    for (const topic of npc.temas) {
+      const lineIndex = topic.lineas.indexOf(text);
+      if (lineIndex >= 0) return topic.voz?.[lineIndex] ?? null;
+    }
+    return null;
+  }
+
+  /** Muestra una línea de diálogo y espera, reproduciendo su voz si existe. */
+  async function say(flow: number, who: string, text: string, voiceOverride?: string) {
+    playNpcVoice(voiceOverride ?? voiceForNpcLine(who, text));
+    try {
+      await ask({ k: "dialogo", text, speaker: speakerOf(who), n: Math.random() }, flow, "dialogo");
+    } finally {
+      stopNpcVoice();
+    }
     sfx("click");
   }
 
@@ -687,7 +741,13 @@ export default function JuegoApp() {
   }
 
   async function choose(flow: number, who: string, text: string, choices: Choice[]): Promise<string> {
-    const pick = await ask<string>({ k: "dialogo", text, speaker: speakerOf(who), choices, n: Math.random() }, flow, "eleccion");
+    playNpcVoice(voiceForNpcLine(who, text));
+    let pick: string;
+    try {
+      pick = await ask<string>({ k: "dialogo", text, speaker: speakerOf(who), choices, n: Math.random() }, flow, "eleccion");
+    } finally {
+      stopNpcVoice();
+    }
     sfx("click");
     return pick;
   }
@@ -1768,10 +1828,18 @@ export default function JuegoApp() {
   async function sageTrial(flow: number) {
     const idx = indexRef.current!;
     const s = saveRef.current!;
-    await sayAll(flow, "sabio", [
+    await say(
+      flow,
+      "sabio",
       "Antes de entrenarte quiero ver de dónde partes. No es un examen: nadie pierde aquí.",
+      NPCS.sabio.vozPrueba?.[0],
+    );
+    await say(
+      flow,
+      "sabio",
       "Te haré tres preguntas de cada una de las cinco pruebas: lectura, números, sociedad, naturaleza e inglés. Si no sabes, elige lo que creas; también eso me enseña.",
-    ]);
+      NPCS.sabio.vozPrueba?.[1],
+    );
     const random = rng((Date.now() ^ (Math.random() * 1e9)) >>> 0);
     const resultados: Record<string, number> = {};
     const fallos: string[] = [];

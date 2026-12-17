@@ -27,6 +27,8 @@ export type NpcDef = {
   vozPrueba?: string[];
   /** Audios ambientales alineados por índice con ambiente. */
   vozAmbiente?: (string | null)[];
+  /** Voces de líneas narrativas fijas, indexadas por su texto exacto. */
+  vozLineas?: Record<string, string>;
   /** Pelea contra las criaturas que se le acercan. */
   luchador?: boolean;
 };
@@ -38,8 +40,24 @@ const BASE: Record<Exclude<NpcId, "bruja" | "ramiro" | "posadera" | "tadeo" | "k
     color: "#8a6cff",
     config: SAGE,
     ambiente: ["La niebla avanza cuando nadie repasa…", "¿Ya pasaste por la fogata hoy?", "Cada esquirla cuenta."],
+    vozAmbiente: [
+      "/audio/el-dorado/dialogos/sabio/La niebla avanza-El sabio.mp3",
+      "/audio/el-dorado/dialogos/sabio/Ya pasaste por la fogata-El sabio.mp3",
+      "/audio/el-dorado/dialogos/sabio/Cada esquirla cuenta-El sabio.mp3",
+    ],
     saludo: ["Aquí estás. ¿En qué te ayudo?"],
-    vozSaludo: "/audio/el-dorado/dialogos/sabio/En que te ayudo-El sabio.mp3",
+    vozSaludo: "/audio/el-dorado/dialogos/sabio/Aqui estas en que te ayudo-El sabio.mp3",
+    vozLineas: {
+      "¿En qué te ayudo, aprendiz?": "/audio/el-dorado/dialogos/sabio/En que te ayudo-El sabio.mp3",
+      "Por fin llegas. Soy el Sabio, el último que todavía recuerda cómo era la Ciudad del Saber.": "/audio/el-dorado/dialogos/sabio/Por fin llegas-El sabio.mp3",
+      "Aquí se guardaba todo lo que la gente sabía. Hasta que llegó el Olvido: una niebla que se come el conocimiento.": "/audio/el-dorado/dialogos/sabio/Aqui se guardaba todo-El sabio.mp3",
+      "Lo que quedó son esquirlas, pedacitos de saber regados por la selva. Las criaturas de la niebla las cuidan.": "/audio/el-dorado/dialogos/sabio/Lo que quedó son-El sabio.mp3",
+      "No se vencen con fuerza. Se vencen recordando: cada idea que aciertes es un golpe contra la niebla.": "/audio/el-dorado/dialogos/sabio/No se vencen con fuerza-El sabio.mp3",
+      "Antes de entrar, toma estas tres esquirlas. Léelas con calma: las vas a necesitar en tu primera pelea.": "/audio/el-dorado/dialogos/sabio/Antes de entrar toma estas-El sabio.mp3",
+      "Las criaturas de la niebla te persiguen si te ven. Cuando te toquen, pelearás respondiendo: cada acierto es un golpe.": "/audio/el-dorado/dialogos/sabio/Las criaturas de la niebla te persiguen-El sabio.mp3",
+      "Responde rápido y el golpe es crítico. Tres aciertos seguidos cargan tu **Destello**.": "/audio/el-dorado/dialogos/sabio/Responde rapido y el golpe es criticto-El sabio.mp3",
+      "En la Pradera del Colibrí, al norte, andan unos **Olvidadizos**. Libera a tres y vuelve más fuerte.": "/audio/el-dorado/dialogos/sabio/En la Pradera del Colibrí-El sabio.mp3",
+    },
     vozPrueba: [
       "/audio/el-dorado/dialogos/sabio/Repetir la prueba del sabio 1.mp3",
       "/audio/el-dorado/dialogos/sabio/Repetir la prueba del sabio 2.mp3",
@@ -52,6 +70,10 @@ const BASE: Record<Exclude<NpcId, "bruja" | "ramiro" | "posadera" | "tadeo" | "k
           "Una niebla que se alimenta de lo que la gente deja de usar. Lo que no repasas, se lo come.",
           "Por eso sus criaturas no caen a golpes: caen cuando recuerdas. Cada acierto les quita niebla.",
         ],
+        voz: [
+          "/audio/el-dorado/dialogos/sabio/Una niebla que se alimenta-El sabio.mp3",
+          "/audio/el-dorado/dialogos/sabio/Por eso sus criaturas no caen-El sabio.mp3",
+        ],
       },
       {
         id: "fuerza",
@@ -61,6 +83,11 @@ const BASE: Record<Exclude<NpcId, "bruja" | "ramiro" | "posadera" | "tadeo" | "k
           "Las fogatas te curan y te dejan repasar. Y si respondes rápido, el golpe es crítico.",
           "Las preguntas de **aplicar** valen más. Son las que más se parecen a la prueba de verdad.",
         ],
+        voz: [
+          "/audio/el-dorado/dialogos/sabio/Ganando experiencia cada acierto-El sabio.mp3",
+          "/audio/el-dorado/dialogos/sabio/Las fogatas te curan-El sabio.mp3",
+          "/audio/el-dorado/dialogos/sabio/Las preguntas de aplicar valen mas-El sabio.mp3",
+        ],
       },
       {
         id: "esquirlas",
@@ -68,6 +95,10 @@ const BASE: Record<Exclude<NpcId, "bruja" | "ramiro" | "posadera" | "tadeo" | "k
         lineas: [
           "Acertándola en días distintos. Acertar cinco veces la misma tarde no es recordar: es repetir.",
           "Cuando una idea vuelve justo cuando la ibas a olvidar y la aciertas, se queda. Eso es **repaso espaciado**.",
+        ],
+        voz: [
+          "/audio/el-dorado/dialogos/sabio/Acertandola en dias distintos-El sabio.mp3",
+          "/audio/el-dorado/dialogos/sabio/Cuando una idea vuelve justo-El sabio.mp3",
         ],
       },
     ],
@@ -78,6 +109,10 @@ const BASE: Record<Exclude<NpcId, "bruja" | "ramiro" | "posadera" | "tadeo" | "k
     color: "#f2c14e",
     shopId: "char:cacique-dorado",
     ambiente: ["Mis abuelos ofrecían oro a la laguna.", "La aldea te debe mucho, aprendiz."],
+    vozAmbiente: [
+      "/audio/el-dorado/dialogos/cacique/Mis abuelos ofrecian-Cacique Guatavita.mp3",
+      "/audio/el-dorado/dialogos/cacique/La aldea te debe-Cacique Guatavita.mp3",
+    ],
     saludo: ["Bienvenido a Guatavita. Pocos se atreven a cruzar la niebla."],
     vozSaludo: "/audio/el-dorado/dialogos/cacique/Welcome-Cacique Guatavita.mp3",
     vozContinuacion: "/audio/el-dorado/dialogos/cacique/Algo más-Cacique Guatavita.mp3",
@@ -135,6 +170,10 @@ const BASE: Record<Exclude<NpcId, "bruja" | "ramiro" | "posadera" | "tadeo" | "k
     color: "#7fd06a",
     shopId: "char:arquera",
     ambiente: ["Los lobos andan raros desde que llegó la niebla.", "Shh… se oyen pasos en el bosque."],
+    vozAmbiente: [
+      "/audio/el-dorado/dialogos/yuma/Los lobos andan raros-Yuma.mp3",
+      "/audio/el-dorado/dialogos/yuma/Shh... se oyen pasos-Yuma.mp3",
+    ],
     saludo: ["Hola. Si vas para el bosque, ojo con la manada."],
     vozSaludo: "/audio/el-dorado/dialogos/yuma/Hola si vas para el bosque-Yuma-cazadora.mp3",
     vozContinuacion: "/audio/el-dorado/dialogos/yuma/Algo más-Yuma Cazadora.mp3",

@@ -717,7 +717,9 @@ export default function JuegoApp() {
     const npc = NPCS[who as NpcId];
     if (npc.saludo.includes(text) && npc.vozSaludo) return npc.vozSaludo;
     if ((text === "¿Algo más?" || text === "Anything else, dear?") && npc.vozContinuacion) return npc.vozContinuacion;
-    if (who === "sabio" && text === "¿En qué te ayudo, aprendiz?") return npc.vozSaludo ?? null;
+    if (npc.vozLineas?.[text]) return npc.vozLineas[text];
+    const memoryVoice = linesFor(who).find((line) => line.texto === text)?.voz;
+    if (memoryVoice) return memoryVoice;
     for (const topic of npc.temas) {
       const lineIndex = topic.lineas.indexOf(text);
       if (lineIndex >= 0) return topic.voz?.[lineIndex] ?? null;
@@ -1915,7 +1917,7 @@ export default function JuegoApp() {
     const stage = QUESTS[s.quest];
     if (id === "sabio" && stage === "hablar-sabio") {
       await sayAll(flow, "sabio", DIALOGUE.prologo.map((l) => l.texto));
-      await say(flow, "sabio", "Antes de salir, toma estas tres esquirlas. Léelas con calma: las vas a necesitar.");
+      await say(flow, "sabio", DIALOGUE.prologoLeccion[0].texto);
       const index = indexRef.current!;
       // La primera lección muestra materias distintas, no tres tarjetas del mismo bloque.
       const candidates = shuffle(

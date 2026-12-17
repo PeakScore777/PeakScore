@@ -4,6 +4,7 @@
  * de Saber 11, escrita corto y con ejemplos.
  */
 import { SAGE } from "@/components/avatar/SageWizard";
+import { NPC_SABER11_TOPICS } from "./npc-saber11";
 
 export type NpcId = "sabio" | "cacique" | "rosa" | "yuma" | "chia" | "iraca" | "tomas" | "efrain" | "guardiana" | "luz" | "bruja" | "ramiro" | "posadera" | "tadeo" | "kale" | "gaspar" | "sepulturero" | "sargento" | "nayra" | "brakko" | "caronte" | "mefisto" | "alma" | "valkiria" | "aldric" | "kira" | "thorgar" | "vulkan";
 
@@ -693,6 +694,20 @@ export function peleaNpc(id: string) {
 }
 
 export const NPCS: Record<NpcId, NpcDef> = { ...BASE, bruja: BRUJA, ...NUEVOS, ...GUERREROS, ...INFRA };
+
+// Los tres personajes de la aldea conservan exactamente sus temas, líneas y
+// voces originales. El resto recibe módulos de enseñanza Saber 11 ampliados.
+for (const [rawId, nuevosTemas] of Object.entries(NPC_SABER11_TOPICS)) {
+  const id = rawId as NpcId;
+  if (id === "sabio" || id === "yuma" || id === "cacique") continue;
+  const npc = NPCS[id];
+  if (!npc || !nuevosTemas?.length) continue;
+  const existentes = new Set(npc.temas.map((tema) => tema.id));
+  NPCS[id] = {
+    ...npc,
+    temas: [...npc.temas, ...nuevosTemas.filter((tema) => !existentes.has(tema.id))],
+  };
+}
 
 /** Misiones secundarias: libera criaturas para alguien y cobra. */
 export const SIDE_QUESTS: { id: string; npc: NpcId; especies: string[]; meta: number; titulo: string; pide: string; gracias: string; oro: number; xp: number }[] = [

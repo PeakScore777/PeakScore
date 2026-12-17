@@ -203,10 +203,10 @@ async function asUser(uid) {
   return c;
 }
 
-async function createUser(uid = randomUUID()) {
+async function createUser(uid = randomUUID(), role = "student") {
   const c = await root();
   await c.query("insert into auth.users(id) values ($1)", [uid]);
-  await c.query("insert into public.profiles(id) values ($1)", [uid]);
+  await c.query("insert into public.profiles(id, role) values ($1, $2)", [uid, role]);
   return uid;
 }
 
@@ -313,8 +313,8 @@ test("permisos: solo un usuario autenticado puede cerrar; nadie invoca el motor 
   );
 });
 
-test("cerrar sin intento previo guarda resultado pero nunca entrega XP ni monedas", async () => {
-  const uid = await createUser();
+test("cerrar sin intento previo no entrega recompensas ni siquiera a admin", async () => {
+  const uid = await createUser(randomUUID(), "admin");
   const fixture = await createSimulation(uid, { total: 2, createAttempt: false });
   const result = await finish(uid, fixture, null, null);
   assert.equal(result.rewards.xpAwarded, 0);
@@ -367,6 +367,19 @@ test("un intento demasiado rápido no entrega recompensas aunque tenga una respu
   assert.equal(result.rewards.coinsAwarded, 0);
   assert.equal(result.rewards.reason, "attempt_too_fast");
 
+  const s = await root();
+  const profile = (await s.query("select xp, coins from public.profiles where id=$1", [uid])).rows[0];
+  assert.deepEqual(profile, { xp: 0, coins: 0 });
+});
+
+test("un intento demasiado rápido no entrega recompensas aunque tenga una respuesta", async () => {
+  const uid = await createUser();
+  const fixture = await createSimulation(uid, { type: "icfes_simulation", total: 1, startedSecondsAgo: 1 });
+  const result = await finish(uid, fixture);
+  assert.equal(result.rewards.xpAwarded, 0);
+  assert.equal(result.rewards.coinsAwarded, 0);
+  assert.equal(result.rewards.rewardSkipped, true);
+  assert.equal(result.rewards.reason, "attempt_too_fast");
   const s = await root();
   const profile = (await s.query("select xp, coins from public.profiles where id=$1", [uid])).rows[0];
   assert.deepEqual(profile, { xp: 0, coins: 0 });

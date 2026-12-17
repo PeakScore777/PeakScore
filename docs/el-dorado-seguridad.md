@@ -200,7 +200,7 @@ Migración `20261217080000`:
 ### Diferencias de entorno y lo que falta verificar
 
 * El Postgres de prueba no es Supabase. PostgREST, GoTrue y Realtime están emulados o ausentes; los roles, la RLS, los grants y las funciones son reales.
-* **Staging: NO VERIFICADO.** Crear una rama o proyecto de Supabase puede generar costos y no está autorizado.
+* **Staging temporal:** se creó `PeakScore-Staging-Temporal` (`dthnenfibjnikgvxaowm`) en Free, us-east-1. Se aplicaron las migraciones del juego, cosméticos y ranking y se probó la migración anti-farming contra las definiciones exactas de recompensas y trigger de producción. El esquema base reconstruido era parcial; esta prueba no equivale a una copia íntegra ni a una validación end-to-end de todos los módulos. El proyecto quedó pausado al cerrar las pruebas; no se modificó producción.
 * Antes de producción hay que:
   1. Crear una rama de staging (autorización).
   2. Aplicar `20261215060000` → `20261216040000` → `20261217050000` → `20261217060000` → `20261217070000` → `20261217080000`.

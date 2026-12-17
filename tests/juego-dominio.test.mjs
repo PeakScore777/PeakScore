@@ -1,5 +1,5 @@
 import { test } from "node:test";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import assert from "node:assert/strict";
 import { newMastery, recordEvidence, stateOf, isMastered, needsReinforcement, sanitizeMastery, profile } from "../lib/game/mastery.mjs";
 import { coverage } from "../lib/game/curriculum/cobertura.mjs";
@@ -166,6 +166,42 @@ test("la ampliación nueva tiene tarjetas explicativas y retos contextualizados 
     assert.equal(r.porque.length, 3, r.id);
     assert.ok(r.conceptos.every((id) => CONCEPTOS_TOTAL.some((c) => c.id === id)), r.id);
   }
+});
+
+test("las voces de Cacique, Yuma y Sabio están conectadas a sus diálogos y existen en public", () => {
+  const npcSource = readFileSync(new URL("../lib/game/world/npcs.ts", import.meta.url), "utf8");
+  const appSource = readFileSync(new URL("../components/game/JuegoApp.tsx", import.meta.url), "utf8");
+  const engineSource = readFileSync(new URL("../lib/game/world/engine.ts", import.meta.url), "utf8");
+  const audioFiles = [
+    "audio/el-dorado/dialogos/cacique/Welcome-Cacique Guatavita.mp3",
+    "audio/el-dorado/dialogos/cacique/Algo más-Cacique Guatavita.mp3",
+    "audio/el-dorado/dialogos/cacique/Por qué le dicen El Dorado1-Cacique Guatavita.mp3",
+    "audio/el-dorado/dialogos/cacique/Por qué le dicen El Dorado2-Cacique Guatavita.mp3",
+    "audio/el-dorado/dialogos/cacique/Qué es la homeostasis 1-Cacique Guatavita.mp3",
+    "audio/el-dorado/dialogos/cacique/Qué es la homeostasis 2-Cacique Guatavita.mp3",
+    "audio/el-dorado/dialogos/cacique/Qué es la homeostasis 3-Cacique Guatavita.mp3",
+    "audio/el-dorado/dialogos/yuma/Algo más-Yuma Cazadora.mp3",
+    "audio/el-dorado/dialogos/yuma/Como pasa la energia 1-Yuma.mp3",
+    "audio/el-dorado/dialogos/yuma/Como pasa la energia 2-Yuma.mp3",
+    "audio/el-dorado/dialogos/yuma/Como pasa la energia 3-Yuma.mp3",
+    "audio/el-dorado/dialogos/yuma/Hola si vas para el bosque-Yuma-cazadora.mp3",
+    "audio/el-dorado/dialogos/yuma/Shh... se oyen pasos-Yuma.mp3",
+    "audio/el-dorado/dialogos/sabio/En que te ayudo-El sabio.mp3",
+    "audio/el-dorado/dialogos/sabio/Repetir la prueba del sabio 1.mp3",
+    "audio/el-dorado/dialogos/sabio/Repetir la prueba del sabio 2.mp3",
+  ];
+  for (const file of audioFiles) {
+    assert.ok(existsSync(new URL("../public/" + file, import.meta.url)), file);
+  }
+  assert.match(npcSource, /vozSaludo:/);
+  assert.match(npcSource, /vozContinuacion:/);
+  assert.match(npcSource, /vozPrueba:/);
+  assert.match(npcSource, /vozAmbiente:/);
+  assert.match(npcSource, /Como pasa la energia 3-Yuma\.mp3/);
+  assert.match(npcSource, /Qué es la homeostasis 3-Cacique Guatavita\.mp3/);
+  assert.match(appSource, /function voiceForNpcLine\(/);
+  assert.match(appSource, /world\.onAmbientLine =/);
+  assert.match(engineSource, /this\.onAmbientLine\?\./);
 });
 
 test("el plan de combate real prioriza tarjetas Saber 11 y no arranca con definiciones", () => {

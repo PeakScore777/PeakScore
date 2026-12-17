@@ -6,7 +6,11 @@ import { SABER11, allTopics } from "../lib/game/curriculum/saber11.mjs";
 import { topicOf, competenciaOf } from "../lib/game/curriculum/mapa.mjs";
 import { CONCEPTOS, APLICAR as BASE } from "../lib/game/server/zona-selva.mjs";
 import { RETOS } from "../lib/game/server/retos-saber11.mjs";
+import { SABER11_CONCEPTOS, SABER11_RETOS, SABER11_TEMAS } from "../lib/game/server/saber11-extension.mjs";
+import { planRun, newProgress } from "../lib/game/logic.mjs";
 const APLICAR = [...BASE, ...RETOS];
+const CONCEPTOS_TOTAL = [...CONCEPTOS, ...SABER11_CONCEPTOS];
+const RETOS_TOTAL = [...APLICAR, ...SABER11_RETOS];
 
 const H = 3_600_000;
 const D = 24 * H;
@@ -91,14 +95,14 @@ test("el perfil necesita evidencias suficientes antes de juzgar una competencia"
 
 test("todo concepto del banco está clasificado en Saber 11 y los temas existen", () => {
   const ids = new Set(allTopics().map((t) => t.id));
-  for (const c of CONCEPTOS) {
+  for (const c of CONCEPTOS_TOTAL) {
     const topic = topicOf(c.id, c.tema);
     assert.ok(topic && ids.has(topic), `${c.id} → ${topic}`);
   }
 });
 
 test("la cobertura cubre las cinco pruebas y declara lo que falta", () => {
-  const r = coverage(CONCEPTOS, APLICAR);
+  const r = coverage(CONCEPTOS_TOTAL, RETOS_TOTAL);
   assert.equal(r.pruebas.length, 5);
   assert.deepEqual(r.pruebas.map((p) => p.id), SABER11.map((p) => p.id));
   for (const p of r.pruebas) assert.ok(p.temasCubiertos > 0, `${p.nombre} sin contenido`);
@@ -107,14 +111,55 @@ test("la cobertura cubre las cinco pruebas y declara lo que falta", () => {
 });
 
 test("cada reto tiene opciones únicas, conceptos reales y la explicación de cada distractor", () => {
-  const ids = new Set(CONCEPTOS.map((c) => c.id));
-  const all = new Set([...CONCEPTOS.map((c) => c.id), ...APLICAR.map((a) => a.id)]);
-  assert.equal(all.size, CONCEPTOS.length + APLICAR.length, "ids repetidos");
+  const ids = new Set(CONCEPTOS_TOTAL.map((c) => c.id));
+  const all = new Set([...CONCEPTOS_TOTAL.map((c) => c.id), ...RETOS_TOTAL.map((a) => a.id)]);
+  assert.equal(all.size, CONCEPTOS_TOTAL.length + RETOS_TOTAL.length, "ids repetidos");
   const comps = new Set(SABER11.flatMap((p) => p.competencias.map((c) => c.id)));
-  for (const r of RETOS) {
+  for (const r of RETOS_TOTAL) {
     assert.ok(r.conceptos.every((c) => ids.has(c)), r.id);
     assert.equal(new Set([r.correcta, ...r.distractores]).size, 4, r.id);
+    assert.equal(r.distractores.length, 3, r.id);
     assert.equal(r.porque.length, r.distractores.length, r.id);
     assert.ok(comps.has(r.competencia), r.id);
   }
+});
+
+
+test("la ampliación contiene preguntas y flashcards de nivel Saber 11", () => {
+  assert.ok(SABER11_CONCEPTOS.length >= 50);
+  assert.ok(SABER11_RETOS.length >= 20);
+  for (const c of SABER11_CONCEPTOS) {
+    assert.equal(c.prioridad, 2, c.id);
+    assert.ok(SABER11_TEMAS[c.tema], c.tema);
+    assert.equal(c.distractores.length, 3, c.id);
+    assert.equal(new Set([c.correcta, ...c.distractores]).size, 4, c.id);
+    assert.ok(c.reverso.length > 80, c.id);
+    assert.ok(c.explicacion.length > 20, c.id);
+  }
+});
+
+test("las tarjetas nuevas se clasifican en temas curriculares existentes", () => {
+  const ids = new Set(allTopics().map((t) => t.id));
+  for (const c of SABER11_CONCEPTOS) {
+    const topic = topicOf(c.id, c.tema);
+    assert.ok(topic && ids.has(topic), c.id + " → " + topic);
+  }
+});
+
+test("El Dorado presenta primero contenido avanzado y retos Saber 11", () => {
+  const index = {
+    conceptos: [
+      { id: "base-a", prioridad: 1 },
+      { id: "s11-a", prioridad: 2 },
+      { id: "base-b", prioridad: 1 },
+      { id: "s11-b", prioridad: 2 },
+    ],
+    aplicar: [
+      { id: "reto-base", conceptos: [], prioridad: 1 },
+      { id: "reto-s11", conceptos: [], prioridad: 2 },
+    ],
+  };
+  const run = planRun(index, newProgress(), 0, () => 0.5);
+  assert.deepEqual(new Set(run.intro.slice(0, 2)), new Set(["s11-a", "s11-b"]));
+  assert.equal(run.aplicar[0], "reto-s11");
 });

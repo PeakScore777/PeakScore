@@ -16,11 +16,11 @@ export const MIGRACIONES = [
 const U1 = "00000000-0000-4000-8000-000000000001";
 const U2 = "00000000-0000-4000-8000-000000000002";
 export const STUBS = `
-do $$ begin
-  if not exists (select 1 from pg_roles where rolname = 'anon') then create role anon nologin; end if;
-  if not exists (select 1 from pg_roles where rolname = 'authenticated') then create role authenticated nologin; end if;
-  if not exists (select 1 from pg_roles where rolname = 'service_role') then create role service_role nologin bypassrls; end if;
-end $$;
+-- Los roles son del clúster (no de la base): varias suites en paralelo pueden
+-- intentar crearlos a la vez, así que una carrera perdida no es un error.
+do $$ begin create role anon nologin; exception when duplicate_object or unique_violation then null; end $$;
+do $$ begin create role authenticated nologin; exception when duplicate_object or unique_violation then null; end $$;
+do $$ begin create role service_role nologin bypassrls; exception when duplicate_object or unique_violation then null; end $$;
 grant anon, authenticated, service_role to current_user;
 grant usage on schema public to anon, authenticated, service_role;
 -- Privilegios por defecto de Supabase en public (los mismos que trae la plataforma).

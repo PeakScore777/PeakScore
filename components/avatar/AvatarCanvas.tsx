@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   ANIMATION_TIMING,
   type AvatarAnimation,
@@ -8,7 +8,7 @@ import {
   type AvatarDirection,
   type LpcCatalog,
 } from "@/lib/avatar/lpc-catalog";
-import { buildDrawCalls, drawFrame, prepareLayers, type PreparedLayer } from "@/lib/avatar/lpc-renderer";
+import { buildDrawCalls, drawFrame, prepareLayers, resolveAnimation, type PreparedLayer } from "@/lib/avatar/lpc-renderer";
 import { useDevicePixelRatio } from "@/lib/avatar/use-device-pixel-ratio";
 
 type AvatarCanvasProps = {
@@ -40,28 +40,32 @@ export default function AvatarCanvas({ catalog, config, animation, direction, sc
   const backing = 96 * deviceScale;
   const cssSize = backing / dpr;
 
+  // Todo el cuerpo con la misma hoja: si una pieza no tiene la animación, todos bajan juntos.
+  const plan = useMemo(() => resolveAnimation(catalog, config, animation), [catalog, config, animation]);
+
   useEffect(() => {
     let cancelled = false;
-    prepareLayers(buildDrawCalls(catalog, config, animation)).then((layers) => {
+    prepareLayers(buildDrawCalls(catalog, config, plan.anim)).then((layers) => {
       if (cancelled) return;
       layersRef.current = layers;
       setReady(true);
     });
     return () => { cancelled = true; };
-  }, [catalog, config, animation]);
+  }, [catalog, config, plan.anim]);
 
   useEffect(() => {
     const canvas = canvasRef.current;
     const ctx = canvas?.getContext("2d");
     if (!canvas || !ctx || !ready) return;
     const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    // El ritmo es el de la animación pedida (correr sigue siendo rápido).
     const { ms } = ANIMATION_TIMING[animation];
     let raf = 0;
     let last = 0;
 
     const paint = () => {
       ctx.clearRect(0, 0, canvas.width, canvas.height);
-      drawFrame(ctx, layersRef.current, animation, direction, stepRef.current, 16 * deviceScale, 20 * deviceScale, deviceScale);
+      drawFrame(ctx, layersRef.current, plan.anim, direction, stepRef.current, 16 * deviceScale, 20 * deviceScale, deviceScale, plan.still);
     };
 
     const tick = (time: number) => {
@@ -75,9 +79,9 @@ export default function AvatarCanvas({ catalog, config, animation, direction, sc
 
     paint();
     onReady?.();
-    if (!paused && !reduceMotion) raf = requestAnimationFrame(tick);
+    if (!paused && !reduceMotion && !plan.still) raf = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(raf);
-  }, [ready, animation, direction, deviceScale, paused, config, onReady]);
+  }, [ready, animation, plan, direction, deviceScale, paused, config, onReady]);
 
   return (
     <canvas

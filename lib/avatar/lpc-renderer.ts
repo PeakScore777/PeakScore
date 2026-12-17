@@ -160,6 +160,45 @@ function pickSheetAnimation(mask: number, wanted: AvatarAnimation): AvatarAnimat
   return null;
 }
 
+/**
+ * Animación con la que se dibuja TODO el personaje.
+ *
+ * Cuerpo, ropa y arma tienen que usar exactamente la misma hoja y el mismo
+ * fotograma: si el cuerpo corre con la hoja de correr y la túnica o la lanza
+ * usan la de caminar, la ropa se deforma y el arma queda flotando lejos de la
+ * mano. Por eso, si alguna pieza equipada no tiene la animación pedida, todo
+ * el personaje baja a una que todas tengan:
+ * - correr → caminar (al ritmo de correr),
+ * - reposo → de pie (primer fotograma de caminar, quieto).
+ * Las armas grandes (lanzas, katanas, arcos) solo traen hoja de caminar.
+ */
+export type ResolvedAnimation = { anim: AvatarAnimation; still: boolean };
+
+export function resolveAnimation(catalog: LpcCatalog, config: AvatarConfig, wanted: AvatarAnimation, only?: string[]): ResolvedAnimation {
+  const values = placeholderValues(catalog, config);
+  const pieces = only ? only.map((id) => Object.values(config.pieces).find((p) => p.id === id) ?? { id }) : Object.values(config.pieces);
+  let all = true;
+  let allWalk = true;
+  for (const piece of pieces) {
+    const item = catalog.items[piece.id];
+    if (!item || !item.b.includes(config.bodyType)) continue;
+    if (!only && missingRequirements(catalog, config, piece.id).length > 0) continue;
+    for (const layer of item.l) {
+      const rawPath = layerPath(layer, config.bodyType);
+      if (!rawPath || !resolvePlaceholders(item, rawPath, values)) continue;
+      // Una capa grande es una sola hoja de caminar, diga lo que diga su máscara.
+      const mask = layer.o ? 2 : layerMask(layer, config.bodyType);
+      if (mask === 0) continue;
+      if (!supportsAnimation(mask, wanted)) all = false;
+      if (!supportsAnimation(mask, "walk")) allWalk = false;
+    }
+  }
+  if (all || !allWalk) return { anim: wanted, still: false };
+  if (wanted === "run") return { anim: "walk", still: false };
+  if (wanted === "idle") return { anim: "walk", still: true };
+  return { anim: wanted, still: false };
+}
+
 /** Lista de dibujos para una configuración y una animación. */
 export function buildDrawCalls(
   catalog: LpcCatalog,
@@ -217,7 +256,9 @@ export async function prepareLayers(calls: DrawCall[]): Promise<PreparedLayer[]>
 }
 
 /** Columna de la hoja para un paso del ciclo de la animación pedida. */
-function frameColumn(layer: PreparedLayer, animation: AvatarAnimation, step: number) {
+function frameColumn(layer: PreparedLayer, animation: AvatarAnimation, step: number, still: boolean) {
+  // De pie: todas las capas en el primer fotograma de su hoja (el mismo para todas).
+  if (still) return 0;
   if (layer.sheetAnimation === animation) {
     const { cycle } = ANIMATION_TIMING[animation];
     return cycle[step % cycle.length];
@@ -238,10 +279,11 @@ export function drawFrame(
   dx = 0,
   dy = 0,
   scale = 1,
+  still = false,
 ) {
   ctx.imageSmoothingEnabled = false;
   for (const layer of layers) {
-    const column = frameColumn(layer, animation, step);
+    const column = frameColumn(layer, animation, step, still);
     if (layer.oversize) {
       const size = LPC_FRAME * 2;
       ctx.drawImage(layer.sheet, column * size, direction * size, size, size, dx - 32 * scale, dy - 32 * scale, size * scale, size * scale);
@@ -273,7 +315,8 @@ export async function renderThumbnail(
   if (!item) return false;
   const piece: EquippedPiece = { id: itemId, ...(colorsOverride ?? {}) };
   const preview: AvatarConfig = { ...config, pieces: { ...config.pieces, [item.t]: piece } };
-  const calls = buildDrawCalls(catalog, preview, "idle", [itemId]).map((call) => call);
+  const plan = resolveAnimation(catalog, preview, "idle", [itemId]);
+  const calls = buildDrawCalls(catalog, preview, plan.anim, [itemId]);
   const layers = await prepareLayers(calls);
   if (layers.length === 0) return false;
 
@@ -282,7 +325,7 @@ export async function renderThumbnail(
   work.height = 128;
   const wctx = work.getContext("2d", { willReadFrequently: true });
   if (!wctx) return false;
-  drawFrame(wctx, layers, "idle", thumbnailDirection(item), 0, 32, 32, 1);
+  drawFrame(wctx, layers, plan.anim, thumbnailDirection(item), 0, 32, 32, 1, plan.still);
 
   const { data } = wctx.getImageData(0, 0, 128, 128);
   let minX = 128, minY = 128, maxX = -1, maxY = -1;

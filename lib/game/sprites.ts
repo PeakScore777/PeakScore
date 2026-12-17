@@ -148,10 +148,68 @@ export function attackAnimFor(catalog: LpcCatalog, config: AvatarConfig): Attack
   return "spellcast";
 }
 
+/** Animaciones de estar de pie o desplazarse (no ataques ni reacciones). */
+const LOCOMOTION = new Set<GameAnim>(["idle", "walk", "run", "combat_idle"]);
+
+/**
+ * Para estar de pie o moverse, cuerpo, ropa y arma deben usar la MISMA hoja y
+ * el mismo fotograma; si no, la ropa se deforma y el arma flota lejos de la
+ * mano (las armas grandes solo traen hoja de caminar; muchas prendas no
+ * tienen correr ni reposo). Si alguna pieza no tiene la animación pedida,
+ * todo el personaje baja junto: correr → caminar; reposo → de pie (caminar,
+ * fotograma 0, quieto).
+ */
+function locomotionPlan(catalog: LpcCatalog, config: AvatarConfig, anim: GameAnim): { sheet: GameAnim; still: boolean } | null {
+  if (!LOCOMOTION.has(anim)) return null;
+  const values = placeholderValues(catalog, config);
+  const bt = config.bodyType;
+  let all = true;
+  let allWalk = true;
+  for (const piece of Object.values(config.pieces)) {
+    const item = catalog.items[piece.id];
+    if (!item || !item.b.includes(bt)) continue;
+    if (missingRequirements(catalog, config, piece.id).length > 0) continue;
+    for (const layer of item.l) {
+      const rawPath = layerPath(layer, bt);
+      if (!rawPath || !resolvePlaceholders(item, rawPath, values)) continue;
+      const mask = isOversizeWalk(layer) ? BITS.walk : layerMask(layer, bt);
+      if (mask === 0) continue;
+      if (!hasBit(mask, anim)) all = false;
+      if (!hasBit(mask, "walk")) allWalk = false;
+    }
+  }
+  if (all || !allWalk) return null;
+  return anim === "walk" || anim === "run" ? { sheet: "walk", still: false } : { sheet: "walk", still: true };
+}
+
 async function layersFor(catalog: LpcCatalog, config: AvatarConfig, anim: GameAnim): Promise<Layer[]> {
   const values = placeholderValues(catalog, config);
   const bt = config.bodyType;
   const jobs: Promise<Layer | null>[] = [];
+  const plan = locomotionPlan(catalog, config, anim);
+  if (plan) {
+    // Todo el personaje con la hoja de caminar: moviéndose (correr) o quieto (de pie).
+    Object.values(config.pieces).forEach((piece, pieceIndex) => {
+      const item = catalog.items[piece.id];
+      if (!item || !item.b.includes(bt)) return;
+      if (missingRequirements(catalog, config, piece.id).length > 0) return;
+      const mapping = colorMapping(catalog, item, piece, config);
+      const variant = (piece.variant ?? item.v?.[0]?.id ?? "").replaceAll(" ", "_");
+      item.l.forEach((layer, layerIndex) => {
+        const rawPath = layerPath(layer, bt);
+        if (!rawPath) return;
+        const base = resolvePlaceholders(item, rawPath, values);
+        if (!base) return;
+        const oversize = isOversizeWalk(layer);
+        if (!oversize && !hasBit(layerMask(layer, bt), "walk")) return;
+        const file = oversize ? `${base}${variant}.png` : item.v ? `${base}walk/${variant}.png` : `${base}walk.png`;
+        const size = oversize ? LPC_FRAME * 2 : LPC_FRAME;
+        jobs.push(loadSheet(file, mapping).then((sheet) => (sheet ? { sheet, z: layer.z, order: pieceIndex * 32 + layerIndex, size, sheetAnim: "walk" as GameAnim, own: !plan.still } : null)));
+      });
+    });
+    const list = (await Promise.all(jobs)).filter((layer): layer is Layer => layer !== null);
+    return list.sort((a, b) => a.z - b.z || a.order - b.order);
+  }
 
   Object.values(config.pieces).forEach((piece, pieceIndex) => {
     const item = catalog.items[piece.id];
@@ -181,10 +239,11 @@ async function layersFor(catalog: LpcCatalog, config: AvatarConfig, anim: GameAn
 
       if (isOversizeWalk(layer)) {
         const file = `${base}${variant}.png`;
-        const sheetAnim: GameAnim = anim === "idle" || anim === "walk" || anim === "run" ? anim : "walk";
+        // Es una sola hoja de caminar: solo "camina" de verdad cuando se pide caminar.
+        const sheetAnim: GameAnim = "walk";
         // Tirado en el suelo, una pieza de pie quedaría flotando: mejor no dibujarla.
         if (anim === "hurt") return;
-        jobs.push(loadSheet(file, mapping).then((sheet) => (sheet ? { sheet, z: layer.z, order, size: LPC_FRAME * 2, sheetAnim, own: sheetAnim === anim } : null)));
+        jobs.push(loadSheet(file, mapping).then((sheet) => (sheet ? { sheet, z: layer.z, order, size: LPC_FRAME * 2, sheetAnim, own: anim === "walk" } : null)));
         return;
       }
 

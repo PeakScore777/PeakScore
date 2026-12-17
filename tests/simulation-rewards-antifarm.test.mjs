@@ -298,11 +298,12 @@ test("permisos: solo un usuario autenticado puede cerrar; nadie invoca el motor 
   const fn = "public.finish_simulation_atomic(uuid,uuid,jsonb)";
   const rewardFn = "public.grant_simulation_rewards(uuid,uuid,uuid,integer)";
   const grants = (await s.query(
-    "select has_function_privilege('anon',$1,'execute') as anon, has_function_privilege('authenticated',$1,'execute') as auth, has_function_privilege('authenticated',$2,'execute') as auth_reward",
+    "select has_function_privilege('anon',$1,'execute') as anon, has_function_privilege('authenticated',$1,'execute') as auth, has_function_privilege('service_role',$1,'execute') as svc, has_function_privilege('authenticated',$2,'execute') as auth_reward",
     [fn, rewardFn],
   )).rows[0];
   assert.equal(grants.anon, false);
   assert.equal(grants.auth, true);
+  assert.equal(grants.svc, false);
   assert.equal(grants.auth_reward, false);
 
   const a = await connect("anon");

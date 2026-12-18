@@ -73,8 +73,8 @@ export const NPC_SABER11_ALDEA: Record<string, NpcTopicAldea[]> = {
       pregunta: "¿Cómo compruebo que una medicina funciona y no fue pura casualidad?",
       lineas: [
         "Un control permite comparar el tratamiento con una condición de referencia y detectar si el efecto es real.",
-        "El control negativo no recibe el factor probado; el positivo debe producir una respuesta conocida.",
-        "Identifica qué cambia entre grupos. Sin comparación adecuada, no puedes atribuir el resultado al tratamiento.",
+        "El control negativo no recibe el factor; el control positivo debe producir una respuesta conocida.",
+        "Identifica qué cambia entre grupos. Sin comparación adecuada, no atribuyas el resultado al tratamiento.",
       ]
     },
     {
@@ -113,8 +113,8 @@ export const NPC_SABER11_ALDEA: Record<string, NpcTopicAldea[]> = {
       pregunta: "¿Puede crecer una manada para siempre aunque el bosque tenga comida limitada?",
       lineas: [
         "Una población crece si nacen o llegan más individuos de los que mueren o se van.",
-        "El alimento, el espacio y las enfermedades limitan el crecimiento; la capacidad de carga es el máximo sostenible.",
-        "En una gráfica logística el crecimiento se frena al acercarse a la capacidad de carga del ambiente.",
+        "Alimento y espacio limitan el crecimiento; la capacidad de carga es el máximo sostenible.",
+        "Al acercarse a ese límite, un recurso puede ser el cuello de botella que frena a la población.",
       ]
     },
     {
@@ -343,7 +343,7 @@ export const NPC_SABER11_ALDEA: Record<string, NpcTopicAldea[]> = {
       lineas: [
         "En un triángulo rectángulo, seno = opuesto/hipotenusa y coseno = adyacente/hipotenusa.",
         "Si conoces un ángulo y una distancia, puedes calcular la altura de una torre sin subirla.",
-        "Dibuja el triángulo y etiqueta lados respecto del ángulo; no intercambies opuesto y adyacente.",
+        "Para triángulos oblicuos usa ley de senos o cosenos; dibuja y etiqueta antes de calcular.",
       ]
     }
   ],
@@ -493,8 +493,8 @@ export const NPC_SABER11_ALDEA: Record<string, NpcTopicAldea[]> = {
       pregunta: "¿Cómo sabe un herrero cuántos electrones puede compartir o entregar un átomo?",
       lineas: [
         "La tabla periódica ordena elementos por número atómico; los grupos reúnen elementos con propiedades relacionadas.",
-        "Los electrones de valencia participan en enlaces y ayudan a explicar reactividad y formación de iones.",
-        "Relaciona posición, electrones de valencia y tipo de enlace; no uses la masa atómica como número de protones.",
+        "La configuración electrónica muestra cómo se distribuyen electrones; los de valencia participan en enlaces.",
+        "Relaciona posición, electrones de valencia y tipo de enlace; protones, no masa, definen el número atómico.",
       ]
     },
     {

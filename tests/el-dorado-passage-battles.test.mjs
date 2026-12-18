@@ -104,6 +104,6 @@ test("los enemigos intercalan retos de aplicación al comienzo del combate", () 
   assert.match(combat, /let cardsSinceApplication = 1/);
   assert.match(combat, /cardsSinceApplication >= 1/);
   assert.match(combat, /passageWords - 35/);
-  assert.match(bank, /z\.aplicar\.filter\(\(a\) => a\.pasaje && a\.pasajeTitulo\)/);
+  assert.match(bank, /z\.aplicar\.filter\(\(a\) => !a\.npc\?\.length && a\.pasaje && a\.pasajeTitulo\)/);
   assert.match(bank, /aplicar\.length > 0 && !aplicar\.some/);
 });

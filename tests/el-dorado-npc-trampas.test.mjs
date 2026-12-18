@@ -100,7 +100,7 @@ test("el banco del servidor publica solo los metadatos y mantiene las respuestas
 
 test("los NPC avanzados ofrecen el reto y sus respuestas se revisan en el servidor", () => {
   assert.match(game, /const NPCS_RETO_EXPERTO: NpcId\[\]/);
-  assert.match(game, /Desafío ICFES · 2 preguntas con trampa/);
+  assert.match(game, /Desafío ICFES · nivel maestro \(2 preguntas\)/);
   assert.match(game, /await npcTrickQuiz\(flow, id\)/);
   assert.match(game, /async function npcTrickQuiz\(flow: number, who: NpcId\)/);
   assert.match(game, /item\.dificultad \?\? 1\) >= 4 && item\.npc\?\.includes\(who\)/);

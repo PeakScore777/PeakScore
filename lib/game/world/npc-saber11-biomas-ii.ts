@@ -819,7 +819,7 @@ export const NPC_SABER11_BIOMAS_II: Record<string, NpcTopicBiomaII[]> = {
       id: "s11-biomas2-mefisto-combinaciones-formula",
       pregunta: "¿Cuántos equipos distintos de tres aventureros puede formar Mefisto?",
       lineas: [
-        "Una combinación elige r elementos de n sin importar el orden y se calcula con n!/[r!(n−r)!].",
+        "Una combinación elige r elementos de n sin importar el orden y se calcula con n! dividido entre r! y (n−r)!.",
         "Elegir a Ana, Luis y Sol produce el mismo equipo que elegirlos en otro orden.",
         "Usa combinaciones cuando el grupo importa, pero la posición de cada integrante no."
       ]

@@ -2107,6 +2107,97 @@ export default function JuegoApp() {
     refreshObjective();
   }
 
+
+  /**
+   * Desafío experto de NPC: dos reactivos de dificultad 4 con distractores
+   * construidos alrededor de errores típicos Saber 11. Las opciones y la
+   * corrección siguen viviendo en el servidor; aquí solo se presenta la carta.
+   */
+  async function npcTrickQuiz(flow: number, who: NpcId) {
+    const s = saveRef.current!;
+    const index = indexRef.current;
+    const pool = index?.aplicar.filter((item) =>
+      (item.dificultad ?? 1) >= 4 && item.npc?.includes(who)
+    ) ?? [];
+    if (!pool.length) {
+      await say(flow, who, "Todavía estoy preparando tus reactivos expertos. Vuelve más tarde.");
+      return;
+    }
+
+    const selected = shuffle(pool, Math.random).slice(0, 2);
+    await say(flow, who, who === "bruja"
+      ? "Two questions. Read every word: the smallest detail may change the answer."
+      : "Dos preguntas. No te fíes de la opción que suena más bonita: demuestra cuál está respaldada por los datos.");
+
+    const data = await postJson<{ applies?: QuestionCard[] }>("/api/juego/cartas", {
+      zona: ZONE,
+      reconocer: [],
+      recordar: [],
+      definir: [],
+      aplicar: selected.map((item) => item.id),
+    });
+    guard(flow);
+    const cards = (data.applies ?? []).filter((card) => selected.some((item) => item.id === card.id));
+    if (!cards.length) {
+      await say(flow, who, "La niebla escondió estas preguntas. No voy a contarte un reto que no pude entregarte.");
+      return;
+    }
+
+    let correctas = 0;
+    for (const card of cards) {
+      descartadasRef.current = [];
+      const view: QuestionUi = {
+        k: "pregunta",
+        quien: who,
+        card,
+        opciones: shuffle(card.opciones, Math.random),
+        chosen: null,
+        result: null,
+        netError: false,
+        startedAt: Date.now(),
+        critMs: 0,
+        calma: true,
+        enemigo: "Desafío ICFES · dificultad experta",
+        combo: 0,
+        plumas: 0,
+        descartadas: [],
+      };
+      const picked = await ask<{ option: string | null; at: number }>({ ...view, espera: "pick" }, flow, "pick");
+      const chosenView: QuestionUi = { ...view, chosen: picked.option, espera: undefined };
+      setUi(chosenView);
+      const result = await check(flow, card, picked.option, chosenView, "npc");
+      for (const id of result.conceptos) {
+        progressRef.current = review(progressRef.current, id, result.correcta, Date.now());
+      }
+      writeJson(STORAGE_KEY, progressRef.current);
+      noteEvidence(card, result, "npc");
+      if (result.correcta) {
+        correctas += 1;
+        s.totals.aciertos += 1;
+        sfx("acierto");
+      } else {
+        s.totals.fallos += 1;
+        sfx("fallo");
+      }
+      await ask({ ...chosenView, result, espera: "continue" }, flow, "continue");
+    }
+
+    if (correctas === cards.length) {
+      await say(flow, who, "¡Bien leído! No caíste en los distractores. Supiste separar lo que el caso demuestra de lo que solo parece cierto.");
+      const rewardFlag = `reto-experto-${who}`;
+      if (!s.flags[rewardFlag]) {
+        s.flags[rewardFlag] = true;
+        await gainXp(flow, 40);
+        toast("Desafío experto superado · +40 XP", "xp");
+      } else {
+        await say(flow, who, "Este reto ya te dio su recompensa. Puedes repetirlo para entrenar, pero no necesitas memorizar la posición de las respuestas.");
+      }
+    } else {
+      await say(flow, who, `Aciertos: ${correctas}/${cards.length}. La trampa no estaba en una palabra rara: estaba en interpretar mal una condición, una relación o el alcance de la evidencia. Repasa la explicación y vuelve a intentarlo.`);
+    }
+    refreshObjective();
+  }
+
   /** Repaso con flashcards: lo vencido primero, si no, lo más débil. Da experiencia. */
   async function reviewCards(flow: number, n: number, titulo: string) {
     const index = indexRef.current!;

@@ -40,9 +40,9 @@ export const NPC_SABER11_BIOMAS: Record<string, NpcTopicBioma[]> = {
       id: "s11-biomas-cacique-bogotazo",
       pregunta: "¿Qué fue el Bogotazo y por qué todavía se recuerda?",
       lineas: [
-        "En la historia real de Colombia, el 9 de abril de 1948 asesinaron en Bogotá al líder liberal Jorge Eliécer Gaitán; la noticia desató disturbios conocidos como el Bogotazo.",
-        "Imagina que la muerte de un líder muy popular sacude Guatavita y la indignación se extiende por otras aldeas. Es una comparación del juego: el Bogotazo ocurrió en Colombia, no en nuestro reino.",
-        "Quédate con la secuencia: asesinato de Gaitán, estallido social y una crisis política que se conectó con una violencia que ya venía creciendo. No fue el único origen de toda La Violencia."
+        "El 9 de abril de 1948 asesinaron en Bogotá a Jorge Eliécer Gaitán, líder liberal. La noticia desencadenó disturbios conocidos como el Bogotazo.",
+        "Imagina que la muerte de un líder sacude Guatavita y la indignación llega a otras aldeas: esa es la comparación del lore.",
+        "Recuerda: asesinato de Gaitán, disturbios y crisis. El Bogotazo agravó una violencia política que ya existía; no fue su única causa."
       ]
     },
     {

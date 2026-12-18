@@ -169,5 +169,6 @@ test("la séptima capa amplía teoría desde el lore sin crear temas nuevos ni c
 
   assert.match(teoria, /¿Cómo compruebo si una afirmación matemática se sostiene con los datos\?/);
   assert.match(teoria, /La respuesta correcta no está en traducir cada palabra/);
-  assert.match(teoria, /How do I understand public signs\?/);
+  assert.match(sources, /How do I understand public signs\?/);
+  assert.match(teoria, /Las explicaciones de Moira se mantienen en español/);
 });

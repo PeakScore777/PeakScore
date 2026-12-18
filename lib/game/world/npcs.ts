@@ -314,20 +314,20 @@ const BASE: Record<Exclude<NpcId, "bruja" | "ramiro" | "posadera" | "tadeo" | "k
   },
 };
 
-// La bruja solo habla inglés (y un poquito de español cuando te ve perdido).
+// Lady Moira explica en español; deja el inglés para las preguntas y los ejercicios.
 const BRUJA: NpcDef = {
   nombre: "Lady Moira",
-  titulo: "The English Witch",
+  titulo: "La Bruja del Inglés",
   color: "#c06cff",
   shopId: "char:hechicera",
-  ambiente: ["Double, double, toil and trouble…", "Do you speak English, little one?", "My potions need the right words!"],
-  saludo: ["Well, well… a visitor! I only speak English here. Are you brave enough?"],
+  ambiente: ["¡Doble, doble, trabajo y problemas…!", "¿Te animas a aprender inglés, pequeño?", "¡Mis pociones necesitan las palabras correctas!"],
+  saludo: ["Vaya, vaya… ¡Tenemos una visita! Aquí aprenderás inglés conmigo. ¿Tienes el valor de intentarlo?"],
   temas: [
     {
       id: "who",
       pregunta: "Who are you?",
       lineas: [
-        "I am **Lady Moira**, the English Witch. I came from very far away… on my broom, of course.",
+        "Soy **Lady Moira**, la Bruja del Inglés. Vengo de muy lejos… en mi escoba, por supuesto.",
         "(Es la bruja del inglés: vino de muy lejos en su escoba.)",
       ],
     },
@@ -335,8 +335,8 @@ const BRUJA: NpcDef = {
       id: "tips",
       pregunta: "Any tips for the English test?",
       lineas: [
-        "Listen carefully, my dear. First: **read the whole sentence** before you choose a word.",
-        "Second: look at the time words. **Yesterday** means past, **now** means continuous, **every day** means simple present.",
+        "Escucha con atención, querida. Primero: **lee la oración completa** antes de elegir una palabra.",
+        "Segundo: fíjate en las expresiones de tiempo. **Yesterday** suele indicar pasado, **now** puede señalar una acción en progreso y **every day** indica una rutina en presente simple.",
         "(Lee toda la frase y fíjate en las palabras de tiempo: te dicen qué tiempo verbal va.)",
       ],
     },

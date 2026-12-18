@@ -139,3 +139,34 @@ test("la quinta capa añade una microlección distinta y breve a cada NPC proteg
   assert.match(npcRegistry, /if \(id === "sabio" \|\| id === "yuma" \|\| id === "cacique"\) continue;/);
   assert.doesNotMatch(maestria, /^  (sabio|yuma|cacique): \[/m);
 });
+
+
+test("la séptima capa amplía teoría desde el lore sin crear temas nuevos ni cambiar IDs", () => {
+  const teoria = read("lib/game/world/npc-saber11-teoria.ts");
+  const registry = read("lib/game/world/npcs.ts");
+  const sources = [
+    registry,
+    read("lib/game/world/npc-saber11.ts"),
+    read("lib/game/world/npc-saber11-profundo.ts"),
+    read("lib/game/world/npc-saber11-aldea.ts"),
+    read("lib/game/world/npc-saber11-expedicion.ts"),
+    read("lib/game/world/npc-saber11-maestria.ts"),
+    read("lib/game/world/npc-saber11-lectura.ts"),
+  ].join("\\n");
+
+  const expansionIds = [...teoria.matchAll(/^    "([^"]+)": \\{/gm)].map((match) => match[1]);
+  const availableIds = new Set([...sources.matchAll(/id:\\s*"([^"]+)"/g)].map((match) => match[1]));
+
+  assert.equal(expansionIds.length, 104);
+  assert.equal(new Set(expansionIds).size, expansionIds.length);
+  assert.deepEqual(expansionIds.filter((id) => !availableIds.has(id)), []);
+
+  assert.match(registry, /import \\{ NPC_SABER11_TEORIA \\} from "\\.\\/npc-saber11-teoria";/);
+  assert.match(registry, /temas: npc\\.temas\\.map\\(\\(tema\\) =>/);
+  assert.match(registry, /lineas: \\[\\.\\.\\.tema\\.lineas, \\.\\.\\.lineasNuevas\\]/);
+  assert.match(registry, /\\.\\.\\.tema,/);
+
+  assert.match(teoria, /¿Cómo compruebo si una afirmación matemática se sostiene con los datos\\?/);
+  assert.match(teoria, /La respuesta correcta no está en traducir cada palabra/);
+  assert.match(teoria, /How do I understand public signs\\?/);
+});

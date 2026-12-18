@@ -124,15 +124,23 @@
 .dlgNext { position: absolute; right: 18px; bottom: 10px; font-size: 14px; color: var(--accent); animation: nudge 800ms steps(2) infinite; }
 @keyframes nudge { 50% { transform: translateY(3px); } }
 .choices {
-  position: absolute; right: 18px; bottom: calc(100% - 6px); z-index: 3;
+  /* Alinea el borde inferior con la parte superior del cuadro de diálogo,
+     no con la parte superior del retrato. */
+  position: absolute; right: 18px; bottom: calc(100% - 46px); z-index: 3;
   display: grid; gap: 6px;
   width: min(420px, calc(100vw - 32px));
+  max-height: min(58dvh, 520px);
+  overflow-y: auto; overscroll-behavior: contain;
+  scrollbar-width: thin; scrollbar-color: #66796d #101019;
   box-sizing: border-box; margin: 0; padding: 10px;
   border: 2px solid #e9d9a6; border-radius: 6px;
   background: var(--j-box);
   box-shadow: inset 0 0 0 2px #07070c, 0 14px 30px #000b;
   list-style: none;
 }
+.choices::-webkit-scrollbar { width: 7px; }
+.choices::-webkit-scrollbar-track { background: #101019; border-radius: 6px; }
+.choices::-webkit-scrollbar-thumb { background: #66796d; border: 2px solid #101019; border-radius: 6px; }
 .dlg[data-side="right"] .choices { right: auto; left: 18px; }
 .choice {
   display: flex; align-items: center; gap: 10px; width: 100%; min-height: 42px;
@@ -474,7 +482,7 @@
   .dlg[data-side="right"] .dlgName { right: 118px; }
   .dlgName small { display: none; }
   .dlgText { font-size: 16px; }
-  .choices { position: static; width: 100%; margin-top: 8px; min-width: 0; }
+  .choices { position: static; width: 100%; max-height: min(34dvh, 260px); overflow-y: auto; margin-top: 8px; min-width: 0; }
   .whud { width: calc(100% - 150px); top: 8px; left: 8px; }
   .quest { display: none; }
   .mini { top: 8px; right: 8px; }

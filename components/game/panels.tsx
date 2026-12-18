@@ -290,7 +290,7 @@ export function QuestionPanel({ view, paused, timerMs, temas, speaker, portrait,
             </span>
           )}
         </div>
-        {card.pasaje && !result && (
+        {card.pasaje && (
           <section className={styles.passageBlock} aria-label="Texto base de la pregunta">
             {card.pasajeTitulo && <h3 className={styles.passageTitle}>{card.pasajeTitulo}</h3>}
             <p className={styles.passage}>{card.pasaje}</p>

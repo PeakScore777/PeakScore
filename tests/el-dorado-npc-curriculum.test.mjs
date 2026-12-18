@@ -38,13 +38,13 @@ test("los temas nuevos tienen ids únicos y no pisan las capas de NPC existentes
   assert.equal(ids.filter((id) => previousLayers.includes(id)).length, 0);
 });
 
-test("cada tema de expedición enseña en tres intervenciones breves y aplicadas", () => {
+test("cada tema de aldea desarrolla la teoría en cuatro intervenciones extensas y aplicadas", () => {
   const lessons = [...aldea.matchAll(/id:\s*"(s11-aldea-[^"]+)"[\s\S]*?lineas:\s*\[([\s\S]*?)\n {6}\](?:,)?/g)];
   assert.equal(lessons.length, 50);
   for (const [, id, lines] of lessons) {
     const dialogueLines = lines.split("\n").filter((line) => /^\s{8}"/.test(line));
-    assert.equal(dialogueLines.length, 3, `${id} debe tener tres intervenciones claras`);
-    assert.ok(dialogueLines.every((line) => line.trim().length >= 55 && line.trim().length <= 140), `${id} debe ser breve sin perder claridad`);
+    assert.ok(dialogueLines.length >= 4, `${id} debe desarrollar el concepto en cuatro o más intervenciones`);
+    assert.ok(dialogueLines.every((line) => line.trim().length >= 140), `${id} necesita explicación y transferencia`);
   }
 });
 
@@ -105,6 +105,18 @@ test("la cuarta capa añade 50 lecciones avanzadas sin duplicados y queda conect
   assert.doesNotMatch(expedicion, /^  (sabio|yuma|cacique): \[/m);
 });
 
+
+
+
+test("la cuarta capa enseña en tres intervenciones cortas y claras", () => {
+  const lessons = [...expedicion.matchAll(/id:\\s*"(s11-expedicion-[^"]+)"[\\s\\S]*?lineas:\\s*\\[([\\s\\S]*?)\\n {6}\\]/g)];
+  assert.equal(lessons.length, 50);
+  for (const [, id, rawLines] of lessons) {
+    const dialogueLines = rawLines.split("\\n").filter((line) => /^\\s{8}"/.test(line));
+    assert.equal(dialogueLines.length, 3, `${id} debe tener tres intervenciones`);
+    assert.ok(dialogueLines.every((line) => line.trim().length >= 55 && line.trim().length <= 140), `${id} debe ser breve sin perder claridad`);
+  }
+});
 
 test("la quinta capa añade una microlección distinta y breve a cada NPC protegido de la aldea", () => {
   const expectedNpcIds = [

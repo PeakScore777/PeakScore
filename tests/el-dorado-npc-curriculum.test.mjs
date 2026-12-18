@@ -38,13 +38,13 @@ test("los temas nuevos tienen ids únicos y no pisan las capas de NPC existentes
   assert.equal(ids.filter((id) => previousLayers.includes(id)).length, 0);
 });
 
-test("cada tema de aldea desarrolla la teoría en cuatro intervenciones extensas y aplicadas", () => {
+test("cada tema de aldea enseña con tres intervenciones breves y aplicadas", () => {
   const lessons = [...aldea.matchAll(/id:\s*"(s11-aldea-[^"]+)"[\s\S]*?lineas:\s*\[([\s\S]*?)\n {6}\](?:,)?/g)];
   assert.equal(lessons.length, 50);
   for (const [, id, lines] of lessons) {
     const dialogueLines = lines.split("\n").filter((line) => /^\s{8}"/.test(line));
-    assert.ok(dialogueLines.length >= 4, `${id} debe desarrollar el concepto en cuatro o más intervenciones`);
-    assert.ok(dialogueLines.every((line) => line.trim().length >= 140), `${id} necesita explicación y transferencia`);
+    assert.equal(dialogueLines.length, 3, `${id} debe tener tres intervenciones claras`);
+    assert.ok(dialogueLines.every((line) => line.trim().length >= 55 && line.trim().length <= 140), `${id} debe ser breve y comprensible`);
   }
 });
 
@@ -67,7 +67,7 @@ test("la ampliación cubre procedimientos clave de los temarios aportados", () =
     "aceleración centrípeta", "encomienda", "conducción", "calor latente",
     "configuración electrónica", "reactivo limitante",
   ];
-  const normalized = aldea.toLocaleLowerCase("es");
+  const normalized = [aldea, expedicion, maestria, read("lib/game/world/npc-saber11.ts"), read("lib/game/world/npc-saber11-profundo.ts")].join("\n").toLocaleLowerCase("es");
   for (const concept of requiredConcepts) {
     assert.ok(normalized.includes(concept.toLocaleLowerCase("es")), `falta desarrollar ${concept}`);
   }

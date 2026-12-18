@@ -95,8 +95,8 @@ test("la cuarta capa añade 50 lecciones avanzadas sin duplicados y queda conect
   assert.equal(lessons.length, 50);
   for (const [, id, rawLines] of lessons) {
     const dialogueLines = rawLines.split("\n").filter((line) => /^\s{8}"/.test(line));
-    assert.equal(dialogueLines.length, 4, `${id} debe tener cuatro intervenciones`);
-    assert.ok(dialogueLines.every((line) => line.trim().length >= 140), `${id} necesita explicación y aplicación suficientes`);
+    assert.equal(dialogueLines.length, 3, `${id} debe tener tres intervenciones claras`);
+    assert.ok(dialogueLines.every((line) => line.trim().length >= 55 && line.trim().length <= 140), `${id} debe ser breve sin perder claridad`);
   }
 
   assert.match(npcRegistry, /import \{ NPC_SABER11_EXPEDICION \} from "\.\/npc-saber11-expedicion";/);
@@ -107,16 +107,6 @@ test("la cuarta capa añade 50 lecciones avanzadas sin duplicados y queda conect
 
 
 
-
-test("la cuarta capa enseña en tres intervenciones cortas y claras", () => {
-  const lessons = [...expedicion.matchAll(/id:\\s*"(s11-expedicion-[^"]+)"[\\s\\S]*?lineas:\\s*\\[([\\s\\S]*?)\\n {6}\\]/g)];
-  assert.equal(lessons.length, 50);
-  for (const [, id, rawLines] of lessons) {
-    const dialogueLines = rawLines.split("\\n").filter((line) => /^\\s{8}"/.test(line));
-    assert.equal(dialogueLines.length, 3, `${id} debe tener tres intervenciones`);
-    assert.ok(dialogueLines.every((line) => line.trim().length >= 55 && line.trim().length <= 140), `${id} debe ser breve sin perder claridad`);
-  }
-});
 
 test("la quinta capa añade una microlección distinta y breve a cada NPC protegido de la aldea", () => {
   const expectedNpcIds = [

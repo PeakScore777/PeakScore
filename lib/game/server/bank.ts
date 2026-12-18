@@ -184,6 +184,18 @@ export function buildCombatCards(zone: ZoneId, plan: { reconocer: string[]; defi
   const reconocer = uniq(plan.reconocer, conceptIds, 18);
   const definir = uniq(plan.definir, conceptIds, 8);
   const aplicar = uniq(plan.aplicar, applyIds, 4);
+  // Si el plan pidió aplicación, al menos un enemigo debe exigir lectura de un texto real.
+  // El servidor selecciona el pasaje y conserva la respuesta únicamente en la asignación segura.
+  const pasajes = z.aplicar.filter((a) => a.pasaje && a.pasajeTitulo);
+  const idsPasaje = new Set(pasajes.map((a) => a.id));
+  if (aplicar.length > 0 && !aplicar.some((id) => idsPasaje.has(id))) {
+    const disponibles = pasajes.filter((a) => !aplicar.includes(a.id));
+    if (disponibles.length) {
+      const elegido = disponibles[Math.floor(random() * disponibles.length)];
+      if (aplicar.length >= 4) aplicar[aplicar.length - 1] = elegido.id;
+      else aplicar.push(elegido.id);
+    }
+  }
   // Un tercio de las cartas de reconocer las escoge el servidor.
   const extra = Math.max(1, Math.floor(reconocer.length / 3));
   const highPriorityPool = z.conceptos.filter((c) => (c.prioridad ?? 1) > 1 && !reconocer.includes(c.id)).map((c) => c.id);

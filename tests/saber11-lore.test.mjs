@@ -49,3 +49,13 @@ test("la dificultad curricular cambia el rango narrativo de la esquirla", () => 
   assert.equal(rutaNarrativaSaber11({ ...base, prioridad: 3 }).sello, "Sello de las Ruinas");
   assert.equal(rutaNarrativaSaber11({ ...base, prioridad: 4 }).sello, "Núcleo del Umbral");
 });
+
+test("la mecánica del mundo se enseña desde la guardia de los caminos", () => {
+  const concepto = { tema: "s11-fisica", id: "s11-fis-mruv", frente: "Movimiento uniformemente variado", reverso: "La aceleración es constante.", prioridad: 3 };
+  const ruta = rutaNarrativaSaber11(concepto);
+  const reverso = narrarConceptoSaber11(concepto);
+  assert.match(ruta.personaje, /Sargento Abril/);
+  assert.match(ruta.lugar, /Caminos de la expedición/);
+  assert.match(reverso, /fuerzas externas/);
+  assert.match(reverso, /aceleración/);
+});

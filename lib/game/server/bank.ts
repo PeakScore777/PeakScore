@@ -5,6 +5,7 @@ import { SABER11_AMPLIACION_CONCEPTOS, SABER11_AMPLIACION_RETOS } from "./saber1
 import { SABER11_PROFUNDIDAD_CONCEPTOS, SABER11_PROFUNDIDAD_RETOS, SABER11_PROFUNDIDAD_TEMAS } from "./saber11-profundidad.mjs";
 import { SABER11_EXTREMO_CONCEPTOS, SABER11_EXTREMO_RETOS, SABER11_EXTREMO_TEMAS } from "./saber11-extremo.mjs";
 import { SABER11_PASAJES_CONCEPTOS, SABER11_PASAJES_RETOS, SABER11_PASAJES_TEMAS } from "./saber11-pasajes.mjs";
+import { SABER11_TRAMPAS_RETOS } from "./saber11-trampas.mjs";
 import { competenciaOf, topicOf } from "../curriculum/mapa.mjs";
 import { narrarConceptoSaber11 } from "./saber11-lore.mjs";
 
@@ -17,13 +18,13 @@ import { narrarConceptoSaber11 } from "./saber11-lore.mjs";
 export type ZoneId = "selva";
 
 type Concept = (typeof SABER11_CONCEPTOS)[number] | (typeof SABER11_AMPLIACION_CONCEPTOS)[number] | (typeof SABER11_PROFUNDIDAD_CONCEPTOS)[number] | (typeof SABER11_EXTREMO_CONCEPTOS)[number] | (typeof SABER11_PASAJES_CONCEPTOS)[number];
-type Apply = ((typeof SABER11_RETOS)[number] | (typeof SABER11_AMPLIACION_RETOS)[number] | (typeof SABER11_PROFUNDIDAD_RETOS)[number] | (typeof SABER11_EXTREMO_RETOS)[number] | (typeof SABER11_PASAJES_RETOS)[number]) & { pasaje?: string; pasajeTitulo?: string };
+type Apply = ((typeof SABER11_RETOS)[number] | (typeof SABER11_AMPLIACION_RETOS)[number] | (typeof SABER11_PROFUNDIDAD_RETOS)[number] | (typeof SABER11_EXTREMO_RETOS)[number] | (typeof SABER11_PASAJES_RETOS)[number] | (typeof SABER11_TRAMPAS_RETOS)[number]) & { pasaje?: string; pasajeTitulo?: string; npc?: string[]; dificultad?: number };
 
 // El contenido activo del mundo abierto es exclusivamente de nivel Saber 11.
 // Los bancos de calentamiento antiguos se conservan como archivos históricos,
 // pero no se mezclan en combates, flashcards ni diagnóstico.
 const CONCEPTOS_ACTIVOS = [...SABER11_CONCEPTOS, ...SABER11_AMPLIACION_CONCEPTOS, ...SABER11_PROFUNDIDAD_CONCEPTOS, ...SABER11_EXTREMO_CONCEPTOS, ...SABER11_PASAJES_CONCEPTOS].map((concept) => ({ ...concept, reverso: narrarConceptoSaber11(concept) }));
-const RETOS_ACTIVOS = [...SABER11_RETOS, ...SABER11_AMPLIACION_RETOS, ...SABER11_PROFUNDIDAD_RETOS, ...SABER11_EXTREMO_RETOS, ...SABER11_PASAJES_RETOS];
+const RETOS_ACTIVOS = [...SABER11_RETOS, ...SABER11_AMPLIACION_RETOS, ...SABER11_PROFUNDIDAD_RETOS, ...SABER11_EXTREMO_RETOS, ...SABER11_PASAJES_RETOS, ...SABER11_TRAMPAS_RETOS];
 const TEMAS_ACTIVOS = { ...SABER11_TEMAS, ...SABER11_PROFUNDIDAD_TEMAS, ...SABER11_EXTREMO_TEMAS, ...SABER11_PASAJES_TEMAS };
 
 const ZONES: Record<ZoneId, { nombre: string; temas: Record<string, string>; conceptos: Concept[]; aplicar: Apply[] }> = {
@@ -45,7 +46,7 @@ export function zoneIndex(zone: ZoneId) {
     temas: z.temas,
     // Prioridad 2 = material contextual y avanzado de Saber 11; prioridad 1 = fundamentos.
     conceptos: z.conceptos.map((c) => ({ id: c.id, tema: c.tema, prioridad: c.prioridad ?? 1 })),
-    aplicar: z.aplicar.map((a) => ({ id: a.id, conceptos: a.conceptos, prioridad: a.prioridad ?? 1, ...(a.competencia ? { competencia: a.competencia } : {}) })),
+    aplicar: z.aplicar.map((a) => ({ id: a.id, conceptos: a.conceptos, prioridad: a.prioridad ?? 1, dificultad: a.dificultad ?? 1, npc: a.npc ?? [], ...(a.competencia ? { competencia: a.competencia } : {}) })),
   };
 }
 

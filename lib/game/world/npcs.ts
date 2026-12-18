@@ -11,6 +11,7 @@ import { NPC_SABER11_EXPEDICION } from "./npc-saber11-expedicion";
 import { NPC_SABER11_MAESTRIA } from "./npc-saber11-maestria";
 import { NPC_SABER11_LECTURA } from "./npc-saber11-lectura";
 import { NPC_SABER11_BIOMAS } from "./npc-saber11-biomas";
+import { NPC_SABER11_BIOMAS_II } from "./npc-saber11-biomas-ii";
 
 export type NpcId = "sabio" | "cacique" | "rosa" | "yuma" | "chia" | "iraca" | "tomas" | "efrain" | "guardiana" | "luz" | "bruja" | "ramiro" | "posadera" | "tadeo" | "kale" | "gaspar" | "sepulturero" | "sargento" | "nayra" | "brakko" | "caronte" | "mefisto" | "alma" | "valkiria" | "aldric" | "kira" | "thorgar" | "vulkan";
 
@@ -809,6 +810,19 @@ for (const [rawId, nuevosTemas] of Object.entries(NPC_SABER11_LECTURA)) {
 // A diferencia de las capas anteriores, incluye también al Sabio, Yuma y Cacique.
 // Se fusiona por ID para conservar el progreso y evitar duplicados.
 for (const [rawId, nuevosTemas] of Object.entries(NPC_SABER11_BIOMAS)) {
+  const id = rawId as NpcId;
+  const npc = NPCS[id];
+  if (!npc || !nuevosTemas?.length) continue;
+  const existentes = new Set(npc.temas.map((tema) => tema.id));
+  NPCS[id] = {
+    ...npc,
+    temas: [...npc.temas, ...nuevosTemas.filter((tema) => !existentes.has(tema.id))],
+  };
+}
+
+// Octava capa: expansión adicional de Ciencias, Matemáticas, Inglés, Lectura e Historia.
+// Incluye práctica de nivel bachillerato con conceptos, contexto del lore y transferencia.
+for (const [rawId, nuevosTemas] of Object.entries(NPC_SABER11_BIOMAS_II)) {
   const id = rawId as NpcId;
   const npc = NPCS[id];
   if (!npc || !nuevosTemas?.length) continue;

@@ -6,6 +6,7 @@ const root = new URL("../", import.meta.url);
 const read = (path) => readFileSync(new URL(path, root), "utf8");
 const aldea = read("lib/game/world/npc-saber11-aldea.ts");
 const expedicion = read("lib/game/world/npc-saber11-expedicion.ts");
+const maestria = read("lib/game/world/npc-saber11-maestria.ts");
 const npcRegistry = read("lib/game/world/npcs.ts");
 const previousLayers = [
   ...read("lib/game/world/npc-saber11.ts").matchAll(/id:\s*"([^"]+)"/g),
@@ -37,13 +38,13 @@ test("los temas nuevos tienen ids únicos y no pisan las capas de NPC existentes
   assert.equal(ids.filter((id) => previousLayers.includes(id)).length, 0);
 });
 
-test("cada tema enseña en cuatro intervenciones extensas y aplicadas", () => {
+test("cada tema de expedición enseña en tres intervenciones breves y aplicadas", () => {
   const lessons = [...aldea.matchAll(/id:\s*"(s11-aldea-[^"]+)"[\s\S]*?lineas:\s*\[([\s\S]*?)\n {6}\](?:,)?/g)];
   assert.equal(lessons.length, 50);
   for (const [, id, lines] of lessons) {
     const dialogueLines = lines.split("\n").filter((line) => /^\s{8}"/.test(line));
-    assert.ok(dialogueLines.length >= 4, `${id} debe desarrollar el concepto en cuatro o más intervenciones`);
-    assert.ok(dialogueLines.every((line) => line.trim().length >= 140), `${id} necesita más explicación y transferencia`);
+    assert.equal(dialogueLines.length, 3, `${id} debe tener tres intervenciones claras`);
+    assert.ok(dialogueLines.every((line) => line.trim().length >= 55 && line.trim().length <= 140), `${id} debe ser breve sin perder claridad`);
   }
 });
 
@@ -102,4 +103,37 @@ test("la cuarta capa añade 50 lecciones avanzadas sin duplicados y queda conect
   assert.match(npcRegistry, /Object\.entries\(NPC_SABER11_EXPEDICION\)/);
   assert.match(npcRegistry, /if \(id === "sabio" \|\| id === "yuma" \|\| id === "cacique"\) continue;/);
   assert.doesNotMatch(expedicion, /^  (sabio|yuma|cacique): \[/m);
+});
+
+
+test("la quinta capa añade una microlección distinta y breve a cada NPC protegido de la aldea", () => {
+  const expectedNpcIds = [
+    "rosa", "chia", "iraca", "tomas", "efrain", "guardiana", "luz", "bruja",
+    "ramiro", "posadera", "tadeo", "kale", "gaspar", "sepulturero", "sargento",
+    "nayra", "brakko", "caronte", "mefisto", "alma", "valkiria", "aldric",
+    "kira", "thorgar", "vulkan",
+  ];
+  const groups = [...maestria.matchAll(/^  ([a-z][a-z0-9]*): \[/gm)].map((match) => match[1]);
+  assert.deepEqual(groups, expectedNpcIds);
+
+  const ids = [...maestria.matchAll(/id:\s*"(s11-maestria-[^"]+)"/g)].map((match) => match[1]);
+  const expeditionIds = [...expedicion.matchAll(/id:\s*"(s11-expedicion-[^"]+)"/g)].map((match) => match[1]);
+  const aldeaIds = [...aldea.matchAll(/id:\s*"(s11-aldea-[^"]+)"/g)].map((match) => match[1]);
+  const existingIds = [...previousLayers, ...aldeaIds, ...expeditionIds];
+  assert.equal(ids.length, 25);
+  assert.equal(new Set(ids).size, 25);
+  assert.equal(ids.filter((id) => existingIds.includes(id)).length, 0);
+
+  const lessons = [...maestria.matchAll(/id:\s*"(s11-maestria-[^"]+)"[\s\S]*?lineas:\s*\[([\s\S]*?)\n {6}\]/g)];
+  assert.equal(lessons.length, 25);
+  for (const [, id, rawLines] of lessons) {
+    const dialogueLines = rawLines.split("\n").filter((line) => /^\s{8}"/.test(line));
+    assert.equal(dialogueLines.length, 3, `${id} debe tener tres intervenciones`);
+    assert.ok(dialogueLines.every((line) => line.trim().length >= 55 && line.trim().length <= 140), `${id} debe ser breve y comprensible`);
+  }
+
+  assert.match(npcRegistry, /import \\{ NPC_SABER11_MAESTRIA \\} from "\\.\\/npc-saber11-maestria";/);
+  assert.match(npcRegistry, /Object\\.entries\\(NPC_SABER11_MAESTRIA\\)/);
+  assert.match(npcRegistry, /if \\(id === "sabio" \\|\\| id === "yuma" \\|\\| id === "cacique"\\) continue;/);
+  assert.doesNotMatch(maestria, /^  (sabio|yuma|cacique): \\[/m);
 });

@@ -102,6 +102,7 @@ test("los NPC avanzados ofrecen el reto y sus respuestas se revisan en el servid
   assert.match(game, /await npcTrickQuiz\(flow, id\)/);
   assert.match(game, /async function npcTrickQuiz\(flow: number, who: NpcId\)/);
   assert.match(game, /item\.dificultad \?\? 1\) >= 4 && item\.npc\?\.includes\(who\)/);
+  assert.match(game, /full\.aplicar\.filter\(\(a\) => !a\.npc\?\.length\)/, "Los retos exclusivos de NPC no deben salir en combates aleatorios.");
   assert.match(game, /"\/api\/juego\/cartas"/);
   assert.match(game, /chosenView, "npc"/);
   assert.match(game, /noteEvidence\(card, result, "npc"\)/);

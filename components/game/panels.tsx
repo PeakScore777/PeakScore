@@ -341,7 +341,7 @@ export function QuestionPanel({ view, paused, timerMs, temas, speaker, portrait,
               {!result.correcta && <p className={styles.answer}>Era: <b>{result.respuesta}</b></p>}
               <p className={styles.explain}>{result.explicacion}</p>
               {!result.correcta && result.porque && <p className={styles.explain}><b>Por qué esa opción falla:</b> {result.porque}</p>}
-              {!result.correcta && <p className={styles.again}>Esta idea volverá a buscarte pronto.</p>
+              {!result.correcta && <p className={styles.again}>Esta idea volverá a buscarte pronto.</p>}
             </div>
             <button type="button" className={`${styles.pbtn} ${styles.continue}`} data-color={result.correcta ? "green" : "blue"} onClick={go} disabled={!canContinue} data-auto={Boolean(view.auto) && canContinue} style={view.auto ? { ["--auto" as string]: `${view.auto}ms` } : undefined}>
               {result.correcta ? "Siguiente" : "Entendido"} <kbd>E</kbd>

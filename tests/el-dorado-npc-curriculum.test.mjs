@@ -132,8 +132,8 @@ test("la quinta capa añade una microlección distinta y breve a cada NPC proteg
     assert.ok(dialogueLines.every((line) => line.trim().length >= 55 && line.trim().length <= 140), `${id} debe ser breve y comprensible`);
   }
 
-  assert.match(npcRegistry, /import \\{ NPC_SABER11_MAESTRIA \\} from "\\.\\/npc-saber11-maestria";/);
-  assert.match(npcRegistry, /Object\\.entries\\(NPC_SABER11_MAESTRIA\\)/);
-  assert.match(npcRegistry, /if \\(id === "sabio" \\|\\| id === "yuma" \\|\\| id === "cacique"\\) continue;/);
-  assert.doesNotMatch(maestria, /^  (sabio|yuma|cacique): \\[/m);
+  assert.match(npcRegistry, /import \{ NPC_SABER11_MAESTRIA \} from "\.\/npc-saber11-maestria";/);
+  assert.match(npcRegistry, /Object\.entries\(NPC_SABER11_MAESTRIA\)/);
+  assert.match(npcRegistry, /if \(id === "sabio" \|\| id === "yuma" \|\| id === "cacique"\) continue;/);
+  assert.doesNotMatch(maestria, /^  (sabio|yuma|cacique): \[/m);
 });

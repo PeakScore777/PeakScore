@@ -220,8 +220,8 @@ test("el plan de combate real prioriza tarjetas Saber 11 y no arranca con defini
 
 test("el banco activo de El Dorado no importa los bancos elementales antiguos", () => {
   const source = readFileSync(new URL("../lib/game/server/bank.ts", import.meta.url), "utf8");
-  assert.ok(source.includes("const CONCEPTOS_ACTIVOS = [...SABER11_CONCEPTOS, ...SABER11_AMPLIACION_CONCEPTOS, ...SABER11_PROFUNDIDAD_CONCEPTOS, ...SABER11_EXTREMO_CONCEPTOS]"));
-  assert.ok(source.includes("const RETOS_ACTIVOS = [...SABER11_RETOS, ...SABER11_AMPLIACION_RETOS, ...SABER11_PROFUNDIDAD_RETOS, ...SABER11_EXTREMO_RETOS]"));
+  assert.ok(source.includes("const CONCEPTOS_ACTIVOS = [...SABER11_CONCEPTOS, ...SABER11_AMPLIACION_CONCEPTOS, ...SABER11_PROFUNDIDAD_CONCEPTOS, ...SABER11_EXTREMO_CONCEPTOS, ...SABER11_PASAJES_CONCEPTOS]"));
+  assert.ok(source.includes("const RETOS_ACTIVOS = [...SABER11_RETOS, ...SABER11_AMPLIACION_RETOS, ...SABER11_PROFUNDIDAD_RETOS, ...SABER11_EXTREMO_RETOS, ...SABER11_PASAJES_RETOS]"));
   assert.doesNotMatch(source, /zona-selva\.mjs|retos-saber11\.mjs/);
 });
 

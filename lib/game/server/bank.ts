@@ -5,6 +5,7 @@ import { SABER11_AMPLIACION_CONCEPTOS, SABER11_AMPLIACION_RETOS } from "./saber1
 import { SABER11_PROFUNDIDAD_CONCEPTOS, SABER11_PROFUNDIDAD_RETOS, SABER11_PROFUNDIDAD_TEMAS } from "./saber11-profundidad.mjs";
 import { SABER11_EXTREMO_CONCEPTOS, SABER11_EXTREMO_RETOS, SABER11_EXTREMO_TEMAS } from "./saber11-extremo.mjs";
 import { competenciaOf, topicOf } from "../curriculum/mapa.mjs";
+import { narrarConceptoSaber11 } from "./saber11-lore.mjs";
 
 /**
  * Banco de cartas del juego. Las respuestas viven solo aquí, en el servidor:
@@ -20,7 +21,7 @@ type Apply = (typeof SABER11_RETOS)[number] | (typeof SABER11_AMPLIACION_RETOS)[
 // El contenido activo del mundo abierto es exclusivamente de nivel Saber 11.
 // Los bancos de calentamiento antiguos se conservan como archivos históricos,
 // pero no se mezclan en combates, flashcards ni diagnóstico.
-const CONCEPTOS_ACTIVOS = [...SABER11_CONCEPTOS, ...SABER11_AMPLIACION_CONCEPTOS, ...SABER11_PROFUNDIDAD_CONCEPTOS, ...SABER11_EXTREMO_CONCEPTOS];
+const CONCEPTOS_ACTIVOS = [...SABER11_CONCEPTOS, ...SABER11_AMPLIACION_CONCEPTOS, ...SABER11_PROFUNDIDAD_CONCEPTOS, ...SABER11_EXTREMO_CONCEPTOS].map((concept) => ({ ...concept, reverso: narrarConceptoSaber11(concept) }));
 const RETOS_ACTIVOS = [...SABER11_RETOS, ...SABER11_AMPLIACION_RETOS, ...SABER11_PROFUNDIDAD_RETOS, ...SABER11_EXTREMO_RETOS];
 const TEMAS_ACTIVOS = { ...SABER11_TEMAS, ...SABER11_PROFUNDIDAD_TEMAS, ...SABER11_EXTREMO_TEMAS };
 

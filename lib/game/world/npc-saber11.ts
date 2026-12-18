@@ -81,20 +81,20 @@ export const NPC_SABER11_TOPICS: Record<string, NpcTopic[]> = {
   ],
   bruja: [
     { id: "en-notices", pregunta: "How do I understand public signs?", lineas: [
-      "Look for the **communicative purpose** and the intended audience. Words such as MUST, MUSTN'T, KEEP OUT, DUE TO and UNTIL define obligations, prohibitions, causes and time limits.",
-      "Do not translate one word in isolation. Read the whole notice and decide what action the reader is expected to take."
+      "Busca el **propósito comunicativo** y el público al que va dirigido el aviso. Palabras como MUST, MUSTN'T, KEEP OUT, DUE TO y UNTIL indican obligaciones, prohibiciones, causas y límites de tiempo.",
+      "No traduzcas una palabra de forma aislada. Lee el aviso completo y determina qué acción se espera que realice el lector."
     ]},
     { id: "en-grammar", pregunta: "How can I recognise the correct verb structure?", lineas: [
-      "Check the **subject–verb agreement**, the time reference and the verb pattern. A singular subject usually takes a singular verb; after a modal such as can, must or should, use the base form.",
-      "The passive voice uses **be + past participle**. Example: 'The samples are tested every morning.' The tense is shown by the form of 'be'."
+      "Revisa la **concordancia entre sujeto y verbo**, la referencia temporal y la estructura que exige el verbo. Un sujeto singular normalmente requiere un verbo en singular; después de un modal como can, must o should, usa el verbo en su forma base.",
+      "La voz pasiva se construye con **be + past participle**. Ejemplo: 'The samples are tested every morning.' El tiempo verbal se reconoce por la forma de 'be'."
     ]},
     { id: "en-reading", pregunta: "How do I answer an inference question?", lineas: [
-      "An **inference** must be supported by details in the passage. Contrast markers such as HOWEVER, ALTHOUGH and WHEREAS introduce a limitation or a different perspective.",
-      "Reject an attractive option if it adds a cause, intention or result that the text never states. The writer's purpose and attitude matter as much as individual vocabulary."
+      "Una **inferencia** debe estar respaldada por detalles del texto. Los conectores de contraste, como HOWEVER, ALTHOUGH y WHEREAS, introducen una limitación o una perspectiva diferente.",
+      "Descarta una opción atractiva si añade una causa, intención o consecuencia que el texto nunca menciona. El propósito y la actitud del autor importan tanto como el vocabulario de cada palabra."
     ]},
     { id: "en-cloze", pregunta: "What should I check in a text-completion task?", lineas: [
-      "Use grammar and meaning together: articles, prepositions, connectors, verb forms, collocations and pronoun references must fit the sentence and the whole paragraph.",
-      "For example, 'conduct research', 'make a decision' and 'raise awareness' are common **collocations**. A grammatically possible word can still be unnatural in context."
+      "Combina gramática y significado: los artículos, las preposiciones, los conectores, las formas verbales, las colocaciones y las referencias pronominales deben encajar tanto en la oración como en el párrafo completo.",
+      "Por ejemplo, 'conduct research', 'make a decision' y 'raise awareness' son **colocaciones** frecuentes. Una palabra puede ser gramaticalmente posible, pero sonar poco natural en ese contexto."
     ]}
   ],
   ramiro: [

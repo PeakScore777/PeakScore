@@ -10,6 +10,7 @@ import { NPC_SABER11_ALDEA } from "./npc-saber11-aldea";
 import { NPC_SABER11_EXPEDICION } from "./npc-saber11-expedicion";
 import { NPC_SABER11_MAESTRIA } from "./npc-saber11-maestria";
 import { NPC_SABER11_LECTURA } from "./npc-saber11-lectura";
+import { NPC_SABER11_BIOMAS } from "./npc-saber11-biomas";
 
 export type NpcId = "sabio" | "cacique" | "rosa" | "yuma" | "chia" | "iraca" | "tomas" | "efrain" | "guardiana" | "luz" | "bruja" | "ramiro" | "posadera" | "tadeo" | "kale" | "gaspar" | "sepulturero" | "sargento" | "nayra" | "brakko" | "caronte" | "mefisto" | "alma" | "valkiria" | "aldric" | "kira" | "thorgar" | "vulkan";
 
@@ -795,6 +796,20 @@ for (const [rawId, nuevosTemas] of Object.entries(NPC_SABER11_MAESTRIA)) {
 for (const [rawId, nuevosTemas] of Object.entries(NPC_SABER11_LECTURA)) {
   const id = rawId as NpcId;
   if (id === "sabio" || id === "yuma" || id === "cacique") continue;
+  const npc = NPCS[id];
+  if (!npc || !nuevosTemas?.length) continue;
+  const existentes = new Set(npc.temas.map((tema) => tema.id));
+  NPCS[id] = {
+    ...npc,
+    temas: [...npc.temas, ...nuevosTemas.filter((tema) => !existentes.has(tema.id))],
+  };
+}
+
+// Séptima capa: microlecciones breves para todos los personajes y sus biomas.
+// A diferencia de las capas anteriores, incluye también al Sabio, Yuma y Cacique.
+// Se fusiona por ID para conservar el progreso y evitar duplicados.
+for (const [rawId, nuevosTemas] of Object.entries(NPC_SABER11_BIOMAS)) {
+  const id = rawId as NpcId;
   const npc = NPCS[id];
   if (!npc || !nuevosTemas?.length) continue;
   const existentes = new Set(npc.temas.map((tema) => tema.id));

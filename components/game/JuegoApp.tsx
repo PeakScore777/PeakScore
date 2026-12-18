@@ -1779,7 +1779,7 @@ export default function JuegoApp() {
         if (s.forjados.length) choices.push({ id: "equipo", label: "Cambiar mi equipo", tone: "shop" });
       }
       if (id === "chia") choices.push({ id: "adivinanza", label: Date.now() > chiaRef.current ? "¡Dale, pregúntame!" : "¿Otra adivinanza?", tone: "special" });
-      if (NPCS_RETO_EXPERTO.includes(id)) choices.push({ id: "reto-experto", label: "Desafío ICFES · 2 preguntas con trampa", tone: "special" });
+      if (NPCS_RETO_EXPERTO.includes(id)) choices.push({ id: "reto-experto", label: "Desafío ICFES · nivel maestro (2 preguntas)", tone: "special" });
       if (id === "efrain" && QUESTS[s.quest] === "cueva") choices.push({ id: "efrain-cueva", label: "¿Qué hay en la cueva?", tone: "quest" });
       if (id === "guardiana") choices.push({ id: "guardiana-pasar", label: "¿Puedo pasar al bosque?", tone: "quest" });
       for (const t of NPCS[id].temas) choices.push({ id: `t:${t.id}`, label: seen.has(t.id) ? `${t.pregunta} (otra vez)` : t.pregunta, tone: "topic" });
@@ -2112,7 +2112,7 @@ export default function JuegoApp() {
 
 
   /**
-   * Desafío experto de NPC: dos reactivos de dificultad 4 con distractores
+   * Desafío maestro de NPC: dos reactivos de dificultad 5 con distractores
    * construidos alrededor de errores típicos Saber 11. Las opciones y la
    * corrección siguen viviendo en el servidor; aquí solo se presenta la carta.
    */
@@ -2160,7 +2160,7 @@ export default function JuegoApp() {
         startedAt: Date.now(),
         critMs: 0,
         calma: true,
-        enemigo: "Desafío ICFES · dificultad experta",
+        enemigo: "Desafío ICFES · nivel maestro",
         combo: 0,
         plumas: 0,
         descartadas: [],

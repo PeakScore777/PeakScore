@@ -1300,7 +1300,7 @@ export default function JuegoApp() {
     let midDone = false;
     let combo = 0;
     let xpEarned = 0;
-    let cardsSinceApplication = 0;
+    let cardsSinceApplication = 1;
 
     while (enemyHp > 0 && runRef.current!.hp > 0) {
       if (foe.kind === "jefe" && !midDone && enemyHp <= foe.hp / 2 && deck.applies.length > 0) {
@@ -1316,15 +1316,15 @@ export default function JuegoApp() {
       const calma = settingsRef.current.calma;
       const critMs = Math.max(600, critWindow(runRef.current!.amuletos) + gear.critMs);
       descartadasRef.current = [];
-      const view: QuestionUi = {
-        k: "pregunta", quien: foe.id, card, opciones: shuffle(card.opciones, Math.random), chosen: null, result: null, netError: false,
-        startedAt: Date.now(), critMs, calma, enemigo: `Nivel ${foe.nivel} · te pregunta`, combo, plumas: s.pluma, descartadas: [],
-      };
       // Los textos de lectura necesitan tiempo real para comprender, no solo escanear.
       const passageWords = card.pasaje ? card.pasaje.trim().split(/\s+/).length : 0;
       const questionTimeMs = card.pasaje
         ? Math.min(60_000, TIMER_MS + Math.max(0, passageWords - 35) * 115)
         : TIMER_MS;
+      const view: QuestionUi = {
+        k: "pregunta", quien: foe.id, card, opciones: shuffle(card.opciones, Math.random), chosen: null, result: null, netError: false,
+        startedAt: Date.now(), timerMs: questionTimeMs, critMs, calma, enemigo: `Nivel ${foe.nivel} · te pregunta`, combo, plumas: s.pluma, descartadas: [],
+      };
       if (!calma) startTimer(flow, questionTimeMs);
       const picked = await ask<{ option: string | null; at: number }>({ ...view, espera: "pick" }, flow, "pick");
       stopTimer();
@@ -2816,7 +2816,7 @@ export default function JuegoApp() {
               key={`${ui.card.id}-${ui.startedAt}`}
               view={ui}
               paused={paused}
-              timerMs={TIMER_MS}
+              timerMs={ui.timerMs ?? TIMER_MS}
               temas={index?.temas ?? {}}
               speaker={speakerOf(ui.quien)}
               portrait={(id) => spritesFor(id)}

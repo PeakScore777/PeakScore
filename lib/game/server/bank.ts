@@ -4,6 +4,7 @@ import { SABER11_CONCEPTOS, SABER11_RETOS, SABER11_TEMAS } from "./saber11-exten
 import { SABER11_AMPLIACION_CONCEPTOS, SABER11_AMPLIACION_RETOS } from "./saber11-ampliacion.mjs";
 import { SABER11_PROFUNDIDAD_CONCEPTOS, SABER11_PROFUNDIDAD_RETOS, SABER11_PROFUNDIDAD_TEMAS } from "./saber11-profundidad.mjs";
 import { SABER11_EXTREMO_CONCEPTOS, SABER11_EXTREMO_RETOS, SABER11_EXTREMO_TEMAS } from "./saber11-extremo.mjs";
+import { SABER11_PASAJES_CONCEPTOS, SABER11_PASAJES_RETOS, SABER11_PASAJES_TEMAS } from "./saber11-pasajes.mjs";
 import { competenciaOf, topicOf } from "../curriculum/mapa.mjs";
 import { narrarConceptoSaber11 } from "./saber11-lore.mjs";
 
@@ -15,15 +16,15 @@ import { narrarConceptoSaber11 } from "./saber11-lore.mjs";
 
 export type ZoneId = "selva";
 
-type Concept = (typeof SABER11_CONCEPTOS)[number] | (typeof SABER11_AMPLIACION_CONCEPTOS)[number] | (typeof SABER11_PROFUNDIDAD_CONCEPTOS)[number] | (typeof SABER11_EXTREMO_CONCEPTOS)[number];
-type Apply = (typeof SABER11_RETOS)[number] | (typeof SABER11_AMPLIACION_RETOS)[number] | (typeof SABER11_PROFUNDIDAD_RETOS)[number] | (typeof SABER11_EXTREMO_RETOS)[number];
+type Concept = (typeof SABER11_CONCEPTOS)[number] | (typeof SABER11_AMPLIACION_CONCEPTOS)[number] | (typeof SABER11_PROFUNDIDAD_CONCEPTOS)[number] | (typeof SABER11_EXTREMO_CONCEPTOS)[number] | (typeof SABER11_PASAJES_CONCEPTOS)[number];
+type Apply = (typeof SABER11_RETOS)[number] | (typeof SABER11_AMPLIACION_RETOS)[number] | (typeof SABER11_PROFUNDIDAD_RETOS)[number] | (typeof SABER11_EXTREMO_RETOS)[number] | (typeof SABER11_PASAJES_RETOS)[number];
 
 // El contenido activo del mundo abierto es exclusivamente de nivel Saber 11.
 // Los bancos de calentamiento antiguos se conservan como archivos históricos,
 // pero no se mezclan en combates, flashcards ni diagnóstico.
-const CONCEPTOS_ACTIVOS = [...SABER11_CONCEPTOS, ...SABER11_AMPLIACION_CONCEPTOS, ...SABER11_PROFUNDIDAD_CONCEPTOS, ...SABER11_EXTREMO_CONCEPTOS].map((concept) => ({ ...concept, reverso: narrarConceptoSaber11(concept) }));
-const RETOS_ACTIVOS = [...SABER11_RETOS, ...SABER11_AMPLIACION_RETOS, ...SABER11_PROFUNDIDAD_RETOS, ...SABER11_EXTREMO_RETOS];
-const TEMAS_ACTIVOS = { ...SABER11_TEMAS, ...SABER11_PROFUNDIDAD_TEMAS, ...SABER11_EXTREMO_TEMAS };
+const CONCEPTOS_ACTIVOS = [...SABER11_CONCEPTOS, ...SABER11_AMPLIACION_CONCEPTOS, ...SABER11_PROFUNDIDAD_CONCEPTOS, ...SABER11_EXTREMO_CONCEPTOS, ...SABER11_PASAJES_CONCEPTOS].map((concept) => ({ ...concept, reverso: narrarConceptoSaber11(concept) }));
+const RETOS_ACTIVOS = [...SABER11_RETOS, ...SABER11_AMPLIACION_RETOS, ...SABER11_PROFUNDIDAD_RETOS, ...SABER11_EXTREMO_RETOS, ...SABER11_PASAJES_RETOS];
+const TEMAS_ACTIVOS = { ...SABER11_TEMAS, ...SABER11_PROFUNDIDAD_TEMAS, ...SABER11_EXTREMO_TEMAS, ...SABER11_PASAJES_TEMAS };
 
 const ZONES: Record<ZoneId, { nombre: string; temas: Record<string, string>; conceptos: Concept[]; aplicar: Apply[] }> = {
   selva: { nombre: "La Selva", temas: TEMAS_ACTIVOS, conceptos: CONCEPTOS_ACTIVOS, aplicar: RETOS_ACTIVOS },
@@ -58,7 +59,7 @@ function shuffle<T>(items: T[]): T[] {
 }
 
 export type QuestionTipo = "reconocer" | "definir" | "aplicar";
-export type QuestionCard = { id: string; tipo: QuestionTipo; tema: string; pregunta: string; opciones: string[] };
+export type QuestionCard = { id: string; tipo: QuestionTipo; tema: string; pregunta: string; opciones: string[]; pasaje?: string; pasajeTitulo?: string };
 
 /** Las cartas "definir" muestran la definición y piden el concepto: id def-<concepto>. */
 const DEF_PREFIX = "def-";
@@ -159,7 +160,7 @@ export function buildCards(zone: ZoneId, reconocer: string[], recordar: string[]
   const applies: QuestionCard[] = [];
   for (const id of aplicar) {
     const a = applyById.get(id);
-    if (a) applies.push({ id: a.id, tipo: "aplicar", tema: byId.get(a.conceptos[0])?.tema ?? "", pregunta: a.pregunta, opciones: shuffle([a.correcta, ...a.distractores]) });
+    if (a) applies.push({ id: a.id, tipo: "aplicar", tema: byId.get(a.conceptos[0])?.tema ?? "", pregunta: a.pregunta, opciones: shuffle([a.correcta, ...a.distractores]), ...(a.pasaje ? { pasaje: a.pasaje } : {}), ...(a.pasajeTitulo ? { pasajeTitulo: a.pasajeTitulo } : {}) });
   }
   const flashcards: FlashCard[] = [];
   for (const id of recordar) {

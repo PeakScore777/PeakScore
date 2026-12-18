@@ -92,9 +92,9 @@ export const NPC_SABER11_ALDEA: Record<string, NpcTopicAldea[]> = {
       id: "s11-aldea-efrain-herencia",
       pregunta: "¿Por qué dos hermanos pueden heredar rasgos distintos de sus padres?",
       lineas: [
-        "El genotipo es la combinación de alelos; el fenotipo es el rasgo observable influido por genes y ambiente.",
-        "En Aa × Aa, cada progenitor puede aportar A o a; el cuadro de Punnett muestra las combinaciones posibles.",
-        "Distingue proporción genotípica de fenotípica y recuerda que una probabilidad no predice cada caso individual.",
+        "El genotipo es la combinación de alelos; el fenotipo es el rasgo observable, influido por genes y ambiente.",
+        "El cuadro de Punnett cruza gametos: en Aa × Aa cada progenitor aporta A o a y aparecen distintas combinaciones.",
+        "Distingue proporción genotípica de fenotípica; una probabilidad describe el conjunto, no predice cada nacimiento.",
       ]
     },
     {

@@ -90,16 +90,18 @@ test("los pasajes llegan al panel desde el banco seguro del servidor", () => {
   assert.match(bank, /SABER11_PASAJES_RETOS/);
   assert.match(bank, /pasajeTitulo: a\.pasajeTitulo/);
   assert.match(types, /pasaje\?: string; pasajeTitulo\?: string/);
-  assert.match(panel, /card\.pasaje && !result/);
+  assert.match(panel, /card\.pasaje && \(/);
   assert.match(panel, /card\.pasajeTitulo/);
   assert.match(panel, /result\.porque/);
   assert.match(css, /\.passageBlock/);
   assert.match(css, /\.passage \{/);
+  assert.match(css, /max-height: min\(76dvh, 680px\)/);
 });
 
 test("los enemigos intercalan retos de aplicación al comienzo del combate", () => {
   assert.match(combat, /foe\.kind === "normal" \? 1/);
   assert.match(combat, /foe\.kind === "elite" \? 2/);
+  assert.match(combat, /let cardsSinceApplication = 1/);
   assert.match(combat, /cardsSinceApplication >= 1/);
   assert.match(combat, /passageWords - 35/);
   assert.match(bank, /z\.aplicar\.filter\(\(a\) => a\.pasaje && a\.pasajeTitulo\)/);

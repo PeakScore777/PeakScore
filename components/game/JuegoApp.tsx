@@ -930,13 +930,24 @@ export default function JuegoApp() {
     // Los reactivos con npc[] pertenecen a desafíos opcionales de personajes:
     // no se mezclan en la bolsa aleatoria de enemigos del mundo.
     const battlePool = { ...full, aplicar: full.aplicar.filter((a) => !a.npc?.length) };
-    // Si el encuentro está limitado a una materia, filtra conceptos y retos relacionados.
-    // Si la etiqueta heredada no existe en el banco actual, conserva el banco completo:
-    // una lista vacía convertiría el combate en una pelea sin preguntas.
-    const conceptosTema = tema ? battlePool.conceptos.filter((c) => c.tema === tema) : battlePool.conceptos;
+    // Los retos de NPC deben respetar la prueba que enseña el personaje.
+    // c.tema es una etiqueta descriptiva, no el ID de materia; la materia real
+    // se obtiene del identificador curricular: ingles.*, sociales.*, etc.
+    // Si no hay contenido de esa materia, NO abrir el banco completo como fallback:
+    // eso provocaba que Lady Moira recibiera preguntas de Sociales.
+    const conceptosTema = tema
+      ? battlePool.conceptos.filter((c) => topicOf(c.id, c.tema)?.split(".")[0] === tema)
+      : battlePool.conceptos;
     const idsTema = new Set(conceptosTema.map((c) => c.id));
-    const index = tema && conceptosTema.length
-      ? { ...battlePool, conceptos: conceptosTema, aplicar: battlePool.aplicar.filter((a) => a.conceptos.some((id) => idsTema.has(id))) }
+    const index = tema
+      ? {
+          ...battlePool,
+          conceptos: conceptosTema,
+          aplicar: battlePool.aplicar.filter((a) =>
+            a.conceptos.some((id) => idsTema.has(id)) ||
+            a.competencia?.startsWith(`${tema}.`),
+          ),
+        }
       : battlePool;
     const plan = planBatch(index, progressRef.current, Date.now(), rng((Date.now() ^ (Math.random() * 1e9)) >>> 0), { size, nuevos: 4, aplicar, refuerzo: needsReinforcement(masteryRef.current) });
     for (let attempt = 0; ; attempt++) {

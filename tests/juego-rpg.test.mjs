@@ -191,3 +191,34 @@ test("cada especie del botín existe con su sentido o el normal", () => {
   for (const sp of Object.keys(BOTIN)) assert.ok(sensesOf(sp).vista > 0);
   assert.ok(Object.keys(EQUIPO).length >= 8);
 });
+
+
+// ---------------------------------------------------------------- Locomoción del mundo abierto
+test("NPC y enemigos reinician el ciclo al cambiar entre reposo, caminar y correr", () => {
+  const src = readFileSync(new URL("../lib/game/world/engine.ts", import.meta.url), "utf8");
+  assert.match(src, /locomotionMode\?: "idle" \| "walk" \| "run"/);
+  assert.match(src, /if \(a\.locomotionMode !== locomotionMode\) \{[\s\S]*?a\.step = 0;[\s\S]*?a\.stepTime = 0;/);
+  assert.match(src, /locomotionMode === "run" \? 70 : locomotionMode === "walk" \? 100 : 420/);
+  assert.match(src, /a\.running = actuallyMoved && \(runIntent \|\| speed >= runThreshold\)/);
+});
+
+test("huida, persecución y aproximación de ambos combatientes usan locomoción de carrera", () => {
+  const src = readFileSync(new URL("../lib/game/world/engine.ts", import.meta.url), "utf8");
+  assert.match(src, /walkTo\(a, a\.fleeTarget, NPC_SPEED \* 2\.15, dt, true\)/);
+  assert.match(src, /walkTo\(a, p, speed, dt, true\)/);
+  assert.match(src, /walkTo\(a, \{ x: e\.x[\s\S]*?NPC_SPEED \* 2\.2, dt, true\)/);
+  assert.match(src, /walkTo\(e, \{ x: a\.x[\s\S]*?ENEMY_CHASE \* 0\.85\), dt, true\)/);
+});
+
+test("la corrección visual conserva el emparejamiento y los ataques NPC contra enemigos", () => {
+  const src = readFileSync(new URL("../lib/game/world/engine.ts", import.meta.url), "utf8");
+  const begin = src.slice(src.indexOf("private beginDuel("), src.indexOf("private alertNearbyFighters("));
+  const duel = src.slice(src.indexOf("private updateDuel("), src.indexOf("private spawnText("));
+  const enemy = src.slice(src.indexOf("private updateEnemy("), src.indexOf("private updateInteract("));
+  assert.match(begin, /defender\.kind !== "npc" \|\| !defender\.fighter/);
+  assert.match(begin, /enemy\.kind !== "enemy"/);
+  assert.match(begin, /defender\.duel = enemy\.id;[\s\S]*?enemy\.state = "duel";[\s\S]*?enemy\.duel = defender\.id;/);
+  assert.match(duel, /e\.duelHp = \(e\.duelHp \?\? 3\) - 1/);
+  assert.match(duel, /a\.duelHp = \(a\.duelHp \?\? 4\) - 1/);
+  assert.match(enemy, /n\.kind === "npc" && n\.fighter && !n\.hidden && !n\.duel/);
+});

@@ -24,9 +24,9 @@ export const NPC_SABER11_TOPICS: Record<string, NpcTopic[]> = {
       "Usa una **razón** para comparar cantidades y una **proporción** cuando dos razones mantienen la misma relación. Antes de aplicar regla de tres, decide si la relación es directa o inversa.",
       "En una relación directa, al duplicar una cantidad la otra también se duplica; en una inversa, al duplicar una, la otra se reduce a la mitad, si las demás condiciones se mantienen."
     ]},
-    { id: "lectura-inferencia", pregunta: "¿Cómo encuentro una idea que el texto no dice literalmente?", lineas: [
-      "Eso se llama **inferencia**: conectas pistas explícitas del texto para llegar a una conclusión que el autor no escribió palabra por palabra.",
-      "La inferencia debe estar respaldada por el texto. Una opción puede sonar razonable con lo que tú sabes del mundo y aun así ser incorrecta si agrega información que el texto no permite concluir."
+    { id: "lectura-inferencia", pregunta: "¿Cómo compruebo si una afirmación matemática se sostiene con los datos?", lineas: [
+      "En los acertijos de Chía, una afirmación matemática debe respetar todas las condiciones. Si una regla dice que todas las antorchas están encendidas, basta encontrar una que no lo esté para refutarla.",
+      "En Saber 11, argumentar matemáticamente significa comprobar si una conclusión se desprende de los datos. Busca contraejemplos, revisa restricciones y distingue lo que siempre ocurre de lo que solo podría ocurrir."
     ]}
   ],
   iraca: [

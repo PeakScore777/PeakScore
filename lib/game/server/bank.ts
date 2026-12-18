@@ -17,7 +17,7 @@ import { narrarConceptoSaber11 } from "./saber11-lore.mjs";
 export type ZoneId = "selva";
 
 type Concept = (typeof SABER11_CONCEPTOS)[number] | (typeof SABER11_AMPLIACION_CONCEPTOS)[number] | (typeof SABER11_PROFUNDIDAD_CONCEPTOS)[number] | (typeof SABER11_EXTREMO_CONCEPTOS)[number] | (typeof SABER11_PASAJES_CONCEPTOS)[number];
-type Apply = (typeof SABER11_RETOS)[number] | (typeof SABER11_AMPLIACION_RETOS)[number] | (typeof SABER11_PROFUNDIDAD_RETOS)[number] | (typeof SABER11_EXTREMO_RETOS)[number] | (typeof SABER11_PASAJES_RETOS)[number];
+type Apply = ((typeof SABER11_RETOS)[number] | (typeof SABER11_AMPLIACION_RETOS)[number] | (typeof SABER11_PROFUNDIDAD_RETOS)[number] | (typeof SABER11_EXTREMO_RETOS)[number] | (typeof SABER11_PASAJES_RETOS)[number]) & { pasaje?: string; pasajeTitulo?: string };
 
 // El contenido activo del mundo abierto es exclusivamente de nivel Saber 11.
 // Los bancos de calentamiento antiguos se conservan como archivos históricos,

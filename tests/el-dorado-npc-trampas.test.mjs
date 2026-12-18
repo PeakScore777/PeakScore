@@ -107,5 +107,6 @@ test("los NPC avanzados ofrecen el reto y sus respuestas se revisan en el servid
   assert.match(game, /"\/api\/juego\/cartas"/);
   assert.match(game, /chosenView, "npc"/);
   assert.match(game, /noteEvidence\(card, result, "npc"\)/);
+  assert.match(game, /cards\.length !== selected\.length/, "No se debe premiar un desafío servido incompleto.");
   assert.match(game, /const rewardFlag = `reto-experto-\$\{who\}`/);
 });

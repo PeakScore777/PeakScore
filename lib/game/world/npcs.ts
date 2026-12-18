@@ -7,6 +7,7 @@ import { SAGE } from "@/components/avatar/SageWizard";
 import { NPC_SABER11_TOPICS } from "./npc-saber11";
 import { NPC_SABER11_PROFUNDOS } from "./npc-saber11-profundo";
 import { NPC_SABER11_ALDEA } from "./npc-saber11-aldea";
+import { NPC_SABER11_EXPEDICION } from "./npc-saber11-expedicion";
 
 export type NpcId = "sabio" | "cacique" | "rosa" | "yuma" | "chia" | "iraca" | "tomas" | "efrain" | "guardiana" | "luz" | "bruja" | "ramiro" | "posadera" | "tadeo" | "kale" | "gaspar" | "sepulturero" | "sargento" | "nayra" | "brakko" | "caronte" | "mefisto" | "alma" | "valkiria" | "aldric" | "kira" | "thorgar" | "vulkan";
 
@@ -745,6 +746,21 @@ export const SHOP = {
 // Tercera capa: nuevas enseñanzas situadas en el lore de la aldea.
 // El Sabio, Yuma y Cacique Guatavita conservan exactamente sus temas, líneas y voces.
 for (const [rawId, nuevosTemas] of Object.entries(NPC_SABER11_ALDEA)) {
+  const id = rawId as NpcId;
+  if (id === "sabio" || id === "yuma" || id === "cacique") continue;
+  const npc = NPCS[id];
+  if (!npc || !nuevosTemas?.length) continue;
+  const existentes = new Set(npc.temas.map((tema) => tema.id));
+  NPCS[id] = {
+    ...npc,
+    temas: [...npc.temas, ...nuevosTemas.filter((tema) => !existentes.has(tema.id))],
+  };
+}
+
+
+// Cuarta capa: nuevas rutas de aprendizaje y aplicación avanzada para El Dorado.
+// Se fusiona por ID para conservar el progreso y evitar temas duplicados.
+for (const [rawId, nuevosTemas] of Object.entries(NPC_SABER11_EXPEDICION)) {
   const id = rawId as NpcId;
   if (id === "sabio" || id === "yuma" || id === "cacique") continue;
   const npc = NPCS[id];

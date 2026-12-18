@@ -90,14 +90,14 @@ export const NPC_SABER11_PROFUNDOS: Record<string, NpcTopicProfundo[]> = {
   ],
   bruja: [
     { id: "s11-bruja-condicional", pregunta: "How does a conditional sentence express a real consequence?", lineas: [
-      "The **first conditional** describes a possible future situation: IF + present simple, WILL + base verb. Example: 'If the river rises, the villagers will move to higher ground.' The condition is possible, not a fact already completed.",
-      "The **second conditional** describes an unreal or less likely situation: IF + past simple, WOULD + base verb. Example: 'If I had more time, I would analyse the whole report.'",
-      "In a cloze question, check both grammar and meaning. Do not choose a verb form only because it looks familiar; determine whether the passage refers to a real possibility, a hypothetical situation or a past event."
+      "El **first conditional** describe una situación futura posible: IF + present simple, WILL + verbo en forma base. Ejemplo: 'If the river rises, the villagers will move to higher ground.' La condición es posible, no un hecho que ya haya ocurrido.",
+      "El **second conditional** describe una situación hipotética, irreal o menos probable: IF + past simple, WOULD + verbo en forma base. Ejemplo: 'If I had more time, I would analyse the whole report.'",
+      "En una pregunta de completar texto (*cloze*), revisa tanto la gramática como el significado. No elijas una forma verbal solo porque te resulte familiar; determina si el texto se refiere a una posibilidad real, una situación hipotética o un hecho pasado."
     ]},
     { id: "s11-bruja-tone", pregunta: "How can I identify the writer's attitude in a passage?", lineas: [
-      "The writer's **tone** is the attitude conveyed through word choice and structure: it may be critical, cautious, enthusiastic, ironic or neutral. Look for evaluative adjectives, modal verbs and contrast markers.",
-      "A **claim** is an assertion; evidence supports it. Words such as HOWEVER, THEREFORE, ALTHOUGH and DESPITE show how ideas relate, but the relationship must fit the whole sentence.",
-      "For an inference, choose the option supported by several clues. Reject extreme answers such as ALWAYS or NEVER unless the passage clearly supports them."
+      "El **tono** del autor es la actitud que transmite mediante la selección de palabras y la estructura: puede ser crítico, cauteloso, entusiasta, irónico o neutral. Busca adjetivos valorativos, verbos modales y conectores de contraste.",
+      "Una **afirmación** plantea una idea; la evidencia la respalda. Palabras como HOWEVER, THEREFORE, ALTHOUGH y DESPITE muestran cómo se relacionan las ideas, pero esa relación debe tener sentido en toda la oración.",
+      "En una pregunta de inferencia, elige la opción respaldada por varias pistas. Descarta respuestas extremas como ALWAYS o NEVER, salvo que el texto las respalde claramente."
     ]}
   ],
   ramiro: [

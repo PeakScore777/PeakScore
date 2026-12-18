@@ -571,7 +571,13 @@
 .miniBtns { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
 
 /* ---------------------------------------------------------------- Pregunta como diálogo */
-.dlg[data-question] .dlgBox { cursor: default; padding-top: 30px; }
+.dlg[data-question] .dlgBox {
+  cursor: default;
+  padding-top: 30px;
+  max-height: min(76dvh, 680px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
 .dlg[data-question] .questionHead { margin-bottom: 8px; }
 .dlg[data-question] .prompt { margin-bottom: 12px; font-size: 20px; }
 .prompt[data-said="true"] { font-style: italic; color: color-mix(in srgb, var(--accent) 55%, white); }
@@ -880,6 +886,9 @@
 .saberFocus h3 { margin: 0 0 4px; font-size: 12px; color: #ffd86a; }
 .saberFocus ul { margin: 0; padding-left: 16px; color: #f3e2c0; font-size: 12px; }
 .saberNote { margin: 0; color: #4a2e16; font-size: 12px; }
+@media (max-width: 720px) {
+  .dlg[data-question] .dlgBox { max-height: calc(100dvh - 150px); overflow-y: auto; }
+}
 @media (max-width: 560px) { .saberTest { grid-template-columns: 1fr 3.5em; } .saberTest .bookBar { grid-column: 1 / -1; } .saberFocus { grid-template-columns: 1fr; } }
 
 /* ---------------------------------------------------------------- Mezclador */

@@ -402,7 +402,7 @@ export const NPC_SABER11_TEORIA = {
         "Una generalización apresurada amplía una conclusión más allá de la evidencia disponible. Evalúa tamaño, diversidad y selección de los casos. Una afirmación universal puede refutarse con un contraejemplo, pero una afirmación probabilística exige valorar patrones y muestras."
       ]
     },
-    "s11-sepulturero-ironia": {
+    "s11-sepulturero-ironía": {
       "ampliar": [
         "Una caricatura del consejo muestra a un funcionario tan cargado de sellos que no puede abrir la puerta. Don Ezequiel explica que la exageración visual puede criticar la burocracia sin decirlo literalmente.",
         "La ironía surge del contraste entre sentido literal y sentido sugerido. Une texto, imagen, símbolos y contexto para identificar la postura; no atribuyas al autor una intención que la pieza no respalda."

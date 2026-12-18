@@ -49,11 +49,16 @@ const NPC_X = 600;
 const AUTO_MS = 2600;
 const RESPAWN_MS = 150_000;
 const CHIA_COOLDOWN = 90_000;
+// NPCs de la ruta avanzada que pueden proponer un reto ICFES con distractores de alta dificultad.
+const NPCS_RETO_EXPERTO: NpcId[] = [
+  "ramiro", "tadeo", "gaspar", "sargento", "nayra", "brakko", "bruja",
+  "caronte", "mefisto", "aldric", "kira", "thorgar", "valkiria", "vulkan",
+];
 const HERO_ANIMS: GameAnim[] = ["combat_idle", "idle", "walk", "run", "hurt", "jump", "spellcast", "slash", "thrust", "shoot", "halfslash", "emote"];
 const FOE_ANIMS: GameAnim[] = ["combat_idle", "idle", "walk", "run", "hurt", "slash", "thrust", "spellcast", "emote"];
 const NPC_ANIMS: GameAnim[] = ["idle", "walk", "run"];
 
-type ZoneIndex = { id: string; nombre: string; temas: Record<string, string>; conceptos: { id: string; tema: string }[]; aplicar: { id: string; conceptos: string[]; competencia?: string }[] };
+type ZoneIndex = { id: string; nombre: string; temas: Record<string, string>; conceptos: { id: string; tema: string }[]; aplicar: { id: string; conceptos: string[]; competencia?: string; dificultad?: number; npc?: string[] }[] };
 type Save = ReturnType<typeof newSave>;
 
 type Ui =
@@ -1771,6 +1776,7 @@ export default function JuegoApp() {
         if (s.forjados.length) choices.push({ id: "equipo", label: "Cambiar mi equipo", tone: "shop" });
       }
       if (id === "chia") choices.push({ id: "adivinanza", label: Date.now() > chiaRef.current ? "¡Dale, pregúntame!" : "¿Otra adivinanza?", tone: "special" });
+      if (NPCS_RETO_EXPERTO.includes(id)) choices.push({ id: "reto-experto", label: "Desafío ICFES · 2 preguntas con trampa", tone: "special" });
       if (id === "efrain" && QUESTS[s.quest] === "cueva") choices.push({ id: "efrain-cueva", label: "¿Qué hay en la cueva?", tone: "quest" });
       if (id === "guardiana") choices.push({ id: "guardiana-pasar", label: "¿Puedo pasar al bosque?", tone: "quest" });
       for (const t of NPCS[id].temas) choices.push({ id: `t:${t.id}`, label: seen.has(t.id) ? `${t.pregunta} (otra vez)` : t.pregunta, tone: "topic" });
@@ -1851,6 +1857,11 @@ export default function JuegoApp() {
         await gainXp(flow, side.xp);
         refreshObjective();
         greeting = "Gracias de verdad.";
+        continue;
+      }
+      if (pick === "reto-experto") {
+        await npcTrickQuiz(flow, id);
+        greeting = id === "bruja" ? "Not bad… but the next traps are harder!" : "No te confíes: en el Saber 11 una palabra puede cambiarlo todo.";
         continue;
       }
       if (pick === "english-quiz") {

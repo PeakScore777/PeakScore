@@ -135,7 +135,7 @@ test("NPC civiles cargan correr y el motor elige run al acelerar", () => {
 
 test("los duelos alcanzan el rango de golpe pese a la tolerancia de llegada de A*", () => {
   const engine = readFileSync(new URL("../lib/game/world/engine.ts", import.meta.url), "utf8");
-  const standoff = Number(engine.match(/const DUEL_STANDOFF = (\\d+)/)?.[1]);
+  const standoff = Number(engine.match(/const DUEL_STANDOFF = (\d+)/)?.[1]);
   const attackRange = 34;
   const cellSize = 16;
   const arrivalTolerance = Math.max(3, cellSize * 0.9);

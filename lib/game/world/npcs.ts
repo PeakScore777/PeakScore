@@ -10,6 +10,7 @@ import { NPC_SABER11_ALDEA } from "./npc-saber11-aldea";
 import { NPC_SABER11_EXPEDICION } from "./npc-saber11-expedicion";
 import { NPC_SABER11_MAESTRIA } from "./npc-saber11-maestria";
 import { NPC_SABER11_LECTURA } from "./npc-saber11-lectura";
+import { NPC_SABER11_TEORIA } from "./npc-saber11-teoria";
 
 export type NpcId = "sabio" | "cacique" | "rosa" | "yuma" | "chia" | "iraca" | "tomas" | "efrain" | "guardiana" | "luz" | "bruja" | "ramiro" | "posadera" | "tadeo" | "kale" | "gaspar" | "sepulturero" | "sargento" | "nayra" | "brakko" | "caronte" | "mefisto" | "alma" | "valkiria" | "aldric" | "kira" | "thorgar" | "vulkan";
 
@@ -801,5 +802,38 @@ for (const [rawId, nuevosTemas] of Object.entries(NPC_SABER11_LECTURA)) {
   NPCS[id] = {
     ...npc,
     temas: [...npc.temas, ...nuevosTemas.filter((tema) => !existentes.has(tema.id))],
+  };
+}
+
+
+// Séptima capa: amplía la teoría desde el lore del juego.
+// Solo añade líneas a lecciones ya existentes para conservar IDs, menús,
+// progreso del jugador y audios originales de las primeras líneas.
+for (const [rawId, rawAmpliaciones] of Object.entries(NPC_SABER11_TEORIA)) {
+  const id = rawId as NpcId;
+  const npc = NPCS[id];
+  if (!npc) continue;
+
+  const ampliaciones = rawAmpliaciones as Record<
+    string,
+    { pregunta?: string; ampliar: readonly string[] }
+  >;
+
+  NPCS[id] = {
+    ...npc,
+    temas: npc.temas.map((tema) => {
+      const expansion = ampliaciones[tema.id];
+      if (!expansion) return tema;
+
+      const lineasNuevas = expansion.ampliar.filter(
+        (linea) => !tema.lineas.includes(linea),
+      );
+
+      return {
+        ...tema,
+        ...(expansion.pregunta ? { pregunta: expansion.pregunta } : {}),
+        lineas: [...tema.lineas, ...lineasNuevas],
+      };
+    }),
   };
 }

@@ -1,11 +1,12 @@
 /**
  * La gente del mundo abierto: quiénes son, cómo se ven, qué dicen al pasar y
- * de qué se puede hablar con cada uno. Lo que enseñan es biología del nivel
- * de Saber 11, escrita corto y con ejemplos.
+ * de qué se puede hablar con cada uno. Sus temas enseñan contenidos de Saber 11
+ * con ejemplos y voces propias de la aldea de El Dorado.
  */
 import { SAGE } from "@/components/avatar/SageWizard";
 import { NPC_SABER11_TOPICS } from "./npc-saber11";
 import { NPC_SABER11_PROFUNDOS } from "./npc-saber11-profundo";
+import { NPC_SABER11_ALDEA } from "./npc-saber11-aldea";
 
 export type NpcId = "sabio" | "cacique" | "rosa" | "yuma" | "chia" | "iraca" | "tomas" | "efrain" | "guardiana" | "luz" | "bruja" | "ramiro" | "posadera" | "tadeo" | "kale" | "gaspar" | "sepulturero" | "sargento" | "nayra" | "brakko" | "caronte" | "mefisto" | "alma" | "valkiria" | "aldric" | "kira" | "thorgar" | "vulkan";
 
@@ -740,3 +741,17 @@ export const SHOP = {
   pocion: { nombre: "Poción de vida", precio: 15, texto: "Cura 35 de vida. Se usa en combate o caminando." },
   pluma: { nombre: "Pluma de búho", precio: 25, texto: "En una pregunta, descarta dos opciones incorrectas." },
 } as const;
+
+// Tercera capa: nuevas enseñanzas situadas en el lore de la aldea.
+// El Sabio, Yuma y Cacique Guatavita conservan exactamente sus temas, líneas y voces.
+for (const [rawId, nuevosTemas] of Object.entries(NPC_SABER11_ALDEA)) {
+  const id = rawId as NpcId;
+  if (id === "sabio" || id === "yuma" || id === "cacique") continue;
+  const npc = NPCS[id];
+  if (!npc || !nuevosTemas?.length) continue;
+  const existentes = new Set(npc.temas.map((tema) => tema.id));
+  NPCS[id] = {
+    ...npc,
+    temas: [...npc.temas, ...nuevosTemas.filter((tema) => !existentes.has(tema.id))],
+  };
+}

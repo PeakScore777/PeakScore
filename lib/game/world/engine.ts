@@ -669,7 +669,7 @@ export class World {
 
     if (a.fleeTarget && this.time < (a.fleeUntil ?? 0)) {
       a.running = true;
-      const arrived = this.walkTo(a, a.fleeTarget, NPC_SPEED * 2.15, dt);
+      const arrived = this.walkTo(a, a.fleeTarget, NPC_SPEED * 2.15, dt, true);
       if (arrived) {
         a.fleeTarget = null;
         a.fleeUntil = this.time + 650;
@@ -743,7 +743,7 @@ export class World {
     if (d > 34) {
       // Ambos corren para cerrar distancia en el duelo; no cambia quién ataca ni cuándo.
       if (!a.action) this.walkTo(a, { x: e.x + (a.x < e.x ? -DUEL_STANDOFF : DUEL_STANDOFF), y: e.y }, NPC_SPEED * 2.2, dt, true);
-      if (!e.action) this.walkTo(e, { x: a.x + (e.x < a.x ? -DUEL_STANDOFF : DUEL_STANDOFF), y: a.y }, ENEMY_WANDER * 1.5, dt, true);
+      if (!e.action) this.walkTo(e, { x: a.x + (e.x < a.x ? -DUEL_STANDOFF : DUEL_STANDOFF), y: a.y }, Math.max(ENEMY_WANDER * 1.5, ENEMY_CHASE * 0.85), dt, true);
       return true;
     }
 
@@ -1102,7 +1102,7 @@ export class World {
 
     if (a.state === "chase") {
       const speed = ENEMY_CHASE * (a.elite ? 1.15 : 1) * (night ? 1.1 : 1);
-      this.walkTo(a, p, speed, dt);
+      this.walkTo(a, p, speed, dt, true);
       if (Math.random() < dt / 260) this.spawnParticle("niebla", a.x + (Math.random() - 0.5) * 16, a.y - 6, a.niebla ?? "#b06cff");
       if (dist < TOUCH && !this.paused) {
         this.events.encounter?.(a);

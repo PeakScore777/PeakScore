@@ -1321,7 +1321,7 @@ export default function JuegoApp() {
         startedAt: Date.now(), critMs, calma, enemigo: `Nivel ${foe.nivel} · te pregunta`, combo, plumas: s.pluma, descartadas: [],
       };
       // Los textos de lectura necesitan tiempo real para comprender, no solo escanear.
-      const passageWords = card.pasaje ? card.pasaje.trim().split(/\\s+/).length : 0;
+      const passageWords = card.pasaje ? card.pasaje.trim().split(/\s+/).length : 0;
       const questionTimeMs = card.pasaje
         ? Math.min(60_000, TIMER_MS + Math.max(0, passageWords - 35) * 115)
         : TIMER_MS;

@@ -105,6 +105,7 @@ const ENEMY_WANDER = 34;
 const ENEMY_CHASE = 84;
 const GIVE_UP = 300;
 const TOUCH = 24;
+const DUEL_STANDOFF = 12; // deja margen suficiente para entrar en el alcance de golpe (34 px).
 const MINUTES_PER_SECOND = 1;
 const SAFE_ZONES = new Set(["aldea", "laguna", "puerto", "inf-puerta", "inf-mercado"]);
 
@@ -738,8 +739,8 @@ export class World {
     a.dir = dirTo(a, e);
     e.dir = dirTo(e, a);
     if (d > 34) {
-      if (!a.action) this.walkTo(a, { x: e.x + (a.x < e.x ? -30 : 30), y: e.y }, NPC_SPEED * 2.2, dt);
-      if (!e.action) this.walkTo(e, { x: a.x + (e.x < a.x ? -30 : 30), y: a.y }, ENEMY_WANDER * 1.5, dt);
+      if (!a.action) this.walkTo(a, { x: e.x + (a.x < e.x ? -DUEL_STANDOFF : DUEL_STANDOFF), y: e.y }, NPC_SPEED * 2.2, dt);
+      if (!e.action) this.walkTo(e, { x: a.x + (e.x < a.x ? -DUEL_STANDOFF : DUEL_STANDOFF), y: a.y }, ENEMY_WANDER * 1.5, dt);
       return true;
     }
 

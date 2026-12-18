@@ -152,18 +152,18 @@ export const NPC_SABER11_ALDEA: Record<string, NpcTopicAldea[]> = {
       id: "s11-aldea-bruja-past-present-perfect",
       pregunta: "How do I tell whether a spell happened in the past or still matters now?",
       lineas: [
-        "Use **Past Simple** for a finished event at a finished time: 'I visited the ruins yesterday.'",
-        "Use **Present Perfect** for experience or a past action linked to now: 'I have visited the ruins.'",
-        "Check whether the time is finished or connected to the present; 'yesterday' normally calls for Past Simple.",
+        "Usa **Past Simple** para un hecho terminado en un momento pasado que también ya terminó: 'I visited the ruins yesterday.'",
+        "Usa **Present Perfect** para hablar de experiencias o acciones pasadas que tienen relación con el presente: 'I have visited the ruins.'",
+        "Comprueba si el momento ya terminó o sigue conectado con el presente; 'yesterday' normalmente exige Past Simple.",
       ]
     },
     {
       id: "s11-aldea-bruja-modals-passive",
       pregunta: "How can I give orders, advice and warnings in the village rules?",
       lineas: [
-        "Modals express possibility, advice or obligation: **might** (possibility), **should** (advice), **must** (strong obligation).",
-        "Passive voice focuses on the action: 'The gate was locked' instead of naming who locked it.",
-        "After a modal use the base verb; in passive forms use **be + past participle**.",
+        "Los verbos modales expresan posibilidad, consejo u obligación: **might** (posibilidad), **should** (consejo), **must** (obligación fuerte).",
+        "La voz pasiva pone el énfasis en la acción: 'The gate was locked', sin mencionar quién la cerró.",
+        "Después de un modal se usa el verbo en forma base; en la voz pasiva se utiliza **be + past participle**.",
       ]
     }
   ],

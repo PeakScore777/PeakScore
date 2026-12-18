@@ -30,6 +30,8 @@ export type Actor = {
   running: boolean;
   step: number;
   stepTime: number;
+  /** Evita reutilizar el acumulador de reposo al comenzar a caminar o correr. */
+  locomotionMode?: "idle" | "walk" | "run";
   sprites: ActorSprites | null;
   // Personajes.
   nombre?: string;
@@ -739,8 +741,9 @@ export class World {
     a.dir = dirTo(a, e);
     e.dir = dirTo(e, a);
     if (d > 34) {
-      if (!a.action) this.walkTo(a, { x: e.x + (a.x < e.x ? -DUEL_STANDOFF : DUEL_STANDOFF), y: e.y }, NPC_SPEED * 2.2, dt);
-      if (!e.action) this.walkTo(e, { x: a.x + (e.x < a.x ? -DUEL_STANDOFF : DUEL_STANDOFF), y: a.y }, ENEMY_WANDER * 1.5, dt);
+      // Ambos corren para cerrar distancia en el duelo; no cambia quién ataca ni cuándo.
+      if (!a.action) this.walkTo(a, { x: e.x + (a.x < e.x ? -DUEL_STANDOFF : DUEL_STANDOFF), y: e.y }, NPC_SPEED * 2.2, dt, true);
+      if (!e.action) this.walkTo(e, { x: a.x + (e.x < a.x ? -DUEL_STANDOFF : DUEL_STANDOFF), y: a.y }, ENEMY_WANDER * 1.5, dt, true);
       return true;
     }
 
@@ -899,7 +902,7 @@ export class World {
     }
   }
 
-  private walkTo(a: Actor, t: { x: number; y: number }, speed: number, dt: number) {
+  private walkTo(a: Actor, t: { x: number; y: number }, speed: number, dt: number, runIntent = false) {
     let distanceToGoal = Math.hypot(t.x - a.x, t.y - a.y);
     if (distanceToGoal <= Math.max(3, CELL * 0.9)) {
       a.moving = false;
@@ -1014,7 +1017,7 @@ export class World {
     a.stuck = progress > 0.15 ? 0 : (a.stuck ?? 0) + dt;
     a.moving = actuallyMoved;
     const runThreshold = a.kind === "enemy" ? ENEMY_WANDER * 1.75 : NPC_SPEED * 1.65;
-    a.running = actuallyMoved && speed >= runThreshold;
+    a.running = actuallyMoved && (runIntent || speed >= runThreshold);
 
     if (actuallyMoved) {
       a.dir = Math.abs(movedX) > Math.abs(movedY) ? (movedX < 0 ? 1 : 3) : movedY < 0 ? 0 : 2;
@@ -1196,8 +1199,16 @@ export class World {
       if (!a.action.hitDone && el > total * 0.55) { a.action.hitDone = true; a.action.hit?.(); }
       if (el > total + 120) { const end = a.action.end; a.action = null; end?.(); }
     }
+    const locomotionMode = !a.moving ? "idle" : a.running ? "run" : "walk";
+    if (a.locomotionMode !== locomotionMode) {
+      // Cada ciclo empieza limpio: el tiempo acumulado en reposo no debe
+      // saltarse fotogramas al pasar a caminar o correr.
+      a.locomotionMode = locomotionMode;
+      a.step = 0;
+      a.stepTime = 0;
+    }
     a.stepTime += dt;
-    const ms = a.moving ? (a.running ? 70 : 100) : 420;
+    const ms = locomotionMode === "run" ? 70 : locomotionMode === "walk" ? 100 : 420;
     while (a.stepTime >= ms) {
       a.stepTime -= ms;
       a.step += 1;

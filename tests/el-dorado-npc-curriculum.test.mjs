@@ -37,7 +37,7 @@ test("los temas nuevos tienen ids únicos y no pisan las capas de NPC existentes
 });
 
 test("cada enseñanza contiene explicación, aplicación o advertencia en al menos tres líneas", () => {
-  const lessons = [...aldea.matchAll(/id:\s*"(s11-aldea-[^"]+)"[\s\S]*?lineas:\s*\[([\s\S]*?)\n\s{6}\],/g)];
+  const lessons = [...aldea.matchAll(/id:\s*"(s11-aldea-[^"]+)"[\s\S]*?lineas:\s*\[([\s\S]*?)\n {6}\](?:,)?/g)];
   assert.equal(lessons.length, 50);
   for (const [, id, lines] of lessons) {
     const dialogueLines = lines.split("\n").filter((line) => /^\s{8}"/.test(line));

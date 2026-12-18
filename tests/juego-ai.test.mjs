@@ -131,3 +131,19 @@ test("NPC civiles cargan correr y el motor elige run al acelerar", () => {
   assert.match(engine, /a\.moving \? \(a\.running \? "run" : "walk"\) : "idle"/);
   assert.match(engine, /speed >= runThreshold/);
 });
+
+
+test("los duelos alcanzan el rango de golpe pese a la tolerancia de llegada de A*", () => {
+  const engine = readFileSync(new URL("../lib/game/world/engine.ts", import.meta.url), "utf8");
+  const standoff = Number(engine.match(/const DUEL_STANDOFF = (\\d+)/)?.[1]);
+  const attackRange = 34;
+  const cellSize = 16;
+  const arrivalTolerance = Math.max(3, cellSize * 0.9);
+
+  assert.ok(Number.isFinite(standoff), "el motor debe declarar la distancia de aproximación del duelo");
+  assert.ok(standoff + arrivalTolerance < attackRange,
+    "la tolerancia de llegada no debe dejar a los rivales fuera del rango de golpe");
+  assert.match(engine, /if \(d > 34\)/, "la condición de ataque debe conservar su rango");
+  assert.match(engine, /-DUEL_STANDOFF : DUEL_STANDOFF/,
+    "NPC y enemigo deben acercarse usando la distancia de duelo ajustada");
+});

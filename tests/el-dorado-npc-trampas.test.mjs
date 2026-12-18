@@ -42,8 +42,8 @@ test("cada NPC avanzado recibe exactamente dos reactivos con dificultad experta"
   for (const item of SABER11_TRAMPAS_RETOS) {
     assert.ok(!ids.has(item.id), `ID repetido: ${item.id}`);
     ids.add(item.id);
-    assert.equal(item.dificultad, 4, item.id);
-    assert.equal(item.prioridad, 5, item.id);
+    assert.equal(item.dificultad, 5, item.id);
+    assert.equal(item.prioridad, 6, item.id);
     assert.equal(item.modo, "aplicar", item.id);
     assert.ok(item.npc.length === 1 && knownNpcIds.includes(item.npc[0]), item.id);
   }
@@ -51,12 +51,14 @@ test("cada NPC avanzado recibe exactamente dos reactivos con dificultad experta"
 
 test("cada reactivo tiene cuatro opciones únicas y explicación para cada distractor", () => {
   for (const item of SABER11_TRAMPAS_RETOS) {
-    assert.ok(item.pregunta.length >= 70, item.id);
+    assert.ok(item.pregunta.length >= 110, item.id);
+    assert.ok(item.trampa?.length >= 8, `${item.id}: falta identificar el tipo de trampa`);
+    assert.ok(item.pasos >= 2, `${item.id}: debe exigir razonamiento de varios pasos`);
     assert.ok(item.correcta.length > 0, item.id);
     assert.equal(item.distractores.length, 3, item.id);
     assert.equal(item.porque.length, 3, item.id);
     assert.equal(new Set([item.correcta, ...item.distractores]).size, 4, item.id);
-    assert.ok(item.explicacion.length >= 100, item.id);
+    assert.ok(item.explicacion.length >= 120, item.id);
     assert.equal(item.revision, "revisado", item.id);
   }
 });
@@ -77,10 +79,10 @@ test("los retos se vinculan a conceptos curriculares de Saber 11 y competencias 
 
 test("Lectura, Sociales e Inglés usan estímulos y no permiten inferencias más allá del texto", () => {
   const withPassage = SABER11_TRAMPAS_RETOS.filter((item) => item.pasaje);
-  assert.ok(withPassage.length >= 6);
+  assert.ok(withPassage.length >= 24, "Los retos maestros deben traer un estímulo contextual o conjunto de datos.");
   for (const item of withPassage) {
     assert.ok(item.pasajeTitulo?.trim(), item.id);
-    assert.ok(item.pasaje.trim().split(/\s+/).length >= 35, item.id);
+    assert.ok(item.pasaje.trim().split(/\s+/).length >= 30, item.id);
     assert.ok(!item.pasaje.includes("\\n"), `${item.id}: el texto debe tener saltos de párrafo reales`);
   }
   const english = SABER11_TRAMPAS_RETOS.filter((item) => item.npc.includes("bruja"));

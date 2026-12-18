@@ -28,6 +28,7 @@ import { World, type Actor, type Interactable } from "@/lib/game/world/engine";
 import { interior, type InteriorId } from "@/lib/game/world/interiors";
 import { TILE, buildWorld, type Poi, type WorldMap, type Zone } from "@/lib/game/world/map";
 import { NPCS, SHOP, SIDE_QUESTS, peleaNpc, type NpcId } from "@/lib/game/world/npcs";
+import { materiaDeNpc, retoNpcEsDeMateria } from "@/lib/game/world/npc-saber11-materias.mjs";
 import { INF_START, PORTAL_LEVEL, PORTAL_PRICE, buildInframundo, infernalize, infernoBattle, infernoCave } from "@/lib/game/world/inferno";
 import styles from "@/components/game/juego.module.css";
 import { WorldMap as LiveMap } from "@/components/game/WorldMap";
@@ -2090,7 +2091,12 @@ export default function JuegoApp() {
     const s = saveRef.current!;
     const witch = who === "bruja";
     await say(flow, who, witch ? "Let's see… answer my question, little one!" : "¡A ver si te la sabes!");
-    const deck = await loadDeck(flow, 1, 0, witch ? "ingles" : undefined);
+    const materia = materiaDeNpc(who);
+    if (!materia) {
+      await say(flow, who, witch ? "I am still preparing this subject challenge." : "Todavía estoy preparando este reto por materia.");
+      return;
+    }
+    const deck = await loadDeck(flow, 1, 0, materia);
     const card = deck.draw();
     if (!card) return;
     descartadasRef.current = [];
@@ -2130,11 +2136,12 @@ export default function JuegoApp() {
   async function npcTrickQuiz(flow: number, who: NpcId) {
     const s = saveRef.current!;
     const index = indexRef.current;
+    const materia = materiaDeNpc(who);
     const pool = index?.aplicar.filter((item) =>
-      (item.dificultad ?? 1) >= 4 && item.npc?.includes(who)
+      (item.dificultad ?? 1) >= 4 && retoNpcEsDeMateria(item, who)
     ) ?? [];
-    if (!pool.length) {
-      await say(flow, who, "Todavía estoy preparando tus reactivos expertos. Vuelve más tarde.");
+    if (!materia || !pool.length) {
+      await say(flow, who, "Todavía estoy preparando tus reactivos expertos de esta materia. Vuelve más tarde.");
       return;
     }
 

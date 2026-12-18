@@ -1919,7 +1919,7 @@ export default function JuegoApp() {
     const fallos: string[] = [];
     for (const prueba of SABER11) {
       const pool = idx.conceptos.filter((c) => topicOf(c.id, c.tema)?.startsWith(`${prueba.id}.`) && !c.id.startsWith("acert-"));
-      const retos = idx.aplicar.filter((a) => a.competencia?.startsWith(`${prueba.id}.`));
+      const retos = idx.aplicar.filter((a) => !a.npc?.length && a.competencia?.startsWith(`${prueba.id}.`));
       const reconocer = shuffle(pool, random).slice(0, 2).map((c) => c.id);
       const aplicar = shuffle(retos, random).slice(0, 1).map((a) => a.id);
       const data = await postJson<{ questions: QuestionCard[]; applies: QuestionCard[] }>("/api/juego/cartas", { zona: ZONE, reconocer, definir: [], aplicar });

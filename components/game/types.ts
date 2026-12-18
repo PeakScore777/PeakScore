@@ -1,5 +1,5 @@
 export type QuestionTipo = "reconocer" | "definir" | "aplicar";
-export type QuestionCard = { id: string; tipo: QuestionTipo; tema: string; pregunta: string; opciones: string[] };
+export type QuestionCard = { id: string; tipo: QuestionTipo; tema: string; pregunta: string; opciones: string[]; /** Texto fuente para preguntas de comprensión lectora. */ pasaje?: string; pasajeTitulo?: string };
 export type FlashCard = { id: string; tema: string; frente: string; reverso: string };
 
 export type AnswerResult = {

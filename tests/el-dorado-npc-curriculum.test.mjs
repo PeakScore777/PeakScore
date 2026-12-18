@@ -1,6 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { NPC_SABER11_MATERIAS, materiaDeNpc, retoNpcEsDeMateria } from "../lib/game/world/npc-saber11-materias.mjs";
+import { SABER11_TRAMPAS_RETOS } from "../lib/game/server/saber11-trampas.mjs";
 
 const root = new URL("../", import.meta.url);
 const read = (path) => readFileSync(new URL(path, root), "utf8");
@@ -171,4 +173,46 @@ test("la séptima capa amplía teoría desde el lore sin crear temas nuevos ni c
   assert.match(teoria, /La respuesta correcta no está en traducir cada palabra/);
   assert.match(sources, /How do I understand public signs\?/);
   assert.match(teoria, /Las explicaciones de Moira se mantienen en español/);
+});
+
+
+test("cada NPC tiene una materia Saber 11 definida y el conjunto cubre las cinco pruebas", () => {
+  const values = Object.values(NPC_SABER11_MATERIAS);
+  assert.equal(Object.keys(NPC_SABER11_MATERIAS).length, 28);
+  assert.ok(values.every(Boolean));
+  const subjects = new Set(values.filter((value) => value !== "general"));
+  assert.deepEqual([...subjects].sort(), ["ciencias", "ingles", "lectura", "matematicas", "sociales"]);
+  assert.equal(materiaDeNpc("sabio"), null);
+  assert.equal(materiaDeNpc("chia"), "matematicas");
+  assert.equal(materiaDeNpc("bruja"), "ingles");
+});
+
+test("los 28 retos expertos pertenecen a la materia que enseña su NPC", () => {
+  assert.equal(SABER11_TRAMPAS_RETOS.length, 28);
+  for (const reto of SABER11_TRAMPAS_RETOS) {
+    assert.ok(reto.npc?.length, `${reto.id} debe tener un NPC asignado`);
+    for (const npc of reto.npc) {
+      assert.ok(materiaDeNpc(npc), `${npc} debe tener una materia configurada`);
+      assert.equal(retoNpcEsDeMateria(reto, npc), true, `${reto.id} no coincide con la materia de ${npc}`);
+      const materiaIncorrecta = reto.competencia.startsWith("ciencias.")
+        ? "matematicas" : "ciencias";
+      assert.equal(
+        retoNpcEsDeMateria({ ...reto, competencia: `${materiaIncorrecta}.prueba` }, npc),
+        false,
+        `${reto.id} no debe filtrarse a otra materia`,
+      );
+    }
+  }
+});
+
+test("Chía enseña razonamiento matemático y sus preguntas se cargan solo desde Matemáticas", () => {
+  const game = read("components/game/JuegoApp.tsx");
+  const topics = read("lib/game/world/npc-saber11.ts");
+  const start = topics.indexOf('id: "lectura-inferencia"');
+  const lesson = topics.slice(start, topics.indexOf("    ]", start) + 5);
+  assert.match(lesson, /pregunta: "¿Cómo compruebo si una afirmación matemática se sostiene con los datos\?/);
+  assert.match(lesson, /contraejemplos/);
+  assert.doesNotMatch(lesson, /autor|texto|inferencia/i);
+  assert.match(game, /const deck = await loadDeck\(flow, 1, 0, materia\)/);
+  assert.match(game, /retoNpcEsDeMateria\(item, who\)/);
 });

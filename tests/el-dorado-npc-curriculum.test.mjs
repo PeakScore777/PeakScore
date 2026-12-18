@@ -5,6 +5,7 @@ import { readFileSync } from "node:fs";
 const root = new URL("../", import.meta.url);
 const read = (path) => readFileSync(new URL(path, root), "utf8");
 const aldea = read("lib/game/world/npc-saber11-aldea.ts");
+const expedicion = read("lib/game/world/npc-saber11-expedicion.ts");
 const npcRegistry = read("lib/game/world/npcs.ts");
 const previousLayers = [
   ...read("lib/game/world/npc-saber11.ts").matchAll(/id:\s*"([^"]+)"/g),
@@ -69,4 +70,36 @@ test("la ampliación cubre procedimientos clave de los temarios aportados", () =
   for (const concept of requiredConcepts) {
     assert.ok(normalized.includes(concept.toLocaleLowerCase("es")), `falta desarrollar ${concept}`);
   }
+});
+
+
+test("la cuarta capa añade 50 lecciones avanzadas sin duplicados y queda conectada a los NPC", () => {
+  const expectedNpcIds = [
+    "rosa", "chia", "iraca", "tomas", "efrain", "guardiana", "luz", "bruja",
+    "ramiro", "posadera", "tadeo", "kale", "gaspar", "sepulturero", "sargento",
+    "nayra", "brakko", "caronte", "mefisto", "alma", "valkiria", "aldric",
+    "kira", "thorgar", "vulkan",
+  ];
+  const groups = [...expedicion.matchAll(/^  ([a-z][a-z0-9]*): \[/gm)].map((match) => match[1]);
+  assert.deepEqual(groups, expectedNpcIds);
+
+  const newIds = [...expedicion.matchAll(/id:\\s*"(s11-expedicion-[^"]+)"/g)].map((match) => match[1]);
+  const aldeaIds = [...aldea.matchAll(/id:\\s*"(s11-aldea-[^"]+)"/g)].map((match) => match[1]);
+  const allPreviousIds = [...previousLayers, ...aldeaIds];
+  assert.equal(newIds.length, 50);
+  assert.equal(new Set(newIds).size, 50);
+  assert.equal(newIds.filter((id) => allPreviousIds.includes(id)).length, 0);
+
+  const lessons = [...expedicion.matchAll(/id:\\s*"(s11-expedicion-[^"]+)"[\\s\\S]*?lineas:\\s*\\[([\\s\\S]*?)\\n {6}\\]/g)];
+  assert.equal(lessons.length, 50);
+  for (const [, id, rawLines] of lessons) {
+    const dialogueLines = rawLines.split("\\n").filter((line) => /^\\s{8}"/.test(line));
+    assert.equal(dialogueLines.length, 4, `${id} debe tener cuatro intervenciones`);
+    assert.ok(dialogueLines.every((line) => line.trim().length >= 140), `${id} necesita explicación y aplicación suficientes`);
+  }
+
+  assert.match(npcRegistry, /import \\{ NPC_SABER11_EXPEDICION \\} from "\\.\\/npc-saber11-expedicion";/);
+  assert.match(npcRegistry, /Object\\.entries\\(NPC_SABER11_EXPEDICION\\)/);
+  assert.match(npcRegistry, /if \\(id === "sabio" \\|\\| id === "yuma" \\|\\| id === "cacique"\\) continue;/);
+  assert.doesNotMatch(expedicion, /^  (sabio|yuma|cacique): \\[/m);
 });

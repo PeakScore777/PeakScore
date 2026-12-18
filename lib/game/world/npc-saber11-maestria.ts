@@ -87,9 +87,9 @@ export const NPC_SABER11_MAESTRIA: Record<string, NpcTopicMaestria[]> = {
       id: "s11-maestria-bruja-reported-speech",
       pregunta: "How do I report what another character said?",
       lineas: [
-        "Use **reported speech** to tell someone else's words without quoting them exactly.",
-        "'I am tired' can become 'She said that she was tired'; pronouns and tense may change.",
-        "Check who speaks, when, and the reporting verb. Time and place expressions may also change.",
+        "Usa el **reported speech** (estilo indirecto) para comunicar lo que otra persona dijo sin citar sus palabras exactamente.",
+        "'I am tired' puede transformarse en 'She said that she was tired'; los pronombres y el tiempo verbal pueden cambiar.",
+        "Revisa quién habla, cuándo ocurre y qué verbo de reporte se utiliza. También pueden cambiar las expresiones de tiempo y lugar.",
       ],
     },
   ],

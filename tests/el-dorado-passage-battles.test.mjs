@@ -19,7 +19,7 @@ const types = read("../components/game/types.ts");
 const css = read("../components/game/juego.module.css");
 
 const conceptIds = new Set(SABER11_PASAJES_CONCEPTOS.map((concept) => concept.id));
-const allTopics = new Set(SABER11.flatMap((exam) => exam.competencias.map((item) => item.id)));
+const allTopics = new Set(SABER11.flatMap((exam) => exam.componentes.flatMap((component) => component.temas.map((item) => item.id))));
 
 test("el banco de pasajes enseña los conceptos y los relaciona con temas reales de Saber 11", () => {
   assert.equal(SABER11_PASAJES_CONCEPTOS.length, 15);
@@ -28,7 +28,7 @@ test("el banco de pasajes enseña los conceptos y los relaciona con temas reales
     assert.ok(SABER11_PASAJES_TEMAS[concept.tema], `${concept.id} debe tener etiqueta`);
     const topic = topicOf(concept.id, concept.tema);
     assert.ok(topic, `${concept.id} debe mapear a un tema curricular`);
-    assert.ok(allTopics.size > 0);
+    assert.ok(allTopics.has(topic), `${concept.id} → ${topic} debe existir en el currículo oficial del juego`);
     assert.ok(concept.reverso.length > 100, `${concept.id} necesita explicación enseñable`);
     assert.equal(concept.distractores.length, 3, concept.id);
     assert.equal(new Set([concept.correcta, ...concept.distractores]).size, 4, concept.id);

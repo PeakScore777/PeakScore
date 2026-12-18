@@ -9,6 +9,7 @@ import { NPC_SABER11_PROFUNDOS } from "./npc-saber11-profundo";
 import { NPC_SABER11_ALDEA } from "./npc-saber11-aldea";
 import { NPC_SABER11_EXPEDICION } from "./npc-saber11-expedicion";
 import { NPC_SABER11_MAESTRIA } from "./npc-saber11-maestria";
+import { NPC_SABER11_LECTURA } from "./npc-saber11-lectura";
 
 export type NpcId = "sabio" | "cacique" | "rosa" | "yuma" | "chia" | "iraca" | "tomas" | "efrain" | "guardiana" | "luz" | "bruja" | "ramiro" | "posadera" | "tadeo" | "kale" | "gaspar" | "sepulturero" | "sargento" | "nayra" | "brakko" | "caronte" | "mefisto" | "alma" | "valkiria" | "aldric" | "kira" | "thorgar" | "vulkan";
 
@@ -777,6 +778,21 @@ for (const [rawId, nuevosTemas] of Object.entries(NPC_SABER11_EXPEDICION)) {
 // Quinta capa: microlecciones para reforzar conceptos con ejemplos y pistas Saber 11.
 // Los IDs se filtran para no duplicar enseñanzas ni cambiar el progreso existente.
 for (const [rawId, nuevosTemas] of Object.entries(NPC_SABER11_MAESTRIA)) {
+  const id = rawId as NpcId;
+  if (id === "sabio" || id === "yuma" || id === "cacique") continue;
+  const npc = NPCS[id];
+  if (!npc || !nuevosTemas?.length) continue;
+  const existentes = new Set(npc.temas.map((tema) => tema.id));
+  NPCS[id] = {
+    ...npc,
+    temas: [...npc.temas, ...nuevosTemas.filter((tema) => !existentes.has(tema.id))],
+  };
+}
+
+
+// Sexta capa: lectura crítica, fuentes, comprensión en inglés y análisis social.
+// Se añade a las voces de la aldea sin modificar los personajes protegidos.
+for (const [rawId, nuevosTemas] of Object.entries(NPC_SABER11_LECTURA)) {
   const id = rawId as NpcId;
   if (id === "sabio" || id === "yuma" || id === "cacique") continue;
   const npc = NPCS[id];

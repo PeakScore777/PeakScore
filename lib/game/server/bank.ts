@@ -187,7 +187,7 @@ export function buildCombatCards(zone: ZoneId, plan: { reconocer: string[]; defi
   const aplicar = uniq(plan.aplicar, applyIds, 4);
   // Si el plan pidió aplicación, al menos un enemigo debe exigir lectura de un texto real.
   // El servidor selecciona el pasaje y conserva la respuesta únicamente en la asignación segura.
-  const pasajes = z.aplicar.filter((a) => a.pasaje && a.pasajeTitulo);
+  const pasajes = z.aplicar.filter((a) => !a.npc?.length && a.pasaje && a.pasajeTitulo);
   const idsPasaje = new Set(pasajes.map((a) => a.id));
   if (aplicar.length > 0 && !aplicar.some((id) => idsPasaje.has(id))) {
     const disponibles = pasajes.filter((a) => !aplicar.includes(a.id));

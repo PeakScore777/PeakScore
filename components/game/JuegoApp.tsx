@@ -2141,8 +2141,8 @@ export default function JuegoApp() {
     });
     guard(flow);
     const cards = (data.applies ?? []).filter((card) => selected.some((item) => item.id === card.id));
-    if (!cards.length) {
-      await say(flow, who, "La niebla escondió estas preguntas. No voy a contarte un reto que no pude entregarte.");
+    if (cards.length !== selected.length) {
+      await say(flow, who, "La niebla ocultó parte del desafío. No voy a evaluarte con un reto incompleto; inténtalo de nuevo más tarde.");
       return;
     }
 

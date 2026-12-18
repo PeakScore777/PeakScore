@@ -922,8 +922,14 @@ export default function JuegoApp() {
 
   async function loadDeck(flow: number, size: number, aplicar: number, tema?: string, combat?: { especie: string; tipo: Foe["kind"]; nivel: number }): Promise<Deck> {
     const full = indexRef.current!;
-    // Con tema, solo cartas de esa materia (la bruja pregunta inglés).
-    const index = tema ? { ...full, conceptos: full.conceptos.filter((c) => c.tema === tema), aplicar: [] } : full;
+    // Si el encuentro está limitado a una materia, filtra conceptos y retos relacionados.
+    // Si la etiqueta heredada no existe en el banco actual, conserva el banco completo:
+    // una lista vacía convertiría el combate en una pelea sin preguntas.
+    const conceptosTema = tema ? full.conceptos.filter((c) => c.tema === tema) : full.conceptos;
+    const idsTema = new Set(conceptosTema.map((c) => c.id));
+    const index = tema && conceptosTema.length
+      ? { ...full, conceptos: conceptosTema, aplicar: full.aplicar.filter((a) => a.conceptos.some((id) => idsTema.has(id))) }
+      : full;
     const plan = planBatch(index, progressRef.current, Date.now(), rng((Date.now() ^ (Math.random() * 1e9)) >>> 0), { size, nuevos: 4, aplicar, refuerzo: needsReinforcement(masteryRef.current) });
     for (let attempt = 0; ; attempt++) {
       try {
@@ -1251,12 +1257,16 @@ export default function JuegoApp() {
     // El equipo forjado cambia el combate: más daño, más defensa, otra ventana de crítico.
     const gear = gearStats(s.gear);
     const power = basePower * (1 + gear.ataque);
-    const size = Math.max(6, Math.min(18, Math.ceil(foe.hp / (12 * power)) + 4));
-    // En el Inframundo, la mitad de las peleas son acertijos con trampa.
+    // Cada enemigo debe poner a prueba la aplicación, no solo pedir definiciones.
     const infernal = Boolean(worldRef.current?.infernal);
+    const applyingCount = opts.aplicar ?? (infernal ? 2 : foe.kind === "normal" ? 1 : foe.kind === "elite" ? 2 : 3);
+    const totalQuestionTarget = Math.max(6, Math.min(18, Math.ceil(foe.hp / (12 * power)) + 4));
+    const size = Math.max(5, totalQuestionTarget - Math.min(applyingCount, 4));
+    // En el Inframundo, la mitad de las peleas se concentran en lectura de acertijos.
+    // Si esa etiqueta antigua no existe en el índice actual, loadDeck conserva el banco completo.
     const tema = infernal && Math.random() < 0.55 ? "acertijos" : undefined;
     // En la nube, el combate se registra en el servidor con sus preguntas: solo así cuenta el premio.
-    const deck = await loadDeck(flow, size, opts.aplicar ?? (infernal ? 2 : foe.kind === "normal" ? 0 : foe.kind === "elite" ? 1 : 3), tema, { especie: foe.id, tipo: foe.kind, nivel: foe.nivel });
+    const deck = await loadDeck(flow, size, applyingCount, tema, { especie: foe.id, tipo: foe.kind, nivel: foe.nivel });
     let combateId = deck.combateId ?? null;
 
     runRef.current = {
@@ -1290,14 +1300,19 @@ export default function JuegoApp() {
     let midDone = false;
     let combo = 0;
     let xpEarned = 0;
+    let cardsSinceApplication = 0;
 
     while (enemyHp > 0 && runRef.current!.hp > 0) {
       if (foe.kind === "jefe" && !midDone && enemyHp <= foe.hp / 2 && deck.applies.length > 0) {
         midDone = true;
         if (opts.mid?.length) await sayAll(flow, foe.id, opts.mid);
       }
-      const card = midDone && deck.applies.length > 0 ? deck.applies.shift()! : deck.draw() ?? deck.applies.shift() ?? null;
+      // La aplicación aparece temprano y vuelve a intercalarse: el enemigo no puede
+      // morir dejando todos los textos y retos para el final del mazo.
+      const tocaAplicar = deck.applies.length > 0 && (midDone || cardsSinceApplication >= 1);
+      const card = tocaAplicar ? deck.applies.shift()! : deck.draw() ?? deck.applies.shift() ?? null;
       if (!card) throw new Error("El combate se quedó sin cartas.");
+      cardsSinceApplication = card.tipo === "aplicar" ? 0 : cardsSinceApplication + 1;
       const calma = settingsRef.current.calma;
       const critMs = Math.max(600, critWindow(runRef.current!.amuletos) + gear.critMs);
       descartadasRef.current = [];
@@ -1305,7 +1320,12 @@ export default function JuegoApp() {
         k: "pregunta", quien: foe.id, card, opciones: shuffle(card.opciones, Math.random), chosen: null, result: null, netError: false,
         startedAt: Date.now(), critMs, calma, enemigo: `Nivel ${foe.nivel} · te pregunta`, combo, plumas: s.pluma, descartadas: [],
       };
-      if (!calma) startTimer(flow, TIMER_MS);
+      // Los textos de lectura necesitan tiempo real para comprender, no solo escanear.
+      const passageWords = card.pasaje ? card.pasaje.trim().split(/\\s+/).length : 0;
+      const questionTimeMs = card.pasaje
+        ? Math.min(60_000, TIMER_MS + Math.max(0, passageWords - 35) * 115)
+        : TIMER_MS;
+      if (!calma) startTimer(flow, questionTimeMs);
       const picked = await ask<{ option: string | null; at: number }>({ ...view, espera: "pick" }, flow, "pick");
       stopTimer();
       const elapsed = picked.at - view.startedAt;

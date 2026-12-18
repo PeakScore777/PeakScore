@@ -927,14 +927,17 @@ export default function JuegoApp() {
 
   async function loadDeck(flow: number, size: number, aplicar: number, tema?: string, combat?: { especie: string; tipo: Foe["kind"]; nivel: number }): Promise<Deck> {
     const full = indexRef.current!;
+    // Los reactivos con npc[] pertenecen a desafíos opcionales de personajes:
+    // no se mezclan en la bolsa aleatoria de enemigos del mundo.
+    const battlePool = { ...full, aplicar: full.aplicar.filter((a) => !a.npc?.length) };
     // Si el encuentro está limitado a una materia, filtra conceptos y retos relacionados.
     // Si la etiqueta heredada no existe en el banco actual, conserva el banco completo:
     // una lista vacía convertiría el combate en una pelea sin preguntas.
-    const conceptosTema = tema ? full.conceptos.filter((c) => c.tema === tema) : full.conceptos;
+    const conceptosTema = tema ? battlePool.conceptos.filter((c) => c.tema === tema) : battlePool.conceptos;
     const idsTema = new Set(conceptosTema.map((c) => c.id));
     const index = tema && conceptosTema.length
-      ? { ...full, conceptos: conceptosTema, aplicar: full.aplicar.filter((a) => a.conceptos.some((id) => idsTema.has(id))) }
-      : full;
+      ? { ...battlePool, conceptos: conceptosTema, aplicar: battlePool.aplicar.filter((a) => a.conceptos.some((id) => idsTema.has(id))) }
+      : battlePool;
     const plan = planBatch(index, progressRef.current, Date.now(), rng((Date.now() ^ (Math.random() * 1e9)) >>> 0), { size, nuevos: 4, aplicar, refuerzo: needsReinforcement(masteryRef.current) });
     for (let attempt = 0; ; attempt++) {
       try {

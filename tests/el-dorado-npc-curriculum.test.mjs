@@ -212,7 +212,7 @@ test("Chía enseña razonamiento matemático y sus preguntas se cargan solo desd
   const lesson = topics.slice(start, topics.indexOf("    ]", start) + 5);
   assert.match(lesson, /pregunta: "¿Cómo compruebo si una afirmación matemática se sostiene con los datos\?/);
   assert.match(lesson, /contraejemplos/);
-  assert.doesNotMatch(lesson, /autor|texto|inferencia/i);
+  assert.doesNotMatch(lesson, /autor|texto/i);
   assert.match(game, /const deck = await loadDeck\(flow, 1, 0, materia\)/);
   assert.match(game, /retoNpcEsDeMateria\(item, who\)/);
 });

@@ -13,9 +13,9 @@
 import type { AvatarDirection } from "@/lib/avatar/lpc-catalog";
 import { ANIM, drawActor, type ActorSprites, type GameAnim } from "@/lib/game/sprites";
 import { canHear, canSee, decide, sensesOf } from "@/lib/game/ai/percepcion.mjs";
-import { chooseThreat, fleePoint } from "@/lib/game/ai/tacticas.mjs";
+import { chooseThreat, findGridPath, fleePoint } from "@/lib/game/ai/tacticas.mjs";
 import { drawSprite, type ArtSet } from "./art";
-import { T, TILE, isSolid, terrainAt, zoneAt, type EnemySpecies, type Poi, type SpawnZone, type WorldMap, type Zone } from "./map";
+import { CELL, T, TILE, isSolid, terrainAt, zoneAt, type EnemySpecies, type Poi, type SpawnZone, type WorldMap, type Zone } from "./map";
 import { hash2, makeCanvas } from "./pixel";
 
 export type Dir = AvatarDirection;
@@ -61,6 +61,10 @@ export type Actor = {
   stuck?: number;
   detour?: number;
   detourUntil?: number;
+  /** Ruta local para sortear obstáculos sin recalcularla cada frame. */
+  route?: { x: number; y: number }[];
+  routeGoal?: { x: number; y: number };
+  routeRetryAt?: number;
   duelStart?: number;
   duelRest?: number;
   // Peleas en el mundo (los guardias y cazadores pelean contra las criaturas).
@@ -114,6 +118,8 @@ export class World {
   private camX = 0;
   private camY = 0;
   private focus: { x: number; y: number } | null = null;
+  /** Mantiene el encuadre quieto durante conversaciones y lectura de opciones. */
+  private cameraLocked = false;
   private letterbox = 0;
   private letterboxTarget = 0;
 
@@ -201,7 +207,8 @@ export class World {
       c.g.imageSmoothingEnabled = false;
     }
     this.g.imageSmoothingEnabled = false;
-    this.snapCamera();
+    if (this.cameraLocked) this.clampCamera();
+    else this.snapCamera();
   }
 
   // ------------------------------------------------------------ Ciclo
@@ -337,6 +344,17 @@ export class World {
     this.objective = o;
   }
 
+  /** Congela el encuadre actual; no recentra la cámara sobre el NPC. */
+  lockCamera() {
+    this.cameraLocked = true;
+    this.focus = null;
+  }
+
+  /** Reanuda el seguimiento normal del jugador al terminar el diálogo. */
+  unlockCamera() {
+    this.cameraLocked = false;
+  }
+
   /** Cámara de diálogo: se centra entre el jugador y quien habla, con barras de cine. */
   cinematic(on: boolean, target?: { x: number; y: number }) {
     this.letterboxTarget = on ? 1 : 0;
@@ -387,14 +405,30 @@ export class World {
   }
 
   /** Saca a alguien de adentro de un obstáculo, al punto libre más cercano. */
-  private unstick(a: Actor) {
-    for (let r = 8; r <= 96; r += 8) {
-      for (let k = 0; k < 12; k++) {
-        const x = a.x + Math.cos((k / 12) * Math.PI * 2) * r;
-        const y = a.y + Math.sin((k / 12) * Math.PI * 2) * r;
-        if (!this.blockedAt(x, y)) { a.x = x; a.y = y; return; }
+  private unstick(a: Actor, target?: { x: number; y: number }) {
+    // Busca el hueco libre más útil, no el primero de una dirección arbitraria.
+    let best: { x: number; y: number; score: number } | null = null;
+    for (let r = 8; r <= 128; r += 8) {
+      for (let k = 0; k < 24; k++) {
+        const angle = (k / 24) * Math.PI * 2;
+        const x = a.x + Math.cos(angle) * r;
+        const y = a.y + Math.sin(angle) * r;
+        if (this.blockedAt(x, y)) continue;
+        const toward = target ? Math.hypot(target.x - x, target.y - y) : 0;
+        const score = toward + r * 0.16;
+        if (!best || score < best.score) best = { x, y, score };
       }
     }
+    if (!best) return false;
+    a.x = best.x;
+    a.y = best.y;
+    a.route = undefined;
+    a.routeGoal = undefined;
+    a.stuck = 0;
+    a.detourUntil = 0;
+    a.moving = false;
+    a.running = false;
+    return true;
   }
 
   /** Mueve con deslizamiento: si choca en un eje, intenta el otro. */
@@ -623,6 +657,8 @@ export class World {
         a.fleeTarget = null;
         a.fleeUntil = undefined;
         a.running = false;
+        a.route = undefined;
+        a.routeGoal = undefined;
         a.target = a.home ? { ...a.home } : null;
         a.idleUntil = this.time;
       }
@@ -635,9 +671,11 @@ export class World {
         a.fleeTarget = null;
         a.fleeUntil = this.time + 650;
         a.running = false;
-      } else if ((a.stuck ?? 0) > 700) {
-        this.unstick(a);
+      } else if ((a.stuck ?? 0) > 1400) {
+        this.unstick(a, a.home);
         a.fleeTarget = null;
+        a.route = undefined;
+        a.routeGoal = undefined;
         a.stuck = 0;
       }
       return true;
@@ -799,7 +837,13 @@ export class World {
         a.moving = false;
         return;
       }
-      this.walkTo(a, a.door, NPC_SPEED * 1.2, dt);
+      const reachedDoor = this.walkTo(a, a.door, NPC_SPEED * 1.2, dt);
+      if (!reachedDoor && (a.stuck ?? 0) > 1900) {
+        this.unstick(a, a.door);
+        a.route = undefined;
+        a.routeGoal = undefined;
+        a.stuck = 0;
+      }
       return;
     }
     if (!night && a.hidden) {
@@ -822,6 +866,10 @@ export class World {
     if (dist < 54) {
       a.moving = false;
       a.running = false;
+      a.target = null;
+      a.route = undefined;
+      a.routeGoal = undefined;
+      a.idleUntil = this.time + 700;
       a.dir = dirTo(a, p);
       return;
     }
@@ -838,45 +886,153 @@ export class World {
       }
     }
     const arrived = this.walkTo(a, a.target, NPC_SPEED, dt);
-    if (arrived || (a.stuck ?? 0) > 600) {
+    if (arrived || (a.stuck ?? 0) > 1700) {
+      if (!arrived) this.unstick(a, a.home);
       a.target = null;
+      a.route = undefined;
+      a.routeGoal = undefined;
       a.stuck = 0;
       a.idleUntil = this.time + 1500 + Math.random() * 4000;
       a.moving = false;
+      a.running = false;
     }
   }
 
   private walkTo(a: Actor, t: { x: number; y: number }, speed: number, dt: number) {
-    const dx = t.x - a.x;
-    const dy = t.y - a.y;
-    const d = Math.hypot(dx, dy);
-    if (d < 3) { a.moving = false; return true; }
-    // Si quedó metido dentro de un árbol o una roca, sale al hueco libre más cercano.
-    if (this.blockedAt(a.x, a.y)) this.unstick(a);
-    const s = Math.min(d, speed * (dt / 1000));
-    let ang = Math.atan2(dy, dx);
-    // Rodea obstáculos: prueba el rumbo directo y luego desvíos a los lados,
-    // recordando para qué lado iba esquivando para no temblar.
-    if (a.detourUntil && this.time < a.detourUntil) ang += a.detour ?? 0;
-    let moved = this.moveActor(a, Math.cos(ang) * s, Math.sin(ang) * s);
-    if (!moved) {
-      const pref = a.detour && a.detour < 0 ? -1 : 1;
-      for (const off of [0.8, -0.8, 1.6, -1.6, 2.3, -2.3]) {
-        const o = off * pref;
-        if (this.moveActor(a, Math.cos(Math.atan2(dy, dx) + o) * s, Math.sin(Math.atan2(dy, dx) + o) * s)) {
-          moved = true;
-          a.detour = o;
-          a.detourUntil = this.time + 450;
-          ang = Math.atan2(dy, dx) + o;
-          break;
+    let distanceToGoal = Math.hypot(t.x - a.x, t.y - a.y);
+    if (distanceToGoal <= Math.max(3, CELL * 0.9)) {
+      a.moving = false;
+      a.running = false;
+      a.stuck = 0;
+      a.route = undefined;
+      a.routeGoal = undefined;
+      return true;
+    }
+
+    if (this.blockedAt(a.x, a.y)) this.unstick(a, t);
+    const goalX = Math.floor(t.x / CELL);
+    const goalY = Math.floor(t.y / CELL);
+    if (a.route?.length && a.routeGoal &&
+        (Math.abs(a.routeGoal.x - goalX) > 3 || Math.abs(a.routeGoal.y - goalY) > 3)) {
+      a.route = undefined;
+      a.routeGoal = undefined;
+    }
+
+    const maxStep = Math.max(0, speed * (dt / 1000));
+    const originX = a.x;
+    const originY = a.y;
+    const stepToward = (point: { x: number; y: number }) => {
+      const vx = point.x - a.x;
+      const vy = point.y - a.y;
+      const distance = Math.hypot(vx, vy);
+      if (distance < 1 || maxStep <= 0) return { progress: 0, angle: Math.atan2(vy, vx) };
+      const amount = Math.min(distance, maxStep);
+      const angle = Math.atan2(vy, vx);
+      this.moveActor(a, Math.cos(angle) * amount, Math.sin(angle) * amount);
+      const after = Math.hypot(point.x - a.x, point.y - a.y);
+      return { progress: distance - after, angle };
+    };
+
+    if (a.route?.length) {
+      while (a.route.length && Math.hypot(a.route[0].x - a.x, a.route[0].y - a.y) < Math.max(8, maxStep * 1.25)) {
+        a.route.shift();
+      }
+      if (!a.route.length) {
+        a.route = undefined;
+        a.routeGoal = undefined;
+        distanceToGoal = Math.hypot(t.x - a.x, t.y - a.y);
+        if (distanceToGoal <= CELL * 1.4) {
+          a.moving = false;
+          a.running = false;
+          a.stuck = 0;
+          return true;
         }
       }
     }
-    a.moving = moved;
-    a.stuck = moved ? 0 : (a.stuck ?? 0) + dt;
-    const fx = Math.cos(ang);
-    const fy = Math.sin(ang);
-    a.dir = Math.abs(fx) > Math.abs(fy) ? (fx < 0 ? 1 : 3) : fy < 0 ? 0 : 2;
+
+    let destination = a.route?.[0] ?? t;
+    let result = stepToward(destination);
+    let progress = result.progress;
+
+    if (progress <= 0.15) {
+      const nextStuck = (a.stuck ?? 0) + dt;
+      if (!a.route?.length && nextStuck >= 160 && this.time >= (a.routeRetryAt ?? 0)) {
+        const route = findGridPath(
+          { x: a.x, y: a.y },
+          t,
+          {
+            cols: this.map.cw,
+            rows: this.map.ch,
+            cellSize: CELL,
+            maxRadius: 22,
+            maxNodes: 1800,
+            isBlocked: (cellX, cellY) => this.blockedAt((cellX + 0.5) * CELL, (cellY + 0.5) * CELL),
+          },
+        );
+        if (route.length) {
+          a.route = route;
+          a.routeGoal = { x: goalX, y: goalY };
+          destination = route[0];
+          result = stepToward(destination);
+          progress = result.progress;
+          a.routeRetryAt = this.time + 1200;
+        } else {
+          a.routeRetryAt = this.time + 850;
+        }
+      }
+
+      if (progress <= 0.15 && !a.route?.length) {
+        // Último respaldo de bajo costo: solo acepta desvíos que acercan al destino.
+        const base = Math.atan2(t.y - originY, t.x - originX);
+        const preference = a.detour && a.detour < 0 ? -1 : 1;
+        const initialDistance = Math.hypot(t.x - originX, t.y - originY);
+        for (const offset of [0.45, -0.45, 0.9, -0.9, 1.35, -1.35, 1.8, -1.8, 2.4, -2.4, 2.8, -2.8]) {
+          a.x = originX;
+          a.y = originY;
+          const angle = base + offset * preference;
+          this.moveActor(a, Math.cos(angle) * maxStep, Math.sin(angle) * maxStep);
+          const remaining = Math.hypot(t.x - a.x, t.y - a.y);
+          if (remaining < initialDistance - 0.15) {
+            progress = initialDistance - remaining;
+            result = { progress, angle };
+            a.detour = offset * preference;
+            a.detourUntil = this.time + 700;
+            break;
+          }
+        }
+        if (progress <= 0.15) {
+          a.x = originX;
+          a.y = originY;
+        }
+      }
+    }
+
+    const movedX = a.x - originX;
+    const movedY = a.y - originY;
+    const actuallyMoved = Math.hypot(movedX, movedY) > 0.1;
+    a.stuck = progress > 0.15 ? 0 : (a.stuck ?? 0) + dt;
+    a.moving = actuallyMoved;
+    const runThreshold = a.kind === "enemy" ? ENEMY_WANDER * 1.75 : NPC_SPEED * 1.65;
+    a.running = actuallyMoved && speed >= runThreshold;
+
+    if (actuallyMoved) {
+      a.dir = Math.abs(movedX) > Math.abs(movedY) ? (movedX < 0 ? 1 : 3) : movedY < 0 ? 0 : 2;
+    } else {
+      a.dir = Math.abs(Math.cos(result.angle)) > Math.abs(Math.sin(result.angle))
+        ? (Math.cos(result.angle) < 0 ? 1 : 3)
+        : Math.sin(result.angle) < 0 ? 0 : 2;
+    }
+
+    if (!actuallyMoved && a.stuck > 1200) {
+      a.route = undefined;
+      a.routeGoal = undefined;
+      a.routeRetryAt = this.time + 250;
+      if (this.blockedAt(a.x, a.y)) this.unstick(a, t);
+    } else if (a.route?.length && a.stuck > 420) {
+      a.route = undefined;
+      a.routeGoal = undefined;
+      a.routeRetryAt = this.time + 150;
+    }
     return false;
   }
 
@@ -952,16 +1108,35 @@ export class World {
     if (a.state === "search") {
       // Va a la última posición conocida y mira alrededor; no sabe dónde estás.
       const goal = a.sense?.ultima;
-      if (goal && !this.walkTo(a, goal, ENEMY_WANDER * 1.5, dt) && (a.stuck ?? 0) < 700) return;
+      const reachedSearch = goal ? this.walkTo(a, goal, ENEMY_WANDER * 1.5, dt) : true;
+      if (!reachedSearch && (a.stuck ?? 0) < 1250) return;
+      if (!reachedSearch) {
+        // Si la última posición quedó detrás de un muro, regresa a patrullar:
+        // no insiste indefinidamente contra el obstáculo.
+        a.route = undefined;
+        a.routeGoal = undefined;
+        a.stuck = 0;
+        a.state = "return";
+        a.sense = { estado: "regreso", ultima: null, desde: this.time };
+        return;
+      }
       a.moving = false;
+      a.running = false;
       if (Math.random() < dt / 600) a.dir = Math.floor(Math.random() * 4) as Actor["dir"];
       if (dist < TOUCH && !this.paused && !grace && !playerSafe) this.events.encounter?.(a);
       return;
     }
     if (a.state === "return") {
-      if (this.walkTo(a, spawn, ENEMY_WANDER * 1.6, dt) || fromHome < spawn.r * 0.6) {
+      const reachedHome = this.walkTo(a, spawn, ENEMY_WANDER * 1.6, dt);
+      if (reachedHome || fromHome < spawn.r * 0.6 || (a.stuck ?? 0) > 1800) {
+        if (!reachedHome && (a.stuck ?? 0) > 1800) this.unstick(a, spawn);
+        a.route = undefined;
+        a.routeGoal = undefined;
+        a.stuck = 0;
+        a.target = null;
         a.state = "wander";
         a.sense = { estado: "patrulla", ultima: null, desde: this.time };
+        a.idleUntil = this.time + 500;
       }
       return;
     }
@@ -970,8 +1145,12 @@ export class World {
       if (this.time >= (a.idleUntil ?? 0)) a.target = this.randomPointIn(spawn);
       else { a.moving = false; return; }
     }
-    if (this.walkTo(a, a.target!, ENEMY_WANDER, dt) || (a.stuck ?? 0) > 500) {
+    const arrived = this.walkTo(a, a.target!, ENEMY_WANDER, dt);
+    if (arrived || (a.stuck ?? 0) > 1400) {
+      if (!arrived) this.unstick(a, spawn);
       a.target = null;
+      a.route = undefined;
+      a.routeGoal = undefined;
       a.stuck = 0;
       a.idleUntil = this.time + 900 + Math.random() * 2600;
     }
@@ -1025,6 +1204,7 @@ export class World {
   }
 
   private updateCamera(dt: number) {
+    if (this.cameraLocked) return;
     const target = this.focus ?? { x: this.player.x, y: this.player.y - 16 };
     const k = Math.min(1, dt / (this.focus ? 180 : 110));
     this.camX += (target.x - this.camX) * k;
@@ -1196,7 +1376,7 @@ export class World {
 
     const drawChar = (a: Actor) => {
       if (!a.sprites || a.hidden || a.state === "dead") return;
-      let anim: GameAnim = a.moving ? "walk" : "idle";
+      let anim: GameAnim = a.moving ? (a.running ? "run" : "walk") : "idle";
       let step = a.step;
       if (a.action && a.sprites.layers[a.action.anim]) {
         anim = a.action.anim;
@@ -1347,7 +1527,7 @@ export class World {
       if (a.hidden || a.state === "dead" || !inView(a.x, a.y, 60)) continue;
       if (close && a.sprites) {
         items.push({ y: a.y, draw: () => {
-          const anim = a.moving ? "walk" : "idle";
+          const anim: GameAnim = a.moving ? (a.running ? "run" : "walk") : "idle";
           if (a.kind === "enemy") {
             g.globalAlpha = 0.45;
             g.fillStyle = a.niebla ?? "#b06cff";

@@ -51,7 +51,7 @@ const RESPAWN_MS = 150_000;
 const CHIA_COOLDOWN = 90_000;
 const HERO_ANIMS: GameAnim[] = ["combat_idle", "idle", "walk", "run", "hurt", "jump", "spellcast", "slash", "thrust", "shoot", "halfslash", "emote"];
 const FOE_ANIMS: GameAnim[] = ["combat_idle", "idle", "walk", "run", "hurt", "slash", "thrust", "spellcast", "emote"];
-const NPC_ANIMS: GameAnim[] = ["idle", "walk"];
+const NPC_ANIMS: GameAnim[] = ["idle", "walk", "run"];
 
 type ZoneIndex = { id: string; nombre: string; temas: Record<string, string>; conceptos: { id: string; tema: string }[]; aplicar: { id: string; conceptos: string[]; competencia?: string }[] };
 type Save = ReturnType<typeof newSave>;
@@ -704,6 +704,7 @@ export default function JuegoApp() {
         busyRef.current = false;
         setBusy(false);
         setUi({ k: "none" });
+        w?.unlockCamera();
         w?.cinematic(false);
         w?.setPaused(overlayRef.current.menu || overlayRef.current.map);
         refreshStats();
@@ -1718,7 +1719,9 @@ export default function JuegoApp() {
     const s = saveRef.current!;
     const w = worldRef.current!;
     const actor = w.actors.get(id);
-    if (actor && !inside) w.cinematic(true, actor);
+    // Una conversación normal no es un plano cinemático: conserva exactamente
+    // el encuadre del mundo mientras el jugador lee y avanza cada línea.
+    if (actor && !inside) w.lockCamera();
 
     if (await questTalk(flow, id)) return;
 

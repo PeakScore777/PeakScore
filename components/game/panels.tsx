@@ -290,6 +290,12 @@ export function QuestionPanel({ view, paused, timerMs, temas, speaker, portrait,
             </span>
           )}
         </div>
+        {card.pasaje && !result && (
+          <section className={styles.passageBlock} aria-label="Texto base de la pregunta">
+            {card.pasajeTitulo && <h3 className={styles.passageTitle}>{card.pasajeTitulo}</h3>}
+            <p className={styles.passage}>{card.pasaje}</p>
+          </section>
+        )}
         {card.tipo === "definir" && !result && <p className={styles.promptLead}>{tipo.hint}</p>}
         <p className={styles.prompt} data-said={Boolean(result)}>{result ? `«${said}»` : said}</p>
         <div className={styles.options}>
@@ -332,7 +338,8 @@ export function QuestionPanel({ view, paused, timerMs, temas, speaker, portrait,
               </p>
               {!result.correcta && <p className={styles.answer}>Era: <b>{result.respuesta}</b></p>}
               <p className={styles.explain}>{result.explicacion}</p>
-              {!result.correcta && <p className={styles.again}>Esta idea volverá a buscarte pronto.</p>}
+              {!result.correcta && result.porque && <p className={styles.explain}><b>Por qué esa opción falla:</b> {result.porque}</p>}
+              {!result.correcta && <p className={styles.again}>Esta idea volverá a buscarte pronto.</p>
             </div>
             <button type="button" className={`${styles.pbtn} ${styles.continue}`} data-color={result.correcta ? "green" : "blue"} onClick={go} disabled={!canContinue} data-auto={Boolean(view.auto) && canContinue} style={view.auto ? { ["--auto" as string]: `${view.auto}ms` } : undefined}>
               {result.correcta ? "Siguiente" : "Entendido"} <kbd>E</kbd>

@@ -36,13 +36,13 @@ test("los temas nuevos tienen ids únicos y no pisan las capas de NPC existentes
   assert.equal(ids.filter((id) => previousLayers.includes(id)).length, 0);
 });
 
-test("cada enseñanza contiene explicación, aplicación o advertencia en al menos tres líneas", () => {
+test("cada tema enseña en cuatro intervenciones extensas y aplicadas", () => {
   const lessons = [...aldea.matchAll(/id:\s*"(s11-aldea-[^"]+)"[\s\S]*?lineas:\s*\[([\s\S]*?)\n {6}\](?:,)?/g)];
   assert.equal(lessons.length, 50);
   for (const [, id, lines] of lessons) {
     const dialogueLines = lines.split("\n").filter((line) => /^\s{8}"/.test(line));
-    assert.ok(dialogueLines.length >= 3, `${id} debe desarrollar el concepto en tres o más intervenciones`);
-    assert.ok(dialogueLines.every((line) => line.trim().length > 60), `${id} tiene una línea demasiado escueta`);
+    assert.ok(dialogueLines.length >= 4, `${id} debe desarrollar el concepto en cuatro o más intervenciones`);
+    assert.ok(dialogueLines.every((line) => line.trim().length >= 140), `${id} necesita más explicación y transferencia`);
   }
 });
 
@@ -51,4 +51,22 @@ test("la capa de aldea se conecta solo al mundo NPC y respeta al trío narrativo
   assert.match(npcRegistry, /Object\.entries\(NPC_SABER11_ALDEA\)/);
   assert.match(npcRegistry, /if \(id === "sabio" \|\| id === "yuma" \|\| id === "cacique"\) continue;/);
   assert.doesNotMatch(aldea, /^  (sabio|yuma|cacique): \[/m);
+});
+
+test("la ampliación cubre procedimientos clave de los temarios aportados", () => {
+  const requiredConcepts = [
+    "neutralización", "grupo funcional", "intersección", "cuantificadores",
+    "fijación", "control positivo", "error sistemático", "cuadro de Punnett",
+    "traducción", "capacidad de carga", "cuello de botella", "refracción",
+    "Doppler", "Arquímedes", "Pascal", "inflación", "amortización",
+    "rango intercuartílico", "histograma", "arancel", "cohesión", "MRUV",
+    "parabólica", "mutualismo", "invasora", "cuadrática", "ley de senos",
+    "fuente primaria", "diagrama de árbol", "fotosíntesis", "fermentación",
+    "aceleración centrípeta", "encomienda", "conducción", "calor latente",
+    "configuración electrónica", "reactivo limitante",
+  ];
+  const normalized = aldea.toLocaleLowerCase("es");
+  for (const concept of requiredConcepts) {
+    assert.ok(normalized.includes(concept.toLocaleLowerCase("es")), `falta desarrollar ${concept}`);
+  }
 });

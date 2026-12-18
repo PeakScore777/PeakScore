@@ -230,6 +230,8 @@ export type QuestionView = {
   result: AnswerResult | null;
   netError: boolean;
   startedAt: number;
+  /** Tiempo disponible; los pasajes reciben margen extra para leer. */
+  timerMs?: number;
   critMs: number;
   calma: boolean;
   enemigo: string;

@@ -2188,6 +2188,7 @@ export default function JuegoApp() {
       if (!s.flags[rewardFlag]) {
         s.flags[rewardFlag] = true;
         await gainXp(flow, 40);
+        persist();
         toast("Desafío experto superado · +40 XP", "xp");
       } else {
         await say(flow, who, "Este reto ya te dio su recompensa. Puedes repetirlo para entrenar, pero no necesitas memorizar la posición de las respuestas.");
@@ -2195,6 +2196,7 @@ export default function JuegoApp() {
     } else {
       await say(flow, who, `Aciertos: ${correctas}/${cards.length}. La trampa no estaba en una palabra rara: estaba en interpretar mal una condición, una relación o el alcance de la evidencia. Repasa la explicación y vuelve a intentarlo.`);
     }
+    persist();
     refreshObjective();
   }
 

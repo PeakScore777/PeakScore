@@ -783,7 +783,7 @@ export default function BattleArena() {
         </div>
 
         {/* Botón visual únicamente: la acción de iniciar se conectará después. */}
-        <div className="absolute left-1/2 top-1/2 z-30 -translate-x-1/2 -translate-y-1/2">
+        <div className="battle-start-position absolute left-1/2 top-1/2 z-30 -translate-x-1/2 -translate-y-1/2">
           <button
             type="button"
             disabled
@@ -895,6 +895,9 @@ export default function BattleArena() {
         .boss-roster-scroll::-webkit-scrollbar { display: none; }
 
         @media (max-width: 639px) {
+          .battle-start-position {
+            margin-top: -10px;
+          }
           .battle-start-button {
             display: block;
             min-width: 0;

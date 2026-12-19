@@ -897,41 +897,40 @@ export default function BattleArena() {
         .boss-roster-scroll { scrollbar-width: none; scroll-snap-type: x mandatory; }
         .boss-roster-scroll::-webkit-scrollbar { display: none; }
 
-        /* Mobile cinematic composition: desktop and tablet keep the original layout. */
+        /* Mobile only: player above on pure black, selected boss below on its own theme color. */
         @media (max-width: 639px) {
           .battle-stage {
-            background:
-              radial-gradient(ellipse at 82% 16%, rgba(38, 157, 221, .22), transparent 42%),
-              radial-gradient(ellipse at 18% 82%, rgba(225, 32, 62, .2), transparent 46%),
-              #070910;
+            background: #070910;
           }
-          .battle-stage .battle-boss-backdrop {
+          /* Upper lane: always black, independent of the selected enemy theme. */
+          .battle-stage .battle-player-backdrop {
             inset: 0;
             width: 100%;
             clip-path: polygon(0 0, 100% 0, 100% 34%, 0 55%);
-            background-image:
-              linear-gradient(140deg, rgba(5, 20, 45, .55), rgba(7, 16, 35, .08)),
-              radial-gradient(ellipse at 78% 18%, rgba(38, 164, 229, .28), transparent 58%);
+            background: #070910 !important;
+            background-image: none !important;
           }
-          .battle-stage .battle-player-backdrop {
+          /* Lower lane: the inline backgroundColor remains tied to the selected boss. */
+          .battle-stage .battle-boss-backdrop {
             inset: 0;
             width: 100%;
             clip-path: polygon(0 55%, 100% 34%, 100% 100%, 0 100%);
             background-image:
-              radial-gradient(ellipse at 24% 78%, rgba(238, 38, 66, .32), transparent 56%),
-              linear-gradient(18deg, rgba(89, 8, 25, .62), rgba(8, 9, 16, .06) 72%);
+              linear-gradient(180deg, rgba(5, 8, 18, .04), rgba(0, 0, 0, .28)),
+              radial-gradient(ellipse at 78% 82%, rgba(255, 255, 255, .11), transparent 60%);
           }
+          /* The user's equipped avatar occupies the upper half, standing toward the divider. */
           .battle-stage .battle-player {
-            inset: auto auto -1% -6%;
-            width: 70%;
-            height: 80%;
-            padding-bottom: 0;
+            inset: -1% auto auto -6%;
+            width: 72%;
+            height: 59%;
+            padding: 0;
             align-items: flex-end;
             justify-content: flex-start;
           }
           .battle-stage .battle-player-frame {
             width: 100%;
-            height: 96%;
+            height: 100%;
             max-width: none;
             align-items: flex-end;
             justify-content: center;
@@ -940,12 +939,13 @@ export default function BattleArena() {
             transform: scale(1.2);
             transform-origin: bottom left;
           }
+          /* The enemy now owns the lower half and keeps its selected fight artwork. */
           .battle-stage .battle-boss {
-            inset: -3% -7% auto auto;
-            width: 76%;
-            height: 84%;
+            inset: auto -7% -2% auto;
+            width: 82%;
+            height: 70%;
             padding: 0;
-            align-items: flex-start;
+            align-items: flex-end;
             justify-content: flex-end;
           }
           .battle-stage .battle-boss-frame {
@@ -954,9 +954,9 @@ export default function BattleArena() {
             max-width: none;
           }
           .battle-stage .battle-boss-image {
-            object-position: 78% 15%;
+            object-position: 78% 85%;
             transform: scale(1.22);
-            transform-origin: 80% 18%;
+            transform-origin: 80% 95%;
             filter: saturate(1.18) contrast(1.08);
           }
           .battle-stage .battle-boss-shadow {
@@ -971,16 +971,17 @@ export default function BattleArena() {
             box-shadow: 0 0 7px rgba(255, 255, 255, .88), 0 0 19px rgba(37, 181, 255, .7);
             transform: rotate(-12deg);
           }
-          .battle-stage .boss-roster-scroll {
+          /* Roster is a sibling of the battle stage, so scope it to the page instead. */
+          .battle-arena-page .boss-roster-scroll {
             justify-content: center;
             overflow: hidden;
             padding-left: 0;
             padding-right: 0;
           }
-          .battle-stage .boss-roster-item:not(.is-selected) {
+          .battle-arena-page .boss-roster-item:not(.is-selected) {
             display: none;
           }
-          .battle-stage .boss-roster-item.is-selected {
+          .battle-arena-page .boss-roster-item.is-selected {
             width: min(36vw, 128px);
             height: 150px;
           }

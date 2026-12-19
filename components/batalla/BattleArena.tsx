@@ -901,8 +901,10 @@ export default function BattleArena() {
 
         @media (max-width: 639px) {
           .battle-arena-shell {
-            width: 100vw;
-            max-width: 100vw;
+            width: 100%;
+            max-width: 100%;
+            min-width: 0;
+            box-sizing: border-box;
             height: calc(100dvh - 76px);
             min-height: calc(100dvh - 76px);
           }

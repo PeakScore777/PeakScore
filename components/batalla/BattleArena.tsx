@@ -370,6 +370,11 @@ export default function BattleArena() {
   const arenaTheme = ARENA_THEMES[selectedBoss.id] ?? ARENA_THEMES.minotauro;
 
   useEffect(() => {
+    document.body.classList.add("ps-battle-arena-active");
+    return () => document.body.classList.remove("ps-battle-arena-active");
+  }, []);
+
+  useEffect(() => {
     if (areBattleAssetsReady && areRenderedBattleImagesReady && isEquippedAvatarReady) {
       setIsBattlePreparing(false);
     }
@@ -728,7 +733,7 @@ export default function BattleArena() {
   };
 
   return (
-    <div className="relative flex h-[calc(100dvh-72px)] min-h-[calc(100dvh-72px)] w-full overflow-hidden bg-[#070b13]">
+    <div className="battle-arena-shell relative flex h-[calc(100dvh-72px)] min-h-[calc(100dvh-72px)] w-full overflow-hidden bg-[#070b13]">
     <main
       aria-hidden={isBattlePreparing}
       style={{ visibility: isBattlePreparing ? "hidden" : "visible" }}
@@ -895,8 +900,14 @@ export default function BattleArena() {
         .boss-roster-scroll::-webkit-scrollbar { display: none; }
 
         @media (max-width: 639px) {
+          .battle-arena-shell {
+            width: 100vw;
+            max-width: 100vw;
+            height: calc(100dvh - 76px);
+            min-height: calc(100dvh - 76px);
+          }
           .battle-start-position {
-            margin-top: -10px;
+            margin-top: -20px;
           }
           .battle-start-button {
             display: block;

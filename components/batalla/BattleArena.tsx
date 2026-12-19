@@ -135,7 +135,7 @@ function EquippedPlayerSprite({ onReady }: { onReady: () => void }) {
       animation="idle"
       direction={3}
       scale={5}
-      className="max-w-full drop-shadow-[0_16px_24px_rgba(0,0,0,.7)]"
+      className="battle-player-sprite max-w-full drop-shadow-[0_16px_24px_rgba(0,0,0,.7)]"
       label="Tu personaje equipado, mirando hacia el guardián"
       onReady={onReady}
     />
@@ -736,33 +736,33 @@ export default function BattleArena() {
     >
       <section
         aria-label={"Personaje equipado contra " + selectedBoss.name}
-        className="relative mx-auto min-h-[430px] w-full max-w-[1900px] flex-1 overflow-hidden border border-white/10 bg-[#070910] shadow-[0_20px_80px_rgba(0,0,0,.5)] sm:min-h-[500px] lg:min-h-[560px]"
+        className="battle-stage relative mx-auto min-h-[430px] w-full max-w-[1900px] flex-1 overflow-hidden border border-white/10 bg-[#070910] shadow-[0_20px_80px_rgba(0,0,0,.5)] sm:min-h-[500px] lg:min-h-[560px]"
       >
         {/* Zona izquierda: siempre oscura para que destaque el personaje equipado. */}
         <div
           aria-hidden="true"
-          className="absolute inset-y-0 left-0 w-1/2"
+          className="battle-player-backdrop absolute inset-y-0 left-0 w-1/2"
           style={{ backgroundColor: "#080B14" }}
         />
         {/* Zona derecha: el ambiente cambia con el guardián seleccionado. */}
         <div
           key={selectedBoss.id + "-arena"}
           aria-hidden="true"
-          className="absolute inset-y-0 right-0 w-1/2 overflow-hidden transition-colors duration-500"
+          className="battle-boss-backdrop absolute inset-y-0 right-0 w-1/2 overflow-hidden transition-colors duration-500"
           style={{ backgroundColor: arenaTheme.background }}
         />
 
         {/* Personaje equipado del usuario: mira hacia la derecha, al enemigo. */}
-        <div className="absolute inset-y-0 left-0 z-10 flex w-[49%] items-end justify-center pb-2 sm:pb-4">
-          <div className="relative flex h-[88%] w-full max-w-[590px] items-center justify-center">
+        <div className="battle-player absolute inset-y-0 left-0 z-10 flex w-[49%] items-end justify-center pb-2 sm:pb-4">
+          <div className="battle-player-frame relative flex h-[88%] w-full max-w-[590px] items-center justify-center">
             <div aria-hidden="true" className="absolute bottom-[2%] h-7 w-[62%] rounded-[50%] bg-black/75 blur-xl" />
             <EquippedPlayerSprite onReady={markEquippedAvatarReady} />
           </div>
         </div>
 
         {/* Guardián seleccionado: sprite de combate mirando a la izquierda. */}
-        <div className="absolute inset-y-0 right-0 z-10 flex w-[53%] items-end justify-center pb-2 sm:pb-4">
-          <div key={selectedBoss.id} className="relative h-[82%] w-full max-w-[600px] animate-[fighterArrive_.55s_cubic-bezier(.16,1,.3,1)_both]">
+        <div className="battle-boss absolute inset-y-0 right-0 z-10 flex w-[53%] items-end justify-center pb-2 sm:pb-4">
+          <div key={selectedBoss.id} className="battle-boss-frame relative h-[82%] w-full max-w-[600px] animate-[fighterArrive_.55s_cubic-bezier(.16,1,.3,1)_both]">
             <Image
               src={selectedBoss.fightImage}
               alt={selectedBoss.name}
@@ -776,11 +776,14 @@ export default function BattleArena() {
                 const image = event.currentTarget;
                 void image.decode().then(() => markRenderedBattleImageReady(selectedBoss.fightImage));
               }}
-              className="object-contain drop-shadow-[0_18px_28px_rgba(0,0,0,.55)]"
+              className="battle-boss-image object-contain drop-shadow-[0_18px_28px_rgba(0,0,0,.55)]"
             />
           </div>
-          <div aria-hidden="true" className="pointer-events-none absolute bottom-[3%] h-7 w-[70%] rounded-[50%] bg-black/60 blur-xl" />
+          <div aria-hidden="true" className="battle-boss-shadow pointer-events-none absolute bottom-[3%] h-7 w-[70%] rounded-[50%] bg-black/60 blur-xl" />
         </div>
+
+        {/* Separador diagonal del enfrentamiento: visible solo en mobile. */}
+        <div aria-hidden="true" className="battle-clash-divider pointer-events-none absolute left-[-8%] top-[45%] z-20 h-[3px] w-[116%] -rotate-[12deg] sm:hidden" />
 
         {/* Botón visual únicamente: la acción de iniciar se conectará después. */}
         <div className="absolute left-1/2 top-1/2 z-30 -translate-x-1/2 -translate-y-1/2">
@@ -818,7 +821,7 @@ export default function BattleArena() {
               return (
                 <div
                   key={boss.id}
-                  className="relative mb-1 h-[158px] w-[108px] shrink-0 snap-center sm:h-[216px] sm:w-[148px] lg:h-[230px] lg:w-[158px]"
+                  className={"boss-roster-item relative mb-1 h-[158px] w-[108px] shrink-0 snap-center sm:h-[216px] sm:w-[148px] lg:h-[230px] lg:w-[158px] " + (isActive ? "is-selected" : "")}
                 >
                   <button
                     ref={isActive ? selectedThumbRef : null}
@@ -893,6 +896,96 @@ export default function BattleArena() {
         }
         .boss-roster-scroll { scrollbar-width: none; scroll-snap-type: x mandatory; }
         .boss-roster-scroll::-webkit-scrollbar { display: none; }
+
+        /* Mobile cinematic composition: desktop and tablet keep the original layout. */
+        @media (max-width: 639px) {
+          .battle-stage {
+            background:
+              radial-gradient(ellipse at 82% 16%, rgba(38, 157, 221, .22), transparent 42%),
+              radial-gradient(ellipse at 18% 82%, rgba(225, 32, 62, .2), transparent 46%),
+              #070910;
+          }
+          .battle-stage .battle-boss-backdrop {
+            inset: 0;
+            width: 100%;
+            clip-path: polygon(0 0, 100% 0, 100% 34%, 0 55%);
+            background-image:
+              linear-gradient(140deg, rgba(5, 20, 45, .55), rgba(7, 16, 35, .08)),
+              radial-gradient(ellipse at 78% 18%, rgba(38, 164, 229, .28), transparent 58%);
+          }
+          .battle-stage .battle-player-backdrop {
+            inset: 0;
+            width: 100%;
+            clip-path: polygon(0 55%, 100% 34%, 100% 100%, 0 100%);
+            background-image:
+              radial-gradient(ellipse at 24% 78%, rgba(238, 38, 66, .32), transparent 56%),
+              linear-gradient(18deg, rgba(89, 8, 25, .62), rgba(8, 9, 16, .06) 72%);
+          }
+          .battle-stage .battle-player {
+            inset: auto auto -1% -6%;
+            width: 70%;
+            height: 80%;
+            padding-bottom: 0;
+            align-items: flex-end;
+            justify-content: flex-start;
+          }
+          .battle-stage .battle-player-frame {
+            width: 100%;
+            height: 96%;
+            max-width: none;
+            align-items: flex-end;
+            justify-content: center;
+          }
+          .battle-stage .battle-player-sprite {
+            transform: scale(1.2);
+            transform-origin: bottom left;
+          }
+          .battle-stage .battle-boss {
+            inset: -3% -7% auto auto;
+            width: 76%;
+            height: 84%;
+            padding: 0;
+            align-items: flex-start;
+            justify-content: flex-end;
+          }
+          .battle-stage .battle-boss-frame {
+            width: 100%;
+            height: 100%;
+            max-width: none;
+          }
+          .battle-stage .battle-boss-image {
+            object-position: 78% 15%;
+            transform: scale(1.22);
+            transform-origin: 80% 18%;
+            filter: saturate(1.18) contrast(1.08);
+          }
+          .battle-stage .battle-boss-shadow {
+            display: none;
+          }
+          .battle-stage .battle-clash-divider {
+            top: 45%;
+            left: -8%;
+            width: 116%;
+            height: 3px;
+            background: linear-gradient(90deg, #ff3458 0%, #fff 49%, #53d9ff 100%);
+            box-shadow: 0 0 7px rgba(255, 255, 255, .88), 0 0 19px rgba(37, 181, 255, .7);
+            transform: rotate(-12deg);
+          }
+          .battle-stage .boss-roster-scroll {
+            justify-content: center;
+            overflow: hidden;
+            padding-left: 0;
+            padding-right: 0;
+          }
+          .battle-stage .boss-roster-item:not(.is-selected) {
+            display: none;
+          }
+          .battle-stage .boss-roster-item.is-selected {
+            width: min(36vw, 128px);
+            height: 150px;
+          }
+        }
+
         @keyframes fighterArrive {
           0% { opacity: 0; transform: translate3d(26px, 0, 0) scale(.96); }
           100% { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }

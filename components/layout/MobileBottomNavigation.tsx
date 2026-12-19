@@ -31,8 +31,17 @@ export default function MobileBottomNavigation() {
   const router = useRouter();
 
   useEffect(() => {
+    const isMiraYAprende =
+      pathname === "/aprender/mira-y-aprende" ||
+      pathname.startsWith("/aprender/mira-y-aprende/");
+
+    document.body.classList.toggle("ps-mobile-bottom-nav-enabled", isMiraYAprende);
     document.body.classList.toggle("ps-mobile-bottom-nav-overlay", pathname === "/chispas" || pathname.startsWith("/chispas/"));
-    return () => document.body.classList.remove("ps-mobile-bottom-nav-overlay");
+
+    return () => {
+      document.body.classList.remove("ps-mobile-bottom-nav-enabled");
+      document.body.classList.remove("ps-mobile-bottom-nav-overlay");
+    };
   }, [pathname]);
 
   // Esta navegación social pertenece exclusivamente a "Mira y aprende".

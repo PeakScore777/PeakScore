@@ -221,8 +221,14 @@
 }
 
 @media (max-width: 760px) {
-  body {
+  body.ps-mobile-bottom-nav-enabled {
     padding-bottom: calc(58px + env(safe-area-inset-bottom, 0px));
+  }
+
+  body.ps-battle-arena-active {
+    padding-bottom: 0 !important;
+    overflow: hidden !important;
+    background: #070b13 !important;
   }
 
   body.ps-mobile-bottom-nav-overlay,

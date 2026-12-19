@@ -135,6 +135,13 @@ for (let i = 0; i < GENERATED_COUNT; i++) {
   index.p.push(character.price);
 }
 
+// Rotación vigente (scripts/avatar/build-market-rotation.mjs): retirados con p = -2.
+const rotationPath = path.join(ROOT, "lib/avatar/market-rotation.json");
+const rotation = fs.existsSync(rotationPath) ? JSON.parse(fs.readFileSync(rotationPath, "utf8")) : null;
+if (rotation) {
+  const bytes = Buffer.from(rotation.retired, "base64");
+  for (let i = 0; i < index.p.length; i++) if (index.p[i] >= 0 && (bytes[i >> 3] & (1 << (i & 7)))) index.p[i] = -2;
+}
 fs.writeFileSync(path.join(ROOT, "public/avatar-assets/lpc/market-index.json"), JSON.stringify(index));
 fs.writeFileSync(path.join(ROOT, "public/avatar-assets/lpc/shop.json"), JSON.stringify({
   v: 2,
@@ -146,6 +153,8 @@ fs.writeFileSync(path.join(ROOT, "public/avatar-assets/lpc/shop.json"), JSON.str
   generatedCount: GENERATED_COUNT,
   // Piezas que se ven igual a otra: no se listan solas en el Mercado (scripts/avatar/duplicates.json).
   hidden: Object.keys(JSON.parse(fs.readFileSync(path.join(ROOT, "scripts/avatar/duplicates.json"), "utf8")).pieces).filter((id) => piecePrices[id] !== undefined),
+  // Exclusivas de los Pases de Batalla (no se venden con PeakCoins).
+  ...(rotation ? { reserved: rotation.reserved } : {}),
 }));
 fs.writeFileSync(path.join(ROOT, "lib/avatar/market-data.json"), `${JSON.stringify(data)}\n`);
 fs.rmSync(path.join(ROOT, "lib/avatar/free-items.json"), { force: true });

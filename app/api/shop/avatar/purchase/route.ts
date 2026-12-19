@@ -8,6 +8,8 @@ import { allColorsPrice, colorOptions, generatedCharacter, generatedIndexOf, pie
 import shopJson from "@/public/avatar-assets/lpc/shop.json";
 import catalogJson from "@/public/avatar-assets/lpc/catalog.json";
 import marketData from "@/lib/avatar/market-data.json";
+import rotation from "@/lib/avatar/market-rotation.json";
+import { decodeBitset, touchesReserved } from "@/lib/avatar/battle-pass-pool.mjs";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -20,6 +22,9 @@ const prices = marketData.piecePrices as Record<string, number>;
 // mejor que un personaje no aparezca a que se caiga toda la ruta de compra.
 const shop = shopJson as unknown as AvatarShop;
 const featured = [...(shop.characters ?? []), ...(shop.lineages ?? [])];
+// Rotación: personajes retirados (guardados para eventos) y piezas exclusivas de los Pases.
+const isRetired = decodeBitset(rotation.retired, rotation.generatedCount);
+const reservedItems = new Set<string>(rotation.reserved);
 
 type OfferRow = { id: string; kind: "character" | "piece"; name: string; price_coins: number; rarity: string; items: string[]; sort_order: number; item_prices?: number[] };
 
@@ -88,6 +93,10 @@ export async function POST(request: Request) {
   }
 
   const derived = derivedOffer(offerId);
+  // Antes de registrar nada: lo retirado y lo exclusivo de los Pases no se vende.
+  const genIndex = generatedIndexOf(offerId);
+  if (genIndex !== null && isRetired(genIndex)) return fail("Este personaje está guardado para un evento o un pase futuro.", 410);
+  if (derived && touchesReserved(derived.items, reservedItems)) return fail("Este accesorio es exclusivo del Pase de Batalla: no se vende con PeakCoins.", 403);
   // Toda oferta se registra (o actualiza) con el precio que calcula el código antes de cobrar.
   {
     if (!derived) return fail("Ese artículo no existe en el Mercado.", 404);
@@ -113,6 +122,8 @@ export async function POST(request: Request) {
     if (error.code === "P0001") return fail("No te alcanzan los PeakCoins para esta compra.", 409);
     if (error.code === "P0002") return fail("Este artículo ya no está a la venta.", 404);
     if (error.code === "P0005") return fail("Ya tienes todas sus piezas: no hay nada que comprar.", 409);
+    if (error.code === "P0006") return fail("Este accesorio es exclusivo del Pase de Batalla: no se vende con PeakCoins.", 403);
+    if (error.code === "P0007") return fail("Este personaje está guardado para un evento o un pase futuro.", 410);
     if (error.code === "42501") return fail("Este artículo se desbloquea con logros, no con PeakCoins.", 403);
     console.error("[AvatarShop] Purchase failed.", {
       code: error.code,

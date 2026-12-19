@@ -3,6 +3,9 @@ import { createClient } from "@/lib/supabase/server";
 import { isSameOriginMutation, readBodyWithinLimit } from "@/lib/security/request-guards";
 import { isNotMigrated } from "@/lib/avatar/avatar-ownership";
 import battlePass from "@/lib/avatar/battle-pass.json";
+import passPool from "@/lib/avatar/battle-pass-pool.json";
+
+const NAMES = new Map((passPool.pool as { offerId: string; name: string }[]).map((o) => [o.offerId, o.name]));
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -39,6 +42,7 @@ export async function POST(request: Request) {
     if (error.code === "P0001") return fail("Te faltan estrellas para este nivel.", 409);
     if (error.code === "P0003") return fail("La temporada no está activa.", 409);
     if (error.code === "P0002") return fail("Esa recompensa no existe.", 404);
+    if (error.code === "P0004") return fail("Reclama primero el nivel anterior.", 409);
     console.error("[BattlePass] Claim failed.", { code: error.code });
     return fail("No se pudo reclamar. Intenta de nuevo.", 503);
   }
@@ -47,6 +51,8 @@ export async function POST(request: Request) {
     claimed: Boolean(row?.success) || Boolean(row?.already_owned),
     coinsGranted: Number(row?.coins_granted ?? 0),
     offerId: row?.offer_id ?? null,
+    // Si te tocó una alternativa (ya tenías el premio), su nombre.
+    offerName: row?.offer_id ? NAMES.get(row.offer_id) ?? null : null,
     alreadyOwned: Boolean(row?.already_owned),
     coins: Number(row?.new_balance ?? 0),
   }, { headers: NO_STORE });

@@ -78,12 +78,14 @@ test("companion bonuses are gone from simulation rewards", () => {
 test("the market has 50.000 generated characters that rebuild identically", () => {
   assert.equal(GENERATED_COUNT, 150000);
   assert.equal(marketIndex.count, GENERATED_COUNT);
-  assert.equal(marketIndex.p.filter((p) => p < 0).length, 0);
+  // Ninguno vacío; los retirados por la rotación (scripts/avatar/build-market-rotation.mjs) quedan con -2.
+  assert.equal(marketIndex.p.filter((p) => p === -1).length, 0);
+  assert.equal(marketIndex.p.filter((p) => p === -2).length, 50000);
   for (let step = 0; step < 400; step++) {
     const i = (step * 7919) % GENERATED_COUNT;
     const character = generatedCharacter(catalog, marketData, i);
     assert.ok(character, `personaje ${i}`);
-    assert.equal(character.price, marketIndex.p[i], `precio ${i}`);
+    if (marketIndex.p[i] !== -2) assert.equal(character.price, marketIndex.p[i], `precio ${i}`);
     assert.equal(character.name, marketIndex.n[i], `nombre ${i}`);
     assert.equal(generatedIndexOf(character.id), i);
     assert.match(character.id, /^char:[a-z0-9_-]{1,80}$/);

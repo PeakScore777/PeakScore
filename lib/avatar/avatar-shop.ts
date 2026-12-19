@@ -44,6 +44,8 @@ export type AvatarShop = {
   generatedCount: number;
   /** Piezas repetidas visualmente: no se listan solas. */
   hidden?: string[];
+  /** Exclusivas de los Pases de Batalla: no se venden con PeakCoins (quien ya las tiene las conserva). */
+  reserved?: string[];
 };
 
 export const RARITY_LABELS = market.RARITY_LABELS as Record<ShopRarity, string>;

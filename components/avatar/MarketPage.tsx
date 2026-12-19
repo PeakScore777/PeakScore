@@ -704,7 +704,8 @@ export default function MarketPage() {
   if (category !== "personajes" && category !== "linajes") {
     const groups = activeGroup ? [activeGroup] : catalogCategory?.groups ?? [];
     const rounds: string[][] = [];
-    const hidden = new Set(shop.hidden ?? []);
+    // Las piezas exclusivas de los Pases no se listan en el Mercado.
+    const hidden = new Set([...(shop.hidden ?? []), ...(shop.reserved ?? [])]);
     for (const id of new Set(groups.flatMap((g) => g.items))) {
       if (hidden.has(id)) continue;
       const unit = shop.piecePrices[id];
@@ -1070,7 +1071,8 @@ function PieceDetail({ catalog, shop, baseAvatar, ownedItems, coins, infiniteCoi
   const [trying, setTrying] = useState(true);
   const { config: worn, sampleBase } = wearPiece(catalog, baseAvatar, itemId, option?.key ?? null);
   const group = catalog.categories.flatMap((c) => c.groups.map((g) => ({ ...g, category: c }))).find((g) => g.items.includes(itemId));
-  const hiddenIds = new Set(shop.hidden ?? []);
+  const hiddenIds = new Set([...(shop.hidden ?? []), ...(shop.reserved ?? [])]);
+  const passOnly = (shop.reserved ?? []).includes(itemId);
   const recommended = (group?.items ?? []).filter((id) => id !== itemId && shop.piecePrices[id] !== undefined && !hiddenIds.has(id)).slice(0, 18);
   const others = Object.keys(shop.piecePrices).filter((id) => catalog.items[id].g !== item.g && !catalog.items[id].nd && !hiddenIds.has(id));
   const seed = [...itemId].reduce((n, ch) => n + ch.charCodeAt(0), 0) + (colorKey?.length ?? 0);
@@ -1096,7 +1098,10 @@ function PieceDetail({ catalog, shop, baseAvatar, ownedItems, coins, infiniteCoi
             <dt>Precio</dt>
             <dd className={`${styles.display} text-2xl text-[var(--cyan)]`}>{ownsThis ? <span className={styles.ownedText}>Ya es tuya</span> : <CoinAmount value={option ? unit : fullPrice} />}</dd>
             <dd className="col-span-full flex flex-col gap-3 sm:col-start-2">
-              {!ownsThis && (
+              {!ownsThis && passOnly && (
+                <p className={styles.ownedText}>Exclusiva del Pase de Batalla: se gana en el pase, no se vende con PeakCoins.</p>
+              )}
+              {!ownsThis && !passOnly && (
                 <BuyButton key={thisOffer} label={option ? `Comprar en ${option.label.toLocaleLowerCase("es")}` : "Comprar"} price={option ? unit : fullPrice} coins={coins} infiniteCoins={infiniteCoins} canBuy={canBuy} signedIn={signedIn} busy={buying === thisOffer} onBuy={() => void onBuy(thisOffer, name)} onInsufficient={() => onInsufficient(option ? unit : fullPrice)} />
               )}
               {ownsThis && (
@@ -1107,7 +1112,7 @@ function PieceDetail({ catalog, shop, baseAvatar, ownedItems, coins, infiniteCoi
             </dd>
             <dt>Tipo</dt><dd>{group?.category.label ?? "—"}</dd>
             <dt>Ubicación</dt><dd>{group ? `${group.category.label} | ${group.label}` : "—"}</dd>
-            {option && !ownsAll && options.length > 1 && (
+            {option && !ownsAll && !passOnly && options.length > 1 && (
               <>
                 <dt>Todos los colores</dt>
                 <dd>
@@ -1161,6 +1166,9 @@ function CharacterDetail({ catalog, shop, index, baseAvatar, ownedItems, ownedOf
   const [trying, setTrying] = useState(true);
   const owned = ownedOffers.has(character.id);
   const deal = bundleDiscount(character, shop, ownedItems);
+  // Retirado del Mercado (p = -2 en el índice): se puede ver, no comprar.
+  const genIndex = generatedIndexOf(character.id);
+  const archived = genIndex !== null && index.p[genIndex] === -2;
   const rebajado = !owned && deal.price < deal.listPrice && !deal.ownedAll;
   const start = (generatedIndexOf(character.id) ?? 0) + 1;
   const similar: ShopCharacter[] = [];
@@ -1201,7 +1209,8 @@ function CharacterDetail({ catalog, shop, index, baseAvatar, ownedItems, ownedOf
               </dd>
             )}
             <dd className="col-span-full flex flex-col gap-3 sm:col-start-2">
-              {!owned && !deal.ownedAll && <BuyButton label="Comprar" price={deal.price} coins={coins} infiniteCoins={infiniteCoins} canBuy={canBuy} signedIn={signedIn} busy={buying === character.id} onBuy={() => void onBuy(character.id, character.name)} onInsufficient={() => onInsufficient(deal.price)} />}
+              {!owned && archived && <p className={styles.ownedText}>Guardado para un evento o un pase futuro: por ahora no está a la venta.</p>}
+              {!owned && !deal.ownedAll && !archived && <BuyButton label="Comprar" price={deal.price} coins={coins} infiniteCoins={infiniteCoins} canBuy={canBuy} signedIn={signedIn} busy={buying === character.id} onBuy={() => void onBuy(character.id, character.name)} onInsufficient={() => onInsufficient(deal.price)} />}
               {owned && (
                 <button type="button" className={styles.secondaryButton} onClick={() => onUse(character.preview)}>
                   <Shirt size={17} aria-hidden="true" /> Ponérmelo en el avatar

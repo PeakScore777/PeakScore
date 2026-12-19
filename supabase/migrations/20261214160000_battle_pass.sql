@@ -234,7 +234,8 @@ begin
   else
     insert into public.user_avatar_unlocks (user_id, offer_id, price_paid, source)
     values (v_user, v_reward.offer_id, 0, 'achievement')
-    on conflict (user_id, offer_id) do nothing;
+    -- Por nombre de restricción: "offer_id" también es columna de salida de la función (si no, error 42702).
+    on conflict on constraint user_avatar_unlocks_pkey do nothing;
     v_owned := not found;
   end if;
 

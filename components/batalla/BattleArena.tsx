@@ -782,9 +782,6 @@ export default function BattleArena() {
           <div aria-hidden="true" className="battle-boss-shadow pointer-events-none absolute bottom-[3%] h-7 w-[70%] rounded-[50%] bg-black/60 blur-xl" />
         </div>
 
-        {/* Separador diagonal del enfrentamiento: visible solo en mobile. */}
-        <div aria-hidden="true" className="battle-clash-divider pointer-events-none absolute left-[-8%] top-[45%] z-20 h-[3px] w-[116%] -rotate-[12deg] sm:hidden" />
-
         {/* Botón visual únicamente: la acción de iniciar se conectará después. */}
         <div className="absolute left-1/2 top-1/2 z-30 -translate-x-1/2 -translate-y-1/2">
           <button
@@ -921,7 +918,7 @@ export default function BattleArena() {
           }
           /* The user's equipped avatar occupies the upper half, standing toward the divider. */
           .battle-stage .battle-player {
-            inset: -1% auto auto -6%;
+            inset: -10% auto auto -6%;
             width: 72%;
             height: 59%;
             padding: 0;
@@ -941,9 +938,9 @@ export default function BattleArena() {
           }
           /* The enemy now owns the lower half and keeps its selected fight artwork. */
           .battle-stage .battle-boss {
-            inset: auto -7% -2% auto;
-            width: 82%;
-            height: 70%;
+            inset: auto -1% 0 auto;
+            width: 66%;
+            height: 58%;
             padding: 0;
             align-items: flex-end;
             justify-content: flex-end;
@@ -954,36 +951,13 @@ export default function BattleArena() {
             max-width: none;
           }
           .battle-stage .battle-boss-image {
-            object-position: 78% 85%;
-            transform: scale(1.22);
+            object-position: 78% 88%;
+            transform: scale(.98);
             transform-origin: 80% 95%;
             filter: saturate(1.18) contrast(1.08);
           }
           .battle-stage .battle-boss-shadow {
             display: none;
-          }
-          .battle-stage .battle-clash-divider {
-            top: 45%;
-            left: -8%;
-            width: 116%;
-            height: 3px;
-            background: linear-gradient(90deg, #ff3458 0%, #fff 49%, #53d9ff 100%);
-            box-shadow: 0 0 7px rgba(255, 255, 255, .88), 0 0 19px rgba(37, 181, 255, .7);
-            transform: rotate(-12deg);
-          }
-          /* Roster is a sibling of the battle stage, so scope it to the page instead. */
-          .battle-arena-page .boss-roster-scroll {
-            justify-content: center;
-            overflow: hidden;
-            padding-left: 0;
-            padding-right: 0;
-          }
-          .battle-arena-page .boss-roster-item:not(.is-selected) {
-            display: none;
-          }
-          .battle-arena-page .boss-roster-item.is-selected {
-            width: min(36vw, 128px);
-            height: 150px;
           }
         }
 

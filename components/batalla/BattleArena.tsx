@@ -788,7 +788,7 @@ export default function BattleArena() {
             type="button"
             disabled
             aria-label="Empezar combate (todavía no disponible)"
-            className="ps-uiverse-start min-w-[132px] sm:min-w-[190px]"
+            className="ps-uiverse-start battle-start-button min-w-[132px] sm:min-w-[190px]"
           >
             EMPEZAR
           </button>
@@ -893,6 +893,20 @@ export default function BattleArena() {
         }
         .boss-roster-scroll { scrollbar-width: none; scroll-snap-type: x mandatory; }
         .boss-roster-scroll::-webkit-scrollbar { display: none; }
+
+        @media (max-width: 639px) {
+          .battle-start-button {
+            display: block;
+            min-width: 0;
+            width: 116px;
+            margin: 0 auto;
+            padding: 10px 14px;
+            font-size: 13px;
+            line-height: 1.15;
+            border-radius: 999px;
+            box-shadow: 1px 3px 0 0 #0e285d;
+          }
+        }
 
         /* Mobile only: player above on pure black, selected boss below on its own theme color. */
         @media (max-width: 639px) {

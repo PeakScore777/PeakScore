@@ -6,6 +6,7 @@ import { useEffect, useRef, useState } from "react";
 import { Check, ChevronLeft, ChevronRight, Lock, Sparkles, Star } from "lucide-react";
 import AvatarCanvas from "@/components/avatar/AvatarCanvas";
 import styles from "@/components/battle-pass/battle-pass.module.css";
+import BattlePassMobile from "@/components/battle-pass/BattlePassMobile";
 import { sanitizeAvatarConfig, type AvatarConfig, type EquippedPiece, type LpcCatalog } from "@/lib/avatar/lpc-catalog";
 import { loadCatalog } from "@/lib/avatar/lpc-renderer";
 import { RARITY_LABELS, formatCoins, loadShop, type ShopRarity } from "@/lib/avatar/avatar-shop";
@@ -32,6 +33,8 @@ type Status = {
   claims: { level: number; track: Track }[];
   week?: number;
   missions?: Partial<Record<Mission["id"], number>>;
+  /** Premio que de verdad te toca en cada casilla ("nivel:camino") si ya tenías el original. */
+  swaps?: Record<string, Reward>;
 };
 
 const LEVELS = battlePass.levels as Level[];
@@ -180,30 +183,32 @@ export default function BattlePassPage() {
   const claimed = (lv: number, track: Track) => status.claims.some((c) => c.level === lv && c.track === track);
   const reached = (l: Level) => status.stars >= l.stars;
   const level = LEVELS[selected.level - 1];
-  const reward = level[selected.track];
+  const reward = status.swaps?.[`${selected.level}:${selected.track}`] ?? level[selected.track];
   const left = timeLeft(now, SEASON.endsAt);
   const weekEnds = new Date(new Date(SEASON.startsAt).getTime() + ((status.week ?? 0) + 1) * 7 * 86_400_000).toISOString();
   const weekLeft = timeLeft(now, weekEnds);
   const pages = Math.ceil(LEVELS.length / PER_PAGE);
   const shown = LEVELS.slice(page * PER_PAGE, page * PER_PAGE + PER_PAGE);
 
-  const claim = async () => {
+  const claim = async (target: { level: number; track: Track } = selected) => {
     setBusy(true);
+    const wanted = status.swaps?.[`${target.level}:${target.track}`] ?? LEVELS[target.level - 1][target.track];
     try {
       const res = await fetch("/api/battle-pass/claim", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ level: selected.level, track: selected.track }),
+        body: JSON.stringify({ level: target.level, track: target.track }),
       });
-      const body = (await res.json().catch(() => ({}))) as { error?: string; alreadyOwned?: boolean; coinsGranted?: number };
+      const body = (await res.json().catch(() => ({}))) as { error?: string; alreadyOwned?: boolean; coinsGranted?: number; offerName?: string | null };
       if (!res.ok) {
         setMessage({ tone: "error", text: body.error ?? "No se pudo reclamar." });
         return;
       }
-      setStatus((s) => ({ ...s, claims: [...s.claims, { level: selected.level, track: selected.track }] }));
+      setStatus((s) => ({ ...s, claims: [...s.claims, { level: target.level, track: target.track }] }));
+      const name = body.offerName ?? wanted.name;
       setMessage({
         tone: "ok",
-        text: body.coinsGranted ? `Recibiste ${formatCoins(body.coinsGranted)} PeakCoins.` : body.alreadyOwned ? `${reward.name} ya era tuyo: queda como obtenido.` : `${reward.name} ya es tuyo. Búscalo en tu Avatar.`,
+        text: body.coinsGranted ? `Recibiste ${formatCoins(body.coinsGranted)} PeakCoins.` : body.alreadyOwned ? `${name} ya era tuyo: queda como obtenido.` : `${name} ya es tuyo. Búscalo en tu Avatar.`,
       });
     } catch {
       setMessage({ tone: "error", text: "Sin conexión. Intenta de nuevo." });
@@ -228,6 +233,25 @@ export default function BattlePassPage() {
 
   return (
     <main className={styles.page}>
+      <BattlePassMobile
+        catalog={catalog}
+        base={base}
+        levels={LEVELS}
+        missions={MISSIONS}
+        missionProgress={status.missions ?? {}}
+        scenes={SCENES}
+        stars={status.stars}
+        premium={status.premium}
+        signedIn={status.signedIn}
+        ready={status.ready}
+        claimed={claimed}
+        swaps={status.swaps}
+        daysLeft={left.days}
+        hoursLeft={left.hours}
+        busy={busy}
+        onClaim={(lv, track) => void claim({ level: lv, track })}
+      />
+      <div className={styles.desktop}>
       <section className={styles.hero} aria-label="Pase Estelar">
         {SCENES.map((src, i) => (loaded.has(i) ? (
           <Image key={src} src={src} alt="" fill priority={i === 0} sizes="100vw" className={styles.heroBg} style={{ opacity: i === page ? 1 : 0 }} />
@@ -379,7 +403,9 @@ export default function BattlePassPage() {
         </section>
       )}
 
-      <div aria-live="polite" className="fixed bottom-6 left-1/2 z-[90] -translate-x-1/2">
+      </div>
+
+      <div aria-live="polite" className="fixed bottom-24 left-1/2 z-[90] -translate-x-1/2 md:bottom-6">
         {message && <p className={styles.toast} data-tone={message.tone}>{message.text}</p>}
       </div>
     </main>

@@ -693,6 +693,41 @@ const INFRA: Record<"caronte" | "mefisto" | "alma" | "valkiria" | "aldric" | "ki
   },
 };
 
+/**
+ * Oficio de cada quien: lo que hace cuando no está caminando ni peleando
+ * (la animación y lo que dice mientras trabaja). Así nadie se queda como
+ * estatua: el herrero martilla, el minero pica, la bruja conjura…
+ */
+export type Oficio = { anim: "spellcast" | "thrust" | "slash" | "emote"; frases: string[] };
+export const OFICIOS: Partial<Record<NpcId, Oficio>> = {
+  sabio: { anim: "spellcast", frases: ["Mmm… la célula, otra vez la célula.", "Este pergamino explica la mitosis."] },
+  cacique: { anim: "emote", frases: ["¡La aldea resiste!", "Que nadie olvide lo aprendido."] },
+  yuma: { anim: "emote", frases: ["Viento del este… buen día para cazar."] },
+  iraca: { anim: "spellcast", frases: ["Hojas de coca, agua y saber.", "Esta raíz cura… si sabes cuál es."] },
+  tomas: { anim: "thrust", frases: ["Otra piedra con jeroglíficos.", "¡Encontré algo!"] },
+  efrain: { anim: "thrust", frases: ["¡Pica, pica!", "Cuarzo… no, pirita."] },
+  guardiana: { anim: "emote", frases: ["Todo en calma por ahora.", "La niebla se mueve."] },
+  luz: { anim: "spellcast", frases: ["La luz viaja a 300 000 km/s.", "Ajusto el lente de la torre."] },
+  bruja: { anim: "spellcast", frases: ["¡Burbujas de inglés!", "Un poco de gramática al caldero…"] },
+  ramiro: { anim: "slash", frases: ["¡Amarren esos cabos!", "Marea alta en una hora."] },
+  posadera: { anim: "emote", frases: ["¡Sopa caliente!", "¿Alguien vio mi cucharón?"] },
+  tadeo: { anim: "slash", frases: ["Un corte limpio, como una buena respuesta."] },
+  kale: { anim: "slash", frases: ["¡Fuera, pájaros!", "Este espantapájaros soy yo."] },
+  gaspar: { anim: "slash", frases: ["Practico mi estocada.", "El honor se entrena."] },
+  sepulturero: { anim: "thrust", frases: ["Una tumba más…", "Silencio, que duermen."] },
+  sargento: { anim: "thrust", frases: ["¡Un, dos! ¡Un, dos!", "Patrulla sin novedad."] },
+  nayra: { anim: "thrust", frases: ["La lanza no se oxida si se usa."] },
+  brakko: { anim: "slash", frases: ["¡Más fuerte, Brakko!", "Hacha afilada, mente afilada."] },
+  caronte: { anim: "thrust", frases: ["Una moneda por viaje.", "El río no espera."] },
+  mefisto: { anim: "spellcast", frases: ["Todo tiene precio…", "¿Un trato, aprendiz?"] },
+  alma: { anim: "emote", frases: ["¿Cómo era…? Lo tenía en la punta…"] },
+  valkiria: { anim: "thrust", frases: ["¡Uno más para la cuenta!"] },
+  aldric: { anim: "slash", frases: ["La maza no perdona.", "Guardia firme."] },
+  kira: { anim: "thrust", frases: ["Rastreo huellas de diablillo."] },
+  thorgar: { anim: "slash", frases: ["¡THORGAR ENTRENA!", "¡Ja!"] },
+  vulkan: { anim: "slash", frases: ["¡Clang! ¡Clang!", "El hierro se forja caliente."] },
+};
+
 /** Quienes no pelean: niños, ancianos y almas. Todos los demás defienden su zona. */
 const PACIFICOS = new Set<string>(["nino", "sabio", "alma", "mefisto", "caronte", "posadera", "luz", "sepulturero", "vulkan"]);
 export function peleaNpc(id: string) {

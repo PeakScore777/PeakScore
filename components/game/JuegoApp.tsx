@@ -27,7 +27,7 @@ import { bakeGround, bakeMinimap, buildArt } from "@/lib/game/world/art";
 import { World, type Actor, type Interactable } from "@/lib/game/world/engine";
 import { interior, type InteriorId } from "@/lib/game/world/interiors";
 import { TILE, buildWorld, type Poi, type WorldMap, type Zone } from "@/lib/game/world/map";
-import { NPCS, SHOP, SIDE_QUESTS, peleaNpc, type NpcId } from "@/lib/game/world/npcs";
+import { NPCS, SHOP, SIDE_QUESTS, peleaNpc, OFICIOS, type NpcId } from "@/lib/game/world/npcs";
 import { materiaDeNpc, retoNpcEsDeMateria } from "@/lib/game/world/npc-saber11-materias.mjs";
 import { INF_START, PORTAL_LEVEL, PORTAL_PRICE, buildInframundo, infernalize, infernoBattle, infernoCave } from "@/lib/game/world/inferno";
 import styles from "@/components/game/juego.module.css";
@@ -57,7 +57,7 @@ const NPCS_RETO_EXPERTO: NpcId[] = [
 ];
 const HERO_ANIMS: GameAnim[] = ["combat_idle", "idle", "walk", "run", "hurt", "jump", "spellcast", "slash", "thrust", "shoot", "halfslash", "emote"];
 const FOE_ANIMS: GameAnim[] = ["combat_idle", "idle", "walk", "run", "hurt", "slash", "thrust", "spellcast", "emote"];
-const NPC_ANIMS: GameAnim[] = ["idle", "walk", "run"];
+const NPC_ANIMS: GameAnim[] = ["idle", "walk", "run", "emote"];
 
 type ZoneIndex = { id: string; nombre: string; temas: Record<string, string>; conceptos: { id: string; tema: string }[]; aplicar: { id: string; conceptos: string[]; competencia?: string; dificultad?: number; npc?: string[] }[] };
 type Save = ReturnType<typeof newSave>;
@@ -369,7 +369,10 @@ export default function JuegoApp() {
     if (!pending) {
       const catalog = catalogRef.current;
       const config = configFor(id);
-      const anims = id === "heroe" ? HERO_ANIMS : id in ENEMIES || (id in NPCS && peleaNpc(id)) ? FOE_ANIMS : NPC_ANIMS;
+      const base = id === "heroe" ? HERO_ANIMS : id in ENEMIES || (id in NPCS && peleaNpc(id)) ? FOE_ANIMS : NPC_ANIMS;
+      // Cada NPC carga además la animación de su oficio (martillar, conjurar, picar…).
+      const oficio = id in NPCS ? OFICIOS[id as NpcId]?.anim : undefined;
+      const anims = oficio && !base.includes(oficio) ? [...base, oficio] : base;
       pending = catalog && config ? prepareActor(catalog, config, anims).catch(() => null) : Promise.resolve(null);
       spritesRef.current.set(id, pending);
     }
@@ -531,7 +534,7 @@ export default function JuegoApp() {
           const def = NPCS[n.id as NpcId];
           if (!def) continue;
           const home = n.home ? map.pois.find((p) => p.id === n.home) : null;
-          world.addNpc(n.id, n.x, n.y, { nombre: def.nombre, color: def.color, wander: n.wander, night: n.night, door: home ? { x: home.x, y: home.y - 4 } : undefined, ambient: def.ambiente, fighter: peleaNpc(n.id) });
+          world.addNpc(n.id, n.x, n.y, { nombre: def.nombre, color: def.color, wander: n.wander, night: n.night, door: home ? { x: home.x, y: home.y - 4 } : undefined, ambient: def.ambiente, fighter: peleaNpc(n.id), oficio: OFICIOS[n.id as NpcId] ?? null });
           if (peleaNpc(n.id)) { const actor = world.actors.get(n.id); if (actor) actor.attackAnim = attackOf(n.id); }
           void spritesFor(n.id).then((s) => world.setSprites(n.id, s));
         }

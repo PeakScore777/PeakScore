@@ -82,6 +82,14 @@ export type Actor = {
   alertUntil?: number;
   alertCooldown?: number;
   fleeTarget?: { x: number; y: number } | null;
+  /** Rapidez actual (px/s): de ella sale el ritmo de los pasos. */
+  speedNow?: number;
+  /** Oficio: lo que hace mientras descansa (martillar, conjurar, picar…). */
+  oficio?: { anim: GameAnim; frases: string[] } | null;
+  nextOficio?: number;
+  /** Fogata a la que va de noche. */
+  fogata?: { x: number; y: number } | null;
+  greetedAt?: number;
   fleeUntil?: number;
   flashMs?: number;
   knockX?: number;
@@ -291,10 +299,21 @@ export class World {
     this.snapCamera();
   }
 
-  addNpc(id: string, x: number, y: number, opts: { nombre: string; color: string; wander: number; night?: Actor["night"]; door?: { x: number; y: number }; ambient: string[]; fighter?: boolean }) {
+  addNpc(id: string, x: number, y: number, opts: { nombre: string; color: string; wander: number; night?: Actor["night"]; door?: { x: number; y: number }; ambient: string[]; fighter?: boolean; oficio?: { anim: GameAnim; frases: string[] } | null }) {
     const a = this.makeActor(id, "npc", x, y);
     a.fighter = Boolean(opts.fighter);
-    Object.assign(a, { nombre: opts.nombre, color: opts.color, home: { x, y }, wander: opts.wander, night: opts.night ?? "quieto", door: opts.door, ambient: opts.ambient, idleUntil: 0, bubbleCooldown: 3000 + Math.random() * 8000, marker: null });
+    // Nadie se queda clavado: como mínimo recorre su rincón.
+    const wander = Math.max(56, opts.wander);
+    let fogata: { x: number; y: number } | null = null;
+    if (opts.night === "fogata") {
+      let best = Infinity;
+      for (const poi of this.map.pois) {
+        if (poi.kind !== "fogata") continue;
+        const d = Math.hypot(poi.x - x, poi.y - y);
+        if (d < best) { best = d; fogata = { x: poi.x + (Math.random() < 0.5 ? -26 : 26), y: poi.y + 10 }; }
+      }
+    }
+    Object.assign(a, { nombre: opts.nombre, color: opts.color, home: { x, y }, wander, night: opts.night ?? "quieto", door: opts.door, ambient: opts.ambient, idleUntil: 0, bubbleCooldown: 3000 + Math.random() * 8000, marker: null, oficio: opts.oficio ?? null, nextOficio: 2000 + Math.random() * 6000, fogata });
     this.actors.set(id, a);
     return a;
   }
@@ -400,6 +419,18 @@ export class World {
       if (!this.blockedAt(x, y)) return { x, y };
     }
     return { x: z.x, y: z.y };
+  }
+
+  /** Punto libre en un radio: los destinos nunca caen en agua, árboles ni rocas. */
+  private freePointNear(cx: number, cy: number, r: number) {
+    for (let i = 0; i < 16; i++) {
+      const ang = Math.random() * Math.PI * 2;
+      const d = Math.sqrt(Math.random()) * r;
+      const x = cx + Math.cos(ang) * d;
+      const y = cy + Math.sin(ang) * d;
+      if (!this.blockedAt(x, y) && !this.blockedAt((x + cx) / 2, (y + cy) / 2)) return { x, y };
+    }
+    return { x: cx, y: cy };
   }
 
   private blockedAt(x: number, y: number) {
@@ -833,7 +864,23 @@ export class World {
       return;
     }
 
-    // De noche, cada quien a lo suyo.
+    if (a.action) return;
+
+    // De noche, cada quien a lo suyo: unos a la fogata, otros a su casa.
+    if (night && a.night === "fogata" && a.fogata) {
+      if (Math.hypot(a.x - a.fogata.x, a.y - a.fogata.y) < 10) {
+        a.moving = false;
+        a.running = false;
+        a.dir = 2;
+        return;
+      }
+      if (!this.walkTo(a, a.fogata, NPC_SPEED, dt) && (a.stuck ?? 0) > 1900) {
+        this.unstick(a, a.fogata);
+        a.fogata = this.freePointNear(a.fogata.x, a.fogata.y, 30);
+        a.stuck = 0;
+      }
+      return;
+    }
     if (night && a.night === "casa" && a.door) {
       if (a.hidden) return;
       if (Math.hypot(a.x - a.door.x, a.y - a.door.y) < 10) {
@@ -875,15 +922,30 @@ export class World {
       a.routeGoal = undefined;
       a.idleUntil = this.time + 700;
       a.dir = dirTo(a, p);
+      // Saluda al llegar (no más de una vez cada 25 s).
+      if (this.time - (a.greetedAt ?? -Infinity) > 25_000 && a.sprites?.layers.emote?.length) {
+        a.greetedAt = this.time;
+        a.action = { anim: "emote", t: this.time };
+      }
+      return;
+    }
+
+    // Su oficio: mientras descansa entre paseos trabaja, y a veces lo comenta.
+    if (a.oficio && !a.target && this.time < (a.idleUntil ?? 0) && this.time >= (a.nextOficio ?? 0) && a.sprites?.layers[a.oficio.anim]?.length) {
+      a.nextOficio = this.time + 3500 + Math.random() * 5000;
+      a.moving = false;
+      a.running = false;
+      a.action = { anim: a.oficio.anim, t: this.time };
+      if (dist < 220 && !a.bubble && Math.random() < 0.45 && a.oficio.frases.length) {
+        a.bubble = { text: a.oficio.frases[Math.floor(Math.random() * a.oficio.frases.length)], until: this.time + 2600 };
+      }
       return;
     }
 
     if (!a.target || this.time < (a.idleUntil ?? 0)) {
       if (this.time >= (a.idleUntil ?? 0)) {
         const home = a.home!;
-        const ang = Math.random() * Math.PI * 2;
-        const r = Math.random() * (a.wander ?? 40);
-        a.target = { x: home.x + Math.cos(ang) * r, y: home.y + Math.sin(ang) * r };
+        a.target = this.freePointNear(home.x, home.y, a.wander ?? 56);
       } else {
         a.moving = false;
         return;
@@ -1018,6 +1080,7 @@ export class World {
     a.moving = actuallyMoved;
     const runThreshold = a.kind === "enemy" ? ENEMY_WANDER * 1.75 : NPC_SPEED * 1.65;
     a.running = actuallyMoved && (runIntent || speed >= runThreshold);
+    a.speedNow = speed;
 
     if (actuallyMoved) {
       a.dir = Math.abs(movedX) > Math.abs(movedY) ? (movedX < 0 ? 1 : 3) : movedY < 0 ? 0 : 2;
@@ -1208,7 +1271,13 @@ export class World {
       a.stepTime = 0;
     }
     a.stepTime += dt;
-    const ms = locomotionMode === "run" ? 70 : locomotionMode === "walk" ? 100 : 420;
+    // Pasos al ritmo del desplazamiento: ni pies que patinan ni figuras que se deslizan.
+    const speed = a.kind === "player" ? (a.running ? RUN_SPEED : PLAYER_SPEED) : a.speedNow ?? NPC_SPEED;
+    const ms = locomotionMode === "run"
+      ? Math.min(105, Math.max(55, (70 * RUN_SPEED) / Math.max(1, speed)))
+      : locomotionMode === "walk"
+        ? Math.min(150, Math.max(75, (100 * PLAYER_SPEED) / Math.max(1, speed)))
+        : 420;
     while (a.stepTime >= ms) {
       a.stepTime -= ms;
       a.step += 1;
@@ -1393,7 +1462,7 @@ export class World {
       if (a.action && a.sprites.layers[a.action.anim]) {
         anim = a.action.anim;
         step = Math.min(ANIM[anim].frames.length - 1, Math.floor((this.time - a.action.t) / ANIM[anim].ms));
-      } else if (a.duel && a.sprites.layers.combat_idle) anim = "combat_idle";
+      } else if (a.duel && !a.moving && a.sprites.layers.combat_idle) anim = "combat_idle";
       const spec = ANIM[anim];
       if (spec.loop) step = step % spec.frames.length;
       const sh = this.art.shadow(26);

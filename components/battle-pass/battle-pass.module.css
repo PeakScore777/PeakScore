@@ -161,3 +161,9 @@
   .tile { transition: none; }
   .veil, .column, .track[data-out="true"] .column { transition: none; animation: none; }
 }
+
+/* En el celular se muestra BattlePassMobile (estilo gamecode). */
+@media (max-width: 760px) {
+  .desktop { display: none; }
+  .page { padding-bottom: 0; }
+}

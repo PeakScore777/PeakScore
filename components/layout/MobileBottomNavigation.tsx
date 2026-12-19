@@ -35,6 +35,16 @@ export default function MobileBottomNavigation() {
     return () => document.body.classList.remove("ps-mobile-bottom-nav-overlay");
   }, [pathname]);
 
+  // Esta navegación social pertenece exclusivamente a "Mira y aprende".
+  // No debe aparecer en Batalla ni en las demás secciones de la plataforma.
+  const isMiraYAprende =
+    pathname === "/aprender/mira-y-aprende" ||
+    pathname.startsWith("/aprender/mira-y-aprende/");
+
+  if (!isMiraYAprende) {
+    return null;
+  }
+
   if (
     pathname.startsWith("/login") ||
     pathname.startsWith("/register") ||

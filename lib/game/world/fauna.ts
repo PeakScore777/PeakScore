@@ -197,6 +197,13 @@ export class Fauna {
       this.setState(a, "idle", now, 2500 + Math.random() * 2000);
       return;
     }
+    // Domésticos: el perro se acerca a saludar al jugador (sin pegarse: se queda a unos pasos).
+    if (a.species === "dog" && dp > 46 && dp < 150 && !p.running && Math.hypot(a.x - a.home.x, a.y - a.home.y) < a.roam * 2 && Math.random() < 0.55) {
+      const ang = Math.atan2(a.y - p.y, a.x - p.x);
+      a.target = { x: p.x + Math.cos(ang) * 30, y: p.y + Math.sin(ang) * 22 };
+      this.setState(a, "walk", now, 2500);
+      return;
+    }
     // Lejos de casa: volver.
     if (Math.hypot(a.x - a.home.x, a.y - a.home.y) > a.roam * 1.6 && a.state !== "home" && dp > scare * 1.8) {
       a.target = { ...a.home };

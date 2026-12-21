@@ -309,6 +309,34 @@ export function loadVillageBuildings(manifest: { village?: { buildings?: Record<
   }))).then(() => undefined);
   return edificiosP;
 }
+/**
+ * Adornos (StarterVillage, Serene Village): se cargan BAJO DEMANDA, la primera vez que uno entra
+ * en pantalla. Mientras carga no se dibuja nada; después queda en caché (imagen y cada cuadro).
+ */
+type DecoMeta = { image: string; w: number; h: number; frames: number; fps: number };
+let decoCatalog: Record<string, DecoMeta> = {};
+const decoImgs = new Map<string, HTMLImageElement | "cargando" | "error">();
+export function setDecoCatalog(manifest: { deco?: Record<string, DecoMeta> }) {
+  decoCatalog = manifest.deco ?? {};
+}
+function decoImage(name: string) {
+  const got = decoImgs.get(name);
+  if (got && got !== "cargando" && got !== "error") return got;
+  if (!got && typeof Image !== "undefined" && decoCatalog[name]) {
+    decoImgs.set(name, "cargando");
+    const img = new Image();
+    img.onload = () => decoImgs.set(name, img);
+    img.onerror = () => decoImgs.set(name, "error");
+    img.src = decoCatalog[name].image;
+  }
+  return null;
+}
+/** Imagen de un adorno ya cargado (para muebles de interiores y efectos). */
+export function decoReady(name: string): { img: HTMLImageElement; meta: DecoMeta } | null {
+  const img = decoImage(name);
+  return img ? { img, meta: decoCatalog[name] } : null;
+}
+
 /** Las casas de los NPC principales también usan el arte nuevo (la choza de Iraca sigue siendo de paja). */
 const CASA_ARTE = ["house_small_red", "house_large_blue", "shop_potions"];
 
@@ -1009,6 +1037,23 @@ export function buildArt(): ArtSet {
     }
     return sp;
   };
+  const decoSprite = (name: string, frame: number): Sprite | null => {
+    const img = decoImage(name);
+    if (!img) return null;
+    const m = decoCatalog[name];
+    // Las animaciones van a su propio ritmo (fps de la hoja), no al del mundo (140 ms por cuadro).
+    const f = m.frames > 1 ? Math.floor((frame * 140 * m.fps) / 1000) % m.frames : 0;
+    const key = `deco:${name}:${f}`;
+    let sp = cache.get(key);
+    if (!sp) {
+      const c = makeCanvas(m.w, m.h);
+      c.g.imageSmoothingEnabled = false;
+      c.g.drawImage(img, f * m.w, 0, m.w, m.h, 0, 0, m.w, m.h);
+      sp = { canvas: c.canvas, ax: Math.round(m.w / 2), ay: m.h - 2 };
+      cache.set(key, sp);
+    }
+    return sp;
+  };
   const memo = (key: string, make: () => Sprite) => {
     let s = cache.get(key);
     if (!s) { s = make(); cache.set(key, s); }
@@ -1066,6 +1111,7 @@ export function buildArt(): ArtSet {
         case "farol": return memo(k(0), lamp);
         case "carpa-orco": return memo(k(0), orcTent);
         case "edificio": return edificioSprite(EDIFICIOS[v], frame);
+        case "deco": return state ? decoSprite(state, frame) : null;
         default: return null;
       }
     },

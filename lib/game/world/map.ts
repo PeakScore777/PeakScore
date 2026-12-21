@@ -7,6 +7,7 @@
  * sentido); lo que los rodea (bordes del agua, árboles, flores, rocas) sale
  * del ruido, así el mundo se siente natural y no una cuadrícula.
  */
+import { DECO_SIZE } from "./deco-catalog";
 import { fbm, hash2, seeded } from "./pixel";
 
 export const TILE = 32;
@@ -37,7 +38,7 @@ export type ObjectKind =
   | "arbol" | "palma" | "arbusto" | "roca" | "pilar" | "estatua" | "casa" | "templo" | "cueva"
   | "fogata" | "antorcha" | "cofre" | "pozo" | "puesto" | "carpa" | "cerca" | "letrero"
   | "cultivo" | "junco" | "tronco" | "huesos" | "hongos" | "portal"
-  | "cactus" | "frailejon" | "tumba" | "barco" | "torre" | "empalizada" | "cristal" | "farol" | "carpa-orco" | "edificio";
+  | "cactus" | "frailejon" | "tumba" | "barco" | "torre" | "empalizada" | "cristal" | "farol" | "carpa-orco" | "edificio" | "deco";
 
 export type WorldObject = {
   id: string;
@@ -337,6 +338,56 @@ export function buildWorld(seed = 7719): WorldMap {
     add("edificio", spot.x, spot.y, edificio(name), name);
     reserve(spot.x, spot.y - EDIFICIO_ALTO[name] / 2, EDIFICIO_PIE[name][0] / TILE / 2 + 1.2);
   }
+  // Adornos: buscan pasto libre cerca del punto pedido (sin caminos, agua ni otras construcciones).
+  const colocar = (name: string, tx: number, ty: number, radio = 3, suelo: readonly number[] = [T.GRASS, T.MEADOW]) => {
+    const size = DECO_SIZE[name];
+    if (!size) return null;
+    const pie = decoPie(name);
+    const halfW = size[0] / TILE / 2;
+    const alto = size[1] / TILE;
+    for (let d = 0; d <= radio; d += 0.5) {
+      const n = Math.max(1, Math.round(d * 8));
+      for (let k = 0; k < n; k++) {
+        const ang = (k / n) * Math.PI * 2 + d;
+        const x = tx + Math.cos(ang) * d, y = ty + Math.sin(ang) * d;
+        const r = { x0: x - halfW, y0: y - alto, x1: x + halfW, y1: y + 0.4 };
+        let ok = true;
+        for (let yy = Math.floor(pie ? y - 0.6 : y - 0.2); yy <= Math.floor(r.y1) && ok; yy++) for (let xx = Math.floor(r.x0 + 0.2); xx <= Math.floor(r.x1 - 0.2) && ok; xx++) {
+          if (!suelo.includes(at(xx, yy))) ok = false;
+        }
+        if (!ok || ocupado.some((o) => o.x0 < r.x1 && o.x1 > r.x0 && o.y0 < r.y1 && o.y1 > r.y0)) continue;
+        if (pie) ocupado.push(r);
+        add("deco", x, y, 0, name);
+        if (pie) reserve(x, y - alto / 2, halfW + 0.8);
+        return { x, y };
+      }
+    }
+    return null;
+  };
+  // Vida de aldea: barriles, cajas, bancas, faroles, letreros, macetas, leña, carreta, colmenas…
+  const ADORNOS_ALDEA: [string, number, number][] = [
+    ["sv:lamp_post", 40.6, 53.8], ["sv:lamp_post", 47.4, 53.8], ["sv:lamp_post", 40.6, 62.6], ["sv:lamp_post", 47.4, 62.6],
+    ["sv:bench", 38.4, 58.4], ["sv:bench", 49.6, 58.4], ["sv:notice_board", 46.2, 52.6], ["sv:flag_banner", 49.4, 48.8],
+    ["sv:barrel_apples", 52.6, 56.2], ["sv:crate", 53.6, 56.6], ["sv:sack_grain", 36.2, 56.4], ["sv:barrel", 35.4, 56.8],
+    ["sv:woodpile", 49.2, 72.6], ["sv:cart", 54.2, 69.4], ["sv:hay_bale", 24.6, 74.6], ["sv:hay_bale", 30.2, 76.8],
+    ["sv:water_trough", 29.6, 73.2], ["sv:milk_churn", 25.6, 72.2], ["sv:beehive", 22.8, 66.2], ["sv:beehive", 22.6, 63.6],
+    ["sv:laundry_line", 62.4, 61.6], ["sv:mailbox", 34.6, 54.6], ["sv:mailbox", 55, 49.4], ["sv:flower_pot_red", 57.8, 61.4],
+    ["sv:flower_pot_yellow", 60.2, 69.4], ["sv:planter_box", 41.6, 51.8], ["sv:rose_arch", 44, 52.4], ["sv:birdhouse", 26.4, 61],
+    ["sv:wheelbarrow", 38.4, 71.6], ["sv:washtub", 64.4, 63], ["sv:signpost", 40.2, 45.2], ["sv:barrel_water", 47.6, 66.2],
+    ["sv:tree_apple", 21.6, 58.4], ["sv:tree_apple", 23.8, 69.4], ["sv:tree_round_blossom", 61.8, 48.6], ["sv:tree_oak", 53.4, 79],
+    ["sv:tree_round_autumn", 28.6, 80], ["sv:tree_pine", 67.4, 70.4], ["sv:bush_flowers_pink", 42, 46.6], ["sv:bush_flowers_yellow", 46.2, 46.4],
+    ["sv:flowers_mixed", 39.4, 47.2], ["sv:flowers_red", 51.2, 50.6], ["sv:flowers_blue", 35.2, 50.6], ["sv:flowers_white_yellow", 58.4, 64.6],
+    ["sv:bush_berries", 32.8, 59.4], ["sv:log_pile", 19.6, 62.4], ["sv:stump", 20.4, 66.8], ["sv:rock_mossy", 66.8, 66.4],
+  ];
+  for (const [name, x, y] of ADORNOS_ALDEA) colocar(name, x, y);
+  // Caserío del Oriente (Serene Village): casas de techo rojo, verde y azul, árboles y huertos de flores.
+  const CASERIO: [string, number, number][] = [
+    ["sr:casa_roja_2", 68, 71], ["sr:casa_verde_3", 73.5, 70.5], ["sr:casa_azul_1", 78.5, 72.5], ["sr:casa_roja_5", 69.5, 78],
+    ["sr:casa_verde_6", 75, 78.5], ["sr:fogata", 72.4, 74.6], ["sr:arbol_1", 65.6, 74.4], ["sr:arbol_3", 81.6, 76.4],
+    ["sr:arboleda_3", 73, 83], ["sr:arbol_5", 64.8, 79.4], ["sr:adorno_11", 70.8, 72.6], ["sr:adorno_12", 76.4, 73.4],
+    ["sr:adorno_7", 67.2, 75.4], ["sr:adorno_15", 79.6, 79.2], ["sr:adorno_1", 66.4, 68.6], ["sv:signpost", 64.6, 70.6],
+  ];
+  for (const [name, x, y] of CASERIO) colocar(name, x, y, 4);
   add("puesto", 41.5, 61.2, 0);
   add("antorcha", VILLAGE.x - 3.6, VILLAGE.y - 2.6);
   add("antorcha", VILLAGE.x + 3.6, VILLAGE.y - 2.6);
@@ -344,7 +395,13 @@ export function buildWorld(seed = 7719): WorldMap {
   add("antorcha", VILLAGE.x + 3.6, VILLAGE.y + 3.2);
   reserve(VILLAGE.x, VILLAGE.y, 6.5);
   // Cultivos y cercas.
-  for (let y = 64; y <= 69; y += 1.5) for (let x = 29.5; x <= 37; x += 1.2) add("cultivo", x, y, Math.floor(hash2(x * 10, y * 10, seed) * 3));
+  // Huerta de StarterVillage: cada surco un cultivo, en sus cuatro etapas de crecimiento.
+  const SURCOS = ["cabbage", "carrot", "corn", "pumpkin"];
+  for (let row = 0, y = 64.2; y <= 69.8; y += 1.4, row++) for (let x = 29.4; x <= 37; x += 1.05) {
+    const etapa = Math.min(3, Math.floor(hash2(x * 10, y * 10, seed) * 4.4));
+    add("deco", x, y, 0, `sv:${SURCOS[row % SURCOS.length]}_stage${etapa}`);
+  }
+  add("deco", 33.2, 66.6, 0, "sv:scarecrow");
   for (let x = 28.5; x <= 37.5; x += 1) { add("cerca", x, 62.6); add("cerca", x, 70.6); }
   reserve(33, 66, 6);
 
@@ -469,6 +526,18 @@ export function buildWorld(seed = 7719): WorldMap {
     add("casa", tx, ty, v, id, id);
     reserve(tx, ty - 1.5, 3.4);
     pois.push({ id, kind: "casa", x: tx * TILE, y: ty * TILE + 10, r: 26, label, ref: id });
+  }
+  // El puerto crece con casas de techo azul (Serene Village), barriles y cajas de carga.
+  for (const [name, x, y] of [["sr:casa_azul_3", HARBOR.x - 11, HARBOR.y + 6], ["sr:casa_azul_6", HARBOR.x + 11.5, HARBOR.y + 7], ["sr:casa_roja_7", HARBOR.x, HARBOR.y + 10.5],
+    ["sv:barrel", HARBOR.x - 2.6, HARBOR.y + 1.6], ["sv:crate", HARBOR.x + 2.6, HARBOR.y + 1.4], ["sv:crate_small", HARBOR.x + 3.4, HARBOR.y + 2.2], ["sv:sack", HARBOR.x - 3.4, HARBOR.y + 2.4],
+    ["sv:lamp_post", HARBOR.x - 1.4, HARBOR.y + 3.6], ["sv:lamp_post", HARBOR.x + 1.6, HARBOR.y + 3.6], ["sr:arbol_2", HARBOR.x - 8, HARBOR.y + 11]] as [string, number, number][]) {
+    colocar(name, x, y, 3.5, [T.GRASS, T.MEADOW, T.STONE]);
+  }
+  // Nenúfares en la orilla de la laguna (se pisan; solo adorno sobre el agua quieta).
+  for (let i = 0; i < 26; i++) {
+    const ang = (i / 26) * Math.PI * 2;
+    const x = LAKE.x + Math.cos(ang) * (LAKE.rx - 2.2), y = LAKE.y + Math.sin(ang) * (LAKE.ry - 1.6);
+    if (at(Math.round(x), Math.round(y)) === T.WATER && hash2(i, 3, seed) < 0.75) add("deco", x, y, 0, i % 3 ? "sv:lily_pad" : "sv:lily_pad_flower");
   }
   // Barcos: siempre en agua abierta, nunca encima de un muelle.
   const water = (x: number, y: number) => x > 0 && y > 0 && x < w && y < h && (at(x, y) === T.WATER || at(x, y) === T.DEEP);
@@ -610,7 +679,7 @@ export function buildWorld(seed = 7719): WorldMap {
     }
   };
   for (const o of objects) {
-    const f = o.kind === "edificio" ? EDIFICIO_PIE[EDIFICIOS[o.v]] : FOOTPRINT[o.kind];
+    const f = o.kind === "edificio" ? EDIFICIO_PIE[EDIFICIOS[o.v]] : o.kind === "deco" ? decoPie(o.ref ?? "") : FOOTPRINT[o.kind];
     if (f) blockRect(o.x - f[0] / 2, o.y - f[1], o.x + f[0] / 2, o.y);
   }
   // El borde del mapa siempre es pared.
@@ -638,8 +707,8 @@ export function buildWorld(seed = 7719): WorldMap {
     { id: "sur", species: ["zombi", "olvidadizo"], levels: [3, 4], x: t2p(52), y: t2p(80), r: 6 * TILE, count: 5 },
     { id: "pradera-norte", species: ["olvidadizo", "calavera"], levels: [2, 3], x: t2p(48), y: t2p(36), r: 5 * TILE, count: 4 },
     { id: "laguna-oeste", species: ["olvidadizo"], levels: [1, 2], x: t2p(20), y: t2p(28), r: 4 * TILE, count: 3 },
-    { id: "campos", species: ["olvidadizo", "lobo"], levels: [2, 3], x: t2p(30), y: t2p(73), r: 4 * TILE, count: 3 },
-    { id: "rio-este", species: ["lobo", "calavera"], levels: [3, 5], x: t2p(80), y: t2p(68), r: 5 * TILE, count: 4 },
+    { id: "campos", species: ["olvidadizo", "lobo"], levels: [2, 3], x: t2p(16), y: t2p(74), r: 4 * TILE, count: 3 },
+    { id: "rio-este", species: ["lobo", "calavera"], levels: [3, 5], x: t2p(92), y: t2p(80), r: 5 * TILE, count: 4 },
     { id: "templo-oeste", species: ["lobo", "calavera"], levels: [4, 6], x: t2p(72), y: t2p(16), r: 5 * TILE, count: 4 },
   ];
 
@@ -665,6 +734,19 @@ export function buildWorld(seed = 7719): WorldMap {
     { id: "brakko", x: t2p(76), y: t2p(64), wander: 110, night: "quieto" },
   ];
 
+  // Ningún NPC principal aparece dentro de una casa, un puesto o un adorno: se corre al punto libre más cercano.
+  const libreEn = (x: number, y: number) => {
+    const c = (px: number, py: number) => solid[Math.floor(py / CELL) * cw + Math.floor(px / CELL)] === 1;
+    return !c(x - 6, y - 3) && !c(x + 6, y - 3) && !c(x - 6, y + 2) && !c(x + 6, y + 2);
+  };
+  for (const n of npcs) {
+    if (libreEn(n.x, n.y)) continue;
+    search: for (let d = 8; d <= 96; d += 8) for (let k = 0; k < 16; k++) {
+      const a = (k / 16) * Math.PI * 2;
+      const x = n.x + Math.cos(a) * d, y = n.y + Math.sin(a) * d;
+      if (libreEn(x, y)) { n.x = x; n.y = y; break search; }
+    }
+  }
   return {
     w, h, ground, solid, cw, ch, objects, pois, spawns, npcs, zones: ZONES, seed,
     start: { x: t2p(VILLAGE.x), y: t2p(VILLAGE.y + 2.4) },
@@ -694,6 +776,21 @@ export const EDIFICIO_ALTO: Record<(typeof EDIFICIOS)[number], number> = {
   shop_bakery: 3.9, shop_smithy_sign: 3.9, inn: 6.4, chapel: 7.5, barn: 5.4, windmill_anim: 7.1, fountain_anim: 3.1, blacksmith_forge_anim: 3.4,
   market_stall_bread: 2.6, market_stall_fruit: 2.6, market_stall_green: 2.6, well: 2.5,
 };
+/**
+ * Adornos con arte real (StarterVillage "sv:", Serene Village "sr:"). El objeto "deco" lleva el
+ * nombre en `ref`. Los que tienen cuerpo (casas, árboles, rocas, barriles…) bloquean su base;
+ * flores, cultivos, nenúfares y pasto alto se pisan.
+ */
+export function decoPie(name: string): [number, number] | null {
+  const size = DECO_SIZE[name];
+  if (!size) return null;
+  if (/^(sv:(flowers|tall_grass|lily|stepping|mushrooms|cabbage|carrot|pumpkin|tomato|wheat|potato|strawberry|falling|fireflies|bucket|picnic)|sr:(olas))/.test(name)) return null;
+  if (/^sr:casa/.test(name)) return [size[0] * 0.88, Math.min(48, size[1] * 0.42)];
+  if (/^sr:arboleda/.test(name)) return [size[0] * 0.85, 22];
+  if (/tree|arbol/.test(name)) return [Math.min(26, size[0] * 0.4), 12];
+  return [size[0] * 0.8, Math.max(8, Math.min(18, size[1] * 0.3))];
+}
+
 export const edificio = (name: (typeof EDIFICIOS)[number]) => EDIFICIOS.indexOf(name);
 
 export const FOOTPRINT: Partial<Record<ObjectKind, [number, number]>> = {

@@ -4,6 +4,7 @@
  * Se pintan a 480×270 en pixel art y la escena los escala.
  */
 import { blob, dither, fbm, hash2, makeCanvas, mix, px } from "./pixel";
+import { decoReady } from "./art";
 
 export type InteriorId = "casa" | "tienda" | "choza" | "cueva" | "cueva-fondo" | "templo" | "templo-fondo";
 
@@ -203,6 +204,35 @@ function temple(deep: boolean) {
   return c.canvas;
 }
 
+/**
+ * Muebles de StarterVillage (vista frontal, compatibles con esta escena de lado): chimenea,
+ * estantería, estufa, reloj, cuadro, matas, barriles… Se piden bajo demanda y se pintan sobre
+ * el interior en cuanto cargan (una sola vez). [nombre, centro x, base y]
+ */
+const MUEBLES: Partial<Record<InteriorId, [string, number, number][]>> = {
+  casa: [["sv:stove_anim", 36, FLOOR], ["sv:bookshelf", 214, FLOOR], ["sv:plant_fern", 176, FLOOR], ["sv:painting", 250, 62], ["sv:wall_clock_anim", 372, 112], ["sv:candle_anim", 112, 176], ["sv:wardrobe", 452, FLOOR]],
+  tienda: [["sv:barrel_rack", 70, FLOOR], ["sv:food_crate", 400, FLOOR], ["sv:plant_flowering", 452, FLOOR], ["sv:painting", 240, 34], ["sv:kitchen_counter", 390, 140]],
+  choza: [["sv:plant_fern", 108, FLOOR], ["sv:plant_flowering", 372, FLOOR], ["sv:candle_anim", 330, FLOOR], ["sv:dresser", 52, FLOOR]],
+};
+const amueblado = new Set<InteriorId>();
+function amueblar(id: InteriorId, c: HTMLCanvasElement) {
+  const lista = MUEBLES[id];
+  if (!lista || amueblado.has(id)) return;
+  const listos = lista.map(([n]) => decoReady(n));
+  if (listos.some((r) => !r)) {
+    // Aún cargan: se reintenta en un momento (las imágenes ya se pidieron).
+    setTimeout(() => amueblar(id, c), 300);
+    return;
+  }
+  amueblado.add(id);
+  const g = c.getContext("2d")!;
+  g.imageSmoothingEnabled = false;
+  lista.forEach(([, x, base], i) => {
+    const { img, meta } = listos[i]!;
+    g.drawImage(img, 0, 0, meta.w, meta.h, Math.round(x - meta.w / 2), Math.round(base - meta.h), meta.w, meta.h);
+  });
+}
+
 const cache = new Map<InteriorId, HTMLCanvasElement>();
 
 export function interior(id: InteriorId): HTMLCanvasElement {
@@ -211,5 +241,6 @@ export function interior(id: InteriorId): HTMLCanvasElement {
     c = id === "casa" || id === "tienda" || id === "choza" ? house(id) : id === "cueva" ? cave(false) : id === "cueva-fondo" ? cave(true) : id === "templo" ? temple(false) : temple(true);
     cache.set(id, c);
   }
+  if (typeof window !== "undefined") amueblar(id, c);
   return c;
 }

@@ -16,7 +16,8 @@ import { canHear, canSee, decide, sensesOf } from "@/lib/game/ai/percepcion.mjs"
 import { chooseThreat, findGridPath, fleePoint } from "@/lib/game/ai/tacticas.mjs";
 import { drawSprite, type ArtSet } from "./art";
 import { Fauna, type FaunaManifest } from "./fauna";
-import { CELL, T, TILE, isSolid, terrainAt, zoneAt, type EnemySpecies, type Poi, type SpawnZone, type WorldMap, type Zone } from "./map";
+import { Vecinos, type VecinosManifest } from "./vecinos";
+import { CELL, T, TILE, isSolid, terrainAt, zoneAt, type EnemySpecies, type Poi, type SpawnZone, type WorldMap, type Zone, decoPie } from "./map";
 import { hash2, makeCanvas } from "./pixel";
 
 export type Dir = AvatarDirection;
@@ -178,6 +179,10 @@ export class World {
   events: Partial<WorldEvents> = {};
   /** Fauna autónoma (no son criaturas de combate). Se crea cuando llega el manifiesto de sprites. */
   fauna: Fauna | null = null;
+  /** Habitantes con oficio (vida de aldea; no son los NPC principales). */
+  vecinos: Vecinos | null = null;
+  /** Niebla de Pipoya por región (textura que se repite y se desliza). */
+  private niebla: Map<string, HTMLImageElement> = new Map();
   /**
    * Otros jugadores conectados a la misma instancia (Realtime). Solo se
    * dibujan: su posición llega por Broadcast y se interpola ~120 ms atrás
@@ -551,6 +556,20 @@ export class World {
     }, this.map.seed);
   }
 
+  /** Habitantes de la aldea, el caserío, el puerto y la laguna (una sola vez; no en el Inframundo). */
+  setVecinos(manifest: VecinosManifest & { niebla?: Record<string, string> }) {
+    if (this.vecinos || this.infernal) return;
+    this.vecinos = new Vecinos(manifest, { blocked: (x, y) => this.blockedAt(x, y), hour: () => this.clock / 60, player: this.player });
+    // Niebla: bosque (fog2), cementerio (fog5) y páramo (fog1). Se carga ahora pero solo se pinta en esas zonas.
+    for (const [zona, key] of [["bosque", "fog2"], ["cementerio", "fog5"], ["paramo", "fog1"]] as const) {
+      const src = manifest.niebla?.[key];
+      if (!src) continue;
+      const img = new Image();
+      img.onload = () => this.niebla.set(zona, img);
+      img.src = src;
+    }
+  }
+
   private blockedAt(x: number, y: number) {
     // Caja de los pies: 12×6.
     return isSolid(this.map, x - 6, y - 3) || isSolid(this.map, x + 6, y - 3) || isSolid(this.map, x - 6, y + 2) || isSolid(this.map, x + 6, y + 2);
@@ -617,6 +636,7 @@ export class World {
       this.updatePlayer(dt);
       this.updateActors(dt);
       this.fauna?.update(dt, this.time, { x: this.camX, y: this.camY, w: this.vw, h: this.vh });
+      this.vecinos?.update(dt, this.time, { x: this.camX, y: this.camY, w: this.vw, h: this.vh });
       this.updateRemotes(dt);
       this.updateInteract();
     } else {
@@ -1576,16 +1596,16 @@ export class World {
     for (const o of this.map.objects) {
       if (o.x < left - 140 || o.x > left + this.vw + 140 || o.y < top - 20 || o.y > top + this.vh + 220) continue;
       const variety = Math.floor(hash2(o.x, o.y, 5) * 3);
-      const sprite = this.art.get(o.kind, o.v, o.kind === "arbol" ? variety : frame, o.kind === "cofre" && this.opened.has(o.ref ?? o.id) ? "abierto" : undefined);
+      const sprite = this.art.get(o.kind, o.v, o.kind === "arbol" ? variety : frame, o.kind === "deco" ? o.ref : o.kind === "cofre" && this.opened.has(o.ref ?? o.id) ? "abierto" : undefined);
       if (!sprite) continue;
-      const tall = o.kind === "arbol" || o.kind === "palma" || o.kind === "casa" || o.kind === "templo" || o.kind === "edificio";
+      const tall = o.kind === "arbol" || o.kind === "palma" || o.kind === "casa" || o.kind === "templo" || o.kind === "edificio" || (o.kind === "deco" && sprite.canvas.height > 70);
       // Si el jugador queda detrás, la copa o el techo se vuelven transparentes.
       const behind = tall && p.y < o.y - 4 && p.y > o.y - sprite.canvas.height + 20 && Math.abs(p.x - o.x) < sprite.canvas.width / 2 - 6;
       const sway = o.kind === "arbol" || o.kind === "palma" || o.kind === "junco" || o.kind === "cultivo";
       items.push({
         y: o.y,
         draw: () => {
-          if (o.kind !== "junco" && o.kind !== "hongos" && o.kind !== "cultivo") {
+          if (o.kind !== "junco" && o.kind !== "hongos" && o.kind !== "cultivo" && (o.kind !== "deco" || decoPie(o.ref ?? ""))) {
             const sh = this.art.shadow(Math.min(sprite.canvas.width * 0.8, 120));
             v.drawImage(sh, Math.round(o.x - sh.width / 2), Math.round(o.y - sh.height / 2 - 1));
           }
@@ -1675,6 +1695,12 @@ export class World {
         v.fillText(r.nombre, Math.round(r.x), Math.round(r.y - 52));
       } });
     }
+    if (this.vecinos) {
+      for (const ve of this.vecinos.list) {
+        if (ve.hidden || ve.x < left - 60 || ve.x > left + this.vw + 60 || ve.y < top - 20 || ve.y > top + this.vh + 90) continue;
+        items.push({ y: ve.y, draw: () => { this.vecinos!.draw(v, ve); this.vecinos!.drawLabels(v, ve); } });
+      }
+    }
     if (this.fauna) {
       for (const an of this.fauna.animals) {
         if (an.x < left - 60 || an.x > left + this.vw + 60 || an.y < top - 10 || an.y > top + this.vh + 80) continue;
@@ -1687,6 +1713,7 @@ export class World {
 
     this.drawParticles(v, false);
     this.drawCloudShadows(v, left, top);
+    this.drawNiebla(v, left, top);
     v.setTransform(1, 0, 0, 1, 0, 0);
     this.drawLighting(left, top);
     v.translate(-left, -top);
@@ -1703,6 +1730,30 @@ export class World {
     g.drawImage(this.view.canvas, 0, 0, this.vw, this.vh, Math.round(offX), Math.round(offY), this.vw * Z, this.vh * Z);
 
     this.drawOverlay(left, top);
+  }
+
+  private nieblaPat = new Map<string, CanvasPattern>();
+  /** Niebla de Pipoya: se desliza despacio y se desvanece hacia el borde de la región. */
+  private drawNiebla(v: CanvasRenderingContext2D, left: number, top: number) {
+    if (!this.niebla.size) return;
+    const cx = left + this.vw / 2, cy = top + this.vh / 2;
+    for (const z of this.map.zones) {
+      const img = this.niebla.get(z.id);
+      if (!img) continue;
+      const d = Math.hypot(cx - z.x, cy - z.y);
+      const k = Math.max(0, 1 - d / (z.r * 1.15));
+      if (k <= 0) continue;
+      let pat = this.nieblaPat.get(z.id);
+      if (!pat) { pat = v.createPattern(img, "repeat") ?? undefined; if (pat) this.nieblaPat.set(z.id, pat); }
+      if (!pat) continue;
+      const drift = (this.time / 120) % img.width;
+      v.save();
+      v.globalAlpha = (this.isNight() ? 0.6 : 0.45) * Math.min(1, k * 1.6);
+      v.translate(-drift, -drift * 0.35);
+      v.fillStyle = pat;
+      v.fillRect(left + drift - 2, top + drift * 0.35 - 2, this.vw + 4, this.vh + 4);
+      v.restore();
+    }
   }
 
   setWaypoint(p: { x: number; y: number } | null) {
@@ -1772,7 +1823,7 @@ export class World {
       for (const o of this.map.objects) {
         if (!inView(o.x, o.y, 140)) continue;
         const variety = Math.floor(hash2(o.x, o.y, 5) * 3);
-        const sprite = this.art.get(o.kind, o.v, o.kind === "arbol" ? variety : frame, o.kind === "cofre" && this.opened.has(o.ref ?? o.id) ? "abierto" : undefined);
+        const sprite = this.art.get(o.kind, o.v, o.kind === "arbol" ? variety : frame, o.kind === "deco" ? o.ref : o.kind === "cofre" && this.opened.has(o.ref ?? o.id) ? "abierto" : undefined);
         if (sprite) items.push({ y: o.y, draw: () => drawSprite(g, sprite, o.x, o.y) });
       }
     } else if (scale >= 0.16) {

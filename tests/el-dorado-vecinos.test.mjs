@@ -20,7 +20,19 @@ const anim = (frames, fps) => ({ fw: 48, fh: 64, frames, fps, dirs: { down: "d",
 const manifest = { vecinos: Object.fromEntries(["farmer", "merchant", "blacksmith", "innkeeper", "fisherman", "guard", "child", "elder", "bard", "priestess", "villager"].map((r) => [r, { idle: anim(4, 6), walk: anim(6, 10) }])) };
 
 function mundo(hour) {
-  const w = { h: hour, blocked: () => false, hour: () => w.h, player: { x: -9999, y: -9999 } };
+  const w = {
+    h: hour,
+    blocked: () => false,
+    hour: () => w.h,
+    player: { x: -9999, y: -9999 },
+    nearbyEnemies: [],
+    alarms: [],
+    threats: () => w.nearbyEnemies,
+    alertFighters: (resident, enemyId) => {
+      w.alarms.push({ x: resident.x, y: resident.y, enemyId });
+      resident.alertCooldown = 999_999;
+    },
+  };
   return w;
 }
 const view = { x: 44 * 32, y: 60 * 32, w: 1e6, h: 1e6 };
@@ -93,6 +105,47 @@ test("los habitantes nuevos usan A* para rodear obstáculos y nunca saltan al de
 });
 
 
+
+
+test("un enemigo cercano asusta a los habitantes, los hace correr y pedir ayuda", () => {
+  const w = mundo(9);
+  const v = new Vecinos(manifest, w);
+  for (const other of v.list.slice(1)) other.hidden = true;
+  const resident = v.list[0];
+  resident.x = 500;
+  resident.y = 500;
+  resident.target = null;
+  resident.moving = false;
+  const start = { x: resident.x, y: resident.y };
+  w.nearbyEnemies.push({ id: "lobo-cercano", x: 548, y: 500, state: "chase" });
+
+  v.update(50, 1000, view);
+
+  assert.ok(resident.fleeTarget, "elige un punto para escapar");
+  assert.ok(resident.moving, "empieza a correr");
+  assert.ok(resident.bubble, "grita de miedo o pide ayuda");
+  assert.match(resident.bubble.text, /Auxilio|Guardias|Aléjate|Socorro/);
+  assert.equal(w.alarms.length, 1, "avisa a los guardias cercanos");
+  assert.equal(w.alarms[0].enemyId, "lobo-cercano");
+  assert.ok(Math.hypot(resident.x - start.x, resident.y - start.y) > 4, "se desplaza con rapidez de huida");
+});
+
+test("los habitantes no huyen de enemigos muertos ni de criaturas lejanas", () => {
+  const w = mundo(9);
+  const v = new Vecinos(manifest, w);
+  const resident = v.list[0];
+  resident.x = 500;
+  resident.y = 500;
+  w.nearbyEnemies.push({ id: "lobo-lejano", x: 950, y: 500, state: "chase" });
+  v.update(50, 1000, view);
+  assert.equal(resident.fleeTarget, null);
+  assert.equal(w.alarms.length, 0);
+
+  w.nearbyEnemies = [{ id: "muerto", x: 510, y: 500, state: "dead" }];
+  v.update(50, 1400, view);
+  assert.equal(resident.fleeTarget, null);
+  assert.equal(w.alarms.length, 0);
+});
 
 test("los 12 habitantes hablan espontáneamente al acercarte, sin abrir un menú", () => {
   assert.equal(OFICIOS.length, 12);

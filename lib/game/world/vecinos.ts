@@ -14,10 +14,13 @@ type Dir = "down" | "up" | "left" | "right";
 type Anim = { fw: number; fh: number; frames: number; fps: number; dirs: Record<Dir, string> };
 export type VecinosManifest = { vecinos?: Record<string, { idle: Anim; walk: Anim }> };
 type PathPoint = { x: number; y: number };
+type Threat = { id: string; x: number; y: number; state: string };
 type World = {
   blocked: (x: number, y: number) => boolean;
   hour: () => number;
   player: { x: number; y: number };
+  threats?: () => Threat[];
+  alertFighters?: (resident: { x: number; y: number; alertCooldown?: number }, enemyId: string) => void;
   findPath?: (start: PathPoint, goal: PathPoint, isBlocked: (x: number, y: number) => boolean) => PathPoint[];
 };
 
@@ -92,6 +95,13 @@ export type Vecino = {
   bubble: { text: string; until: number } | null;
   playerNearby: boolean;
   proximoComentario: number;
+  /** Reacción de miedo ante enemigos: no ataca, huye y pide ayuda. */
+  fleeTarget: PathPoint | null;
+  fleeUntil: number;
+  fearUntil: number;
+  nextThreatCheck: number;
+  alertCooldown: number;
+  lastThreat: PathPoint | null;
   route: PathPoint[];
   routeGoal: PathPoint | null;
   routeRetryAt: number;
@@ -114,7 +124,7 @@ export class Vecinos {
     for (const of of OFICIOS) {
       if (!manifest.vecinos?.[of.rol]) continue;
       const [px, py, dir] = of.puestos[0];
-      this.list.push({ of, x: t(px), y: t(py), dir, moving: false, target: null, puesto: 0, until: Math.random() * 3000, frame: 0, frameT: Math.random() * 300, hidden: false, stuck: 0, saludo: 0, bubble: null, playerNearby: false, proximoComentario: 9000 + Math.random() * 9000, route: [], routeGoal: null, routeRetryAt: 0, pathFailures: 0, retryTargetUntil: 0, chatAt: 0 });
+      this.list.push({ of, x: t(px), y: t(py), dir, moving: false, target: null, puesto: 0, until: Math.random() * 3000, frame: 0, frameT: Math.random() * 300, hidden: false, stuck: 0, saludo: 0, bubble: null, playerNearby: false, proximoComentario: 9000 + Math.random() * 9000, fleeTarget: null, fleeUntil: 0, fearUntil: 0, nextThreatCheck: 0, alertCooldown: 0, lastThreat: null, route: [], routeGoal: null, routeRetryAt: 0, pathFailures: 0, retryTargetUntil: 0, chatAt: 0 });
     }
   }
 
@@ -126,9 +136,46 @@ export class Vecinos {
   update(dt: number, now: number, view: { x: number; y: number; w: number; h: number }) {
     const hour = this.world.hour();
     const p = this.world.player;
+    const threats = this.world.threats?.() ?? [];
 
     for (const v of this.list) {
       if (Math.abs(v.x - view.x) > view.w * 1.4 || Math.abs(v.y - view.y) > view.h * 1.4) continue;
+
+      const threat = this.closestThreat(v, threats);
+      if (!v.hidden && now >= v.nextThreatCheck) {
+        v.nextThreatCheck = now + 180 + Math.random() * 100;
+        if (threat && !v.fleeTarget && now >= v.fearUntil) this.startFlee(v, threat, now);
+      }
+
+      // Durante el pánico se interrumpe la rutina: corre hacia una posición
+      // alejada, sin atacar a la criatura ni detenerse a trabajar.
+      if (!v.hidden && v.fleeTarget) {
+        if (!v.target) this.setTarget(v, { ...v.fleeTarget, dir: v.lastThreat ? face(v.fleeTarget, v.lastThreat) : v.dir });
+        const arrived = this.walk(v, dt, now, SPEED * 2.25);
+        if (arrived || now >= v.fleeUntil) {
+          v.fleeTarget = null;
+          v.fleeUntil = 0;
+          v.target = null;
+          v.route = [];
+          v.routeGoal = null;
+          v.moving = false;
+          v.fearUntil = Math.max(v.fearUntil, now + 2200);
+          v.bubble = { text: pick(["¡Uf… pensé que me alcanzaba!", "¡Qué susto! No voy a salir de aquí todavía.", "¡Que alguien mantenga esa cosa lejos!"]), until: now + 2600 };
+        }
+        this.advanceFrame(v, dt);
+        continue;
+      }
+
+      // Después de huir se queda paralizado un momento, mirando hacia el peligro.
+      if (!v.hidden && v.fearUntil > now) {
+        v.moving = false;
+        v.target = null;
+        v.route = [];
+        v.routeGoal = null;
+        if (v.lastThreat) v.dir = face(v, v.lastThreat);
+        this.advanceFrame(v, dt);
+        continue;
+      }
 
       const awake = this.awake(v.of, hour);
       if (!awake) {
@@ -189,15 +236,76 @@ export class Vecinos {
         }
       }
 
-      const anim = this.manifest.vecinos![v.of.rol][v.moving ? "walk" : "idle"];
-      v.frameT += dt;
-      const frameMs = 1000 / Math.max(1, anim.fps);
-      while (v.frameT >= frameMs) {
-        v.frameT -= frameMs;
-        v.frame = (v.frame + 1) % anim.frames;
-      }
+      this.advanceFrame(v, dt);
     }
     this.socialize(now);
+  }
+
+  private closestThreat(v: Vecino, threats: Threat[]): Threat | null {
+    let best: Threat | null = null;
+    let bestDistance = Infinity;
+    for (const enemy of threats) {
+      const distance = Math.hypot(enemy.x - v.x, enemy.y - v.y);
+      const active = enemy.state === "chase" || enemy.state === "search" || enemy.state === "duel";
+      const radius = active ? 245 : 165;
+      if (distance <= radius && distance < bestDistance) {
+        best = enemy;
+        bestDistance = distance;
+      }
+    }
+    return best;
+  }
+
+  private startFlee(v: Vecino, threat: Threat, now: number) {
+    const away = Math.atan2(v.y - threat.y, v.x - threat.x);
+    const offsets = [0, 0.45, -0.45, 0.9, -0.9, 1.35, -1.35, 1.8, -1.8, 2.4, -2.4, Math.PI];
+    const distances = [190, 155, 220, 125];
+    let goal: PathPoint | null = null;
+    let bestScore = -Infinity;
+
+    for (const distance of distances) {
+      for (const offset of offsets) {
+        const angle = away + offset;
+        const point = { x: v.x + Math.cos(angle) * distance, y: v.y + Math.sin(angle) * distance };
+        if (this.world.blocked(point.x, point.y) || this.isCrowded(v, point.x, point.y)) continue;
+        const separation = Math.hypot(point.x - threat.x, point.y - threat.y);
+        const travelPenalty = Math.abs(offset) * 7 + Math.abs(distance - 190) * 0.08;
+        const score = separation - travelPenalty;
+        if (score > bestScore) { bestScore = score; goal = point; }
+      }
+    }
+
+    v.lastThreat = { x: threat.x, y: threat.y };
+    v.fearUntil = now + 7000;
+    v.alertCooldown = now + 3200;
+    v.bubble = {
+      text: pick(["¡Auxilio! ¡Una criatura!", "¡Guardias! ¡Ayuda, por favor!", "¡Aléjate de mí!", "¡Socorro! ¡Hay un monstruo!"]),
+      until: now + 2200,
+    };
+    this.world.alertFighters?.(v, threat.id);
+
+    if (goal) {
+      v.fleeTarget = goal;
+      v.fleeUntil = now + 6500;
+      this.setTarget(v, { ...goal, dir: face(goal, threat) });
+      v.until = 0;
+    } else {
+      // Si todos los puntos alrededor están bloqueados, conserva el grito
+      // de auxilio y vuelve a intentar buscar salida en el próximo ciclo.
+      v.fleeTarget = null;
+      v.fleeUntil = 0;
+      v.nextThreatCheck = now + 350;
+    }
+  }
+
+  private advanceFrame(v: Vecino, dt: number) {
+    const anim = this.manifest.vecinos![v.of.rol][v.moving ? "walk" : "idle"];
+    v.frameT += dt;
+    const frameMs = 1000 / Math.max(1, anim.fps);
+    while (v.frameT >= frameMs) {
+      v.frameT -= frameMs;
+      v.frame = (v.frame + 1) % anim.frames;
+    }
   }
 
   private setTarget(v: Vecino, target: { x: number; y: number; dir: Dir }) {
@@ -250,7 +358,7 @@ export class Vecinos {
   }
 
   /** Movimiento por waypoints A*. Nunca salta de posición si se atasca. */
-  private walk(v: Vecino, dt: number, now: number) {
+  private walk(v: Vecino, dt: number, now: number, speed = SPEED) {
     const target = v.target;
     if (!target) return false;
     const targetPoint = { x: target.x, y: target.y };
@@ -264,7 +372,7 @@ export class Vecinos {
       v.route = []; v.routeGoal = null;
     }
 
-    const maxStep = Math.max(0, (SPEED * dt) / 1000);
+    const maxStep = Math.max(0, (speed * dt) / 1000);
     if (v.route.length && Math.hypot(v.route[0].x - v.x, v.route[0].y - v.y) <= Math.max(7, maxStep * 1.8)) v.route.shift();
 
     let destination = v.route[0] ?? targetPoint;

@@ -569,6 +569,13 @@ export class World {
       blocked: (x, y) => this.blockedAt(x, y),
       hour: () => this.clock / 60,
       player: this.player,
+      threats: () => [...this.actors.values()]
+        .filter((actor) => actor.kind === "enemy" && actor.state !== "dead")
+        .map((enemy) => ({ id: enemy.id, x: enemy.x, y: enemy.y, state: enemy.state ?? "wander" })),
+      alertFighters: (resident, enemyId) => {
+        const enemy = this.actors.get(enemyId);
+        if (enemy?.kind === "enemy" && enemy.state !== "dead") this.alertNearbyFighters(resident, enemy);
+      },
       findPath: (start, goal, isBlocked) => findGridPath(start, goal, {
         cols: this.map.cw, rows: this.map.ch, cellSize: CELL, maxRadius: 22, maxNodes: 1200,
         isBlocked: (cellX: number, cellY: number) => isBlocked((cellX + 0.5) * CELL, (cellY + 0.5) * CELL),
@@ -793,7 +800,7 @@ export class World {
   }
 
   /** Una persona en peligro avisa a los luchadores cercanos. */
-  private alertNearbyFighters(civilian: Actor, enemy: Actor) {
+  private alertNearbyFighters(civilian: { x: number; y: number; alertCooldown?: number }, enemy: Actor) {
     if (this.time < (civilian.alertCooldown ?? 0)) return;
     civilian.alertCooldown = this.time + 3200;
     for (const ally of this.actors.values()) {

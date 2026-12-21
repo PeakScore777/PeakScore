@@ -14,6 +14,7 @@ const eslintConfig = defineConfig([
     "next-env.d.ts",
     // Demo externa del editor: no forma parte de la aplicación PeakScore.
     "react-image-editor/apps/demo/**",
+    "assets-source/**",
   ]),
 ]);
 

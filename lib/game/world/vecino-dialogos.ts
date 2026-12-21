@@ -1,4 +1,6 @@
-export type VecinoTema = { id: string; pregunta: string; lineas: string[] };\nexport type VecinoDialogo = { nombre: string; titulo: string; color: string; saludos: string[]; temas: VecinoTema[] };\nexport const VECINO_DIALOGOS: Record<string, VecinoDialogo> = {
+export type VecinoTema = { id: string; pregunta: string; lineas: string[] };
+export type VecinoDialogo = { nombre: string; titulo: string; color: string; saludos: string[]; temas: VecinoTema[] };
+export const VECINO_DIALOGOS: Record<string, VecinoDialogo> = {
   "aurelio": {
     "nombre": "Don Aurelio",
     "titulo": "Agricultor de la huerta",
@@ -431,4 +433,6 @@ export type VecinoTema = { id: string; pregunta: string; lineas: string[] };\nex
       }
     ]
   }
-};\nconst ROLE_BY_ID: Record<string,string> = {"aurelio":"farmer","clara":"merchant","bruno":"blacksmith","marta":"innkeeper","lino":"fisherman","pescadora":"fisherman","guardia":"guard","nina":"child","abuelo":"elder","juglar":"bard","sacerdotisa":"priestess","vecina":"villager"};\nexport function vecinoPortrait(speakerId: string): string | null { const id = speakerId.startsWith('vecino:') ? speakerId.slice(7) : speakerId; const role = ROLE_BY_ID[id]; return role ? '/game/el-dorado/vecinos/' + role + '_idle_down.png' : null; }\n
+};
+const ROLE_BY_ID: Record<string,string> = {"aurelio":"farmer","clara":"merchant","bruno":"blacksmith","marta":"innkeeper","lino":"fisherman","pescadora":"fisherman","guardia":"guard","nina":"child","abuelo":"elder","juglar":"bard","sacerdotisa":"priestess","vecina":"villager"};
+export function vecinoPortrait(speakerId: string): string | null { const id = speakerId.startsWith('vecino:') ? speakerId.slice(7) : speakerId; const role = ROLE_BY_ID[id]; return role ? '/game/el-dorado/vecinos/' + role + '_idle_down.png' : null; }

@@ -127,7 +127,7 @@ test("el diálogo NPC conserva el encuadre y evita el reencuadre cinemático", (
 test("NPC civiles cargan correr y el motor elige run al acelerar", () => {
   const app = readFileSync(new URL("../components/game/JuegoApp.tsx", import.meta.url), "utf8");
   const engine = readFileSync(new URL("../lib/game/world/engine.ts", import.meta.url), "utf8");
-  assert.match(app, /const NPC_ANIMS: GameAnim\[\] = \["idle", "walk", "run"\]/);
+  assert.match(app, /const NPC_ANIMS: GameAnim\[\] = \["idle", "walk", "run", "emote"\]/);
   assert.match(engine, /a\.moving \? \(a\.running \? "run" : "walk"\) : "idle"/);
   assert.match(engine, /speed >= runThreshold/);
 });

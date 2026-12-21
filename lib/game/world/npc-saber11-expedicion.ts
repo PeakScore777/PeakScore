@@ -161,7 +161,7 @@ export const NPC_SABER11_EXPEDICION: Record<string, NpcTopicExpedicion[]> = {
       lineas: [
         "Usa **Past Continuous** para una acción que estaba en desarrollo: 'The guard was sleeping…'",
         "Usa **Past Simple** para el hecho que interrumpe esa acción: '…when the bell rang.'",
-        "Sigue la línea de tiempo: distingue la acción que estaba ocurriendo del evento que la interrumpió. No elijas la respuesta por una sola palabra clave.",
+        "Sigue la línea de tiempo: separa la acción en curso del hecho que la interrumpió. No decidas por una palabra clave.",
       ],
     },
   ],

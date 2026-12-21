@@ -245,6 +245,7 @@ export class Vecinos {
     let best: Threat | null = null;
     let bestDistance = Infinity;
     for (const enemy of threats) {
+      if (enemy.state === "dead") continue;
       const distance = Math.hypot(enemy.x - v.x, enemy.y - v.y);
       const active = enemy.state === "chase" || enemy.state === "search" || enemy.state === "duel";
       const radius = active ? 245 : 165;

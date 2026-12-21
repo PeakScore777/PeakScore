@@ -37,6 +37,7 @@ export default function MundoClanes({ fortalezas, propio, regiones, exploradas, 
   const [thumbs, setThumbs] = useState<Map<string, HTMLCanvasElement>>(new Map());
   const [sel, setSel] = useState<{ kind: "clan"; f: Fortaleza } | { kind: "zona"; z: Zona } | null>(null);
   const [busy, setBusy] = useState(false);
+  const [showList, setShowList] = useState(false);
   const cam = useRef({ x: 0, y: 0, z: 0.25, fitted: false });
   const [, force] = useState(0);
   const explored = useMemo(() => new Set(exploradas), [exploradas]);
@@ -247,7 +248,7 @@ export default function MundoClanes({ fortalezas, propio, regiones, exploradas, 
   }, [world, fortalezas]);
 
   const zoom = (k: number) => { cam.current.z = Math.min(2.2, Math.max(0.05, cam.current.z * k)); };
-  const irA = (f: Fortaleza) => { cam.current = { ...cam.current, x: f.x, y: f.y, z: Math.max(cam.current.z, 0.7) }; setSel({ kind: "clan", f }); };
+  const irA = (f: Fortaleza) => { cam.current = { ...cam.current, x: f.x, y: f.y, z: Math.max(cam.current.z, 0.7), fitted: true }; setSel({ kind: "clan", f }); };
   const mio = fortalezas.find((f) => f.id === propio);
   const rivales = fortalezas.filter((f) => f.id !== propio).sort((a, b) => Math.abs(a.nivel - (mio?.nivel ?? 1)) - Math.abs(b.nivel - (mio?.nivel ?? 1)));
 
@@ -259,7 +260,8 @@ export default function MundoClanes({ fortalezas, propio, regiones, exploradas, 
         <div className={styles.mundoZoom}>
           <button type="button" aria-label="Acercar" onClick={() => zoom(1.3)}>+</button>
           <button type="button" aria-label="Alejar" onClick={() => zoom(1 / 1.3)}>−</button>
-          {mio && <button type="button" aria-label="Ir a mi fortaleza" onClick={() => irA(mio)}>Mi clan</button>}
+          {mio && <button type="button" aria-label="Centrar cámara en mi fortaleza" onClick={() => irA(mio)}>Fortaleza</button>}
+          <button type="button" aria-expanded={showList} onClick={() => setShowList((v) => !v)}>Clanes</button>
         </div>
         {sel?.kind === "clan" && (
           <div className={styles.mundoFicha} role="dialog" aria-label={sel.f.nombre}>
@@ -288,8 +290,11 @@ export default function MundoClanes({ fortalezas, propio, regiones, exploradas, 
           </div>
         )}
       </div>
-      <aside className={styles.mundoLista}>
-        <h2>Clanes en el mapa</h2>
+      {showList && <aside className={styles.mundoLista}>
+        <header className={styles.mundoListaHead}>
+          <h2>Clanes descubiertos</h2>
+          <button type="button" aria-label="Cerrar lista de clanes" onClick={() => setShowList(false)}>×</button>
+        </header>
         {!propio && <button type="button" className={styles.btnGold} onClick={onFundar}>Fundar mi clan · 250 PeakCoins</button>}
         {rivales.length ? (
           <ul>
@@ -305,7 +310,11 @@ export default function MundoClanes({ fortalezas, propio, regiones, exploradas, 
         ) : (
           <p>Aún no conoces otros clanes. Toca una región con nubes y explórala para encontrar rivales.</p>
         )}
-      </aside>
+      </aside>}
+      <div className={styles.mundoEstado}>
+        <span className={styles.mundoEstadoDot} />
+        <div><b>{mio?.nombre ?? "Territorios de El Dorado"}</b><small>{mio ? `Nivel ${mio.nivel} · ${REGION[mio.region] ?? mio.region}` : "Explora las regiones para descubrir clanes"}</small></div>
+      </div>
     </section>
   );
 }

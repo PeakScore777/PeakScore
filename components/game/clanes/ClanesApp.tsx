@@ -1,17 +1,16 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import type { RealtimeChannel } from "@supabase/supabase-js";
 import { supabase } from "@/lib/supabase/browser";
 import styles from "@/components/game/clanes/clanes.module.css";
 import MundoClanes from "@/components/game/clanes/MundoClanes";
-import { ETAPAS, H, W, drawFortaleza, loadFortalezaAssets } from "@/components/game/clanes/fortaleza";
+import { ETAPAS } from "@/components/game/clanes/fortaleza";
 
 /**
  * CLANES de El Dorado: crear y buscar clanes, integrantes y jerarquías,
- * fortaleza que evoluciona, honor por preguntas Saber 11, exploración,
- * guerras de 12 h, historial, PvP 1v1–5v5 y clasificación. Todo lo que
+ * fortaleza integrada al mundo, honor por preguntas Saber 11, exploración,
+ * guerras de 12 h e historial. Todo lo que
  * cambia algo pasa por /api/el-dorado/* (el servidor valida y la base decide).
  */
 
@@ -37,8 +36,8 @@ type Panel = {
 };
 type Pregunta = { asignacion: string; enunciado: string; pasaje: string | null; pasajeTitulo: string | null; opciones: string[]; materia: string; dificultad: number };
 
-const TABS = ["mapa", "clan", "fortaleza", "honor", "exploracion", "guerras", "pvp", "historial", "buscar", "clasificacion"] as const;
-const TAB_LABEL: Record<(typeof TABS)[number], string> = { mapa: "Mapa del mundo", clan: "Mi clan", fortaleza: "Fortaleza", honor: "Honor", exploracion: "Exploración", guerras: "Guerras", pvp: "PvP", historial: "Historial", buscar: "Buscar", clasificacion: "Clasificación" };
+const TABS = ["mapa", "clan", "honor", "exploracion", "guerras", "historial", "buscar"] as const;
+const TAB_LABEL: Record<(typeof TABS)[number], string> = { mapa: "Mapa", clan: "Mi clan", honor: "Honor", exploracion: "Exploración", guerras: "Guerras", historial: "Historial", buscar: "Buscar" };
 const ROL: Record<Rol, string> = { lider: "Líder", colider: "Colíder", oficial: "Oficial", miembro: "Miembro" };
 const ESTRUCTURA: Record<string, string> = { murallas: "Murallas", torres: "Torres", porton: "Portón", salon: "Salón del trono", cuartel: "Cuartel", herreria: "Herrería", biblioteca: "Biblioteca", establos: "Establos", almacen: "Almacén", jardines: "Jardines", estandartes: "Estandartes", vigia: "Torre de vigía" };
 const REGION: Record<string, string> = { aldea: "Aldea Guatavita", pradera: "Pradera del Colibrí", laguna: "Laguna de Iraca", ruinas: "Ruinas del Sol", rio: "Río Funza", bosque: "Bosque de la Niebla", cueva: "Cueva de los Huesos", templo: "Templo del Jaguar", paramo: "Páramo de Sumapaz", desierto: "Desierto de la Tatacoa", cementerio: "Cementerio Olvidado", puerto: "Puerto del Río", campamento: "Campamento Orco", torre: "Torre del Astrónomo" };
@@ -68,26 +67,6 @@ function useCountdown(iso: string | null | undefined) {
 
 function Escudo({ color, etiqueta }: { color: string; etiqueta: string }) {
   return <span className={styles.escudo} style={{ background: color }} aria-hidden="true">{etiqueta.slice(0, 3)}</span>;
-}
-
-// ---------------------------------------------------------------- Fortaleza (canvas)
-function FortalezaVista({ clan, estructuras }: { clan: Pick<Clan, "etapa" | "color" | "estandarte" | "emblema">; estructuras: Record<string, { nivel: number }> }) {
-  const ref = useRef<HTMLCanvasElement>(null);
-  const niveles = useMemo(() => Object.fromEntries(Object.entries(estructuras).map(([k, v]) => [k, Math.min(5, Math.ceil(v.nivel / 8))])), [estructuras]);
-  useEffect(() => {
-    let raf = 0;
-    let alive = true;
-    void loadFortalezaAssets().then((a) => {
-      const loop = (t: number) => {
-        if (!alive || !ref.current) return;
-        drawFortaleza(ref.current.getContext("2d")!, a, { etapa: clan.etapa, color: clan.color, estandarte: clan.estandarte, emblema: clan.emblema, niveles }, t);
-        raf = window.requestAnimationFrame(loop);
-      };
-      raf = window.requestAnimationFrame(loop);
-    });
-    return () => { alive = false; window.cancelAnimationFrame(raf); };
-  }, [clan.etapa, clan.color, clan.estandarte, clan.emblema, niveles]);
-  return <canvas ref={ref} width={W} height={H} className={styles.fortaleza} role="img" aria-label={`Fortaleza: ${ETAPAS[clan.etapa - 1]}`} />;
 }
 
 // ---------------------------------------------------------------- Pregunta Saber 11 (honor y guerra)
@@ -146,159 +125,6 @@ function PreguntaPanel({ contexto, guerra, onDone }: { contexto: "honor" | "guer
   );
 }
 
-// ---------------------------------------------------------------- PvP
-type PvpEstado = {
-  partida: null | { id: string; modo: number; estado: string; ronda: number; rondas: number; puntos_1: number; puntos_2: number; ganador: number | null; motivo: string | null; mi_equipo: number; ahora: string };
-  ronda?: null | { n: number; pregunta: { texto: string; opciones: string[]; pasaje?: string | null; pasajeTitulo?: string | null }; materia: string; inicia_at: string; termina_at: string; cerrada: boolean; correcta: string | null; mi_respuesta: { opcion: string; acierto: boolean | null; puntos: number | null } | null };
-  jugadores?: { nombre: string; equipo: number; puntos: number; aciertos: number; racha: number; abandono: boolean; yo: boolean; respondio: boolean }[];
-  cola?: { modo: number; desde: string; en_cola: number } | null;
-  grupo?: { id: string; modo: number; lider: string; miembros: string[] } | null;
-};
-
-function PvpPanel({ miId, clanId, clanMiembros }: { miId: string | null; clanId: string | null; clanMiembros: Miembro[] }) {
-  const [st, setSt] = useState<PvpEstado | null>(null);
-  const [modo, setModo] = useState(1);
-  const [msg, setMsg] = useState<string | null>(null);
-  const [invites, setInvites] = useState<{ lider: string; nombre: string; modo: number }[]>([]);
-  const chan = useRef<RealtimeChannel | null>(null);
-  const skew = useRef(0);
-  const refresh = useCallback(async () => {
-    const r = await api<PvpEstado>("/api/el-dorado/pvp");
-    if (r.ok) {
-      setSt(r.data);
-      if (r.data.partida?.ahora) skew.current = new Date(r.data.partida.ahora).getTime() - Date.now();
-    } else setMsg(r.data.error ?? "PvP no disponible.");
-  }, []);
-  const [now, setNow] = useState(0);
-  useEffect(() => {
-    const first = window.setTimeout(() => void refresh(), 0);
-    const t = window.setInterval(() => void refresh(), st?.partida?.estado === "en_curso" ? 1000 : 3000);
-    // Reloj local corregido con la hora del servidor (solo para mostrar la cuenta atrás).
-    const clock = window.setInterval(() => setNow(Date.now() + skew.current), 250);
-    return () => { window.clearTimeout(first); window.clearInterval(t); window.clearInterval(clock); };
-  }, [refresh, st?.partida?.estado]);
-  // Invitaciones a grupo por el canal privado del clan (efímeras; unirse lo valida el servidor).
-  useEffect(() => {
-    if (!clanId) return;
-    let ch: RealtimeChannel | null = null;
-    void supabase.realtime.setAuth().then(() => {
-      ch = supabase.channel(`clan:${clanId}`, { config: { private: true, broadcast: { self: false } } })
-        .on("broadcast", { event: "pvp-invite" }, ({ payload }) => {
-          const p = payload as { para?: string; lider?: string; nombre?: string; modo?: number };
-          if (p.para === miId && typeof p.lider === "string") setInvites((l) => [...l.filter((x) => x.lider !== p.lider), { lider: p.lider!, nombre: String(p.nombre ?? "Un compañero"), modo: Number(p.modo ?? 2) }]);
-        })
-        .subscribe();
-      chan.current = ch;
-    });
-    return () => { if (ch) void supabase.removeChannel(ch); };
-  }, [clanId, miId]);
-
-  const act = async (body: Record<string, unknown>) => {
-    setMsg(null);
-    const r = await api<{ estado?: string; faltan?: number; error?: string }>("/api/el-dorado/pvp", body);
-    if (!r.ok) setMsg(r.data.error ?? "No se pudo.");
-    await refresh();
-    return r;
-  };
-  const p = st?.partida;
-  const ronda = st?.ronda;
-  const left = ronda ? Math.max(0, Math.ceil((new Date(ronda.termina_at).getTime() - now) / 1000)) : 0;
-  const starts = ronda ? Math.max(0, Math.ceil((new Date(ronda.inicia_at).getTime() - now) / 1000)) : 0;
-
-  if (p && (p.estado === "en_curso" || p.ronda > 0)) {
-    const mio = p.mi_equipo === 1 ? p.puntos_1 : p.puntos_2;
-    const rival = p.mi_equipo === 1 ? p.puntos_2 : p.puntos_1;
-    return (
-      <div className={styles.pvp}>
-        <div className={styles.marcador}>
-          <span>Tu equipo <b>{mio}</b></span>
-          <span>Ronda {p.ronda}/{p.rondas} · {p.modo}v{p.modo}</span>
-          <span><b>{rival}</b> Rivales</span>
-        </div>
-        {p.estado === "terminada" ? (
-          <div className={styles.final}>
-            <h3>{p.ganador === 0 ? "Empate" : p.ganador === p.mi_equipo ? "¡Victoria!" : "Derrota"}</h3>
-            <p>{p.motivo === "abandono" ? "Un equipo abandonó la partida." : "La partida terminó."} El resultado ya quedó guardado.</p>
-          </div>
-        ) : ronda ? (
-          <div className={styles.pregunta}>
-            <p className={styles.meta}>{ronda.materia} · {starts > 0 ? `empieza en ${starts}` : ronda.cerrada ? "ronda cerrada" : `${left} s`}</p>
-            {ronda.pregunta.pasaje && <details className={styles.pasaje}><summary>{ronda.pregunta.pasajeTitulo ?? "Texto"}</summary><p>{ronda.pregunta.pasaje}</p></details>}
-            <p className={styles.enunciado}>{ronda.pregunta.texto}</p>
-            <div className={styles.opciones}>
-              {ronda.pregunta.opciones.map((o) => (
-                <button key={o} type="button" className={styles.opcion} disabled={Boolean(ronda.mi_respuesta) || ronda.cerrada || starts > 0}
-                  data-estado={ronda.cerrada ? (o === ronda.correcta ? "correcta" : ronda.mi_respuesta?.opcion === o ? "mal" : undefined) : ronda.mi_respuesta?.opcion === o ? "elegida" : undefined}
-                  onClick={() => act({ accion: "responder", partida: p.id, n: ronda.n, opcion: o })}>
-                  {o}
-                </button>
-              ))}
-            </div>
-            {ronda.mi_respuesta && !ronda.cerrada && <p className={styles.meta}>Respuesta enviada. Esperando a los demás…</p>}
-          </div>
-        ) : <p>Preparando la primera ronda…</p>}
-        <ul className={styles.jugadores}>
-          {(st?.jugadores ?? []).map((j, i) => (
-            <li key={i} data-equipo={j.equipo === p.mi_equipo ? "mio" : "rival"} data-yo={j.yo || undefined}>
-              <span>{j.nombre}{j.abandono ? " (se fue)" : ""}</span>
-              <span>{j.puntos} pts · {j.aciertos} aciertos{j.racha > 1 ? ` · racha ${j.racha}` : ""}{p.estado === "en_curso" && j.respondio ? " · listo" : ""}</span>
-            </li>
-          ))}
-        </ul>
-        {msg && <p className={styles.error} role="alert">{msg}</p>}
-        {p.estado === "terminada" && <button type="button" className={styles.btn} onClick={() => setSt(null)}>Volver</button>}
-      </div>
-    );
-  }
-
-  const grupo = st?.grupo;
-  const soyLider = grupo?.lider === miId;
-  return (
-    <div className={styles.pvp}>
-      <p>Combates de preguntas Saber 11 contra jugadores reales: misma pregunta para todos, tiempo del servidor, la precisión manda. El nivel, las PeakCoins y los cosméticos no dan ventaja.</p>
-      <div className={styles.modos} role="radiogroup" aria-label="Modalidad">
-        {[1, 2, 3, 4, 5].map((m) => (
-          <button key={m} type="button" role="radio" aria-checked={modo === m} className={styles.modo} onClick={() => setModo(m)}>{m}v{m}</button>
-        ))}
-      </div>
-      {st?.cola ? (
-        <div className={styles.cola}>
-          <p>Buscando {st.cola.modo}v{st.cola.modo}: {st.cola.en_cola} de {st.cola.modo * 2} jugadores reales en cola.</p>
-          <button type="button" className={styles.btn} onClick={() => act({ accion: "salir" })}>Salir de la cola</button>
-        </div>
-      ) : (
-        <button type="button" className={styles.btnGold} onClick={() => act({ accion: "cola", modo: grupo ? grupo.modo : modo })} disabled={Boolean(grupo && !soyLider)}>
-          {grupo ? (soyLider ? `Buscar partida con mi grupo (${grupo.modo}v${grupo.modo})` : "El líder del grupo busca la partida") : `Buscar partida ${modo}v${modo}`}
-        </button>
-      )}
-      <section className={styles.grupo}>
-        <h3>Grupo</h3>
-        {grupo ? (
-          <>
-            <p>{grupo.miembros.length} de {grupo.modo} jugadores.</p>
-            {soyLider && clanMiembros.filter((m) => m.user_id !== miId && !grupo.miembros.includes(m.user_id)).map((m) => (
-              <button key={m.user_id} type="button" className={styles.btnSmall} onClick={() => {
-                void chan.current?.send({ type: "broadcast", event: "pvp-invite", payload: { para: m.user_id, lider: miId, nombre: "Tu compañero de clan", modo: grupo.modo } });
-                setMsg(`Invitación enviada a ${m.nombre}.`);
-              }}>Invitar a {m.nombre}</button>
-            ))}
-            <button type="button" className={styles.btnSmall} onClick={() => act({ accion: "grupo", grupo: "salir" })}>Salir del grupo</button>
-          </>
-        ) : (
-          <button type="button" className={styles.btn} disabled={modo < 2} onClick={() => act({ accion: "grupo", grupo: "crear", modo })}>Crear grupo {modo >= 2 ? `${modo}v${modo}` : "(elige 2v2 o más)"}</button>
-        )}
-        {invites.map((i) => (
-          <div key={i.lider} className={styles.invite}>
-            <span>{i.nombre} te invita a su grupo {i.modo}v{i.modo}.</span>
-            <button type="button" className={styles.btnSmall} onClick={async () => { await act({ accion: "grupo", grupo: "unir", jugador: i.lider }); setInvites((l) => l.filter((x) => x.lider !== i.lider)); }}>Unirme</button>
-          </div>
-        ))}
-      </section>
-      {msg && <p className={styles.note} role="status">{msg}</p>}
-    </div>
-  );
-}
-
 // ---------------------------------------------------------------- Aplicación
 export default function ClanesApp() {
   const [panel, setPanel] = useState<Panel | null>(null);
@@ -307,7 +133,6 @@ export default function ClanesApp() {
   const [miId, setMiId] = useState<string | null>(null);
   const [busqueda, setBusqueda] = useState("");
   const [resultados, setResultados] = useState<(Descubierto & { descripcion: string; victorias: number })[]>([]);
-  const [ranking, setRanking] = useState<{ clanes: { nombre: string; etiqueta: string; color: string; honor: number; etapa: number; victorias: number }[]; pvp: { nombre: string; rating: number; victorias: number; partidas: number }[] } | null>(null);
   const [form, setForm] = useState({ nombre: "", etiqueta: "", region: "pradera", emblema: "sol", estandarte: "franjas", color: "#b3262e", descripcion: "" });
   const [error, setError] = useState<string | null>(null);
 
@@ -337,7 +162,6 @@ export default function ClanesApp() {
   const openTab = (t: (typeof TABS)[number]) => {
     setTab(t);
     if (t === "buscar") void buscar();
-    if (t === "clasificacion") void api<NonNullable<typeof ranking>>("/api/el-dorado/clasificacion").then((r) => r.ok && setRanking(r.data));
   };
 
   if (error) return <main className={styles.page}><div className={styles.board}><h1 className={styles.title}>Clanes</h1><p className={styles.error}>{error}</p><Link className={styles.btn} href="/aprender/el-dorado">Volver a El Dorado</Link></div></main>;
@@ -348,19 +172,19 @@ export default function ClanesApp() {
   const puede = (accion: "mejorar" | "guerra" | "invitar" | "gestionar") => rol && (accion === "invitar" ? rol !== "miembro" : rol === "lider" || rol === "colider");
 
   return (
-    <main className={styles.page}>
-      <div className={styles.board}>
-        <header className={styles.head}>
+    <main className={`${styles.page} ${tab === "mapa" ? styles.pageMap : ""}`}>
+      <div className={`${styles.board} ${tab === "mapa" ? styles.boardMap : ""}`}>
+        <header className={`${styles.head} ${tab === "mapa" ? styles.mapHead : ""}`}>
           <Link href="/aprender/el-dorado" className={styles.back}>El Dorado</Link>
           <h1 className={styles.title}>Clanes</h1>
           {clan && <span className={styles.clanTag}><Escudo color={clan.color} etiqueta={clan.etiqueta} /> {clan.nombre} · {ROL[rol!]}</span>}
         </header>
-        <nav className={styles.tabs} role="tablist">
-          {TABS.filter((t) => clan || ["mapa", "clan", "buscar", "pvp", "clasificacion", "exploracion"].includes(t)).map((t) => (
+        <nav className={`${styles.tabs} ${tab === "mapa" ? styles.mapTabs : ""}`} role="tablist" aria-label="Menú de clanes">
+          {TABS.filter((t) => clan || ["mapa", "clan", "buscar", "exploracion"].includes(t)).map((t) => (
             <button key={t} type="button" role="tab" aria-selected={tab === t} className={styles.tab} onClick={() => openTab(t)}>{TAB_LABEL[t]}</button>
           ))}
         </nav>
-        {msg && <p className={msg.tone === "error" ? styles.error : styles.note} role="status">{msg.text}</p>}
+        {msg && <p className={`${msg.tone === "error" ? styles.error : styles.note} ${tab === "mapa" ? styles.mapToast : ""}`} role="status">{msg.text}</p>}
 
         {tab === "clan" && !clan && (
           <section className={styles.grid2}>
@@ -447,33 +271,6 @@ export default function ClanesApp() {
           </section>
         )}
 
-        {tab === "fortaleza" && clan && panel.estructuras && (
-          <section>
-            <div className={styles.fortalezaWrap}>
-              <FortalezaVista clan={clan} estructuras={panel.estructuras} />
-              <p className={styles.etapa}>Nivel {clan.nivel} de 40 · {ETAPAS[clan.etapa - 1]}{clan.nivel < 40 ? ` · nivel ${clan.nivel + 1} con ${50 * clan.nivel * clan.nivel} de honor histórico` : " · nivel máximo"}</p>
-            </div>
-            <ul className={styles.estructuras}>
-              {Object.keys(ESTRUCTURA).map((k) => {
-                const e = panel.estructuras![k];
-                const costo = panel.costos?.[`${k}:${(e?.nivel ?? 0) + 1}`];
-                const enObra = e && !e.lista;
-                return (
-                  <li key={k} className={styles.estructura}>
-                    <b>{ESTRUCTURA[k]}</b>
-                    <span>Nivel {e?.nivel ?? 0} de 40{enObra ? " · en construcción" : ""}</span>
-                    {costo && <small>{costo.honor} honor{Object.keys(costo.materiales).length ? ` · ${Object.entries(costo.materiales).map(([m, n]) => `${n} ${m}`).join(", ")}` : ""}{costo.minutos ? ` · ${costo.minutos} min` : ""}{costo.nivel > clan.nivel ? ` · requiere clan nivel ${costo.nivel}` : ""}</small>}
-                    {puede("mejorar") && costo && (
-                      <button type="button" className={styles.btnSmall} disabled={Boolean(enObra) || clan.honor_disponible < costo.honor || costo.nivel > clan.nivel}
-                        onClick={() => act({ accion: "mejorar", estructura: k }, `${ESTRUCTURA[k]} mejorada.`)}>Mejorar</button>
-                    )}
-                  </li>
-                );
-              })}
-            </ul>
-          </section>
-        )}
-
         {tab === "honor" && clan && (
           <section className={styles.grid2}>
             <div className={styles.card}><h2>Ganar honor</h2><PreguntaPanel contexto="honor" onDone={load} /></div>
@@ -539,8 +336,6 @@ export default function ClanesApp() {
           </section>
         )}
 
-        {tab === "pvp" && <PvpPanel miId={miId} clanId={clan?.id ?? null} clanMiembros={panel.miembros ?? []} />}
-
         {tab === "historial" && clan && (
           <ol className={styles.historial}>
             {panel.historial?.map((h, i) => <li key={i}><time>{new Date(h.at).toLocaleString("es-CO")}</time> {HISTORIA[h.tipo] ?? h.tipo}{h.tipo === "estructura_mejorada" ? `: ${ESTRUCTURA[String(h.datos.estructura)] ?? ""} nivel ${String(h.datos.nivel)}` : ""}</li>)}
@@ -566,12 +361,6 @@ export default function ClanesApp() {
           </section>
         )}
 
-        {tab === "clasificacion" && (
-          <section className={styles.grid2}>
-            <div className={styles.card}><h2>Clanes por honor</h2><ol className={styles.ranking}>{ranking?.clanes.map((c, i) => <li key={i}><span><Escudo color={c.color} etiqueta={c.etiqueta} /> {c.nombre}</span><b>{c.honor}</b></li>)}</ol></div>
-            <div className={styles.card}><h2>PvP</h2><ol className={styles.ranking}>{ranking?.pvp.map((j, i) => <li key={i}><span>{j.nombre} · {j.victorias}/{j.partidas}</span><b>{j.rating}</b></li>)}</ol></div>
-          </section>
-        )}
       </div>
     </main>
   );

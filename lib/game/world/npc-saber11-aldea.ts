@@ -161,9 +161,9 @@ export const NPC_SABER11_ALDEA: Record<string, NpcTopicAldea[]> = {
       id: "s11-aldea-bruja-modals-passive",
       pregunta: "How can I give orders, advice and warnings in the village rules?",
       lineas: [
-        "Los verbos modales expresan posibilidad, consejo u obligación: **might** (posibilidad), **should** (consejo), **must** (obligación fuerte).",
+        "Los modales expresan posibilidad (**might**), consejo (**should**) u obligación (**must**).",
         "La voz pasiva pone el énfasis en la acción: 'The gate was locked', sin mencionar quién la cerró.",
-        "Después de un modal se usa el verbo en forma base; en la voz pasiva se utiliza **be + past participle**.",
+        "Tras un modal va el verbo base; la voz pasiva usa **be + past participle**.",
       ]
     }
   ],

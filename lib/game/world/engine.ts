@@ -553,13 +553,25 @@ export class World {
         for (const a of this.actors.values()) if (a.kind === "enemy" && a.state !== "dead" && !a.hidden) out.push(a);
         return out;
       },
+      findPath: (start, goal, isBlocked) => findGridPath(start, goal, {
+        cols: this.map.cw, rows: this.map.ch, cellSize: CELL, maxRadius: 22, maxNodes: 1200,
+        isBlocked: (cellX: number, cellY: number) => isBlocked((cellX + 0.5) * CELL, (cellY + 0.5) * CELL),
+      }),
     }, this.map.seed);
   }
 
   /** Habitantes de la aldea, el caserío, el puerto y la laguna (una sola vez; no en el Inframundo). */
   setVecinos(manifest: VecinosManifest & { niebla?: Record<string, string> }) {
     if (this.vecinos || this.infernal) return;
-    this.vecinos = new Vecinos(manifest, { blocked: (x, y) => this.blockedAt(x, y), hour: () => this.clock / 60, player: this.player });
+    this.vecinos = new Vecinos(manifest, {
+      blocked: (x, y) => this.blockedAt(x, y),
+      hour: () => this.clock / 60,
+      player: this.player,
+      findPath: (start, goal, isBlocked) => findGridPath(start, goal, {
+        cols: this.map.cw, rows: this.map.ch, cellSize: CELL, maxRadius: 22, maxNodes: 1200,
+        isBlocked: (cellX: number, cellY: number) => isBlocked((cellX + 0.5) * CELL, (cellY + 0.5) * CELL),
+      }),
+    });
     // Niebla: bosque (fog2), cementerio (fog5) y páramo (fog1). Se carga ahora pero solo se pinta en esas zonas.
     for (const [zona, key] of [["bosque", "fog2"], ["cementerio", "fog5"], ["paramo", "fog1"]] as const) {
       const src = manifest.niebla?.[key];
@@ -1349,7 +1361,7 @@ export class World {
     if (a.state === "return") {
       const reachedHome = this.walkTo(a, spawn, ENEMY_WANDER * 1.6, dt);
       if (reachedHome || fromHome < spawn.r * 0.6 || (a.stuck ?? 0) > 1800) {
-        if (!reachedHome && (a.stuck ?? 0) > 1800) this.unstick(a, spawn);
+        // Si el regreso no es alcanzable, abandona ese intento y patrulla desde donde está.
         a.route = undefined;
         a.routeGoal = undefined;
         a.stuck = 0;
@@ -1367,7 +1379,7 @@ export class World {
     }
     const arrived = this.walkTo(a, a.target!, ENEMY_WANDER, dt);
     if (arrived || (a.stuck ?? 0) > 1400) {
-      if (!arrived) this.unstick(a, spawn);
+      // Cancela la patrulla bloqueada y escoge otro destino desde la posición actual.
       a.target = null;
       a.route = undefined;
       a.routeGoal = undefined;

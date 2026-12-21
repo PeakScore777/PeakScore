@@ -89,3 +89,29 @@ test("acariciar: solo domésticos, se quedan quietos mirándote", () => {
   const fox = f.animals.find((a) => a.species === "fox");
   if (fox) assert.notEqual(f.nearestPettable(fox.x, fox.y, 5)?.species, "fox");
 });
+
+
+test("la fauna usa A* para rodear obstáculos sin atravesarlos ni teletransportarse", () => {
+  const player = { x: -5000, y: -5000, running: false };
+  const w = world(player);
+  const f = new Fauna(manifest, zones, w, 19);
+  const animal = f.animals.find((a) => a.species === "rabbit");
+  assert.ok(animal, "hay un conejo en los hábitats de prueba");
+  const start = { x: animal.x, y: animal.y };
+  let calls = 0;
+  w.water = () => false;
+  w.blocked = (x, y) => x > start.x + 2 && x < start.x + 75 && Math.abs(y - start.y) < 7;
+  w.findPath = (from, goal) => {
+    calls++;
+    return [{ x: from.x, y: from.y + 32 }, { x: goal.x, y: from.y + 32 }];
+  };
+  animal.nextThink = Infinity;
+  animal.target = { x: start.x + 110, y: start.y };
+  animal.state = "flee";
+  animal.route = [];
+  animal.routeGoal = null;
+  for (let i = 0; i < 12; i++) f.update(50, 5000 + i * 50, { x: start.x, y: start.y, w: 900, h: 700 });
+  assert.ok(calls > 0, "solicitó una ruta alternativa");
+  assert.ok(Math.hypot(animal.x - start.x, animal.y - start.y) < 60, "avanzó gradualmente por la ruta");
+  assert.equal(w.blocked(animal.x, animal.y), false, "no quedó dentro del obstáculo");
+});

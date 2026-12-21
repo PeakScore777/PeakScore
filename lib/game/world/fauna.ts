@@ -67,36 +67,23 @@ const CAP_PER_ZONE = 12;
 
 export type AnimalState = "idle" | "walk" | "run" | "flee" | "home" | "rest" | "swim" | "warn";
 export type Animal = {
-  kind: "animal";
-  id: string;
-  species: string;
-  x: number;
-  y: number;
-  dir: Dir;
-  state: AnimalState;
-  since: number;
-  until: number;
-  home: { x: number; y: number };
-  roam: number;
+  kind: "animal"; id: string; species: string; x: number; y: number; dir: Dir; state: AnimalState;
+  since: number; until: number; home: { x: number; y: number }; roam: number;
   target: { x: number; y: number } | null;
-  /** Lado al que mira (granja): solo cambia con movimiento horizontal claro, sin parpadeo. */
-  side?: "left" | "right";
-  /** Hasta cuándo no vuelve a asustarse (evita el vaivén huir/volver). */
-  calmUntil?: number;
-  nextThink: number;
-  stuck: number;
-  frameT: number;
-  frame: number;
+  side?: "left" | "right"; calmUntil?: number; lastThreat?: { x: number; y: number; at: number } | null;
+  nextThink: number; stuck: number; pathFailures: number; route: PathPoint[];
+  routeGoal: PathPoint | null; routeRetryAt: number; frameT: number; frame: number;
   bubble: { text: string; until: number } | null;
 };
-
+type PathPoint = { x: number; y: number };
 type World = {
   blocked: (x: number, y: number) => boolean;
   water: (x: number, y: number) => boolean;
   player: { x: number; y: number; running: boolean };
-  /** Criaturas hostiles cerca (los animales también les huyen). */
   threats: () => { x: number; y: number }[];
+  findPath?: (start: PathPoint, goal: PathPoint, isBlocked: (x: number, y: number) => boolean) => PathPoint[];
 };
+
 
 function mulberry(seed: number) {
   let a = seed >>> 0;
@@ -137,7 +124,7 @@ export class Fauna {
           this.animals.push({
             kind: "animal", id: `${z.id}:${species}:${i}`, species, x: spot.x, y: spot.y, dir: (Math.floor(rnd() * 4) as Dir),
             state: "idle", since: 0, until: rnd() * 3000, home: { ...spot }, roam: rule.roam, target: null,
-            nextThink: rnd() * 600, stuck: 0, frameT: rnd() * 400, frame: 0, bubble: null,
+            nextThink: rnd() * 600, stuck: 0, pathFailures: 0, route: [], routeGoal: null, routeRetryAt: 0, frameT: rnd() * 400, frame: 0, bubble: null, lastThreat: null,
           });
           placed++;
         }
@@ -169,58 +156,85 @@ export class Fauna {
   }
 
   private think(a: Animal, rule: SpeciesRule, now: number, p: World["player"], threats: { x: number; y: number }[]) {
-    a.nextThink = now + 350 + Math.random() * 450;
+    a.nextThink = now + 380 + Math.random() * 420;
     const dp = Math.hypot(p.x - a.x, p.y - a.y);
-    // Huir del jugador (más lejos si corre) o de cualquier criatura hostil cerca.
-    const scare = rule.flee * (p.running ? 1.6 : 1);
-    let from: { x: number; y: number } | null = scare > 0 && dp < scare ? p : null;
-    if (!from && rule.temper !== "territorial") for (const t of threats) if (Math.hypot(t.x - a.x, t.y - a.y) < 120) { from = t; break; }
-    if (from && a.state !== "flee" && now >= (a.calmUntil ?? 0)) {
-      const ang = Math.atan2(a.y - from.y, a.x - from.x) + (Math.random() - 0.5) * 0.6;
-      a.target = { x: a.x + Math.cos(ang) * 150, y: a.y + Math.sin(ang) * 150 };
-      this.setState(a, "flee", now, 2200);
-      return;
-    }
-    // Los territoriales advierten (gruñido, animación de ataque) y no persiguen: no son enemigos.
-    if (rule.temper === "territorial" && dp < 70 && a.state !== "warn") {
-      a.dir = dirTo(a, p);
-      a.target = null;
-      this.setState(a, "warn", now, 900);
-      a.bubble = { text: a.species === "bear" ? "¡Grrr!" : "¡Grr!", until: now + 1200 };
-      return;
-    }
     if (a.state === "flee" || a.state === "warn") {
       if (now < a.until) return;
-      // Tras huir se queda quieto mirando un rato; no vuelve corriendo hacia el jugador.
-      a.target = null;
-      a.calmUntil = now + 4000;
-      this.setState(a, "idle", now, 2500 + Math.random() * 2000);
+      a.target = null; a.route = []; a.routeGoal = null;
+      a.calmUntil = now + (a.state === "flee" ? 4200 : 2600);
+      this.setState(a, "idle", now, 1800 + Math.random() * 1600);
+    }
+
+    let nearestThreat: { x: number; y: number; d: number } | null = null;
+    for (const threat of threats) {
+      const d = Math.hypot(threat.x - a.x, threat.y - a.y);
+      if (d < 175 && (!nearestThreat || d < nearestThreat.d)) nearestThreat = { ...threat, d };
+    }
+    const hostileNear = Boolean(nearestThreat && nearestThreat.d < 125);
+    const territorialPlayerNear = rule.temper === "territorial" && dp < 76;
+    if ((hostileNear || territorialPlayerNear) && now >= (a.calmUntil ?? 0)) {
+      const source = nearestThreat && hostileNear ? nearestThreat : p;
+      a.dir = dirTo(a, source);
+      a.target = null; a.route = []; a.routeGoal = null;
+      a.lastThreat = { x: source.x, y: source.y, at: now };
+      this.setState(a, "warn", now, 1050 + Math.random() * 450);
+      a.bubble = { text: a.species === "bear" ? "¡GRRR!" : "¡Grr!", until: now + 1350 };
       return;
     }
-    // Domésticos: el perro se acerca a saludar al jugador (sin pegarse: se queda a unos pasos).
-    if (a.species === "dog" && dp > 46 && dp < 150 && !p.running && Math.hypot(a.x - a.home.x, a.y - a.home.y) < a.roam * 2 && Math.random() < 0.55) {
+
+    const scare = rule.flee * (p.running ? 1.6 : 1);
+    let source: { x: number; y: number } | null = scare > 0 && dp < scare ? p : null;
+    if (!source && rule.temper !== "territorial" && nearestThreat) source = nearestThreat;
+    if (source && now >= (a.calmUntil ?? 0)) {
+      const away = Math.atan2(a.y - source.y, a.x - source.x);
+      const offsets = [0, 0.45, -0.45, 0.9, -0.9, 1.35, -1.35, 1.8, -1.8, 2.4, -2.4, Math.PI];
+      let goal: PathPoint | null = null;
+      let bestScore = -Infinity;
+      for (const offset of offsets) {
+        const angle = away + offset;
+        const point = { x: a.x + Math.cos(angle) * 150, y: a.y + Math.sin(angle) * 150 };
+        const free = rule.vuela || (rule.nada
+          ? (!this.world.blocked(point.x, point.y) || this.world.water(point.x, point.y))
+          : (!this.world.blocked(point.x, point.y) && !this.world.water(point.x, point.y)));
+        if (!free) continue;
+        const separation = Math.hypot(point.x - source.x, point.y - source.y);
+        const fromHome = Math.hypot(point.x - a.home.x, point.y - a.home.y);
+        const score = separation - Math.max(0, fromHome - a.roam) * 0.22;
+        if (score > bestScore) { bestScore = score; goal = point; }
+      }
+      if (goal) {
+        a.lastThreat = { x: source.x, y: source.y, at: now };
+        a.target = goal; a.route = []; a.routeGoal = null;
+        this.setState(a, "flee", now, 2600);
+        return;
+      }
+    }
+
+    if (a.species === "dog" && dp > 46 && dp < 150 && !p.running &&
+        Math.hypot(a.x - a.home.x, a.y - a.home.y) < a.roam * 2 && Math.random() < 0.42) {
       const ang = Math.atan2(a.y - p.y, a.x - p.x);
-      a.target = { x: p.x + Math.cos(ang) * 30, y: p.y + Math.sin(ang) * 22 };
-      this.setState(a, "walk", now, 2500);
+      a.target = { x: p.x + Math.cos(ang) * 34, y: p.y + Math.sin(ang) * 28 };
+      a.route = []; a.routeGoal = null;
+      this.setState(a, "walk", now, 3200);
+      a.bubble = { text: "¡Guau!", until: now + 1100 };
       return;
     }
-    // Lejos de casa: volver.
-    if (Math.hypot(a.x - a.home.x, a.y - a.home.y) > a.roam * 1.6 && a.state !== "home" && dp > scare * 1.8) {
-      a.target = { ...a.home };
-      this.setState(a, "home", now, 8000);
+    if (Math.hypot(a.x - a.home.x, a.y - a.home.y) > a.roam * 1.6 &&
+        a.state !== "home" && dp > scare * 1.8) {
+      a.target = { ...a.home }; a.route = []; a.routeGoal = null;
+      this.setState(a, "home", now, 9000);
       return;
     }
     if (now < a.until) return;
-    // Rutina: descansar / pastar / caminar / nadar.
     const roll = Math.random();
     if (roll < 0.45) {
-      a.target = null;
+      a.target = null; a.route = []; a.routeGoal = null;
       this.setState(a, roll < 0.15 ? "rest" : "idle", now, rule.rest[0] + Math.random() * (rule.rest[1] - rule.rest[0]));
     } else {
-      const t = this.pickTarget(a, rule);
-      if (t) {
-        a.target = t;
-        this.setState(a, rule.nada && this.world.water(t.x, t.y) ? "swim" : "walk", now, 7000);
+      const target = this.pickTarget(a, rule);
+      if (target) {
+        a.target = target; a.route = []; a.routeGoal = null;
+        this.setState(a, rule.nada && this.world.water(target.x, target.y) ? "swim" : "walk", now, 7000);
       }
     }
   }
@@ -245,48 +259,87 @@ export class Fauna {
   }
 
   private step(a: Animal, rule: SpeciesRule, dt: number, now: number) {
-    // Animación al fps de la hoja.
     const anim = this.animFor(a);
     const fps = anim?.fps ?? 6;
     const frames = anim?.frames ?? 4;
     a.frameT += dt;
-    const ms = 1000 / fps;
-    while (a.frameT >= ms) {
-      a.frameT -= ms;
+    const frameMs = 1000 / Math.max(1, fps);
+    while (a.frameT >= frameMs) {
+      a.frameT -= frameMs;
       a.frame = anim && !anim.loop ? Math.min(frames - 1, a.frame + 1) : (a.frame + 1) % frames;
     }
     if (a.bubble && now > a.bubble.until) a.bubble = null;
     if (!a.target || a.state === "idle" || a.state === "rest" || a.state === "warn") return;
+
+    const target = a.target;
     const running = a.state === "flee";
-    const speed = speedOf(this.manifest, a.species, running ? "run" : "walk") * (a.state === "home" ? 1.4 : 1);
-    const dx = a.target.x - a.x;
-    const dy = a.target.y - a.y;
-    const d = Math.hypot(dx, dy);
-    if (d < 3) {
-      a.target = null;
+    const speed = speedOf(this.manifest, a.species, running ? "run" : "walk") * (a.state === "home" ? 1.25 : 1);
+    const free = (x: number, y: number) => {
+      if (rule.vuela) return true;
+      if (rule.nada) return !this.world.blocked(x, y) || this.world.water(x, y);
+      return !this.world.blocked(x, y) && !this.world.water(x, y);
+    };
+    if (Math.hypot(target.x - a.x, target.y - a.y) <= 4) {
+      a.target = null; a.route = []; a.routeGoal = null; a.pathFailures = 0;
       this.setState(a, "idle", now, rule.rest[0]);
       return;
     }
-    const k = Math.min(d, (speed * dt) / 1000) / d;
-    const nx = a.x + dx * k;
-    const ny = a.y + dy * k;
-    const free = (x: number, y: number) => rule.vuela || (rule.nada ? !this.world.blocked(x, y) || this.world.water(x, y) : !this.world.blocked(x, y) && !this.world.water(x, y));
-    let moved = false;
-    if (free(nx, ny)) { a.x = nx; a.y = ny; moved = true; }
-    else if (free(nx, a.y)) { a.x = nx; moved = true; }
-    else if (free(a.x, ny)) { a.y = ny; moved = true; }
-    // Histéresis: solo cambia de eje cuando el otro domina con claridad (sin temblar en diagonal).
-    const horiz = a.dir === 1 || a.dir === 2;
-    const useH = horiz ? Math.abs(dx) * 1.4 >= Math.abs(dy) : Math.abs(dx) > Math.abs(dy) * 1.4;
-    a.dir = useH ? (dx < 0 ? 1 : 2) : dy < 0 ? 3 : 0;
-    if (Math.abs(dx) > 2 && Math.abs(dx) > Math.abs(dy) * 0.35) a.side = dx < 0 ? "left" : "right";
-    a.stuck = moved ? 0 : a.stuck + dt;
-    if (a.stuck > 700) {
-      a.stuck = 0;
-      a.target = null;
-      this.setState(a, "idle", now, 600);
+    if (a.routeGoal && Math.hypot(a.routeGoal.x - target.x, a.routeGoal.y - target.y) > 12) {
+      a.route = []; a.routeGoal = null;
     }
-    if (rule.nada) a.state = this.world.water(a.x, a.y) && a.state !== "flee" && a.state !== "home" ? "swim" : a.state;
+
+    const maxStep = Math.max(0, (speed * dt) / 1000);
+    if (a.route.length && Math.hypot(a.route[0].x - a.x, a.route[0].y - a.y) <= Math.max(7, maxStep * 1.8)) a.route.shift();
+
+    let destination = a.route[0] ?? target;
+    let dx = destination.x - a.x, dy = destination.y - a.y;
+    let distance = Math.hypot(dx, dy);
+    let amount = Math.min(distance, maxStep);
+    let nx = distance > 0 ? a.x + (dx / distance) * amount : a.x;
+    let ny = distance > 0 ? a.y + (dy / distance) * amount : a.y;
+    const crowded = (x: number, y: number) => this.animals.some((other) => other !== a && Math.hypot(other.x - x, other.y - y) < 11);
+    let moved = false;
+    if (free(nx, ny) && !crowded(nx, ny)) { a.x = nx; a.y = ny; moved = true; }
+    else if (free(nx, a.y) && !crowded(nx, a.y)) { a.x = nx; moved = true; }
+    else if (free(a.x, ny) && !crowded(a.x, ny)) { a.y = ny; moved = true; }
+
+    if (!moved && this.world.findPath && now >= a.routeRetryAt && !rule.vuela) {
+      const route = this.world.findPath({ x: a.x, y: a.y }, target, (x, y) => !free(x, y) || crowded(x, y));
+      a.route = route; a.routeGoal = { x: target.x, y: target.y };
+      a.routeRetryAt = now + (route.length ? 1000 : 550);
+      if (route.length) {
+        destination = route[0];
+        dx = destination.x - a.x; dy = destination.y - a.y;
+        distance = Math.hypot(dx, dy); amount = Math.min(distance, maxStep);
+        nx = distance > 0 ? a.x + (dx / distance) * amount : a.x;
+        ny = distance > 0 ? a.y + (dy / distance) * amount : a.y;
+        if (free(nx, ny) && !crowded(nx, ny)) { a.x = nx; a.y = ny; moved = true; }
+        else if (free(nx, a.y) && !crowded(nx, a.y)) { a.x = nx; moved = true; }
+        else if (free(a.x, ny) && !crowded(a.x, ny)) { a.y = ny; moved = true; }
+      } else a.pathFailures++;
+    }
+
+    const useHorizontal = Math.abs(dx) > Math.abs(dy) * 1.2;
+    if (moved) { a.stuck = 0; a.pathFailures = 0; }
+    else a.stuck += dt;
+    a.dir = useHorizontal ? (dx < 0 ? 1 : 2) : dy < 0 ? 3 : 0;
+    if (Math.abs(dx) > 2 && Math.abs(dx) > Math.abs(dy) * 0.35) a.side = dx < 0 ? "left" : "right";
+    if (a.route.length && Math.hypot(a.route[0].x - a.x, a.route[0].y - a.y) <= Math.max(7, maxStep * 1.8)) a.route.shift();
+
+    if (a.stuck > 1600 && now >= a.routeRetryAt) {
+      a.route = []; a.routeGoal = null;
+      if (this.world.findPath && !rule.vuela) {
+        const route = this.world.findPath({ x: a.x, y: a.y }, target, (x, y) => !free(x, y) || crowded(x, y));
+        a.route = route; a.routeGoal = { x: target.x, y: target.y }; a.routeRetryAt = now + 650;
+        if (!route.length) a.pathFailures++;
+      }
+    }
+    if (a.pathFailures >= 4 && a.stuck > 2400) {
+      a.target = null; a.route = []; a.routeGoal = null; a.stuck = 0; a.pathFailures = 0;
+      this.setState(a, "idle", now, 1400 + Math.random() * 900);
+      if (running) a.calmUntil = now + 3500;
+    }
+    if (rule.nada && this.world.water(a.x, a.y) && a.state !== "flee" && a.state !== "home") a.state = "swim";
   }
 
   /** La animación que corresponde al estado (con equivalencias por especie: hop, fly, swim, sit). */
@@ -337,13 +390,18 @@ export class Fauna {
       g.drawImage(img, col * anim.fw, 0, anim.fw, anim.fh, Math.round(a.x - anim.fw / 2), Math.round(a.y - anim.fh + 4), anim.fw, anim.fh);
     }
     if (a.bubble) {
+      const lines = wrapAnimalBubble(a.bubble.text, 18, 2);
       g.font = "8px monospace";
-      g.textAlign = "center";
-      g.fillStyle = "#fff";
-      g.strokeStyle = "#000";
-      g.lineWidth = 2;
-      g.strokeText(a.bubble.text, Math.round(a.x), Math.round(a.y - 30));
-      g.fillText(a.bubble.text, Math.round(a.x), Math.round(a.y - 30));
+      const width = Math.min(124, Math.max(...lines.map((line) => g.measureText(line).width), 30) + 12);
+      const height = 10 + lines.length * 10;
+      const pivotY = s ? s.pivot[1] : 30;
+      const x = Math.round(a.x - width / 2);
+      const y = Math.round(a.y - pivotY - height - 8);
+      g.fillStyle = "rgba(0,0,0,0.45)"; g.fillRect(x - 2, y - 2, width + 4, height + 4);
+      g.fillStyle = "#d4b15c"; g.fillRect(x - 1, y - 1, width + 2, height + 2);
+      g.fillStyle = "#111827"; g.fillRect(x, y, width, height);
+      g.textAlign = "center"; g.fillStyle = "#fff2d0";
+      lines.forEach((line, index) => g.fillText(line, x + width / 2, y + 10 + index * 10));
     }
   }
 
@@ -381,4 +439,22 @@ function hash(s: string) {
   let h = 2166136261;
   for (const ch of s) h = Math.imul(h ^ ch.charCodeAt(0), 16777619) >>> 0;
   return h;
+}
+
+
+function wrapAnimalBubble(text: string, maxChars: number, maxLines: number) {
+  const words = text.trim().split(/\s+/);
+  const lines: string[] = [];
+  let line = "";
+  let index = 0;
+  for (; index < words.length; index++) {
+    const candidate = line ? line + " " + words[index] : words[index];
+    if (candidate.length > maxChars && line) {
+      lines.push(line); line = words[index];
+      if (lines.length >= maxLines) break;
+    } else line = candidate;
+  }
+  if (line && lines.length < maxLines) lines.push(line);
+  if (index < words.length - 1 && lines.length) lines[lines.length - 1] = lines[lines.length - 1].slice(0, maxChars - 1) + "…";
+  return lines.length ? lines : [""];
 }

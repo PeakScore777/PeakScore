@@ -71,3 +71,23 @@ test("mapa: los adornos no tapan caminos, NPC principales ni puertas; las casas 
     assert.ok(isSolid(m, o.x, o.y - 4), `${o.ref} no bloquea su base`);
   }
 });
+
+
+test("los habitantes nuevos usan A* para rodear obstáculos y nunca saltan al destino", () => {
+  const w = mundo(9);
+  const v = new Vecinos(manifest, w);
+  const a = v.list[0];
+  for (const other of v.list.slice(1)) other.hidden = true;
+  const start = { x: a.x, y: a.y };
+  let routeCalls = 0;
+  w.blocked = (x, y) => x > start.x + 2 && x < start.x + 70 && Math.abs(y - start.y) < 7;
+  w.findPath = (from, goal) => {
+    routeCalls++;
+    return [{ x: from.x, y: from.y + 32 }, { x: goal.x, y: from.y + 32 }];
+  };
+  a.target = { x: start.x + 100, y: start.y, dir: "right" };
+  for (let i = 0; i < 12; i++) v.update(50, 5000 + i * 50, view);
+  assert.ok(routeCalls > 0, "solicitó una ruta alternativa");
+  assert.ok(a.x < start.x + 24, "no atravesó el obstáculo ni se teletransportó");
+  assert.equal(w.blocked(a.x, a.y), false, "permanece en una celda transitable");
+});

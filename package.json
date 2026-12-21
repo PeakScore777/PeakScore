@@ -80,8 +80,10 @@
     "@react-three/fiber": "^9.8.2",
     "@supabase/ssr": "^0.12.4",
     "@supabase/supabase-js": "^2.112.0",
+    "easystarjs": "^0.4.4",
     "framer-motion": "^12.43.0",
     "howler": "^2.2.4",
+    "inkjs": "^2.4.0",
     "livekit-client": "2.26.0",
     "livekit-server-sdk": "2.20.1",
     "lucide-react": "^1.28.0",
@@ -90,6 +92,7 @@
     "openai": "^7.4.0",
     "pdf-parse": "^2.4.5",
     "pdfjs-dist": "^6.3.289",
+    "phaser": "^4.3.0",
     "posthog-js": "^1.434.15",
     "qpdf-compress": "0.8.2",
     "raindrop-fx": "github:KingDuane/Raindrop",
@@ -100,7 +103,8 @@
     "tesseract.js": "^7.0.0",
     "three": "^0.185.1",
     "tus-js-client": "4.3.1",
-    "yet-another-react-lightbox": "^3.32.2"
+    "yet-another-react-lightbox": "^3.32.2",
+    "yuka": "^0.7.8"
   },
   "devDependencies": {
     "@tailwindcss/postcss": "^4",

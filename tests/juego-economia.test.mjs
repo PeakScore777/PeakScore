@@ -1,6 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { BOTIN, EQUIPO, RECETAS } from "../lib/game/rpg/items.mjs";
 
 /**
@@ -8,12 +10,13 @@ import { BOTIN, EQUIPO, RECETAS } from "../lib/game/rpg/items.mjs";
  * lo que el juego le muestra al estudiante: misiones, precios y jefes. Se lee
  * como texto porque ese módulo es solo de servidor.
  */
-const root = new URL("../", import.meta.url).pathname;
-const economia = readFileSync(root + "lib/game/server/economia.ts", "utf8");
-const npcs = readFileSync(root + "lib/game/world/npcs.ts", "utf8");
-const inferno = readFileSync(root + "lib/game/world/inferno.ts", "utf8");
-const app = readFileSync(root + "components/game/JuegoApp.tsx", "utf8");
-const sql = readFileSync(root + "supabase/migrations/20261217050000_juego_partida_autoritativa.sql", "utf8");
+const root = fileURLToPath(new URL("../", import.meta.url));
+const readProjectFile = (path) => readFileSync(join(root, path), "utf8");
+const economia = readProjectFile("lib/game/server/economia.ts");
+const npcs = readProjectFile("lib/game/world/npcs.ts");
+const inferno = readProjectFile("lib/game/world/inferno.ts");
+const app = readProjectFile("components/game/JuegoApp.tsx");
+const sql = readProjectFile("supabase/migrations/20261217050000_juego_partida_autoritativa.sql");
 
 function misiones() {
   const block = economia.slice(economia.indexOf("export const MISIONES"), economia.indexOf("};", economia.indexOf("export const MISIONES")));

@@ -123,26 +123,41 @@ export class Vecinos {
 
     for (const v of this.list) {
       if (Math.abs(v.x - view.x) > view.w * 1.4 || Math.abs(v.y - view.y) > view.h * 1.4) continue;
+
       const awake = this.awake(v.of, hour);
       if (!awake) {
         if (!v.hidden && now >= v.retryTargetUntil) {
           const home = { x: t(v.of.casa[0]), y: t(v.of.casa[1]), dir: "up" as Dir };
           if (!v.target || Math.hypot(v.target.x - home.x, v.target.y - home.y) > 8) this.setTarget(v, home);
           if (this.walk(v, dt, now)) {
-            v.hidden = true; v.target = null; v.route = []; v.routeGoal = null;
-          } else if (!v.target) v.until = now + 1200;
+            v.hidden = true;
+            v.target = null;
+            v.route = [];
+            v.routeGoal = null;
+          } else if (!v.target) {
+            v.until = now + 1200;
+          }
         }
       } else {
         if (v.hidden) {
           const door = this.freeDoor(v);
-          v.x = door.x; v.y = door.y; v.hidden = false; v.until = now;
+          v.x = door.x;
+          v.y = door.y;
+          v.hidden = false;
+          v.until = now;
         }
+
         if (v.target) {
           if (this.walk(v, dt, now)) {
             v.until = now + v.of.pausa[0] + Math.random() * (v.of.pausa[1] - v.of.pausa[0]);
-          } else if (!v.target) v.until = Math.max(v.until, now + 700);
+          } else if (!v.target) {
+            v.until = Math.max(v.until, now + 700);
+          }
         } else if (now >= v.until) {
           this.chooseNextPost(v, now);
+        }
+
+        // Cuando el jugador pasa cerca, el habitante lo mira. La charla se abre con E.
         if (Math.hypot(p.x - v.x, p.y - v.y) < 64 && now > v.saludo) {
           v.saludo = now + 30_000;
           if (!v.moving) v.dir = face(v, p);
@@ -152,7 +167,10 @@ export class Vecinos {
       const anim = this.manifest.vecinos![v.of.rol][v.moving ? "walk" : "idle"];
       v.frameT += dt;
       const frameMs = 1000 / Math.max(1, anim.fps);
-      while (v.frameT >= frameMs) { v.frameT -= frameMs; v.frame = (v.frame + 1) % anim.frames; }
+      while (v.frameT >= frameMs) {
+        v.frameT -= frameMs;
+        v.frame = (v.frame + 1) % anim.frames;
+      }
     }
     this.socialize(now);
   }

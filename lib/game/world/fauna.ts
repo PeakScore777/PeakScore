@@ -393,6 +393,8 @@ export class Fauna {
       const col = a.frame % anim.frames;
       g.drawImage(img, col * anim.fw, 0, anim.fw, anim.fh, Math.round(a.x - anim.fw / 2), Math.round(a.y - anim.fh + 4), anim.fw, anim.fh);
     }
+  }
+
   /** El animal doméstico más cercano que se deja acariciar. */
   nearestPettable(x: number, y: number, max = 30) {
     let best: Animal | null = null;
@@ -415,8 +417,6 @@ export class Fauna {
     this.setState(a, "idle", now, 2500);
   }
 }
-
-function dirTo}
 
 function dirTo(a: { x: number; y: number }, b: { x: number; y: number }): Dir {
   const dx = b.x - a.x;

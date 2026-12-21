@@ -64,6 +64,8 @@ export const HABITAT: Record<string, [string, number][]> = {
   torre: [["crow", 2]],
 };
 const CAP_PER_ZONE = 12;
+/** Duración del corazón y del bloqueo temporal del aviso de acariciar. */
+export const PET_FEEDBACK_MS = 1400;
 
 export type AnimalState = "idle" | "walk" | "run" | "flee" | "home" | "rest" | "swim" | "warn";
 export type Animal = {
@@ -411,7 +413,7 @@ export class Fauna {
     if (startedAt === undefined || this.now < startedAt || this.now >= until) return;
 
     const elapsed = this.now - startedAt;
-    const progress = Math.min(1, elapsed / 1400);
+    const progress = Math.min(1, elapsed / PET_FEEDBACK_MS);
     const cell = Math.max(1, Math.round(2 * (1 + Math.sin(elapsed / 82) * 0.12)));
     const heart = [
       "01100110",
@@ -477,7 +479,7 @@ export class Fauna {
   pet(a: Animal, from: { x: number; y: number }, now: number): void {
     this.now = now;
     a.petStartedAt = now;
-    a.petEffectUntil = now + 1400;
+    a.petEffectUntil = now + PET_FEEDBACK_MS;
     a.dir = dirTo(a, from);
     a.target = null;
     a.route = [];

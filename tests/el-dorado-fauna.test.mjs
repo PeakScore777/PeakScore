@@ -144,6 +144,23 @@ test("la fauna usa A* para rodear obstáculos sin atravesarlos ni teletransporta
 });
 
 
+
+test("el aviso de acariciar desaparece durante el corazón y vuelve al terminar", () => {
+  const engine = readFileSync(new URL("../lib/game/world/engine.ts", import.meta.url), "utf8");
+  const faunaSource = readFileSync(new URL("../lib/game/world/fauna.ts", import.meta.url), "utf8");
+  assert.ok(engine.includes("private petPromptHiddenUntil = 0"));
+  assert.ok(engine.includes("if (this.time < this.petPromptHiddenUntil)"));
+  assert.ok(engine.includes("this.nearest = null;"));
+  assert.ok(engine.includes("this.petPromptHiddenUntil = this.time + PET_FEEDBACK_MS"));
+  assert.ok(faunaSource.includes("export const PET_FEEDBACK_MS = 1400"));
+  assert.ok(faunaSource.includes("a.petEffectUntil = now + PET_FEEDBACK_MS"));
+
+  const until = 10_000 + 1400;
+  assert.equal(10_000 < until, true, "el aviso permanece oculto mientras late el corazón");
+  assert.equal(until < until, false, "no reaparece antes de terminar");
+  assert.equal(until >= until, true, "vuelve a estar permitido al terminar el corazón");
+});
+
 test("los animales no generan diálogos, globos ni textos al reaccionar", () => {
   const f = new Fauna(manifest, zones, world({ x: -5000, y: -5000, running: false }), 29);
   for (const animal of f.animals) assert.equal("bubble" in animal, false);

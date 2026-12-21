@@ -15,7 +15,7 @@ import { ANIM, drawActor, type ActorSprites, type GameAnim } from "@/lib/game/sp
 import { canHear, canSee, decide, sensesOf } from "@/lib/game/ai/percepcion.mjs";
 import { chooseThreat, findGridPath, fleePoint } from "@/lib/game/ai/tacticas.mjs";
 import { drawSprite, type ArtSet } from "./art";
-import { Fauna, type Animal, type FaunaManifest } from "./fauna";
+import { Fauna, PET_FEEDBACK_MS, type Animal, type FaunaManifest } from "./fauna";
 import { Vecinos, type VecinosManifest } from "./vecinos";
 import { CELL, T, TILE, isSolid, terrainAt, zoneAt, type EnemySpecies, type Poi, type SpawnZone, type WorldMap, type Zone, decoPie } from "./map";
 import { hash2, makeCanvas } from "./pixel";
@@ -164,6 +164,8 @@ export class World {
   /** Destino que marcó el jugador en el mapa. */
   waypoint: { x: number; y: number } | null = null;
   private nearest: Interactable | null = null;
+  /** Oculta el aviso/acción E mientras se reproduce el corazón de cariño. */
+  private petPromptHiddenUntil = 0;
   /** Notifica una línea ambiental para que la interfaz pueda reproducir su voz. */
   onAmbientLine: ((npcId: string, text: string, index: number) => void) | null = null;
   private flashUntil = 0;
@@ -1389,6 +1391,14 @@ export class World {
   }
 
   private updateInteract() {
+    // Durante el corazón no mostramos "Acariciar" de nuevo ni aceptamos otra E.
+    // Al cumplirse el mismo tiempo de la animación, este método vuelve a calcular
+    // el objetivo cercano y el aviso reaparece de forma natural.
+    if (this.time < this.petPromptHiddenUntil) {
+      this.nearest = null;
+      this.interactQueued = false;
+      return;
+    }
     if (this.waypoint && Math.hypot(this.waypoint.x - this.player.x, this.waypoint.y - this.player.y) < 40) this.waypoint = null;
     const p = this.player;
     let best: Interactable | null = null;
@@ -1439,6 +1449,8 @@ export class World {
       this.interactQueued = false;
       if (best?.type === "animal" && this.fauna) {
         this.fauna.pet(best.animal, p, this.time);
+        this.petPromptHiddenUntil = this.time + PET_FEEDBACK_MS;
+        this.nearest = null;
         return;
       }
       if (best) {

@@ -298,10 +298,18 @@ export class Fauna {
     let nx = distance > 0 ? a.x + (dx / distance) * amount : a.x;
     let ny = distance > 0 ? a.y + (dy / distance) * amount : a.y;
     const crowded = (x: number, y: number) => this.animals.some((other) => other !== a && Math.hypot(other.x - x, other.y - y) < 11);
-    let moved = false;
-    if (free(nx, ny) && !crowded(nx, ny)) { a.x = nx; a.y = ny; moved = true; }
-    else if (free(nx, a.y) && !crowded(nx, a.y)) { a.x = nx; moved = true; }
-    else if (free(a.x, ny) && !crowded(a.x, ny)) { a.y = ny; moved = true; }
+    // Solo cuenta como movimiento si cambió realmente de posición. Antes,
+    // una comprobación lateral con el mismo eje marcaba "moved=true" aunque
+    // el animal siguiera clavado contra el obstáculo; eso impedía pedir A*.
+    const tryMove = (x: number, y: number) => {
+      if (Math.hypot(x - a.x, y - a.y) <= 0.001 || !free(x, y) || crowded(x, y)) return false;
+      a.x = x;
+      a.y = y;
+      return true;
+    };
+    let moved = tryMove(nx, ny);
+    if (!moved) moved = tryMove(nx, a.y);
+    if (!moved) moved = tryMove(a.x, ny);
 
     if (!moved && this.world.findPath && now >= a.routeRetryAt && !rule.vuela) {
       const route = this.world.findPath({ x: a.x, y: a.y }, target, (x, y) => !free(x, y) || crowded(x, y));
@@ -313,9 +321,9 @@ export class Fauna {
         distance = Math.hypot(dx, dy); amount = Math.min(distance, maxStep);
         nx = distance > 0 ? a.x + (dx / distance) * amount : a.x;
         ny = distance > 0 ? a.y + (dy / distance) * amount : a.y;
-        if (free(nx, ny) && !crowded(nx, ny)) { a.x = nx; a.y = ny; moved = true; }
-        else if (free(nx, a.y) && !crowded(nx, a.y)) { a.x = nx; moved = true; }
-        else if (free(a.x, ny) && !crowded(a.x, ny)) { a.y = ny; moved = true; }
+        moved = tryMove(nx, ny);
+        if (!moved) moved = tryMove(nx, a.y);
+        if (!moved) moved = tryMove(a.x, ny);
       } else a.pathFailures++;
     }
 

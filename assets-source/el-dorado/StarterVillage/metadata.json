@@ -1,0 +1,2677 @@
+{
+ "title": "Starter Village - Top-Down RPG Pixel Art Pack [16x16]",
+ "author": "TheTogi",
+ "base_tile": 16,
+ "sizes": [
+  "16x16",
+  "32x32",
+  "48x48"
+ ],
+ "version": "2.2",
+ "new_in_v2": [
+  "animals/cow_idle_left",
+  "animals/cow_idle_right",
+  "animals/cow_walk_left",
+  "animals/cow_walk_right",
+  "animals/dog_idle_left",
+  "animals/dog_idle_right",
+  "animals/dog_sit_left",
+  "animals/dog_sit_right",
+  "animals/dog_walk_left",
+  "animals/dog_walk_right",
+  "animals/duck_idle_left",
+  "animals/duck_idle_right",
+  "animals/duck_swim_left",
+  "animals/duck_swim_right",
+  "animals/duck_walk_left",
+  "animals/duck_walk_right",
+  "animals/pig_idle_left",
+  "animals/pig_idle_right",
+  "animals/pig_walk_left",
+  "animals/pig_walk_right",
+  "animals/sheep_idle_left",
+  "animals/sheep_idle_right",
+  "animals/sheep_walk_left",
+  "animals/sheep_walk_right",
+  "animations/falling_leaves",
+  "animations/fireflies",
+  "animations/flag_banner",
+  "animations/laundry_line",
+  "buildings/barn",
+  "buildings/chapel",
+  "buildings/chapel_night",
+  "buildings/fountain_anim",
+  "buildings/inn",
+  "buildings/inn_night",
+  "buildings/windmill_anim",
+  "characters/bard/bard_idle_down",
+  "characters/bard/bard_idle_left",
+  "characters/bard/bard_idle_right",
+  "characters/bard/bard_idle_up",
+  "characters/bard/bard_play_down",
+  "characters/bard/bard_walk_down",
+  "characters/bard/bard_walk_left",
+  "characters/bard/bard_walk_right",
+  "characters/bard/bard_walk_up",
+  "characters/fisherman/fisherman_fish_left",
+  "characters/fisherman/fisherman_fish_right",
+  "characters/fisherman/fisherman_idle_down",
+  "characters/fisherman/fisherman_idle_left",
+  "characters/fisherman/fisherman_idle_right",
+  "characters/fisherman/fisherman_idle_up",
+  "characters/fisherman/fisherman_walk_down",
+  "characters/fisherman/fisherman_walk_left",
+  "characters/fisherman/fisherman_walk_right",
+  "characters/fisherman/fisherman_walk_up",
+  "characters/innkeeper/innkeeper_idle_down",
+  "characters/innkeeper/innkeeper_idle_left",
+  "characters/innkeeper/innkeeper_idle_right",
+  "characters/innkeeper/innkeeper_idle_up",
+  "characters/innkeeper/innkeeper_walk_down",
+  "characters/innkeeper/innkeeper_walk_left",
+  "characters/innkeeper/innkeeper_walk_right",
+  "characters/innkeeper/innkeeper_walk_up",
+  "characters/innkeeper/innkeeper_wave_down",
+  "characters/priestess/priestess_idle_down",
+  "characters/priestess/priestess_idle_left",
+  "characters/priestess/priestess_idle_right",
+  "characters/priestess/priestess_idle_up",
+  "characters/priestess/priestess_pray_down",
+  "characters/priestess/priestess_walk_down",
+  "characters/priestess/priestess_walk_left",
+  "characters/priestess/priestess_walk_right",
+  "characters/priestess/priestess_walk_up",
+  "farming/crops/cabbage_stage0",
+  "farming/crops/cabbage_stage1",
+  "farming/crops/cabbage_stage2",
+  "farming/crops/cabbage_stage3",
+  "farming/crops/carrot_stage0",
+  "farming/crops/carrot_stage1",
+  "farming/crops/carrot_stage2",
+  "farming/crops/carrot_stage3",
+  "farming/crops/corn_stage0",
+  "farming/crops/corn_stage1",
+  "farming/crops/corn_stage2",
+  "farming/crops/corn_stage3",
+  "farming/crops/pumpkin_stage0",
+  "farming/crops/pumpkin_stage1",
+  "farming/crops/pumpkin_stage2",
+  "farming/crops/pumpkin_stage3",
+  "farming/crops/sunflower_stage0",
+  "farming/crops/sunflower_stage1",
+  "farming/crops/sunflower_stage2",
+  "farming/crops/sunflower_stage3",
+  "farming/crops/tomato_stage0",
+  "farming/crops/tomato_stage1",
+  "farming/crops/tomato_stage2",
+  "farming/crops/tomato_stage3",
+  "farming/crops/wheat_stage0",
+  "farming/crops/wheat_stage1",
+  "farming/crops/wheat_stage2",
+  "farming/crops/wheat_stage3",
+  "farming/produce_icons/cabbage",
+  "farming/produce_icons/carrot",
+  "farming/produce_icons/corn",
+  "farming/produce_icons/pumpkin",
+  "farming/produce_icons/sunflower",
+  "farming/produce_icons/tomato",
+  "farming/produce_icons/wheat",
+  "interior/barrel_rack",
+  "interior/bed_double",
+  "interior/bed_single_blue",
+  "interior/bed_single_red",
+  "interior/bookshelf",
+  "interior/candle_anim",
+  "interior/chair_down",
+  "interior/chair_left",
+  "interior/chair_right",
+  "interior/chair_up",
+  "interior/door_open_anim",
+  "interior/dresser",
+  "interior/fireplace_anim",
+  "interior/food_crate",
+  "interior/kitchen_counter",
+  "interior/painting",
+  "interior/plant_fern",
+  "interior/plant_flowering",
+  "interior/stairs_up",
+  "interior/stool",
+  "interior/stove_anim",
+  "interior/table_long",
+  "interior/table_round",
+  "interior/wall_clock_anim",
+  "interior/wardrobe",
+  "tilesets/interior_farm_tileset",
+  "tilesets/interior_walls_16x32"
+ ],
+ "fixed_from_v1_0": [
+  "animals/cat_idle_left",
+  "animals/cat_idle_right",
+  "animals/cat_walk_left",
+  "animals/cat_walk_right",
+  "animals/chicken_idle_left",
+  "animals/chicken_idle_right",
+  "animations/campfire",
+  "animations/chest_open",
+  "animations/lamp_post",
+  "buildings/blacksmith_forge_anim",
+  "buildings/house_large_blue",
+  "buildings/house_large_red",
+  "buildings/house_night_red",
+  "buildings/house_small_blue",
+  "buildings/house_small_green",
+  "buildings/house_small_red",
+  "buildings/market_stall_bread",
+  "buildings/market_stall_fruit",
+  "buildings/market_stall_green",
+  "buildings/shop_bakery",
+  "buildings/shop_potions",
+  "buildings/shop_smithy_sign",
+  "characters/farmer/farmer_idle_down",
+  "characters/farmer/farmer_idle_left",
+  "characters/farmer/farmer_idle_right",
+  "characters/farmer/farmer_idle_up",
+  "characters/farmer/farmer_walk_down",
+  "characters/farmer/farmer_walk_left",
+  "characters/farmer/farmer_walk_right",
+  "characters/farmer/farmer_walk_up",
+  "characters/guard/guard_attack_down",
+  "characters/guard/guard_attack_left",
+  "characters/guard/guard_attack_right",
+  "characters/hero/hero_attack_down",
+  "characters/hero/hero_attack_left",
+  "characters/hero/hero_attack_right",
+  "characters/merchant/merchant_idle_down",
+  "characters/merchant/merchant_idle_left",
+  "characters/merchant/merchant_idle_right",
+  "characters/merchant/merchant_idle_up",
+  "characters/merchant/merchant_walk_down",
+  "characters/merchant/merchant_walk_left",
+  "characters/merchant/merchant_walk_right",
+  "characters/merchant/merchant_walk_up",
+  "nature/bush_berries",
+  "nature/bush_flowers_pink",
+  "nature/bush_flowers_yellow",
+  "nature/bush_green",
+  "nature/bush_round",
+  "nature/rock_large",
+  "nature/rock_medium",
+  "nature/rock_mossy",
+  "nature/rock_small",
+  "nature/tree_oak",
+  "nature/tree_pine",
+  "nature/tree_pine_large",
+  "nature/tree_pine_small",
+  "props/barrel",
+  "props/barrel_apples",
+  "props/barrel_water",
+  "props/bucket",
+  "props/cart",
+  "props/mailbox",
+  "props/notice_board",
+  "props/scarecrow"
+ ],
+ "new_in_v2_1": [
+  "props/beehive",
+  "props/birdhouse",
+  "props/water_trough",
+  "props/wheelbarrow",
+  "props/milk_churn",
+  "props/planter_box",
+  "props/washtub",
+  "props/picnic_basket",
+  "props/stepping_stones",
+  "props/rose_arch"
+ ],
+ "fixed_in_v2_1": [
+  "animations/chimney_smoke",
+  "animations/fireflies",
+  "characters/fisherman/fisherman_fish_right",
+  "characters/fisherman/fisherman_fish_left",
+  "tilesets/ground_tileset"
+ ],
+ "new_in_v2_2": [
+  "tilesets/winter_tileset",
+  "nature/winter/tree_oak_snow",
+  "nature/winter/tree_oak_large_snow",
+  "nature/winter/tree_oak_small_snow",
+  "nature/winter/tree_apple_snow",
+  "nature/winter/tree_pine_snow",
+  "nature/winter/tree_pine_large_snow",
+  "nature/winter/tree_pine_small_snow",
+  "nature/winter/bush_green_snow",
+  "nature/winter/bush_round_snow",
+  "buildings/winter/house_small_red_roof_snow",
+  "buildings/winter/house_small_red_winter",
+  "buildings/winter/house_large_red_roof_snow",
+  "buildings/winter/house_large_red_winter",
+  "buildings/winter/house_night_red_roof_snow",
+  "buildings/winter/house_night_red_winter",
+  "buildings/winter/house_small_blue_roof_snow",
+  "buildings/winter/house_small_blue_winter",
+  "buildings/winter/house_large_blue_roof_snow",
+  "buildings/winter/house_large_blue_winter",
+  "buildings/winter/house_small_green_roof_snow",
+  "buildings/winter/house_small_green_winter",
+  "buildings/winter/shop_bakery_roof_snow",
+  "buildings/winter/shop_bakery_winter",
+  "buildings/winter/shop_potions_roof_snow",
+  "buildings/winter/shop_potions_winter",
+  "buildings/winter/shop_smithy_sign_roof_snow",
+  "buildings/winter/shop_smithy_sign_winter",
+  "buildings/winter/inn_roof_snow",
+  "buildings/winter/inn_winter",
+  "buildings/winter/inn_night_roof_snow",
+  "buildings/winter/inn_night_winter",
+  "buildings/winter/chapel_roof_snow",
+  "buildings/winter/chapel_winter",
+  "buildings/winter/chapel_night_roof_snow",
+  "buildings/winter/chapel_night_winter",
+  "buildings/winter/barn_roof_snow",
+  "buildings/winter/barn_winter",
+  "buildings/winter/well_roof_snow",
+  "buildings/winter/well_winter",
+  "props/winter/snowman",
+  "props/winter/icicles",
+  "props/winter/icicles_wide",
+  "props/winter/snow_drift",
+  "props/winter/snow_drift_large",
+  "props/winter/sled",
+  "props/winter/snowy_lamp",
+  "godot/"
+ ],
+ "fixed_in_v2_2": [
+  "characters/hero/hero_idle_up",
+  "characters/hero/hero_walk_up",
+  "characters/hero/hero_attack_up",
+  "characters/hero/hero_sheet",
+  "animals/butterfly_blue",
+  "animals/butterfly_pink"
+ ],
+ "assets": {
+  "tilesets/ground_tileset": {
+   "type": "tileset",
+   "tile": 16,
+   "columns": 16,
+   "tiles": 83
+  },
+  "tilesets/water_tileset_animated": {
+   "type": "tileset",
+   "tile": 16,
+   "columns": 16,
+   "tiles": 64,
+   "frames": 4,
+   "fps": 5,
+   "note": "rows 0-0: frame 0, each next block of rows = next frame"
+  },
+  "nature/tree_oak_large": {
+   "type": "sprite",
+   "w": 48,
+   "h": 62
+  },
+  "nature/tree_oak": {
+   "type": "sprite",
+   "w": 40,
+   "h": 52
+  },
+  "nature/tree_oak_small": {
+   "type": "sprite",
+   "w": 32,
+   "h": 41
+  },
+  "nature/tree_apple": {
+   "type": "sprite",
+   "w": 44,
+   "h": 57
+  },
+  "nature/tree_round_autumn": {
+   "type": "sprite",
+   "w": 40,
+   "h": 52
+  },
+  "nature/tree_round_blossom": {
+   "type": "sprite",
+   "w": 40,
+   "h": 52
+  },
+  "nature/tree_pine_large": {
+   "type": "sprite",
+   "w": 36,
+   "h": 64
+  },
+  "nature/tree_pine": {
+   "type": "sprite",
+   "w": 30,
+   "h": 54
+  },
+  "nature/tree_pine_small": {
+   "type": "sprite",
+   "w": 22,
+   "h": 40
+  },
+  "nature/stump": {
+   "type": "sprite",
+   "w": 18,
+   "h": 14
+  },
+  "nature/log_pile": {
+   "type": "sprite",
+   "w": 28,
+   "h": 18
+  },
+  "nature/bush_green": {
+   "type": "sprite",
+   "w": 20,
+   "h": 16
+  },
+  "nature/bush_round": {
+   "type": "sprite",
+   "w": 16,
+   "h": 14
+  },
+  "nature/bush_berries": {
+   "type": "sprite",
+   "w": 20,
+   "h": 16
+  },
+  "nature/bush_flowers_pink": {
+   "type": "sprite",
+   "w": 22,
+   "h": 16
+  },
+  "nature/bush_flowers_yellow": {
+   "type": "sprite",
+   "w": 22,
+   "h": 16
+  },
+  "nature/rock_small": {
+   "type": "sprite",
+   "w": 10,
+   "h": 9
+  },
+  "nature/rock_medium": {
+   "type": "sprite",
+   "w": 14,
+   "h": 12
+  },
+  "nature/rock_large": {
+   "type": "sprite",
+   "w": 22,
+   "h": 16
+  },
+  "nature/rock_mossy": {
+   "type": "sprite",
+   "w": 20,
+   "h": 15
+  },
+  "nature/flowers_white_yellow": {
+   "type": "sprite",
+   "w": 16,
+   "h": 14
+  },
+  "nature/flowers_red": {
+   "type": "sprite",
+   "w": 16,
+   "h": 14
+  },
+  "nature/flowers_blue": {
+   "type": "sprite",
+   "w": 16,
+   "h": 14
+  },
+  "nature/flowers_mixed": {
+   "type": "sprite",
+   "w": 16,
+   "h": 14
+  },
+  "nature/tall_grass_a": {
+   "type": "sprite",
+   "w": 16,
+   "h": 14
+  },
+  "nature/tall_grass_b": {
+   "type": "sprite",
+   "w": 16,
+   "h": 14
+  },
+  "nature/reeds": {
+   "type": "sprite",
+   "w": 16,
+   "h": 14
+  },
+  "nature/lily_pad": {
+   "type": "sprite",
+   "w": 14,
+   "h": 10
+  },
+  "nature/lily_pad_flower": {
+   "type": "sprite",
+   "w": 14,
+   "h": 10
+  },
+  "nature/mushrooms_red": {
+   "type": "sprite",
+   "w": 14,
+   "h": 12
+  },
+  "nature/mushrooms_brown": {
+   "type": "sprite",
+   "w": 14,
+   "h": 12
+  },
+  "buildings/house_small_red": {
+   "type": "sprite",
+   "w": 52,
+   "h": 62
+  },
+  "buildings/house_small_blue": {
+   "type": "sprite",
+   "w": 52,
+   "h": 62
+  },
+  "buildings/house_small_green": {
+   "type": "sprite",
+   "w": 52,
+   "h": 62
+  },
+  "buildings/house_large_red": {
+   "type": "sprite",
+   "w": 68,
+   "h": 66
+  },
+  "buildings/house_large_blue": {
+   "type": "sprite",
+   "w": 68,
+   "h": 66
+  },
+  "buildings/house_night_red": {
+   "type": "sprite",
+   "w": 52,
+   "h": 62
+  },
+  "buildings/shop_bakery": {
+   "type": "sprite",
+   "w": 52,
+   "h": 62
+  },
+  "buildings/shop_potions": {
+   "type": "sprite",
+   "w": 52,
+   "h": 62
+  },
+  "buildings/shop_smithy_sign": {
+   "type": "sprite",
+   "w": 52,
+   "h": 62
+  },
+  "buildings/well": {
+   "type": "sprite",
+   "w": 32,
+   "h": 40
+  },
+  "buildings/market_stall_fruit": {
+   "type": "sprite",
+   "w": 48,
+   "h": 42
+  },
+  "buildings/market_stall_bread": {
+   "type": "sprite",
+   "w": 48,
+   "h": 42
+  },
+  "buildings/market_stall_green": {
+   "type": "sprite",
+   "w": 48,
+   "h": 42
+  },
+  "buildings/blacksmith_forge_anim": {
+   "type": "animation",
+   "frame_w": 64,
+   "frame_h": 54,
+   "frames": 6,
+   "fps": 8,
+   "loop": true,
+   "layout": "horizontal strip"
+  },
+  "props/signpost": {
+   "type": "sprite",
+   "w": 18,
+   "h": 22
+  },
+  "props/notice_board": {
+   "type": "sprite",
+   "w": 30,
+   "h": 30
+  },
+  "props/barrel": {
+   "type": "sprite",
+   "w": 14,
+   "h": 18
+  },
+  "props/barrel_water": {
+   "type": "sprite",
+   "w": 14,
+   "h": 18
+  },
+  "props/barrel_apples": {
+   "type": "sprite",
+   "w": 14,
+   "h": 18
+  },
+  "props/crate": {
+   "type": "sprite",
+   "w": 16,
+   "h": 18
+  },
+  "props/crate_small": {
+   "type": "sprite",
+   "w": 12,
+   "h": 14
+  },
+  "props/sack": {
+   "type": "sprite",
+   "w": 14,
+   "h": 16
+  },
+  "props/sack_grain": {
+   "type": "sprite",
+   "w": 14,
+   "h": 16
+  },
+  "props/hay_bale": {
+   "type": "sprite",
+   "w": 22,
+   "h": 16
+  },
+  "props/bench": {
+   "type": "sprite",
+   "w": 30,
+   "h": 16
+  },
+  "props/cart": {
+   "type": "sprite",
+   "w": 36,
+   "h": 26
+  },
+  "props/scarecrow": {
+   "type": "sprite",
+   "w": 24,
+   "h": 34
+  },
+  "props/pot_clay": {
+   "type": "sprite",
+   "w": 12,
+   "h": 14
+  },
+  "props/pot_blue": {
+   "type": "sprite",
+   "w": 12,
+   "h": 14
+  },
+  "props/bucket": {
+   "type": "sprite",
+   "w": 10,
+   "h": 12
+  },
+  "props/mailbox": {
+   "type": "sprite",
+   "w": 10,
+   "h": 20
+  },
+  "props/flower_pot_red": {
+   "type": "sprite",
+   "w": 10,
+   "h": 14
+  },
+  "props/flower_pot_yellow": {
+   "type": "sprite",
+   "w": 10,
+   "h": 14
+  },
+  "props/woodpile": {
+   "type": "sprite",
+   "w": 30,
+   "h": 22
+  },
+  "props/fence_h": {
+   "type": "sprite",
+   "w": 16,
+   "h": 16
+  },
+  "props/fence_v": {
+   "type": "sprite",
+   "w": 16,
+   "h": 16
+  },
+  "props/fence_post": {
+   "type": "sprite",
+   "w": 16,
+   "h": 16
+  },
+  "props/fence_gate": {
+   "type": "sprite",
+   "w": 16,
+   "h": 16
+  },
+  "animations/campfire": {
+   "type": "animation",
+   "frame_w": 24,
+   "frame_h": 26,
+   "frames": 6,
+   "fps": 10,
+   "loop": true,
+   "layout": "horizontal strip"
+  },
+  "animations/lamp_post": {
+   "type": "animation",
+   "frame_w": 12,
+   "frame_h": 34,
+   "frames": 4,
+   "fps": 6,
+   "loop": true,
+   "layout": "horizontal strip"
+  },
+  "animations/chest_open": {
+   "type": "animation",
+   "frame_w": 18,
+   "frame_h": 18,
+   "frames": 4,
+   "fps": 8,
+   "loop": false,
+   "layout": "horizontal strip"
+  },
+  "animations/chimney_smoke": {
+   "type": "animation",
+   "frame_w": 14,
+   "frame_h": 24,
+   "frames": 8,
+   "fps": 8,
+   "loop": true,
+   "layout": "horizontal strip"
+  },
+  "characters/hero/hero_idle_down": {
+   "type": "animation",
+   "frame_w": 24,
+   "frame_h": 32,
+   "frames": 4,
+   "fps": 6,
+   "loop": true,
+   "layout": "horizontal strip"
+  },
+  "characters/hero/hero_walk_down": {
+   "type": "animation",
+   "frame_w": 24,
+   "frame_h": 32,
+   "frames": 6,
+   "fps": 10,
+   "loop": true,
+   "layout": "horizontal strip"
+  },
+  "characters/hero/hero_attack_down": {
+   "type": "animation",
+   "frame_w": 24,
+   "frame_h": 32,
+   "frames": 4,
+   "fps": 12,
+   "loop": false,
+   "layout": "horizontal strip"
+  },
+  "characters/hero/hero_idle_up": {
+   "type": "animation",
+   "frame_w": 24,
+   "frame_h": 32,
+   "frames": 4,
+   "fps": 6,
+   "loop": true,
+   "layout": "horizontal strip"
+  },
+  "characters/hero/hero_walk_up": {
+   "type": "animation",
+   "frame_w": 24,
+   "frame_h": 32,
+   "frames": 6,
+   "fps": 10,
+   "loop": true,
+   "layout": "horizontal strip"
+  },
+  "characters/hero/hero_attack_up": {
+   "type": "animation",
+   "frame_w": 24,
+   "frame_h": 32,
+   "frames": 4,
+   "fps": 12,
+   "loop": false,
+   "layout": "horizontal strip"
+  },
+  "characters/hero/hero_idle_left": {
+   "type": "animation",
+   "frame_w": 24,
+   "frame_h": 32,
+   "frames": 4,
+   "fps": 6,
+   "loop": true,
+   "layout": "horizontal strip"
+  },
+  "characters/hero/hero_walk_left": {
+   "type": "animation",
+   "frame_w": 24,
+   "frame_h": 32,
+   "frames": 6,
+   "fps": 10,
+   "loop": true,
+   "layout": "horizontal strip"
+  },
+  "characters/hero/hero_attack_left": {
+   "type": "animation",
+   "frame_w": 24,
+   "frame_h": 32,
+   "frames": 4,
+   "fps": 12,
+   "loop": false,
+   "layout": "horizontal strip"
+  },
+  "characters/hero/hero_idle_right": {
+   "type": "animation",
+   "frame_w": 24,
+   "frame_h": 32,
+   "frames": 4,
+   "fps": 6,
+   "loop": true,
+   "layout": "horizontal strip"
+  },
+  "characters/hero/hero_walk_right": {
+   "type": "animation",
+   "frame_w": 24,
+   "frame_h": 32,
+   "frames": 6,
+   "fps": 10,
+   "loop": true,
+   "layout": "horizontal strip"
+  },
+  "characters/hero/hero_attack_right": {
+   "type": "animation",
+   "frame_w": 24,
+   "frame_h": 32,
+   "frames": 4,
+   "fps": 12,
+   "loop": false,
+   "layout": "horizontal strip"
+  },
+  "characters/blacksmith/blacksmith_idle_down": {
+   "type": "animation",
+   "frame_w": 24,
+   "frame_h": 32,
+   "frames": 4,
+   "fps": 6,
+   "loop": true,
+   "layout": "horizontal strip"
+  },
+  "characters/blacksmith/blacksmith_walk_down": {
+   "type": "animation",
+   "frame_w": 24,
+   "frame_h": 32,
+   "frames": 6,
+   "fps": 10,
+   "loop": true,
+   "layout": "horizontal strip"
+  },
+  "characters/blacksmith/blacksmith_idle_up": {
+   "type": "animation",
+   "frame_w": 24,
+   "frame_h": 32,
+   "frames": 4,
+   "fps": 6,
+   "loop": true,
+   "layout": "horizontal strip"
+  },
+  "characters/blacksmith/blacksmith_walk_up": {
+   "type": "animation",
+   "frame_w": 24,
+   "frame_h": 32,
+   "frames": 6,
+   "fps": 10,
+   "loop": true,
+   "layout": "horizontal strip"
+  },
+  "characters/blacksmith/blacksmith_idle_left": {
+   "type": "animation",
+   "frame_w": 24,
+   "frame_h": 32,
+   "frames": 4,
+   "fps": 6,
+   "loop": true,
+   "layout": "horizontal strip"
+  },
+  "characters/blacksmith/blacksmith_walk_left": {
+   "type": "animation",
+   "frame_w": 24,
+   "frame_h": 32,
+   "frames": 6,
+   "fps": 10,
+   "loop": true,
+   "layout": "horizontal strip"
+  },
+  "characters/blacksmith/blacksmith_idle_right": {
+   "type": "animation",
+   "frame_w": 24,
+   "frame_h": 32,
+   "frames": 4,
+   "fps": 6,
+   "loop": true,
+   "layout": "horizontal strip"
+  },
+  "characters/blacksmith/blacksmith_walk_right": {
+   "type": "animation",
+   "frame_w": 24,
+   "frame_h": 32,
+   "frames": 6,
+   "fps": 10,
+   "loop": true,
+   "layout": "horizontal strip"
+  },
+  "characters/merchant/merchant_idle_down": {
+   "type": "animation",
+   "frame_w": 24,
+   "frame_h": 32,
+   "frames": 4,
+   "fps": 6,
+   "loop": true,
+   "layout": "horizontal strip"
+  },
+  "characters/merchant/merchant_walk_down": {
+   "type": "animation",
+   "frame_w": 24,
+   "frame_h": 32,
+   "frames": 6,
+   "fps": 10,
+   "loop": true,
+   "layout": "horizontal strip"
+  },
+  "characters/merchant/merchant_idle_up": {
+   "type": "animation",
+   "frame_w": 24,
+   "frame_h": 32,
+   "frames": 4,
+   "fps": 6,
+   "loop": true,
+   "layout": "horizontal strip"
+  },
+  "characters/merchant/merchant_walk_up": {
+   "type": "animation",
+   "frame_w": 24,
+   "frame_h": 32,
+   "frames": 6,
+   "fps": 10,
+   "loop": true,
+   "layout": "horizontal strip"
+  },
+  "characters/merchant/merchant_idle_left": {
+   "type": "animation",
+   "frame_w": 24,
+   "frame_h": 32,
+   "frames": 4,
+   "fps": 6,
+   "loop": true,
+   "layout": "horizontal strip"
+  },
+  "characters/merchant/merchant_walk_left": {
+   "type": "animation",
+   "frame_w": 24,
+   "frame_h": 32,
+   "frames": 6,
+   "fps": 10,
+   "loop": true,
+   "layout": "horizontal strip"
+  },
+  "characters/merchant/merchant_idle_right": {
+   "type": "animation",
+   "frame_w": 24,
+   "frame_h": 32,
+   "frames": 4,
+   "fps": 6,
+   "loop": true,
+   "layout": "horizontal strip"
+  },
+  "characters/merchant/merchant_walk_right": {
+   "type": "animation",
+   "frame_w": 24,
+   "frame_h": 32,
+   "frames": 6,
+   "fps": 10,
+   "loop": true,
+   "layout": "horizontal strip"
+  },
+  "characters/villager/villager_idle_down": {
+   "type": "animation",
+   "frame_w": 24,
+   "frame_h": 32,
+   "frames": 4,
+   "fps": 6,
+   "loop": true,
+   "layout": "horizontal strip"
+  },
+  "characters/villager/villager_walk_down": {
+   "type": "animation",
+   "frame_w": 24,
+   "frame_h": 32,
+   "frames": 6,
+   "fps": 10,
+   "loop": true,
+   "layout": "horizontal strip"
+  },
+  "characters/villager/villager_idle_up": {
+   "type": "animation",
+   "frame_w": 24,
+   "frame_h": 32,
+   "frames": 4,
+   "fps": 6,
+   "loop": true,
+   "layout": "horizontal strip"
+  },
+  "characters/villager/villager_walk_up": {
+   "type": "animation",
+   "frame_w": 24,
+   "frame_h": 32,
+   "frames": 6,
+   "fps": 10,
+   "loop": true,
+   "layout": "horizontal strip"
+  },
+  "characters/villager/villager_idle_left": {
+   "type": "animation",
+   "frame_w": 24,
+   "frame_h": 32,
+   "frames": 4,
+   "fps": 6,
+   "loop": true,
+   "layout": "horizontal strip"
+  },
+  "characters/villager/villager_walk_left": {
+   "type": "animation",
+   "frame_w": 24,
+   "frame_h": 32,
+   "frames": 6,
+   "fps": 10,
+   "loop": true,
+   "layout": "horizontal strip"
+  },
+  "characters/villager/villager_idle_right": {
+   "type": "animation",
+   "frame_w": 24,
+   "frame_h": 32,
+   "frames": 4,
+   "fps": 6,
+   "loop": true,
+   "layout": "horizontal strip"
+  },
+  "characters/villager/villager_walk_right": {
+   "type": "animation",
+   "frame_w": 24,
+   "frame_h": 32,
+   "frames": 6,
+   "fps": 10,
+   "loop": true,
+   "layout": "horizontal strip"
+  },
+  "characters/elder/elder_idle_down": {
+   "type": "animation",
+   "frame_w": 24,
+   "frame_h": 32,
+   "frames": 4,
+   "fps": 6,
+   "loop": true,
+   "layout": "horizontal strip"
+  },
+  "characters/elder/elder_walk_down": {
+   "type": "animation",
+   "frame_w": 24,
+   "frame_h": 32,
+   "frames": 6,
+   "fps": 10,
+   "loop": true,
+   "layout": "horizontal strip"
+  },
+  "characters/elder/elder_idle_up": {
+   "type": "animation",
+   "frame_w": 24,
+   "frame_h": 32,
+   "frames": 4,
+   "fps": 6,
+   "loop": true,
+   "layout": "horizontal strip"
+  },
+  "characters/elder/elder_walk_up": {
+   "type": "animation",
+   "frame_w": 24,
+   "frame_h": 32,
+   "frames": 6,
+   "fps": 10,
+   "loop": true,
+   "layout": "horizontal strip"
+  },
+  "characters/elder/elder_idle_left": {
+   "type": "animation",
+   "frame_w": 24,
+   "frame_h": 32,
+   "frames": 4,
+   "fps": 6,
+   "loop": true,
+   "layout": "horizontal strip"
+  },
+  "characters/elder/elder_walk_left": {
+   "type": "animation",
+   "frame_w": 24,
+   "frame_h": 32,
+   "frames": 6,
+   "fps": 10,
+   "loop": true,
+   "layout": "horizontal strip"
+  },
+  "characters/elder/elder_idle_right": {
+   "type": "animation",
+   "frame_w": 24,
+   "frame_h": 32,
+   "frames": 4,
+   "fps": 6,
+   "loop": true,
+   "layout": "horizontal strip"
+  },
+  "characters/elder/elder_walk_right": {
+   "type": "animation",
+   "frame_w": 24,
+   "frame_h": 32,
+   "frames": 6,
+   "fps": 10,
+   "loop": true,
+   "layout": "horizontal strip"
+  },
+  "characters/farmer/farmer_idle_down": {
+   "type": "animation",
+   "frame_w": 24,
+   "frame_h": 32,
+   "frames": 4,
+   "fps": 6,
+   "loop": true,
+   "layout": "horizontal strip"
+  },
+  "characters/farmer/farmer_walk_down": {
+   "type": "animation",
+   "frame_w": 24,
+   "frame_h": 32,
+   "frames": 6,
+   "fps": 10,
+   "loop": true,
+   "layout": "horizontal strip"
+  },
+  "characters/farmer/farmer_idle_up": {
+   "type": "animation",
+   "frame_w": 24,
+   "frame_h": 32,
+   "frames": 4,
+   "fps": 6,
+   "loop": true,
+   "layout": "horizontal strip"
+  },
+  "characters/farmer/farmer_walk_up": {
+   "type": "animation",
+   "frame_w": 24,
+   "frame_h": 32,
+   "frames": 6,
+   "fps": 10,
+   "loop": true,
+   "layout": "horizontal strip"
+  },
+  "characters/farmer/farmer_idle_left": {
+   "type": "animation",
+   "frame_w": 24,
+   "frame_h": 32,
+   "frames": 4,
+   "fps": 6,
+   "loop": true,
+   "layout": "horizontal strip"
+  },
+  "characters/farmer/farmer_walk_left": {
+   "type": "animation",
+   "frame_w": 24,
+   "frame_h": 32,
+   "frames": 6,
+   "fps": 10,
+   "loop": true,
+   "layout": "horizontal strip"
+  },
+  "characters/farmer/farmer_idle_right": {
+   "type": "animation",
+   "frame_w": 24,
+   "frame_h": 32,
+   "frames": 4,
+   "fps": 6,
+   "loop": true,
+   "layout": "horizontal strip"
+  },
+  "characters/farmer/farmer_walk_right": {
+   "type": "animation",
+   "frame_w": 24,
+   "frame_h": 32,
+   "frames": 6,
+   "fps": 10,
+   "loop": true,
+   "layout": "horizontal strip"
+  },
+  "characters/child/child_idle_down": {
+   "type": "animation",
+   "frame_w": 24,
+   "frame_h": 32,
+   "frames": 4,
+   "fps": 6,
+   "loop": true,
+   "layout": "horizontal strip"
+  },
+  "characters/child/child_walk_down": {
+   "type": "animation",
+   "frame_w": 24,
+   "frame_h": 32,
+   "frames": 6,
+   "fps": 10,
+   "loop": true,
+   "layout": "horizontal strip"
+  },
+  "characters/child/child_idle_up": {
+   "type": "animation",
+   "frame_w": 24,
+   "frame_h": 32,
+   "frames": 4,
+   "fps": 6,
+   "loop": true,
+   "layout": "horizontal strip"
+  },
+  "characters/child/child_walk_up": {
+   "type": "animation",
+   "frame_w": 24,
+   "frame_h": 32,
+   "frames": 6,
+   "fps": 10,
+   "loop": true,
+   "layout": "horizontal strip"
+  },
+  "characters/child/child_idle_left": {
+   "type": "animation",
+   "frame_w": 24,
+   "frame_h": 32,
+   "frames": 4,
+   "fps": 6,
+   "loop": true,
+   "layout": "horizontal strip"
+  },
+  "characters/child/child_walk_left": {
+   "type": "animation",
+   "frame_w": 24,
+   "frame_h": 32,
+   "frames": 6,
+   "fps": 10,
+   "loop": true,
+   "layout": "horizontal strip"
+  },
+  "characters/child/child_idle_right": {
+   "type": "animation",
+   "frame_w": 24,
+   "frame_h": 32,
+   "frames": 4,
+   "fps": 6,
+   "loop": true,
+   "layout": "horizontal strip"
+  },
+  "characters/child/child_walk_right": {
+   "type": "animation",
+   "frame_w": 24,
+   "frame_h": 32,
+   "frames": 6,
+   "fps": 10,
+   "loop": true,
+   "layout": "horizontal strip"
+  },
+  "characters/guard/guard_idle_down": {
+   "type": "animation",
+   "frame_w": 24,
+   "frame_h": 32,
+   "frames": 4,
+   "fps": 6,
+   "loop": true,
+   "layout": "horizontal strip"
+  },
+  "characters/guard/guard_walk_down": {
+   "type": "animation",
+   "frame_w": 24,
+   "frame_h": 32,
+   "frames": 6,
+   "fps": 10,
+   "loop": true,
+   "layout": "horizontal strip"
+  },
+  "characters/guard/guard_attack_down": {
+   "type": "animation",
+   "frame_w": 24,
+   "frame_h": 32,
+   "frames": 4,
+   "fps": 12,
+   "loop": false,
+   "layout": "horizontal strip"
+  },
+  "characters/guard/guard_idle_up": {
+   "type": "animation",
+   "frame_w": 24,
+   "frame_h": 32,
+   "frames": 4,
+   "fps": 6,
+   "loop": true,
+   "layout": "horizontal strip"
+  },
+  "characters/guard/guard_walk_up": {
+   "type": "animation",
+   "frame_w": 24,
+   "frame_h": 32,
+   "frames": 6,
+   "fps": 10,
+   "loop": true,
+   "layout": "horizontal strip"
+  },
+  "characters/guard/guard_attack_up": {
+   "type": "animation",
+   "frame_w": 24,
+   "frame_h": 32,
+   "frames": 4,
+   "fps": 12,
+   "loop": false,
+   "layout": "horizontal strip"
+  },
+  "characters/guard/guard_idle_left": {
+   "type": "animation",
+   "frame_w": 24,
+   "frame_h": 32,
+   "frames": 4,
+   "fps": 6,
+   "loop": true,
+   "layout": "horizontal strip"
+  },
+  "characters/guard/guard_walk_left": {
+   "type": "animation",
+   "frame_w": 24,
+   "frame_h": 32,
+   "frames": 6,
+   "fps": 10,
+   "loop": true,
+   "layout": "horizontal strip"
+  },
+  "characters/guard/guard_attack_left": {
+   "type": "animation",
+   "frame_w": 24,
+   "frame_h": 32,
+   "frames": 4,
+   "fps": 12,
+   "loop": false,
+   "layout": "horizontal strip"
+  },
+  "characters/guard/guard_idle_right": {
+   "type": "animation",
+   "frame_w": 24,
+   "frame_h": 32,
+   "frames": 4,
+   "fps": 6,
+   "loop": true,
+   "layout": "horizontal strip"
+  },
+  "characters/guard/guard_walk_right": {
+   "type": "animation",
+   "frame_w": 24,
+   "frame_h": 32,
+   "frames": 6,
+   "fps": 10,
+   "loop": true,
+   "layout": "horizontal strip"
+  },
+  "characters/guard/guard_attack_right": {
+   "type": "animation",
+   "frame_w": 24,
+   "frame_h": 32,
+   "frames": 4,
+   "fps": 12,
+   "loop": false,
+   "layout": "horizontal strip"
+  },
+  "animals/chicken_idle_right": {
+   "type": "animation",
+   "frame_w": 16,
+   "frame_h": 16,
+   "frames": 4,
+   "fps": 6,
+   "loop": true,
+   "layout": "horizontal strip"
+  },
+  "animals/chicken_walk_right": {
+   "type": "animation",
+   "frame_w": 16,
+   "frame_h": 16,
+   "frames": 4,
+   "fps": 6,
+   "loop": true,
+   "layout": "horizontal strip"
+  },
+  "animals/chicken_idle_left": {
+   "type": "animation",
+   "frame_w": 16,
+   "frame_h": 16,
+   "frames": 4,
+   "fps": 6,
+   "loop": true,
+   "layout": "horizontal strip"
+  },
+  "animals/chicken_walk_left": {
+   "type": "animation",
+   "frame_w": 16,
+   "frame_h": 16,
+   "frames": 4,
+   "fps": 6,
+   "loop": true,
+   "layout": "horizontal strip"
+  },
+  "animals/cat_idle_right": {
+   "type": "animation",
+   "frame_w": 20,
+   "frame_h": 16,
+   "frames": 4,
+   "fps": 6,
+   "loop": true,
+   "layout": "horizontal strip"
+  },
+  "animals/cat_walk_right": {
+   "type": "animation",
+   "frame_w": 20,
+   "frame_h": 16,
+   "frames": 4,
+   "fps": 6,
+   "loop": true,
+   "layout": "horizontal strip"
+  },
+  "animals/cat_idle_left": {
+   "type": "animation",
+   "frame_w": 20,
+   "frame_h": 16,
+   "frames": 4,
+   "fps": 6,
+   "loop": true,
+   "layout": "horizontal strip"
+  },
+  "animals/cat_walk_left": {
+   "type": "animation",
+   "frame_w": 20,
+   "frame_h": 16,
+   "frames": 4,
+   "fps": 6,
+   "loop": true,
+   "layout": "horizontal strip"
+  },
+  "animals/butterfly_pink": {
+   "type": "animation",
+   "frame_w": 8,
+   "frame_h": 8,
+   "frames": 2,
+   "fps": 6,
+   "loop": true,
+   "layout": "horizontal strip"
+  },
+  "animals/butterfly_blue": {
+   "type": "animation",
+   "frame_w": 8,
+   "frame_h": 8,
+   "frames": 2,
+   "fps": 6,
+   "loop": true,
+   "layout": "horizontal strip"
+  },
+  "tilesets/interior_farm_tileset": {
+   "type": "tileset",
+   "tile": 16,
+   "columns": 16,
+   "tiles": 41
+  },
+  "tilesets/interior_walls_16x32": {
+   "type": "tileset",
+   "tile_w": 16,
+   "tile_h": 32,
+   "tiles": 5
+  },
+  "interior/bed_single_red": {
+   "type": "sprite",
+   "w": 24,
+   "h": 36
+  },
+  "interior/bed_single_blue": {
+   "type": "sprite",
+   "w": 24,
+   "h": 36
+  },
+  "interior/bed_double": {
+   "type": "sprite",
+   "w": 34,
+   "h": 36
+  },
+  "interior/table_round": {
+   "type": "sprite",
+   "w": 32,
+   "h": 26
+  },
+  "interior/table_long": {
+   "type": "sprite",
+   "w": 48,
+   "h": 26
+  },
+  "interior/chair_down": {
+   "type": "sprite",
+   "w": 16,
+   "h": 24
+  },
+  "interior/chair_up": {
+   "type": "sprite",
+   "w": 16,
+   "h": 24
+  },
+  "interior/chair_right": {
+   "type": "sprite",
+   "w": 16,
+   "h": 24
+  },
+  "interior/chair_left": {
+   "type": "sprite",
+   "w": 16,
+   "h": 24
+  },
+  "interior/stool": {
+   "type": "sprite",
+   "w": 14,
+   "h": 16
+  },
+  "interior/bookshelf": {
+   "type": "sprite",
+   "w": 32,
+   "h": 40
+  },
+  "interior/wardrobe": {
+   "type": "sprite",
+   "w": 28,
+   "h": 42
+  },
+  "interior/dresser": {
+   "type": "sprite",
+   "w": 28,
+   "h": 26
+  },
+  "interior/kitchen_counter": {
+   "type": "sprite",
+   "w": 36,
+   "h": 26
+  },
+  "interior/plant_fern": {
+   "type": "sprite",
+   "w": 18,
+   "h": 24
+  },
+  "interior/plant_flowering": {
+   "type": "sprite",
+   "w": 18,
+   "h": 24
+  },
+  "interior/painting": {
+   "type": "sprite",
+   "w": 22,
+   "h": 18
+  },
+  "interior/barrel_rack": {
+   "type": "sprite",
+   "w": 36,
+   "h": 28
+  },
+  "interior/food_crate": {
+   "type": "sprite",
+   "w": 22,
+   "h": 24
+  },
+  "interior/stairs_up": {
+   "type": "sprite",
+   "w": 34,
+   "h": 42
+  },
+  "interior/fireplace_anim": {
+   "type": "animation",
+   "frame_w": 38,
+   "frame_h": 42,
+   "frames": 6,
+   "fps": 10,
+   "loop": true,
+   "layout": "horizontal strip"
+  },
+  "interior/stove_anim": {
+   "type": "animation",
+   "frame_w": 28,
+   "frame_h": 32,
+   "frames": 4,
+   "fps": 8,
+   "loop": true,
+   "layout": "horizontal strip"
+  },
+  "interior/candle_anim": {
+   "type": "animation",
+   "frame_w": 10,
+   "frame_h": 16,
+   "frames": 4,
+   "fps": 8,
+   "loop": true,
+   "layout": "horizontal strip"
+  },
+  "interior/wall_clock_anim": {
+   "type": "animation",
+   "frame_w": 16,
+   "frame_h": 28,
+   "frames": 8,
+   "fps": 8,
+   "loop": true,
+   "layout": "horizontal strip"
+  },
+  "interior/door_open_anim": {
+   "type": "animation",
+   "frame_w": 18,
+   "frame_h": 34,
+   "frames": 4,
+   "fps": 10,
+   "loop": false,
+   "layout": "horizontal strip"
+  },
+  "buildings/inn": {
+   "type": "sprite",
+   "w": 94,
+   "h": 102
+  },
+  "buildings/inn_night": {
+   "type": "sprite",
+   "w": 94,
+   "h": 102
+  },
+  "buildings/chapel": {
+   "type": "sprite",
+   "w": 72,
+   "h": 120
+  },
+  "buildings/chapel_night": {
+   "type": "sprite",
+   "w": 72,
+   "h": 120
+  },
+  "buildings/barn": {
+   "type": "sprite",
+   "w": 86,
+   "h": 86
+  },
+  "buildings/windmill_anim": {
+   "type": "animation",
+   "frame_w": 86,
+   "frame_h": 114,
+   "frames": 8,
+   "fps": 8,
+   "loop": true,
+   "layout": "horizontal strip"
+  },
+  "buildings/fountain_anim": {
+   "type": "animation",
+   "frame_w": 54,
+   "frame_h": 50,
+   "frames": 6,
+   "fps": 8,
+   "loop": true,
+   "layout": "horizontal strip"
+  },
+  "farming/crops/wheat_stage0": {
+   "type": "sprite",
+   "w": 16,
+   "h": 16
+  },
+  "farming/crops/wheat_stage1": {
+   "type": "sprite",
+   "w": 16,
+   "h": 16
+  },
+  "farming/crops/wheat_stage2": {
+   "type": "sprite",
+   "w": 16,
+   "h": 16
+  },
+  "farming/crops/wheat_stage3": {
+   "type": "sprite",
+   "w": 16,
+   "h": 16
+  },
+  "farming/crops/carrot_stage0": {
+   "type": "sprite",
+   "w": 16,
+   "h": 16
+  },
+  "farming/crops/carrot_stage1": {
+   "type": "sprite",
+   "w": 16,
+   "h": 16
+  },
+  "farming/crops/carrot_stage2": {
+   "type": "sprite",
+   "w": 16,
+   "h": 16
+  },
+  "farming/crops/carrot_stage3": {
+   "type": "sprite",
+   "w": 16,
+   "h": 16
+  },
+  "farming/crops/cabbage_stage0": {
+   "type": "sprite",
+   "w": 16,
+   "h": 16
+  },
+  "farming/crops/cabbage_stage1": {
+   "type": "sprite",
+   "w": 16,
+   "h": 16
+  },
+  "farming/crops/cabbage_stage2": {
+   "type": "sprite",
+   "w": 16,
+   "h": 16
+  },
+  "farming/crops/cabbage_stage3": {
+   "type": "sprite",
+   "w": 16,
+   "h": 16
+  },
+  "farming/crops/pumpkin_stage0": {
+   "type": "sprite",
+   "w": 16,
+   "h": 16
+  },
+  "farming/crops/pumpkin_stage1": {
+   "type": "sprite",
+   "w": 16,
+   "h": 16
+  },
+  "farming/crops/pumpkin_stage2": {
+   "type": "sprite",
+   "w": 16,
+   "h": 16
+  },
+  "farming/crops/pumpkin_stage3": {
+   "type": "sprite",
+   "w": 16,
+   "h": 16
+  },
+  "farming/crops/tomato_stage0": {
+   "type": "sprite",
+   "w": 16,
+   "h": 16
+  },
+  "farming/crops/tomato_stage1": {
+   "type": "sprite",
+   "w": 16,
+   "h": 16
+  },
+  "farming/crops/tomato_stage2": {
+   "type": "sprite",
+   "w": 16,
+   "h": 16
+  },
+  "farming/crops/tomato_stage3": {
+   "type": "sprite",
+   "w": 16,
+   "h": 16
+  },
+  "farming/crops/corn_stage0": {
+   "type": "sprite",
+   "w": 16,
+   "h": 32
+  },
+  "farming/crops/corn_stage1": {
+   "type": "sprite",
+   "w": 16,
+   "h": 32
+  },
+  "farming/crops/corn_stage2": {
+   "type": "sprite",
+   "w": 16,
+   "h": 32
+  },
+  "farming/crops/corn_stage3": {
+   "type": "sprite",
+   "w": 16,
+   "h": 32
+  },
+  "farming/crops/sunflower_stage0": {
+   "type": "sprite",
+   "w": 16,
+   "h": 32
+  },
+  "farming/crops/sunflower_stage1": {
+   "type": "sprite",
+   "w": 16,
+   "h": 32
+  },
+  "farming/crops/sunflower_stage2": {
+   "type": "sprite",
+   "w": 16,
+   "h": 32
+  },
+  "farming/crops/sunflower_stage3": {
+   "type": "sprite",
+   "w": 16,
+   "h": 32
+  },
+  "farming/produce_icons/wheat": {
+   "type": "icon",
+   "w": 16,
+   "h": 16
+  },
+  "farming/produce_icons/carrot": {
+   "type": "icon",
+   "w": 16,
+   "h": 16
+  },
+  "farming/produce_icons/cabbage": {
+   "type": "icon",
+   "w": 16,
+   "h": 16
+  },
+  "farming/produce_icons/pumpkin": {
+   "type": "icon",
+   "w": 16,
+   "h": 16
+  },
+  "farming/produce_icons/tomato": {
+   "type": "icon",
+   "w": 16,
+   "h": 16
+  },
+  "farming/produce_icons/corn": {
+   "type": "icon",
+   "w": 16,
+   "h": 16
+  },
+  "farming/produce_icons/sunflower": {
+   "type": "icon",
+   "w": 16,
+   "h": 16
+  },
+  "animals/cow_idle_right": {
+   "type": "animation",
+   "frame_w": 36,
+   "frame_h": 28,
+   "frames": 4,
+   "fps": 6,
+   "loop": true,
+   "layout": "horizontal strip"
+  },
+  "animals/cow_idle_left": {
+   "type": "animation",
+   "frame_w": 36,
+   "frame_h": 28,
+   "frames": 4,
+   "fps": 6,
+   "loop": true,
+   "layout": "horizontal strip"
+  },
+  "animals/cow_walk_right": {
+   "type": "animation",
+   "frame_w": 36,
+   "frame_h": 28,
+   "frames": 4,
+   "fps": 8,
+   "loop": true,
+   "layout": "horizontal strip"
+  },
+  "animals/cow_walk_left": {
+   "type": "animation",
+   "frame_w": 36,
+   "frame_h": 28,
+   "frames": 4,
+   "fps": 8,
+   "loop": true,
+   "layout": "horizontal strip"
+  },
+  "animals/sheep_idle_right": {
+   "type": "animation",
+   "frame_w": 28,
+   "frame_h": 24,
+   "frames": 4,
+   "fps": 6,
+   "loop": true,
+   "layout": "horizontal strip"
+  },
+  "animals/sheep_idle_left": {
+   "type": "animation",
+   "frame_w": 28,
+   "frame_h": 24,
+   "frames": 4,
+   "fps": 6,
+   "loop": true,
+   "layout": "horizontal strip"
+  },
+  "animals/sheep_walk_right": {
+   "type": "animation",
+   "frame_w": 28,
+   "frame_h": 24,
+   "frames": 4,
+   "fps": 8,
+   "loop": true,
+   "layout": "horizontal strip"
+  },
+  "animals/sheep_walk_left": {
+   "type": "animation",
+   "frame_w": 28,
+   "frame_h": 24,
+   "frames": 4,
+   "fps": 8,
+   "loop": true,
+   "layout": "horizontal strip"
+  },
+  "animals/pig_idle_right": {
+   "type": "animation",
+   "frame_w": 28,
+   "frame_h": 22,
+   "frames": 4,
+   "fps": 6,
+   "loop": true,
+   "layout": "horizontal strip"
+  },
+  "animals/pig_idle_left": {
+   "type": "animation",
+   "frame_w": 28,
+   "frame_h": 22,
+   "frames": 4,
+   "fps": 6,
+   "loop": true,
+   "layout": "horizontal strip"
+  },
+  "animals/pig_walk_right": {
+   "type": "animation",
+   "frame_w": 28,
+   "frame_h": 22,
+   "frames": 4,
+   "fps": 8,
+   "loop": true,
+   "layout": "horizontal strip"
+  },
+  "animals/pig_walk_left": {
+   "type": "animation",
+   "frame_w": 28,
+   "frame_h": 22,
+   "frames": 4,
+   "fps": 8,
+   "loop": true,
+   "layout": "horizontal strip"
+  },
+  "animals/dog_idle_right": {
+   "type": "animation",
+   "frame_w": 26,
+   "frame_h": 22,
+   "frames": 4,
+   "fps": 6,
+   "loop": true,
+   "layout": "horizontal strip"
+  },
+  "animals/dog_idle_left": {
+   "type": "animation",
+   "frame_w": 26,
+   "frame_h": 22,
+   "frames": 4,
+   "fps": 6,
+   "loop": true,
+   "layout": "horizontal strip"
+  },
+  "animals/dog_walk_right": {
+   "type": "animation",
+   "frame_w": 26,
+   "frame_h": 22,
+   "frames": 4,
+   "fps": 8,
+   "loop": true,
+   "layout": "horizontal strip"
+  },
+  "animals/dog_walk_left": {
+   "type": "animation",
+   "frame_w": 26,
+   "frame_h": 22,
+   "frames": 4,
+   "fps": 8,
+   "loop": true,
+   "layout": "horizontal strip"
+  },
+  "animals/dog_sit_right": {
+   "type": "animation",
+   "frame_w": 26,
+   "frame_h": 22,
+   "frames": 4,
+   "fps": 8,
+   "loop": true,
+   "layout": "horizontal strip"
+  },
+  "animals/dog_sit_left": {
+   "type": "animation",
+   "frame_w": 26,
+   "frame_h": 22,
+   "frames": 4,
+   "fps": 8,
+   "loop": true,
+   "layout": "horizontal strip"
+  },
+  "animals/duck_idle_right": {
+   "type": "animation",
+   "frame_w": 18,
+   "frame_h": 16,
+   "frames": 4,
+   "fps": 6,
+   "loop": true,
+   "layout": "horizontal strip"
+  },
+  "animals/duck_idle_left": {
+   "type": "animation",
+   "frame_w": 18,
+   "frame_h": 16,
+   "frames": 4,
+   "fps": 6,
+   "loop": true,
+   "layout": "horizontal strip"
+  },
+  "animals/duck_walk_right": {
+   "type": "animation",
+   "frame_w": 18,
+   "frame_h": 16,
+   "frames": 4,
+   "fps": 8,
+   "loop": true,
+   "layout": "horizontal strip"
+  },
+  "animals/duck_walk_left": {
+   "type": "animation",
+   "frame_w": 18,
+   "frame_h": 16,
+   "frames": 4,
+   "fps": 8,
+   "loop": true,
+   "layout": "horizontal strip"
+  },
+  "animals/duck_swim_right": {
+   "type": "animation",
+   "frame_w": 18,
+   "frame_h": 16,
+   "frames": 4,
+   "fps": 8,
+   "loop": true,
+   "layout": "horizontal strip"
+  },
+  "animals/duck_swim_left": {
+   "type": "animation",
+   "frame_w": 18,
+   "frame_h": 16,
+   "frames": 4,
+   "fps": 8,
+   "loop": true,
+   "layout": "horizontal strip"
+  },
+  "characters/innkeeper/innkeeper_idle_down": {
+   "type": "animation",
+   "frame_w": 24,
+   "frame_h": 32,
+   "frames": 4,
+   "fps": 6,
+   "loop": true,
+   "layout": "horizontal strip"
+  },
+  "characters/innkeeper/innkeeper_walk_down": {
+   "type": "animation",
+   "frame_w": 24,
+   "frame_h": 32,
+   "frames": 6,
+   "fps": 10,
+   "loop": true,
+   "layout": "horizontal strip"
+  },
+  "characters/innkeeper/innkeeper_idle_up": {
+   "type": "animation",
+   "frame_w": 24,
+   "frame_h": 32,
+   "frames": 4,
+   "fps": 6,
+   "loop": true,
+   "layout": "horizontal strip"
+  },
+  "characters/innkeeper/innkeeper_walk_up": {
+   "type": "animation",
+   "frame_w": 24,
+   "frame_h": 32,
+   "frames": 6,
+   "fps": 10,
+   "loop": true,
+   "layout": "horizontal strip"
+  },
+  "characters/innkeeper/innkeeper_idle_left": {
+   "type": "animation",
+   "frame_w": 24,
+   "frame_h": 32,
+   "frames": 4,
+   "fps": 6,
+   "loop": true,
+   "layout": "horizontal strip"
+  },
+  "characters/innkeeper/innkeeper_walk_left": {
+   "type": "animation",
+   "frame_w": 24,
+   "frame_h": 32,
+   "frames": 6,
+   "fps": 10,
+   "loop": true,
+   "layout": "horizontal strip"
+  },
+  "characters/innkeeper/innkeeper_idle_right": {
+   "type": "animation",
+   "frame_w": 24,
+   "frame_h": 32,
+   "frames": 4,
+   "fps": 6,
+   "loop": true,
+   "layout": "horizontal strip"
+  },
+  "characters/innkeeper/innkeeper_walk_right": {
+   "type": "animation",
+   "frame_w": 24,
+   "frame_h": 32,
+   "frames": 6,
+   "fps": 10,
+   "loop": true,
+   "layout": "horizontal strip"
+  },
+  "characters/priestess/priestess_idle_down": {
+   "type": "animation",
+   "frame_w": 24,
+   "frame_h": 32,
+   "frames": 4,
+   "fps": 6,
+   "loop": true,
+   "layout": "horizontal strip"
+  },
+  "characters/priestess/priestess_walk_down": {
+   "type": "animation",
+   "frame_w": 24,
+   "frame_h": 32,
+   "frames": 6,
+   "fps": 10,
+   "loop": true,
+   "layout": "horizontal strip"
+  },
+  "characters/priestess/priestess_idle_up": {
+   "type": "animation",
+   "frame_w": 24,
+   "frame_h": 32,
+   "frames": 4,
+   "fps": 6,
+   "loop": true,
+   "layout": "horizontal strip"
+  },
+  "characters/priestess/priestess_walk_up": {
+   "type": "animation",
+   "frame_w": 24,
+   "frame_h": 32,
+   "frames": 6,
+   "fps": 10,
+   "loop": true,
+   "layout": "horizontal strip"
+  },
+  "characters/priestess/priestess_idle_left": {
+   "type": "animation",
+   "frame_w": 24,
+   "frame_h": 32,
+   "frames": 4,
+   "fps": 6,
+   "loop": true,
+   "layout": "horizontal strip"
+  },
+  "characters/priestess/priestess_walk_left": {
+   "type": "animation",
+   "frame_w": 24,
+   "frame_h": 32,
+   "frames": 6,
+   "fps": 10,
+   "loop": true,
+   "layout": "horizontal strip"
+  },
+  "characters/priestess/priestess_idle_right": {
+   "type": "animation",
+   "frame_w": 24,
+   "frame_h": 32,
+   "frames": 4,
+   "fps": 6,
+   "loop": true,
+   "layout": "horizontal strip"
+  },
+  "characters/priestess/priestess_walk_right": {
+   "type": "animation",
+   "frame_w": 24,
+   "frame_h": 32,
+   "frames": 6,
+   "fps": 10,
+   "loop": true,
+   "layout": "horizontal strip"
+  },
+  "characters/fisherman/fisherman_idle_down": {
+   "type": "animation",
+   "frame_w": 24,
+   "frame_h": 32,
+   "frames": 4,
+   "fps": 6,
+   "loop": true,
+   "layout": "horizontal strip"
+  },
+  "characters/fisherman/fisherman_walk_down": {
+   "type": "animation",
+   "frame_w": 24,
+   "frame_h": 32,
+   "frames": 6,
+   "fps": 10,
+   "loop": true,
+   "layout": "horizontal strip"
+  },
+  "characters/fisherman/fisherman_idle_up": {
+   "type": "animation",
+   "frame_w": 24,
+   "frame_h": 32,
+   "frames": 4,
+   "fps": 6,
+   "loop": true,
+   "layout": "horizontal strip"
+  },
+  "characters/fisherman/fisherman_walk_up": {
+   "type": "animation",
+   "frame_w": 24,
+   "frame_h": 32,
+   "frames": 6,
+   "fps": 10,
+   "loop": true,
+   "layout": "horizontal strip"
+  },
+  "characters/fisherman/fisherman_idle_left": {
+   "type": "animation",
+   "frame_w": 24,
+   "frame_h": 32,
+   "frames": 4,
+   "fps": 6,
+   "loop": true,
+   "layout": "horizontal strip"
+  },
+  "characters/fisherman/fisherman_walk_left": {
+   "type": "animation",
+   "frame_w": 24,
+   "frame_h": 32,
+   "frames": 6,
+   "fps": 10,
+   "loop": true,
+   "layout": "horizontal strip"
+  },
+  "characters/fisherman/fisherman_idle_right": {
+   "type": "animation",
+   "frame_w": 24,
+   "frame_h": 32,
+   "frames": 4,
+   "fps": 6,
+   "loop": true,
+   "layout": "horizontal strip"
+  },
+  "characters/fisherman/fisherman_walk_right": {
+   "type": "animation",
+   "frame_w": 24,
+   "frame_h": 32,
+   "frames": 6,
+   "fps": 10,
+   "loop": true,
+   "layout": "horizontal strip"
+  },
+  "characters/bard/bard_idle_down": {
+   "type": "animation",
+   "frame_w": 24,
+   "frame_h": 32,
+   "frames": 4,
+   "fps": 6,
+   "loop": true,
+   "layout": "horizontal strip"
+  },
+  "characters/bard/bard_walk_down": {
+   "type": "animation",
+   "frame_w": 24,
+   "frame_h": 32,
+   "frames": 6,
+   "fps": 10,
+   "loop": true,
+   "layout": "horizontal strip"
+  },
+  "characters/bard/bard_idle_up": {
+   "type": "animation",
+   "frame_w": 24,
+   "frame_h": 32,
+   "frames": 4,
+   "fps": 6,
+   "loop": true,
+   "layout": "horizontal strip"
+  },
+  "characters/bard/bard_walk_up": {
+   "type": "animation",
+   "frame_w": 24,
+   "frame_h": 32,
+   "frames": 6,
+   "fps": 10,
+   "loop": true,
+   "layout": "horizontal strip"
+  },
+  "characters/bard/bard_idle_left": {
+   "type": "animation",
+   "frame_w": 24,
+   "frame_h": 32,
+   "frames": 4,
+   "fps": 6,
+   "loop": true,
+   "layout": "horizontal strip"
+  },
+  "characters/bard/bard_walk_left": {
+   "type": "animation",
+   "frame_w": 24,
+   "frame_h": 32,
+   "frames": 6,
+   "fps": 10,
+   "loop": true,
+   "layout": "horizontal strip"
+  },
+  "characters/bard/bard_idle_right": {
+   "type": "animation",
+   "frame_w": 24,
+   "frame_h": 32,
+   "frames": 4,
+   "fps": 6,
+   "loop": true,
+   "layout": "horizontal strip"
+  },
+  "characters/bard/bard_walk_right": {
+   "type": "animation",
+   "frame_w": 24,
+   "frame_h": 32,
+   "frames": 6,
+   "fps": 10,
+   "loop": true,
+   "layout": "horizontal strip"
+  },
+  "characters/bard/bard_play_down": {
+   "type": "animation",
+   "frame_w": 24,
+   "frame_h": 32,
+   "frames": 6,
+   "fps": 8,
+   "loop": true,
+   "layout": "horizontal strip"
+  },
+  "characters/fisherman/fisherman_fish_right": {
+   "type": "animation",
+   "frame_w": 48,
+   "frame_h": 32,
+   "frames": 6,
+   "fps": 5,
+   "loop": true,
+   "layout": "horizontal strip"
+  },
+  "characters/fisherman/fisherman_fish_left": {
+   "type": "animation",
+   "frame_w": 48,
+   "frame_h": 32,
+   "frames": 6,
+   "fps": 5,
+   "loop": true,
+   "layout": "horizontal strip"
+  },
+  "characters/priestess/priestess_pray_down": {
+   "type": "animation",
+   "frame_w": 24,
+   "frame_h": 32,
+   "frames": 6,
+   "fps": 6,
+   "loop": true,
+   "layout": "horizontal strip"
+  },
+  "characters/innkeeper/innkeeper_wave_down": {
+   "type": "animation",
+   "frame_w": 24,
+   "frame_h": 32,
+   "frames": 4,
+   "fps": 6,
+   "loop": true,
+   "layout": "horizontal strip"
+  },
+  "animations/fireflies": {
+   "type": "animation",
+   "frame_w": 32,
+   "frame_h": 32,
+   "frames": 8,
+   "fps": 8,
+   "loop": true,
+   "layout": "horizontal strip"
+  },
+  "animations/laundry_line": {
+   "type": "animation",
+   "frame_w": 50,
+   "frame_h": 32,
+   "frames": 6,
+   "fps": 6,
+   "loop": true,
+   "layout": "horizontal strip"
+  },
+  "animations/flag_banner": {
+   "type": "animation",
+   "frame_w": 22,
+   "frame_h": 36,
+   "frames": 6,
+   "fps": 8,
+   "loop": true,
+   "layout": "horizontal strip"
+  },
+  "animations/falling_leaves": {
+   "type": "animation",
+   "frame_w": 32,
+   "frame_h": 32,
+   "frames": 8,
+   "fps": 8,
+   "loop": true,
+   "layout": "horizontal strip"
+  },
+  "props/beehive": {
+   "type": "sprite",
+   "w": 14,
+   "h": 16
+  },
+  "props/birdhouse": {
+   "type": "sprite",
+   "w": 12,
+   "h": 26
+  },
+  "props/water_trough": {
+   "type": "sprite",
+   "w": 24,
+   "h": 14
+  },
+  "props/wheelbarrow": {
+   "type": "sprite",
+   "w": 22,
+   "h": 16
+  },
+  "props/milk_churn": {
+   "type": "sprite",
+   "w": 10,
+   "h": 16
+  },
+  "props/planter_box": {
+   "type": "sprite",
+   "w": 20,
+   "h": 14
+  },
+  "props/washtub": {
+   "type": "sprite",
+   "w": 16,
+   "h": 13
+  },
+  "props/picnic_basket": {
+   "type": "sprite",
+   "w": 14,
+   "h": 15
+  },
+  "props/stepping_stones": {
+   "type": "sprite",
+   "w": 16,
+   "h": 16
+  },
+  "props/rose_arch": {
+   "type": "sprite",
+   "w": 32,
+   "h": 32
+  },
+  "tilesets/winter_tileset": {
+   "type": "tileset",
+   "tile": 16,
+   "columns": 16,
+   "tiles": 80
+  },
+  "nature/winter/tree_oak_snow": {
+   "type": "sprite",
+   "w": 40,
+   "h": 52
+  },
+  "nature/winter/tree_oak_large_snow": {
+   "type": "sprite",
+   "w": 48,
+   "h": 62
+  },
+  "nature/winter/tree_oak_small_snow": {
+   "type": "sprite",
+   "w": 32,
+   "h": 41
+  },
+  "nature/winter/tree_apple_snow": {
+   "type": "sprite",
+   "w": 44,
+   "h": 57
+  },
+  "nature/winter/tree_pine_snow": {
+   "type": "sprite",
+   "w": 30,
+   "h": 54
+  },
+  "nature/winter/tree_pine_large_snow": {
+   "type": "sprite",
+   "w": 36,
+   "h": 64
+  },
+  "nature/winter/tree_pine_small_snow": {
+   "type": "sprite",
+   "w": 22,
+   "h": 40
+  },
+  "nature/winter/bush_green_snow": {
+   "type": "sprite",
+   "w": 20,
+   "h": 16
+  },
+  "nature/winter/bush_round_snow": {
+   "type": "sprite",
+   "w": 16,
+   "h": 14
+  },
+  "buildings/winter/house_small_red_roof_snow": {
+   "type": "sprite",
+   "w": 52,
+   "h": 62
+  },
+  "buildings/winter/house_small_red_winter": {
+   "type": "sprite",
+   "w": 52,
+   "h": 62
+  },
+  "buildings/winter/house_large_red_roof_snow": {
+   "type": "sprite",
+   "w": 68,
+   "h": 66
+  },
+  "buildings/winter/house_large_red_winter": {
+   "type": "sprite",
+   "w": 68,
+   "h": 66
+  },
+  "buildings/winter/house_night_red_roof_snow": {
+   "type": "sprite",
+   "w": 52,
+   "h": 62
+  },
+  "buildings/winter/house_night_red_winter": {
+   "type": "sprite",
+   "w": 52,
+   "h": 62
+  },
+  "buildings/winter/house_small_blue_roof_snow": {
+   "type": "sprite",
+   "w": 52,
+   "h": 62
+  },
+  "buildings/winter/house_small_blue_winter": {
+   "type": "sprite",
+   "w": 52,
+   "h": 62
+  },
+  "buildings/winter/house_large_blue_roof_snow": {
+   "type": "sprite",
+   "w": 68,
+   "h": 66
+  },
+  "buildings/winter/house_large_blue_winter": {
+   "type": "sprite",
+   "w": 68,
+   "h": 66
+  },
+  "buildings/winter/house_small_green_roof_snow": {
+   "type": "sprite",
+   "w": 52,
+   "h": 62
+  },
+  "buildings/winter/house_small_green_winter": {
+   "type": "sprite",
+   "w": 52,
+   "h": 62
+  },
+  "buildings/winter/shop_bakery_roof_snow": {
+   "type": "sprite",
+   "w": 52,
+   "h": 62
+  },
+  "buildings/winter/shop_bakery_winter": {
+   "type": "sprite",
+   "w": 52,
+   "h": 62
+  },
+  "buildings/winter/shop_potions_roof_snow": {
+   "type": "sprite",
+   "w": 52,
+   "h": 62
+  },
+  "buildings/winter/shop_potions_winter": {
+   "type": "sprite",
+   "w": 52,
+   "h": 62
+  },
+  "buildings/winter/shop_smithy_sign_roof_snow": {
+   "type": "sprite",
+   "w": 52,
+   "h": 62
+  },
+  "buildings/winter/shop_smithy_sign_winter": {
+   "type": "sprite",
+   "w": 52,
+   "h": 62
+  },
+  "buildings/winter/inn_roof_snow": {
+   "type": "sprite",
+   "w": 94,
+   "h": 102
+  },
+  "buildings/winter/inn_winter": {
+   "type": "sprite",
+   "w": 94,
+   "h": 102
+  },
+  "buildings/winter/inn_night_roof_snow": {
+   "type": "sprite",
+   "w": 94,
+   "h": 102
+  },
+  "buildings/winter/inn_night_winter": {
+   "type": "sprite",
+   "w": 94,
+   "h": 102
+  },
+  "buildings/winter/chapel_roof_snow": {
+   "type": "sprite",
+   "w": 72,
+   "h": 120
+  },
+  "buildings/winter/chapel_winter": {
+   "type": "sprite",
+   "w": 72,
+   "h": 120
+  },
+  "buildings/winter/chapel_night_roof_snow": {
+   "type": "sprite",
+   "w": 72,
+   "h": 120
+  },
+  "buildings/winter/chapel_night_winter": {
+   "type": "sprite",
+   "w": 72,
+   "h": 120
+  },
+  "buildings/winter/barn_roof_snow": {
+   "type": "sprite",
+   "w": 86,
+   "h": 86
+  },
+  "buildings/winter/barn_winter": {
+   "type": "sprite",
+   "w": 86,
+   "h": 86
+  },
+  "buildings/winter/well_roof_snow": {
+   "type": "sprite",
+   "w": 32,
+   "h": 40
+  },
+  "buildings/winter/well_winter": {
+   "type": "sprite",
+   "w": 32,
+   "h": 40
+  },
+  "props/winter/snowman": {
+   "type": "sprite",
+   "w": 16,
+   "h": 24
+  },
+  "props/winter/icicles": {
+   "type": "sprite",
+   "w": 16,
+   "h": 8
+  },
+  "props/winter/icicles_wide": {
+   "type": "sprite",
+   "w": 32,
+   "h": 9
+  },
+  "props/winter/snow_drift": {
+   "type": "sprite",
+   "w": 16,
+   "h": 9
+  },
+  "props/winter/snow_drift_large": {
+   "type": "sprite",
+   "w": 32,
+   "h": 11
+  },
+  "props/winter/sled": {
+   "type": "sprite",
+   "w": 24,
+   "h": 11
+  },
+  "props/winter/snowy_lamp": {
+   "type": "sprite",
+   "w": 10,
+   "h": 20
+  }
+ }
+}

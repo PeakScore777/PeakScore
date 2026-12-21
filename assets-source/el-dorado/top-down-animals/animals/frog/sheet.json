@@ -1,0 +1,90 @@
+{
+  "name": "frog",
+  "description": "green frog, hops",
+  "image": "sheet.png",
+  "image_size": [
+    384,
+    640
+  ],
+  "frame_width": 32,
+  "frame_height": 32,
+  "columns": 12,
+  "rows": 20,
+  "pivot": [
+    16,
+    22
+  ],
+  "pivot_note": "feet point inside each frame (x, y), top-left origin",
+  "directions": [
+    "down",
+    "left",
+    "right",
+    "up"
+  ],
+  "layout": "one row per animation and direction; frames run left to right; unused cells are empty",
+  "speed_note": "speed_px_per_frame: move the sprite this far per frame (at 1x) so the feet do not slide",
+  "animations": {
+    "idle": {
+      "rows": {
+        "down": 0,
+        "left": 1,
+        "right": 2,
+        "up": 3
+      },
+      "frames": 12,
+      "fps": 10,
+      "loop": true,
+      "hold_last": false
+    },
+    "walk": {
+      "rows": {
+        "down": 4,
+        "left": 5,
+        "right": 6,
+        "up": 7
+      },
+      "frames": 4,
+      "fps": 8,
+      "loop": true,
+      "hold_last": false,
+      "speed_px_per_frame": 1.2
+    },
+    "hop": {
+      "rows": {
+        "down": 8,
+        "left": 9,
+        "right": 10,
+        "up": 11
+      },
+      "frames": 6,
+      "fps": 12,
+      "loop": true,
+      "hold_last": false,
+      "speed_px_per_frame": 3.6
+    },
+    "hurt": {
+      "rows": {
+        "down": 12,
+        "left": 13,
+        "right": 14,
+        "up": 15
+      },
+      "frames": 6,
+      "fps": 14,
+      "loop": false,
+      "hold_last": false
+    },
+    "death": {
+      "rows": {
+        "down": 16,
+        "left": 17,
+        "right": 18,
+        "up": 19
+      },
+      "frames": 10,
+      "fps": 12,
+      "loop": false,
+      "hold_last": true
+    }
+  }
+}

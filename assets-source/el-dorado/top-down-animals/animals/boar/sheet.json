@@ -1,0 +1,105 @@
+{
+  "name": "boar",
+  "description": "wild boar with tusks, charges",
+  "image": "sheet.png",
+  "image_size": [
+    1024,
+    1152
+  ],
+  "frame_width": 64,
+  "frame_height": 48,
+  "columns": 16,
+  "rows": 24,
+  "pivot": [
+    32,
+    37
+  ],
+  "pivot_note": "feet point inside each frame (x, y), top-left origin",
+  "directions": [
+    "down",
+    "left",
+    "right",
+    "up"
+  ],
+  "layout": "one row per animation and direction; frames run left to right; unused cells are empty",
+  "speed_note": "speed_px_per_frame: move the sprite this far per frame (at 1x) so the feet do not slide",
+  "animations": {
+    "idle": {
+      "rows": {
+        "down": 0,
+        "left": 1,
+        "right": 2,
+        "up": 3
+      },
+      "frames": 12,
+      "fps": 12,
+      "loop": true,
+      "hold_last": false
+    },
+    "walk": {
+      "rows": {
+        "down": 4,
+        "left": 5,
+        "right": 6,
+        "up": 7
+      },
+      "frames": 16,
+      "fps": 20,
+      "loop": true,
+      "hold_last": false,
+      "speed_px_per_frame": 0.57
+    },
+    "run": {
+      "rows": {
+        "down": 8,
+        "left": 9,
+        "right": 10,
+        "up": 11
+      },
+      "frames": 12,
+      "fps": 32,
+      "loop": true,
+      "hold_last": false,
+      "speed_px_per_frame": 1.72
+    },
+    "attack": {
+      "rows": {
+        "down": 12,
+        "left": 13,
+        "right": 14,
+        "up": 15
+      },
+      "frames": 12,
+      "fps": 16,
+      "loop": false,
+      "hold_last": false,
+      "impact_frames": [
+        7
+      ]
+    },
+    "hurt": {
+      "rows": {
+        "down": 16,
+        "left": 17,
+        "right": 18,
+        "up": 19
+      },
+      "frames": 6,
+      "fps": 14,
+      "loop": false,
+      "hold_last": false
+    },
+    "death": {
+      "rows": {
+        "down": 20,
+        "left": 21,
+        "right": 22,
+        "up": 23
+      },
+      "frames": 10,
+      "fps": 12,
+      "loop": false,
+      "hold_last": true
+    }
+  }
+}

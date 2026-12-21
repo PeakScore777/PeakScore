@@ -73,6 +73,9 @@ export type Animal = {
   side?: "left" | "right"; calmUntil?: number; lastThreat?: { x: number; y: number; at: number } | null;
   nextThink: number; stuck: number; pathFailures: number; route: PathPoint[];
   routeGoal: PathPoint | null; routeRetryAt: number; frameT: number; frame: number;
+  /** Marca temporal de la reacción visual al acariciar (no es diálogo). */
+  petStartedAt?: number;
+  petEffectUntil?: number;
 };
 type PathPoint = { x: number; y: number };
 type World = {
@@ -108,6 +111,7 @@ export function speedOf(m: FaunaManifest | null, species: string, mode: "walk" |
 export class Fauna {
   readonly animals: Animal[] = [];
   private images = new Map<string, HTMLImageElement | null>();
+  private now = 0;
 
   constructor(private manifest: FaunaManifest | null, zones: { id: string; x: number; y: number; r: number }[], private world: World, seed = 4242) {
     for (const z of zones) {
@@ -144,6 +148,7 @@ export class Fauna {
 
   /** Actualiza. Lejos de la cámara (fuera de ~1,5 pantallas) el animal se congela: no gasta CPU. */
   update(dt: number, now: number, view: { x: number; y: number; w: number; h: number }) {
+    this.now = now;
     const p = this.world.player;
     const threats = this.world.threats();
     for (const a of this.animals) {
@@ -375,24 +380,84 @@ export class Fauna {
     const s = this.manifest?.fauna[a.species];
     if (s) {
       const img = this.image(s.image);
-      if (!img) return;
       const name = a.state === "flee" ? "run" : a.state === "walk" || a.state === "home" || a.state === "swim" ? "walk" : a.state === "warn" ? "attack" : "idle";
       const anim = s.anims[name] ?? (name === "run" ? s.anims.hop ?? s.anims.fly ?? s.anims.walk : s.anims.idle);
-      if (!anim) return;
-      const row = anim.rows[DIRS[a.dir]];
-      const col = Math.min(anim.frames - 1, a.frame);
-      g.drawImage(img, col * s.fw, row * s.fh, s.fw, s.fh, Math.round(a.x - s.pivot[0]), Math.round(a.y - s.pivot[1]), s.fw, s.fh);
+      if (img && anim) {
+        const row = anim.rows[DIRS[a.dir]];
+        const col = Math.min(anim.frames - 1, a.frame);
+        g.drawImage(img, col * s.fw, row * s.fh, s.fw, s.fh, Math.round(a.x - s.pivot[0]), Math.round(a.y - s.pivot[1]), s.fw, s.fh);
+      }
     } else {
       const farm = this.manifest?.village.animals[a.species];
-      if (!farm) return;
-      const anim = farm[a.state === "swim" && farm.swim ? "swim" : a.state === "idle" || a.state === "rest" || a.state === "warn" ? "idle" : "walk"] ?? farm.idle;
-      const side = a.dir === 1 ? "left" : a.dir === 2 ? "right" : a.side ?? "right";
-      const src = anim.sides[side] ?? anim.sides.left ?? anim.sides.right;
-      const img = src ? this.image(src) : null;
-      if (!img) return;
-      const col = a.frame % anim.frames;
-      g.drawImage(img, col * anim.fw, 0, anim.fw, anim.fh, Math.round(a.x - anim.fw / 2), Math.round(a.y - anim.fh + 4), anim.fw, anim.fh);
+      if (farm) {
+        const anim = farm[a.state === "swim" && farm.swim ? "swim" : a.state === "idle" || a.state === "rest" || a.state === "warn" ? "idle" : "walk"] ?? farm.idle;
+        const side = a.dir === 1 ? "left" : a.dir === 2 ? "right" : a.side ?? "right";
+        const src = anim.sides[side] ?? anim.sides.left ?? anim.sides.right;
+        const img = src ? this.image(src) : null;
+        if (img) {
+          const col = a.frame % anim.frames;
+          g.drawImage(img, col * anim.fw, 0, anim.fw, anim.fh, Math.round(a.x - anim.fw / 2), Math.round(a.y - anim.fh + 4), anim.fw, anim.fh);
+        }
+      }
     }
+    // Efecto visual breve de cariño: corazón pixel-art que flota y late.
+    // No usa globos, texto ni diálogos sobre el animal.
+    this.drawPetEffect(g, a);
+  }
+
+  private drawPetEffect(g: CanvasRenderingContext2D, a: Animal) {
+    const startedAt = a.petStartedAt;
+    const until = a.petEffectUntil ?? 0;
+    if (startedAt === undefined || this.now < startedAt || this.now >= until) return;
+
+    const elapsed = this.now - startedAt;
+    const progress = Math.min(1, elapsed / 1400);
+    const cell = Math.max(1, Math.round(2 * (1 + Math.sin(elapsed / 82) * 0.12)));
+    const heart = [
+      "01100110",
+      "11111111",
+      "11111111",
+      "11111111",
+      "01111110",
+      "00111100",
+      "00011000",
+    ];
+    const heartTop = (() => {
+      const species = this.manifest?.fauna[a.species];
+      const farm = this.manifest?.village.animals[a.species];
+      const spriteTop = species ? a.y - species.pivot[1] : farm ? a.y - farm.idle.fh + 4 : a.y - 30;
+      return Math.round(spriteTop - 13 - progress * 17);
+    })();
+    const left = Math.round(a.x - (heart[0].length * cell) / 2);
+    const previousAlpha = g.globalAlpha;
+    const previousFill = g.fillStyle;
+    g.save();
+    g.globalAlpha = Math.max(0, 1 - progress * 0.92);
+    g.fillStyle = "#54213b";
+    for (let row = 0; row < heart.length; row++) {
+      for (let col = 0; col < heart[row].length; col++) {
+        if (heart[row][col] !== "1") continue;
+        const neighbors = [[-1, 0], [1, 0], [0, -1], [0, 1]];
+        for (const [dx, dy] of neighbors) {
+          const nr = row + dy, nc = col + dx;
+          if (nr < 0 || nr >= heart.length || nc < 0 || nc >= heart[row].length || heart[nr][nc] !== "1") {
+            g.fillRect(left + (col + dx) * cell, heartTop + (row + dy) * cell, cell, cell);
+          }
+        }
+      }
+    }
+    g.fillStyle = "#ff75a8";
+    for (let row = 0; row < heart.length; row++) {
+      for (let col = 0; col < heart[row].length; col++) {
+        if (heart[row][col] === "1") g.fillRect(left + col * cell, heartTop + row * cell, cell, cell);
+      }
+    }
+    // Brillo de dos píxeles para que el corazón conserve el acabado pixel-art.
+    g.fillStyle = "#ffd5e5";
+    g.fillRect(left + cell, heartTop + cell, cell, cell);
+    g.restore();
+    g.globalAlpha = previousAlpha;
+    g.fillStyle = previousFill;
   }
 
   /** El animal doméstico más cercano que se deja acariciar. */
@@ -410,6 +475,9 @@ export class Fauna {
 
   /** Acariciar: se queda quieto y mira al jugador. Los animales no muestran texto. */
   pet(a: Animal, from: { x: number; y: number }, now: number): void {
+    this.now = now;
+    a.petStartedAt = now;
+    a.petEffectUntil = now + 1400;
     a.dir = dirTo(a, from);
     a.target = null;
     a.route = [];

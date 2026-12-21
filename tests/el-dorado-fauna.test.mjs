@@ -92,6 +92,32 @@ test("acariciar: solo domésticos, se quedan quietos mirándote", () => {
 });
 
 
+test("acariciar reproduce el corazón pixel-art y el efecto desaparece sin dejar texto", () => {
+  const f = new Fauna(manifest, zones, world({ x: 0, y: 0, running: false }), 17);
+  const dog = f.animals.find((a) => a.species === "dog");
+  assert.ok(dog);
+  f.pet(dog, { x: dog.x + 5, y: dog.y }, 1000);
+  assert.equal(dog.petStartedAt, 1000);
+  assert.equal(dog.petEffectUntil, 2400);
+  assert.equal("bubble" in dog, false);
+
+  const painted = [];
+  const ctx = {
+    globalAlpha: 1,
+    fillStyle: "",
+    save() {},
+    restore() {},
+    fillRect(x, y, width, height) { painted.push([x, y, width, height]); },
+  };
+  f.draw(ctx, dog);
+  assert.ok(painted.length > 20, "dibujó el corazón pixel-art");
+
+  painted.length = 0;
+  f.update(16, 2500, { x: -99999, y: -99999, w: 10, h: 10 });
+  f.draw(ctx, dog);
+  assert.equal(painted.length, 0, "el corazón termina después de su duración");
+});
+
 test("la fauna usa A* para rodear obstáculos sin atravesarlos ni teletransportarse", () => {
   const player = { x: -5000, y: -5000, running: false };
   const w = world(player);

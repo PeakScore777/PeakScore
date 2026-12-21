@@ -5,6 +5,7 @@ import Link from "next/link";
 import type { RealtimeChannel } from "@supabase/supabase-js";
 import { supabase } from "@/lib/supabase/browser";
 import styles from "@/components/game/clanes/clanes.module.css";
+import MundoClanes from "@/components/game/clanes/MundoClanes";
 import { ETAPAS, H, W, drawFortaleza, loadFortalezaAssets } from "@/components/game/clanes/fortaleza";
 
 /**
@@ -14,17 +15,17 @@ import { ETAPAS, H, W, drawFortaleza, loadFortalezaAssets } from "@/components/g
  * cambia algo pasa por /api/el-dorado/* (el servidor valida y la base decide).
  */
 
-type Clan = { id: string; nombre: string; etiqueta: string; emblema: string; estandarte: string; color: string; descripcion: string; honor_total: number; honor_disponible: number; etapa: number; region: string; victorias: number; derrotas: number };
+type Clan = { id: string; nombre: string; etiqueta: string; emblema: string; estandarte: string; color: string; descripcion: string; honor_total: number; honor_disponible: number; nivel: number; etapa: number; region: string; victorias: number; derrotas: number };
 type Miembro = { user_id: string; nombre: string; rol: Rol; honor: number; desde: string };
 type Rol = "lider" | "colider" | "oficial" | "miembro";
 type Guerra = { id: string; estado: string; rival: { id: string; nombre: string; etiqueta: string; color: string }; soy_atacante: boolean; puntos_mios: number; puntos_rival: number; inicia_at: string | null; termina_at: string | null; desafio_vence_at: string; ganador: string | null; aportes: { nombre: string; puntos: number; aciertos: number; respuestas: number }[] | null };
-type Descubierto = { id: string; nombre: string; etiqueta: string; color: string; emblema: string; etapa: number; honor_total: number; region: string; miembros: number };
+type Descubierto = { id: string; nombre: string; etiqueta: string; color: string; emblema: string; nivel: number; etapa: number; honor_total: number; region: string; miembros: number };
 type Panel = {
   clan: Clan | null;
   yo?: { rol: Rol; honor_aportado: number };
   miembros?: Miembro[];
   estructuras?: Record<string, { nivel: number; lista: boolean; mejora_hasta: string | null }>;
-  costos?: Record<string, { honor: number; materiales: Record<string, number>; minutos: number; etapa: number }>;
+  costos?: Record<string, { honor: number; materiales: Record<string, number>; minutos: number; nivel: number }>;
   solicitudes?: { id: string; user_id: string; nombre: string; tipo: string }[];
   guerras?: Guerra[];
   historial?: { tipo: string; datos: Record<string, unknown>; at: string }[];
@@ -32,12 +33,12 @@ type Panel = {
   invitaciones?: { id: string; clan: { id: string; nombre: string; etiqueta: string; color: string } }[];
   exploradas: string[];
   regiones: string[];
-  fortalezas: { id: string; nombre: string; etiqueta: string; color: string; etapa: number; x: number; y: number; region: string }[];
+  fortalezas: { id: string; nombre: string; etiqueta: string; color: string; nivel: number; etapa: number; honor_total: number; x: number; y: number; region: string }[];
 };
 type Pregunta = { asignacion: string; enunciado: string; pasaje: string | null; pasajeTitulo: string | null; opciones: string[]; materia: string; dificultad: number };
 
-const TABS = ["clan", "fortaleza", "honor", "exploracion", "guerras", "pvp", "historial", "buscar", "clasificacion"] as const;
-const TAB_LABEL: Record<(typeof TABS)[number], string> = { clan: "Mi clan", fortaleza: "Fortaleza", honor: "Honor", exploracion: "Exploración", guerras: "Guerras", pvp: "PvP", historial: "Historial", buscar: "Buscar", clasificacion: "Clasificación" };
+const TABS = ["mapa", "clan", "fortaleza", "honor", "exploracion", "guerras", "pvp", "historial", "buscar", "clasificacion"] as const;
+const TAB_LABEL: Record<(typeof TABS)[number], string> = { mapa: "Mapa del mundo", clan: "Mi clan", fortaleza: "Fortaleza", honor: "Honor", exploracion: "Exploración", guerras: "Guerras", pvp: "PvP", historial: "Historial", buscar: "Buscar", clasificacion: "Clasificación" };
 const ROL: Record<Rol, string> = { lider: "Líder", colider: "Colíder", oficial: "Oficial", miembro: "Miembro" };
 const ESTRUCTURA: Record<string, string> = { murallas: "Murallas", torres: "Torres", porton: "Portón", salon: "Salón del trono", cuartel: "Cuartel", herreria: "Herrería", biblioteca: "Biblioteca", establos: "Establos", almacen: "Almacén", jardines: "Jardines", estandartes: "Estandartes", vigia: "Torre de vigía" };
 const REGION: Record<string, string> = { aldea: "Aldea Guatavita", pradera: "Pradera del Colibrí", laguna: "Laguna de Iraca", ruinas: "Ruinas del Sol", rio: "Río Funza", bosque: "Bosque de la Niebla", cueva: "Cueva de los Huesos", templo: "Templo del Jaguar", paramo: "Páramo de Sumapaz", desierto: "Desierto de la Tatacoa", cementerio: "Cementerio Olvidado", puerto: "Puerto del Río", campamento: "Campamento Orco", torre: "Torre del Astrónomo" };
@@ -72,7 +73,7 @@ function Escudo({ color, etiqueta }: { color: string; etiqueta: string }) {
 // ---------------------------------------------------------------- Fortaleza (canvas)
 function FortalezaVista({ clan, estructuras }: { clan: Pick<Clan, "etapa" | "color" | "estandarte" | "emblema">; estructuras: Record<string, { nivel: number }> }) {
   const ref = useRef<HTMLCanvasElement>(null);
-  const niveles = useMemo(() => Object.fromEntries(Object.entries(estructuras).map(([k, v]) => [k, v.nivel])), [estructuras]);
+  const niveles = useMemo(() => Object.fromEntries(Object.entries(estructuras).map(([k, v]) => [k, Math.min(5, Math.ceil(v.nivel / 8))])), [estructuras]);
   useEffect(() => {
     let raf = 0;
     let alive = true;
@@ -301,7 +302,7 @@ function PvpPanel({ miId, clanId, clanMiembros }: { miId: string | null; clanId:
 // ---------------------------------------------------------------- Aplicación
 export default function ClanesApp() {
   const [panel, setPanel] = useState<Panel | null>(null);
-  const [tab, setTab] = useState<(typeof TABS)[number]>("clan");
+  const [tab, setTab] = useState<(typeof TABS)[number]>("mapa");
   const [msg, setMsg] = useState<{ tone: "ok" | "error"; text: string } | null>(null);
   const [miId, setMiId] = useState<string | null>(null);
   const [busqueda, setBusqueda] = useState("");
@@ -355,7 +356,7 @@ export default function ClanesApp() {
           {clan && <span className={styles.clanTag}><Escudo color={clan.color} etiqueta={clan.etiqueta} /> {clan.nombre} · {ROL[rol!]}</span>}
         </header>
         <nav className={styles.tabs} role="tablist">
-          {TABS.filter((t) => clan || ["clan", "buscar", "pvp", "clasificacion", "exploracion"].includes(t)).map((t) => (
+          {TABS.filter((t) => clan || ["mapa", "clan", "buscar", "pvp", "clasificacion", "exploracion"].includes(t)).map((t) => (
             <button key={t} type="button" role="tab" aria-selected={tab === t} className={styles.tab} onClick={() => openTab(t)}>{TAB_LABEL[t]}</button>
           ))}
         </nav>
@@ -374,7 +375,7 @@ export default function ClanesApp() {
                 <label>Color<input type="color" value={form.color} onChange={(e) => setForm({ ...form, color: e.target.value })} /></label>
               </div>
               <label>Descripción<textarea maxLength={280} value={form.descripcion} onChange={(e) => setForm({ ...form, descripcion: e.target.value })} /></label>
-              <button className={styles.btnGold} type="submit">Fundar clan</button>
+              <button className={styles.btnGold} type="submit">Fundar clan · 250 PeakCoins</button>
             </form>
             <div className={styles.card}>
               <h2>Invitaciones</h2>
@@ -399,7 +400,7 @@ export default function ClanesApp() {
               <dl className={styles.stats}>
                 <div><dt>Honor histórico</dt><dd>{clan.honor_total}</dd></div>
                 <div><dt>Honor disponible</dt><dd>{clan.honor_disponible}</dd></div>
-                <div><dt>Fortaleza</dt><dd>{ETAPAS[clan.etapa - 1]}</dd></div>
+                <div><dt>Nivel del clan</dt><dd>{clan.nivel} de 40 · {ETAPAS[clan.etapa - 1]}</dd></div>
                 <div><dt>Guerras</dt><dd>{clan.victorias} V · {clan.derrotas} D</dd></div>
                 <div><dt>Territorio</dt><dd>{REGION[clan.region] ?? clan.region}</dd></div>
                 <div><dt>Mi aporte</dt><dd>{panel.yo?.honor_aportado} de honor</dd></div>
@@ -450,7 +451,7 @@ export default function ClanesApp() {
           <section>
             <div className={styles.fortalezaWrap}>
               <FortalezaVista clan={clan} estructuras={panel.estructuras} />
-              <p className={styles.etapa}>{ETAPAS[clan.etapa - 1]} · etapa {clan.etapa} de 5 · siguiente etapa con {[1000, 4000, 12000, 30000][clan.etapa - 1] ?? "—"} de honor histórico</p>
+              <p className={styles.etapa}>Nivel {clan.nivel} de 40 · {ETAPAS[clan.etapa - 1]}{clan.nivel < 40 ? ` · nivel ${clan.nivel + 1} con ${50 * clan.nivel * clan.nivel} de honor histórico` : " · nivel máximo"}</p>
             </div>
             <ul className={styles.estructuras}>
               {Object.keys(ESTRUCTURA).map((k) => {
@@ -460,10 +461,10 @@ export default function ClanesApp() {
                 return (
                   <li key={k} className={styles.estructura}>
                     <b>{ESTRUCTURA[k]}</b>
-                    <span>Nivel {e?.nivel ?? 0} de 5{enObra ? " · en construcción" : ""}</span>
-                    {costo && <small>{costo.honor} honor{Object.keys(costo.materiales).length ? ` · ${Object.entries(costo.materiales).map(([m, n]) => `${n} ${m}`).join(", ")}` : ""}{costo.minutos ? ` · ${costo.minutos} min` : ""}{costo.etapa > clan.etapa ? ` · requiere etapa ${costo.etapa}` : ""}</small>}
+                    <span>Nivel {e?.nivel ?? 0} de 40{enObra ? " · en construcción" : ""}</span>
+                    {costo && <small>{costo.honor} honor{Object.keys(costo.materiales).length ? ` · ${Object.entries(costo.materiales).map(([m, n]) => `${n} ${m}`).join(", ")}` : ""}{costo.minutos ? ` · ${costo.minutos} min` : ""}{costo.nivel > clan.nivel ? ` · requiere clan nivel ${costo.nivel}` : ""}</small>}
                     {puede("mejorar") && costo && (
-                      <button type="button" className={styles.btnSmall} disabled={Boolean(enObra) || clan.honor_disponible < costo.honor || costo.etapa > clan.etapa}
+                      <button type="button" className={styles.btnSmall} disabled={Boolean(enObra) || clan.honor_disponible < costo.honor || costo.nivel > clan.nivel}
                         onClick={() => act({ accion: "mejorar", estructura: k }, `${ESTRUCTURA[k]} mejorada.`)}>Mejorar</button>
                     )}
                   </li>
@@ -481,6 +482,19 @@ export default function ClanesApp() {
               <ol className={styles.ranking}>{panel.miembros?.map((m) => <li key={m.user_id}><span>{m.nombre}</span><b>{m.honor}</b></li>)}</ol>
             </div>
           </section>
+        )}
+
+        {tab === "mapa" && (
+          <MundoClanes fortalezas={panel.fortalezas} propio={clan?.id ?? null} regiones={panel.regiones} exploradas={panel.exploradas}
+            puedeAtacar={Boolean(clan && puede("guerra"))}
+            guerraViva={Boolean(panel.guerras?.some((g) => g.estado === "activa" || g.estado === "desafio"))}
+            onExplorar={async (r) => {
+              const res = await act({ accion: "explorar", region: r });
+              const n = (res.data as { descubiertos?: unknown[] }).descubiertos?.length ?? 0;
+              setMsg({ tone: "ok", text: n ? `Descubriste ${n} fortaleza(s) en ${REGION[r] ?? r}.` : `Exploraste ${REGION[r] ?? r}. No hay fortalezas nuevas.` });
+            }}
+            onAtacar={(f) => { if (confirm(`¿Declarar la guerra a ${f.nombre}? Si aceptan, durará exactamente 12 horas.`)) void act({ accion: "declarar", clan: f.id }, "Desafío enviado. Si lo aceptan, empieza la guerra de 12 horas."); }}
+            onFundar={() => setTab("clan")} />
         )}
 
         {tab === "exploracion" && (

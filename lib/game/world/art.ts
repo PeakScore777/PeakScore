@@ -4,7 +4,7 @@
  * (árboles, palmas, casas con techo de paja, templo escalonado, cueva...).
  * Nada de esto es una imagen descargada: sale de estas funciones.
  */
-import { CELL, MAP_H, MAP_W, T, TILE, type ObjectKind, type WorldMap } from "./map";
+import { CELL, EDIFICIOS, MAP_H, MAP_W, T, TILE, type ObjectKind, type WorldMap } from "./map";
 import { bayer, blob, dither, fbm, hash2, hex, makeCanvas, mix, noise2, outline, px, type Canvas2D } from "./pixel";
 
 // --------------------------------------------------------------- Paletas
@@ -293,6 +293,24 @@ export function bakeMinimap(map: WorldMap) {
 // --------------------------------------------------------------- Objetos
 
 export type Sprite = { canvas: HTMLCanvasElement; ax: number; ay: number };
+
+/** Edificios con arte real (StarterVillage). Se cargan una vez; hasta entonces se usan las casas dibujadas. */
+type Edificio = { img: HTMLImageElement; w: number; h: number; frames: number };
+const edificios = new Map<string, Edificio>();
+let edificiosP: Promise<void> | null = null;
+export function loadVillageBuildings(manifest: { village?: { buildings?: Record<string, { image: string; w: number; h: number; frames: number }> } }) {
+  if (edificiosP || typeof Image === "undefined") return edificiosP;
+  const list = Object.entries(manifest.village?.buildings ?? {});
+  edificiosP = Promise.all(list.map(([name, b]) => new Promise<void>((resolve) => {
+    const img = new Image();
+    img.onload = () => { edificios.set(name, { img, w: b.w, h: b.h, frames: Math.max(1, b.frames) }); resolve(); };
+    img.onerror = () => resolve();
+    img.src = b.image;
+  }))).then(() => undefined);
+  return edificiosP;
+}
+/** Las casas de los NPC principales también usan el arte nuevo (la choza de Iraca sigue siendo de paja). */
+const CASA_ARTE = ["house_small_red", "house_large_blue", "shop_potions"];
 
 const LEAF: Record<number, string[]> = {
   0: ["#173a1c", "#1f5124", "#2d6b2c", "#3f8a36", "#5aa845", "#7fc45a"],
@@ -976,6 +994,21 @@ export function buildArt(): ArtSet {
   const cache = new Map<string, Sprite>();
   const glows = new Map<string, Sprite>();
   const shadows = new Map<number, HTMLCanvasElement>();
+  const edificioSprite = (name: string | undefined, frame: number): Sprite | null => {
+    const e = name ? edificios.get(name) : undefined;
+    if (!e) return null;
+    const f = frame % e.frames;
+    const key = `edificio:${name}:${f}`;
+    let sp = cache.get(key);
+    if (!sp) {
+      const c = makeCanvas(e.w, e.h);
+      c.g.imageSmoothingEnabled = false;
+      c.g.drawImage(e.img, f * e.w, 0, e.w, e.h, 0, 0, e.w, e.h);
+      sp = { canvas: c.canvas, ax: Math.round(e.w / 2), ay: e.h - 4 };
+      cache.set(key, sp);
+    }
+    return sp;
+  };
   const memo = (key: string, make: () => Sprite) => {
     let s = cache.get(key);
     if (!s) { s = make(); cache.set(key, s); }
@@ -996,6 +1029,8 @@ export function buildArt(): ArtSet {
         case "pilar": return memo(k(v % 3), () => pillar(v % 3, 500 + v));
         case "estatua": return memo(k(v % 2), () => statue(v % 2));
         case "casa": {
+          const real = CASA_ARTE[v] ? edificioSprite(CASA_ARTE[v], 0) : null;
+          if (real) return real;
           let s = cache.get(k(v));
           if (!s) {
             const made = house(v, 600 + v);
@@ -1030,6 +1065,7 @@ export function buildArt(): ArtSet {
         case "cristal": return memo(k(v % 3), () => crystal(v % 3));
         case "farol": return memo(k(0), lamp);
         case "carpa-orco": return memo(k(0), orcTent);
+        case "edificio": return edificioSprite(EDIFICIOS[v], frame);
         default: return null;
       }
     },

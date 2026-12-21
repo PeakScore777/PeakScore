@@ -37,7 +37,7 @@ export type ObjectKind =
   | "arbol" | "palma" | "arbusto" | "roca" | "pilar" | "estatua" | "casa" | "templo" | "cueva"
   | "fogata" | "antorcha" | "cofre" | "pozo" | "puesto" | "carpa" | "cerca" | "letrero"
   | "cultivo" | "junco" | "tronco" | "huesos" | "hongos" | "portal"
-  | "cactus" | "frailejon" | "tumba" | "barco" | "torre" | "empalizada" | "cristal" | "farol" | "carpa-orco";
+  | "cactus" | "frailejon" | "tumba" | "barco" | "torre" | "empalizada" | "cristal" | "farol" | "carpa-orco" | "edificio";
 
 export type WorldObject = {
   id: string;
@@ -298,6 +298,45 @@ export function buildWorld(seed = 7719): WorldMap {
   pois.push({ id: "fogata-aldea", kind: "fogata", x: VILLAGE.x * TILE, y: VILLAGE.y * TILE + 12, r: 44, label: "Fogata del Saber", ref: "aldea" });
   add("pozo", 48, 61.4, 0, "pozo", "pozo");
   pois.push({ id: "pozo", kind: "pozo", x: 48 * TILE, y: 61.4 * TILE + 8, r: 34, label: "Pozo", ref: "pozo" });
+  // Aldea más grande: barrio de casas, posada, capilla, granero, molino, herrería y mercado (StarterVillage).
+  const barrio: [(typeof EDIFICIOS)[number], number, number][] = [
+    ["chapel", 44, 49.5], ["house_large_red", 30.5, 57], ["house_small_blue", 57.5, 57.5], ["inn", 59, 66.5],
+    ["shop_bakery", 25.5, 65], ["house_small_green", 37, 75], ["blacksmith_forge_anim", 46, 73],
+    ["barn", 27, 75], ["windmill_anim", 66, 56], ["fountain_anim", 60.5, 52.5],
+    ["market_stall_fruit", 50.5, 55.2], ["market_stall_green", 37.6, 55.2], ["shop_smithy_sign", 52, 75], ["house_small_red", 63, 72],
+    ["house_large_blue", 56.5, 47.5], ["house_small_red", 31, 47.5],
+  ];
+  // Cada edificio busca, cerca del punto pedido, un lugar de pasto libre: sin caminos, agua ni otras construcciones.
+  const ocupado: { x0: number; y0: number; x1: number; y1: number }[] = objects
+    .filter((o) => o.kind !== "arbol" && o.kind !== "arbusto" && o.kind !== "roca" && o.kind !== "cultivo" && o.kind !== "junco" && o.kind !== "hongos")
+    .map((o) => ({ x0: o.x / TILE - (o.kind === "casa" ? 2 : 0.6), y0: o.y / TILE - (o.kind === "casa" ? 4 : 1), x1: o.x / TILE + (o.kind === "casa" ? 2 : 0.6), y1: o.y / TILE + 0.3 }));
+  const libre = (name: (typeof EDIFICIOS)[number], tx: number, ty: number) => {
+    const [pw] = EDIFICIO_PIE[name];
+    const halfW = pw / TILE / 2 + 0.3;
+    const alto = EDIFICIO_ALTO[name];
+    const r = { x0: tx - halfW, y0: ty - alto, x1: tx + halfW, y1: ty + 0.6 };
+    for (let y = Math.floor(r.y0); y <= Math.floor(r.y1); y++) for (let x = Math.floor(r.x0); x <= Math.floor(r.x1); x++) {
+      const g = at(x, y);
+      if (g !== T.GRASS && g !== T.MEADOW) return null;
+    }
+    if (ocupado.some((o) => o.x0 < r.x1 && o.x1 > r.x0 && o.y0 < r.y1 && o.y1 > r.y0)) return null;
+    return r;
+  };
+  for (const [name, tx, ty] of barrio) {
+    let spot: { x: number; y: number; r: NonNullable<ReturnType<typeof libre>> } | null = null;
+    for (let d = 0; d <= 6 && !spot; d += 0.5) {
+      for (let k = 0; k < Math.max(1, d * 8) && !spot; k++) {
+        const ang = (k / Math.max(1, d * 8)) * Math.PI * 2;
+        const x = tx + Math.cos(ang) * d, y = ty + Math.sin(ang) * d;
+        const r = libre(name, x, y);
+        if (r) spot = { x, y, r };
+      }
+    }
+    if (!spot) continue;
+    ocupado.push(spot.r);
+    add("edificio", spot.x, spot.y, edificio(name), name);
+    reserve(spot.x, spot.y - EDIFICIO_ALTO[name] / 2, EDIFICIO_PIE[name][0] / TILE / 2 + 1.2);
+  }
   add("puesto", 41.5, 61.2, 0);
   add("antorcha", VILLAGE.x - 3.6, VILLAGE.y - 2.6);
   add("antorcha", VILLAGE.x + 3.6, VILLAGE.y - 2.6);
@@ -571,7 +610,7 @@ export function buildWorld(seed = 7719): WorldMap {
     }
   };
   for (const o of objects) {
-    const f = FOOTPRINT[o.kind];
+    const f = o.kind === "edificio" ? EDIFICIO_PIE[EDIFICIOS[o.v]] : FOOTPRINT[o.kind];
     if (f) blockRect(o.x - f[0] / 2, o.y - f[1], o.x + f[0] / 2, o.y);
   }
   // El borde del mapa siempre es pared.
@@ -633,6 +672,30 @@ export function buildWorld(seed = 7719): WorldMap {
 }
 
 /** Base sólida de cada objeto (ancho, alto) en píxeles, anclada abajo al centro. */
+/**
+ * Edificios del paquete StarterVillage (arte real, 32 px). `v` de un objeto
+ * "edificio" es el índice en esta lista; el pie de cada uno bloquea el paso
+ * como una casa de verdad (no se camina a través de las paredes).
+ */
+export const EDIFICIOS = [
+  "house_small_red", "house_large_blue", "shop_potions", "house_small_green", "house_large_red", "house_small_blue",
+  "shop_bakery", "shop_smithy_sign", "inn", "chapel", "barn", "windmill_anim", "fountain_anim", "blacksmith_forge_anim",
+  "market_stall_bread", "market_stall_fruit", "market_stall_green", "well",
+] as const;
+export const EDIFICIO_PIE: Record<(typeof EDIFICIOS)[number], [number, number]> = {
+  house_small_red: [92, 46], house_large_blue: [124, 52], shop_potions: [92, 46], house_small_green: [92, 46], house_large_red: [124, 52],
+  house_small_blue: [92, 46], shop_bakery: [92, 46], shop_smithy_sign: [92, 46], inn: [172, 70], chapel: [124, 70], barn: [156, 70],
+  windmill_anim: [100, 56], fountain_anim: [92, 40], blacksmith_forge_anim: [112, 40], market_stall_bread: [84, 26],
+  market_stall_fruit: [84, 26], market_stall_green: [84, 26], well: [52, 26],
+};
+/** Alto del dibujo en casillas (para no taparse unos a otros). */
+export const EDIFICIO_ALTO: Record<(typeof EDIFICIOS)[number], number> = {
+  house_small_red: 3.9, house_large_blue: 4.1, shop_potions: 3.9, house_small_green: 3.9, house_large_red: 4.1, house_small_blue: 3.9,
+  shop_bakery: 3.9, shop_smithy_sign: 3.9, inn: 6.4, chapel: 7.5, barn: 5.4, windmill_anim: 7.1, fountain_anim: 3.1, blacksmith_forge_anim: 3.4,
+  market_stall_bread: 2.6, market_stall_fruit: 2.6, market_stall_green: 2.6, well: 2.5,
+};
+export const edificio = (name: (typeof EDIFICIOS)[number]) => EDIFICIOS.indexOf(name);
+
 export const FOOTPRINT: Partial<Record<ObjectKind, [number, number]>> = {
   arbol: [16, 10],
   palma: [12, 8],

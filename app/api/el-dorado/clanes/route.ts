@@ -41,7 +41,7 @@ export async function POST(request: Request) {
       const r = await call<string>("el_clan_crear", {
         p_user: user, p_nombre: nombre, p_etiqueta: etiqueta, p_emblema: b.emblema, p_estandarte: b.estandarte, p_color: (b.color as string).toLowerCase(),
         p_descripcion: typeof b.descripcion === "string" ? b.descripcion.slice(0, 280) : "", p_region: region, p_x: Math.round(zona.x + Math.cos(ang) * d), p_y: Math.round(zona.y + Math.sin(ang) * d),
-      }, { P0001: "Ya perteneces a un clan.", "23505": "Ese nombre o esa etiqueta ya están en uso." });
+      }, { P0001: "Ya perteneces a un clan.", P0007: "Fundar un clan cuesta 250 PeakCoins y no te alcanzan.", "23505": "Ese nombre o esa etiqueta ya están en uso." });
       return r.ok ? ok({ clan: r.data }) : r.response;
     }
     case "invitar":
@@ -77,7 +77,7 @@ export async function POST(request: Request) {
     }
     case "mejorar": {
       if (!ESTRUCTURAS.includes(b.estructura as never)) return fail("Estructura no válida.", 400);
-      const r = await call("el_mejorar", { p_user: user, p_estructura: b.estructura }, { P0001: "No hay honor disponible suficiente.", P0003: "Requiere un nivel de fortaleza mayor (o ya está al máximo).", P0005: "Esa estructura todavía se está construyendo." });
+      const r = await call("el_mejorar", { p_user: user, p_estructura: b.estructura }, { P0001: "No hay honor disponible suficiente.", P0003: "Una estructura no puede superar el nivel del clan (máximo 40).", P0006: "Te faltan materiales de El Dorado para esta mejora.", P0005: "Esa estructura todavía se está construyendo." });
       return r.ok ? ok(r.data) : r.response;
     }
     case "explorar": {

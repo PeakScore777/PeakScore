@@ -1840,3 +1840,17 @@
 @media (max-width: 760px) and (prefers-reduced-motion: reduce) {
   .detailCam { transition: none; }
 }
+
+/* Barra inferior del escenario del Mercado: animaciones a la izquierda y Probar/Quitar a la derecha, sin encimarse. */
+.stageBar {
+  position: absolute; left: 12px; right: 12px; bottom: 12px; z-index: 2;
+  display: flex; align-items: flex-end; justify-content: space-between; gap: 8px; flex-wrap: wrap;
+}
+.stageAnims { display: flex; flex-wrap: wrap; gap: 6px; min-width: 0; }
+.stageExtra { display: flex; gap: 6px; margin-left: auto; }
+@media (max-width: 520px) {
+  .stageBar { left: 8px; right: 8px; bottom: 8px; gap: 6px; }
+  .stageAnims { flex-wrap: nowrap; gap: 4px; padding: 3px; border-radius: 12px; background: #0b0f2a8c; }
+  .stageAnims .stageButton { height: 32px; padding: 0 9px; font-size: 12px; }
+  .stageExtra .stageButton { height: 36px; padding: 0 14px; }
+}

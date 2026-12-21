@@ -5,17 +5,13 @@
   height: min(46vh, 380px);
   overflow: hidden;
   border-radius: 0 0 18px 18px;
-  /* Fondo de bloques grises, como la sala de personalizar de Roblox. */
+  /* Fondo azul, igual que el escenario de escritorio. */
   background:
-    linear-gradient(180deg, transparent 62%, #00000026 100%),
-    linear-gradient(90deg, #d9dde4 0 12%, #c9ced7 12% 13%, #dfe3ea 13% 31%, #c4c9d2 31% 32%, #e3e6ec 32% 68%, #c4c9d2 68% 69%, #dfe3ea 69% 87%, #c9ced7 87% 88%, #d9dde4 88%),
-    #dde1e7;
+    radial-gradient(circle at 50% 15%, #b9a8ff 0%, #6c55e0 42%, #2b1f74 100%);
 }
-:global(.dark) .stage, :global([data-theme="dark"]) .stage {
-  background:
-    linear-gradient(180deg, transparent 60%, #0000004d 100%),
-    linear-gradient(90deg, #2c2f37 0 12%, #24272e 12% 13%, #31343c 13% 31%, #222429 31% 32%, #353840 32% 68%, #222429 68% 69%, #31343c 69% 87%, #24272e 87% 88%, #2c2f37 88%),
-    #2d3038;
+.stage::after {
+  content: ""; position: absolute; left: 50%; bottom: 10%; width: 46%; height: 9%; transform: translateX(-50%);
+  border-radius: 50%; background: #0b123a55; pointer-events: none;
 }
 @media (max-width: 760px) {
   .stage { display: block; }

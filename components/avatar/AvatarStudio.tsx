@@ -7,7 +7,7 @@ import { Check, ChevronDown, ChevronRight, Lock, Plus, RotateCcw, RotateCw, Sear
 import AvatarCanvas from "@/components/avatar/AvatarCanvas";
 import ItemThumbnail from "@/components/avatar/ItemThumbnail";
 import MobileAvatarStage from "@/components/avatar/MobileAvatarStage";
-import { cameraFocus } from "@/lib/avatar/camera-focus";
+import { cameraFocus, focusForItem } from "@/lib/avatar/camera-focus";
 import styles from "@/components/avatar/avatar-studio.module.css";
 import {
   ANIMATION_LABELS,
@@ -215,6 +215,8 @@ export default function AvatarStudio() {
   const [hydrated, setHydrated] = useState(false);
   // Barra de pestañas estilo editor: "recientes", "avatares" o una categoría del catálogo.
   const [tab, setTab] = useState<string>("recientes");
+  // Última pieza puesta: la cámara se acerca a esa parte del cuerpo, con la pieza ya puesta (como Roblox).
+  const [lastItem, setLastItem] = useState<string | null>(null);
   const [avatarSub, setAvatarSub] = useState<"comprados" | "creaciones">("creaciones");
   const [menuOpen, setMenuOpen] = useState(false);
   const [recents, setRecents] = useState<string[]>([]);
@@ -387,6 +389,7 @@ export default function AvatarStudio() {
       setNotice(`Esta pieza se pone sobre ${missing.map(requirementLabel).join(" y ")}.`);
       return;
     }
+    setLastItem(itemId);
     setConfig((current) => {
       const previous = current.pieces[item.t];
       if (previous?.id === itemId) return current;
@@ -585,7 +588,7 @@ export default function AvatarStudio() {
 
       {/* Celular: escenario estilo Roblox; la cámara se acerca a la parte del cuerpo de la categoría. */}
       <div className={styles.mobileStageWrap}>
-        <MobileAvatarStage catalog={catalog} config={config} focus={cameraFocus(tab, groupId)} coins={coins} mode="personalizar" animation={animation}
+        <MobileAvatarStage catalog={catalog} config={config} focus={focusForItem(lastItem) ?? cameraFocus(tab, groupId)} coins={coins} mode="personalizar" animation={animation}
           label={`Tu avatar, ${ANIMATION_LABELS[animation].toLowerCase()}`} />
       </div>
 
@@ -649,6 +652,7 @@ export default function AvatarStudio() {
                     if (tab === t.id) { setMenuOpen((o) => !o); return; }
                     setTab(t.id);
                     setGroupId(null);
+                    setLastItem(null);
                     setMenuOpen(t.id !== "recientes");
                   }}>
                   {t.label} {t.id !== "recientes" && <ChevronDown size={16} aria-hidden="true" />}
@@ -664,7 +668,7 @@ export default function AvatarStudio() {
                     </button>
                   ))
                   : [{ id: null as string | null, label: "Todo" }, ...(tabCategory?.groups ?? []).map((g) => ({ id: g.id as string | null, label: g.label }))].map((g) => (
-                    <button key={g.id ?? "all"} type="button" className={styles.editorMenuItem} aria-pressed={groupId === g.id} onClick={() => { setGroupId(g.id); setMenuOpen(false); }}>
+                    <button key={g.id ?? "all"} type="button" className={styles.editorMenuItem} aria-pressed={groupId === g.id} onClick={() => { setGroupId(g.id); setLastItem(null); setMenuOpen(false); }}>
                       {g.label}
                     </button>
                   ))}

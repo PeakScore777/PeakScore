@@ -1578,7 +1578,7 @@ export class World {
       const variety = Math.floor(hash2(o.x, o.y, 5) * 3);
       const sprite = this.art.get(o.kind, o.v, o.kind === "arbol" ? variety : frame, o.kind === "cofre" && this.opened.has(o.ref ?? o.id) ? "abierto" : undefined);
       if (!sprite) continue;
-      const tall = o.kind === "arbol" || o.kind === "palma" || o.kind === "casa" || o.kind === "templo";
+      const tall = o.kind === "arbol" || o.kind === "palma" || o.kind === "casa" || o.kind === "templo" || o.kind === "edificio";
       // Si el jugador queda detrás, la copa o el techo se vuelven transparentes.
       const behind = tall && p.y < o.y - 4 && p.y > o.y - sprite.canvas.height + 20 && Math.abs(p.x - o.x) < sprite.canvas.width / 2 - 6;
       const sway = o.kind === "arbol" || o.kind === "palma" || o.kind === "junco" || o.kind === "cultivo";

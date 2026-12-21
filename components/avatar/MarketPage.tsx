@@ -1006,7 +1006,8 @@ function Stage({ catalog, config, label, rarity, focus, children }: { catalog: L
         style={focus ? ({ "--cam-scale": focus.scale, "--cam-y": `${focus.y}%` } as React.CSSProperties) : undefined}>
         <AvatarCanvas catalog={catalog} config={config} animation={animation} direction={direction} scale={4} label={label} />
       </div>
-      <div className="absolute bottom-4 left-4 z-[2] flex flex-wrap gap-2">
+      <div className={styles.stageBar}>
+        <div className={styles.stageAnims}>
         {(["idle", "walk", "run"] as AvatarAnimation[]).map((anim) => (
           <button key={anim} type="button" className={styles.stageButton} aria-pressed={animation === anim} onClick={() => setAnimation(anim)}>
             {ANIMATION_LABELS[anim]}
@@ -1015,8 +1016,9 @@ function Stage({ catalog, config, label, rarity, focus, children }: { catalog: L
         <button type="button" className={styles.stageButton} aria-label="Girar" onClick={() => setDirection((d) => (((d + 1) % 4) as AvatarDirection))}>
           <RotateCcw size={15} aria-hidden="true" />
         </button>
+        </div>
+        {children && <div className={styles.stageExtra}>{children}</div>}
       </div>
-      <div className="absolute bottom-4 right-4 z-[2] flex gap-2">{children}</div>
     </div>
   );
 }

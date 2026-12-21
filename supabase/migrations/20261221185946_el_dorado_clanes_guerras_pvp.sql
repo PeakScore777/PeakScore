@@ -58,37 +58,45 @@ revoke all on function private.el_regla(text) from public, anon, authenticated;
 -- Costos de mejora de cada estructura por nivel (honor y materiales).
 create table if not exists private.el_costos (
   estructura text not null,
-  nivel integer not null check (nivel between 1 and 5),
+  nivel integer not null check (nivel between 1 and 40),
   honor integer not null check (honor >= 0),
   materiales jsonb not null default '{}'::jsonb,
   minutos integer not null default 0 check (minutos between 0 and 1440),
-  requiere_etapa integer not null default 1 check (requiere_etapa between 1 and 5),
+  requiere_nivel integer not null default 1 check (requiere_nivel between 1 and 40),
   primary key (estructura, nivel)
 );
 alter table private.el_costos enable row level security;
 revoke all on table private.el_costos from public, anon, authenticated;
 grant all on table private.el_costos to service_role;
 
-insert into private.el_costos (estructura, nivel, honor, materiales, minutos, requiere_etapa)
-select e.id, n.nivel,
-       (e.base * n.factor)::integer,
-       case when n.nivel >= 3 then jsonb_build_object(e.material, n.nivel * 2) else '{}'::jsonb end,
-       case n.nivel when 1 then 0 when 2 then 10 when 3 then 30 when 4 then 60 else 120 end,
-       greatest(1, n.nivel - 1)
+-- 40 niveles por estructura. Un nivel de estructura nunca supera el nivel del clan.
+insert into private.el_costos (estructura, nivel, honor, materiales, minutos, requiere_nivel)
+select e.id, n,
+       round(e.base * n * (1 + n / 5.0))::integer,
+       case when n >= 5 then jsonb_build_object(e.material, least(20, (n + 1) / 2)) else '{}'::jsonb end,
+       least(1440, n * n * 2),
+       n
 from (values
   ('murallas', 120, 'hierro-orco'), ('torres', 140, 'hierro-orco'), ('porton', 100, 'hierro-orco'),
   ('salon', 200, 'cristal-alma'), ('cuartel', 130, 'piel-gruesa'), ('herreria', 120, 'brasa-viva'),
   ('biblioteca', 150, 'cristal-alma'), ('establos', 110, 'piel-gruesa'), ('almacen', 90, 'hueso'),
   ('jardines', 80, 'polvo-niebla'), ('estandartes', 60, 'polvo-niebla'), ('vigia', 100, 'colmillo-lobo')
 ) as e(id, base, material)
-cross join (values (1, 1.0), (2, 2.5), (3, 5.0), (4, 9.0), (5, 15.0)) as n(nivel, factor)
+cross join generate_series(1, 40) as n
 on conflict do nothing;
 
--- Honor histórico necesario para cada etapa de la fortaleza.
-create or replace function private.el_etapa_por_honor(p_honor bigint)
+-- Nivel del clan (1–40) por honor histórico: 50·(n−1)² → nivel 40 con 76 050 de honor.
+create or replace function private.el_nivel_por_honor(p_honor bigint)
 returns integer language sql immutable set search_path to ''
-as $$ select case when p_honor >= 30000 then 5 when p_honor >= 12000 then 4 when p_honor >= 4000 then 3 when p_honor >= 1000 then 2 else 1 end $$;
-revoke all on function private.el_etapa_por_honor(bigint) from public, anon, authenticated;
+as $$ select least(40, 1 + floor(sqrt(greatest(p_honor, 0) / 50.0))::integer) $$;
+revoke all on function private.el_nivel_por_honor(bigint) from public, anon, authenticated;
+-- Etapa visual de la fortaleza (1–5) según el nivel: cada 8 niveles cambia de aspecto.
+create or replace function private.el_etapa_por_nivel(p_nivel integer)
+returns integer language sql immutable set search_path to ''
+as $$ select least(5, 1 + (greatest(p_nivel, 1) - 1) / 8) $$;
+revoke all on function private.el_etapa_por_nivel(integer) from public, anon, authenticated;
+
+insert into private.el_reglas (clave, valor) values ('clan_costo_creacion', '250') on conflict (clave) do nothing;
 
 -- ---------------------------------------------------------------- Clanes
 create table if not exists public.el_clanes (
@@ -102,6 +110,7 @@ create table if not exists public.el_clanes (
   lider uuid not null,
   honor_total bigint not null default 0 check (honor_total >= 0),
   honor_disponible bigint not null default 0 check (honor_disponible >= 0 and honor_disponible <= honor_total),
+  nivel integer not null default 1 check (nivel between 1 and 40),
   etapa integer not null default 1 check (etapa between 1 and 5),
   region text not null check (region ~ '^[a-z-]{2,24}$'),
   pos_x integer not null,
@@ -140,7 +149,7 @@ create unique index if not exists el_clan_solicitud_pendiente on public.el_clan_
 create table if not exists public.el_clan_estructuras (
   clan_id uuid not null references public.el_clanes(id) on delete cascade,
   estructura text not null check (estructura in ('murallas','torres','porton','salon','cuartel','herreria','biblioteca','establos','almacen','jardines','estandartes','vigia')),
-  nivel integer not null default 0 check (nivel between 0 and 5),
+  nivel integer not null default 0 check (nivel between 0 and 40),
   mejora_hasta timestamptz,
   actualizado_at timestamptz not null default now(),
   primary key (clan_id, estructura)
@@ -400,7 +409,8 @@ begin
   on conflict (ref) do nothing returning id into v_id;
   if v_id is null then return 0; end if;
   update public.el_clanes set honor_total = honor_total + p_delta, honor_disponible = honor_disponible + p_delta,
-    etapa = greatest(etapa, private.el_etapa_por_honor(honor_total + p_delta))
+    nivel = greatest(nivel, private.el_nivel_por_honor(honor_total + p_delta)),
+    etapa = greatest(etapa, private.el_etapa_por_nivel(private.el_nivel_por_honor(honor_total + p_delta)))
   where id = p_clan;
   if p_user is not null then
     update public.el_clan_miembros set honor_aportado = honor_aportado + p_delta where user_id = p_user and clan_id = p_clan;
@@ -420,13 +430,18 @@ end $$;
 create or replace function public.el_clan_crear(p_user uuid, p_nombre text, p_etiqueta text, p_emblema text, p_estandarte text, p_color text, p_descripcion text, p_region text, p_x integer, p_y integer)
 returns uuid language plpgsql security definer set search_path to ''
 as $$
-declare v_id uuid;
+declare v_id uuid; v_coins integer; v_costo integer;
 begin
   if p_user is null then raise exception 'Authentication required' using errcode = '28000'; end if;
   perform pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended(p_user::text || ':clan', 0));
   if exists (select 1 from public.el_clan_miembros where user_id = p_user) then
     raise exception 'Already in a clan' using errcode = 'P0001';
   end if;
+  -- Fundar un clan cuesta PeakCoins (se cobra en la misma transacción; si algo falla, no se cobra).
+  select coins into v_coins from public.profiles where id = p_user for update;
+  v_costo := (private.el_regla('clan_costo_creacion'))::int;
+  if coalesce(v_coins, 0) < v_costo then raise exception 'Not enough PeakCoins' using errcode = 'P0007'; end if;
+  update public.profiles set coins = coins - v_costo where id = p_user;
   insert into public.el_clanes (nombre, etiqueta, emblema, estandarte, color, descripcion, lider, region, pos_x, pos_y)
   values (btrim(p_nombre), upper(p_etiqueta), p_emblema, p_estandarte, lower(p_color), coalesce(btrim(p_descripcion), ''), p_user, p_region, p_x, p_y)
   returning id into v_id;
@@ -435,7 +450,7 @@ begin
   select v_id, e from unnest(array['murallas','torres','porton','salon','cuartel','herreria','biblioteca','establos','almacen','jardines','estandartes','vigia']) e;
   -- Los propios fundadores conocen su fortaleza.
   insert into public.el_descubrimientos (user_id, clan_id) values (p_user, v_id) on conflict do nothing;
-  perform private.el_historial(v_id, 'clan_creado', p_user, jsonb_build_object('nombre', btrim(p_nombre)));
+  perform private.el_historial(v_id, 'clan_creado', p_user, jsonb_build_object('nombre', btrim(p_nombre), 'peakcoins', v_costo));
   return v_id;
 exception when unique_violation then
   raise exception 'Name or tag taken' using errcode = '23505';
@@ -686,9 +701,9 @@ begin
   select * into e from public.el_clan_estructuras where clan_id = c.id and estructura = p_estructura for update;
   if not found then raise exception 'Unknown structure' using errcode = '22023'; end if;
   if e.mejora_hasta is not null and e.mejora_hasta > now() then raise exception 'Upgrade in progress' using errcode = 'P0005'; end if;
-  if e.nivel >= 5 then raise exception 'Max level' using errcode = 'P0003'; end if;
+  if e.nivel >= 40 then raise exception 'Max level' using errcode = 'P0003'; end if;
   select * into k from private.el_costos where estructura = p_estructura and nivel = e.nivel + 1;
-  if c.etapa < k.requiere_etapa then raise exception 'Fortress stage too low' using errcode = 'P0003'; end if;
+  if c.nivel < k.requiere_nivel then raise exception 'Clan level too low' using errcode = 'P0003'; end if;
   if c.honor_disponible < k.honor then raise exception 'Not enough honor' using errcode = 'P0001'; end if;
   -- Materiales: salen del inventario de El Dorado (partida en la nube) de quien hace la mejora.
   if k.materiales <> '{}'::jsonb then
@@ -837,13 +852,13 @@ begin
   select * into c from public.el_clanes where id = me.clan_id;
   v := jsonb_build_object(
     'clan', jsonb_build_object('id', c.id, 'nombre', c.nombre, 'etiqueta', c.etiqueta, 'emblema', c.emblema, 'estandarte', c.estandarte, 'color', c.color,
-      'descripcion', c.descripcion, 'honor_total', c.honor_total, 'honor_disponible', c.honor_disponible, 'etapa', c.etapa, 'region', c.region,
+      'descripcion', c.descripcion, 'honor_total', c.honor_total, 'honor_disponible', c.honor_disponible, 'nivel', c.nivel, 'etapa', c.etapa, 'region', c.region,
       'victorias', c.victorias, 'derrotas', c.derrotas, 'creado_at', c.creado_at),
     'yo', jsonb_build_object('rol', me.rol, 'honor_aportado', me.honor_aportado),
     'miembros', (select jsonb_agg(jsonb_build_object('user_id', m.user_id, 'nombre', coalesce(nullif(btrim(p.full_name), ''), 'Aventurero'), 'rol', m.rol, 'honor', m.honor_aportado, 'desde', m.unido_at) order by m.honor_aportado desc)
       from public.el_clan_miembros m left join public.profiles p on p.id = m.user_id where m.clan_id = c.id),
     'estructuras', (select jsonb_object_agg(e.estructura, jsonb_build_object('nivel', e.nivel, 'lista', e.mejora_hasta is null or e.mejora_hasta <= now(), 'mejora_hasta', e.mejora_hasta)) from public.el_clan_estructuras e where e.clan_id = c.id),
-    'costos', (select jsonb_object_agg(k.estructura || ':' || k.nivel, jsonb_build_object('honor', k.honor, 'materiales', k.materiales, 'minutos', k.minutos, 'etapa', k.requiere_etapa)) from private.el_costos k),
+    'costos', (select jsonb_object_agg(k.estructura || ':' || k.nivel, jsonb_build_object('honor', k.honor, 'materiales', k.materiales, 'minutos', k.minutos, 'nivel', k.requiere_nivel)) from private.el_costos k),
     'solicitudes', case when private.el_puede(me.rol, 'solicitudes') then coalesce((select jsonb_agg(jsonb_build_object('id', s.id, 'user_id', s.user_id, 'nombre', coalesce(nullif(btrim(p.full_name), ''), 'Aventurero'), 'tipo', s.tipo))
       from public.el_clan_solicitudes s left join public.profiles p on p.id = s.user_id where s.clan_id = c.id and s.estado = 'pendiente'), '[]'::jsonb) else '[]'::jsonb end,
     'guerras', coalesce((select jsonb_agg(jsonb_build_object('id', g.id, 'estado', g.estado, 'atacante', g.atacante, 'defensor', g.defensor,
@@ -857,7 +872,7 @@ begin
       where (g.atacante = c.id or g.defensor = c.id)), '[]'::jsonb),
     'historial', coalesce((select jsonb_agg(jsonb_build_object('tipo', h.tipo, 'datos', h.datos, 'at', h.creado_at) order by h.creado_at desc)
       from (select * from public.el_clan_historial where clan_id = c.id order by creado_at desc limit 40) h), '[]'::jsonb),
-    'descubiertos', coalesce((select jsonb_agg(distinct jsonb_build_object('id', k.id, 'nombre', k.nombre, 'etiqueta', k.etiqueta, 'color', k.color, 'emblema', k.emblema, 'etapa', k.etapa, 'honor_total', k.honor_total, 'region', k.region, 'miembros', (select count(*) from public.el_clan_miembros x where x.clan_id = k.id)))
+    'descubiertos', coalesce((select jsonb_agg(distinct jsonb_build_object('id', k.id, 'nombre', k.nombre, 'etiqueta', k.etiqueta, 'color', k.color, 'emblema', k.emblema, 'nivel', k.nivel, 'etapa', k.etapa, 'honor_total', k.honor_total, 'region', k.region, 'miembros', (select count(*) from public.el_clan_miembros x where x.clan_id = k.id)))
       from public.el_descubrimientos d join public.el_clan_miembros m on m.user_id = d.user_id join public.el_clanes k on k.id = d.clan_id
       where m.clan_id = c.id and k.id <> c.id and k.disuelto_at is null), '[]'::jsonb),
     'exploradas', coalesce((select jsonb_agg(region) from public.el_exploracion where user_id = p_user), '[]'::jsonb)
@@ -872,7 +887,7 @@ returns jsonb language sql stable security definer set search_path to ''
 as $$
   select coalesce(jsonb_agg(x order by x->>'honor_total' desc), '[]'::jsonb) from (
     select jsonb_build_object('id', c.id, 'nombre', c.nombre, 'etiqueta', c.etiqueta, 'color', c.color, 'emblema', c.emblema, 'descripcion', c.descripcion,
-      'etapa', c.etapa, 'honor_total', c.honor_total, 'victorias', c.victorias, 'miembros', (select count(*) from public.el_clan_miembros m where m.clan_id = c.id)) x
+      'nivel', c.nivel, 'etapa', c.etapa, 'honor_total', c.honor_total, 'victorias', c.victorias, 'miembros', (select count(*) from public.el_clan_miembros m where m.clan_id = c.id)) x
     from public.el_clanes c
     where c.disuelto_at is null and (coalesce(btrim(p_texto), '') = '' or c.nombre ilike '%' || replace(replace(btrim(p_texto), '%', ''), '_', '') || '%' or c.etiqueta = upper(btrim(p_texto)))
     order by c.honor_total desc limit 30
@@ -884,7 +899,7 @@ create or replace function public.el_clasificacion()
 returns jsonb language sql stable security definer set search_path to ''
 as $$
   select jsonb_build_object(
-    'clanes', coalesce((select jsonb_agg(jsonb_build_object('nombre', c.nombre, 'etiqueta', c.etiqueta, 'color', c.color, 'honor', c.honor_total, 'etapa', c.etapa, 'victorias', c.victorias) order by c.honor_total desc)
+    'clanes', coalesce((select jsonb_agg(jsonb_build_object('nombre', c.nombre, 'etiqueta', c.etiqueta, 'color', c.color, 'honor', c.honor_total, 'nivel', c.nivel, 'etapa', c.etapa, 'victorias', c.victorias) order by c.honor_total desc)
       from (select * from public.el_clanes where disuelto_at is null order by honor_total desc limit 50) c), '[]'::jsonb),
     'pvp', coalesce((select jsonb_agg(jsonb_build_object('nombre', coalesce(nullif(btrim(p.full_name), ''), 'Aventurero'), 'rating', j.rating, 'victorias', j.victorias, 'partidas', j.partidas) order by j.rating desc)
       from (select * from public.el_pvp_jugadores where partidas > 0 order by rating desc limit 50) j left join public.profiles p on p.id = j.user_id), '[]'::jsonb))
@@ -894,7 +909,7 @@ $$;
 create or replace function public.el_fortalezas_visibles(p_user uuid)
 returns jsonb language sql stable security definer set search_path to ''
 as $$
-  select coalesce(jsonb_agg(jsonb_build_object('id', c.id, 'nombre', c.nombre, 'etiqueta', c.etiqueta, 'color', c.color, 'etapa', c.etapa, 'x', c.pos_x, 'y', c.pos_y, 'region', c.region)), '[]'::jsonb)
+  select coalesce(jsonb_agg(jsonb_build_object('id', c.id, 'nombre', c.nombre, 'etiqueta', c.etiqueta, 'color', c.color, 'nivel', c.nivel, 'etapa', c.etapa, 'honor_total', c.honor_total, 'x', c.pos_x, 'y', c.pos_y, 'region', c.region)), '[]'::jsonb)
   from public.el_clanes c
   where c.disuelto_at is null and (
     exists (select 1 from public.el_clan_miembros m where m.user_id = p_user and m.clan_id = c.id)

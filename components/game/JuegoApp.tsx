@@ -23,7 +23,7 @@ import { prepareActor, attackAnimFor, type ActorSprites, type AttackAnim, type G
 import { SPRITE_SCALE, Stage } from "@/lib/game/stage";
 import { CAST, DIALOGUE, ENEMIES, SCENES, type EnemyId } from "@/lib/game/story";
 import { setSfxMix, setSoundEnabled, sfx } from "@/lib/game/sfx";
-import { bakeGround, bakeMinimap, buildArt } from "@/lib/game/world/art";
+import { bakeGround, bakeMinimap, buildArt, loadVillageBuildings } from "@/lib/game/world/art";
 import { World, type Actor, type Interactable } from "@/lib/game/world/engine";
 import { interior, type InteriorId } from "@/lib/game/world/interiors";
 import { TILE, buildWorld, type Poi, type WorldMap, type Zone } from "@/lib/game/world/map";
@@ -562,7 +562,7 @@ export default function JuegoApp() {
         const world = new World(worldCanvas, map, art, ground, foam, reduced, infernal);
         worldRef.current = world;
         // Fauna: el manifiesto de sprites llega aparte; si falla, el mundo sigue igual (sin animales).
-        if (!infernal) void fetch("/game/el-dorado/manifest.json").then((r) => (r.ok ? r.json() : null)).then((m) => { if (m && worldRef.current === world) world.setFauna(m); }).catch(() => {});
+        if (!infernal) void fetch("/game/el-dorado/manifest.json").then((r) => (r.ok ? r.json() : null)).then((m) => { if (m && worldRef.current === world) { world.setFauna(m); void loadVillageBuildings(m); } }).catch(() => {});
         world.onAmbientLine = (npcId, _text, index) => {
           const voice = NPCS[npcId as NpcId]?.vozAmbiente?.[index];
           if (voice) playNpcVoice(voice);

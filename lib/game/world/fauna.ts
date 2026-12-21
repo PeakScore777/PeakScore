@@ -79,6 +79,10 @@ export type Animal = {
   home: { x: number; y: number };
   roam: number;
   target: { x: number; y: number } | null;
+  /** Lado al que mira (granja): solo cambia con movimiento horizontal claro, sin parpadeo. */
+  side?: "left" | "right";
+  /** Hasta cuándo no vuelve a asustarse (evita el vaivén huir/volver). */
+  calmUntil?: number;
   nextThink: number;
   stuck: number;
   frameT: number;
@@ -171,7 +175,7 @@ export class Fauna {
     const scare = rule.flee * (p.running ? 1.6 : 1);
     let from: { x: number; y: number } | null = scare > 0 && dp < scare ? p : null;
     if (!from && rule.temper !== "territorial") for (const t of threats) if (Math.hypot(t.x - a.x, t.y - a.y) < 120) { from = t; break; }
-    if (from && a.state !== "flee") {
+    if (from && a.state !== "flee" && now >= (a.calmUntil ?? 0)) {
       const ang = Math.atan2(a.y - from.y, a.x - from.x) + (Math.random() - 0.5) * 0.6;
       a.target = { x: a.x + Math.cos(ang) * 150, y: a.y + Math.sin(ang) * 150 };
       this.setState(a, "flee", now, 2200);
@@ -187,12 +191,14 @@ export class Fauna {
     }
     if (a.state === "flee" || a.state === "warn") {
       if (now < a.until) return;
-      this.setState(a, "home", now, 6000);
-      a.target = { ...a.home };
+      // Tras huir se queda quieto mirando un rato; no vuelve corriendo hacia el jugador.
+      a.target = null;
+      a.calmUntil = now + 4000;
+      this.setState(a, "idle", now, 2500 + Math.random() * 2000);
       return;
     }
     // Lejos de casa: volver.
-    if (Math.hypot(a.x - a.home.x, a.y - a.home.y) > a.roam * 1.6 && a.state !== "home") {
+    if (Math.hypot(a.x - a.home.x, a.y - a.home.y) > a.roam * 1.6 && a.state !== "home" && dp > scare * 1.8) {
       a.target = { ...a.home };
       this.setState(a, "home", now, 8000);
       return;
@@ -215,7 +221,7 @@ export class Fauna {
   private pickTarget(a: Animal, rule: SpeciesRule) {
     for (let i = 0; i < 10; i++) {
       const ang = Math.random() * Math.PI * 2;
-      const d = 20 + Math.random() * a.roam;
+      const d = a.roam * (0.4 + Math.random() * 0.6);
       const x = a.home.x + Math.cos(ang) * d;
       const y = a.home.y + Math.sin(ang) * d;
       if (rule.vuela) return { x, y };
@@ -262,7 +268,11 @@ export class Fauna {
     if (free(nx, ny)) { a.x = nx; a.y = ny; moved = true; }
     else if (free(nx, a.y)) { a.x = nx; moved = true; }
     else if (free(a.x, ny)) { a.y = ny; moved = true; }
-    a.dir = Math.abs(dx) > Math.abs(dy) ? (dx < 0 ? 1 : 2) : dy < 0 ? 3 : 0;
+    // Histéresis: solo cambia de eje cuando el otro domina con claridad (sin temblar en diagonal).
+    const horiz = a.dir === 1 || a.dir === 2;
+    const useH = horiz ? Math.abs(dx) * 1.4 >= Math.abs(dy) : Math.abs(dx) > Math.abs(dy) * 1.4;
+    a.dir = useH ? (dx < 0 ? 1 : 2) : dy < 0 ? 3 : 0;
+    if (Math.abs(dx) > 2 && Math.abs(dx) > Math.abs(dy) * 0.35) a.side = dx < 0 ? "left" : "right";
     a.stuck = moved ? 0 : a.stuck + dt;
     if (a.stuck > 700) {
       a.stuck = 0;
@@ -312,7 +322,7 @@ export class Fauna {
       const farm = this.manifest?.village.animals[a.species];
       if (!farm) return;
       const anim = farm[a.state === "swim" && farm.swim ? "swim" : a.state === "idle" || a.state === "rest" || a.state === "warn" ? "idle" : "walk"] ?? farm.idle;
-      const side = a.dir === 1 ? "left" : a.dir === 2 ? "right" : a.x % 2 > 1 ? "left" : "right";
+      const side = a.dir === 1 ? "left" : a.dir === 2 ? "right" : a.side ?? "right";
       const src = anim.sides[side] ?? anim.sides.left ?? anim.sides.right;
       const img = src ? this.image(src) : null;
       if (!img) return;

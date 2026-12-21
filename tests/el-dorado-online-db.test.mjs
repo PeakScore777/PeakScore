@@ -72,9 +72,10 @@ const sql = async (q, args = []) => {
   return (await srv.query(q, args)).rows;
 };
 const one = async (q, args) => (await sql(q, args))[0];
-async function player(nombre = "Aventurero") {
+async function player(nombre = "Aventurero", coins = 1000) {
   const id = randomUUID();
   await root.query("insert into public.profiles(id, full_name) values ($1,$2)", [id, nombre]);
+  await root.query("update public.profiles set coins = $2 where id = $1", [id, coins]);
   return id;
 }
 async function clan(lider, nombre, etiqueta, region = "pradera") {
@@ -90,8 +91,12 @@ const answer = async (user, asig, op) => (await one("select public.el_responder(
 
 test("clanes: crear, nombre y etiqueta únicos, un solo clan por jugador", async () => {
   const a = await player();
+  const pobre = await player("Pobre", 249);
+  await assert.rejects(clan(pobre, "Sin monedas", "NOP"), (e) => e.code === "P0007");
+  assert.equal((await root.query("select coins from public.profiles where id=$1", [pobre])).rows[0].coins, 249);
   const id = await clan(a, "Hijos del Sol", "SOL");
   assert.ok(id);
+  assert.equal((await root.query("select coins from public.profiles where id=$1", [a])).rows[0].coins, 750);
   const b = await player();
   await assert.rejects(clan(b, "hijos del sol", "OTRO"), (e) => e.code === "23505");
   await assert.rejects(clan(b, "Otro nombre", "SOL"), (e) => e.code === "23505");
@@ -177,19 +182,25 @@ test("fortaleza: mejorar gasta honor disponible, no el histórico; 10 mejoras a 
   const rs = await Promise.allSettled(Array.from({ length: 10 }, (_, i) => conns[i % 5].query("select public.el_mejorar($1,'murallas') as r", [a])));
   assert.equal(rs.filter((r) => r.status === "fulfilled").length, 1);
   const c = await one("select honor_total, honor_disponible from public.el_clanes where id=$1", [id]);
-  assert.deepEqual(c, { honor_total: "150", honor_disponible: "30" });
+  // Murallas nivel 1 cuesta 144 de honor (120 · 1 · 1,2).
+  assert.deepEqual(c, { honor_total: "150", honor_disponible: "6" });
   assert.equal((await one("select nivel from public.el_clan_estructuras where clan_id=$1 and estructura='murallas'", [id])).nivel, 1);
-  // Requiere etapa: el nivel 3 pide etapa 2 (1000 de honor histórico).
+  // El clan sube de nivel con el honor histórico: 150 → nivel 2. Una estructura no puede pasar el nivel del clan.
+  assert.equal((await one("select nivel from public.el_clanes where id=$1", [id])).nivel, 2);
   await root.query("update public.el_clan_estructuras set nivel = 2, mejora_hasta = null where clan_id=$1 and estructura='murallas'", [id]);
   await root.query("select private.el_dar_honor($1,$2,500,'evento','evento-2')", [id, a]);
+  await root.query("update public.el_clanes set nivel = 2 where id=$1", [id]);
   await assert.rejects(sql("select public.el_mejorar($1,'murallas')", [a]), (e) => e.code === "P0003");
   // Un miembro común no mejora.
   const m = await player();
   await join(id, a, m);
   await assert.rejects(sql("select public.el_mejorar($1,'torres')", [m]), (e) => e.code === "42501");
-  // Etapa sube sola con el honor histórico.
-  await root.query("select private.el_dar_honor($1,$2,4000,'evento','evento-3')", [id, a]);
-  assert.equal((await one("select etapa from public.el_clanes where id=$1", [id])).etapa, 3);
+  // Nivel máximo 40 (76 050 de honor) y etapa visual 5.
+  await root.query("select private.el_dar_honor($1,$2,200000,'evento','evento-3')", [id, a]);
+  const top = await one("select nivel, etapa from public.el_clanes where id=$1", [id]);
+  assert.deepEqual(top, { nivel: 40, etapa: 5 });
+  await root.query("update public.el_clan_estructuras set nivel = 40, mejora_hasta = null where clan_id=$1 and estructura='murallas'", [id]);
+  await assert.rejects(sql("select public.el_mejorar($1,'murallas')", [a]), (e) => e.code === "P0003");
 });
 
 test("exploración y guerra: descubrir, declarar, 12 h exactas, puntos verificados, cierre por el servidor e inmutable", async () => {

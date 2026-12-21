@@ -33,6 +33,8 @@ export default function AvatarCanvas({ catalog, config, animation, direction, sc
   const layersRef = useRef<PreparedLayer[]>([]);
   const stepRef = useRef(0);
   const [ready, setReady] = useState(false);
+  // Sube cada vez que llegan las capas nuevas: así se repinta aunque la animación esté quieta.
+  const [version, setVersion] = useState(0);
   // Cada píxel del sprite ocupa un número entero de píxeles reales de la pantalla,
   // también con escalas de Windows (125 %, 150 %) o pantallas retina.
   const dpr = useDevicePixelRatio();
@@ -49,6 +51,7 @@ export default function AvatarCanvas({ catalog, config, animation, direction, sc
       if (cancelled) return;
       layersRef.current = layers;
       setReady(true);
+      setVersion((v) => v + 1);
     });
     return () => { cancelled = true; };
   }, [catalog, config, plan.anim]);
@@ -81,7 +84,7 @@ export default function AvatarCanvas({ catalog, config, animation, direction, sc
     onReady?.();
     if (!paused && !reduceMotion && !plan.still) raf = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(raf);
-  }, [ready, animation, plan, direction, deviceScale, paused, config, onReady]);
+  }, [ready, version, animation, plan, direction, deviceScale, paused, config, onReady]);
 
   return (
     <canvas

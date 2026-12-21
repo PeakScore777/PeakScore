@@ -8,7 +8,7 @@ export type CameraFocus = { zone: "full" | "head" | "neck" | "torso" | "back" | 
 
 // Medido sobre el lienzo LPC: el personaje ocupa del 35 % (pelo) al 87 % (pies) del cuadro.
 const ZONES: Record<CameraFocus["zone"], Omit<CameraFocus, "zone">> = {
-  full: { y: 61, scale: 1 },
+  full: { y: 60, scale: 1.25 },
   head: { y: 45, scale: 2.2 },
   neck: { y: 52, scale: 1.9 },
   torso: { y: 62, scale: 1.7 },
@@ -38,4 +38,22 @@ const BY_CATEGORY: Record<string, CameraFocus["zone"]> = {
 export function cameraFocus(category: string | null | undefined, group?: string | null): CameraFocus {
   const zone = (group && BY_GROUP[group]) || (category && BY_CATEGORY[category]) || "full";
   return { zone, ...ZONES[zone] };
+}
+
+/** Zona según la pieza puesta (por su prefijo LPC): poner una corona acerca a la cabeza, una camisa al torso. */
+const BY_PREFIX: [RegExp, CameraFocus["zone"]][] = [
+  [/^(hat|hair|head|heads|eyes|eyebrows|ears|nose|face|facial|beards|horns)_/, "head"],
+  [/^(neck)_/, "neck"],
+  [/^(torso|shoulders|belt|dress)_/, "torso"],
+  [/^(arms|wrists|gloves)_/, "hands"],
+  [/^(legs)_/, "legs"],
+  [/^(feet)_/, "feet"],
+  [/^(cape|wings|back|quiver|tail)_|^quiver$/, "back"],
+];
+
+export function focusForItem(itemId: string | null | undefined): CameraFocus | null {
+  if (!itemId) return null;
+  const base = itemId.split("~")[0];
+  for (const [re, zone] of BY_PREFIX) if (re.test(base)) return { zone, ...ZONES[zone] };
+  return null;
 }

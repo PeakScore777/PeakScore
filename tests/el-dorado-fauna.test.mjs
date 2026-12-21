@@ -84,8 +84,9 @@ test("acariciar: solo domésticos, se quedan quietos mirándote", () => {
   const dog = f.animals.find((a) => a.species === "dog");
   const pet = f.nearestPettable(dog.x + 5, dog.y);
   assert.equal(pet?.species, "dog");
-  assert.match(f.pet(pet, { x: dog.x + 5, y: dog.y }, 1000), /Perro/);
+  assert.equal(f.pet(pet, { x: dog.x + 5, y: dog.y }, 1000), undefined);
   assert.equal(pet.state, "idle");
+  assert.equal("bubble" in pet, false, "acariciar no crea texto ni globos");
   const fox = f.animals.find((a) => a.species === "fox");
   if (fox) assert.notEqual(f.nearestPettable(fox.x, fox.y, 5)?.species, "fox");
 });
@@ -114,4 +115,15 @@ test("la fauna usa A* para rodear obstáculos sin atravesarlos ni teletransporta
   assert.ok(calls > 0, "solicitó una ruta alternativa");
   assert.ok(Math.hypot(animal.x - start.x, animal.y - start.y) < 60, "avanzó gradualmente por la ruta");
   assert.equal(w.blocked(animal.x, animal.y), false, "no quedó dentro del obstáculo");
+});
+
+
+test("los animales no generan diálogos, globos ni textos al reaccionar", () => {
+  const f = new Fauna(manifest, zones, world({ x: -5000, y: -5000, running: false }), 29);
+  for (const animal of f.animals) assert.equal("bubble" in animal, false);
+  const source = readFileSync(new URL("../lib/game/world/fauna.ts", import.meta.url), "utf8");
+  assert.ok(!source.includes("a.bubble") && !source.includes("wrapAnimalBubble"));
+  assert.ok(!source.includes("¡Guau!") && !source.includes("¡Grr!"));
+  const engine = readFileSync(new URL("../lib/game/world/engine.ts", import.meta.url), "utf8");
+  assert.ok(!engine.includes("spawnText(pet.x"));
 });

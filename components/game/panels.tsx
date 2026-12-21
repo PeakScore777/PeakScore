@@ -47,23 +47,50 @@ const plainLength = (text: string) => text.replace(/\*\*/g, "").length;
 
 // ---------------------------------------------------------------- Retrato
 
-/** Busto del personaje (cabeza y hombros del sprite, grande y nítido). */
-export function Portrait({ load, label, flip = false }: { load: () => Promise<ActorSprites | null>; label: string; flip?: boolean }) {
+/** Retrato pixel-art: LPC para NPC clásicos y sprites originales para habitantes nuevos. */
+export function Portrait({ load, label, flip = false, imageSrc }: {
+  load: () => Promise<ActorSprites | null>; label: string; flip?: boolean; imageSrc?: string | null;
+}) {
   const ref = useRef<HTMLCanvasElement>(null);
   const loader = useRef(load);
   useEffect(() => {
     let alive = true;
-    loader.current().then((sprites) => {
-      const canvas = ref.current;
-      const ctx = canvas?.getContext("2d");
-      if (!alive || !sprites || !canvas || !ctx) return;
+    const canvas = ref.current;
+    const ctx = canvas?.getContext("2d");
+    if (!canvas || !ctx) return;
+    const fallback = () => {
+      if (!alive) return;
       ctx.clearRect(0, 0, canvas.width, canvas.height);
       ctx.imageSmoothingEnabled = false;
-      // Cuadro de 64 px a escala 5: se ve la cabeza y los hombros.
+      ctx.fillStyle = "#151b2a"; ctx.fillRect(0, 0, 160, 160);
+      ctx.strokeStyle = "#d4b15c"; ctx.lineWidth = 4; ctx.strokeRect(7, 7, 146, 146);
+      ctx.fillStyle = "#f2dfb0"; ctx.font = "bold 76px monospace";
+      ctx.textAlign = "center"; ctx.textBaseline = "middle";
+      ctx.fillText((label.trim()[0] ?? "?").toLocaleUpperCase("es-CO"), 80, 82);
+    };
+    if (imageSrc) {
+      const img = new Image();
+      img.decoding = "async";
+      img.onload = () => {
+        if (!alive) return;
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        ctx.imageSmoothingEnabled = false;
+        // Cada hoja de vecinos tiene cuatro cuadros de 48x64 en horizontal.
+        ctx.drawImage(img, 0, 0, 48, 64, 20, 0, 120, 160);
+      };
+      img.onerror = fallback;
+      img.src = imageSrc;
+      return () => { alive = false; img.onload = null; img.onerror = null; };
+    }
+    loader.current().then((sprites) => {
+      if (!alive) return;
+      if (!sprites) { fallback(); return; }
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      ctx.imageSmoothingEnabled = false;
       drawActor(ctx, sprites, "idle", 0, 2, -48, -14, 4);
-    }).catch(() => undefined);
+    }).catch(fallback);
     return () => { alive = false; };
-  }, []);
+  }, [imageSrc, label]);
   return <canvas ref={ref} width={160} height={160} className={styles.portraitCanvas} data-flip={flip} role="img" aria-label={label} />;
 }
 
@@ -72,10 +99,11 @@ export function Portrait({ load, label, flip = false }: { load: () => Promise<Ac
 export type Speaker = { id: string; nombre: string; titulo: string; color: string };
 export type Choice = { id: string; label: string; tone?: "quest" | "shop" | "exit" | "topic" | "special" };
 
-export function DialoguePanel({ text, speaker, portrait, choices, onNext, onChoose }: {
+export function DialoguePanel({ text, speaker, portrait, portraitImage, choices, onNext, onChoose }: {
   text: string;
   speaker: Speaker;
   portrait: (id: string) => Promise<ActorSprites | null>;
+  portraitImage?: (id: string) => string | null;
   choices?: Choice[];
   onNext: () => void;
   onChoose: (id: string) => void;
@@ -112,7 +140,7 @@ export function DialoguePanel({ text, speaker, portrait, choices, onNext, onChoo
   return (
     <div className={styles.dlg} data-side={hero ? "right" : "left"} style={{ ["--accent" as string]: speaker.color }}>
       <div className={styles.dlgPortrait} aria-hidden="true">
-        <Portrait key={speaker.id} load={() => portrait(speaker.id)} label={speaker.nombre} flip={hero} />
+        <Portrait key={speaker.id} load={() => portrait(speaker.id)} imageSrc={portraitImage?.(speaker.id)} label={speaker.nombre} flip={hero} />
       </div>
       <button type="button" className={styles.dlgBox} onClick={advance} data-dialogue={speaker.id}>
         <span className={styles.dlgName}>

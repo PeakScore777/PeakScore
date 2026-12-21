@@ -73,7 +73,6 @@ export type Animal = {
   side?: "left" | "right"; calmUntil?: number; lastThreat?: { x: number; y: number; at: number } | null;
   nextThink: number; stuck: number; pathFailures: number; route: PathPoint[];
   routeGoal: PathPoint | null; routeRetryAt: number; frameT: number; frame: number;
-  bubble: { text: string; until: number } | null;
 };
 type PathPoint = { x: number; y: number };
 type World = {
@@ -124,7 +123,7 @@ export class Fauna {
           this.animals.push({
             kind: "animal", id: `${z.id}:${species}:${i}`, species, x: spot.x, y: spot.y, dir: (Math.floor(rnd() * 4) as Dir),
             state: "idle", since: 0, until: rnd() * 3000, home: { ...spot }, roam: rule.roam, target: null,
-            nextThink: rnd() * 600, stuck: 0, pathFailures: 0, route: [], routeGoal: null, routeRetryAt: 0, frameT: rnd() * 400, frame: 0, bubble: null, lastThreat: null,
+            nextThink: rnd() * 600, stuck: 0, pathFailures: 0, route: [], routeGoal: null, routeRetryAt: 0, frameT: rnd() * 400, frame: 0, lastThreat: null,
           });
           placed++;
         }
@@ -178,7 +177,6 @@ export class Fauna {
       a.target = null; a.route = []; a.routeGoal = null;
       a.lastThreat = { x: source.x, y: source.y, at: now };
       this.setState(a, "warn", now, 1050 + Math.random() * 450);
-      a.bubble = { text: a.species === "bear" ? "¡GRRR!" : "¡Grr!", until: now + 1350 };
       return;
     }
 
@@ -216,7 +214,6 @@ export class Fauna {
       a.target = { x: p.x + Math.cos(ang) * 34, y: p.y + Math.sin(ang) * 28 };
       a.route = []; a.routeGoal = null;
       this.setState(a, "walk", now, 3200);
-      a.bubble = { text: "¡Guau!", until: now + 1100 };
       return;
     }
     if (Math.hypot(a.x - a.home.x, a.y - a.home.y) > a.roam * 1.6 &&
@@ -268,7 +265,6 @@ export class Fauna {
       a.frameT -= frameMs;
       a.frame = anim && !anim.loop ? Math.min(frames - 1, a.frame + 1) : (a.frame + 1) % frames;
     }
-    if (a.bubble && now > a.bubble.until) a.bubble = null;
     if (!a.target || a.state === "idle" || a.state === "rest" || a.state === "warn") return;
 
     const target = a.target;
@@ -397,22 +393,6 @@ export class Fauna {
       const col = a.frame % anim.frames;
       g.drawImage(img, col * anim.fw, 0, anim.fw, anim.fh, Math.round(a.x - anim.fw / 2), Math.round(a.y - anim.fh + 4), anim.fw, anim.fh);
     }
-    if (a.bubble) {
-      const lines = wrapAnimalBubble(a.bubble.text, 18, 2);
-      g.font = "8px monospace";
-      const width = Math.min(124, Math.max(...lines.map((line) => g.measureText(line).width), 30) + 12);
-      const height = 10 + lines.length * 10;
-      const pivotY = s ? s.pivot[1] : 30;
-      const x = Math.round(a.x - width / 2);
-      const y = Math.round(a.y - pivotY - height - 8);
-      g.fillStyle = "rgba(0,0,0,0.45)"; g.fillRect(x - 2, y - 2, width + 4, height + 4);
-      g.fillStyle = "#d4b15c"; g.fillRect(x - 1, y - 1, width + 2, height + 2);
-      g.fillStyle = "#111827"; g.fillRect(x, y, width, height);
-      g.textAlign = "center"; g.fillStyle = "#fff2d0";
-      lines.forEach((line, index) => g.fillText(line, x + width / 2, y + 10 + index * 10));
-    }
-  }
-
   /** El animal doméstico más cercano que se deja acariciar. */
   nearestPettable(x: number, y: number, max = 30) {
     let best: Animal | null = null;
@@ -426,16 +406,17 @@ export class Fauna {
     return best;
   }
 
-  /** Acariciar: se queda quieto mirándote y reacciona. Devuelve el texto para mostrar. */
-  pet(a: Animal, from: { x: number; y: number }, now: number) {
-    const rule = SPECIES[a.species];
+  /** Acariciar: se queda quieto y mira al jugador. Los animales no muestran texto. */
+  pet(a: Animal, from: { x: number; y: number }, now: number): void {
     a.dir = dirTo(a, from);
     a.target = null;
+    a.route = [];
+    a.routeGoal = null;
     this.setState(a, "idle", now, 2500);
-    a.bubble = { text: "♥", until: now + 1400 };
-    return `${rule.nombre}: ${rule.acariciar}`;
   }
 }
+
+function dirTo}
 
 function dirTo(a: { x: number; y: number }, b: { x: number; y: number }): Dir {
   const dx = b.x - a.x;
@@ -447,22 +428,4 @@ function hash(s: string) {
   let h = 2166136261;
   for (const ch of s) h = Math.imul(h ^ ch.charCodeAt(0), 16777619) >>> 0;
   return h;
-}
-
-
-function wrapAnimalBubble(text: string, maxChars: number, maxLines: number) {
-  const words = text.trim().split(/\s+/);
-  const lines: string[] = [];
-  let line = "";
-  let index = 0;
-  for (; index < words.length; index++) {
-    const candidate = line ? line + " " + words[index] : words[index];
-    if (candidate.length > maxChars && line) {
-      lines.push(line); line = words[index];
-      if (lines.length >= maxLines) break;
-    } else line = candidate;
-  }
-  if (line && lines.length < maxLines) lines.push(line);
-  if (index < words.length - 1 && lines.length) lines[lines.length - 1] = lines[lines.length - 1].slice(0, maxChars - 1) + "…";
-  return lines.length ? lines : [""];
 }

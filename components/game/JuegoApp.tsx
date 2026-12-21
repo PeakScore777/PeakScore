@@ -25,6 +25,7 @@ import { CAST, DIALOGUE, ENEMIES, SCENES, type EnemyId } from "@/lib/game/story"
 import { setSfxMix, setSoundEnabled, sfx } from "@/lib/game/sfx";
 import { bakeGround, bakeMinimap, buildArt, loadVillageBuildings, setDecoCatalog } from "@/lib/game/world/art";
 import { World, type Actor, type Interactable } from "@/lib/game/world/engine";
+import { VECINO_DIALOGOS, vecinoPortrait } from "@/lib/game/world/vecino-dialogos";
 import { interior, type InteriorId } from "@/lib/game/world/interiors";
 import { TILE, buildWorld, type Poi, type WorldMap, type Zone } from "@/lib/game/world/map";
 import { CraftingTable, MinecraftChest } from "@/components/game/inventario";
@@ -155,6 +156,10 @@ function regionOf(id: string) {
 
 function speakerOf(id: string): Speaker {
   if (id === "heroe") return { id, nombre: "Tú", titulo: "Aprendiz de El Dorado", color: "#f2c14e" };
+  if (id.startsWith("vecino:")) {
+    const vecino = VECINO_DIALOGOS[id.slice(7)];
+    if (vecino) return { id, nombre: vecino.nombre, titulo: vecino.titulo, color: vecino.color };
+  }
   if (id in NPCS) {
     const n = NPCS[id as NpcId];
     return { id, nombre: n.nombre, titulo: n.titulo, color: n.color };
@@ -2310,7 +2315,31 @@ export default function JuegoApp() {
 
   // ------------------------------------------------------------ Puntos del mapa
 
+  async function talkVecino(flow: number, id: string) {
+    const vecino = VECINO_DIALOGOS[id];
+    if (!vecino) return;
+    worldRef.current?.lockCamera();
+    const who = `vecino:${id}`;
+    let greeting = vecino.saludos[Math.floor(Math.random() * vecino.saludos.length)];
+    for (;;) {
+      const choices: Choice[] = vecino.temas.map((tema) => ({
+        id: `tema:${tema.id}`, label: tema.pregunta, tone: "topic",
+      }));
+      choices.push({ id: "adios", label: "Despedirme", tone: "exit" });
+      const selected = await choose(flow, who, greeting, choices);
+      if (selected === "adios") return;
+      const tema = vecino.temas.find((item) => `tema:${item.id}` === selected);
+      if (!tema) continue;
+      await sayAll(flow, who, tema.lineas);
+      greeting = "¿Quieres que te cuente algo más?";
+    }
+  }
+
   async function interact(flow: number, t: Interactable) {
+    if (t.type === "vecino") {
+      await talkVecino(flow, t.vecino.of.id);
+      return;
+    }
     if (t.type === "npc") {
       await talk(flow, t.actor.id as NpcId);
       return;
@@ -3009,6 +3038,7 @@ export default function JuegoApp() {
               speaker={ui.speaker}
               choices={ui.choices}
               portrait={(id) => spritesFor(id)}
+              portraitImage={(id) => vecinoPortrait(id)}
               onNext={() => answer("dialogo", true)}
               onChoose={(id) => answer("eleccion", id)}
             />

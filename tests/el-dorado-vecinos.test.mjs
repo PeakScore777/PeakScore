@@ -5,7 +5,8 @@ import { readFileSync, existsSync } from "node:fs";
 import { createJiti } from "jiti";
 
 const jiti = createJiti(import.meta.url, { alias: { "@": new URL("..", import.meta.url).pathname } });
-const { Vecinos, wrapDialogueText } = await jiti.import("../lib/game/world/vecinos.ts");
+const { Vecinos } = await jiti.import("../lib/game/world/vecinos.ts");
+const { VECINO_DIALOGOS, vecinoPortrait } = await jiti.import("../lib/game/world/vecino-dialogos.ts");
 const real = JSON.parse(readFileSync(new URL("../public/game/el-dorado/manifest.json", import.meta.url), "utf8"));
 
 test("manifiesto: 12 oficios con idle/walk en 4 direcciones, adornos y niebla con archivos presentes", () => {
@@ -93,19 +94,30 @@ test("los habitantes nuevos usan A* para rodear obstáculos y nunca saltan al de
 });
 
 
-test("los diálogos se ajustan por ancho real y conservan el texto completo", () => {
-  const text = "El río está tranquilo; hoy puede ser un buen día de pesca.";
-  const lines = wrapDialogueText(text, 170, (value) => value.length * 7);
-  assert.ok(lines.length >= 2, "el texto se divide en varias líneas");
-  assert.equal(lines.join(" "), text, "no se pierde ninguna palabra ni puntuación");
-  assert.ok(lines.every((line) => line.length * 7 <= 170), "ninguna línea supera el ancho permitido");
+
+test("los 12 habitantes tienen conversaciones propias y retrato de su oficio", () => {
+  const v = new Vecinos(manifest, mundo(9));
+  assert.equal(v.list.length, 12);
+  assert.deepEqual(v.list.map((item) => item.of.id).sort(), Object.keys(VECINO_DIALOGOS).sort());
+  for (const item of v.list) {
+    const d = VECINO_DIALOGOS[item.of.id];
+    assert.ok(d.nombre && d.titulo && d.saludos.length >= 2, item.of.id);
+    assert.ok(d.temas.length >= 3, item.of.id);
+    assert.ok(d.temas.every((tema) => tema.pregunta && tema.lineas.length >= 2), item.of.id);
+    const portrait = vecinoPortrait("vecino:" + item.of.id);
+    assert.ok(portrait?.startsWith("/game/el-dorado/vecinos/"), item.of.id);
+    assert.ok(portrait?.endsWith("_idle_down.png"), item.of.id);
+  }
 });
 
-test("las cajas de diálogo se dibujan en el canvas final y no comprimen las letras", () => {
+test("los habitantes nuevos abren el mismo DialoguePanel de los NPC originales", () => {
+  const app = readFileSync(new URL("../components/game/JuegoApp.tsx", import.meta.url), "utf8");
+  const panels = readFileSync(new URL("../components/game/panels.tsx", import.meta.url), "utf8");
   const engine = readFileSync(new URL("../lib/game/world/engine.ts", import.meta.url), "utf8");
-  const vecinos = readFileSync(new URL("../lib/game/world/vecinos.ts", import.meta.url), "utf8");
-  assert.match(engine, /this\.vecinos\.drawLabels\(g, ve, x, y, this\.font\)/);
-  assert.doesNotMatch(engine, /drawLabels\(v, ve\)/);
-  assert.match(vecinos, /g\.fillText\(line, x \+ 12, y \+ 42 \+ index \* lineHeight\)/);
-  assert.match(vecinos, /wrapDialogueText\(v\.bubble\.text, maxWidth - 30/);
+  assert.ok(app.includes("async function talkVecino(flow: number, id: string)"));
+  assert.ok(app.includes("talkVecino(flow, t.vecino.of.id)"));
+  assert.ok(app.includes("portraitImage={(id) => vecinoPortrait(id)}"));
+  assert.ok(panels.includes("imageSmoothingEnabled = false"));
+  assert.ok(panels.includes("ctx.drawImage(img, 0, 0, 48, 64, 20, 0, 120, 160)"));
+  assert.ok(engine.includes('type: "vecino", vecino'));
 });

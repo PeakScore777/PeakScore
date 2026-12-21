@@ -21,7 +21,7 @@ type World = {
   findPath?: (start: PathPoint, goal: PathPoint, isBlocked: (x: number, y: number) => boolean) => PathPoint[];
 };
 
-type Oficio = {
+export type Oficio = {
   id: string;
   rol: string;
   nombre: string;
@@ -76,7 +76,7 @@ const OFICIOS: Oficio[] = [
     saludos: ["Bienvenido al caserío. Si necesita algo, pregunte por aquí.", "La fogata reúne a todos cuando baja el sol.", "No hay vecino extraño después de compartir una comida."], trabajo: ["Voy a avivar el fuego antes de que lleguen los demás.", "El sancocho necesita unos minutos más.", "Hay que barrer la entrada; el viento dejó hojas por todas partes."] },
 ];
 
-type Vecino = {
+export type Vecino = {
   of: Oficio;
   x: number; y: number;
   dir: Dir;
@@ -87,7 +87,6 @@ type Vecino = {
   frame: number; frameT: number;
   hidden: boolean;
   stuck: number;
-  bubble: { text: string; until: number } | null;
   saludo: number;
   route: PathPoint[];
   routeGoal: PathPoint | null;
@@ -95,7 +94,6 @@ type Vecino = {
   pathFailures: number;
   retryTargetUntil: number;
   chatAt: number;
-  pendingBubble: { text: string; at: number } | null;
 
 };
 
@@ -110,7 +108,7 @@ export class Vecinos {
     for (const of of OFICIOS) {
       if (!manifest.vecinos?.[of.rol]) continue;
       const [px, py, dir] = of.puestos[0];
-      this.list.push({ of, x: t(px), y: t(py), dir, moving: false, target: null, puesto: 0, until: Math.random() * 3000, frame: 0, frameT: Math.random() * 300, hidden: false, stuck: 0, bubble: null, saludo: 0, route: [], routeGoal: null, routeRetryAt: 0, pathFailures: 0, retryTargetUntil: 0, chatAt: 0, pendingBubble: null });
+      this.list.push({ of, x: t(px), y: t(py), dir, moving: false, target: null, puesto: 0, until: Math.random() * 3000, frame: 0, frameT: Math.random() * 300, hidden: false, stuck: 0, saludo: 0, route: [], routeGoal: null, routeRetryAt: 0, pathFailures: 0, retryTargetUntil: 0, chatAt: 0 });
     }
   }
 
@@ -125,11 +123,6 @@ export class Vecinos {
 
     for (const v of this.list) {
       if (Math.abs(v.x - view.x) > view.w * 1.4 || Math.abs(v.y - view.y) > view.h * 1.4) continue;
-      if (v.pendingBubble && now >= v.pendingBubble.at) {
-        v.bubble = { text: v.pendingBubble.text, until: now + bubbleDuration(v.pendingBubble.text) };
-        v.pendingBubble = null;
-      }
-
       const awake = this.awake(v.of, hour);
       if (!awake) {
         if (!v.hidden && now >= v.retryTargetUntil) {
@@ -137,7 +130,6 @@ export class Vecinos {
           if (!v.target || Math.hypot(v.target.x - home.x, v.target.y - home.y) > 8) this.setTarget(v, home);
           if (this.walk(v, dt, now)) {
             v.hidden = true; v.target = null; v.route = []; v.routeGoal = null;
-            v.bubble = null; v.pendingBubble = null;
           } else if (!v.target) v.until = now + 1200;
         }
       } else {
@@ -151,20 +143,12 @@ export class Vecinos {
           } else if (!v.target) v.until = Math.max(v.until, now + 700);
         } else if (now >= v.until) {
           this.chooseNextPost(v, now);
-        } else if (!v.bubble && Math.random() < dt / 12000) {
-          const line = pick(v.of.trabajo);
-          v.bubble = { text: line, until: now + bubbleDuration(line) };
-        }
-
         if (Math.hypot(p.x - v.x, p.y - v.y) < 64 && now > v.saludo) {
           v.saludo = now + 30_000;
-          const line = pick(v.of.saludos);
-          v.bubble = { text: line, until: now + bubbleDuration(line) };
           if (!v.moving) v.dir = face(v, p);
         }
       }
 
-      if (v.bubble && now > v.bubble.until) v.bubble = null;
       const anim = this.manifest.vecinos![v.of.rol][v.moving ? "walk" : "idle"];
       v.frameT += dt;
       const frameMs = 1000 / Math.max(1, anim.fps);
@@ -283,22 +267,24 @@ export class Vecinos {
   }
 
   private socialize(now: number) {
+    // Los habitantes que se encuentran se miran; no usan globos de texto.
     for (let i = 0; i < this.list.length; i++) {
       const a = this.list[i];
-      if (a.hidden || a.moving || a.target || now < a.chatAt || (a.bubble && now < a.bubble.until)) continue;
+      if (a.hidden || a.moving || a.target || now < a.chatAt) continue;
       for (let j = i + 1; j < this.list.length; j++) {
         const b = this.list[j];
-        if (b.hidden || b.moving || b.target || now < b.chatAt || (b.bubble && now < b.bubble.until)) continue;
+        if (b.hidden || b.moving || b.target || now < b.chatAt) continue;
         if (Math.hypot(a.x - b.x, a.y - b.y) > 30) continue;
         a.chatAt = b.chatAt = now + 24_000;
-        a.dir = face(a, b); b.dir = face(b, a);
-        const first = pick(a.of.trabajo);
-        const second = pick(b.of.saludos);
-        a.bubble = { text: first, until: now + bubbleDuration(first) };
-        b.pendingBubble = { text: second, at: now + Math.max(1500, bubbleDuration(first) * 0.72) };
+        a.dir = face(a, b);
+        b.dir = face(b, a);
         return;
       }
     }
+  }
+
+  facePlayer(v: Vecino, player: { x: number; y: number }) {
+    if (!v.moving && !v.hidden) v.dir = face(v, player);
   }
 
   private image(src: string) {
@@ -326,53 +312,6 @@ export class Vecinos {
       Math.round(v.x - width / 2), Math.round(v.y - height + 3), width, height);
   }
 
-  /** Caja de diálogo en píxeles de pantalla: fuente nítida, sin escalar el texto del mundo. */
-  drawLabels(g: CanvasRenderingContext2D, v: Vecino, screenX: number, screenY: number, fontFamily = "monospace") {
-    if (v.hidden || !v.bubble) return;
-    g.save();
-    g.textAlign = "left";
-    g.textBaseline = "alphabetic";
-
-    const maxWidth = Math.max(120, Math.min(380, g.canvas.width - 28));
-    const textFont = `13px ${fontFamily}`;
-    const titleFont = `10px ${fontFamily}`;
-    g.font = textFont;
-    const lines = wrapDialogueText(v.bubble.text, maxWidth - 30, (line) => g.measureText(line).width);
-    g.font = titleFont;
-    const title = v.of.nombre.toLocaleUpperCase("es-CO");
-    const titleWidth = g.measureText(title).width;
-    g.font = textFont;
-    const longestLine = Math.max(...lines.map((line) => g.measureText(line).width), 0);
-    const width = Math.ceil(Math.min(maxWidth, Math.max(190, titleWidth, longestLine) + 30));
-    const lineHeight = 19;
-    const height = 43 + lines.length * lineHeight;
-
-    let x = Math.round(screenX - width / 2);
-    let y = Math.round(screenY - height - 15);
-    x = Math.max(8, Math.min(g.canvas.width - width - 8, x));
-    y = Math.max(8, Math.min(g.canvas.height - height - 8, y));
-
-    g.fillStyle = "rgba(0,0,0,0.55)"; g.fillRect(x - 4, y - 4, width + 8, height + 9);
-    g.fillStyle = "#080c16"; g.fillRect(x - 3, y - 3, width + 6, height + 7);
-    g.fillStyle = "#d4b15c"; g.fillRect(x - 1, y - 1, width + 2, height + 3);
-    g.fillStyle = "#151b2a"; g.fillRect(x + 2, y + 2, width - 4, height - 1);
-
-    g.font = titleFont; g.fillStyle = "#e9c978";
-    g.fillText(title, x + 12, y + 16);
-    g.fillStyle = "#596176"; g.fillRect(x + 11, y + 23, width - 22, 1);
-
-    g.font = textFont; g.fillStyle = "#fff4dc";
-    lines.forEach((line, index) => {
-      // No se pasa maxWidth a fillText: jamás se comprimen horizontalmente las letras.
-      g.fillText(line, x + 12, y + 42 + index * lineHeight);
-    });
-
-    const tailX = Math.max(x + 12, Math.min(x + width - 12, Math.round(screenX)));
-    g.fillStyle = "#d4b15c"; g.fillRect(tailX - 3, y + height, 7, 4);
-    g.fillStyle = "#151b2a"; g.fillRect(tailX - 2, y + height, 5, 2);
-    g.restore();
-  }
-
   nearest(x: number, y: number, max = 40) {
     let best: Vecino | null = null;
     let bd = max;
@@ -393,49 +332,4 @@ function pick<T>(list: T[]) {
 function face(a: { x: number; y: number }, b: { x: number; y: number }): Dir {
   const dx = b.x - a.x, dy = b.y - a.y;
   return Math.abs(dx) > Math.abs(dy) ? (dx < 0 ? "left" : "right") : dy < 0 ? "up" : "down";
-}
-function bubbleDuration(text: string) {
-  return Math.max(2600, Math.min(6200, 1800 + text.trim().split(/\s+/).length * 260));
-}
-function wrapBubble(text: string, maxChars: number, maxLines: number) {
-  const words = text.replace(/\s+/g, " ").trim().split(" ");
-  const lines: string[] = [];
-  let line = "";
-  let consumed = 0;
-  for (; consumed < words.length; consumed++) {
-    const candidate = line ? line + " " + words[consumed] : words[consumed];
-    if (candidate.length > maxChars && line) {
-      lines.push(line); line = words[consumed];
-      if (lines.length === maxLines) break;
-    } else line = candidate;
-  }
-  if (lines.length < maxLines && line) lines.push(line);
-  if (consumed < words.length - 1 && lines.length) {
-    const last = lines.length - 1;
-    lines[last] = lines[last].slice(0, Math.max(1, maxChars - 1)).trimEnd() + "…";
-  }
-  return lines.length ? lines : [""];
-}
-
-
-/** Envuelve texto por métricas reales de fuente y conserva todas las palabras. */
-export function wrapDialogueText(text: string, maxWidth: number, measure: (value: string) => number): string[] {
-  const words = text.replace(/\\s+/g, " ").trim().split(" ").filter(Boolean);
-  if (!words.length) return [""];
-  const lines: string[] = [];
-  let line = "";
-  for (const word of words) {
-    const candidate = line ? `${line} ${word}` : word;
-    if (measure(candidate) <= maxWidth) { line = candidate; continue; }
-    if (line) { lines.push(line); line = ""; }
-    let fragment = "";
-    for (const char of word) {
-      const next = fragment + char;
-      if (fragment && measure(next) > maxWidth) { lines.push(fragment); fragment = char; }
-      else fragment = next;
-    }
-    line = fragment;
-  }
-  if (line) lines.push(line);
-  return lines.length ? lines : [""];
 }

@@ -16,7 +16,7 @@ import { canHear, canSee, decide, sensesOf } from "@/lib/game/ai/percepcion.mjs"
 import { chooseThreat, findGridPath, fleePoint } from "@/lib/game/ai/tacticas.mjs";
 import { drawSprite, type ArtSet } from "./art";
 import { Fauna, type FaunaManifest } from "./fauna";
-import { Vecinos, type VecinosManifest } from "./vecinos";
+import { Vecinos, type Vecino, type VecinosManifest } from "./vecinos";
 import { CELL, T, TILE, isSolid, terrainAt, zoneAt, type EnemySpecies, type Poi, type SpawnZone, type WorldMap, type Zone, decoPie } from "./map";
 import { hash2, makeCanvas } from "./pixel";
 
@@ -99,6 +99,7 @@ export type Actor = {
 
 export type Interactable =
   | { type: "npc"; actor: Actor; label: string }
+  | { type: "vecino"; vecino: Vecino; label: string }
   | { type: "poi"; poi: Poi; label: string }
   | { type: "animal"; label: string };
 
@@ -1398,6 +1399,10 @@ export class World {
       const d = Math.hypot(a.x - p.x, a.y - p.y);
       if (d < 44 && d < bestD) { best = { type: "npc", actor: a, label: `Hablar con ${a.nombre}` }; bestD = d; }
     }
+    // Los habitantes nuevos también usan E y abren una conversación completa.
+    const vecino = !best && this.vecinos ? this.vecinos.nearest(p.x, p.y, 44) : null;
+    if (vecino) best = { type: "vecino", vecino, label: `Hablar con ${vecino.of.nombre}` };
+
     // Si hay alguien con quien hablar, gana sobre los lugares.
     for (const poi of best ? [] : this.map.pois) {
       if (poi.kind === "cofre" && this.opened.has(poi.id)) continue;
@@ -1415,11 +1420,12 @@ export class World {
     if (this.interactQueued) {
       this.interactQueued = false;
       if (pet && this.fauna) {
-        this.spawnText(pet.x, pet.y - 34, this.fauna.pet(pet, p, this.time), "#ffd6e7");
+        this.fauna.pet(pet, p, this.time);
         return;
       }
       if (best) {
         if (best.type === "npc") this.faceEachOther(p, best.actor);
+        if (best.type === "vecino") this.vecinos?.facePlayer(best.vecino, p);
         this.events.interact?.(best);
       }
     }
@@ -2335,8 +2341,8 @@ export class World {
     // Aviso de interacción.
     if (this.nearest && !this.paused) {
       const t = this.nearest;
-      const wx = t.type === "npc" ? t.actor.x : t.type === "poi" ? t.poi.x : this.player.x;
-      const wy = t.type === "npc" ? t.actor.y - 70 : t.type === "poi" ? t.poi.y - 40 : this.player.y - 70;
+      const wx = t.type === "npc" ? t.actor.x : t.type === "vecino" ? t.vecino.x : t.type === "poi" ? t.poi.x : this.player.x;
+      const wy = t.type === "npc" ? t.actor.y - 70 : t.type === "vecino" ? t.vecino.y - 58 : t.type === "poi" ? t.poi.y - 40 : this.player.y - 70;
       this.drawPrompt(sx(wx), sy(wy), t.label);
     }
 

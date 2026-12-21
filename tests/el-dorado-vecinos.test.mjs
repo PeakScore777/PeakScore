@@ -167,7 +167,7 @@ test("los habitantes nuevos usan globos ambientales, no el panel de conversació
 
 test("acariciar un animal no queda bloqueado por un NPC más lejano", () => {
   const engine = readFileSync(new URL("../lib/game/world/engine.ts", import.meta.url), "utf8");
-  assert.ok(engine.includes("const pet = this.fauna?.nearestPettable(p.x, p.y, 36) ?? null"));
+  assert.ok(engine.includes("const pet = this.fauna?.nearestPettable(p.x, p.y, 44) ?? null"));
   assert.ok(engine.includes("if (d < bestD) {"));
   assert.ok(engine.includes('if (best?.type === "animal" && this.fauna)'));
   assert.ok(engine.includes("this.fauna.pet(best.animal, p, this.time)"));

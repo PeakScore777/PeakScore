@@ -29,7 +29,7 @@ function mundo(hour) {
     alarms: [],
     threats: () => w.nearbyEnemies,
     alertFighters: (resident, enemyId) => {
-      w.alarms.push({ x: resident.x, y: resident.y, enemyId });
+      w.alarms.push({ x: resident.x, y: resident.y, enemyId, cooldownBeforeAlert: resident.alertCooldown ?? 0 });
       resident.alertCooldown = 999_999;
     },
   };
@@ -127,6 +127,7 @@ test("un enemigo cercano asusta a los habitantes, los hace correr y pedir ayuda"
   assert.match(resident.bubble.text, /Auxilio|Guardias|Aléjate|Socorro/);
   assert.equal(w.alarms.length, 1, "avisa a los guardias cercanos");
   assert.equal(w.alarms[0].enemyId, "lobo-cercano");
+  assert.equal(w.alarms[0].cooldownBeforeAlert, 0, "el grito llega a la lógica que alerta a los guardias");
   assert.ok(Math.hypot(resident.x - start.x, resident.y - start.y) > 4, "se desplaza con rapidez de huida");
 });
 

@@ -278,7 +278,6 @@ export class Vecinos {
 
     v.lastThreat = { x: threat.x, y: threat.y };
     v.fearUntil = now + 7000;
-    v.alertCooldown = now + 3200;
     v.bubble = {
       text: pick(["¡Auxilio! ¡Una criatura!", "¡Guardias! ¡Ayuda, por favor!", "¡Aléjate de mí!", "¡Socorro! ¡Hay un monstruo!"]),
       until: now + 2200,
@@ -292,7 +291,7 @@ export class Vecinos {
       v.until = 0;
     } else {
       // Si todos los puntos alrededor están bloqueados, conserva el grito
-      // de auxilio y vuelve a intentar buscar salida en el próximo ciclo.
+      // de auxilio y reintentará detectar una salida al terminar el miedo.
       v.fleeTarget = null;
       v.fleeUntil = 0;
       v.nextThreatCheck = now + 350;

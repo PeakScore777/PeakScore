@@ -15,8 +15,8 @@ import { ANIM, drawActor, type ActorSprites, type GameAnim } from "@/lib/game/sp
 import { canHear, canSee, decide, sensesOf } from "@/lib/game/ai/percepcion.mjs";
 import { chooseThreat, findGridPath, fleePoint } from "@/lib/game/ai/tacticas.mjs";
 import { drawSprite, type ArtSet } from "./art";
-import { Fauna, type FaunaManifest } from "./fauna";
-import { Vecinos, type Vecino, type VecinosManifest } from "./vecinos";
+import { Fauna, type Animal, type FaunaManifest } from "./fauna";
+import { Vecinos, type VecinosManifest } from "./vecinos";
 import { CELL, T, TILE, isSolid, terrainAt, zoneAt, type EnemySpecies, type Poi, type SpawnZone, type WorldMap, type Zone, decoPie } from "./map";
 import { hash2, makeCanvas } from "./pixel";
 
@@ -99,9 +99,8 @@ export type Actor = {
 
 export type Interactable =
   | { type: "npc"; actor: Actor; label: string }
-  | { type: "vecino"; vecino: Vecino; label: string }
   | { type: "poi"; poi: Poi; label: string }
-  | { type: "animal"; label: string };
+  | { type: "animal"; animal: Animal; label: string };
 
 export type WorldEvents = {
   interact: (target: Interactable) => void;
@@ -1394,38 +1393,56 @@ export class World {
     const p = this.player;
     let best: Interactable | null = null;
     let bestD = Infinity;
+
     for (const a of this.actors.values()) {
       if (a.kind !== "npc" || a.hidden) continue;
       const d = Math.hypot(a.x - p.x, a.y - p.y);
-      if (d < 44 && d < bestD) { best = { type: "npc", actor: a, label: `Hablar con ${a.nombre}` }; bestD = d; }
+      if (d < 44 && d < bestD) {
+        best = { type: "npc", actor: a, label: `Hablar con ${a.nombre}` };
+        bestD = d;
+      }
     }
-    // Los habitantes nuevos también usan E y abren una conversación completa.
-    const vecino = !best && this.vecinos ? this.vecinos.nearest(p.x, p.y, 44) : null;
-    if (vecino) best = { type: "vecino", vecino, label: `Hablar con ${vecino.of.nombre}` };
 
-    // Si hay alguien con quien hablar, gana sobre los lugares.
-    for (const poi of best ? [] : this.map.pois) {
+    // Los lugares compiten por distancia con NPC y animales.
+    for (const poi of this.map.pois) {
       if (poi.kind === "cofre" && this.opened.has(poi.id)) continue;
       const d = Math.hypot(poi.x - p.x, poi.y - p.y);
       if (d < poi.r && d < bestD) {
-        const label = poi.kind === "casa" ? `Entrar: ${poi.label}` : poi.kind === "fogata" ? `Descansar: ${poi.label}` : poi.kind === "letrero" ? "Leer letrero" : poi.kind === "cofre" ? "Abrir cofre" : poi.kind === "cueva" || poi.kind === "templo" || poi.kind === "fortaleza" || poi.kind === "torre" ? `Entrar: ${poi.label}` : poi.label;
+        const label = poi.kind === "casa" ? `Entrar: ${poi.label}`
+          : poi.kind === "fogata" ? `Descansar: ${poi.label}`
+          : poi.kind === "letrero" ? "Leer letrero"
+          : poi.kind === "cofre" ? "Abrir cofre"
+          : poi.kind === "cueva" || poi.kind === "templo" || poi.kind === "fortaleza" || poi.kind === "torre" ? `Entrar: ${poi.label}`
+          : poi.label;
         best = { type: "poi", poi, label };
         bestD = d;
       }
     }
-    // Animales domésticos: se pueden acariciar (si no hay nada más cerca).
-    const pet = !best && this.fauna ? this.fauna.nearestPettable(p.x, p.y) : null;
-    if (pet) best = { type: "animal", label: `Acariciar: ${pet.species === "dog" ? "Perro" : pet.species === "cat" ? "Gato" : pet.species === "horse" ? "Caballo" : pet.species === "cow" ? "Vaca" : "Cerdo"}` };
+
+    // Acariciar sigue disponible aunque haya un NPC cerca, siempre que el
+    // animal sea el objetivo más próximo.
+    const pet = this.fauna?.nearestPettable(p.x, p.y, 36) ?? null;
+    if (pet) {
+      const d = Math.hypot(pet.x - p.x, pet.y - p.y);
+      if (d < bestD) {
+        const name = pet.species === "dog" ? "Perro"
+          : pet.species === "cat" ? "Gato"
+          : pet.species === "horse" ? "Caballo"
+          : pet.species === "cow" ? "Vaca" : "Cerdo";
+        best = { type: "animal", animal: pet, label: `Acariciar: ${name}` };
+        bestD = d;
+      }
+    }
+
     this.nearest = best;
     if (this.interactQueued) {
       this.interactQueued = false;
-      if (pet && this.fauna) {
-        this.fauna.pet(pet, p, this.time);
+      if (best?.type === "animal" && this.fauna) {
+        this.fauna.pet(best.animal, p, this.time);
         return;
       }
       if (best) {
         if (best.type === "npc") this.faceEachOther(p, best.actor);
-        if (best.type === "vecino") this.vecinos?.facePlayer(best.vecino, p);
         this.events.interact?.(best);
       }
     }
@@ -2294,11 +2311,11 @@ export class World {
     // Diálogos de habitantes en el canvas final para conservar nitidez.
     if (this.vecinos) {
       for (const ve of this.vecinos.list) {
-        if (ve.hidden || !ve.bubble) continue;
+        if (ve.hidden || !ve.bubble || ve.bubble.until <= this.time) continue;
         const x = sx(ve.x);
         const y = sy(ve.y - 58);
         if (x < -420 || x > this.canvas.width + 420 || y < -320 || y > this.canvas.height + 80) continue;
-        this.vecinos.drawLabels(g, ve, x, y, this.font);
+        this.drawBubble(x, y, ve.bubble.text, "#e9d9a6");
       }
     }
 
@@ -2341,8 +2358,8 @@ export class World {
     // Aviso de interacción.
     if (this.nearest && !this.paused) {
       const t = this.nearest;
-      const wx = t.type === "npc" ? t.actor.x : t.type === "vecino" ? t.vecino.x : t.type === "poi" ? t.poi.x : this.player.x;
-      const wy = t.type === "npc" ? t.actor.y - 70 : t.type === "vecino" ? t.vecino.y - 58 : t.type === "poi" ? t.poi.y - 40 : this.player.y - 70;
+      const wx = t.type === "npc" ? t.actor.x : t.type === "poi" ? t.poi.x : t.animal.x;
+      const wy = t.type === "npc" ? t.actor.y - 70 : t.type === "poi" ? t.poi.y - 40 : t.animal.y - 46;
       this.drawPrompt(sx(wx), sy(wy), t.label);
     }
 

@@ -37,7 +37,7 @@ export type Oficio = {
   noche?: [number, number];
 };
 
-const OFICIOS: Oficio[] = [
+export const OFICIOS: Oficio[] = [
   { id: "aurelio", rol: "farmer", nombre: "Don Aurelio", casa: [27, 76], pausa: [3500, 7000],
     puestos: [[30, 63.6, "down"], [33, 63.6, "down"], [36, 63.6, "down"], [30.6, 70.9, "up"], [35, 70.9, "up"], [24.6, 72.6, "left"]],
     saludos: ["¡Buen día! La huerta ya está despierta.", "Ven, mira cómo van las zanahorias.", "Si cuidas la tierra, ella te devuelve el favor."], trabajo: ["Este surco necesita agua antes del mediodía.", "Las zanahorias estarán listas en unos días.", "El maíz crece fuerte cuando el suelo está bien cuidado."] },
@@ -88,6 +88,10 @@ export type Vecino = {
   hidden: boolean;
   stuck: number;
   saludo: number;
+  /** Frase breve sobre el personaje, sin abrir el panel de diálogo. */
+  bubble: { text: string; until: number } | null;
+  playerNearby: boolean;
+  proximoComentario: number;
   route: PathPoint[];
   routeGoal: PathPoint | null;
   routeRetryAt: number;
@@ -103,12 +107,14 @@ const t = (v: number) => v * TILE;
 export class Vecinos {
   readonly list: Vecino[] = [];
   private imgs = new Map<string, HTMLImageElement | "cargando">();
+  /** Evita que todos los habitantes hablen encima unos de otros al pasar por la aldea. */
+  private nextAmbientAllowed = 0;
 
   constructor(private manifest: VecinosManifest, private world: World) {
     for (const of of OFICIOS) {
       if (!manifest.vecinos?.[of.rol]) continue;
       const [px, py, dir] = of.puestos[0];
-      this.list.push({ of, x: t(px), y: t(py), dir, moving: false, target: null, puesto: 0, until: Math.random() * 3000, frame: 0, frameT: Math.random() * 300, hidden: false, stuck: 0, saludo: 0, route: [], routeGoal: null, routeRetryAt: 0, pathFailures: 0, retryTargetUntil: 0, chatAt: 0 });
+      this.list.push({ of, x: t(px), y: t(py), dir, moving: false, target: null, puesto: 0, until: Math.random() * 3000, frame: 0, frameT: Math.random() * 300, hidden: false, stuck: 0, saludo: 0, bubble: null, playerNearby: false, proximoComentario: 9000 + Math.random() * 9000, route: [], routeGoal: null, routeRetryAt: 0, pathFailures: 0, retryTargetUntil: 0, chatAt: 0 });
     }
   }
 
@@ -157,10 +163,27 @@ export class Vecinos {
           this.chooseNextPost(v, now);
         }
 
-        // Cuando el jugador pasa cerca, el habitante lo mira. La charla se abre con E.
-        if (Math.hypot(p.x - v.x, p.y - v.y) < 64 && now > v.saludo) {
-          v.saludo = now + 30_000;
+        // Al entrar en su radio, el habitante suelta un saludo espontáneo.
+        // No se abre ningún menú ni hace falta pulsar E.
+        const playerDistance = Math.hypot(p.x - v.x, p.y - v.y);
+        if (v.bubble && now >= v.bubble.until) v.bubble = null;
+        const playerNearby = playerDistance < 136;
+        if (playerNearby) {
           if (!v.moving) v.dir = face(v, p);
+          if (!v.playerNearby && now >= v.saludo && now >= this.nextAmbientAllowed && v.of.saludos.length) {
+            v.saludo = now + 24_000 + Math.random() * 12_000;
+            v.bubble = { text: pick(v.of.saludos), until: now + 3600 };
+            this.nextAmbientAllowed = now + 1900 + Math.random() * 1100;
+          }
+        }
+        v.playerNearby = playerNearby;
+
+        // Entre saludos, comenta su oficio cuando el jugador está cerca y tiene un momento libre.
+        if (playerDistance < 220 && !v.bubble && !v.moving && now >= v.proximoComentario &&
+            now >= this.nextAmbientAllowed && v.of.trabajo.length) {
+          v.bubble = { text: pick(v.of.trabajo), until: now + 3200 };
+          v.proximoComentario = now + 16_000 + Math.random() * 14_000;
+          this.nextAmbientAllowed = now + 1900 + Math.random() * 1100;
         }
       }
 
@@ -285,7 +308,7 @@ export class Vecinos {
   }
 
   private socialize(now: number) {
-    // Los habitantes que se encuentran se miran; no usan globos de texto.
+    // Los habitantes que se encuentran se miran sin abrir una conversación formal.
     for (let i = 0; i < this.list.length; i++) {
       const a = this.list[i];
       if (a.hidden || a.moving || a.target || now < a.chatAt) continue;

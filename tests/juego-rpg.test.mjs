@@ -132,7 +132,7 @@ test("la memoria guardada se limpia y sobrevive a una recarga", () => {
 
 test("los diálogos de memoria apuntan a NPC reales, ids únicos y eventos que el juego emite", () => {
   const src = readFileSync(new URL("../lib/game/world/npcs.ts", import.meta.url), "utf8");
-  const npcIds = new Set([...src.matchAll(/^ {2}"?([a-z-]+)"?: \{\n(?: {4}luchador: true,\n)? {4}nombre:/gm)].map((x) => x[1]));
+  const npcIds = new Set([...src.matchAll(/^ {2}"?([a-z-]+)"?: \{\r?\n(?: {4}luchador: true,\r?\n)? {4}nombre:/gm)].map((x) => x[1]));
   const app = readFileSync(new URL("../components/game/JuegoApp.tsx", import.meta.url), "utf8");
   const ids = new Set();
   for (const l of LINEAS) {
@@ -198,7 +198,9 @@ test("NPC y enemigos reinician el ciclo al cambiar entre reposo, caminar y corre
   const src = readFileSync(new URL("../lib/game/world/engine.ts", import.meta.url), "utf8");
   assert.match(src, /locomotionMode\?: "idle" \| "walk" \| "run"/);
   assert.match(src, /if \(a\.locomotionMode !== locomotionMode\) \{[\s\S]*?a\.step = 0;[\s\S]*?a\.stepTime = 0;/);
-  assert.match(src, /locomotionMode === "run" \? 70 : locomotionMode === "walk" \? 100 : 420/);
+  assert.match(src, /locomotionMode === "run"\s*\?\s*Math\.min\(105,\s*Math\.max\(55,\s*\(70 \* RUN_SPEED\) \/ Math\.max\(1, speed\)\)\)/);
+  assert.match(src, /locomotionMode === "walk"\s*\?\s*Math\.min\(150,\s*Math\.max\(75,\s*\(100 \* PLAYER_SPEED\) \/ Math\.max\(1, speed\)\)\)/);
+  assert.match(src, /:\s*420;/);
   assert.match(src, /a\.running = actuallyMoved && \(runIntent \|\| speed >= runThreshold\)/);
 });
 

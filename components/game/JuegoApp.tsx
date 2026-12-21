@@ -583,7 +583,7 @@ export default function JuegoApp() {
           const def = NPCS[n.id as NpcId];
           if (!def) continue;
           const home = n.home ? map.pois.find((p) => p.id === n.home) : null;
-          world.addNpc(n.id, n.x, n.y, { nombre: def.nombre, color: def.color, wander: n.wander, night: n.night, door: home ? { x: home.x, y: home.y - 4 } : undefined, ambient: def.ambiente, fighter: peleaNpc(n.id), oficio: OFICIOS[n.id as NpcId] ?? null });
+          world.addNpc(n.id, n.x, n.y, { nombre: def.nombre, color: def.color, wander: n.wander, night: n.night, door: home ? { x: home.x, y: home.y - 4 } : undefined, ambient: def.ambiente, fighter: peleaNpc(n.id), oficio: OFICIOS[n.id as NpcId] ?? null, boat: n.boat });
           if (peleaNpc(n.id)) { const actor = world.actors.get(n.id); if (actor) actor.attackAnim = attackOf(n.id); }
           void spritesFor(n.id).then((s) => world.setSprites(n.id, s));
         }

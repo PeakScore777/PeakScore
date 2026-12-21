@@ -63,7 +63,11 @@ export type Poi = {
 
 export type EnemySpecies = "olvidadizo" | "calavera" | "lobo" | "lobo-alfa" | "orco" | "minotauro" | "licantropo" | "vampiro" | "zombi" | "esqueleto" | "diablillo" | "segador" | "lich" | "dracoide" | "demonio" | "troll" | "gargola" | "hechicero";
 export type SpawnZone = { id: string; species: EnemySpecies[]; levels: [number, number]; x: number; y: number; r: number; count: number; elite?: boolean };
-export type NpcSpawn = { id: string; x: number; y: number; wander: number; home?: string; night?: "casa" | "fogata" | "quieto" };
+export type NpcSpawn = {
+  id: string; x: number; y: number; wander: number; home?: string;
+  night?: "casa" | "fogata" | "quieto";
+  boat?: { id: string; dx: number; dy: number; dir: 0 | 1 | 2 | 3 };
+};
 export type Zone = { id: string; nombre: string; x: number; y: number; r: number; nivel: string };
 
 export type WorldMap = {
@@ -539,20 +543,27 @@ export function buildWorld(seed = 7719): WorldMap {
     const x = LAKE.x + Math.cos(ang) * (LAKE.rx - 2.2), y = LAKE.y + Math.sin(ang) * (LAKE.ry - 1.6);
     if (at(Math.round(x), Math.round(y)) === T.WATER && hash2(i, 3, seed) < 0.75) add("deco", x, y, 0, i % 3 ? "sv:lily_pad" : "sv:lily_pad_flower");
   }
-  // Barcos: siempre en agua abierta, nunca encima de un muelle.
+  // Flota del Puerto: se ubica en agua abierta, lejos de muelles y orillas.
   const water = (x: number, y: number) => x > 0 && y > 0 && x < w && y < h && (at(x, y) === T.WATER || at(x, y) === T.DEEP);
   const usedBoat: [number, number][] = [];
-  for (const [bx, by, v] of [[HARBOR.x - 5.5, HARBOR.y - 4.5, 0], [HARBOR.x + 4.5, HARBOR.y - 4, 1], [HARBOR.x + 11, HARBOR.y - 5.6, 0]] as const) {
-    let best: [number, number] | null = null;
-    let bd = Infinity;
-    for (let y = Math.floor(by) - 6; y <= by + 6; y++) for (let x = Math.floor(bx) - 6; x <= bx + 6; x++) {
-      if (!(water(x - 2, y) && water(x - 1, y) && water(x, y) && water(x + 1, y) && water(x + 2, y) && water(x, y - 1) && water(x - 1, y - 1) && water(x + 1, y - 1))) continue;
-      if (usedBoat.some(([ux, uy]) => Math.abs(ux - x) < 5 && Math.abs(uy - y) < 3)) continue;
+  const placeBoat = (id: string, style: string, bx: number, by: number, heading: number, radius: number, search: number) => {
+    let best: [number, number] | null = null, bd = Infinity;
+    for (let y = Math.floor(by) - search; y <= by + search; y++) for (let x = Math.floor(bx) - search; x <= bx + search; x++) {
+      let clear = true;
+      for (let dy = -radius; dy <= radius && clear; dy++) for (let dx = -radius; dx <= radius; dx++) if (!water(x + dx, y + dy)) { clear = false; break; }
+      if (!clear || usedBoat.some(([ux, uy]) => Math.abs(ux - x) < 5 && Math.abs(uy - y) < 3)) continue;
       const d = Math.hypot(x - bx, y - by);
       if (d < bd) { bd = d; best = [x, y]; }
     }
-    if (best) { usedBoat.push(best); add("barco", best[0] + 0.5, best[1] + 0.8, v); }
-  }
+    if (!best) return null;
+    usedBoat.push(best);
+    return add("barco", best[0] + 0.5, best[1] + 0.8, heading, style, id);
+  };
+  const steamBoat = placeBoat("barco-vapor-puerto", "steamboat", HARBOR.x - 5.5, HARBOR.y - 4.5, 12, 1, 6);
+  placeBoat("barco-lancha-puerto", "speedboat", HARBOR.x + 4.5, HARBOR.y - 4, 12, 0, 6);
+  placeBoat("barco-bote-puerto", "rowboat", HARBOR.x + 11, HARBOR.y - 5.6, 12, 0, 6);
+  const lakeSailboat = placeBoat("barco-velero-laguna", "sailboat", LAKE.x + 5, LAKE.y + 1, 7, 2, 5);
+  placeBoat("barco-kayak-laguna", "kayak", LAKE.x - 7, LAKE.y + 2, 34, 0, 4);
   for (const dx of [-4, 0, 4]) add("farol", HARBOR.x + dx, HARBOR.y - 1.2);
   add("fogata", HARBOR.x, HARBOR.y + 2, 5, "fogata-puerto", "fogata-puerto");
   pois.push({ id: "fogata-puerto", kind: "fogata", x: HARBOR.x * TILE, y: (HARBOR.y + 2) * TILE + 12, r: 44, label: "Fogata del puerto", ref: "puerto" });
@@ -712,6 +723,14 @@ export function buildWorld(seed = 7719): WorldMap {
     { id: "templo-oeste", species: ["lobo", "calavera"], levels: [4, 6], x: t2p(72), y: t2p(16), r: 5 * TILE, count: 4 },
   ];
 
+  const boatCrew: NpcSpawn[] = [];
+  const addBoatCrew = (id: string, vessel: WorldObject | null, dx: number, dy: number, dir: 0 | 1 | 2 | 3) => {
+    if (vessel) boatCrew.push({ id, x: vessel.x + dx, y: vessel.y + dy, wander: 0, night: "quieto", boat: { id: vessel.id, dx, dy, dir } });
+  };
+  addBoatCrew("ramiro", steamBoat, 0, -34, 0);
+  addBoatCrew("marinero", steamBoat, -18, -78, 2);
+  addBoatCrew("pescador", lakeSailboat, 0, -46, 0);
+
   const npcs: NpcSpawn[] = [
     { id: "sabio", x: t2p(VILLAGE.x - 1.5), y: t2p(VILLAGE.y - 1.5), wander: 40, home: "casa-sabio", night: "fogata" },
     { id: "cacique", x: t2p(51), y: t2p(54.2), wander: 60, home: "casa-cacique", night: "casa" },
@@ -723,7 +742,6 @@ export function buildWorld(seed = 7719): WorldMap {
     { id: "guardiana", x: t2p(75), y: t2p(45.4), wander: 24, night: "quieto" },
     { id: "bruja", x: t2p(24), y: t2p(36), wander: 40, night: "quieto" },
     { id: "luz", x: t2p(TOWER.x), y: t2p(TOWER.y + 3.4), wander: 50, night: "quieto" },
-    { id: "ramiro", x: t2p(HARBOR.x - 2), y: t2p(HARBOR.y + 0.5), wander: 60, home: "casa-capitan", night: "casa" },
     { id: "posadera", x: t2p(HARBOR.x + 5), y: t2p(HARBOR.y + 7), wander: 40, home: "posada", night: "casa" },
     { id: "tadeo", x: t2p(PARAMO.x + 3), y: t2p(PARAMO.y + 5), wander: 40, night: "quieto" },
     { id: "kale", x: t2p(26), y: t2p(88.5), wander: 30, night: "quieto" },
@@ -732,6 +750,7 @@ export function buildWorld(seed = 7719): WorldMap {
     { id: "sargento", x: t2p(48), y: t2p(41), wander: 110, night: "quieto" },
     { id: "nayra", x: t2p(34), y: t2p(70), wander: 110, night: "fogata" },
     { id: "brakko", x: t2p(76), y: t2p(64), wander: 110, night: "quieto" },
+    ...boatCrew,
   ];
 
   // Ningún NPC principal aparece dentro de una casa, un puesto o un adorno: se corre al punto libre más cercano.
@@ -740,7 +759,7 @@ export function buildWorld(seed = 7719): WorldMap {
     return !c(x - 6, y - 3) && !c(x + 6, y - 3) && !c(x - 6, y + 2) && !c(x + 6, y + 2);
   };
   for (const n of npcs) {
-    if (libreEn(n.x, n.y)) continue;
+    if (n.boat || libreEn(n.x, n.y)) continue;
     search: for (let d = 8; d <= 96; d += 8) for (let k = 0; k < 16; k++) {
       const a = (k / 16) * Math.PI * 2;
       const x = n.x + Math.cos(a) * d, y = n.y + Math.sin(a) * d;

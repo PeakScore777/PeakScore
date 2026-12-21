@@ -49,6 +49,7 @@ export type Actor = {
   bubbleCooldown?: number;
   marker?: "!" | "?" | null;
   ambient?: string[];
+  boat?: { id: string; dx: number; dy: number; dir: Dir };
   // Criaturas.
   species?: EnemySpecies;
   level?: number;
@@ -373,7 +374,7 @@ export class World {
     this.snapCamera();
   }
 
-  addNpc(id: string, x: number, y: number, opts: { nombre: string; color: string; wander: number; night?: Actor["night"]; door?: { x: number; y: number }; ambient: string[]; fighter?: boolean; oficio?: { anim: GameAnim; frases: string[] } | null }) {
+  addNpc(id: string, x: number, y: number, opts: { nombre: string; color: string; wander: number; night?: Actor["night"]; door?: { x: number; y: number }; ambient: string[]; fighter?: boolean; oficio?: { anim: GameAnim; frases: string[] } | null; boat?: Actor["boat"] }) {
     const a = this.makeActor(id, "npc", x, y);
     a.fighter = Boolean(opts.fighter);
     // Nadie se queda clavado: como mínimo recorre su rincón.
@@ -387,7 +388,7 @@ export class World {
         if (d < best) { best = d; fogata = { x: poi.x + (Math.random() < 0.5 ? -26 : 26), y: poi.y + 10 }; }
       }
     }
-    Object.assign(a, { nombre: opts.nombre, color: opts.color, home: { x, y }, wander, night: opts.night ?? "quieto", door: opts.door, ambient: opts.ambient, idleUntil: 0, bubbleCooldown: 3000 + Math.random() * 8000, marker: null, oficio: opts.oficio ?? null, nextOficio: 2000 + Math.random() * 6000, fogata });
+    Object.assign(a, { nombre: opts.nombre, color: opts.color, home: { x, y }, wander, night: opts.night ?? "quieto", door: opts.door, ambient: opts.ambient, boat: opts.boat, idleUntil: 0, bubbleCooldown: 3000 + Math.random() * 8000, marker: null, oficio: opts.oficio ?? null, nextOficio: 2000 + Math.random() * 6000, fogata });
     this.actors.set(id, a);
     return a;
   }
@@ -1017,7 +1018,29 @@ export class World {
 
   private updateNpc(a: Actor, dt: number, night: boolean) {
     const p = this.player;
-    const dist = Math.hypot(a.x - p.x, a.y - p.y);
+    let dist = Math.hypot(a.x - p.x, a.y - p.y);
+    if (a.boat) {
+      const vessel = this.map.objects.find((o) => o.id === a.boat!.id && o.kind === "barco");
+      if (!vessel) a.boat = undefined;
+      else {
+        const bob = this.reduced ? 0 : Math.sin(this.time / 820 + vessel.x * 0.017) * 1.2;
+        a.x = vessel.x + a.boat.dx;
+        a.y = vessel.y + a.boat.dy + bob;
+        a.moving = false; a.running = false; a.target = null;
+        a.dir = dist < 110 ? dirTo(a, p) : a.boat.dir;
+        dist = Math.hypot(a.x - p.x, a.y - p.y);
+        a.bubbleCooldown = (a.bubbleCooldown ?? 0) - dt;
+        if (dist < 145 && a.bubbleCooldown <= 0 && a.ambient?.length && !a.marker) {
+          const i = Math.floor(Math.random() * a.ambient.length);
+          const phrase = a.ambient[i];
+          a.bubble = { text: phrase, until: this.time + 3800 };
+          this.onAmbientLine?.(a.id, phrase, i);
+          a.bubbleCooldown = 14_000 + Math.random() * 10_000;
+        }
+        if (a.bubble && this.time > a.bubble.until) a.bubble = null;
+        return;
+      }
+    }
     // Los combatientes siguen protegiendo incluso de noche; los demás buscan refugio.
     if (a.fighter) {
       if (this.updateDuel(a, dt)) return;
@@ -1414,7 +1437,7 @@ export class World {
     for (const a of this.actors.values()) {
       if (a.kind !== "npc" || a.hidden) continue;
       const d = Math.hypot(a.x - p.x, a.y - p.y);
-      if (d < 44 && d < bestD) {
+      if (d < (a.boat ? 78 : 44) && d < bestD) {
         best = { type: "npc", actor: a, label: `Hablar con ${a.nombre}` };
         bestD = d;
       }
@@ -1650,21 +1673,34 @@ export class World {
     for (const o of this.map.objects) {
       if (o.x < left - 140 || o.x > left + this.vw + 140 || o.y < top - 20 || o.y > top + this.vh + 220) continue;
       const variety = Math.floor(hash2(o.x, o.y, 5) * 3);
-      const sprite = this.art.get(o.kind, o.v, o.kind === "arbol" ? variety : frame, o.kind === "deco" ? o.ref : o.kind === "cofre" && this.opened.has(o.ref ?? o.id) ? "abierto" : undefined);
+      const sprite = this.art.get(o.kind, o.v, o.kind === "arbol" ? variety : frame, (o.kind === "deco" || o.kind === "barco") ? o.ref : o.kind === "cofre" && this.opened.has(o.ref ?? o.id) ? "abierto" : undefined);
       if (!sprite) continue;
       const tall = o.kind === "arbol" || o.kind === "palma" || o.kind === "casa" || o.kind === "templo" || o.kind === "edificio" || (o.kind === "deco" && sprite.canvas.height > 70);
       // Si el jugador queda detrás, la copa o el techo se vuelven transparentes.
       const behind = tall && p.y < o.y - 4 && p.y > o.y - sprite.canvas.height + 20 && Math.abs(p.x - o.x) < sprite.canvas.width / 2 - 6;
       const sway = o.kind === "arbol" || o.kind === "palma" || o.kind === "junco" || o.kind === "cultivo";
+      const isBoat = o.kind === "barco";
+      const bob = isBoat && !this.reduced ? Math.sin(this.time / 820 + o.x * 0.017) * 1.2 : 0;
       items.push({
-        y: o.y,
+        y: isBoat ? o.y - sprite.canvas.height * 0.82 : o.y,
         draw: () => {
-          if (o.kind !== "junco" && o.kind !== "hongos" && o.kind !== "cultivo" && (o.kind !== "deco" || decoPie(o.ref ?? ""))) {
+          if (isBoat) {
+            v.save(); v.strokeStyle = "rgba(210,238,244,0.26)"; v.lineWidth = 1;
+            const pulse = 1 + Math.sin(this.time / 760 + o.x * 0.03) * 0.08;
+            v.beginPath(); v.ellipse(o.x, o.y - 5, sprite.canvas.width * 0.31 * pulse, Math.max(3, sprite.canvas.height * 0.075), 0, 0, Math.PI * 2); v.stroke(); v.restore();
+          } else if (o.kind !== "junco" && o.kind !== "hongos" && o.kind !== "cultivo" && (o.kind !== "deco" || decoPie(o.ref ?? ""))) {
             const sh = this.art.shadow(Math.min(sprite.canvas.width * 0.8, 120));
             v.drawImage(sh, Math.round(o.x - sh.width / 2), Math.round(o.y - sh.height / 2 - 1));
           }
           const wob = sway && !this.reduced ? Math.round(Math.sin(this.time / 900 + o.x * 0.05) * (this.rain > 0.4 ? 1.5 : 0.6)) : 0;
-          drawSprite(v, sprite, o.x + wob, o.y, behind ? 0.45 : 1);
+          drawSprite(v, sprite, o.x + wob, o.y + bob, behind ? 0.45 : 1);
+          if (isBoat && o.ref === "steamboat" && !this.reduced) {
+            const phase = (this.time / 1050 + o.x * 0.01) % 1;
+            v.save(); v.globalAlpha = 0.16 * (1 - phase); v.fillStyle = "#e7edf0"; v.beginPath();
+            v.arc(o.x + 10 + phase * 5, o.y - 101 - phase * 15, 3 + phase * 3, 0, Math.PI * 2);
+            v.arc(o.x + 15 + phase * 4, o.y - 112 - phase * 17, 2 + phase * 2, 0, Math.PI * 2);
+            v.fill(); v.restore();
+          }
         },
       });
     }
@@ -1877,8 +1913,8 @@ export class World {
       for (const o of this.map.objects) {
         if (!inView(o.x, o.y, 140)) continue;
         const variety = Math.floor(hash2(o.x, o.y, 5) * 3);
-        const sprite = this.art.get(o.kind, o.v, o.kind === "arbol" ? variety : frame, o.kind === "deco" ? o.ref : o.kind === "cofre" && this.opened.has(o.ref ?? o.id) ? "abierto" : undefined);
-        if (sprite) items.push({ y: o.y, draw: () => drawSprite(g, sprite, o.x, o.y) });
+        const sprite = this.art.get(o.kind, o.v, o.kind === "arbol" ? variety : frame, (o.kind === "deco" || o.kind === "barco") ? o.ref : o.kind === "cofre" && this.opened.has(o.ref ?? o.id) ? "abierto" : undefined);
+        if (sprite) items.push({ y: o.kind === "barco" ? o.y - sprite.canvas.height * 0.82 : o.y, draw: () => drawSprite(g, sprite, o.x, o.y) });
       }
     } else if (scale >= 0.16) {
       // Copas de árboles como manchas, para que el bosque se lea.

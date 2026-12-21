@@ -12,7 +12,7 @@ import { NPC_SABER11_MAESTRIA } from "./npc-saber11-maestria";
 import { NPC_SABER11_LECTURA } from "./npc-saber11-lectura";
 import { NPC_SABER11_TEORIA } from "./npc-saber11-teoria";
 
-export type NpcId = "sabio" | "cacique" | "rosa" | "yuma" | "chia" | "iraca" | "tomas" | "efrain" | "guardiana" | "luz" | "bruja" | "ramiro" | "posadera" | "tadeo" | "kale" | "gaspar" | "sepulturero" | "sargento" | "nayra" | "brakko" | "caronte" | "mefisto" | "alma" | "valkiria" | "aldric" | "kira" | "thorgar" | "vulkan";
+export type NpcId = "sabio" | "cacique" | "rosa" | "yuma" | "chia" | "iraca" | "tomas" | "efrain" | "guardiana" | "luz" | "bruja" | "ramiro" | "posadera" | "tadeo" | "kale" | "gaspar" | "sepulturero" | "sargento" | "nayra" | "brakko" | "caronte" | "mefisto" | "alma" | "valkiria" | "aldric" | "kira" | "thorgar" | "vulkan" | "marinero" | "pescador";
 
 export type Topic = { id: string; pregunta: string; lineas: string[]; /** Audio por línea, en el mismo orden que lineas. */ voz?: (string | null)[] };
 
@@ -40,7 +40,7 @@ export type NpcDef = {
   luchador?: boolean;
 };
 
-const BASE: Record<Exclude<NpcId, "bruja" | "ramiro" | "posadera" | "tadeo" | "kale" | "gaspar" | "sepulturero" | "sargento" | "nayra" | "brakko" | "caronte" | "mefisto" | "alma" | "valkiria" | "aldric" | "kira" | "thorgar" | "vulkan">, NpcDef> = {
+const BASE: Record<Exclude<NpcId, "bruja" | "ramiro" | "posadera" | "tadeo" | "kale" | "gaspar" | "sepulturero" | "sargento" | "nayra" | "brakko" | "caronte" | "mefisto" | "alma" | "valkiria" | "aldric" | "kira" | "thorgar" | "vulkan" | "marinero" | "pescador">, NpcDef> = {
   sabio: {
     nombre: "El Sabio",
     titulo: "Guardián de la Ciudad del Saber",
@@ -344,7 +344,7 @@ const BRUJA: NpcDef = {
   ],
 };
 
-const NUEVOS: Record<"ramiro" | "posadera" | "tadeo" | "kale" | "gaspar" | "sepulturero", NpcDef> = {
+const NUEVOS: Record<"ramiro" | "posadera" | "tadeo" | "kale" | "gaspar" | "sepulturero" | "marinero" | "pescador", NpcDef> = {
   ramiro: {
     nombre: "Capitán Ramiro",
     titulo: "Lanchero del Río Funza",
@@ -453,6 +453,38 @@ const NUEVOS: Record<"ramiro" | "posadera" | "tadeo" | "kale" | "gaspar" | "sepu
         "Primero el **título** y la primera línea de cada párrafo: así sabes de qué va. Luego lees completo.",
         "Pregúntate: ¿qué **opina** el autor y con qué **argumentos**? Las preguntas del Icfes casi siempre buscan eso.",
         "Y no confundas lo que dice el texto con lo que tú sabes del tema. Responde con el texto.",
+      ] },
+    ],
+  },
+  marinero: {
+    nombre: "Mateo el Marinero", titulo: "Tripulante del vapor", color: "#78c9e8",
+    config: arma({ body: { id: "body" }, head: { id: "heads_human_male" }, clothes: { id: "torso_clothes_robe", colors: { color_1: "cloth.ulpc.forest" } }, legs: { id: "legs_pants", colors: { color_1: "cloth.ulpc.brown" } }, hat: { id: "hat_headband_kerchief", colors: { color_1: "cloth.ulpc.blue" } } }, "body.ulpc.bronze"),
+    ambiente: ["¡Sujeta bien la cuerda!", "El vapor mantiene la caldera trabajando.", "Con esta corriente llegamos antes del anochecer."],
+    saludo: ["Soy Mateo, marinero del vapor. ¿Vienes a conocer cómo se mueve una embarcación?"],
+    temas: [
+      { id: "corriente", pregunta: "¿La corriente cambia la velocidad del barco?", lineas: [
+        "La velocidad respecto a la orilla depende de la velocidad del barco respecto al agua y de la corriente. Si ambas van en el mismo sentido, se suman; si van en sentidos opuestos, se restan.",
+        "En una pregunta de Saber 11 identifica el sistema de referencia: no es lo mismo medir desde la cubierta que desde la orilla.",
+      ] },
+      { id: "fuerzas", pregunta: "¿Qué fuerzas actúan sobre una embarcación?", lineas: [
+        "El peso actúa hacia abajo y el empuje del agua hacia arriba. También hay resistencia del agua y una fuerza de propulsión que permite avanzar.",
+        "Cuando las fuerzas verticales se equilibran, el barco puede flotar sin acelerar hacia arriba ni hacia abajo.",
+      ] },
+    ],
+  },
+  pescador: {
+    nombre: "Lina la Pescadora", titulo: "Guardiana de la Laguna", color: "#77c99a",
+    config: arma({ body: { id: "body" }, head: { id: "heads_human_female" }, hair: { id: "hair_bangs_bun", colors: { color_1: "hair.ulpc.brown" } }, clothes: { id: "torso_clothes_blouse", colors: { color_1: "cloth.ulpc.white" } }, apron: { id: "torso_aprons_apron", colors: { color_1: "cloth.ulpc.forest" } }, legs: { id: "legs_skirts_plain", colors: { color_1: "cloth.ulpc.brown" } } }, "body.ulpc.bronze", "female"),
+    ambiente: ["Hoy el agua está tranquila; los peces se acercan a la orilla.", "No saques más peces de los que la laguna puede recuperar.", "Las aves también dependen de lo que vive bajo el agua."],
+    saludo: ["Soy Lina. Cuido esta laguna y conozco las especies que viven en ella."],
+    temas: [
+      { id: "red-trofica", pregunta: "¿Qué ocurre si desaparece una especie de la laguna?", lineas: [
+        "Una red trófica conecta productores, consumidores y descomponedores. Si una población cae, puede afectar a las especies que se alimentan de ella y a sus depredadores.",
+        "No basta con observar una especie aislada: analiza las relaciones y predice cómo cambia el ecosistema.",
+      ] },
+      { id: "sostenibilidad", pregunta: "¿Cómo se pesca sin agotar el ecosistema?", lineas: [
+        "La pesca sostenible respeta temporadas, tallas mínimas y límites de captura. Así permite que las poblaciones se reproduzcan.",
+        "Si se extraen individuos más rápido de lo que la población se recupera, disminuye la biodiversidad y se altera el equilibrio del ecosistema.",
       ] },
     ],
   },
@@ -729,7 +761,7 @@ export const OFICIOS: Partial<Record<NpcId, Oficio>> = {
 };
 
 /** Quienes no pelean: niños, ancianos y almas. Todos los demás defienden su zona. */
-const PACIFICOS = new Set<string>(["nino", "sabio", "alma", "mefisto", "caronte", "posadera", "luz", "sepulturero", "vulkan"]);
+const PACIFICOS = new Set<string>(["nino", "sabio", "alma", "mefisto", "caronte", "posadera", "luz", "sepulturero", "vulkan", "marinero", "pescador"]);
 export function peleaNpc(id: string) {
   return !PACIFICOS.has(id);
 }

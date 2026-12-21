@@ -286,6 +286,7 @@ export function bakeMinimap(map: WorldMap) {
   for (const o of map.objects) {
     if (o.kind === "arbol" || o.kind === "palma") px(c.g, o.x / TILE, o.y / TILE - 1, o.v === 3 ? "#2d2a3e" : "#1c3d1f");
     if (o.kind === "casa" || o.kind === "templo" || o.kind === "cueva") px(c.g, o.x / TILE - 1, o.y / TILE - 2, "#e8c55a", 3, 2);
+    if (o.kind === "barco") px(c.g, o.x / TILE, o.y / TILE, "#e4d3a2");
   }
   return c.canvas;
 }
@@ -335,6 +336,43 @@ function decoImage(name: string) {
 export function decoReady(name: string): { img: HTMLImageElement; meta: DecoMeta } | null {
   const img = decoImage(name);
   return img ? { img, meta: decoCatalog[name] } : null;
+}
+
+// Hojas top-down: 49 orientaciones (7 × 7), cargadas bajo demanda y cacheadas.
+type BoatAsset = { image: string; cell: 64 | 128 };
+const BOAT_ASSETS: Record<string, BoatAsset> = {
+  rowboat: { image: "/game/el-dorado/boats/rowboat.png", cell: 64 },
+  kayak: { image: "/game/el-dorado/boats/kayak-green.png", cell: 64 },
+  sailboat: { image: "/game/el-dorado/boats/sailboat-brown.png", cell: 128 },
+  speedboat: { image: "/game/el-dorado/boats/speedboat-red.png", cell: 64 },
+  steamboat: { image: "/game/el-dorado/boats/steamboat-brown.png", cell: 128 },
+};
+const boatImages = new Map<string, HTMLImageElement | "cargando" | "error">();
+const boatFrames = new Map<string, Sprite>();
+function boatAsset(name: string, heading: number): Sprite | null {
+  const meta = BOAT_ASSETS[name];
+  if (!meta) return null;
+  let img = boatImages.get(name);
+  if (!img) {
+    boatImages.set(name, "cargando");
+    const next = new Image();
+    next.onload = () => boatImages.set(name, next);
+    next.onerror = () => boatImages.set(name, "error");
+    next.src = meta.image;
+    return null;
+  }
+  if (img === "cargando" || img === "error") return null;
+  const rotation = ((Math.round(heading) % 49) + 49) % 49;
+  const key = `${name}:${rotation}`;
+  const cached = boatFrames.get(key);
+  if (cached) return cached;
+  const cell = meta.cell, col = rotation % 7, row = Math.floor(rotation / 7);
+  const canvas = makeCanvas(cell, cell);
+  canvas.g.imageSmoothingEnabled = false;
+  canvas.g.drawImage(img, col * cell, row * cell, cell, cell, 0, 0, cell, cell);
+  const sprite = { canvas: canvas.canvas, ax: Math.round(cell / 2), ay: cell - 4 };
+  boatFrames.set(key, sprite);
+  return sprite;
 }
 
 /** Las casas de los NPC principales también usan el arte nuevo (la choza de Iraca sigue siendo de paja). */
@@ -1104,7 +1142,7 @@ export function buildArt(): ArtSet {
         case "cactus": return memo(k(v % 3), () => cactus(v % 3, 900 + v));
         case "frailejon": return memo(k(v % 3), () => frailejon(v % 3, 950 + v));
         case "tumba": return memo(k(v % 3), () => tomb(v % 3));
-        case "barco": return memo(k(v % 2), () => boat(v % 2));
+        case "barco": return (state ? boatAsset(state, v) : null) ?? memo(k(v % 2), () => boat(v % 2));
         case "torre": return memo(k(0), tower);
         case "empalizada": return memo(k(v % 2), () => palisade(v % 2));
         case "cristal": return memo(k(v % 3), () => crystal(v % 3));

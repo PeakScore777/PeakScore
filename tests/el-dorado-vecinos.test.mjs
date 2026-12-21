@@ -103,6 +103,7 @@ test("los 12 habitantes hablan espontáneamente al acercarte, sin abrir un menú
 
   const w = mundo(9);
   const v = new Vecinos(manifest, w);
+  assert.equal(v.list.length, 12);
   const habitante = v.list[0];
   w.player.x = habitante.x + 20;
   w.player.y = habitante.y;
@@ -115,6 +116,26 @@ test("los 12 habitantes hablan espontáneamente al acercarte, sin abrir un menú
   const firstLine = habitante.bubble.text;
   v.update(16, 1100, view);
   assert.equal(habitante.bubble.text, firstLine, "no repite la frase cada frame");
+});
+
+
+test("un habitante que espera el turno de saludo no pierde el saludo mientras el jugador sigue cerca", () => {
+  const w = mundo(9);
+  const v = new Vecinos(manifest, w);
+  for (const other of v.list.slice(2)) other.hidden = true;
+  const first = v.list[0];
+  const second = v.list[1];
+  first.x = 500; first.y = 500;
+  second.x = 520; second.y = 500;
+  w.player.x = 510; w.player.y = 500;
+  v.update(16, 1000, view);
+  assert.ok(first.bubble, "el primer habitante saluda");
+  assert.equal(second.bubble, null, "el segundo respeta la pausa global");
+  assert.equal(second.playerNearby, false, "no marca el saludo como consumido");
+
+  v.update(16, 7000, view);
+  assert.ok(second.bubble, "el segundo saluda cuando termina la pausa aunque el jugador siga cerca");
+  assert.ok(second.of.saludos.includes(second.bubble.text));
 });
 
 test("los habitantes también comentan su oficio cuando el jugador está cerca", () => {

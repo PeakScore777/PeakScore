@@ -171,15 +171,17 @@ export class Vecinos {
         if (playerNearby) {
           if (!v.moving) v.dir = face(v, p);
           if (!v.playerNearby && now >= v.saludo && now >= this.nextAmbientAllowed && v.of.saludos.length) {
+            v.playerNearby = true;
             v.saludo = now + 24_000 + Math.random() * 12_000;
             v.bubble = { text: pick(v.of.saludos), until: now + 3600 };
             this.nextAmbientAllowed = now + 1900 + Math.random() * 1100;
           }
+        } else {
+          v.playerNearby = false;
         }
-        v.playerNearby = playerNearby;
 
         // Entre saludos, comenta su oficio cuando el jugador está cerca y tiene un momento libre.
-        if (playerDistance < 220 && !v.bubble && !v.moving && now >= v.proximoComentario &&
+        if (playerDistance < 220 && (playerDistance >= 136 || v.playerNearby) && !v.bubble && !v.moving && now >= v.proximoComentario &&
             now >= this.nextAmbientAllowed && v.of.trabajo.length) {
           v.bubble = { text: pick(v.of.trabajo), until: now + 3200 };
           v.proximoComentario = now + 16_000 + Math.random() * 14_000;

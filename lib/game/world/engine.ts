@@ -1421,7 +1421,7 @@ export class World {
 
     // Acariciar sigue disponible aunque haya un NPC cerca, siempre que el
     // animal sea el objetivo más próximo.
-    const pet = this.fauna?.nearestPettable(p.x, p.y, 36) ?? null;
+    const pet = this.fauna?.nearestPettable(p.x, p.y, 44) ?? null;
     if (pet) {
       const d = Math.hypot(pet.x - p.x, pet.y - p.y);
       if (d < bestD) {

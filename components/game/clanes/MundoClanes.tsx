@@ -5,20 +5,16 @@ import styles from "@/components/game/clanes/clanes.module.css";
 import { ETAPAS, H as FH, W as FW, drawFortaleza, loadFortalezaAssets } from "@/components/game/clanes/fortaleza";
 
 /**
- * Mapa del mundo de los clanes, al estilo Clash of Clans: el mundo de El
- * Dorado visto desde arriba, con la fortaleza de cada clan dibujada en su
- * territorio (según su nivel), nubes sobre las regiones que aún no has
- * explorado y una ficha para declarar la guerra al tocar un clan.
- * Se arrastra con el dedo o el ratón y se acerca con la rueda o pellizcando.
+ * Aldea de clanes: terreno y edificios del mundo de El Dorado a resolución
+ * real, con las fortalezas integradas al escenario y una cámara libre que
+ * abre enfocada en la base propia, como una pantalla de aldea.
  */
 
 type Fortaleza = { id: string; nombre: string; etiqueta: string; color: string; nivel: number; etapa: number; honor_total: number; x: number; y: number; region: string };
 type Zona = { id: string; x: number; y: number; r: number; nombre: string };
 
 const REGION: Record<string, string> = { aldea: "Aldea Guatavita", pradera: "Pradera del Colibrí", laguna: "Laguna de Iraca", ruinas: "Ruinas del Sol", rio: "Río Funza", bosque: "Bosque de la Niebla", cueva: "Cueva de los Huesos", templo: "Templo del Jaguar", paramo: "Páramo de Sumapaz", desierto: "Desierto de la Tatacoa", cementerio: "Cementerio Olvidado", puerto: "Puerto del Río", campamento: "Campamento Orco", torre: "Torre del Astrónomo" };
-const TILE = 32;
-// Tamaño de cada fortaleza en el mapa (px del mundo) según su etapa: crecen como las aldeas de Clash.
-const SIZE = [150, 180, 215, 250, 290];
+
 
 export default function MundoClanes({ fortalezas, propio, regiones, exploradas, puedeAtacar, guerraViva, onExplorar, onAtacar, onFundar }: {
   fortalezas: Fortaleza[];
@@ -42,138 +38,138 @@ export default function MundoClanes({ fortalezas, propio, regiones, exploradas, 
   const [, force] = useState(0);
   const explored = useMemo(() => new Set(exploradas), [exploradas]);
 
-  // Mundo: el mismo mapa del juego (generado con su semilla).
+  // Terreno original del juego, a resolución real (no un minimapa de 1 px por tile).
   useEffect(() => {
     let alive = true;
     void Promise.all([import("@/lib/game/world/map"), import("@/lib/game/world/art")]).then(([m, a]) => {
       const map = m.buildWorld();
-      const mini = a.bakeMinimap(map);
-      if (alive) setWorld({ mini, w: map.w * TILE, h: map.h * TILE, zonas: map.zones.filter((z) => regiones.includes(z.id)).map((z) => ({ id: z.id, x: z.x, y: z.y, r: z.r, nombre: REGION[z.id] ?? z.id })) });
+      const ground = a.bakeGround(map).canvas;
+      const art = a.buildArt();
+      const objects = map.objects.flatMap((o) => {
+        const sprite = art.get(o.kind, o.v, 0);
+        return sprite ? [{ x: o.x, y: o.y, sprite }] : [];
+      }).sort((a, b) => a.y - b.y);
+      if (alive) setWorld({
+        ground,
+        objects,
+        w: map.w * m.TILE,
+        h: map.h * m.TILE,
+        zonas: map.zones.filter((z) => regiones.includes(z.id)).map((z) => ({
+          id: z.id, x: z.x, y: z.y, r: z.r, nombre: REGION[z.id] ?? z.id,
+        })),
+      });
+    }).catch(() => {
+      if (alive) setWorld(null);
     });
     return () => { alive = false; };
   }, [regiones]);
 
-  // Miniatura de cada fortaleza (arte real del juego, según etapa y nivel).
+  // Cada fortaleza se compone como una aldea completa, no como un pin recortado.
   useEffect(() => {
     let alive = true;
     void loadFortalezaAssets().then((a) => {
       const out = new Map<string, HTMLCanvasElement>();
       for (const f of fortalezas) {
+        const scale = 1.5;
         const c = document.createElement("canvas");
-        c.width = FW;
-        c.height = FH;
+        c.width = Math.round(FW * scale);
+        c.height = Math.round(FH * scale);
+        const g = c.getContext("2d")!;
+        g.imageSmoothingEnabled = false;
+        g.scale(scale, scale);
         const lv = Math.min(5, Math.ceil(f.nivel / 8));
         const niveles = Object.fromEntries(["murallas", "torres", "porton", "salon", "cuartel", "herreria", "biblioteca", "establos", "almacen", "jardines", "estandartes", "vigia"].map((k) => [k, lv]));
-        drawFortaleza(c.getContext("2d")!, a, { etapa: f.etapa, color: f.color, estandarte: "franjas", emblema: "sol", niveles }, 0);
+        drawFortaleza(g, a, { etapa: f.etapa, color: f.color, estandarte: "franjas", emblema: "sol", niveles }, 0);
         out.set(f.id, c);
       }
       if (alive) setThumbs(out);
+    }).catch(() => {
+      if (alive) setThumbs(new Map());
     });
     return () => { alive = false; };
   }, [fortalezas]);
 
-  // Encuadre inicial: tu fortaleza (o todo el mundo) al centro.
+  // Primera carga: encuadrar la base propia con un zoom de aldea.
   useEffect(() => {
     const el = wrap.current;
     if (!world || !el || cam.current.fitted) return;
-    const fit = Math.min(el.clientWidth / world.w, el.clientHeight / world.h);
     const mine = fortalezas.find((f) => f.id === propio);
-    cam.current = mine ? { x: mine.x, y: mine.y, z: Math.max(fit, 0.32), fitted: true } : { x: world.w / 2, y: world.h / 2, z: fit, fitted: true };
+    const fit = Math.min(el.clientWidth / (world.w * 0.55), el.clientHeight / (world.h * 0.55));
+    cam.current = mine
+      ? { x: mine.x, y: mine.y, z: Math.max(fit, 0.92), fitted: true }
+      : { x: world.w * 0.48, y: world.h * 0.52, z: Math.max(fit, 0.58), fitted: true };
     force((n) => n + 1);
   }, [world, fortalezas, propio]);
 
-  // Dibujo.
+  // Escenario de aldea con profundidad por posición Y.
   useEffect(() => {
     const c = canvas.current;
     const el = wrap.current;
     if (!c || !el || !world) return;
     let raf = 0;
     const draw = (t: number) => {
-      const dpr = window.devicePixelRatio || 1;
+      const dpr = Math.min(2, window.devicePixelRatio || 1);
       const W = el.clientWidth;
       const H = el.clientHeight;
-      if (c.width !== Math.round(W * dpr)) { c.width = Math.round(W * dpr); c.height = Math.round(H * dpr); }
+      if (c.width !== Math.round(W * dpr) || c.height !== Math.round(H * dpr)) {
+        c.width = Math.round(W * dpr);
+        c.height = Math.round(H * dpr);
+      }
       const g = c.getContext("2d")!;
       g.setTransform(dpr, 0, 0, dpr, 0, 0);
       g.imageSmoothingEnabled = false;
-      g.fillStyle = "#1b5a88";
-      g.fillRect(0, 0, W, H);
       const { x, y, z } = cam.current;
       const sx = (wx: number) => (wx - x) * z + W / 2;
       const sy = (wy: number) => (wy - y) * z + H / 2;
-      g.drawImage(world.mini, sx(0), sy(0), world.w * z, world.h * z);
-      // Nubes sobre regiones sin explorar.
-      for (const zn of world.zonas) {
-        if (explored.has(zn.id)) continue;
-        const cx = sx(zn.x), cy = sy(zn.y), r = zn.r * z * 1.05;
-        for (let i = 0; i < 7; i++) {
-          const a = (i / 7) * Math.PI * 2 + t / 9000;
-          g.fillStyle = i % 2 ? "#f4f6fbe6" : "#dde3eef0";
-          g.beginPath();
-          g.arc(cx + Math.cos(a) * r * 0.45, cy + Math.sin(a) * r * 0.35, r * 0.55, 0, Math.PI * 2);
-          g.fill();
-        }
-        g.fillStyle = "#e9edf5";
-        g.beginPath();
-        g.arc(cx, cy, r * 0.6, 0, Math.PI * 2);
-        g.fill();
-      }
-      // Nombres de las regiones.
-      g.textAlign = "center";
-      g.font = "700 12px system-ui, sans-serif";
-      for (const zn of world.zonas) {
-        const lx = sx(zn.x), ly = sy(zn.y - zn.r * 0.92);
-        g.lineWidth = 3;
-        g.strokeStyle = "#0b1a2acc";
-        g.strokeText(zn.nombre, lx, ly);
-        g.fillStyle = explored.has(zn.id) ? "#fff7da" : "#33415c";
-        g.fillText(zn.nombre, lx, ly);
-      }
-      // Fortalezas.
+
+      // El fondo cubre el lienzo completo: no hay tarjeta, margen azul ni minimapa.
+      g.fillStyle = "#4d8d3f";
+      g.fillRect(0, 0, W, H);
+      g.drawImage(world.ground, sx(0), sy(0), world.w * z, world.h * z);
+
+      // Fusionar el arte ambiental con las fortalezas para respetar el orden de profundidad.
+      const items: { y: number; x: number; sprite: HTMLCanvasElement; ax: number; ay: number; clan?: Fortaleza }[] =
+        world.objects.map((o) => ({ y: o.y, x: o.x, sprite: o.sprite.canvas, ax: o.sprite.ax, ay: o.sprite.ay }));
       for (const f of fortalezas) {
         const img = thumbs.get(f.id);
-        const size = Math.max(SIZE[Math.max(0, Math.min(4, f.etapa - 1))] * z, 64 + f.etapa * 8);
-        const w = size, h = size * (FH / FW);
-        const fx = sx(f.x), fy = sy(f.y);
-        if (fx < -w || fy < -h || fx > W + w || fy > H + h) continue;
-        g.save();
-        g.beginPath();
-        g.ellipse(fx, fy, w * 0.52, h * 0.55, 0, 0, Math.PI * 2);
-        g.clip();
-        if (img) g.drawImage(img, fx - w / 2, fy - h / 2, w, h);
-        else { g.fillStyle = "#5d8f3a"; g.fillRect(fx - w / 2, fy - h / 2, w, h); }
-        g.restore();
-        g.lineWidth = f.id === propio ? 3 : 2;
-        g.strokeStyle = f.id === propio ? "#ffd54a" : f.color;
-        g.beginPath();
-        g.ellipse(fx, fy, w * 0.52, h * 0.55, 0, 0, Math.PI * 2);
-        g.stroke();
-        // Placa con nivel y nombre.
-        const label = `${f.nombre}`;
-        g.font = "800 12px system-ui, sans-serif";
-        const tw = g.measureText(label).width + 34;
-        const py = fy - h * 0.55 - 14;
-        g.fillStyle = "#0d1424e6";
-        g.beginPath();
-        g.roundRect(fx - tw / 2, py - 11, tw, 22, 11);
-        g.fill();
-        g.fillStyle = f.color;
-        g.beginPath();
-        g.arc(fx - tw / 2 + 11, py, 9, 0, Math.PI * 2);
-        g.fill();
-        g.fillStyle = "#fff";
-        g.font = "800 10px system-ui, sans-serif";
-        g.fillText(String(f.nivel), fx - tw / 2 + 11, py + 3.5);
-        g.font = "800 12px system-ui, sans-serif";
-        g.textAlign = "left";
-        g.fillText(label, fx - tw / 2 + 24, py + 4);
-        g.textAlign = "center";
+        if (img) items.push({ y: f.y, x: f.x, sprite: img, ax: img.width / 2, ay: img.height / 2, clan: f });
       }
+      items.sort((a, b) => a.y - b.y);
+
+      const left = x - W / (2 * z) - 220;
+      const right = x + W / (2 * z) + 220;
+      const top = y - H / (2 * z) - 260;
+      const bottom = y + H / (2 * z) + 260;
+      for (const item of items) {
+        if (item.x < left || item.x > right || item.y < top || item.y > bottom) continue;
+        const dx = sx(item.x), dy = sy(item.y);
+        g.save();
+        if (item.clan) {
+          g.shadowColor = "#10160c99";
+          g.shadowBlur = 16 * z;
+          g.shadowOffsetY = 8 * z;
+        }
+        g.drawImage(item.sprite, dx - item.ax * z, dy - item.ay * z, item.sprite.width * z, item.sprite.height * z);
+        g.restore();
+
+        if (item.clan && z > 0.55) {
+          const f = item.clan;
+          g.fillStyle = "#171912e8";
+          g.beginPath();
+          g.roundRect(dx - 36, dy - item.ay * z - 27, 72, 19, 9);
+          g.fill();
+          g.fillStyle = "#fff";
+          g.font = "700 10px system-ui, sans-serif";
+          g.textAlign = "center";
+          g.fillText(f.id === propio ? "NIVEL " + f.nivel : f.etiqueta, dx, dy - item.ay * z - 14);
+        }
+      }
+
       raf = requestAnimationFrame(draw);
     };
     raf = requestAnimationFrame(draw);
     return () => cancelAnimationFrame(raf);
-  }, [world, thumbs, fortalezas, explored, propio]);
+  }, [world, thumbs, fortalezas, propio]);
 
   // Arrastrar, acercar (rueda / pellizco) y tocar.
   useEffect(() => {
@@ -182,7 +178,7 @@ export default function MundoClanes({ fortalezas, propio, regiones, exploradas, 
     const pts = new Map<number, { x: number; y: number }>();
     let moved = 0;
     let pinch = 0;
-    const clampZ = (z: number) => Math.min(2.2, Math.max(Math.min(el.clientWidth / world.w, el.clientHeight / world.h) * 0.9, z));
+    const clampZ = (z: number) => Math.min(2.3, Math.max(0.22, z));
     const clampXY = () => {
       cam.current.x = Math.min(world.w, Math.max(0, cam.current.x));
       cam.current.y = Math.min(world.h, Math.max(0, cam.current.y));
@@ -222,8 +218,10 @@ export default function MundoClanes({ fortalezas, propio, regiones, exploradas, 
       if (moved > 8) return;
       const w = toWorld(e.clientX, e.clientY);
       const hit = [...fortalezas].reverse().find((f) => {
-        const s = Math.max(SIZE[Math.max(0, Math.min(4, f.etapa - 1))], (64 + f.etapa * 8) / cam.current.z);
-        return Math.abs(w.x - f.x) < s * 0.52 && Math.abs(w.y - f.y) < s * (FH / FW) * 0.6;
+        const img = thumbs.get(f.id);
+        const width = img?.width ?? 720;
+        const height = img?.height ?? 450;
+        return Math.abs(w.x - f.x) < width / 2 && Math.abs(w.y - f.y) < height / 2;
       });
       if (hit) return setSel({ kind: "clan", f: hit });
       const zona = world.zonas.find((z) => Math.hypot(w.x - z.x, w.y - z.y) < z.r);
@@ -245,10 +243,13 @@ export default function MundoClanes({ fortalezas, propio, regiones, exploradas, 
       el.removeEventListener("pointercancel", up);
       el.removeEventListener("wheel", wheel);
     };
-  }, [world, fortalezas]);
+  }, [world, fortalezas, thumbs]);
 
-  const zoom = (k: number) => { cam.current.z = Math.min(2.2, Math.max(0.05, cam.current.z * k)); };
-  const irA = (f: Fortaleza) => { cam.current = { ...cam.current, x: f.x, y: f.y, z: Math.max(cam.current.z, 0.7), fitted: true }; setSel({ kind: "clan", f }); };
+  const zoom = (k: number) => { cam.current.z = Math.min(2.3, Math.max(0.22, cam.current.z * k)); };
+  const irA = (f: Fortaleza) => {
+    cam.current = { ...cam.current, x: f.x, y: f.y, z: Math.max(cam.current.z, f.id === propio ? 0.92 : 0.72), fitted: true };
+    setSel({ kind: "clan", f });
+  };
   const mio = fortalezas.find((f) => f.id === propio);
   const rivales = fortalezas.filter((f) => f.id !== propio).sort((a, b) => Math.abs(a.nivel - (mio?.nivel ?? 1)) - Math.abs(b.nivel - (mio?.nivel ?? 1)));
 
@@ -260,7 +261,7 @@ export default function MundoClanes({ fortalezas, propio, regiones, exploradas, 
         <div className={styles.mundoZoom}>
           <button type="button" aria-label="Acercar" onClick={() => zoom(1.3)}>+</button>
           <button type="button" aria-label="Alejar" onClick={() => zoom(1 / 1.3)}>−</button>
-          {mio && <button type="button" aria-label="Centrar cámara en mi fortaleza" onClick={() => irA(mio)}>Fortaleza</button>}
+          {mio && <button type="button" aria-label="Centrar cámara en mi fortaleza" onClick={() => { irA(mio); setSel(null); }}>Fortaleza</button>}
           <button type="button" aria-expanded={showList} onClick={() => setShowList((v) => !v)}>Clanes</button>
         </div>
         {sel?.kind === "clan" && (

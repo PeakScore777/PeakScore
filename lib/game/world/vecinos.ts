@@ -105,7 +105,6 @@ const t = (v: number) => v * TILE;
 export class Vecinos {
   readonly list: Vecino[] = [];
   private imgs = new Map<string, HTMLImageElement | "cargando">();
-  private viewport = { x: 0, y: 0, w: 800, h: 600 };
 
   constructor(private manifest: VecinosManifest, private world: World) {
     for (const of of OFICIOS) {
@@ -121,7 +120,6 @@ export class Vecinos {
   }
 
   update(dt: number, now: number, view: { x: number; y: number; w: number; h: number }) {
-    this.viewport = view;
     const hour = this.world.hour();
     const p = this.world.player;
 
@@ -328,33 +326,51 @@ export class Vecinos {
       Math.round(v.x - width / 2), Math.round(v.y - height + 3), width, height);
   }
 
-  drawLabels(g: CanvasRenderingContext2D, v: Vecino) {
+  /** Caja de diálogo en píxeles de pantalla: fuente nítida, sin escalar el texto del mundo. */
+  drawLabels(g: CanvasRenderingContext2D, v: Vecino, screenX: number, screenY: number, fontFamily = "monospace") {
     if (v.hidden || !v.bubble) return;
-    const lines = wrapBubble(v.bubble.text, 27, 2);
-    g.font = "8px ui-monospace, monospace";
-    const bodyWidth = Math.max(...lines.map((line) => g.measureText(line).width), 36);
-    g.font = "7px ui-monospace, monospace";
-    const width = Math.min(174, Math.ceil(Math.max(bodyWidth, g.measureText(v.of.nombre).width) + 14));
-    const height = 16 + lines.length * 10 + 5;
-    const left = this.viewport.x - this.viewport.w / 2 + 4;
-    const right = this.viewport.x + this.viewport.w / 2 - 4;
-    const top = this.viewport.y - this.viewport.h / 2 + 4;
-    let x = Math.round(v.x - width / 2);
-    let y = Math.round(v.y - 64 * 0.78 - height - 11);
-    x = Math.max(left, Math.min(right - width, x));
-    y = Math.max(top, y);
-    g.fillStyle = "rgba(0,0,0,0.45)"; g.fillRect(x - 3, y - 2, width + 6, height + 6);
-    g.fillStyle = "#090d17"; g.fillRect(x - 2, y - 2, width + 4, height + 4);
-    g.fillStyle = "#d9b45d"; g.fillRect(x - 1, y - 1, width + 2, height + 2);
-    g.fillStyle = "#171b2b"; g.fillRect(x, y, width, height);
-    g.font = "7px ui-monospace, monospace"; g.textAlign = "left"; g.fillStyle = "#e8c875";
-    g.fillText(v.of.nombre.toUpperCase(), x + 6, y + 9, width - 12);
-    g.fillStyle = "#4a5266"; g.fillRect(x + 5, y + 12, width - 10, 1);
-    g.font = "8px ui-monospace, monospace"; g.fillStyle = "#fff4d6";
-    lines.forEach((line, index) => g.fillText(line, x + 6, y + 23 + index * 10, width - 12));
-    const tailX = Math.max(x + 8, Math.min(x + width - 8, Math.round(v.x)));
-    g.fillStyle = "#d9b45d"; g.fillRect(tailX - 2, y + height, 5, 3);
-    g.fillStyle = "#171b2b"; g.fillRect(tailX - 1, y + height, 3, 2);
+    g.save();
+    g.textAlign = "left";
+    g.textBaseline = "alphabetic";
+
+    const maxWidth = Math.max(120, Math.min(380, g.canvas.width - 28));
+    const textFont = `13px ${fontFamily}`;
+    const titleFont = `10px ${fontFamily}`;
+    g.font = textFont;
+    const lines = wrapDialogueText(v.bubble.text, maxWidth - 30, (line) => g.measureText(line).width);
+    g.font = titleFont;
+    const title = v.of.nombre.toLocaleUpperCase("es-CO");
+    const titleWidth = g.measureText(title).width;
+    g.font = textFont;
+    const longestLine = Math.max(...lines.map((line) => g.measureText(line).width), 0);
+    const width = Math.ceil(Math.min(maxWidth, Math.max(190, titleWidth, longestLine) + 30));
+    const lineHeight = 19;
+    const height = 43 + lines.length * lineHeight;
+
+    let x = Math.round(screenX - width / 2);
+    let y = Math.round(screenY - height - 15);
+    x = Math.max(8, Math.min(g.canvas.width - width - 8, x));
+    y = Math.max(8, Math.min(g.canvas.height - height - 8, y));
+
+    g.fillStyle = "rgba(0,0,0,0.55)"; g.fillRect(x - 4, y - 4, width + 8, height + 9);
+    g.fillStyle = "#080c16"; g.fillRect(x - 3, y - 3, width + 6, height + 7);
+    g.fillStyle = "#d4b15c"; g.fillRect(x - 1, y - 1, width + 2, height + 3);
+    g.fillStyle = "#151b2a"; g.fillRect(x + 2, y + 2, width - 4, height - 1);
+
+    g.font = titleFont; g.fillStyle = "#e9c978";
+    g.fillText(title, x + 12, y + 16);
+    g.fillStyle = "#596176"; g.fillRect(x + 11, y + 23, width - 22, 1);
+
+    g.font = textFont; g.fillStyle = "#fff4dc";
+    lines.forEach((line, index) => {
+      // No se pasa maxWidth a fillText: jamás se comprimen horizontalmente las letras.
+      g.fillText(line, x + 12, y + 42 + index * lineHeight);
+    });
+
+    const tailX = Math.max(x + 12, Math.min(x + width - 12, Math.round(screenX)));
+    g.fillStyle = "#d4b15c"; g.fillRect(tailX - 3, y + height, 7, 4);
+    g.fillStyle = "#151b2a"; g.fillRect(tailX - 2, y + height, 5, 2);
+    g.restore();
   }
 
   nearest(x: number, y: number, max = 40) {
@@ -398,5 +414,28 @@ function wrapBubble(text: string, maxChars: number, maxLines: number) {
     const last = lines.length - 1;
     lines[last] = lines[last].slice(0, Math.max(1, maxChars - 1)).trimEnd() + "…";
   }
+  return lines.length ? lines : [""];
+}
+
+
+/** Envuelve texto por métricas reales de fuente y conserva todas las palabras. */
+export function wrapDialogueText(text: string, maxWidth: number, measure: (value: string) => number): string[] {
+  const words = text.replace(/\\s+/g, " ").trim().split(" ").filter(Boolean);
+  if (!words.length) return [""];
+  const lines: string[] = [];
+  let line = "";
+  for (const word of words) {
+    const candidate = line ? `${line} ${word}` : word;
+    if (measure(candidate) <= maxWidth) { line = candidate; continue; }
+    if (line) { lines.push(line); line = ""; }
+    let fragment = "";
+    for (const char of word) {
+      const next = fragment + char;
+      if (fragment && measure(next) > maxWidth) { lines.push(fragment); fragment = char; }
+      else fragment = next;
+    }
+    line = fragment;
+  }
+  if (line) lines.push(line);
   return lines.length ? lines : [""];
 }

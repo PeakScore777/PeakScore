@@ -1710,7 +1710,7 @@ export class World {
     if (this.vecinos) {
       for (const ve of this.vecinos.list) {
         if (ve.hidden || ve.x < left - 60 || ve.x > left + this.vw + 60 || ve.y < top - 20 || ve.y > top + this.vh + 90) continue;
-        items.push({ y: ve.y, draw: () => { this.vecinos!.draw(v, ve); this.vecinos!.drawLabels(v, ve); } });
+        items.push({ y: ve.y, draw: () => this.vecinos!.draw(v, ve) });
       }
     }
     if (this.fauna) {
@@ -2284,6 +2284,17 @@ export class World {
     void left; void top;
     g.textAlign = "center";
     g.textBaseline = "middle";
+
+    // Diálogos de habitantes en el canvas final para conservar nitidez.
+    if (this.vecinos) {
+      for (const ve of this.vecinos.list) {
+        if (ve.hidden || !ve.bubble) continue;
+        const x = sx(ve.x);
+        const y = sy(ve.y - 58);
+        if (x < -420 || x > this.canvas.width + 420 || y < -320 || y > this.canvas.height + 80) continue;
+        this.vecinos.drawLabels(g, ve, x, y, this.font);
+      }
+    }
 
     // Nivel y nombre de las criaturas cercanas.
     for (const a of this.actors.values()) {

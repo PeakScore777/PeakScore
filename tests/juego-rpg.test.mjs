@@ -224,3 +224,45 @@ test("la corrección visual conserva el emparejamiento y los ataques NPC contra 
   assert.match(duel, /a\.duelHp = \(a\.duelHp \?\? 4\) - 1/);
   assert.match(enemy, /n\.kind === "npc" && n\.fighter && !n\.hidden && !n\.duel/);
 });
+
+// ---------------------------------------------------------------- Mesa de crafteo
+import { FORMAS as __FORMAS, formaCeldas as __forma, gridMaterials as __mats, matchRecipe as __match } from "../lib/game/rpg/items.mjs";
+test("mesa de crafteo: cada receta tiene forma, la forma cobra lo mismo que la receta y se reconoce movida o reflejada", () => {
+  for (const r of RECETAS) {
+    assert.ok(__FORMAS[r.id], `${r.id} sin forma`);
+    const g = __forma(r.id);
+    assert.deepEqual(Object.fromEntries(Object.entries(__mats(g)).sort()), Object.fromEntries(Object.entries(r.materiales).sort()), r.id);
+    assert.equal(__match(g)?.id, r.id);
+    const mirror = [0, 1, 2].flatMap((row) => [2, 1, 0].map((c) => g[row * 3 + c]));
+    assert.equal(__match(mirror)?.id, r.id, `${r.id} reflejada`);
+  }
+  // El colgante también se reconoce tal cual.
+  const colgante = __forma("r-colgante-niebla");
+  assert.equal(__match(colgante)?.id, "r-colgante-niebla");
+  // Una unidad de más o de menos ya no es la receta.
+  const g = __forma("r-daga-hueso");
+  const extra = g.map((c) => (c && c.m === "hueso" ? { ...c, n: c.n + 1 } : c));
+  assert.equal(__match(extra), null);
+  assert.equal(__match(Array(9).fill(null)), null);
+  assert.equal(__match([1, 2]), null);
+});
+
+// ---------------------------------------------------------------- Memoria persistente (unión entre dispositivos)
+import { mergeMemory as __merge, newMemory as __newMem, remember as __remember, visit as __visit, worldEvent as __event } from "../lib/game/npc/memoria.mjs";
+test("memoria de NPC: unir la del dispositivo con la del servidor no pierde recuerdos ni repite", () => {
+  let a = __newMem();
+  a = __visit(a, "sabio", 1000);
+  a = __remember(a, "sabio", "mision", 1100);
+  let b = __newMem();
+  b = __visit(b, "sabio", 2000);
+  b = __remember(b, "sabio", "ayudo", 2100);
+  b = __remember(b, "yuma", "aprendio", 2200);
+  b = __event(b, "lobo-alfa", "bosque", ["yuma"], 2300);
+  const m = __merge(a, b);
+  assert.deepEqual(m.npcs.sabio.recuerdos.map((r) => r.tipo), ["conocio", "mision", "ayudo"], "se conocieron una sola vez");
+  assert.equal(m.npcs.sabio.ultima, 2000);
+  assert.ok(m.npcs.yuma);
+  assert.equal(m.eventos.length, 1);
+  assert.deepEqual(__merge(m, m), m, "idempotente");
+  assert.deepEqual(__merge({ basura: true }, m), m, "lo inválido se descarta");
+});

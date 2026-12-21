@@ -12,7 +12,7 @@ import {
 import { ESTADOS, isMastered, needsReinforcement, newMastery, profile, recordEvidence, sanitizeMastery, stateOf } from "@/lib/game/mastery.mjs";
 import { SABER11 } from "@/lib/game/curriculum/saber11.mjs";
 import { EQUIPO, MATERIALES, RECETAS, addMaterials, craft, craftCheck, gearStats, mitigate, rollDrops } from "@/lib/game/rpg/items.mjs";
-import { pickLine as pickMemoryLine, remember, visit, worldEvent } from "@/lib/game/npc/memoria.mjs";
+import { mergeMemory, pickLine as pickMemoryLine, remember, visit, worldEvent } from "@/lib/game/npc/memoria.mjs";
 import { linesFor } from "@/lib/game/npc/dialogos.mjs";
 import { defaultMix, sanitizeMix, type Mezcla } from "@/lib/game/audio/mezclador.mjs";
 import { playMusic, setMusicEnabled, setMusicVolume } from "@/lib/game/audio/music";
@@ -27,6 +27,8 @@ import { bakeGround, bakeMinimap, buildArt } from "@/lib/game/world/art";
 import { World, type Actor, type Interactable } from "@/lib/game/world/engine";
 import { interior, type InteriorId } from "@/lib/game/world/interiors";
 import { TILE, buildWorld, type Poi, type WorldMap, type Zone } from "@/lib/game/world/map";
+import { CraftingTable, MinecraftChest } from "@/components/game/inventario";
+import { conectarMundo, type MundoEstado } from "@/lib/game/online/mundo-compartido";
 import { NPCS, SHOP, SIDE_QUESTS, peleaNpc, OFICIOS, type NpcId } from "@/lib/game/world/npcs";
 import { materiaDeNpc, retoNpcEsDeMateria } from "@/lib/game/world/npc-saber11-materias.mjs";
 import { INF_START, PORTAL_LEVEL, PORTAL_PRICE, buildInframundo, infernalize, infernoBattle, infernoCave } from "@/lib/game/world/inferno";
@@ -71,12 +73,14 @@ type Ui =
   | ({ k: "pregunta" } & QuestionView)
   | { k: "cofre"; titulo: string; offer: Loot[] }
   | { k: "tienda" }
+  | { k: "forja"; herrero: "gaspar" | "vulkan"; busy: boolean }
   | { k: "botin"; titulo: string; nombre: string; rareza: string; texto: string }
   | { k: "nivel"; level: number; maxHp: number }
   | { k: "libro" }
   | { k: "versus"; id: string; nombre: string; nivel: number; frase: string; color: string; jefe: boolean };
 
-type WaitKind = "dialogo" | "eleccion" | "flashcards" | "pick" | "continue" | "retry" | "cofre" | "tienda" | "ok";
+type WaitKind = "dialogo" | "eleccion" | "flashcards" | "pick" | "continue" | "retry" | "cofre" | "tienda" | "forja" | "ok";
+type MesaPick = { receta: string; mesa: ({ m: string; n: number } | null)[] } | "volver";
 type QuestionUi = Extract<Ui, { k: "pregunta" }>;
 
 type Foe = { id: EnemyId; nombre: string; nivel: number; hp: number; atk: number; niebla: string; escala: number; kind: "normal" | "elite" | "jefe"; frase: string };
@@ -203,6 +207,9 @@ export default function JuegoApp() {
    * juego sigue en modo local (sin valor económico real).
    */
   const cloudRef = useRef(false);
+  // Mundo compartido (Realtime): otros jugadores de la misma instancia.
+  const mundoRef = useRef<ReturnType<typeof conectarMundo> | null>(null);
+  const [mundo, setMundo] = useState<MundoEstado>({ estado: "fuera" });
   /** Hay una pluma en camino: no se responde hasta que el servidor la registre. */
   const hintPendingRef = useRef(false);
   const coinsRef = useRef<number | null>(null);
@@ -330,6 +337,7 @@ export default function JuegoApp() {
     setStats({ level: s.level, xp: s.xp, xpNext: xpToNext(s.level), hp: s.hp, max: maxHp, oro: s.oro, pocion: s.pocion, pluma: s.pluma, monedas: coinsRef.current, amuletos: [...s.amuletos] });
   }, []);
 
+  const memSync = useRef({ last: "", at: 0 });
   const persist = useCallback(() => {
     const s = saveRef.current;
     const w = worldRef.current;
@@ -340,6 +348,12 @@ export default function JuegoApp() {
     }
     if (w) s.clock = Math.round(w.clock);
     writeJson(SAVE_KEY, s);
+    // Memoria de los NPC en la cuenta: como mucho cada 45 s y solo si cambió.
+    const mem = JSON.stringify(s.mem);
+    if (cloudRef.current && mem !== memSync.current.last && Date.now() - memSync.current.at > 45_000) {
+      memSync.current = { last: mem, at: Date.now() };
+      void fetch("/api/el-dorado/memoria", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ memoria: s.mem }), keepalive: true }).catch(() => {});
+    }
   }, []);
 
   // ------------------------------------------------------------ Personajes
@@ -362,6 +376,37 @@ export default function JuegoApp() {
       return sanitizeAvatarConfig(catalog, m.config ?? fromShop(m.shopId));
     }
     return null;
+  }
+
+  /**
+   * Entra al mundo compartido: el servidor asigna instancia con cupo; los demás
+   * jugadores llegan por Presence (quién es y cómo se ve) y Broadcast
+   * (posición). Si está lleno, se sigue jugando en el mundo propio.
+   */
+  function startMundo() {
+    const world = worldRef.current;
+    const catalog = catalogRef.current;
+    if (mundoRef.current || !world || world.infernal || !catalog) return;
+    mundoRef.current = conectarMundo({
+      yo: { nombre: "Aventurero", avatar: configFor("heroe") },
+      posicion: () => {
+        const p = worldRef.current?.player;
+        return p ? { x: p.x, y: p.y, dir: p.dir, moving: p.moving, running: Boolean(p.running) } : null;
+      },
+      onJoin: (m) => {
+        const w = worldRef.current;
+        if (!w) return;
+        w.setRemote(m.id, { nombre: m.nombre });
+        const cfg = sanitizeAvatarConfig(catalog, m.avatar);
+        if (cfg) void prepareActor(catalog, cfg, ["idle", "walk", "run"]).then((sp) => worldRef.current?.setRemote(m.id, { nombre: m.nombre, sprites: sp })).catch(() => {});
+      },
+      onLeave: (id) => worldRef.current?.removeRemote(id),
+      onMove: (id, st) => worldRef.current?.pushRemote(id, st),
+      onEstado: (e) => {
+        setMundo(e);
+        if (e.estado === "lleno" && e.mensaje) toast(e.mensaje, "warn");
+      },
+    });
   }
 
   function spritesFor(id: string): Promise<ActorSprites | null> {
@@ -516,6 +561,8 @@ export default function JuegoApp() {
         const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
         const world = new World(worldCanvas, map, art, ground, foam, reduced, infernal);
         worldRef.current = world;
+        // Fauna: el manifiesto de sprites llega aparte; si falla, el mundo sigue igual (sin animales).
+        if (!infernal) void fetch("/game/el-dorado/manifest.json").then((r) => (r.ok ? r.json() : null)).then((m) => { if (m && worldRef.current === world) world.setFauna(m); }).catch(() => {});
         world.onAmbientLine = (npcId, _text, index) => {
           const voice = NPCS[npcId as NpcId]?.vozAmbiente?.[index];
           if (voice) playNpcVoice(voice);
@@ -599,6 +646,8 @@ export default function JuegoApp() {
       window.removeEventListener("pagehide", onUnload);
       document.removeEventListener("visibilitychange", onVisibility);
       cancelFlow();
+      mundoRef.current?.cerrar();
+      mundoRef.current = null;
       worldRef.current?.destroy();
       worldRef.current = null;
       stageRef.current?.destroy();
@@ -639,7 +688,7 @@ export default function JuegoApp() {
   }, []);
 
   // El panel de abajo empuja el suelo de la escena.
-  const dock: "bottom" | "center" = ui.k === "dialogo" || ui.k === "pregunta" || ui.k === "flashcards" || ui.k === "cofre" || ui.k === "tienda" ? "bottom" : "center";
+  const dock: "bottom" | "center" = ui.k === "dialogo" || ui.k === "pregunta" || ui.k === "flashcards" || ui.k === "tienda" ? "bottom" : "center";
   useEffect(() => {
     dockRef.current = dock;
     syncLayout();
@@ -1022,6 +1071,12 @@ export default function JuegoApp() {
       if (!body.partida) return;
       cloudRef.current = true;
       applyCloud(body.partida);
+      startMundo();
+      // Recuerdos de los NPC guardados en la cuenta (otro dispositivo): se unen con los de aquí.
+      void fetch("/api/el-dorado/memoria", { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).then((b: { memoria?: unknown } | null) => {
+        const cur = saveRef.current;
+        if (b?.memoria && cur) cur.mem = mergeMemory(cur.mem, b.memoria as typeof cur.mem);
+      }).catch(() => {});
     } catch {
       // Sin red: sigue en local.
     }
@@ -2258,6 +2313,7 @@ export default function JuegoApp() {
       await talk(flow, t.actor.id as NpcId);
       return;
     }
+    if (t.type !== "poi") return; // los animales se atienden dentro del motor
     const poi = t.poi;
     switch (poi.kind) {
       case "casa": await house(flow, poi.ref); break;
@@ -2466,32 +2522,29 @@ export default function JuegoApp() {
     refreshObjective();
   }
 
-  /** La forja: fabricar consume materiales y oro de verdad, y el equipo cambia el combate. */
+  /**
+   * La forja como mesa de crafteo (estilo Minecraft): el jugador arma la forma
+   * con sus materiales; la receta, los precios y los requisitos los vuelve a
+   * comprobar el servidor, que es quien cobra y entrega.
+   */
   async function forge(flow: number, herrero: "gaspar" | "vulkan"): Promise<string> {
     const s = saveRef.current!;
+    if (!RECETAS.some((r) => r.herrero === herrero && !s.forjados.includes(r.resultado))) return "Ya te forjé todo lo que sé hacer. ¡Cuídalo!";
     for (;;) {
-      const recetas = RECETAS.filter((r) => r.herrero === herrero && !s.forjados.includes(r.resultado));
-      if (!recetas.length) return "Ya te forjé todo lo que sé hacer. ¡Cuídalo!";
-      const inv = Object.entries(s.inv).map(([m, n]) => `${n} ${MATERIALES[m].nombre.toLowerCase()}`).join(", ") || "nada todavía";
-      const pick = await choose(flow, herrero, `Tienes: ${inv}. ¿Qué forjamos?`, [
-        ...recetas.map((r) => {
-          const e = EQUIPO[r.resultado];
-          const mats = Object.entries(r.materiales).map(([m, n]) => `${n} ${MATERIALES[m].nombre.toLowerCase()}`).join(", ");
-          return { id: r.id, label: `${e.nombre} · ${mats} · ${r.oro} oro`, tone: (craftCheck(r, s).ok ? "special" : "topic") as Choice["tone"] };
-        }),
-        { id: "volver", label: "Volver", tone: "exit" as const },
-      ]);
+      const pick = await ask<MesaPick>({ k: "forja", herrero, busy: false }, flow, "forja");
       if (pick === "volver") return "¿Algo más?";
-      const r = recetas.find((x) => x.id === pick)!;
+      const r = RECETAS.find((x) => x.id === pick.receta && x.herrero === herrero);
+      if (!r) continue;
       const e = EQUIPO[r.resultado];
       const check = craftCheck(r, s);
       if (!check.ok) {
-        await say(flow, herrero, `${e.nombre}: ${e.desc} Te falta: ${check.faltan.join(", ")}.`);
+        await say(flow, herrero, `${e.nombre}: te falta ${check.faltan.join(", ")}.`);
         continue;
       }
       if (cloudRef.current) {
-        // La forja de verdad ocurre en el servidor, en una sola transacción.
-        const res = await cloudPost<{ estado?: string; faltan?: string[]; partida?: CloudPartida }>("/api/juego/forja", { receta: r.id });
+        setUi({ k: "forja", herrero, busy: true });
+        // La forja de verdad ocurre en el servidor, en una sola transacción; la mesa también se valida allá.
+        const res = await cloudPost<{ estado?: string; faltan?: string[]; partida?: CloudPartida }>("/api/juego/forja", { receta: r.id, mesa: pick.mesa });
         if (res.data.partida) applyCloud(res.data.partida);
         if (!res.ok || res.data.estado !== "forjado") {
           await say(flow, herrero, res.data.estado === "faltan" ? `Según mis libros te falta: ${(res.data.faltan ?? []).join(", ")}.` : res.data.error ?? "El fuego no prendió. Intenta otra vez.");
@@ -2509,6 +2562,7 @@ export default function JuegoApp() {
       await say(flow, herrero, herrero === "vulkan" ? `¡Clang! ${e.nombre}. ${e.desc} Ya lo llevas puesto.` : `Listo: ${e.nombre}. ${e.desc} Te lo dejé puesto.`);
       persist();
       refreshStats();
+      if (!RECETAS.some((x) => x.herrero === herrero && !s.forjados.includes(x.resultado))) return "Ya te forjé todo lo que sé hacer. ¡Cuídalo!";
     }
   }
 
@@ -2672,7 +2726,30 @@ export default function JuegoApp() {
   // ------------------------------------------------------------ Zonas
 
   const lastBanner = useRef<string | null>(null);
+  /**
+   * Exploración en línea: al pisar una región por primera vez en esta sesión,
+   * el servidor la registra y descubre las fortalezas de clanes que hay ahí;
+   * luego se dibujan sus estandartes en el mundo.
+   */
+  const explored = useRef(new Set<string>());
+  function exploreOnline(region: string) {
+    if (!cloudRef.current || explored.current.has(region) || worldRef.current?.infernal) return;
+    explored.current.add(region);
+    void fetch("/api/el-dorado/clanes", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ accion: "explorar", region }) })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((b: { descubiertos?: { nombre: string }[] } | null) => {
+        for (const c of b?.descubiertos ?? []) toast(`Descubriste la fortaleza del clan ${c.nombre}`, "quest");
+        return fetch("/api/el-dorado/clanes", { cache: "no-store" });
+      })
+      .then((r) => (r?.ok ? r.json() : null))
+      .then((p: { fortalezas?: { id: string; nombre: string; etiqueta: string; color: string; x: number; y: number }[] } | null) => {
+        if (p?.fortalezas) worldRef.current?.setFortalezas(p.fortalezas);
+      })
+      .catch(() => {});
+  }
+
   function onZone(z: Zone | null) {
+    if (z) exploreOnline(z.id);
     if (!z || z.id === "rio" || z.id === lastBanner.current) return;
     lastBanner.current = z.id;
     setBanner({ nombre: z.nombre, nivel: z.nivel, key: Date.now() });
@@ -2879,6 +2956,13 @@ export default function JuegoApp() {
         <canvas ref={stageCanvasRef} className={styles.canvas} data-on={modo === "escena"} aria-label="Escena" role="img" />
         <div className={styles.fade} data-on={fade} aria-hidden="true" />
 
+        {modo === "mundo" && ui.k !== "cargando" && (
+          <div className={styles.online}>
+            <a href="/aprender/el-dorado/clanes" className={styles.onlineBtn}>Clanes y PvP</a>
+            {mundo.estado === "dentro" && <span className={styles.onlineTag}>En línea · instancia {mundo.instancia}</span>}
+            {mundo.estado === "lleno" && <span className={styles.onlineTag} data-tone="warn">Mundo compartido lleno</span>}
+          </div>
+        )}
         {modo === "escena" && hud && <BattleHud hud={hud} onPotion={drinkBattle} canDrink={canDrink} portrait={(id) => spritesFor(id)} level={stats?.level ?? 1} />}
         {modo === "mundo" && s && ui.k !== "cargando" && (
           <WorldHud
@@ -2954,7 +3038,12 @@ export default function JuegoApp() {
               onHint={() => void applyHint()}
             />
           )}
-          {ui.k === "cofre" && <ChestPanel titulo={ui.titulo} offer={ui.offer} onPick={(id) => answer("cofre", id)} />}
+          {ui.k === "cofre" && saveRef.current && <MinecraftChest titulo={ui.titulo} offer={ui.offer} inv={saveRef.current.inv} forjados={saveRef.current.forjados} onPick={(id) => answer("cofre", id)} />}
+          {ui.k === "forja" && saveRef.current && (
+            <CraftingTable herrero={ui.herrero} inv={saveRef.current.inv} oro={saveRef.current.oro} level={saveRef.current.level} flags={saveRef.current.flags} forjados={saveRef.current.forjados} busy={ui.busy}
+              onCraft={(receta, mesa) => answer("forja", { receta, mesa } satisfies MesaPick)}
+              onClose={() => answer("forja", "volver" satisfies MesaPick)} />
+          )}
           {ui.k === "tienda" && s && (
             <ShopPanel
               oro={s.oro}

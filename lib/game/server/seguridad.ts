@@ -9,7 +9,7 @@ import { currentUserId } from "./rewards";
 
 export const NO_STORE = { "Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff" };
 
-export type Bucket = "responder" | "pista" | "cartas" | "combate" | "forja" | "oro" | "partida" | "jefe";
+export type Bucket = "responder" | "pista" | "cartas" | "combate" | "forja" | "oro" | "partida" | "jefe" | "clanes" | "honor" | "guerra" | "pvp" | "mundo";
 
 export function fail(message: string, status: number) {
   return NextResponse.json({ error: message }, { status, headers: NO_STORE });

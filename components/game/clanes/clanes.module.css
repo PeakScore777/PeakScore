@@ -1,0 +1,113 @@
+/* Clanes de El Dorado: madera, piedra, pergamino y oro. Interfaz de juego, no de panel administrativo. */
+.page {
+  --wood: #2a1d10;
+  --wood-dark: #1b140c;
+  --wood-edge: #5b3a24;
+  --parch: #e9d8b0;
+  --parch-dark: #d4bd8c;
+  --ink: #2a1a08;
+  --gold: #e8c55a;
+  --gold-dark: #b08a2e;
+  --blood: #9c2a24;
+  --stone: #6d6a64;
+  min-height: calc(100dvh - 64px);
+  padding: 16px 12px 64px;
+  background: repeating-linear-gradient(0deg, var(--wood-dark) 0 22px, #21180e 22px 24px);
+  color: var(--parch);
+}
+.board {
+  max-width: 1180px;
+  margin: 0 auto;
+  padding: 14px;
+  background: var(--wood);
+  border: 4px solid var(--wood-edge);
+  box-shadow: inset 0 0 0 2px #120c06, 0 8px 0 #0c0804;
+}
+.head { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+.title { margin-right: auto; font-family: var(--font-silkscreen), monospace; font-size: 26px; color: var(--gold); text-shadow: 2px 2px 0 #000; }
+.back { font-family: var(--font-silkscreen), monospace; font-size: 12px; color: var(--parch-dark); }
+.clanTag { display: inline-flex; align-items: center; gap: 8px; font-size: 14px; }
+
+.tabs { display: flex; flex-wrap: wrap; gap: 4px; margin: 12px 0; border-bottom: 3px solid var(--wood-edge); }
+.tab { padding: 8px 12px; font-family: var(--font-silkscreen), monospace; font-size: 12px; color: var(--parch-dark); background: #3a2814; border: 2px solid var(--wood-edge); border-bottom: 0; }
+.tab[aria-selected="true"] { background: var(--parch); color: var(--ink); }
+.tab:focus-visible, .btn:focus-visible, .btnGold:focus-visible, .btnSmall:focus-visible, .btnDanger:focus-visible, .opcion:focus-visible, .modo:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+
+.grid2 { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); }
+.card { padding: 14px; background: var(--parch); color: var(--ink); border: 3px solid #6b4a2a; box-shadow: inset 0 0 0 2px #f6ead0; }
+.card h2, .card h3 { display: flex; align-items: center; gap: 8px; margin: 0 0 8px; font-family: var(--font-silkscreen), monospace; font-size: 15px; }
+.card label { display: grid; gap: 4px; margin: 8px 0; font-size: 13px; font-weight: 700; }
+.card input, .card select, .card textarea, .search { padding: 7px 8px; border: 2px solid #6b4a2a; background: #fff8e8; color: var(--ink); font-size: 14px; }
+.card textarea { min-height: 70px; }
+.row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.row label { flex: 1; min-width: 100px; }
+
+.btn, .btnGold, .btnSmall, .btnDanger { padding: 8px 12px; border: 2px solid #1a0d12; font-family: var(--font-silkscreen), monospace; font-size: 12px; cursor: pointer; }
+.btn { background: #c9b48a; color: var(--ink); box-shadow: inset 0 -3px 0 #8f7a52; }
+.btnGold { background: var(--gold); color: #2a1a08; box-shadow: inset 0 -3px 0 var(--gold-dark); }
+.btnSmall { padding: 5px 8px; font-size: 11px; background: #d8c49a; color: var(--ink); box-shadow: inset 0 -2px 0 #8f7a52; }
+.btnDanger { padding: 5px 8px; font-size: 11px; background: #c96a55; color: #fff; box-shadow: inset 0 -2px 0 #7d2a1a; }
+.btn:disabled, .btnGold:disabled, .btnSmall:disabled, .btnDanger:disabled { opacity: 0.5; cursor: default; }
+
+.note { margin: 8px 0; padding: 8px 10px; background: #2f4a24; color: #dff3cf; border-left: 4px solid #7cc35a; }
+.error { margin: 8px 0; padding: 8px 10px; background: #4a1c18; color: #ffd9d2; border-left: 4px solid var(--blood); }
+.meta { font-size: 12px; opacity: 0.85; }
+
+.escudo { display: inline-grid; place-items: center; min-width: 30px; height: 30px; padding: 0 4px; clip-path: polygon(0 0, 100% 0, 100% 62%, 50% 100%, 0 62%); color: #fff; font-family: var(--font-silkscreen), monospace; font-size: 10px; text-shadow: 1px 1px 0 #000; }
+.stats { display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px; margin: 10px 0; }
+.stats div { padding: 6px 8px; background: var(--parch-dark); }
+.stats dt { font-size: 11px; }
+.stats dd { font-family: var(--font-silkscreen), monospace; font-size: 15px; }
+.miembros, .ranking, .regiones, .resultados, .estructuras, .historial, .jugadores { list-style: none; margin: 0; padding: 0; }
+.miembros li, .invite, .regiones li { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 6px; padding: 7px 0; border-bottom: 1px dashed #8f7a52; }
+.ranking { counter-reset: r; }
+.ranking li { display: flex; justify-content: space-between; gap: 8px; padding: 5px 0; border-bottom: 1px dashed #8f7a52; counter-increment: r; }
+.ranking li::before { content: counter(r) "."; width: 2em; font-family: var(--font-silkscreen), monospace; }
+.ranking li span { margin-right: auto; display: inline-flex; align-items: center; gap: 6px; }
+.regiones li[data-explorada] span::after { content: " · explorada"; font-size: 11px; opacity: 0.7; }
+
+.fortalezaWrap { display: grid; justify-items: center; gap: 6px; padding: 10px; background: #13200f; border: 3px solid var(--wood-edge); }
+.fortaleza { width: min(100%, 960px); height: auto; image-rendering: pixelated; }
+.etapa { font-family: var(--font-silkscreen), monospace; font-size: 12px; color: var(--gold); }
+.estructuras { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 8px; margin-top: 12px; }
+.estructura { display: grid; gap: 4px; padding: 10px; background: var(--parch); color: var(--ink); border: 3px solid #6b4a2a; }
+.estructura b { font-family: var(--font-silkscreen), monospace; font-size: 13px; }
+.estructura small { font-size: 12px; }
+
+.pregunta { display: grid; gap: 8px; }
+.enunciado { white-space: pre-wrap; font-size: 15px; line-height: 1.45; }
+.pasaje { padding: 6px 8px; background: #f6ead0; font-size: 13px; }
+.opciones { display: grid; gap: 6px; }
+.opcion { padding: 9px 10px; text-align: left; background: #fff8e8; color: var(--ink); border: 2px solid #6b4a2a; font-size: 14px; }
+.opcion:hover:not(:disabled) { background: #fff1cc; }
+.opcion[data-estado="correcta"] { background: #cfe9b8; border-color: #3f7a26; }
+.opcion[data-estado="mal"] { background: #f2c2b8; border-color: var(--blood); }
+.opcion[data-estado="elegida"] { background: #f5e19e; }
+.resultado { font-weight: 700; }
+
+.guerras { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); }
+.marcador { display: flex; justify-content: space-between; gap: 8px; padding: 8px; background: #3a2814; color: var(--parch); font-family: var(--font-silkscreen), monospace; font-size: 13px; }
+.marcador b { color: var(--gold); font-size: 18px; }
+
+.mapa { position: relative; aspect-ratio: 136 / 104; background: #2b4f23; border: 3px solid #6b4a2a; overflow: hidden; }
+.mapaFondo { position: absolute; inset: 0; width: 100%; height: 100%; image-rendering: pixelated; }
+.pin { position: absolute; transform: translate(-50%, -100%); padding: 2px 4px; color: #fff; font-family: var(--font-silkscreen), monospace; font-size: 9px; border: 2px solid #1a0d12; text-shadow: 1px 1px 0 #000; }
+.pin[data-propio] { outline: 2px solid var(--gold); }
+
+.pvp { display: grid; gap: 10px; padding: 12px; background: var(--parch); color: var(--ink); border: 3px solid #6b4a2a; }
+.modos { display: flex; gap: 6px; }
+.modo { padding: 8px 12px; background: #d8c49a; border: 2px solid #6b4a2a; font-family: var(--font-silkscreen), monospace; }
+.modo[aria-checked="true"] { background: var(--gold); }
+.cola, .grupo { display: grid; gap: 6px; }
+.grupo h3 { font-family: var(--font-silkscreen), monospace; font-size: 13px; }
+.jugadores li { display: flex; justify-content: space-between; gap: 8px; padding: 5px 8px; border-left: 4px solid #3f7a26; background: #f6ead0; margin-top: 4px; }
+.jugadores li[data-equipo="rival"] { border-left-color: var(--blood); }
+.jugadores li[data-yo] { font-weight: 700; }
+.final h3 { font-family: var(--font-silkscreen), monospace; font-size: 22px; }
+.historial li { padding: 6px 8px; border-bottom: 1px dashed var(--wood-edge); font-size: 14px; }
+.historial time { margin-right: 8px; font-size: 12px; color: var(--parch-dark); }
+
+@media (max-width: 600px) {
+  .title { font-size: 20px; }
+  .stats { grid-template-columns: 1fr 1fr; }
+}

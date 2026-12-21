@@ -6,6 +6,8 @@ import Link from "next/link";
 import { Check, ChevronDown, ChevronRight, Lock, Plus, RotateCcw, RotateCw, Search, Trash2, Undo2, X, ZoomIn, ZoomOut } from "lucide-react";
 import AvatarCanvas from "@/components/avatar/AvatarCanvas";
 import ItemThumbnail from "@/components/avatar/ItemThumbnail";
+import MobileAvatarStage from "@/components/avatar/MobileAvatarStage";
+import { cameraFocus } from "@/lib/avatar/camera-focus";
 import styles from "@/components/avatar/avatar-studio.module.css";
 import {
   ANIMATION_LABELS,
@@ -581,6 +583,12 @@ export default function AvatarStudio() {
         )}
       </div>
 
+      {/* Celular: escenario estilo Roblox; la cámara se acerca a la parte del cuerpo de la categoría. */}
+      <div className={styles.mobileStageWrap}>
+        <MobileAvatarStage catalog={catalog} config={config} focus={cameraFocus(tab, groupId)} coins={coins} mode="personalizar" animation={animation}
+          label={`Tu avatar, ${ANIMATION_LABELS[animation].toLowerCase()}`} />
+      </div>
+
       <div className="mx-auto mt-2 grid max-w-[1380px] gap-8 lg:grid-cols-[minmax(300px,380px)_1fr]">
         {/* ---------------------------------------------------- Vista previa */}
         <section aria-label="Vista previa" className="min-w-0 lg:sticky lg:top-[84px] lg:self-start">
@@ -718,7 +726,7 @@ export default function AvatarStudio() {
               outfits.length === 0 ? (
                 <p className="py-14 text-center text-[var(--ink-soft)]">Aún no tienes diseños. Arma un look y toca «Guardar este look».</p>
               ) : (
-                <ul className="mt-4 grid grid-cols-[repeat(auto-fill,minmax(140px,1fr))] gap-x-4 gap-y-6">
+                <ul className={`${styles.itemGrid} mt-4 grid grid-cols-[repeat(auto-fill,minmax(140px,1fr))] gap-x-4 gap-y-6`}>
                   {outfits.map((outfit) => (
                     <li key={outfit.id}>
                       <div className={styles.edTileWrap}>
@@ -735,7 +743,7 @@ export default function AvatarStudio() {
             ) : ownedCharacters.length === 0 ? (
               <p className="py-14 text-center text-[var(--ink-soft)]">Todavía no has comprado personajes. <Link href="/mercado" className="font-semibold underline">Búscalos en el Mercado</Link>.</p>
             ) : (
-              <ul className="mt-4 grid grid-cols-[repeat(auto-fill,minmax(140px,1fr))] gap-x-4 gap-y-6">
+              <ul className={`${styles.itemGrid} mt-4 grid grid-cols-[repeat(auto-fill,minmax(140px,1fr))] gap-x-4 gap-y-6`}>
                 {ownedCharacters.map((c) => (
                   <li key={c.id}>
                     <button type="button" className={styles.edTile} onClick={() => applyLook(c.preview)}>
@@ -752,7 +760,7 @@ export default function AvatarStudio() {
                 : query ? "No tienes ninguna pieza con ese nombre." : "Todavía no tienes nada en esta sección. Mira las sugerencias de abajo."}
             </p>
           ) : (
-            <ul className={`${styles.scroll} mt-4 grid max-h-[min(70vh,760px)] grid-cols-[repeat(auto-fill,minmax(132px,1fr))] gap-x-4 gap-y-6 overflow-y-auto pr-1`}>
+            <ul className={`${styles.scroll} ${styles.itemGrid} mt-4 grid max-h-[min(70vh,760px)] grid-cols-[repeat(auto-fill,minmax(132px,1fr))] gap-x-4 gap-y-6 overflow-y-auto pr-1`}>
               {gridItems.map((id) => {
                 const item = catalog.items[id];
                 const equipped = equippedIds.has(id);

@@ -211,6 +211,71 @@ const ART = {
     ],
     colors: { X: "#0c2a1e", G: "#3fd19b", W: "#d6fff0", D: "#1a8a5e" },
   },
+  // ------------------------------------------------ Materiales y equipo (cofres y crafteo)
+  bone: {
+    rows: ["XX.....", "XWX....", ".XWX...", "..XWX..", "...XWX.", "....XWX", ".....XX"],
+    colors: { X: OUT, W: "#efe6cf" },
+  },
+  fang: {
+    rows: ["XXXXXX.", "XWWWWWX", ".XWWWDX", "..XWWX.", "...XWX.", "....XX.", "....X.."],
+    colors: { X: OUT, W: "#fbf5e4", D: "#c9bfa2" },
+  },
+  hide: {
+    rows: [".X...X.", "XBXXXBX", "XBBBBBX", "XBLBBBX", "XBBBBBX", "XBXXXBX", ".X...X."],
+    colors: { X: OUT, B: "#8a5a36", L: "#b9824f" },
+  },
+  ingot: {
+    rows: [".......", "..XXXX.", ".XLLLX.", "XLLGGDX", "XGGGGDX", "XXXXXXX", "......."],
+    colors: { X: OUT, L: "#d5dbe3", G: "#9aa4b1", D: "#626b78" },
+  },
+  essence: {
+    rows: ["...X...", "..XPX..", ".XPPPX.", "XPWPPPX", "XPPPPDX", ".XPPDX.", "..XXX.."],
+    colors: { X: OUT, P: "#7c5cff", W: "#d9ceff", D: "#4b35b5" },
+  },
+  obsidian: {
+    rows: ["..XXX..", ".XOOOX.", "XOWOOOX", "XOOOODX", "XOOODDX", ".XODDX.", "..XXX.."],
+    colors: { X: "#000", O: "#2b1b3d", W: "#8f6cc9", D: "#160d22" },
+  },
+  ember: {
+    rows: ["...X...", "..XRX..", ".XRYRX.", "XRYWYRX", "XRYYYRX", ".XRRRX.", "..XXX.."],
+    colors: { X: OUT, R: "#e5482b", Y: "#ffb02e", W: "#fff2b3" },
+  },
+  crystal: {
+    rows: ["...X...", "..XCX..", ".XCWCX.", ".XCCDX.", ".XCCDX.", "..XDX..", "...X..."],
+    colors: { X: OUT, C: "#58d6ff", W: "#e3f8ff", D: "#1f8ab8" },
+  },
+  abyss: {
+    rows: [".XX.XX.", "XRRXRRX", "XRBRRRX", "XRRRRDX", ".XRRDX.", "..XDX..", "...X..."],
+    colors: { X: "#000", R: "#7a0f2e", B: "#ff5a7a", D: "#3d0617" },
+  },
+  dust: {
+    rows: ["X..X..X", ".......", "..XWX..", ".XWGWX.", "..XWX..", ".......", "X..X..X"],
+    colors: { X: "#a9b7c9", W: "#eef4fb", G: "#c9d6e6" },
+  },
+  sword: {
+    rows: ["......XX", ".....XWX", "....XWX.", "...XWX..", "X.XWX...", ".XGX....", ".BXX....", "B..X...."],
+    colors: { X: OUT, W: "#dfe7f1", G: "#f2c14e", B: "#6b4226" },
+  },
+  axe: {
+    rows: ["..XXX...", ".XWWWX..", "XWWXBX..", "XWX.XBX.", ".X...XBX", "......XB", ".......X", "........"],
+    colors: { X: OUT, W: "#c9d2dc", B: "#6b4226" },
+  },
+  spear: {
+    rows: [".......X", "......XW", ".....XWX", "....XBX.", "...XBX..", "..XBX...", ".XBX....", "XBX....."],
+    colors: { X: OUT, W: "#f1f1f1", B: "#8a5a36" },
+  },
+  armor: {
+    rows: ["XX...XX", "XGXXXGX", "XGGGGGX", ".XGWGX.", ".XGGGX.", ".XGGDX.", "..XXX.."],
+    colors: { X: OUT, G: "#9aa4b1", W: "#e5eaf0", D: "#626b78" },
+  },
+  ring: {
+    rows: ["..XGX..", ".XGWGX.", "..XXX..", ".XYYYX.", "XY...YX", "XY...YX", ".XYYYX."],
+    colors: { X: OUT, G: "#58d6ff", W: "#e3f8ff", Y: "#f2c14e" },
+  },
+  craftBook: {
+    rows: ["XXXXXXX", "XGGGGLX", "XGWWGLX", "XGGGGLX", "XGWWGLX", "XGGGGLX", "XXXXXXX"],
+    colors: { X: OUT, G: "#3d8b3d", W: "#a8e6a1", L: "#efe6cf" },
+  },
   map: {
     rows: [
       "XXXXXXXXXX",

@@ -314,3 +314,63 @@ export function hintFor(zone: ZoneId, id: string, shown: string[]): string[] | n
   };
   return [...wrong].sort((a, b) => rank(a) - rank(b)).slice(0, 2);
 }
+
+// ---------------------------------------------------------------- Preguntas de arena (honor, guerras y PvP)
+
+const MATERIAS: Record<string, string> = {
+  matematicas: "Matemáticas",
+  lectura: "Lectura Crítica",
+  sociales: "Sociales y Ciudadanas",
+  ciencias: "Ciencias Naturales",
+  ingles: "Inglés",
+};
+export type ArenaQuestion = { id: string; enunciado: string; pasaje?: string; pasajeTitulo?: string; opciones: string[]; correcta: string; materia: string; dificultad: 1 | 2 | 3 };
+
+type ArenaSource = { id: string; tema?: string; conceptos?: string[]; competencia?: string; correcta: string; distractores: string[]; pregunta?: string; frente?: string; contexto?: string; pasaje?: string; pasajeTitulo?: string; dificultad?: number };
+
+function materiaDe(a: ArenaSource): string {
+  const conceptId = a.conceptos?.[0] ?? a.id;
+  const concept = ZONES.selva.conceptos.find((c) => c.id === conceptId);
+  const topic = topicOf(conceptId, concept?.tema ?? a.tema ?? "") ?? (a.competencia ?? "");
+  return MATERIAS[topic.split(".")[0]] ?? "Saber 11";
+}
+
+/** Retos de aplicar (dificultad del banco) y conceptos de reconocer (dificultad 1), todos de nivel Saber 11. */
+function arenaPool(): ArenaSource[] {
+  const z = ZONES.selva;
+  return [...(z.aplicar as unknown as ArenaSource[]), ...(z.conceptos as unknown as ArenaSource[]).map((c) => ({ ...c, dificultad: 1 }))]
+    .filter((a) => Array.isArray(a.distractores) && a.distractores.length >= 3 && typeof a.correcta === "string" && (a.pregunta || a.frente));
+}
+
+/**
+ * Una pregunta de nivel Saber 11 elegida por el servidor para clanes, guerras
+ * y PvP. Devuelve también la correcta: la ruta la guarda en la base (tabla
+ * privada) y al navegador solo le manda enunciado y opciones.
+ */
+export function arenaQuestion(exclude: Set<string>, random = Math.random, materia?: string): ArenaQuestion | null {
+  const pool = arenaPool().filter((a) => !exclude.has(a.id) && (!materia || materiaDe(a) === materia));
+  if (!pool.length) return null;
+  const a = pool[Math.floor(random() * pool.length)];
+  const opciones = [a.correcta, ...a.distractores.slice(0, 3)];
+  for (let i = opciones.length - 1; i > 0; i--) {
+    const j = Math.floor(random() * (i + 1));
+    [opciones[i], opciones[j]] = [opciones[j], opciones[i]];
+  }
+  const dif = Math.min(3, Math.max(1, Math.round(a.dificultad ?? 2))) as 1 | 2 | 3;
+  return {
+    id: a.id,
+    enunciado: a.pregunta ? [a.contexto, a.pregunta].filter(Boolean).join("\n\n") : `¿Qué concepto corresponde a esta descripción? ${(a as { reverso?: string }).reverso ?? ""}`.trim(),
+    ...(a.pasaje ? { pasaje: a.pasaje, pasajeTitulo: a.pasajeTitulo } : {}),
+    opciones,
+    correcta: a.correcta,
+    materia: materiaDe(a),
+    dificultad: dif,
+  };
+}
+
+/** Cuántas preguntas de arena hay por materia (para documentar y para pruebas). */
+export function arenaStats() {
+  const out: Record<string, number> = {};
+  for (const a of arenaPool()) out[materiaDe(a)] = (out[materiaDe(a)] ?? 0) + 1;
+  return out;
+}

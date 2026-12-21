@@ -1,0 +1,210 @@
+import { buildArt, drawSprite } from "@/lib/game/world/art";
+
+/**
+ * La fortaleza de un clan, dibujada con arte real del juego:
+ * - Etapa 1 (Campamento): carpas, fogata, empalizadas cortas y estandartes.
+ * - Etapa 2 (Fortín): anillo de empalizada, torres de madera y portón.
+ * - Etapa 3 (Castillo de piedra): murallas de piedra (Pipoya), arco de portón,
+ *   torres y edificios (StarterVillage) según el nivel de cada estructura.
+ * - Etapa 4 (Fortaleza real): muralla más alta, salón del trono y jardines.
+ * - Etapa 5 (Ciudadela imperial): doble muralla, molino y todo el complejo.
+ * Cada estructura mejorada aparece físicamente (herrería, biblioteca,
+ * establos, almacén, vigía, estandartes con el color y el emblema del clan).
+ */
+
+export type FortalezaDatos = { etapa: number; color: string; estandarte: string; emblema: string; niveles: Record<string, number> };
+type Building = { image: string; w: number; h: number; frames: number };
+type Manifest = { village: { buildings: Record<string, Building> }; tiles: { image: string; size: number } };
+
+export const W = 480;
+export const H = 300;
+
+const images = new Map<string, Promise<HTMLImageElement>>();
+function load(src: string) {
+  let p = images.get(src);
+  if (!p) {
+    p = new Promise((resolve, reject) => {
+      const img = new Image();
+      img.onload = () => resolve(img);
+      img.onerror = reject;
+      img.src = src;
+    });
+    images.set(src, p);
+  }
+  return p;
+}
+
+let manifestP: Promise<Manifest> | null = null;
+export function loadFortalezaAssets() {
+  manifestP ??= fetch("/game/el-dorado/manifest.json").then((r) => r.json() as Promise<Manifest>);
+  return manifestP.then(async (m) => {
+    const names = ["chapel", "inn", "house_large_red", "house_large_blue", "shop_smithy_sign", "barn", "house_small_green", "fountain_anim", "windmill_anim", "well", "market_stall_bread"];
+    const imgs = Object.fromEntries(await Promise.all(names.map(async (n) => [n, await load(m.village.buildings[n].image)] as const)));
+    const tiles = await load(m.tiles.image);
+    return { m, imgs, tiles };
+  });
+}
+
+type Assets = Awaited<ReturnType<typeof loadFortalezaAssets>>;
+let art: ReturnType<typeof buildArt> | null = null;
+
+/** Tiles de piedra de Pipoya (columna, fila en la hoja de 16 px). */
+const STONE = [[0, 31], [3, 31], [4, 31]] as const;
+const STONE_BASE = [[0, 32], [3, 32], [4, 32]] as const;
+const COPING = [[0, 27], [1, 27]] as const;
+const ARCH = [[1, 30], [2, 30], [3, 30]] as const;
+
+function tile(g: CanvasRenderingContext2D, a: Assets, c: number, r: number, x: number, y: number) {
+  g.drawImage(a.tiles, c * 16, r * 16, 16, 16, x, y, 16, 16);
+}
+
+/** Lienzo de muralla de piedra (ancho en tiles, alto 2–3), con almenas y, si se pide, el arco del portón al centro. */
+function stoneWall(g: CanvasRenderingContext2D, a: Assets, x: number, y: number, cols: number, rows: number, gate: boolean) {
+  const mid = Math.floor(cols / 2) - 1;
+  for (let i = 0; i < cols; i++) {
+    tile(g, a, COPING[i % 2][0], COPING[i % 2][1], x + i * 16, y - 10);
+    for (let r = 0; r < rows; r++) {
+      const isBase = r === rows - 1;
+      const t = isBase ? STONE_BASE[(i + r) % 3] : STONE[(i * 7 + r) % 3];
+      tile(g, a, t[0], t[1], x + i * 16, y + r * 16);
+    }
+    if (gate && i >= mid && i < mid + 3) {
+      const t = ARCH[i - mid];
+      tile(g, a, t[0], t[1], x + i * 16, y + (rows - 2) * 16);
+      // Interior del portón (oscuro) con el rastrillo de hierro.
+      g.fillStyle = "#151018";
+      g.fillRect(x + i * 16 + 1, y + (rows - 1) * 16, 14, 16);
+      if (i === mid + 1) tile(g, a, 2, 31, x + i * 16, y + (rows - 1) * 16);
+    }
+  }
+}
+
+function building(g: CanvasRenderingContext2D, a: Assets, name: string, cx: number, base: number, frame = 0, scale = 0.5) {
+  const b = a.m.village.buildings[name];
+  const img = a.imgs[name];
+  if (!b || !img) return;
+  const f = b.frames > 1 ? frame % b.frames : 0;
+  g.drawImage(img, f * b.w, 0, b.w, b.h, Math.round(cx - (b.w * scale) / 2), Math.round(base - b.h * scale), Math.round(b.w * scale), Math.round(b.h * scale));
+}
+
+/** Estandarte en pixel art: asta, tela con el patrón y el color del clan, y la marca del emblema. */
+function banner(g: CanvasRenderingContext2D, x: number, y: number, color: string, patron: string, wave: number) {
+  g.fillStyle = "#3b2414";
+  g.fillRect(x, y - 30, 2, 30);
+  g.fillStyle = "#e8c55a";
+  g.fillRect(x - 1, y - 32, 4, 2);
+  const w = 12;
+  const h = 15;
+  for (let i = 0; i < w; i++) {
+    const dy = Math.round(Math.sin((i + wave) / 2.2) * 1);
+    g.fillStyle = color;
+    g.fillRect(x + 2 + i, y - 29 + dy, 1, h);
+    g.fillStyle = "#ffffff55";
+    if (patron === "franjas" && i % 4 < 2) g.fillRect(x + 2 + i, y - 29 + dy + 5, 1, 4);
+    if (patron === "cruz" && (i === 5 || i === 6)) g.fillRect(x + 2 + i, y - 29 + dy, 1, h);
+    if (patron === "diagonal") g.fillRect(x + 2 + i, y - 29 + dy + Math.floor((i * h) / w), 1, 2);
+    if (patron === "partido" && i >= 6) g.fillRect(x + 2 + i, y - 29 + dy, 1, h);
+    if (patron === "chevron") g.fillRect(x + 2 + i, y - 29 + dy + 8 - Math.abs(i - 6), 1, 2);
+  }
+  // Marca del emblema (un punto dorado al centro de la tela).
+  g.fillStyle = "#ffd76a";
+  g.fillRect(x + 6, y - 24, 3, 3);
+  g.fillStyle = "#1a0d12";
+  g.fillRect(x + 2, y - 30, w, 1);
+}
+
+export function drawFortaleza(g: CanvasRenderingContext2D, a: Assets, d: FortalezaDatos, t: number) {
+  art ??= buildArt();
+  const n = (k: string) => d.niveles[k] ?? 0;
+  const frame = Math.floor(t / 160);
+  g.imageSmoothingEnabled = false;
+  // Pasto con variación (como el suelo del mundo).
+  g.fillStyle = "#5d8f3a";
+  g.fillRect(0, 0, W, H);
+  for (let y = 0; y < H; y += 6) for (let x = (y / 6) % 2 ? 3 : 0; x < W; x += 9) {
+    g.fillStyle = (x * 7 + y * 3) % 5 === 0 ? "#4e7d31" : "#679b41";
+    g.fillRect(x, y, 2, 1);
+  }
+  // Camino al portón.
+  g.fillStyle = "#b49364";
+  g.fillRect(W / 2 - 14, 230, 28, H - 230);
+
+  type Item = { y: number; draw: () => void };
+  const items: Item[] = [];
+  const put = (y: number, draw: () => void) => items.push({ y, draw });
+  const sprite = (kind: Parameters<ReturnType<typeof buildArt>["get"]>[0], v: number, x: number, y: number) => {
+    const s = art!.get(kind, v, frame);
+    if (s) put(y, () => drawSprite(g, s, x, y));
+  };
+
+  const etapa = Math.max(1, Math.min(5, d.etapa));
+  // ---------------- Interior: lo que hay dentro crece con cada estructura.
+  sprite("fogata", 0, W / 2, 186);
+  if (etapa <= 2) {
+    sprite("carpa", 0, W / 2 - 70, 160);
+    sprite("carpa", 0, W / 2 + 70, 160);
+    if (etapa === 2 || n("cuartel") > 0) sprite("carpa", 0, W / 2, 140);
+    if (n("almacen") > 0) put(200, () => building(g, a, "market_stall_bread", W / 2 + 110, 200));
+  } else {
+    // Salón del trono: capilla (etapa 3) → posada señorial (etapa 4+, salón ≥ 3).
+    put(140, () => building(g, a, etapa >= 4 && n("salon") >= 3 ? "inn" : "chapel", W / 2, 140));
+    if (n("cuartel") > 0) put(178, () => building(g, a, "house_large_red", W / 2 - 120, 178));
+    if (n("herreria") > 0) put(200, () => building(g, a, "shop_smithy_sign", W / 2 + 112, 200));
+    if (n("biblioteca") > 0) put(176, () => building(g, a, "house_large_blue", W / 2 + 128, 150));
+    if (n("establos") > 0) put(206, () => building(g, a, "barn", W / 2 - 150, 214, 0, 0.42));
+    if (n("almacen") > 0) put(214, () => building(g, a, "house_small_green", W / 2 - 64, 214));
+  }
+  if (n("jardines") > 0) {
+    if (etapa >= 3) put(222, () => building(g, a, "fountain_anim", W / 2 + 54, 226, frame));
+    for (let i = 0; i < Math.min(5, n("jardines") * 2); i++) sprite("arbusto", i, W / 2 - 40 + i * 18, 232);
+  }
+  if (etapa === 5) put(120, () => building(g, a, "windmill_anim", 60, 128, frame, 0.42));
+  if (etapa >= 3) put(232, () => building(g, a, "well", W / 2 - 40, 226));
+
+  // ---------------- Defensas.
+  if (etapa === 1) {
+    for (const x of [W / 2 - 110, W / 2 - 88, W / 2 + 88, W / 2 + 110]) sprite("empalizada", 0, x, 236);
+  } else if (etapa === 2) {
+    // Anillo de empalizada con hueco para el portón.
+    for (let x = 70; x <= W - 70; x += 18) if (Math.abs(x - W / 2) > 18 || n("porton") > 0) sprite("empalizada", x % 2, x, 244);
+    for (let y = 120; y <= 236; y += 14) { sprite("empalizada", 0, 66, y); sprite("empalizada", 1, W - 66, y); }
+    for (let x = 70; x <= W - 70; x += 18) sprite("empalizada", 1, x, 112);
+  } else {
+    const rows = n("murallas") >= 4 || etapa >= 4 ? 3 : 2;
+    const cols = 22;
+    const x0 = W / 2 - (cols * 16) / 2;
+    // Muralla trasera, laterales (columnas de piedra) y frente con portón.
+    put(96, () => stoneWall(g, a, x0, 70, cols, 2, false));
+    for (let y = 104; y < 236; y += 16) {
+      put(y, () => { stoneWall(g, a, x0 - 8, y - 16, 1, 1, false); stoneWall(g, a, x0 + cols * 16 - 8, y - 16, 1, 1, false); });
+    }
+    put(250, () => stoneWall(g, a, x0, 250 - rows * 16, cols, rows, n("porton") > 0));
+    if (etapa === 5) {
+      // Ciudadela: segunda muralla exterior (más baja) delante.
+      put(290, () => { stoneWall(g, a, 16, 266, 12, 2, false); stoneWall(g, a, W - 16 - 12 * 16, 266, 12, 2, false); });
+    }
+  }
+  // Torres: 2 en el frente desde el nivel 1, 4 desde el 3; la torre de vigía atrás.
+  const towers = etapa === 1 ? 0 : n("torres") >= 3 || etapa >= 4 ? 4 : n("torres") >= 1 || etapa >= 2 ? 2 : 0;
+  const tx = etapa >= 3 ? 188 : 160;
+  if (towers >= 2) { sprite("torre", 0, W / 2 - tx, 252); sprite("torre", 0, W / 2 + tx, 252); }
+  if (towers >= 4) { sprite("torre", 0, W / 2 - tx, 126); sprite("torre", 0, W / 2 + tx, 126); }
+  if (n("vigia") > 0) sprite("torre", 0, W / 2 + 72, 116);
+  // Faroles a los lados del camino.
+  if (etapa >= 2) { sprite("farol", 0, W / 2 - 26, 262); sprite("farol", 0, W / 2 + 26, 262); }
+
+  // Estandartes: uno por nivel (y dos de base).
+  const flags = 2 + n("estandartes");
+  for (let i = 0; i < flags; i++) {
+    const side = i % 2 ? 1 : -1;
+    const k = Math.floor(i / 2);
+    const x = W / 2 + side * (40 + k * 34);
+    const y = etapa >= 3 ? 74 : 132;
+    put(y, () => banner(g, x, y, d.color, d.estandarte, t / 120 + i));
+  }
+
+  items.sort((p, q) => p.y - q.y);
+  for (const it of items) it.draw();
+}
+
+export const ETAPAS = ["Campamento", "Fortín", "Castillo de piedra", "Fortaleza real", "Ciudadela imperial"];

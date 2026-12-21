@@ -1,0 +1,56 @@
+/* Escenario del avatar en el celular (estilo Roblox). En escritorio no se muestra. */
+.stage {
+  position: relative;
+  display: none;
+  height: min(46vh, 380px);
+  overflow: hidden;
+  border-radius: 0 0 18px 18px;
+  /* Fondo de bloques grises, como la sala de personalizar de Roblox. */
+  background:
+    linear-gradient(180deg, transparent 62%, #00000026 100%),
+    linear-gradient(90deg, #d9dde4 0 12%, #c9ced7 12% 13%, #dfe3ea 13% 31%, #c4c9d2 31% 32%, #e3e6ec 32% 68%, #c4c9d2 68% 69%, #dfe3ea 69% 87%, #c9ced7 87% 88%, #d9dde4 88%),
+    #dde1e7;
+}
+:global(.dark) .stage, :global([data-theme="dark"]) .stage {
+  background:
+    linear-gradient(180deg, transparent 60%, #0000004d 100%),
+    linear-gradient(90deg, #2c2f37 0 12%, #24272e 12% 13%, #31343c 13% 31%, #222429 31% 32%, #353840 32% 68%, #222429 68% 69%, #31343c 69% 87%, #24272e 87% 88%, #2c2f37 88%),
+    #2d3038;
+}
+@media (max-width: 760px) {
+  .stage { display: block; }
+}
+
+.switch {
+  position: absolute; top: 10px; left: 50%; z-index: 3; transform: translateX(-50%);
+  display: flex; gap: 2px; padding: 3px; border-radius: 999px; background: #ffffffd9; box-shadow: 0 2px 8px #0002;
+}
+.switch a { padding: 6px 14px; border-radius: 999px; font-size: 13px; font-weight: 700; color: #3b3f4a; }
+.switch a[aria-current="page"] { background: #2b2f3a; color: #fff; }
+:global(.dark) .switch, :global([data-theme="dark"]) .switch { background: #14161bd9; }
+:global(.dark) .switch a, :global([data-theme="dark"]) .switch a { color: #c9cdd8; }
+:global(.dark) .switch a[aria-current="page"], :global([data-theme="dark"]) .switch a[aria-current="page"] { background: #f1f3f8; color: #14161b; }
+
+.coins { position: absolute; top: 52px; right: 12px; z-index: 3; display: inline-flex; align-items: center; gap: 5px; padding: 5px 10px; border-radius: 999px; background: #ffffffe6; color: #1d2028; font-size: 13px; font-weight: 800; }
+:global(.dark) .coins, :global([data-theme="dark"]) .coins { background: #14161be6; color: #f1f3f8; }
+
+.tools { position: absolute; top: 52px; left: 12px; z-index: 3; display: flex; flex-direction: column; gap: 6px; }
+.tools button { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 10px; background: #ffffffe6; color: #2b2f3a; box-shadow: 0 1px 4px #0002; }
+:global(.dark) .tools button, :global([data-theme="dark"]) .tools button { background: #14161be6; color: #f1f3f8; }
+
+/* La cámara: el punto de la zona elegida queda al centro del escenario y se acerca desde ahí. */
+.camera {
+  position: absolute; left: 50%; top: 54%;
+  transform: translate(-50%, calc(-1 * var(--cam-y, 55%))) scale(var(--cam-scale, 1));
+  transform-origin: 50% var(--cam-y, 55%);
+  transition: transform 450ms cubic-bezier(.2,.8,.2,1), transform-origin 450ms cubic-bezier(.2,.8,.2,1);
+}
+.camera canvas { display: block; image-rendering: pixelated; }
+
+.extra { position: absolute; right: 12px; bottom: 12px; z-index: 3; display: flex; gap: 6px; }
+
+.switch a:focus-visible, .tools button:focus-visible { outline: 2px solid #3b82f6; outline-offset: 2px; }
+
+@media (prefers-reduced-motion: reduce) {
+  .camera { transition: none; }
+}

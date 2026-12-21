@@ -15,6 +15,7 @@ import { ANIM, drawActor, type ActorSprites, type GameAnim } from "@/lib/game/sp
 import { canHear, canSee, decide, sensesOf } from "@/lib/game/ai/percepcion.mjs";
 import { chooseThreat, findGridPath, fleePoint } from "@/lib/game/ai/tacticas.mjs";
 import { drawSprite, type ArtSet } from "./art";
+import { Fauna, type FaunaManifest } from "./fauna";
 import { CELL, T, TILE, isSolid, terrainAt, zoneAt, type EnemySpecies, type Poi, type SpawnZone, type WorldMap, type Zone } from "./map";
 import { hash2, makeCanvas } from "./pixel";
 
@@ -97,7 +98,8 @@ export type Actor = {
 
 export type Interactable =
   | { type: "npc"; actor: Actor; label: string }
-  | { type: "poi"; poi: Poi; label: string };
+  | { type: "poi"; poi: Poi; label: string }
+  | { type: "animal"; label: string };
 
 export type WorldEvents = {
   interact: (target: Interactable) => void;
@@ -174,6 +176,71 @@ export class World {
   private font = "monospace";
 
   events: Partial<WorldEvents> = {};
+  /** Fauna autónoma (no son criaturas de combate). Se crea cuando llega el manifiesto de sprites. */
+  fauna: Fauna | null = null;
+  /**
+   * Otros jugadores conectados a la misma instancia (Realtime). Solo se
+   * dibujan: su posición llega por Broadcast y se interpola ~120 ms atrás
+   * para que el movimiento sea suave aunque los mensajes lleguen a 4 Hz.
+   */
+  private remotes = new Map<string, { nombre: string; color: string; sprites: ActorSprites | null; buf: { t: number; x: number; y: number; dir: AvatarDirection; moving: boolean; running: boolean }[]; x: number; y: number; dir: AvatarDirection; moving: boolean; running: boolean; step: number; stepTime: number }>();
+
+  /** Fortalezas de clanes que el jugador conoce (la suya y las descubiertas): estandarte y nombre en su lugar del mapa. */
+  private fortalezas: { id: string; nombre: string; etiqueta: string; color: string; x: number; y: number }[] = [];
+  setFortalezas(list: { id: string; nombre: string; etiqueta: string; color: string; x: number; y: number }[]) {
+    this.fortalezas = list.filter((f) => Number.isFinite(f.x) && Number.isFinite(f.y) && /^#[0-9a-f]{6}$/i.test(f.color)).slice(0, 60);
+  }
+
+  setRemote(id: string, meta: { nombre: string; color?: string; sprites?: ActorSprites | null }) {
+    const r = this.remotes.get(id);
+    if (r) {
+      r.nombre = meta.nombre;
+      if (meta.sprites !== undefined) r.sprites = meta.sprites;
+      return;
+    }
+    this.remotes.set(id, { nombre: meta.nombre, color: meta.color ?? "#9fe7ff", sprites: meta.sprites ?? null, buf: [], x: -9999, y: -9999, dir: 2, moving: false, running: false, step: 0, stepTime: 0 });
+  }
+
+  pushRemote(id: string, s: { x: number; y: number; dir: number; moving: boolean; running: boolean }) {
+    const r = this.remotes.get(id);
+    if (!r || !Number.isFinite(s.x) || !Number.isFinite(s.y)) return;
+    const dir = (Math.max(0, Math.min(3, Math.round(s.dir))) as AvatarDirection);
+    if (r.buf.length === 0) Object.assign(r, { x: s.x, y: s.y, dir });
+    r.buf.push({ t: this.time, x: s.x, y: s.y, dir, moving: Boolean(s.moving), running: Boolean(s.running) });
+    if (r.buf.length > 8) r.buf.shift();
+  }
+
+  removeRemote(id: string) {
+    this.remotes.delete(id);
+  }
+
+  remoteCount() {
+    return this.remotes.size;
+  }
+
+  private updateRemotes(dt: number) {
+    const at = this.time - 120;
+    for (const r of this.remotes.values()) {
+      const b = r.buf;
+      if (!b.length) continue;
+      while (b.length >= 2 && b[1].t <= at) b.shift();
+      const a = b[0];
+      const n = b[1];
+      if (n && at >= a.t) {
+        const k = Math.min(1, (at - a.t) / Math.max(1, n.t - a.t));
+        r.x = a.x + (n.x - a.x) * k;
+        r.y = a.y + (n.y - a.y) * k;
+        r.dir = n.dir;
+        r.moving = n.moving;
+        r.running = n.running;
+      } else {
+        r.x = a.x; r.y = a.y; r.dir = a.dir; r.moving = a.moving; r.running = a.running;
+      }
+      r.stepTime += dt;
+      const ms = r.moving ? (r.running ? 70 : 100) : 420;
+      while (r.stepTime >= ms) { r.stepTime -= ms; r.step = (r.step + 1) % 8; }
+    }
+  }
   onFootstep: (() => void) | null = null;
 
   constructor(
@@ -421,6 +488,42 @@ export class World {
     return { x: z.x, y: z.y };
   }
 
+  /** Fogata más cercana a la casa del NPC (a menos de 700 px), punto de reunión. */
+  private socialSpot(a: Actor) {
+    let best: { x: number; y: number } | null = null;
+    let bestD = 700;
+    const h = a.home ?? a;
+    for (const poi of this.map.pois) {
+      if (poi.kind !== "fogata") continue;
+      const d = Math.hypot(poi.x - h.x, poi.y - h.y);
+      if (d < bestD) { best = poi; bestD = d; }
+    }
+    return best;
+  }
+
+  /** Conversación entre vecinos que coinciden en la fogata: se miran y se turnan las frases. */
+  private chat(a: Actor) {
+    if (a.bubble || this.time < (a.bubbleCooldown ?? 0)) return;
+    for (const b of this.actors.values()) {
+      if (b === a || b.kind !== "npc" || b.hidden || b.bubble || Math.hypot(b.x - a.x, b.y - a.y) > 46) continue;
+      a.dir = dirTo(a, b);
+      b.dir = dirTo(b, a);
+      const temas = [
+        ["¿Supiste lo del aprendiz?", "Dicen que ya responde como un sabio."],
+        ["Anoche vi luces en el bosque.", "Serán los olvidadizos otra vez…"],
+        ["La cosecha viene buena este año.", "Si la niebla nos deja, sí."],
+        ["¿Repasaste lo de ayer?", "Un poco cada día, como dice el Sabio."],
+        ["Hay un clan nuevo en la pradera.", "He visto sus estandartes desde el camino."],
+      ];
+      const [l1, l2] = temas[Math.floor(Math.random() * temas.length)];
+      a.bubble = { text: l1, until: this.time + 2600 };
+      b.bubbleCooldown = this.time + 2400;
+      window.setTimeout(() => { if (!b.hidden) b.bubble = { text: l2, until: this.time + 2600 }; }, 2500);
+      a.bubbleCooldown = this.time + 9000 + Math.random() * 6000;
+      return;
+    }
+  }
+
   /** Punto libre en un radio: los destinos nunca caen en agua, árboles ni rocas. */
   private freePointNear(cx: number, cy: number, r: number) {
     for (let i = 0; i < 16; i++) {
@@ -431,6 +534,21 @@ export class World {
       if (!this.blockedAt(x, y) && !this.blockedAt((x + cx) / 2, (y + cy) / 2)) return { x, y };
     }
     return { x: cx, y: cy };
+  }
+
+  /** Puebla el mundo con animales (una sola vez; en el Inframundo no hay fauna). */
+  setFauna(manifest: FaunaManifest) {
+    if (this.fauna || this.infernal) return;
+    this.fauna = new Fauna(manifest, this.map.zones, {
+      blocked: (x, y) => this.blockedAt(x, y),
+      water: (x, y) => { const t = terrainAt(this.map, x, y); return t === T.WATER || t === T.DEEP; },
+      player: this.player,
+      threats: () => {
+        const out: { x: number; y: number }[] = [];
+        for (const a of this.actors.values()) if (a.kind === "enemy" && a.state !== "dead" && !a.hidden) out.push(a);
+        return out;
+      },
+    }, this.map.seed);
   }
 
   private blockedAt(x: number, y: number) {
@@ -498,6 +616,8 @@ export class World {
       this.updateWeather(dt);
       this.updatePlayer(dt);
       this.updateActors(dt);
+      this.fauna?.update(dt, this.time, { x: this.camX, y: this.camY, w: this.vw, h: this.vh });
+      this.updateRemotes(dt);
       this.updateInteract();
     } else {
       this.player.moving = false;
@@ -664,7 +784,7 @@ export class World {
       const threat = chooseThreat(a, enemies, {
         radius: 195,
         includeEngaged: true,
-        canPerceive: (e, distance) =>
+        canPerceive: (e: Actor, distance: number) =>
           this.canPerceive(a, e, senses, 195) ||
           ((e.state === "chase" || e.state === "search") && distance < 125),
       });
@@ -733,7 +853,7 @@ export class World {
       const target = chooseThreat(a, candidates, {
         radius: 265,
         preferredId,
-        canPerceive: (e, distance) =>
+        canPerceive: (e: Actor, distance: number) =>
           this.canPerceive(a, e, senses, 265) ||
           (e.id === preferredId && distance <= 255),
       });
@@ -942,6 +1062,19 @@ export class World {
       return;
     }
 
+    // Horario del día: al mediodía (12–13 h) y al atardecer (18–19 h) la gente
+    // deja el oficio y va a la fogata más cercana a conversar con los vecinos.
+    const hour = this.clock / 60;
+    const social = !a.fighter && ((hour >= 12 && hour < 13.5) || (hour >= 18 && hour < 19.5));
+    if (social && !a.target && this.time >= (a.idleUntil ?? 0)) {
+      const spot = this.socialSpot(a);
+      if (spot) {
+        a.target = this.freePointNear(spot.x, spot.y + 18, 40);
+        a.idleUntil = 0;
+      }
+    }
+    if (social && !a.target && this.time < (a.idleUntil ?? 0)) this.chat(a);
+
     if (!a.target || this.time < (a.idleUntil ?? 0)) {
       if (this.time >= (a.idleUntil ?? 0)) {
         const home = a.home!;
@@ -1032,7 +1165,7 @@ export class World {
             cellSize: CELL,
             maxRadius: 22,
             maxNodes: 1800,
-            isBlocked: (cellX, cellY) => this.blockedAt((cellX + 0.5) * CELL, (cellY + 0.5) * CELL),
+            isBlocked: (cellX: number, cellY: number) => this.blockedAt((cellX + 0.5) * CELL, (cellY + 0.5) * CELL),
           },
         );
         if (route.length) {
@@ -1123,7 +1256,7 @@ export class World {
       );
       const defender = chooseThreat(a, defenders, {
         radius: Math.min(220, senses.vista),
-        canPerceive: (n) => this.canPerceive(a, n, senses, Math.min(220, senses.vista)),
+        canPerceive: (n: Actor) => this.canPerceive(a, n, senses, Math.min(220, senses.vista)),
       });
       if (defender && this.beginDuel(defender, a)) return;
     }
@@ -1243,9 +1376,16 @@ export class World {
         bestD = d;
       }
     }
+    // Animales domésticos: se pueden acariciar (si no hay nada más cerca).
+    const pet = !best && this.fauna ? this.fauna.nearestPettable(p.x, p.y) : null;
+    if (pet) best = { type: "animal", label: `Acariciar: ${pet.species === "dog" ? "Perro" : pet.species === "cat" ? "Gato" : pet.species === "horse" ? "Caballo" : pet.species === "cow" ? "Vaca" : "Cerdo"}` };
     this.nearest = best;
     if (this.interactQueued) {
       this.interactQueued = false;
+      if (pet && this.fauna) {
+        this.spawnText(pet.x, pet.y - 34, this.fauna.pet(pet, p, this.time), "#ffd6e7");
+        return;
+      }
       if (best) {
         if (best.type === "npc") this.faceEachOther(p, best.actor);
         this.events.interact?.(best);
@@ -1498,6 +1638,48 @@ export class World {
     for (const a of this.actors.values()) {
       if (a.x < left - 40 || a.x > left + this.vw + 40 || a.y < top - 10 || a.y > top + this.vh + 70) continue;
       items.push({ y: a.y, draw: () => drawChar(a) });
+    }
+    for (const f of this.fortalezas) {
+      if (f.x < left - 40 || f.x > left + this.vw + 40 || f.y < top - 10 || f.y > top + this.vh + 60) continue;
+      items.push({ y: f.y, draw: () => {
+        const x = Math.round(f.x);
+        const y = Math.round(f.y);
+        v.fillStyle = "#3b2414";
+        v.fillRect(x, y - 34, 2, 34);
+        for (let i = 0; i < 14; i++) {
+          v.fillStyle = f.color;
+          v.fillRect(x + 2 + i, y - 33 + Math.round(Math.sin((this.time / 140 + i) / 2.2)), 1, 16);
+        }
+        v.fillStyle = "#ffd76a";
+        v.fillRect(x + 7, y - 27, 3, 3);
+        v.font = "7px monospace";
+        v.textAlign = "center";
+        v.lineWidth = 2;
+        v.strokeStyle = "#000";
+        v.fillStyle = "#ffe9a8";
+        v.strokeText(`[${f.etiqueta}] ${f.nombre}`, x + 8, y - 38);
+        v.fillText(`[${f.etiqueta}] ${f.nombre}`, x + 8, y - 38);
+      } });
+    }
+    for (const r of this.remotes.values()) {
+      if (!r.sprites || r.x < left - 40 || r.x > left + this.vw + 40 || r.y < top - 10 || r.y > top + this.vh + 70) continue;
+      items.push({ y: r.y, draw: () => {
+        const anim: GameAnim = r.moving ? (r.running && r.sprites!.layers.run?.length ? "run" : "walk") : "idle";
+        drawActor(v, r.sprites!, anim, r.step, r.dir, Math.round(r.x - 32), Math.round(r.y - 60), 1);
+        v.font = "7px monospace";
+        v.textAlign = "center";
+        v.lineWidth = 2;
+        v.strokeStyle = "#000";
+        v.fillStyle = r.color;
+        v.strokeText(r.nombre, Math.round(r.x), Math.round(r.y - 52));
+        v.fillText(r.nombre, Math.round(r.x), Math.round(r.y - 52));
+      } });
+    }
+    if (this.fauna) {
+      for (const an of this.fauna.animals) {
+        if (an.x < left - 60 || an.x > left + this.vw + 60 || an.y < top - 10 || an.y > top + this.vh + 80) continue;
+        items.push({ y: an.y, draw: () => this.fauna!.draw(v, an) });
+      }
     }
     items.sort((a, b) => a.y - b.y);
     for (const it of items) it.draw();
@@ -2079,8 +2261,8 @@ export class World {
     // Aviso de interacción.
     if (this.nearest && !this.paused) {
       const t = this.nearest;
-      const wx = t.type === "npc" ? t.actor.x : t.poi.x;
-      const wy = t.type === "npc" ? t.actor.y - 70 : t.poi.y - 40;
+      const wx = t.type === "npc" ? t.actor.x : t.type === "poi" ? t.poi.x : this.player.x;
+      const wy = t.type === "npc" ? t.actor.y - 70 : t.type === "poi" ? t.poi.y - 40 : this.player.y - 70;
       this.drawPrompt(sx(wx), sy(wy), t.label);
     }
 

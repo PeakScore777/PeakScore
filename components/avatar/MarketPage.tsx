@@ -7,6 +7,8 @@ import { createPortal } from "react-dom";
 import { useDeferredValue, useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { Check, ChevronDown, ChevronLeft, ChevronRight, RotateCcw, Search, Shirt, X } from "lucide-react";
 import AvatarCanvas from "@/components/avatar/AvatarCanvas";
+import MobileAvatarStage from "@/components/avatar/MobileAvatarStage";
+import { cameraFocus, type CameraFocus } from "@/lib/avatar/camera-focus";
 import ItemThumbnail from "@/components/avatar/ItemThumbnail";
 import styles from "@/components/avatar/avatar-studio.module.css";
 import {
@@ -806,6 +808,11 @@ export default function MarketPage() {
           <CharacterDetail key={selectedCharacter.id} {...shared} character={selectedCharacter} />
         ) : (
           <>
+            {/* Celular: tu avatar arriba (estilo Roblox); la cámara se acerca según la categoría. */}
+            <div className={styles.mobileStageWrap}>
+              <MobileAvatarStage catalog={catalog} config={baseAvatar} focus={cameraFocus(category === "personajes" || category === "linajes" ? null : category, groupId)}
+                coins={ownership.infiniteCoins ? null : ownership.coins} mode="mercado" label="Tu avatar" />
+            </div>
             <header className="flex flex-wrap items-center gap-3">
               <h1 className={`${styles.display} mr-auto text-3xl sm:text-4xl`}>Mercado</h1>
               <div
@@ -886,7 +893,7 @@ export default function MarketPage() {
             {total === 0 ? (
               <p className="py-16 text-center text-[var(--ink-soft)]">Nada coincide con esos filtros. Quita alguno o busca otra palabra.</p>
             ) : (
-              <ul className="mt-4 grid grid-cols-[repeat(auto-fill,minmax(168px,1fr))] gap-x-5 gap-y-7">
+              <ul className={`${styles.itemGrid} mt-4 grid grid-cols-[repeat(auto-fill,minmax(168px,1fr))] gap-x-5 gap-y-7`}>
                 {category === "linajes"
                   ? lineageList.slice(from, from + PAGE_SIZE).map((c) => (
                     <li key={c.id}>
@@ -989,12 +996,14 @@ type DetailShared = {
   onOpen: (selection: Selection) => void;
 };
 
-function Stage({ catalog, config, label, rarity, children }: { catalog: LpcCatalog; config: AvatarConfig; label: string; rarity: ShopRarity; children?: ReactNode }) {
+function Stage({ catalog, config, label, rarity, focus, children }: { catalog: LpcCatalog; config: AvatarConfig; label: string; rarity: ShopRarity; focus?: CameraFocus; children?: ReactNode }) {
   const [animation, setAnimation] = useState<AvatarAnimation>("idle");
   const [direction, setDirection] = useState<AvatarDirection>(2);
   return (
     <div className={styles.detailStage} data-rarity={rarity}>
-      <div className="relative z-[1] mb-[6%]">
+      {/* En el celular la cámara se acerca a la pieza (cabeza, torso, pies…). */}
+      <div className={`relative z-[1] mb-[6%] ${styles.detailCam}`} data-zone={focus?.zone ?? "full"}
+        style={focus ? ({ "--cam-scale": focus.scale, "--cam-y": `${focus.y}%` } as React.CSSProperties) : undefined}>
         <AvatarCanvas catalog={catalog} config={config} animation={animation} direction={direction} scale={4} label={label} />
       </div>
       <div className="absolute bottom-4 left-4 z-[2] flex flex-wrap gap-2">
@@ -1085,7 +1094,7 @@ function PieceDetail({ catalog, shop, baseAvatar, ownedItems, coins, infiniteCoi
     <article>
       <BackLink onOpen={onOpen} />
       <div className="mt-4 grid gap-8 lg:grid-cols-[minmax(0,560px)_1fr]">
-        <Stage catalog={catalog} config={trying ? worn : baseAvatar} label={name} rarity={rarity}>
+        <Stage catalog={catalog} config={trying ? worn : baseAvatar} label={name} rarity={rarity} focus={cameraFocus(null, item.g)}>
           <button type="button" className={styles.stageButton} data-strong="true" onClick={() => setTrying((t) => !t)}>
             {trying ? "Quitar" : "Probar"}
           </button>

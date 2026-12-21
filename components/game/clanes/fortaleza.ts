@@ -113,21 +113,22 @@ function banner(g: CanvasRenderingContext2D, x: number, y: number, color: string
   g.fillRect(x + 2, y - 30, w, 1);
 }
 
-export function drawFortaleza(g: CanvasRenderingContext2D, a: Assets, d: FortalezaDatos, t: number) {
+export function drawFortaleza(g: CanvasRenderingContext2D, a: Assets, d: FortalezaDatos, t: number, transparentGround = false) {
   art ??= buildArt();
   const n = (k: string) => d.niveles[k] ?? 0;
   const frame = Math.floor(t / 160);
   g.imageSmoothingEnabled = false;
-  // Pasto con variación (como el suelo del mundo).
-  g.fillStyle = "#5d8f3a";
-  g.fillRect(0, 0, W, H);
-  for (let y = 0; y < H; y += 6) for (let x = (y / 6) % 2 ? 3 : 0; x < W; x += 9) {
-    g.fillStyle = (x * 7 + y * 3) % 5 === 0 ? "#4e7d31" : "#679b41";
-    g.fillRect(x, y, 2, 1);
+  // Modo integrado: el terreno lo pinta el mundo y la fortaleza solo aporta sus estructuras.
+  if (!transparentGround) {
+    g.fillStyle = "#5d8f3a";
+    g.fillRect(0, 0, W, H);
+    for (let y = 0; y < H; y += 6) for (let x = (y / 6) % 2 ? 3 : 0; x < W; x += 9) {
+      g.fillStyle = (x * 7 + y * 3) % 5 === 0 ? "#4e7d31" : "#679b41";
+      g.fillRect(x, y, 2, 1);
+    }
+    g.fillStyle = "#b49364";
+    g.fillRect(W / 2 - 14, 230, 28, H - 230);
   }
-  // Camino al portón.
-  g.fillStyle = "#b49364";
-  g.fillRect(W / 2 - 14, 230, 28, H - 230);
 
   type Item = { y: number; draw: () => void };
   const items: Item[] = [];

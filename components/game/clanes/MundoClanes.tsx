@@ -12,6 +12,13 @@ import { ETAPAS, H as FH, W as FW, drawFortaleza, loadFortalezaAssets } from "@/
 
 type Fortaleza = { id: string; nombre: string; etiqueta: string; color: string; nivel: number; etapa: number; honor_total: number; x: number; y: number; region: string };
 type Zona = { id: string; x: number; y: number; r: number; nombre: string };
+type RenderWorld = {
+  ground: HTMLCanvasElement;
+  objects: { x: number; y: number; sprite: { canvas: HTMLCanvasElement; ax: number; ay: number } }[];
+  w: number;
+  h: number;
+  zonas: Zona[];
+};
 
 const REGION: Record<string, string> = { aldea: "Aldea Guatavita", pradera: "Pradera del Colibrí", laguna: "Laguna de Iraca", ruinas: "Ruinas del Sol", rio: "Río Funza", bosque: "Bosque de la Niebla", cueva: "Cueva de los Huesos", templo: "Templo del Jaguar", paramo: "Páramo de Sumapaz", desierto: "Desierto de la Tatacoa", cementerio: "Cementerio Olvidado", puerto: "Puerto del Río", campamento: "Campamento Orco", torre: "Torre del Astrónomo" };
 
@@ -29,7 +36,7 @@ export default function MundoClanes({ fortalezas, propio, regiones, exploradas, 
 }) {
   const wrap = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
-  const [world, setWorld] = useState<{ mini: HTMLCanvasElement; w: number; h: number; zonas: Zona[] } | null>(null);
+  const [world, setWorld] = useState<RenderWorld | null>(null);
   const [thumbs, setThumbs] = useState<Map<string, HTMLCanvasElement>>(new Map());
   const [sel, setSel] = useState<{ kind: "clan"; f: Fortaleza } | { kind: "zona"; z: Zona } | null>(null);
   const [busy, setBusy] = useState(false);
@@ -79,7 +86,7 @@ export default function MundoClanes({ fortalezas, propio, regiones, exploradas, 
         g.scale(scale, scale);
         const lv = Math.min(5, Math.ceil(f.nivel / 8));
         const niveles = Object.fromEntries(["murallas", "torres", "porton", "salon", "cuartel", "herreria", "biblioteca", "establos", "almacen", "jardines", "estandartes", "vigia"].map((k) => [k, lv]));
-        drawFortaleza(g, a, { etapa: f.etapa, color: f.color, estandarte: "franjas", emblema: "sol", niveles }, 0);
+        drawFortaleza(g, a, { etapa: f.etapa, color: f.color, estandarte: "franjas", emblema: "sol", niveles }, 0, true);
         out.set(f.id, c);
       }
       if (alive) setThumbs(out);

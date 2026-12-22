@@ -8,7 +8,7 @@
  * del ruido, así el mundo se siente natural y no una cuadrícula.
  */
 import { DECO_SIZE } from "./deco-catalog";
-import { fbm, hash2, seeded } from "./pixel";
+import { fbm, hash2, noise2, seeded } from "./pixel";
 
 export const TILE = 32;
 export const MAP_W = 136;
@@ -840,89 +840,259 @@ export function buildWorld(seed = 7719): WorldMap {
   };
 }
 
-/** Genera un territorio determinista a partir de coordenadas globales. */
-export function buildWorldChunk(chunkX: number, chunkY: number): WorldMap {
-  const seed = worldChunkSeed(chunkX, chunkY);
-  const base = buildWorld(seed);
-  if (chunkX === 0 && chunkY === 0) return base;
+/**
+ * Generación geográfica global. Las muestras usan coordenadas absolutas de
+ * tiles; por eso dos chunks vecinos comparten exactamente la misma función
+ * de terreno y no aparecen cortes aleatorios en las costas.
+ */
+const WORLD_FIELD_SEED = 20261221;
+const REMOTE_CHUNK_CACHE_LIMIT = 4;
+const remoteChunkCache = new Map<string, WorldMap>();
 
-  // Los chunks remotos reciben climas diferentes y una dificultad que aumenta
-  // con la distancia. El primer territorio queda intacto para conservar la historia.
-  const climate = Math.floor(hash2(chunkX, chunkY, seed + 29) * 4);
-  for (let y = 0; y < base.h; y++) for (let x = 0; x < base.w; x++) {
-    const i = y * base.w + x;
-    const tile = base.ground[i];
-    if (tile !== T.GRASS && tile !== T.MEADOW && tile !== T.FOREST && tile !== T.SWAMP) continue;
-    const noise = hash2(x, y, seed + 311);
-    if (climate === 0 && noise > 0.64) base.ground[i] = T.FOREST;
-    else if (climate === 1) base.ground[i] = noise > 0.82 ? T.SAND : T.DESERT;
-    else if (climate === 2) base.ground[i] = noise > 0.76 ? T.STONE : T.PARAMO;
-    else if (climate === 3) base.ground[i] = noise > 0.62 ? T.SWAMP : T.FOREST;
+function worldLandScore(globalX: number, globalY: number) {
+  // Una muestra por escala, sin octavas costosas por cada tile.
+  const continental = noise2(globalX / 680, globalY / 580, WORLD_FIELD_SEED);
+  const coastline = noise2(globalX / 145, globalY / 125, WORLD_FIELD_SEED + 1);
+  const detail = noise2(globalX / 42, globalY / 38, WORLD_FIELD_SEED + 2);
+  const distantLand = continental * 0.74 + coastline * 0.20 + detail * 0.06;
+  // El continente inicial protege las primeras regiones para que el viaje a
+  // pie siga siendo posible antes de implementar la navegación marítima.
+  const homeDistance = Math.hypot(globalX / 450, globalY / 380);
+  const homeContinent = 0.73 - homeDistance * 0.23;
+  return Math.max(distantLand, homeContinent);
+}
+
+/** Devuelve el terreno de un tile global. También sirve para comprobar continuidad entre chunks. */
+export function worldTerrainAtGlobalTile(globalX: number, globalY: number): Terrain {
+  const land = worldLandScore(globalX, globalY);
+  if (land < 0.425) return T.DEEP;
+  if (land < 0.485) return T.WATER;
+  if (land < 0.535) return T.SAND;
+
+  const heat = noise2(globalX / 520, globalY / 460, WORLD_FIELD_SEED + 3);
+  const moisture = noise2(globalX / 295, globalY / 255, WORLD_FIELD_SEED + 5);
+  const relief = noise2(globalX / 100, globalY / 90, WORLD_FIELD_SEED + 7);
+
+  // Lagunas y humedales interiores; la costa sigue gobernada por landScore.
+  if (land > 0.58) {
+    const lake = noise2(globalX / 46, globalY / 41, WORLD_FIELD_SEED + 9);
+    if (lake > 0.845) return T.DEEP;
+    if (lake > 0.795) return T.WATER;
+    if (lake > 0.765) return T.SAND;
+
+    // Ríos sinuosos calculados en coordenadas globales: continúan al cambiar
+    // de chunk sin almacenar caminos ni hacer búsquedas durante el render.
+    const warp = noise2(globalX / 190, globalY / 170, WORLD_FIELD_SEED + 11);
+    const river = Math.abs(Math.sin(globalX / 58 + warp * 5 + globalY / 340 + Math.sin(globalY / 180) * 0.7));
+    if (river < 0.035) return T.WATER;
+    if (river < 0.055) return T.SAND;
   }
 
-  const distance = Math.hypot(chunkX, chunkY);
-  const levelShift = Math.min(32, Math.floor(distance * 0.65));
-  const flipX = hash2(chunkX, chunkY, seed + 71) > 0.5;
-  const flipY = hash2(chunkX, chunkY, seed + 137) > 0.5;
-  const prefix = `w${signedBase36(chunkX)}-${signedBase36(chunkY)}-`;
-  if (!flipX && !flipY) {
-    return {
-      ...base,
-      objects: base.objects.filter((o) => o.kind !== "portal").map((o) => ({
-        ...o, id: prefix + o.id,
-        ...(o.ref && o.kind !== "deco" && o.kind !== "barco" && o.kind !== "letrero" ? { ref: prefix + o.ref } : {}),
-      })),
-      pois: base.pois.filter((p) => p.kind !== "portal").map((p) => ({
-        ...p, id: prefix + p.id, ref: p.kind === "letrero" ? p.ref : prefix + p.ref,
-      })),
-      spawns: base.spawns.map((z) => ({
-        ...z, id: prefix + z.id,
-        levels: [Math.min(40, z.levels[0] + levelShift), Math.min(40, z.levels[1] + levelShift)] as [number, number],
-      })),
-      // Los NPC de historia viven en la región original. En otros chunks
-      // aparecen habitantes de aldea y fauna genéricos, sin clonar al Sabio/Yuma.
-      npcs: [],
-    };
+  if (relief > 0.79) return T.STONE;
+  if (heat < 0.255) return T.PARAMO;
+  if (heat > 0.69 && moisture < 0.47) return T.DESERT;
+  if (moisture > 0.69 && heat > 0.47) return T.FOREST;
+  if (moisture > 0.68) return T.SWAMP;
+  if (moisture > 0.52) return T.MEADOW;
+  return T.GRASS;
+}
+
+function createRemoteWorldChunk(chunkX: number, chunkY: number, seed: number): WorldMap {
+  const w = MAP_W;
+  const h = MAP_H;
+  const ground = new Uint8Array(w * h);
+  const cw = (w * TILE) / CELL;
+  const ch = (h * TILE) / CELL;
+  const solid = new Uint8Array(cw * ch);
+  const objects: WorldObject[] = [];
+  const pois: Poi[] = [];
+  const spawns: SpawnZone[] = [];
+  const npcs: NpcSpawn[] = [];
+  const zoneCounts = new Map<number, number>();
+
+  // Coordenadas alineadas con la aldea inicial (44,58), no con la esquina
+  // superior izquierda del primer chunk.
+  const originX = chunkX * w - VILLAGE.x;
+  const originY = chunkY * h - VILLAGE.y;
+  let landTiles = 0;
+
+  for (let ty = 0; ty < h; ty++) {
+    const globalY = originY + ty;
+    for (let tx = 0; tx < w; tx++) {
+      const globalX = originX + tx;
+      const terrain = worldTerrainAtGlobalTile(globalX, globalY);
+      ground[ty * w + tx] = terrain;
+      if (terrain !== T.WATER && terrain !== T.DEEP && terrain !== T.SAND) {
+        landTiles++;
+        zoneCounts.set(terrain, (zoneCounts.get(terrain) ?? 0) + 1);
+      }
+    }
   }
 
-  const ground = new Uint8Array(base.ground.length);
-  for (let y = 0; y < base.h; y++) for (let x = 0; x < base.w; x++) {
-    const nx = flipX ? base.w - 1 - x : x;
-    const ny = flipY ? base.h - 1 - y : y;
-    ground[ny * base.w + nx] = base.ground[y * base.w + x];
+  // Los cuatro accesos quedan despejados. Son pequeñas zonas de desembarco;
+  // el océano del interior no se convierte en caminos artificiales.
+  const exitX = Math.floor(w / 2);
+  const exitY = Math.floor(h / 2);
+  for (let d = 0; d < 9; d++) {
+    for (let offset = -2; offset <= 2; offset++) {
+      ground[d * w + exitX + offset] = T.PATH;
+      ground[(h - 1 - d) * w + exitX + offset] = T.PATH;
+      ground[(exitY + offset) * w + d] = T.PATH;
+      ground[(exitY + offset) * w + (w - 1 - d)] = T.PATH;
+    }
   }
-  const solid = new Uint8Array(base.solid.length);
-  for (let y = 0; y < base.ch; y++) for (let x = 0; x < base.cw; x++) {
-    const nx = flipX ? base.cw - 1 - x : x;
-    const ny = flipY ? base.ch - 1 - y : y;
-    solid[ny * base.cw + nx] = base.solid[y * base.cw + x];
-  }
-  const px = (x: number) => flipX ? base.w * TILE - x : x;
-  const py = (y: number) => flipY ? base.h * TILE - y : y;
-  const dir = (d: 0 | 1 | 2 | 3): 0 | 1 | 2 | 3 => {
-    if (flipX && d === 1) return 3;
-    if (flipX && d === 3) return 1;
-    if (flipY && d === 0) return 2;
-    if (flipY && d === 2) return 0;
-    return d;
+
+  // Vegetación y rocas dispersas en una cuadrícula espaciada. Nunca se crean
+  // aldeas, cofres, NPCs ni enemigos genéricos en cada chunk remoto.
+  let objectIndex = 0;
+  const prefix = "w" + signedBase36(chunkX) + "-" + signedBase36(chunkY) + "-";
+  const addNatural = (kind: ObjectKind, tx: number, ty: number, v = 0) => {
+    objects.push({
+      id: prefix + kind + "-" + objectIndex++,
+      kind,
+      x: tx * TILE,
+      y: ty * TILE,
+      v,
+    });
   };
+
+  for (let ty = 2; ty < h - 2 && objects.length < 480; ty += 3) {
+    for (let tx = 2; tx < w - 2 && objects.length < 480; tx += 3) {
+      const terrain = ground[ty * w + tx] as Terrain;
+      if (terrain === T.WATER || terrain === T.DEEP || terrain === T.PATH || terrain === T.STONE) continue;
+
+      const gx = originX + tx;
+      const gy = originY + ty;
+      const roll = hash2(gx * 31, gy * 17, WORLD_FIELD_SEED + 101);
+      const variant = Math.floor(hash2(gx * 11, gy * 13, WORLD_FIELD_SEED + 103) * 4);
+
+      if (terrain === T.FOREST) {
+        if (roll < 0.25) addNatural("arbol", tx, ty, 1 + (variant % 2));
+        else if (roll < 0.285) addNatural("arbusto", tx, ty, variant % 3);
+        else if (roll < 0.31) addNatural("roca", tx, ty, variant % 3);
+      } else if (terrain === T.SWAMP) {
+        if (roll < 0.13) addNatural("arbol", tx, ty, 3);
+        else if (roll < 0.24) addNatural("junco", tx, ty, variant % 2);
+        else if (roll < 0.285) addNatural("hongos", tx, ty, variant % 2);
+        else if (roll < 0.31) addNatural("tronco", tx, ty, variant % 2);
+      } else if (terrain === T.DESERT) {
+        if (roll < 0.095) addNatural("cactus", tx, ty, variant % 3);
+        else if (roll < 0.15) addNatural("roca", tx, ty, variant % 3);
+        else if (roll < 0.17) addNatural("huesos", tx, ty, variant % 2);
+      } else if (terrain === T.PARAMO) {
+        if (roll < 0.21) addNatural("frailejon", tx, ty, variant % 3);
+        else if (roll < 0.285) addNatural("roca", tx, ty, variant % 3);
+      } else if (terrain === T.SAND) {
+        if (roll < 0.035) addNatural("palma", tx, ty, variant % 2);
+        else if (roll < 0.065) addNatural("roca", tx, ty, variant % 2);
+      } else {
+        if (roll < 0.035) addNatural("arbusto", tx, ty, variant % 3);
+        else if (roll < 0.052) addNatural("roca", tx, ty, variant % 3);
+        else if (roll < 0.062 && terrain === T.MEADOW) addNatural("palma", tx, ty, 0);
+      }
+    }
+  }
+
+  // La colisión se deriva del terreno final, no del mapa de muestra que se
+  // genera en la campaña. El coste es O(celdas + objetos), una sola vez.
+  for (let cy = 0; cy < ch; cy++) {
+    const ty = Math.floor((cy * CELL) / TILE);
+    for (let cx = 0; cx < cw; cx++) {
+      const tx = Math.floor((cx * CELL) / TILE);
+      const terrain = ground[ty * w + tx];
+      if (terrain === T.WATER || terrain === T.DEEP) solid[cy * cw + cx] = 1;
+    }
+  }
+
+  for (const object of objects) {
+    const footprint = FOOTPRINT[object.kind];
+    if (!footprint) continue;
+    const x0 = Math.max(0, Math.floor((object.x - footprint[0] / 2) / CELL));
+    const y0 = Math.max(0, Math.floor((object.y - footprint[1]) / CELL));
+    const x1 = Math.min(cw - 1, Math.floor((object.x + footprint[0] / 2 - 1) / CELL));
+    const y1 = Math.min(ch - 1, Math.floor((object.y - 1) / CELL));
+    for (let cy = y0; cy <= y1; cy++) {
+      for (let cx = x0; cx <= x1; cx++) solid[cy * cw + cx] = 1;
+    }
+  }
+
+  let dominant: Terrain = T.GRASS;
+  let dominantCount = 0;
+  for (const [terrain, count] of zoneCounts) {
+    if (count > dominantCount) {
+      dominant = terrain as Terrain;
+      dominantCount = count;
+    }
+  }
+
+  const zoneInfo: Partial<Record<Terrain, { id: string; nombre: string; nivel: string }>> = {
+    [T.GRASS]: { id: "pradera", nombre: "Praderas del Horizonte", nivel: "Exploración" },
+    [T.MEADOW]: { id: "pradera", nombre: "Campos de los Vientos", nivel: "Exploración" },
+    [T.FOREST]: { id: "bosque", nombre: "Selva de los Gigantes", nivel: "Exploración" },
+    [T.SWAMP]: { id: "bosque", nombre: "Humedales de la Niebla", nivel: "Exploración" },
+    [T.DESERT]: { id: "desierto", nombre: "Tierras del Sol Rojo", nivel: "Exploración" },
+    [T.PARAMO]: { id: "paramo", nombre: "Cordillera del Alba", nivel: "Exploración" },
+    [T.STONE]: { id: "paramo", nombre: "Montañas de Piedra", nivel: "Exploración" },
+  };
+  const zone = zoneInfo[dominant];
+  const zones: Zone[] = zone && landTiles > 300
+    ? [{ id: zone.id, nombre: zone.nombre, x: (w * TILE) / 2, y: (h * TILE) / 2, r: Math.max(w, h) * TILE * 0.62, nivel: zone.nivel }]
+    : [];
+
+  // Centro de aparición seguro: si el chunk es océano, usa el desembarco más cercano.
+  let startTx = exitX;
+  let startTy = exitY;
+  if (ground[startTy * w + startTx] === T.WATER || ground[startTy * w + startTx] === T.DEEP) {
+    let found = false;
+    for (let radius = 1; radius < Math.max(w, h) && !found; radius++) {
+      for (let dy = -radius; dy <= radius && !found; dy++) {
+        for (let dx = -radius; dx <= radius; dx++) {
+          const tx = startTx + dx;
+          const ty = startTy + dy;
+          if (tx < 1 || ty < 1 || tx >= w - 1 || ty >= h - 1) continue;
+          const terrain = ground[ty * w + tx];
+          if (terrain !== T.WATER && terrain !== T.DEEP) {
+            startTx = tx;
+            startTy = ty;
+            found = true;
+            break;
+          }
+        }
+      }
+    }
+  }
+
   return {
-    ...base, ground, solid,
-    objects: base.objects.filter((o) => o.kind !== "portal").map((o) => ({
-      ...o, id: prefix + o.id, x: px(o.x), y: py(o.y),
-      ...(o.ref && o.kind !== "deco" && o.kind !== "barco" && o.kind !== "letrero" ? { ref: prefix + o.ref } : {}),
-    })),
-    pois: base.pois.filter((p) => p.kind !== "portal").map((p) => ({
-      ...p, id: prefix + p.id, ref: p.kind === "letrero" ? p.ref : prefix + p.ref, x: px(p.x), y: py(p.y),
-    })),
-    spawns: base.spawns.map((z) => ({
-      ...z, id: prefix + z.id, x: px(z.x), y: py(z.y),
-      levels: [Math.min(40, z.levels[0] + levelShift), Math.min(40, z.levels[1] + levelShift)] as [number, number],
-    })),
-    npcs: [],
-    zones: base.zones.map((z) => ({ ...z, x: px(z.x), y: py(z.y) })),
-    start: { x: px(base.start.x), y: py(base.start.y) },
+    w, h, ground, solid, cw, ch,
+    objects, pois, spawns, npcs, zones,
+    seed,
+    start: { x: startTx * TILE + TILE / 2, y: startTy * TILE + TILE / 2 },
   };
+}
+
+/** Genera un territorio determinista y acotado por coordenadas globales. */
+export function buildWorldChunk(chunkX: number, chunkY: number): WorldMap {
+  const normalizedX = Math.trunc(chunkX);
+  const normalizedY = Math.trunc(chunkY);
+  const seed = worldChunkSeed(normalizedX, normalizedY);
+  if (normalizedX === 0 && normalizedY === 0) return buildWorld(seed);
+
+  const key = String(normalizedX) + ":" + String(normalizedY);
+  const cached = remoteChunkCache.get(key);
+  if (cached) {
+    remoteChunkCache.delete(key);
+    remoteChunkCache.set(key, cached);
+    return cached;
+  }
+
+  const generated = createRemoteWorldChunk(normalizedX, normalizedY, seed);
+  remoteChunkCache.set(key, generated);
+  while (remoteChunkCache.size > REMOTE_CHUNK_CACHE_LIMIT) {
+    const oldest = remoteChunkCache.keys().next().value;
+    if (oldest === undefined) break;
+    remoteChunkCache.delete(oldest);
+  }
+  return generated;
 }
 
 /** Base sólida de cada objeto (ancho, alto) en píxeles, anclada abajo al centro. */

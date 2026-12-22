@@ -14,7 +14,7 @@ import type { AvatarDirection } from "@/lib/avatar/lpc-catalog";
 import { ANIM, drawActor, type ActorSprites, type GameAnim } from "@/lib/game/sprites";
 import { canHear, canSee, decide, sensesOf } from "@/lib/game/ai/percepcion.mjs";
 import { chooseThreat, findGridPath, fleePoint } from "@/lib/game/ai/tacticas.mjs";
-import { drawSprite, type ArtSet } from "./art";
+import { drawSprite, GROUND_SCALE, type ArtSet } from "./art";
 import { Fauna, PET_FEEDBACK_MS, type Animal, type FaunaManifest } from "./fauna";
 import { Vecinos, type VecinosManifest } from "./vecinos";
 import { CELL, T, TILE, isSolid, terrainAt, zoneAt, type EnemySpecies, type Poi, type SpawnZone, type WorldMap, type Zone, decoPie } from "./map";
@@ -1683,7 +1683,14 @@ export class World {
     v.setTransform(1, 0, 0, 1, 0, 0);
     v.fillStyle = "#0b1a0c";
     v.fillRect(0, 0, this.vw, this.vh);
-    v.drawImage(this.ground, left, top, this.vw, this.vh, 0, 0, this.vw, this.vh);
+    v.drawImage(
+      this.ground,
+      left * GROUND_SCALE,
+      top * GROUND_SCALE,
+      this.vw * GROUND_SCALE,
+      this.vh * GROUND_SCALE,
+      0, 0, this.vw, this.vh,
+    );
     v.translate(-left, -top);
 
     this.drawWater(v, left, top);
@@ -1920,11 +1927,18 @@ export class World {
     g.setTransform(scale, 0, 0, scale, -left * scale, -top * scale);
     const close = scale >= 0.45;
     if (scale >= 0.16) {
-      const sx = Math.max(0, left);
-      const sy = Math.max(0, top);
-      const sw = Math.min(this.ground.width - sx, vw + 2);
-      const sh = Math.min(this.ground.height - sy, vh + 2);
-      if (sw > 0 && sh > 0) g.drawImage(this.ground, sx, sy, sw, sh, sx, sy, sw, sh);
+      const sx = Math.max(0, left * GROUND_SCALE);
+      const sy = Math.max(0, top * GROUND_SCALE);
+      const sw = Math.min(this.ground.width - sx, (vw + 2) * GROUND_SCALE);
+      const sh = Math.min(this.ground.height - sy, (vh + 2) * GROUND_SCALE);
+      if (sw > 0 && sh > 0) {
+        g.drawImage(
+          this.ground,
+          sx, sy, sw, sh,
+          sx / GROUND_SCALE, sy / GROUND_SCALE,
+          sw / GROUND_SCALE, sh / GROUND_SCALE,
+        );
+      }
     } else {
       g.drawImage(mini, 0, 0, this.map.w * TILE, this.map.h * TILE);
     }

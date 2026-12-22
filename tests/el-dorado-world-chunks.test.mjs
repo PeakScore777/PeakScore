@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { createJiti } from "jiti";
 
 const jiti = createJiti(import.meta.url, {
@@ -12,8 +13,12 @@ const {
   worldRegionKey,
   parseWorldRegionKey,
   isSolid,
+  worldTerrainAtGlobalTile,
   TILE,
 } = await jiti.import("../lib/game/world/map.ts");
+
+const artSource = readFileSync(new URL("../lib/game/world/art.ts", import.meta.url), "utf8");
+const engineSource = readFileSync(new URL("../lib/game/world/engine.ts", import.meta.url), "utf8");
 
 const signature = (map) => ({
   seed: map.seed,
@@ -40,13 +45,27 @@ test("cada coordenada genera siempre el mismo territorio, también al oeste y al
   assert.notDeepEqual(a.objects.map((o) => o.id), c.objects.map((o) => o.id));
 });
 
-test("los chunks remotos no duplican NPC de historia ni portales de campaña", () => {
-  const map = buildWorldChunk(30, -12);
-  assert.equal(map.npcs.length, 0);
-  assert.ok(map.pois.every((p) => p.kind !== "portal"));
-  assert.ok(map.objects.every((o) => o.kind !== "portal"));
-  assert.ok(map.spawns.length > 10);
-  assert.ok(map.objects.some((o) => o.kind === "casa" || o.kind === "edificio"));
+test("el océano profundo y las costas se generan como geografía, no como aldeas repetidas", () => {
+  const ocean = buildWorldChunk(6, -6);
+  const coast = buildWorldChunk(-8, -3);
+  const deepRatio = ocean.ground.filter((tile) => tile === 6).length / ocean.ground.length;
+  const coastalWater = coast.ground.filter((tile) => tile === 5 || tile === 6).length / coast.ground.length;
+  const beaches = coast.ground.filter((tile) => tile === 4).length / coast.ground.length;
+  const dryLand = coast.ground.filter((tile) => [0, 1, 2, 3, 7, 8, 9, 10, 11, 12, 13].includes(tile)).length / coast.ground.length;
+
+  assert.ok(deepRatio > 0.8, "debe existir océano profundo real");
+  assert.ok(coastalWater > 0.2, "la costa debe incluir agua");
+  assert.ok(beaches > 0.25, "la costa debe incluir playas");
+  assert.ok(dryLand > 0.05, "debe haber tierra emergida junto a la costa");
+  assert.equal(ocean.npcs.length, 0);
+  assert.equal(ocean.pois.length, 0);
+  assert.equal(ocean.spawns.length, 0);
+  assert.equal(coast.npcs.length, 0);
+  assert.equal(coast.pois.length, 0);
+  assert.equal(coast.spawns.length, 0);
+
+  const settlements = new Set(["casa", "edificio", "templo", "cueva", "fogata", "antorcha", "cofre", "pozo", "puesto", "carpa", "cerca", "letrero", "cultivo", "portal", "torre", "empalizada", "barco", "estatua", "tumba", "farol", "cristal", "carpa-orco"]);
+  assert.ok(coast.objects.every((object) => !settlements.has(object.kind)), "no debe clonar asentamientos en todos los chunks");
 });
 
 test("la dificultad de enemigos aumenta de forma determinista con la distancia", () => {
@@ -81,3 +100,47 @@ test("las claves de exploración conservan coordenadas positivas y negativas", (
   assert.equal(parseWorldRegionKey("w:1000001:0:aldea"), null);
   assert.equal(parseWorldRegionKey("w:1:2:../../profiles"), null);
 }
+
+test("los chunks remotos usan un campo global continuo en sus bordes", () => {
+  const west = buildWorldChunk(2, -3);
+  const east = buildWorldChunk(3, -3);
+  for (let y = 0; y < west.h; y++) {
+    if (Math.abs(y - Math.floor(west.h / 2)) <= 3) continue; // desembarcaderos reservados
+    const globalY = -3 * west.h + y - 58;
+    const westGlobalX = 2 * west.w + west.w - 1 - 44;
+    const eastGlobalX = 3 * east.w - 44;
+    assert.equal(west.ground[y * west.w + west.w - 1], worldTerrainAtGlobalTile(westGlobalX, globalY));
+    assert.equal(east.ground[y * east.w], worldTerrainAtGlobalTile(eastGlobalX, globalY));
+  }
+});
+
+test("los nuevos territorios conservan diversidad de biomas y vegetación acotada", () => {
+  const coordinates = [[-20, 7], [6, -11], [-10, 0], [-11, -10], [-7, 15], [-4, 1], [-18, -5], [-8, -3]];
+  const chunks = coordinates.map(([x, y]) => buildWorldChunk(x, y));
+  const terrains = new Set(chunks.flatMap((map) => [...map.ground]));
+  for (const terrain of [0, 1, 2, 4, 5, 6, 7, 8, 12, 13]) assert.ok(terrains.has(terrain), `falta terreno ${terrain}`);
+  for (const map of chunks) {
+    assert.ok(map.objects.length <= 480, "tope de objetos por chunk");
+    assert.ok(map.objects.every((object) => object.kind !== "portal"));
+  }
+});
+
+test("los cuatro desembarcos de un chunk oceánico son transitables y el chunk queda cacheado", () => {
+  const map = buildWorldChunk(6, -6);
+  const midX = (map.w * TILE) / 2;
+  const midY = (map.h * TILE) / 2;
+  assert.equal(isSolid(map, 8, midY), false, "desembarco oeste bloqueado");
+  assert.equal(isSolid(map, map.w * TILE - 8, midY), false, "desembarco este bloqueado");
+  assert.equal(isSolid(map, midX, 8), false, "desembarco norte bloqueado");
+  assert.equal(isSolid(map, midX, map.h * TILE - 8), false, "desembarco sur bloqueado");
+  assert.equal(buildWorldChunk(6, -6), map, "el mismo chunk debe reutilizar la caché");
+});
+
+test("el terreno se rasteriza a media resolución y evita búsquedas de orilla por píxel", () => {
+  assert.match(artSource, /export const GROUND_SCALE = 0\.5/);
+  assert.match(artSource, /Math\.round\(map\.w \* TILE \* GROUND_SCALE\)/);
+  assert.match(artSource, /const shoreDepth = new Uint8Array\(map\.w \* map\.h\)/);
+  assert.doesNotMatch(artSource, /for \(let d = 1; d <= 10; d\+\+\)/);
+  assert.match(engineSource, /left \* GROUND_SCALE/);
+  assert.match(engineSource, /sw \/ GROUND_SCALE/);
+});

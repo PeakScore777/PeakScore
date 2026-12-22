@@ -72,18 +72,16 @@ export type Zone = { id: string; nombre: string; x: number; y: number; r: number
 export type WorldDirection = "north" | "south" | "east" | "west";
 export type WorldChunkPosition = { x: number; y: number };
 
-const signedBase36 = (value: number) => `${value < 0 ? "m" : "p"}${Math.abs(Math.trunc(value)).toString(36)}`;
 export function worldRegionKey(chunkX: number, chunkY: number, region: string) {
-  return `w-${signedBase36(chunkX)}-${signedBase36(chunkY)}-${region}`;
+  return `w:${Math.trunc(chunkX)}:${Math.trunc(chunkY)}:${region}`;
 }
 export function parseWorldRegionKey(value: string) {
-  const match = /^w-([pm][0-9a-z]{1,8})-([pm][0-9a-z]{1,8})-([a-z-]{2,24})$/.exec(value);
+  const match = /^w:(-?\d{1,7}):(-?\d{1,7}):([a-z-]{2,24})$/.exec(value);
   if (!match) return null;
-  const decode = (part: string) => (part[0] === "m" ? -1 : 1) * Number.parseInt(part.slice(1), 36);
-  const x = decode(match[1]);
-  const y = decode(match[2]);
-  if (!Number.isSafeInteger(x) || !Number.isSafeInteger(y) || Math.abs(x) > 1_000_000 || Math.abs(y) > 1_000_000) return null;
-  return { chunkX: x, chunkY: y, region: match[3] };
+  const chunkX = Number(match[1]);
+  const chunkY = Number(match[2]);
+  if (!Number.isSafeInteger(chunkX) || !Number.isSafeInteger(chunkY) || Math.abs(chunkX) > 1_000_000 || Math.abs(chunkY) > 1_000_000) return null;
+  return { chunkX, chunkY, region: match[3] };
 }
 
 /** Semilla estable por coordenada. El territorio original conserva su semilla histórica. */
@@ -829,15 +827,43 @@ export function buildWorldChunk(chunkX: number, chunkY: number): WorldMap {
   const seed = worldChunkSeed(chunkX, chunkY);
   const base = buildWorld(seed);
   if (chunkX === 0 && chunkY === 0) return base;
+
+  // Los chunks remotos reciben climas diferentes y una dificultad que aumenta
+  // con la distancia. El primer territorio queda intacto para conservar la historia.
+  const climate = Math.floor(hash2(chunkX, chunkY, seed + 29) * 4);
+  for (let y = 0; y < base.h; y++) for (let x = 0; x < base.w; x++) {
+    const i = y * base.w + x;
+    const tile = base.ground[i];
+    if (tile !== T.GRASS && tile !== T.MEADOW && tile !== T.FOREST && tile !== T.SWAMP) continue;
+    const noise = hash2(x, y, seed + 311);
+    if (climate === 0 && noise > 0.64) base.ground[i] = T.FOREST;
+    else if (climate === 1) base.ground[i] = noise > 0.82 ? T.SAND : T.DESERT;
+    else if (climate === 2) base.ground[i] = noise > 0.76 ? T.STONE : T.PARAMO;
+    else if (climate === 3) base.ground[i] = noise > 0.62 ? T.SWAMP : T.FOREST;
+  }
+
+  const distance = Math.hypot(chunkX, chunkY);
+  const levelShift = Math.min(32, Math.floor(distance * 0.65));
   const flipX = hash2(chunkX, chunkY, seed + 71) > 0.5;
   const flipY = hash2(chunkX, chunkY, seed + 137) > 0.5;
   const prefix = `w${signedBase36(chunkX)}-${signedBase36(chunkY)}-`;
   if (!flipX && !flipY) {
     return {
       ...base,
-      objects: base.objects.map((o) => ({ ...o, id: prefix + o.id })),
-      spawns: base.spawns.map((z) => ({ ...z, id: prefix + z.id })),
-      npcs: base.npcs.map((n) => n.boat ? { ...n, boat: { ...n.boat, id: prefix + n.boat.id } } : n),
+      objects: base.objects.filter((o) => o.kind !== "portal").map((o) => ({
+        ...o, id: prefix + o.id,
+        ...(o.ref && o.kind !== "deco" && o.kind !== "barco" && o.kind !== "letrero" ? { ref: prefix + o.ref } : {}),
+      })),
+      pois: base.pois.filter((p) => p.kind !== "portal").map((p) => ({
+        ...p, id: prefix + p.id, ref: p.kind === "letrero" ? p.ref : prefix + p.ref,
+      })),
+      spawns: base.spawns.map((z) => ({
+        ...z, id: prefix + z.id,
+        levels: [Math.min(40, z.levels[0] + levelShift), Math.min(40, z.levels[1] + levelShift)] as [number, number],
+      })),
+      // Los NPC de historia viven en la región original. En otros chunks
+      // aparecen habitantes de aldea y fauna genéricos, sin clonar al Sabio/Yuma.
+      npcs: [],
     };
   }
 
@@ -864,13 +890,18 @@ export function buildWorldChunk(chunkX: number, chunkY: number): WorldMap {
   };
   return {
     ...base, ground, solid,
-    objects: base.objects.map((o) => ({ ...o, id: prefix + o.id, x: px(o.x), y: py(o.y) })),
-    pois: base.pois.map((p) => ({ ...p, x: px(p.x), y: py(p.y) })),
-    spawns: base.spawns.map((z) => ({ ...z, id: prefix + z.id, x: px(z.x), y: py(z.y) })),
-    npcs: base.npcs.map((n) => ({
-      ...n, x: px(n.x), y: py(n.y),
-      ...(n.boat ? { boat: { ...n.boat, id: prefix + n.boat.id, dx: flipX ? -n.boat.dx : n.boat.dx, dy: flipY ? -n.boat.dy : n.boat.dy, dir: dir(n.boat.dir) } } : {}),
+    objects: base.objects.filter((o) => o.kind !== "portal").map((o) => ({
+      ...o, id: prefix + o.id, x: px(o.x), y: py(o.y),
+      ...(o.ref && o.kind !== "deco" && o.kind !== "barco" && o.kind !== "letrero" ? { ref: prefix + o.ref } : {}),
     })),
+    pois: base.pois.filter((p) => p.kind !== "portal").map((p) => ({
+      ...p, id: prefix + p.id, ref: p.kind === "letrero" ? p.ref : prefix + p.ref, x: px(p.x), y: py(p.y),
+    })),
+    spawns: base.spawns.map((z) => ({
+      ...z, id: prefix + z.id, x: px(z.x), y: py(z.y),
+      levels: [Math.min(40, z.levels[0] + levelShift), Math.min(40, z.levels[1] + levelShift)] as [number, number],
+    })),
+    npcs: [],
     zones: base.zones.map((z) => ({ ...z, x: px(z.x), y: py(z.y) })),
     start: { x: px(base.start.x), y: py(base.start.y) },
   };

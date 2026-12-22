@@ -5,6 +5,7 @@ import { worldRegionKey, T, TILE, type WorldMap, type WorldChunkPosition } from 
 import { hash2 } from "@/lib/game/world/pixel";
 import {
   buildClanAtlasChunk,
+  CLAN_ATLAS_SAMPLE_STEP,
   clanContinentCenterForChunk,
   clanTerrainAtGlobalTile,
   CLAN_CONTINENT_RADIUS_X,
@@ -74,7 +75,7 @@ const ATLAS_PALETTE: Record<number, [number, number, number]> = {
 };
 
 function bakeAtlasChunk(map: Pick<WorldMap, "w" | "h" | "ground">, col: number, row: number) {
-  const pixelScale = 2;
+  const pixelScale = CLAN_ATLAS_SAMPLE_STEP;
   const canvas = document.createElement("canvas");
   canvas.width = Math.ceil(map.w / pixelScale);
   canvas.height = Math.ceil(map.h / pixelScale);
@@ -237,16 +238,16 @@ export default function MundoClanes({ fortalezas, propio, regiones, exploradas, 
         Math.hypot(a.col - viewCenterCol, a.row - viewCenterRow) -
         Math.hypot(b.col - viewCenterCol, b.row - viewCenterRow),
       );
-      setLoadProgress(47);
-      setLoadStage("Precargando el terreno visible");
+      setLoadProgress(50);
+      setLoadStage("Preparando la cuadrícula del continente");
       for (let i = 0; i < offsets.length; i++) {
         if (!alive) return;
         const { col, row } = offsets[i];
         const key = chunkKey(col, row);
-        setLoadProgress(47 + Math.round(((i + 1) / offsets.length) * 45));
-        setLoadStage("Generando sector " + (i + 1) + " de " + offsets.length);
-        // Ceder antes de cada sector permite que el navegador pinte el progreso
-        // y evita que una tanda grande bloquee la pantalla en 46%.
+        // Actualiza antes de calcular el sector; un sector lento no congela
+        // el porcentaje ni deja la pantalla aparentando estar en 46%.
+        setLoadProgress(50 + Math.round(((i + 1) / offsets.length) * 45));
+        setLoadStage("Cartografiando sector " + (i + 1) + " de " + offsets.length);
         await new Promise<void>((resolve) => window.setTimeout(resolve, 0));
         if (!alive) return;
         if (!next.chunks.has(key)) next.chunks.set(key, makeChunk(next, col, row));
@@ -448,8 +449,8 @@ export default function MundoClanes({ fortalezas, propio, regiones, exploradas, 
       // No esperamos que las insignias ni chunks fuera de pantalla desbloqueen el atlas.
       const initialTerrainReady = visible.length > 0 &&
         visible.every((chunk) =>
-          chunk.mini.width === Math.ceil(chunk.map.w / 2) &&
-          chunk.mini.height === Math.ceil(chunk.map.h / 2),
+          chunk.mini.width === Math.ceil(chunk.map.w / CLAN_ATLAS_SAMPLE_STEP) &&
+          chunk.mini.height === Math.ceil(chunk.map.h / CLAN_ATLAS_SAMPLE_STEP),
         );
       if (!mapReady && initialTerrainReady) {
         setLoadProgress(100);

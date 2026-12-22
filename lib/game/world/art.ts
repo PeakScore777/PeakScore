@@ -30,13 +30,21 @@ const RGB = Object.fromEntries(Object.entries(P).map(([k, v]) => [k, v.map(hex)]
 // --------------------------------------------------------------- Suelo
 
 /**
+ * El terreno se rasteriza a medio píxel de mundo para reducir a una cuarta
+ * parte memoria y trabajo de CPU. Los sprites siguen dibujándose a escala
+ * completa y el canvas se amplía con imageSmoothingEnabled=false.
+ */
+export const GROUND_SCALE = 0.5;
+
+/**
  * Pinta todo el suelo del mapa en un lienzo. Los bordes entre terrenos se
  * deforman con ruido para que no se vean cuadrados, y la orilla del agua
  * lleva arena húmeda y espuma.
  */
 export function bakeGround(map: WorldMap): { canvas: HTMLCanvasElement; foam: Float32Array } {
-  const W = map.w * TILE;
-  const H = map.h * TILE;
+  const W = Math.max(1, Math.round(map.w * TILE * GROUND_SCALE));
+  const H = Math.max(1, Math.round(map.h * TILE * GROUND_SCALE));
+  const tilePixels = TILE * GROUND_SCALE;
   const { canvas, g } = makeCanvas(W, H);
   const img = g.createImageData(W, H);
   const data = img.data;
@@ -51,11 +59,11 @@ export function bakeGround(map: WorldMap): { canvas: HTMLCanvasElement; foam: Fl
   const nJy = new Float32Array(nw * nh);
   for (let y = 0; y < nh; y++) {
     for (let x = 0; x < nw; x++) {
-      const wx = x * S;
-      const wy = y * S;
+      const wx = (x * S) / GROUND_SCALE;
+      const wy = (y * S) / GROUND_SCALE;
       nTex[y * nw + x] = fbm(wx / 46, wy / 46, seed + 50, 3);
-      nJx[y * nw + x] = (fbm(wx / 34, wy / 34, seed + 60, 3) - 0.5) * 44;
-      nJy[y * nw + x] = (fbm(wx / 34, wy / 34, seed + 70, 3) - 0.5) * 44;
+      nJx[y * nw + x] = (fbm(wx / 34, wy / 34, seed + 60, 3) - 0.5) * 44 * GROUND_SCALE;
+      nJy[y * nw + x] = (fbm(wx / 34, wy / 34, seed + 70, 3) - 0.5) * 44 * GROUND_SCALE;
     }
   }
   const sample = (f: Float32Array, x: number, y: number) => f[Math.min(nh - 1, (y / S) | 0) * nw + Math.min(nw - 1, (x / S) | 0)];
@@ -65,14 +73,14 @@ export function bakeGround(map: WorldMap): { canvas: HTMLCanvasElement; foam: Fl
   const crisp = (t: number) => t === T.STONE || t === T.FIELD || t === T.BRIDGE_H || t === T.BRIDGE_V;
   for (let y = 0; y < H; y++) {
     for (let x = 0; x < W; x++) {
-      const tx = (x / TILE) | 0;
-      const ty = (y / TILE) | 0;
+      const tx = Math.min(map.w - 1, (x / tilePixels) | 0);
+      const ty = Math.min(map.h - 1, (y / tilePixels) | 0);
       const own = map.ground[ty * map.w + tx];
       let t = own;
       if (!crisp(own)) {
         const jx = Math.min(W - 1, Math.max(0, x + sample(nJx, x, y)));
         const jy = Math.min(H - 1, Math.max(0, y + sample(nJy, x, y)));
-        const other = map.ground[((jy / TILE) | 0) * map.w + ((jx / TILE) | 0)];
+        const other = map.ground[((jy / tilePixels) | 0) * map.w + ((jx / tilePixels) | 0)];
         if (!crisp(other)) t = other;
       }
       type[y * W + x] = t;
@@ -94,12 +102,43 @@ export function bakeGround(map: WorldMap): { canvas: HTMLCanvasElement; foam: Fl
     return t === T.WATER || t === T.DEEP;
   };
 
+  // Profundidad de orilla a nivel de tile: evita buscar hasta 40 píxeles
+  // vecinos por cada píxel de océano durante el pintado.
+  const shoreDepth = new Uint8Array(map.w * map.h);
+  const groundWater = (tx: number, ty: number) => {
+    if (tx < 0 || ty < 0 || tx >= map.w || ty >= map.h) return false;
+    const terrain = map.ground[ty * map.w + tx];
+    return terrain === T.WATER || terrain === T.DEEP;
+  };
+  for (let ty = 0; ty < map.h; ty++) {
+    for (let tx = 0; tx < map.w; tx++) {
+      if (!groundWater(tx, ty)) continue;
+      let depth = 4;
+      for (let radius = 1; radius <= 3; radius++) {
+        let found = false;
+        for (let dy = -radius; dy <= radius && !found; dy++) {
+          for (let dx = -radius; dx <= radius; dx++) {
+            if (Math.max(Math.abs(dx), Math.abs(dy)) !== radius) continue;
+            if (!groundWater(tx + dx, ty + dy)) { found = true; break; }
+          }
+        }
+        if (found) { depth = radius; break; }
+      }
+      shoreDepth[ty * map.w + tx] = depth;
+    }
+  }
+
   for (let y = 0; y < H; y++) {
     for (let x = 0; x < W; x++) {
       const t = type[y * W + x];
+      const tx = Math.min(map.w - 1, (x / tilePixels) | 0);
+      const ty = Math.min(map.h - 1, (y / tilePixels) | 0);
+      const tileIndex = ty * map.w + tx;
+      const worldX = x / GROUND_SCALE;
+      const worldY = y / GROUND_SCALE;
       const i = (y * W + x) * 4;
       const n = sample(nTex, x, y);
-      const h = hash2(x, y, seed);
+      const h = hash2(Math.floor(worldX), Math.floor(worldY), seed);
       switch (t) {
         case T.GRASS:
         case T.MEADOW: {
@@ -121,7 +160,7 @@ export function bakeGround(map: WorldMap): { canvas: HTMLCanvasElement; foam: Fl
             put(i, hash2(x, y, 4) < 0.5 ? [92, 70, 38] : [110, 82, 42]);
             break;
           }
-          if (t === T.SWAMP && fbm(x / 26, y / 26, seed + 90, 2) > 0.58) {
+          if (t === T.SWAMP && n > 0.58) {
             // Charcos con brillo morado de la niebla.
             const c = dither([[22, 42, 48], [28, 52, 60], [40, 58, 78]] as [number, number, number][], n + (h - 0.5) * 0.3, x, y);
             put(i, c);
@@ -143,7 +182,7 @@ export function bakeGround(map: WorldMap): { canvas: HTMLCanvasElement; foam: Fl
           let v = n * 0.7 + 0.2 + (h - 0.5) * 0.2;
           // Arena húmeda cerca del agua.
           let wet = 0;
-          for (let d = 1; d <= 6 && !wet; d++) {
+          for (let d = 1; d <= 3 && !wet; d++) {
             if (isWater(x + d, y) || isWater(x - d, y) || isWater(x, y + d) || isWater(x, y - d)) wet = 1 - d / 7;
           }
           v -= wet * 0.5;
@@ -154,32 +193,29 @@ export function bakeGround(map: WorldMap): { canvas: HTMLCanvasElement; foam: Fl
         case T.WATER:
         case T.DEEP: {
           // Cerca de la orilla el agua es más clara; la espuma va pegada a la tierra.
-          let shore = 99;
-          for (let d = 1; d <= 10; d++) {
-            if (!isWater(x + d, y) || !isWater(x - d, y) || !isWater(x, y + d) || !isWater(x, y - d)) { shore = d; break; }
-          }
-          if (shore <= 2 && (hash2(x >> 1, y, seed + 40) < 0.7 || shore === 1)) { put(i, [214, 240, 250]); break; }
+          const shore = shoreDepth[tileIndex] || 4;
+          if (shore <= 1 && (hash2(tx, ty, seed + 40) < 0.7 || shore === 1)) { put(i, [214, 240, 250]); break; }
           const pal = t === T.DEEP ? RGB.deep : RGB.water;
-          let v = 0.35 + n * 0.4 + Math.max(0, (8 - shore) / 8) * 0.35;
+          let v = 0.35 + n * 0.4 + Math.max(0, (4 - shore) / 4) * 0.35;
           // Ondas horizontales suaves.
-          v += Math.sin(x / 9 + noise2(x / 40, y / 40, seed) * 6) * 0.06;
+          v += Math.sin(worldX / 9 + n * 6) * 0.06;
           put(i, dither(pal, v, x, y));
           break;
         }
         case T.STONE: {
           // Losas de 16 px con filas alternadas, junta oscura y musgo.
-          const row = (y / 16) | 0;
+          const row = (worldY / 16) | 0;
           const ox = row % 2 ? 8 : 0;
-          const lx = (x + ox) % 16;
-          const ly = y % 16;
-          const slab = hash2(((x + ox) / 16) | 0, row, seed + 50);
+          const lx = (worldX + ox) % 16;
+          const ly = worldY % 16;
+          const slab = hash2(((worldX + ox) / 16) | 0, row, seed + 50);
           if (lx === 0 || ly === 0) { put(i, [74, 64, 52]); break; }
           let v = 0.3 + slab * 0.45 + (h - 0.5) * 0.15;
           if (lx === 1 || ly === 1) v += 0.18;
           if (lx === 15 || ly === 15) v -= 0.15;
           // Grietas.
           if (slab > 0.8 && Math.abs(lx - ly - (slab * 6 | 0)) < 1 && lx > 3 && lx < 13) v = 0.05;
-          const moss = fbm(x / 20, y / 20, seed + 55, 2);
+          const moss = n;
           if (moss > 0.6 && (lx < 3 || ly < 3) && h < 0.7) { put(i, dither(RGB.grass, 0.4 + h * 0.4, x, y)); break; }
           put(i, dither(RGB.stone, v, x, y));
           break;
@@ -194,15 +230,14 @@ export function bakeGround(map: WorldMap): { canvas: HTMLCanvasElement; foam: Fl
         }
         case T.DESERT: {
           // Tierra roja agrietada de la Tatacoa, con vetas.
-          const vein = Math.sin(y / 5 + fbm(x / 30, y / 30, seed + 84, 2) * 9);
+          const vein = Math.sin(worldY / 5 + n * 9);
           let v = 0.35 + n * 0.5 + vein * 0.12 + (h - 0.5) * 0.15;
-          const crack = noise2(x / 7, y / 7, seed + 85);
-          if (Math.abs(crack - 0.5) < 0.018) v = 0.02;
+          if (Math.abs(n - 0.5) < 0.018) v = 0.02;
           put(i, dither(RGB.desert, v, x, y));
           break;
         }
         case T.FIELD: {
-          const furrow = y % 8;
+          const furrow = worldY % 8;
           const v = furrow < 2 ? 0.1 : furrow < 4 ? 0.85 : 0.5 + (h - 0.5) * 0.3;
           put(i, dither(RGB.field, v, x, y));
           break;
@@ -210,9 +245,9 @@ export function bakeGround(map: WorldMap): { canvas: HTMLCanvasElement; foam: Fl
         case T.BRIDGE_H:
         case T.BRIDGE_V: {
           // Agua por debajo, tablas encima.
-          const along = t === T.BRIDGE_H ? x : y;
-          const across = t === T.BRIDGE_H ? y : x;
-          const tile = t === T.BRIDGE_H ? (y / TILE) | 0 : (x / TILE) | 0;
+          const along = t === T.BRIDGE_H ? worldX : worldY;
+          const across = t === T.BRIDGE_H ? worldY : worldX;
+          const tile = t === T.BRIDGE_H ? (worldY / TILE) | 0 : (worldX / TILE) | 0;
           const edge = across % TILE;
           if (edge < 2 || edge > TILE - 3) { put(i, [58, 36, 20]); break; }
           const plank = (along / 6) | 0;
@@ -237,8 +272,8 @@ export function bakeGround(map: WorldMap): { canvas: HTMLCanvasElement; foam: Fl
       if (gt !== T.MEADOW && gt !== T.GRASS) continue;
       const count = gt === T.MEADOW ? 3 : hash2(tx, ty, seed + 70) < 0.15 ? 1 : 0;
       for (let k = 0; k < count; k++) {
-        const fx = tx * TILE + 4 + ((hash2(tx, ty, seed + 71 + k) * (TILE - 8)) | 0);
-        const fy = ty * TILE + 4 + ((hash2(ty, tx, seed + 72 + k) * (TILE - 8)) | 0);
+        const fx = Math.floor((tx * TILE + 4 + ((hash2(tx, ty, seed + 71 + k) * (TILE - 8)) | 0)) * GROUND_SCALE);
+        const fy = Math.floor((ty * TILE + 4 + ((hash2(ty, tx, seed + 72 + k) * (TILE - 8)) | 0)) * GROUND_SCALE);
         if (type[fy * W + fx] !== gt) continue;
         const c = flowers[(hash2(tx * 3 + k, ty, seed + 73) * flowers.length) | 0];
         const dot = (dx: number, dy: number, col: [number, number, number]) => {

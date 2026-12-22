@@ -214,7 +214,8 @@ test("el tamaño del continente y los chunks del atlas se calculan a escala glob
 
 test("el atlas de clanes comparte un generador continental y deja etiquetas regionales espaciadas", () => {
   const source = readFileSync(new URL("../components/game/clanes/MundoClanes.tsx", import.meta.url), "utf8");
-  assert.match(source, /buildClanWorldChunk/);
+  assert.doesNotMatch(source, /buildClanWorldChunk/);
+  assert.match(source, /buildClanAtlasChunk/);
   assert.doesNotMatch(source, /m\.buildWorldChunk\(0, 0\)/);
   assert.match(source, /REGION_LABEL_STRIDE = 5/);
   assert.match(source, /Una etiqueta por macroregión/);
@@ -225,10 +226,10 @@ test("el atlas de clanes comparte un generador continental y deja etiquetas regi
   assert.match(source, /buildClanAtlasChunk/);
   assert.match(source, /pixelScale = 2/);
   assert.match(source, /const initialTerrainReady = visible\.length > 0/);
-  assert.match(source, /visible\.every\(\(chunk\) => chunk\.mini\.width === chunk\.map\.w/);
+  assert.match(source, /visible\.every\(\(chunk\) => chunk\.mini\.width === Math\.ceil\(chunk\.map\.w \/ 2\)/);
   assert.doesNotMatch(source, /fortalezaAssetsReady/);
   assert.doesNotMatch(source, /setLoadProgress\(94\)/);
-  assert.match(source, /setMapReady\\(true\\)/);
+  assert.match(source, /setMapReady\(true\)/);
   assert.match(source, /mundoLoadOverlay/);
   assert.match(source, /const image = chunk\.mini/);
   assert.match(source, /sea\.addColorStop\(0, "#214e68"\)/);

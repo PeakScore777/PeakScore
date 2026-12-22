@@ -590,15 +590,16 @@ export default function MundoClanes({ fortalezas, propio, regiones, exploradas, 
     const chunkX = mine ? chunkCoordinate(mine, "x") : 0;
     const chunkY = mine ? chunkCoordinate(mine, "y") : 0;
     const continent = clanContinentCenterForChunk(chunkX, chunkY);
-    const continentWidthChunks = (CLAN_CONTINENT_RADIUS_X * 2) / MAP_W + 1.5;
-    const continentHeightChunks = (CLAN_CONTINENT_RADIUS_Y * 2) / MAP_H + 1.5;
+    const continentWidth = CLAN_CONTINENT_RADIUS_X * 2 * TILE;
+    const continentHeight = CLAN_CONTINENT_RADIUS_Y * 2 * TILE;
+    const fit = Math.min(
+      wrap.current.clientWidth / (continentWidth * 1.16),
+      wrap.current.clientHeight / (continentHeight * 1.16),
+    );
     cam.current = {
-      x: (continent.tileX + 44) * TILE + TILE / 2,
-      y: (continent.tileY + 58) * TILE + TILE / 2,
-      z: Math.max(0.018, Math.min(
-        wrap.current.clientWidth / (world.chunkW * continentWidthChunks),
-        wrap.current.clientHeight / (world.chunkH * continentHeightChunks),
-      )),
+      x: (continent.tileX + 44.5) * TILE,
+      y: (continent.tileY + 58.5) * TILE,
+      z: Math.max(0.018, Math.min(0.12, fit)),
       fitted: true,
     };
     setSel(null);

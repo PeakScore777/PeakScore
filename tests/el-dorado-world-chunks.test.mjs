@@ -148,4 +148,5 @@ test("el terreno se rasteriza a media resolución y evita búsquedas de orilla p
   assert.doesNotMatch(artSource, /for \(let d = 1; d <= 10; d\+\+\)/);
   assert.match(engineSource, /left \* GROUND_SCALE/);
   assert.match(engineSource, /sw \/ GROUND_SCALE/);
+  assert.match(engineSource, /const waveCount = this\.reduced \? 1 : g === T\.DEEP \? 1 : g === T\.WATER \? 2 : 3/);
 });

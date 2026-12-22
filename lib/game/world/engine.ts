@@ -2155,8 +2155,10 @@ export class World {
         if (g !== T.WATER && g !== T.DEEP) continue;
         const x0 = tx * TILE;
         const y0 = ty * TILE;
-        // Ondas: líneas cortas claras que se desplazan.
-        for (let k = 0; k < 3; k++) {
+        // Menos trabajo en el océano: una onda profunda, dos en costa;
+        // con movimiento reducido solo se pinta una onda estática.
+        const waveCount = this.reduced ? 1 : g === T.DEEP ? 1 : g === T.WATER ? 2 : 3;
+        for (let k = 0; k < waveCount; k++) {
           const sx = (hash2(tx, ty, k) * TILE + t * (6 + k * 3)) % TILE;
           const sy = Math.floor(hash2(ty, tx, k + 9) * TILE);
           const a = 0.25 + 0.25 * Math.sin(t * 2 + tx + k);

@@ -33,6 +33,7 @@ type RenderChunk = {
   detail?: { map: WorldMap; ground: HTMLCanvasElement };
 };
 type WorldArtModule = typeof import("@/lib/game/world/art");
+type WorldArtSet = ReturnType<WorldArtModule["buildArt"]>;
 type RenderWorld = {
   chunks: Map<string, RenderChunk>;
   chunkW: number;
@@ -190,7 +191,8 @@ export default function MundoClanes({ fortalezas, propio, regiones, exploradas, 
   const [busy, setBusy] = useState(false);
   const [showList, setShowList] = useState(false);
   const cam = useRef({ x: 0, y: 0, z: 0.7, fitted: false });
-  const detailArt = useRef<WorldArtModule | null>(null);
+  const detailArtModule = useRef<WorldArtModule | null>(null);
+  const detailArtSet = useRef<WorldArtSet | null>(null);
   const detailPending = useRef(new Set<string>());
   const detailQueue = useRef(new Map<string, RenderChunk>());
   const detailPump = useRef(false);
@@ -352,10 +354,11 @@ export default function MundoClanes({ fortalezas, propio, regiones, exploradas, 
             const [key, chunk] = entry;
             detailQueue.current.delete(key);
             try {
-              const art = detailArt.current ?? await import("@/lib/game/world/art");
-              detailArt.current = art;
+              const artModule = detailArtModule.current ?? await import("@/lib/game/world/art");
+              detailArtModule.current = artModule;
+              if (!detailArtSet.current) detailArtSet.current = artModule.buildArt();
               const map = buildClanWorldChunk(chunk.col, chunk.row);
-              const baked = art.bakeGround(map);
+              const baked = artModule.bakeGround(map);
               chunk.detail = { map, ground: baked.canvas };
               detailLru.current.delete(key);
               detailLru.current.set(key, chunk);
@@ -512,13 +515,14 @@ export default function MundoClanes({ fortalezas, propio, regiones, exploradas, 
             g.arc(px + object.x * z, py + (object.y - 30) * z, Math.max(2, 22 * z), 0, Math.PI * 2);
             g.fill();
           }
-        } else if (detailed && z >= DETAIL_SPRITE_ZOOM && detailArt.current) {
+        } else if (detailed && z >= DETAIL_SPRITE_ZOOM && detailArtModule.current && detailArtSet.current) {
           // Nivel cercano: sprites reales de árboles, rocas, arbustos y construcciones.
-          const art = detailArt.current;
+          const artModule = detailArtModule.current;
+          const artSet = detailArtSet.current;
           for (const object of detailed.map.objects) {
             const variety = Math.floor(hash2(object.x, object.y, 5) * 3);
             const frame = object.kind === "arbol" ? variety : 0;
-            const sprite = art.get(
+            const sprite = artSet.get(
               object.kind,
               object.v,
               frame,
@@ -532,10 +536,10 @@ export default function MundoClanes({ fortalezas, propio, regiones, exploradas, 
                 g.translate(px, py);
                 g.scale(z, z);
                 if (object.kind !== "junco" && object.kind !== "hongos" && object.kind !== "cultivo") {
-                  const shadow = art.shadow(Math.min(sprite.canvas.width * 0.8, 120));
+                  const shadow = artSet.shadow(Math.min(sprite.canvas.width * 0.8, 120));
                   g.drawImage(shadow, object.x - shadow.width / 2, object.y - shadow.height / 2 - 1);
                 }
-                art.drawSprite(g, sprite, object.x, object.y);
+                artModule.drawSprite(g, sprite, object.x, object.y);
                 g.restore();
               },
             });

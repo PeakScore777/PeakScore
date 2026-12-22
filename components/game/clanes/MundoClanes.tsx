@@ -12,6 +12,11 @@ import {
   clanTerrainAtGlobalTile,
   CLAN_CONTINENT_RADIUS_X,
   CLAN_CONTINENT_RADIUS_Y,
+  CLAN_CITY_CENTER_X,
+  CLAN_CITY_CENTER_Y,
+  CLAN_WORLD_SIZE_METERS,
+  CLAN_WORLD_SIZE_TILES,
+  CLAN_WORLD_HALF_TILES,
   CLAN_WORLD_SEED,
 } from "@/lib/game/world/clan-map";
 
@@ -204,7 +209,7 @@ export default function MundoClanes({ fortalezas, propio, regiones, exploradas, 
     let alive = true;
     setMapReady(false);
     setLoadProgress(4);
-    setLoadStage("Generando el continente y sus costas");
+    setLoadStage("Generando la isla de 5 km × 5 km");
     const anchorX = mine ? chunkCoordinate(mine, "x") : 0;
     const anchorY = mine ? chunkCoordinate(mine, "y") : 0;
 
@@ -220,20 +225,19 @@ export default function MundoClanes({ fortalezas, propio, regiones, exploradas, 
       };
       next.chunks.set(chunkKey(anchorX, anchorY), center);
       setLoadProgress(36);
-      setLoadStage("Calculando la extensión continental");
+      setLoadStage("Calculando los límites del mapa de 5 km");
 
       const continent = clanContinentCenterForChunk(anchorX, anchorY);
-      const continentWidth = CLAN_CONTINENT_RADIUS_X * 2 * TILE;
-      const continentHeight = CLAN_CONTINENT_RADIUS_Y * 2 * TILE;
+      const worldExtent = CLAN_WORLD_SIZE_TILES * TILE;
       const viewportWidth = wrap.current?.clientWidth ?? window.innerWidth;
       const viewportHeight = wrap.current?.clientHeight ?? window.innerHeight;
-      const fit = Math.max(0.018, Math.min(0.12,
+      const fit = Math.max(0.008, Math.min(0.12,
         next.chunkW > 0 && next.chunkH > 0
           ? Math.min(
-              viewportWidth / (continentWidth * 1.16),
-              viewportHeight / (continentHeight * 1.16),
+              viewportWidth / (worldExtent * 1.10),
+              viewportHeight / (worldExtent * 1.10),
             )
-          : 0.018,
+          : 0.008,
       ));
       const viewCenterX = (continent.tileX + 44.5) * TILE;
       const viewCenterY = (continent.tileY + 58.5) * TILE;
@@ -260,7 +264,7 @@ export default function MundoClanes({ fortalezas, propio, regiones, exploradas, 
         Math.hypot(b.col - viewCenterCol, b.row - viewCenterRow),
       );
       setLoadProgress(50);
-      setLoadStage("Preparando la ciudad y su costa");
+      setLoadStage("Preparando la isla, los biomas y la costa");
       for (let i = 0; i < cityOffsets.length; i++) {
         if (!alive) return;
         const { col, row } = cityOffsets[i];
@@ -274,7 +278,7 @@ export default function MundoClanes({ fortalezas, propio, regiones, exploradas, 
         if (!next.chunks.has(key)) next.chunks.set(key, buildClanChunk(col, row));
       }
       if (!alive) return;
-      setLoadStage("Verificando costas, regiones y fortalezas");
+      setLoadStage("Verificando ríos, lagos, regiones y fortalezas");
       setWorld(next);
     })().catch((error: unknown) => {
       console.error("[Clanes] No se pudo preparar el atlas:", error);
@@ -324,16 +328,15 @@ export default function MundoClanes({ fortalezas, propio, regiones, exploradas, 
     const chunkX = mine ? chunkCoordinate(mine, "x") : 0;
     const chunkY = mine ? chunkCoordinate(mine, "y") : 0;
     const continent = clanContinentCenterForChunk(chunkX, chunkY);
-    const continentWidth = CLAN_CONTINENT_RADIUS_X * 2 * TILE;
-    const continentHeight = CLAN_CONTINENT_RADIUS_Y * 2 * TILE;
+    const worldExtent = CLAN_WORLD_SIZE_TILES * TILE;
     const fit = Math.min(
-      el.clientWidth / (continentWidth * 1.16),
-      el.clientHeight / (continentHeight * 1.16),
+      el.clientWidth / (worldExtent * 1.10),
+      el.clientHeight / (worldExtent * 1.10),
     );
     cam.current = {
       x: (continent.tileX + 44.5) * TILE,
       y: (continent.tileY + 58.5) * TILE,
-      z: Math.max(0.018, Math.min(0.12, fit)),
+      z: Math.max(0.008, Math.min(0.12, fit)),
       fitted: true,
     };
   }, [world, mine]);
@@ -616,12 +619,19 @@ export default function MundoClanes({ fortalezas, propio, regiones, exploradas, 
     const pts = new Map<number, { x: number; y: number }>();
     let moved = 0;
     let pinching = false;
-    const clampZoom = (z: number) => Math.max(0.018, Math.min(2.3, z));
+    const clampZoom = (z: number) => Math.max(0.008, Math.min(2.3, z));
     const clampCamera = () => {
-      const limitX = MAX_WORLD_CHUNK * world.chunkW;
-      const limitY = MAX_WORLD_CHUNK * world.chunkH;
-      cam.current.x = Math.max(-limitX, Math.min(limitX, cam.current.x));
-      cam.current.y = Math.max(-limitY, Math.min(limitY, cam.current.y));
+      const halfWorld = CLAN_WORLD_HALF_TILES * TILE;
+      const centerX = (CLAN_CITY_CENTER_X + 44) * TILE;
+      const centerY = (CLAN_CITY_CENTER_Y + 58) * TILE;
+      const halfViewX = el.clientWidth / (2 * cam.current.z);
+      const halfViewY = el.clientHeight / (2 * cam.current.z);
+      const minX = centerX - halfWorld + halfViewX;
+      const maxX = centerX + halfWorld - halfViewX;
+      const minY = centerY - halfWorld + halfViewY;
+      const maxY = centerY + halfWorld - halfViewY;
+      cam.current.x = minX > maxX ? centerX : Math.max(minX, Math.min(maxX, cam.current.x));
+      cam.current.y = minY > maxY ? centerY : Math.max(minY, Math.min(maxY, cam.current.y));
     };
     const toWorld = (px: number, py: number) => {
       const r = el.getBoundingClientRect();
@@ -645,6 +655,7 @@ export default function MundoClanes({ fortalezas, propio, regiones, exploradas, 
         const [a2, b2] = [...pts.values()];
         const d1 = Math.hypot(a2.x - b2.x, a2.y - b2.y);
         if (d0 > 0) cam.current.z = clampZoom(cam.current.z * d1 / d0);
+        clampCamera();
         pinching = true;
         moved = 99;
         return;
@@ -687,6 +698,7 @@ export default function MundoClanes({ fortalezas, propio, regiones, exploradas, 
     const wheel = (e: WheelEvent) => {
       e.preventDefault();
       cam.current.z = clampZoom(cam.current.z * (e.deltaY < 0 ? 1.16 : 1 / 1.16));
+      clampCamera();
     };
     el.addEventListener("pointerdown", down);
     el.addEventListener("pointermove", move);
@@ -702,7 +714,7 @@ export default function MundoClanes({ fortalezas, propio, regiones, exploradas, 
     };
   }, [world, fortalezas, thumbs]);
 
-  const zoom = (factor: number) => { cam.current.z = Math.max(0.018, Math.min(2.3, cam.current.z * factor)); };
+  const zoom = (factor: number) => { cam.current.z = Math.max(0.008, Math.min(2.3, cam.current.z * factor)); };
   const irA = (f: Fortaleza) => {
     if (!world) return;
     cam.current = {
@@ -719,16 +731,15 @@ export default function MundoClanes({ fortalezas, propio, regiones, exploradas, 
     const chunkX = mine ? chunkCoordinate(mine, "x") : 0;
     const chunkY = mine ? chunkCoordinate(mine, "y") : 0;
     const continent = clanContinentCenterForChunk(chunkX, chunkY);
-    const continentWidth = CLAN_CONTINENT_RADIUS_X * 2 * TILE;
-    const continentHeight = CLAN_CONTINENT_RADIUS_Y * 2 * TILE;
+    const worldExtent = CLAN_WORLD_SIZE_TILES * TILE;
     const fit = Math.min(
-      wrap.current.clientWidth / (continentWidth * 1.16),
-      wrap.current.clientHeight / (continentHeight * 1.16),
+      wrap.current.clientWidth / (worldExtent * 1.10),
+      wrap.current.clientHeight / (worldExtent * 1.10),
     );
     cam.current = {
       x: (continent.tileX + 44.5) * TILE,
       y: (continent.tileY + 58.5) * TILE,
-      z: Math.max(0.018, Math.min(0.12, fit)),
+      z: Math.max(0.008, Math.min(0.12, fit)),
       fitted: true,
     };
     setSel(null);
@@ -737,7 +748,7 @@ export default function MundoClanes({ fortalezas, propio, regiones, exploradas, 
 
   return (
     <section className={styles.mundo}>
-      <div ref={wrap} className={styles.mundoMapa} data-map-ready={mapReady ? "true" : "false"} role="application" aria-label="Mundo de clanes procedural. Arrastra para explorar territorios sin bordes, usa la rueda para acercar y selecciona regiones o fortalezas.">
+      <div ref={wrap} className={styles.mundoMapa} data-map-ready={mapReady ? "true" : "false"} role="application" aria-label="Isla de clanes de 5 kilómetros por 5 kilómetros. Arrastra para explorar biomas, ríos, lagos y fortalezas; usa la rueda para acercar.">
         <canvas ref={canvas} className={styles.mundoCanvas} />
         {!mapReady && (
           <div className={styles.mundoLoadOverlay} role="status" aria-live="polite" aria-label="Preparando el mapa de clanes">
@@ -750,7 +761,7 @@ export default function MundoClanes({ fortalezas, propio, regiones, exploradas, 
               </div>
               <div className={styles.mundoLoadMeta}><span>{loadStage}</span><b>{loadProgress}%</b></div>
               <div className={styles.mundoLoadTrack}><span style={{ width: loadProgress + "%" }} /></div>
-              <p className={styles.mundoLoadFoot}>CONTINENTES · REGIONES · FORTALEZAS</p>
+              <p className={styles.mundoLoadFoot}>ISLA 5 KM × 5 KM · BIOMAS · RÍOS · FORTALEZAS</p>
             </section>
           </div>
         )}

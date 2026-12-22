@@ -97,8 +97,8 @@ function terrainRegion(terrain: number): { id: string; nombre: string } | null {
  * separados por océanos; cada masa terrestre mide aproximadamente 12 × 8 chunks.
  */
 export function clanTerrainAtGlobalTile(globalX: number, globalY: number): number {
-  const indexX = Math.round((globalX - CONTINENT_ORIGIN_X) / CONTINENT_SPACING_X);
-  const indexY = Math.round((globalY - CONTINENT_ORIGIN_Y) / CONTINENT_SPACING_Y);
+  const indexX = Math.round((globalX - CONTINENT_ORIGIN_X) / CLAN_CITY_SPACING_X);
+  const indexY = Math.round((globalY - CONTINENT_ORIGIN_Y) / CLAN_CITY_SPACING_Y);
   const center = continentCenterForIndices(indexX, indexY);
 
   const dx = globalX - center.tileX;

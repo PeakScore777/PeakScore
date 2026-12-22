@@ -2,11 +2,16 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { WorldMap } from "@/lib/game/world/map";
+import { buildWorldChunk, worldRegionKey, type WorldChunkPosition } from "@/lib/game/world/map";
 import type { ArtSet, Sprite } from "@/lib/game/world/art";
 import styles from "@/components/game/clanes/clanes.module.css";
 import { ETAPAS, H as FH, W as FW, drawFortaleza, loadFortalezaAssets } from "@/components/game/clanes/fortaleza";
 
-type Fortaleza = { id: string; nombre: string; etiqueta: string; color: string; nivel: number; etapa: number; honor_total: number; x: number; y: number; region: string };
+type Fortaleza = {
+  id: string; nombre: string; etiqueta: string; color: string; nivel: number;
+  etapa: number; honor_total: number; x: number; y: number; region: string;
+  chunk_x?: number; chunk_y?: number;
+};
 type Zona = { id: string; x: number; y: number; r: number; nombre: string };
 type RenderObject = { x: number; y: number; sprite: Sprite };
 type RenderChunk = {
@@ -14,25 +19,23 @@ type RenderChunk = {
   row: number;
   map: WorldMap;
   mini: HTMLCanvasElement;
+  zones: Zona[];
   ground?: HTMLCanvasElement;
   objects?: RenderObject[];
-  flipX: boolean;
-  flipY: boolean;
 };
 type RenderWorld = {
   chunks: Map<string, RenderChunk>;
   chunkW: number;
   chunkH: number;
-  width: number;
-  height: number;
-  center: number;
-  zones: Zona[];
-  mapApi: typeof import("@/lib/game/world/map");
-  artApi: typeof import("@/lib/game/world/art");
   artSet: ArtSet;
 };
-const WORLD_SIDE = 9;
-const WORLD_CENTER = Math.floor(WORLD_SIDE / 2);
+type Selection =
+  | { kind: "clan"; f: Fortaleza }
+  | { kind: "zona"; z: Zona; chunkX: number; chunkY: number; key: string };
+
+const MAX_WORLD_CHUNK = 1_000_000;
+const MAX_CACHED_CHUNKS = 144;
+const CHUNK_KEEP_RADIUS = 10;
 const REGION: Record<string, string> = {
   aldea: "Aldea Guatavita", pradera: "Pradera del Colibrí", laguna: "Laguna de Iraca",
   ruinas: "Ruinas del Sol", rio: "Río Funza", bosque: "Bosque de la Niebla",
@@ -41,27 +44,42 @@ const REGION: Record<string, string> = {
   campamento: "Campamento Orco", torre: "Torre del Astrónomo",
 };
 const chunkKey = (col: number, row: number) => col + ":" + row;
+const safeChunk = (n: number) => Math.max(-MAX_WORLD_CHUNK, Math.min(MAX_WORLD_CHUNK, Math.trunc(n)));
+const chunkCoordinate = (f: Fortaleza, axis: "x" | "y") => safeChunk(axis === "x" ? f.chunk_x ?? 0 : f.chunk_y ?? 0);
+
 function makeChunk(world: RenderWorld, col: number, row: number): RenderChunk {
-  const isHomeChunk = col === world.center && row === world.center;
-  const dx = col - world.center;
-  const dy = row - world.center;
-  // Cada cuadrante tiene su propia variación del mundo, pero el mapa central
-  // conserva exactamente las coordenadas guardadas para las fortalezas.
-  const seed = isHomeChunk ? 7719 : ((7719 ^ Math.imul(col + 17, 73856093) ^ Math.imul(row + 31, 19349663)) >>> 0);
-  const map = world.mapApi.buildWorld(seed);
+  const map = buildWorldChunk(col, row);
   return {
     col, row, map,
-    mini: world.artApi.bakeMinimap(map),
-    flipX: !isHomeChunk && Math.abs(dx + dy) % 2 === 1,
-    flipY: !isHomeChunk && Math.abs(dx * 2 + dy) % 3 === 1,
+    mini: world.artSet ? (() => {
+      const canvas = document.createElement("canvas");
+      canvas.width = map.w;
+      canvas.height = map.h;
+      const context = canvas.getContext("2d", { alpha: false })!;
+      const colors = ["#579746", "#76ad51", "#174d34", "#b49364", "#d5b96d", "#348fbc", "#185d8b", "#8d8876", "#47734a", "#b3a16b", "#b49364", "#b49364", "#c1bc83", "#bd7943"];
+      const image = context.createImageData(map.w, map.h);
+      for (let i = 0; i < map.ground.length; i++) {
+        const color = colors[map.ground[i]] ?? colors[0];
+        const at = i * 4;
+        image.data[at] = Number.parseInt(color.slice(1, 3), 16);
+        image.data[at + 1] = Number.parseInt(color.slice(3, 5), 16);
+        image.data[at + 2] = Number.parseInt(color.slice(5, 7), 16);
+        image.data[at + 3] = 255;
+      }
+      context.putImageData(image, 0, 0);
+      return canvas;
+    })() : document.createElement("canvas"),
+    zones: map.zones.map((z) => ({
+      id: z.id, x: z.x, y: z.y, r: z.r, nombre: REGION[z.id] ?? z.nombre,
+    })),
   };
 }
-function buildChunkDetail(world: RenderWorld, chunk: RenderChunk) {
+function buildChunkDetail(world: RenderWorld, chunk: RenderChunk, bakeGround: (map: WorldMap) => { canvas: HTMLCanvasElement }) {
   if (chunk.ground && chunk.objects) return;
-  chunk.ground = world.artApi.bakeGround(chunk.map).canvas;
+  chunk.ground = bakeGround(chunk.map).canvas;
   const objects: RenderObject[] = [];
   for (const o of chunk.map.objects) {
-    const sprite = world.artSet.get(o.kind, o.v, 0);
+    const sprite = world.artSet.get(o.kind, o.v, 0, o.ref);
     if (sprite) objects.push({ x: o.x, y: o.y, sprite });
   }
   chunk.objects = objects.sort((a, b) => a.y - b.y);
@@ -76,58 +94,40 @@ export default function MundoClanes({ fortalezas, propio, regiones, exploradas, 
   guerraViva: boolean;
   onExplorar: (region: string) => Promise<void>;
   onAtacar: (f: Fortaleza) => void;
-  onFundar: () => void;
+  onFundar: (position: WorldChunkPosition & { region: string }) => void;
 }) {
   const wrap = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const [world, setWorld] = useState<RenderWorld | null>(null);
   const [thumbs, setThumbs] = useState<Map<string, HTMLCanvasElement>>(new Map());
-  const [sel, setSel] = useState<{ kind: "clan"; f: Fortaleza } | { kind: "zona"; z: Zona } | null>(null);
+  const [sel, setSel] = useState<Selection | null>(null);
   const [busy, setBusy] = useState(false);
   const [showList, setShowList] = useState(false);
-  const cam = useRef({ x: 0, y: 0, z: 0.25, fitted: false });
-  const [, force] = useState(0);
+  const cam = useRef({ x: 0, y: 0, z: 0.7, fitted: false });
   const explored = useMemo(() => new Set(exploradas), [exploradas]);
   const mine = fortalezas.find((f) => f.id === propio);
 
-  // El mundo se expande a una cuadrícula 9 x 9 de territorios conectados.
-  // Solo se genera el terreno detallado de la zona visible; los demás
-  // territorios usan una vista previa liviana hasta acercar la cámara.
   useEffect(() => {
     let alive = true;
-    void Promise.all([import("@/lib/game/world/map"), import("@/lib/game/world/art")]).then(([m, a]) => {
-      const homeMap = m.buildWorld(7719);
-      const artSet = a.buildArt();
-      const chunkW = homeMap.w * m.TILE;
-      const chunkH = homeMap.h * m.TILE;
-      const nextWorld: RenderWorld = {
+    void Promise.all([import("@/lib/game/world/art"), import("@/lib/game/world/map")]).then(([a, m]) => {
+      const map = m.buildWorldChunk(0, 0);
+      const next: RenderWorld = {
         chunks: new Map(),
-        chunkW, chunkH,
-        width: chunkW * WORLD_SIDE,
-        height: chunkH * WORLD_SIDE,
-        center: WORLD_CENTER,
-        zones: homeMap.zones.filter((z) => regiones.includes(z.id)).map((z) => ({
-          id: z.id, x: z.x + WORLD_CENTER * chunkW, y: z.y + WORLD_CENTER * chunkH,
-          r: z.r, nombre: REGION[z.id] ?? z.id,
-        })),
-        mapApi: m,
-        artApi: a,
-        artSet,
+        chunkW: map.w * m.TILE,
+        chunkH: map.h * m.TILE,
+        artSet: a.buildArt(),
       };
-      const homeChunk: RenderChunk = {
-        col: WORLD_CENTER, row: WORLD_CENTER, map: homeMap,
-        mini: a.bakeMinimap(homeMap), flipX: false, flipY: false,
-      };
-      nextWorld.chunks.set(chunkKey(WORLD_CENTER, WORLD_CENTER), homeChunk);
-      if (alive) setWorld(nextWorld);
+      next.chunks.set(chunkKey(0, 0), {
+        col: 0, row: 0, map, mini: a.bakeMinimap(map),
+        zones: map.zones.map((z) => ({ id: z.id, x: z.x, y: z.y, r: z.r, nombre: REGION[z.id] ?? z.nombre })),
+      });
+      if (alive) setWorld(next);
     }).catch(() => {
       if (alive) setWorld(null);
     });
     return () => { alive = false; };
-  }, [regiones]);
+  }, []);
 
-  // Render de fortalezas. Se mantiene un lienzo transparente para que
-  // murallas, torres y edificios se integren con el suelo de cada territorio.
   useEffect(() => {
     let alive = true;
     void loadFortalezaAssets().then((a) => {
@@ -152,21 +152,19 @@ export default function MundoClanes({ fortalezas, propio, regiones, exploradas, 
     return () => { alive = false; };
   }, [fortalezas]);
 
-  // Primera entrada: enfoca la fortaleza del clan en el territorio central.
   useEffect(() => {
     const el = wrap.current;
     if (!world || !el || cam.current.fitted) return;
-    const x0 = WORLD_CENTER * world.chunkW;
-    const y0 = WORLD_CENTER * world.chunkH;
-    const fit = Math.min(el.clientWidth / (world.chunkW * 0.55), el.clientHeight / (world.chunkH * 0.55));
-    cam.current = mine
-      ? { x: x0 + mine.x, y: y0 + mine.y, z: Math.max(fit, 0.92), fitted: true }
-      : { x: x0 + world.chunkW * 0.48, y: y0 + world.chunkH * 0.52, z: Math.max(fit, 0.58), fitted: true };
-    force((n) => n + 1);
-  }, [world, fortalezas, propio, mine]);
+    const x = chunkCoordinate(mine ?? { chunk_x: 0, chunk_y: 0 } as Fortaleza, "x");
+    const y = chunkCoordinate(mine ?? { chunk_x: 0, chunk_y: 0 } as Fortaleza, "y");
+    cam.current = {
+      x: x * world.chunkW + (mine?.x ?? world.chunkW * 0.48),
+      y: y * world.chunkH + (mine?.y ?? world.chunkH * 0.52),
+      z: 0.92,
+      fitted: true,
+    };
+  }, [world, mine]);
 
-  // Dibuja solo los territorios que cruzan la cámara. La generación se limita
-  // a dos chunks por frame para que abrir el mapa completo no congele la UI.
   useEffect(() => {
     const c = canvas.current;
     const el = wrap.current;
@@ -186,21 +184,23 @@ export default function MundoClanes({ fortalezas, propio, regiones, exploradas, 
       const { x, y, z } = cam.current;
       const sx = (wx: number) => (wx - x) * z + W / 2;
       const sy = (wy: number) => (wy - y) * z + H / 2;
-      const left = Math.max(0, x - W / (2 * z));
-      const right = Math.min(world.width, x + W / (2 * z));
-      const top = Math.max(0, y - H / (2 * z));
-      const bottom = Math.min(world.height, y + H / (2 * z));
-      const firstCol = Math.max(0, Math.floor(left / world.chunkW));
-      const lastCol = Math.min(WORLD_SIDE - 1, Math.floor(right / world.chunkW));
-      const firstRow = Math.max(0, Math.floor(top / world.chunkH));
-      const lastRow = Math.min(WORLD_SIDE - 1, Math.floor(bottom / world.chunkH));
-      const focusCol = Math.max(0, Math.min(WORLD_SIDE - 1, Math.floor(x / world.chunkW)));
-      const focusRow = Math.max(0, Math.min(WORLD_SIDE - 1, Math.floor(y / world.chunkH)));
+      const left = x - W / (2 * z);
+      const right = x + W / (2 * z);
+      const top = y - H / (2 * z);
+      const bottom = y + H / (2 * z);
+      const firstCol = safeChunk(Math.floor(left / world.chunkW));
+      const lastCol = safeChunk(Math.floor(right / world.chunkW));
+      const firstRow = safeChunk(Math.floor(top / world.chunkH));
+      const lastRow = safeChunk(Math.floor(bottom / world.chunkH));
+      const focusCol = safeChunk(Math.floor(x / world.chunkW));
+      const focusRow = safeChunk(Math.floor(y / world.chunkH));
       const focusKey = chunkKey(focusCol, focusRow);
 
-      // Liberar canvases de detalle fuera de la zona actual (cada uno es grande).
-      for (const chunk of world.chunks.values()) {
-        if (chunk.ground && chunkKey(chunk.col, chunk.row) !== focusKey) {
+      // Evicción por distancia: no se retiene memoria para todo lo que el jugador visitó.
+      for (const [key, chunk] of world.chunks) {
+        const distance = Math.max(Math.abs(chunk.col - focusCol), Math.abs(chunk.row - focusRow));
+        if (distance > CHUNK_KEEP_RADIUS) world.chunks.delete(key);
+        else if (distance > 0 && chunk.ground) {
           chunk.ground = undefined;
           chunk.objects = undefined;
         }
@@ -208,19 +208,24 @@ export default function MundoClanes({ fortalezas, propio, regiones, exploradas, 
 
       g.fillStyle = "#23462c";
       g.fillRect(0, 0, W, H);
-      let generatedThisFrame = 0;
       const visible: RenderChunk[] = [];
+      let generatedThisFrame = 0;
+      const request = (col: number, row: number) => {
+        const key = chunkKey(col, row);
+        let chunk = world.chunks.get(key);
+        if (!chunk && generatedThisFrame < 2) {
+          chunk = makeChunk(world, col, row);
+          world.chunks.set(key, chunk);
+          generatedThisFrame++;
+        }
+        if (chunk) visible.push(chunk);
+      };
+      // El chunk actual va primero para que nunca desaparezca la aldea bajo la cámara.
+      request(focusCol, focusRow);
       for (let row = firstRow; row <= lastRow; row++) {
         for (let col = firstCol; col <= lastCol; col++) {
-          const key = chunkKey(col, row);
-          let chunk = world.chunks.get(key);
-          if (!chunk && generatedThisFrame < 2) {
-            chunk = makeChunk(world, col, row);
-            world.chunks.set(key, chunk);
-            generatedThisFrame++;
-          }
-          if (!chunk) continue;
-          visible.push(chunk);
+          if (col === focusCol && row === focusRow) continue;
+          request(col, row);
         }
       }
 
@@ -229,56 +234,59 @@ export default function MundoClanes({ fortalezas, propio, regiones, exploradas, 
         const originY = chunk.row * world.chunkH;
         const isFocus = chunk.col === focusCol && chunk.row === focusRow;
         const wantsDetail = isFocus && z >= 0.16;
-        if (wantsDetail) buildChunkDetail(world, chunk);
+        if (wantsDetail) buildChunkDetail(world, chunk, (m) => world.artSet ? bakeGroundForMap(m) : { canvas: chunk.mini });
         const image = wantsDetail && chunk.ground ? chunk.ground : chunk.mini;
         const px = sx(originX);
         const py = sy(originY);
-        const flipX = chunk.flipX;
-        const flipY = chunk.flipY;
-        g.save();
-        g.translate(px + (flipX ? world.chunkW * z : 0), py + (flipY ? world.chunkH * z : 0));
-        g.scale((flipX ? -1 : 1) * z, (flipY ? -1 : 1) * z);
-        g.drawImage(image, 0, 0, world.chunkW, world.chunkH);
+        g.drawImage(image, px, py, world.chunkW * z, world.chunkH * z);
 
         if (wantsDetail && chunk.objects) {
-          const ordered = flipY ? [...chunk.objects].reverse() : chunk.objects;
-          for (const o of ordered) {
-            g.drawImage(o.sprite.canvas, o.x - o.sprite.ax, o.y - o.sprite.ay,
-              o.sprite.canvas.width, o.sprite.canvas.height);
+          g.save();
+          g.translate(px, py);
+          g.scale(z, z);
+          for (const o of chunk.objects) {
+            g.drawImage(o.sprite.canvas, o.x - o.sprite.ax, o.y - o.sprite.ay, o.sprite.canvas.width, o.sprite.canvas.height);
           }
+          g.restore();
         }
 
-        // La fortaleza pertenece al territorio central y se dibuja sobre el
-        // mundo, con el orden de profundidad correcto.
-        if (chunk.col === WORLD_CENTER && chunk.row === WORLD_CENTER) {
-          const clanItems: { y: number; x: number; sprite: HTMLCanvasElement; ax: number; ay: number; clan?: Fortaleza }[] = [];
-          for (const f of fortalezas) {
-            const img = thumbs.get(f.id);
-            if (img) clanItems.push({ x: f.x, y: f.y, sprite: img, ax: img.width / 2, ay: img.height / 2, clan: f });
-          }
-          clanItems.sort((a, b) => a.y - b.y);
-          for (const item of clanItems) {
-            const dx = item.x;
-            const dy = item.y;
-            g.save();
-            g.shadowColor = "#10160c99";
-            g.shadowBlur = 16;
-            g.shadowOffsetY = 8;
-            g.drawImage(item.sprite, dx - item.ax, dy - item.ay, item.sprite.width, item.sprite.height);
-            g.restore();
-            if (z > 0.55) {
-              g.fillStyle = "#171912e8";
-              g.beginPath();
-              g.roundRect(dx - 36, dy - item.ay - 27, 72, 19, 9);
-              g.fill();
-              g.fillStyle = "#fff";
-              g.font = "700 10px system-ui, sans-serif";
-              g.textAlign = "center";
-              g.fillText(item.clan?.id === propio ? "NIVEL " + item.clan.nivel : item.clan?.etiqueta ?? "", dx, dy - item.ay - 14);
-            }
+        const clanItems = fortalezas.filter((f) =>
+          chunkCoordinate(f, "x") === chunk.col && chunkCoordinate(f, "y") === chunk.row,
+        );
+        for (const f of clanItems) {
+          const img = thumbs.get(f.id);
+          if (!img) continue;
+          const dx = px + f.x * z;
+          const dy = py + f.y * z;
+          g.save();
+          g.shadowColor = "#10160c99";
+          g.shadowBlur = 16 * z;
+          g.shadowOffsetY = 8 * z;
+          g.drawImage(img, dx - img.width * z / 2, dy - img.height * z / 2, img.width * z, img.height * z);
+          g.restore();
+          if (z > 0.55) {
+            g.fillStyle = "#171912e8";
+            g.beginPath();
+            g.roundRect(dx - 36, dy - img.height * z / 2 - 27, 72, 19, 9);
+            g.fill();
+            g.fillStyle = "#fff";
+            g.font = "700 10px system-ui, sans-serif";
+            g.textAlign = "center";
+            g.fillText(f.id === propio ? "NIVEL " + f.nivel : f.etiqueta, dx, dy - img.height * z / 2 - 14);
           }
         }
-        g.restore();
+      }
+
+      // Límite superior de memoria cuando se hace un barrido rápido por el mapa.
+      if (world.chunks.size > MAX_CACHED_CHUNKS) {
+        const keep = [...world.chunks.entries()]
+          .sort((a, b) =>
+            Math.max(Math.abs(a[1].col - focusCol), Math.abs(a[1].row - focusRow)) -
+            Math.max(Math.abs(b[1].col - focusCol), Math.abs(b[1].row - focusRow)),
+          )
+          .slice(0, MAX_CACHED_CHUNKS);
+        world.chunks.clear();
+        for (const [key, chunk] of keep) world.chunks.set(key, chunk);
       }
 
       raf = requestAnimationFrame(draw);
@@ -287,26 +295,18 @@ export default function MundoClanes({ fortalezas, propio, regiones, exploradas, 
     return () => cancelAnimationFrame(raf);
   }, [world, thumbs, fortalezas, propio]);
 
-  // Arrastre y zoom de ratón/táctil sobre todo el mundo de 9 x 9.
   useEffect(() => {
     const el = wrap.current;
     if (!el || !world) return;
     const pts = new Map<number, { x: number; y: number }>();
     let moved = 0;
-    let pinch = 0;
-    const clampZ = (z: number) => {
-      const fit = Math.min(el.clientWidth / world.width, el.clientHeight / world.height) * 0.94;
-      return Math.min(2.3, Math.max(fit, z));
-    };
-    const clampXY = () => {
-      const halfW = el.clientWidth / (2 * cam.current.z);
-      const halfH = el.clientHeight / (2 * cam.current.z);
-      const minX = Math.min(halfW, world.width / 2);
-      const maxX = Math.max(world.width - halfW, world.width / 2);
-      const minY = Math.min(halfH, world.height / 2);
-      const maxY = Math.max(world.height - halfH, world.height / 2);
-      cam.current.x = Math.min(maxX, Math.max(minX, cam.current.x));
-      cam.current.y = Math.min(maxY, Math.max(minY, cam.current.y));
+    let pinching = false;
+    const clampZoom = (z: number) => Math.max(0.018, Math.min(2.3, z));
+    const clampCamera = () => {
+      const limitX = MAX_WORLD_CHUNK * world.chunkW;
+      const limitY = MAX_WORLD_CHUNK * world.chunkH;
+      cam.current.x = Math.max(-limitX, Math.min(limitX, cam.current.x));
+      cam.current.y = Math.max(-limitY, Math.min(limitY, cam.current.y));
     };
     const toWorld = (px: number, py: number) => {
       const r = el.getBoundingClientRect();
@@ -329,8 +329,8 @@ export default function MundoClanes({ fortalezas, propio, regiones, exploradas, 
         pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
         const [a2, b2] = [...pts.values()];
         const d1 = Math.hypot(a2.x - b2.x, a2.y - b2.y);
-        if (d0 > 0) cam.current.z = clampZ(cam.current.z * (d1 / d0));
-        pinch = 1;
+        if (d0 > 0) cam.current.z = clampZoom(cam.current.z * d1 / d0);
+        pinching = true;
         moved = 99;
         return;
       }
@@ -339,31 +339,39 @@ export default function MundoClanes({ fortalezas, propio, regiones, exploradas, 
       moved += Math.abs(dx) + Math.abs(dy);
       cam.current.x -= dx / cam.current.z;
       cam.current.y -= dy / cam.current.z;
-      clampXY();
+      clampCamera();
       pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
     };
     const up = (e: PointerEvent) => {
       if (!pts.has(e.pointerId)) return;
       pts.delete(e.pointerId);
-      if (pinch) { if (pts.size === 0) pinch = 0; return; }
+      if (pinching) { if (pts.size === 0) pinching = false; return; }
       if (moved > 8) return;
       const w = toWorld(e.clientX, e.clientY);
-      const homeOffsetX = WORLD_CENTER * world.chunkW;
-      const homeOffsetY = WORLD_CENTER * world.chunkH;
-      const hit = [...fortalezas].reverse().find((f) => {
-        const img = thumbs.get(f.id);
-        const width = img?.width ?? 720;
-        const height = img?.height ?? 450;
-        return Math.abs(w.x - (homeOffsetX + f.x)) < width / 2 && Math.abs(w.y - (homeOffsetY + f.y)) < height / 2;
-      });
-      if (hit) return setSel({ kind: "clan", f: hit });
-      const zone = world.zones.find((z) => Math.hypot(w.x - z.x, w.y - z.y) < z.r);
-      if (zone) setSel({ kind: "zona", z: zone });
-      else setSel(null);
+      const chunkX = safeChunk(Math.floor(w.x / world.chunkW));
+      const chunkY = safeChunk(Math.floor(w.y / world.chunkH));
+      const localX = w.x - chunkX * world.chunkW;
+      const localY = w.y - chunkY * world.chunkH;
+      const chunkId = chunkKey(chunkX, chunkY);
+      const chunk = world.chunks.get(chunkId) ?? makeChunk(world, chunkX, chunkY);
+      world.chunks.set(chunkId, chunk);
+
+      const hit = [...fortalezas].reverse().find((f) =>
+        chunkCoordinate(f, "x") === chunkX &&
+        chunkCoordinate(f, "y") === chunkY &&
+        Math.abs(localX - f.x) < (thumbs.get(f.id)?.width ?? 720) / 2 &&
+        Math.abs(localY - f.y) < (thumbs.get(f.id)?.height ?? 450) / 2,
+      );
+      if (hit) { setSel({ kind: "clan", f: hit }); return; }
+
+      const zone = chunk.zones.find((z) => Math.hypot(localX - z.x, localY - z.y) < z.r);
+      if (zone) {
+        setSel({ kind: "zona", z: zone, chunkX, chunkY, key: worldRegionKey(chunkX, chunkY, zone.id) });
+      } else setSel(null);
     };
     const wheel = (e: WheelEvent) => {
       e.preventDefault();
-      cam.current.z = clampZ(cam.current.z * (e.deltaY < 0 ? 1.16 : 1 / 1.16));
+      cam.current.z = clampZoom(cam.current.z * (e.deltaY < 0 ? 1.16 : 1 / 1.16));
     };
     el.addEventListener("pointerdown", down);
     el.addEventListener("pointermove", move);
@@ -379,29 +387,27 @@ export default function MundoClanes({ fortalezas, propio, regiones, exploradas, 
     };
   }, [world, fortalezas, thumbs]);
 
-  const zoom = (k: number) => {
-    if (!world) return;
-    const el = wrap.current;
-    const min = el ? Math.min(el.clientWidth / world.width, el.clientHeight / world.height) * 0.94 : 0.025;
-    cam.current.z = Math.min(2.3, Math.max(min, cam.current.z * k));
-  };
+  const zoom = (factor: number) => { cam.current.z = Math.max(0.018, Math.min(2.3, cam.current.z * factor)); };
   const irA = (f: Fortaleza) => {
     if (!world) return;
     cam.current = {
       ...cam.current,
-      x: WORLD_CENTER * world.chunkW + f.x,
-      y: WORLD_CENTER * world.chunkH + f.y,
+      x: chunkCoordinate(f, "x") * world.chunkW + f.x,
+      y: chunkCoordinate(f, "y") * world.chunkH + f.y,
       z: Math.max(cam.current.z, 0.92),
       fitted: true,
     };
     setSel({ kind: "clan", f });
   };
-  const verMundo = () => {
+  const verArea = () => {
     if (!world || !wrap.current) return;
-    const el = wrap.current;
+    const f = mine;
+    const chunkX = chunkCoordinate(f ?? { chunk_x: 0, chunk_y: 0 } as Fortaleza, "x");
+    const chunkY = chunkCoordinate(f ?? { chunk_x: 0, chunk_y: 0 } as Fortaleza, "y");
     cam.current = {
-      x: world.width / 2, y: world.height / 2,
-      z: Math.min(el.clientWidth / world.width, el.clientHeight / world.height) * 0.94,
+      x: chunkX * world.chunkW + world.chunkW / 2,
+      y: chunkY * world.chunkH + world.chunkH / 2,
+      z: Math.min(wrap.current.clientWidth / (world.chunkW * 7), wrap.current.clientHeight / (world.chunkH * 7)),
       fitted: true,
     };
     setSel(null);
@@ -410,14 +416,14 @@ export default function MundoClanes({ fortalezas, propio, regiones, exploradas, 
 
   return (
     <section className={styles.mundo}>
-      <div ref={wrap} className={styles.mundoMapa} role="application" aria-label="Mundo de clanes ampliado. Arrastra para viajar entre territorios y toca fortalezas o regiones.">
+      <div ref={wrap} className={styles.mundoMapa} role="application" aria-label="Mundo de clanes procedural. Arrastra para explorar territorios sin bordes, usa la rueda para acercar y selecciona regiones o fortalezas.">
         <canvas ref={canvas} className={styles.mundoCanvas} />
         {!world && <p className={styles.mundoCargando}>Cargando el mundo…</p>}
         <div className={styles.mundoZoom}>
           <button type="button" aria-label="Acercar" onClick={() => zoom(1.3)}>+</button>
           <button type="button" aria-label="Alejar" onClick={() => zoom(1 / 1.3)}>−</button>
-          <button type="button" aria-label="Ver el mundo completo" onClick={verMundo}>Mundo</button>
-          {mine && <button type="button" aria-label="Centrar cámara en mi fortaleza" onClick={() => { irA(mine); setSel(null); }}>Fortaleza</button>}
+          <button type="button" aria-label="Ver área cercana" onClick={verArea}>Área</button>
+          {mine && <button type="button" aria-label="Centrar cámara en mi fortaleza" onClick={() => irA(mine)}>Fortaleza</button>}
           <button type="button" aria-expanded={showList} onClick={() => setShowList((v) => !v)}>Clanes</button>
         </div>
         {sel?.kind === "clan" && (
@@ -425,6 +431,7 @@ export default function MundoClanes({ fortalezas, propio, regiones, exploradas, 
             <button type="button" className={styles.mundoCerrar} aria-label="Cerrar" onClick={() => setSel(null)}>×</button>
             <h3><span className={styles.mundoNivel} style={{ background: sel.f.color }}>{sel.f.nivel}</span> {sel.f.nombre} <small>[{sel.f.etiqueta}]</small></h3>
             <p>{ETAPAS[sel.f.etapa - 1]} · nivel {sel.f.nivel} de 40 · {sel.f.honor_total} de honor · {REGION[sel.f.region] ?? sel.f.region}</p>
+            <p className={styles.meta}>Territorio: {chunkCoordinate(sel.f, "x")}, {chunkCoordinate(sel.f, "y")}</p>
             {sel.f.id === propio ? (
               <p className={styles.meta}>Esta es tu fortaleza.</p>
             ) : puedeAtacar ? (
@@ -440,13 +447,15 @@ export default function MundoClanes({ fortalezas, propio, regiones, exploradas, 
           <div className={styles.mundoFicha} role="dialog" aria-label={sel.z.nombre}>
             <button type="button" className={styles.mundoCerrar} aria-label="Cerrar" onClick={() => setSel(null)}>×</button>
             <h3>{sel.z.nombre}</h3>
-            <p>{explored.has(sel.z.id) ? "Ya exploraste esta región. Vuelve a explorarla para encontrar clanes nuevos." : "Territorio sin explorar. Explóralo para descubrir fortalezas y nuevos rincones."}</p>
+            <p className={styles.meta}>Territorio {sel.chunkX}, {sel.chunkY} · {sel.key}</p>
+            <p>{explored.has(sel.key) || explored.has(sel.z.id) ? "Ya exploraste esta región. Puedes volver a buscar fortalezas." : "Territorio sin explorar. Descubre sus caminos, asentamientos y fortalezas."}</p>
             <button type="button" className={styles.btnGold} disabled={busy} onClick={async () => {
               setBusy(true);
-              try { await onExplorar(sel.z.id); } finally { setBusy(false); setSel(null); }
+              try { await onExplorar(sel.key); } finally { setBusy(false); }
             }}>
-              {busy ? "Explorando…" : explored.has(sel.z.id) ? "Volver a explorar" : "Explorar región"}
+              {busy ? "Explorando…" : explored.has(sel.key) || explored.has(sel.z.id) ? "Volver a explorar" : "Explorar región"}
             </button>
+            {!propio && <button type="button" className={styles.btnSmall} onClick={() => onFundar({ x: sel.chunkX, y: sel.chunkY, region: sel.z.id })}>Fundar mi clan aquí · 250 PeakCoins</button>}
           </div>
         )}
       </div>
@@ -455,7 +464,7 @@ export default function MundoClanes({ fortalezas, propio, regiones, exploradas, 
           <h2>Clanes descubiertos</h2>
           <button type="button" aria-label="Cerrar lista de clanes" onClick={() => setShowList(false)}>×</button>
         </header>
-        {!propio && <button type="button" className={styles.btnGold} onClick={onFundar}>Fundar mi clan · 250 PeakCoins</button>}
+        {!propio && <p>Explora una región y pulsa «Fundar mi clan aquí» para elegir dónde empezar.</p>}
         {rivales.length ? (
           <ul>
             {rivales.map((f) => (
@@ -473,7 +482,10 @@ export default function MundoClanes({ fortalezas, propio, regiones, exploradas, 
       </aside>}
       <div className={styles.mundoEstado}>
         <span className={styles.mundoEstadoDot} />
-        <div><b>{mine?.nombre ?? "Tu aldea"}</b><small>{mine ? `Nivel ${mine.nivel} · ${REGION[mine.region] ?? mine.region}` : "Tu aldea del clan"}</small></div>
+        <div>
+          <b>{mine?.nombre ?? "Tu aldea"}</b>
+          <small>{mine ? `Chunk ${chunkCoordinate(mine, "x")}, ${chunkCoordinate(mine, "y")} · nivel ${mine.nivel}` : "Mundo procedural · coordenadas globales"}</small>
+        </div>
       </div>
     </section>
   );

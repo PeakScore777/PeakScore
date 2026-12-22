@@ -1,0 +1,247 @@
+import { CELL, MAP_H, MAP_W, T, TILE, type WorldMap, type Zone } from "./map";
+import { hash2, noise2 } from "./pixel";
+
+/**
+ * Geografía compartida del atlas de clanes.
+ * Se importa tanto en el navegador como en el servidor para que el lugar
+ * dibujado, las regiones explorables y las coordenadas de fundación coincidan.
+ */
+export const CLAN_WORLD_SEED = 20261222;
+export const CLAN_CONTINENT_RADIUS_X = 780;
+export const CLAN_CONTINENT_RADIUS_Y = 405;
+const CONTINENT_SPACING_X = 1700;
+const CONTINENT_SPACING_Y = 930;
+const CONTINENT_ORIGIN_X = 24;
+const CONTINENT_ORIGIN_Y = -6;
+const SETTLEMENT_RADIUS = Math.min(MAP_W, MAP_H) * TILE * 0.095;
+const CHUNK_CACHE_LIMIT = 32;
+
+export const CLAN_REGION_NAMES: Record<string, string> = {
+  pradera: "Llanuras de Aural",
+  bosque: "Bosque de Eldoria",
+  paramo: "Tierras Altas de Nival",
+  desierto: "Mar de Dunas",
+  rio: "Costa de las Coronas",
+};
+
+type ContinentCenter = { tileX: number; tileY: number };
+
+function continentCenterForIndices(indexX: number, indexY: number): ContinentCenter {
+  const jitterX = indexX === 0 && indexY === 0
+    ? 0
+    : (noise2(indexX + 17, indexY + 29, CLAN_WORLD_SEED + 31) - 0.5) * 90;
+  const jitterY = indexX === 0 && indexY === 0
+    ? 0
+    : (noise2(indexX + 43, indexY - 13, CLAN_WORLD_SEED + 32) - 0.5) * 55;
+
+  return {
+    tileX: CONTINENT_ORIGIN_X + indexX * CONTINENT_SPACING_X + jitterX,
+    tileY: CONTINENT_ORIGIN_Y + indexY * CONTINENT_SPACING_Y + jitterY,
+  };
+}
+
+/** Centro del continente al que pertenece un chunk; sirve para encuadrar el atlas. */
+export function clanContinentCenterForChunk(chunkX: number, chunkY: number): ContinentCenter {
+  const sampleX = Math.trunc(chunkX) * MAP_W + MAP_W / 2 - 44;
+  const sampleY = Math.trunc(chunkY) * MAP_H + MAP_H / 2 - 58;
+  const indexX = Math.round((sampleX - CONTINENT_ORIGIN_X) / CONTINENT_SPACING_X);
+  const indexY = Math.round((sampleY - CONTINENT_ORIGIN_Y) / CONTINENT_SPACING_Y);
+  return continentCenterForIndices(indexX, indexY);
+}
+
+function terrainRegion(terrain: number): { id: string; nombre: string } | null {
+  if (terrain === T.GRASS || terrain === T.MEADOW) {
+    return { id: "pradera", nombre: CLAN_REGION_NAMES.pradera };
+  }
+  if (terrain === T.FOREST || terrain === T.SWAMP) {
+    return { id: "bosque", nombre: CLAN_REGION_NAMES.bosque };
+  }
+  if (terrain === T.PARAMO || terrain === T.STONE) {
+    return { id: "paramo", nombre: CLAN_REGION_NAMES.paramo };
+  }
+  if (terrain === T.DESERT) {
+    return { id: "desierto", nombre: CLAN_REGION_NAMES.desierto };
+  }
+  if (terrain === T.SAND) {
+    return { id: "rio", nombre: CLAN_REGION_NAMES.rio };
+  }
+  return null;
+}
+
+/**
+ * Campo de terreno continuo entre chunks. Los centros de continente están
+ * separados por océanos; cada masa terrestre mide aproximadamente 12 × 8 chunks.
+ */
+export function clanTerrainAtGlobalTile(globalX: number, globalY: number): number {
+  const indexX = Math.round((globalX - CONTINENT_ORIGIN_X) / CONTINENT_SPACING_X);
+  const indexY = Math.round((globalY - CONTINENT_ORIGIN_Y) / CONTINENT_SPACING_Y);
+  const center = continentCenterForIndices(indexX, indexY);
+
+  const dx = globalX - center.tileX;
+  const dy = globalY - center.tileY;
+  const distance = Math.sqrt(
+    (dx / CLAN_CONTINENT_RADIUS_X) ** 2 +
+    (dy / CLAN_CONTINENT_RADIUS_Y) ** 2,
+  );
+
+  // Costa erosionada con ruido de varias escalas, pero estable en coordenadas globales.
+  const coastNoise =
+    (noise2((globalX + 431) / 240, (globalY - 287) / 200, CLAN_WORLD_SEED + 20) - 0.5) * 0.17 +
+    (noise2((globalX - 173) / 70, (globalY + 211) / 62, CLAN_WORLD_SEED + 21) - 0.5) * 0.045;
+  const coast = distance + coastNoise;
+
+  if (coast > 1.055) return T.DEEP;
+  if (coast > 1.005) return T.WATER;
+  if (coast > 0.965) return T.SAND;
+
+  // Lagos interiores: nunca aparecen en el núcleo inicial de fundación.
+  const lake =
+    distance > 0.30 &&
+    noise2((globalX + 514) / 165, (globalY - 170) / 145, CLAN_WORLD_SEED + 8) > 0.83 &&
+    noise2((globalX - 250) / 65, (globalY + 350) / 60, CLAN_WORLD_SEED + 9) > 0.74;
+  if (lake) {
+    return noise2((globalX + 230) / 38, (globalY - 190) / 36, CLAN_WORLD_SEED + 10) > 0.5
+      ? T.WATER
+      : T.DEEP;
+  }
+
+  const heat = noise2((globalX + 701) / 430, (globalY - 311) / 390, CLAN_WORLD_SEED + 4);
+  const moisture = noise2((globalX - 417) / 260, (globalY + 633) / 230, CLAN_WORLD_SEED + 5);
+  const relief =
+    noise2((globalX + 123) / 180, (globalY - 273) / 150, CLAN_WORLD_SEED + 6) * 0.65 +
+    noise2((globalX - 59) / 54, (globalY + 177) / 48, CLAN_WORLD_SEED + 7) * 0.35;
+
+  if (relief > 0.81) return T.STONE;
+  if (heat < 0.27) return T.PARAMO;
+  if (heat > 0.72 && moisture < 0.48) return T.DESERT;
+  if (moisture > 0.73 && heat > 0.42) return T.FOREST;
+  if (moisture > 0.65) return T.SWAMP;
+  if (moisture > 0.52) return T.MEADOW;
+  return T.GRASS;
+}
+
+function isLand(terrain: number) {
+  return terrain !== T.WATER && terrain !== T.DEEP;
+}
+
+function hasSafeSettlementArea(ground: Uint8Array, w: number, h: number, centerX: number, centerY: number) {
+  if (!isLand(ground[centerY * w + centerX])) return false;
+
+  // El servidor ubica la fortaleza hasta a 0.65 del radio de la región.
+  // Comprobamos un anillo algo mayor para que nunca caiga sobre agua.
+  const safeRadius = Math.ceil((SETTLEMENT_RADIUS * 0.65) / TILE) + 1;
+  for (let i = 0; i < 24; i++) {
+    const angle = (i / 24) * Math.PI * 2;
+    const x = Math.round(centerX + Math.cos(angle) * safeRadius);
+    const y = Math.round(centerY + Math.sin(angle) * safeRadius);
+    if (x < 0 || y < 0 || x >= w || y >= h || !isLand(ground[y * w + x])) return false;
+  }
+  return true;
+}
+
+const chunkCache = new Map<string, WorldMap>();
+
+/** Genera el mismo chunk de clanes en cliente y servidor, sin asentamientos de El Dorado. */
+export function buildClanWorldChunk(chunkX: number, chunkY: number): WorldMap {
+  const col = Math.trunc(chunkX);
+  const row = Math.trunc(chunkY);
+  const key = col + ":" + row;
+  const cached = chunkCache.get(key);
+  if (cached) {
+    chunkCache.delete(key);
+    chunkCache.set(key, cached);
+    return cached;
+  }
+
+  const w = MAP_W;
+  const h = MAP_H;
+  const originX = col * w - 44;
+  const originY = row * h - 58;
+  const cw = (w * TILE) / CELL;
+  const ch = (h * TILE) / CELL;
+  const ground = new Uint8Array(w * h);
+  const solid = new Uint8Array(cw * ch);
+  const objects: WorldMap["objects"] = [];
+
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      const terrain = clanTerrainAtGlobalTile(originX + x, originY + y);
+      ground[y * w + x] = terrain;
+    }
+  }
+
+  for (let y = 3; y < h - 3 && objects.length < 210; y += 3) {
+    for (let x = 3; x < w - 3 && objects.length < 210; x += 3) {
+      const terrain = ground[y * w + x];
+      const roll = hash2(originX + x, originY + y, CLAN_WORLD_SEED + 10);
+      const variant = Math.floor(hash2(originX + x, originY + y, CLAN_WORLD_SEED + 11) * 4);
+      if (terrain === T.WATER || terrain === T.DEEP || terrain === T.PATH) continue;
+
+      const add = (kind: WorldMap["objects"][number]["kind"], v = 0) => {
+        objects.push({
+          id: "clan-" + col + "-" + row + "-" + kind + "-" + objects.length,
+          kind,
+          x: x * TILE,
+          y: y * TILE,
+          v,
+        });
+      };
+
+      if (terrain === T.FOREST && roll < 0.2) add("arbol", 1 + variant % 2);
+      else if (terrain === T.DESERT && roll < 0.07) add("cactus", variant % 3);
+      else if (terrain === T.PARAMO && roll < 0.16) add("frailejon", variant % 3);
+      else if (terrain === T.SWAMP && roll < 0.11) add("junco", variant % 2);
+      else if (roll < 0.016) add("roca", variant % 3);
+      else if (roll < 0.023) add("arbusto", variant % 3);
+    }
+  }
+
+  for (let y = 0; y < ch; y++) {
+    const tileY = Math.floor((y * CELL) / TILE);
+    for (let x = 0; x < cw; x++) {
+      const tileX = Math.floor((x * CELL) / TILE);
+      const terrain = ground[tileY * w + tileX];
+      if (terrain === T.WATER || terrain === T.DEEP) solid[y * cw + x] = 1;
+    }
+  }
+
+  const centerX = Math.floor(w / 2);
+  const centerY = Math.floor(h / 2);
+  const zones: Zone[] = [];
+  if (hasSafeSettlementArea(ground, w, h, centerX, centerY)) {
+    const regionCounts = new Map<number, number>();
+    for (let y = Math.max(0, centerY - 5); y <= Math.min(h - 1, centerY + 5); y++) {
+      for (let x = Math.max(0, centerX - 5); x <= Math.min(w - 1, centerX + 5); x++) {
+        const terrain = ground[y * w + x];
+        if (isLand(terrain)) regionCounts.set(terrain, (regionCounts.get(terrain) ?? 0) + 1);
+      }
+    }
+    const dominantTerrain = [...regionCounts.entries()].sort((a, b) => b[1] - a[1])[0]?.[0];
+    const region = dominantTerrain === undefined ? null : terrainRegion(dominantTerrain);
+    if (region) {
+      zones.push({
+        id: region.id,
+        nombre: region.nombre,
+        x: (centerX + 0.5) * TILE,
+        y: (centerY + 0.5) * TILE,
+        r: SETTLEMENT_RADIUS,
+        nivel: "Fundación segura",
+      });
+    }
+  }
+
+  const world: WorldMap = {
+    w, h, ground, solid, cw, ch, objects,
+    pois: [], spawns: [], npcs: [], zones,
+    seed: hash2(col, row, CLAN_WORLD_SEED) * 0xffffffff >>> 0,
+    start: { x: (centerX + 0.5) * TILE, y: (centerY + 0.5) * TILE },
+  };
+
+  chunkCache.set(key, world);
+  while (chunkCache.size > CHUNK_CACHE_LIMIT) {
+    const oldest = chunkCache.keys().next().value;
+    if (oldest === undefined) break;
+    chunkCache.delete(oldest);
+  }
+  return world;
+}

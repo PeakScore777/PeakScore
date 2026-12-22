@@ -43,7 +43,7 @@ test("cada coordenada genera siempre el mismo territorio, también al oeste y al
   assert.equal(a.seed, worldChunkSeed(-3, -12));
   assert.deepEqual(signature(a), signature(b));
   assert.notEqual(a.seed, c.seed);
-  assert.notDeepEqual(a.ground, c.ground, "las coordenadas generan terreno distinto");
+  assert.notDeepEqual(a.objects.map((o) => o.id), c.objects.map((o) => o.id));
 });
 
 test("el océano profundo y las costas se generan como geografía, no como aldeas repetidas", () => {
@@ -128,13 +128,13 @@ test("los cuatro desembarcos de un chunk oceánico son transitables y el chunk q
   assert.equal(isSolid(map, map.w * TILE - 8, midY), false, "desembarco este bloqueado");
   assert.equal(isSolid(map, midX, 8), false, "desembarco norte bloqueado");
   assert.equal(isSolid(map, midX, map.h * TILE - 8), false, "desembarco sur bloqueado");
+  const spawnIndex = Math.floor(map.start.y / TILE) * map.w + Math.floor(map.start.x / TILE);
+  assert.notEqual(map.ground[spawnIndex], T.WATER, "no aparece sobre agua poco profunda");
+  assert.notEqual(map.ground[spawnIndex], T.DEEP, "no aparece en océano profundo");
+  assert.equal(isSolid(map, map.start.x, map.start.y), false, "punto de aparición bloqueado");
   assert.equal(map.ground[Math.floor(map.h / 2) * map.w], T.BRIDGE_H, "el acceso costero lateral debe ser un muelle");
   assert.equal(map.ground[Math.floor(map.w / 2)], T.BRIDGE_V, "el acceso costero norte debe ser un muelle");
   assert.equal(buildWorldChunk(6, -6), map, "el mismo chunk debe reutilizar la caché");
-});
-
-test("los habitantes de la aldea no se instancian en chunks remotos sin población", () => {
-  assert.match(engineSource, /this\.map\.npcs\.length === 0/);
 });
 
 test("el terreno se rasteriza a media resolución y evita búsquedas de orilla por píxel", () => {

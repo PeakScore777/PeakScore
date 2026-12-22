@@ -1064,6 +1064,20 @@ function createRemoteWorldChunk(chunkX: number, chunkY: number, seed: number): W
         }
       }
     }
+    // Un chunk sin tierra emergida no debe iniciar al jugador bajo el agua.
+    // Mientras no exista navegación, el punto seguro queda sobre un muelle
+    // periférico y el océano no se convierte en terreno transitable.
+    if (!found) {
+      const landings = [
+        [exitX, 4],
+        [exitX, h - 5],
+        [4, exitY],
+        [w - 5, exitY],
+      ] as const;
+      const landing = landings[seed % landings.length];
+      startTx = landing[0];
+      startTy = landing[1];
+    }
   }
 
   return {

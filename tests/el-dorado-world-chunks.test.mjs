@@ -29,6 +29,8 @@ const {
 
 const clanMapSource = readFileSync(new URL("../lib/game/world/clan-map.ts", import.meta.url), "utf8");
 const clanServerSource = readFileSync(new URL("../lib/game/server/online.ts", import.meta.url), "utf8");
+const clanRouteSource = readFileSync(new URL("../app/api/el-dorado/clanes/route.ts", import.meta.url), "utf8");
+const clanAppSource = readFileSync(new URL("../components/game/clanes/ClanesApp.tsx", import.meta.url), "utf8");
 
 const artSource = readFileSync(new URL("../lib/game/world/art.ts", import.meta.url), "utf8");
 const engineSource = readFileSync(new URL("../lib/game/world/engine.ts", import.meta.url), "utf8");
@@ -196,6 +198,9 @@ test("el atlas de clanes comparte un generador continental y deja etiquetas regi
   assert.match(source, /REGION_LABEL_STRIDE = 5/);
   assert.match(source, /Una etiqueta por macroregión/);
   assert.match(source, /clanContinentCenterForChunk/);
+  assert.match(source, /Precargando todo el territorio visible/);
+  assert.match(source, /initialChunks\.current\.every/);
+  assert.match(source, /fortalezaAssetsReady/);
   assert.match(source, /setMapReady\(true\)/);
   assert.match(source, /mundoLoadOverlay/);
   assert.match(source, /const image = chunk\.mini/);
@@ -207,6 +212,8 @@ test("el atlas de clanes comparte un generador continental y deja etiquetas regi
   assert.match(clanServerSource, /buildClanWorldChunk/);
   assert.doesNotMatch(clanServerSource, /buildWorld\(\)/);
   assert.match(clanServerSource, /export function worldRegions/);
+  assert.match(clanRouteSource, /const validRegions = parsed \? worldRegions\(chunkX, chunkY\) : worldRegions\(\)/);
+  assert.match(clanAppSource, /buildClanWorldChunk\(0, 0\)/);
 });
 
 test("los habitantes de la aldea no se instancian en chunks remotos sin población", () => {

@@ -6,6 +6,7 @@ import { supabase } from "@/lib/supabase/browser";
 import styles from "@/components/game/clanes/clanes.module.css";
 import MundoClanes from "@/components/game/clanes/MundoClanes";
 import { ETAPAS } from "@/components/game/clanes/fortaleza";
+import { parseWorldRegionKey } from "@/lib/game/world/map";
 
 /**
  * CLANES de El Dorado: crear y buscar clanes, integrantes y jerarquías,
@@ -32,7 +33,7 @@ type Panel = {
   invitaciones?: { id: string; clan: { id: string; nombre: string; etiqueta: string; color: string } }[];
   exploradas: string[];
   regiones: string[];
-  fortalezas: { id: string; nombre: string; etiqueta: string; color: string; nivel: number; etapa: number; honor_total: number; x: number; y: number; region: string }[];
+  fortalezas: { id: string; nombre: string; etiqueta: string; color: string; nivel: number; etapa: number; honor_total: number; x: number; y: number; region: string; chunk_x?: number; chunk_y?: number }[];
 };
 type Pregunta = { asignacion: string; enunciado: string; pasaje: string | null; pasajeTitulo: string | null; opciones: string[]; materia: string; dificultad: number };
 
@@ -134,6 +135,7 @@ export default function ClanesApp() {
   const [busqueda, setBusqueda] = useState("");
   const [resultados, setResultados] = useState<(Descubierto & { descripcion: string; victorias: number })[]>([]);
   const [form, setForm] = useState({ nombre: "", etiqueta: "", region: "pradera", emblema: "sol", estandarte: "franjas", color: "#b3262e", descripcion: "" });
+  const [placement, setPlacement] = useState({ chunk_x: 0, chunk_y: 0 });
   const [error, setError] = useState<string | null>(null);
 
   const load = useCallback(async () => {
@@ -188,8 +190,9 @@ export default function ClanesApp() {
 
         {tab === "clan" && !clan && (
           <section className={styles.grid2}>
-            <form className={styles.card} onSubmit={(e) => { e.preventDefault(); void act({ accion: "crear", ...form }, "Clan fundado."); }}>
+            <form className={styles.card} onSubmit={(e) => { e.preventDefault(); void act({ accion: "crear", ...form, ...placement }, "Clan fundado."); }}>
               <h2>Fundar un clan</h2>
+              <p className={styles.meta}>Ubicación elegida: territorio {placement.chunk_x}, {placement.chunk_y}. Puedes seleccionar otra región del mapa antes de fundar.</p>
               <label>Nombre<input value={form.nombre} maxLength={32} required onChange={(e) => setForm({ ...form, nombre: e.target.value })} /></label>
               <label>Etiqueta (2–5)<input value={form.etiqueta} maxLength={5} required pattern="[A-Za-z0-9]{2,5}" onChange={(e) => setForm({ ...form, etiqueta: e.target.value.toUpperCase() })} /></label>
               <label>Territorio<select value={form.region} onChange={(e) => setForm({ ...form, region: e.target.value })}>{panel.regiones.map((r) => <option key={r} value={r}>{REGION[r] ?? r}</option>)}</select></label>
@@ -287,11 +290,17 @@ export default function ClanesApp() {
             guerraViva={Boolean(panel.guerras?.some((g) => g.estado === "activa" || g.estado === "desafio"))}
             onExplorar={async (r) => {
               const res = await act({ accion: "explorar", region: r });
+              const regionId = parseWorldRegionKey(r)?.region ?? r;
+              const nombreRegion = REGION[regionId] ?? regionId;
               const n = (res.data as { descubiertos?: unknown[] }).descubiertos?.length ?? 0;
-              setMsg({ tone: "ok", text: n ? `Descubriste ${n} fortaleza(s) en ${REGION[r] ?? r}.` : `Exploraste ${REGION[r] ?? r}. No hay fortalezas nuevas.` });
+              setMsg({ tone: "ok", text: n ? `Descubriste ${n} fortaleza(s) en ${nombreRegion}.` : `Exploraste ${nombreRegion}. No hay fortalezas nuevas.` });
             }}
             onAtacar={(f) => { if (confirm(`¿Declarar la guerra a ${f.nombre}? Si aceptan, durará exactamente 12 horas.`)) void act({ accion: "declarar", clan: f.id }, "Desafío enviado. Si lo aceptan, empieza la guerra de 12 horas."); }}
-            onFundar={() => setTab("clan")} />
+            onFundar={(position) => {
+              setPlacement({ chunk_x: position.x, chunk_y: position.y });
+              setForm((current) => ({ ...current, region: position.region }));
+              setTab("clan");
+            }} />
         )}
 
         {tab === "exploracion" && (

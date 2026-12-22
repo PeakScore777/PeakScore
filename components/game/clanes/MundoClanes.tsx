@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { WorldMap } from "@/lib/game/world/map";
 import { buildWorldChunk, worldRegionKey, type WorldChunkPosition } from "@/lib/game/world/map";
-import type { ArtSet, Sprite } from "@/lib/game/world/art";
+import { bakeGround, bakeMinimap, type ArtSet, type Sprite } from "@/lib/game/world/art";
 import styles from "@/components/game/clanes/clanes.module.css";
 import { ETAPAS, H as FH, W as FW, drawFortaleza, loadFortalezaAssets } from "@/components/game/clanes/fortaleza";
 
@@ -28,6 +28,7 @@ type RenderWorld = {
   chunkW: number;
   chunkH: number;
   artSet: ArtSet;
+  regiones: string[];
 };
 type Selection =
   | { kind: "clan"; f: Fortaleza }
@@ -51,30 +52,13 @@ function makeChunk(world: RenderWorld, col: number, row: number): RenderChunk {
   const map = buildWorldChunk(col, row);
   return {
     col, row, map,
-    mini: world.artSet ? (() => {
-      const canvas = document.createElement("canvas");
-      canvas.width = map.w;
-      canvas.height = map.h;
-      const context = canvas.getContext("2d", { alpha: false })!;
-      const colors = ["#579746", "#76ad51", "#174d34", "#b49364", "#d5b96d", "#348fbc", "#185d8b", "#8d8876", "#47734a", "#b3a16b", "#b49364", "#b49364", "#c1bc83", "#bd7943"];
-      const image = context.createImageData(map.w, map.h);
-      for (let i = 0; i < map.ground.length; i++) {
-        const color = colors[map.ground[i]] ?? colors[0];
-        const at = i * 4;
-        image.data[at] = Number.parseInt(color.slice(1, 3), 16);
-        image.data[at + 1] = Number.parseInt(color.slice(3, 5), 16);
-        image.data[at + 2] = Number.parseInt(color.slice(5, 7), 16);
-        image.data[at + 3] = 255;
-      }
-      context.putImageData(image, 0, 0);
-      return canvas;
-    })() : document.createElement("canvas"),
-    zones: map.zones.map((z) => ({
+    mini: bakeMinimap(map),
+    zones: map.zones.filter((z) => world.regiones.includes(z.id)).map((z) => ({
       id: z.id, x: z.x, y: z.y, r: z.r, nombre: REGION[z.id] ?? z.nombre,
     })),
   };
 }
-function buildChunkDetail(world: RenderWorld, chunk: RenderChunk, bakeGround: (map: WorldMap) => { canvas: HTMLCanvasElement }) {
+function buildChunkDetail(world: RenderWorld, chunk: RenderChunk) {
   if (chunk.ground && chunk.objects) return;
   chunk.ground = bakeGround(chunk.map).canvas;
   const objects: RenderObject[] = [];
@@ -116,17 +100,18 @@ export default function MundoClanes({ fortalezas, propio, regiones, exploradas, 
         chunkW: map.w * m.TILE,
         chunkH: map.h * m.TILE,
         artSet: a.buildArt(),
+        regiones,
       };
       next.chunks.set(chunkKey(0, 0), {
-        col: 0, row: 0, map, mini: a.bakeMinimap(map),
-        zones: map.zones.map((z) => ({ id: z.id, x: z.x, y: z.y, r: z.r, nombre: REGION[z.id] ?? z.nombre })),
+        col: 0, row: 0, map, mini: bakeMinimap(map),
+        zones: map.zones.filter((z) => regiones.includes(z.id)).map((z) => ({ id: z.id, x: z.x, y: z.y, r: z.r, nombre: REGION[z.id] ?? z.nombre })),
       });
       if (alive) setWorld(next);
     }).catch(() => {
       if (alive) setWorld(null);
     });
     return () => { alive = false; };
-  }, []);
+  }, [regiones]);
 
   useEffect(() => {
     let alive = true;
@@ -234,7 +219,7 @@ export default function MundoClanes({ fortalezas, propio, regiones, exploradas, 
         const originY = chunk.row * world.chunkH;
         const isFocus = chunk.col === focusCol && chunk.row === focusRow;
         const wantsDetail = isFocus && z >= 0.16;
-        if (wantsDetail) buildChunkDetail(world, chunk, (m) => world.artSet ? bakeGroundForMap(m) : { canvas: chunk.mini });
+        if (wantsDetail) buildChunkDetail(world, chunk);
         const image = wantsDetail && chunk.ground ? chunk.ground : chunk.mini;
         const px = sx(originX);
         const py = sy(originY);
@@ -401,9 +386,8 @@ export default function MundoClanes({ fortalezas, propio, regiones, exploradas, 
   };
   const verArea = () => {
     if (!world || !wrap.current) return;
-    const f = mine;
-    const chunkX = chunkCoordinate(f ?? { chunk_x: 0, chunk_y: 0 } as Fortaleza, "x");
-    const chunkY = chunkCoordinate(f ?? { chunk_x: 0, chunk_y: 0 } as Fortaleza, "y");
+    const chunkX = mine ? chunkCoordinate(mine, "x") : 0;
+    const chunkY = mine ? chunkCoordinate(mine, "y") : 0;
     cam.current = {
       x: chunkX * world.chunkW + world.chunkW / 2,
       y: chunkY * world.chunkH + world.chunkH / 2,

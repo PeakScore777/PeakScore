@@ -71,6 +71,7 @@ export type NpcSpawn = {
 export type Zone = { id: string; nombre: string; x: number; y: number; r: number; nivel: string };
 export type WorldDirection = "north" | "south" | "east" | "west";
 export type WorldChunkPosition = { x: number; y: number };
+const signedBase36 = (value: number) => `${value < 0 ? "m" : "p"}${Math.abs(Math.trunc(value)).toString(36)}`;
 
 export function worldRegionKey(chunkX: number, chunkY: number, region: string) {
   return `w:${Math.trunc(chunkX)}:${Math.trunc(chunkY)}:${region}`;

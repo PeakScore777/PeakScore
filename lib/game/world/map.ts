@@ -849,17 +849,89 @@ const WORLD_FIELD_SEED = 20261221;
 const REMOTE_CHUNK_CACHE_LIMIT = 4;
 const remoteChunkCache = new Map<string, WorldMap>();
 
+type WorldContinent = { cx: number; cy: number; rx: number; ry: number; rotation: number };
+
+// Formas principales colocadas como un atlas, no como manchas aleatorias.
+// Las masas pequeñas son islas y archipiélagos que separan las rutas marítimas.
+const WORLD_CONTINENTS: WorldContinent[] = [
+  { cx: 20, cy: -10, rx: 690, ry: 535, rotation: -0.15 },
+  { cx: 1450, cy: -140, rx: 390, ry: 560, rotation: 0.28 },
+  { cx: -980, cy: 420, rx: 510, ry: 400, rotation: -0.24 },
+  { cx: 420, cy: 970, rx: 480, ry: 320, rotation: 0.16 },
+  { cx: -380, cy: -880, rx: 280, ry: 220, rotation: 0.05 },
+  { cx: 1160, cy: 770, rx: 210, ry: 160, rotation: -0.22 },
+  { cx: -1300, cy: -730, rx: 240, ry: 175, rotation: 0.3 },
+  { cx: -795, cy: -420, rx: 330, ry: 240, rotation: -0.1 },
+];
+
+const WORLD_RIVERS: { points: Pt[]; minX: number; maxX: number; minY: number; maxY: number }[] = [
+  {
+    points: [[-620, 150], [-470, 92], [-320, 152], [-170, 82], [-20, 158], [150, 98], [330, 172], [560, 118]],
+    minX: -640, maxX: 580, minY: 65, maxY: 190,
+  },
+  {
+    points: [[-165, -510], [-92, -360], [18, -245], [-28, -112], [72, 16], [205, 126]],
+    minX: -185, maxX: 225, minY: -530, maxY: 145,
+  },
+];
+
+function continentScore(x: number, y: number, shape: WorldContinent, warp: number) {
+  const dx = x - shape.cx;
+  const dy = y - shape.cy;
+  const c = Math.cos(shape.rotation);
+  const s = Math.sin(shape.rotation);
+  const u = (dx * c - dy * s) / shape.rx;
+  const v = (dx * s + dy * c) / shape.ry;
+  const distance = Math.hypot(u, v);
+  const coast = (noise2(x / 145, y / 130, WORLD_FIELD_SEED + 35) - 0.5) * 0.12
+    + (noise2(x / 43, y / 39, WORLD_FIELD_SEED + 36) - 0.5) * 0.045;
+  return 0.55 + (1 - distance) * 0.22 + coast + warp;
+}
+
 function worldLandScore(globalX: number, globalY: number) {
-  // Una muestra por escala, sin octavas costosas por cada tile.
-  const continental = noise2(globalX / 680, globalY / 580, WORLD_FIELD_SEED);
-  const coastline = noise2(globalX / 145, globalY / 125, WORLD_FIELD_SEED + 1);
-  const detail = noise2(globalX / 42, globalY / 38, WORLD_FIELD_SEED + 2);
-  const distantLand = continental * 0.74 + coastline * 0.20 + detail * 0.06;
-  // El continente inicial protege las primeras regiones para que el viaje a
-  // pie siga siendo posible antes de implementar la navegación marítima.
-  const homeDistance = Math.hypot(globalX / 450, globalY / 380);
-  const homeContinent = 0.73 - homeDistance * 0.23;
-  return Math.max(distantLand, homeContinent);
+  // Deformamos las costas en dos escalas; las masas siguen siendo formas
+  // continentales reconocibles y no bandas de ruido repetidas.
+  const warpX = (noise2(globalX / 230, globalY / 210, WORLD_FIELD_SEED + 31) - 0.5) * 100
+    + (noise2(globalX / 68, globalY / 72, WORLD_FIELD_SEED + 32) - 0.5) * 26;
+  const warpY = (noise2(globalX / 230, globalY / 210, WORLD_FIELD_SEED + 33) - 0.5) * 100
+    + (noise2(globalX / 68, globalY / 72, WORLD_FIELD_SEED + 34) - 0.5) * 26;
+  const x = globalX + warpX;
+  const y = globalY + warpY;
+  const warp = 0;
+  let best = 0.28;
+
+  for (const shape of WORLD_CONTINENTS) {
+    best = Math.max(best, continentScore(x, y, shape, warp));
+  }
+
+  // Más allá del atlas central, aparecen masas nuevas mediante una cuadrícula
+  // determinista de celdas grandes. Cada una cambia de centro, radio y forma.
+  const cellX = Math.floor(globalX / 2000);
+  const cellY = Math.floor(globalY / 1800);
+  for (let cy = cellY - 1; cy <= cellY + 1; cy++) {
+    for (let cx = cellX - 1; cx <= cellX + 1; cx++) {
+      if (Math.abs(cx) <= 1 && Math.abs(cy) <= 1) continue;
+      if (hash2(cx, cy, WORLD_FIELD_SEED + 500) < 0.18) continue;
+      const centerX = cx * 2000 + 1000 + (hash2(cx, cy, WORLD_FIELD_SEED + 501) - 0.5) * 520;
+      const centerY = cy * 1800 + 900 + (hash2(cy, cx, WORLD_FIELD_SEED + 502) - 0.5) * 440;
+      const rx = 560 + hash2(cx, cy, WORLD_FIELD_SEED + 503) * 250;
+      const ry = 470 + hash2(cy, cx, WORLD_FIELD_SEED + 504) * 220;
+      const rotation = (hash2(cx, cy, WORLD_FIELD_SEED + 505) - 0.5) * 0.7;
+      best = Math.max(best, continentScore(x, y, {
+        cx: centerX, cy: centerY, rx, ry, rotation,
+      }, warp));
+    }
+  }
+  return best;
+}
+
+function worldRiverDistance(globalX: number, globalY: number) {
+  let best = Infinity;
+  for (const river of WORLD_RIVERS) {
+    if (globalX < river.minX || globalX > river.maxX || globalY < river.minY || globalY > river.maxY) continue;
+    best = Math.min(best, distToPolyline(globalX, globalY, river.points).d);
+  }
+  return best;
 }
 
 /** Devuelve el terreno de un tile global. También sirve para comprobar continuidad entre chunks. */
@@ -880,15 +952,15 @@ export function worldTerrainAtGlobalTile(globalX: number, globalY: number): Terr
     if (lake > 0.795) return T.WATER;
     if (lake > 0.765) return T.SAND;
 
-    // Ríos sinuosos calculados en coordenadas globales: continúan al cambiar
-    // de chunk sin almacenar caminos ni hacer búsquedas durante el render.
-    const warp = noise2(globalX / 190, globalY / 170, WORLD_FIELD_SEED + 11);
-    const river = Math.abs(Math.sin(globalX / 58 + warp * 5 + globalY / 340 + Math.sin(globalY / 180) * 0.7));
-    if (river < 0.035) return T.WATER;
-    if (river < 0.055) return T.SAND;
+    // Ríos dibujados como cauces únicos y continuos: evitan las franjas
+    // paralelas que aparecían al usar una función seno sobre todo el mundo.
+    const river = worldRiverDistance(globalX, globalY);
+    if (river < 2.2) return T.WATER;
+    if (river < 4.6) return T.SAND;
   }
 
-  if (relief > 0.79) return T.STONE;
+  const mountainRidge = 1 - Math.abs(noise2(globalX / 210, globalY / 165, WORLD_FIELD_SEED + 8) * 2 - 1);
+  if (relief > 0.82 || (mountainRidge > 0.88 && relief > 0.56)) return T.STONE;
   if (heat < 0.255) return T.PARAMO;
   if (heat > 0.69 && moisture < 0.47) return T.DESERT;
   if (moisture > 0.69 && heat > 0.47) return T.FOREST;

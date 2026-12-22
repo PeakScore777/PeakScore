@@ -2,7 +2,8 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { WorldMap } from "@/lib/game/world/map";
-import { buildWorldChunk, worldRegionKey, type WorldChunkPosition } from "@/lib/game/world/map";
+import { buildWorldChunk, worldRegionKey, worldTerrainAtGlobalTile, T, type WorldChunkPosition } from "@/lib/game/world/map";
+import { hash2 } from "@/lib/game/world/pixel";
 import { bakeGround, bakeMinimap, type ArtSet, type Sprite } from "@/lib/game/world/art";
 import styles from "@/components/game/clanes/clanes.module.css";
 import { ETAPAS, H as FH, W as FW, drawFortaleza, loadFortalezaAssets } from "@/components/game/clanes/fortaleza";
@@ -47,12 +48,97 @@ const REGION: Record<string, string> = {
 const chunkKey = (col: number, row: number) => col + ":" + row;
 const safeChunk = (n: number) => Math.max(-MAX_WORLD_CHUNK, Math.min(MAX_WORLD_CHUNK, Math.trunc(n)));
 const chunkCoordinate = (f: Fortaleza, axis: "x" | "y") => safeChunk(axis === "x" ? f.chunk_x ?? 0 : f.chunk_y ?? 0);
+const ATLAS_PALETTE: Record<number, [number, number, number]> = {
+  [T.GRASS]: [122, 145, 105],
+  [T.MEADOW]: [157, 165, 119],
+  [T.FOREST]: [61, 94, 74],
+  [T.PATH]: [169, 135, 91],
+  [T.SAND]: [218, 196, 151],
+  [T.WATER]: [61, 125, 151],
+  [T.DEEP]: [30, 73, 101],
+  [T.STONE]: [145, 145, 133],
+  [T.SWAMP]: [79, 111, 100],
+  [T.FIELD]: [155, 119, 76],
+  [T.BRIDGE_H]: [125, 96, 68],
+  [T.BRIDGE_V]: [125, 96, 68],
+  [T.PARAMO]: [163, 164, 119],
+  [T.DESERT]: [193, 143, 94],
+};
+
+function bakeAtlasChunk(map: WorldMap, col: number, row: number) {
+  const canvas = document.createElement("canvas");
+  canvas.width = map.w;
+  canvas.height = map.h;
+  const context = canvas.getContext("2d");
+  if (!context) return bakeMinimap(map);
+
+  const originX = col * map.w - 44;
+  const originY = row * map.h - 58;
+  const terrain = new Uint8Array(map.ground.length);
+  const remote = col !== 0 || row !== 0;
+  for (let y = 0; y < map.h; y++) {
+    for (let x = 0; x < map.w; x++) {
+      const index = y * map.w + x;
+      let type = map.ground[index] as number;
+      // Los muelles de transición siguen existiendo en el mundo jugable,
+      // pero no se convierten en rayas artificiales en el atlas alejado.
+      if (remote && (type === T.BRIDGE_H || type === T.BRIDGE_V)) {
+        type = worldTerrainAtGlobalTile(originX + x, originY + y);
+      }
+      terrain[index] = type;
+    }
+  }
+
+  const waterAt = (x: number, y: number) => {
+    if (x < 0 || y < 0 || x >= map.w || y >= map.h) {
+      const outside = worldTerrainAtGlobalTile(originX + x, originY + y);
+      return outside === T.WATER || outside === T.DEEP;
+    }
+    const type = terrain[y * map.w + x];
+    return type === T.WATER || type === T.DEEP;
+  };
+  const image = context.createImageData(map.w, map.h);
+  for (let y = 0; y < map.h; y++) {
+    for (let x = 0; x < map.w; x++) {
+      const index = y * map.w + x;
+      let type = terrain[index];
+      const water = type === T.WATER || type === T.DEEP;
+      const nearWater = waterAt(x - 1, y) || waterAt(x + 1, y) || waterAt(x, y - 1) || waterAt(x, y + 1);
+      const nearLand = !waterAt(x - 1, y) || !waterAt(x + 1, y) || !waterAt(x, y - 1) || !waterAt(x, y + 1);
+      if (water && nearLand) type = T.WATER;
+      else if (!water && nearWater && type !== T.STONE) type = T.SAND;
+
+      const base = ATLAS_PALETTE[type] ?? ATLAS_PALETTE[T.GRASS];
+      const globalX = originX + x;
+      const globalY = originY + y;
+      const texture = (hash2(globalX, globalY, 20261252) - 0.5) * 13;
+      const wave = water ? Math.sin(globalX * 0.055 + globalY * 0.028) * 3 : 0;
+      const offset = (index * 4);
+      image.data[offset] = Math.max(0, Math.min(255, base[0] + texture + wave));
+      image.data[offset + 1] = Math.max(0, Math.min(255, base[1] + texture + wave));
+      image.data[offset + 2] = Math.max(0, Math.min(255, base[2] + texture + wave));
+      image.data[offset + 3] = 255;
+    }
+  }
+  context.putImageData(image, 0, 0);
+
+  // Hitos del territorio inicial: pequeños símbolos, no edificios gigantes.
+  if (!remote) {
+    for (const object of map.objects) {
+      if (object.kind !== "casa" && object.kind !== "templo" && object.kind !== "cueva") continue;
+      context.fillStyle = object.kind === "templo" ? "#e9d18c" : "#f0e1b9";
+      context.fillRect(Math.round(object.x / 32), Math.round(object.y / 32) - 1, 2, 2);
+    }
+  }
+  return canvas;
+}
+
 
 function makeChunk(world: RenderWorld, col: number, row: number): RenderChunk {
   const map = buildWorldChunk(col, row);
   return {
     col, row, map,
-    mini: bakeMinimap(map),
+    mini: bakeAtlasChunk(map, col, row),
     zones: map.zones.filter((z) => world.regiones.includes(z.id)).map((z) => ({
       id: z.id, x: z.x, y: z.y, r: z.r, nombre: REGION[z.id] ?? z.nombre,
     })),
@@ -103,7 +189,7 @@ export default function MundoClanes({ fortalezas, propio, regiones, exploradas, 
         regiones,
       };
       next.chunks.set(chunkKey(0, 0), {
-        col: 0, row: 0, map, mini: bakeMinimap(map),
+        col: 0, row: 0, map, mini: bakeAtlasChunk(map, 0, 0),
         zones: map.zones.filter((z) => regiones.includes(z.id)).map((z) => ({ id: z.id, x: z.x, y: z.y, r: z.r, nombre: REGION[z.id] ?? z.nombre })),
       });
       if (alive) setWorld(next);
@@ -191,7 +277,11 @@ export default function MundoClanes({ fortalezas, propio, regiones, exploradas, 
         }
       }
 
-      g.fillStyle = "#23462c";
+      const sea = g.createLinearGradient(0, 0, W, H);
+      sea.addColorStop(0, "#214e68");
+      sea.addColorStop(0.52, "#173f5b");
+      sea.addColorStop(1, "#102f4a");
+      g.fillStyle = sea;
       g.fillRect(0, 0, W, H);
       const visible: RenderChunk[] = [];
       let generatedThisFrame = 0;
@@ -224,6 +314,30 @@ export default function MundoClanes({ fortalezas, propio, regiones, exploradas, 
         const px = sx(originX);
         const py = sy(originY);
         g.drawImage(image, px, py, world.chunkW * z, world.chunkH * z);
+
+        // Cartelas de região aparecem apenas na escala de atlas; no zoom de
+        // exploración quedan fuera y manda el arte pixel-art del terreno.
+        if (!wantsDetail && !(chunk.col === 0 && chunk.row === 0) && z >= 0.035 && z < 0.16 && chunk.zones.length) {
+          const region = chunk.zones[0];
+          const labelX = px + region.x * z;
+          const labelY = py + region.y * z;
+          g.save();
+          g.globalAlpha = Math.min(1, (z - 0.025) / 0.025) * 0.92;
+          g.font = "700 10px Georgia, serif";
+          g.textAlign = "center";
+          g.textBaseline = "middle";
+          const labelWidth = Math.min(150, Math.max(72, world.chunkW * z - 18));
+          g.fillStyle = "rgba(13, 35, 47, 0.62)";
+          g.beginPath();
+          g.roundRect(labelX - labelWidth / 2, labelY - 10, labelWidth, 20, 6);
+          g.fill();
+          g.strokeStyle = "rgba(222, 205, 157, 0.5)";
+          g.lineWidth = 1;
+          g.stroke();
+          g.fillStyle = "#f0e4bd";
+          g.fillText(region.nombre, labelX, labelY + 0.5, labelWidth - 10);
+          g.restore();
+        }
 
         if (wantsDetail && chunk.objects) {
           g.save();

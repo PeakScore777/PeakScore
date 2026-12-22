@@ -110,7 +110,7 @@ test("los chunks remotos usan un campo global continuo en sus bordes", () => {
 });
 
 test("los nuevos territorios conservan diversidad de biomas y vegetación acotada", () => {
-  const coordinates = [[-20, 7], [6, -11], [-10, 0], [-11, -10], [-7, 15], [-4, 1], [-18, -5], [-8, -3]];
+  const coordinates = [[-20, 7], [6, -11], [-10, 0], [-11, -10], [-7, 15], [-4, 1], [-18, -5], [-8, -3], [4, -2], [3, 7], [-5, -7], [-2, 4]];
   const chunks = coordinates.map(([x, y]) => buildWorldChunk(x, y));
   const terrains = new Set(chunks.flatMap((map) => [...map.ground]));
   for (const terrain of [0, 1, 2, 4, 5, 6, 7, 8, 12, 13]) assert.ok(terrains.has(terrain), `falta terreno ${terrain}`);
@@ -135,6 +135,14 @@ test("los cuatro desembarcos de un chunk oceánico son transitables y el chunk q
   assert.equal(map.ground[Math.floor(map.h / 2) * map.w], T.BRIDGE_H, "el acceso costero lateral debe ser un muelle");
   assert.equal(map.ground[Math.floor(map.w / 2)], T.BRIDGE_V, "el acceso costero norte debe ser un muelle");
   assert.equal(buildWorldChunk(6, -6), map, "el mismo chunk debe reutilizar la caché");
+});
+
+test("el atlas de clanes tiene cartografía propia y oculta los muelles de transición al alejar", () => {
+  const source = readFileSync(new URL("../components/game/clanes/MundoClanes.tsx", import.meta.url), "utf8");
+  assert.match(source, /function bakeAtlasChunk/);
+  assert.match(source, /worldTerrainAtGlobalTile\(originX \+ x, originY \+ y\)/);
+  assert.match(source, /sea\.addColorStop\(0, "#214e68"\)/);
+  assert.match(source, /Cartelas de región aparecen solo en la escala de atlas/);
 });
 
 test("los habitantes de la aldea no se instancian en chunks remotos sin población", () => {

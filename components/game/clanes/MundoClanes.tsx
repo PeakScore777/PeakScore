@@ -10,8 +10,6 @@ import {
   clanChunkIntersectsContinent,
   clanContinentCenterForChunk,
   clanTerrainAtGlobalTile,
-  CLAN_CONTINENT_RADIUS_X,
-  CLAN_CONTINENT_RADIUS_Y,
   CLAN_CITY_CENTER_X,
   CLAN_CITY_CENTER_Y,
   CLAN_WORLD_SIZE_METERS,
@@ -209,7 +207,7 @@ export default function MundoClanes({ fortalezas, propio, regiones, exploradas, 
     let alive = true;
     setMapReady(false);
     setLoadProgress(4);
-    setLoadStage("Generando la isla de 5 km × 5 km");
+    setLoadStage("Generando la isla de " + (CLAN_WORLD_SIZE_METERS / 1_000) + " km × " + (CLAN_WORLD_SIZE_METERS / 1_000) + " km");
     const anchorX = mine ? chunkCoordinate(mine, "x") : 0;
     const anchorY = mine ? chunkCoordinate(mine, "y") : 0;
 

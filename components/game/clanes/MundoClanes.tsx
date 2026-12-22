@@ -174,6 +174,7 @@ export default function MundoClanes({ fortalezas, propio, regiones, exploradas, 
   const canvas = useRef<HTMLCanvasElement>(null);
   const [world, setWorld] = useState<RenderWorld | null>(null);
   const [thumbs, setThumbs] = useState<Map<string, HTMLCanvasElement>>(new Map());
+  const [fortalezaAssetsReady, setFortalezaAssetsReady] = useState(false);
   const [loadProgress, setLoadProgress] = useState(0);
   const [loadStage, setLoadStage] = useState("Inicializando el atlas");
   const [mapReady, setMapReady] = useState(false);
@@ -267,6 +268,7 @@ export default function MundoClanes({ fortalezas, propio, regiones, exploradas, 
 
   useEffect(() => {
     let alive = true;
+    setFortalezaAssetsReady(false);
     void loadFortalezaAssets().then((a) => {
       const out = new Map<string, HTMLCanvasElement>();
       for (const f of fortalezas) {
@@ -284,12 +286,14 @@ export default function MundoClanes({ fortalezas, propio, regiones, exploradas, 
       }
       if (alive) {
         setThumbs(out);
+        setFortalezaAssetsReady(true);
         setLoadProgress(94);
         setLoadStage("Verificando fortalezas y emblemas");
       }
     }).catch(() => {
       if (alive) {
         setThumbs(new Map());
+        setFortalezaAssetsReady(true);
         setLoadProgress(94);
         setLoadStage("Mapa listo; algunas insignias se cargarán al acercarte");
       }
@@ -451,12 +455,7 @@ export default function MundoClanes({ fortalezas, propio, regiones, exploradas, 
       const anchorY = mine ? chunkCoordinate(mine, "y") : 0;
       const initialTerrainReady = initialChunks.current.length > 0 &&
         initialChunks.current.every((key) => world.chunks.has(key));
-      const nearbyFortresses = fortalezas.filter((fortress) => {
-        const dx = Math.abs(chunkCoordinate(fortress, "x") - anchorX);
-        const dy = Math.abs(chunkCoordinate(fortress, "y") - anchorY);
-        return Math.max(dx, dy) <= 1;
-      });
-      const allFortressThumbnailsReady = nearbyFortresses.every((fortress) => thumbs.has(fortress.id));
+      const allFortressThumbnailsReady = fortalezaAssetsReady;
       if (!mapReady && initialTerrainReady && allFortressThumbnailsReady) {
         setLoadProgress(100);
         setLoadStage("Atlas listo");
@@ -479,7 +478,7 @@ export default function MundoClanes({ fortalezas, propio, regiones, exploradas, 
     };
     raf = requestAnimationFrame(draw);
     return () => cancelAnimationFrame(raf);
-  }, [world, thumbs, fortalezas, propio, mapReady, mapReady ? "ready" : "loading"]);
+  }, [world, thumbs, fortalezas, propio, mapReady, fortalezaAssetsReady, mapReady ? "ready" : "loading"]);
 
   useEffect(() => {
     const el = wrap.current;

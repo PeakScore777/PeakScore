@@ -43,7 +43,7 @@ test("cada coordenada genera siempre el mismo territorio, también al oeste y al
   assert.equal(a.seed, worldChunkSeed(-3, -12));
   assert.deepEqual(signature(a), signature(b));
   assert.notEqual(a.seed, c.seed);
-  assert.notDeepEqual(a.objects.map((o) => o.id), c.objects.map((o) => o.id));
+  assert.notDeepEqual(a.ground, c.ground, "las coordenadas generan terreno distinto");
 });
 
 test("el océano profundo y las costas se generan como geografía, no como aldeas repetidas", () => {
@@ -135,6 +135,10 @@ test("los cuatro desembarcos de un chunk oceánico son transitables y el chunk q
   assert.equal(map.ground[Math.floor(map.h / 2) * map.w], T.BRIDGE_H, "el acceso costero lateral debe ser un muelle");
   assert.equal(map.ground[Math.floor(map.w / 2)], T.BRIDGE_V, "el acceso costero norte debe ser un muelle");
   assert.equal(buildWorldChunk(6, -6), map, "el mismo chunk debe reutilizar la caché");
+});
+
+test("los habitantes de la aldea no se instancian en chunks remotos sin población", () => {
+  assert.match(engineSource, /this\.map\.npcs\.length === 0/);
 });
 
 test("el terreno se rasteriza a media resolución y evita búsquedas de orilla por píxel", () => {

@@ -330,8 +330,8 @@ test("el atlas de clanes comparte un generador continental y deja etiquetas regi
   assert.match(source, /Una etiqueta por macroregión de 3 × 3 chunks/);
   assert.match(clanMapSource, /Existe una sola ciudad en todo el mundo de clanes/);
   assert.match(source, /clanContinentCenterForChunk/);
-  assert.match(source, /Preparando la cuadrícula del continente/);
-  assert.match(source, /Cartografiando sector/);
+  assert.match(source, /Preparando la ciudad y su costa/);
+  assert.match(source, /Cartografiando sector/);\n  assert.match(source, /requestDetailedChunk/);
   assert.match(source, /Math\.hypot\(a\.col - viewCenterCol/);
   assert.match(source, /buildClanAtlasChunk/);
   assert.match(source, /pixelScale = CLAN_ATLAS_SAMPLE_STEP/);

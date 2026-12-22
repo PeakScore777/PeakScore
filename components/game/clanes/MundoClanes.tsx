@@ -655,8 +655,8 @@ export default function MundoClanes({ fortalezas, propio, regiones, exploradas, 
     const clampZoom = (z: number) => Math.max(0.008, Math.min(2.3, z));
     const clampCamera = () => {
       const halfWorld = CLAN_WORLD_HALF_TILES * TILE;
-      const centerX = (CLAN_CITY_CENTER_X + 44) * TILE;
-      const centerY = (CLAN_CITY_CENTER_Y + 58) * TILE;
+      const centerX = (CLAN_CITY_CENTER_X + 44.5) * TILE;
+      const centerY = (CLAN_CITY_CENTER_Y + 58.5) * TILE;
       const halfViewX = el.clientWidth / (2 * cam.current.z);
       const halfViewY = el.clientHeight / (2 * cam.current.z);
       const minX = centerX - halfWorld + halfViewX;
@@ -747,7 +747,22 @@ export default function MundoClanes({ fortalezas, propio, regiones, exploradas, 
     };
   }, [world, fortalezas, thumbs]);
 
-  const zoom = (factor: number) => { cam.current.z = Math.max(0.008, Math.min(2.3, cam.current.z * factor)); };
+  const zoom = (factor: number) => {
+    cam.current.z = Math.max(0.008, Math.min(2.3, cam.current.z * factor));
+    const el = wrap.current;
+    if (!el) return;
+    const halfWorld = CLAN_WORLD_HALF_TILES * TILE;
+    const centerX = (CLAN_CITY_CENTER_X + 44.5) * TILE;
+    const centerY = (CLAN_CITY_CENTER_Y + 58.5) * TILE;
+    const halfViewX = el.clientWidth / (2 * cam.current.z);
+    const halfViewY = el.clientHeight / (2 * cam.current.z);
+    const minX = centerX - halfWorld + halfViewX;
+    const maxX = centerX + halfWorld - halfViewX;
+    const minY = centerY - halfWorld + halfViewY;
+    const maxY = centerY + halfWorld - halfViewY;
+    cam.current.x = minX > maxX ? centerX : Math.max(minX, Math.min(maxX, cam.current.x));
+    cam.current.y = minY > maxY ? centerY : Math.max(minY, Math.min(maxY, cam.current.y));
+  };
   const irA = (f: Fortaleza) => {
     if (!world) return;
     cam.current = {
@@ -789,8 +804,8 @@ export default function MundoClanes({ fortalezas, propio, regiones, exploradas, 
             <section className={styles.mundoLoadCard}>
               <p className={styles.mundoLoadBrand}>PEAKSCORE</p>
               <div className={styles.mundoLoadFrame}>
-                <h2>ATLAS DE CLANES</h2>
-                <p>GENERANDO EL NUEVO MUNDO</p>
+                <h2>ISLA DE CLANES</h2>
+                <p>5 KM × 5 KM · UNA SOLA ISLA</p>
               </div>
               <div className={styles.mundoLoadMeta}><span>{loadStage}</span><b>{loadProgress}%</b></div>
               <div className={styles.mundoLoadTrack}><span style={{ width: loadProgress + "%" }} /></div>

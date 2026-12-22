@@ -52,8 +52,8 @@ export function clanContinentCenterForChunk(chunkX: number, chunkY: number): Con
 }
 
 /**
- * Comprueba si un chunk toca el área metropolitana y su pequeño anillo costero.
- * Los sectores de océano lejano no se precargan: se generan bajo demanda al navegar.
+ * Comprueba si un chunk toca la isla completa y el margen de costa.
+ * El océano exterior no se precarga: se genera bajo demanda al navegar.
  */
 export function clanChunkIntersectsContinent(
   chunkX: number,
@@ -92,7 +92,7 @@ function terrainRegion(terrain: number): { id: string; nombre: string } | null {
 }
 
 /**
- * Campo de terreno continuo entre chunks. Una única ciudad ocupa el centro del mundo; el resto de coordenadas es océano.
+ * Campo continuo de terreno entre chunks. Una única isla ocupa el centro; todo lo demás es océano.
  */
 export function clanTerrainAtGlobalTile(globalX: number, globalY: number): number {
   const center = cityCenter();

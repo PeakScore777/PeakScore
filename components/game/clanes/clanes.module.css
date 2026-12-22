@@ -434,3 +434,12 @@
   .mundoEstado { left: 8px; bottom: 10px; max-width: 54%; }
   .mundoLista { right: 8px; bottom: 220px; max-height: 45vh; }
 }
+
+
+/* Controles de mundo ampliado: misma estética, pero con cinco acciones compactas. */
+.mundoZoom { gap: 6px; }
+.mundoZoom button { min-width: 108px; height: 42px; }
+@media (max-width: 760px) {
+  .mundoZoom { gap: 4px; }
+  .mundoZoom button { min-width: 88px; height: 36px; }
+}

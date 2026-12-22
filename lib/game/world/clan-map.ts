@@ -7,8 +7,8 @@ import { hash2, noise2 } from "./pixel";
  * dibujado, las regiones explorables y las coordenadas de fundación coincidan.
  */
 export const CLAN_WORLD_SEED = 20261222;
-// Cada masa terrestre representa una ciudad metropolitana, no un continente gigante:
-// unas 3.1 × 2.8 celdas de mapa, con un anillo de océano entre ciudades.
+// Una sola ciudad metropolitana ocupa unas 3.1 × 2.8 celdas de mapa.
+// El océano exterior no contiene ciudades, islas ni centros procedurales repetidos.
 export const CLAN_CONTINENT_RADIUS_X = 210;
 export const CLAN_CONTINENT_RADIUS_Y = 145;
 // Existe una sola ciudad en todo el mundo de clanes. Fuera de esta masa,

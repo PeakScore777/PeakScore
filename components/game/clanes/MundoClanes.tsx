@@ -26,6 +26,60 @@ const ZMAX = 8;
 const ANCHO = [58, 70, 84, 98, 114];
 const ease = (t: number) => (t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2);
 
+/** Niebla y nubes: se pintan una vez en un bitmap pequeño y se estiran (un degradado por cuadro es lo más caro del 2D). */
+let NIEBLA: HTMLCanvasElement | null = null;
+let NUBECITA: HTMLCanvasElement | null = null;
+function spriteNube(tipo: "niebla" | "nube"): HTMLCanvasElement {
+  const hit = tipo === "niebla" ? NIEBLA : NUBECITA;
+  if (hit) return hit;
+  const cv = document.createElement("canvas");
+  cv.width = cv.height = 128;
+  const g = cv.getContext("2d")!;
+  const gr = g.createRadialGradient(64, 64, tipo === "niebla" ? 5.6 : 0, 64, 64, 64);
+  if (tipo === "niebla") {
+    gr.addColorStop(0, "rgb(238,243,250)");
+    gr.addColorStop(0.62, "rgba(232,238,248,0.85)");
+    gr.addColorStop(1, "rgba(232,238,248,0)");
+  } else {
+    gr.addColorStop(0, "rgba(252,253,255,1)");
+    gr.addColorStop(1, "rgba(252,253,255,0)");
+  }
+  g.fillStyle = gr;
+  g.fillRect(0, 0, 128, 128);
+  if (tipo === "niebla") NIEBLA = cv; else NUBECITA = cv;
+  return cv;
+}
+
+/** Texto con contorno ya dibujado: una imagen por nombre y tamaño, en vez de strokeText en cada cuadro. */
+const ETIQUETAS = new Map<string, { c: HTMLCanvasElement; w: number; h: number }>();
+function etiqueta(txt: string, fs: number, color: string, dpr: number) {
+  const key = `${txt}|${fs}|${color}|${dpr}`;
+  let e = ETIQUETAS.get(key);
+  if (e) return e;
+  if (ETIQUETAS.size > 400) ETIQUETAS.clear();
+  const m = document.createElement("canvas").getContext("2d")!;
+  m.font = `800 ${fs}px system-ui, sans-serif`;
+  const w = Math.ceil(m.measureText(txt).width) + 10, h = fs + 10;
+  const cv = document.createElement("canvas");
+  cv.width = Math.ceil(w * dpr);
+  cv.height = Math.ceil(h * dpr);
+  const g = cv.getContext("2d")!;
+  g.scale(dpr, dpr);
+  g.font = `800 ${fs}px system-ui, sans-serif`;
+  g.textAlign = "center";
+  g.textBaseline = "middle";
+  g.lineJoin = "round";
+  g.lineWidth = 4;
+  g.strokeStyle = "rgba(8,22,38,0.78)";
+  g.strokeText(txt, w / 2, h / 2);
+  g.fillStyle = color;
+  g.fillText(txt, w / 2, h / 2);
+  e = { c: cv, w, h };
+  ETIQUETAS.set(key, e);
+  return e;
+}
+const ZONAS_POR_TAMANO = [...ZONAS].sort((a, b) => b.r - a.r);
+
 export default function MundoClanes({ fortalezas, propio, regiones, exploradas, puedeAtacar, guerraViva, onExplorar, onAtacar, onFundar }: {
   fortalezas: Fortaleza[];
   propio: string | null;
@@ -65,13 +119,13 @@ export default function MundoClanes({ fortalezas, propio, regiones, exploradas, 
       const m = await fetch("/game/el-dorado/manifest.json").then((r) => r.json());
       const v = new Vista(m);
       await v.iniciar((p) => alive && setProg(p));
-      if (!alive) return;
+      if (!alive) { v.destruir(); return; }
       vista.current = v;
       fauna.current = new FaunaMapa(m);
       if (process.env.NODE_ENV !== "production") (window as unknown as Record<string, unknown>).__mundo = { cam: cam.current, vista: v };
       setListo(true);
     })();
-    return () => { alive = false; };
+    return () => { alive = false; vista.current?.destruir(); };
   }, []);
 
   // Miniatura de cada fortaleza (arte real del juego, según etapa y nivel), con los bordes difuminados.
@@ -130,13 +184,19 @@ export default function MundoClanes({ fortalezas, propio, regiones, exploradas, 
     const v = vista.current!;
     let raf = 0;
     let last = 0;
+    let ultimoDibujo = 0;
+    let camAnt = "";
+    let dprAnt = 0;
+    let ultimoProc = 0;
+    let verAnt = -1;
+    let ultimoMov = 0;
+    let lento = false;
+    let ewma = 16;
+    const dprMax = Math.min(window.devicePixelRatio || 1, 2);
     const draw = (t: number) => {
-      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      raf = requestAnimationFrame(draw);
       const W = el.clientWidth;
       const H = el.clientHeight;
-      if (c.width !== Math.round(W * dpr) || c.height !== Math.round(H * dpr)) { c.width = Math.round(W * dpr); c.height = Math.round(H * dpr); }
-      const g = c.getContext("2d")!;
-      g.setTransform(dpr, 0, 0, dpr, 0, 0);
       // Vuelo suave de la cámara.
       const f = vuelo.current;
       if (f) {
@@ -148,6 +208,31 @@ export default function MundoClanes({ fortalezas, propio, regiones, exploradas, 
         if (k >= 1) vuelo.current = null;
       }
       const { x, y, z } = cam.current;
+      // Resolución dinámica: mientras te mueves y el cuadro tarda, baja a 1x; al soltar vuelve a nítida.
+      const camKey = `${x.toFixed(2)}|${y.toFixed(2)}|${z.toFixed(5)}|${W}|${H}`;
+      const seMovio = camKey !== camAnt;
+      if (seMovio) { if (camAnt) ultimoMov = t; camAnt = camKey; }
+      const moviendo = t - ultimoMov < 160;
+      const dpr = lento && moviendo ? 1 : dprMax;
+      const cambio = seMovio || v.version !== verAnt || dpr !== dprAnt;
+      const animaFauna = z > 0.3;
+      const animaAgua = !cambio && v.hayBrillo(cam.current, W, H);
+      // En reposo no se redibuja nada salvo animaciones suaves (agua, animales): ahorra batería y evita calentar el móvil.
+      if (!cambio) {
+        if (v.pendientes > 0 && t - ultimoProc > 90) { v.procesar(7, cam.current, W, H); ultimoProc = t; }
+        if (!(animaFauna || animaAgua) || t - ultimoDibujo < (animaFauna ? 33 : 80)) return;
+      }
+      if (ultimoDibujo && seMovio) {
+        ewma = ewma * 0.85 + Math.min(t - ultimoDibujo, 100) * 0.15;
+        if (!lento && ewma > 28) lento = true;
+        else if (lento && ewma < 19) lento = false;
+      }
+      ultimoDibujo = t;
+      verAnt = v.version;
+      dprAnt = dpr;
+      if (c.width !== Math.round(W * dpr) || c.height !== Math.round(H * dpr)) { c.width = Math.round(W * dpr); c.height = Math.round(H * dpr); }
+      const g = c.getContext("2d", { alpha: false })!;
+      g.setTransform(dpr, 0, 0, dpr, 0, 0);
       g.fillStyle = "#083a78";
       g.fillRect(0, 0, W, H);
       v.dibujar(g, cam.current, W, H, t);
@@ -159,57 +244,42 @@ export default function MundoClanes({ fortalezas, propio, regiones, exploradas, 
       // Animales (solo se ven cuando te acercas).
       if (z > 0.3) fauna.current?.dibujar(g, cam.current, W, H, t, v.sprites);
 
-      // Nubes sobre las regiones sin explorar.
+      // Nubes sobre las regiones sin explorar (bitmaps estirados, sin degradados por cuadro).
       const aN = z < 0.1 ? 0.82 : z < 0.5 ? 0.82 - ((z - 0.1) / 0.4) * 0.45 : Math.max(0.12, 0.37 - ((z - 0.5) / 1.0) * 0.25);
+      const bolaNiebla = spriteNube("niebla"), bolaNube = spriteNube("nube");
       for (const zn of ZONAS) {
         if (!regionesOk.has(zn.id) || explored.has(zn.id)) continue;
         const cx = sx(zn.x), cy = sy(zn.y), r = zn.r * z;
         if (cx < -r * 1.4 || cy < -r * 1.4 || cx > W + r * 1.4 || cy > H + r * 1.4) continue;
-        const gr = g.createRadialGradient(cx, cy, r * 0.1, cx, cy, r * 1.15);
-        gr.addColorStop(0, `rgba(238,243,250,${aN})`);
-        gr.addColorStop(0.62, `rgba(232,238,248,${aN * 0.85})`);
-        gr.addColorStop(1, "rgba(232,238,248,0)");
-        g.fillStyle = gr;
-        g.beginPath();
-        g.arc(cx, cy, r * 1.15, 0, Math.PI * 2);
-        g.fill();
+        g.globalAlpha = aN;
+        g.drawImage(bolaNiebla, cx - r * 1.15, cy - r * 1.15, r * 2.3, r * 2.3);
         if (z < 0.25) {
+          g.globalAlpha = aN * 0.55;
           for (let i = 0; i < 9; i++) {
             const a = (i / 9) * Math.PI * 2 + t / 14000 + i;
             const rr = r * (0.28 + 0.5 * ((i * 37) % 10) / 10);
             const px = cx + Math.cos(a) * rr, py = cy + Math.sin(a) * rr * 0.8, pr = r * 0.3;
-            const pg = g.createRadialGradient(px, py, 0, px, py, pr);
-            pg.addColorStop(0, `rgba(252,253,255,${aN * 0.55})`);
-            pg.addColorStop(1, "rgba(252,253,255,0)");
-            g.fillStyle = pg;
-            g.beginPath();
-            g.arc(px, py, pr, 0, Math.PI * 2);
-            g.fill();
+            g.drawImage(bolaNube, px - pr, py - pr, pr * 2, pr * 2);
           }
         }
+        g.globalAlpha = 1;
       }
 
       // Nombres de las regiones: de lejos solo caben los de las regiones más grandes (sin encimarse).
       g.textAlign = "center";
       g.textBaseline = "middle";
       if (z < 1.4) {
-        const fs = Math.max(10, Math.min(17, 8 + z * 70));
-        g.font = `800 ${fs}px system-ui, sans-serif`;
-        g.lineJoin = "round";
+        const fs = Math.round(Math.max(10, Math.min(17, 8 + z * 70)));
         const puestos: [number, number, number, number][] = [];
-        for (const zn of [...ZONAS].sort((a, b) => b.r - a.r)) {
+        for (const zn of ZONAS_POR_TAMANO) {
           const lx = sx(zn.x), ly = sy(zn.y - zn.r * 0.1);
           if (lx < -140 || ly < -20 || lx > W + 140 || ly > H + 20) continue;
-          const txt = zn.nombre.toUpperCase();
-          const tw = g.measureText(txt).width + 6;
+          const hecho = !regionesOk.has(zn.id) || explored.has(zn.id);
+          const e = etiqueta(zn.nombre.toUpperCase(), fs, hecho ? "#fff6d8" : "#dfe6f2", dpr);
+          const tw = e.w - 4;
           if (puestos.some(([a, b, c2, d]) => lx - tw / 2 < c2 && lx + tw / 2 > a && ly - fs / 2 - 2 < d && ly + fs / 2 + 2 > b)) continue;
           puestos.push([lx - tw / 2, ly - fs / 2 - 2, lx + tw / 2, ly + fs / 2 + 2]);
-          const hecho = !regionesOk.has(zn.id) || explored.has(zn.id);
-          g.lineWidth = 4;
-          g.strokeStyle = "rgba(8,22,38,0.78)";
-          g.strokeText(txt, lx, ly);
-          g.fillStyle = hecho ? "#fff6d8" : "#dfe6f2";
-          g.fillText(txt, lx, ly);
+          g.drawImage(e.c, lx - e.w / 2, ly - e.h / 2, e.w, e.h);
         }
       }
 
@@ -261,7 +331,6 @@ export default function MundoClanes({ fortalezas, propio, regiones, exploradas, 
           g.fillText(String(grupo.length), cx, cy + 1);
         }
       }
-      raf = requestAnimationFrame(draw);
     };
     raf = requestAnimationFrame(draw);
     return () => cancelAnimationFrame(raf);

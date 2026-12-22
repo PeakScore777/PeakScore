@@ -58,7 +58,7 @@ export const ZONAS: Zona[] = [
   { id: "cafetal", nombre: "Cafetal de las Nubes", x: 4700, y: 7300, r: 800, resumen: "Terrazas de café sobre colinas verdes.", col: { a: "#6fae3f", b: "#93c65a", c: "#3f7d33" }, alt: 0.3, arbol: 0.2, flora: "roble", campos: 0.5, plazas: 16 },
   { id: "puerto", nombre: "Puerto del Río", x: 5900, y: 8300, r: 700, resumen: "Muelles, barcos y casas junto a la desembocadura.", col: { a: "#86bb55", b: "#adcf72", c: "#4f8f3d" }, alt: 0.02, arbol: 0.14, flora: "roble", plazas: 14 },
   { id: "playa", nombre: "Playa Dorada", x: 7600, y: 8200, r: 620, resumen: "Arena clara, palmeras y aguas turquesa.", col: { a: "#e8d79c", b: "#f4e8b8", c: "#c8b274" }, alt: 0.0, arbol: 0.2, flora: "palma", plazas: 12 },
-  { id: "isla-tesoro", nombre: "Isla del Tesoro", x: 9100, y: 5500, r: 300, resumen: "Un islote con palmeras y un cofre enterrado.", col: { a: "#eadb9f", b: "#f5ebc2", c: "#c4b072" }, alt: 0.02, arbol: 0.3, flora: "palma", plazas: 6 },
+  { id: "isla-tesoro", nombre: "Isla del Tesoro", x: 9100, y: 5500, r: 300, resumen: "Un islote tropical con palmeras, playa y botes.", col: { a: "#eadb9f", b: "#f5ebc2", c: "#c4b072" }, alt: 0.02, arbol: 0.3, flora: "palma", plazas: 6 },
 ];
 
 export const ZONA_POR_ID = new Map(ZONAS.map((z) => [z.id, z]));

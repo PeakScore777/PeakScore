@@ -1,3 +1,4 @@
+import { crearLienzo, ctx2d, type Lienzo } from "./lienzo";
 /**
  * Sprites dibujados por código (palmas, cactus, columnas, tiendas…). Se dibujan
  * una vez a tamaño nativo (1 px = 0,14 m) con contorno oscuro, igual que el arte
@@ -183,10 +184,6 @@ export const PROC: Record<string, { w: number; h: number; draw: Dibujo }> = {
       g.strokeStyle = OUT; g.lineWidth = 2; g.beginPath(); g.moveTo(36, 6); g.lineTo(36, 0); g.stroke(); poli(g, [[36, 0], [46, 3], [36, 6]], "#e8c55a");
     },
   },
-  "p:cofre": {
-    w: 44, h: 36,
-    draw: (g, w, h) => { rect(g, 4, 14, 36, 18, "#8a5a2b"); g.beginPath(); g.moveTo(4, 14); g.quadraticCurveTo(22, -6, 40, 14); g.closePath(); g.fillStyle = "#9b6a35"; g.fill(); g.lineWidth = 1.5; g.strokeStyle = OUT; g.stroke(); g.fillStyle = "#f2c94c"; g.fillRect(4, 18, 36, 4); g.fillRect(19, 14, 6, 10); g.fillStyle = "#fff3a3"; g.fillRect(8, 3, 4, 3); },
-  },
   "p:bote": {
     w: 72, h: 34,
     draw: (g, w, h, v) => { poli(g, [[3, 12], [69, 12], [58, 29], [14, 29]], v > 0.5 ? "#a8743c" : "#3d6fa8"); g.fillStyle = "#f4e9c8"; g.fillRect(8, 12, 56, 3); g.fillStyle = "#6b4423"; g.fillRect(34, 2, 4, 12); },
@@ -204,13 +201,11 @@ export const PROC: Record<string, { w: number; h: number; draw: Dibujo }> = {
 };
 
 /** Dibuja un sprite por código a su tamaño nativo (3 variantes por nombre). */
-export function dibujarProc(nombre: string, v: number): HTMLCanvasElement | null {
+export function dibujarProc(nombre: string, v: number): Lienzo | null {
   const p = PROC[nombre];
-  if (!p || typeof document === "undefined") return null;
-  const c = document.createElement("canvas");
-  c.width = p.w;
-  c.height = p.h;
-  const g = c.getContext("2d")!;
+  if (!p) return null;
+  const c = crearLienzo(p.w, p.h);
+  const g = ctx2d(c);
   g.imageSmoothingEnabled = false;
   p.draw(g, p.w, p.h, v);
   return c;

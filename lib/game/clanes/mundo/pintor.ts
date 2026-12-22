@@ -1,9 +1,10 @@
-import { SEA, nuevaCuadricula, llenarCuadricula, type Cuadricula } from "./terreno";
+import { SEA, alturaEn, nuevaCuadricula, llenarCuadricula, type Cuadricula } from "./terreno";
 import { redes } from "./rutas";
 import { decalesEn, objetosEn, type Obj } from "./objetos";
 import { hash2, smooth, vnoise } from "./ruido";
 import { MUNDO } from "./zonas";
 import type { Sprites } from "./sprites";
+import { crearLienzo, ctx2d, type Imagen, type Lienzo } from "./lienzo";
 
 /**
  * Pinta un pedazo del mapa (256 x 256 texeles) a un nivel de detalle: suelo con
@@ -25,16 +26,27 @@ export function elegirLod(z: number) {
   return 0;
 }
 
-export type Chunk = { lod: number; cx: number; cy: number; canvas: HTMLCanvasElement; brillo: HTMLCanvasElement | null; uso: number };
+export type Chunk = { lod: number; cx: number; cy: number; canvas: Imagen; brillo: Imagen | null; uso: number };
 
 const grids: (Cuadricula | null)[] = [];
 const gradX = new Float32Array(130 * 130);
 const gradY = new Float32Array(130 * 130);
-const mk = (w: number, h: number) => { const c = document.createElement("canvas"); c.width = w; c.height = h; return c; };
+const mk = (w: number, h: number): Lienzo => crearLienzo(w, h);
 
 const COSA = Math.cos(0.42), SINA = Math.sin(0.42);
 const CAMPOS: [number, number, number][] = [[132, 184, 70], [208, 192, 100], [152, 114, 72], [160, 202, 98], [102, 160, 80], [214, 174, 88]];
 const FLOR_COL: [number, number, number][] = [[244, 104, 150], [252, 222, 84], [255, 255, 255], [172, 112, 232], [255, 150, 70]];
+
+const AGUA_RIO = new WeakMap<object, boolean[]>();
+/** Tramos del río que caen dentro de un lago o del mar (se calcula una vez por río). */
+function enAgua(rio: { pts: [number, number][] }): boolean[] {
+  let r = AGUA_RIO.get(rio);
+  if (!r) {
+    r = rio.pts.slice(0, -1).map((a, i) => alturaEn((a[0] + rio.pts[i + 1][0]) / 2, (a[1] + rio.pts[i + 1][1]) / 2) < SEA - 0.01);
+    AGUA_RIO.set(rio, r);
+  }
+  return r;
+}
 
 export function pintarChunk(lod: number, cx: number, cy: number, sp: Sprites): Chunk {
   const S = tamano(lod), mpt = MPT[lod];
@@ -50,7 +62,7 @@ export function pintarChunk(lod: number, cx: number, cy: number, sp: Sprites): C
   }
 
   const canvas = mk(TEX, TEX);
-  const g = canvas.getContext("2d")!;
+  const g = ctx2d(canvas);
   const img = g.createImageData(TEX, TEX);
   const d = img.data;
   let bril: ImageData | null = null;
@@ -178,9 +190,10 @@ export function pintarChunk(lod: number, cx: number, cy: number, sp: Sprites): C
   g.lineJoin = "round";
   const R = redes();
   const dentro = (px: number, py: number, m: number) => px > x0 - m && px < x0 + S + m && py > y0 - m && py < y0 + S + m;
-  const trazo = (pts: [number, number][], ancho: number[], f: (i: number) => number, color: string, extra = 0) => {
+  const trazo = (pts: [number, number][], ancho: number[], f: (i: number) => number, color: string, extra = 0, omitir?: boolean[]) => {
     g.strokeStyle = color;
     for (let i = 0; i < pts.length - 1; i++) {
+      if (omitir?.[i]) continue;
       const [ax, ay] = pts[i], [bx, by] = pts[i + 1];
       if (!dentro(ax, ay, 80) && !dentro(bx, by, 80)) continue;
       g.lineWidth = Math.max(f(i) * ancho[i] + extra, mpt * 1.1);
@@ -188,9 +201,11 @@ export function pintarChunk(lod: number, cx: number, cy: number, sp: Sprites): C
     }
   };
   for (const rio of R.rios) {
-    trazo(rio.pts, rio.ancho, () => 1, "#9a8458", 7);
-    trazo(rio.pts, rio.ancho, () => 1, "#3fa2d2");
-    trazo(rio.pts, rio.ancho, () => 0.5, "#78cfe8");
+    // Donde el cauce ya es lago o mar no se dibuja: el agua del terreno hace de río y no queda orilla sobre el agua.
+    const om = enAgua(rio);
+    trazo(rio.pts, rio.ancho, () => 1, "#9a8458", 7, om);
+    trazo(rio.pts, rio.ancho, () => 1, "#3fa2d2", 0, om);
+    trazo(rio.pts, rio.ancho, () => 0.5, "#78cfe8", 0, om);
   }
   for (const c of R.caminos) {
     trazo(c.pts, c.ancho, () => 1, "#8e7248", 2.6);
@@ -238,7 +253,7 @@ export function pintarChunk(lod: number, cx: number, cy: number, sp: Sprites): C
   if (lod <= 3) {
     const objs: Obj[] = objetosEn(x0, y0, x0 + S, y0 + S, 22, lod <= 2);
     objs.sort((a, b) => a.y - b.y);
-    const items: { s: HTMLCanvasElement; x: number; y: number; k: string }[] = [];
+    const items: { s: Lienzo; x: number; y: number; k: string }[] = [];
     for (const ob of objs) {
       const grande = ob.k.startsWith("sr:casa") || ob.k.startsWith("vb:") || ob.k === "p:piramide" || ob.k === "p:torre" || ob.k === "p:cueva" || ob.k === "p:bocamina" || ob.k === "p:arco" || ob.k === "p:cascada";
       if (lod === 3 && !grande) continue;
@@ -262,7 +277,7 @@ export function pintarChunk(lod: number, cx: number, cy: number, sp: Sprites): C
   }
 
   // Capa de espuma y destellos (animada al dibujar).
-  let brillo: HTMLCanvasElement | null = null;
-  if (bril) { brillo = mk(TEX, TEX); brillo.getContext("2d")!.putImageData(bril, 0, 0); }
+  let brillo: Lienzo | null = null;
+  if (bril) { brillo = mk(TEX, TEX); ctx2d(brillo).putImageData(bril, 0, 0); }
   return { lod, cx, cy, canvas, brillo, uso: 0 };
 }

@@ -129,7 +129,7 @@ export function poblado(zi: number): Estructuras {
     case "cafetal": casas(10, 40, 170); poner("vb:barn", cx + 90, cy - 70, 16, true); sueltos("sv:sack", 6, 25, 110, 3); sueltos("sv:crate", 4, 25, 110, 3); break;
     case "puerto": casas(10, 45, 160); poner("vb:inn", cx + 40, cy - 40, 12, true); sueltos(["vb:market_stall_fruit", "vb:market_stall_bread", "vb:market_stall_green"], 4, 20, 80, 6); sueltos("sv:barrel", 8, 20, 120, 3); sueltos("sv:crate", 6, 20, 120, 3); break;
     case "playa": casas(7, 40, 150, (r, g) => `sr:casa_azul_${1 + Math.floor(g * 8)}`); sueltos("sv:picnic_basket", 3, 20, 120, 3); break;
-    case "isla-tesoro": out.obj.push({ k: "p:cofre", x: cx, y: cy }); out.huella.push([cx, cy, 8]); sueltos("p:bote", 1, 60, 120, 5); break;
+    case "isla-tesoro": sueltos("p:bote", 1, 60, 120, 5); break;
     default: casas(6, 40, 140);
   }
   // Muelles: hacia el agua más cercana, en los lugares donde la gente vive de ella.

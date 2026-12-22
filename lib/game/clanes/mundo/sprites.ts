@@ -1,5 +1,6 @@
 import { dibujarProc, PROC } from "./proc";
 import { ESC } from "./objetos";
+import { crearLienzo, ctx2d, type Lienzo } from "./lienzo";
 
 /**
  * Carga perezosa de sprites del mapa: los del catálogo (árboles, casas, rocas),
@@ -12,8 +13,8 @@ export type ManifestoMapa = { deco?: Record<string, Entrada>; village?: { buildi
 
 export class Sprites {
   private info = new Map<string, Entrada>();
-  private nat = new Map<string, HTMLCanvasElement>();
-  private esc = new Map<string, HTMLCanvasElement>();
+  private nat = new Map<string, Lienzo>();
+  private esc = new Map<string, Lienzo>();
   private cargando = new Map<string, Promise<void>>();
 
   constructor(m: ManifestoMapa) {
@@ -38,19 +39,22 @@ export class Sprites {
     const e = this.info.get(k);
     let p: Promise<void>;
     if (e) {
-      p = new Promise((resolve) => {
-        const img = new Image();
-        img.onload = () => {
-          const c = document.createElement("canvas");
-          c.width = e.w;
-          c.height = e.h;
-          c.getContext("2d")!.drawImage(img, 0, 0, e.w, e.h, 0, 0, e.w, e.h); // primer cuadro de la hoja
-          this.nat.set(k, c);
-          resolve();
-        };
-        img.onerror = () => resolve();
-        img.src = e.image;
-      });
+      const pone = (img: CanvasImageSource) => {
+        const c = crearLienzo(e.w, e.h);
+        ctx2d(c).drawImage(img, 0, 0, e.w, e.h, 0, 0, e.w, e.h); // primer cuadro de la hoja
+        this.nat.set(k, c);
+      };
+      if (typeof Image !== "undefined") {
+        p = new Promise((resolve) => {
+          const img = new Image();
+          img.onload = () => { pone(img); resolve(); };
+          img.onerror = () => resolve();
+          img.src = e.image;
+        });
+      } else {
+        // En un Web Worker no existe Image: se baja el archivo y se decodifica aparte.
+        p = fetch(e.image).then((r) => r.blob()).then((b) => createImageBitmap(b)).then(pone).catch(() => undefined);
+      }
     } else p = Promise.resolve();
     this.cargando.set(k, p);
     return p;
@@ -69,7 +73,7 @@ export class Sprites {
   }
 
   /** Sprite listo para pintar en un pedazo de `mpt` metros por texel (o null si aún no carga). */
-  escalado(k: string, mpt: number, variante = 0): HTMLCanvasElement | null {
+  escalado(k: string, mpt: number, variante = 0): Lienzo | null {
     const v = PROC[k] ? variante % 3 : 0;
     const key = `${k}#${v}@${mpt}`;
     const hit = this.esc.get(key);
@@ -79,21 +83,17 @@ export class Sprites {
     const f = ESC / mpt;
     const tw = Math.max(1, Math.round(src.width * f));
     const th = Math.max(1, Math.round(src.height * f));
-    let cur: HTMLCanvasElement = src;
+    let cur: Lienzo = src;
     while (cur.width / 2 >= tw && cur.height / 2 >= th) {
-      const c = document.createElement("canvas");
-      c.width = Math.max(1, Math.floor(cur.width / 2));
-      c.height = Math.max(1, Math.floor(cur.height / 2));
-      const g = c.getContext("2d")!;
+      const c = crearLienzo(Math.max(1, Math.floor(cur.width / 2)), Math.max(1, Math.floor(cur.height / 2)));
+      const g = ctx2d(c);
       g.imageSmoothingEnabled = true;
       g.imageSmoothingQuality = "high";
       g.drawImage(cur, 0, 0, c.width, c.height);
       cur = c;
     }
-    const out = document.createElement("canvas");
-    out.width = tw;
-    out.height = th;
-    const g = out.getContext("2d")!;
+    const out = crearLienzo(tw, th);
+    const g = ctx2d(out);
     g.imageSmoothingEnabled = f < 1 || f !== Math.round(f);
     g.imageSmoothingQuality = "high";
     g.drawImage(cur, 0, 0, tw, th);

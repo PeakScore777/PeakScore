@@ -52,7 +52,7 @@ export const LAGOS: Lago[] = [
   { x: 4500, y: 7650, rx: 130, ry: 85, prof: 0.2, s: 29 },
   { x: 7250, y: 5650, rx: 130, ry: 85, prof: 0.2, s: 30 },
   { x: 7250, y: 2150, rx: 230, ry: 150, prof: 0.22, s: 31 },
-  { x: 4750, y: 2200, rx: 210, ry: 130, prof: 0.26, s: 32 },
+  { x: 4750, y: 2200, rx: 210, ry: 130, prof: 0.5, s: 32 },
 ];
 
 /** Calcula todos los campos del terreno en un punto. */

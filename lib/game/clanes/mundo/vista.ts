@@ -2,37 +2,125 @@ import { NCHUNK, NLOD, TEX, MPT, elegirLod, pintarChunk, tamano, type Chunk } fr
 import { Sprites, SPRITES_MUNDO, type ManifestoMapa } from "./sprites";
 
 /**
- * Vista del mundo: reparte el trabajo de pintar pedazos (unos milisegundos por
- * cuadro, sin trabar el dedo), guarda los últimos en memoria y dibuja la capa de
- * terreno bajo cualquier zoom. Mientras un pedazo fino no está listo se ve el
- * más lejano que ya existe, así nunca hay huecos.
+ * Vista del mundo. El terreno se pinta en Web Workers (como hacen los motores de
+ * mapas): el hilo principal solo dibuja bitmaps ya listos, así el dedo nunca
+ * espera. Los pedazos se piden por prioridad (lo cercano y lo grueso primero),
+ * se guardan en una caché con límite y, mientras uno fino no llega, se ve el más
+ * lejano que ya existe, así que nunca hay huecos. Sin Worker (navegadores muy
+ * viejos) cae al modo anterior, pintando unos milisegundos por cuadro.
  */
 
 export type Cam = { x: number; y: number; z: number };
+type Pedido = { lod: number; cx: number; cy: number; prio: number };
+
+const CAPAS_MAX = 150;
+const llave = (lod: number, cx: number, cy: number) => `${lod}:${cx}:${cy}`;
 
 export class Vista {
   readonly sprites: Sprites;
   private chunks = new Map<string, Chunk>();
-  private cola: { lod: number; cx: number; cy: number; prio: number }[] = [];
+  private cola: Pedido[] = [];
+  private enVuelo = new Set<string>();
+  private pool: { w: Worker; libre: boolean }[] = [];
   private frame = 0;
+  private manifiesto: ManifestoMapa;
   listo = false;
+  /** Cambia cuando llega algo nuevo que dibujar. */
+  version = 0;
+  /** Tiempo medio que tarda un worker en pintar un pedazo (ms), para diagnóstico. */
+  msChunk = 0;
 
   constructor(m: ManifestoMapa) {
+    this.manifiesto = m;
     this.sprites = new Sprites(m);
+  }
+
+  get modoWorker() {
+    return this.pool.length > 0;
+  }
+
+  private crearPool(): Promise<void> {
+    if (typeof Worker === "undefined" || typeof OffscreenCanvas === "undefined" || typeof createImageBitmap === "undefined") return Promise.resolve();
+    const n = Math.max(1, Math.min(3, (navigator.hardwareConcurrency || 2) - 1));
+    const listos: Promise<void>[] = [];
+    try {
+      for (let i = 0; i < n; i++) {
+        const w = new Worker(new URL("./mundo.worker.ts", import.meta.url), { type: "module" });
+        const ent = { w, libre: false };
+        listos.push(new Promise<void>((res) => {
+          w.onmessage = (e: MessageEvent) => {
+            const m = e.data;
+            if (m.t === "listo") { ent.libre = true; res(); return; }
+            if (m.t === "chunk") {
+              const k = llave(m.lod, m.cx, m.cy);
+              this.enVuelo.delete(k);
+              this.chunks.set(k, { lod: m.lod, cx: m.cx, cy: m.cy, canvas: m.canvas, brillo: m.brillo, uso: this.frame });
+              this.msChunk = this.msChunk ? this.msChunk * 0.9 + m.ms * 0.1 : m.ms;
+              this.version++;
+              ent.libre = true;
+              this.repartir();
+            }
+          };
+          w.onerror = () => { ent.libre = false; res(); };
+          w.postMessage({ t: "init", manifest: this.manifiesto });
+        }));
+        this.pool.push(ent);
+      }
+    } catch {
+      for (const p of this.pool) p.w.terminate();
+      this.pool = [];
+      return Promise.resolve();
+    }
+    return Promise.all(listos).then(() => {
+      // Un worker que falló al arrancar no sirve: si ninguno quedó, se usa el modo clásico.
+      this.pool = this.pool.filter((p) => p.libre);
+    });
   }
 
   /** Carga sprites y pinta el nivel más lejano (el mapa entero). */
   async iniciar(progreso?: (p: number) => void) {
-    await this.sprites.cargarTodo(SPRITES_MUNDO);
+    await Promise.all([this.sprites.cargarTodo(SPRITES_MUNDO), this.crearPool()]);
     const l = NLOD - 1;
     const total = NCHUNK[l] * NCHUNK[l];
     let hecho = 0;
-    for (let cy = 0; cy < NCHUNK[l]; cy++) for (let cx = 0; cx < NCHUNK[l]; cx++) {
-      this.chunks.set(`${l}:${cx}:${cy}`, pintarChunk(l, cx, cy, this.sprites));
-      progreso?.(++hecho / total);
-      await new Promise((r) => setTimeout(r, 0));
+    if (this.modoWorker) {
+      const pedidos: Promise<void>[] = [];
+      for (let cy = 0; cy < NCHUNK[l]; cy++) for (let cx = 0; cx < NCHUNK[l]; cx++) {
+        this.cola.push({ lod: l, cx, cy, prio: 0 });
+        pedidos.push(this.esperar(l, cx, cy).then(() => progreso?.(++hecho / total)));
+      }
+      this.repartir();
+      await Promise.all(pedidos);
+    } else {
+      for (let cy = 0; cy < NCHUNK[l]; cy++) for (let cx = 0; cx < NCHUNK[l]; cx++) {
+        this.chunks.set(llave(l, cx, cy), pintarChunk(l, cx, cy, this.sprites));
+        progreso?.(++hecho / total);
+        await new Promise((r) => setTimeout(r, 0));
+      }
     }
     this.listo = true;
+    this.version++;
+  }
+
+  private esperar(lod: number, cx: number, cy: number) {
+    const k = llave(lod, cx, cy);
+    return new Promise<void>((res) => {
+      const t = setInterval(() => { if (this.chunks.has(k)) { clearInterval(t); res(); } }, 16);
+    });
+  }
+
+  /** Manda el siguiente pedido de la cola a cada worker libre. */
+  private repartir() {
+    for (const p of this.pool) {
+      while (p.libre && this.cola.length) {
+        const q = this.cola.shift()!;
+        const k = llave(q.lod, q.cx, q.cy);
+        if (this.chunks.has(k) || this.enVuelo.has(k)) continue;
+        p.libre = false;
+        this.enVuelo.add(k);
+        p.w.postMessage({ t: "chunk", lod: q.lod, cx: q.cx, cy: q.cy });
+      }
+    }
   }
 
   private visibles(lod: number, cam: Cam, W: number, H: number) {
@@ -45,33 +133,43 @@ export class Vista {
     return out;
   }
 
-  /** Dibuja el terreno. Devuelve true si aún faltan pedazos por pintar. */
-  dibujar(g: CanvasRenderingContext2D, cam: Cam, W: number, H: number, t: number): boolean {
+  /** Capas que hacen falta, de la más lejana a la más fina. */
+  private capas(target: number) {
+    return [...new Set([NLOD - 1, 3, Math.min(3, target + 1), target])].filter((l) => l >= target).sort((a, b) => b - a);
+  }
+
+  /**
+   * Dibuja el terreno. Solo se pinta desde la capa más fina que ya está completa:
+   * en reposo es una sola pasada, no tres encimadas.
+   */
+  dibujar(g: CanvasRenderingContext2D, cam: Cam, W: number, H: number, t: number, brillar = true): boolean {
     this.frame++;
     const target = elegirLod(cam.z);
-    const capas = [...new Set([NLOD - 1, 3, Math.min(3, target + 1), target])].filter((l) => l >= target).sort((a, b) => b - a);
-    let falta = false;
+    const capas = this.capas(target);
+    const vis = new Map<number, [number, number][]>();
+    let desde = 0;
+    for (let i = capas.length - 1; i >= 0; i--) {
+      const lod = capas[i];
+      const lista = this.visibles(lod, cam, W, H);
+      vis.set(lod, lista);
+      if (lista.every(([cx, cy]) => this.chunks.has(llave(lod, cx, cy)))) { desde = i; break; }
+    }
     g.imageSmoothingEnabled = true;
-    g.imageSmoothingQuality = "high";
+    g.imageSmoothingQuality = "low";
     const pulso = 0.5 + 0.42 * Math.sin(t / 750);
-    for (const lod of capas) {
+    let falta = false;
+    for (let i = desde; i < capas.length; i++) {
+      const lod = capas[i];
       const S = tamano(lod);
-      for (const [cx, cy] of this.visibles(lod, cam, W, H)) {
-        const key = `${lod}:${cx}:${cy}`;
-        const ch = this.chunks.get(key);
-        if (!ch) {
-          if (lod <= 3) {
-            falta = true;
-            const c = { x: cx * S + S / 2 - cam.x, y: cy * S + S / 2 - cam.y };
-            if (!this.cola.some((q) => q.lod === lod && q.cx === cx && q.cy === cy)) this.cola.push({ lod, cx, cy, prio: lod * 1e6 - Math.hypot(c.x, c.y) * -1 });
-          }
-          continue;
-        }
+      const lista = vis.get(lod) ?? this.visibles(lod, cam, W, H);
+      for (const [cx, cy] of lista) {
+        const ch = this.chunks.get(llave(lod, cx, cy));
+        if (!ch) { if (lod <= 3) falta = true; continue; }
         ch.uso = this.frame;
         const l = Math.floor((cx * S - cam.x) * cam.z + W / 2), tp = Math.floor((cy * S - cam.y) * cam.z + H / 2);
         const r = Math.ceil(((cx + 1) * S - cam.x) * cam.z + W / 2), b = Math.ceil(((cy + 1) * S - cam.y) * cam.z + H / 2);
         g.drawImage(ch.canvas, 0, 0, TEX, TEX, l, tp, r - l, b - tp);
-        if (ch.brillo && lod <= 3) {
+        if (brillar && ch.brillo && lod <= 3) {
           g.globalAlpha = pulso * (lod >= 3 ? 0.6 : 1);
           g.drawImage(ch.brillo, 0, 0, TEX, TEX, l + Math.sin(t / 1700) * 1.2, tp, r - l, b - tp);
           g.globalAlpha = 1;
@@ -81,38 +179,64 @@ export class Vista {
     return falta;
   }
 
-  /** Pinta pedazos pendientes dentro de un presupuesto de milisegundos. */
+  /** ¿Hay agua con destellos a la vista? (si no, no hace falta animar nada). */
+  hayBrillo(cam: Cam, W: number, H: number) {
+    const target = elegirLod(cam.z);
+    if (target > 3) return false;
+    return this.visibles(target, cam, W, H).some(([cx, cy]) => this.chunks.get(llave(target, cx, cy))?.brillo);
+  }
+
+  /**
+   * Decide qué pedir (lo cercano y grueso primero) y, en modo clásico, pinta un
+   * poco dentro de un presupuesto de milisegundos.
+   */
   procesar(ms: number, cam: Cam, W: number, H: number) {
     const target = elegirLod(cam.z);
-    // Pide primero lo grueso (para que haya algo que ver) y luego lo fino.
+    const vis = new Set<string>();
+    const nuevos: Pedido[] = [];
     for (const lod of new Set([3, Math.min(3, target + 1), target])) {
       if (lod < target) continue;
+      const S = tamano(lod);
       for (const [cx, cy] of this.visibles(lod, cam, W, H)) {
-        if (this.chunks.has(`${lod}:${cx}:${cy}`) || this.cola.some((q) => q.lod === lod && q.cx === cx && q.cy === cy)) continue;
-        const S = tamano(lod);
-        this.cola.push({ lod, cx, cy, prio: lod * 1e6 + Math.hypot(cx * S + S / 2 - cam.x, cy * S + S / 2 - cam.y) });
+        const k = llave(lod, cx, cy);
+        vis.add(k);
+        if (this.chunks.has(k) || this.enVuelo.has(k)) continue;
+        nuevos.push({ lod, cx, cy, prio: Math.hypot(cx * S + S / 2 - cam.x, cy * S + S / 2 - cam.y) });
       }
     }
-    // Limpia lo que ya no se ve.
-    const vis = new Set<string>();
-    for (const lod of [3, target + 1, target]) if (lod >= target && lod <= 3) for (const [cx, cy] of this.visibles(lod, cam, W, H)) vis.add(`${lod}:${cx}:${cy}`);
-    this.cola = this.cola.filter((q) => vis.has(`${q.lod}:${q.cx}:${q.cy}`) && !this.chunks.has(`${q.lod}:${q.cx}:${q.cy}`));
-    this.cola.sort((a, b) => b.lod - a.lod || a.prio - b.prio);
-    const t0 = performance.now();
-    while (this.cola.length) {
-      const q = this.cola.shift()!;
-      this.chunks.set(`${q.lod}:${q.cx}:${q.cy}`, pintarChunk(q.lod, q.cx, q.cy, this.sprites));
-      if (performance.now() - t0 > ms) break;
+    // La cola se rehace cada vez: lo que ya no se ve se descarta y el orden sigue a la cámara.
+    this.cola = nuevos.sort((a, b) => b.lod - a.lod || a.prio - b.prio);
+    if (this.modoWorker) this.repartir();
+    else {
+      const t0 = performance.now();
+      while (this.cola.length) {
+        const q = this.cola.shift()!;
+        this.chunks.set(llave(q.lod, q.cx, q.cy), pintarChunk(q.lod, q.cx, q.cy, this.sprites));
+        this.version++;
+        if (performance.now() - t0 > ms) break;
+      }
     }
-    // Memoria: conserva el nivel más lejano y los pedazos usados hace poco.
-    if (this.chunks.size > 150) {
-      const old = [...this.chunks.entries()].filter(([, c]) => c.lod < 3).sort((a, b) => a[1].uso - b[1].uso);
-      for (const [k] of old.slice(0, this.chunks.size - 120)) this.chunks.delete(k);
+    this.limpiar();
+  }
+
+  /** Memoria: conserva el nivel más lejano y los pedazos usados hace poco. */
+  private limpiar() {
+    if (this.chunks.size <= CAPAS_MAX) return;
+    const viejos = [...this.chunks.entries()].filter(([, c]) => c.lod < 3).sort((a, b) => a[1].uso - b[1].uso);
+    for (const [k, c] of viejos.slice(0, this.chunks.size - 120)) {
+      (c.canvas as ImageBitmap).close?.();
+      (c.brillo as ImageBitmap | null)?.close?.();
+      this.chunks.delete(k);
     }
   }
 
   get pendientes() {
-    return this.cola.length;
+    return this.cola.length + this.enVuelo.size;
+  }
+
+  destruir() {
+    for (const p of this.pool) p.w.terminate();
+    this.pool = [];
   }
 }
 

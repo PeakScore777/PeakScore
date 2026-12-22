@@ -5,7 +5,7 @@ import { createJiti } from "jiti";
 /** Mundo de clanes de 10 km: zonas válidas para la BD, terreno determinista, plazas libres y sin enemigos. */
 const jiti = createJiti(import.meta.url, { alias: { "@": new URL("..", import.meta.url).pathname } });
 const { ZONAS, MUNDO, regionesDelMundo } = await jiti.import("../lib/game/clanes/mundo/zonas.ts");
-const { campo, nuevaCuadricula, llenarCuadricula, esTierra } = await jiti.import("../lib/game/clanes/mundo/terreno.ts");
+const { campo, nuevaCuadricula, llenarCuadricula, esTierra, alturaEn, SEA, LAGOS } = await jiti.import("../lib/game/clanes/mundo/terreno.ts");
 const { plazasDe, redes } = await jiti.import("../lib/game/clanes/mundo/rutas.ts");
 const { elegirPlaza, plazaDeClan } = await jiti.import("../lib/game/clanes/mundo/plazas.ts");
 
@@ -62,4 +62,28 @@ test("un clan con coordenadas antiguas se reubica dentro de su región", () => {
   const z = ZONAS.find((q) => q.id === "bosque");
   const p = plazaDeClan("abc", "bosque", 3, 4);
   assert.ok(Math.hypot(p.x - z.x, p.y - z.y) <= z.r * 1.3);
+});
+
+test("cada lago tiene un río, los ríos nacen en un lago y todos terminan en el mar o en otro río", () => {
+  const { rios } = redes();
+  const agua = (x, y) => alturaEn(x, y) < SEA;
+  for (const [i, l] of LAGOS.entries()) {
+    assert.ok(rios.some((r) => r.pts.some((p) => Math.hypot((p[0] - l.x) / l.rx, (p[1] - l.y) / l.ry) < 1.05)), `lago ${i} sin río`);
+    assert.ok(agua(l.x, l.y), `lago ${i} sin agua en el centro`);
+  }
+  for (const r of rios) {
+    const fin = r.pts[r.pts.length - 1];
+    const enMar = agua(fin[0], fin[1]);
+    const enOtro = rios.some((o) => o !== r && o.pts.some((p) => Math.hypot(p[0] - fin[0], p[1] - fin[1]) < 4));
+    const enLago = LAGOS.some((l) => Math.hypot((fin[0] - l.x) / l.rx, (fin[1] - l.y) / l.ry) < 1);
+    assert.ok(enMar || enOtro || enLago, `el río ${r.id} termina en tierra seca`);
+  }
+});
+
+test("no hay cofres ni enemigos en el mapa de clanes", async () => {
+  const { objetosEn } = await jiti.import("../lib/game/clanes/mundo/objetos.ts");
+  const z = ZONAS.find((q) => q.id === "isla-tesoro");
+  const objs = objetosEn(z.x - 400, z.y - 400, z.x + 400, z.y + 400, 22, true);
+  assert.ok(objs.length > 0);
+  assert.equal(objs.some((o) => /cofre|chest|enemy|enemigo/i.test(o.k)), false);
 });

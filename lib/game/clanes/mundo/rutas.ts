@@ -1,5 +1,5 @@
 import { MUNDO, ZONAS, ZONA_POR_ID, centroDe } from "./zonas";
-import { SEA, alturaEn } from "./terreno";
+import { LAGOS, SEA, alturaEn } from "./terreno";
 import { fbm, hash2, hashStr } from "./ruido";
 
 /**
@@ -42,13 +42,37 @@ function serpentear(l: Pt[], amp: number, escala: number, semilla: number): Pt[]
   });
 }
 
-const RIOS: { id: string; pts: Pt[]; w0: number; w1: number; mar: boolean }[] = [
-  { id: "funza", pts: [[4800, 2300], [5000, 2500], [5350, 2750], [5650, 3050], [5900, 3500], [6250, 3900], [6450, 4500], [6550, 5100], [6350, 5700], [6150, 6200], [6250, 6900], [6000, 7600], [5900, 8300]], w0: 12, w1: 34, mar: true },
-  { id: "paramo", pts: [[7250, 2300], [7300, 3000], [7050, 3800], [6700, 4400], [6450, 4520]], w0: 10, w1: 22, mar: false },
-  { id: "bosque", pts: [[2750, 2400], [3100, 3000], [3500, 3600], [3550, 4300], [3700, 5100], [3800, 5450]], w0: 10, w1: 22, mar: false },
-  { id: "laguna", pts: [[3350, 6000], [3000, 6450], [2500, 6900], [1800, 7050], [1100, 7000]], w0: 18, w1: 28, mar: true },
-  { id: "cafetal", pts: [[4500, 7750], [4650, 8300], [4750, 8900]], w0: 10, w1: 20, mar: true },
-  { id: "campamento", pts: [[8550, 4780], [8800, 5000], [9100, 5150]], w0: 10, w1: 18, mar: true },
+/** Mueve un extremo del río a `dest` repartiendo el desplazamiento en los 12 puntos vecinos (sin pico). */
+function anclar(pts: Pt[], dest: Pt, inicio: boolean): Pt[] {
+  const n = pts.length, i0 = inicio ? 0 : n - 1;
+  const dx = dest[0] - pts[i0][0], dy = dest[1] - pts[i0][1];
+  const K = 12;
+  return pts.map((p, i) => {
+    const k = inicio ? i : n - 1 - i;
+    if (k >= K) return p;
+    const f = 1 - k / K;
+    return [p[0] + dx * f, p[1] + dy * f] as Pt;
+  });
+}
+
+function cercano(pts: Pt[], q: Pt): Pt {
+  let best = pts[0], bd = Infinity;
+  for (const p of pts) { const d = (p[0] - q[0]) ** 2 + (p[1] - q[1]) ** 2; if (d < bd) { bd = d; best = p; } }
+  return best;
+}
+
+/** `ini`: índice del lago de donde nace. `fin`: índice de lago o id de otro río donde desemboca (si no, llega al mar). */
+const RIOS: { id: string; pts: Pt[]; w0: number; w1: number; mar: boolean; ini?: number; fin?: number | string }[] = [
+  { id: "funza", pts: [[4750, 2200], [5000, 2500], [5350, 2750], [5650, 3050], [5900, 3500], [6250, 3900], [6450, 4500], [6550, 5100], [6350, 5700], [6150, 6200], [6250, 6900], [6000, 7600], [5900, 8300]], w0: 12, w1: 34, mar: true, ini: 11 },
+  { id: "paramo", pts: [[7250, 2150], [7300, 3000], [7050, 3800], [6700, 4400], [6450, 4520]], w0: 10, w1: 22, mar: false, ini: 10, fin: "funza" },
+  { id: "bosque", pts: [[2700, 2250], [3100, 3000], [3500, 3600], [3550, 4300], [3700, 5100], [3900, 5800]], w0: 10, w1: 22, mar: false, ini: 1, fin: 0 },
+  { id: "laguna", pts: [[3900, 5800], [3300, 6050], [2750, 6400], [2100, 6350], [1500, 6600], [1000, 6750]], w0: 16, w1: 30, mar: true, ini: 0 },
+  { id: "cafetal", pts: [[4500, 7650], [4650, 8300], [4750, 8900]], w0: 10, w1: 22, mar: true, ini: 8 },
+  { id: "campamento", pts: [[8500, 4650], [8800, 5000], [9100, 5150]], w0: 10, w1: 20, mar: true, ini: 5 },
+  { id: "tributario-sur", pts: [[3100, 7900], [2700, 8250], [2300, 8550]], w0: 9, w1: 18, mar: true, ini: 7 },
+  { id: "tributario-este", pts: [[8000, 6900], [8500, 7050], [9000, 7150]], w0: 9, w1: 18, mar: true, ini: 3 },
+  { id: "tributario-medio", pts: [[7250, 5650], [6900, 5600], [6560, 5400]], w0: 9, w1: 16, mar: false, ini: 9, fin: "funza" },
+  { id: "tributario-oeste", pts: [[4800, 3780], [5250, 3650], [5900, 3500]], w0: 8, w1: 14, mar: false, ini: 2, fin: "funza" },
 ];
 
 const CAMINOS: [string, string, boolean?][] = [
@@ -121,9 +145,30 @@ export type Redes = {
   distCamino: (x: number, y: number, max?: number) => number;
 };
 
+/** Fracción del camino que corre a menos de ~un ancho de río de la corriente (ir "por encima" del río). */
+function pegadoARio(road: Pt[], rios: Linea[]): number {
+  let n = 0, mal = 0;
+  for (let i = 0; i < road.length; i += 3) {
+    n++;
+    const [x, y] = road[i];
+    let hit = false;
+    for (const r of rios) {
+      for (let j = 0; j < r.pts.length && !hit; j += 2) {
+        const dx = r.pts[j][0] - x, dy = r.pts[j][1] - y;
+        const lim = r.ancho[j] + 14;
+        if (dx * dx + dy * dy < lim * lim) hit = true;
+      }
+      if (hit) break;
+    }
+    if (hit) mal++;
+  }
+  return n ? mal / n : 0;
+}
+
 let cache: Redes | null = null;
 export function redes(): Redes {
   if (cache) return cache;
+  const hechos: Linea[] = [];
   const rios: Linea[] = RIOS.map((r, k) => {
     let pts = catmull(r.pts, 30);
     if (r.mar) {
@@ -134,8 +179,17 @@ export function redes(): Redes {
       for (let i = 0; i < 40 && alturaEn(p[0], p[1]) > SEA - 0.02; i++) { p = [p[0] + ((b[0] - a[0]) / l) * 30, p[1] + ((b[1] - a[1]) / l) * 30]; pts.push(p); }
     }
     pts = serpentear(pts, 55, 320, 40 + k);
+    // Los extremos se fijan a mano: el meandro no puede separar el río del lago, de otro río o de la orilla.
+    if (r.ini !== undefined) pts = anclar(pts, [LAGOS[r.ini].x, LAGOS[r.ini].y], true);
+    if (typeof r.fin === "number") pts = anclar(pts, [LAGOS[r.fin].x, LAGOS[r.fin].y], false);
+    else if (typeof r.fin === "string") {
+      const dest = hechos.find((q) => q.id === r.fin);
+      if (dest) pts = anclar(pts, cercano(dest.pts, pts[pts.length - 1]), false);
+    }
     const n = pts.length;
-    return { id: r.id, pts, ancho: pts.map((_, i) => r.w0 + (r.w1 - r.w0) * Math.pow(i / (n - 1), 0.8)) };
+    const lin = { id: r.id, pts, ancho: pts.map((_, i) => r.w0 + (r.w1 - r.w0) * Math.pow(i / (n - 1), 0.8)) };
+    hechos.push(lin);
+    return lin;
   });
 
   const caminos: Linea[] = [];
@@ -165,10 +219,15 @@ export function redes(): Redes {
     const len = Math.hypot(B[0] - A[0], B[1] - A[1]);
     let mejor: Pt[] | null = null;
     // Si el camino recto cruza un lago o el mar, prueba rodeos hacia un lado y otro.
+    // Además evita ir pegado a un río (solo debe cruzarlo, con puente); si no hay rodeo limpio, acepta el seco.
+    let seco: Pt[] | null = null;
     for (const off of [0, 260, -260, 520, -520, 850, -850, 1250, -1250]) {
       const sm = serpentear(catmull(pasos(A, B, off), 40), Math.min(140, len * 0.09), 420, 80 + (hashStr(a + b) % 90));
-      if (aguaDe(sm) <= 0.02) { mejor = sm; break; }
+      if (aguaDe(sm) > 0.02) continue;
+      seco ??= sm;
+      if (pegadoARio(sm, rios) <= 0.04) { mejor = sm; break; }
     }
+    mejor ??= seco;
     if (!mejor) { descartados.push(`${a}-${b}`); continue; }
     caminos.push({ id: `${a}-${b}`, pts: mejor, ancho: mejor.map(() => (principal ? 9 : 6.5)), principal });
   }

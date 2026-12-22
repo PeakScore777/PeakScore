@@ -143,7 +143,7 @@ test("el atlas de clanes tiene cartografía propia y oculta los muelles de trans
   assert.match(source, /const landing =/);
   assert.match(source, /worldTerrainAtGlobalTile\(originX \+ x, originY \+ y\)/);
   assert.match(source, /sea\.addColorStop\(0, "#214e68"\)/);
-  assert.match(source, /Cartelas de región aparecen solo en la escala de atlas/);
+  assert.match(source, /Los nombres de región aparecen solo en la escala de atlas/);
 });
 
 test("los habitantes de la aldea no se instancian en chunks remotos sin población", () => {

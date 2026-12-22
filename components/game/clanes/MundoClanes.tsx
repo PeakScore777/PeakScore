@@ -352,10 +352,6 @@ export default function MundoClanes({ fortalezas, propio, regiones, exploradas, 
       for (const [key, chunk] of world.chunks) {
         const distance = Math.max(Math.abs(chunk.col - focusCol), Math.abs(chunk.row - focusRow));
         if (distance > CHUNK_KEEP_RADIUS) world.chunks.delete(key);
-        else if (distance > 0 && chunk.ground) {
-          chunk.ground = undefined;
-          chunk.objects = undefined;
-        }
       }
 
       const sea = g.createLinearGradient(0, 0, W, H);

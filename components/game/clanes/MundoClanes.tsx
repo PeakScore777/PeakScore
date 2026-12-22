@@ -59,10 +59,10 @@ const REGION_LABEL_STRIDE = 3;
 const REGION_LABEL_OFFSET = 1;
 const REGION_LABEL_SUFFIXES = ["del Alba", "del Ocaso", "del Viento", "de las Cumbres", "del Norte", "del Sur", "del Este", "del Oeste"];
 const REGION: Record<string, string> = {
-  aldea: "Aldea Guatavita", pradera: "Llanuras de Aural", laguna: "Laguna de Iraca",
-  ruinas: "Ruinas del Sol", rio: "Costa de las Coronas", bosque: "Bosque de Eldoria",
-  cueva: "Cueva de los Huesos", templo: "Templo del Jaguar", paramo: "Tierras Altas de Nival",
-  desierto: "Mar de Dunas", cementerio: "Cementerio Olvidado", puerto: "Puerto del Río",
+  aldea: "Aldea Guatavita", pradera: "Llanuras Centrales", laguna: "Laguna de Iraca",
+  ruinas: "Ruinas del Sol", rio: "Riberas de las Coronas", bosque: "Selva de Eldoria",
+  cueva: "Cueva de los Huesos", templo: "Templo del Jaguar", paramo: "Cordillera de Nival",
+  desierto: "Desierto Carmesí", cementerio: "Cementerio Olvidado", puerto: "Puerto del Río",
   campamento: "Campamento Orco", torre: "Torre del Astrónomo",
 };
 const chunkKey = (col: number, row: number) => col + ":" + row;

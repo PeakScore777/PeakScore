@@ -6,6 +6,7 @@ import { hash2 } from "@/lib/game/world/pixel";
 import {
   buildClanAtlasChunk,
   CLAN_ATLAS_SAMPLE_STEP,
+  clanChunkIntersectsContinent,
   clanContinentCenterForChunk,
   clanTerrainAtGlobalTile,
   CLAN_CONTINENT_RADIUS_X,
@@ -44,8 +45,8 @@ const CLAN_CACHE_LIMIT = 12;
 const clanChunkCache = new Map<string, RenderChunk>();
 const MAX_CACHED_CHUNKS = 224;
 const CHUNK_KEEP_RADIUS = 10;
-const REGION_LABEL_STRIDE = 5;
-const REGION_LABEL_OFFSET = 2;
+const REGION_LABEL_STRIDE = 3;
+const REGION_LABEL_OFFSET = 1;
 const REGION_LABEL_SUFFIXES = ["del Alba", "del Ocaso", "del Viento", "de las Cumbres", "del Norte", "del Sur", "del Este", "del Oeste"];
 const REGION: Record<string, string> = {
   aldea: "Aldea Guatavita", pradera: "Llanuras de Aural", laguna: "Laguna de Iraca",
@@ -234,20 +235,27 @@ export default function MundoClanes({ fortalezas, propio, regiones, exploradas, 
         }
       }
 
-      offsets.sort((a, b) =>
+      const cityOffsets = offsets.filter(({ col, row }) =>
+        clanChunkIntersectsContinent(col, row, continent),
+      );
+      // El chunk central siempre entra, incluso en pantallas muy pequeñas.
+      if (!cityOffsets.some(({ col, row }) => col === viewCenterCol && row === viewCenterRow)) {
+        cityOffsets.push({ col: viewCenterCol, row: viewCenterRow });
+      }
+      cityOffsets.sort((a, b) =>
         Math.hypot(a.col - viewCenterCol, a.row - viewCenterRow) -
         Math.hypot(b.col - viewCenterCol, b.row - viewCenterRow),
       );
       setLoadProgress(50);
-      setLoadStage("Preparando la cuadrícula del continente");
-      for (let i = 0; i < offsets.length; i++) {
+      setLoadStage("Preparando la ciudad y su costa");
+      for (let i = 0; i < cityOffsets.length; i++) {
         if (!alive) return;
-        const { col, row } = offsets[i];
+        const { col, row } = cityOffsets[i];
         const key = chunkKey(col, row);
-        // Actualiza antes de calcular el sector; un sector lento no congela
-        // el porcentaje ni deja la pantalla aparentando estar en 46%.
-        setLoadProgress(50 + Math.round(((i + 1) / offsets.length) * 45));
-        setLoadStage("Cartografiando sector " + (i + 1) + " de " + offsets.length);
+        // Actualiza antes de calcular el sector; el anillo de océano lejano
+        // queda como fondo y se genera bajo demanda si el jugador navega allí.
+        setLoadProgress(50 + Math.round(((i + 1) / cityOffsets.length) * 45));
+        setLoadStage("Cartografiando sector " + (i + 1) + " de " + cityOffsets.length);
         await new Promise<void>((resolve) => window.setTimeout(resolve, 0));
         if (!alive) return;
         if (!next.chunks.has(key)) next.chunks.set(key, buildClanChunk(col, row));
@@ -387,7 +395,7 @@ export default function MundoClanes({ fortalezas, propio, regiones, exploradas, 
         const py = sy(originY);
         g.drawImage(image, px, py, world.chunkW * z, world.chunkH * z);
 
-        // Una etiqueta por macroregión de 5 × 5 chunks; no repetimos nombres en cada celda.
+        // Una etiqueta por macroregión de 3 × 3 chunks; no repetimos nombres en cada sector.
         const labelChunkX = Math.floor((chunk.col - REGION_LABEL_OFFSET) / REGION_LABEL_STRIDE) * REGION_LABEL_STRIDE + REGION_LABEL_OFFSET;
         const labelChunkY = Math.floor((chunk.row - REGION_LABEL_OFFSET) / REGION_LABEL_STRIDE) * REGION_LABEL_STRIDE + REGION_LABEL_OFFSET;
         if (chunk.col === labelChunkX && chunk.row === labelChunkY && z >= 0.017 && z < 0.16 && chunk.zones.length) {

@@ -94,7 +94,7 @@ test("las claves de exploración conservan coordenadas positivas y negativas", (
   }
   assert.equal(parseWorldRegionKey("w:1000001:0:aldea"), null);
   assert.equal(parseWorldRegionKey("w:1:2:../../profiles"), null);
-}
+});
 
 test("los chunks remotos usan un campo global continuo en sus bordes", () => {
   const west = buildWorldChunk(2, -3);

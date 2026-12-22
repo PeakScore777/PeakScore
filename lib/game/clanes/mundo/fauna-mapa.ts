@@ -40,10 +40,15 @@ const HAB_ZONA: Record<string, keyof typeof ESPECIES> = {
   sabana: "sabana", nevado: "frio", paramo: "frio", desierto: "seco", playa: "costa", "isla-tesoro": "costa", volcan: "seco",
 };
 
+/** Celdas que se pueden generar en este cuadro (el resto espera al siguiente: sin picos al entrar a zonas nuevas). */
+const VACIO: Bicho[] = [];
+let presupuesto = 2;
 function manadas(ci: number, cj: number): Bicho[] {
   const key = (cj + 100) * 1000 + ci + 100;
   const hit = cache.get(key);
   if (hit) return hit;
+  if (presupuesto <= 0) return VACIO;
+  presupuesto--;
   const out: Bicho[] = [];
   cache.set(key, out);
   for (let a = 0; a < 3; a++) {
@@ -80,29 +85,56 @@ for (let i = 0; i < LAGOS.length; i++) {
 
 export class FaunaMapa {
   private imgs = new Map<string, HTMLImageElement | null>();
-  constructor(private m: ManifestoFauna) {}
+  constructor(private m: ManifestoFauna) {
+    // Precarga todas las hojas de animales al abrir el mapa.
+    for (const h of Object.values(m.fauna ?? {})) this.img(h.image);
+    for (const a of Object.values(m.village?.animals ?? {})) for (const an of [a.walk, a.idle, a.swim]) for (const src of Object.values(an?.sides ?? {})) if (src) this.img(src);
+  }
 
   private img(src: string) {
     if (this.imgs.has(src)) return this.imgs.get(src) ?? null;
     if (typeof Image === "undefined") return null;
     this.imgs.set(src, null);
     const im = new Image();
-    im.onload = () => this.imgs.set(src, im);
+    // Se decodifica antes de usarse: así el primer dibujo de cada animal no congela el cuadro.
+    im.onload = () => { void (im.decode ? im.decode().catch(() => undefined) : Promise.resolve()).then(() => this.imgs.set(src, im)); };
     im.src = src;
     return null;
   }
 
-  dibujar(g: CanvasRenderingContext2D, cam: Cam, W: number, H: number, t: number, _sp: Sprites) {
+  private anchos = new Map<string, number>();
+  /** Ancho en metros de un animal (para no calcular ni dibujar los que serían menores de 3 px). */
+  private anchoM(sp: string) {
+    let a = this.anchos.get(sp);
+    if (a === undefined) {
+      const hoja = this.m.fauna?.[sp];
+      const gr = this.m.village?.animals?.[sp];
+      const fw = hoja ? hoja.fw : gr?.walk?.fw ?? gr?.idle?.fw ?? 0;
+      a = fw * (FACTOR[sp] ?? 1) * ESC;
+      this.anchos.set(sp, a);
+    }
+    return a;
+  }
+
+  dibujar(g: CanvasRenderingContext2D, cam: Cam, W: number, H: number, t: number) {
     const x0 = cam.x - W / 2 / cam.z - 40, x1 = cam.x + W / 2 / cam.z + 40, y0 = cam.y - H / 2 / cam.z - 40, y1 = cam.y + H / 2 / cam.z + 40;
     const lista: { b: Bicho; x: number; y: number; dir: number; mueve: boolean }[] = [];
-    for (let cj = Math.floor(y0 / CELDA); cj <= Math.floor(y1 / CELDA); cj++) for (let ci = Math.floor(x0 / CELDA); ci <= Math.floor(x1 / CELDA); ci++) {
-      for (const b of manadas(ci, cj)) {
+    presupuesto = 2;
+    const ci0 = Math.floor(x0 / CELDA), ci1 = Math.floor(x1 / CELDA), cj0 = Math.floor(y0 / CELDA), cj1 = Math.floor(y1 / CELDA);
+    // Una celda de margen: se generan por adelantado, antes de que entren en pantalla.
+    for (let cj = cj0 - 1; cj <= cj1 + 1; cj++) for (let ci = ci0 - 1; ci <= ci1 + 1; ci++) {
+      const dentro = ci >= ci0 && ci <= ci1 && cj >= cj0 && cj <= cj1;
+      const lote = manadas(ci, cj);
+      if (!dentro) continue;
+      for (const b of lote) {
+        if (this.anchoM(b.sp) * cam.z < 3) continue;
         const p = this.pos(b, t);
         if (p.x > x0 && p.x < x1 && p.y > y0 && p.y < y1) lista.push({ b, ...p });
       }
     }
     for (const b of lagos) {
       if (b.hx < x0 - 60 || b.hx > x1 + 60 || b.hy < y0 - 60 || b.hy > y1 + 60) continue;
+      if (this.anchoM(b.sp) * cam.z < 3) continue;
       const p = this.pos(b, t);
       if (p.x > x0 && p.x < x1 && p.y > y0 && p.y < y1) lista.push({ b, ...p });
     }

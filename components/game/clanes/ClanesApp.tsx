@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import type { RealtimeChannel } from "@supabase/supabase-js";
 import { supabase } from "@/lib/supabase/browser";
@@ -311,6 +311,25 @@ export default function ClanesApp() {
   const [ranking, setRanking] = useState<{ clanes: { nombre: string; etiqueta: string; color: string; honor: number; etapa: number; victorias: number }[]; pvp: { nombre: string; rating: number; victorias: number; partidas: number }[] } | null>(null);
   const [form, setForm] = useState({ nombre: "", etiqueta: "", region: "pradera", emblema: "sol", estandarte: "franjas", color: "#b3262e", descripcion: "" });
   const [error, setError] = useState<string | null>(null);
+  const [menuAbierto, setMenuAbierto] = useState(false);
+  const [arriba, setArriba] = useState(78);
+  const principal = useRef<HTMLElement>(null);
+  const enMapa = tab === "mapa";
+
+  // El mapa ocupa todo el alto bajo la barra global: se mide dónde empieza y se bloquea el scroll de la página.
+  useLayoutEffect(() => {
+    if (!enMapa) return;
+    const medir = () => {
+      const r = principal.current;
+      if (r) setArriba(Math.max(0, Math.round(r.getBoundingClientRect().top + window.scrollY)));
+    };
+    medir();
+    window.addEventListener("resize", medir);
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    window.scrollTo(0, 0);
+    return () => { window.removeEventListener("resize", medir); document.body.style.overflow = prev; };
+  }, [enMapa, panel]);
 
   const load = useCallback(async () => {
     const r = await api<Panel>("/api/el-dorado/clanes");
@@ -349,19 +368,29 @@ export default function ClanesApp() {
   const puede = (accion: "mejorar" | "guerra" | "invitar" | "gestionar") => rol && (accion === "invitar" ? rol !== "miembro" : rol === "lider" || rol === "colider");
 
   return (
-    <main className={styles.page}>
-      <div className={styles.board}>
-        <header className={styles.head}>
+    <main ref={principal} className={enMapa ? `${styles.page} ${styles.pageMap}` : styles.page} style={enMapa ? { height: `calc(100dvh - ${arriba}px)` } : undefined}>
+      <div className={enMapa ? styles.boardMap : styles.board}>
+        <header className={enMapa ? styles.mapHead : styles.head}>
           <Link href="/aprender/el-dorado" className={styles.back}>El Dorado</Link>
           <h1 className={styles.title}>Clanes</h1>
           {clan && <span className={styles.clanTag}><Escudo color={clan.color} etiqueta={clan.etiqueta} /> {clan.nombre} · {ROL[rol!]}</span>}
+          {enMapa && <button type="button" className={styles.mapMenuBtn} aria-expanded={menuAbierto} onClick={() => setMenuAbierto((v) => !v)}>Menú</button>}
         </header>
-        <nav className={styles.tabs} role="tablist">
-          {TABS.filter((t) => clan || ["mapa", "clan", "buscar", "pvp", "clasificacion", "exploracion"].includes(t)).map((t) => (
-            <button key={t} type="button" role="tab" aria-selected={tab === t} className={styles.tab} onClick={() => openTab(t)}>{TAB_LABEL[t]}</button>
-          ))}
-        </nav>
-        {msg && <p className={msg.tone === "error" ? styles.error : styles.note} role="status">{msg.text}</p>}
+        {enMapa && menuAbierto && (
+          <nav className={styles.mapMenu} aria-label="Secciones de clanes">
+            {TABS.filter((t) => t !== "mapa" && (clan || ["clan", "buscar", "pvp", "clasificacion", "exploracion"].includes(t))).map((t) => (
+              <button key={t} type="button" onClick={() => { setMenuAbierto(false); openTab(t); }}>{TAB_LABEL[t]}</button>
+            ))}
+          </nav>
+        )}
+        {!enMapa && (
+          <nav className={styles.tabs} role="tablist">
+            {TABS.filter((t) => clan || ["mapa", "clan", "buscar", "pvp", "clasificacion", "exploracion"].includes(t)).map((t) => (
+              <button key={t} type="button" role="tab" aria-selected={tab === t} className={styles.tab} onClick={() => openTab(t)}>{TAB_LABEL[t]}</button>
+            ))}
+          </nav>
+        )}
+        {msg && <p className={`${msg.tone === "error" ? styles.error : styles.note} ${enMapa ? styles.mapToast : ""}`} role="status">{msg.text}</p>}
 
         {tab === "clan" && !clan && (
           <section className={styles.grid2}>

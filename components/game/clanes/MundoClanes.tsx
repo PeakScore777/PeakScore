@@ -100,6 +100,7 @@ export default function MundoClanes({ fortalezas, propio, regiones, exploradas, 
   const [thumbs, setThumbs] = useState<Map<string, HTMLCanvasElement>>(new Map());
   const [sel, setSel] = useState<{ kind: "clan"; f: Fortaleza } | { kind: "zona"; z: Zona } | null>(null);
   const [busy, setBusy] = useState(false);
+  const [lista, setLista] = useState(false);
   const cam = useRef({ x: MUNDO / 2, y: MUNDO / 2, z: 0.04, fitted: false });
   const vuelo = useRef<{ from: Cam; to: Cam; t0: number; dur: number } | null>(null);
   const [, force] = useState(0);
@@ -122,7 +123,7 @@ export default function MundoClanes({ fortalezas, propio, regiones, exploradas, 
       if (!alive) { v.destruir(); return; }
       vista.current = v;
       fauna.current = new FaunaMapa(m);
-      if (process.env.NODE_ENV !== "production") (window as unknown as Record<string, unknown>).__mundo = { cam: cam.current, vista: v };
+      if (process.env.NODE_ENV !== "production") (window as unknown as Record<string, unknown>).__mundo = { cam: cam.current, vista: v, fauna: fauna.current };
       setListo(true);
     })();
     return () => { alive = false; vista.current?.destruir(); };
@@ -192,7 +193,8 @@ export default function MundoClanes({ fortalezas, propio, regiones, exploradas, 
     let ultimoMov = 0;
     let lento = false;
     let ewma = 16;
-    const dprMax = Math.min(window.devicePixelRatio || 1, 2);
+    // Presupuesto de píxeles (como la resolución dinámica de los juegos): pantallas enormes o muy densas no pasan de ~3,2 MP.
+    const dprMax = Math.max(1, Math.min(window.devicePixelRatio || 1, 2, Math.sqrt(3.2e6 / Math.max(1, el.clientWidth * el.clientHeight))));
     const draw = (t: number) => {
       raf = requestAnimationFrame(draw);
       const W = el.clientWidth;
@@ -242,7 +244,7 @@ export default function MundoClanes({ fortalezas, propio, regiones, exploradas, 
       const sy = (wy: number) => (wy - y) * z + H / 2;
 
       // Animales (solo se ven cuando te acercas).
-      if (z > 0.3) fauna.current?.dibujar(g, cam.current, W, H, t, v.sprites);
+      if (z > 0.3) fauna.current?.dibujar(g, cam.current, W, H, t);
 
       // Nubes sobre las regiones sin explorar (bitmaps estirados, sin degradados por cuadro).
       const aN = z < 0.1 ? 0.82 : z < 0.5 ? 0.82 - ((z - 0.1) / 0.4) * 0.45 : Math.max(0.12, 0.37 - ((z - 0.5) / 1.0) * 0.25);
@@ -475,23 +477,30 @@ export default function MundoClanes({ fortalezas, propio, regiones, exploradas, 
           </div>
         )}
       </div>
-      <aside className={styles.mundoLista}>
-        <h2>Clanes en el mapa</h2>
-        {!propio && <button type="button" className={styles.btnGold} onClick={onFundar}>Fundar mi clan · 250 PeakCoins</button>}
-        {rivales.length ? (
-          <ul>
-            {rivales.map((f) => (
-              <li key={f.id}>
-                <button type="button" onClick={() => irA(f)}>
-                  <span className={styles.mundoNivel} style={{ background: f.color }}>{f.nivel}</span>
-                  <span><b>{f.nombre}</b><small>{ETAPAS[f.etapa - 1]} · {f.honor_total} honor</small></span>
-                </button>
-              </li>
-            ))}
-          </ul>
-        ) : (
-          <p>Aún no conoces otros clanes. Toca una región con nubes y explórala para encontrar rivales.</p>
+      <aside className={styles.mundoLista} data-abierta={lista || undefined}>
+        <button type="button" className={styles.mundoListaBtn} aria-expanded={lista} onClick={() => setLista((v) => !v)}>
+          Clanes en el mapa{rivales.length ? ` (${rivales.length})` : ""}
+        </button>
+        {lista && (
+          <div className={styles.mundoListaCuerpo}>
+            {!propio && <button type="button" className={styles.btnGold} onClick={onFundar}>Fundar mi clan · 250 PeakCoins</button>}
+            {rivales.length ? (
+              <ul>
+                {rivales.map((f) => (
+                  <li key={f.id}>
+                    <button type="button" onClick={() => { irA(f); setLista(false); }}>
+                      <span className={styles.mundoNivel} style={{ background: f.color }}>{f.nivel}</span>
+                      <span><b>{f.nombre}</b><small>{ETAPAS[f.etapa - 1]} · {f.honor_total} honor</small></span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p>Aún no conoces otros clanes. Toca una región con nubes y explórala para encontrar rivales.</p>
+            )}
+          </div>
         )}
+        {!propio && !lista && <button type="button" className={styles.btnGold} onClick={onFundar}>Fundar mi clan · 250 PeakCoins</button>}
       </aside>
     </section>
   );

@@ -230,6 +230,71 @@ test("el generador de terreno usa el espaciado de ciudad en todas las coordenada
   }
 });
 
+test("la ciudad es una sola masa terrestre y tiene un lago central", () => {
+  const center = clanContinentCenterForChunk(0, 0);
+  const width = 620;
+  const height = 440;
+  const land = new Uint8Array(width * height);
+  const water = new Uint8Array(width * height);
+  const originX = Math.floor(center.tileX) - Math.floor(width / 2);
+  const originY = Math.floor(center.tileY) - Math.floor(height / 2);
+  const isLand = (t) => t !== T.WATER && t !== T.DEEP;
+
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      const terrain = clanTerrainAtGlobalTile(originX + x, originY + y);
+      land[y * width + x] = isLand(terrain) ? 1 : 0;
+      water[y * width + x] = terrain === T.WATER || terrain === T.DEEP ? 1 : 0;
+    }
+  }
+
+  // Flood fill de 4 vecinos: todo el suelo urbano debe pertenecer a una sola ciudad.
+  const start = land.findIndex((value) => value === 1);
+  assert.ok(start >= 0, "la ciudad debe tener terreno");
+  const seen = new Uint8Array(land.length);
+  const queue = new Int32Array(land.length);
+  let head = 0;
+  let tail = 0;
+  queue[tail++] = start;
+  seen[start] = 1;
+  while (head < tail) {
+    const index = queue[head++];
+    const x = index % width;
+    const y = Math.floor(index / width);
+    const neighbors = [
+      x > 0 ? index - 1 : -1,
+      x + 1 < width ? index + 1 : -1,
+      y > 0 ? index - width : -1,
+      y + 1 < height ? index + width : -1,
+    ];
+    for (const next of neighbors) {
+      if (next >= 0 && land[next] === 1 && seen[next] === 0) {
+        seen[next] = 1;
+        queue[tail++] = next;
+      }
+    }
+  }
+  assert.equal(tail, land.reduce((sum, value) => sum + value, 0), "no puede haber islas desconectadas dentro de la ciudad");
+
+  // El océano debe rodear el perímetro y el lago debe estar dentro de tierra.
+  const edgeWater = [];
+  for (let x = 0; x < width; x++) {
+    edgeWater.push(water[x], water[(height - 1) * width + x]);
+  }
+  for (let y = 0; y < height; y++) {
+    edgeWater.push(water[y * width], water[y * width + width - 1]);
+  }
+  assert.ok(edgeWater.every((value) => value === 1), "el área de prueba debe estar rodeada de océano");
+
+  const lakeCenterX = Math.floor(center.tileX - 18 - originX);
+  const lakeCenterY = Math.floor(center.tileY - 26 - originY);
+  const lakeTerrain = clanTerrainAtGlobalTile(originX + lakeCenterX, originY + lakeCenterY);
+  assert.equal(lakeTerrain, T.WATER, "debe existir el lago en el centro de la ciudad");
+
+  const inlandLand = clanTerrainAtGlobalTile(originX + Math.floor(width / 2) + 100, originY + Math.floor(height / 2) + 80);
+  assert.ok(isLand(inlandLand), "debe existir tierra urbana más allá del lago");
+});
+
 test("cada continente tiene escala de ciudad metropolitana y no de continente gigante", () => {
   const widthInChunks = (CLAN_CONTINENT_RADIUS_X * 2) / MAP_W;
   const heightInChunks = (CLAN_CONTINENT_RADIUS_Y * 2) / MAP_H;

@@ -11,10 +11,12 @@ export const CLAN_WORLD_SEED = 20261222;
 // unas 3.1 × 2.8 celdas de mapa, con un anillo de océano entre ciudades.
 export const CLAN_CONTINENT_RADIUS_X = 210;
 export const CLAN_CONTINENT_RADIUS_Y = 145;
-export const CLAN_CITY_SPACING_X = 560;
-export const CLAN_CITY_SPACING_Y = 400;
-const CONTINENT_ORIGIN_X = 24;
-const CONTINENT_ORIGIN_Y = -6;
+// Existe una sola ciudad en todo el mundo de clanes. Fuera de esta masa,
+// el generador devuelve océano: no se repiten islas al desplazarse.
+export const CLAN_CITY_CENTER_X = 24;
+export const CLAN_CITY_CENTER_Y = -6;
+const CONTINENT_ORIGIN_X = CLAN_CITY_CENTER_X;
+const CONTINENT_ORIGIN_Y = CLAN_CITY_CENTER_Y;
 export const CLAN_CITY_PRELOAD_MARGIN = 1.12;
 const SETTLEMENT_RADIUS = Math.min(MAP_W, MAP_H) * TILE * 0.095;
 const CHUNK_CACHE_LIMIT = 32;
@@ -29,27 +31,15 @@ export const CLAN_REGION_NAMES: Record<string, string> = {
 
 type ContinentCenter = { tileX: number; tileY: number };
 
-function continentCenterForIndices(indexX: number, indexY: number): ContinentCenter {
-  const jitterX = indexX === 0 && indexY === 0
-    ? 0
-    : (noise2(indexX + 17, indexY + 29, CLAN_WORLD_SEED + 31) - 0.5) * 60;
-  const jitterY = indexX === 0 && indexY === 0
-    ? 0
-    : (noise2(indexX + 43, indexY - 13, CLAN_WORLD_SEED + 32) - 0.5) * 36;
-
-  return {
-    tileX: CONTINENT_ORIGIN_X + indexX * CLAN_CITY_SPACING_X + jitterX,
-    tileY: CONTINENT_ORIGIN_Y + indexY * CLAN_CITY_SPACING_Y + jitterY,
-  };
+function cityCenter(): ContinentCenter {
+  return { tileX: CONTINENT_ORIGIN_X, tileY: CONTINENT_ORIGIN_Y };
 }
 
-/** Centro del continente al que pertenece un chunk; sirve para encuadrar el atlas. */
+/** Devuelve siempre el único centro urbano, independientemente del chunk. */
 export function clanContinentCenterForChunk(chunkX: number, chunkY: number): ContinentCenter {
-  const sampleX = Math.trunc(chunkX) * MAP_W + MAP_W / 2 - 44;
-  const sampleY = Math.trunc(chunkY) * MAP_H + MAP_H / 2 - 58;
-  const indexX = Math.round((sampleX - CONTINENT_ORIGIN_X) / CLAN_CITY_SPACING_X);
-  const indexY = Math.round((sampleY - CONTINENT_ORIGIN_Y) / CLAN_CITY_SPACING_Y);
-  return continentCenterForIndices(indexX, indexY);
+  void chunkX;
+  void chunkY;
+  return cityCenter();
 }
 
 /**
@@ -93,13 +83,11 @@ function terrainRegion(terrain: number): { id: string; nombre: string } | null {
 }
 
 /**
- * Campo de terreno continuo entre chunks. Los centros de continente están
- * separados por océanos; cada masa terrestre mide aproximadamente 12 × 8 chunks.
+ * Campo de terreno continuo entre chunks. Una única ciudad ocupa el centro del mundo; el resto de coordenadas es océano.
  */
 export function clanTerrainAtGlobalTile(globalX: number, globalY: number): number {
-  const indexX = Math.round((globalX - CONTINENT_ORIGIN_X) / CLAN_CITY_SPACING_X);
-  const indexY = Math.round((globalY - CONTINENT_ORIGIN_Y) / CLAN_CITY_SPACING_Y);
-  const center = continentCenterForIndices(indexX, indexY);
+  // Nunca calcula centros vecinos: el mundo tiene una sola ciudad y un océano.
+  const center = cityCenter();
 
   // 1) Una sola masa urbana: una elipse redondeada con irregularidad de costa
   // muy pequeña. El ruido nunca puede cortar la ciudad en varias islas.

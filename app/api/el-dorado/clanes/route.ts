@@ -91,7 +91,8 @@ export async function POST(request: Request) {
       const chunkX = parsed?.chunkX ?? 0;
       const chunkY = parsed?.chunkY ?? 0;
       const region = parsed?.region ?? requested;
-      if (!region || !worldRegions(chunkX, chunkY).has(region)) return fail("Región no válida.", 400);
+      const validRegions = parsed ? worldRegions(chunkX, chunkY) : worldRegions();
+      if (!region || !validRegions.has(region)) return fail("Región no válida.", 400);
       const key = parsed ? worldRegionKey(chunkX, chunkY, region) : region;
       const r = await call("el_explorar", { p_user: user, p_region: key });
       return r.ok ? ok(r.data) : r.response;

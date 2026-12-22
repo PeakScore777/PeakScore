@@ -234,18 +234,23 @@ export default function MundoClanes({ fortalezas, propio, regiones, exploradas, 
         }
       }
 
-      setLoadProgress(46);
-      setLoadStage("Precargando todo el territorio visible");
+      offsets.sort((a, b) =>
+        Math.hypot(a.col - viewCenterCol, a.row - viewCenterRow) -
+        Math.hypot(b.col - viewCenterCol, b.row - viewCenterRow),
+      );
+      setLoadProgress(47);
+      setLoadStage("Precargando el terreno visible");
       for (let i = 0; i < offsets.length; i++) {
         if (!alive) return;
         const { col, row } = offsets[i];
         const key = chunkKey(col, row);
+        setLoadProgress(47 + Math.round(((i + 1) / offsets.length) * 45));
+        setLoadStage("Generando sector " + (i + 1) + " de " + offsets.length);
+        // Ceder antes de cada sector permite que el navegador pinte el progreso
+        // y evita que una tanda grande bloquee la pantalla en 46%.
+        await new Promise<void>((resolve) => window.setTimeout(resolve, 0));
+        if (!alive) return;
         if (!next.chunks.has(key)) next.chunks.set(key, makeChunk(next, col, row));
-
-        setLoadProgress((current) => Math.max(current, 46 + Math.round(((i + 1) / offsets.length) * 46)));
-        if (i % 4 === 3) {
-          await new Promise<void>((resolve) => window.setTimeout(resolve, 0));
-        }
       }
       if (!alive) return;
       setLoadStage("Verificando costas, regiones y fortalezas");
@@ -443,7 +448,10 @@ export default function MundoClanes({ fortalezas, propio, regiones, exploradas, 
       // La lista visible se construye y pinta en este mismo frame.
       // No esperamos que las insignias ni chunks fuera de pantalla desbloqueen el atlas.
       const initialTerrainReady = visible.length > 0 &&
-        visible.every((chunk) => chunk.mini.width === chunk.map.w && chunk.mini.height === chunk.map.h);
+        visible.every((chunk) =>
+          chunk.mini.width === Math.ceil(chunk.map.w / 2) &&
+          chunk.mini.height === Math.ceil(chunk.map.h / 2),
+        );
       if (!mapReady && initialTerrainReady) {
         setLoadProgress(100);
         setLoadStage("Atlas listo");

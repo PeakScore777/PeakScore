@@ -250,14 +250,16 @@ export default function MundoClanes({ fortalezas, propio, regiones, exploradas, 
         setLoadStage("Cartografiando sector " + (i + 1) + " de " + offsets.length);
         await new Promise<void>((resolve) => window.setTimeout(resolve, 0));
         if (!alive) return;
-        if (!next.chunks.has(key)) next.chunks.set(key, makeChunk(next, col, row));
+        if (!next.chunks.has(key)) next.chunks.set(key, buildClanChunk(col, row));
       }
       if (!alive) return;
       setLoadStage("Verificando costas, regiones y fortalezas");
       setWorld(next);
-    })().catch(() => {
+    })().catch((error: unknown) => {
+      console.error("[Clanes] No se pudo preparar el atlas:", error);
       if (alive) {
-        setLoadStage("No se pudo preparar el atlas");
+        const reason = error instanceof Error ? error.message : String(error);
+        setLoadStage("Error al preparar el atlas: " + reason.slice(0, 84));
         setWorld(null);
       }
     });
@@ -367,7 +369,7 @@ export default function MundoClanes({ fortalezas, propio, regiones, exploradas, 
         const key = chunkKey(col, row);
         let chunk = world.chunks.get(key);
         if (!chunk) {
-          chunk = makeChunk(world, col, row);
+          chunk = buildClanChunk(col, row);
           world.chunks.set(key, chunk);
         }
         if (chunk) visible.push(chunk);
@@ -534,7 +536,7 @@ export default function MundoClanes({ fortalezas, propio, regiones, exploradas, 
       const localX = w.x - chunkX * world.chunkW;
       const localY = w.y - chunkY * world.chunkH;
       const chunkId = chunkKey(chunkX, chunkY);
-      const chunk = world.chunks.get(chunkId) ?? makeChunk(world, chunkX, chunkY);
+      const chunk = world.chunks.get(chunkId) ?? buildClanChunk(chunkX, chunkY);
       world.chunks.set(chunkId, chunk);
 
       const hit = [...fortalezas].reverse().find((f) =>

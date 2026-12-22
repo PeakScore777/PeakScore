@@ -22,6 +22,7 @@ const {
 
 const {
   buildClanWorldChunk,
+  buildClanAtlasChunk,
   clanContinentCenterForChunk,
   CLAN_CONTINENT_RADIUS_X,
   CLAN_CONTINENT_RADIUS_Y,
@@ -151,6 +152,26 @@ test("los cuatro desembarcos de un chunk oceánico son transitables y el chunk q
   assert.equal(buildWorldChunk(6, -6), map, "el mismo chunk debe reutilizar la caché");
 });
 
+test("el atlas de clanes usa terreno de baja resolución sin crear colisiones ni vegetación", () => {
+  const atlas = buildClanAtlasChunk(0, 0);
+  const full = buildClanWorldChunk(0, 0);
+  assert.equal(atlas.w, full.w);
+  assert.equal(atlas.h, full.h);
+  assert.equal(atlas.ground.length, full.ground.length);
+  assert.equal(atlas.zones.length, 1);
+  assert.deepEqual(atlas.zones.map((z) => z.id), full.zones.map((z) => z.id));
+  // Cada muestra del atlas ocupa un bloque 2×2, por lo que el render usa 1/4
+  // de los cálculos de terreno del mapa completo.
+  for (let y = 0; y < atlas.h; y += 2) {
+    for (let x = 0; x < atlas.w; x += 2) {
+      const i = y * atlas.w + x;
+      assert.equal(atlas.ground[i], atlas.ground[i + 1]);
+      assert.equal(atlas.ground[i], atlas.ground[i + atlas.w]);
+      assert.equal(atlas.ground[i], atlas.ground[i + atlas.w + 1]);
+    }
+  }
+});
+
 test("el continente inicial de clanes coloca la fundación en tierra firme", () => {
   const home = buildClanWorldChunk(0, 0);
   assert.equal(home.zones.length, 1);
@@ -198,7 +219,11 @@ test("el atlas de clanes comparte un generador continental y deja etiquetas regi
   assert.match(source, /REGION_LABEL_STRIDE = 5/);
   assert.match(source, /Una etiqueta por macroregión/);
   assert.match(source, /clanContinentCenterForChunk/);
-  assert.match(source, /Precargando todo el territorio visible/);
+  assert.match(source, /Precargando el terreno visible/);
+  assert.match(source, /Generando sector/);
+  assert.match(source, /Math\.hypot\(a\.col - viewCenterCol/);
+  assert.match(source, /buildClanAtlasChunk/);
+  assert.match(source, /pixelScale = 2/);
   assert.match(source, /const initialTerrainReady = visible\.length > 0/);
   assert.match(source, /visible\.every\(\(chunk\) => chunk\.mini\.width === chunk\.map\.w/);
   assert.doesNotMatch(source, /fortalezaAssetsReady/);

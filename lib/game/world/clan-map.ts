@@ -143,9 +143,14 @@ type ClanAtlasMap = Pick<WorldMap, "w" | "h" | "ground" | "zones">;
 const atlasChunkCache = new Map<string, ClanAtlasMap>();
 
 /**
- * Versión ligera exclusiva del atlas: muestrea un píxel por cada bloque 2×2.
- * No calcula colisiones, vegetación ni objetos de campaña; el mapa completo
- * se sigue generando para validar fundaciones en el servidor.
+ * Escala de cartografía estratégica. Un valor de 8 significa una muestra
+ * por cada bloque 8×8 de tiles; el zoom del atlas no necesita resolución de combate.
+ */
+export const CLAN_ATLAS_SAMPLE_STEP = 8;
+
+/**
+ * Versión ligera exclusiva del atlas: no calcula colisiones, vegetación ni
+ * objetos de campaña. El mapa completo se conserva para validar fundaciones.
  */
 export function buildClanAtlasChunk(chunkX: number, chunkY: number): ClanAtlasMap {
   const col = Math.trunc(chunkX);
@@ -164,12 +169,13 @@ export function buildClanAtlasChunk(chunkX: number, chunkY: number): ClanAtlasMa
   const originY = row * h - 58;
   const ground = new Uint8Array(w * h);
 
-  // Se evalúa cada segundo tile y se propaga el resultado al bloque 2×2.
-  for (let y = 0; y < h; y += 2) {
-    for (let x = 0; x < w; x += 2) {
+  // Se evalúa una muestra por bloque 8×8 y se propaga a sus tiles.
+  const step = CLAN_ATLAS_SAMPLE_STEP;
+  for (let y = 0; y < h; y += step) {
+    for (let x = 0; x < w; x += step) {
       const terrain = clanTerrainAtGlobalTile(originX + x, originY + y);
-      const right = Math.min(w, x + 2);
-      const bottom = Math.min(h, y + 2);
+      const right = Math.min(w, x + step);
+      const bottom = Math.min(h, y + step);
       for (let yy = y; yy < bottom; yy++) {
         ground.fill(terrain, yy * w + x, yy * w + right);
       }

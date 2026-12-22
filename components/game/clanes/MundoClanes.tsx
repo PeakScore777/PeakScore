@@ -174,11 +174,9 @@ export default function MundoClanes({ fortalezas, propio, regiones, exploradas, 
   const canvas = useRef<HTMLCanvasElement>(null);
   const [world, setWorld] = useState<RenderWorld | null>(null);
   const [thumbs, setThumbs] = useState<Map<string, HTMLCanvasElement>>(new Map());
-  const [fortalezaAssetsReady, setFortalezaAssetsReady] = useState(false);
   const [loadProgress, setLoadProgress] = useState(0);
   const [loadStage, setLoadStage] = useState("Inicializando el atlas");
   const [mapReady, setMapReady] = useState(false);
-  const initialChunks = useRef<string[]>([]);
   const [sel, setSel] = useState<Selection | null>(null);
   const [busy, setBusy] = useState(false);
   const [showList, setShowList] = useState(false);
@@ -188,7 +186,6 @@ export default function MundoClanes({ fortalezas, propio, regiones, exploradas, 
 
   useEffect(() => {
     let alive = true;
-    initialChunks.current = [];
     setMapReady(false);
     setLoadProgress(4);
     setLoadStage("Generando el continente y sus costas");
@@ -237,12 +234,10 @@ export default function MundoClanes({ fortalezas, propio, regiones, exploradas, 
 
       setLoadProgress(46);
       setLoadStage("Precargando todo el territorio visible");
-      const required: string[] = [];
       for (let i = 0; i < offsets.length; i++) {
         if (!alive) return;
         const { col, row } = offsets[i];
         const key = chunkKey(col, row);
-        required.push(key);
         if (!next.chunks.has(key)) next.chunks.set(key, makeChunk(next, col, row));
 
         setLoadProgress((current) => Math.max(current, 46 + Math.round(((i + 1) / offsets.length) * 46)));
@@ -251,7 +246,6 @@ export default function MundoClanes({ fortalezas, propio, regiones, exploradas, 
         }
       }
       if (!alive) return;
-      initialChunks.current = required;
       setLoadStage("Verificando costas, regiones y fortalezas");
       setWorld(next);
     })().catch(() => {
@@ -268,7 +262,6 @@ export default function MundoClanes({ fortalezas, propio, regiones, exploradas, 
 
   useEffect(() => {
     let alive = true;
-    setFortalezaAssetsReady(false);
     void loadFortalezaAssets().then((a) => {
       const out = new Map<string, HTMLCanvasElement>();
       for (const f of fortalezas) {
@@ -286,16 +279,10 @@ export default function MundoClanes({ fortalezas, propio, regiones, exploradas, 
       }
       if (alive) {
         setThumbs(out);
-        setFortalezaAssetsReady(true);
-        setLoadProgress(94);
-        setLoadStage("Verificando fortalezas y emblemas");
       }
     }).catch(() => {
       if (alive) {
         setThumbs(new Map());
-        setFortalezaAssetsReady(true);
-        setLoadProgress(94);
-        setLoadStage("Mapa listo; algunas insignias se cargarán al acercarte");
       }
     });
     return () => { alive = false; };
@@ -451,12 +438,11 @@ export default function MundoClanes({ fortalezas, propio, regiones, exploradas, 
         }
       }
 
-      const anchorX = mine ? chunkCoordinate(mine, "x") : 0;
-      const anchorY = mine ? chunkCoordinate(mine, "y") : 0;
-      const initialTerrainReady = initialChunks.current.length > 0 &&
-        initialChunks.current.every((key) => world.chunks.has(key));
-      const allFortressThumbnailsReady = fortalezaAssetsReady;
-      if (!mapReady && initialTerrainReady && allFortressThumbnailsReady) {
+      // La lista visible se construye y pinta en este mismo frame.
+      // No esperamos que las insignias ni chunks fuera de pantalla desbloqueen el atlas.
+      const initialTerrainReady = visible.length > 0 &&
+        visible.every((chunk) => chunk.mini.width === chunk.map.w && chunk.mini.height === chunk.map.h);
+      if (!mapReady && initialTerrainReady) {
         setLoadProgress(100);
         setLoadStage("Atlas listo");
         setMapReady(true);
@@ -478,7 +464,7 @@ export default function MundoClanes({ fortalezas, propio, regiones, exploradas, 
     };
     raf = requestAnimationFrame(draw);
     return () => cancelAnimationFrame(raf);
-  }, [world, thumbs, fortalezas, propio, mapReady, fortalezaAssetsReady, mapReady ? "ready" : "loading"]);
+  }, [world, thumbs, fortalezas, propio, mapReady, mapReady ? "ready" : "loading"]);
 
   useEffect(() => {
     const el = wrap.current;

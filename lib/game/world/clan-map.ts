@@ -106,14 +106,19 @@ export function clanTerrainAtGlobalTile(globalX: number, globalY: number): numbe
 
   // 2) Un solo lago interior, desplazado un poco al norte del centro urbano.
   // Tiene una orilla de arena continua y no se generan lagunas aleatorias adicionales.
-  const lakeX = (globalX - (center.tileX - 18)) / 52;
-  const lakeY = (globalY - (center.tileY - 26)) / 34;
+  // Lago único, cerca del centro urbano pero fuera del núcleo de fundación.
+  const lakeX = (globalX - (center.tileX - 65)) / 38;
+  const lakeY = (globalY - (center.tileY - 16)) / 25;
   const lakeRadius = Math.sqrt(lakeX * lakeX + lakeY * lakeY);
   const lakeCoast =
     lakeRadius +
     (noise2((globalX + 77) / 24, (globalY - 19) / 22, CLAN_WORLD_SEED + 48) - 0.5) * 0.045;
   if (lakeCoast < 1.04) return T.WATER;
   if (lakeCoast < 1.13) return T.SAND;
+
+  // Plaza central de la ciudad: el punto de fundación y su anillo de seguridad
+  // siempre son pradera transitable, nunca lago, playa, camino ni costa.
+  if (radialDistance < 0.24) return T.GRASS;
 
   // 3) Biomas en manchas amplias que se apoyan sobre la misma masa continental.
   // No afectan la conectividad ni crean huecos hacia el océano.

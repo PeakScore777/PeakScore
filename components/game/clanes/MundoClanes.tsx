@@ -76,12 +76,12 @@ const ATLAS_PALETTE: Record<number, [number, number, number]> = {
   [T.SAND]: [218, 196, 151],
   [T.WATER]: [61, 125, 151],
   [T.DEEP]: [30, 73, 101],
-  [T.STONE]: [145, 145, 133],
+  [T.STONE]: [196, 208, 218],
   [T.SWAMP]: [79, 111, 100],
   [T.FIELD]: [155, 119, 76],
   [T.BRIDGE_H]: [125, 96, 68],
   [T.BRIDGE_V]: [125, 96, 68],
-  [T.PARAMO]: [163, 164, 119],
+  [T.PARAMO]: [155, 174, 165],
   [T.DESERT]: [193, 143, 94],
 };
 

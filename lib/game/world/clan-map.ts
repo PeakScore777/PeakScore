@@ -183,8 +183,8 @@ export function buildClanAtlasChunk(chunkX: number, chunkY: number): ClanAtlasMa
   const safeRadius = Math.ceil((SETTLEMENT_RADIUS * 0.65) / TILE) + 1;
   let safe = isLand(centerTerrain);
 
-  for (let i = 0; safe && i < 16; i++) {
-    const angle = (i / 16) * Math.PI * 2;
+  for (let i = 0; safe && i < 24; i++) {
+    const angle = (i / 24) * Math.PI * 2;
     const x = Math.round(centerX + Math.cos(angle) * safeRadius);
     const y = Math.round(centerY + Math.sin(angle) * safeRadius);
     if (x < 0 || y < 0 || x >= w || y >= h) {
@@ -196,7 +196,15 @@ export function buildClanAtlasChunk(chunkX: number, chunkY: number): ClanAtlasMa
   }
 
   if (safe) {
-    const region = terrainRegion(centerTerrain);
+    const regionCounts = new Map<number, number>();
+    for (let y = Math.max(0, centerY - 5); y <= Math.min(h - 1, centerY + 5); y++) {
+      for (let x = Math.max(0, centerX - 5); x <= Math.min(w - 1, centerX + 5); x++) {
+        const terrain = clanTerrainAtGlobalTile(originX + x, originY + y);
+        if (isLand(terrain)) regionCounts.set(terrain, (regionCounts.get(terrain) ?? 0) + 1);
+      }
+    }
+    const dominantTerrain = [...regionCounts.entries()].sort((a, b) => b[1] - a[1])[0]?.[0];
+    const region = dominantTerrain === undefined ? null : terrainRegion(dominantTerrain);
     if (region) {
       zones.push({
         id: region.id,

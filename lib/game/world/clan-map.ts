@@ -207,8 +207,8 @@ export function clanTerrainAtGlobalTile(globalX: number, globalY: number): numbe
   }
 
   // Carreteras y senderos que conectan los POI sin convertir toda la isla en ciudad.
-  const westEastRoadY = 22 + Math.sin((localX + 115) / 74) * 24 + Math.sin(localX / 31) * 4;
-  const northSouthRoadX = -148 + localY * 0.46 + Math.sin(localY / 67) * 18;
+  const westEastRoadY = 4 + Math.sin((localX + 115) / 74) * 22 + Math.sin(localX / 31) * 4;
+  const northSouthRoadX = 32 + localY * 0.38 + Math.sin(localY / 67) * 18;
   const road =
     Math.abs(localY - westEastRoadY) < 1.7 ||
     (Math.abs(localY) < 340 && Math.abs(localX - northSouthRoadX) < 1.8);

@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { worldRegionKey, T, TILE, MAP_W, MAP_H, type WorldMap, type WorldChunkPosition } from "@/lib/game/world/map";
+import { worldRegionKey, T, TILE, type WorldMap, type WorldChunkPosition } from "@/lib/game/world/map";
 import { hash2 } from "@/lib/game/world/pixel";
 import {
   buildClanWorldChunk,

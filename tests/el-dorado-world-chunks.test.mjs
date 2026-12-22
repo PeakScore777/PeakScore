@@ -315,11 +315,11 @@ test("la precarga metropolitana incluye la costa y evita generar océanos lejano
 
 test("el atlas no llama a makeChunk inexistente y usa buildClanChunk en todos los caminos", () => {
   const source = readFileSync(new URL("../components/game/clanes/MundoClanes.tsx", import.meta.url), "utf8");
-  assert.doesNotMatch(source, /\\bmakeChunk\\s*\\(/);
-  assert.match(source, /buildClanChunk\\(col, row\\)/);
-  assert.match(source, /buildClanChunk\\(chunkX, chunkY\\)/);
+  assert.doesNotMatch(source, /\bmakeChunk\s*\(/);
+  assert.match(source, /buildClanChunk\(col, row\)/);
+  assert.match(source, /buildClanChunk\(chunkX, chunkY\)/);
   assert.match(source, /No se pudo preparar el atlas:/);
-  assert.match(source, /console\\.error\\("\\[Clanes\\] No se pudo preparar el atlas:/);
+  assert.match(source, /console\.error\("\[Clanes\] No se pudo preparar el atlas:/);
 });
 
 test("el atlas de clanes comparte un generador continental y deja etiquetas regionales espaciadas", () => {

@@ -568,7 +568,9 @@ export class World {
 
   /** Habitantes de la aldea, el caserío, el puerto y la laguna (una sola vez; no en el Inframundo). */
   setVecinos(manifest: VecinosManifest & { niebla?: Record<string, string> }) {
-    if (this.vecinos || this.infernal) return;
+    // Los habitantes de la aldea inicial no se copian en chunks remotos vacíos.
+    // Una futura civilización los activará al declarar población en map.npcs.
+    if (this.vecinos || this.infernal || this.map.npcs.length === 0) return;
     this.vecinos = new Vecinos(manifest, {
       blocked: (x, y) => this.blockedAt(x, y),
       hour: () => this.clock / 60,

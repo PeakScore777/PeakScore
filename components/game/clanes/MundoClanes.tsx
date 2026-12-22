@@ -192,6 +192,8 @@ export default function MundoClanes({ fortalezas, propio, regiones, exploradas, 
   const cam = useRef({ x: 0, y: 0, z: 0.7, fitted: false });
   const detailArt = useRef<WorldArtModule | null>(null);
   const detailPending = useRef(new Set<string>());
+  const detailQueue = useRef(new Map<string, RenderChunk>());
+  const detailPump = useRef(false);
   const detailLru = useRef(new Map<string, RenderChunk>());
   const explored = useMemo(() => new Set(exploradas), [exploradas]);
   const mine = fortalezas.find((f) => f.id === propio);
@@ -339,6 +341,47 @@ export default function MundoClanes({ fortalezas, propio, regiones, exploradas, 
     const el = wrap.current;
     if (!c || !el || !world) return;
     let raf = 0;
+    const pumpDetailedChunks = () => {
+      if (detailPump.current || detailQueue.current.size === 0) return;
+      detailPump.current = true;
+      window.setTimeout(() => {
+        void (async () => {
+          while (detailQueue.current.size > 0) {
+            const entry = detailQueue.current.entries().next().value as [string, RenderChunk] | undefined;
+            if (!entry) break;
+            const [key, chunk] = entry;
+            detailQueue.current.delete(key);
+            try {
+              const art = detailArt.current ?? await import("@/lib/game/world/art");
+              detailArt.current = art;
+              const map = buildClanWorldChunk(chunk.col, chunk.row);
+              const baked = art.bakeGround(map);
+              chunk.detail = { map, ground: baked.canvas };
+              detailLru.current.delete(key);
+              detailLru.current.set(key, chunk);
+              while (detailLru.current.size > DETAIL_CACHE_LIMIT) {
+                const oldestKey = detailLru.current.keys().next().value;
+                if (oldestKey === undefined) break;
+                const oldest = detailLru.current.get(oldestKey);
+                if (oldest) oldest.detail = undefined;
+                detailLru.current.delete(oldestKey);
+              }
+            } catch (error) {
+              console.error("[Clanes] No se pudo cargar el detalle del sector:", chunk.col, chunk.row, error);
+            } finally {
+              detailPending.current.delete(key);
+            }
+            // Solo se hornea un sector por tarea; el navegador puede pintar
+            // la cámara y responder al zoom antes de preparar el siguiente.
+            await new Promise<void>((resolve) => window.setTimeout(resolve, 0));
+          }
+        })().finally(() => {
+          detailPump.current = false;
+          if (detailQueue.current.size > 0) pumpDetailedChunks();
+        });
+      }, 0);
+    };
+
     const requestDetailedChunk = (chunk: RenderChunk) => {
       const key = chunkKey(chunk.col, chunk.row);
       if (chunk.detail) {
@@ -348,30 +391,8 @@ export default function MundoClanes({ fortalezas, propio, regiones, exploradas, 
       }
       if (detailPending.current.has(key)) return;
       detailPending.current.add(key);
-      window.setTimeout(() => {
-        void (async () => {
-          try {
-            const art = detailArt.current ?? await import("@/lib/game/world/art");
-            detailArt.current = art;
-            const map = buildClanWorldChunk(chunk.col, chunk.row);
-            const baked = art.bakeGround(map);
-            chunk.detail = { map, ground: baked.canvas };
-            detailLru.current.delete(key);
-            detailLru.current.set(key, chunk);
-            while (detailLru.current.size > DETAIL_CACHE_LIMIT) {
-              const oldestKey = detailLru.current.keys().next().value;
-              if (oldestKey === undefined) break;
-              const oldest = detailLru.current.get(oldestKey);
-              if (oldest) oldest.detail = undefined;
-              detailLru.current.delete(oldestKey);
-            }
-          } catch (error) {
-            console.error("[Clanes] No se pudo cargar el detalle del sector:", chunk.col, chunk.row, error);
-          } finally {
-            detailPending.current.delete(key);
-          }
-        })();
-      }, 0);
+      detailQueue.current.set(key, chunk);
+      pumpDetailedChunks();
     };
 
     const draw = () => {

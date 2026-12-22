@@ -236,8 +236,8 @@ test("no se generan islas adicionales fuera del cuadrado de 5 km", () => {
 
 test("la isla es una sola masa terrestre con lagos interiores y océano exterior", () => {
   const center = clanContinentCenterForChunk(0, 0);
-  const width = 1_020;
-  const height = 1_020;
+  const width = CLAN_WORLD_SIZE_TILES;
+  const height = CLAN_WORLD_SIZE_TILES;
   const land = new Uint8Array(width * height);
   const water = new Uint8Array(width * height);
   const originX = Math.floor(center.tileX) - Math.floor(width / 2);
@@ -252,9 +252,9 @@ test("la isla es una sola masa terrestre con lagos interiores y océano exterior
     }
   }
 
-  // Flood fill de 4 vecinos: todo el suelo urbano debe pertenecer a una sola ciudad.
+  // Flood fill de 4 vecinos: todo el suelo de la isla debe pertenecer a una sola masa terrestre.
   const start = land.findIndex((value) => value === 1);
-  assert.ok(start >= 0, "la ciudad debe tener terreno");
+  assert.ok(start >= 0, "la isla debe tener terreno");
   const seen = new Uint8Array(land.length);
   const queue = new Int32Array(land.length);
   let head = 0;
@@ -278,7 +278,7 @@ test("la isla es una sola masa terrestre con lagos interiores y océano exterior
       }
     }
   }
-  assert.equal(tail, land.reduce((sum, value) => sum + value, 0), "no puede haber islas desconectadas dentro de la ciudad");
+  assert.equal(tail, land.reduce((sum, value) => sum + value, 0), "no puede haber islas desconectadas dentro de la isla principal");
 
   // El océano debe rodear el perímetro y el lago debe estar dentro de tierra.
   const edgeWater = [];
@@ -288,15 +288,29 @@ test("la isla es una sola masa terrestre con lagos interiores y océano exterior
   for (let y = 0; y < height; y++) {
     edgeWater.push(water[y * width], water[y * width + width - 1]);
   }
-  assert.ok(edgeWater.every((value) => value === 1), "el área de prueba debe estar rodeada de océano");
+  assert.ok(edgeWater.every((value) => value === 1), "el cuadrado de 5 km debe estar rodeado por océano");
 
   const lakeCenterX = Math.floor(center.tileX - 80 - originX);
   const lakeCenterY = Math.floor(center.tileY - 45 - originY);
   const lakeTerrain = clanTerrainAtGlobalTile(originX + lakeCenterX, originY + lakeCenterY);
-  assert.equal(lakeTerrain, T.WATER, "debe existir el lago en el centro de la ciudad");
+  assert.equal(lakeTerrain, T.WATER, "debe existir el lago principal cerca del centro de la isla");
 
   const inlandLand = clanTerrainAtGlobalTile(originX + Math.floor(width / 2) + 100, originY + Math.floor(height / 2) + 80);
-  assert.ok(isLand(inlandLand), "debe existir tierra urbana más allá del lago");
+  assert.ok(isLand(inlandLand), "debe existir tierra firme más allá del lago");
+});
+
+test("la isla distribuye selva, cordillera, desierto, humedales y ríos", () => {
+  const at = (dx, dy) => clanTerrainAtGlobalTile(
+    CLAN_CITY_CENTER_X + dx,
+    CLAN_CITY_CENTER_Y + dy,
+  );
+
+  assert.ok([T.FOREST, T.MEADOW].includes(at(-190, -155)), "el noroeste debe tener selva");
+  assert.ok([T.STONE, T.PARAMO].includes(at(190, -170)), "el noreste debe tener cordillera");
+  assert.ok([T.DESERT, T.STONE].includes(at(172, 184)), "el sureste debe tener desierto");
+  assert.ok([T.SWAMP, T.FOREST].includes(at(-190, 166)), "el suroeste debe tener humedales");
+  assert.equal(at(-80, -45), T.WATER, "el lago principal debe quedar dentro de la isla");
+  assert.equal(at(-92, -160), T.WATER, "un río de montaña debe llegar al lago");
 });
 
 test("el mapa estratégico mide exactamente 5 km × 5 km", () => {

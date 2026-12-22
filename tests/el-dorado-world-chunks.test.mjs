@@ -23,6 +23,7 @@ const {
 const {
   buildClanWorldChunk,
   buildClanAtlasChunk,
+  CLAN_ATLAS_SAMPLE_STEP,
   clanContinentCenterForChunk,
   CLAN_CONTINENT_RADIUS_X,
   CLAN_CONTINENT_RADIUS_Y,
@@ -160,14 +161,17 @@ test("el atlas de clanes usa terreno de baja resolución sin crear colisiones ni
   assert.equal(atlas.ground.length, full.ground.length);
   assert.equal(atlas.zones.length, 1);
   assert.deepEqual(atlas.zones.map((z) => z.id), full.zones.map((z) => z.id));
-  // Cada muestra del atlas ocupa un bloque 2×2, por lo que el render usa 1/4
-  // de los cálculos de terreno del mapa completo.
-  for (let y = 0; y < atlas.h; y += 2) {
-    for (let x = 0; x < atlas.w; x += 2) {
-      const i = y * atlas.w + x;
-      assert.equal(atlas.ground[i], atlas.ground[i + 1]);
-      assert.equal(atlas.ground[i], atlas.ground[i + atlas.w]);
-      assert.equal(atlas.ground[i], atlas.ground[i + atlas.w + 1]);
+  // Cada muestra cubre un bloque 8×8: el atlas evalúa 1/64 del terreno
+  // respecto de una rasterización completa y conserva la misma escala en los bordes.
+  assert.equal(CLAN_ATLAS_SAMPLE_STEP, 8);
+  for (let y = 0; y < atlas.h; y += CLAN_ATLAS_SAMPLE_STEP) {
+    for (let x = 0; x < atlas.w; x += CLAN_ATLAS_SAMPLE_STEP) {
+      const value = atlas.ground[y * atlas.w + x];
+      for (let yy = y; yy < Math.min(atlas.h, y + CLAN_ATLAS_SAMPLE_STEP); yy++) {
+        for (let xx = x; xx < Math.min(atlas.w, x + CLAN_ATLAS_SAMPLE_STEP); xx++) {
+          assert.equal(atlas.ground[yy * atlas.w + xx], value);
+        }
+      }
     }
   }
 });
@@ -220,13 +224,13 @@ test("el atlas de clanes comparte un generador continental y deja etiquetas regi
   assert.match(source, /REGION_LABEL_STRIDE = 5/);
   assert.match(source, /Una etiqueta por macroregión/);
   assert.match(source, /clanContinentCenterForChunk/);
-  assert.match(source, /Precargando el terreno visible/);
-  assert.match(source, /Generando sector/);
+  assert.match(source, /Preparando la cuadrícula del continente/);
+  assert.match(source, /Cartografiando sector/);
   assert.match(source, /Math\.hypot\(a\.col - viewCenterCol/);
   assert.match(source, /buildClanAtlasChunk/);
-  assert.match(source, /pixelScale = 2/);
+  assert.match(source, /pixelScale = CLAN_ATLAS_SAMPLE_STEP/);
   assert.match(source, /const initialTerrainReady = visible\.length > 0/);
-  assert.match(source, /visible\.every\(\(chunk\) => chunk\.mini\.width === Math\.ceil\(chunk\.map\.w \/ 2\)/);
+  assert.match(source, /visible\.every\(\(chunk\) => chunk\.mini\.width === Math\.ceil\(chunk\.map\.w \/ CLAN_ATLAS_SAMPLE_STEP\)/);
   assert.doesNotMatch(source, /fortalezaAssetsReady/);
   assert.doesNotMatch(source, /setLoadProgress\(94\)/);
   assert.match(source, /setMapReady\(true\)/);

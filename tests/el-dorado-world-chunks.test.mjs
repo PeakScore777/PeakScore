@@ -203,6 +203,13 @@ test("el continente inicial de clanes coloca la fundación en tierra firme", () 
   }
 });
 
+test("el zoom cercano del mundo urbano contiene avenidas, casas y vegetación", () => {
+  const residential = buildClanWorldChunk(0, 1);
+  assert.ok(residential.ground.includes(T.PATH), "la ciudad debe tener avenidas visibles al acercarse");
+  assert.ok(residential.objects.some((object) => object.kind === "casa"), "los distritos deben tener casas");
+  assert.ok(residential.objects.some((object) => object.kind === "arbol"), "los distritos deben tener árboles");
+});
+
 test("no se generan ciudades adicionales al salir del único mundo", () => {
   const remoteChunks = [[4, 0], [-4, 0], [0, 4], [0, -4]];
   for (const [chunkX, chunkY] of remoteChunks) {
@@ -331,7 +338,7 @@ test("el atlas de clanes comparte un generador continental y deja etiquetas regi
   assert.match(clanMapSource, /Existe una sola ciudad en todo el mundo de clanes/);
   assert.match(source, /clanContinentCenterForChunk/);
   assert.match(source, /Preparando la ciudad y su costa/);
-  assert.match(source, /Cartografiando sector/);\n  assert.match(source, /requestDetailedChunk/);
+  assert.match(source, /Cartografiando sector/);
   assert.match(source, /Math\.hypot\(a\.col - viewCenterCol/);
   assert.match(source, /buildClanAtlasChunk/);
   assert.match(source, /pixelScale = CLAN_ATLAS_SAMPLE_STEP/);

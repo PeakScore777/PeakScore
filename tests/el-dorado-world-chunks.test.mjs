@@ -204,10 +204,19 @@ test("el continente inicial de clanes coloca la fundación en tierra firme", () 
 });
 
 test("el zoom cercano del mundo urbano contiene avenidas, casas y vegetación", () => {
+  const home = buildClanWorldChunk(0, 0);
   const residential = buildClanWorldChunk(0, 1);
   assert.ok(residential.ground.includes(T.PATH), "la ciudad debe tener avenidas visibles al acercarse");
+  assert.ok(home.objects.some((object) => object.kind === "casa"), "debe haber casas cerca de la fortaleza");
+  assert.ok(home.objects.some((object) => object.kind === "arbol"), "debe haber árboles cerca de la fortaleza");
   assert.ok(residential.objects.some((object) => object.kind === "casa"), "los distritos deben tener casas");
   assert.ok(residential.objects.some((object) => object.kind === "arbol"), "los distritos deben tener árboles");
+
+  // La plaza de fundación no puede recibir casas: el castillo conserva espacio libre.
+  const globalHome = home.objects
+    .filter((object) => object.kind === "casa")
+    .map((object) => ({ x: -44 + object.x / TILE, y: -58 + object.y / TILE }));
+  assert.ok(globalHome.every((object) => Math.hypot(object.x - CLAN_CITY_CENTER_X, object.y - CLAN_CITY_CENTER_Y) >= 28));
 });
 
 test("no se generan ciudades adicionales al salir del único mundo", () => {

@@ -822,6 +822,18 @@ export function buildWorld(seed = 7719): WorldMap {
       if (libreEn(x, y)) { n.x = x; n.y = y; break search; }
     }
   }
+  // Los tripulantes están de pie sobre la cubierta: su huella de colisión
+  // debe ser sólida para los demás, pero no puede tratarlos como si estuvieran
+  // hundidos en el agua. Se despejan solo las celdas bajo los pies del crew.
+  for (const n of boatCrew) {
+    const cx = Math.floor(n.x / CELL);
+    const cy = Math.floor(n.y / CELL);
+    for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+      const x = cx + dx;
+      const y = cy + dy;
+      if (x >= 0 && y >= 0 && x < cw && y < ch) solid[y * cw + x] = 0;
+    }
+  }
   return {
     w, h, ground, solid, cw, ch, objects, pois, spawns, npcs, zones: ZONES, seed,
     start: { x: t2p(VILLAGE.x), y: t2p(VILLAGE.y + 2.4) },

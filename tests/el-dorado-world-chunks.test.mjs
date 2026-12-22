@@ -29,8 +29,8 @@ const {
   clanTerrainAtGlobalTile,
   CLAN_CONTINENT_RADIUS_X,
   CLAN_CONTINENT_RADIUS_Y,
-  CLAN_CITY_SPACING_X,
-  CLAN_CITY_SPACING_Y,
+  CLAN_CITY_CENTER_X,
+  CLAN_CITY_CENTER_Y,
   CLAN_CITY_PRELOAD_MARGIN,
 } = await jiti.import("../lib/game/world/clan-map.ts");
 
@@ -203,31 +203,15 @@ test("el continente inicial de clanes coloca la fundación en tierra firme", () 
   }
 });
 
-test("el atlas genera océano entre continentes y una segunda masa terrestre", () => {
-  const ocean = buildClanWorldChunk(6, 0);
-  const nextContinent = buildClanWorldChunk(12, 0);
-  const oceanRatio = ocean.ground.filter((tile) => tile === T.WATER || tile === T.DEEP).length / ocean.ground.length;
-  const landRatio = nextContinent.ground.filter((tile) => tile !== T.WATER && tile !== T.DEEP).length / nextContinent.ground.length;
-  assert.ok(oceanRatio > 0.55, "debe existir un océano claro entre continentes");
-  assert.equal(ocean.zones.length, 0, "no se puede fundar una fortaleza en el mar");
-  assert.ok(landRatio > 0.75, "el siguiente continente debe tener una masa terrestre reconocible");
-  assert.equal(nextContinent.zones.length, 1, "el nuevo continente debe ofrecer una región segura");
-});
-
-test("el generador de terreno usa el espaciado de ciudad en todas las coordenadas", () => {
-  const samples = [
-    [24, -6],
-    [24 + CLAN_CITY_SPACING_X, -6],
-    [24 - CLAN_CITY_SPACING_X, -6],
-    [24, -6 + CLAN_CITY_SPACING_Y],
-    [24, -6 - CLAN_CITY_SPACING_Y],
-    [24 + CLAN_CITY_SPACING_X / 2, -6],
-  ];
-  for (const [x, y] of samples) {
-    const terrain = clanTerrainAtGlobalTile(x, y);
-    assert.ok(Number.isInteger(terrain), `el terreno debe ser válido en ${x}, ${y}`);
-    assert.ok(terrain >= 0 && terrain <= 255);
+test("no se generan ciudades adicionales al salir del único mundo", () => {
+  const remoteChunks = [[4, 0], [-4, 0], [0, 4], [0, -4]];
+  for (const [chunkX, chunkY] of remoteChunks) {
+    const chunk = buildClanWorldChunk(chunkX, chunkY);
+    assert.equal(chunk.zones.length, 0, "el océano remoto no puede ofrecer zonas de fundación");
+    assert.ok(chunk.ground.every((tile) => tile === T.DEEP), "fuera de la ciudad solo debe existir océano profundo");
   }
+  assert.equal(clanTerrainAtGlobalTile(CLAN_CITY_CENTER_X + 560, CLAN_CITY_CENTER_Y), T.DEEP);
+  assert.equal(clanTerrainAtGlobalTile(CLAN_CITY_CENTER_X - 560, CLAN_CITY_CENTER_Y), T.DEEP);
 });
 
 test("la ciudad es una sola masa terrestre y tiene un lago central", () => {
@@ -295,13 +279,15 @@ test("la ciudad es una sola masa terrestre y tiene un lago central", () => {
   assert.ok(isLand(inlandLand), "debe existir tierra urbana más allá del lago");
 });
 
-test("cada continente tiene escala de ciudad metropolitana y no de continente gigante", () => {
+test("el mundo de clanes tiene una única ciudad a escala metropolitana", () => {
   const widthInChunks = (CLAN_CONTINENT_RADIUS_X * 2) / MAP_W;
   const heightInChunks = (CLAN_CONTINENT_RADIUS_Y * 2) / MAP_H;
   assert.ok(widthInChunks >= 3 && widthInChunks <= 3.5, "la ciudad debe ocupar unas 3.1 celdas de ancho");
   assert.ok(heightInChunks >= 2.5 && heightInChunks <= 3, "la ciudad debe ocupar unas 2.8 celdas de alto");
-  assert.ok(CLAN_CITY_SPACING_X - CLAN_CONTINENT_RADIUS_X * 2 > 50, "debe quedar océano entre ciudades");
-  assert.ok(CLAN_CITY_SPACING_Y - CLAN_CONTINENT_RADIUS_Y * 2 > 50, "debe quedar océano entre ciudades");
+  assert.equal(CLAN_CITY_CENTER_X, 24);
+  assert.equal(CLAN_CITY_CENTER_Y, -6);
+  assert.equal(clanTerrainAtGlobalTile(CLAN_CITY_CENTER_X + 560, CLAN_CITY_CENTER_Y), T.DEEP);
+  assert.equal(clanTerrainAtGlobalTile(CLAN_CITY_CENTER_X, CLAN_CITY_CENTER_Y + 400), T.DEEP);
   assert.equal(CLAN_CITY_PRELOAD_MARGIN, 1.12);
   assert.equal(MAP_W, 136);
   assert.equal(MAP_H, 104);
@@ -331,11 +317,18 @@ test("el atlas no llama a makeChunk inexistente y usa buildClanChunk en todos lo
 
 test("el atlas de clanes comparte un generador continental y deja etiquetas regionales espaciadas", () => {
   const source = readFileSync(new URL("../components/game/clanes/MundoClanes.tsx", import.meta.url), "utf8");
-  assert.doesNotMatch(source, /buildClanWorldChunk/);
+  assert.match(source, /buildClanWorldChunk/);
   assert.match(source, /buildClanAtlasChunk/);
+  assert.match(source, /DETAIL_GROUND_ZOOM = 0\.16/);
+  assert.match(source, /DETAIL_SPRITE_ZOOM = 0\.45/);
+  assert.match(source, /requestDetailedChunk/);
+  assert.match(source, /bakeGround\(map\)/);
+  assert.match(source, /art\.drawSprite\(g, sprite/);
+  assert.match(source, /DETAIL_CACHE_LIMIT = 6/);
   assert.doesNotMatch(source, /m\.buildWorldChunk\(0, 0\)/);
   assert.match(source, /REGION_LABEL_STRIDE = 3/);
   assert.match(source, /Una etiqueta por macroregión de 3 × 3 chunks/);
+  assert.match(clanMapSource, /Existe una sola ciudad en todo el mundo de clanes/);
   assert.match(source, /clanContinentCenterForChunk/);
   assert.match(source, /Preparando la cuadrícula del continente/);
   assert.match(source, /Cartografiando sector/);
@@ -351,7 +344,7 @@ test("el atlas de clanes comparte un generador continental y deja etiquetas regi
   assert.match(source, /const image = chunk\.mini/);
   assert.match(source, /sea\.addColorStop\(0, "#214e68"\)/);
   assert.match(clanMapSource, /export const CLAN_WORLD_SEED/);
-  assert.match(clanMapSource, /CLAN_CONTINENT_RADIUS_X = 780/);
+  assert.match(clanMapSource, /CLAN_CONTINENT_RADIUS_X = 210/);
   assert.match(clanMapSource, /function hasSafeSettlementArea/);
   assert.match(clanMapSource, /objects\.length < 210/);
   assert.match(clanServerSource, /buildClanWorldChunk/);

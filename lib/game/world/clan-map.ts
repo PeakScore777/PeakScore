@@ -157,10 +157,10 @@ export function clanTerrainAtGlobalTile(globalX: number, globalY: number): numbe
 
   // Ríos sinuosos que nacen en las montañas del norte y confluyen en el lago.
   // El cauce sur sale del lago hacia los humedales, sin partir la isla en dos.
-  const riverAActive = localY >= -292 && localY <= -55;
-  const riverAX = -240 + (localY + 292) * 0.66 + Math.sin(localY / 36) * 17;
-  const riverBActive = localY >= -278 && localY <= -55;
-  const riverBX = 230 - (localY + 278) * 1.36 + Math.sin(localY / 33) * 15;
+  const riverAActive = localY >= -260 && localY <= -55;
+  const riverAX = -205 + (localY + 260) * 0.50 + Math.sin(localY / 36) * 14;
+  const riverBActive = localY >= -250 && localY <= -55;
+  const riverBX = 190 - (localY + 250) * 1.42 + Math.sin(localY / 33) * 14;
   const riverCActive = localY >= -8 && localY <= 248;
   const riverCX = -80 + ((localY + 8) / 256) * 130 + Math.sin(localY / 39) * 12;
   const riverDistance = Math.min(

@@ -45,7 +45,7 @@ type Selection =
 const MAX_WORLD_CHUNK = 1_000_000;
 const CLAN_CACHE_LIMIT = 12;
 const clanChunkCache = new Map<string, RenderChunk>();
-const MAX_CACHED_CHUNKS = 180;
+const MAX_CACHED_CHUNKS = 224;
 const CHUNK_KEEP_RADIUS = 10;
 const REGION_LABEL_STRIDE = 5;
 const REGION_LABEL_OFFSET = 2;
@@ -192,6 +192,7 @@ export default function MundoClanes({ fortalezas, propio, regiones, exploradas, 
   const [loadProgress, setLoadProgress] = useState(0);
   const [loadStage, setLoadStage] = useState("Inicializando el atlas");
   const [mapReady, setMapReady] = useState(false);
+  const initialChunks = useRef<string[]>([]);
   const [sel, setSel] = useState<Selection | null>(null);
   const [busy, setBusy] = useState(false);
   const [showList, setShowList] = useState(false);
@@ -201,16 +202,18 @@ export default function MundoClanes({ fortalezas, propio, regiones, exploradas, 
 
   useEffect(() => {
     let alive = true;
+    initialChunks.current = [];
     setMapReady(false);
     setLoadProgress(4);
-    setLoadStage("Generando continentes y costas");
+    setLoadStage("Generando el continente y sus costas");
     const anchorX = mine ? chunkCoordinate(mine, "x") : 0;
     const anchorY = mine ? chunkCoordinate(mine, "y") : 0;
-    void import("@/lib/game/world/art").then((a) => {
+
+    void (async () => {
+      const a = await import("@/lib/game/world/art");
+      if (!alive) return;
       const center = buildClanChunk(anchorX, anchorY);
       const map = center.map;
-      setLoadProgress(36);
-      setLoadStage("Preparando la cartografía regional");
       const next: RenderWorld = {
         chunks: new Map(),
         chunkW: map.w * TILE,
@@ -219,27 +222,58 @@ export default function MundoClanes({ fortalezas, propio, regiones, exploradas, 
         regiones,
       };
       next.chunks.set(chunkKey(anchorX, anchorY), center);
-      if (alive) {
-        setLoadProgress(46);
-        setLoadStage("Precargando territorios cercanos");
-        const offsets = [[0,0],[1,0],[-1,0],[0,1],[0,-1],[1,1],[-1,1],[1,-1],[-1,-1]] as const;
-        let done = 0;
-        for (const [dx,dy] of offsets) {
-          if (dx !== 0 || dy !== 0) {
-            const col = anchorX + dx;
-            const row = anchorY + dy;
-            next.chunks.set(chunkKey(col,row),makeChunk(next,col,row));
-          }
-          done++;
-          setLoadProgress(46 + Math.round(done/offsets.length*36));
-        }
-        setLoadStage("Esperando recursos cartográficos");
-        setWorld(next);
+      setLoadProgress(36);
+      setLoadStage("Calculando la extensión continental");
+
+      const continent = clanContinentCenterForChunk(anchorX, anchorY);
+      const continentWidth = CLAN_CONTINENT_RADIUS_X * 2 * TILE;
+      const continentHeight = CLAN_CONTINENT_RADIUS_Y * 2 * TILE;
+      const fit = Math.max(0.018, Math.min(0.12,
+        next.chunkW > 0 && next.chunkH > 0
+          ? Math.min(
+              (wrap.current?.clientWidth ?? window.innerWidth) / (continentWidth * 1.16),
+              (wrap.current?.clientHeight ?? window.innerHeight) / (continentHeight * 1.16),
+            )
+          : 0.018,
+      ));
+      const halfCols = Math.ceil(((wrap.current?.clientWidth ?? window.innerWidth) / fit / 2) / next.chunkW);
+      const halfRows = Math.ceil(((wrap.current?.clientHeight ?? window.innerHeight) / fit / 2) / next.chunkH);
+      const offsets: { dx: number; dy: number }[] = [];
+      for (let dy = -halfRows; dy <= halfRows; dy++) {
+        for (let dx = -halfCols; dx <= halfCols; dx++) offsets.push({ dx, dy });
       }
-    }).catch(() => {
-      if (alive) setWorld(null);
+
+      setLoadProgress(46);
+      setLoadStage("Precargando todo el territorio visible");
+      const required: string[] = [];
+      for (let i = 0; i < offsets.length; i++) {
+        if (!alive) return;
+        const { dx, dy } = offsets[i];
+        const col = anchorX + dx;
+        const row = anchorY + dy;
+        const key = chunkKey(col, row);
+        required.push(key);
+        if (dx !== 0 || dy !== 0) next.chunks.set(key, makeChunk(next, col, row));
+
+        setLoadProgress((current) => Math.max(current, 46 + Math.round(((i + 1) / offsets.length) * 46)));
+        if (i % 4 === 3) {
+          await new Promise<void>((resolve) => window.setTimeout(resolve, 0));
+        }
+      }
+      if (!alive) return;
+      initialChunks.current = required;
+      setLoadStage("Verificando costas, regiones y fortalezas");
+      setWorld(next);
+    })().catch(() => {
+      if (alive) {
+        setLoadStage("No se pudo preparar el atlas");
+        setWorld(null);
+      }
     });
-    return () => { alive = false; };
+
+    return () => {
+      alive = false;
+    };
   }, [regiones, mine?.id, mine?.chunk_x, mine?.chunk_y]);
 
   useEffect(() => {
@@ -427,9 +461,8 @@ export default function MundoClanes({ fortalezas, propio, regiones, exploradas, 
 
       const anchorX = mine ? chunkCoordinate(mine, "x") : 0;
       const anchorY = mine ? chunkCoordinate(mine, "y") : 0;
-      const requiredOffsets = [[0,0],[1,0],[-1,0],[0,1],[0,-1],[1,1],[-1,1],[1,-1],[-1,-1]] as const;
-      const requiredChunks = requiredOffsets.map(([dx,dy]) => chunkKey(anchorX + dx, anchorY + dy));
-      const initialTerrainReady = requiredChunks.every((key) => world.chunks.has(key));
+      const initialTerrainReady = initialChunks.current.length > 0 &&
+        initialChunks.current.every((key) => world.chunks.has(key));
       const nearbyFortresses = fortalezas.filter((fortress) => {
         const dx = Math.abs(chunkCoordinate(fortress, "x") - anchorX);
         const dy = Math.abs(chunkCoordinate(fortress, "y") - anchorY);

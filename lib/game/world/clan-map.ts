@@ -123,13 +123,28 @@ export function clanTerrainAtGlobalTile(globalX: number, globalY: number): numbe
     noise2((globalX + 123) / 92, (globalY - 273) / 84, CLAN_WORLD_SEED + 6) * 0.68 +
     noise2((globalX - 59) / 34, (globalY + 177) / 32, CLAN_WORLD_SEED + 7) * 0.32;
 
-  if (relief > 0.84) return T.STONE;
-  if (heat < 0.24) return T.PARAMO;
-  if (heat > 0.78 && moisture < 0.42) return T.DESERT;
-  if (moisture > 0.74 && heat > 0.40) return T.FOREST;
-  if (moisture > 0.67) return T.SWAMP;
-  if (moisture > 0.54) return T.MEADOW;
-  return T.GRASS;
+  let biome: number;
+  if (relief > 0.84) biome = T.STONE;
+  else if (heat < 0.24) biome = T.PARAMO;
+  else if (heat > 0.78 && moisture < 0.42) biome = T.DESERT;
+  else if (moisture > 0.74 && heat > 0.40) biome = T.FOREST;
+  else if (moisture > 0.67) biome = T.SWAMP;
+  else if (moisture > 0.54) biome = T.MEADOW;
+  else biome = T.GRASS;
+
+  // Red vial de una sola ciudad: avenida sur, eje este y anillo de circunvalación.
+  // Las vías solo reemplazan terreno firme; nunca cortan el lago ni la costa.
+  const avenueY = center.tileY + 76 + Math.sin((globalX - center.tileX) / 52) * 5;
+  const avenueX = center.tileX + 118 + Math.sin((globalY - center.tileY) / 46) * 4;
+  const ring = Math.sqrt(
+    ((globalX - center.tileX) / 188) ** 2 +
+    ((globalY - center.tileY) / 126) ** 2,
+  );
+  const road =
+    Math.abs(globalY - avenueY) < 1.15 ||
+    Math.abs(globalX - avenueX) < 1.15 ||
+    Math.abs(ring - 0.76) < 0.012;
+  return road ? T.PATH : biome;
 }
 
 function isLand(terrain: number) {
@@ -276,31 +291,60 @@ export function buildClanWorldChunk(chunkX: number, chunkY: number): WorldMap {
     }
   }
 
+  const addObject = (kind: WorldMap["objects"][number]["kind"], tileX: number, tileY: number, v = 0) => {
+    objects.push({
+      id: "clan-" + col + "-" + row + "-" + kind + "-" + objects.length,
+      kind,
+      x: tileX * TILE,
+      y: tileY * TILE,
+      v,
+    });
+  };
+
+  // Vegetación y elementos naturales, colocados con semilla global para que
+  // el borde entre chunks no duplique ni desplace árboles.
   for (let y = 3; y < h - 3 && objects.length < 210; y += 3) {
     for (let x = 3; x < w - 3 && objects.length < 210; x += 3) {
       const terrain = ground[y * w + x];
-      const roll = hash2(originX + x, originY + y, CLAN_WORLD_SEED + 10);
-      const variant = Math.floor(hash2(originX + x, originY + y, CLAN_WORLD_SEED + 11) * 4);
+      const gx = originX + x;
+      const gy = originY + y;
+      const roll = hash2(gx, gy, CLAN_WORLD_SEED + 10);
+      const variant = Math.floor(hash2(gx, gy, CLAN_WORLD_SEED + 11) * 4);
       if (terrain === T.WATER || terrain === T.DEEP || terrain === T.PATH) continue;
 
-      const add = (kind: WorldMap["objects"][number]["kind"], v = 0) => {
-        objects.push({
-          id: "clan-" + col + "-" + row + "-" + kind + "-" + objects.length,
-          kind,
-          x: x * TILE,
-          y: y * TILE,
-          v,
-        });
-      };
-
-      if (terrain === T.FOREST && roll < 0.2) add("arbol", 1 + variant % 2);
-      else if (terrain === T.DESERT && roll < 0.07) add("cactus", variant % 3);
-      else if (terrain === T.PARAMO && roll < 0.16) add("frailejon", variant % 3);
-      else if (terrain === T.SWAMP && roll < 0.11) add("junco", variant % 2);
-      else if (roll < 0.016) add("roca", variant % 3);
-      else if (roll < 0.023) add("arbusto", variant % 3);
+      if (terrain === T.FOREST && roll < 0.32) addObject("arbol", x, y, 1 + variant % 2);
+      else if ((terrain === T.GRASS || terrain === T.MEADOW) && roll < 0.045) addObject("arbol", x, y, variant % 2);
+      else if (terrain === T.DESERT && roll < 0.07) addObject("cactus", x, y, variant % 3);
+      else if (terrain === T.PARAMO && roll < 0.16) addObject("frailejon", x, y, variant % 3);
+      else if (terrain === T.SWAMP && roll < 0.11) addObject("junco", x, y, variant % 2);
+      else if (roll < 0.016) addObject("roca", x, y, variant % 3);
+      else if (roll < 0.035) addObject("arbusto", x, y, variant % 3);
     }
   }
+
+  // Tejido residencial: pequeñas casas y servicios cada pocas manzanas.
+  // La cuadrícula usa coordenadas globales para ser continua entre chunks.
+  const firstHouseX = Math.ceil((originX + 10 - CLAN_CITY_CENTER_X) / 28) * 28 + CLAN_CITY_CENTER_X;
+  const firstHouseY = Math.ceil((originY + 10 - CLAN_CITY_CENTER_Y) / 24) * 24 + CLAN_CITY_CENTER_Y;
+  for (let gy = firstHouseY; gy < originY + h - 8 && objects.length < 210; gy += 24) {
+    for (let gx = firstHouseX; gx < originX + w - 8 && objects.length < 210; gx += 28) {
+      const x = gx - originX;
+      const y = gy - originY;
+      if (x < 8 || y < 8 || x >= w - 8 || y >= h - 8) continue;
+      const terrain = ground[y * w + x];
+      if (![T.GRASS, T.MEADOW, T.FOREST, T.PARAMO].includes(terrain as never)) continue;
+      if (hash2(gx, gy, CLAN_WORLD_SEED + 84) > 0.38) continue;
+      addObject("casa", x, y, hash2(gx, gy, CLAN_WORLD_SEED + 85) > 0.68 ? 1 : 0);
+
+      const serviceRoll = hash2(gx, gy, CLAN_WORLD_SEED + 86);
+      if (serviceRoll < 0.08 && objects.length < 210) addObject("farol", x + 4, y + 3, 0);
+      else if (serviceRoll > 0.92 && objects.length < 210) addObject("arbusto", x + 4, y + 3, 1);
+    }
+  }
+
+  // Unos pocos hitos públicos para que el mapa tenga lectura de ciudad.
+  if (col === 0 && row === 1) addObject("puesto", 27, 43, 0);
+  if (col === 1 && row === 0) addObject("torre", 45, 38, 0);
 
   for (let y = 0; y < ch; y++) {
     const tileY = Math.floor((y * CELL) / TILE);

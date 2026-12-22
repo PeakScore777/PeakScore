@@ -336,6 +336,8 @@ export function buildClanWorldChunk(chunkX: number, chunkY: number): WorldMap {
       const x = gx - originX;
       const y = gy - originY;
       if (x < 8 || y < 8 || x >= w - 8 || y >= h - 8) continue;
+      // Reservar una plaza sin edificios alrededor de la fortaleza propia.
+      if (Math.hypot(gx - CLAN_CITY_CENTER_X, gy - CLAN_CITY_CENTER_Y) < 28) continue;
       const terrain = ground[y * w + x];
       if (![T.GRASS, T.MEADOW, T.FOREST, T.PARAMO].includes(terrain as never)) continue;
       if (hash2(gx, gy, CLAN_WORLD_SEED + 84) > 0.38) continue;
@@ -350,6 +352,8 @@ export function buildClanWorldChunk(chunkX: number, chunkY: number): WorldMap {
   // Hito residencial fijo y continuo entre chunks: el distrito tiene casas y árboles
   // incluso si cambia la semilla de los adornos aleatorios.
   const residentialLandmarks = [
+    { x: CLAN_CITY_CENTER_X + 38, y: CLAN_CITY_CENTER_Y + 22, kind: "casa" as const, v: 1 },
+    { x: CLAN_CITY_CENTER_X + 52, y: CLAN_CITY_CENTER_Y + 28, kind: "arbol" as const, v: 1 },
     { x: CLAN_CITY_CENTER_X + 16, y: CLAN_CITY_CENTER_Y + 106, kind: "casa" as const, v: 0 },
     { x: CLAN_CITY_CENTER_X + 26, y: CLAN_CITY_CENTER_Y + 108, kind: "arbol" as const, v: 1 },
   ];

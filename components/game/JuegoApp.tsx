@@ -26,7 +26,7 @@ import { setSfxMix, setSoundEnabled, sfx } from "@/lib/game/sfx";
 import { bakeGround, bakeMinimap, buildArt, loadVillageBuildings, setDecoCatalog } from "@/lib/game/world/art";
 import { World, type Actor, type Interactable } from "@/lib/game/world/engine";
 import { interior, type InteriorId } from "@/lib/game/world/interiors";
-import { TILE, buildWorld, type Poi, type WorldMap, type Zone } from "@/lib/game/world/map";
+import { TILE, buildWorldChunk, type Poi, type WorldDirection, type WorldMap, type Zone } from "@/lib/game/world/map";
 import { CraftingTable, MinecraftChest } from "@/components/game/inventario";
 import { conectarMundo, type MundoEstado } from "@/lib/game/online/mundo-compartido";
 import { NPCS, SHOP, SIDE_QUESTS, peleaNpc, OFICIOS, type NpcId } from "@/lib/game/world/npcs";
@@ -46,6 +46,7 @@ const STORAGE_KEY = "peakscore.juego.v1";
 const MASTERY_KEY = "peakscore.juego.dominio.v1";
 const SETTINGS_KEY = "peakscore.juego.ajustes";
 const SAVE_KEY = "peakscore.juego.mundo.v1";
+const WORLD_POSITION_KEY = "peakscore.juego.world-position.v1";
 const HERO_X = 150;
 const ENEMY_X = 610;
 const NPC_X = 600;
@@ -111,6 +112,13 @@ function readJson<T>(key: string): T | null {
 
 function writeJson(key: string, value: unknown) {
   try { window.localStorage.setItem(key, JSON.stringify(value)); } catch { /* sin almacenamiento: se juega igual */ }
+}
+
+type WorldPosition = { x: number; y: number };
+function readWorldPosition(): WorldPosition {
+  const value = readJson<Partial<WorldPosition>>(WORLD_POSITION_KEY);
+  const coordinate = (n: unknown) => typeof n === "number" && Number.isSafeInteger(n) ? Math.max(-1_000_000, Math.min(1_000_000, n)) : 0;
+  return { x: coordinate(value?.x), y: coordinate(value?.y) };
 }
 
 class HttpError extends Error {
@@ -543,7 +551,8 @@ export default function JuegoApp() {
         const rawSave = readJson<{ flags?: Record<string, unknown> }>(SAVE_KEY);
         const infernal = rawSave?.flags?.inframundo === true;
         if (infernal) setUi({ k: "cargando", texto: "Abriendo el Inframundo…" });
-        const map = infernal ? buildInframundo() : buildWorld();
+        const worldPosition = readWorldPosition();
+        const map = infernal ? buildInframundo() : buildWorldChunk(worldPosition.x, worldPosition.y);
         const baked = bakeGround(map);
         const ground = infernal ? infernalize(baked.canvas) : baked.canvas;
         const foam = baked.foam;
@@ -608,6 +617,7 @@ export default function JuegoApp() {
           interact: (t) => runFlow((flow) => interact(flow, t)),
           encounter: (enemy) => runFlow((flow) => battleWild(flow, enemy)),
           zone: (z) => onZone(z),
+          travel: (direction) => runFlow((flow) => travelChunk(flow, direction)),
         };
 
         world.start();
@@ -2381,6 +2391,40 @@ export default function JuegoApp() {
     ]);
     if (go !== "si") return;
     await travel(flow, true);
+  }
+
+  async function travelChunk(flow: number, direction: WorldDirection) {
+    const s = saveRef.current!;
+    const w = worldRef.current!;
+    const map = mapRef.current!;
+    guard(flow);
+    const current = readWorldPosition();
+    const delta = direction === "west" ? { x: -1, y: 0 }
+      : direction === "east" ? { x: 1, y: 0 }
+      : direction === "north" ? { x: 0, y: -1 }
+      : { x: 0, y: 1 };
+    const next = { x: current.x + delta.x, y: current.y + delta.y };
+    const width = map.w * TILE;
+    const height = map.h * TILE;
+    const entry = direction === "west" ? { x: width - TILE * 2, y: height / 2 }
+      : direction === "east" ? { x: TILE * 2, y: height / 2 }
+      : direction === "north" ? { x: width / 2, y: height - TILE * 2 }
+      : { x: width / 2, y: TILE * 2 };
+
+    s.x = Math.round(entry.x);
+    s.y = Math.round(entry.y);
+    s.respawn = { x: s.x, y: s.y };
+    writeJson(WORLD_POSITION_KEY, next);
+    // El guardado conserva la posición local del nuevo chunk antes de desmontar
+    // el motor actual; al volver, se carga el territorio con la semilla correcta.
+    w.placePlayer(s.x, s.y);
+    persist();
+    w.flash();
+    setFade(true);
+    await w.wipe(true, 420);
+    guard(flow);
+    setMundoKey((k) => k + 1);
+    toast(`Nuevo territorio · ${next.x}, ${next.y}`, "info");
   }
 
   async function travel(flow: number, down: boolean) {

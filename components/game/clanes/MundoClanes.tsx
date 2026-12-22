@@ -11,7 +11,7 @@ import {
   CLAN_CONTINENT_RADIUS_Y,
   CLAN_WORLD_SEED,
 } from "@/lib/game/world/clan-map";
-import { bakeGround, type ArtSet, type Sprite } from "@/lib/game/world/art";
+
 import styles from "@/components/game/clanes/clanes.module.css";
 import { ETAPAS, H as FH, W as FW, drawFortaleza, loadFortalezaAssets } from "@/components/game/clanes/fortaleza";
 
@@ -21,21 +21,17 @@ type Fortaleza = {
   chunk_x?: number; chunk_y?: number;
 };
 type Zona = { id: string; x: number; y: number; r: number; nombre: string };
-type RenderObject = { x: number; y: number; sprite: Sprite };
 type RenderChunk = {
   col: number;
   row: number;
   map: WorldMap;
   mini: HTMLCanvasElement;
   zones: Zona[];
-  ground?: HTMLCanvasElement;
-  objects?: RenderObject[];
 };
 type RenderWorld = {
   chunks: Map<string, RenderChunk>;
   chunkW: number;
   chunkH: number;
-  artSet: ArtSet;
   regiones: string[];
 };
 type Selection =
@@ -163,17 +159,6 @@ function buildClanChunk(col: number, row: number): RenderChunk {
   return chunk;
 }
 
-function buildChunkDetail(world: RenderWorld, chunk: RenderChunk) {
-  if (chunk.ground && chunk.objects) return;
-  chunk.ground = bakeGround(chunk.map).canvas;
-  const objects: RenderObject[] = [];
-  for (const o of chunk.map.objects) {
-    const sprite = world.artSet.get(o.kind, o.v, 0, o.ref);
-    if (sprite) objects.push({ x: o.x, y: o.y, sprite });
-  }
-  chunk.objects = objects.sort((a, b) => a.y - b.y);
-}
-
 export default function MundoClanes({ fortalezas, propio, regiones, exploradas, puedeAtacar, guerraViva, onExplorar, onAtacar, onFundar }: {
   fortalezas: Fortaleza[];
   propio: string | null;
@@ -210,7 +195,6 @@ export default function MundoClanes({ fortalezas, propio, regiones, exploradas, 
     const anchorY = mine ? chunkCoordinate(mine, "y") : 0;
 
     void (async () => {
-      const a = await import("@/lib/game/world/art");
       if (!alive) return;
       const center = buildClanChunk(anchorX, anchorY);
       const map = center.map;
@@ -218,7 +202,6 @@ export default function MundoClanes({ fortalezas, propio, regiones, exploradas, 
         chunks: new Map(),
         chunkW: map.w * TILE,
         chunkH: map.h * TILE,
-        artSet: a.buildArt(),
         regiones,
       };
       next.chunks.set(chunkKey(anchorX, anchorY), center);

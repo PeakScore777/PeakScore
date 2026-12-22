@@ -14,7 +14,7 @@ import type { AvatarDirection } from "@/lib/avatar/lpc-catalog";
 import { ANIM, drawActor, type ActorSprites, type GameAnim } from "@/lib/game/sprites";
 import { canHear, canSee, decide, sensesOf } from "@/lib/game/ai/percepcion.mjs";
 import { chooseThreat, findGridPath, fleePoint } from "@/lib/game/ai/tacticas.mjs";
-import { drawSprite, type ArtSet } from "./art";
+import { drawSprite, GROUND_SCALE, type ArtSet } from "./art";
 import { Fauna, PET_FEEDBACK_MS, type Animal, type FaunaManifest } from "./fauna";
 import { Vecinos, type VecinosManifest } from "./vecinos";
 import { CELL, T, TILE, isSolid, terrainAt, zoneAt, type EnemySpecies, type Poi, type SpawnZone, type WorldMap, type Zone, decoPie } from "./map";
@@ -568,7 +568,9 @@ export class World {
 
   /** Habitantes de la aldea, el caserío, el puerto y la laguna (una sola vez; no en el Inframundo). */
   setVecinos(manifest: VecinosManifest & { niebla?: Record<string, string> }) {
-    if (this.vecinos || this.infernal) return;
+    // Los habitantes de la aldea inicial no se copian en chunks remotos vacíos.
+    // Una futura civilización los activará al declarar población en map.npcs.
+    if (this.vecinos || this.infernal || this.map.npcs.length === 0) return;
     this.vecinos = new Vecinos(manifest, {
       blocked: (x, y) => this.blockedAt(x, y),
       hour: () => this.clock / 60,
@@ -1683,7 +1685,14 @@ export class World {
     v.setTransform(1, 0, 0, 1, 0, 0);
     v.fillStyle = "#0b1a0c";
     v.fillRect(0, 0, this.vw, this.vh);
-    v.drawImage(this.ground, left, top, this.vw, this.vh, 0, 0, this.vw, this.vh);
+    v.drawImage(
+      this.ground,
+      left * GROUND_SCALE,
+      top * GROUND_SCALE,
+      this.vw * GROUND_SCALE,
+      this.vh * GROUND_SCALE,
+      0, 0, this.vw, this.vh,
+    );
     v.translate(-left, -top);
 
     this.drawWater(v, left, top);
@@ -1920,11 +1929,18 @@ export class World {
     g.setTransform(scale, 0, 0, scale, -left * scale, -top * scale);
     const close = scale >= 0.45;
     if (scale >= 0.16) {
-      const sx = Math.max(0, left);
-      const sy = Math.max(0, top);
-      const sw = Math.min(this.ground.width - sx, vw + 2);
-      const sh = Math.min(this.ground.height - sy, vh + 2);
-      if (sw > 0 && sh > 0) g.drawImage(this.ground, sx, sy, sw, sh, sx, sy, sw, sh);
+      const sx = Math.max(0, left * GROUND_SCALE);
+      const sy = Math.max(0, top * GROUND_SCALE);
+      const sw = Math.min(this.ground.width - sx, (vw + 2) * GROUND_SCALE);
+      const sh = Math.min(this.ground.height - sy, (vh + 2) * GROUND_SCALE);
+      if (sw > 0 && sh > 0) {
+        g.drawImage(
+          this.ground,
+          sx, sy, sw, sh,
+          sx / GROUND_SCALE, sy / GROUND_SCALE,
+          sw / GROUND_SCALE, sh / GROUND_SCALE,
+        );
+      }
     } else {
       g.drawImage(mini, 0, 0, this.map.w * TILE, this.map.h * TILE);
     }
@@ -2139,8 +2155,10 @@ export class World {
         if (g !== T.WATER && g !== T.DEEP) continue;
         const x0 = tx * TILE;
         const y0 = ty * TILE;
-        // Ondas: líneas cortas claras que se desplazan.
-        for (let k = 0; k < 3; k++) {
+        // Menos trabajo en el océano: una onda profunda, dos en costa;
+        // con movimiento reducido solo se pinta una onda estática.
+        const waveCount = this.reduced ? 1 : g === T.DEEP ? 1 : g === T.WATER ? 2 : 3;
+        for (let k = 0; k < waveCount; k++) {
           const sx = (hash2(tx, ty, k) * TILE + t * (6 + k * 3)) % TILE;
           const sy = Math.floor(hash2(ty, tx, k + 9) * TILE);
           const a = 0.25 + 0.25 * Math.sin(t * 2 + tx + k);

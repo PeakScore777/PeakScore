@@ -4,7 +4,7 @@ import { NextResponse } from "next/server";
 import { rpc } from "@/lib/game/server/partida";
 import { NO_STORE, fail } from "@/lib/game/server/seguridad";
 import { arenaQuestion } from "@/lib/game/server/bank";
-import { buildWorld, buildWorldChunk } from "@/lib/game/world/map";
+import { CLAN_REGION_NAMES, buildClanWorldChunk } from "@/lib/game/world/clan-map";
 
 /**
  * Utilidades de las rutas de El Dorado online (clanes, honor, guerras, PvP,
@@ -17,14 +17,14 @@ export const EMBLEMAS = ["sol", "jaguar", "condor", "serpiente", "luna", "montan
 export const ESTANDARTES = ["franjas", "cruz", "diagonal", "partido", "chevron", "liso"] as const;
 export const ESTRUCTURAS = ["murallas", "torres", "porton", "salon", "cuartel", "herreria", "biblioteca", "establos", "almacen", "jardines", "estandartes", "vigia"] as const;
 
-let regions: Map<string, { x: number; y: number; r: number }> | null = null;
-/** Regiones reales del mundo (las del mapa): no se puede "explorar" una región inventada. */
-export function worldRegions(chunkX = 0, chunkY = 0) {
-  if (chunkX === 0 && chunkY === 0) {
-    if (!regions) regions = new Map(buildWorld().zones.map((z) => [z.id, { x: z.x, y: z.y, r: z.r }]));
-    return regions;
+/** Geografía oficial del atlas de clanes: cliente y servidor usan el mismo generador. */
+export function worldRegions(chunkX?: number, chunkY?: number) {
+  // Sin coordenadas, devuelve el catálogo que alimenta el selector del formulario.
+  if (chunkX === undefined && chunkY === undefined) {
+    return new Map(Object.keys(CLAN_REGION_NAMES).map((id) => [id, { x: 0, y: 0, r: 0 }]));
   }
-  return new Map(buildWorldChunk(chunkX, chunkY).zones.map((z) => [z.id, { x: z.x, y: z.y, r: z.r }]));
+  const chunk = buildClanWorldChunk(chunkX ?? 0, chunkY ?? 0);
+  return new Map(chunk.zones.map((zone) => [zone.id, { x: zone.x, y: zone.y, r: zone.r }]));
 }
 
 /** Errores de Postgres → mensajes claros (sin filtrar detalles internos). */

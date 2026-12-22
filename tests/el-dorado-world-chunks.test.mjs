@@ -140,6 +140,7 @@ test("los cuatro desembarcos de un chunk oceánico son transitables y el chunk q
 test("el atlas de clanes tiene cartografía propia y oculta los muelles de transición al alejar", () => {
   const source = readFileSync(new URL("../components/game/clanes/MundoClanes.tsx", import.meta.url), "utf8");
   assert.match(source, /function bakeAtlasChunk/);
+  assert.match(source, /const landing =/);
   assert.match(source, /worldTerrainAtGlobalTile\(originX \+ x, originY \+ y\)/);
   assert.match(source, /sea\.addColorStop\(0, "#214e68"\)/);
   assert.match(source, /Cartelas de región aparecen solo en la escala de atlas/);

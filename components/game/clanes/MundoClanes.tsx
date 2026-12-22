@@ -80,9 +80,14 @@ function bakeAtlasChunk(map: WorldMap, col: number, row: number) {
     for (let x = 0; x < map.w; x++) {
       const index = y * map.w + x;
       let type = map.ground[index] as number;
-      // Los muelles de transición siguen existiendo en el mundo jugable,
-      // pero no se convierten en rayas artificiales en el atlas alejado.
-      if (remote && (type === T.BRIDGE_H || type === T.BRIDGE_V)) {
+      // Los cuatro pasillos de salida existen en el mundo jugable, pero
+      // el atlas no dibuja sus franjas de acceso artificiales en cada chunk.
+      const midX = Math.floor(map.w / 2);
+      const midY = Math.floor(map.h / 2);
+      const landing =
+        ((x >= midX - 2 && x <= midX + 2) && (y < 9 || y >= map.h - 9)) ||
+        ((y >= midY - 2 && y <= midY + 2) && (x < 9 || x >= map.w - 9));
+      if (remote && landing) {
         type = worldTerrainAtGlobalTile(originX + x, originY + y);
       }
       terrain[index] = type;
@@ -315,8 +320,8 @@ export default function MundoClanes({ fortalezas, propio, regiones, exploradas, 
         const py = sy(originY);
         g.drawImage(image, px, py, world.chunkW * z, world.chunkH * z);
 
-        // Cartelas de região aparecem apenas na escala de atlas; no zoom de
-        // exploración quedan fuera y manda el arte pixel-art del terreno.
+        // Los nombres de región aparecen solo en la escala de atlas;
+        // al acercarse, manda el arte pixel-art del terreno.
         if (!wantsDetail && !(chunk.col === 0 && chunk.row === 0) && z >= 0.035 && z < 0.16 && chunk.zones.length) {
           const region = chunk.zones[0];
           const labelX = px + region.x * z;

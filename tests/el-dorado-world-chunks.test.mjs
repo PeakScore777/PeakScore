@@ -199,10 +199,10 @@ test("el atlas de clanes comparte un generador continental y deja etiquetas regi
   assert.match(source, /Una etiqueta por macroregión/);
   assert.match(source, /clanContinentCenterForChunk/);
   assert.match(source, /Precargando todo el territorio visible/);
-  assert.match(source, /const initialTerrainReady = visible\\.length > 0/);
-  assert.match(source, /visible\\.every\\(\\(chunk\\) => chunk\\.mini\\.width === chunk\\.map\\.w/);
+  assert.match(source, /const initialTerrainReady = visible\.length > 0/);
+  assert.match(source, /visible\.every\(\(chunk\) => chunk\.mini\.width === chunk\.map\.w/);
   assert.doesNotMatch(source, /fortalezaAssetsReady/);
-  assert.doesNotMatch(source, /setLoadProgress\\(94\\)/);
+  assert.doesNotMatch(source, /setLoadProgress\(94\)/);
   assert.match(source, /setMapReady\\(true\\)/);
   assert.match(source, /mundoLoadOverlay/);
   assert.match(source, /const image = chunk\.mini/);

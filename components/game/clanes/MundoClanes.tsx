@@ -2,9 +2,9 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { WorldMap } from "@/lib/game/world/map";
-import { buildWorldChunk, worldRegionKey, worldTerrainAtGlobalTile, T, type WorldChunkPosition } from "@/lib/game/world/map";
-import { hash2 } from "@/lib/game/world/pixel";
-import { bakeGround, bakeMinimap, type ArtSet, type Sprite } from "@/lib/game/world/art";
+import { worldRegionKey, worldTerrainAtGlobalTile, T, TILE, CELL, MAP_W, MAP_H, type WorldMap, type WorldChunkPosition } from "@/lib/game/world/map";
+import { hash2, noise2 } from "@/lib/game/world/pixel";
+import { bakeGround, type ArtSet, type Sprite } from "@/lib/game/world/art";
 import styles from "@/components/game/clanes/clanes.module.css";
 import { ETAPAS, H as FH, W as FW, drawFortaleza, loadFortalezaAssets } from "@/components/game/clanes/fortaleza";
 
@@ -36,6 +36,13 @@ type Selection =
   | { kind: "zona"; z: Zona; chunkX: number; chunkY: number; key: string };
 
 const MAX_WORLD_CHUNK = 1_000_000;
+const CLAN_CACHE_LIMIT = 12;
+const CLAN_MAX_OBJECTS = 210;
+const CLAN_MAP_W = MAP_W;
+const CLAN_MAP_H = MAP_H;
+const CLAN_CW = (CLAN_MAP_W * TILE) / CELL;
+const CLAN_CH = (CLAN_MAP_H * TILE) / CELL;
+const clanChunkCache = new Map<string, RenderChunk>();
 const MAX_CACHED_CHUNKS = 144;
 const CHUNK_KEEP_RADIUS = 10;
 const REGION: Record<string, string> = {
@@ -65,7 +72,7 @@ const ATLAS_PALETTE: Record<number, [number, number, number]> = {
   [T.DESERT]: [193, 143, 94],
 };
 
-function bakeAtlasChunk(map: WorldMap, col: number, row: number) {
+function bakeAtlasChunk(map: WorldMap, col: number, row: number, includeStoryLandmarks = false) {
   const canvas = document.createElement("canvas");
   canvas.width = map.w;
   canvas.height = map.h;
@@ -127,8 +134,8 @@ function bakeAtlasChunk(map: WorldMap, col: number, row: number) {
   }
   context.putImageData(image, 0, 0);
 
-  // Hitos del territorio inicial: pequeños símbolos, no edificios gigantes.
-  if (!remote) {
+  // Solo se dibujan landmarks cuando una vista los solicita expresamente.
+  if (includeStoryLandmarks && !remote) {
     for (const object of map.objects) {
       if (object.kind !== "casa" && object.kind !== "templo" && object.kind !== "cueva") continue;
       context.fillStyle = object.kind === "templo" ? "#e9d18c" : "#f0e1b9";
@@ -139,15 +146,89 @@ function bakeAtlasChunk(map: WorldMap, col: number, row: number) {
 }
 
 
+const CLAN_WORLD_SEED = 20261222;
+function clanTerrainAtGlobalTile(globalX: number, globalY: number): number {
+  const seed = CLAN_WORLD_SEED;
+  const continental = noise2(globalX / 520, globalY / 470, seed) * 0.62
+    + noise2(globalX / 170, globalY / 155, seed + 1) * 0.28
+    + noise2(globalX / 54, globalY / 48, seed + 2) * 0.1;
+  const shaped = 0.54 + (continental - 0.5) * 0.72
+    + (noise2(globalX / 83, globalY / 91, seed + 3) - 0.5) * 0.11;
+  if (shaped < 0.455) return T.DEEP;
+  if (shaped < 0.49) return T.WATER;
+  if (shaped < 0.535) return T.SAND;
+  const heat = noise2(globalX / 580, globalY / 510, seed + 4);
+  const moisture = noise2(globalX / 310, globalY / 280, seed + 5);
+  const relief = noise2(globalX / 120, globalY / 105, seed + 6);
+  if (relief > 0.77) return T.STONE;
+  if (heat < 0.26) return T.PARAMO;
+  if (heat > 0.68 && moisture < 0.46) return T.DESERT;
+  if (moisture > 0.7 && heat > 0.45) return T.FOREST;
+  if (moisture > 0.68) return T.SWAMP;
+  if (moisture > 0.51) return T.MEADOW;
+  return T.GRASS;
+}
+const CLAN_BIOMES: { id:string; name:string; terrain:number }[] = [
+  {id:"pradera",name:"Llanuras de Aural",terrain:T.GRASS},
+  {id:"bosque",name:"Bosque de Eldoria",terrain:T.FOREST},
+  {id:"paramo",name:"Tierras Altas de Nival",terrain:T.PARAMO},
+  {id:"desierto",name:"Mar de Dunas",terrain:T.DESERT},
+  {id:"laguna",name:"Lagos de Esmeralda",terrain:T.WATER},
+  {id:"rio",name:"Río de las Coronas",terrain:T.SAND},
+];
+const CLAN_REGION_NAMES: Record<string,string> = {
+  aldea:"Valle de los Fundadores",pradera:"Llanuras de Aural",laguna:"Lagos de Esmeralda",
+  ruinas:"Ruinas de Kair",rio:"Río de las Coronas",bosque:"Bosque de Eldoria",
+  cueva:"Cavernas de Obsidiana",templo:"Santuario del Alba",paramo:"Tierras Altas de Nival",
+  desierto:"Mar de Dunas",cementerio:"Campos del Ocaso",puerto:"Costa de los Navegantes",
+  campamento:"Marca de Hierro",torre:"Cumbres del Vigía",
+};
+function buildClanChunk(col:number,row:number): RenderChunk {
+  const key=chunkKey(col,row);
+  const cached=clanChunkCache.get(key);
+  if(cached){clanChunkCache.delete(key);clanChunkCache.set(key,cached);return cached;}
+  const w=CLAN_MAP_W,h=CLAN_MAP_H,originX=col*w-44,originY=row*h-58;
+  const ground=new Uint8Array(w*h),solid=new Uint8Array(CLAN_CW*CLAN_CH);
+  const objects:WorldMap["objects"]=[];
+  const counts=new Map<number,number>();
+  for(let y=0;y<h;y++)for(let x=0;x<w;x++){
+    const t=clanTerrainAtGlobalTile(originX+x,originY+y);
+    ground[y*w+x]=t;counts.set(t,(counts.get(t)??0)+1);
+  }
+  for(let y=3;y<h-3&&objects.length<CLAN_MAX_OBJECTS;y+=3)for(let x=3;x<w-3&&objects.length<CLAN_MAX_OBJECTS;x+=3){
+    const t=ground[y*w+x],roll=hash2(originX+x,originY+y,CLAN_WORLD_SEED+10);
+    const variant=Math.floor(hash2(originX+x,originY+y,CLAN_WORLD_SEED+11)*4);
+    if(t===T.WATER||t===T.DEEP||t===T.PATH)continue;
+    const add=(kind:WorldMap["objects"][number]["kind"],v=0)=>objects.push({
+      id:"clan-"+col+"-"+row+"-"+kind+"-"+objects.length,kind,x:x*TILE,y:y*TILE,v
+    });
+    if(t===T.FOREST&&roll<0.2)add("arbol",1+variant%2);
+    else if(t===T.DESERT&&roll<0.07)add("cactus",variant%3);
+    else if(t===T.PARAMO&&roll<0.16)add("frailejon",variant%3);
+    else if(t===T.SWAMP&&roll<0.11)add("junco",variant%2);
+    else if(roll<0.016)add("roca",variant%3);
+    else if(roll<0.023)add("arbusto",variant%3);
+  }
+  for(let y=0;y<CLAN_CH;y++)for(let x=0;x<CLAN_CW;x++){
+    const t=ground[Math.floor(y*CELL/TILE)*w+Math.floor(x*CELL/TILE)];
+    if(t===T.WATER||t===T.DEEP)solid[y*CLAN_CW+x]=1;
+  }
+  const top=[...counts.entries()].sort((a,b)=>b[1]-a[1]).slice(0,3);
+  const zones:Zona[]=top.map(([terrain],i)=>{
+    const info=CLAN_BIOMES.find(b=>b.terrain===terrain);
+    return info?{id:info.id,x:w*TILE*(0.28+0.22*i),y:h*TILE*(0.32+0.16*i),r:Math.min(w,h)*TILE*0.25,nombre:info.name}:null;
+  }).filter((z):z is Zona=>Boolean(z));
+  const map={w,h,ground,solid,cw:CLAN_CW,ch:CLAN_CH,objects,pois:[],spawns:[],npcs:[],zones:[],seed:hash2(col,row,CLAN_WORLD_SEED)*0xffffffff>>>0,start:{x:w*TILE/2,y:h*TILE/2}} as WorldMap;
+  const chunk:RenderChunk={col,row,map,mini:bakeAtlasChunk(map,col,row),zones};
+  clanChunkCache.set(key,chunk);
+  while(clanChunkCache.size>CLAN_CACHE_LIMIT)clanChunkCache.delete(clanChunkCache.keys().next().value??"");
+  return chunk;
+}
+
 function makeChunk(world: RenderWorld, col: number, row: number): RenderChunk {
-  const map = buildWorldChunk(col, row);
-  return {
-    col, row, map,
-    mini: bakeAtlasChunk(map, col, row),
-    zones: map.zones.filter((z) => world.regiones.includes(z.id)).map((z) => ({
-      id: z.id, x: z.x, y: z.y, r: z.r, nombre: REGION[z.id] ?? z.nombre,
-    })),
-  };
+  const chunk = buildClanChunk(col, row);
+  chunk.zones = chunk.zones.filter((z) => world.regiones.includes(z.id));
+  return chunk;
 }
 function buildChunkDetail(world: RenderWorld, chunk: RenderChunk) {
   if (chunk.ground && chunk.objects) return;
@@ -175,6 +256,9 @@ export default function MundoClanes({ fortalezas, propio, regiones, exploradas, 
   const canvas = useRef<HTMLCanvasElement>(null);
   const [world, setWorld] = useState<RenderWorld | null>(null);
   const [thumbs, setThumbs] = useState<Map<string, HTMLCanvasElement>>(new Map());
+  const [loadProgress, setLoadProgress] = useState(0);
+  const [loadStage, setLoadStage] = useState("Inicializando el atlas");
+  const [mapReady, setMapReady] = useState(false);
   const [sel, setSel] = useState<Selection | null>(null);
   const [busy, setBusy] = useState(false);
   const [showList, setShowList] = useState(false);
@@ -184,8 +268,14 @@ export default function MundoClanes({ fortalezas, propio, regiones, exploradas, 
 
   useEffect(() => {
     let alive = true;
+    setMapReady(false);
+    setLoadProgress(4);
+    setLoadStage("Generando continentes y costas");
     void Promise.all([import("@/lib/game/world/art"), import("@/lib/game/world/map")]).then(([a, m]) => {
-      const map = m.buildWorldChunk(0, 0);
+      const center = buildClanChunk(0, 0);
+      const map = center.map;
+      setLoadProgress(36);
+      setLoadStage("Preparando la cartografía regional");
       const next: RenderWorld = {
         chunks: new Map(),
         chunkW: map.w * m.TILE,
@@ -193,11 +283,20 @@ export default function MundoClanes({ fortalezas, propio, regiones, exploradas, 
         artSet: a.buildArt(),
         regiones,
       };
-      next.chunks.set(chunkKey(0, 0), {
-        col: 0, row: 0, map, mini: bakeAtlasChunk(map, 0, 0),
-        zones: map.zones.filter((z) => regiones.includes(z.id)).map((z) => ({ id: z.id, x: z.x, y: z.y, r: z.r, nombre: REGION[z.id] ?? z.nombre })),
-      });
-      if (alive) setWorld(next);
+      next.chunks.set(chunkKey(0, 0), center);
+      if (alive) {
+        setLoadProgress(46);
+        setLoadStage("Precargando territorios cercanos");
+        const initial = [[0,0],[1,0],[-1,0],[0,1],[0,-1],[1,1],[-1,1],[1,-1],[-1,-1]] as const;
+        let done = 0;
+        for (const [cx,cy] of initial) {
+          if (cx !== 0 || cy !== 0) next.chunks.set(chunkKey(cx,cy),makeChunk(next,cx,cy));
+          done++;
+          setLoadProgress(46 + Math.round(done/initial.length*36));
+        }
+        setLoadStage("Esperando recursos cartográficos");
+        setWorld(next);
+      }
     }).catch(() => {
       if (alive) setWorld(null);
     });
@@ -221,9 +320,17 @@ export default function MundoClanes({ fortalezas, propio, regiones, exploradas, 
         drawFortaleza(g, a, { etapa: f.etapa, color: f.color, estandarte: "franjas", emblema: "sol", niveles }, 0, true);
         out.set(f.id, c);
       }
-      if (alive) setThumbs(out);
+      if (alive) {
+        setThumbs(out);
+        setLoadProgress(94);
+        setLoadStage("Verificando fortalezas y emblemas");
+      }
     }).catch(() => {
-      if (alive) setThumbs(new Map());
+      if (alive) {
+        setThumbs(new Map());
+        setLoadProgress(94);
+        setLoadStage("Mapa listo; algunas insignias se cargarán al acercarte");
+      }
     });
     return () => { alive = false; };
   }, [fortalezas]);
@@ -289,14 +396,12 @@ export default function MundoClanes({ fortalezas, propio, regiones, exploradas, 
       g.fillStyle = sea;
       g.fillRect(0, 0, W, H);
       const visible: RenderChunk[] = [];
-      let generatedThisFrame = 0;
       const request = (col: number, row: number) => {
         const key = chunkKey(col, row);
         let chunk = world.chunks.get(key);
-        if (!chunk && generatedThisFrame < 2) {
+        if (!chunk) {
           chunk = makeChunk(world, col, row);
           world.chunks.set(key, chunk);
-          generatedThisFrame++;
         }
         if (chunk) visible.push(chunk);
       };
@@ -312,17 +417,15 @@ export default function MundoClanes({ fortalezas, propio, regiones, exploradas, 
       for (const chunk of visible) {
         const originX = chunk.col * world.chunkW;
         const originY = chunk.row * world.chunkH;
-        const isFocus = chunk.col === focusCol && chunk.row === focusRow;
-        const wantsDetail = isFocus && z >= 0.16;
-        if (wantsDetail) buildChunkDetail(world, chunk);
-        const image = wantsDetail && chunk.ground ? chunk.ground : chunk.mini;
+        const wantsDetail = false;
+        const image = chunk.mini;
         const px = sx(originX);
         const py = sy(originY);
         g.drawImage(image, px, py, world.chunkW * z, world.chunkH * z);
 
         // Los nombres de región aparecen solo en la escala de atlas;
         // al acercarse, manda el arte pixel-art del terreno.
-        if (!wantsDetail && !(chunk.col === 0 && chunk.row === 0) && z >= 0.035 && z < 0.16 && chunk.zones.length) {
+        if (!(chunk.col === 0 && chunk.row === 0) && z >= 0.035 && z < 0.16 && chunk.zones.length) {
           const region = chunk.zones[0];
           const labelX = px + region.x * z;
           const labelY = py + region.y * z;
@@ -381,6 +484,12 @@ export default function MundoClanes({ fortalezas, propio, regiones, exploradas, 
         }
       }
 
+      if (!mapReady && thumbs.size >= fortalezas.length && world.chunks.has("1:0") && world.chunks.has("-1:0") && world.chunks.has("0:1") && world.chunks.has("0:-1")) {
+        setLoadProgress(100);
+        setLoadStage("Atlas listo");
+        setMapReady(true);
+      }
+
       // Límite superior de memoria cuando se hace un barrido rápido por el mapa.
       if (world.chunks.size > MAX_CACHED_CHUNKS) {
         const keep = [...world.chunks.entries()]
@@ -397,7 +506,7 @@ export default function MundoClanes({ fortalezas, propio, regiones, exploradas, 
     };
     raf = requestAnimationFrame(draw);
     return () => cancelAnimationFrame(raf);
-  }, [world, thumbs, fortalezas, propio]);
+  }, [world, thumbs, fortalezas, propio, mapReady, mapReady ? "ready" : "loading"]);
 
   useEffect(() => {
     const el = wrap.current;
@@ -519,9 +628,23 @@ export default function MundoClanes({ fortalezas, propio, regiones, exploradas, 
 
   return (
     <section className={styles.mundo}>
-      <div ref={wrap} className={styles.mundoMapa} role="application" aria-label="Mundo de clanes procedural. Arrastra para explorar territorios sin bordes, usa la rueda para acercar y selecciona regiones o fortalezas.">
+      <div ref={wrap} className={styles.mundoMapa} data-map-ready={mapReady ? "true" : "false"} role="application" aria-label="Mundo de clanes procedural. Arrastra para explorar territorios sin bordes, usa la rueda para acercar y selecciona regiones o fortalezas.">
         <canvas ref={canvas} className={styles.mundoCanvas} />
-        {!world && <p className={styles.mundoCargando}>Cargando el mundo…</p>}
+        {!mapReady && (
+          <div className={styles.mundoLoadOverlay} role="status" aria-live="polite" aria-label="Preparando el mapa de clanes">
+            <div aria-hidden="true" className={styles.mundoLoadGrid} />
+            <section className={styles.mundoLoadCard}>
+              <p className={styles.mundoLoadBrand}>PEAKSCORE</p>
+              <div className={styles.mundoLoadFrame}>
+                <h2>ATLAS DE CLANES</h2>
+                <p>GENERANDO EL NUEVO MUNDO</p>
+              </div>
+              <div className={styles.mundoLoadMeta}><span>{loadStage}</span><b>{loadProgress}%</b></div>
+              <div className={styles.mundoLoadTrack}><span style={{ width: loadProgress + "%" }} /></div>
+              <p className={styles.mundoLoadFoot}>CONTINENTES · REGIONES · FORTALEZAS</p>
+            </section>
+          </div>
+        )}
         <div className={styles.mundoZoom}>
           <button type="button" aria-label="Acercar" onClick={() => zoom(1.3)}>+</button>
           <button type="button" aria-label="Alejar" onClick={() => zoom(1 / 1.3)}>−</button>

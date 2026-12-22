@@ -854,14 +854,14 @@ type WorldContinent = { cx: number; cy: number; rx: number; ry: number; rotation
 // Formas principales colocadas como un atlas, no como manchas aleatorias.
 // Las masas pequeñas son islas y archipiélagos que separan las rutas marítimas.
 const WORLD_CONTINENTS: WorldContinent[] = [
-  { cx: 20, cy: -10, rx: 690, ry: 535, rotation: -0.15 },
-  { cx: 1450, cy: -140, rx: 390, ry: 560, rotation: 0.28 },
+  { cx: 20, cy: -10, rx: 690, ry: 500, rotation: -0.15 },
+  { cx: 1700, cy: -300, rx: 390, ry: 560, rotation: 0.28 },
   { cx: -980, cy: 420, rx: 510, ry: 400, rotation: -0.24 },
   { cx: 420, cy: 970, rx: 480, ry: 320, rotation: 0.16 },
   { cx: -380, cy: -880, rx: 280, ry: 220, rotation: 0.05 },
   { cx: 1160, cy: 770, rx: 210, ry: 160, rotation: -0.22 },
   { cx: -1300, cy: -730, rx: 240, ry: 175, rotation: 0.3 },
-  { cx: -795, cy: -420, rx: 330, ry: 240, rotation: -0.1 },
+  { cx: -730, cy: -415, rx: 260, ry: 300, rotation: 0.05 },
 ];
 
 const WORLD_RIVERS: { points: Pt[]; minX: number; maxX: number; minY: number; maxY: number }[] = [
@@ -875,7 +875,7 @@ const WORLD_RIVERS: { points: Pt[]; minX: number; maxX: number; minY: number; ma
   },
 ];
 
-function continentScore(x: number, y: number, shape: WorldContinent, warp: number) {
+function continentScore(x: number, y: number, shape: WorldContinent, coast: number) {
   const dx = x - shape.cx;
   const dy = y - shape.cy;
   const c = Math.cos(shape.rotation);
@@ -883,9 +883,7 @@ function continentScore(x: number, y: number, shape: WorldContinent, warp: numbe
   const u = (dx * c - dy * s) / shape.rx;
   const v = (dx * s + dy * c) / shape.ry;
   const distance = Math.hypot(u, v);
-  const coast = (noise2(x / 145, y / 130, WORLD_FIELD_SEED + 35) - 0.5) * 0.12
-    + (noise2(x / 43, y / 39, WORLD_FIELD_SEED + 36) - 0.5) * 0.045;
-  return 0.55 + (1 - distance) * 0.22 + coast + warp;
+  return 0.55 + (1 - distance) * 0.22 + coast;
 }
 
 function worldLandScore(globalX: number, globalY: number) {
@@ -897,19 +895,30 @@ function worldLandScore(globalX: number, globalY: number) {
     + (noise2(globalX / 68, globalY / 72, WORLD_FIELD_SEED + 34) - 0.5) * 26;
   const x = globalX + warpX;
   const y = globalY + warpY;
-  const warp = 0;
+  const coast = (noise2(x / 145, y / 130, WORLD_FIELD_SEED + 35) - 0.5) * 0.12
+    + (noise2(x / 43, y / 39, WORLD_FIELD_SEED + 36) - 0.5) * 0.045;
   let best = 0.28;
 
   for (const shape of WORLD_CONTINENTS) {
-    best = Math.max(best, continentScore(x, y, shape, warp));
+    best = Math.max(best, continentScore(x, y, shape, coast));
   }
 
   // Más allá del atlas central, aparecen masas nuevas mediante una cuadrícula
-  // determinista de celdas grandes. Cada una cambia de centro, radio y forma.
+  // determinista de celdas grandes. Se consultan solo celdas cercanas al tile,
+  // para no pagar nueve distancias por cada píxel del terreno.
   const cellX = Math.floor(globalX / 2000);
   const cellY = Math.floor(globalY / 1800);
-  for (let cy = cellY - 1; cy <= cellY + 1; cy++) {
-    for (let cx = cellX - 1; cx <= cellX + 1; cx++) {
+  const localX = globalX - cellX * 2000;
+  const localY = globalY - cellY * 1800;
+  const candidateX = [cellX];
+  const candidateY = [cellY];
+  if (localX < 110) candidateX.push(cellX - 1);
+  if (localX > 1890) candidateX.push(cellX + 1);
+  if (localY < 100) candidateY.push(cellY - 1);
+  if (localY > 1700) candidateY.push(cellY + 1);
+
+  for (const cy of candidateY) {
+    for (const cx of candidateX) {
       if (Math.abs(cx) <= 1 && Math.abs(cy) <= 1) continue;
       if (hash2(cx, cy, WORLD_FIELD_SEED + 500) < 0.18) continue;
       const centerX = cx * 2000 + 1000 + (hash2(cx, cy, WORLD_FIELD_SEED + 501) - 0.5) * 520;
@@ -919,7 +928,7 @@ function worldLandScore(globalX: number, globalY: number) {
       const rotation = (hash2(cx, cy, WORLD_FIELD_SEED + 505) - 0.5) * 0.7;
       best = Math.max(best, continentScore(x, y, {
         cx: centerX, cy: centerY, rx, ry, rotation,
-      }, warp));
+      }, coast));
     }
   }
   return best;

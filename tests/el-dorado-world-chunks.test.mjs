@@ -24,9 +24,13 @@ const {
   buildClanWorldChunk,
   buildClanAtlasChunk,
   CLAN_ATLAS_SAMPLE_STEP,
+  clanChunkIntersectsContinent,
   clanContinentCenterForChunk,
   CLAN_CONTINENT_RADIUS_X,
   CLAN_CONTINENT_RADIUS_Y,
+  CLAN_CITY_SPACING_X,
+  CLAN_CITY_SPACING_Y,
+  CLAN_CITY_PRELOAD_MARGIN,
 } = await jiti.import("../lib/game/world/clan-map.ts");
 
 const clanMapSource = readFileSync(new URL("../lib/game/world/clan-map.ts", import.meta.url), "utf8");
@@ -209,11 +213,29 @@ test("el atlas genera océano entre continentes y una segunda masa terrestre", (
   assert.equal(nextContinent.zones.length, 1, "el nuevo continente debe ofrecer una región segura");
 });
 
-test("el tamaño del continente y los chunks del atlas se calculan a escala global", () => {
-  assert.ok(CLAN_CONTINENT_RADIUS_X * 2 > MAP_W * 10);
-  assert.ok(CLAN_CONTINENT_RADIUS_Y * 2 > MAP_H * 5);
+test("cada continente tiene escala de ciudad metropolitana y no de continente gigante", () => {
+  const widthInChunks = (CLAN_CONTINENT_RADIUS_X * 2) / MAP_W;
+  const heightInChunks = (CLAN_CONTINENT_RADIUS_Y * 2) / MAP_H;
+  assert.ok(widthInChunks >= 3 && widthInChunks <= 3.5, "la ciudad debe ocupar unas 3.1 celdas de ancho");
+  assert.ok(heightInChunks >= 2.5 && heightInChunks <= 3, "la ciudad debe ocupar unas 2.8 celdas de alto");
+  assert.ok(CLAN_CITY_SPACING_X - CLAN_CONTINENT_RADIUS_X * 2 > 50, "debe quedar océano entre ciudades");
+  assert.ok(CLAN_CITY_SPACING_Y - CLAN_CONTINENT_RADIUS_Y * 2 > 50, "debe quedar océano entre ciudades");
+  assert.equal(CLAN_CITY_PRELOAD_MARGIN, 1.12);
   assert.equal(MAP_W, 136);
   assert.equal(MAP_H, 104);
+});
+
+test("la precarga metropolitana incluye la costa y evita generar océanos lejanos", () => {
+  const center = clanContinentCenterForChunk(0, 0);
+  const selected = [];
+  for (let y = -5; y <= 5; y++) {
+    for (let x = -5; x <= 5; x++) {
+      if (clanChunkIntersectsContinent(x, y, center)) selected.push(x + ":" + y);
+    }
+  }
+  assert.ok(selected.includes("0:0"), "el chunk inicial siempre debe quedar dentro de la ciudad");
+  assert.ok(selected.length >= 15 && selected.length <= 19, "solo se precargan la ciudad y su costa inmediata");
+  assert.ok(selected.length < 22, "no se debe precargar el océano remoto");
 });
 
 test("el atlas no llama a makeChunk inexistente y usa buildClanChunk en todos los caminos", () => {
@@ -230,8 +252,8 @@ test("el atlas de clanes comparte un generador continental y deja etiquetas regi
   assert.doesNotMatch(source, /buildClanWorldChunk/);
   assert.match(source, /buildClanAtlasChunk/);
   assert.doesNotMatch(source, /m\.buildWorldChunk\(0, 0\)/);
-  assert.match(source, /REGION_LABEL_STRIDE = 5/);
-  assert.match(source, /Una etiqueta por macroregión/);
+  assert.match(source, /REGION_LABEL_STRIDE = 3/);
+  assert.match(source, /Una etiqueta por macroregión de 3 × 3 chunks/);
   assert.match(source, /clanContinentCenterForChunk/);
   assert.match(source, /Preparando la cuadrícula del continente/);
   assert.match(source, /Cartografiando sector/);

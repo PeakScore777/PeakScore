@@ -225,21 +225,30 @@ export default function MundoClanes({ fortalezas, propio, regiones, exploradas, 
       setLoadProgress(36);
       setLoadStage("Calculando la extensión continental");
 
+      const continent = clanContinentCenterForChunk(anchorX, anchorY);
       const continentWidth = CLAN_CONTINENT_RADIUS_X * 2 * TILE;
       const continentHeight = CLAN_CONTINENT_RADIUS_Y * 2 * TILE;
+      const viewportWidth = wrap.current?.clientWidth ?? window.innerWidth;
+      const viewportHeight = wrap.current?.clientHeight ?? window.innerHeight;
       const fit = Math.max(0.018, Math.min(0.12,
         next.chunkW > 0 && next.chunkH > 0
           ? Math.min(
-              (wrap.current?.clientWidth ?? window.innerWidth) / (continentWidth * 1.16),
-              (wrap.current?.clientHeight ?? window.innerHeight) / (continentHeight * 1.16),
+              viewportWidth / (continentWidth * 1.16),
+              viewportHeight / (continentHeight * 1.16),
             )
           : 0.018,
       ));
-      const halfCols = Math.ceil(((wrap.current?.clientWidth ?? window.innerWidth) / fit / 2) / next.chunkW);
-      const halfRows = Math.ceil(((wrap.current?.clientHeight ?? window.innerHeight) / fit / 2) / next.chunkH);
-      const offsets: { dx: number; dy: number }[] = [];
-      for (let dy = -halfRows; dy <= halfRows; dy++) {
-        for (let dx = -halfCols; dx <= halfCols; dx++) offsets.push({ dx, dy });
+      const viewCenterX = (continent.tileX + 44.5) * TILE;
+      const viewCenterY = (continent.tileY + 58.5) * TILE;
+      const viewCenterCol = Math.floor(viewCenterX / next.chunkW);
+      const viewCenterRow = Math.floor(viewCenterY / next.chunkH);
+      const halfCols = Math.ceil((viewportWidth / fit / 2) / next.chunkW);
+      const halfRows = Math.ceil((viewportHeight / fit / 2) / next.chunkH);
+      const offsets: { col: number; row: number }[] = [];
+      for (let row = viewCenterRow - halfRows; row <= viewCenterRow + halfRows; row++) {
+        for (let col = viewCenterCol - halfCols; col <= viewCenterCol + halfCols; col++) {
+          offsets.push({ col, row });
+        }
       }
 
       setLoadProgress(46);
@@ -247,12 +256,10 @@ export default function MundoClanes({ fortalezas, propio, regiones, exploradas, 
       const required: string[] = [];
       for (let i = 0; i < offsets.length; i++) {
         if (!alive) return;
-        const { dx, dy } = offsets[i];
-        const col = anchorX + dx;
-        const row = anchorY + dy;
+        const { col, row } = offsets[i];
         const key = chunkKey(col, row);
         required.push(key);
-        if (dx !== 0 || dy !== 0) next.chunks.set(key, makeChunk(next, col, row));
+        if (!next.chunks.has(key)) next.chunks.set(key, makeChunk(next, col, row));
 
         setLoadProgress((current) => Math.max(current, 46 + Math.round(((i + 1) / offsets.length) * 46)));
         if (i % 4 === 3) {

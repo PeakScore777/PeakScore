@@ -447,16 +447,6 @@ export default function MundoClanes({ fortalezas, propio, regiones, exploradas, 
           g.restore();
         }
 
-        if (wantsDetail && chunk.objects) {
-          g.save();
-          g.translate(px, py);
-          g.scale(z, z);
-          for (const o of chunk.objects) {
-            g.drawImage(o.sprite.canvas, o.x - o.sprite.ax, o.y - o.sprite.ay, o.sprite.canvas.width, o.sprite.canvas.height);
-          }
-          g.restore();
-        }
-
         const clanItems = fortalezas.filter((f) =>
           chunkCoordinate(f, "x") === chunk.col && chunkCoordinate(f, "y") === chunk.row,
         );
@@ -484,7 +474,10 @@ export default function MundoClanes({ fortalezas, propio, regiones, exploradas, 
         }
       }
 
-      if (!mapReady && thumbs.size >= fortalezas.length && world.chunks.has("1:0") && world.chunks.has("-1:0") && world.chunks.has("0:1") && world.chunks.has("0:-1")) {
+      const requiredChunks = ["0:0", "1:0", "-1:0", "0:1", "0:-1", "1:1", "-1:1", "1:-1", "-1:-1"];
+      const initialTerrainReady = requiredChunks.every((key) => world.chunks.has(key));
+      const allFortressThumbnailsReady = fortalezas.every((fortress) => thumbs.has(fortress.id));
+      if (!mapReady && initialTerrainReady && allFortressThumbnailsReady) {
         setLoadProgress(100);
         setLoadStage("Atlas listo");
         setMapReady(true);

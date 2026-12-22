@@ -360,6 +360,41 @@ export default function MundoClanes({ fortalezas, propio, regiones, exploradas, 
               if (!detailArtSet.current) detailArtSet.current = artModule.buildArt();
               const map = buildClanWorldChunk(chunk.col, chunk.row);
               const baked = artModule.bakeGround(map);
+
+              // Nieve visible también en el zoom de calle, sin cambiar el arte
+              // base de El Dorado para sus otros mundos.
+              const snow = baked.canvas.getContext("2d");
+              if (snow) {
+                const tilePixels = TILE * artModule.GROUND_SCALE;
+                const originX = chunk.col * map.w - 44;
+                const originY = chunk.row * map.h - 58;
+                snow.save();
+                snow.globalCompositeOperation = "screen";
+                for (let ty = 0; ty < map.h; ty++) {
+                  for (let tx = 0; tx < map.w; tx++) {
+                    const terrain = map.ground[ty * map.w + tx];
+                    if (terrain !== T.STONE && terrain !== T.PARAMO) continue;
+                    const globalX = originX + tx;
+                    const globalY = originY + ty;
+                    const alpineDistance = Math.sqrt(
+                      ((globalX - (CLAN_CITY_CENTER_X + 190)) / 188) ** 2 +
+                      ((globalY - (CLAN_CITY_CENTER_Y - 170)) / 185) ** 2,
+                    );
+                    if (alpineDistance > 1.12) continue;
+                    if (
+                      terrain === T.STONE ||
+                      hash2(globalX, globalY, CLAN_WORLD_SEED + 92) < 0.22
+                    ) {
+                      snow.fillStyle = terrain === T.STONE
+                        ? "rgba(222, 235, 244, 0.42)"
+                        : "rgba(210, 226, 237, 0.22)";
+                      snow.fillRect(tx * tilePixels, ty * tilePixels, tilePixels, tilePixels);
+                    }
+                  }
+                }
+                snow.restore();
+              }
+
               chunk.detail = { map, ground: baked.canvas };
               detailLru.current.delete(key);
               detailLru.current.set(key, chunk);

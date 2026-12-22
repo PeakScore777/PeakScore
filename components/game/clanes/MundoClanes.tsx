@@ -5,7 +5,6 @@ import { worldRegionKey, T, TILE, type WorldMap, type WorldChunkPosition } from 
 import { hash2 } from "@/lib/game/world/pixel";
 import {
   buildClanAtlasChunk,
-  buildClanWorldChunk,
   clanContinentCenterForChunk,
   clanTerrainAtGlobalTile,
   CLAN_CONTINENT_RADIUS_X,

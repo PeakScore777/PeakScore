@@ -371,8 +371,8 @@ export function buildClanWorldChunk(chunkX: number, chunkY: number): WorldMap {
 
   // Vegetación y elementos naturales, colocados con semilla global para que
   // el borde entre chunks no duplique ni desplace árboles.
-  for (let y = 3; y < h - 3 && objects.length < 210; y += 3) {
-    for (let x = 3; x < w - 3 && objects.length < 210; x += 3) {
+  for (let y = 3; y < h - 3 && objects.length < 150; y += 3) {
+    for (let x = 3; x < w - 3 && objects.length < 150; x += 3) {
       const terrain = ground[y * w + x];
       const gx = originX + x;
       const gy = originY + y;
@@ -390,30 +390,57 @@ export function buildClanWorldChunk(chunkX: number, chunkY: number): WorldMap {
     }
   }
 
-  // Tejido residencial: pequeñas casas y servicios cada pocas manzanas.
-  // La cuadrícula usa coordenadas globales para ser continua entre chunks.
+  // Barrios y asentamientos separados por bioma, como en un mapa de Battle Royale.
+  // Sus posiciones usan coordenadas globales para que nunca salten entre chunks.
+  const settlements = [
+    { x: CLAN_CITY_CENTER_X, y: CLAN_CITY_CENTER_Y, radius: 92 },
+    { x: CLAN_CITY_CENTER_X - 218, y: CLAN_CITY_CENTER_Y - 148, radius: 54 },
+    { x: CLAN_CITY_CENTER_X + 204, y: CLAN_CITY_CENTER_Y - 178, radius: 42 },
+    { x: CLAN_CITY_CENTER_X + 174, y: CLAN_CITY_CENTER_Y + 188, radius: 50 },
+    { x: CLAN_CITY_CENTER_X - 194, y: CLAN_CITY_CENTER_Y + 166, radius: 46 },
+  ];
   const firstHouseX = Math.ceil((originX + 10 - CLAN_CITY_CENTER_X) / 28) * 28 + CLAN_CITY_CENTER_X;
   const firstHouseY = Math.ceil((originY + 10 - CLAN_CITY_CENTER_Y) / 24) * 24 + CLAN_CITY_CENTER_Y;
-  for (let gy = firstHouseY; gy < originY + h - 8 && objects.length < 210; gy += 24) {
-    for (let gx = firstHouseX; gx < originX + w - 8 && objects.length < 210; gx += 28) {
+  for (let gy = firstHouseY; gy < originY + h - 8 && objects.length < 195; gy += 24) {
+    for (let gx = firstHouseX; gx < originX + w - 8 && objects.length < 195; gx += 28) {
       const x = gx - originX;
       const y = gy - originY;
       if (x < 8 || y < 8 || x >= w - 8 || y >= h - 8) continue;
-      // Reservar una plaza sin edificios alrededor de la fortaleza propia.
-      if (Math.hypot(gx - CLAN_CITY_CENTER_X, gy - CLAN_CITY_CENTER_Y) < 28) continue;
+      // Mantener vacío el patio central de la fortaleza.
+      if (Math.hypot(gx - CLAN_CITY_CENTER_X, gy - CLAN_CITY_CENTER_Y) < 29) continue;
+      const district = settlements.find((area) => Math.hypot(gx - area.x, gy - area.y) < area.radius);
+      if (!district) continue;
       const terrain = ground[y * w + x];
-      if (![T.GRASS, T.MEADOW, T.FOREST, T.PARAMO].includes(terrain as never)) continue;
-      if (hash2(gx, gy, CLAN_WORLD_SEED + 84) > 0.38) continue;
+      if (![T.GRASS, T.MEADOW, T.FOREST, T.PARAMO, T.DESERT, T.SWAMP].includes(terrain as never)) continue;
+      if (hash2(gx, gy, CLAN_WORLD_SEED + 84) > 0.52) continue;
       addObject("casa", x, y, hash2(gx, gy, CLAN_WORLD_SEED + 85) > 0.68 ? 1 : 0);
 
       const serviceRoll = hash2(gx, gy, CLAN_WORLD_SEED + 86);
-      if (serviceRoll < 0.08 && objects.length < 210) addObject("farol", x + 4, y + 3, 0);
-      else if (serviceRoll > 0.92 && objects.length < 210) addObject("arbusto", x + 4, y + 3, 1);
+      if (serviceRoll < 0.10 && objects.length < 205) addObject("farol", x + 4, y + 3, 0);
+      else if (serviceRoll > 0.91 && objects.length < 205) addObject("arbusto", x + 4, y + 3, 1);
     }
   }
 
-  // Hito residencial fijo y continuo entre chunks: el distrito tiene casas y árboles
-  // incluso si cambia la semilla de los adornos aleatorios.
+  // POI reconocibles desde el mapa: campamento selvático, torre alpina,
+  // ruinas del desierto, cueva de los humedales y puesto de las llanuras.
+  const pointsOfInterest = [
+    { x: CLAN_CITY_CENTER_X - 218, y: CLAN_CITY_CENTER_Y - 148, kind: "puesto" as const, v: 0 },
+    { x: CLAN_CITY_CENTER_X + 204, y: CLAN_CITY_CENTER_Y - 178, kind: "torre" as const, v: 0 },
+    { x: CLAN_CITY_CENTER_X + 174, y: CLAN_CITY_CENTER_Y + 188, kind: "templo" as const, v: 0 },
+    { x: CLAN_CITY_CENTER_X - 194, y: CLAN_CITY_CENTER_Y + 166, kind: "cueva" as const, v: 0 },
+    { x: CLAN_CITY_CENTER_X + 18, y: CLAN_CITY_CENTER_Y + 258, kind: "puesto" as const, v: 0 },
+  ];
+  for (const poi of pointsOfInterest) {
+    const localX = poi.x - originX;
+    const localY = poi.y - originY;
+    if (localX < 5 || localY < 5 || localX >= w - 5 || localY >= h - 5) continue;
+    const terrain = ground[localY * w + localX];
+    if (isLand(terrain) && terrain !== T.PATH && objects.length < 210) {
+      addObject(poi.kind, localX, localY, poi.v);
+    }
+  }
+
+  // Árboles y casas de referencia junto a la fortaleza y en el barrio sur.
   const residentialLandmarks = [
     { x: CLAN_CITY_CENTER_X + 38, y: CLAN_CITY_CENTER_Y + 22, kind: "casa" as const, v: 1 },
     { x: CLAN_CITY_CENTER_X + 52, y: CLAN_CITY_CENTER_Y + 28, kind: "arbol" as const, v: 1 },
@@ -425,12 +452,10 @@ export function buildClanWorldChunk(chunkX: number, chunkY: number): WorldMap {
     const localY = landmark.y - originY;
     if (localX < 4 || localY < 4 || localX >= w - 4 || localY >= h - 4) continue;
     const terrain = ground[localY * w + localX];
-    if (isLand(terrain) && terrain !== T.PATH) addObject(landmark.kind, localX, localY, landmark.v);
+    if (isLand(terrain) && terrain !== T.PATH && objects.length < 210) {
+      addObject(landmark.kind, localX, localY, landmark.v);
+    }
   }
-
-  // Hitos públicos para que el mapa tenga lectura de ciudad.
-  if (col === 0 && row === 1) addObject("puesto", 27, 43, 0);
-  if (col === 1 && row === 0) addObject("torre", 45, 38, 0);
 
   for (let y = 0; y < ch; y++) {
     const tileY = Math.floor((y * CELL) / TILE);

@@ -386,7 +386,6 @@ export default function MundoClanes({ fortalezas, propio, regiones, exploradas, 
       for (const chunk of visible) {
         const originX = chunk.col * world.chunkW;
         const originY = chunk.row * world.chunkH;
-        const wantsDetail = false;
         const image = chunk.mini;
         const px = sx(originX);
         const py = sy(originY);

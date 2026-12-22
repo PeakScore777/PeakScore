@@ -108,6 +108,7 @@ export type WorldEvents = {
   encounter: (enemy: Actor) => void;
   zone: (zone: Zone | null) => void;
   respawnEnemy: (enemy: Actor) => void;
+  travel: (direction: import("./map").WorldDirection) => void;
 };
 
 type Particle = { kind: "mariposa" | "luciernaga" | "hoja" | "niebla" | "humo" | "lluvia" | "salpica" | "chispa" | "brillo" | "pajaro" | "texto" | "brasa"; x: number; y: number; vx: number; vy: number; life: number; max: number; color: string; size: number; seed: number; text?: string };
@@ -171,6 +172,7 @@ export class World {
   onAmbientLine: ((npcId: string, text: string, index: number) => void) | null = null;
   private flashUntil = 0;
   private graceUntil = 0;
+  private travelTriggered = false;
 
   /** Minutos del día (0..1439). */
   clock = 8 * 60;
@@ -371,6 +373,7 @@ export class World {
     this.player.x = x;
     this.player.y = y;
     this.player.dir = dir;
+    this.travelTriggered = false;
     this.snapCamera();
   }
 
@@ -730,6 +733,26 @@ export class World {
         this.onFootstep?.();
         if (terrain === T.PATH || terrain === T.SAND) this.spawnParticle("chispa", p.x + (Math.random() - 0.5) * 8, p.y, terrain === T.SAND ? "#e5c98d" : "#b88b57");
         if (this.rain > 0.3) this.spawnParticle("salpica", p.x, p.y, "#bfe6ff");
+      }
+    }
+
+    // Salidas a los cuatro territorios vecinos. Solo se activa al caminar hacia fuera.
+    if (!this.infernal && !this.travelTriggered) {
+      const mapW = this.map.w * TILE;
+      const mapH = this.map.h * TILE;
+      const nearX = Math.abs(p.x - mapW / 2) <= TILE * 3;
+      const nearY = Math.abs(p.y - mapH / 2) <= TILE * 3;
+      const direction =
+        (p.x <= TILE * 0.9 && ix < -0.2 && nearY) ? "west" :
+        (p.x >= mapW - TILE * 0.9 && ix > 0.2 && nearY) ? "east" :
+        (p.y <= TILE * 0.9 && iy < -0.2 && nearX) ? "north" :
+        (p.y >= mapH - TILE * 0.9 && iy > 0.2 && nearX) ? "south" : null;
+      if (direction && this.events.travel) {
+        this.travelTriggered = true;
+        p.moving = false;
+        p.running = false;
+        this.setPaused(true);
+        this.events.travel(direction);
       }
     }
   }

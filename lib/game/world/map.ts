@@ -69,6 +69,32 @@ export type NpcSpawn = {
   boat?: { id: string; dx: number; dy: number; dir: 0 | 1 | 2 | 3 };
 };
 export type Zone = { id: string; nombre: string; x: number; y: number; r: number; nivel: string };
+export type WorldDirection = "north" | "south" | "east" | "west";
+export type WorldChunkPosition = { x: number; y: number };
+
+const signedBase36 = (value: number) => `${value < 0 ? "m" : "p"}${Math.abs(Math.trunc(value)).toString(36)}`;
+export function worldRegionKey(chunkX: number, chunkY: number, region: string) {
+  return `w-${signedBase36(chunkX)}-${signedBase36(chunkY)}-${region}`;
+}
+export function parseWorldRegionKey(value: string) {
+  const match = /^w-([pm][0-9a-z]{1,8})-([pm][0-9a-z]{1,8})-([a-z-]{2,24})$/.exec(value);
+  if (!match) return null;
+  const decode = (part: string) => (part[0] === "m" ? -1 : 1) * Number.parseInt(part.slice(1), 36);
+  const x = decode(match[1]);
+  const y = decode(match[2]);
+  if (!Number.isSafeInteger(x) || !Number.isSafeInteger(y) || Math.abs(x) > 1_000_000 || Math.abs(y) > 1_000_000) return null;
+  return { chunkX: x, chunkY: y, region: match[3] };
+}
+
+/** Semilla estable por coordenada. El territorio original conserva su semilla histórica. */
+export function worldChunkSeed(chunkX: number, chunkY: number) {
+  if (chunkX === 0 && chunkY === 0) return 7719;
+  let seed = 7719;
+  seed = Math.imul(seed ^ Math.imul(chunkX | 0, 0x45d9f3b), 0x45d9f3b);
+  seed = Math.imul(seed ^ Math.imul(chunkY | 0, 0x119de1f3), 0x45d9f3b);
+  seed ^= seed >>> 16;
+  return seed >>> 0 || 1;
+}
 
 export type WorldMap = {
   w: number;
@@ -273,6 +299,20 @@ export function buildWorld(seed = 7719): WorldMap {
   // Cultivos al suroeste de la aldea.
   for (let y = 63; y <= 69; y++) for (let x = 29; x <= 37; x++) set(x, y, T.FIELD);
 
+  // Senderos de salida que conectan este territorio con los chunks vecinos.
+  const exitX = Math.floor(w / 2);
+  const exitY = Math.floor(h / 2);
+  for (let d = 0; d < 10; d++) for (let offset = -2; offset <= 2; offset++) {
+    if (exitX + offset >= 0 && exitX + offset < w) {
+      set(exitX + offset, d, T.PATH);
+      set(exitX + offset, h - 1 - d, T.PATH);
+    }
+    if (exitY + offset >= 0 && exitY + offset < h) {
+      set(d, exitY + offset, T.PATH);
+      set(w - 1 - d, exitY + offset, T.PATH);
+    }
+  }
+
   // ------------------------------------------------------------- Objetos
 
   const objects: WorldObject[] = [];
@@ -285,6 +325,10 @@ export function buildWorld(seed = 7719): WorldMap {
     return o;
   };
   const reserve = (tx: number, ty: number, r: number) => keepOut.push({ x: tx, y: ty, r });
+  reserve(exitX, 1, 6);
+  reserve(exitX, h - 2, 6);
+  reserve(1, exitY, 6);
+  reserve(w - 2, exitY, 6);
 
   // Aldea.
   const houses: [string, number, number, number, string][] = [
@@ -693,9 +737,17 @@ export function buildWorld(seed = 7719): WorldMap {
     const f = o.kind === "edificio" ? EDIFICIO_PIE[EDIFICIOS[o.v]] : o.kind === "deco" ? decoPie(o.ref ?? "") : FOOTPRINT[o.kind];
     if (f) blockRect(o.x - f[0] / 2, o.y - f[1], o.x + f[0] / 2, o.y);
   }
-  // El borde del mapa siempre es pared.
+  // El borde normalmente es pared, salvo los cuatro senderos de viaje.
   for (let cx = 0; cx < cw; cx++) { solid[cx] = 1; solid[(ch - 1) * cw + cx] = 1; }
   for (let cy = 0; cy < ch; cy++) { solid[cy * cw] = 1; solid[cy * cw + cw - 1] = 1; }
+  const exitCellX = Math.floor(cw / 2);
+  const exitCellY = Math.floor(ch / 2);
+  for (let depth = 0; depth < 3; depth++) for (let offset = -2; offset <= 2; offset++) {
+    solid[depth * cw + exitCellX + offset] = 0;
+    solid[(ch - 1 - depth) * cw + exitCellX + offset] = 0;
+    solid[(exitCellY + offset) * cw + depth] = 0;
+    solid[(exitCellY + offset) * cw + cw - 1 - depth] = 0;
+  }
 
   // ------------------------------------------------------------- Vida
 
@@ -769,6 +821,58 @@ export function buildWorld(seed = 7719): WorldMap {
   return {
     w, h, ground, solid, cw, ch, objects, pois, spawns, npcs, zones: ZONES, seed,
     start: { x: t2p(VILLAGE.x), y: t2p(VILLAGE.y + 2.4) },
+  };
+}
+
+/** Genera un territorio determinista a partir de coordenadas globales. */
+export function buildWorldChunk(chunkX: number, chunkY: number): WorldMap {
+  const seed = worldChunkSeed(chunkX, chunkY);
+  const base = buildWorld(seed);
+  if (chunkX === 0 && chunkY === 0) return base;
+  const flipX = hash2(chunkX, chunkY, seed + 71) > 0.5;
+  const flipY = hash2(chunkX, chunkY, seed + 137) > 0.5;
+  const prefix = `w${signedBase36(chunkX)}-${signedBase36(chunkY)}-`;
+  if (!flipX && !flipY) {
+    return {
+      ...base,
+      objects: base.objects.map((o) => ({ ...o, id: prefix + o.id })),
+      spawns: base.spawns.map((z) => ({ ...z, id: prefix + z.id })),
+      npcs: base.npcs.map((n) => n.boat ? { ...n, boat: { ...n.boat, id: prefix + n.boat.id } } : n),
+    };
+  }
+
+  const ground = new Uint8Array(base.ground.length);
+  for (let y = 0; y < base.h; y++) for (let x = 0; x < base.w; x++) {
+    const nx = flipX ? base.w - 1 - x : x;
+    const ny = flipY ? base.h - 1 - y : y;
+    ground[ny * base.w + nx] = base.ground[y * base.w + x];
+  }
+  const solid = new Uint8Array(base.solid.length);
+  for (let y = 0; y < base.ch; y++) for (let x = 0; x < base.cw; x++) {
+    const nx = flipX ? base.cw - 1 - x : x;
+    const ny = flipY ? base.ch - 1 - y : y;
+    solid[ny * base.cw + nx] = base.solid[y * base.cw + x];
+  }
+  const px = (x: number) => flipX ? base.w * TILE - x : x;
+  const py = (y: number) => flipY ? base.h * TILE - y : y;
+  const dir = (d: 0 | 1 | 2 | 3): 0 | 1 | 2 | 3 => {
+    if (flipX && d === 1) return 3;
+    if (flipX && d === 3) return 1;
+    if (flipY && d === 0) return 2;
+    if (flipY && d === 2) return 0;
+    return d;
+  };
+  return {
+    ...base, ground, solid,
+    objects: base.objects.map((o) => ({ ...o, id: prefix + o.id, x: px(o.x), y: py(o.y) })),
+    pois: base.pois.map((p) => ({ ...p, x: px(p.x), y: py(p.y) })),
+    spawns: base.spawns.map((z) => ({ ...z, id: prefix + z.id, x: px(z.x), y: py(z.y) })),
+    npcs: base.npcs.map((n) => ({
+      ...n, x: px(n.x), y: py(n.y),
+      ...(n.boat ? { boat: { ...n.boat, id: prefix + n.boat.id, dx: flipX ? -n.boat.dx : n.boat.dx, dy: flipY ? -n.boat.dy : n.boat.dy, dir: dir(n.boat.dir) } } : {}),
+    })),
+    zones: base.zones.map((z) => ({ ...z, x: px(z.x), y: py(z.y) })),
+    start: { x: px(base.start.x), y: py(base.start.y) },
   };
 }
 

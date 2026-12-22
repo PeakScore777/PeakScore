@@ -310,7 +310,8 @@ test("la isla distribuye selva, cordillera, desierto, humedales y ríos", () => 
   assert.ok([T.DESERT, T.STONE].includes(at(172, 184)), "el sureste debe tener desierto");
   assert.ok([T.SWAMP, T.FOREST].includes(at(-190, 166)), "el suroeste debe tener humedales");
   assert.equal(at(-80, -45), T.WATER, "el lago principal debe quedar dentro de la isla");
-  assert.equal(at(-92, -160), T.WATER, "un río de montaña debe llegar al lago");
+  assert.equal(at(-142, -160), T.WATER, "el río del noroeste debe existir");
+  assert.equal(at(76, -160), T.WATER, "el río del noreste debe existir");
 });
 
 test("el mapa estratégico mide exactamente 5 km × 5 km", () => {

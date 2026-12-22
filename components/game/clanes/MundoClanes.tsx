@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { worldRegionKey, T, TILE, type WorldMap, type WorldChunkPosition } from "@/lib/game/world/map";
 import { hash2 } from "@/lib/game/world/pixel";
 import {
+  buildClanAtlasChunk,
   buildClanWorldChunk,
   clanContinentCenterForChunk,
   clanTerrainAtGlobalTile,
@@ -24,7 +25,7 @@ type Zona = { id: string; x: number; y: number; r: number; nombre: string };
 type RenderChunk = {
   col: number;
   row: number;
-  map: WorldMap;
+  map: Pick<WorldMap, "w" | "h" | "ground" | "zones">;
   mini: HTMLCanvasElement;
   zones: Zona[];
 };
@@ -73,48 +74,50 @@ const ATLAS_PALETTE: Record<number, [number, number, number]> = {
   [T.DESERT]: [193, 143, 94],
 };
 
-function bakeAtlasChunk(map: WorldMap, col: number, row: number) {
+function bakeAtlasChunk(map: Pick<WorldMap, "w" | "h" | "ground">, col: number, row: number) {
+  const pixelScale = 2;
   const canvas = document.createElement("canvas");
-  canvas.width = map.w;
-  canvas.height = map.h;
+  canvas.width = Math.ceil(map.w / pixelScale);
+  canvas.height = Math.ceil(map.h / pixelScale);
   const context = canvas.getContext("2d");
   if (!context) return canvas;
 
   const originX = col * map.w - 44;
   const originY = row * map.h - 58;
-  const terrain = new Uint8Array(map.ground.length);
-  for (let y = 0; y < map.h; y++) {
-    for (let x = 0; x < map.w; x++) {
-      const index = y * map.w + x;
-      terrain[index] = map.ground[index] as number;
-    }
-  }
-
+  const terrain = map.ground;
   const waterAt = (x: number, y: number) => {
-    if (x < 0 || y < 0 || x >= map.w || y >= map.h) {
-      const outside = clanTerrainAtGlobalTile(originX + x, originY + y);
+    if (x < 0 || y < 0 || x >= canvas.width || y >= canvas.height) {
+      const outside = clanTerrainAtGlobalTile(
+        originX + x * pixelScale,
+        originY + y * pixelScale,
+      );
       return outside === T.WATER || outside === T.DEEP;
     }
-    const type = terrain[y * map.w + x];
+    const type = terrain[(y * pixelScale) * map.w + x * pixelScale];
     return type === T.WATER || type === T.DEEP;
   };
-  const image = context.createImageData(map.w, map.h);
-  for (let y = 0; y < map.h; y++) {
-    for (let x = 0; x < map.w; x++) {
-      const index = y * map.w + x;
-      let type = terrain[index];
+
+  const image = context.createImageData(canvas.width, canvas.height);
+  for (let y = 0; y < canvas.height; y++) {
+    for (let x = 0; x < canvas.width; x++) {
+      const sourceIndex = (y * pixelScale) * map.w + x * pixelScale;
+      let type = terrain[sourceIndex];
       const water = type === T.WATER || type === T.DEEP;
-      const nearWater = waterAt(x - 1, y) || waterAt(x + 1, y) || waterAt(x, y - 1) || waterAt(x, y + 1);
-      const nearLand = !waterAt(x - 1, y) || !waterAt(x + 1, y) || !waterAt(x, y - 1) || !waterAt(x, y + 1);
+      const nearWater =
+        waterAt(x - 1, y) || waterAt(x + 1, y) ||
+        waterAt(x, y - 1) || waterAt(x, y + 1);
+      const nearLand =
+        !waterAt(x - 1, y) || !waterAt(x + 1, y) ||
+        !waterAt(x, y - 1) || !waterAt(x, y + 1);
       if (water && nearLand) type = T.WATER;
       else if (!water && nearWater && type !== T.STONE) type = T.SAND;
 
       const base = ATLAS_PALETTE[type] ?? ATLAS_PALETTE[T.GRASS];
-      const globalX = originX + x;
-      const globalY = originY + y;
+      const globalX = originX + x * pixelScale;
+      const globalY = originY + y * pixelScale;
       const texture = (hash2(globalX, globalY, 20261252) - 0.5) * 13;
       const wave = water ? Math.sin(globalX * 0.055 + globalY * 0.028) * 3 : 0;
-      const offset = (index * 4);
+      const offset = (y * canvas.width + x) * 4;
       image.data[offset] = Math.max(0, Math.min(255, base[0] + texture + wave));
       image.data[offset + 1] = Math.max(0, Math.min(255, base[1] + texture + wave));
       image.data[offset + 2] = Math.max(0, Math.min(255, base[2] + texture + wave));
@@ -122,7 +125,6 @@ function bakeAtlasChunk(map: WorldMap, col: number, row: number) {
     }
   }
   context.putImageData(image, 0, 0);
-
   return canvas;
 }
 
@@ -136,7 +138,7 @@ function buildClanChunk(col: number, row: number): RenderChunk {
     return cached;
   }
 
-  const map = buildClanWorldChunk(col, row);
+  const map = buildClanAtlasChunk(col, row);
   const chunk: RenderChunk = {
     col,
     row,

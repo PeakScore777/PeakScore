@@ -407,8 +407,8 @@ function MapaFortalezas({ fortalezas, propio }: { fortalezas: Panel["fortalezas"
   const ref = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
     // El mismo minimapa del juego, generado con la semilla del mundo.
-    void Promise.all([import("@/lib/game/world/map"), import("@/lib/game/world/art")]).then(([m, a]) => {
-      const mini = a.bakeMinimap(m.buildWorld());
+    void Promise.all([import("@/lib/game/world/clan-map"), import("@/lib/game/world/art")]).then(([m, a]) => {
+      const mini = a.bakeMinimap(m.buildClanWorldChunk(0, 0));
       const c = ref.current;
       if (!c) return;
       c.width = mini.width;

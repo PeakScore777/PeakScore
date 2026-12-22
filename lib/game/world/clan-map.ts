@@ -7,26 +7,35 @@ import { hash2, noise2 } from "./pixel";
  * dibujado, las regiones explorables y las coordenadas de fundación coincidan.
  */
 export const CLAN_WORLD_SEED = 20261222;
-// Una sola ciudad metropolitana ocupa unas 3.1 × 2.8 celdas de mapa.
-// El océano exterior no contiene ciudades, islas ni centros procedurales repetidos.
-export const CLAN_CONTINENT_RADIUS_X = 210;
-export const CLAN_CONTINENT_RADIUS_Y = 145;
-// Existe una sola ciudad en todo el mundo de clanes. Fuera de esta masa,
-// el generador devuelve océano: no se repiten islas al desplazarse.
+
+/**
+ * Mundo Battle-Royale de 5 km × 5 km.
+ * Cada tile estratégico representa 5 metros; los 32 px de arte son solo
+ * resolución visual, no metros reales. El océano cierra el límite cuadrado.
+ */
+export const CLAN_WORLD_SIZE_METERS = 5_000;
+export const CLAN_METERS_PER_TILE = 5;
+export const CLAN_WORLD_SIZE_TILES = CLAN_WORLD_SIZE_METERS / CLAN_METERS_PER_TILE;
+export const CLAN_WORLD_HALF_TILES = CLAN_WORLD_SIZE_TILES / 2;
+
+// Una gran isla continua ocupa casi todo el cuadrado de 5 km, con mar visible
+// entre la costa irregular y el límite del mundo. No se generan islas repetidas.
+export const CLAN_CONTINENT_RADIUS_X = 390;
+export const CLAN_CONTINENT_RADIUS_Y = 390;
 export const CLAN_CITY_CENTER_X = 24;
 export const CLAN_CITY_CENTER_Y = -6;
 const CONTINENT_ORIGIN_X = CLAN_CITY_CENTER_X;
 const CONTINENT_ORIGIN_Y = CLAN_CITY_CENTER_Y;
-export const CLAN_CITY_PRELOAD_MARGIN = 1.12;
+export const CLAN_CITY_PRELOAD_MARGIN = 1.25;
 const SETTLEMENT_RADIUS = Math.min(MAP_W, MAP_H) * TILE * 0.095;
 const CHUNK_CACHE_LIMIT = 32;
 
 export const CLAN_REGION_NAMES: Record<string, string> = {
-  pradera: "Llanuras de Aural",
-  bosque: "Bosque de Eldoria",
-  paramo: "Tierras Altas de Nival",
-  desierto: "Mar de Dunas",
-  rio: "Costa de las Coronas",
+  pradera: "Llanuras Centrales",
+  bosque: "Selva de Eldoria",
+  paramo: "Cordillera de Nival",
+  desierto: "Desierto Carmesí",
+  rio: "Riberas de las Coronas",
 };
 
 type ContinentCenter = { tileX: number; tileY: number };
@@ -86,69 +95,123 @@ function terrainRegion(terrain: number): { id: string; nombre: string } | null {
  * Campo de terreno continuo entre chunks. Una única ciudad ocupa el centro del mundo; el resto de coordenadas es océano.
  */
 export function clanTerrainAtGlobalTile(globalX: number, globalY: number): number {
-  // Nunca calcula centros vecinos: el mundo tiene una sola ciudad y un océano.
   const center = cityCenter();
+  const localX = globalX - center.tileX;
+  const localY = globalY - center.tileY;
 
-  // 1) Una sola masa urbana: una elipse redondeada con irregularidad de costa
-  // muy pequeña. El ruido nunca puede cortar la ciudad en varias islas.
-  const dx = (globalX - center.tileX) / CLAN_CONTINENT_RADIUS_X;
-  const dy = (globalY - center.tileY) / CLAN_CONTINENT_RADIUS_Y;
-  const radialDistance = Math.sqrt(dx * dx + dy * dy);
-  const coastDetail =
-    (noise2((globalX + 431) / 96, (globalY - 287) / 88, CLAN_WORLD_SEED + 20) - 0.5) * 0.075 +
-    (noise2((globalX - 173) / 32, (globalY + 211) / 30, CLAN_WORLD_SEED + 21) - 0.5) * 0.018;
-  const coast = radialDistance + coastDetail;
+  // El mapa jugable mide exactamente 1,000 × 1,000 tiles = 5,000 × 5,000 m.
+  // Fuera de ese cuadrado solo existe océano profundo.
+  if (
+    Math.abs(localX) >= CLAN_WORLD_HALF_TILES ||
+    Math.abs(localY) >= CLAN_WORLD_HALF_TILES
+  ) return T.DEEP;
 
-  // Océano continuo fuera de una costa única; franja de playa en el borde.
-  if (coast > 1.10) return T.DEEP;
-  if (coast > 1.025) return T.WATER;
-  if (coast > 0.965) return T.SAND;
+  // Silueta de isla única: tres penínsulas y varias ensenadas suaves.
+  // La forma depende del ángulo, por lo que no puede producir islotes sueltos.
+  const nx = localX / CLAN_CONTINENT_RADIUS_X;
+  const ny = localY / CLAN_CONTINENT_RADIUS_Y;
+  const radialDistance = Math.sqrt(nx * nx + ny * ny);
+  const angle = Math.atan2(ny, nx);
+  const angularNoise = (
+    noise2(Math.cos(angle) * 3.1 + 12.4, Math.sin(angle) * 3.1 - 8.7, CLAN_WORLD_SEED + 20) - 0.5
+  ) * 0.035;
+  const silhouette =
+    1 +
+    Math.sin(angle * 3 + 0.65) * 0.048 +
+    Math.sin(angle * 6 - 1.25) * 0.027 +
+    Math.sin(angle * 11 + 0.9) * 0.012 +
+    Math.sin(angle * 17 - 0.4) * 0.006 +
+    angularNoise;
+  const coast = radialDistance / silhouette;
 
-  // 2) Un solo lago interior, desplazado un poco al norte del centro urbano.
-  // Tiene una orilla de arena continua y no se generan lagunas aleatorias adicionales.
-  // Lago único, cerca del centro urbano pero fuera del núcleo de fundación.
-  const lakeX = (globalX - (center.tileX - 65)) / 38;
-  const lakeY = (globalY - (center.tileY - 16)) / 25;
-  const lakeRadius = Math.sqrt(lakeX * lakeX + lakeY * lakeY);
-  const lakeCoast =
-    lakeRadius +
-    (noise2((globalX + 77) / 24, (globalY - 19) / 22, CLAN_WORLD_SEED + 48) - 0.5) * 0.045;
-  if (lakeCoast < 1.04) return T.WATER;
-  if (lakeCoast < 1.13) return T.SAND;
+  // Costa exterior con arena, agua baja y océano profundo.
+  if (coast > 1.115) return T.DEEP;
+  if (coast > 1.045) return T.WATER;
+  if (coast > 0.985) return T.SAND;
 
-  // Plaza central de la ciudad: el punto de fundación y su anillo de seguridad
-  // siempre son pradera transitable, nunca lago, playa, camino ni costa.
-  if (radialDistance < 0.24) return T.GRASS;
+  // Tres cuerpos de agua interiores: un lago principal y dos lagunas pequeñas.
+  // Todos permanecen dentro de la misma masa terrestre.
+  const mainLakeX = (localX + 80) / 48;
+  const mainLakeY = (localY + 45) / 34;
+  const mainLakeNoise = (
+    noise2((localX + 80) / 27, (localY + 45) / 24, CLAN_WORLD_SEED + 48) - 0.5
+  ) * 0.055;
+  const mainLake = Math.sqrt(mainLakeX * mainLakeX + mainLakeY * mainLakeY) + mainLakeNoise;
+  if (mainLake < 1.0) return T.WATER;
+  if (mainLake < 1.14) return T.SAND;
 
-  // 3) Biomas en manchas amplias que se apoyan sobre la misma masa continental.
-  // No afectan la conectividad ni crean huecos hacia el océano.
-  const heat = noise2((globalX + 701) / 210, (globalY - 311) / 190, CLAN_WORLD_SEED + 4);
-  const moisture = noise2((globalX - 417) / 150, (globalY + 633) / 135, CLAN_WORLD_SEED + 5);
+  const alpineLake = Math.sqrt(
+    ((localX - 218) / 19) ** 2 + ((localY + 220) / 14) ** 2,
+  );
+  if (alpineLake < 1.0) return T.WATER;
+  if (alpineLake < 1.16) return T.SAND;
+
+  const marshLake = Math.sqrt(
+    ((localX + 228) / 22) ** 2 + ((localY - 174) / 16) ** 2,
+  );
+  if (marshLake < 1.0) return T.WATER;
+  if (marshLake < 1.16) return T.SAND;
+
+  // La plaza inicial de la fortaleza queda siempre en pradera despejada.
+  if (Math.hypot(localX, localY) < 29) return T.GRASS;
+
+  // Ríos sinuosos que nacen en las montañas del norte y confluyen en el lago.
+  // El cauce sur sale del lago hacia los humedales, sin partir la isla en dos.
+  const riverAActive = localY >= -292 && localY <= -55;
+  const riverAX = -240 + (localY + 292) * 0.66 + Math.sin(localY / 36) * 17;
+  const riverBActive = localY >= -278 && localY <= -55;
+  const riverBX = 230 - (localY + 278) * 1.36 + Math.sin(localY / 33) * 15;
+  const riverCActive = localY >= -8 && localY <= 248;
+  const riverCX = -80 + ((localY + 8) / 256) * 130 + Math.sin(localY / 39) * 12;
+  const riverDistance = Math.min(
+    riverAActive ? Math.abs(localX - riverAX) : 999,
+    riverBActive ? Math.abs(localX - riverBX) : 999,
+    riverCActive ? Math.abs(localX - riverCX) : 999,
+  );
+  if (riverDistance < 2.2) return T.WATER;
+  if (riverDistance < 5.0) return T.SAND;
+
+  // Grandes regiones naturales, cada una con límites orgánicos y su propia textura.
+  const forestDistance = Math.sqrt(
+    ((localX + 190) / 205) ** 2 + ((localY + 155) / 190) ** 2,
+  ) + (noise2((localX + 190) / 68, (localY + 155) / 62, CLAN_WORLD_SEED + 61) - 0.5) * 0.20;
+  const snowDistance = Math.sqrt(
+    ((localX - 190) / 188) ** 2 + ((localY + 170) / 185) ** 2,
+  ) + (noise2((localX - 190) / 61, (localY + 170) / 58, CLAN_WORLD_SEED + 62) - 0.5) * 0.18;
+  const desertDistance = Math.sqrt(
+    ((localX - 172) / 220) ** 2 + ((localY - 184) / 180) ** 2,
+  ) + (noise2((localX - 172) / 74, (localY - 184) / 65, CLAN_WORLD_SEED + 63) - 0.5) * 0.18;
+  const swampDistance = Math.sqrt(
+    ((localX + 190) / 190) ** 2 + ((localY - 166) / 170) ** 2,
+  ) + (noise2((localX + 190) / 62, (localY - 166) / 58, CLAN_WORLD_SEED + 64) - 0.5) * 0.18;
+
+  const moisture = noise2((localX - 37) / 116, (localY + 71) / 108, CLAN_WORLD_SEED + 65);
   const relief =
-    noise2((globalX + 123) / 92, (globalY - 273) / 84, CLAN_WORLD_SEED + 6) * 0.68 +
-    noise2((globalX - 59) / 34, (globalY + 177) / 32, CLAN_WORLD_SEED + 7) * 0.32;
+    noise2((localX + 29) / 58, (localY - 16) / 52, CLAN_WORLD_SEED + 66) * 0.68 +
+    noise2((localX - 13) / 22, (localY + 7) / 20, CLAN_WORLD_SEED + 67) * 0.32;
 
   let biome: number;
-  if (relief > 0.84) biome = T.STONE;
-  else if (heat < 0.24) biome = T.PARAMO;
-  else if (heat > 0.78 && moisture < 0.42) biome = T.DESERT;
-  else if (moisture > 0.74 && heat > 0.40) biome = T.FOREST;
-  else if (moisture > 0.67) biome = T.SWAMP;
-  else if (moisture > 0.54) biome = T.MEADOW;
-  else biome = T.GRASS;
+  if (snowDistance < 1.02) {
+    // Cordillera nevada: roca alta y páramo en las laderas.
+    biome = relief > 0.31 || snowDistance < 0.60 ? T.STONE : T.PARAMO;
+  } else if (desertDistance < 1.02) {
+    // Desierto cálido con mesetas rocosas.
+    biome = relief > 0.86 && desertDistance < 0.76 ? T.STONE : T.DESERT;
+  } else if (swampDistance < 1.02) {
+    biome = moisture > 0.34 ? T.SWAMP : T.FOREST;
+  } else if (forestDistance < 1.04) {
+    biome = moisture > 0.38 ? T.FOREST : T.MEADOW;
+  } else {
+    biome = moisture > 0.58 ? T.MEADOW : T.GRASS;
+    if (relief > 0.91) biome = T.STONE;
+  }
 
-  // Red vial de una sola ciudad: avenida sur, eje este y anillo de circunvalación.
-  // Las vías solo reemplazan terreno firme; nunca cortan el lago ni la costa.
-  const avenueY = center.tileY + 76 + Math.sin((globalX - center.tileX) / 52) * 5;
-  const avenueX = center.tileX + 118 + Math.sin((globalY - center.tileY) / 46) * 4;
-  const ring = Math.sqrt(
-    ((globalX - center.tileX) / 188) ** 2 +
-    ((globalY - center.tileY) / 126) ** 2,
-  );
+  // Carreteras y senderos que conectan los POI sin convertir toda la isla en ciudad.
+  const westEastRoadY = 22 + Math.sin((localX + 115) / 74) * 24 + Math.sin(localX / 31) * 4;
+  const northSouthRoadX = -148 + localY * 0.46 + Math.sin(localY / 67) * 18;
   const road =
-    Math.abs(globalY - avenueY) < 1.15 ||
-    Math.abs(globalX - avenueX) < 1.15 ||
-    Math.abs(ring - 0.76) < 0.012;
+    Math.abs(localY - westEastRoadY) < 1.7 ||
+    (Math.abs(localY) < 340 && Math.abs(localX - northSouthRoadX) < 1.8);
   return road ? T.PATH : biome;
 }
 

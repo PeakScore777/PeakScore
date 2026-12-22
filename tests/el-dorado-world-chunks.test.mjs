@@ -277,8 +277,8 @@ test("la ciudad es una sola masa terrestre y tiene un lago central", () => {
   }
   assert.ok(edgeWater.every((value) => value === 1), "el área de prueba debe estar rodeada de océano");
 
-  const lakeCenterX = Math.floor(center.tileX - 18 - originX);
-  const lakeCenterY = Math.floor(center.tileY - 26 - originY);
+  const lakeCenterX = Math.floor(center.tileX - 65 - originX);
+  const lakeCenterY = Math.floor(center.tileY - 16 - originY);
   const lakeTerrain = clanTerrainAtGlobalTile(originX + lakeCenterX, originY + lakeCenterY);
   assert.equal(lakeTerrain, T.WATER, "debe existir el lago en el centro de la ciudad");
 
@@ -339,7 +339,7 @@ test("el atlas de clanes comparte un generador continental y deja etiquetas regi
   assert.match(source, /DETAIL_CACHE_LIMIT = 6/);
   assert.doesNotMatch(source, /m\.buildWorldChunk\(0, 0\)/);
   assert.match(source, /REGION_LABEL_STRIDE = 3/);
-  assert.match(source, /Una etiqueta por macroregión de 3 × 3 chunks/);
+  assert.match(source, /Los nombres pertenecen a la vista estratégica/);
   assert.match(clanMapSource, /Existe una sola ciudad en todo el mundo de clanes/);
   assert.match(source, /clanContinentCenterForChunk/);
   assert.match(source, /Preparando la ciudad y su costa/);

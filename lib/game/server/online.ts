@@ -4,7 +4,7 @@ import { NextResponse } from "next/server";
 import { rpc } from "@/lib/game/server/partida";
 import { NO_STORE, fail } from "@/lib/game/server/seguridad";
 import { arenaQuestion } from "@/lib/game/server/bank";
-import { buildWorld } from "@/lib/game/world/map";
+import { buildWorld, buildWorldChunk } from "@/lib/game/world/map";
 
 /**
  * Utilidades de las rutas de El Dorado online (clanes, honor, guerras, PvP,
@@ -19,9 +19,12 @@ export const ESTRUCTURAS = ["murallas", "torres", "porton", "salon", "cuartel", 
 
 let regions: Map<string, { x: number; y: number; r: number }> | null = null;
 /** Regiones reales del mundo (las del mapa): no se puede "explorar" una región inventada. */
-export function worldRegions() {
-  if (!regions) regions = new Map(buildWorld().zones.map((z) => [z.id, { x: z.x, y: z.y, r: z.r }]));
-  return regions;
+export function worldRegions(chunkX = 0, chunkY = 0) {
+  if (chunkX === 0 && chunkY === 0) {
+    if (!regions) regions = new Map(buildWorld().zones.map((z) => [z.id, { x: z.x, y: z.y, r: z.r }]));
+    return regions;
+  }
+  return new Map(buildWorldChunk(chunkX, chunkY).zones.map((z) => [z.id, { x: z.x, y: z.y, r: z.r }]));
 }
 
 /** Errores de Postgres → mensajes claros (sin filtrar detalles internos). */

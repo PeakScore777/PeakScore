@@ -7,12 +7,15 @@ import { hash2, noise2 } from "./pixel";
  * dibujado, las regiones explorables y las coordenadas de fundación coincidan.
  */
 export const CLAN_WORLD_SEED = 20261222;
-export const CLAN_CONTINENT_RADIUS_X = 780;
-export const CLAN_CONTINENT_RADIUS_Y = 405;
-const CONTINENT_SPACING_X = 1700;
-const CONTINENT_SPACING_Y = 930;
+// Cada masa terrestre representa una ciudad metropolitana, no un continente gigante:
+// unas 3.1 × 2.8 celdas de mapa, con un anillo de océano entre ciudades.
+export const CLAN_CONTINENT_RADIUS_X = 210;
+export const CLAN_CONTINENT_RADIUS_Y = 145;
+export const CLAN_CITY_SPACING_X = 560;
+export const CLAN_CITY_SPACING_Y = 400;
 const CONTINENT_ORIGIN_X = 24;
 const CONTINENT_ORIGIN_Y = -6;
+export const CLAN_CITY_PRELOAD_MARGIN = 1.12;
 const SETTLEMENT_RADIUS = Math.min(MAP_W, MAP_H) * TILE * 0.095;
 const CHUNK_CACHE_LIMIT = 32;
 
@@ -29,14 +32,14 @@ type ContinentCenter = { tileX: number; tileY: number };
 function continentCenterForIndices(indexX: number, indexY: number): ContinentCenter {
   const jitterX = indexX === 0 && indexY === 0
     ? 0
-    : (noise2(indexX + 17, indexY + 29, CLAN_WORLD_SEED + 31) - 0.5) * 90;
+    : (noise2(indexX + 17, indexY + 29, CLAN_WORLD_SEED + 31) - 0.5) * 60;
   const jitterY = indexX === 0 && indexY === 0
     ? 0
-    : (noise2(indexX + 43, indexY - 13, CLAN_WORLD_SEED + 32) - 0.5) * 55;
+    : (noise2(indexX + 43, indexY - 13, CLAN_WORLD_SEED + 32) - 0.5) * 36;
 
   return {
-    tileX: CONTINENT_ORIGIN_X + indexX * CONTINENT_SPACING_X + jitterX,
-    tileY: CONTINENT_ORIGIN_Y + indexY * CONTINENT_SPACING_Y + jitterY,
+    tileX: CONTINENT_ORIGIN_X + indexX * CLAN_CITY_SPACING_X + jitterX,
+    tileY: CONTINENT_ORIGIN_Y + indexY * CLAN_CITY_SPACING_Y + jitterY,
   };
 }
 
@@ -44,9 +47,30 @@ function continentCenterForIndices(indexX: number, indexY: number): ContinentCen
 export function clanContinentCenterForChunk(chunkX: number, chunkY: number): ContinentCenter {
   const sampleX = Math.trunc(chunkX) * MAP_W + MAP_W / 2 - 44;
   const sampleY = Math.trunc(chunkY) * MAP_H + MAP_H / 2 - 58;
-  const indexX = Math.round((sampleX - CONTINENT_ORIGIN_X) / CONTINENT_SPACING_X);
-  const indexY = Math.round((sampleY - CONTINENT_ORIGIN_Y) / CONTINENT_SPACING_Y);
+  const indexX = Math.round((sampleX - CONTINENT_ORIGIN_X) / CLAN_CITY_SPACING_X);
+  const indexY = Math.round((sampleY - CONTINENT_ORIGIN_Y) / CLAN_CITY_SPACING_Y);
   return continentCenterForIndices(indexX, indexY);
+}
+
+/**
+ * Comprueba si un chunk toca el área metropolitana y su pequeño anillo costero.
+ * Los sectores de océano lejano no se precargan: se generan bajo demanda al navegar.
+ */
+export function clanChunkIntersectsContinent(
+  chunkX: number,
+  chunkY: number,
+  center: ContinentCenter,
+  margin = CLAN_CITY_PRELOAD_MARGIN,
+): boolean {
+  const left = Math.trunc(chunkX) * MAP_W - 44;
+  const top = Math.trunc(chunkY) * MAP_H - 58;
+  const right = left + MAP_W;
+  const bottom = top + MAP_H;
+  const closestX = Math.max(left, Math.min(center.tileX, right));
+  const closestY = Math.max(top, Math.min(center.tileY, bottom));
+  const dx = (closestX - center.tileX) / CLAN_CONTINENT_RADIUS_X;
+  const dy = (closestY - center.tileY) / CLAN_CONTINENT_RADIUS_Y;
+  return dx * dx + dy * dy <= margin * margin;
 }
 
 function terrainRegion(terrain: number): { id: string; nombre: string } | null {

@@ -26,6 +26,7 @@ const {
   CLAN_ATLAS_SAMPLE_STEP,
   clanChunkIntersectsContinent,
   clanContinentCenterForChunk,
+  clanTerrainAtGlobalTile,
   CLAN_CONTINENT_RADIUS_X,
   CLAN_CONTINENT_RADIUS_Y,
   CLAN_CITY_SPACING_X,
@@ -211,6 +212,22 @@ test("el atlas genera océano entre continentes y una segunda masa terrestre", (
   assert.equal(ocean.zones.length, 0, "no se puede fundar una fortaleza en el mar");
   assert.ok(landRatio > 0.75, "el siguiente continente debe tener una masa terrestre reconocible");
   assert.equal(nextContinent.zones.length, 1, "el nuevo continente debe ofrecer una región segura");
+});
+
+test("el generador de terreno usa el espaciado de ciudad en todas las coordenadas", () => {
+  const samples = [
+    [24, -6],
+    [24 + CLAN_CITY_SPACING_X, -6],
+    [24 - CLAN_CITY_SPACING_X, -6],
+    [24, -6 + CLAN_CITY_SPACING_Y],
+    [24, -6 - CLAN_CITY_SPACING_Y],
+    [24 + CLAN_CITY_SPACING_X / 2, -6],
+  ];
+  for (const [x, y] of samples) {
+    const terrain = clanTerrainAtGlobalTile(x, y);
+    assert.ok(Number.isInteger(terrain), `el terreno debe ser válido en ${x}, ${y}`);
+    assert.ok(terrain >= 0 && terrain <= 255);
+  }
 });
 
 test("cada continente tiene escala de ciudad metropolitana y no de continente gigante", () => {

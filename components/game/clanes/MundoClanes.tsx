@@ -476,7 +476,12 @@ export default function MundoClanes({ fortalezas, propio, regiones, exploradas, 
 
       const requiredChunks = ["0:0", "1:0", "-1:0", "0:1", "0:-1", "1:1", "-1:1", "1:-1", "-1:-1"];
       const initialTerrainReady = requiredChunks.every((key) => world.chunks.has(key));
-      const allFortressThumbnailsReady = fortalezas.every((fortress) => thumbs.has(fortress.id));
+      const nearbyFortresses = fortalezas.filter((fortress) => {
+        const dx = Math.abs(chunkCoordinate(fortress, "x"));
+        const dy = Math.abs(chunkCoordinate(fortress, "y"));
+        return Math.max(dx, dy) <= 1;
+      });
+      const allFortressThumbnailsReady = nearbyFortresses.every((fortress) => thumbs.has(fortress.id));
       if (!mapReady && initialTerrainReady && allFortressThumbnailsReady) {
         setLoadProgress(100);
         setLoadStage("Atlas listo");

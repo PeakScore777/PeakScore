@@ -14,9 +14,21 @@ const {
   parseWorldRegionKey,
   isSolid,
   worldTerrainAtGlobalTile,
+  MAP_W,
+  MAP_H,
   TILE,
   T,
 } = await jiti.import("../lib/game/world/map.ts");
+
+const {
+  buildClanWorldChunk,
+  clanContinentCenterForChunk,
+  CLAN_CONTINENT_RADIUS_X,
+  CLAN_CONTINENT_RADIUS_Y,
+} = await jiti.import("../lib/game/world/clan-map.ts");
+
+const clanMapSource = readFileSync(new URL("../lib/game/world/clan-map.ts", import.meta.url), "utf8");
+const clanServerSource = readFileSync(new URL("../lib/game/server/online.ts", import.meta.url), "utf8");
 
 const artSource = readFileSync(new URL("../lib/game/world/art.ts", import.meta.url), "utf8");
 const engineSource = readFileSync(new URL("../lib/game/world/engine.ts", import.meta.url), "utf8");
@@ -137,21 +149,64 @@ test("los cuatro desembarcos de un chunk oceánico son transitables y el chunk q
   assert.equal(buildWorldChunk(6, -6), map, "el mismo chunk debe reutilizar la caché");
 });
 
-test("el atlas de clanes tiene cartografía propia y oculta los muelles de transición al alejar", () => {
+test("el continente inicial de clanes coloca la fundación en tierra firme", () => {
+  const home = buildClanWorldChunk(0, 0);
+  assert.equal(home.zones.length, 1);
+  assert.equal(home.zones[0].id, "pradera");
+  assert.ok(home.ground.every((tile) => tile !== T.WATER && tile !== T.DEEP), "el núcleo inicial debe ser tierra, no mar");
+
+  const continent = clanContinentCenterForChunk(0, 0);
+  assert.deepEqual(continent, { tileX: 24, tileY: -6 });
+  const zone = home.zones[0];
+  const centerX = Math.floor(zone.x / TILE);
+  const centerY = Math.floor(zone.y / TILE);
+  const safeRadius = Math.ceil((zone.r * 0.65) / TILE) + 1;
+  for (let i = 0; i < 24; i++) {
+    const angle = (i / 24) * Math.PI * 2;
+    const x = Math.round(centerX + Math.cos(angle) * safeRadius);
+    const y = Math.round(centerY + Math.sin(angle) * safeRadius);
+    const terrain = home.ground[y * home.w + x];
+    assert.notEqual(terrain, T.WATER, "la posición de fundación no debe caer en agua");
+    assert.notEqual(terrain, T.DEEP, "la posición de fundación no debe caer en océano");
+  }
+});
+
+test("el atlas genera océano entre continentes y una segunda masa terrestre", () => {
+  const ocean = buildClanWorldChunk(6, 0);
+  const nextContinent = buildClanWorldChunk(12, 0);
+  const oceanRatio = ocean.ground.filter((tile) => tile === T.WATER || tile === T.DEEP).length / ocean.ground.length;
+  const landRatio = nextContinent.ground.filter((tile) => tile !== T.WATER && tile !== T.DEEP).length / nextContinent.ground.length;
+  assert.ok(oceanRatio > 0.55, "debe existir un océano claro entre continentes");
+  assert.equal(ocean.zones.length, 0, "no se puede fundar una fortaleza en el mar");
+  assert.ok(landRatio > 0.75, "el siguiente continente debe tener una masa terrestre reconocible");
+  assert.equal(nextContinent.zones.length, 1, "el nuevo continente debe ofrecer una región segura");
+});
+
+test("el tamaño del continente y los chunks del atlas se calculan a escala global", () => {
+  assert.ok(CLAN_CONTINENT_RADIUS_X * 2 > MAP_W * 10);
+  assert.ok(CLAN_CONTINENT_RADIUS_Y * 2 > MAP_H * 5);
+  assert.equal(MAP_W, 136);
+  assert.equal(MAP_H, 104);
+});
+
+test("el atlas de clanes comparte un generador continental y deja etiquetas regionales espaciadas", () => {
   const source = readFileSync(new URL("../components/game/clanes/MundoClanes.tsx", import.meta.url), "utf8");
-  assert.match(source, /function bakeAtlasChunk/);
-  assert.match(source, /function buildClanChunk/);
+  assert.match(source, /buildClanWorldChunk/);
   assert.doesNotMatch(source, /m\.buildWorldChunk\(0, 0\)/);
-  assert.match(source, /const CLAN_WORLD_SEED/);
-  assert.match(source, /CLAN_MAX_OBJECTS = 210/);
-  assert.match(source, /Precargando territorios cercanos/);
+  assert.match(source, /REGION_LABEL_STRIDE = 5/);
+  assert.match(source, /Una etiqueta por macroregión/);
+  assert.match(source, /clanContinentCenterForChunk/);
   assert.match(source, /setMapReady\(true\)/);
   assert.match(source, /mundoLoadOverlay/);
   assert.match(source, /const image = chunk\.mini/);
-  assert.match(source, /const landing =/);
-  assert.match(source, /worldTerrainAtGlobalTile\(originX \+ x, originY \+ y\)/);
   assert.match(source, /sea\.addColorStop\(0, "#214e68"\)/);
-  assert.match(source, /Los nombres de región aparecen solo en la escala de atlas/);
+  assert.match(clanMapSource, /export const CLAN_WORLD_SEED/);
+  assert.match(clanMapSource, /CLAN_CONTINENT_RADIUS_X = 780/);
+  assert.match(clanMapSource, /function hasSafeSettlementArea/);
+  assert.match(clanMapSource, /objects\.length < 210/);
+  assert.match(clanServerSource, /buildClanWorldChunk/);
+  assert.doesNotMatch(clanServerSource, /buildWorld\(\)/);
+  assert.match(clanServerSource, /export function worldRegions/);
 });
 
 test("los habitantes de la aldea no se instancian en chunks remotos sin población", () => {

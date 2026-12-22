@@ -51,7 +51,7 @@ export function bakeGround(map: WorldMap): { canvas: HTMLCanvasElement; foam: Fl
   const seed = map.seed;
 
   // Campos de ruido a baja resolución (rápido) que luego se muestrean.
-  const S = 2;
+  const S = 4;
   const nw = Math.ceil(W / S) + 2;
   const nh = Math.ceil(H / S) + 2;
   const nTex = new Float32Array(nw * nh);

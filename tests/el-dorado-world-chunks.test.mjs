@@ -68,18 +68,12 @@ test("el océano profundo y las costas se generan como geografía, no como aldea
   assert.ok(coast.objects.every((object) => !settlements.has(object.kind)), "no debe clonar asentamientos en todos los chunks");
 });
 
-test("la dificultad de enemigos aumenta de forma determinista con la distancia", () => {
-  const x = 30, y = -12;
-  const seed = worldChunkSeed(x, y);
-  const baseline = buildWorld(seed);
-  const remote = buildWorldChunk(x, y);
-  const shift = Math.min(32, Math.floor(Math.hypot(x, y) * 0.65));
-  for (let i = 0; i < remote.spawns.length; i++) {
-    assert.deepEqual(remote.spawns[i].levels, [
-      Math.min(40, baseline.spawns[i].levels[0] + shift),
-      Math.min(40, baseline.spawns[i].levels[1] + shift),
-    ]);
-  }
+test("los chunks remotos no heredan enemigos del mapa inicial", () => {
+  const near = buildWorldChunk(2, 3);
+  const far = buildWorldChunk(30, -12);
+  assert.equal(near.spawns.length, 0);
+  assert.equal(far.spawns.length, 0);
+  assert.notDeepEqual(near.ground, far.ground, "la geografía cambia con las coordenadas globales");
 });
 
 test("las cuatro salidas del territorio conectan con chunks vecinos sin muro invisible", () => {

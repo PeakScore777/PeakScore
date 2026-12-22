@@ -21,10 +21,10 @@ export const ESTRUCTURAS = ["murallas", "torres", "porton", "salon", "cuartel", 
 export function worldRegions(chunkX?: number, chunkY?: number) {
   // Sin coordenadas, devuelve el catálogo que alimenta el selector del formulario.
   if (chunkX === undefined && chunkY === undefined) {
-    return new Map(Object.keys(CLAN_REGION_NAMES).map((id) => [id, { x: 0, y: 0, r: 0 }]));
+    return new Map(Object.keys(CLAN_REGION_NAMES).map((id) => [id, { x: 0, y: 0, r: 0 }] as const));
   }
   const chunk = buildClanWorldChunk(chunkX ?? 0, chunkY ?? 0);
-  return new Map(chunk.zones.map((zone) => [zone.id, { x: zone.x, y: zone.y, r: zone.r }]));
+  return new Map(chunk.zones.map((zone) => [zone.id, { x: zone.x, y: zone.y, r: zone.r }] as const));
 }
 
 /** Errores de Postgres → mensajes claros (sin filtrar detalles internos). */

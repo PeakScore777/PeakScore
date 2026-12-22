@@ -5,6 +5,7 @@ import { worldRegionKey, T, TILE, type WorldMap, type WorldChunkPosition } from 
 import { hash2 } from "@/lib/game/world/pixel";
 import {
   buildClanAtlasChunk,
+  buildClanWorldChunk,
   CLAN_ATLAS_SAMPLE_STEP,
   clanChunkIntersectsContinent,
   clanContinentCenterForChunk,
@@ -29,7 +30,9 @@ type RenderChunk = {
   map: Pick<WorldMap, "w" | "h" | "ground" | "zones">;
   mini: HTMLCanvasElement;
   zones: Zona[];
+  detail?: { map: WorldMap; ground: HTMLCanvasElement };
 };
+type WorldArtModule = typeof import("@/lib/game/world/art");
 type RenderWorld = {
   chunks: Map<string, RenderChunk>;
   chunkW: number;
@@ -45,6 +48,9 @@ const CLAN_CACHE_LIMIT = 12;
 const clanChunkCache = new Map<string, RenderChunk>();
 const MAX_CACHED_CHUNKS = 224;
 const CHUNK_KEEP_RADIUS = 10;
+const DETAIL_CACHE_LIMIT = 6;
+const DETAIL_GROUND_ZOOM = 0.16;
+const DETAIL_SPRITE_ZOOM = 0.45;
 const REGION_LABEL_STRIDE = 3;
 const REGION_LABEL_OFFSET = 1;
 const REGION_LABEL_SUFFIXES = ["del Alba", "del Ocaso", "del Viento", "de las Cumbres", "del Norte", "del Sur", "del Este", "del Oeste"];
@@ -184,6 +190,9 @@ export default function MundoClanes({ fortalezas, propio, regiones, exploradas, 
   const [busy, setBusy] = useState(false);
   const [showList, setShowList] = useState(false);
   const cam = useRef({ x: 0, y: 0, z: 0.7, fitted: false });
+  const detailArt = useRef<WorldArtModule | null>(null);
+  const detailPending = useRef(new Set<string>());
+  const detailLru = useRef(new Map<string, RenderChunk>());
   const explored = useMemo(() => new Set(exploradas), [exploradas]);
   const mine = fortalezas.find((f) => f.id === propio);
 
@@ -330,6 +339,41 @@ export default function MundoClanes({ fortalezas, propio, regiones, exploradas, 
     const el = wrap.current;
     if (!c || !el || !world) return;
     let raf = 0;
+    const requestDetailedChunk = (chunk: RenderChunk) => {
+      const key = chunkKey(chunk.col, chunk.row);
+      if (chunk.detail) {
+        detailLru.current.delete(key);
+        detailLru.current.set(key, chunk);
+        return;
+      }
+      if (detailPending.current.has(key)) return;
+      detailPending.current.add(key);
+      window.setTimeout(() => {
+        void (async () => {
+          try {
+            const art = detailArt.current ?? await import("@/lib/game/world/art");
+            detailArt.current = art;
+            const map = buildClanWorldChunk(chunk.col, chunk.row);
+            const baked = art.bakeGround(map);
+            chunk.detail = { map, ground: baked.canvas };
+            detailLru.current.delete(key);
+            detailLru.current.set(key, chunk);
+            while (detailLru.current.size > DETAIL_CACHE_LIMIT) {
+              const oldestKey = detailLru.current.keys().next().value;
+              if (oldestKey === undefined) break;
+              const oldest = detailLru.current.get(oldestKey);
+              if (oldest) oldest.detail = undefined;
+              detailLru.current.delete(oldestKey);
+            }
+          } catch (error) {
+            console.error("[Clanes] No se pudo cargar el detalle del sector:", chunk.col, chunk.row, error);
+          } finally {
+            detailPending.current.delete(key);
+          }
+        })();
+      }, 0);
+    };
+
     const draw = () => {
       const dpr = Math.min(2, window.devicePixelRatio || 1);
       const W = el.clientWidth;
@@ -387,18 +431,32 @@ export default function MundoClanes({ fortalezas, propio, regiones, exploradas, 
         }
       }
 
+      const cityCenter = clanContinentCenterForChunk(focusCol, focusRow);
+      const objectItems: { y: number; draw: () => void }[] = [];
+      const fortressItems: (() => void)[] = [];
+
       for (const chunk of visible) {
         const originX = chunk.col * world.chunkW;
         const originY = chunk.row * world.chunkH;
-        const image = chunk.mini;
         const px = sx(originX);
         const py = sy(originY);
-        g.drawImage(image, px, py, world.chunkW * z, world.chunkH * z);
+        const insideCity = clanChunkIntersectsContinent(chunk.col, chunk.row, cityCenter);
+        if (z >= DETAIL_GROUND_ZOOM && insideCity && !chunk.detail) {
+          requestDetailedChunk(chunk);
+        }
 
-        // Una etiqueta por macroregión de 3 × 3 chunks; no repetimos nombres en cada sector.
+        // Vista lejana: atlas. Zoom cercano: terreno baked con el renderer de El Dorado.
+        const detailed = z >= DETAIL_GROUND_ZOOM ? chunk.detail : undefined;
+        if (detailed) {
+          g.drawImage(detailed.ground, px, py, world.chunkW * z, world.chunkH * z);
+        } else {
+          g.drawImage(chunk.mini, px, py, world.chunkW * z, world.chunkH * z);
+        }
+
+        // Los nombres pertenecen a la vista estratégica; cerca mandan los sprites.
         const labelChunkX = Math.floor((chunk.col - REGION_LABEL_OFFSET) / REGION_LABEL_STRIDE) * REGION_LABEL_STRIDE + REGION_LABEL_OFFSET;
         const labelChunkY = Math.floor((chunk.row - REGION_LABEL_OFFSET) / REGION_LABEL_STRIDE) * REGION_LABEL_STRIDE + REGION_LABEL_OFFSET;
-        if (chunk.col === labelChunkX && chunk.row === labelChunkY && z >= 0.017 && z < 0.16 && chunk.zones.length) {
+        if (z < DETAIL_GROUND_ZOOM && chunk.col === labelChunkX && chunk.row === labelChunkY && chunk.zones.length) {
           const region = chunk.zones[0];
           const macroX = Math.floor((chunk.col - REGION_LABEL_OFFSET) / REGION_LABEL_STRIDE);
           const macroY = Math.floor((chunk.row - REGION_LABEL_OFFSET) / REGION_LABEL_STRIDE);
@@ -424,32 +482,77 @@ export default function MundoClanes({ fortalezas, propio, regiones, exploradas, 
           g.restore();
         }
 
-        const clanItems = fortalezas.filter((f) =>
-          chunkCoordinate(f, "x") === chunk.col && chunkCoordinate(f, "y") === chunk.row,
-        );
-        for (const f of clanItems) {
-          const img = thumbs.get(f.id);
-          if (!img) continue;
-          const dx = px + f.x * z;
-          const dy = py + f.y * z;
-          g.save();
-          g.shadowColor = "#10160c99";
-          g.shadowBlur = 16 * z;
-          g.shadowOffsetY = 8 * z;
-          g.drawImage(img, dx - img.width * z / 2, dy - img.height * z / 2, img.width * z, img.height * z);
-          g.restore();
-          if (z > 0.55) {
-            g.fillStyle = "#171912e8";
+        if (detailed && z < DETAIL_SPRITE_ZOOM) {
+          // Nivel intermedio: copas de árboles como manchas, igual que el mapa de El Dorado.
+          for (const object of detailed.map.objects) {
+            if (object.kind !== "arbol" && object.kind !== "palma") continue;
+            g.fillStyle = object.v === 3 ? "#2a3048" : object.v === 1 || object.v === 2 ? "#163a20" : "#235a26";
             g.beginPath();
-            g.roundRect(dx - 36, dy - img.height * z / 2 - 27, 72, 19, 9);
+            g.arc(px + object.x * z, py + (object.y - 30) * z, Math.max(2, 22 * z), 0, Math.PI * 2);
             g.fill();
-            g.fillStyle = "#fff";
-            g.font = "700 10px system-ui, sans-serif";
-            g.textAlign = "center";
-            g.fillText(f.id === propio ? "NIVEL " + f.nivel : f.etiqueta, dx, dy - img.height * z / 2 - 14);
+          }
+        } else if (detailed && z >= DETAIL_SPRITE_ZOOM && detailArt.current) {
+          // Nivel cercano: sprites reales de árboles, rocas, arbustos y construcciones.
+          const art = detailArt.current;
+          for (const object of detailed.map.objects) {
+            const variety = Math.floor(hash2(object.x, object.y, 5) * 3);
+            const frame = object.kind === "arbol" ? variety : 0;
+            const sprite = art.get(
+              object.kind,
+              object.v,
+              frame,
+              object.kind === "deco" || object.kind === "barco" ? object.ref : undefined,
+            );
+            if (!sprite) continue;
+            objectItems.push({
+              y: originY + object.y,
+              draw: () => {
+                g.save();
+                g.translate(px, py);
+                g.scale(z, z);
+                if (object.kind !== "junco" && object.kind !== "hongos" && object.kind !== "cultivo") {
+                  const shadow = art.shadow(Math.min(sprite.canvas.width * 0.8, 120));
+                  g.drawImage(shadow, object.x - shadow.width / 2, object.y - shadow.height / 2 - 1);
+                }
+                art.drawSprite(g, sprite, object.x, object.y);
+                g.restore();
+              },
+            });
           }
         }
+
+        const clanItems = fortalezas.filter((fortress) =>
+          chunkCoordinate(fortress, "x") === chunk.col && chunkCoordinate(fortress, "y") === chunk.row,
+        );
+        for (const fortress of clanItems) {
+          const img = thumbs.get(fortress.id);
+          if (!img) continue;
+          const dx = px + fortress.x * z;
+          const dy = py + fortress.y * z;
+          fortressItems.push(() => {
+            g.save();
+            g.shadowColor = "#10160c99";
+            g.shadowBlur = 16 * z;
+            g.shadowOffsetY = 8 * z;
+            g.drawImage(img, dx - img.width * z / 2, dy - img.height * z / 2, img.width * z, img.height * z);
+            g.restore();
+            if (z > 0.55) {
+              g.fillStyle = "#171912e8";
+              g.beginPath();
+              g.roundRect(dx - 36, dy - img.height * z / 2 - 27, 72, 19, 9);
+              g.fill();
+              g.fillStyle = "#fff";
+              g.font = "700 10px system-ui, sans-serif";
+              g.textAlign = "center";
+              g.fillText(fortress.id === propio ? "NIVEL " + fortress.nivel : fortress.etiqueta, dx, dy - img.height * z / 2 - 14);
+            }
+          });
+        }
       }
+
+      objectItems.sort((a, b) => a.y - b.y);
+      for (const item of objectItems) item.draw();
+      for (const drawFortress of fortressItems) drawFortress();
 
       // La lista visible se construye y pinta en este mismo frame.
       // No esperamos que las insignias ni chunks fuera de pantalla desbloqueen el atlas.

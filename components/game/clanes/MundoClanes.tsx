@@ -225,7 +225,6 @@ export default function MundoClanes({ fortalezas, propio, regiones, exploradas, 
       setLoadProgress(36);
       setLoadStage("Calculando la extensión continental");
 
-      const continent = clanContinentCenterForChunk(anchorX, anchorY);
       const continentWidth = CLAN_CONTINENT_RADIUS_X * 2 * TILE;
       const continentHeight = CLAN_CONTINENT_RADIUS_Y * 2 * TILE;
       const fit = Math.max(0.018, Math.min(0.12,

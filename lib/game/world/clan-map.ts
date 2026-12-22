@@ -101,46 +101,46 @@ export function clanTerrainAtGlobalTile(globalX: number, globalY: number): numbe
   const indexY = Math.round((globalY - CONTINENT_ORIGIN_Y) / CLAN_CITY_SPACING_Y);
   const center = continentCenterForIndices(indexX, indexY);
 
-  const dx = globalX - center.tileX;
-  const dy = globalY - center.tileY;
-  const distance = Math.sqrt(
-    (dx / CLAN_CONTINENT_RADIUS_X) ** 2 +
-    (dy / CLAN_CONTINENT_RADIUS_Y) ** 2,
-  );
+  // 1) Una sola masa urbana: una elipse redondeada con irregularidad de costa
+  // muy pequeña. El ruido nunca puede cortar la ciudad en varias islas.
+  const dx = (globalX - center.tileX) / CLAN_CONTINENT_RADIUS_X;
+  const dy = (globalY - center.tileY) / CLAN_CONTINENT_RADIUS_Y;
+  const radialDistance = Math.sqrt(dx * dx + dy * dy);
+  const coastDetail =
+    (noise2((globalX + 431) / 96, (globalY - 287) / 88, CLAN_WORLD_SEED + 20) - 0.5) * 0.075 +
+    (noise2((globalX - 173) / 32, (globalY + 211) / 30, CLAN_WORLD_SEED + 21) - 0.5) * 0.018;
+  const coast = radialDistance + coastDetail;
 
-  // Costa erosionada con ruido de varias escalas, pero estable en coordenadas globales.
-  const coastNoise =
-    (noise2((globalX + 431) / 240, (globalY - 287) / 200, CLAN_WORLD_SEED + 20) - 0.5) * 0.17 +
-    (noise2((globalX - 173) / 70, (globalY + 211) / 62, CLAN_WORLD_SEED + 21) - 0.5) * 0.045;
-  const coast = distance + coastNoise;
-
-  if (coast > 1.055) return T.DEEP;
-  if (coast > 1.005) return T.WATER;
+  // Océano continuo fuera de una costa única; franja de playa en el borde.
+  if (coast > 1.10) return T.DEEP;
+  if (coast > 1.025) return T.WATER;
   if (coast > 0.965) return T.SAND;
 
-  // Lagos interiores: nunca aparecen en el núcleo inicial de fundación.
-  const lake =
-    distance > 0.30 &&
-    noise2((globalX + 514) / 165, (globalY - 170) / 145, CLAN_WORLD_SEED + 8) > 0.83 &&
-    noise2((globalX - 250) / 65, (globalY + 350) / 60, CLAN_WORLD_SEED + 9) > 0.74;
-  if (lake) {
-    return noise2((globalX + 230) / 38, (globalY - 190) / 36, CLAN_WORLD_SEED + 10) > 0.5
-      ? T.WATER
-      : T.DEEP;
-  }
+  // 2) Un solo lago interior, desplazado un poco al norte del centro urbano.
+  // Tiene una orilla de arena continua y no se generan lagunas aleatorias adicionales.
+  const lakeX = (globalX - (center.tileX - 18)) / 52;
+  const lakeY = (globalY - (center.tileY - 26)) / 34;
+  const lakeRadius = Math.sqrt(lakeX * lakeX + lakeY * lakeY);
+  const lakeCoast =
+    lakeRadius +
+    (noise2((globalX + 77) / 24, (globalY - 19) / 22, CLAN_WORLD_SEED + 48) - 0.5) * 0.045;
+  if (lakeCoast < 1.04) return T.WATER;
+  if (lakeCoast < 1.13) return T.SAND;
 
-  const heat = noise2((globalX + 701) / 430, (globalY - 311) / 390, CLAN_WORLD_SEED + 4);
-  const moisture = noise2((globalX - 417) / 260, (globalY + 633) / 230, CLAN_WORLD_SEED + 5);
+  // 3) Biomas en manchas amplias que se apoyan sobre la misma masa continental.
+  // No afectan la conectividad ni crean huecos hacia el océano.
+  const heat = noise2((globalX + 701) / 210, (globalY - 311) / 190, CLAN_WORLD_SEED + 4);
+  const moisture = noise2((globalX - 417) / 150, (globalY + 633) / 135, CLAN_WORLD_SEED + 5);
   const relief =
-    noise2((globalX + 123) / 180, (globalY - 273) / 150, CLAN_WORLD_SEED + 6) * 0.65 +
-    noise2((globalX - 59) / 54, (globalY + 177) / 48, CLAN_WORLD_SEED + 7) * 0.35;
+    noise2((globalX + 123) / 92, (globalY - 273) / 84, CLAN_WORLD_SEED + 6) * 0.68 +
+    noise2((globalX - 59) / 34, (globalY + 177) / 32, CLAN_WORLD_SEED + 7) * 0.32;
 
-  if (relief > 0.81) return T.STONE;
-  if (heat < 0.27) return T.PARAMO;
-  if (heat > 0.72 && moisture < 0.48) return T.DESERT;
-  if (moisture > 0.73 && heat > 0.42) return T.FOREST;
-  if (moisture > 0.65) return T.SWAMP;
-  if (moisture > 0.52) return T.MEADOW;
+  if (relief > 0.84) return T.STONE;
+  if (heat < 0.24) return T.PARAMO;
+  if (heat > 0.78 && moisture < 0.42) return T.DESERT;
+  if (moisture > 0.74 && heat > 0.40) return T.FOREST;
+  if (moisture > 0.67) return T.SWAMP;
+  if (moisture > 0.54) return T.MEADOW;
   return T.GRASS;
 }
 

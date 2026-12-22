@@ -217,7 +217,7 @@ export function buildWorld(seed = 7719): WorldMap {
       const forestEdge = FOREST_X + (fbm(x / 6, y / 6, seed + 3) - 0.5) * 8;
       const border = Math.min(x, y, w - 1 - x, h - 1 - y);
       const inForest = x > forestEdge && x < 103 + (fbm(x / 5, y / 7, seed + 4) - 0.5) * 8 && y > 24 + (fbm(x / 6, y / 6, seed + 6) - 0.5) * 6 && y < 64;
-      if (inForest || border < 3 + fbm(x / 5, y / 5, seed + 9) * 3) v = T.FOREST;
+      if (inForest) v = T.FOREST;
       if (v === T.FOREST && inForest && fbm(x / 5, y / 5, seed + 21) > 0.62) v = T.SWAMP;
 
       // Páramo (pasto dorado de alta montaña) con su laguna glaciar.
@@ -693,7 +693,8 @@ export function buildWorld(seed = 7719): WorldMap {
       const border = Math.min(tx, ty, w - 1 - tx, h - 1 - ty);
       const roll = hash2(gx * 31, gy * 17, seed + 2);
       let density: number;
-      if (border < 4) density = 0.97;
+      if (border < 1.8) continue;
+      if (border < 4) density = 0.12;
       else if (g === T.FOREST || g === T.SWAMP) density = 0.62;
       else if (g === T.SAND) density = 0.2;
       else density = 0.05 + Math.max(0, fbm(tx / 7, ty / 7, seed + 31) - 0.55) * 1.3;
@@ -736,16 +737,20 @@ export function buildWorld(seed = 7719): WorldMap {
     const f = o.kind === "edificio" ? EDIFICIO_PIE[EDIFICIOS[o.v]] : o.kind === "deco" ? decoPie(o.ref ?? "") : FOOTPRINT[o.kind];
     if (f) blockRect(o.x - f[0] / 2, o.y - f[1], o.x + f[0] / 2, o.y);
   }
-  // El borde normalmente es pared, salvo los cuatro senderos de viaje.
-  for (let cx = 0; cx < cw; cx++) { solid[cx] = 1; solid[(ch - 1) * cw + cx] = 1; }
-  for (let cy = 0; cy < ch; cy++) { solid[cy * cw] = 1; solid[cy * cw + cw - 1] = 1; }
-  const exitCellX = Math.floor(cw / 2);
-  const exitCellY = Math.floor(ch / 2);
-  for (let depth = 0; depth < 3; depth++) for (let offset = -2; offset <= 2; offset++) {
-    solid[depth * cw + exitCellX + offset] = 0;
-    solid[(ch - 1 - depth) * cw + exitCellX + offset] = 0;
-    solid[(exitCellY + offset) * cw + depth] = 0;
-    solid[(exitCellY + offset) * cw + cw - 1 - depth] = 0;
+  // No hay murallas invisibles entre chunks: los bordes de tierra son transitables.
+  // El agua y los objetos sólidos conservan su colisión; los cuatro caminos
+  // de salida reservados más arriba siempre llegan hasta el límite.
+  for (let cx = 0; cx < cw; cx++) {
+    const groundX = Math.floor(cx * CELL / TILE);
+    if (ground[groundX] !== T.WATER && ground[groundX] !== T.DEEP) solid[cx] = 0;
+    const bottom = (ch - 1) * cw + cx;
+    const bottomGround = (h - 1) * w + groundX;
+    if (ground[bottomGround] !== T.WATER && ground[bottomGround] !== T.DEEP) solid[bottom] = 0;
+  }
+  for (let cy = 0; cy < ch; cy++) {
+    const groundY = Math.floor(cy * CELL / TILE);
+    if (ground[groundY * w] !== T.WATER && ground[groundY * w] !== T.DEEP) solid[cy * cw] = 0;
+    if (ground[groundY * w + (w - 1)] !== T.WATER && ground[groundY * w + (w - 1)] !== T.DEEP) solid[cy * cw + cw - 1] = 0;
   }
 
   // ------------------------------------------------------------- Vida

@@ -617,7 +617,7 @@ export default function JuegoApp() {
           interact: (t) => runFlow((flow) => interact(flow, t)),
           encounter: (enemy) => runFlow((flow) => battleWild(flow, enemy)),
           zone: (z) => onZone(z),
-          travel: (direction) => runFlow((flow) => travelChunk(flow, direction)),
+          travel: (direction, offset) => runFlow((flow) => travelChunk(flow, direction, offset)),
         };
 
         world.start();
@@ -2393,7 +2393,7 @@ export default function JuegoApp() {
     await travel(flow, true);
   }
 
-  async function travelChunk(flow: number, direction: WorldDirection) {
+  async function travelChunk(flow: number, direction: WorldDirection, offset = 0.5) {
     const s = saveRef.current!;
     const w = worldRef.current!;
     const map = mapRef.current!;
@@ -2404,12 +2404,18 @@ export default function JuegoApp() {
       : direction === "north" ? { x: 0, y: -1 }
       : { x: 0, y: 1 };
     const next = { x: current.x + delta.x, y: current.y + delta.y };
+    if (Math.abs(next.x) > 1_000_000 || Math.abs(next.y) > 1_000_000) {
+      toast("Has llegado al límite de coordenadas del mundo.", "warn");
+      return;
+    }
     const width = map.w * TILE;
     const height = map.h * TILE;
-    const entry = direction === "west" ? { x: width - TILE * 2, y: height / 2 }
-      : direction === "east" ? { x: TILE * 2, y: height / 2 }
-      : direction === "north" ? { x: width / 2, y: height - TILE * 2 }
-      : { x: width / 2, y: TILE * 2 };
+    const alongX = Math.max(TILE * 3, Math.min(width - TILE * 3, width * offset));
+    const alongY = Math.max(TILE * 3, Math.min(height - TILE * 3, height * offset));
+    const entry = direction === "west" ? { x: width - TILE * 2, y: alongY }
+      : direction === "east" ? { x: TILE * 2, y: alongY }
+      : direction === "north" ? { x: alongX, y: height - TILE * 2 }
+      : { x: alongX, y: TILE * 2 };
 
     s.x = Math.round(entry.x);
     s.y = Math.round(entry.y);

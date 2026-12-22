@@ -31,6 +31,10 @@ const {
   CLAN_CONTINENT_RADIUS_Y,
   CLAN_CITY_CENTER_X,
   CLAN_CITY_CENTER_Y,
+  CLAN_WORLD_SIZE_METERS,
+  CLAN_METERS_PER_TILE,
+  CLAN_WORLD_SIZE_TILES,
+  CLAN_WORLD_HALF_TILES,
   CLAN_CITY_PRELOAD_MARGIN,
 } = await jiti.import("../lib/game/world/clan-map.ts");
 
@@ -203,10 +207,10 @@ test("el continente inicial de clanes coloca la fundación en tierra firme", () 
   }
 });
 
-test("el zoom cercano del mundo urbano contiene avenidas, casas y vegetación", () => {
+test("la isla de 5 km tiene rutas, asentamientos y vegetación en sus biomas", () => {
   const home = buildClanWorldChunk(0, 0);
   const residential = buildClanWorldChunk(0, 1);
-  assert.ok(residential.ground.includes(T.PATH), "la ciudad debe tener avenidas visibles al acercarse");
+  assert.ok(home.ground.includes(T.PATH), "la isla debe tener caminos visibles al acercarse");
   assert.ok(home.objects.some((object) => object.kind === "casa"), "debe haber casas cerca de la fortaleza");
   assert.ok(home.objects.some((object) => object.kind === "arbol"), "debe haber árboles cerca de la fortaleza");
   assert.ok(residential.objects.some((object) => object.kind === "casa"), "los distritos deben tener casas");
@@ -219,21 +223,21 @@ test("el zoom cercano del mundo urbano contiene avenidas, casas y vegetación", 
   assert.ok(globalHome.every((object) => Math.hypot(object.x - CLAN_CITY_CENTER_X, object.y - CLAN_CITY_CENTER_Y) >= 28));
 });
 
-test("no se generan ciudades adicionales al salir del único mundo", () => {
-  const remoteChunks = [[4, 0], [-4, 0], [0, 4], [0, -4]];
+test("no se generan islas adicionales fuera del cuadrado de 5 km", () => {
+  const remoteChunks = [[6, 0], [-6, 0], [0, 6], [0, -6]];
   for (const [chunkX, chunkY] of remoteChunks) {
     const chunk = buildClanWorldChunk(chunkX, chunkY);
-    assert.equal(chunk.zones.length, 0, "el océano remoto no puede ofrecer zonas de fundación");
-    assert.ok(chunk.ground.every((tile) => tile === T.DEEP), "fuera de la ciudad solo debe existir océano profundo");
+    assert.equal(chunk.zones.length, 0, "el océano exterior no puede ofrecer zonas de fundación");
+    assert.ok(chunk.ground.every((tile) => tile === T.DEEP), "fuera del mundo solo debe existir océano profundo");
   }
   assert.equal(clanTerrainAtGlobalTile(CLAN_CITY_CENTER_X + 560, CLAN_CITY_CENTER_Y), T.DEEP);
   assert.equal(clanTerrainAtGlobalTile(CLAN_CITY_CENTER_X - 560, CLAN_CITY_CENTER_Y), T.DEEP);
 });
 
-test("la ciudad es una sola masa terrestre y tiene un lago central", () => {
+test("la isla es una sola masa terrestre con lagos interiores y océano exterior", () => {
   const center = clanContinentCenterForChunk(0, 0);
-  const width = 620;
-  const height = 440;
+  const width = 1_020;
+  const height = 1_020;
   const land = new Uint8Array(width * height);
   const water = new Uint8Array(width * height);
   const originX = Math.floor(center.tileX) - Math.floor(width / 2);
@@ -286,8 +290,8 @@ test("la ciudad es una sola masa terrestre y tiene un lago central", () => {
   }
   assert.ok(edgeWater.every((value) => value === 1), "el área de prueba debe estar rodeada de océano");
 
-  const lakeCenterX = Math.floor(center.tileX - 65 - originX);
-  const lakeCenterY = Math.floor(center.tileY - 16 - originY);
+  const lakeCenterX = Math.floor(center.tileX - 80 - originX);
+  const lakeCenterY = Math.floor(center.tileY - 45 - originY);
   const lakeTerrain = clanTerrainAtGlobalTile(originX + lakeCenterX, originY + lakeCenterY);
   assert.equal(lakeTerrain, T.WATER, "debe existir el lago en el centro de la ciudad");
 
@@ -295,21 +299,24 @@ test("la ciudad es una sola masa terrestre y tiene un lago central", () => {
   assert.ok(isLand(inlandLand), "debe existir tierra urbana más allá del lago");
 });
 
-test("el mundo de clanes tiene una única ciudad a escala metropolitana", () => {
-  const widthInChunks = (CLAN_CONTINENT_RADIUS_X * 2) / MAP_W;
-  const heightInChunks = (CLAN_CONTINENT_RADIUS_Y * 2) / MAP_H;
-  assert.ok(widthInChunks >= 3 && widthInChunks <= 3.5, "la ciudad debe ocupar unas 3.1 celdas de ancho");
-  assert.ok(heightInChunks >= 2.5 && heightInChunks <= 3, "la ciudad debe ocupar unas 2.8 celdas de alto");
+test("el mapa estratégico mide exactamente 5 km × 5 km", () => {
+  assert.equal(CLAN_WORLD_SIZE_METERS, 5_000);
+  assert.equal(CLAN_METERS_PER_TILE, 5);
+  assert.equal(CLAN_WORLD_SIZE_TILES, 1_000);
+  assert.equal(CLAN_WORLD_HALF_TILES, 500);
+  assert.equal(CLAN_CONTINENT_RADIUS_X, 390);
+  assert.equal(CLAN_CONTINENT_RADIUS_Y, 390);
   assert.equal(CLAN_CITY_CENTER_X, 24);
   assert.equal(CLAN_CITY_CENTER_Y, -6);
-  assert.equal(clanTerrainAtGlobalTile(CLAN_CITY_CENTER_X + 560, CLAN_CITY_CENTER_Y), T.DEEP);
-  assert.equal(clanTerrainAtGlobalTile(CLAN_CITY_CENTER_X, CLAN_CITY_CENTER_Y + 400), T.DEEP);
-  assert.equal(CLAN_CITY_PRELOAD_MARGIN, 1.12);
+  assert.equal(clanTerrainAtGlobalTile(CLAN_CITY_CENTER_X + CLAN_WORLD_HALF_TILES, CLAN_CITY_CENTER_Y), T.DEEP);
+  assert.equal(clanTerrainAtGlobalTile(CLAN_CITY_CENTER_X - CLAN_WORLD_HALF_TILES, CLAN_CITY_CENTER_Y), T.DEEP);
+  assert.equal(clanTerrainAtGlobalTile(CLAN_CITY_CENTER_X, CLAN_CITY_CENTER_Y + CLAN_WORLD_HALF_TILES), T.DEEP);
+  assert.equal(clanTerrainAtGlobalTile(CLAN_CITY_CENTER_X, CLAN_CITY_CENTER_Y - CLAN_WORLD_HALF_TILES), T.DEEP);
+  assert.equal(CLAN_CITY_PRELOAD_MARGIN, 1.25);
   assert.equal(MAP_W, 136);
   assert.equal(MAP_H, 104);
 });
-
-test("la precarga metropolitana incluye la costa y evita generar océanos lejanos", () => {
+test("la precarga cubre la isla y su costa sin generar el océano lejano", () => {
   const center = clanContinentCenterForChunk(0, 0);
   const selected = [];
   for (let y = -5; y <= 5; y++) {
@@ -318,8 +325,8 @@ test("la precarga metropolitana incluye la costa y evita generar océanos lejano
     }
   }
   assert.ok(selected.includes("0:0"), "el chunk inicial siempre debe quedar dentro de la ciudad");
-  assert.ok(selected.length >= 15 && selected.length <= 19, "solo se precargan la ciudad y su costa inmediata");
-  assert.ok(selected.length < 22, "no se debe precargar el océano remoto");
+  assert.ok(selected.length >= 50 && selected.length <= 80, "se precarga la isla completa y su costa inmediata");
+  assert.ok(selected.length < 90, "no se debe precargar todo el océano exterior");
 });
 
 test("el atlas no llama a makeChunk inexistente y usa buildClanChunk en todos los caminos", () => {
@@ -351,7 +358,11 @@ test("el atlas de clanes comparte un generador continental y deja etiquetas regi
   assert.match(source, /Los nombres pertenecen a la vista estratégica/);
   assert.match(clanMapSource, /Existe una sola ciudad en todo el mundo de clanes/);
   assert.match(source, /clanContinentCenterForChunk/);
-  assert.match(source, /Preparando la ciudad y su costa/);
+  assert.match(source, /Preparando la isla, los biomas y la costa/);
+  assert.match(source, /CLAN_WORLD_SIZE_TILES \\* TILE/);
+  assert.match(source, /CLAN_WORLD_HALF_TILES \\* TILE/);
+  assert.match(clanMapSource, /CLAN_WORLD_SIZE_METERS = 5_000/);
+  assert.match(clanMapSource, /CLAN_METERS_PER_TILE = 5/);
   assert.match(source, /Cartografiando sector/);
   assert.match(source, /Math\.hypot\(a\.col - viewCenterCol/);
   assert.match(source, /buildClanAtlasChunk/);
@@ -365,7 +376,7 @@ test("el atlas de clanes comparte un generador continental y deja etiquetas regi
   assert.match(source, /const image = chunk\.mini/);
   assert.match(source, /sea\.addColorStop\(0, "#214e68"\)/);
   assert.match(clanMapSource, /export const CLAN_WORLD_SEED/);
-  assert.match(clanMapSource, /CLAN_CONTINENT_RADIUS_X = 210/);
+  assert.match(clanMapSource, /CLAN_CONTINENT_RADIUS_X = 390/);
   assert.match(clanMapSource, /function hasSafeSettlementArea/);
   assert.match(clanMapSource, /objects\.length < 210/);
   assert.match(clanServerSource, /buildClanWorldChunk/);

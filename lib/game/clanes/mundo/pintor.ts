@@ -3,6 +3,7 @@ import { redes } from "./rutas";
 import { decalesEn, objetosEn, type Obj } from "./objetos";
 import { hash2, smooth, vnoise } from "./ruido";
 import { MUNDO } from "./zonas";
+import { dentroDe, type Circulo } from "./territorio";
 import type { Sprites } from "./sprites";
 import { crearLienzo, ctx2d, type Imagen, type Lienzo } from "./lienzo";
 
@@ -13,6 +14,12 @@ import { crearLienzo, ctx2d, type Imagen, type Lienzo } from "./lienzo";
  */
 
 export const TEX = 256;
+
+/** Territorios de clanes: dentro de ellos se talan árboles, matas y rocas (cada worker recibe su copia). */
+let TERR: Circulo[] = [];
+export function setTerritorios(c: Circulo[]) { TERR = c; }
+const NATURAL = /^(sr:arbol|sv:tree|sv:bush|sv:rock|sv:stump|sv:tall_grass|sv:mushrooms|sv:flowers|p:palma|p:acacia|p:frailejon|p:cactus)/;
+const talado = (T: Circulo[], o: { k: string; x: number; y: number }) => T.length > 0 && NATURAL.test(o.k) && dentroDe(T, o.x, o.y, 6);
 /** Metros por texel de cada nivel de detalle (el 0 coincide con los píxeles del arte). */
 export const MPT = [0.14, 0.56, 2.24, 8.96, 35.84];
 export const NLOD = MPT.length;
@@ -189,6 +196,7 @@ export function pintarChunk(lod: number, cx: number, cy: number, sp: Sprites): C
   g.lineCap = "round";
   g.lineJoin = "round";
   const R = redes();
+  const TC = TERR.filter((c) => c.x + c.r + 50 > x0 && c.x - c.r - 50 < x0 + S && c.y + c.r + 50 > y0 && c.y - c.r - 50 < y0 + S);
   const dentro = (px: number, py: number, m: number) => px > x0 - m && px < x0 + S + m && py > y0 - m && py < y0 + S + m;
   const trazo = (pts: [number, number][], ancho: number[], f: (i: number) => number, color: string, extra = 0, omitir?: boolean[]) => {
     g.strokeStyle = color;
@@ -210,6 +218,12 @@ export function pintarChunk(lod: number, cx: number, cy: number, sp: Sprites): C
   for (const c of R.caminos) {
     trazo(c.pts, c.ancho, () => 1, "#8e7248", 2.6);
     trazo(c.pts, c.ancho, () => 1, c.principal ? "#d2b583" : "#c8a874");
+  }
+  for (const c of TC) {
+    // Claro del territorio: tierra pisada con un borde de pasto, para que se note dónde se taló.
+    const gr = g.createRadialGradient(c.x, c.y, c.r * 0.55, c.x, c.y, c.r);
+    gr.addColorStop(0, "rgba(138,170,86,0.55)"); gr.addColorStop(1, "rgba(138,170,86,0)");
+    g.fillStyle = gr; g.beginPath(); g.arc(c.x, c.y, c.r, 0, Math.PI * 2); g.fill();
   }
   const dec = lod <= 3 ? decalesEn(x0, y0, x0 + S, y0 + S, lod <= 2) : [];
   for (const dd of dec) {
@@ -251,17 +265,19 @@ export function pintarChunk(lod: number, cx: number, cy: number, sp: Sprites): C
   // ---- Objetos (en texeles).
   g.setTransform(1, 0, 0, 1, 0, 0);
   if (lod <= 3) {
-    const objs: Obj[] = objetosEn(x0, y0, x0 + S, y0 + S, 22, lod <= 2);
+    const objs: Obj[] = objetosEn(x0, y0, x0 + S, y0 + S, 44, lod <= 2);
     objs.sort((a, b) => a.y - b.y);
     const items: { s: Lienzo; x: number; y: number; k: string }[] = [];
     for (const ob of objs) {
+      if (talado(TC, ob)) continue;
       const grande = ob.k.startsWith("sr:casa") || ob.k.startsWith("vb:") || ob.k === "p:piramide" || ob.k === "p:torre" || ob.k === "p:cueva" || ob.k === "p:bocamina" || ob.k === "p:arco" || ob.k === "p:cascada";
       if (lod === 3 && !grande) continue;
       const s = sp.escalado(ob.k, mpt, Math.floor(hash2(Math.round(ob.x), Math.round(ob.y), 3) * 3));
       if (!s) continue;
       if (lod === 2 && !grande && s.width < 4 && s.height < 4) continue;
       const px = (ob.x - x0) / mpt, py = (ob.y - y0) / mpt;
-      if (px < -s.width || py < -s.height || px > TEX + s.width || py > TEX + s.height * 0.2) continue;
+      // El sprite crece hacia arriba desde su base: toca este pedazo si la base está dentro o hasta una altura por debajo.
+      if (px < -s.width / 2 || px > TEX + s.width / 2 || py < 0 || py > TEX + s.height) continue;
       items.push({ s, x: px, y: py, k: ob.k });
     }
     // Sombras primero, para que ningún objeto quede tapado por la sombra del vecino.

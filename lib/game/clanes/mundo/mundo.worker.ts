@@ -1,5 +1,5 @@
 /// <reference lib="webworker" />
-import { pintarChunk } from "./pintor";
+import { pintarChunk, setTerritorios } from "./pintor";
 import { Sprites, SPRITES_MUNDO, type ManifestoMapa } from "./sprites";
 
 /**
@@ -18,6 +18,8 @@ ctx.onmessage = async (e: MessageEvent) => {
     listo = sp.cargarTodo(SPRITES_MUNDO);
     await listo;
     ctx.postMessage({ t: "listo" });
+  } else if (m.t === "terr") {
+    setTerritorios(m.c);
   } else if (m.t === "chunk") {
     await listo;
     const t0 = performance.now();

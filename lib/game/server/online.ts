@@ -32,6 +32,13 @@ export async function clanesEnRegion(region: string): Promise<{ x: number; y: nu
   return (data ?? []).map((c: { pos_x: number; pos_y: number }) => ({ x: c.pos_x, y: c.pos_y }));
 }
 
+/** Lotes comprados por cada clan (id del clan → ids de lote). Si la función aún no existe en la base, el mapa queda sin terrenos. */
+export async function terrenosMapa(): Promise<{ activo: boolean; lotes: Record<string, number[]> }> {
+  const r = await rpc<Record<string, number[]>>("el_terrenos_mapa", {});
+  if (!r.ok) return { activo: false, lotes: {} };
+  return { activo: true, lotes: r.data ?? {} };
+}
+
 /** Errores de Postgres → mensajes claros (sin filtrar detalles internos). */
 const MENSAJES: Record<string, [string, number]> = {
   "28000": ["Inicia sesión para jugar en línea.", 401],

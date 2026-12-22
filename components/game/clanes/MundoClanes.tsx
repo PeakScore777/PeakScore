@@ -7,6 +7,7 @@ import { MUNDO, ZONAS, ZONA_POR_ID, type Zona } from "@/lib/game/clanes/mundo/zo
 import { Vista, type Cam } from "@/lib/game/clanes/mundo/vista";
 import { FaunaMapa } from "@/lib/game/clanes/mundo/fauna-mapa";
 import { plazaDeClan } from "@/lib/game/clanes/mundo/plazas";
+import { lotesDe, territoriosDe, type Lote } from "@/lib/game/clanes/mundo/territorio";
 
 /**
  * Mapa del mundo de los clanes: un mundo de 10 km x 10 km con 24 regiones (nevado,
@@ -24,6 +25,8 @@ type Pos = Fortaleza & { px: number; py: number };
 const ZMAX = 8;
 // Ancho de cada fortaleza en el mapa (metros) según su etapa.
 const ANCHO = [58, 70, 84, 98, 114];
+/** Una fortaleza ocupa más terreno a medida que sube de nivel (cabe siempre dentro de su territorio). */
+const ancho = (f: { etapa: number; nivel: number }) => ANCHO[Math.max(0, Math.min(4, f.etapa - 1))] * (0.92 + (Math.min(40, f.nivel) / 40) * 0.22);
 const ease = (t: number) => (t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2);
 
 /** Niebla y nubes: se pintan una vez en un bitmap pequeño y se estiran (un degradado por cuadro es lo más caro del 2D). */
@@ -80,13 +83,22 @@ function etiqueta(txt: string, fs: number, color: string, dpr: number) {
 }
 const ZONAS_POR_TAMANO = [...ZONAS].sort((a, b) => b.r - a.r);
 
-export default function MundoClanes({ fortalezas, propio, regiones, exploradas, puedeAtacar, guerraViva, onExplorar, onAtacar, onFundar }: {
+export default function MundoClanes({ fortalezas, propio, regiones, exploradas, puedeAtacar, guerraViva, terrenos, terrenosActivos, puedeComprar, coins, sumaPropia, onComprar, onExplorar, onAtacar, onFundar }: {
   fortalezas: Fortaleza[];
   propio: string | null;
   regiones: string[];
   exploradas: string[];
   puedeAtacar: boolean;
   guerraViva: boolean;
+  /** Lotes comprados por cada clan (id del clan → ids de lote). */
+  terrenos: Record<string, number[]>;
+  /** Falso mientras la base de datos del servidor no tiene aún la compra de terrenos. */
+  terrenosActivos: boolean;
+  puedeComprar: boolean;
+  coins: number | null;
+  /** Suma real de niveles de mis estructuras (para dibujar mi fortaleza igual que en su pantalla). */
+  sumaPropia: number | null;
+  onComprar: (lote: Lote) => Promise<void>;
   onExplorar: (region: string) => Promise<void>;
   onAtacar: (f: Fortaleza) => void;
   onFundar: () => void;
@@ -98,7 +110,7 @@ export default function MundoClanes({ fortalezas, propio, regiones, exploradas, 
   const [prog, setProg] = useState(0);
   const [listo, setListo] = useState(false);
   const [thumbs, setThumbs] = useState<Map<string, HTMLCanvasElement>>(new Map());
-  const [sel, setSel] = useState<{ kind: "clan"; f: Fortaleza } | { kind: "zona"; z: Zona } | null>(null);
+  const [sel, setSel] = useState<{ kind: "clan"; f: Fortaleza } | { kind: "zona"; z: Zona } | { kind: "lote"; l: Lote; arboles: number | null } | null>(null);
   const [busy, setBusy] = useState(false);
   const [lista, setLista] = useState(false);
   const cam = useRef({ x: MUNDO / 2, y: MUNDO / 2, z: 0.04, fitted: false });
@@ -113,12 +125,27 @@ export default function MundoClanes({ fortalezas, propio, regiones, exploradas, 
     return { ...f, px: p.x, py: p.y };
   }), [fortalezas]);
 
+  // Territorios (círculo base de cada fortaleza + lotes comprados) y lotes que mi clan puede comprar.
+  const terr = useMemo(() => territoriosDe(pos.map((f) => ({ id: f.id, color: f.color, px: f.px, py: f.py, nivel: f.nivel })), terrenos), [pos, terrenos]);
+  const lotes = useMemo<Lote[]>(() => {
+    const m = pos.find((f) => f.id === propio);
+    if (!m) return [];
+    const ajenos = terr.filter((c) => c.clan !== m.id && Math.hypot(c.x - m.px, c.y - m.py) < 900);
+    return lotesDe({ x: m.px, y: m.py }, terrenos[m.id] ?? [], ajenos);
+  }, [pos, terr, terrenos, propio]);
+  const comprados = useMemo(() => new Set(terrenos[propio ?? ""] ?? []), [terrenos, propio]);
+  const terrRef = useRef(terr);
+  const lotesRef = useRef(lotes);
+  const compradosRef = useRef(comprados);
+  useEffect(() => { terrRef.current = terr; lotesRef.current = lotes; compradosRef.current = comprados; });
+
   // Mundo: sprites y nivel más lejano; el resto se pinta al acercarte.
   useEffect(() => {
     let alive = true;
     void (async () => {
       const m = await fetch("/game/el-dorado/manifest.json").then((r) => r.json());
       const v = new Vista(m);
+      v.setTerritorios(terrRef.current);
       await v.iniciar((p) => alive && setProg(p));
       if (!alive) { v.destruir(); return; }
       vista.current = v;
@@ -128,6 +155,8 @@ export default function MundoClanes({ fortalezas, propio, regiones, exploradas, 
     })();
     return () => { alive = false; vista.current?.destruir(); };
   }, []);
+
+  useEffect(() => { if (listo) vista.current?.setTerritorios(terr); }, [listo, terr]);
 
   // Miniatura de cada fortaleza (arte real del juego, según etapa y nivel), con los bordes difuminados.
   useEffect(() => {
@@ -140,8 +169,10 @@ export default function MundoClanes({ fortalezas, propio, regiones, exploradas, 
         c.height = FH;
         const lv = Math.min(5, Math.ceil(f.nivel / 8));
         const niveles = Object.fromEntries(["murallas", "torres", "porton", "salon", "cuartel", "herreria", "biblioteca", "establos", "almacen", "jardines", "estandartes", "vigia"].map((k) => [k, lv]));
+        // De los demás solo se conoce el nivel del clan: se estima cuánto han construido.
+        const suma = f.id === propio && sumaPropia != null ? sumaPropia : f.nivel * 6;
         const g = c.getContext("2d")!;
-        drawFortaleza(g, a, { etapa: f.etapa, color: f.color, estandarte: "franjas", emblema: "sol", niveles }, 0);
+        drawFortaleza(g, a, { etapa: f.etapa, color: f.color, estandarte: "franjas", emblema: "sol", niveles, suma }, 0);
         g.globalCompositeOperation = "destination-in";
         const m = g.createRadialGradient(FW / 2, FH / 2, FH * 0.3, FW / 2, FH / 2, FH * 0.72);
         m.addColorStop(0, "#000");
@@ -159,7 +190,7 @@ export default function MundoClanes({ fortalezas, propio, regiones, exploradas, 
       if (alive) setThumbs(out);
     });
     return () => { alive = false; };
-  }, [fortalezas]);
+  }, [fortalezas, propio, sumaPropia]);
 
   const fitZ = () => {
     const el = wrap.current;
@@ -285,11 +316,57 @@ export default function MundoClanes({ fortalezas, propio, regiones, exploradas, 
         }
       }
 
+      // Territorios: el contorno de cada clan y los lotes que mi clan puede comprar (solo de cerca).
+      if (z >= 0.1) {
+        for (const c of terr) {
+          const cx = sx(c.x), cy = sy(c.y), r = c.r * z;
+          if (cx < -r || cy < -r || cx > W + r || cy > H + r) continue;
+          const mi = c.clan === propio;
+          g.globalAlpha = mi ? 0.12 : 0.07;
+          g.fillStyle = mi ? "#ffd54a" : c.color;
+          g.beginPath(); g.arc(cx, cy, r, 0, Math.PI * 2); g.fill();
+          g.globalAlpha = mi ? 0.95 : 0.55;
+          g.lineWidth = mi ? 2.5 : 1.5;
+          g.strokeStyle = mi ? "#ffd54a" : c.color;
+          g.setLineDash(c.lote === undefined ? [] : [7, 5]);
+          g.stroke();
+        }
+        g.setLineDash([]);
+        g.globalAlpha = 1;
+        if (propio) {
+          for (const l of lotes) {
+            if (comprados.has(l.id) || l.bloqueo) continue;
+            const cx = sx(l.x), cy = sy(l.y), r = l.r * z;
+            if (cx < -r || cy < -r || cx > W + r || cy > H + r) continue;
+            const elegido = sel?.kind === "lote" && sel.l.id === l.id;
+            g.globalAlpha = elegido ? 0.34 : 0.16;
+            g.fillStyle = l.tipo === "bosque" ? "#3fd07a" : "#ffd54a";
+            g.beginPath(); g.arc(cx, cy, r, 0, Math.PI * 2); g.fill();
+            g.globalAlpha = 0.95;
+            g.lineWidth = elegido ? 4 : 2;
+            g.setLineDash(elegido ? [] : [8, 6]);
+            g.strokeStyle = l.tipo === "bosque" ? "#7dffb0" : "#ffe08a";
+            g.stroke();
+            g.setLineDash([]);
+            g.globalAlpha = 1;
+            if (r >= 30) {
+              const a = etiqueta("COMPRAR", 13, "#ffe08a", dpr), b = etiqueta(`${l.area.toLocaleString("es-CO")} m² · ${l.precio} PC`, 11, "#fff6d8", dpr);
+              g.drawImage(a.c, cx - a.w / 2, cy - a.h - 1, a.w, a.h);
+              g.drawImage(b.c, cx - b.w / 2, cy + 1, b.w, b.h);
+              if (l.tipo === "bosque") { const t2 = etiqueta("BOSQUE", 10, "#8dffb4", dpr); g.drawImage(t2.c, cx - t2.w / 2, cy + b.h + 1, t2.w, t2.h); }
+            } else {
+              const t2 = etiqueta("$", 14, "#ffe08a", dpr);
+              g.drawImage(t2.c, cx - t2.w / 2, cy - t2.h / 2, t2.w, t2.h);
+            }
+          }
+        }
+      }
+
       // Fortalezas: banderines de lejos, arte real de cerca.
       const full: { f: Pos; fx: number; fy: number; w: number; h: number }[] = [];
       const pins: { f: Pos; fx: number; fy: number }[] = [];
       for (const f of pos) {
-        const wpx = ANCHO[Math.max(0, Math.min(4, f.etapa - 1))] * z;
+        const wpx = ancho(f) * z;
         const fx = sx(f.px), fy = sy(f.py);
         if (fx < -80 || fy < -80 || fx > W + 80 || fy > H + 80) continue;
         if (wpx >= 70) full.push({ f, fx, fy, w: wpx, h: wpx * (FH / FW) });
@@ -336,7 +413,7 @@ export default function MundoClanes({ fortalezas, propio, regiones, exploradas, 
     };
     raf = requestAnimationFrame(draw);
     return () => cancelAnimationFrame(raf);
-  }, [listo, thumbs, pos, explored, regionesOk, propio]);
+  }, [listo, thumbs, pos, explored, regionesOk, propio, terr, lotes, comprados, sel]);
 
   // Arrastrar, acercar (rueda / pellizco) y tocar.
   useEffect(() => {
@@ -397,11 +474,22 @@ export default function MundoClanes({ fortalezas, propio, regiones, exploradas, 
       // Toque sobre un banderín agrupado: acerca ahí.
       const cerca = pos.filter((f) => Math.hypot((f.px - w.x) * z, (f.py - w.y) * z) < 20);
       const hit = [...pos].reverse().find((f) => {
-        const wpx = ANCHO[Math.max(0, Math.min(4, f.etapa - 1))];
+        const wpx = ancho(f);
         const full = wpx * z >= 70;
         return full ? Math.abs(w.x - f.px) < wpx * 0.5 && Math.abs(w.y - f.py) < wpx * (FH / FW) * 0.55 : Math.hypot((f.px - w.x) * z, (f.py - w.y) * z) < 20;
       });
       if (hit && !(cerca.length > 1 && z * ANCHO[0] < 70)) return setSel({ kind: "clan", f: hit });
+      // Un lote libre de mi clan: se abre la ficha de compra con el tamaño y el precio.
+      const lot = z >= 0.1 ? lotesRef.current.find((l) => !compradosRef.current.has(l.id) && !l.bloqueo && Math.hypot(w.x - l.x, w.y - l.y) < l.r) : undefined;
+      if (lot) {
+        setSel({ kind: "lote", l: lot, arboles: null });
+        void import("@/lib/game/clanes/mundo/objetos").then(({ objetosEn }) => {
+          const n = objetosEn(lot.x - lot.r, lot.y - lot.r, lot.x + lot.r, lot.y + lot.r, 0, true)
+            .filter((o) => /^(sr:arbol|sv:tree|p:palma|p:acacia)/.test(o.k) && Math.hypot(o.x - lot.x, o.y - lot.y) < lot.r).length;
+          setSel((cur) => (cur?.kind === "lote" && cur.l.id === lot.id ? { kind: "lote", l: lot, arboles: n } : cur));
+        });
+        return;
+      }
       if (cerca.length > 1) { vuelo.current = { from: { ...cam.current }, to: { x: w.x, y: w.y, z: Math.min(ZMAX, z * 3.2) }, t0: performance.now(), dur: 900 }; return; }
       let zona: Zona | null = null;
       let bd = Infinity;
@@ -431,7 +519,7 @@ export default function MundoClanes({ fortalezas, propio, regiones, exploradas, 
     vuelo.current = { from: { ...cam.current }, to, t0: performance.now(), dur };
   };
   const zoom = (k: number) => volar({ x: cam.current.x, y: cam.current.y, z: Math.min(ZMAX, Math.max(fitZ() * 0.9, cam.current.z * k)) }, 350);
-  const irA = (f: Pos) => { volar({ x: f.px, y: f.py, z: Math.max(cam.current.z, 0.9) }); setSel({ kind: "clan", f }); };
+  const irA = (f: Pos) => { volar({ x: f.px, y: f.py, z: Math.max(cam.current.z, f.id === propio ? 1.7 : 0.9) }); setSel(f.id === propio ? null : { kind: "clan", f }); };
   const mio = pos.find((f) => f.id === propio);
   const rivales = pos.filter((f) => f.id !== propio).sort((a, b) => Math.abs(a.nivel - (mio?.nivel ?? 1)) - Math.abs(b.nivel - (mio?.nivel ?? 1)));
 
@@ -464,6 +552,31 @@ export default function MundoClanes({ fortalezas, propio, regiones, exploradas, 
             ) : (
               <p className={styles.meta}>{propio ? "Solo el líder o un colíder pueden declarar la guerra." : "Funda o únete a un clan para atacar."}</p>
             )}
+          </div>
+        )}
+        {sel?.kind === "lote" && (
+          <div className={`${styles.mundoFicha} ${styles.fichaTerreno}`} role="dialog" aria-label="Comprar terreno" data-tipo={sel.l.tipo}>
+            <button type="button" className={styles.mundoCerrar} aria-label="Cerrar" onClick={() => setSel(null)}>×</button>
+            <p className={styles.fichaKicker}>{sel.l.tipo === "bosque" ? "Terreno de bosque" : "Terreno despejado"}</p>
+            <h3>{sel.l.area.toLocaleString("es-CO")} m² para tu fortaleza</h3>
+            <ul className={styles.fichaDatos}>
+              <li><span>Superficie</span><b>{sel.l.area.toLocaleString("es-CO")} m²</b></li>
+              {sel.l.tipo === "bosque" && <li><span>Árboles que se talan</span><b>{sel.arboles == null ? "contando…" : sel.arboles.toLocaleString("es-CO")}</b></li>}
+              <li><span>Precio</span><b className={styles.precio}><Moneda />{sel.l.precio.toLocaleString("es-CO")}</b></li>
+              {coins != null && <li><span>Tienes</span><b className={styles.precio}><Moneda />{coins.toLocaleString("es-CO")}</b></li>}
+            </ul>
+            <p className={styles.fichaNota}>{sel.l.tipo === "bosque" ? "Al comprarlo, los árboles desaparecen y tu territorio crece hasta ahí." : "Al comprarlo, tu territorio crece hasta ahí y tu fortaleza puede seguir expandiéndose."}{sel.l.anillo === 1 ? " Es el segundo anillo: ya tienes el de adentro." : ""}</p>
+            {!terrenosActivos ? (
+              <p className={styles.fichaAviso}>La compra de terrenos se activa cuando el servidor reciba la actualización. Todavía no se cobra nada.</p>
+            ) : !puedeComprar ? (
+              <p className={styles.fichaAviso}>Solo el líder o un colíder pueden comprar terreno.</p>
+            ) : coins != null && coins < sel.l.precio ? (
+              <p className={styles.fichaAviso}>Te faltan {(sel.l.precio - coins).toLocaleString("es-CO")} PeakCoins.</p>
+            ) : null}
+            <button type="button" className={styles.btnGold} disabled={busy || !terrenosActivos || !puedeComprar || (coins != null && coins < sel.l.precio)}
+              onClick={async () => { setBusy(true); await onComprar(sel.l); setBusy(false); setSel(null); }}>
+              {busy ? "Comprando…" : `Comprar terreno · ${sel.l.precio.toLocaleString("es-CO")}`}
+            </button>
           </div>
         )}
         {sel?.kind === "zona" && (
@@ -504,6 +617,10 @@ export default function MundoClanes({ fortalezas, propio, regiones, exploradas, 
       </aside>
     </section>
   );
+}
+
+function Moneda() {
+  return <svg className={styles.moneda} viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><circle cx="8" cy="8" r="7" fill="#f6b91c" stroke="#8a5a0a" strokeWidth="1.5" /><circle cx="8" cy="8" r="4.2" fill="none" stroke="#fff0a8" strokeWidth="1.3" /></svg>;
 }
 
 /** Banderín de un clan visto de lejos: asta, bandera con su color y el nivel. */

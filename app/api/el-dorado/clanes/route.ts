@@ -1,7 +1,9 @@
 import { currentUserId } from "@/lib/game/server/rewards";
 import { fail, guardedJson } from "@/lib/game/server/seguridad";
-import { EMBLEMAS, ESTANDARTES, ESTRUCTURAS, UUID, call, clanesEnRegion, ok, worldRegions } from "@/lib/game/server/online";
-import { elegirPlaza } from "@/lib/game/clanes/mundo/plazas";
+import { EMBLEMAS, ESTANDARTES, ESTRUCTURAS, UUID, call, clanesEnRegion, ok, terrenosMapa, worldRegions } from "@/lib/game/server/online";
+import { elegirPlaza, plazaDeClan } from "@/lib/game/clanes/mundo/plazas";
+import { lotesDe, territoriosDe } from "@/lib/game/clanes/mundo/territorio";
+import { hasServiceRole, supabaseAdmin } from "@/lib/supabase/admin";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -10,13 +12,14 @@ export const dynamic = "force-dynamic";
 export async function GET() {
   const userId = await currentUserId();
   if (!userId) return fail("Inicia sesión para ver los clanes.", 401);
-  const [panel, mapa] = await Promise.all([
+  const [panel, mapa, terr] = await Promise.all([
     call<Record<string, unknown>>("el_panel", { p_user: userId }),
     call<unknown[]>("el_fortalezas_visibles", { p_user: userId }),
+    terrenosMapa(),
   ]);
   if (!panel.ok) return panel.response;
   if (!mapa.ok) return mapa.response;
-  return ok({ ...panel.data, fortalezas: mapa.data, regiones: [...worldRegions().keys()] });
+  return ok({ ...panel.data, fortalezas: mapa.data, regiones: [...worldRegions().keys()], terrenos: terr.lotes, terrenosActivos: terr.activo });
 }
 
 const str = (v: unknown, max: number) => (typeof v === "string" && v.trim().length > 0 && v.length <= max ? v.trim() : null);
@@ -80,6 +83,31 @@ export async function POST(request: Request) {
       if (!ESTRUCTURAS.includes(b.estructura as never)) return fail("Estructura no válida.", 400);
       const r = await call("el_mejorar", { p_user: user, p_estructura: b.estructura }, { P0001: "No hay honor disponible suficiente.", P0003: "Una estructura no puede superar el nivel del clan (máximo 40).", P0006: "Te faltan materiales de El Dorado para esta mejora.", P0005: "Esa estructura todavía se está construyendo." });
       return r.ok ? ok(r.data) : r.response;
+    }
+    case "comprar": {
+      const lote = typeof b.lote === "number" && Number.isInteger(b.lote) ? b.lote : -1;
+      if (lote < 0 || lote > 15) return fail("Terreno no válido.", 400);
+      if (!hasServiceRole) return fail("El Dorado en línea aún no está activo en este servidor.", 503);
+      const { data: mi } = await supabaseAdmin.from("el_clan_miembros").select("clan_id").eq("user_id", user).maybeSingle();
+      if (!mi) return fail("Necesitas un clan para comprar terreno.", 403);
+      const { data: clanes } = await supabaseAdmin.from("el_clanes").select("id,color,region,pos_x,pos_y,nivel").is("disuelto_at", null);
+      const lista = (clanes ?? []).map((c: { id: string; color: string; region: string; pos_x: number; pos_y: number; nivel: number }) => {
+        const p = plazaDeClan(c.id, c.region, c.pos_x, c.pos_y);
+        return { id: c.id, color: c.color, px: p.x, py: p.y, nivel: c.nivel };
+      });
+      const mio = lista.find((c) => c.id === mi.clan_id);
+      if (!mio) return fail("No se encontró tu clan.", 404);
+      const t = await terrenosMapa();
+      const ajenos = territoriosDe(lista.filter((c) => c.id !== mio.id && Math.hypot(c.px - mio.px, c.py - mio.py) < 900), t.lotes);
+      const l = lotesDe({ x: mio.px, y: mio.py }, t.lotes[mio.id] ?? [], ajenos).find((x) => x.id === lote);
+      if (!l) return fail("Terreno no válido.", 400);
+      if ((t.lotes[mio.id] ?? []).includes(lote)) return fail("Ese terreno ya es de tu clan.", 409);
+      const motivo = { agua: "Ahí solo hay agua: no se puede construir.", hostil: "Ese terreno es de lava o hielo: no se puede habitar.", fuera: "Eso queda fuera del mapa.", ocupado: "Otro clan ya tiene ese terreno cerca.", cadena: "Primero compra el terreno de adentro." }[l.bloqueo ?? "agua"];
+      if (l.bloqueo) return fail(motivo, 409);
+      const r = await call("el_clan_comprar_terreno", { p_user: user, p_lote: l.id, p_tipo: l.tipo, p_area: l.area, p_precio: l.precio }, {
+        P0001: "Ese terreno ya es de tu clan.", P0003: "Primero compra el terreno de adentro.", P0007: `Este terreno cuesta ${l.precio} PeakCoins y no te alcanzan.`,
+      });
+      return r.ok ? ok({ terreno: r.data }) : r.response;
     }
     case "explorar": {
       const region = str(b.region, 24);

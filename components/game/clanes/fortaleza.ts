@@ -12,7 +12,11 @@ import { buildArt, drawSprite } from "@/lib/game/world/art";
  * establos, almacén, vigía, estandartes con el color y el emblema del clan).
  */
 
-export type FortalezaDatos = { etapa: number; color: string; estandarte: string; emblema: string; niveles: Record<string, number> };
+export type FortalezaDatos = {
+  etapa: number; color: string; estandarte: string; emblema: string; niveles: Record<string, number>;
+  /** Suma real de los niveles de las 12 estructuras (0–480): cada mejora llena un poco más el patio. */
+  suma?: number;
+};
 type Building = { image: string; w: number; h: number; frames: number };
 type Manifest = { village: { buildings: Record<string, Building> }; tiles: { image: string; size: number } };
 
@@ -38,7 +42,7 @@ let manifestP: Promise<Manifest> | null = null;
 export function loadFortalezaAssets() {
   manifestP ??= fetch("/game/el-dorado/manifest.json").then((r) => r.json() as Promise<Manifest>);
   return manifestP.then(async (m) => {
-    const names = ["chapel", "inn", "house_large_red", "house_large_blue", "shop_smithy_sign", "barn", "house_small_green", "fountain_anim", "windmill_anim", "well", "market_stall_bread"];
+    const names = ["chapel", "inn", "house_large_red", "house_large_blue", "shop_smithy_sign", "barn", "house_small_green", "fountain_anim", "windmill_anim", "well", "market_stall_bread", "market_stall_fruit", "market_stall_green", "house_small_red", "house_small_blue", "shop_bakery", "shop_potions", "blacksmith_forge_anim"];
     const imgs = Object.fromEntries(await Promise.all(names.map(async (n) => [n, await load(m.village.buildings[n].image)] as const)));
     const tiles = await load(m.tiles.image);
     return { m, imgs, tiles };
@@ -113,6 +117,14 @@ function banner(g: CanvasRenderingContext2D, x: number, y: number, color: string
   g.fillRect(x + 2, y - 30, w, 1);
 }
 
+/** Estructuras que se agregan al patio, una por una, a medida que la fortaleza se mejora. */
+const CRECE: { n: string; x: number; y: number; s?: number; carpa?: boolean }[] = [
+  { n: "market_stall_fruit", x: -92, y: 238 }, { n: "house_small_red", x: -136, y: 112, s: 0.42 }, { n: "market_stall_green", x: 100, y: 240 },
+  { n: "shop_bakery", x: 96, y: 112, s: 0.42 }, { n: "house_small_blue", x: -66, y: 112, s: 0.42 }, { n: "shop_potions", x: 138, y: 112, s: 0.42 },
+  { n: "house_small_green", x: 40, y: 120, s: 0.42 }, { n: "market_stall_bread", x: -30, y: 242 }, { n: "house_small_red", x: 150, y: 240, s: 0.42 },
+  { n: "blacksmith_forge_anim", x: -170, y: 238, s: 0.45 }, { n: "house_small_blue", x: 178, y: 140, s: 0.4 }, { n: "shop_bakery", x: -176, y: 150, s: 0.4 },
+];
+
 export function drawFortaleza(g: CanvasRenderingContext2D, a: Assets, d: FortalezaDatos, t: number, transparentGround = false) {
   art ??= buildArt();
   const n = (k: string) => d.niveles[k] ?? 0;
@@ -162,6 +174,26 @@ export function drawFortaleza(g: CanvasRenderingContext2D, a: Assets, d: Fortale
   if (etapa === 5) put(120, () => building(g, a, "windmill_anim", 60, 128, frame, 0.42));
   if (etapa >= 3) put(232, () => building(g, a, "well", W / 2 - 40, 226));
 
+  // ---------------- Crecimiento: cada mejora llena un poco más el patio.
+  const suma = Math.max(0, d.suma ?? Object.values(d.niveles).reduce((p, q) => p + q, 0));
+  const nEdif = Math.min(CRECE.length, Math.floor(suma / 5));
+  for (let i = 0; i < nEdif; i++) {
+    const c = CRECE[i];
+    if (etapa <= 2) {
+      // En un campamento o fortín el patio se llena de carpas y puestos, no de casas.
+      if (!c.n.startsWith("market")) { if (i % 2 === 0) sprite("carpa", 0, W / 2 + c.x * 0.8, Math.min(c.y, 226)); continue; }
+    }
+    put(c.y, () => building(g, a, c.n, W / 2 + c.x, c.y, frame, c.s ?? 0.5));
+  }
+  const nProps = Math.min(40, Math.floor(suma * 0.7));
+  for (let i = 0; i < nProps; i++) {
+    const x = 98 + ((i * 59) % 284), y = 124 + ((i * 41) % 118);
+    if (i % 5 === 4) sprite("farol", 0, x, y); else sprite("arbusto", i, x, y);
+  }
+
+  // Braseros de victoria a los lados del portón: uno nuevo cada 40 niveles sumados.
+  for (let i = 0; i < Math.min(6, Math.floor(suma / 40)); i++) sprite("fogata", 0, W / 2 + (i % 2 ? 1 : -1) * (46 + Math.floor(i / 2) * 22), 256);
+
   // ---------------- Defensas.
   if (etapa === 1) {
     for (const x of [W / 2 - 110, W / 2 - 88, W / 2 + 88, W / 2 + 110]) sprite("empalizada", 0, x, 236);
@@ -195,7 +227,7 @@ export function drawFortaleza(g: CanvasRenderingContext2D, a: Assets, d: Fortale
   if (etapa >= 2) { sprite("farol", 0, W / 2 - 26, 262); sprite("farol", 0, W / 2 + 26, 262); }
 
   // Estandartes: uno por nivel (y dos de base).
-  const flags = 2 + n("estandartes");
+  const flags = 2 + Math.min(n("estandartes"), 5) + Math.min(6, Math.floor(suma / 30));
   for (let i = 0; i < flags; i++) {
     const side = i % 2 ? 1 : -1;
     const k = Math.floor(i / 2);

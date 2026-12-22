@@ -251,7 +251,7 @@ function celda(i: number, j: number): Obj[] {
 export function objetosEn(x0: number, y0: number, x1: number, y1: number, margen = 22, celdas = true): Obj[] {
   const out: Obj[] = [];
   const i0 = Math.floor((x0 - margen) / CE), i1 = Math.floor((x1 + margen) / CE);
-  const j0 = Math.floor((y0 - margen) / CE), j1 = Math.floor((y1 + margen + 8) / CE);
+  const j0 = Math.floor((y0 - 4) / CE), j1 = Math.floor((y1 + margen) / CE);
   const zonas = new Set<number>();
   if (celdas) for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) for (const o of celda(i, j)) out.push(o);
   // Poblados de las regiones cercanas.
@@ -260,7 +260,7 @@ export function objetosEn(x0: number, y0: number, x1: number, y1: number, margen
     const [cx, cy] = centroDe(z);
     if (cx + z.r * 0.8 < x0 - 60 || cx - z.r * 0.8 > x1 + 60 || cy + z.r * 0.8 < y0 - 60 || cy - z.r * 0.8 > y1 + 80) continue;
     zonas.add(zi);
-    for (const o of poblado(zi).obj) if (o.x > x0 - 60 && o.x < x1 + 60 && o.y > y0 - 30 && o.y < y1 + 90) out.push(o);
+    for (const o of poblado(zi).obj) if (o.x > x0 - 60 && o.x < x1 + 60 && o.y > y0 - 4 && o.y < y1 + margen + 4) out.push(o);
   }
   return out;
 }

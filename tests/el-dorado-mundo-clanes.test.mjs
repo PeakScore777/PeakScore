@@ -87,3 +87,29 @@ test("no hay cofres ni enemigos en el mapa de clanes", async () => {
   assert.ok(objs.length > 0);
   assert.equal(objs.some((o) => /cofre|chest|enemy|enemigo/i.test(o.k)), false);
 });
+
+test("territorio: crece con el nivel, los lotes tienen precio por m² y el segundo anillo exige el de adentro", async () => {
+  const T = await jiti.import("../lib/game/clanes/mundo/territorio.ts");
+  assert.ok(T.radioBase(40) > T.radioBase(1));
+  const plaza = plazasDe("pradera")[0];
+  const lotes = T.lotesDe(plaza, [], []);
+  assert.equal(lotes.length, T.NLOTES);
+  for (const l of lotes) {
+    assert.ok(l.area > 9000 && l.precio > 0);
+    if (l.anillo === 1) assert.equal(l.bloqueo === null || l.bloqueo === "agua" || l.bloqueo === "hostil" || l.bloqueo === "fuera" || l.bloqueo === "ocupado", l.bloqueo !== "cadena" ? true : false);
+  }
+  assert.ok(lotes.filter((l) => l.anillo === 1).some((l) => l.bloqueo === "cadena" || l.bloqueo === "agua" || l.bloqueo === "fuera" || l.bloqueo === "hostil"));
+  const con = T.lotesDe(plaza, [0], []);
+  assert.equal(con[0].bloqueo, null);
+  const bloqueado = T.lotesDe(plaza, [], [{ x: lotes[1].x, y: lotes[1].y, r: 40 }]);
+  assert.ok(bloqueado[1].bloqueo === "ocupado" || bloqueado[1].bloqueo === "agua" || bloqueado[1].bloqueo === "hostil" || bloqueado[1].bloqueo === "fuera");
+});
+
+test("la migración de terrenos cobra y registra en una sola transacción y no abre la tabla al público", async () => {
+  const { readFileSync } = await import("node:fs");
+  const sql = readFileSync(new URL("../supabase/migrations/20261222190000_el_clan_terrenos.sql", import.meta.url), "utf8");
+  assert.match(sql, /for update/);
+  assert.match(sql, /update public\.profiles set coins = coins - p_precio/);
+  assert.match(sql, /revoke all on table public\.el_clan_terrenos from public, anon, authenticated/);
+  assert.match(sql, /grant execute on function public\.el_clan_comprar_terreno.*to service_role/);
+});

@@ -1,4 +1,5 @@
-import { NCHUNK, NLOD, TEX, MPT, elegirLod, pintarChunk, tamano, type Chunk } from "./pintor";
+import { NCHUNK, NLOD, TEX, MPT, elegirLod, pintarChunk, setTerritorios, tamano, type Chunk } from "./pintor";
+import type { Circulo } from "./territorio";
 import { Sprites, SPRITES_MUNDO, type ManifestoMapa } from "./sprites";
 
 /**
@@ -25,6 +26,9 @@ export class Vista {
   private frame = 0;
   private manifiesto: ManifestoMapa;
   listo = false;
+  private terr: Circulo[] = [];
+  /** Pedazos que ya existen pero hay que repintar (cambió un territorio): se siguen viendo hasta que llega el nuevo. */
+  private sucios = new Set<string>();
   /** Cambia cuando llega algo nuevo que dibujar. */
   version = 0;
   /** Tiempo medio que tarda un worker en pintar un pedazo (ms), para diagnóstico. */
@@ -54,6 +58,8 @@ export class Vista {
             if (m.t === "chunk") {
               const k = llave(m.lod, m.cx, m.cy);
               this.enVuelo.delete(k);
+              this.sucios.delete(k);
+              (this.chunks.get(k)?.canvas as ImageBitmap | undefined)?.close?.();
               this.chunks.set(k, { lod: m.lod, cx: m.cx, cy: m.cy, canvas: m.canvas, brillo: m.brillo, uso: this.frame });
               this.msChunk = this.msChunk ? this.msChunk * 0.9 + m.ms * 0.1 : m.ms;
               this.version++;
@@ -63,6 +69,7 @@ export class Vista {
           };
           w.onerror = () => { ent.libre = false; res(); };
           w.postMessage({ t: "init", manifest: this.manifiesto });
+          w.postMessage({ t: "terr", c: this.terr });
         }));
         this.pool.push(ent);
       }
@@ -75,6 +82,25 @@ export class Vista {
       // Un worker que falló al arrancar no sirve: si ninguno quedó, se usa el modo clásico.
       this.pool = this.pool.filter((p) => p.libre);
     });
+  }
+
+  /**
+   * Cambia los territorios de clanes (donde se talan los árboles). Solo se repintan los pedazos
+   * que tocan un círculo nuevo o modificado; el resto de la caché sigue valiendo.
+   */
+  setTerritorios(nuevos: Circulo[]) {
+    const kk = (c: Circulo) => `${c.x}:${c.y}:${c.r}`;
+    const antes = new Set(this.terr.map(kk)), ahora = new Set(nuevos.map(kk));
+    const cambiados = [...this.terr.filter((c) => !ahora.has(kk(c))), ...nuevos.filter((c) => !antes.has(kk(c)))];
+    this.terr = nuevos;
+    setTerritorios(nuevos);
+    for (const p of this.pool) p.w.postMessage({ t: "terr", c: nuevos });
+    if (!cambiados.length) return;
+    for (const [k, ch] of this.chunks) {
+      const S = tamano(ch.lod), x0 = ch.cx * S, y0 = ch.cy * S;
+      if (cambiados.some((c) => c.x + c.r + 24 > x0 && c.x - c.r - 24 < x0 + S && c.y + c.r + 24 > y0 && c.y - c.r - 24 < y0 + S)) this.sucios.add(k);
+    }
+    this.version++;
   }
 
   /** Carga sprites y pinta el nivel más lejano (el mapa entero). */
@@ -115,7 +141,7 @@ export class Vista {
       while (p.libre && this.cola.length) {
         const q = this.cola.shift()!;
         const k = llave(q.lod, q.cx, q.cy);
-        if (this.chunks.has(k) || this.enVuelo.has(k)) continue;
+        if ((this.chunks.has(k) && !this.sucios.has(k)) || this.enVuelo.has(k)) continue;
         p.libre = false;
         this.enVuelo.add(k);
         p.w.postMessage({ t: "chunk", lod: q.lod, cx: q.cx, cy: q.cy });
@@ -200,7 +226,7 @@ export class Vista {
       for (const [cx, cy] of this.visibles(lod, cam, W, H)) {
         const k = llave(lod, cx, cy);
         vis.add(k);
-        if (this.chunks.has(k) || this.enVuelo.has(k)) continue;
+        if ((this.chunks.has(k) && !this.sucios.has(k)) || this.enVuelo.has(k)) continue;
         nuevos.push({ lod, cx, cy, prio: Math.hypot(cx * S + S / 2 - cam.x, cy * S + S / 2 - cam.y) });
       }
     }
@@ -212,6 +238,7 @@ export class Vista {
       while (this.cola.length) {
         const q = this.cola.shift()!;
         this.chunks.set(llave(q.lod, q.cx, q.cy), pintarChunk(q.lod, q.cx, q.cy, this.sprites));
+        this.sucios.delete(llave(q.lod, q.cx, q.cy));
         this.version++;
         if (performance.now() - t0 > ms) break;
       }

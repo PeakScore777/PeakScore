@@ -1,176 +1,30 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { worldRegionKey, T, TILE, type WorldMap, type WorldChunkPosition } from "@/lib/game/world/map";
-import { hash2 } from "@/lib/game/world/pixel";
-import {
-  buildClanAtlasChunk,
-  buildClanWorldChunk,
-  CLAN_ATLAS_SAMPLE_STEP,
-  clanChunkIntersectsContinent,
-  clanContinentCenterForChunk,
-  clanTerrainAtGlobalTile,
-  CLAN_CITY_CENTER_X,
-  CLAN_CITY_CENTER_Y,
-  CLAN_WORLD_SIZE_METERS,
-  CLAN_WORLD_SIZE_TILES,
-  CLAN_WORLD_HALF_TILES,
-  CLAN_WORLD_SEED,
-} from "@/lib/game/world/clan-map";
-
 import styles from "@/components/game/clanes/clanes.module.css";
 import { ETAPAS, H as FH, W as FW, drawFortaleza, loadFortalezaAssets } from "@/components/game/clanes/fortaleza";
+import { MUNDO, ZONAS, ZONA_POR_ID, type Zona } from "@/lib/game/clanes/mundo/zonas";
+import { Vista, type Cam } from "@/lib/game/clanes/mundo/vista";
+import { FaunaMapa } from "@/lib/game/clanes/mundo/fauna-mapa";
+import { plazaDeClan } from "@/lib/game/clanes/mundo/plazas";
 
-type Fortaleza = {
-  id: string; nombre: string; etiqueta: string; color: string; nivel: number;
-  etapa: number; honor_total: number; x: number; y: number; region: string;
-  chunk_x?: number; chunk_y?: number;
-};
-type Zona = { id: string; x: number; y: number; r: number; nombre: string };
-type RenderChunk = {
-  col: number;
-  row: number;
-  map: Pick<WorldMap, "w" | "h" | "ground" | "zones">;
-  mini: HTMLCanvasElement;
-  zones: Zona[];
-  detail?: { map: WorldMap; ground: HTMLCanvasElement };
-};
-type WorldArtModule = typeof import("@/lib/game/world/art");
-type WorldArtSet = ReturnType<WorldArtModule["buildArt"]>;
-type RenderWorld = {
-  chunks: Map<string, RenderChunk>;
-  chunkW: number;
-  chunkH: number;
-  regiones: string[];
-};
-type Selection =
-  | { kind: "clan"; f: Fortaleza }
-  | { kind: "zona"; z: Zona; chunkX: number; chunkY: number; key: string };
+/**
+ * Mapa del mundo de los clanes: un mundo de 10 km x 10 km con 24 regiones (nevado,
+ * volcán, selva, desierto, puerto…), ríos, caminos y pueblos, visto desde arriba
+ * como en los mapas de los juegos grandes. De lejos ves el continente y los clanes
+ * como banderines; al acercarte aparecen los árboles, las casas, los animales y la
+ * fortaleza de cada clan con el arte real del juego. Se arrastra con el dedo o el
+ * ratón y se acerca con la rueda o pellizcando. Las regiones sin explorar están
+ * bajo nubes: explorarlas revela los clanes que viven ahí.
+ */
 
-const MAX_WORLD_CHUNK = 1_000_000;
-const CLAN_CACHE_LIMIT = 12;
-const clanChunkCache = new Map<string, RenderChunk>();
-const MAX_CACHED_CHUNKS = 224;
-const CHUNK_KEEP_RADIUS = 10;
-const DETAIL_CACHE_LIMIT = 12;
-const DETAIL_GROUND_ZOOM = 0.16;
-const DETAIL_SPRITE_ZOOM = 0.45;
-const REGION_LABEL_STRIDE = 3;
-const REGION_LABEL_OFFSET = 1;
-const REGION_LABEL_SUFFIXES = ["del Alba", "del Ocaso", "del Viento", "de las Cumbres", "del Norte", "del Sur", "del Este", "del Oeste"];
-const REGION: Record<string, string> = {
-  aldea: "Aldea Guatavita", pradera: "Llanuras Centrales", laguna: "Laguna de Iraca",
-  ruinas: "Ruinas del Sol", rio: "Riberas de las Coronas", bosque: "Selva de Eldoria",
-  cueva: "Cueva de los Huesos", templo: "Templo del Jaguar", paramo: "Cordillera de Nival",
-  desierto: "Desierto Carmesí", cementerio: "Cementerio Olvidado", puerto: "Puerto del Río",
-  campamento: "Campamento Orco", torre: "Torre del Astrónomo",
-};
-const chunkKey = (col: number, row: number) => col + ":" + row;
-const safeChunk = (n: number) => Math.max(-MAX_WORLD_CHUNK, Math.min(MAX_WORLD_CHUNK, Math.trunc(n)));
-const chunkCoordinate = (f: Fortaleza, axis: "x" | "y") => safeChunk(axis === "x" ? f.chunk_x ?? 0 : f.chunk_y ?? 0);
-const ATLAS_PALETTE: Record<number, [number, number, number]> = {
-  [T.GRASS]: [122, 145, 105],
-  [T.MEADOW]: [157, 165, 119],
-  [T.FOREST]: [61, 94, 74],
-  [T.PATH]: [169, 135, 91],
-  [T.SAND]: [218, 196, 151],
-  [T.WATER]: [61, 125, 151],
-  [T.DEEP]: [30, 73, 101],
-  [T.STONE]: [196, 208, 218],
-  [T.SWAMP]: [79, 111, 100],
-  [T.FIELD]: [155, 119, 76],
-  [T.BRIDGE_H]: [125, 96, 68],
-  [T.BRIDGE_V]: [125, 96, 68],
-  [T.PARAMO]: [155, 174, 165],
-  [T.DESERT]: [193, 143, 94],
-};
+type Fortaleza = { id: string; nombre: string; etiqueta: string; color: string; nivel: number; etapa: number; honor_total: number; x: number; y: number; region: string };
+type Pos = Fortaleza & { px: number; py: number };
 
-function bakeAtlasChunk(map: Pick<WorldMap, "w" | "h" | "ground">, col: number, row: number) {
-  const pixelScale = CLAN_ATLAS_SAMPLE_STEP;
-  const canvas = document.createElement("canvas");
-  canvas.width = Math.ceil(map.w / pixelScale);
-  canvas.height = Math.ceil(map.h / pixelScale);
-  const context = canvas.getContext("2d");
-  if (!context) return canvas;
-
-  const originX = col * map.w - 44;
-  const originY = row * map.h - 58;
-  const terrain = map.ground;
-  const waterAt = (x: number, y: number) => {
-    if (x < 0 || y < 0 || x >= canvas.width || y >= canvas.height) {
-      const outside = clanTerrainAtGlobalTile(
-        originX + x * pixelScale,
-        originY + y * pixelScale,
-      );
-      return outside === T.WATER || outside === T.DEEP;
-    }
-    const type = terrain[(y * pixelScale) * map.w + x * pixelScale];
-    return type === T.WATER || type === T.DEEP;
-  };
-
-  const image = context.createImageData(canvas.width, canvas.height);
-  for (let y = 0; y < canvas.height; y++) {
-    for (let x = 0; x < canvas.width; x++) {
-      const sourceIndex = (y * pixelScale) * map.w + x * pixelScale;
-      let type = terrain[sourceIndex];
-      const water = type === T.WATER || type === T.DEEP;
-      const nearWater =
-        waterAt(x - 1, y) || waterAt(x + 1, y) ||
-        waterAt(x, y - 1) || waterAt(x, y + 1);
-      const nearLand =
-        !waterAt(x - 1, y) || !waterAt(x + 1, y) ||
-        !waterAt(x, y - 1) || !waterAt(x, y + 1);
-      if (water && nearLand) type = T.WATER;
-      else if (!water && nearWater && type !== T.STONE) type = T.SAND;
-
-      const base = ATLAS_PALETTE[type] ?? ATLAS_PALETTE[T.GRASS];
-      const globalX = originX + x * pixelScale;
-      const globalY = originY + y * pixelScale;
-      const texture = (hash2(globalX, globalY, 20261252) - 0.5) * 13;
-      const wave = water ? Math.sin(globalX * 0.055 + globalY * 0.028) * 3 : 0;
-      const offset = (y * canvas.width + x) * 4;
-      image.data[offset] = Math.max(0, Math.min(255, base[0] + texture + wave));
-      image.data[offset + 1] = Math.max(0, Math.min(255, base[1] + texture + wave));
-      image.data[offset + 2] = Math.max(0, Math.min(255, base[2] + texture + wave));
-      image.data[offset + 3] = 255;
-    }
-  }
-  context.putImageData(image, 0, 0);
-  return canvas;
-}
-
-
-function buildClanChunk(col: number, row: number): RenderChunk {
-  const key = chunkKey(col, row);
-  const cached = clanChunkCache.get(key);
-  if (cached) {
-    clanChunkCache.delete(key);
-    clanChunkCache.set(key, cached);
-    return cached;
-  }
-
-  const map = buildClanAtlasChunk(col, row);
-  const chunk: RenderChunk = {
-    col,
-    row,
-    map,
-    mini: bakeAtlasChunk(map, col, row),
-    zones: map.zones.map((zone) => ({
-      id: zone.id,
-      x: zone.x,
-      y: zone.y,
-      r: zone.r,
-      nombre: zone.nombre,
-    })),
-  };
-  clanChunkCache.set(key, chunk);
-  while (clanChunkCache.size > CLAN_CACHE_LIMIT) {
-    const oldest = clanChunkCache.keys().next().value;
-    if (oldest === undefined) break;
-    clanChunkCache.delete(oldest);
-  }
-  return chunk;
-}
+const ZMAX = 8;
+// Ancho de cada fortaleza en el mapa (metros) según su etapa.
+const ANCHO = [58, 70, 84, 98, 114];
+const ease = (t: number) => (t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2);
 
 export default function MundoClanes({ fortalezas, propio, regiones, exploradas, puedeAtacar, guerraViva, onExplorar, onAtacar, onFundar }: {
   fortalezas: Fortaleza[];
@@ -181,503 +35,266 @@ export default function MundoClanes({ fortalezas, propio, regiones, exploradas, 
   guerraViva: boolean;
   onExplorar: (region: string) => Promise<void>;
   onAtacar: (f: Fortaleza) => void;
-  onFundar: (position: WorldChunkPosition & { region: string }) => void;
+  onFundar: () => void;
 }) {
   const wrap = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
-  const [world, setWorld] = useState<RenderWorld | null>(null);
+  const vista = useRef<Vista | null>(null);
+  const fauna = useRef<FaunaMapa | null>(null);
+  const [prog, setProg] = useState(0);
+  const [listo, setListo] = useState(false);
   const [thumbs, setThumbs] = useState<Map<string, HTMLCanvasElement>>(new Map());
-  const [loadProgress, setLoadProgress] = useState(0);
-  const [loadStage, setLoadStage] = useState("Inicializando el atlas");
-  const [mapReady, setMapReady] = useState(false);
-  const [sel, setSel] = useState<Selection | null>(null);
+  const [sel, setSel] = useState<{ kind: "clan"; f: Fortaleza } | { kind: "zona"; z: Zona } | null>(null);
   const [busy, setBusy] = useState(false);
-  const [showList, setShowList] = useState(false);
-  const cam = useRef({ x: 0, y: 0, z: 0.7, fitted: false });
-  const detailArtModule = useRef<WorldArtModule | null>(null);
-  const detailArtSet = useRef<WorldArtSet | null>(null);
-  const detailPending = useRef(new Set<string>());
-  const detailQueue = useRef(new Map<string, RenderChunk>());
-  const detailPump = useRef(false);
-  const detailLru = useRef(new Map<string, RenderChunk>());
+  const cam = useRef({ x: MUNDO / 2, y: MUNDO / 2, z: 0.04, fitted: false });
+  const vuelo = useRef<{ from: Cam; to: Cam; t0: number; dur: number } | null>(null);
+  const [, force] = useState(0);
   const explored = useMemo(() => new Set(exploradas), [exploradas]);
-  const mine = fortalezas.find((f) => f.id === propio);
+  const regionesOk = useMemo(() => new Set(regiones), [regiones]);
 
+  // Cada fortaleza va en la plaza que le toca de su región (las plazas son fijas y las mismas para todos).
+  const pos = useMemo<Pos[]>(() => fortalezas.map((f) => {
+    const p = plazaDeClan(f.id, f.region, f.x, f.y);
+    return { ...f, px: p.x, py: p.y };
+  }), [fortalezas]);
+
+  // Mundo: sprites y nivel más lejano; el resto se pinta al acercarte.
   useEffect(() => {
     let alive = true;
-    setMapReady(false);
-    setLoadProgress(4);
-    setLoadStage("Generando la isla de " + (CLAN_WORLD_SIZE_METERS / 1_000) + " km × " + (CLAN_WORLD_SIZE_METERS / 1_000) + " km");
-    const anchorX = mine ? chunkCoordinate(mine, "x") : 0;
-    const anchorY = mine ? chunkCoordinate(mine, "y") : 0;
-
     void (async () => {
+      const m = await fetch("/game/el-dorado/manifest.json").then((r) => r.json());
+      const v = new Vista(m);
+      await v.iniciar((p) => alive && setProg(p));
       if (!alive) return;
-      const center = buildClanChunk(anchorX, anchorY);
-      const map = center.map;
-      const next: RenderWorld = {
-        chunks: new Map(),
-        chunkW: map.w * TILE,
-        chunkH: map.h * TILE,
-        regiones,
-      };
-      next.chunks.set(chunkKey(anchorX, anchorY), center);
-      setLoadProgress(36);
-      setLoadStage("Calculando los límites del mapa de 5 km");
+      vista.current = v;
+      fauna.current = new FaunaMapa(m);
+      if (process.env.NODE_ENV !== "production") (window as unknown as Record<string, unknown>).__mundo = { cam: cam.current, vista: v };
+      setListo(true);
+    })();
+    return () => { alive = false; };
+  }, []);
 
-      const islandCenter = clanContinentCenterForChunk(anchorX, anchorY);
-      const worldExtent = CLAN_WORLD_SIZE_TILES * TILE;
-      const viewportWidth = wrap.current?.clientWidth ?? window.innerWidth;
-      const viewportHeight = wrap.current?.clientHeight ?? window.innerHeight;
-      const fit = Math.max(0.008, Math.min(0.12,
-        next.chunkW > 0 && next.chunkH > 0
-          ? Math.min(
-              viewportWidth / (worldExtent * 1.10),
-              viewportHeight / (worldExtent * 1.10),
-            )
-          : 0.008,
-      ));
-      const viewCenterX = (islandCenter.tileX + 44.5) * TILE;
-      const viewCenterY = (islandCenter.tileY + 58.5) * TILE;
-      const viewCenterCol = Math.floor(viewCenterX / next.chunkW);
-      const viewCenterRow = Math.floor(viewCenterY / next.chunkH);
-      const halfCols = Math.ceil((viewportWidth / fit / 2) / next.chunkW);
-      const halfRows = Math.ceil((viewportHeight / fit / 2) / next.chunkH);
-      const offsets: { col: number; row: number }[] = [];
-      for (let row = viewCenterRow - halfRows; row <= viewCenterRow + halfRows; row++) {
-        for (let col = viewCenterCol - halfCols; col <= viewCenterCol + halfCols; col++) {
-          offsets.push({ col, row });
-        }
-      }
-
-      const islandOffsets = offsets.filter(({ col, row }) =>
-        clanChunkIntersectsContinent(col, row, islandCenter),
-      );
-      // El chunk central siempre entra, incluso en pantallas muy pequeñas.
-      if (!islandOffsets.some(({ col, row }) => col === viewCenterCol && row === viewCenterRow)) {
-        islandOffsets.push({ col: viewCenterCol, row: viewCenterRow });
-      }
-      islandOffsets.sort((a, b) =>
-        Math.hypot(a.col - viewCenterCol, a.row - viewCenterRow) -
-        Math.hypot(b.col - viewCenterCol, b.row - viewCenterRow),
-      );
-      setLoadProgress(50);
-      setLoadStage("Preparando la isla, los biomas y la costa");
-      for (let i = 0; i < islandOffsets.length; i++) {
-        if (!alive) return;
-        const { col, row } = islandOffsets[i];
-        const key = chunkKey(col, row);
-        // Actualiza antes de calcular el sector; el anillo de océano lejano
-        // queda como fondo y se genera bajo demanda si el jugador navega allí.
-        setLoadProgress(50 + Math.round(((i + 1) / islandOffsets.length) * 45));
-        setLoadStage("Cartografiando sector " + (i + 1) + " de " + islandOffsets.length);
-        await new Promise<void>((resolve) => window.setTimeout(resolve, 0));
-        if (!alive) return;
-        if (!next.chunks.has(key)) next.chunks.set(key, buildClanChunk(col, row));
-      }
-      if (!alive) return;
-      setLoadStage("Verificando ríos, lagos, regiones y fortalezas");
-      setWorld(next);
-    })().catch((error: unknown) => {
-      console.error("[Clanes] No se pudo preparar el atlas:", error);
-      if (alive) {
-        const reason = error instanceof Error ? error.message : String(error);
-        setLoadStage("Error al preparar el atlas: " + reason.slice(0, 84));
-        setWorld(null);
-      }
-    });
-
-    return () => {
-      alive = false;
-    };
-  }, [regiones, mine?.id, mine?.chunk_x, mine?.chunk_y]);
-
+  // Miniatura de cada fortaleza (arte real del juego, según etapa y nivel), con los bordes difuminados.
   useEffect(() => {
     let alive = true;
     void loadFortalezaAssets().then((a) => {
       const out = new Map<string, HTMLCanvasElement>();
       for (const f of fortalezas) {
-        const scale = 1.5;
         const c = document.createElement("canvas");
-        c.width = Math.round(FW * scale);
-        c.height = Math.round(FH * scale);
-        const g = c.getContext("2d")!;
-        g.imageSmoothingEnabled = false;
-        g.scale(scale, scale);
+        c.width = FW;
+        c.height = FH;
         const lv = Math.min(5, Math.ceil(f.nivel / 8));
         const niveles = Object.fromEntries(["murallas", "torres", "porton", "salon", "cuartel", "herreria", "biblioteca", "establos", "almacen", "jardines", "estandartes", "vigia"].map((k) => [k, lv]));
-        drawFortaleza(g, a, { etapa: f.etapa, color: f.color, estandarte: "franjas", emblema: "sol", niveles }, 0, true);
+        const g = c.getContext("2d")!;
+        drawFortaleza(g, a, { etapa: f.etapa, color: f.color, estandarte: "franjas", emblema: "sol", niveles }, 0);
+        g.globalCompositeOperation = "destination-in";
+        const m = g.createRadialGradient(FW / 2, FH / 2, FH * 0.3, FW / 2, FH / 2, FH * 0.72);
+        m.addColorStop(0, "#000");
+        m.addColorStop(0.78, "#000");
+        m.addColorStop(1, "#0000");
+        g.save();
+        g.translate(FW / 2, FH / 2);
+        g.scale(FW / FH, 1);
+        g.translate(-FW / 2, -FH / 2);
+        g.fillStyle = m;
+        g.fillRect(-FW, -FH, FW * 3, FH * 3);
+        g.restore();
         out.set(f.id, c);
       }
-      if (alive) {
-        setThumbs(out);
-      }
-    }).catch(() => {
-      if (alive) {
-        setThumbs(new Map());
-      }
+      if (alive) setThumbs(out);
     });
     return () => { alive = false; };
   }, [fortalezas]);
 
+  const fitZ = () => {
+    const el = wrap.current;
+    return el ? Math.min(el.clientWidth, el.clientHeight) / MUNDO : 0.04;
+  };
+
+  // Encuadre inicial: tu fortaleza (o el continente entero).
   useEffect(() => {
     const el = wrap.current;
-    if (!world || !el || cam.current.fitted) return;
-    const chunkX = mine ? chunkCoordinate(mine, "x") : 0;
-    const chunkY = mine ? chunkCoordinate(mine, "y") : 0;
-    const continent = clanContinentCenterForChunk(chunkX, chunkY);
-    const worldExtent = CLAN_WORLD_SIZE_TILES * TILE;
-    const fit = Math.min(
-      el.clientWidth / (worldExtent * 1.10),
-      el.clientHeight / (worldExtent * 1.10),
-    );
-    cam.current = {
-      x: (continent.tileX + 44.5) * TILE,
-      y: (continent.tileY + 58.5) * TILE,
-      z: Math.max(0.008, Math.min(0.12, fit)),
-      fitted: true,
-    };
-  }, [world, mine]);
+    if (!listo || !el || cam.current.fitted) return;
+    const mine = pos.find((f) => f.id === propio);
+    cam.current.fitted = true;
+    if (mine) { cam.current.x = mine.px; cam.current.y = mine.py; cam.current.z = 0.12; }
+    else { cam.current.x = MUNDO / 2; cam.current.y = MUNDO / 2; cam.current.z = Math.max(fitZ() * 0.98, 0.03); }
+    force((n) => n + 1);
+  }, [listo, pos, propio]);
 
+  // Dibujo.
   useEffect(() => {
     const c = canvas.current;
     const el = wrap.current;
-    if (!c || !el || !world) return;
+    if (!c || !el || !listo) return;
+    const v = vista.current!;
     let raf = 0;
-    const pumpDetailedChunks = () => {
-      if (detailPump.current || detailQueue.current.size === 0) return;
-      detailPump.current = true;
-      window.setTimeout(() => {
-        void (async () => {
-          while (detailQueue.current.size > 0) {
-            const entry = detailQueue.current.entries().next().value as [string, RenderChunk] | undefined;
-            if (!entry) break;
-            const [key, chunk] = entry;
-            detailQueue.current.delete(key);
-            try {
-              const artModule = detailArtModule.current ?? await import("@/lib/game/world/art");
-              detailArtModule.current = artModule;
-              if (!detailArtSet.current) detailArtSet.current = artModule.buildArt();
-              const map = buildClanWorldChunk(chunk.col, chunk.row);
-              const baked = artModule.bakeGround(map);
-
-              // Nieve visible también en el zoom de calle, sin cambiar el arte
-              // base de El Dorado para sus otros mundos.
-              const snow = baked.canvas.getContext("2d");
-              if (snow) {
-                const tilePixels = TILE * artModule.GROUND_SCALE;
-                const originX = chunk.col * map.w - 44;
-                const originY = chunk.row * map.h - 58;
-                snow.save();
-                snow.globalCompositeOperation = "screen";
-                for (let ty = 0; ty < map.h; ty++) {
-                  for (let tx = 0; tx < map.w; tx++) {
-                    const terrain = map.ground[ty * map.w + tx];
-                    if (terrain !== T.STONE && terrain !== T.PARAMO) continue;
-                    const globalX = originX + tx;
-                    const globalY = originY + ty;
-                    const alpineDistance = Math.sqrt(
-                      ((globalX - (CLAN_CITY_CENTER_X + 190)) / 188) ** 2 +
-                      ((globalY - (CLAN_CITY_CENTER_Y - 170)) / 185) ** 2,
-                    );
-                    if (alpineDistance > 1.12) continue;
-                    if (
-                      terrain === T.STONE ||
-                      hash2(globalX, globalY, CLAN_WORLD_SEED + 92) < 0.22
-                    ) {
-                      snow.fillStyle = terrain === T.STONE
-                        ? "rgba(222, 235, 244, 0.42)"
-                        : "rgba(210, 226, 237, 0.22)";
-                      snow.fillRect(tx * tilePixels, ty * tilePixels, tilePixels, tilePixels);
-                    }
-                  }
-                }
-                snow.restore();
-              }
-
-              chunk.detail = { map, ground: baked.canvas };
-              detailLru.current.delete(key);
-              detailLru.current.set(key, chunk);
-              while (detailLru.current.size > DETAIL_CACHE_LIMIT) {
-                const oldestKey = detailLru.current.keys().next().value;
-                if (oldestKey === undefined) break;
-                const oldest = detailLru.current.get(oldestKey);
-                if (oldest) oldest.detail = undefined;
-                detailLru.current.delete(oldestKey);
-              }
-            } catch (error) {
-              console.error("[Clanes] No se pudo cargar el detalle del sector:", chunk.col, chunk.row, error);
-            } finally {
-              detailPending.current.delete(key);
-            }
-            // Solo se hornea un sector por tarea; el navegador puede pintar
-            // la cámara y responder al zoom antes de preparar el siguiente.
-            await new Promise<void>((resolve) => window.setTimeout(resolve, 0));
-          }
-        })().finally(() => {
-          detailPump.current = false;
-          if (detailQueue.current.size > 0) pumpDetailedChunks();
-        });
-      }, 0);
-    };
-
-    const requestDetailedChunk = (chunk: RenderChunk) => {
-      const key = chunkKey(chunk.col, chunk.row);
-      if (chunk.detail) {
-        detailLru.current.delete(key);
-        detailLru.current.set(key, chunk);
-        return;
-      }
-      if (detailPending.current.has(key)) return;
-      detailPending.current.add(key);
-      detailQueue.current.set(key, chunk);
-      pumpDetailedChunks();
-    };
-
-    const draw = () => {
-      const dpr = Math.min(2, window.devicePixelRatio || 1);
+    let last = 0;
+    const draw = (t: number) => {
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
       const W = el.clientWidth;
       const H = el.clientHeight;
-      if (c.width !== Math.round(W * dpr) || c.height !== Math.round(H * dpr)) {
-        c.width = Math.round(W * dpr);
-        c.height = Math.round(H * dpr);
-      }
+      if (c.width !== Math.round(W * dpr) || c.height !== Math.round(H * dpr)) { c.width = Math.round(W * dpr); c.height = Math.round(H * dpr); }
       const g = c.getContext("2d")!;
       g.setTransform(dpr, 0, 0, dpr, 0, 0);
-      g.imageSmoothingEnabled = false;
+      // Vuelo suave de la cámara.
+      const f = vuelo.current;
+      if (f) {
+        const k = Math.min(1, (t - f.t0) / f.dur);
+        const e = ease(k);
+        cam.current.x = f.from.x + (f.to.x - f.from.x) * e;
+        cam.current.y = f.from.y + (f.to.y - f.from.y) * e;
+        cam.current.z = Math.exp(Math.log(f.from.z) + (Math.log(f.to.z) - Math.log(f.from.z)) * e);
+        if (k >= 1) vuelo.current = null;
+      }
       const { x, y, z } = cam.current;
+      g.fillStyle = "#083a78";
+      g.fillRect(0, 0, W, H);
+      v.dibujar(g, cam.current, W, H, t);
+      v.procesar(last && t - last > 40 ? 3 : 7, cam.current, W, H);
+      last = t;
       const sx = (wx: number) => (wx - x) * z + W / 2;
       const sy = (wy: number) => (wy - y) * z + H / 2;
-      const left = x - W / (2 * z);
-      const right = x + W / (2 * z);
-      const top = y - H / (2 * z);
-      const bottom = y + H / (2 * z);
-      const firstCol = safeChunk(Math.floor(left / world.chunkW));
-      const lastCol = safeChunk(Math.floor(right / world.chunkW));
-      const firstRow = safeChunk(Math.floor(top / world.chunkH));
-      const lastRow = safeChunk(Math.floor(bottom / world.chunkH));
-      const focusCol = safeChunk(Math.floor(x / world.chunkW));
-      const focusRow = safeChunk(Math.floor(y / world.chunkH));
-      const focusKey = chunkKey(focusCol, focusRow);
 
-      // Evicción por distancia: no se retiene memoria para todo lo que el jugador visitó.
-      for (const [key, chunk] of world.chunks) {
-        const distance = Math.max(Math.abs(chunk.col - focusCol), Math.abs(chunk.row - focusRow));
-        if (distance > CHUNK_KEEP_RADIUS) world.chunks.delete(key);
-      }
+      // Animales (solo se ven cuando te acercas).
+      if (z > 0.3) fauna.current?.dibujar(g, cam.current, W, H, t, v.sprites);
 
-      const sea = g.createLinearGradient(0, 0, W, H);
-      sea.addColorStop(0, "#214e68");
-      sea.addColorStop(0.52, "#173f5b");
-      sea.addColorStop(1, "#102f4a");
-      g.fillStyle = sea;
-      g.fillRect(0, 0, W, H);
-      const visible: RenderChunk[] = [];
-      const request = (col: number, row: number) => {
-        const key = chunkKey(col, row);
-        let chunk = world.chunks.get(key);
-        if (!chunk) {
-          chunk = buildClanChunk(col, row);
-          world.chunks.set(key, chunk);
-        }
-        if (chunk) visible.push(chunk);
-      };
-      // El chunk actual va primero para que nunca desaparezca la aldea bajo la cámara.
-      request(focusCol, focusRow);
-      for (let row = firstRow; row <= lastRow; row++) {
-        for (let col = firstCol; col <= lastCol; col++) {
-          if (col === focusCol && row === focusRow) continue;
-          request(col, row);
-        }
-      }
-
-      const cityCenter = clanContinentCenterForChunk(focusCol, focusRow);
-      const objectItems: { y: number; draw: () => void }[] = [];
-      const fortressItems: (() => void)[] = [];
-
-      for (const chunk of visible) {
-        const originX = chunk.col * world.chunkW;
-        const originY = chunk.row * world.chunkH;
-        const px = sx(originX);
-        const py = sy(originY);
-        const insideCity = clanChunkIntersectsContinent(chunk.col, chunk.row, cityCenter);
-        if (z >= DETAIL_GROUND_ZOOM && insideCity && !chunk.detail) {
-          requestDetailedChunk(chunk);
-        }
-
-        // Vista lejana: atlas. Zoom cercano: terreno baked con el renderer de El Dorado.
-        const detailed = z >= DETAIL_GROUND_ZOOM ? chunk.detail : undefined;
-        if (detailed) {
-          g.drawImage(detailed.ground, px, py, world.chunkW * z, world.chunkH * z);
-        } else {
-          g.drawImage(chunk.mini, px, py, world.chunkW * z, world.chunkH * z);
-        }
-
-        // Los nombres pertenecen a la vista estratégica; cerca mandan los sprites.
-        const labelChunkX = Math.floor((chunk.col - REGION_LABEL_OFFSET) / REGION_LABEL_STRIDE) * REGION_LABEL_STRIDE + REGION_LABEL_OFFSET;
-        const labelChunkY = Math.floor((chunk.row - REGION_LABEL_OFFSET) / REGION_LABEL_STRIDE) * REGION_LABEL_STRIDE + REGION_LABEL_OFFSET;
-        if (z < DETAIL_GROUND_ZOOM && chunk.col === labelChunkX && chunk.row === labelChunkY && chunk.zones.length) {
-          const region = chunk.zones[0];
-          const macroX = Math.floor((chunk.col - REGION_LABEL_OFFSET) / REGION_LABEL_STRIDE);
-          const macroY = Math.floor((chunk.row - REGION_LABEL_OFFSET) / REGION_LABEL_STRIDE);
-          const suffixIndex = Math.floor(hash2(macroX, macroY, CLAN_WORLD_SEED + 71) * REGION_LABEL_SUFFIXES.length);
-          const label = region.nombre + " " + REGION_LABEL_SUFFIXES[suffixIndex];
-          const labelX = px + region.x * z;
-          const labelY = py + region.y * z;
-          g.save();
-          g.globalAlpha = Math.min(1, (z - 0.012) / 0.01) * 0.92;
-          g.font = "700 9px Georgia, serif";
-          g.textAlign = "center";
-          g.textBaseline = "middle";
-          const labelWidth = Math.min(180, Math.max(92, world.chunkW * z * 1.35));
-          g.fillStyle = "rgba(13, 35, 47, 0.66)";
-          g.beginPath();
-          g.roundRect(labelX - labelWidth / 2, labelY - 10, labelWidth, 20, 6);
-          g.fill();
-          g.strokeStyle = "rgba(222, 205, 157, 0.5)";
-          g.lineWidth = 1;
-          g.stroke();
-          g.fillStyle = "#f0e4bd";
-          g.fillText(label, labelX, labelY + 0.5, labelWidth - 10);
-          g.restore();
-        }
-
-        if (detailed && z < DETAIL_SPRITE_ZOOM) {
-          // Nivel intermedio: copas de árboles como manchas, igual que el mapa de El Dorado.
-          for (const object of detailed.map.objects) {
-            if (object.kind !== "arbol" && object.kind !== "palma") continue;
-            g.fillStyle = object.v === 3 ? "#2a3048" : object.v === 1 || object.v === 2 ? "#163a20" : "#235a26";
+      // Nubes sobre las regiones sin explorar.
+      const aN = z < 0.1 ? 0.82 : z < 0.5 ? 0.82 - ((z - 0.1) / 0.4) * 0.45 : Math.max(0.12, 0.37 - ((z - 0.5) / 1.0) * 0.25);
+      for (const zn of ZONAS) {
+        if (!regionesOk.has(zn.id) || explored.has(zn.id)) continue;
+        const cx = sx(zn.x), cy = sy(zn.y), r = zn.r * z;
+        if (cx < -r * 1.4 || cy < -r * 1.4 || cx > W + r * 1.4 || cy > H + r * 1.4) continue;
+        const gr = g.createRadialGradient(cx, cy, r * 0.1, cx, cy, r * 1.15);
+        gr.addColorStop(0, `rgba(238,243,250,${aN})`);
+        gr.addColorStop(0.62, `rgba(232,238,248,${aN * 0.85})`);
+        gr.addColorStop(1, "rgba(232,238,248,0)");
+        g.fillStyle = gr;
+        g.beginPath();
+        g.arc(cx, cy, r * 1.15, 0, Math.PI * 2);
+        g.fill();
+        if (z < 0.25) {
+          for (let i = 0; i < 9; i++) {
+            const a = (i / 9) * Math.PI * 2 + t / 14000 + i;
+            const rr = r * (0.28 + 0.5 * ((i * 37) % 10) / 10);
+            const px = cx + Math.cos(a) * rr, py = cy + Math.sin(a) * rr * 0.8, pr = r * 0.3;
+            const pg = g.createRadialGradient(px, py, 0, px, py, pr);
+            pg.addColorStop(0, `rgba(252,253,255,${aN * 0.55})`);
+            pg.addColorStop(1, "rgba(252,253,255,0)");
+            g.fillStyle = pg;
             g.beginPath();
-            g.arc(px + object.x * z, py + (object.y - 30) * z, Math.max(2, 22 * z), 0, Math.PI * 2);
+            g.arc(px, py, pr, 0, Math.PI * 2);
             g.fill();
           }
-        } else if (detailed && z >= DETAIL_SPRITE_ZOOM && detailArtModule.current && detailArtSet.current) {
-          // Nivel cercano: sprites reales de árboles, rocas, arbustos y construcciones.
-          const artModule = detailArtModule.current;
-          const artSet = detailArtSet.current;
-          for (const object of detailed.map.objects) {
-            const variety = Math.floor(hash2(object.x, object.y, 5) * 3);
-            const frame = object.kind === "arbol" ? variety : 0;
-            const sprite = artSet.get(
-              object.kind,
-              object.v,
-              frame,
-              object.kind === "deco" || object.kind === "barco" ? object.ref : undefined,
-            );
-            if (!sprite) continue;
-            objectItems.push({
-              y: originY + object.y,
-              draw: () => {
-                g.save();
-                g.translate(px, py);
-                g.scale(z, z);
-                if (object.kind !== "junco" && object.kind !== "hongos" && object.kind !== "cultivo") {
-                  const shadow = artSet.shadow(Math.min(sprite.canvas.width * 0.8, 120));
-                  g.drawImage(shadow, object.x - shadow.width / 2, object.y - shadow.height / 2 - 1);
-                }
-                artModule.drawSprite(g, sprite, object.x, object.y);
-                g.restore();
-              },
-            });
-          }
-        }
-
-        const clanItems = fortalezas.filter((fortress) =>
-          chunkCoordinate(fortress, "x") === chunk.col && chunkCoordinate(fortress, "y") === chunk.row,
-        );
-        for (const fortress of clanItems) {
-          const img = thumbs.get(fortress.id);
-          if (!img) continue;
-          const dx = px + fortress.x * z;
-          const dy = py + fortress.y * z;
-          fortressItems.push(() => {
-            g.save();
-            g.shadowColor = "#10160c99";
-            g.shadowBlur = 16 * z;
-            g.shadowOffsetY = 8 * z;
-            g.drawImage(img, dx - img.width * z / 2, dy - img.height * z / 2, img.width * z, img.height * z);
-            g.restore();
-            if (z > 0.55) {
-              g.fillStyle = "#171912e8";
-              g.beginPath();
-              g.roundRect(dx - 36, dy - img.height * z / 2 - 27, 72, 19, 9);
-              g.fill();
-              g.fillStyle = "#fff";
-              g.font = "700 10px system-ui, sans-serif";
-              g.textAlign = "center";
-              g.fillText(fortress.id === propio ? "NIVEL " + fortress.nivel : fortress.etiqueta, dx, dy - img.height * z / 2 - 14);
-            }
-          });
         }
       }
 
-      objectItems.sort((a, b) => a.y - b.y);
-      for (const item of objectItems) item.draw();
-      for (const drawFortress of fortressItems) drawFortress();
-
-      // La lista visible se construye y pinta en este mismo frame.
-      // No esperamos que las insignias ni chunks fuera de pantalla desbloqueen el atlas.
-      const initialTerrainReady = visible.length > 0 &&
-        visible.every((chunk) =>
-          chunk.mini.width === Math.ceil(chunk.map.w / CLAN_ATLAS_SAMPLE_STEP) &&
-          chunk.mini.height === Math.ceil(chunk.map.h / CLAN_ATLAS_SAMPLE_STEP),
-        );
-      if (!mapReady && initialTerrainReady) {
-        setLoadProgress(100);
-        setLoadStage("Atlas listo");
-        setMapReady(true);
+      // Nombres de las regiones: de lejos solo caben los de las regiones más grandes (sin encimarse).
+      g.textAlign = "center";
+      g.textBaseline = "middle";
+      if (z < 1.4) {
+        const fs = Math.max(10, Math.min(17, 8 + z * 70));
+        g.font = `800 ${fs}px system-ui, sans-serif`;
+        g.lineJoin = "round";
+        const puestos: [number, number, number, number][] = [];
+        for (const zn of [...ZONAS].sort((a, b) => b.r - a.r)) {
+          const lx = sx(zn.x), ly = sy(zn.y - zn.r * 0.1);
+          if (lx < -140 || ly < -20 || lx > W + 140 || ly > H + 20) continue;
+          const txt = zn.nombre.toUpperCase();
+          const tw = g.measureText(txt).width + 6;
+          if (puestos.some(([a, b, c2, d]) => lx - tw / 2 < c2 && lx + tw / 2 > a && ly - fs / 2 - 2 < d && ly + fs / 2 + 2 > b)) continue;
+          puestos.push([lx - tw / 2, ly - fs / 2 - 2, lx + tw / 2, ly + fs / 2 + 2]);
+          const hecho = !regionesOk.has(zn.id) || explored.has(zn.id);
+          g.lineWidth = 4;
+          g.strokeStyle = "rgba(8,22,38,0.78)";
+          g.strokeText(txt, lx, ly);
+          g.fillStyle = hecho ? "#fff6d8" : "#dfe6f2";
+          g.fillText(txt, lx, ly);
+        }
       }
 
-      // Límite superior de memoria cuando se hace un barrido rápido por el mapa.
-      if (world.chunks.size > MAX_CACHED_CHUNKS) {
-        const keep = [...world.chunks.entries()]
-          .sort((a, b) =>
-            Math.max(Math.abs(a[1].col - focusCol), Math.abs(a[1].row - focusRow)) -
-            Math.max(Math.abs(b[1].col - focusCol), Math.abs(b[1].row - focusRow)),
-          )
-          .slice(0, MAX_CACHED_CHUNKS);
-        world.chunks.clear();
-        for (const [key, chunk] of keep) world.chunks.set(key, chunk);
+      // Fortalezas: banderines de lejos, arte real de cerca.
+      const full: { f: Pos; fx: number; fy: number; w: number; h: number }[] = [];
+      const pins: { f: Pos; fx: number; fy: number }[] = [];
+      for (const f of pos) {
+        const wpx = ANCHO[Math.max(0, Math.min(4, f.etapa - 1))] * z;
+        const fx = sx(f.px), fy = sy(f.py);
+        if (fx < -80 || fy < -80 || fx > W + 80 || fy > H + 80) continue;
+        if (wpx >= 70) full.push({ f, fx, fy, w: wpx, h: wpx * (FH / FW) });
+        else pins.push({ f, fx, fy });
       }
-
+      for (const it of full.sort((a, b) => a.fy - b.fy)) {
+        const img = thumbs.get(it.f.id);
+        if (img) g.drawImage(img, it.fx - it.w / 2, it.fy - it.h / 2, it.w, it.h);
+        if (it.f.id === propio) {
+          g.lineWidth = 3;
+          g.strokeStyle = "#ffd54a";
+          g.beginPath();
+          g.ellipse(it.fx, it.fy, it.w * 0.5, it.h * 0.52, 0, 0, Math.PI * 2);
+          g.stroke();
+        }
+        placa(g, it.f, it.fx, it.fy - it.h * 0.5 - 10, true);
+      }
+      // Banderines: se agrupan cuando están muy juntos.
+      const celdas = new Map<string, typeof pins>();
+      for (const p of pins) {
+        const k = p.f.id === propio ? `mi${p.f.id}` : `${Math.floor(p.fx / 34)}:${Math.floor(p.fy / 34)}`;
+        const a = celdas.get(k);
+        if (a) a.push(p); else celdas.set(k, [p]);
+      }
+      for (const grupo of celdas.values()) {
+        if (grupo.length === 1) {
+          const p = grupo[0];
+          banderin(g, p.fx, p.fy, p.f.color, String(p.f.nivel), p.f.id === propio);
+          if (z > 0.07 || p.f.id === propio) placa(g, p.f, p.fx, p.fy - 38, false);
+        } else {
+          const cx = grupo.reduce((s, p) => s + p.fx, 0) / grupo.length, cy = grupo.reduce((s, p) => s + p.fy, 0) / grupo.length;
+          g.fillStyle = "#16233a";
+          g.strokeStyle = "#ffffff";
+          g.lineWidth = 2;
+          g.beginPath();
+          g.arc(cx, cy, 15, 0, Math.PI * 2);
+          g.fill();
+          g.stroke();
+          g.fillStyle = "#fff";
+          g.font = "800 13px system-ui, sans-serif";
+          g.fillText(String(grupo.length), cx, cy + 1);
+        }
+      }
       raf = requestAnimationFrame(draw);
     };
     raf = requestAnimationFrame(draw);
     return () => cancelAnimationFrame(raf);
-  }, [world, thumbs, fortalezas, propio, mapReady, mapReady ? "ready" : "loading"]);
+  }, [listo, thumbs, pos, explored, regionesOk, propio]);
 
+  // Arrastrar, acercar (rueda / pellizco) y tocar.
   useEffect(() => {
     const el = wrap.current;
-    if (!el || !world) return;
+    if (!el || !listo) return;
     const pts = new Map<number, { x: number; y: number }>();
     let moved = 0;
-    let pinching = false;
-    const clampZoom = (z: number) => Math.max(0.008, Math.min(2.3, z));
-    const clampCamera = () => {
-      const halfWorld = CLAN_WORLD_HALF_TILES * TILE;
-      const centerX = (CLAN_CITY_CENTER_X + 44.5) * TILE;
-      const centerY = (CLAN_CITY_CENTER_Y + 58.5) * TILE;
-      const halfViewX = el.clientWidth / (2 * cam.current.z);
-      const halfViewY = el.clientHeight / (2 * cam.current.z);
-      const minX = centerX - halfWorld + halfViewX;
-      const maxX = centerX + halfWorld - halfViewX;
-      const minY = centerY - halfWorld + halfViewY;
-      const maxY = centerY + halfWorld - halfViewY;
-      cam.current.x = minX > maxX ? centerX : Math.max(minX, Math.min(maxX, cam.current.x));
-      cam.current.y = minY > maxY ? centerY : Math.max(minY, Math.min(maxY, cam.current.y));
+    let pinch = 0;
+    const clampZ = (z: number) => Math.min(ZMAX, Math.max(fitZ() * 0.9, z));
+    const clampXY = () => {
+      cam.current.x = Math.min(MUNDO, Math.max(0, cam.current.x));
+      cam.current.y = Math.min(MUNDO, Math.max(0, cam.current.y));
     };
     const toWorld = (px: number, py: number) => {
       const r = el.getBoundingClientRect();
       const { x, y, z } = cam.current;
       return { x: (px - r.left - r.width / 2) / z + x, y: (py - r.top - r.height / 2) / z + y };
     };
-    const isUi = (e: Event) => Boolean((e.target as HTMLElement | null)?.closest("button, [role=dialog]"));
-    const down = (e: PointerEvent) => {
-      if (isUi(e)) return;
-      el.setPointerCapture(e.pointerId);
-      pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
-      moved = 0;
+    /** Acerca o aleja dejando fijo el punto del mundo que está bajo (px, py). */
+    const zoomEn = (px: number, py: number, k: number) => {
+      const w = toWorld(px, py);
+      cam.current.z = clampZ(cam.current.z * k);
+      const r = el.getBoundingClientRect();
+      cam.current.x = w.x - (px - r.left - r.width / 2) / cam.current.z;
+      cam.current.y = w.y - (py - r.top - r.height / 2) / cam.current.z;
+      clampXY();
     };
+    const isUi = (e: Event) => Boolean((e.target as HTMLElement | null)?.closest("button, [role=dialog]"));
+    const down = (e: PointerEvent) => { if (isUi(e)) return; vuelo.current = null; el.setPointerCapture(e.pointerId); pts.set(e.pointerId, { x: e.clientX, y: e.clientY }); moved = 0; };
     const move = (e: PointerEvent) => {
       const p = pts.get(e.pointerId);
       if (!p) return;
@@ -687,51 +304,43 @@ export default function MundoClanes({ fortalezas, propio, regiones, exploradas, 
         pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
         const [a2, b2] = [...pts.values()];
         const d1 = Math.hypot(a2.x - b2.x, a2.y - b2.y);
-        if (d0 > 0) cam.current.z = clampZoom(cam.current.z * d1 / d0);
-        clampCamera();
-        pinching = true;
+        if (d0 > 0) zoomEn((a2.x + b2.x) / 2, (a2.y + b2.y) / 2, d1 / d0);
+        pinch = 1;
         moved = 99;
         return;
       }
-      const dx = e.clientX - p.x;
-      const dy = e.clientY - p.y;
+      const dx = e.clientX - p.x, dy = e.clientY - p.y;
       moved += Math.abs(dx) + Math.abs(dy);
       cam.current.x -= dx / cam.current.z;
       cam.current.y -= dy / cam.current.z;
-      clampCamera();
+      clampXY();
       pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
     };
     const up = (e: PointerEvent) => {
       if (!pts.has(e.pointerId)) return;
       pts.delete(e.pointerId);
-      if (pinching) { if (pts.size === 0) pinching = false; return; }
+      if (pinch) { if (pts.size === 0) pinch = 0; return; }
       if (moved > 8) return;
       const w = toWorld(e.clientX, e.clientY);
-      const chunkX = safeChunk(Math.floor(w.x / world.chunkW));
-      const chunkY = safeChunk(Math.floor(w.y / world.chunkH));
-      const localX = w.x - chunkX * world.chunkW;
-      const localY = w.y - chunkY * world.chunkH;
-      const chunkId = chunkKey(chunkX, chunkY);
-      const chunk = world.chunks.get(chunkId) ?? buildClanChunk(chunkX, chunkY);
-      world.chunks.set(chunkId, chunk);
-
-      const hit = [...fortalezas].reverse().find((f) =>
-        chunkCoordinate(f, "x") === chunkX &&
-        chunkCoordinate(f, "y") === chunkY &&
-        Math.abs(localX - f.x) < (thumbs.get(f.id)?.width ?? 720) / 2 &&
-        Math.abs(localY - f.y) < (thumbs.get(f.id)?.height ?? 450) / 2,
-      );
-      if (hit) { setSel({ kind: "clan", f: hit }); return; }
-
-      const zone = chunk.zones.find((z) => Math.hypot(localX - z.x, localY - z.y) < z.r);
-      if (zone) {
-        setSel({ kind: "zona", z: zone, chunkX, chunkY, key: worldRegionKey(chunkX, chunkY, zone.id) });
-      } else setSel(null);
+      const z = cam.current.z;
+      // Toque sobre un banderín agrupado: acerca ahí.
+      const cerca = pos.filter((f) => Math.hypot((f.px - w.x) * z, (f.py - w.y) * z) < 20);
+      const hit = [...pos].reverse().find((f) => {
+        const wpx = ANCHO[Math.max(0, Math.min(4, f.etapa - 1))];
+        const full = wpx * z >= 70;
+        return full ? Math.abs(w.x - f.px) < wpx * 0.5 && Math.abs(w.y - f.py) < wpx * (FH / FW) * 0.55 : Math.hypot((f.px - w.x) * z, (f.py - w.y) * z) < 20;
+      });
+      if (hit && !(cerca.length > 1 && z * ANCHO[0] < 70)) return setSel({ kind: "clan", f: hit });
+      if (cerca.length > 1) { vuelo.current = { from: { ...cam.current }, to: { x: w.x, y: w.y, z: Math.min(ZMAX, z * 3.2) }, t0: performance.now(), dur: 900 }; return; }
+      let zona: Zona | null = null;
+      let bd = Infinity;
+      for (const zn of ZONAS) { const d = Math.hypot(w.x - zn.x, w.y - zn.y) / zn.r; if (d < 1 && d < bd) { bd = d; zona = zn; } }
+      setSel(zona && regionesOk.has(zona.id) ? { kind: "zona", z: zona } : null);
     };
     const wheel = (e: WheelEvent) => {
       e.preventDefault();
-      cam.current.z = clampZoom(cam.current.z * (e.deltaY < 0 ? 1.16 : 1 / 1.16));
-      clampCamera();
+      vuelo.current = null;
+      zoomEn(e.clientX, e.clientY, e.deltaY < 0 ? 1.18 : 1 / 1.18);
     };
     el.addEventListener("pointerdown", down);
     el.addEventListener("pointermove", move);
@@ -745,87 +354,36 @@ export default function MundoClanes({ fortalezas, propio, regiones, exploradas, 
       el.removeEventListener("pointercancel", up);
       el.removeEventListener("wheel", wheel);
     };
-  }, [world, fortalezas, thumbs]);
+  }, [listo, pos, regionesOk]);
 
-  const zoom = (factor: number) => {
-    cam.current.z = Math.max(0.008, Math.min(2.3, cam.current.z * factor));
-    const el = wrap.current;
-    if (!el) return;
-    const halfWorld = CLAN_WORLD_HALF_TILES * TILE;
-    const centerX = (CLAN_CITY_CENTER_X + 44.5) * TILE;
-    const centerY = (CLAN_CITY_CENTER_Y + 58.5) * TILE;
-    const halfViewX = el.clientWidth / (2 * cam.current.z);
-    const halfViewY = el.clientHeight / (2 * cam.current.z);
-    const minX = centerX - halfWorld + halfViewX;
-    const maxX = centerX + halfWorld - halfViewX;
-    const minY = centerY - halfWorld + halfViewY;
-    const maxY = centerY + halfWorld - halfViewY;
-    cam.current.x = minX > maxX ? centerX : Math.max(minX, Math.min(maxX, cam.current.x));
-    cam.current.y = minY > maxY ? centerY : Math.max(minY, Math.min(maxY, cam.current.y));
+  const volar = (to: Cam, dur = 900) => {
+    vuelo.current = { from: { ...cam.current }, to, t0: performance.now(), dur };
   };
-  const irA = (f: Fortaleza) => {
-    if (!world) return;
-    cam.current = {
-      ...cam.current,
-      x: chunkCoordinate(f, "x") * world.chunkW + f.x,
-      y: chunkCoordinate(f, "y") * world.chunkH + f.y,
-      z: Math.max(cam.current.z, 0.92),
-      fitted: true,
-    };
-    setSel({ kind: "clan", f });
-  };
-  const verArea = () => {
-    if (!world || !wrap.current) return;
-    const chunkX = mine ? chunkCoordinate(mine, "x") : 0;
-    const chunkY = mine ? chunkCoordinate(mine, "y") : 0;
-    const continent = clanContinentCenterForChunk(chunkX, chunkY);
-    const worldExtent = CLAN_WORLD_SIZE_TILES * TILE;
-    const fit = Math.min(
-      wrap.current.clientWidth / (worldExtent * 1.10),
-      wrap.current.clientHeight / (worldExtent * 1.10),
-    );
-    cam.current = {
-      x: (continent.tileX + 44.5) * TILE,
-      y: (continent.tileY + 58.5) * TILE,
-      z: Math.max(0.008, Math.min(0.12, fit)),
-      fitted: true,
-    };
-    setSel(null);
-  };
-  const rivales = fortalezas.filter((f) => f.id !== propio).sort((a, b) => Math.abs(a.nivel - (mine?.nivel ?? 1)) - Math.abs(b.nivel - (mine?.nivel ?? 1)));
+  const zoom = (k: number) => volar({ x: cam.current.x, y: cam.current.y, z: Math.min(ZMAX, Math.max(fitZ() * 0.9, cam.current.z * k)) }, 350);
+  const irA = (f: Pos) => { volar({ x: f.px, y: f.py, z: Math.max(cam.current.z, 0.9) }); setSel({ kind: "clan", f }); };
+  const mio = pos.find((f) => f.id === propio);
+  const rivales = pos.filter((f) => f.id !== propio).sort((a, b) => Math.abs(a.nivel - (mio?.nivel ?? 1)) - Math.abs(b.nivel - (mio?.nivel ?? 1)));
 
   return (
     <section className={styles.mundo}>
-      <div ref={wrap} className={styles.mundoMapa} data-map-ready={mapReady ? "true" : "false"} role="application" aria-label="Isla de clanes de 5 kilómetros por 5 kilómetros. Arrastra para explorar biomas, ríos, lagos y fortalezas; usa la rueda para acercar.">
+      <div ref={wrap} className={styles.mundoMapa} role="application" aria-label="Mapa del mundo de los clanes. Arrastra para moverte, pellizca para acercar y toca una fortaleza.">
         <canvas ref={canvas} className={styles.mundoCanvas} />
-        {!mapReady && (
-          <div className={styles.mundoLoadOverlay} role="status" aria-live="polite" aria-label="Preparando el mapa de clanes">
-            <div aria-hidden="true" className={styles.mundoLoadGrid} />
-            <section className={styles.mundoLoadCard}>
-              <p className={styles.mundoLoadBrand}>PEAKSCORE</p>
-              <div className={styles.mundoLoadFrame}>
-                <h2>ISLA DE CLANES</h2>
-                <p>5 KM × 5 KM · UNA SOLA ISLA</p>
-              </div>
-              <div className={styles.mundoLoadMeta}><span>{loadStage}</span><b>{loadProgress}%</b></div>
-              <div className={styles.mundoLoadTrack}><span style={{ width: loadProgress + "%" }} /></div>
-              <p className={styles.mundoLoadFoot}>ISLA 5 KM × 5 KM · BIOMAS · RÍOS · FORTALEZAS</p>
-            </section>
+        {!listo && (
+          <div className={styles.mundoCargando} role="status">
+            <p>Dibujando el mundo… {Math.round(prog * 100)}%</p>
           </div>
         )}
         <div className={styles.mundoZoom}>
-          <button type="button" aria-label="Acercar" onClick={() => zoom(1.3)}>+</button>
-          <button type="button" aria-label="Alejar" onClick={() => zoom(1 / 1.3)}>−</button>
-          <button type="button" aria-label="Ver área cercana" onClick={verArea}>Área</button>
-          {mine && <button type="button" aria-label="Centrar cámara en mi fortaleza" onClick={() => irA(mine)}>Fortaleza</button>}
-          <button type="button" aria-expanded={showList} onClick={() => setShowList((v) => !v)}>Clanes</button>
+          <button type="button" aria-label="Acercar" onClick={() => zoom(1.9)}>+</button>
+          <button type="button" aria-label="Alejar" onClick={() => zoom(1 / 1.9)}>−</button>
+          <button type="button" aria-label="Ver todo el mundo" onClick={() => volar({ x: MUNDO / 2, y: MUNDO / 2, z: Math.max(fitZ() * 0.98, 0.03) })}>Todo</button>
+          {mio && <button type="button" aria-label="Ir a mi fortaleza" onClick={() => irA(mio)}>Mi clan</button>}
         </div>
         {sel?.kind === "clan" && (
           <div className={styles.mundoFicha} role="dialog" aria-label={sel.f.nombre}>
             <button type="button" className={styles.mundoCerrar} aria-label="Cerrar" onClick={() => setSel(null)}>×</button>
             <h3><span className={styles.mundoNivel} style={{ background: sel.f.color }}>{sel.f.nivel}</span> {sel.f.nombre} <small>[{sel.f.etiqueta}]</small></h3>
-            <p>{ETAPAS[sel.f.etapa - 1]} · nivel {sel.f.nivel} de 40 · {sel.f.honor_total} de honor · {REGION[sel.f.region] ?? sel.f.region}</p>
-            <p className={styles.meta}>Territorio: {chunkCoordinate(sel.f, "x")}, {chunkCoordinate(sel.f, "y")}</p>
+            <p>{ETAPAS[sel.f.etapa - 1]} · nivel {sel.f.nivel} de 40 · {sel.f.honor_total} de honor · {ZONA_POR_ID.get(sel.f.region)?.nombre ?? sel.f.region}</p>
             {sel.f.id === propio ? (
               <p className={styles.meta}>Esta es tu fortaleza.</p>
             ) : puedeAtacar ? (
@@ -841,24 +399,16 @@ export default function MundoClanes({ fortalezas, propio, regiones, exploradas, 
           <div className={styles.mundoFicha} role="dialog" aria-label={sel.z.nombre}>
             <button type="button" className={styles.mundoCerrar} aria-label="Cerrar" onClick={() => setSel(null)}>×</button>
             <h3>{sel.z.nombre}</h3>
-            <p className={styles.meta}>Territorio {sel.chunkX}, {sel.chunkY} · {sel.key}</p>
-            <p>{explored.has(sel.key) || explored.has(sel.z.id) ? "Ya exploraste esta región. Puedes volver a buscar fortalezas." : "Territorio sin explorar. Descubre sus caminos, asentamientos y fortalezas."}</p>
-            <button type="button" className={styles.btnGold} disabled={busy} onClick={async () => {
-              setBusy(true);
-              try { await onExplorar(sel.key); } finally { setBusy(false); }
-            }}>
-              {busy ? "Explorando…" : explored.has(sel.key) || explored.has(sel.z.id) ? "Volver a explorar" : "Explorar región"}
+            <p>{sel.z.resumen} {explored.has(sel.z.id) ? "Ya la exploraste. Vuelve a explorarla para encontrar clanes nuevos." : "Está cubierta de nubes: explórala para descubrir las fortalezas que hay aquí."}</p>
+            <button type="button" className={styles.btnGold} disabled={busy} onClick={async () => { setBusy(true); await onExplorar(sel.z.id); setBusy(false); setSel(null); }}>
+              {busy ? "Explorando…" : explored.has(sel.z.id) ? "Volver a explorar" : "Explorar región"}
             </button>
-            {!propio && <button type="button" className={styles.btnSmall} onClick={() => onFundar({ x: sel.chunkX, y: sel.chunkY, region: sel.z.id })}>Fundar mi clan aquí · 250 PeakCoins</button>}
           </div>
         )}
       </div>
-      {showList && <aside className={styles.mundoLista}>
-        <header className={styles.mundoListaHead}>
-          <h2>Clanes descubiertos</h2>
-          <button type="button" aria-label="Cerrar lista de clanes" onClick={() => setShowList(false)}>×</button>
-        </header>
-        {!propio && <p>Explora una región y pulsa «Fundar mi clan aquí» para elegir dónde empezar.</p>}
+      <aside className={styles.mundoLista}>
+        <h2>Clanes en el mapa</h2>
+        {!propio && <button type="button" className={styles.btnGold} onClick={onFundar}>Fundar mi clan · 250 PeakCoins</button>}
         {rivales.length ? (
           <ul>
             {rivales.map((f) => (
@@ -871,16 +421,67 @@ export default function MundoClanes({ fortalezas, propio, regiones, exploradas, 
             ))}
           </ul>
         ) : (
-          <p>Aún no hay clanes descubiertos. Explora nuevos territorios para encontrar rivales.</p>
+          <p>Aún no conoces otros clanes. Toca una región con nubes y explórala para encontrar rivales.</p>
         )}
-      </aside>}
-      <div className={styles.mundoEstado}>
-        <span className={styles.mundoEstadoDot} />
-        <div>
-          <b>{mine?.nombre ?? "Tu aldea"}</b>
-          <small>{mine ? `Chunk ${chunkCoordinate(mine, "x")}, ${chunkCoordinate(mine, "y")} · nivel ${mine.nivel}` : "Mundo procedural · coordenadas globales"}</small>
-        </div>
-      </div>
+      </aside>
     </section>
   );
+}
+
+/** Banderín de un clan visto de lejos: asta, bandera con su color y el nivel. */
+function banderin(g: CanvasRenderingContext2D, x: number, y: number, color: string, nivel: string, mio: boolean) {
+  const s = mio ? 1.25 : 1;
+  g.save();
+  g.translate(x, y);
+  g.scale(s, s);
+  g.fillStyle = "rgba(0,0,0,0.28)";
+  g.beginPath();
+  g.ellipse(0, 1, 8, 3, 0, 0, Math.PI * 2);
+  g.fill();
+  g.strokeStyle = "#2a1d10";
+  g.lineWidth = 2.5;
+  g.beginPath();
+  g.moveTo(0, 0);
+  g.lineTo(0, -30);
+  g.stroke();
+  g.beginPath();
+  g.moveTo(1, -31);
+  g.lineTo(21, -31);
+  g.lineTo(16, -23);
+  g.lineTo(21, -15);
+  g.lineTo(1, -15);
+  g.closePath();
+  g.fillStyle = color;
+  g.fill();
+  g.lineWidth = mio ? 2.5 : 1.8;
+  g.strokeStyle = mio ? "#ffd54a" : "#ffffff";
+  g.stroke();
+  g.fillStyle = "#fff";
+  g.font = "800 10px system-ui, sans-serif";
+  g.textAlign = "center";
+  g.textBaseline = "middle";
+  g.fillText(nivel, 9, -22.5);
+  g.restore();
+}
+
+/** Placa con el nivel y el nombre del clan. */
+function placa(g: CanvasRenderingContext2D, f: Pos, x: number, y: number, grande: boolean) {
+  g.font = `800 ${grande ? 12 : 11}px system-ui, sans-serif`;
+  const tw = g.measureText(f.nombre).width + 34;
+  g.fillStyle = "rgba(13,20,36,0.9)";
+  g.beginPath();
+  g.roundRect(x - tw / 2, y - 11, tw, 22, 11);
+  g.fill();
+  g.fillStyle = f.color;
+  g.beginPath();
+  g.arc(x - tw / 2 + 11, y, 9, 0, Math.PI * 2);
+  g.fill();
+  g.fillStyle = "#fff";
+  g.font = "800 10px system-ui, sans-serif";
+  g.textAlign = "center";
+  g.fillText(String(f.nivel), x - tw / 2 + 11, y + 0.5);
+  g.font = `800 ${grande ? 12 : 11}px system-ui, sans-serif`;
+  g.textAlign = "left";
+  g.fillText(f.nombre, x - tw / 2 + 24, y + 0.5);
+  g.textAlign = "center";
 }

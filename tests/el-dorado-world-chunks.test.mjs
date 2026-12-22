@@ -346,65 +346,6 @@ test("la precarga cubre la isla y su costa sin generar el océano lejano", () =>
   assert.ok(selected.length < 90, "no se debe precargar todo el océano exterior");
 });
 
-test("el atlas no llama a makeChunk inexistente y usa buildClanChunk en todos los caminos", () => {
-  const source = readFileSync(new URL("../components/game/clanes/MundoClanes.tsx", import.meta.url), "utf8");
-  assert.doesNotMatch(source, /\bmakeChunk\s*\(/);
-  assert.match(source, /buildClanChunk\(col, row\)/);
-  assert.match(source, /buildClanChunk\(chunkX, chunkY\)/);
-  assert.match(source, /No se pudo preparar el atlas:/);
-  assert.match(source, /console\.error\("\[Clanes\] No se pudo preparar el atlas:/);
-});
-
-test("el atlas de clanes comparte un generador continental y deja etiquetas regionales espaciadas", () => {
-  const source = readFileSync(new URL("../components/game/clanes/MundoClanes.tsx", import.meta.url), "utf8");
-  assert.match(source, /buildClanWorldChunk/);
-  assert.match(source, /buildClanAtlasChunk/);
-  assert.match(source, /DETAIL_GROUND_ZOOM = 0\.16/);
-  assert.match(source, /DETAIL_SPRITE_ZOOM = 0\.45/);
-  assert.match(source, /requestDetailedChunk/);
-  assert.match(source, /bakeGround\(map\)/);
-  assert.match(source, /artModule\.buildArt\(\)/);
-  assert.match(source, /artModule\.bakeGround\(map\)/);
-  assert.match(source, /artSet\.get\(/);
-  assert.match(source, /artSet\.shadow\(/);
-  assert.match(source, /artModule\.drawSprite\(g, sprite/);
-  assert.match(source, /alpineDistance > 1\.12/);
-  assert.match(source, /ISLA DE CLANES/);
-  assert.match(source, /detailQueue\.current\.size/);
-  assert.match(source, /DETAIL_CACHE_LIMIT = 12/);
-  assert.doesNotMatch(source, /m\.buildWorldChunk\(0, 0\)/);
-  assert.match(source, /REGION_LABEL_STRIDE = 3/);
-  assert.match(source, /Los nombres pertenecen a la vista estratégica/);
-  assert.match(clanMapSource, /Una gran isla continua ocupa casi todo el cuadrado de 5 km/);
-  assert.match(source, /clanContinentCenterForChunk/);
-  assert.match(source, /Preparando la isla, los biomas y la costa/);
-  assert.match(source, /CLAN_WORLD_SIZE_TILES \* TILE/);
-  assert.match(source, /CLAN_WORLD_HALF_TILES \* TILE/);
-  assert.match(clanMapSource, /CLAN_WORLD_SIZE_METERS = 5_000/);
-  assert.match(clanMapSource, /CLAN_METERS_PER_TILE = 5/);
-  assert.match(source, /Cartografiando sector/);
-  assert.match(source, /Math\.hypot\(a\.col - viewCenterCol/);
-  assert.match(source, /buildClanAtlasChunk/);
-  assert.match(source, /pixelScale = CLAN_ATLAS_SAMPLE_STEP/);
-  assert.match(source, /const initialTerrainReady = visible\.length > 0/);
-  assert.match(source, /chunk\.mini\.width === Math\.ceil\(chunk\.map\.w \/ CLAN_ATLAS_SAMPLE_STEP\)/);
-  assert.doesNotMatch(source, /fortalezaAssetsReady/);
-  assert.doesNotMatch(source, /setLoadProgress\(94\)/);
-  assert.match(source, /setMapReady\(true\)/);
-  assert.match(source, /mundoLoadOverlay/);
-  assert.match(source, /g\.drawImage\(chunk\.mini/);
-  assert.match(source, /sea\.addColorStop\(0, "#214e68"\)/);
-  assert.match(clanMapSource, /export const CLAN_WORLD_SEED/);
-  assert.match(clanMapSource, /CLAN_CONTINENT_RADIUS_X = 390/);
-  assert.match(clanMapSource, /function hasSafeSettlementArea/);
-  assert.match(clanMapSource, /objects\.length < 210/);
-  assert.match(clanServerSource, /buildClanWorldChunk/);
-  assert.doesNotMatch(clanServerSource, /buildWorld\(\)/);
-  assert.match(clanServerSource, /export function worldRegions/);
-  assert.match(clanRouteSource, /const validRegions = parsed \? worldRegions\(chunkX, chunkY\) : worldRegions\(\)/);
-  assert.match(clanAppSource, /buildClanWorldChunk\(0, 0\)/);
-});
-
 test("los habitantes de la aldea no se instancian en chunks remotos sin población", () => {
   assert.match(engineSource, /this\.map\.npcs\.length === 0/);
 });

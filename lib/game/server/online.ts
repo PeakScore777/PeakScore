@@ -2,9 +2,10 @@ import "server-only";
 
 import { NextResponse } from "next/server";
 import { rpc } from "@/lib/game/server/partida";
+import { hasServiceRole, supabaseAdmin } from "@/lib/supabase/admin";
 import { NO_STORE, fail } from "@/lib/game/server/seguridad";
 import { arenaQuestion } from "@/lib/game/server/bank";
-import { CLAN_REGION_NAMES, buildClanWorldChunk } from "@/lib/game/world/clan-map";
+import { regionesDelMundo } from "@/lib/game/clanes/mundo/zonas";
 
 /**
  * Utilidades de las rutas de El Dorado online (clanes, honor, guerras, PvP,
@@ -17,14 +18,18 @@ export const EMBLEMAS = ["sol", "jaguar", "condor", "serpiente", "luna", "montan
 export const ESTANDARTES = ["franjas", "cruz", "diagonal", "partido", "chevron", "liso"] as const;
 export const ESTRUCTURAS = ["murallas", "torres", "porton", "salon", "cuartel", "herreria", "biblioteca", "establos", "almacen", "jardines", "estandartes", "vigia"] as const;
 
-/** Geografía oficial del atlas de clanes: cliente y servidor usan el mismo generador. */
-export function worldRegions(chunkX?: number, chunkY?: number) {
-  // Sin coordenadas, devuelve el catálogo que alimenta el selector del formulario.
-  if (chunkX === undefined && chunkY === undefined) {
-    return new Map(Object.keys(CLAN_REGION_NAMES).map((id) => [id, { x: 0, y: 0, r: 0 }] as const));
-  }
-  const chunk = buildClanWorldChunk(chunkX ?? 0, chunkY ?? 0);
-  return new Map(chunk.zones.map((zone) => [zone.id, { x: zone.x, y: zone.y, r: zone.r }] as const));
+let regions: Map<string, { x: number; y: number; r: number }> | null = null;
+/** Regiones reales del mundo de los clanes (10 km x 10 km): no se puede "explorar" una región inventada. */
+export function worldRegions() {
+  if (!regions) regions = regionesDelMundo();
+  return regions;
+}
+
+/** Posiciones de los clanes que ya viven en una región (para no ocupar una plaza dos veces). */
+export async function clanesEnRegion(region: string): Promise<{ x: number; y: number }[]> {
+  if (!hasServiceRole) return [];
+  const { data } = await supabaseAdmin.from("el_clanes").select("pos_x,pos_y").eq("region", region).is("disuelto_at", null);
+  return (data ?? []).map((c: { pos_x: number; pos_y: number }) => ({ x: c.pos_x, y: c.pos_y }));
 }
 
 /** Errores de Postgres → mensajes claros (sin filtrar detalles internos). */

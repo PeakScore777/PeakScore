@@ -1,7 +1,7 @@
 import { currentUserId } from "@/lib/game/server/rewards";
 import { fail, guardedJson } from "@/lib/game/server/seguridad";
-import { EMBLEMAS, ESTANDARTES, ESTRUCTURAS, UUID, call, ok, worldRegions } from "@/lib/game/server/online";
-import { parseWorldRegionKey, worldRegionKey } from "@/lib/game/world/map";
+import { EMBLEMAS, ESTANDARTES, ESTRUCTURAS, UUID, call, clanesEnRegion, ok, worldRegions } from "@/lib/game/server/online";
+import { elegirPlaza } from "@/lib/game/clanes/mundo/plazas";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -32,20 +32,16 @@ export async function POST(request: Request) {
       const nombre = str(b.nombre, 32);
       const etiqueta = typeof b.etiqueta === "string" ? b.etiqueta.trim().toUpperCase() : "";
       const region = str(b.region, 24);
-      const coordinate = (value: unknown) => typeof value === "number" && Number.isSafeInteger(value) && Math.abs(value) <= 1_000_000 ? value : null;
-      const chunkX = b.chunk_x === undefined ? 0 : coordinate(b.chunk_x);
-      const chunkY = b.chunk_y === undefined ? 0 : coordinate(b.chunk_y);
-      const zona = region && chunkX !== null && chunkY !== null ? worldRegions(chunkX, chunkY).get(region) : null;
-      if (!nombre || !/^[A-Z0-9]{2,5}$/.test(etiqueta) || chunkX === null || chunkY === null || !zona || !EMBLEMAS.includes(b.emblema as never) || !ESTANDARTES.includes(b.estandarte as never) || typeof b.color !== "string" || !/^#[0-9a-f]{6}$/i.test(b.color)) {
-        return fail("Revisa nombre, etiqueta, territorio y coordenadas del mundo.", 400);
+      const zona = region ? worldRegions().get(region) : null;
+      if (!nombre || !/^[A-Z0-9]{2,5}$/.test(etiqueta) || !zona || !EMBLEMAS.includes(b.emblema as never) || !ESTANDARTES.includes(b.estandarte as never) || typeof b.color !== "string" || !/^#[0-9a-f]{6}$/i.test(b.color)) {
+        return fail("Revisa nombre (3–32), etiqueta (2–5 letras o números), región, emblema, estandarte y color.", 400);
       }
-      // El servidor ubica la fortaleza dentro de la región elegida.
-      const ang = Math.random() * Math.PI * 2;
-      const d = zona.r * (0.35 + Math.random() * 0.3);
+      // El servidor ubica la fortaleza en una plaza libre de la región elegida (las plazas son fijas).
+      const plaza = elegirPlaza(region!, await clanesEnRegion(region!), nombre);
+      if (!plaza) return fail("Esa región ya está llena de clanes. Elige otra.", 409);
       const r = await call<string>("el_clan_crear", {
         p_user: user, p_nombre: nombre, p_etiqueta: etiqueta, p_emblema: b.emblema, p_estandarte: b.estandarte, p_color: (b.color as string).toLowerCase(),
-        p_descripcion: typeof b.descripcion === "string" ? b.descripcion.slice(0, 280) : "", p_region: region, p_x: Math.round(zona.x + Math.cos(ang) * d), p_y: Math.round(zona.y + Math.sin(ang) * d),
-        p_chunk_x: chunkX, p_chunk_y: chunkY,
+        p_descripcion: typeof b.descripcion === "string" ? b.descripcion.slice(0, 280) : "", p_region: region, p_x: plaza.x, p_y: plaza.y,
       }, { P0001: "Ya perteneces a un clan.", P0007: "Fundar un clan cuesta 250 PeakCoins y no te alcanzan.", "23505": "Ese nombre o esa etiqueta ya están en uso." });
       return r.ok ? ok({ clan: r.data }) : r.response;
     }
@@ -86,15 +82,9 @@ export async function POST(request: Request) {
       return r.ok ? ok(r.data) : r.response;
     }
     case "explorar": {
-      const requested = str(b.region, 80);
-      const parsed = requested ? parseWorldRegionKey(requested) : null;
-      const chunkX = parsed?.chunkX ?? 0;
-      const chunkY = parsed?.chunkY ?? 0;
-      const region = parsed?.region ?? requested;
-      const validRegions = parsed ? worldRegions(chunkX, chunkY) : worldRegions();
-      if (!region || !validRegions.has(region)) return fail("Región no válida.", 400);
-      const key = parsed ? worldRegionKey(chunkX, chunkY, region) : region;
-      const r = await call("el_explorar", { p_user: user, p_region: key });
+      const region = str(b.region, 24);
+      if (!region || !worldRegions().has(region)) return fail("Región no válida.", 400);
+      const r = await call("el_explorar", { p_user: user, p_region: region });
       return r.ok ? ok(r.data) : r.response;
     }
     case "declarar": {

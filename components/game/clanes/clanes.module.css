@@ -116,10 +116,10 @@
 .mundo { display: grid; grid-template-columns: 1fr 280px; gap: 12px; }
 .mundoMapa { position: relative; height: min(72vh, 640px); overflow: hidden; border: 3px solid #6b4a2a; touch-action: none; cursor: grab; background: #1b5a88; }
 .mundoMapa:active { cursor: grabbing; }
-.mundoCanvas { position: absolute; inset: 0; width: 100%; height: 100%; image-rendering: pixelated; }
+.mundoCanvas { position: absolute; inset: 0; width: 100%; height: 100%; }
 .mundoCargando { position: absolute; inset: 0; display: grid; place-items: center; color: #fff; }
 .mundoZoom { position: absolute; top: 10px; right: 10px; display: flex; flex-direction: column; gap: 6px; }
-.mundoZoom button { min-width: 36px; height: 36px; padding: 0 8px; font-size: 14px; border: 2px solid #2a1a08; background: var(--parch); color: var(--ink); font-weight: 800; box-shadow: inset 0 -3px 0 #c9b48c; }
+.mundoZoom button { min-width: 34px; height: 34px; padding: 0 8px; font-size: 14px; border: 2px solid #2a1a08; background: var(--parch); color: var(--ink); font-weight: 800; box-shadow: inset 0 -3px 0 #c9b48c; }
 .mundoFicha { position: absolute; left: 50%; bottom: 12px; transform: translateX(-50%); width: min(92%, 380px); padding: 12px 14px; background: var(--parch); color: var(--ink); border: 3px solid #6b4a2a; box-shadow: 0 8px 24px #0007; }
 .mundoFicha h3 { display: flex; align-items: center; gap: 8px; margin: 0 26px 4px 0; font-size: 16px; }
 .mundoFicha p { margin: 0 0 10px; font-size: 13px; }

@@ -185,11 +185,13 @@ test("el atlas de clanes usa terreno de baja resolución sin crear colisiones ni
   }
 });
 
-test("el continente inicial de clanes coloca la fundación en tierra firme", () => {
+test("la isla inicial coloca la fundación en una plaza firme junto al lago", () => {
   const home = buildClanWorldChunk(0, 0);
   assert.equal(home.zones.length, 1);
   assert.equal(home.zones[0].id, "pradera");
-  assert.ok(home.ground.every((tile) => tile !== T.WATER && tile !== T.DEEP), "el núcleo inicial debe ser tierra, no mar");
+  const zoneCenterX = Math.floor(home.zones[0].x / TILE);
+  const zoneCenterY = Math.floor(home.zones[0].y / TILE);
+  assert.equal(home.ground[zoneCenterY * home.w + zoneCenterX], T.GRASS, "la plaza inicial debe ser pradera firme");
 
   const continent = clanContinentCenterForChunk(0, 0);
   assert.deepEqual(continent, { tileX: 24, tileY: -6 });

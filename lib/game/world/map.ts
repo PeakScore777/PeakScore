@@ -933,12 +933,16 @@ function createRemoteWorldChunk(chunkX: number, chunkY: number, seed: number): W
   // el océano del interior no se convierte en caminos artificiales.
   const exitX = Math.floor(w / 2);
   const exitY = Math.floor(h / 2);
+  const setLandingTile = (index: number, bridge: Terrain) => {
+    const previous = ground[index];
+    ground[index] = previous === T.WATER || previous === T.DEEP ? bridge : T.PATH;
+  };
   for (let d = 0; d < 9; d++) {
     for (let offset = -2; offset <= 2; offset++) {
-      ground[d * w + exitX + offset] = T.PATH;
-      ground[(h - 1 - d) * w + exitX + offset] = T.PATH;
-      ground[(exitY + offset) * w + d] = T.PATH;
-      ground[(exitY + offset) * w + (w - 1 - d)] = T.PATH;
+      setLandingTile(d * w + exitX + offset, T.BRIDGE_V);
+      setLandingTile((h - 1 - d) * w + exitX + offset, T.BRIDGE_V);
+      setLandingTile((exitY + offset) * w + d, T.BRIDGE_H);
+      setLandingTile((exitY + offset) * w + (w - 1 - d), T.BRIDGE_H);
     }
   }
 

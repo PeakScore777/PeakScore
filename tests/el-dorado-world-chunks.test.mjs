@@ -15,6 +15,7 @@ const {
   isSolid,
   worldTerrainAtGlobalTile,
   TILE,
+  T,
 } = await jiti.import("../lib/game/world/map.ts");
 
 const artSource = readFileSync(new URL("../lib/game/world/art.ts", import.meta.url), "utf8");
@@ -127,6 +128,8 @@ test("los cuatro desembarcos de un chunk oceánico son transitables y el chunk q
   assert.equal(isSolid(map, map.w * TILE - 8, midY), false, "desembarco este bloqueado");
   assert.equal(isSolid(map, midX, 8), false, "desembarco norte bloqueado");
   assert.equal(isSolid(map, midX, map.h * TILE - 8), false, "desembarco sur bloqueado");
+  assert.equal(map.ground[Math.floor(map.h / 2) * map.w], T.BRIDGE_H, "el acceso costero lateral debe ser un muelle");
+  assert.equal(map.ground[Math.floor(map.w / 2)], T.BRIDGE_V, "el acceso costero norte debe ser un muelle");
   assert.equal(buildWorldChunk(6, -6), map, "el mismo chunk debe reutilizar la caché");
 });
 

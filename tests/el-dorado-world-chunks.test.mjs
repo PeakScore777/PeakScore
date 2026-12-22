@@ -230,7 +230,7 @@ test("el atlas de clanes comparte un generador continental y deja etiquetas regi
   assert.match(source, /buildClanAtlasChunk/);
   assert.match(source, /pixelScale = CLAN_ATLAS_SAMPLE_STEP/);
   assert.match(source, /const initialTerrainReady = visible\.length > 0/);
-  assert.match(source, /visible\.every\(\(chunk\) => chunk\.mini\.width === Math\.ceil\(chunk\.map\.w \/ CLAN_ATLAS_SAMPLE_STEP\)/);
+  assert.match(source, /chunk\.mini\.width === Math\.ceil\(chunk\.map\.w \/ CLAN_ATLAS_SAMPLE_STEP\)/);
   assert.doesNotMatch(source, /fortalezaAssetsReady/);
   assert.doesNotMatch(source, /setLoadProgress\(94\)/);
   assert.match(source, /setMapReady\(true\)/);

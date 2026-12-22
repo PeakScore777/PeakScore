@@ -277,12 +277,19 @@ export default function MundoClanes({ fortalezas, propio, regiones, exploradas, 
   useEffect(() => {
     const el = wrap.current;
     if (!world || !el || cam.current.fitted) return;
-    const x = chunkCoordinate(mine ?? { chunk_x: 0, chunk_y: 0 } as Fortaleza, "x");
-    const y = chunkCoordinate(mine ?? { chunk_x: 0, chunk_y: 0 } as Fortaleza, "y");
+    const chunkX = mine ? chunkCoordinate(mine, "x") : 0;
+    const chunkY = mine ? chunkCoordinate(mine, "y") : 0;
+    const continent = clanContinentCenterForChunk(chunkX, chunkY);
+    const continentWidth = CLAN_CONTINENT_RADIUS_X * 2 * TILE;
+    const continentHeight = CLAN_CONTINENT_RADIUS_Y * 2 * TILE;
+    const fit = Math.min(
+      el.clientWidth / (continentWidth * 1.16),
+      el.clientHeight / (continentHeight * 1.16),
+    );
     cam.current = {
-      x: x * world.chunkW + (mine?.x ?? world.chunkW * 0.48),
-      y: y * world.chunkH + (mine?.y ?? world.chunkH * 0.52),
-      z: 0.92,
+      x: (continent.tileX + 44.5) * TILE,
+      y: (continent.tileY + 58.5) * TILE,
+      z: Math.max(0.018, Math.min(0.12, fit)),
       fitted: true,
     };
   }, [world, mine]);
@@ -420,8 +427,8 @@ export default function MundoClanes({ fortalezas, propio, regiones, exploradas, 
 
       const anchorX = mine ? chunkCoordinate(mine, "x") : 0;
       const anchorY = mine ? chunkCoordinate(mine, "y") : 0;
-      const requiredChunks = [[0,0],[1,0],[-1,0],[0,1],[0,-1],[1,1],[-1,1],[1,-1],[-1,-1]]
-        .map(([dx,dy]) => chunkKey(anchorX + dx, anchorY + dy));
+      const requiredOffsets = [[0,0],[1,0],[-1,0],[0,1],[0,-1],[1,1],[-1,1],[1,-1],[-1,-1]] as const;
+      const requiredChunks = requiredOffsets.map(([dx,dy]) => chunkKey(anchorX + dx, anchorY + dy));
       const initialTerrainReady = requiredChunks.every((key) => world.chunks.has(key));
       const nearbyFortresses = fortalezas.filter((fortress) => {
         const dx = Math.abs(chunkCoordinate(fortress, "x") - anchorX);

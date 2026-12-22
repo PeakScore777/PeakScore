@@ -139,6 +139,86 @@ function hasSafeSettlementArea(ground: Uint8Array, w: number, h: number, centerX
   return true;
 }
 
+type ClanAtlasMap = Pick<WorldMap, "w" | "h" | "ground" | "zones">;
+const atlasChunkCache = new Map<string, ClanAtlasMap>();
+
+/**
+ * Versión ligera exclusiva del atlas: muestrea un píxel por cada bloque 2×2.
+ * No calcula colisiones, vegetación ni objetos de campaña; el mapa completo
+ * se sigue generando para validar fundaciones en el servidor.
+ */
+export function buildClanAtlasChunk(chunkX: number, chunkY: number): ClanAtlasMap {
+  const col = Math.trunc(chunkX);
+  const row = Math.trunc(chunkY);
+  const key = col + ":" + row;
+  const cached = atlasChunkCache.get(key);
+  if (cached) {
+    atlasChunkCache.delete(key);
+    atlasChunkCache.set(key, cached);
+    return cached;
+  }
+
+  const w = MAP_W;
+  const h = MAP_H;
+  const originX = col * w - 44;
+  const originY = row * h - 58;
+  const ground = new Uint8Array(w * h);
+
+  // Se evalúa cada segundo tile y se propaga el resultado al bloque 2×2.
+  for (let y = 0; y < h; y += 2) {
+    for (let x = 0; x < w; x += 2) {
+      const terrain = clanTerrainAtGlobalTile(originX + x, originY + y);
+      const right = Math.min(w, x + 2);
+      const bottom = Math.min(h, y + 2);
+      for (let yy = y; yy < bottom; yy++) {
+        ground.fill(terrain, yy * w + x, yy * w + right);
+      }
+    }
+  }
+
+  const centerX = Math.floor(w / 2);
+  const centerY = Math.floor(h / 2);
+  const zones: Zone[] = [];
+  const centerTerrain = clanTerrainAtGlobalTile(originX + centerX, originY + centerY);
+  const safeRadius = Math.ceil((SETTLEMENT_RADIUS * 0.65) / TILE) + 1;
+  let safe = isLand(centerTerrain);
+
+  for (let i = 0; safe && i < 16; i++) {
+    const angle = (i / 16) * Math.PI * 2;
+    const x = Math.round(centerX + Math.cos(angle) * safeRadius);
+    const y = Math.round(centerY + Math.sin(angle) * safeRadius);
+    if (x < 0 || y < 0 || x >= w || y >= h) {
+      safe = false;
+      break;
+    }
+    const terrain = clanTerrainAtGlobalTile(originX + x, originY + y);
+    if (!isLand(terrain)) safe = false;
+  }
+
+  if (safe) {
+    const region = terrainRegion(centerTerrain);
+    if (region) {
+      zones.push({
+        id: region.id,
+        nombre: region.nombre,
+        x: (centerX + 0.5) * TILE,
+        y: (centerY + 0.5) * TILE,
+        r: SETTLEMENT_RADIUS,
+        nivel: "Fundación segura",
+      });
+    }
+  }
+
+  const atlas: ClanAtlasMap = { w, h, ground, zones };
+  atlasChunkCache.set(key, atlas);
+  while (atlasChunkCache.size > 180) {
+    const oldest = atlasChunkCache.keys().next().value;
+    if (oldest === undefined) break;
+    atlasChunkCache.delete(oldest);
+  }
+  return atlas;
+}
+
 const chunkCache = new Map<string, WorldMap>();
 
 /** Genera el mismo chunk de clanes en cliente y servidor, sin asentamientos de El Dorado. */

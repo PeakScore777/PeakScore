@@ -342,7 +342,21 @@ export function buildClanWorldChunk(chunkX: number, chunkY: number): WorldMap {
     }
   }
 
-  // Unos pocos hitos públicos para que el mapa tenga lectura de ciudad.
+  // Hito residencial fijo y continuo entre chunks: el distrito tiene casas y árboles
+  // incluso si cambia la semilla de los adornos aleatorios.
+  const residentialLandmarks = [
+    { x: CLAN_CITY_CENTER_X + 16, y: CLAN_CITY_CENTER_Y + 106, kind: "casa" as const, v: 0 },
+    { x: CLAN_CITY_CENTER_X + 26, y: CLAN_CITY_CENTER_Y + 108, kind: "arbol" as const, v: 1 },
+  ];
+  for (const landmark of residentialLandmarks) {
+    const localX = landmark.x - originX;
+    const localY = landmark.y - originY;
+    if (localX < 4 || localY < 4 || localX >= w - 4 || localY >= h - 4) continue;
+    const terrain = ground[localY * w + localX];
+    if (isLand(terrain) && terrain !== T.PATH) addObject(landmark.kind, localX, localY, landmark.v);
+  }
+
+  // Hitos públicos para que el mapa tenga lectura de ciudad.
   if (col === 0 && row === 1) addObject("puesto", 27, 43, 0);
   if (col === 1 && row === 0) addObject("torre", 45, 38, 0);
 

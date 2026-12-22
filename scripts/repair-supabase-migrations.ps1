@@ -16,6 +16,27 @@ $ManifestPath = Join-Path $ArchiveDir "MANIFEST.csv"
 
 function Stop-Safely([string]$Message) { throw $Message }
 
+# Windows PowerShell 5.1 can turn native stderr output into NativeCommandError
+# records. Supabase CLI prints its project banner there even on successful runs.
+# Capture both streams while preserving the actual native exit code.
+function Invoke-NpxCapture {
+  param([string[]]$Arguments)
+
+  $previousPreference = $ErrorActionPreference
+  $ErrorActionPreference = "Continue"
+  try {
+    $captured = @(& npx @Arguments 2>&1 | ForEach-Object { $_.ToString() })
+    $nativeExitCode = $LASTEXITCODE
+  } finally {
+    $ErrorActionPreference = $previousPreference
+  }
+
+  return [pscustomobject]@{
+    Lines = [string[]]$captured
+    ExitCode = $nativeExitCode
+  }
+}
+
 function Get-CurrentBranch {
   $value = & git branch --show-current 2>&1
   if ($LASTEXITCODE -ne 0) { Stop-Safely "No pude leer la rama Git actual." }
@@ -54,8 +75,9 @@ function Get-MigrationFiles {
 }
 
 function Invoke-MigrationList {
-  $lines = @(& npx supabase migration list --remote 2>&1)
-  $exitCode = $LASTEXITCODE
+  $command = Invoke-NpxCapture -Arguments @("supabase", "migration", "list", "--remote")
+  $lines = @($command.Lines)
+  $exitCode = $command.ExitCode
   $text = $lines | Out-String
   if ($exitCode -ne 0) {
     Write-Host $text
@@ -238,8 +260,9 @@ $after = Invoke-MigrationList
 Write-Host $after.Text
 
 Write-Host "4/6 Simulación remota; no aplica SQL..." -ForegroundColor Cyan
-$dryRun = @(& npx supabase db push --dry-run --remote 2>&1)
-$dryExit = $LASTEXITCODE
+$dryCommand = Invoke-NpxCapture -Arguments @("supabase", "db", "push", "--dry-run", "--remote")
+$dryRun = @($dryCommand.Lines)
+$dryExit = $dryCommand.ExitCode
 Write-Host ($dryRun | Out-String)
 if ($dryExit -ne 0) {
   Write-Host "El dry-run detectó un bloqueo. Producción NO fue modificada." -ForegroundColor Yellow

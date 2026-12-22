@@ -225,7 +225,7 @@ export default function MundoClanes({ fortalezas, propio, regiones, exploradas, 
       setLoadProgress(36);
       setLoadStage("Calculando los límites del mapa de 5 km");
 
-      const continent = clanContinentCenterForChunk(anchorX, anchorY);
+      const islandCenter = clanContinentCenterForChunk(anchorX, anchorY);
       const worldExtent = CLAN_WORLD_SIZE_TILES * TILE;
       const viewportWidth = wrap.current?.clientWidth ?? window.innerWidth;
       const viewportHeight = wrap.current?.clientHeight ?? window.innerHeight;
@@ -237,8 +237,8 @@ export default function MundoClanes({ fortalezas, propio, regiones, exploradas, 
             )
           : 0.008,
       ));
-      const viewCenterX = (continent.tileX + 44.5) * TILE;
-      const viewCenterY = (continent.tileY + 58.5) * TILE;
+      const viewCenterX = (islandCenter.tileX + 44.5) * TILE;
+      const viewCenterY = (islandCenter.tileY + 58.5) * TILE;
       const viewCenterCol = Math.floor(viewCenterX / next.chunkW);
       const viewCenterRow = Math.floor(viewCenterY / next.chunkH);
       const halfCols = Math.ceil((viewportWidth / fit / 2) / next.chunkW);
@@ -250,27 +250,27 @@ export default function MundoClanes({ fortalezas, propio, regiones, exploradas, 
         }
       }
 
-      const cityOffsets = offsets.filter(({ col, row }) =>
-        clanChunkIntersectsContinent(col, row, continent),
+      const islandOffsets = offsets.filter(({ col, row }) =>
+        clanChunkIntersectsContinent(col, row, islandCenter),
       );
       // El chunk central siempre entra, incluso en pantallas muy pequeñas.
-      if (!cityOffsets.some(({ col, row }) => col === viewCenterCol && row === viewCenterRow)) {
-        cityOffsets.push({ col: viewCenterCol, row: viewCenterRow });
+      if (!islandOffsets.some(({ col, row }) => col === viewCenterCol && row === viewCenterRow)) {
+        islandOffsets.push({ col: viewCenterCol, row: viewCenterRow });
       }
-      cityOffsets.sort((a, b) =>
+      islandOffsets.sort((a, b) =>
         Math.hypot(a.col - viewCenterCol, a.row - viewCenterRow) -
         Math.hypot(b.col - viewCenterCol, b.row - viewCenterRow),
       );
       setLoadProgress(50);
       setLoadStage("Preparando la isla, los biomas y la costa");
-      for (let i = 0; i < cityOffsets.length; i++) {
+      for (let i = 0; i < islandOffsets.length; i++) {
         if (!alive) return;
-        const { col, row } = cityOffsets[i];
+        const { col, row } = islandOffsets[i];
         const key = chunkKey(col, row);
         // Actualiza antes de calcular el sector; el anillo de océano lejano
         // queda como fondo y se genera bajo demanda si el jugador navega allí.
-        setLoadProgress(50 + Math.round(((i + 1) / cityOffsets.length) * 45));
-        setLoadStage("Cartografiando sector " + (i + 1) + " de " + cityOffsets.length);
+        setLoadProgress(50 + Math.round(((i + 1) / islandOffsets.length) * 45));
+        setLoadStage("Cartografiando sector " + (i + 1) + " de " + islandOffsets.length);
         await new Promise<void>((resolve) => window.setTimeout(resolve, 0));
         if (!alive) return;
         if (!next.chunks.has(key)) next.chunks.set(key, buildClanChunk(col, row));

@@ -330,7 +330,12 @@ test("el atlas de clanes comparte un generador continental y deja etiquetas regi
   assert.match(source, /DETAIL_SPRITE_ZOOM = 0\.45/);
   assert.match(source, /requestDetailedChunk/);
   assert.match(source, /bakeGround\(map\)/);
-  assert.match(source, /art\.drawSprite\(g, sprite/);
+  assert.match(source, /artModule\.buildArt\(\)/);
+  assert.match(source, /artModule\.bakeGround\(map\)/);
+  assert.match(source, /artSet\.get\(/);
+  assert.match(source, /artSet\.shadow\(/);
+  assert.match(source, /artModule\.drawSprite\(g, sprite/);
+  assert.match(source, /detailQueue\.current\.size/);
   assert.match(source, /DETAIL_CACHE_LIMIT = 6/);
   assert.doesNotMatch(source, /m\.buildWorldChunk\(0, 0\)/);
   assert.match(source, /REGION_LABEL_STRIDE = 3/);

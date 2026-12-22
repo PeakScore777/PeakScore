@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import type { WorldMap, Zone as MapZone } from "@/lib/game/world/map";
+import type { WorldMap } from "@/lib/game/world/map";
 import type { ArtSet, Sprite } from "@/lib/game/world/art";
 import styles from "@/components/game/clanes/clanes.module.css";
 import { ETAPAS, H as FH, W as FW, drawFortaleza, loadFortalezaAssets } from "@/components/game/clanes/fortaleza";
@@ -186,7 +186,6 @@ export default function MundoClanes({ fortalezas, propio, regiones, exploradas, 
       const { x, y, z } = cam.current;
       const sx = (wx: number) => (wx - x) * z + W / 2;
       const sy = (wy: number) => (wy - y) * z + H / 2;
-      const minZoom = Math.min(W / world.width, H / world.height) * 0.94;
       const left = Math.max(0, x - W / (2 * z));
       const right = Math.min(world.width, x + W / (2 * z));
       const top = Math.max(0, y - H / (2 * z));

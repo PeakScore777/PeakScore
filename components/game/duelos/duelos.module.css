@@ -274,7 +274,7 @@
 .paseOrb {
   position: absolute;
   z-index: 2;
-  left: -13px;
+  left: -16px;
   top: 50%;
   display: block;
   width: 66px;
@@ -284,7 +284,7 @@
   filter: drop-shadow(0 3px 4px rgba(55, 27, 8, 0.48));
   pointer-events: none;
 }
-.paseTxt { position: relative; z-index: 1; display: flex; align-items: center; min-width: 0; flex: 1; }
+.paseTxt { position: relative; z-index: 1; display: flex; align-items: center; justify-content: center; min-width: 0; flex: 1; text-align: center; }
 .paseTxt b {
   color: #49280b;
   font-size: 15px;
@@ -670,7 +670,7 @@
   .moneda { justify-self: start; font-size: 16px; padding: 4px 12px 4px 6px; }
   .monedaIco { width: 22px; height: 22px; }
   .pase { min-height: 48px; padding: 5px 6px 5px 43px; border-radius: 9px; }
-  .paseOrb { left: -9px; width: 56px; height: 56px; }
+  .paseOrb { left: -12px; width: 56px; height: 56px; }
   .paseTxt b { font-size: 12px; }
   .fichas { display: flex; gap: 8px; }
   .fichas .ficha { min-width: 46px; }

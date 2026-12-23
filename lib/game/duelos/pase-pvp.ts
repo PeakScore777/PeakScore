@@ -7,7 +7,7 @@
  * piezas de avatar de siempre (mismo offerId/pieza, nada de arte nuevo), solo con nombres y
  * presentación de reliquia arqueológica; el look (colores piedra/oro viejo/pátina) vive en el CSS.
  */
-export const TEMA_PASE_PVP = { titulo: "El Despertar", subtitulo: "Ruinas, reliquias y civilizaciones antiguas" } as const;
+export const TEMA_PASE_PVP = { titulo: "The Awakening", subtitulo: "Ancient ruins, relics and lost civilizations" } as const;
 
 export type PiezaPase = { offerId: string; name: string; rarity: string; piece: { id: string; variant?: string; colors?: Record<string, string> } };
 export type NivelPvp = { nivel: number; puntos: number; kind: "coins" | "pieza"; monedas?: number; pieza?: PiezaPase };

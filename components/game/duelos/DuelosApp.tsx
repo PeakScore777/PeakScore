@@ -577,13 +577,13 @@ export default function DuelosApp() {
   // Hitos acumulados calculados únicamente con las estadísticas reales de Duelos.
   // No se presentan como misiones diarias/semanales porque aún no existe un ciclo de reinicio en servidor.
   const misionesPase = [
-    { id: "partidas-5", icon: "espadas" as const, titulo: "Primeros pasos", descripcion: "Completa 5 partidas en cualquier modalidad.", actual: yo?.partidas ?? 0, objetivo: 5 },
-    { id: "victorias-3", icon: "trofeo" as const, titulo: "Victoria inicial", descripcion: "Consigue 3 victorias en la arena.", actual: yo?.victorias ?? 0, objetivo: 3 },
-    { id: "partidas-20", icon: "espadas" as const, titulo: "Combatiente constante", descripcion: "Completa 20 partidas de Duelos.", actual: yo?.partidas ?? 0, objetivo: 20 },
-    { id: "victorias-10", icon: "trofeo" as const, titulo: "Gloria del guerrero", descripcion: "Alcanza 10 victorias.", actual: yo?.victorias ?? 0, objetivo: 10 },
+    { id: "partidas-5", titulo: "Primeros pasos", descripcion: "Completa 5 partidas en cualquier modalidad.", actual: yo?.partidas ?? 0, objetivo: 5 },
+    { id: "victorias-3", titulo: "Victoria inicial", descripcion: "Consigue 3 victorias en la arena.", actual: yo?.victorias ?? 0, objetivo: 3 },
+    { id: "partidas-20", titulo: "Combatiente constante", descripcion: "Completa 20 partidas de Duelos.", actual: yo?.partidas ?? 0, objetivo: 20 },
+    { id: "victorias-10", titulo: "Gloria del guerrero", descripcion: "Alcanza 10 victorias.", actual: yo?.victorias ?? 0, objetivo: 10 },
     ...(typeof yo?.aciertos === "number" ? [
-      { id: "aciertos-25", icon: "objetivo" as const, titulo: "Buena puntería", descripcion: "Responde correctamente 25 preguntas.", actual: yo.aciertos, objetivo: 25 },
-      { id: "aciertos-100", icon: "objetivo" as const, titulo: "Mente estratégica", descripcion: "Acumula 100 respuestas correctas.", actual: yo.aciertos, objetivo: 100 },
+      { id: "aciertos-25", titulo: "Buena puntería", descripcion: "Responde correctamente 25 preguntas.", actual: yo.aciertos, objetivo: 25 },
+      { id: "aciertos-100", titulo: "Mente estratégica", descripcion: "Acumula 100 respuestas correctas.", actual: yo.aciertos, objetivo: 100 },
     ] : []),
   ];
   const misionesPaseCompletadas = misionesPase.filter((m) => m.actual >= m.objetivo).length;
@@ -1012,7 +1012,6 @@ export default function DuelosApp() {
                         const completada = m.actual >= m.objetivo;
                         return (
                           <article key={m.id} className={styles.paseQuest} data-completa={completada || undefined}>
-                            <span className={styles.paseQuestIcon}><Ico n={m.icon} size={22} /></span>
                             <div className={styles.paseQuestMain}>
                               <div className={styles.paseQuestCopy}>
                                 <b>{m.titulo}</b>

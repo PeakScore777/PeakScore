@@ -106,7 +106,7 @@ export class Vista {
    * que tocan un círculo nuevo o modificado; el resto de la caché sigue valiendo.
    */
   setTerritorios(nuevos: Circulo[]) {
-    const kk = (c: Circulo) => `${c.x}:${c.y}:${c.r}:${c.lote ?? ""}:${c.poly ? c.poly.length : 0}`;
+    const kk = (c: Circulo) => `${c.x}:${c.y}:${c.r}:${c.lote ?? ""}:${c.poly ? c.poly.length : 0}:${c.limpio ? 1 : 0}`;
     const antes = new Set(this.terr.map(kk)), ahora = new Set(nuevos.map(kk));
     const cambiados = [...this.terr.filter((c) => !ahora.has(kk(c))), ...nuevos.filter((c) => !antes.has(kk(c)))];
     this.terr = nuevos;

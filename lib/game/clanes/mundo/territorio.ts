@@ -1,4 +1,5 @@
 import { SEA, campo, muestraNueva } from "./terreno";
+import { fbm, hash2 } from "./ruido";
 import { MUNDO } from "./zonas";
 
 /**
@@ -7,46 +8,187 @@ import { MUNDO } from "./zonas";
  * solo guarda qué lotes compró cada clan), así servidor y cliente ven lo mismo.
  */
 
-export type Circulo = { x: number; y: number; r: number };
+export type Punto = [number, number];
+/** `r` es el radio que contiene todo el polígono (para descartar rápido); `re` es el radio de un círculo de igual superficie (para choques). */
+export type Circulo = { x: number; y: number; r: number; re?: number; poly?: Punto[] };
 export type TerritorioClan = Circulo & { clan: string; color: string; lote?: number };
 
 /** Radio del territorio base en metros: 50 m al fundar, 112 m en el nivel 40 (las plazas están a ≥250 m: nunca chocan). */
 export const radioBase = (nivel: number) => Math.round(48 + Math.max(1, Math.min(40, nivel)) * 1.6);
 
-export const LOTE_R = 55;
-const ANILLOS = [{ dist: 135, mult: 1 }, { dist: 225, mult: 1.5 }];
 /** Precio en PeakCoins por metro cuadrado: despejar un bosque cuesta el doble. */
 export const PRECIO_M2 = { llanura: 0.008, bosque: 0.016 } as const;
-export const NLOTES = ANILLOS.length * 8;
+const MULT = [1, 1.5];
+export const NLOTES = 16;
 
 export type TipoLote = keyof typeof PRECIO_M2;
 export type Bloqueo = "agua" | "ocupado" | "fuera" | "hostil" | "cadena";
-export type Lote = Circulo & { id: number; dir: number; anillo: number; tipo: TipoLote; area: number; precio: number; bloqueo: Bloqueo | null };
+export type Lote = Circulo & { id: number; dir: number; anillo: number; tipo: TipoLote; area: number; precio: number; bloqueo: Bloqueo | null; poly: Punto[] };
 
 const tmp = muestraNueva();
 
-/** Geometría fija del lote `id` (0–7 primer anillo, 8–15 segundo) alrededor de una fortaleza. */
-export function geometriaLote(plaza: { x: number; y: number }, id: number): Circulo & { dir: number; anillo: number } {
-  const anillo = Math.floor(id / 8), dir = id % 8;
-  const a = dir * (Math.PI / 4) + anillo * (Math.PI / 8);
-  const d = ANILLOS[anillo].dist;
-  return { x: Math.round(plaza.x + Math.cos(a) * d), y: Math.round(plaza.y + Math.sin(a) * d), r: LOTE_R, dir, anillo };
+// ───────── Geometría orgánica ─────────
+
+/** Recorta un polígono convexo con el semiplano a·x + b·y ≤ c (Sutherland–Hodgman). */
+function recortar(poly: Punto[], a: number, b: number, c: number): Punto[] {
+  const out: Punto[] = [];
+  for (let i = 0; i < poly.length; i++) {
+    const p = poly[i], q = poly[(i + 1) % poly.length];
+    const dp = a * p[0] + b * p[1] - c, dq = a * q[0] + b * q[1] - c;
+    if (dp <= 0) out.push(p);
+    if ((dp < 0 && dq > 0) || (dp > 0 && dq < 0)) {
+      const t = dp / (dp - dq);
+      out.push([p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t]);
+    }
+  }
+  return out;
 }
 
-/** Tipo de suelo del lote según el terreno real (cinco muestras) y qué tan hostil es. */
-function suelo(c: Circulo) {
-  let bosque = 0, agua = 0, hostil = 0;
-  const pts: [number, number][] = [[0, 0], [0.6, 0], [-0.6, 0], [0, 0.6], [0, -0.6]];
-  for (const [dx, dy] of pts) {
-    const m = campo(c.x + dx * c.r, c.y + dy * c.r, tmp, 0);
+/**
+ * Convierte los lados rectos en bordes naturales. El desplazamiento solo depende de la posición
+ * (y del lado en orden canónico), así que dos parcelas vecinas calculan EXACTAMENTE la misma frontera
+ * y no quedan huecos ni solapes. En los vértices el desplazamiento vale cero.
+ */
+function naturalizar(poly: Punto[], seed: number, amp: number, paso: number): Punto[] {
+  const out: Punto[] = [];
+  const n = poly.length;
+  for (let i = 0; i < n; i++) {
+    let a = poly[i], b = poly[(i + 1) % n];
+    const inv = a[0] > b[0] || (a[0] === b[0] && a[1] > b[1]);
+    if (inv) [a, b] = [b, a];
+    const dx = b[0] - a[0], dy = b[1] - a[1], len = Math.hypot(dx, dy) || 1;
+    const nx = -dy / len, ny = dx / len;
+    const k = Math.max(1, Math.round(len / paso));
+    const seg: Punto[] = [];
+    for (let j = 0; j <= k; j++) {
+      const t = j / k, x = a[0] + dx * t, y = a[1] + dy * t;
+      const d = j === 0 || j === k ? 0 : (fbm(x / 38, y / 38, seed, 3) - 0.5) * 2 * amp * Math.min(1, Math.sin(Math.PI * t) * 2.2);
+      seg.push([Math.round((x + nx * d) * 10) / 10, Math.round((y + ny * d) * 10) / 10]);
+    }
+    if (inv) seg.reverse();
+    seg.pop();
+    out.push(...seg);
+  }
+  return out;
+}
+
+export function areaPoly(p: Punto[]) {
+  let s = 0;
+  for (let i = 0; i < p.length; i++) { const a = p[i], b = p[(i + 1) % p.length]; s += a[0] * b[1] - b[0] * a[1]; }
+  return Math.abs(s) / 2;
+}
+function centroide(p: Punto[]): Punto {
+  let cx = 0, cy = 0, a = 0;
+  for (let i = 0; i < p.length; i++) {
+    const [x0, y0] = p[i], [x1, y1] = p[(i + 1) % p.length], f = x0 * y1 - x1 * y0;
+    a += f; cx += (x0 + x1) * f; cy += (y0 + y1) * f;
+  }
+  return a === 0 ? p[0] : [cx / (3 * a), cy / (3 * a)];
+}
+
+export function dentroPoly(p: Punto[], x: number, y: number) {
+  let d = false;
+  for (let i = 0, j = p.length - 1; i < p.length; j = i++) {
+    if ((p[i][1] > y) !== (p[j][1] > y) && x < ((p[j][0] - p[i][0]) * (y - p[i][1])) / (p[j][1] - p[i][1]) + p[i][0]) d = !d;
+  }
+  return d;
+}
+function distBorde(p: Punto[], x: number, y: number) {
+  let m = Infinity;
+  for (let i = 0; i < p.length; i++) {
+    const [ax, ay] = p[i], [bx, by] = p[(i + 1) % p.length];
+    const dx = bx - ax, dy = by - ay, t = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy || 1)));
+    m = Math.min(m, Math.hypot(x - ax - dx * t, y - ay - dy * t));
+  }
+  return m;
+}
+
+function cerrar(poly: Punto[]): Circulo & { poly: Punto[] } {
+  const [cx, cy] = centroide(poly);
+  let r = 0;
+  for (const [x, y] of poly) r = Math.max(r, Math.hypot(x - cx, y - cy));
+  return { x: Math.round(cx), y: Math.round(cy), r: Math.ceil(r), re: Math.round(Math.sqrt(areaPoly(poly) / Math.PI)), poly };
+}
+
+/** Sitios (centro y "peso" = tamaño) de las 16 parcelas: distancias, ángulos y tamaños distintos para cada una. */
+function sitio(id: number) {
+  const anillo = Math.floor(id / 8), dir = id % 8;
+  const h = (k: number) => hash2(id * 7 + k, 91, 4417);
+  const ang = dir * (Math.PI / 4) + anillo * (Math.PI / 8) + (h(1) - 0.5) * 0.34;
+  const dist = anillo === 0 ? 168 + h(2) * 40 : 262 + h(3) * 58;
+  const rad = anillo === 0 ? 50 + h(4) * 38 : 62 + h(5) * 46;
+  return { anillo, dir, ang, dist, w: rad * rad };
+}
+
+const CACHE = new Map<string, Punto[][]>();
+
+/**
+ * Reparto del suelo alrededor de una fortaleza: diagrama de potencia (celdas convexas de distinto
+ * tamaño) con bordes naturalizados. Es una partición: las parcelas comparten fronteras y no se solapan.
+ */
+export function poligonosDe(plaza: { x: number; y: number }): Punto[][] {
+  const key = `${plaza.x}:${plaza.y}`;
+  const hit = CACHE.get(key);
+  if (hit) return hit;
+  const S = Array.from({ length: NLOTES }, (_, i) => { const s = sitio(i); return { ...s, x: plaza.x + Math.cos(s.ang) * s.dist, y: plaza.y + Math.sin(s.ang) * s.dist }; });
+  const semilla = hash2(Math.round(plaza.x), Math.round(plaza.y), 55);
+  // Frontera exterior irregular de la zona de lotes.
+  const marco: Punto[] = Array.from({ length: 28 }, (_, i) => {
+    const a = (i / 28) * Math.PI * 2, rr = 345 + (hash2(i, Math.round(plaza.x + plaza.y), 3) - 0.5) * 60;
+    return [plaza.x + Math.cos(a) * rr, plaza.y + Math.sin(a) * rr];
+  });
+  const out = S.map((s, i) => {
+    let p = marco;
+    // Cerca del castillo: un margen que respeta el territorio base.
+    p = recortar(p, -Math.cos(s.ang), -Math.sin(s.ang), -(plaza.x * Math.cos(s.ang) + plaza.y * Math.sin(s.ang) + 132));
+    for (let j = 0; j < S.length; j++) {
+      if (j === i || p.length < 3) continue;
+      const o = S[j];
+      // Semiplano de potencia: |p-s|² - ws ≤ |p-o|² - wo
+      const a = 2 * (o.x - s.x), b = 2 * (o.y - s.y), c = o.x * o.x + o.y * o.y - s.x * s.x - s.y * s.y + s.w - o.w;
+      p = recortar(p, a, b, c);
+    }
+    if (p.length >= 3) p = p.map(([x, y]) => [Math.round(x * 20) / 20, Math.round(y * 20) / 20] as Punto);
+    return p.length < 3 ? p : naturalizar(p, 7 + (semilla * 1000) | 0, 9, 17);
+  });
+  CACHE.set(key, out);
+  if (CACHE.size > 64) CACHE.delete(CACHE.keys().next().value as string);
+  return out;
+}
+
+/** Territorio base: una mancha orgánica de radio `radioBase(nivel)` alrededor de la fortaleza. */
+export function manchaBase(x: number, y: number, nivel: number): Punto[] {
+  const R = radioBase(nivel), sd = hash2(Math.round(x), Math.round(y), 21) * 1000 | 0;
+  return Array.from({ length: 44 }, (_, i) => {
+    const a = (i / 44) * Math.PI * 2, rr = R * (0.9 + 0.2 * fbm(Math.cos(a) * 1.6 + 5, Math.sin(a) * 1.6 + 5, sd, 3));
+    return [Math.round((x + Math.cos(a) * rr) * 10) / 10, Math.round((y + Math.sin(a) * rr) * 10) / 10] as Punto;
+  });
+}
+
+/** Geometría fija del lote `id` (0–7 primer anillo, 8–15 segundo) alrededor de una fortaleza. */
+export function geometriaLote(plaza: { x: number; y: number }, id: number): Circulo & { poly: Punto[]; dir: number; anillo: number } {
+  const poly = poligonosDe(plaza)[id];
+  return { ...cerrar(poly), dir: id % 8, anillo: Math.floor(id / 8) };
+}
+
+/** Tipo de suelo del lote según el terreno real (muestras dentro del polígono) y qué tan hostil es. */
+function suelo(c: Circulo & { poly: Punto[] }) {
+  let bosque = 0, agua = 0, hostil = 0, n = 0;
+  const q = c.re ?? c.r;
+  for (const [dx, dy] of [[0, 0], [0.55, 0], [-0.55, 0], [0, 0.55], [0, -0.55], [0.4, 0.4], [-0.4, -0.4], [0.4, -0.4], [-0.4, 0.4]]) {
+    const x = c.x + dx * q, y = c.y + dy * q;
+    if (!dentroPoly(c.poly, x, y)) continue;
+    const m = campo(x, y, tmp, 0);
+    n++;
     bosque += m.bosque;
     if (m.E < SEA + 0.012) agua++;
     if (m.lava > 0.02 || m.nieve > 0.85) hostil++;
   }
-  return { bosque: bosque / pts.length, agua: agua / pts.length, hostil: hostil / pts.length };
+  if (!n) return { bosque: 0, agua: 0, hostil: 0 };
+  return { bosque: bosque / n, agua: agua / n, hostil: hostil / n };
 }
 
-const choca = (a: Circulo, b: Circulo, hueco = 0) => Math.hypot(a.x - b.x, a.y - b.y) < a.r + b.r + hueco;
+const choca = (a: Circulo, b: Circulo, hueco = 0) => Math.hypot(a.x - b.x, a.y - b.y) < (a.re ?? a.r) + (b.re ?? b.r) + hueco;
 
 /**
  * Lotes comprables de una fortaleza.
@@ -60,8 +202,8 @@ export function lotesDe(plaza: { x: number; y: number }, propios: Iterable<numbe
     const g = geometriaLote(plaza, id);
     const s = suelo(g);
     const tipo: TipoLote = s.bosque > 0.4 ? "bosque" : "llanura";
-    const area = Math.round(Math.PI * g.r * g.r);
-    const base = Math.round((area * PRECIO_M2[tipo] * ANILLOS[g.anillo].mult) / 10) * 10;
+    const area = Math.round(areaPoly(g.poly));
+    const base = Math.round((area * PRECIO_M2[tipo] * MULT[g.anillo]) / 10) * 10;
     let bloqueo: Bloqueo | null = null;
     if (g.x < 200 || g.y < 200 || g.x > MUNDO - 200 || g.y > MUNDO - 200) bloqueo = "fuera";
     else if (s.agua > 0.4) bloqueo = "agua";
@@ -74,7 +216,7 @@ export function lotesDe(plaza: { x: number; y: number }, propios: Iterable<numbe
   return out;
 }
 
-/** Territorios de todos los clanes conocidos: círculo base + lotes comprados. */
+/** Territorios de todos los clanes conocidos: mancha base + lotes comprados. */
 export function territoriosDe(
   clanes: { id: string; color: string; px: number; py: number; nivel: number }[],
   lotes: Map<string, number[]> | Record<string, number[]>,
@@ -82,14 +224,19 @@ export function territoriosDe(
   const get = (id: string) => (lotes instanceof Map ? lotes.get(id) : lotes[id]) ?? [];
   const out: TerritorioClan[] = [];
   for (const c of clanes) {
-    out.push({ clan: c.id, color: c.color, x: c.px, y: c.py, r: radioBase(c.nivel) });
+    out.push({ clan: c.id, color: c.color, x: c.px, y: c.py, r: Math.ceil(radioBase(c.nivel) * 1.12), re: radioBase(c.nivel), poly: manchaBase(c.px, c.py, c.nivel) });
     for (const id of get(c.id)) {
       if (id < 0 || id >= NLOTES) continue;
       const g = geometriaLote({ x: c.px, y: c.py }, id);
-      out.push({ clan: c.id, color: c.color, x: g.x, y: g.y, r: g.r, lote: id });
+      out.push({ clan: c.id, color: c.color, x: g.x, y: g.y, r: g.r, re: g.re, poly: g.poly, lote: id });
     }
   }
   return out;
 }
 
-export const dentroDe = (t: Circulo[], x: number, y: number, margen = 0) => t.some((c) => (x - c.x) ** 2 + (y - c.y) ** 2 < (c.r + margen) ** 2);
+/** ¿El punto cae dentro de algún territorio (con un margen en metros)? */
+export const dentroDe = (t: Circulo[], x: number, y: number, margen = 0) => t.some((c) => {
+  if ((x - c.x) ** 2 + (y - c.y) ** 2 >= (c.r + margen) ** 2) return false;
+  if (!c.poly) return true;
+  return dentroPoly(c.poly, x, y) || (margen > 0 && distBorde(c.poly, x, y) < margen);
+});

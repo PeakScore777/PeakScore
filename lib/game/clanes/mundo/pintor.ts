@@ -219,12 +219,6 @@ export function pintarChunk(lod: number, cx: number, cy: number, sp: Sprites): C
     trazo(c.pts, c.ancho, () => 1, "#8e7248", 2.6);
     trazo(c.pts, c.ancho, () => 1, c.principal ? "#d2b583" : "#c8a874");
   }
-  for (const c of TC) {
-    // Claro del territorio: tierra pisada con un borde de pasto, para que se note dónde se taló.
-    const gr = g.createRadialGradient(c.x, c.y, c.r * 0.55, c.x, c.y, c.r);
-    gr.addColorStop(0, "rgba(138,170,86,0.55)"); gr.addColorStop(1, "rgba(138,170,86,0)");
-    g.fillStyle = gr; g.beginPath(); g.arc(c.x, c.y, c.r, 0, Math.PI * 2); g.fill();
-  }
   const dec = lod <= 3 ? decalesEn(x0, y0, x0 + S, y0 + S, lod <= 2) : [];
   for (const dd of dec) {
     if (!dentro(dd.x, dd.y, 110)) continue;

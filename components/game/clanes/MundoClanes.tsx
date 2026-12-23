@@ -8,7 +8,7 @@ import { MUNDO, ZONAS, ZONA_POR_ID, type Zona } from "@/lib/game/clanes/mundo/zo
 import { Vista, type Cam } from "@/lib/game/clanes/mundo/vista";
 import { FaunaMapa } from "@/lib/game/clanes/mundo/fauna-mapa";
 import { plazaDeClan } from "@/lib/game/clanes/mundo/plazas";
-import { lotesDe, territoriosDe, type Lote } from "@/lib/game/clanes/mundo/territorio";
+import { dentroPoly, lotesDe, territoriosDe, type Lote, type Punto } from "@/lib/game/clanes/mundo/territorio";
 
 /**
  * Mapa del mundo de los clanes: un mundo de 10 km x 10 km con 24 regiones (nevado,
@@ -117,6 +117,9 @@ export default function MundoClanes({ fortalezas, propio, regiones, exploradas, 
   const [busy, setBusy] = useState(false);
   const [lista, setLista] = useState(false);
   const cam = useRef({ x: MUNDO / 2, y: MUNDO / 2, z: 0.04, fitted: false });
+  const lotAnim = useRef(new Map<number, number>());
+  const hoverLote = useRef<number | null>(null);
+  const reanimar = useRef(false);
   const vuelo = useRef<{ from: Cam; to: Cam; t0: number; dur: number } | null>(null);
   const [, force] = useState(0);
   const explored = useMemo(() => new Set(exploradas), [exploradas]);
@@ -250,7 +253,8 @@ export default function MundoClanes({ fortalezas, propio, regiones, exploradas, 
       if (seMovio) { if (camAnt) ultimoMov = t; camAnt = camKey; }
       const moviendo = t - ultimoMov < 160;
       const dpr = lento && moviendo ? 1 : dprMax;
-      const cambio = seMovio || v.version !== verAnt || dpr !== dprAnt;
+      const cambio = seMovio || v.version !== verAnt || dpr !== dprAnt || reanimar.current;
+      reanimar.current = false;
       const animaFauna = z > 0.3;
       const animaAgua = !cambio && v.hayBrillo(cam.current, W, H);
       // En reposo no se redibuja nada salvo animaciones suaves (agua, animales): ahorra batería y evita calentar el móvil.
@@ -319,48 +323,62 @@ export default function MundoClanes({ fortalezas, propio, regiones, exploradas, 
         }
       }
 
-      // Territorios: el contorno de cada clan y los lotes que mi clan puede comprar (solo de cerca).
+      // Territorios: fronteras finas de cada clan; las parcelas libres solo se revelan al pasar el cursor o seleccionarlas.
       if (z >= 0.1) {
+        const trazar = (poly: Punto[]) => {
+          g.beginPath();
+          for (let i = 0; i < poly.length; i++) { const px = sx(poly[i][0]), py = sy(poly[i][1]); if (i) g.lineTo(px, py); else g.moveTo(px, py); }
+          g.closePath();
+        };
+        g.lineJoin = "round";
         for (const c of terr) {
+          if (!c.poly) continue;
           const cx = sx(c.x), cy = sy(c.y), r = c.r * z;
           if (cx < -r || cy < -r || cx > W + r || cy > H + r) continue;
           const mi = c.clan === propio;
-          g.globalAlpha = mi ? 0.12 : 0.07;
-          g.fillStyle = mi ? "#ffd54a" : c.color;
-          g.beginPath(); g.arc(cx, cy, r, 0, Math.PI * 2); g.fill();
-          g.globalAlpha = mi ? 0.95 : 0.55;
-          g.lineWidth = mi ? 2.5 : 1.5;
-          g.strokeStyle = mi ? "#ffd54a" : c.color;
-          g.setLineDash(c.lote === undefined ? [] : [7, 5]);
+          const base = c.lote === undefined;
+          trazar(c.poly);
+          if (!base) { g.globalAlpha = mi ? 0.07 : 0.03; g.fillStyle = mi ? "#ffd54a" : c.color; g.fill(); }
+          g.globalAlpha = base ? (mi ? 0.4 : 0.28) : mi ? 0.95 : 0.5;
+          g.lineWidth = base ? 1.1 : mi ? 1.6 : 1.1;
+          g.strokeStyle = mi ? "#f2c14e" : c.color;
+          g.setLineDash(base ? [3, 5] : mi ? [] : [5, 4]);
           g.stroke();
         }
         g.setLineDash([]);
         g.globalAlpha = 1;
         if (propio) {
+          const anim = lotAnim.current;
+          const puestos: number[][] = [];
           for (const l of lotes) {
             if (comprados.has(l.id) || l.bloqueo) continue;
             const cx = sx(l.x), cy = sy(l.y), r = l.r * z;
             if (cx < -r || cy < -r || cx > W + r || cy > H + r) continue;
             const elegido = sel?.kind === "lote" && sel.l.id === l.id;
-            g.globalAlpha = elegido ? 0.34 : 0.16;
-            g.fillStyle = l.tipo === "bosque" ? "#3fd07a" : "#ffd54a";
-            g.beginPath(); g.arc(cx, cy, r, 0, Math.PI * 2); g.fill();
-            g.globalAlpha = 0.95;
-            g.lineWidth = elegido ? 4 : 2;
-            g.setLineDash(elegido ? [] : [8, 6]);
-            g.strokeStyle = l.tipo === "bosque" ? "#7dffb0" : "#ffe08a";
+            const meta = elegido ? 1 : hoverLote.current === l.id ? 0.62 : 0;
+            const v0 = anim.get(l.id) ?? 0;
+            const v1 = Math.abs(meta - v0) < 0.01 ? meta : v0 + (meta - v0) * 0.22;
+            if (v1 !== v0) { anim.set(l.id, v1); reanimar.current = true; }
+            // En reposo solo se insinúa el límite (muy tenue); al interactuar aparece el contorno dorado.
+            trazar(l.poly);
+            g.globalAlpha = 0.18 + v1 * 0.82;
+            g.lineWidth = 1 + v1 * 2.6;
+            g.strokeStyle = v1 > 0.05 ? "#f6cd5b" : "#e9e2c4";
+            g.setLineDash(v1 > 0.05 ? [] : [2, 6]);
             g.stroke();
+            if (v1 > 0.02) { g.globalAlpha = v1 * 0.2; g.fillStyle = "#ffd54a"; g.fill(); }
             g.setLineDash([]);
             g.globalAlpha = 1;
-            if (r >= 30) {
-              const a = etiqueta("COMPRAR", 13, "#ffe08a", dpr), b = etiqueta(`${l.area.toLocaleString("es-CO")} m² · ${l.precio} PC`, 11, "#fff6d8", dpr);
-              g.drawImage(a.c, cx - a.w / 2, cy - a.h - 1, a.w, a.h);
-              g.drawImage(b.c, cx - b.w / 2, cy + 1, b.w, b.h);
-              if (l.tipo === "bosque") { const t2 = etiqueta("BOSQUE", 10, "#8dffb4", dpr); g.drawImage(t2.c, cx - t2.w / 2, cy + b.h + 1, t2.w, t2.h); }
-            } else {
-              const t2 = etiqueta("$", 14, "#ffe08a", dpr);
-              g.drawImage(t2.c, cx - t2.w / 2, cy - t2.h / 2, t2.w, t2.h);
-            }
+            // Una sola etiqueta a la vez (la de la parcela activa): así nunca se pisan entre sí.
+            if (v1 > 0.3 && r >= 26) puestos.push([cx, cy, v1, l.area, l.precio, l.tipo === "bosque" ? 1 : 0]);
+          }
+          for (const [cx, cy, v1, area, precio, bosque] of puestos) {
+            g.globalAlpha = Math.min(1, v1 * 1.4);
+            const a = etiqueta("COMPRAR", 13, "#ffe08a", dpr), b = etiqueta(`${area.toLocaleString("es-CO")} m² · ${precio} PC`, 11, "#fff6d8", dpr);
+            g.drawImage(a.c, cx - a.w / 2, cy - a.h - 1, a.w, a.h);
+            g.drawImage(b.c, cx - b.w / 2, cy + 1, b.w, b.h);
+            if (bosque) { const t2 = etiqueta("BOSQUE", 10, "#8dffb4", dpr); g.drawImage(t2.c, cx - t2.w / 2, cy + b.h + 1, t2.w, t2.h); }
+            g.globalAlpha = 1;
           }
         }
       }
@@ -448,7 +466,14 @@ export default function MundoClanes({ fortalezas, propio, regiones, exploradas, 
     const down = (e: PointerEvent) => { if (isUi(e)) return; vuelo.current = null; el.setPointerCapture(e.pointerId); pts.set(e.pointerId, { x: e.clientX, y: e.clientY }); moved = 0; };
     const move = (e: PointerEvent) => {
       const p = pts.get(e.pointerId);
-      if (!p) return;
+      if (!p) {
+        // Sin arrastrar: ilumina la parcela libre bajo el cursor.
+        const w = toWorld(e.clientX, e.clientY);
+        const h = cam.current.z >= 0.1 ? lotesRef.current.find((l) => !compradosRef.current.has(l.id) && !l.bloqueo && Math.hypot(w.x - l.x, w.y - l.y) < l.r && dentroPoly(l.poly, w.x, w.y)) : undefined;
+        const id = h ? h.id : null;
+        if (id !== hoverLote.current) { hoverLote.current = id; el.style.cursor = id === null ? "" : "pointer"; reanimar.current = true; }
+        return;
+      }
       if (pts.size === 2) {
         const [a, b] = [...pts.values()];
         const d0 = Math.hypot(a.x - b.x, a.y - b.y);
@@ -483,12 +508,13 @@ export default function MundoClanes({ fortalezas, propio, regiones, exploradas, 
       });
       if (hit && !(cerca.length > 1 && z * ANCHO[0] < 70)) return setSel({ kind: "clan", f: hit });
       // Un lote libre de mi clan: se abre la ficha de compra con el tamaño y el precio.
-      const lot = z >= 0.1 ? lotesRef.current.find((l) => !compradosRef.current.has(l.id) && !l.bloqueo && Math.hypot(w.x - l.x, w.y - l.y) < l.r) : undefined;
+      const lot = z >= 0.1 ? lotesRef.current.find((l) => !compradosRef.current.has(l.id) && !l.bloqueo && Math.hypot(w.x - l.x, w.y - l.y) < l.r && dentroPoly(l.poly, w.x, w.y)) : undefined;
       if (lot) {
+        reanimar.current = true;
         setSel({ kind: "lote", l: lot, arboles: null });
         void import("@/lib/game/clanes/mundo/objetos").then(({ objetosEn }) => {
           const n = objetosEn(lot.x - lot.r, lot.y - lot.r, lot.x + lot.r, lot.y + lot.r, 0, true)
-            .filter((o) => /^(sr:arbol|sv:tree|p:palma|p:acacia)/.test(o.k) && Math.hypot(o.x - lot.x, o.y - lot.y) < lot.r).length;
+            .filter((o) => /^(sr:arbol|sv:tree|p:palma|p:acacia)/.test(o.k) && dentroPoly(lot.poly, o.x, o.y)).length;
           setSel((cur) => (cur?.kind === "lote" && cur.l.id === lot.id ? { kind: "lote", l: lot, arboles: n } : cur));
         });
         return;

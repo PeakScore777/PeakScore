@@ -95,7 +95,7 @@ test("territorio: crece con el nivel, los lotes tienen precio por m² y el segun
   const lotes = T.lotesDe(plaza, [], []);
   assert.equal(lotes.length, T.NLOTES);
   for (const l of lotes) {
-    assert.ok(l.area > 9000 && l.precio > 0);
+    assert.ok(l.area > 6000 && l.precio > 0 && l.poly.length >= 12);
     if (l.anillo === 1) assert.equal(l.bloqueo === null || l.bloqueo === "agua" || l.bloqueo === "hostil" || l.bloqueo === "fuera" || l.bloqueo === "ocupado", l.bloqueo !== "cadena" ? true : false);
   }
   assert.ok(lotes.filter((l) => l.anillo === 1).some((l) => l.bloqueo === "cadena" || l.bloqueo === "agua" || l.bloqueo === "fuera" || l.bloqueo === "hostil"));
@@ -112,4 +112,26 @@ test("la migración de terrenos cobra y registra en una sola transacción y no a
   assert.match(sql, /update public\.profiles set coins = coins - p_precio/);
   assert.match(sql, /revoke all on table public\.el_clan_terrenos from public, anon, authenticated/);
   assert.match(sql, /grant execute on function public\.el_clan_comprar_terreno.*to service_role/);
+});
+
+test("territorio: las parcelas son polígonos irregulares que no se solapan y no forman círculos", async () => {
+  const T = await jiti.import("../lib/game/clanes/mundo/territorio.ts");
+  const plaza = plazasDe("pradera")[0];
+  const lotes = T.lotesDe(plaza, [], []);
+  const areas = new Set(lotes.map((l) => Math.round(l.area / 500)));
+  assert.ok(areas.size >= 6, "las parcelas tienen tamaños distintos");
+  for (const l of lotes) {
+    // Un círculo perfecto tendría radio máximo ≈ radio equivalente: aquí el contorno es claramente irregular.
+    const rs = l.poly.map(([x, y]) => Math.hypot(x - l.x, y - l.y));
+    assert.ok(Math.max(...rs) / Math.min(...rs) > 1.25);
+  }
+  let solapes = 0, n = 0;
+  for (let i = 0; i < 6000; i++) {
+    const x = plaza.x + ((i * 7919) % 700) - 350, y = plaza.y + ((i * 104729) % 700) - 350;
+    n++;
+    if (lotes.filter((l) => T.dentroPoly(l.poly, x, y)).length > 1) solapes++;
+  }
+  assert.ok(solapes / n < 0.003, `solapes ${solapes}/${n}`);
+  const base = T.manchaBase(plaza.x, plaza.y, 40);
+  for (const l of lotes) for (const [x, y] of l.poly) assert.equal(T.dentroPoly(base, x, y), false);
 });

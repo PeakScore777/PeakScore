@@ -11,7 +11,7 @@ import { CHAT_MAX, crearLimitador, moderar, esOfensivo, limpiarMensaje } from "@
 import { conectarLobby, type EstadoRed, type JugadorLobby } from "@/lib/game/online/lobby-red";
 import type { EstadoPortal } from "@/lib/game/duelos/lobby-arte";
 import { cabezaDe } from "@/lib/game/duelos/cabeza";
-import { NIVELES, NIVELES_PVP, nivelPvp, puntosPvp, type NivelPvp } from "@/lib/game/duelos/pase-pvp";
+import { NIVELES, NIVELES_PVP, nivelPvp, puntosPvp, estadoPremioPvp, type NivelPvp } from "@/lib/game/duelos/pase-pvp";
 import { Ico, EscudoRango } from "./iconos";
 import Partida, { type PvpEstado } from "./Partida";
 import Cabeza from "./Cabeza";
@@ -181,9 +181,9 @@ export default function DuelosApp() {
     } else {
       setPaseReclamados((actuales) => actuales.includes(nivel) ? actuales : [...actuales, nivel]);
       setSaldo(Number(r.data.saldo ?? 0));
-      avisar("ok", r.data.estado === "ya_tenia"
-        ? `Ya tenías ${r.data.nombre}; el nivel quedó reclamado.`
-        : `Recompensa obtenida: ${r.data.nombre}.`);
+      if (r.data.estado === "ya_reclamado") avisar("info", "Esta recompensa ya estaba reclamada.");
+      else if (r.data.estado === "ya_tenia") avisar("ok", `Ya tenías ${r.data.nombre}; el nivel quedó reclamado.`);
+      else avisar("ok", `Recompensa obtenida: ${r.data.nombre}.`);
     }
     setReclamandoPase(null);
   }, [avisar, reclamandoPase]);
@@ -797,15 +797,16 @@ export default function DuelosApp() {
                 <div className={styles.paseCarril}>
                   <ol className={styles.paseFila} ref={filaPase}>
                     {NIVELES.map((n) => {
-                      const listo = n.puntos <= puntos;
                       const reclamada = paseReclamados.includes(n.nivel);
+                      const estadoPremio = estadoPremioPvp(n, puntos, reclamada);
+                      const listo = estadoPremio !== "bloqueada";
                       return (
                         <li key={n.nivel} data-listo={listo || undefined} data-reclamada={reclamada || undefined} data-actual={n.nivel === nivelPase + 1 || undefined} data-rareza={n.pieza?.rarity}>
                           <span className={styles.paseN}>{n.nivel}</span>
                           <PremioArte nivel={n} catalogo={catUi} base={miAvatar} />
                           <b>{n.kind === "coins" ? <>{n.monedas} <MonedaImg size={16} /></> : n.pieza?.name}</b>
                           <small>
-                            {!listo ? `${n.puntos} pts` : reclamada ? "OBTENIDA" : (
+                            {estadoPremio === "bloqueada" ? `${n.puntos} pts` : estadoPremio === "obtenida" ? "OBTENIDA" : (
                               <button
                                 type="button"
                                 className={styles.obtenerPremio}

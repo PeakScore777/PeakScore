@@ -358,40 +358,33 @@ export function rotulosPortal(g: CanvasRenderingContext2D, p: Portal, e: EstadoP
   // Placa con el nombre de la modalidad sobre el arco
   placa(g, bx, by - 138, 50, 20, p.color, "#1b1410");
   textoContorno(g, p.nombre, bx, by - 122, 15, "#fff7dc", "#1b1410");
-  // Placa azul translúcida debajo: nombre del modo y una cabeza por cada jugador que entró a la sala.
+  // Placa azul translúcida debajo, como el tablero de Roblox: marcador n/total y la cabeza de cada jugador que ya entró.
   const cupos = p.jugadores;
-  const porFila = 5;
-  const filas = Math.ceil(cupos / porFila);
+  const n = e.dentro.length;
+  const caben = Math.max(1, Math.min(cupos, 5));
+  const filas = Math.max(1, Math.ceil(n / caben));
   const ancho = 92;
-  const alto = 24 + filas * 15;
+  const alto = 32 + (n > 0 ? filas * 17 : 0);
   const y0 = by + 6;
   g.fillStyle = e.cerca ? "rgba(120,190,255,0.62)" : "rgba(50,120,230,0.5)";
   g.fillRect(bx - ancho / 2, y0, ancho, alto);
   g.strokeStyle = e.buscando ? `rgba(255,255,255,${(0.65 + 0.35 * Math.sin(t * 6)).toFixed(2)})` : "rgba(190,225,255,0.85)";
   g.lineWidth = 1.5;
   g.strokeRect(bx - ancho / 2 + 0.5, y0 + 0.5, ancho - 1, alto - 1);
-  textoContorno(g, p.titulo, bx, y0 + 12, 9, "#ffffff", "rgba(10,40,100,0.9)", 800);
-  for (let i = 0; i < cupos; i++) {
-    const fila = Math.floor(i / porFila);
-    const enFila = Math.min(porFila, cupos - fila * porFila);
-    const col = i % porFila;
-    const cx = bx - ((enFila - 1) * 16) / 2 + col * 16;
-    const cy = y0 + 22 + fila * 15;
-    g.fillStyle = "rgba(10,40,110,0.45)";
-    g.beginPath(); g.arc(cx, cy, 7, 0, Math.PI * 2); g.fill();
+  textoContorno(g, p.titulo, bx, y0 + 11, 9, "#ffffff", "rgba(10,40,100,0.9)", 800);
+  textoContorno(g, `${n}/${cupos}`, bx, y0 + 26, 13, n > 0 ? "#ff5a5a" : "#ffffff", "rgba(10,40,100,0.9)", 900);
+  for (let i = 0; i < n; i++) {
+    const fila = Math.floor(i / caben);
+    const enFila = Math.min(caben, n - fila * caben);
+    const cx = bx - ((enFila - 1) * 17) / 2 + (i % caben) * 17;
+    const cy = y0 + 41 + fila * 17;
+    g.fillStyle = "rgba(10,40,110,0.55)";
+    g.fillRect(cx - 8, cy - 8, 16, 16);
     const cab = e.dentro[i];
-    if (cab) {
-      g.save();
-      g.beginPath(); g.arc(cx, cy, 7, 0, Math.PI * 2); g.clip();
-      g.imageSmoothingEnabled = false;
-      g.drawImage(cab, cx - 8, cy - 8.5, 16, 16);
-      g.restore();
-    } else if (i < e.dentro.length) {
-      g.fillStyle = "rgba(255,255,255,0.8)"; g.fillRect(cx - 1, cy - 1, 2, 2);
-    }
-    g.strokeStyle = i < e.dentro.length ? "rgba(255,255,255,0.95)" : "rgba(190,225,255,0.45)";
+    if (cab) { g.imageSmoothingEnabled = false; g.drawImage(cab, cx - 8, cy - 8, 16, 16); }
+    g.strokeStyle = "rgba(255,255,255,0.95)";
     g.lineWidth = 1;
-    g.beginPath(); g.arc(cx, cy, 7, 0, Math.PI * 2); g.stroke();
+    g.strokeRect(cx - 7.5, cy - 7.5, 15, 15);
   }
 }
 

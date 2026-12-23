@@ -107,7 +107,7 @@ test("territorio: crece con el nivel, los lotes tienen precio por m² y el segun
 
 test("la migración de terrenos cobra y registra en una sola transacción y no abre la tabla al público", async () => {
   const { readFileSync } = await import("node:fs");
-  const sql = readFileSync(new URL("../supabase/migrations/20261222190000_el_clan_terrenos.sql", import.meta.url), "utf8");
+  const sql = readFileSync(new URL("../supabase/migrations/20261223000345_el_clan_terrenos.sql", import.meta.url), "utf8");
   assert.match(sql, /for update/);
   assert.match(sql, /update public\.profiles set coins = coins - p_precio/);
   assert.match(sql, /revoke all on table public\.el_clan_terrenos from public, anon, authenticated/);

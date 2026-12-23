@@ -1,9 +1,9 @@
 import { ANIM, drawActor, type ActorSprites, type GameAnim } from "@/lib/game/sprites";
 import {
-  antorcha, cargarArteLobby, dibujarDeco, dibujarEdificio, emblemaPvp, espadasCruzadas, estatua, hornearMarco, hornearPuertaGrande, hornearSuelo,
+  antorcha, cargarArteLobby, dibujarDeco, dibujarPad, dibujarEdificio, emblemaPvp, espadasCruzadas, estatua, hornearMarco, hornearPuertaGrande, hornearSuelo,
   interiorPortal, interiorPuertaGrande, llama, rotulosPortal, textoContorno, type ArteLobby, type EstadoPortal,
 } from "./lobby-arte";
-import { APARICIONES, CAMINABLE, EMOTES, FUENTE, LH, LW, PORTALES, direccionDe, mover, portalCercano, portalEnPunto, type Portal } from "./lobby-mapa";
+import { APARICIONES, CAMINABLE, EMOTES, FUENTE, LH, LW, PORTALES, direccionDe, mover, padEn, padXY, portalCercano, portalEnPunto, type Portal } from "./lobby-mapa";
 
 export type MetaJugador = { nombre: string; rango?: string; rangoColor?: string; lider?: boolean; grupo?: string | null };
 type Remoto = MetaJugador & {
@@ -16,6 +16,7 @@ export type OpcionesLobby = {
   reducido: boolean;
   onCerca: (p: Portal | null) => void;
   onPortal: (p: Portal) => void;
+  onPad: (pad: { modo: number; lado: 0 | 1 } | null) => void;
   onJugador: (id: string) => void;
 };
 
@@ -50,6 +51,7 @@ export class LobbyMotor {
   private destino: { x: number; y: number } | null = null;
   private pulso = 0;
   private cercaId = 0;
+  private padId = "";
   private observador: ResizeObserver | null = null;
   private remotes = new Map<string, Remoto>();
   private burbujas = new Map<string, Burbuja>();
@@ -157,7 +159,7 @@ export class LobbyMotor {
     const y = this.cam.y + ((e.clientY - r.top) / r.height) * this.vh;
     for (const [id, p] of this.remotes) if (Math.abs(x - p.x) < 18 && y > p.y - 62 && y < p.y + 6) { this.op.onJugador(id); return; }
     const portal = portalEnPunto(x, y);
-    if (portal) { this.irA(portal.x, portal.y + 16); this.op.onPortal(portal); return; }
+    if (portal) { this.op.onPortal(portal); return; }
     this.irA(x, y);
   };
 
@@ -217,6 +219,10 @@ export class LobbyMotor {
     const id = cerca?.modo ?? 0;
     if (id !== this.cercaId) { this.cercaId = id; this.op.onCerca(cerca); }
 
+    const pad = this.bloqueado ? null : padEn(y.x, y.y);
+    const pid = pad ? `${pad.modo}:${pad.lado}` : "";
+    if (pid !== this.padId) { this.padId = pid; this.op.onPad(pad); }
+
     const corte = ahora - 120;
     for (const r of this.remotes.values()) {
       const b = r.buf;
@@ -254,8 +260,15 @@ export class LobbyMotor {
     const add = (x: number, y: number, ancho: number, draw: () => void) => P.push({ x, y, ancho, draw });
     const marco = this.marco!;
     for (const p of PORTALES) {
+      for (const lado of [0, 1] as const) {
+        const c = padXY(p, lado);
+        add(c.x, c.y - 26, 8, () => {
+          const e = this.estadoPortales.get(p.modo);
+          dibujarPad(g, c.x, c.y, lado, Boolean((lado === 0 ? e?.izq : e?.der)?.length), this.padId === `${p.modo}:${lado}`, this.t);
+        });
+      }
       add(p.x, p.y, 110, () => {
-        const e = this.estadoPortales.get(p.modo) ?? { dentro: [], buscando: false, cerca: false };
+        const e = this.estadoPortales.get(p.modo) ?? { izq: [], der: [], buscando: false, cerca: false };
         interiorPortal(g, p, this.t, e.buscando || e.cerca ? 1 : 0);
         g.drawImage(marco, p.x - 50, p.y - 142);
         rotulosPortal(g, p, { ...e, cerca: this.cercaId === p.modo }, this.t);

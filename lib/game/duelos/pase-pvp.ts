@@ -1,0 +1,21 @@
+/**
+ * Pase PvP: el mini pase de Duelos. Es distinto del Pase Estelar (otras recompensas, otro progreso).
+ * El progreso sale solo de tus partidas de Duelos (victoria 3, empate 2, derrota 1).
+ * Las recompensas se muestran y se desbloquean; la entrega al inventario necesita un endpoint del servidor que aún no existe.
+ */
+export type PiezaPase = { offerId: string; name: string; rarity: string; piece: { id: string; variant?: string; colors?: Record<string, string> } };
+export type NivelPvp = { nivel: number; puntos: number; kind: "coins" | "pieza"; monedas?: number; pieza?: PiezaPase };
+
+const PIEZAS: PiezaPase[] = [{"offerId": "piece:facial_glasses_shades~gold", "name": "Gafas oscuras dorado", "rarity": "rare", "piece": {"id": "facial_glasses_shades", "variant": "gold"}}, {"offerId": "piece:head_ears_zabos~all_lpcr_bronze", "name": "Orejas laterales de gato bronce", "rarity": "rare", "piece": {"id": "head_ears_zabos", "colors": {"color_1": "all.lpcr.bronze"}}}, {"offerId": "piece:head_ears_zabos~hair_ulpc_purple", "name": "Orejas laterales de gato morado", "rarity": "rare", "piece": {"id": "head_ears_zabos", "colors": {"color_1": "hair.ulpc.purple"}}}, {"offerId": "piece:neck_capetie~cloth_ulpc_bluegray", "name": "Lazo capa gris azulado", "rarity": "rare", "piece": {"id": "neck_capetie", "colors": {"color_1": "cloth.ulpc.bluegray"}}}, {"offerId": "piece:neck_capeclip~all_lpcr_lemon", "name": "Capa Clip limón", "rarity": "rare", "piece": {"id": "neck_capeclip", "colors": {"color_1": "all.lpcr.lemon"}}}, {"offerId": "piece:hat_tricorne_lieutenant~red", "name": "Tricornio de teniente rojo", "rarity": "rare", "piece": {"id": "hat_tricorne_lieutenant", "variant": "red"}}, {"offerId": "piece:hat_hood_sack_cloth~cloth_ulpc_white", "name": "Capucha de saco blanco", "rarity": "rare", "piece": {"id": "hat_hood_sack_cloth", "colors": {"color_1": "cloth.ulpc.white"}}}, {"offerId": "piece:hat_bicorne_athwart_commodore~green", "name": "Bicornio transversal de comodoro verde", "rarity": "rare", "piece": {"id": "hat_bicorne_athwart_commodore", "variant": "green"}}, {"offerId": "piece:hat_helmet_armet_simple~all_lpcr_oak", "name": "Sencillo Armet roble", "rarity": "epic", "piece": {"id": "hat_helmet_armet_simple", "colors": {"color_1": "all.lpcr.oak"}}}, {"offerId": "piece:hat_helmet_bascinet~all_lpcr_charcoal", "name": "Bacinete carbón", "rarity": "epic", "piece": {"id": "hat_helmet_bascinet", "colors": {"color_1": "all.lpcr.charcoal"}}}, {"offerId": "piece:weapon_ranged_slingshot", "name": "Cauchera", "rarity": "rare", "piece": {"id": "weapon_ranged_slingshot", "variant": "slingshot"}}, {"offerId": "piece:wings_monarch~teal", "name": "Alas monarca verde azulado", "rarity": "legendary", "piece": {"id": "wings_monarch", "variant": "teal"}}];
+const NIVELES_PIEZA = [2, 4, 6, 8, 10, 12, 14, 16, 17, 18, 19, 20];
+export const NIVELES_PVP = 20;
+
+export const NIVELES: NivelPvp[] = Array.from({ length: NIVELES_PVP }, (_, i) => {
+  const nivel = i + 1;
+  const puntos = 6 * nivel + nivel * (nivel - 1);
+  const k = NIVELES_PIEZA.indexOf(nivel);
+  return k >= 0 ? { nivel, puntos, kind: "pieza" as const, pieza: PIEZAS[k] } : { nivel, puntos, kind: "coins" as const, monedas: 10 + nivel * 5 };
+});
+
+export const puntosPvp = (v: number, e: number, d: number) => v * 3 + e * 2 + d;
+export const nivelPvp = (pts: number) => NIVELES.filter((n) => n.puntos <= pts).length;

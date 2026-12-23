@@ -66,6 +66,12 @@ export function Ilustracion({ n, size = 48, className }: { n: NombreIlustracion;
 
 export type NombreIcono = keyof typeof P;
 
+/** La moneda global de PeakScore (la del mercado, avatar y perfil), solo como imagen. */
+export function MonedaImg({ size = 18, className }: { size?: number; className?: string }) {
+  // eslint-disable-next-line @next/next/no-img-element
+  return <img src="/images/currency/peakcoin.webp" alt="" width={size} height={size} className={className} style={{ imageRendering: "pixelated", flex: "none", verticalAlign: "middle" }} />;
+}
+
 export function Icono({ n, size = 24, className }: { n: NombreIcono; size?: number; className?: string }) {
   return (
     <svg className={className} width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">

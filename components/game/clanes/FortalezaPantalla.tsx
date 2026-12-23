@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import styles from "@/components/game/clanes/clanes.module.css";
 import { ETAPAS, H, W, drawFortaleza, loadFortalezaAssets } from "@/components/game/clanes/fortaleza";
-import { Celebracion, Icono, Ilustracion, type Mejora, type NombreIlustracion } from "@/components/game/clanes/ui";
+import { Celebracion, Icono, MonedaImg, Ilustracion, type Mejora, type NombreIlustracion } from "@/components/game/clanes/ui";
 import { radioBase } from "@/lib/game/clanes/mundo/territorio";
 
 export const ESTRUCTURA: Record<string, string> = { murallas: "Murallas", torres: "Torres", porton: "Portón", salon: "Salón del trono", cuartel: "Cuartel", herreria: "Herrería", biblioteca: "Biblioteca", establos: "Establos", almacen: "Almacén", jardines: "Jardines", estandartes: "Estandartes", vigia: "Torre de vigía" };
@@ -103,7 +103,7 @@ export default function FortalezaPantalla({ clan, estructuras, costos, puedeMejo
         <li><Icono n="fortaleza" size={18} /><span>Niveles construidos</span><b>{suma}</b></li>
         <li><Icono n="arbol" size={18} /><span>Territorio</span><b>{radioBase(clan.nivel) * 2} m{lotes ? ` +${lotes}` : ""}</b></li>
         {enObra > 0 && <li data-obra><Icono n="herreria" size={18} /><span>En obra</span><b>{enObra}</b></li>}
-        {coins != null && <li><Icono n="moneda" size={18} /><span>PeakCoins</span><b>{coins.toLocaleString("es-CO")}</b></li>}
+        {coins != null && <li><MonedaImg size={20} /><span>Saldo</span><b>{coins.toLocaleString("es-CO")}</b></li>}
       </ul>
 
       <div className={styles.fortProgreso}>

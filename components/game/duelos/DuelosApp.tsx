@@ -5,16 +5,17 @@ import { loadCatalog } from "@/lib/avatar/lpc-renderer";
 import { sanitizeAvatarConfig, type AvatarConfig, type LpcCatalog } from "@/lib/avatar/lpc-catalog";
 import { prepareActor, type ActorSprites } from "@/lib/game/sprites";
 import { LobbyMotor } from "@/lib/game/duelos/lobby-motor";
-import { PORTALES, type Portal } from "@/lib/game/duelos/lobby-mapa";
+import { PORTALES, padXY, type Portal } from "@/lib/game/duelos/lobby-mapa";
 import { MODOS, rangoDe, type Rango } from "@/lib/game/duelos/rangos";
 import { CHAT_MAX, crearLimitador, moderar, esOfensivo, limpiarMensaje } from "@/lib/game/duelos/chat";
 import { conectarLobby, type EstadoRed, type JugadorLobby } from "@/lib/game/online/lobby-red";
 import type { EstadoPortal } from "@/lib/game/duelos/lobby-arte";
 import { cabezaDe } from "@/lib/game/duelos/cabeza";
-import pasePlan from "@/lib/avatar/battle-pass.json";
+import { NIVELES, NIVELES_PVP, nivelPvp, puntosPvp, type NivelPvp } from "@/lib/game/duelos/pase-pvp";
 import { Ico, EscudoRango } from "./iconos";
 import Partida, { type PvpEstado } from "./Partida";
 import Cabeza from "./Cabeza";
+import { MonedaImg } from "@/components/game/clanes/ui";
 import AvatarCanvas from "@/components/avatar/AvatarCanvas";
 import styles from "./duelos.module.css";
 
@@ -31,8 +32,6 @@ type Msg = { id: number; de: string; texto: string; canal: "global" | "grupo"; y
 type Invitacion = { de: string; deNombre: string; token: string; modo: number; vence: number };
 type Aviso = { id: number; tono: "ok" | "error" | "info"; texto: string };
 type Modal = "stats" | "invitar" | "ranked" | "perfil" | "pase";
-type PaseEstado = { signedIn: boolean; ready: boolean; stars: number; claims: { level: number; track: string }[] };
-type NivelPase = { level: number; stars: number; free: { kind: string; amount?: number; name: string; rarity: string } };
 
 async function api<T>(url: string, body?: Record<string, unknown>): Promise<{ ok: boolean; status: number; data: T & { error?: string } }> {
   try {
@@ -46,18 +45,17 @@ async function api<T>(url: string, body?: Record<string, unknown>): Promise<{ ok
 
 const PALETA_NOMBRES = ["#ff7b7b", "#5db4ff", "#62e276", "#c995ff", "#ffb95a", "#ff86dc", "#58e6d6", "#e8e866"];
 const colorNombre = (n: string) => { let h = 0; for (const c of n) h = (h * 31 + c.charCodeAt(0)) >>> 0; return PALETA_NOMBRES[h % PALETA_NOMBRES.length]; };
-const NIVELES_PASE = pasePlan.levels as unknown as NivelPase[];
 
-/** Arte de una recompensa del pase: monedas o tu personaje con la pieza puesta (como en /pase). */
-function PremioArte({ nivel, catalogo, base }: { nivel: NivelPase; catalogo: LpcCatalog | null; base: AvatarConfig | null }) {
-  const f = nivel.free as NivelPase["free"] & { piece?: { id: string; variant?: string; colors?: Record<string, string> } };
-  if (f.kind === "coins") return <span className={styles.premioArte}><i className={styles.monedaIco} aria-hidden="true" /><em>x{f.amount ?? 0}</em></span>;
-  if (!catalogo || !base || !f.piece || !catalogo.items[f.piece.id]) return <span className={styles.premioArte} />;
-  const item = catalogo.items[f.piece.id];
+/** Arte de una recompensa del pase: la moneda de PeakScore o tu personaje con la pieza puesta. */
+function PremioArte({ nivel, catalogo, base }: { nivel: NivelPvp; catalogo: LpcCatalog | null; base: AvatarConfig | null }) {
+  if (nivel.kind === "coins") return <span className={styles.premioArte}><MonedaImg size={40} /></span>;
+  const piece = nivel.pieza?.piece;
+  if (!catalogo || !base || !piece || !catalogo.items[piece.id]) return <span className={styles.premioArte} />;
+  const item = catalogo.items[piece.id];
   const bodyType = item.b.includes(base.bodyType) ? base.bodyType : item.b.includes("male") ? "male" : item.b[0];
-  const cfg = sanitizeAvatarConfig(catalogo, { ...base, bodyType, pieces: { ...base.pieces, [item.t]: f.piece } });
-  const cabeza = /^(hat_|facial_|face_|head_|neck_)/.test(f.piece.id);
-  return <span className={styles.premioArte} data-zoom={cabeza || undefined}>{cfg && <AvatarCanvas catalog={catalogo} config={cfg} animation="idle" direction={2} scale={1} paused label={`${f.name}, puesto`} />}</span>;
+  const cfg = sanitizeAvatarConfig(catalogo, { ...base, bodyType, pieces: { ...base.pieces, [item.t]: piece } });
+  const cabeza = /^(hat_|facial_|face_|head_|neck_)/.test(piece.id);
+  return <span className={styles.premioArte} data-zoom={cabeza || undefined}>{cfg && <AvatarCanvas catalog={catalogo} config={cfg} animation="idle" direction={2} scale={1} paused label={`${nivel.pieza?.name}, puesto`} />}</span>;
 }
 
 const mmss = (s: number) => `${Math.floor(s / 60)}:${String(Math.max(0, s) % 60).padStart(2, "0")}`;
@@ -85,12 +83,11 @@ export default function DuelosApp() {
   const [estadoRed, setEstadoRed] = useState<EstadoRed>({ estado: "conectando" });
   const [jugadores, setJugadores] = useState<JugadorLobby[]>([]);
   const [panel, setPanel] = useState<Modal | null>(null);
-  const [miPortal, setMiPortal] = useState<number | null>(null);
-  const [pase, setPase] = useState<PaseEstado | null>(null);
-  const [reclamando, setReclamando] = useState<number | null>(null);
+  const [miPad, setMiPad] = useState<{ modo: number; lado: 0 | 1 } | null>(null);
   const [miSprites, setMiSprites] = useState<ActorSprites | null>(null);
   const [spritesRem, setSpritesRem] = useState<Record<string, ActorSprites>>({});
   const arranque = useRef(0);
+  const filaPase = useRef<HTMLOListElement>(null);
   const [lista, setLista] = useState(false);
   const [busqueda, setBusqueda] = useState("");
   const buscarRef = useRef<(modo: number) => Promise<void>>(async () => {});
@@ -197,7 +194,7 @@ export default function DuelosApp() {
     if (!canvas) return;
     let vivo = true;
     const reducido = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    const m = new LobbyMotor(canvas, { reducido, onCerca: (p) => setCerca(p), onPortal: (p) => { setModoSel(p.modo); portalRef.current(p.modo); }, onJugador: (id) => void verPerfil(id) });
+    const m = new LobbyMotor(canvas, { reducido, onCerca: (p) => setCerca(p), onPortal: (p) => { setModoSel(p.modo); portalRef.current(p.modo); }, onPad: (pad) => setMiPad(pad), onJugador: (id) => void verPerfil(id) });
     motor.current = m;
     const limpiador = window.setInterval(() => {
       for (const id of m.limpiar(40_000)) jugadoresRef.current.delete(id);
@@ -284,41 +281,53 @@ export default function DuelosApp() {
     red.current?.actualizar({ rango: meta.rango, rangoColor: meta.rangoColor, lider: meta.lider, grupo: meta.grupo });
   }, [info]);
 
-  // Cabezas de quienes están en la sala de cada portal
+  // Plataformas: pararse en una te une, salir caminando te saca. Solo cuentas si vas solo y no estás buscando.
+  const grupoDuo = (info?.grupo?.miembros.length ?? 0) >= 2;
+  const padActivo = !grupoDuo && !pvp?.cola && !pvp?.partida ? miPad : null;
+  const padActivoRef = useRef(padActivo);
+  useEffect(() => { padActivoRef.current = padActivo; red.current?.actualizar({ portal: padActivo?.modo ?? null, lado: padActivo?.lado ?? null }); }, [padActivo]);
+  useEffect(() => {
+    if (!miPad) return;
+    if (grupoDuo) avisar("info", "Con tu grupo busca partida con JUGAR. Las plataformas son para entrar solo.");
+    else if (pvp?.cola) avisar("info", "Ya estás buscando partida. Cancela la búsqueda para usar una plataforma.");
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [miPad]);
+
+  // Quién está en cada lado de cada portal (yo y los demás de la plaza)
+  const ocupantes = (modo: number, lado: 0 | 1): string[] => {
+    const miId = info?.yo.key ?? "";
+    const ids = jugadores.filter((j) => j.portal === modo && j.lado === lado).map((j) => j.id);
+    if (padActivo && padActivo.modo === modo && padActivo.lado === lado && miId) ids.push(miId);
+    return ids.sort();
+  };
+
   useEffect(() => {
     if (!motor.current) return;
-    const miId = infoRef.current?.yo.key ?? "";
+    const miId = info?.yo.key ?? "";
     const mapa = new Map<number, EstadoPortal>();
     for (const p of PORTALES) {
-      const ids: string[] = [];
-      if (miPortal === p.modo && miId) ids.push(miId);
-      for (const j of jugadores) if (j.portal === p.modo) ids.push(j.id);
-      const dentro = ids.slice(0, p.jugadores).map((id) => { const sp = id === miId ? miSprites : spritesRem[id] ?? null; return sp ? cabezaDe(sp) : null; });
-      mapa.set(p.modo, { dentro, buscando: pvp?.cola?.modo === p.modo, cerca: false });
+      const cab = (id: string) => { const sp = id === miId ? miSprites : spritesRem[id] ?? null; return sp ? cabezaDe(sp) : null; };
+      mapa.set(p.modo, { izq: ocupantes(p.modo, 0).slice(0, p.modo).map(cab), der: ocupantes(p.modo, 1).slice(0, p.modo).map(cab), buscando: pvp?.cola?.modo === p.modo, cerca: false });
     }
     motor.current.setPortales(mapa);
-  }, [jugadores, miPortal, miSprites, spritesRem, pvp?.cola?.modo, listoMotor, info]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [jugadores, padActivo, miSprites, spritesRem, pvp?.cola?.modo, listoMotor, info]);
 
-  useEffect(() => { red.current?.actualizar({ portal: miPortal }); }, [miPortal]);
-
-  // Sala llena: los primeros jugadores de la sala entran juntos a la búsqueda del servidor, que decide la partida.
+  // Los dos lados llenos: los primeros de cada lado entran juntos a la búsqueda del servidor, que arma los equipos.
   useEffect(() => {
-    if (!miPortal || !info) return;
-    const need = miPortal * 2;
-    const ids = [info.yo.key, ...jugadores.filter((j) => j.portal === miPortal).map((j) => j.id)].sort();
-    if (ids.length < need || !ids.slice(0, need).includes(info.yo.key)) return;
+    if (!padActivo || !info) return;
+    const modo = padActivo.modo;
+    const izq = ocupantes(modo, 0).slice(0, modo), der = ocupantes(modo, 1).slice(0, modo);
+    if (izq.length < modo || der.length < modo || ![...izq, ...der].includes(info.yo.key)) return;
     if (Date.now() - arranque.current < 5000) return;
     arranque.current = Date.now();
-    const modo = miPortal;
-    const t = window.setTimeout(() => { setMiPortal(null); void buscarRef.current(modo); }, 600);
+    const t = window.setTimeout(() => { void buscarRef.current(modo); }, 600);
     return () => window.clearTimeout(t);
-  }, [jugadores, miPortal, info]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [jugadores, padActivo, info]);
 
   // ------------------------------------------------------------ partida: encontrada, en juego, resultado
   const partida = pvp?.partida ?? null;
-  // Al empezar una partida se sale de la sala
-  useEffect(() => { if (partida && miPortal) { const t = window.setTimeout(() => setMiPortal(null), 0); return () => window.clearTimeout(t); } }, [partida, miPortal]);
-
   useEffect(() => {
     if (!partida || partida.id === descartada.current || partida.id === ultimaPartida.current) return;
     const primera = ultimaPartida.current === null;
@@ -491,12 +500,11 @@ export default function DuelosApp() {
   const canalEfectivo = grupo ? canalChat : "global";
   const mensajesVisibles = chat.filter((m) => m.canal === canalEfectivo);
   const conectados = jugadores.length + 1;
-  const estrellas = pase?.stars ?? 0;
-  const nivelPase = NIVELES_PASE.filter((n) => n.stars <= estrellas).length;
-  const sigNivel = NIVELES_PASE[nivelPase] ?? null;
-  const baseNivel = nivelPase > 0 ? NIVELES_PASE[nivelPase - 1].stars : 0;
-  const progresoPase = sigNivel ? Math.min(1, (estrellas - baseNivel) / Math.max(1, sigNivel.stars - baseNivel)) : 1;
-  const reclamado = (n: number) => Boolean(pase?.claims.some((c) => c.level === n && c.track === "free"));
+  const puntos = yo ? puntosPvp(yo.victorias, yo.empates, yo.derrotas) : 0;
+  const nivelPase = nivelPvp(puntos);
+  const sigNivel = NIVELES[nivelPase] ?? null;
+  const baseNivel = nivelPase > 0 ? NIVELES[nivelPase - 1].puntos : 0;
+  const progresoPase = sigNivel ? Math.min(1, (puntos - baseNivel) / Math.max(1, sigNivel.puntos - baseNivel)) : 1;
   const miembros = grupo?.miembros ?? (yo ? [{ key: yo.key, nombre: yo.nombre, lider: true, yo: true }] : []);
   const puedeInvitar = modoActivo >= 2 && miembros.length < modoActivo && (!grupo || soyLider);
   const casillas: ((typeof miembros)[number] | null)[] = [...miembros, ...(puedeInvitar ? [null] : [])];
@@ -506,12 +514,12 @@ export default function DuelosApp() {
   useEffect(() => { buscarRef.current = buscar; }, [buscar]);
   useEffect(() => {
     portalRef.current = (modo: number) => {
-      if (infoRef.current?.grupo && infoRef.current.grupo.miembros.length >= 2) { avisar("info", "Las salas del portal son para entrar solo. Con tu grupo usa JUGAR."); return; }
-      if (pvp?.cola) { avisar("info", "Cancela tu búsqueda para entrar a una sala."); return; }
-      setMiPortal(modo);
-      avisar("ok", `Entraste a la sala ${modo}v${modo}. Espera a los demás jugadores de la plaza.`);
+      const p = PORTALES.find((q) => q.modo === modo);
+      if (!p) return;
+      const c = padXY(p, 0);
+      motor.current?.irA(c.x, c.y);
     };
-  }, [avisar, pvp?.cola]);
+  }, []);
 
   const elegirModo = async (m: number) => {
     if (cola) return;
@@ -537,24 +545,6 @@ export default function DuelosApp() {
     } else if (!soyLider) return;
     setBusqueda("");
     setPanel("invitar");
-  };
-
-  const cargarPase = useCallback(async () => {
-    const r = await api<PaseEstado>("/api/battle-pass");
-    if (r.ok) setPase(r.data);
-  }, []);
-  useEffect(() => { const t = window.setTimeout(() => { void cargarPase(); }, 0); return () => window.clearTimeout(t); }, [cargarPase]);
-
-  const reclamarPase = async (nivel: number) => {
-    if (reclamando) return;
-    setReclamando(nivel);
-    const r = await api<{ coinsGranted?: number; offerName?: string; alreadyOwned?: boolean; coins?: number; error?: string }>("/api/battle-pass/claim", { level: nivel, track: "free" });
-    setReclamando(null);
-    if (r.ok) {
-      avisar("ok", r.data.coinsGranted ? `Nivel ${nivel}: +${r.data.coinsGranted} PeakCoins.` : `Nivel ${nivel}: ${r.data.offerName ?? "recompensa"} reclamada.`);
-      if (typeof r.data.coins === "number") setSaldo(r.data.coins);
-      void cargarPase();
-    } else avisar("error", r.data.error ?? "No se pudo reclamar esa recompensa.");
   };
 
   const abrirPerfil = (j: JugadorLobby) => {
@@ -615,10 +605,10 @@ export default function DuelosApp() {
       {/* Rail izquierdo: monedas, pase, clan, ranked, emotes */}
       <button type="button" className={styles.railTirador} data-abierto={railAbierto || undefined} onClick={() => setRailAbierto((v) => !v)} aria-label={railAbierto ? "Ocultar accesos" : "Mostrar accesos"} aria-expanded={railAbierto}><span aria-hidden="true" /></button>
       <nav className={styles.rail} data-cerrado={!railAbierto || undefined} aria-label="Accesos">
-        <div className={styles.moneda} title="Tus PeakCoins"><span className={styles.monedaIco} aria-hidden="true" />{saldo === null ? "—" : saldo.toLocaleString("es-CO")}</div>
-        <button type="button" className={styles.pase} onClick={() => { setPanel("pase"); void cargarPase(); }} aria-label="Pase Estelar">
+        <div className={styles.moneda} title="Tu saldo"><MonedaImg size={26} />{saldo === null ? "—" : saldo.toLocaleString("es-CO")}</div>
+        <button type="button" className={styles.pase} onClick={() => setPanel("pase")} aria-label="Pase PvP">
           <span className={styles.paseIco}><Ico n="cofre" size={26} /></span>
-          <span className={styles.paseTxt}><b>Pase Estelar</b><small>{pase?.signedIn === false ? "Inicia sesión" : `Nivel ${nivelPase}/${NIVELES_PASE.length}`}</small><i><u style={{ width: `${Math.round(progresoPase * 100)}%` }} /></i></span>
+          <span className={styles.paseTxt}><b>Pase PvP</b><small>Nivel {nivelPase}/{NIVELES_PVP}</small><i><u style={{ width: `${Math.round(progresoPase * 100)}%` }} /></i></span>
         </button>
         <div className={styles.fichas}>
           <a href="/aprender/el-dorado/clanes" className={styles.ficha} data-tono="clan"><Ico n="escudo" size={30} /><span>CLAN</span></a>
@@ -679,10 +669,6 @@ export default function DuelosApp() {
           <button type="button" className={styles.jugar} data-buscando onClick={() => void cancelar()}>
             <span>Buscando {cola.modo}v{cola.modo} · {mmss(segundosCola)}</span><small>{cola.en_cola}/{cola.modo * 2} jugadores · tocar para cancelar</small>
           </button>
-        ) : miPortal ? (
-          <button type="button" className={styles.jugar} data-salir onClick={() => { setMiPortal(null); avisar("info", "Saliste de la sala."); }}>
-            <span>SALIR</span><small>Sala {miPortal}v{miPortal} · esperando jugadores</small>
-          </button>
         ) : (
           <button type="button" className={styles.jugar} disabled={Boolean(grupo) && !soyLider} onClick={() => void buscar(modoActivo)}>
             <span>JUGAR {modoInfo.nombre}</span>{grupo && !soyLider && <small>Espera al líder</small>}
@@ -700,10 +686,10 @@ export default function DuelosApp() {
       {/* Ventanas */}
       {panel && (
         <div className={styles.velo} role="dialog" aria-modal="true" onClick={(e) => { if (e.target === e.currentTarget) setPanel(null); }}>
-          <div className={styles.modal} data-ancho={panel === "ranked" || panel === "pase" ? "grande" : undefined}>
+          <div className={styles.modal} data-ancho={panel === "ranked" ? "grande" : panel === "pase" ? "pase" : undefined}>
             <header className={styles.modalTop}>
-              <h2>{panel === "stats" ? "Mis estadísticas" : panel === "invitar" ? "Invitar al grupo" : panel === "ranked" ? "Ranked" : panel === "pase" ? "Pase Estelar" : perfil?.nombre ?? "Jugador"}</h2>
-              {panel === "pase" && <span className={styles.temporada}>{pasePlan.season.subtitle}</span>}
+              <h2>{panel === "stats" ? "Mis estadísticas" : panel === "invitar" ? "Invitar al grupo" : panel === "ranked" ? "Ranked" : panel === "pase" ? "Pase PvP" : perfil?.nombre ?? "Jugador"}</h2>
+              {panel === "pase" && <span className={styles.temporada}>Gana puntos jugando Duelos</span>}
               <button type="button" className={styles.equisRoja} onClick={() => setPanel(null)} aria-label="Cerrar"><Ico n="cerrar" size={22} /></button>
             </header>
 
@@ -772,27 +758,24 @@ export default function DuelosApp() {
 
             {panel === "pase" && (
               <div className={styles.cuerpo}>
-                {pase?.signedIn === false && <p className={styles.nota}>Inicia sesión para reclamar tus recompensas.</p>}
-                {pase && pase.signedIn !== false && !pase.ready && <p className={styles.nota}>El pase todavía no está activo en tu cuenta: puedes ver las recompensas, pero aún no se pueden reclamar.</p>}
-                <div className={styles.paseResumen}><b>Nivel {nivelPase}</b><span>{estrellas} estrellas{sigNivel ? ` · te faltan ${Math.max(0, sigNivel.stars - estrellas)} para el nivel ${sigNivel.level}` : " · pase completo"}</span></div>
+                <div className={styles.paseResumen}><b>Nivel {nivelPase}</b><span>{puntos} puntos{sigNivel ? ` · faltan ${Math.max(0, sigNivel.puntos - puntos)} para el nivel ${sigNivel.nivel}` : " · pase completo"}</span></div>
                 <div className={styles.barra} role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(progresoPase * 100)}><i style={{ width: `${Math.round(progresoPase * 100)}%` }} /></div>
-                <ol className={styles.pasePistas}>
-                  {NIVELES_PASE.map((n) => {
-                    const listo = n.stars <= estrellas;
-                    const hecho = reclamado(n.level);
-                    return (
-                      <li key={n.level} data-listo={listo || undefined} data-hecho={hecho || undefined} data-rareza={n.free.rarity}>
-                        <span className={styles.paseN}>{n.level}</span>
-                        <PremioArte nivel={n} catalogo={catUi} base={miAvatar} />
-                        <b>{n.free.kind === "coins" ? `${n.free.amount ?? 0} PeakCoins` : n.free.name}</b>
-                        {hecho ? <small><Ico n="check" size={16} /> Reclamada</small>
-                          : listo && pase?.ready ? <button type="button" className={styles.btnVerde} disabled={reclamando !== null} onClick={() => void reclamarPase(n.level)}>{reclamando === n.level ? "…" : "Reclamar"}</button>
-                          : <small><Ico n="candado" size={16} /> {n.stars} estrellas</small>}
-                      </li>
-                    );
-                  })}
-                </ol>
-                <p className={styles.nota}>Las estrellas salen de tus misiones y simulacros. Los duelos todavía no dan estrellas. <a href="/pase" className={styles.enlace}>Ver el pase completo</a></p>
+                <div className={styles.paseCarril}>
+                  <ol className={styles.paseFila} ref={filaPase}>
+                    {NIVELES.map((n) => {
+                      const listo = n.puntos <= puntos;
+                      return (
+                        <li key={n.nivel} data-listo={listo || undefined} data-actual={n.nivel === nivelPase + 1 || undefined} data-rareza={n.pieza?.rarity}>
+                          <span className={styles.paseN}>{n.nivel}</span>
+                          <PremioArte nivel={n} catalogo={catUi} base={miAvatar} />
+                          <b>{n.kind === "coins" ? <>{n.monedas} <MonedaImg size={16} /></> : n.pieza?.name}</b>
+                          <small>{listo ? <><Ico n="check" size={16} /> Desbloqueada</> : <><Ico n="candado" size={16} /> {n.puntos} pts</>}</small>
+                        </li>
+                      );
+                    })}
+                  </ol>
+                </div>
+                <p className={styles.nota}>Victoria 3 puntos, empate 2, derrota 1. Las recompensas se desbloquean según tus partidas; la entrega a tu inventario se activa con la primera temporada.</p>
               </div>
             )}
           </div>

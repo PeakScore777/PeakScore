@@ -14,6 +14,18 @@ export const CAMINABLE = { x0: 86, y0: 262, x1: LW - 86, y1: LH - 52 };
 export type Portal = { modo: number; nombre: string; titulo: string; x: number; y: number; color: string; jugadores: number };
 const PORTAL_X = [310, 465, 620, 775, 930];
 export const PORTALES: Portal[] = MODOS.map((m, i) => ({ modo: m.modo, nombre: m.nombre, titulo: m.titulo, x: PORTAL_X[i], y: 252, color: m.color, jugadores: m.jugadores }));
+/** Plataformas de equipo: una a cada lado de cada portal (0 = izquierda, 1 = derecha). Pararse en una es unirse; salir caminando es irse. */
+export const PAD_RADIO = 19;
+export const PAD_DY = 98;
+export const padXY = (p: Portal, lado: 0 | 1) => ({ x: p.x + (lado === 0 ? -32 : 32), y: p.y + PAD_DY });
+export function padEn(x: number, y: number): { modo: number; lado: 0 | 1 } | null {
+  for (const p of PORTALES) for (const lado of [0, 1] as const) {
+    const c = padXY(p, lado);
+    const dx = (x - c.x) / PAD_RADIO, dy = (y - c.y) / (PAD_RADIO * 0.62);
+    if (dx * dx + dy * dy <= 1) return { modo: p.modo, lado };
+  }
+  return null;
+}
 /** Radio (en píxeles) desde el pie de la puerta en el que se "entra" al portal. */
 export const PORTAL_ALCANCE = 46;
 

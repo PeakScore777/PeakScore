@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import styles from "@/components/game/clanes/clanes.module.css";
+import { MonedaImg } from "@/components/game/clanes/ui";
 import { ETAPAS, H as FH, W as FW, drawFortaleza, loadFortalezaAssets } from "@/components/game/clanes/fortaleza";
 import { MUNDO, ZONAS, ZONA_POR_ID, type Zona } from "@/lib/game/clanes/mundo/zonas";
 import { Vista, type Cam } from "@/lib/game/clanes/mundo/vista";
@@ -579,7 +580,7 @@ export default function MundoClanes({ fortalezas, propio, regiones, exploradas, 
             ) : !puedeComprar ? (
               <p className={styles.fichaAviso}>Solo el líder o un colíder pueden comprar terreno.</p>
             ) : coins != null && coins < sel.l.precio ? (
-              <p className={styles.fichaAviso}>Te faltan {(sel.l.precio - coins).toLocaleString("es-CO")} PeakCoins.</p>
+              <p className={styles.fichaAviso}>Te faltan {(sel.l.precio - coins).toLocaleString("es-CO")} <Moneda />.</p>
             ) : null}
             <button type="button" className={styles.btnGold} disabled={busy || !terrenosActivos || !puedeComprar || (coins != null && coins < sel.l.precio)}
               onClick={async () => { setBusy(true); await onComprar(sel.l); setBusy(false); setSel(null); }}>
@@ -604,7 +605,7 @@ export default function MundoClanes({ fortalezas, propio, regiones, exploradas, 
         </button>
         {lista && (
           <div className={styles.mundoListaCuerpo}>
-            {!propio && <button type="button" className={styles.btnGold} onClick={onFundar}>Fundar mi clan · 250 PeakCoins</button>}
+            {!propio && <button type="button" className={styles.btnGold} onClick={onFundar}>Fundar mi clan · 250 <Moneda /></button>}
             {rivales.length ? (
               <ul>
                 {rivales.map((f) => (
@@ -621,14 +622,14 @@ export default function MundoClanes({ fortalezas, propio, regiones, exploradas, 
             )}
           </div>
         )}
-        {!propio && !lista && <button type="button" className={styles.btnGold} onClick={onFundar}>Fundar mi clan · 250 PeakCoins</button>}
+        {!propio && !lista && <button type="button" className={styles.btnGold} onClick={onFundar}>Fundar mi clan · 250 <Moneda /></button>}
       </aside>
     </section>
   );
 }
 
 function Moneda() {
-  return <svg className={styles.moneda} viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><circle cx="8" cy="8" r="7" fill="#f6b91c" stroke="#8a5a0a" strokeWidth="1.5" /><circle cx="8" cy="8" r="4.2" fill="none" stroke="#fff0a8" strokeWidth="1.3" /></svg>;
+  return <MonedaImg size={18} className={styles.moneda} />;
 }
 
 /** Banderín de un clan visto de lejos: asta, bandera con su color y el nivel. */

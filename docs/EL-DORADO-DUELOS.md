@@ -27,3 +27,10 @@ Ruta: `/aprender/el-dorado/duelos`. Plaza multijugador en Canvas 2D (vista desde
 - Límite honesto: la cola de la base es global (no hay columna de sala, haría falta una migración). La sala es de presencia y la declara el cliente: si hay más gente en cola global, la partida puede mezclar jugadores de fuera de la sala. El servidor sigue decidiendo equipos, rating y resultado.
 - El mini pase del riel es el **Pase Estelar real** (`/api/battle-pass`): reclama la vía gratis con `/api/battle-pass/claim`. Los duelos todavía no dan estrellas (vienen de misiones y simulacros).
 - Tema claro/oscuro: lo controla el navbar global (`html[data-theme]`). El chat es oscuro translúcido en ambos temas, como en Roblox.
+
+
+## Plataformas y Pase PvP (etapa 4)
+
+- Cada portal tiene dos plataformas en el suelo (izquierda verde, derecha roja). Pararse en una te une y salir caminando te saca; el tablero muestra `n/modo` por lado y la cabeza de cada jugador. Con ambos lados llenos, los primeros de cada lado entran juntos a la búsqueda del servidor (que arma equipos y rating). Con grupo o buscando, las plataformas no cuentan.
+- Pase PvP (`lib/game/duelos/pase-pvp.ts`): 20 niveles, propio de Duelos y con recompensas distintas al Pase Estelar. Progreso: victoria 3, empate 2, derrota 1. Las recompensas se desbloquean pero **no se entregan** todavía: falta un endpoint/migración de reclamo (requiere autorización).
+- La moneda de PvP y Clanes usa la imagen de PeakCoin del mercado, sin el nombre.

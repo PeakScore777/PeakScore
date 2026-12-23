@@ -7,7 +7,7 @@ import styles from "@/components/game/clanes/clanes.module.css";
 import MundoClanes from "@/components/game/clanes/MundoClanes";
 import { ETAPAS } from "@/components/game/clanes/fortaleza";
 import FortalezaPantalla, { ESTRUCTURA, sumaNiveles } from "@/components/game/clanes/FortalezaPantalla";
-import { Avisos, Icono, useAvisos, type NombreIcono } from "@/components/game/clanes/ui";
+import { Avisos, Icono, MonedaImg, useAvisos, type NombreIcono } from "@/components/game/clanes/ui";
 import { ZONAS } from "@/lib/game/clanes/mundo/zonas";
 import type { Lote } from "@/lib/game/clanes/mundo/territorio";
 import { plazaDeClan } from "@/lib/game/clanes/mundo/plazas";
@@ -226,7 +226,7 @@ export default function ClanesApp() {
           <Link href="/aprender/el-dorado" className={styles.back}>El Dorado</Link>
           <h1 className={styles.title}>{enMapa ? "Clanes" : TAB_LABEL[tab]}</h1>
           {clan && <span className={styles.clanTag}><Escudo color={clan.color} etiqueta={clan.etiqueta} /><span>{clan.nombre}</span><em>{ROL[rol!]}</em></span>}
-          {coins != null && <span className={styles.saldo} title="Tus PeakCoins"><Icono n="moneda" size={18} />{coins.toLocaleString("es-CO")}</span>}
+          {coins != null && <span className={styles.saldo} title="Tu saldo"><MonedaImg size={20} />{coins.toLocaleString("es-CO")}</span>}
         </header>
         <nav className={styles.dock} aria-label="Secciones de clanes">
           {TABS.filter((t) => clan || ["mapa", "clan", "buscar", "exploracion"].includes(t)).map((t) => (
@@ -250,7 +250,7 @@ export default function ClanesApp() {
                 <label>Color<input type="color" value={form.color} onChange={(e) => setForm({ ...form, color: e.target.value })} /></label>
               </div>
               <label>Descripción<textarea maxLength={280} value={form.descripcion} onChange={(e) => setForm({ ...form, descripcion: e.target.value })} /></label>
-              <button className={styles.btnGold} type="submit">Fundar clan · 250 PeakCoins</button>
+              <button className={styles.btnGold} type="submit">Fundar clan · 250 <MonedaImg size={16} /></button>
             </form>
             <div className={styles.card}>
               <h2>Invitaciones</h2>

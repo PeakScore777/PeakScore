@@ -24,6 +24,9 @@ const P: Record<string, ReactNode> = {
   grafica: <><path d="M5 20V11M12 20V4M19 20v-6" /></>,
   escudo: <><path d="M12 3l8 3v6c0 4.5-3.2 7.8-8 9-4.8-1.2-8-4.5-8-9V6z" /><path d="M12 8v8M8.5 11.5h7" /></>,
   volver: <><path d="M9 6l-6 6 6 6M3 12h18" /></>,
+  reliquia: <><path d="M12 3l3 3-3 3-3-3z" /><rect x="6" y="9" width="12" height="4" rx="1" /><path d="M7 13l-1.5 7h13L17 13" /><path d="M10 16h4" /></>,
+  objetivo: <><circle cx="12" cy="12" r="8.5" /><circle cx="12" cy="12" r="4.5" /><circle cx="12" cy="12" r="1" fill="currentColor" /></>,
+  lista: <><path d="M8 6h12M8 12h12M8 18h12" /><circle cx="4" cy="6" r="1.4" fill="currentColor" /><circle cx="4" cy="12" r="1.4" fill="currentColor" /><circle cx="4" cy="18" r="1.4" fill="currentColor" /></>,
 };
 export type NombreIconoDuelos = keyof typeof P;
 

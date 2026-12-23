@@ -6,12 +6,12 @@ import { sanitizeAvatarConfig, type AvatarConfig, type LpcCatalog } from "@/lib/
 import { prepareActor, type ActorSprites } from "@/lib/game/sprites";
 import { LobbyMotor } from "@/lib/game/duelos/lobby-motor";
 import { PORTALES, padXY, type Portal } from "@/lib/game/duelos/lobby-mapa";
-import { MODOS, rangoDe, type Rango } from "@/lib/game/duelos/rangos";
+import { MODOS, rangoDe, type Rango, type Liga } from "@/lib/game/duelos/rangos";
 import { CHAT_MAX, crearLimitador, moderar, esOfensivo, limpiarMensaje } from "@/lib/game/duelos/chat";
 import { conectarLobby, type EstadoRed, type JugadorLobby } from "@/lib/game/online/lobby-red";
 import type { EstadoPortal } from "@/lib/game/duelos/lobby-arte";
 import { cabezaDe } from "@/lib/game/duelos/cabeza";
-import { NIVELES, NIVELES_PVP, nivelPvp, puntosPvp, estadoPremioPvp, type NivelPvp } from "@/lib/game/duelos/pase-pvp";
+import { NIVELES, NIVELES_PVP, nivelPvp, puntosPvp, estadoPremioPvp, TEMA_PASE_PVP, type NivelPvp } from "@/lib/game/duelos/pase-pvp";
 import { Ico, EscudoRango } from "./iconos";
 import Partida, { type PvpEstado } from "./Partida";
 import Cabeza from "./Cabeza";
@@ -20,18 +20,20 @@ import AvatarCanvas from "@/components/avatar/AvatarCanvas";
 import styles from "./duelos.module.css";
 
 type Miembro = { key: string; nombre: string; lider: boolean; yo: boolean };
+type HistorialFila = { modo: number; resultado: "victoria" | "derrota" | "empate"; mis_puntos: number; puntos_propios?: number; puntos_rival?: number; fecha: string | null; motivo: string | null };
 type Info = {
-  yo: { id: string; key: string; nombre: string; rating: number; partidas: number; victorias: number; derrotas: number; empates: number; rango: Rango };
+  yo: { id: string; key: string; nombre: string; rating: number; partidas: number; victorias: number; derrotas: number; empates: number; aciertos?: number; rango: Rango };
   colas: Record<string, number>;
   ranking: { puesto: number; nombre: string; rating: number; victorias: number; derrotas: number; rango: string; yo: boolean }[];
-  historial: { modo: number; resultado: "victoria" | "derrota" | "empate"; mis_puntos: number; fecha: string | null; motivo: string | null }[];
+  historial: HistorialFila[];
   grupo: null | { id: string; modo: number; soy_lider: boolean; lider_key: string; miembros: Miembro[] };
 };
-type PerfilAjeno = { nombre: string; rating: number; rango: Rango; partidas: number; victorias: number; derrotas: number; empates: number };
+type PerfilAjeno = { key?: string; nombre: string; rating: number; rango: Rango; partidas: number; victorias: number; derrotas: number; empates: number; aciertos?: number; historial?: HistorialFila[] };
 type Msg = { id: number; de: string; texto: string; canal: "global" | "grupo"; yo?: boolean; sistema?: boolean };
 type Invitacion = { de: string; deNombre: string; token: string; modo: number; vence: number };
 type Aviso = { id: number; tono: "ok" | "error" | "info"; texto: string };
 type Modal = "stats" | "invitar" | "ranked" | "perfil" | "pase";
+type PestanaRanked = "jugar" | "ranking" | "recompensas" | "misiones" | "historial";
 
 async function api<T>(url: string, body?: Record<string, unknown>): Promise<{ ok: boolean; status: number; data: T & { error?: string } }> {
   try {
@@ -43,7 +45,8 @@ async function api<T>(url: string, body?: Record<string, unknown>): Promise<{ ok
   }
 }
 
-const PALETA_NOMBRES = ["#ff7b7b", "#5db4ff", "#62e276", "#c995ff", "#ffb95a", "#ff86dc", "#58e6d6", "#e8e866"];
+const LIGA_ORDEN: Liga[] = ["Bronce", "Plata", "Oro", "Platino", "Diamante"];
+const PALETA_NOMBRES =["#ff7b7b", "#5db4ff", "#62e276", "#c995ff", "#ffb95a", "#ff86dc", "#58e6d6", "#e8e866"];
 const colorNombre = (n: string) => { let h = 0; for (const c of n) h = (h * 31 + c.charCodeAt(0)) >>> 0; return PALETA_NOMBRES[h % PALETA_NOMBRES.length]; };
 
 /** Arte de una recompensa del pase: la moneda de PeakScore o tu personaje con la pieza puesta. */
@@ -59,6 +62,19 @@ function PremioArte({ nivel, catalogo, base }: { nivel: NivelPvp; catalogo: LpcC
 }
 
 const mmss = (s: number) => `${Math.floor(s / 60)}:${String(Math.max(0, s) % 60).padStart(2, "0")}`;
+
+/** Fila de historial: el marcador real (puntos_propios - puntos_rival) cuando el servidor lo manda, con fondo verde/rojo/gris según el resultado. */
+function FilaHistorial({ h }: { h: HistorialFila }) {
+  const marcador = h.puntos_propios !== undefined && h.puntos_rival !== undefined ? `${h.puntos_propios} - ${h.puntos_rival}` : null;
+  return (
+    <li data-r={h.resultado}>
+      <span>{h.modo}v{h.modo}</span>
+      <b>{marcador ?? (h.resultado === "victoria" ? "Victoria" : h.resultado === "derrota" ? "Derrota" : "Empate")}</b>
+      <small>{h.motivo === "abandono" ? "Abandono" : `${h.mis_puntos} pts`}</small>
+      <small>{h.fecha ? new Date(h.fecha).toLocaleDateString("es-CO", { day: "numeric", month: "short" }) : ""}</small>
+    </li>
+  );
+}
 
 export default function DuelosApp() {
   const lienzo = useRef<HTMLCanvasElement>(null);
@@ -93,6 +109,7 @@ export default function DuelosApp() {
   const buscarRef = useRef<(modo: number) => Promise<void>>(async () => {});
   const portalRef = useRef<(modo: number) => void>(() => {});
   const [modoSel, setModoSel] = useState(1);
+  const [modoOptimista, setModoOptimista] = useState<number | null>(null);
   const [cerca, setCerca] = useState<Portal | null>(null);
   const [chat, setChat] = useState<Msg[]>([]);
   const [canalChat, setCanalChat] = useState<"global" | "grupo">("global");
@@ -101,6 +118,7 @@ export default function DuelosApp() {
   const [invs, setInvs] = useState<Invitacion[]>([]);
   const [avisos, setAvisos] = useState<Aviso[]>([]);
   const [perfil, setPerfil] = useState<PerfilAjeno | null>(null);
+  const [pestanaRanked, setPestanaRanked] = useState<PestanaRanked>("jugar");
   const [saldo, setSaldo] = useState<number | null>(null);
   const [paseReclamados, setPaseReclamados] = useState<number[]>([]);
   const [reclamandoPase, setReclamandoPase] = useState<number | null>(null);
@@ -189,7 +207,9 @@ export default function DuelosApp() {
   }, [avisar, reclamandoPase]);
 
   useEffect(() => {
-    if (panel === "pase") void recargarPase();
+    if (panel !== "pase") return;
+    const t = setTimeout(() => void recargarPase(), 0);
+    return () => clearTimeout(t);
   }, [panel, recargarPase]);
 
 
@@ -530,7 +550,13 @@ export default function DuelosApp() {
   const rango = info?.yo.rango ?? rangoDe(1000);
   const grupo = info?.grupo ?? null;
   const soyLider = Boolean(grupo?.soy_lider);
-  const modoActivo = grupo ? grupo.modo : modoSel;
+  const modoActivo = modoOptimista ?? (grupo ? grupo.modo : modoSel);
+  // En cuanto el servidor confirma el modo real del grupo, se suelta el valor optimista (si no, se quedaría pisando un cambio posterior).
+  useEffect(() => {
+    if (modoOptimista === null || grupo?.modo !== modoOptimista) return;
+    const t = setTimeout(() => setModoOptimista(null), 0);
+    return () => clearTimeout(t);
+  }, [grupo?.modo, modoOptimista]);
   const modoInfo = MODOS.find((m) => m.modo === modoActivo) ?? MODOS[0];
   const yo = info?.yo;
   const canalEfectivo = grupo ? canalChat : "global";
@@ -557,18 +583,20 @@ export default function DuelosApp() {
     };
   }, []);
 
-  const elegirModo = async (m: number) => {
+  const elegirModo = (m: number) => {
     if (cola) return;
     if (grupo) {
       if (!soyLider) return avisar("info", "El líder elige la modalidad.");
+      if (m < 2 && grupo.miembros.length >= 2) return avisar("info", "Para 1v1 sal primero del grupo.");
+      // Optimista: el botón y el letrero de JUGAR cambian al instante; la confirmación del servidor llega en segundo plano.
+      setModoOptimista(m);
       if (m < 2) {
-        if (grupo.miembros.length >= 2) return avisar("info", "Para 1v1 sal primero del grupo.");
-        await accionPvp({ accion: "grupo", grupo: "salir" });
+        void accionPvp({ accion: "grupo", grupo: "salir" }).then((r) => { if (!r.ok) setModoOptimista(null); });
         setModoSel(1);
-        return;
+      } else {
+        void accionDuelos({ accion: "modo", modo: m }).then((r) => { if (!r.ok) setModoOptimista(null); });
       }
-      void accionDuelos({ accion: "modo", modo: m }, `Modalidad ${m}v${m}.`);
-    } else setModoSel(m);
+    } else { setModoOptimista(m); setModoSel(m); }
   };
 
   const masJugadores = async () => {
@@ -586,10 +614,11 @@ export default function DuelosApp() {
   const abrirPerfil = (j: JugadorLobby) => {
     setPerfil(null);
     setPanel("perfil");
-    void api<PerfilAjeno>(`/api/el-dorado/duelos?perfil=${encodeURIComponent(j.id)}`).then((r) => { if (r.ok) setPerfil({ ...r.data, nombre: j.nombre }); else { setPanel(null); avisar("error", r.data.error ?? "No se pudo abrir ese perfil."); } });
+    void api<PerfilAjeno>(`/api/el-dorado/duelos?perfil=${encodeURIComponent(j.id)}`).then((r) => { if (r.ok) setPerfil({ ...r.data, key: j.id, nombre: j.nombre }); else { setPanel(null); avisar("error", r.data.error ?? "No se pudo abrir ese perfil."); } });
   };
 
   const wlr = (v: number, d: number) => (d === 0 ? v.toFixed(1) : (v / d).toFixed(1));
+  const perfilSprites = (perfil?.key && spritesRem[perfil.key]) || null;
 
   return (
     <main ref={pagina} className={styles.page} style={{ height: `calc(100dvh - ${arriba}px)` }}>
@@ -643,11 +672,11 @@ export default function DuelosApp() {
       <nav className={styles.rail} data-cerrado={!railAbierto || undefined} aria-label="Accesos">
         <div className={styles.moneda} title="Tu saldo"><MonedaImg size={26} />{saldo === null ? "—" : saldo.toLocaleString("es-CO")}</div>
         <button type="button" className={styles.pase} onClick={() => setPanel("pase")} aria-label="Recompensas">
-          <span className={styles.paseIco}><Ico n="cofre" size={26} /></span>
-          <span className={styles.paseTxt}><b>Recompensas</b><small>Nivel {nivelPase}/{NIVELES_PVP}</small><i><u style={{ width: `${Math.round(progresoPase * 100)}%` }} /></i></span>
+          <span className={styles.paseIco} data-tema="despertar"><Ico n="reliquia" size={26} /></span>
+          <span className={styles.paseTxt}><b>{TEMA_PASE_PVP.titulo}</b><small>Nivel {nivelPase}/{NIVELES_PVP}</small><i><u style={{ width: `${Math.round(progresoPase * 100)}%` }} /></i></span>
         </button>
         <div className={styles.fichas}>
-          <button type="button" className={styles.ficha} data-tono="ranked" onClick={() => setPanel("ranked")}><EscudoRango color={rango.color} size={30} /><span>RANKED</span></button>
+          <button type="button" className={styles.ficha} data-tono="ranked" onClick={() => { setPestanaRanked("jugar"); setPanel("ranked"); }}><EscudoRango color={rango.color} size={30} /><span>RANKED</span></button>
         </div>
       </nav>
 
@@ -695,7 +724,7 @@ export default function DuelosApp() {
         </div>
         <div className={styles.modos} role="radiogroup" aria-label="Modalidad">
           {MODOS.map((m) => (
-            <button key={m.modo} type="button" role="radio" aria-checked={modoActivo === m.modo} style={{ ["--c" as string]: m.color }} onClick={() => elegirModo(m.modo)} disabled={Boolean(cola)}>
+            <button key={m.modo} type="button" role="radio" aria-checked={modoActivo === m.modo} style={{ ["--c" as string]: m.color }} onClick={() => void elegirModo(m.modo)} disabled={Boolean(cola)}>
               {m.nombre}
             </button>
           ))}
@@ -723,7 +752,7 @@ export default function DuelosApp() {
         <div className={styles.velo} role="dialog" aria-modal="true" onClick={(e) => { if (e.target === e.currentTarget) setPanel(null); }}>
           <div className={styles.modal} data-ancho={panel === "ranked" ? "grande" : panel === "pase" ? "pase" : undefined}>
             <header className={styles.modalTop}>
-              <h2>{panel === "stats" ? "Mis estadísticas" : panel === "invitar" ? "Invitar al grupo" : panel === "ranked" ? "Ranked" : panel === "pase" ? "Recompensas" : perfil?.nombre ?? "Jugador"}</h2>
+              <h2>{panel === "stats" ? "Mis estadísticas" : panel === "invitar" ? "Invitar al grupo" : panel === "ranked" ? "Ranked" : panel === "pase" ? TEMA_PASE_PVP.titulo : panel === "perfil" ? "Perfil" : "Jugador"}</h2>
               <button type="button" className={styles.equisRoja} onClick={() => setPanel(null)} aria-label="Cerrar"><Ico n="cerrar" size={22} /></button>
             </header>
 
@@ -739,9 +768,7 @@ export default function DuelosApp() {
                 <h3>Últimas partidas</h3>
                 <ul className={styles.partidas}>
                   {(info?.historial ?? []).length === 0 && <li className={styles.vacio}>Aún no terminas ninguna partida.</li>}
-                  {(info?.historial ?? []).map((h, i) => (
-                    <li key={i} data-r={h.resultado}><span>{h.modo}v{h.modo}</span><b>{h.resultado === "victoria" ? "Victoria" : h.resultado === "derrota" ? "Derrota" : "Empate"}</b><small>{h.motivo === "abandono" ? "Abandono" : `${h.mis_puntos} pts`}</small><small>{h.fecha ? new Date(h.fecha).toLocaleDateString("es-CO", { day: "numeric", month: "short" }) : ""}</small></li>
-                  ))}
+                  {(info?.historial ?? []).map((h, i) => <FilaHistorial key={i} h={h} />)}
                 </ul>
               </div>
             )}
@@ -750,13 +777,21 @@ export default function DuelosApp() {
               <div className={styles.cuerpo}>
                 {!perfil ? <p className={styles.nota}>Cargando…</p> : (
                   <>
-                    <div className={styles.cabeza}><EscudoRango color={perfil.rango.color} size={64} /><div><h3>{perfil.nombre}</h3><p style={{ color: perfil.rango.color }}><b>{perfil.rango.nombre}</b> · {perfil.rating} puntos</p></div></div>
-                    <div className={styles.cifras}>
-                      <div><b>{perfil.victorias}</b><span>Victorias</span></div>
-                      <div><b>{perfil.derrotas}</b><span>Derrotas</span></div>
-                      <div><b>{perfil.partidas}</b><span>Partidas</span></div>
-                      <div><b>{wlr(perfil.victorias, perfil.derrotas)}</b><span>V/D</span></div>
+                    <div className={styles.perfilEncabezado}>
+                      <Cabeza sprites={perfilSprites} nombre={perfil.nombre} tam={58} />
+                      <div><h3>{perfil.nombre}</h3><p style={{ color: perfil.rango.color }}><b>{perfil.rango.nombre}</b> · {perfil.rating} puntos</p></div>
                     </div>
+                    <div className={styles.cifrasIco}>
+                      <div><Ico n="trofeo" size={20} /><b>{perfil.victorias}</b><span>Victorias</span></div>
+                      <div><Ico n="espadas" size={20} /><b>{perfil.derrotas}</b><span>Derrotas</span></div>
+                      <div><Ico n="check" size={20} /><b>{perfil.aciertos ?? 0}</b><span>Aciertos</span></div>
+                      <div><Ico n="grafica" size={20} /><b>{wlr(perfil.victorias, perfil.derrotas)}</b><span>V/D</span></div>
+                    </div>
+                    <h3>Últimas partidas</h3>
+                    <ul className={styles.partidas}>
+                      {(perfil.historial ?? []).length === 0 && <li className={styles.vacio}>Aún no termina ninguna partida.</li>}
+                      {(perfil.historial ?? []).map((h, i) => <FilaHistorial key={i} h={h} />)}
+                    </ul>
                   </>
                 )}
               </div>
@@ -776,22 +811,82 @@ export default function DuelosApp() {
             )}
 
             {panel === "ranked" && yo && (
-              <div className={styles.cuerpo}>
-                <div className={styles.cabeza}><EscudoRango color={rango.color} size={76} /><div><h3>{rango.nombre}</h3><p>{yo.rating} puntos{rango.siguiente ? ` · faltan ${Math.max(0, (rango.hasta ?? yo.rating) - yo.rating)} para ${rango.siguiente}` : ""}</p></div></div>
-                <div className={styles.barra} role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(rango.progreso * 100)}><i style={{ width: `${Math.round(rango.progreso * 100)}%`, background: rango.color }} /></div>
-                <div className={styles.rejilla}>
-                  {MODOS.map((m) => (
-                    <button key={m.modo} type="button" style={{ ["--c" as string]: m.color }} onClick={() => { void elegirModo(m.modo); setPanel(null); }}>
-                      <b>{m.nombre}</b><span>{m.titulo}</span>
+              <div className={styles.rankedCuerpo}>
+                <nav className={styles.rankedNav} aria-label="Secciones de Ranked">
+                  {([
+                    ["jugar", "joystick", "Jugar"],
+                    ["ranking", "trofeo", "Ranking"],
+                    ["recompensas", "reliquia", "Recompensas"],
+                    ["misiones", "objetivo", "Misiones"],
+                    ["historial", "lista", "Historial"],
+                  ] as const).map(([k, ic, et]) => (
+                    <button key={k} type="button" data-activo={pestanaRanked === k || undefined} onClick={() => setPestanaRanked(k)} aria-label={et} title={et}>
+                      <Ico n={ic} size={19} /><span>{et}</span>
                     </button>
                   ))}
+                </nav>
+                <div className={styles.rankedContenido}>
+                  {pestanaRanked === "jugar" && (
+                    <>
+                      <div className={styles.cabeza}><EscudoRango color={rango.color} size={76} /><div><h3>{rango.nombre}</h3><p>{yo.rating} puntos{rango.siguiente ? ` · faltan ${Math.max(0, (rango.hasta ?? yo.rating) - yo.rating)} para ${rango.siguiente}` : ""}</p></div></div>
+                      <div className={styles.barra} role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(rango.progreso * 100)}><i style={{ width: `${Math.round(rango.progreso * 100)}%`, background: rango.color }} /></div>
+                      <div className={styles.rejilla}>
+                        {MODOS.map((m) => (
+                          <button key={m.modo} type="button" style={{ ["--c" as string]: m.color }} onClick={() => { void elegirModo(m.modo); setPanel(null); }}>
+                            <b>{m.nombre}</b><span>{m.titulo}</span>
+                          </button>
+                        ))}
+                      </div>
+                      <p className={styles.nota}>Toda partida de Duelos cuenta para tu rango. El servidor calcula el resultado y el rating.</p>
+                    </>
+                  )}
+                  {pestanaRanked === "ranking" && (
+                    <>
+                      <h3>Top jugadores</h3>
+                      <p className={styles.nota}>El ranking es global: todavía no hay un puesto distinto por cada modalidad (1v1, 2v2…).</p>
+                      <ul className={styles.rankingLista}>
+                        {(info?.ranking ?? []).length === 0 && <li className={styles.vacio}>Aún no hay suficientes partidas para un ranking.</li>}
+                        {(info?.ranking ?? []).map((r) => (
+                          <li key={r.puesto} data-yo={r.yo || undefined}><b>#{r.puesto}</b><span>{r.nombre}</span><small>{r.rango}</small><em>{r.rating} pts</em></li>
+                        ))}
+                      </ul>
+                    </>
+                  )}
+                  {pestanaRanked === "recompensas" && (
+                    <>
+                      <h3>Recompensas por rango</h3>
+                      <p className={styles.nota}>Vista previa de las ligas que puedes alcanzar. La entrega automática al llegar a cada una todavía no está activa.</p>
+                      <ul className={styles.recompensasRango}>
+                        {[{ n: "Bronce", c: "#c47a3b" }, { n: "Plata", c: "#b9c6d4" }, { n: "Oro", c: "#ffc82e" }, { n: "Platino", c: "#5fe0d0" }, { n: "Diamante", c: "#b36bff" }].map((l) => (
+                          <li key={l.n} data-alcanzada={rango.liga === l.n || LIGA_ORDEN.indexOf(rango.liga) > LIGA_ORDEN.indexOf(l.n as Liga) || undefined}>
+                            <EscudoRango color={l.c} size={34} /><b>{l.n}</b><Ico n="candado" size={14} />
+                          </li>
+                        ))}
+                      </ul>
+                    </>
+                  )}
+                  {pestanaRanked === "misiones" && (
+                    <>
+                      <h3>Misiones</h3>
+                      <p className={styles.nota}>Próximamente: misiones diarias y semanales con recompensas propias. Por ahora, cada partida sigue sumando a tu Ranked y a {TEMA_PASE_PVP.titulo}.</p>
+                    </>
+                  )}
+                  {pestanaRanked === "historial" && (
+                    <>
+                      <h3>Historial de partidas</h3>
+                      <ul className={styles.partidas}>
+                        {(info?.historial ?? []).length === 0 && <li className={styles.vacio}>Aún no terminas ninguna partida.</li>}
+                        {(info?.historial ?? []).map((h, i) => <FilaHistorial key={i} h={h} />)}
+                      </ul>
+                    </>
+                  )}
                 </div>
-                <p className={styles.nota}>Toda partida de Duelos cuenta para tu rango. El servidor calcula el resultado y el rating.</p>
               </div>
             )}
 
             {panel === "pase" && (
               <div className={styles.cuerpo}>
+                <p className={styles.paseSub}>{TEMA_PASE_PVP.subtitulo}</p>
                 <div className={styles.paseResumen}><b>Nivel {nivelPase}</b></div>
                 <div className={styles.barra} role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(progresoPase * 100)}><i style={{ width: `${Math.round(progresoPase * 100)}%` }} /></div>
                 <div className={styles.paseCarril}>

@@ -200,6 +200,36 @@
 .paseResumen { display: grid; gap: 2px; }
 .paseResumen b { font-size: 24px; font-weight: 900; }
 .paseResumen span { font-size: 14px; color: var(--tinta2); }
+.paseSub { margin: -10px 0 0; font-size: 13px; font-style: italic; color: #c9a86b; letter-spacing: 0.2px; }
+.paseIco[data-tema="despertar"] { background: linear-gradient(145deg, #3a2f22, #5c4324); box-shadow: inset 0 0 0 1px rgba(201, 168, 107, 0.6); color: #e7c98a; }
+
+/* Perfil de jugador (cabecera con avatar + estadísticas con icono) */
+.perfilEncabezado { display: flex; align-items: center; gap: 14px; }
+.perfilEncabezado h3 { margin: 0; font-size: 24px; }
+.perfilEncabezado p { margin: 2px 0 0; font-size: 15px; color: var(--tinta2); }
+.cifrasIco { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+.cifrasIco div { display: grid; justify-items: center; gap: 2px; padding: 10px 4px; border-radius: 12px; background: var(--sup2); }
+.cifrasIco b { font-size: 22px; font-weight: 900; }
+.cifrasIco span { font-size: 12px; color: var(--tinta2); }
+
+/* Panel de Ranked: nav vertical a la izquierda, contenido a la derecha */
+.rankedCuerpo { display: grid; grid-template-columns: 168px 1fr; min-height: 0; overflow: hidden; }
+.rankedNav { display: grid; align-content: start; gap: 2px; padding: 14px 8px; border-right: 2px solid var(--linea); background: var(--sup2); overflow-y: auto; }
+.rankedNav button { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border: 0; border-radius: 10px; background: transparent; color: var(--tinta2); font-size: 14px; font-weight: 800; text-align: left; cursor: pointer; }
+.rankedNav button[data-activo] { background: var(--sup4); color: var(--tinta); }
+.rankedNav button[data-activo] svg { color: var(--verde); }
+.rankedContenido { display: grid; gap: 14px; align-content: start; padding: 16px 20px 20px; overflow-y: auto; }
+.rankedContenido h3 { margin: 0; font-size: 18px; font-weight: 900; }
+.rankingLista { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.rankingLista li { display: grid; grid-template-columns: 40px 1fr auto auto; gap: 10px; align-items: center; padding: 9px 14px; border-radius: 10px; background: var(--sup3); font-size: 15px; }
+.rankingLista li[data-yo] { outline: 2px solid var(--verde); }
+.rankingLista small { color: var(--tinta2); font-size: 12px; }
+.rankingLista em { font-style: normal; font-weight: 900; }
+.recompensasRango { display: flex; flex-wrap: wrap; gap: 10px; margin: 0; padding: 0; list-style: none; }
+.recompensasRango li { display: grid; justify-items: center; gap: 6px; padding: 12px 16px; border-radius: 12px; background: var(--sup3); opacity: 0.55; }
+.recompensasRango li[data-alcanzada] { opacity: 1; background: var(--ok-bg); }
+.recompensasRango li[data-alcanzada] svg { display: none; }
+.recompensasRango b { font-size: 13px; font-weight: 900; }
 .pasePistas { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; margin: 0; padding: 0; list-style: none; }
 .pasePistas li { display: grid; justify-items: center; align-content: start; gap: 6px; padding: 10px 6px; border-radius: 12px; background: var(--sup3); color: var(--tinta2); text-align: center; font-size: 13px; }
 .pasePistas li b { font-size: 13px; font-weight: 800; color: var(--tinta); }
@@ -460,7 +490,10 @@
   .conexion { top: 62px; left: auto; right: 8px; transform: none; }
   .avisos { top: 112px; bottom: auto; right: 8px; }
   .modal[data-ancho="grande"] { width: 100%; }
-  .cifras { grid-template-columns: repeat(2, 1fr); }
+  .cifras, .cifrasIco { grid-template-columns: repeat(2, 1fr); }
+  .rankedCuerpo { grid-template-columns: 1fr; grid-template-rows: auto 1fr; }
+  .rankedNav { grid-auto-flow: column; justify-content: start; overflow-x: auto; border-right: 0; border-bottom: 2px solid var(--linea); }
+  .rankedNav button span { display: none; }
   .modalTop h2 { font-size: 22px; }
   .temporada { display: none; }
   .modalTop h2 + button { margin-left: auto; }

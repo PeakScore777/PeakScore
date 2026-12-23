@@ -25,6 +25,29 @@ async function miGrupo(userId: string): Promise<GrupoFila | null> {
   return (g as GrupoFila | null) ?? null;
 }
 
+export type HistorialFila = { modo: number; resultado: "victoria" | "derrota" | "empate"; mis_puntos: number; puntos_propios: number; puntos_rival: number; fecha: string | null; motivo: string | null };
+
+/**
+ * Historial (últimas partidas terminadas) y total de aciertos (respuestas correctas) de un jugador.
+ * Usa el marcador real de el_pvp_partidas (puntos_1/puntos_2) para mostrar el resultado como "5 - 1",
+ * no inventa una estadística de "kills" que este juego de preguntas no tiene.
+ */
+async function historialDe(userId: string, limite = 8): Promise<{ historial: HistorialFila[]; aciertos: number }> {
+  const { data: partR } = await supabaseAdmin.from("el_pvp_participantes").select("partida_id,equipo,puntos,aciertos").eq("user_id", userId).limit(200);
+  const parts = (partR ?? []) as { partida_id: string; equipo: number; puntos: number; aciertos: number }[];
+  const aciertos = parts.reduce((s, p) => s + (p.aciertos || 0), 0);
+  if (!parts.length) return { historial: [], aciertos };
+  const { data } = await supabaseAdmin.from("el_pvp_partidas").select("id,modo,estado,ganador,motivo,terminada_at,puntos_1,puntos_2").in("id", parts.map((p) => p.partida_id)).eq("estado", "terminada").order("terminada_at", { ascending: false }).limit(limite);
+  const mine = new Map(parts.map((p) => [p.partida_id, p]));
+  const historial = ((data ?? []) as { id: string; modo: number; ganador: number | null; motivo: string | null; terminada_at: string | null; puntos_1: number; puntos_2: number }[]).map((p) => {
+    const m = mine.get(p.id)!;
+    const propios = m.equipo === 1 ? p.puntos_1 : p.puntos_2;
+    const rival = m.equipo === 1 ? p.puntos_2 : p.puntos_1;
+    return { modo: p.modo, resultado: (p.ganador === 0 || p.ganador === null ? "empate" : p.ganador === m.equipo ? "victoria" : "derrota") as HistorialFila["resultado"], mis_puntos: m.puntos, puntos_propios: propios, puntos_rival: rival, fecha: p.terminada_at, motivo: p.motivo };
+  });
+  return { historial, aciertos };
+}
+
 /** Perfil público de otro jugador del lobby (por los 12 primeros caracteres de su id): lo que ya muestra el ranking. */
 async function perfil(key: string) {
   const { data } = await supabaseAdmin.from("profiles").select("id,full_name").gte("id", `${key}0-0000-0000-000000000000`).lte("id", `${key}f-ffff-ffff-ffffffffffff`).limit(2);
@@ -32,7 +55,8 @@ async function perfil(key: string) {
   if (lista.length !== 1) return fail("No se encontró ese jugador.", 404);
   const { data: j } = await supabaseAdmin.from("el_pvp_jugadores").select("rating,partidas,victorias,derrotas,empates").eq("user_id", lista[0].id).maybeSingle();
   const s = j ?? { rating: 1000, partidas: 0, victorias: 0, derrotas: 0, empates: 0 };
-  return ok({ nombre: nombreDe(lista[0].full_name), rating: s.rating, rango: rangoDe(s.rating), partidas: s.partidas, victorias: s.victorias, derrotas: s.derrotas, empates: s.empates });
+  const { historial, aciertos } = await historialDe(lista[0].id);
+  return ok({ nombre: nombreDe(lista[0].full_name), rating: s.rating, rango: rangoDe(s.rating), partidas: s.partidas, victorias: s.victorias, derrotas: s.derrotas, empates: s.empates, aciertos, historial });
 }
 
 export async function GET(request: Request) {
@@ -42,12 +66,12 @@ export async function GET(request: Request) {
   const key = new URL(request.url).searchParams.get("perfil");
   if (key !== null) return KEY.test(key) ? perfil(key) : fail("Jugador no válido.", 400);
 
-  const [yoR, perfilR, colaR, topR, partR, grupo] = await Promise.all([
+  const [yoR, perfilR, colaR, topR, historialR, grupo] = await Promise.all([
     supabaseAdmin.from("el_pvp_jugadores").select("rating,partidas,victorias,derrotas,empates").eq("user_id", userId).maybeSingle(),
     supabaseAdmin.from("profiles").select("full_name").eq("id", userId).maybeSingle(),
     supabaseAdmin.from("el_pvp_cola").select("modo"),
     supabaseAdmin.from("el_pvp_jugadores").select("user_id,rating,victorias,derrotas,partidas").order("rating", { ascending: false }).limit(10),
-    supabaseAdmin.from("el_pvp_participantes").select("partida_id,equipo,puntos").eq("user_id", userId).limit(40),
+    historialDe(userId),
     miGrupo(userId),
   ]);
   if (colaR.error) return fail("El Dorado en línea aún no está activo en este servidor.", 503);
@@ -70,22 +94,11 @@ export async function GET(request: Request) {
     for (const p of (data ?? []) as { id: string; full_name: string | null }[]) nombres.set(p.id, nombreDe(p.full_name));
   }
 
-  const parts = (partR.data ?? []) as { partida_id: string; equipo: number; puntos: number }[];
-  let historial: { modo: number; resultado: "victoria" | "derrota" | "empate"; mis_puntos: number; fecha: string | null; motivo: string | null }[] = [];
-  if (parts.length) {
-    const { data } = await supabaseAdmin.from("el_pvp_partidas").select("id,modo,estado,ganador,motivo,terminada_at").in("id", parts.map((p) => p.partida_id)).eq("estado", "terminada").order("terminada_at", { ascending: false }).limit(8);
-    const mine = new Map(parts.map((p) => [p.partida_id, p]));
-    historial = ((data ?? []) as { id: string; modo: number; ganador: number | null; motivo: string | null; terminada_at: string | null }[]).map((p) => {
-      const m = mine.get(p.id)!;
-      return { modo: p.modo, resultado: p.ganador === 0 || p.ganador === null ? "empate" : p.ganador === m.equipo ? "victoria" : "derrota", mis_puntos: m.puntos, fecha: p.terminada_at, motivo: p.motivo };
-    });
-  }
-
   return ok({
-    yo: { id: userId, key: userId.slice(0, 12), nombre: nombreDe(perfilR.data?.full_name), rating: yo.rating, partidas: yo.partidas, victorias: yo.victorias, derrotas: yo.derrotas, empates: yo.empates, rango: rangoDe(yo.rating) },
+    yo: { id: userId, key: userId.slice(0, 12), nombre: nombreDe(perfilR.data?.full_name), rating: yo.rating, partidas: yo.partidas, victorias: yo.victorias, derrotas: yo.derrotas, empates: yo.empates, aciertos: historialR.aciertos, rango: rangoDe(yo.rating) },
     colas,
     ranking: top.map((t, i) => ({ puesto: i + 1, nombre: nombres.get(t.user_id) ?? "Aventurero", rating: t.rating, victorias: t.victorias, derrotas: t.derrotas, rango: rangoDe(t.rating).nombre, yo: t.user_id === userId })),
-    historial,
+    historial: historialR.historial,
     grupo: grupo ? {
       id: grupo.id, modo: grupo.modo, soy_lider: grupo.lider === userId, lider_key: grupo.lider.slice(0, 12),
       miembros: miembros.map((m) => ({ key: m.user_id.slice(0, 12), nombre: nombres.get(m.user_id) ?? "Aventurero", lider: m.user_id === grupo.lider, yo: m.user_id === userId })),

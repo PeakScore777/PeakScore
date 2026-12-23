@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import JuegoApp from "@/components/game/JuegoApp";
+import ElDoradoLoader from "@/components/game/ElDoradoLoader";
 
 export const metadata: Metadata = {
   title: "El Dorado: Los Saberes Perdidos | PeakScore",
@@ -7,5 +7,5 @@ export const metadata: Metadata = {
 };
 
 export default function ElDoradoPage() {
-  return <JuegoApp />;
+  return <ElDoradoLoader />;
 }

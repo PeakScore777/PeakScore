@@ -48,7 +48,10 @@
   gap: 28px;
   padding: 24px;
   box-sizing: border-box;
-  background: #050609;
+  background:
+    linear-gradient(180deg, rgba(3, 5, 11, 0.52) 0%, rgba(3, 5, 11, 0.38) 46%, rgba(3, 5, 11, 0.68) 100%),
+    url("/game/duelos/duelos-6v6-fondo.webp") center center / cover no-repeat,
+    #050609;
   color: #f7f8fb;
   font-family: var(--f);
 }

@@ -273,7 +273,7 @@ export class LobbyMotor {
         const c = padXY(p, lado);
         add(c.x, c.y - 26, 8, () => {
           const e = this.estadoPortales.get(p.modo);
-          dibujarPad(g, c.x, c.y, lado, Boolean((lado === 0 ? e?.izq : e?.der)?.length), this.padId === `${p.modo}:${lado}`, this.t);
+          dibujarPad(g, c.x, c.y, ((lado === 0 ? e?.izq.length : e?.der.length) ?? 0) >= p.modo, this.padId === `${p.modo}:${lado}`, this.t);
         });
       }
       add(p.x, p.y, 110, () => {

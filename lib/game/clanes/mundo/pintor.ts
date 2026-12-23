@@ -197,7 +197,7 @@ export function pintarChunk(lod: number, cx: number, cy: number, sp: Sprites): C
   g.lineJoin = "round";
   const R = redes();
   // Solo las parcelas compradas despejan el bosque: el territorio base conserva su vegetación.
-  const TC = TERR.filter((c) => c.lote !== undefined && c.x + c.r + 50 > x0 && c.x - c.r - 50 < x0 + S && c.y + c.r + 50 > y0 && c.y - c.r - 50 < y0 + S);
+  const TC = TERR.filter((c) => (c.lote !== undefined || c.limpio) && c.x + c.r + 50 > x0 && c.x - c.r - 50 < x0 + S && c.y + c.r + 50 > y0 && c.y - c.r - 50 < y0 + S);
   const dentro = (px: number, py: number, m: number) => px > x0 - m && px < x0 + S + m && py > y0 - m && py < y0 + S + m;
   const trazo = (pts: [number, number][], ancho: number[], f: (i: number) => number, color: string, extra = 0, omitir?: boolean[]) => {
     g.strokeStyle = color;

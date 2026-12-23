@@ -362,9 +362,9 @@
 .modal { display: grid; grid-template-rows: auto 1fr; width: min(500px, 100%); max-height: min(640px, 100%); overflow: hidden; border-radius: 16px; background: var(--sup); box-shadow: 0 18px 50px rgba(20, 30, 45, 0.5); }
 .modal[data-ancho="grande"] { width: min(760px, 100%); }
 .modal[data-ancho="pase"] {
-  width: min(1080px, calc(100vw - 232px));
-  height: min(700px, calc(100dvh - 40px));
-  max-height: min(700px, calc(100dvh - 40px));
+  width: min(980px, calc(100vw - 280px));
+  height: min(540px, calc(100dvh - 110px));
+  max-height: min(540px, calc(100dvh - 110px));
   min-height: 0;
   grid-template-rows: auto minmax(0, 1fr);
   border: 3px solid #a87532;
@@ -474,14 +474,14 @@
   min-height: 0;
   height: 100%;
   overflow: hidden;
-  background: linear-gradient(145deg, #f7e8bd 0%, #edcf85 58%, #e2bd68 100%);
+  background: linear-gradient(145deg, #e9c66e 0%, #d9ad4e 58%, #c99231 100%);
 }
 .paseNav {
   display: grid;
   align-content: center;
-  gap: 12px;
-  flex: 0 0 174px;
-  width: 174px;
+  gap: 11px;
+  flex: 0 0 150px;
+  width: 150px;
   padding: 0;
   background: transparent;
 }
@@ -517,13 +517,14 @@
 .paseTabPanel {
   display: grid;
   grid-template-rows: auto auto minmax(0, 1fr);
-  gap: 12px;
+  align-content: start;
+  gap: 10px;
   min-width: 0;
   min-height: 0;
   overflow: hidden;
-  padding: 16px 18px 18px;
-  background: linear-gradient(145deg, #fff0c5 0%, #f1d995 54%, #e9ca7b 100%);
-  color: #50330f;
+  padding: 13px 15px 14px;
+  background: linear-gradient(145deg, #f6df9e 0%, #ecc96f 54%, #dfb450 100%);
+  color: #4b300e;
 }
 .paseProgressHead,
 .paseQuestHead {
@@ -534,7 +535,7 @@
   min-width: 0;
 }
 .paseProgressHead h3,
-.paseQuestHead h3 { margin: 0; color: #55350f; font-size: 19px; font-weight: 950; }
+.paseQuestHead h3 { margin: 0; color: #4b2e08; font-size: 19px; font-weight: 950; }
 .paseProgressHead p,
 .paseQuestHead p { margin: 3px 0 0; color: rgba(83, 54, 17, 0.76); font-size: 12px; font-weight: 700; }
 .paseLevel { display: grid; justify-items: end; gap: 2px; flex: none; }
@@ -590,32 +591,20 @@
 }
 .paseQuest {
   display: grid;
-  grid-template-columns: 46px minmax(0, 1fr) auto;
+  grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
   gap: 12px;
-  min-height: 76px;
-  padding: 9px 12px;
-  border: 1px solid #c49748;
-  border-left: 4px solid #a8782d;
+  min-height: 68px;
+  padding: 9px 13px;
+  border: 1px solid #bf913d;
   border-radius: 10px;
-  background: linear-gradient(105deg, rgba(255, 248, 222, 0.92), rgba(230, 196, 119, 0.94));
-  box-shadow: 0 3px 9px rgba(104, 70, 19, 0.16), inset 0 1px 0 rgba(255, 255, 255, 0.68);
+  background: linear-gradient(105deg, #f8e8b9 0%, #edcf82 55%, #e6c16b 100%);
+  box-shadow: 0 2px 6px rgba(111, 74, 17, 0.14), inset 0 1px 0 rgba(255, 255, 255, 0.68);
 }
-.paseQuest[data-completa] { border-left-color: #459956; background: linear-gradient(105deg, #e4f2d7, #c8e3a8); }
-.paseQuestIcon {
-  display: grid;
-  place-items: center;
-  width: 42px;
-  height: 42px;
-  border: 1px solid #c69b4c;
-  border-radius: 10px;
-  background: rgba(255, 255, 255, 0.58);
-  color: #855719;
-}
-.paseQuest[data-completa] .paseQuestIcon { color: #32844a; border-color: #6eaa6b; }
+.paseQuest[data-completa] { border-color: #8db66c; background: linear-gradient(105deg, #e7f2d2, #cde2a4); }
 .paseQuestMain { display: grid; gap: 7px; min-width: 0; }
-.paseQuestCopy b { display: block; color: #56370f; font-size: 14px; font-weight: 950; }
-.paseQuestCopy p { margin: 2px 0 0; color: rgba(78, 52, 16, 0.76); font-size: 11px; line-height: 1.3; }
+.paseQuestCopy b { display: block; color: #452a08; font-size: 14px; font-weight: 950; }
+.paseQuestCopy p { margin: 2px 0 0; color: #694a19; font-size: 11px; line-height: 1.3; }
 .paseQuestTrack { display: flex; align-items: center; gap: 8px; }
 .paseQuestTrack > div { height: 6px; flex: 1; overflow: hidden; border-radius: 999px; background: rgba(104, 72, 22, 0.22); }
 .paseQuestTrack i { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, #bd862f, #ffe29b); }
@@ -677,7 +666,7 @@
 .pasePistas li[data-hecho] { opacity: 0.7; }
 .pasePistas small { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; font-weight: 800; }
 .pasePistas .btnVerde { padding: 6px 12px; font-size: 13px; }
-.paseN { font-size: 22px; font-weight: 900; color: var(--tinta); }
+.paseN { font-size: 21px; font-weight: 950; color: #4b2e08 !important; text-shadow: 0 1px 0 rgba(255,255,255,0.42); }
 .enlace { color: var(--verde2); font-weight: 900; }
 
 /* ---- Partida encontrada y partida */
@@ -792,19 +781,19 @@
 .paseFila { display: flex; gap: 10px; margin: 0; padding: 4px 2px; list-style: none; width: max-content; }
 .paseFila li {
   display: grid;
-  grid-template-rows: 22px 88px minmax(44px, 1fr) 30px;
+  grid-template-rows: 22px 84px minmax(40px, 1fr) 28px;
   justify-items: center;
   align-items: center;
   align-content: stretch;
   gap: 6px;
-  flex: 0 0 150px;
+  flex: 0 0 142px;
   flex-shrink: 0;
-  width: 150px;
-  min-width: 150px;
-  max-width: 150px;
-  height: 254px;
-  min-height: 254px;
-  max-height: 254px;
+  width: 142px;
+  min-width: 142px;
+  max-width: 142px;
+  height: 226px;
+  min-height: 226px;
+  max-height: 226px;
   box-sizing: border-box;
   padding: 9px 8px;
   border: 1px solid #c19447;
@@ -936,7 +925,7 @@
   .veloPase { flex-direction: column; align-items: stretch; justify-content: center; gap: 9px; padding: 8px; }
   .paseNav { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-flow: column; gap: 8px; flex: none; width: 100%; padding: 0; border: 0; }
   .paseNav button { min-height: 42px; font-size: 13px; }
-  .modal[data-ancho="pase"] { width: 100%; height: min(620px, calc(100dvh - 82px)); max-height: calc(100dvh - 82px); }
+  .modal[data-ancho="pase"] { width: 100%; height: min(520px, calc(100dvh - 82px)); max-height: calc(100dvh - 82px); }
   .paseHeader { min-height: 70px; gap: 8px; padding: 7px 8px; }
   .paseHeaderOrb { width: 60px; height: 60px; }
   .paseHeaderInfo h2 { font-size: clamp(17px, 3.5vw, 24px); }
@@ -954,13 +943,12 @@
   .paseLevel b { font-size: 11px; }
   .paseLevel small { font-size: 9px; }
   .paseFila { gap: 8px; }
-  .paseFila li { flex-basis: 136px; width: 136px; min-width: 136px; max-width: 136px; height: 230px; min-height: 230px; max-height: 230px; grid-template-rows: 18px 76px minmax(38px, 1fr) 28px; gap: 5px; padding: 7px 6px; }
+  .paseFila li { flex-basis: 132px; width: 132px; min-width: 132px; max-width: 132px; height: 210px; min-height: 210px; max-height: 210px; grid-template-rows: 18px 70px minmax(36px, 1fr) 26px; gap: 5px; padding: 7px 6px; }
   .premioArte { width: 76px; height: 76px; }
   .paseFila li b { font-size: 11px; }
   .paseFila li small { height: 28px; font-size: 10px; }
-  .paseQuest { grid-template-columns: 36px minmax(0, 1fr); gap: 8px; min-height: 70px; padding: 8px; }
-  .paseQuestIcon { width: 34px; height: 34px; }
-  .paseQuestStatus { grid-column: 2; justify-self: start; margin-top: -3px; }
+  .paseQuest { grid-template-columns: minmax(0, 1fr) auto; gap: 8px; min-height: 62px; padding: 8px 10px; }
+  .paseQuestStatus { grid-column: auto; justify-self: end; margin-top: 0; }
   .paseQuestCopy b { font-size: 12px; }
   .paseQuestCopy p { font-size: 10px; }
   .paseQuestNote { font-size: 9px; }

@@ -86,6 +86,11 @@ async function ensureOffer(offerId: string) {
   if (error) throw Object.assign(new Error(error.message), { code: error.code });
 }
 
+/** Garantiza que una recompensa cosmética del pase exista como oferta antes de reclamarla. */
+export async function ensurePvpPassOffer(offerId: string): Promise<void> {
+  await ensureOffer(offerId);
+}
+
 export type BossReward =
   | { estado: "sin-sesion" | "no-disponible" }
   | { estado: "otorgado" | "ya-tenia" | "faltan"; offer: string; nombre: string; monedas: number; saldo: number; faltan: number };

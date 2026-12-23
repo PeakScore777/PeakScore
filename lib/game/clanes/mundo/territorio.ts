@@ -10,7 +10,7 @@ import { MUNDO } from "./zonas";
 
 export type Punto = [number, number];
 /** `r` es el radio que contiene todo el polígono (para descartar rápido); `re` es el radio de un círculo de igual superficie (para choques). */
-export type Circulo = { x: number; y: number; r: number; re?: number; poly?: Punto[]; lote?: number };
+export type Circulo = { x: number; y: number; r: number; re?: number; poly?: Punto[]; lote?: number; limpio?: boolean };
 export type TerritorioClan = Circulo & { clan: string; color: string };
 
 /** Radio del territorio base en metros: 50 m al fundar, 112 m en el nivel 40 (las plazas están a ≥250 m: nunca chocan). */
@@ -269,11 +269,13 @@ export function lotesDe(plaza: { x: number; y: number }, propios: Iterable<numbe
 export function territoriosDe(
   clanes: { id: string; color: string; px: number; py: number; nivel: number }[],
   lotes: Map<string, number[]> | Record<string, number[]>,
+  bosquesDespejados: Iterable<string> = [],
 ): TerritorioClan[] {
   const get = (id: string) => (lotes instanceof Map ? lotes.get(id) : lotes[id]) ?? [];
+  const despejados = new Set(bosquesDespejados);
   const out: TerritorioClan[] = [];
   for (const c of clanes) {
-    out.push({ clan: c.id, color: c.color, x: c.px, y: c.py, r: Math.ceil(radioBase(c.nivel) * 1.12), re: radioBase(c.nivel), poly: manchaBase(c.px, c.py, c.nivel) });
+    out.push({ clan: c.id, color: c.color, x: c.px, y: c.py, r: Math.ceil(radioBase(c.nivel) * 1.12), re: radioBase(c.nivel), poly: manchaBase(c.px, c.py, c.nivel), limpio: despejados.has(c.id) });
     for (const id of get(c.id)) {
       if (id < 0 || id >= NLOTES) continue;
       const g = geometriaLote({ x: c.px, y: c.py }, id);

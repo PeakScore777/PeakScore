@@ -48,6 +48,13 @@ export async function edificiosMapa(): Promise<{ activo: boolean; edificios: Rec
   return { activo: true, edificios: r.data ?? {} };
 }
 
+/** Clanes que ya despejaron la vegetación de su territorio base. */
+export async function bosquesDespejadosMapa(): Promise<{ activo: boolean; clanes: string[] }> {
+  const r = await rpc<string[]>("el_bosques_despejados_mapa", {});
+  if (!r.ok) return { activo: false, clanes: [] };
+  return { activo: true, clanes: r.data ?? [] };
+}
+
 /** Errores de Postgres → mensajes claros (sin filtrar detalles internos). */
 const MENSAJES: Record<string, [string, number]> = {
   "28000": ["Inicia sesión para jugar en línea.", 401],

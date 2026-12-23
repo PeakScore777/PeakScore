@@ -4,6 +4,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import Link from "next/link";
 import { supabase } from "@/lib/supabase/browser";
 import styles from "@/components/game/clanes/clanes.module.css";
+import EjercitoPantalla from "@/components/game/clanes/EjercitoPantalla";
 import MundoClanes from "@/components/game/clanes/MundoClanes";
 import { ETAPAS } from "@/components/game/clanes/fortaleza";
 import FortalezaPantalla, { ESTRUCTURA, sumaNiveles } from "@/components/game/clanes/FortalezaPantalla";
@@ -45,9 +46,9 @@ type Panel = {
 };
 type Pregunta = { asignacion: string; enunciado: string; pasaje: string | null; pasajeTitulo: string | null; opciones: string[]; materia: string; dificultad: number };
 
-const TABS = ["mapa", "clan", "fortaleza", "honor", "exploracion", "guerras", "historial", "buscar"] as const;
-const TAB_LABEL: Record<(typeof TABS)[number], string> = { mapa: "Mapa", clan: "Mi clan", fortaleza: "Fortaleza", honor: "Honor", exploracion: "Explorar", guerras: "Guerras", historial: "Historial", buscar: "Buscar" };
-const TAB_ICONO: Record<(typeof TABS)[number], NombreIcono> = { mapa: "mapa", clan: "clan", fortaleza: "fortaleza", honor: "honor", exploracion: "exploracion", guerras: "guerras", historial: "historial", buscar: "buscar" };
+const TABS = ["mapa", "clan", "fortaleza", "honor", "ejercito", "exploracion", "guerras", "historial", "buscar"] as const;
+const TAB_LABEL: Record<(typeof TABS)[number], string> = { mapa: "Mapa", clan: "Mi clan", fortaleza: "Fortaleza", honor: "Honor", ejercito: "Ejército", exploracion: "Explorar", guerras: "Guerras", historial: "Historial", buscar: "Buscar" };
+const TAB_ICONO: Record<(typeof TABS)[number], NombreIcono> = { mapa: "mapa", clan: "clan", fortaleza: "fortaleza", honor: "honor", ejercito: "ejercito", exploracion: "exploracion", guerras: "guerras", historial: "historial", buscar: "buscar" };
 const ROL: Record<Rol, string> = { lider: "Líder", colider: "Colíder", oficial: "Oficial", miembro: "Miembro" };
 const REGION: Record<string, string> = Object.fromEntries(ZONAS.map((z) => [z.id, z.nombre]));
 const EMBLEMAS = ["sol", "jaguar", "condor", "serpiente", "luna", "montana", "rana", "colibri", "mascara", "espiral"];
@@ -356,6 +357,8 @@ export default function ClanesApp() {
         <div className={styles.mapaPersistente} hidden={tab !== "mapa"}>
           <MundoClanes {...mapaProps} activo={tab === "mapa"} />
         </div>
+
+        {tab === "ejercito" && clan && <EjercitoPantalla puede={Boolean(puede("mejorar"))} coins={coins} onCoins={setCoins} avisar={avisar} />}
 
         {tab === "exploracion" && (
           <section className={styles.explora}>

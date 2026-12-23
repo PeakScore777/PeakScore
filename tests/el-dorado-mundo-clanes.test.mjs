@@ -234,3 +234,24 @@ test("parcelas: intersección real de polígonos y motivos de bloqueo", async ()
   const lejos = { x: objetivo.x, y: objetivo.y, r: 2, poly: cuad(objetivo.x + objetivo.r * 3, objetivo.y, 4) };
   assert.equal(T.lotesDe(plaza, [], [lejos]).find((l) => l.id === objetivo.id).bloqueo, null);
 });
+
+test("ejército: catálogo con precios escalonados, capacidad por cuartel y tiempos que mejoran", async () => {
+  const E = await jiti.import("../lib/game/clanes/ejercito.ts");
+  const ids = E.UNIDADES.map((u) => u.id);
+  assert.deepEqual(ids, ["espadachin", "lancero", "arquero", "caballeria", "caballero_pesado", "guardia_real"]);
+  // Precios y requisitos crecen con la potencia; ninguno es gratis.
+  const costos = E.UNIDADES.map((u) => u.costo);
+  assert.ok(costos.every((c, i) => c > 0 && (i === 0 || c >= costos[i - 1])), "precios escalonados");
+  assert.ok(E.UNIDAD_POR_ID.get("guardia_real").costo >= 10 * E.UNIDAD_POR_ID.get("espadachin").costo, "la élite es extremadamente cara");
+  assert.ok(E.UNIDAD_POR_ID.get("caballeria").velocidad > E.UNIDAD_POR_ID.get("espadachin").velocidad, "la caballería es rápida");
+  assert.ok(E.UNIDAD_POR_ID.get("caballero_pesado").salud > E.UNIDAD_POR_ID.get("caballeria").salud, "el pesado es más resistente");
+  assert.ok(E.UNIDADES.every((u) => /^[a-z_]{3,24}$/.test(u.id) && u.cuartel >= 1 && u.dano > 0 && u.salud > 0));
+  assert.equal(E.capacidadEjercito(0), 8);
+  assert.equal(E.capacidadEjercito(1) - E.capacidadEjercito(0), 4, "la base calcula la capacidad con estos mismos dos números");
+  assert.ok(E.capacidadEjercito(40) > E.capacidadEjercito(10));
+  assert.deepEqual(E.desbloqueadas(2).map((u) => u.id), ["espadachin"]);
+  assert.equal(E.desbloqueadas(40).length, 6);
+  const esp = E.UNIDAD_POR_ID.get("espadachin");
+  assert.ok(E.segundosEntrenamiento(esp, 40) < E.segundosEntrenamiento(esp, 1), "un cuartel alto entrena más rápido");
+  assert.ok(E.segundosEntrenamiento(esp, 40) >= 0.6 * esp.entrenamiento - 1, "la mejora tiene techo");
+});

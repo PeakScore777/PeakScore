@@ -409,6 +409,7 @@
 .dockBtn[data-t="clan"] { --tc: #f2574a; }
 .dockBtn[data-t="fortaleza"] { --tc: #ff9a1f; }
 .dockBtn[data-t="honor"] { --tc: #f2b705; }
+.dockBtn[data-t="ejercito"] { --tc: #c0392b; }
 .dockBtn[data-t="exploracion"] { --tc: #12b3a6; }
 .dockBtn[data-t="guerras"] { --tc: #c2392b; }
 .dockBtn[data-t="historial"] { --tc: #a9783f; }
@@ -464,3 +465,29 @@
 
 .mapaPersistente { position: absolute; inset: 0; }
 .mapaPersistente[hidden] { display: none; }
+
+/* Ejército */
+.ejercito { display: grid; gap: 14px; padding: 18px; border: 4px solid var(--borde); border-radius: 22px; background: #fff8e6; color: var(--tinta); box-shadow: 0 6px 0 var(--borde), 0 18px 30px rgba(60, 35, 10, 0.18); }
+.ejercito h2 { margin: 0 0 8px; font-size: 24px; font-weight: 900; }
+.ejercito h3 { margin: 0 0 2px; font-size: 18px; font-weight: 900; }
+.ejercito p { margin: 4px 0; }
+.ejercitoResumen { display: flex; align-items: flex-start; justify-content: space-between; gap: 14px; flex-wrap: wrap; }
+.ejercitoResumen > div { flex: 1 1 280px; min-width: 0; }
+.barra { height: 14px; overflow: hidden; border: 3px solid var(--borde); border-radius: 999px; background: #e9dcc0; }
+.barra > i { display: block; height: 100%; border-radius: 999px; background: linear-gradient(180deg, #ffd96a, #e0a526); transition: width 0.6s linear; }
+.tropas { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 420px), 1fr)); gap: 12px; margin: 0; padding: 0; list-style: none; }
+.tropa { display: flex; gap: 12px; padding: 12px; border: 3px solid var(--borde); border-radius: 18px; background: #fff; }
+.tropa[data-bloqueada] { opacity: 0.6; }
+.tropa > canvas { flex: none; align-self: flex-start; border-radius: 12px; background: radial-gradient(circle at 50% 85%, rgba(224, 165, 38, 0.28), transparent 70%); }
+.tropaDatos { flex: 1; min-width: 0; }
+.tropaDatos h3 small { color: #8a6d1e; font-size: 14px; }
+.tropaStats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px 10px; margin: 8px 0; }
+.tropaStats div { display: grid; }
+.tropaStats dt { font-size: 11px; font-weight: 800; color: #7a6244; }
+.tropaStats dd { display: flex; align-items: center; gap: 3px; margin: 0; font-weight: 900; }
+.entrena { display: grid; gap: 4px; margin: 6px 0; font-size: 12px; font-weight: 800; }
+.asignar, .reclutar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 8px; }
+.asignar select { padding: 8px 10px; border: 3px solid var(--borde); border-radius: 12px; background: #fff; color: var(--tinta); font: inherit; font-weight: 800; }
+.cant { min-width: 38px; padding: 6px 8px; border: 3px solid var(--borde); border-radius: 10px; background: #fff; color: var(--tinta); font: inherit; font-weight: 900; cursor: pointer; }
+.cant[aria-pressed="true"] { background: #ffd54a; }
+@media (max-width: 520px) { .tropa { flex-direction: column; } .tropa > canvas { align-self: center; } }

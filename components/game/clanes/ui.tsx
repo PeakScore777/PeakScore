@@ -14,6 +14,7 @@ const P = {
   fortaleza: <><path d="M3 21V9h3V6h2v3h2V6h4v3h2V6h2v3h3v12z" /><path d="M10.5 21v-5a1.5 1.5 0 0 1 3 0v5" /></>,
   honor: <><path d="m12 3 2.6 5.4 5.9.8-4.3 4.1 1 5.9L12 16.4 6.8 19.2l1-5.9L3.5 9.2l5.9-.8z" /></>,
   exploracion: <><circle cx="12" cy="12" r="9" /><path d="m15.5 8.5-2 5-5 2 2-5z" /></>,
+  ejercito: <><path d="M12 3 5 6v5c0 4.4 2.9 8 7 10 4.1-2 7-5.6 7-10V6l-7-3Z" /><path d="M12 8v8M9 11h6" /></>,
   guerras: <><path d="m4 4 9 9M20 4l-9 9" /><path d="m4 20 3-3M20 20l-3-3M6.5 14.5l3 3M17.5 14.5l-3 3" /><path d="M13 13 20 20M11 13 4 20" /></>,
   historial: <><path d="M6 3h11a2 2 0 0 1 2 2v13a3 3 0 0 1-3 3H8a3 3 0 0 1-3-3V4" /><path d="M9 8h7M9 12h7M9 16h4" /></>,
   buscar: <><circle cx="10.5" cy="10.5" r="6.5" /><path d="m15.5 15.5 5 5" /></>,

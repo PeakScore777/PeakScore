@@ -6,7 +6,7 @@ import { fileURLToPath } from "node:url";
 
 const raiz = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const jiti = createJiti(import.meta.url, { alias: { "@": raiz } });
-const { PORTALES, padXY, padEn } = await jiti.import("@/lib/game/duelos/lobby-mapa");
+const { PORTALES, padXY, padEn, ladoCompleto } = await jiti.import("@/lib/game/duelos/lobby-mapa");
 const { NIVELES, nivelPvp, puntosPvp } = await jiti.import("@/lib/game/duelos/pase-pvp");
 
 test("pararse en una plataforma la detecta y salir la libera", () => {
@@ -15,6 +15,20 @@ test("pararse en una plataforma la detecta y salir la libera", () => {
     assert.deepEqual(padEn(c.x, c.y), { modo: p.modo, lado });
     assert.equal(padEn(c.x, c.y + 60), null);
   }
+});
+
+test("cada lado permanece rojo hasta completar sus propios cupos", () => {
+  for (const portal of PORTALES) {
+    assert.equal(ladoCompleto(0, portal.modo), false, `${portal.modo}v${portal.modo}: vacío no está completo`);
+    if (portal.modo > 1) {
+      assert.equal(ladoCompleto(portal.modo - 1, portal.modo), false, `${portal.modo}v${portal.modo}: un cupo libre sigue incompleto`);
+    }
+    assert.equal(ladoCompleto(portal.modo, portal.modo), true, `${portal.modo}v${portal.modo}: el equipo lleno está completo`);
+  }
+
+  // En un 2v2, completar la izquierda no vuelve verde a la derecha.
+  assert.equal(ladoCompleto(2, 2), true);
+  assert.equal(ladoCompleto(1, 2), false);
 });
 
 test("Pase PvP: niveles crecientes, recompensas únicas y propias", () => {

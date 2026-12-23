@@ -18,6 +18,11 @@ export const PORTALES: Portal[] = MODOS.map((m, i) => ({ modo: m.modo, nombre: m
 export const PAD_RADIO = 19;
 export const PAD_DY = 98;
 export const padXY = (p: Portal, lado: 0 | 1) => ({ x: p.x + (lado === 0 ? -32 : 32), y: p.y + PAD_DY });
+/** Un equipo solo está completo cuando alcanza todos los cupos de su lado. */
+export function ladoCompleto(ocupantes: number, cupos: number): boolean {
+  return Number.isFinite(ocupantes) && Number.isFinite(cupos) && cupos > 0 && ocupantes >= cupos;
+}
+
 export function padEn(x: number, y: number): { modo: number; lado: 0 | 1 } | null {
   for (const p of PORTALES) for (const lado of [0, 1] as const) {
     const c = padXY(p, lado);

@@ -360,8 +360,16 @@
 @keyframes aparece { from { opacity: 0; } }
 .modal { display: grid; grid-template-rows: auto 1fr; width: min(500px, 100%); max-height: min(640px, 100%); overflow: hidden; border-radius: 16px; background: var(--sup); box-shadow: 0 18px 50px rgba(20, 30, 45, 0.5); }
 .modal[data-ancho="grande"] { width: min(760px, 100%); }
-.modal[data-ancho="pase"] { width: min(1040px, 100%); }
-.modal[data-ancho="pase"] .modalTop { border-bottom: 0; }
+.modal[data-ancho="pase"] {
+  width: min(1120px, 100%);
+  max-height: min(700px, 100%);
+  min-height: 0;
+  grid-template-rows: auto minmax(0, 1fr);
+  border: 3px solid #a87532;
+  border-radius: 16px;
+  background: #21170f;
+  box-shadow: 0 24px 70px rgba(0, 0, 0, 0.62), inset 0 0 0 1px rgba(255, 222, 151, 0.16);
+}
 .modalTop { display: flex; align-items: center; gap: 14px; padding: 12px 14px 12px 20px; border-bottom: 2px solid var(--linea); }
 .modalTop h2 { margin: 0; font-size: 28px; font-weight: 900; }
 .temporada { margin-right: auto; font-size: 14px; color: var(--tinta2); }
@@ -402,6 +410,234 @@
 .paseResumen span { font-size: 14px; color: var(--tinta2); }
 .paseSub { margin: -10px 0 0; font-size: 13px; font-style: italic; color: #c9a86b; letter-spacing: 0.2px; }
 .paseIco[data-tema="despertar"] { background: linear-gradient(145deg, #3a2f22, #5c4324); box-shadow: inset 0 0 0 1px rgba(201, 168, 107, 0.6); color: #e7c98a; }
+/* Mini pase The Awakening: estructura Rewards / Quests inspirada en los eventos de lobby. */
+.paseHeader {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-height: 88px;
+  box-sizing: border-box;
+  padding: 9px 14px;
+  border-bottom: 3px solid #a87532;
+  background: linear-gradient(105deg, #4a3018 0%, #302012 56%, #21170f 100%);
+  color: #fff4d4;
+}
+.paseHeaderOrb {
+  display: block;
+  flex: none;
+  width: 76px;
+  height: 76px;
+  object-fit: contain;
+  filter: drop-shadow(0 4px 4px rgba(0, 0, 0, 0.48));
+}
+.paseHeaderInfo { display: grid; gap: 3px; min-width: 0; flex: 1; }
+.paseHeaderInfo h2 {
+  margin: 0;
+  color: #ffe4a4;
+  font-size: clamp(22px, 2.8vw, 32px);
+  line-height: 1.05;
+  font-weight: 950;
+  letter-spacing: 0.45px;
+  text-shadow: 0 2px 0 #39210e, 0 3px 8px rgba(0, 0, 0, 0.42);
+}
+.paseHeaderInfo p {
+  margin: 0;
+  color: rgba(255, 238, 200, 0.78);
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.25;
+}
+.pasePoints {
+  display: grid;
+  justify-items: center;
+  gap: 1px;
+  flex: none;
+  min-width: 142px;
+  padding: 7px 14px;
+  border: 2px solid #cda35a;
+  border-radius: 12px;
+  background: linear-gradient(180deg, #241b12, #120f0b);
+  color: #ffe6ad;
+  box-shadow: inset 0 0 0 1px rgba(255, 232, 176, 0.12), 0 3px 10px rgba(0, 0, 0, 0.25);
+  font-variant-numeric: tabular-nums;
+}
+.pasePoints b { font-size: 23px; line-height: 1; font-weight: 950; }
+.pasePoints small { color: #d5b879; font-size: 9px; font-weight: 900; letter-spacing: 1.2px; }
+.paseHeader .equisRoja { width: 44px; height: 44px; border: 2px solid #ffaaa0; border-bottom: 4px solid #8d171b; border-radius: 10px; flex: none; }
+
+.paseLayout {
+  display: grid;
+  grid-template-columns: 162px minmax(0, 1fr);
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  background: #241a11;
+}
+.paseNav {
+  display: grid;
+  align-content: start;
+  gap: 10px;
+  padding: 20px 10px;
+  border-right: 2px solid #70502a;
+  background: linear-gradient(180deg, #2c1e12, #1c140d);
+}
+.paseNav button {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 10px;
+  min-height: 48px;
+  padding: 8px 12px;
+  border: 2px solid #78562d;
+  border-bottom-width: 4px;
+  border-radius: 11px;
+  background: linear-gradient(180deg, #604323, #382716);
+  color: #f4dfb8;
+  font-size: 14px;
+  font-weight: 950;
+  text-align: left;
+  cursor: pointer;
+  box-shadow: 0 3px 8px rgba(0, 0, 0, 0.24);
+  transition: filter 0.12s, transform 0.12s;
+}
+.paseNav button:hover { filter: brightness(1.12); transform: translateY(-1px); }
+.paseNav button[data-activo] {
+  border-color: #ffe3a0;
+  border-bottom-color: #9b601c;
+  background: linear-gradient(180deg, #ffe9a9, #e8ad45);
+  color: #482a0f;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.75);
+}
+.paseNav button:focus-visible { outline: 3px solid #fff0bf; outline-offset: 2px; }
+
+.paseTabPanel {
+  display: grid;
+  grid-template-rows: auto auto minmax(0, 1fr);
+  gap: 12px;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  padding: 16px 18px 18px;
+  background: linear-gradient(145deg, #312316 0%, #211910 100%);
+  color: #f7e9ca;
+}
+.paseProgressHead,
+.paseQuestHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-width: 0;
+}
+.paseProgressHead h3,
+.paseQuestHead h3 { margin: 0; color: #ffe1a1; font-size: 19px; font-weight: 950; }
+.paseProgressHead p,
+.paseQuestHead p { margin: 3px 0 0; color: rgba(246, 224, 187, 0.72); font-size: 12px; font-weight: 650; }
+.paseLevel { display: grid; justify-items: end; gap: 2px; flex: none; }
+.paseLevel b { color: #ffe5aa; font-size: 14px; font-weight: 950; }
+.paseLevel small { color: #c9a66e; font-size: 11px; font-weight: 800; }
+.paseProgressBar {
+  height: 9px;
+  overflow: hidden;
+  border: 1px solid #72512a;
+  border-radius: 999px;
+  background: #130f0b;
+  box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.5);
+}
+.paseProgressBar i {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, #b77925, #ffe29b, #d69a36);
+  box-shadow: 0 0 10px rgba(255, 204, 104, 0.38);
+  transition: width 0.35s ease;
+}
+.paseClaimed {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  color: #72df83;
+  font-size: 11px;
+  font-weight: 950;
+}
+.paseNav + .paseTabPanel[aria-label="Arena quests"] { grid-template-rows: auto minmax(0, 1fr); }
+.paseTabPanel[aria-label="Arena quests"] { grid-template-rows: auto minmax(0, 1fr); }
+.paseQuestHead > span {
+  flex: none;
+  padding: 7px 10px;
+  border: 1px solid #96713d;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.22);
+  color: #ffdf9d;
+  font-size: 10px;
+  font-weight: 950;
+  letter-spacing: 0.6px;
+}
+.paseQuestList {
+  display: grid;
+  align-content: start;
+  gap: 8px;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 2px 5px 4px 2px;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(205, 163, 90, 0.72) transparent;
+}
+.paseQuest {
+  display: grid;
+  grid-template-columns: 46px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  min-height: 76px;
+  padding: 9px 12px;
+  border: 1px solid #75552d;
+  border-left: 4px solid #a77b3f;
+  border-radius: 10px;
+  background: linear-gradient(105deg, rgba(101, 72, 39, 0.58), rgba(40, 29, 19, 0.94));
+  box-shadow: 0 3px 9px rgba(0, 0, 0, 0.22), inset 0 1px 0 rgba(255, 230, 180, 0.06);
+}
+.paseQuest[data-completa] { border-left-color: #5cbd71; background: linear-gradient(105deg, rgba(42, 94, 51, 0.48), rgba(35, 29, 19, 0.96)); }
+.paseQuestIcon {
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  border: 1px solid #97713e;
+  border-radius: 10px;
+  background: rgba(0, 0, 0, 0.28);
+  color: #f4cc80;
+}
+.paseQuest[data-completa] .paseQuestIcon { color: #8bed9d; border-color: #4b9c5d; }
+.paseQuestMain { display: grid; gap: 7px; min-width: 0; }
+.paseQuestCopy b { display: block; color: #ffedca; font-size: 14px; font-weight: 950; }
+.paseQuestCopy p { margin: 2px 0 0; color: rgba(239, 223, 194, 0.72); font-size: 11px; line-height: 1.3; }
+.paseQuestTrack { display: flex; align-items: center; gap: 8px; }
+.paseQuestTrack > div { height: 6px; flex: 1; overflow: hidden; border-radius: 999px; background: rgba(0, 0, 0, 0.5); }
+.paseQuestTrack i { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, #bd862f, #ffe29b); }
+.paseQuest[data-completa] .paseQuestTrack i { background: linear-gradient(90deg, #2c9947, #8ded9b); }
+.paseQuestTrack small { min-width: 42px; color: #e7c98f; font-size: 10px; font-weight: 900; text-align: right; font-variant-numeric: tabular-nums; }
+.paseQuestStatus {
+  padding: 6px 8px;
+  border: 1px solid #8a6637;
+  border-radius: 7px;
+  color: #e9cb91;
+  font-size: 9px;
+  font-weight: 950;
+  letter-spacing: 0.4px;
+  white-space: nowrap;
+}
+.paseQuest[data-completa] .paseQuestStatus { border-color: #4f9e5f; color: #8aeda0; }
+.paseQuestNote {
+  margin: 3px 0 0;
+  padding: 8px 10px;
+  border: 1px dashed rgba(189, 148, 81, 0.42);
+  border-radius: 8px;
+  color: rgba(239, 223, 194, 0.6);
+  font-size: 10px;
+  line-height: 1.4;
+}
+
 
 /* Perfil de jugador (cabecera con avatar + estadísticas con icono) */
 .perfilEncabezado { display: flex; align-items: center; gap: 14px; }
@@ -538,7 +774,7 @@
 .railTirador:not([data-abierto]) span { border-right: 0; border-left: 10px solid #fff; }
 
 /* Recompensas del pase */
-.premioArte { display: grid; place-items: center; position: relative; width: 84px; height: 84px; overflow: hidden; border-radius: 12px; background: var(--sup4); }
+.premioArte { display: grid; place-items: center; position: relative; width: 88px; height: 88px; overflow: hidden; border: 1px solid rgba(209, 171, 105, 0.45); border-radius: 10px; background: linear-gradient(145deg, #251b12, #49341f); }
 .premioArte canvas { transform: scale(0.82); max-width: none; image-rendering: pixelated; }
 .premioArte[data-zoom] canvas { transform: scale(1.8) translateY(-6px); }
 .paseCarril {
@@ -552,7 +788,7 @@
 .paseFila { display: flex; gap: 10px; margin: 0; padding: 4px 2px; list-style: none; width: max-content; }
 .paseFila li {
   display: grid;
-  grid-template-rows: 24px 84px minmax(44px, 1fr) 30px;
+  grid-template-rows: 22px 88px minmax(44px, 1fr) 30px;
   justify-items: center;
   align-items: center;
   align-content: stretch;
@@ -562,14 +798,16 @@
   width: 150px;
   min-width: 150px;
   max-width: 150px;
-  height: 268px;
-  min-height: 268px;
-  max-height: 268px;
+  height: 254px;
+  min-height: 254px;
+  max-height: 254px;
   box-sizing: border-box;
-  padding: 10px 8px;
-  border-radius: 14px;
-  background: var(--sup3);
-  color: var(--tinta2);
+  padding: 9px 8px;
+  border: 1px solid #806039;
+  border-radius: 11px;
+  background: linear-gradient(180deg, #4b3823, #2e2116);
+  color: #e8d5b1;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.28), inset 0 1px 0 rgba(255, 231, 188, 0.08);
   text-align: center;
   scroll-snap-align: start;
 }
@@ -586,7 +824,7 @@
   font-size: 13px;
   line-height: 1.15;
   font-weight: 800;
-  color: var(--tinta);
+  color: #f3e5c7;
 }
 .paseFila li small {
   display: flex;
@@ -599,7 +837,8 @@
   font-weight: 800;
   white-space: nowrap;
 }
-.paseFila li[data-listo] { background: var(--ok-bg); }
+.paseFila li[data-listo] { background: linear-gradient(180deg, #3e3a23, #2b2618); border-color: #a98543; }
+.paseFila li[data-reclamada] { border-color: #579962; background: linear-gradient(180deg, #29462d, #202b1b); }
 .obtenerPremio {
   display: inline-flex;
   align-items: center;
@@ -609,14 +848,14 @@
   padding: 0 6px;
   border: 0;
   border-radius: 8px;
-  background: linear-gradient(180deg, #46e07c, var(--verde));
-  color: #fff;
+  background: linear-gradient(180deg, #ffe6a2, #d99b36);
+  color: #44290d;
   font: inherit;
   font-size: 11px;
   font-weight: 900;
   letter-spacing: 0.35px;
   cursor: pointer;
-  box-shadow: 0 2px 0 var(--verde2);
+  box-shadow: 0 2px 0 #98611f;
 }
 .obtenerPremio:hover:not(:disabled) { filter: brightness(1.06); }
 .obtenerPremio:active:not(:disabled) { transform: translateY(1px); box-shadow: none; }
@@ -690,6 +929,34 @@
   .conexion { top: 62px; left: auto; right: 8px; transform: none; }
   .avisos { top: 112px; bottom: auto; right: 8px; }
   .modal[data-ancho="grande"] { width: 100%; }
+  .modal[data-ancho="pase"] { width: calc(100vw - 12px); max-height: calc(100% - 12px); }
+  .paseHeader { min-height: 70px; gap: 8px; padding: 7px 8px; }
+  .paseHeaderOrb { width: 60px; height: 60px; }
+  .paseHeaderInfo h2 { font-size: clamp(17px, 3.5vw, 24px); }
+  .paseHeaderInfo p { font-size: 9px; }
+  .pasePoints { min-width: 78px; padding: 6px 7px; border-radius: 9px; }
+  .pasePoints b { font-size: 16px; }
+  .pasePoints small { font-size: 7px; letter-spacing: 0.6px; }
+  .paseHeader .equisRoja { width: 36px; height: 36px; }
+  .paseLayout { grid-template-columns: 1fr; grid-template-rows: auto minmax(0, 1fr); }
+  .paseNav { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; padding: 8px; border-right: 0; border-bottom: 2px solid #70502a; }
+  .paseNav button { justify-content: center; min-height: 40px; padding: 6px 8px; font-size: 12px; }
+  .paseTabPanel { gap: 9px; padding: 10px; }
+  .paseProgressHead h3, .paseQuestHead h3 { font-size: 16px; }
+  .paseProgressHead p, .paseQuestHead p { font-size: 10px; }
+  .paseLevel b { font-size: 11px; }
+  .paseLevel small { font-size: 9px; }
+  .paseFila { gap: 8px; }
+  .paseFila li { flex-basis: 136px; width: 136px; min-width: 136px; max-width: 136px; height: 230px; min-height: 230px; max-height: 230px; grid-template-rows: 18px 76px minmax(38px, 1fr) 28px; gap: 5px; padding: 7px 6px; }
+  .premioArte { width: 76px; height: 76px; }
+  .paseFila li b { font-size: 11px; }
+  .paseFila li small { height: 28px; font-size: 10px; }
+  .paseQuest { grid-template-columns: 36px minmax(0, 1fr); gap: 8px; min-height: 70px; padding: 8px; }
+  .paseQuestIcon { width: 34px; height: 34px; }
+  .paseQuestStatus { grid-column: 2; justify-self: start; margin-top: -3px; }
+  .paseQuestCopy b { font-size: 12px; }
+  .paseQuestCopy p { font-size: 10px; }
+  .paseQuestNote { font-size: 9px; }
   .cifras, .cifrasIco { grid-template-columns: repeat(2, 1fr); }
   .rankedCuerpo { grid-template-columns: 1fr; grid-template-rows: auto 1fr; }
   .rankedNav { grid-auto-flow: column; justify-content: start; overflow-x: auto; border-right: 0; border-bottom: 2px solid var(--linea); }

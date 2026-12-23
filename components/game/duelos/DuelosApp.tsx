@@ -97,6 +97,7 @@ export default function DuelosApp() {
   const [error, setError] = useState<{ texto: string; login?: boolean } | null>(null);
   const [pvp, setPvp] = useState<PvpEstado | null>(null);
   const [estadoRed, setEstadoRed] = useState<EstadoRed>({ estado: "conectando" });
+  const [lobbyConectado, setLobbyConectado] = useState(false);
   const [jugadores, setJugadores] = useState<JugadorLobby[]>([]);
   const [panel, setPanel] = useState<Modal | null>(null);
   const [miPad, setMiPad] = useState<{ modo: number; lado: 0 | 1 } | null>(null);
@@ -307,7 +308,11 @@ export default function DuelosApp() {
             if (i.reagrupar && prev && prev.liderKey === i.de) { void aceptarRef.current({ ...i, vence: Date.now() + 60_000 }, true); return; }
             setInvs((l) => [...l.filter((x) => x.de !== i.de), { ...i, vence: Date.now() + 170_000 }]);
           },
-          onEstado: (e) => { if (vivo) setEstadoRed(e); },
+          onEstado: (e) => {
+            if (!vivo) return;
+            setEstadoRed(e);
+            if (e.estado === "dentro") setLobbyConectado(true);
+          },
         });
       } catch (e) {
         console.error("[duelos] no se pudo preparar la plaza", e instanceof Error ? e.stack : e);
@@ -623,7 +628,30 @@ export default function DuelosApp() {
   return (
     <main ref={pagina} className={styles.page} style={{ height: `calc(100dvh - ${arriba}px)` }}>
       <canvas ref={lienzo} className={styles.lienzo} aria-label="Arena de Duelos: plaza multijugador" role="img" />
-      {!listoMotor && !error && <div className={styles.cargando}><span className={styles.spinner} aria-hidden="true" /><p>Armando la plaza…</p></div>}
+      {!error && estadoRed.estado !== "lleno" && estadoRed.estado !== "error" && (!listoMotor || !lobbyConectado) && (
+        <div className={styles.loadingScreen} role="status" aria-live="polite" aria-label="Entrando a la Arena de Duelos">
+          <div className={styles.loadingCard}>
+            <img
+              className={styles.loadingPoster}
+              src="/game/duelos/duelos-6v6-poster.webp"
+              alt="Ilustración de la Arena de Duelos"
+              decoding="async"
+            />
+            <div className={styles.loadingInfo}>
+              <h1>[DUELOS] Arena de Duelos</h1>
+              <p>PeakScore · El Dorado</p>
+            </div>
+            <div className={styles.loadingProgress} aria-hidden="true"><i /></div>
+          </div>
+          <p className={styles.loadingStatus}>
+            {!listoMotor
+              ? "Preparando la arena..."
+              : estadoRed.estado === "reconectando"
+                ? "Reconectando con el servidor..."
+                : "Uniéndose a un servidor..."}
+          </p>
+        </div>
+      )}
 
       {/* Chat arriba a la izquierda, como en Roblox */}
       <section className={styles.chat} data-abierto={chatAbierto || undefined} aria-label="Chat">

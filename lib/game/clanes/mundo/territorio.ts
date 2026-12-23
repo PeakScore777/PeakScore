@@ -191,6 +191,53 @@ function suelo(c: Circulo & { poly: Punto[] }) {
 
 const choca = (a: Circulo, b: Circulo, hueco = 0) => Math.hypot(a.x - b.x, a.y - b.y) < (a.re ?? a.r) + (b.re ?? b.r) + hueco;
 
+/** Texto que se le muestra al jugador por cada motivo de bloqueo (nunca una parcela "apagada" sin explicación). */
+export const MOTIVO_BLOQUEO: Record<Bloqueo, string> = {
+  agua: "Terreno sobre agua: no se puede construir.",
+  ocupado: "Terreno ocupado: otro clan ya tiene propiedades ahí.",
+  fuera: "Queda fuera del mapa.",
+  hostil: "Región inhabitable (lava o hielo).",
+  cadena: "Debes comprar primero la parcela interior.",
+};
+
+const segCruza = (a: Punto, b: Punto, c: Punto, d: Punto) => {
+  const o = (p: Punto, q: Punto, r: Punto) => (q[0] - p[0]) * (r[1] - p[1]) - (q[1] - p[1]) * (r[0] - p[0]);
+  const d1 = o(a, b, c), d2 = o(a, b, d), d3 = o(c, d, a), d4 = o(c, d, b);
+  return ((d1 > 0 && d2 < 0) || (d1 < 0 && d2 > 0)) && ((d3 > 0 && d4 < 0) || (d3 < 0 && d4 > 0));
+};
+
+/**
+ * Intersección real entre dos polígonos (no círculos equivalentes): cruce de lados o uno dentro del otro.
+ * Dos parcelas que solo comparten una frontera exacta no cuentan como solape.
+ */
+export function polysSeCruzan(A: Punto[], B: Punto[]): boolean {
+  let ax0 = Infinity, ay0 = Infinity, ax1 = -Infinity, ay1 = -Infinity, bx0 = Infinity, by0 = Infinity, bx1 = -Infinity, by1 = -Infinity;
+  for (const [x, y] of A) { if (x < ax0) ax0 = x; if (x > ax1) ax1 = x; if (y < ay0) ay0 = y; if (y > ay1) ay1 = y; }
+  for (const [x, y] of B) { if (x < bx0) bx0 = x; if (x > bx1) bx1 = x; if (y < by0) by0 = y; if (y > by1) by1 = y; }
+  if (ax1 <= bx0 || bx1 <= ax0 || ay1 <= by0 || by1 <= ay0) return false;
+  for (let i = 0; i < A.length; i++) {
+    const a = A[i], b = A[(i + 1) % A.length];
+    if (Math.max(a[0], b[0]) <= bx0 || Math.min(a[0], b[0]) >= bx1 || Math.max(a[1], b[1]) <= by0 || Math.min(a[1], b[1]) >= by1) continue;
+    for (let j = 0; j < B.length; j++) if (segCruza(a, b, B[j], B[(j + 1) % B.length])) return true;
+  }
+  return dentroPoly(B, A[0][0], A[0][1]) || dentroPoly(A, B[0][0], B[0][1]);
+}
+
+/** ¿El polígono toca alguno de estos territorios? (con los polígonos reales cuando existen). */
+export const tocaTerritorio = (poly: Punto[], c: Circulo & { re?: number }, hueco = 0): boolean => {
+  if (c.poly) {
+    // Descarte rápido por radios envolventes.
+    let cx = 0, cy = 0, rr = 0;
+    for (const [x, y] of poly) { cx += x; cy += y; }
+    cx /= poly.length; cy /= poly.length;
+    for (const [x, y] of poly) rr = Math.max(rr, Math.hypot(x - cx, y - cy));
+    if (Math.hypot(cx - c.x, cy - c.y) > rr + c.r + hueco) return false;
+    return polysSeCruzan(poly, c.poly);
+  }
+  const q = (c.re ?? c.r) + hueco;
+  return dentroPoly(poly, c.x, c.y) || distBorde(poly, c.x, c.y) < q;
+};
+
 /**
  * Lotes comprables de una fortaleza.
  * - `propios`: ids ya comprados por el clan.
@@ -210,7 +257,7 @@ export function lotesDe(plaza: { x: number; y: number }, propios: Iterable<numbe
     if (g.x < 200 || g.y < 200 || g.x > MUNDO - 200 || g.y > MUNDO - 200) bloqueo = "fuera";
     else if (s.agua > 0.4) bloqueo = "agua";
     else if (s.hostil > 0.4) bloqueo = "hostil";
-    else if (ajenos.some((o) => choca(g, o))) bloqueo = "ocupado";
+    else if (ajenos.some((o) => tocaTerritorio(g.poly, o))) bloqueo = "ocupado";
     // El segundo anillo exige tener el lote de adentro, en la misma dirección.
     else if (g.anillo === 1 && !mios.has(g.dir)) bloqueo = "cadena";
     out.push({ id, ...g, tipo, area, precio: base, bloqueo: mios.has(id) ? null : bloqueo });

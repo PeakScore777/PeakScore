@@ -6,6 +6,8 @@ import { hasServiceRole, supabaseAdmin } from "@/lib/supabase/admin";
 import { NO_STORE, fail } from "@/lib/game/server/seguridad";
 import { arenaQuestion } from "@/lib/game/server/bank";
 import { regionesDelMundo } from "@/lib/game/clanes/mundo/zonas";
+import { plazaDeClan } from "@/lib/game/clanes/mundo/plazas";
+import { territoriosDe, type TerritorioClan } from "@/lib/game/clanes/mundo/territorio";
 
 /**
  * Utilidades de las rutas de El Dorado online (clanes, honor, guerras, PvP,
@@ -67,6 +69,43 @@ export async function call<T>(fn: string, args: Record<string, unknown>, especia
   if (r.notMigrated) return { ok: false as const, response: fail("El Dorado en línea aún no está activo en este servidor.", 503) };
   const [msg, status] = MENSAJES[r.code ?? ""] ?? ["El servidor no pudo completar la acción.", 500];
   return { ok: false as const, response: fail(especiales[r.code ?? ""] ?? msg, status) };
+}
+
+/** Convierte el error de un rpc ya hecho en la misma respuesta que daría `call`. */
+export function errorDe(r: { code?: string | null; notMigrated?: boolean }, especiales: Record<string, string> = {}) {
+  if (r.notMigrated) return fail("El Dorado en línea aún no está activo en este servidor.", 503);
+  const [msg, status] = MENSAJES[r.code ?? ""] ?? ["El servidor no pudo completar la acción.", 500];
+  return fail(especiales[r.code ?? ""] ?? msg, status);
+}
+
+/**
+ * Versión global del territorio (sube con cada fundación o compra de terreno). Sirve de "compare-and-swap":
+ * el servidor valida la geometría con el mapa que leyó y manda esta versión; si algo cambió entre medias,
+ * la base rechaza la operación (P0008) y se revalida. Devuelve null si la migración aún no está aplicada.
+ */
+export async function versionTerritorio(): Promise<number | null> {
+  const r = await rpc<number | string>("el_territorio_version", {});
+  return r.ok && r.data != null ? Number(r.data) : null;
+}
+
+export type MundoClanes = {
+  clanes: { id: string; color: string; region: string; px: number; py: number; nivel: number }[];
+  lotes: Record<string, number[]>;
+  territorios: TerritorioClan[];
+};
+
+/** Todos los clanes vivos con sus plazas reales, lotes comprados y los polígonos de su territorio (base + parcelas). */
+export async function mundoClanes(): Promise<MundoClanes> {
+  if (!hasServiceRole) return { clanes: [], lotes: {}, territorios: [] };
+  const [{ data }, t] = await Promise.all([
+    supabaseAdmin.from("el_clanes").select("id,color,region,pos_x,pos_y,nivel").is("disuelto_at", null),
+    terrenosMapa(),
+  ]);
+  const clanes = (data ?? []).map((c: { id: string; color: string; region: string; pos_x: number; pos_y: number; nivel: number }) => {
+    const p = plazaDeClan(c.id, c.region, c.pos_x, c.pos_y);
+    return { id: c.id, color: c.color, region: c.region, px: p.x, py: p.y, nivel: c.nivel };
+  });
+  return { clanes, lotes: t.lotes, territorios: territoriosDe(clanes, t.lotes) };
 }
 
 export const ok = (data: unknown) => NextResponse.json(data, { headers: NO_STORE });

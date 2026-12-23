@@ -1,9 +1,10 @@
 import { currentUserId } from "@/lib/game/server/rewards";
 import { fail, guardedJson } from "@/lib/game/server/seguridad";
-import { EMBLEMAS, ESTANDARTES, ESTRUCTURAS, UUID, call, clanesEnRegion, edificiosMapa, ok, terrenosMapa, worldRegions } from "@/lib/game/server/online";
+import { EMBLEMAS, ESTANDARTES, ESTRUCTURAS, UUID, call, edificiosMapa, errorDe, mundoClanes, ok, terrenosMapa, versionTerritorio, worldRegions } from "@/lib/game/server/online";
 import { elegirPlaza, plazaDeClan } from "@/lib/game/clanes/mundo/plazas";
-import { lotesDe, territoriosDe } from "@/lib/game/clanes/mundo/territorio";
+import { MOTIVO_BLOQUEO, lotesDe } from "@/lib/game/clanes/mundo/territorio";
 import { TIPO_POR_ID, puedeConstruir } from "@/lib/game/clanes/mundo/edificios";
+import { rpc } from "@/lib/game/server/partida";
 import { hasServiceRole, supabaseAdmin } from "@/lib/supabase/admin";
 
 export const runtime = "nodejs";
@@ -41,14 +42,20 @@ export async function POST(request: Request) {
       if (!nombre || !/^[A-Z0-9]{2,5}$/.test(etiqueta) || !zona || !EMBLEMAS.includes(b.emblema as never) || !ESTANDARTES.includes(b.estandarte as never) || typeof b.color !== "string" || !/^#[0-9a-f]{6}$/i.test(b.color)) {
         return fail("Revisa nombre (3–32), etiqueta (2–5 letras o números), región, emblema, estandarte y color.", 400);
       }
-      // El servidor ubica la fortaleza en una plaza libre de la región elegida (las plazas son fijas).
-      const plaza = elegirPlaza(region!, await clanesEnRegion(region!), nombre);
-      if (!plaza) return fail("Esa región ya está llena de clanes. Elige otra.", 409);
-      const r = await call<string>("el_clan_crear", {
-        p_user: user, p_nombre: nombre, p_etiqueta: etiqueta, p_emblema: b.emblema, p_estandarte: b.estandarte, p_color: (b.color as string).toLowerCase(),
-        p_descripcion: typeof b.descripcion === "string" ? b.descripcion.slice(0, 280) : "", p_region: region, p_x: plaza.x, p_y: plaza.y,
-      }, { P0001: "Ya perteneces a un clan.", P0007: "Fundar un clan cuesta 250 PeakCoins y no te alcanzan.", "23505": "Ese nombre o esa etiqueta ya están en uso." });
-      return r.ok ? ok({ clan: r.data }) : r.response;
+      // El servidor ubica la fortaleza en una plaza libre: nunca sobre propiedades existentes (base ni parcelas compradas).
+      // La fundación va con la versión del territorio que se validó: si otro clan fundó o compró entre medias, se revalida.
+      const especiales = { P0001: "Ya perteneces a un clan.", P0007: "Fundar un clan cuesta 250 PeakCoins y no te alcanzan.", "23505": "Ese nombre o esa etiqueta ya están en uso." };
+      for (let intento = 0; intento < 4; intento++) {
+        const ver = await versionTerritorio();
+        const mundo = await mundoClanes();
+        const plaza = elegirPlaza(region!, mundo.clanes.filter((c) => c.region === region).map((c) => ({ x: c.px, y: c.py })), nombre, mundo.territorios);
+        if (!plaza) return fail("No queda un espacio libre en esa región: las propiedades de otros clanes lo ocupan. Elige otra región.", 409);
+        const args = { p_user: user, p_nombre: nombre, p_etiqueta: etiqueta, p_emblema: b.emblema, p_estandarte: b.estandarte, p_color: (b.color as string).toLowerCase(), p_descripcion: typeof b.descripcion === "string" ? b.descripcion.slice(0, 280) : "", p_region: region, p_x: plaza.x, p_y: plaza.y };
+        const r = ver === null ? await rpc<string>("el_clan_crear", args) : await rpc<string>("el_clan_crear_v", { p_version: ver, ...args });
+        if (r.ok) return ok({ clan: r.data });
+        if (r.code !== "P0008") return errorDe(r, especiales);
+      }
+      return fail("Otro clan se fundó al mismo tiempo. Inténtalo de nuevo.", 409);
     }
     case "invitar":
     case "solicitar": {
@@ -92,24 +99,24 @@ export async function POST(request: Request) {
       if (!hasServiceRole) return fail("El Dorado en línea aún no está activo en este servidor.", 503);
       const { data: mi } = await supabaseAdmin.from("el_clan_miembros").select("clan_id").eq("user_id", user).maybeSingle();
       if (!mi) return fail("Necesitas un clan para comprar terreno.", 403);
-      const { data: clanes } = await supabaseAdmin.from("el_clanes").select("id,color,region,pos_x,pos_y,nivel").is("disuelto_at", null);
-      const lista = (clanes ?? []).map((c: { id: string; color: string; region: string; pos_x: number; pos_y: number; nivel: number }) => {
-        const p = plazaDeClan(c.id, c.region, c.pos_x, c.pos_y);
-        return { id: c.id, color: c.color, px: p.x, py: p.y, nivel: c.nivel };
-      });
-      const mio = lista.find((c) => c.id === mi.clan_id);
-      if (!mio) return fail("No se encontró tu clan.", 404);
-      const t = await terrenosMapa();
-      const ajenos = territoriosDe(lista.filter((c) => c.id !== mio.id && Math.hypot(c.px - mio.px, c.py - mio.py) < 900), t.lotes);
-      const l = lotesDe({ x: mio.px, y: mio.py }, t.lotes[mio.id] ?? [], ajenos).find((x) => x.id === lote);
-      if (!l) return fail("Terreno no válido.", 400);
-      if ((t.lotes[mio.id] ?? []).includes(lote)) return fail("Ese terreno ya es de tu clan.", 409);
-      const motivo = { agua: "Ahí solo hay agua: no se puede construir.", hostil: "Ese terreno es de lava o hielo: no se puede habitar.", fuera: "Eso queda fuera del mapa.", ocupado: "Otro clan ya tiene ese terreno cerca.", cadena: "Primero compra el terreno de adentro." }[l.bloqueo ?? "agua"];
-      if (l.bloqueo) return fail(motivo, 409);
-      const r = await call("el_clan_comprar_terreno", { p_user: user, p_lote: l.id, p_tipo: l.tipo, p_area: l.area, p_precio: l.precio }, {
-        P0001: "Ese terreno ya es de tu clan.", P0003: "Primero compra el terreno de adentro.", P0007: `Este terreno cuesta ${l.precio} PeakCoins y no te alcanzan.`,
-      });
-      return r.ok ? ok({ terreno: r.data }) : r.response;
+      const especiales = { P0001: "Ese terreno ya es de tu clan.", P0003: "Primero compra el terreno de adentro." } as Record<string, string>;
+      for (let intento = 0; intento < 4; intento++) {
+        const ver = await versionTerritorio();
+        const mundo = await mundoClanes();
+        const mio = mundo.clanes.find((c) => c.id === mi.clan_id);
+        if (!mio) return fail("No se encontró tu clan.", 404);
+        const ajenos = mundo.territorios.filter((t) => t.clan !== mio.id);
+        const l = lotesDe({ x: mio.px, y: mio.py }, mundo.lotes[mio.id] ?? [], ajenos).find((x) => x.id === lote);
+        if (!l) return fail("Terreno no válido.", 400);
+        if ((mundo.lotes[mio.id] ?? []).includes(lote)) return fail("Ese terreno ya es de tu clan.", 409);
+        if (l.bloqueo) return fail(MOTIVO_BLOQUEO[l.bloqueo], 409);
+        especiales.P0007 = `Este terreno cuesta ${l.precio} PeakCoins y no te alcanzan.`;
+        const args = { p_user: user, p_lote: l.id, p_tipo: l.tipo, p_area: l.area, p_precio: l.precio };
+        const r = ver === null ? await rpc("el_clan_comprar_terreno", args) : await rpc("el_clan_comprar_terreno_v", { p_version: ver, ...args });
+        if (r.ok) return ok({ terreno: r.data });
+        if (r.code !== "P0008") return errorDe(r, especiales);
+      }
+      return fail("El mapa cambió mientras comprabas. Inténtalo de nuevo.", 409);
     }
     case "construir": {
       const tipo = typeof b.tipo === "string" ? TIPO_POR_ID.get(b.tipo) : undefined;

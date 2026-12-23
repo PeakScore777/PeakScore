@@ -1,5 +1,6 @@
 import { NCHUNK, NLOD, TEX, MPT, elegirLod, pintarChunk, setTerritorios, tamano, type Chunk } from "./pintor";
 import type { Circulo } from "./territorio";
+import { Versiones } from "./versiones";
 import { Sprites, SPRITES_MUNDO, type ManifestoMapa } from "./sprites";
 
 /**
@@ -29,10 +30,13 @@ export class Vista {
   private terr: Circulo[] = [];
   /** Pedazos que ya existen pero hay que repintar (cambió un territorio): se siguen viendo hasta que llega el nuevo. */
   private sucios = new Set<string>();
+  private ver = new Versiones();
   /** Cambia cuando llega algo nuevo que dibujar. */
   version = 0;
   /** Tiempo medio que tarda un worker en pintar un pedazo (ms), para diagnóstico. */
   msChunk = 0;
+  /** Resultados de workers que llegaron viejos y se rechazaron (diagnóstico y pruebas). */
+  descartados = 0;
 
   constructor(m: ManifestoMapa) {
     this.manifiesto = m;
@@ -58,18 +62,31 @@ export class Vista {
             if (m.t === "chunk") {
               const k = llave(m.lod, m.cx, m.cy);
               this.enVuelo.delete(k);
+              ent.libre = true;
+              const S = tamano(m.lod);
+              // Resultado viejo: un territorio cambió en esa zona mientras el worker pintaba. Se descarta.
+              if (!this.ver.vigente({ x0: m.cx * S, y0: m.cy * S, x1: (m.cx + 1) * S, y1: (m.cy + 1) * S }, m.v ?? 0)) {
+                (m.canvas as ImageBitmap | undefined)?.close?.();
+                (m.brillo as ImageBitmap | null | undefined)?.close?.();
+                this.sucios.add(k);
+                this.cola.unshift({ lod: m.lod, cx: m.cx, cy: m.cy, prio: 0 });
+                this.descartados++;
+                this.repartir();
+                return;
+              }
               this.sucios.delete(k);
-              (this.chunks.get(k)?.canvas as ImageBitmap | undefined)?.close?.();
+              const previo = this.chunks.get(k);
+              (previo?.canvas as ImageBitmap | undefined)?.close?.();
+              (previo?.brillo as ImageBitmap | null | undefined)?.close?.();
               this.chunks.set(k, { lod: m.lod, cx: m.cx, cy: m.cy, canvas: m.canvas, brillo: m.brillo, uso: this.frame });
               this.msChunk = this.msChunk ? this.msChunk * 0.9 + m.ms * 0.1 : m.ms;
               this.version++;
-              ent.libre = true;
               this.repartir();
             }
           };
           w.onerror = () => { ent.libre = false; res(); };
           w.postMessage({ t: "init", manifest: this.manifiesto });
-          w.postMessage({ t: "terr", c: this.terr });
+          w.postMessage({ t: "terr", c: this.terr, v: this.ver.v });
         }));
         this.pool.push(ent);
       }
@@ -89,16 +106,22 @@ export class Vista {
    * que tocan un círculo nuevo o modificado; el resto de la caché sigue valiendo.
    */
   setTerritorios(nuevos: Circulo[]) {
-    const kk = (c: Circulo) => `${c.x}:${c.y}:${c.r}`;
+    const kk = (c: Circulo) => `${c.x}:${c.y}:${c.r}:${c.lote ?? ""}:${c.poly ? c.poly.length : 0}`;
     const antes = new Set(this.terr.map(kk)), ahora = new Set(nuevos.map(kk));
     const cambiados = [...this.terr.filter((c) => !ahora.has(kk(c))), ...nuevos.filter((c) => !antes.has(kk(c)))];
     this.terr = nuevos;
     setTerritorios(nuevos);
-    for (const p of this.pool) p.w.postMessage({ t: "terr", c: nuevos });
-    if (!cambiados.length) return;
+    if (!cambiados.length) {
+      for (const p of this.pool) p.w.postMessage({ t: "terr", c: nuevos, v: this.ver.v });
+      return;
+    }
+    const zonas = cambiados.map((c) => ({ x0: c.x - c.r - 24, y0: c.y - c.r - 24, x1: c.x + c.r + 24, y1: c.y + c.r + 24 }));
+    const v = this.ver.registrar(zonas);
+    for (const p of this.pool) p.w.postMessage({ t: "terr", c: nuevos, v });
+    // Solo se ensucian los pedazos que tocan una zona cambiada (los de otras zonas siguen valiendo).
     for (const [k, ch] of this.chunks) {
-      const S = tamano(ch.lod), x0 = ch.cx * S, y0 = ch.cy * S;
-      if (cambiados.some((c) => c.x + c.r + 24 > x0 && c.x - c.r - 24 < x0 + S && c.y + c.r + 24 > y0 && c.y - c.r - 24 < y0 + S)) this.sucios.add(k);
+      const S = tamano(ch.lod);
+      if (this.ver.tocado({ x0: ch.cx * S, y0: ch.cy * S, x1: (ch.cx + 1) * S, y1: (ch.cy + 1) * S }, v - 1)) this.sucios.add(k);
     }
     this.version++;
   }
@@ -159,6 +182,10 @@ export class Vista {
     return out;
   }
 
+  private vigente(k: string) {
+    return this.chunks.has(k) && !this.sucios.has(k);
+  }
+
   /** Capas que hacen falta, de la más lejana a la más fina. */
   private capas(target: number) {
     return [...new Set([NLOD - 1, 3, Math.min(3, target + 1), target])].filter((l) => l >= target).sort((a, b) => b - a);
@@ -178,7 +205,7 @@ export class Vista {
       const lod = capas[i];
       const lista = this.visibles(lod, cam, W, H);
       vis.set(lod, lista);
-      if (lista.every(([cx, cy]) => this.chunks.has(llave(lod, cx, cy)))) { desde = i; break; }
+      if (lista.every(([cx, cy]) => this.vigente(llave(lod, cx, cy)))) { desde = i; break; }
     }
     g.imageSmoothingEnabled = true;
     g.imageSmoothingQuality = "low";
@@ -189,8 +216,12 @@ export class Vista {
       const S = tamano(lod);
       const lista = vis.get(lod) ?? this.visibles(lod, cam, W, H);
       for (const [cx, cy] of lista) {
-        const ch = this.chunks.get(llave(lod, cx, cy));
+        const k = llave(lod, cx, cy);
+        const ch = this.chunks.get(k);
         if (!ch) { if (lod <= 3) falta = true; continue; }
+        // Un pedazo viejo (su terreno cambió) no se dibuja encima de los demás: se ve el nivel más grueso
+        // que sí está al día. Solo si no hay otra cosa (primera capa) se usa como último recurso.
+        if (this.sucios.has(k)) { falta = true; if (i > desde) continue; }
         ch.uso = this.frame;
         const l = Math.floor((cx * S - cam.x) * cam.z + W / 2), tp = Math.floor((cy * S - cam.y) * cam.z + H / 2);
         const r = Math.ceil(((cx + 1) * S - cam.x) * cam.z + W / 2), b = Math.ceil(((cy + 1) * S - cam.y) * cam.z + H / 2);

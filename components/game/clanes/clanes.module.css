@@ -461,3 +461,6 @@
 .edLista li { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 10px; border: 2px solid var(--borde); border-radius: 12px; background: #fff6df; }
 .edLista li div { display: grid; gap: 2px; }
 .edLista small { color: #6b4a2a; font-weight: 600; }
+
+.mapaPersistente { position: absolute; inset: 0; }
+.mapaPersistente[hidden] { display: none; }

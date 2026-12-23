@@ -152,3 +152,85 @@ test("edificios: solo se construye dentro de las propiedades del clan, sin pisar
   assert.equal(E.puedeConstruir(con, casa, L[0].x + 18, L[0].y).ok, true, "con pasillo");
   assert.ok(E.CATALOGO.every((t) => t.honor > 0 && t.w >= 4 && t.h >= 4 && t.id.match(/^[a-z_]{3,30}$/)));
 });
+
+test("versionado de terreno: un resultado viejo nunca pisa el terreno actualizado", async () => {
+  const { Versiones } = await jiti.import("../lib/game/clanes/mundo/versiones.ts");
+  const ver = new Versiones();
+  const chunk = { x0: 1000, y0: 1000, x1: 1256, y1: 1256 };
+  const lejano = { x0: 5000, y0: 5000, x1: 5256, y1: 5256 };
+  // El worker empieza a pintar el pedazo con la versión 0...
+  const vPedida = ver.v;
+  // ...y mientras tanto cambia un territorio que toca ese pedazo.
+  ver.registrar([{ x0: 1100, y0: 1100, x1: 1300, y1: 1300 }]);
+  assert.equal(ver.vigente(chunk, vPedida), false, "el resultado viejo se rechaza");
+  assert.equal(ver.vigente(lejano, vPedida), true, "un pedazo que el cambio no tocó sigue valiendo");
+  assert.equal(ver.vigente(chunk, ver.v), true, "pintado con la versión actual vale");
+  // Dos cambios seguidos: pintado entre ambos tampoco vale si el segundo lo toca.
+  const entre = ver.v;
+  ver.registrar([{ x0: 900, y0: 900, x1: 1050, y1: 1050 }]);
+  assert.equal(ver.vigente(chunk, entre), false);
+  assert.equal(ver.vigente(chunk, ver.v), true);
+  // Historial recortado: por seguridad se rechaza.
+  for (let i = 0; i < 80; i++) ver.registrar([{ x0: 9000, y0: 9000, x1: 9001, y1: 9001 }]);
+  assert.equal(ver.vigente(lejano, 0), false);
+});
+
+test("exclusividad: una fortaleza nueva nunca nace sobre propiedades compradas", async () => {
+  const T = await jiti.import("../lib/game/clanes/mundo/territorio.ts");
+  const P = await jiti.import("../lib/game/clanes/mundo/plazas.ts");
+  const R = await jiti.import("../lib/game/clanes/mundo/rutas.ts");
+  const region = "pradera";
+  const plazas = R.plazasDe(region);
+  assert.ok(plazas.length > 4);
+  // El primer clan compra TODOS los lotes que pueda alrededor de su plaza.
+  const clanes = [{ id: "a", color: "#f00", px: plazas[0].x, py: plazas[0].y, nivel: 40 }];
+  const compra = (c) => {
+    const lotes = [];
+    for (let pasada = 0; pasada < 2; pasada++) {
+      const ajenos = T.territoriosDe(clanes.filter((o) => o.id !== c.id), Object.fromEntries(clanes.map((o) => [o.id, o.lotes ?? []])));
+      for (const l of T.lotesDe({ x: c.px, y: c.py }, lotes, ajenos)) if (!l.bloqueo && !lotes.includes(l.id)) lotes.push(l.id);
+    }
+    c.lotes = lotes;
+  };
+  compra(clanes[0]);
+  assert.ok(clanes[0].lotes.length >= 4, "el clan A compró varias parcelas");
+  // Fundan más clanes en esa región: cada plaza elegida debe estar libre de propiedades reales.
+  for (let i = 1; i < plazas.length; i++) {
+    const terr = T.territoriosDe(clanes, Object.fromEntries(clanes.map((o) => [o.id, o.lotes ?? []])));
+    const ocupadas = clanes.map((c) => ({ x: c.px, y: c.py }));
+    const pl = P.elegirPlaza(region, ocupadas, "clan" + i, terr);
+    if (!pl) break;
+    for (const t of terr) assert.ok(!t.poly || !T.dentroPoly(t.poly, pl.x, pl.y), `plaza ${i} cae dentro de una propiedad`);
+    const reserva = T.manchaBase(pl.x, pl.y, 40);
+    for (const t of terr) assert.ok(!T.tocaTerritorio(reserva, t), `la base de la plaza ${i} toca una propiedad`);
+    clanes.push({ id: "c" + i, color: "#00f", px: pl.x, py: pl.y, nivel: 1, lotes: [] });
+  }
+  assert.ok(clanes.length >= 2, "se pudo fundar al menos un clan más");
+  // Una plaza metida en medio de las parcelas compradas por A se rechaza.
+  const l0 = T.geometriaLote({ x: plazas[0].x, y: plazas[0].y }, clanes[0].lotes[0]);
+  const terrA = T.territoriosDe([clanes[0]], { a: clanes[0].lotes });
+  const dentro = P.plazaLibre({ x: l0.x, y: l0.y }, [{ x: plazas[0].x, y: plazas[0].y }], terrA);
+  assert.equal(dentro.ok, false);
+  // La base nunca se reemplaza: territoriosDe devuelve base + parcelas.
+  assert.ok(terrA.some((t) => t.lote === undefined) && terrA.some((t) => t.lote !== undefined));
+});
+
+test("parcelas: intersección real de polígonos y motivos de bloqueo", async () => {
+  const T = await jiti.import("../lib/game/clanes/mundo/territorio.ts");
+  const cuad = (x, y, s) => [[x, y], [x + s, y], [x + s, y + s], [x, y + s]];
+  assert.equal(T.polysSeCruzan(cuad(0, 0, 10), cuad(5, 5, 10)), true, "se cruzan");
+  assert.equal(T.polysSeCruzan(cuad(0, 0, 10), cuad(3, 3, 2)), true, "uno dentro del otro");
+  assert.equal(T.polysSeCruzan(cuad(0, 0, 10), cuad(20, 0, 5)), false, "separados");
+  assert.equal(T.polysSeCruzan(cuad(0, 0, 10), cuad(10, 0, 10)), false, "solo comparten frontera");
+  for (const k of ["agua", "ocupado", "fuera", "hostil", "cadena"]) assert.ok(T.MOTIVO_BLOQUEO[k]?.length > 10, `motivo de ${k}`);
+  // Un lote cuyo polígono real choca con una propiedad ajena queda bloqueado como "ocupado".
+  const plaza = { x: 3842, y: 4109 };
+  const libre = T.lotesDe(plaza, [], []);
+  const objetivo = libre.find((l) => !l.bloqueo && l.anillo === 0);
+  const ajeno = { x: objetivo.x, y: objetivo.y, r: objetivo.r, poly: cuad(objetivo.x - 5, objetivo.y - 5, 10) };
+  const con = T.lotesDe(plaza, [], [ajeno]).find((l) => l.id === objetivo.id);
+  assert.equal(con.bloqueo, "ocupado");
+  // Un círculo equivalente lejano al polígono real no bloquea (antes sí podía).
+  const lejos = { x: objetivo.x, y: objetivo.y, r: 2, poly: cuad(objetivo.x + objetivo.r * 3, objetivo.y, 4) };
+  assert.equal(T.lotesDe(plaza, [], [lejos]).find((l) => l.id === objetivo.id).bloqueo, null);
+});

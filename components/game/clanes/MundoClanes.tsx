@@ -10,7 +10,7 @@ import { FaunaMapa } from "@/lib/game/clanes/mundo/fauna-mapa";
 import { dibujarNubes, generarNubes, spritesNube, type Nube } from "@/lib/game/clanes/mundo/nubes";
 import { plazaDeClan } from "@/lib/game/clanes/mundo/plazas";
 import { CATALOGO, DISTRITOS, TIPO_POR_ID, huella, puedeConstruir, type Distrito, type Edificio, type TipoEdificio } from "@/lib/game/clanes/mundo/edificios";
-import { dentroPoly, lotesDe, territoriosDe, type Lote, type Punto } from "@/lib/game/clanes/mundo/territorio";
+import { MOTIVO_BLOQUEO, dentroPoly, lotesDe, territoriosDe, type Lote, type Punto } from "@/lib/game/clanes/mundo/territorio";
 
 /**
  * Mapa del mundo de los clanes: un mundo de 10 km x 10 km con 24 regiones (nevado,
@@ -86,7 +86,9 @@ function etiqueta(txt: string, fs: number, color: string, dpr: number) {
 }
 const ZONAS_POR_TAMANO = [...ZONAS].sort((a, b) => b.r - a.r);
 
-export default function MundoClanes({ fortalezas, propio, regiones, exploradas, puedeAtacar, guerraViva, terrenos, terrenosActivos, puedeComprar, coins, sumaPropia, onComprar, edificios, edificiosActivos, honor, onConstruir, onDemoler, foco, onExplorar, onAtacar, onFundar }: {
+export default function MundoClanes({ activo = true, fortalezas, propio, regiones, exploradas, puedeAtacar, guerraViva, terrenos, terrenosActivos, puedeComprar, coins, sumaPropia, onComprar, edificios, edificiosActivos, honor, onConstruir, onDemoler, foco, onExplorar, onAtacar, onFundar }: {
+  /** Con false el mapa sigue montado (conserva motor, chunks, workers, cámara) pero no pinta ni consume CPU. */
+  activo?: boolean;
   fortalezas: Fortaleza[];
   propio: string | null;
   regiones: string[];
@@ -130,6 +132,23 @@ export default function MundoClanes({ fortalezas, propio, regiones, exploradas, 
   const [distrito, setDistrito] = useState<Distrito>("residencial");
   const [colocando, setColocando] = useState<TipoEdificio | null>(null);
   const colocandoRef = useRef<TipoEdificio | null>(null);
+  /** Bloqueo síncrono: mientras hay una construcción pendiente no se acepta otra (doble clic, toques repetidos). */
+  const buildInFlightRef = useRef(false);
+  const [construyendo, setConstruyendo] = useState(false);
+  const limpiarFant = useRef(() => { fantasma.current = null; }).current;
+  const confirmarConstruccionRef = useRef<(ct: TipoEdificio, x: number, y: number) => void>(() => {});
+  const confirmarConstruccion = (ct: TipoEdificio, x: number, y: number) => {
+    if (buildInFlightRef.current) return;
+    buildInFlightRef.current = true;
+    setConstruyendo(true);
+    reanimar.current = true;
+    // La posición enviada es exactamente la que se validó y confirmó (se congela en el fantasma).
+    fantasma.current = { x, y, ok: true, motivo: "" };
+    void onConstruir(ct.id, ct.nombre, x, y)
+      .then((ok) => { if (ok) { setColocando(null); fantasma.current = null; setMotivoFant(""); } else setMotivoFant("No se pudo construir. Puedes intentarlo de nuevo."); })
+      .catch(() => setMotivoFant("No se pudo construir. Puedes intentarlo de nuevo."))
+      .finally(() => { buildInFlightRef.current = false; setConstruyendo(false); reanimar.current = true; });
+  };
   const fantasma = useRef<{ x: number; y: number; ok: boolean; motivo: string } | null>(null);
   const [motivoFant, setMotivoFant] = useState("");
   const [edSel, setEdSel] = useState<{ e: Edificio; t: TipoEdificio } | null>(null);
@@ -138,6 +157,8 @@ export default function MundoClanes({ fortalezas, propio, regiones, exploradas, 
   const nubes = useMemo<Nube[]>(() => generarNubes(), []);
   const hoverLote = useRef<number | null>(null);
   const reanimar = useRef(false);
+  const activoRef = useRef(activo);
+  useEffect(() => { activoRef.current = activo; reanimar.current = true; }, [activo]);
   const vuelo = useRef<{ from: Cam; to: Cam; t0: number; dur: number } | null>(null);
   const [, force] = useState(0);
   const explored = useMemo(() => new Set(exploradas), [exploradas]);
@@ -165,7 +186,8 @@ export default function MundoClanes({ fortalezas, propio, regiones, exploradas, 
     const out: { x: number; y: number; r: number; mi: boolean; color: string; sinParcelas: boolean; segs: [number, number, number, number][]; fill: Punto[][] | null }[] = [];
     for (const [clan, lista] of porClan) {
       const parcelas = lista.filter((c) => c.lote !== undefined && c.poly);
-      const usar = parcelas.length ? parcelas : lista.filter((c) => c.poly);
+      // El territorio base nunca se sustituye: las parcelas se suman a él. Las fronteras compartidas se anulan.
+      const usar = lista.filter((c) => c.poly);
       const cuenta = new Map<string, [number, number, number, number, number]>();
       const k = (p: Punto) => `${p[0]},${p[1]}`;
       for (const c of usar) {
@@ -180,7 +202,7 @@ export default function MundoClanes({ fortalezas, propio, regiones, exploradas, 
       const segs = [...cuenta.values()].filter((e) => e[4] === 1).map((e) => [e[0], e[1], e[2], e[3]] as [number, number, number, number]);
       const cx = usar.reduce((s2, c) => s2 + c.x, 0) / usar.length, cy = usar.reduce((s2, c) => s2 + c.y, 0) / usar.length;
       const r = Math.max(...usar.map((c) => Math.hypot(c.x - cx, c.y - cy) + c.r));
-      out.push({ x: cx, y: cy, r, mi: clan === propio, color: lista[0].color, sinParcelas: !parcelas.length, segs, fill: parcelas.length ? parcelas.map((c) => c.poly!) : null });
+      out.push({ x: cx, y: cy, r, mi: clan === propio, color: lista[0].color, sinParcelas: !parcelas.length, segs, fill: parcelas.length ? usar.map((c) => c.poly!) : null });
     }
     return out;
   }, [terr, propio]);
@@ -190,7 +212,7 @@ export default function MundoClanes({ fortalezas, propio, regiones, exploradas, 
     return m ? { plaza: { x: m.px, y: m.py }, nivel: m.nivel, lotes: terrenos[m.id] ?? [], edificios: edificios[m.id] ?? [] } : null;
   }, [pos, propio, terrenos, edificios]);
   const ctxRef = useRef(ctxConstruir);
-  useEffect(() => { edificiosRef.current = edificios; ctxRef.current = ctxConstruir; colocandoRef.current = colocando; });
+  useEffect(() => { edificiosRef.current = edificios; ctxRef.current = ctxConstruir; colocandoRef.current = colocando; confirmarConstruccionRef.current = confirmarConstruccion; });
   const terrRef = useRef(terr);
   const lotesRef = useRef(lotes);
   const compradosRef = useRef(comprados);
@@ -268,7 +290,7 @@ export default function MundoClanes({ fortalezas, propio, regiones, exploradas, 
     const dpr = 1;
     const tick = (t: number) => {
       raf = requestAnimationFrame(tick);
-      if (document.hidden) return;
+      if (document.hidden || !activoRef.current) return;
       const paso = lentoCielo ? 90 : 40;
       if (t - ultimo < paso) return;
       if (ultimo) { ewma = ewma * 0.9 + Math.min(t - ultimo, 200) * 0.1; if (!lentoCielo && ewma > paso * 1.8) lentoCielo = true; else if (lentoCielo && ewma < paso * 1.2) lentoCielo = false; }
@@ -308,6 +330,7 @@ export default function MundoClanes({ fortalezas, propio, regiones, exploradas, 
     const dprMax = Math.max(1, Math.min(window.devicePixelRatio || 1, 2, Math.sqrt(3.2e6 / Math.max(1, el.clientWidth * el.clientHeight))));
     const draw = (t: number) => {
       raf = requestAnimationFrame(draw);
+      if (!activoRef.current) return;
       const W = el.clientWidth;
       const H = el.clientHeight;
       // Vuelo suave de la cámara.
@@ -424,10 +447,23 @@ export default function MundoClanes({ fortalezas, propio, regiones, exploradas, 
           const anim = lotAnim.current;
           const puestos: number[][] = [];
           for (const l of lotes) {
-            if (comprados.has(l.id) || l.bloqueo) continue;
+            if (comprados.has(l.id)) continue;
             const cx = sx(l.x), cy = sy(l.y), r = l.r * z;
             if (cx < -r || cy < -r || cx > W + r || cy > H + r) continue;
             const elegido = sel?.kind === "lote" && sel.l.id === l.id;
+            if (l.bloqueo) {
+              // Parcela no disponible: se ve con un trazo rojizo discreto y al tocarla explica el motivo.
+              trazar(l.poly);
+              g.globalAlpha = elegido ? 0.95 : 0.4;
+              g.lineWidth = elegido ? 2.4 : 1.2;
+              g.strokeStyle = "#e0816f";
+              g.setLineDash([4, 6]);
+              g.stroke();
+              if (elegido) { g.globalAlpha = 0.12; g.fillStyle = "#e0816f"; g.fill(); }
+              g.setLineDash([]);
+              g.globalAlpha = 1;
+              continue;
+            }
             const meta = elegido ? 1 : hoverLote.current === l.id ? 0.62 : 0;
             const v0 = anim.get(l.id) ?? 0;
             const v1 = Math.abs(meta - v0) < 0.01 ? meta : v0 + (meta - v0) * 0.22;
@@ -580,6 +616,7 @@ export default function MundoClanes({ fortalezas, propio, regiones, exploradas, 
       if (!p) {
         const ct = colocandoRef.current, cx = ctxRef.current;
         if (ct && cx) {
+          if (buildInFlightRef.current) return;
           const w0 = toWorld(e.clientX, e.clientY);
           const fx = Math.round(w0.x), fy = Math.round(w0.y);
           const v = puedeConstruir(cx, ct, fx, fy);
@@ -622,14 +659,21 @@ export default function MundoClanes({ fortalezas, propio, regiones, exploradas, 
       const z = cam.current.z;
       const ct = colocandoRef.current, cx = ctxRef.current;
       if (ct && cx) {
+        // Con una construcción pendiente no se hace nada: ni mover el fantasma ni confirmar otra.
+        if (buildInFlightRef.current) return;
         const fx = Math.round(w.x), fy = Math.round(w.y);
         const v = puedeConstruir(cx, ct, fx, fy);
         const antes = fantasma.current;
-        fantasma.current = { x: fx, y: fy, ok: v.ok, motivo: v.ok ? "" : v.motivo };
-        setMotivoFant(v.ok ? "" : v.motivo);
-        // En pantallas táctiles el primer toque coloca la vista previa y el segundo, en el mismo sitio, confirma.
-        const confirma = antes && Math.hypot(antes.x - fx, antes.y - fy) < 7;
-        if (v.ok && confirma) void onConstruir(ct.id, ct.nombre, fx, fy).then((ok) => { if (ok) { setColocando(null); fantasma.current = null; } });
+        const tactil = e.pointerType !== "mouse";
+        // En ratón, el clic confirma el sitio bajo el cursor. En táctil, el primer toque coloca la vista previa
+        // y el segundo, sobre el mismo punto, confirma (así no hay construcciones accidentales).
+        const confirma = !tactil || (antes?.ok === true && Math.hypot(antes.x - fx, antes.y - fy) * z < 28);
+        const sitio = tactil && antes && confirma ? { x: antes.x, y: antes.y } : { x: fx, y: fy };
+        const vf = tactil && antes && confirma ? puedeConstruir(cx, ct, sitio.x, sitio.y) : v;
+        fantasma.current = { x: sitio.x, y: sitio.y, ok: vf.ok, motivo: vf.ok ? "" : vf.motivo };
+        setMotivoFant(vf.ok ? (tactil && !confirma ? "Toca otra vez el mismo punto para construir aquí." : "") : vf.motivo);
+        if (vf.ok && confirma) confirmarConstruccionRef.current(ct, sitio.x, sitio.y);
+        else if (vf.ok && tactil) setMotivoFant("Toca otra vez el mismo punto para construir aquí.");
         reanimar.current = true;
         return;
       }
@@ -646,7 +690,7 @@ export default function MundoClanes({ fortalezas, propio, regiones, exploradas, 
       });
       if (hit && !(cerca.length > 1 && z * ANCHO[0] < 70)) return setSel({ kind: "clan", f: hit });
       // Un lote libre de mi clan: se abre la ficha de compra con el tamaño y el precio.
-      const lot = z >= 0.1 ? lotesRef.current.find((l) => !compradosRef.current.has(l.id) && !l.bloqueo && Math.hypot(w.x - l.x, w.y - l.y) < l.r && dentroPoly(l.poly, w.x, w.y)) : undefined;
+      const lot = z >= 0.1 ? lotesRef.current.find((l) => !compradosRef.current.has(l.id) && Math.hypot(w.x - l.x, w.y - l.y) < l.r && dentroPoly(l.poly, w.x, w.y)) : undefined;
       if (lot) {
         reanimar.current = true;
         setSel({ kind: "lote", l: lot, arboles: null });
@@ -725,7 +769,7 @@ export default function MundoClanes({ fortalezas, propio, regiones, exploradas, 
               {CATALOGO.filter((t) => t.distrito === distrito).map((t) => (
                 <li key={t.id}>
                   <div><b>{t.nombre}</b><small>{t.nota} · {t.w}×{t.h} m</small></div>
-                  <button type="button" className={styles.btnGold} disabled={honor != null && honor < t.honor} onClick={() => { setColocando(t); setCatalogo(false); fantasma.current = null; setMotivoFant(""); }}>{t.honor} honor</button>
+                  <button type="button" className={styles.btnGold} disabled={honor != null && honor < t.honor} onClick={() => { setColocando(t); setCatalogo(false); limpiarFant(); setMotivoFant(""); }}>{t.honor} honor</button>
                 </li>
               ))}
               {!CATALOGO.some((t) => t.distrito === distrito) && <li><small>Pronto: aún no hay edificios en este distrito.</small></li>}
@@ -735,8 +779,8 @@ export default function MundoClanes({ fortalezas, propio, regiones, exploradas, 
         {colocando && (
           <div className={`${styles.mundoFicha} ${styles.colocando}`} role="status">
             <h3>{colocando.nombre} · {colocando.honor} honor</h3>
-            <p className={styles.fichaNota}>{motivoFant || "Mueve el cursor sobre tu terreno y haz clic para construir. En pantallas táctiles toca dos veces el mismo punto."}</p>
-            <button type="button" className={styles.btnDanger} onClick={() => { setColocando(null); fantasma.current = null; setCatalogo(true); }}>Cancelar</button>
+            <p className={styles.fichaNota}>{construyendo ? "Construyendo…" : motivoFant || "Mueve el cursor sobre tu terreno y haz clic para construir. En pantallas táctiles toca dos veces el mismo punto."}</p>
+            <button type="button" className={styles.btnDanger} disabled={construyendo} onClick={() => { setColocando(null); limpiarFant(); setCatalogo(true); }}>Cancelar</button>
           </div>
         )}
         {edSel && !colocando && (
@@ -769,7 +813,7 @@ export default function MundoClanes({ fortalezas, propio, regiones, exploradas, 
         {sel?.kind === "lote" && (
           <div className={`${styles.mundoFicha} ${styles.fichaTerreno}`} role="dialog" aria-label="Comprar terreno" data-tipo={sel.l.tipo}>
             <button type="button" className={styles.mundoCerrar} aria-label="Cerrar" onClick={() => setSel(null)}>×</button>
-            <p className={styles.fichaKicker}>{sel.l.tipo === "bosque" ? "Terreno de bosque" : "Terreno despejado"}</p>
+            <p className={styles.fichaKicker}>{sel.l.bloqueo ? "Terreno no disponible" : sel.l.tipo === "bosque" ? "Terreno de bosque" : "Terreno despejado"}</p>
             <h3>{sel.l.area.toLocaleString("es-CO")} m² para tu fortaleza</h3>
             <ul className={styles.fichaDatos}>
               <li><span>Superficie</span><b>{sel.l.area.toLocaleString("es-CO")} m²</b></li>
@@ -777,18 +821,19 @@ export default function MundoClanes({ fortalezas, propio, regiones, exploradas, 
               <li><span>Precio</span><b className={styles.precio}><Moneda />{sel.l.precio.toLocaleString("es-CO")}</b></li>
               {coins != null && <li><span>Tienes</span><b className={styles.precio}><Moneda />{coins.toLocaleString("es-CO")}</b></li>}
             </ul>
-            <p className={styles.fichaNota}>{sel.l.tipo === "bosque" ? "Al comprarlo, los árboles desaparecen y tu territorio crece hasta ahí." : "Al comprarlo, tu territorio crece hasta ahí y tu fortaleza puede seguir expandiéndose."}{sel.l.anillo === 1 ? " Es el segundo anillo: ya tienes el de adentro." : ""}</p>
-            {!terrenosActivos ? (
+            {sel.l.bloqueo ? <p className={styles.fichaAviso}>{MOTIVO_BLOQUEO[sel.l.bloqueo]}</p> : null}
+            {!sel.l.bloqueo && <p className={styles.fichaNota}>{sel.l.tipo === "bosque" ? "Al comprarlo, los árboles desaparecen y tu territorio crece hasta ahí." : "Al comprarlo, tu territorio crece hasta ahí y tu fortaleza puede seguir expandiéndose."}{sel.l.anillo === 1 ? " Es el segundo anillo: ya tienes el de adentro." : ""}</p>}
+            {sel.l.bloqueo ? null : !terrenosActivos ? (
               <p className={styles.fichaAviso}>La compra de terrenos se activa cuando el servidor reciba la actualización. Todavía no se cobra nada.</p>
             ) : !puedeComprar ? (
               <p className={styles.fichaAviso}>Solo el líder o un colíder pueden comprar terreno.</p>
             ) : coins != null && coins < sel.l.precio ? (
               <p className={styles.fichaAviso}>Te faltan {(sel.l.precio - coins).toLocaleString("es-CO")} <Moneda />.</p>
             ) : null}
-            <button type="button" className={styles.btnGold} disabled={busy || !terrenosActivos || !puedeComprar || (coins != null && coins < sel.l.precio)}
+            {!sel.l.bloqueo && <button type="button" className={styles.btnGold} disabled={busy || !terrenosActivos || !puedeComprar || (coins != null && coins < sel.l.precio)}
               onClick={async () => { setBusy(true); await onComprar(sel.l); setBusy(false); setSel(null); }}>
               {busy ? "Comprando…" : `Comprar terreno · ${sel.l.precio.toLocaleString("es-CO")}`}
-            </button>
+            </button>}
           </div>
         )}
         {sel?.kind === "zona" && (

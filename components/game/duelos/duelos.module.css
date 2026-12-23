@@ -929,7 +929,7 @@
   .conexion { top: 62px; left: auto; right: 8px; transform: none; }
   .avisos { top: 112px; bottom: auto; right: 8px; }
   .modal[data-ancho="grande"] { width: 100%; }
-  .modal[data-ancho="pase"] { width: calc(100vw - 12px); max-height: calc(100% - 12px); }
+  .modal[data-ancho="pase"] { width: 100%; max-height: 100%; }
   .paseHeader { min-height: 70px; gap: 8px; padding: 7px 8px; }
   .paseHeaderOrb { width: 60px; height: 60px; }
   .paseHeaderInfo h2 { font-size: clamp(17px, 3.5vw, 24px); }
@@ -970,6 +970,14 @@
   .enunciado { font-size: 16px; }
 }
 @media (max-width: 380px) {
+  .paseHeader { gap: 5px; padding: 6px; }
+  .paseHeaderOrb { width: 48px; height: 48px; }
+  .paseHeaderInfo h2 { font-size: 16px; }
+  .paseHeaderInfo p { display: none; }
+  .pasePoints { min-width: 62px; padding: 5px 4px; }
+  .pasePoints b { font-size: 14px; }
+  .paseHeader .equisRoja { width: 32px; height: 32px; }
+  .paseQuestHead > span { font-size: 8px; padding: 5px 6px; }
   .chat { width: calc(100% - 120px); }
   .modos button { font-size: 14px; }
   .casillas { gap: 6px; }

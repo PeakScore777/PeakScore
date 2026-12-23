@@ -255,3 +255,32 @@ test("ejército: catálogo con precios escalonados, capacidad por cuartel y tiem
   assert.ok(E.segundosEntrenamiento(esp, 40) < E.segundosEntrenamiento(esp, 1), "un cuartel alto entrena más rápido");
   assert.ok(E.segundosEntrenamiento(esp, 40) >= 0.6 * esp.entrenamiento - 1, "la mejora tiene techo");
 });
+
+
+test("bosque: despejar vegetación afecta solo al territorio base del clan y mantiene sus parcelas", async () => {
+  const T = await jiti.import("../lib/game/clanes/mundo/territorio.ts");
+  const clan = { id: "clan-prueba", color: "#aa8844", px: 3842, py: 4109, nivel: 20 };
+  const antes = T.territoriosDe([clan], { "clan-prueba": [0] });
+  const despues = T.territoriosDe([clan], { "clan-prueba": [0] }, ["clan-prueba"]);
+  const baseAntes = antes.find((t) => t.lote === undefined);
+  const baseDespues = despues.find((t) => t.lote === undefined);
+  const parcelaDespues = despues.find((t) => t.lote === 0);
+  assert.equal(baseAntes.limpio, false);
+  assert.equal(baseDespues.limpio, true);
+  assert.equal(parcelaDespues.limpio, undefined, "las parcelas compradas conservan su propia regla de tala");
+  assert.equal(despues.filter((t) => t.limpio).length, 1);
+});
+
+test("despeje de bosque: la migración es idempotente, valida el rol y no toca PeakCoins", async () => {
+  const { readFileSync } = await import("node:fs");
+  const sql = readFileSync(new URL("../supabase/migrations/20261223230000_el_clan_despejar_bosque.sql", import.meta.url), "utf8");
+  const pintor = readFileSync(new URL("../lib/game/clanes/mundo/pintor.ts", import.meta.url), "utf8");
+  const vista = readFileSync(new URL("../lib/game/clanes/mundo/vista.ts", import.meta.url), "utf8");
+  assert.match(sql, /add column if not exists bosque_despejado_at/);
+  assert.match(sql, /private\.el_puede\(me\.rol, 'mejorar'\)/);
+  assert.match(sql, /for update/);
+  assert.match(sql, /grant execute on function public\.el_clan_despejar_base.*to service_role/);
+  assert.doesNotMatch(sql, /coins\s*=|peakcoins/i);
+  assert.match(pintor, /c\.lote !== undefined \|\| c\.limpio/);
+  assert.match(vista, /c\.limpio \? 1 : 0/);
+});

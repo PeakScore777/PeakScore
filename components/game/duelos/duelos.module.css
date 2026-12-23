@@ -46,17 +46,53 @@
   place-content: center;
   justify-items: center;
   gap: 28px;
-  padding: 24px;
+  padding: clamp(88px, 10vh, 132px) 24px 24px;
   box-sizing: border-box;
-  background:
-    linear-gradient(180deg, rgba(3, 5, 11, 0.52) 0%, rgba(3, 5, 11, 0.38) 46%, rgba(3, 5, 11, 0.68) 100%),
-    url("/game/duelos/duelos-6v6-fondo.webp") center center / cover no-repeat,
-    #050609;
+  overflow: hidden;
+  isolation: isolate;
+  background: #050609;
   color: #f7f8fb;
   font-family: var(--f);
 }
+.loadingScreen::before,
+.loadingScreen::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.loadingScreen::before {
+  z-index: 0;
+  inset: -5%;
+  background:
+    linear-gradient(180deg, rgba(3, 5, 11, 0.50) 0%, rgba(3, 5, 11, 0.34) 46%, rgba(3, 5, 11, 0.66) 100%),
+    url("/game/duelos/duelos-6v6-fondo.webp") center center / cover no-repeat;
+  transform: scale(1.045);
+  animation: dueloFondoMovimiento 22s ease-in-out infinite alternate;
+  will-change: transform;
+}
+.loadingScreen::after {
+  z-index: 1;
+  inset: -18% -45%;
+  background: linear-gradient(
+    108deg,
+    transparent 37%,
+    rgba(255, 255, 255, 0.012) 43%,
+    rgba(255, 255, 255, 0.105) 49%,
+    rgba(174, 220, 255, 0.055) 52%,
+    transparent 59%
+  );
+  transform: translateX(-70%) skewX(-9deg);
+  animation: dueloReflejoEspejo 9s ease-in-out infinite;
+}
+.loadingCard,
+.loadingStatus {
+  position: relative;
+  z-index: 2;
+}
 .loadingCard {
   position: relative;
+  z-index: 2;
   display: grid;
   justify-items: center;
   width: min(900px, calc(100vw - 48px));
@@ -126,12 +162,25 @@
   animation: dueloLoadingLine 1.35s ease-in-out infinite;
 }
 .loadingStatus {
+  position: relative;
+  z-index: 2;
   margin: 0;
   color: rgba(238,242,249,0.76);
   font-size: 15px;
   font-weight: 750;
   letter-spacing: 0.22px;
   text-align: center;
+}
+@keyframes dueloFondoMovimiento {
+  0% { transform: scale(1.045) translate3d(-0.5%, 0.25%, 0); }
+  50% { transform: scale(1.085) translate3d(0.7%, -0.55%, 0); }
+  100% { transform: scale(1.06) translate3d(-0.35%, 0.4%, 0); }
+}
+@keyframes dueloReflejoEspejo {
+  0%, 22% { transform: translateX(-72%) skewX(-9deg); opacity: 0; }
+  34% { opacity: 0.9; }
+  58% { transform: translateX(72%) skewX(-9deg); opacity: 0.55; }
+  72%, 100% { transform: translateX(72%) skewX(-9deg); opacity: 0; }
 }
 @keyframes dueloLoadingLine {
   from { transform: translateX(0); }
@@ -142,14 +191,19 @@
   to { opacity: 1; transform: translateY(0) scale(1); }
 }
 @media (max-width: 560px) {
-  .loadingScreen { gap: 24px; padding: 18px; }
+  .loadingScreen { gap: 24px; padding: 82px 18px 18px; }
   .loadingCard { width: calc(100vw - 32px); min-height: 196px; padding: 84px 18px 26px; }
   .loadingPoster { top: -88px; width: 176px; height: 118px; }
   .loadingInfo h1 { font-size: clamp(24px, 6vw, 32px); }
   .loadingProgress { margin-top: 24px; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .loadingCard, .loadingProgress i { animation: none; }
+  .loadingScreen::before,
+  .loadingScreen::after,
+  .loadingCard,
+  .loadingProgress i { animation: none; }
+  .loadingScreen::before { transform: scale(1.045); }
+  .loadingScreen::after { display: none; }
 }
 
 /* ---- Chat (arriba a la izquierda): panel oscuro translúcido como en Roblox, en ambos temas */

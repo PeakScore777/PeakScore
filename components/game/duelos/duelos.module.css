@@ -56,10 +56,10 @@
   position: relative;
   display: grid;
   justify-items: center;
-  width: min(720px, calc(100vw - 40px));
-  min-height: 176px;
+  width: min(900px, calc(100vw - 48px));
+  min-height: 222px;
   box-sizing: border-box;
-  padding: 76px 32px 26px;
+  padding: 94px 44px 32px;
   border: 1px solid rgba(255,255,255,0.12);
   border-radius: 12px;
   background: rgba(23, 27, 35, 0.88);
@@ -70,11 +70,11 @@
 }
 .loadingPoster {
   position: absolute;
-  top: -78px;
+  top: -112px;
   left: 50%;
   display: block;
-  width: 156px;
-  height: 104px;
+  width: 224px;
+  height: 150px;
   transform: translateX(-50%);
   border: 2px solid rgba(255,255,255,0.66);
   border-radius: 11px;
@@ -93,10 +93,10 @@
 .loadingInfo h1 {
   margin: 0;
   color: #f7f8fb;
-  font-size: clamp(21px, 3.2vw, 31px);
-  line-height: 1.15;
+  font-size: clamp(28px, 3.8vw, 40px);
+  line-height: 1.12;
   font-weight: 950;
-  letter-spacing: -0.45px;
+  letter-spacing: -0.65px;
   text-wrap: balance;
 }
 .loadingInfo p {
@@ -108,8 +108,8 @@
 .loadingProgress {
   position: relative;
   width: 100%;
-  height: 4px;
-  margin-top: 24px;
+  height: 5px;
+  margin-top: 30px;
   overflow: hidden;
   border-radius: 999px;
   background: rgba(255,255,255,0.10);
@@ -125,9 +125,9 @@
 .loadingStatus {
   margin: 0;
   color: rgba(238,242,249,0.76);
-  font-size: 13px;
-  font-weight: 700;
-  letter-spacing: 0.18px;
+  font-size: 15px;
+  font-weight: 750;
+  letter-spacing: 0.22px;
   text-align: center;
 }
 @keyframes dueloLoadingLine {
@@ -140,11 +140,10 @@
 }
 @media (max-width: 560px) {
   .loadingScreen { gap: 24px; padding: 18px; }
-  .loadingCard { width: calc(100vw - 32px); min-height: 162px; padding: 70px 18px 22px; }
-  .loadingPoster { top: -68px; width: 136px; height: 90px; }
-  .loadingInfo h1 { font-size: clamp(19px, 5.3vw, 25px); }
-  .loadingInfo p { font-size: 13px; }
-  .loadingProgress { margin-top: 20px; }
+  .loadingCard { width: calc(100vw - 32px); min-height: 196px; padding: 84px 18px 26px; }
+  .loadingPoster { top: -88px; width: 176px; height: 118px; }
+  .loadingInfo h1 { font-size: clamp(24px, 6vw, 32px); }
+  .loadingProgress { margin-top: 24px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .loadingCard, .loadingProgress i { animation: none; }

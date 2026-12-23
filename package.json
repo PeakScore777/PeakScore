@@ -4,7 +4,7 @@
   "private": true,
   "scripts": {
     "build": "npm test && npm run lint && next build",
-    "dev": "next dev",
+    "dev": "next dev --webpack",
     "doctor:omegax": "node scripts/omegax-doctor.mjs",
     "dev:clean": "node -e \"require('node:fs').rmSync('.next', { recursive: true, force: true })\" && next dev --webpack",
     "lint": "eslint --max-warnings=0",
@@ -67,7 +67,8 @@
     "test:explorer-refresh-skeleton": "node --test tests/explorer-refresh-skeleton-contract.test.mjs",
     "test:creator-chispas": "node --test tests/creator-chispas-contract.test.mjs",
     "test:creator-normal-video-interactions": "node --test tests/creator-normal-video-interactions-contract.test.mjs",
-    "dev:turbo:clean": "node -e \"require('node:fs').rmSync('.next', { recursive: true, force: true })\" && next dev"
+    "dev:turbo:clean": "node -e \"require('node:fs').rmSync('.next', { recursive: true, force: true })\" && next dev",
+    "dev:turbo": "next dev"
   },
   "dependencies": {
     "@cos-design/photo-clothesline": "^3.7.4",

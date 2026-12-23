@@ -86,7 +86,7 @@ begin
     end if;
     select o.kind, o.items into v_kind, v_items
     from public.avatar_shop_offers o
-    where o.id = p_offer_id and o.is_active = true;
+    where o.id = p_offer_id;
     if not found or v_kind <> 'piece' or coalesce(cardinality(v_items), 0) <> 1 then
       raise exception 'Invalid avatar offer' using errcode = '22023';
     end if;

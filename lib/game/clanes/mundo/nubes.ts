@@ -10,9 +10,9 @@ import { mulberry32 } from "./ruido";
 export type CapaNube = { p: number; v: number; alfa: number; n: number; escala: number };
 /** p: cuánto se mueve con la cámara · v: velocidad propia (unidades de mundo/s) · alfa: opacidad base. */
 export const CAPAS: CapaNube[] = [
-  { p: 0.55, v: 5, alfa: 0.2, n: 9, escala: 1.1 },
-  { p: 0.8, v: 10, alfa: 0.26, n: 8, escala: 0.8 },
-  { p: 1.05, v: 17, alfa: 0.32, n: 6, escala: 0.55 },
+  { p: 0.55, v: 6, alfa: 0.2, n: 16, escala: 1.5 },
+  { p: 0.8, v: 12, alfa: 0.27, n: 14, escala: 1.0 },
+  { p: 1.05, v: 20, alfa: 0.34, n: 10, escala: 0.65 },
 ];
 
 export type Nube = { capa: number; x: number; y: number; w: number; h: number; sprite: number };
@@ -23,8 +23,8 @@ export function generarNubes(seed = 20261223): Nube[] {
   const out: Nube[] = [];
   CAPAS.forEach((c, capa) => {
     for (let i = 0; i < c.n; i++) {
-      const w = (700 + r() * 1100) * c.escala;
-      out.push({ capa, x: r() * MUNDO, y: r() * MUNDO, w, h: w * (0.38 + r() * 0.18), sprite: Math.floor(r() * 3) });
+      const w = (500 + r() * 1700) * c.escala;
+      out.push({ capa, x: r() * MUNDO, y: r() * MUNDO, w, h: w * (0.38 + r() * 0.18), sprite: Math.floor(r() * 5) });
     }
   });
   return out;
@@ -32,23 +32,35 @@ export function generarNubes(seed = 20261223): Nube[] {
 
 let SPRITES: { nube: HTMLCanvasElement; sombra: HTMLCanvasElement }[] | null = null;
 
-/** Tres siluetas distintas, pintadas una vez (sin degradados por cuadro). */
+/** Cinco siluetas distintas, pintadas una sola vez con bordes suaves (sin degradados por cuadro). */
 export function spritesNube() {
   if (SPRITES) return SPRITES;
-  SPRITES = [0, 1, 2].map((k) => {
+  SPRITES = [0, 1, 2, 3, 4].map((k) => {
+    const r = mulberry32(900 + k * 77);
     const nube = document.createElement("canvas");
-    nube.width = 256; nube.height = 128;
+    nube.width = 320; nube.height = 160;
     const g = nube.getContext("2d")!;
-    const blobs = k === 0 ? [[70, 70, 46], [120, 56, 60], [176, 72, 44], [100, 86, 38]] : k === 1 ? [[60, 80, 34], [104, 60, 50], [158, 66, 54], [200, 84, 30]] : [[90, 72, 40], [140, 64, 46], [188, 82, 30]];
-    g.fillStyle = "#ffffff";
-    for (const [x, y, r] of blobs) { g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fill(); }
+    const n = 6 + k * 2;
+    const largo = k === 4 ? 0.8 : 0.55 + k * 0.08;
+    for (let i = 0; i < n; i++) {
+      const t = i / (n - 1);
+      const cx = 50 + t * 220 * largo + (r() - 0.5) * 20 + (1 - largo) * 80;
+      const cy = 82 - Math.sin(t * Math.PI) * (18 + r() * 22) + (r() - 0.5) * 14;
+      const rad = 22 + Math.sin(t * Math.PI) * 26 + r() * 14;
+      const gr = g.createRadialGradient(cx, cy, rad * 0.15, cx, cy, rad);
+      gr.addColorStop(0, "rgba(255,255,255,1)");
+      gr.addColorStop(0.6, "rgba(255,255,255,0.85)");
+      gr.addColorStop(1, "rgba(255,255,255,0)");
+      g.fillStyle = gr;
+      g.beginPath(); g.arc(cx, cy, rad, 0, Math.PI * 2); g.fill();
+    }
     const sombra = document.createElement("canvas");
-    sombra.width = 256; sombra.height = 128;
+    sombra.width = 320; sombra.height = 160;
     const s = sombra.getContext("2d")!;
     s.drawImage(nube, 0, 0);
     s.globalCompositeOperation = "source-in";
     s.fillStyle = "#1c2a12";
-    s.fillRect(0, 0, 256, 128);
+    s.fillRect(0, 0, 320, 160);
     return { nube, sombra };
   });
   return SPRITES;
@@ -70,6 +82,8 @@ export function dibujarNubes(
   const { W, H, z, camX, camY, ts, lite } = o;
   // Las nubes van en pantalla a una escala que no se pierde al alejar la cámara.
   const k = Math.max(0.5, Math.min(1.4, z * 9));
+  // De cerca se desvanecen para no tapar edificios y parcelas; de lejos dan la vista desde el cielo.
+  const vis = z < 0.25 ? 1 : Math.max(0.25, 1 - (z - 0.25) * 0.9);
   for (const n of nubes) {
     const c = CAPAS[n.capa];
     if (lite && n.capa === 2) continue;
@@ -85,10 +99,10 @@ export function dibujarNubes(
     if (sx < -w || sx > W + w || sy < -h || sy > H + h) continue;
     const s = sprites[n.sprite];
     if (!lite) {
-      g.globalAlpha = c.alfa * 0.35;
+      g.globalAlpha = c.alfa * vis * 0.3;
       g.drawImage(s.sombra, sx - w / 2 + w * 0.06, sy - h / 2 + h * 0.1, w, h);
     }
-    g.globalAlpha = c.alfa;
+    g.globalAlpha = c.alfa * vis;
     g.drawImage(s.nube, sx - w / 2, sy - h / 2, w, h);
   }
   g.globalAlpha = 1;

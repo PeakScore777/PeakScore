@@ -118,6 +118,7 @@ export default function MundoClanes({ fortalezas, propio, regiones, exploradas, 
   const [busy, setBusy] = useState(false);
   const [lista, setLista] = useState(false);
   const cam = useRef({ x: MUNDO / 2, y: MUNDO / 2, z: 0.04, fitted: false });
+  const cielo = useRef<HTMLCanvasElement>(null);
   const lotAnim = useRef(new Map<number, number>());
   const nubes = useMemo<Nube[]>(() => generarNubes(), []);
   const hoverLote = useRef<number | null>(null);
@@ -142,6 +143,32 @@ export default function MundoClanes({ fortalezas, propio, regiones, exploradas, 
     return lotesDe({ x: m.px, y: m.py }, terrenos[m.id] ?? [], ajenos);
   }, [pos, terr, terrenos, propio]);
   const comprados = useMemo(() => new Set(terrenos[propio ?? ""] ?? []), [terrenos, propio]);
+  // Perímetro exterior de cada clan: base (solo si no ha comprado nada) + parcelas fusionadas.
+  const perimetros = useMemo(() => {
+    const porClan = new Map<string, typeof terr>();
+    for (const c of terr) { const a = porClan.get(c.clan); if (a) a.push(c); else porClan.set(c.clan, [c]); }
+    const out: { x: number; y: number; r: number; mi: boolean; color: string; sinParcelas: boolean; segs: [number, number, number, number][]; fill: Punto[][] | null }[] = [];
+    for (const [clan, lista] of porClan) {
+      const parcelas = lista.filter((c) => c.lote !== undefined && c.poly);
+      const usar = parcelas.length ? parcelas : lista.filter((c) => c.poly);
+      const cuenta = new Map<string, [number, number, number, number, number]>();
+      const k = (p: Punto) => `${p[0]},${p[1]}`;
+      for (const c of usar) {
+        const P = c.poly!;
+        for (let i = 0; i < P.length; i++) {
+          const a = P[i], b = P[(i + 1) % P.length];
+          const ka = k(a), kb = k(b), key = ka < kb ? `${ka}|${kb}` : `${kb}|${ka}`;
+          const e = cuenta.get(key);
+          if (e) e[4]++; else cuenta.set(key, [a[0], a[1], b[0], b[1], 1]);
+        }
+      }
+      const segs = [...cuenta.values()].filter((e) => e[4] === 1).map((e) => [e[0], e[1], e[2], e[3]] as [number, number, number, number]);
+      const cx = usar.reduce((s2, c) => s2 + c.x, 0) / usar.length, cy = usar.reduce((s2, c) => s2 + c.y, 0) / usar.length;
+      const r = Math.max(...usar.map((c) => Math.hypot(c.x - cx, c.y - cy) + c.r));
+      out.push({ x: cx, y: cy, r, mi: clan === propio, color: lista[0].color, sinParcelas: !parcelas.length, segs, fill: parcelas.length ? parcelas.map((c) => c.poly!) : null });
+    }
+    return out;
+  }, [terr, propio]);
   const terrRef = useRef(terr);
   const lotesRef = useRef(lotes);
   const compradosRef = useRef(comprados);
@@ -178,7 +205,7 @@ export default function MundoClanes({ fortalezas, propio, regiones, exploradas, 
         c.width = FW;
         c.height = FH + PAD_FORTALEZA;
         const lv = Math.min(5, Math.ceil(f.nivel / 8));
-        const niveles = Object.fromEntries(["murallas", "torres", "porton", "salon", "cuartel", "herreria", "biblioteca", "establos", "almacen", "jardines", "estandartes", "vigia"].map((k) => [k, lv]));
+        const niveles = Object.fromEntries(["murallas", "torres", "porton", "salon", "cuartel", "herreria", "biblioteca", "establos", "almacen", "jardines", "estandartes", "vigia"].map((k) => [k, k === "porton" ? lv * 8 : lv]));
         // De los demás solo se conoce el nivel del clan: se estima cuánto han construido.
         const suma = f.id === propio && sumaPropia != null ? sumaPropia : f.nivel * 6;
         const g = c.getContext("2d")!;
@@ -207,6 +234,36 @@ export default function MundoClanes({ fortalezas, propio, regiones, exploradas, 
     else { cam.current.x = MUNDO / 2; cam.current.y = MUNDO / 2; cam.current.z = Math.max(fitZ() * 0.98, 0.03); }
     force((n) => n + 1);
   }, [listo, pos, propio]);
+
+  // Nubes: capa propia con su ciclo; mover una nube nunca obliga a repintar el terreno ni las fortalezas.
+  useEffect(() => {
+    const c = cielo.current, el = wrap.current;
+    if (!c || !el || !listo) return;
+    const g = c.getContext("2d")!;
+    const sprites = spritesNube();
+    let raf = 0, ultimo = 0, lentoCielo = false, ewma = 33;
+    const dpr = 1;
+    const tick = (t: number) => {
+      raf = requestAnimationFrame(tick);
+      if (document.hidden) return;
+      const paso = lentoCielo ? 90 : 40;
+      if (t - ultimo < paso) return;
+      if (ultimo) { ewma = ewma * 0.9 + Math.min(t - ultimo, 200) * 0.1; if (!lentoCielo && ewma > paso * 1.8) lentoCielo = true; else if (lentoCielo && ewma < paso * 1.2) lentoCielo = false; }
+      ultimo = t;
+      const W = el.clientWidth, H = el.clientHeight;
+      // Resolución reducida: las nubes son suaves y no necesitan píxeles nítidos.
+      const w = Math.round(W * 0.5 * dpr), h = Math.round(H * 0.5 * dpr);
+      if (c.width !== w || c.height !== h) { c.width = w; c.height = h; }
+      g.setTransform(1, 0, 0, 1, 0, 0);
+      g.clearRect(0, 0, w, h);
+      const { x, y, z } = cam.current;
+      if (z < 0.02) return;
+      g.scale(0.5 * dpr, 0.5 * dpr);
+      dibujarNubes(g, nubes, sprites, { W, H, z, camX: x, camY: y, ts: t / 1000, lite: lentoCielo });
+    };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, [listo, nubes]);
 
   // Dibujo.
   useEffect(() => {
@@ -251,12 +308,10 @@ export default function MundoClanes({ fortalezas, propio, regiones, exploradas, 
       reanimar.current = false;
       const animaFauna = z > 0.3;
       const animaAgua = !cambio && v.hayBrillo(cam.current, W, H);
-      // Las nubes avanzan solas: se repintan a ~30 fps (a ~12 fps en equipos lentos).
-      const animaCielo = z >= 0.02;
       // En reposo no se redibuja nada salvo animaciones suaves (agua, animales): ahorra batería y evita calentar el móvil.
       if (!cambio) {
         if (v.pendientes > 0 && t - ultimoProc > 90) { v.procesar(7, cam.current, W, H); ultimoProc = t; }
-        if (!(animaFauna || animaAgua || animaCielo) || t - ultimoDibujo < (animaFauna || animaCielo ? (lento ? 80 : 33) : 80)) return;
+        if (!(animaFauna || animaAgua) || t - ultimoDibujo < (animaFauna ? 33 : 80)) return;
       }
       if (ultimoDibujo && seMovio) {
         ewma = ewma * 0.85 + Math.min(t - ultimoDibujo, 100) * 0.15;
@@ -327,18 +382,17 @@ export default function MundoClanes({ fortalezas, propio, regiones, exploradas, 
           g.closePath();
         };
         g.lineJoin = "round";
-        for (const c of terr) {
-          if (!c.poly) continue;
-          const cx = sx(c.x), cy = sy(c.y), r = c.r * z;
+        // Un territorio por clan: solo se dibuja su perímetro exterior (las fronteras entre parcelas del mismo clan se anulan).
+        for (const t of perimetros) {
+          const cx = sx(t.x), cy = sy(t.y), r = t.r * z;
           if (cx < -r || cy < -r || cx > W + r || cy > H + r) continue;
-          const mi = c.clan === propio;
-          const base = c.lote === undefined;
-          trazar(c.poly);
-          if (!base) { g.globalAlpha = mi ? 0.07 : 0.03; g.fillStyle = mi ? "#ffd54a" : c.color; g.fill(); }
-          g.globalAlpha = base ? (mi ? 0.4 : 0.28) : mi ? 0.95 : 0.5;
-          g.lineWidth = base ? 1.1 : mi ? 1.6 : 1.1;
-          g.strokeStyle = mi ? "#f2c14e" : c.color;
-          g.setLineDash(base ? [3, 5] : mi ? [] : [5, 4]);
+          if (t.fill) { g.globalAlpha = t.mi ? 0.07 : 0.03; g.fillStyle = t.mi ? "#ffd54a" : t.color; for (const poly of t.fill) { trazar(poly); g.fill(); } }
+          g.globalAlpha = t.sinParcelas ? (t.mi ? 0.4 : 0.28) : t.mi ? 0.95 : 0.5;
+          g.lineWidth = t.mi ? 1.8 : 1.1;
+          g.strokeStyle = t.mi ? "#f2c14e" : t.color;
+          g.setLineDash(t.sinParcelas ? [3, 5] : t.mi ? [] : [5, 4]);
+          g.beginPath();
+          for (const [x1, y1, x2, y2] of t.segs) { g.moveTo(sx(x1), sy(y1)); g.lineTo(sx(x2), sy(y2)); }
           g.stroke();
         }
         g.setLineDash([]);
@@ -378,9 +432,6 @@ export default function MundoClanes({ fortalezas, propio, regiones, exploradas, 
           }
         }
       }
-
-      // Nubes: sobre el terreno y bajo las fortalezas y las etiquetas (no reciben clics).
-      if (z >= 0.02) dibujarNubes(g, nubes, spritesNube(), { W, H, z, camX: x, camY: y, ts: t / 1000, lite: lento });
 
       // Fortalezas: banderines de lejos, arte real de cerca.
       const full: { f: Pos; fx: number; fy: number; w: number; h: number }[] = [];
@@ -438,7 +489,7 @@ export default function MundoClanes({ fortalezas, propio, regiones, exploradas, 
     };
     raf = requestAnimationFrame(draw);
     return () => cancelAnimationFrame(raf);
-  }, [listo, thumbs, pos, explored, regionesOk, propio, terr, lotes, comprados, sel]);
+  }, [listo, thumbs, pos, explored, regionesOk, propio, terr, perimetros, lotes, comprados, sel]);
 
   // Arrastrar, acercar (rueda / pellizco) y tocar.
   useEffect(() => {
@@ -566,6 +617,7 @@ export default function MundoClanes({ fortalezas, propio, regiones, exploradas, 
     <section className={styles.mundo}>
       <div ref={wrap} className={styles.mundoMapa} role="application" aria-label="Mapa del mundo de los clanes. Arrastra para moverte, pellizca para acercar y toca una fortaleza.">
         <canvas ref={canvas} className={styles.mundoCanvas} />
+        <canvas ref={cielo} className={styles.mundoCielo} aria-hidden="true" />
         {!listo && (
           <div className={styles.mundoCargando} role="status">
             <p>Dibujando el mundo… {Math.round(prog * 100)}%</p>

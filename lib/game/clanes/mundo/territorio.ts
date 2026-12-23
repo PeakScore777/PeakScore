@@ -10,8 +10,8 @@ import { MUNDO } from "./zonas";
 
 export type Punto = [number, number];
 /** `r` es el radio que contiene todo el polígono (para descartar rápido); `re` es el radio de un círculo de igual superficie (para choques). */
-export type Circulo = { x: number; y: number; r: number; re?: number; poly?: Punto[] };
-export type TerritorioClan = Circulo & { clan: string; color: string; lote?: number };
+export type Circulo = { x: number; y: number; r: number; re?: number; poly?: Punto[]; lote?: number };
+export type TerritorioClan = Circulo & { clan: string; color: string };
 
 /** Radio del territorio base en metros: 50 m al fundar, 112 m en el nivel 40 (las plazas están a ≥250 m: nunca chocan). */
 export const radioBase = (nivel: number) => Math.round(48 + Math.max(1, Math.min(40, nivel)) * 1.6);

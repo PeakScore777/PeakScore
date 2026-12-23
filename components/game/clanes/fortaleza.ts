@@ -64,8 +64,42 @@ function tile(g: CanvasRenderingContext2D, a: Assets, c: number, r: number, x: n
   g.drawImage(a.tiles, c * 16, r * 16, 16, 16, x, y, 16, 16);
 }
 
+/** Portón en 5 niveles: madera, reforzado, revestimiento metálico, rastrillo de hierro y entrada fortificada de doble puerta. */
+function puerta(g: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, nivel: number) {
+  const px = (c: string, a: number, b: number, cw: number, ch: number) => { g.fillStyle = c; g.fillRect(x + a, y + b, cw, ch); };
+  const tablas = (c1: string, c2: string, a: number, cw: number) => {
+    px(c1, a, 0, cw, h);
+    for (let k = 0; k < cw; k += 4) px(c2, a + k, 0, 1, h);
+  };
+  if (nivel <= 2) {
+    tablas("#8a5a2c", "#5e3a1a", 8, w - 16);
+    px("#3b2414", 8, 0, w - 16, 1);
+    if (nivel === 2) { for (const yy of [3, 11]) px("#2c2630", 8, yy, w - 16, 2); px("#9a94a8", 10, 3, 1, 1); px("#9a94a8", w - 11, 3, 1, 1); px("#9a94a8", 10, 11, 1, 1); px("#9a94a8", w - 11, 11, 1, 1); }
+  } else if (nivel === 3) {
+    px("#6f6a80", 8, 0, w - 16, h);
+    for (let k = 0; k < w - 16; k += 8) { px("#8a859c", 8 + k, 0, 7, h); px("#4a4658", 8 + k + 7, 0, 1, h); }
+    for (const yy of [2, 8, 13]) for (let k = 2; k < w - 16; k += 8) px("#c9c4d6", 8 + k, yy, 1, 1);
+  } else if (nivel === 4) {
+    px("#0c0a10", 8, 0, w - 16, h);
+    for (let k = 0; k < w - 16; k += 4) px("#7d778f", 9 + k, 0, 2, h - 2);
+    for (const yy of [4, 9]) px("#5a556a", 8, yy, w - 16, 1);
+    for (let k = 0; k < w - 16; k += 4) px("#aaa5bb", 9 + k, h - 3, 2, 2);
+  } else {
+    const mitad = (w - 16) / 2;
+    for (const [a0, dir] of [[8, 0], [8 + mitad, 1]] as const) {
+      px("#3b3550", a0, 0, mitad, h);
+      px("#585272", a0 + 1, 1, mitad - 2, h - 1);
+      px("#d8b455", a0, 0, mitad, 1);
+      for (const yy of [4, 10]) px("#d8b455", a0 + 1, yy, mitad - 2, 1);
+      px("#e8c55a", a0 + (dir ? 1 : mitad - 3), 7, 2, 2);
+    }
+    px("#d8b455", 8 + mitad - 1, 0, 2, h);
+    px("#ffd978", 3, 2, 3, 3); px("#ffd978", w - 6, 2, 3, 3);
+  }
+}
+
 /** Lienzo de muralla de piedra (ancho en tiles, alto 2–3), con almenas y, si se pide, el arco del portón al centro. */
-function stoneWall(g: CanvasRenderingContext2D, a: Assets, x: number, y: number, cols: number, rows: number, gate: boolean) {
+function stoneWall(g: CanvasRenderingContext2D, a: Assets, x: number, y: number, cols: number, rows: number, gate: number) {
   const mid = Math.floor(cols / 2) - 1;
   for (let i = 0; i < cols; i++) {
     tile(g, a, COPING[i % 2][0], COPING[i % 2][1], x + i * 16, y - 10);
@@ -77,12 +111,12 @@ function stoneWall(g: CanvasRenderingContext2D, a: Assets, x: number, y: number,
     if (gate && i >= mid && i < mid + 3) {
       const t = ARCH[i - mid];
       tile(g, a, t[0], t[1], x + i * 16, y + (rows - 2) * 16);
-      // Interior del portón (oscuro) con el rastrillo de hierro.
+      // Interior del portón (oscuro): detrás de la hoja se ve el patio.
       g.fillStyle = "#151018";
       g.fillRect(x + i * 16 + 1, y + (rows - 1) * 16, 14, 16);
-      if (i === mid + 1) tile(g, a, 2, 31, x + i * 16, y + (rows - 1) * 16);
     }
   }
+  if (gate > 0) puerta(g, x + mid * 16 + 1, y + (rows - 1) * 16, 46, 16, gate);
 }
 
 function building(g: CanvasRenderingContext2D, a: Assets, name: string, cx: number, base: number, frame = 0, scale = 0.5) {
@@ -153,6 +187,8 @@ export function drawFortaleza(g: CanvasRenderingContext2D, a: Assets, d: Fortale
   };
 
   const etapa = Math.max(1, Math.min(5, d.etapa));
+  // Nivel visual del portón (1–5): cada 8 niveles de estructura cambia físicamente.
+  const tierPorton = n("porton") <= 0 ? 0 : Math.min(5, Math.ceil(n("porton") / 8));
   // ---------------- Interior: lo que hay dentro crece con cada estructura.
   sprite("fogata", 0, W / 2, 186);
   if (etapa <= 2) {
@@ -209,14 +245,14 @@ export function drawFortaleza(g: CanvasRenderingContext2D, a: Assets, d: Fortale
     const cols = 22;
     const x0 = W / 2 - (cols * 16) / 2;
     // Muralla trasera, laterales (columnas de piedra) y frente con portón.
-    put(96, () => stoneWall(g, a, x0, 70, cols, 2, false));
+    put(96, () => stoneWall(g, a, x0, 70, cols, 2, 0));
     for (let y = 104; y < 236; y += 16) {
-      put(y, () => { stoneWall(g, a, x0 - 8, y - 16, 1, 1, false); stoneWall(g, a, x0 + cols * 16 - 8, y - 16, 1, 1, false); });
+      put(y, () => { stoneWall(g, a, x0 - 8, y - 16, 1, 1, 0); stoneWall(g, a, x0 + cols * 16 - 8, y - 16, 1, 1, 0); });
     }
-    put(250, () => stoneWall(g, a, x0, 250 - rows * 16, cols, rows, n("porton") > 0));
+    put(250, () => stoneWall(g, a, x0, 250 - rows * 16, cols, rows, tierPorton));
     if (etapa === 5) {
       // Ciudadela: segunda muralla exterior (más baja) delante.
-      put(290, () => { stoneWall(g, a, 16, 266, 12, 2, false); stoneWall(g, a, W - 16 - 12 * 16, 266, 12, 2, false); });
+      put(290, () => { stoneWall(g, a, 16, 266, 12, 2, 0); stoneWall(g, a, W - 16 - 12 * 16, 266, 12, 2, 0); });
     }
   }
   // Torres: 2 en el frente desde el nivel 1, 4 desde el 3; la torre de vigía atrás.

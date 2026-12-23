@@ -388,15 +388,17 @@ export function rotulosPortal(g: CanvasRenderingContext2D, p: Portal, e: EstadoP
 }
 
 /** Plataforma de equipo en el suelo (verde a la izquierda, roja a la derecha). */
-export function dibujarPad(g: CanvasRenderingContext2D, x: number, y: number, lado: 0 | 1, ocupada: boolean, yoAqui: boolean, t: number) {
-  const rgb = lado === 0 ? "60,210,100" : "230,60,70";
+export function dibujarPad(g: CanvasRenderingContext2D, x: number, y: number, completo: boolean, yoAqui: boolean, t: number) {
+  // Cada equipo tiene su propio estado: permanece rojo mientras falten jugadores
+  // y cambia a verde únicamente cuando alcanza todos sus cupos.
+  const rgb = completo ? "60,210,100" : "230,60,70";
   const pulso = yoAqui ? 0.12 * Math.sin(t * 5) : 0;
   g.save();
   g.beginPath(); g.ellipse(x, y, 20, 12.4, 0, 0, Math.PI * 2);
-  g.fillStyle = `rgba(${rgb},${(ocupada ? 0.62 : 0.4) + pulso})`; g.fill();
-  g.lineWidth = 2; g.strokeStyle = `rgba(255,255,255,${ocupada ? 0.95 : 0.6})`; g.stroke();
+  g.fillStyle = `rgba(${rgb},${(completo ? 0.62 : 0.4) + pulso})`; g.fill();
+  g.lineWidth = 2; g.strokeStyle = `rgba(255,255,255,${completo ? 0.95 : 0.6})`; g.stroke();
   g.beginPath(); g.ellipse(x, y, 11, 6.8, 0, 0, Math.PI * 2);
-  g.fillStyle = `rgba(255,255,255,${ocupada ? 0.5 : 0.28})`; g.fill();
+  g.fillStyle = `rgba(255,255,255,${completo ? 0.5 : 0.28})`; g.fill();
   g.restore();
 }
 

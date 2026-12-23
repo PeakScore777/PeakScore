@@ -955,7 +955,6 @@
   .cifras, .cifrasIco { grid-template-columns: repeat(2, 1fr); }
   .rankedCuerpo { grid-template-columns: 1fr; grid-template-rows: auto 1fr; }
   .rankedNav { grid-auto-flow: column; justify-content: start; overflow-x: auto; border-right: 0; border-bottom: 2px solid var(--linea); }
-  .rankedNav button span { display: none; }
   .modalTop h2 { font-size: 22px; }
   .temporada { display: none; }
   .modalTop h2 + button { margin-left: auto; }

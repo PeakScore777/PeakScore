@@ -5,7 +5,7 @@ import {
 } from "./lobby-arte";
 import { APARICIONES, CAMINABLE, EMOTES, FUENTE, LH, LW, PORTALES, direccionDe, ladoCompleto, mover, padEn, padXY, portalCercano, portalEnPunto, type Portal } from "./lobby-mapa";
 
-export type MetaJugador = { nombre: string; rango?: string; rangoColor?: string; lider?: boolean; grupo?: string | null };
+export type MetaJugador = { nombre: string; rango?: string; rangoColor?: string; lider?: boolean; grupo?: string | null; racha?: number };
 type Remoto = MetaJugador & {
   sprites: ActorSprites | null; x: number; y: number; dir: 0 | 1 | 2 | 3; moving: boolean; running: boolean; step: number; stepTime: number;
   buf: { t: number; x: number; y: number; dir: 0 | 1 | 2 | 3; moving: boolean; running: boolean }[]; visto: number;
@@ -386,6 +386,17 @@ export class LobbyMotor {
     if (crown) { corona(g, cx, ty - 7); cx += 10; }
     if (icono && m.rangoColor) { escudo(g, cx, ty - 8, m.rangoColor); cx += 10; }
     textoContorno(g, nombre, cx, ty, 8, yo ? "#ffe58a" : "#ffffff", "#0e0803", 800, "left");
+    if (m.racha && m.racha > 0) {
+      // Racha de victorias: llama pixelada + número, justo encima del nombre.
+      const t = String(m.racha);
+      g.font = "900 11px ui-rounded, 'Arial Rounded MT Bold', Nunito, system-ui, sans-serif";
+      const w = Math.ceil(g.measureText(t).width);
+      const bx = Math.round(x - (w + 12) / 2), by = ty - 22;
+      const fila = (c: string, px: number, py: number, pw: number, ph: number) => { g.fillStyle = c; g.fillRect(bx + px, by + py, pw, ph); };
+      fila("#7a1d00", 2, 0, 2, 2); fila("#7a1d00", 1, 2, 6, 7); fila("#7a1d00", 2, 9, 4, 1);
+      fila("#ff6a1a", 3, 1, 2, 2); fila("#ff6a1a", 2, 3, 4, 5); fila("#ffd23a", 3, 5, 2, 3); fila("#fff3b0", 3, 7, 2, 1);
+      textoContorno(g, t, bx + 10, by + 9, 11, "#ffffff", "#0e0803", 900, "left");
+    }
   }
 
   private globo(id: string, x: number, y: number, ahora: number) {

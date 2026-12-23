@@ -33,7 +33,7 @@ type Msg = { id: number; de: string; texto: string; canal: "global" | "grupo"; y
 type Invitacion = { de: string; deNombre: string; token: string; modo: number; vence: number };
 type Aviso = { id: number; tono: "ok" | "error" | "info"; texto: string };
 type Modal = "stats" | "invitar" | "ranked" | "perfil" | "pase";
-type PestanaRanked = "jugar" | "ranking" | "recompensas" | "misiones" | "historial";
+type PestanaRanked = "jugar" | "recompensas" | "misiones" | "historial";
 type PestanaPase = "recompensas" | "misiones";
 
 async function api<T>(url: string, body?: Record<string, unknown>): Promise<{ ok: boolean; status: number; data: T & { error?: string } }> {
@@ -63,6 +63,13 @@ function PremioArte({ nivel, catalogo, base }: { nivel: NivelPvp; catalogo: LpcC
 }
 
 const mmss = (s: number) => `${Math.floor(s / 60)}:${String(Math.max(0, s) % 60).padStart(2, "0")}`;
+
+/** Racha: victorias seguidas más recientes (el historial llega del más nuevo al más viejo). */
+function rachaDe(h: HistorialFila[] | undefined): number {
+  let n = 0;
+  for (const x of h ?? []) { if (x.resultado === "victoria") n++; else break; }
+  return n;
+}
 
 /** Fila de historial: el marcador real (puntos_propios - puntos_rival) cuando el servidor lo manda, con fondo verde/rojo/gris según el resultado. */
 function FilaHistorial({ h }: { h: HistorialFila }) {
@@ -285,22 +292,22 @@ export default function DuelosApp() {
         }
         if (!vivo) return;
         setMiAvatar(sanitizeAvatarConfig(cat, avatar));
-        const meta = { nombre: datos.yo.nombre, rango: datos.yo.rango.nombre, rangoColor: datos.yo.rango.color, lider: Boolean(datos.grupo?.soy_lider), grupo: datos.grupo?.id ?? null };
+        const meta = { nombre: datos.yo.nombre, rango: datos.yo.rango.nombre, rangoColor: datos.yo.rango.color, lider: Boolean(datos.grupo?.soy_lider), grupo: datos.grupo?.id ?? null, racha: rachaDe(datos.historial) };
         const mios = await spritesDe(avatar);
         m.setYo(mios, meta);
         if (vivo) setMiSprites(mios);
         if (!vivo) return;
         red.current = conectarLobby({
-          yo: { nombre: datos.yo.nombre, avatar, rango: meta.rango, rangoColor: meta.rangoColor, lider: meta.lider, grupo: meta.grupo },
+          yo: { nombre: datos.yo.nombre, avatar, rango: meta.rango, rangoColor: meta.rangoColor, lider: meta.lider, grupo: meta.grupo, racha: meta.racha },
           posicion: () => m.posicion(),
           grupoActual: () => infoRef.current?.grupo?.id ?? null,
           onJoin: (j) => {
             jugadoresRef.current.set(j.id, j);
-            m.setRemote(j.id, { nombre: j.nombre, rango: j.rango, rangoColor: j.rangoColor, lider: j.lider, grupo: j.grupo });
-            void spritesDe(j.avatar).then((sp) => { if (vivo && jugadoresRef.current.has(j.id)) { m.setRemote(j.id, { nombre: j.nombre, rango: j.rango, rangoColor: j.rangoColor, lider: j.lider, grupo: j.grupo }, sp); if (sp) setSpritesRem((o) => ({ ...o, [j.id]: sp })); } });
+            m.setRemote(j.id, { nombre: j.nombre, rango: j.rango, rangoColor: j.rangoColor, lider: j.lider, grupo: j.grupo, racha: j.racha });
+            void spritesDe(j.avatar).then((sp) => { if (vivo && jugadoresRef.current.has(j.id)) { m.setRemote(j.id, { nombre: j.nombre, rango: j.rango, rangoColor: j.rangoColor, lider: j.lider, grupo: j.grupo, racha: j.racha }, sp); if (sp) setSpritesRem((o) => ({ ...o, [j.id]: sp })); } });
             refrescarLista();
           },
-          onUpdate: (j) => { jugadoresRef.current.set(j.id, j); m.setRemote(j.id, { nombre: j.nombre, rango: j.rango, rangoColor: j.rangoColor, lider: j.lider, grupo: j.grupo }); refrescarLista(); },
+          onUpdate: (j) => { jugadoresRef.current.set(j.id, j); m.setRemote(j.id, { nombre: j.nombre, rango: j.rango, rangoColor: j.rangoColor, lider: j.lider, grupo: j.grupo, racha: j.racha }); refrescarLista(); },
           onLeave: (id) => { jugadoresRef.current.delete(id); setSpritesRem((o) => { if (!(id in o)) return o; const n = { ...o }; delete n[id]; return n; }); m.removeRemote(id); refrescarLista(); },
           onMove: (id, s) => m.pushRemote(id, s),
           onChat: (c) => { nuevoMsg({ de: c.nombre, texto: c.texto, canal: c.canal }); m.burbuja(c.id, { texto: c.texto }); },
@@ -336,9 +343,9 @@ export default function DuelosApp() {
   // El rango y el grupo se ven sobre mi personaje y en la lista de los demás.
   useEffect(() => {
     if (!info || !motor.current) return;
-    const meta = { nombre: info.yo.nombre, rango: info.yo.rango.nombre, rangoColor: info.yo.rango.color, lider: Boolean(info.grupo?.soy_lider), grupo: info.grupo?.id ?? null };
+    const meta = { nombre: info.yo.nombre, rango: info.yo.rango.nombre, rangoColor: info.yo.rango.color, lider: Boolean(info.grupo?.soy_lider), grupo: info.grupo?.id ?? null, racha: rachaDe(info.historial) };
     motor.current.setYo(motor.current.yo.sprites, meta);
-    red.current?.actualizar({ rango: meta.rango, rangoColor: meta.rangoColor, lider: meta.lider, grupo: meta.grupo });
+    red.current?.actualizar({ rango: meta.rango, rangoColor: meta.rangoColor, lider: meta.lider, grupo: meta.grupo, racha: meta.racha });
   }, [info]);
 
   // Plataformas: pararse en una te une, salir caminando te saca. Solo cuentas si vas solo y no estás buscando.
@@ -881,13 +888,12 @@ export default function DuelosApp() {
                 <nav className={styles.rankedNav} aria-label="Secciones de Ranked">
                   {([
                     ["jugar", "joystick", "Jugar"],
-                    ["ranking", "trofeo", "Ranking"],
                     ["recompensas", "reliquia", "Recompensas"],
                     ["misiones", "objetivo", "Misiones"],
                     ["historial", "lista", "Historial"],
-                  ] as const).map(([k, ic, et]) => (
+                  ] as const).map(([k, , et]) => (
                     <button key={k} type="button" data-activo={pestanaRanked === k || undefined} onClick={() => setPestanaRanked(k)} aria-label={et} title={et}>
-                      <Ico n={ic} size={19} /><span>{et}</span>
+                      <span>{et}</span>
                     </button>
                   ))}
                 </nav>
@@ -904,18 +910,6 @@ export default function DuelosApp() {
                         ))}
                       </div>
                       <p className={styles.nota}>Toda partida de Duelos cuenta para tu rango. El servidor calcula el resultado y el rating.</p>
-                    </>
-                  )}
-                  {pestanaRanked === "ranking" && (
-                    <>
-                      <h3>Top jugadores</h3>
-                      <p className={styles.nota}>El ranking es global: todavía no hay un puesto distinto por cada modalidad (1v1, 2v2…).</p>
-                      <ul className={styles.rankingLista}>
-                        {(info?.ranking ?? []).length === 0 && <li className={styles.vacio}>Aún no hay suficientes partidas para un ranking.</li>}
-                        {(info?.ranking ?? []).map((r) => (
-                          <li key={r.puesto} data-yo={r.yo || undefined}><b>#{r.puesto}</b><span>{r.nombre}</span><small>{r.rango}</small><em>{r.rating} pts</em></li>
-                        ))}
-                      </ul>
                     </>
                   )}
                   {pestanaRanked === "recompensas" && (

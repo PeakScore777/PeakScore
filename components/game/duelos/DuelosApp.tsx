@@ -134,11 +134,16 @@ export default function DuelosApp() {
 
   useEffect(() => {
     const tecla = (e: KeyboardEvent) => {
-      if ((e.key !== "Tab" && e.key !== "/") || e.ctrlKey || e.altKey || e.metaKey) return;
+      const abrirChat = e.key === "-" && window.matchMedia("(hover: hover) and (pointer: fine)").matches;
+      if ((e.key !== "Tab" && !abrirChat) || e.ctrlKey || e.altKey || e.metaKey) return;
       const t = e.target as HTMLElement | null;
-      if (t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA")) return;
+      if (t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.isContentEditable)) return;
       e.preventDefault();
-      if (e.key === "/") { setChatAbierto(true); window.setTimeout(() => entradaChat.current?.focus(), 0); return; }
+      if (abrirChat) {
+        setChatAbierto(true);
+        window.setTimeout(() => entradaChat.current?.focus(), 0);
+        return;
+      }
       setLista((v) => !v);
     };
     window.addEventListener("keydown", tecla);
@@ -577,11 +582,11 @@ export default function DuelosApp() {
               {mensajesVisibles.map((m) => <li key={m.id}><b style={{ color: colorNombre(m.de) }}>{m.de}:</b> {m.texto}</li>)}
             </ul>
             <form className={styles.chatForm} onSubmit={enviarChat}>
-              <input ref={entradaChat} value={textoChat} onChange={(e) => setTextoChat(e.target.value.slice(0, CHAT_MAX))} maxLength={CHAT_MAX} placeholder="Para chatear, haz clic aquí o presiona la tecla /" aria-label="Mensaje" autoComplete="off" onKeyDown={(e) => { if (e.key === "Escape") (e.target as HTMLInputElement).blur(); }} />
+              <input ref={entradaChat} value={textoChat} onChange={(e) => setTextoChat(e.target.value.slice(0, CHAT_MAX))} maxLength={CHAT_MAX} placeholder={tocar ? "Escribe un mensaje..." : "Escribe aquí o presiona - para abrir el chat"} aria-label="Mensaje" autoComplete="off" onKeyDown={(e) => { if (e.key === "Escape") (e.target as HTMLInputElement).blur(); }} />
             </form>
           </>
         ) : (
-          <button type="button" className={styles.chatToggle} data-solo onClick={() => setChatAbierto(true)} aria-label="Mostrar chat" title="Chat (/)"><Ico n="chat" size={22} /></button>
+          <button type="button" className={styles.chatToggle} data-solo onClick={() => setChatAbierto(true)} aria-label="Mostrar chat" title={tocar ? "Chat" : "Chat (-)"}><Ico n="chat" size={22} /></button>
         )}
       </section>
 
@@ -614,7 +619,6 @@ export default function DuelosApp() {
           <span className={styles.paseTxt}><b>Recompensas</b><small>Nivel {nivelPase}/{NIVELES_PVP}</small><i><u style={{ width: `${Math.round(progresoPase * 100)}%` }} /></i></span>
         </button>
         <div className={styles.fichas}>
-          <a href="/aprender/el-dorado/clanes" className={styles.ficha} data-tono="clan"><Ico n="escudo" size={30} /><span>CLAN</span></a>
           <button type="button" className={styles.ficha} data-tono="ranked" onClick={() => setPanel("ranked")}><EscudoRango color={rango.color} size={30} /><span>RANKED</span></button>
         </div>
       </nav>

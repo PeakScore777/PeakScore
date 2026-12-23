@@ -43,6 +43,8 @@ type Panel = {
   terrenosActivos?: boolean;
   edificios?: Record<string, { id: string; tipo: string; x: number; y: number }[]>;
   edificiosActivos?: boolean;
+  bosquesDespejados?: string[];
+  despejeActivo?: boolean;
 };
 type Pregunta = { asignacion: string; enunciado: string; pasaje: string | null; pasajeTitulo: string | null; opciones: string[]; materia: string; dificultad: number };
 
@@ -53,7 +55,7 @@ const ROL: Record<Rol, string> = { lider: "Líder", colider: "Colíder", oficial
 const REGION: Record<string, string> = Object.fromEntries(ZONAS.map((z) => [z.id, z.nombre]));
 const EMBLEMAS = ["sol", "jaguar", "condor", "serpiente", "luna", "montana", "rana", "colibri", "mascara", "espiral"];
 const ESTANDARTES = ["franjas", "cruz", "diagonal", "partido", "chevron", "liso"];
-const HISTORIA: Record<string, string> = { clan_creado: "Se fundó el clan", miembro_entro: "Entró un integrante", miembro_salio: "Un integrante se fue", miembro_expulsado: "Un integrante fue expulsado", rol_cambiado: "Cambió un rango", liderazgo_transferido: "Se transfirió el liderazgo", estructura_mejorada: "Se mejoró una estructura", guerra_declarada: "Declaramos la guerra", guerra_recibida: "Nos declararon la guerra", guerra_iniciada: "Empezó la guerra (12 h)", guerra_cerrada: "Terminó una guerra", clan_editado: "Se cambió el estandarte", clan_disuelto: "El clan se disolvió" };
+const HISTORIA: Record<string, string> = { clan_creado: "Se fundó el clan", miembro_entro: "Entró un integrante", miembro_salio: "Un integrante se fue", miembro_expulsado: "Un integrante fue expulsado", rol_cambiado: "Cambió un rango", liderazgo_transferido: "Se transfirió el liderazgo", estructura_mejorada: "Se mejoró una estructura", guerra_declarada: "Declaramos la guerra", guerra_recibida: "Nos declararon la guerra", guerra_iniciada: "Empezó la guerra (12 h)", guerra_cerrada: "Terminó una guerra", clan_editado: "Se cambió el estandarte", clan_disuelto: "El clan se disolvió", bosque_despejado: "Se despejó la vegetación del territorio" };
 
 async function api<T>(url: string, body?: Record<string, unknown>): Promise<{ ok: boolean; data: T & { error?: string } }> {
   const res = await fetch(url, body ? { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) } : { cache: "no-store" });
@@ -209,7 +211,7 @@ export default function ClanesApp() {
     puedeAtacar: Boolean(clan && puede("guerra")),
     guerraViva: Boolean(panel.guerras?.some((g) => g.estado === "activa" || g.estado === "desafio")),
     terrenos: panel.terrenos ?? {}, terrenosActivos: Boolean(panel.terrenosActivos), puedeComprar: Boolean(clan && puede("mejorar")), coins,
-    edificios: panel.edificios ?? {}, edificiosActivos: Boolean(panel.edificiosActivos), honor: clan ? (clan as unknown as { honor_disponible?: number }).honor_disponible ?? null : null,
+    edificios: panel.edificios ?? {}, edificiosActivos: Boolean(panel.edificiosActivos), bosquesDespejados: panel.bosquesDespejados ?? [], despejeActivo: Boolean(panel.despejeActivo), honor: clan ? (clan as unknown as { honor_disponible?: number }).honor_disponible ?? null : null,
     onConstruir: async (tipo: string, nombre: string, x: number, y: number) => (await act({ accion: "construir", tipo, x, y }, `${nombre} construido.`, (p, d) => {
       const e = (d as { edificio?: { id: string; tipo: string; x: number; y: number; honor_disponible?: number } }).edificio;
       if (!e || !p.clan) return p;
@@ -219,6 +221,7 @@ export default function ClanesApp() {
     onDemoler: async (id: string) => {
       await act({ accion: "demoler", id }, "Edificio demolido.", (p) => (p.clan ? { ...p, edificios: { ...(p.edificios ?? {}), [p.clan.id]: ((p.edificios ?? {})[p.clan.id] ?? []).filter((x) => x.id !== id) } } : p));
     },
+    onDespejar: async () => (await act({ accion: "despejar" }, "Vegetación despejada. Ya puedes aprovechar el espacio del territorio base.", (p) => p.clan ? { ...p, bosquesDespejados: [...new Set([...(p.bosquesDespejados ?? []), p.clan.id])] } : p)).ok,
     sumaPropia: panel.estructuras ? sumaNiveles(panel.estructuras) : null,
     onComprar: async (l: Lote) => {
       const r = await act({ accion: "comprar", lote: l.id }, `Terreno comprado: ${l.area.toLocaleString("es-CO")} m²${l.tipo === "bosque" ? ". Los árboles desaparecieron." : "."}`, (p) => (p.clan ? { ...p, terrenos: { ...(p.terrenos ?? {}), [p.clan.id]: [...new Set([...((p.terrenos ?? {})[p.clan.id] ?? []), l.id])] } } : p));

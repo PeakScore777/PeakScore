@@ -3011,6 +3011,7 @@ export default function JuegoApp() {
         {modo === "mundo" && ui.k !== "cargando" && (
           <div className={styles.online}>
             <a href="/aprender/el-dorado/clanes" className={styles.onlineBtn}>Clanes y PvP</a>
+            <a href="/aprender/el-dorado/duelos" className={styles.onlineBtn}>Duelos</a>
             {mundo.estado === "dentro" && <span className={styles.onlineTag}>En línea · instancia {mundo.instancia}</span>}
             {mundo.estado === "lleno" && <span className={styles.onlineTag} data-tone="warn">Mundo compartido lleno</span>}
           </div>

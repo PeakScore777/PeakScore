@@ -7,7 +7,7 @@ import { fileURLToPath } from "node:url";
 const raiz = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const jiti = createJiti(import.meta.url, { alias: { "@": raiz } });
 const { PORTALES, padXY, padEn, ladoCompleto } = await jiti.import("@/lib/game/duelos/lobby-mapa");
-const { NIVELES, nivelPvp, puntosPvp } = await jiti.import("@/lib/game/duelos/pase-pvp");
+const { NIVELES, nivelPvp, puntosPvp, estadoPremioPvp } = await jiti.import("@/lib/game/duelos/pase-pvp");
 
 test("pararse en una plataforma la detecta y salir la libera", () => {
   for (const p of PORTALES) for (const lado of [0, 1]) {
@@ -38,4 +38,9 @@ test("Pase PvP: niveles crecientes, recompensas únicas y propias", () => {
   assert.equal(new Set(ids).size, ids.length);
   assert.equal(nivelPvp(0), 0);
   assert.equal(nivelPvp(puntosPvp(10, 0, 0)), 3);
+
+  const primerPremio = NIVELES[0];
+  assert.equal(estadoPremioPvp(primerPremio, primerPremio.puntos - 1, false), "bloqueada");
+  assert.equal(estadoPremioPvp(primerPremio, primerPremio.puntos, false), "obtener");
+  assert.equal(estadoPremioPvp(primerPremio, primerPremio.puntos + 20, true), "obtenida");
 });

@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import styles from "@/components/game/clanes/clanes.module.css";
 import { ETAPAS, H, W, drawFortaleza, loadFortalezaAssets } from "@/components/game/clanes/fortaleza";
-import { Celebracion, Icono, type Mejora, type NombreIcono } from "@/components/game/clanes/ui";
+import { Celebracion, Icono, Ilustracion, type Mejora, type NombreIlustracion } from "@/components/game/clanes/ui";
 import { radioBase } from "@/lib/game/clanes/mundo/territorio";
 
 export const ESTRUCTURA: Record<string, string> = { murallas: "Murallas", torres: "Torres", porton: "Portón", salon: "Salón del trono", cuartel: "Cuartel", herreria: "Herrería", biblioteca: "Biblioteca", establos: "Establos", almacen: "Almacén", jardines: "Jardines", estandartes: "Estandartes", vigia: "Torre de vigía" };
@@ -123,7 +123,7 @@ export default function FortalezaPantalla({ clan, estructuras, costos, puedeMejo
           const motivo = obra ? "Construyéndose…" : bajoNivel ? `Pide clan nivel ${costo!.nivel}` : faltaHonor > 0 ? `Faltan ${faltaHonor.toLocaleString("es-CO")} de honor` : null;
           return (
             <li key={k} className={styles.mejora} data-obra={obra || undefined} data-max={nivel >= 40 || undefined} data-trabajando={trabajando === k || undefined}>
-              <div className={styles.mejoraIcono}><Icono n={k as NombreIcono} size={34} /><em>{nivel}</em></div>
+              <div className={styles.mejoraIcono}><Ilustracion n={k as NombreIlustracion} size={50} /><em>{nivel}</em></div>
               <div className={styles.mejoraCuerpo}>
                 <h3>{ESTRUCTURA[k]}</h3>
                 <p>{EFECTO[k]}</p>
@@ -140,8 +140,8 @@ export default function FortalezaPantalla({ clan, estructuras, costos, puedeMejo
                 <div className={styles.mejoraAccion}>
                   <button type="button" className={styles.btnMejorar} disabled={bloqueada || Boolean(trabajando)} onClick={() => void mejorar(k)}
                     aria-label={`Mejorar ${ESTRUCTURA[k]} al nivel ${nivel + 1}`}>
-                    {trabajando === k ? <span className={styles.spinner} aria-hidden="true" /> : <Icono n="flecha" size={18} />}
-                    <span>{trabajando === k ? "Mejorando" : `Nivel ${nivel + 1}`}</span>
+                    {trabajando === k ? <span className={styles.spinner} aria-hidden="true" /> : null}
+                    <span className={styles.mejorarTxt}><b>{trabajando === k ? "Mejorando" : "Mejorar"}</b>{trabajando === k ? null : <i>a nivel {nivel + 1}</i>}</span>
                   </button>
                   {motivo && <small>{motivo}</small>}
                 </div>

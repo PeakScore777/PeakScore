@@ -10,6 +10,7 @@ import FortalezaPantalla, { ESTRUCTURA, sumaNiveles } from "@/components/game/cl
 import { Avisos, Icono, useAvisos, type NombreIcono } from "@/components/game/clanes/ui";
 import { ZONAS } from "@/lib/game/clanes/mundo/zonas";
 import type { Lote } from "@/lib/game/clanes/mundo/territorio";
+import { plazaDeClan } from "@/lib/game/clanes/mundo/plazas";
 
 /**
  * CLANES de El Dorado: crear y buscar clanes, integrantes y jerarquías,
@@ -137,6 +138,8 @@ export default function ClanesApp() {
   const { avisos, avisar, cerrar: cerrarAviso } = useAvisos();
   const setMsg = (m: { tone: "ok" | "error"; text: string } | null) => { if (m) avisar(m.tone, m.text); };
   const [coins, setCoins] = useState<number | null>(null);
+  const [foco, setFoco] = useState<{ x: number; y: number; z: number; k: number } | null>(null);
+  const [explorando, setExplorando] = useState<string | null>(null);
   const [miId, setMiId] = useState<string | null>(null);
   const [busqueda, setBusqueda] = useState("");
   const [resultados, setResultados] = useState<(Descubierto & { descripcion: string; victorias: number })[]>([]);
@@ -196,19 +199,39 @@ export default function ClanesApp() {
   const rol = panel.yo?.rol;
   const puede = (accion: "mejorar" | "guerra" | "invitar" | "gestionar") => rol && (accion === "invitar" ? rol !== "miembro" : rol === "lider" || rol === "colider");
 
+  const mapaProps = {
+    fortalezas: panel.fortalezas, propio: clan?.id ?? null, regiones: panel.regiones, exploradas: panel.exploradas,
+    puedeAtacar: Boolean(clan && puede("guerra")),
+    guerraViva: Boolean(panel.guerras?.some((g) => g.estado === "activa" || g.estado === "desafio")),
+    terrenos: panel.terrenos ?? {}, terrenosActivos: Boolean(panel.terrenosActivos), puedeComprar: Boolean(clan && puede("mejorar")), coins,
+    sumaPropia: panel.estructuras ? sumaNiveles(panel.estructuras) : null,
+    onComprar: async (l: Lote) => {
+      const r = await act({ accion: "comprar", lote: l.id }, `Terreno comprado: ${l.area.toLocaleString("es-CO")} m²${l.tipo === "bosque" ? ". Los árboles desaparecieron." : "."}`);
+      if (r.ok) void fetch("/api/juego/saldo", { cache: "no-store" }).then((x) => x.json()).then((d: { saldo: number | null }) => setCoins(d.saldo)).catch(() => {});
+    },
+    onExplorar: async (r: string) => {
+      const res = await act({ accion: "explorar", region: r });
+      if (!res.ok) return;
+      const n = (res.data as { descubiertos?: unknown[] }).descubiertos?.length ?? 0;
+      avisar("ok", n ? `Descubriste ${n} fortaleza${n > 1 ? "s" : ""} en ${REGION[r] ?? r}` : `Exploraste ${REGION[r] ?? r}`, n ? undefined : "No hay fortalezas nuevas por ahora.");
+    },
+    onAtacar: (f: { id: string; nombre: string }) => { if (confirm(`¿Declarar la guerra a ${f.nombre}? Si aceptan, durará exactamente 12 horas.`)) void act({ accion: "declarar", clan: f.id }, "Desafío enviado. Si lo aceptan, empieza la guerra de 12 horas."); },
+    onFundar: () => setTab("clan"),
+  };
+
   return (
     <main ref={principal} className={enMapa ? `${styles.page} ${styles.pageMap}` : styles.page} style={enMapa ? { height: `calc(100dvh - ${arriba}px)` } : undefined}>
       <div className={enMapa ? styles.boardMap : styles.board}>
         <header className={enMapa ? styles.mapHead : styles.head}>
-          <Link href="/aprender/el-dorado" className={styles.back}><Icono n="volver" size={16} /><span>El Dorado</span></Link>
+          <Link href="/aprender/el-dorado" className={styles.back}>El Dorado</Link>
           <h1 className={styles.title}>{enMapa ? "Clanes" : TAB_LABEL[tab]}</h1>
           {clan && <span className={styles.clanTag}><Escudo color={clan.color} etiqueta={clan.etiqueta} /><span>{clan.nombre}</span><em>{ROL[rol!]}</em></span>}
           {coins != null && <span className={styles.saldo} title="Tus PeakCoins"><Icono n="moneda" size={18} />{coins.toLocaleString("es-CO")}</span>}
         </header>
         <nav className={styles.dock} aria-label="Secciones de clanes">
           {TABS.filter((t) => clan || ["mapa", "clan", "buscar", "exploracion"].includes(t)).map((t) => (
-            <button key={t} type="button" className={styles.dockBtn} aria-current={tab === t ? "page" : undefined} onClick={() => openTab(t)}>
-              <Icono n={TAB_ICONO[t]} size={26} /><span>{TAB_LABEL[t]}</span>
+            <button key={t} type="button" className={styles.dockBtn} data-t={t} aria-current={tab === t ? "page" : undefined} onClick={() => openTab(t)}>
+              <span className={styles.dockIco}><Icono n={TAB_ICONO[t]} size={24} /></span><span className={styles.dockTxt}>{TAB_LABEL[t]}</span>
             </button>
           ))}
         </nav>
@@ -315,57 +338,51 @@ export default function ClanesApp() {
           </section>
         )}
 
-        {tab === "mapa" && (
-          <MundoClanes fortalezas={panel.fortalezas} propio={clan?.id ?? null} regiones={panel.regiones} exploradas={panel.exploradas}
-            puedeAtacar={Boolean(clan && puede("guerra"))}
-            guerraViva={Boolean(panel.guerras?.some((g) => g.estado === "activa" || g.estado === "desafio"))}
-            terrenos={panel.terrenos ?? {}} terrenosActivos={Boolean(panel.terrenosActivos)} puedeComprar={Boolean(clan && puede("mejorar"))} coins={coins}
-            sumaPropia={panel.estructuras ? sumaNiveles(panel.estructuras) : null}
-            onComprar={async (l: Lote) => {
-              const r = await act({ accion: "comprar", lote: l.id }, `Terreno comprado: ${l.area.toLocaleString("es-CO")} m²${l.tipo === "bosque" ? ". Los árboles desaparecieron." : "."}`);
-              if (r.ok) void fetch("/api/juego/saldo", { cache: "no-store" }).then((x) => x.json()).then((d: { saldo: number | null }) => setCoins(d.saldo)).catch(() => {});
-            }}
-            onExplorar={async (r) => {
-              const res = await act({ accion: "explorar", region: r });
-              const n = (res.data as { descubiertos?: unknown[] }).descubiertos?.length ?? 0;
-              setMsg({ tone: "ok", text: n ? `Descubriste ${n} fortaleza(s) en ${REGION[r] ?? r}.` : `Exploraste ${REGION[r] ?? r}. No hay fortalezas nuevas.` });
-            }}
-            onAtacar={(f) => { if (confirm(`¿Declarar la guerra a ${f.nombre}? Si aceptan, durará exactamente 12 horas.`)) void act({ accion: "declarar", clan: f.id }, "Desafío enviado. Si lo aceptan, empieza la guerra de 12 horas."); }}
-            onFundar={() => setTab("clan")} />
-        )}
+        {tab === "mapa" && <MundoClanes {...mapaProps} />}
 
         {tab === "exploracion" && (
-          <section className={styles.grid2}>
-            <div className={styles.card}>
-              <h2>Regiones</h2>
-              <p>Explorar una región registra tu llegada y descubre las fortalezas de los clanes que viven ahí. Solo se ven en el mapa las fortalezas descubiertas.</p>
+          <section className={styles.explora}>
+            <div className={styles.exploraLista}>
+              <h2 className={styles.seccion}>Regiones</h2>
               <ul className={styles.regiones}>
-                {panel.regiones.map((r) => (
-                  <li key={r} data-explorada={panel.exploradas.includes(r) || undefined}>
-                    <span>{REGION[r] ?? r}</span>
-                    <button type="button" className={styles.btnSmall} onClick={async () => {
-                      const res = await act({ accion: "explorar", region: r });
-                      const n = (res.data as { descubiertos?: unknown[] }).descubiertos?.length ?? 0;
-                      setMsg({ tone: "ok", text: n ? `Descubriste ${n} fortaleza(s) en ${REGION[r] ?? r}.` : `Exploraste ${REGION[r] ?? r}. No hay fortalezas nuevas.` });
-                    }}>{panel.exploradas.includes(r) ? "Volver a explorar" : "Explorar"}</button>
-                  </li>
-                ))}
+                {panel.regiones.map((r) => {
+                  const hecha = panel.exploradas.includes(r);
+                  const zn = ZONAS.find((q) => q.id === r);
+                  return (
+                    <li key={r} data-explorada={hecha || undefined}>
+                      <span className={styles.regionNombre}><i aria-hidden="true" />{REGION[r] ?? r}</span>
+                      <button type="button" className={styles.btnSmall} disabled={explorando === r} onClick={async () => {
+                        if (zn) setFoco({ x: zn.x, y: zn.y, z: Math.min(0.9, 520 / zn.r / 2.2), k: Date.now() });
+                        setExplorando(r);
+                        const res = await act({ accion: "explorar", region: r });
+                        setExplorando(null);
+                        if (!res.ok) return;
+                        const n = (res.data as { descubiertos?: unknown[] }).descubiertos?.length ?? 0;
+                        avisar("ok", n ? `Descubriste ${n} fortaleza${n > 1 ? "s" : ""} en ${REGION[r] ?? r}` : `Exploraste ${REGION[r] ?? r}`, n ? undefined : "No hay fortalezas nuevas por ahora.");
+                      }}>{explorando === r ? "Explorando" : hecha ? "Volver a ver" : "Explorar"}</button>
+                    </li>
+                  );
+                })}
               </ul>
-            </div>
-            <div className={styles.card}>
-              <h2>Mapa de fortalezas</h2>
-              <MapaFortalezas fortalezas={panel.fortalezas} propio={clan?.id ?? null} />
               {clan && (
                 <>
-                  <h3>Clanes descubiertos</h3>
-                  {panel.descubiertos?.length ? panel.descubiertos.map((d) => (
-                    <div key={d.id} className={styles.invite}>
-                      <span><Escudo color={d.color} etiqueta={d.etiqueta} /> {d.nombre} · {ETAPAS[d.etapa - 1]} · {d.honor_total} honor · {d.miembros} integrantes</span>
-                      {puede("guerra") && <button type="button" className={styles.btnDanger} onClick={() => { if (confirm(`¿Declarar la guerra a ${d.nombre}? Si aceptan, durará exactamente 12 horas.`)) void act({ accion: "declarar", clan: d.id }, "Desafío enviado."); }}>Declarar guerra</button>}
-                    </div>
-                  )) : <p>Aún no has descubierto otros clanes.</p>}
+                  <h2 className={styles.seccion}>Clanes descubiertos</h2>
+                  {panel.descubiertos?.length ? panel.descubiertos.map((d) => {
+                    const f = panel.fortalezas.find((q) => q.id === d.id);
+                    return (
+                      <div key={d.id} className={styles.invite}>
+                        <button type="button" className={styles.linkClan} onClick={() => { if (f) { const q = plazaDeClan(f.id, f.region, f.x, f.y); setFoco({ x: q.x, y: q.y, z: 1.7, k: Date.now() }); } }}>
+                          <Escudo color={d.color} etiqueta={d.etiqueta} /><span><b>{d.nombre}</b><small>{ETAPAS[d.etapa - 1]} · {d.honor_total} honor · {d.miembros} integrantes</small></span>
+                        </button>
+                        {puede("guerra") && <button type="button" className={styles.btnDanger} onClick={() => { if (confirm(`¿Declarar la guerra a ${d.nombre}? Si aceptan, durará exactamente 12 horas.`)) void act({ accion: "declarar", clan: d.id }, "Desafío enviado. Si lo aceptan, empieza la guerra de 12 horas."); }}>Guerra</button>}
+                      </div>
+                    );
+                  }) : <p className={styles.vacio}>Aún no has descubierto otros clanes. Explora una región para encontrarlos.</p>}
                 </>
               )}
+            </div>
+            <div className={styles.mapaEmbebido}>
+              <MundoClanes {...mapaProps} foco={foco} />
             </div>
           </section>
         )}
@@ -384,20 +401,33 @@ export default function ClanesApp() {
 
         {tab === "buscar" && (
           <section>
-            <form className={styles.row} onSubmit={(e) => { e.preventDefault(); void buscar(); }}>
-              <input className={styles.search} value={busqueda} maxLength={40} placeholder="Nombre o etiqueta" onChange={(e) => setBusqueda(e.target.value)} aria-label="Buscar clan" />
-              <button type="submit" className={styles.btn}>Buscar</button>
+            <form className={styles.buscador} onSubmit={(e) => { e.preventDefault(); void buscar(); }}>
+              <Icono n="buscar" size={22} />
+              <input className={styles.buscadorInput} value={busqueda} maxLength={40} placeholder="Nombre o etiqueta del clan" onChange={(e) => setBusqueda(e.target.value)} aria-label="Buscar clan" />
+              <button type="submit" className={styles.btnGold}>Buscar</button>
             </form>
-            <ul className={styles.resultados}>
+            <ul className={styles.clanes}>
               {resultados.map((c) => (
-                <li key={c.id} className={styles.card}>
-                  <h3><Escudo color={c.color} etiqueta={c.etiqueta} /> {c.nombre} [{c.etiqueta}]</h3>
-                  <p>{c.descripcion}</p>
-                  <p className={styles.meta}>{ETAPAS[c.etapa - 1]} · {c.honor_total} honor · {c.miembros} integrantes · {c.victorias} victorias</p>
-                  {!clan && <button type="button" className={styles.btnSmall} onClick={() => act({ accion: "solicitar", clan: c.id }, "Solicitud enviada.")}>Pedir ingreso</button>}
+                <li key={c.id} className={styles.clanCarta} style={{ ["--c" as string]: c.color }}>
+                  <div className={styles.clanBanda}>
+                    <span className={styles.clanEscudo}><Escudo color={c.color} etiqueta={c.etiqueta} /></span>
+                    <span className={styles.clanNivel}>{c.nivel ?? Math.max(1, c.etapa)}<small>nivel</small></span>
+                  </div>
+                  <div className={styles.clanCuerpo}>
+                    <h3>{c.nombre}</h3>
+                    <p className={styles.clanTagTxt}>#{c.etiqueta} · {ETAPAS[c.etapa - 1]}</p>
+                    <p className={styles.clanDesc}>{c.descripcion || "Un clan sin descripción todavía."}</p>
+                    <ul className={styles.clanDatos}>
+                      <li><Icono n="honor" size={16} /><b>{c.honor_total.toLocaleString("es-CO")}</b><span>honor</span></li>
+                      <li><Icono n="clan" size={16} /><b>{c.miembros}/50</b><span>integrantes</span></li>
+                      <li><Icono n="guerras" size={16} /><b>{c.victorias}</b><span>victorias</span></li>
+                    </ul>
+                    {!clan && <button type="button" className={styles.btnMejorar} onClick={() => act({ accion: "solicitar", clan: c.id }, "Solicitud enviada.")}>Pedir ingreso</button>}
+                  </div>
                 </li>
               ))}
             </ul>
+            {!resultados.length && <p className={styles.vacio}>Escribe un nombre o una etiqueta y toca Buscar.</p>}
           </section>
         )}
       </div>
@@ -427,33 +457,5 @@ function GuerraCard({ g, clanId, puede, act, reload }: { g: Guerra; clanId: stri
         <ol className={styles.ranking}>{g.aportes.map((a, i) => <li key={i}><span>{a.nombre} · {a.aciertos}/{a.respuestas}</span><b>{a.puntos}</b></li>)}</ol>
       ) : null}
     </article>
-  );
-}
-
-function MapaFortalezas({ fortalezas, propio }: { fortalezas: Panel["fortalezas"]; propio: string | null }) {
-  // Mapa del mundo (136 × 104 casillas de 32 px) con las fortalezas visibles para el jugador.
-  const W_PX = 136 * 32;
-  const H_PX = 104 * 32;
-  const ref = useRef<HTMLCanvasElement>(null);
-  useEffect(() => {
-    // El mismo minimapa del juego, generado con la semilla del mundo.
-    void Promise.all([import("@/lib/game/world/map"), import("@/lib/game/world/art")]).then(([m, a]) => {
-      const mini = a.bakeMinimap(m.buildWorld());
-      const c = ref.current;
-      if (!c) return;
-      c.width = mini.width;
-      c.height = mini.height;
-      c.getContext("2d")!.drawImage(mini, 0, 0);
-    });
-  }, []);
-  return (
-    <div className={styles.mapa} role="img" aria-label="Fortalezas que conoces en el mapa">
-      <canvas ref={ref} className={styles.mapaFondo} aria-hidden="true" />
-      {fortalezas.map((f) => (
-        <span key={f.id} className={styles.pin} data-propio={f.id === propio || undefined} style={{ left: `${(f.x / W_PX) * 100}%`, top: `${(f.y / H_PX) * 100}%`, background: f.color }} title={`${f.nombre} · ${ETAPAS[f.etapa - 1]}`}>
-          {f.etiqueta.slice(0, 3)}
-        </span>
-      ))}
-    </div>
   );
 }

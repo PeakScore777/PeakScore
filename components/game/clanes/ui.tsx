@@ -40,6 +40,30 @@ const P = {
   volver: <path d="m10 6-6 6 6 6M4 12h16" />,
 } as const;
 
+
+const O = "#3a2210";
+/** Ilustraciones de las estructuras: planas, de colores y con contorno grueso, como los iconos de los juegos de móvil. */
+const ILUS = {
+  murallas: <><path d="M5 40V16h6v-5h6v5h4v-5h6v5h4v-5h6v5h2v24z" fill="#c9c2b2" stroke={O} strokeWidth="2.6" strokeLinejoin="round" /><path d="M5 25h38M5 33h38M16 25v8M30 25v8M11 33v7M24 33v7M37 33v7M22 16v9M34 16v9" stroke="#8d8676" strokeWidth="2" /><path d="M7 18h34" stroke="#fff" strokeWidth="2" opacity=".6" /></>,
+  torres: <><path d="M14 43V20h20v23z" fill="#c9c2b2" stroke={O} strokeWidth="2.6" strokeLinejoin="round" /><path d="M10 20 24 4l14 16z" fill="#e2563a" stroke={O} strokeWidth="2.6" strokeLinejoin="round" /><path d="M20 43v-9a4 4 0 0 1 8 0v9" fill="#4a2c16" stroke={O} strokeWidth="2.2" /><rect x="21.5" y="24" width="5" height="6" rx="2" fill="#ffd23f" stroke={O} strokeWidth="2" /><path d="M14 31h20" stroke="#8d8676" strokeWidth="2" /></>,
+  porton: <><path d="M5 43V14l19-9 19 9v29z" fill="#c9c2b2" stroke={O} strokeWidth="2.6" strokeLinejoin="round" /><path d="M13 43V28a11 11 0 0 1 22 0v15z" fill="#a8693a" stroke={O} strokeWidth="2.6" strokeLinejoin="round" /><path d="M24 17v26M13 30h22M13 37h22" stroke={O} strokeWidth="2.2" /><circle cx="20.5" cy="34" r="1.6" fill="#ffd23f" /><circle cx="27.5" cy="34" r="1.6" fill="#ffd23f" /></>,
+  salon: <><path d="M5 17l9 8 10-15 10 15 9-8-4 22H9z" fill="#ffc82e" stroke={O} strokeWidth="2.6" strokeLinejoin="round" /><path d="M9 39h30" stroke={O} strokeWidth="2.6" /><circle cx="24" cy="30" r="3.4" fill="#e2273b" stroke={O} strokeWidth="2" /><circle cx="5" cy="16" r="2.6" fill="#ff8a1f" stroke={O} strokeWidth="2" /><circle cx="43" cy="16" r="2.6" fill="#ff8a1f" stroke={O} strokeWidth="2" /><circle cx="24" cy="9" r="2.6" fill="#ff8a1f" stroke={O} strokeWidth="2" /></>,
+  cuartel: <><path d="M24 4 8 9v13c0 10 6 17 16 22 10-5 16-12 16-22V9z" fill="#e2563a" stroke={O} strokeWidth="2.6" strokeLinejoin="round" /><path d="M14 14l20 20M34 14 14 34" stroke="#f4f4f4" strokeWidth="4.5" strokeLinecap="round" /><path d="M14 14l20 20M34 14 14 34" stroke={O} strokeWidth="1.6" strokeLinecap="round" /><path d="M31 31l5 5M17 31l-5 5" stroke="#ffc82e" strokeWidth="3.5" strokeLinecap="round" /></>,
+  herreria: <><path d="M6 15h28c0 5 4 7 8 7v4h-8c0 5-3 6-6 6v4H16v-4c-3 0-6-1-6-6V19c-2 0-4-2-4-4z" fill="#6c6a72" stroke={O} strokeWidth="2.6" strokeLinejoin="round" /><path d="M10 19h22" stroke="#a7a5ae" strokeWidth="2.4" /><path d="M10 43h28" stroke={O} strokeWidth="3" strokeLinecap="round" /><path d="m36 7 2 5 5 1-4 3 1 5-4-3-5 2 2-5-3-4 5 0z" fill="#ff9f1c" stroke={O} strokeWidth="1.8" strokeLinejoin="round" /></>,
+  biblioteca: <><path d="M5 11c7-2 14-1 19 3 5-4 12-5 19-3v27c-7-2-14-1-19 3-5-4-12-5-19-3z" fill="#fff7e3" stroke={O} strokeWidth="2.6" strokeLinejoin="round" /><path d="M24 14v27" stroke={O} strokeWidth="2.4" /><path d="M9 18c4-1 9-1 12 1M9 24c4-1 9-1 12 1M27 19c3-2 8-2 12-1M27 25c3-2 8-2 12-1" stroke="#b9a77e" strokeWidth="2" strokeLinecap="round" /><path d="M5 39c7-2 14-1 19 3 5-4 12-5 19-3v4c-7-2-14-1-19 3-5-4-12-5-19-3z" fill="#2fae6a" stroke={O} strokeWidth="2.4" strokeLinejoin="round" /></>,
+  establos: <><path d="M4 43V19L24 5l20 14v24z" fill="#d84a37" stroke={O} strokeWidth="2.6" strokeLinejoin="round" /><path d="M4 19 24 5l20 14" fill="none" stroke="#ffd9a0" strokeWidth="2" /><path d="M12 43V26h24v17z" fill="#fff3d9" stroke={O} strokeWidth="2.6" strokeLinejoin="round" /><path d="M12 26l24 17M36 26 12 43M24 26v17" stroke="#d84a37" strokeWidth="2.6" /><rect x="20" y="13" width="8" height="6" rx="1.5" fill="#fff3d9" stroke={O} strokeWidth="2" /></>,
+  almacen: <><rect x="6" y="20" width="36" height="23" rx="3" fill="#c98a4b" stroke={O} strokeWidth="2.6" /><path d="M6 28h36M6 36h36" stroke={O} strokeWidth="2" opacity=".5" /><path d="M16 20v23M32 20v23" stroke="#8a5a2c" strokeWidth="3" /><path d="M10 20 24 7l14 13z" fill="#e8b36a" stroke={O} strokeWidth="2.6" strokeLinejoin="round" /><circle cx="24" cy="30" r="3" fill="#ffd23f" stroke={O} strokeWidth="2" /></>,
+  jardines: <><path d="M24 44V28" stroke={O} strokeWidth="6" strokeLinecap="round" /><path d="M24 44V28" stroke="#8a5a2c" strokeWidth="2.6" strokeLinecap="round" /><circle cx="24" cy="17" r="12" fill="#3fbf5f" stroke={O} strokeWidth="2.6" /><circle cx="17" cy="21" r="7" fill="#58d675" stroke={O} strokeWidth="2.2" /><circle cx="32" cy="20" r="6" fill="#58d675" stroke={O} strokeWidth="2.2" /><circle cx="22" cy="12" r="2.4" fill="#ff6b8b" /><circle cx="30" cy="15" r="2.4" fill="#ff6b8b" /><circle cx="16" cy="19" r="2.4" fill="#ff6b8b" /><path d="M8 43h32" stroke={O} strokeWidth="3" strokeLinecap="round" /></>,
+  estandartes: <><path d="M10 44V6" stroke={O} strokeWidth="5" strokeLinecap="round" /><path d="M10 44V6" stroke="#c98a4b" strokeWidth="2" strokeLinecap="round" /><circle cx="10" cy="5.5" r="3.4" fill="#ffc82e" stroke={O} strokeWidth="2" /><path d="M13 9h27l-6 8 6 8H13z" fill="#e2273b" stroke={O} strokeWidth="2.6" strokeLinejoin="round" /><circle cx="25" cy="17" r="3.6" fill="#ffd23f" stroke={O} strokeWidth="2" /></>,
+  vigia: <><path d="M13 44 17 22h14l4 22z" fill="#c98a4b" stroke={O} strokeWidth="2.6" strokeLinejoin="round" /><path d="M15 36h18M16 29h16" stroke={O} strokeWidth="2" /><path d="M10 22h28v-5H10z" fill="#a8693a" stroke={O} strokeWidth="2.6" strokeLinejoin="round" /><path d="M13 17V9l11-5 11 5v8" fill="#e2563a" stroke={O} strokeWidth="2.6" strokeLinejoin="round" /><circle cx="24" cy="12.5" r="3" fill="#fff3d9" stroke={O} strokeWidth="2" /></>,
+} as const;
+export type NombreIlustracion = keyof typeof ILUS;
+export const esIlustracion = (n: string): n is NombreIlustracion => n in ILUS;
+
+export function Ilustracion({ n, size = 48, className }: { n: NombreIlustracion; size?: number; className?: string }) {
+  return <svg className={className} width={size} height={size} viewBox="0 0 48 48" fill="none" aria-hidden="true" focusable="false">{ILUS[n]}</svg>;
+}
+
 export type NombreIcono = keyof typeof P;
 
 export function Icono({ n, size = 24, className }: { n: NombreIcono; size?: number; className?: string }) {
@@ -113,11 +137,11 @@ export function Celebracion({ mejora, cerrar, children }: { mejora: Mejora; cerr
       <div className={styles.celebraCentro}>
         <p className={styles.celebraTitulo}>¡Mejorado!</p>
         <div className={styles.celebraMedalla}>
-          <Icono n={mejora.clave as NombreIcono} size={64} />
+          {esIlustracion(mejora.clave) ? <Ilustracion n={mejora.clave} size={96} /> : <Icono n={mejora.clave as NombreIcono} size={64} />}
           <span className={styles.celebraNivel}>{mejora.nivel}</span>
         </div>
         <p className={styles.celebraNombre}>{mejora.nombre}</p>
-        <p className={styles.celebraSub}>Nivel {mejora.antes} <Icono n="flecha" size={14} /> <b>Nivel {mejora.nivel}</b></p>
+        <p className={styles.celebraSub}>De nivel {mejora.antes} a <b>nivel {mejora.nivel}</b></p>
         {children}
         <span className={styles.celebraPista}>Toca para seguir</span>
       </div>

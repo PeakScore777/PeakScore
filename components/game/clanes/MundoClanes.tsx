@@ -83,7 +83,7 @@ function etiqueta(txt: string, fs: number, color: string, dpr: number) {
 }
 const ZONAS_POR_TAMANO = [...ZONAS].sort((a, b) => b.r - a.r);
 
-export default function MundoClanes({ fortalezas, propio, regiones, exploradas, puedeAtacar, guerraViva, terrenos, terrenosActivos, puedeComprar, coins, sumaPropia, onComprar, onExplorar, onAtacar, onFundar }: {
+export default function MundoClanes({ fortalezas, propio, regiones, exploradas, puedeAtacar, guerraViva, terrenos, terrenosActivos, puedeComprar, coins, sumaPropia, onComprar, foco, onExplorar, onAtacar, onFundar }: {
   fortalezas: Fortaleza[];
   propio: string | null;
   regiones: string[];
@@ -99,6 +99,8 @@ export default function MundoClanes({ fortalezas, propio, regiones, exploradas, 
   /** Suma real de niveles de mis estructuras (para dibujar mi fortaleza igual que en su pantalla). */
   sumaPropia: number | null;
   onComprar: (lote: Lote) => Promise<void>;
+  /** Pide a la cámara volar a un punto (k cambia en cada pedido). */
+  foco?: { x: number; y: number; z: number; k: number } | null;
   onExplorar: (region: string) => Promise<void>;
   onAtacar: (f: Fortaleza) => void;
   onFundar: () => void;
@@ -518,6 +520,12 @@ export default function MundoClanes({ fortalezas, propio, regiones, exploradas, 
   const volar = (to: Cam, dur = 900) => {
     vuelo.current = { from: { ...cam.current }, to, t0: performance.now(), dur };
   };
+  const ultimoFoco = useRef(0);
+  useEffect(() => {
+    if (!foco || !listo || foco.k === ultimoFoco.current) return;
+    ultimoFoco.current = foco.k;
+    vuelo.current = { from: { ...cam.current }, to: { x: foco.x, y: foco.y, z: Math.min(ZMAX, Math.max(fitZ() * 0.9, foco.z)) }, t0: performance.now(), dur: 1400 };
+  }, [foco, listo]);
   const zoom = (k: number) => volar({ x: cam.current.x, y: cam.current.y, z: Math.min(ZMAX, Math.max(fitZ() * 0.9, cam.current.z * k)) }, 350);
   const irA = (f: Pos) => { volar({ x: f.px, y: f.py, z: Math.max(cam.current.z, f.id === propio ? 1.7 : 0.9) }); setSel(f.id === propio ? null : { kind: "clan", f }); };
   const mio = pos.find((f) => f.id === propio);

@@ -19,3 +19,11 @@ export const NIVELES: NivelPvp[] = Array.from({ length: NIVELES_PVP }, (_, i) =>
 
 export const puntosPvp = (v: number, e: number, d: number) => v * 3 + e * 2 + d;
 export const nivelPvp = (pts: number) => NIVELES.filter((n) => n.puntos <= pts).length;
+
+export type EstadoPremioPvp = "bloqueada" | "obtener" | "obtenida";
+
+/** Estado visual del premio; el servidor vuelve a validar los puntos al reclamarlo. */
+export function estadoPremioPvp(nivel: NivelPvp, puntos: number, reclamada: boolean): EstadoPremioPvp {
+  if (reclamada) return "obtenida";
+  return puntos >= nivel.puntos ? "obtener" : "bloqueada";
+}

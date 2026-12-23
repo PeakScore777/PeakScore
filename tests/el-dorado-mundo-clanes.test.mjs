@@ -273,7 +273,7 @@ test("bosque: despejar vegetación afecta solo al territorio base del clan y man
 
 test("despeje de bosque: la migración es idempotente, valida el rol y no toca PeakCoins", async () => {
   const { readFileSync } = await import("node:fs");
-  const sql = readFileSync(new URL("../supabase/migrations/20261223230000_el_clan_despejar_bosque.sql", import.meta.url), "utf8");
+  const sql = readFileSync(new URL("../supabase/migrations/20261223235900_el_clan_despejar_bosque.sql", import.meta.url), "utf8");
   const pintor = readFileSync(new URL("../lib/game/clanes/mundo/pintor.ts", import.meta.url), "utf8");
   const vista = readFileSync(new URL("../lib/game/clanes/mundo/vista.ts", import.meta.url), "utf8");
   assert.match(sql, /add column if not exists bosque_despejado_at/);

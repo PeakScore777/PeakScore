@@ -48,6 +48,7 @@ export function conectarLobby(opts: Opts) {
   let closed = false;
   let last: PosLobby | null = null;
   let lastSent = 0;
+  let cierre: Promise<void> = Promise.resolve();
   let myKey = "";
   let meta: MetaLobby = opts.yo;
   let instancia: number | undefined;
@@ -68,7 +69,12 @@ export function conectarLobby(opts: Opts) {
   function limpiarCanal() {
     if (timer) { window.clearInterval(timer); timer = null; }
     if (beat) { window.clearInterval(beat); beat = null; }
-    if (channel) { void supabase.removeChannel(channel); channel = null; }
+    if (channel) {
+      // Primero se suelta la referencia: removeChannel dispara CLOSED y ese aviso no debe volver a entrar aquí.
+      const viejo = channel;
+      channel = null;
+      cierre = supabase.removeChannel(viejo).then(() => undefined, () => undefined);
+    }
   }
 
   function programarReintento(motivo: string) {
@@ -85,13 +91,15 @@ export function conectarLobby(opts: Opts) {
     const res = await post("entrar").catch(() => null);
     const body = (await res?.json().catch(() => null)) as { estado?: string; instancia?: number; canal?: string; conectados?: number; error?: string } | null;
     if (closed) return;
+    if (res?.status === 429) espera = Math.max(espera, 15_000);
     if (!res?.ok || !body) return programarReintento(body?.error ?? "No se pudo entrar al lobby.");
     if (body.estado === "lleno") { opts.onEstado({ estado: "lleno", mensaje: "El lobby está lleno ahora mismo. Intenta de nuevo en unos minutos." }); return; }
     const { data } = await supabase.auth.getUser();
     myKey = data.user?.id.slice(0, 12) ?? Math.random().toString(36).slice(2, 14);
     instancia = body.instancia;
     await supabase.realtime.setAuth();
-    if (closed) return;
+    await cierre;
+    if (closed || channel) return;
     const ch = supabase.channel(body.canal!, { config: { private: true, presence: { key: myKey }, broadcast: { self: false } } });
     channel = ch;
     ch

@@ -21,6 +21,8 @@ const P: Record<string, ReactNode> = {
   joystick: <><circle cx="12" cy="12" r="8" /><path d="M12 7v10M7 12h10" /></>,
   expulsar: <><circle cx="10" cy="8" r="3.2" /><path d="M4 20c0-3.4 2.7-6 6-6 1 0 2 .2 2.8.6" /><path d="M16 14l5 5M21 14l-5 5" /></>,
   ojo: <><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z" /><circle cx="12" cy="12" r="2.8" /></>,
+  grafica: <><path d="M5 20V11M12 20V4M19 20v-6" /></>,
+  escudo: <><path d="M12 3l8 3v6c0 4.5-3.2 7.8-8 9-4.8-1.2-8-4.5-8-9V6z" /><path d="M12 8v8M8.5 11.5h7" /></>,
   volver: <><path d="M9 6l-6 6 6 6M3 12h18" /></>,
 };
 export type NombreIconoDuelos = keyof typeof P;

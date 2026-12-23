@@ -1,0 +1,2 @@
+﻿OriginalPath,ArchivedPath,Sha256,Reason
+"supabase/migrations/20261221185946_el_dorado_clanes_guerras_pvp.sql","supabase/migration-archive-2026-12-21/20261221185946_el_dorado_clanes_guerras_pvp.sql","6d12e52e0df56bb6414eada2363802f37a3b0dd8171468bbe027d34b8a896f8a","Monolito local reemplazado por las cuatro migraciones de clanes ya aplicadas en producciÃ³n"

@@ -255,7 +255,7 @@ export class LobbyMotor {
     const marco = this.marco!;
     for (const p of PORTALES) {
       add(p.x, p.y, 110, () => {
-        const e = this.estadoPortales.get(p.modo) ?? { esperando: 0, faltan: p.jugadores, buscando: false, cerca: false };
+        const e = this.estadoPortales.get(p.modo) ?? { dentro: [], buscando: false, cerca: false };
         interiorPortal(g, p, this.t, e.buscando || e.cerca ? 1 : 0);
         g.drawImage(marco, p.x - 50, p.y - 142);
         rotulosPortal(g, p, { ...e, cerca: this.cercaId === p.modo }, this.t);

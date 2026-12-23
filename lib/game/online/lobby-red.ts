@@ -15,7 +15,7 @@ import { moderar } from "@/lib/game/duelos/chat";
  * - Broadcast `lobby`: chat, emotes e invitaciones. Efímeros; nada se guarda ni da recompensas.
  * - Si el canal se cae, reintenta con espera creciente (y al volver la red) y limpia a quien se fue.
  */
-export type MetaLobby = { nombre: string; avatar: unknown; rango?: string; rangoColor?: string; lider?: boolean; grupo?: string | null };
+export type MetaLobby = { nombre: string; avatar: unknown; rango?: string; rangoColor?: string; lider?: boolean; grupo?: string | null; portal?: number | null };
 export type JugadorLobby = MetaLobby & { id: string };
 export type EstadoRed = { estado: "conectando" | "dentro" | "reconectando" | "lleno" | "error"; instancia?: number; conectados?: number; mensaje?: string };
 export type PosLobby = { x: number; y: number; dir: number; moving: boolean; running: boolean };
@@ -110,8 +110,8 @@ export function conectarLobby(opts: Opts) {
           const m = metas[metas.length - 1];
           if (key === myKey || !m || m.sala !== SALA) continue;
           vistos.add(key);
-          const j: JugadorLobby = { id: key, nombre: String(m.nombre ?? "Aventurero").slice(0, 24), avatar: m.avatar, rango: m.rango, rangoColor: m.rangoColor, lider: Boolean(m.lider), grupo: m.grupo ?? null };
-          const firma = JSON.stringify([j.nombre, j.rango, j.lider, j.grupo]);
+          const j: JugadorLobby = { id: key, nombre: String(m.nombre ?? "Aventurero").slice(0, 24), avatar: m.avatar, rango: m.rango, rangoColor: m.rangoColor, lider: Boolean(m.lider), grupo: m.grupo ?? null, portal: Number.isInteger(m.portal) && Number(m.portal) >= 1 && Number(m.portal) <= 5 ? Number(m.portal) : null };
+          const firma = JSON.stringify([j.nombre, j.rango, j.lider, j.grupo, j.portal]);
           if (!conocidos.has(key)) { conocidos.set(key, firma); opts.onJoin(j); }
           else if (conocidos.get(key) !== firma) { conocidos.set(key, firma); opts.onUpdate(j); }
         }

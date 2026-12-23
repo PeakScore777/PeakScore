@@ -10,8 +10,11 @@ import { MODOS, rangoDe, type Rango } from "@/lib/game/duelos/rangos";
 import { CHAT_MAX, crearLimitador, moderar, esOfensivo, limpiarMensaje } from "@/lib/game/duelos/chat";
 import { conectarLobby, type EstadoRed, type JugadorLobby } from "@/lib/game/online/lobby-red";
 import type { EstadoPortal } from "@/lib/game/duelos/lobby-arte";
+import { cabezaDe } from "@/lib/game/duelos/cabeza";
+import pasePlan from "@/lib/avatar/battle-pass.json";
 import { Ico, EmoteIcono, EscudoRango } from "./iconos";
 import Partida, { type PvpEstado } from "./Partida";
+import Cabeza from "./Cabeza";
 import styles from "./duelos.module.css";
 
 type Miembro = { key: string; nombre: string; lider: boolean; yo: boolean };
@@ -26,7 +29,9 @@ type PerfilAjeno = { nombre: string; rating: number; rango: Rango; partidas: num
 type Msg = { id: number; de: string; texto: string; canal: "global" | "grupo"; yo?: boolean; sistema?: boolean };
 type Invitacion = { de: string; deNombre: string; token: string; modo: number; vence: number };
 type Aviso = { id: number; tono: "ok" | "error" | "info"; texto: string };
-type Modal = "stats" | "invitar" | "ranked" | "perfil";
+type Modal = "stats" | "invitar" | "ranked" | "perfil" | "pase";
+type PaseEstado = { signedIn: boolean; ready: boolean; stars: number; claims: { level: number; track: string }[] };
+type NivelPase = { level: number; stars: number; free: { kind: string; amount?: number; name: string; rarity: string } };
 
 async function api<T>(url: string, body?: Record<string, unknown>): Promise<{ ok: boolean; status: number; data: T & { error?: string } }> {
   try {
@@ -37,6 +42,10 @@ async function api<T>(url: string, body?: Record<string, unknown>): Promise<{ ok
     return { ok: false, status: 0, data: { error: "Sin conexión con el servidor." } as T & { error?: string } };
   }
 }
+
+const PALETA_NOMBRES = ["#ff7b7b", "#5db4ff", "#62e276", "#c995ff", "#ffb95a", "#ff86dc", "#58e6d6", "#e8e866"];
+const colorNombre = (n: string) => { let h = 0; for (const c of n) h = (h * 31 + c.charCodeAt(0)) >>> 0; return PALETA_NOMBRES[h % PALETA_NOMBRES.length]; };
+const NIVELES_PASE = pasePlan.levels as unknown as NivelPase[];
 
 const mmss = (s: number) => `${Math.floor(s / 60)}:${String(Math.max(0, s) % 60).padStart(2, "0")}`;
 
@@ -64,9 +73,15 @@ export default function DuelosApp() {
   const [estadoRed, setEstadoRed] = useState<EstadoRed>({ estado: "conectando" });
   const [jugadores, setJugadores] = useState<JugadorLobby[]>([]);
   const [panel, setPanel] = useState<Modal | null>(null);
-  const [pestana, setPestana] = useState<"rango" | "pase">("rango");
+  const [miPortal, setMiPortal] = useState<number | null>(null);
+  const [pase, setPase] = useState<PaseEstado | null>(null);
+  const [reclamando, setReclamando] = useState<number | null>(null);
+  const [miSprites, setMiSprites] = useState<ActorSprites | null>(null);
+  const [spritesRem, setSpritesRem] = useState<Record<string, ActorSprites>>({});
+  const arranque = useRef(0);
   const [lista, setLista] = useState(false);
   const [busqueda, setBusqueda] = useState("");
+  const buscarRef = useRef<(modo: number) => Promise<void>>(async () => {});
   const portalRef = useRef<(modo: number) => void>(() => {});
   const [modoSel, setModoSel] = useState(1);
   const [cerca, setCerca] = useState<Portal | null>(null);
@@ -108,10 +123,11 @@ export default function DuelosApp() {
 
   useEffect(() => {
     const tecla = (e: KeyboardEvent) => {
-      if (e.key !== "Tab" || e.ctrlKey || e.altKey || e.metaKey) return;
+      if ((e.key !== "Tab" && e.key !== "/") || e.ctrlKey || e.altKey || e.metaKey) return;
       const t = e.target as HTMLElement | null;
       if (t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA")) return;
       e.preventDefault();
+      if (e.key === "/") { setChatAbierto(true); window.setTimeout(() => entradaChat.current?.focus(), 0); return; }
       setLista((v) => !v);
     };
     window.addEventListener("keydown", tecla);
@@ -201,7 +217,9 @@ export default function DuelosApp() {
         }
         if (!vivo) return;
         const meta = { nombre: datos.yo.nombre, rango: datos.yo.rango.nombre, rangoColor: datos.yo.rango.color, lider: Boolean(datos.grupo?.soy_lider), grupo: datos.grupo?.id ?? null };
-        m.setYo(await spritesDe(avatar), meta);
+        const mios = await spritesDe(avatar);
+        m.setYo(mios, meta);
+        if (vivo) setMiSprites(mios);
         if (!vivo) return;
         red.current = conectarLobby({
           yo: { nombre: datos.yo.nombre, avatar, rango: meta.rango, rangoColor: meta.rangoColor, lider: meta.lider, grupo: meta.grupo },
@@ -210,11 +228,11 @@ export default function DuelosApp() {
           onJoin: (j) => {
             jugadoresRef.current.set(j.id, j);
             m.setRemote(j.id, { nombre: j.nombre, rango: j.rango, rangoColor: j.rangoColor, lider: j.lider, grupo: j.grupo });
-            void spritesDe(j.avatar).then((sp) => { if (vivo && jugadoresRef.current.has(j.id)) m.setRemote(j.id, { nombre: j.nombre, rango: j.rango, rangoColor: j.rangoColor, lider: j.lider, grupo: j.grupo }, sp); });
+            void spritesDe(j.avatar).then((sp) => { if (vivo && jugadoresRef.current.has(j.id)) { m.setRemote(j.id, { nombre: j.nombre, rango: j.rango, rangoColor: j.rangoColor, lider: j.lider, grupo: j.grupo }, sp); if (sp) setSpritesRem((o) => ({ ...o, [j.id]: sp })); } });
             refrescarLista();
           },
           onUpdate: (j) => { jugadoresRef.current.set(j.id, j); m.setRemote(j.id, { nombre: j.nombre, rango: j.rango, rangoColor: j.rangoColor, lider: j.lider, grupo: j.grupo }); refrescarLista(); },
-          onLeave: (id) => { jugadoresRef.current.delete(id); m.removeRemote(id); refrescarLista(); },
+          onLeave: (id) => { jugadoresRef.current.delete(id); setSpritesRem((o) => { if (!(id in o)) return o; const n = { ...o }; delete n[id]; return n; }); m.removeRemote(id); refrescarLista(); },
           onMove: (id, s) => m.pushRemote(id, s),
           onChat: (c) => { nuevoMsg({ de: c.nombre, texto: c.texto, canal: c.canal }); m.burbuja(c.id, { texto: c.texto }); },
           onEmote: (id, e) => m.burbuja(id, { emote: e }),
@@ -250,19 +268,41 @@ export default function DuelosApp() {
     red.current?.actualizar({ rango: meta.rango, rangoColor: meta.rangoColor, lider: meta.lider, grupo: meta.grupo });
   }, [info]);
 
-  // Estado de las colas en los portales
+  // Cabezas de quienes están en la sala de cada portal
   useEffect(() => {
-    if (!info || !motor.current) return;
+    if (!motor.current) return;
+    const miId = infoRef.current?.yo.key ?? "";
     const mapa = new Map<number, EstadoPortal>();
     for (const p of PORTALES) {
-      const esperando = Number(info.colas[p.modo] ?? 0);
-      mapa.set(p.modo, { esperando, faltan: Math.max(0, p.jugadores - esperando), buscando: pvp?.cola?.modo === p.modo, cerca: false });
+      const ids: string[] = [];
+      if (miPortal === p.modo && miId) ids.push(miId);
+      for (const j of jugadores) if (j.portal === p.modo) ids.push(j.id);
+      const dentro = ids.slice(0, p.jugadores).map((id) => { const sp = id === miId ? miSprites : spritesRem[id] ?? null; return sp ? cabezaDe(sp) : null; });
+      mapa.set(p.modo, { dentro, buscando: pvp?.cola?.modo === p.modo, cerca: false });
     }
     motor.current.setPortales(mapa);
-  }, [info, pvp?.cola?.modo, listoMotor]);
+  }, [jugadores, miPortal, miSprites, spritesRem, pvp?.cola?.modo, listoMotor, info]);
+
+  useEffect(() => { red.current?.actualizar({ portal: miPortal }); }, [miPortal]);
+
+  // Sala llena: los primeros jugadores de la sala entran juntos a la búsqueda del servidor, que decide la partida.
+  useEffect(() => {
+    if (!miPortal || !info) return;
+    const need = miPortal * 2;
+    const ids = [info.yo.key, ...jugadores.filter((j) => j.portal === miPortal).map((j) => j.id)].sort();
+    if (ids.length < need || !ids.slice(0, need).includes(info.yo.key)) return;
+    if (Date.now() - arranque.current < 5000) return;
+    arranque.current = Date.now();
+    const modo = miPortal;
+    const t = window.setTimeout(() => { setMiPortal(null); void buscarRef.current(modo); }, 600);
+    return () => window.clearTimeout(t);
+  }, [jugadores, miPortal, info]);
 
   // ------------------------------------------------------------ partida: encontrada, en juego, resultado
   const partida = pvp?.partida ?? null;
+  // Al empezar una partida se sale de la sala
+  useEffect(() => { if (partida && miPortal) { const t = window.setTimeout(() => setMiPortal(null), 0); return () => window.clearTimeout(t); } }, [partida, miPortal]);
+
   useEffect(() => {
     if (!partida || partida.id === descartada.current || partida.id === ultimaPartida.current) return;
     const primera = ultimaPartida.current === null;
@@ -394,6 +434,7 @@ export default function DuelosApp() {
 
   // El chat se desplaza solo al último mensaje
   const listaChat = useRef<HTMLUListElement>(null);
+  const entradaChat = useRef<HTMLInputElement>(null);
   useEffect(() => { const l = listaChat.current; if (l) l.scrollTop = l.scrollHeight; }, [chat, canalChat, chatAbierto]);
 
   // Cuenta de la búsqueda
@@ -441,30 +482,38 @@ export default function DuelosApp() {
   const canalEfectivo = grupo ? canalChat : "global";
   const mensajesVisibles = chat.filter((m) => m.canal === canalEfectivo);
   const conectados = jugadores.length + 1;
-  const puntosPase = yo ? yo.victorias * 3 + yo.empates * 2 + yo.derrotas : 0;
-  const PASE_NIVELES = 10;
-  const PASE_PASO = 8;
-  const nivelPase = Math.min(PASE_NIVELES, Math.floor(puntosPase / PASE_PASO));
-  const progresoPase = nivelPase >= PASE_NIVELES ? 1 : (puntosPase % PASE_PASO) / PASE_PASO;
+  const estrellas = pase?.stars ?? 0;
+  const nivelPase = NIVELES_PASE.filter((n) => n.stars <= estrellas).length;
+  const sigNivel = NIVELES_PASE[nivelPase] ?? null;
+  const baseNivel = nivelPase > 0 ? NIVELES_PASE[nivelPase - 1].stars : 0;
+  const progresoPase = sigNivel ? Math.min(1, (estrellas - baseNivel) / Math.max(1, sigNivel.stars - baseNivel)) : 1;
+  const reclamado = (n: number) => Boolean(pase?.claims.some((c) => c.level === n && c.track === "free"));
   const miembros = grupo?.miembros ?? (yo ? [{ key: yo.key, nombre: yo.nombre, lider: true, yo: true }] : []);
-  const casillas = Array.from({ length: Math.max(1, modoActivo) }, (_, i) => miembros[i] ?? null);
+  const puedeInvitar = modoActivo >= 2 && miembros.length < modoActivo && (!grupo || soyLider);
+  const casillas: ((typeof miembros)[number] | null)[] = [...miembros, ...(puedeInvitar ? [null] : [])];
+  const conGrupo = (grupo?.miembros.length ?? 0) >= 2;
   const filtrados = jugadores.filter((j) => !grupo?.miembros.some((m) => m.key === j.id) && j.nombre.toLowerCase().includes(busqueda.trim().toLowerCase()));
 
+  useEffect(() => { buscarRef.current = buscar; }, [buscar]);
   useEffect(() => {
     portalRef.current = (modo: number) => {
-      const g = infoRef.current?.grupo;
-      if (g && !g.soy_lider) { avisar("info", "Solo el líder del grupo busca partida."); return; }
-      if (g && g.modo !== modo) { avisar("info", `Tu grupo juega ${g.modo}v${g.modo}.`); return; }
-      if (modo >= 2 && !g) setModoSel(modo);
-      void buscar(modo);
+      if (infoRef.current?.grupo && infoRef.current.grupo.miembros.length >= 2) { avisar("info", "Las salas del portal son para entrar solo. Con tu grupo usa JUGAR."); return; }
+      if (pvp?.cola) { avisar("info", "Cancela tu búsqueda para entrar a una sala."); return; }
+      setMiPortal(modo);
+      avisar("ok", `Entraste a la sala ${modo}v${modo}. Espera a los demás jugadores de la plaza.`);
     };
-  }, [buscar, avisar]);
+  }, [avisar, pvp?.cola]);
 
-  const elegirModo = (m: number) => {
+  const elegirModo = async (m: number) => {
     if (cola) return;
     if (grupo) {
       if (!soyLider) return avisar("info", "El líder elige la modalidad.");
-      if (m < 2) return avisar("info", "Para 1v1 sal primero del grupo.");
+      if (m < 2) {
+        if (grupo.miembros.length >= 2) return avisar("info", "Para 1v1 sal primero del grupo.");
+        await accionPvp({ accion: "grupo", grupo: "salir" });
+        setModoSel(1);
+        return;
+      }
       void accionDuelos({ accion: "modo", modo: m }, `Modalidad ${m}v${m}.`);
     } else setModoSel(m);
   };
@@ -479,6 +528,24 @@ export default function DuelosApp() {
     } else if (!soyLider) return;
     setBusqueda("");
     setPanel("invitar");
+  };
+
+  const cargarPase = useCallback(async () => {
+    const r = await api<PaseEstado>("/api/battle-pass");
+    if (r.ok) setPase(r.data);
+  }, []);
+  useEffect(() => { const t = window.setTimeout(() => { void cargarPase(); }, 0); return () => window.clearTimeout(t); }, [cargarPase]);
+
+  const reclamarPase = async (nivel: number) => {
+    if (reclamando) return;
+    setReclamando(nivel);
+    const r = await api<{ coinsGranted?: number; offerName?: string; alreadyOwned?: boolean; coins?: number; error?: string }>("/api/battle-pass/claim", { level: nivel, track: "free" });
+    setReclamando(null);
+    if (r.ok) {
+      avisar("ok", r.data.coinsGranted ? `Nivel ${nivel}: +${r.data.coinsGranted} PeakCoins.` : `Nivel ${nivel}: ${r.data.offerName ?? "recompensa"} reclamada.`);
+      if (typeof r.data.coins === "number") setSaldo(r.data.coins);
+      void cargarPase();
+    } else avisar("error", r.data.error ?? "No se pudo reclamar esa recompensa.");
   };
 
   const abrirPerfil = (j: JugadorLobby) => {
@@ -496,22 +563,23 @@ export default function DuelosApp() {
 
       {/* Chat arriba a la izquierda, como en Roblox */}
       <section className={styles.chat} data-abierto={chatAbierto || undefined} aria-label="Chat">
-        <div className={styles.chatTabs}>
-          <button type="button" data-activo={canalEfectivo === "global" || undefined} onClick={() => { setCanalChat("global"); setChatAbierto(true); }}>Aquí</button>
-          <button type="button" data-activo={canalEfectivo === "grupo" || undefined} disabled={!grupo} onClick={() => { setCanalChat("grupo"); setChatAbierto(true); }}>Grupo</button>
-          <button type="button" className={styles.chatToggle} onClick={() => setChatAbierto((v) => !v)} aria-label={chatAbierto ? "Ocultar chat" : "Mostrar chat"}><Ico n="chat" size={18} /></button>
-        </div>
-        {chatAbierto && (
+        {chatAbierto ? (
           <>
+            <div className={styles.chatTabs}>
+              <button type="button" className={styles.chatToggle} onClick={() => setChatAbierto(false)} aria-label="Ocultar chat"><Ico n="chat" size={18} /></button>
+              <button type="button" data-activo={canalEfectivo === "global" || undefined} onClick={() => setCanalChat("global")}>Aquí</button>
+              <button type="button" data-activo={canalEfectivo === "grupo" || undefined} disabled={!grupo} onClick={() => setCanalChat("grupo")}>Grupo</button>
+            </div>
             <ul ref={listaChat} className={styles.chatLista}>
               {mensajesVisibles.length === 0 && <li className={styles.chatVacio}>{canalEfectivo === "grupo" ? "Aquí habla tu grupo." : "Saluda a todos los que están jugando."}</li>}
-              {mensajesVisibles.map((m) => <li key={m.id} data-yo={m.yo || undefined}><b>{m.de}:</b> {m.texto}</li>)}
+              {mensajesVisibles.map((m) => <li key={m.id}><b style={{ color: colorNombre(m.de) }}>{m.de}:</b> {m.texto}</li>)}
             </ul>
             <form className={styles.chatForm} onSubmit={enviarChat}>
-              <input value={textoChat} onChange={(e) => setTextoChat(e.target.value)} maxLength={CHAT_MAX} placeholder="Para chatear, haz clic aquí" aria-label="Mensaje" autoComplete="off" />
-              <button type="submit" aria-label="Enviar"><Ico n="enviar" size={20} /></button>
+              <input ref={entradaChat} value={textoChat} onChange={(e) => setTextoChat(e.target.value)} maxLength={CHAT_MAX} placeholder="Para chatear, haz clic aquí o presiona la tecla /" aria-label="Mensaje" autoComplete="off" onKeyDown={(e) => { if (e.key === "Escape") (e.target as HTMLInputElement).blur(); }} />
             </form>
           </>
+        ) : (
+          <button type="button" className={styles.chatToggle} data-solo onClick={() => setChatAbierto(true)} aria-label="Mostrar chat" title="Chat (/)"><Ico n="chat" size={22} /></button>
         )}
       </section>
 
@@ -538,13 +606,13 @@ export default function DuelosApp() {
       {/* Rail izquierdo: monedas, pase, clan, ranked, emotes */}
       <nav className={styles.rail} aria-label="Accesos">
         <div className={styles.moneda} title="Tus PeakCoins"><span className={styles.monedaIco} aria-hidden="true" />{saldo === null ? "—" : saldo.toLocaleString("es-CO")}</div>
-        <button type="button" className={styles.pase} onClick={() => { setPestana("pase"); setPanel("ranked"); }}>
+        <button type="button" className={styles.pase} onClick={() => { setPanel("pase"); void cargarPase(); }} aria-label="Pase Estelar">
           <span className={styles.paseIco}><Ico n="cofre" size={26} /></span>
-          <span className={styles.paseTxt}><b>Pase de temporada</b><small>Gratis · Nivel {nivelPase}/{PASE_NIVELES}</small><i><u style={{ width: `${Math.round(progresoPase * 100)}%` }} /></i></span>
+          <span className={styles.paseTxt}><b>Pase Estelar</b><small>{pase?.signedIn === false ? "Inicia sesión" : `Nivel ${nivelPase}/${NIVELES_PASE.length}`}</small><i><u style={{ width: `${Math.round(progresoPase * 100)}%` }} /></i></span>
         </button>
         <div className={styles.fichas}>
           <a href="/aprender/el-dorado/clanes" className={styles.ficha} data-tono="clan"><Ico n="escudo" size={30} /><span>CLAN</span></a>
-          <button type="button" className={styles.ficha} data-tono="ranked" onClick={() => { setPestana("rango"); setPanel("ranked"); }}><EscudoRango color={rango.color} size={30} /><span>RANKED</span></button>
+          <button type="button" className={styles.ficha} data-tono="ranked" onClick={() => setPanel("ranked")}><EscudoRango color={rango.color} size={30} /><span>RANKED</span></button>
           <button type="button" className={styles.ficha} data-tono="emote" data-activo={emoteAbierto || undefined} onClick={() => setEmoteAbierto((v) => !v)}><EmoteIcono id="saludo" size={30} /><span>EMOTE</span></button>
         </div>
         {emoteAbierto && (
@@ -586,26 +654,30 @@ export default function DuelosApp() {
         <div className={styles.casillas}>
           {casillas.map((m, i) => m ? (
             <div key={m.key} className={styles.casilla} data-yo={m.yo || undefined} title={m.nombre}>
-              <span className={styles.letra}>{m.nombre.slice(0, 1).toUpperCase()}</span>
-              {m.lider && grupo && <i className={styles.coronita}><Ico n="corona" size={13} /></i>}
+              <Cabeza sprites={m.yo ? miSprites : spritesRem[m.key] ?? null} nombre={m.nombre} tam={44} />
+              {m.lider && conGrupo && <i className={styles.coronita}><Ico n="corona" size={13} /></i>}
               {soyLider && !m.yo && <button type="button" className={styles.equis} aria-label={`Expulsar a ${m.nombre}`} onClick={() => void accionDuelos({ accion: "expulsar", key: m.key }, `${m.nombre} salió del grupo.`)}><Ico n="cerrar" size={12} /></button>}
               <small>{m.yo ? "Tú" : m.nombre.split(" ")[0]}</small>
             </div>
           ) : (
-            <button key={`v${i}`} type="button" className={styles.casilla} data-vacia onClick={() => void masJugadores()} disabled={Boolean(cola) || Boolean(grupo && !soyLider)} aria-label="Invitar jugador"><Ico n="mas" size={26} /></button>
+            <button key={`v${i}`} type="button" className={styles.casilla} data-vacia onClick={() => void masJugadores()} disabled={Boolean(cola)} aria-label="Invitar jugador"><Ico n="mas" size={26} /></button>
           ))}
-          {grupo && <button type="button" className={styles.salirGrupo} onClick={() => void accionPvp({ accion: "grupo", grupo: "salir" }, "Saliste del grupo.")}><Ico n="salir" size={16} /> Salir</button>}
+          {conGrupo && <button type="button" className={styles.salirGrupo} onClick={() => void accionPvp({ accion: "grupo", grupo: "salir" }, "Saliste del grupo.")}><Ico n="salir" size={16} /> Salir</button>}
         </div>
         <div className={styles.modos} role="radiogroup" aria-label="Modalidad">
           {MODOS.map((m) => (
             <button key={m.modo} type="button" role="radio" aria-checked={modoActivo === m.modo} style={{ ["--c" as string]: m.color }} onClick={() => elegirModo(m.modo)} disabled={Boolean(cola)}>
-              {m.nombre}<small>{Number(info?.colas[m.modo] ?? 0)}/{m.jugadores}</small>
+              {m.nombre}
             </button>
           ))}
         </div>
         {cola ? (
           <button type="button" className={styles.jugar} data-buscando onClick={() => void cancelar()}>
             <span>Buscando {cola.modo}v{cola.modo} · {mmss(segundosCola)}</span><small>{cola.en_cola}/{cola.modo * 2} jugadores · tocar para cancelar</small>
+          </button>
+        ) : miPortal ? (
+          <button type="button" className={styles.jugar} data-salir onClick={() => { setMiPortal(null); avisar("info", "Saliste de la sala."); }}>
+            <span>SALIR</span><small>Sala {miPortal}v{miPortal} · esperando jugadores</small>
           </button>
         ) : (
           <button type="button" className={styles.jugar} disabled={Boolean(grupo) && !soyLider} onClick={() => void buscar(modoActivo)}>
@@ -624,10 +696,10 @@ export default function DuelosApp() {
       {/* Ventanas */}
       {panel && (
         <div className={styles.velo} role="dialog" aria-modal="true" onClick={(e) => { if (e.target === e.currentTarget) setPanel(null); }}>
-          <div className={styles.modal} data-ancho={panel === "ranked" ? "grande" : undefined}>
+          <div className={styles.modal} data-ancho={panel === "ranked" || panel === "pase" ? "grande" : undefined}>
             <header className={styles.modalTop}>
-              <h2>{panel === "stats" ? "Mis estadísticas" : panel === "invitar" ? "Invitar al grupo" : panel === "ranked" ? "Ranked" : perfil?.nombre ?? "Jugador"}</h2>
-              {panel === "ranked" && <span className={styles.temporada}>Temporada inaugural</span>}
+              <h2>{panel === "stats" ? "Mis estadísticas" : panel === "invitar" ? "Invitar al grupo" : panel === "ranked" ? "Ranked" : panel === "pase" ? "Pase Estelar" : perfil?.nombre ?? "Jugador"}</h2>
+              {panel === "pase" && <span className={styles.temporada}>{pasePlan.season.subtitle}</span>}
               <button type="button" className={styles.equisRoja} onClick={() => setPanel(null)} aria-label="Cerrar"><Ico n="cerrar" size={22} /></button>
             </header>
 
@@ -672,7 +744,7 @@ export default function DuelosApp() {
                 <ul className={styles.invLista}>
                   {filtrados.length === 0 && <li className={styles.vacio}>No hay más jugadores en la plaza ahora mismo.</li>}
                   {filtrados.map((j) => (
-                    <li key={j.id}><span className={styles.letra}>{j.nombre.slice(0, 1).toUpperCase()}</span><span className={styles.liNombre}>{j.nombre}<small>{j.rango ?? ""}</small></span>
+                    <li key={j.id}><Cabeza sprites={spritesRem[j.id] ?? null} nombre={j.nombre} tam={36} /><span className={styles.liNombre}>{j.nombre}<small>{j.rango ?? ""}</small></span>
                       <button type="button" className={styles.btnVerde} disabled={!grupo || grupo.miembros.length >= grupo.modo} onClick={() => void invitar(j)}>Invitar</button></li>
                   ))}
                 </ul>
@@ -680,40 +752,48 @@ export default function DuelosApp() {
             )}
 
             {panel === "ranked" && yo && (
-              <div className={styles.rankedGrid}>
-                <nav className={styles.rankedMenu}>
-                  <button type="button" data-activo={pestana === "rango" || undefined} onClick={() => setPestana("rango")}>Mi rango</button>
-                  <button type="button" data-activo={pestana === "pase" || undefined} onClick={() => setPestana("pase")}>Pase gratis</button>
-                  <button type="button" onClick={() => { setPanel(null); }}>Jugar</button>
-                </nav>
-                {pestana === "rango" ? (
-                  <div className={styles.cuerpo}>
-                    <div className={styles.cabeza}><EscudoRango color={rango.color} size={76} /><div><h3>{rango.nombre}</h3><p>{yo.rating} puntos{rango.siguiente ? ` · faltan ${Math.max(0, (rango.hasta ?? yo.rating) - yo.rating)} para ${rango.siguiente}` : ""}</p></div></div>
-                    <div className={styles.barra} role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(rango.progreso * 100)}><i style={{ width: `${Math.round(rango.progreso * 100)}%`, background: rango.color }} /></div>
-                    <div className={styles.rejilla}>
-                      {MODOS.map((m) => (
-                        <button key={m.modo} type="button" style={{ ["--c" as string]: m.color }} onClick={() => { elegirModo(m.modo); setPanel(null); }}>
-                          <b>{m.nombre}</b><span>{m.titulo}</span><small>{Number(info?.colas[m.modo] ?? 0)}/{m.jugadores} en cola</small>
-                        </button>
-                      ))}
-                    </div>
-                    <p className={styles.nota}>Toda partida de Duelos cuenta para tu rango. El servidor calcula el resultado y el rating.</p>
-                  </div>
+              <div className={styles.cuerpo}>
+                <div className={styles.cabeza}><EscudoRango color={rango.color} size={76} /><div><h3>{rango.nombre}</h3><p>{yo.rating} puntos{rango.siguiente ? ` · faltan ${Math.max(0, (rango.hasta ?? yo.rating) - yo.rating)} para ${rango.siguiente}` : ""}</p></div></div>
+                <div className={styles.barra} role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(rango.progreso * 100)}><i style={{ width: `${Math.round(rango.progreso * 100)}%`, background: rango.color }} /></div>
+                <div className={styles.rejilla}>
+                  {MODOS.map((m) => (
+                    <button key={m.modo} type="button" style={{ ["--c" as string]: m.color }} onClick={() => { void elegirModo(m.modo); setPanel(null); }}>
+                      <b>{m.nombre}</b><span>{m.titulo}</span>
+                    </button>
+                  ))}
+                </div>
+                <p className={styles.nota}>Toda partida de Duelos cuenta para tu rango. El servidor calcula el resultado y el rating.</p>
+              </div>
+            )}
+
+            {panel === "pase" && (
+              <div className={styles.cuerpo}>
+                {pase?.signedIn === false ? (
+                  <p className={styles.nota}>Inicia sesión para ver y reclamar tu Pase Estelar.</p>
+                ) : pase && !pase.ready ? (
+                  <p className={styles.nota}>El pase todavía no está activo para tu cuenta. Entra más tarde.</p>
                 ) : (
-                  <div className={styles.cuerpo}>
-                    <p className={styles.nota}>Pase gratis: avanzas jugando (3 puntos por victoria, 2 por empate, 1 por derrota). Tienes {puntosPase} puntos.</p>
+                  <>
+                    <div className={styles.paseResumen}><b>Nivel {nivelPase}</b><span>{estrellas} estrellas{sigNivel ? ` · te faltan ${Math.max(0, sigNivel.stars - estrellas)} para el nivel ${sigNivel.level}` : " · pase completo"}</span></div>
+                    <div className={styles.barra} role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(progresoPase * 100)}><i style={{ width: `${Math.round(progresoPase * 100)}%` }} /></div>
                     <ol className={styles.pasePistas}>
-                      {Array.from({ length: PASE_NIVELES }, (_, i) => i + 1).map((n) => (
-                        <li key={n} data-listo={n <= nivelPase || undefined}>
-                          <span className={styles.paseN}>{n}</span>
-                          <Ico n={n <= nivelPase ? "check" : "candado"} size={20} />
-                          <small>{n <= nivelPase ? "Alcanzado" : `${n * PASE_PASO} pts`}</small>
-                        </li>
-                      ))}
+                      {NIVELES_PASE.map((n) => {
+                        const listo = n.stars <= estrellas;
+                        const hecho = reclamado(n.level);
+                        return (
+                          <li key={n.level} data-listo={listo || undefined} data-hecho={hecho || undefined}>
+                            <span className={styles.paseN}>{n.level}</span>
+                            <b>{n.free.kind === "coins" ? `${n.free.amount ?? 0} PeakCoins` : n.free.name}</b>
+                            {hecho ? <small><Ico n="check" size={16} /> Reclamada</small>
+                              : listo ? <button type="button" className={styles.btnVerde} disabled={reclamando !== null} onClick={() => void reclamarPase(n.level)}>{reclamando === n.level ? "…" : "Reclamar"}</button>
+                              : <small><Ico n="candado" size={16} /> {n.stars} estrellas</small>}
+                          </li>
+                        );
+                      })}
                     </ol>
-                    <p className={styles.nota}>Las recompensas del pase todavía no se pueden reclamar: se activarán con la primera temporada. Tu progreso ya cuenta.</p>
-                  </div>
+                  </>
                 )}
+                <p className={styles.nota}>Las estrellas salen de tus misiones y simulacros. Los duelos todavía no dan estrellas. <a href="/pase" className={styles.enlace}>Ver el pase completo</a></p>
               </div>
             )}
           </div>

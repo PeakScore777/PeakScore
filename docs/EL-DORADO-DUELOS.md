@@ -18,3 +18,12 @@ Ruta: `/aprender/el-dorado/duelos`. Plaza multijugador en Canvas 2D (vista desde
 - Capacidad del mundo compartido: 8 jugadores por instancia y 4 instancias (límites del plan Free de Realtime). El contador "Jugadores en lobby" muestra a los de tu instancia.
 - Recompensas de temporada: aún no existen; el panel lo dice.
 - Rating, victorias, derrotas, equipos y estado de cola nunca los fija el cliente.
+
+
+## Salas de portal y pase (diciembre 2026, etapa 3)
+
+- Los 5 portales de la plaza son **salas del servidor en el que estás** (presencia Realtime, campo `portal`). Al entrar, el botón JUGAR pasa a SALIR y la placa azul del portal muestra la cabeza de cada jugador que entró.
+- Cuando la sala llega a `2*modo` jugadores, los primeros `2*modo` (orden por clave) entran juntos a la cola del servidor. Los botones 1v1-5v5 de arriba de JUGAR siguen buscando en **todos** los servidores.
+- Límite honesto: la cola de la base es global (no hay columna de sala, haría falta una migración). La sala es de presencia y la declara el cliente: si hay más gente en cola global, la partida puede mezclar jugadores de fuera de la sala. El servidor sigue decidiendo equipos, rating y resultado.
+- El mini pase del riel es el **Pase Estelar real** (`/api/battle-pass`): reclama la vía gratis con `/api/battle-pass/claim`. Los duelos todavía no dan estrellas (vienen de misiones y simulacros).
+- Tema claro/oscuro: lo controla el navbar global (`html[data-theme]`). El chat es oscuro translúcido en ambos temas, como en Roblox.

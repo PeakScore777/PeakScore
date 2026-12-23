@@ -265,7 +265,8 @@ export function estatua(g: CanvasRenderingContext2D, x: number, base: number) {
 // ------------------------------------------------------------------ portales
 const ESTADO_FONDO = "#3b3126";
 
-export type EstadoPortal = { esperando: number; faltan: number; buscando: boolean; cerca: boolean };
+/** `dentro`: una cabeza por jugador que ya está en la sala de este portal (null si aún no cargó su avatar). */
+export type EstadoPortal = { dentro: (HTMLCanvasElement | null)[]; buscando: boolean; cerca: boolean };
 
 /** Marco de piedra de un portal (se dibuja una vez y se reutiliza). Origen: centro de la base, en (50, 142). */
 export function hornearMarco(): HTMLCanvasElement {
@@ -357,17 +358,41 @@ export function rotulosPortal(g: CanvasRenderingContext2D, p: Portal, e: EstadoP
   // Placa con el nombre de la modalidad sobre el arco
   placa(g, bx, by - 138, 50, 20, p.color, "#1b1410");
   textoContorno(g, p.nombre, bx, by - 122, 15, "#fff7dc", "#1b1410");
-  // Placa con el estado de la cola, debajo
-  const ancho = 84;
-  placa(g, bx, by + 8, ancho, 32, e.buscando ? "#ffd23f" : e.cerca ? "#ffffff" : "#5b4630", e.buscando ? "#3a2a0b" : "#241a12");
-  textoContorno(g, p.titulo, bx, by + 20, 8.5, "#f3e3bd", "#150e07", 800);
-  const lleno = Math.min(1, e.esperando / p.jugadores);
-  px(g, bx - 34, by + 27, "#0e0803", 68, 6);
-  px(g, bx - 33, by + 28, "#3b2a18", 66, 4);
-  px(g, bx - 33, by + 28, p.color, Math.round(66 * lleno), 4);
-  textoContorno(g, `${e.esperando}/${p.jugadores}`, bx + 34 - 2, by + 37, 8, "#fff7dc", "#150e07", 900, "right");
-  if (e.buscando) textoContorno(g, "BUSCANDO" + ".".repeat(1 + Math.floor(t * 2) % 3), bx - 34, by + 37, 7.5, "#ffd23f", "#150e07", 900, "left");
-  else if (e.faltan > 0) textoContorno(g, `faltan ${e.faltan}`, bx - 34, by + 37, 7.5, "#cdbb94", "#150e07", 800, "left");
+  // Placa azul translúcida debajo: nombre del modo y una cabeza por cada jugador que entró a la sala.
+  const cupos = p.jugadores;
+  const porFila = 5;
+  const filas = Math.ceil(cupos / porFila);
+  const ancho = 92;
+  const alto = 24 + filas * 15;
+  const y0 = by + 6;
+  g.fillStyle = e.cerca ? "rgba(120,190,255,0.62)" : "rgba(50,120,230,0.5)";
+  g.fillRect(bx - ancho / 2, y0, ancho, alto);
+  g.strokeStyle = e.buscando ? `rgba(255,255,255,${(0.65 + 0.35 * Math.sin(t * 6)).toFixed(2)})` : "rgba(190,225,255,0.85)";
+  g.lineWidth = 1.5;
+  g.strokeRect(bx - ancho / 2 + 0.5, y0 + 0.5, ancho - 1, alto - 1);
+  textoContorno(g, p.titulo, bx, y0 + 12, 9, "#ffffff", "rgba(10,40,100,0.9)", 800);
+  for (let i = 0; i < cupos; i++) {
+    const fila = Math.floor(i / porFila);
+    const enFila = Math.min(porFila, cupos - fila * porFila);
+    const col = i % porFila;
+    const cx = bx - ((enFila - 1) * 16) / 2 + col * 16;
+    const cy = y0 + 22 + fila * 15;
+    g.fillStyle = "rgba(10,40,110,0.45)";
+    g.beginPath(); g.arc(cx, cy, 7, 0, Math.PI * 2); g.fill();
+    const cab = e.dentro[i];
+    if (cab) {
+      g.save();
+      g.beginPath(); g.arc(cx, cy, 7, 0, Math.PI * 2); g.clip();
+      g.imageSmoothingEnabled = false;
+      g.drawImage(cab, cx - 8, cy - 8.5, 16, 16);
+      g.restore();
+    } else if (i < e.dentro.length) {
+      g.fillStyle = "rgba(255,255,255,0.8)"; g.fillRect(cx - 1, cy - 1, 2, 2);
+    }
+    g.strokeStyle = i < e.dentro.length ? "rgba(255,255,255,0.95)" : "rgba(190,225,255,0.45)";
+    g.lineWidth = 1;
+    g.beginPath(); g.arc(cx, cy, 7, 0, Math.PI * 2); g.stroke();
+  }
 }
 
 // ------------------------------------------------------------------ puerta grande de PvP

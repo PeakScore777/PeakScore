@@ -1035,7 +1035,6 @@ export default function DuelosApp() {
             )}
           </div>
         </div>
-        </div>
       )}
 
       {error && (

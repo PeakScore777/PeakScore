@@ -200,6 +200,12 @@ export function drawFortaleza(g: CanvasRenderingContext2D, a: Assets, d: Fortale
     // Salón del trono: capilla (etapa 3) → posada señorial (etapa 4+, salón ≥ 3).
     put(140, () => building(g, a, etapa >= 4 && n("salon") >= 3 ? "inn" : "chapel", W / 2, 140));
     if (n("cuartel") > 0) put(178, () => building(g, a, "house_large_red", W / 2 - 120, 178));
+    // Cuartel en 5 niveles visibles: 1 casa de la tropa, 2 segunda ala, 3 tiendas de entrenamiento, 4 fogata de guardia, 5 tercera ala.
+    const tierCuartel = n("cuartel") <= 0 ? 0 : Math.min(5, Math.ceil(n("cuartel") / 8));
+    if (tierCuartel >= 2) put(196, () => building(g, a, "house_large_red", W / 2 - 160, 196, 0, 0.4));
+    if (tierCuartel >= 3) { sprite("carpa", 0, W / 2 - 96, 236); sprite("carpa", 0, W / 2 - 132, 240); }
+    if (tierCuartel >= 4) sprite("fogata", 0, W / 2 - 112, 222);
+    if (tierCuartel >= 5) put(168, () => building(g, a, "house_large_red", W / 2 - 92, 168, 0, 0.36));
     if (n("herreria") > 0) put(200, () => building(g, a, "shop_smithy_sign", W / 2 + 112, 200));
     if (n("biblioteca") > 0) put(176, () => building(g, a, "house_large_blue", W / 2 + 128, 150));
     if (n("establos") > 0) put(206, () => building(g, a, "barn", W / 2 - 150, 214, 0, 0.42));

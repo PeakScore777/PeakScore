@@ -34,6 +34,7 @@ type Invitacion = { de: string; deNombre: string; token: string; modo: number; v
 type Aviso = { id: number; tono: "ok" | "error" | "info"; texto: string };
 type Modal = "stats" | "invitar" | "ranked" | "perfil" | "pase";
 type PestanaRanked = "jugar" | "ranking" | "recompensas" | "misiones" | "historial";
+type PestanaPase = "recompensas" | "misiones";
 
 async function api<T>(url: string, body?: Record<string, unknown>): Promise<{ ok: boolean; status: number; data: T & { error?: string } }> {
   try {
@@ -100,6 +101,7 @@ export default function DuelosApp() {
   const [lobbyConectado, setLobbyConectado] = useState(false);
   const [jugadores, setJugadores] = useState<JugadorLobby[]>([]);
   const [panel, setPanel] = useState<Modal | null>(null);
+  const [pestanaPase, setPestanaPase] = useState<PestanaPase>("recompensas");
   const [miPad, setMiPad] = useState<{ modo: number; lado: 0 | 1 } | null>(null);
   const [miSprites, setMiSprites] = useState<ActorSprites | null>(null);
   const [spritesRem, setSpritesRem] = useState<Record<string, ActorSprites>>({});
@@ -572,6 +574,19 @@ export default function DuelosApp() {
   const sigNivel = NIVELES[nivelPase] ?? null;
   const baseNivel = nivelPase > 0 ? NIVELES[nivelPase - 1].puntos : 0;
   const progresoPase = sigNivel ? Math.min(1, (puntos - baseNivel) / Math.max(1, sigNivel.puntos - baseNivel)) : 1;
+  // Hitos acumulados calculados únicamente con las estadísticas reales de Duelos.
+  // No se presentan como misiones diarias/semanales porque aún no existe un ciclo de reinicio en servidor.
+  const misionesPase = [
+    { id: "partidas-5", icon: "espadas" as const, titulo: "Primeros pasos", descripcion: "Completa 5 partidas en cualquier modalidad.", actual: yo?.partidas ?? 0, objetivo: 5 },
+    { id: "victorias-3", icon: "trofeo" as const, titulo: "Victoria inicial", descripcion: "Consigue 3 victorias en la arena.", actual: yo?.victorias ?? 0, objetivo: 3 },
+    { id: "partidas-20", icon: "espadas" as const, titulo: "Combatiente constante", descripcion: "Completa 20 partidas de Duelos.", actual: yo?.partidas ?? 0, objetivo: 20 },
+    { id: "victorias-10", icon: "trofeo" as const, titulo: "Gloria del guerrero", descripcion: "Alcanza 10 victorias.", actual: yo?.victorias ?? 0, objetivo: 10 },
+    ...(typeof yo?.aciertos === "number" ? [
+      { id: "aciertos-25", icon: "objetivo" as const, titulo: "Buena puntería", descripcion: "Responde correctamente 25 preguntas.", actual: yo.aciertos, objetivo: 25 },
+      { id: "aciertos-100", icon: "objetivo" as const, titulo: "Mente estratégica", descripcion: "Acumula 100 respuestas correctas.", actual: yo.aciertos, objetivo: 100 },
+    ] : []),
+  ];
+  const misionesPaseCompletadas = misionesPase.filter((m) => m.actual >= m.objetivo).length;
   const miembros = grupo?.miembros ?? (yo ? [{ key: yo.key, nombre: yo.nombre, lider: true, yo: true }] : []);
   const puedeInvitar = modoActivo >= 2 && miembros.length < modoActivo && (!grupo || soyLider);
   const casillas: ((typeof miembros)[number] | null)[] = [...miembros, ...(puedeInvitar ? [null] : [])];
@@ -698,7 +713,7 @@ export default function DuelosApp() {
       <button type="button" className={styles.railTirador} data-abierto={railAbierto || undefined} onClick={() => setRailAbierto((v) => !v)} aria-label={railAbierto ? "Ocultar accesos" : "Mostrar accesos"} aria-expanded={railAbierto}><span aria-hidden="true" /></button>
       <nav className={styles.rail} data-cerrado={!railAbierto || undefined} aria-label="Accesos">
         <div className={styles.moneda} title="Tu saldo"><MonedaImg size={26} />{saldo === null ? "—" : saldo.toLocaleString("es-CO")}</div>
-        <button type="button" className={styles.pase} onClick={() => setPanel("pase")} aria-label="Recompensas">
+        <button type="button" className={styles.pase} onClick={() => { setPestanaPase("recompensas"); setPanel("pase"); }} aria-label="Recompensas">
           <img className={styles.paseOrb} src="/game/events/orbe-encantado.webp" alt="" aria-hidden="true" draggable={false} />
           <span className={styles.paseTxt}><b>{TEMA_PASE_PVP.titulo}</b></span>
         </button>
@@ -778,10 +793,25 @@ export default function DuelosApp() {
       {panel && (
         <div className={styles.velo} role="dialog" aria-modal="true" onClick={(e) => { if (e.target === e.currentTarget) setPanel(null); }}>
           <div className={styles.modal} data-ancho={panel === "ranked" ? "grande" : panel === "pase" ? "pase" : undefined}>
-            <header className={styles.modalTop}>
-              <h2>{panel === "stats" ? "Mis estadísticas" : panel === "invitar" ? "Invitar al grupo" : panel === "ranked" ? "Ranked" : panel === "pase" ? TEMA_PASE_PVP.titulo : panel === "perfil" ? "Perfil" : "Jugador"}</h2>
-              <button type="button" className={styles.equisRoja} onClick={() => setPanel(null)} aria-label="Cerrar"><Ico n="cerrar" size={22} /></button>
-            </header>
+            {panel === "pase" ? (
+              <header className={styles.paseHeader}>
+                <img className={styles.paseHeaderOrb} src="/game/events/orbe-encantado.webp" alt="" aria-hidden="true" draggable={false} />
+                <div className={styles.paseHeaderInfo}>
+                  <h2>{TEMA_PASE_PVP.titulo}</h2>
+                  <p>{TEMA_PASE_PVP.subtitulo}</p>
+                </div>
+                <div className={styles.pasePoints}>
+                  <b>{puntos.toLocaleString("en-US")}</b>
+                  <small>DUEL POINTS</small>
+                </div>
+                <button type="button" className={styles.equisRoja} onClick={() => setPanel(null)} aria-label="Close pass"><Ico n="cerrar" size={22} /></button>
+              </header>
+            ) : (
+              <header className={styles.modalTop}>
+                <h2>{panel === "stats" ? "Mis estadísticas" : panel === "invitar" ? "Invitar al grupo" : panel === "ranked" ? "Ranked" : panel === "perfil" ? "Perfil" : "Jugador"}</h2>
+                <button type="button" className={styles.equisRoja} onClick={() => setPanel(null)} aria-label="Cerrar"><Ico n="cerrar" size={22} /></button>
+              </header>
+            )}
 
             {panel === "stats" && yo && (
               <div className={styles.cuerpo}>
@@ -912,39 +942,95 @@ export default function DuelosApp() {
             )}
 
             {panel === "pase" && (
-              <div className={styles.cuerpo}>
-                <p className={styles.paseSub}>{TEMA_PASE_PVP.subtitulo}</p>
-                <div className={styles.paseResumen}><b>Nivel {nivelPase}</b></div>
-                <div className={styles.barra} role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(progresoPase * 100)}><i style={{ width: `${Math.round(progresoPase * 100)}%` }} /></div>
-                <div className={styles.paseCarril}>
-                  <ol className={styles.paseFila} ref={filaPase}>
-                    {NIVELES.map((n) => {
-                      const reclamada = paseReclamados.includes(n.nivel);
-                      const estadoPremio = estadoPremioPvp(n, puntos, reclamada);
-                      const listo = estadoPremio !== "bloqueada";
-                      return (
-                        <li key={n.nivel} data-listo={listo || undefined} data-reclamada={reclamada || undefined} data-actual={n.nivel === nivelPase + 1 || undefined} data-rareza={n.pieza?.rarity}>
-                          <span className={styles.paseN}>{n.nivel}</span>
-                          <PremioArte nivel={n} catalogo={catUi} base={miAvatar} />
-                          <b>{n.kind === "coins" ? <>{n.monedas} <MonedaImg size={16} /></> : n.pieza?.name}</b>
-                          <small>
-                            {estadoPremio === "bloqueada" ? `${n.puntos} pts` : estadoPremio === "obtenida" ? "OBTENIDA" : (
-                              <button
-                                type="button"
-                                className={styles.obtenerPremio}
-                                disabled={reclamandoPase !== null}
-                                onClick={() => void obtenerRecompensa(n.nivel)}
-                                aria-label={`Obtener recompensa del nivel ${n.nivel}`}
-                              >
-                                {reclamandoPase === n.nivel ? "..." : "OBTENER"}
-                              </button>
-                            )}
-                          </small>
-                        </li>
-                      );
-                    })}
-                  </ol>
-                </div>
+              <div className={styles.paseLayout}>
+                <nav className={styles.paseNav} aria-label="Pass sections">
+                  <button type="button" data-activo={pestanaPase === "recompensas" || undefined} onClick={() => setPestanaPase("recompensas")}>
+                    <Ico n="reliquia" size={20} /><span>Rewards</span>
+                  </button>
+                  <button type="button" data-activo={pestanaPase === "misiones" || undefined} onClick={() => setPestanaPase("misiones")}>
+                    <Ico n="objetivo" size={20} /><span>Quests</span>
+                  </button>
+                </nav>
+
+                {pestanaPase === "recompensas" ? (
+                  <section className={styles.paseTabPanel} aria-label="Season rewards">
+                    <div className={styles.paseProgressHead}>
+                      <div>
+                        <h3>Season rewards</h3>
+                        <p>Unlock relics and cosmetics by earning Duel Points.</p>
+                      </div>
+                      <div className={styles.paseLevel}>
+                        <b>LEVEL {nivelPase}/{NIVELES_PVP}</b>
+                        <small>{puntos.toLocaleString("en-US")} PTS</small>
+                      </div>
+                    </div>
+                    <div className={styles.paseProgressBar} role="progressbar" aria-label="Season progress" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(progresoPase * 100)}>
+                      <i style={{ width: String(Math.round(progresoPase * 100)) + "%" }} />
+                    </div>
+                    <div className={styles.paseCarril}>
+                      <ol className={styles.paseFila} ref={filaPase}>
+                        {NIVELES.map((n) => {
+                          const reclamada = paseReclamados.includes(n.nivel);
+                          const estadoPremio = estadoPremioPvp(n, puntos, reclamada);
+                          const listo = estadoPremio !== "bloqueada";
+                          return (
+                            <li key={n.nivel} data-listo={listo || undefined} data-reclamada={reclamada || undefined} data-actual={n.nivel === nivelPase + 1 || undefined} data-rareza={n.pieza?.rarity}>
+                              <span className={styles.paseN}>TIER {n.nivel}</span>
+                              <PremioArte nivel={n} catalogo={catUi} base={miAvatar} />
+                              <b>{n.kind === "coins" ? <>{n.monedas} <MonedaImg size={16} /></> : n.pieza?.name}</b>
+                              <small>
+                                {estadoPremio === "bloqueada" ? String(n.puntos) + " PTS" : estadoPremio === "obtenida" ? <span className={styles.paseClaimed}><Ico n="check" size={15} /> CLAIMED</span> : (
+                                  <button
+                                    type="button"
+                                    className={styles.obtenerPremio}
+                                    disabled={reclamandoPase !== null}
+                                    onClick={() => void obtenerRecompensa(n.nivel)}
+                                    aria-label={"Claim reward at level " + n.nivel}
+                                  >
+                                    {reclamandoPase === n.nivel ? "..." : "CLAIM"}
+                                  </button>
+                                )}
+                              </small>
+                            </li>
+                          );
+                        })}
+                      </ol>
+                    </div>
+                  </section>
+                ) : (
+                  <section className={styles.paseTabPanel} aria-label="Arena quests">
+                    <div className={styles.paseQuestHead}>
+                      <div>
+                        <h3>Quests</h3>
+                        <p>Permanent arena milestones · progress from your real Duel stats.</p>
+                      </div>
+                      <span>{misionesPaseCompletadas}/{misionesPase.length} COMPLETE</span>
+                    </div>
+                    <div className={styles.paseQuestList}>
+                      {misionesPase.map((m) => {
+                        const progreso = Math.min(m.actual, m.objetivo);
+                        const completada = m.actual >= m.objetivo;
+                        return (
+                          <article key={m.id} className={styles.paseQuest} data-completa={completada || undefined}>
+                            <span className={styles.paseQuestIcon}><Ico n={m.icon} size={22} /></span>
+                            <div className={styles.paseQuestMain}>
+                              <div className={styles.paseQuestCopy}>
+                                <b>{m.titulo}</b>
+                                <p>{m.descripcion}</p>
+                              </div>
+                              <div className={styles.paseQuestTrack}>
+                                <div><i style={{ width: String(Math.round((progreso / m.objetivo) * 100)) + "%" }} /></div>
+                                <small>{progreso}/{m.objetivo}</small>
+                              </div>
+                            </div>
+                            <span className={styles.paseQuestStatus}>{completada ? "COMPLETE" : "IN PROGRESS"}</span>
+                          </article>
+                        );
+                      })}
+                      <p className={styles.paseQuestNote}>These are lifetime milestones, not daily resets. Quest-specific rewards will be added when their server claim system is ready.</p>
+                    </div>
+                  </section>
+                )}
               </div>
             )}
           </div>

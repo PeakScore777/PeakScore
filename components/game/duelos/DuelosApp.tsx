@@ -639,7 +639,6 @@ export default function DuelosApp() {
             />
             <div className={styles.loadingInfo}>
               <h1>[DUELOS] Arena de Duelos</h1>
-              <p>PeakScore · El Dorado</p>
             </div>
             <div className={styles.loadingProgress} aria-hidden="true"><i /></div>
           </div>

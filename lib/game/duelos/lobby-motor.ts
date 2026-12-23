@@ -3,7 +3,7 @@ import {
   antorcha, cargarArteLobby, dibujarDeco, dibujarPad, dibujarEdificio, emblemaPvp, espadasCruzadas, estatua, hornearMarco, hornearPuertaGrande, hornearSuelo,
   interiorPortal, interiorPuertaGrande, llama, rotulosPortal, textoContorno, type ArteLobby, type EstadoPortal,
 } from "./lobby-arte";
-import { APARICIONES, CAMINABLE, EMOTES, FUENTE, LH, LW, PORTALES, direccionDe, mover, padEn, padXY, portalCercano, portalEnPunto, type Portal } from "./lobby-mapa";
+import { APARICIONES, CAMINABLE, EMOTES, FUENTE, LH, LW, PORTALES, direccionDe, ladoCompleto, mover, padEn, padXY, portalCercano, portalEnPunto, type Portal } from "./lobby-mapa";
 
 export type MetaJugador = { nombre: string; rango?: string; rangoColor?: string; lider?: boolean; grupo?: string | null };
 type Remoto = MetaJugador & {
@@ -273,7 +273,7 @@ export class LobbyMotor {
         const c = padXY(p, lado);
         add(c.x, c.y - 26, 8, () => {
           const e = this.estadoPortales.get(p.modo);
-          dibujarPad(g, c.x, c.y, ((lado === 0 ? e?.izq.length : e?.der.length) ?? 0) >= p.modo, this.padId === `${p.modo}:${lado}`, this.t);
+          dibujarPad(g, c.x, c.y, ladoCompleto((lado === 0 ? e?.izq.length : e?.der.length) ?? 0, p.modo), this.padId === `${p.modo}:${lado}`, this.t);
         });
       }
       add(p.x, p.y, 110, () => {

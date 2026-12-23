@@ -74,13 +74,13 @@ export async function markHint(userId: string, cardId: string, descartar: string
 }
 
 /** La oferta del botín tiene que existir en el Mercado antes de entregarla. */
-async function ensureOffer(offerId: string) {
+async function ensureOffer(offerId: string, active = true) {
   const itemId = offerId.replace(/^piece:/, "");
   const unit = prices[itemId];
   const item = catalog.items[itemId];
   if (unit === undefined || !item) throw new Error("Botín sin precio en el Mercado.");
   const { error } = await supabaseAdmin.from("avatar_shop_offers").upsert(
-    { id: offerId, kind: "piece", name: item.n.slice(0, 120), price_coins: allColorsPrice(catalog, itemId, unit), rarity: pieceRarity(unit), items: [itemId], sort_order: 1000, unlock_method: "coins", is_active: true },
+    { id: offerId, kind: "piece", name: item.n.slice(0, 120), price_coins: allColorsPrice(catalog, itemId, unit), rarity: pieceRarity(unit), items: [itemId], sort_order: 1000, unlock_method: "coins", is_active: active },
     { onConflict: "id", ignoreDuplicates: true },
   );
   if (error) throw Object.assign(new Error(error.message), { code: error.code });
@@ -88,7 +88,9 @@ async function ensureOffer(offerId: string) {
 
 /** Garantiza que una recompensa cosmética del pase exista como oferta antes de reclamarla. */
 export async function ensurePvpPassOffer(offerId: string): Promise<void> {
-  await ensureOffer(offerId);
+  // Las piezas del pase existen como ofertas inactivas: el vínculo sirve para
+  // el inventario, pero no deben aparecer como artículos comprables en la tienda.
+  await ensureOffer(offerId, false);
 }
 
 export type BossReward =

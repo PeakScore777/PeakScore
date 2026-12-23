@@ -40,6 +40,8 @@ type Panel = {
   fortalezas: { id: string; nombre: string; etiqueta: string; color: string; nivel: number; etapa: number; honor_total: number; x: number; y: number; region: string }[];
   terrenos?: Record<string, number[]>;
   terrenosActivos?: boolean;
+  edificios?: Record<string, { id: string; tipo: string; x: number; y: number }[]>;
+  edificiosActivos?: boolean;
 };
 type Pregunta = { asignacion: string; enunciado: string; pasaje: string | null; pasajeTitulo: string | null; opciones: string[]; materia: string; dificultad: number };
 
@@ -204,6 +206,9 @@ export default function ClanesApp() {
     puedeAtacar: Boolean(clan && puede("guerra")),
     guerraViva: Boolean(panel.guerras?.some((g) => g.estado === "activa" || g.estado === "desafio")),
     terrenos: panel.terrenos ?? {}, terrenosActivos: Boolean(panel.terrenosActivos), puedeComprar: Boolean(clan && puede("mejorar")), coins,
+    edificios: panel.edificios ?? {}, edificiosActivos: Boolean(panel.edificiosActivos), honor: clan ? (clan as unknown as { honor_disponible?: number }).honor_disponible ?? null : null,
+    onConstruir: async (tipo: string, nombre: string, x: number, y: number) => (await act({ accion: "construir", tipo, x, y }, `${nombre} construido.`)).ok,
+    onDemoler: async (id: string) => { await act({ accion: "demoler", id }, "Edificio demolido."); },
     sumaPropia: panel.estructuras ? sumaNiveles(panel.estructuras) : null,
     onComprar: async (l: Lote) => {
       const r = await act({ accion: "comprar", lote: l.id }, `Terreno comprado: ${l.area.toLocaleString("es-CO")} m²${l.tipo === "bosque" ? ". Los árboles desaparecieron." : "."}`);

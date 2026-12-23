@@ -39,6 +39,13 @@ export async function terrenosMapa(): Promise<{ activo: boolean; lotes: Record<s
   return { activo: true, lotes: r.data ?? {} };
 }
 
+/** Edificios de todos los clanes vivos (si la migración aún no está, el mapa simplemente no los muestra). */
+export async function edificiosMapa(): Promise<{ activo: boolean; edificios: Record<string, { id: string; tipo: string; x: number; y: number }[]> }> {
+  const r = await rpc<Record<string, { id: string; tipo: string; x: number; y: number }[]>>("el_edificios_mapa", {});
+  if (!r.ok) return { activo: false, edificios: {} };
+  return { activo: true, edificios: r.data ?? {} };
+}
+
 /** Errores de Postgres → mensajes claros (sin filtrar detalles internos). */
 const MENSAJES: Record<string, [string, number]> = {
   "28000": ["Inicia sesión para jugar en línea.", 401],

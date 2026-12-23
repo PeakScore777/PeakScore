@@ -1,8 +1,9 @@
 import { currentUserId } from "@/lib/game/server/rewards";
 import { fail, guardedJson } from "@/lib/game/server/seguridad";
-import { EMBLEMAS, ESTANDARTES, ESTRUCTURAS, UUID, call, clanesEnRegion, ok, terrenosMapa, worldRegions } from "@/lib/game/server/online";
+import { EMBLEMAS, ESTANDARTES, ESTRUCTURAS, UUID, call, clanesEnRegion, edificiosMapa, ok, terrenosMapa, worldRegions } from "@/lib/game/server/online";
 import { elegirPlaza, plazaDeClan } from "@/lib/game/clanes/mundo/plazas";
 import { lotesDe, territoriosDe } from "@/lib/game/clanes/mundo/territorio";
+import { TIPO_POR_ID, puedeConstruir } from "@/lib/game/clanes/mundo/edificios";
 import { hasServiceRole, supabaseAdmin } from "@/lib/supabase/admin";
 
 export const runtime = "nodejs";
@@ -12,14 +13,15 @@ export const dynamic = "force-dynamic";
 export async function GET() {
   const userId = await currentUserId();
   if (!userId) return fail("Inicia sesión para ver los clanes.", 401);
-  const [panel, mapa, terr] = await Promise.all([
+  const [panel, mapa, terr, edif] = await Promise.all([
     call<Record<string, unknown>>("el_panel", { p_user: userId }),
     call<unknown[]>("el_fortalezas_visibles", { p_user: userId }),
     terrenosMapa(),
+    edificiosMapa(),
   ]);
   if (!panel.ok) return panel.response;
   if (!mapa.ok) return mapa.response;
-  return ok({ ...panel.data, fortalezas: mapa.data, regiones: [...worldRegions().keys()], terrenos: terr.lotes, terrenosActivos: terr.activo });
+  return ok({ ...panel.data, fortalezas: mapa.data, regiones: [...worldRegions().keys()], terrenos: terr.lotes, terrenosActivos: terr.activo, edificios: edif.edificios, edificiosActivos: edif.activo });
 }
 
 const str = (v: unknown, max: number) => (typeof v === "string" && v.trim().length > 0 && v.length <= max ? v.trim() : null);
@@ -108,6 +110,30 @@ export async function POST(request: Request) {
         P0001: "Ese terreno ya es de tu clan.", P0003: "Primero compra el terreno de adentro.", P0007: `Este terreno cuesta ${l.precio} PeakCoins y no te alcanzan.`,
       });
       return r.ok ? ok({ terreno: r.data }) : r.response;
+    }
+    case "construir": {
+      const tipo = typeof b.tipo === "string" ? TIPO_POR_ID.get(b.tipo) : undefined;
+      const x = typeof b.x === "number" ? Math.round(b.x) : NaN, y = typeof b.y === "number" ? Math.round(b.y) : NaN;
+      if (!tipo || !Number.isFinite(x) || !Number.isFinite(y)) return fail("Edificio no válido.", 400);
+      if (!hasServiceRole) return fail("El Dorado en línea aún no está activo en este servidor.", 503);
+      const { data: mi } = await supabaseAdmin.from("el_clan_miembros").select("clan_id").eq("user_id", user).maybeSingle();
+      if (!mi) return fail("Necesitas un clan para construir.", 403);
+      const { data: c } = await supabaseAdmin.from("el_clanes").select("id,region,pos_x,pos_y,nivel").eq("id", mi.clan_id).is("disuelto_at", null).maybeSingle();
+      if (!c) return fail("No se encontró tu clan.", 404);
+      const plaza = plazaDeClan(c.id, c.region, c.pos_x, c.pos_y);
+      const [t, e] = await Promise.all([terrenosMapa(), edificiosMapa()]);
+      // El servidor repite la validación de huella con el catálogo propio: lo que mande el cliente no cuenta.
+      const v = puedeConstruir({ plaza, nivel: c.nivel, lotes: t.lotes[c.id] ?? [], edificios: e.edificios[c.id] ?? [] }, tipo, x, y);
+      if (!v.ok) return fail(v.motivo, 409);
+      const r = await call("el_clan_construir", { p_user: user, p_tipo: tipo.id, p_x: x, p_y: y, p_w: tipo.w, p_h: tipo.h, p_honor: tipo.honor }, {
+        P0001: `Faltan honor para construir (${tipo.honor}).`, P0003: "Tu clan alcanzó el máximo de edificios.", P0005: "Ya hay un edificio ahí.",
+      });
+      return r.ok ? ok({ edificio: r.data }) : r.response;
+    }
+    case "demoler": {
+      if (typeof b.id !== "string" || !UUID.test(b.id)) return fail("Edificio no válido.", 400);
+      const r = await call("el_clan_demoler", { p_user: user, p_id: b.id }, { P0002: "Ese edificio ya no existe." });
+      return r.ok ? ok(r.data) : r.response;
     }
     case "explorar": {
       const region = str(b.region, 24);

@@ -9,6 +9,7 @@ import { Vista, type Cam } from "@/lib/game/clanes/mundo/vista";
 import { FaunaMapa } from "@/lib/game/clanes/mundo/fauna-mapa";
 import { dibujarNubes, generarNubes, spritesNube, type Nube } from "@/lib/game/clanes/mundo/nubes";
 import { plazaDeClan } from "@/lib/game/clanes/mundo/plazas";
+import { CATALOGO, DISTRITOS, TIPO_POR_ID, huella, puedeConstruir, type Distrito, type Edificio, type TipoEdificio } from "@/lib/game/clanes/mundo/edificios";
 import { dentroPoly, lotesDe, territoriosDe, type Lote, type Punto } from "@/lib/game/clanes/mundo/territorio";
 
 /**
@@ -85,7 +86,7 @@ function etiqueta(txt: string, fs: number, color: string, dpr: number) {
 }
 const ZONAS_POR_TAMANO = [...ZONAS].sort((a, b) => b.r - a.r);
 
-export default function MundoClanes({ fortalezas, propio, regiones, exploradas, puedeAtacar, guerraViva, terrenos, terrenosActivos, puedeComprar, coins, sumaPropia, onComprar, foco, onExplorar, onAtacar, onFundar }: {
+export default function MundoClanes({ fortalezas, propio, regiones, exploradas, puedeAtacar, guerraViva, terrenos, terrenosActivos, puedeComprar, coins, sumaPropia, onComprar, edificios, edificiosActivos, honor, onConstruir, onDemoler, foco, onExplorar, onAtacar, onFundar }: {
   fortalezas: Fortaleza[];
   propio: string | null;
   regiones: string[];
@@ -101,6 +102,12 @@ export default function MundoClanes({ fortalezas, propio, regiones, exploradas, 
   /** Suma real de niveles de mis estructuras (para dibujar mi fortaleza igual que en su pantalla). */
   sumaPropia: number | null;
   onComprar: (lote: Lote) => Promise<void>;
+  /** Edificios guardados de cada clan (id del clan → lista). */
+  edificios: Record<string, Edificio[]>;
+  edificiosActivos: boolean;
+  honor: number | null;
+  onConstruir: (tipo: string, nombre: string, x: number, y: number) => Promise<boolean>;
+  onDemoler: (id: string) => Promise<void>;
   /** Pide a la cámara volar a un punto (k cambia en cada pedido). */
   foco?: { x: number; y: number; z: number; k: number } | null;
   onExplorar: (region: string) => Promise<void>;
@@ -119,6 +126,14 @@ export default function MundoClanes({ fortalezas, propio, regiones, exploradas, 
   const [lista, setLista] = useState(false);
   const cam = useRef({ x: MUNDO / 2, y: MUNDO / 2, z: 0.04, fitted: false });
   const cielo = useRef<HTMLCanvasElement>(null);
+  const [catalogo, setCatalogo] = useState(false);
+  const [distrito, setDistrito] = useState<Distrito>("residencial");
+  const [colocando, setColocando] = useState<TipoEdificio | null>(null);
+  const colocandoRef = useRef<TipoEdificio | null>(null);
+  const fantasma = useRef<{ x: number; y: number; ok: boolean; motivo: string } | null>(null);
+  const [motivoFant, setMotivoFant] = useState("");
+  const [edSel, setEdSel] = useState<{ e: Edificio; t: TipoEdificio } | null>(null);
+  const assetsRef = useRef<Awaited<ReturnType<typeof loadFortalezaAssets>> | null>(null);
   const lotAnim = useRef(new Map<number, number>());
   const nubes = useMemo<Nube[]>(() => generarNubes(), []);
   const hoverLote = useRef<number | null>(null);
@@ -169,6 +184,13 @@ export default function MundoClanes({ fortalezas, propio, regiones, exploradas, 
     }
     return out;
   }, [terr, propio]);
+  const edificiosRef = useRef(edificios);
+  const ctxConstruir = useMemo(() => {
+    const m = pos.find((f) => f.id === propio);
+    return m ? { plaza: { x: m.px, y: m.py }, nivel: m.nivel, lotes: terrenos[m.id] ?? [], edificios: edificios[m.id] ?? [] } : null;
+  }, [pos, propio, terrenos, edificios]);
+  const ctxRef = useRef(ctxConstruir);
+  useEffect(() => { edificiosRef.current = edificios; ctxRef.current = ctxConstruir; colocandoRef.current = colocando; });
   const terrRef = useRef(terr);
   const lotesRef = useRef(lotes);
   const compradosRef = useRef(comprados);
@@ -197,6 +219,7 @@ export default function MundoClanes({ fortalezas, propio, regiones, exploradas, 
   useEffect(() => {
     let alive = true;
     void loadFortalezaAssets().then((a) => {
+      assetsRef.current = a;
       const out = new Map<string, HTMLCanvasElement>();
       for (const f of fortalezas) {
         // Solo las estructuras: el suelo lo pone el mundo, así la fortaleza queda sobre el mismo césped.
@@ -433,6 +456,39 @@ export default function MundoClanes({ fortalezas, propio, regiones, exploradas, 
         }
       }
 
+      // Edificios del reino (guardados en la base) y la huella fantasma del modo construcción.
+      if (z >= 0.1 && assetsRef.current) {
+        const a = assetsRef.current;
+        const dib = (t: TipoEdificio, ex: number, ey: number, alfa: number) => {
+          const b = a.m.village.buildings[t.sprite], img = a.imgs[t.sprite];
+          if (!b || !img) return;
+          const w = t.w * z * 1.15, h = w * (b.h / b.w);
+          g.globalAlpha = alfa;
+          g.drawImage(img, 0, 0, b.w, b.h, sx(ex) - w / 2, sy(ey + t.h / 2) - h, w, h);
+          g.globalAlpha = 1;
+        };
+        const todos: { t: TipoEdificio; x: number; y: number; id: string; mi: boolean }[] = [];
+        for (const [clanId, lista] of Object.entries(edificios)) for (const e of lista) {
+          const t = TIPO_POR_ID.get(e.tipo);
+          if (!t) continue;
+          const px = sx(e.x), py = sy(e.y);
+          if (px < -120 || py < -120 || px > W + 120 || py > H + 120) continue;
+          todos.push({ t, x: e.x, y: e.y, id: e.id, mi: clanId === propio });
+        }
+        todos.sort((p, q) => p.y - q.y);
+        for (const o of todos) {
+          dib(o.t, o.x, o.y, 1);
+          if (edSel?.e.id === o.id) { const h2 = huella(o.t, o.x, o.y); g.lineWidth = 2; g.strokeStyle = "#ffd54a"; g.strokeRect(sx(h2.x0), sy(h2.y0), (h2.x1 - h2.x0) * z, (h2.y1 - h2.y0) * z); }
+        }
+        const fa = fantasma.current;
+        if (colocando && fa) {
+          const h2 = huella(colocando, fa.x, fa.y);
+          g.globalAlpha = 0.28; g.fillStyle = fa.ok ? "#3fe07a" : "#ff4d4d"; g.fillRect(sx(h2.x0), sy(h2.y0), (h2.x1 - h2.x0) * z, (h2.y1 - h2.y0) * z);
+          g.globalAlpha = 1; g.lineWidth = 2; g.setLineDash([6, 4]); g.strokeStyle = fa.ok ? "#9dffc0" : "#ff9a9a"; g.strokeRect(sx(h2.x0), sy(h2.y0), (h2.x1 - h2.x0) * z, (h2.y1 - h2.y0) * z); g.setLineDash([]);
+          dib(colocando, fa.x, fa.y, 0.75);
+        }
+      }
+
       // Fortalezas: banderines de lejos, arte real de cerca.
       const full: { f: Pos; fx: number; fy: number; w: number; h: number }[] = [];
       const pins: { f: Pos; fx: number; fy: number }[] = [];
@@ -489,7 +545,7 @@ export default function MundoClanes({ fortalezas, propio, regiones, exploradas, 
     };
     raf = requestAnimationFrame(draw);
     return () => cancelAnimationFrame(raf);
-  }, [listo, thumbs, pos, explored, regionesOk, propio, terr, perimetros, lotes, comprados, sel]);
+  }, [listo, thumbs, pos, explored, regionesOk, propio, terr, perimetros, lotes, comprados, sel, edificios, edSel, colocando]);
 
   // Arrastrar, acercar (rueda / pellizco) y tocar.
   useEffect(() => {
@@ -522,6 +578,16 @@ export default function MundoClanes({ fortalezas, propio, regiones, exploradas, 
     const move = (e: PointerEvent) => {
       const p = pts.get(e.pointerId);
       if (!p) {
+        const ct = colocandoRef.current, cx = ctxRef.current;
+        if (ct && cx) {
+          const w0 = toWorld(e.clientX, e.clientY);
+          const fx = Math.round(w0.x), fy = Math.round(w0.y);
+          const v = puedeConstruir(cx, ct, fx, fy);
+          fantasma.current = { x: fx, y: fy, ok: v.ok, motivo: v.ok ? "" : v.motivo };
+          setMotivoFant(v.ok ? "" : v.motivo);
+          reanimar.current = true;
+          return;
+        }
         // Sin arrastrar: ilumina la parcela libre bajo el cursor.
         const w = toWorld(e.clientX, e.clientY);
         const h = cam.current.z >= 0.1 ? lotesRef.current.find((l) => !compradosRef.current.has(l.id) && !l.bloqueo && Math.hypot(w.x - l.x, w.y - l.y) < l.r && dentroPoly(l.poly, w.x, w.y)) : undefined;
@@ -554,6 +620,23 @@ export default function MundoClanes({ fortalezas, propio, regiones, exploradas, 
       if (moved > 8) return;
       const w = toWorld(e.clientX, e.clientY);
       const z = cam.current.z;
+      const ct = colocandoRef.current, cx = ctxRef.current;
+      if (ct && cx) {
+        const fx = Math.round(w.x), fy = Math.round(w.y);
+        const v = puedeConstruir(cx, ct, fx, fy);
+        const antes = fantasma.current;
+        fantasma.current = { x: fx, y: fy, ok: v.ok, motivo: v.ok ? "" : v.motivo };
+        setMotivoFant(v.ok ? "" : v.motivo);
+        // En pantallas táctiles el primer toque coloca la vista previa y el segundo, en el mismo sitio, confirma.
+        const confirma = antes && Math.hypot(antes.x - fx, antes.y - fy) < 7;
+        if (v.ok && confirma) void onConstruir(ct.id, ct.nombre, fx, fy).then((ok) => { if (ok) { setColocando(null); fantasma.current = null; } });
+        reanimar.current = true;
+        return;
+      }
+      if (z >= 0.1) {
+        const hitE = Object.values(edificiosRef.current).flat().find((ed) => { const t = TIPO_POR_ID.get(ed.tipo); if (!t) return false; const h2 = huella(t, ed.x, ed.y); return w.x >= h2.x0 && w.x <= h2.x1 && w.y >= h2.y0 - t.h && w.y <= h2.y1; });
+        if (hitE) { const t = TIPO_POR_ID.get(hitE.tipo)!; setSel(null); setEdSel({ e: hitE, t }); reanimar.current = true; return; }
+      }
       // Toque sobre un banderín agrupado: acerca ahí.
       const cerca = pos.filter((f) => Math.hypot((f.px - w.x) * z, (f.py - w.y) * z) < 20);
       const hit = [...pos].reverse().find((f) => {
@@ -628,7 +711,45 @@ export default function MundoClanes({ fortalezas, propio, regiones, exploradas, 
           <button type="button" aria-label="Alejar" onClick={() => zoom(1 / 1.9)}>−</button>
           <button type="button" aria-label="Ver todo el mundo" onClick={() => volar({ x: MUNDO / 2, y: MUNDO / 2, z: Math.max(fitZ() * 0.98, 0.03) })}>Todo</button>
           {mio && <button type="button" aria-label="Ir a mi fortaleza" onClick={() => irA(mio)}>Mi clan</button>}
+          {mio && puedeComprar && edificiosActivos && <button type="button" aria-label="Construir en mi reino" onClick={() => { setSel(null); setEdSel(null); setCatalogo((v) => !v); if (colocando) setColocando(null); }}>Construir</button>}
         </div>
+        {catalogo && !colocando && (
+          <div className={`${styles.mundoFicha} ${styles.catalogo}`} role="dialog" aria-label="Construir">
+            <button type="button" className={styles.mundoCerrar} aria-label="Cerrar" onClick={() => setCatalogo(false)}>×</button>
+            <h3>Construir en tu reino</h3>
+            <p className={styles.fichaNota}>Honor disponible: <b>{honor == null ? "—" : honor.toLocaleString("es-CO")}</b>. Elige un edificio y colócalo dentro de tus propiedades.</p>
+            <div className={styles.distritos} role="tablist">
+              {DISTRITOS.map((d) => <button key={d.id} type="button" role="tab" aria-selected={distrito === d.id} data-on={distrito === d.id} onClick={() => setDistrito(d.id)}>{d.nombre}</button>)}
+            </div>
+            <ul className={styles.edLista}>
+              {CATALOGO.filter((t) => t.distrito === distrito).map((t) => (
+                <li key={t.id}>
+                  <div><b>{t.nombre}</b><small>{t.nota} · {t.w}×{t.h} m</small></div>
+                  <button type="button" className={styles.btnGold} disabled={honor != null && honor < t.honor} onClick={() => { setColocando(t); setCatalogo(false); fantasma.current = null; setMotivoFant(""); }}>{t.honor} honor</button>
+                </li>
+              ))}
+              {!CATALOGO.some((t) => t.distrito === distrito) && <li><small>Pronto: aún no hay edificios en este distrito.</small></li>}
+            </ul>
+          </div>
+        )}
+        {colocando && (
+          <div className={`${styles.mundoFicha} ${styles.colocando}`} role="status">
+            <h3>{colocando.nombre} · {colocando.honor} honor</h3>
+            <p className={styles.fichaNota}>{motivoFant || "Mueve el cursor sobre tu terreno y haz clic para construir. En pantallas táctiles toca dos veces el mismo punto."}</p>
+            <button type="button" className={styles.btnDanger} onClick={() => { setColocando(null); fantasma.current = null; setCatalogo(true); }}>Cancelar</button>
+          </div>
+        )}
+        {edSel && !colocando && (
+          <div className={styles.mundoFicha} role="dialog" aria-label={edSel.t.nombre}>
+            <button type="button" className={styles.mundoCerrar} aria-label="Cerrar" onClick={() => setEdSel(null)}>×</button>
+            <p className={styles.fichaKicker}>{DISTRITOS.find((d) => d.id === edSel.t.distrito)?.nombre}</p>
+            <h3>{edSel.t.nombre}</h3>
+            <p className={styles.fichaNota}>{edSel.t.nota} Ocupa {edSel.t.w}×{edSel.t.h} m.</p>
+            {puedeComprar && Object.entries(edificios).some(([cid, l]) => cid === propio && l.some((q) => q.id === edSel.e.id)) && (
+              <button type="button" className={styles.btnDanger} disabled={busy} onClick={async () => { setBusy(true); await onDemoler(edSel.e.id); setBusy(false); setEdSel(null); }}>{busy ? "Demoliendo…" : "Demoler (no devuelve honor)"}</button>
+            )}
+          </div>
+        )}
         {sel?.kind === "clan" && (
           <div className={styles.mundoFicha} role="dialog" aria-label={sel.f.nombre}>
             <button type="button" className={styles.mundoCerrar} aria-label="Cerrar" onClick={() => setSel(null)}>×</button>

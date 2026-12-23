@@ -135,3 +135,20 @@ test("territorio: las parcelas son polígonos irregulares que no se solapan y no
   const base = T.manchaBase(plaza.x, plaza.y, 40);
   for (const l of lotes) for (const [x, y] of l.poly) assert.equal(T.dentroPoly(base, x, y), false);
 });
+
+test("edificios: solo se construye dentro de las propiedades del clan, sin pisar el castillo ni otros edificios", async () => {
+  const T = await jiti.import("../lib/game/clanes/mundo/territorio.ts");
+  const E = await jiti.import("../lib/game/clanes/mundo/edificios.ts");
+  const plaza = { x: 3842, y: 4109 };
+  const L = T.lotesDe(plaza, [], []);
+  const casa = E.TIPO_POR_ID.get("casa_pequena");
+  const base = { plaza, nivel: 20, lotes: [0], edificios: [] };
+  assert.equal(E.puedeConstruir(base, casa, L[0].x, L[0].y).ok, true);
+  assert.equal(E.puedeConstruir(base, casa, L[3].x, L[3].y).ok, false, "parcela sin comprar");
+  assert.equal(E.puedeConstruir(base, casa, plaza.x, plaza.y).ok, false, "castillo");
+  assert.equal(E.puedeConstruir(base, casa, -5, 100).ok, false, "fuera del mapa");
+  const con = { ...base, edificios: [{ id: "a", tipo: "casa_pequena", x: L[0].x, y: L[0].y }] };
+  assert.equal(E.puedeConstruir(con, casa, L[0].x + 6, L[0].y).ok, false, "solape");
+  assert.equal(E.puedeConstruir(con, casa, L[0].x + 18, L[0].y).ok, true, "con pasillo");
+  assert.ok(E.CATALOGO.every((t) => t.honor > 0 && t.w >= 4 && t.h >= 4 && t.id.match(/^[a-z_]{3,30}$/)));
+});

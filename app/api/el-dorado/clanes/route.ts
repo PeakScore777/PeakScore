@@ -1,6 +1,6 @@
 import { currentUserId } from "@/lib/game/server/rewards";
 import { fail, guardedJson } from "@/lib/game/server/seguridad";
-import { EMBLEMAS, ESTANDARTES, ESTRUCTURAS, UUID, call, edificiosMapa, errorDe, mundoClanes, ok, terrenosMapa, versionTerritorio, worldRegions } from "@/lib/game/server/online";
+import { EMBLEMAS, ESTANDARTES, ESTRUCTURAS, UUID, bosquesDespejadosMapa, call, edificiosMapa, errorDe, mundoClanes, ok, terrenosMapa, versionTerritorio, worldRegions } from "@/lib/game/server/online";
 import { elegirPlaza, plazaDeClan } from "@/lib/game/clanes/mundo/plazas";
 import { MOTIVO_BLOQUEO, lotesDe } from "@/lib/game/clanes/mundo/territorio";
 import { TIPO_POR_ID, puedeConstruir } from "@/lib/game/clanes/mundo/edificios";
@@ -14,15 +14,16 @@ export const dynamic = "force-dynamic";
 export async function GET() {
   const userId = await currentUserId();
   if (!userId) return fail("Inicia sesión para ver los clanes.", 401);
-  const [panel, mapa, terr, edif] = await Promise.all([
+  const [panel, mapa, terr, edif, bosques] = await Promise.all([
     call<Record<string, unknown>>("el_panel", { p_user: userId }),
     call<unknown[]>("el_fortalezas_visibles", { p_user: userId }),
     terrenosMapa(),
     edificiosMapa(),
+    bosquesDespejadosMapa(),
   ]);
   if (!panel.ok) return panel.response;
   if (!mapa.ok) return mapa.response;
-  return ok({ ...panel.data, fortalezas: mapa.data, regiones: [...worldRegions().keys()], terrenos: terr.lotes, terrenosActivos: terr.activo, edificios: edif.edificios, edificiosActivos: edif.activo });
+  return ok({ ...panel.data, fortalezas: mapa.data, regiones: [...worldRegions().keys()], terrenos: terr.lotes, terrenosActivos: terr.activo, edificios: edif.edificios, edificiosActivos: edif.activo, bosquesDespejados: bosques.clanes, despejeActivo: bosques.activo });
 }
 
 const str = (v: unknown, max: number) => (typeof v === "string" && v.trim().length > 0 && v.length <= max ? v.trim() : null);
@@ -136,6 +137,12 @@ export async function POST(request: Request) {
         P0001: `Faltan honor para construir (${tipo.honor}).`, P0003: "Tu clan alcanzó el máximo de edificios.", P0005: "Ya hay un edificio ahí.",
       });
       return r.ok ? ok({ edificio: r.data }) : r.response;
+    }
+    case "despejar": {
+      const r = await call<{ clan_id: string; despejado: boolean; ya_estaba: boolean }>("el_clan_despejar_base", { p_user: user }, {
+        P0001: "Tu clan ya despejó este terreno.",
+      });
+      return r.ok ? ok({ despejado: true, clan_id: r.data.clan_id, ya_estaba: r.data.ya_estaba }) : r.response;
     }
     case "demoler": {
       if (typeof b.id !== "string" || !UUID.test(b.id)) return fail("Edificio no válido.", 400);

@@ -18,7 +18,8 @@ export const radioBase = (nivel: number) => Math.round(48 + Math.max(1, Math.min
 
 /** Precio en PeakCoins por metro cuadrado: despejar un bosque cuesta el doble. */
 export const PRECIO_M2 = { llanura: 0.008, bosque: 0.016 } as const;
-const MULT = [1, 1.5];
+/** Precio fijo de toda parcela (no depende del tamaño ni del anillo). */
+export const PRECIO_PARCELA = 750;
 export const NLOTES = 16;
 
 export type TipoLote = keyof typeof PRECIO_M2;
@@ -203,7 +204,8 @@ export function lotesDe(plaza: { x: number; y: number }, propios: Iterable<numbe
     const s = suelo(g);
     const tipo: TipoLote = s.bosque > 0.4 ? "bosque" : "llanura";
     const area = Math.round(areaPoly(g.poly));
-    const base = Math.round((area * PRECIO_M2[tipo] * MULT[g.anillo]) / 10) * 10;
+    // Precio fijo de cada parcela: 750 PeakCoins. Solo afecta a la compra de terrenos.
+    const base = PRECIO_PARCELA;
     let bloqueo: Bloqueo | null = null;
     if (g.x < 200 || g.y < 200 || g.x > MUNDO - 200 || g.y > MUNDO - 200) bloqueo = "fuera";
     else if (s.agua > 0.4) bloqueo = "agua";

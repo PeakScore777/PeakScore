@@ -7,6 +7,7 @@ import { ETAPAS, H as FH, PAD_FORTALEZA, W as FW, drawFortaleza, loadFortalezaAs
 import { MUNDO, ZONAS, ZONA_POR_ID, type Zona } from "@/lib/game/clanes/mundo/zonas";
 import { Vista, type Cam } from "@/lib/game/clanes/mundo/vista";
 import { FaunaMapa } from "@/lib/game/clanes/mundo/fauna-mapa";
+import { dibujarNubes, generarNubes, spritesNube, type Nube } from "@/lib/game/clanes/mundo/nubes";
 import { plazaDeClan } from "@/lib/game/clanes/mundo/plazas";
 import { dentroPoly, lotesDe, territoriosDe, type Lote, type Punto } from "@/lib/game/clanes/mundo/territorio";
 
@@ -118,6 +119,7 @@ export default function MundoClanes({ fortalezas, propio, regiones, exploradas, 
   const [lista, setLista] = useState(false);
   const cam = useRef({ x: MUNDO / 2, y: MUNDO / 2, z: 0.04, fitted: false });
   const lotAnim = useRef(new Map<number, number>());
+  const nubes = useMemo<Nube[]>(() => generarNubes(), []);
   const hoverLote = useRef<number | null>(null);
   const reanimar = useRef(false);
   const vuelo = useRef<{ from: Cam; to: Cam; t0: number; dur: number } | null>(null);
@@ -249,10 +251,12 @@ export default function MundoClanes({ fortalezas, propio, regiones, exploradas, 
       reanimar.current = false;
       const animaFauna = z > 0.3;
       const animaAgua = !cambio && v.hayBrillo(cam.current, W, H);
+      // Las nubes avanzan solas: se repintan a ~30 fps (a ~12 fps en equipos lentos).
+      const animaCielo = z >= 0.02;
       // En reposo no se redibuja nada salvo animaciones suaves (agua, animales): ahorra batería y evita calentar el móvil.
       if (!cambio) {
         if (v.pendientes > 0 && t - ultimoProc > 90) { v.procesar(7, cam.current, W, H); ultimoProc = t; }
-        if (!(animaFauna || animaAgua) || t - ultimoDibujo < (animaFauna ? 33 : 80)) return;
+        if (!(animaFauna || animaAgua || animaCielo) || t - ultimoDibujo < (animaFauna || animaCielo ? (lento ? 80 : 33) : 80)) return;
       }
       if (ultimoDibujo && seMovio) {
         ewma = ewma * 0.85 + Math.min(t - ultimoDibujo, 100) * 0.15;
@@ -374,6 +378,9 @@ export default function MundoClanes({ fortalezas, propio, regiones, exploradas, 
           }
         }
       }
+
+      // Nubes: sobre el terreno y bajo las fortalezas y las etiquetas (no reciben clics).
+      if (z >= 0.02) dibujarNubes(g, nubes, spritesNube(), { W, H, z, camX: x, camY: y, ts: t / 1000, lite: lento });
 
       // Fortalezas: banderines de lejos, arte real de cerca.
       const full: { f: Pos; fx: number; fy: number; w: number; h: number }[] = [];

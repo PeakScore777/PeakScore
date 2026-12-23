@@ -95,7 +95,7 @@ test("territorio: crece con el nivel, los lotes tienen precio por m² y el segun
   const lotes = T.lotesDe(plaza, [], []);
   assert.equal(lotes.length, T.NLOTES);
   for (const l of lotes) {
-    assert.ok(l.area > 6000 && l.precio > 0 && l.poly.length >= 12);
+    assert.ok(l.area > 6000 && l.precio === 750 && l.poly.length >= 12);
     if (l.anillo === 1) assert.equal(l.bloqueo === null || l.bloqueo === "agua" || l.bloqueo === "hostil" || l.bloqueo === "fuera" || l.bloqueo === "ocupado", l.bloqueo !== "cadena" ? true : false);
   }
   assert.ok(lotes.filter((l) => l.anillo === 1).some((l) => l.bloqueo === "cadena" || l.bloqueo === "agua" || l.bloqueo === "fuera" || l.bloqueo === "hostil"));

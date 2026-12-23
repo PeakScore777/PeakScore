@@ -934,7 +934,7 @@
   .avisos { top: 112px; bottom: auto; right: 8px; }
   .modal[data-ancho="grande"] { width: 100%; }
   .veloPase { flex-direction: column; align-items: stretch; justify-content: center; gap: 9px; padding: 8px; }
-  .paseNav { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-flow: column; gap: 8px; flex: none; width: 100%; }
+  .paseNav { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-flow: column; gap: 8px; flex: none; width: 100%; padding: 0; border: 0; }
   .paseNav button { min-height: 42px; font-size: 13px; }
   .modal[data-ancho="pase"] { width: 100%; height: min(620px, calc(100dvh - 82px)); max-height: calc(100dvh - 82px); }
   .paseHeader { min-height: 70px; gap: 8px; padding: 7px 8px; }

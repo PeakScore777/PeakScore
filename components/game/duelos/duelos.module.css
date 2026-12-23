@@ -357,18 +357,20 @@
 
 /* ---- Ventanas */
 .velo { position: absolute; z-index: 35; inset: 0; display: grid; place-items: center; padding: 12px; background: rgba(20, 30, 45, 0.45); animation: aparece 0.16s ease-out; }
+.veloPase { position: absolute; z-index: 35; inset: 0; display: flex; align-items: center; justify-content: center; gap: 16px; padding: 18px; box-sizing: border-box; overflow: auto; background: rgba(20, 30, 45, 0.5); animation: aparece 0.16s ease-out; }
 @keyframes aparece { from { opacity: 0; } }
 .modal { display: grid; grid-template-rows: auto 1fr; width: min(500px, 100%); max-height: min(640px, 100%); overflow: hidden; border-radius: 16px; background: var(--sup); box-shadow: 0 18px 50px rgba(20, 30, 45, 0.5); }
 .modal[data-ancho="grande"] { width: min(760px, 100%); }
 .modal[data-ancho="pase"] {
-  width: min(1120px, 100%);
-  max-height: min(700px, 100%);
+  width: min(1080px, calc(100vw - 232px));
+  height: min(700px, calc(100dvh - 40px));
+  max-height: min(700px, calc(100dvh - 40px));
   min-height: 0;
   grid-template-rows: auto minmax(0, 1fr);
   border: 3px solid #a87532;
   border-radius: 16px;
-  background: #21170f;
-  box-shadow: 0 24px 70px rgba(0, 0, 0, 0.62), inset 0 0 0 1px rgba(255, 222, 151, 0.16);
+  background: #f0d28a;
+  box-shadow: 0 24px 70px rgba(0, 0, 0, 0.62), inset 0 0 0 1px rgba(255, 244, 209, 0.72);
 }
 .modalTop { display: flex; align-items: center; gap: 14px; padding: 12px 14px 12px 20px; border-bottom: 2px solid var(--linea); }
 .modalTop h2 { margin: 0; font-size: 28px; font-weight: 900; }
@@ -419,7 +421,7 @@
   box-sizing: border-box;
   padding: 9px 14px;
   border-bottom: 3px solid #a87532;
-  background: linear-gradient(105deg, #4a3018 0%, #302012 56%, #21170f 100%);
+  background: linear-gradient(105deg, #87591f 0%, #70481b 56%, #543716 100%);
   color: #fff4d4;
 }
 .paseHeaderOrb {
@@ -467,46 +469,48 @@
 
 .paseLayout {
   display: grid;
-  grid-template-columns: 162px minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr);
   min-width: 0;
   min-height: 0;
+  height: 100%;
   overflow: hidden;
-  background: #241a11;
+  background: linear-gradient(145deg, #f7e8bd 0%, #edcf85 58%, #e2bd68 100%);
 }
 .paseNav {
   display: grid;
-  align-content: start;
-  gap: 10px;
-  padding: 20px 10px;
-  border-right: 2px solid #70502a;
-  background: linear-gradient(180deg, #2c1e12, #1c140d);
+  align-content: center;
+  gap: 12px;
+  flex: 0 0 174px;
+  width: 174px;
+  padding: 0;
+  background: transparent;
 }
 .paseNav button {
   display: flex;
   align-items: center;
-  justify-content: flex-start;
-  gap: 10px;
-  min-height: 48px;
-  padding: 8px 12px;
-  border: 2px solid #78562d;
-  border-bottom-width: 4px;
-  border-radius: 11px;
-  background: linear-gradient(180deg, #604323, #382716);
-  color: #f4dfb8;
-  font-size: 14px;
+  justify-content: center;
+  width: 100%;
+  min-height: 62px;
+  padding: 10px 12px;
+  border: 2px solid #c9973f;
+  border-bottom: 5px solid #8d5c1e;
+  border-radius: 12px;
+  background: linear-gradient(180deg, #fff0b5 0%, #e9bb5c 100%);
+  color: #55340f;
+  font-size: 18px;
   font-weight: 950;
-  text-align: left;
+  text-align: center;
   cursor: pointer;
-  box-shadow: 0 3px 8px rgba(0, 0, 0, 0.24);
+  box-shadow: 0 5px 0 rgba(73, 45, 13, 0.36), 0 9px 20px rgba(0, 0, 0, 0.32), inset 0 1px 0 rgba(255, 255, 255, 0.82);
   transition: filter 0.12s, transform 0.12s;
 }
 .paseNav button:hover { filter: brightness(1.12); transform: translateY(-1px); }
 .paseNav button[data-activo] {
-  border-color: #ffe3a0;
-  border-bottom-color: #9b601c;
-  background: linear-gradient(180deg, #ffe9a9, #e8ad45);
-  color: #482a0f;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.75);
+  border-color: #fff0ba;
+  border-bottom-color: #ad6f1f;
+  background: linear-gradient(180deg, #fff6d2 0%, #ffd66e 100%);
+  color: #4b2b0c;
+  box-shadow: 0 5px 0 rgba(75, 44, 10, 0.36), 0 10px 22px rgba(0, 0, 0, 0.34), inset 0 1px 0 #fff;
 }
 .paseNav button:focus-visible { outline: 3px solid #fff0bf; outline-offset: 2px; }
 
@@ -518,8 +522,8 @@
   min-height: 0;
   overflow: hidden;
   padding: 16px 18px 18px;
-  background: linear-gradient(145deg, #312316 0%, #211910 100%);
-  color: #f7e9ca;
+  background: linear-gradient(145deg, #fff0c5 0%, #f1d995 54%, #e9ca7b 100%);
+  color: #50330f;
 }
 .paseProgressHead,
 .paseQuestHead {
@@ -530,26 +534,26 @@
   min-width: 0;
 }
 .paseProgressHead h3,
-.paseQuestHead h3 { margin: 0; color: #ffe1a1; font-size: 19px; font-weight: 950; }
+.paseQuestHead h3 { margin: 0; color: #55350f; font-size: 19px; font-weight: 950; }
 .paseProgressHead p,
-.paseQuestHead p { margin: 3px 0 0; color: rgba(246, 224, 187, 0.72); font-size: 12px; font-weight: 650; }
+.paseQuestHead p { margin: 3px 0 0; color: rgba(83, 54, 17, 0.76); font-size: 12px; font-weight: 700; }
 .paseLevel { display: grid; justify-items: end; gap: 2px; flex: none; }
-.paseLevel b { color: #ffe5aa; font-size: 14px; font-weight: 950; }
-.paseLevel small { color: #c9a66e; font-size: 11px; font-weight: 800; }
+.paseLevel b { color: #573710; font-size: 14px; font-weight: 950; }
+.paseLevel small { color: #8a622a; font-size: 11px; font-weight: 900; }
 .paseProgressBar {
   height: 9px;
   overflow: hidden;
-  border: 1px solid #72512a;
+  border: 1px solid #b98b3e;
   border-radius: 999px;
-  background: #130f0b;
-  box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.5);
+  background: rgba(111, 75, 25, 0.22);
+  box-shadow: inset 0 1px 3px rgba(97, 62, 15, 0.22);
 }
 .paseProgressBar i {
   display: block;
   height: 100%;
   border-radius: inherit;
-  background: linear-gradient(90deg, #b77925, #ffe29b, #d69a36);
-  box-shadow: 0 0 10px rgba(255, 204, 104, 0.38);
+  background: linear-gradient(90deg, #b8791f, #fff0a6, #cc8d29);
+  box-shadow: 0 0 10px rgba(184, 121, 31, 0.38);
   transition: width 0.35s ease;
 }
 .paseClaimed {
@@ -557,7 +561,7 @@
   align-items: center;
   justify-content: center;
   gap: 4px;
-  color: #72df83;
+  color: #327c3e;
   font-size: 11px;
   font-weight: 950;
 }
@@ -566,10 +570,10 @@
 .paseQuestHead > span {
   flex: none;
   padding: 7px 10px;
-  border: 1px solid #96713d;
+  border: 1px solid #c2933e;
   border-radius: 999px;
-  background: rgba(0, 0, 0, 0.22);
-  color: #ffdf9d;
+  background: rgba(255, 249, 226, 0.62);
+  color: #67420f;
   font-size: 10px;
   font-weight: 950;
   letter-spacing: 0.6px;
@@ -591,49 +595,49 @@
   gap: 12px;
   min-height: 76px;
   padding: 9px 12px;
-  border: 1px solid #75552d;
-  border-left: 4px solid #a77b3f;
+  border: 1px solid #c49748;
+  border-left: 4px solid #a8782d;
   border-radius: 10px;
-  background: linear-gradient(105deg, rgba(101, 72, 39, 0.58), rgba(40, 29, 19, 0.94));
-  box-shadow: 0 3px 9px rgba(0, 0, 0, 0.22), inset 0 1px 0 rgba(255, 230, 180, 0.06);
+  background: linear-gradient(105deg, rgba(255, 248, 222, 0.92), rgba(230, 196, 119, 0.94));
+  box-shadow: 0 3px 9px rgba(104, 70, 19, 0.16), inset 0 1px 0 rgba(255, 255, 255, 0.68);
 }
-.paseQuest[data-completa] { border-left-color: #5cbd71; background: linear-gradient(105deg, rgba(42, 94, 51, 0.48), rgba(35, 29, 19, 0.96)); }
+.paseQuest[data-completa] { border-left-color: #459956; background: linear-gradient(105deg, #e4f2d7, #c8e3a8); }
 .paseQuestIcon {
   display: grid;
   place-items: center;
   width: 42px;
   height: 42px;
-  border: 1px solid #97713e;
+  border: 1px solid #c69b4c;
   border-radius: 10px;
-  background: rgba(0, 0, 0, 0.28);
-  color: #f4cc80;
+  background: rgba(255, 255, 255, 0.58);
+  color: #855719;
 }
-.paseQuest[data-completa] .paseQuestIcon { color: #8bed9d; border-color: #4b9c5d; }
+.paseQuest[data-completa] .paseQuestIcon { color: #32844a; border-color: #6eaa6b; }
 .paseQuestMain { display: grid; gap: 7px; min-width: 0; }
-.paseQuestCopy b { display: block; color: #ffedca; font-size: 14px; font-weight: 950; }
-.paseQuestCopy p { margin: 2px 0 0; color: rgba(239, 223, 194, 0.72); font-size: 11px; line-height: 1.3; }
+.paseQuestCopy b { display: block; color: #56370f; font-size: 14px; font-weight: 950; }
+.paseQuestCopy p { margin: 2px 0 0; color: rgba(78, 52, 16, 0.76); font-size: 11px; line-height: 1.3; }
 .paseQuestTrack { display: flex; align-items: center; gap: 8px; }
-.paseQuestTrack > div { height: 6px; flex: 1; overflow: hidden; border-radius: 999px; background: rgba(0, 0, 0, 0.5); }
+.paseQuestTrack > div { height: 6px; flex: 1; overflow: hidden; border-radius: 999px; background: rgba(104, 72, 22, 0.22); }
 .paseQuestTrack i { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, #bd862f, #ffe29b); }
 .paseQuest[data-completa] .paseQuestTrack i { background: linear-gradient(90deg, #2c9947, #8ded9b); }
-.paseQuestTrack small { min-width: 42px; color: #e7c98f; font-size: 10px; font-weight: 900; text-align: right; font-variant-numeric: tabular-nums; }
+.paseQuestTrack small { min-width: 42px; color: #684516; font-size: 10px; font-weight: 950; text-align: right; font-variant-numeric: tabular-nums; }
 .paseQuestStatus {
   padding: 6px 8px;
-  border: 1px solid #8a6637;
+  border: 1px solid #bd9146;
   border-radius: 7px;
-  color: #e9cb91;
+  color: #765019;
   font-size: 9px;
   font-weight: 950;
   letter-spacing: 0.4px;
   white-space: nowrap;
 }
-.paseQuest[data-completa] .paseQuestStatus { border-color: #4f9e5f; color: #8aeda0; }
+.paseQuest[data-completa] .paseQuestStatus { border-color: #66a76b; color: #286c37; }
 .paseQuestNote {
   margin: 3px 0 0;
   padding: 8px 10px;
-  border: 1px dashed rgba(189, 148, 81, 0.42);
+  border: 1px dashed rgba(155, 111, 39, 0.48);
   border-radius: 8px;
-  color: rgba(239, 223, 194, 0.6);
+  color: rgba(92, 63, 19, 0.72);
   font-size: 10px;
   line-height: 1.4;
 }
@@ -803,10 +807,10 @@
   max-height: 254px;
   box-sizing: border-box;
   padding: 9px 8px;
-  border: 1px solid #806039;
+  border: 1px solid #c19447;
   border-radius: 11px;
-  background: linear-gradient(180deg, #4b3823, #2e2116);
-  color: #e8d5b1;
+  background: linear-gradient(180deg, #fff1c8, #e6c47c);
+  color: #674516;
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.28), inset 0 1px 0 rgba(255, 231, 188, 0.08);
   text-align: center;
   scroll-snap-align: start;
@@ -824,7 +828,7 @@
   font-size: 13px;
   line-height: 1.15;
   font-weight: 800;
-  color: #f3e5c7;
+  color: #58390f;
 }
 .paseFila li small {
   display: flex;
@@ -837,8 +841,8 @@
   font-weight: 800;
   white-space: nowrap;
 }
-.paseFila li[data-listo] { background: linear-gradient(180deg, #3e3a23, #2b2618); border-color: #a98543; }
-.paseFila li[data-reclamada] { border-color: #579962; background: linear-gradient(180deg, #29462d, #202b1b); }
+.paseFila li[data-listo] { background: linear-gradient(180deg, #fff4cc, #e7ce8a); border-color: #bd9146; }
+.paseFila li[data-reclamada] { border-color: #63a66c; background: linear-gradient(180deg, #e8f5d9, #cbe6b0); }
 .obtenerPremio {
   display: inline-flex;
   align-items: center;
@@ -929,7 +933,10 @@
   .conexion { top: 62px; left: auto; right: 8px; transform: none; }
   .avisos { top: 112px; bottom: auto; right: 8px; }
   .modal[data-ancho="grande"] { width: 100%; }
-  .modal[data-ancho="pase"] { width: 100%; max-height: 100%; }
+  .veloPase { flex-direction: column; align-items: stretch; justify-content: center; gap: 9px; padding: 8px; }
+  .paseNav { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-flow: column; gap: 8px; flex: none; width: 100%; }
+  .paseNav button { min-height: 42px; font-size: 13px; }
+  .modal[data-ancho="pase"] { width: 100%; height: min(620px, calc(100dvh - 82px)); max-height: calc(100dvh - 82px); }
   .paseHeader { min-height: 70px; gap: 8px; padding: 7px 8px; }
   .paseHeaderOrb { width: 60px; height: 60px; }
   .paseHeaderInfo h2 { font-size: clamp(17px, 3.5vw, 24px); }
@@ -970,6 +977,9 @@
   .enunciado { font-size: 16px; }
 }
 @media (max-width: 380px) {
+  .veloPase { padding: 6px; gap: 7px; }
+  .paseNav { gap: 7px; }
+  .paseNav button { min-height: 38px; font-size: 12px; }
   .paseHeader { gap: 5px; padding: 6px; }
   .paseHeaderOrb { width: 48px; height: 48px; }
   .paseHeaderInfo h2 { font-size: 16px; }

@@ -22,6 +22,8 @@ type Manifest = { village: { buildings: Record<string, Building> }; tiles: { ima
 
 export const W = 480;
 export const H = 300;
+/** Margen superior de la miniatura del mapa: sin él, las torres altas quedan cortadas por el borde. */
+export const PAD_FORTALEZA = 64;
 
 const images = new Map<string, Promise<HTMLImageElement>>();
 function load(src: string) {

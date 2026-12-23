@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import styles from "@/components/game/clanes/clanes.module.css";
 import { MonedaImg } from "@/components/game/clanes/ui";
-import { ETAPAS, H as FH, W as FW, drawFortaleza, loadFortalezaAssets } from "@/components/game/clanes/fortaleza";
+import { ETAPAS, H as FH, PAD_FORTALEZA, W as FW, drawFortaleza, loadFortalezaAssets } from "@/components/game/clanes/fortaleza";
 import { MUNDO, ZONAS, ZONA_POR_ID, type Zona } from "@/lib/game/clanes/mundo/zonas";
 import { Vista, type Cam } from "@/lib/game/clanes/mundo/vista";
 import { FaunaMapa } from "@/lib/game/clanes/mundo/fauna-mapa";
@@ -170,27 +170,19 @@ export default function MundoClanes({ fortalezas, propio, regiones, exploradas, 
     void loadFortalezaAssets().then((a) => {
       const out = new Map<string, HTMLCanvasElement>();
       for (const f of fortalezas) {
+        // Solo las estructuras: el suelo lo pone el mundo, así la fortaleza queda sobre el mismo césped.
+        // El margen de arriba evita que las torres más altas se corten al borde del lienzo.
         const c = document.createElement("canvas");
         c.width = FW;
-        c.height = FH;
+        c.height = FH + PAD_FORTALEZA;
         const lv = Math.min(5, Math.ceil(f.nivel / 8));
         const niveles = Object.fromEntries(["murallas", "torres", "porton", "salon", "cuartel", "herreria", "biblioteca", "establos", "almacen", "jardines", "estandartes", "vigia"].map((k) => [k, lv]));
         // De los demás solo se conoce el nivel del clan: se estima cuánto han construido.
         const suma = f.id === propio && sumaPropia != null ? sumaPropia : f.nivel * 6;
         const g = c.getContext("2d")!;
-        drawFortaleza(g, a, { etapa: f.etapa, color: f.color, estandarte: "franjas", emblema: "sol", niveles, suma }, 0);
-        g.globalCompositeOperation = "destination-in";
-        const m = g.createRadialGradient(FW / 2, FH / 2, FH * 0.3, FW / 2, FH / 2, FH * 0.72);
-        m.addColorStop(0, "#000");
-        m.addColorStop(0.78, "#000");
-        m.addColorStop(1, "#0000");
-        g.save();
-        g.translate(FW / 2, FH / 2);
-        g.scale(FW / FH, 1);
-        g.translate(-FW / 2, -FH / 2);
-        g.fillStyle = m;
-        g.fillRect(-FW, -FH, FW * 3, FH * 3);
-        g.restore();
+        g.translate(0, PAD_FORTALEZA);
+        drawFortaleza(g, a, { etapa: f.etapa, color: f.color, estandarte: "franjas", emblema: "sol", niveles, suma }, 0, true);
+        g.setTransform(1, 0, 0, 1, 0, 0);
         out.set(f.id, c);
       }
       if (alive) setThumbs(out);
@@ -390,20 +382,25 @@ export default function MundoClanes({ fortalezas, propio, regiones, exploradas, 
         const wpx = ancho(f) * z;
         const fx = sx(f.px), fy = sy(f.py);
         if (fx < -80 || fy < -80 || fx > W + 80 || fy > H + 80) continue;
-        if (wpx >= 70) full.push({ f, fx, fy, w: wpx, h: wpx * (FH / FW) });
+        if (wpx >= 70) full.push({ f, fx, fy, w: wpx, h: wpx * ((FH + PAD_FORTALEZA) / FW) });
         else pins.push({ f, fx, fy });
       }
       for (const it of full.sort((a, b) => a.fy - b.fy)) {
         const img = thumbs.get(it.f.id);
-        if (img) g.drawImage(img, it.fx - it.w / 2, it.fy - it.h / 2, it.w, it.h);
+        // El estructura se centra en el punto de la fortaleza; el margen superior queda por encima.
+        const esc = it.w / FW;
+        if (img) g.drawImage(img, it.fx - it.w / 2, it.fy - (FH / 2 + PAD_FORTALEZA) * esc, it.w, it.h);
         if (it.f.id === propio) {
-          g.lineWidth = 3;
+          // Marca discreta sobre el patio (no un círculo amarillo): usa solo el tamaño del castillo.
+          g.lineWidth = 1.5;
+          g.globalAlpha = 0.5;
           g.strokeStyle = "#ffd54a";
           g.beginPath();
-          g.ellipse(it.fx, it.fy, it.w * 0.5, it.h * 0.52, 0, 0, Math.PI * 2);
+          g.ellipse(it.fx, it.fy, it.w * 0.4, (FH * it.w) / FW * 0.4, 0, 0, Math.PI * 2);
           g.stroke();
+          g.globalAlpha = 1;
         }
-        placa(g, it.f, it.fx, it.fy - it.h * 0.5 - 10, true);
+        placa(g, it.f, it.fx, it.fy - (FH / 2 + PAD_FORTALEZA) * (it.w / FW) - 10, true);
       }
       // Banderines: se agrupan cuando están muy juntos.
       const celdas = new Map<string, typeof pins>();

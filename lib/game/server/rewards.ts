@@ -75,12 +75,15 @@ export async function markHint(userId: string, cardId: string, descartar: string
 
 /** La oferta del botín tiene que existir en el Mercado antes de entregarla. */
 async function ensureOffer(offerId: string, active = true) {
-  const itemId = offerId.replace(/^piece:/, "");
+  // Las ofertas de color se identifican como item~variant, pero el catálogo
+  // y la tabla de precios guardan el artículo base sin el sufijo.
+  const itemKey = offerId.replace(/^piece:/, "");
+  const itemId = itemKey.split("~", 1)[0];
   const unit = prices[itemId];
   const item = catalog.items[itemId];
   if (unit === undefined || !item) throw new Error("Botín sin precio en el Mercado.");
   const { error } = await supabaseAdmin.from("avatar_shop_offers").upsert(
-    { id: offerId, kind: "piece", name: item.n.slice(0, 120), price_coins: allColorsPrice(catalog, itemId, unit), rarity: pieceRarity(unit), items: [itemId], sort_order: 1000, unlock_method: "coins", is_active: active },
+    { id: offerId, kind: "piece", name: item.n.slice(0, 120), price_coins: allColorsPrice(catalog, itemId, unit), rarity: pieceRarity(unit), items: [itemKey], sort_order: 1000, unlock_method: "coins", is_active: active },
     { onConflict: "id", ignoreDuplicates: true },
   );
   if (error) throw Object.assign(new Error(error.message), { code: error.code });

@@ -102,6 +102,8 @@ export default function DuelosApp() {
   const [avisos, setAvisos] = useState<Aviso[]>([]);
   const [perfil, setPerfil] = useState<PerfilAjeno | null>(null);
   const [saldo, setSaldo] = useState<number | null>(null);
+  const [paseReclamados, setPaseReclamados] = useState<number[]>([]);
+  const [reclamandoPase, setReclamandoPase] = useState<number | null>(null);
   const [vista, setVista] = useState<null | "transicion" | "juego">(null);
   const [ahora, setAhora] = useState(() => Date.now());
   const [ratingAntes, setRatingAntes] = useState<number | null>(null);
@@ -164,6 +166,32 @@ export default function DuelosApp() {
     if (r.ok) { setPvp(r.data); if (r.data.partida?.ahora) reloj.current = new Date(r.data.partida.ahora).getTime() - Date.now(); }
     return r.ok ? r.data : null;
   }, []);
+  const recargarPase = useCallback(async () => {
+    const r = await api<{ reclamados: { nivel: number; estado: string }[] }>("/api/el-dorado/duelos/pase");
+    if (r.ok) setPaseReclamados(r.data.reclamados.map((x) => x.nivel));
+    return r.ok;
+  }, []);
+
+  const obtenerRecompensa = useCallback(async (nivel: number) => {
+    if (reclamandoPase !== null) return;
+    setReclamandoPase(nivel);
+    const r = await api<{ estado: string; nivel: number; saldo: number; nombre: string }>("/api/el-dorado/duelos/pase", { nivel });
+    if (!r.ok) {
+      avisar("error", r.data.error ?? "No se pudo obtener la recompensa.");
+    } else {
+      setPaseReclamados((actuales) => actuales.includes(nivel) ? actuales : [...actuales, nivel]);
+      setSaldo(Number(r.data.saldo ?? 0));
+      avisar("ok", r.data.estado === "ya_tenia"
+        ? `Ya tenías ${r.data.nombre}; el nivel quedó reclamado.`
+        : `Recompensa obtenida: ${r.data.nombre}.`);
+    }
+    setReclamandoPase(null);
+  }, [avisar, reclamandoPase]);
+
+  useEffect(() => {
+    if (panel === "pase") void recargarPase();
+  }, [panel, recargarPase]);
+
 
   useEffect(() => {
     const t0 = window.setTimeout(() => { void recargar(); void recargarPvp(); void api<{ saldo: number | null }>("/api/juego/saldo").then((r) => { if (r.ok) setSaldo(r.data.saldo); }); }, 0);
@@ -770,12 +798,25 @@ export default function DuelosApp() {
                   <ol className={styles.paseFila} ref={filaPase}>
                     {NIVELES.map((n) => {
                       const listo = n.puntos <= puntos;
+                      const reclamada = paseReclamados.includes(n.nivel);
                       return (
-                        <li key={n.nivel} data-listo={listo || undefined} data-actual={n.nivel === nivelPase + 1 || undefined} data-rareza={n.pieza?.rarity}>
+                        <li key={n.nivel} data-listo={listo || undefined} data-reclamada={reclamada || undefined} data-actual={n.nivel === nivelPase + 1 || undefined} data-rareza={n.pieza?.rarity}>
                           <span className={styles.paseN}>{n.nivel}</span>
                           <PremioArte nivel={n} catalogo={catUi} base={miAvatar} />
                           <b>{n.kind === "coins" ? <>{n.monedas} <MonedaImg size={16} /></> : n.pieza?.name}</b>
-                          <small>{listo ? <><Ico n="check" size={16} /> Desbloqueada</> : <><Ico n="candado" size={16} /> {n.puntos} pts</>}</small>
+                          <small>
+                            {!listo ? `${n.puntos} pts` : reclamada ? "OBTENIDA" : (
+                              <button
+                                type="button"
+                                className={styles.obtenerPremio}
+                                disabled={reclamandoPase !== null}
+                                onClick={() => void obtenerRecompensa(n.nivel)}
+                                aria-label={`Obtener recompensa del nivel ${n.nivel}`}
+                              >
+                                {reclamandoPase === n.nivel ? "..." : "OBTENER"}
+                              </button>
+                            )}
+                          </small>
                         </li>
                       );
                     })}

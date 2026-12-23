@@ -3,7 +3,7 @@
  * (efímero, no se guarda): aquí se filtra lo que se envía y lo que se recibe,
  * y se limita la frecuencia en el navegador. Los eventos nunca dan recompensas.
  */
-export const CHAT_MAX = 120;
+export const CHAT_MAX = 90;
 export const CHAT_MIN_MS = 1200;
 export const CHAT_RAFAGA = 4;
 export const CHAT_VENTANA_MS = 10_000;

@@ -448,6 +448,9 @@ export default function DuelosApp() {
     nuevoMsg({ de: infoRef.current?.yo.nombre ?? "Tú", texto, canal, yo: true });
     motor.current?.burbuja("yo", { texto });
     setTextoChat("");
+    // Al enviar, el chat suelta el foco: así las teclas WASD vuelven a mover el personaje.
+    // Para escribir otra vez, hay que volver a hacer clic en el campo.
+    entradaChat.current?.blur();
   }, [textoChat, canalChat, avisar, nuevoMsg]);
 
   // El chat se desplaza solo al último mensaje
@@ -574,7 +577,7 @@ export default function DuelosApp() {
               {mensajesVisibles.map((m) => <li key={m.id}><b style={{ color: colorNombre(m.de) }}>{m.de}:</b> {m.texto}</li>)}
             </ul>
             <form className={styles.chatForm} onSubmit={enviarChat}>
-              <input ref={entradaChat} value={textoChat} onChange={(e) => setTextoChat(e.target.value)} maxLength={CHAT_MAX} placeholder="Para chatear, haz clic aquí o presiona la tecla /" aria-label="Mensaje" autoComplete="off" onKeyDown={(e) => { if (e.key === "Escape") (e.target as HTMLInputElement).blur(); }} />
+              <input ref={entradaChat} value={textoChat} onChange={(e) => setTextoChat(e.target.value.slice(0, CHAT_MAX))} maxLength={CHAT_MAX} placeholder="Para chatear, haz clic aquí o presiona la tecla /" aria-label="Mensaje" autoComplete="off" onKeyDown={(e) => { if (e.key === "Escape") (e.target as HTMLInputElement).blur(); }} />
             </form>
           </>
         ) : (

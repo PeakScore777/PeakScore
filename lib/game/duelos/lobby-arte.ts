@@ -361,8 +361,7 @@ export function rotulosPortal(g: CanvasRenderingContext2D, p: Portal, e: EstadoP
   // Tablero azul translúcido, como el de Roblox: izquierda y derecha, cada lado con su n/modo y las cabezas de quienes están en su plataforma.
   const cupos = p.modo;
   const ancho = 140;
-  const hayCabezas = e.izq.length + e.der.length > 0;
-  const alto = 30 + (hayCabezas ? 18 : 0);
+  const alto = 48; // tamaño fijo: no crece ni se encoge al entrar o salir gente.
   const y0 = by + 6;
   g.fillStyle = e.cerca ? "rgba(120,190,255,0.62)" : "rgba(50,120,230,0.5)";
   g.fillRect(bx - ancho / 2, y0, ancho, alto);
@@ -372,7 +371,8 @@ export function rotulosPortal(g: CanvasRenderingContext2D, p: Portal, e: EstadoP
   textoContorno(g, p.titulo, bx, y0 + 10, 9, "#ffffff", "rgba(10,40,100,0.9)", 800);
   [e.izq, e.der].forEach((lado, k) => {
     const cx0 = bx + (k === 0 ? -35 : 35);
-    textoContorno(g, `${Math.min(lado.length, cupos)}/${cupos}`, cx0, y0 + 25, 13, lado.length > 0 ? "#ff5a5a" : "#ffffff", "rgba(10,40,100,0.9)", 900);
+    const lleno = lado.length >= cupos;
+    textoContorno(g, `${Math.min(lado.length, cupos)}/${cupos}`, cx0, y0 + 25, 13, lleno ? "#4cff7a" : "#ff5a5a", "rgba(10,40,100,0.9)", 900);
     const paso = Math.min(13, 66 / cupos);
     for (let i = 0; i < Math.min(lado.length, cupos); i++) {
       const cx = cx0 - ((Math.min(lado.length, cupos) - 1) * paso) / 2 + i * paso;

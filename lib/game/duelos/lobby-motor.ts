@@ -52,6 +52,8 @@ export class LobbyMotor {
   private pulso = 0;
   private cercaId = 0;
   private padId = "";
+  private padCandidato = "";
+  private padDesde = 0;
   private observador: ResizeObserver | null = null;
   private remotes = new Map<string, Remoto>();
   private burbujas = new Map<string, Burbuja>();
@@ -219,9 +221,16 @@ export class LobbyMotor {
     const id = cerca?.modo ?? 0;
     if (id !== this.cercaId) { this.cercaId = id; this.op.onCerca(cerca); }
 
+    // Para no "parpadear" cuando el jugador solo pasa de largo por otra plataforma camino a la suya,
+    // una plataforma nueva se confirma tras un instante quieto encima (salir sigue siendo inmediato).
     const pad = this.bloqueado ? null : padEn(y.x, y.y);
     const pid = pad ? `${pad.modo}:${pad.lado}` : "";
-    if (pid !== this.padId) { this.padId = pid; this.op.onPad(pad); }
+    if (pid !== this.padCandidato) { this.padCandidato = pid; this.padDesde = ahora; }
+    if (pid === "") {
+      if (this.padId !== "") { this.padId = ""; this.op.onPad(null); }
+    } else if (pid !== this.padId && ahora - this.padDesde >= 140) {
+      this.padId = pid; this.op.onPad(pad);
+    }
 
     const corte = ahora - 120;
     for (const r of this.remotes.values()) {
@@ -422,13 +431,29 @@ function envolver(g: CanvasRenderingContext2D, texto: string, max: number): stri
   g.font = "700 8px ui-rounded, 'Arial Rounded MT Bold', Nunito, system-ui, sans-serif";
   const out: string[] = [];
   let linea = "";
+  const cabeEnLinea = (s: string) => g.measureText(s).width <= max;
+  const partirPalabra = (palabra: string) => {
+    // Una "palabra" sin espacios que no cabe se corte por caracteres (nunca se ensancha la burbuja hacia los lados).
+    let trozo = "";
+    for (const c of palabra) {
+      const prueba = trozo + c;
+      if (!cabeEnLinea(prueba) && trozo) { out.push(trozo); trozo = c; if (out.length === 5) return ""; } else trozo = prueba;
+    }
+    return trozo;
+  };
   for (const palabra of texto.split(" ")) {
+    if (out.length >= 5) break;
+    if (!cabeEnLinea(palabra)) {
+      if (linea) { out.push(linea); linea = ""; }
+      linea = partirPalabra(palabra);
+      continue;
+    }
     const prueba = linea ? `${linea} ${palabra}` : palabra;
-    if (g.measureText(prueba).width > max && linea) { out.push(linea); linea = palabra; } else linea = prueba;
-    if (out.length === 3) break;
+    if (!cabeEnLinea(prueba) && linea) { out.push(linea); linea = palabra; } else linea = prueba;
+    if (out.length === 5) break;
   }
-  if (linea && out.length < 3) out.push(linea);
-  return out.slice(0, 3);
+  if (linea && out.length < 5) out.push(linea);
+  return out.slice(0, 5);
 }
 
 function escudo(g: CanvasRenderingContext2D, x: number, y: number, color: string) {

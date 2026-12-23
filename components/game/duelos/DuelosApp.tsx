@@ -792,6 +792,16 @@ export default function DuelosApp() {
       {/* Ventanas */}
       {panel && (
         <div className={styles.velo} role="dialog" aria-modal="true" onClick={(e) => { if (e.target === e.currentTarget) setPanel(null); }}>
+          {panel === "pase" && (
+            <nav className={styles.paseNav} aria-label="Pass sections">
+              <button type="button" data-activo={pestanaPase === "recompensas" || undefined} onClick={() => setPestanaPase("recompensas")}>
+                <span>Rewards</span>
+              </button>
+              <button type="button" data-activo={pestanaPase === "misiones" || undefined} onClick={() => setPestanaPase("misiones")}>
+                <span>Quests</span>
+              </button>
+            </nav>
+          )}
           <div className={styles.modal} data-ancho={panel === "ranked" ? "grande" : panel === "pase" ? "pase" : undefined}>
             {panel === "pase" ? (
               <header className={styles.paseHeader}>
@@ -800,9 +810,8 @@ export default function DuelosApp() {
                   <h2>{TEMA_PASE_PVP.titulo}</h2>
                   <p>{TEMA_PASE_PVP.subtitulo}</p>
                 </div>
-                <div className={styles.pasePoints}>
+                <div className={styles.pasePoints} aria-label={puntos.toLocaleString("en-US") + " Duel Points"}>
                   <b>{puntos.toLocaleString("en-US")}</b>
-                  <small>DUEL POINTS</small>
                 </div>
                 <button type="button" className={styles.equisRoja} onClick={() => setPanel(null)} aria-label="Close pass"><Ico n="cerrar" size={22} /></button>
               </header>
@@ -943,15 +952,6 @@ export default function DuelosApp() {
 
             {panel === "pase" && (
               <div className={styles.paseLayout}>
-                <nav className={styles.paseNav} aria-label="Pass sections">
-                  <button type="button" data-activo={pestanaPase === "recompensas" || undefined} onClick={() => setPestanaPase("recompensas")}>
-                    <Ico n="reliquia" size={20} /><span>Rewards</span>
-                  </button>
-                  <button type="button" data-activo={pestanaPase === "misiones" || undefined} onClick={() => setPestanaPase("misiones")}>
-                    <Ico n="objetivo" size={20} /><span>Quests</span>
-                  </button>
-                </nav>
-
                 {pestanaPase === "recompensas" ? (
                   <section className={styles.paseTabPanel} aria-label="Season rewards">
                     <div className={styles.paseProgressHead}>
@@ -1034,6 +1034,7 @@ export default function DuelosApp() {
               </div>
             )}
           </div>
+        </div>
         </div>
       )}
 

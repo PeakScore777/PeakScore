@@ -16,6 +16,7 @@ import { Ico, EscudoRango } from "./iconos";
 import Partida, { type PvpEstado } from "./Partida";
 import Cabeza from "./Cabeza";
 import { MonedaImg } from "@/components/game/clanes/ui";
+import { Cajas } from "./Cajas";
 import AvatarCanvas from "@/components/avatar/AvatarCanvas";
 import styles from "./duelos.module.css";
 
@@ -32,7 +33,7 @@ type PerfilAjeno = { key?: string; nombre: string; rating: number; rango: Rango;
 type Msg = { id: number; de: string; texto: string; canal: "global" | "grupo"; yo?: boolean; sistema?: boolean };
 type Invitacion = { de: string; deNombre: string; token: string; modo: number; vence: number };
 type Aviso = { id: number; tono: "ok" | "error" | "info"; texto: string };
-type Modal = "stats" | "invitar" | "ranked" | "perfil" | "pase";
+type Modal = "stats" | "invitar" | "ranked" | "perfil" | "pase" | "cajas";
 type PestanaRanked = "jugar" | "recompensas" | "misiones" | "historial";
 type PestanaPase = "recompensas" | "misiones";
 
@@ -726,8 +727,11 @@ export default function DuelosApp() {
         </button>
         <div className={styles.fichas}>
           <button type="button" className={styles.ficha} data-tono="ranked" onClick={() => { setPestanaRanked("jugar"); setPanel("ranked"); }}><EscudoRango color={rango.color} size={30} /><span>RANKED</span></button>
+          <button type="button" className={styles.ficha} data-tono="cajas" onClick={() => setPanel("cajas")}><Ico n="cofre" size={28} /><span>CAJAS</span></button>
         </div>
       </nav>
+
+      {panel === "cajas" && <Cajas saldo={saldo} onSaldo={setSaldo} onCerrar={() => setPanel(null)} avisar={avisar} />}
 
       {/* Invitaciones y avisos */}
       {invs.length > 0 && (
@@ -797,7 +801,7 @@ export default function DuelosApp() {
       )}
 
       {/* Ventanas */}
-      {panel && (
+      {panel && panel !== "cajas" && (
         <div className={panel === "pase" ? styles.veloPase : styles.velo} role="dialog" aria-modal="true" onClick={(e) => { if (e.target === e.currentTarget) setPanel(null); }}>
           {panel === "pase" && (
             <nav className={styles.paseNav} aria-label="Pass sections">

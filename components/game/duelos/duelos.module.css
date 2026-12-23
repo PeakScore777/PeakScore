@@ -297,6 +297,7 @@
 .ficha { display: grid; justify-items: center; gap: 3px; padding: 8px 4px 6px; border: 0; border-radius: 12px; background: var(--vidrio); color: var(--tinta); font-size: 12px; font-weight: 900; text-decoration: none; cursor: pointer; box-shadow: 0 4px 14px rgba(20, 30, 45, 0.25); transition: transform 0.12s; }
 .ficha:hover { transform: translateY(-2px); }
 .ficha[data-tono="ranked"] { background: #e6efff; }
+.ficha[data-tono="cajas"] { background: #ffe9c2; }
 .ficha[data-tono="emote"] { background: #fff9d6; }
 .ficha[data-activo] { outline: 3px solid var(--tinta); }
 .emotes { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; padding: 10px; border-radius: 14px; background: var(--vidrio); box-shadow: 0 6px 22px var(--sombra); }
@@ -741,6 +742,7 @@
   background: #0f141b;
 }
 :global(html[data-theme="dark"]) .page .ficha[data-tono="ranked"] { background: #1c2b4a; }
+:global(html[data-theme="dark"]) .page .ficha[data-tono="cajas"] { background: #4a3414; }
 :global(html[data-theme="dark"]) .page .ficha[data-tono="emote"] { background: #3a3716; }
 :global(html[data-theme="dark"]) .page .joystick { background: rgba(255, 255, 255, 0.14); }
 :global(html[data-theme="dark"]) .page .spinner { border-color: #323c4c; border-top-color: var(--verde); }

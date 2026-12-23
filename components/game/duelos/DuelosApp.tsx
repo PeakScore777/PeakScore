@@ -791,7 +791,7 @@ export default function DuelosApp() {
 
       {/* Ventanas */}
       {panel && (
-        <div className={styles.velo} role="dialog" aria-modal="true" onClick={(e) => { if (e.target === e.currentTarget) setPanel(null); }}>
+        <div className={panel === "pase" ? styles.veloPase : styles.velo} role="dialog" aria-modal="true" onClick={(e) => { if (e.target === e.currentTarget) setPanel(null); }}>
           {panel === "pase" && (
             <nav className={styles.paseNav} aria-label="Pass sections">
               <button type="button" data-activo={pestanaPase === "recompensas" || undefined} onClick={() => setPestanaPase("recompensas")}>

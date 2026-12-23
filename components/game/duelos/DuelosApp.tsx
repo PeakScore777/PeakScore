@@ -609,9 +609,9 @@ export default function DuelosApp() {
       <button type="button" className={styles.railTirador} data-abierto={railAbierto || undefined} onClick={() => setRailAbierto((v) => !v)} aria-label={railAbierto ? "Ocultar accesos" : "Mostrar accesos"} aria-expanded={railAbierto}><span aria-hidden="true" /></button>
       <nav className={styles.rail} data-cerrado={!railAbierto || undefined} aria-label="Accesos">
         <div className={styles.moneda} title="Tu saldo"><MonedaImg size={26} />{saldo === null ? "—" : saldo.toLocaleString("es-CO")}</div>
-        <button type="button" className={styles.pase} onClick={() => setPanel("pase")} aria-label="Pase PvP">
+        <button type="button" className={styles.pase} onClick={() => setPanel("pase")} aria-label="Recompensas">
           <span className={styles.paseIco}><Ico n="cofre" size={26} /></span>
-          <span className={styles.paseTxt}><b>Pase PvP</b><small>Nivel {nivelPase}/{NIVELES_PVP}</small><i><u style={{ width: `${Math.round(progresoPase * 100)}%` }} /></i></span>
+          <span className={styles.paseTxt}><b>Recompensas</b><small>Nivel {nivelPase}/{NIVELES_PVP}</small><i><u style={{ width: `${Math.round(progresoPase * 100)}%` }} /></i></span>
         </button>
         <div className={styles.fichas}>
           <a href="/aprender/el-dorado/clanes" className={styles.ficha} data-tono="clan"><Ico n="escudo" size={30} /><span>CLAN</span></a>
@@ -691,8 +691,7 @@ export default function DuelosApp() {
         <div className={styles.velo} role="dialog" aria-modal="true" onClick={(e) => { if (e.target === e.currentTarget) setPanel(null); }}>
           <div className={styles.modal} data-ancho={panel === "ranked" ? "grande" : panel === "pase" ? "pase" : undefined}>
             <header className={styles.modalTop}>
-              <h2>{panel === "stats" ? "Mis estadísticas" : panel === "invitar" ? "Invitar al grupo" : panel === "ranked" ? "Ranked" : panel === "pase" ? "Pase PvP" : perfil?.nombre ?? "Jugador"}</h2>
-              {panel === "pase" && <span className={styles.temporada}>Gana puntos jugando Duelos</span>}
+              <h2>{panel === "stats" ? "Mis estadísticas" : panel === "invitar" ? "Invitar al grupo" : panel === "ranked" ? "Ranked" : panel === "pase" ? "Recompensas" : perfil?.nombre ?? "Jugador"}</h2>
               <button type="button" className={styles.equisRoja} onClick={() => setPanel(null)} aria-label="Cerrar"><Ico n="cerrar" size={22} /></button>
             </header>
 
@@ -761,7 +760,7 @@ export default function DuelosApp() {
 
             {panel === "pase" && (
               <div className={styles.cuerpo}>
-                <div className={styles.paseResumen}><b>Nivel {nivelPase}</b><span>{puntos} puntos{sigNivel ? ` · faltan ${Math.max(0, sigNivel.puntos - puntos)} para el nivel ${sigNivel.nivel}` : " · pase completo"}</span></div>
+                <div className={styles.paseResumen}><b>Nivel {nivelPase}</b></div>
                 <div className={styles.barra} role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(progresoPase * 100)}><i style={{ width: `${Math.round(progresoPase * 100)}%` }} /></div>
                 <div className={styles.paseCarril}>
                   <ol className={styles.paseFila} ref={filaPase}>
@@ -778,7 +777,6 @@ export default function DuelosApp() {
                     })}
                   </ol>
                 </div>
-                <p className={styles.nota}>Victoria 3 puntos, empate 2, derrota 1. Las recompensas se desbloquean según tus partidas; la entrega a tu inventario se activa con la primera temporada.</p>
               </div>
             )}
           </div>

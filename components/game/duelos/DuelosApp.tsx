@@ -699,8 +699,8 @@ export default function DuelosApp() {
       <nav className={styles.rail} data-cerrado={!railAbierto || undefined} aria-label="Accesos">
         <div className={styles.moneda} title="Tu saldo"><MonedaImg size={26} />{saldo === null ? "—" : saldo.toLocaleString("es-CO")}</div>
         <button type="button" className={styles.pase} onClick={() => setPanel("pase")} aria-label="Recompensas">
-          <span className={styles.paseIco} data-tema="despertar"><Ico n="reliquia" size={26} /></span>
-          <span className={styles.paseTxt}><b>{TEMA_PASE_PVP.titulo}</b><small>Nivel {nivelPase}/{NIVELES_PVP}</small><i><u style={{ width: `${Math.round(progresoPase * 100)}%` }} /></i></span>
+          <img className={styles.paseOrb} src="/game/events/orbe-encantado.webp" alt="" aria-hidden="true" draggable={false} />
+          <span className={styles.paseTxt}><b>{TEMA_PASE_PVP.titulo}</b></span>
         </button>
         <div className={styles.fichas}>
           <button type="button" className={styles.ficha} data-tono="ranked" onClick={() => { setPestanaRanked("jugar"); setPanel("ranked"); }}><EscudoRango color={rango.color} size={30} /><span>RANKED</span></button>

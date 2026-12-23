@@ -17,7 +17,7 @@ create table if not exists public.el_pvp_pase_reclamos (
 
 alter table public.el_pvp_pase_reclamos enable row level security;
 revoke all on table public.el_pvp_pase_reclamos from public, anon, authenticated;
-grant select on table public.el_pvp_pase_reclamos to service_role;
+grant select, insert on table public.el_pvp_pase_reclamos to service_role;
 
 create or replace function public.el_pvp_pase_reclamar(
   p_user uuid,
@@ -28,7 +28,7 @@ create or replace function public.el_pvp_pase_reclamar(
 )
 returns table (estado text, saldo integer)
 language plpgsql
-security definer
+security invoker
 set search_path = ''
 as $function$
 declare

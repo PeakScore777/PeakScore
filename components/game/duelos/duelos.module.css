@@ -37,9 +37,118 @@
 .page :focus-visible { outline: 3px solid #2f7df6; outline-offset: 2px; }
 .lienzo { position: absolute; inset: 0; width: 100%; height: 100%; image-rendering: pixelated; touch-action: none; display: block; cursor: pointer; }
 
-.cargando { position: absolute; inset: 0; z-index: 50; display: grid; place-content: center; justify-items: center; gap: 12px; background: var(--sup); color: var(--tinta2); font-weight: 800; }
-.spinner { width: 34px; height: 34px; border: 5px solid var(--sup4); border-top-color: var(--verde); border-radius: 50%; animation: gira 0.8s linear infinite; }
-@keyframes gira { to { transform: rotate(360deg); } }
+/* Pantalla de entrada estilo lobby de videojuego: cubre también la navegación global y no reutiliza el póster como fondo. */
+.loadingScreen {
+  position: fixed;
+  z-index: 10000;
+  inset: 0;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 28px;
+  padding: 24px;
+  box-sizing: border-box;
+  background: #050609;
+  color: #f7f8fb;
+  font-family: var(--f);
+}
+.loadingCard {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  width: min(720px, calc(100vw - 40px));
+  min-height: 176px;
+  box-sizing: border-box;
+  padding: 76px 32px 26px;
+  border: 1px solid rgba(255,255,255,0.12);
+  border-radius: 12px;
+  background: rgba(23, 27, 35, 0.88);
+  box-shadow: 0 24px 80px rgba(0,0,0,0.48), inset 0 1px 0 rgba(255,255,255,0.05);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  animation: dueloCardIn 0.38s cubic-bezier(0.2, 0.75, 0.25, 1) both;
+}
+.loadingPoster {
+  position: absolute;
+  top: -78px;
+  left: 50%;
+  display: block;
+  width: 156px;
+  height: 104px;
+  transform: translateX(-50%);
+  border: 2px solid rgba(255,255,255,0.66);
+  border-radius: 11px;
+  background: #121722;
+  object-fit: cover;
+  object-position: center;
+  box-shadow: 0 12px 32px rgba(0,0,0,0.42);
+}
+.loadingInfo {
+  display: grid;
+  justify-items: center;
+  gap: 7px;
+  width: 100%;
+  text-align: center;
+}
+.loadingInfo h1 {
+  margin: 0;
+  color: #f7f8fb;
+  font-size: clamp(21px, 3.2vw, 31px);
+  line-height: 1.15;
+  font-weight: 950;
+  letter-spacing: -0.45px;
+  text-wrap: balance;
+}
+.loadingInfo p {
+  margin: 0;
+  color: rgba(232,238,248,0.72);
+  font-size: 15px;
+  font-weight: 650;
+}
+.loadingProgress {
+  position: relative;
+  width: 100%;
+  height: 4px;
+  margin-top: 24px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: rgba(255,255,255,0.10);
+}
+.loadingProgress i {
+  position: absolute;
+  inset: 0 auto 0 -38%;
+  width: 38%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, transparent, #f5f7fb, #72c8ff, transparent);
+  animation: dueloLoadingLine 1.35s ease-in-out infinite;
+}
+.loadingStatus {
+  margin: 0;
+  color: rgba(238,242,249,0.76);
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.18px;
+  text-align: center;
+}
+@keyframes dueloLoadingLine {
+  from { transform: translateX(0); }
+  to { transform: translateX(365%); }
+}
+@keyframes dueloCardIn {
+  from { opacity: 0; transform: translateY(9px) scale(0.985); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+@media (max-width: 560px) {
+  .loadingScreen { gap: 24px; padding: 18px; }
+  .loadingCard { width: calc(100vw - 32px); min-height: 162px; padding: 70px 18px 22px; }
+  .loadingPoster { top: -68px; width: 136px; height: 90px; }
+  .loadingInfo h1 { font-size: clamp(19px, 5.3vw, 25px); }
+  .loadingInfo p { font-size: 13px; }
+  .loadingProgress { margin-top: 20px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .loadingCard, .loadingProgress i { animation: none; }
+}
 
 /* ---- Chat (arriba a la izquierda): panel oscuro translúcido como en Roblox, en ambos temas */
 .chat { position: absolute; z-index: 20; top: 12px; left: 12px; display: grid; width: min(470px, calc(100% - 140px)); border-radius: 12px; background: rgba(18, 20, 26, 0.62); color: #fff; overflow: hidden; backdrop-filter: blur(6px); }

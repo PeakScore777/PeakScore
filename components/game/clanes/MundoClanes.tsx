@@ -86,7 +86,7 @@ function etiqueta(txt: string, fs: number, color: string, dpr: number) {
 }
 const ZONAS_POR_TAMANO = [...ZONAS].sort((a, b) => b.r - a.r);
 
-export default function MundoClanes({ activo = true, fortalezas, propio, regiones, exploradas, puedeAtacar, guerraViva, terrenos, terrenosActivos, puedeComprar, coins, sumaPropia, onComprar, edificios, edificiosActivos, honor, onConstruir, onDemoler, foco, onExplorar, onAtacar, onFundar }: {
+export default function MundoClanes({ activo = true, fortalezas, propio, regiones, exploradas, puedeAtacar, guerraViva, terrenos, terrenosActivos, puedeComprar, coins, sumaPropia, onComprar, edificios, edificiosActivos, honor, bosquesDespejados, despejeActivo, onDespejar, onConstruir, onDemoler, foco, onExplorar, onAtacar, onFundar }: {
   /** Con false el mapa sigue montado (conserva motor, chunks, workers, cámara) pero no pinta ni consume CPU. */
   activo?: boolean;
   fortalezas: Fortaleza[];
@@ -108,6 +108,10 @@ export default function MundoClanes({ activo = true, fortalezas, propio, regione
   edificios: Record<string, Edificio[]>;
   edificiosActivos: boolean;
   honor: number | null;
+  /** Clanes que ya despejaron la vegetación de su territorio base. */
+  bosquesDespejados: string[];
+  despejeActivo: boolean;
+  onDespejar: () => Promise<boolean>;
   onConstruir: (tipo: string, nombre: string, x: number, y: number) => Promise<boolean>;
   onDemoler: (id: string) => Promise<void>;
   /** Pide a la cámara volar a un punto (k cambia en cada pedido). */
@@ -125,6 +129,7 @@ export default function MundoClanes({ activo = true, fortalezas, propio, regione
   const [thumbs, setThumbs] = useState<Map<string, HTMLCanvasElement>>(new Map());
   const [sel, setSel] = useState<{ kind: "clan"; f: Fortaleza } | { kind: "zona"; z: Zona } | { kind: "lote"; l: Lote; arboles: number | null } | null>(null);
   const [busy, setBusy] = useState(false);
+  const [despejando, setDespejando] = useState(false);
   const [lista, setLista] = useState(false);
   const cam = useRef({ x: MUNDO / 2, y: MUNDO / 2, z: 0.04, fitted: false });
   const cielo = useRef<HTMLCanvasElement>(null);
@@ -171,7 +176,7 @@ export default function MundoClanes({ activo = true, fortalezas, propio, regione
   }), [fortalezas]);
 
   // Territorios (círculo base de cada fortaleza + lotes comprados) y lotes que mi clan puede comprar.
-  const terr = useMemo(() => territoriosDe(pos.map((f) => ({ id: f.id, color: f.color, px: f.px, py: f.py, nivel: f.nivel })), terrenos), [pos, terrenos]);
+  const terr = useMemo(() => territoriosDe(pos.map((f) => ({ id: f.id, color: f.color, px: f.px, py: f.py, nivel: f.nivel })), terrenos, bosquesDespejados), [pos, terrenos, bosquesDespejados]);
   const lotes = useMemo<Lote[]>(() => {
     const m = pos.find((f) => f.id === propio);
     if (!m) return [];
@@ -756,6 +761,13 @@ export default function MundoClanes({ activo = true, fortalezas, propio, regione
           <button type="button" aria-label="Ver todo el mundo" onClick={() => volar({ x: MUNDO / 2, y: MUNDO / 2, z: Math.max(fitZ() * 0.98, 0.03) })}>Todo</button>
           {mio && <button type="button" aria-label="Ir a mi fortaleza" onClick={() => irA(mio)}>Mi clan</button>}
           {mio && puedeComprar && edificiosActivos && <button type="button" aria-label="Construir en mi reino" onClick={() => { setSel(null); setEdSel(null); setCatalogo((v) => !v); if (colocando) setColocando(null); }}>Construir</button>}
+          {mio && puedeComprar && despejeActivo && !bosquesDespejados.includes(mio.id) && (
+            <button type="button" aria-label="Despejar vegetación del territorio" disabled={despejando} title="Retira árboles, arbustos y rocas del territorio base de tu clan" onClick={async () => {
+              if (despejando || !window.confirm("¿Despejar la vegetación de tu territorio base? No cuesta PeakCoins ni honor y no afecta terrenos de otros clanes.")) return;
+              setDespejando(true);
+              try { await onDespejar(); } finally { setDespejando(false); }
+            }}>{despejando ? "Despejando…" : "Despejar bosque"}</button>
+          )}
         </div>
         {catalogo && !colocando && (
           <div className={`${styles.mundoFicha} ${styles.catalogo}`} role="dialog" aria-label="Construir">

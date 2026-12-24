@@ -32,13 +32,18 @@ export const PAD_FORTALEZA = 64;
 export const ETAPAS = ["Aldea", "Fortín", "Castillo de piedra", "Fortaleza real", "Ciudadela imperial"] as const;
 
 /** La categoría del castillo depende de sus murallas, no del nivel global del clan. */
-export function etapaFortaleza(nivelMurallas: number): number {
-  const nivel = Math.max(0, Math.min(40, Math.floor(Number.isFinite(nivelMurallas) ? nivelMurallas : 0)));
-  if (nivel >= 25) return 5;
-  if (nivel >= 17) return 4;
-  if (nivel >= 9) return 3;
-  if (nivel >= 1) return 2;
-  return 1;
+export function etapaFortaleza(etapaClan: number): number {
+  const etapa = Math.floor(Number.isFinite(etapaClan) ? etapaClan : 1);
+  return Math.max(1, Math.min(5, etapa));
+}
+
+/** La puerta del kit trae una animación de 12 pasos: abre y vuelve a cerrar. */
+export function framePuerta(t: number, nivel: number): number {
+  const secuencia = [0, 1, 2, 3, 4, 5, 5, 4, 3, 2, 1, 0] as const;
+  const nivelSeguro = Math.max(0, Math.min(40, Math.floor(Number.isFinite(nivel) ? nivel : 0)));
+  const duracion = Math.max(64, 110 - Math.floor(nivelSeguro / 10) * 10);
+  const paso = Math.floor(Math.max(0, Number.isFinite(t) ? t : 0) / duracion) % secuencia.length;
+  return secuencia[paso];
 }
 
 const imageCache = new Map<string, Promise<HTMLImageElement>>();
@@ -188,12 +193,7 @@ function drawPalisade(g: CanvasRenderingContext2D, a: FortalezaAssets, nivelPort
   drawFenceHorizontal(g, a, left, bottom, 6);
   drawFenceHorizontal(g, a, 424, bottom, 6);
   if (includeGround) drawPath(g, a, 328, bottom + 16, 64, H - bottom - 16);
-  if (a.gate) {
-    const frame = nivelPorton <= 0 ? 5 : Math.min(5, Math.floor((Math.max(1, nivelPorton) - 1) / 7));
-    const anim = nivelPorton <= 0 ? frame : (Math.floor(t / 170) % 10 <= 5 ? Math.floor(t / 170) % 10 : 10 - (Math.floor(t / 170) % 10));
-    const selected = nivelPorton <= 0 ? 5 : Math.min(5, Math.max(frame, anim));
-    g.drawImage(a.gate, selected * 80, 0, 80, 80, 320, 340, 80, 80);
-  }
+  if (a.gate) drawGate(g, a.gate, 320, 340, nivelPorton, t);
   for (const [x, y] of [[left - 10, top - 2], [right - 10, top - 2], [left - 10, bottom - 10], [right - 10, bottom - 10]] as const) {
     drawVillage(g, a, "village-flag", x + 10, y + 10, 0.9, false);
   }
@@ -224,9 +224,7 @@ function drawTorch(g: CanvasRenderingContext2D, img: HTMLImageElement, x: number
   g.drawImage(img, frame * 16, 0, 16, 16, x, y, 16, 16);
 }
 function drawGate(g: CanvasRenderingContext2D, img: HTMLImageElement, x: number, y: number, level: number, t: number) {
-  const frame = level <= 0
-    ? 5
-    : Math.min(5, Math.max(Math.floor((level - 1) / 7), Math.floor(t / 190) % 6));
+  const frame = framePuerta(t, level);
   g.drawImage(img, frame * 80, 0, 80, 80, x, y, 80, 80);
 }
 function drawCharacter(g: CanvasRenderingContext2D, image: HTMLImageElement, frame: number, x: number, footY: number, scale = 1) {
@@ -384,7 +382,7 @@ export function drawFortaleza(
   transparentGround = false,
 ) {
   const levels = (key: string) => Math.max(0, Math.min(40, d.niveles[key] ?? 0));
-  const stage = etapaFortaleza(levels("murallas"));
+  const stage = etapaFortaleza(d.etapa);
   g.imageSmoothingEnabled = false;
   g.clearRect(0, 0, W, H);
   if (stage < 3 && !transparentGround) drawGrass(g, a);

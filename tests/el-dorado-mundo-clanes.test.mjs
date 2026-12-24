@@ -407,3 +407,44 @@ test("ClanesApp: todos los Hooks se ejecutan antes de los retornos de carga y er
     "useMemo debe declararse antes de ambos retornos tempranos");
   assert.match(source.slice(hook, errorReturn), /panel\?\.estructuras/);
 });
+
+
+test("terrenos: precio por superficie, prima por bosque y mínimo de 750 PeakCoins", async () => {
+  const T = await jiti.import("../lib/game/clanes/mundo/territorio.ts");
+  assert.equal(T.precioTerreno(1, "llanura"), 750);
+  assert.equal(T.precioTerreno(9503, "llanura"), 800);
+  assert.equal(T.precioTerreno(9503, "bosque"), 1150);
+  assert.ok(T.precioTerreno(20000, "llanura") > T.precioTerreno(9503, "llanura"));
+  assert.ok(T.precioTerreno(20000, "bosque") > T.precioTerreno(20000, "llanura"));
+});
+
+test("mejoras: las esperas quedan entre uno y seis minutos y el resto de costes no se redefine", async () => {
+  const { readFileSync } = await import("node:fs");
+  const sql = readFileSync(new URL("../supabase/migrations/20261224164739_clanes_construction_cadence_and_area_pricing.sql", import.meta.url), "utf8");
+  assert.match(sql, /UPDATE private\.el_costos\s+SET minutos = GREATEST\(1, LEAST\(6, 1 \+ FLOOR\(\(nivel - 1\)::numeric \/ 7\)::integer\)\)/);
+  assert.match(sql, /CREATE OR REPLACE FUNCTION public\.el_clan_comprar_terreno/);
+  assert.match(sql, /GREATEST\(\s*750,/);
+  assert.match(sql, /p_tipo WHEN 'bosque' THEN 0\.12 ELSE 0\.08/);
+  assert.doesNotMatch(sql, /UPDATE\s+public\.profiles\s+SET\s+coins\s*=/i);
+});
+
+test("fortaleza: usa el pack medieval CC0 publicado y cambia edificios según nivel", async () => {
+  const { readFileSync, existsSync } = await import("node:fs");
+  const source = readFileSync(new URL("../components/game/clanes/fortaleza.ts", import.meta.url), "utf8");
+  const root = new URL("../public/game/el-dorado/clanes/medieval/assets/", import.meta.url);
+  for (const file of [
+    "buildings/village-cottage-a.png",
+    "buildings/village-cottage-b.png",
+    "buildings/village-tavern.png",
+    "buildings/village-blacksmith.png",
+    "buildings/village-stable.png",
+    "environment/village-stone-wall.png",
+    "environment/village-fence-section.png",
+    "environment/village-bridge.png",
+    "environment/village-flower-bed.png",
+  ]) assert.equal(existsSync(new URL(file, root)), true, "falta recurso CC0: " + file);
+  assert.match(source, /MEDIEVAL_CC0/);
+  assert.match(source, /nivelSalon < 9 \? "cottageA" : nivelSalon < 25 \? "tavern" : "church"/);
+  assert.match(source, /nivelMurallas >= 33 \? 4 : nivelMurallas >= 21 \? 3 : 2/);
+  assert.match(source, /nivelTorres >= 11 \? 4 : nivelTorres > 0 \? 2 : 0/);
+});

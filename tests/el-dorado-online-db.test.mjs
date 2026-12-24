@@ -12,7 +12,7 @@ import { MIG, MIGRACIONES, STUBS } from "./helpers/juego-db.mjs";
  * abandono, cupos del mundo compartido y canales privados de Realtime.
  */
 const URL_BASE = process.env.JUEGO_TEST_DATABASE_URL;
-const NUEVA = "20261221185946_el_dorado_clanes_guerras_pvp.sql";
+const NUEVA = new URL("../supabase/migration-archive-2026-12-21/20261221185946_el_dorado_clanes_guerras_pvp.sql", import.meta.url).pathname;
 // Esquema mínimo de Realtime (en Supabase ya existe): topic() y la tabla de mensajes con RLS.
 const REALTIME = `
 create schema realtime;
@@ -52,9 +52,9 @@ before(async () => {
   await root.query(STUBS);
   await root.query(REALTIME);
   for (const f of MIGRACIONES) await root.query(readFileSync(MIG + f, "utf8"));
-  await root.query(readFileSync(MIG + NUEVA, "utf8"));
+  await root.query(readFileSync(NUEVA, "utf8"));
   // Repetible: aplicarla dos veces no rompe nada.
-  await root.query(readFileSync(MIG + NUEVA, "utf8"));
+  await root.query(readFileSync(NUEVA, "utf8"));
 });
 
 after(async () => {

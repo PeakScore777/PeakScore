@@ -454,14 +454,14 @@ test("fortaleza: integra el mapa completo, puertas animadas, antorchas, cofres y
   assert.match(mundo, /const nivelClan = Math\.max\(0, Math\.min\(40/);
 });
 
-test("fortaleza: el progreso de las murallas determina la etapa y no el nivel del clan", async () => {
+test("fortaleza: la etapa sigue al nivel del clan y la puerta abre y cierra en ciclo", async () => {
   const F = await jiti.import("../components/game/clanes/fortaleza.ts");
-  assert.equal(F.etapaFortaleza(0), 1);
-  assert.equal(F.etapaFortaleza(1), 2);
-  assert.equal(F.etapaFortaleza(8), 2);
-  assert.equal(F.etapaFortaleza(9), 3);
-  assert.equal(F.etapaFortaleza(16), 3);
-  assert.equal(F.etapaFortaleza(17), 4);
-  assert.equal(F.etapaFortaleza(25), 5);
+  assert.equal(F.etapaFortaleza(1), 1);
+  assert.equal(F.etapaFortaleza(2), 2);
+  assert.equal(F.etapaFortaleza(3), 3);
+  assert.equal(F.etapaFortaleza(4), 4);
+  assert.equal(F.etapaFortaleza(5), 5);
   assert.equal(F.etapaFortaleza(40), 5);
+  assert.deepEqual(Array.from({ length: 12 }, (_, i) => F.framePuerta(i * 110, 0)), [0,1,2,3,4,5,5,4,3,2,1,0]);
+  assert.ok(F.framePuerta(440, 40) >= 0 && F.framePuerta(440, 40) <= 5);
 });

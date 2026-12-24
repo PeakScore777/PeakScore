@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import styles from "@/components/game/clanes/constructor.module.css";
 import { lineaCeldas, recinto, type Celda } from "@/lib/game/clanes/constructor/autotile";
-import { CATALOGO, CATEGORIAS, CELDA, PIEZA_POR_ID, SIN_ARTE, huellaGirada, type Categoria, type Pieza } from "@/lib/game/clanes/constructor/catalogo";
+import { CATALOGO_CONSTRUCCIONES, CATALOGO_DETALLES, CATEGORIAS, CELDA, PIEZA_POR_ID, SIN_ARTE, celdasPrefabGirada, huellaGirada, type Categoria, type Pieza } from "@/lib/game/clanes/constructor/catalogo";
 import { celdaDeMundo, huellaDe, ocupacion, validarPieza, zonasDelClan, MAX_LOTE, type Contexto, type PiezaColocada } from "@/lib/game/clanes/constructor/colocar";
 import { bordesUnion } from "@/lib/game/clanes/mundo/territorio";
 import type { Cam as CamaraMundo, Vista } from "@/lib/game/clanes/mundo/vista";
@@ -25,6 +25,26 @@ type EstadoServidor = { piezas: PiezaColocada[]; honor: number; puede: boolean; 
 
 /** Miniatura de una pieza del catálogo: primer cuadro (o el tile lleno del muro), con escala entera y sin suavizado. */
 function Miniatura({ p }: { p: Pieza }) {
+  if (p.tipo === "prefab" && p.prefab) {
+    const base = PIEZA_POR_ID.get(p.prefab.base);
+    const celdas = celdasPrefabGirada(p, 0);
+    const escala = Math.min(0.5, 68 / (p.huella[0] * CELDA), 44 / (p.huella[1] * CELDA));
+    const celda = CELDA * escala;
+    return (
+      <span className={styles.mini} aria-hidden="true">
+        <span className={styles.miniPrefab} style={{ gridTemplateColumns: `repeat(${p.huella[0]}, ${celda}px)`, gridTemplateRows: `repeat(${p.huella[1]}, ${celda}px)` }}>
+          {celdas.map(([x, y]) => (
+            <i key={`${x},${y}`} style={{
+              gridColumn: x + 1, gridRow: y + 1, width: celda, height: celda,
+              backgroundImage: base ? `url(${base.sprite})` : undefined,
+              backgroundSize: base ? `${base.pxW * escala}px ${base.pxH * escala}px` : undefined,
+              backgroundPosition: `-${6 * CELDA * escala}px -${5 * CELDA * escala}px`,
+            }} />
+          ))}
+        </span>
+      </span>
+    );
+  }
   const esAuto = p.tipo === "autotile";
   const fw = esAuto ? CELDA : p.frameW, fh = esAuto ? CELDA : p.frameH;
   const k = Math.max(1, Math.min(4, Math.floor(72 / Math.max(fw, fh))));
@@ -53,6 +73,7 @@ export default function ConstructorReino({ plaza, nivel, lotes, edificiosViejos,
   const [sel, setSel] = useState<string | null>(null);
   const [rot, setRot] = useState(0);
   const [cat, setCat] = useState<Categoria | "todas">("todas");
+  const [vistaCatalogo, setVistaCatalogo] = useState<"construcciones" | "detalles">("construcciones");
   const [busca, setBusca] = useState("");
   const [ocupado, setOcupado] = useState(false);
   const [moviendo, setMoviendo] = useState<string | null>(null);
@@ -633,7 +654,7 @@ export default function ConstructorReino({ plaza, nivel, lotes, edificiosViejos,
     }
     const p = e.sel ? PIEZA_POR_ID.get(e.sel) : undefined;
     const puedePintar = ev.button === 0 && e.modo === "colocar" && Boolean(p) &&
-      (e.herr === "linea" || (e.herr === "una" && p?.tipo !== "pieza"));
+      (e.herr === "linea" || (e.herr === "una" && (p?.tipo === "autotile" || p?.tipo === "lineal")));
     if (puedePintar) {
       pintando.current = true;
       modoTrazo.current = e.herr;
@@ -702,15 +723,17 @@ export default function ConstructorReino({ plaza, nivel, lotes, edificiosViejos,
   }, []);
 
   const cambiarModo = (m: Modo) => { cancelarTrazo(); setModo(m); ancla.current = null; setMoviendo(null); setPista(""); if (m === "mirar") setSel(null); if (m !== "colocar" && herr === "linea") setHerr("una"); };
-  const elegir = (p: Pieza) => { cancelarTrazo(); setSel(p.id); setModo("colocar"); setRot(0); ancla.current = null; setPista(""); if (p.tipo === "pieza" && herr !== "una") setHerr("una"); if (p.tipo === "lineal") setHerr("linea"); if (window.innerWidth < 760) setPanelAbierto(false); };
+  const elegir = (p: Pieza) => { cancelarTrazo(); setSel(p.id); setModo("colocar"); setRot(0); ancla.current = null; setPista(""); setHerr(p.tipo === "lineal" ? "linea" : "una"); if (window.innerWidth < 760) setPanelAbierto(false); };
   const girar = () => setRot((r) => (r + 1) % 4);
 
+  const catalogoActivo = vistaCatalogo === "construcciones" ? CATALOGO_CONSTRUCCIONES : CATALOGO_DETALLES;
+  const categoriasActivas = CATEGORIAS.filter((c) => catalogoActivo.some((p) => p.categoria === c.id));
   const visibles = useMemo(() => {
     const q = busca.trim().toLowerCase();
-    return CATALOGO.filter((p) => (cat === "todas" || p.categoria === cat) && (!q || p.nombre.toLowerCase().includes(q) || p.estilo.toLowerCase().includes(q)));
-  }, [cat, busca]);
+    return catalogoActivo.filter((p) => (cat === "todas" || p.categoria === cat) && (!q || p.nombre.toLowerCase().includes(q) || p.estilo.toLowerCase().includes(q)));
+  }, [cat, busca, vistaCatalogo]);
   const piezaSel = sel ? PIEZA_POR_ID.get(sel) : undefined;
-  const puedeHerramientas = piezaSel ? piezaSel.tipo !== "pieza" : false;
+  const puedeHerramientas = piezaSel ? piezaSel.tipo === "autotile" || piezaSel.tipo === "lineal" : false;
   const [pw, ph] = piezaSel ? huellaGirada(piezaSel, rot) : [0, 0];
 
   return (
@@ -728,23 +751,31 @@ export default function ConstructorReino({ plaza, nivel, lotes, edificiosViejos,
         </div>
         {(modo === "colocar" || modo === "quitar") && (
           <div className={styles.herr} role="toolbar" aria-label="Herramienta">
-            <button type="button" aria-pressed={herr === "una"} onClick={() => { setHerr("una"); ancla.current = null; }}>{modo === "quitar" ? "Una pieza" : "Pincel"}</button>
-            {modo === "colocar" && <button type="button" aria-pressed={herr === "linea"} disabled={!puedeHerramientas} onClick={() => { setHerr("linea"); ancla.current = null; }}>Línea</button>}
-            <button type="button" aria-pressed={herr === "recinto"} disabled={modo === "colocar" && !puedeHerramientas} onClick={() => { setHerr("recinto"); ancla.current = null; }}>{modo === "quitar" ? "Zona" : "Recinto"}</button>
+            {modo === "quitar" || piezaSel?.tipo !== "prefab" ? (
+              <>
+                <button type="button" aria-pressed={herr === "una"} onClick={() => { setHerr("una"); ancla.current = null; }}>{modo === "quitar" ? "Una pieza" : "Pincel"}</button>
+                {modo === "colocar" && <button type="button" aria-pressed={herr === "linea"} disabled={!puedeHerramientas} onClick={() => { setHerr("linea"); ancla.current = null; }}>Línea</button>}
+                <button type="button" aria-pressed={herr === "recinto"} disabled={modo === "colocar" && !puedeHerramientas} onClick={() => { setHerr("recinto"); ancla.current = null; }}>{modo === "quitar" ? "Zona" : "Recinto"}</button>
+              </>
+            ) : <span className={styles.prefabActivo}>Estructura completa</span>}
             {modo === "colocar" && piezaSel && <button type="button" onClick={girar}>Girar {rot * 90}°</button>}
           </div>
         )}
-        <p className={styles.pista} role="status">{!srv.activo ? "El constructor aún no está activo en este servidor." : pista || (modo === "mirar" ? "Arrastra para mover la vista. La rueda cambia el zoom." : modo === "colocar" ? (piezaSel ? `${piezaSel.nombre}: ${pw}×${ph} celdas · ${fmt(piezaSel.honor)} de honor por pieza. ${herr === "linea" ? "Arrastra para trazar una línea recta; se coloca y cobra al soltar." : herr === "recinto" ? "Marca dos esquinas; el muro se coloca y cobra al instante." : "Pinta arrastrando; se coloca y descuenta al soltar."}` : "Elige una pieza del catálogo.") : modo === "mover" ? "Toca la pieza que quieres mover." : "Toca la pieza que quieres quitar. No devuelve honor.")}</p>
+        <p className={styles.pista} role="status">{!srv.activo ? "El constructor aún no está activo en este servidor." : pista || (modo === "mirar" ? "Arrastra para mover la vista. La rueda cambia el zoom." : modo === "colocar" ? (piezaSel ? piezaSel.tipo === "prefab" ? `${piezaSel.nombre}: ${piezaSel.prefab?.celdas.length ?? 0} bloques · ${fmt(piezaSel.honor)} de honor. Haz clic para colocar toda la estructura de una vez.` : `${piezaSel.nombre}: ${pw}×${ph} celdas · ${fmt(piezaSel.honor)} de honor por pieza. ${herr === "linea" ? "Arrastra para trazar una línea recta; se coloca y cobra al soltar." : herr === "recinto" ? "Marca dos esquinas; el muro se coloca y cobra al instante." : "Pinta arrastrando; se coloca y descuenta al soltar."}` : "Elige una construcción del catálogo.") : modo === "mover" ? "Toca la pieza que quieres mover." : "Toca la pieza que quieres quitar. No devuelve honor.")}</p>
         {!srv.puede && <p className={styles.soloVer}>Puedes mirar el reino. Construyen el líder y los colíderes.</p>}
         <button type="button" className={styles.togglePanel} onClick={() => setPanelAbierto((v) => !v)} aria-expanded={panelAbierto}>{panelAbierto ? "Ocultar catálogo" : "Catálogo"}</button>
       </div>
 
       <aside className={styles.panel} data-abierto={panelAbierto || undefined}>
+        <div className={styles.vistaCatalogo} role="tablist" aria-label="Tipo de catálogo">
+          <button type="button" role="tab" aria-selected={vistaCatalogo === "construcciones"} onClick={() => { setVistaCatalogo("construcciones"); setCat("todas"); setBusca(""); setSel(null); }}>Construcciones</button>
+          <button type="button" role="tab" aria-selected={vistaCatalogo === "detalles"} onClick={() => { setVistaCatalogo("detalles"); setCat("todas"); setBusca(""); setSel(null); }}>Piezas sueltas</button>
+        </div>
         <div className={styles.buscador}>
           <input type="search" value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="Buscar pieza o estilo" aria-label="Buscar pieza" />
         </div>
         <div className={styles.cats} role="tablist" aria-label="Categorías">
-          {([{ id: "todas", nombre: "Todas" }, ...CATEGORIAS] as { id: Categoria | "todas"; nombre: string }[]).map((c) => (
+          {([{ id: "todas", nombre: "Todas" }, ...categoriasActivas] as { id: Categoria | "todas"; nombre: string }[]).map((c) => (
             <button key={c.id} type="button" role="tab" aria-selected={cat === c.id} onClick={() => setCat(c.id)}>{c.nombre}</button>
           ))}
         </div>
@@ -755,7 +786,7 @@ export default function ConstructorReino({ plaza, nivel, lotes, edificiosViejos,
                 <Miniatura p={p} />
                 <span className={styles.cuerpo}>
                   <b>{p.nombre}</b>
-                  <small>{p.estilo} · {p.huella[0]}×{p.huella[1]} · {p.tipo === "autotile" ? "se conecta sola" : p.tipo === "lineal" ? "en línea" : "pieza única"}</small>
+                  <small>{p.prefab ? `estructura completa · ${p.prefab.celdas.length} bloques · ${p.huella[0]}×${p.huella[1]}` : `${p.estilo} · ${p.huella[0]}×${p.huella[1]} · ${p.tipo === "autotile" ? "se conecta sola" : p.tipo === "lineal" ? "en línea" : "pieza única"}`}</small>
                   <small className={styles.stats}>{Object.entries(p.stats).map(([k, v]) => `${k} ${v}`).join(" · ")}</small>
                 </span>
                 <span className={styles.precio} data-falta={srv.honor < p.honor || undefined}>{fmt(p.honor)}</span>
@@ -764,10 +795,12 @@ export default function ConstructorReino({ plaza, nivel, lotes, edificiosViejos,
           ))}
           {!visibles.length && <li className={styles.vacio}>No hay piezas con ese filtro.</li>}
         </ul>
-        <details className={styles.sinArte}>
-          <summary>Aún sin arte ({SIN_ARTE.length})</summary>
-          <ul>{SIN_ARTE.map((s) => <li key={s.pieza}><b>{s.pieza}</b><span>{s.motivo}</span></li>)}</ul>
-        </details>
+        {vistaCatalogo === "detalles" && (
+          <details className={styles.sinArte}>
+            <summary>Aún sin arte ({SIN_ARTE.length})</summary>
+            <ul>{SIN_ARTE.map((s) => <li key={s.pieza}><b>{s.pieza}</b><span>{s.motivo}</span></li>)}</ul>
+          </details>
+        )}
       </aside>
 
 

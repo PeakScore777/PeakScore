@@ -16,7 +16,13 @@ async function pedir<T>(body?: Record<string, unknown>): Promise<{ ok: boolean; 
   return { ok: res.ok, data: (await res.json().catch(() => ({}))) as T & { error?: string } };
 }
 
-export default function EjercitoPantalla({ puede, coins, onCoins, avisar }: { puede: boolean; coins: number | null; onCoins: (n: number) => void; avisar: (t: "ok" | "error", msg: string, sub?: string) => void }) {
+export default function EjercitoPantalla({ puede, coins, onCoins, avisar, onMapaTropas }: {
+  puede: boolean;
+  coins: number | null;
+  onCoins: (n: number) => void;
+  avisar: (t: "ok" | "error", msg: string, sub?: string) => void;
+  onMapaTropas?: (grupos: { unidad: string; cantidad: number; nivel: number }[]) => void;
+}) {
   const [est, setEst] = useState<Estado | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [cant, setCant] = useState<Record<string, number>>({});
@@ -36,6 +42,12 @@ export default function EjercitoPantalla({ puede, coins, onCoins, avisar }: { pu
     setOffset(r.data.ahora - Math.floor(Date.now() / 1000));
   }, []);
   useEffect(() => { const t = window.setTimeout(() => void cargar(), 0); return () => window.clearTimeout(t); }, [cargar]);
+  // Mantiene el mapa sincronizado con las tropas listas que tienen destino de patrulla.
+  useEffect(() => {
+    onMapaTropas?.((est?.tropas ?? [])
+      .filter((g) => g.destino === "patrulla" && !g.entrenando && g.cantidad > 0)
+      .map((g) => ({ unidad: g.unidad, cantidad: g.cantidad, nivel: g.nivel })));
+  }, [est, onMapaTropas]);
   useEffect(() => {
     const t = window.setInterval(() => setAhora(Math.floor(Date.now() / 1000)), 1000);
     return () => window.clearInterval(t);

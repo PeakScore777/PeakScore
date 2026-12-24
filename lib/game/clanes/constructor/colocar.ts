@@ -1,7 +1,7 @@
 import { dentroPoly, manchaBase, poligonosDe, type Punto } from "@/lib/game/clanes/mundo/territorio";
 import { campo, muestraNueva, SEA } from "@/lib/game/clanes/mundo/terreno";
 import { MUNDO } from "@/lib/game/clanes/mundo/zonas";
-import { huellaGirada, PIEZA_POR_ID, type Pieza } from "./catalogo";
+import { celdasPrefabGirada, huellaGirada, PIEZA_POR_ID, type Pieza } from "./catalogo";
 
 /**
  * Reglas de colocación del constructor. Este archivo lo usan el editor (para pintar el fantasma verde/rojo) y la ruta del
@@ -35,10 +35,25 @@ const tmp = muestraNueva();
 export const RESERVA_PLAZA = { x0: -6, y0: -6, x1: 6, y1: 6 };
 
 const clave = (x: number, y: number) => x + "," + y;
-/** Mapa de ocupación: celda → índice de pieza. */
+
+/** Coordenadas ocupadas de una pieza; los recintos no bloquean su patio interior. */
+export function celdasOcupadas(p: Pieza, rot: number): [number, number][] {
+  if (p.prefab) return celdasPrefabGirada(p, rot);
+  const [w, h] = huellaGirada(p, rot);
+  const out: [number, number][] = [];
+  for (let x = 0; x < w; x++) for (let y = 0; y < h; y++) out.push([x, y]);
+  return out;
+}
+
+/** Mapa de ocupación: celda → ID de pieza. */
 export function ocupacion(piezas: PiezaColocada[]): Map<string, string> {
   const m = new Map<string, string>();
-  for (const p of piezas) for (let i = 0; i < p.w; i++) for (let j = 0; j < p.h; j++) m.set(clave(p.gx + i, p.gy + j), p.id);
+  for (const q of piezas) {
+    const p = PIEZA_POR_ID.get(q.pieza);
+    const celdas = p ? celdasOcupadas(p, q.rot) : null;
+    if (celdas) for (const [x, y] of celdas) m.set(clave(q.gx + x, q.gy + y), q.id);
+    else for (let x = 0; x < q.w; x++) for (let y = 0; y < q.h; y++) m.set(clave(q.gx + x, q.gy + y), q.id);
+  }
   return m;
 }
 
@@ -80,9 +95,10 @@ export function validarPieza(ctx: Contexto, pet: Peticion, ocup: Map<string, str
   const h = huellaDe(p, pet);
   if (h.gx < 0 || h.gy < 0 || h.gx + h.w > 2500 || h.gy + h.h > 2500) return { ok: false, motivo: "Eso queda fuera del mapa." };
   if (ctx.piezas.length >= MAX_PIEZAS) return { ok: false, motivo: `Un reino admite hasta ${MAX_PIEZAS} piezas.` };
-  for (let i = 0; i < h.w; i++) for (let j = 0; j < h.h; j++) {
-    if (ocup.has(clave(h.gx + i, h.gy + j))) return { ok: false, motivo: "Ya hay una pieza ahí." };
-    const mal = motivoCelda(ctx, zonas, h.gx + i, h.gy + j);
+  for (const [dx, dy] of celdasOcupadas(p, pet.rot)) {
+    const gx = h.gx + dx, gy = h.gy + dy;
+    if (ocup.has(clave(gx, gy))) return { ok: false, motivo: "Ya hay una pieza ahí." };
+    const mal = motivoCelda(ctx, zonas, gx, gy);
     if (mal) return { ok: false, motivo: mal };
   }
   const avisos: string[] = [];
@@ -119,7 +135,7 @@ export function validarLote(ctx: Contexto, items: Peticion[]): { ok: true; honor
     const h = huellaDe(p, items[k]);
     huellas.push(h);
     honor += p.honor;
-    for (let i = 0; i < h.w; i++) for (let j = 0; j < h.h; j++) ocup.set(clave(h.gx + i, h.gy + j), "n" + k);
+    for (const [dx, dy] of celdasOcupadas(p, items[k].rot)) ocup.set(clave(h.gx + dx, h.gy + dy), "n" + k);
   }
   return { ok: true, honor, huellas, avisos: [...new Set(avisos)] };
 }

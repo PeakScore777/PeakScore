@@ -153,13 +153,7 @@ function banner(g: CanvasRenderingContext2D, x: number, y: number, color: string
   g.fillRect(x + 2, y - 30, w, 1);
 }
 
-/** Estructuras que se agregan al patio, una por una, a medida que la fortaleza se mejora. */
-const CRECE: { n: string; x: number; y: number; s?: number; carpa?: boolean }[] = [
-  { n: "market_stall_fruit", x: -92, y: 238 }, { n: "house_small_red", x: -136, y: 112, s: 0.42 }, { n: "market_stall_green", x: 100, y: 240 },
-  { n: "shop_bakery", x: 96, y: 112, s: 0.42 }, { n: "house_small_blue", x: -66, y: 112, s: 0.42 }, { n: "shop_potions", x: 138, y: 112, s: 0.42 },
-  { n: "house_small_green", x: 40, y: 120, s: 0.42 }, { n: "market_stall_bread", x: -30, y: 242 }, { n: "house_small_red", x: 150, y: 240, s: 0.42 },
-  { n: "blacksmith_forge_anim", x: -170, y: 238, s: 0.45 }, { n: "house_small_blue", x: 178, y: 140, s: 0.4 }, { n: "shop_bakery", x: -176, y: 150, s: 0.4 },
-];
+/** La única construcción de inicio: cada aldea nace con una casa pequeña. */
 
 export function drawFortaleza(g: CanvasRenderingContext2D, a: Assets, d: FortalezaDatos, t: number, transparentGround = false) {
   art ??= buildArt();
@@ -189,89 +183,78 @@ export function drawFortaleza(g: CanvasRenderingContext2D, a: Assets, d: Fortale
   const etapa = Math.max(1, Math.min(5, d.etapa));
   // Nivel visual del portón (1–5): cada 8 niveles de estructura cambia físicamente.
   const tierPorton = n("porton") <= 0 ? 0 : Math.min(5, Math.ceil(n("porton") / 8));
-  // ---------------- Interior: lo que hay dentro crece con cada estructura.
-  sprite("fogata", 0, W / 2, 186);
-  if (etapa <= 2) {
-    sprite("carpa", 0, W / 2 - 70, 160);
-    sprite("carpa", 0, W / 2 + 70, 160);
-    if (etapa === 2 || n("cuartel") > 0) sprite("carpa", 0, W / 2, 140);
-    if (n("almacen") > 0) put(200, () => building(g, a, "market_stall_bread", W / 2 + 110, 200));
-  } else {
-    // Salón del trono: capilla (etapa 3) → posada señorial (etapa 4+, salón ≥ 3).
+  // ---------------- Interior: la aldea empieza con una sola casa.
+  // No aparecen carpas, fogatas, puestos ni edificios gratuitos en el nivel inicial.
+  building(g, a, "house_small_green", W / 2, 230, frame, 0.58);
+
+  // Cada instalación aparece solo cuando el clan la construye/mejora.
+  if (etapa >= 3 && n("salon") > 0) {
     put(140, () => building(g, a, etapa >= 4 && n("salon") >= 3 ? "inn" : "chapel", W / 2, 140));
-    if (n("cuartel") > 0) put(178, () => building(g, a, "house_large_red", W / 2 - 120, 178));
-    // Cuartel en 5 niveles visibles: 1 casa de la tropa, 2 segunda ala, 3 tiendas de entrenamiento, 4 fogata de guardia, 5 tercera ala.
-    const tierCuartel = n("cuartel") <= 0 ? 0 : Math.min(5, Math.ceil(n("cuartel") / 8));
-    if (tierCuartel >= 2) put(196, () => building(g, a, "house_large_red", W / 2 - 160, 196, 0, 0.4));
-    if (tierCuartel >= 3) { sprite("carpa", 0, W / 2 - 96, 236); sprite("carpa", 0, W / 2 - 132, 240); }
-    if (tierCuartel >= 4) sprite("fogata", 0, W / 2 - 112, 222);
-    if (tierCuartel >= 5) put(168, () => building(g, a, "house_large_red", W / 2 - 92, 168, 0, 0.36));
-    if (n("herreria") > 0) put(200, () => building(g, a, "shop_smithy_sign", W / 2 + 112, 200));
-    if (n("biblioteca") > 0) put(176, () => building(g, a, "house_large_blue", W / 2 + 128, 150));
-    if (n("establos") > 0) put(206, () => building(g, a, "barn", W / 2 - 150, 214, 0, 0.42));
-    if (n("almacen") > 0) put(214, () => building(g, a, "house_small_green", W / 2 - 64, 214));
   }
+  if (n("cuartel") > 0 && etapa >= 2) put(178, () => building(g, a, "house_large_red", W / 2 - 120, 178));
+  const tierCuartel = n("cuartel") <= 0 ? 0 : Math.min(5, Math.ceil(n("cuartel") / 8));
+  if (tierCuartel >= 2 && etapa >= 2) put(196, () => building(g, a, "house_large_red", W / 2 - 160, 196, 0, 0.4));
+  if (tierCuartel >= 3 && etapa >= 2) { sprite("carpa", 0, W / 2 - 96, 236); sprite("carpa", 0, W / 2 - 132, 240); }
+  if (tierCuartel >= 4 && etapa >= 2) sprite("fogata", 0, W / 2 - 112, 222);
+  if (tierCuartel >= 5 && etapa >= 2) put(168, () => building(g, a, "house_large_red", W / 2 - 92, 168, 0, 0.36));
+  if (n("herreria") > 0 && etapa >= 2) put(200, () => building(g, a, "shop_smithy_sign", W / 2 + 112, 200));
+  if (n("biblioteca") > 0 && etapa >= 2) put(176, () => building(g, a, "house_large_blue", W / 2 + 128, 150));
+  if (n("establos") > 0 && etapa >= 2) put(206, () => building(g, a, "barn", W / 2 - 150, 214, 0, 0.42));
+  if (n("almacen") > 0) put(214, () => building(g, a, "house_small_green", W / 2 - 64, 214));
   if (n("jardines") > 0) {
     if (etapa >= 3) put(222, () => building(g, a, "fountain_anim", W / 2 + 54, 226, frame));
     for (let i = 0; i < Math.min(5, n("jardines") * 2); i++) sprite("arbusto", i, W / 2 - 40 + i * 18, 232);
   }
-  if (etapa === 5) put(120, () => building(g, a, "windmill_anim", 60, 128, frame, 0.42));
-  if (etapa >= 3) put(232, () => building(g, a, "well", W / 2 - 40, 226));
+  if (etapa === 5 && n("establos") >= 8) put(120, () => building(g, a, "windmill_anim", 60, 128, frame, 0.42));
+  if (etapa >= 3 && n("almacen") >= 8) put(232, () => building(g, a, "well", W / 2 - 40, 226));
 
-  // ---------------- Crecimiento: cada mejora llena un poco más el patio.
+  // El crecimiento visual depende de la estructura concreta, no de llenar el patio
+  // con puestos, casas y arbustos repetidos automáticamente.
   const suma = Math.max(0, d.suma ?? Object.values(d.niveles).reduce((p, q) => p + q, 0));
-  const nEdif = Math.min(CRECE.length, Math.floor(suma / 5));
-  for (let i = 0; i < nEdif; i++) {
-    const c = CRECE[i];
-    if (etapa <= 2) {
-      // En un campamento o fortín el patio se llena de carpas y puestos, no de casas.
-      if (!c.n.startsWith("market")) { if (i % 2 === 0) sprite("carpa", 0, W / 2 + c.x * 0.8, Math.min(c.y, 226)); continue; }
-    }
-    put(c.y, () => building(g, a, c.n, W / 2 + c.x, c.y, frame, c.s ?? 0.5));
-  }
-  const nProps = Math.min(40, Math.floor(suma * 0.7));
-  for (let i = 0; i < nProps; i++) {
-    const x = 98 + ((i * 59) % 284), y = 124 + ((i * 41) % 118);
-    if (i % 5 === 4) sprite("farol", 0, x, y); else sprite("arbusto", i, x, y);
+  if (n("estandartes") > 0 && etapa >= 2) {
+    const braseros = Math.min(4, Math.floor(n("estandartes") / 10));
+    for (let i = 0; i < braseros; i++) sprite("fogata", 0, W / 2 + (i % 2 ? 1 : -1) * (46 + Math.floor(i / 2) * 22), 256);
   }
 
-  // Braseros de victoria a los lados del portón: uno nuevo cada 40 niveles sumados.
-  for (let i = 0; i < Math.min(6, Math.floor(suma / 40)); i++) sprite("fogata", 0, W / 2 + (i % 2 ? 1 : -1) * (46 + Math.floor(i / 2) * 22), 256);
-
-  // ---------------- Defensas.
+  // ---------------- Defensas: no hay murallas ni torres gratis en el nivel inicial.
   if (etapa === 1) {
-    for (const x of [W / 2 - 110, W / 2 - 88, W / 2 + 88, W / 2 + 110]) sprite("empalizada", 0, x, 236);
+    if (n("murallas") >= 1) {
+      // Primera mejora: una cerca baja y abierta alrededor de la casa, nunca un segundo muro.
+      for (const x of [W / 2 - 88, W / 2 - 70, W / 2 + 70, W / 2 + 88]) sprite("empalizada", 0, x, 236);
+    }
   } else if (etapa === 2) {
-    // Anillo de empalizada con hueco para el portón.
-    for (let x = 70; x <= W - 70; x += 18) if (Math.abs(x - W / 2) > 18 || n("porton") > 0) sprite("empalizada", x % 2, x, 244);
-    for (let y = 120; y <= 236; y += 14) { sprite("empalizada", 0, 66, y); sprite("empalizada", 1, W - 66, y); }
-    for (let x = 70; x <= W - 70; x += 18) sprite("empalizada", 1, x, 112);
-  } else {
-    const rows = n("murallas") >= 4 || etapa >= 4 ? 3 : 2;
+    if (n("murallas") >= 1) {
+      // Un solo anillo de empalizada; la puerta ocupa el centro y no se duplican filas.
+      for (let x = 70; x <= W - 70; x += 18) if (Math.abs(x - W / 2) > 26 || n("porton") > 0) sprite("empalizada", x % 2, x, 244);
+      for (let y = 120; y <= 236; y += 14) { sprite("empalizada", 0, 66, y); sprite("empalizada", 1, W - 66, y); }
+      for (let x = 70; x <= W - 70; x += 18) sprite("empalizada", 1, x, 112);
+    }
+  } else if (n("murallas") > 0) {
+    const rows = n("murallas") >= 16 ? 3 : 2;
     const cols = 22;
     const x0 = W / 2 - (cols * 16) / 2;
-    // Muralla trasera, laterales (columnas de piedra) y frente con portón.
+    // El nivel de murallas transforma la misma estructura: primero piedra baja,
+    // luego mayor altura/grosor y solo en etapa 5 se desbloquea el anillo exterior.
     put(96, () => stoneWall(g, a, x0, 70, cols, 2, 0));
     for (let y = 104; y < 236; y += 16) {
       put(y, () => { stoneWall(g, a, x0 - 8, y - 16, 1, 1, 0); stoneWall(g, a, x0 + cols * 16 - 8, y - 16, 1, 1, 0); });
     }
     put(250, () => stoneWall(g, a, x0, 250 - rows * 16, cols, rows, tierPorton));
-    if (etapa === 5) {
-      // Ciudadela: segunda muralla exterior (más baja) delante.
+    if (etapa === 5 && n("murallas") >= 24) {
       put(290, () => { stoneWall(g, a, 16, 266, 12, 2, 0); stoneWall(g, a, W - 16 - 12 * 16, 266, 12, 2, 0); });
     }
   }
-  // Torres: 2 en el frente desde el nivel 1, 4 desde el 3; la torre de vigía atrás.
-  const towers = etapa === 1 ? 0 : n("torres") >= 3 || etapa >= 4 ? 4 : n("torres") >= 1 || etapa >= 2 ? 2 : 0;
+  // Torres: máximo cuatro en las esquinas; se desbloquean por mejora, no solo por etapa.
+  const towers = etapa === 1 ? 0 : n("torres") >= 16 ? 4 : n("torres") >= 1 ? 2 : 0;
   const tx = etapa >= 3 ? 188 : 160;
   if (towers >= 2) { sprite("torre", 0, W / 2 - tx, 252); sprite("torre", 0, W / 2 + tx, 252); }
   if (towers >= 4) { sprite("torre", 0, W / 2 - tx, 126); sprite("torre", 0, W / 2 + tx, 126); }
-  if (n("vigia") > 0) sprite("torre", 0, W / 2 + 72, 116);
-  // Faroles a los lados del camino.
-  if (etapa >= 2) { sprite("farol", 0, W / 2 - 26, 262); sprite("farol", 0, W / 2 + 26, 262); }
+  if (n("vigia") > 0 && etapa >= 2) sprite("torre", 0, W / 2 + 72, 116);
+  // Faroles: se instalan cuando el clan construye su primera defensa.
+  if (etapa >= 2 && n("murallas") > 0) { sprite("farol", 0, W / 2 - 26, 262); sprite("farol", 0, W / 2 + 26, 262); }
 
-  // Estandartes: uno por nivel (y dos de base).
-  const flags = 2 + Math.min(n("estandartes"), 5) + Math.min(6, Math.floor(suma / 30));
+  // No hay estandartes gratuitos: aparecen cuando el clan mejora esa estructura.
+  const flags = etapa === 1 ? 0 : Math.min(8, n("estandartes"));
   for (let i = 0; i < flags; i++) {
     const side = i % 2 ? 1 : -1;
     const k = Math.floor(i / 2);

@@ -9,9 +9,9 @@ import { radioBase } from "@/lib/game/clanes/mundo/territorio";
 export const ESTRUCTURA: Record<string, string> = { murallas: "Murallas", torres: "Torres", porton: "Portón", salon: "Salón del trono", cuartel: "Cuartel", herreria: "Herrería", biblioteca: "Biblioteca", establos: "Establos", almacen: "Almacén", jardines: "Jardines", estandartes: "Estandartes", vigia: "Torre de vigía" };
 /** Lo que cada estructura hace crecer en la fortaleza (se ve en el dibujo y en el mapa). */
 const EFECTO: Record<string, string> = {
-  murallas: "Muros más altos y gruesos", torres: "Más torres de vigilancia", porton: "Portón reforzado con rastrillo", salon: "El trono crece: capilla y luego posada señorial",
-  cuartel: "Casa de la tropa en el patio", herreria: "Forja con yunque y chimenea", biblioteca: "Casa de estudio de los sabios", establos: "Granero y corrales",
-  almacen: "Puestos y bodegas llenos", jardines: "Fuente, arbustos y flores", estandartes: "Más banderas con tu escudo", vigia: "Torre de vigía al fondo",
+  murallas: "Valla de madera → muro de piedra → almenas más altas, sin duplicar murallas", torres: "Desbloquea 2 y luego 4 torres de esquina; mejora su acabado sin apilarlas", porton: "Madera → refuerzos → hierro → rastrillo → doble portón fortificado", salon: "Casa comunal → edificio señorial → gran salón del reino",
+  cuartel: "Cuartel modular con ampliaciones, zona de entrenamiento y estandartes", herreria: "Herrería real con forja, zona de trabajo y materiales visibles", biblioteca: "Casa de estudio → biblioteca del reino con iluminación y anexos", establos: "Establo → caballerizas ampliadas y zona de carros",
+  almacen: "Almacén → bodega comercial con barriles y cajas", jardines: "Pozo, parterres, setos, faroles y jardines ornamentales", estandartes: "Más banderas con tu escudo", vigia: "Torre de vigía al fondo",
 };
 const ESTRUCTURAS = Object.keys(ESTRUCTURA);
 

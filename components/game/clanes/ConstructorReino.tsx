@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import styles from "@/components/game/clanes/constructor.module.css";
 import { lineaCeldas, recinto, type Celda } from "@/lib/game/clanes/constructor/autotile";
-import { CATALOGO_CONSTRUCCIONES, CATALOGO_DETALLES, CATEGORIAS, CELDA, PIEZA_POR_ID, SIN_ARTE, celdasPrefabGirada, huellaGirada, type Categoria, type Pieza } from "@/lib/game/clanes/constructor/catalogo";
+import { CATALOGO, CATALOGO_CONSTRUCCIONES, CATALOGO_DETALLES, CATEGORIAS, CELDA, PIEZA_POR_ID, SIN_ARTE, celdasPrefabGirada, huellaGirada, type Categoria, type Pieza } from "@/lib/game/clanes/constructor/catalogo";
 import { celdaDeMundo, huellaDe, ocupacion, validarPieza, zonasDelClan, MAX_LOTE, type Contexto, type PiezaColocada } from "@/lib/game/clanes/constructor/colocar";
 import { bordesUnion } from "@/lib/game/clanes/mundo/territorio";
 import type { Cam as CamaraMundo, Vista } from "@/lib/game/clanes/mundo/vista";

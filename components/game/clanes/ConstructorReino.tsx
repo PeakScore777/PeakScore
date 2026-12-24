@@ -38,7 +38,9 @@ function Miniatura({ p }: { p: Pieza }) {
   );
 }
 
-export default function ConstructorReino({ plaza, nivel, lotes, edificiosViejos, honorInicial, colorClan, avisar }: {
+export default function ConstructorReino({ plaza, nivel, lotes, edificiosViejos, honorInicial, colorClan, avisar, modoAdmin = false }: {
+  /** Cuenta admin en modo de pruebas: el servidor no cobra honor. */
+  modoAdmin?: boolean;
   plaza: { x: number; y: number };
   nivel: number;
   lotes: number[];
@@ -429,7 +431,7 @@ export default function ConstructorReino({ plaza, nivel, lotes, edificiosViejos,
                 <h2>Confirmar construcción</h2>
                 <p>{conf.items.length} × <b>{nombreDe(conf.items[0].pieza)}</b></p>
                 <dl>
-                  <div><dt>Coste</dt><dd>{fmt(conf.honor)} de honor</dd></div>
+                  <div><dt>Coste</dt><dd>{modoAdmin ? "Gratis (modo de pruebas)" : `${fmt(conf.honor)} de honor`}</dd></div>
                   <div><dt>Honor disponible</dt><dd>{fmt(srv.honor)}</dd></div>
                   <div><dt>Quedará</dt><dd data-mal={faltante > 0 || undefined}>{faltante > 0 ? `Faltan ${fmt(faltante)}` : fmt(srv.honor - conf.honor)}</dd></div>
                 </dl>

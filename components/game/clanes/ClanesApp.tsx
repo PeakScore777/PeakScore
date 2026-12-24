@@ -1,5 +1,6 @@
 "use client";
 
+import type { PiezaColocada } from "@/lib/game/clanes/constructor/colocar";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { supabase } from "@/lib/supabase/browser";
@@ -8,7 +9,7 @@ import EjercitoPantalla from "@/components/game/clanes/EjercitoPantalla";
 import MundoClanes from "@/components/game/clanes/MundoClanes";
 import { ETAPAS } from "@/components/game/clanes/fortaleza";
 import ConstructorReino from "@/components/game/clanes/ConstructorReino";
-import { ESTRUCTURA, sumaNiveles } from "@/components/game/clanes/FortalezaPantalla";
+import { ESTRUCTURA, sumaNiveles } from "@/components/game/clanes/estructuras-historicas";
 import { TIPO_POR_ID } from "@/lib/game/clanes/mundo/edificios";
 import { Avisos, Icono, MonedaImg, useAvisos, type NombreIcono } from "@/components/game/clanes/ui";
 import { ZONAS } from "@/lib/game/clanes/mundo/zonas";
@@ -151,6 +152,7 @@ export default function ClanesApp() {
   const setMsg = (m: { tone: "ok" | "error"; text: string } | null) => { if (m) avisar(m.tone, m.text); };
   const [coins, setCoins] = useState<number | null>(null);
   const [patrullasMapa, setPatrullasMapa] = useState<GrupoPatrulla[]>([]);
+  const [piezasMapa, setPiezasMapa] = useState<PiezaColocada[]>([]);
   const [foco, setFoco] = useState<{ x: number; y: number; z: number; k: number } | null>(null);
   const [explorando, setExplorando] = useState<string | null>(null);
   const [miId, setMiId] = useState<string | null>(null);
@@ -220,6 +222,22 @@ export default function ClanesApp() {
     if (t === "buscar") void buscar();
   };
 
+  // Piezas del constructor para el mapa (murallas, torres...) y para que las patrullas respeten su huella. Sincroniza cada 8 s.
+  const hayClan = Boolean(panel?.clan);
+  useEffect(() => {
+    if (!hayClan || (tab !== "mapa" && tab !== "exploracion")) return;
+    let vivo = true;
+    const leer = async () => {
+      try {
+        const r = await fetch("/api/el-dorado/clanes/piezas", { cache: "no-store" });
+        const j = (await r.json()) as { activo?: boolean; piezas?: PiezaColocada[] };
+        if (vivo && j.activo && Array.isArray(j.piezas)) setPiezasMapa(j.piezas);
+      } catch { /* sin red: se conserva lo último */ }
+    };
+    void leer();
+    const id = window.setInterval(leer, 8000);
+    return () => { vivo = false; window.clearInterval(id); };
+  }, [hayClan, tab]);
   if (error) return <main className={styles.page}><div className={styles.board}><h1 className={styles.title}>Clanes</h1><p className={styles.error}>{error}</p><Link className={styles.btn} href="/aprender/el-dorado">Volver a El Dorado</Link></div></main>;
   if (!panel) return <main className={styles.page}><div className={styles.board}><p>Cargando clanes…</p></div></main>;
 
@@ -227,6 +245,7 @@ export default function ClanesApp() {
   const rol = panel.yo?.rol;
   const puede = (accion: "mejorar" | "guerra" | "invitar" | "gestionar") => rol && (accion === "invitar" ? rol !== "miembro" : rol === "lider" || rol === "colider");
   const mapaProps = {
+    piezas: piezasMapa,
     fortalezas: panel.fortalezas, propio: clan?.id ?? null, regiones: panel.regiones, exploradas: panel.exploradas,
     puedeAtacar: Boolean(clan && puede("guerra")),
     guerraViva: Boolean(panel.guerras?.some((g) => g.estado === "activa" || g.estado === "desafio")),
@@ -368,7 +387,7 @@ export default function ClanesApp() {
           if (!f) return <p className={styles.error}>No se encontró la plaza de tu clan.</p>;
           const plaza = plazaDeClan(f.id, f.region, f.x, f.y);
           const viejos = (panel.edificios?.[clan.id] ?? []).flatMap((q) => { const t = TIPO_POR_ID.get(q.tipo); return t ? [{ x: q.x, y: q.y, w: t.w, h: t.h }] : []; });
-          return <ConstructorReino plaza={plaza} nivel={Math.max(1, clan.nivel)} lotes={panel.terrenos?.[clan.id] ?? []} edificiosViejos={viejos}
+          return <ConstructorReino modoAdmin={Boolean(panel.modoAdminPruebas)} plaza={plaza} nivel={Math.max(1, clan.nivel)} lotes={panel.terrenos?.[clan.id] ?? []} edificiosViejos={viejos}
             honorInicial={(clan as unknown as { honor_disponible?: number }).honor_disponible ?? 0} colorClan={clan.color} avisar={avisar} />;
         })()}
 

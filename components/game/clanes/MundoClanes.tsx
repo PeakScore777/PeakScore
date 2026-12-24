@@ -9,6 +9,9 @@ import { Vista, type Cam } from "@/lib/game/clanes/mundo/vista";
 import { FaunaMapa } from "@/lib/game/clanes/mundo/fauna-mapa";
 import { dibujarNubes, generarNubes, spritesNube, type Nube } from "@/lib/game/clanes/mundo/nubes";
 import { plazaDeClan } from "@/lib/game/clanes/mundo/plazas";
+import { alCargarImagen, dibujarReino } from "@/lib/game/clanes/constructor/render";
+import { celdaDeMundo, type PiezaColocada } from "@/lib/game/clanes/constructor/colocar";
+import { patrullaDelReino, posicionPatrulla, rejillaDePiezas } from "@/lib/game/clanes/constructor/navegacion";
 import { CATALOGO, DISTRITOS, TIPO_POR_ID, huella, puedeConstruir, type Distrito, type Edificio, type TipoEdificio } from "@/lib/game/clanes/mundo/edificios";
 import { MOTIVO_BLOQUEO, bordesUnion, dentroPoly, lotesDe, territoriosDe, type Lote, type Punto } from "@/lib/game/clanes/mundo/territorio";
 import { UNIDAD_POR_ID } from "@/lib/game/clanes/ejercito";
@@ -105,7 +108,9 @@ function etiqueta(txt: string, fs: number, color: string, dpr: number) {
 }
 const ZONAS_POR_TAMANO = [...ZONAS].sort((a, b) => b.r - a.r);
 
-export default function MundoClanes({ activo = true, fortalezas, propio, regiones, exploradas, puedeAtacar, guerraViva, terrenos, terrenosActivos, puedeComprar, coins, sumaPropia, nivelesPropias, onComprar, edificios, edificiosActivos, honor, bosquesDespejados, despejeActivo, patrullas, onDespejar, onConstruir, onMover, onDemoler, foco, onExplorar, onAtacar, onFundar }: {
+export default function MundoClanes({ activo = true, fortalezas, propio, regiones, exploradas, puedeAtacar, guerraViva, terrenos, terrenosActivos, puedeComprar, coins, sumaPropia, nivelesPropias, onComprar, edificios, edificiosActivos, honor, bosquesDespejados, despejeActivo, patrullas, onDespejar, onConstruir, onMover, onDemoler, foco, onExplorar, onAtacar, onFundar, piezas = [] }: {
+  /** Piezas del constructor del clan propio (misma lista que ve el editor). */
+  piezas?: PiezaColocada[];
   /** Con false el mapa sigue montado (conserva motor, chunks, workers, cámara) pero no pinta ni consume CPU. */
   activo?: boolean;
   fortalezas: Fortaleza[];
@@ -220,6 +225,20 @@ export default function MundoClanes({ activo = true, fortalezas, propio, regione
     const p = plazaDeClan(f.id, f.region, f.x, f.y);
     return { ...f, px: p.x, py: p.y };
   }), [fortalezas]);
+
+  // Navegación de las patrullas: la misma rejilla/BFS de la fortaleza, alimentada con la huella de las piezas del constructor.
+  const navPropia = useMemo(() => {
+    const f = pos.find((q) => q.id === propio);
+    if (!f || piezas.length === 0) return null;
+    const centro = { gx: celdaDeMundo(f.px), gy: celdaDeMundo(f.py) };
+    const rej = rejillaDePiezas(piezas, centro, 40, { portonesAbiertos: true });
+    return { rej, centro, rutas: new Map<number, ReturnType<typeof patrullaDelReino>>() };
+  }, [pos, propio, piezas]);
+  const navRef = useRef(navPropia);
+  useEffect(() => { navRef.current = navPropia; });
+  const piezasRef = useRef(piezas);
+  useEffect(() => { piezasRef.current = piezas; queueMicrotask(() => { reanimar.current = true; }); });
+  useEffect(() => { alCargarImagen(() => { reanimar.current = true; }); return () => alCargarImagen(null); }, []);
 
   // Territorios (círculo base de cada fortaleza + lotes comprados) y lotes que mi clan puede comprar.
   const terr = useMemo(() => territoriosDe(pos.map((f) => ({ id: f.id, color: f.color, px: f.px, py: f.py, nivel: f.nivel })), terrenos, bosquesDespejados), [pos, terrenos, bosquesDespejados]);
@@ -621,6 +640,13 @@ export default function MundoClanes({ activo = true, fortalezas, propio, regione
         }
       }
 
+      // Piezas del constructor (murallas, torres, caminos...) con el mismo dibujante del editor; sin motor propio.
+      if (z >= 0.12 && piezasRef.current.length > 0) {
+        g.save();
+        dibujarReino(g, { piezas: piezasRef.current, cam: { offX: x * z - W / 2, offY: y * z - H / 2, z: z / 4 }, ancho: W, alto: H, t });
+        g.restore();
+      }
+
       // Fortalezas: banderines de lejos, arte real de cerca.
       const full: { f: Pos; fx: number; fy: number; w: number; h: number }[] = [];
       const pins: { f: Pos; fx: number; fy: number }[] = [];
@@ -632,21 +658,16 @@ export default function MundoClanes({ activo = true, fortalezas, propio, regione
         else pins.push({ f, fx, fy });
       }
       for (const it of full.sort((a, b) => a.fy - b.fy)) {
-        const img = thumbs.get(it.f.id);
-        // El estructura se centra en el punto de la fortaleza; el margen superior queda por encima.
+        // Ya no hay un castillo idéntico para todos: cada clan muestra su estandarte fundacional y lo que construyó
+        // (las piezas se pintan en la capa de arriba). La plaza del estandarte queda libre para toda la vida del clan.
         const esc = it.w / FW;
-        if (img) g.drawImage(img, it.fx - it.w / 2, it.fy - (FH / 2 + PAD_FORTALEZA) * esc, it.w, it.h);
+        banderin(g, it.fx, it.fy, it.f.color, String(it.f.nivel), it.f.id === propio);
         if (it.f.id === propio) {
-          // Marca discreta sobre el patio (no un círculo amarillo): usa solo el tamaño del castillo.
-          g.lineWidth = 1.5;
-          g.globalAlpha = 0.5;
-          g.strokeStyle = "#ffd54a";
-          g.beginPath();
-          g.ellipse(it.fx, it.fy, it.w * 0.4, (FH * it.w) / FW * 0.4, 0, 0, Math.PI * 2);
-          g.stroke();
+          g.lineWidth = 1.5; g.globalAlpha = 0.5; g.strokeStyle = "#ffd54a";
+          g.strokeRect(it.fx - 10 * z, it.fy - 10 * z, 20 * z, 20 * z);
           g.globalAlpha = 1;
         }
-        placa(g, it.f, it.fx, it.fy - (FH / 2 + PAD_FORTALEZA) * (it.w / FW) - 10, true);
+        placa(g, it.f, it.fx, it.fy - 38 * Math.min(1, Math.max(0.6, esc)) - 10, true);
       }
       // Banderines: se agrupan cuando están muy juntos.
       const celdas = new Map<string, typeof pins>();
@@ -697,7 +718,17 @@ export default function MundoClanes({ activo = true, fortalezas, propio, regione
           const { radioX, radioY } = radiosPatrulla(ancho(f), anillo, 34);
           let primero: { x: number; y: number; h: number } | null = null;
           for (let i = 0; i < visibles; i++) {
-            const paso = pasoPatrulla(f.px, f.py, t, indiceGlobal + i, visibles, radioX, radioY);
+            let paso = pasoPatrulla(f.px, f.py, t, indiceGlobal + i, visibles, radioX, radioY);
+            const nav = navRef.current;
+            if (nav) {
+              // Con piezas construidas, la patrulla camina por la rejilla de colisiones (nunca atraviesa muros ni torres).
+              let ruta = nav.rutas.get(anillo);
+              if (ruta === undefined) { ruta = patrullaDelReino(nav.rej, nav.centro, 4, 11 + anillo); nav.rutas.set(anillo, ruta); }
+              if (ruta) {
+                const q = posicionPatrulla(nav.rej, ruta, t / 1000 * 1.1 + ((indiceGlobal + i) * ruta.total) / Math.max(1, visibles));
+                paso = { x: (q.x + 0.5) * 4, y: (q.y + 0.5) * 4, direccion: q.dx > 0 ? "right" : q.dx < 0 ? "left" : q.dy < 0 ? "up" : "down", cuadro: paso.cuadro };
+              }
+            }
             const hoja = sprites[paso.direccion] ?? sprites.down ?? sprites.right;
             if (!hoja) continue;
             const px = sx(paso.x), py = sy(paso.y);

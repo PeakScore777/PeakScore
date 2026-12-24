@@ -212,7 +212,9 @@ export async function POST(request: Request) {
       const v = validarLote({ plaza: ctx.plaza, nivel: ctx.nivel, lotes: ctx.lotes, piezas: ctx.piezas, edificiosViejos: ctx.viejos }, peticiones);
       if (!v.ok) return fail(v.motivo, 409);
       // Precio, huella y variante salen del catálogo del servidor, no del cliente.
-      const filas = peticiones.map((q, i) => ({ pieza: q.pieza, variante: "", gx: q.gx, gy: q.gy, rot: q.rot, w: v.huellas[i].w, h: v.huellas[i].h, honor: PIEZA_POR_ID.get(q.pieza)!.honor }));
+      // Cuenta admin en modo pruebas (el mismo control del servidor que las mejoras): sin costo de honor. El resto paga el precio del catálogo.
+      const gratis = await esAdminPruebas(user);
+      const filas = peticiones.map((q, i) => ({ pieza: q.pieza, variante: "", gx: q.gx, gy: q.gy, rot: q.rot, w: v.huellas[i].w, h: v.huellas[i].h, honor: gratis ? 0 : PIEZA_POR_ID.get(q.pieza)!.honor }));
       const r = await call("el_pieza_colocar", { p_user: user, p_items: filas, p_idem: b.clave }, {
         P0001: `Te falta honor: esta construcción cuesta ${v.honor}.`, P0003: "Tu reino alcanzó el máximo de piezas.", P0005: "Alguien acaba de construir en ese espacio.",
       });

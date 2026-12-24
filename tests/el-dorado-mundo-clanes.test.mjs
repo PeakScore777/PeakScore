@@ -436,7 +436,7 @@ test("mejoras: las esperas quedan entre uno y seis minutos y el resto de costes 
 test("fortaleza: usa capas separadas (sin el PNG completo de Tiled), puertas animadas, antorchas, cofres y los nueve personajes", async () => {
   const { readFileSync, existsSync } = await import("node:fs");
   const source = readFileSync(new URL("../components/game/clanes/fortaleza.ts", import.meta.url), "utf8");
-  const panel = readFileSync(new URL("../components/game/clanes/FortalezaPantalla.tsx", import.meta.url), "utf8");
+  const panel = readFileSync(new URL("../components/game/clanes/estructuras-historicas.ts", import.meta.url), "utf8");
   const mundo = readFileSync(new URL("../components/game/clanes/MundoClanes.tsx", import.meta.url), "utf8");
   const root = new URL("../public/game/el-dorado/clanes/fortress/", import.meta.url);
   for (const file of ["gate.png", "torch.png", "chest.png", "fire.png", "capas/estructura.png", "capas/mapa.json"]) {
@@ -456,8 +456,6 @@ test("fortaleza: usa capas separadas (sin el PNG completo de Tiled), puertas ani
   assert.match(source, /Array\.from\(\{ length: 9 \}/);
   assert.match(source, /function dibujarSoldados/);
   assert.match(source, /function drawGate/);
-  assert.match(panel, /Math\.min\(40, v\.nivel\)/);
-  assert.match(panel, /etapaVisualDe\(/);
   assert.match(mundo, /const nivelClan = Math\.max\(0, Math\.min\(40/);
 });
 
@@ -588,7 +586,7 @@ test("modo admin de Clanes: honor desacoplado del nivel, mejoras instantáneas y
   const { readFileSync } = await import("node:fs");
   const migration = readFileSync(new URL("../supabase/migrations/20261224184316_el_mejorar_admin.sql", import.meta.url), "utf8");
   const api = readFileSync(new URL("../app/api/el-dorado/clanes/route.ts", import.meta.url), "utf8");
-  const pantalla = readFileSync(new URL("../components/game/clanes/FortalezaPantalla.tsx", import.meta.url), "utf8");
+  const constructor = readFileSync(new URL("../components/game/clanes/ConstructorReino.tsx", import.meta.url), "utf8");
   assert.match(migration, /CREATE TABLE IF NOT EXISTS private\.el_clan_admin_modos/);
   assert.match(migration, /p\.role = 'admin'/);
   assert.match(migration, /honor_total = honor_total \+ p_delta,[\s\S]*honor_disponible = honor_disponible \+ p_delta\s*WHERE id = p_clan/);
@@ -601,12 +599,10 @@ test("modo admin de Clanes: honor desacoplado del nivel, mejoras instantáneas y
   assert.doesNotMatch(adminFn, /juego_partidas|jsonb_each_text|k\.materiales|make_interval|k\.minutos/);
   assert.match(api, /supabaseAdmin\.rpc\("el_admin_modo_pruebas"/);
   assert.match(api, /EL_DORADO_ADMIN_PRUEBAS === "off"/);
-  assert.match(pantalla, /modoAdmin\s*\?\s*<span className=\{styles\.costo\}>Materiales gratis<\/span>/);
-  assert.match(pantalla, /0 segundos/);
-  assert.match(pantalla, /el nivel del clan permanece en 0/);
-  assert.match(pantalla, /useState<Set<string>>/);
-  assert.match(pantalla, /trabajando\.has\(k\)/);
-  assert.match(pantalla, /!modoAdmin && trabajando\.size > 0/);
+  // El modo de pruebas del admin sigue activo en el constructor: el servidor no cobra honor y el editor lo dice.
+  assert.match(api, /const gratis = await esAdminPruebas\(user\)/);
+  assert.match(api, /honor: gratis \? 0 : PIEZA_POR_ID/);
+  assert.match(constructor, /Gratis \(modo de pruebas\)/);
 });
 
 test("fortaleza: murallas, torres y portón cambian de silueta antes de desbloquear el castillo de piedra", async () => {

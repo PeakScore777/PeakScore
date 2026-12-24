@@ -15,6 +15,25 @@ export type PasoPatrulla = {
 };
 
 /**
+ * Calcula una ruta completamente exterior al rectángulo visual de la fortaleza.
+ * El castillo se dibuja en un lienzo 480×300; su centro de mundo coincide con
+ * el centro vertical del arte. Los márgenes incluyen el cuerpo del sprite y
+ * el espacio de seguridad para que ninguna tropa atraviese torres o murallas.
+ */
+export function radiosPatrulla(
+  anchoFortaleza: number,
+  anillo = 0,
+  margen = 30,
+): { radioX: number; radioY: number } {
+  const ancho = Number.isFinite(anchoFortaleza) ? Math.max(0, anchoFortaleza) : 0;
+  const capa = Math.max(0, Math.floor(anillo));
+  const espacio = Math.max(18, Number.isFinite(margen) ? margen : 30);
+  const radioX = ancho * 0.5 + espacio + capa * 12;
+  const radioY = ancho * (300 / 480) * 0.5 + espacio + capa * 10;
+  return { radioX, radioY };
+}
+
+/**
  * Ruta elíptica continua alrededor de la fortaleza. Cada soldado recibe un
  * desfase estable para que no caminen todos apilados ni teletransporten.
  * El reloj es solo visual: no modifica el estado persistido de las tropas.

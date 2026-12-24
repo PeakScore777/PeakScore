@@ -10,7 +10,30 @@
  *   en memoria del componente.
  * - No se enlaza desde el navbar ni desde ninguna página existente.
  * - Usa los tres recursos originales directamente desde /public/streaks:
- *   streak-frozen.webp, streak-dynamic.riv y streak-fire.svg.
+ *   streak-frozen.webp, streak-dynamic.riv y streak-fire.svg. (El recurso
+ *   congelado se guardó como .webp, no .png; se usa el archivo real tal
+ *   cual está en el proyecto, sin sustituirlo.)
+ *
+ * UNA sola mascota (el artboard "streak" del .riv), con tres momentos:
+ *   frozen      -> streak-frozen.webp, Rive en pausa.
+ *   celebrating -> el hielo se rompe, el propio .riv dibuja el número
+ *                  real de días (vía su ViewModel) y una animación de
+ *                  celebración.
+ *   active      -> solo la llama, en bucle, sin ningún número encima.
+ *
+ * El .riv se inspeccionó con el runtime real de Rive (no se adivinó
+ * nada): un único artboard "streak", un único state machine
+ * ("State Machine 1") y las animaciones Layout_1digit / Layout_2digit /
+ * Layout_3digit / Pop / Bounce / Star 1 / Timeline 1, más un ViewModel
+ * "UserStreakVM" con una sola propiedad numérica: "streak". Por eso el
+ * número se alimenta mediante esa propiedad real (nunca hardcodeado), y
+ * las animaciones se reproducen por su nombre real a través del
+ * runtime, nunca a través de un state machine cuyos inputs no pudimos
+ * confirmar.
+ *
+ * El Rive se monta UNA sola vez y nunca se desmonta: solo se
+ * pausa/reanuda y se cambia qué animación reproduce, para no reiniciar
+ * nada de golpe ni crear instancias duplicadas.
  */
 
 import Image from "next/image";
@@ -21,9 +44,20 @@ import {
   useRef,
   useState,
   type CSSProperties,
+  type ChangeEvent,
 } from "react";
-import { AnimatePresence, animate, motion, useReducedMotion } from "framer-motion";
-import { Layout, Fit, Alignment, RuntimeLoader, useRive } from "@rive-app/react-canvas";
+import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
+import {
+  Rive,
+  Layout,
+  Fit,
+  Alignment,
+  RuntimeLoader,
+  useRive,
+  useViewModel,
+  useViewModelInstance,
+  useViewModelInstanceNumber,
+} from "@rive-app/react-canvas";
 
 import styles from "./streak-lab.module.css";
 
@@ -31,42 +65,64 @@ if (typeof window !== "undefined") {
   // Servimos el runtime WASM de Rive desde el propio dominio para no
   // depender de un CDN externo ni tocar la Content-Security-Policy global.
   RuntimeLoader.setWasmUrl("/streaks/rive-runtime/rive.wasm");
+  // El .riv no tiene inputs de state machine confirmados (ver nota más
+  // abajo), así que reproducimos sus animaciones lineales reales por
+  // nombre a propósito en vez de un state machine. Silenciamos los avisos
+  // de deprecación de esas dos APIs concretas: es una elección deliberada,
+  // no un olvido.
+  Rive.suppressDeprecationWarnings = ["default-state-machine", "names-array", "animation-names"];
 }
 
 const FROZEN_SRC = "/streaks/streak-frozen.webp";
 const FIRE_SVG_SRC = "/streaks/streak-fire.svg";
 const RIVE_SRC = "/streaks/streak-dynamic.riv";
 
-const DAY_OPTIONS = [0, 1, 3, 7, 14, 30, 60, 100, 365] as const;
+// Nombres reales, confirmados cargando el .riv con el runtime de Rive
+// en Node (no inventados): un único artboard "streak", y estas
+// animaciones. "Timeline 1" es el bucle continuo de la llama; las
+// "Layout_Ndigit" preparan el lienzo de texto para 1/2/3 dígitos; "Pop"
+// es la entrada de celebración del número.
+const VIEW_MODEL_NAME = "UserStreakVM";
+const STREAK_PROPERTY_PATH = "streak";
+const PERMANENT_LOOP_ANIMATION = "Timeline 1";
+const CELEBRATION_ANIMATION = "Pop";
+const DIGIT_LAYOUTS = ["Layout_1digit", "Layout_2digit", "Layout_3digit"] as const;
 
-type Phase = "frozen" | "transitioning" | "active";
+function digitLayoutFor(value: number): (typeof DIGIT_LAYOUTS)[number] {
+  const digits = String(Math.max(0, Math.trunc(value))).length;
+  const index = Math.min(DIGIT_LAYOUTS.length, Math.max(1, digits)) - 1;
+  return DIGIT_LAYOUTS[index];
+}
 
-const TRANSITION_MS_FULL = 2200;
-const TRANSITION_MS_REDUCED = 150;
+const QUICK_TEST_VALUES = [1, 7, 14, 38, 99, 100, 365] as const;
+
+type Phase = "frozen" | "celebrating" | "active";
+
+const ICE_BREAK_MS_FULL = 1400;
+const ICE_BREAK_MS_REDUCED = 120;
+const DEFAULT_CELEBRATION_MS = 2600;
+const MIN_CELEBRATION_MS = 1000;
+const MAX_CELEBRATION_MS = 6000;
 
 /* ------------------------------------------------------------------ */
 /* Capas decorativas                                                    */
 /* ------------------------------------------------------------------ */
 
-function SnowLayer({ seedOffset = 0 }: { seedOffset?: number }) {
+function SnowLayer() {
   const flakes = useMemo(
     () =>
-      Array.from({ length: 22 }, (_, i) => {
-        const seed = i + seedOffset;
-        const size = 2 + ((seed * 37) % 5);
-        return {
-          id: seed,
-          left: (seed * 53.7) % 100,
-          size,
-          duration: 9 + ((seed * 17) % 10),
-          delay: -((seed * 3.1) % 12),
-        };
-      }),
-    [seedOffset],
+      Array.from({ length: 22 }, (_, i) => ({
+        id: i,
+        left: (i * 53.7) % 100,
+        size: 2 + ((i * 37) % 5),
+        duration: 9 + ((i * 17) % 10),
+        delay: -((i * 3.1) % 12),
+      })),
+    [],
   );
 
   return (
-    <div className={styles.snowLayer} aria-hidden="true">
+    <div className={styles.particleLayer} aria-hidden="true">
       {flakes.map((f) => (
         <span
           key={f.id}
@@ -101,7 +157,7 @@ function IceParticles() {
   );
 
   return (
-    <div className={styles.snowLayer} aria-hidden="true">
+    <div className={styles.particleLayer} aria-hidden="true">
       {particles.map((p) => (
         <span
           key={p.id}
@@ -137,7 +193,7 @@ function FrostSparkles() {
   );
 
   return (
-    <div className={styles.snowLayer} aria-hidden="true">
+    <div className={styles.particleLayer} aria-hidden="true">
       {sparkles.map((s) => (
         <span
           key={s.id}
@@ -173,7 +229,7 @@ function EmberParticles() {
   );
 
   return (
-    <div className={styles.snowLayer} aria-hidden="true">
+    <div className={styles.particleLayer} aria-hidden="true">
       {embers.map((e) => (
         <span
           key={e.id}
@@ -194,7 +250,7 @@ function EmberParticles() {
   );
 }
 
-function IceShards({ runKey }: { runKey: number }) {
+function IceBreakEffect({ runKey, breakMs }: { runKey: number; breakMs: number }) {
   const shards = useMemo(
     () =>
       Array.from({ length: 9 }, (_, i) => {
@@ -208,14 +264,31 @@ function IceShards({ runKey }: { runKey: number }) {
           x: Math.cos(angle) * dist,
           y: 50 + Math.abs(Math.sin(angle)) * dist,
           rot: 60 + ((i * 41) % 240),
-          delay: 0.25 + (i % 5) * 0.06,
+          delay: 0.2 + (i % 5) * 0.05,
         };
       }),
     [],
   );
 
+  const crackPaths = [
+    "M50,50 L34,28 M34,28 L24,18 M34,28 L30,38",
+    "M50,50 L70,30 M70,30 L82,20 M70,30 L76,40",
+    "M50,50 L30,66 M30,66 L16,74 M30,66 L22,80",
+    "M50,50 L72,68 M72,68 L84,78 M72,68 L78,84",
+    "M50,50 L50,20",
+    "M50,50 L50,82",
+  ];
+
+  const breakVars = { ["--break-ms" as string]: `${breakMs}ms` } as CSSProperties;
+
   return (
-    <div className={styles.snowLayer} aria-hidden="true" key={runKey}>
+    <div className={styles.breakLayer} key={runKey} aria-hidden="true" style={breakVars}>
+      <svg className={styles.crackSvg} viewBox="0 0 100 100" preserveAspectRatio="xMidYMid meet">
+        {crackPaths.map((d, i) => (
+          <path key={i} d={d} className={styles.crackPath} style={{ animationDelay: `${i * 0.04}s` }} />
+        ))}
+      </svg>
+      <div className={styles.shatterFlash} />
       {shards.map((s) => (
         <span
           key={s.id}
@@ -238,171 +311,166 @@ function IceShards({ runKey }: { runKey: number }) {
   );
 }
 
-function CrackLines({ runKey }: { runKey: number }) {
-  const paths = [
-    "M50,50 L34,28 M34,28 L24,18 M34,28 L30,38",
-    "M50,50 L70,30 M70,30 L82,20 M70,30 L76,40",
-    "M50,50 L30,66 M30,66 L16,74 M30,66 L22,80",
-    "M50,50 L72,68 M72,68 L84,78 M72,68 L78,84",
-    "M50,50 L50,20",
-    "M50,50 L50,82",
-  ];
-  return (
-    <svg
-      key={runKey}
-      className={styles.crackSvg}
-      viewBox="0 0 100 100"
-      preserveAspectRatio="xMidYMid meet"
-      aria-hidden="true"
-    >
-      {paths.map((d, i) => (
-        <path
-          key={i}
-          d={d}
-          className={styles.crackPath}
-          style={{ animationDelay: `${i * 0.05}s` }}
-        />
-      ))}
-    </svg>
-  );
-}
-
-/* ------------------------------------------------------------------ */
-/* Llama Rive                                                           */
-/* ------------------------------------------------------------------ */
-
-function RiveFlame({ riveKey }: { riveKey: number }) {
-  // No se especifican nombres de máquina de estados ni de artboard: no
-  // están garantizados dentro del .riv. Dejamos que el runtime reproduzca
-  // la máquina de estados / animación por defecto del artboard por
-  // defecto, tal y como venga en el archivo original.
-  const { RiveComponent } = useRive({
-    src: RIVE_SRC,
-    autoplay: true,
-    layout: new Layout({ fit: Fit.Contain, alignment: Alignment.Center }),
-  });
-
-  return (
-    <div className={styles.riveCanvasWrap} key={riveKey}>
-      <RiveComponent />
-    </div>
-  );
-}
-
 /* ------------------------------------------------------------------ */
 /* Página                                                               */
 /* ------------------------------------------------------------------ */
 
 export default function StreakLabPage() {
   const reducedMotion = useReducedMotion();
-  const transitionDuration = reducedMotion ? TRANSITION_MS_REDUCED : TRANSITION_MS_FULL;
+  const breakMs = reducedMotion ? ICE_BREAK_MS_REDUCED : ICE_BREAK_MS_FULL;
 
   const [phase, setPhase] = useState<Phase>("frozen");
-  const [days, setDays] = useState<number>(7);
-  const [displayDays, setDisplayDays] = useState(0);
+  const [days, setDays] = useState(7);
+  const [daysInput, setDaysInput] = useState("7");
   const [particlesOn, setParticlesOn] = useState(true);
-  const [ambientOn, setAmbientOn] = useState(true);
-  const [riveKey, setRiveKey] = useState(0);
-  const [transitionKey, setTransitionKey] = useState(0);
+  const [celebrationMs, setCelebrationMs] = useState(DEFAULT_CELEBRATION_MS);
+  const [breakEffectKey, setBreakEffectKey] = useState(0);
+  const [showBreakEffect, setShowBreakEffect] = useState(false);
 
-  const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const counterControls = useRef<ReturnType<typeof animate> | null>(null);
+  // Una sola instancia de Rive para toda la vida de la página: nunca se
+  // desmonta ni se vuelve a montar entre estados.
+  const { rive, RiveComponent } = useRive({
+    src: RIVE_SRC,
+    autoplay: false,
+    layout: new Layout({ fit: Fit.Contain, alignment: Alignment.Center }),
+  });
 
-  const clearPendingTimer = useCallback(() => {
-    if (timerRef.current) {
-      clearTimeout(timerRef.current);
-      timerRef.current = null;
+  const viewModel = useViewModel(rive, { name: VIEW_MODEL_NAME });
+  const viewModelInstance = useViewModelInstance(viewModel, { useDefault: true, rive });
+  const { setValue: setStreakValue } = useViewModelInstanceNumber(
+    STREAK_PROPERTY_PATH,
+    viewModelInstance,
+  );
+
+  const cycleIdRef = useRef(0);
+  const breakTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const celebrationTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const clearTimers = useCallback(() => {
+    if (breakTimerRef.current) {
+      clearTimeout(breakTimerRef.current);
+      breakTimerRef.current = null;
+    }
+    if (celebrationTimerRef.current) {
+      clearTimeout(celebrationTimerRef.current);
+      celebrationTimerRef.current = null;
     }
   }, []);
 
-  useEffect(() => clearPendingTimer, [clearPendingTimer]);
+  useEffect(() => clearTimers, [clearTimers]);
 
-  const animateCounter = useCallback(
-    (to: number) => {
-      counterControls.current?.stop();
-      counterControls.current = animate(displayDays, to, {
-        duration: reducedMotion ? 0.15 : 0.9,
-        ease: [0.22, 1, 0.36, 1],
-        onUpdate: (v) => setDisplayDays(Math.round(v)),
-      });
+  // El número que dibuja el propio .riv viene SIEMPRE de `days`, nunca de
+  // un valor fijo. Se mantiene sincronizado exista o no celebración en
+  // curso, para que al reactivar siempre se muestre el valor correcto.
+  useEffect(() => {
+    setStreakValue(days);
+  }, [days, setStreakValue]);
+
+  const playCelebration = useCallback(
+    (cycleId: number, value: number) => {
+      if (!rive) return;
+      rive.stop();
+      rive.play([digitLayoutFor(value), CELEBRATION_ANIMATION]);
+      setBreakEffectKey((k) => k + 1);
+      setShowBreakEffect(true);
+      breakTimerRef.current = setTimeout(() => {
+        if (cycleIdRef.current === cycleId) setShowBreakEffect(false);
+      }, breakMs);
+
+      const celebrationDuration = Math.max(
+        MIN_CELEBRATION_MS,
+        Math.min(MAX_CELEBRATION_MS, celebrationMs),
+      );
+      celebrationTimerRef.current = setTimeout(() => {
+        if (cycleIdRef.current !== cycleId) return;
+        rive.stop();
+        rive.play([PERMANENT_LOOP_ANIMATION]);
+        setPhase("active");
+      }, celebrationDuration);
     },
-    // displayDays intentionally excluded: we only want the *current*
-    // rendered value as the animation's starting point, not a dependency
-    // that would restart the effect wiring on every tick.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [reducedMotion],
+    [rive, breakMs, celebrationMs],
   );
 
+  const activateStreak = useCallback(() => {
+    cycleIdRef.current += 1;
+    const cycleId = cycleIdRef.current;
+    clearTimers();
+    setStreakValue(days);
+    setPhase("celebrating");
+    playCelebration(cycleId, days);
+  }, [clearTimers, days, playCelebration, setStreakValue]);
+
   const freeze = useCallback(() => {
-    clearPendingTimer();
-    counterControls.current?.stop();
+    cycleIdRef.current += 1;
+    clearTimers();
+    setShowBreakEffect(false);
+    rive?.pause();
     setPhase("frozen");
-    setDisplayDays(0);
-  }, [clearPendingTimer]);
+  }, [clearTimers, rive]);
 
-  const wake = useCallback(() => {
-    if (phase !== "frozen") return;
-    clearPendingTimer();
-    setTransitionKey((k) => k + 1);
-    setPhase("transitioning");
-    timerRef.current = setTimeout(() => {
-      setRiveKey((k) => k + 1);
-      setPhase("active");
-    }, transitionDuration);
-  }, [phase, transitionDuration, clearPendingTimer]);
-
-  const replayTransition = useCallback(() => {
-    clearPendingTimer();
-    counterControls.current?.stop();
-    setDisplayDays(0);
-    setPhase("frozen");
-    // Deja que React confirme el estado "frozen" antes de volver a
-    // disparar la secuencia de despertar.
-    timerRef.current = setTimeout(() => {
-      setTransitionKey((k) => k + 1);
-      setPhase("transitioning");
-      timerRef.current = setTimeout(() => {
-        setRiveKey((k) => k + 1);
-        setPhase("active");
-      }, transitionDuration);
-    }, 30);
-  }, [transitionDuration, clearPendingTimer]);
-
-  const restartAnimation = useCallback(() => {
-    if (phase === "active") {
-      setRiveKey((k) => k + 1);
-      animateCounter(days);
-    } else if (phase === "transitioning") {
-      clearPendingTimer();
-      setTransitionKey((k) => k + 1);
-      timerRef.current = setTimeout(() => {
-        setRiveKey((k) => k + 1);
-        setPhase("active");
-      }, transitionDuration);
-    } else {
-      setTransitionKey((k) => k + 1);
+  const repeatCelebration = useCallback(() => {
+    if (phase === "frozen") {
+      activateStreak();
+      return;
     }
-  }, [phase, days, animateCounter, transitionDuration, clearPendingTimer]);
+    cycleIdRef.current += 1;
+    const cycleId = cycleIdRef.current;
+    clearTimers();
+    setStreakValue(days);
+    setPhase("celebrating");
+    playCelebration(cycleId, days);
+  }, [phase, activateStreak, clearTimers, days, playCelebration, setStreakValue]);
 
-  // Cuando se llega al estado activo, anima el contador hasta `days`.
-  useEffect(() => {
-    if (phase === "active") {
-      animateCounter(days);
+  const jumpToPermanent = useCallback(() => {
+    cycleIdRef.current += 1;
+    clearTimers();
+    setShowBreakEffect(false);
+    if (rive) {
+      rive.stop();
+      rive.play([PERMANENT_LOOP_ANIMATION]);
     }
-    // Solo queremos relanzar el conteo cuando cambia el *destino* (days)
-    // mientras ya estamos activos, o al entrar en 'active'.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [phase, days]);
+    setPhase("active");
+  }, [clearTimers, rive]);
+
+  const restartSequence = useCallback(() => {
+    freeze();
+  }, [freeze]);
+
+  // Si el número cambia mientras se está celebrando, la celebración debe
+  // reflejar el nuevo valor de inmediato (sin quedarse con el anterior).
+  const handleDaysChange = useCallback(
+    (nextValue: number) => {
+      const safe = Number.isFinite(nextValue) ? Math.max(0, Math.trunc(nextValue)) : 0;
+      setDays(safe);
+      setDaysInput(String(safe));
+      if (phase === "celebrating") {
+        cycleIdRef.current += 1;
+        const cycleId = cycleIdRef.current;
+        clearTimers();
+        setStreakValue(safe);
+        playCelebration(cycleId, safe);
+      }
+    },
+    [phase, clearTimers, playCelebration, setStreakValue],
+  );
+
+  const onDaysInputChange = (e: ChangeEvent<HTMLInputElement>) => {
+    const raw = e.target.value;
+    setDaysInput(raw);
+    if (raw === "") return;
+    const parsed = Number(raw);
+    if (Number.isFinite(parsed)) handleDaysChange(parsed);
+  };
 
   const resource =
     phase === "frozen"
       ? "streak-frozen.webp"
-      : phase === "transitioning"
-        ? "streak-frozen.webp → streak-dynamic.riv"
-        : "streak-dynamic.riv";
+      : phase === "celebrating"
+        ? `streak-dynamic.riv (${digitLayoutFor(days)} + ${CELEBRATION_ANIMATION})`
+        : `streak-dynamic.riv (${PERMANENT_LOOP_ANIMATION})`;
 
   const statusLabel =
-    phase === "frozen" ? "Congelada" : phase === "transitioning" ? "Despertando…" : "Activa";
+    phase === "frozen" ? "Congelada" : phase === "celebrating" ? "Celebrando…" : "Activa (permanente)";
 
   return (
     <div
@@ -410,21 +478,21 @@ export default function StreakLabPage() {
         styles.stage,
         phase === "frozen"
           ? styles.stageFrozen
-          : phase === "transitioning"
-            ? styles.stageTransitioning
+          : phase === "celebrating"
+            ? styles.stageCelebrating
             : styles.stageActive,
       ].join(" ")}
     >
       <header style={{ padding: "18px 20px 0" }}>
-        <p className={`${styles.pixelLabel}`} style={{ fontSize: 10, color: "#8fa3c4" }}>
+        <p className={styles.pixelLabel} style={{ fontSize: 10, color: "#8fa3c4" }}>
           PEAKSCORE // STREAK LAB
         </p>
       </header>
 
       <div className={styles.mascotArea}>
         <div className={styles.mascotFrame}>
-          {ambientOn && phase === "frozen" && <div className={styles.frozenGlow} />}
-          {ambientOn && phase === "active" && <div className={styles.warmGlow} />}
+          {phase === "frozen" && <div className={styles.frozenGlow} />}
+          {phase !== "frozen" && <div className={styles.warmGlow} />}
 
           {particlesOn && phase === "frozen" && (
             <>
@@ -433,22 +501,35 @@ export default function StreakLabPage() {
               <FrostSparkles />
             </>
           )}
-          {particlesOn && phase === "active" && <EmberParticles />}
-          {phase === "transitioning" && <CrackLines runKey={transitionKey} />}
-          {phase === "transitioning" && <div className={styles.shatterFlash} />}
-          {particlesOn && phase === "transitioning" && <IceShards runKey={transitionKey} />}
+          {particlesOn && phase !== "frozen" && <EmberParticles />}
+          {showBreakEffect && <IceBreakEffect runKey={breakEffectKey} breakMs={breakMs} />}
 
-          <AnimatePresence mode="sync">
-            {phase !== "active" && (
+          {/* La llama Rive está siempre montada (nunca se desmonta): solo
+              cambiamos qué anima y si está pausada o no. */}
+          <div className={styles.mascotFade} style={{ opacity: phase === "frozen" ? 0 : 1 }}>
+            <Image
+              src={FIRE_SVG_SRC}
+              alt=""
+              aria-hidden="true"
+              width={440}
+              height={440}
+              className={styles.fireSilhouette}
+            />
+            <div className={styles.riveCanvasWrap}>
+              <RiveComponent />
+            </div>
+          </div>
+
+          <AnimatePresence>
+            {phase === "frozen" && (
               <motion.div
                 key="frozen-mascot"
                 className={styles.mascotFade}
                 initial={false}
-                animate={{ opacity: phase === "transitioning" ? [1, 1, 0] : 1 }}
-                transition={{ duration: transitionDuration / 1000, times: [0, 0.55, 1] }}
-                exit={{ opacity: 0, transition: { duration: 0.25 } }}
+                animate={{ opacity: 1 }}
+                exit={{ opacity: 0, transition: { duration: reducedMotion ? 0.05 : 0.5 } }}
               >
-                <div className={phase === "frozen" ? styles.breathing : undefined}>
+                <div className={styles.breathing}>
                   <Image
                     src={FROZEN_SRC}
                     alt="Mascota de la racha, congelada en hielo"
@@ -460,26 +541,6 @@ export default function StreakLabPage() {
                 </div>
               </motion.div>
             )}
-
-            {phase === "active" && (
-              <motion.div
-                key="active-flame"
-                className={styles.mascotFade}
-                initial={{ opacity: 0, scale: 0.92 }}
-                animate={{ opacity: 1, scale: 1 }}
-                transition={{ duration: reducedMotion ? 0.1 : 0.6, ease: "easeOut" }}
-              >
-                <Image
-                  src={FIRE_SVG_SRC}
-                  alt=""
-                  aria-hidden="true"
-                  width={440}
-                  height={440}
-                  className={styles.fireSilhouette}
-                />
-                <RiveFlame riveKey={riveKey} />
-              </motion.div>
-            )}
           </AnimatePresence>
         </div>
       </div>
@@ -488,37 +549,56 @@ export default function StreakLabPage() {
         <p className={styles.silkLabel} style={{ fontSize: 13, color: "#cfe0ff", margin: "0 0 6px" }}>
           {phase === "active"
             ? "¡Tu llama está despierta!"
-            : phase === "transitioning"
+            : phase === "celebrating"
               ? "El hielo se está rompiendo…"
               : "«Tu llama está esperando despertar»"}
-        </p>
-        <p
-          className={`${styles.pixelLabel} ${styles.counterValue}`}
-          style={{ fontSize: 22, color: phase === "active" ? "#ffcf8a" : "#bfe6ff" }}
-        >
-          {displayDays} {displayDays === 1 ? "día" : "días"}
         </p>
       </div>
 
       <div className={styles.panel}>
         <div className={styles.panelRow}>
+          <label className={styles.silkLabel} style={{ fontSize: 10, color: "#90a0bd" }} htmlFor="streak-days-input">
+            currentStreak:
+          </label>
+          <input
+            id="streak-days-input"
+            className={styles.numberInput}
+            type="number"
+            min={0}
+            max={99999}
+            value={daysInput}
+            onChange={onDaysInputChange}
+          />
+          <span className={styles.silkLabel} style={{ fontSize: 10, color: "#90a0bd" }}>
+            pruebas:
+          </span>
+          {QUICK_TEST_VALUES.map((d) => (
+            <button
+              key={d}
+              type="button"
+              className={`${styles.chip} ${days === d ? styles.chipActive : ""}`}
+              onClick={() => handleDaysChange(d)}
+            >
+              {d}
+            </button>
+          ))}
+        </div>
+
+        <div className={styles.panelRow}>
+          <button type="button" className={`${styles.btn} ${styles.btnPrimary}`} onClick={activateStreak}>
+            🔥 Activar racha
+          </button>
           <button type="button" className={`${styles.btn} ${styles.btnFrost}`} onClick={freeze}>
-            ❄ Congelar racha
+            ❄ Congelar
           </button>
-          <button
-            type="button"
-            className={`${styles.btn} ${styles.btnPrimary}`}
-            onClick={wake}
-            disabled={phase !== "frozen"}
-            style={phase !== "frozen" ? { opacity: 0.45, cursor: "not-allowed" } : undefined}
-          >
-            🔥 Despertar llama
+          <button type="button" className={styles.btn} onClick={repeatCelebration}>
+            ⟳ Repetir celebración
           </button>
-          <button type="button" className={styles.btn} onClick={restartAnimation}>
-            ↻ Reiniciar animación
+          <button type="button" className={styles.btn} onClick={jumpToPermanent}>
+            ⏭ Saltar a permanente
           </button>
-          <button type="button" className={styles.btn} onClick={replayTransition}>
-            ⟳ Reproducir transición
+          <button type="button" className={styles.btn} onClick={restartSequence}>
+            ↻ Reiniciar secuencia
           </button>
           <button
             type="button"
@@ -527,29 +607,22 @@ export default function StreakLabPage() {
           >
             {particlesOn ? "Partículas: ON" : "Partículas: OFF"}
           </button>
-          <button
-            type="button"
-            className={`${styles.btn} ${ambientOn ? styles.btnToggleOn : ""}`}
-            onClick={() => setAmbientOn((v) => !v)}
-          >
-            {ambientOn ? "Ambiente: ON" : "Ambiente: OFF"}
-          </button>
         </div>
 
         <div className={styles.panelRow}>
-          <span className={styles.silkLabel} style={{ fontSize: 10, color: "#90a0bd" }}>
-            Días de racha:
-          </span>
-          {DAY_OPTIONS.map((d) => (
-            <button
-              key={d}
-              type="button"
-              className={`${styles.chip} ${days === d ? styles.chipActive : ""}`}
-              onClick={() => setDays(d)}
-            >
-              {d}
-            </button>
-          ))}
+          <label className={styles.silkLabel} style={{ fontSize: 10, color: "#90a0bd" }} htmlFor="celebration-ms">
+            Duración celebración: {(celebrationMs / 1000).toFixed(1)}s
+          </label>
+          <input
+            id="celebration-ms"
+            type="range"
+            className={styles.slider}
+            min={MIN_CELEBRATION_MS}
+            max={MAX_CELEBRATION_MS}
+            step={100}
+            value={celebrationMs}
+            onChange={(e) => setCelebrationMs(Number(e.target.value))}
+          />
         </div>
 
         <div className={styles.infoGrid}>
@@ -558,11 +631,11 @@ export default function StreakLabPage() {
             <div className={styles.infoCardValue}>{statusLabel}</div>
           </div>
           <div className={styles.infoCard}>
-            <div className={styles.infoCardLabel}>Días de racha</div>
+            <div className={styles.infoCardLabel}>currentStreak</div>
             <div className={styles.infoCardValue}>{days}</div>
           </div>
           <div className={styles.infoCard}>
-            <div className={styles.infoCardLabel}>Recurso utilizado</div>
+            <div className={styles.infoCardLabel}>Recurso / animación</div>
             <div className={styles.infoCardValue}>{resource}</div>
           </div>
         </div>

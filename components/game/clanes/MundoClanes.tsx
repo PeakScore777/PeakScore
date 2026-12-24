@@ -105,7 +105,7 @@ function etiqueta(txt: string, fs: number, color: string, dpr: number) {
 }
 const ZONAS_POR_TAMANO = [...ZONAS].sort((a, b) => b.r - a.r);
 
-export default function MundoClanes({ activo = true, fortalezas, propio, regiones, exploradas, puedeAtacar, guerraViva, terrenos, terrenosActivos, puedeComprar, coins, sumaPropia, onComprar, edificios, edificiosActivos, honor, bosquesDespejados, despejeActivo, patrullas, onDespejar, onConstruir, onDemoler, foco, onExplorar, onAtacar, onFundar }: {
+export default function MundoClanes({ activo = true, fortalezas, propio, regiones, exploradas, puedeAtacar, guerraViva, terrenos, terrenosActivos, puedeComprar, coins, sumaPropia, nivelesPropias, onComprar, edificios, edificiosActivos, honor, bosquesDespejados, despejeActivo, patrullas, onDespejar, onConstruir, onDemoler, foco, onExplorar, onAtacar, onFundar }: {
   /** Con false el mapa sigue montado (conserva motor, chunks, workers, cámara) pero no pinta ni consume CPU. */
   activo?: boolean;
   fortalezas: Fortaleza[];
@@ -120,8 +120,9 @@ export default function MundoClanes({ activo = true, fortalezas, propio, regione
   terrenosActivos: boolean;
   puedeComprar: boolean;
   coins: number | null;
-  /** Suma real de niveles de mis estructuras (para dibujar mi fortaleza igual que en su pantalla). */
+  /** Suma y niveles reales de mis estructuras; no se estiman desde el nivel del clan. */
   sumaPropia: number | null;
+  nivelesPropias: Record<string, number> | null;
   onComprar: (lote: Lote) => Promise<void>;
   /** Edificios guardados de cada clan (id del clan → lista). */
   edificios: Record<string, Edificio[]>;
@@ -248,6 +249,7 @@ export default function MundoClanes({ activo = true, fortalezas, propio, regione
     const m = pos.find((f) => f.id === propio);
     return m ? { plaza: { x: m.px, y: m.py }, nivel: m.nivel, lotes: terrenos[m.id] ?? [], edificios: edificios[m.id] ?? [] } : null;
   }, [pos, propio, terrenos, edificios]);
+  const nivelPropio = pos.find((f) => f.id === propio)?.nivel ?? 1;
   const ctxRef = useRef(ctxConstruir);
   useEffect(() => { edificiosRef.current = edificios; ctxRef.current = ctxConstruir; colocandoRef.current = colocando; confirmarConstruccionRef.current = confirmarConstruccion; });
   const terrRef = useRef(terr);
@@ -307,8 +309,11 @@ export default function MundoClanes({ activo = true, fortalezas, propio, regione
         c.width = FW;
         c.height = FH + PAD_FORTALEZA;
         const lv = Math.min(5, Math.ceil(f.nivel / 8));
-        const niveles = Object.fromEntries(["murallas", "torres", "porton", "salon", "cuartel", "herreria", "biblioteca", "establos", "almacen", "jardines", "estandartes", "vigia"].map((k) => [k, k === "porton" ? lv * 8 : lv]));
-        // De los demás solo se conoce el nivel del clan: se estima cuánto han construido.
+        const niveles = Object.fromEntries(["murallas", "torres", "porton", "salon", "cuartel", "herreria", "biblioteca", "establos", "almacen", "jardines", "estandartes", "vigia"].map((k) => [
+          k,
+          f.id === propio && nivelesPropias ? (nivelesPropias[k] ?? 0) : k === "porton" ? lv * 8 : lv,
+        ]));
+        // El clan propio usa exactamente las estructuras persistidas; para otros clanes se mantiene una estimación visual.
         const suma = f.id === propio && sumaPropia != null ? sumaPropia : f.nivel * 6;
         const g = c.getContext("2d")!;
         g.translate(0, PAD_FORTALEZA);
@@ -319,7 +324,7 @@ export default function MundoClanes({ activo = true, fortalezas, propio, regione
       if (alive) setThumbs(out);
     });
     return () => { alive = false; };
-  }, [fortalezas, propio, sumaPropia]);
+  }, [fortalezas, propio, sumaPropia, nivelesPropias]);
 
   const fitZ = () => {
     const el = wrap.current;
@@ -938,12 +943,21 @@ export default function MundoClanes({ activo = true, fortalezas, propio, regione
               {DISTRITOS.map((d) => <button key={d.id} type="button" role="tab" aria-selected={distrito === d.id} data-on={distrito === d.id} onClick={() => setDistrito(d.id)}>{d.nombre}</button>)}
             </div>
             <ul className={styles.edLista}>
-              {CATALOGO.filter((t) => t.distrito === distrito).map((t) => (
-                <li key={t.id}>
-                  <div><b>{t.nombre}</b><small>{t.nota} · {t.w}×{t.h} m</small></div>
-                  <button type="button" className={styles.btnGold} disabled={honor != null && honor < t.honor} onClick={() => { setColocando(t); setCatalogo(false); limpiarFant(); setMotivoFant(""); }}>{t.honor} honor</button>
-                </li>
-              ))}
+              {CATALOGO.filter((t) => t.distrito === distrito).map((t) => {
+                const bloqueadoNivel = nivelPropio < t.requiereNivel;
+                const faltaHonor = honor != null && honor < t.honor;
+                return (
+                  <li key={t.id} data-locked={bloqueadoNivel || undefined}>
+                    <div>
+                      <b>{t.nombre}</b>
+                      <small>{t.nota} · {t.w}×{t.h} m{bloqueadoNivel ? ` · Se desbloquea en nivel ${t.requiereNivel}` : ""}</small>
+                    </div>
+                    <button type="button" className={styles.btnGold} disabled={bloqueadoNivel || faltaHonor} onClick={() => { setColocando(t); setCatalogo(false); limpiarFant(); setMotivoFant(""); }}>
+                      {bloqueadoNivel ? `Nivel ${t.requiereNivel}` : faltaHonor ? `Faltan ${(t.honor - (honor ?? 0)).toLocaleString("es-CO")} honor` : `${t.honor} honor`}
+                    </button>
+                  </li>
+                );
+              })}
               {!CATALOGO.some((t) => t.distrito === distrito) && <li><small>Pronto: aún no hay edificios en este distrito.</small></li>}
             </ul>
           </div>

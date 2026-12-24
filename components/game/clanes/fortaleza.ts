@@ -68,18 +68,18 @@ export function loadFortalezaAssets(): Promise<FortalezaAssets> {
       return img ? [member.slug, img] as const : null;
     }));
     const village = Object.fromEntries(villageEntries.filter((entry): entry is readonly [string, HTMLImageElement] => entry !== null));
-    const [map, gate, torch, chest, fire, ...characters] = await Promise.all([
+    const [map, gate, torch, chest, fire] = await Promise.all([
       optionalImage("/game/el-dorado/clanes/fortress/map.png"),
       optionalImage("/game/el-dorado/clanes/fortress/gate.png"),
       optionalImage("/game/el-dorado/clanes/fortress/torch.png"),
       optionalImage("/game/el-dorado/clanes/fortress/chest.png"),
       optionalImage("/game/el-dorado/clanes/fortress/fire.png"),
-      ...Array.from({ length: 9 }, async (_, i) => {
-        const base = "/game/el-dorado/clanes/fortress/characters/character-" + (i + 1) + "/";
-        const [idle, walk] = await Promise.all([optionalImage(base + "idle.png"), optionalImage(base + "walk.png")]);
-        return idle && walk ? { idle, walk } : null;
-      }),
     ]);
+    const characterResults = await Promise.all(Array.from({ length: 9 }, async (_, i) => {
+      const base = "/game/el-dorado/clanes/fortress/characters/character-" + (i + 1) + "/";
+      const [idle, walk] = await Promise.all([optionalImage(base + "idle.png"), optionalImage(base + "walk.png")]);
+      return idle && walk ? { idle, walk } : null;
+    }));
     return {
       village,
       map,
@@ -87,7 +87,7 @@ export function loadFortalezaAssets(): Promise<FortalezaAssets> {
       torch,
       chest,
       fire,
-      characters: characters.filter((item): item is CharacterSheet => item !== null),
+      characters: characterResults.filter((item): item is CharacterSheet => item !== null),
     };
   })().catch((error: unknown) => {
     assetsPromise = null;
@@ -239,8 +239,8 @@ function drawPatrols(g: CanvasRenderingContext2D, a: FortalezaAssets, d: Fortale
 function drawCourtyard(g: CanvasRenderingContext2D, a: FortalezaAssets, d: FortalezaDatos, t: number, stage: number) {
   const n = (key: string) => Math.max(0, d.niveles[key] ?? 0);
   if (stage < 3) {
-    drawVillage(g, a, "village-cottage-b", 360, 270, 1.6);
-    if (n("salon") > 0) drawVillage(g, a, n("salon") >= 25 ? "village-church" : n("salon") >= 9 ? "village-tavern" : "village-cottage-a", 355, 260, 1.22);
+    const home = n("salon") >= 25 ? "village-church" : n("salon") >= 9 ? "village-tavern" : n("salon") > 0 ? "village-cottage-a" : "village-cottage-b";
+    drawVillage(g, a, home, 360, 270, n("salon") > 0 ? 1.45 : 1.6);
   } else if (n("salon") > 0) {
     const main = n("salon") >= 25 ? "village-church" : n("salon") >= 9 ? "village-tavern" : "village-cottage-a";
     drawVillage(g, a, main, 454, 205, 1.13);

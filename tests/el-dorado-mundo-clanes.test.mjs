@@ -336,3 +336,35 @@ test("despeje: elimina árboles cuya copa toca el territorio aunque el tronco es
   assert.equal(T.rectanguloTocaTerritorio(territorio, 9, 4, 14, 6), true);
   assert.equal(T.rectanguloTocaTerritorio(territorio, 11, 11, 12, 12), false);
 });
+
+
+test("plazas de fundación: el marcador desaparece al quedar dentro de una propiedad comprada", async () => {
+  const T = await jiti.import("../lib/game/clanes/mundo/territorio.ts");
+  const propiedad = [{ x: 50, y: 50, r: 80, poly: [[0, 0], [100, 0], [100, 100], [0, 100]] }];
+  assert.equal(T.plazaFundacionOcupada(propiedad, 48, 50, 62), true);
+  assert.equal(T.plazaFundacionOcupada(propiedad, 240, 240, 62), false);
+});
+
+test("patrullas: los soldados recorren una ruta continua y animan cuatro cuadros direccionales", async () => {
+  const R = await jiti.import("../lib/game/clanes/patrullas.ts");
+  const a = R.pasoPatrulla(500, 600, 0, 0, 4);
+  const b = R.pasoPatrulla(500, 600, 9000, 0, 4);
+  const otros = R.pasoPatrulla(500, 600, 0, 1, 4);
+  assert.notDeepEqual([a.x, a.y], [b.x, b.y], "la patrulla debe caminar con el paso del tiempo");
+  assert.notDeepEqual([a.x, a.y], [otros.x, otros.y], "cada soldado debe tener un desfase propio");
+  assert.ok(["up", "down", "left", "right"].includes(a.direccion));
+  assert.ok(a.cuadro >= 0 && a.cuadro < 4);
+  assert.ok(Math.abs(Math.hypot(a.x - 500, a.y - 600) - 72) < 15);
+});
+
+test("patrullas: el ejército publica grupos asignados y el mapa carga sprites de caminar", async () => {
+  const { readFileSync } = await import("node:fs");
+  const app = readFileSync(new URL("../components/game/clanes/ClanesApp.tsx", import.meta.url), "utf8");
+  const pantalla = readFileSync(new URL("../components/game/clanes/EjercitoPantalla.tsx", import.meta.url), "utf8");
+  const mapa = readFileSync(new URL("../components/game/clanes/MundoClanes.tsx", import.meta.url), "utf8");
+  assert.match(app, /api<EstadoEjercitoMapa>\("\/api\/el-dorado\/clanes\/ejercito"\)/);
+  assert.match(pantalla, /g\.destino === "patrulla" && !g\.entrenando/);
+  assert.match(mapa, /_walk_\$\{direccion\}\.png/);
+  assert.match(mapa, /pasoPatrulla\(/);
+  assert.match(mapa, /patrullas, spritesPatrulla/);
+});

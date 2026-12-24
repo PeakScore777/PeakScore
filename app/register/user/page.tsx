@@ -287,7 +287,7 @@ export default function RegisterPage() {
       if (emailPolicyCheckError) {
         console.error("[PeakScore] No se pudo comprobar la política de dominios del registro.", {
           code: emailPolicyCheckError.code ?? "UNKNOWN",
-          status: emailPolicyCheckError.status ?? "UNKNOWN",
+          details: emailPolicyCheckError.details ?? "No hay detalles adicionales.",
         });
         const message = "No pudimos comprobar este correo en este momento. Inténtalo nuevamente.";
         setEmailPolicyMessage(message);

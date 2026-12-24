@@ -17,16 +17,37 @@ export type FortalezaDatos = {
 type ManifestMember = { slug: string; files: Array<{ path: string }> };
 type VillageManifest = { members: ManifestMember[] };
 type CharacterSheet = { idle: HTMLImageElement; walk: HTMLImageElement };
+type Direction4 = "down" | "up" | "left" | "right";
 type KingdomManifestEntry = { key: string; file: string; frameW: number; frameH: number; frames: number; fps?: number };
 type KingdomManifest = { name?: string; cellSize?: number; assets: KingdomManifestEntry[] };
 export type KingdomSprite = { image: HTMLImageElement; frameW: number; frameH: number; frames: number; fps: number };
 type LegacyBuilding = { image: string; w: number; h: number; frames: number };
-type LegacyManifest = { village: { buildings: Record<string, LegacyBuilding> }; tiles: { image: string; size: number } };
+type LegacyDeco = { image: string; w: number; h: number; frames?: number; fps?: number };
+type VecinoPoseMeta = { fw: number; fh: number; frames: number; fps: number; dirs: Record<Direction4, string> };
+type VecinoMeta = { idle: VecinoPoseMeta; walk: VecinoPoseMeta };
+type FaunaAnimationMeta = { rows: Record<Direction4, number>; frames: number; fps: number; loop?: boolean };
+type FaunaMeta = { image: string; fw: number; fh: number; anims: Record<string, FaunaAnimationMeta> };
+type LegacyManifest = {
+  village: { buildings: Record<string, LegacyBuilding>; animals?: Record<string, unknown> };
+  tiles: { image: string; size: number };
+  deco?: Record<string, LegacyDeco>;
+  vecinos?: Record<string, VecinoMeta>;
+  fauna?: Record<string, FaunaMeta>;
+};
+export type VecinoPose = { dirs: Record<Direction4, HTMLImageElement>; frameW: number; frameH: number; frames: number; fps: number };
+export type VecinoSprite = { idle: VecinoPose; walk: VecinoPose };
+export type FaunaSprite = { image: HTMLImageElement; frameW: number; frameH: number; anims: Record<string, FaunaAnimationMeta> };
 export type FortalezaAssets = {
   /** Catálogo original: los edificios que se construyen directamente en las parcelas siguen usándolo. */
   m: LegacyManifest;
   imgs: Record<string, HTMLImageElement>;
   village: Record<string, HTMLImageElement>;
+  /** 179 decoraciones y variantes de StarterVillage + Serene: ya están publicadas en /sv y /serene. */
+  deco: Record<string, KingdomSprite>;
+  /** Hojas direccionales reales de habitantes de aldea (vecinos, granjeros, comerciantes y niños). */
+  vecinos: Record<string, VecinoSprite>;
+  /** Fauna con ciclos idle/walk del manifiesto general de El Dorado. */
+  fauna: Record<string, FaunaSprite>;
   /** Subconjunto curado de CastleKingdom; no se carga el pack fuente completo al navegador. */
   kingdom: Record<string, KingdomSprite>;
   /** Estructura del castillo (muros, torres, escaleras, suelos de piedra) sin césped ni caminos: ver scripts/fortaleza. */
@@ -92,20 +113,12 @@ export function loadFortalezaAssets(): Promise<FortalezaAssets> {
       ? await kingdomResponse.json() as KingdomManifest
       : { assets: [] as KingdomManifestEntry[] };
     const m = await legacyResponse.json() as LegacyManifest;
-    const legacyNames = [
-      "house_small_green", "house_small_red", "house_large_red", "house_large_blue", "inn",
-      "market_stall_bread", "market_stall_fruit", "shop_bakery", "shop_potions", "shop_smithy_sign",
-      "blacksmith_forge_anim", "barn", "windmill_anim", "chapel", "fountain_anim", "well",
-      "village-grass-tile-32", "village-dirt-path-32", "village-cobblestone-32", "village-farmland-32",
-      "village-wood-floor-32", "village-water-tile-32", "village-cottage-a", "village-cottage-b",
-      "village-tavern", "village-blacksmith", "village-shop", "village-church", "village-windmill",
-      "village-stable", "village-well-32", "village-bridge", "village-market-stall", "village-fence-section",
-      "village-stone-wall", "village-oak-tree", "village-bush", "village-hedge-tile", "village-flower-bed",
-      "village-crop-row", "village-barrel", "village-crate-32", "village-sign", "village-lamppost-32",
-      "village-bench", "village-haystack", "village-cart", "village-bucket", "village-flag",
-      "village-campfire", "village-scarecrow",
-    ];
-    const [villageEntries, legacyEntries, kingdomEntries] = await Promise.all([
+    // Cargamos exactamente los 21 edificios del manifiesto, no aliases que no existen en él.
+    const legacyNames = Object.keys(m.village.buildings ?? {});
+    const neighborNames = ["villager", "farmer", "merchant", "child", "elder", "innkeeper"] as const;
+    const faunaNames = ["chicken", "cat", "dog", "rabbit", "horse"] as const;
+    const directions = ["down", "up", "left", "right"] as const;
+    const [villageEntries, legacyEntries, kingdomEntries, decoEntries, vecinoEntries, faunaEntries] = await Promise.all([
       Promise.all((manifest.members ?? []).map(async (member) => {
       const file = member.files?.[0]?.path;
       if (!file) return null;
@@ -127,10 +140,46 @@ export function loadFortalezaAssets(): Promise<FortalezaAssets> {
           fps: Math.max(1, entry.fps || 6),
         }] as const : null;
       })),
+      // Los 179 sprites de StarterVillage y Serene ya están publicados en /sv y /serene.
+      // Sus dimensiones por frame salen del mismo manifest usado por el mapa del mundo.
+      Promise.all(Object.entries(m.deco ?? {}).map(async ([key, entry]) => {
+        const img = await optionalImage(entry.image);
+        return img ? [key, {
+          image: img,
+          frameW: entry.w,
+          frameH: entry.h,
+          frames: Math.max(1, entry.frames || 1),
+          fps: Math.max(1, entry.fps || 6),
+        }] as const : null;
+      })),
+      Promise.all(neighborNames.map(async (name) => {
+        const meta = m.vecinos?.[name];
+        if (!meta) return null;
+        const loadPose = async (pose: VecinoPoseMeta): Promise<VecinoPose | null> => {
+          const loaded = await Promise.all(directions.map(async (dir) => {
+            const image = await optionalImage(pose.dirs[dir]);
+            return image ? [dir, image] as const : null;
+          }));
+          if (loaded.some((item) => item === null)) return null;
+          const dirs = Object.fromEntries(loaded.filter((item): item is readonly [Direction4, HTMLImageElement] => item !== null)) as Record<Direction4, HTMLImageElement>;
+          return { dirs, frameW: pose.fw, frameH: pose.fh, frames: pose.frames, fps: pose.fps };
+        };
+        const [idle, walk] = await Promise.all([loadPose(meta.idle), loadPose(meta.walk)]);
+        return idle && walk ? [name, { idle, walk }] as const : null;
+      })),
+      Promise.all(faunaNames.map(async (name) => {
+        const meta = m.fauna?.[name];
+        if (!meta) return null;
+        const image = await optionalImage(meta.image);
+        return image ? [name, { image, frameW: meta.fw, frameH: meta.fh, anims: meta.anims }] as const : null;
+      })),
     ]);
     const village = Object.fromEntries(villageEntries.filter((entry): entry is readonly [string, HTMLImageElement] => entry !== null));
     const imgs = Object.fromEntries(legacyEntries.filter((entry): entry is readonly [string, HTMLImageElement] => entry !== null));
     const kingdom = Object.fromEntries(kingdomEntries.filter((entry): entry is readonly [string, KingdomSprite] => entry !== null));
+    const deco = Object.fromEntries(decoEntries.filter((entry): entry is readonly [string, KingdomSprite] => entry !== null));
+    const vecinos = Object.fromEntries(vecinoEntries.filter((entry): entry is readonly [string, VecinoSprite] => entry !== null));
+    const fauna = Object.fromEntries(faunaEntries.filter((entry): entry is readonly [string, FaunaSprite] => entry !== null));
     const [estructura, capas, gate, torch, chest, fire] = await Promise.all([
       optionalImage("/game/el-dorado/clanes/fortress/capas/estructura.png"),
       fetch("/game/el-dorado/clanes/fortress/capas/mapa.json").then((r) => (r.ok ? r.json() as Promise<MapaCapas> : null)).catch(() => null),
@@ -148,6 +197,9 @@ export function loadFortalezaAssets(): Promise<FortalezaAssets> {
       m,
       imgs,
       village,
+      deco,
+      vecinos,
+      fauna,
       kingdom,
       estructura,
       capas,
@@ -168,7 +220,7 @@ export function etapaVisualDe(niveles: Record<string, number>): number {
   return etapaPorMurallas(niveles.murallas ?? 0);
 }
 
-export const asset = (a: FortalezaAssets, slug: string) => a.village[slug] ?? null;
+export const asset = (a: FortalezaAssets, slug: string) => a.village[slug] ?? a.imgs[slug] ?? a.deco[slug]?.image ?? null;
 const nivelDe = (d: FortalezaDatos, clave: string) => Math.max(0, Math.min(40, Math.floor(Number(d.niveles[clave] ?? 0)) || 0));
 
 function drawGrass(g: CanvasRenderingContext2D, a: FortalezaAssets) {

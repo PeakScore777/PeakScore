@@ -419,7 +419,7 @@ export default function ConstructorReino({ plaza, nivel, lotes, edificiosViejos,
     for (const q of nuevas) origenesTemporales.current.set(q.id, { ...q });
     saldoLocal.current = Math.max(0, saldoLocal.current - (modoAdmin ? 0 : honor));
     aplicarPiezasLocales(piezasSimuladas);
-    setPista(`${unicas.length} ${unicas.length === 1 ? "pieza colocada" : "tramos colocados"} · ${modoAdmin ? "sin costo" : `-${fmt(honor)} de honor`}.`);
+    setPista(`${unicos.length} ${unicos.length === 1 ? "pieza colocada" : "tramos colocados"} · ${modoAdmin ? "sin costo" : `-${fmt(honor)} de honor`}.`);
 
     void encolarEscritura(async () => {
       let r: { ok: boolean; data: { error?: string } };

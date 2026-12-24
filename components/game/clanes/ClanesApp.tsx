@@ -158,6 +158,11 @@ export default function ClanesApp() {
   const [arriba, setArriba] = useState(78);
   const principal = useRef<HTMLElement>(null);
   const enMapa = tab === "mapa";
+  // Debe ejecutarse en todos los renders, incluso mientras panel está cargando o hay un error.
+  const nivelesPropias = useMemo(
+    () => panel?.estructuras ? Object.fromEntries(Object.entries(panel.estructuras).map(([k, v]) => [k, v.nivel])) : null,
+    [panel?.estructuras],
+  );
 
   // El mapa ocupa todo el alto bajo la barra global: se mide dónde empieza y se bloquea el scroll de la página.
   useLayoutEffect(() => {
@@ -218,11 +223,6 @@ export default function ClanesApp() {
   const clan = panel.clan;
   const rol = panel.yo?.rol;
   const puede = (accion: "mejorar" | "guerra" | "invitar" | "gestionar") => rol && (accion === "invitar" ? rol !== "miembro" : rol === "lider" || rol === "colider");
-  const nivelesPropias = useMemo(
-    () => panel.estructuras ? Object.fromEntries(Object.entries(panel.estructuras).map(([k, v]) => [k, v.nivel])) : null,
-    [panel.estructuras],
-  );
-
   const mapaProps = {
     fortalezas: panel.fortalezas, propio: clan?.id ?? null, regiones: panel.regiones, exploradas: panel.exploradas,
     puedeAtacar: Boolean(clan && puede("guerra")),

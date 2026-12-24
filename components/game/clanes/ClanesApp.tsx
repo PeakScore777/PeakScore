@@ -161,7 +161,7 @@ export default function ClanesApp() {
   // Debe ejecutarse en todos los renders, incluso mientras panel está cargando o hay un error.
   const nivelesPropias = useMemo(
     () => panel?.estructuras ? Object.fromEntries(Object.entries(panel.estructuras).map(([k, v]) => [k, v.nivel])) : null,
-    [panel?.estructuras],
+    [panel],
   );
 
   // El mapa ocupa todo el alto bajo la barra global: se mide dónde empieza y se bloquea el scroll de la página.
@@ -235,6 +235,8 @@ export default function ClanesApp() {
       const id = p.clan.id;
       return { ...p, clan: { ...p.clan, ...(e.honor_disponible != null ? { honor_disponible: e.honor_disponible } : {}) }, edificios: { ...(p.edificios ?? {}), [id]: [...((p.edificios ?? {})[id] ?? []).filter((x) => x.id !== e.id), { id: e.id, tipo: e.tipo, x: e.x, y: e.y }] } };
     })).ok,
+    onMover: async (id: string, x: number, y: number) =>
+      (await act({ accion: "mover", id, x, y }, "Edificio movido.", (p) => (p.clan ? { ...p, edificios: { ...(p.edificios ?? {}), [p.clan.id]: ((p.edificios ?? {})[p.clan.id] ?? []).map((q) => (q.id === id ? { ...q, x, y } : q)) } } : p))).ok,
     onDemoler: async (id: string) => {
       await act({ accion: "demoler", id }, "Edificio demolido.", (p) => (p.clan ? { ...p, edificios: { ...(p.edificios ?? {}), [p.clan.id]: ((p.edificios ?? {})[p.clan.id] ?? []).filter((x) => x.id !== id) } } : p));
     },

@@ -105,7 +105,7 @@ function etiqueta(txt: string, fs: number, color: string, dpr: number) {
 }
 const ZONAS_POR_TAMANO = [...ZONAS].sort((a, b) => b.r - a.r);
 
-export default function MundoClanes({ activo = true, fortalezas, propio, regiones, exploradas, puedeAtacar, guerraViva, terrenos, terrenosActivos, puedeComprar, coins, sumaPropia, nivelesPropias, onComprar, edificios, edificiosActivos, honor, bosquesDespejados, despejeActivo, patrullas, onDespejar, onConstruir, onDemoler, foco, onExplorar, onAtacar, onFundar }: {
+export default function MundoClanes({ activo = true, fortalezas, propio, regiones, exploradas, puedeAtacar, guerraViva, terrenos, terrenosActivos, puedeComprar, coins, sumaPropia, nivelesPropias, onComprar, edificios, edificiosActivos, honor, bosquesDespejados, despejeActivo, patrullas, onDespejar, onConstruir, onMover, onDemoler, foco, onExplorar, onAtacar, onFundar }: {
   /** Con false el mapa sigue montado (conserva motor, chunks, workers, cámara) pero no pinta ni consume CPU. */
   activo?: boolean;
   fortalezas: Fortaleza[];
@@ -135,6 +135,7 @@ export default function MundoClanes({ activo = true, fortalezas, propio, regione
   patrullas: GrupoPatrulla[];
   onDespejar: () => Promise<boolean>;
   onConstruir: (tipo: string, nombre: string, x: number, y: number) => Promise<boolean>;
+  onMover: (id: string, x: number, y: number) => Promise<boolean>;
   onDemoler: (id: string) => Promise<void>;
   /** Pide a la cámara volar a un punto (k cambia en cada pedido). */
   foco?: { x: number; y: number; z: number; k: number } | null;
@@ -160,11 +161,14 @@ export default function MundoClanes({ activo = true, fortalezas, propio, regione
   const [catalogo, setCatalogo] = useState(false);
   const [distrito, setDistrito] = useState<Distrito>("residencial");
   const [colocando, setColocando] = useState<TipoEdificio | null>(null);
+  /** Edificio que se está moviendo (null = se está construyendo uno nuevo). */
+  const [moviendo, setMoviendo] = useState<string | null>(null);
   const colocandoRef = useRef<TipoEdificio | null>(null);
   /** Bloqueo síncrono: mientras hay una construcción pendiente no se acepta otra (doble clic, toques repetidos). */
   const buildInFlightRef = useRef(false);
   const [construyendo, setConstruyendo] = useState(false);
   const limpiarFant = useRef(() => { fantasma.current = null; }).current;
+  const moviendoRef = useRef<string | null>(null);
   const confirmarConstruccionRef = useRef<(ct: TipoEdificio, x: number, y: number) => void>(() => {});
   const confirmarConstruccion = (ct: TipoEdificio, x: number, y: number) => {
     if (buildInFlightRef.current) return;
@@ -173,8 +177,8 @@ export default function MundoClanes({ activo = true, fortalezas, propio, regione
     reanimar.current = true;
     // La posición enviada es exactamente la que se validó y confirmó (se congela en el fantasma).
     fantasma.current = { x, y, ok: true, motivo: "" };
-    void onConstruir(ct.id, ct.nombre, x, y)
-      .then((ok) => { if (ok) { setColocando(null); fantasma.current = null; setMotivoFant(""); } else setMotivoFant("No se pudo construir. Puedes intentarlo de nuevo."); })
+    void (moviendoRef.current ? onMover(moviendoRef.current, x, y) : onConstruir(ct.id, ct.nombre, x, y))
+      .then((ok) => { if (ok) { setColocando(null); setMoviendo(null); fantasma.current = null; setMotivoFant(""); } else setMotivoFant("No se pudo construir. Puedes intentarlo de nuevo."); })
       .catch(() => setMotivoFant("No se pudo construir. Puedes intentarlo de nuevo."))
       .finally(() => { buildInFlightRef.current = false; setConstruyendo(false); reanimar.current = true; });
   };
@@ -247,11 +251,11 @@ export default function MundoClanes({ activo = true, fortalezas, propio, regione
   const edificiosRef = useRef(edificios);
   const ctxConstruir = useMemo(() => {
     const m = pos.find((f) => f.id === propio);
-    return m ? { plaza: { x: m.px, y: m.py }, nivel: m.nivel, lotes: terrenos[m.id] ?? [], edificios: edificios[m.id] ?? [] } : null;
-  }, [pos, propio, terrenos, edificios]);
+    return m ? { plaza: { x: m.px, y: m.py }, nivel: m.nivel, lotes: terrenos[m.id] ?? [], edificios: (edificios[m.id] ?? []).filter((q) => q.id !== moviendo) } : null;
+  }, [pos, propio, terrenos, edificios, moviendo]);
   const nivelPropio = pos.find((f) => f.id === propio)?.nivel ?? 1;
   const ctxRef = useRef(ctxConstruir);
-  useEffect(() => { edificiosRef.current = edificios; ctxRef.current = ctxConstruir; colocandoRef.current = colocando; confirmarConstruccionRef.current = confirmarConstruccion; });
+  useEffect(() => { edificiosRef.current = edificios; ctxRef.current = ctxConstruir; colocandoRef.current = colocando; moviendoRef.current = moviendo; confirmarConstruccionRef.current = confirmarConstruccion; });
   const terrRef = useRef(terr);
   const lotesRef = useRef(lotes);
   const compradosRef = useRef(comprados);
@@ -281,7 +285,7 @@ export default function MundoClanes({ activo = true, fortalezas, propio, regione
   useEffect(() => {
     let alive = true;
     const bases = [...new Set(patrullas.map((g) => UNIDAD_POR_ID.get(g.unidad)?.sprite.base).filter((v): v is NonNullable<typeof v> => Boolean(v)))];
-    if (!bases.length) { setSpritesPatrulla({}); return; }
+    if (!bases.length) { const t = window.setTimeout(() => setSpritesPatrulla({}), 0); return () => window.clearTimeout(t); }
     void Promise.all(bases.map(async (base) => {
       const pares = await Promise.all(DIRECCIONES_PATRULLA.map(async (direccion) => {
         try { return [direccion, await cargarSpritePatrulla(base, direccion)] as const; }
@@ -980,7 +984,7 @@ export default function MundoClanes({ activo = true, fortalezas, propio, regione
           <div className={`${styles.mundoFicha} ${styles.colocando}`} role="status">
             <h3>{colocando.nombre} · {colocando.honor} honor</h3>
             <p className={styles.fichaNota}>{construyendo ? "Construyendo…" : motivoFant || "Mueve el cursor sobre tu terreno y haz clic para construir. En pantallas táctiles toca dos veces el mismo punto."}</p>
-            <button type="button" className={styles.btnDanger} disabled={construyendo} onClick={() => { setColocando(null); limpiarFant(); setCatalogo(true); }}>Cancelar</button>
+            <button type="button" className={styles.btnDanger} disabled={construyendo} onClick={() => { setColocando(null); setMoviendo(null); limpiarFant(); setCatalogo(!moviendo); }}>Cancelar</button>
           </div>
         )}
         {edSel && !colocando && (
@@ -989,6 +993,9 @@ export default function MundoClanes({ activo = true, fortalezas, propio, regione
             <p className={styles.fichaKicker}>{DISTRITOS.find((d) => d.id === edSel.t.distrito)?.nombre}</p>
             <h3>{edSel.t.nombre}</h3>
             <p className={styles.fichaNota}>{edSel.t.nota} Ocupa {edSel.t.w}×{edSel.t.h} m.</p>
+            {puedeComprar && Object.entries(edificios).some(([cid, l]) => cid === propio && l.some((q) => q.id === edSel.e.id)) && (
+              <button type="button" className={styles.btnGold} disabled={busy} onClick={() => { setMoviendo(edSel.e.id); setColocando(edSel.t); setEdSel(null); limpiarFant(); setMotivoFant(""); }}>Mover</button>
+            )}
             {puedeComprar && Object.entries(edificios).some(([cid, l]) => cid === propio && l.some((q) => q.id === edSel.e.id)) && (
               <button type="button" className={styles.btnDanger} disabled={busy} onClick={async () => { setBusy(true); await onDemoler(edSel.e.id); setBusy(false); setEdSel(null); }}>{busy ? "Demoliendo…" : "Demoler (no devuelve honor)"}</button>
             )}

@@ -144,6 +144,26 @@ export async function POST(request: Request) {
       });
       return r.ok ? ok({ despejado: true, clan_id: r.data.clan_id, ya_estaba: r.data.ya_estaba }) : r.response;
     }
+    case "mover": {
+      const id = typeof b.id === "string" && UUID.test(b.id) ? b.id : null;
+      const x = Number(b.x), y = Number(b.y);
+      if (!id || !Number.isFinite(x) || !Number.isFinite(y)) return fail("Edificio no válido.", 400);
+      if (!hasServiceRole) return fail("El Dorado en línea aún no está activo en este servidor.", 503);
+      const { data: mi } = await supabaseAdmin.from("el_clan_miembros").select("clan_id").eq("user_id", user).maybeSingle();
+      if (!mi) return fail("Necesitas un clan para mover edificios.", 403);
+      const { data: c } = await supabaseAdmin.from("el_clanes").select("id,region,pos_x,pos_y,nivel").eq("id", mi.clan_id).is("disuelto_at", null).maybeSingle();
+      if (!c) return fail("No se encontró tu clan.", 404);
+      const [t, e] = await Promise.all([terrenosMapa(), edificiosMapa()]);
+      const mios = e.edificios[c.id] ?? [];
+      const mov = mios.find((q) => q.id === id);
+      const tipo = mov ? TIPO_POR_ID.get(mov.tipo) : undefined;
+      if (!mov || !tipo) return fail("Ese edificio ya no existe.", 404);
+      // Se valida el nuevo sitio como si el edificio no existiera todavía en el viejo.
+      const v = puedeConstruir({ plaza: plazaDeClan(c.id, c.region, c.pos_x, c.pos_y), nivel: c.nivel, lotes: t.lotes[c.id] ?? [], edificios: mios.filter((q) => q.id !== id) }, tipo, Math.round(x), Math.round(y));
+      if (!v.ok) return fail(v.motivo, 409);
+      const r = await call("el_clan_mover_edificio", { p_user: user, p_id: id, p_x: Math.round(x), p_y: Math.round(y) }, { P0002: "Ese edificio ya no existe.", P0005: "Ya hay un edificio ahí." });
+      return r.ok ? ok({ edificio: r.data }) : r.response;
+    }
     case "demoler": {
       if (typeof b.id !== "string" || !UUID.test(b.id)) return fail("Edificio no válido.", 400);
       const r = await call("el_clan_demoler", { p_user: user, p_id: b.id }, { P0002: "Ese edificio ya no existe." });

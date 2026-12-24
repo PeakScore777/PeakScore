@@ -39,7 +39,7 @@ type Panel = {
   invitaciones?: { id: string; clan: { id: string; nombre: string; etiqueta: string; color: string } }[];
   exploradas: string[];
   regiones: string[];
-  fortalezas: { id: string; nombre: string; etiqueta: string; color: string; nivel: number; etapa: number; honor_total: number; x: number; y: number; region: string }[];
+  fortalezas: { id: string; nombre: string; etiqueta: string; color: string; nivel: number; etapa: number; honor_total: number; x: number; y: number; region: string; niveles?: Record<string, number> | null }[];
   terrenos?: Record<string, number[]>;
   terrenosActivos?: boolean;
   edificios?: Record<string, { id: string; tipo: string; x: number; y: number }[]>;

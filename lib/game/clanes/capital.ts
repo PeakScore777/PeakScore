@@ -300,7 +300,16 @@ function construir(niveles: Record<string, number>, lotesIn: number, clave: stri
   }
 
   // ---------------- Viviendas (densidad según el nivel total) ----------------
-  const ocupadas = new Set(objs.map((q) => `${Math.round(q.x / 48)},${Math.round(q.y / 48)}`));
+  // Solo edificios grandes reservan solares. Farolas, banderas, barriles, estatuas y mobiliario
+  // pueden convivir en la misma manzana: no deben quitarle espacio a una vivienda.
+  const edificiosQueReservanSolar = new Set([
+    "v:village-cottage-a", "v:village-cottage-b", "v:village-tavern", "v:village-blacksmith",
+    "v:village-shop", "v:village-church", "v:village-stable", "v:village-windmill",
+  ]);
+  const ocupadas = new Set(
+    objs.filter((q) => edificiosQueReservanSolar.has(q.id) || /^p:(?:casa_aldea_[ab]|casa_guardia(?:_oscura)?|torre_)/.test(q.id))
+      .map((q) => `${Math.round(q.x / 48)},${Math.round(q.y / 48)}`),
+  );
   const total = CASAS.length;
   const viviendasN = suma <= 0 ? 0 : Math.max(1, Math.min(total, Math.round(total * Math.min(1, p * 1.25 + 0.04))));
   let viviendas = 0;

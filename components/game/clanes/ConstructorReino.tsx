@@ -76,9 +76,9 @@ export default function ConstructorReino({ plaza, nivel, lotes, edificiosViejos,
   const trazoSet = useRef(new Set<string>());
   const pintando = useRef(false);
   const modoTrazo = useRef<Herramienta>("una");
-  const estado = useRef({ modo, herr, sel, rot, moviendo, conf });
+  const estado = useRef({ modo, herr, sel, rot, moviendo, conf, ocupado });
   const piezasRef = useRef<PiezaColocada[]>([]);
-  useEffect(() => { estado.current = { modo, herr, sel, rot, moviendo, conf }; sucio.current = true; });
+  useEffect(() => { estado.current = { modo, herr, sel, rot, moviendo, conf, ocupado }; sucio.current = true; });
 
   const ctx: Contexto = useMemo(() => ({ plaza, nivel, lotes, piezas: srv.piezas, edificiosViejos }), [plaza.x, plaza.y, nivel, lotes, srv.piezas, edificiosViejos]);
   const ctxRef = useRef(ctx);
@@ -109,7 +109,7 @@ export default function ConstructorReino({ plaza, nivel, lotes, edificiosViejos,
   }, []);
   useEffect(() => {
     const t0 = window.setTimeout(() => void refrescar(), 0);
-    const t = window.setInterval(() => { if (!document.hidden && !estado.current.conf) void refrescar(); }, POLL_MS);
+    const t = window.setInterval(() => { if (!document.hidden && !estado.current.conf && !estado.current.ocupado) void refrescar(); }, POLL_MS);
     return () => { window.clearTimeout(t0); window.clearInterval(t); };
   }, [refrescar]);
 
@@ -355,10 +355,13 @@ export default function ConstructorReino({ plaza, nivel, lotes, edificiosViejos,
       ocupRef.current = ocupacion(piezasActuales);
       cacheVal.current.clear();
       const gastoReal = modoAdmin ? 0 : (typeof r.data.gastado === "number" ? r.data.gastado : honor);
-      const honorReal = typeof r.data.honor_disponible === "number"
-        ? r.data.honor_disponible
-        : Math.max(0, srv.honor - gastoReal);
-      setSrv((actual) => ({ ...actual, piezas: piezasActuales, honor: honorReal, version: undefined }));
+      const honorServidor = typeof r.data.honor_disponible === "number" ? r.data.honor_disponible : null;
+      setSrv((actual) => ({
+        ...actual,
+        piezas: piezasActuales,
+        honor: honorServidor ?? Math.max(0, actual.honor - gastoReal),
+        version: undefined,
+      }));
       setPista(`${unicos.length} ${unicos.length === 1 ? "pieza colocada" : "tramos colocados"} · ${gastoReal ? `-${fmt(gastoReal)} de honor` : "sin costo"}.`);
       ancla.current = null;
       sucio.current = true;

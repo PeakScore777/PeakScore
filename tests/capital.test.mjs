@@ -60,8 +60,12 @@ test("un asentamiento de 26 puntos ya muestra casas, mercado, huerta, vecinos y 
   assert.ok(c.npcs.some((n) => n.sprite === "vecino" && n.rol === "farmer"));
   assert.ok(ids.has("b:market_stall_bread"));
   assert.ok(ids.has("b:market_stall_fruit"));
+  assert.ok(ids.has("b:market_stall_green"));
   assert.ok([...ids].some((id) => id.startsWith("d:sr:casa_")));
   assert.ok(ids.has("d:sv:notice_board"));
+  for (const id of ["d:sv:campfire", "d:sv:flag_banner", "d:sv:lamp_post", "d:sv:chimney_smoke", "d:sv:laundry_line"]) {
+    assert.ok(ids.has(id), "falta animación de aldea: " + id);
+  }
   assert.ok([...ids].some((id) => id.startsWith("d:sv:") && id.includes("_stage2")));
   assert.ok(c.fauna.length >= 3);
 });

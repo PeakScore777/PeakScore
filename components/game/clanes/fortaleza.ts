@@ -178,8 +178,10 @@ export function loadFortalezaAssets(): Promise<FortalezaAssets> {
     const imgs = Object.fromEntries(legacyEntries.filter((entry): entry is readonly [string, HTMLImageElement] => entry !== null));
     const kingdom = Object.fromEntries(kingdomEntries.filter((entry): entry is readonly [string, KingdomSprite] => entry !== null));
     const deco = Object.fromEntries(decoEntries.filter((entry): entry is readonly [string, KingdomSprite] => entry !== null));
-    const vecinos = Object.fromEntries(vecinoEntries.filter((entry): entry is readonly [string, VecinoSprite] => entry !== null));
-    const fauna = Object.fromEntries(faunaEntries.filter((entry): entry is readonly [string, FaunaSprite] => entry !== null));
+    const vecinos: Record<string, VecinoSprite> = {};
+    for (const entry of vecinoEntries) if (entry) vecinos[entry[0]] = entry[1];
+    const fauna: Record<string, FaunaSprite> = {};
+    for (const entry of faunaEntries) if (entry) fauna[entry[0]] = entry[1];
     const [estructura, capas, gate, torch, chest, fire] = await Promise.all([
       optionalImage("/game/el-dorado/clanes/fortress/capas/estructura.png"),
       fetch("/game/el-dorado/clanes/fortress/capas/mapa.json").then((r) => (r.ok ? r.json() as Promise<MapaCapas> : null)).catch(() => null),

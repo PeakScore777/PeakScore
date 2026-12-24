@@ -18,8 +18,12 @@ export const TEX = 256;
 /** Territorios de clanes: dentro de ellos se talan árboles, matas y rocas (cada worker recibe su copia). */
 let TERR: Circulo[] = [];
 export function setTerritorios(c: Circulo[]) { TERR = c; }
-const NATURAL = /^(sr:arbol|sv:tree|sv:bush|sv:rock|sv:stump|sv:tall_grass|sv:mushrooms|sv:flowers|p:palma|p:acacia|p:frailejon|p:cactus)/;
-const talado = (T: Circulo[], o: { k: string; x: number; y: number }) => T.length > 0 && NATURAL.test(o.k) && dentroDe(T, o.x, o.y, 6);
+const NATURAL = /^(sr:arbol|sv:tree|sv:bush|sv:rock|sv:stump|sv:tall_grass|sv:mushrooms|sv:flowers|p:palma|p:acacia|p:muerto|p:frailejon|p:cactus)/;
+const ARBOL_GRANDE = /^(sr:arbol|sv:tree|p:palma|p:acacia|p:muerto)/;
+/** Margen visual para limpiar también copas y ramas que sobresalen de la línea territorial. */
+export const margenDespeje = (kind: string) => ARBOL_GRANDE.test(kind) ? 14 : 8;
+const talado = (T: Circulo[], o: { k: string; x: number; y: number }) =>
+  T.length > 0 && NATURAL.test(o.k) && dentroDe(T, o.x, o.y, margenDespeje(o.k));
 /** Metros por texel de cada nivel de detalle (el 0 coincide con los píxeles del arte). */
 export const MPT = [0.14, 0.56, 2.24, 8.96, 35.84];
 export const NLOD = MPT.length;

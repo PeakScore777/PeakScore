@@ -138,7 +138,7 @@ function stoneWall(g: CanvasRenderingContext2D, a: Assets, x: number, y: number,
       const t = isBase ? STONE_BASE[(i + r) % 3] : STONE[(i * 7 + r) % 3];
       tile(g, a, t[0], t[1], x + i * 16, y + r * 16);
     }
-    if (gate && i >= mid && i < mid + 3) {
+    if (i >= mid && i < mid + 3) {
       const t = ARCH[i - mid];
       tile(g, a, t[0], t[1], x + i * 16, y + (rows - 2) * 16);
       // Interior del portón (oscuro): detrás de la hoja se ve el patio.
@@ -240,8 +240,6 @@ export function drawFortaleza(g: CanvasRenderingContext2D, a: Assets, d: Fortale
   };
 
   const etapa = Math.max(1, Math.min(5, d.etapa));
-  // Nivel visual del portón (1–5): cada 8 niveles de estructura cambia físicamente.
-  const tierPorton = n("porton") <= 0 ? 0 : Math.min(5, Math.ceil(n("porton") / 8));
   // ---------------- Aldea y distritos: el primer estado tiene exactamente una casa.
   // Cada estructura reemplaza/transforma su edificio al subir de tramo; nunca clona casas para simular nivel.
   medieval(g, a, "cottageB", W / 2, 232, 0.92);
@@ -337,12 +335,13 @@ export function drawFortaleza(g: CanvasRenderingContext2D, a: Assets, d: Fortale
       put(y, () => {
         stoneWall(g, a, x0 - 8, y - 16, 1, 1, 0);
         stoneWall(g, a, x0 + cols * 16 - 8, y - 16, 1, 1, 0);
+        if (y % 32 === 8) {
+          medievalWallRun(g, a, x0 - 8, y - 16, 1, "stoneWall", 1, true);
+          medievalWallRun(g, a, x0 + cols * 16 - 8, y - 16, 1, "stoneWall", 1, true);
+        }
       });
     }
     put(250, () => stoneWall(g, a, x0, 250 - rows * 16, cols, rows, nivelPorton > 0 ? tierPorton : 0));
-    // La piedra modular CC0 se integra como acabado de la base del muro, manteniendo
-    // los remates y el arco del sistema original de El Dorado.
-    put(250, () => medievalWallRun(g, a, x0, 250 - 16, Math.ceil(cols / 2), "stoneWall", 1));
     if (nivelPorton >= 33) put(272, () => medieval(g, a, "bridge", W / 2, 274, 1.2));
   }
 

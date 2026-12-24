@@ -1,6 +1,5 @@
 "use client";
 
-import { territoriosDe } from "@/lib/game/clanes/mundo/territorio";
 import type { PiezaColocada } from "@/lib/game/clanes/constructor/colocar";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
@@ -394,7 +393,6 @@ export default function ClanesApp() {
           const plaza = plazaDeClan(f.id, f.region, f.x, f.y);
           const viejos = (panel.edificios?.[clan.id] ?? []).flatMap((q) => { const t = TIPO_POR_ID.get(q.tipo); return t ? [{ x: q.x, y: q.y, w: t.w, h: t.h }] : []; });
           return <ConstructorReino modoAdmin={Boolean(panel.modoAdminPruebas)} plaza={plaza} nivel={Math.max(1, clan.nivel)} lotes={panel.terrenos?.[clan.id] ?? []} edificiosViejos={viejos}
-            territorios={territoriosDe(panel.fortalezas.map((q) => { const pz = plazaDeClan(q.id, q.region, q.x, q.y); return { id: q.id, color: q.color, px: pz.x, py: pz.y, nivel: q.nivel }; }), panel.terrenos ?? {}, panel.bosquesDespejados ?? [])}
             honorInicial={(clan as unknown as { honor_disponible?: number }).honor_disponible ?? 0} colorClan={clan.color} avisar={avisar} />;
         })()}
 

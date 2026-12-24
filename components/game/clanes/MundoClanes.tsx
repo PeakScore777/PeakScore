@@ -11,6 +11,8 @@ import { dibujarNubes, generarNubes, spritesNube, type Nube } from "@/lib/game/c
 import { plazaDeClan } from "@/lib/game/clanes/mundo/plazas";
 import { CATALOGO, DISTRITOS, TIPO_POR_ID, huella, puedeConstruir, type Distrito, type Edificio, type TipoEdificio } from "@/lib/game/clanes/mundo/edificios";
 import { MOTIVO_BLOQUEO, bordesUnion, dentroPoly, lotesDe, territoriosDe, type Lote, type Punto } from "@/lib/game/clanes/mundo/territorio";
+import { UNIDAD_POR_ID } from "@/lib/game/clanes/ejercito";
+import { pasoPatrulla, type DireccionPatrulla, type GrupoPatrulla } from "@/lib/game/clanes/patrullas";
 
 /**
  * Mapa del mundo de los clanes: un mundo de 10 km x 10 km con 24 regiones (nevado,
@@ -24,6 +26,23 @@ import { MOTIVO_BLOQUEO, bordesUnion, dentroPoly, lotesDe, territoriosDe, type L
 
 type Fortaleza = { id: string; nombre: string; etiqueta: string; color: string; nivel: number; etapa: number; honor_total: number; x: number; y: number; region: string };
 type Pos = Fortaleza & { px: number; py: number };
+type SpritesPatrulla = Record<string, Partial<Record<DireccionPatrulla, HTMLImageElement>>>;
+const DIRECCIONES_PATRULLA: DireccionPatrulla[] = ["down", "left", "right", "up"];
+const CACHE_PATRULLA = new Map<string, Promise<HTMLImageElement>>();
+function cargarSpritePatrulla(base: string, direccion: DireccionPatrulla): Promise<HTMLImageElement> {
+  const src = `/game/el-dorado/vecinos/${base}_walk_${direccion}.png`;
+  let p = CACHE_PATRULLA.get(src);
+  if (!p) {
+    p = new Promise((resolve, reject) => {
+      const img = new Image();
+      img.onload = () => resolve(img);
+      img.onerror = () => reject(new Error(`No se pudo cargar ${src}`));
+      img.src = src;
+    });
+    CACHE_PATRULLA.set(src, p);
+  }
+  return p;
+}
 
 const ZMAX = 8;
 // Ancho de cada fortaleza en el mapa (metros) según su etapa.
@@ -86,7 +105,7 @@ function etiqueta(txt: string, fs: number, color: string, dpr: number) {
 }
 const ZONAS_POR_TAMANO = [...ZONAS].sort((a, b) => b.r - a.r);
 
-export default function MundoClanes({ activo = true, fortalezas, propio, regiones, exploradas, puedeAtacar, guerraViva, terrenos, terrenosActivos, puedeComprar, coins, sumaPropia, onComprar, edificios, edificiosActivos, honor, bosquesDespejados, despejeActivo, onDespejar, onConstruir, onDemoler, foco, onExplorar, onAtacar, onFundar }: {
+export default function MundoClanes({ activo = true, fortalezas, propio, regiones, exploradas, puedeAtacar, guerraViva, terrenos, terrenosActivos, puedeComprar, coins, sumaPropia, onComprar, edificios, edificiosActivos, honor, bosquesDespejados, despejeActivo, patrullas, onDespejar, onConstruir, onDemoler, foco, onExplorar, onAtacar, onFundar }: {
   /** Con false el mapa sigue montado (conserva motor, chunks, workers, cámara) pero no pinta ni consume CPU. */
   activo?: boolean;
   fortalezas: Fortaleza[];
@@ -111,6 +130,8 @@ export default function MundoClanes({ activo = true, fortalezas, propio, regione
   /** Clanes que ya despejaron la vegetación de su territorio base. */
   bosquesDespejados: string[];
   despejeActivo: boolean;
+  /** Tropas listas asignadas a patrulla; se dibujan caminando alrededor de su fortaleza. */
+  patrullas: GrupoPatrulla[];
   onDespejar: () => Promise<boolean>;
   onConstruir: (tipo: string, nombre: string, x: number, y: number) => Promise<boolean>;
   onDemoler: (id: string) => Promise<void>;
@@ -127,6 +148,7 @@ export default function MundoClanes({ activo = true, fortalezas, propio, regione
   const [prog, setProg] = useState(0);
   const [listo, setListo] = useState(false);
   const [thumbs, setThumbs] = useState<Map<string, HTMLCanvasElement>>(new Map());
+  const [spritesPatrulla, setSpritesPatrulla] = useState<SpritesPatrulla>({});
   const [sel, setSel] = useState<{ kind: "clan"; f: Fortaleza } | { kind: "zona"; z: Zona } | { kind: "lote"; l: Lote; arboles: number | null } | null>(null);
   const [busy, setBusy] = useState(false);
   const [despejando, setDespejando] = useState(false);
@@ -252,6 +274,26 @@ export default function MundoClanes({ activo = true, fortalezas, propio, regione
 
   useEffect(() => { if (listo) vista.current?.setTerritorios(terr); }, [listo, terr]);
 
+  // Sprites de caminar del mismo catálogo de habitantes de El Dorado.
+  // Se cargan solo los oficios presentes en las patrullas y quedan cacheados entre cambios de pestaña.
+  useEffect(() => {
+    let alive = true;
+    const bases = [...new Set(patrullas.map((g) => UNIDAD_POR_ID.get(g.unidad)?.sprite.base).filter((v): v is NonNullable<typeof v> => Boolean(v)))];
+    if (!bases.length) { setSpritesPatrulla({}); return; }
+    void Promise.all(bases.map(async (base) => {
+      const pares = await Promise.all(DIRECCIONES_PATRULLA.map(async (direccion) => {
+        try { return [direccion, await cargarSpritePatrulla(base, direccion)] as const; }
+        catch { return [direccion, null] as const; }
+      }));
+      const direcciones: Partial<Record<DireccionPatrulla, HTMLImageElement>> = {};
+      for (const [direccion, imagen] of pares) if (imagen) direcciones[direccion] = imagen;
+      return [base, direcciones] as const;
+    })).then((entradas) => {
+      if (alive) setSpritesPatrulla(Object.fromEntries(entradas));
+    });
+    return () => { alive = false; };
+  }, [patrullas]);
+
   // Miniatura de cada fortaleza (arte real del juego, según etapa y nivel), con los bordes difuminados.
   useEffect(() => {
     let alive = true;
@@ -368,11 +410,12 @@ export default function MundoClanes({ activo = true, fortalezas, propio, regione
       const cambio = seMovio || v.version !== verAnt || dpr !== dprAnt || reanimar.current;
       reanimar.current = false;
       const animaFauna = z > 0.3;
+      const animaPatrulla = z > 0.28 && patrullas.some((q) => q.cantidad > 0 && q.unidad in Object.fromEntries(UNIDAD_POR_ID)) && Object.keys(spritesPatrulla).length > 0;
       const animaAgua = !cambio && v.hayBrillo(cam.current, W, H);
       // En reposo no se redibuja nada salvo animaciones suaves (agua, animales): ahorra batería y evita calentar el móvil.
       if (!cambio) {
         if (v.pendientes > 0 && t - ultimoProc > 90) { v.procesar(7, cam.current, W, H); ultimoProc = t; }
-        if (!(animaFauna || animaAgua) || t - ultimoDibujo < (animaFauna ? 33 : 80)) return;
+        if (!(animaFauna || animaPatrulla || animaAgua) || t - ultimoDibujo < (animaFauna ? 33 : animaPatrulla ? 50 : 80)) return;
       }
       if (ultimoDibujo && seMovio) {
         ewma = ewma * 0.85 + Math.min(t - ultimoDibujo, 100) * 0.15;
@@ -607,10 +650,65 @@ export default function MundoClanes({ activo = true, fortalezas, propio, regione
           g.fillText(String(grupo.length), cx, cy + 1);
         }
       }
+
+      // Patrullas: soldados reales del ejército, caminando alrededor de su fortaleza.
+      // Se representa un máximo de cuatro sprites por tipo y un contador con la cantidad completa.
+      if (z >= 0.28 && patrullas.length > 0 && Object.keys(spritesPatrulla).length > 0) {
+        g.save();
+        g.imageSmoothingEnabled = false;
+        let indiceGlobal = 0;
+        let anillo = 0;
+        for (const grupo of patrullas) {
+          if (grupo.cantidad <= 0) continue;
+          const unidad = UNIDAD_POR_ID.get(grupo.unidad);
+          if (!unidad) continue;
+          const sprites = spritesPatrulla[unidad.sprite.base];
+          if (!sprites) continue;
+          const f = pos.find((q) => q.id === propio);
+          if (!f) continue;
+          const visibles = Math.min(4, Math.max(1, grupo.cantidad));
+          const radioX = 67 + anillo * 5;
+          const radioY = 49 + anillo * 4;
+          let primero: { x: number; y: number; h: number } | null = null;
+          for (let i = 0; i < visibles; i++) {
+            const paso = pasoPatrulla(f.px, f.py, t, indiceGlobal + i, visibles, radioX, radioY);
+            const hoja = sprites[paso.direccion] ?? sprites.down ?? sprites.right;
+            if (!hoja) continue;
+            const px = sx(paso.x), py = sy(paso.y);
+            const anchoSprite = Math.max(5, Math.min(34, 8.5 * z));
+            const altoSprite = anchoSprite * (64 / 48);
+            g.drawImage(hoja, paso.cuadro * 48, 0, 48, 64, px - anchoSprite / 2, py - altoSprite * 0.88, anchoSprite, altoSprite);
+            if (!primero) primero = { x: px, y: py, h: altoSprite };
+          }
+          if (primero && grupo.cantidad > 1) {
+            const texto = `×${grupo.cantidad}`;
+            const fs = Math.max(8, Math.min(12, 8 + z));
+            g.font = `900 ${fs}px system-ui, sans-serif`;
+            const tw = g.measureText(texto).width + 9;
+            const bx = primero.x + 6, by = primero.y - primero.h - 7;
+            g.fillStyle = "rgba(17,25,18,0.94)";
+            g.strokeStyle = "#e6c65d";
+            g.lineWidth = 1.3;
+            g.beginPath();
+            g.roundRect(bx - tw / 2, by - fs / 2, tw, fs + 5, 5);
+            g.fill();
+            g.stroke();
+            g.fillStyle = "#fff2bd";
+            g.textAlign = "center";
+            g.textBaseline = "middle";
+            g.fillText(texto, bx, by + 1);
+            g.textAlign = "start";
+            g.textBaseline = "alphabetic";
+          }
+          indiceGlobal += visibles;
+          anillo++;
+        }
+        g.restore();
+      }
     };
     raf = requestAnimationFrame(draw);
     return () => cancelAnimationFrame(raf);
-  }, [listo, thumbs, pos, explored, regionesOk, propio, terr, perimetros, lotes, comprados, sel, edificios, edSel, colocando]);
+  }, [listo, thumbs, pos, explored, regionesOk, propio, terr, perimetros, lotes, comprados, sel, edificios, edSel, colocando, patrullas, spritesPatrulla]);
 
   // Arrastrar, acercar (rueda / pellizco) y tocar.
   useEffect(() => {

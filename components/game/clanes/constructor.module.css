@@ -61,3 +61,11 @@
   .herr { top: 108px; }
 }
 @media (prefers-reduced-motion: reduce) { .panel { transition: none; } }
+
+.vistaCatalogo { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; padding: 10px 10px 8px; }
+.vistaCatalogo button { padding: 8px 7px; border: 2px solid var(--borde); border-radius: 9px; background: #291a0d; color: #f8e8c3; font: inherit; font-size: 12px; font-weight: 900; cursor: pointer; }
+.vistaCatalogo button[aria-selected="true"] { background: var(--oro); color: var(--tinta); }
+.miniPrefab { display: grid; place-content: center; align-self: center; justify-self: center; }
+.miniPrefab i { display: block; image-rendering: pixelated; background-repeat: no-repeat; }
+.prefabActivo { padding: 7px 10px; border-radius: 9px; background: #78511d; color: #ffe6a0; font-size: 12px; font-weight: 900; }
+@media (max-width: 760px) { .vistaCatalogo { padding-top: 8px; } }

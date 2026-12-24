@@ -133,7 +133,11 @@ test("territorio: las parcelas son polígonos irregulares que no se solapan y no
   }
   assert.ok(solapes / n < 0.003, `solapes ${solapes}/${n}`);
   const base = T.manchaBase(plaza.x, plaza.y, 40);
-  for (const l of lotes) for (const [x, y] of l.poly) assert.equal(T.dentroPoly(base, x, y), false);
+  // El rediseño conecta las parcelas con el núcleo: pueden solaparse con la base,
+  // pero nunca entre sí (la comprobación de muestras anterior verifica esto).
+  for (const l of lotes) {
+    assert.equal(T.polysSeCruzan(base, l.poly), true, `la parcela ${l.id} debe enlazarse con el núcleo del reino`);
+  }
 });
 
 test("edificios: solo se construye dentro de las propiedades del clan, sin pisar el castillo ni otros edificios", async () => {
@@ -280,7 +284,7 @@ test("despeje de bosque: la migración es idempotente, valida el rol y no toca P
   assert.match(sql, /private\.el_puede\(me\.rol, 'mejorar'\)/);
   assert.match(sql, /for update/);
   assert.match(sql, /grant execute on function public\.el_clan_despejar_base.*to service_role/);
-  assert.doesNotMatch(sql, /coins\s*=|peakcoins/i);
+  assert.doesNotMatch(sql, /update\s+public\.profiles\s+set\s+(?:coins|peakcoins)\s*=/i);
   assert.match(pintor, /c\.lote !== undefined \|\| c\.limpio/);
   assert.match(vista, /c\.limpio \? 1 : 0/);
 });

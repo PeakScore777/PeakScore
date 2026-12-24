@@ -395,30 +395,17 @@ export default function ConstructorReino({ plaza, nivel, lotes, edificiosViejos,
       return;
     }
 
-    // Validar el lote completo contra el estado local y contra las propias celdas del trazo.
-    let piezasSimuladas = [...piezasRef.current];
-    const ocupacionSimulada = ocupacion(piezasSimuladas);
-    const nuevas: PiezaColocada[] = [];
-    for (let i = 0; i < unicos.length; i++) {
-      const q = unicos[i];
-      const v = validarPieza(
-        { ...ctxRef.current, piezas: piezasSimuladas },
-        q,
-        ocupacionSimulada,
-        zonas,
-      );
-      if (!v.ok) { setPista(v.motivo); return; }
-      const p = PIEZA_POR_ID.get(q.pieza);
-      if (!p) { setPista("Pieza desconocida."); return; }
+    // Reutiliza la validación cacheada del fantasma (incluye terreno, parcelas y ocupación).
+    // Las herramientas por lote solo admiten autotiles/tramos de huella 1×1; los duplicados ya se eliminaron arriba.
+    const mal = unicos.map((q) => valida(q.pieza, q.gx, q.gy, q.rot)).find(Boolean);
+    if (mal) { setPista(mal); return; }
+    const nuevas: PiezaColocada[] = unicos.map((q, i) => {
+      const p = PIEZA_POR_ID.get(q.pieza)!;
       const huella = huellaDe(p, q);
       const tempId = `temp-${globalThis.crypto?.randomUUID?.() ?? Date.now().toString(36) + "-" + i}`;
-      const nueva = { id: tempId, pieza: q.pieza, variante: "", gx: q.gx, gy: q.gy, rot: q.rot, ...huella };
-      nuevas.push(nueva);
-      piezasSimuladas = [...piezasSimuladas, nueva];
-      for (let x = 0; x < huella.w; x++) for (let y = 0; y < huella.h; y++) {
-        ocupacionSimulada.set(`${huella.gx + x},${huella.gy + y}`, tempId);
-      }
-    }
+      return { id: tempId, pieza: q.pieza, variante: "", gx: q.gx, gy: q.gy, rot: q.rot, ...huella };
+    });
+    const piezasSimuladas = [...piezasRef.current, ...nuevas];
 
     const honor = unicos.reduce((sum, q) => sum + (PIEZA_POR_ID.get(q.pieza)?.honor ?? 0), 0);
     if (!modoAdmin && saldoLocal.current < honor) {

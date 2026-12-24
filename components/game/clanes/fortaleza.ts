@@ -157,14 +157,14 @@ function drawFenceVertical(g: CanvasRenderingContext2D, a: FortalezaAssets, x: n
 }
 
 /** Etapa de fortín: recinto cerrado con puerta y camino de acceso, no dos filas aisladas. */
-function drawPalisade(g: CanvasRenderingContext2D, a: FortalezaAssets, nivelPorton: number, t: number) {
+function drawPalisade(g: CanvasRenderingContext2D, a: FortalezaAssets, nivelPorton: number, t: number, includeGround: boolean) {
   const left = 104, right = 616, top = 88, bottom = 392;
   drawFenceHorizontal(g, a, left, top, 16);
   drawFenceVertical(g, a, left - 4, top + 16, 9);
   drawFenceVertical(g, a, right - 16, top + 16, 9);
   drawFenceHorizontal(g, a, left, bottom, 6);
   drawFenceHorizontal(g, a, 424, bottom, 6);
-  drawPath(g, a, 328, bottom + 16, 64, H - bottom - 16);
+  if (includeGround) drawPath(g, a, 328, bottom + 16, 64, H - bottom - 16);
   if (a.gate) {
     const frame = nivelPorton <= 0 ? 5 : Math.min(5, Math.floor((Math.max(1, nivelPorton) - 1) / 7));
     const anim = nivelPorton <= 0 ? frame : (Math.floor(t / 170) % 10 <= 5 ? Math.floor(t / 170) % 10 : 10 - (Math.floor(t / 170) % 10));
@@ -297,9 +297,35 @@ function drawCourtyard(g: CanvasRenderingContext2D, a: FortalezaAssets, d: Forta
   }
 }
 
-function drawFortifiedWalls(g: CanvasRenderingContext2D, a: FortalezaAssets, d: FortalezaDatos, t: number, stage: number) {
+function drawStoneFallback(g: CanvasRenderingContext2D, a: FortalezaAssets, porton: number) {
+  const wall = asset(a, "village-stone-wall");
+  if (!wall) return;
+  const thickness = 16;
+  const left = 92, right = 628, top = 72, bottom = 400;
+  const drawRun = (x: number, y: number, width: number, vertical = false) => {
+    if (!vertical) {
+      for (let px = x; px < x + width; px += 32) g.drawImage(wall, px, y, 32, thickness);
+    } else {
+      for (let py = y; py < y + width; py += 32) {
+        g.save();
+        g.translate(x + 8, py + 16);
+        g.rotate(Math.PI / 2);
+        g.drawImage(wall, -16, -8, 32, thickness);
+        g.restore();
+      }
+    }
+  };
+  drawRun(left, top, right - left);
+  drawRun(left, bottom, 210);
+  drawRun(420, bottom, 208);
+  drawRun(left, top, bottom - top, true);
+  drawRun(right - thickness, top, bottom - top, true);
+  if (porton > 0 && a.gate) drawGate(g, a.gate, 320, 350, porton, 0);
+}
+
+function drawFortifiedWalls(g: CanvasRenderingContext2D, a: FortalezaAssets, d: FortalezaDatos, t: number, stage: number, includeGround: boolean) {
   if (stage === 2) {
-    drawPalisade(g, a, d.niveles.porton ?? 0, t);
+    drawPalisade(g, a, d.niveles.porton ?? 0, t, includeGround);
     return;
   }
   if (stage >= 3 && a.map) {
@@ -319,8 +345,11 @@ function drawFortifiedWalls(g: CanvasRenderingContext2D, a: FortalezaAssets, d: 
     }
     return;
   }
-  drawGrass(g, a);
-  drawPath(g, a, W / 2 - 20, 260, 40, H - 260);
+  if (stage >= 3) {
+    drawStoneFallback(g, a, d.niveles.porton ?? 0);
+    return;
+  }
+  if (includeGround) drawPath(g, a, W / 2 - 20, 260, 40, H - 260);
   if (a.gate && d.niveles.porton > 0) drawGate(g, a.gate, W / 2 - 40, 334, d.niveles.porton, t);
 }
 
@@ -335,8 +364,8 @@ export function drawFortaleza(
   const stage = etapaFortaleza(levels("murallas"));
   g.imageSmoothingEnabled = false;
   g.clearRect(0, 0, W, H);
-  if (stage < 3 || !a.map) drawGrass(g, a);
-  drawFortifiedWalls(g, a, d, t, stage);
+  if (stage < 3 && !transparentGround) drawGrass(g, a);
+  drawFortifiedWalls(g, a, d, t, stage, !transparentGround);
   drawCourtyard(g, a, d, t, stage);
   drawPatrols(g, a, d, t, stage);
 }

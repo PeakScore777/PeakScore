@@ -24,7 +24,7 @@ import { pasoPatrulla, radiosPatrulla, type DireccionPatrulla, type GrupoPatrull
  * bajo nubes: explorarlas revela los clanes que viven ahí.
  */
 
-type Fortaleza = { id: string; nombre: string; etiqueta: string; color: string; nivel: number; etapa: number; honor_total: number; x: number; y: number; region: string };
+type Fortaleza = { id: string; nombre: string; etiqueta: string; color: string; nivel: number; etapa: number; honor_total: number; x: number; y: number; region: string; niveles?: Record<string, number> | null };
 type Pos = Fortaleza & { px: number; py: number };
 type SpritesPatrulla = Record<string, Partial<Record<DireccionPatrulla, HTMLImageElement>>>;
 const DIRECCIONES_PATRULLA: DireccionPatrulla[] = ["down", "left", "right", "up"];
@@ -326,10 +326,11 @@ export default function MundoClanes({ activo = true, fortalezas, propio, regione
           estandartes: Math.floor(nivelClan * 0.2),
           vigia: Math.floor(nivelClan * 0.35),
         };
-        const niveles = f.id === propio && nivelesPropias
-          ? Object.fromEntries(Object.entries(nivelesPropias).map(([k, nivel]) => [k, Math.max(0, Math.min(40, Number(nivel) || 0))]))
+        const nivelesFuente = f.id === propio && nivelesPropias ? nivelesPropias : f.niveles;
+        const niveles = nivelesFuente
+          ? Object.fromEntries(Object.entries(nivelesFuente).map(([k, nivel]) => [k, Math.max(0, Math.min(40, Number(nivel) || 0))]))
           : estimados;
-        const suma = f.id === propio && sumaPropia != null ? sumaPropia : Object.values(estimados).reduce((total, nivel) => total + nivel, 0);
+        const suma = f.id === propio && sumaPropia != null ? sumaPropia : Object.values(niveles).reduce((total, nivel) => total + nivel, 0);
         const context = c.getContext("2d");
         if (!context) continue;
         context.translate(0, PAD_FORTALEZA);

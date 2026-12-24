@@ -326,7 +326,7 @@ export default function MundoClanes({ activo = true, fortalezas, propio, regione
           estandartes: Math.floor(nivelClan * 0.2),
           vigia: Math.floor(nivelClan * 0.35),
         };
-        const nivelesFuente = f.id === propio && nivelesPropias ? nivelesPropias : f.niveles;
+        const nivelesFuente = f.niveles ?? (f.id === propio ? nivelesPropias : null);
         const niveles = nivelesFuente
           ? Object.fromEntries(Object.entries(nivelesFuente).map(([k, nivel]) => [k, Math.max(0, Math.min(40, Number(nivel) || 0))]))
           : estimados;

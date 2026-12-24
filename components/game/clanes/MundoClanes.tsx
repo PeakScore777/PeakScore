@@ -9,6 +9,7 @@ import { Vista, type Cam } from "@/lib/game/clanes/mundo/vista";
 import { FaunaMapa } from "@/lib/game/clanes/mundo/fauna-mapa";
 import { dibujarNubes, generarNubes, spritesNube, type Nube } from "@/lib/game/clanes/mundo/nubes";
 import { plazaDeClan } from "@/lib/game/clanes/mundo/plazas";
+import { publicarVistaCompartida, retirarVistaCompartida } from "@/lib/game/clanes/mundo/vista-compartida";
 import { alCargarImagen, dibujarReino } from "@/lib/game/clanes/constructor/render";
 import { celdaDeMundo, type PiezaColocada } from "@/lib/game/clanes/constructor/colocar";
 import { patrullaDelReino, posicionPatrulla, rejillaDePiezas } from "@/lib/game/clanes/constructor/navegacion";
@@ -290,11 +291,17 @@ export default function MundoClanes({ activo = true, fortalezas, propio, regione
       await v.iniciar((p) => alive && setProg(p));
       if (!alive) { v.destruir(); return; }
       vista.current = v;
+      publicarVistaCompartida(v);
       fauna.current = new FaunaMapa(m);
       if (process.env.NODE_ENV !== "production") (window as unknown as Record<string, unknown>).__mundo = { cam: cam.current, vista: v, fauna: fauna.current };
       setListo(true);
     })();
-    return () => { alive = false; vista.current?.destruir(); };
+    return () => {
+      alive = false;
+      const actual = vista.current;
+      vista.current = null;
+      if (actual) { retirarVistaCompartida(actual); actual.destruir(); }
+    };
   }, []);
 
   useEffect(() => { if (listo) vista.current?.setTerritorios(terr); }, [listo, terr]);
@@ -944,7 +951,6 @@ export default function MundoClanes({ activo = true, fortalezas, propio, regione
           <button type="button" aria-label="Alejar" onClick={() => zoom(1 / 1.9)}>−</button>
           <button type="button" aria-label="Ver todo el mundo" onClick={() => volar({ x: MUNDO / 2, y: MUNDO / 2, z: Math.max(fitZ() * 0.98, 0.03) })}>Todo</button>
           {mio && <button type="button" aria-label="Ir a mi fortaleza" onClick={() => irA(mio)}>Mi clan</button>}
-          {mio && puedeComprar && edificiosActivos && <button type="button" aria-label="Construir en mi reino" onClick={() => { setSel(null); setEdSel(null); setCatalogo((v) => !v); if (colocando) setColocando(null); }}>Construir</button>}
           {mio && puedeComprar && despejeActivo && !bosquesDespejados.includes(mio.id) && (
             <button type="button" aria-label="Despejar vegetación del territorio" disabled={despejando} title="Retira árboles, arbustos y rocas del territorio base de tu clan" onClick={() => setConfirmarDespeje(true)}>
               Despejar bosque

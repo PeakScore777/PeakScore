@@ -329,7 +329,7 @@ export default function MundoClanes({ activo = true, fortalezas, propio, regione
         const context = c.getContext("2d");
         if (!context) continue;
         context.translate(0, PAD_FORTALEZA);
-        drawFortaleza(context, a, { etapa: 1, color: f.color, estandarte: "franjas", emblema: "sol", niveles, suma }, 0, true);
+        drawFortaleza(context, a, { etapa: f.etapa, color: f.color, estandarte: "franjas", emblema: "sol", niveles, suma }, 0, true);
         context.setTransform(1, 0, 0, 1, 0, 0);
         out.set(f.id, c);
       }

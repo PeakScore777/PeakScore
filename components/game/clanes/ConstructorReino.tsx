@@ -626,6 +626,11 @@ export default function ConstructorReino({ plaza, nivel, lotes, edificiosViejos,
     const c = celdaDe(ev);
     cursor.current = { ...c, dentro: true };
     const e = estado.current;
+    if (!srv.puede && e.modo !== "mirar") {
+      setPista("Solo el líder y los colíderes construyen.");
+      arrastre.current = null;
+      return;
+    }
     const p = e.sel ? PIEZA_POR_ID.get(e.sel) : undefined;
     const puedePintar = ev.button === 0 && e.modo === "colocar" && Boolean(p) &&
       (e.herr === "linea" || (e.herr === "una" && p?.tipo !== "pieza"));

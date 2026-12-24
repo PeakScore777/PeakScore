@@ -169,7 +169,7 @@ test("fortaleza inicial: una sola casa y las defensas aparecen únicamente al co
   assert.equal(C.etapaPorMurallas(0), 1);
   assert.equal(C.avanceEmpalizada(0), 0);
   assert.deepEqual(C.sectoresVisibles({ murallas: 0, torres: 40, porton: 40, salon: 40 }), []);
-  assert.match(source, /salon >= 25 \? "village-church"/);
+  assert.match(source, /const casaSalon = salon >= 25/);
   assert.match(source, /function bloquesEmpalizada/);
   assert.match(source, /total <= 0 \? 0/);
   assert.doesNotMatch(source, /const CRECE/);

@@ -12,8 +12,6 @@ import { alCargarImagen, dibujarReino, precargar, type Camara, type Fantasma } f
 
 type Modo = "mirar" | "colocar" | "mover" | "quitar";
 type Herramienta = "una" | "linea" | "recinto";
-type Confirmacion = { tipo: "quitar"; ids: string[]; nombres: string[] };
-
 const POLL_MS = 4000;
 const nombreDe = (id: string) => PIEZA_POR_ID.get(id)?.nombre ?? id;
 const fmt = (n: number) => n.toLocaleString("es-CO");
@@ -56,7 +54,6 @@ export default function ConstructorReino({ plaza, nivel, lotes, edificiosViejos,
   const [rot, setRot] = useState(0);
   const [cat, setCat] = useState<Categoria | "todas">("todas");
   const [busca, setBusca] = useState("");
-  const [conf, setConf] = useState<Confirmacion | null>(null);
   const [ocupado, setOcupado] = useState(false);
   const [moviendo, setMoviendo] = useState<string | null>(null);
   const [pista, setPista] = useState<string>("");
@@ -76,8 +73,13 @@ export default function ConstructorReino({ plaza, nivel, lotes, edificiosViejos,
   const trazoSet = useRef(new Set<string>());
   const pintando = useRef(false);
   const modoTrazo = useRef<Herramienta>("una");
-  const estado = useRef({ modo, herr, sel, rot, moviendo, conf, ocupado });
+  const estado = useRef({ modo, herr, sel, rot, moviendo, ocupado });
   const piezasRef = useRef<PiezaColocada[]>([]);
+  const saldoLocal = useRef(honorInicial);
+  const escriturasPendientes = useRef(0);
+  const colaEscrituras = useRef<Promise<void>>(Promise.resolve());
+  const idsServidor = useRef(new Map<string, string>());
+  const origenesTemporales = useRef(new Map<string, PiezaColocada>());
   useEffect(() => { estado.current = { modo, herr, sel, rot, moviendo, conf, ocupado }; sucio.current = true; });
 
   const ctx: Contexto = useMemo(() => ({ plaza, nivel, lotes, piezas: srv.piezas, edificiosViejos }), [plaza.x, plaza.y, nivel, lotes, srv.piezas, edificiosViejos]);
@@ -102,14 +104,76 @@ export default function ConstructorReino({ plaza, nivel, lotes, edificiosViejos,
   useEffect(() => { vistaMapaRef.current = vistaMapa; sucio.current = true; }, [vistaMapa]);
 
   // ---- Sincronización: lectura inicial y consulta periódica (dos sesiones del mismo clan ven el mismo diseño)
+  const aplicarPiezasLocales = (piezas: PiezaColocada[]) => {
+    piezasRef.current = piezas;
+    ctxRef.current = { ...ctxRef.current, piezas };
+    ocupRef.current = ocupacion(piezas);
+    cacheVal.current.clear();
+    setSrv((actual) => ({ ...actual, piezas, honor: saldoLocal.current, version: undefined }));
+    sucio.current = true;
+  };
+
   const refrescar = useCallback(async () => {
+    // Nunca reemplazar el estado optimista mientras haya acciones pendientes en la cola.
+    if (escriturasPendientes.current > 0) return;
     const r = await llamar<EstadoServidor>("/api/el-dorado/clanes/piezas");
-    if (!r.ok) return;
-    setSrv((a) => (r.data.version && r.data.version === a.version && r.data.honor === a.honor ? a : { piezas: r.data.piezas ?? [], honor: r.data.honor ?? a.honor, puede: Boolean(r.data.puede), activo: r.data.activo !== false, version: r.data.version }));
+    if (!r.ok || escriturasPendientes.current > 0) return;
+    const piezas = r.data.piezas ?? [];
+    saldoLocal.current = r.data.honor ?? saldoLocal.current;
+    piezasRef.current = piezas;
+    ctxRef.current = { ...ctxRef.current, piezas };
+    ocupRef.current = ocupacion(piezas);
+    cacheVal.current.clear();
+    idsServidor.current.clear();
+    origenesTemporales.current.clear();
+    setSrv({
+      piezas,
+      honor: saldoLocal.current,
+      puede: Boolean(r.data.puede),
+      activo: r.data.activo !== false,
+      version: r.data.version,
+    });
+    sucio.current = true;
   }, []);
+
+  const encolarEscritura = (trabajo: () => Promise<void>) => {
+    escriturasPendientes.current += 1;
+    setOcupado(true);
+    const operacion = colaEscrituras.current.then(trabajo, trabajo);
+    const finalizar = async () => {
+      escriturasPendientes.current = Math.max(0, escriturasPendientes.current - 1);
+      if (escriturasPendientes.current === 0) {
+        setOcupado(false);
+        await refrescar();
+      }
+    };
+    colaEscrituras.current = operacion.then(finalizar, finalizar);
+    return operacion;
+  };
+
+  const resolverIdPersistente = async (id: string): Promise<string> => {
+    if (!id.startsWith("temp-")) return id;
+    const conocido = idsServidor.current.get(id);
+    if (conocido) return conocido;
+    const origen = origenesTemporales.current.get(id);
+    if (!origen) throw new Error("La pieza todavía no está sincronizada.");
+    const r = await llamar<EstadoServidor>("/api/el-dorado/clanes/piezas");
+    if (!r.ok) throw new Error("No se pudo sincronizar la pieza.");
+    const real = (r.data.piezas ?? []).find((q) =>
+      q.pieza === origen.pieza && q.gx === origen.gx && q.gy === origen.gy && q.rot === origen.rot
+    );
+    if (!real) throw new Error("El servidor todavía no reconoce esta pieza.");
+    idsServidor.current.set(id, real.id);
+    const actuales = piezasRef.current.map((q) => q.id === id ? { ...q, id: real.id } : q);
+    if (actuales.some((q) => q.id === real.id)) aplicarPiezasLocales(actuales);
+    return real.id;
+  };
+
   useEffect(() => {
     const t0 = window.setTimeout(() => void refrescar(), 0);
-    const t = window.setInterval(() => { if (!document.hidden && !estado.current.conf && !estado.current.ocupado) void refrescar(); }, POLL_MS);
+    const t = window.setInterval(() => {
+      if (!document.hidden && !estado.current.ocupado && escriturasPendientes.current === 0) void refrescar();
+    }, POLL_MS);
     return () => { window.clearTimeout(t0); window.clearInterval(t); };
   }, [refrescar]);
 
@@ -317,89 +381,137 @@ export default function ConstructorReino({ plaza, nivel, lotes, edificiosViejos,
     return () => ro.disconnect();
   }, []);
 
-  // ---- Colocación automática: el servidor valida el lote, descuenta el honor y guarda todo en una sola operación.
-  const colocar = async (entrada: { pieza: string; gx: number; gy: number; rot: number }[]) => {
-    if (ocupado || !entrada.length) return;
+  // ---- Mutaciones optimistas: el mapa cambia primero; la cola guarda en servidor sin bloquear el ratón.
+  const colocar = (entrada: { pieza: string; gx: number; gy: number; rot: number }[]) => {
+    if (!entrada.length) return;
     const unicos = [...new Map(entrada.map((q) => [`${q.gx},${q.gy},${q.pieza}`, q])).values()];
     if (unicos.length > MAX_LOTE) {
       setPista(`Máximo ${MAX_LOTE} tramos por trazo. Suelta y continúa con otro.`);
       return;
     }
-    const mal = unicos.map((q) => valida(q.pieza, q.gx, q.gy, q.rot)).find(Boolean);
-    if (mal) { setPista(mal); return; }
+
+    // Validar el lote completo contra el estado local y contra las propias celdas del trazo.
+    let piezasSimuladas = [...piezasRef.current];
+    const ocupacionSimulada = ocupacion(piezasSimuladas);
+    const nuevas: PiezaColocada[] = [];
+    for (let i = 0; i < unicos.length; i++) {
+      const q = unicos[i];
+      const v = validarPieza(
+        { ...ctxRef.current, piezas: piezasSimuladas },
+        q,
+        ocupacionSimulada,
+        zonas,
+      );
+      if (!v.ok) { setPista(v.motivo); return; }
+      const p = PIEZA_POR_ID.get(q.pieza);
+      if (!p) { setPista("Pieza desconocida."); return; }
+      const huella = huellaDe(p, q);
+      const tempId = `temp-${globalThis.crypto?.randomUUID?.() ?? Date.now().toString(36) + "-" + i}`;
+      const nueva = { id: tempId, pieza: q.pieza, variante: "", gx: q.gx, gy: q.gy, rot: q.rot, ...huella };
+      nuevas.push(nueva);
+      piezasSimuladas = [...piezasSimuladas, nueva];
+      for (let x = 0; x < huella.w; x++) for (let y = 0; y < huella.h; y++) {
+        ocupacionSimulada.set(`${huella.gx + x},${huella.gy + y}`, tempId);
+      }
+    }
+
     const honor = unicos.reduce((sum, q) => sum + (PIEZA_POR_ID.get(q.pieza)?.honor ?? 0), 0);
-    if (!modoAdmin && srv.honor < honor) {
-      setPista(`Te faltan ${fmt(honor - srv.honor)} de honor para colocar ${unicos.length} tramos.`);
+    if (!modoAdmin && saldoLocal.current < honor) {
+      setPista(`Te faltan ${fmt(honor - saldoLocal.current)} de honor para colocar ${unicos.length} tramos.`);
       return;
     }
+
     const clave = (globalThis.crypto?.randomUUID?.() ?? `${Date.now()}-${Math.random().toString(36).slice(2)}`)
       .replace(/[^A-Za-z0-9_-]/g, "").slice(0, 60).padEnd(12, "x");
-    setOcupado(true);
-    try {
-      const r = await llamar<{ gastado?: number; honor_disponible?: number }>(
-        "/api/el-dorado/clanes",
-        { accion: "pieza_colocar", items: unicos, clave },
-      );
-      if (!r.ok) {
-        setPista(r.data.error ?? "No se pudo colocar la construcción.");
-        return;
+    const ids = nuevas.map((q) => q.id);
+    for (const q of nuevas) origenesTemporales.current.set(q.id, { ...q });
+    saldoLocal.current = Math.max(0, saldoLocal.current - (modoAdmin ? 0 : honor));
+    aplicarPiezasLocales(piezasSimuladas);
+    setPista(`${unicas.length} ${unicas.length === 1 ? "pieza colocada" : "tramos colocados"} · ${modoAdmin ? "sin costo" : `-${fmt(honor)} de honor`}.`);
+
+    void encolarEscritura(async () => {
+      try {
+        const r = await llamar<{ gastado?: number; honor_disponible?: number }>(
+          "/api/el-dorado/clanes",
+          { accion: "pieza_colocar", items: unicos, clave },
+        );
+        if (!r.ok) throw new Error(r.data.error ?? "No se pudo colocar la construcción.");
+
+        // Resolver los UUID reales para que también se puedan mover/quitar antes del siguiente refresco.
+        for (const id of ids) {
+          try { await resolverIdPersistente(id); } catch { /* El refresco final reconciliará el UUID. */ }
+        }
+      } catch (error) {
+        const actuales = piezasRef.current.filter((q) => !ids.includes(q.id));
+        aplicarPiezasLocales(actuales);
+        saldoLocal.current += modoAdmin ? 0 : honor;
+        setSrv((actual) => ({ ...actual, honor: saldoLocal.current }));
+        setPista(error instanceof Error ? error.message : "No se pudo guardar la construcción.");
       }
-
-      const nuevas = unicos.map((q, i) => {
-        const p = PIEZA_POR_ID.get(q.pieza)!;
-        return { id: `temp-${clave}-${i}`, pieza: q.pieza, variante: "", gx: q.gx, gy: q.gy, rot: q.rot, ...huellaDe(p, q) };
-      });
-      const piezasActuales = [...piezasRef.current, ...nuevas];
-      piezasRef.current = piezasActuales;
-      ctxRef.current = { ...ctxRef.current, piezas: piezasActuales };
-      ocupRef.current = ocupacion(piezasActuales);
-      cacheVal.current.clear();
-      const gastoReal = modoAdmin ? 0 : (typeof r.data.gastado === "number" ? r.data.gastado : honor);
-      const honorServidor = typeof r.data.honor_disponible === "number" ? r.data.honor_disponible : null;
-      setSrv((actual) => ({
-        ...actual,
-        piezas: piezasActuales,
-        honor: honorServidor ?? Math.max(0, actual.honor - gastoReal),
-        version: undefined,
-      }));
-      setPista(`${unicos.length} ${unicos.length === 1 ? "pieza colocada" : "tramos colocados"} · ${gastoReal ? `-${fmt(gastoReal)} de honor` : "sin costo"}.`);
-      ancla.current = null;
-      sucio.current = true;
-      void refrescar();
-    } catch {
-      setPista("Se perdió la conexión al colocar. No vuelvas a dibujar ese tramo hasta comprobar el reino.");
-      void refrescar();
-    } finally {
-      setOcupado(false);
-    }
+    }).catch(() => undefined);
   };
 
-  const confirmar = async () => {
-    if (!conf || ocupado) return;
-    setOcupado(true);
-    try {
-      const r = await llamar("/api/el-dorado/clanes", { accion: "pieza_quitar", ids: conf.ids });
-      if (r.ok) avisar("ok", conf.ids.length === 1 ? "Pieza quitada." : `${conf.ids.length} piezas quitadas.`);
-      else avisar("error", r.data.error ?? "No se pudo quitar.");
-    } catch {
-      avisar("error", "No se pudo conectar para quitar las piezas.");
-    } finally {
-      setConf(null);
-      setOcupado(false);
-      void refrescar();
-    }
+  const quitar = (ids: string[]) => {
+    const unicos = [...new Set(ids)];
+    const eliminadas = piezasRef.current.filter((q) => unicos.includes(q.id));
+    if (!eliminadas.length) return;
+    aplicarPiezasLocales(piezasRef.current.filter((q) => !unicos.includes(q.id)));
+    setPista(`${eliminadas.length} ${eliminadas.length === 1 ? "pieza quitada" : "piezas quitadas"}.`);
+
+    void encolarEscritura(async () => {
+      try {
+        const persistentes = await Promise.all(unicos.map(resolverIdPersistente));
+        const r = await llamar("/api/el-dorado/clanes", { accion: "pieza_quitar", ids: persistentes });
+        if (!r.ok) throw new Error(r.data.error ?? "No se pudieron quitar las piezas.");
+        for (const id of unicos) {
+          idsServidor.current.delete(id);
+          origenesTemporales.current.delete(id);
+        }
+      } catch (error) {
+        const actuales = [...piezasRef.current];
+        for (const q of eliminadas) if (!actuales.some((p) => p.id === q.id)) actuales.push(q);
+        aplicarPiezasLocales(actuales);
+        setPista(error instanceof Error ? error.message : "No se pudieron quitar las piezas.");
+      }
+    }).catch(() => undefined);
   };
 
-  const mover = async (gx: number, gy: number) => {
+  const mover = (gx: number, gy: number) => {
     const id = estado.current.moviendo;
     if (!id) return;
-    const mal = valida(ctxRef.current.piezas.find((q) => q.id === id)!.pieza, gx, gy, estado.current.rot, id);
+    const anterior = piezasRef.current.find((q) => q.id === id);
+    if (!anterior) { setMoviendo(null); return; }
+    const p = PIEZA_POR_ID.get(anterior.pieza);
+    if (!p) return;
+    const nuevaRot = estado.current.rot;
+    const mal = valida(anterior.pieza, gx, gy, nuevaRot, id);
     if (mal) { setPista(mal); return; }
-    setOcupado(true);
-    const r = await llamar("/api/el-dorado/clanes", { accion: "pieza_mover", id, gx, gy, rot: estado.current.rot });
-    if (r.ok) { avisar("ok", "Pieza movida."); setMoviendo(null); setPista(""); } else avisar("error", r.data.error ?? "No se pudo mover.");
-    setOcupado(false);
-    await refrescar();
+    const huella = huellaDe(p, { pieza: anterior.pieza, gx, gy, rot: nuevaRot });
+    const optimista = piezasRef.current.map((q) => q.id === id
+      ? { ...q, gx, gy, rot: nuevaRot, w: huella.w, h: huella.h }
+      : q);
+    aplicarPiezasLocales(optimista);
+    setMoviendo(null);
+    setPista("Pieza movida.");
+
+    void encolarEscritura(async () => {
+      try {
+        const persistente = await resolverIdPersistente(id);
+        const r = await llamar("/api/el-dorado/clanes", {
+          accion: "pieza_mover", id: persistente, gx, gy, rot: nuevaRot,
+        });
+        if (!r.ok) throw new Error(r.data.error ?? "No se pudo mover la pieza.");
+      } catch (error) {
+        const actuales = piezasRef.current.map((q) => {
+          if (q.id !== id && q.id !== idsServidor.current.get(id)) return q;
+          // No deshacer una acción posterior que ya haya vuelto a mover la pieza.
+          if (q.gx !== gx || q.gy !== gy || q.rot !== nuevaRot) return q;
+          return anterior;
+        });
+        aplicarPiezasLocales(actuales);
+        setPista(error instanceof Error ? error.message : "No se pudo mover la pieza.");
+      }
+    }).catch(() => undefined);
   };
 
   const clic = (gx: number, gy: number) => {
@@ -410,7 +522,7 @@ export default function ConstructorReino({ plaza, nivel, lotes, edificiosViejos,
       if (e.herr === "recinto") {
         if (!ancla.current) {
           ancla.current = [gx, gy];
-          setPista("Marca la esquina opuesta. El recinto se colocará y cobrará al instante.");
+          setPista("Marca la esquina opuesta. Se construirá inmediatamente.");
           return;
         }
         const celdas = recinto(ancla.current, [gx, gy]);
@@ -420,20 +532,24 @@ export default function ConstructorReino({ plaza, nivel, lotes, edificiosViejos,
       }
       void colocar([{ pieza: e.sel, gx, gy, rot: e.rot }]);
     } else if (e.modo === "mover") {
-      if (!e.moviendo) { const q = piezaEn(gx, gy); if (q) { setMoviendo(q.id); setRot(q.rot); setPista("Elige el nuevo sitio. R gira la pieza."); } return; }
-      void mover(gx, gy);
+      if (!e.moviendo) {
+        const q = piezaEn(gx, gy);
+        if (q) { setMoviendo(q.id); setRot(q.rot); setPista("Elige el nuevo sitio."); }
+        return;
+      }
+      mover(gx, gy);
     } else if (e.modo === "quitar") {
       if (e.herr === "recinto") {
-        if (!ancla.current) { ancla.current = [gx, gy]; setPista("Elige la esquina opuesta de la zona a limpiar."); return; }
+        if (!ancla.current) { ancla.current = [gx, gy]; setPista("Marca la esquina opuesta para quitar la zona."); return; }
         const [ax, ay] = ancla.current;
         const x0 = Math.min(ax, gx), x1 = Math.max(ax, gx), y0 = Math.min(ay, gy), y1 = Math.max(ay, gy);
-        const dentro = piezasRef.current.filter((q) => q.gx >= x0 && q.gx <= x1 && q.gy >= y0 && q.gy <= y1).slice(0, MAX_LOTE);
+        const dentro = piezasRef.current.filter((q) => q.gx <= x1 && q.gx + q.w - 1 >= x0 && q.gy <= y1 && q.gy + q.h - 1 >= y0).slice(0, MAX_LOTE);
         ancla.current = null;
         if (!dentro.length) { setPista("No hay piezas en esa zona."); return; }
-        setConf({ tipo: "quitar", ids: dentro.map((q) => q.id), nombres: [...new Set(dentro.map((q) => nombreDe(q.pieza)))] });
+        quitar(dentro.map((q) => q.id));
       } else {
         const q = piezaEn(gx, gy);
-        if (q) setConf({ tipo: "quitar", ids: [q.id], nombres: [nombreDe(q.pieza)] });
+        if (q) quitar([q.id]);
       }
     }
   };
@@ -480,11 +596,6 @@ export default function ConstructorReino({ plaza, nivel, lotes, edificiosViejos,
     const c = celdaDe(ev);
     cursor.current = { ...c, dentro: true };
     const e = estado.current;
-    if (ocupado) {
-      setPista("Guardando la construcción anterior…");
-      arrastre.current = null;
-      return;
-    }
     const p = e.sel ? PIEZA_POR_ID.get(e.sel) : undefined;
     const puedePintar = ev.button === 0 && e.modo === "colocar" && Boolean(p) &&
       (e.herr === "linea" || (e.herr === "una" && p?.tipo !== "pieza"));
@@ -545,7 +656,7 @@ export default function ConstructorReino({ plaza, nivel, lotes, edificiosViejos,
     const tecla = (ev: KeyboardEvent) => {
       if ((ev.target as HTMLElement)?.tagName === "INPUT") return;
       if (ev.key === "r" || ev.key === "R") { setRot((r) => (r + 1) % 4); }
-      if (ev.key === "Escape") { cancelarTrazo(); ancla.current = null; setConf(null); setMoviendo(null); setSel(null); setModo("mirar"); setPista(""); sucio.current = true; }
+      if (ev.key === "Escape") { cancelarTrazo(); ancla.current = null; setMoviendo(null); setSel(null); setModo("mirar"); setPista(""); sucio.current = true; }
       const paso = 48;
       if (ev.key === "ArrowLeft") cam.current.offX -= paso; if (ev.key === "ArrowRight") cam.current.offX += paso;
       if (ev.key === "ArrowUp") cam.current.offY -= paso; if (ev.key === "ArrowDown") cam.current.offY += paso;
@@ -555,7 +666,7 @@ export default function ConstructorReino({ plaza, nivel, lotes, edificiosViejos,
     return () => window.removeEventListener("keydown", tecla);
   }, []);
 
-  const cambiarModo = (m: Modo) => { cancelarTrazo(); setModo(m); ancla.current = null; setMoviendo(null); setConf(null); setPista(""); if (m === "mirar") setSel(null); if (m !== "colocar" && herr === "linea") setHerr("una"); };
+  const cambiarModo = (m: Modo) => { cancelarTrazo(); setModo(m); ancla.current = null; setMoviendo(null); setPista(""); if (m === "mirar") setSel(null); if (m !== "colocar" && herr === "linea") setHerr("una"); };
   const elegir = (p: Pieza) => { cancelarTrazo(); setSel(p.id); setModo("colocar"); setRot(0); ancla.current = null; setPista(""); if (p.tipo === "pieza" && herr !== "una") setHerr("una"); if (p.tipo === "lineal") setHerr("linea"); if (window.innerWidth < 760) setPanelAbierto(false); };
   const girar = () => setRot((r) => (r + 1) % 4);
 
@@ -624,19 +735,7 @@ export default function ConstructorReino({ plaza, nivel, lotes, edificiosViejos,
         </details>
       </aside>
 
-      {conf && (
-        <div className={styles.velo} role="dialog" aria-modal="true" aria-label="Confirmar demolición">
-          <div className={styles.caja}>
-            <h2>Quitar {conf.ids.length === 1 ? "pieza" : `${conf.ids.length} piezas`}</h2>
-            <p>{conf.nombres.slice(0, 4).join(", ")}{conf.nombres.length > 4 ? "…" : ""}</p>
-            <p className={styles.aviso}>El honor gastado no se devuelve.</p>
-            <div className={styles.acciones}>
-              <button type="button" onClick={() => { setConf(null); ancla.current = null; }} disabled={ocupado}>Cancelar</button>
-              <button type="button" className={styles.primario} onClick={() => void confirmar()} disabled={ocupado}>{ocupado ? "Un momento…" : "Quitar"}</button>
-            </div>
-          </div>
-        </div>
-      )}
+
     </section>
   );
 }

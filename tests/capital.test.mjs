@@ -46,7 +46,8 @@ test("la capital de nivel alto activa el repertorio CastleKingdom de sus distrit
     "k:castle_fountain", "k:statue_knight", "k:statue_lion", "k:statue_queen",
     "k:throne_dais", "k:throne_royal", "k:bookshelf_1", "k:war_map_table",
     "k:tent_command", "k:war_drum", "k:tournament_podium", "k:trophy_cup",
-    "k:buttress", "k:arrow_slit", "k:wall_torch",
+    "k:buttress", "k:arrow_slit", "k:wall_torch", "k:shuttered_window",
+    "k:chandelier_ring", "k:chandelier_tiered", "k:drain_spout", "k:planter_herbs",
   ]) assert.ok(ids.has(id), "falta pieza de reino: " + id);
 });
 

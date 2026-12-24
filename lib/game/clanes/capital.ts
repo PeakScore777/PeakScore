@@ -202,11 +202,14 @@ function construir(niveles: Record<string, number>, lotesIn: number, clave: stri
         o("k:pillar_marble", CX + 54, 302, "castillo", { e: 1.1 });
         o("k:wall_banner_royal", CX - 86, 260, "castillo");
         o("k:wall_banner_royal", CX + 86, 260, "castillo");
+        o("k:chandelier_ring", CX, 258, "castillo", { e: 0.9 });
       }
       if (s >= 33) {
         o("k:great_fireplace", CX - 112, 300, "castillo", { e: 1.15 });
         o("k:long_table", CX + 112, 300, "castillo", { e: 1.05 });
         o("k:great_hall_bench", CX + 112, 324, "castillo");
+        o("k:chandelier_tiered", CX + 112, 264, "castillo", { e: 1.05 });
+        o("k:shuttered_window", CX - 120, 220, "castillo");
       }
     } else {
       suelos.push({ id: "camino_adoquin", celdas: rect(25, 9, 34, 14) });
@@ -252,6 +255,7 @@ function construir(niveles: Record<string, number>, lotesIn: number, clave: stri
       o("v:village-bench", 720, 250, "cultural");
       o("k:bookshelf_1", 680, 264, "cultural");
       o("k:bookshelf_2", 760, 264, "cultural");
+      o("k:planter_herbs", 680, 286, "cultural");
       o("k:war_map_table", 720, 278, "cultural");
       o("k:library_globe", 780, 284, "cultural");
     }
@@ -358,6 +362,8 @@ function construir(niveles: Record<string, number>, lotesIn: number, clave: stri
       for (const [x, y] of [[17, 5], [42, 5], [17, 33], [42, 33]] as const) {
         o("k:gargoyle", centro(x), px(y) + 7, "defensa");
       }
+      o("k:drain_spout", centro(20), px(5) + 8, "defensa");
+      o("k:drain_spout", centro(39), px(5) + 8, "defensa");
     }
     if (m >= 24) {
       for (const [x, y] of [[9, 18], [50, 18], [20, 5], [39, 5]] as const) {

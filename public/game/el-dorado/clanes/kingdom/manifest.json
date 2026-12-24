@@ -1,0 +1,310 @@
+{
+  "name": "CastleKingdom curated runtime assets",
+  "cellSize": 16,
+  "assets": [
+    {
+      "key": "castle_fountain",
+      "file": "assets/castle_fountain.png",
+      "frameW": 48,
+      "frameH": 48,
+      "frames": 6,
+      "fps": 6
+    },
+    {
+      "key": "hitching_rail",
+      "file": "assets/hitching_rail.png",
+      "frameW": 32,
+      "frameH": 16,
+      "frames": 1,
+      "fps": 0
+    },
+    {
+      "key": "planter_flowers",
+      "file": "assets/planter_flowers.png",
+      "frameW": 16,
+      "frameH": 16,
+      "frames": 1,
+      "fps": 0
+    },
+    {
+      "key": "planter_herbs",
+      "file": "assets/planter_herbs.png",
+      "frameW": 16,
+      "frameH": 16,
+      "frames": 1,
+      "fps": 0
+    },
+    {
+      "key": "planter_topiary",
+      "file": "assets/planter_topiary.png",
+      "frameW": 16,
+      "frameH": 16,
+      "frames": 1,
+      "fps": 0
+    },
+    {
+      "key": "royal_well",
+      "file": "assets/royal_well.png",
+      "frameW": 32,
+      "frameH": 32,
+      "frames": 1,
+      "fps": 0
+    },
+    {
+      "key": "statue_knight",
+      "file": "assets/statue_knight.png",
+      "frameW": 32,
+      "frameH": 48,
+      "frames": 1,
+      "fps": 0
+    },
+    {
+      "key": "statue_lion",
+      "file": "assets/statue_lion.png",
+      "frameW": 32,
+      "frameH": 48,
+      "frames": 1,
+      "fps": 0
+    },
+    {
+      "key": "statue_queen",
+      "file": "assets/statue_queen.png",
+      "frameW": 32,
+      "frameH": 48,
+      "frames": 1,
+      "fps": 0
+    },
+    {
+      "key": "arrow_slit",
+      "file": "assets/arrow_slit.png",
+      "frameW": 16,
+      "frameH": 16,
+      "frames": 1,
+      "fps": 0
+    },
+    {
+      "key": "buttress",
+      "file": "assets/buttress.png",
+      "frameW": 16,
+      "frameH": 32,
+      "frames": 1,
+      "fps": 0
+    },
+    {
+      "key": "drain_spout",
+      "file": "assets/drain_spout.png",
+      "frameW": 16,
+      "frameH": 16,
+      "frames": 4,
+      "fps": 6
+    },
+    {
+      "key": "gargoyle",
+      "file": "assets/gargoyle.png",
+      "frameW": 16,
+      "frameH": 16,
+      "frames": 1,
+      "fps": 0
+    },
+    {
+      "key": "ivy_overlay_1",
+      "file": "assets/ivy_overlay_1.png",
+      "frameW": 16,
+      "frameH": 32,
+      "frames": 1,
+      "fps": 0
+    },
+    {
+      "key": "ivy_overlay_2",
+      "file": "assets/ivy_overlay_2.png",
+      "frameW": 16,
+      "frameH": 32,
+      "frames": 1,
+      "fps": 0
+    },
+    {
+      "key": "shuttered_window",
+      "file": "assets/shuttered_window.png",
+      "frameW": 16,
+      "frameH": 16,
+      "frames": 1,
+      "fps": 0
+    },
+    {
+      "key": "wall_torch",
+      "file": "assets/wall_torch.png",
+      "frameW": 16,
+      "frameH": 16,
+      "frames": 6,
+      "fps": 6
+    },
+    {
+      "key": "chandelier_ring",
+      "file": "assets/chandelier_ring.png",
+      "frameW": 32,
+      "frameH": 32,
+      "frames": 4,
+      "fps": 6
+    },
+    {
+      "key": "chandelier_tiered",
+      "file": "assets/chandelier_tiered.png",
+      "frameW": 32,
+      "frameH": 32,
+      "frames": 4,
+      "fps": 6
+    },
+    {
+      "key": "throne_dais",
+      "file": "assets/throne_dais.png",
+      "frameW": 64,
+      "frameH": 32,
+      "frames": 1,
+      "fps": 0
+    },
+    {
+      "key": "pillar_marble",
+      "file": "assets/pillar_marble.png",
+      "frameW": 16,
+      "frameH": 48,
+      "frames": 1,
+      "fps": 0
+    },
+    {
+      "key": "throne_royal",
+      "file": "assets/throne_royal.png",
+      "frameW": 32,
+      "frameH": 48,
+      "frames": 1,
+      "fps": 0
+    },
+    {
+      "key": "wall_banner_royal",
+      "file": "assets/wall_banner_royal.png",
+      "frameW": 16,
+      "frameH": 32,
+      "frames": 4,
+      "fps": 6
+    },
+    {
+      "key": "great_fireplace",
+      "file": "assets/great_fireplace.png",
+      "frameW": 48,
+      "frameH": 48,
+      "frames": 6,
+      "fps": 6
+    },
+    {
+      "key": "great_hall_bench",
+      "file": "assets/great_hall_bench.png",
+      "frameW": 48,
+      "frameH": 16,
+      "frames": 1,
+      "fps": 0
+    },
+    {
+      "key": "long_table",
+      "file": "assets/long_table.png",
+      "frameW": 64,
+      "frameH": 32,
+      "frames": 1,
+      "fps": 0
+    },
+    {
+      "key": "bookshelf_1",
+      "file": "assets/bookshelf_1.png",
+      "frameW": 32,
+      "frameH": 32,
+      "frames": 1,
+      "fps": 0
+    },
+    {
+      "key": "bookshelf_2",
+      "file": "assets/bookshelf_2.png",
+      "frameW": 32,
+      "frameH": 32,
+      "frames": 1,
+      "fps": 0
+    },
+    {
+      "key": "library_globe",
+      "file": "assets/library_globe.png",
+      "frameW": 16,
+      "frameH": 32,
+      "frames": 4,
+      "fps": 6
+    },
+    {
+      "key": "war_map_table",
+      "file": "assets/war_map_table.png",
+      "frameW": 32,
+      "frameH": 32,
+      "frames": 1,
+      "fps": 0
+    },
+    {
+      "key": "tent_command",
+      "file": "assets/tent_command.png",
+      "frameW": 48,
+      "frameH": 48,
+      "frames": 1,
+      "fps": 0
+    },
+    {
+      "key": "tent_soldier",
+      "file": "assets/tent_soldier.png",
+      "frameW": 32,
+      "frameH": 32,
+      "frames": 1,
+      "fps": 0
+    },
+    {
+      "key": "tent_supply",
+      "file": "assets/tent_supply.png",
+      "frameW": 32,
+      "frameH": 32,
+      "frames": 1,
+      "fps": 0
+    },
+    {
+      "key": "war_drum",
+      "file": "assets/war_drum.png",
+      "frameW": 16,
+      "frameH": 16,
+      "frames": 4,
+      "fps": 6
+    },
+    {
+      "key": "tournament_bunting",
+      "file": "assets/tournament_bunting.png",
+      "frameW": 64,
+      "frameH": 16,
+      "frames": 4,
+      "fps": 6
+    },
+    {
+      "key": "tournament_podium",
+      "file": "assets/tournament_podium.png",
+      "frameW": 48,
+      "frameH": 32,
+      "frames": 1,
+      "fps": 0
+    },
+    {
+      "key": "trophy_cup",
+      "file": "assets/trophy_cup.png",
+      "frameW": 32,
+      "frameH": 32,
+      "frames": 1,
+      "fps": 0
+    },
+    {
+      "key": "trophy_shield",
+      "file": "assets/trophy_shield.png",
+      "frameW": 32,
+      "frameH": 32,
+      "frames": 1,
+      "fps": 0
+    }
+  ]
+}

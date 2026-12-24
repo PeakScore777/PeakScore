@@ -582,3 +582,26 @@ test("fortaleza: la etapa sigue al nivel del clan y la puerta abre y cierra en c
   assert.deepEqual(Array.from({ length: 12 }, (_, i) => F.framePuerta(i * 110, 0)), [0,1,2,3,4,5,5,4,3,2,1,0]);
   assert.ok(F.framePuerta(440, 40) >= 0 && F.framePuerta(440, 40) <= 5);
 });
+
+
+test("modo admin de Clanes: honor desacoplado del nivel, mejoras instantáneas y sin materiales", async () => {
+  const { readFileSync } = await import("node:fs");
+  const migration = readFileSync(new URL("../supabase/migrations/20261224190000_el_mejorar_admin.sql", import.meta.url), "utf8");
+  const api = readFileSync(new URL("../app/api/el-dorado/clanes/route.ts", import.meta.url), "utf8");
+  const pantalla = readFileSync(new URL("../components/game/clanes/FortalezaPantalla.tsx", import.meta.url), "utf8");
+  assert.match(migration, /CREATE TABLE IF NOT EXISTS private\.el_clan_admin_modos/);
+  assert.match(migration, /p\.role = 'admin'/);
+  assert.match(migration, /honor_total = honor_total \+ p_delta,[\s\S]*honor_disponible = honor_disponible \+ p_delta\s*WHERE id = p_clan/);
+  assert.match(migration, /public\.el_mejorar_admin/);
+  assert.match(migration, /mejora_hasta = NULL/);
+  assert.match(migration, /materiales_cobrados', false/);
+  assert.match(migration, /tiempo_segundos', 0/);
+  assert.match(migration, /GRANT EXECUTE ON FUNCTION public\.el_mejorar_admin\(uuid, text\) TO service_role/);
+  const adminFn = migration.split("CREATE OR REPLACE FUNCTION public.el_mejorar_admin")[1] ?? "";
+  assert.doesNotMatch(adminFn, /juego_partidas|jsonb_each_text|k\.materiales|make_interval|k\.minutos/);
+  assert.match(api, /supabaseAdmin\.rpc\("el_admin_modo_pruebas"/);
+  assert.match(api, /EL_DORADO_ADMIN_PRUEBAS === "off"/);
+  assert.match(pantalla, /modoAdmin\s*\?\s*<span className=\{styles\.costo\}>Materiales gratis<\/span>/);
+  assert.match(pantalla, /0 segundos/);
+  assert.match(pantalla, /el nivel del clan permanece en 0/);
+});

@@ -61,7 +61,7 @@ test("todo lo que se dibuja existe: piezas del catálogo y personajes de la cort
   for (const n of [1, 9, 17, 25, 33, 40]) {
     const c = C.capitalDe(todos(n), 6);
     const kingdom = JSON.parse(readFileSync(new URL("../public/game/el-dorado/clanes/kingdom/manifest.json", import.meta.url), "utf8"));
-    const assets = new Map(kingdom.assets.map((asset: { key: string; file: string; frameW: number; frameH: number; frames: number }) => [asset.key, asset]));
+    const assets = new Map(kingdom.assets.map((asset) => [asset.key, asset]));
     for (const o of c.objs) {
       if (o.id.startsWith("p:")) assert.ok(PIEZA_POR_ID.has(o.id.slice(2)), o.id);
       if (o.id.startsWith("k:")) {

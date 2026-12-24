@@ -218,6 +218,10 @@ export default function ClanesApp() {
   const clan = panel.clan;
   const rol = panel.yo?.rol;
   const puede = (accion: "mejorar" | "guerra" | "invitar" | "gestionar") => rol && (accion === "invitar" ? rol !== "miembro" : rol === "lider" || rol === "colider");
+  const nivelesPropias = useMemo(
+    () => panel.estructuras ? Object.fromEntries(Object.entries(panel.estructuras).map(([k, v]) => [k, v.nivel])) : null,
+    [panel.estructuras],
+  );
 
   const mapaProps = {
     fortalezas: panel.fortalezas, propio: clan?.id ?? null, regiones: panel.regiones, exploradas: panel.exploradas,
@@ -236,7 +240,7 @@ export default function ClanesApp() {
     },
     onDespejar: async () => (await act({ accion: "despejar" }, "Vegetación despejada. Ya puedes aprovechar el espacio del territorio base.", (p) => p.clan ? { ...p, bosquesDespejados: [...new Set([...(p.bosquesDespejados ?? []), p.clan.id])] } : p)).ok,
     sumaPropia: panel.estructuras ? sumaNiveles(panel.estructuras) : null,
-    nivelesPropias: panel.estructuras ? Object.fromEntries(Object.entries(panel.estructuras).map(([k, v]) => [k, v.nivel])) : null,
+    nivelesPropias,
     onComprar: async (l: Lote) => {
       const r = await act({ accion: "comprar", lote: l.id }, `Terreno comprado: ${l.area.toLocaleString("es-CO")} m²${l.tipo === "bosque" ? ". Los árboles desaparecieron." : "."}`, (p) => (p.clan ? { ...p, terrenos: { ...(p.terrenos ?? {}), [p.clan.id]: [...new Set([...((p.terrenos ?? {})[p.clan.id] ?? []), l.id])] } } : p));
       if (r.ok) void fetch("/api/juego/saldo", { cache: "no-store" }).then((x) => x.json()).then((d: { saldo: number | null }) => setCoins(d.saldo)).catch(() => {});

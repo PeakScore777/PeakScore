@@ -154,7 +154,20 @@ test("edificios: solo se construye dentro de las propiedades del clan, sin pisar
   const con = { ...base, edificios: [{ id: "a", tipo: "casa_pequena", x: L[0].x, y: L[0].y }] };
   assert.equal(E.puedeConstruir(con, casa, L[0].x + 6, L[0].y).ok, false, "solape");
   assert.equal(E.puedeConstruir(con, casa, L[0].x + 18, L[0].y).ok, true, "con pasillo");
-  assert.ok(E.CATALOGO.every((t) => t.honor > 0 && t.w >= 4 && t.h >= 4 && t.id.match(/^[a-z_]{3,30}$/)));
+  assert.ok(E.CATALOGO.every((t) => t.honor > 0 && t.w >= 4 && t.h >= 4 && t.id.match(/^[a-z_]{3,30}$/) && t.requiereNivel >= 1));
+  const molino = E.TIPO_POR_ID.get("molino");
+  assert.equal(E.puedeConstruir({ ...base, nivel: 1 }, casa, L[0].x, L[0].y).ok, true, "la casa pequeña está disponible desde la fundación");
+  assert.equal(E.puedeConstruir({ ...base, nivel: 1 }, molino, L[0].x, L[0].y).ok, false, "el molino se desbloquea más adelante");
+  assert.match(E.puedeConstruir({ ...base, nivel: 1 }, molino, L[0].x, L[0].y).motivo, /nivel 8/i);
+});
+
+test("fortaleza inicial: una sola casa, sin carpas, murallas, torres ni edificios automáticos", async () => {
+  const { readFileSync } = await import("node:fs");
+  const source = readFileSync(new URL("../components/game/clanes/fortaleza.ts", import.meta.url), "utf8");
+  assert.match(source, /building\(g, a, "house_small_green", W \/ 2, 230/);
+  assert.match(source, /if \(etapa === 1\) \{\s*if \(n\("murallas"\) >= 1\)/);
+  assert.match(source, /const towers = etapa === 1 \? 0/);
+  assert.doesNotMatch(source, /const CRECE/);
 });
 
 test("versionado de terreno: un resultado viejo nunca pisa el terreno actualizado", async () => {

@@ -140,8 +140,11 @@ export function poligonosDe(plaza: { x: number; y: number }): Punto[][] {
   });
   const out = S.map((s, i) => {
     let p = marco;
-    // Cerca del castillo: un margen que respeta el territorio base.
-    p = recortar(p, -Math.cos(s.ang), -Math.sin(s.ang), -(plaza.x * Math.cos(s.ang) + plaza.y * Math.sin(s.ang) + 132));
+    // Las parcelas entran dentro del núcleo base para que, al comprarlas, formen
+    // una sola propiedad continua. La franja compartida ya pertenece al clan:
+    // no añade terreno comprable, evita el anillo vacío y permite fusionar bordes.
+    const interiorCompartido = 34;
+    p = recortar(p, -Math.cos(s.ang), -Math.sin(s.ang), -(plaza.x * Math.cos(s.ang) + plaza.y * Math.sin(s.ang) + interiorCompartido));
     for (let j = 0; j < S.length; j++) {
       if (j === i || p.length < 3) continue;
       const o = S[j];
@@ -221,6 +224,118 @@ export function polysSeCruzan(A: Punto[], B: Punto[]): boolean {
     for (let j = 0; j < B.length; j++) if (segCruza(a, b, B[j], B[(j + 1) % B.length])) return true;
   }
   return dentroPoly(B, A[0][0], A[0][1]) || dentroPoly(A, B[0][0], B[0][1]);
+}
+
+/**
+ * Borde exterior de la unión geométrica de varios polígonos.
+ * Divide las aristas en sus intersecciones y descarta cualquier tramo que quede
+ * dentro de otra pieza. Así no se dibuja el círculo/base ni las líneas internas
+ * cuando las parcelas compradas ya están conectadas al núcleo.
+ */
+export function bordesUnion(poligonos: Punto[][]): [number, number, number, number][] {
+  const polys = poligonos.filter((p) => p.length >= 3);
+  if (!polys.length) return [];
+  const cajas = polys.map((p) => ({
+    x0: Math.min(...p.map((q) => q[0])),
+    y0: Math.min(...p.map((q) => q[1])),
+    x1: Math.max(...p.map((q) => q[0])),
+    y1: Math.max(...p.map((q) => q[1])),
+  }));
+  const dentroUnion = (x: number, y: number) => polys.some((p) => dentroPoly(p, x, y));
+  const segmentos = new Map<string, [number, number, number, number]>();
+  const clave = (a: Punto, b: Punto) => {
+    const p = `${Math.round(a[0] * 20)},${Math.round(a[1] * 20)}`;
+    const q = `${Math.round(b[0] * 20)},${Math.round(b[1] * 20)}`;
+    return p < q ? `${p}|${q}` : `${q}|${p}`;
+  };
+  const cruz = (ax: number, ay: number, bx: number, by: number) => ax * by - ay * bx;
+
+  for (let pi = 0; pi < polys.length; pi++) {
+    const P = polys[pi];
+    for (let ei = 0; ei < P.length; ei++) {
+      const a = P[ei], b = P[(ei + 1) % P.length];
+      const dx = b[0] - a[0], dy = b[1] - a[1], len = Math.hypot(dx, dy);
+      if (len < 0.03) continue;
+      const ex0 = Math.min(a[0], b[0]), ex1 = Math.max(a[0], b[0]);
+      const ey0 = Math.min(a[1], b[1]), ey1 = Math.max(a[1], b[1]);
+      const ts = [0, 1];
+
+      for (let oi = 0; oi < polys.length; oi++) {
+        if (oi === pi) continue;
+        const box = cajas[oi];
+        if (ex1 < box.x0 - 0.001 || ex0 > box.x1 + 0.001 || ey1 < box.y0 - 0.001 || ey0 > box.y1 + 0.001) continue;
+        const Q = polys[oi];
+        for (let qi = 0; qi < Q.length; qi++) {
+          const c = Q[qi], d = Q[(qi + 1) % Q.length];
+          const sx = d[0] - c[0], sy = d[1] - c[1];
+          const qx = c[0] - a[0], qy = c[1] - a[1];
+          const den = cruz(dx, dy, sx, sy);
+          if (Math.abs(den) > 1e-9) {
+            const t = cruz(qx, qy, sx, sy) / den;
+            const u = cruz(qx, qy, dx, dy) / den;
+            if (t > 1e-7 && t < 1 - 1e-7 && u >= -1e-7 && u <= 1 + 1e-7) ts.push(t);
+          } else if (Math.abs(cruz(qx, qy, dx, dy)) < 1e-7) {
+            const dd = dx * dx + dy * dy;
+            const t0 = (qx * dx + qy * dy) / dd;
+            const t1 = ((d[0] - a[0]) * dx + (d[1] - a[1]) * dy) / dd;
+            if (t0 > 1e-7 && t0 < 1 - 1e-7) ts.push(t0);
+            if (t1 > 1e-7 && t1 < 1 - 1e-7) ts.push(t1);
+          }
+        }
+      }
+
+      ts.sort((x, y) => x - y);
+      const unicos = ts.filter((t, i) => i === 0 || t - ts[i - 1] > 1e-7);
+      for (let i = 0; i < unicos.length - 1; i++) {
+        const t0 = unicos[i], t1 = unicos[i + 1];
+        if (t1 - t0 < 1e-7) continue;
+        const p0: Punto = [a[0] + dx * t0, a[1] + dy * t0];
+        const p1: Punto = [a[0] + dx * t1, a[1] + dy * t1];
+        const mx = (p0[0] + p1[0]) * 0.5, my = (p0[1] + p1[1]) * 0.5;
+        const nx = -dy / len, ny = dx / len;
+        const probe = Math.min(0.8, Math.max(0.18, Math.hypot(p1[0] - p0[0], p1[1] - p0[1]) * 0.04));
+        const izquierda = dentroUnion(mx + nx * probe, my + ny * probe);
+        const derecha = dentroUnion(mx - nx * probe, my - ny * probe);
+        if (izquierda === derecha) continue;
+        const k = clave(p0, p1);
+        if (!segmentos.has(k)) segmentos.set(k, [p0[0], p0[1], p1[0], p1[1]]);
+      }
+    }
+  }
+  return [...segmentos.values()];
+}
+
+/** Comprueba si la huella visible de un sprite toca un territorio que debe estar despejado. */
+export function rectanguloTocaTerritorio(territorios: Circulo[], x0: number, y0: number, x1: number, y1: number): boolean {
+  const esquinas: Punto[] = [[x0, y0], [x1, y0], [x1, y1], [x0, y1]];
+  const segmentoEnRectangulo = (a: Punto, b: Punto) => {
+    const dx = b[0] - a[0], dy = b[1] - a[1];
+    let lo = 0, hi = 1;
+    const clip = (p: number, q: number) => {
+      if (Math.abs(p) < 1e-12) return q >= 0;
+      const t = q / p;
+      if (p < 0) { if (t > hi) return false; if (t > lo) lo = t; }
+      else { if (t < lo) return false; if (t < hi) hi = t; }
+      return true;
+    };
+    return clip(-dx, a[0] - x0) && clip(dx, x1 - a[0]) &&
+      clip(-dy, a[1] - y0) && clip(dy, y1 - a[1]) && lo <= hi;
+  };
+
+  for (const c of territorios) {
+    if (c.x + c.r < x0 || c.x - c.r > x1 || c.y + c.r < y0 || c.y - c.r > y1) continue;
+    if (!c.poly) {
+      const nx = Math.max(x0, Math.min(c.x, x1)), ny = Math.max(y0, Math.min(c.y, y1));
+      if (Math.hypot(c.x - nx, c.y - ny) <= c.r) return true;
+      continue;
+    }
+    if (esquinas.some(([x, y]) => dentroPoly(c.poly!, x, y))) return true;
+    if (c.poly.some(([x, y]) => x >= x0 && x <= x1 && y >= y0 && y <= y1)) return true;
+    for (let i = 0; i < c.poly.length; i++) {
+      if (segmentoEnRectangulo(c.poly[i], c.poly[(i + 1) % c.poly.length])) return true;
+    }
+  }
+  return false;
 }
 
 /** ¿El polígono toca alguno de estos territorios? (con los polígonos reales cuando existen). */

@@ -761,7 +761,7 @@ export default function ConstructorReino({ plaza, nivel, lotes, edificiosViejos,
             {modo === "colocar" && piezaSel && <button type="button" onClick={girar}>Girar {rot * 90}°</button>}
           </div>
         )}
-        <p className={styles.pista} role="status">{!srv.activo ? "El constructor aún no está activo en este servidor." : pista || (modo === "mirar" ? "Arrastra para mover la vista. La rueda cambia el zoom." : modo === "colocar" ? (piezaSel ? piezaSel.tipo === "prefab" ? `${piezaSel.nombre}: ${piezaSel.prefab?.celdas.length ?? 0} bloques · ${fmt(piezaSel.honor)} de honor. Haz clic para colocar toda la estructura de una vez.` : `${piezaSel.nombre}: ${pw}×${ph} celdas · ${fmt(piezaSel.honor)} de honor por pieza. ${herr === "linea" ? "Arrastra para trazar una línea recta; se coloca y cobra al soltar." : herr === "recinto" ? "Marca dos esquinas; el muro se coloca y cobra al instante." : "Pinta arrastrando; se coloca y descuenta al soltar."}` : "Elige una construcción del catálogo.") : modo === "mover" ? "Toca la pieza que quieres mover." : "Toca la pieza que quieres quitar. No devuelve honor.")}</p>
+        <p className={styles.pista} role="status">{!srv.activo ? "El constructor aún no está activo en este servidor." : pista || (modo === "mirar" ? "Arrastra para mover la vista. La rueda cambia el zoom." : modo === "colocar" ? (piezaSel ? piezaSel.tipo === "prefab" ? `${piezaSel.nombre}: ${piezaSel.prefab?.celdas.length ?? 0} bloques · ${modoAdmin ? "Gratis (modo de pruebas)" : fmt(piezaSel.honor) + " de honor"}. Haz clic para colocar toda la estructura de una vez.` : `${piezaSel.nombre}: ${pw}×${ph} celdas · ${modoAdmin ? "Gratis (modo de pruebas)" : fmt(piezaSel.honor) + " de honor por pieza"}. ${herr === "linea" ? "Arrastra para trazar una línea recta; se coloca y cobra al soltar." : herr === "recinto" ? "Marca dos esquinas; el muro se coloca y cobra al instante." : "Pinta arrastrando; se coloca y descuenta al soltar."}` : "Elige una construcción del catálogo.") : modo === "mover" ? "Toca la pieza que quieres mover." : "Toca la pieza que quieres quitar. No devuelve honor.")}</p>
         {!srv.puede && <p className={styles.soloVer}>Puedes mirar el reino. Construyen el líder y los colíderes.</p>}
         <button type="button" className={styles.togglePanel} onClick={() => setPanelAbierto((v) => !v)} aria-expanded={panelAbierto}>{panelAbierto ? "Ocultar catálogo" : "Catálogo"}</button>
       </div>
@@ -789,7 +789,7 @@ export default function ConstructorReino({ plaza, nivel, lotes, edificiosViejos,
                   <small>{p.prefab ? `estructura completa · ${p.prefab.celdas.length} bloques · ${p.huella[0]}×${p.huella[1]}` : `${p.estilo} · ${p.huella[0]}×${p.huella[1]} · ${p.tipo === "autotile" ? "se conecta sola" : p.tipo === "lineal" ? "en línea" : "pieza única"}`}</small>
                   <small className={styles.stats}>{Object.entries(p.stats).map(([k, v]) => `${k} ${v}`).join(" · ")}</small>
                 </span>
-                <span className={styles.precio} data-falta={srv.honor < p.honor || undefined}>{fmt(p.honor)}</span>
+                <span className={styles.precio} data-falta={!modoAdmin && srv.honor < p.honor || undefined}>{modoAdmin ? "Gratis" : fmt(p.honor)}</span>
               </button>
             </li>
           ))}

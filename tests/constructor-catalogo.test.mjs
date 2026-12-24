@@ -5,7 +5,7 @@ import { createJiti } from "jiti";
 import sharp from "sharp";
 
 const jiti = createJiti(import.meta.url, { alias: { "@": new URL("..", import.meta.url).pathname } });
-const { CATALOGO, CATEGORIAS, huellaGirada, PIEZA_POR_ID, SIN_ARTE } = await jiti.import("../lib/game/clanes/constructor/catalogo.ts");
+const { CATALOGO, CATALOGO_BASE, CATEGORIAS, PREFABRICADOS, celdasPrefabGirada, huellaGirada, PIEZA_POR_ID, SIN_ARTE } = await jiti.import("../lib/game/clanes/constructor/catalogo.ts");
 const pub = (s) => new URL("../public" + s, import.meta.url);
 
 test("cada pieza tiene id único, categoría válida, su PNG publicado y las medidas reales del archivo", async () => {
@@ -23,10 +23,36 @@ test("cada pieza tiene id único, categoría válida, su PNG publicado y las med
   }
 });
 
-test("hay piezas en las cuatro categorías y ningún sprite se repite entre piezas distintas", () => {
+test("hay piezas en las cuatro categorías; los PNG base son únicos y los prefabricados reutilizan las hojas de muro", () => {
   for (const c of CATEGORIAS) assert.ok(CATALOGO.some((p) => p.categoria === c.id), c.id);
-  const fuentes = CATALOGO.map((p) => p.fuente);
-  assert.equal(new Set(fuentes).size, fuentes.length, "dos piezas usan el mismo PNG");
+  const fuentesBase = CATALOGO_BASE.map((p) => p.fuente);
+  assert.equal(new Set(fuentesBase).size, fuentesBase.length, "dos sprites individuales usan el mismo PNG");
+  for (const prefab of PREFABRICADOS) {
+    assert.ok(prefab.prefab, prefab.id + " debe declarar su forma");
+    const base = PIEZA_POR_ID.get(prefab.prefab.base);
+    assert.ok(base && base.tipo === "autotile", prefab.id + " debe reutilizar una hoja autotile");
+    assert.equal(prefab.sprite, base.sprite, prefab.id + " debe usar la textura de su muro base");
+  }
+});
+
+test("los prefabricados son estructuras completas, girables y con máscaras dentro de su huella", () => {
+  assert.equal(PREFABRICADOS.length, 8);
+  for (const prefab of PREFABRICADOS) {
+    assert.ok(prefab.prefab);
+    assert.equal(celdasPrefabGirada(prefab, 0).length, prefab.prefab.celdas.length);
+    assert.ok(prefab.prefab.celdas.length > 1);
+    for (let rot = 0; rot < 4; rot++) {
+      const [w, h] = huellaGirada(prefab, rot);
+      const celdas = celdasPrefabGirada(prefab, rot);
+      const claves = celdas.map(([x, y]) => x + "," + y);
+      assert.equal(new Set(claves).size, celdas.length, prefab.id + " celdas duplicadas al girar " + rot);
+      for (const [x, y] of celdas) {
+        assert.ok(x >= 0 && x < w && y >= 0 && y < h, prefab.id + " celda fuera de huella al girar " + rot);
+      }
+    }
+  }
+  const recinto = PREFABRICADOS.find((p) => p.id === "prefab_muro_clara_recinto");
+  assert.equal(recinto.prefab.celdas.length, 20, "el recinto debe ocupar solo el perímetro y dejar libre el patio");
 });
 
 test("el coste crece con el tamaño, el material y la función: una torre alta cuesta más que una baja y mucho más que un adorno", () => {

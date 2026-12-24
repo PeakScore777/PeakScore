@@ -20,7 +20,7 @@ def add(*a): P.append(a)
 add("camino_adoquin", "Camino de adoquín", "decoracion", "piedra irregular", CK + "01_Castle_Exterior/Courtyard/cobble_over_grass_47.png", "autotile", (1, 1), 25, dict(), "Camino que se une solo con los vecinos y con los accesos.")
 add("camino_losas", "Camino de losas", "decoracion", "piedra tallada", CK + "01_Castle_Exterior/Courtyard/flagstone_over_grass_47.png", "autotile", (1, 1), 35, dict(), "Camino de losas regulares.")
 add("camino_ladrillo", "Camino de ladrillo", "decoracion", "ladrillo", CK + "01_Castle_Exterior/Courtyard/herringbone_brick_over_grass_47.png", "autotile", (1, 1), 45, dict(), "Camino de ladrillo en espiga.")
-add("foso", "Foso de agua", "fortificaciones", "agua", CK + "03_Moat_Water_Animated/moat_grass_bank_over_water_47_6f.png", "autotile", (1, 1), 60, dict(defensa=30), "Canal de agua animada con orillas y esquinas. Impide el paso a pie.")
+add("foso", "Foso de agua", "fortificaciones", "agua", CK + "03_Moat_Water_Animated/moat_water_full_6f.png", "lineal", (1, 1), 60, dict(defensa=30), "Agua animada, una celda por tramo. Impide el paso a pie; el pack no trae orillas que casen con el césped del mapa, así que no se dibujan.")
 # ---- Escaleras
 add("escalera_muro", "Escalera al adarve", "decoracion", "piedra tallada", CK + "01_Castle_Exterior/Stairs/wall_stairs_light_16x32.png", "pieza", (1, 1), 80, dict(), "Sube al camino de ronda de la muralla.")
 add("escalera_patio", "Escalinata de patio", "decoracion", "piedra tallada", CK + "01_Castle_Exterior/Stairs/courtyard_steps_32_32x32.png", "pieza", (2, 1), 120, dict(), "Escalinata de dos celdas de ancho.")

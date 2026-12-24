@@ -71,10 +71,10 @@
   "categoria": "fortificaciones",
   "estilo": "agua",
   "sprite": "/game/el-dorado/clanes/castillo/foso.png",
-  "tipo": "autotile",
-  "inverso": true,
-  "pxW": 128,
-  "pxH": 576,
+  "tipo": "lineal",
+  "inverso": false,
+  "pxW": 96,
+  "pxH": 16,
   "frameW": 16,
   "frameH": 16,
   "frames": 6,
@@ -86,8 +86,8 @@
   "stats": {
    "defensa": 30
   },
-  "nota": "Canal de agua animada con orillas y esquinas. Impide el paso a pie.",
-  "fuente": "CastleKingdom/03_Moat_Water_Animated/moat_grass_bank_over_water_47_6f.png"
+  "nota": "Agua animada, una celda por tramo. Impide el paso a pie; el pack no trae orillas que casen con el césped del mapa, así que no se dibujan.",
+  "fuente": "CastleKingdom/03_Moat_Water_Animated/moat_water_full_6f.png"
  },
  {
   "id": "escalera_muro",

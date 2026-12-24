@@ -209,12 +209,6 @@ export default function ConstructorReino({ plaza, nivel, lotes, edificiosViejos,
       if (!cv || !c2) return;
       const { w, h } = tam.current;
       const cm = cam.current, S = CELDA * cm.z;
-      const escalaMundo = S / 4;
-      const camMundo: CamaraMundo = {
-        x: (cm.offX + w / 2) / escalaMundo,
-        y: (cm.offY + h / 2) / escalaMundo,
-        z: escalaMundo,
-      };
 
       // Fondo exterior oscuro; el terreno real del mapa solo se revela dentro de la propiedad del clan.
       c2.imageSmoothingEnabled = true;

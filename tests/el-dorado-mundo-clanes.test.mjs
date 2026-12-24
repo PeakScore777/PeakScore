@@ -586,7 +586,7 @@ test("fortaleza: la etapa sigue al nivel del clan y la puerta abre y cierra en c
 
 test("modo admin de Clanes: honor desacoplado del nivel, mejoras instantáneas y sin materiales", async () => {
   const { readFileSync } = await import("node:fs");
-  const migration = readFileSync(new URL("../supabase/migrations/20261224190000_el_mejorar_admin.sql", import.meta.url), "utf8");
+  const migration = readFileSync(new URL("../supabase/migrations/20261224184316_el_mejorar_admin.sql", import.meta.url), "utf8");
   const api = readFileSync(new URL("../app/api/el-dorado/clanes/route.ts", import.meta.url), "utf8");
   const pantalla = readFileSync(new URL("../components/game/clanes/FortalezaPantalla.tsx", import.meta.url), "utf8");
   assert.match(migration, /CREATE TABLE IF NOT EXISTS private\.el_clan_admin_modos/);
@@ -604,4 +604,7 @@ test("modo admin de Clanes: honor desacoplado del nivel, mejoras instantáneas y
   assert.match(pantalla, /modoAdmin\s*\?\s*<span className=\{styles\.costo\}>Materiales gratis<\/span>/);
   assert.match(pantalla, /0 segundos/);
   assert.match(pantalla, /el nivel del clan permanece en 0/);
+  assert.match(pantalla, /useState<Set<string>>/);
+  assert.match(pantalla, /trabajando\.has\(k\)/);
+  assert.match(pantalla, /!modoAdmin && trabajando\.size > 0/);
 });

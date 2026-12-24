@@ -1,0 +1,12 @@
+create schema private;
+create table public.profiles(id uuid primary key, role text);
+create table public.el_clanes(id uuid primary key, nivel int, honor_total bigint, honor_disponible bigint, disuelto_at timestamptz);
+create table public.el_clan_miembros(user_id uuid primary key, clan_id uuid, rol text);
+create table private.el_honor(id bigserial, clan_id uuid, user_id uuid, delta bigint, fuente text, ref text unique);
+create table public.el_clan_historial(clan_id uuid, tipo text, actor uuid, datos jsonb);
+create role service_role; create role anon; create role authenticated;
+create function private.el_puede(r text, a text) returns boolean language sql as $$ select r in ('lider','colider') $$;
+create function private.el_historial(p_clan uuid, p_tipo text, p_actor uuid, p_datos jsonb) returns void language sql as $$ insert into public.el_clan_historial values (p_clan,p_tipo,p_actor,coalesce(p_datos,'{}')) $$;
+insert into public.profiles values ('00000000-0000-0000-0000-000000000001','user'),('00000000-0000-0000-0000-000000000002','user'),('00000000-0000-0000-0000-000000000003','user');
+insert into public.el_clanes values ('11111111-1111-1111-1111-111111111111',1,1000,1000,null),('22222222-2222-2222-2222-222222222222',1,5000,5000,null);
+insert into public.el_clan_miembros values ('00000000-0000-0000-0000-000000000001','11111111-1111-1111-1111-111111111111','lider'),('00000000-0000-0000-0000-000000000002','11111111-1111-1111-1111-111111111111','miembro'),('00000000-0000-0000-0000-000000000003','22222222-2222-2222-2222-222222222222','lider');

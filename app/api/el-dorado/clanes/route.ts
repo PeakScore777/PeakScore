@@ -5,6 +5,8 @@ import { elegirPlaza, plazaDeClan } from "@/lib/game/clanes/mundo/plazas";
 import { MOTIVO_BLOQUEO, lotesDe } from "@/lib/game/clanes/mundo/territorio";
 import { TIPO_POR_ID, puedeConstruir } from "@/lib/game/clanes/mundo/edificios";
 import { rpc } from "@/lib/game/server/partida";
+import { PIEZA_POR_ID } from "@/lib/game/clanes/constructor/catalogo";
+import { validarLote, validarPieza, huellaDe, ocupacion, zonasDelClan, MAX_LOTE, type PiezaColocada, type Peticion } from "@/lib/game/clanes/constructor/colocar";
 import { hasServiceRole, supabaseAdmin } from "@/lib/supabase/admin";
 
 export const runtime = "nodejs";
@@ -60,6 +62,29 @@ async function esAdminPruebas(userId: string): Promise<boolean> {
   const { data, error } = await supabaseAdmin.rpc("el_admin_modo_pruebas", { p_user: userId });
   return !error && data === true;
 }
+
+
+type ClanCtx = { clanId: string; plaza: { x: number; y: number }; nivel: number; lotes: number[]; piezas: PiezaColocada[]; viejos: { x: number; y: number; w: number; h: number }[] };
+/** Contexto de construcción del clan del jugador, leído con la llave de servicio. Todo lo geométrico se decide aquí, nunca en el cliente. */
+async function contextoClan(user: string): Promise<ClanCtx | { error: Response }> {
+  if (!hasServiceRole) return { error: fail("El Dorado en línea aún no está activo en este servidor.", 503) };
+  const { data: mi } = await supabaseAdmin.from("el_clan_miembros").select("clan_id").eq("user_id", user).maybeSingle();
+  if (!mi) return { error: fail("Necesitas un clan para construir.", 403) };
+  const { data: c } = await supabaseAdmin.from("el_clanes").select("id,region,pos_x,pos_y,nivel").eq("id", mi.clan_id).is("disuelto_at", null).maybeSingle();
+  if (!c) return { error: fail("No se encontró tu clan.", 404) };
+  const [t, e, pz] = await Promise.all([terrenosMapa(), edificiosMapa(), supabaseAdmin.from("el_clan_piezas").select("id,pieza,variante,gx,gy,rot,w,h").eq("clan_id", c.id)]);
+  if (pz.error) return { error: fail("El constructor aún no está activo en este servidor.", 503) };
+  const viejos = (e.edificios[c.id] ?? []).flatMap((q) => { const tp = TIPO_POR_ID.get(q.tipo); return tp ? [{ x: q.x, y: q.y, w: tp.w, h: tp.h }] : []; });
+  return { clanId: c.id, plaza: plazaDeClan(c.id, c.region, c.pos_x, c.pos_y), nivel: Math.max(1, c.nivel), lotes: t.lotes[c.id] ?? [], piezas: (pz.data ?? []) as PiezaColocada[], viejos };
+}
+const claveValida = (v: unknown): v is string => typeof v === "string" && /^[A-Za-z0-9_-]{8,64}$/.test(v);
+const peticion = (v: unknown): Peticion | null => {
+  if (!v || typeof v !== "object") return null;
+  const o = v as Record<string, unknown>;
+  if (typeof o.pieza !== "string" || !PIEZA_POR_ID.has(o.pieza)) return null;
+  if (![o.gx, o.gy, o.rot].every((n) => typeof n === "number" && Number.isInteger(n))) return null;
+  return { pieza: o.pieza, gx: o.gx as number, gy: o.gy as number, rot: o.rot as number };
+};
 
 const str = (v: unknown, max: number) => (typeof v === "string" && v.trim().length > 0 && v.length <= max ? v.trim() : null);
 
@@ -175,6 +200,45 @@ export async function POST(request: Request) {
         P0001: `Faltan honor para construir (${tipo.honor}).`, P0003: "Tu clan alcanzó el máximo de edificios.", P0005: "Ya hay un edificio ahí.",
       });
       return r.ok ? ok({ edificio: r.data }) : r.response;
+    }
+    case "pieza_colocar": {
+      // Un lote = una compra atómica (una muralla de diez tramos entra entera o no entra).
+      if (!Array.isArray(b.items) || b.items.length < 1 || b.items.length > MAX_LOTE || !claveValida(b.clave)) return fail("Solicitud de construcción no válida.", 400);
+      const items = b.items.map(peticion);
+      if (items.some((q) => !q)) return fail("Alguna pieza no es válida.", 400);
+      const ctx = await contextoClan(user);
+      if ("error" in ctx) return ctx.error;
+      const peticiones = items as Peticion[];
+      const v = validarLote({ plaza: ctx.plaza, nivel: ctx.nivel, lotes: ctx.lotes, piezas: ctx.piezas, edificiosViejos: ctx.viejos }, peticiones);
+      if (!v.ok) return fail(v.motivo, 409);
+      // Precio, huella y variante salen del catálogo del servidor, no del cliente.
+      const filas = peticiones.map((q, i) => ({ pieza: q.pieza, variante: "", gx: q.gx, gy: q.gy, rot: q.rot, w: v.huellas[i].w, h: v.huellas[i].h, honor: PIEZA_POR_ID.get(q.pieza)!.honor }));
+      const r = await call("el_pieza_colocar", { p_user: user, p_items: filas, p_idem: b.clave }, {
+        P0001: `Te falta honor: esta construcción cuesta ${v.honor}.`, P0003: "Tu reino alcanzó el máximo de piezas.", P0005: "Alguien acaba de construir en ese espacio.",
+      });
+      return r.ok ? ok({ ...(r.data as object), avisos: v.avisos }) : r.response;
+    }
+    case "pieza_mover": {
+      const id = typeof b.id === "string" && UUID.test(b.id) ? b.id : null;
+      const [gx, gy, rot] = [b.gx, b.gy, b.rot];
+      if (!id || ![gx, gy, rot].every((n) => typeof n === "number" && Number.isInteger(n))) return fail("Pieza no válida.", 400);
+      const ctx = await contextoClan(user);
+      if ("error" in ctx) return ctx.error;
+      const actual = ctx.piezas.find((q) => q.id === id);
+      if (!actual) return fail("Esa pieza ya no existe.", 404);
+      const pet: Peticion = { pieza: actual.pieza, gx: gx as number, gy: gy as number, rot: rot as number };
+      const resto = ctx.piezas.filter((q) => q.id !== id);
+      const v = validarPieza({ plaza: ctx.plaza, nivel: ctx.nivel, lotes: ctx.lotes, piezas: resto, edificiosViejos: ctx.viejos }, pet, ocupacion(resto), zonasDelClan(ctx.plaza, ctx.nivel, ctx.lotes));
+      if (!v.ok) return fail(v.motivo, 409);
+      const h = huellaDe(PIEZA_POR_ID.get(pet.pieza)!, pet);
+      const r = await call("el_pieza_mover", { p_user: user, p_id: id, p_gx: pet.gx, p_gy: pet.gy, p_rot: pet.rot, p_w: h.w, p_h: h.h }, { P0002: "Esa pieza ya no existe.", P0005: "Alguien acaba de construir en ese espacio." });
+      return r.ok ? ok(r.data) : r.response;
+    }
+    case "pieza_quitar": {
+      if (!Array.isArray(b.ids) || b.ids.length < 1 || b.ids.length > MAX_LOTE || !b.ids.every((x) => typeof x === "string" && UUID.test(x))) return fail("Selección no válida.", 400);
+      if (!hasServiceRole) return fail("El Dorado en línea aún no está activo en este servidor.", 503);
+      const r = await call("el_pieza_quitar", { p_user: user, p_ids: b.ids }, { P0002: "Esas piezas ya no existen." });
+      return r.ok ? ok(r.data) : r.response;
     }
     case "despejar": {
       const r = await call<{ clan_id: string; despejado: boolean; ya_estaba: boolean }>("el_clan_despejar_base", { p_user: user }, {

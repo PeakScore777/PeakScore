@@ -463,6 +463,41 @@
 .edLista li div { display: grid; gap: 2px; }
 .edLista small { color: #6b4a2a; font-weight: 600; }
 
+.despejeOverlay { position: absolute; z-index: 60; inset: 0; display: grid; place-items: center; padding: 18px; background: rgba(8, 17, 13, 0.62); backdrop-filter: blur(7px); animation: despejeFondo 0.18s ease-out both; }
+.despejeDialog { position: relative; width: min(100%, 490px); padding: 22px; border: 4px solid #171c15; border-radius: 26px; background: linear-gradient(180deg, #fffdf4 0%, #f4e8ca 100%); color: #29271d; box-shadow: inset 0 3px 0 #fff, 0 8px 0 #171c15, 0 24px 65px rgba(0,0,0,.48); animation: despejeEntra .28s cubic-bezier(.2,1.35,.4,1) both; }
+.despejeCerrar { position: absolute; top: 10px; right: 10px; display: grid; place-items: center; width: 34px; height: 34px; border: 3px solid #201d15; border-radius: 11px; background: #fff; color: #30261a; font-size: 22px; font-weight: 900; cursor: pointer; box-shadow: 0 3px 0 #201d15; }
+.despejeCerrar:disabled { opacity: .55; cursor: wait; }
+.despejeCabecera { display: grid; grid-template-columns: 76px 1fr; align-items: center; gap: 14px; padding-right: 28px; }
+.despejeIlustracion { display: grid; place-items: center; width: 76px; height: 76px; border: 3px solid #17291b; border-radius: 20px; background: linear-gradient(180deg, #d5f4aa, #83c75d); box-shadow: inset 0 3px 0 rgba(255,255,255,.75), inset 0 -5px 0 rgba(27,91,46,.2), 0 4px 0 #17291b; }
+.despejeEyebrow { display: block; margin-bottom: 3px; color: #5b7d3e; font-size: 10px; font-weight: 1000; letter-spacing: .13em; }
+.despejeCabecera h2 { margin: 0 0 5px; color: #28291e; font-size: clamp(21px, 4vw, 27px); font-weight: 1000; line-height: 1.05; letter-spacing: -.02em; }
+.despejeCabecera p { margin: 0; color: #685f4c; font-size: 13px; font-weight: 700; line-height: 1.35; }
+.despejeDetalles { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 20px 0; }
+.despejeDetalles > div { display: grid; gap: 3px; min-width: 0; padding: 10px 11px; border: 2px solid #d7c9a7; border-radius: 13px; background: rgba(255,255,255,.7); }
+.despejeDetalles b { color: #403b2e; font-size: 11px; font-weight: 950; text-transform: uppercase; letter-spacing: .04em; }
+.despejeDetalles span { color: #6a604b; font-size: 12px; font-weight: 700; line-height: 1.3; }
+.despejeAcciones { display: grid; grid-template-columns: .8fr 1.2fr; gap: 10px; }
+.despejeAcciones button { min-height: 48px; padding: 10px 14px; border: 3px solid #171c15; border-radius: 14px; font: inherit; font-size: 14px; font-weight: 950; cursor: pointer; transition: transform .12s, filter .12s; }
+.despejeAcciones button:active:not(:disabled) { transform: translateY(3px); }
+.despejeAcciones button:disabled { opacity: .7; cursor: wait; }
+.despejeCancelar { background: #fff; color: #393326; box-shadow: 0 4px 0 #171c15; }
+.despejeConfirmar { display: flex; align-items: center; justify-content: center; gap: 9px; background: linear-gradient(180deg, #ffe784, #ffc72e 55%, #e89a16); color: #292315; box-shadow: inset 0 3px 0 rgba(255,255,255,.7), inset 0 -4px 0 #b66c0d, 0 4px 0 #171c15; }
+.despejeSpinner { width: 17px; height: 17px; border: 3px solid rgba(41,35,21,.25); border-top-color: #292315; border-radius: 50%; animation: despejeGira .7s linear infinite; }
+@keyframes despejeFondo { from { opacity: 0; } to { opacity: 1; } }
+@keyframes despejeEntra { from { opacity: 0; transform: translateY(18px) scale(.94); } to { opacity: 1; transform: none; } }
+@keyframes despejeGira { to { transform: rotate(360deg); } }
+@media (max-width: 520px) {
+  .despejeDialog { padding: 18px 15px 16px; border-radius: 21px; }
+  .despejeCabecera { grid-template-columns: 60px 1fr; gap: 10px; padding-right: 24px; }
+  .despejeIlustracion { width: 60px; height: 60px; border-radius: 16px; }
+  .despejeIlustracion svg { width: 43px; height: 43px; }
+  .despejeDetalles { gap: 6px; margin: 14px 0; }
+  .despejeDetalles > div { padding: 8px; }
+  .despejeDetalles span { font-size: 11px; }
+  .despejeAcciones { grid-template-columns: 1fr 1.2fr; }
+}
+
+
 .mapaPersistente { position: absolute; inset: 0; }
 .mapaPersistente[hidden] { display: none; }
 

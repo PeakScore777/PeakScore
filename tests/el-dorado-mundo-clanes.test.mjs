@@ -305,3 +305,30 @@ test("despeje: confirmación integrada de Clanes, sin diálogo nativo del navega
   assert.match(css, /\.despejeDialog/);
   assert.match(css, /\.despejeConfirmar/);
 });
+
+
+test("territorios: los bordes solapados se fusionan y no dejan una circunferencia interior", async () => {
+  const T = await jiti.import("../lib/game/clanes/mundo/territorio.ts");
+  const a = [[0, 0], [10, 0], [10, 10], [0, 10]];
+  const b = [[8, 0], [18, 0], [18, 10], [8, 10]];
+  const edges = T.bordesUnion([a, b]);
+  const length = edges.reduce((sum, [x0, y0, x1, y1]) => sum + Math.hypot(x1 - x0, y1 - y0), 0);
+  assert.ok(Math.abs(length - 56) < 0.1, `el perímetro unido debe ser 56, fue ${length}`);
+  assert.equal(edges.some(([x0, , x1]) => Math.abs(x0 - 8) < 0.01 && Math.abs(x1 - 8) < 0.01), false);
+  assert.equal(edges.some(([x0, , x1]) => Math.abs(x0 - 10) < 0.01 && Math.abs(x1 - 10) < 0.01), false);
+});
+
+test("territorios: la primera parcela se solapa con la base y forma una propiedad continua", async () => {
+  const T = await jiti.import("../lib/game/clanes/mundo/territorio.ts");
+  const plaza = { x: 3842, y: 4109 };
+  const base = T.manchaBase(plaza.x, plaza.y, 1);
+  const parcela = T.geometriaLote(plaza, 0).poly;
+  assert.equal(T.polysSeCruzan(base, parcela), true, "la parcela debe entrar en el núcleo ya propio");
+});
+
+test("despeje: elimina árboles cuya copa toca el territorio aunque el tronco esté fuera", async () => {
+  const T = await jiti.import("../lib/game/clanes/mundo/territorio.ts");
+  const territorio = [{ x: 5, y: 5, r: 8, poly: [[0, 0], [10, 0], [10, 10], [0, 10]] }];
+  assert.equal(T.rectanguloTocaTerritorio(territorio, 9, 4, 14, 6), true);
+  assert.equal(T.rectanguloTocaTerritorio(territorio, 11, 11, 12, 12), false);
+});

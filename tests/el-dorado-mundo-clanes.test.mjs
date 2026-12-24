@@ -133,10 +133,10 @@ test("territorio: las parcelas son polígonos irregulares que no se solapan y no
   }
   assert.ok(solapes / n < 0.003, `solapes ${solapes}/${n}`);
   const base = T.manchaBase(plaza.x, plaza.y, 40);
-  // El rediseño conecta las parcelas con el núcleo: pueden solaparse con la base,
-  // pero nunca entre sí (la comprobación de muestras anterior verifica esto).
-  for (const l of lotes) {
-    assert.equal(T.polysSeCruzan(base, l.poly), true, `la parcela ${l.id} debe enlazarse con el núcleo del reino`);
+  // El primer anillo conecta directamente con el núcleo. El segundo anillo
+  // se desbloquea por cadena y conecta con su parcela interior correspondiente.
+  for (const l of lotes.filter((parcela) => parcela.anillo === 0)) {
+    assert.equal(T.polysSeCruzan(base, l.poly), true, `la parcela interior ${l.id} debe enlazarse con el núcleo del reino`);
   }
 });
 

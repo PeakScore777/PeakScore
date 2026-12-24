@@ -242,30 +242,65 @@ export function drawFortaleza(g: CanvasRenderingContext2D, a: Assets, d: Fortale
   const etapa = Math.max(1, Math.min(5, d.etapa));
   // Nivel visual del portón (1–5): cada 8 niveles de estructura cambia físicamente.
   const tierPorton = n("porton") <= 0 ? 0 : Math.min(5, Math.ceil(n("porton") / 8));
-  // ---------------- Interior: la aldea empieza con una sola casa.
-  // No aparecen carpas, fogatas, puestos ni edificios gratuitos en el nivel inicial.
-  building(g, a, "house_small_green", W / 2, 230, frame, 0.58);
+  // ---------------- Aldea y distritos: el primer estado tiene exactamente una casa.
+  // Cada estructura reemplaza/transforma su edificio al subir de tramo; nunca clona casas para simular nivel.
+  medieval(g, a, "cottageB", W / 2, 232, 0.92);
 
-  // Cada instalación aparece solo cuando el clan la construye/mejora.
-  if (etapa >= 3 && n("salon") > 0) {
-    put(140, () => building(g, a, etapa >= 4 && n("salon") >= 3 ? "inn" : "chapel", W / 2, 140));
+  const tramo = (nivel: number) => Math.max(0, Math.min(4, Math.floor(Math.max(0, nivel - 1) / 8)));
+  const nivelSalon = n("salon");
+  if (nivelSalon > 0) {
+    const key = nivelSalon < 9 ? "cottageA" : nivelSalon < 25 ? "tavern" : "church";
+    const scale = nivelSalon < 9 ? 0.86 : nivelSalon < 25 ? 0.88 : 0.94;
+    put(166, () => medieval(g, a, key, W / 2, 168, scale));
   }
-  if (n("cuartel") > 0 && etapa >= 2) put(178, () => building(g, a, "house_large_red", W / 2 - 120, 178));
-  const tierCuartel = n("cuartel") <= 0 ? 0 : Math.min(5, Math.ceil(n("cuartel") / 8));
-  if (tierCuartel >= 2 && etapa >= 2) put(196, () => building(g, a, "house_large_red", W / 2 - 160, 196, 0, 0.4));
-  if (tierCuartel >= 3 && etapa >= 2) { sprite("carpa", 0, W / 2 - 96, 236); sprite("carpa", 0, W / 2 - 132, 240); }
-  if (tierCuartel >= 4 && etapa >= 2) sprite("fogata", 0, W / 2 - 112, 222);
-  if (tierCuartel >= 5 && etapa >= 2) put(168, () => building(g, a, "house_large_red", W / 2 - 92, 168, 0, 0.36));
-  if (n("herreria") > 0 && etapa >= 2) put(200, () => building(g, a, "shop_smithy_sign", W / 2 + 112, 200));
-  if (n("biblioteca") > 0 && etapa >= 2) put(176, () => building(g, a, "house_large_blue", W / 2 + 128, 150));
-  if (n("establos") > 0 && etapa >= 2) put(206, () => building(g, a, "barn", W / 2 - 150, 214, 0, 0.42));
-  if (n("almacen") > 0) put(214, () => building(g, a, "house_small_green", W / 2 - 64, 214));
-  if (n("jardines") > 0) {
-    if (etapa >= 3) put(222, () => building(g, a, "fountain_anim", W / 2 + 54, 226, frame));
-    for (let i = 0; i < Math.min(5, n("jardines") * 2); i++) sprite("arbusto", i, W / 2 - 40 + i * 18, 232);
+
+  const nivelCuartel = n("cuartel");
+  if (nivelCuartel > 0) {
+    const scale = 0.82 + tramo(nivelCuartel) * 0.055;
+    put(218, () => medieval(g, a, nivelCuartel >= 25 ? "tavern" : "cottageA", W / 2 - 126, 220, scale));
+    if (nivelCuartel >= 17) put(222, () => medieval(g, a, "campfire", W / 2 - 126, 228, 0.85));
+    if (nivelCuartel >= 33) put(226, () => medieval(g, a, "flag", W / 2 - 166, 180, 0.9));
   }
-  if (etapa === 5 && n("establos") >= 8) put(120, () => building(g, a, "windmill_anim", 60, 128, frame, 0.42));
-  if (etapa >= 3 && n("almacen") >= 8) put(232, () => building(g, a, "well", W / 2 - 40, 226));
+
+  const nivelHerreria = n("herreria");
+  if (nivelHerreria > 0) {
+    put(214, () => medieval(g, a, "blacksmith", W / 2 + 124, 220, 0.9 + tramo(nivelHerreria) * 0.04));
+    if (nivelHerreria >= 9) put(222, () => medieval(g, a, "barrel", W / 2 + 151, 222, 1));
+    if (nivelHerreria >= 25) put(224, () => medieval(g, a, "campfire", W / 2 + 96, 226, 0.9));
+  }
+
+  const nivelBiblioteca = n("biblioteca");
+  if (nivelBiblioteca > 0) {
+    const key = nivelBiblioteca >= 25 ? "church" : nivelBiblioteca >= 9 ? "tavern" : "shop";
+    put(164, () => medieval(g, a, key, W / 2 + 125, 170, 0.88 + tramo(nivelBiblioteca) * 0.035));
+    if (nivelBiblioteca >= 17) put(174, () => medieval(g, a, "lamp", W / 2 + 165, 175, 0.9));
+  }
+
+  const nivelEstablos = n("establos");
+  if (nivelEstablos > 0) {
+    put(232, () => medieval(g, a, "stable", W / 2 - 142, 238, 0.9 + tramo(nivelEstablos) * 0.035));
+    if (nivelEstablos >= 17) put(238, () => medieval(g, a, "cart", W / 2 - 90, 239, 0.9));
+    if (nivelEstablos >= 33) put(238, () => medieval(g, a, "haystack", W / 2 - 188, 239, 0.9));
+  }
+
+  const nivelAlmacen = n("almacen");
+  if (nivelAlmacen > 0) {
+    put(232, () => medieval(g, a, nivelAlmacen >= 25 ? "tavern" : "shop", W / 2 + 134, 238, 0.78 + tramo(nivelAlmacen) * 0.04));
+    if (nivelAlmacen >= 9) put(238, () => medieval(g, a, "crate", W / 2 + 174, 239, 1));
+    if (nivelAlmacen >= 17) put(238, () => medieval(g, a, "barrel", W / 2 + 96, 239, 1));
+  }
+
+  const nivelJardines = n("jardines");
+  if (nivelJardines > 0) {
+    put(239, () => medieval(g, a, "well", W / 2 + 8, 240, 0.9 + tramo(nivelJardines) * 0.04));
+    const flores = Math.min(6, 1 + Math.floor(nivelJardines / 7));
+    for (let i = 0; i < flores; i++) {
+      const x = W / 2 - 62 + i * 24;
+      put(240, () => medieval(g, a, "flowerBed", x, 242, 0.9));
+    }
+    if (nivelJardines >= 17) put(242, () => medieval(g, a, "bush", W / 2 - 93, 242, 1));
+    if (nivelJardines >= 33) put(242, () => medieval(g, a, "lamp", W / 2 + 100, 242, 0.95));
+  }
 
   // El crecimiento visual depende de la estructura concreta, no de llenar el patio
   // con puestos, casas y arbustos repetidos automáticamente.

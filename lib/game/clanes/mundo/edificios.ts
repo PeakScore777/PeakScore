@@ -14,26 +14,26 @@ export const DISTRITOS: { id: Distrito; nombre: string }[] = [
   { id: "agricola", nombre: "Agrícola" }, { id: "academico", nombre: "Académico" }, { id: "real", nombre: "Real" },
 ];
 
-export type TipoEdificio = { id: string; nombre: string; distrito: Distrito; sprite: string; w: number; h: number; honor: number; nota: string };
+export type TipoEdificio = { id: string; nombre: string; distrito: Distrito; sprite: string; w: number; h: number; honor: number; nota: string; requiereNivel: number };
 /** Solo hay arte para los edificios de esta lista; el resto del catálogo (cuartel, palacio…) espera sus sprites. */
 export const CATALOGO: TipoEdificio[] = [
-  { id: "casa_pequena", nombre: "Casa pequeña", distrito: "residencial", sprite: "house_small_green", w: 14, h: 12, honor: 15, nota: "Vivienda para una familia." },
-  { id: "casa_roja", nombre: "Casa de tejas rojas", distrito: "residencial", sprite: "house_small_red", w: 14, h: 12, honor: 15, nota: "Vivienda para una familia." },
-  { id: "casa_familiar", nombre: "Casa familiar", distrito: "residencial", sprite: "house_large_red", w: 20, h: 16, honor: 30, nota: "Cabe una familia grande." },
-  { id: "casa_comerciante", nombre: "Vivienda de comerciante", distrito: "residencial", sprite: "house_large_blue", w: 20, h: 16, honor: 30, nota: "Casa con taller al frente." },
-  { id: "posada", nombre: "Posada", distrito: "residencial", sprite: "inn", w: 26, h: 20, honor: 60, nota: "Aloja a viajeros del clan." },
-  { id: "mercado", nombre: "Puesto de pan", distrito: "comercial", sprite: "market_stall_bread", w: 12, h: 9, honor: 10, nota: "Puesto de mercado." },
-  { id: "puesto_fruta", nombre: "Puesto de fruta", distrito: "comercial", sprite: "market_stall_fruit", w: 12, h: 9, honor: 10, nota: "Puesto de mercado." },
-  { id: "tienda", nombre: "Panadería", distrito: "comercial", sprite: "shop_bakery", w: 14, h: 12, honor: 25, nota: "Tienda de barrio." },
-  { id: "pociones", nombre: "Tienda de pociones", distrito: "comercial", sprite: "shop_potions", w: 14, h: 12, honor: 25, nota: "Tienda de remedios." },
-  { id: "herreria", nombre: "Herrería comercial", distrito: "comercial", sprite: "shop_smithy_sign", w: 14, h: 12, honor: 30, nota: "Herrería con tienda." },
-  { id: "forja", nombre: "Gran forja", distrito: "comercial", sprite: "blacksmith_forge_anim", w: 18, h: 14, honor: 50, nota: "Forja con fuego animado." },
-  { id: "establo", nombre: "Establo", distrito: "militar", sprite: "barn", w: 24, h: 20, honor: 45, nota: "Establo para monturas." },
-  { id: "molino", nombre: "Molino", distrito: "agricola", sprite: "windmill_anim", w: 22, h: 20, honor: 60, nota: "Molino de viento animado." },
-  { id: "granero", nombre: "Granero", distrito: "agricola", sprite: "barn", w: 24, h: 20, honor: 40, nota: "Almacena la cosecha." },
-  { id: "escuela", nombre: "Escuela", distrito: "academico", sprite: "chapel", w: 20, h: 18, honor: 60, nota: "Edificio de enseñanza." },
-  { id: "fuente", nombre: "Fuente", distrito: "real", sprite: "fountain_anim", w: 14, h: 12, honor: 25, nota: "Fuente de plaza animada." },
-  { id: "pozo", nombre: "Pozo", distrito: "real", sprite: "well", w: 8, h: 8, honor: 8, nota: "Pozo de agua." },
+  { id: "casa_pequena", nombre: "Casa pequeña", distrito: "residencial", sprite: "house_small_green", w: 14, h: 12, honor: 15, nota: "Vivienda para una familia.", requiereNivel: 1 },
+  { id: "casa_roja", nombre: "Casa de tejas rojas", distrito: "residencial", sprite: "house_small_red", w: 14, h: 12, honor: 15, nota: "Vivienda para una familia.", requiereNivel: 2 },
+  { id: "casa_familiar", nombre: "Casa familiar", distrito: "residencial", sprite: "house_large_red", w: 20, h: 16, honor: 30, nota: "Cabe una familia grande.", requiereNivel: 3 },
+  { id: "casa_comerciante", nombre: "Vivienda de comerciante", distrito: "residencial", sprite: "house_large_blue", w: 20, h: 16, honor: 30, nota: "Casa con taller al frente.", requiereNivel: 4 },
+  { id: "posada", nombre: "Posada", distrito: "residencial", sprite: "inn", w: 26, h: 20, honor: 60, nota: "Aloja a viajeros del clan.", requiereNivel: 6 },
+  { id: "mercado", nombre: "Puesto de pan", distrito: "comercial", sprite: "market_stall_bread", w: 12, h: 9, honor: 10, nota: "Puesto de mercado.", requiereNivel: 2 },
+  { id: "puesto_fruta", nombre: "Puesto de fruta", distrito: "comercial", sprite: "market_stall_fruit", w: 12, h: 9, honor: 10, nota: "Puesto de mercado.", requiereNivel: 2 },
+  { id: "tienda", nombre: "Panadería", distrito: "comercial", sprite: "shop_bakery", w: 14, h: 12, honor: 25, nota: "Tienda de barrio.", requiereNivel: 4 },
+  { id: "pociones", nombre: "Tienda de pociones", distrito: "comercial", sprite: "shop_potions", w: 14, h: 12, honor: 25, nota: "Tienda de remedios.", requiereNivel: 5 },
+  { id: "herreria", nombre: "Herrería comercial", distrito: "comercial", sprite: "shop_smithy_sign", w: 14, h: 12, honor: 30, nota: "Herrería con tienda.", requiereNivel: 6 },
+  { id: "forja", nombre: "Gran forja", distrito: "comercial", sprite: "blacksmith_forge_anim", w: 18, h: 14, honor: 50, nota: "Forja con fuego animado.", requiereNivel: 8 },
+  { id: "establo", nombre: "Establo", distrito: "militar", sprite: "barn", w: 24, h: 20, honor: 45, nota: "Establo para monturas.", requiereNivel: 6 },
+  { id: "molino", nombre: "Molino", distrito: "agricola", sprite: "windmill_anim", w: 22, h: 20, honor: 60, nota: "Molino de viento animado.", requiereNivel: 8 },
+  { id: "granero", nombre: "Granero", distrito: "agricola", sprite: "barn", w: 24, h: 20, honor: 40, nota: "Almacena la cosecha.", requiereNivel: 3 },
+  { id: "escuela", nombre: "Escuela", distrito: "academico", sprite: "chapel", w: 20, h: 18, honor: 60, nota: "Edificio de enseñanza.", requiereNivel: 10 },
+  { id: "fuente", nombre: "Fuente", distrito: "real", sprite: "fountain_anim", w: 14, h: 12, honor: 25, nota: "Fuente de plaza animada.", requiereNivel: 4 },
+  { id: "pozo", nombre: "Pozo", distrito: "real", sprite: "well", w: 8, h: 8, honor: 8, nota: "Pozo de agua.", requiereNivel: 2 },
 ];
 export const TIPO_POR_ID = new Map(CATALOGO.map((t) => [t.id, t]));
 
@@ -59,6 +59,7 @@ export function puedeConstruir(
   x: number,
   y: number,
 ): Resultado {
+  if (o.nivel < tipo.requiereNivel) return { ok: false, motivo: `Se desbloquea en el nivel ${tipo.requiereNivel} del clan.` };
   if (!Number.isFinite(x) || !Number.isFinite(y) || x < 200 || y < 200 || x > MUNDO - 200 || y > MUNDO - 200) return { ok: false, motivo: "Eso queda fuera del mapa." };
   if (o.edificios.length >= MAX_EDIFICIOS) return { ok: false, motivo: `Un clan puede tener hasta ${MAX_EDIFICIOS} edificios.` };
   const h = huella(tipo, x, y);

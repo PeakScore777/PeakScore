@@ -115,7 +115,10 @@ export class Vista {
       for (const p of this.pool) p.w.postMessage({ t: "terr", c: nuevos, v: this.ver.v });
       return;
     }
-    const zonas = cambiados.map((c) => ({ x0: c.x - c.r - 24, y0: c.y - c.r - 24, x1: c.x + c.r + 24, y1: c.y + c.r + 24 }));
+    // Las copas de árboles pueden sobresalir del polígono aunque su tronco esté fuera.
+    // Al despejar, invalida también los chunks vecinos que contienen esas copas.
+    const margenSprites = 64;
+    const zonas = cambiados.map((c) => ({ x0: c.x - c.r - margenSprites, y0: c.y - c.r - margenSprites, x1: c.x + c.r + margenSprites, y1: c.y + c.r + margenSprites }));
     const v = this.ver.registrar(zonas);
     for (const p of this.pool) p.w.postMessage({ t: "terr", c: nuevos, v });
     // Solo se ensucian los pedazos que tocan una zona cambiada (los de otras zonas siguen valiendo).

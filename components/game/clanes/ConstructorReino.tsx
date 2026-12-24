@@ -80,6 +80,7 @@ export default function ConstructorReino({ plaza, nivel, lotes, edificiosViejos,
   const colaEscrituras = useRef<Promise<void>>(Promise.resolve());
   const idsServidor = useRef<Map<string, string>>(new Map());
   const origenesTemporales = useRef<Map<string, PiezaColocada>>(new Map());
+  const idsFallidos = useRef<Set<string>>(new Set());
   useEffect(() => { estado.current = { modo, herr, sel, rot, moviendo, ocupado }; sucio.current = true; });
 
   const ctx: Contexto = useMemo(() => ({ plaza, nivel, lotes, piezas: srv.piezas, edificiosViejos }), [plaza.x, plaza.y, nivel, lotes, srv.piezas, edificiosViejos]);
@@ -126,6 +127,7 @@ export default function ConstructorReino({ plaza, nivel, lotes, edificiosViejos,
     cacheVal.current.clear();
     idsServidor.current.clear();
     origenesTemporales.current.clear();
+    idsFallidos.current.clear();
     setSrv({
       piezas,
       honor: saldoLocal.current,
@@ -155,6 +157,7 @@ export default function ConstructorReino({ plaza, nivel, lotes, edificiosViejos,
     if (!id.startsWith("temp-")) return id;
     const conocido = idsServidor.current.get(id);
     if (conocido) return conocido;
+    if (idsFallidos.current.has(id)) throw new Error("La construcción anterior no se guardó.");
     const origen = origenesTemporales.current.get(id);
     if (!origen) throw new Error("La pieza todavía no está sincronizada.");
     const r = await llamar<EstadoServidor>("/api/el-dorado/clanes/piezas");
@@ -162,7 +165,10 @@ export default function ConstructorReino({ plaza, nivel, lotes, edificiosViejos,
     const real = (r.data.piezas ?? []).find((q) =>
       q.pieza === origen.pieza && q.gx === origen.gx && q.gy === origen.gy && q.rot === origen.rot
     );
-    if (!real) throw new Error("El servidor todavía no reconoce esta pieza.");
+    if (!real) {
+      idsFallidos.current.add(id);
+      throw new Error("La construcción anterior no se guardó.");
+    }
     idsServidor.current.set(id, real.id);
     const actuales = piezasRef.current.map((q) => q.id === id ? { ...q, id: real.id } : q);
     if (actuales.some((q) => q.id === real.id)) aplicarPiezasLocales(actuales);
@@ -429,23 +435,33 @@ export default function ConstructorReino({ plaza, nivel, lotes, edificiosViejos,
     setPista(`${unicas.length} ${unicas.length === 1 ? "pieza colocada" : "tramos colocados"} · ${modoAdmin ? "sin costo" : `-${fmt(honor)} de honor`}.`);
 
     void encolarEscritura(async () => {
+      let r: { ok: boolean; data: { error?: string } };
       try {
-        const r = await llamar<{ gastado?: number; honor_disponible?: number }>(
+        r = await llamar<{ gastado?: number; honor_disponible?: number }>(
           "/api/el-dorado/clanes",
           { accion: "pieza_colocar", items: unicos, clave },
         );
-        if (!r.ok) throw new Error(r.data.error ?? "No se pudo colocar la construcción.");
-
-        // Resolver los UUID reales para que también se puedan mover/quitar antes del siguiente refresco.
+      } catch {
+        // La conexión pudo cortarse después de que el servidor guardara. Mantener el optimismo
+        // hasta que el refresco final confirme el estado real, en vez de duplicar/revertir a ciegas.
+        setPista("Guardando en segundo plano… sincronizando el reino.");
+        return;
+      }
+      if (!r.ok) {
         for (const id of ids) {
-          try { await resolverIdPersistente(id); } catch { /* El refresco final reconciliará el UUID. */ }
+          idsFallidos.current.add(id);
+          origenesTemporales.current.delete(id);
         }
-      } catch (error) {
-        const actuales = piezasRef.current.filter((q) => !ids.includes(q.id));
-        aplicarPiezasLocales(actuales);
+        aplicarPiezasLocales(piezasRef.current.filter((q) => !ids.includes(q.id)));
         saldoLocal.current += modoAdmin ? 0 : honor;
         setSrv((actual) => ({ ...actual, honor: saldoLocal.current }));
-        setPista(error instanceof Error ? error.message : "No se pudo guardar la construcción.");
+        setPista(r.data.error ?? "No se pudo guardar la construcción.");
+        return;
+      }
+
+      // Resolver los UUID reales para que también se puedan mover/quitar antes del siguiente refresco.
+      for (const id of ids) {
+        try { await resolverIdPersistente(id); } catch { /* El refresco final reconciliará el UUID. */ }
       }
     }).catch(() => undefined);
   };
@@ -458,19 +474,30 @@ export default function ConstructorReino({ plaza, nivel, lotes, edificiosViejos,
     setPista(`${eliminadas.length} ${eliminadas.length === 1 ? "pieza quitada" : "piezas quitadas"}.`);
 
     void encolarEscritura(async () => {
-      try {
-        const persistentes = await Promise.all(unicos.map(resolverIdPersistente));
-        const r = await llamar("/api/el-dorado/clanes", { accion: "pieza_quitar", ids: persistentes });
-        if (!r.ok) throw new Error(r.data.error ?? "No se pudieron quitar las piezas.");
-        for (const id of unicos) {
-          idsServidor.current.delete(id);
-          origenesTemporales.current.delete(id);
-        }
-      } catch (error) {
+      let persistentes: string[];
+      try { persistentes = await Promise.all(unicos.map(resolverIdPersistente)); }
+      catch (error) {
+        const restaurar = eliminadas.filter((q) => !idsFallidos.current.has(q.id));
+        aplicarPiezasLocales([...piezasRef.current, ...restaurar.filter((q) => !piezasRef.current.some((p) => p.id === q.id))]);
+        setPista(error instanceof Error ? error.message : "No se pudieron quitar las piezas.");
+        return;
+      }
+      let r: { ok: boolean; data: { error?: string } };
+      try { r = await llamar("/api/el-dorado/clanes", { accion: "pieza_quitar", ids: persistentes }); }
+      catch {
+        setPista("Eliminación enviada; sincronizando el reino.");
+        return;
+      }
+      if (!r.ok) {
         const actuales = [...piezasRef.current];
         for (const q of eliminadas) if (!actuales.some((p) => p.id === q.id)) actuales.push(q);
         aplicarPiezasLocales(actuales);
-        setPista(error instanceof Error ? error.message : "No se pudieron quitar las piezas.");
+        setPista(r.data.error ?? "No se pudieron quitar las piezas.");
+        return;
+      }
+      for (const id of unicos) {
+        idsServidor.current.delete(id);
+        origenesTemporales.current.delete(id);
       }
     }).catch(() => undefined);
   };
@@ -494,21 +521,38 @@ export default function ConstructorReino({ plaza, nivel, lotes, edificiosViejos,
     setPista("Pieza movida.");
 
     void encolarEscritura(async () => {
+      let persistente: string;
+      try { persistente = await resolverIdPersistente(id); }
+      catch (error) {
+        if (!idsFallidos.current.has(id)) {
+          const actuales = piezasRef.current.map((q) => {
+            if (q.id !== id) return q;
+            if (q.gx !== gx || q.gy !== gy || q.rot !== nuevaRot) return q;
+            return anterior;
+          });
+          aplicarPiezasLocales(actuales);
+        }
+        setPista(error instanceof Error ? error.message : "No se pudo mover la pieza.");
+        return;
+      }
+      let r: { ok: boolean; data: { error?: string } };
       try {
-        const persistente = await resolverIdPersistente(id);
-        const r = await llamar("/api/el-dorado/clanes", {
+        r = await llamar("/api/el-dorado/clanes", {
           accion: "pieza_mover", id: persistente, gx, gy, rot: nuevaRot,
         });
-        if (!r.ok) throw new Error(r.data.error ?? "No se pudo mover la pieza.");
-      } catch (error) {
+      } catch {
+        setPista("Movimiento enviado; sincronizando el reino.");
+        return;
+      }
+      if (!r.ok) {
         const actuales = piezasRef.current.map((q) => {
-          if (q.id !== id && q.id !== idsServidor.current.get(id)) return q;
+          if (q.id !== id && q.id !== persistente) return q;
           // No deshacer una acción posterior que ya haya vuelto a mover la pieza.
           if (q.gx !== gx || q.gy !== gy || q.rot !== nuevaRot) return q;
           return { ...anterior, id: q.id };
         });
         aplicarPiezasLocales(actuales);
-        setPista(error instanceof Error ? error.message : "No se pudo mover la pieza.");
+        setPista(r.data.error ?? "No se pudo mover la pieza.");
       }
     }).catch(() => undefined);
   };

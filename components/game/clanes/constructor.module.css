@@ -1,5 +1,5 @@
 .editor { --tabla: #35210f; --tabla2: #4b3019; --borde: #0e0803; --crema: #fff3d2; --oro: #ffc82e; --jade: #38d884; --rojo: #ff5a4a; --tinta: #2b1a0a;
-  position: relative; display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 0; height: min(78dvh, 820px); min-height: 460px; border: 3px solid var(--borde); border-radius: 16px; overflow: hidden; background: #1b2a14; color: var(--crema); font-family: ui-rounded, "SF Pro Rounded", "Arial Rounded MT Bold", "Nunito", system-ui, sans-serif; }
+  position: relative; display: grid; flex: 1 1 auto; grid-template-columns: minmax(0, 1fr) minmax(320px, 380px); gap: 0; width: 100%; height: 100%; min-height: 0; border: 3px solid var(--borde); border-radius: 18px; overflow: hidden; background: #1b2a14; color: var(--crema); font-family: ui-rounded, "SF Pro Rounded", "Arial Rounded MT Bold", "Nunito", system-ui, sans-serif; box-shadow: 0 8px 0 #0e0803, 0 24px 48px rgba(0,0,0,.36); }
 .lienzo { position: relative; min-width: 0; min-height: 0; overflow: hidden; touch-action: none; }
 .canvas { position: absolute; inset: 0; width: 100%; height: 100%; image-rendering: pixelated; cursor: grab; touch-action: none; }
 .canvas[data-modo="colocar"], .canvas[data-modo="mover"] { cursor: crosshair; }
@@ -53,7 +53,7 @@
 .acciones button:disabled { opacity: 0.5; cursor: not-allowed; }
 .editor :focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
 @media (max-width: 760px) {
-  .editor { grid-template-columns: 1fr; grid-template-rows: 1fr; height: min(82dvh, 760px); }
+  .editor { grid-template-columns: 1fr; grid-template-rows: minmax(0, 1fr); height: 100%; min-height: 0; flex: 1 1 auto; border-radius: 14px; }
   .panel { position: absolute; left: 0; right: 0; bottom: 0; z-index: 3; max-height: 52%; border-left: 0; border-top: 3px solid var(--borde); transform: translateY(100%); transition: transform 0.18s ease; }
   .panel[data-abierto] { transform: none; }
   .togglePanel { display: block; z-index: 4; }

@@ -25,6 +25,30 @@ export const H = 300;
 /** Margen superior de la miniatura del mapa: sin él, las torres altas quedan cortadas por el borde. */
 export const PAD_FORTALEZA = 64;
 
+const MEDIEVAL_CC0: Record<string, string> = {
+  cottageA: "buildings/village-cottage-a.png",
+  cottageB: "buildings/village-cottage-b.png",
+  tavern: "buildings/village-tavern.png",
+  blacksmith: "buildings/village-blacksmith.png",
+  shop: "buildings/village-shop.png",
+  church: "buildings/village-church.png",
+  stable: "buildings/village-stable.png",
+  well: "buildings/village-well-32.png",
+  windmill: "buildings/village-windmill.png",
+  stall: "buildings/village-market-stall.png",
+  stoneWall: "environment/village-stone-wall.png",
+  fence: "environment/village-fence-section.png",
+  bridge: "environment/village-bridge.png",
+  flowerBed: "environment/village-flower-bed.png",
+  bush: "environment/village-bush.png",
+  lamp: "environment/village-lamppost-32.png",
+  campfire: "environment/village-campfire.png",
+  barrel: "items/village-barrel.png",
+  crate: "items/village-crate-32.png",
+  flag: "items/village-flag.png",
+  cart: "items/village-cart.png",
+};
+
 const images = new Map<string, Promise<HTMLImageElement>>();
 function load(src: string) {
   let p = images.get(src);
@@ -45,9 +69,15 @@ export function loadFortalezaAssets() {
   manifestP ??= fetch("/game/el-dorado/manifest.json").then((r) => r.json() as Promise<Manifest>);
   return manifestP.then(async (m) => {
     const names = ["chapel", "inn", "house_large_red", "house_large_blue", "shop_smithy_sign", "barn", "house_small_green", "fountain_anim", "windmill_anim", "well", "market_stall_bread", "market_stall_fruit", "market_stall_green", "house_small_red", "house_small_blue", "shop_bakery", "shop_potions", "blacksmith_forge_anim"];
-    const imgs = Object.fromEntries(await Promise.all(names.map(async (n) => [n, await load(m.village.buildings[n].image)] as const)));
-    const tiles = await load(m.tiles.image);
-    return { m, imgs, tiles };
+    const [imgs, tiles, medieval] = await Promise.all([
+      Promise.all(names.map(async (n) => [n, await load(m.village.buildings[n].image)] as const)).then(Object.fromEntries),
+      load(m.tiles.image),
+      Promise.all(Object.entries(MEDIEVAL_CC0).map(async ([key, relative]) => [
+        key,
+        await load(`/game/el-dorado/clanes/medieval/assets/${relative}`),
+      ] as const)).then(Object.fromEntries),
+    ]);
+    return { m, imgs, tiles, medieval };
   });
 }
 
@@ -117,6 +147,35 @@ function stoneWall(g: CanvasRenderingContext2D, a: Assets, x: number, y: number,
     }
   }
   if (gate > 0) puerta(g, x + mid * 16 + 1, y + (rows - 1) * 16, 46, 16, gate);
+}
+
+/** Dibuja un PNG CC0 individual por su ancla inferior central, sin interpolación. */
+function medieval(g: CanvasRenderingContext2D, a: Assets, key: keyof typeof MEDIEVAL_CC0, cx: number, base: number, scale = 1) {
+  const img = a.medieval[key];
+  if (!img) return;
+  const w = Math.max(1, Math.round(img.naturalWidth * scale));
+  const h = Math.max(1, Math.round(img.naturalHeight * scale));
+  g.drawImage(img, Math.round(cx - w / 2), Math.round(base - h), w, h);
+}
+
+/** Tramos de valla y muro modular del pack CC0; las piezas se reutilizan, no se generan sprites por frame. */
+function medievalWallRun(g: CanvasRenderingContext2D, a: Assets, x: number, y: number, length: number, kind: "fence" | "stoneWall", scale = 1, vertical = false) {
+  const img = a.medieval[kind];
+  if (!img) return;
+  const sw = Math.max(1, Math.round(img.naturalWidth * scale));
+  const sh = Math.max(1, Math.round(img.naturalHeight * scale));
+  for (let i = 0; i < length; i++) {
+    const px = x + (vertical ? 0 : i * sw);
+    const py = y + (vertical ? i * sw : 0);
+    if (!vertical) g.drawImage(img, px, py, sw, sh);
+    else {
+      g.save();
+      g.translate(px + sh, py);
+      g.rotate(Math.PI / 2);
+      g.drawImage(img, 0, 0, sw, sh);
+      g.restore();
+    }
+  }
 }
 
 function building(g: CanvasRenderingContext2D, a: Assets, name: string, cx: number, base: number, frame = 0, scale = 0.5) {

@@ -130,6 +130,7 @@ export default function MundoClanes({ activo = true, fortalezas, propio, regione
   const [sel, setSel] = useState<{ kind: "clan"; f: Fortaleza } | { kind: "zona"; z: Zona } | { kind: "lote"; l: Lote; arboles: number | null } | null>(null);
   const [busy, setBusy] = useState(false);
   const [despejando, setDespejando] = useState(false);
+  const [confirmarDespeje, setConfirmarDespeje] = useState(false);
   const [lista, setLista] = useState(false);
   const cam = useRef({ x: MUNDO / 2, y: MUNDO / 2, z: 0.04, fitted: false });
   const cielo = useRef<HTMLCanvasElement>(null);
@@ -164,6 +165,24 @@ export default function MundoClanes({ activo = true, fortalezas, propio, regione
   const reanimar = useRef(false);
   const activoRef = useRef(activo);
   useEffect(() => { activoRef.current = activo; reanimar.current = true; }, [activo]);
+  useEffect(() => {
+    if (!confirmarDespeje) return;
+    const tecla = (event: KeyboardEvent) => {
+      if (event.key === "Escape" && !despejando) setConfirmarDespeje(false);
+    };
+    window.addEventListener("keydown", tecla);
+    return () => window.removeEventListener("keydown", tecla);
+  }, [confirmarDespeje, despejando]);
+  const ejecutarDespeje = async () => {
+    if (despejando) return;
+    setDespejando(true);
+    try {
+      const ok = await onDespejar();
+      if (ok) setConfirmarDespeje(false);
+    } finally {
+      setDespejando(false);
+    }
+  };
   const vuelo = useRef<{ from: Cam; to: Cam; t0: number; dur: number } | null>(null);
   const [, force] = useState(0);
   const explored = useMemo(() => new Set(exploradas), [exploradas]);
@@ -762,13 +781,44 @@ export default function MundoClanes({ activo = true, fortalezas, propio, regione
           {mio && <button type="button" aria-label="Ir a mi fortaleza" onClick={() => irA(mio)}>Mi clan</button>}
           {mio && puedeComprar && edificiosActivos && <button type="button" aria-label="Construir en mi reino" onClick={() => { setSel(null); setEdSel(null); setCatalogo((v) => !v); if (colocando) setColocando(null); }}>Construir</button>}
           {mio && puedeComprar && despejeActivo && !bosquesDespejados.includes(mio.id) && (
-            <button type="button" aria-label="Despejar vegetación del territorio" disabled={despejando} title="Retira árboles, arbustos y rocas del territorio base de tu clan" onClick={async () => {
-              if (despejando || !window.confirm("¿Despejar la vegetación de tu territorio base? No cuesta PeakCoins ni honor y no afecta terrenos de otros clanes.")) return;
-              setDespejando(true);
-              try { await onDespejar(); } finally { setDespejando(false); }
-            }}>{despejando ? "Despejando…" : "Despejar bosque"}</button>
+            <button type="button" aria-label="Despejar vegetación del territorio" disabled={despejando} title="Retira árboles, arbustos y rocas del territorio base de tu clan" onClick={() => setConfirmarDespeje(true)}>
+              Despejar bosque
+            </button>
           )}
         </div>
+        {confirmarDespeje && (
+          <div className={styles.despejeOverlay} onClick={() => !despejando && setConfirmarDespeje(false)}>
+            <section className={styles.despejeDialog} role="dialog" aria-modal="true" aria-labelledby="despejeTitulo" aria-describedby="despejeDescripcion" onClick={(event) => event.stopPropagation()}>
+              <button type="button" className={styles.despejeCerrar} aria-label="Cerrar" disabled={despejando} onClick={() => setConfirmarDespeje(false)}>×</button>
+              <div className={styles.despejeCabecera}>
+                <div className={styles.despejeIlustracion} aria-hidden="true">
+                  <svg viewBox="0 0 64 64" width="52" height="52" fill="none">
+                    <path d="M32 5 17 28h9L14 43h36L38 28h9L32 5Z" fill="#27834B" stroke="#173B27" strokeWidth="3" strokeLinejoin="round"/>
+                    <path d="M28 43h8v13h-8z" fill="#8A592D" stroke="#452B19" strokeWidth="3"/>
+                    <path d="m47 9 9 9m0-9-9 9" stroke="#F9D45B" strokeWidth="3" strokeLinecap="round"/>
+                  </svg>
+                </div>
+                <div>
+                  <span className={styles.despejeEyebrow}>GESTIÓN DEL REINO</span>
+                  <h2 id="despejeTitulo">Despejar territorio</h2>
+                  <p id="despejeDescripcion">Prepara el terreno para ampliar tu reino y construir nuevas zonas.</p>
+                </div>
+              </div>
+              <div className={styles.despejeDetalles}>
+                <div><b>Zona afectada</b><span>Territorio base de tu clan</span></div>
+                <div><b>Coste</b><span>Gratis · sin PeakCoins ni honor</span></div>
+                <div><b>Se retira</b><span>Árboles, arbustos y rocas naturales</span></div>
+                <div><b>Protección</b><span>Las propiedades de otros clanes no se tocan</span></div>
+              </div>
+              <div className={styles.despejeAcciones}>
+                <button type="button" className={styles.despejeCancelar} disabled={despejando} onClick={() => setConfirmarDespeje(false)}>Cancelar</button>
+                <button type="button" className={styles.despejeConfirmar} disabled={despejando} onClick={() => void ejecutarDespeje()}>
+                  {despejando ? <><span className={styles.despejeSpinner}/> Despejando…</> : "Despejar bosque"}
+                </button>
+              </div>
+            </section>
+          </div>
+        )}
         {catalogo && !colocando && (
           <div className={`${styles.mundoFicha} ${styles.catalogo}`} role="dialog" aria-label="Construir">
             <button type="button" className={styles.mundoCerrar} aria-label="Cerrar" onClick={() => setCatalogo(false)}>×</button>

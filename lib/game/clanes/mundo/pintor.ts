@@ -3,7 +3,7 @@ import { redes } from "./rutas";
 import { decalesEn, objetosEn, type Obj } from "./objetos";
 import { hash2, smooth, vnoise } from "./ruido";
 import { MUNDO } from "./zonas";
-import { rectanguloTocaTerritorio, type Circulo } from "./territorio";
+import { plazaFundacionOcupada, rectanguloTocaTerritorio, type Circulo } from "./territorio";
 import type { Sprites } from "./sprites";
 import { crearLienzo, ctx2d, type Imagen, type Lienzo } from "./lienzo";
 
@@ -244,7 +244,7 @@ export function pintarChunk(lod: number, cx: number, cy: number, sp: Sprites): C
       // Si cualquier parte de la plaza ya pertenece a un territorio (incluidas
       // parcelas compradas aunque aún no exista una fortaleza allí), desaparece.
       // La misma geometría se usa en el servidor para impedir una fundación encima.
-      if (rectanguloTocaTerritorio(TERR, dd.x - dd.r, dd.y - dd.r * 0.74, dd.x + dd.r, dd.y + dd.r * 0.74)) continue;
+      if (plazaFundacionOcupada(TERR, dd.x, dd.y, dd.r)) continue;
       g.fillStyle = "rgba(170,142,92,0.42)";
       g.beginPath(); g.ellipse(dd.x, dd.y, dd.r, dd.r * 0.74, 0, 0, Math.PI * 2); g.fill();
       g.fillStyle = "rgba(196,170,120,0.40)";

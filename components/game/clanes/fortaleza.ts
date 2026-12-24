@@ -2,7 +2,7 @@ import { buildArt, drawSprite } from "@/lib/game/world/art";
 
 /**
  * La fortaleza de un clan, dibujada con arte real del juego:
- * - Etapa 1 (Campamento): carpas, fogata, empalizadas cortas y estandartes.
+ * - Etapa 1 (Aldea): una sola casa inicial; las defensas se construyen después.
  * - Etapa 2 (Fortín): anillo de empalizada, torres de madera y portón.
  * - Etapa 3 (Castillo de piedra): murallas de piedra (Pipoya), arco de portón,
  *   torres y edificios (StarterVillage) según el nivel de cada estructura.
@@ -266,4 +266,4 @@ export function drawFortaleza(g: CanvasRenderingContext2D, a: Assets, d: Fortale
   for (const it of items) it.draw();
 }
 
-export const ETAPAS = ["Campamento", "Fortín", "Castillo de piedra", "Fortaleza real", "Ciudadela imperial"];
+export const ETAPAS = ["Aldea", "Fortín", "Castillo de piedra", "Fortaleza real", "Ciudadela imperial"];

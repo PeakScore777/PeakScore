@@ -396,3 +396,14 @@ test("patrullas: el ejército publica grupos asignados y el mapa carga sprites d
   assert.match(mapa, /pasoPatrulla\(/);
   assert.match(mapa, /patrullas, spritesPatrulla/);
 });
+
+test("ClanesApp: todos los Hooks se ejecutan antes de los retornos de carga y error", async () => {
+  const { readFileSync } = await import("node:fs");
+  const source = readFileSync(new URL("../components/game/clanes/ClanesApp.tsx", import.meta.url), "utf8");
+  const hook = source.indexOf("const nivelesPropias = useMemo(");
+  const errorReturn = source.indexOf("if (error) return");
+  const loadingReturn = source.indexOf("if (!panel) return");
+  assert.ok(hook >= 0 && errorReturn > hook && loadingReturn > hook,
+    "useMemo debe declararse antes de ambos retornos tempranos");
+  assert.match(source.slice(hook, errorReturn), /panel\?\.estructuras/);
+});

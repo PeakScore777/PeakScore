@@ -11,6 +11,7 @@ import FortalezaPantalla, { ESTRUCTURA, sumaNiveles } from "@/components/game/cl
 import { Avisos, Icono, MonedaImg, useAvisos, type NombreIcono } from "@/components/game/clanes/ui";
 import { ZONAS } from "@/lib/game/clanes/mundo/zonas";
 import type { Lote } from "@/lib/game/clanes/mundo/territorio";
+import type { GrupoPatrulla } from "@/lib/game/clanes/patrullas";
 import { plazaDeClan } from "@/lib/game/clanes/mundo/plazas";
 
 /**
@@ -45,6 +46,9 @@ type Panel = {
   edificiosActivos?: boolean;
   bosquesDespejados?: string[];
   despejeActivo?: boolean;
+};
+type EstadoEjercitoMapa = {
+  tropas?: { unidad: string; destino: string; entrenando: boolean; cantidad: number; nivel: number }[];
 };
 type Pregunta = { asignacion: string; enunciado: string; pasaje: string | null; pasajeTitulo: string | null; opciones: string[]; materia: string; dificultad: number };
 
@@ -143,6 +147,7 @@ export default function ClanesApp() {
   const { avisos, avisar, cerrar: cerrarAviso } = useAvisos();
   const setMsg = (m: { tone: "ok" | "error"; text: string } | null) => { if (m) avisar(m.tone, m.text); };
   const [coins, setCoins] = useState<number | null>(null);
+  const [patrullasMapa, setPatrullasMapa] = useState<GrupoPatrulla[]>([]);
   const [foco, setFoco] = useState<{ x: number; y: number; z: number; k: number } | null>(null);
   const [explorando, setExplorando] = useState<string | null>(null);
   const [miId, setMiId] = useState<string | null>(null);
@@ -170,10 +175,18 @@ export default function ClanesApp() {
   }, [enMapa, panel]);
 
   const load = useCallback(async () => {
-    const r = await api<Panel>("/api/el-dorado/clanes");
+    const [r, ejercito] = await Promise.all([
+      api<Panel>("/api/el-dorado/clanes"),
+      api<EstadoEjercitoMapa>("/api/el-dorado/clanes/ejercito"),
+    ]);
     if (!r.ok) return setError(r.data.error ?? "No se pudieron cargar los clanes.");
     setError(null);
     setPanel(r.data);
+    setPatrullasMapa(ejercito.ok
+      ? (ejercito.data.tropas ?? [])
+          .filter((g) => g.destino === "patrulla" && !g.entrenando && g.cantidad > 0)
+          .map((g) => ({ unidad: g.unidad, cantidad: g.cantidad, nivel: g.nivel }))
+      : []);
   }, []);
   useEffect(() => {
     const t = window.setTimeout(() => void load(), 0);
@@ -211,7 +224,7 @@ export default function ClanesApp() {
     puedeAtacar: Boolean(clan && puede("guerra")),
     guerraViva: Boolean(panel.guerras?.some((g) => g.estado === "activa" || g.estado === "desafio")),
     terrenos: panel.terrenos ?? {}, terrenosActivos: Boolean(panel.terrenosActivos), puedeComprar: Boolean(clan && puede("mejorar")), coins,
-    edificios: panel.edificios ?? {}, edificiosActivos: Boolean(panel.edificiosActivos), bosquesDespejados: panel.bosquesDespejados ?? [], despejeActivo: Boolean(panel.despejeActivo), honor: clan ? (clan as unknown as { honor_disponible?: number }).honor_disponible ?? null : null,
+    edificios: panel.edificios ?? {}, edificiosActivos: Boolean(panel.edificiosActivos), bosquesDespejados: panel.bosquesDespejados ?? [], despejeActivo: Boolean(panel.despejeActivo), patrullas: patrullasMapa, honor: clan ? (clan as unknown as { honor_disponible?: number }).honor_disponible ?? null : null,
     onConstruir: async (tipo: string, nombre: string, x: number, y: number) => (await act({ accion: "construir", tipo, x, y }, `${nombre} construido.`, (p, d) => {
       const e = (d as { edificio?: { id: string; tipo: string; x: number; y: number; honor_disponible?: number } }).edificio;
       if (!e || !p.clan) return p;
@@ -361,7 +374,7 @@ export default function ClanesApp() {
           <MundoClanes {...mapaProps} activo={tab === "mapa"} />
         </div>
 
-        {tab === "ejercito" && clan && <EjercitoPantalla puede={Boolean(puede("mejorar"))} coins={coins} onCoins={setCoins} avisar={avisar} />}
+        {tab === "ejercito" && clan && <EjercitoPantalla puede={Boolean(puede("mejorar"))} coins={coins} onCoins={setCoins} avisar={avisar} onMapaTropas={setPatrullasMapa} />}
 
         {tab === "exploracion" && (
           <section className={styles.explora}>

@@ -40,9 +40,20 @@ export function FortalezaVista({ clan, estructuras, pulso }: { clan: Pick<ClanBa
         raf = window.requestAnimationFrame(loop);
         if (t - ult < 50) return; // 20 cuadros por segundo bastan para una escena de pixel art
         ult = t;
-        drawFortaleza(ref.current.getContext("2d")!, a, { etapa: etapaVisual, color: clan.color, estandarte: clan.estandarte, emblema: clan.emblema, niveles, suma }, t);
+        const context = ref.current.getContext("2d");
+        if (context) drawFortaleza(context, a, { etapa: etapaVisual, color: clan.color, estandarte: clan.estandarte, emblema: clan.emblema, niveles, suma }, t);
       };
       raf = window.requestAnimationFrame(loop);
+    }).catch(() => {
+      if (!alive || !ref.current) return;
+      const context = ref.current.getContext("2d");
+      if (!context) return;
+      context.fillStyle = "#496d37";
+      context.fillRect(0, 0, W, H);
+      context.fillStyle = "#f4e2b6";
+      context.font = "bold 16px system-ui";
+      context.textAlign = "center";
+      context.fillText("No se pudo cargar el arte de la fortaleza", W / 2, H / 2);
     });
     return () => { alive = false; window.cancelAnimationFrame(raf); };
   }, [etapaVisual, clan.color, clan.estandarte, clan.emblema, niveles, suma]);

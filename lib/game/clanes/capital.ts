@@ -168,10 +168,10 @@ function construir(niveles: Record<string, number>, lotesIn: number, clave: stri
   // ---------------- Castillo (Salón del trono) ----------------
   const s = n("salon");
   if (s === 0) {
-    o("v:village-campfire", CX, 238, "castillo", { anim: "fuego" });
+    o("d:sv:campfire", CX, 250, "castillo", { e: 0.72 });
   } else if (s < 9) {
     o(s >= 5 ? "v:village-cottage-a" : "v:village-cottage-b", CX, 240, "castillo");
-    o("v:village-campfire", CX + 40, 246, "castillo", { anim: "fuego" });
+    o("d:sv:campfire", CX + 40, 250, "castillo", { e: 0.68 });
     if (s >= 3) { o("v:village-lamppost-32", CX - 34, 248, "castillo"); o("v:village-lamppost-32", CX + 34, 248, "castillo"); }
   } else if (s < 17) {
     o("v:village-tavern", CX, 244, "castillo");
@@ -295,6 +295,10 @@ function construir(niveles: Record<string, number>, lotesIn: number, clave: stri
     o("d:sv:barrel_apples", 328, 500, "mercado", { e: 0.72 });
     o("d:sv:sack_grain", 400, 500, "mercado", { e: 0.7 });
     o("d:sv:signpost", 248, 464, "mercado", { e: 0.68 });
+    o("b:market_stall_green", 448, 484, "mercado", { e: 0.46 });
+    o("d:sv:flag_banner", 272, 450, "mercado", { e: 0.48 });
+    o("d:sv:lamp_post", 408, 454, "mercado", { e: 0.66 });
+    o("d:sv:lamp_post", 456, 454, "mercado", { e: 0.66 });
   }
 
   // ---------------- Distrito militar (Cuartel, Herrería, Establos) ----------------
@@ -371,6 +375,8 @@ function construir(niveles: Record<string, number>, lotesIn: number, clave: stri
     if (i < viviendasN) {
       viviendas++;
       o(casasSerene[i % casasSerene.length], x, y, d, { e: i % 3 === 0 ? 0.64 : 0.58 });
+      if (i % 2 === 0) o("d:sv:chimney_smoke", x + 8, y - 48, d, { e: 0.52 });
+      if (i % 3 === 1) o("d:sv:laundry_line", x + 34, y - 14, d, { e: 0.38 });
       o(i % 2 ? "d:sv:flower_pot_yellow" : "d:sv:flower_pot_red", x - 24, y - 2, d, { e: 0.76 });
       if (i % 3 === 0) o("d:sv:mailbox", x + 24, y - 5, d, { e: 0.68 });
       else if (i % 3 === 1) o("d:sv:woodpile", x + 24, y - 2, d, { e: 0.62 });

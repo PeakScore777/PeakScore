@@ -284,3 +284,24 @@ test("despeje de bosque: la migración es idempotente, valida el rol y no toca P
   assert.match(pintor, /c\.lote !== undefined \|\| c\.limpio/);
   assert.match(vista, /c\.limpio \? 1 : 0/);
 });
+
+
+test("despeje: retira la copa de los árboles que sobresale del lindero sin extender la limpieza a toda la parcela vecina", async () => {
+  const P = await jiti.import("../lib/game/clanes/mundo/pintor.ts");
+  assert.equal(P.margenDespeje("sv:tree_oak_large"), 14);
+  assert.equal(P.margenDespeje("sr:arbol_3"), 14);
+  assert.equal(P.margenDespeje("p:muerto"), 14);
+  assert.equal(P.margenDespeje("sv:bush_green"), 8);
+});
+
+test("despeje: confirmación integrada de Clanes, sin diálogo nativo del navegador", async () => {
+  const { readFileSync } = await import("node:fs");
+  const ui = readFileSync(new URL("../components/game/clanes/MundoClanes.tsx", import.meta.url), "utf8");
+  const css = readFileSync(new URL("../components/game/clanes/clanes.module.css", import.meta.url), "utf8");
+  assert.match(ui, /despejeOverlay/);
+  assert.match(ui, /aria-modal="true"/);
+  assert.match(ui, /setConfirmarDespeje\(true\)/);
+  assert.doesNotMatch(ui, /window\.confirm/);
+  assert.match(css, /\.despejeDialog/);
+  assert.match(css, /\.despejeConfirmar/);
+});

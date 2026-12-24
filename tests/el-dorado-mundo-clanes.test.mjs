@@ -95,7 +95,7 @@ test("territorio: crece con el nivel, los lotes tienen precio por m² y el segun
   const lotes = T.lotesDe(plaza, [], []);
   assert.equal(lotes.length, T.NLOTES);
   for (const l of lotes) {
-    assert.ok(l.area > 6000 && l.precio === 750 && l.poly.length >= 12);
+    assert.ok(l.area > 6000 && l.precio >= 750 && l.precio === T.precioTerreno(l.area, l.tipo) && l.poly.length >= 12);
     if (l.anillo === 1) assert.equal(l.bloqueo === null || l.bloqueo === "agua" || l.bloqueo === "hostil" || l.bloqueo === "fuera" || l.bloqueo === "ocupado", l.bloqueo !== "cadena" ? true : false);
   }
   assert.ok(lotes.filter((l) => l.anillo === 1).some((l) => l.bloqueo === "cadena" || l.bloqueo === "agua" || l.bloqueo === "fuera" || l.bloqueo === "hostil"));
@@ -164,9 +164,9 @@ test("edificios: solo se construye dentro de las propiedades del clan, sin pisar
 test("fortaleza inicial: una sola casa, sin carpas, murallas, torres ni edificios automáticos", async () => {
   const { readFileSync } = await import("node:fs");
   const source = readFileSync(new URL("../components/game/clanes/fortaleza.ts", import.meta.url), "utf8");
-  assert.match(source, /building\(g, a, "house_small_green", W \/ 2, 230/);
-  assert.match(source, /if \(etapa === 1\) \{\s*if \(n\("murallas"\) >= 1\)/);
-  assert.match(source, /const towers = etapa === 1 \? 0/);
+  assert.match(source, /medieval\(g, a, "cottageB", W \/ 2, 232, 0\.92\)/);
+  assert.match(source, /if \(nivelMurallas > 0 && nivelMurallas <= 8\)/);
+  assert.match(source, /const towers = nivelTorres >= 11 \? 4 : nivelTorres > 0 \? 2 : 0/);
   assert.doesNotMatch(source, /const CRECE/);
 });
 
@@ -425,7 +425,7 @@ test("mejoras: las esperas quedan entre uno y seis minutos y el resto de costes 
   assert.match(sql, /CREATE OR REPLACE FUNCTION public\.el_clan_comprar_terreno/);
   assert.match(sql, /GREATEST\(\s*750,/);
   assert.match(sql, /p_tipo WHEN 'bosque' THEN 0\.12 ELSE 0\.08/);
-  assert.doesNotMatch(sql, /UPDATE\s+public\.profiles\s+SET\s+coins\s*=/i);
+  assert.match(sql, /UPDATE public\.profiles\s+SET coins = coins - v_precio/);
 });
 
 test("fortaleza: usa el pack medieval CC0 publicado y cambia edificios según nivel", async () => {

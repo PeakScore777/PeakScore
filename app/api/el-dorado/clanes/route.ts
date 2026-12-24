@@ -14,16 +14,24 @@ export const dynamic = "force-dynamic";
 export async function GET() {
   const userId = await currentUserId();
   if (!userId) return fail("Inicia sesión para ver los clanes.", 401);
-  const [panel, mapa, terr, edif, bosques] = await Promise.all([
+  const [panel, mapa, terr, edif, bosques, modoAdmin] = await Promise.all([
     call<Record<string, unknown>>("el_panel", { p_user: userId }),
     call<unknown[]>("el_fortalezas_visibles", { p_user: userId }),
     terrenosMapa(),
     edificiosMapa(),
     bosquesDespejadosMapa(),
+    esAdminPruebas(userId),
   ]);
   if (!panel.ok) return panel.response;
   if (!mapa.ok) return mapa.response;
-  return ok({ ...panel.data, fortalezas: mapa.data, regiones: [...worldRegions().keys()], terrenos: terr.lotes, terrenosActivos: terr.activo, edificios: edif.edificios, edificiosActivos: edif.activo, bosquesDespejados: bosques.clanes, despejeActivo: bosques.activo });
+  return ok({ ...panel.data, fortalezas: mapa.data, regiones: [...worldRegions().keys()], terrenos: terr.lotes, terrenosActivos: terr.activo, edificios: edif.edificios, edificiosActivos: edif.activo, bosquesDespejados: bosques.clanes, despejeActivo: bosques.activo, modoAdminPruebas: modoAdmin });
+}
+
+/** Administrador con el modo de pruebas activo. La fuente de verdad es profiles.role, leído con la llave de servicio. */
+async function esAdminPruebas(userId: string): Promise<boolean> {
+  if (process.env.EL_DORADO_ADMIN_PRUEBAS === "off" || !hasServiceRole) return false;
+  const { data } = await supabaseAdmin.from("profiles").select("role").eq("id", userId).maybeSingle();
+  return data?.role === "admin";
 }
 
 const str = (v: unknown, max: number) => (typeof v === "string" && v.trim().length > 0 && v.length <= max ? v.trim() : null);
@@ -91,7 +99,10 @@ export async function POST(request: Request) {
     }
     case "mejorar": {
       if (!ESTRUCTURAS.includes(b.estructura as never)) return fail("Estructura no válida.", 400);
-      const r = await call("el_mejorar", { p_user: user, p_estructura: b.estructura }, { P0001: "No hay honor disponible suficiente.", P0003: "Una estructura no puede superar el nivel del clan (máximo 40).", P0006: "Te faltan materiales de El Dorado para esta mejora.", P0005: "Esa estructura todavía se está construyendo." });
+      // Modo de pruebas: solo para administradores, decidido aquí en el servidor (profiles.role) y otra vez dentro de la función SQL.
+      // Se apaga con EL_DORADO_ADMIN_PRUEBAS=off. Nada en el navegador puede activarlo.
+      const rpcMejora = (await esAdminPruebas(user)) ? "el_mejorar_admin" : "el_mejorar";
+      const r = await call(rpcMejora, { p_user: user, p_estructura: b.estructura }, { P0001: "No hay honor disponible suficiente.", P0003: "Una estructura no puede superar el nivel del clan (máximo 40).", P0006: "Te faltan materiales de El Dorado para esta mejora.", P0005: "Esa estructura todavía se está construyendo." });
       return r.ok ? ok(r.data) : r.response;
     }
     case "comprar": {

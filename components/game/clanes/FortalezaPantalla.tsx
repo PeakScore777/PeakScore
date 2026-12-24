@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import styles from "@/components/game/clanes/clanes.module.css";
-import { ETAPAS, H, W, drawFortaleza, etapaFortaleza, loadFortalezaAssets } from "@/components/game/clanes/fortaleza";
+import { ETAPAS, H, W, drawFortaleza, etapaVisualDe, loadFortalezaAssets } from "@/components/game/clanes/fortaleza";
 import { Celebracion, Icono, MonedaImg, Ilustracion, type Mejora, type NombreIlustracion } from "@/components/game/clanes/ui";
 import { radioBase } from "@/lib/game/clanes/mundo/territorio";
 
@@ -29,7 +29,7 @@ export function FortalezaVista({ clan, estructuras, pulso }: { clan: Pick<ClanBa
   // El renderizador trabaja con los 40 niveles reales: comprimirlos a 0–5 impedía desbloquear muros, puertas y edificios.
   const niveles = useMemo(() => Object.fromEntries(Object.entries(estructuras).map(([k, v]) => [k, Math.max(0, Math.min(40, v.nivel))])), [estructuras]);
   const suma = sumaNiveles(estructuras);
-  const etapaVisual = etapaFortaleza(clan.etapa);
+  const etapaVisual = etapaVisualDe(niveles);
   useEffect(() => {
     let raf = 0;
     let alive = true;
@@ -71,7 +71,7 @@ function Pips({ nivel }: { nivel: number }) {
 
 const MAT: Record<string, string> = { madera: "Madera", piedra: "Piedra", hierro: "Hierro", oro: "Oro" };
 
-export default function FortalezaPantalla({ clan, estructuras, costos, puedeMejorar, onMejorar, coins, lotes }: {
+export default function FortalezaPantalla({ clan, estructuras, costos, puedeMejorar, onMejorar, coins, lotes, modoAdmin = false }: {
   clan: ClanBase;
   estructuras: Estructuras;
   costos: Costos | undefined;
@@ -79,12 +79,14 @@ export default function FortalezaPantalla({ clan, estructuras, costos, puedeMejo
   onMejorar: (clave: string) => Promise<boolean>;
   coins: number | null;
   lotes: number;
+  /** Lo decide el servidor (perfil admin). La interfaz solo lo muestra; no abre nada por sí sola. */
+  modoAdmin?: boolean;
 }) {
   const [trabajando, setTrabajando] = useState<string | null>(null);
   const [mejora, setMejora] = useState<Mejora | null>(null);
   const [pulso, setPulso] = useState(0);
   const suma = sumaNiveles(estructuras);
-  const etapaVisual = etapaFortaleza(clan.etapa);
+  const etapaVisual = etapaVisualDe(Object.fromEntries(Object.entries(estructuras).map(([k, v]) => [k, v.nivel])));
   const enObra = ESTRUCTURAS.filter((k) => estructuras[k] && !estructuras[k].lista).length;
   const cerrar = useCallback(() => setMejora(null), []);
 
@@ -97,8 +99,9 @@ export default function FortalezaPantalla({ clan, estructuras, costos, puedeMejo
     if (ok) { setPulso((p) => p + 1); setMejora({ clave: k, nombre: ESTRUCTURA[k], nivel: antes + 1, antes }); }
   };
 
-  const sig = clan.nivel < 40 ? 50 * clan.nivel * clan.nivel : null;
-  const prev = 50 * (clan.nivel - 1) * (clan.nivel - 1);
+  const nivelBase = Math.max(1, clan.nivel);
+  const sig = clan.nivel < 40 ? 50 * nivelBase * nivelBase : null;
+  const prev = clan.nivel < 1 ? 0 : 50 * (clan.nivel - 1) * (clan.nivel - 1);
   const avance = sig ? Math.max(0, Math.min(1, (clan.honor_total - prev) / (sig - prev))) : 1;
 
   return (
@@ -109,6 +112,7 @@ export default function FortalezaPantalla({ clan, estructuras, costos, puedeMejo
         <div className={styles.fortCinta}>
           <span className={styles.fortEtapa}>{ETAPAS[etapaVisual - 1]}</span>
           <span className={styles.fortNivel}>Nivel {clan.nivel}</span>
+          {modoAdmin && <span className={styles.fortNivel}>Modo de pruebas</span>}
         </div>
       </div>
 
@@ -130,8 +134,8 @@ export default function FortalezaPantalla({ clan, estructuras, costos, puedeMejo
           const e = estructuras[k];
           const nivel = e?.nivel ?? 0;
           const costo = costos?.[`${k}:${nivel + 1}`];
-          const obra = Boolean(e && !e.lista);
-          const bajoNivel = Boolean(costo && costo.nivel > clan.nivel);
+          const obra = !modoAdmin && Boolean(e && !e.lista);
+          const bajoNivel = !modoAdmin && Boolean(costo && costo.nivel > clan.nivel);
           const faltaHonor = costo ? Math.max(0, costo.honor - clan.honor_disponible) : 0;
           const bloqueada = obra || bajoNivel || faltaHonor > 0;
           const motivo = obra ? "Construyéndose…" : bajoNivel ? `Pide clan nivel ${costo!.nivel}` : faltaHonor > 0 ? `Faltan ${faltaHonor.toLocaleString("es-CO")} de honor` : null;
@@ -146,7 +150,8 @@ export default function FortalezaPantalla({ clan, estructuras, costos, puedeMejo
                   <div className={styles.costos}>
                     <span className={styles.costo} data-falta={faltaHonor > 0 || undefined}><Icono n="honor" size={14} />{costo.honor.toLocaleString("es-CO")}</span>
                     {Object.entries(costo.materiales).map(([m, n]) => <span key={m} className={styles.costo}>{n} {MAT[m] ?? m}</span>)}
-                    {costo.minutos > 0 && <span className={styles.costo}><Icono n="historial" size={14} />{costo.minutos} min</span>}
+                    {costo.minutos > 0 && !modoAdmin && <span className={styles.costo}><Icono n="historial" size={14} />{costo.minutos} min</span>}
+                    {modoAdmin && <span className={styles.costo}><Icono n="historial" size={14} />Instantáneo</span>}
                   </div>
                 ) : nivel >= 40 ? <p className={styles.maxTag}>Nivel máximo</p> : null}
               </div>

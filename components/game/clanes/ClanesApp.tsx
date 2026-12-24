@@ -46,6 +46,7 @@ type Panel = {
   edificiosActivos?: boolean;
   bosquesDespejados?: string[];
   despejeActivo?: boolean;
+  modoAdminPruebas?: boolean;
 };
 type EstadoEjercitoMapa = {
   tropas?: { unidad: string; destino: string; entrenando: boolean; cantidad: number; nivel: number }[];
@@ -362,7 +363,7 @@ export default function ClanesApp() {
 
         {tab === "fortaleza" && clan && panel.estructuras && (
           <FortalezaPantalla clan={clan} estructuras={panel.estructuras} costos={panel.costos} puedeMejorar={Boolean(puede("mejorar"))}
-            coins={coins} lotes={(panel.terrenos?.[clan.id] ?? []).length}
+            coins={coins} lotes={(panel.terrenos?.[clan.id] ?? []).length} modoAdmin={Boolean(panel.modoAdminPruebas)}
             onMejorar={async (k) => { const r = await act({ accion: "mejorar", estructura: k }); return r.ok; }} />
         )}
 

@@ -164,10 +164,14 @@ test("edificios: solo se construye dentro de las propiedades del clan, sin pisar
 test("fortaleza inicial: una sola casa y las defensas aparecen únicamente al construirlas", async () => {
   const { readFileSync } = await import("node:fs");
   const source = readFileSync(new URL("../components/game/clanes/fortaleza.ts", import.meta.url), "utf8");
-  assert.match(source, /const home = n\("salon"\) >= 25 \? "village-church"/);
-  assert.match(source, /if \(stage === 2\)/);
-  assert.match(source, /function drawPalisade/);
-  assert.match(source, /if \(total <= 0\) return/);
+  // Con murallas 0 solo hay casa: ni empalizada ni sectores de piedra ni soldados.
+  const C = await jiti.import("../lib/game/clanes/fortaleza-capas.ts");
+  assert.equal(C.etapaPorMurallas(0), 1);
+  assert.equal(C.avanceEmpalizada(0), 0);
+  assert.deepEqual(C.sectoresVisibles({ murallas: 0, torres: 40, porton: 40, salon: 40 }), []);
+  assert.match(source, /salon >= 25 \? "village-church"/);
+  assert.match(source, /function bloquesEmpalizada/);
+  assert.match(source, /total <= 0 \? 0/);
   assert.doesNotMatch(source, /const CRECE/);
 });
 
@@ -429,13 +433,13 @@ test("mejoras: las esperas quedan entre uno y seis minutos y el resto de costes 
   assert.match(sql, /UPDATE public\.profiles\s+SET coins = coins - v_precio/);
 });
 
-test("fortaleza: integra el mapa completo, puertas animadas, antorchas, cofres y los nueve personajes", async () => {
+test("fortaleza: usa capas separadas (sin el PNG completo de Tiled), puertas animadas, antorchas, cofres y los nueve personajes", async () => {
   const { readFileSync, existsSync } = await import("node:fs");
   const source = readFileSync(new URL("../components/game/clanes/fortaleza.ts", import.meta.url), "utf8");
   const panel = readFileSync(new URL("../components/game/clanes/FortalezaPantalla.tsx", import.meta.url), "utf8");
   const mundo = readFileSync(new URL("../components/game/clanes/MundoClanes.tsx", import.meta.url), "utf8");
   const root = new URL("../public/game/el-dorado/clanes/fortress/", import.meta.url);
-  for (const file of ["map.png", "gate.png", "torch.png", "chest.png", "fire.png"]) {
+  for (const file of ["gate.png", "torch.png", "chest.png", "fire.png", "capas/estructura.png", "capas/mapa.json"]) {
     assert.equal(existsSync(new URL(file, root)), true, "falta recurso de fortaleza: " + file);
   }
   for (const file of [
@@ -445,13 +449,126 @@ test("fortaleza: integra el mapa completo, puertas animadas, antorchas, cofres y
     "characters/character-9/idle.png",
     "characters/character-9/walk.png",
   ]) assert.equal(existsSync(new URL(file, root)), true, "falta hoja de personaje: " + file);
-  assert.match(source, /\/game\/el-dorado\/clanes\/fortress\/map\.png/);
+  // El mapa de demostración completo (césped amarillo, caminos y árboles) no se carga ni se dibuja.
+  assert.doesNotMatch(source, /fortress\/map\.png/);
+  assert.doesNotMatch(source, /a\.map\b/);
+  assert.match(source, /fortress\/capas\/estructura\.png/);
   assert.match(source, /Array\.from\(\{ length: 9 \}/);
-  assert.match(source, /function drawPatrols/);
+  assert.match(source, /function dibujarSoldados/);
   assert.match(source, /function drawGate/);
   assert.match(panel, /Math\.min\(40, v\.nivel\)/);
-  assert.match(panel, /etapaFortaleza\(estructuras\.murallas\?\.nivel \?\? 0\)/);
+  assert.match(panel, /etapaVisualDe\(/);
   assert.match(mundo, /const nivelClan = Math\.max\(0, Math\.min\(40/);
+});
+
+test("fortaleza: la capa de estructura no trae césped, caminos ni árboles y el portón está donde lo dibuja el motor", async () => {
+  const { readFileSync } = await import("node:fs");
+  const sharp = (await import("sharp")).default;
+  const mapa = JSON.parse(readFileSync(new URL("../public/game/el-dorado/clanes/fortress/capas/mapa.json", import.meta.url), "utf8"));
+  const { data, info } = await sharp(new URL("../public/game/el-dorado/clanes/fortress/capas/estructura.png", import.meta.url).pathname).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
+  assert.equal(info.width, 720);
+  assert.equal(info.height, 480);
+  // El mapa original era 100 % opaco (suelo incluido); la estructura sola ocupa menos de la mitad del lienzo.
+  let opacos = 0, verdes = 0, amarillos = 0;
+  for (let i = 0; i < data.length; i += 4) {
+    if (data[i + 3] === 0) continue;
+    opacos++;
+    const [r, g, b] = [data[i], data[i + 1], data[i + 2]];
+    if (g > r + 10 && g > b + 10) verdes++;
+    if (g > r && g > 150 && b < 90) amarillos++; // el amarillo verdoso del césped; el ámbar de los faroles tiene r > g
+  }
+  assert.ok(opacos / (720 * 480) < 0.5, "demasiado opaca: " + opacos);
+  assert.ok(verdes / opacos < 0.002, "quedan píxeles verdes de césped: " + verdes);
+  assert.equal(amarillos, 0, "queda césped amarillo del mapa de demostración");
+  // El portón del mapa original estaba en (416, 352): el motor lo dibuja ahí, no 16 px a la izquierda.
+  assert.deepEqual(mapa.porton, [416, 352]);
+  assert.equal(mapa.hueco.length, 15);
+});
+
+test("fortaleza: la etapa visual y cada sector del castillo solo aparecen con su nivel real", async () => {
+  const C = await jiti.import("../lib/game/clanes/fortaleza-capas.ts");
+  assert.deepEqual([0, 1, 7, 8, 15, 16, 27, 28, 40].map(C.etapaPorMurallas), [1, 2, 2, 3, 3, 4, 4, 5, 5]);
+  assert.deepEqual(C.sectoresVisibles({}), []);
+  assert.deepEqual(C.sectoresVisibles({ murallas: 7, torres: 40 }), [], "con murallas de madera no hay piedra aunque haya torres");
+  assert.deepEqual(C.sectoresVisibles({ murallas: 8 }), ["sur"]);
+  assert.deepEqual(C.sectoresVisibles({ murallas: 8, torres: 1 }), ["sur", "torreO"]);
+  assert.deepEqual(C.sectoresVisibles({ murallas: 16, torres: 8 }), ["sur", "torreO"], "la segunda torre pide torres 9");
+  assert.deepEqual(C.sectoresVisibles({ murallas: 16, torres: 9 }), ["sur", "torreO", "torreNE"]);
+  assert.deepEqual(C.sectoresVisibles({ murallas: 27, torres: 40 }), ["sur", "torreO", "torreNE"], "la ciudadela pide murallas 28");
+  assert.deepEqual(C.sectoresVisibles({ murallas: 28, torres: 9 }), ["sur", "torreO", "torreNE", "norte"]);
+  assert.equal(C.avanceEmpalizada(0), 0);
+  assert.equal(C.avanceEmpalizada(2), 0.5);
+  assert.equal(C.avanceEmpalizada(4), 1);
+  assert.equal(C.avanceEmpalizada(40), 1);
+});
+
+test("fortaleza: la rejilla bloquea muros, torres y objetos; escalera y suelos de piedra se pisan; el portón solo pasa si existe", async () => {
+  const { readFileSync } = await import("node:fs");
+  const C = await jiti.import("../lib/game/clanes/fortaleza-capas.ts");
+  const mapa = JSON.parse(readFileSync(new URL("../public/game/el-dorado/clanes/fortress/capas/mapa.json", import.meta.url), "utf8"));
+  const todos = C.SECTORES.slice();
+  const sinPorton = C.rejillaCastillo(mapa, todos, { portonPasable: false, bloques: [] });
+  const conPorton = C.rejillaCastillo(mapa, todos, { portonPasable: true, bloques: [] });
+  // Cada celda sólida de cada sector construido está bloqueada, salvo suelos de piedra y escalera.
+  let solidas = 0;
+  for (const s of todos) for (const [x, y] of mapa.sectores[s]) {
+    const t = mapa.tipo[y][x];
+    if (t === "S" || t === "o") { solidas++; assert.equal(C.celdaLibre(conPorton, x, y), false, `muro transitable en ${x},${y}`); }
+    if (t === "F") assert.equal(C.celdaLibre(conPorton, x, y), true, `suelo de piedra bloqueado en ${x},${y}`);
+  }
+  assert.ok(solidas > 300);
+  const [ex0, ey0, ex1, ey1] = mapa.escaleras;
+  for (let y = ey0; y <= ey1; y++) for (let x = ex0; x <= ex1; x++) assert.equal(C.celdaLibre(conPorton, x, y), true, "escalera bloqueada");
+  // portón: pared sin portón, paso con portón
+  for (const [x, y] of mapa.hueco) {
+    assert.equal(C.celdaLibre(sinPorton, x, y), false);
+    assert.equal(C.celdaLibre(conPorton, x, y), true);
+  }
+  assert.equal(C.rutaEntre(sinPorton, [28, 27], [28, 24]), null, "sin portón no se entra al arco");
+  assert.ok(C.rutaEntre(conPorton, [28, 27], [28, 24]));
+  // El patio es alcanzable desde la plataforma norte por la escalera, pero no desde el exterior: hay muros de por medio.
+  assert.ok(C.rutaEntre(conPorton, [28, 13], [20, 3]), "la escalera une patio y plataforma");
+  assert.equal(C.rutaEntre(conPorton, [28, 13], [5, 5]), null, "el patio no se puede cruzar hacia el exterior");
+  assert.equal(C.rutaEntre(conPorton, [30, 19], [5, 5]), null, "el adarve sur no baja al césped por los parapetos");
+  // Sin sectores construidos todo es césped libre: nada bloquea lo que no existe.
+  const vacio = C.rejillaCastillo(mapa, [], { portonPasable: false, bloques: [] });
+  assert.equal(C.celdaLibre(vacio, 20, 3), true);
+  assert.equal(C.celdaLibre(vacio, 28, 24), true);
+  // Un edificio bloquea su huella
+  const conEdificio = C.rejillaCastillo(mapa, [], { portonPasable: false, bloques: [{ x: 64, y: 96, w: 48, h: 20 }] });
+  assert.equal(C.celdaLibre(conEdificio, 5, 6), false);
+});
+
+test("fortaleza: las rutas de patrulla solo pisan celdas libres, en todo instante y en todas las etapas", async () => {
+  const { readFileSync } = await import("node:fs");
+  const C = await jiti.import("../lib/game/clanes/fortaleza-capas.ts");
+  const mapa = JSON.parse(readFileSync(new URL("../public/game/el-dorado/clanes/fortress/capas/mapa.json", import.meta.url), "utf8"));
+  const niveles = [
+    { murallas: 8, torres: 0, porton: 3 },
+    { murallas: 20, torres: 12, porton: 12 },
+    { murallas: 36, torres: 36, porton: 30 },
+  ];
+  for (const n of niveles) {
+    const visibles = C.sectoresVisibles(n);
+    const rej = C.rejillaCastillo(mapa, visibles, { portonPasable: n.porton > 0, bloques: [{ x: 48, y: 90, w: 60, h: 20 }] });
+    const zonas = [[28, 27], [28, 13], [30, 19], [28, 28]];
+    for (const semilla of zonas) {
+      const comp = C.componenteDe(rej, semilla);
+      if (comp.size < 8) continue;
+      for (let i = 0; i < 6; i++) {
+        const paradas = C.elegirParadas(rej, comp, () => true, 4, 1000 + i);
+        const ruta = C.rutaPatrulla(rej, paradas);
+        assert.ok(ruta, "ruta nula para semilla " + semilla);
+        for (const [x, y] of ruta.puntos) assert.equal(C.celdaLibre(rej, x, y), true, `la ruta pisa ${x},${y}`);
+        for (let k = 0; k < 200; k++) {
+          const p = C.posicionEnRuta(ruta, k * 0.37);
+          // entre dos celdas libres contiguas: el soldado nunca queda dentro de una celda bloqueada
+          const x0 = Math.floor(p.x), y0 = Math.floor(p.y), x1 = Math.ceil(p.x), y1 = Math.ceil(p.y);
+          assert.equal(C.celdaLibre(rej, x0, y0) && C.celdaLibre(rej, x1, y1) && C.celdaLibre(rej, x0, y1) && C.celdaLibre(rej, x1, y0), true, `soldado atravesando pared en ${p.x},${p.y}`);
+        }
+      }
+    }
+  }
 });
 
 test("fortaleza: la etapa sigue al nivel del clan y la puerta abre y cierra en ciclo", async () => {

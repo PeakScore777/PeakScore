@@ -1,3 +1,9 @@
+import {
+  CELDA, SECTORES, avanceEmpalizada, componenteDe, elegirParadas, etapaPorMurallas, patiosCerrados, posicionEnRuta,
+  rejillaAbierta, rejillaCastillo, rutaPatrulla, sectoresVisibles,
+  type MapaCapas, type Rect, type Rejilla, type RutaPatrulla, type Sector,
+} from "@/lib/game/clanes/fortaleza-capas";
+
 export type FortalezaDatos = {
   etapa: number;
   color: string;
@@ -18,7 +24,9 @@ export type FortalezaAssets = {
   m: LegacyManifest;
   imgs: Record<string, HTMLImageElement>;
   village: Record<string, HTMLImageElement>;
-  map: HTMLImageElement | null;
+  /** Estructura del castillo (muros, torres, escaleras, suelos de piedra) sin césped ni caminos: ver scripts/fortaleza. */
+  estructura: HTMLImageElement | null;
+  capas: MapaCapas | null;
   gate: HTMLImageElement | null;
   torch: HTMLImageElement | null;
   chest: HTMLImageElement | null;
@@ -94,8 +102,9 @@ export function loadFortalezaAssets(): Promise<FortalezaAssets> {
     ]);
     const village = Object.fromEntries(villageEntries.filter((entry): entry is readonly [string, HTMLImageElement] => entry !== null));
     const imgs = Object.fromEntries(legacyEntries.filter((entry): entry is readonly [string, HTMLImageElement] => entry !== null));
-    const [map, gate, torch, chest, fire] = await Promise.all([
-      optionalImage("/game/el-dorado/clanes/fortress/map.png"),
+    const [estructura, capas, gate, torch, chest, fire] = await Promise.all([
+      optionalImage("/game/el-dorado/clanes/fortress/capas/estructura.png"),
+      fetch("/game/el-dorado/clanes/fortress/capas/mapa.json").then((r) => (r.ok ? r.json() as Promise<MapaCapas> : null)).catch(() => null),
       optionalImage("/game/el-dorado/clanes/fortress/gate.png"),
       optionalImage("/game/el-dorado/clanes/fortress/torch.png"),
       optionalImage("/game/el-dorado/clanes/fortress/chest.png"),
@@ -110,7 +119,8 @@ export function loadFortalezaAssets(): Promise<FortalezaAssets> {
       m,
       imgs,
       village,
-      map,
+      estructura,
+      capas,
       gate,
       torch,
       chest,
@@ -124,7 +134,13 @@ export function loadFortalezaAssets(): Promise<FortalezaAssets> {
   return assetsPromise;
 }
 
+export function etapaVisualDe(niveles: Record<string, number>): number {
+  return etapaPorMurallas(niveles.murallas ?? 0);
+}
+
 const asset = (a: FortalezaAssets, slug: string) => a.village[slug] ?? null;
+const nivelDe = (d: FortalezaDatos, clave: string) => Math.max(0, Math.min(40, Math.floor(Number(d.niveles[clave] ?? 0)) || 0));
+
 function drawGrass(g: CanvasRenderingContext2D, a: FortalezaAssets) {
   const grass = asset(a, "village-grass-tile-32");
   g.imageSmoothingEnabled = false;
@@ -134,69 +150,36 @@ function drawGrass(g: CanvasRenderingContext2D, a: FortalezaAssets) {
     g.fillStyle = "#557d35";
     g.fillRect(0, 0, W, H);
   }
-  // A subtle, deterministic ground variation keeps the lawn from looking like one flat rectangle.
-  g.globalAlpha = 0.12;
-  g.fillStyle = "#213f24";
-  for (let y = 12; y < H; y += 34) for (let x = ((y / 34) % 2) * 17 + 10; x < W; x += 34) g.fillRect(x, y, 2, 2);
-  g.globalAlpha = 1;
-}
-function drawPath(g: CanvasRenderingContext2D, a: FortalezaAssets, x: number, y: number, width: number, height: number) {
-  const path = asset(a, "village-dirt-path-32");
-  if (!path) return;
-  g.save();
-  g.beginPath();
-  g.rect(x, y, width, height);
-  g.clip();
-  for (let py = y; py < y + height; py += 32) for (let px = x; px < x + width; px += 32) g.drawImage(path, px, py);
-  g.restore();
-}
-function drawVillage(g: CanvasRenderingContext2D, a: FortalezaAssets, slug: string, cx: number, base: number, scale = 1, shadow = true) {
-  const img = asset(a, slug);
-  if (!img) return;
-  const width = Math.max(1, Math.round(img.naturalWidth * scale));
-  const height = Math.max(1, Math.round(img.naturalHeight * scale));
-  if (shadow) {
-    g.save();
-    g.globalAlpha = 0.28;
-    g.fillStyle = "#10180f";
-    g.beginPath();
-    g.ellipse(cx, base - 2, width * 0.42, Math.max(3, height * 0.085), 0, 0, Math.PI * 2);
-    g.fill();
-    g.restore();
-  }
-  g.drawImage(img, Math.round(cx - width / 2), Math.round(base - height), width, height);
-}
-function drawFenceHorizontal(g: CanvasRenderingContext2D, a: FortalezaAssets, x: number, y: number, count: number) {
-  const img = asset(a, "village-fence-section");
-  if (!img) return;
-  for (let i = 0; i < count; i++) g.drawImage(img, x + i * 32, y, 32, 20);
-}
-function drawFenceVertical(g: CanvasRenderingContext2D, a: FortalezaAssets, x: number, y: number, count: number) {
-  const img = asset(a, "village-fence-section");
-  if (!img) return;
-  for (let i = 0; i < count; i++) {
-    const px = x, py = y + i * 32;
-    g.save();
-    g.translate(px + 10, py + 16);
-    g.rotate(Math.PI / 2);
-    g.drawImage(img, -16, -10, 32, 20);
-    g.restore();
-  }
 }
 
-/** Etapa de fortín: recinto cerrado con puerta y camino de acceso, no dos filas aisladas. */
-function drawPalisade(g: CanvasRenderingContext2D, a: FortalezaAssets, nivelPorton: number, t: number, includeGround: boolean) {
-  const left = 104, right = 616, top = 88, bottom = 392;
-  drawFenceHorizontal(g, a, left, top, 16);
-  drawFenceVertical(g, a, left - 4, top + 16, 9);
-  drawFenceVertical(g, a, right - 16, top + 16, 9);
-  drawFenceHorizontal(g, a, left, bottom, 6);
-  drawFenceHorizontal(g, a, 424, bottom, 6);
-  if (includeGround) drawPath(g, a, 328, bottom + 16, 64, H - bottom - 16);
-  if (a.gate) drawGate(g, a.gate, 320, 340, nivelPorton, t);
-  for (const [x, y] of [[left - 10, top - 2], [right - 10, top - 2], [left - 10, bottom - 10], [right - 10, bottom - 10]] as const) {
-    drawVillage(g, a, "village-flag", x + 10, y + 10, 0.9, false);
+/** Dibujable ordenado por su línea de suelo: edificios y soldados se tapan entre sí como en una escena 3/4. */
+type Dibujable = { y: number; dibujar: () => void };
+type Plano = { dibujables: Dibujable[]; bloques: Rect[] };
+
+function sprite(g: CanvasRenderingContext2D, a: FortalezaAssets, plano: Plano, slug: string, cx: number, base: number, escala = 1, opciones: { sombra?: boolean; bloquea?: boolean } = {}) {
+  const img = asset(a, slug);
+  if (!img) return;
+  const { sombra = true, bloquea = true } = opciones;
+  const w = img.naturalWidth * escala, h = img.naturalHeight * escala;
+  if (bloquea) {
+    const alto = Math.max(8, Math.round(h * 0.35));
+    plano.bloques.push({ x: Math.round(cx - w / 2), y: Math.round(base - alto), w: Math.round(w), h: alto });
   }
+  plano.dibujables.push({
+    y: base,
+    dibujar: () => {
+      if (sombra) {
+        g.save();
+        g.globalAlpha = 0.28;
+        g.fillStyle = "#10180f";
+        g.beginPath();
+        g.ellipse(cx, base - 2, w * 0.42, Math.max(3, h * 0.085), 0, 0, Math.PI * 2);
+        g.fill();
+        g.restore();
+      }
+      g.drawImage(img, Math.round(cx - w / 2), Math.round(base - h), w, h);
+    },
+  });
 }
 
 function drawBanner(g: CanvasRenderingContext2D, x: number, y: number, color: string, patron: string, phase: number) {
@@ -223,156 +206,306 @@ function drawTorch(g: CanvasRenderingContext2D, img: HTMLImageElement, x: number
   const frame = Math.floor(t / 110) % 4;
   g.drawImage(img, frame * 16, 0, 16, 16, x, y, 16, 16);
 }
-function drawGate(g: CanvasRenderingContext2D, img: HTMLImageElement, x: number, y: number, level: number, t: number) {
-  const frame = framePuerta(t, level);
+function drawGate(g: CanvasRenderingContext2D, img: HTMLImageElement, x: number, y: number, frame: number) {
   g.drawImage(img, frame * 80, 0, 80, 80, x, y, 80, 80);
 }
-function drawCharacter(g: CanvasRenderingContext2D, image: HTMLImageElement, frame: number, x: number, footY: number, scale = 1) {
+function drawCharacter(g: CanvasRenderingContext2D, image: HTMLImageElement, frame: number, x: number, footY: number, mirar: number) {
   const sheetFrames = Math.max(1, Math.floor(image.naturalWidth / 32));
   const selected = frame % sheetFrames;
-  const size = 32 * scale;
-  g.drawImage(image, selected * 32, 0, 32, 32, Math.round(x - size / 2), Math.round(footY - size), size, size);
-}
-function drawPatrols(g: CanvasRenderingContext2D, a: FortalezaAssets, d: FortalezaDatos, t: number, stage: number) {
-  if (!a.characters.length) return;
-  const n = (key: string) => Math.max(0, d.niveles[key] ?? 0);
-  const total = Math.max(n("torres"), n("vigia"));
-  if (total <= 0) return;
-  const count = Math.min(10, 2 + Math.floor(Math.max(0, total - 1) / 5) + Math.floor(n("vigia") / 4));
-  const cx = stage >= 3 ? 466 : 360;
-  const cy = stage >= 3 ? 244 : 235;
-  const rx = stage >= 3 ? 105 : 185;
-  const ry = stage >= 3 ? 62 : 110;
-  for (let i = 0; i < count; i++) {
-    const angle = t * 0.00018 + i * (Math.PI * 2 / count);
-    const x = cx + Math.cos(angle) * rx;
-    const y = cy + Math.sin(angle) * ry;
-    const guard = a.characters[i % a.characters.length];
-    const frame = Math.floor(t / 145 + i * 1.7) % 4;
-    drawCharacter(g, guard.walk, frame, x, y, stage >= 3 ? 1 : 1.1);
-  }
-  if (n("vigia") > 0) {
-    const guard = a.characters[(count + 3) % a.characters.length];
-    drawCharacter(g, guard.idle, Math.floor(t / 520) % 4, stage >= 3 ? 430 : 360, stage >= 3 ? 136 : 110, 1.1);
-  }
-}
-
-function drawCourtyard(g: CanvasRenderingContext2D, a: FortalezaAssets, d: FortalezaDatos, t: number, stage: number) {
-  const n = (key: string) => Math.max(0, d.niveles[key] ?? 0);
-  if (stage < 3) {
-    const home = n("salon") >= 25 ? "village-church" : n("salon") >= 9 ? "village-tavern" : n("salon") > 0 ? "village-cottage-a" : "village-cottage-b";
-    drawVillage(g, a, home, 360, 270, n("salon") > 0 ? 1.45 : 1.6);
-  } else if (n("salon") > 0) {
-    const main = n("salon") >= 25 ? "village-church" : n("salon") >= 9 ? "village-tavern" : "village-cottage-a";
-    drawVillage(g, a, main, 454, 205, 1.13);
+  g.save();
+  if (mirar < 0) {
+    g.translate(Math.round(x), 0);
+    g.scale(-1, 1);
+    g.drawImage(image, selected * 32, 0, 32, 32, -16, Math.round(footY - 32), 32, 32);
   } else {
-    drawVillage(g, a, "village-cottage-b", 454, 205, 1.08);
+    g.drawImage(image, selected * 32, 0, 32, 32, Math.round(x - 16), Math.round(footY - 32), 32, 32);
   }
-
-  if (n("biblioteca") > 0) {
-    const slug = n("biblioteca") >= 25 ? "village-church" : n("biblioteca") >= 9 ? "village-tavern" : "village-shop";
-    drawVillage(g, a, slug, stage >= 3 ? 350 : 230, stage >= 3 ? 270 : 220, 1.02);
-  }
-  if (n("cuartel") > 0) drawVillage(g, a, n("cuartel") >= 25 ? "village-tavern" : "village-cottage-a", stage >= 3 ? 348 : 500, stage >= 3 ? 320 : 292, 1.12);
-  if (n("herreria") > 0) drawVillage(g, a, "village-blacksmith", stage >= 3 ? 566 : 520, stage >= 3 ? 320 : 292, 1.2);
-  if (n("establos") > 0) drawVillage(g, a, "village-stable", stage >= 3 ? 560 : 245, stage >= 3 ? 230 : 345, 1.18);
-  if (n("almacen") > 0) {
-    drawVillage(g, a, n("almacen") >= 25 ? "village-tavern" : "village-shop", stage >= 3 ? 458 : 475, stage >= 3 ? 330 : 350, 1.04);
-    if (a.chest) {
-      const frame = Math.floor(t / 180) % 4;
-      g.drawImage(a.chest, frame * 32, 0, 32, 32, stage >= 3 ? 510 : 520, stage >= 3 ? 292 : 330, 32, 32);
-    }
-    drawVillage(g, a, "village-barrel", stage >= 3 ? 530 : 565, stage >= 3 ? 328 : 350, 1.15, false);
-    drawVillage(g, a, "village-crate-32", stage >= 3 ? 398 : 410, stage >= 3 ? 330 : 350, 1.15, false);
-  }
-  if (n("herreria") > 0 && a.fire) {
-    const frame = Math.floor(t / 130) % 5;
-    g.drawImage(a.fire, frame * 32, 0, 32, 32, stage >= 3 ? 542 : 545, stage >= 3 ? 280 : 255, 32, 32);
-  }
-  if (n("jardines") > 0) {
-    const wellX = stage >= 3 ? 466 : 360;
-    const wellY = stage >= 3 ? 290 : 355;
-    drawVillage(g, a, "village-well-32", wellX, wellY, 1.35);
-    const flowers = Math.min(8, 2 + Math.floor(n("jardines") / 5));
-    for (let i = 0; i < flowers; i++) {
-      const angle = i * Math.PI * 2 / flowers;
-      drawVillage(g, a, "village-flower-bed", wellX + Math.cos(angle) * 76, wellY + Math.sin(angle) * 35, 1.1, false);
-    }
-    if (n("jardines") >= 9) {
-      drawVillage(g, a, "village-bush", wellX - 104, wellY + 24, 1.5, false);
-      drawVillage(g, a, "village-bush", wellX + 106, wellY + 24, 1.5, false);
-    }
-    if (n("jardines") >= 17) {
-      drawVillage(g, a, "village-bench", wellX - 86, wellY - 24, 1.25, false);
-      drawVillage(g, a, "village-bench", wellX + 86, wellY - 24, 1.25, false);
-    }
-  }
-  if (n("establos") >= 17) drawVillage(g, a, "village-cart", stage >= 3 ? 590 : 195, stage >= 3 ? 340 : 340, 1.2, false);
-  if (n("estandartes") > 0) {
-    const flags = Math.min(8, 1 + Math.floor(n("estandartes") / 4));
-    for (let i = 0; i < flags; i++) {
-      const x = stage >= 3 ? 310 + (i % 4) * 104 : 140 + (i % 4) * 146;
-      const y = stage >= 3 ? 102 + Math.floor(i / 4) * 220 : 92 + Math.floor(i / 4) * 260;
-      drawBanner(g, x, y, d.color, d.estandarte, t / 180 + i);
-    }
-  }
+  g.restore();
 }
 
-function drawStoneFallback(g: CanvasRenderingContext2D, a: FortalezaAssets, porton: number) {
-  const wall = asset(a, "village-stone-wall");
-  if (!wall) return;
-  const thickness = 16;
-  const left = 92, right = 628, top = 72, bottom = 400;
-  const drawRun = (x: number, y: number, width: number, vertical = false) => {
-    if (!vertical) {
-      for (let px = x; px < x + width; px += 32) g.drawImage(wall, px, y, 32, thickness);
-    } else {
-      for (let py = y; py < y + width; py += 32) {
+/* ───────────── Etapas 1 y 2: casa sola y empalizada de madera ───────────── */
+
+const ANILLO = { izq: 104, der: 616, arriba: 88, abajo: 392 };
+type Seccion = { horizontal: boolean; x: number; y: number };
+
+/** Secciones de empalizada en el orden en que se levantan: lado izquierdo, norte, lado derecho y los dos tramos sur. */
+function seccionesEmpalizada(): Seccion[] {
+  const out: Seccion[] = [];
+  for (let i = 8; i >= 0; i--) out.push({ horizontal: false, x: ANILLO.izq - 4, y: ANILLO.arriba + 16 + i * 32 });
+  for (let i = 0; i < 16; i++) out.push({ horizontal: true, x: ANILLO.izq + i * 32, y: ANILLO.arriba });
+  for (let i = 0; i < 9; i++) out.push({ horizontal: false, x: ANILLO.der - 16, y: ANILLO.arriba + 16 + i * 32 });
+  for (let i = 5; i >= 0; i--) out.push({ horizontal: true, x: 424 + i * 32, y: ANILLO.abajo });
+  for (let i = 5; i >= 0; i--) out.push({ horizontal: true, x: ANILLO.izq + i * 32, y: ANILLO.abajo });
+  return out;
+}
+const SECCIONES = seccionesEmpalizada();
+const PORTON_ALDEA = { x: 320, y: 340 };
+
+/** Colisiones de la empalizada: solo las secciones ya levantadas y, sin portón mejorado, el hueco de la entrada. */
+function bloquesEmpalizada(nivelMurallas: number, nivelPorton: number): Rect[] {
+  const avance = avanceEmpalizada(nivelMurallas);
+  if (avance <= 0) return [];
+  const cuantas = Math.ceil(SECCIONES.length * avance);
+  const bloques: Rect[] = SECCIONES.slice(0, cuantas).map((s) => (s.horizontal ? { x: s.x, y: s.y + 2, w: 32, h: 14 } : { x: s.x, y: s.y, w: 16, h: 32 }));
+  if (cuantas >= SECCIONES.length && nivelPorton <= 0) bloques.push({ x: 296, y: ANILLO.abajo, w: 128, h: 16 });
+  return bloques;
+}
+
+function empalizada(g: CanvasRenderingContext2D, a: FortalezaAssets, nivelMurallas: number, nivelPorton: number, t: number, portonAbierto: boolean) {
+  const avance = avanceEmpalizada(nivelMurallas);
+  if (avance <= 0) return;
+  const fence = asset(a, "village-fence-section");
+  const cuantas = Math.ceil(SECCIONES.length * avance);
+  const completa = cuantas >= SECCIONES.length;
+  if (fence) {
+    for (const s of SECCIONES.slice(0, cuantas)) {
+      if (s.horizontal) {
+        g.drawImage(fence, s.x, s.y, 32, 20);
+      } else {
         g.save();
-        g.translate(x + 8, py + 16);
+        g.translate(s.x + 10, s.y + 16);
         g.rotate(Math.PI / 2);
-        g.drawImage(wall, -16, -8, 32, thickness);
+        g.drawImage(fence, -16, -10, 32, 20);
         g.restore();
       }
     }
-  };
-  drawRun(left, top, right - left);
-  drawRun(left, bottom, 210);
-  drawRun(420, bottom, 208);
-  drawRun(left, top, bottom - top, true);
-  drawRun(right - thickness, top, bottom - top, true);
-  if (porton > 0 && a.gate) drawGate(g, a.gate, 320, 350, porton, 0);
+  }
+  if (!completa) return;
+  if (a.gate) {
+    const frame = nivelPorton > 0 ? (portonAbierto ? 5 : framePuerta(t, nivelPorton)) : 0;
+    drawGate(g, a.gate, PORTON_ALDEA.x, PORTON_ALDEA.y, frame);
+  }
+  const flag = asset(a, "village-flag");
+  if (flag) for (const [x, y] of [[ANILLO.izq - 10, ANILLO.arriba - 2], [ANILLO.der - 10, ANILLO.arriba - 2], [ANILLO.izq - 10, ANILLO.abajo - 10], [ANILLO.der - 10, ANILLO.abajo - 10]] as const) g.drawImage(flag, x + 2, y - 14, 16, 32);
 }
 
-function drawFortifiedWalls(g: CanvasRenderingContext2D, a: FortalezaAssets, d: FortalezaDatos, t: number, stage: number, includeGround: boolean) {
-  if (stage === 2) {
-    drawPalisade(g, a, d.niveles.porton ?? 0, t, includeGround);
-    return;
-  }
-  if (stage >= 3 && a.map) {
-    g.drawImage(a.map, 0, 0, W, H);
-    if (a.gate) drawGate(g, a.gate, 400, 350, d.niveles.porton ?? 0, t);
-    if (stage >= 4 && a.torch) {
-      const torches = [[399, 126], [495, 126], [574, 175], [319, 206]] as const;
-      for (const [x, y] of torches) drawTorch(g, a.torch, x, y, t);
-      if (d.niveles.porton >= 25) {
-        drawTorch(g, a.torch, 390, 358, t + 160);
-        drawTorch(g, a.torch, 485, 358, t + 360);
-      }
+/* ───────────── Edificios y objetos del pueblo ───────────── */
+
+function edificiosAldea(g: CanvasRenderingContext2D, a: FortalezaAssets, d: FortalezaDatos, t: number, plano: Plano) {
+  const n = (k: string) => nivelDe(d, k);
+  const salon = n("salon");
+  sprite(g, a, plano, salon >= 25 ? "village-church" : salon >= 9 ? "village-tavern" : salon > 0 ? "village-cottage-a" : "village-cottage-b", 360, 262, 2);
+  if (n("biblioteca") > 0) sprite(g, a, plano, n("biblioteca") >= 25 ? "village-church" : n("biblioteca") >= 9 ? "village-tavern" : "village-shop", 210, 206);
+  if (n("cuartel") > 0) sprite(g, a, plano, n("cuartel") >= 25 ? "village-tavern" : "village-cottage-a", 504, 206);
+  if (n("herreria") > 0) {
+    sprite(g, a, plano, "village-blacksmith", 504, 316);
+    if (a.fire) {
+      const frame = Math.floor(t / 130) % 5;
+      plano.dibujables.push({ y: 320, dibujar: () => { if (a.fire) g.drawImage(a.fire, frame * 32, 0, 32, 32, 536, 296, 32, 32); } });
+      plano.bloques.push({ x: 540, y: 308, w: 24, h: 18 });
     }
-    if (stage >= 5) {
-      drawVillage(g, a, "village-flag", 264, 120, 1.1, false);
-      drawVillage(g, a, "village-flag", 642, 120, 1.1, false);
-    }
-    return;
   }
-  if (stage >= 3) {
-    drawStoneFallback(g, a, d.niveles.porton ?? 0);
-    return;
+  if (n("establos") > 0) sprite(g, a, plano, "village-stable", 214, 326);
+  if (n("almacen") > 0) {
+    sprite(g, a, plano, n("almacen") >= 25 ? "village-tavern" : "village-shop", 268, 372);
+    sprite(g, a, plano, "village-barrel", 300, 372, 1, { bloquea: true });
+    sprite(g, a, plano, "village-crate-32", 240, 396, 1, { sombra: false });
   }
-  if (includeGround) drawPath(g, a, W / 2 - 20, 260, 40, H - 260);
-  if (a.gate && d.niveles.porton > 0) drawGate(g, a.gate, W / 2 - 40, 334, d.niveles.porton, t);
+  if (n("establos") >= 17) sprite(g, a, plano, "village-cart", 150, 340, 1, { sombra: false });
+  jardin(g, a, plano, n("jardines"), 196, 270, 54, 26);
+  estandartesAldea(g, plano, d, t, n("estandartes"), 168, 150);
 }
+
+function jardin(g: CanvasRenderingContext2D, a: FortalezaAssets, plano: Plano, nivel: number, cx: number, base: number, rx: number, ry: number) {
+  if (nivel <= 0) return;
+  sprite(g, a, plano, "village-well-32", cx, base);
+  const flores = Math.min(8, 2 + Math.floor(nivel / 5));
+  for (let i = 0; i < flores; i++) {
+    const ang = i * Math.PI * 2 / flores;
+    sprite(g, a, plano, "village-flower-bed", Math.round(cx + Math.cos(ang) * rx), Math.round(base - 8 + Math.sin(ang) * ry), 1, { sombra: false, bloquea: false });
+  }
+  if (nivel >= 9) {
+    sprite(g, a, plano, "village-bush", cx - rx - 22, base + 14, 1, { sombra: false });
+    sprite(g, a, plano, "village-bush", cx + rx + 22, base + 14, 1, { sombra: false });
+  }
+  if (nivel >= 17) {
+    sprite(g, a, plano, "village-bench", cx - rx - 4, base - 22, 1, { sombra: false });
+    sprite(g, a, plano, "village-bench", cx + rx + 4, base - 22, 1, { sombra: false });
+  }
+}
+
+function estandartesAldea(g: CanvasRenderingContext2D, plano: Plano, d: FortalezaDatos, t: number, nivel: number, x0: number, base: number) {
+  if (nivel <= 0) return;
+  const total = Math.min(6, 1 + Math.floor(nivel / 4));
+  for (let i = 0; i < total; i++) {
+    const x = x0 + i * 62;
+    plano.bloques.push({ x: x - 1, y: base - 6, w: 6, h: 6 });
+    plano.dibujables.push({ y: base, dibujar: () => drawBanner(g, x, base, d.color, d.estandarte, t / 180 + i) });
+  }
+}
+
+/* ───────────── Etapas 3 a 5: castillo de piedra por capas ───────────── */
+
+type Capas = Record<string, HTMLCanvasElement>;
+const capasCache = new WeakMap<HTMLImageElement, Capas>();
+
+/** Recorta la imagen de estructura en un lienzo por sector y por patio, para dibujar solo lo que ya se construyó. */
+function capasDeEstructura(img: HTMLImageElement, mapa: MapaCapas): Capas {
+  const hecho = capasCache.get(img);
+  if (hecho) return hecho;
+  const celdasPor: Record<string, [number, number][]> = { ...mapa.sectores };
+  mapa.patios.forEach((p, i) => { celdasPor["patio" + i] = p.celdas; });
+  const out: Capas = {};
+  for (const [capa, celdas] of Object.entries(celdasPor)) {
+    const c = document.createElement("canvas");
+    c.width = mapa.cols * CELDA;
+    c.height = mapa.filas * CELDA;
+    const x = c.getContext("2d");
+    if (x) {
+      x.imageSmoothingEnabled = false;
+      for (const [cx, cy] of celdas) x.drawImage(img, cx * CELDA, cy * CELDA, CELDA, CELDA, cx * CELDA, cy * CELDA, CELDA, CELDA);
+    }
+    out[capa] = c;
+  }
+  capasCache.set(img, out);
+  return out;
+}
+
+function sectorDeCelda(mapa: MapaCapas, cx: number, cy: number): Sector | null {
+  for (const s of SECTORES) if (mapa.sectores[s].some(([x, y]) => x === cx && y === cy)) return s;
+  return null;
+}
+
+function sueloPatio(g: CanvasRenderingContext2D, a: FortalezaAssets, patio: MapaCapas["patios"][number]) {
+  const tierra = asset(a, "village-dirt-path-32");
+  g.fillStyle = "#8d6a3f";
+  for (const [cx, cy] of [...patio.celdas, ...patio.borde]) {
+    if (tierra) g.drawImage(tierra, (cx * CELDA) % 32, (cy * CELDA) % 32, CELDA, CELDA, cx * CELDA, cy * CELDA, CELDA, CELDA);
+    else g.fillRect(cx * CELDA, cy * CELDA, CELDA, CELDA);
+  }
+}
+
+/** Edificios del pueblo fuera de las murallas, en el patio oeste: caben todos y no pisan el castillo. */
+function edificiosPueblo(g: CanvasRenderingContext2D, a: FortalezaAssets, d: FortalezaDatos, t: number, plano: Plano) {
+  const n = (k: string) => nivelDe(d, k);
+  const salon = n("salon");
+  sprite(g, a, plano, salon >= 25 ? "village-church" : salon >= 9 ? "village-tavern" : "village-cottage-a", 64, 118);
+  if (n("cuartel") > 0) sprite(g, a, plano, n("cuartel") >= 25 ? "village-tavern" : "village-cottage-b", 150, 118);
+  if (n("biblioteca") > 0) sprite(g, a, plano, n("biblioteca") >= 25 ? "village-church" : n("biblioteca") >= 9 ? "village-tavern" : "village-shop", 64, 208);
+  if (n("herreria") > 0) {
+    sprite(g, a, plano, "village-blacksmith", 150, 208);
+    plano.dibujables.push({ y: 212, dibujar: () => { if (a.fire) g.drawImage(a.fire, (Math.floor(t / 130) % 5) * 32, 0, 32, 32, 176, 186, 32, 32); } });
+    plano.bloques.push({ x: 180, y: 198, w: 24, h: 18 });
+  }
+  if (n("establos") > 0) sprite(g, a, plano, "village-stable", 66, 298);
+  if (n("almacen") > 0) {
+    sprite(g, a, plano, n("almacen") >= 25 ? "village-tavern" : "village-shop", 152, 298);
+    sprite(g, a, plano, "village-barrel", 186, 300);
+    sprite(g, a, plano, "village-crate-32", 124, 322, 1, { sombra: false });
+  }
+  if (n("establos") >= 17) sprite(g, a, plano, "village-cart", 40, 350, 1, { sombra: false });
+  jardin(g, a, plano, n("jardines"), 112, 392, 56, 24);
+  estandartesCastillo(g, plano, d, t, n("estandartes"));
+}
+
+function estandartesCastillo(g: CanvasRenderingContext2D, plano: Plano, d: FortalezaDatos, t: number, nivel: number) {
+  if (nivel <= 0) return;
+  const total = Math.min(6, 1 + Math.floor(nivel / 4));
+  for (let i = 0; i < total; i++) {
+    const x = 250 + i * 40;
+    plano.bloques.push({ x: x - 1, y: 458, w: 6, h: 6 });
+    plano.dibujables.push({ y: 464, dibujar: () => drawBanner(g, x, 464, d.color, d.estandarte, t / 180 + i) });
+  }
+}
+
+function castillo(g: CanvasRenderingContext2D, a: FortalezaAssets, d: FortalezaDatos, t: number, visibles: Sector[], portonAbierto: boolean) {
+  const mapa = a.capas;
+  if (!a.estructura || !mapa) return false;
+  const capas = capasDeEstructura(a.estructura, mapa);
+  g.imageSmoothingEnabled = false;
+  for (const i of patiosCerrados(mapa, visibles)) {
+    sueloPatio(g, a, mapa.patios[i]);
+    g.drawImage(capas["patio" + i], 0, 0);
+  }
+  // De atrás hacia delante: la plataforma norte queda detrás de las torres y del ala sur.
+  for (const s of ["norte", "torreNE", "torreO", "sur"] as Sector[]) if (visibles.includes(s)) g.drawImage(capas[s], 0, 0);
+  if (visibles.includes("sur") && a.gate) {
+    const nivelPorton = nivelDe(d, "porton");
+    const frame = nivelPorton > 0 ? (portonAbierto ? 5 : framePuerta(t, nivelPorton)) : 0;
+    drawGate(g, a.gate, mapa.porton[0], mapa.porton[1], frame);
+  }
+  if (a.torch) for (const [x, y] of mapa.antorchas) {
+    const s = sectorDeCelda(mapa, Math.floor(x / CELDA), Math.floor(y / CELDA));
+    if (s && visibles.includes(s)) drawTorch(g, a.torch, x, y, t + x * 3);
+  }
+  if (a.chest && visibles.includes("torreO")) for (const [x, y] of mapa.cofres) g.drawImage(a.chest, 0, 0, 32, 32, x, y, 32, 32);
+  if (visibles.includes("norte")) {
+    const flag = asset(a, "village-flag");
+    if (flag) for (const x of [418, 486]) g.drawImage(flag, x, 66, 16, 32);
+  }
+  return true;
+}
+
+/* ───────────── Soldados ───────────── */
+
+type Patrulla = { ruta: RutaPatrulla; ficha: number; fase: number };
+type PlanPatrullas = { rejilla: Rejilla; patrullas: Patrulla[] };
+const planesCache = new Map<string, PlanPatrullas>();
+
+type ZonaPatrulla = { semilla: [number, number]; filtro: (x: number, y: number) => boolean; paradas: number; fijas?: [number, number][]; maximo?: number };
+function crearPatrullas(rejilla: Rejilla, cantidad: number, zonas: ZonaPatrulla[]): Patrulla[] {
+  const out: Patrulla[] = [];
+  const validas = zonas.map((z) => ({ z, comp: componenteDe(rejilla, z.semilla), usados: 0 })).filter((v) => v.comp.size > 8 || v.z.fijas);
+  if (!validas.length) return out;
+  for (let i = 0; i < cantidad; i++) {
+    // Reparte entre zonas y respeta el tope de cada una (dos guardias en el portón, no una fila entera).
+    const turno = validas.filter((v) => v.usados < (v.z.maximo ?? 99));
+    if (!turno.length) break;
+    const elegida = turno[i % turno.length];
+    elegida.usados++;
+    const { z, comp } = elegida;
+    const paradas = z.fijas ?? elegirParadas(rejilla, comp, z.filtro, z.paradas, 7919 * (i + 1) + 13);
+    const ruta = rutaPatrulla(rejilla, paradas);
+    if (ruta && ruta.total >= 2) out.push({ ruta, ficha: i, fase: (i * 0.37) % 1 });
+  }
+  return out;
+}
+
+function soldados(d: FortalezaDatos, rejilla: Rejilla, clave: string, visibles: Sector[], stage: number, mapa: MapaCapas | null): PlanPatrullas {
+  const hecho = planesCache.get(clave);
+  if (hecho) return hecho;
+  const n = (k: string) => nivelDe(d, k);
+  const total = Math.max(n("torres"), n("vigia"));
+  const cantidad = total <= 0 ? 0 : Math.min(10, 2 + Math.floor(Math.max(0, total - 1) / 5) + Math.floor(n("vigia") / 4));
+  let patrullas: Patrulla[] = [];
+  if (cantidad > 0 && stage >= 3 && mapa) {
+    const zonas: ZonaPatrulla[] = [];
+    if (visibles.includes("sur") && n("porton") > 0) zonas.push({ semilla: [28, 27], filtro: () => true, paradas: 2, fijas: [[28, 27], [28, 24]], maximo: 2 });
+    if (mapa.patios.length && patiosCerrados(mapa, visibles).includes(0)) zonas.push({ semilla: [28, 13], filtro: () => true, paradas: 5 });
+    if (visibles.includes("sur")) zonas.push({ semilla: [30, 19], filtro: (_x, y) => y >= 19 && y <= 20, paradas: 4 });
+    zonas.push({ semilla: [28, 28], filtro: (x, y) => y >= 27 && x >= 14 && x <= 44, paradas: 4 });
+    patrullas = crearPatrullas(rejilla, cantidad, zonas);
+  } else if (cantidad > 0) {
+    const libre = ([[14, 14], [30, 14], [22, 22], [8, 8]] as [number, number][]).find(([x, y]) => rejilla.libre[y * rejilla.cols + x] === 1);
+    if (libre) patrullas = crearPatrullas(rejilla, cantidad, [{ semilla: libre, filtro: (x, y) => Math.hypot(x * CELDA - 360, y * CELDA - 240) > 70 && Math.hypot(x * CELDA - 360, y * CELDA - 240) < 190, paradas: 4 }]);
+  }
+  const plan = { rejilla, patrullas };
+  if (planesCache.size > 64) planesCache.clear();
+  planesCache.set(clave, plan);
+  return plan;
+}
+
+const VELOCIDAD = 1.7; // celdas por segundo
+
+function dibujarSoldados(g: CanvasRenderingContext2D, a: FortalezaAssets, plano: Plano, plan: PlanPatrullas, t: number): { enPorton: (cx: number, cy: number) => boolean } {
+  const posiciones: { x: number; y: number }[] = [];
+  for (const p of plan.patrullas) {
+    const sheet = a.characters[p.ficha % Math.max(1, a.characters.length)];
+    if (!sheet) continue;
+    const dist = (t / 1000) * VELOCIDAD + p.fase * p.ruta.total;
+    const pos = posicionEnRuta(p.ruta, dist);
+    // el cuerpo se dibuja centrado en la celda; los pies quedan en su borde inferior
+    const px = (pos.x + 0.5) * CELDA;
+    const pie = (pos.y + 0.9) * CELDA;
+    posiciones.push({ x: pos.x, y: pos.y });
+    const frame = Math.floor(t / 145 + p.ficha * 1.7) % 4;
+    const mirar = pos.dx !== 0 ? pos.dx : 1;
+    plano.dibujables.push({ y: pie, dibujar: () => drawCharacter(g, sheet.walk, frame, px, pie, mirar) });
+  }
+  return { enPorton: (cx, cy) => posiciones.some((p) => Math.abs(p.x - cx) < 2.2 && Math.abs(p.y - cy) < 3.2) };
+}
+
+/* ───────────── Escena completa ───────────── */
 
 export function drawFortaleza(
   g: CanvasRenderingContext2D,
@@ -381,12 +514,52 @@ export function drawFortaleza(
   t: number,
   transparentGround = false,
 ) {
-  const levels = (key: string) => Math.max(0, Math.min(40, d.niveles[key] ?? 0));
-  const stage = etapaFortaleza(d.etapa);
+  const stage = etapaVisualDe(d.niveles);
   g.imageSmoothingEnabled = false;
   g.clearRect(0, 0, W, H);
-  if (stage < 3 && !transparentGround) drawGrass(g, a);
-  drawFortifiedWalls(g, a, d, t, stage, !transparentGround);
-  drawCourtyard(g, a, d, t, stage);
-  drawPatrols(g, a, d, t, stage);
+  if (!transparentGround) drawGrass(g, a);
+
+  const n = (k: string) => nivelDe(d, k);
+  const mapa = a.capas;
+  const visibles = a.estructura && mapa && stage >= 3 ? sectoresVisibles(d.niveles) : [];
+  const conCastillo = visibles.length > 0 && !!mapa;
+  const portonOk = n("porton") > 0;
+
+  // 1) Plano: edificios y objetos con sus huellas, que son también las colisiones.
+  const plano: Plano = { dibujables: [], bloques: [] };
+  if (conCastillo) edificiosPueblo(g, a, d, t, plano);
+  else edificiosAldea(g, a, d, t, plano);
+  if (!conCastillo) plano.bloques.push(...bloquesEmpalizada(n("murallas"), n("porton")));
+
+  // 2) Rejilla de colisiones y soldados. El plan depende de la forma de la escena, no del tiempo: se guarda por esa forma.
+  const rejilla = conCastillo && mapa
+    ? rejillaCastillo(mapa, visibles, { portonPasable: portonOk, bloques: plano.bloques })
+    : rejillaAbierta(W / CELDA, H / CELDA, plano.bloques);
+  const forma = [conCastillo ? stage : Math.min(stage, 2), visibles.join("+"), portonOk ? 1 : 0, plano.bloques.length,
+    ...["murallas", "torres", "vigia", "salon", "cuartel", "biblioteca", "herreria", "establos", "almacen", "jardines", "estandartes"].map(n)].join("|");
+  const plan = soldados(d, rejilla, forma, visibles, conCastillo ? stage : Math.min(stage, 2), conCastillo ? mapa : null);
+  const guardias = dibujarSoldados(g, a, plano, plan, t);
+  const hueco = mapa?.hueco ?? [];
+  const portonAbierto = conCastillo && hueco.length
+    ? guardias.enPorton(hueco.reduce((s, [x]) => s + x, 0) / hueco.length, hueco.reduce((s, [, y]) => s + y, 0) / hueco.length)
+    : guardias.enPorton(PORTON_ALDEA.x / CELDA + 2.5, ANILLO.abajo / CELDA + 1);
+
+  // 3) Dibujo: construcciones fijas del terreno y, encima, todo lo que se ordena por profundidad.
+  if (conCastillo) castillo(g, a, d, t, visibles, portonAbierto);
+  else {
+    empalizada(g, a, n("murallas"), n("porton"), t, portonAbierto);
+    if (stage >= 3) fallbackPiedra(g, a, n("porton"));
+  }
+  plano.dibujables.sort((p, q) => p.y - q.y);
+  for (const item of plano.dibujables) item.dibujar();
+}
+
+/** Si el arte del castillo no cargó, un muro de piedra sencillo hecho con el kit de la aldea (no con el mapa de Tiled). */
+function fallbackPiedra(g: CanvasRenderingContext2D, a: FortalezaAssets, porton: number) {
+  const wall = asset(a, "village-stone-wall");
+  if (!wall) return;
+  const left = 92, right = 628, top = 72, bottom = 400;
+  for (let px = left; px < right; px += 32) { g.drawImage(wall, px, top, 32, 16); if (px < 296 || px >= 424) g.drawImage(wall, px, bottom, 32, 16); }
+  for (let py = top; py < bottom; py += 32) { g.drawImage(wall, left, py, 16, 32); g.drawImage(wall, right - 16, py, 16, 32); }
+  if (porton > 0 && a.gate) drawGate(g, a.gate, 320, 350, 0);
 }

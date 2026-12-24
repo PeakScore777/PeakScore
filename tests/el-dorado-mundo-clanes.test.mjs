@@ -655,7 +655,7 @@ test("fortalezas del mapa: la API adjunta los niveles de estructuras reales de c
   assert.doesNotMatch(mapa, /f\.id === propio && nivelesPropias\s*\?\s*Object\.fromEntries/);
 });
 
-test("constructor de clanes: usa el terreno real compartido, llena la página y se abre desde su pestaña", async () => {
+test("constructor de clanes: conserva su código con terreno compartido, pero ya no está enlazado en la app; la pestaña es Reino", async () => {
   const { readFileSync } = await import("node:fs");
   const constructor = readFileSync(new URL("../components/game/clanes/ConstructorReino.tsx", import.meta.url), "utf8");
   const app = readFileSync(new URL("../components/game/clanes/ClanesApp.tsx", import.meta.url), "utf8");
@@ -673,10 +673,10 @@ test("constructor de clanes: usa el terreno real compartido, llena la página y 
   assert.ok(mundo.includes("publicarVistaCompartida(v)"));
   assert.ok(mundo.includes("retirarVistaCompartida(actual)"));
   assert.doesNotMatch(mundo, /Construir en mi reino/);
-  assert.ok(app.includes('const enConstructor = tab === "construir"'));
-  assert.ok(app.includes("styles.pageConstructor"));
-  assert.ok(app.includes("styles.boardConstructor"));
-  assert.ok(app.includes("<ConstructorReino"));
+  assert.ok(app.includes('const enReino = tab === "reino"'));
+  assert.ok(app.includes("<ReinoMejoras"));
+  assert.doesNotMatch(app, /<ConstructorReino/);
+  assert.doesNotMatch(app, /"construir"\s*\)/);
   assert.ok(css.includes("grid-template-columns: minmax(0, 1fr) minmax(320px, 380px)"));
   assert.ok(css.includes("height: 100%; min-height: 0"));
   assert.ok(pageCss.includes(".pageConstructor"));

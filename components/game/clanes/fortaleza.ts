@@ -146,7 +146,7 @@ export function etapaVisualDe(niveles: Record<string, number>): number {
   return etapaPorMurallas(niveles.murallas ?? 0);
 }
 
-const asset = (a: FortalezaAssets, slug: string) => a.village[slug] ?? null;
+export const asset = (a: FortalezaAssets, slug: string) => a.village[slug] ?? null;
 const nivelDe = (d: FortalezaDatos, clave: string) => Math.max(0, Math.min(40, Math.floor(Number(d.niveles[clave] ?? 0)) || 0));
 
 function drawGrass(g: CanvasRenderingContext2D, a: FortalezaAssets) {
@@ -162,7 +162,7 @@ function drawGrass(g: CanvasRenderingContext2D, a: FortalezaAssets) {
 
 /** Dibujable ordenado por su línea de suelo: edificios y soldados se tapan entre sí como en una escena 3/4. */
 type Dibujable = { y: number; dibujar: () => void };
-type Plano = { dibujables: Dibujable[]; bloques: Rect[] };
+export type Plano = { dibujables: Dibujable[]; bloques: Rect[] };
 
 function sprite(g: CanvasRenderingContext2D, a: FortalezaAssets, plano: Plano, slug: string, cx: number, base: number, escala = 1, opciones: { sombra?: boolean; bloquea?: boolean } = {}) {
   const img = asset(a, slug);
@@ -190,7 +190,7 @@ function sprite(g: CanvasRenderingContext2D, a: FortalezaAssets, plano: Plano, s
   });
 }
 
-function drawBanner(g: CanvasRenderingContext2D, x: number, y: number, color: string, patron: string, phase: number) {
+export function drawBanner(g: CanvasRenderingContext2D, x: number, y: number, color: string, patron: string, phase: number) {
   g.fillStyle = "#49331d";
   g.fillRect(x, y - 42, 3, 42);
   g.fillStyle = "#e4bc5b";
@@ -210,11 +210,11 @@ function drawBanner(g: CanvasRenderingContext2D, x: number, y: number, color: st
   g.fillStyle = "#ffdf82";
   g.fillRect(x + 11, y - 31, 4, 4);
 }
-function drawTorch(g: CanvasRenderingContext2D, img: HTMLImageElement, x: number, y: number, t: number) {
+export function drawTorch(g: CanvasRenderingContext2D, img: HTMLImageElement, x: number, y: number, t: number) {
   const frame = Math.floor(t / 110) % 4;
   g.drawImage(img, frame * 16, 0, 16, 16, x, y, 16, 16);
 }
-function drawGate(g: CanvasRenderingContext2D, img: HTMLImageElement, x: number, y: number, frame: number) {
+export function drawGate(g: CanvasRenderingContext2D, img: HTMLImageElement, x: number, y: number, frame: number) {
   g.drawImage(img, frame * 80, 0, 80, 80, x, y, 80, 80);
 }
 function drawCharacter(g: CanvasRenderingContext2D, image: HTMLImageElement, frame: number, x: number, footY: number, mirar: number) {
@@ -259,7 +259,7 @@ function bloquesEmpalizada(nivelMurallas: number, nivelPorton: number): Rect[] {
   return bloques;
 }
 
-function dibujarTorreMadera(g: CanvasRenderingContext2D, x: number, y: number, nivel: number) {
+export function dibujarTorreMadera(g: CanvasRenderingContext2D, x: number, y: number, nivel: number) {
   if (nivel <= 0) return;
   const h = 34 + Math.min(4, nivel) * 4;
   const base = y;
@@ -286,7 +286,7 @@ function dibujarTorreMadera(g: CanvasRenderingContext2D, x: number, y: number, n
   }
 }
 
-function dibujarAntorcha(g: CanvasRenderingContext2D, x: number, y: number, t: number) {
+export function dibujarAntorcha(g: CanvasRenderingContext2D, x: number, y: number, t: number) {
   const flicker = Math.floor(t / 120) % 3;
   g.fillStyle = "#53351f"; g.fillRect(x, y - 12, 4, 13);
   g.fillStyle = "#f58a24"; g.fillRect(x - 2, y - 17 - flicker, 8, 7);
@@ -374,7 +374,7 @@ function empalizada(g: CanvasRenderingContext2D, a: FortalezaAssets, nivelMurall
 
 /* ───────────── Edificios y objetos del pueblo ───────────── */
 
-function edificiosAldea(g: CanvasRenderingContext2D, a: FortalezaAssets, d: FortalezaDatos, t: number, plano: Plano) {
+export function edificiosAldea(g: CanvasRenderingContext2D, a: FortalezaAssets, d: FortalezaDatos, t: number, plano: Plano) {
   const n = (k: string) => nivelDe(d, k);
   const salon = n("salon");
   const casaSalon = salon >= 25 ? "village-church" : salon >= 17 ? "village-tavern" : salon >= 9 ? "village-tavern" : salon >= 5 ? "village-cottage-a" : "village-cottage-b";

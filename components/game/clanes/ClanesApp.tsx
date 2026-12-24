@@ -163,15 +163,17 @@ export default function ClanesApp() {
   const [arriba, setArriba] = useState(78);
   const principal = useRef<HTMLElement>(null);
   const enMapa = tab === "mapa";
+  const enConstructor = tab === "construir" && Boolean(panel?.clan);
+  const paginaCompleta = enMapa || enConstructor;
   // Debe ejecutarse en todos los renders, incluso mientras panel está cargando o hay un error.
   const nivelesPropias = useMemo(
     () => panel?.estructuras ? Object.fromEntries(Object.entries(panel.estructuras).map(([k, v]) => [k, v.nivel])) : null,
     [panel],
   );
 
-  // El mapa ocupa todo el alto bajo la barra global: se mide dónde empieza y se bloquea el scroll de la página.
+  // Mapa y constructor ocupan todo el alto disponible bajo la barra global; no dejan scroll ni márgenes vacíos.
   useLayoutEffect(() => {
-    if (!enMapa) return;
+    if (!paginaCompleta) return;
     const medir = () => {
       const r = principal.current;
       if (r) setArriba(Math.max(0, Math.round(r.getBoundingClientRect().top + window.scrollY)));
@@ -182,7 +184,7 @@ export default function ClanesApp() {
     document.body.style.overflow = "hidden";
     window.scrollTo(0, 0);
     return () => { window.removeEventListener("resize", medir); document.body.style.overflow = prev; };
-  }, [enMapa, panel]);
+  }, [paginaCompleta, panel]);
 
   const load = useCallback(async () => {
     const [r, ejercito] = await Promise.all([
@@ -280,9 +282,11 @@ export default function ClanesApp() {
   };
 
   return (
-    <main ref={principal} className={enMapa ? `${styles.page} ${styles.pageMap}` : styles.page} style={enMapa ? { height: `calc(100dvh - ${arriba}px)` } : undefined}>
-      <div className={enMapa ? styles.boardMap : styles.board}>
-        <header className={enMapa ? styles.mapHead : styles.head}>
+    <main ref={principal}
+      className={enMapa ? `${styles.page} ${styles.pageMap}` : enConstructor ? `${styles.page} ${styles.pageConstructor}` : styles.page}
+      style={paginaCompleta ? { height: `calc(100dvh - ${arriba}px)` } : undefined}>
+      <div className={enMapa ? styles.boardMap : enConstructor ? styles.boardConstructor : styles.board}>
+        <header className={enMapa ? styles.mapHead : enConstructor ? styles.constructorHead : styles.head}>
           <Link href="/aprender/el-dorado" className={styles.back}>El Dorado</Link>
           <h1 className={styles.title}>{enMapa ? "Clanes" : TAB_LABEL[tab]}</h1>
           {clan && <span className={styles.clanTag}><Escudo color={clan.color} etiqueta={clan.etiqueta} /><span>{clan.nombre}</span><em>{ROL[rol!]}</em></span>}

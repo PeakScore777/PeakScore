@@ -4,7 +4,10 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import styles from "@/components/game/clanes/constructor.module.css";
 import { lineaCeldas, recinto, type Celda } from "@/lib/game/clanes/constructor/autotile";
 import { CATALOGO, CATEGORIAS, CELDA, PIEZA_POR_ID, SIN_ARTE, huellaGirada, type Categoria, type Pieza } from "@/lib/game/clanes/constructor/catalogo";
-import { celdaDeMundo, huellaDe, mapaSuelo, ocupacion, validarPieza, zonasDelClan, type Contexto, type PiezaColocada } from "@/lib/game/clanes/constructor/colocar";
+import { celdaDeMundo, huellaDe, ocupacion, validarPieza, zonasDelClan, type Contexto, type PiezaColocada } from "@/lib/game/clanes/constructor/colocar";
+import { bordesUnion } from "@/lib/game/clanes/mundo/territorio";
+import type { Cam as CamaraMundo, Vista } from "@/lib/game/clanes/mundo/vista";
+import { suscribirVistaCompartida, vistaCompartidaActual } from "@/lib/game/clanes/mundo/vista-compartida";
 import { alCargarImagen, dibujarReino, precargar, type Camara, type Fantasma } from "@/lib/game/clanes/constructor/render";
 
 type Modo = "mirar" | "colocar" | "mover" | "quitar";
@@ -13,7 +16,6 @@ type Confirmacion =
   | { tipo: "comprar"; items: { pieza: string; gx: number; gy: number; rot: number }[]; honor: number; avisos: string[] }
   | { tipo: "quitar"; ids: string[]; nombres: string[] };
 
-const RADIO_CELDAS = 70;
 const POLL_MS = 4000;
 const nombreDe = (id: string) => PIEZA_POR_ID.get(id)?.nombre ?? id;
 const fmt = (n: number) => n.toLocaleString("es-CO");
@@ -61,6 +63,7 @@ export default function ConstructorReino({ plaza, nivel, lotes, edificiosViejos,
   const [moviendo, setMoviendo] = useState<string | null>(null);
   const [pista, setPista] = useState<string>("");
   const [panelAbierto, setPanelAbierto] = useState(true);
+  const [vistaMapa, setVistaMapa] = useState<Vista | null>(() => vistaCompartidaActual());
 
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const cajaRef = useRef<HTMLDivElement | null>(null);
@@ -74,17 +77,26 @@ export default function ConstructorReino({ plaza, nivel, lotes, edificiosViejos,
   const piezasRef = useRef<PiezaColocada[]>([]);
   useEffect(() => { estado.current = { modo, herr, sel, rot, moviendo, conf }; sucio.current = true; });
 
-  const ctx: Contexto = useMemo(() => ({ plaza, nivel, lotes, piezas: srv.piezas, edificiosViejos }), [plaza, nivel, lotes, srv.piezas, edificiosViejos]);
+  const ctx: Contexto = useMemo(() => ({ plaza, nivel, lotes, piezas: srv.piezas, edificiosViejos }), [plaza.x, plaza.y, nivel, lotes, srv.piezas, edificiosViejos]);
   const ctxRef = useRef(ctx);
   useEffect(() => { ctxRef.current = ctx; piezasRef.current = srv.piezas; cacheVal.current.clear(); sucio.current = true; }, [ctx, srv.piezas]);
-  const zonas = useMemo(() => zonasDelClan(plaza, nivel, lotes), [plaza, nivel, lotes]);
+  const zonas = useMemo(() => zonasDelClan(plaza, nivel, lotes), [plaza.x, plaza.y, nivel, lotes]);
+  const bordeTerritorio = useMemo(() => bordesUnion(zonas), [zonas]);
   const ocup = useMemo(() => ocupacion(srv.piezas), [srv.piezas]);
   const ocupRef = useRef(ocup); useEffect(() => { ocupRef.current = ocup; }, [ocup]);
   const cacheVal = useRef(new Map<string, string | null>());
+  const vistaMapaRef = useRef<Vista | null>(vistaMapa);
+  const versionTerreno = useRef(-1);
+  const terrenoProcesadoAt = useRef(0);
 
-  // ---- Suelo del terreno del clan (una vez por cambio de territorio)
-  const g0 = useMemo(() => ({ x: celdaDeMundo(plaza.x) - RADIO_CELDAS, y: celdaDeMundo(plaza.y) - RADIO_CELDAS }), [plaza]);
-  const suelo = useMemo(() => mapaSuelo({ plaza, nivel, lotes, piezas: [], edificiosViejos }, g0.x, g0.y, RADIO_CELDAS * 2, RADIO_CELDAS * 2), [plaza, nivel, lotes, edificiosViejos, g0]);
+  // Reutiliza el mismo motor/chunks/workers del mapa mundial; nunca crea una segunda copia del mundo.
+  useEffect(() => suscribirVistaCompartida((v) => {
+    vistaMapaRef.current = v;
+    versionTerreno.current = v?.version ?? -1;
+    sucio.current = true;
+    setVistaMapa(v);
+  }), []);
+  useEffect(() => { vistaMapaRef.current = vistaMapa; sucio.current = true; }, [vistaMapa]);
 
   // ---- Sincronización: lectura inicial y consulta periódica (dos sesiones del mismo clan ven el mismo diseño)
   const refrescar = useCallback(async () => {
@@ -98,15 +110,26 @@ export default function ConstructorReino({ plaza, nivel, lotes, edificiosViejos,
     return () => { window.clearTimeout(t0); window.clearInterval(t); };
   }, [refrescar]);
 
-  // ---- Cámara inicial centrada en la plaza
+  // Encuadra la propiedad completa (territorio base + parcelas) en el lienzo disponible.
   useEffect(() => {
-    const c = canvasRef.current?.parentElement;
-    const w = c?.clientWidth ?? 800, h = c?.clientHeight ?? 500;
-    const S = CELDA * cam.current.z;
-    cam.current.offX = Math.round((celdaDeMundo(plaza.x) + 0.5) * S - w / 2);
-    cam.current.offY = Math.round((celdaDeMundo(plaza.y) + 0.5) * S - h / 2);
+    const c = cajaRef.current;
+    const w = c?.clientWidth ?? 1200, h = c?.clientHeight ?? 700;
+    const puntos = zonas.flat();
+    const xs = puntos.map((p) => p[0]), ys = puntos.map((p) => p[1]);
+    const minX = Math.min(...xs), maxX = Math.max(...xs);
+    const minY = Math.min(...ys), maxY = Math.max(...ys);
+    const centroX = (minX + maxX) / 2, centroY = (minY + maxY) / 2;
+    const anchoPx = Math.max(1, (maxX - minX) / 4 * CELDA);
+    const altoPx = Math.max(1, (maxY - minY) / 4 * CELDA);
+    const z = Math.max(0.25, Math.min(4, Math.min((w * 0.84) / anchoPx, (h * 0.84) / altoPx)));
+    const S = CELDA * z;
+    cam.current = {
+      z,
+      offX: Math.round((celdaDeMundo(centroX) + 0.5) * S - w / 2),
+      offY: Math.round((celdaDeMundo(centroY) + 0.5) * S - h / 2),
+    };
     sucio.current = true;
-  }, [plaza]);
+  }, [plaza.x, plaza.y, zonas]);
 
   // ---- Precarga diferida: lo más usado primero, el resto al abrir categorías
   useEffect(() => { precargar(["muro_piedra_clara", "muro_empalizada", "torre_round_baja", "casa_aldea_a"]); const t = window.setTimeout(() => precargar(CATALOGO.map((p) => p.id)), 800); return () => window.clearTimeout(t); }, []);
@@ -159,6 +182,26 @@ export default function ConstructorReino({ plaza, nivel, lotes, edificiosViejos,
     const dibujar = (t: number) => {
       raf = requestAnimationFrame(dibujar);
       if (t - ultimoAnim > 110) { ultimoAnim = t; if (piezasRef.current.some((q) => (PIEZA_POR_ID.get(q.pieza)?.frames ?? 1) > 1)) sucio.current = true; }
+
+      // El mundo comparte caché y Web Workers con la pestaña Mapa. Se piden los chunks
+      // del encuadre de esta parcela con un presupuesto pequeño para no bloquear el editor.
+      const vista = vistaMapaRef.current;
+      const { w: ancho, h: alto } = tam.current;
+      const camara = cam.current;
+      const escalaMundo = (CELDA * camara.z) / 4; // una celda del constructor equivale a 4 metros del mapa.
+      const camMundo: CamaraMundo = {
+        x: (camara.offX + ancho / 2) / escalaMundo,
+        y: (camara.offY + alto / 2) / escalaMundo,
+        z: escalaMundo,
+      };
+      if (vista?.listo && t - terrenoProcesadoAt.current > 80) {
+        vista.procesar(3, camMundo, ancho, alto);
+        terrenoProcesadoAt.current = t;
+      }
+      if (vista && vista.version !== versionTerreno.current) {
+        versionTerreno.current = vista.version;
+        sucio.current = true;
+      }
       if (!sucio.current) return;
       sucio.current = false;
       const cv = canvasRef.current;
@@ -166,32 +209,60 @@ export default function ConstructorReino({ plaza, nivel, lotes, edificiosViejos,
       if (!cv || !c2) return;
       const { w, h } = tam.current;
       const cm = cam.current, S = CELDA * cm.z;
-      c2.imageSmoothingEnabled = false;
-      c2.fillStyle = "#1b2a14";
+      const escalaMundo = S / 4;
+      const camMundo: CamaraMundo = {
+        x: (cm.offX + w / 2) / escalaMundo,
+        y: (cm.offY + h / 2) / escalaMundo,
+        z: escalaMundo,
+      };
+
+      // Fondo exterior oscuro; el terreno real del mapa solo se revela dentro de la propiedad del clan.
+      c2.imageSmoothingEnabled = true;
+      c2.fillStyle = "#20351f";
       c2.fillRect(0, 0, w, h);
-      // Suelo: solo las celdas visibles.
-      const x0 = Math.max(g0.x, Math.floor(cm.offX / S)), x1 = Math.min(g0.x + RADIO_CELDAS * 2 - 1, Math.ceil((cm.offX + w) / S));
-      const y0 = Math.max(g0.y, Math.floor(cm.offY / S)), y1 = Math.min(g0.y + RADIO_CELDAS * 2 - 1, Math.ceil((cm.offY + h) / S));
-      for (let gy = y0; gy <= y1; gy++) for (let gx = x0; gx <= x1; gx++) {
-        const k = suelo[(gy - g0.y) * RADIO_CELDAS * 2 + (gx - g0.x)];
-        const ruido = ((gx * 73856093) ^ (gy * 19349663)) & 3;
-        c2.fillStyle = k === 1 ? ["#5f9a3e", "#5a9339", "#659f43", "#5c963c"][ruido] : k === 2 ? ["#3b7fc4", "#3878ba", "#3f86cc", "#3a7cc0"][ruido] : k === 3 ? ["#8b8678", "#85806f", "#918c7e", "#898471"][ruido] : ["#31502a", "#2e4b26", "#345530", "#304e29"][ruido];
-        c2.fillRect(gx * S - cm.offX, gy * S - cm.offY, S, S);
-      }
-      // Borde del territorio propio.
-      c2.strokeStyle = colorClan;
-      c2.lineWidth = 3;
+      c2.save();
       c2.beginPath();
-      for (let gy = y0; gy <= y1; gy++) for (let gx = x0; gx <= x1; gx++) {
-        const en = (a: number, b: number) => a >= g0.x && b >= g0.y && a < g0.x + RADIO_CELDAS * 2 && b < g0.y + RADIO_CELDAS * 2 && suelo[(b - g0.y) * RADIO_CELDAS * 2 + (a - g0.x)] !== 0;
-        if (!en(gx, gy)) continue;
-        const px = gx * S - cm.offX, py = gy * S - cm.offY;
-        if (!en(gx, gy - 1)) { c2.moveTo(px, py); c2.lineTo(px + S, py); }
-        if (!en(gx, gy + 1)) { c2.moveTo(px, py + S); c2.lineTo(px + S, py + S); }
-        if (!en(gx - 1, gy)) { c2.moveTo(px, py); c2.lineTo(px, py + S); }
-        if (!en(gx + 1, gy)) { c2.moveTo(px + S, py); c2.lineTo(px + S, py + S); }
+      for (const poligono of zonas) {
+        if (poligono.length < 3) continue;
+        poligono.forEach(([x, y], i) => {
+          const px = (x - camMundo.x) * camMundo.z + w / 2;
+          const py = (y - camMundo.y) * camMundo.z + h / 2;
+          if (i === 0) c2.moveTo(px, py); else c2.lineTo(px, py);
+        });
+        c2.closePath();
       }
+      c2.clip();
+      if (vista?.listo) {
+        // Misma textura, relieve, caminos, vegetación y resolución que el mapa mundial.
+        const faltanChunks = vista.dibujar(c2, camMundo, w, h, t, false);
+        if (faltanChunks) vista.procesar(3, camMundo, w, h);
+      } else {
+        // Fallback breve mientras el mapa termina de inicializarse; nunca vuelve al tablero cuadriculado.
+        c2.fillStyle = "#5d9142";
+        c2.fillRect(0, 0, w, h);
+      }
+      c2.restore();
+
+      // Perímetro orgánico de la propiedad (base más parcelas compradas), sin líneas interiores.
+      c2.beginPath();
+      for (const [x0, y0, x1, y1] of bordeTerritorio) {
+        c2.moveTo((x0 - camMundo.x) * camMundo.z + w / 2, (y0 - camMundo.y) * camMundo.z + h / 2);
+        c2.lineTo((x1 - camMundo.x) * camMundo.z + w / 2, (y1 - camMundo.y) * camMundo.z + h / 2);
+      }
+      c2.save();
+      c2.lineJoin = "round";
+      c2.lineCap = "round";
+      c2.shadowColor = colorClan;
+      c2.shadowBlur = 11;
+      c2.strokeStyle = colorClan;
+      c2.lineWidth = 2.5;
       c2.stroke();
+      c2.shadowBlur = 0;
+      c2.strokeStyle = "rgba(255,232,153,0.9)";
+      c2.lineWidth = 1;
+      c2.stroke();
+      c2.restore();
+      c2.imageSmoothingEnabled = false;
       const e = estado.current;
       // Cuadrícula solo cerca del cursor y solo al construir: no es una rejilla gigante permanente.
       if (e.modo !== "mirar" && cursor.current.dentro) {
@@ -223,7 +294,7 @@ export default function ConstructorReino({ plaza, nivel, lotes, edificiosViejos,
     };
     raf = requestAnimationFrame(dibujar);
     return () => { cancelAnimationFrame(raf); alCargarImagen(null); };
-  }, [suelo, g0, colorClan, fantasmas, piezaEn]);
+  }, [zonas, bordeTerritorio, colorClan, fantasmas, piezaEn]);
 
   // ---- Tamaño del canvas (nítido en pantallas de alta densidad sin escalar el pixel art)
   useEffect(() => {
@@ -332,7 +403,7 @@ export default function ConstructorReino({ plaza, nivel, lotes, edificiosViejos,
     clic(c.gx, c.gy);
   };
   const alRueda = (ev: React.WheelEvent) => {
-    const nz = Math.max(1, Math.min(4, cam.current.z + (ev.deltaY < 0 ? 1 : -1)));
+    const nz = Math.max(0.25, Math.min(4, cam.current.z + (ev.deltaY < 0 ? 0.25 : -0.25)));
     if (nz === cam.current.z) return;
     const r = canvasRef.current!.getBoundingClientRect(), mx = ev.clientX - r.left, my = ev.clientY - r.top;
     const Sa = CELDA * cam.current.z, Sn = CELDA * nz;

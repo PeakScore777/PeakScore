@@ -39,7 +39,15 @@ function tilesDe(piezas: PiezaColocada[]): Map<string, Map<string, number>> {
     const p = PIEZA_POR_ID.get(q.pieza);
     if (p?.tipo === "autotile") { const l = porTipo.get(q.pieza) ?? []; l.push([q.gx, q.gy]); porTipo.set(q.pieza, l); }
   }
-  for (const [id, celdas] of porTipo) r.set(id, new Map(autotile(celdas).map((t) => [t.x + "," + t.y, t.tile])));
+  for (const [id, celdas] of porTipo) {
+    const conectados = autotile(celdas).map((t) => {
+      // El tile 0 del atlas es un remate aislado muy fino; para una sola piedra usamos el bloque macizo (46).
+      // En cuanto se une a otra celda, el autotile normal determina sus extremos, esquinas y conexiones.
+      const piezaAislada = t.tile === 0 && (id === "muro_piedra_clara" || id === "muro_piedra_oscura");
+      return [t.x + "," + t.y, piezaAislada ? 46 : t.tile] as const;
+    });
+    r.set(id, new Map(conectados));
+  }
   autoCache.set(piezas, r);
   return r;
 }

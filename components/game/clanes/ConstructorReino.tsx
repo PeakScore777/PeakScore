@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import styles from "@/components/game/clanes/constructor.module.css";
 import { lineaCeldas, recinto, type Celda } from "@/lib/game/clanes/constructor/autotile";
 import { CATALOGO, CATEGORIAS, CELDA, PIEZA_POR_ID, SIN_ARTE, huellaGirada, type Categoria, type Pieza } from "@/lib/game/clanes/constructor/catalogo";
-import { celdaDeMundo, huellaDe, ocupacion, validarPieza, zonasDelClan, type Contexto, type PiezaColocada } from "@/lib/game/clanes/constructor/colocar";
+import { celdaDeMundo, huellaDe, ocupacion, validarPieza, zonasDelClan, MAX_LOTE, type Contexto, type PiezaColocada } from "@/lib/game/clanes/constructor/colocar";
 import { bordesUnion } from "@/lib/game/clanes/mundo/territorio";
 import type { Cam as CamaraMundo, Vista } from "@/lib/game/clanes/mundo/vista";
 import { suscribirVistaCompartida, vistaCompartidaActual } from "@/lib/game/clanes/mundo/vista-compartida";
@@ -12,9 +12,7 @@ import { alCargarImagen, dibujarReino, precargar, type Camara, type Fantasma } f
 
 type Modo = "mirar" | "colocar" | "mover" | "quitar";
 type Herramienta = "una" | "linea" | "recinto";
-type Confirmacion =
-  | { tipo: "comprar"; items: { pieza: string; gx: number; gy: number; rot: number }[]; honor: number; avisos: string[] }
-  | { tipo: "quitar"; ids: string[]; nombres: string[] };
+type Confirmacion = { tipo: "quitar"; ids: string[]; nombres: string[] };
 
 const POLL_MS = 4000;
 const nombreDe = (id: string) => PIEZA_POR_ID.get(id)?.nombre ?? id;
@@ -73,6 +71,11 @@ export default function ConstructorReino({ plaza, nivel, lotes, edificiosViejos,
   const ancla = useRef<Celda | null>(null);
   const sucio = useRef(true);
   const arrastre = useRef<{ x: number; y: number; ox: number; oy: number; mov: boolean; id: number } | null>(null);
+  // Trazos de construcción: pincel libre o línea recta, enviados como un único lote al soltar.
+  const trazo = useRef<Celda[]>([]);
+  const trazoSet = useRef(new Set<string>());
+  const pintando = useRef(false);
+  const modoTrazo = useRef<Herramienta>("una");
   const estado = useRef({ modo, herr, sel, rot, moviendo, conf });
   const piezasRef = useRef<PiezaColocada[]>([]);
   useEffect(() => { estado.current = { modo, herr, sel, rot, moviendo, conf }; sucio.current = true; });
@@ -155,12 +158,20 @@ export default function ConstructorReino({ plaza, nivel, lotes, edificiosViejos,
     if (!id || (e.modo !== "colocar" && !(e.modo === "mover" && e.moviendo))) return vacio;
     const p = PIEZA_POR_ID.get(id);
     if (!p) return vacio;
-    const celdas: Celda[] = e.modo === "colocar" && e.herr !== "una" && ancla.current
-      ? (e.herr === "linea" ? lineaCeldas(ancla.current, [cur.gx, cur.gy]) : recinto(ancla.current, [cur.gx, cur.gy]))
-      : [[cur.gx, cur.gy]];
+    const celdasTrazo: Celda[] = e.modo === "colocar" && trazo.current.length
+      ? (modoTrazo.current === "linea" ? lineaCeldas(trazo.current[0], [cur.gx, cur.gy]) : trazo.current)
+      : [];
+    const celdas: Celda[] = celdasTrazo.length
+      ? celdasTrazo
+      : e.modo === "colocar" && e.herr === "recinto" && ancla.current
+        ? recinto(ancla.current, [cur.gx, cur.gy])
+        : [[cur.gx, cur.gy]];
     const lista: Fantasma[] = [], items: { pieza: string; gx: number; gy: number; rot: number }[] = [];
     let todoOk = true, motivo = "";
-    const r = e.modo === "colocar" && e.herr !== "una" && p.tipo === "lineal" ? (ancla.current && Math.abs(cur.gx - ancla.current[0]) < Math.abs(cur.gy - ancla.current[1]) ? 1 : 0) : e.rot;
+    const origenTrazo = trazo.current[0];
+    const r = e.modo === "colocar" && p.tipo === "lineal" && origenTrazo && modoTrazo.current === "linea"
+      ? (Math.abs(cur.gx - origenTrazo[0]) < Math.abs(cur.gy - origenTrazo[1]) ? 1 : 0)
+      : e.rot;
     for (const [gx, gy] of celdas) {
       const mal = valida(id, gx, gy, r, e.modo === "mover" ? e.moviendo ?? undefined : undefined);
       if (mal) { todoOk = false; motivo ||= mal; }
@@ -306,31 +317,74 @@ export default function ConstructorReino({ plaza, nivel, lotes, edificiosViejos,
     return () => ro.disconnect();
   }, []);
 
-  // ---- Acciones
-  const abrirCompra = () => {
-    const f = fantasmas();
-    if (!f.items.length) return;
-    if (!f.todoOk) { setPista(f.motivo || "No se puede construir ahí."); return; }
-    const p = PIEZA_POR_ID.get(f.items[0].pieza)!;
-    const v = validarPieza(ctxRef.current, f.items[0], ocupRef.current, zonas);
-    setConf({ tipo: "comprar", items: f.items, honor: f.items.length * p.honor, avisos: v.ok ? v.avisos : [] });
+  // ---- Colocación automática: el servidor valida el lote, descuenta el honor y guarda todo en una sola operación.
+  const colocar = async (entrada: { pieza: string; gx: number; gy: number; rot: number }[]) => {
+    if (ocupado || !entrada.length) return;
+    const unicos = [...new Map(entrada.map((q) => [`${q.gx},${q.gy},${q.pieza}`, q])).values()];
+    if (unicos.length > MAX_LOTE) {
+      setPista(`Máximo ${MAX_LOTE} tramos por trazo. Suelta y continúa con otro.`);
+      return;
+    }
+    const mal = unicos.map((q) => valida(q.pieza, q.gx, q.gy, q.rot)).find(Boolean);
+    if (mal) { setPista(mal); return; }
+    const honor = unicos.reduce((sum, q) => sum + (PIEZA_POR_ID.get(q.pieza)?.honor ?? 0), 0);
+    if (!modoAdmin && srv.honor < honor) {
+      setPista(`Te faltan ${fmt(honor - srv.honor)} de honor para colocar ${unicos.length} tramos.`);
+      return;
+    }
+    const clave = (globalThis.crypto?.randomUUID?.() ?? `${Date.now()}-${Math.random().toString(36).slice(2)}`)
+      .replace(/[^A-Za-z0-9_-]/g, "").slice(0, 60).padEnd(12, "x");
+    setOcupado(true);
+    try {
+      const r = await llamar<{ gastado?: number; honor_disponible?: number }>(
+        "/api/el-dorado/clanes",
+        { accion: "pieza_colocar", items: unicos, clave },
+      );
+      if (!r.ok) {
+        setPista(r.data.error ?? "No se pudo colocar la construcción.");
+        return;
+      }
+
+      const nuevas = unicos.map((q, i) => {
+        const p = PIEZA_POR_ID.get(q.pieza)!;
+        return { id: `temp-${clave}-${i}`, pieza: q.pieza, variante: "", gx: q.gx, gy: q.gy, rot: q.rot, ...huellaDe(p, q) };
+      });
+      const piezasActuales = [...piezasRef.current, ...nuevas];
+      piezasRef.current = piezasActuales;
+      ctxRef.current = { ...ctxRef.current, piezas: piezasActuales };
+      ocupRef.current = ocupacion(piezasActuales);
+      cacheVal.current.clear();
+      const gastoReal = modoAdmin ? 0 : (typeof r.data.gastado === "number" ? r.data.gastado : honor);
+      const honorReal = typeof r.data.honor_disponible === "number"
+        ? r.data.honor_disponible
+        : Math.max(0, srv.honor - gastoReal);
+      setSrv((actual) => ({ ...actual, piezas: piezasActuales, honor: honorReal, version: undefined }));
+      setPista(`${unicos.length} ${unicos.length === 1 ? "pieza colocada" : "tramos colocados"} · ${gastoReal ? `-${fmt(gastoReal)} de honor` : "sin costo"}.`);
+      ancla.current = null;
+      sucio.current = true;
+      void refrescar();
+    } catch {
+      setPista("Se perdió la conexión al colocar. No vuelvas a dibujar ese tramo hasta comprobar el reino.");
+      void refrescar();
+    } finally {
+      setOcupado(false);
+    }
   };
 
   const confirmar = async () => {
     if (!conf || ocupado) return;
     setOcupado(true);
-    if (conf.tipo === "comprar") {
-      const clave = (globalThis.crypto?.randomUUID?.() ?? `${Date.now()}${Math.random().toString(36).slice(2)}`).replace(/[^A-Za-z0-9_-]/g, "").slice(0, 60).padEnd(12, "x");
-      const r = await llamar<{ gastado?: number; honor_disponible?: number }>("/api/el-dorado/clanes", { accion: "pieza_colocar", items: conf.items, clave });
-      if (r.ok) { avisar("ok", conf.items.length === 1 ? `${nombreDe(conf.items[0].pieza)} construida.` : `${conf.items.length} piezas construidas.`, `Gastaste ${fmt(r.data.gastado ?? conf.honor)} de honor.`); ancla.current = null; setPista(""); }
-      else avisar("error", r.data.error ?? "No se pudo construir.");
-    } else {
+    try {
       const r = await llamar("/api/el-dorado/clanes", { accion: "pieza_quitar", ids: conf.ids });
-      if (r.ok) avisar("ok", conf.ids.length === 1 ? "Pieza quitada." : `${conf.ids.length} piezas quitadas.`); else avisar("error", r.data.error ?? "No se pudo quitar.");
+      if (r.ok) avisar("ok", conf.ids.length === 1 ? "Pieza quitada." : `${conf.ids.length} piezas quitadas.`);
+      else avisar("error", r.data.error ?? "No se pudo quitar.");
+    } catch {
+      avisar("error", "No se pudo conectar para quitar las piezas.");
+    } finally {
+      setConf(null);
+      setOcupado(false);
+      void refrescar();
     }
-    setConf(null);
-    setOcupado(false);
-    await refrescar();
   };
 
   const mover = async (gx: number, gy: number) => {
@@ -350,9 +404,18 @@ export default function ConstructorReino({ plaza, nivel, lotes, edificiosViejos,
     if (!srv.puede && e.modo !== "mirar") { setPista("Solo el líder y los colíderes construyen."); return; }
     if (e.modo === "colocar") {
       if (!e.sel) { setPista("Elige una pieza del catálogo."); return; }
-      if (e.herr === "una") { abrirCompra(); return; }
-      if (!ancla.current) { ancla.current = [gx, gy]; setPista(e.herr === "linea" ? "Elige el punto final de la muralla." : "Elige la esquina opuesta del recinto."); return; }
-      abrirCompra();
+      if (e.herr === "recinto") {
+        if (!ancla.current) {
+          ancla.current = [gx, gy];
+          setPista("Marca la esquina opuesta. El recinto se colocará y cobrará al instante.");
+          return;
+        }
+        const celdas = recinto(ancla.current, [gx, gy]);
+        ancla.current = null;
+        void colocar(celdas.map(([x, y]) => ({ pieza: e.sel!, gx: x, gy: y, rot: e.rot })));
+        return;
+      }
+      void colocar([{ pieza: e.sel, gx, gy, rot: e.rot }]);
     } else if (e.modo === "mover") {
       if (!e.moviendo) { const q = piezaEn(gx, gy); if (q) { setMoviendo(q.id); setRot(q.rot); setPista("Elige el nuevo sitio. R gira la pieza."); } return; }
       void mover(gx, gy);
@@ -361,11 +424,14 @@ export default function ConstructorReino({ plaza, nivel, lotes, edificiosViejos,
         if (!ancla.current) { ancla.current = [gx, gy]; setPista("Elige la esquina opuesta de la zona a limpiar."); return; }
         const [ax, ay] = ancla.current;
         const x0 = Math.min(ax, gx), x1 = Math.max(ax, gx), y0 = Math.min(ay, gy), y1 = Math.max(ay, gy);
-        const dentro = piezasRef.current.filter((q) => q.gx >= x0 && q.gx <= x1 && q.gy >= y0 && q.gy <= y1).slice(0, 400);
+        const dentro = piezasRef.current.filter((q) => q.gx >= x0 && q.gx <= x1 && q.gy >= y0 && q.gy <= y1).slice(0, MAX_LOTE);
         ancla.current = null;
         if (!dentro.length) { setPista("No hay piezas en esa zona."); return; }
         setConf({ tipo: "quitar", ids: dentro.map((q) => q.id), nombres: [...new Set(dentro.map((q) => nombreDe(q.pieza)))] });
-      } else { const q = piezaEn(gx, gy); if (q) setConf({ tipo: "quitar", ids: [q.id], nombres: [nombreDe(q.pieza)] }); }
+      } else {
+        const q = piezaEn(gx, gy);
+        if (q) setConf({ tipo: "quitar", ids: [q.id], nombres: [nombreDe(q.pieza)] });
+      }
     }
   };
 
@@ -375,26 +441,88 @@ export default function ConstructorReino({ plaza, nivel, lotes, edificiosViejos,
     return { gx: Math.floor((ev.clientX - r.left + cam.current.offX) / S), gy: Math.floor((ev.clientY - r.top + cam.current.offY) / S) };
   };
   const alMover = (ev: React.PointerEvent) => {
+    const c = celdaDe(ev);
+    if (pintando.current) {
+      cursor.current = { ...c, dentro: true };
+      if (modoTrazo.current === "una" && trazo.current.length) {
+        const ultimo = trazo.current[trazo.current.length - 1];
+        for (const [gx, gy] of lineaCeldas(ultimo, [c.gx, c.gy]).slice(1)) {
+          const k = gx + "," + gy;
+          if (trazoSet.current.has(k)) continue;
+          if (trazo.current.length >= MAX_LOTE) { setPista(`Máximo ${MAX_LOTE} tramos por trazo. Suelta para construir y continúa después.`); break; }
+          trazoSet.current.add(k);
+          trazo.current.push([gx, gy]);
+        }
+      }
+      sucio.current = true;
+      return;
+    }
     const a = arrastre.current;
     if (a && a.id === ev.pointerId) {
       if (!a.mov && Math.hypot(ev.clientX - a.x, ev.clientY - a.y) > 6) a.mov = true;
-      if (a.mov) { cam.current.offX = a.ox - (ev.clientX - a.x); cam.current.offY = a.oy - (ev.clientY - a.y); sucio.current = true; return; }
+      if (a.mov) {
+        cam.current.offX = a.ox - (ev.clientX - a.x);
+        cam.current.offY = a.oy - (ev.clientY - a.y);
+        sucio.current = true;
+        return;
+      }
     }
-    const c = celdaDe(ev);
-    if (c.gx !== cursor.current.gx || c.gy !== cursor.current.gy || !cursor.current.dentro) { cursor.current = { ...c, dentro: true }; sucio.current = true; }
+    if (c.gx !== cursor.current.gx || c.gy !== cursor.current.gy || !cursor.current.dentro) {
+      cursor.current = { ...c, dentro: true };
+      sucio.current = true;
+    }
   };
   const alBajar = (ev: React.PointerEvent) => {
     (ev.currentTarget as HTMLElement).setPointerCapture(ev.pointerId);
-    arrastre.current = { x: ev.clientX, y: ev.clientY, ox: cam.current.offX, oy: cam.current.offY, mov: ev.button !== 0, id: ev.pointerId };
-    const c = celdaDe(ev); cursor.current = { ...c, dentro: true }; sucio.current = true;
+    const c = celdaDe(ev);
+    cursor.current = { ...c, dentro: true };
+    const e = estado.current;
+    const p = e.sel ? PIEZA_POR_ID.get(e.sel) : undefined;
+    const puedePintar = ev.button === 0 && e.modo === "colocar" && Boolean(p) &&
+      (e.herr === "linea" || (e.herr === "una" && p?.tipo !== "pieza"));
+    if (puedePintar) {
+      pintando.current = true;
+      modoTrazo.current = e.herr;
+      trazo.current = [[c.gx, c.gy]];
+      trazoSet.current = new Set([`${c.gx},${c.gy}`]);
+      arrastre.current = null;
+    } else {
+      arrastre.current = { x: ev.clientX, y: ev.clientY, ox: cam.current.offX, oy: cam.current.offY, mov: ev.button !== 0, id: ev.pointerId };
+    }
+    sucio.current = true;
   };
   const alSubir = (ev: React.PointerEvent) => {
+    const c = celdaDe(ev);
+    cursor.current = { ...c, dentro: true };
+    if (pintando.current && ev.button === 0) {
+      const inicio = trazo.current[0];
+      const celdas = modoTrazo.current === "linea" && inicio
+        ? lineaCeldas(inicio, [c.gx, c.gy])
+        : trazo.current.slice();
+      const p = estado.current.sel ? PIEZA_POR_ID.get(estado.current.sel) : undefined;
+      const rotTrazo = p?.tipo === "lineal" && modoTrazo.current === "linea" && inicio
+        ? (Math.abs(c.gx - inicio[0]) < Math.abs(c.gy - inicio[1]) ? 1 : 0)
+        : estado.current.rot;
+      const items = p ? celdas.map(([gx, gy]) => ({ pieza: p.id, gx, gy, rot: rotTrazo })) : [];
+      pintando.current = false;
+      trazo.current = [];
+      trazoSet.current.clear();
+      arrastre.current = null;
+      sucio.current = true;
+      if (items.length) void colocar(items);
+      return;
+    }
     const a = arrastre.current;
     arrastre.current = null;
     if (!a || a.mov || ev.button !== 0) return;
-    const c = celdaDe(ev);
-    cursor.current = { ...c, dentro: true };
     clic(c.gx, c.gy);
+  };
+  const cancelarTrazo = () => {
+    pintando.current = false;
+    trazo.current = [];
+    trazoSet.current.clear();
+    arrastre.current = null;
+    sucio.current = true;
   };
   const alRueda = (ev: React.WheelEvent) => {
     const nz = Math.max(0.25, Math.min(4, cam.current.z + (ev.deltaY < 0 ? 0.25 : -0.25)));
@@ -409,7 +537,7 @@ export default function ConstructorReino({ plaza, nivel, lotes, edificiosViejos,
     const tecla = (ev: KeyboardEvent) => {
       if ((ev.target as HTMLElement)?.tagName === "INPUT") return;
       if (ev.key === "r" || ev.key === "R") { setRot((r) => (r + 1) % 4); }
-      if (ev.key === "Escape") { ancla.current = null; setConf(null); setMoviendo(null); setSel(null); setModo("mirar"); setPista(""); sucio.current = true; }
+      if (ev.key === "Escape") { cancelarTrazo(); ancla.current = null; setConf(null); setMoviendo(null); setSel(null); setModo("mirar"); setPista(""); sucio.current = true; }
       const paso = 48;
       if (ev.key === "ArrowLeft") cam.current.offX -= paso; if (ev.key === "ArrowRight") cam.current.offX += paso;
       if (ev.key === "ArrowUp") cam.current.offY -= paso; if (ev.key === "ArrowDown") cam.current.offY += paso;
@@ -419,8 +547,8 @@ export default function ConstructorReino({ plaza, nivel, lotes, edificiosViejos,
     return () => window.removeEventListener("keydown", tecla);
   }, []);
 
-  const cambiarModo = (m: Modo) => { setModo(m); ancla.current = null; setMoviendo(null); setConf(null); setPista(""); if (m === "mirar") setSel(null); if (m !== "colocar" && herr === "linea") setHerr("una"); };
-  const elegir = (p: Pieza) => { setSel(p.id); setModo("colocar"); setRot(0); ancla.current = null; setPista(""); if (p.tipo === "pieza" && herr !== "una") setHerr("una"); if (window.innerWidth < 760) setPanelAbierto(false); };
+  const cambiarModo = (m: Modo) => { cancelarTrazo(); setModo(m); ancla.current = null; setMoviendo(null); setConf(null); setPista(""); if (m === "mirar") setSel(null); if (m !== "colocar" && herr === "linea") setHerr("una"); };
+  const elegir = (p: Pieza) => { cancelarTrazo(); setSel(p.id); setModo("colocar"); setRot(0); ancla.current = null; setPista(""); if (p.tipo === "pieza" && herr !== "una") setHerr("una"); if (p.tipo === "lineal") setHerr("linea"); if (window.innerWidth < 760) setPanelAbierto(false); };
   const girar = () => setRot((r) => (r + 1) % 4);
 
   const visibles = useMemo(() => {
@@ -430,13 +558,13 @@ export default function ConstructorReino({ plaza, nivel, lotes, edificiosViejos,
   const piezaSel = sel ? PIEZA_POR_ID.get(sel) : undefined;
   const puedeHerramientas = piezaSel ? piezaSel.tipo !== "pieza" : false;
   const [pw, ph] = piezaSel ? huellaGirada(piezaSel, rot) : [0, 0];
-  const faltante = conf?.tipo === "comprar" ? Math.max(0, conf.honor - srv.honor) : 0;
 
   return (
     <section className={styles.editor} aria-label="Constructor del reino">
       <div className={styles.lienzo} ref={cajaRef}>
         <canvas ref={canvasRef} className={styles.canvas} data-modo={modo}
-          onPointerMove={alMover} onPointerDown={alBajar} onPointerUp={alSubir} onPointerLeave={() => { cursor.current.dentro = false; sucio.current = true; }}
+          onPointerMove={alMover} onPointerDown={alBajar} onPointerUp={alSubir} onPointerCancel={cancelarTrazo}
+          onPointerLeave={() => { if (!pintando.current) { cursor.current.dentro = false; sucio.current = true; } }}
           onContextMenu={(e) => e.preventDefault()} onWheel={alRueda} />
         <div className={styles.barra} role="toolbar" aria-label="Modo de construcción">
           {(["mirar", "colocar", "mover", "quitar"] as Modo[]).map((m) => (
@@ -446,13 +574,13 @@ export default function ConstructorReino({ plaza, nivel, lotes, edificiosViejos,
         </div>
         {(modo === "colocar" || modo === "quitar") && (
           <div className={styles.herr} role="toolbar" aria-label="Herramienta">
-            <button type="button" aria-pressed={herr === "una"} onClick={() => { setHerr("una"); ancla.current = null; }}>{modo === "quitar" ? "Una pieza" : "Una"}</button>
+            <button type="button" aria-pressed={herr === "una"} onClick={() => { setHerr("una"); ancla.current = null; }}>{modo === "quitar" ? "Una pieza" : "Pincel"}</button>
             {modo === "colocar" && <button type="button" aria-pressed={herr === "linea"} disabled={!puedeHerramientas} onClick={() => { setHerr("linea"); ancla.current = null; }}>Línea</button>}
             <button type="button" aria-pressed={herr === "recinto"} disabled={modo === "colocar" && !puedeHerramientas} onClick={() => { setHerr("recinto"); ancla.current = null; }}>{modo === "quitar" ? "Zona" : "Recinto"}</button>
             {modo === "colocar" && piezaSel && <button type="button" onClick={girar}>Girar {rot * 90}°</button>}
           </div>
         )}
-        <p className={styles.pista} role="status">{!srv.activo ? "El constructor aún no está activo en este servidor." : pista || (modo === "mirar" ? "Arrastra para mover la vista. La rueda cambia el zoom." : modo === "colocar" ? (piezaSel ? `${piezaSel.nombre}: ${pw}×${ph} celdas · ${fmt(piezaSel.honor)} de honor` : "Elige una pieza del catálogo.") : modo === "mover" ? "Toca la pieza que quieres mover." : "Toca la pieza que quieres quitar. No devuelve honor.")}</p>
+        <p className={styles.pista} role="status">{!srv.activo ? "El constructor aún no está activo en este servidor." : pista || (modo === "mirar" ? "Arrastra para mover la vista. La rueda cambia el zoom." : modo === "colocar" ? (piezaSel ? `${piezaSel.nombre}: ${pw}×${ph} celdas · ${fmt(piezaSel.honor)} de honor por pieza. ${herr === "linea" ? "Arrastra para trazar una línea recta; se coloca y cobra al soltar." : herr === "recinto" ? "Marca dos esquinas; el muro se coloca y cobra al instante." : "Pinta arrastrando; se coloca y descuenta al soltar."}` : "Elige una pieza del catálogo.") : modo === "mover" ? "Toca la pieza que quieres mover." : "Toca la pieza que quieres quitar. No devuelve honor.")}</p>
         {!srv.puede && <p className={styles.soloVer}>Puedes mirar el reino. Construyen el líder y los colíderes.</p>}
         <button type="button" className={styles.togglePanel} onClick={() => setPanelAbierto((v) => !v)} aria-expanded={panelAbierto}>{panelAbierto ? "Ocultar catálogo" : "Catálogo"}</button>
       </div>
@@ -489,29 +617,14 @@ export default function ConstructorReino({ plaza, nivel, lotes, edificiosViejos,
       </aside>
 
       {conf && (
-        <div className={styles.velo} role="dialog" aria-modal="true" aria-label={conf.tipo === "comprar" ? "Confirmar construcción" : "Confirmar demolición"}>
+        <div className={styles.velo} role="dialog" aria-modal="true" aria-label="Confirmar demolición">
           <div className={styles.caja}>
-            {conf.tipo === "comprar" ? (
-              <>
-                <h2>Confirmar construcción</h2>
-                <p>{conf.items.length} × <b>{nombreDe(conf.items[0].pieza)}</b></p>
-                <dl>
-                  <div><dt>Coste</dt><dd>{modoAdmin ? "Gratis (modo de pruebas)" : `${fmt(conf.honor)} de honor`}</dd></div>
-                  <div><dt>Honor disponible</dt><dd>{fmt(srv.honor)}</dd></div>
-                  <div><dt>Quedará</dt><dd data-mal={faltante > 0 || undefined}>{faltante > 0 ? `Faltan ${fmt(faltante)}` : fmt(srv.honor - conf.honor)}</dd></div>
-                </dl>
-                {conf.avisos.map((a) => <p key={a} className={styles.aviso}>{a}</p>)}
-              </>
-            ) : (
-              <>
-                <h2>Quitar {conf.ids.length === 1 ? "pieza" : `${conf.ids.length} piezas`}</h2>
-                <p>{conf.nombres.slice(0, 4).join(", ")}{conf.nombres.length > 4 ? "…" : ""}</p>
-                <p className={styles.aviso}>El honor gastado no se devuelve.</p>
-              </>
-            )}
+            <h2>Quitar {conf.ids.length === 1 ? "pieza" : `${conf.ids.length} piezas`}</h2>
+            <p>{conf.nombres.slice(0, 4).join(", ")}{conf.nombres.length > 4 ? "…" : ""}</p>
+            <p className={styles.aviso}>El honor gastado no se devuelve.</p>
             <div className={styles.acciones}>
               <button type="button" onClick={() => { setConf(null); ancla.current = null; }} disabled={ocupado}>Cancelar</button>
-              <button type="button" className={styles.primario} onClick={() => void confirmar()} disabled={ocupado || faltante > 0}>{ocupado ? "Un momento…" : conf.tipo === "comprar" ? "Construir" : "Quitar"}</button>
+              <button type="button" className={styles.primario} onClick={() => void confirmar()} disabled={ocupado}>{ocupado ? "Un momento…" : "Quitar"}</button>
             </div>
           </div>
         </div>

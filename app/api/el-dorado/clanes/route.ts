@@ -90,7 +90,7 @@ const str = (v: unknown, max: number) => (typeof v === "string" && v.trim().leng
 
 /** Acciones sobre clanes. Todo se valida otra vez en la base (permisos, unicidad, candados). */
 export async function POST(request: Request) {
-  const g = await guardedJson<Record<string, unknown>>(request, { bucket: "clanes", maxBytes: 2048, requireUser: true });
+  const g = await guardedJson<Record<string, unknown>>(request, { bucket: "clanes", maxBytes: 48 * 1024, requireUser: true });
   if (!g.ok) return g.response;
   const b = g.body;
   const user = g.userId!;

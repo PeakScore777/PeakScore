@@ -17,6 +17,9 @@ export type FortalezaDatos = {
 type ManifestMember = { slug: string; files: Array<{ path: string }> };
 type VillageManifest = { members: ManifestMember[] };
 type CharacterSheet = { idle: HTMLImageElement; walk: HTMLImageElement };
+type KingdomManifestEntry = { key: string; file: string; frameW: number; frameH: number; frames: number; fps?: number };
+type KingdomManifest = { name?: string; cellSize?: number; assets: KingdomManifestEntry[] };
+export type KingdomSprite = { image: HTMLImageElement; frameW: number; frameH: number; frames: number; fps: number };
 type LegacyBuilding = { image: string; w: number; h: number; frames: number };
 type LegacyManifest = { village: { buildings: Record<string, LegacyBuilding> }; tiles: { image: string; size: number } };
 export type FortalezaAssets = {
@@ -24,6 +27,8 @@ export type FortalezaAssets = {
   m: LegacyManifest;
   imgs: Record<string, HTMLImageElement>;
   village: Record<string, HTMLImageElement>;
+  /** Subconjunto curado de CastleKingdom; no se carga el pack fuente completo al navegador. */
+  kingdom: Record<string, KingdomSprite>;
   /** Estructura del castillo (muros, torres, escaleras, suelos de piedra) sin césped ni caminos: ver scripts/fortaleza. */
   estructura: HTMLImageElement | null;
   capas: MapaCapas | null;
@@ -81,6 +86,11 @@ export function loadFortalezaAssets(): Promise<FortalezaAssets> {
     const manifest = await response.json() as VillageManifest;
     const legacyResponse = await fetch("/game/el-dorado/manifest.json");
     if (!legacyResponse.ok) throw new Error("No se pudo leer el catálogo original de edificios.");
+    // El paquete completo tiene miles de archivos fuente; solo se descargan los sprites curados que usa la capital.
+    const kingdomResponse = await fetch("/game/el-dorado/clanes/kingdom/manifest.json");
+    const kingdomManifest = kingdomResponse.ok
+      ? await kingdomResponse.json() as KingdomManifest
+      : { assets: [] as KingdomManifestEntry[] };
     const m = await legacyResponse.json() as LegacyManifest;
     const legacyNames = [
       "house_small_green", "house_small_red", "house_large_red", "house_large_blue", "inn",
@@ -95,7 +105,7 @@ export function loadFortalezaAssets(): Promise<FortalezaAssets> {
       "village-bench", "village-haystack", "village-cart", "village-bucket", "village-flag",
       "village-campfire", "village-scarecrow",
     ];
-    const [villageEntries, legacyEntries] = await Promise.all([
+    const [villageEntries, legacyEntries, kingdomEntries] = await Promise.all([
       Promise.all((manifest.members ?? []).map(async (member) => {
       const file = member.files?.[0]?.path;
       if (!file) return null;
@@ -107,9 +117,20 @@ export function loadFortalezaAssets(): Promise<FortalezaAssets> {
         const img = src ? await optionalImage(src) : null;
         return img ? [name, img] as const : null;
       })),
+      Promise.all((kingdomManifest.assets ?? []).map(async (entry) => {
+        const img = await optionalImage("/game/el-dorado/clanes/kingdom/" + entry.file);
+        return img ? [entry.key, {
+          image: img,
+          frameW: entry.frameW,
+          frameH: entry.frameH,
+          frames: Math.max(1, entry.frames || 1),
+          fps: Math.max(1, entry.fps || 6),
+        }] as const : null;
+      })),
     ]);
     const village = Object.fromEntries(villageEntries.filter((entry): entry is readonly [string, HTMLImageElement] => entry !== null));
     const imgs = Object.fromEntries(legacyEntries.filter((entry): entry is readonly [string, HTMLImageElement] => entry !== null));
+    const kingdom = Object.fromEntries(kingdomEntries.filter((entry): entry is readonly [string, KingdomSprite] => entry !== null));
     const [estructura, capas, gate, torch, chest, fire] = await Promise.all([
       optionalImage("/game/el-dorado/clanes/fortress/capas/estructura.png"),
       fetch("/game/el-dorado/clanes/fortress/capas/mapa.json").then((r) => (r.ok ? r.json() as Promise<MapaCapas> : null)).catch(() => null),
@@ -127,6 +148,7 @@ export function loadFortalezaAssets(): Promise<FortalezaAssets> {
       m,
       imgs,
       village,
+      kingdom,
       estructura,
       capas,
       gate,

@@ -102,9 +102,16 @@ export function torreDe(l: number, i: number): string {
 
 // Casillas de vivienda (centro x, base y) en orden de llenado. Las primeras quedan junto a la plaza.
 const CASAS: [number, number, Distrito][] = [
-  [376, 318, "residencial"], [264, 318, "residencial"], [192, 318, "residencial"], [264, 262, "residencial"], [192, 262, "residencial"],
-  [584, 318, "cultural"], [264, 206, "residencial"], [192, 206, "residencial"], [768, 318, "cultural"], [264, 150, "residencial"],
-  [192, 150, "residencial"], [376, 470, "mercado"], [584, 470, "militar"], [768, 262, "cultural"], [192, 520, "mercado"],
+  // Barrio oeste: calles cortas y casas que miran a la avenida.
+  [192, 318, "residencial"], [264, 318, "residencial"], [192, 262, "residencial"], [264, 262, "residencial"],
+  [192, 206, "residencial"], [264, 206, "residencial"], [192, 150, "residencial"], [264, 150, "residencial"],
+  [192, 390, "residencial"], [264, 390, "residencial"], [320, 390, "residencial"], [192, 456, "residencial"],
+  // Barrio este: zona cultural y residencial junto al segundo eje de calles.
+  [584, 318, "cultural"], [688, 318, "cultural"], [768, 318, "cultural"], [768, 262, "cultural"],
+  [688, 206, "residencial"], [768, 206, "cultural"], [640, 390, "residencial"], [720, 390, "cultural"],
+  // Viviendas cercanas al mercado y a los talleres, sin invadir la plaza principal.
+  [376, 470, "mercado"], [264, 470, "mercado"], [376, 520, "mercado"], [584, 470, "militar"],
+  [688, 470, "militar"], [768, 470, "militar"], [192, 520, "mercado"],
 ];
 
 // ---------- Construcción de la capital ----------
@@ -187,6 +194,20 @@ function construir(niveles: Record<string, number>, lotesIn: number, clave: stri
         o("v:village-church", 392, 196, "castillo");
         o("p:estatua_leon", CX - 64, 264, "castillo"); o("p:estatua_leon", CX + 64, 264, "castillo", { espejo: true });
       }
+      // Patio de honor: tarima, trono y columnas del pack CastleKingdom, visibles desde fuera.
+      if (s >= 25) {
+        o("k:throne_dais", CX, 302, "castillo", { e: 1.15 });
+        o("k:throne_royal", CX, 276, "castillo", { e: 1.05 });
+        o("k:pillar_marble", CX - 54, 302, "castillo", { e: 1.1 });
+        o("k:pillar_marble", CX + 54, 302, "castillo", { e: 1.1 });
+        o("k:wall_banner_royal", CX - 86, 260, "castillo");
+        o("k:wall_banner_royal", CX + 86, 260, "castillo");
+      }
+      if (s >= 33) {
+        o("k:great_fireplace", CX - 112, 300, "castillo", { e: 1.15 });
+        o("k:long_table", CX + 112, 300, "castillo", { e: 1.05 });
+        o("k:great_hall_bench", CX + 112, 324, "castillo");
+      }
     } else {
       suelos.push({ id: "camino_adoquin", celdas: rect(25, 9, 34, 14) });
       o("p:casa_guardia", CX, 228, "castillo", { e: 1.25 });
@@ -199,8 +220,21 @@ function construir(niveles: Record<string, number>, lotesIn: number, clave: stri
 
   // ---------------- Plaza (Jardines) ----------------
   const j = n("jardines");
-  if (j >= 9) o("p:fuente_castillo", CX, 370, "plaza", { anim: "fuente" });
-  else if (j >= 1) o("v:village-well-32", CX, 368, "plaza");
+  if (j >= 9) o("k:castle_fountain", CX, 370, "plaza", { anim: "fuente", e: 1.1 });
+  else if (j >= 1) o("k:royal_well", CX, 368, "plaza");
+  if (j >= 9) {
+    for (const [x, y] of [[408, 344], [552, 344], [408, 412], [552, 412]] as const) {
+      o("k:planter_topiary", x, y, "plaza", { e: 1.5 });
+    }
+    o("k:statue_knight", 392, 380, "plaza");
+    o("k:statue_lion", 568, 380, "plaza");
+  }
+  if (j >= 25) {
+    o("k:statue_queen", 480, 426, "plaza");
+    for (const [x, y] of [[432, 430], [528, 430], [432, 338], [528, 338]] as const) {
+      o("k:planter_flowers", x, y, "plaza", { e: 1.5 });
+    }
+  }
   if (j >= 3) for (const [x, y] of [[424, 330], [536, 330], [424, 406], [536, 406]]) o("v:village-flower-bed", x, y, "plaza");
   if (j >= 5) for (const x of [416, 544]) { o("v:village-lamppost-32", x, 352, "plaza"); }
   if (j >= 17) { o("v:village-bench", 440, 388, "plaza"); o("v:village-bench", 520, 388, "plaza"); o("p:estatua_caballero", 424, 368, "plaza"); o("p:estatua_caballero", 536, 368, "plaza", { espejo: true }); }
@@ -214,7 +248,13 @@ function construir(niveles: Record<string, number>, lotesIn: number, clave: stri
   if (b >= 1) {
     if (b >= 9) o("v:village-church", 720, 220, "cultural", { e: b >= 25 ? 1.25 : 1 }); else o("v:village-cottage-a", 720, 214, "cultural");
     if (b >= 5) { o("v:village-sign", 680, 220, "cultural"); o("v:village-lamppost-32", 756, 222, "cultural"); }
-    if (b >= 17) { o("v:village-bench", 720, 250, "cultural"); o("p:jardinera_flores", 688, 256, "cultural"); o("p:jardinera_flores", 752, 256, "cultural"); }
+    if (b >= 17) {
+      o("v:village-bench", 720, 250, "cultural");
+      o("k:bookshelf_1", 680, 264, "cultural");
+      o("k:bookshelf_2", 760, 264, "cultural");
+      o("k:war_map_table", 720, 278, "cultural");
+      o("k:library_globe", 780, 284, "cultural");
+    }
     if (b >= 25) { o("p:estatua_reina", 784, 250, "cultural"); o("v:village-shop", 784, 214, "cultural"); }
   }
 
@@ -234,6 +274,12 @@ function construir(niveles: Record<string, number>, lotesIn: number, clave: stri
     for (const x of [704, 736, 768]) o("v:village-fence-section", x + 8, 446, "militar");
     o("v:village-scarecrow", 728, 420, "militar"); o("v:village-campfire", 776, 412, "militar", { anim: "fuego" });
   }
+  if (cu >= 17) {
+    o("k:tent_command", 660, 418, "militar");
+    o("k:tent_soldier", 720, 408, "militar");
+    o("k:tent_supply", 768, 454, "militar");
+    o("k:war_drum", 688, 474, "militar", { e: 1.5 });
+  }
   if (cu >= 1) o(cu >= 25 ? "p:casa_guardia_oscura" : cu >= 9 ? "p:casa_guardia" : "v:village-cottage-b", 608, 430, "militar");
   if (cu >= 17) { o(cu >= 25 ? "p:casa_guardia_oscura" : "p:casa_guardia", 608, 520, "militar"); o("bandera", 650, 400, "militar", { anim: "bandera" }); }
   if (he >= 1) o("v:village-blacksmith", 696, 524, "militar");
@@ -245,6 +291,13 @@ function construir(niveles: Record<string, number>, lotesIn: number, clave: stri
   if (es >= 5) o("v:village-cart", 752, 492, "militar");
   if (es >= 9) { o("p:barandal_caballos", 776, 470, "militar"); }
   if (es >= 17) o("v:village-stable", 784, 470, "militar");
+  if (es >= 25) {
+    o("k:hitching_rail", 780, 506, "militar", { e: 1.25 });
+    o("k:tournament_bunting", 480, 576, "campo", { e: 1.5 });
+    o("k:tournament_podium", 480, 574, "campo");
+    o("k:trophy_cup", 432, 560, "campo");
+    o("k:trophy_shield", 528, 560, "campo");
+  }
 
   // ---------------- Viviendas (densidad según el nivel total) ----------------
   const ocupadas = new Set(objs.map((q) => `${Math.round(q.x / 48)},${Math.round(q.y / 48)}`));
@@ -288,6 +341,22 @@ function construir(niveles: Record<string, number>, lotesIn: number, clave: stri
       if (c) o("antorcha", centro(c[0]) - 2, px(c[1]) + 4, "defensa", { anim: "antorcha" });
     }
     if (m >= 16) for (const [x, y] of [[14, 5], [45, 5], [14, 33], [45, 33]]) o("bandera", centro(x), px(y) + 10, "defensa", { anim: "bandera" });
+    if (m >= 12) {
+      for (const [x, y] of [[9, 13], [9, 25], [50, 13], [50, 25]] as const) {
+        o("k:buttress", centro(x), px(y) + 8, "defensa", { e: 1.2 });
+        o("k:arrow_slit", centro(x), px(y) - 4, "defensa");
+      }
+      for (const [x, y] of [[17, 5], [42, 5], [17, 33], [42, 33]] as const) {
+        o("k:gargoyle", centro(x), px(y) + 7, "defensa");
+      }
+    }
+    if (m >= 24) {
+      for (const [x, y] of [[9, 18], [50, 18], [20, 5], [39, 5]] as const) {
+        o("k:wall_torch", centro(x), px(y) + 2, "defensa");
+      }
+      o("k:ivy_overlay_1", px(9) + 8, px(29), "defensa");
+      o("k:ivy_overlay_2", px(50) - 8, px(29), "defensa");
+    }
     if (m >= 36) {
       const muro2 = ANILLO2.filter(([x, y]) => !(y === MURO2_B[1] && x >= HUECO.x0 && x <= HUECO.x1));
       muros.push({ id: m >= 38 ? "muro_piedra_oscura" : "muro_piedra_clara", celdas: muro2, d: "defensa" });

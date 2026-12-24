@@ -70,6 +70,12 @@ function dibujarObj(g: CanvasRenderingContext2D, a: FortalezaAssets, d: Fortalez
   else if (o.id.startsWith("p:")) {
     const p = pieza(o.id.slice(2));
     if (p?.im) { im = p.im; sw = p.p.frameW; sh = p.p.frameH; if (p.p.frames > 1) sx = (Math.floor(t / 140) % p.p.frames) * sw; }
+  } else if (o.id.startsWith("k:")) {
+    const p = a.kingdom[o.id.slice(2)];
+    if (p) {
+      im = p.image; sw = p.frameW; sh = p.frameH;
+      if (p.frames > 1) sx = (Math.floor(t / (1000 / p.fps)) % p.frames) * sw;
+    }
   }
   if (!im) return;
   const w = Math.round(sw * e), h = Math.round(sh * e);

@@ -6,7 +6,7 @@ const jiti = createJiti(import.meta.url, { alias: { "@": new URL("..", import.me
 const C = await jiti.import("../lib/game/clanes/capital.ts");
 const Hab = await jiti.import("../lib/game/clanes/mundo/habitantes.ts");
 const { PIEZA_POR_ID } = await jiti.import("../lib/game/clanes/constructor/catalogo.ts");
-const { existsSync } = await import("node:fs");
+const { existsSync, readFileSync } = await import("node:fs");
 
 const claves = ["murallas", "torres", "porton", "vigia", "salon", "jardines", "estandartes", "biblioteca", "cuartel", "herreria", "establos", "almacen"];
 const todos = (n, extra = {}) => ({ ...Object.fromEntries(claves.map((k) => [k, n])), ...extra });
@@ -17,7 +17,7 @@ test("el nivel 40 es una capital: mucho más densa que el nivel 1", () => {
   assert.equal(a.nombreEra, "Asentamiento");
   assert.ok(z.objs.length > a.objs.filter((o) => o.d !== "campo").length * 3, `${z.objs.length} vs ${a.objs.length}`);
   assert.ok(z.npcs.length >= 35, `habitantes: ${z.npcs.length}`);
-  assert.ok(z.viviendas >= 12);
+  assert.ok(z.viviendas >= 20, `viviendas: ${z.viviendas}`);
   assert.equal(z.barrios, 6);
   assert.ok(z.muros.filter((m) => m.d === "castillo").length >= 2, "castillo con murallas interiores y torreón");
   assert.ok(z.muros.filter((m) => m.d === "defensa").length === 2, "murallas dobles");
@@ -39,6 +39,17 @@ test("cada distrito depende de su estructura", () => {
   assert.ok(!sin.npcs.some((n) => n.rol === "armorer"));
 });
 
+test("la capital de nivel alto activa el repertorio CastleKingdom de sus distritos", () => {
+  const c = C.capitalDe(todos(40), 6);
+  const ids = new Set(c.objs.map((o) => o.id));
+  for (const id of [
+    "k:castle_fountain", "k:statue_knight", "k:statue_lion", "k:statue_queen",
+    "k:throne_dais", "k:throne_royal", "k:bookshelf_1", "k:war_map_table",
+    "k:tent_command", "k:war_drum", "k:tournament_podium", "k:trophy_cup",
+    "k:buttress", "k:arrow_slit", "k:wall_torch",
+  ]) assert.ok(ids.has(id), "falta pieza de reino: " + id);
+});
+
 test("las torres van de 1 a 10 y no se repiten posiciones", () => {
   assert.deepEqual([1, 4, 8, 12, 20, 28, 40].map(C.torresCapital), [1, 2, 4, 6, 8, 10, 10]);
   const pos = new Set(C.TORRES.map((t) => `${t.x},${t.y}`));
@@ -49,7 +60,17 @@ test("las torres van de 1 a 10 y no se repiten posiciones", () => {
 test("todo lo que se dibuja existe: piezas del catálogo y personajes de la corte", () => {
   for (const n of [1, 9, 17, 25, 33, 40]) {
     const c = C.capitalDe(todos(n), 6);
-    for (const o of c.objs) if (o.id.startsWith("p:")) assert.ok(PIEZA_POR_ID.has(o.id.slice(2)), o.id);
+    const kingdom = JSON.parse(readFileSync(new URL("../public/game/el-dorado/clanes/kingdom/manifest.json", import.meta.url), "utf8"));
+    const assets = new Map(kingdom.assets.map((asset: { key: string; file: string; frameW: number; frameH: number; frames: number }) => [asset.key, asset]));
+    for (const o of c.objs) {
+      if (o.id.startsWith("p:")) assert.ok(PIEZA_POR_ID.has(o.id.slice(2)), o.id);
+      if (o.id.startsWith("k:")) {
+        const key = o.id.slice(2), entry = assets.get(key);
+        assert.ok(entry, `falta asset Kingdom: ${key}`);
+        assert.ok(existsSync(new URL("../public/game/el-dorado/clanes/kingdom/" + entry.file, import.meta.url)), key);
+        assert.ok(entry.frameW > 0 && entry.frameH > 0 && entry.frames >= 1, key + " frame metadata");
+      }
+    }
     for (const m of c.muros) assert.ok(PIEZA_POR_ID.has(m.id), m.id);
     for (const npc of c.npcs) {
       assert.ok(existsSync(new URL(`../public/game/el-dorado/clanes/corte/${npc.rol}.png`, import.meta.url)), npc.rol);

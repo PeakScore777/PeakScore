@@ -410,7 +410,7 @@ export default function MundoClanes({ activo = true, fortalezas, propio, regione
       const cambio = seMovio || v.version !== verAnt || dpr !== dprAnt || reanimar.current;
       reanimar.current = false;
       const animaFauna = z > 0.3;
-      const animaPatrulla = z > 0.28 && patrullas.some((q) => q.cantidad > 0 && q.unidad in Object.fromEntries(UNIDAD_POR_ID)) && Object.keys(spritesPatrulla).length > 0;
+      const animaPatrulla = z > 0.28 && patrullas.some((q) => q.cantidad > 0 && UNIDAD_POR_ID.has(q.unidad)) && Object.keys(spritesPatrulla).length > 0;
       const animaAgua = !cambio && v.hayBrillo(cam.current, W, H);
       // En reposo no se redibuja nada salvo animaciones suaves (agua, animales): ahorra batería y evita calentar el móvil.
       if (!cambio) {

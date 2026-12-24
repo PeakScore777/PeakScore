@@ -86,6 +86,14 @@ export function loadFortalezaAssets(): Promise<FortalezaAssets> {
       "house_small_green", "house_small_red", "house_large_red", "house_large_blue", "inn",
       "market_stall_bread", "market_stall_fruit", "shop_bakery", "shop_potions", "shop_smithy_sign",
       "blacksmith_forge_anim", "barn", "windmill_anim", "chapel", "fountain_anim", "well",
+      "village-grass-tile-32", "village-dirt-path-32", "village-cobblestone-32", "village-farmland-32",
+      "village-wood-floor-32", "village-water-tile-32", "village-cottage-a", "village-cottage-b",
+      "village-tavern", "village-blacksmith", "village-shop", "village-church", "village-windmill",
+      "village-stable", "village-well-32", "village-bridge", "village-market-stall", "village-fence-section",
+      "village-stone-wall", "village-oak-tree", "village-bush", "village-hedge-tile", "village-flower-bed",
+      "village-crop-row", "village-barrel", "village-crate-32", "village-sign", "village-lamppost-32",
+      "village-bench", "village-haystack", "village-cart", "village-bucket", "village-flag",
+      "village-campfire", "village-scarecrow",
     ];
     const [villageEntries, legacyEntries] = await Promise.all([
       Promise.all((manifest.members ?? []).map(async (member) => {

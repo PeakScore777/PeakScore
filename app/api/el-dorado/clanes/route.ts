@@ -30,8 +30,9 @@ export async function GET() {
 /** Administrador con el modo de pruebas activo. La fuente de verdad es profiles.role, leído con la llave de servicio. */
 async function esAdminPruebas(userId: string): Promise<boolean> {
   if (process.env.EL_DORADO_ADMIN_PRUEBAS === "off" || !hasServiceRole) return false;
-  const { data } = await supabaseAdmin.from("profiles").select("role").eq("id", userId).maybeSingle();
-  return data?.role === "admin";
+  // La base comprueba rol, liderazgo y configuración privada del clan; el cliente no puede activar este modo.
+  const { data, error } = await supabaseAdmin.rpc("el_admin_modo_pruebas", { p_user: userId });
+  return !error && data === true;
 }
 
 const str = (v: unknown, max: number) => (typeof v === "string" && v.trim().length > 0 && v.length <= max ? v.trim() : null);

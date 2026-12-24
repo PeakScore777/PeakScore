@@ -11,7 +11,12 @@ export type FortalezaDatos = {
 type ManifestMember = { slug: string; files: Array<{ path: string }> };
 type VillageManifest = { members: ManifestMember[] };
 type CharacterSheet = { idle: HTMLImageElement; walk: HTMLImageElement };
+type LegacyBuilding = { image: string; w: number; h: number; frames: number };
+type LegacyManifest = { village: { buildings: Record<string, LegacyBuilding> }; tiles: { image: string; size: number } };
 export type FortalezaAssets = {
+  /** Catálogo original: los edificios que se construyen directamente en las parcelas siguen usándolo. */
+  m: LegacyManifest;
+  imgs: Record<string, HTMLImageElement>;
   village: Record<string, HTMLImageElement>;
   map: HTMLImageElement | null;
   gate: HTMLImageElement | null;
@@ -61,13 +66,29 @@ export function loadFortalezaAssets(): Promise<FortalezaAssets> {
     const response = await fetch("/game/el-dorado/clanes/medieval/manifest.json");
     if (!response.ok) throw new Error("No se pudo leer el catálogo medieval (HTTP " + response.status + ").");
     const manifest = await response.json() as VillageManifest;
-    const villageEntries = await Promise.all((manifest.members ?? []).map(async (member) => {
+    const legacyResponse = await fetch("/game/el-dorado/manifest.json");
+    if (!legacyResponse.ok) throw new Error("No se pudo leer el catálogo original de edificios.");
+    const m = await legacyResponse.json() as LegacyManifest;
+    const legacyNames = [
+      "house_small_green", "house_small_red", "house_large_red", "house_large_blue", "inn",
+      "market_stall_bread", "market_stall_fruit", "shop_bakery", "shop_potions", "shop_smithy_sign",
+      "blacksmith_forge_anim", "barn", "windmill_anim", "chapel", "fountain_anim", "well",
+    ];
+    const [villageEntries, legacyEntries] = await Promise.all([
+      Promise.all((manifest.members ?? []).map(async (member) => {
       const file = member.files?.[0]?.path;
       if (!file) return null;
       const img = await optionalImage("/game/el-dorado/clanes/medieval/" + file);
       return img ? [member.slug, img] as const : null;
-    }));
+      })),
+      Promise.all(legacyNames.map(async (name) => {
+        const src = m.village.buildings[name]?.image;
+        const img = src ? await optionalImage(src) : null;
+        return img ? [name, img] as const : null;
+      })),
+    ]);
     const village = Object.fromEntries(villageEntries.filter((entry): entry is readonly [string, HTMLImageElement] => entry !== null));
+    const imgs = Object.fromEntries(legacyEntries.filter((entry): entry is readonly [string, HTMLImageElement] => entry !== null));
     const [map, gate, torch, chest, fire] = await Promise.all([
       optionalImage("/game/el-dorado/clanes/fortress/map.png"),
       optionalImage("/game/el-dorado/clanes/fortress/gate.png"),
@@ -81,6 +102,8 @@ export function loadFortalezaAssets(): Promise<FortalezaAssets> {
       return idle && walk ? { idle, walk } : null;
     }));
     return {
+      m,
+      imgs,
       village,
       map,
       gate,

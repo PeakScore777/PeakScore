@@ -78,9 +78,9 @@ export default function ConstructorReino({ plaza, nivel, lotes, edificiosViejos,
   const saldoLocal = useRef(honorInicial);
   const escriturasPendientes = useRef(0);
   const colaEscrituras = useRef<Promise<void>>(Promise.resolve());
-  const idsServidor = useRef(new Map<string, string>());
-  const origenesTemporales = useRef(new Map<string, PiezaColocada>());
-  useEffect(() => { estado.current = { modo, herr, sel, rot, moviendo, conf, ocupado }; sucio.current = true; });
+  const idsServidor = useRef<Map<string, string>>(new Map());
+  const origenesTemporales = useRef<Map<string, PiezaColocada>>(new Map());
+  useEffect(() => { estado.current = { modo, herr, sel, rot, moviendo, ocupado }; sucio.current = true; });
 
   const ctx: Contexto = useMemo(() => ({ plaza, nivel, lotes, piezas: srv.piezas, edificiosViejos }), [plaza.x, plaza.y, nivel, lotes, srv.piezas, edificiosViejos]);
   const ctxRef = useRef(ctx);
@@ -349,7 +349,6 @@ export default function ConstructorReino({ plaza, nivel, lotes, edificiosViejos,
       const f = fantasmas();
       const resaltar = new Set<string>();
       if (e.moviendo) resaltar.add(e.moviendo);
-      if (e.conf?.tipo === "quitar") for (const i of e.conf.ids) resaltar.add(i);
       // Pieza bajo el cursor en modos mover/quitar.
       if ((e.modo === "quitar" || (e.modo === "mover" && !e.moviendo)) && cursor.current.dentro) { const q = piezaEn(cursor.current.gx, cursor.current.gy); if (q) resaltar.add(q.id); }
       dibujarReino(c2, { piezas: piezasRef.current.filter((q) => q.id !== e.moviendo), cam: cm, ancho: w, alto: h, t, resaltar, fantasmas: f.lista });
@@ -506,7 +505,7 @@ export default function ConstructorReino({ plaza, nivel, lotes, edificiosViejos,
           if (q.id !== id && q.id !== idsServidor.current.get(id)) return q;
           // No deshacer una acción posterior que ya haya vuelto a mover la pieza.
           if (q.gx !== gx || q.gy !== gy || q.rot !== nuevaRot) return q;
-          return anterior;
+          return { ...anterior, id: q.id };
         });
         aplicarPiezasLocales(actuales);
         setPista(error instanceof Error ? error.message : "No se pudo mover la pieza.");

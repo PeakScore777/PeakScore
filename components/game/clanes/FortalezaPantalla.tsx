@@ -82,7 +82,7 @@ export default function FortalezaPantalla({ clan, estructuras, costos, puedeMejo
   /** Lo decide el servidor (perfil admin). La interfaz solo lo muestra; no abre nada por sí sola. */
   modoAdmin?: boolean;
 }) {
-  const [trabajando, setTrabajando] = useState<string | null>(null);
+  const [trabajando, setTrabajando] = useState<Set<string>>(() => new Set());
   const [mejora, setMejora] = useState<Mejora | null>(null);
   const [pulso, setPulso] = useState(0);
   const suma = sumaNiveles(estructuras);
@@ -91,12 +91,23 @@ export default function FortalezaPantalla({ clan, estructuras, costos, puedeMejo
   const cerrar = useCallback(() => setMejora(null), []);
 
   const mejorar = async (k: string) => {
-    if (trabajando) return;
+    if (trabajando.has(k) || (!modoAdmin && trabajando.size > 0)) return;
     const antes = estructuras[k]?.nivel ?? 0;
-    setTrabajando(k);
-    const ok = await onMejorar(k);
-    setTrabajando(null);
-    if (ok) { setPulso((p) => p + 1); setMejora({ clave: k, nombre: ESTRUCTURA[k], nivel: antes + 1, antes }); }
+    setTrabajando((actual) => new Set(actual).add(k));
+    let ok = false;
+    try {
+      ok = await onMejorar(k);
+    } finally {
+      setTrabajando((actual) => {
+        const siguiente = new Set(actual);
+        siguiente.delete(k);
+        return siguiente;
+      });
+    }
+    if (ok) {
+      setPulso((p) => p + 1);
+      setMejora({ clave: k, nombre: ESTRUCTURA[k], nivel: antes + 1, antes });
+    }
   };
 
   const nivelBase = Math.max(1, clan.nivel);
@@ -147,7 +158,7 @@ export default function FortalezaPantalla({ clan, estructuras, costos, puedeMejo
           const bloqueada = obra || bajoNivel || faltaHonor > 0;
           const motivo = obra ? "Construyéndose…" : bajoNivel ? `Pide clan nivel ${costo!.nivel}` : faltaHonor > 0 ? `Faltan ${faltaHonor.toLocaleString("es-CO")} de honor` : null;
           return (
-            <li key={k} className={styles.mejora} data-obra={obra || undefined} data-max={nivel >= 40 || undefined} data-trabajando={trabajando === k || undefined}>
+            <li key={k} className={styles.mejora} data-obra={obra || undefined} data-max={nivel >= 40 || undefined} data-trabajando={trabajando.has(k) || undefined}>
               <div className={styles.mejoraIcono}><Ilustracion n={k as NombreIlustracion} size={50} /><em>{nivel}</em></div>
               <div className={styles.mejoraCuerpo}>
                 <h3>{ESTRUCTURA[k]}</h3>
@@ -166,10 +177,10 @@ export default function FortalezaPantalla({ clan, estructuras, costos, puedeMejo
               </div>
               {costo && puedeMejorar && (
                 <div className={styles.mejoraAccion}>
-                  <button type="button" className={styles.btnMejorar} disabled={bloqueada || Boolean(trabajando)} onClick={() => void mejorar(k)}
+                  <button type="button" className={styles.btnMejorar} disabled={bloqueada || trabajando.has(k) || (!modoAdmin && trabajando.size > 0)} onClick={() => void mejorar(k)}
                     aria-label={`Mejorar ${ESTRUCTURA[k]} al nivel ${nivel + 1}`}>
-                    {trabajando === k ? <span className={styles.spinner} aria-hidden="true" /> : null}
-                    <span className={styles.mejorarTxt}><b>{trabajando === k ? "Mejorando" : "Mejorar"}</b>{trabajando === k ? null : <i>a nivel {nivel + 1}</i>}</span>
+                    {trabajando.has(k) ? <span className={styles.spinner} aria-hidden="true" /> : null}
+                    <span className={styles.mejorarTxt}><b>{trabajando.has(k) ? "Mejorando" : "Mejorar"}</b>{trabajando.has(k) ? null : <i>a nivel {nivel + 1}</i>}</span>
                   </button>
                   {motivo && <small>{motivo}</small>}
                 </div>

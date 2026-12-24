@@ -1,0 +1,930 @@
+[
+ {
+  "id": "muro_piedra_clara",
+  "nombre": "Muralla de piedra clara",
+  "categoria": "fortificaciones",
+  "estilo": "piedra tallada",
+  "sprite": "/game/el-dorado/clanes/castillo/muro_piedra_clara.png",
+  "tipo": "autotile",
+  "pxW": 128,
+  "pxH": 96,
+  "frameW": 16,
+  "frameH": 16,
+  "frames": 1,
+  "huella": [
+   1,
+   1
+  ],
+  "honor": 350,
+  "stats": {
+   "resistencia": 60,
+   "defensa": 40
+  },
+  "nota": "Almenas y camino de ronda. Se conecta sola con las vecinas.",
+  "fuente": "CastleKingdom/01_Castle_Exterior/Curtain_Walls/castle_wall_light_overlay_47.png"
+ },
+ {
+  "id": "muro_piedra_oscura",
+  "nombre": "Muralla de piedra oscura",
+  "categoria": "fortificaciones",
+  "estilo": "piedra noble",
+  "sprite": "/game/el-dorado/clanes/castillo/muro_piedra_oscura.png",
+  "tipo": "autotile",
+  "pxW": 128,
+  "pxH": 96,
+  "frameW": 16,
+  "frameH": 16,
+  "frames": 1,
+  "huella": [
+   1,
+   1
+  ],
+  "honor": 420,
+  "stats": {
+   "resistencia": 75,
+   "defensa": 50
+  },
+  "nota": "Piedra más densa, mayor resistencia.",
+  "fuente": "CastleKingdom/01_Castle_Exterior/Curtain_Walls/castle_wall_dark_overlay_47.png"
+ },
+ {
+  "id": "muro_empalizada",
+  "nombre": "Empalizada de madera",
+  "categoria": "fortificaciones",
+  "estilo": "madera sencilla",
+  "sprite": "/game/el-dorado/clanes/castillo/muro_empalizada.png",
+  "tipo": "lineal",
+  "pxW": 16,
+  "pxH": 32,
+  "frameW": 16,
+  "frameH": 32,
+  "frames": 1,
+  "huella": [
+   1,
+   1
+  ],
+  "honor": 100,
+  "stats": {
+   "resistencia": 20,
+   "defensa": 10
+  },
+  "nota": "Tramo de estacas. Solo en línea recta (sin esquinas propias).",
+  "fuente": "CastleKingdom/09_Siege/Camp/palisade_wall_16x32.png"
+ },
+ {
+  "id": "poste_empalizada",
+  "nombre": "Poste de empalizada",
+  "categoria": "fortificaciones",
+  "estilo": "madera sencilla",
+  "sprite": "/game/el-dorado/clanes/castillo/poste_empalizada.png",
+  "tipo": "pieza",
+  "pxW": 16,
+  "pxH": 32,
+  "frameW": 16,
+  "frameH": 32,
+  "frames": 1,
+  "huella": [
+   1,
+   1
+  ],
+  "honor": 70,
+  "stats": {
+   "resistencia": 20,
+   "defensa": 8
+  },
+  "nota": "Esquina o remate de empalizada.",
+  "fuente": "CastleKingdom/09_Siege/Camp/palisade_post_16x32.png"
+ },
+ {
+  "id": "porton_empalizada",
+  "nombre": "Portón de empalizada",
+  "categoria": "fortificaciones",
+  "estilo": "madera sencilla",
+  "sprite": "/game/el-dorado/clanes/castillo/porton_empalizada.png",
+  "tipo": "pieza",
+  "pxW": 32,
+  "pxH": 32,
+  "frameW": 32,
+  "frameH": 32,
+  "frames": 1,
+  "huella": [
+   2,
+   1
+  ],
+  "honor": 400,
+  "stats": {
+   "resistencia": 25,
+   "defensa": 15
+  },
+  "nota": "Entrada de madera de dos celdas.",
+  "fuente": "CastleKingdom/09_Siege/Camp/palisade_gate_32x32.png"
+ },
+ {
+  "id": "casa_guardia",
+  "nombre": "Casa de guardia",
+  "categoria": "fortificaciones",
+  "estilo": "piedra tallada",
+  "sprite": "/game/el-dorado/clanes/castillo/casa_guardia.png",
+  "tipo": "pieza",
+  "pxW": 80,
+  "pxH": 64,
+  "frameW": 80,
+  "frameH": 64,
+  "frames": 1,
+  "huella": [
+   5,
+   3
+  ],
+  "honor": 1500,
+  "stats": {
+   "resistencia": 90,
+   "defensa": 70,
+   "vigilancia": 6
+  },
+  "nota": "Portón fortificado con arco central transitable.",
+  "fuente": "CastleKingdom/02_Towers_Gatehouse/Gatehouse/gatehouse_light_80x64.png"
+ },
+ {
+  "id": "casa_guardia_oscura",
+  "nombre": "Casa de guardia oscura",
+  "categoria": "fortificaciones",
+  "estilo": "piedra noble",
+  "sprite": "/game/el-dorado/clanes/castillo/casa_guardia_oscura.png",
+  "tipo": "pieza",
+  "pxW": 80,
+  "pxH": 64,
+  "frameW": 80,
+  "frameH": 64,
+  "frames": 1,
+  "huella": [
+   5,
+   3
+  ],
+  "honor": 1800,
+  "stats": {
+   "resistencia": 100,
+   "defensa": 80,
+   "vigilancia": 6
+  },
+  "nota": "Variante de piedra oscura.",
+  "fuente": "CastleKingdom/02_Towers_Gatehouse/Gatehouse/recolors/gatehouse_dark_80x64.png"
+ },
+ {
+  "id": "puente_levadizo",
+  "nombre": "Puente levadizo",
+  "categoria": "fortificaciones",
+  "estilo": "madera reforzada",
+  "sprite": "/game/el-dorado/clanes/castillo/puente_levadizo.png",
+  "tipo": "pieza",
+  "pxW": 256,
+  "pxH": 80,
+  "frameW": 32,
+  "frameH": 80,
+  "frames": 8,
+  "huella": [
+   2,
+   5
+  ],
+  "honor": 1200,
+  "stats": {
+   "resistencia": 40,
+   "defensa": 20
+  },
+  "nota": "Cruza un foso hacia el portón.",
+  "fuente": "CastleKingdom/02_Towers_Gatehouse/Drawbridge/drawbridge_lowering_32x80_8f.png"
+ },
+ {
+  "id": "torre_round_baja",
+  "nombre": "Torre redonda baja",
+  "categoria": "torres",
+  "estilo": "piedra tallada",
+  "sprite": "/game/el-dorado/clanes/castillo/torre_round_baja.png",
+  "tipo": "pieza",
+  "pxW": 48,
+  "pxH": 80,
+  "frameW": 48,
+  "frameH": 80,
+  "frames": 1,
+  "huella": [
+   3,
+   3
+  ],
+  "honor": 900,
+  "stats": {
+   "resistencia": 70,
+   "defensa": 55,
+   "vigilancia": 8
+  },
+  "nota": "Torre de vigilancia pequeña.",
+  "fuente": "CastleKingdom/02_Towers_Gatehouse/Prebuilt_Towers/round_tower_small_48x80.png"
+ },
+ {
+  "id": "torre_round_media",
+  "nombre": "Torre redonda media",
+  "categoria": "torres",
+  "estilo": "piedra tallada",
+  "sprite": "/game/el-dorado/clanes/castillo/torre_round_media.png",
+  "tipo": "pieza",
+  "pxW": 48,
+  "pxH": 96,
+  "frameW": 48,
+  "frameH": 96,
+  "frames": 1,
+  "huella": [
+   3,
+   3
+  ],
+  "honor": 1300,
+  "stats": {
+   "resistencia": 85,
+   "defensa": 70,
+   "vigilancia": 10
+  },
+  "nota": "Torre con almenas.",
+  "fuente": "CastleKingdom/02_Towers_Gatehouse/Prebuilt_Towers/round_tower_medium_48x96.png"
+ },
+ {
+  "id": "torre_round_media_tejado",
+  "nombre": "Torre redonda con tejado",
+  "categoria": "torres",
+  "estilo": "piedra con tejas",
+  "sprite": "/game/el-dorado/clanes/castillo/torre_round_media_tejado.png",
+  "tipo": "pieza",
+  "pxW": 48,
+  "pxH": 96,
+  "frameW": 48,
+  "frameH": 96,
+  "frames": 1,
+  "huella": [
+   3,
+   3
+  ],
+  "honor": 1500,
+  "stats": {
+   "resistencia": 85,
+   "defensa": 65,
+   "vigilancia": 10
+  },
+  "nota": "Torre cubierta de tejas rojas.",
+  "fuente": "CastleKingdom/02_Towers_Gatehouse/Prebuilt_Towers/round_tower_medium_roofed_48x96.png"
+ },
+ {
+  "id": "torre_round_alta",
+  "nombre": "Torre redonda alta",
+  "categoria": "torres",
+  "estilo": "piedra noble",
+  "sprite": "/game/el-dorado/clanes/castillo/torre_round_alta.png",
+  "tipo": "pieza",
+  "pxW": 48,
+  "pxH": 112,
+  "frameW": 48,
+  "frameH": 112,
+  "frames": 1,
+  "huella": [
+   3,
+   3
+  ],
+  "honor": 2000,
+  "stats": {
+   "resistencia": 100,
+   "defensa": 85,
+   "vigilancia": 14
+  },
+  "nota": "Gran alcance de vigilancia.",
+  "fuente": "CastleKingdom/02_Towers_Gatehouse/Prebuilt_Towers/round_tower_tall_48x112.png"
+ },
+ {
+  "id": "torre_round_alta_tejado",
+  "nombre": "Torre redonda alta con tejado",
+  "categoria": "torres",
+  "estilo": "piedra imperial",
+  "sprite": "/game/el-dorado/clanes/castillo/torre_round_alta_tejado.png",
+  "tipo": "pieza",
+  "pxW": 48,
+  "pxH": 112,
+  "frameW": 48,
+  "frameH": 112,
+  "frames": 1,
+  "huella": [
+   3,
+   3
+  ],
+  "honor": 2400,
+  "stats": {
+   "resistencia": 100,
+   "defensa": 80,
+   "vigilancia": 14
+  },
+  "nota": "La torre más alta del catálogo.",
+  "fuente": "CastleKingdom/02_Towers_Gatehouse/Prebuilt_Towers/round_tower_tall_roofed_48x112.png"
+ },
+ {
+  "id": "torre_square_baja",
+  "nombre": "Torre cuadrada baja",
+  "categoria": "torres",
+  "estilo": "piedra tallada",
+  "sprite": "/game/el-dorado/clanes/castillo/torre_square_baja.png",
+  "tipo": "pieza",
+  "pxW": 48,
+  "pxH": 80,
+  "frameW": 48,
+  "frameH": 80,
+  "frames": 1,
+  "huella": [
+   3,
+   3
+  ],
+  "honor": 900,
+  "stats": {
+   "resistencia": 70,
+   "defensa": 55,
+   "vigilancia": 8
+  },
+  "nota": "Torre de vigilancia pequeña.",
+  "fuente": "CastleKingdom/02_Towers_Gatehouse/Prebuilt_Towers/square_tower_small_48x80.png"
+ },
+ {
+  "id": "torre_square_media",
+  "nombre": "Torre cuadrada media",
+  "categoria": "torres",
+  "estilo": "piedra tallada",
+  "sprite": "/game/el-dorado/clanes/castillo/torre_square_media.png",
+  "tipo": "pieza",
+  "pxW": 48,
+  "pxH": 96,
+  "frameW": 48,
+  "frameH": 96,
+  "frames": 1,
+  "huella": [
+   3,
+   3
+  ],
+  "honor": 1300,
+  "stats": {
+   "resistencia": 85,
+   "defensa": 70,
+   "vigilancia": 10
+  },
+  "nota": "Torre con almenas.",
+  "fuente": "CastleKingdom/02_Towers_Gatehouse/Prebuilt_Towers/square_tower_medium_48x96.png"
+ },
+ {
+  "id": "torre_square_media_tejado",
+  "nombre": "Torre cuadrada con tejado",
+  "categoria": "torres",
+  "estilo": "piedra con tejas",
+  "sprite": "/game/el-dorado/clanes/castillo/torre_square_media_tejado.png",
+  "tipo": "pieza",
+  "pxW": 48,
+  "pxH": 96,
+  "frameW": 48,
+  "frameH": 96,
+  "frames": 1,
+  "huella": [
+   3,
+   3
+  ],
+  "honor": 1500,
+  "stats": {
+   "resistencia": 85,
+   "defensa": 65,
+   "vigilancia": 10
+  },
+  "nota": "Torre cubierta de tejas rojas.",
+  "fuente": "CastleKingdom/02_Towers_Gatehouse/Prebuilt_Towers/square_tower_medium_roofed_48x96.png"
+ },
+ {
+  "id": "torre_square_alta",
+  "nombre": "Torre cuadrada alta",
+  "categoria": "torres",
+  "estilo": "piedra noble",
+  "sprite": "/game/el-dorado/clanes/castillo/torre_square_alta.png",
+  "tipo": "pieza",
+  "pxW": 48,
+  "pxH": 112,
+  "frameW": 48,
+  "frameH": 112,
+  "frames": 1,
+  "huella": [
+   3,
+   3
+  ],
+  "honor": 2000,
+  "stats": {
+   "resistencia": 100,
+   "defensa": 85,
+   "vigilancia": 14
+  },
+  "nota": "Gran alcance de vigilancia.",
+  "fuente": "CastleKingdom/02_Towers_Gatehouse/Prebuilt_Towers/square_tower_tall_48x112.png"
+ },
+ {
+  "id": "torre_square_alta_tejado",
+  "nombre": "Torre cuadrada alta con tejado",
+  "categoria": "torres",
+  "estilo": "piedra imperial",
+  "sprite": "/game/el-dorado/clanes/castillo/torre_square_alta_tejado.png",
+  "tipo": "pieza",
+  "pxW": 48,
+  "pxH": 112,
+  "frameW": 48,
+  "frameH": 112,
+  "frames": 1,
+  "huella": [
+   3,
+   3
+  ],
+  "honor": 2400,
+  "stats": {
+   "resistencia": 100,
+   "defensa": 80,
+   "vigilancia": 14
+  },
+  "nota": "La torre más alta del catálogo.",
+  "fuente": "CastleKingdom/02_Towers_Gatehouse/Prebuilt_Towers/square_tower_tall_roofed_48x112.png"
+ },
+ {
+  "id": "casa_aldea_a",
+  "nombre": "Casa de aldea",
+  "categoria": "edificios",
+  "estilo": "madera y tejas",
+  "sprite": "/game/el-dorado/clanes/castillo/casa_aldea_a.png",
+  "tipo": "pieza",
+  "pxW": 48,
+  "pxH": 48,
+  "frameW": 48,
+  "frameH": 48,
+  "frames": 1,
+  "huella": [
+   3,
+   2
+  ],
+  "honor": 200,
+  "stats": {
+   "poblacion": 4
+  },
+  "nota": "Vivienda pequeña.",
+  "fuente": "aldea/buildings/village-cottage-a.png"
+ },
+ {
+  "id": "casa_aldea_b",
+  "nombre": "Casa de aldea grande",
+  "categoria": "edificios",
+  "estilo": "madera y tejas",
+  "sprite": "/game/el-dorado/clanes/castillo/casa_aldea_b.png",
+  "tipo": "pieza",
+  "pxW": 44,
+  "pxH": 44,
+  "frameW": 44,
+  "frameH": 44,
+  "frames": 1,
+  "huella": [
+   3,
+   2
+  ],
+  "honor": 450,
+  "stats": {
+   "poblacion": 8
+  },
+  "nota": "Vivienda grande.",
+  "fuente": "aldea/buildings/village-cottage-b.png"
+ },
+ {
+  "id": "posada",
+  "nombre": "Posada",
+  "categoria": "edificios",
+  "estilo": "madera y tejas",
+  "sprite": "/game/el-dorado/clanes/castillo/posada.png",
+  "tipo": "pieza",
+  "pxW": 64,
+  "pxH": 56,
+  "frameW": 64,
+  "frameH": 56,
+  "frames": 1,
+  "huella": [
+   4,
+   2
+  ],
+  "honor": 900,
+  "stats": {
+   "poblacion": 10
+  },
+  "nota": "Aloja viajeros.",
+  "fuente": "aldea/buildings/village-tavern.png"
+ },
+ {
+  "id": "herreria",
+  "nombre": "Herrería",
+  "categoria": "edificios",
+  "estilo": "piedra y madera",
+  "sprite": "/game/el-dorado/clanes/castillo/herreria.png",
+  "tipo": "pieza",
+  "pxW": 48,
+  "pxH": 48,
+  "frameW": 48,
+  "frameH": 48,
+  "frames": 1,
+  "huella": [
+   3,
+   2
+  ],
+  "honor": 2000,
+  "stats": {
+   "produccion": 5
+  },
+  "nota": "Forja del clan.",
+  "fuente": "aldea/buildings/village-blacksmith.png"
+ },
+ {
+  "id": "establo",
+  "nombre": "Establo",
+  "categoria": "edificios",
+  "estilo": "madera",
+  "sprite": "/game/el-dorado/clanes/castillo/establo.png",
+  "tipo": "pieza",
+  "pxW": 56,
+  "pxH": 40,
+  "frameW": 56,
+  "frameH": 40,
+  "frames": 1,
+  "huella": [
+   4,
+   2
+  ],
+  "honor": 1100,
+  "stats": {
+   "almacenamiento": 20
+  },
+  "nota": "Monturas y carretas.",
+  "fuente": "aldea/buildings/village-stable.png"
+ },
+ {
+  "id": "tienda",
+  "nombre": "Tienda",
+  "categoria": "edificios",
+  "estilo": "madera y tejas",
+  "sprite": "/game/el-dorado/clanes/castillo/tienda.png",
+  "tipo": "pieza",
+  "pxW": 48,
+  "pxH": 48,
+  "frameW": 48,
+  "frameH": 48,
+  "frames": 1,
+  "huella": [
+   3,
+   2
+  ],
+  "honor": 700,
+  "stats": {
+   "produccion": 3
+  },
+  "nota": "Comercio de barrio.",
+  "fuente": "aldea/buildings/village-shop.png"
+ },
+ {
+  "id": "puesto_mercado",
+  "nombre": "Puesto de mercado",
+  "categoria": "edificios",
+  "estilo": "madera",
+  "sprite": "/game/el-dorado/clanes/castillo/puesto_mercado.png",
+  "tipo": "pieza",
+  "pxW": 40,
+  "pxH": 36,
+  "frameW": 40,
+  "frameH": 36,
+  "frames": 1,
+  "huella": [
+   3,
+   2
+  ],
+  "honor": 150,
+  "stats": {
+   "produccion": 1
+  },
+  "nota": "Puesto abierto.",
+  "fuente": "aldea/buildings/village-market-stall.png"
+ },
+ {
+  "id": "molino",
+  "nombre": "Molino de viento",
+  "categoria": "edificios",
+  "estilo": "madera",
+  "sprite": "/game/el-dorado/clanes/castillo/molino.png",
+  "tipo": "pieza",
+  "pxW": 48,
+  "pxH": 64,
+  "frameW": 48,
+  "frameH": 64,
+  "frames": 1,
+  "huella": [
+   3,
+   2
+  ],
+  "honor": 1600,
+  "stats": {
+   "produccion": 8
+  },
+  "nota": "Muele el grano del distrito agrícola.",
+  "fuente": "aldea/buildings/village-windmill.png"
+ },
+ {
+  "id": "iglesia",
+  "nombre": "Iglesia",
+  "categoria": "edificios",
+  "estilo": "piedra tallada",
+  "sprite": "/game/el-dorado/clanes/castillo/iglesia.png",
+  "tipo": "pieza",
+  "pxW": 48,
+  "pxH": 64,
+  "frameW": 48,
+  "frameH": 64,
+  "frames": 1,
+  "huella": [
+   3,
+   2
+  ],
+  "honor": 3000,
+  "stats": {
+   "poblacion": 20
+  },
+  "nota": "Edificio de culto.",
+  "fuente": "aldea/buildings/village-church.png"
+ },
+ {
+  "id": "estatua_caballero",
+  "nombre": "Estatua de caballero",
+  "categoria": "decoracion",
+  "estilo": "piedra tallada",
+  "sprite": "/game/el-dorado/clanes/castillo/estatua_caballero.png",
+  "tipo": "pieza",
+  "pxW": 32,
+  "pxH": 48,
+  "frameW": 32,
+  "frameH": 48,
+  "frames": 1,
+  "huella": [
+   2,
+   1
+  ],
+  "honor": 250,
+  "stats": {},
+  "nota": "Escultura de plaza.",
+  "fuente": "CastleKingdom/01_Castle_Exterior/Courtyard_Props/statue_knight_32x48.png"
+ },
+ {
+  "id": "estatua_reina",
+  "nombre": "Estatua de la reina",
+  "categoria": "decoracion",
+  "estilo": "piedra noble",
+  "sprite": "/game/el-dorado/clanes/castillo/estatua_reina.png",
+  "tipo": "pieza",
+  "pxW": 32,
+  "pxH": 48,
+  "frameW": 32,
+  "frameH": 48,
+  "frames": 1,
+  "huella": [
+   2,
+   1
+  ],
+  "honor": 300,
+  "stats": {},
+  "nota": "Escultura de plaza.",
+  "fuente": "CastleKingdom/01_Castle_Exterior/Courtyard_Props/statue_queen_32x48.png"
+ },
+ {
+  "id": "estatua_leon",
+  "nombre": "Estatua de león",
+  "categoria": "decoracion",
+  "estilo": "piedra noble",
+  "sprite": "/game/el-dorado/clanes/castillo/estatua_leon.png",
+  "tipo": "pieza",
+  "pxW": 32,
+  "pxH": 48,
+  "frameW": 32,
+  "frameH": 48,
+  "frames": 1,
+  "huella": [
+   2,
+   1
+  ],
+  "honor": 300,
+  "stats": {},
+  "nota": "Escultura de plaza.",
+  "fuente": "CastleKingdom/01_Castle_Exterior/Courtyard_Props/statue_lion_32x48.png"
+ },
+ {
+  "id": "fuente_castillo",
+  "nombre": "Fuente del castillo",
+  "categoria": "decoracion",
+  "estilo": "piedra tallada",
+  "sprite": "/game/el-dorado/clanes/castillo/fuente_castillo.png",
+  "tipo": "pieza",
+  "pxW": 288,
+  "pxH": 48,
+  "frameW": 48,
+  "frameH": 48,
+  "frames": 6,
+  "huella": [
+   3,
+   3
+  ],
+  "honor": 600,
+  "stats": {},
+  "nota": "Fuente animada.",
+  "fuente": "CastleKingdom/01_Castle_Exterior/Courtyard_Props/castle_fountain_48x48_6f.png"
+ },
+ {
+  "id": "pozo_real",
+  "nombre": "Pozo real",
+  "categoria": "decoracion",
+  "estilo": "piedra tallada",
+  "sprite": "/game/el-dorado/clanes/castillo/pozo_real.png",
+  "tipo": "pieza",
+  "pxW": 32,
+  "pxH": 32,
+  "frameW": 32,
+  "frameH": 32,
+  "frames": 1,
+  "huella": [
+   2,
+   2
+  ],
+  "honor": 200,
+  "stats": {},
+  "nota": "Pozo de patio.",
+  "fuente": "CastleKingdom/01_Castle_Exterior/Courtyard_Props/royal_well_32x32.png"
+ },
+ {
+  "id": "jardinera_flores",
+  "nombre": "Jardinera de flores",
+  "categoria": "decoracion",
+  "estilo": "madera",
+  "sprite": "/game/el-dorado/clanes/castillo/jardinera_flores.png",
+  "tipo": "pieza",
+  "pxW": 16,
+  "pxH": 16,
+  "frameW": 16,
+  "frameH": 16,
+  "frames": 1,
+  "huella": [
+   1,
+   1
+  ],
+  "honor": 40,
+  "stats": {},
+  "nota": "Jardinera pequeña.",
+  "fuente": "CastleKingdom/01_Castle_Exterior/Courtyard_Props/planter_flowers_16x16.png"
+ },
+ {
+  "id": "jardinera_topiario",
+  "nombre": "Topiario",
+  "categoria": "decoracion",
+  "estilo": "vegetal",
+  "sprite": "/game/el-dorado/clanes/castillo/jardinera_topiario.png",
+  "tipo": "pieza",
+  "pxW": 16,
+  "pxH": 16,
+  "frameW": 16,
+  "frameH": 16,
+  "frames": 1,
+  "huella": [
+   1,
+   1
+  ],
+  "honor": 60,
+  "stats": {},
+  "nota": "Arbusto recortado.",
+  "fuente": "CastleKingdom/01_Castle_Exterior/Courtyard_Props/planter_topiary_16x16.png"
+ },
+ {
+  "id": "barandal_caballos",
+  "nombre": "Barra para caballos",
+  "categoria": "decoracion",
+  "estilo": "madera",
+  "sprite": "/game/el-dorado/clanes/castillo/barandal_caballos.png",
+  "tipo": "pieza",
+  "pxW": 32,
+  "pxH": 16,
+  "frameW": 32,
+  "frameH": 16,
+  "frames": 1,
+  "huella": [
+   2,
+   1
+  ],
+  "honor": 50,
+  "stats": {},
+  "nota": "Amarre de monturas.",
+  "fuente": "CastleKingdom/01_Castle_Exterior/Courtyard_Props/hitching_rail_32x16.png"
+ },
+ {
+  "id": "barril",
+  "nombre": "Barril",
+  "categoria": "decoracion",
+  "estilo": "madera",
+  "sprite": "/game/el-dorado/clanes/castillo/barril.png",
+  "tipo": "pieza",
+  "pxW": 16,
+  "pxH": 20,
+  "frameW": 16,
+  "frameH": 20,
+  "frames": 1,
+  "huella": [
+   1,
+   1
+  ],
+  "honor": 45,
+  "stats": {
+   "almacenamiento": 1
+  },
+  "nota": "Barril de almacenaje.",
+  "fuente": "aldea/items/village-barrel.png"
+ },
+ {
+  "id": "caja",
+  "nombre": "Caja",
+  "categoria": "decoracion",
+  "estilo": "madera",
+  "sprite": "/game/el-dorado/clanes/castillo/caja.png",
+  "tipo": "pieza",
+  "pxW": 20,
+  "pxH": 20,
+  "frameW": 20,
+  "frameH": 20,
+  "frames": 1,
+  "huella": [
+   2,
+   1
+  ],
+  "honor": 40,
+  "stats": {
+   "almacenamiento": 1
+  },
+  "nota": "Caja de madera.",
+  "fuente": "aldea/items/village-crate-32.png"
+ },
+ {
+  "id": "carreta",
+  "nombre": "Carreta",
+  "categoria": "decoracion",
+  "estilo": "madera",
+  "sprite": "/game/el-dorado/clanes/castillo/carreta.png",
+  "tipo": "pieza",
+  "pxW": 40,
+  "pxH": 24,
+  "frameW": 40,
+  "frameH": 24,
+  "frames": 1,
+  "huella": [
+   3,
+   1
+  ],
+  "honor": 120,
+  "stats": {},
+  "nota": "Carreta de carga.",
+  "fuente": "aldea/items/village-cart.png"
+ },
+ {
+  "id": "farola",
+  "nombre": "Farola",
+  "categoria": "decoracion",
+  "estilo": "hierro",
+  "sprite": "/game/el-dorado/clanes/castillo/farola.png",
+  "tipo": "pieza",
+  "pxW": 12,
+  "pxH": 32,
+  "frameW": 12,
+  "frameH": 32,
+  "frames": 1,
+  "huella": [
+   1,
+   1
+  ],
+  "honor": 60,
+  "stats": {},
+  "nota": "Poste de luz.",
+  "fuente": "aldea/environment/village-lamppost-32.png"
+ },
+ {
+  "id": "banco",
+  "nombre": "Banco",
+  "categoria": "decoracion",
+  "estilo": "madera",
+  "sprite": "/game/el-dorado/clanes/castillo/banco.png",
+  "tipo": "pieza",
+  "pxW": 28,
+  "pxH": 16,
+  "frameW": 28,
+  "frameH": 16,
+  "frames": 1,
+  "huella": [
+   2,
+   1
+  ],
+  "honor": 35,
+  "stats": {},
+  "nota": "Banco de plaza.",
+  "fuente": "aldea/furniture/village-bench.png"
+ }
+]

@@ -636,6 +636,12 @@ test("fortaleza: cada mejora temprana agrega arquitectura propia al edificio cor
     /if \(establos >= 5\)/,
     /if \(almacen >= 3\)/,
     /if \(almacen >= 5\)/,
+    /if \(salon >= 3\)/,
+    /if \(biblioteca >= 5\)/,
+    /if \(cuartel >= 3\)/,
+    /if \(herreria >= 5\)/,
+    /if \(establos >= 3\)/,
+    /function edificiosPueblo/,
     /if \(nivel >= 3\)/,
     /if \(nivel >= 5\)/,
   ]) assert.match(source, pattern);

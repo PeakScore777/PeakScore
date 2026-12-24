@@ -7,7 +7,9 @@ import styles from "@/components/game/clanes/clanes.module.css";
 import EjercitoPantalla from "@/components/game/clanes/EjercitoPantalla";
 import MundoClanes from "@/components/game/clanes/MundoClanes";
 import { ETAPAS } from "@/components/game/clanes/fortaleza";
-import FortalezaPantalla, { ESTRUCTURA, sumaNiveles } from "@/components/game/clanes/FortalezaPantalla";
+import ConstructorReino from "@/components/game/clanes/ConstructorReino";
+import { ESTRUCTURA, sumaNiveles } from "@/components/game/clanes/FortalezaPantalla";
+import { TIPO_POR_ID } from "@/lib/game/clanes/mundo/edificios";
 import { Avisos, Icono, MonedaImg, useAvisos, type NombreIcono } from "@/components/game/clanes/ui";
 import { ZONAS } from "@/lib/game/clanes/mundo/zonas";
 import type { Lote } from "@/lib/game/clanes/mundo/territorio";
@@ -53,9 +55,9 @@ type EstadoEjercitoMapa = {
 };
 type Pregunta = { asignacion: string; enunciado: string; pasaje: string | null; pasajeTitulo: string | null; opciones: string[]; materia: string; dificultad: number };
 
-const TABS = ["mapa", "clan", "fortaleza", "honor", "ejercito", "exploracion", "guerras", "historial", "buscar"] as const;
-const TAB_LABEL: Record<(typeof TABS)[number], string> = { mapa: "Mapa", clan: "Mi clan", fortaleza: "Fortaleza", honor: "Honor", ejercito: "Ejército", exploracion: "Explorar", guerras: "Guerras", historial: "Historial", buscar: "Buscar" };
-const TAB_ICONO: Record<(typeof TABS)[number], NombreIcono> = { mapa: "mapa", clan: "clan", fortaleza: "fortaleza", honor: "honor", ejercito: "ejercito", exploracion: "exploracion", guerras: "guerras", historial: "historial", buscar: "buscar" };
+const TABS = ["mapa", "clan", "construir", "honor", "ejercito", "exploracion", "guerras", "historial", "buscar"] as const;
+const TAB_LABEL: Record<(typeof TABS)[number], string> = { mapa: "Mapa", clan: "Mi clan", construir: "Construir", honor: "Honor", ejercito: "Ejército", exploracion: "Explorar", guerras: "Guerras", historial: "Historial", buscar: "Buscar" };
+const TAB_ICONO: Record<(typeof TABS)[number], NombreIcono> = { mapa: "mapa", clan: "clan", construir: "fortaleza", honor: "honor", ejercito: "ejercito", exploracion: "exploracion", guerras: "guerras", historial: "historial", buscar: "buscar" };
 const ROL: Record<Rol, string> = { lider: "Líder", colider: "Colíder", oficial: "Oficial", miembro: "Miembro" };
 const REGION: Record<string, string> = Object.fromEntries(ZONAS.map((z) => [z.id, z.nombre]));
 const EMBLEMAS = ["sol", "jaguar", "condor", "serpiente", "luna", "montana", "rana", "colibri", "mascara", "espiral"];
@@ -361,11 +363,14 @@ export default function ClanesApp() {
           </section>
         )}
 
-        {tab === "fortaleza" && clan && panel.estructuras && (
-          <FortalezaPantalla clan={clan} estructuras={panel.estructuras} costos={panel.costos} puedeMejorar={Boolean(puede("mejorar"))}
-            coins={coins} lotes={(panel.terrenos?.[clan.id] ?? []).length} modoAdmin={Boolean(panel.modoAdminPruebas)}
-            onMejorar={async (k) => { const r = await act({ accion: "mejorar", estructura: k }); return r.ok; }} />
-        )}
+        {tab === "construir" && clan && (() => {
+          const f = panel.fortalezas.find((q) => q.id === clan.id);
+          if (!f) return <p className={styles.error}>No se encontró la plaza de tu clan.</p>;
+          const plaza = plazaDeClan(f.id, f.region, f.x, f.y);
+          const viejos = (panel.edificios?.[clan.id] ?? []).flatMap((q) => { const t = TIPO_POR_ID.get(q.tipo); return t ? [{ x: q.x, y: q.y, w: t.w, h: t.h }] : []; });
+          return <ConstructorReino plaza={plaza} nivel={Math.max(1, clan.nivel)} lotes={panel.terrenos?.[clan.id] ?? []} edificiosViejos={viejos}
+            honorInicial={(clan as unknown as { honor_disponible?: number }).honor_disponible ?? 0} colorClan={clan.color} avisar={avisar} />;
+        })()}
 
         {tab === "honor" && clan && (
           <section className={styles.grid2}>

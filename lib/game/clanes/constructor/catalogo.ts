@@ -32,7 +32,7 @@ export type Pieza = {
 };
 
 export const CELDA = 16;
-export const CATALOGO = datos as Pieza[];
+export const CATALOGO = datos as unknown as Pieza[];
 export const PIEZA_POR_ID = new Map(CATALOGO.map((p) => [p.id, p]));
 
 /** Huella tras girar 90° `rot` veces (0..3). */
@@ -47,6 +47,5 @@ export const SIN_ARTE: { pieza: string; motivo: string }[] = [
   { pieza: "Muralla reforzada e imperial", motivo: "Solo hay dos estilos de piedra (clara y oscura) y sus versiones agrietada/rota." },
   { pieza: "Torres de madera y torres de arqueros", motivo: "Todas las torres del pack son de piedra." },
   { pieza: "Cuartel, biblioteca, almacén, salón del trono, palacio y edificio administrativo", motivo: "El pack trae sus interiores, no fachadas exteriores." },
-  { pieza: "Fosos con esquinas y entradas", motivo: "La hoja del foso existe, pero el constructor del foso es de la Etapa 2." },
-  { pieza: "Árboles ornamentales, caminos y escaleras", motivo: "Caminos y escaleras tienen arte (Etapa 2); no hay árbol ornamental propio del castillo." },
+  { pieza: "Árbol ornamental", motivo: "El pack del castillo no trae árboles propios; no se sustituye por uno de otro estilo." },
 ];

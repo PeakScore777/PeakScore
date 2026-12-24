@@ -31,10 +31,10 @@ test("una muralla dentro de las propiedades se acepta y una fuera del territorio
   assert.match(lejos.motivo, /propiedades|mapa|agua/);
 });
 
-test("no se puede construir sobre el castillo ni sobre otra pieza", () => {
+test("no se puede construir sobre la plaza fundacional ni sobre otra pieza", () => {
   const sobreCastillo = C.validarPieza(ctx(), { pieza: "muro_piedra_clara", gx: gxBase, gy: gyBase, rot: 0 });
   assert.equal(sobreCastillo.ok, false);
-  assert.match(sobreCastillo.motivo, /castillo/);
+  assert.match(sobreCastillo.motivo, /plaza fundacional/);
   const g = primeraLibre();
   const colocada = { id: "a", pieza: "muro_piedra_clara", variante: "", ...g, rot: 0, w: 1, h: 1 };
   const doble = C.validarPieza(ctx({ piezas: [colocada] }), { pieza: "muro_piedra_oscura", ...g, rot: 0 });

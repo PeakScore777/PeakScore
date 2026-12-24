@@ -16,6 +16,14 @@ CELDA = 16
 P = []
 def add(*a): P.append(a)
 
+# ---- Caminos y foso (autotile con suelo transparente; el foso va "invertido": la pieza colocada es el agua)
+add("camino_adoquin", "Camino de adoquín", "decoracion", "piedra irregular", CK + "01_Castle_Exterior/Courtyard/cobble_over_grass_47.png", "autotile", (1, 1), 25, dict(), "Camino que se une solo con los vecinos y con los accesos.")
+add("camino_losas", "Camino de losas", "decoracion", "piedra tallada", CK + "01_Castle_Exterior/Courtyard/flagstone_over_grass_47.png", "autotile", (1, 1), 35, dict(), "Camino de losas regulares.")
+add("camino_ladrillo", "Camino de ladrillo", "decoracion", "ladrillo", CK + "01_Castle_Exterior/Courtyard/herringbone_brick_over_grass_47.png", "autotile", (1, 1), 45, dict(), "Camino de ladrillo en espiga.")
+add("foso", "Foso de agua", "fortificaciones", "agua", CK + "03_Moat_Water_Animated/moat_grass_bank_over_water_47_6f.png", "autotile", (1, 1), 60, dict(defensa=30), "Canal de agua animada con orillas y esquinas. Impide el paso a pie.")
+# ---- Escaleras
+add("escalera_muro", "Escalera al adarve", "decoracion", "piedra tallada", CK + "01_Castle_Exterior/Stairs/wall_stairs_light_16x32.png", "pieza", (1, 1), 80, dict(), "Sube al camino de ronda de la muralla.")
+add("escalera_patio", "Escalinata de patio", "decoracion", "piedra tallada", CK + "01_Castle_Exterior/Stairs/courtyard_steps_32_32x32.png", "pieza", (2, 1), 120, dict(), "Escalinata de dos celdas de ancho.")
 # ---- FORTIFICACIONES: muros que se auto-conectan (hoja 47 con "overlay": suelo transparente, se ve el césped del mundo)
 add("muro_piedra_clara", "Muralla de piedra clara", "fortificaciones", "piedra tallada", CK + "01_Castle_Exterior/Curtain_Walls/castle_wall_light_overlay_47.png", "autotile", (1, 1), 350, dict(resistencia=60, defensa=40), "Almenas y camino de ronda. Se conecta sola con las vecinas.")
 add("muro_piedra_oscura", "Muralla de piedra oscura", "fortificaciones", "piedra noble", CK + "01_Castle_Exterior/Curtain_Walls/castle_wall_dark_overlay_47.png", "autotile", (1, 1), 420, dict(resistencia=75, defensa=50), "Piedra más densa, mayor resistencia.")
@@ -57,6 +65,19 @@ add("carreta", "Carreta", "decoracion", "madera", VP + "items/village-cart.png",
 add("farola", "Farola", "decoracion", "hierro", VP + "environment/village-lamppost-32.png", "pieza", (0, 0), 60, dict(), "Poste de luz.")
 add("banco", "Banco", "decoracion", "madera", VP + "furniture/village-bench.png", "pieza", (0, 0), 35, dict(), "Banco de plaza.")
 
+def overlay(src, dest, tile_ref):
+    """Hoja de autotile con el suelo (césped/agua base) transparente: la pieza se asienta sobre el terreno real del mundo, sin parches de otro verde.
+    Se toman los colores de la pieza de suelo liso (tile_ref) y se vuelven transparentes en toda la hoja."""
+    im = Image.open(src).convert("RGBA")
+    c, r = tile_ref % 8, tile_ref // 8
+    ref = im.crop((c * 16, r * 16, c * 16 + 16, r * 16 + 16))
+    suelo = {px for px in ref.getdata() if px[3] > 0}
+    px = im.load()
+    for y in range(im.height):
+        for x in range(im.width):
+            if px[x, y] in suelo: px[x, y] = (0, 0, 0, 0)
+    im.save(dest)
+
 out = []
 os.makedirs(DEST, exist_ok=True)
 for (id_, nombre, cat, estilo, src, tipo, huella, honor, stats, nota) in P:
@@ -69,15 +90,20 @@ for (id_, nombre, cat, estilo, src, tipo, huella, honor, stats, nota) in P:
         frames = int(base.split("f.png")[0].split("_")[-1])
     # Las hojas animadas de este pack son tiras horizontales de N cuadros iguales.
     fw, fh = (w // frames, h)
-    assert w % frames == 0, id_
-    if tipo == "autotile": fw, fh, frames = CELDA, CELDA, 1
+    if tipo != "autotile": assert w % frames == 0, id_
+    if tipo == "autotile":
+        frames = 6 if "_6f" in base else 1
+        fw, fh = CELDA, CELDA
     # huella (0,0) = pieza de aldea: se deduce de su sprite (celdas completas hacia arriba, mínimo 1)
     hw, hh = huella
     if hw == 0: hw, hh = max(1, -(-fw // CELDA)), max(1, -(-(-(-fh // CELDA)) // 2))
     nombre_png = id_ + ".png"
-    shutil.copyfile(src, DEST + nombre_png)
+    if tipo == "autotile" and ("over_grass" in base or "moat_grass_bank" in base):
+        overlay(src, DEST + nombre_png, 46 if "moat" in base else 47)
+    else:
+        shutil.copyfile(src, DEST + nombre_png)
     out.append(dict(id=id_, nombre=nombre, categoria=cat, estilo=estilo, sprite="/game/el-dorado/clanes/castillo/" + nombre_png,
-                    tipo=tipo, pxW=w, pxH=h, frameW=fw, frameH=fh, frames=frames, huella=[hw, hh], honor=honor, stats=stats, nota=nota,
+                    tipo=tipo, inverso=("moat_grass_bank" in base), pxW=w, pxH=h, frameW=fw, frameH=fh, frames=frames, huella=[hw, hh], honor=honor, stats=stats, nota=nota,
                     fuente=src.replace(CK, "CastleKingdom/").replace(VP, "aldea/")))
 json.dump(out, open("lib/game/clanes/constructor/catalogo.json", "w"), ensure_ascii=False, indent=1)
 print(len(out), "piezas")

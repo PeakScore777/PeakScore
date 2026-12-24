@@ -31,8 +31,8 @@ export type Contexto = {
 
 const tmp = muestraNueva();
 
-/** Zona que ocupa el castillo antiguo en el centro. Se libera cuando se retire la fortaleza fija (migración). */
-export const RESERVA_CASTILLO = { x0: -42, y0: -30, x1: 42, y1: 34 };
+/** Plaza fundacional: el estandarte del clan queda en el centro (3×3 celdas) y nada se construye encima. El resto del terreno es libre. */
+export const RESERVA_PLAZA = { x0: -6, y0: -6, x1: 6, y1: 6 };
 
 const clave = (x: number, y: number) => x + "," + y;
 /** Mapa de ocupación: celda → índice de pieza. */
@@ -56,15 +56,15 @@ export function huellaDe(p: Pieza, pet: Peticion): Huella {
   return { gx: pet.gx, gy: pet.gy, w, h };
 }
 
-function celdaValida(ctx: Contexto, zonas: Punto[][], gx: number, gy: number): string | null {
+export function motivoCelda(ctx: Contexto, zonas: Punto[][], gx: number, gy: number): string | null {
   const cx = centroCelda(gx), cy = centroCelda(gy);
   if (cx < 200 || cy < 200 || cx > MUNDO - 200 || cy > MUNDO - 200) return "Eso queda fuera del mapa.";
   if (!zonas.some((z) => dentroPoly(z, cx, cy))) return "Todo debe quedar dentro de tus propiedades.";
   const m = campo(cx, cy, tmp, 0);
   if (m.E < SEA + 0.012) return "No se puede construir sobre agua.";
   if (m.lava > 0.02 || m.nieve > 0.85) return "Ese suelo es de lava o hielo.";
-  const dx = cx - ctx.plaza.x, dy = cy - ctx.plaza.y, R = RESERVA_CASTILLO;
-  if (dx > R.x0 - M_CELDA && dx < R.x1 + M_CELDA && dy > R.y0 - M_CELDA && dy < R.y1 + M_CELDA) return "Ahí está el castillo.";
+  const dx = cx - ctx.plaza.x, dy = cy - ctx.plaza.y, R = RESERVA_PLAZA;
+  if (dx > R.x0 - M_CELDA && dx < R.x1 + M_CELDA && dy > R.y0 - M_CELDA && dy < R.y1 + M_CELDA) return "Ahí está la plaza fundacional del clan.";
   for (const e of ctx.edificiosViejos ?? []) if (Math.abs(cx - e.x) < e.w / 2 + 2 && Math.abs(cy - e.y) < e.h / 2 + 2) return "Ya hay un edificio ahí.";
   return null;
 }
@@ -82,14 +82,14 @@ export function validarPieza(ctx: Contexto, pet: Peticion, ocup: Map<string, str
   if (ctx.piezas.length >= MAX_PIEZAS) return { ok: false, motivo: `Un reino admite hasta ${MAX_PIEZAS} piezas.` };
   for (let i = 0; i < h.w; i++) for (let j = 0; j < h.h; j++) {
     if (ocup.has(clave(h.gx + i, h.gy + j))) return { ok: false, motivo: "Ya hay una pieza ahí." };
-    const mal = celdaValida(ctx, zonas, h.gx + i, h.gy + j);
+    const mal = motivoCelda(ctx, zonas, h.gx + i, h.gy + j);
     if (mal) return { ok: false, motivo: mal };
   }
   const avisos: string[] = [];
   // Acceso: un edificio necesita al menos una celda libre pegada a su perímetro (por donde se entra).
   if (p.categoria === "edificios") {
     let libre = false;
-    const prueba = (x: number, y: number) => { if (!libre && !ocup.has(clave(x, y)) && !celdaValida(ctx, zonas, x, y)) libre = true; };
+    const prueba = (x: number, y: number) => { if (!libre && !ocup.has(clave(x, y)) && !motivoCelda(ctx, zonas, x, y)) libre = true; };
     for (let i = -1; i <= h.w; i++) { prueba(h.gx + i, h.gy - 1); prueba(h.gx + i, h.gy + h.h); }
     for (let j = 0; j < h.h; j++) { prueba(h.gx - 1, h.gy + j); prueba(h.gx + h.w, h.gy + j); }
     if (!libre) return { ok: false, motivo: "El edificio necesita al menos una celda libre al lado para acceder a él." };
@@ -122,4 +122,15 @@ export function validarLote(ctx: Contexto, items: Peticion[]): { ok: true; honor
     for (let i = 0; i < h.w; i++) for (let j = 0; j < h.h; j++) ocup.set(clave(h.gx + i, h.gy + j), "n" + k);
   }
   return { ok: true, honor, huellas, avisos: [...new Set(avisos)] };
+}
+
+/** Clasificación de cada celda para pintar el suelo del editor: 0 fuera · 1 construible · 2 agua o lava · 3 castillo/edificio viejo. */
+export function mapaSuelo(ctx: Contexto, g0x: number, g0y: number, ancho: number, alto: number): Uint8Array {
+  const zonas = zonasDelClan(ctx.plaza, ctx.nivel, ctx.lotes);
+  const out = new Uint8Array(ancho * alto);
+  for (let j = 0; j < alto; j++) for (let i = 0; i < ancho; i++) {
+    const mal = motivoCelda(ctx, zonas, g0x + i, g0y + j);
+    out[j * ancho + i] = mal === null ? 1 : mal.startsWith("Todo debe") || mal.startsWith("Eso queda fuera") ? 0 : /agua|lava/.test(mal) ? 2 : 3;
+  }
+  return out;
 }

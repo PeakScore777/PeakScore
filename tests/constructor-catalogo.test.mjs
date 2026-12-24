@@ -42,9 +42,9 @@ test("el coste crece con el tamaño, el material y la función: una torre alta c
   for (const p of deco) assert.ok(p.honor <= 600);
 });
 
-test("los muros auto-conectables son hojas de 47 piezas de 8×6 celdas de 16 px", () => {
+test("los muros auto-conectables son hojas de 47 piezas de 8×6 celdas de 16 px (una por fotograma)", () => {
   for (const p of CATALOGO.filter((p) => p.tipo === "autotile")) {
-    assert.equal(p.pxW, 128); assert.equal(p.pxH, 96);
+    assert.equal(p.pxW, 128); assert.equal(p.pxH, 96 * p.frames);
     assert.deepEqual(p.huella, [1, 1]);
   }
 });

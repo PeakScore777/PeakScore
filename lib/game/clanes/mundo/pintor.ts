@@ -3,7 +3,7 @@ import { redes } from "./rutas";
 import { decalesEn, objetosEn, type Obj } from "./objetos";
 import { hash2, smooth, vnoise } from "./ruido";
 import { MUNDO } from "./zonas";
-import { dentroDe, type Circulo } from "./territorio";
+import { rectanguloTocaTerritorio, type Circulo } from "./territorio";
 import type { Sprites } from "./sprites";
 import { crearLienzo, ctx2d, type Imagen, type Lienzo } from "./lienzo";
 
@@ -18,12 +18,24 @@ export const TEX = 256;
 /** Territorios de clanes: dentro de ellos se talan árboles, matas y rocas (cada worker recibe su copia). */
 let TERR: Circulo[] = [];
 export function setTerritorios(c: Circulo[]) { TERR = c; }
-const NATURAL = /^(sr:arbol|sv:tree|sv:bush|sv:rock|sv:stump|sv:tall_grass|sv:mushrooms|sv:flowers|p:palma|p:acacia|p:muerto|p:frailejon|p:cactus)/;
+const NATURAL = /^(sr:arbol|sv:tree|sv:bush|sv:rock|sv:stump|sv:tall_grass|sv:reeds|sv:mushrooms|sv:flowers|p:palma|p:acacia|p:muerto|p:frailejon|p:cactus)/;
 const ARBOL_GRANDE = /^(sr:arbol|sv:tree|p:palma|p:acacia|p:muerto)/;
 /** Margen visual para limpiar también copas y ramas que sobresalen de la línea territorial. */
 export const margenDespeje = (kind: string) => ARBOL_GRANDE.test(kind) ? 14 : 8;
-const talado = (T: Circulo[], o: { k: string; x: number; y: number }) =>
-  T.length > 0 && NATURAL.test(o.k) && dentroDe(T, o.x, o.y, margenDespeje(o.k));
+const talado = (T: Circulo[], o: { k: string; x: number; y: number }, mpt: number, w: number, h: number) => {
+  if (!T.length || !NATURAL.test(o.k)) return false;
+  // Se comprueba la huella visible completa del sprite, no solo el punto de apoyo.
+  // Las copas que invaden el territorio también desaparecen del mapa.
+  const margen = margenDespeje(o.k);
+  const ancho = w * mpt, alto = h * mpt;
+  return rectanguloTocaTerritorio(
+    T,
+    o.x - ancho * 0.48 - margen,
+    o.y - alto * 0.96 - margen,
+    o.x + ancho * 0.48 + margen,
+    o.y - alto * 0.02 + margen,
+  );
+};
 /** Metros por texel de cada nivel de detalle (el 0 coincide con los píxeles del arte). */
 export const MPT = [0.14, 0.56, 2.24, 8.96, 35.84];
 export const NLOD = MPT.length;
@@ -268,12 +280,12 @@ export function pintarChunk(lod: number, cx: number, cy: number, sp: Sprites): C
     objs.sort((a, b) => a.y - b.y);
     const items: { s: Lienzo; x: number; y: number; k: string }[] = [];
     for (const ob of objs) {
-      if (talado(TC, ob)) continue;
       const grande = ob.k.startsWith("sr:casa") || ob.k.startsWith("vb:") || ob.k === "p:piramide" || ob.k === "p:torre" || ob.k === "p:cueva" || ob.k === "p:bocamina" || ob.k === "p:arco" || ob.k === "p:cascada";
       if (lod === 3 && !grande) continue;
       const s = sp.escalado(ob.k, mpt, Math.floor(hash2(Math.round(ob.x), Math.round(ob.y), 3) * 3));
       if (!s) continue;
       if (lod === 2 && !grande && s.width < 4 && s.height < 4) continue;
+      if (talado(TC, ob, mpt, s.width, s.height)) continue;
       const px = (ob.x - x0) / mpt, py = (ob.y - y0) / mpt;
       // El sprite crece hacia arriba desde su base: toca este pedazo si la base está dentro o hasta una altura por debajo.
       if (px < -s.width / 2 || px > TEX + s.width / 2 || py < 0 || py > TEX + s.height) continue;

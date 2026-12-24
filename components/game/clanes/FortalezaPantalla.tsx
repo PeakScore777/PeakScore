@@ -29,7 +29,7 @@ export function FortalezaVista({ clan, estructuras, pulso }: { clan: Pick<ClanBa
   // El renderizador trabaja con los 40 niveles reales: comprimirlos a 0–5 impedía desbloquear muros, puertas y edificios.
   const niveles = useMemo(() => Object.fromEntries(Object.entries(estructuras).map(([k, v]) => [k, Math.max(0, Math.min(40, v.nivel))])), [estructuras]);
   const suma = sumaNiveles(estructuras);
-  const etapaVisual = etapaFortaleza(estructuras.murallas?.nivel ?? 0);
+  const etapaVisual = etapaFortaleza(clan.etapa);
   useEffect(() => {
     let raf = 0;
     let alive = true;
@@ -84,7 +84,7 @@ export default function FortalezaPantalla({ clan, estructuras, costos, puedeMejo
   const [mejora, setMejora] = useState<Mejora | null>(null);
   const [pulso, setPulso] = useState(0);
   const suma = sumaNiveles(estructuras);
-  const etapaVisual = etapaFortaleza(estructuras.murallas?.nivel ?? 0);
+  const etapaVisual = etapaFortaleza(clan.etapa);
   const enObra = ESTRUCTURAS.filter((k) => estructuras[k] && !estructuras[k].lista).length;
   const cerrar = useCallback(() => setMejora(null), []);
 

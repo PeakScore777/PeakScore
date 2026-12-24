@@ -608,3 +608,47 @@ test("modo admin de Clanes: honor desacoplado del nivel, mejoras instantáneas y
   assert.match(pantalla, /trabajando\.has\(k\)/);
   assert.match(pantalla, /!modoAdmin && trabajando\.size > 0/);
 });
+
+test("fortaleza: murallas, torres y portón cambian de silueta antes de desbloquear el castillo de piedra", async () => {
+  const { readFileSync } = await import("node:fs");
+  const source = readFileSync(new URL("../components/game/clanes/fortaleza.ts", import.meta.url), "utf8");
+  assert.match(source, /nivelMurallas >= 5/);
+  assert.match(source, /nivelMurallas >= 6/);
+  assert.match(source, /nivelMurallas >= 7/);
+  assert.match(source, /if \(nivelTorres > 0\)/);
+  assert.match(source, /nivel >= 3[\s\S]*nivel >= 5[\s\S]*nivel >= 8[\s\S]*nivel >= 16[\s\S]*nivel >= 25/);
+  assert.match(source, /empalizada\(g, a, n\("murallas"\), n\("porton"\), n\("torres"\)/);
+  assert.match(source, /village-stone-wall/);
+});
+
+test("fortaleza: cada mejora temprana agrega arquitectura propia al edificio correspondiente", async () => {
+  const { readFileSync } = await import("node:fs");
+  const source = readFileSync(new URL("../components/game/clanes/fortaleza.ts", import.meta.url), "utf8");
+  for (const pattern of [
+    /const casaSalon = salon >= 25/,
+    /if \(salon >= 3\)/,
+    /if \(salon >= 5\)/,
+    /if \(biblioteca >= 5\)/,
+    /if \(cuartel >= 3\)/,
+    /if \(cuartel >= 5\)/,
+    /if \(herreria >= 5\)/,
+    /if \(establos >= 3\)/,
+    /if \(establos >= 5\)/,
+    /if \(almacen >= 3\)/,
+    /if \(almacen >= 5\)/,
+    /if \(nivel >= 3\)/,
+    /if \(nivel >= 5\)/,
+  ]) assert.match(source, pattern);
+});
+
+test("fortalezas del mapa: la API adjunta los niveles de estructuras reales de cada clan visible", async () => {
+  const { readFileSync } = await import("node:fs");
+  const api = readFileSync(new URL("../app/api/el-dorado/clanes/route.ts", import.meta.url), "utf8");
+  const mapa = readFileSync(new URL("../components/game/clanes/MundoClanes.tsx", import.meta.url), "utf8");
+  assert.match(api, /from\("el_clan_estructuras"\)/);
+  assert.match(api, /select\("clan_id,estructura,nivel"\)/);
+  assert.match(api, /niveles:\s*porClan\.get/);
+  assert.match(mapa, /niveles\?: Record<string, number> \| null/);
+  assert.match(mapa, /const nivelesFuente = f\.niveles \?\? \(f\.id === propio \? nivelesPropias : null\)/);
+  assert.doesNotMatch(mapa, /f\.id === propio && nivelesPropias\s*\?\s*Object\.fromEntries/);
+});

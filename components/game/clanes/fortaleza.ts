@@ -552,25 +552,98 @@ function sueloPatio(g: CanvasRenderingContext2D, a: FortalezaAssets, patio: Mapa
 function edificiosPueblo(g: CanvasRenderingContext2D, a: FortalezaAssets, d: FortalezaDatos, t: number, plano: Plano) {
   const n = (k: string) => nivelDe(d, k);
   const salon = n("salon");
-  sprite(g, a, plano, salon >= 25 ? "village-church" : salon >= 9 ? "village-tavern" : "village-cottage-a", 64, 118);
-  if (n("cuartel") > 0) sprite(g, a, plano, n("cuartel") >= 25 ? "village-tavern" : "village-cottage-b", 150, 118);
-  if (n("biblioteca") > 0) sprite(g, a, plano, n("biblioteca") >= 25 ? "village-church" : n("biblioteca") >= 9 ? "village-tavern" : "village-shop", 64, 208);
-  if (n("herreria") > 0) {
-    sprite(g, a, plano, "village-blacksmith", 150, 208);
-    plano.dibujables.push({ y: 212, dibujar: () => { if (a.fire) g.drawImage(a.fire, (Math.floor(t / 130) % 5) * 32, 0, 32, 32, 176, 186, 32, 32); } });
+  sprite(g, a, plano, salon >= 25 ? "village-church" : salon >= 17 ? "village-tavern" : salon >= 9 ? "village-tavern" : salon >= 5 ? "village-cottage-a" : "village-cottage-a", 64, 118, salon >= 9 ? 1.65 : 1.25);
+  if (salon >= 3) {
+    sprite(g, a, plano, "village-lamppost-32", 42, 116, 1, { sombra: false });
+    sprite(g, a, plano, "village-lamppost-32", 88, 116, 1, { sombra: false });
+  }
+  if (salon >= 5) {
+    sprite(g, a, plano, "village-market-stall", 100, 140, 1, { sombra: false });
+    sprite(g, a, plano, "village-bench", 28, 140, 1, { sombra: false });
+  }
+  if (salon >= 9) {
+    sprite(g, a, plano, "village-flag", 64, 60, 1, { sombra: false });
+    sprite(g, a, plano, "village-bush", 34, 142, 1, { sombra: false });
+    sprite(g, a, plano, "village-bush", 92, 142, 1, { sombra: false });
+  }
+  if (salon >= 17) sprite(g, a, plano, "village-cobblestone-32", 64, 166, 1.6, { sombra: false, bloquea: false });
+
+  const cuartel = n("cuartel");
+  if (cuartel > 0) {
+    sprite(g, a, plano, cuartel >= 25 ? "village-tavern" : cuartel >= 9 ? "village-stable" : "village-cottage-b", 150, 118, cuartel >= 9 ? 1.45 : 1.15);
+    if (cuartel >= 3) {
+      sprite(g, a, plano, "village-sign", 176, 100, 0.9, { sombra: false });
+      sprite(g, a, plano, "village-crate-32", 128, 128, 1, { sombra: false });
+    }
+    if (cuartel >= 5) {
+      sprite(g, a, plano, "village-scarecrow", 190, 144, 1, { sombra: false });
+      sprite(g, a, plano, "village-cart", 122, 146, 1, { sombra: false });
+    }
+    if (cuartel >= 17) {
+      dibujarTorreMadera(g, 184, 106, cuartel);
+      sprite(g, a, plano, "village-flag", 148, 78, 1, { sombra: false });
+    }
+  }
+
+  const biblioteca = n("biblioteca");
+  if (biblioteca > 0) {
+    sprite(g, a, plano, biblioteca >= 25 ? "village-church" : biblioteca >= 9 ? "village-tavern" : "village-shop", 64, 208, biblioteca >= 9 ? 1.35 : 1.1);
+    if (biblioteca >= 5) {
+      sprite(g, a, plano, "village-sign", 90, 190, 0.9, { sombra: false });
+      sprite(g, a, plano, "village-lamppost-32", 32, 212, 0.9, { sombra: false });
+    }
+    if (biblioteca >= 17) {
+      sprite(g, a, plano, "village-bench", 36, 222, 1, { sombra: false });
+      sprite(g, a, plano, "village-flower-bed", 94, 225, 1, { sombra: false });
+    }
+  }
+
+  const herreria = n("herreria");
+  if (herreria > 0) {
+    sprite(g, a, plano, "village-blacksmith", 150, 208, herreria >= 9 ? 1.5 : 1.15);
+    const frame = Math.floor(t / 130) % 5;
+    plano.dibujables.push({ y: 212, dibujar: () => {
+      if (a.fire) g.drawImage(a.fire, frame * 32, 0, 32, 32, 176, 186, herreria >= 9 ? 40 : 32, herreria >= 9 ? 40 : 32);
+      if (herreria >= 5) dibujarAntorcha(g, 140, 194, t);
+    } });
     plano.bloques.push({ x: 180, y: 198, w: 24, h: 18 });
+    if (herreria >= 3) sprite(g, a, plano, "village-crate-32", 126, 228, 1, { sombra: false });
+    if (herreria >= 5) sprite(g, a, plano, "village-barrel", 182, 236, 1, { sombra: false });
+    if (herreria >= 17) sprite(g, a, plano, "village-cart", 124, 244, 1, { sombra: false });
   }
-  if (n("establos") > 0) sprite(g, a, plano, "village-stable", 66, 298);
-  if (n("almacen") > 0) {
-    sprite(g, a, plano, n("almacen") >= 25 ? "village-tavern" : "village-shop", 152, 298);
-    sprite(g, a, plano, "village-barrel", 186, 300);
+
+  const establos = n("establos");
+  if (establos > 0) {
+    sprite(g, a, plano, establos >= 9 ? "village-barn" : "village-stable", 66, 298, establos >= 9 ? 1.45 : 1.15);
+    if (establos >= 3) sprite(g, a, plano, "village-haystack", 98, 304, 1, { sombra: false });
+    if (establos >= 5) {
+      sprite(g, a, plano, "village-cart", 30, 318, 1.1, { sombra: false });
+      sprite(g, a, plano, "village-barrel", 104, 294, 1, { sombra: false });
+    }
+    if (establos >= 17) {
+      sprite(g, a, plano, "village-flag", 66, 264, 1, { sombra: false });
+      sprite(g, a, plano, "village-fence-section", 24, 330, 1, { sombra: false });
+    }
+  }
+
+  const almacen = n("almacen");
+  if (almacen > 0) {
+    sprite(g, a, plano, almacen >= 17 ? "village-barn" : almacen >= 9 ? "village-tavern" : "village-shop", 152, 298, almacen >= 9 ? 1.45 : 1.15);
+    sprite(g, a, plano, "village-barrel", 186, 300, 1, { bloquea: true });
     sprite(g, a, plano, "village-crate-32", 124, 322, 1, { sombra: false });
+    if (almacen >= 3) {
+      sprite(g, a, plano, "village-haystack", 126, 294, 1, { sombra: false });
+      sprite(g, a, plano, "village-crate-32", 184, 324, 1, { sombra: false });
+    }
+    if (almacen >= 5) {
+      sprite(g, a, plano, "village-market-stall", 150, 344, 1, { sombra: false });
+      sprite(g, a, plano, "village-barrel", 104, 320, 1, { sombra: false });
+    }
   }
-  if (n("establos") >= 17) sprite(g, a, plano, "village-cart", 40, 350, 1, { sombra: false });
+  if (establos >= 17) sprite(g, a, plano, "village-cart", 40, 350, 1, { sombra: false });
   jardin(g, a, plano, n("jardines"), 112, 392, 56, 24);
   estandartesCastillo(g, plano, d, t, n("estandartes"));
 }
-
 function estandartesCastillo(g: CanvasRenderingContext2D, plano: Plano, d: FortalezaDatos, t: number, nivel: number) {
   if (nivel <= 0) return;
   const total = Math.min(6, 1 + Math.floor(nivel / 4));

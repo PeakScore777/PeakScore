@@ -24,7 +24,33 @@ export async function GET() {
   ]);
   if (!panel.ok) return panel.response;
   if (!mapa.ok) return mapa.response;
-  return ok({ ...panel.data, fortalezas: mapa.data, regiones: [...worldRegions().keys()], terrenos: terr.lotes, terrenosActivos: terr.activo, edificios: edif.edificios, edificiosActivos: edif.activo, bosquesDespejados: bosques.clanes, despejeActivo: bosques.activo, modoAdminPruebas: modoAdmin });
+
+  // La fortaleza de cada clan usa los niveles reales de sus 12 estructuras, no una estimación desde el nivel global.
+  // Esta lectura solo ocurre en el servidor con service_role; la respuesta contiene únicamente niveles visuales públicos.
+  let fortalezas = mapa.data as Array<Record<string, unknown>>;
+  if (hasServiceRole && fortalezas.length > 0) {
+    const ids = fortalezas.map((f) => f.id).filter((id): id is string => typeof id === "string");
+    if (ids.length > 0) {
+      const { data: niveles, error: nivelesError } = await supabaseAdmin
+        .from("el_clan_estructuras")
+        .select("clan_id,estructura,nivel")
+        .in("clan_id", ids);
+      if (!nivelesError && niveles) {
+        const porClan = new Map<string, Record<string, number>>();
+        for (const fila of niveles as { clan_id: string; estructura: string; nivel: number }[]) {
+          const actual = porClan.get(fila.clan_id) ?? {};
+          actual[fila.estructura] = Math.max(0, Math.min(40, Number(fila.nivel) || 0));
+          porClan.set(fila.clan_id, actual);
+        }
+        fortalezas = fortalezas.map((f) => ({
+          ...f,
+          niveles: porClan.get(String(f.id)) ?? null,
+        }));
+      }
+    }
+  }
+
+  return ok({ ...panel.data, fortalezas, regiones: [...worldRegions().keys()], terrenos: terr.lotes, terrenosActivos: terr.activo, edificios: edif.edificios, edificiosActivos: edif.activo, bosquesDespejados: bosques.clanes, despejeActivo: bosques.activo, modoAdminPruebas: modoAdmin });
 }
 
 /** Administrador con el modo de pruebas activo. La fuente de verdad es profiles.role, leído con la llave de servicio. */

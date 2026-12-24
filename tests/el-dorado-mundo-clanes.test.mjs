@@ -654,3 +654,31 @@ test("fortalezas del mapa: la API adjunta los niveles de estructuras reales de c
   assert.match(mapa, /const nivelesFuente = f\.niveles \?\? \(f\.id === propio \? nivelesPropias : null\)/);
   assert.doesNotMatch(mapa, /f\.id === propio && nivelesPropias\s*\?\s*Object\.fromEntries/);
 });
+
+test("constructor de clanes: usa el terreno real compartido, llena la página y se abre desde su pestaña", async () => {
+  const { readFileSync } = await import("node:fs");
+  const constructor = readFileSync(new URL("../components/game/clanes/ConstructorReino.tsx", import.meta.url), "utf8");
+  const app = readFileSync(new URL("../components/game/clanes/ClanesApp.tsx", import.meta.url), "utf8");
+  const mundo = readFileSync(new URL("../components/game/clanes/MundoClanes.tsx", import.meta.url), "utf8");
+  const css = readFileSync(new URL("../components/game/clanes/constructor.module.css", import.meta.url), "utf8");
+  const pageCss = readFileSync(new URL("../components/game/clanes/clanes.module.css", import.meta.url), "utf8");
+  const compartida = readFileSync(new URL("../lib/game/clanes/mundo/vista-compartida.ts", import.meta.url), "utf8");
+
+  assert.match(constructor, /suscribirVistaCompartida/);
+  assert.match(constructor, /vista\\.dibujar\\(c2, camMundo, w, h, t, false\\)/);
+  assert.match(constructor, /c2\\.clip\\(\\)/);
+  assert.match(constructor, /bordesUnion\\(zonas\\)/);
+  assert.doesNotMatch(constructor, /mapaSuelo|#5f9a3e|#5a9339/);
+  assert.match(compartida, /publicarVistaCompartida/);
+  assert.match(mundo, /publicarVistaCompartida\\(v\\)/);
+  assert.match(mundo, /retirarVistaCompartida\\(actual\\)/);
+  assert.doesNotMatch(mundo, /Construir en mi reino/);
+  assert.match(app, /const enConstructor = tab === "construir"/);
+  assert.match(app, /styles\\.pageConstructor/);
+  assert.match(app, /styles\\.boardConstructor/);
+  assert.match(app, /<ConstructorReino/);
+  assert.match(css, /grid-template-columns: minmax\\(0, 1fr\\) minmax\\(320px, 380px\\)/);
+  assert.match(css, /height: 100%; min-height: 0/);
+  assert.match(pageCss, /\\.pageConstructor/);
+  assert.match(pageCss, /\\.boardConstructor/);
+});

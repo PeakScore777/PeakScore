@@ -443,6 +443,7 @@ export default function MundoClanes({ activo = true, fortalezas, propio, regione
           g.closePath();
         };
         g.lineJoin = "round";
+        g.lineCap = "round";
         // Un territorio por clan: solo se dibuja su perímetro exterior (las fronteras entre parcelas del mismo clan se anulan).
         for (const t of perimetros) {
           const cx = sx(t.x), cy = sy(t.y), r = t.r * z;

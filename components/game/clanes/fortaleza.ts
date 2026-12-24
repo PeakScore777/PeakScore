@@ -210,7 +210,6 @@ export function drawFortaleza(g: CanvasRenderingContext2D, a: Assets, d: Fortale
 
   // El crecimiento visual depende de la estructura concreta, no de llenar el patio
   // con puestos, casas y arbustos repetidos automáticamente.
-  const suma = Math.max(0, d.suma ?? Object.values(d.niveles).reduce((p, q) => p + q, 0));
   if (n("estandartes") > 0 && etapa >= 2) {
     const braseros = Math.min(4, Math.floor(n("estandartes") / 10));
     for (let i = 0; i < braseros; i++) sprite("fogata", 0, W / 2 + (i % 2 ? 1 : -1) * (46 + Math.floor(i / 2) * 22), 256);

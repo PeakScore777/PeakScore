@@ -35,32 +35,35 @@ export type Info = { clave: string; nombre: string; grupo: Grupo; corto: string;
 
 /** Qué cambia en cada estructura y a partir de qué nivel. Debe coincidir con lo que dibuja la escena. */
 export const ESTRUCTURAS_REINO: Info[] = [
-  { clave: "murallas", nombre: "Murallas", grupo: "defensa", corto: "Cierran el reino", hitos: [
-    { n: 1, texto: "Primeras estacas de la empalizada" }, { n: 4, texto: "La empalizada rodea medio reino" }, { n: 8, texto: "Muralla de piedra completa" },
-    { n: 12, texto: "Antorchas sobre el muro" }, { n: 16, texto: "Banderas del clan en las esquinas" }, { n: 24, texto: "Piedra oscura reforzada" }, { n: 30, texto: "Foso de agua alrededor" }, { n: 36, texto: "Foso completo" } ] },
-  { clave: "torres", nombre: "Torres", grupo: "defensa", corto: "Vigilan las esquinas", hitos: [
-    { n: 1, texto: "Primera torre de madera" }, { n: 4, texto: "Segunda torre" }, { n: 6, texto: "Torres de piedra" }, { n: 8, texto: "Tercera torre" },
-    { n: 12, texto: "Cuatro torres, una por esquina" }, { n: 14, texto: "Torres altas" }, { n: 24, texto: "Techos de tejas" }, { n: 34, texto: "Torres cuadradas de élite" } ] },
-  { clave: "porton", nombre: "Portón", grupo: "defensa", corto: "La entrada del reino", hitos: [
-    { n: 1, texto: "Portón de madera" }, { n: 8, texto: "Casa de guardia de piedra" }, { n: 20, texto: "Puente levadizo" }, { n: 32, texto: "Casa de guardia oscura con antorchas" } ] },
+  { clave: "murallas", nombre: "Murallas", grupo: "defensa", corto: "Cierran la ciudad", hitos: [
+    { n: 1, texto: "Primeras estacas de la empalizada" }, { n: 4, texto: "La empalizada rodea media ciudad" }, { n: 8, texto: "Muralla de piedra completa y guardia en el adarve" },
+    { n: 12, texto: "Antorchas sobre el muro" }, { n: 16, texto: "Banderas del clan en la muralla" }, { n: 20, texto: "Segundo guardia, con ballesta" }, { n: 24, texto: "Piedra oscura reforzada" },
+    { n: 30, texto: "Foso de agua alrededor" }, { n: 36, texto: "Murallas dobles" }, { n: 38, texto: "Muralla exterior de piedra oscura" } ] },
+  { clave: "torres", nombre: "Torres", grupo: "defensa", corto: "Defienden la muralla", hitos: [
+    { n: 1, texto: "Primera torre de madera" }, { n: 4, texto: "Segunda torre" }, { n: 6, texto: "Torres de piedra" }, { n: 8, texto: "Cuatro torres, una por esquina" },
+    { n: 12, texto: "Seis torres" }, { n: 14, texto: "Torres altas" }, { n: 20, texto: "Ocho torres" }, { n: 24, texto: "Techos de tejas" }, { n: 28, texto: "Diez torres" }, { n: 34, texto: "Torres cuadradas de élite en las esquinas" } ] },
+  { clave: "porton", nombre: "Portón", grupo: "defensa", corto: "La entrada de la ciudad", hitos: [
+    { n: 1, texto: "Portón de madera" }, { n: 8, texto: "Casa de guardia de piedra con su guardia" }, { n: 20, texto: "Puente levadizo y segundo guardia" }, { n: 32, texto: "Portón monumental oscuro con antorchas" } ] },
   { clave: "vigia", nombre: "Torre de vigía", grupo: "defensa", corto: "Ve venir al enemigo", hitos: [
     { n: 1, texto: "Atalaya de madera" }, { n: 6, texto: "Torre de piedra" }, { n: 16, texto: "Torre alta" }, { n: 30, texto: "Torre con tejado y bandera" } ] },
-  { clave: "salon", nombre: "Salón del trono", grupo: "reino", corto: "El corazón del clan", hitos: [
-    { n: 1, texto: "Casa del líder" }, { n: 3, texto: "Faroles" }, { n: 5, texto: "Puesto de mercado y banco" }, { n: 9, texto: "Salón con bandera" }, { n: 17, texto: "Plaza empedrada" }, { n: 25, texto: "Gran iglesia-salón" } ] },
-  { clave: "jardines", nombre: "Jardines", grupo: "reino", corto: "Belleza y descanso", hitos: [
-    { n: 1, texto: "Pozo y flores" }, { n: 3, texto: "Setos" }, { n: 5, texto: "Faroles" }, { n: 9, texto: "Arbustos" }, { n: 17, texto: "Bancos" } ] },
+  { clave: "salon", nombre: "Salón del trono", grupo: "reino", corto: "El castillo del clan", hitos: [
+    { n: 1, texto: "Choza del líder" }, { n: 3, texto: "Faroles" }, { n: 5, texto: "Casa del líder" }, { n: 9, texto: "Gran salón y cocinera" }, { n: 17, texto: "Torre del homenaje, mayordomo y bufón" },
+    { n: 25, texto: "Castillo con murallas interiores, rey y reina" }, { n: 33, texto: "Palacio imperial con capilla y leones" } ] },
+  { clave: "jardines", nombre: "Jardines", grupo: "reino", corto: "Plaza y jardines", hitos: [
+    { n: 1, texto: "Pozo en la plaza" }, { n: 3, texto: "Parterres de flores" }, { n: 5, texto: "Faroles en la plaza" }, { n: 9, texto: "Fuente del castillo y bardo" }, { n: 17, texto: "Bancos y estatuas" },
+    { n: 25, texto: "Jardines del castillo y príncipes" }, { n: 33, texto: "Arboleda en la avenida" } ] },
   { clave: "estandartes", nombre: "Estandartes", grupo: "reino", corto: "Tu escudo al viento", hitos: [
-    { n: 1, texto: "Primeras banderas" }, { n: 10, texto: "Más banderas" }, { n: 25, texto: "Hilera completa" } ] },
-  { clave: "biblioteca", nombre: "Biblioteca", grupo: "reino", corto: "Estudio y sabiduría", hitos: [
-    { n: 1, texto: "Casa de estudio" }, { n: 5, texto: "Cartel y farol" }, { n: 9, texto: "Biblioteca grande" }, { n: 17, texto: "Jardín de lectura" }, { n: 25, texto: "Gran biblioteca" } ] },
-  { clave: "cuartel", nombre: "Cuartel", grupo: "ejercito", corto: "Entrena soldados", hitos: [
-    { n: 1, texto: "Barracón" }, { n: 3, texto: "Cartel y cajas" }, { n: 5, texto: "Zona de entrenamiento" }, { n: 9, texto: "Cuartel grande" }, { n: 17, texto: "Torre de madera y bandera" } ] },
+    { n: 1, texto: "Primera bandera" }, { n: 10, texto: "Banderas en la avenida y heraldo" }, { n: 20, texto: "Banderas en la plaza" }, { n: 37, texto: "Hilera completa" } ] },
+  { clave: "biblioteca", nombre: "Biblioteca", grupo: "reino", corto: "Distrito cultural", hitos: [
+    { n: 1, texto: "Casa de estudio" }, { n: 5, texto: "Cartel y farol" }, { n: 9, texto: "Biblioteca de piedra" }, { n: 17, texto: "Jardín de lectura y erudito" }, { n: 25, texto: "Gran biblioteca, estatua y librería" } ] },
+  { clave: "cuartel", nombre: "Cuartel", grupo: "ejercito", corto: "Distrito militar", hitos: [
+    { n: 1, texto: "Barracón" }, { n: 5, texto: "Campo de entrenamiento y capitán" }, { n: 9, texto: "Cuartel de piedra y reclutas" }, { n: 17, texto: "Segundo cuartel y bandera" }, { n: 25, texto: "Cuarteles de piedra oscura" } ] },
   { clave: "herreria", nombre: "Herrería", grupo: "ejercito", corto: "Forja armas", hitos: [
-    { n: 1, texto: "Forja encendida" }, { n: 3, texto: "Cajas de materiales" }, { n: 5, texto: "Antorcha y barriles" }, { n: 9, texto: "Herrería real, más grande" }, { n: 17, texto: "Carreta de hierro" } ] },
+    { n: 1, texto: "Forja y herrero" }, { n: 3, texto: "Cajas de materiales" }, { n: 5, texto: "Antorcha y barriles" }, { n: 9, texto: "Armería" } ] },
   { clave: "establos", nombre: "Establos", grupo: "ejercito", corto: "Caballos y carretas", hitos: [
-    { n: 1, texto: "Establo" }, { n: 3, texto: "Heno" }, { n: 5, texto: "Carreta y barriles" }, { n: 9, texto: "Granero grande" }, { n: 17, texto: "Bandera y cercas" } ] },
-  { clave: "almacen", nombre: "Almacén", grupo: "ejercito", corto: "Guarda recursos", hitos: [
-    { n: 1, texto: "Bodega" }, { n: 3, texto: "Heno y cajas" }, { n: 5, texto: "Puesto de mercado" }, { n: 9, texto: "Bodega comercial" }, { n: 17, texto: "Gran almacén" } ] },
+    { n: 1, texto: "Establo y mozo de cuadra" }, { n: 3, texto: "Heno" }, { n: 5, texto: "Carreta" }, { n: 9, texto: "Barandal para caballos" }, { n: 17, texto: "Segundo establo" } ] },
+  { clave: "almacen", nombre: "Almacén", grupo: "ejercito", corto: "Mercado y talleres", hitos: [
+    { n: 1, texto: "Cajas y carreta" }, { n: 3, texto: "Primer puesto de mercado" }, { n: 5, texto: "Segundo puesto" }, { n: 9, texto: "Tienda y tercer puesto" }, { n: 17, texto: "Posada del mercado" }, { n: 25, texto: "Gran mercado" } ] },
 ];
 export const INFO_ESTRUCTURA = new Map(ESTRUCTURAS_REINO.map((i) => [i.clave, i]));
 

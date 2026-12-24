@@ -1,0 +1,108 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { createJiti } from "jiti";
+
+const jiti = createJiti(import.meta.url, { alias: { "@": new URL("..", import.meta.url).pathname } });
+const C = await jiti.import("../lib/game/clanes/capital.ts");
+const Hab = await jiti.import("../lib/game/clanes/mundo/habitantes.ts");
+const { PIEZA_POR_ID } = await jiti.import("../lib/game/clanes/constructor/catalogo.ts");
+const { existsSync } = await import("node:fs");
+
+const claves = ["murallas", "torres", "porton", "vigia", "salon", "jardines", "estandartes", "biblioteca", "cuartel", "herreria", "establos", "almacen"];
+const todos = (n, extra = {}) => ({ ...Object.fromEntries(claves.map((k) => [k, n])), ...extra });
+
+test("el nivel 40 es una capital: mucho más densa que el nivel 1", () => {
+  const a = C.capitalDe(todos(1)), z = C.capitalDe(todos(40), 6);
+  assert.equal(z.nombreEra, "Capital imperial");
+  assert.equal(a.nombreEra, "Asentamiento");
+  assert.ok(z.objs.length > a.objs.filter((o) => o.d !== "campo").length * 3, `${z.objs.length} vs ${a.objs.length}`);
+  assert.ok(z.npcs.length >= 35, `habitantes: ${z.npcs.length}`);
+  assert.ok(z.viviendas >= 12);
+  assert.equal(z.barrios, 6);
+  assert.ok(z.muros.filter((m) => m.d === "castillo").length >= 2, "castillo con murallas interiores y torreón");
+  assert.ok(z.muros.filter((m) => m.d === "defensa").length === 2, "murallas dobles");
+  assert.ok(z.foso.length > 100);
+});
+
+test("estructuras independientes: torres, portón y vigía aparecen con la muralla en 0", () => {
+  const c = C.capitalDe(todos(0, { torres: 1, porton: 1, vigia: 1 }));
+  assert.equal(c.muros.length, 0);
+  assert.ok(c.objs.some((o) => o.id === "torre_madera" && o.d === "defensa"));
+  assert.ok(c.objs.some((o) => o.id === "p:porton_empalizada"));
+});
+
+test("cada distrito depende de su estructura", () => {
+  const sin = C.capitalDe(todos(20, { herreria: 0 }));
+  const con = C.capitalDe(todos(20));
+  assert.ok(!sin.objs.some((o) => o.id === "v:village-blacksmith"));
+  assert.ok(con.objs.some((o) => o.id === "v:village-blacksmith"));
+  assert.ok(!sin.npcs.some((n) => n.rol === "armorer"));
+});
+
+test("las torres van de 1 a 10 y no se repiten posiciones", () => {
+  assert.deepEqual([1, 4, 8, 12, 20, 28, 40].map(C.torresCapital), [1, 2, 4, 6, 8, 10, 10]);
+  const pos = new Set(C.TORRES.map((t) => `${t.x},${t.y}`));
+  assert.equal(pos.size, C.TORRES.length);
+  for (let i = 0; i < 10; i++) { const id = C.torreDe(40, i); assert.ok(PIEZA_POR_ID.has(id), id); }
+});
+
+test("todo lo que se dibuja existe: piezas del catálogo y personajes de la corte", () => {
+  for (const n of [1, 9, 17, 25, 33, 40]) {
+    const c = C.capitalDe(todos(n), 6);
+    for (const o of c.objs) if (o.id.startsWith("p:")) assert.ok(PIEZA_POR_ID.has(o.id.slice(2)), o.id);
+    for (const m of c.muros) assert.ok(PIEZA_POR_ID.has(m.id), m.id);
+    for (const npc of c.npcs) {
+      assert.ok(existsSync(new URL(`../public/game/el-dorado/clanes/corte/${npc.rol}.png`, import.meta.url)), npc.rol);
+      for (const p of npc.paradas) if (p.accion) assert.ok(existsSync(new URL(`../public/game/el-dorado/clanes/corte/${p.accion}.png`, import.meta.url)), p.accion);
+    }
+  }
+});
+
+test("los habitantes caminan en línea recta por la cuadrícula y dentro del lienzo", () => {
+  const c = C.capitalDe(todos(40), 6);
+  for (const n of c.npcs) {
+    for (let i = 0; i < n.ruta.length; i++) {
+      const a = n.ruta[i], b = n.ruta[(i + 1) % n.ruta.length];
+      assert.ok(a[0] === b[0] || a[1] === b[1], `${n.id} tramo diagonal ${a} → ${b}`);
+    }
+    for (const t of [0, 1234, 55555, 999999]) {
+      const p = C.poseDe(n, t);
+      assert.ok(p.x >= 0 && p.x <= C.CW && p.y >= 0 && p.y <= C.CH, `${n.id} fuera: ${p.x},${p.y}`);
+      assert.ok(p.texto.length > 2);
+    }
+  }
+});
+
+test("la distribución se calcula una vez por combinación de niveles", () => {
+  const a = C.capitalDe(todos(12), 2), b = C.capitalDe(todos(12), 2);
+  assert.equal(a, b);
+  assert.notEqual(C.capitalDe(todos(12), 3), a);
+});
+
+test("las parcelas compradas abren barrios (máximo 6) con campesinos", () => {
+  assert.equal(C.capitalDe(todos(10), 0).barrios, 0);
+  const c = C.capitalDe(todos(10), 99);
+  assert.equal(c.barrios, 6);
+  assert.equal(c.npcs.filter((n) => n.oficio === "Campesino").length, 6);
+  assert.ok(c.suelos.some((s) => s.id === "cultivo"));
+});
+
+test("eras: los tramos del diseño", () => {
+  assert.equal(C.eraDe(0), 0);
+  assert.equal(C.ERAS[C.eraDe(12 * 5)], "Asentamiento");
+  assert.equal(C.ERAS[C.eraDe(12 * 6)], "Aldea organizada");
+  assert.equal(C.ERAS[C.eraDe(12 * 39)], "Reino imperial");
+  assert.equal(C.ERAS[C.eraDe(480)], "Capital imperial");
+});
+
+test("vecinos del mapa: cada edificio trae a su gente y nadie pisa el edificio", () => {
+  const e = { id: "e1", tipo: "casa_familiar", x: 100, y: 100 };
+  for (const t of [0, 5000, 40000]) {
+    const gente = Hab.habitantesEdificio(e, 20, 16, t);
+    assert.equal(gente.length, 2);
+    for (const v of gente) assert.ok(Math.abs(v.x - 100) > 10 || Math.abs(v.y - 101.6) > 8, `dentro: ${v.x},${v.y}`);
+  }
+  assert.equal(Hab.habitantesPlaza({ id: "c", x: 0, y: 0, nivel: 40 }, 50, 0).length, 8);
+  assert.equal(Hab.habitantesPlaza({ id: "c", x: 0, y: 0, nivel: 0 }, 50, 0).length, 2);
+  for (const o of Hab.OFICIOS) for (const d of ["down", "up", "left", "right"]) assert.ok(existsSync(new URL(`../public/game/el-dorado/vecinos/${o}_walk_${d}.png`, import.meta.url)), o + d);
+});

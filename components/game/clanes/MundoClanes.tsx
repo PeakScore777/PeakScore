@@ -1,5 +1,6 @@
 "use client";
 
+import { OFICIOS, habitantesEdificio, habitantesPlaza, type Habitante } from "@/lib/game/clanes/mundo/habitantes";
 import { useEffect, useMemo, useRef, useState } from "react";
 import styles from "@/components/game/clanes/clanes.module.css";
 import { MonedaImg } from "@/components/game/clanes/ui";
@@ -49,6 +50,17 @@ function cargarSpritePatrulla(base: string, direccion: DireccionPatrulla): Promi
 }
 
 const ZMAX = 8;
+/** Gente del mapa: misma hoja de caminar que las patrullas (48×64, 6 cuadros). Cada vecino se dibuja con sus pies en (x, y). */
+function dibujarVecino(g: CanvasRenderingContext2D, hojas: Partial<Record<DireccionPatrulla, HTMLImageElement>> | undefined, v: Habitante, px: number, py: number, z: number) {
+  const hoja = hojas?.[v.dir] ?? hojas?.down;
+  if (!hoja) return;
+  const w = Math.max(5, Math.min(34, 8.5 * z)), h = w * (64 / 48);
+  g.fillStyle = "rgba(15, 27, 16, 0.30)";
+  g.beginPath();
+  g.ellipse(px, py - 1 * z, w * 0.28, w * 0.12, 0, 0, Math.PI * 2);
+  g.fill();
+  g.drawImage(hoja, v.cuadro * 48, 0, 48, 64, px - w / 2, py - h * 0.88, w, h);
+}
 // Ancho de cada fortaleza en el mapa (metros) según su etapa.
 const ANCHO = [58, 70, 84, 98, 114];
 /** Una fortaleza ocupa más terreno a medida que sube de nivel (cabe siempre dentro de su territorio). */
@@ -305,6 +317,16 @@ export default function MundoClanes({ activo = true, fortalezas, propio, regione
   }, []);
 
   useEffect(() => { if (listo) vista.current?.setTerritorios(terr); }, [listo, terr]);
+
+  // Vecinos del mapa: los 12 oficios se cargan una vez (caché compartida con las patrullas).
+  const vecinosRef = useRef<Record<string, Partial<Record<DireccionPatrulla, HTMLImageElement>>>>({});
+  useEffect(() => {
+    let vivo = true;
+    for (const oficio of OFICIOS) for (const d of DIRECCIONES_PATRULLA) {
+      void cargarSpritePatrulla(oficio, d).then((im) => { if (vivo) vecinosRef.current[oficio] = { ...vecinosRef.current[oficio], [d]: im }; }).catch(() => {});
+    }
+    return () => { vivo = false; };
+  }, []);
 
   // Sprites de caminar del mismo catálogo de habitantes de El Dorado.
   // Se cargan solo los oficios presentes en las patrullas y quedan cacheados entre cambios de pestaña.
@@ -636,6 +658,7 @@ export default function MundoClanes({ activo = true, fortalezas, propio, regione
         todos.sort((p, q) => p.y - q.y);
         for (const o of todos) {
           dib(o.t, o.x, o.y, 1);
+          if (z >= 0.9) for (const v of habitantesEdificio({ id: o.id, tipo: o.t.id, x: o.x, y: o.y }, o.t.w, o.t.h, t)) dibujarVecino(g, vecinosRef.current[v.oficio], v, sx(v.x), sy(v.y), z);
           if (edSel?.e.id === o.id) { const h2 = huella(o.t, o.x, o.y); g.lineWidth = 2; g.strokeStyle = "#ffd54a"; g.strokeRect(sx(h2.x0), sy(h2.y0), (h2.x1 - h2.x0) * z, (h2.y1 - h2.y0) * z); }
         }
         const fa = fantasma.current;
@@ -664,6 +687,7 @@ export default function MundoClanes({ activo = true, fortalezas, propio, regione
         if (wpx >= 70) full.push({ f, fx, fy, w: wpx, h: wpx * ((FH + PAD_FORTALEZA) / FW) });
         else pins.push({ f, fx, fy });
       }
+      if (z >= 0.9) for (const it of full) for (const v of habitantesPlaza({ id: it.f.id, x: it.f.px, y: it.f.py, nivel: it.f.nivel }, ancho(it.f) / 2, t)) dibujarVecino(g, vecinosRef.current[v.oficio], v, sx(v.x), sy(v.y), z);
       for (const it of full.sort((a, b) => a.fy - b.fy)) {
         // Ya no hay un castillo idéntico para todos: cada clan muestra su estandarte fundacional y lo que construyó
         // (las piezas se pintan en la capa de arriba). La plaza del estandarte queda libre para toda la vida del clan.

@@ -2,8 +2,9 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import s from "@/components/game/clanes/reino.module.css";
-import { dibujarEscenaReino } from "@/components/game/clanes/reino-escena";
-import { H, W, loadFortalezaAssets, type FortalezaAssets } from "@/components/game/clanes/fortaleza";
+import { ALTO_REINO, ANCHO_REINO, dibujarEscenaReino, npcEn } from "@/components/game/clanes/reino-escena";
+import { loadFortalezaAssets, type FortalezaAssets } from "@/components/game/clanes/fortaleza";
+import { BARRIOS_MAX, capitalDe } from "@/lib/game/clanes/capital";
 import { Ilustracion, type NombreIlustracion } from "@/components/game/clanes/ui";
 import { ESTRUCTURAS_REINO, GRUPOS, NIVEL_MAX, esHito, hitoActual, proximoHito, type Info } from "@/lib/game/clanes/reino";
 
@@ -54,11 +55,20 @@ function reloj(seg: number) {
   return h > 0 ? `${h} h ${String(m).padStart(2, "0")} min` : `${m}:${String(x).padStart(2, "0")}`;
 }
 
-/** El reino dibujado en vivo. Cada estructura se dibuja por su cuenta: ninguna espera a otra. */
-function EscenaReino({ clan, niveles, destello }: { clan: Pick<ClanBase, "etapa" | "color" | "estandarte" | "emblema">; niveles: Record<string, number>; destello: number }) {
+/** El reino dibujado en vivo, al doble de resolución para que el pixel art se vea nítido en pantallas grandes. */
+const ESC = 2;
+type Charla = { id: string; nombre: string; oficio: string; texto: string; x: number; y: number };
+function EscenaReino({ clan, niveles, lotes, destello }: { clan: Pick<ClanBase, "etapa" | "color" | "estandarte" | "emblema">; niveles: Record<string, number>; lotes: number; destello: number }) {
   const ref = useRef<HTMLCanvasElement>(null);
-  const datos = useRef({ clan, niveles });
-  useEffect(() => { datos.current = { clan, niveles }; }, [clan, niveles]);
+  const datos = useRef({ clan, niveles, lotes, elegido: null as string | null });
+  const [charla, setCharla] = useState<Charla | null>(null);
+  useEffect(() => { datos.current = { ...datos.current, clan, niveles, lotes }; }, [clan, niveles, lotes]);
+  useEffect(() => { datos.current.elegido = charla?.id ?? null; }, [charla]);
+  useEffect(() => {
+    if (!charla) return;
+    const id = window.setTimeout(() => setCharla(null), 4500);
+    return () => window.clearTimeout(id);
+  }, [charla]);
   useEffect(() => {
     let raf = 0, vivo = true, ult = 0;
     let assets: FortalezaAssets | null = null;
@@ -66,19 +76,36 @@ function EscenaReino({ clan, niveles, destello }: { clan: Pick<ClanBase, "etapa"
       if (!vivo) return;
       raf = requestAnimationFrame(bucle);
       const c = ref.current;
-      if (!c || !assets || t - ult < 55) return;
+      if (!c || !assets || t - ult < 45) return;
       ult = t;
       const g = c.getContext("2d");
       if (!g) return;
+      g.setTransform(ESC, 0, 0, ESC, 0, 0);
       g.imageSmoothingEnabled = false;
-      const { clan: k, niveles: n } = datos.current;
-      dibujarEscenaReino(g, assets, { etapa: k.etapa, color: k.color, estandarte: k.estandarte, emblema: k.emblema, niveles: n }, t);
+      const { clan: k, niveles: n, lotes: l, elegido } = datos.current;
+      dibujarEscenaReino(g, assets, { etapa: k.etapa, color: k.color, estandarte: k.estandarte, emblema: k.emblema, niveles: n }, t, { lotes: l, elegido });
     };
     void loadFortalezaAssets().then((a) => { assets = a; });
     raf = requestAnimationFrame(bucle);
     return () => { vivo = false; cancelAnimationFrame(raf); };
   }, []);
-  return <canvas key={destello} ref={ref} width={W} height={H} className={`${s.lienzo} ${destello ? s.lienzoDestello : ""}`} role="img" aria-label="Tu reino, tal como está ahora" />;
+  const tocar = (ev: React.PointerEvent<HTMLCanvasElement>) => {
+    const r = ev.currentTarget.getBoundingClientRect();
+    const x = ((ev.clientX - r.left) / r.width) * ANCHO_REINO, y = ((ev.clientY - r.top) / r.height) * ALTO_REINO;
+    const hit = npcEn(niveles, lotes, x, y, performance.now());
+    setCharla(hit ? { id: hit.npc.id, nombre: hit.npc.nombre, oficio: hit.npc.oficio, texto: hit.texto, x: hit.x / ANCHO_REINO, y: hit.y / ALTO_REINO } : null);
+  };
+  return (
+    <>
+      <canvas key={destello} ref={ref} width={ANCHO_REINO * ESC} height={ALTO_REINO * ESC} onPointerDown={tocar}
+        className={`${s.lienzo} ${destello ? s.lienzoDestello : ""}`} role="img" aria-label="Tu capital, tal como está ahora. Toca a un habitante para ver qué hace." />
+      {charla && (
+        <div className={s.charla} style={{ left: `${charla.x * 100}%`, top: `${charla.y * 100}%` }} role="status">
+          <b>{charla.nombre}</b><small>{charla.oficio}</small><span>{charla.texto}</span>
+        </div>
+      )}
+    </>
+  );
 }
 
 function Segmentos({ nivel, info }: { nivel: number; info: Info }) {
@@ -94,8 +121,10 @@ function Segmentos({ nivel, info }: { nivel: number; info: Info }) {
 
 type Subida = { clave: string; nombre: string; antes: number; nivel: number; hito: string | null };
 
-export default function ReinoMejoras({ clan, estructuras, costos, puedeMejorar, onMejorar, onRefrescar, modoAdmin = false }: {
+export default function ReinoMejoras({ clan, estructuras, costos, puedeMejorar, onMejorar, onRefrescar, modoAdmin = false, lotes = 0 }: {
   clan: ClanBase;
+  /** Parcelas compradas en el mapa: cada una abre un barrio fuera de la muralla (hasta 6). */
+  lotes?: number;
   estructuras: Estructuras;
   costos: Costos | undefined;
   puedeMejorar: boolean;
@@ -113,6 +142,7 @@ export default function ReinoMejoras({ clan, estructuras, costos, puedeMejorar, 
   const niveles = useMemo(() => Object.fromEntries(ESTRUCTURAS_REINO.map((i) => [i.clave, Math.max(0, Math.min(NIVEL_MAX, estructuras[i.clave]?.nivel ?? 0))])), [estructuras]);
   const suma = ESTRUCTURAS_REINO.reduce((a, i) => a + niveles[i.clave], 0);
   const total = ESTRUCTURAS_REINO.length * NIVEL_MAX;
+  const cap = capitalDe(niveles, lotes);
   const enObra = ESTRUCTURAS_REINO.filter((i) => estructuras[i.clave] && !estructuras[i.clave].lista && !modoAdmin).length;
 
   // Reloj de las obras: sube cada segundo solo si hay alguna en marcha y avisa al panel cuando termina.
@@ -161,7 +191,7 @@ export default function ReinoMejoras({ clan, estructuras, costos, puedeMejorar, 
   return (
     <section className={s.reino}>
       <div className={s.escena}>
-        <EscenaReino clan={clan} niveles={niveles} destello={destello} />
+        <EscenaReino clan={clan} niveles={niveles} lotes={lotes} destello={destello} />
         <div className={s.hud}>
           <div className={s.pildora} data-tono="oro" aria-label={`Honor disponible: ${fmt(clan.honor_disponible)}`}>
             <span className={s.pildoraIco} aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22"><path d="M12 2.5l2.9 6 6.6.9-4.8 4.6 1.2 6.5L12 17.4l-5.9 3.1 1.2-6.5L2.5 9.4l6.6-.9z" fill="#fff" stroke="#12332b" strokeWidth="2" strokeLinejoin="round" /></svg></span>
@@ -170,6 +200,9 @@ export default function ReinoMejoras({ clan, estructuras, costos, puedeMejorar, 
           <div className={s.pildora} data-tono="verde">
             <span className={s.pildoraTxt}><small>Reino</small><b>{suma}<i>/{total}</i></b></span>
           </div>
+          <div className={s.pildora}><span className={s.pildoraTxt}><small>Era</small><b className={s.era}>{cap.nombreEra}</b></span></div>
+          <div className={s.pildora}><span className={s.pildoraTxt}><small>Habitantes</small><b>{cap.npcs.length}</b></span></div>
+          <div className={s.pildora}><span className={s.pildoraTxt}><small>Barrios</small><b>{cap.barrios}<i>/{BARRIOS_MAX}</i></b></span></div>
           {modoAdmin && <div className={s.pildora} data-tono="coral"><span className={s.pildoraTxt}><small>Modo de pruebas</small><b>Sin esperas</b></span></div>}
         </div>
         {flotan.map((f) => <span key={f.id} className={s.mas} aria-hidden="true">+1 {ESTRUCTURAS_REINO.find((i) => i.clave === f.clave)?.nombre}</span>)}
@@ -177,6 +210,9 @@ export default function ReinoMejoras({ clan, estructuras, costos, puedeMejorar, 
           <div className={s.cintaTxt}>
             <span>{modoAdmin ? "Modo de pruebas: el nivel del clan no sube; el honor se descuenta igual." : sig ? `Clan nivel ${clan.nivel}. Siguiente: ${fmt(sig)} de honor histórico.` : "Tu clan llegó al nivel máximo."}</span>
             {enObra > 0 && <b>{enObra} en obra</b>}
+          </div>
+          <div className={s.cintaTxt}>
+            <span>{cap.barrios < BARRIOS_MAX ? `Compra terreno en el mapa para abrir barrios fuera de la muralla (${cap.barrios} de ${BARRIOS_MAX}).` : "Todos los barrios de las afueras están abiertos."} Toca a un habitante para ver qué hace.</span>
           </div>
           <span className={s.barra}><span style={{ width: `${avance * 100}%` }} /></span>
         </div>

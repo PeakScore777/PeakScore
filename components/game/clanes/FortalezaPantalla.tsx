@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import styles from "@/components/game/clanes/clanes.module.css";
-import { ETAPAS, H, W, drawFortaleza, loadFortalezaAssets } from "@/components/game/clanes/fortaleza";
+import { ETAPAS, H, W, drawFortaleza, etapaFortaleza, loadFortalezaAssets } from "@/components/game/clanes/fortaleza";
 import { Celebracion, Icono, MonedaImg, Ilustracion, type Mejora, type NombreIlustracion } from "@/components/game/clanes/ui";
 import { radioBase } from "@/lib/game/clanes/mundo/territorio";
 
@@ -26,8 +26,10 @@ export function sumaNiveles(e: Estructuras | undefined) {
 /** La fortaleza dibujada en vivo: crece sola con cada mejora (más edificios, banderas, braseros y arbustos en el patio). */
 export function FortalezaVista({ clan, estructuras, pulso }: { clan: Pick<ClanBase, "etapa" | "color" | "estandarte" | "emblema">; estructuras: Estructuras; pulso: number }) {
   const ref = useRef<HTMLCanvasElement>(null);
-  const niveles = useMemo(() => Object.fromEntries(Object.entries(estructuras).map(([k, v]) => [k, Math.min(5, Math.ceil(v.nivel / 8))])), [estructuras]);
+  // El renderizador trabaja con los 40 niveles reales: comprimirlos a 0–5 impedía desbloquear muros, puertas y edificios.
+  const niveles = useMemo(() => Object.fromEntries(Object.entries(estructuras).map(([k, v]) => [k, Math.max(0, Math.min(40, v.nivel))])), [estructuras]);
   const suma = sumaNiveles(estructuras);
+  const etapaVisual = etapaFortaleza(estructuras.murallas?.nivel ?? 0);
   useEffect(() => {
     let raf = 0;
     let alive = true;
@@ -38,13 +40,13 @@ export function FortalezaVista({ clan, estructuras, pulso }: { clan: Pick<ClanBa
         raf = window.requestAnimationFrame(loop);
         if (t - ult < 50) return; // 20 cuadros por segundo bastan para una escena de pixel art
         ult = t;
-        drawFortaleza(ref.current.getContext("2d")!, a, { etapa: clan.etapa, color: clan.color, estandarte: clan.estandarte, emblema: clan.emblema, niveles, suma }, t);
+        drawFortaleza(ref.current.getContext("2d")!, a, { etapa: etapaVisual, color: clan.color, estandarte: clan.estandarte, emblema: clan.emblema, niveles, suma }, t);
       };
       raf = window.requestAnimationFrame(loop);
     });
     return () => { alive = false; window.cancelAnimationFrame(raf); };
-  }, [clan.etapa, clan.color, clan.estandarte, clan.emblema, niveles, suma]);
-  return <canvas key={pulso} ref={ref} width={W} height={H} className={`${styles.fortaleza} ${pulso ? styles.fortalezaPulso : ""}`} role="img" aria-label={`Fortaleza: ${ETAPAS[clan.etapa - 1]}`} />;
+  }, [etapaVisual, clan.color, clan.estandarte, clan.emblema, niveles, suma]);
+  return <canvas key={pulso} ref={ref} width={W} height={H} className={`${styles.fortaleza} ${pulso ? styles.fortalezaPulso : ""}`} role="img" aria-label={`Fortaleza: ${ETAPAS[etapaVisual - 1]}`} />;
 }
 
 function Pips({ nivel }: { nivel: number }) {
@@ -71,6 +73,7 @@ export default function FortalezaPantalla({ clan, estructuras, costos, puedeMejo
   const [mejora, setMejora] = useState<Mejora | null>(null);
   const [pulso, setPulso] = useState(0);
   const suma = sumaNiveles(estructuras);
+  const etapaVisual = etapaFortaleza(estructuras.murallas?.nivel ?? 0);
   const enObra = ESTRUCTURAS.filter((k) => estructuras[k] && !estructuras[k].lista).length;
   const cerrar = useCallback(() => setMejora(null), []);
 
@@ -93,7 +96,7 @@ export default function FortalezaPantalla({ clan, estructuras, costos, puedeMejo
         <div className={styles.fortCielo} aria-hidden="true" />
         <FortalezaVista clan={clan} estructuras={estructuras} pulso={pulso} />
         <div className={styles.fortCinta}>
-          <span className={styles.fortEtapa}>{ETAPAS[clan.etapa - 1]}</span>
+          <span className={styles.fortEtapa}>{ETAPAS[etapaVisual - 1]}</span>
           <span className={styles.fortNivel}>Nivel {clan.nivel}</span>
         </div>
       </div>

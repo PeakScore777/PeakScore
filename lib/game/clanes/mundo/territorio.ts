@@ -338,6 +338,11 @@ export function rectanguloTocaTerritorio(territorios: Circulo[], x0: number, y0:
   return false;
 }
 
+/** Una marca circular de futura fundación deja de mostrarse si su área ya pertenece a cualquier clan. */
+export function plazaFundacionOcupada(territorios: Circulo[], x: number, y: number, radio: number): boolean {
+  return rectanguloTocaTerritorio(territorios, x - radio, y - radio * 0.74, x + radio, y + radio * 0.74);
+}
+
 /** ¿El polígono toca alguno de estos territorios? (con los polígonos reales cuando existen). */
 export const tocaTerritorio = (poly: Punto[], c: Circulo & { re?: number }, hueco = 0): boolean => {
   if (c.poly) {

@@ -354,6 +354,8 @@ test("patrullas: el anillo queda fuera de toda la huella de torres y murallas", 
   const medioAlto = anchoMaximo * (300 / 480) / 2;
   assert.ok(radioX > medioAncho + 30, "el guardia debe quedar fuera de las torres laterales");
   assert.ok(radioY > medioAlto + 30, "el guardia debe quedar fuera de las murallas frontal y trasera");
+  assert.ok((medioAncho / radioX) ** 2 + (medioAlto / radioY) ** 2 < 1,
+    "la elipse de patrulla no debe cruzar ni siquiera las esquinas de la huella de la fortaleza");
   const segundoAnillo = R.radiosPatrulla(anchoMaximo, 1, 34);
   assert.ok(segundoAnillo.radioX > radioX && segundoAnillo.radioY > radioY);
 });

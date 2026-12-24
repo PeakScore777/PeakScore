@@ -300,28 +300,42 @@ export default function MundoClanes({ activo = true, fortalezas, propio, regione
   useEffect(() => {
     let alive = true;
     void loadFortalezaAssets().then((a) => {
+      if (!alive) return;
       assetsRef.current = a;
       const out = new Map<string, HTMLCanvasElement>();
       for (const f of fortalezas) {
-        // Solo las estructuras: el suelo lo pone el mundo, así la fortaleza queda sobre el mismo césped.
-        // El margen de arriba evita que las torres más altas se corten al borde del lienzo.
         const c = document.createElement("canvas");
         c.width = FW;
         c.height = FH + PAD_FORTALEZA;
-        const lv = Math.min(5, Math.ceil(f.nivel / 8));
-        const niveles = Object.fromEntries(["murallas", "torres", "porton", "salon", "cuartel", "herreria", "biblioteca", "establos", "almacen", "jardines", "estandartes", "vigia"].map((k) => [
-          k,
-          f.id === propio && nivelesPropias ? (nivelesPropias[k] ?? 0) : k === "porton" ? lv * 8 : lv,
-        ]));
-        // El clan propio usa exactamente las estructuras persistidas; para otros clanes se mantiene una estimación visual.
-        const suma = f.id === propio && sumaPropia != null ? sumaPropia : f.nivel * 6;
-        const g = c.getContext("2d")!;
-        g.translate(0, PAD_FORTALEZA);
-        drawFortaleza(g, a, { etapa: f.etapa, color: f.color, estandarte: "franjas", emblema: "sol", niveles, suma }, 0, true);
-        g.setTransform(1, 0, 0, 1, 0, 0);
+        const nivelClan = Math.max(0, Math.min(40, Math.floor(Number(f.nivel) || 0)));
+        const estimados: Record<string, number> = {
+          murallas: nivelClan,
+          torres: Math.floor(nivelClan * 0.65),
+          porton: Math.floor(nivelClan * 0.8),
+          salon: Math.floor(nivelClan * 0.7),
+          cuartel: Math.floor(nivelClan * 0.55),
+          herreria: Math.floor(nivelClan * 0.45),
+          biblioteca: Math.floor(nivelClan * 0.35),
+          establos: Math.floor(nivelClan * 0.3),
+          almacen: Math.floor(nivelClan * 0.4),
+          jardines: Math.floor(nivelClan * 0.25),
+          estandartes: Math.floor(nivelClan * 0.2),
+          vigia: Math.floor(nivelClan * 0.35),
+        };
+        const niveles = f.id === propio && nivelesPropias
+          ? Object.fromEntries(Object.entries(nivelesPropias).map(([k, nivel]) => [k, Math.max(0, Math.min(40, Number(nivel) || 0))]))
+          : estimados;
+        const suma = f.id === propio && sumaPropia != null ? sumaPropia : Object.values(estimados).reduce((total, nivel) => total + nivel, 0);
+        const context = c.getContext("2d");
+        if (!context) continue;
+        context.translate(0, PAD_FORTALEZA);
+        drawFortaleza(context, a, { etapa: 1, color: f.color, estandarte: "franjas", emblema: "sol", niveles, suma }, 0, true);
+        context.setTransform(1, 0, 0, 1, 0, 0);
         out.set(f.id, c);
       }
       if (alive) setThumbs(out);
+    }).catch(() => {
+      if (alive) setThumbs(new Map());
     });
     return () => { alive = false; };
   }, [fortalezas, propio, sumaPropia, nivelesPropias]);

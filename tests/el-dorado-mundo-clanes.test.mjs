@@ -161,12 +161,13 @@ test("edificios: solo se construye dentro de las propiedades del clan, sin pisar
   assert.match(E.puedeConstruir({ ...base, nivel: 1 }, molino, L[0].x, L[0].y).motivo, /nivel 8/i);
 });
 
-test("fortaleza inicial: una sola casa, sin carpas, murallas, torres ni edificios automáticos", async () => {
+test("fortaleza inicial: una sola casa y las defensas aparecen únicamente al construirlas", async () => {
   const { readFileSync } = await import("node:fs");
   const source = readFileSync(new URL("../components/game/clanes/fortaleza.ts", import.meta.url), "utf8");
-  assert.match(source, /medieval\(g, a, "cottageB", W \/ 2, 232, 0\.92\)/);
-  assert.match(source, /if \(nivelMurallas > 0 && nivelMurallas <= 8\)/);
-  assert.match(source, /const towers = nivelTorres >= 11 \? 4 : nivelTorres > 0 \? 2 : 0/);
+  assert.match(source, /const home = n\("salon"\) >= 25 \? "village-church"/);
+  assert.match(source, /if \(stage === 2\)/);
+  assert.match(source, /function drawPalisade/);
+  assert.match(source, /if \(total <= 0\) return/);
   assert.doesNotMatch(source, /const CRECE/);
 });
 
@@ -428,23 +429,39 @@ test("mejoras: las esperas quedan entre uno y seis minutos y el resto de costes 
   assert.match(sql, /UPDATE public\.profiles\s+SET coins = coins - v_precio/);
 });
 
-test("fortaleza: usa el pack medieval CC0 publicado y cambia edificios según nivel", async () => {
+test("fortaleza: integra el mapa completo, puertas animadas, antorchas, cofres y los nueve personajes", async () => {
   const { readFileSync, existsSync } = await import("node:fs");
   const source = readFileSync(new URL("../components/game/clanes/fortaleza.ts", import.meta.url), "utf8");
-  const root = new URL("../public/game/el-dorado/clanes/medieval/assets/", import.meta.url);
+  const panel = readFileSync(new URL("../components/game/clanes/FortalezaPantalla.tsx", import.meta.url), "utf8");
+  const mundo = readFileSync(new URL("../components/game/clanes/MundoClanes.tsx", import.meta.url), "utf8");
+  const root = new URL("../public/game/el-dorado/clanes/fortress/", import.meta.url);
+  for (const file of ["map.png", "gate.png", "torch.png", "chest.png", "fire.png"]) {
+    assert.equal(existsSync(new URL(file, root)), true, "falta recurso de fortaleza: " + file);
+  }
   for (const file of [
-    "buildings/village-cottage-a.png",
-    "buildings/village-cottage-b.png",
-    "buildings/village-tavern.png",
-    "buildings/village-blacksmith.png",
-    "buildings/village-stable.png",
-    "environment/village-stone-wall.png",
-    "environment/village-fence-section.png",
-    "environment/village-bridge.png",
-    "environment/village-flower-bed.png",
-  ]) assert.equal(existsSync(new URL(file, root)), true, "falta recurso CC0: " + file);
-  assert.match(source, /MEDIEVAL_CC0/);
-  assert.match(source, /nivelSalon < 9 \? "cottageA" : nivelSalon < 25 \? "tavern" : "church"/);
-  assert.match(source, /nivelMurallas >= 33 \? 4 : nivelMurallas >= 21 \? 3 : 2/);
-  assert.match(source, /nivelTorres >= 11 \? 4 : nivelTorres > 0 \? 2 : 0/);
+    "characters/character-1/idle.png",
+    "characters/character-1/walk.png",
+    "characters/character-5/walk.png",
+    "characters/character-9/idle.png",
+    "characters/character-9/walk.png",
+  ]) assert.equal(existsSync(new URL(file, root)), true, "falta hoja de personaje: " + file);
+  assert.match(source, /\/game\/el-dorado\/clanes\/fortress\/map\.png/);
+  assert.match(source, /Array\.from\(\{ length: 9 \}/);
+  assert.match(source, /function drawPatrols/);
+  assert.match(source, /function drawGate/);
+  assert.match(panel, /Math\.min\(40, v\.nivel\)/);
+  assert.match(panel, /etapaFortaleza\(estructuras\.murallas\?\.nivel \?\? 0\)/);
+  assert.match(mundo, /const nivelClan = Math\.max\(0, Math\.min\(40/);
+});
+
+test("fortaleza: el progreso de las murallas determina la etapa y no el nivel del clan", async () => {
+  const F = await jiti.import("../components/game/clanes/fortaleza.ts");
+  assert.equal(F.etapaFortaleza(0), 1);
+  assert.equal(F.etapaFortaleza(1), 2);
+  assert.equal(F.etapaFortaleza(8), 2);
+  assert.equal(F.etapaFortaleza(9), 3);
+  assert.equal(F.etapaFortaleza(16), 3);
+  assert.equal(F.etapaFortaleza(17), 4);
+  assert.equal(F.etapaFortaleza(25), 5);
+  assert.equal(F.etapaFortaleza(40), 5);
 });

@@ -12,7 +12,7 @@ import { plazaDeClan } from "@/lib/game/clanes/mundo/plazas";
 import { CATALOGO, DISTRITOS, TIPO_POR_ID, huella, puedeConstruir, type Distrito, type Edificio, type TipoEdificio } from "@/lib/game/clanes/mundo/edificios";
 import { MOTIVO_BLOQUEO, bordesUnion, dentroPoly, lotesDe, territoriosDe, type Lote, type Punto } from "@/lib/game/clanes/mundo/territorio";
 import { UNIDAD_POR_ID } from "@/lib/game/clanes/ejercito";
-import { pasoPatrulla, type DireccionPatrulla, type GrupoPatrulla } from "@/lib/game/clanes/patrullas";
+import { pasoPatrulla, radiosPatrulla, type DireccionPatrulla, type GrupoPatrulla } from "@/lib/game/clanes/patrullas";
 
 /**
  * Mapa del mundo de los clanes: un mundo de 10 km x 10 km con 24 regiones (nevado,
@@ -658,17 +658,19 @@ export default function MundoClanes({ activo = true, fortalezas, propio, regione
         g.imageSmoothingEnabled = false;
         let indiceGlobal = 0;
         let anillo = 0;
+        const fortalezaPropia = pos.find((q) => q.id === propio);
         for (const grupo of patrullas) {
           if (grupo.cantidad <= 0) continue;
           const unidad = UNIDAD_POR_ID.get(grupo.unidad);
           if (!unidad) continue;
           const sprites = spritesPatrulla[unidad.sprite.base];
           if (!sprites) continue;
-          const f = pos.find((q) => q.id === propio);
+          const f = fortalezaPropia;
           if (!f) continue;
           const visibles = Math.min(4, Math.max(1, grupo.cantidad));
-          const radioX = 67 + anillo * 5;
-          const radioY = 49 + anillo * 4;
+          // La ruta toma el tamaño real de la fortaleza (etapa y nivel), no radios fijos.
+          // Así incluso la Ciudadela imperial queda completamente dentro del anillo protegido.
+          const { radioX, radioY } = radiosPatrulla(ancho(f), anillo, 34);
           let primero: { x: number; y: number; h: number } | null = null;
           for (let i = 0; i < visibles; i++) {
             const paso = pasoPatrulla(f.px, f.py, t, indiceGlobal + i, visibles, radioX, radioY);
@@ -677,6 +679,11 @@ export default function MundoClanes({ activo = true, fortalezas, propio, regione
             const px = sx(paso.x), py = sy(paso.y);
             const anchoSprite = Math.max(5, Math.min(34, 8.5 * z));
             const altoSprite = anchoSprite * (64 / 48);
+            // Sombra de contacto: fija visualmente los pies al suelo y evita el efecto de sprite flotante.
+            g.fillStyle = "rgba(15, 27, 16, 0.30)";
+            g.beginPath();
+            g.ellipse(px, py - 1 * z, anchoSprite * 0.28, anchoSprite * 0.12, 0, 0, Math.PI * 2);
+            g.fill();
             g.drawImage(hoja, paso.cuadro * 48, 0, 48, 64, px - anchoSprite / 2, py - altoSprite * 0.88, anchoSprite, altoSprite);
             if (!primero) primero = { x: px, y: py, h: altoSprite };
           }

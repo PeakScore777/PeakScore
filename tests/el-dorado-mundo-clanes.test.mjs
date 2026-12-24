@@ -345,6 +345,19 @@ test("plazas de fundación: el marcador desaparece al quedar dentro de una propi
   assert.equal(T.plazaFundacionOcupada(propiedad, 240, 240, 62), false);
 });
 
+test("patrullas: el anillo queda fuera de toda la huella de torres y murallas", async () => {
+  const R = await jiti.import("../lib/game/clanes/patrullas.ts");
+  // Ciudadela imperial, nivel 40: el ancho visual máximo actual de la fortaleza.
+  const anchoMaximo = 114 * (0.92 + (40 / 40) * 0.22);
+  const { radioX, radioY } = R.radiosPatrulla(anchoMaximo, 0, 34);
+  const medioAncho = anchoMaximo / 2;
+  const medioAlto = anchoMaximo * (300 / 480) / 2;
+  assert.ok(radioX > medioAncho + 30, "el guardia debe quedar fuera de las torres laterales");
+  assert.ok(radioY > medioAlto + 30, "el guardia debe quedar fuera de las murallas frontal y trasera");
+  const segundoAnillo = R.radiosPatrulla(anchoMaximo, 1, 34);
+  assert.ok(segundoAnillo.radioX > radioX && segundoAnillo.radioY > radioY);
+});
+
 test("patrullas: los soldados recorren una ruta continua y animan cuatro cuadros direccionales", async () => {
   const R = await jiti.import("../lib/game/clanes/patrullas.ts");
   const a = R.pasoPatrulla(500, 600, 0, 0, 4);

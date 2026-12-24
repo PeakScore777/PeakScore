@@ -251,7 +251,72 @@ function bloquesEmpalizada(nivelMurallas: number, nivelPorton: number): Rect[] {
   return bloques;
 }
 
-function empalizada(g: CanvasRenderingContext2D, a: FortalezaAssets, nivelMurallas: number, nivelPorton: number, t: number, portonAbierto: boolean) {
+function dibujarTorreMadera(g: CanvasRenderingContext2D, x: number, y: number, nivel: number) {
+  if (nivel <= 0) return;
+  const h = 34 + Math.min(4, nivel) * 4;
+  const base = y;
+  g.fillStyle = "rgba(19,28,16,.35)";
+  g.beginPath(); g.ellipse(x, base + 2, 17, 5, 0, 0, Math.PI * 2); g.fill();
+  g.fillStyle = "#684322";
+  for (const dx of [-11, 8]) {
+    g.fillRect(x + dx, base - h, 4, h);
+    g.fillStyle = "#ad7940"; g.fillRect(x + dx + 1, base - h, 1, h);
+    g.fillStyle = "#684322";
+  }
+  g.fillStyle = "#9b6b35"; g.fillRect(x - 17, base - h, 34, 7);
+  g.fillStyle = "#d5a05a"; g.fillRect(x - 17, base - h, 34, 2);
+  g.fillStyle = "#5b3b22";
+  for (const dx of [-20, -4, 13]) g.fillRect(x + dx, base - h - 7, 7, 10);
+  if (nivel >= 3) {
+    g.fillStyle = "#d5c093";
+    g.fillRect(x - 12, base - h + 9, 4, 8);
+    g.fillRect(x + 8, base - h + 9, 4, 8);
+  }
+  if (nivel >= 5) {
+    g.fillStyle = "#8e2424"; g.fillRect(x - 2, base - h - 18, 2, 18);
+    g.fillStyle = "#c83a30"; g.fillRect(x, base - h - 17, 13, 7);
+  }
+}
+
+function dibujarAntorcha(g: CanvasRenderingContext2D, x: number, y: number, t: number) {
+  const flicker = Math.floor(t / 120) % 3;
+  g.fillStyle = "#53351f"; g.fillRect(x, y - 12, 4, 13);
+  g.fillStyle = "#f58a24"; g.fillRect(x - 2, y - 17 - flicker, 8, 7);
+  g.fillStyle = "#ffe5a0"; g.fillRect(x, y - 15 - flicker, 3, 4);
+}
+
+function dibujarRefuerzoPorton(g: CanvasRenderingContext2D, nivel: number, x: number, y: number) {
+  if (nivel >= 3) {
+    g.fillStyle = "#7b8794";
+    g.fillRect(x - 5, y - 24, 8, 34);
+    g.fillRect(x + 77, y - 24, 8, 34);
+    g.fillRect(x - 5, y - 29, 90, 8);
+    g.fillStyle = "#b5c0c9";
+    for (let i = 0; i < 5; i++) g.fillRect(x + i * 17, y - 27, 10, 2);
+  }
+  if (nivel >= 5) {
+    g.fillStyle = "#4d5a68";
+    for (const px of [x + 15, x + 45, x + 67]) {
+      g.fillRect(px, y - 5, 4, 42);
+      g.fillStyle = "#e4bd68"; g.fillRect(px, y + 5, 4, 3);
+      g.fillStyle = "#4d5a68";
+    }
+  }
+  if (nivel >= 8) {
+    g.fillStyle = "#aab4bf"; g.fillRect(x + 8, y + 5, 65, 4);
+    for (let i = 0; i < 9; i++) g.fillRect(x + 10 + i * 7, y + 5, 3, 24);
+  }
+  if (nivel >= 16) {
+    g.fillStyle = "#6b3d20"; g.fillRect(x + 38, y - 2, 5, 34);
+    g.fillStyle = "#e7c879";
+    for (const px of [x + 20, x + 32, x + 50, x + 62]) g.fillRect(px, y + 1, 3, 3);
+  }
+  if (nivel >= 25) {
+    g.fillStyle = "#e5bf61"; g.fillRect(x + 34, y - 31, 14, 4); g.fillRect(x + 39, y - 36, 4, 14);
+  }
+}
+
+function empalizada(g: CanvasRenderingContext2D, a: FortalezaAssets, nivelMurallas: number, nivelPorton: number, nivelTorres: number, t: number, portonAbierto: boolean) {
   const avance = avanceEmpalizada(nivelMurallas);
   if (avance <= 0) return;
   const fence = asset(a, "village-fence-section");
@@ -259,21 +324,41 @@ function empalizada(g: CanvasRenderingContext2D, a: FortalezaAssets, nivelMurall
   const completa = cuantas >= SECCIONES.length;
   if (fence) {
     for (const s of SECCIONES.slice(0, cuantas)) {
-      if (s.horizontal) {
-        g.drawImage(fence, s.x, s.y, 32, 20);
-      } else {
-        g.save();
-        g.translate(s.x + 10, s.y + 16);
-        g.rotate(Math.PI / 2);
-        g.drawImage(fence, -16, -10, 32, 20);
-        g.restore();
+      if (s.horizontal) g.drawImage(fence, s.x, s.y, 32, 20);
+      else {
+        g.save(); g.translate(s.x + 10, s.y + 16); g.rotate(Math.PI / 2);
+        g.drawImage(fence, -16, -10, 32, 20); g.restore();
       }
     }
   }
   if (!completa) return;
+  // Niveles 5–7: refuerzos, torres de esquina y antorchas; la muralla ya no se queda congelada en madera.
+  if (nivelMurallas >= 5) {
+    g.fillStyle = "#5a3a22";
+    for (let x = ANILLO.izq + 5; x < ANILLO.der - 12; x += 64) {
+      g.fillRect(x, ANILLO.arriba - 5, 5, 30); g.fillRect(x, ANILLO.abajo - 5, 5, 30);
+    }
+    for (let y = ANILLO.arriba + 32; y < ANILLO.abajo; y += 64) {
+      g.fillRect(ANILLO.izq - 8, y, 24, 5); g.fillRect(ANILLO.der - 16, y, 24, 5);
+    }
+  }
+  if (nivelMurallas >= 6) {
+    for (const x of [ANILLO.izq + 4, ANILLO.der - 4]) {
+      dibujarTorreMadera(g, x, ANILLO.arriba + 8, Math.max(1, nivelTorres));
+      dibujarTorreMadera(g, x, ANILLO.abajo - 3, Math.max(1, nivelTorres));
+    }
+  }
+  if (nivelMurallas >= 7) {
+    for (const [x, y] of [[ANILLO.izq + 30, ANILLO.arriba + 5], [ANILLO.der - 30, ANILLO.arriba + 5], [ANILLO.izq + 30, ANILLO.abajo - 5], [ANILLO.der - 30, ANILLO.abajo - 5]] as const) dibujarAntorcha(g, x, y, t);
+  }
+  if (nivelTorres > 0) {
+    dibujarTorreMadera(g, 150, 182, nivelTorres);
+    dibujarTorreMadera(g, 570, 182, nivelTorres);
+  }
   if (a.gate) {
     const frame = nivelPorton > 0 ? (portonAbierto ? 5 : framePuerta(t, nivelPorton)) : 0;
     drawGate(g, a.gate, PORTON_ALDEA.x, PORTON_ALDEA.y, frame);
+    dibujarRefuerzoPorton(g, nivelPorton, PORTON_ALDEA.x, PORTON_ALDEA.y + 5);
   }
   const flag = asset(a, "village-flag");
   if (flag) for (const [x, y] of [[ANILLO.izq - 10, ANILLO.arriba - 2], [ANILLO.der - 10, ANILLO.arriba - 2], [ANILLO.izq - 10, ANILLO.abajo - 10], [ANILLO.der - 10, ANILLO.abajo - 10]] as const) g.drawImage(flag, x + 2, y - 14, 16, 32);
@@ -284,24 +369,96 @@ function empalizada(g: CanvasRenderingContext2D, a: FortalezaAssets, nivelMurall
 function edificiosAldea(g: CanvasRenderingContext2D, a: FortalezaAssets, d: FortalezaDatos, t: number, plano: Plano) {
   const n = (k: string) => nivelDe(d, k);
   const salon = n("salon");
-  sprite(g, a, plano, salon >= 25 ? "village-church" : salon >= 9 ? "village-tavern" : salon > 0 ? "village-cottage-a" : "village-cottage-b", 360, 262, 2);
-  if (n("biblioteca") > 0) sprite(g, a, plano, n("biblioteca") >= 25 ? "village-church" : n("biblioteca") >= 9 ? "village-tavern" : "village-shop", 210, 206);
-  if (n("cuartel") > 0) sprite(g, a, plano, n("cuartel") >= 25 ? "village-tavern" : "village-cottage-a", 504, 206);
-  if (n("herreria") > 0) {
-    sprite(g, a, plano, "village-blacksmith", 504, 316);
-    if (a.fire) {
-      const frame = Math.floor(t / 130) % 5;
-      plano.dibujables.push({ y: 320, dibujar: () => { if (a.fire) g.drawImage(a.fire, frame * 32, 0, 32, 32, 536, 296, 32, 32); } });
-      plano.bloques.push({ x: 540, y: 308, w: 24, h: 18 });
+  const casaSalon = salon >= 25 ? "village-church" : salon >= 17 ? "village-tavern" : salon >= 9 ? "village-tavern" : salon >= 5 ? "village-cottage-a" : "village-cottage-b";
+  sprite(g, a, plano, casaSalon, 360, 262, salon >= 9 ? 2.65 : salon >= 5 ? 2.35 : 2);
+  if (salon >= 3) {
+    sprite(g, a, plano, "village-lamppost-32", 326, 266, 1.25, { sombra: false });
+    sprite(g, a, plano, "village-lamppost-32", 394, 266, 1.25, { sombra: false });
+  }
+  if (salon >= 5) {
+    sprite(g, a, plano, "village-market-stall", 420, 284, 1.15, { sombra: false });
+    sprite(g, a, plano, "village-bench", 294, 282, 1.1, { sombra: false });
+  }
+  if (salon >= 9) {
+    sprite(g, a, plano, "village-flag", 360, 166, 1.2, { sombra: false });
+    sprite(g, a, plano, "village-bush", 315, 276, 1.5, { sombra: false });
+    sprite(g, a, plano, "village-bush", 405, 276, 1.5, { sombra: false });
+  }
+  if (salon >= 17) sprite(g, a, plano, "village-cobblestone-32", 360, 310, 2.3, { sombra: false, bloquea: false });
+
+  const biblioteca = n("biblioteca");
+  if (biblioteca > 0) {
+    sprite(g, a, plano, biblioteca >= 25 ? "village-church" : biblioteca >= 9 ? "village-tavern" : "village-shop", 210, 206, biblioteca >= 9 ? 1.5 : 1.2);
+    if (biblioteca >= 5) {
+      sprite(g, a, plano, "village-sign", 239, 188, 1, { sombra: false });
+      sprite(g, a, plano, "village-lamppost-32", 180, 210, 0.9, { sombra: false });
+    }
+    if (biblioteca >= 17) {
+      sprite(g, a, plano, "village-bench", 208, 218, 1.15, { sombra: false });
+      sprite(g, a, plano, "village-flower-bed", 238, 225, 1, { sombra: false });
     }
   }
-  if (n("establos") > 0) sprite(g, a, plano, "village-stable", 214, 326);
-  if (n("almacen") > 0) {
-    sprite(g, a, plano, n("almacen") >= 25 ? "village-tavern" : "village-shop", 268, 372);
-    sprite(g, a, plano, "village-barrel", 300, 372, 1, { bloquea: true });
-    sprite(g, a, plano, "village-crate-32", 240, 396, 1, { sombra: false });
+
+  const cuartel = n("cuartel");
+  if (cuartel > 0) {
+    sprite(g, a, plano, cuartel >= 25 ? "village-tavern" : cuartel >= 9 ? "village-stable" : "village-cottage-a", 504, 206, cuartel >= 9 ? 1.5 : 1.2);
+    if (cuartel >= 3) {
+      sprite(g, a, plano, "village-sign", 532, 186, 1, { sombra: false });
+      sprite(g, a, plano, "village-crate-32", 478, 216, 1.1, { sombra: false });
+    }
+    if (cuartel >= 5) {
+      sprite(g, a, plano, "village-scarecrow", 548, 224, 1.2, { sombra: false });
+      sprite(g, a, plano, "village-cart", 464, 230, 1.2, { sombra: false });
+    }
+    if (cuartel >= 17) {
+      dibujarTorreMadera(g, 540, 188, cuartel);
+      sprite(g, a, plano, "village-flag", 492, 168, 1.2, { sombra: false });
+    }
   }
-  if (n("establos") >= 17) sprite(g, a, plano, "village-cart", 150, 340, 1, { sombra: false });
+
+  const herreria = n("herreria");
+  if (herreria > 0) {
+    sprite(g, a, plano, "village-blacksmith", 504, 316, herreria >= 9 ? 1.65 : 1.25);
+    const frame = Math.floor(t / 130) % 5;
+    plano.dibujables.push({ y: 320, dibujar: () => {
+      if (a.fire) g.drawImage(a.fire, frame * 32, 0, 32, 32, 536, 296, 32 + (herreria >= 9 ? 8 : 0), 32 + (herreria >= 9 ? 8 : 0));
+      if (herreria >= 5) dibujarAntorcha(g, 496, 300, t);
+    } });
+    plano.bloques.push({ x: 540, y: 308, w: 24, h: 18 });
+    if (herreria >= 3) sprite(g, a, plano, "village-crate-32", 480, 330, 1.1, { sombra: false });
+    if (herreria >= 5) sprite(g, a, plano, "village-barrel", 550, 337, 1.15);
+    if (herreria >= 17) sprite(g, a, plano, "village-cart", 470, 350, 1.25, { sombra: false });
+  }
+
+  const establos = n("establos");
+  if (establos > 0) {
+    sprite(g, a, plano, establos >= 9 ? "village-barn" : "village-stable", 214, 326, establos >= 9 ? 1.55 : 1.2);
+    if (establos >= 3) sprite(g, a, plano, "village-haystack", 248, 336, 1.2, { sombra: false });
+    if (establos >= 5) {
+      sprite(g, a, plano, "village-cart", 170, 340, 1.35, { sombra: false });
+      sprite(g, a, plano, "village-barrel", 255, 325, 1.15);
+    }
+    if (establos >= 17) {
+      sprite(g, a, plano, "village-flag", 214, 278, 1.1, { sombra: false });
+      sprite(g, a, plano, "village-fence-section", 164, 346, 1.2, { sombra: false });
+    }
+  }
+
+  const almacen = n("almacen");
+  if (almacen > 0) {
+    sprite(g, a, plano, almacen >= 17 ? "village-barn" : almacen >= 9 ? "village-tavern" : "village-shop", 268, 372, almacen >= 9 ? 1.5 : 1.2);
+    sprite(g, a, plano, "village-barrel", 300, 372, 1.1, { bloquea: true });
+    sprite(g, a, plano, "village-crate-32", 240, 396, 1.05, { sombra: false });
+    if (almacen >= 3) {
+      sprite(g, a, plano, "village-haystack", 226, 372, 1.1, { sombra: false });
+      sprite(g, a, plano, "village-crate-32", 315, 388, 1.05, { sombra: false });
+    }
+    if (almacen >= 5) {
+      sprite(g, a, plano, "village-market-stall", 250, 410, 1.1, { sombra: false });
+      sprite(g, a, plano, "village-barrel", 285, 406, 1.1);
+    }
+  }
+  if (establos >= 17) sprite(g, a, plano, "village-cart", 150, 340, 1, { sombra: false });
   jardin(g, a, plano, n("jardines"), 196, 270, 54, 26);
   estandartesAldea(g, plano, d, t, n("estandartes"), 168, 150);
 }
@@ -309,18 +466,26 @@ function edificiosAldea(g: CanvasRenderingContext2D, a: FortalezaAssets, d: Fort
 function jardin(g: CanvasRenderingContext2D, a: FortalezaAssets, plano: Plano, nivel: number, cx: number, base: number, rx: number, ry: number) {
   if (nivel <= 0) return;
   sprite(g, a, plano, "village-well-32", cx, base);
-  const flores = Math.min(8, 2 + Math.floor(nivel / 5));
+  const flores = Math.min(8, 2 + Math.floor(nivel / 4));
   for (let i = 0; i < flores; i++) {
     const ang = i * Math.PI * 2 / flores;
     sprite(g, a, plano, "village-flower-bed", Math.round(cx + Math.cos(ang) * rx), Math.round(base - 8 + Math.sin(ang) * ry), 1, { sombra: false, bloquea: false });
   }
+  if (nivel >= 3) {
+    sprite(g, a, plano, "village-hedge-tile", cx - rx - 12, base - 4, 1.1, { sombra: false, bloquea: false });
+    sprite(g, a, plano, "village-hedge-tile", cx + rx + 12, base - 4, 1.1, { sombra: false, bloquea: false });
+  }
+  if (nivel >= 5) {
+    sprite(g, a, plano, "village-lamppost-32", cx - rx - 18, base - 25, 1, { sombra: false });
+    sprite(g, a, plano, "village-lamppost-32", cx + rx + 18, base - 25, 1, { sombra: false });
+  }
   if (nivel >= 9) {
-    sprite(g, a, plano, "village-bush", cx - rx - 22, base + 14, 1, { sombra: false });
-    sprite(g, a, plano, "village-bush", cx + rx + 22, base + 14, 1, { sombra: false });
+    sprite(g, a, plano, "village-bush", cx - rx - 22, base + 14, 1.25, { sombra: false });
+    sprite(g, a, plano, "village-bush", cx + rx + 22, base + 14, 1.25, { sombra: false });
   }
   if (nivel >= 17) {
-    sprite(g, a, plano, "village-bench", cx - rx - 4, base - 22, 1, { sombra: false });
-    sprite(g, a, plano, "village-bench", cx + rx + 4, base - 22, 1, { sombra: false });
+    sprite(g, a, plano, "village-bench", cx - rx - 4, base - 22, 1.25, { sombra: false });
+    sprite(g, a, plano, "village-bench", cx + rx + 4, base - 22, 1.25, { sombra: false });
   }
 }
 
@@ -423,10 +588,29 @@ function castillo(g: CanvasRenderingContext2D, a: FortalezaAssets, d: FortalezaD
     const nivelPorton = nivelDe(d, "porton");
     const frame = nivelPorton > 0 ? (portonAbierto ? 5 : framePuerta(t, nivelPorton)) : 0;
     drawGate(g, a.gate, mapa.porton[0], mapa.porton[1], frame);
+    dibujarRefuerzoPorton(g, nivelPorton, mapa.porton[0], mapa.porton[1] + 5);
   }
   if (a.torch) for (const [x, y] of mapa.antorchas) {
     const s = sectorDeCelda(mapa, Math.floor(x / CELDA), Math.floor(y / CELDA));
     if (s && visibles.includes(s)) drawTorch(g, a.torch, x, y, t + x * 3);
+  }
+  const nivelMurallas = nivelDe(d, "murallas");
+  const nivelTorres = nivelDe(d, "torres");
+  if (nivelMurallas >= 8 && nivelTorres > 0) {
+    for (const [x, y] of [[132, 175], [588, 175], [132, 374], [588, 374]] as const) {
+      dibujarTorreMadera(g, x, y, nivelTorres);
+      if (nivelTorres >= 5) {
+        g.fillStyle = "#7d8998"; g.fillRect(x - 19, y - 50, 38, 7);
+        g.fillStyle = "#c0c7cd"; g.fillRect(x - 19, y - 50, 38, 2);
+      }
+    }
+  }
+  if (nivelMurallas >= 16) {
+    for (const [x, y] of [[170, 150], [550, 150], [170, 390], [550, 390]] as const) dibujarAntorcha(g, x, y, t);
+  }
+  if (nivelMurallas >= 28) {
+    const flag = asset(a, "village-flag");
+    if (flag) for (const [x, y] of [[190, 160], [530, 160], [190, 396], [530, 396]] as const) g.drawImage(flag, x - 8, y - 34, 24, 42);
   }
   if (a.chest && visibles.includes("torreO")) for (const [x, y] of mapa.cofres) g.drawImage(a.chest, 0, 0, 32, 32, x, y, 32, 32);
   if (visibles.includes("norte")) {
@@ -547,7 +731,7 @@ export function drawFortaleza(
   // 3) Dibujo: construcciones fijas del terreno y, encima, todo lo que se ordena por profundidad.
   if (conCastillo) castillo(g, a, d, t, visibles, portonAbierto);
   else {
-    empalizada(g, a, n("murallas"), n("porton"), t, portonAbierto);
+    empalizada(g, a, n("murallas"), n("porton"), n("torres"), t, portonAbierto);
     if (stage >= 3) fallbackPiedra(g, a, n("porton"));
   }
   plano.dibujables.sort((p, q) => p.y - q.y);

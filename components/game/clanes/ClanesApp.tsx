@@ -8,9 +8,8 @@ import styles from "@/components/game/clanes/clanes.module.css";
 import EjercitoPantalla from "@/components/game/clanes/EjercitoPantalla";
 import MundoClanes from "@/components/game/clanes/MundoClanes";
 import { ETAPAS } from "@/components/game/clanes/fortaleza";
-import ConstructorReino from "@/components/game/clanes/ConstructorReino";
+import ReinoMejoras from "@/components/game/clanes/ReinoMejoras";
 import { ESTRUCTURA, sumaNiveles } from "@/components/game/clanes/estructuras-historicas";
-import { TIPO_POR_ID } from "@/lib/game/clanes/mundo/edificios";
 import { Avisos, Icono, MonedaImg, useAvisos, type NombreIcono } from "@/components/game/clanes/ui";
 import { ZONAS } from "@/lib/game/clanes/mundo/zonas";
 import type { Lote } from "@/lib/game/clanes/mundo/territorio";
@@ -56,9 +55,9 @@ type EstadoEjercitoMapa = {
 };
 type Pregunta = { asignacion: string; enunciado: string; pasaje: string | null; pasajeTitulo: string | null; opciones: string[]; materia: string; dificultad: number };
 
-const TABS = ["mapa", "clan", "construir", "honor", "ejercito", "exploracion", "guerras", "historial", "buscar"] as const;
-const TAB_LABEL: Record<(typeof TABS)[number], string> = { mapa: "Mapa", clan: "Mi clan", construir: "Construir", honor: "Honor", ejercito: "Ejército", exploracion: "Explorar", guerras: "Guerras", historial: "Historial", buscar: "Buscar" };
-const TAB_ICONO: Record<(typeof TABS)[number], NombreIcono> = { mapa: "mapa", clan: "clan", construir: "fortaleza", honor: "honor", ejercito: "ejercito", exploracion: "exploracion", guerras: "guerras", historial: "historial", buscar: "buscar" };
+const TABS = ["mapa", "clan", "reino", "honor", "ejercito", "exploracion", "guerras", "historial", "buscar"] as const;
+const TAB_LABEL: Record<(typeof TABS)[number], string> = { mapa: "Mapa", clan: "Mi clan", reino: "Reino", honor: "Honor", ejercito: "Ejército", exploracion: "Explorar", guerras: "Guerras", historial: "Historial", buscar: "Buscar" };
+const TAB_ICONO: Record<(typeof TABS)[number], NombreIcono> = { mapa: "mapa", clan: "clan", reino: "fortaleza", honor: "honor", ejercito: "ejercito", exploracion: "exploracion", guerras: "guerras", historial: "historial", buscar: "buscar" };
 const ROL: Record<Rol, string> = { lider: "Líder", colider: "Colíder", oficial: "Oficial", miembro: "Miembro" };
 const REGION: Record<string, string> = Object.fromEntries(ZONAS.map((z) => [z.id, z.nombre]));
 const EMBLEMAS = ["sol", "jaguar", "condor", "serpiente", "luna", "montana", "rana", "colibri", "mascara", "espiral"];
@@ -163,8 +162,8 @@ export default function ClanesApp() {
   const [arriba, setArriba] = useState(78);
   const principal = useRef<HTMLElement>(null);
   const enMapa = tab === "mapa";
-  const enConstructor = tab === "construir" && Boolean(panel?.clan);
-  const paginaCompleta = enMapa || enConstructor;
+  const enReino = tab === "reino" && Boolean(panel?.clan);
+  const paginaCompleta = enMapa;
   // Debe ejecutarse en todos los renders, incluso mientras panel está cargando o hay un error.
   const nivelesPropias = useMemo(
     () => panel?.estructuras ? Object.fromEntries(Object.entries(panel.estructuras).map(([k, v]) => [k, v.nivel])) : null,
@@ -248,7 +247,6 @@ export default function ClanesApp() {
   const puede = (accion: "mejorar" | "guerra" | "invitar" | "gestionar") => rol && (accion === "invitar" ? rol !== "miembro" : rol === "lider" || rol === "colider");
   const mapaProps = {
     piezas: piezasMapa,
-    onAbrirConstructor: () => openTab("construir"),
     fortalezas: panel.fortalezas, propio: clan?.id ?? null, regiones: panel.regiones, exploradas: panel.exploradas,
     puedeAtacar: Boolean(clan && puede("guerra")),
     guerraViva: Boolean(panel.guerras?.some((g) => g.estado === "activa" || g.estado === "desafio")),
@@ -284,10 +282,10 @@ export default function ClanesApp() {
 
   return (
     <main ref={principal}
-      className={enMapa ? `${styles.page} ${styles.pageMap}` : enConstructor ? `${styles.page} ${styles.pageConstructor}` : styles.page}
+      className={enMapa ? `${styles.page} ${styles.pageMap}` : enReino ? `${styles.page} ${styles.pageReino}` : styles.page}
       style={paginaCompleta ? { height: `calc(100dvh - ${arriba}px)` } : undefined}>
-      <div className={enMapa ? styles.boardMap : enConstructor ? styles.boardConstructor : styles.board}>
-        <header className={enMapa ? styles.mapHead : enConstructor ? styles.constructorHead : styles.head}>
+      <div className={enMapa ? styles.boardMap : styles.board}>
+        <header className={enMapa ? styles.mapHead : styles.head}>
           <Link href="/aprender/el-dorado" className={styles.back}>El Dorado</Link>
           <h1 className={styles.title}>{enMapa ? "Clanes" : TAB_LABEL[tab]}</h1>
           {clan && <span className={styles.clanTag}><Escudo color={clan.color} etiqueta={clan.etiqueta} /><span>{clan.nombre}</span><em>{ROL[rol!]}</em></span>}
@@ -387,14 +385,11 @@ export default function ClanesApp() {
           </section>
         )}
 
-        {tab === "construir" && clan && (() => {
-          const f = panel.fortalezas.find((q) => q.id === clan.id);
-          if (!f) return <p className={styles.error}>No se encontró la plaza de tu clan.</p>;
-          const plaza = plazaDeClan(f.id, f.region, f.x, f.y);
-          const viejos = (panel.edificios?.[clan.id] ?? []).flatMap((q) => { const t = TIPO_POR_ID.get(q.tipo); return t ? [{ x: q.x, y: q.y, w: t.w, h: t.h }] : []; });
-          return <ConstructorReino modoAdmin={Boolean(panel.modoAdminPruebas)} plaza={plaza} nivel={Math.max(1, clan.nivel)} lotes={panel.terrenos?.[clan.id] ?? []} edificiosViejos={viejos}
-            honorInicial={(clan as unknown as { honor_disponible?: number }).honor_disponible ?? 0} colorClan={clan.color} avisar={avisar} />;
-        })()}
+        {tab === "reino" && clan && panel.estructuras && (
+          <ReinoMejoras clan={clan} estructuras={panel.estructuras} costos={panel.costos} puedeMejorar={Boolean(puede("mejorar"))} modoAdmin={Boolean(panel.modoAdminPruebas)}
+            onRefrescar={() => void load()}
+            onMejorar={async (k) => (await act({ accion: "mejorar", estructura: k }, `${ESTRUCTURA[k] ?? k} mejorada.`)).ok} />
+        )}
 
         {tab === "honor" && clan && (
           <section className={styles.grid2}>

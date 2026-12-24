@@ -34,6 +34,13 @@
 .page button { font-family: var(--f); }
 .board { max-width: 1180px; margin: 0 auto; }
 
+/* Pantalla Reino: fondo verde vivo, sin marrón. */
+.pageReino {
+  background: #58c46c;
+  background-image: repeating-linear-gradient(135deg, rgba(255, 255, 255, 0.07) 0 28px, transparent 28px 56px);
+}
+.pageReino .title { color: #fff; text-shadow: 0 3px 0 #12332b, 0 -2px 0 #12332b, 3px 0 0 #12332b, -3px 0 0 #12332b, 0 6px 0 rgba(18, 51, 43, 0.35); }
+
 /* El constructor es una herramienta de juego, no una tarjeta dentro de una página vacía. */
 .pageConstructor {
   min-height: 0;

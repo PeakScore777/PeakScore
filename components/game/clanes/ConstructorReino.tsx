@@ -424,7 +424,7 @@ export default function ConstructorReino({ plaza, nivel, lotes, edificiosViejos,
       const p = PIEZA_POR_ID.get(q.pieza)!;
       const huella = huellaDe(p, q);
       const tempId = `temp-${globalThis.crypto?.randomUUID?.() ?? Date.now().toString(36) + "-" + i}`;
-      return { id: tempId, pieza: q.pieza, variante: "", gx: q.gx, gy: q.gy, rot: q.rot, ...huella };
+      return { ...huella, id: tempId, pieza: q.pieza, variante: "", gx: q.gx, gy: q.gy, rot: q.rot };
     });
     const piezasSimuladas = [...piezasRef.current, ...nuevas];
 

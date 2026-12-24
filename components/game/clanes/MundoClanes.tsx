@@ -10,7 +10,7 @@ import { FaunaMapa } from "@/lib/game/clanes/mundo/fauna-mapa";
 import { dibujarNubes, generarNubes, spritesNube, type Nube } from "@/lib/game/clanes/mundo/nubes";
 import { plazaDeClan } from "@/lib/game/clanes/mundo/plazas";
 import { CATALOGO, DISTRITOS, TIPO_POR_ID, huella, puedeConstruir, type Distrito, type Edificio, type TipoEdificio } from "@/lib/game/clanes/mundo/edificios";
-import { MOTIVO_BLOQUEO, dentroPoly, lotesDe, territoriosDe, type Lote, type Punto } from "@/lib/game/clanes/mundo/territorio";
+import { MOTIVO_BLOQUEO, bordesUnion, dentroPoly, lotesDe, territoriosDe, type Lote, type Punto } from "@/lib/game/clanes/mundo/territorio";
 
 /**
  * Mapa del mundo de los clanes: un mundo de 10 km x 10 km con 24 regiones (nevado,
@@ -212,18 +212,9 @@ export default function MundoClanes({ activo = true, fortalezas, propio, regione
       const parcelas = lista.filter((c) => c.lote !== undefined && c.poly);
       // El territorio base nunca se sustituye: las parcelas se suman a él. Las fronteras compartidas se anulan.
       const usar = lista.filter((c) => c.poly);
-      const cuenta = new Map<string, [number, number, number, number, number]>();
-      const k = (p: Punto) => `${p[0]},${p[1]}`;
-      for (const c of usar) {
-        const P = c.poly!;
-        for (let i = 0; i < P.length; i++) {
-          const a = P[i], b = P[(i + 1) % P.length];
-          const ka = k(a), kb = k(b), key = ka < kb ? `${ka}|${kb}` : `${kb}|${ka}`;
-          const e = cuenta.get(key);
-          if (e) e[4]++; else cuenta.set(key, [a[0], a[1], b[0], b[1], 1]);
-        }
-      }
-      const segs = [...cuenta.values()].filter((e) => e[4] === 1).map((e) => [e[0], e[1], e[2], e[3]] as [number, number, number, number]);
+      // Unión geométrica real: descarta bordes de la base que quedan dentro de parcelas compradas,
+      // incluso cuando las piezas se solapan parcialmente y no comparten vértices idénticos.
+      const segs = bordesUnion(usar.map((c) => c.poly!));
       const cx = usar.reduce((s2, c) => s2 + c.x, 0) / usar.length, cy = usar.reduce((s2, c) => s2 + c.y, 0) / usar.length;
       const r = Math.max(...usar.map((c) => Math.hypot(c.x - cx, c.y - cy) + c.r));
       out.push({ x: cx, y: cy, r, mi: clan === propio, color: lista[0].color, sinParcelas: !parcelas.length, segs, fill: parcelas.length ? usar.map((c) => c.poly!) : null });
@@ -456,7 +447,20 @@ export default function MundoClanes({ activo = true, fortalezas, propio, regione
         for (const t of perimetros) {
           const cx = sx(t.x), cy = sy(t.y), r = t.r * z;
           if (cx < -r || cy < -r || cx > W + r || cy > H + r) continue;
-          if (t.fill) { g.globalAlpha = t.mi ? 0.07 : 0.03; g.fillStyle = t.mi ? "#ffd54a" : t.color; for (const poly of t.fill) { trazar(poly); g.fill(); } }
+          if (t.fill) {
+            // Una sola operación de relleno evita que las zonas solapadas acumulen opacidad.
+            g.globalAlpha = t.mi ? 0.055 : 0.025;
+            g.fillStyle = t.mi ? "#ffd54a" : t.color;
+            g.beginPath();
+            for (const poly of t.fill) {
+              for (let i = 0; i < poly.length; i++) {
+                const px = sx(poly[i][0]), py = sy(poly[i][1]);
+                if (i) g.lineTo(px, py); else g.moveTo(px, py);
+              }
+              g.closePath();
+            }
+            g.fill("nonzero");
+          }
           g.globalAlpha = t.sinParcelas ? (t.mi ? 0.4 : 0.28) : t.mi ? 0.95 : 0.5;
           g.lineWidth = t.mi ? 1.8 : 1.1;
           g.strokeStyle = t.mi ? "#f2c14e" : t.color;

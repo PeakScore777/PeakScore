@@ -309,42 +309,67 @@ export function drawFortaleza(g: CanvasRenderingContext2D, a: Assets, d: Fortale
     for (let i = 0; i < braseros; i++) sprite("fogata", 0, W / 2 + (i % 2 ? 1 : -1) * (46 + Math.floor(i / 2) * 22), 256);
   }
 
-  // ---------------- Defensas: no hay murallas ni torres gratis en el nivel inicial.
-  if (etapa === 1) {
-    if (n("murallas") >= 1) {
-      // Primera mejora: una cerca baja y abierta alrededor de la casa, nunca un segundo muro.
-      for (const x of [W / 2 - 88, W / 2 - 70, W / 2 + 70, W / 2 + 88]) sprite("empalizada", 0, x, 236);
-    }
-  } else if (etapa === 2) {
-    if (n("murallas") >= 1) {
-      // Un solo anillo de empalizada; la puerta ocupa el centro y no se duplican filas.
-      for (let x = 70; x <= W - 70; x += 18) if (Math.abs(x - W / 2) > 26 || n("porton") > 0) sprite("empalizada", x % 2, x, 244);
-      for (let y = 120; y <= 236; y += 14) { sprite("empalizada", 0, 66, y); sprite("empalizada", 1, W - 66, y); }
-      for (let x = 70; x <= W - 70; x += 18) sprite("empalizada", 1, x, 112);
-    }
-  } else if (n("murallas") > 0) {
-    const rows = n("murallas") >= 16 ? 3 : 2;
+  // ---------------- Defensas: la progresión depende de cada estructura, no de la etapa global del clan.
+  const nivelMurallas = n("murallas");
+  const nivelTorres = n("torres");
+  const nivelPorton = n("porton");
+  const tierPorton = nivelPorton <= 0 ? 0 : Math.min(5, Math.ceil(nivelPorton / 8));
+
+  if (nivelMurallas > 0 && nivelMurallas <= 8) {
+    // Primeros niveles: un único anillo de valla de madera modular.
+    const x0 = 64, top = 82, bottom = 242;
+    put(top + 20, () => medievalWallRun(g, a, x0, top, 11, "fence", 1));
+    put(bottom + 20, () => {
+      medievalWallRun(g, a, x0, bottom, 5, "fence", 1);
+      medievalWallRun(g, a, W / 2 + 24, bottom, 5, "fence", 1);
+      if (tierPorton > 0) puerta(g, W / 2 - 23, bottom + 1, 46, 16, tierPorton);
+    });
+    put(168, () => medievalWallRun(g, a, x0, top + 20, 5, "fence", 1, true));
+    put(168, () => medievalWallRun(g, a, W - x0 - 20, top + 20, 5, "fence", 1, true));
+  } else if (nivelMurallas > 8) {
+    // Del nivel 9 al 40 se transforma el mismo perímetro: aumenta la altura del muro,
+    // la piedra y los remates. No se crea una segunda muralla ni se duplica el trazado.
+    const rows = nivelMurallas >= 33 ? 4 : nivelMurallas >= 21 ? 3 : 2;
     const cols = 22;
     const x0 = W / 2 - (cols * 16) / 2;
-    // El nivel de murallas transforma la misma estructura: primero piedra baja,
-    // luego mayor altura/grosor y solo en etapa 5 se desbloquea el anillo exterior.
-    put(96, () => stoneWall(g, a, x0, 70, cols, 2, 0));
+    put(96, () => stoneWall(g, a, x0, 70, cols, rows, 0));
     for (let y = 104; y < 236; y += 16) {
-      put(y, () => { stoneWall(g, a, x0 - 8, y - 16, 1, 1, 0); stoneWall(g, a, x0 + cols * 16 - 8, y - 16, 1, 1, 0); });
+      put(y, () => {
+        stoneWall(g, a, x0 - 8, y - 16, 1, 1, 0);
+        stoneWall(g, a, x0 + cols * 16 - 8, y - 16, 1, 1, 0);
+      });
     }
-    put(250, () => stoneWall(g, a, x0, 250 - rows * 16, cols, rows, tierPorton));
-    if (etapa === 5 && n("murallas") >= 24) {
-      put(290, () => { stoneWall(g, a, 16, 266, 12, 2, 0); stoneWall(g, a, W - 16 - 12 * 16, 266, 12, 2, 0); });
-    }
+    put(250, () => stoneWall(g, a, x0, 250 - rows * 16, cols, rows, nivelPorton > 0 ? tierPorton : 0));
+    // La piedra modular CC0 se integra como acabado de la base del muro, manteniendo
+    // los remates y el arco del sistema original de El Dorado.
+    put(250, () => medievalWallRun(g, a, x0, 250 - 16, Math.ceil(cols / 2), "stoneWall", 1));
+    if (nivelPorton >= 33) put(272, () => medieval(g, a, "bridge", W / 2, 274, 1.2));
   }
-  // Torres: máximo cuatro en las esquinas; se desbloquean por mejora, no solo por etapa.
-  const towers = etapa === 1 ? 0 : n("torres") >= 16 ? 4 : n("torres") >= 1 ? 2 : 0;
-  const tx = etapa >= 3 ? 188 : 160;
-  if (towers >= 2) { sprite("torre", 0, W / 2 - tx, 252); sprite("torre", 0, W / 2 + tx, 252); }
-  if (towers >= 4) { sprite("torre", 0, W / 2 - tx, 126); sprite("torre", 0, W / 2 + tx, 126); }
-  if (n("vigia") > 0 && etapa >= 2) sprite("torre", 0, W / 2 + 72, 116);
-  // Faroles: se instalan cuando el clan construye su primera defensa.
-  if (etapa >= 2 && n("murallas") > 0) { sprite("farol", 0, W / 2 - 26, 262); sprite("farol", 0, W / 2 + 26, 262); }
+
+  // Máximo cuatro torres en las esquinas. Subir nivel mejora acabado/iluminación,
+  // no añade torres ilimitadas en una misma muralla.
+  const towers = nivelTorres >= 11 ? 4 : nivelTorres > 0 ? 2 : 0;
+  const tx = nivelMurallas > 8 ? 188 : 160;
+  if (towers >= 2) {
+    sprite("torre", 0, W / 2 - tx, 252);
+    sprite("torre", 0, W / 2 + tx, 252);
+  }
+  if (towers >= 4) {
+    sprite("torre", 0, W / 2 - tx, 126);
+    sprite("torre", 0, W / 2 + tx, 126);
+  }
+  if (nivelTorres >= 21) {
+    put(258, () => medieval(g, a, "lamp", W / 2 - tx, 258, 0.85));
+    put(258, () => medieval(g, a, "lamp", W / 2 + tx, 258, 0.85));
+  }
+  if (n("vigia") > 0) {
+    sprite("torre", 0, W / 2 + 72, 116);
+    if (n("vigia") >= 17) put(118, () => medieval(g, a, "flag", W / 2 + 72, 96, 0.85));
+  }
+  if (nivelMurallas > 0 && n("estandartes") > 0) {
+    put(262, () => medieval(g, a, "lamp", W / 2 - 28, 264, 0.9));
+    put(262, () => medieval(g, a, "lamp", W / 2 + 28, 264, 0.9));
+  }
 
   // No hay estandartes gratuitos: aparecen cuando el clan mejora esa estructura.
   const flags = etapa === 1 ? 0 : Math.min(8, n("estandartes"));

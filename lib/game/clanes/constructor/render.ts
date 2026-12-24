@@ -1,5 +1,5 @@
 import { autotile, type Celda } from "./autotile";
-import { CELDA, PIEZA_POR_ID, type Pieza } from "./catalogo";
+import { celdasPrefabGirada, CELDA, PIEZA_POR_ID, type Pieza } from "./catalogo";
 import type { Huella, PiezaColocada } from "./colocar";
 
 /**
@@ -37,7 +37,15 @@ function tilesDe(piezas: PiezaColocada[]): Map<string, Map<string, number>> {
   const porTipo = new Map<string, Celda[]>();
   for (const q of piezas) {
     const p = PIEZA_POR_ID.get(q.pieza);
-    if (p?.tipo === "autotile") { const l = porTipo.get(q.pieza) ?? []; l.push([q.gx, q.gy]); porTipo.set(q.pieza, l); }
+    if (p?.tipo === "autotile") {
+      const l = porTipo.get(q.pieza) ?? [];
+      l.push([q.gx, q.gy]);
+      porTipo.set(q.pieza, l);
+    } else if (p?.tipo === "prefab" && p.prefab) {
+      const l = porTipo.get(p.prefab.base) ?? [];
+      for (const [dx, dy] of celdasPrefabGirada(p, q.rot)) l.push([q.gx + dx, q.gy + dy]);
+      porTipo.set(p.prefab.base, l);
+    }
   }
   for (const [id, celdas] of porTipo) {
     const conectados = autotile(celdas).map((t) => {
@@ -103,6 +111,17 @@ export function dibujarReino(ctx: CanvasRenderingContext2D, o: OpcionesReino) {
     if (p.tipo === "autotile") {
       const tile = tiles.get(q.pieza)?.get(q.gx + "," + q.gy);
       if (tile != null) lista.push({ y: q.gy + 1, pintar: () => { pintarTile(ctx, p, tile, q.gx, q.gy, cam, 1, o.t); if (res) marco(ctx, { gx: q.gx, gy: q.gy, w: 1, h: 1 }, cam, "#ffd84a"); } });
+    } else if (p.tipo === "prefab" && p.prefab) {
+      const base = PIEZA_POR_ID.get(p.prefab.base);
+      const celdas = celdasPrefabGirada(p, q.rot);
+      if (base?.tipo === "autotile") lista.push({ y: q.gy + q.h, pintar: () => {
+        for (const [dx, dy] of celdas) {
+          const gx = q.gx + dx, gy = q.gy + dy;
+          const tile = tiles.get(base.id)?.get(gx + "," + gy);
+          if (tile != null) pintarTile(ctx, base, tile, gx, gy, cam, 1, o.t);
+        }
+        if (res) marco(ctx, { gx: q.gx, gy: q.gy, w: q.w, h: q.h }, cam, "#ffd84a");
+      } });
     } else {
       const h = { gx: q.gx, gy: q.gy, w: q.w, h: q.h };
       lista.push({ y: q.gy + q.h, pintar: () => { pintarSprite(ctx, p, h, cam, o.t, 1, q.rot % 2 === 1); if (res) marco(ctx, h, cam, "#ffd84a"); } });
@@ -112,7 +131,17 @@ export function dibujarReino(ctx: CanvasRenderingContext2D, o: OpcionesReino) {
     const p = PIEZA_POR_ID.get(f.pieza);
     if (!p) continue;
     lista.push({ y: f.huella.gy + f.huella.h + 100000, pintar: () => {
-      if (p.tipo === "autotile") pintarTile(ctx, p, 46, f.huella.gx, f.huella.gy, cam, 0.7, o.t); else pintarSprite(ctx, p, f.huella, cam, o.t, 0.7, f.rot % 2 === 1);
+      if (p.tipo === "autotile") pintarTile(ctx, p, 46, f.huella.gx, f.huella.gy, cam, 0.7, o.t);
+      else if (p.tipo === "prefab" && p.prefab) {
+        const base = PIEZA_POR_ID.get(p.prefab.base);
+        if (base?.tipo === "autotile") {
+          for (const tile of autotile(celdasPrefabGirada(p, f.rot))) {
+            const gx = f.huella.gx + tile.x, gy = f.huella.gy + tile.y;
+            const idx = tile.tile === 0 && (base.id === "muro_piedra_clara" || base.id === "muro_piedra_oscura") ? 46 : tile.tile;
+            pintarTile(ctx, base, idx, gx, gy, cam, 0.7, o.t);
+          }
+        }
+      } else pintarSprite(ctx, p, f.huella, cam, o.t, 0.7, f.rot % 2 === 1);
       relleno(ctx, f.huella, cam, f.ok ? "rgba(70,200,90,0.35)" : "rgba(230,60,60,0.45)");
       marco(ctx, f.huella, cam, f.ok ? "#58e07a" : "#ff5a5a");
     } });

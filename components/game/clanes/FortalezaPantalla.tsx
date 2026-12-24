@@ -100,7 +100,7 @@ export default function FortalezaPantalla({ clan, estructuras, costos, puedeMejo
   };
 
   const nivelBase = Math.max(1, clan.nivel);
-  const sig = clan.nivel < 40 ? 50 * nivelBase * nivelBase : null;
+  const sig = !modoAdmin && clan.nivel < 40 ? 50 * nivelBase * nivelBase : null;
   const prev = clan.nivel < 1 ? 0 : 50 * (clan.nivel - 1) * (clan.nivel - 1);
   const avance = sig ? Math.max(0, Math.min(1, (clan.honor_total - prev) / (sig - prev))) : 1;
 
@@ -124,10 +124,17 @@ export default function FortalezaPantalla({ clan, estructuras, costos, puedeMejo
         {coins != null && <li><MonedaImg size={20} /><span>Saldo</span><b>{coins.toLocaleString("es-CO")}</b></li>}
       </ul>
 
-      <div className={styles.fortProgreso}>
-        <span>{sig ? `Nivel ${clan.nivel + 1} del clan: ${sig.toLocaleString("es-CO")} de honor histórico` : "Tu clan llegó al nivel máximo"}</span>
-        <span className={styles.barra}><span style={{ width: `${avance * 100}%` }} /></span>
-      </div>
+      {modoAdmin ? (
+        <div className={styles.fortProgreso}>
+          <span>Modo de pruebas: el nivel del clan permanece en 0; el honor se usa para probar el coste de las mejoras.</span>
+          <span className={styles.barra}><span style={{ width: "0%" }} /></span>
+        </div>
+      ) : (
+        <div className={styles.fortProgreso}>
+          <span>{sig ? `Nivel ${clan.nivel + 1} del clan: ${sig.toLocaleString("es-CO")} de honor histórico` : "Tu clan llegó al nivel máximo"}</span>
+          <span className={styles.barra}><span style={{ width: `${avance * 100}%` }} /></span>
+        </div>
+      )}
 
       <ul className={styles.mejoras}>
         {ESTRUCTURAS.map((k) => {
@@ -149,9 +156,11 @@ export default function FortalezaPantalla({ clan, estructuras, costos, puedeMejo
                 {costo ? (
                   <div className={styles.costos}>
                     <span className={styles.costo} data-falta={faltaHonor > 0 || undefined}><Icono n="honor" size={14} />{costo.honor.toLocaleString("es-CO")}</span>
-                    {Object.entries(costo.materiales).map(([m, n]) => <span key={m} className={styles.costo}>{n} {MAT[m] ?? m}</span>)}
+                    {modoAdmin
+                      ? <span className={styles.costo}>Materiales gratis</span>
+                      : Object.entries(costo.materiales).map(([m, n]) => <span key={m} className={styles.costo}>{n} {MAT[m] ?? m}</span>)}
                     {costo.minutos > 0 && !modoAdmin && <span className={styles.costo}><Icono n="historial" size={14} />{costo.minutos} min</span>}
-                    {modoAdmin && <span className={styles.costo}><Icono n="historial" size={14} />Instantáneo</span>}
+                    {modoAdmin && <span className={styles.costo}><Icono n="historial" size={14} />0 segundos</span>}
                   </div>
                 ) : nivel >= 40 ? <p className={styles.maxTag}>Nivel máximo</p> : null}
               </div>

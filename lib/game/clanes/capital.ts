@@ -19,12 +19,13 @@ export const BARRIOS_MAX = 6;
 
 type C = readonly [number, number];
 export type Distrito = "defensa" | "castillo" | "residencial" | "cultural" | "plaza" | "mercado" | "militar" | "arrabal" | "campo";
-/** Sprite: "v:slug" = pack medieval (village-*), "p:id" = pieza del catálogo CastleKingdom; los especiales los dibuja el renderizador. */
+/** Sprite: "v:" aldea medieval, "b:" edificios StarterVillage, "d:" StarterVillage/Serene deco, "p:" catálogo y "k:" CastleKingdom. */
 export type Obj = { id: string; x: number; y: number; d: Distrito; e?: number; anim?: "fuente" | "antorcha" | "bandera" | "puente" | "fuego"; espejo?: boolean };
 export type Suelo = { id: "tierra" | "cultivo" | "camino_adoquin" | "camino_losas" | "camino_ladrillo"; celdas: C[] };
 export type Muro = { id: "muro_empalizada" | "muro_piedra_clara" | "muro_piedra_oscura"; celdas: C[]; d: Distrito };
 export type Parada = { i: number; ms: number; texto: string; accion?: string };
-export type Npc = { id: string; rol: string; nombre: string; oficio: string; d: Distrito; ruta: [number, number][]; paradas: Parada[]; vel: number; desfase: number; caminando: string };
+export type Npc = { id: string; rol: string; nombre: string; oficio: string; d: Distrito; ruta: [number, number][]; paradas: Parada[]; vel: number; desfase: number; caminando: string; sprite?: "corte" | "vecino" };
+export type Animal = { id: string; especie: string; x: number; y: number; dir: "down" | "up" | "left" | "right"; desfase: number };
 export type Capital = {
   clave: string;
   era: number;
@@ -35,6 +36,7 @@ export type Capital = {
   foso: C[];
   objs: Obj[];
   npcs: Npc[];
+  fauna: Animal[];
   viviendas: number;
   barrios: number;
 };
@@ -102,16 +104,16 @@ export function torreDe(l: number, i: number): string {
 
 // Casillas de vivienda (centro x, base y) en orden de llenado. Las primeras quedan junto a la plaza.
 const CASAS: [number, number, Distrito][] = [
-  // Barrio oeste: calles cortas y casas que miran a la avenida.
-  [192, 318, "residencial"], [264, 318, "residencial"], [192, 262, "residencial"], [264, 262, "residencial"],
-  [192, 206, "residencial"], [264, 206, "residencial"], [192, 150, "residencial"], [264, 150, "residencial"],
-  [192, 390, "residencial"], [264, 390, "residencial"], [320, 390, "residencial"], [192, 456, "residencial"],
-  // Barrio este: zona cultural y residencial junto al segundo eje de calles.
-  [584, 318, "cultural"], [688, 318, "cultural"], [768, 318, "cultural"], [768, 262, "cultural"],
-  [688, 206, "residencial"], [768, 206, "cultural"], [640, 390, "residencial"], [720, 390, "cultural"],
-  // Viviendas cercanas al mercado y a los talleres, sin invadir la plaza principal.
-  [376, 470, "mercado"], [264, 470, "mercado"], [376, 520, "mercado"], [584, 470, "militar"],
-  [688, 470, "militar"], [768, 470, "militar"], [192, 520, "mercado"],
+  // Las primeras viviendas se reparten a ambos lados de la plaza.
+  [192, 232, "residencial"], [768, 232, "residencial"], [192, 440, "residencial"], [768, 440, "residencial"],
+  [272, 178, "residencial"], [688, 178, "residencial"],
+  // Manzanas norte, laterales y zonas de expansión.
+  [192, 292, "residencial"], [768, 292, "residencial"], [272, 242, "residencial"], [688, 242, "residencial"],
+  [192, 500, "residencial"], [768, 500, "residencial"], [272, 500, "residencial"], [688, 500, "residencial"],
+  [272, 380, "cultural"], [688, 380, "cultural"], [208, 374, "residencial"], [752, 374, "residencial"],
+  [320, 214, "residencial"], [640, 214, "residencial"], [320, 520, "mercado"], [640, 520, "militar"],
+  [208, 474, "mercado"], [752, 474, "militar"], [352, 260, "residencial"], [608, 260, "residencial"],
+  [352, 440, "mercado"],
 ];
 
 // ---------- Construcción de la capital ----------
@@ -143,7 +145,10 @@ function construir(niveles: Record<string, number>, lotesIn: number, clave: stri
   const suelos: Suelo[] = [];
   const muros: Muro[] = [];
   const npcs: Npc[] = [];
+  const fauna: Animal[] = [];
   const o = (id: string, x: number, y: number, d: Distrito, extra: Partial<Obj> = {}) => objs.push({ id, x, y, d, ...extra });
+  const animal = (especie: string, x: number, y: number, dir: Animal["dir"], desfase: number) =>
+    fauna.push({ id: especie + "-" + fauna.length, especie, x, y, dir, desfase });
 
   // ---------------- Calles ----------------
   const piedra = era >= 3;
@@ -241,6 +246,18 @@ function construir(niveles: Record<string, number>, lotesIn: number, clave: stri
   if (j >= 3) for (const [x, y] of [[424, 330], [536, 330], [424, 406], [536, 406]]) o("v:village-flower-bed", x, y, "plaza");
   if (j >= 5) for (const x of [416, 544]) { o("v:village-lamppost-32", x, 352, "plaza"); }
   if (j >= 17) { o("v:village-bench", 440, 388, "plaza"); o("v:village-bench", 520, 388, "plaza"); o("p:estatua_caballero", 424, 368, "plaza"); o("p:estatua_caballero", 536, 368, "plaza", { espejo: true }); }
+  if (suma >= 14) {
+    o("b:well", CX, 374, "plaza", { e: 0.72 });
+    o("d:sv:bench", 424, 398, "plaza", { e: 0.62 });
+    o("d:sv:notice_board", 536, 396, "plaza", { e: 0.62 });
+    o("d:sv:flower_pot_red", 400, 396, "plaza", { e: 0.78 });
+    o("d:sv:flower_pot_yellow", 560, 396, "plaza", { e: 0.78 });
+  }
+  if (suma >= 22) {
+    o("d:sv:rose_arch", 480, 430, "plaza", { e: 0.72 });
+    o("d:sv:birdhouse", 408, 326, "plaza", { e: 0.72 });
+    o("d:sv:beehive", 552, 326, "plaza", { e: 0.76 });
+  }
   // Jardines del distrito cultural y del castillo
   if (j >= 9) for (const [x, y] of [[664, 248], [664, 216], [664, 184]]) o("v:village-bush", x, y, "cultural");
   if (j >= 25 && s >= 25) for (const [x, y] of [[360, 130], [360, 170], [600, 130], [600, 170]]) { o("p:jardinera_topiario", x, y, "castillo"); o("p:jardinera_flores", x + 18, y, "castillo"); }
@@ -270,6 +287,15 @@ function construir(niveles: Record<string, number>, lotesIn: number, clave: stri
   if (al >= 9) { o("v:village-shop", 376, 420, "mercado"); o("v:village-market-stall", 200, 460, "mercado"); }
   if (al >= 17) { o("v:village-tavern", 256, 472, "mercado"); o("v:village-market-stall", 376, 520, "mercado"); for (const x of [176, 192]) o("v:village-barrel", x, 476, "mercado"); }
   if (al >= 25) { o("v:village-market-stall", 312, 520, "mercado"); o("v:village-market-stall", 248, 520, "mercado"); o("v:village-crate-32", 296, 470, "mercado"); }
+  if (suma >= 18) {
+    suelos.push({ id: "camino_adoquin", celdas: rect(16, 27, 24, 30) });
+    o("b:market_stall_bread", 288, 484, "mercado", { e: 0.48 });
+    o("b:market_stall_fruit", 368, 484, "mercado", { e: 0.48 });
+    o("d:sv:cart", 248, 492, "mercado", { e: 0.58 });
+    o("d:sv:barrel_apples", 328, 500, "mercado", { e: 0.72 });
+    o("d:sv:sack_grain", 400, 500, "mercado", { e: 0.7 });
+    o("d:sv:signpost", 248, 464, "mercado", { e: 0.68 });
+  }
 
   // ---------------- Distrito militar (Cuartel, Herrería, Establos) ----------------
   const cu = n("cuartel"), he = n("herreria"), es = n("establos");
@@ -303,33 +329,67 @@ function construir(niveles: Record<string, number>, lotesIn: number, clave: stri
     o("k:trophy_shield", 528, 560, "campo");
   }
 
+  if (suma >= 24) {
+    suelos.push({ id: "cultivo", celdas: rect(20, 27, 26, 30) });
+    const cultivos = ["wheat", "carrot", "pumpkin", "cabbage", "tomato", "corn", "sunflower"] as const;
+    for (let i = 0; i < cultivos.length; i++) {
+      const x = 328 + i * 12, y = i % 2 ? 468 : 448;
+      o(`d:sv:${cultivos[i]}_stage2`, x, y, "campo", { e: 0.7 });
+    }
+    for (const x of [320, 352, 384, 416]) o("d:sv:fence_h", x, 496, "campo", { e: 0.72 });
+    o("d:sv:scarecrow", 416, 462, "campo", { e: 0.58 });
+    o("d:sv:wheelbarrow", 304, 484, "campo", { e: 0.62 });
+    o("d:sv:woodpile", 432, 490, "campo", { e: 0.68 });
+  }
+
   // ---------------- Viviendas (densidad según el nivel total) ----------------
   // Solo edificios grandes reservan solares. Farolas, banderas, barriles, estatuas y mobiliario
   // pueden convivir en la misma manzana: no deben quitarle espacio a una vivienda.
   const edificiosQueReservanSolar = new Set([
     "v:village-cottage-a", "v:village-cottage-b", "v:village-tavern", "v:village-blacksmith",
     "v:village-shop", "v:village-church", "v:village-stable", "v:village-windmill",
+    "b:market_stall_bread", "b:market_stall_fruit", "b:market_stall_green",
   ]);
   const ocupadas = new Set(
     objs.filter((q) => edificiosQueReservanSolar.has(q.id) || /^p:(?:casa_aldea_[ab]|casa_guardia(?:_oscura)?|torre_)/.test(q.id))
       .map((q) => `${Math.round(q.x / 48)},${Math.round(q.y / 48)}`),
   );
   const total = CASAS.length;
-  const viviendasN = suma <= 0 ? 0 : Math.max(1, Math.min(total, Math.round(total * Math.min(1, p * 1.25 + 0.04))));
+  const viviendasBase = suma <= 0 ? 0 : Math.min(total, 4 + Math.ceil(suma / 13));
+  const viviendasN = suma <= 0 ? 0 : Math.max(viviendasBase, Math.min(total, Math.round(total * Math.min(1, p * 1.25 + 0.04))));
+  const casasSerene = [
+    "d:sr:casa_roja_3", "d:sr:casa_azul_3", "d:sr:casa_verde_3",
+    "d:sr:casa_roja_5", "d:sr:casa_azul_5", "d:sr:casa_verde_5",
+    "d:sr:casa_roja_7", "d:sr:casa_azul_7", "d:sr:casa_verde_7",
+    "d:sr:casa_roja_1", "d:sr:casa_azul_1", "d:sr:casa_verde_1",
+  ];
+  const arboles = ["d:sv:tree_oak_small", "d:sv:tree_pine_small", "d:sv:tree_apple", "d:sv:tree_round_blossom", "d:sv:tree_round_autumn"];
+  const matorrales = ["d:sv:bush_green", "d:sv:bush_round", "d:sv:bush_flowers_pink", "d:sv:bush_flowers_yellow", "d:sv:flowers_mixed"];
   let viviendas = 0;
   CASAS.forEach(([x, y, d], i) => {
     if (ocupadas.has(`${Math.round(x / 48)},${Math.round(y / 48)}`)) return;
     if (i < viviendasN) {
       viviendas++;
-      const casa = era <= 1 ? "v:village-cottage-b" : era <= 2 ? (i % 2 ? "v:village-cottage-a" : "v:village-cottage-b")
-        : era <= 4 ? (i % 3 === 0 ? "p:casa_aldea_b" : "p:casa_aldea_a") : (i % 4 === 0 ? "v:village-tavern" : i % 4 === 1 ? "v:village-shop" : i % 2 ? "p:casa_aldea_a" : "p:casa_aldea_b");
-      o(casa, x, y, d);
-      if (era >= 3 && i % 3 === 1) o("v:village-barrel", x + 30, y + 2, d);
+      o(casasSerene[i % casasSerene.length], x, y, d, { e: i % 3 === 0 ? 0.64 : 0.58 });
+      o(i % 2 ? "d:sv:flower_pot_yellow" : "d:sv:flower_pot_red", x - 24, y - 2, d, { e: 0.76 });
+      if (i % 3 === 0) o("d:sv:mailbox", x + 24, y - 5, d, { e: 0.68 });
+      else if (i % 3 === 1) o("d:sv:woodpile", x + 24, y - 2, d, { e: 0.62 });
+      else o("d:sv:barrel_water", x + 24, y - 2, d, { e: 0.72 });
+      if (i % 2 === 0) o("d:sv:flowers_white_yellow", x - 12, y - 20, d, { e: 0.72 });
     } else {
-      // Donde aún no hay casa crece el bosque: nunca queda un hueco de césped liso.
-      o("v:village-oak-tree", x - 12, y, d); o("v:village-bush", x + 18, y + 2, d);
+      o(arboles[i % arboles.length], x - 12, y, d, { e: i % 3 === 0 ? 0.7 : 0.58 });
+      o(matorrales[i % matorrales.length], x + 22, y - 3, d, { e: 0.76 });
+      if (i % 4 === 0) o("d:sv:rock_mossy", x - 30, y - 2, d, { e: 0.72 });
+      if (i % 5 === 0) o("d:sv:mushrooms_brown", x + 8, y - 16, d, { e: 0.78 });
     }
   });
+  if (suma >= 14) {
+    animal("chicken", 420, 454, "left", 120);
+    animal("chicken", 444, 476, "right", 860);
+    animal("cat", 232, 398, "right", 420);
+  }
+  if (suma >= 22) animal("dog", 748, 490, "left", 1430);
+  if (n("establos") >= 1) animal("horse", 792, 516, "left", 1960);
 
   // ---------------- Estandartes ----------------
   const et = n("estandartes");
@@ -434,7 +494,7 @@ function construir(niveles: Record<string, number>, lotesIn: number, clave: stri
   armarNpcs(npcs, { n, suma, era, viviendas, barrios, s, hayPlaza });
 
   objs.sort((a, q) => a.y - q.y);
-  return { clave, era, nombreEra: ERAS[era], suma, suelos, muros, foso, objs, npcs, viviendas, barrios };
+  return { clave, era, nombreEra: ERAS[era], suma, suelos, muros, foso, objs, npcs, fauna, viviendas, barrios };
 }
 
 // ---------- Habitantes: rutinas por las calles ----------
@@ -455,9 +515,9 @@ function ruta(...nodos: Nodo[]): [number, number][] { return nodos.map((k) => [N
 function armarNpcs(out: Npc[], ctx: { n: (k: string) => number; suma: number; era: number; viviendas: number; barrios: number; s: number; hayPlaza: boolean }) {
   const { n, era, viviendas, barrios, s } = ctx;
   let k = 0;
-  const add = (rol: string, oficio: string, d: Distrito, r: [number, number][], paradas: Parada[], vel = 22, caminando = "Paseando") => {
+  const add = (rol: string, oficio: string, d: Distrito, r: [number, number][], paradas: Parada[], vel = 22, caminando = "Paseando", sprite: Npc["sprite"] = "corte") => {
     const nombre = NOMBRES[(k * 7 + rol.length) % NOMBRES.length];
-    out.push({ id: `${rol}-${k}`, rol, nombre, oficio, d, ruta: r, paradas, vel, desfase: (k * 3731) % 20000, caminando });
+    out.push({ id: `${rol}-${k}`, rol, nombre, oficio, d, ruta: r, paradas, vel, desfase: (k * 3731) % 20000, caminando, sprite });
     k++;
   };
   const quieto = (rol: string, oficio: string, d: Distrito, x: number, y: number, texto: string, accion?: string) =>
@@ -496,9 +556,8 @@ function armarNpcs(out: Npc[], ctx: { n: (k: string) => number; suma: number; er
     add("noble_lady", "Dama", "cultural", ruta("plaza", "lR", "lRC", "lR"), [{ i: 2, ms: 4000, texto: "Visitando la biblioteca" }], 14, "Paseando");
     add("noble_lord", "Señor", "residencial", ruta("plaza", "lO", "lOC", "lO"), [{ i: 2, ms: 3000, texto: "Revisando sus tierras" }], 14, "Paseando");
   }
-  // Vecinos: uno por cada dos viviendas, cada uno con su casa, su trabajo y su paseo.
-  const vecinos = Math.floor(viviendas / 2);
-  const roles = ["maid", "castle_cook", "stable_hand"] as const;
+  const vecinos = Math.min(12, Math.max(4, Math.ceil(viviendas * 0.75)));
+  const roles = ["villager", "farmer", "merchant", "child", "elder", "innkeeper"] as const;
   const recorridos: Nodo[][] = [
     ["lON", "lOC", "lO", "plaza", "lO", "lOC"], ["lO", "lOS", "sur", "plazaS", "plaza", "lO"], ["lRN", "lRC", "lR", "plaza", "lR", "lRC"],
     ["xO", "lO", "plaza", "lO"], ["xE", "lR", "plaza", "lR"], ["lOS", "sur", "lRS", "sur"], ["lOC", "castillo", "lRC", "castillo"],
@@ -506,7 +565,7 @@ function armarNpcs(out: Npc[], ctx: { n: (k: string) => number; suma: number; er
   const tareas = ["Llevando pan a casa", "Comprando en el mercado", "Charlando en la plaza", "Volviendo del trabajo", "Recogiendo agua de la fuente", "Visitando a un amigo", "Cargando leña"];
   for (let i = 0; i < vecinos; i++) {
     const r = recorridos[i % recorridos.length];
-    add(roles[i % roles.length], "Vecino", "residencial", ruta(...r), [{ i: 0, ms: 3000 + (i % 3) * 1000, texto: "En casa" }, { i: Math.floor(r.length / 2), ms: 2500, texto: tareas[i % tareas.length] }], 17 + (i % 4) * 2, tareas[(i + 3) % tareas.length]);
+    add(roles[i % roles.length], "Vecino", "residencial", ruta(...r), [{ i: 0, ms: 3000 + (i % 3) * 1000, texto: "En casa" }, { i: Math.floor(r.length / 2), ms: 2500, texto: tareas[i % tareas.length] }], 17 + (i % 4) * 2, tareas[(i + 3) % tareas.length], "vecino");
   }
   // Campesinos de los barrios comprados
   const campos: [number, number][][] = [

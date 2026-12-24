@@ -1,7 +1,7 @@
 import { autotile } from "@/lib/game/clanes/constructor/autotile";
 import { imagen } from "@/lib/game/clanes/constructor/render";
 import { PIEZA_POR_ID } from "@/lib/game/clanes/constructor/catalogo";
-import { CELDA, CH, CW, capitalDe, poseDe, type Capital, type Npc, type Obj } from "@/lib/game/clanes/capital";
+import { CELDA, CH, CW, capitalDe, poseDe, type Animal, type Capital, type Npc, type Obj } from "@/lib/game/clanes/capital";
 import { nv } from "@/lib/game/clanes/reino";
 import { asset, dibujarAntorcha, dibujarTorreMadera, drawBanner, type FortalezaAssets, type FortalezaDatos } from "@/components/game/clanes/fortaleza";
 
@@ -70,6 +70,19 @@ function dibujarObj(g: CanvasRenderingContext2D, a: FortalezaAssets, d: Fortalez
   else if (o.id.startsWith("p:")) {
     const p = pieza(o.id.slice(2));
     if (p?.im) { im = p.im; sw = p.p.frameW; sh = p.p.frameH; if (p.p.frames > 1) sx = (Math.floor(t / 140) % p.p.frames) * sw; }
+  } else if (o.id.startsWith("b:")) {
+    const key = o.id.slice(2), meta = a.m.village.buildings[key], image = a.imgs[key];
+    if (meta && image) {
+      im = image; sw = meta.w; sh = meta.h;
+      const frames = Math.max(1, meta.frames || 1);
+      if (frames > 1) sx = (Math.floor(t / 125) % frames) * sw;
+    }
+  } else if (o.id.startsWith("d:")) {
+    const p = a.deco[o.id.slice(2)];
+    if (p) {
+      im = p.image; sw = p.frameW; sh = p.frameH;
+      if (p.frames > 1) sx = (Math.floor(t / (1000 / p.fps)) % p.frames) * sw;
+    }
   } else if (o.id.startsWith("k:")) {
     const p = a.kingdom[o.id.slice(2)];
     if (p) {
@@ -91,11 +104,35 @@ function dibujarObj(g: CanvasRenderingContext2D, a: FortalezaAssets, d: Fortalez
 }
 
 const DIRS = { down: 0, up: 1, right: 2, left: 3 } as const;
-function dibujarNpc(g: CanvasRenderingContext2D, npc: Npc, t: number, elegido: boolean) {
+function dibujarFauna(g: CanvasRenderingContext2D, a: FortalezaAssets, animal: Animal, t: number) {
+  const sprite = a.fauna[animal.especie];
+  const anim = sprite?.anims.idle ?? sprite?.anims.walk;
+  if (!sprite || !anim) return;
+  const row = anim.rows[animal.dir] ?? anim.rows.down;
+  const frame = Math.floor((t + animal.desfase) / (1000 / anim.fps)) % anim.frames;
+  const dw = sprite.frameW / 2, dh = sprite.frameH / 2;
+  g.drawImage(
+    sprite.image,
+    frame * sprite.frameW, row * sprite.frameH, sprite.frameW, sprite.frameH,
+    Math.round(animal.x - dw / 2), Math.round(animal.y - dh), dw, dh,
+  );
+}
+function dibujarNpc(g: CanvasRenderingContext2D, a: FortalezaAssets, npc: Npc, t: number, elegido: boolean) {
   const pose = poseDe(npc, t);
   const x = Math.round(pose.x), y = Math.round(pose.y);
   if (elegido) { g.strokeStyle = "#ffd23f"; g.lineWidth = 2; g.beginPath(); g.ellipse(x, y - 1, 9, 4, 0, 0, Math.PI * 2); g.stroke(); }
   sombra(g, x, y, 14);
+  if (npc.sprite === "vecino") {
+    const sheet = a.vecinos[npc.rol];
+    if (sheet) {
+      const poseSet = pose.andando ? sheet.walk : sheet.idle;
+      const image = poseSet.dirs[pose.dir];
+      const frame = Math.floor((t + npc.desfase) / (1000 / poseSet.fps)) % poseSet.frames;
+      const w = poseSet.frameW, h = poseSet.frameH;
+      g.drawImage(image, frame * w, 0, w, h, x - w / 4, y - h / 2, w / 2, h / 2);
+      return;
+    }
+  }
   if (pose.accion) {
     const im = corte(pose.accion);
     if (im) {
@@ -140,7 +177,8 @@ export function dibujarEscenaReino(g: CanvasRenderingContext2D, a: FortalezaAsse
     }
   }
   for (const o of cap.objs) lista.push({ y: o.y, f: () => dibujarObj(g, a, d, o, t) });
-  for (const n of cap.npcs) { const pz = poseDe(n, t); lista.push({ y: pz.y + 0.5, f: () => dibujarNpc(g, n, t, op.elegido === n.id) }); }
+  for (const animal of cap.fauna) lista.push({ y: animal.y + 0.25, f: () => dibujarFauna(g, a, animal, t) });
+  for (const n of cap.npcs) { const pz = poseDe(n, t); lista.push({ y: pz.y + 0.5, f: () => dibujarNpc(g, a, n, t, op.elegido === n.id) }); }
   lista.sort((p, q) => p.y - q.y);
   for (const it of lista) it.f();
 }

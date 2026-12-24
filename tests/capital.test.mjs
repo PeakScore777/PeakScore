@@ -51,6 +51,21 @@ test("la capital de nivel alto activa el repertorio CastleKingdom de sus distrit
   ]) assert.ok(ids.has(id), "falta pieza de reino: " + id);
 });
 
+test("un asentamiento de 26 puntos ya muestra casas, mercado, huerta, vecinos y animales", () => {
+  const c = C.capitalDe(todos(0, { murallas: 15, torres: 6, porton: 2, vigia: 3 }));
+  const ids = new Set(c.objs.map((o) => o.id));
+  assert.equal(c.suma, 26);
+  assert.ok(c.viviendas >= 6, `viviendas: ${c.viviendas}`);
+  assert.ok(c.npcs.length >= 8, `habitantes: ${c.npcs.length}`);
+  assert.ok(c.npcs.some((n) => n.sprite === "vecino" && n.rol === "farmer"));
+  assert.ok(ids.has("b:market_stall_bread"));
+  assert.ok(ids.has("b:market_stall_fruit"));
+  assert.ok([...ids].some((id) => id.startsWith("d:sr:casa_")));
+  assert.ok(ids.has("d:sv:notice_board"));
+  assert.ok([...ids].some((id) => id.startsWith("d:sv:") && id.includes("_stage2")));
+  assert.ok(c.fauna.length >= 3);
+});
+
 test("las torres van de 1 a 10 y no se repiten posiciones", () => {
   assert.deepEqual([1, 4, 8, 12, 20, 28, 40].map(C.torresCapital), [1, 2, 4, 6, 8, 10, 10]);
   const pos = new Set(C.TORRES.map((t) => `${t.x},${t.y}`));
@@ -72,10 +87,37 @@ test("todo lo que se dibuja existe: piezas del catálogo y personajes de la cort
         assert.ok(entry.frameW > 0 && entry.frameH > 0 && entry.frames >= 1, key + " frame metadata");
       }
     }
+    const legacy = JSON.parse(readFileSync(new URL("../public/game/el-dorado/manifest.json", import.meta.url), "utf8"));
+    for (const o of c.objs) {
+      if (o.id.startsWith("b:")) {
+        const entry = legacy.village.buildings[o.id.slice(2)];
+        assert.ok(entry, o.id);
+        assert.ok(existsSync(new URL("../public" + entry.image, import.meta.url)), o.id);
+      }
+      if (o.id.startsWith("d:")) {
+        const entry = legacy.deco[o.id.slice(2)];
+        assert.ok(entry, o.id);
+        assert.ok(existsSync(new URL("../public" + entry.image, import.meta.url)), o.id);
+        assert.ok(entry.w > 0 && entry.h > 0, o.id + " dimensions");
+      }
+    }
     for (const m of c.muros) assert.ok(PIEZA_POR_ID.has(m.id), m.id);
     for (const npc of c.npcs) {
-      assert.ok(existsSync(new URL(`../public/game/el-dorado/clanes/corte/${npc.rol}.png`, import.meta.url)), npc.rol);
-      for (const p of npc.paradas) if (p.accion) assert.ok(existsSync(new URL(`../public/game/el-dorado/clanes/corte/${p.accion}.png`, import.meta.url)), p.accion);
+      if (npc.sprite === "vecino") {
+        const entry = legacy.vecinos[npc.rol];
+        assert.ok(entry, npc.rol + " vecino missing");
+        for (const pose of [entry.idle, entry.walk]) for (const url of Object.values(pose.dirs)) {
+          assert.ok(existsSync(new URL("../public" + url, import.meta.url)), url);
+        }
+      } else {
+        assert.ok(existsSync(new URL(`../public/game/el-dorado/clanes/corte/${npc.rol}.png`, import.meta.url)), npc.rol);
+        for (const p of npc.paradas) if (p.accion) assert.ok(existsSync(new URL(`../public/game/el-dorado/clanes/corte/${p.accion}.png`, import.meta.url)), p.accion);
+      }
+    }
+    for (const animal of c.fauna) {
+      const entry = legacy.fauna[animal.especie];
+      assert.ok(entry, animal.especie + " fauna missing");
+      assert.ok(existsSync(new URL("../public" + entry.image, import.meta.url)), animal.especie);
     }
   }
 });

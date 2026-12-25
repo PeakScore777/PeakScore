@@ -317,10 +317,10 @@ function construir(niveles: Record<string, number>, lotesIn: number, clave: stri
       // Mole del torreón: un bloque macizo de sillería detrás de la fachada
       muros.push({ id: oscuro ? "muro_piedra_oscura" : "muro_piedra_clara", celdas: rect(25, 7, 34, 10), d: "castillo" });
       for (const [x, y, id] of [[20, 14, "round"], [39, 14, "round"], [20, 6, "round"], [39, 6, "round"]] as const) o(`p:torre_${id}_alta_tejado`, centro(x), px(y + 1) + 2, "castillo");
-      o(oscuro ? "p:torre_square_alta_tejado" : "p:torre_round_alta_tejado", CX, 150, "castillo");
+      o(oscuro ? "p:torre_square_alta_tejado" : "p:torre_round_alta_tejado", CX, 150, "castillo", { e: 1.35 });
       o("p:torre_square_alta_tejado", CX - 88, 196, "castillo");
       o("p:torre_square_alta_tejado", CX + 88, 196, "castillo");
-      o(oscuro ? "p:casa_guardia_oscura" : "p:casa_guardia", CX, 214, "castillo", { e: 1.5 });
+      o(oscuro ? "p:casa_guardia_oscura" : "p:casa_guardia", CX, 218, "castillo", { e: s >= 33 ? 2.1 : 1.8 });
       o(oscuro ? "p:casa_guardia_oscura" : "p:casa_guardia", CX, 248, "castillo"); // puerta interior
       for (const dx of [-120, -60, 60, 120]) o("bandera", CX + dx, 186, "castillo", { anim: "bandera" });
       o("antorcha", CX - 46, 236, "castillo", { anim: "antorcha" }); o("antorcha", CX + 42, 236, "castillo", { anim: "antorcha" });
@@ -518,8 +518,8 @@ function construir(niveles: Record<string, number>, lotesIn: number, clave: stri
       if (i % 5 === 0) o("d:sv:mushrooms_brown", x + 8, y - 16, d, { e: 0.78 });
     }
   });
-  if (p >= 0.45) {
-    const k = Math.min(CASAS_DENSAS.length, Math.round(CASAS_DENSAS.length * Math.min(1, (p - 0.45) / 0.45)));
+  if (p >= 0.25) {
+    const k = Math.min(CASAS_DENSAS.length, Math.round(CASAS_DENSAS.length * Math.min(1, (p - 0.25) / 0.6)));
     CASAS_DENSAS.slice(0, k).forEach(([x, y, d], j) => {
       if (ocupadas.has(`${Math.round(x / 48)},${Math.round(y / 48)}`) && j % 2) return;
       viviendas++;

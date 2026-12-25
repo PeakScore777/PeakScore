@@ -164,6 +164,15 @@ const CASAS: [number, number, Distrito][] = [
   [208, 474, "mercado"], [752, 474, "militar"], [352, 260, "residencial"], [608, 260, "residencial"],
   [352, 440, "mercado"],
 ];
+// Segundo anillo de casas apretadas (solo reinos avanzados): rellena los huecos verdes entre manzanas y calles para que
+// la ciudad se vea densa, como un burgo medieval real, sin tocar las primeras viviendas ni el orden de llenado.
+const CASAS_DENSAS: [number, number, Distrito][] = [
+  [232, 322, "residencial"], [728, 322, "residencial"], [152, 206, "residencial"], [808, 206, "residencial"],
+  [152, 340, "residencial"], [808, 340, "residencial"], [152, 400, "residencial"], [808, 400, "residencial"],
+  [152, 470, "residencial"], [808, 470, "residencial"], [232, 440, "residencial"], [728, 440, "residencial"],
+  [312, 330, "residencial"], [648, 330, "residencial"], [232, 530, "residencial"], [728, 530, "residencial"],
+  [352, 190, "residencial"], [608, 190, "residencial"], [312, 410, "residencial"], [648, 410, "residencial"],
+];
 
 // ---------- Huellas para mejoras nivel a nivel ----------
 function grid40(x: number, y: number, cols: number, dx: number, dy: number): C[] {
@@ -509,6 +518,16 @@ function construir(niveles: Record<string, number>, lotesIn: number, clave: stri
       if (i % 5 === 0) o("d:sv:mushrooms_brown", x + 8, y - 16, d, { e: 0.78 });
     }
   });
+  if (p >= 0.45) {
+    const k = Math.min(CASAS_DENSAS.length, Math.round(CASAS_DENSAS.length * Math.min(1, (p - 0.45) / 0.45)));
+    CASAS_DENSAS.slice(0, k).forEach(([x, y, d], j) => {
+      if (ocupadas.has(`${Math.round(x / 48)},${Math.round(y / 48)}`) && j % 2) return;
+      viviendas++;
+      o(casasSerene[(j * 5 + 2) % casasSerene.length].replace(/_(\d)$/, (_m, c) => "_" + ([2, 4, 6, 8, 1, 3][(j + Number(c)) % 6])), x, y, d, { e: j % 4 === 0 ? 0.6 : 0.52 });
+      if (j % 3 === 0) o("d:sv:chimney_smoke", x + 8, y - 44, d, { e: 0.5 });
+      o(j % 2 ? "d:sv:flower_pot_red" : "d:sv:barrel_water", x + 26, y - 2, d, { e: 0.7 });
+    });
+  }
   if (suma >= 14) {
     animal("chicken", 420, 454, "left", 120);
     animal("chicken", 444, 476, "right", 860);

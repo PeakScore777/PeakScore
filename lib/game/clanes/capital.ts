@@ -273,6 +273,18 @@ function construir(niveles: Record<string, number>, lotesIn: number, clave: stri
   if (suma >= 40) { calle(rect(19, 23, 20, 32)); calle(rect(39, 23, 40, 32)); calle(rect(10, 31, 49, 32)); }
   if (n("salon") >= 17) calle(rect(21, 15, 38, 16));
 
+  // ---------------- Campamento fundacional ----------------
+  // Todo clan nuevo empieza con un campamento vivo; las casas lo van reemplazando a medida que el reino crece.
+  if (suma < 14) {
+    const carpas = suma < 5 ? 2 : suma < 9 ? 3 : 4;
+    const lugares: [string, number, number][] = [["k:tent_command", CX - 92, 330], ["k:tent_soldier", CX + 88, 336], ["k:tent_supply", CX - 70, 404], ["k:tent_soldier", CX + 72, 410]];
+    lugares.slice(0, carpas).forEach(([id, x, y]) => o(id, x, y, "plaza", { e: 1.5 }));
+    o("v:village-campfire", CX - 8, 356, "plaza", { anim: "fuego" });
+    o("a:stump", CX - 38, 366, "plaza"); o("a:stump", CX + 24, 370, "plaza"); o("a:log_pile", CX + 118, 366, "plaza");
+    o("a:notice_board", CX + 10, 308, "plaza"); o("a:barrel_water", CX - 124, 372, "plaza"); o("a:hay_bale", CX + 134, 420, "plaza"); o("a:woodpile", CX - 128, 430, "plaza");
+    if (suma >= 2) { o("a:crate", CX - 100, 440, "plaza"); o("a:sack_grain", CX + 100, 446, "plaza"); }
+  }
+
   // ---------------- Castillo (Salón del trono) ----------------
   const s = n("salon");
   if (s === 0) {
@@ -598,10 +610,13 @@ function construir(niveles: Record<string, number>, lotesIn: number, clave: stri
         o("v:village-haystack", px(r.x + r.ancho) - 8, px(r.y + 2) + 6, "arrabal");
       }
     } else {
-      // Terreno sin comprar: bosque.
-      const xs = r.casa ? [px(r.x) + 18, px(r.x) + 58] : [px(r.x) + 24, px(r.x) + 96, px(r.x) + 168];
-      const ys = r.casa ? [px(r.y) + 48, px(r.y) + r.alto * 16 - 8] : [px(r.y) + 44];
-      for (const x of xs) for (const y of ys) o("v:village-oak-tree", x, y, "campo");
+      // Terreno sin comprar: bosque irregular (árboles de varias especies, nunca en rejilla).
+      const ESPECIES = ["a:tree_oak_large", "a:tree_pine_large", "a:tree_oak", "a:tree_pine", "a:tree_round_autumn", "a:tree_apple", "a:tree_oak_small", "a:tree_round_blossom"];
+      const arboles = r.casa ? 7 : 9;
+      for (let k = 0; k < arboles; k++) {
+        const h = Math.abs(Math.sin((i + 1) * 91.7 + k * 12.9898) * 43758.5453) % 1, h2 = Math.abs(Math.sin((i + 1) * 17.3 + k * 78.233) * 12345.678) % 1;
+        o(ESPECIES[(k * 3 + i) % ESPECIES.length], px(r.x) + 12 + h * (r.ancho * 16 - 24), px(r.y) + 30 + h2 * (r.alto * 16 - 34), "campo");
+      }
       // Cartel de "se vende" con su valla: se ve qué terreno falta por comprar.
       const sx = px(r.x) + (r.ancho * 16) / 2, sy = px(r.y) + (r.alto * 16) / 2 + 6;
       o("a:signpost", sx, sy, "campo"); o("a:fence_h", sx - 18, sy + 2, "campo"); o("a:fence_h", sx + 18, sy + 2, "campo");

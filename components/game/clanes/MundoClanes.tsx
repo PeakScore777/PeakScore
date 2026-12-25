@@ -12,7 +12,7 @@ import { FaunaMapa } from "@/lib/game/clanes/mundo/fauna-mapa";
 import { dibujarNubes, generarNubes, spritesNube, type Nube } from "@/lib/game/clanes/mundo/nubes";
 import { plazaDeClan } from "@/lib/game/clanes/mundo/plazas";
 import { publicarVistaCompartida, retirarVistaCompartida } from "@/lib/game/clanes/mundo/vista-compartida";
-import { alCargarImagen, dibujarReino } from "@/lib/game/clanes/constructor/render";
+import { alCargarImagen } from "@/lib/game/clanes/constructor/render";
 import { celdaDeMundo, type PiezaColocada } from "@/lib/game/clanes/constructor/colocar";
 import { patrullaDelReino, posicionPatrulla, rejillaDePiezas } from "@/lib/game/clanes/constructor/navegacion";
 import { CATALOGO, DISTRITOS, TIPO_POR_ID, huella, puedeConstruir, type Distrito, type Edificio, type TipoEdificio } from "@/lib/game/clanes/mundo/edificios";
@@ -392,7 +392,7 @@ export default function MundoClanes({ activo = true, fortalezas, propio, regione
           estandarte: "franjas",
           emblema: "sol",
           niveles,
-        }, 0, { lotes: terrenos[f.id]?.length ?? 0 });
+        }, 0, { lotes: terrenos[f.id]?.length ?? 0, sinHierba: true });
         context.restore();
         out.set(f.id, c);
       }
@@ -680,12 +680,7 @@ export default function MundoClanes({ activo = true, fortalezas, propio, regione
         }
       }
 
-      // Piezas del constructor (murallas, torres, caminos...) con el mismo dibujante del editor; sin motor propio.
-      if (z >= 0.12 && piezasRef.current.length > 0) {
-        g.save();
-        dibujarReino(g, { piezas: piezasRef.current, cam: { offX: x * z - W / 2, offY: y * z - H / 2, z: z / 4 }, ancho: W, alto: H, t });
-        g.restore();
-      }
+      // Las piezas sueltas del antiguo constructor ya no se dibujan: el reino de cada clan es el que se ve en su pestaña Reino.
 
       // Fortalezas: banderines de lejos, arte real de cerca.
       const full: { f: Pos; fx: number; fy: number; w: number; h: number }[] = [];
@@ -707,18 +702,10 @@ export default function MundoClanes({ activo = true, fortalezas, propio, regione
           g.save();
           g.imageSmoothingEnabled = false;
           g.drawImage(miniatura, it.fx - it.w / 2, it.fy - it.h / 2, it.w, it.h);
-          g.lineWidth = it.f.id === propio ? 2 : 1;
-          g.strokeStyle = it.f.id === propio ? "#ffd54a" : "rgba(255,255,255,0.72)";
-          g.strokeRect(it.fx - it.w / 2, it.fy - it.h / 2, it.w, it.h);
           g.restore();
         }
         // El banderín se coloca encima del asentamiento, sin tapar el castillo central.
         banderin(g, it.fx - it.w * 0.42, it.fy - it.h * 0.38, it.f.color, String(it.f.nivel), it.f.id === propio);
-        if (it.f.id === propio) {
-          g.lineWidth = 1.5; g.globalAlpha = 0.5; g.strokeStyle = "#ffd54a";
-          g.strokeRect(it.fx - it.w / 2 - 4 * z, it.fy - it.h / 2 - 4 * z, it.w + 8 * z, it.h + 8 * z);
-          g.globalAlpha = 1;
-        }
         placa(g, it.f, it.fx, it.fy - it.h / 2 - 15 * Math.min(1, Math.max(0.6, esc)), true);
       }
       // Banderines: se agrupan cuando están muy juntos.

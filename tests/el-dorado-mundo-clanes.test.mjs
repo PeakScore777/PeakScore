@@ -698,3 +698,11 @@ test("constructor de clanes: conserva su código con terreno compartido, pero ya
   assert.ok(pageCss.includes(".pageConstructor"));
   assert.ok(pageCss.includes(".boardConstructor"));
 });
+
+test("el mapa funde el reino con el pasto y ya no pinta piezas sueltas del constructor", async () => {
+  const { readFileSync } = await import("node:fs");
+  const src = readFileSync(new URL("../components/game/clanes/MundoClanes.tsx", import.meta.url), "utf8");
+  assert.match(src, /sinHierba: true/);
+  assert.doesNotMatch(src, /dibujarReino\(/);
+  assert.doesNotMatch(src, /strokeRect\(it\.fx - it\.w \/ 2/);
+});

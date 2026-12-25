@@ -20,8 +20,9 @@ const corte = (nombre: string) => imagen(`/game/el-dorado/clanes/corte/${nombre}
 
 // ---------- Suelo cacheado ----------
 const SUELOS = new Map<string, HTMLCanvasElement>();
-function suelo(a: FortalezaAssets, cap: Capital): HTMLCanvasElement | null {
-  const hecho = SUELOS.get(cap.clave);
+function suelo(a: FortalezaAssets, cap: Capital, sinHierba = false): HTMLCanvasElement | null {
+  const clave = sinHierba ? `${cap.clave}|sh` : cap.clave;
+  const hecho = SUELOS.get(clave);
   if (hecho) return hecho;
   const hierba = asset(a, "village-grass-tile-32"), tierra = asset(a, "village-dirt-path-32"), cultivo = asset(a, "village-farmland-32");
   const hojas = cap.suelos.filter((s) => s.id.startsWith("camino_")).map((s) => pieza(s.id));
@@ -32,7 +33,7 @@ function suelo(a: FortalezaAssets, cap: Capital): HTMLCanvasElement | null {
   c.width = CW; c.height = CH;
   const g = c.getContext("2d")!;
   g.imageSmoothingEnabled = false;
-  for (let y = 0; y < CH; y += 32) for (let x = 0; x < CW; x += 32) g.drawImage(hierba, x, y);
+  if (!sinHierba) for (let y = 0; y < CH; y += 32) for (let x = 0; x < CW; x += 32) g.drawImage(hierba, x, y);
   for (const s of cap.suelos) {
     if (s.id === "tierra" || s.id === "cultivo") {
       const im = s.id === "tierra" ? tierra : cultivo;
@@ -48,7 +49,7 @@ function suelo(a: FortalezaAssets, cap: Capital): HTMLCanvasElement | null {
   // Lienzos gruesos de la muralla (este y oeste): vistos desde arriba son suelo.
   for (const { l, p } of masas) for (const q of autotile(l.masa)) g.drawImage(p!.im!, (q.tile % 8) * 16, Math.floor(q.tile / 8) * 16, 16, 16, q.x * CELDA, q.y * CELDA, CELDA, CELDA);
   if (SUELOS.size > 12) SUELOS.delete(SUELOS.keys().next().value as string);
-  SUELOS.set(cap.clave, c);
+  SUELOS.set(clave, c);
   return c;
 }
 
@@ -186,15 +187,16 @@ function dibujarNpc(g: CanvasRenderingContext2D, a: FortalezaAssets, npc: Npc, t
   g.drawImage(im, col * 16, DIRS[pose.dir] * 32, 16, 32, x - 8, y - 31, 16, 32);
 }
 
-export type OpcionesEscena = { lotes?: number; elegido?: string | null };
+/** `sinHierba`: el suelo queda transparente para que el reino se funda con el pasto del mapa del mundo. */
+export type OpcionesEscena = { lotes?: number; elegido?: string | null; sinHierba?: boolean };
 
 /** Dibuja la capital. `g` debe tener ya la escala deseada (1 = 960 × 640). */
 export function dibujarEscenaReino(g: CanvasRenderingContext2D, a: FortalezaAssets, d: FortalezaDatos, t: number, op: OpcionesEscena = {}) {
   const cap = capitalDe(d.niveles, op.lotes ?? 0);
   g.imageSmoothingEnabled = false;
-  const base = suelo(a, cap);
+  const base = suelo(a, cap, op.sinHierba);
   if (base) g.drawImage(base, 0, 0);
-  else { g.fillStyle = "#5c8a3a"; g.fillRect(0, 0, CW, CH); }
+  else if (!op.sinHierba) { g.fillStyle = "#5c8a3a"; g.fillRect(0, 0, CW, CH); }
 
   // Foso animado (debajo de todo)
   const foso = pieza("foso");

@@ -222,3 +222,12 @@ test("vecinos del mapa: cada edificio trae a su gente y nadie pisa el edificio",
   assert.equal(Hab.habitantesPlaza({ id: "c", x: 0, y: 0, nivel: 0 }, 50, 0).length, 2);
   for (const o of Hab.OFICIOS) for (const d of ["down", "up", "left", "right"]) assert.ok(existsSync(new URL(`../public/game/el-dorado/vecinos/${o}_walk_${d}.png`, import.meta.url)), o + d);
 });
+
+test("un clan nuevo empieza con un campamento vivo y se va reemplazando por casas", () => {
+  const nuevo = C.capitalDe(todos(0), 0);
+  assert.ok(nuevo.objs.filter((o) => o.id.startsWith("k:tent_")).length >= 2, "carpas en el campamento fundacional");
+  assert.ok(nuevo.objs.some((o) => o.id === "v:village-campfire"), "fogata del campamento");
+  const carpasPlaza = (c) => c.objs.filter((o) => o.d === "plaza" && o.id.startsWith("k:tent_")).length;
+  assert.ok(carpasPlaza(nuevo) >= 2);
+  assert.equal(carpasPlaza(C.capitalDe(todos(3), 0)), 0, "el campamento deja su lugar al pueblo");
+});

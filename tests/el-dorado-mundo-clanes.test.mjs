@@ -490,10 +490,10 @@ test("mapa de clanes: la fortaleza usa la misma escena y progresión visual que 
   const reino = readFileSync(new URL("../components/game/clanes/ReinoMejoras.tsx", import.meta.url), "utf8");
   const escena = readFileSync(new URL("../components/game/clanes/reino-escena.ts", import.meta.url), "utf8");
   assert.match(mapa, /from "@\/components\/game\/clanes\/reino-escena"/);
-  assert.match(mapa, /dibujarEscenaReino\(context, a/);
+  assert.match(mapa, /dibujarEscenaReino\(context, a, datos/);
   assert.match(mapa, /const miniatura = thumbs\.get\(it\.f\.id\)/);
   assert.match(mapa, /nivelesFuente = f\.niveles \?\? \(f\.id === propio \? nivelesPropias : null\)/);
-  assert.match(mapa, /lotes: terrenos\[f\.id\]\?\.length \?\? 0/);
+  assert.match(mapa, /const lotes = terrenos\[f\.id\]\?\.length \?\? 0/);
   assert.match(reino, /dibujarEscenaReino\(g, assets/);
   assert.match(escena, /const cap = capitalDe\(d\.niveles, op\.lotes \?\? 0\)/);
   assert.doesNotMatch(mapa, /drawFortaleza\(context/);

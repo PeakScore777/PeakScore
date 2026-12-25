@@ -4,6 +4,7 @@ import { OFICIOS, habitantesEdificio, habitantesPlaza, type Habitante } from "@/
 import { useEffect, useMemo, useRef, useState } from "react";
 import styles from "@/components/game/clanes/clanes.module.css";
 import { MonedaImg } from "@/components/game/clanes/ui";
+import { ZMAX_MAPA, anchoCiudad, contenidoCiudad, dibujaCiudad, zoomParaCiudad } from "@/lib/game/clanes/mundo/escala";
 import { ETAPAS, loadFortalezaAssets } from "@/components/game/clanes/fortaleza";
 import { ANCHO_REINO, ALTO_REINO, dibujarEscenaReino } from "@/components/game/clanes/reino-escena";
 import { MUNDO, ZONAS, ZONA_POR_ID, type Zona } from "@/lib/game/clanes/mundo/zonas";
@@ -50,7 +51,7 @@ function cargarSpritePatrulla(base: string, direccion: DireccionPatrulla): Promi
   return p;
 }
 
-const ZMAX = 8;
+const ZMAX = ZMAX_MAPA;
 /** Gente del mapa: misma hoja de caminar que las patrullas (48×64, 6 cuadros). Cada vecino se dibuja con sus pies en (x, y). */
 function dibujarVecino(g: CanvasRenderingContext2D, hojas: Partial<Record<DireccionPatrulla, HTMLImageElement>> | undefined, v: Habitante, px: number, py: number, z: number) {
   const hoja = hojas?.[v.dir] ?? hojas?.down;
@@ -62,10 +63,8 @@ function dibujarVecino(g: CanvasRenderingContext2D, hojas: Partial<Record<Direcc
   g.fill();
   g.drawImage(hoja, v.cuadro * 48, 0, 48, 64, px - w / 2, py - h * 0.88, w, h);
 }
-// Ancho de cada fortaleza en el mapa (metros) según su etapa.
-const ANCHO = [58, 70, 84, 98, 114];
-/** Una fortaleza ocupa más terreno a medida que sube de nivel (cabe siempre dentro de su territorio). */
-const ancho = (f: { etapa: number; nivel: number }) => ANCHO[Math.max(0, Math.min(4, f.etapa - 1))] * (0.92 + (Math.min(40, f.nivel) / 40) * 0.22);
+// Ancho de cada fortaleza en el mapa (metros): el de su territorio, que crece con el nivel (ver mundo/escala.ts).
+const ancho = (f: { etapa: number; nivel: number }) => anchoCiudad(f.nivel);
 const ease = (t: number) => (t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2);
 
 /** Niebla y nubes: se pintan una vez en un bitmap pequeño y se estiran (un degradado por cuadro es lo más caro del 2D). */
@@ -204,6 +203,8 @@ export default function MundoClanes({ activo = true, fortalezas, propio, regione
   const fantasma = useRef<{ x: number; y: number; ok: boolean; motivo: string } | null>(null);
   const [motivoFant, setMotivoFant] = useState("");
   const [edSel, setEdSel] = useState<{ e: Edificio; t: TipoEdificio } | null>(null);
+  /** Datos con los que se dibuja cada ciudad (los mismos niveles que la miniatura y que la pestaña Reino). */
+  const escenasRef = useRef(new Map<string, { datos: Parameters<typeof dibujarEscenaReino>[2]; lotes: number }>());
   const assetsRef = useRef<Awaited<ReturnType<typeof loadFortalezaAssets>> | null>(null);
   const lotAnim = useRef(new Map<number, number>());
   const nubes = useMemo<Nube[]>(() => generarNubes(), []);
@@ -386,13 +387,10 @@ export default function MundoClanes({ activo = true, fortalezas, propio, regione
         context.imageSmoothingEnabled = false;
         context.save();
         context.scale(c.width / ANCHO_REINO, c.height / ALTO_REINO);
-        dibujarEscenaReino(context, a, {
-          etapa: f.etapa,
-          color: f.color,
-          estandarte: "franjas",
-          emblema: "sol",
-          niveles,
-        }, 0, { lotes: terrenos[f.id]?.length ?? 0, sinHierba: true });
+        const datos = { etapa: f.etapa, color: f.color, estandarte: "franjas" as const, emblema: "sol" as const, niveles };
+        const lotes = terrenos[f.id]?.length ?? 0;
+        escenasRef.current.set(f.id, { datos, lotes });
+        dibujarEscenaReino(context, a, datos, 0, { lotes, sinHierba: true });
         context.restore();
         out.set(f.id, c);
       }
@@ -414,7 +412,7 @@ export default function MundoClanes({ activo = true, fortalezas, propio, regione
     if (!listo || !el || cam.current.fitted) return;
     const mine = pos.find((f) => f.id === propio);
     cam.current.fitted = true;
-    if (mine) { cam.current.x = mine.px; cam.current.y = mine.py; cam.current.z = 0.12; }
+    if (mine) { cam.current.x = mine.px; cam.current.y = mine.py; cam.current.z = zoomParaCiudad(ancho(mine), el.clientWidth, el.clientHeight, 0.8, contenidoCiudad(mine.nivel)); }
     else { cam.current.x = MUNDO / 2; cam.current.y = MUNDO / 2; cam.current.z = Math.max(fitZ() * 0.98, 0.03); }
     force((n) => n + 1);
   }, [listo, pos, propio]);
@@ -646,6 +644,34 @@ export default function MundoClanes({ activo = true, fortalezas, propio, regione
         }
       }
 
+      // Fortalezas: banderines de lejos, arte real de cerca. La ciudad se pinta antes que los edificios colocados, que quedan encima.
+      const full: { f: Pos; fx: number; fy: number; w: number; h: number }[] = [];
+      const pins: { f: Pos; fx: number; fy: number }[] = [];
+      for (const f of pos) {
+        const wpx = ancho(f) * z;
+        const fx = sx(f.px), fy = sy(f.py);
+        if (fx < -80 || fy < -80 || fx > W + 80 || fy > H + 80) continue;
+        if (dibujaCiudad(ancho(f), z)) full.push({ f, fx, fy, w: wpx, h: wpx * (ALTO_REINO / ANCHO_REINO) });
+        else pins.push({ f, fx, fy });
+      }
+      for (const it of [...full].sort((a, b) => a.fy - b.fy)) {
+        const miniatura = thumbs.get(it.f.id), viva = escenasRef.current.get(it.f.id);
+        g.save();
+        g.imageSmoothingEnabled = false;
+        // De cerca (la miniatura de 720 px se quedaría corta) la ciudad se dibuja en vivo, a su resolución real y con animaciones.
+        if (viva && assetsRef.current && it.w >= 600) {
+          g.beginPath(); g.rect(it.fx - it.w / 2, it.fy - it.h / 2, it.w, it.h); g.clip();
+          g.translate(it.fx - it.w / 2, it.fy - it.h / 2);
+          g.scale(it.w / ANCHO_REINO, it.h / ALTO_REINO);
+          dibujarEscenaReino(g, assetsRef.current, viva.datos, t, { lotes: viva.lotes, sinHierba: true });
+        } else if (miniatura) {
+          g.drawImage(miniatura, it.fx - it.w / 2, it.fy - it.h / 2, it.w, it.h);
+        }
+        g.restore();
+      }
+
+      if (z >= 0.9) for (const it of full) for (const v of habitantesPlaza({ id: it.f.id, x: it.f.px, y: it.f.py, nivel: it.f.nivel }, ancho(it.f) / 2, t)) dibujarVecino(g, vecinosRef.current[v.oficio], v, sx(v.x), sy(v.y), z);
+
       // Edificios del reino (guardados en la base) y la huella fantasma del modo construcción.
       if (z >= 0.1 && assetsRef.current) {
         const a = assetsRef.current;
@@ -682,28 +708,10 @@ export default function MundoClanes({ activo = true, fortalezas, propio, regione
 
       // Las piezas sueltas del antiguo constructor ya no se dibujan: el reino de cada clan es el que se ve en su pestaña Reino.
 
-      // Fortalezas: banderines de lejos, arte real de cerca.
-      const full: { f: Pos; fx: number; fy: number; w: number; h: number }[] = [];
-      const pins: { f: Pos; fx: number; fy: number }[] = [];
-      for (const f of pos) {
-        const wpx = ancho(f) * z;
-        const fx = sx(f.px), fy = sy(f.py);
-        if (fx < -80 || fy < -80 || fx > W + 80 || fy > H + 80) continue;
-        if (wpx >= 70) full.push({ f, fx, fy, w: wpx, h: wpx * (ALTO_REINO / ANCHO_REINO) });
-        else pins.push({ f, fx, fy });
-      }
-      if (z >= 0.9) for (const it of full) for (const v of habitantesPlaza({ id: it.f.id, x: it.f.px, y: it.f.py, nivel: it.f.nivel }, ancho(it.f) / 2, t)) dibujarVecino(g, vecinosRef.current[v.oficio], v, sx(v.x), sy(v.y), z);
       for (const it of full.sort((a, b) => a.fy - b.fy)) {
         // Ya no hay un castillo idéntico para todos: cada clan muestra su estandarte fundacional y lo que construyó
         // (las piezas se pintan en la capa de arriba). La plaza del estandarte queda libre para toda la vida del clan.
         const esc = it.w / ANCHO_REINO;
-        const miniatura = thumbs.get(it.f.id);
-        if (miniatura) {
-          g.save();
-          g.imageSmoothingEnabled = false;
-          g.drawImage(miniatura, it.fx - it.w / 2, it.fy - it.h / 2, it.w, it.h);
-          g.restore();
-        }
         // El banderín se coloca encima del asentamiento, sin tapar el castillo central.
         banderin(g, it.fx - it.w * 0.42, it.fy - it.h * 0.38, it.f.color, String(it.f.nivel), it.f.id === propio);
         placa(g, it.f, it.fx, it.fy - it.h / 2 - 15 * Math.min(1, Math.max(0.6, esc)), true);
@@ -916,7 +924,7 @@ export default function MundoClanes({ activo = true, fortalezas, propio, regione
         const full = wpx * z >= 70;
         return full ? Math.abs(w.x - f.px) < wpx * 0.5 && Math.abs(w.y - f.py) < wpx * (ALTO_REINO / ANCHO_REINO) * 0.55 : Math.hypot((f.px - w.x) * z, (f.py - w.y) * z) < 20;
       });
-      if (hit && !(cerca.length > 1 && z * ANCHO[0] < 70)) return setSel({ kind: "clan", f: hit });
+      if (hit && !(cerca.length > 1 && !dibujaCiudad(anchoCiudad(1), z))) return setSel({ kind: "clan", f: hit });
       // Un lote libre de mi clan: se abre la ficha de compra con el tamaño y el precio.
       const lot = z >= 0.1 ? lotesRef.current.find((l) => !compradosRef.current.has(l.id) && Math.hypot(w.x - l.x, w.y - l.y) < l.r && dentroPoly(l.poly, w.x, w.y)) : undefined;
       if (lot) {
@@ -964,7 +972,11 @@ export default function MundoClanes({ activo = true, fortalezas, propio, regione
     vuelo.current = { from: { ...cam.current }, to: { x: foco.x, y: foco.y, z: Math.min(ZMAX, Math.max(fitZ() * 0.9, foco.z)) }, t0: performance.now(), dur: 1400 };
   }, [foco, listo]);
   const zoom = (k: number) => volar({ x: cam.current.x, y: cam.current.y, z: Math.min(ZMAX, Math.max(fitZ() * 0.9, cam.current.z * k)) }, 350);
-  const irA = (f: Pos) => { volar({ x: f.px, y: f.py, z: Math.max(cam.current.z, f.id === propio ? 1.7 : 0.9) }); setSel(f.id === propio ? null : { kind: "clan", f }); };
+  const irA = (f: Pos) => {
+    const el = wrap.current;
+    const zc = el ? zoomParaCiudad(ancho(f), el.clientWidth, el.clientHeight, f.id === propio ? 0.9 : 0.6, contenidoCiudad(f.nivel)) : 1.7;
+    // Tu clan siempre se encuadra completo y cómodo; otro clan solo se acerca si estabas más lejos.
+    volar({ x: f.px, y: f.py - ancho(f) * 0.03, z: f.id === propio ? zc : Math.max(cam.current.z, zc) }); setSel(f.id === propio ? null : { kind: "clan", f }); };
   const mio = pos.find((f) => f.id === propio);
   const rivales = pos.filter((f) => f.id !== propio).sort((a, b) => Math.abs(a.nivel - (mio?.nivel ?? 1)) - Math.abs(b.nivel - (mio?.nivel ?? 1)));
 

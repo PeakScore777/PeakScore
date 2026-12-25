@@ -602,7 +602,7 @@ function construir(niveles: Record<string, number>, lotesIn: number, clave: stri
       "d:sv:crate", "d:sv:sack_grain", "d:sv:wheelbarrow", "d:sv:flag_banner"], 0.42);
   detallePorNivel("herreria", he, "militar",
     ["d:sv:woodpile", "d:sv:barrel", "d:sv:log_pile", "d:sv:stove_anim",
-      "d:sv:fireplace_anim", "d:sv:crate", "k:great_fireplace", "d:sv:coal_sack"], 0.42);
+      "d:sv:fireplace_anim", "d:sv:crate", "k:great_fireplace", "d:sv:sack"], 0.42);
   detallePorNivel("establos", es, "militar",
     ["k:hitching_rail", "d:sv:hay_bale", "d:sv:water_trough", "d:sv:bucket",
       "d:sv:wheelbarrow", "d:sv:barrel_water", "d:sv:fence_h", "d:sv:lamp_post"], 0.42);

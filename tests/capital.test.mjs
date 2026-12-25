@@ -54,7 +54,7 @@ test("cada uno de los 480 niveles añade su propia pieza visible al distrito cor
 test("cada distrito conserva el historial completo de sus niveles visuales", () => {
   const c = C.capitalDe(todos(40), 6);
   for (const clave of claves) {
-    const niveles = c.objs.filter((o) => o.mejora?.estructura === clave).map((o) => o.mejora!.nivel);
+    const niveles = c.objs.filter((o) => o.mejora?.estructura === clave).map((o) => o.mejora.nivel);
     assert.deepEqual(niveles, Array.from({ length: 40 }, (_, i) => i + 1), clave);
   }
 });

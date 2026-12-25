@@ -4,7 +4,8 @@ import { OFICIOS, habitantesEdificio, habitantesPlaza, type Habitante } from "@/
 import { useEffect, useMemo, useRef, useState } from "react";
 import styles from "@/components/game/clanes/clanes.module.css";
 import { MonedaImg } from "@/components/game/clanes/ui";
-import { ETAPAS, H as FH, PAD_FORTALEZA, W as FW, drawFortaleza, loadFortalezaAssets } from "@/components/game/clanes/fortaleza";
+import { ETAPAS, loadFortalezaAssets } from "@/components/game/clanes/fortaleza";
+import { ANCHO_REINO, ALTO_REINO, dibujarEscenaReino } from "@/components/game/clanes/reino-escena";
 import { MUNDO, ZONAS, ZONA_POR_ID, type Zona } from "@/lib/game/clanes/mundo/zonas";
 import { Vista, type Cam } from "@/lib/game/clanes/mundo/vista";
 import { FaunaMapa } from "@/lib/game/clanes/mundo/fauna-mapa";
@@ -356,9 +357,11 @@ export default function MundoClanes({ activo = true, fortalezas, propio, regione
       assetsRef.current = a;
       const out = new Map<string, HTMLCanvasElement>();
       for (const f of fortalezas) {
+        // El mapa y la pestaña Reino usan exactamente el mismo compositor y los mismos niveles.
+        // La miniatura conserva la relación 960×640 del reino, renderizada a 720×480 para ahorrar memoria.
         const c = document.createElement("canvas");
-        c.width = FW;
-        c.height = FH + PAD_FORTALEZA;
+        c.width = 720;
+        c.height = 480;
         const nivelClan = Math.max(0, Math.min(40, Math.floor(Number(f.nivel) || 0)));
         const estimados: Record<string, number> = {
           murallas: nivelClan,
@@ -378,12 +381,19 @@ export default function MundoClanes({ activo = true, fortalezas, propio, regione
         const niveles = nivelesFuente
           ? Object.fromEntries(Object.entries(nivelesFuente).map(([k, nivel]) => [k, Math.max(0, Math.min(40, Number(nivel) || 0))]))
           : estimados;
-        const suma = f.id === propio && sumaPropia != null ? sumaPropia : Object.values(niveles).reduce((total, nivel) => total + nivel, 0);
         const context = c.getContext("2d");
         if (!context) continue;
-        context.translate(0, PAD_FORTALEZA);
-        drawFortaleza(context, a, { etapa: f.etapa, color: f.color, estandarte: "franjas", emblema: "sol", niveles, suma }, 0, true);
-        context.setTransform(1, 0, 0, 1, 0, 0);
+        context.imageSmoothingEnabled = false;
+        context.save();
+        context.scale(c.width / ANCHO_REINO, c.height / ALTO_REINO);
+        dibujarEscenaReino(context, a, {
+          etapa: f.etapa,
+          color: f.color,
+          estandarte: "franjas",
+          emblema: "sol",
+          niveles,
+        }, 0, { lotes: terrenos[f.id]?.length ?? 0 });
+        context.restore();
         out.set(f.id, c);
       }
       if (alive) setThumbs(out);
@@ -391,7 +401,7 @@ export default function MundoClanes({ activo = true, fortalezas, propio, regione
       if (alive) setThumbs(new Map());
     });
     return () => { alive = false; };
-  }, [fortalezas, propio, sumaPropia, nivelesPropias]);
+  }, [fortalezas, propio, nivelesPropias, terrenos]);
 
   const fitZ = () => {
     const el = wrap.current;
@@ -684,21 +694,32 @@ export default function MundoClanes({ activo = true, fortalezas, propio, regione
         const wpx = ancho(f) * z;
         const fx = sx(f.px), fy = sy(f.py);
         if (fx < -80 || fy < -80 || fx > W + 80 || fy > H + 80) continue;
-        if (wpx >= 70) full.push({ f, fx, fy, w: wpx, h: wpx * ((FH + PAD_FORTALEZA) / FW) });
+        if (wpx >= 70) full.push({ f, fx, fy, w: wpx, h: wpx * (ALTO_REINO / ANCHO_REINO) });
         else pins.push({ f, fx, fy });
       }
       if (z >= 0.9) for (const it of full) for (const v of habitantesPlaza({ id: it.f.id, x: it.f.px, y: it.f.py, nivel: it.f.nivel }, ancho(it.f) / 2, t)) dibujarVecino(g, vecinosRef.current[v.oficio], v, sx(v.x), sy(v.y), z);
       for (const it of full.sort((a, b) => a.fy - b.fy)) {
         // Ya no hay un castillo idéntico para todos: cada clan muestra su estandarte fundacional y lo que construyó
         // (las piezas se pintan en la capa de arriba). La plaza del estandarte queda libre para toda la vida del clan.
-        const esc = it.w / FW;
-        banderin(g, it.fx, it.fy, it.f.color, String(it.f.nivel), it.f.id === propio);
+        const esc = it.w / ANCHO_REINO;
+        const miniatura = thumbs.get(it.f.id);
+        if (miniatura) {
+          g.save();
+          g.imageSmoothingEnabled = false;
+          g.drawImage(miniatura, it.fx - it.w / 2, it.fy - it.h / 2, it.w, it.h);
+          g.lineWidth = it.f.id === propio ? 2 : 1;
+          g.strokeStyle = it.f.id === propio ? "#ffd54a" : "rgba(255,255,255,0.72)";
+          g.strokeRect(it.fx - it.w / 2, it.fy - it.h / 2, it.w, it.h);
+          g.restore();
+        }
+        // El banderín se coloca encima del asentamiento, sin tapar el castillo central.
+        banderin(g, it.fx - it.w * 0.42, it.fy - it.h * 0.38, it.f.color, String(it.f.nivel), it.f.id === propio);
         if (it.f.id === propio) {
           g.lineWidth = 1.5; g.globalAlpha = 0.5; g.strokeStyle = "#ffd54a";
-          g.strokeRect(it.fx - 10 * z, it.fy - 10 * z, 20 * z, 20 * z);
+          g.strokeRect(it.fx - it.w / 2 - 4 * z, it.fy - it.h / 2 - 4 * z, it.w + 8 * z, it.h + 8 * z);
           g.globalAlpha = 1;
         }
-        placa(g, it.f, it.fx, it.fy - 38 * Math.min(1, Math.max(0.6, esc)) - 10, true);
+        placa(g, it.f, it.fx, it.fy - it.h / 2 - 15 * Math.min(1, Math.max(0.6, esc)), true);
       }
       // Banderines: se agrupan cuando están muy juntos.
       const celdas = new Map<string, typeof pins>();
@@ -906,7 +927,7 @@ export default function MundoClanes({ activo = true, fortalezas, propio, regione
       const hit = [...pos].reverse().find((f) => {
         const wpx = ancho(f);
         const full = wpx * z >= 70;
-        return full ? Math.abs(w.x - f.px) < wpx * 0.5 && Math.abs(w.y - f.py) < wpx * (FH / FW) * 0.55 : Math.hypot((f.px - w.x) * z, (f.py - w.y) * z) < 20;
+        return full ? Math.abs(w.x - f.px) < wpx * 0.5 && Math.abs(w.y - f.py) < wpx * (ALTO_REINO / ANCHO_REINO) * 0.55 : Math.hypot((f.px - w.x) * z, (f.py - w.y) * z) < 20;
       });
       if (hit && !(cerca.length > 1 && z * ANCHO[0] < 70)) return setSel({ kind: "clan", f: hit });
       // Un lote libre de mi clan: se abre la ficha de compra con el tamaño y el precio.

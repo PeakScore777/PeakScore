@@ -483,6 +483,22 @@ test("fortaleza: la capa de estructura no trae césped, caminos ni árboles y el
   assert.equal(mapa.hueco.length, 15);
 });
 
+
+test("mapa de clanes: la fortaleza usa la misma escena y progresión visual que la pestaña Reino", async () => {
+  const { readFileSync } = await import("node:fs");
+  const mapa = readFileSync(new URL("../components/game/clanes/MundoClanes.tsx", import.meta.url), "utf8");
+  const reino = readFileSync(new URL("../components/game/clanes/ReinoMejoras.tsx", import.meta.url), "utf8");
+  const escena = readFileSync(new URL("../components/game/clanes/reino-escena.ts", import.meta.url), "utf8");
+  assert.match(mapa, /from "@\/components\/game\/clanes\/reino-escena"/);
+  assert.match(mapa, /dibujarEscenaReino\(context, a/);
+  assert.match(mapa, /const miniatura = thumbs\.get\(it\.f\.id\)/);
+  assert.match(mapa, /nivelesFuente = f\.niveles \?\? \(f\.id === propio \? nivelesPropias : null\)/);
+  assert.match(mapa, /lotes: terrenos\[f\.id\]\?\.length \?\? 0/);
+  assert.match(reino, /dibujarEscenaReino\(g, assets/);
+  assert.match(escena, /const cap = capitalDe\(d\.niveles, op\.lotes \?\? 0\)/);
+  assert.doesNotMatch(mapa, /drawFortaleza\(context/);
+});
+
 test("fortaleza: la etapa visual y cada sector del castillo solo aparecen con su nivel real", async () => {
   const C = await jiti.import("../lib/game/clanes/fortaleza-capas.ts");
   assert.deepEqual([0, 1, 7, 8, 15, 16, 27, 28, 40].map(C.etapaPorMurallas), [1, 2, 2, 3, 3, 4, 4, 5, 5]);

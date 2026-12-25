@@ -127,12 +127,17 @@ function grid40(x: number, y: number, cols: number, dx: number, dy: number): C[]
 }
 function ring40(cx: number, cy: number, rx: number, ry: number): C[] {
   const out: C[] = [];
+  // Cada tramo omite su esquina final: 4 lados × 10 posiciones = 40 posiciones únicas.
   for (let i = 0; i < 10; i++) {
-    const f = i / 9;
-    const x = Math.round(cx - rx + 2 * rx * f), y = Math.round(cy - ry + 2 * ry * f);
-    out.push([x, cy - ry], [cx + rx, y], [Math.round(cx + rx - 2 * rx * f), cy + ry], [cx - rx, Math.round(cy + ry - 2 * ry * f)]);
+    const fx = i / 10, fy = i / 10;
+    out.push(
+      [Math.round(cx - rx + 2 * rx * fx), cy - ry],
+      [cx + rx, Math.round(cy - ry + 2 * ry * fy)],
+      [Math.round(cx + rx - 2 * rx * fx), cy + ry],
+      [cx - rx, Math.round(cy + ry - 2 * ry * fy)],
+    );
   }
-  return out.slice(0, 40);
+  return out;
 }
 const SLOTS_MEJORA: Record<string, C[]> = {
   murallas: Array.from({ length: 40 }, (_, i) => {

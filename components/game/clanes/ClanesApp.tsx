@@ -386,7 +386,7 @@ export default function ClanesApp() {
         )}
 
         {tab === "reino" && clan && panel.estructuras && (
-          <ReinoMejoras clan={clan} estructuras={panel.estructuras} lotes={panel.terrenos?.[clan.id]?.length ?? 0} costos={panel.costos} puedeMejorar={Boolean(puede("mejorar"))} modoAdmin={Boolean(panel.modoAdminPruebas)} onIrAlMapa={() => setTab("mapa")}
+          <ReinoMejoras clan={clan} estructuras={panel.estructuras} lotes={panel.terrenos?.[clan.id]?.length ?? 0} lotesIds={panel.terrenos?.[clan.id]} costos={panel.costos} puedeMejorar={Boolean(puede("mejorar"))} modoAdmin={Boolean(panel.modoAdminPruebas)} onIrAlMapa={() => setTab("mapa")}
             onRefrescar={() => void load()}
             onMejorar={async (k) => (await act({ accion: "mejorar", estructura: k }, `${ESTRUCTURA[k] ?? k} mejorada.`)).ok} />
         )}

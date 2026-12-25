@@ -1,7 +1,7 @@
 import { autotile } from "@/lib/game/clanes/constructor/autotile";
 import { imagen } from "@/lib/game/clanes/constructor/render";
 import { PIEZA_POR_ID } from "@/lib/game/clanes/constructor/catalogo";
-import { CELDA, CH, CW, MURO_B, capitalDe, poseDe, type Animal, type Capital, type Npc, type Obj } from "@/lib/game/clanes/capital";
+import { CELDA, CH, CW, capitalDe, poseDe, type Animal, type Capital, type Npc, type Obj } from "@/lib/game/clanes/capital";
 import { nv } from "@/lib/game/clanes/reino";
 import { asset, dibujarAntorcha, dibujarTorreMadera, drawBanner, type FortalezaAssets, type FortalezaDatos } from "@/components/game/clanes/fortaleza";
 
@@ -156,11 +156,13 @@ function dibujarFauna(g: CanvasRenderingContext2D, a: FortalezaAssets, animal: A
     Math.round(animal.x - dw / 2), Math.round(animal.y - dh), dw, dh,
   );
 }
+/** Los personajes miden 32 px y las casas ~60: a escala 1 un vecino es más alto que la puerta. Esta escala los deja más bajos que ella. */
+export const ESCALA_NPC = 0.56;
 function dibujarNpc(g: CanvasRenderingContext2D, a: FortalezaAssets, npc: Npc, t: number, elegido: boolean) {
   const pose = poseDe(npc, t);
   const x = Math.round(pose.x), y = Math.round(pose.y);
   if (elegido) { g.strokeStyle = "#ffd23f"; g.lineWidth = 2; g.beginPath(); g.ellipse(x, y - 1, 9, 4, 0, 0, Math.PI * 2); g.stroke(); }
-  sombra(g, x, y, 14);
+  sombra(g, x, y, Math.round(14 * ESCALA_NPC + 2));
   if (npc.sprite === "vecino") {
     const sheet = a.vecinos[npc.rol];
     if (sheet) {
@@ -168,27 +170,30 @@ function dibujarNpc(g: CanvasRenderingContext2D, a: FortalezaAssets, npc: Npc, t
       const image = poseSet.dirs[pose.dir];
       const frame = Math.floor((t + npc.desfase) / (1000 / poseSet.fps)) % poseSet.frames;
       const w = poseSet.frameW, h = poseSet.frameH;
-      g.drawImage(image, frame * w, 0, w, h, x - w / 4, y - h / 2, w / 2, h / 2);
+      const dw = w / 2 * ESCALA_NPC, dh = h / 2 * ESCALA_NPC;
+      g.drawImage(image, frame * w, 0, w, h, Math.round(x - dw / 2), Math.round(y - dh), Math.round(dw), Math.round(dh));
       return;
     }
   }
   if (pose.accion) {
     const im = corte(pose.accion);
     if (im) {
-      if (pose.accion.includes("juggle")) { const f = Math.floor(t / 130) % 6; g.drawImage(im, f * 24, 0, 24, 48, x - 12, y - 46, 24, 48); return; }
+      if (pose.accion.includes("juggle")) { const f = Math.floor(t / 130) % 6; const jw = Math.round(24 * ESCALA_NPC), jh = Math.round(48 * ESCALA_NPC); g.drawImage(im, f * 24, 0, 24, 48, x - jw / 2, y - jh + 1, jw, jh); return; }
       const cw = im.naturalWidth / 4, ch = im.naturalHeight / 4, f = Math.floor(t / 165) % 4;
-      g.drawImage(im, f * cw, DIRS[pose.dir] * ch, cw, ch, Math.round(x - cw / 2), y - ch + 1, cw, ch);
+      const aw = Math.round(cw * ESCALA_NPC), ah = Math.round(ch * ESCALA_NPC);
+      g.drawImage(im, f * cw, DIRS[pose.dir] * ch, cw, ch, Math.round(x - aw / 2), y - ah + 1, aw, ah);
       return;
     }
   }
   const im = corte(npc.rol);
   if (!im) return;
   const col = pose.andando ? pose.paso % 4 : 4 + (Math.floor(t / 600) % 2);
-  g.drawImage(im, col * 16, DIRS[pose.dir] * 32, 16, 32, x - 8, y - 31, 16, 32);
+  const nw = Math.round(16 * ESCALA_NPC), nh = Math.round(32 * ESCALA_NPC);
+  g.drawImage(im, col * 16, DIRS[pose.dir] * 32, 16, 32, x - nw / 2, y - nh + 1, nw, nh);
 }
 
 /** `sinHierba`: el suelo queda transparente para que el reino se funda con el pasto del mapa del mundo. */
-export type OpcionesEscena = { lotes?: number; elegido?: string | null; sinHierba?: boolean };
+export type OpcionesEscena = { lotes?: number | number[]; elegido?: string | null; sinHierba?: boolean };
 
 /** Dibuja la capital. `g` debe tener ya la escala deseada (1 = 960 × 640). */
 export function dibujarEscenaReino(g: CanvasRenderingContext2D, a: FortalezaAssets, d: FortalezaDatos, t: number, op: OpcionesEscena = {}) {
@@ -220,10 +225,10 @@ export function dibujarEscenaReino(g: CanvasRenderingContext2D, a: FortalezaAsse
     const alta = caraTile(l.oscuro, false), baja = caraTile(l.oscuro, true);
     if (!alta || !baja) continue;
     // La cara sur de la muralla interior es baja (32 px) para no tapar la ciudad; el resto de las caras son altas (48 px).
-    for (const c of l.caras) { const b = c.y === (MURO_B[1] + 1) * CELDA; lista.push({ y: c.y, f: () => g.drawImage(b ? baja : alta, c.x, c.y - (b ? 32 : 48)) }); }
+    for (const c of l.caras) { const b = Boolean(c.baja); lista.push({ y: c.y, f: () => g.drawImage(b ? baja : alta, c.x, c.y - (b ? 32 : 48)) }); }
     const cf = imagen(`${MUR}/buttress_16x32.png`), ant = imagen(`${MUR}/wall_torch_16x16_6f.png`);
     if (cf) for (const c of l.contrafuertes) lista.push({ y: c.y + 0.2, f: () => g.drawImage(cf, c.x - 4, c.y - 32) });
-    if (ant) for (const c of l.antorchas) lista.push({ y: c.y + 0.3, f: () => g.drawImage(ant, (Math.floor(t / 130) % 6) * 16, 0, 16, 16, c.x, c.y - (c.y === (MURO_B[1] + 1) * CELDA ? 22 : 30), 16, 16) });
+    if (ant) for (const c of l.antorchas) lista.push({ y: c.y + 0.3, f: () => g.drawImage(ant, (Math.floor(t / 130) % 6) * 16, 0, 16, 16, c.x, c.y - (c.baja ? 22 : 30), 16, 16) });
   }
   for (const o of cap.objs) lista.push({ y: o.y, f: () => dibujarObj(g, a, d, o, t) });
   for (const animal of cap.fauna) lista.push({ y: animal.y + 0.25, f: () => dibujarFauna(g, a, animal, t) });
@@ -233,7 +238,7 @@ export function dibujarEscenaReino(g: CanvasRenderingContext2D, a: FortalezaAsse
 }
 
 /** El habitante bajo un punto del lienzo (coordenadas de 960 × 640), o null. */
-export function npcEn(niveles: Record<string, number>, lotes: number, x: number, y: number, t: number) {
+export function npcEn(niveles: Record<string, number>, lotes: number | number[], x: number, y: number, t: number) {
   const cap = capitalDe(niveles, lotes);
   let mejor: { npc: Npc; texto: string; x: number; y: number; d: number } | null = null;
   for (const n of cap.npcs) {

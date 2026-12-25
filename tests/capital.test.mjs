@@ -22,7 +22,7 @@ test("el nivel 40 es una capital: mucho más densa que el nivel 1", () => {
   assert.ok(z.muros.filter((m) => m.d === "castillo").length >= 2, "castillo con murallas interiores y torreón");
   assert.equal(z.lienzos.filter((m) => m.d === "defensa").length, 2, "murallas dobles");
   const ext = z.lienzos.find((m) => m.d === "defensa");
-  assert.ok(ext.caras.length > 60 && ext.masa.length > 50, "muralla gruesa: caras con almenas y lienzos de 2 celdas");
+  assert.ok(ext.caras.length > 20 && ext.masa.length > 250, "muralla circular: tramos rectos con almenas y banda continua de piedra en las curvas");
   assert.ok(z.foso.length > 100);
 });
 

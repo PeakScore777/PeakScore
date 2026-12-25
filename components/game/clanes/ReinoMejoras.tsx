@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import s from "@/components/game/clanes/reino.module.css";
 import { ALTO_REINO, ANCHO_REINO, dibujarEscenaReino, npcEn } from "@/components/game/clanes/reino-escena";
 import { loadFortalezaAssets, type FortalezaAssets } from "@/components/game/clanes/fortaleza";
-import { BARRIOS_MAX, DETALLES_POR_LOTE, capitalDe } from "@/lib/game/clanes/capital";
+import { BARRIOS_MAX, DETALLES_POR_LOTE, capitalDe, limiteDetalles } from "@/lib/game/clanes/capital";
 import { Ilustracion, type NombreIlustracion } from "@/components/game/clanes/ui";
 import { ESTRUCTURAS_REINO, GRUPOS, NIVEL_MAX, esHito, hitoActual, proximoHito, type Info } from "@/lib/game/clanes/reino";
 
@@ -58,7 +58,7 @@ function reloj(seg: number) {
 /** El reino dibujado en vivo, al doble de resolución para que el pixel art se vea nítido en pantallas grandes. */
 const ESC = 2;
 type Charla = { id: string; nombre: string; oficio: string; texto: string; x: number; y: number };
-function EscenaReino({ clan, niveles, lotes, destello }: { clan: Pick<ClanBase, "etapa" | "color" | "estandarte" | "emblema">; niveles: Record<string, number>; lotes: number; destello: number }) {
+function EscenaReino({ clan, niveles, lotes, destello }: { clan: Pick<ClanBase, "etapa" | "color" | "estandarte" | "emblema">; niveles: Record<string, number>; lotes: number | number[]; destello: number }) {
   const ref = useRef<HTMLCanvasElement>(null);
   const datos = useRef({ clan, niveles, lotes, elegido: null as string | null });
   const [charla, setCharla] = useState<Charla | null>(null);
@@ -121,10 +121,12 @@ function Segmentos({ nivel, info }: { nivel: number; info: Info }) {
 
 type Subida = { clave: string; nombre: string; antes: number; nivel: number; hito: string | null };
 
-export default function ReinoMejoras({ clan, estructuras, costos, puedeMejorar, onMejorar, onRefrescar, modoAdmin = false, lotes = 0, onIrAlMapa }: {
+export default function ReinoMejoras({ clan, estructuras, costos, puedeMejorar, onMejorar, onRefrescar, modoAdmin = false, lotes = 0, lotesIds, onIrAlMapa }: {
   clan: ClanBase;
   /** Parcelas compradas en el mapa: cada una abre un barrio fuera de la muralla (hasta 6). */
   lotes?: number;
+  /** Ids de las parcelas compradas: deciden hacia dónde crece la muralla. */
+  lotesIds?: number[];
   estructuras: Estructuras;
   costos: Costos | undefined;
   puedeMejorar: boolean;
@@ -140,11 +142,18 @@ export default function ReinoMejoras({ clan, estructuras, costos, puedeMejorar, 
   const [destello, setDestello] = useState(0);
   const [flotan, setFlotan] = useState<{ id: number; clave: string }[]>([]);
   const [ahora, setAhora] = useState(() => Date.now());
+  // Guarda con cuántas parcelas se cerró el aviso: al comprar terreno deja de coincidir y vuelve a poder mostrarse.
+  const [cerradoCon, setCerradoCon] = useState<number | null>(null);
   const honor = useContador(clan.honor_disponible);
   const niveles = useMemo(() => Object.fromEntries(ESTRUCTURAS_REINO.map((i) => [i.clave, Math.max(0, Math.min(NIVEL_MAX, estructuras[i.clave]?.nivel ?? 0))])), [estructuras]);
   const suma = ESTRUCTURAS_REINO.reduce((a, i) => a + niveles[i.clave], 0);
   const total = ESTRUCTURAS_REINO.length * NIVEL_MAX;
-  const cap = capitalDe(niveles, lotes);
+  const cap = capitalDe(niveles, lotesIds ?? lotes);
+  // El reino solo tiene sitio para cierto nivel por edificio: cada parcela comprada abre DETALLES_POR_LOTE niveles más.
+  const topeTerreno = limiteDetalles(lotes);
+  const sinTerreno = (k: string) => lotes < BARRIOS_MAX && niveles[k] >= topeTerreno;
+  const llenoAlgo = lotes < BARRIOS_MAX && ESTRUCTURAS_REINO.some((i) => sinTerreno(i.clave));
+  const avisoCerrado = cerradoCon === lotes;
   const enObra = ESTRUCTURAS_REINO.filter((i) => estructuras[i.clave] && !estructuras[i.clave].lista && !modoAdmin).length;
 
   // Reloj de las obras: sube cada segundo solo si hay alguna en marcha y avisa al panel cuando termina.
@@ -171,6 +180,7 @@ export default function ReinoMejoras({ clan, estructuras, costos, puedeMejorar, 
 
   const mejorar = async (k: string, info: Info) => {
     if (trabajando.has(k)) return;
+    if (sinTerreno(k)) { setCerradoCon(null); return; }
     const antes = niveles[k];
     setTrabajando((a) => new Set(a).add(k));
     let ok = false;
@@ -193,7 +203,7 @@ export default function ReinoMejoras({ clan, estructuras, costos, puedeMejorar, 
   return (
     <section className={s.reino}>
       <div className={s.escena}>
-        <EscenaReino clan={clan} niveles={niveles} lotes={lotes} destello={destello} />
+        <EscenaReino clan={clan} niveles={niveles} lotes={lotesIds ?? lotes} destello={destello} />
         <div className={s.hud}>
           <div className={s.pildora} data-tono="oro" aria-label={`Honor disponible: ${fmt(clan.honor_disponible)}`}>
             <span className={s.pildoraIco} aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22"><path d="M12 2.5l2.9 6 6.6.9-4.8 4.6 1.2 6.5L12 17.4l-5.9 3.1 1.2-6.5L2.5 9.4l6.6-.9z" fill="#fff" stroke="#12332b" strokeWidth="2" strokeLinejoin="round" /></svg></span>
@@ -207,14 +217,11 @@ export default function ReinoMejoras({ clan, estructuras, costos, puedeMejorar, 
           <div className={s.pildora}><span className={s.pildoraTxt}><small>Barrios</small><b>{cap.barrios}<i>/{BARRIOS_MAX}</i></b></span></div>
           {modoAdmin && <div className={s.pildora} data-tono="coral"><span className={s.pildoraTxt}><small>Modo de pruebas</small><b>Sin esperas</b></span></div>}
         </div>
-        {(cap.ocultas > 0 || cap.casiLleno) && lotes < BARRIOS_MAX && (
-          <div className={s.aviso} data-lleno={cap.ocultas > 0 ? "" : undefined} role="status">
-            <b>{cap.ocultas > 0 ? "¡Tu reino está lleno!" : "Tu reino se está llenando"}</b>
-            <span>
-              {cap.ocultas > 0
-                ? `${cap.ocultas} ${cap.ocultas === 1 ? "mejora espera" : "mejoras esperan"} su lugar. Compra más terreno para expandir tu reino.`
-                : `Con cada parcela nueva caben ${DETALLES_POR_LOTE} mejoras más por edificio (hoy ${cap.limite} de 40).`}
-            </span>
+        {llenoAlgo && !avisoCerrado && (
+          <div className={s.aviso} data-lleno="" role="status">
+            <button type="button" className={s.avisoX} onClick={() => setCerradoCon(lotes)} aria-label="Cerrar aviso">×</button>
+            <b>¡Tu reino está lleno!</b>
+            <span>No hay más espacio para mejorar. Compra más terreno para expandir tu reino: cada parcela abre {DETALLES_POR_LOTE} niveles más por edificio (hoy hasta el nivel {topeTerreno}).</span>
             {onIrAlMapa && <button type="button" onClick={onIrAlMapa}>Comprar terreno en el mapa</button>}
           </div>
         )}
@@ -247,7 +254,8 @@ export default function ReinoMejoras({ clan, estructuras, costos, puedeMejorar, 
                 const bajoNivel = !modoAdmin && Boolean(costo && costo.nivel > clan.nivel);
                 const faltaHonor = costo ? Math.max(0, costo.honor - clan.honor_disponible) : 0;
                 const ocupado = trabajando.has(k);
-                const motivo = !puedeMejorar ? "Solo líder y colíderes" : obra ? `En obra${seg > 0 ? `: ${reloj(seg)}` : "…"}` : bajoNivel ? `Pide clan nivel ${costo!.nivel}` : faltaHonor > 0 ? `Faltan ${fmt(faltaHonor)} de honor` : null;
+                const falta = sinTerreno(k);
+                const motivo = !puedeMejorar ? "Solo líder y colíderes" : obra ? `En obra${seg > 0 ? `: ${reloj(seg)}` : "…"}` : bajoNivel ? `Pide clan nivel ${costo!.nivel}` : faltaHonor > 0 ? `Faltan ${fmt(faltaHonor)} de honor` : falta ? "Sin espacio: compra terreno" : null;
                 const prox = proximoHito(k, nivel);
                 const actual = hitoActual(k, nivel);
                 return (
@@ -284,7 +292,7 @@ export default function ReinoMejoras({ clan, estructuras, costos, puedeMejorar, 
                         <span className={s.maxSello}>MÁX.</span>
                       ) : costo && puedeMejorar ? (
                         <>
-                          <button type="button" className={s.comprar} data-estado={motivo ? "bloqueado" : ocupado ? "ocupado" : "listo"} disabled={Boolean(motivo) || ocupado}
+                          <button type="button" className={s.comprar} data-estado={motivo ? "bloqueado" : ocupado ? "ocupado" : "listo"} disabled={Boolean(motivo && !falta) || ocupado}
                             onClick={() => void mejorar(k, info)} aria-label={`Mejorar ${info.nombre} al nivel ${nivel + 1}`}>
                             {ocupado ? <span className={s.giro} aria-hidden="true" /> : null}
                             <b>{ocupado ? "Mejorando" : "Mejorar"}</b>

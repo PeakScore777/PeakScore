@@ -32,7 +32,7 @@ export type Obj = {
 export type Suelo = { id: "tierra" | "cultivo" | "camino_adoquin" | "camino_losas" | "camino_ladrillo"; celdas: C[] };
 export type Muro = { id: "muro_empalizada" | "muro_piedra_clara" | "muro_piedra_oscura"; celdas: C[]; d: Distrito };
 /** Muralla de piedra de verdad: caras con almenas (norte y sur, 48 px de alto), lienzos gruesos a los lados y contrafuertes. */
-export type Lienzo = { oscuro: boolean; caras: { x: number; y: number }[]; masa: C[]; contrafuertes: { x: number; y: number }[]; antorchas: { x: number; y: number }[]; d: Distrito };
+export type Lienzo = { oscuro: boolean; caras: { x: number; y: number; baja?: boolean }[]; masa: C[]; contrafuertes: { x: number; y: number }[]; antorchas: { x: number; y: number; baja?: boolean }[]; d: Distrito };
 export type Parada = { i: number; ms: number; texto: string; accion?: string };
 export type Npc = { id: string; rol: string; nombre: string; oficio: string; d: Distrito; ruta: [number, number][]; paradas: Parada[]; vel: number; desfase: number; caminando: string; sprite?: "corte" | "vecino" };
 export type Animal = { id: string; especie: string; x: number; y: number; dir: "down" | "up" | "left" | "right"; desfase: number };
@@ -79,64 +79,116 @@ function rect(x0: number, y0: number, x1: number, y1: number): C[] {
 }
 
 // ---------- Trazado fijo de la ciudad ----------
-/** Muralla exterior (anillo) y hueco del portón, en celdas. */
-export const MURO_A = [9, 5] as const, MURO_B = [50, 33] as const;
+/** Hueco del portón, en celdas. */
 export const HUECO = { x0: 28, x1: 31 };
-const MURO2_A = [5, 1] as const, MURO2_B = [54, 37] as const;
 const CX = 480; // eje de la avenida
 
-type Cara = { x: number; y: number };
-/**
- * Recinto amurallado con caras de almenas al norte y al sur y lienzos gruesos al este y oeste.
- * Cada elemento se devuelve en el orden de construcción: desde el portón hacia el oeste, norte, este y de vuelta al portón.
- */
-function recintoPiedra(x0: number, y0: number, x1: number, y1: number, hueco: { x0: number; x1: number }, grosor = 2, conNorte = true) {
-  type Item = { tipo: "cara"; x: number; y: number } | { tipo: "masa"; x: number; y: number };
-  const sur: Item[] = [], surE: Item[] = [], norte: Item[] = [], oeste: Item[] = [], este: Item[] = [];
-  for (let x = x0 + grosor; x <= x1 - grosor; x++) {
-    if (x >= hueco.x0 && x <= hueco.x1) continue;
-    (x < hueco.x0 ? sur : surE).push({ tipo: "cara", x: x * CELDA, y: (y1 + 1) * CELDA });
-    if (conNorte) norte.push({ tipo: "cara", x: x * CELDA, y: (y0 + 3) * CELDA });
-  }
-  sur.reverse();
-  for (let y = y1; y >= (conNorte ? y0 : y0 + 3); y--) for (let g = 0; g < grosor; g++) { oeste.push({ tipo: "masa", x: x0 + g, y }); este.unshift({ tipo: "masa", x: x1 - g, y }); }
-  este.reverse();
-  return [...sur, ...oeste, ...norte, ...este.reverse(), ...surE];
+type Cara = { x: number; y: number; baja?: boolean };
+// ---------- Muralla circular (óvalo en el lienzo de 60 × 40 celdas que crece hacia las parcelas compradas) ----------
+/** Centro de la ciudad, en celdas, y radios base de la muralla exterior (A1, B1) y de la segunda muralla (A2, B2). */
+const ECX = 30, ECY = 20;
+const A1 = 23.6, B1 = 14.8, A2 = A1 + 2.8, B2 = B1 + 2.4;
+const enHueco = (x: number, y: number) => y > ECY && x >= HUECO.x0 && x <= HUECO.x1;
+/** Ángulo (grados, 0 = este, 90 = sur) del lote `id` alrededor de la fortaleza: coincide con el reparto del mapa (id % 8 · 45° + anillo · 22,5°). */
+export const anguloLote = (id: number) => (id % 8) * 45 + Math.floor(id / 8) * 22.5;
+/** Orden en que se reparten los lotes cuando solo se sabe cuántos hay: norte, sur, este, oeste y luego las diagonales. */
+const ORDEN_CANON = [6, 2, 0, 4, 7, 3, 1, 5];
+/** Lotes comprados: una lista de ids (0–15) o solo la cantidad (se reparte en el orden canónico). */
+export function idsDe(lotes: number | number[] | undefined): number[] {
+  if (Array.isArray(lotes)) return [...new Set(lotes.filter((i) => Number.isInteger(i) && i >= 0 && i < 16))].sort((p, q) => p - q);
+  return ORDEN_CANON.slice(0, Math.max(0, Math.min(BARRIOS_MAX, Math.floor(lotes ?? 0) || 0)));
 }
-function lienzoDe(items: ReturnType<typeof recintoPiedra>, progreso: number, oscuro: boolean, d: Distrito): Lienzo {
-  const k = Math.ceil(items.length * Math.max(0, Math.min(1, progreso)));
-  const usados = items.slice(0, k);
-  const caras: Cara[] = [], masa: C[] = [];
-  for (const it of usados) {
-    if (it.tipo === "cara") caras.push({ x: it.x, y: it.y });
-    else masa.push([it.x, it.y]);
+const difAng = (p: number, q: number) => { const d = Math.abs(((p - q) % 360 + 540) % 360 - 180); return d; };
+const EMPUJE = 0.075, TOPE = 1.13;
+
+type Geometria = {
+  /** Factor de crecimiento de la frontera en un ángulo (1 = sin parcelas). */
+  m: (ang: number) => number;
+  dentro: (x: number, y: number, a: number, b: number) => boolean;
+  ANILLO: C[]; ANILLO_PIEDRA: C[]; ANILLO2: C[]; ANILLO_FOSO: C[];
+  yPorton: number;
+  torres: { x: number; y: number; papel: "esquina" | "lado" | "porton" | "norte" }[];
+};
+/** Factor de crecimiento de la frontera en un ángulo (grados) para unas parcelas dadas. */
+export const crecimientoEn = (ang: number, lotes: number | number[]) => geometria(idsDe(lotes)).m(ang);
+const GEO = new Map<string, Geometria>();
+function geometria(ids: number[]): Geometria {
+  const clave = ids.join(",");
+  const hit = GEO.get(clave);
+  if (hit) return hit;
+  const m = (ang: number) => {
+    let f = 1;
+    for (const id of ids) { const d = difAng(ang, anguloLote(id)); if (d < 55) f += (id >= 8 ? EMPUJE * 0.8 : EMPUJE) * Math.cos((Math.PI * d) / 110) ** 2; }
+    return Math.min(TOPE, f);
+  };
+  const dentro = (x: number, y: number, a: number, b: number) => {
+    const u = (x + 0.5 - ECX) / a, v = (y + 0.5 - ECY) / b;
+    const r2 = u * u + v * v;
+    if (r2 > TOPE * TOPE) return false;
+    const f = m((Math.atan2(v, u) * 180) / Math.PI + 360);
+    return r2 <= f * f;
+  };
+  /** Celdas del anillo entre dos óvalos, ordenadas desde el portón en sentido horario para que la muralla "crezca" desde la entrada. */
+  const anillo = (aExt: number, bExt: number, grosor: number): C[] => {
+    const out: { c: C; k: number }[] = [];
+    for (let y = 0; y < FILAS; y++) for (let x = 0; x < COLS; x++) {
+      if (!dentro(x, y, aExt, bExt) || dentro(x, y, aExt - grosor, bExt - grosor) || enHueco(x, y)) continue;
+      const ang = (Math.atan2((y + 0.5 - ECY) / bExt, (x + 0.5 - ECX) / aExt) * 180) / Math.PI;
+      out.push({ c: [x, y], k: (ang - 90 + 360) % 360 });
+    }
+    return out.sort((p, q) => p.k - q.k).map((q) => q.c);
+  };
+  const ANILLO_PIEDRA = anillo(A1, B1, 2.8);
+  const torres = TORRES_ANG.map(({ ang, papel }) => {
+    const r = (ang * Math.PI) / 180, f = m(ang);
+    return { x: Math.round(ECX + (A1 - 1) * f * Math.cos(r) - 0.5), y: Math.round(ECY + (B1 - 1) * f * Math.sin(r) - 0.5), papel };
+  });
+  const g: Geometria = {
+    m, dentro, ANILLO: anillo(A1, B1, 1), ANILLO_PIEDRA, ANILLO2: anillo(A2, B2, 1.7), ANILLO_FOSO: anillo(A1 + 1, B1 + 1, 1),
+    yPorton: (Math.max(...ANILLO_PIEDRA.map(([, y]) => y)) + 1) * CELDA, torres,
+  };
+  GEO.set(clave, g);
+  if (GEO.size > 40) GEO.delete(GEO.keys().next().value as string);
+  return g;
+}
+/** Cara de la muralla: se levanta donde la celda de abajo no es muralla. */
+function lienzoElipse(celdas: C[], progreso: number, oscuro: boolean, d: Distrito): Lienzo {
+  const k = Math.ceil(celdas.length * Math.max(0, Math.min(1, progreso)));
+  const usadas = celdas.slice(0, k);
+  const set = new Set(usadas.map(([x, y]) => `${x},${y}`));
+  const caras: Cara[] = [];
+  // Solo los tramos casi horizontales (4 celdas seguidas o más) llevan cara con almenas; en las curvas el muro se ve desde arriba
+  // como una banda continua de piedra, sin escalones.
+  const filas = new Map<number, number[]>();
+  for (const [x, y] of usadas) if (!set.has(`${x},${y + 1}`)) filas.set(y, [...(filas.get(y) ?? []), x]);
+  for (const [y, xs] of filas) {
+    xs.sort((a, b) => a - b);
+    let ini = 0;
+    for (let i = 1; i <= xs.length; i++) {
+      if (i < xs.length && xs[i] === xs[i - 1] + 1) continue;
+      if (i - ini >= 4) for (let j = ini; j < i; j++) caras.push({ x: xs[j] * CELDA, y: (y + 1) * CELDA, baja: y >= ECY });
+      ini = i;
+    }
   }
   const contrafuertes = caras.filter((c) => (c.x / CELDA) % 6 === 0).map((c) => ({ x: c.x + 4, y: c.y }));
-  const antorchas = caras.filter((c) => (c.x / CELDA) % 12 === 3).map((c) => ({ x: c.x, y: c.y }));
-  return { oscuro, caras, masa, contrafuertes, antorchas, d };
+  const antorchas = caras.filter((c) => (c.x / CELDA) % 12 === 3).map((c) => ({ x: c.x, y: c.y, baja: c.baja }));
+  return { oscuro, caras, masa: usadas, contrafuertes, antorchas, d };
 }
 
-/** Anillo recorrido en sentido horario desde el portón, para que la muralla "crezca" desde la entrada. */
-function anilloDesdeHueco(a: C, b: C, hueco: { x0: number; x1: number }): C[] {
-  const sur: C[] = [], oeste: C[] = [], norte: C[] = [], este: C[] = [], surE: C[] = [];
-  for (let x = hueco.x0 - 1; x >= a[0]; x--) sur.push([x, b[1]]);
-  for (let y = b[1] - 1; y >= a[1]; y--) oeste.push([a[0], y]);
-  for (let x = a[0] + 1; x <= b[0]; x++) norte.push([x, a[1]]);
-  for (let y = a[1] + 1; y <= b[1]; y++) este.push([b[0], y]);
-  for (let x = b[0] - 1; x > hueco.x1; x--) surE.push([x, b[1]]);
-  return [...sur, ...oeste, ...norte, ...este, ...surE];
-}
-const ANILLO = anilloDesdeHueco(MURO_A, MURO_B, HUECO);
-
-/** Torres de la muralla, en el orden en que se desbloquean: esquinas, centros de los lados, flancos del portón, norte. */
-export const TORRES: { x: number; y: number; papel: "esquina" | "lado" | "porton" | "norte" }[] = [
-  { x: 9, y: 33, papel: "esquina" }, { x: 50, y: 33, papel: "esquina" }, { x: 9, y: 5, papel: "esquina" }, { x: 50, y: 5, papel: "esquina" },
-  { x: 9, y: 19, papel: "lado" }, { x: 50, y: 19, papel: "lado" },
-  { x: 26, y: 33, papel: "porton" }, { x: 33, y: 33, papel: "porton" },
-  { x: 15, y: 5, papel: "norte" }, { x: 44, y: 5, papel: "norte" },
+/**
+ * Torres de la muralla circular, en el orden en que se desbloquean: esquinas diagonales (sur y luego norte), lados este y oeste,
+ * flancos del portón y, al final, las dos del norte. Cada una se apoya en el anillo según su ángulo (0° = este, 90° = sur).
+ */
+const TORRES_ANG: { ang: number; papel: "esquina" | "lado" | "porton" | "norte" }[] = [
+  { ang: 135, papel: "esquina" }, { ang: 45, papel: "esquina" }, { ang: 225, papel: "esquina" }, { ang: 315, papel: "esquina" },
+  { ang: 180, papel: "lado" }, { ang: 0, papel: "lado" },
+  { ang: 79, papel: "porton" }, { ang: 101, papel: "porton" },
+  { ang: 257, papel: "norte" }, { ang: 283, papel: "norte" },
 ];
-/** Pie de la torre en píxeles: se apoya sobre el lienzo grueso (este/oeste) y sobre la cara con almenas (norte/sur). */
-export const torrePos = (t: { x: number; y: number }): [number, number] => [centro(t.x) + (t.x === MURO_A[0] ? 8 : t.x === MURO_B[0] ? -8 : 0), t.y === MURO_A[1] ? 136 : t.y === MURO_B[1] ? 552 : px(t.y + 1) + 3];
+/** Torres de un reino sin parcelas (la posición real depende de las parcelas compradas: ver `capitalDe(...).torres`). */
+export const TORRES = geometria([]).torres;
+/** Pie de la torre en píxeles: sobre el anillo de piedra, en el centro de su celda. */
+export const torrePos = (t: { x: number; y: number }): [number, number] => [centro(t.x), px(t.y) + 14];
 /** Cuántas torres hay: 1, 2, 4, 6, 8 y 10. */
 export const torresCapital = (l: number) => { const n = nv(l); return n <= 0 ? 0 : n >= 28 ? 10 : n >= 20 ? 8 : n >= 12 ? 6 : n >= 8 ? 4 : n >= 4 ? 2 : 1; };
 /** Cada torre tiene su forma: las esquinas son altas, los lados cuadrados, los flancos del portón más bajos. */
@@ -145,9 +197,10 @@ export function torreDe(l: number, i: number): string {
   const base = torreEstilo(n);
   if (base === "madera") return "madera";
   const t = TORRES[i];
-  const tejado = n >= 24 || (t.papel === "porton" && n >= 14);
-  const forma = t.papel === "lado" || (t.papel === "esquina" && n >= 34) ? "square" : "round";
-  const alto = t.papel === "porton" ? (n >= 20 ? "media" : "baja") : t.papel === "norte" ? "media" : n >= 14 ? "alta" : "media";
+  // Selector determinista: la forma depende del puesto (esquina, lado, portón, norte), de su índice y del nivel, nunca del azar.
+  const tejado = n >= 24 || (t.papel === "porton" && n >= 14) || (t.papel === "norte" && n >= 18);
+  const forma = t.papel === "lado" || t.papel === "porton" ? "square" : t.papel === "norte" ? (i % 2 ? "square" : "round") : n >= 34 && i % 2 === 0 ? "square" : "round";
+  const alto = t.papel === "porton" ? (n >= 20 ? "media" : "baja") : t.papel === "norte" ? "media" : t.papel === "lado" ? (n >= 22 ? "alta" : "media") : n >= 14 ? "alta" : "media";
   return `torre_${forma}_${alto}${tejado ? "_tejado" : ""}`;
 }
 
@@ -193,17 +246,6 @@ function ring40(cx: number, cy: number, rx: number, ry: number): C[] {
   return out;
 }
 const SLOTS_MEJORA: Record<string, C[]> = {
-  murallas: Array.from({ length: 40 }, (_, i) => {
-    const c = ANILLO[Math.floor(i * ANILLO.length / 40)];
-    return [centro(c[0]), px(c[1]) + 10] as C;
-  }),
-  torres: Array.from({ length: 40 }, (_, i) => {
-    const t = TORRES[Math.floor(i / 4)];
-    const offsets: C[] = [[-13, -25], [13, -25], [-13, 0], [13, 0]];
-    const o = offsets[i % 4];
-    const [tx, ty] = torrePos(t);
-    return [tx + o[0], ty + o[1]] as C;
-  }),
   porton: grid40(410, 468, 8, 22, 20),
   vigia: grid40(696, 102, 8, 20, 20),
   salon: ring40(480, 250, 112, 86),
@@ -219,28 +261,43 @@ const SLOTS_MEJORA: Record<string, C[]> = {
 /** Añade una pieza física por cada nivel comprado, sin saltos entre hitos. */
 const CACHE = new Map<string, Capital>();
 
-export function claveCapital(niveles: Record<string, number>, lotes: number) {
+export function claveCapital(niveles: Record<string, number>, lotes: number | number[]) {
   const k = ["murallas", "torres", "porton", "vigia", "salon", "jardines", "estandartes", "biblioteca", "cuartel", "herreria", "establos", "almacen"].map((q) => nv(niveles[q])).join(".");
-  return `${k}|${Math.max(0, Math.min(BARRIOS_MAX, Math.floor(lotes) || 0))}`;
+  return `${k}|${idsDe(lotes).join(",")}`;
 }
 
 /** Calcula (y guarda) la capital para estos niveles. Mismos niveles → mismo objeto: nada se recalcula por cuadro. */
-export function capitalDe(niveles: Record<string, number>, lotes = 0): Capital {
+export function capitalDe(niveles: Record<string, number>, lotes: number | number[] = 0): Capital {
   const clave = claveCapital(niveles, lotes);
   const hecha = CACHE.get(clave);
   if (hecha) return hecha;
-  const c = construir(niveles, lotes, clave);
+  const c = construir(niveles, idsDe(lotes), clave);
   if (CACHE.size > 40) CACHE.delete(CACHE.keys().next().value as string);
   CACHE.set(clave, c);
   return c;
 }
 
-function construir(niveles: Record<string, number>, lotesIn: number, clave: string): Capital {
+function construir(niveles: Record<string, number>, ids: number[], clave: string): Capital {
   const n = (k: string) => nv(niveles[k]);
   const suma = ["murallas", "torres", "porton", "vigia", "salon", "jardines", "estandartes", "biblioteca", "cuartel", "herreria", "establos", "almacen"].reduce((a, k) => a + n(k), 0);
   const era = eraDe(suma);
   const p = suma / (12 * NIVEL_MAX);
-  const barrios = Math.max(0, Math.min(BARRIOS_MAX, Math.floor(lotesIn) || 0));
+  const barrios = Math.min(BARRIOS_MAX, ids.length);
+  const G = geometria(ids);
+  const { ANILLO, ANILLO_PIEDRA, ANILLO2, ANILLO_FOSO } = G;
+  const YPORTON = G.yPorton;
+  /** Puntos del anillo de la muralla según su ángulo, ya con el crecimiento por parcelas (px). */
+  const enAro = (ang: number): [number, number] => {
+    const r = (ang * Math.PI) / 180, f = G.m(ang);
+    return [Math.round(480 + (A1 - 1) * 16 * f * Math.cos(r)), Math.round(320 + (B1 - 1) * 16 * f * Math.sin(r))];
+  };
+  const slotsMuralla: C[] = Array.from({ length: 40 }, (_, i) => { const c = ANILLO[Math.floor((i * ANILLO.length) / 40)]; return [centro(c[0]), px(c[1]) + 10] as C; });
+  const slotsTorre: C[] = Array.from({ length: 40 }, (_, i) => {
+    const t = G.torres[Math.floor(i / 4)];
+    const offsets: C[] = [[-13, -25], [13, -25], [-13, 0], [13, 0]];
+    const [tx, ty] = torrePos(t);
+    return [tx + offsets[i % 4][0], ty + offsets[i % 4][1]] as C;
+  });
   const objs: Obj[] = [];
   const suelos: Suelo[] = [];
   const muros: Muro[] = [];
@@ -249,11 +306,25 @@ function construir(niveles: Record<string, number>, lotesIn: number, clave: stri
   const fauna: Animal[] = [];
   let ocultas = 0, casiLleno = false;
   // La cara sur de la muralla interior ocupa 512–544: nada de los distritos interiores puede quedar pisándola.
-  const o = (id: string, x: number, y: number, d: Distrito, extra: Partial<Obj> = {}) => objs.push({ id, x, y: !extra.mejora && d !== "defensa" && x > 150 && x < 810 && (x < 410 || x > 550) && y > 508 && y < 600 ? 508 : y, d, ...extra });
+  const o = (id: string, x: number, y: number, d: Distrito, extra: Partial<Obj> = {}) => {
+    let yy = !extra.mejora && d !== "defensa" && x > 150 && x < 810 && (x < 410 || x > 550) && y > 508 && y < 600 ? 508 : y;
+    let xx = x;
+    // Dentro de la ciudad nada se apoya sobre la muralla circular: lo que cae fuera del anillo interior se acerca al centro.
+    if (d !== "defensa" && d !== "arrabal" && d !== "campo") {
+      const ia = (A1 - 2.4) * CELDA, ib = (B1 - 2.4) * CELDA;
+      const dx = xx - ECX * CELDA, dy = yy - 10 - ECY * CELDA;
+      // Siempre contra el óvalo base: comprar terreno nunca mueve lo ya construido.
+      const u = (dx / ia) ** 2 + (dy / ib) ** 2;
+      if (u > 0.88) { const f = Math.sqrt(0.88 / u); xx = Math.round(ECX * CELDA + (xx - ECX * CELDA) * f); yy = Math.round(ECY * CELDA + (yy - 10 - ECY * CELDA) * f + 10); }
+    }
+    // Dos niveles de una misma estructura nunca comparten sitio: si el ajuste los junta, el segundo se corre un poco.
+    if (extra.mejora) while (objs.some((q) => q.mejora?.estructura === extra.mejora!.estructura && q.x === xx && q.y === yy)) { xx -= 5; yy -= 3; }
+    objs.push({ id, x: xx, y: yy, d, ...extra });
+  };
   const animal = (especie: string, x: number, y: number, dir: Animal["dir"], desfase: number) =>
     fauna.push({ id: especie + "-" + fauna.length, especie, x, y, dir, desfase });
   const detallePorNivel = (estructura: string, nivel: number, distrito: Distrito, sprites: string[], escala = 0.58) => {
-    const slots = SLOTS_MEJORA[estructura];
+    const slots = estructura === "murallas" ? slotsMuralla : estructura === "torres" ? slotsTorre : SLOTS_MEJORA[estructura];
     const hay = Math.min(40, nv(nivel)), caben = limiteDetalles(barrios);
     if (hay > caben) ocultas += hay - caben;
     if (caben < 40 && hay >= caben - 3) casiLleno = true;
@@ -272,7 +343,7 @@ function construir(niveles: Record<string, number>, lotesIn: number, clave: stri
   const calle = (celdas: C[]) => suelos.push({ id: piedra ? "camino_adoquin" : "tierra", celdas });
   const nobles = n("salon") >= 25;
   // Avenida principal: del portón al castillo, siempre (es el eje de la ciudad).
-  suelos.push({ id: nobles ? "camino_losas" : piedra ? "camino_adoquin" : "tierra", celdas: [...rect(29, 16, 30, 32), ...rect(29, 33, 30, 33)] });
+  suelos.push({ id: nobles ? "camino_losas" : piedra ? "camino_adoquin" : "tierra", celdas: rect(29, 16, 30, Math.floor(YPORTON / CELDA) - 1) });
   // Plaza central
   const hayPlaza = suma >= 6 || n("jardines") >= 1;
   if (hayPlaza) suelos.push({ id: nobles ? "camino_losas" : piedra ? "camino_adoquin" : "tierra", celdas: rect(25, 19, 34, 25) });
@@ -317,10 +388,10 @@ function construir(niveles: Record<string, number>, lotesIn: number, clave: stri
       // Mole del torreón: un bloque macizo de sillería detrás de la fachada
       muros.push({ id: oscuro ? "muro_piedra_oscura" : "muro_piedra_clara", celdas: rect(25, 7, 34, 10), d: "castillo" });
       for (const [x, y, id] of [[20, 14, "round"], [39, 14, "round"], [20, 6, "round"], [39, 6, "round"]] as const) o(`p:torre_${id}_alta_tejado`, centro(x), px(y + 1) + 2, "castillo");
-      o(oscuro ? "p:torre_square_alta_tejado" : "p:torre_round_alta_tejado", CX, 150, "castillo");
+      o(oscuro ? "p:torre_square_alta_tejado" : "p:torre_round_alta_tejado", CX, 150, "castillo", { e: 1.35 });
       o("p:torre_square_alta_tejado", CX - 88, 196, "castillo");
       o("p:torre_square_alta_tejado", CX + 88, 196, "castillo");
-      o(oscuro ? "p:casa_guardia_oscura" : "p:casa_guardia", CX, 214, "castillo", { e: 1.5 });
+      o(oscuro ? "p:casa_guardia_oscura" : "p:casa_guardia", CX, 218, "castillo", { e: s >= 33 ? 2.1 : 1.8 });
       o(oscuro ? "p:casa_guardia_oscura" : "p:casa_guardia", CX, 248, "castillo"); // puerta interior
       for (const dx of [-120, -60, 60, 120]) o("bandera", CX + dx, 186, "castillo", { anim: "bandera" });
       o("antorcha", CX - 46, 236, "castillo", { anim: "antorcha" }); o("antorcha", CX + 42, 236, "castillo", { anim: "antorcha" });
@@ -518,8 +589,9 @@ function construir(niveles: Record<string, number>, lotesIn: number, clave: stri
       if (i % 5 === 0) o("d:sv:mushrooms_brown", x + 8, y - 16, d, { e: 0.78 });
     }
   });
-  if (p >= 0.45) {
-    const k = Math.min(CASAS_DENSAS.length, Math.round(CASAS_DENSAS.length * Math.min(1, (p - 0.45) / 0.45)));
+  if (p >= 0.25 && barrios > 0) {
+    // Más casas solo con terreno comprado: el reino queda con espacio hasta que el jugador lo expande.
+    const k = Math.min(CASAS_DENSAS.length, Math.round(CASAS_DENSAS.length * Math.min(1, (p - 0.25) / 0.6) * (barrios / BARRIOS_MAX)));
     CASAS_DENSAS.slice(0, k).forEach(([x, y, d], j) => {
       if (ocupadas.has(`${Math.round(x / 48)},${Math.round(y / 48)}`) && j % 2) return;
       viviendas++;
@@ -548,60 +620,56 @@ function construir(niveles: Record<string, number>, lotesIn: number, clave: stri
   const m = n("murallas");
   const estilo = muroEstilo(m);
   if (estilo !== "ninguno") {
-    const conPorton = n("porton") > 0;
-    const celdas = ANILLO.filter(([x, y]) => !(conPorton && y === MURO_B[1] && x >= HUECO.x0 && x <= HUECO.x1));
+    const celdas = ANILLO;
     if (estilo === "empalizada") {
       const k = Math.ceil(celdas.length * muroProgreso(m));
       muros.push({ id: "muro_empalizada", celdas: celdas.slice(0, k), d: "defensa" });
     } else {
-      const l = lienzoDe(recintoPiedra(MURO_A[0], MURO_A[1], MURO_B[0], MURO_B[1], HUECO), muroProgreso(m), estilo === "piedra_oscura", "defensa");
+      const l = lienzoElipse(ANILLO_PIEDRA, muroProgreso(m), estilo === "piedra_oscura", "defensa");
       lienzos.push(l);
       const ant = Math.min(l.antorchas.length, muroAntorchas(m) * 2);
       l.antorchas.splice(ant);
     }
-    if (m >= 16) for (const [x, y] of [[224, 100], [736, 100], [224, 516], [736, 516]]) o("bandera", x, y, "defensa", { anim: "bandera" });
+    // Decoración de la muralla circular: cada pieza se apoya en el anillo según su ángulo (0° = este, 90° = sur).
+    if (m >= 16) for (const ang of [150, 30, 210, 330]) { const [x, y] = enAro(ang); o("bandera", x, y - 8, "defensa", { anim: "bandera" }); }
     if (m >= 12) {
-      for (const [x, y] of [[9, 13], [9, 25], [50, 13], [50, 25]] as const) {
-        o("k:buttress", centro(x), px(y) + 8, "defensa", { e: 1.2 });
-        o("k:arrow_slit", centro(x), px(y) - 4, "defensa");
+      for (const ang of [165, 195, 15, 345]) {
+        const [x, y] = enAro(ang);
+        o("k:buttress", x, y + 8, "defensa", { e: 1.2 });
+        o("k:arrow_slit", x, y - 4, "defensa");
       }
-      for (const [x, y] of [[17, 5], [42, 5], [17, 33], [42, 33]] as const) {
-        o("k:gargoyle", centro(x), px(y) + 7, "defensa");
-      }
-      o("k:drain_spout", centro(20), px(5) + 8, "defensa");
-      o("k:drain_spout", centro(39), px(5) + 8, "defensa");
+      for (const ang of [60, 120, 240, 300]) { const [x, y] = enAro(ang); o("k:gargoyle", x, y + 7, "defensa"); }
+      for (const ang of [262, 278]) { const [x, y] = enAro(ang); o("k:drain_spout", x, y + 8, "defensa"); }
     }
     if (m >= 24) {
-      for (const [x, y] of [[9, 18], [50, 18], [20, 5], [39, 5]] as const) {
-        o("k:wall_torch", centro(x), px(y) + 2, "defensa");
-      }
-      o("k:ivy_overlay_1", px(9) + 8, px(29), "defensa");
-      o("k:ivy_overlay_2", px(50) - 8, px(29), "defensa");
+      for (const ang of [172, 8, 232, 308]) { const [x, y] = enAro(ang); o("k:wall_torch", x, y + 2, "defensa"); }
+      const [ix, iy] = enAro(158), [jx, jy] = enAro(22);
+      o("k:ivy_overlay_1", ix, iy + 14, "defensa");
+      o("k:ivy_overlay_2", jx, jy + 14, "defensa");
     }
     if (m >= 36) {
-      lienzos.push(lienzoDe(recintoPiedra(MURO2_A[0], MURO2_A[1], MURO2_B[0], MURO2_B[1], HUECO), 1, m >= 38, "defensa"));
+      lienzos.push(lienzoElipse(ANILLO2, 1, m >= 38, "defensa"));
     }
   }
   const fp = fosoProgreso(m);
-  const anilloFoso = anilloDesdeHueco([MURO_A[0] - 1, MURO_A[1] - 1], [MURO_B[0] + 1, MURO_B[1] + 1], HUECO).filter(([x, y]) => !(y === MURO_B[1] + 1 && x >= 29 && x <= 30));
-  const foso = anilloFoso.slice(0, Math.ceil(anilloFoso.length * fp));
-  if (m >= 36) suelos.push({ id: piedra ? "camino_adoquin" : "tierra", celdas: rect(29, 34, 30, 39) });
+  const foso = ANILLO_FOSO.slice(0, Math.ceil(ANILLO_FOSO.length * fp));
+  if (m >= 36) suelos.push({ id: piedra ? "camino_adoquin" : "tierra", celdas: rect(29, Math.floor(YPORTON / CELDA) + 1, 30, 39) });
 
   const tn = torresCapital(n("torres"));
   for (let i = 0; i < tn; i++) {
-    const t = TORRES[i];
+    const t = G.torres[i];
     const id = torreDe(n("torres"), i);
     const [tx, ty] = torrePos(t);
     o(id === "madera" ? "torre_madera" : `p:${id}`, tx, ty, "defensa");
   }
   const pe = portonEstilo(n("porton"));
-  const gy = px(MURO_B[1] + 1) + 3;
+  const gy = YPORTON + 3;
   if (pe === "empalizada") o("p:porton_empalizada", CX, gy, "defensa", { e: 1.5 });
   else if (pe !== "ninguno") {
     o(pe === "casa_guardia_oscura" ? "p:casa_guardia_oscura" : "p:casa_guardia", CX, gy, "defensa", { e: pe === "casa_guardia" ? 1 : 1.25 });
     if (pe === "casa_guardia_oscura") { o("antorcha", CX - 58, gy - 12, "defensa", { anim: "antorcha" }); o("antorcha", CX + 54, gy - 12, "defensa", { anim: "antorcha" }); }
   }
-  if (foso.length) o(pe === "casa_guardia_puente" || pe === "casa_guardia_oscura" ? "puente" : "v:village-bridge", CX, px(MURO_B[1] + 2) + 8, "defensa", { anim: pe === "casa_guardia_puente" || pe === "casa_guardia_oscura" ? "puente" : undefined });
+  if (foso.length) o(pe === "casa_guardia_puente" || pe === "casa_guardia_oscura" ? "puente" : "v:village-bridge", CX, YPORTON + 24, "defensa", { anim: pe === "casa_guardia_puente" || pe === "casa_guardia_oscura" ? "puente" : undefined });
 
   const vg = vigiaEstilo(n("vigia"));
   if (vg !== "ninguno") {
@@ -609,38 +677,49 @@ function construir(niveles: Record<string, number>, lotesIn: number, clave: stri
     if (n("vigia") >= 30) o("bandera", 788, 62, "defensa", { anim: "bandera" });
   }
 
-  // ---------------- Barrios de las parcelas compradas (fuera de la muralla) ----------------
-  const RANURAS: { x: number; y: number; ancho: number; alto: number; casa: boolean }[] = [
-    { x: 0, y: 7, ancho: 5, alto: 9, casa: true }, { x: 55, y: 7, ancho: 5, alto: 9, casa: true },
-    { x: 0, y: 22, ancho: 5, alto: 10, casa: true }, { x: 55, y: 22, ancho: 5, alto: 10, casa: true },
-    { x: 10, y: 37, ancho: 14, alto: 3, casa: false }, { x: 36, y: 37, ancho: 14, alto: 3, casa: false },
-  ];
-  RANURAS.forEach((r, i) => {
-    const cx0 = centro(r.x + Math.floor(r.ancho / 2));
-    if (i < barrios) {
-      const campo = r.casa ? rect(r.x, r.y + 4, r.x + r.ancho - 1, r.y + r.alto - 1) : rect(r.x, r.y, r.x + r.ancho - 1, r.y + r.alto - 1);
-      suelos.push({ id: "cultivo", celdas: campo });
-      if (r.casa) {
-        o(i % 2 ? "v:village-cottage-a" : "v:village-windmill", cx0, px(r.y + 4), "arrabal");
-        o("v:village-scarecrow", cx0 + 18, px(r.y + r.alto) - 6, "arrabal");
-        o("v:village-haystack", cx0 - 22, px(r.y + 4) + 2, "arrabal");
-      } else {
-        for (let k = 0; k < 3; k++) o("v:village-crop-row", px(r.x + 2 + k * 4) + 16, px(r.y + 2) + 4, "arrabal");
-        o("v:village-haystack", px(r.x + r.ancho) - 8, px(r.y + 2) + 6, "arrabal");
-      }
-    } else {
-      // Terreno sin comprar: bosque irregular (árboles de varias especies, nunca en rejilla).
-      const ESPECIES = ["a:tree_oak_large", "a:tree_pine_large", "a:tree_oak", "a:tree_pine", "a:tree_round_autumn", "a:tree_apple", "a:tree_oak_small", "a:tree_round_blossom"];
-      const arboles = r.casa ? 7 : 9;
-      for (let k = 0; k < arboles; k++) {
-        const h = Math.abs(Math.sin((i + 1) * 91.7 + k * 12.9898) * 43758.5453) % 1, h2 = Math.abs(Math.sin((i + 1) * 17.3 + k * 78.233) * 12345.678) % 1;
-        o(ESPECIES[(k * 3 + i) % ESPECIES.length], px(r.x) + 12 + h * (r.ancho * 16 - 24), px(r.y) + 30 + h2 * (r.alto * 16 - 34), "campo");
-      }
-      // Cartel de "se vende" con su valla: se ve qué terreno falta por comprar.
-      const sx = px(r.x) + (r.ancho * 16) / 2, sy = px(r.y) + (r.alto * 16) / 2 + 6;
-      o("a:signpost", sx, sy, "campo"); o("a:fence_h", sx - 18, sy + 2, "campo"); o("a:fence_h", sx + 18, sy + 2, "campo");
+  // ---------------- Parcelas compradas: la muralla crece hacia ellas ----------------
+  // La frontera se abulta en el ángulo real de cada lote (norte, sur, este, oeste o diagonal). El suelo que gana el reino se
+  // convierte en campos con granja o molino y un camino que lo une con la ciudad; lo que ya estaba construido no se mueve.
+  const rutasCampo: [number, number][][] = [];
+  const G0 = geometria([]);
+  const bandas = new Map<number, C[]>();
+  if (ids.length) {
+    for (let y = 0; y < FILAS; y++) for (let x = 0; x < COLS; x++) {
+      if (!G.dentro(x, y, A1 - 2.8, B1 - 2.8) || G0.dentro(x, y, A1 - 2.8, B1 - 2.8)) continue;
+      const ang = ((Math.atan2((y + 0.5 - ECY) / B1, (x + 0.5 - ECX) / A1) * 180) / Math.PI + 360) % 360;
+      let mejor = -1, md = 61;
+      for (const id of ids) { const d = difAng(ang, anguloLote(id)); if (d < md) { md = d; mejor = id; } }
+      if (mejor >= 0) bandas.set(mejor, [...(bandas.get(mejor) ?? []), [x, y]]);
     }
-  });
+  }
+  let k0 = 0;
+  for (const [id, cs] of bandas) {
+    const cx0 = px(Math.round(cs.reduce((q, c) => q + c[0], 0) / cs.length)) + 8, cy0 = px(Math.round(cs.reduce((q, c) => q + c[1], 0) / cs.length)) + 8;
+    suelos.push({ id: "cultivo", celdas: cs });
+    o(k0 % 2 ? "v:village-cottage-a" : "v:village-windmill", cx0, cy0 - 4, "arrabal");
+    o("v:village-scarecrow", cx0 + 26, cy0 + 20, "arrabal");
+    o("v:village-haystack", cx0 - 28, cy0 + 10, "arrabal");
+    // Camino de tierra desde el campo hacia el centro: une la expansión con la ciudad existente.
+    const camino: C[] = [];
+    const vx = ECX - cx0 / CELDA, vy = ECY - cy0 / CELDA, L = Math.hypot(vx, vy) || 1;
+    for (let t = 1; t <= 6; t++) camino.push([Math.round(cx0 / CELDA - 0.5 + (vx / L) * t), Math.round(cy0 / CELDA - 0.5 + (vy / L) * t)]);
+    suelos.push({ id: "tierra", celdas: camino });
+    rutasCampo.push([[cx0 - 40, cy0 + 28], [cx0 + 40, cy0 + 28], [cx0 + 40, cy0 + 46], [cx0 - 40, cy0 + 46]]);
+    k0++;
+    void id;
+  }
+  // Terreno sin comprar: bosque irregular y cartel de "se vende" fuera de la muralla, en la dirección de cada lote libre.
+  const ESPECIES = ["a:tree_oak_large", "a:tree_pine_large", "a:tree_oak", "a:tree_pine", "a:tree_round_autumn", "a:tree_apple", "a:tree_oak_small", "a:tree_round_blossom"];
+  for (let id = 0; id < 8; id++) {
+    if (ids.includes(id) || ids.includes(id + 8)) continue;
+    const ang = (anguloLote(id) * Math.PI) / 180;
+    const sx = Math.max(24, Math.min(936, 480 + Math.cos(ang) * (A2 * CELDA + 26))), sy = Math.max(30, Math.min(626, 320 + Math.sin(ang) * (B2 * CELDA + 22)));
+    for (let k = 0; k < 5; k++) {
+      const h = Math.abs(Math.sin((id + 1) * 91.7 + k * 12.9898) * 43758.5453) % 1, h2 = Math.abs(Math.sin((id + 1) * 17.3 + k * 78.233) * 12345.678) % 1;
+      o(ESPECIES[(k * 3 + id) % ESPECIES.length], Math.round(sx + (h - 0.5) * 70), Math.round(sy + (h2 - 0.5) * 40 + 12), "campo");
+    }
+    o("a:signpost", Math.round(sx), Math.round(sy + 4), "campo"); o("a:fence_h", Math.round(sx - 18), Math.round(sy + 6), "campo"); o("a:fence_h", Math.round(sx + 18), Math.round(sy + 6), "campo");
+  }
 
   // ---------------- Progresión visual: un cambio real por cada nivel ----------------
   // Murallas: la decoración evoluciona de empalizada a piedra y luego a defensa imperial.
@@ -706,7 +785,7 @@ function construir(niveles: Record<string, number>, lotesIn: number, clave: stri
       "b:market_stall_fruit", "b:market_stall_green"], 0.42);
 
   // ---------------- Habitantes ----------------
-  armarNpcs(npcs, { n, suma, era, viviendas, barrios, s, hayPlaza });
+  armarNpcs(npcs, { n, suma, era, viviendas, barrios, s, hayPlaza, campos: rutasCampo });
 
   objs.sort((a, q) => a.y - q.y);
   return { clave, era, nombreEra: ERAS[era], suma, suelos, muros, lienzos, foso, objs, npcs, fauna, viviendas, barrios, ocultas, limite: limiteDetalles(barrios), casiLleno };
@@ -727,8 +806,8 @@ type Nodo = keyof typeof N;
 
 function ruta(...nodos: Nodo[]): [number, number][] { return nodos.map((k) => [N[k][0], N[k][1]]); }
 
-function armarNpcs(out: Npc[], ctx: { n: (k: string) => number; suma: number; era: number; viviendas: number; barrios: number; s: number; hayPlaza: boolean }) {
-  const { n, era, viviendas, barrios, s } = ctx;
+function armarNpcs(out: Npc[], ctx: { n: (k: string) => number; suma: number; era: number; viviendas: number; barrios: number; s: number; hayPlaza: boolean; campos: [number, number][][] }) {
+  const { n, era, viviendas, s, campos } = ctx;
   let k = 0;
   const add = (rol: string, oficio: string, d: Distrito, r: [number, number][], paradas: Parada[], vel = 22, caminando = "Paseando", sprite: Npc["sprite"] = "corte") => {
     const nombre = NOMBRES[(k * 7 + rol.length) % NOMBRES.length];
@@ -783,12 +862,7 @@ function armarNpcs(out: Npc[], ctx: { n: (k: string) => number; suma: number; er
     add(roles[i % roles.length], "Vecino", "residencial", ruta(...r), [{ i: 0, ms: 3000 + (i % 3) * 1000, texto: "En casa" }, { i: Math.floor(r.length / 2), ms: 2500, texto: tareas[i % tareas.length] }], 17 + (i % 4) * 2, tareas[(i + 3) % tareas.length], "vecino");
   }
   // Campesinos de los barrios comprados
-  const campos: [number, number][][] = [
-    [[24, 200], [56, 200], [56, 240], [24, 240]], [[904, 200], [936, 200], [936, 240], [904, 240]],
-    [[24, 440], [56, 440], [56, 490], [24, 490]], [[904, 440], [936, 440], [936, 490], [904, 490]],
-    [[184, 616], [360, 616]], [[600, 616], [776, 616]],
-  ];
-  for (let i = 0; i < barrios; i++) add("stable_hand", "Campesino", "arrabal", campos[i], [{ i: 0, ms: 4000, texto: "Sembrando trigo" }, { i: 1, ms: 3000, texto: "Cosechando" }], 12, "Arando el campo");
+  for (let i = 0; i < Math.min(6, campos.length); i++) add("stable_hand", "Campesino", "arrabal", campos[i], [{ i: 0, ms: 4000, texto: "Sembrando trigo" }, { i: 1, ms: 3000, texto: "Cosechando" }], 12, "Arando el campo");
 }
 
 // ---------- Movimiento (determinista: la posición sale del reloj, no hay estado) ----------

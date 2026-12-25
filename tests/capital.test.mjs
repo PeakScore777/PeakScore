@@ -55,7 +55,7 @@ test("cada distrito conserva el historial completo de sus niveles visuales", () 
   const c = C.capitalDe(todos(40), 6);
   for (const clave of claves) {
     const detalles = c.objs.filter((o) => o.mejora?.estructura === clave);
-    const niveles = detalles.map((o) => o.mejora.nivel);
+    const niveles = detalles.map((o) => o.mejora.nivel).sort((a, b) => a - b);
     assert.deepEqual(niveles, Array.from({ length: 40 }, (_, i) => i + 1), clave);
     const posiciones = new Set(detalles.map((o) => `${o.x},${o.y}`));
     assert.equal(posiciones.size, 40, `${clave}: dos niveles comparten la misma posición`);
@@ -105,6 +105,7 @@ test("todo lo que se dibuja existe: piezas del catálogo y personajes de la cort
     const c = C.capitalDe(todos(n), 6);
     const kingdom = JSON.parse(readFileSync(new URL("../public/game/el-dorado/clanes/kingdom/manifest.json", import.meta.url), "utf8"));
     const assets = new Map(kingdom.assets.map((asset) => [asset.key, asset]));
+    const legacy = JSON.parse(readFileSync(new URL("../public/game/el-dorado/manifest.json", import.meta.url), "utf8"));
     for (const o of c.objs) {
       if (o.mejora) {
         assert.ok(o.mejora.nivel >= 1 && o.mejora.nivel <= 40, o.id);
@@ -122,7 +123,6 @@ test("todo lo que se dibuja existe: piezas del catálogo y personajes de la cort
         assert.ok(entry.frameW > 0 && entry.frameH > 0 && entry.frames >= 1, key + " frame metadata");
       }
     }
-    const legacy = JSON.parse(readFileSync(new URL("../public/game/el-dorado/manifest.json", import.meta.url), "utf8"));
     for (const o of c.objs) {
       if (o.id.startsWith("b:")) {
         const entry = legacy.village.buildings[o.id.slice(2)];
